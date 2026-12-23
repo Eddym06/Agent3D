@@ -16,6 +16,7 @@ jobs:
       - run: uv sync --locked --python 3.13
       - run: uv run ruff check agent3d tests
       - run: uv run agent3d contracts --check
+      - run: uv run agent3d skill --check
       - run: uv run pytest
   frontend:
     runs-on: ubuntu-latest

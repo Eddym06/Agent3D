@@ -11,7 +11,7 @@ import pytest
 from build123d import Box, Cylinder, Pos
 
 from agent3d.core.geometry import GeometryStore
-from agent3d.plugins.print import gcode, orca
+from agent3d.plugins.print import gcode, opc, orca
 from agent3d.plugins.print.check import Solid, best_orientations, check, rotation
 
 ARGS = {"material": "pla", "nozzle": 0.4, "layer": 0.2, "limit": 45, "bed": (256, 256, 256)}
@@ -121,6 +121,13 @@ def test_without_slicer(prensa, monkeypatch, tmp_path):
     assert not prensa.bus.execute("print.install_slicer", {}, actor="agent").ok, "descargar exige permiso"
 
 
+@pytest.mark.parametrize("raw", [b"", b"ZCRO", b"ZCRO" + bytes(16), b"ZCRO" + struct.pack("<IQI", 2, 4, 0) + b"abcd", b"PK" + bytes(40)])
+def test_packed_profiles_reject_garbage(tmp_path, raw):
+    (tmp_path / "x.opc").write_bytes(raw)
+    with pytest.raises(ValueError):
+        opc.read(tmp_path / "x.opc")
+
+
 def test_slice_with_a_stand_in(prensa, monkeypatch, tmp_path):
     """Un programa falso con la misma línea de comandos: comprueba perfiles, herencia y lectura, no la calidad del laminado."""
     root = tmp_path / "resources" / "profiles"
@@ -152,8 +159,14 @@ def test_slice_with_a_stand_in(prensa, monkeypatch, tmp_path):
     done = prensa.jobs.wait(job.id, 60)
     assert done.status == "done", done.error
     assert seen["process"]["enable_support"] == "1" and seen["process"]["sparse_infill_density"] == "30%" and seen["process"]["wall_loops"] == "2"
-    assert len(seen["stl"]) == 1 and done.result["layers"] == 2 and done.result["has_supports"] and Path(done.result["file"]).is_file()
+    assert len(seen["stl"]) == 1 and done.result["plates"][0]["layers"] == 2 and done.result["has_supports"] and Path(done.result["file"]).is_file()
     assert not list((prensa.home / "cache").glob("a3d-print-*")), "no deja restos"
+    small = {"machine": {**extra["machine"], "printable_height": "5"}}
+    (root / "Acme" / "base.json").write_text(json.dumps({"name": "base", **small["machine"]}))
+    for cached in (orca._index, orca.flat):
+        cached.cache_clear()
+    done = prensa.jobs.wait(prensa.bus.execute("print.slice", {"printer": "Acme One", "parts": ["p_base"]}).job.id, 60)
+    assert done.error["code"] == "too_big" and done.error["details"]["parts"][0]["part"] == "p_base"
 
 
 @pytest.mark.skipif(sys.platform != "win32" or orca.find(Path.home() / "Agent3D") is None, reason="OrcaSlicer no está instalado")
@@ -162,4 +175,11 @@ def test_real_orca(prensa, monkeypatch):
     job = prensa.bus.execute("print.slice", {"printer": "Bambu Lab A1 0.4 nozzle", "parts": ["p_moving"]}).job
     done = prensa.jobs.wait(job.id, 120)
     assert done.status == "done", done.error
-    assert done.result["layers"] > 20 and done.result["time_s"] > 60 and done.result["filament_g"] > 1
+    assert done.result["plates"][0]["layers"] == 201 and done.result["time_s"] > 60 and done.result["filament_g"] > 1
+
+
+@pytest.mark.skipif(orca.find(Path.home() / "Agent3D") is None, reason="OrcaSlicer no está instalado")
+def test_every_packed_vendor_is_readable():
+    root = orca.find(Path.home() / "Agent3D").parent / "resources" / "profiles"
+    for path in root.glob("*.opc"):
+        assert opc.read(path)["machine"] or path.stem == "OrcaFilamentLibrary", path.stem

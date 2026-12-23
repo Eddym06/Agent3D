@@ -200,8 +200,8 @@ class SliceParams(Params):
 @command("print.slice", "Laminar", kind="query", job=True, targets=lambda p: p.parts,
          examples=[{"printer": "Bambu Lab A1 0.4 nozzle", "supports": True, "infill": 20}])
 def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
-    """Lamina con OrcaSlicer. Devuelve tiempo, gramos, capas, reparto por tipo de línea y el archivo listo para la impresora.
-    El tiempo y el material son la estimación del laminador. No envía nada a la impresora."""
+    """Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impresora, con el
+    detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. No envía nada a la impresora."""
     exe = _exe(ctx)
     machine = dict(orca.flat(str(exe), "machine", p.printer))
     process_name = p.process or machine.get("default_print_profile") or ""
@@ -217,33 +217,48 @@ def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
     work = Path(tempfile.mkdtemp(prefix="a3d-print-", dir=ctx.app.home / "cache"))
     try:
         chosen = _parts(ctx, p.parts)
-        stls = []
+        stls, big, (bx, by, bz) = [], [], orca.bed_of(machine)
         for i, pid in enumerate(chosen):
             ctx.job.progress(0.1 * i / len(chosen), f"Preparando {ctx.part(pid).name}")
             mesh = ctx.geometry.mesh(ctx.part(pid).geometry, "fine")
             tm = trimesh.Trimesh(mesh.positions @ rotation(_quat(ctx, pid)).T, mesh.triangles, process=True)
             tm.apply_translation([0, 0, -tm.bounds[0][2]])
+            x, y, z = tm.extents
+            if z > bz or min(x, y) > min(bx, by) or max(x, y) > max(bx, by):
+                big.append({"part": pid, "name": ctx.part(pid).name, "size": [round(float(v), 1) for v in (x, y, z)]})
             stls.append(work / f"{i:03d}.stl")
             tm.export(stls[-1])
+        if big:
+            raise A3DError("too_big", f"No cabe en {bx:.0f} × {by:.0f} × {bz:.0f} mm: {', '.join(b['name'] for b in big)}.",
+                           hint="Exclúyela, oriéntala con print.orient, divídela en el CAD o elige una impresora mayor.", details={"parts": big})
         ctx.job.progress(0.12, "Laminando")
-        text, packed = orca.slice_(exe, stls, work, {"machine": machine, "process": process, "filament": filament}, ctx.job)
+        texts, packed = orca.slice_(exe, stls, work, {"machine": machine, "process": process, "filament": filament}, ctx.job)
         ctx.job.progress(0.78, "Leyendo el recorrido")
-        path = gcode.parse(text, lambda f: ctx.job.progress(0.78 + 0.2 * f))
+        paths = [gcode.parse(t, lambda f, i=i: ctx.job.progress(0.78 + 0.2 * (i + f) / len(texts))) for i, t in enumerate(texts)]
         key = uuid.uuid4().hex[:10]
-        if not path.layers:
+        if not any(path.layers for path in paths):
             raise A3DError("slice_empty", "El laminado salió vacío.", hint="Comprueba que la pieza no sea más fina que una línea.")
         folder = _paths(ctx.app.home)
-        for old in sorted(folder.glob("*.a3dg"), key=lambda f: -f.stat().st_mtime)[4:]:
+        for old in sorted(folder.glob("*.a3dg"), key=lambda f: -f.stat().st_mtime)[20:]:
             old.unlink(missing_ok=True)
-        (folder / f"{key}.a3dg").write_bytes(path.encode())
+        plates = []
+        for i, path in enumerate(paths):
+            name = key if i == 0 else f"{key}_{i + 1}"
+            (folder / f"{name}.a3dg").write_bytes(path.encode())
+            plates.append({"toolpath": name, "layers": len(path.layers), "time_s": path.info["time_s"], "filament_g": path.info["filament_g"],
+                           "filament_m": round((path.info["filament_mm"] or 0) / 1000, 2), "share": path.info["share"]})
         stem = re.sub(r"[^\w\- ]+", "", ctx.doc.name).strip() or "impresion"
         out = ctx.app.home / "exportes" / f"{stem}-{key}.gcode.3mf"
         shutil.copyfile(packed, out)
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    return {"toolpath": key, "file": str(out), "url": f"/api/files/{out.name}", "layers": len(path.layers), "time_s": path.info["time_s"],
-            "filament_g": path.info["filament_g"], "filament_m": round((path.info["filament_mm"] or 0) / 1000, 2),
-            "share": path.info["share"], "has_supports": "support" in path.info["share"], "bed": orca.bed_of(machine),
+    def total(k: str) -> float | None:
+        values = [plate[k] for plate in plates if plate[k] is not None]
+        return round(sum(values), 2) if values else None
+
+    return {"file": str(out), "url": f"/api/files/{out.name}", "plates": plates, "time_s": total("time_s"),
+            "filament_g": total("filament_g"), "filament_m": total("filament_m"),
+            "has_supports": any("support" in plate["share"] for plate in plates), "bed": orca.bed_of(machine),
             "printer": p.printer, "process": process_name, "filament": filament_name, "parts": chosen}
 
 

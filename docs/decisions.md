@@ -10,3 +10,4 @@
 8. **Plugins descubiertos por carpeta** en backend (`agent3d/plugins/*`) y frontend (`src/plugins/*/index.ts`). No hay lista central que editar. Los comandos se consultan en `/api/commands` y no se vuelcan a un archivo, para evitar conflictos entre ramas.
 9. **Pruebas sin xdist por defecto.** Importar OpenCascade y MuJoCo en cada proceso cuesta más que ejecutar la suite en serie.
 10. **Python 3.12 o 3.13 con uv**, en `backend/.venv`. Nunca en el Python del sistema.
+11. **Perfiles `.opc` de OrcaSlicer.** Desde la 2.5 el programa no trae los perfiles en JSON sino en una caché binaria documentada. La leemos con un lector propio (`plugins/print/opc.py`), con CRC y versión comprobados, y resolvemos la herencia nosotros porque la línea de comandos no lo hace. Si Orca cambia el formato, el error lo dice; con versiones anteriores se usan sus JSON.
