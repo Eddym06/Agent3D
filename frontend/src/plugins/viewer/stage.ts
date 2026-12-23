@@ -574,6 +574,7 @@ export class Stage implements SceneApi {
     for (const fn of [...this.frames]) fn(dt, now);
     this.rig.controls.update();
     this.adapt(gap);
+    this.applySize();
     this.render();
     this.last = this.frames.size || this.interacting || this.raf ? now : 0;
     if (this.frames.size) this.invalidate();
