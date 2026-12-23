@@ -165,7 +165,7 @@ def test_open_mesh_says_so_and_has_no_mass(rt, folder, load, run):
     g = next(iter(rt.project.document.geometries.values()))
     assert not g.closed and g.volume == 0 and any("hueco" in x for x in g.issues)
     (message,) = [w["message"] for w in job.result["warnings"] if w["code"] == "mesh_open"]
-    assert "50.0 mm" in message  # Falta una cara de 30 × 40
+    assert "50,0 mm" in message  # Falta una cara de 30 × 40
 
 
 def test_inverted_mesh_is_turned(folder, load):

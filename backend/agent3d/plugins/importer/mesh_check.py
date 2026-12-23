@@ -265,6 +265,10 @@ def _cross(f: np.ndarray, tri: np.ndarray, pairs: np.ndarray, eps: float) -> tup
     return int(hit.sum()), at
 
 
+def _n(x: float) -> str:
+    return f"{x:.1f}".replace(".", ",")
+
+
 def describe(r: Report, name: str) -> list[dict[str, Any]]:
     """Lo encontrado, en frases. Cada una dice también qué consecuencia tiene."""
     out: list[dict[str, Any]] = []
@@ -274,11 +278,11 @@ def describe(r: Report, name: str) -> list[dict[str, Any]]:
 
     if r.holes:
         what = "un hueco" if r.holes == 1 else f"{r.holes} huecos"
-        say("mesh_open", f"está abierta, con {what} (el mayor, de {r.hole_span:.1f} mm). Sin cerrar no hay volumen ni masa fiables.", holes=r.holes)
+        say("mesh_open", f"está abierta, con {what} (el mayor, de {_n(r.hole_span)} mm). Sin cerrar no hay volumen ni masa fiables.", holes=r.holes)
     elif not r.closed:
         say("mesh_open", "no encierra un volumen claro: volumen y masa no son fiables.")
     if r.crossings:
-        near = f", cerca de {r.crossing_at}" if r.crossing_at else ""
+        near = f", cerca de X {_n(r.crossing_at[0])}, Y {_n(r.crossing_at[1])}, Z {_n(r.crossing_at[2])}" if r.crossing_at else ""
         say("mesh_crossing", f"se corta a sí misma en {r.crossings} sitios{near}. El volumen puede contar partes dos veces.", at=r.crossing_at)
     elif r.crossings is None:
         say("mesh_unchecked", "tiene demasiados triángulos para comprobar si se corta a sí misma.")

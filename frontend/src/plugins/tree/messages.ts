@@ -1,7 +1,7 @@
 import type { Messages } from "../../core/i18n";
 
 export const es: Messages = {
-  "tree.title": "Piezas", "tree.properties": "Propiedades", "tree.empty": "Sin piezas", "tree.emptyHint": "Importa un STEP para empezar.",
+  "tree.title": "Piezas", "tree.properties": "Propiedades", "tree.empty": "Sin piezas", "tree.emptyHint": "Importa un STEP, un STL o un 3MF para empezar.",
   "tree.search": "Buscar pieza", "tree.noMatch": "Ninguna pieza coincide con «{q}».",
   "tree.show": "Mostrar", "tree.hide": "Ocultar", "tree.showAll": "Mostrar todas", "tree.isolate": "Ver solo esto", "tree.rename": "Cambiar nombre", "tree.focus": "Encuadrar",
   "tree.group": "Agrupar", "tree.newGroup": "Grupo", "tree.delete": "Eliminar", "tree.drop": "Posar sobre el plano", "tree.dropHint": "Mueve el conjunto hasta que toque Z = 0",
@@ -17,10 +17,17 @@ export const es: Messages = {
   "tree.part": "Pieza", "tree.diameter": "Diámetro", "tree.radius": "Radio", "tree.center": "Centro", "tree.faceHint": "Selecciona otra cara con Ctrl para medir entre las dos.",
   "tree.rel.distance": "Distancia", "tree.rel.axes": "Entre ejes", "tree.rel.axisToPlane": "Del eje al plano", "tree.rel.angle": "Ángulo",
   "tree.face.plane": "Cara plana", "tree.face.cylinder": "Cara cilíndrica", "tree.face.cone": "Cara cónica", "tree.face.sphere": "Cara esférica", "tree.face.torus": "Cara tórica", "tree.face.bspline": "Cara curva", "tree.face.other": "Cara",
+  "tree.mesh.title": "Importar «{name}»", "tree.mesh.titleMany": "Importar {n} mallas", "tree.mesh.reading": "Leyendo la malla", "tree.mesh.readingHint": "Midiendo y buscando defectos.", "tree.mesh.go": "Importar", "tree.mesh.goLose": "Descartar e importar",
+  "tree.mesh.saysUnit": "El archivo dice su unidad. Comprueba que la medida es la que esperas.", "tree.mesh.guess": "Un STL no guarda su unidad. Por el tamaño parecen {unit}: comprueba que la medida es la que esperas.", "tree.mesh.unsure": "Un STL no guarda su unidad y el tamaño no la deja clara. ¿Cuánto mide la pieza de verdad?",
+  "tree.mesh.which": "Unidad del archivo", "tree.mesh.unit.mm": "mm", "tree.mesh.unit.cm": "cm", "tree.mesh.unit.m": "m", "tree.mesh.unit.in": "pulgadas", "tree.mesh.unit.um": "micras", "tree.mesh.choose": "Elige una unidad para ver cuánto mediría.",
+  "tree.mesh.like.grain": "como un grano de arroz", "tree.mesh.like.coin": "como una moneda", "tree.mesh.like.hand": "cabe en la mano", "tree.mesh.like.box": "como una caja de zapatos", "tree.mesh.like.table": "como una mesa", "tree.mesh.like.house": "más grande que una persona",
+  "tree.mesh.split": "Separar los {n} cuerpos", "tree.mesh.splitHint": "Cada cuerpo suelto será una pieza", "tree.mesh.where": "Destino", "tree.mesh.here": "Este proyecto", "tree.mesh.new": "Uno nuevo", "tree.mesh.lose": "Se perderán los cambios sin guardar del proyecto abierto.",
+  "tree.mesh.foot": "{n} triángulos. Si tienes el STEP, úsalo: una malla no guarda superficies exactas.",
+  "tree.source": "Origen", "tree.fromMesh": "Malla", "tree.fromMeshHint": "Las caras se han deducido: sus medidas son aproximadas.",
 };
 
 export const en: Messages = {
-  "tree.title": "Parts", "tree.properties": "Properties", "tree.empty": "No parts", "tree.emptyHint": "Import a STEP file to get started.",
+  "tree.title": "Parts", "tree.properties": "Properties", "tree.empty": "No parts", "tree.emptyHint": "Import a STEP, STL or 3MF file to get started.",
   "tree.search": "Find part", "tree.noMatch": "No part matches “{q}”.",
   "tree.show": "Show", "tree.hide": "Hide", "tree.showAll": "Show all", "tree.isolate": "Show only this", "tree.rename": "Rename", "tree.focus": "Fit to view",
   "tree.group": "Group", "tree.newGroup": "Group", "tree.delete": "Delete", "tree.drop": "Rest on the plane", "tree.dropHint": "Moves the assembly until it touches Z = 0",
@@ -36,4 +43,11 @@ export const en: Messages = {
   "tree.part": "Part", "tree.diameter": "Diameter", "tree.radius": "Radius", "tree.center": "Center", "tree.faceHint": "Ctrl-click another face to measure between the two.",
   "tree.rel.distance": "Distance", "tree.rel.axes": "Between axes", "tree.rel.axisToPlane": "Axis to plane", "tree.rel.angle": "Angle",
   "tree.face.plane": "Flat face", "tree.face.cylinder": "Cylindrical face", "tree.face.cone": "Conical face", "tree.face.sphere": "Spherical face", "tree.face.torus": "Toroidal face", "tree.face.bspline": "Curved face", "tree.face.other": "Face",
+  "tree.mesh.title": "Import “{name}”", "tree.mesh.titleMany": "Import {n} meshes", "tree.mesh.reading": "Reading the mesh", "tree.mesh.readingHint": "Measuring it and looking for defects.", "tree.mesh.go": "Import", "tree.mesh.goLose": "Discard and import",
+  "tree.mesh.saysUnit": "The file states its unit. Check that the size is what you expect.", "tree.mesh.guess": "An STL doesn't store its unit. From the size it looks like {unit}: check that the size is what you expect.", "tree.mesh.unsure": "An STL doesn't store its unit and the size doesn't make it clear. How big is the real part?",
+  "tree.mesh.which": "File unit", "tree.mesh.unit.mm": "mm", "tree.mesh.unit.cm": "cm", "tree.mesh.unit.m": "m", "tree.mesh.unit.in": "inches", "tree.mesh.unit.um": "microns", "tree.mesh.choose": "Pick a unit to see how big it would be.",
+  "tree.mesh.like.grain": "like a grain of rice", "tree.mesh.like.coin": "like a coin", "tree.mesh.like.hand": "fits in a hand", "tree.mesh.like.box": "like a shoebox", "tree.mesh.like.table": "like a table", "tree.mesh.like.house": "bigger than a person",
+  "tree.mesh.split": "Separate the {n} bodies", "tree.mesh.splitHint": "Each loose body becomes a part", "tree.mesh.where": "Destination", "tree.mesh.here": "This project", "tree.mesh.new": "A new one", "tree.mesh.lose": "Unsaved changes in the open project will be lost.",
+  "tree.mesh.foot": "{n} triangles. If you have the STEP, use it: a mesh has no exact surfaces.",
+  "tree.source": "Source", "tree.fromMesh": "Mesh", "tree.fromMeshHint": "Faces were detected: their measurements are approximate.",
 };

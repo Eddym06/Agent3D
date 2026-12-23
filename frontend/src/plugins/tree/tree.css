@@ -50,3 +50,10 @@
 .prop-faces span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prop-faces small { color: var(--text-muted); white-space: nowrap; }
 .prop-color .ui-number .ui-input { padding-right: 48px; }
+
+.mesh-import { display: grid; gap: 14px; }
+.mesh-import > .ui-segmented { justify-self: start; }
+.mesh-size { display: flex; align-items: baseline; gap: 6px; min-height: 32px; }
+.mesh-size strong { font-size: 20px; font-weight: 500; }
+.mesh-size small { margin-left: auto; color: var(--text-muted); }
+.mesh-foot { font-size: 12px; }

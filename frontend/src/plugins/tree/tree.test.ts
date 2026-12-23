@@ -62,3 +62,8 @@ describe("medidas", () => {
 });
 
 it("los dos idiomas tienen las mismas claves", () => expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort()));
+
+it("da una referencia de tamaño que cambia con la unidad", async () => {
+  const { likeness } = await import("./MeshImport");
+  expect(new Set([3.15, 31.5, 80, 3150].map(likeness)).size).toBe(4);
+});
