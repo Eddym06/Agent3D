@@ -1,0 +1,718 @@
+{
+ "$defs": {
+  "InputJoint": {
+   "additionalProperties": false,
+   "properties": {
+    "axis": {
+     "default": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Axis",
+     "type": "array"
+    },
+    "axis2": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Axis2"
+    },
+    "child": {
+     "title": "Child",
+     "type": "string"
+    },
+    "damping": {
+     "default": 0.0,
+     "title": "Damping",
+     "type": "number"
+    },
+    "friction": {
+     "default": 0.0,
+     "title": "Friction",
+     "type": "number"
+    },
+    "limits": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Limits"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "limits2": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Limits"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "motor": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Motor"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "origin": {
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Origin",
+     "type": "array"
+    },
+    "parent": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Nombre o ruta en el STEP; null = suelo",
+     "title": "Parent"
+    },
+    "type": {
+     "enum": [
+      "fixed",
+      "revolute",
+      "slider",
+      "cylindrical",
+      "ball",
+      "planar",
+      "pin_slot"
+     ],
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "type",
+    "child",
+    "origin"
+   ],
+   "title": "InputJoint",
+   "type": "object"
+  },
+  "InputPart": {
+   "additionalProperties": false,
+   "properties": {
+    "color": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Color"
+    },
+    "density": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Density"
+    },
+    "match": {
+     "description": "Nombre de la pieza en el STEP, o ruta «Conjunto/Sub/Pieza»; admite * y ?",
+     "title": "Match",
+     "type": "string"
+    },
+    "material": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Id de material de catálogo o de `materials`",
+     "title": "Material"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    }
+   },
+   "required": [
+    "match"
+   ],
+   "title": "InputPart",
+   "type": "object"
+  },
+  "InputStep": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "default": "place",
+     "enum": [
+      "place",
+      "insert",
+      "screw",
+      "snap",
+      "press",
+      "glue",
+      "other"
+     ],
+     "title": "Action",
+     "type": "string"
+    },
+    "axis": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Axis"
+    },
+    "description": {
+     "default": "",
+     "title": "Description",
+     "type": "string"
+    },
+    "duration": {
+     "default": 1.2,
+     "title": "Duration",
+     "type": "number"
+    },
+    "gesture": {
+     "default": "none",
+     "enum": [
+      "none",
+      "pinch",
+      "grip",
+      "twist",
+      "uncap",
+      "press"
+     ],
+     "title": "Gesture",
+     "type": "string"
+    },
+    "parts": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Parts",
+     "type": "array"
+    },
+    "path": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Pose"
+     },
+     "title": "Path",
+     "type": "array"
+    },
+    "title": {
+     "title": "Title",
+     "type": "string"
+    },
+    "tool": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Tool"
+    },
+    "turns": {
+     "default": 0.0,
+     "title": "Turns",
+     "type": "number"
+    }
+   },
+   "required": [
+    "title",
+    "parts"
+   ],
+   "title": "InputStep",
+   "type": "object"
+  },
+  "Limits": {
+   "additionalProperties": false,
+   "properties": {
+    "lower": {
+     "title": "Lower",
+     "type": "number"
+    },
+    "upper": {
+     "title": "Upper",
+     "type": "number"
+    }
+   },
+   "required": [
+    "lower",
+    "upper"
+   ],
+   "title": "Limits",
+   "type": "object"
+  },
+  "Material": {
+   "additionalProperties": false,
+   "properties": {
+    "color": {
+     "default": "#9aa3ab",
+     "title": "Color",
+     "type": "string"
+    },
+    "density": {
+     "description": "kg/m³",
+     "exclusiveMinimum": 0,
+     "title": "Density",
+     "type": "number"
+    },
+    "friction": {
+     "default": 0.5,
+     "description": "Coeficiente de fricción de Coulomb aproximado",
+     "minimum": 0,
+     "title": "Friction",
+     "type": "number"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "metalness": {
+     "default": 0.0,
+     "maximum": 1,
+     "minimum": 0,
+     "title": "Metalness",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "poisson": {
+     "anyOf": [
+      {
+       "exclusiveMaximum": 0.5,
+       "exclusiveMinimum": -1,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Poisson"
+    },
+    "roughness": {
+     "default": 0.5,
+     "maximum": 1,
+     "minimum": 0,
+     "title": "Roughness",
+     "type": "number"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Origen de los valores",
+     "title": "Source"
+    },
+    "ultimate_strength": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Resistencia última, MPa",
+     "title": "Ultimate Strength"
+    },
+    "yield_strength": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Límite elástico, MPa",
+     "title": "Yield Strength"
+    },
+    "young": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Módulo de Young, MPa",
+     "title": "Young"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "density"
+   ],
+   "title": "Material",
+   "type": "object"
+  },
+  "Motor": {
+   "additionalProperties": false,
+   "properties": {
+    "damping": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Ganancia derivativa",
+     "title": "Damping"
+    },
+    "enabled": {
+     "default": true,
+     "title": "Enabled",
+     "type": "boolean"
+    },
+    "kind": {
+     "default": "position",
+     "enum": [
+      "position",
+      "velocity",
+      "torque"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "max_force": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "N·m en giros, N en deslizamientos",
+     "title": "Max Force"
+    },
+    "stiffness": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Ganancia proporcional",
+     "title": "Stiffness"
+    },
+    "target": {
+     "default": 0.0,
+     "description": "grados o mm; grados/s o mm/s; N·m o N, según `kind`",
+     "title": "Target",
+     "type": "number"
+    }
+   },
+   "title": "Motor",
+   "type": "object"
+  },
+  "Pose": {
+   "additionalProperties": false,
+   "properties": {
+    "position": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Position",
+     "type": "array"
+    },
+    "quat": {
+     "default": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "description": "Cuaternión unitario [x, y, z, w]",
+     "maxItems": 4,
+     "minItems": 4,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Quat",
+     "type": "array"
+    }
+   },
+   "title": "Pose",
+   "type": "object"
+  },
+  "Units": {
+   "additionalProperties": false,
+   "properties": {
+    "angle": {
+     "const": "deg",
+     "default": "deg",
+     "title": "Angle",
+     "type": "string"
+    },
+    "density": {
+     "const": "kg/m^3",
+     "default": "kg/m^3",
+     "title": "Density",
+     "type": "string"
+    },
+    "force": {
+     "const": "N",
+     "default": "N",
+     "title": "Force",
+     "type": "string"
+    },
+    "length": {
+     "const": "mm",
+     "default": "mm",
+     "title": "Length",
+     "type": "string"
+    },
+    "mass": {
+     "const": "kg",
+     "default": "kg",
+     "title": "Mass",
+     "type": "string"
+    },
+    "stress": {
+     "const": "MPa",
+     "default": "MPa",
+     "title": "Stress",
+     "type": "string"
+    },
+    "time": {
+     "const": "s",
+     "default": "s",
+     "title": "Time",
+     "type": "string"
+    },
+    "torque": {
+     "const": "N*m",
+     "default": "N*m",
+     "title": "Torque",
+     "type": "string"
+    }
+   },
+   "title": "Units",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "description": "JSON que acompaña al STEP que entrega la herramienta de CAD.",
+ "properties": {
+  "format": {
+   "const": "agent3d.input",
+   "default": "agent3d.input",
+   "title": "Format",
+   "type": "string"
+  },
+  "joints": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/InputJoint"
+   },
+   "title": "Joints",
+   "type": "array"
+  },
+  "materials": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Material"
+   },
+   "title": "Materials",
+   "type": "array"
+  },
+  "name": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Name"
+  },
+  "parts": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/InputPart"
+   },
+   "title": "Parts",
+   "type": "array"
+  },
+  "steps": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/InputStep"
+   },
+   "title": "Steps",
+   "type": "array"
+  },
+  "units": {
+   "$ref": "#/$defs/Units"
+  },
+  "version": {
+   "const": 1,
+   "default": 1,
+   "title": "Version",
+   "type": "integer"
+  }
+ },
+ "title": "InputManifest",
+ "type": "object"
+}

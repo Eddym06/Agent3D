@@ -1,0 +1,12 @@
+# Decisiones técnicas
+
+1. **Estado autoritativo en el servidor.** La interfaz y la IA envían comandos a un solo bus; el servidor publica parches. Arrastrar o animar usa poses temporales locales y solo al soltar se envía un comando.
+2. **Deshacer por instantáneas.** Cada edición trabaja sobre una copia del documento y se valida antes de aplicarse. Las geometrías son inmutables y se comparten, así que copiar es barato y ninguna acción necesita escribir su inversa.
+3. **Vista separada del documento.** Selección, cámara, explosión y sección viven en `Session`: se comparten con la IA pero no ensucian el historial.
+4. **Identificador de cara por huella geométrica** (tipo, área, centro, normal). Una cara que no cambia conserva su id al reimportar. Dentro de un .a3d se guardan los ids y se emparejan al abrir. Límite: si la cara cambia de forma, cambia de id.
+5. **nanocct en vez de OCP.** build123d 0.15 ya usa ese binding de OpenCascade. No añadir `cadquery-ocp`: habría dos copias del núcleo.
+6. **Gmsh y CalculiX como procesos externos**, por licencia (AGPL/GPL), por poder cancelarlos y porque un fallo suyo no tumba el servidor. CalculiX 2.24 tiene compilación para Windows en conda-forge, así que **no hace falta WSL2**.
+7. **three.js directo, sin react-three-fiber.** El visor se comparte con simulación, resultados y manos mediante `SceneApi`; un bucle propio bajo demanda evita dibujar cuando nada cambia.
+8. **Plugins descubiertos por carpeta** en backend (`agent3d/plugins/*`) y frontend (`src/plugins/*/index.ts`). No hay lista central que editar. Los comandos se consultan en `/api/commands` y no se vuelcan a un archivo, para evitar conflictos entre ramas.
+9. **Pruebas sin xdist por defecto.** Importar OpenCascade y MuJoCo en cada proceso cuesta más que ejecutar la suite en serie.
+10. **Python 3.12 o 3.13 con uv**, en `backend/.venv`. Nunca en el Python del sistema.

@@ -1,0 +1,41 @@
+"""agent3d serve | contracts"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="agent3d")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    serve = sub.add_parser("serve", help="Arranca el servidor")
+    serve.add_argument("--port", type=int, default=int(os.environ.get("AGENT3D_PORT", 8100)))
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--open", metavar="ARCHIVO", help="Proyecto .a3d que se abre al arrancar")
+    contracts = sub.add_parser("contracts", help="Regenera contracts/ desde los modelos")
+    contracts.add_argument("--check", action="store_true", help="Falla si contracts/ no está al día")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    if args.cmd == "contracts":
+        from .contracts import write_contracts
+
+        raise SystemExit(write_contracts(check=args.check))
+
+    import uvicorn
+
+    from .api.app import create_app
+    from .core.runtime import Runtime
+
+    runtime = Runtime()
+    if args.open:
+        response = runtime.bus.execute("project.open", {"path": args.open}, actor="system")
+        if not response.ok:
+            raise SystemExit(response.error["message"] if response.error else "No se pudo abrir")
+    uvicorn.run(create_app(runtime), host=args.host, port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

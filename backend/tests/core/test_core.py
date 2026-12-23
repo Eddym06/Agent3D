@@ -1,0 +1,221 @@
+from __future__ import annotations
+
+import json
+import time
+import zipfile
+
+import numpy as np
+import pytest
+from build123d import Box, Cylinder, Pos
+from conftest import SAMPLE
+from fastapi.testclient import TestClient
+
+from agent3d.api.app import create_app
+from agent3d.contracts import write_contracts
+from agent3d.core.bus import Params, command, registry
+from agent3d.core.errors import A3DError
+from agent3d.core.geometry import GeometryStore, MeshData
+from agent3d.core.models import Limits, Pose
+from agent3d.core.project import Project
+
+
+class _Sleep(Params):
+    seconds: float = 5
+
+
+@command("test.sleep", "Esperar", job=True)
+def _sleep(ctx, p: _Sleep):
+    """Trabajo de prueba."""
+    end = time.monotonic() + p.seconds
+    while time.monotonic() < end:
+        ctx.job.progress(None, "esperando")
+        time.sleep(0.01)
+    return {"slept": p.seconds}
+
+
+@command("test.danger", "Peligroso", confirm="Esto borra cosas.")
+def _danger(ctx):
+    """Comando de prueba con confirmación."""
+    return "hecho"
+
+
+@command("test.break", "Romper", kind="edit")
+def _break(ctx):
+    """Deja el documento incoherente."""
+    next(iter(ctx.doc.parts.values())).geometry = "nada"
+
+
+def test_mesh_is_closed_and_outward():
+    store = GeometryStore()
+    g = store.add(Box(60, 40, 8) - Cylinder(5, 8), "placa")
+    m = store.mesh(g.id, "fine")
+    p, t = m.positions.astype(float), m.triangles
+    volume = np.einsum("ij,ij->i", p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]])).sum() / 6
+    assert volume == pytest.approx(g.volume, rel=2e-3)
+    assert sum(c for _, _, c in m.faces) == len(m.indices)
+    hole = next(f for f in g.faces if f.kind == "cylinder")
+    assert hole.radius == pytest.approx(5)
+    again = MeshData.decode(m.encode())
+    assert np.array_equal(again.indices, m.indices) and again.faces == m.faces
+
+
+def test_face_ids_survive_unrelated_change():
+    store = GeometryStore()
+    a = store.add(Box(60, 40, 8))
+    b = store.add(Box(60, 40, 8) - Pos(10, 0, 0) * Cylinder(3, 8))
+    ids_a, ids_b = {f.id for f in a.faces}, {f.id for f in b.faces}
+    assert len(ids_a) == 6
+    assert len(ids_a & ids_b) == 4  # Las 4 laterales no cambian; arriba y abajo pierden área.
+
+
+def test_mesh_decode_rejects_garbage():
+    for raw in (b"", b"A3DM", b"A3DM" + b"\xff" * 40):
+        with pytest.raises(A3DError):
+            MeshData.decode(raw)
+
+
+def test_roundtrip_keeps_everything(prensa, run, tmp_path):
+    before = prensa.project.document
+    run("project.rename", name="Copia")
+    saved = run("project.save", path="copia.a3d")
+    again = Project.load(prensa.resolve(saved["path"], suffixes=(".a3d",)))
+    after = again.document
+    assert after.name == "Copia"
+    assert after.parts == before.parts and after.joints == before.joints and after.steps == before.steps
+    for gid, g in before.geometries.items():
+        h = after.geometries[gid]
+        assert [f.id for f in h.faces] == [f.id for f in g.faces]
+        assert h.volume == pytest.approx(g.volume, rel=1e-6)
+
+
+def test_undo_redo(prensa, run):
+    run("project.rename", name="A")
+    run("project.rename", name="B")
+    assert run("project.undo") == {"undone": "Renombrar proyecto"}
+    assert prensa.project.document.name == "A"
+    run("project.redo")
+    assert prensa.project.document.name == "B"
+    run("project.undo")
+    run("project.rename", name="C")
+    assert not prensa.bus.execute("project.redo").ok
+
+
+def test_broken_edit_is_discarded(prensa):
+    rev = prensa.project.revision
+    res = prensa.bus.execute("test.break")
+    assert not res.ok and res.error["code"] == "document_invalid"
+    assert prensa.project.revision == rev
+    assert all(p.geometry != "nada" for p in prensa.project.document.parts.values())
+
+
+def test_validation_errors_are_readable(rt):
+    res = rt.bus.execute("project.rename", {"nombre": "x"})
+    assert res.error["code"] == "params_invalid" and res.error["details"]
+    assert rt.bus.execute("no.existe").error["code"] == "command_not_found"
+
+
+def test_unsaved_guard_and_confirmation(prensa, run):
+    run("project.rename", name="X")
+    assert prensa.bus.execute("project.new").error["code"] == "unsaved_changes"
+    run("project.new", discard=True)
+    assert prensa.bus.execute("test.danger", actor="agent").error["code"] == "confirmation_required"
+    assert prensa.bus.execute("test.danger", actor="agent", confirmed=True).ok
+    assert prensa.bus.execute("test.danger", actor="human").ok
+
+
+def test_job_cancel(rt, run):
+    job = run("test.sleep")
+    run("jobs.cancel", job=job.id)
+    assert rt.jobs.wait(job.id, 3).status == "cancelled"
+    ok = run("test.sleep", seconds=0.01)
+    assert rt.jobs.wait(ok.id, 3).result == {"slept": 0.01}
+
+
+def test_process_dies_on_cancel(rt, tmp_path):
+    import sys
+
+    info = rt.jobs.start("x", "x", lambda c: c.run_process([sys.executable, "-c", "import time; time.sleep(60)"], cwd=tmp_path))
+    time.sleep(0.3)
+    t = time.monotonic()
+    rt.jobs.cancel(info.id)
+    assert rt.jobs.wait(info.id, 5).status == "cancelled" and time.monotonic() - t < 4
+
+
+def test_paths_are_confined(rt):
+    for bad in ("../../x.a3d", "C:/Windows/x.a3d", "/etc/x.a3d"):
+        assert rt.bus.execute("project.open", {"path": bad}).error["code"] == "path_forbidden"
+    assert rt.bus.execute("project.open", {"path": "x.exe"}).error["code"] == "file_type"
+
+
+@pytest.mark.parametrize("case", ["not_zip", "traversal", "no_manifest", "bad_json", "newer", "no_step", "dangling"])
+def test_hostile_projects(rt, prensa_file, case):
+    target = rt.home / "proyectos" / "malo.a3d"
+    if case == "not_zip":
+        target.write_bytes(b"hola")
+    else:
+        with zipfile.ZipFile(prensa_file) as src, zipfile.ZipFile(target, "w") as dst:
+            for item in src.namelist():
+                data = src.read(item)
+                if item == "manifest.json":
+                    if case == "no_manifest":
+                        continue
+                    m = json.loads(data)
+                    if case == "newer":
+                        m["version"] = 99
+                    if case == "dangling":
+                        m["document"]["joints"]["j_jaw"]["child"] = "p_nada"
+                    data = b"{" if case == "bad_json" else json.dumps(m).encode()
+                if item == "geometria.step" and case == "no_step":
+                    continue
+                dst.writestr(item, data)
+            if case == "traversal":
+                dst.writestr("../fuera.txt", "x")
+    code = {"not_zip": "a3d_corrupt", "traversal": "a3d_unsafe", "no_manifest": "a3d_corrupt", "bad_json": "a3d_corrupt",
+            "newer": "a3d_newer", "no_step": "a3d_corrupt", "dangling": "document_invalid"}[case]
+    assert rt.bus.execute("project.open", {"path": "malo.a3d"}).error["code"] == code
+    assert rt.project.document.parts == {}
+
+
+def test_model_rules():
+    with pytest.raises(ValueError):
+        Limits(lower=2, upper=1)
+    with pytest.raises(ValueError):
+        Pose(quat=(0, 0, 0, 0))
+    assert Pose(quat=(0, 0, 0, 2)).quat == (0, 0, 0, 1)
+
+
+def test_contracts_are_current():
+    assert write_contracts(check=True) == 0
+
+
+def test_every_command_is_documented():
+    names = [s.tool_name for s in registry.all()]
+    assert len(names) == len(set(names))
+    for s in registry.all():
+        assert len(s.tool_name) <= 64 and len(s.description) > 10
+        s.schema()
+        for ex in s.examples:
+            s.params.model_validate(ex)
+
+
+def test_http_and_events(rt):
+    with TestClient(create_app(rt)) as c:
+        assert c.get("/api/health").json()["ok"]
+        with c.websocket_connect("/api/events") as ws:
+            assert ws.receive_json()["type"] == "hello"
+            r = c.post("/api/commands/project.open", json={"params": {"path": str(SAMPLE)}, "client": "t"}).json()
+            assert r["ok"] and r["result"]["parts"] == 14
+            assert ws.receive_json()["type"] == "project.opened"
+            assert ws.receive_json()["type"] == "command.done"
+            c.post("/api/commands/project.rename", json={"params": {"name": "Z"}})
+            patch = ws.receive_json()
+            assert patch["type"] == "document.patch" and patch["data"]["patch"] == {"name": "Z"}
+        gid = next(iter(c.get("/api/state").json()["document"]["geometries"]))
+        assert c.get(f"/api/geometry/{gid}/mesh").content[:4] == b"A3DM"
+        assert c.get("/api/geometry/zzz/mesh").status_code == 404
+        up = c.post("/api/files", files={"file": ("../../a b.step", b"x")}).json()
+        assert up["path"].startswith(str(rt.home)) and up["name"] == "a b.step"
+        assert c.post("/api/files", files={"file": ("a.exe", b"x")}).status_code == 400
+        assert c.get("/api/files/../manifest.json").status_code == 404
+        assert c.get("/api/state", headers={"origin": "https://malo.example"}).status_code == 403
+        assert c.get("/api/state", headers={"host": "malo.example"}).status_code == 403

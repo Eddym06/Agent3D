@@ -1,0 +1,181 @@
+"""Proyecto, historial y trabajos."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field
+
+from ..core.bus import Context, Params, command
+from ..core.errors import A3DError
+from ..core.project import Project
+
+
+class NewParams(Params):
+    name: str = Field("Sin título", min_length=1, max_length=120)
+    discard: bool = Field(False, description="Descartar los cambios sin guardar del proyecto abierto")
+
+
+def _guard_unsaved(ctx: Context, discard: bool) -> None:
+    if ctx.app.project.dirty and not discard:
+        raise A3DError("unsaved_changes", "El proyecto abierto tiene cambios sin guardar.", status=409,
+                       hint="Guárdalo con project.save o repite con discard=true si el usuario acepta perderlos.")
+
+
+@command("project.new", "Nuevo proyecto", kind="control")
+def new(ctx: Context, p: NewParams) -> dict[str, Any]:
+    """Crea un proyecto vacío y cierra el actual."""
+    _guard_unsaved(ctx, p.discard)
+    project = Project()
+    project.document.name = p.name
+    ctx.app.replace_project(project, ctx.actor)
+    return {"id": project.document.id}
+
+
+class OpenParams(Params):
+    path: str = Field(description="Archivo .a3d; relativo a la carpeta de proyectos o absoluto dentro de lo permitido")
+    discard: bool = Field(False, description="Descartar los cambios sin guardar del proyecto abierto")
+
+
+@command("project.open", "Abrir proyecto", kind="control", examples=[{"path": "prensa.a3d"}])
+def open_(ctx: Context, p: OpenParams) -> dict[str, Any]:
+    """Abre un proyecto .a3d. Devuelve un resumen de lo que contiene."""
+    _guard_unsaved(ctx, p.discard)
+    path = ctx.app.resolve(p.path, suffixes=(".a3d",))
+    ctx.app.replace_project(Project.load(path), ctx.actor)
+    d = ctx.app.project.document
+    return {"name": d.name, "parts": len(d.parts), "joints": len(d.joints), "steps": len(d.steps)}
+
+
+class SaveParams(Params):
+    path: str | None = Field(None, description="Destino .a3d; si falta, usa la ruta actual o el nombre del proyecto")
+    overwrite: bool = Field(False, description="Permite reemplazar otro archivo que ya existe")
+
+
+@command("project.save", "Guardar proyecto", kind="control")
+def save(ctx: Context, p: SaveParams) -> dict[str, Any]:
+    """Guarda el proyecto en un archivo .a3d."""
+    project = ctx.app.project
+    if p.path:
+        path = ctx.app.resolve(p.path, suffixes=(".a3d",), exists=False)
+    elif project.path and project.path.is_relative_to(ctx.app.home):
+        path = project.path
+    else:
+        # Los ejemplos del repositorio no se sobrescriben: se guarda una copia en la carpeta del usuario.
+        slug = re.sub(r"[^\w\- ]+", "", project.document.name).strip() or "proyecto"
+        path = ctx.app.home / "proyectos" / f"{slug}.a3d"
+    if path.exists() and path != project.path and not p.overwrite:
+        raise A3DError("file_exists", f"Ya existe «{path.name}».", status=409,
+                       hint="Elige otro nombre o repite con overwrite=true.", details={"path": str(path)})
+    project.save(path)
+    ctx.app.publish_project(ctx.actor)
+    return {"path": str(path), "bytes": path.stat().st_size}
+
+
+class RenameParams(Params):
+    name: str = Field(min_length=1, max_length=120)
+
+
+@command("project.rename", "Renombrar proyecto", kind="edit")
+def rename(ctx: Context, p: RenameParams) -> None:
+    """Cambia el nombre del proyecto."""
+    ctx.doc.name = p.name.strip() or ctx.doc.name
+
+
+@command("project.undo", "Deshacer", kind="control")
+def undo(ctx: Context) -> dict[str, Any]:
+    """Deshace el último cambio del documento."""
+    label, patch = ctx.app.project.undo()
+    ctx.app.publish_document(patch, ctx.actor)
+    return {"undone": label}
+
+
+@command("project.redo", "Rehacer", kind="control")
+def redo(ctx: Context) -> dict[str, Any]:
+    """Rehace el último cambio deshecho."""
+    label, patch = ctx.app.project.redo()
+    ctx.app.publish_document(patch, ctx.actor)
+    return {"redone": label}
+
+
+class StateParams(Params):
+    include: list[str] = Field(
+        ["parts", "joints", "steps"],
+        description="Secciones: parts, groups, joints, steps, materials, geometries, annotations, session, ext",
+    )
+    parts: list[str] | None = Field(None, description="Limitar a estas piezas")
+    faces: bool = Field(False, description="Incluir las caras de cada geometría; úsalo con `parts` acotado")
+
+
+@command("project.get_state", "Leer el proyecto", examples=[{}, {"include": ["parts"], "parts": ["p_1a2b3c4d"], "faces": True}])
+def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
+    """Lee el proyecto abierto: piezas, juntas, pasos, materiales y vista. Empieza por aquí."""
+    d = ctx.doc
+    valid = {"parts", "groups", "joints", "steps", "materials", "geometries", "annotations", "session", "ext"}
+    if bad := set(p.include) - valid:
+        raise A3DError("params_invalid", f"Secciones desconocidas: {', '.join(sorted(bad))}.", details=sorted(valid))
+    out: dict[str, Any] = {"name": d.name, "revision": ctx.app.project.revision, "units": d.units.model_dump(),
+                           "counts": {k: len(getattr(d, k)) for k in ("parts", "groups", "joints", "steps")}}
+    chosen = [ctx.part(i) for i in p.parts] if p.parts is not None else list(d.parts.values())
+    geos = {x.geometry for x in chosen}
+    if "parts" in p.include:
+        out["parts"] = [
+            {**x.model_dump(exclude={"home"}), "at_home": x.pose == x.home,
+             "size": [round(b - a, 4) for a, b in zip(d.geometries[x.geometry].bbox_min, d.geometries[x.geometry].bbox_max, strict=True)]}
+            for x in chosen
+        ]
+    if "geometries" in p.include or p.faces:
+        skip = set() if p.faces else {"faces"}
+        out["geometries"] = [d.geometries[g].model_dump(exclude=skip) for g in sorted(geos)]
+    for key in ("groups", "joints", "materials", "annotations"):
+        if key in p.include:
+            out[key] = [v.model_dump() for v in getattr(d, key).values()]
+    if "steps" in p.include:
+        out["steps"] = [s.model_dump() for s in d.steps]
+    if "session" in p.include:
+        out["session"] = ctx.session.model_dump()
+    if "ext" in p.include:
+        out["ext"] = d.ext
+    return out
+
+
+@command("project.list_files", "Listar archivos")
+def list_files(ctx: Context) -> list[dict[str, Any]]:
+    """Lista los proyectos .a3d y los STEP que se pueden abrir, los más recientes primero."""
+    found: list[Path] = []
+    for root in ctx.app.roots:
+        for sub in ([root / "proyectos", root / "subidas"] if root == ctx.app.home else [root]):
+            for pattern in ("*.a3d", "*.step", "*.stp"):
+                found += list(sub.rglob(pattern))[:500]
+    files = [{"path": str(f), "name": f.name, "kind": "project" if f.suffix == ".a3d" else "step",
+              "bytes": f.stat().st_size, "modified": f.stat().st_mtime,
+              "sample": not f.is_relative_to(ctx.app.home)} for f in set(found)]
+    return sorted(files, key=lambda f: -f["modified"])[:200]
+
+
+class JobParams(Params):
+    job: str = Field(description="Id del trabajo, por ejemplo job_1a2b3c4d5e")
+
+
+class WaitParams(JobParams):
+    timeout: float = Field(30, ge=0, le=120, description="Segundos máximos de espera")
+
+
+@command("jobs.get", "Consultar trabajo")
+def job_get(ctx: Context, p: JobParams) -> dict[str, Any]:
+    """Estado, progreso y resultado de un trabajo en segundo plano."""
+    return ctx.app.jobs.get(p.job).model_dump()
+
+
+@command("jobs.list", "Listar trabajos")
+def job_list(ctx: Context) -> list[dict[str, Any]]:
+    """Trabajos recientes y su estado, sin resultados."""
+    return [j.model_dump(exclude={"result"}) for j in ctx.app.jobs.list()]
+
+
+@command("jobs.cancel", "Cancelar trabajo", kind="control")
+def job_cancel(ctx: Context, p: JobParams) -> dict[str, Any]:
+    """Pide a un trabajo que se detenga."""
+    return ctx.app.jobs.cancel(p.job).model_dump()

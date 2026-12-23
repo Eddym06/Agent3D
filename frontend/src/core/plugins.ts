@@ -1,0 +1,86 @@
+/** Registro de plugins. Crear src/plugins/<id>/index.ts con `export default definePlugin({...})` basta para añadir uno. */
+import type { ComponentType } from "react";
+import type { IconType } from "../ui";
+import type { Event } from "./contract.gen";
+import { addMessages, type Locale, type Messages } from "./i18n";
+import { withScene, type SceneApi } from "./scene";
+import type { Store } from "./store";
+import { onEvent } from "./api";
+
+export interface Mode { id: string; label: string; icon: IconType; order: number }
+export interface Panel {
+  id: string;
+  /** left y right apilan secciones; bottom muestra solo la primera; overlay va sobre el visor. */
+  slot: "left" | "right" | "bottom" | "overlay";
+  title: string;
+  order: number;
+  component: ComponentType;
+  /** Bancos donde aparece. Sin definir: en todos. */
+  modes?: string[];
+  when?: (s: Store) => boolean;
+  /** Controles a la derecha del título. */
+  actions?: ComponentType;
+}
+/** Control de la barra flotante de vista. */
+export interface Tool { id: string; order: number; group: string; component: ComponentType; modes?: string[] }
+export interface Action {
+  id: string;
+  label: string;
+  icon?: IconType;
+  /** "mod+k", "shift+e", "f"... mod es Ctrl, o Cmd en Mac. */
+  keys?: string;
+  keywords?: string;
+  run: () => void;
+  when?: (s: Store) => boolean;
+}
+export interface Plugin {
+  id: string;
+  messages?: Partial<Record<Locale, Messages>>;
+  /** Funciones y no listas, para que los textos se lean con el idioma ya elegido. */
+  modes?: () => Mode[];
+  panels?: () => Panel[];
+  tools?: () => Tool[];
+  actions?: () => Action[];
+  /** Solo lo define el plugin viewer. */
+  viewport?: ComponentType;
+  onEvent?: (e: Event) => void;
+  onScene?: (scene: SceneApi) => void | (() => void);
+}
+
+export const definePlugin = (p: Plugin) => p;
+
+export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; viewport?: ComponentType }
+export const registry: Registry = { modes: [], panels: [], tools: [], actions: [] };
+
+const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
+
+export function loadPlugins(plugins: Plugin[]) {
+  for (const p of plugins) if (p.messages) addMessages(p.messages);
+  for (const p of plugins) {
+    try {
+      registry.modes.push(...(p.modes?.() ?? []));
+      registry.panels.push(...(p.panels?.() ?? []));
+      registry.tools.push(...(p.tools?.() ?? []));
+      registry.actions.push(...(p.actions?.() ?? []));
+      if (p.viewport) registry.viewport = p.viewport;
+      if (p.onEvent) onEvent(p.onEvent);
+      if (p.onScene) withScene(p.onScene);
+    } catch (e) {
+      console.error(`El plugin «${p.id}» no se pudo cargar`, e);
+    }
+  }
+  registry.modes.sort(byOrder);
+  registry.panels.sort(byOrder);
+  registry.tools.sort(byOrder);
+}
+
+export function matchKeys(keys: string, e: KeyboardEvent): boolean {
+  const parts = keys.toLowerCase().split("+");
+  const key = parts.pop()!;
+  const mod = e.ctrlKey || e.metaKey;
+  return e.key.toLowerCase() === (key === "space" ? " " : key) && mod === parts.includes("mod")
+    && e.altKey === parts.includes("alt") && (key.length > 1 || /[a-z0-9]/.test(key) ? e.shiftKey === parts.includes("shift") : true);
+}
+
+export const showKeys = (keys: string) =>
+  keys.split("+").map((k) => ({ mod: "Ctrl", shift: "⇧", alt: "Alt", space: "Espacio", escape: "Esc", delete: "Supr" })[k] ?? k.toUpperCase()).join(" ");

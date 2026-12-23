@@ -1,0 +1,94 @@
+/** Abrir, guardar e importar desde la interfaz. */
+import { FilePlus, FloppyDisk, FolderOpen } from "@phosphor-icons/react";
+import { useState } from "react";
+import { create } from "zustand";
+import { call, CommandError, run, runJob, upload } from "../core/api";
+import { t } from "../core/i18n";
+import { useStore } from "../core/store";
+import { Button, Dialog, type MenuItem } from "../ui";
+
+const usePrompt = create<{ ask: null | { proceed: (discard: boolean) => Promise<unknown> } }>(() => ({ ask: null }));
+
+/** Si hay cambios sin guardar pregunta antes; `action` recibe si se descartan. */
+async function guarded(action: (discard: boolean) => Promise<unknown>) {
+  if (useStore.getState().dirty) usePrompt.setState({ ask: { proceed: action } });
+  else await action(false);
+}
+
+let input: HTMLInputElement | null = null;
+export const pickFiles = () => input?.click();
+
+export async function openPath(path: string) {
+  await guarded((discard) => /\.a3d$/i.test(path)
+    ? run("project.open", { path, discard })
+    : runJob("import.step", { path, discard }).catch(() => undefined));
+}
+
+export async function openDropped(files: File[]) {
+  const project = files.find((f) => /\.a3d$/i.test(f.name));
+  const step = files.find((f) => /\.(step|stp)$/i.test(f.name));
+  const json = files.find((f) => /\.json$/i.test(f.name));
+  if (!project && !step) {
+    useStore.getState().toast({ kind: "error", message: t("files.unsupported"), hint: t("files.supported") });
+    return;
+  }
+  try {
+    if (project) return await openPath(await upload(project));
+    const [path, manifest] = await Promise.all([upload(step!), json ? upload(json) : null]);
+    await guarded((discard) => runJob("import.step", { path, manifest, discard }).catch(() => undefined));
+  } catch (e) {
+    if (!(e instanceof CommandError)) useStore.getState().toast({ kind: "error", message: t("core.uploadFailed") });
+  }
+}
+
+export async function save(): Promise<boolean> {
+  try {
+    await call("project.save", {}, { quiet: true });
+  } catch (e) {
+    const err = (e as CommandError).error;
+    // El nombre ya existe en la carpeta del usuario: se guarda con un sufijo en vez de pisar el otro archivo.
+    if (err?.code === "file_exists") {
+      const name = useStore.getState().document!.name.replace(/[^\p{L}\p{N}_\- ]+/gu, "").trim() || "proyecto";
+      const ok = await run("project.save", { path: `${name} ${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.a3d` });
+      if (!ok) return false;
+    } else {
+      useStore.getState().toast({ kind: "error", message: err?.message ?? t("core.offline"), hint: err?.hint ?? undefined });
+      return false;
+    }
+  }
+  useStore.getState().toast({ kind: "ok", message: t("files.saved") });
+  return true;
+}
+
+export const newProject = () => guarded((discard) => run("project.new", { discard }));
+
+export const fileMenu = (): (MenuItem | null)[] => [
+  { label: t("files.new"), icon: FilePlus, run: () => void newProject() },
+  { label: t("files.open"), icon: FolderOpen, keys: "Ctrl O", run: pickFiles },
+  null,
+  { label: t("files.save"), icon: FloppyDisk, keys: "Ctrl S", run: () => void save() },
+];
+
+export function FilePickers() {
+  const ask = usePrompt((s) => s.ask);
+  const [busy, setBusy] = useState(false);
+  const close = () => usePrompt.setState({ ask: null });
+  return (
+    <>
+      <input type="file" hidden multiple accept=".a3d,.step,.stp,.json" ref={(el) => { input = el; }}
+        onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void openDropped(f); }} />
+      <Dialog open={ask !== null} onClose={close} title={t("files.unsavedTitle")} actions={<>
+        <Button variant="danger" disabled={busy} onClick={() => { const a = ask!; close(); void a.proceed(true); }}>{t("files.discard")}</Button>
+        <span style={{ flex: 1 }} />
+        <Button onClick={close}>{t("ui.cancel")}</Button>
+        <Button variant="primary" busy={busy} onClick={async () => {
+          const a = ask!;
+          setBusy(true);
+          const ok = await save();
+          setBusy(false);
+          if (ok) { close(); void a.proceed(false); }
+        }}>{t("files.saveAndGo")}</Button>
+      </>}><p className="muted">{t("files.unsavedBody")}</p></Dialog>
+    </>
+  );
+}

@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.a3d binary
+*.step text eol=lf linguist-generated
+*.glb binary
+*.png binary
+frontend/src/core/contract.gen.ts linguist-generated

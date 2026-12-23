@@ -1,0 +1,328 @@
+"""Geometría B-Rep inmutable, mallas por cara e identificadores estables.
+
+Formato binario de malla A3DM (little endian), servido en /api/geometry/{id}/mesh:
+    4 bytes  «A3DM»
+    u32      versión (1)
+    u32      longitud de la cabecera JSON, rellena con espacios a múltiplo de 4
+    JSON     {vertices, indices, edges, faces: [[faceId, primerIndice, cantidad], ...]}
+    f32[]    posiciones xyz (vertices*3)
+    f32[]    normales  xyz (vertices*3)
+    u32[]    índices (indices)
+    f32[]    aristas: segmentos xyz-xyz (edges*6)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import struct
+import threading
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from build123d import Shape
+from nanocct.BRep import BRep_Tool
+from nanocct.BRepAdaptor import BRepAdaptor_Curve
+from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+from nanocct.BRepTools import BRepTools
+from nanocct.GCPnts import GCPnts_TangentialDeflection
+from nanocct.TopAbs import TopAbs_Orientation
+from nanocct.TopLoc import TopLoc_Location
+
+from .errors import A3DError, NotFound
+from .models import Face, Geometry
+
+QUALITY = {"draft": (0.004, 0.6), "normal": (0.0012, 0.3), "fine": (0.0003, 0.12)}
+_KINDS = {
+    "PLANE": "plane",
+    "CYLINDER": "cylinder",
+    "CONE": "cone",
+    "SPHERE": "sphere",
+    "TORUS": "torus",
+    "BSPLINE": "bspline",
+    "BEZIER": "bspline",
+}
+
+
+@dataclass
+class MeshData:
+    positions: np.ndarray  # (n, 3) float32
+    normals: np.ndarray  # (n, 3) float32
+    indices: np.ndarray  # (m*3,) uint32
+    edges: np.ndarray  # (k, 6) float32
+    faces: list[tuple[str, int, int]]  # id, primer índice, cantidad
+
+    @property
+    def triangles(self) -> np.ndarray:
+        return self.indices.reshape(-1, 3)
+
+    def encode(self) -> bytes:
+        head = json.dumps(
+            {
+                "vertices": len(self.positions),
+                "indices": len(self.indices),
+                "edges": len(self.edges),
+                "faces": self.faces,
+            },
+            separators=(",", ":"),
+        ).encode()
+        head += b" " * (-len(head) % 4)
+        return b"".join(
+            [
+                b"A3DM",
+                struct.pack("<II", 1, len(head)),
+                head,
+                self.positions.astype("<f4").tobytes(),
+                self.normals.astype("<f4").tobytes(),
+                self.indices.astype("<u4").tobytes(),
+                self.edges.astype("<f4").tobytes(),
+            ]
+        )
+
+    @staticmethod
+    def decode(raw: bytes) -> MeshData:
+        try:
+            if raw[:4] != b"A3DM":
+                raise ValueError("firma")
+            version, size = struct.unpack_from("<II", raw, 4)
+            if version != 1:
+                raise ValueError("versión")
+            head = json.loads(raw[12 : 12 + size])
+            nv, ni, ne = head["vertices"], head["indices"], head["edges"]
+            pos = 12 + size
+            if min(nv, ni, ne) < 0 or len(raw) != pos + nv * 24 + ni * 4 + ne * 24:
+                raise ValueError("tamaño")
+            p = np.frombuffer(raw, "<f4", nv * 3, pos).reshape(-1, 3)
+            n = np.frombuffer(raw, "<f4", nv * 3, pos + nv * 12).reshape(-1, 3)
+            i = np.frombuffer(raw, "<u4", ni, pos + nv * 24)
+            e = np.frombuffer(raw, "<f4", ne * 6, pos + nv * 24 + ni * 4).reshape(-1, 6)
+            if ni and i.max() >= nv:
+                raise ValueError("índices")
+            return MeshData(p, n, i, e, [(str(a), int(b), int(c)) for a, b, c in head["faces"]])
+        except (ValueError, KeyError, TypeError, struct.error) as exc:
+            raise A3DError("mesh_invalid", "La malla guardada está dañada.", details=str(exc)) from exc
+
+
+def _vec(v: Any) -> tuple[float, float, float]:
+    return (float(v.X), float(v.Y), float(v.Z))
+
+
+def _describe_face(face: Any) -> dict[str, Any]:
+    kind = _KINDS.get(face.geom_type.name, "other")
+    out: dict[str, Any] = {"kind": kind, "area": float(face.area)}
+    u0, u1, v0, v1 = BRepTools.UVBounds_s(face.wrapped)
+    try:
+        from build123d import CenterOf
+
+        # En superficies curvas el centro de masa cae fuera: se usa un punto sobre la superficie.
+        center = face.center(CenterOf.MASS) if kind == "plane" else face.position_at(0.5, 0.5)
+        out["center"] = _vec(center)
+        out["normal"] = _vec(face.normal_at(center))
+    except Exception:
+        out["center"] = _vec(face.bounding_box().center())
+        out["normal"] = None
+    if kind in ("cylinder", "cone", "torus", "sphere"):
+        adaptor = face.geom_adaptor()
+        try:
+            surf = {
+                "cylinder": lambda: adaptor.Cylinder(),
+                "cone": lambda: adaptor.Cone(),
+                "torus": lambda: adaptor.Torus(),
+                "sphere": lambda: adaptor.Sphere(),
+            }[kind]()
+            loc = surf.Location()
+            out["axis_origin"] = (loc.X(), loc.Y(), loc.Z())
+            if kind != "sphere":
+                d = surf.Axis().Direction()
+                out["axis"] = (d.X(), d.Y(), d.Z())
+            if kind in ("cylinder", "sphere"):
+                out["radius"] = float(surf.Radius())
+        except Exception:
+            pass  # La cara sigue siendo seleccionable sin estos datos.
+    return out
+
+
+def _signature(d: dict[str, Any], scale: float) -> str:
+    """Huella geométrica: la cara conserva el id si la pieza se reimporta sin tocarla."""
+    step = max(scale * 1e-4, 1e-3)
+
+    def r(x: float, s: float) -> int:
+        return int(math.floor(x / s + 0.5))
+
+    parts = [d["kind"], r(math.sqrt(max(d["area"], 0)), step)]
+    parts += [r(c, step) for c in d["center"]]
+    parts += [r(c, 1e-2) for c in (d.get("normal") or (0, 0, 0))]
+    return hashlib.sha1(repr(parts).encode()).hexdigest()[:8]
+
+
+def _face_table(shape: Shape, previous: list[Face] | None) -> list[Face]:
+    faces = shape.faces()
+    described = [_describe_face(f) for f in faces]
+    if previous and len(previous) == len(described):
+        # Al reabrir un proyecto se conservan los ids guardados; se emparejan por cercanía.
+        old_c = np.array([f.center for f in previous])
+        old_a = np.array([f.area for f in previous])
+        free = np.ones(len(previous), bool)
+        table = []
+        for i, d in enumerate(described):
+            cost = np.linalg.norm(old_c - np.array(d["center"]), axis=1)
+            cost = cost + np.sqrt(np.abs(old_a - d["area"]))
+            cost[~free] = np.inf
+            j = i if free[i] and cost[i] <= cost.min() + 1e-6 else int(np.argmin(cost))
+            free[j] = False
+            table.append(Face(id=previous[j].id, **d))
+        return table
+    bb = shape.bounding_box().size
+    scale = max(bb.X, bb.Y, bb.Z, 1e-3)
+    seen: dict[str, int] = {}
+    table = []
+    for d in described:
+        base = _signature(d, scale)
+        n = seen.get(base, 0)
+        seen[base] = n + 1
+        table.append(Face(id=f"f_{base}" + (f"_{n}" if n else ""), **d))
+    return table
+
+
+def _smooth_normals(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
+    n = np.zeros_like(p, dtype=np.float64)
+    fn = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
+    for k in range(3):
+        np.add.at(n, tri[:, k], fn)
+    length = np.linalg.norm(n, axis=1, keepdims=True)
+    return (n / np.where(length < 1e-20, 1, length)).astype(np.float32)
+
+
+def tessellate(shape: Shape, faces: list[Face], quality: str = "normal") -> MeshData:
+    rel, ang = QUALITY[quality]
+    size = shape.bounding_box().size
+    diag = max(math.sqrt(size.X**2 + size.Y**2 + size.Z**2), 1e-3)
+    tol = max(diag * rel, 1e-4)
+    BRepTools.Clean_s(shape.wrapped)
+    BRepMesh_IncrementalMesh(shape.wrapped, tol, False, ang, True)
+    ps, ns, idx, ranges = [], [], [], []
+    offset = start = 0
+    for meta, face in zip(faces, shape.faces(), strict=True):
+        loc = TopLoc_Location()
+        poly = BRep_Tool.Triangulation_s(face.wrapped, loc)
+        if poly is None or poly.NbTriangles() == 0:
+            ranges.append((meta.id, start, 0))
+            continue
+        trsf = loc.Transformation()
+        p = np.array(
+            [
+                (q.X(), q.Y(), q.Z())
+                for q in (poly.Node(i).Transformed(trsf) for i in range(1, poly.NbNodes() + 1))
+            ],
+            dtype=np.float32,
+        )
+        tri = np.array(poly.InternalTriangles(), dtype=np.int64).reshape(-1, 3) - 1
+        if face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED:
+            tri = tri[:, [0, 2, 1]]
+        ps.append(p)
+        ns.append(_smooth_normals(p, tri))
+        idx.append((tri + offset).astype(np.uint32).ravel())
+        ranges.append((meta.id, start, tri.size))
+        offset += len(p)
+        start += tri.size
+    if not ps:
+        raise A3DError("mesh_empty", "La geometría no produce ninguna superficie visible.")
+    segs = []
+    for edge in shape.edges():
+        try:
+            curve = BRepAdaptor_Curve(edge.wrapped)
+            pts = GCPnts_TangentialDeflection(curve, ang, tol)
+            line = np.array(
+                [(q.X(), q.Y(), q.Z()) for q in (pts.Value(i) for i in range(1, pts.NbPoints() + 1))],
+                dtype=np.float32,
+            )
+        except Exception:
+            continue  # Aristas degeneradas (polos de esferas): no se dibujan.
+        if len(line) > 1:
+            segs.append(np.hstack([line[:-1], line[1:]]))
+    return MeshData(
+        np.vstack(ps),
+        np.vstack(ns),
+        np.concatenate(idx),
+        np.vstack(segs) if segs else np.zeros((0, 6), np.float32),
+        ranges,
+    )
+
+
+class GeometryStore:
+    """Formas y mallas por id de geometría. Las formas nunca se modifican una vez añadidas."""
+
+    def __init__(self) -> None:
+        self._shapes: dict[str, Shape] = {}
+        self._meta: dict[str, Geometry] = {}
+        self._meshes: dict[tuple[str, str], MeshData] = {}
+        self._lock = threading.RLock()
+
+    def add(self, shape: Shape, name: str = "", *, meta: Geometry | None = None) -> Geometry:
+        """Registra una forma en sus coordenadas locales. `meta` conserva ids al reabrir."""
+        with self._lock:
+            table = _face_table(shape, meta.faces if meta else None)
+            if not table:
+                raise A3DError(
+                    "geometry_empty",
+                    f"«{name or 'sin nombre'}» no contiene caras.",
+                    hint="Comprueba que el STEP incluya sólidos o superficies, no solo curvas.",
+                )
+            box = shape.bounding_box()
+            solids = shape.solids()
+            volume = float(sum(s.volume for s in solids))
+            if solids and volume > 0:
+                com = tuple(
+                    sum(_vec(s.center())[k] * s.volume for s in solids) / volume for k in range(3)
+                )
+            else:
+                com = _vec(box.center())
+            if meta:
+                gid = meta.id
+            else:
+                key = repr([(f.id, round(f.area, 3)) for f in table]).encode()
+                gid = "g_" + hashlib.sha1(key).hexdigest()[:10]
+                if gid in self._meta:
+                    return self._meta[gid]
+            geometry = Geometry(
+                id=gid,
+                name=meta.name if meta else name,
+                bbox_min=_vec(box.min),
+                bbox_max=_vec(box.max),
+                volume=max(volume, 0.0),
+                area=float(shape.area),
+                center_of_mass=com,  # type: ignore[arg-type]
+                solids=len(solids),
+                faces=table,
+            )
+            self._shapes[gid] = shape
+            self._meta[gid] = geometry
+            geometry.triangles = len(self.mesh(gid).triangles)
+            return geometry
+
+    def shape(self, gid: str) -> Shape:
+        if gid not in self._shapes:
+            raise NotFound("geometry", gid)
+        return self._shapes[gid]
+
+    def meta(self, gid: str) -> Geometry:
+        if gid not in self._meta:
+            raise NotFound("geometry", gid)
+        return self._meta[gid]
+
+    def mesh(self, gid: str, quality: str = "normal") -> MeshData:
+        if quality not in QUALITY:
+            raise A3DError("quality_invalid", f"Calidad desconocida: {quality}.", hint="draft, normal o fine")
+        with self._lock:
+            key = (gid, quality)
+            if key not in self._meshes:
+                self._meshes[key] = tessellate(self.shape(gid), self.meta(gid).faces, quality)
+            return self._meshes[key]
+
+    def put_mesh(self, gid: str, mesh: MeshData, quality: str = "normal") -> None:
+        self._meshes[(gid, quality)] = mesh
+
+    def ids(self) -> list[str]:
+        return list(self._shapes)

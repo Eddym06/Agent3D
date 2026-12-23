@@ -1,0 +1,75 @@
+# Sistema de diseño
+
+Lo cambia solo el orquestador. Los tokens viven en `frontend/src/ui/tokens.css`; este documento explica el porqué.
+
+## Mundo físico
+
+- **Referente:** una mesa de metrología. Granito mate, instrumentos calibrados, luz cenital suave.
+- **Materia:** superficies mate y planas. La profundidad sale de la diferencia de luminancia y de bordes finos. Solo flota lo que de verdad flota (menús, diálogos, barra de vista).
+- **Temperamento:** serena, precisa y densa sin apretar. La pieza 3D es lo más saturado de la pantalla.
+
+## Color con significado
+
+| Token | Claro | Oscuro | Uso |
+|---|---|---|---|
+| `--bg` | `#e4e7e9` | `#121517` | Marco de la aplicación |
+| `--surface` | `#f6f7f8` | `#1a1e21` | Paneles |
+| `--surface-2` | `#eaedef` | `#242a2e` | Campos, controles, fila activa |
+| `--border` | `#d3d8db` | `#2f363b` | Separadores |
+| `--text` / `--text-muted` | `#14181b` / `#535d65` | `#e7ebed` / `#9da8b0` | AA sobre las tres superficies |
+| `--accent` | `#17579c` | `#84b8f3` | **Tú.** Azul de trazado, el tinte con que se marca una pieza antes de medirla. Selección, acción principal, foco |
+| `--agent` | `#b8400b` | `#ff9159` | **La IA.** Minio, la imprimación naranja. Cursor, anotaciones y actividad del agente. Nada más usa este color |
+| `--ok` / `--warn` / `--danger` | verde / ámbar / rojo | | Estados reales, siempre con texto o icono |
+
+Azul = persona, naranja = agente. Esa pareja es la firma del producto: quien mire la pantalla sabe quién hizo qué.
+Ejes: X `#c8413b`, Y `#4d8f3a`, Z `#2f6fbf`. Mapas de resultados: secuencial perceptual (`viridis` o similar), nunca arcoíris, siempre con leyenda y unidades.
+
+## Tipografía
+
+- **Archivo Variable** para toda la interfaz. Títulos con `font-stretch: 112%` y peso 600: recuerda a la placa grabada de un instrumento.
+- **Spline Sans Mono** para cifras, medidas, atajos e identificadores.
+- Escala: 11 (metadatos), 12 (secundario), 13 (base), 15 (título de panel), 20 (diálogo), 30 (bienvenida). Tres pesos: 400, 500, 600.
+- Cifras siempre con `tabular-nums` y la unidad en `--text-muted`.
+
+## Espacio y forma
+
+- Rejilla de 4 px. Controles de 28 px; la acción principal, 32 px. En puntero táctil, mínimo 44 px.
+- Radios 4 / 7 / 11. Interior = exterior − relleno.
+- Los grupos se separan con espacio, no con cajas. Prohibida una caja dentro de otra caja.
+- Sombras: solo `--shadow-float`, para lo que flota.
+
+## Iconos
+
+Phosphor, peso `regular`, 16 px (18 en la barra de vista). `fill` solo para un estado activado. Sin emojis. Un botón con solo icono usa `IconButton`, que obliga a tener etiqueta.
+
+## Movimiento
+
+Una sola física: llega rápido, frena suave, sin rebote.
+
+| Token | Valor | Para |
+|---|---|---|
+| `--dur-tap` | 110 ms | Pulsar, hover |
+| `--dur-panel` | 220 ms | Paneles, menús, diálogos |
+| `--dur-exit` | 150 ms | Salidas |
+| `--ease-out` | `cubic-bezier(.16,1,.3,1)` | Entradas |
+| `--ease-in` | `cubic-bezier(.4,0,1,1)` | Salidas |
+| Cámara | 650 ms, `easeInOutCubic` | Encuadrar, cambiar de vista |
+| Explosión | 900 ms, escalonada por nivel | De dentro hacia fuera |
+| Sólido → color | 700 ms | Barrido de abajo arriba, una sola vez al abrir |
+| Cursor del agente | 450–700 ms según distancia | Llega **antes** de que se ejecute la acción |
+
+- En la interfaz se animan solo `transform` y `opacity`. En la escena, `AnimationMixer` o el bucle de `SceneApi.onFrame`.
+- Si no comunica origen, cambio, progreso o vida, se quita.
+- `prefers-reduced-motion`: fundidos de 100 ms o cambio directo. En la escena, `motionScale()` de `core/motion.ts` devuelve 0. Las simulaciones y animaciones que el usuario pide explícitamente sí se reproducen.
+
+## Estructura
+
+Barra superior (proyecto · bancos de trabajo · acciones), panel izquierdo (piezas), visor, panel derecho (contexto) y franja inferior (tiempo). Los bancos son tareas: **Ensamblar, Mover, Armar, Resistencia, Imprimir**. Cambiar de banco cambia los paneles, nunca la cámara ni la selección.
+
+## Voz
+
+Español directo, de tú, frases cortas y verbos concretos: «Suelta aquí un STEP», no «Potencia tu flujo». Los errores dicen qué pasó y qué hacer. Los resultados aproximados llevan siempre la palabra **Borrador**. Sin jerga interna (`job`, `payload`, ids) salvo en modo detalle.
+
+## Antes de dar por buena una pantalla
+
+Captura en claro y oscuro a 1440×900 y 1100×700; vacío, cargando, error y éxito; teclado completo; reducir movimiento; consola limpia. Pregunta final: ¿qué puedo quitar?

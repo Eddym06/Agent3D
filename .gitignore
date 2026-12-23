@@ -1,0 +1,17 @@
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.tgrep/
+.tools/
+.worktrees/
+.home/
+.env*
+*.log
+*.tmp
+*.gcode
+.claude/settings.local.json
+.claude/worktrees/

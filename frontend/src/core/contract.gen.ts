@@ -1,0 +1,573 @@
+/* Generado por `pnpm contract`. No lo edites: cambia backend/agent3d/core/models.py */
+
+export interface Wire {
+  Anchor?: Anchor;
+  Annotation?: Annotation;
+  AppState?: AppState;
+  Camera?: Camera;
+  CommandRequest?: CommandRequest;
+  CommandResponse?: CommandResponse;
+  Document?: Document;
+  Event?: Event;
+  Face?: Face;
+  FaceRef?: FaceRef;
+  Geometry?: Geometry;
+  Group?: Group;
+  HistoryInfo?: HistoryInfo;
+  InputJoint?: InputJoint;
+  InputManifest?: InputManifest;
+  InputPart?: InputPart;
+  InputStep?: InputStep;
+  JobInfo?: JobInfo;
+  Joint?: Joint;
+  Limits?: Limits;
+  Manifest?: Manifest;
+  Material?: Material;
+  Motor?: Motor;
+  Part?: Part;
+  Pose?: Pose2;
+  SectionPlane?: SectionPlane;
+  Selection?: Selection;
+  Session?: Session;
+  Step?: Step;
+  Units?: Units;
+}
+export interface Anchor {
+  face: string | null;
+  part: string | null;
+  /**
+   * Local a la pieza si hay `part`; si no, mundo
+   */
+  point: [number, number, number] | null;
+}
+export interface Annotation {
+  anchor: Anchor;
+  author: "human" | "agent";
+  created: string;
+  id: string;
+  resolved: boolean;
+  text: string;
+}
+/**
+ * Todo lo que un cliente necesita para dibujar la aplicación.
+ */
+export interface AppState {
+  dirty: boolean;
+  document: Document;
+  history: HistoryInfo;
+  jobs: JobInfo[];
+  path: string | null;
+  revision: number;
+  session: Session;
+}
+/**
+ * Lo que se guarda y se puede deshacer.
+ */
+export interface Document {
+  annotations: {
+    [k: string]: Annotation;
+  };
+  /**
+   * Datos persistentes de cada plugin, bajo su propio id
+   */
+  ext: {
+    [k: string]: {
+      [k: string]: unknown;
+    };
+  };
+  geometries: {
+    [k: string]: Geometry;
+  };
+  groups: {
+    [k: string]: Group;
+  };
+  id: string;
+  joints: {
+    [k: string]: Joint;
+  };
+  materials: {
+    [k: string]: Material;
+  };
+  name: string;
+  parts: {
+    [k: string]: Part;
+  };
+  steps: Step[];
+  units: Units;
+}
+/**
+ * Forma inmutable compartida por una o más piezas. La B-Rep vive en geometria.step.
+ */
+export interface Geometry {
+  area: number;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  bbox_max: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  bbox_min: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  center_of_mass: [number, number, number];
+  faces: Face[];
+  id: string;
+  name: string;
+  solids: number;
+  triangles: number;
+  /**
+   * mm³; 0 si no es un sólido cerrado
+   */
+  volume: number;
+}
+export interface Face {
+  /**
+   * mm²
+   */
+  area: number;
+  /**
+   * Eje de cilindros, conos y toros
+   */
+  axis: [number, number, number] | null;
+  axis_origin: [number, number, number] | null;
+  /**
+   * Punto representativo, en coordenadas locales de la pieza (mm)
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  center: [number, number, number];
+  id: string;
+  kind: "plane" | "cylinder" | "cone" | "sphere" | "torus" | "bspline" | "other";
+  /**
+   * Normal exterior en `center`, coordenadas locales
+   */
+  normal: [number, number, number] | null;
+  radius: number | null;
+}
+export interface Group {
+  id: string;
+  name: string;
+  parent: string | null;
+}
+export interface Joint {
+  /**
+   * Eje de giro o avance, en el mundo con piezas en `home`
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  axis: [number, number, number];
+  /**
+   * Dirección de la ranura en pin_slot
+   */
+  axis2: [number, number, number] | null;
+  child: string;
+  /**
+   * N·m·s/rad en giros, N·s/m en deslizamientos
+   */
+  damping: number;
+  /**
+   * N·m en giros, N en deslizamientos
+   */
+  friction: number;
+  id: string;
+  /**
+   * grados en giros, mm en deslizamientos
+   */
+  limits: Limits | null;
+  /**
+   * Segundo grado de libertad: mm en cylindrical y pin_slot
+   */
+  limits2: Limits | null;
+  motor: Motor | null;
+  name: string;
+  /**
+   * Punto de la junta en el mundo con las piezas en `home` (mm)
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  origin: [number, number, number];
+  /**
+   * Pieza base; null = suelo
+   */
+  parent: string | null;
+  type: "fixed" | "revolute" | "slider" | "cylindrical" | "ball" | "planar" | "pin_slot";
+  /**
+   * Posición actual (grados o mm)
+   */
+  value: number;
+}
+export interface Limits {
+  lower: number;
+  upper: number;
+}
+export interface Motor {
+  /**
+   * Ganancia derivativa
+   */
+  damping: number | null;
+  enabled: boolean;
+  kind: "position" | "velocity" | "torque";
+  /**
+   * N·m en giros, N en deslizamientos
+   */
+  max_force: number | null;
+  /**
+   * Ganancia proporcional
+   */
+  stiffness: number | null;
+  /**
+   * grados o mm; grados/s o mm/s; N·m o N, según `kind`
+   */
+  target: number;
+}
+export interface Material {
+  color: string;
+  /**
+   * kg/m³
+   */
+  density: number;
+  /**
+   * Coeficiente de fricción de Coulomb aproximado
+   */
+  friction: number;
+  id: string;
+  metalness: number;
+  name: string;
+  poisson: number | null;
+  roughness: number;
+  /**
+   * Origen de los valores
+   */
+  source: string | null;
+  /**
+   * Resistencia última, MPa
+   */
+  ultimate_strength: number | null;
+  /**
+   * Límite elástico, MPa
+   */
+  yield_strength: number | null;
+  /**
+   * Módulo de Young, MPa
+   */
+  young: number | null;
+}
+export interface Part {
+  /**
+   * Sustituye al color del material, #rrggbb
+   */
+  color: string | null;
+  /**
+   * Sustituye a la del material
+   */
+  density: number | null;
+  geometry: string;
+  home: Pose;
+  id: string;
+  locked: boolean;
+  material: string | null;
+  name: string;
+  /**
+   * Grupo que la contiene
+   */
+  parent: string | null;
+  pose: Pose1;
+  visible: boolean;
+}
+/**
+ * Pose ensamblada de referencia
+ */
+export interface Pose {
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  position: [number, number, number];
+  /**
+   * Cuaternión unitario [x, y, z, w]
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
+  quat: [number, number, number, number];
+}
+/**
+ * Pose actual, absoluta
+ */
+export interface Pose1 {
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  position: [number, number, number];
+  /**
+   * Cuaternión unitario [x, y, z, w]
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
+  quat: [number, number, number, number];
+}
+export interface Step {
+  action: "place" | "insert" | "screw" | "snap" | "press" | "glue" | "other";
+  axis: [number, number, number] | null;
+  description: string;
+  /**
+   * s
+   */
+  duration: number;
+  gesture: "none" | "pinch" | "grip" | "twist" | "uncap" | "press";
+  id: string;
+  /**
+   * Piezas que se colocan en este paso
+   */
+  parts: string[];
+  /**
+   * Desplazamiento de entrada relativo a `home`, del punto de partida al final. El último punto se asume identidad aunque no aparezca.
+   */
+  path: Pose2[];
+  title: string;
+  tool: string | null;
+  /**
+   * Vueltas alrededor de `axis` durante la inserción
+   */
+  turns: number;
+  warnings: string[];
+}
+export interface Pose2 {
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  position: [number, number, number];
+  /**
+   * Cuaternión unitario [x, y, z, w]
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
+  quat: [number, number, number, number];
+}
+export interface Units {
+  angle: "deg";
+  density: "kg/m^3";
+  force: "N";
+  length: "mm";
+  mass: "kg";
+  stress: "MPa";
+  time: "s";
+  torque: "N*m";
+}
+export interface HistoryInfo {
+  can_redo: boolean;
+  can_undo: boolean;
+  redo_label: string | null;
+  undo_label: string | null;
+}
+export interface JobInfo {
+  actor: "human" | "agent" | "system";
+  cached: boolean;
+  command: string;
+  created: number;
+  /**
+   * Resultado aproximado
+   */
+  draft: boolean;
+  error: {
+    [k: string]: unknown;
+  } | null;
+  finished: number | null;
+  id: string;
+  message: string;
+  /**
+   * null = indeterminado
+   */
+  progress: number | null;
+  result: {
+    [k: string]: unknown;
+  };
+  status: "queued" | "running" | "done" | "failed" | "cancelled";
+  title: string;
+}
+export interface Session {
+  camera: Camera;
+  edges: boolean;
+  environment: string;
+  explode: number;
+  ext: {
+    [k: string]: {
+      [k: string]: unknown;
+    };
+  };
+  finish: "solid" | "color";
+  grid: boolean;
+  /**
+   * Banco de trabajo activo
+   */
+  mode: string;
+  section: SectionPlane;
+  selection: Selection;
+  shadows: boolean;
+}
+export interface Camera {
+  fov: number;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  position: [number, number, number];
+  projection: "perspective" | "orthographic";
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  target: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  up: [number, number, number];
+}
+export interface SectionPlane {
+  cap: boolean;
+  enabled: boolean;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  normal: [number, number, number];
+  /**
+   * Distancia del plano al origen a lo largo de la normal, mm
+   */
+  offset: number;
+}
+export interface Selection {
+  faces: FaceRef[];
+  parts: string[];
+}
+export interface FaceRef {
+  face: string;
+  part: string;
+}
+export interface CommandRequest {
+  actor: "human" | "agent" | "system";
+  /**
+   * Id del cliente que originó el comando
+   */
+  client: string | null;
+  /**
+   * El usuario ya aprobó un comando que exige confirmación
+   */
+  confirmed: boolean;
+  params: {
+    [k: string]: unknown;
+  };
+}
+export interface CommandResponse {
+  command: string;
+  error: {
+    [k: string]: unknown;
+  } | null;
+  job: JobInfo | null;
+  ok: boolean;
+  result: {
+    [k: string]: unknown;
+  };
+  revision: number;
+}
+export interface Event {
+  actor: "human" | "agent" | "system";
+  data: {
+    [k: string]: unknown;
+  };
+  seq: number;
+  time: number;
+  type: string;
+}
+export interface InputJoint {
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  axis: [number, number, number];
+  axis2: [number, number, number] | null;
+  child: string;
+  damping: number;
+  friction: number;
+  limits: Limits | null;
+  limits2: Limits | null;
+  motor: Motor | null;
+  name: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  origin: [number, number, number];
+  /**
+   * Nombre o ruta en el STEP; null = suelo
+   */
+  parent: string | null;
+  type: "fixed" | "revolute" | "slider" | "cylindrical" | "ball" | "planar" | "pin_slot";
+}
+/**
+ * JSON que acompaña al STEP que entrega la herramienta de CAD.
+ */
+export interface InputManifest {
+  format: "agent3d.input";
+  joints: InputJoint[];
+  materials: Material[];
+  name: string | null;
+  parts: InputPart[];
+  steps: InputStep[];
+  units: Units;
+  version: 1;
+}
+export interface InputPart {
+  color: string | null;
+  density: number | null;
+  /**
+   * Nombre de la pieza en el STEP, o ruta «Conjunto/Sub/Pieza»; admite * y ?
+   */
+  match: string;
+  /**
+   * Id de material de catálogo o de `materials`
+   */
+  material: string | null;
+  name: string | null;
+}
+export interface InputStep {
+  action: "place" | "insert" | "screw" | "snap" | "press" | "glue" | "other";
+  axis: [number, number, number] | null;
+  description: string;
+  duration: number;
+  gesture: "none" | "pinch" | "grip" | "twist" | "uncap" | "press";
+  parts: string[];
+  path: Pose2[];
+  title: string;
+  tool: string | null;
+  turns: number;
+}
+/**
+ * manifest.json dentro de un .a3d
+ */
+export interface Manifest {
+  document: Document;
+  format: "agent3d";
+  generator: string;
+  saved: string;
+  version: number;
+  /**
+   * Última sesión de vista; opcional
+   */
+  view: {
+    [k: string]: unknown;
+  };
+}

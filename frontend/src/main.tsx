@@ -1,0 +1,38 @@
+import { ArrowClockwise, ArrowCounterClockwise, Command, FilePlus, FloppyDisk, FolderOpen, Moon } from "@phosphor-icons/react";
+import { createRoot } from "react-dom/client";
+import { connect, run } from "./core/api";
+import { addMessages, t } from "./core/i18n";
+import { definePlugin, loadPlugins, type Plugin } from "./core/plugins";
+import { useStore } from "./core/store";
+import { App } from "./shell/App";
+import { newProject, pickFiles, save } from "./shell/files";
+import { en, es } from "./shell/messages";
+import { togglePalette } from "./shell/Palette";
+import "./ui/tokens.css";
+import "./ui/ui.css";
+
+addMessages({ es, en });
+
+const isDark = () => {
+  const theme = useStore.getState().ui.theme;
+  return theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+};
+
+const shell = definePlugin({
+  id: "shell",
+  actions: () => [
+    { id: "shell.palette", label: t("shell.palette"), icon: Command, keys: "mod+k", run: togglePalette },
+    { id: "files.open", label: t("files.open"), icon: FolderOpen, keys: "mod+o", keywords: "step a3d importar", run: pickFiles },
+    { id: "files.save", label: t("files.save"), icon: FloppyDisk, keys: "mod+s", run: () => void save() },
+    { id: "files.new", label: t("files.new"), icon: FilePlus, run: () => void newProject() },
+    { id: "shell.undo", label: t("shell.undo"), icon: ArrowCounterClockwise, keys: "mod+z", when: (s) => s.history.can_undo ?? false, run: () => void run("project.undo") },
+    { id: "shell.redo", label: t("shell.redo"), icon: ArrowClockwise, keys: "mod+shift+z", when: (s) => s.history.can_redo ?? false, run: () => void run("project.redo") },
+    { id: "shell.theme", label: t("shell.theme"), icon: Moon, keywords: "tema noche dia", run: () => useStore.getState().setUi({ theme: isDark() ? "light" : "dark" }) },
+    { id: "shell.themeSystem", label: t("shell.themeSystem"), icon: Moon, keywords: "tema automatico", run: () => useStore.getState().setUi({ theme: "system" }) },
+  ],
+});
+
+const found = import.meta.glob<{ default: Plugin }>("./plugins/*/index.{ts,tsx}", { eager: true });
+loadPlugins([shell, ...Object.values(found).map((m) => m.default)]);
+connect();
+createRoot(document.getElementById("root")!).render(<App />);

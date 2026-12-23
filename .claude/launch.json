@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "api", "runtimeExecutable": "backend/.venv/Scripts/python.exe", "runtimeArgs": ["-m", "agent3d.cli", "serve", "--port", "8100"], "port": 8100 },
+    { "name": "web", "runtimeExecutable": "node", "runtimeArgs": ["frontend/node_modules/vite/bin/vite.js", "frontend", "--config", "frontend/vite.config.ts"], "port": 5180 },
+    { "name": "mini-cad", "runtimeExecutable": "python", "runtimeArgs": ["examples/mini-cad/app.py"], "port": 8000 }
+  ]
+}

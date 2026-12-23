@@ -1,0 +1,36 @@
+# Arquitectura
+
+```
+ persona ─ interfaz (React + three.js) ─┐
+                                        ├─ POST /api/commands/{nombre} ─ Bus ─ plugin ─ Documento
+ IA ─ MCP o function calling ───────────┘                                 │
+          ▲                                                               ▼
+          └──────────────── eventos por WebSocket ◄──────────────── EventHub / trabajos
+```
+
+- `core/models.py` es el contrato. Tras cambiarlo: `agent3d contracts` y `pnpm contract`.
+- **Document** (se guarda y se deshace) y **Session** (vista compartida, no se deshace).
+- **Unidades:** mm, grados, kg, kg/m³, N, N·m, MPa, s. Z arriba. Cuaterniones `[x, y, z, w]`. Poses absolutas. MuJoCo usa `[w, x, y, z]` y metros: convierte en la frontera.
+- **.a3d:** ZIP con `manifest.json`, `geometria.step`, `mallas/<geometría>.a3dm`, `anotaciones/`, `resultados/`. Al abrir se valida todo y nunca se ejecuta contenido del proyecto.
+- **Entrada de CAD:** STEP + JSON según `contracts/input.schema.json`. Ejemplo en `examples/prensa/`.
+
+## Añadir una función
+
+Backend, `agent3d/plugins/<id>/__init__.py`:
+
+```python
+class PaintParams(Params):
+    parts: list[str] = Field(description="Piezas a pintar")
+    color: str
+
+@command("parts.paint", "Pintar piezas", kind="edit", targets=lambda p: p.parts, examples=[{"parts": ["p_1"], "color": "#ff0000"}])
+def paint(ctx: Context, p: PaintParams) -> dict:
+    """Cambia el color. Esta descripción es la que lee la IA: di qué hace, unidades y límites."""
+    for pid in p.parts:
+        ctx.part(pid).color = p.color
+    return {"painted": len(p.parts)}
+```
+
+Con eso ya existe como botón posible, endpoint, herramienta MCP y función. Cálculos largos: `job=True`, `ctx.job.progress(0.4, "Mallando")`, `ctx.job.check()`, `ctx.job.run_process([...])`, caché con `ctx.app.jobs.cache_key/cache_path`. Para aplicar cambios al terminar, `ctx.commit(lambda doc: ...)`. Datos persistentes propios en `doc.ext["<id>"]`; binarios en `app.project.results["<id>/archivo"]`; rutas binarias extra con `router` → `/api/x/<id>/...`. Emite eventos propios con `ctx.emit("<id>.algo", {...})`.
+
+Frontend, `src/plugins/<id>/index.ts` con `export default definePlugin({...})`: bancos, paneles, herramientas de vista, acciones con atajo, `onScene`, `onEvent`, textos en `messages`. Lee de `useStore`, cambia solo con `run()`/`runJob()`, dibuja solo con `SceneApi` y componentes de `src/ui`.

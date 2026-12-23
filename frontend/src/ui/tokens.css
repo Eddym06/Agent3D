@@ -1,0 +1,67 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/spline-sans-mono";
+
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#e4e7e9, #121517);
+  --surface: light-dark(#f6f7f8, #1a1e21);
+  --surface-2: light-dark(#eaedef, #242a2e);
+  --surface-3: light-dark(#dde2e5, #2f363b);
+  --border: light-dark(#d3d8db, #2f363b);
+  --border-strong: light-dark(#a9b2b8, #4b555c);
+  --text: light-dark(#14181b, #e7ebed);
+  --text-muted: light-dark(#535d65, #9da8b0);
+
+  --accent: light-dark(#17579c, #84b8f3);
+  --accent-soft: light-dark(#d6e4f3, #1d3148);
+  --on-accent: light-dark(#ffffff, #0b1a2a);
+  --agent: light-dark(#b8400b, #ff9159);
+  --agent-soft: light-dark(#f8e0d4, #3d2418);
+  --ok: light-dark(#23703f, #74c78f);
+  --warn: light-dark(#875a00, #e5b454);
+  --danger: light-dark(#b3261e, #ff8a80);
+  --danger-soft: light-dark(#f7dcd9, #43211f);
+
+  --font-sans: "Archivo Variable", "Segoe UI", sans-serif;
+  --font-mono: "Spline Sans Mono Variable", Consolas, monospace;
+
+  --r-sm: 4px;
+  --r-md: 7px;
+  --r-lg: 11px;
+  --shadow-float: 0 1px 2px light-dark(#14181b1f, #0006), 0 8px 28px -6px light-dark(#14181b33, #000a);
+
+  --dur-tap: 110ms;
+  --dur-panel: 220ms;
+  --dur-exit: 150ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 13px/1.45 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 600; font-stretch: 112%; letter-spacing: -0.01em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+::selection { background: var(--accent-soft); }
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.mono { font-family: var(--font-mono); font-size: 0.94em; }
+.muted { color: var(--text-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 100ms !important; }
+}
