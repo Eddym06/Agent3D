@@ -46,7 +46,7 @@ def main() -> None:
 
     runtime = Runtime()
     if args.open:
-        response = runtime.bus.execute("project.open", {"path": args.open}, actor="system")
+        response = runtime.bus.execute("project.open", {"path": os.path.abspath(args.open) if os.path.isfile(args.open) else args.open}, actor="system")
         if not response.ok:
             raise SystemExit(response.error["message"] if response.error else "No se pudo abrir")
     uvicorn.run(create_app(runtime), host=args.host, port=args.port, log_level="warning")
