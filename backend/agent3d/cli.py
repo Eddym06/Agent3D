@@ -1,4 +1,4 @@
-"""agent3d serve | contracts"""
+"""agent3d serve | mcp | contracts"""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ def main() -> None:
     serve.add_argument("--open", metavar="ARCHIVO", help="Proyecto .a3d que se abre al arrancar")
     contracts = sub.add_parser("contracts", help="Regenera contracts/ desde los modelos")
     contracts.add_argument("--check", action="store_true", help="Falla si contracts/ no está al día")
+    mcp = sub.add_parser("mcp", help="Servidor MCP por stdio, conectado al Agent3D que ya esté abierto")
+    mcp.add_argument("--url", default=os.environ.get("AGENT3D_URL", "http://127.0.0.1:8100"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -23,6 +25,12 @@ def main() -> None:
         from .contracts import write_contracts
 
         raise SystemExit(write_contracts(check=args.check))
+
+    if args.cmd == "mcp":
+        from .plugins.agent.mcp_server import run_stdio
+
+        run_stdio(args.url)
+        return
 
     import uvicorn
 

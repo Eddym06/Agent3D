@@ -36,6 +36,7 @@ export class Stage implements SceneApi {
   private meshes = new Map<string, Promise<PartMesh>>();
   private ready = new Map<string, PartMesh>();
   private transient = new Map<string, Pose>();
+  private veil = new Map<string, "hidden" | "ghost">();
   private frames = new Set<(dt: number, now: number) => void>();
   private grid?: GridHelper;
   private lineMaterial = new LineBasicMaterial();
@@ -161,7 +162,11 @@ export class Stage implements SceneApi {
       const part = doc.parts[id];
       if (!part) continue;
       const mat = part.material ? doc.materials[part.material] : undefined;
-      node.group.visible = part.visible ?? true;
+      const veil = this.veil.get(id);
+      node.group.visible = part.visible && veil !== "hidden";
+      node.material.transparent = veil === "ghost";
+      node.material.opacity = veil === "ghost" ? 0.12 : 1;
+      node.material.depthWrite = veil !== "ghost";
       node.material.color.set(part.color ?? mat?.color ?? "#9aa3ab");
       node.material.roughness = mat?.roughness ?? 0.5;
       node.material.metalness = (mat?.metalness ?? 0) * 0.35;
@@ -215,6 +220,16 @@ export class Stage implements SceneApi {
     this.transient.clear();
     ids.forEach((id) => this.place(id));
     this.invalidate();
+  }
+
+  setTransientVisibility(id: string, state: "hidden" | "ghost" | null) {
+    if (state) this.veil.set(id, state); else this.veil.delete(id);
+    this.paint();
+  }
+
+  clearTransientVisibility() {
+    this.veil.clear();
+    this.paint();
   }
 
   setPartOverlay(id: string, overlay: Parameters<SceneApi["setPartOverlay"]>[1]) {

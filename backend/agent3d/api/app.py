@@ -48,7 +48,10 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        yield
+        async with contextlib.AsyncExitStack() as stack:
+            for start in rt.lifespans:
+                await stack.enter_async_context(start())
+            yield
         rt.close()
 
     app = FastAPI(title="Agent3D", version=__version__, lifespan=lifespan, docs_url="/api/docs",
@@ -155,6 +158,9 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
             rt.hub.unsubscribe(token)
     for plugin, router in rt.routers.items():
         app.include_router(router, prefix=f"/api/x/{plugin}", tags=[plugin])
+
+    for path, mounted in rt.mounts.items():
+        app.mount(path, mounted)
 
     dist = REPO / "frontend" / "dist"
     if dist.is_dir():

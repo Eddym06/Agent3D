@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import base64
+import io
+import json
+import threading
+import time
+
+import anyio
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from agent3d.api.app import create_app
+from agent3d.plugins.agent.tools import agent_specs, call_tool, definitions
+
+
+def find(node, key):
+    if isinstance(node, dict):
+        return key in node or any(find(v, key) for v in node.values())
+    return isinstance(node, list) and any(find(v, key) for v in node)
+
+
+@pytest.mark.parametrize("fmt", ["openai", "openai-responses", "anthropic", "gemini", "mcp"])
+def test_definitions_are_portable(rt, fmt):
+    tools = definitions(fmt)
+    assert len(tools) == len(agent_specs()) > 10
+    for t in tools:
+        body = t.get("function", t)
+        schema = body.get("parameters") or body.get("input_schema") or body.get("inputSchema")
+        assert schema["type"] == "object" and "properties" in schema
+        assert not find(schema, "$ref") and not find(schema, "prefixItems") and not find(schema, "$defs")
+        if fmt == "gemini":
+            assert not find(schema, "additionalProperties")
+    json.dumps(tools)
+
+
+def test_call_reports_errors_the_model_can_fix(prensa):
+    bad = call_tool(prensa, "view_select", {"parts": ["p_nada"]})
+    assert not bad["ok"] and "p_base" in bad["error"]["details"]["known"]
+    unknown = call_tool(prensa, "volar", {})
+    assert unknown["error"]["code"] == "command_not_found" and "agent_look" in unknown["error"]["details"]["tools"]
+    assert call_tool(prensa, "view_select", {"parts": ["p_base"]})["result"]["parts"] == ["p_base"]
+
+
+def test_look_without_browser(prensa):
+    out = call_tool(prensa, "agent_look", {"view": "iso", "width": 480, "height": 360, "highlight": ["p_moving"]})
+    assert out["ok"], out
+    assert out["result"]["source"] == "server"
+    im = np.asarray(Image.open(io.BytesIO(base64.b64decode(out["images"][0]["data"]))).convert("RGB")).astype(int)
+    assert im.shape == (360, 480, 3)
+    background = im[2, 2]
+    covered = (np.abs(im - background).sum(axis=2) > 40)
+    assert 0.1 < covered.mean() < 0.8, "la prensa debe ocupar una parte razonable de la imagen"
+    assert not covered[:4].any() and not covered[-4:].any(), "la pieza no debe salirse del encuadre"
+    blue = (im[..., 2] - im[..., 0] > 60).mean()
+    assert blue > 0.01, "la pieza resaltada se ve azul"
+
+
+def test_look_in_empty_project(rt):
+    assert call_tool(rt, "agent_look", {"view": "iso"})["error"]["code"] == "nothing_visible"
+
+
+def test_annotations(prensa, run):
+    face = next(iter(prensa.project.document.geometries[prensa.project.document.parts["p_base"].geometry].faces))
+    note = call_tool(prensa, "annotations_add", {"text": "Mira", "anchor": {"part": "p_base", "face": face.id}})["result"]
+    assert note["author"] == "agent" and note["anchor"]["point"] == list(face.center) or tuple(note["anchor"]["point"]) == face.center
+    run("annotations.edit", note=note["id"], resolved=True)
+    assert prensa.project.document.annotations[note["id"]].resolved
+    run("annotations.delete", note=note["id"])
+    run("project.undo")
+    assert note["id"] in prensa.project.document.annotations
+    assert not prensa.bus.execute("annotations.add", {"text": "x", "anchor": {}}).ok
+
+
+def test_checkpoints(prensa, run):
+    run("project.checkpoint", name="a")
+    run("project.rename", name="Otra")
+    run("project.restore", name="a")
+    assert prensa.project.document.name == "Prensa de banco"
+    run("project.undo")
+    assert prensa.project.document.name == "Otra"
+
+
+def test_waiting_does_not_block_others(prensa, run):
+    job = prensa.jobs.start("x", "x", lambda c: time.sleep(1.5))
+    seen = []
+    th = threading.Thread(target=lambda: seen.append(run("jobs.wait", job=job.id, timeout=5)))
+    th.start()
+    time.sleep(0.1)
+    t = time.monotonic()
+    run("project.rename", name="Rápido")
+    assert time.monotonic() - t < 0.5
+    th.join()
+    assert seen[0]["status"] == "done"
+
+
+def test_cursor_and_viewer_capture(prensa):
+    """Un navegador simulado: confirma el cursor y entrega la captura."""
+    with TestClient(create_app(prensa)) as c, c.websocket_connect("/api/events") as ws:
+        ws.receive_json()
+        out = {}
+        th = threading.Thread(target=lambda: out.update(c.post("/api/x/agent/call", json={
+            "name": "view_select", "arguments": {"parts": ["p_rod"]}}).json()))
+        th.start()
+        intent = ws.receive_json()
+        assert intent["type"] == "agent.intent" and intent["data"]["targets"] == ["p_rod"] and intent["data"]["wait"]
+        assert prensa.project.session.selection.parts == [], "la acción espera a que llegue el cursor"
+        c.post(f"/api/x/agent/arrived/{intent['data']['id']}?hidden=true")  # única ventana: cuenta
+        th.join(5)
+        assert out["ok"] and prensa.project.session.selection.parts == ["p_rod"]
+
+        th = threading.Thread(target=lambda: out.update(c.post("/api/x/agent/call", json={"name": "agent_look", "arguments": {}}).json()))
+        th.start()
+        while (e := ws.receive_json())["type"] != "agent.capture":
+            pass
+        assert c.post(f"/api/x/agent/captures/{e['data']['id']}", content=b"no soy un png").status_code == 400
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 48), "red").save(buf, "PNG")
+        c.post(f"/api/x/agent/captures/{e['data']['id']}", content=buf.getvalue())
+        th.join(8)
+        assert out["result"]["source"] == "viewer" and out["images"]
+        assert c.get(out["result"]["image"]["url"]).status_code == 200
+        assert c.get("/api/x/agent/captures/..%2f..%2fx.png").status_code in (400, 404)
+
+
+def test_mcp_over_http(prensa):
+    import socket
+
+    import uvicorn
+    from mcp.client.session import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    server = uvicorn.Server(uvicorn.Config(create_app(prensa), log_level="error"))
+    th = threading.Thread(target=lambda: server.run(sockets=[sock]), daemon=True)
+    th.start()
+
+    async def go():
+        async with streamable_http_client(f"http://127.0.0.1:{sock.getsockname()[1]}/mcp/") as streams:
+            async with ClientSession(streams[0], streams[1]) as s:
+                await s.initialize()
+                tools = (await s.list_tools()).tools
+                assert {"project_get_state", "agent_look"} <= {t.name for t in tools}
+                r = await s.call_tool("agent_look", {"view": "top", "width": 200, "height": 200})
+                assert not r.is_error if hasattr(r, "is_error") else not r.isError
+                assert [x.type for x in r.content] == ["text", "image"]
+
+    while not server.started:
+        time.sleep(0.05)
+    try:
+        anyio.run(go)
+    finally:
+        server.should_exit = True
+        th.join(5)

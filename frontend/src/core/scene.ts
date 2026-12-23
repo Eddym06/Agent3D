@@ -14,6 +14,9 @@ export interface SceneApi {
   /** Pose temporal (simulación, animación, arrastre). null devuelve la pieza a la del documento. No genera comandos. */
   setTransientPose(id: string, pose: Pose | null): void;
   clearTransientPoses(): void;
+  /** Oculta o atenúa una pieza de forma temporal, sin tocar el documento. null la restaura. */
+  setTransientVisibility(id: string, state: "hidden" | "ghost" | null): void;
+  clearTransientVisibility(): void;
   /** Sustituye la apariencia de una pieza, por ejemplo con un mapa de tensiones. null la restaura. */
   setPartOverlay(id: string, overlay: { geometry: BufferGeometry; material: Material } | null): void;
   /** Añade contenido propio en coordenadas del mundo (mm). Devuelve cómo quitarlo; el dueño libera sus recursos. */
@@ -38,11 +41,11 @@ const waiting = new Map<Ready, (() => void) | void>();
 
 /** Solo lo llama el visor al montarse (y con null al desmontarse). */
 export function provideScene(scene: SceneApi | null) {
+  current = scene;
   for (const [fn, cleanup] of waiting) {
     if (cleanup) cleanup();
     waiting.set(fn, scene ? fn(scene) : undefined);
   }
-  current = scene;
 }
 
 export const getScene = () => current;

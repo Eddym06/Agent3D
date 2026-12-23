@@ -15,6 +15,7 @@ kind:
     session  cambia la vista, no se deshace         modifica ctx.session
     edit     cambia el documento, se puede deshacer modifica ctx.doc
     control  administra proyecto o historial        usa ctx.app
+Con blocking=True se ejecuta fuera del candado: para esperar algo (una captura, un trabajo) sin frenar a los demás.
 Con job=True se ejecuta en segundo plano sobre una copia; usa ctx.job y, para aplicar, ctx.commit().
 """
 
@@ -60,6 +61,7 @@ class CommandSpec:
     agent: bool = True
     targets: Callable[[Any], list[str]] | None = None
     merge: bool = False
+    blocking: bool = False
     examples: list[dict[str, Any]] = field(default_factory=list)
     plugin: str = ""
 
@@ -103,7 +105,7 @@ registry = CommandRegistry()
 
 def command(name: str, title: str, *, kind: Kind = "query", job: bool = False, confirm: str | None = None,
             agent: bool = True, targets: Callable[[Any], list[str]] | None = None, merge: bool = False,
-            examples: list[dict[str, Any]] | None = None) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+            blocking: bool = False, examples: list[dict[str, Any]] | None = None) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Registra un comando. `confirm` es el motivo por el que la IA debe pedir permiso antes."""
 
     def wrap(fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -116,10 +118,12 @@ def command(name: str, title: str, *, kind: Kind = "query", job: bool = False, c
         if not doc:
             raise TypeError(f"{name}: falta la descripción (docstring)")
         module = fn.__module__.split(".")
+        if blocking and kind in ("edit", "session"):
+            raise TypeError(f"{name}: blocking no puede modificar el proyecto; usa ctx.app.bus.execute")
         plugin = module[module.index("plugins") + 1] if "plugins" in module else "core"
         registry.add(CommandSpec(name=name, title=title, description=doc, params=params,
                                  fn=fn if len(args) > 1 else lambda ctx, _: fn(ctx), kind=kind, job=job,
-                                 confirm=confirm, agent=agent, targets=targets, merge=merge,
+                                 confirm=confirm, agent=agent, targets=targets, merge=merge, blocking=blocking,
                                  examples=examples or [], plugin=plugin))
         return fn
 
@@ -209,6 +213,8 @@ class Bus:
 
                 job = app.jobs.start(spec.name, spec.title, run, actor=actor,
                                      draft=bool(getattr(params, "draft", False)))
+            elif spec.blocking:
+                result = self._run(spec, params, actor)
             else:
                 with self.lock:
                     result = self._run(spec, params, actor)

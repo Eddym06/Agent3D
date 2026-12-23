@@ -1,0 +1,163 @@
+"""Una sola fuente para MCP, OpenAI, Anthropic y Gemini: el registro de comandos."""
+
+from __future__ import annotations
+
+import base64
+import json
+from typing import TYPE_CHECKING, Any, Literal
+
+from ...core.bus import CommandSpec, registry
+from ...core.errors import A3DError
+
+if TYPE_CHECKING:
+    from ...core.runtime import Runtime
+
+Format = Literal["openai", "openai-responses", "anthropic", "gemini", "mcp"]
+MAX_CHARS = 60_000
+_CONFIRM = {
+    "type": "boolean",
+    "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
+}
+
+
+def portable_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """JSON Schema que entienden todos los proveedores: sin $ref, sin títulos y sin prefixItems."""
+    defs = schema.get("$defs", {})
+
+    def walk(node: Any, props: bool = False) -> Any:
+        if isinstance(node, list):
+            return [walk(n) for n in node]
+        if not isinstance(node, dict):
+            return node
+        if not props and "$ref" in node:
+            target = walk(defs[node["$ref"].split("/")[-1]])
+            return {**target, **{k: walk(v) for k, v in node.items() if k != "$ref"}}
+        out = {}
+        for k, v in node.items():
+            if not props and k in ("$defs", "title", "discriminator"):
+                continue
+            if not props and k == "prefixItems":
+                kinds = {json.dumps(walk(i), sort_keys=True) for i in v}
+                out["items"] = json.loads(kinds.pop()) if len(kinds) == 1 else {}
+                continue
+            if k in ("default", "const", "enum", "examples") and not props:
+                out[k] = v
+                continue
+            out[k] = walk(v, props=(k == "properties" and not props))
+        return out
+
+    result = walk(schema)
+    result.setdefault("properties", {})
+    return result
+
+
+def _gemini(node: Any, props: bool = False) -> Any:
+    """Gemini no admite additionalProperties ni la unión con null: usa nullable."""
+    if isinstance(node, list):
+        return [_gemini(n) for n in node]
+    if not isinstance(node, dict):
+        return node
+    if props:
+        return {k: _gemini(v) for k, v in node.items()}
+    node = {k: v for k, v in node.items() if k not in ("additionalProperties", "exclusiveMinimum", "exclusiveMaximum", "default")}
+    options = node.get("anyOf")
+    if options and any(o.get("type") == "null" for o in options):
+        rest = [o for o in options if o.get("type") != "null"]
+        base = {k: v for k, v in node.items() if k != "anyOf"}
+        return {**_gemini(rest[0] if len(rest) == 1 else {"anyOf": rest}), **_gemini(base), "nullable": True}
+    if "const" in node:
+        node["enum"] = [node.pop("const")]
+    return {k: _gemini(v, props=k == "properties") for k, v in node.items()}
+
+
+def agent_specs() -> list[CommandSpec]:
+    return [s for s in registry.all() if s.agent and not s.name.startswith("test.")]
+
+
+def describe(spec: CommandSpec) -> str:
+    text = spec.description
+    if spec.job:
+        text += "\nCálculo en segundo plano: si no termina a tiempo devuelve un trabajo; sigue con jobs_wait."
+    if spec.confirm:
+        text += f"\nPide permiso al usuario antes de usarla: {spec.confirm}"
+    if spec.examples:
+        text += "\nEjemplos: " + "; ".join(json.dumps(e, ensure_ascii=False) for e in spec.examples[:3])
+    return text
+
+
+def tool_schema(spec: CommandSpec) -> dict[str, Any]:
+    schema = portable_schema(spec.schema())
+    if spec.confirm:
+        schema["properties"]["confirmed"] = _CONFIRM
+    return schema
+
+
+def definitions(fmt: Format) -> list[dict[str, Any]]:
+    out = []
+    for spec in agent_specs():
+        name, text, schema = spec.tool_name, describe(spec), tool_schema(spec)
+        if fmt == "openai":
+            out.append({"type": "function", "function": {"name": name, "description": text, "parameters": schema}})
+        elif fmt == "openai-responses":
+            out.append({"type": "function", "name": name, "description": text, "parameters": schema, "strict": False})
+        elif fmt == "anthropic":
+            out.append({"name": name, "description": text, "input_schema": schema})
+        elif fmt == "gemini":
+            out.append({"name": name, "description": text, "parameters": _gemini(schema)})
+        else:
+            out.append({
+                "name": name, "title": spec.title, "description": text, "inputSchema": schema,
+                "annotations": {"title": spec.title, "readOnlyHint": spec.kind == "query",
+                                "destructiveHint": spec.confirm is not None, "openWorldHint": False},
+            })
+    return out
+
+
+def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 45) -> dict[str, Any]:
+    """Ejecuta una herramienta como la IA. Devuelve {ok, result | error, job?, images}."""
+    out = _call(rt, name, arguments, wait)
+    # La interfaz marca en el registro lo que no salió bien.
+    if not out["ok"]:
+        rt.hub.publish("agent.failed", {"tool": name, "message": out["error"]["message"]}, "agent")
+    return out
+
+
+def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
+    args = dict(arguments)
+    try:
+        spec = registry.get(name)
+        if not spec.agent:
+            raise A3DError("not_for_agents", f"{spec.name} no está disponible para la IA.", status=403)
+    except A3DError as exc:
+        known = [s.tool_name for s in agent_specs()]
+        return {"ok": False, "error": {**exc.to_dict(), "hint": "Usa uno de los nombres de details.tools.",
+                                       "details": {"tools": known}}, "images": []}
+    confirmed = bool(args.pop("confirmed", False)) if spec.confirm else False
+    response = rt.bus.execute(spec.name, args, actor="agent", confirmed=confirmed)
+    if not response.ok:
+        return {"ok": False, "error": response.error, "images": []}
+    result = response.result
+    if response.job:
+        info = rt.jobs.wait(response.job.id, wait)
+        if not info.finished:
+            return {"ok": True, "result": None, "images": [], "job": info.model_dump(exclude={"result"}),
+                    "note": f"Sigue en curso. Llama a jobs_wait con job={info.id}."}
+        if info.status != "done":
+            error = info.error or {"code": "cancelled", "message": "Trabajo cancelado.", "hint": None}
+            return {"ok": False, "error": error, "images": []}
+        result = info.result
+        if info.draft and isinstance(result, dict):
+            result = {"draft": True, **result}
+    images = []
+    if isinstance(result, dict) and isinstance(result.get("image"), dict) and "id" in result["image"]:
+        from .capture import image_path
+
+        path = image_path(rt, result["image"]["id"])
+        if path.is_file():
+            images.append({"mime": "image/png", "data": base64.b64encode(path.read_bytes()).decode()})
+    size = len(json.dumps(result, ensure_ascii=False))
+    if size > MAX_CHARS:
+        return {"ok": False, "images": images, "error": {
+            "code": "result_too_large", "message": f"La respuesta ocupa {size} caracteres, demasiado para leerla entera.",
+            "hint": "La acción sí se realizó. Pide menos: limita `parts`, `include` o el número de muestras.", "details": None}}
+    return {"ok": True, "result": result, "images": images}

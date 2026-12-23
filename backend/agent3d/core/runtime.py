@@ -33,6 +33,8 @@ class Runtime:
         self.project = Project()
         self.bus = Bus(self)
         self.routers: dict[str, Any] = {}
+        self.mounts: dict[str, Any] = {}  # Aplicaciones ASGI de los plugins, por ruta
+        self.lifespans: list[Callable[[], Any]] = []  # Contextos asíncronos que viven con el servidor
         self.plugin_errors: dict[str, str] = {}
         self._load_plugins()
 
@@ -111,7 +113,9 @@ class Runtime:
         if path.suffix.lower() not in suffixes:
             raise A3DError("file_type", f"Se esperaba un archivo {' o '.join(suffixes)}.")
         if exists and not path.is_file():
-            raise A3DError("file_not_found", f"No existe el archivo «{path.name}».", status=404)
+            same = [str(f) for r in self.roots for f in list(r.rglob(path.name))[:5]] if path.name else []
+            raise A3DError("file_not_found", f"No existe el archivo «{path.name}» en esa ruta.", status=404,
+                           hint="Usa la ruta completa que devuelve project.list_files.", details={"candidates": same[:5]})
         return path
 
     def close(self) -> None:
