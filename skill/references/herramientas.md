@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 83 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 93 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -769,6 +769,49 @@ Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cu�
 `steps_verify({})`  
 `steps_verify({"steps": ["s_1a2b3c4d"], "step_mm": 0.5})`  
 
+## Revisión de riesgos
+
+### safety_get_report
+*Leer la revisión de riesgos* · consulta
+
+Última revisión de safety.review, guardada con el proyecto, y el contexto de uso declarado. `stale` = el diseño o el contexto cambiaron después. `report` es null si nunca se ha revisado.
+
+
+### safety_note
+*Anotar un riesgo* · modifica el proyecto; se deshace con project_undo
+
+Anota qué se hizo con un riesgo y lo pasa a atendidos. Atendido no es seguro: el riesgo sigue en el informe con la nota. La IA solo debe usarlo con lo que el usuario haya dicho o hecho, nunca para vaciar la lista.
+
+- `risk`* (texto): Id del riesgo
+- `note` (texto; por defecto `""`): Qué se hizo o se decidió, por ejemplo «Probado con 300 N sin deformarse»
+- `handled` (sí/no; por defecto `true`): false lo vuelve a poner pendiente
+
+`safety_note({"risk": "r_1a2b3c4d5e", "note": "Se añadió una tapa sobre la bisagra"})`  
+
+### safety_review
+*Revisar riesgos* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Busca riesgos para las personas en el diseño: piezas que un niño puede tragar, dedos atrapados al mover una junta, vuelcos, filos, piezas impresas que cargan, calor, alimentos, falta de cálculos. Cada uno trae `why`, en qué se basa (`basis`), qué falta por saber (`unknown`), qué prueba física haría falta (`test`) y qué hacer (`action`). `questions` es lo que conviene preguntar al usuario y guardar con safety.set_context; `not_checked`, lo que no se pudo mirar. Nunca digas que el diseño es seguro, tampoco si la lista sale vacía: di qué se miró y qué falta.
+
+
+### safety_set_context
+*Contar cómo se usará* · modifica el proyecto; se deshace con project_undo
+
+Guarda cómo se usará el objeto: es lo que decide qué riesgos importan. Solo cambia lo que envíes; null vuelve a «no se sabe». Pregúntaselo al usuario y escribe lo que él diga: no lo supongas. Devuelve lo que sabes y lo que falta preguntar.
+
+- `use` (texto): Para qué es y quién lo usa, en una frase
+- `carries_load` (sí/no): ¿Aguanta peso o fuerza?
+- `load_n` (número; de 0 a 10000000.0): Carga prevista, N
+- `holds_people` (sí/no): ¿Sostiene a una persona, o alguien queda debajo?
+- `children` (sí/no): ¿Lo usan niños o está a su alcance?
+- `min_age` (número; de 0 a 99): Edad mínima prevista, años
+- `fixed` (sí/no): ¿Va atornillado o fijado a algo?
+- `food` (sí/no): ¿Toca alimentos?
+- `outdoors` (sí/no): ¿Está a la intemperie?
+- `max_temp` (número; de -60 a 2000): Temperatura máxima, °C
+
+`safety_set_context({"use": "Soporte de pared para una bici", "carries_load": true, "load_n": 150, "children": false})`  
+
 ## Impresión 3D
 
 ### print_check
@@ -849,41 +892,7 @@ Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impres
 Dice si OrcaSlicer está disponible y, si no, qué se descargaría.
 
 
-## Trabajos en segundo plano
-
-### jobs_cancel
-*Cancelar trabajo* · acción sobre archivos o el historial
-
-Pide a un trabajo que se detenga.
-
-- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
-
-
-### jobs_get
-*Consultar trabajo* · consulta
-
-Estado, progreso y resultado de un trabajo en segundo plano.
-
-- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
-
-
-### jobs_list
-*Listar trabajos* · consulta
-
-Trabajos recientes y su estado, sin resultados.
-
-
-### jobs_wait
-*Esperar trabajo* · consulta
-
-Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso.
-
-- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
-- `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
-
-`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`  
-
-## versions
+## Versiones
 
 ### versions_compare
 *Comparar versiones* · consulta
@@ -942,10 +951,103 @@ Guarda una copia con nombre del proyecto entero. No se pierde al deshacer ni al 
 ### versions_show
 *Comparar en 3D* · cambia la vista; no entra en el historial
 
-Superpone una versión al proyecto actual en el visor. Las piezas iguales se atenúan; lo quitado, lo añadido y lo cambiado se distingue por color. Mira el resultado con agent.look y ciérralo con version = null al terminar.
+Superpone una versión al proyecto actual en el visor. Las piezas iguales se atenúan; lo quitado, lo añadido y lo cambiado se distingue por color. Rojo: solo estaba en la versión. Verde: es nuevo. Ámbar: dónde o cómo era lo que cambió. Cambia al banco Ensamblar. Mira el resultado con agent.look y ciérralo con version = null al terminar.
 
 - `version`* (texto): Versión que se superpone a la actual; null cierra la comparación
 - `blend` (número; de 0 a 1; por defecto `0.5`): 0 = solo la versión, 1 = solo lo actual, 0.5 = ambas
 
 `versions_show({"version": "v_1a2b3c4d"})`  
-`versions_show({"version": null})`
+`versions_show({"version": null})`  
+
+## Paneles
+
+### panels_create
+*Crear panel* · modifica el proyecto; se deshace con project_undo
+
+Crea un panel a medida para el usuario: deslizadores, números, interruptores, listas y botones que ejecutan un comando existente, y cifras que salen de una consulta. Úsalo cuando vaya a repetir el mismo ajuste muchas veces. Los controles solo admiten comandos edit o session que no pidan permiso; las cifras, comandos query. En `source` pon de dónde sale el valor actual de cada control. Se comprueba entero al crearlo y `readings` te devuelve las cifras ya leídas: si alguna trae `error`, corrígela con panels.update. No admite código, HTML ni direcciones. Se guarda con el proyecto y se puede deshacer.
+
+- `title`* (texto)
+- `note` (texto; por defecto `""`): Para qué sirve, en una frase
+- `items`* (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source})
+
+`panels_create({"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "items": [{"kind": "slider", "label": "Apertura", "unit": "mm", "min": -30, "max": 30, "step": 0.5, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value", "source": {"command": "joints.list", "path": "joints.id=j_jaw.value"}}, {"kind": "button", "label": "Volver al montaje", "command": "joints.reset"}]})`  
+
+### panels_delete
+*Quitar panel* · modifica el proyecto; se deshace con project_undo
+
+Quita un panel. Lo que se cambió con él se queda como está. Se puede deshacer.
+
+- `panel`* (texto): Id del panel, por ejemplo panel_1a2b3c4d
+
+
+### panels_list
+*Listar paneles* · consulta
+
+Paneles del proyecto con sus elementos. El número de elemento que piden panels.set y panels.read es su posición, desde 0.
+
+
+### panels_read
+*Leer panel* · consulta
+
+Valores actuales de un panel: cada cifra y la posición de cada control que declare `source`.
+
+- `panel`* (texto): Id del panel, por ejemplo panel_1a2b3c4d
+
+`panels_read({"panel": "panel_1a2b3c4d"})`  
+
+### panels_set
+*Usar un control* · acción sobre archivos o el historial
+
+Mueve un control de un panel o pulsa un botón: ejecuta su comando con ese valor. Es lo mismo que hace la persona con el ratón. El cambio queda en el historial con el nombre del comando y se puede deshacer.
+
+- `panel`* (texto): Id del panel, por ejemplo panel_1a2b3c4d
+- `item`* (entero; mín. 0): Posición del control en el panel, desde 0
+- `value` (número o sí/no o texto): Valor nuevo; no hace falta en un botón
+
+`panels_set({"panel": "panel_1a2b3c4d", "item": 0, "value": 12.5})`  
+
+### panels_update
+*Editar panel* · modifica el proyecto; se deshace con project_undo
+
+Cambia el título, la nota o los elementos de un panel. Solo toca lo que envíes.
+
+- `panel`* (texto): Id del panel, por ejemplo panel_1a2b3c4d
+- `title` (texto)
+- `note` (texto)
+- `items` (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source}): Sustituye todos los elementos
+
+`panels_update({"panel": "panel_1a2b3c4d", "title": "Apertura de la mordaza"})`  
+
+## Trabajos en segundo plano
+
+### jobs_cancel
+*Cancelar trabajo* · acción sobre archivos o el historial
+
+Pide a un trabajo que se detenga.
+
+- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
+
+
+### jobs_get
+*Consultar trabajo* · consulta
+
+Estado, progreso y resultado de un trabajo en segundo plano.
+
+- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
+
+
+### jobs_list
+*Listar trabajos* · consulta
+
+Trabajos recientes y su estado, sin resultados.
+
+
+### jobs_wait
+*Esperar trabajo* · consulta
+
+Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso.
+
+- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
+- `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
+
+`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`

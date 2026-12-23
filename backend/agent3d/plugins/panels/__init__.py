@@ -232,7 +232,7 @@ def _read(ctx: Context, panel: Panel) -> list[dict[str, Any]]:
             continue
         key = json.dumps([item.source.command, item.source.params], sort_keys=True)
         if key not in known:
-            known[key] = ctx.app.bus.execute(item.source.command, item.source.params, actor=ctx.actor)
+            known[key] = ctx.app.bus.execute(item.source.command, item.source.params, actor="system")  # Leer no mueve el cursor de la IA
         res = known[key]
         row: dict[str, Any] = {"item": i, "label": item.label, "unit": item.unit}
         try:

@@ -105,8 +105,8 @@ def moving(doc: Document, store: GeometryStore, c: dict[str, Any], check: Callab
             out.append(risk("pinch", "high" if tight and (motor or c["children"]) else "medium", f"«{j.name}» puede atrapar un dedo",
                             f"Entre «{doc.parts[worst.a].name}» y «{doc.parts[worst.b].name}» el hueco pasa de {n(worst.opens)} a {n(worst.closes)} mm. "
                             f"Por {n(FINGER_IN, 0)} mm ya entra la punta de un dedo, y por debajo de {n(FINGER_SAFE, 0)} mm puede aplastarlo." + force
-                            + (f" Pasa en {len(found)} parejas de piezas." if len(found) > 1 else ""),
-                            parts=list(dict.fromkeys(x for p in found[:6] for x in (p.a, p.b))), point=worst.point, key=j.id,
+                            + (f" Pasa en {len(found)} parejas de piezas; esta es la que más se cierra." if len(found) > 1 else ""),
+                            parts=[worst.a, worst.b], point=worst.point, key=j.id,
                             basis=f"Distancia entre piezas en 13 posiciones, de {n(low)} a {n(high)}{unit}" + ("" if declared else " (recorrido supuesto: la junta no tiene límites)"),
                             unknown="La fuerza real al cerrar y si alguien tendrá la mano ahí." if not motor else "Cuánto tarda en parar y si alguien tendrá la mano ahí.",
                             test="Cerrar el mecanismo sobre una barra blanda del grosor de un dedo y medir la fuerza con un dinamómetro.",
