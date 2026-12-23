@@ -72,6 +72,13 @@ export async function commitJoint(joint: Joint) {
   else setTimeout(() => { if (doc() === before) endDrag(); }, 250);
 }
 
+/** Un valor escrito va directo al servidor: si no se puede, su aviso dice por qué. */
+export function typeJoint(joint: Joint, [value, ...others]: number[]) {
+  stopLive();
+  endDrag();
+  void command("joints.set_value", { joint: joint.id, value, others });
+}
+
 export function endDrag() {
   if (!get().drag) return;
   set({ drag: null });

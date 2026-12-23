@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import trimesh
 from fastapi import APIRouter, Request
@@ -16,6 +16,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
+from ...core.models import Part
 from . import gcode, orca
 from .check import WARP, Solid, best_orientations, check, quat_down, rotation
 
@@ -39,13 +40,55 @@ def _solid(ctx: Context, part: str, quality: str = "draft") -> Solid:
     return s
 
 
+def _included(ctx: Context, part: Part) -> bool:
+    """Lo que alguien eligió; si nadie ha elegido, todo menos lo que se compra. La interfaz aplica la misma regla."""
+    return part.visible and _settings(ctx).get("include", {}).get(part.id, part.supply != "buy")
+
+
 def _parts(ctx: Context, parts: list[str]) -> list[str]:
-    chosen = parts or [p.id for p in ctx.doc.parts.values() if p.visible]
+    chosen = parts or [p.id for p in ctx.doc.parts.values() if _included(ctx, p)]
     for p in chosen:
         ctx.part(p)
     if not chosen:
-        raise A3DError("nothing_visible", "No hay piezas que imprimir.")
+        raise A3DError("nothing_to_print", "No hay ninguna pieza elegida para imprimir.",
+                       hint="Elige con print.include. Las ocultas no cuentan y las compradas empiezan fuera.")
     return chosen
+
+
+@command("print.parts", "Qué se imprime")
+def parts_(ctx: Context) -> dict[str, Any]:
+    """Piezas visibles y cuáles se van a imprimir: son las que usan print.layout, print.check y print.slice cuando no les dices `parts`.
+    De entrada van todas menos las compradas (supply = buy). `chosen` = true si alguien lo decidió a mano. Se cambia con print.include."""
+    picked = _settings(ctx).get("include", {})
+    rows = [{"id": p.id, "name": p.name, "supply": p.supply, "include": _included(ctx, p), "chosen": p.id in picked}
+            for p in ctx.doc.parts.values() if p.visible]
+    return {"parts": rows, "included": sum(r["include"] for r in rows), "hidden": len(ctx.doc.parts) - len(rows)}
+
+
+class IncludeParams(Params):
+    parts: list[str] = Field([], description="Vacío = todas las visibles")
+    how: Literal["add", "remove", "only", "default"] = Field(
+        "add", description="add las incluye, remove las aparta, only imprime solo estas, default olvida lo elegido y vuelve a la regla de partida")
+
+
+@command("print.include", "Elegir qué se imprime", kind="edit", targets=lambda p: p.parts, examples=[
+    {"parts": ["p_1a2b3c4d"], "how": "only"}, {"how": "remove"}])
+def include(ctx: Context, p: IncludeParams) -> dict[str, Any]:
+    """Elige qué piezas van a la cama. Se guarda con el proyecto y es lo mismo que ve la persona en «Piezas en la cama».
+    No oculta ni cambia nada más: para decir cómo se consigue una pieza usa guide.assign."""
+    for pid in p.parts:
+        ctx.part(pid)
+    chosen = set(p.parts) or {x.id for x in ctx.doc.parts.values() if x.visible}
+    picked = {k: v for k, v in _settings(ctx).get("include", {}).items() if k in ctx.doc.parts}
+    if p.how == "default":
+        picked = {k: v for k, v in picked.items() if k not in chosen}
+    elif p.how == "only":
+        picked = {k: k in chosen for k in ctx.doc.parts}
+    else:
+        picked |= dict.fromkeys(chosen, p.how == "add")
+    settings = {k: v for k, v in _settings(ctx).items() if k != "include"}
+    ctx.doc.ext["print"] = {**settings, **({"include": picked} if picked else {})}
+    return {"parts": [x.id for x in ctx.doc.parts.values() if _included(ctx, x)]}
 
 
 class OrientParams(Params):
@@ -87,7 +130,7 @@ def orient(ctx: Context, p: OrientParams) -> dict[str, Any]:
 
 
 class LayoutParams(Params):
-    parts: list[str] = Field([], description="Vacío = todas las visibles")
+    parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
     bed: tuple[float, float, float] = Field((256, 256, 256), description="Volumen de impresión en mm")
 
 
@@ -117,7 +160,7 @@ def layout(ctx: Context, p: LayoutParams) -> dict[str, Any]:
 
 
 class CheckParams(Params):
-    parts: list[str] = Field([], description="Vacío = todas las visibles")
+    parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
     material: str | None = Field(None, description=f"Uno de {', '.join(WARP)}. Vacío = el de cada pieza, o PLA")
     nozzle: float = Field(0.4, ge=0.1, le=1.2, description="Boquilla en mm")
     layer_height: float = Field(0.2, ge=0.04, le=0.8, description="Altura de capa en mm")
@@ -189,7 +232,7 @@ class SliceParams(Params):
     printer: str = Field(description="Nombre exacto de print.profiles")
     process: str | None = Field(None, description="Calidad; vacío = la predeterminada de la impresora")
     filament: str | None = Field(None, description="Filamento; vacío = el predeterminado de la impresora")
-    parts: list[str] = Field([], description="Vacío = todas las visibles")
+    parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
     supports: bool | None = Field(None, description="Vacío = lo que diga el perfil")
     infill: int | None = Field(None, ge=0, le=100, description="Relleno en %")
     layer_height: float | None = Field(None, ge=0.04, le=0.8, description="mm")

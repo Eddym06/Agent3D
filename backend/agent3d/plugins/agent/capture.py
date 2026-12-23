@@ -102,7 +102,7 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
     """Captura una imagen de la escena para que la veas. No mueve la cámara del usuario.
     Úsala después de cada cambio importante: comprueba con los ojos lo que dicen los números.
     `source` indica si la imagen es del visor (incluye explosión, sección y mapas de resultados) o del servidor
-    (solo piezas en su pose guardada)."""
+    (solo piezas en su pose guardada: sin cables, objetos ni manos de una escena, notas, mapas ni explosión). En ese caso `note` lo recuerda."""
     for pid in p.parts + p.highlight:
         ctx.part(pid)
     camera = p.camera or (None if p.view == "current" else frame(ctx, p.view, p.parts, p.width / p.height))
@@ -130,8 +130,10 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
         if time.time() - old.stat().st_mtime > 86400:
             old.unlink(missing_ok=True)
     used = camera or ctx.session.camera
+    note = {"note": "No hay ningún navegador con Agent3D abierto: esta imagen solo enseña las piezas en su sitio. No salen cables, escenas, manos, notas, cortes, explosión ni "
+                    "mapas de resultados. Compruébalos con sus datos o pide al usuario que abra Agent3D."} if source == "server" else {}
     return {"image": {"id": cid, "url": f"/api/x/agent/captures/{cid}.png", "width": p.width, "height": p.height},
-            "source": source, "camera": used.model_dump()}
+            "source": source, "camera": used.model_dump(), **note}
 
 
 def open_image(rt: Runtime, cid: str) -> Path:

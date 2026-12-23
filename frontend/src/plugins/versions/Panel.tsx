@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, BookmarkSimple, DotsThree, Plus } from "@phosphor-icons/react";
+import { ArrowsLeftRight, ArrowUUpLeft, BookmarkSimple, DotsThree, Plus } from "@phosphor-icons/react";
 import { useState } from "react";
 import { num, t } from "../../core/i18n";
 import { run } from "../../core/api";
@@ -38,7 +38,7 @@ function Row({ v, open }: { v: Version; open: boolean }) {
       </button>
       <MenuButton data-icon aria-label={t("versions.more", { name: v.name })} items={[
         { label: t(open ? "versions.close" : "versions.compare"), icon: ArrowsLeftRight, run: () => void compare(open ? null : v.id) },
-        { label: t("versions.restore"), run: () => void restore(v) },
+        { label: t("versions.restore"), icon: ArrowUUpLeft, run: () => void restore(v) },
         { label: t(v.auto ? "versions.keep" : "versions.rename"), run: () => set({ editing: v.id }) },
         null,
         { label: t("versions.delete"), run: () => set({ removing: v }) },

@@ -1,7 +1,7 @@
 import type { Messages } from "../../core/i18n";
 
 export const es: Messages = {
-  "viewer.assemble": "Ensamblar", "viewer.canvas": "Vista 3D del proyecto",
+  "viewer.assemble": "Ensamblar", "viewer.canvas": "Vista 3D del proyecto", "viewer.keys": "Flechas: girar · ⇧ flechas: mover · + −: acercar · Intro: elegir lo que hay en la mira",
   "viewer.noWebgl": "Este navegador no puede mostrar gráficos 3D.", "viewer.noWebglHint": "Activa la aceleración por hardware o prueba con otro navegador.",
   "viewer.fit": "Encuadrar selección o todo", "viewer.fitAll": "Encuadrar todo", "viewer.views": "Vistas", "viewer.viewFrom": "Ver desde",
   "viewer.view.iso": "Isométrica", "viewer.view.front": "Frente", "viewer.view.back": "Detrás", "viewer.view.right": "Derecha", "viewer.view.left": "Izquierda", "viewer.view.top": "Arriba", "viewer.view.bottom": "Abajo",
@@ -17,7 +17,7 @@ export const es: Messages = {
 };
 
 export const en: Messages = {
-  "viewer.assemble": "Assemble", "viewer.canvas": "3D view of the project",
+  "viewer.assemble": "Assemble", "viewer.canvas": "3D view of the project", "viewer.keys": "Arrows: orbit · ⇧ arrows: move · + −: zoom · Enter: pick what is in the crosshair",
   "viewer.noWebgl": "This browser can't show 3D graphics.", "viewer.noWebglHint": "Turn on hardware acceleration or try another browser.",
   "viewer.fit": "Fit selection or all", "viewer.fitAll": "Fit all", "viewer.views": "Views", "viewer.viewFrom": "View from",
   "viewer.view.iso": "Isometric", "viewer.view.front": "Front", "viewer.view.back": "Back", "viewer.view.right": "Right", "viewer.view.left": "Left", "viewer.view.top": "Top", "viewer.view.bottom": "Bottom",

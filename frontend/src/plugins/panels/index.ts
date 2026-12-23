@@ -2,7 +2,7 @@
 import { t } from "../../core/i18n";
 import { definePlugin } from "../../core/plugins";
 import { PanelsPanel } from "./Panel";
-import { onPanelsEvent, saved } from "./state";
+import { onPanelsEvent, visible } from "./state";
 
 export default definePlugin({
   id: "panels",
@@ -11,5 +11,5 @@ export default definePlugin({
     en: { "panels.title": "Custom controls", "panels.byAgent": "Made by the AI for this project", "panels.byYou": "Made by you", "panels.name": "Panel name", "panels.more": "Options for “{name}”", "panels.rename": "Rename", "panels.delete": "Remove", "panels.lost": "no data", "panels.choose": "Choose", "panels.yes": "Yes", "panels.no": "No" },
   },
   onEvent: onPanelsEvent,
-  panels: () => [{ id: "panels.list", slot: "right", title: t("panels.title"), order: 0, component: PanelsPanel, when: saved }],
+  panels: () => [{ id: "panels.list", slot: "right", title: t("panels.title"), order: 0, component: PanelsPanel, when: visible }],
 });

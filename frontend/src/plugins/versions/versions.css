@@ -33,9 +33,10 @@
 .versions-blend button { height: 28px; padding: 0 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-muted); cursor: pointer; }
 .versions-blend button:hover { color: var(--text); }
 .versions-blend input { appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: ew-resize; }
-/* Dos tintas que se encuentran en el tirador: ámbar es lo de antes, azul lo de ahora. */
-.versions-blend input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--at), var(--warn) var(--at)); }
-.versions-blend input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--at), var(--warn) var(--at)); }
+/* Carril neutro: el color de lo de antes en la escena lo dice la muestra ámbar junto a «Antes». */
+.versions-blend button:first-child::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--warn); }
+.versions-blend input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--border-strong); }
+.versions-blend input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--border-strong); }
 .versions-blend input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 2px solid var(--text); border-radius: 50%; background: var(--surface); transition: transform var(--dur-tap); }
 .versions-blend input:active::-webkit-slider-thumb { transform: scale(1.15); }
 @media (max-width: 1180px) { .versions-bar { grid-template-columns: minmax(0, 0.8fr) minmax(200px, 1fr) auto; gap: 14px; } }

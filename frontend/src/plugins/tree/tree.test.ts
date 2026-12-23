@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Face, Part } from "../../core/contract.gen";
 import type { Doc } from "../../core/store";
+import { likeness } from "./MeshImport";
 import { en, es } from "./messages";
 import { ancestors, between, common, flatten, partsIn, totals } from "./rows";
 
@@ -62,3 +63,7 @@ describe("medidas", () => {
 });
 
 it("los dos idiomas tienen las mismas claves", () => expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort()));
+
+it("da una referencia de tamaño que cambia con la unidad", () => {
+  expect(new Set([3.15, 31.5, 80, 3150].map(likeness)).size).toBe(4);
+});

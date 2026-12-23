@@ -150,3 +150,18 @@ def test_joint_limit_and_friction_mix(rt, run, add, sim):
     s = sim(duration=1, floor=False)
     j = next(x for x in s["joints"] if x["id"] == jid)
     assert j["end"] == pytest.approx(-30, abs=0.05) and j["hit_limit"] == "lower"
+
+
+def test_progress_names_the_part_being_prepared(rt, run, add, tmp_path):
+    """La primera simulación calcula las formas de choque: se dice cuántas van, y la barra no retrocede."""
+    rt.jobs.cache_dir = tmp_path / "vacia"
+    add("p_ele", Box(40, 40, 10) - Pos(10, 10, 0) * Box(40, 40, 10), name="Escuadra")
+    add("p_dado", Box(10, 10, 10), pos=(0, 0, 60), name="Dado")
+    seen = []
+    announce = rt.jobs.announce
+    rt.jobs.announce = lambda info: (seen.append((info.progress, info.message)), announce(info))
+    assert rt.jobs.wait(run("motion.simulate", duration=0.1).id, 120).status == "done"
+    shapes = [m for _, m in seen if m.startswith("Formas de choque")]
+    assert shapes[0].startswith("Formas de choque: 0 de 2 piezas") and any("1 de 2" in m and "«Escuadra»" in m for m in shapes)
+    done = [f for f, _ in seen if f is not None]
+    assert done == sorted(done)

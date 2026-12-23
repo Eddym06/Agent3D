@@ -9,25 +9,9 @@
 @keyframes agent-ring { from { opacity: 0.9; transform: scale(0.2); } to { opacity: 0; transform: scale(1.25); } }
 @keyframes agent-press { 40% { transform: scale(0.84); } }
 
-.agent-pin { position: absolute; top: 0; left: 0; visibility: hidden; }
-.agent-pin button { position: absolute; left: -11px; top: -26px; width: 24px; height: 24px; padding: 0; border: 2px solid var(--surface); border-radius: 12px 12px 12px 2px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer; pointer-events: auto; transform-origin: 0 100%; }
-.agent-pin button[data-author="agent"], .agent-badge[data-author="agent"] { background: var(--agent); color: light-dark(#fff, #2a1006); }
-.agent-pin button[data-resolved] { opacity: 0.55; }
-.agent-bubble { position: absolute; left: 20px; top: -28px; width: max-content; max-width: 260px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-float); text-wrap: pretty; overflow-wrap: anywhere; pointer-events: auto; }
-
-.agent-log, .agent-notes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.agent-log { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .agent-log li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 5px 0; }
 .agent-log time { grid-area: 1 / 2; color: var(--text-muted); font-size: 12px; }
 .agent-log button { justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; color: var(--agent); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .agent-log button:hover { text-decoration: underline; }
 .agent-error { grid-column: 1 / -1; color: var(--danger); font-size: 12px; }
-.agent-notes { margin: 0 -6px; }
-.agent-notes li { display: flex; align-items: flex-start; border-radius: var(--r-md); }
-.agent-notes li:hover, .agent-notes li:has([aria-pressed="true"]) { background: var(--surface-2); }
-.agent-notes li[data-resolved] .agent-note { opacity: 0.6; }
-.agent-notes li > .ui-btn { opacity: 0; margin-top: 4px; }
-.agent-notes li:hover > .ui-btn, .agent-notes li:focus-within > .ui-btn { opacity: 1; }
-.agent-note { display: flex; flex: 1; gap: 8px; min-width: 0; padding: 7px 6px; border: 0; background: none; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.agent-note small { display: block; color: var(--text-muted); font-size: 12px; }
-.agent-badge { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 10px 10px 10px 2px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; }
-@media (pointer: coarse) { .agent-notes li > .ui-btn { opacity: 1; } }

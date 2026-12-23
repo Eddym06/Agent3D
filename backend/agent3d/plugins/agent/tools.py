@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
+import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from ...core.bus import CommandSpec, registry
@@ -14,6 +17,7 @@ if TYPE_CHECKING:
 
 Format = Literal["openai", "openai-responses", "anthropic", "gemini", "mcp"]
 MAX_CHARS = 60_000
+MAX_PNG = 600_000  # En base64 ocupa un tercio más
 _CONFIRM = {
     "type": "boolean",
     "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
@@ -74,8 +78,25 @@ def agent_specs() -> list[CommandSpec]:
     return [s for s in registry.all() if s.agent and not s.name.startswith("test.")]
 
 
+_COMMAND = re.compile(r"(?<![\w.«\"/])[a-z]+\.[a-z_]+\b(?!\.\w)")
+
+
+def tool_names(text: str) -> str:
+    """Los textos citan comandos («parts.snap») y la IA llama a herramientas (parts_snap). Entre comillas se queda como está: ahí se pide el comando."""
+    known = {s.name: s.tool_name for s in agent_specs()}
+    return _COMMAND.sub(lambda m: known.get(m[0], m[0]), text)
+
+
+def _translated(node: Any) -> Any:
+    if isinstance(node, list):
+        return [_translated(n) for n in node]
+    if not isinstance(node, dict):
+        return node
+    return {k: tool_names(v) if k == "description" and isinstance(v, str) else _translated(v) for k, v in node.items()}
+
+
 def describe(spec: CommandSpec) -> str:
-    text = spec.description
+    text = tool_names(spec.description)
     if spec.job:
         text += "\nCálculo en segundo plano: si no termina a tiempo devuelve un trabajo; sigue con jobs_wait."
     if spec.confirm:
@@ -86,7 +107,7 @@ def describe(spec: CommandSpec) -> str:
 
 
 def tool_schema(spec: CommandSpec) -> dict[str, Any]:
-    schema = portable_schema(spec.schema())
+    schema = _translated(portable_schema(spec.schema()))
     if spec.confirm:
         schema["properties"]["confirmed"] = _CONFIRM
     return schema
@@ -118,8 +139,25 @@ def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 4
     out = _call(rt, name, arguments, wait)
     # La interfaz marca en el registro lo que no salió bien.
     if not out["ok"]:
+        out["error"] = {**out["error"], **{k: tool_names(out["error"][k]) for k in ("message", "hint") if out["error"].get(k)}}
         rt.hub.publish("agent.failed", {"tool": name, "message": out["error"]["message"]}, "agent")
     return out
+
+
+def _picture(path: Path) -> dict[str, str]:
+    """La imagen para el modelo. Los clientes de MCP cortan los mensajes de más de 1 MB: si el PNG pesa mucho, va en JPEG."""
+    raw, mime = path.read_bytes(), "image/png"
+    if len(raw) > MAX_PNG:
+        from PIL import Image
+
+        picture = Image.open(io.BytesIO(raw)).convert("RGB")
+        for quality in (90, 80, 65, 45):
+            out = io.BytesIO()
+            picture.save(out, "JPEG", quality=quality, optimize=True)
+            raw, mime = out.getvalue(), "image/jpeg"
+            if len(raw) <= MAX_PNG:
+                break
+    return {"mime": mime, "data": base64.b64encode(raw).decode()}
 
 
 def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
@@ -137,6 +175,12 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
     if not response.ok:
         return {"ok": False, "error": response.error, "images": []}
     result = response.result
+    if spec.name in ("jobs.wait", "jobs.get"):
+        # Un trabajo contesta igual que la herramienta que lo lanzó: su resultado o su error, no un sobre dentro de otro.
+        info = rt.jobs.get(args["job"])
+        if not info.finished:
+            return {"ok": True, "result": None, "images": [], "job": info.model_dump(exclude={"result"}), "note": f"Sigue en curso. Repite jobs_wait con job={info.id}."}
+        response.job = info
     if response.job:
         info = rt.jobs.wait(response.job.id, wait)
         if not info.finished:
@@ -154,7 +198,7 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
 
         path = image_path(rt, result["image"]["id"])
         if path.is_file():
-            images.append({"mime": "image/png", "data": base64.b64encode(path.read_bytes()).decode()})
+            images.append(_picture(path))
     size = len(json.dumps(result, ensure_ascii=False))
     if size > MAX_CHARS:
         return {"ok": False, "images": images, "error": {

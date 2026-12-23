@@ -21,7 +21,7 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   return vars ? text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`)) : text;
 }
 
-/** Con grouping = false sirve para campos editables: lo que se muestra se puede volver a leer. */
+/** Con grouping = false sirve para campos editables: lo que se muestra se puede volver a leer. Nunca escribe «-0». */
 export function num(value: number, digits = 2, grouping = true): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits, ...(grouping ? {} : { useGrouping: false }) }).format(value);
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits, signDisplay: "negative", ...(grouping ? {} : { useGrouping: false }) }).format(value);
 }

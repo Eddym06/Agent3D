@@ -47,7 +47,7 @@ export function ResultPanel() {
   return (
     <>
       {runs.length > 1 && (
-        <select className="ui-input" aria-label={t("motion.runs")} value={run.id} onChange={(e) => void openRun(e.target.value, "show", 0)}>
+        <select name="run" className="ui-input" aria-label={t("motion.runs")} value={run.id} onChange={(e) => void openRun(e.target.value, "show", 0)}>
           {runs.map((r) => <option key={r.run} value={r.run}>{r.title}{r.draft ? ` · ${t("ui.draft")}` : ""}{r.stale ? ` · ${t("motion.staleShort")}` : ""}</option>)}
         </select>
       )}

@@ -1,8 +1,9 @@
 import { DotsThree, PencilSimple, Trash } from "@phosphor-icons/react";
 import { num, t } from "../../core/i18n";
 import { run } from "../../core/api";
+import { useStore } from "../../core/store";
 import { Button, Field, MenuButton, NumberInput, Segmented, Slider, Switch } from "../../ui";
-import { type Item, type Panel, use, usePanels, valueOf } from "./state";
+import { type Item, type Panel, shown, use, usePanels, valueOf } from "./state";
 import "./panels.css";
 
 const text = (v: unknown, item: Item) => (v == null ? "—" : typeof v === "number" ? num(v, item.digits) : typeof v === "boolean" ? t(v ? "panels.yes" : "panels.no") : String(v));
@@ -54,5 +55,6 @@ function One({ panel }: { panel: Panel }) {
 
 export function PanelsPanel() {
   const panels = usePanels((s) => s.panels);
-  return <>{panels.map((p) => <One key={p.id} panel={p} />)}</>;
+  const bench = useStore((s) => s.session?.mode);
+  return <>{panels.filter((p) => shown([p], bench)).map((p) => <One key={p.id} panel={p} />)}</>;
 }

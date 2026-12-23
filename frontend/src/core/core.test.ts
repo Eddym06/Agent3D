@@ -3,7 +3,8 @@ import { decodeMesh, faceAt } from "../plugins/viewer/mesh";
 import { filterActions } from "../shell/Palette";
 import { en, es } from "../shell/messages";
 import type { Event } from "./contract.gen";
-import { addMessages, t } from "./i18n";
+import { addMessages, num, t } from "./i18n";
+import main from "../main.tsx?raw";
 import { matchKeys } from "./plugins";
 import { type Doc, patchDocument, useStore } from "./store";
 
@@ -27,6 +28,14 @@ describe("parches del documento", () => {
   });
 });
 
+describe("hojas de estilo", () => {
+  // Vite sube los import.meta.glob al principio del módulo: si main.tsx tuviera uno, ui.css pisaría los ajustes de los plugins.
+  it("la base se carga antes que las de los plugins", () => {
+    expect(main).not.toContain("import.meta.glob");
+    expect(main.match(/^import .*$/m)?.[0]).toBe('import "./ui/tokens.css";');
+  });
+});
+
 describe("malla A3DM", () => {
   it("rechaza datos ajenos", () => expect(() => decodeMesh(new ArrayBuffer(40))).toThrow());
   it("encuentra la cara de un triángulo", () => {
@@ -41,6 +50,7 @@ describe("textos y atajos", () => {
     addMessages({ es: { "x.n": "{n} piezas", "x.n.one": "{n} pieza" } });
     expect([t("x.n", { n: 1 }), t("x.n", { n: 3 })]).toEqual(["1 pieza", "3 piezas"]);
   });
+  it("no escribe un cero negativo", () => expect([num(-0), num(-0.001, 1), num(-0.2, 1)]).toEqual(["0", "0", "-0,2"]));
   it("busca sin acentos", () => {
     const a = [{ id: "1", label: "Simulación rápida", run() {} }, { id: "2", label: "Guardar", run() {} }];
     expect(filterActions(a, "simulacion").map((x) => x.id)).toEqual(["1"]);

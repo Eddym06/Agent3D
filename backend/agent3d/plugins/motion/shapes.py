@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
+from threading import Lock
 from typing import TYPE_CHECKING, Any
 
 import fcl
@@ -37,6 +38,7 @@ COACD_OPTIONS: dict[str, Any] = {
     "mcts_max_depth": 1, "max_ch_vertex": 48, "decimate": True, "max_convex_hull": 48, "seed": 0,
 }
 COACD_TIMEOUT = 90.0
+SHARE = 0.6  # parte de la barra de progreso que ocupan las formas de choque cuando hay que calcularlas
 
 
 @dataclass
@@ -78,7 +80,10 @@ class Solid:
     @cached_property
     def manifold(self) -> manifold3d.Manifold | None:
         """Sólido para calcular intersecciones exactas. None si la malla no es cerrada."""
-        m = manifold3d.Manifold(manifold3d.Mesh(self.vertices.astype(np.float32), self.faces.astype(np.uint32)))
+        try:
+            m = manifold3d.Manifold(manifold3d.Mesh(self.vertices.astype(np.float32), self.faces.astype(np.uint32)))
+        except manifold3d.ManifoldError:  # Superficie abierta
+            return None
         return m if m.status() == manifold3d.Error.NoError and m.volume() > 0 else None
 
     @cached_property
@@ -107,10 +112,14 @@ def solid(store: GeometryStore, gid: str, quality: str = "normal") -> Solid:
     vertices, faces = weld(data.positions, data.triangles)
     meta = store.meta(gid)
     if meta.solids and meta.volume > 0:
-        props = GProp_GProps()
-        BRepGProp.VolumeProperties_s(store.shape(gid).wrapped, props)
-        m = props.MatrixOfInertia()
-        inertia = np.array([[m.Value(i, j) for j in (1, 2, 3)] for i in (1, 2, 3)], float)
+        if meta.source == "mesh":  # STL o 3MF: no hay B-Rep que integrar
+            body = trimesh.Trimesh(vertices, faces, process=False)
+            inertia = np.asarray(body.moment_inertia, float) / float(body.density)
+        else:
+            props = GProp_GProps()
+            BRepGProp.VolumeProperties_s(store.shape(gid).wrapped, props)
+            m = props.MatrixOfInertia()
+            inertia = np.array([[m.Value(i, j) for j in (1, 2, 3)] for i in (1, 2, 3)], float)
         out = Solid(vertices, faces, meta.volume, np.array(meta.center_of_mass, float), inertia, True)
         # La inercia ha de ser físicamente posible: con caras mal orientadas OpenCascade puede dar valores negativos.
         w = np.linalg.eigvalsh((inertia + inertia.T) / 2)
@@ -132,23 +141,33 @@ def _from_hull(s: Solid) -> None:
 
 
 def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *, draft: bool,
-                 job: JobContext | None = None) -> dict[str, list[np.ndarray]]:
-    """Envolventes convexas (vértices en mm) por geometría. En borrador, una sola por pieza."""
+                 job: JobContext | None = None, names: dict[str, str] | None = None) -> dict[str, list[np.ndarray]]:
+    """Envolventes convexas (vértices en mm) por geometría. En borrador, una sola por pieza. `names` son los que ve quien espera."""
     gids = list(dict.fromkeys(gids))
-    solids = {g: solid(store, g, "draft") for g in gids}
+    solids = {}
+    for i, g in enumerate(gids):
+        if job and (g, "draft") not in _cache.get(store, {}):
+            job.progress(None, f"Midiendo las piezas: {i + 1} de {len(gids)}")
+        solids[g] = solid(store, g, "draft")
     if draft:
         return {g: [s.hull] for g, s in solids.items()}
     pending = [g for g in gids if "coacd" not in solids[g].hulls]
-    done = 0
+    busy, lock = list(pending), Lock()
+
+    def say() -> None:
+        # La primera vez puede tardar: se dice qué pieza falta, para que no parezca parado.
+        if job and busy:
+            done = len(pending) - len(busy)
+            job.progress(SHARE * done / len(pending), f"Formas de choque: {done} de {len(pending)} piezas (solo la primera vez). Calculando «{(names or {}).get(busy[0]) or store.meta(busy[0]).name}»")
 
     def work(gid: str) -> None:
-        nonlocal done
         solids[gid].hulls["coacd"] = _decompose(jobs, solids[gid], store.meta(gid).name, job)
-        done += 1
-        if job:
-            job.progress(None, f"Formas de choque: {done} de {len(pending)} (solo la primera vez)")
+        with lock:
+            busy.remove(gid)
+            say()
 
     if pending:
+        say()
         with ThreadPoolExecutor(min(6, len(pending))) as pool:
             for future in [pool.submit(work, g) for g in pending]:
                 future.result()

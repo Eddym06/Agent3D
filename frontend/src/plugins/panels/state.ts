@@ -10,7 +10,7 @@ export interface Item {
   label: string; text: string; unit: string; digits: number; command: string | null; slot: string | null;
   min: number | null; max: number | null; step: number | null; options: { label: string; value: Value }[]; source: object | null; live?: boolean;
 }
-export interface Panel { id: string; title: string; note: string; author: "human" | "agent" | "system"; items: Item[] }
+export interface Panel { id: string; title: string; note: string; author: "human" | "agent" | "system"; benches: string[]; items: Item[] }
 interface Reading { item: number; value: Value | null; error?: string }
 
 export const usePanels = create<{ panels: Panel[]; readings: Record<string, Record<number, Reading>>; /** Lo que marca un mando mientras nadie diga otra cosa. */ touched: Record<string, Value>; renaming: string | null }>(
@@ -18,6 +18,11 @@ export const usePanels = create<{ panels: Panel[]; readings: Record<string, Reco
 const set = usePanels.setState, get = usePanels.getState;
 
 export const saved = () => ((useStore.getState().document?.ext as Record<string, { items?: unknown[] }> | undefined)?.panels?.items?.length ?? 0) > 0;
+
+/** Los del banco que se está usando. */
+export const shown = (panels: { benches?: string[] }[], bench?: string) => panels.some((p) => !p.benches?.length || p.benches.includes(bench ?? "assemble"));
+const here = () => ((useStore.getState().document?.ext as Record<string, { items?: { benches?: string[] }[] }> | undefined)?.panels?.items ?? []);
+export const visible = () => shown(here(), useStore.getState().session?.mode);
 
 async function refresh() {
   if (!saved()) return set({ panels: [], readings: {}, touched: {} });

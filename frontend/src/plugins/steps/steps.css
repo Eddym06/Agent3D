@@ -19,7 +19,7 @@
 .steps-hits small { display: block; color: var(--text-muted); font-size: 12px; }
 .steps-warn { color: var(--warn); font-size: 12px; }
 
-.steps-list { max-height: 328px; margin: 0 -6px; padding: 0; overflow-y: auto; list-style: none; }
+.steps-list { max-height: max(300px, 40vh); margin: 0 -6px; padding: 0; overflow-y: auto; list-style: none; }
 .steps-list button { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 6px; border: 0; border-radius: var(--r-md); background: none; text-align: left; cursor: pointer; }
 .steps-list button:hover { background: var(--surface-2); }
 .steps-list button[aria-current] { background: var(--accent-soft); font-weight: 500; }

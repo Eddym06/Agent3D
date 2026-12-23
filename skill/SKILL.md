@@ -1,6 +1,6 @@
 ---
 name: agent3d
-description: Usar Agent3D para ver, ensamblar, simular, analizar e imprimir piezas 3D junto al usuario. Actívala cuando haya un STEP o un .a3d, o se pida armar, mover, probar resistencia o preparar una impresión 3D.
+description: Usar Agent3D para ver, ensamblar, medir, simular, analizar, documentar e imprimir piezas 3D junto al usuario. Actívala cuando haya un STEP, STL, 3MF o .a3d, o se pida armar, mover, probar resistencia, revisar riesgos, hacer una guía de montaje o preparar una impresión 3D.
 ---
 
 # Agent3D
@@ -21,30 +21,46 @@ Toda respuesta trae `ok`. Si es `false`, lee `error.message`, `error.hint` y `er
 
 1. **Mira antes de tocar.** `project_get_state` da piezas, juntas y pasos con sus ids; `agent_look` te da una imagen.
 2. **Usa ids, no nombres.** `p_…` pieza, `f_…` cara, `j_…` junta. Los ids de cara cambian si cambia la forma de la cara: vuelve a consultarlos tras importar.
-3. **Un cambio, una comprobación.** Tras cada paso importante, `agent_look` y el dato numérico que toque. La imagen y el número deben contar lo mismo.
+3. **Un cambio, una comprobación.** Tras cada paso importante, `agent_look` y el dato numérico que toque. La imagen y el número deben contar lo mismo. Si `source` es `server`, no hay navegador abierto y solo ves las piezas.
 4. **Guarda un punto de control** (`project_checkpoint`) antes de probar variantes, y vuelve con `project_restore`. `project_undo` deshace cualquier edición.
 5. **Señala, no solo cuentes.** `annotations_add` deja una nota sobre la pieza o la cara exacta.
-6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs_wait` hasta que acabe. No repitas la llamada original.
+6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs_wait` hasta que acabe: entonces devuelve el resultado, o el error, de la herramienta que lo lanzó. No repitas la llamada original.
 
 Unidades siempre: mm, grados, kg, kg/m³, N, N·m, MPa, s. Z hacia arriba. Cuaterniones `[x, y, z, w]`.
 
 ## Qué leer según la tarea
 
-| Quieres | Lee |
+Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
+
+| Quieres | Guía |
 |---|---|
-| Parámetros de una herramienta | [references/herramientas.md](references/herramientas.md) |
-| Importar, ensamblar, simular, analizar, imprimir o iterar un diseño | [references/flujos.md](references/flujos.md) |
-| Interpretar un resultado o decir qué significa | [references/limites.md](references/limites.md) |
-| Salir de un error | [references/errores.md](references/errores.md) |
-| Conectar el harness, imágenes, permisos | [references/integracion.md](references/integracion.md) |
+| Abrir un STEP, STL, 3MF o .a3d | [importar](guides/importar.md) |
+| Colocar y encajar piezas | [ensamblar](guides/ensamblar.md) |
+| Juntas, límites, motores y física | [simulacion](guides/simulacion.md) |
+| Orden de montaje, choques al entrar, manos | [armado](guides/armado.md) |
+| Hojas para fabricar y lista de compra | [construccion](guides/construccion.md) |
+| Recorrido y corte de cables y mangueras | [cableado](guides/cableado.md) |
+| Enseñar cómo se usa | [escenas](guides/escenas.md) |
+| Tensión, deformación, factor | [esfuerzos](guides/esfuerzos.md) |
+| Riesgos para las personas y errores de geometría | [seguridad](guides/seguridad.md) |
+| Holguras entre piezas impresas | [ajustes](guides/ajustes.md) |
+| Preparar una impresión 3D | [impresion](guides/impresion.md) |
+| Cotas, notas y dibujos del usuario | [medir-y-notas](guides/medir-y-notas.md) |
+| Cámara, corte, explosión, capturas | [vista](guides/vista.md) |
+| Dar al usuario controles propios | [paneles](guides/paneles.md) |
+| Guardar, comparar, volver atrás, mejorar | [versiones](guides/versiones.md) |
+| Salir de un error | [errores](guides/errores.md) |
+
+Para consultar: parámetros en [herramientas](references/herramientas.md) (es larga: busca el nombre de la herramienta, no la leas entera), significado de un resultado en [limites](references/limites.md) y conexión del harness en [integracion](references/integracion.md).
 
 ## Pide permiso al usuario antes de
 
 - Descartar cambios sin guardar (`discard: true`) o reemplazar un archivo (`overwrite: true`).
 - Cualquier herramienta que responda `confirmation_required`: enséñale el mensaje y repite con `confirmed: true` solo si acepta. Nunca te lo concedas tú.
+- Arrancar, calentar o mover cualquier máquina real, incluida la impresora. Lo confirma la persona en ese momento, cada vez.
 - Cambiar algo que no pidió: material, juntas u orden de armado. Propónlo primero, con una nota.
 
-Mirar, seleccionar, simular y analizar no necesita permiso: no cambia el proyecto.
+Consultar, seleccionar, simular y analizar no necesita permiso: no cambia el proyecto.
 
 ## Al contar resultados
 

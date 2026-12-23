@@ -19,6 +19,7 @@ from ...core.errors import A3DError
 from ...core.models import Document, Group, InputManifest, Joint, Material, Part, Pose, Step
 from ...core.project import Project, new_id
 from ..assembly.bounds import world_bounds
+from . import meshes as meshes  # noqa: F401  registra import.mesh
 from .matching import Leaf, Resolver, assign_names, build_tree
 
 WORKER = Path(__file__).with_name("worker.py")

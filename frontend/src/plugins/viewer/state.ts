@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { call, CommandError, run } from "../../core/api";
 import type { Camera, FaceRef, Selection, Session } from "../../core/contract.gen";
 import { useStore } from "../../core/store";
+import { getScene, withScene } from "../../core/scene";
 import type { Stage } from "./stage";
 
 export const useViewer = create<{
@@ -13,7 +14,9 @@ export const useViewer = create<{
   scrub: boolean;
   /** Una herramienta guiada recibe las caras pulsadas en lugar de la selección normal. */
   onFace: ((f: FaceRef) => void) | null;
-}>(() => ({ hover: null, pick: "part", scrub: false, onFace: null }));
+  /** Otra herramienta se queda con el puntero: decide ella qué hay debajo (aristas, vértices) y qué hacer al pulsar. */
+  probe: { move(x: number, y: number, alt: boolean): boolean; leave(): void; click(x: number, y: number, alt: boolean): void; /** Ya tiene lo que necesita: Intro es para confirmar, no para elegir más. */ full?(): boolean } | null;
+}>(() => ({ hover: null, pick: "part", scrub: false, onFace: null, probe: null }));
 
 export const setHover = (hover: { part: string; face: string | null } | null) => {
   const old = useViewer.getState().hover;
@@ -114,3 +117,19 @@ export const visibleSelection = (): string[] => {
   const s = useStore.getState(), sel = s.session?.selection;
   return [...new Set([...(sel?.parts ?? []), ...(sel?.faces ?? []).map((f) => f.part)])].filter((id) => s.document?.parts[id]);
 };
+
+let returning: Camera | null = null;
+/** Para lo que mueve la vista por su cuenta: recuerda dónde estaba y devuelve cómo volver. */
+export function keepView(): () => void {
+  let before: Camera | null = null;
+  // Al saltar de un banco a otro, la vista aún viene de camino: vale el destino, no el punto por donde pasa.
+  const stop = withScene((scene) => { before ??= returning ?? scene.camera(); });
+  return () => {
+    stop();
+    const to = before;
+    if (!to || !getScene()) return;
+    returning = to;
+    shareCamera(to);
+    void getScene()!.flyTo(to).finally(() => { if (returning === to) returning = null; });
+  };
+}

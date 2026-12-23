@@ -128,7 +128,7 @@ def test_locked_parts_are_admitted(run, work, add):
 
 def test_errors_and_editing(rt, run, plate_and_peg, fail_cmd):
     assert fail_cmd("steps.create", title="x", parts=["p_no"])["code"] == "part_not_found"
-    assert fail_cmd("steps.create", title="x", parts=[])["code"] == "params_invalid"
+    assert fail_cmd("steps.create", title="x", parts=[])["code"] == "step_empty"
     assert fail_cmd("steps.create", title="x", parts=["p_peg"], turns=3)["code"] == "step_axis"
     assert fail_cmd("steps.show")["code"] == "no_steps"
     a = run("steps.create", title="a", parts=["p_plate"], tool="Mazo")["step"]

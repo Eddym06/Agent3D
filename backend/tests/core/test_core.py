@@ -4,6 +4,7 @@ import json
 import os
 import time
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -221,3 +222,12 @@ def test_http_and_events(rt):
         assert c.get("/api/files/../manifest.json").status_code == 404
         assert c.get("/api/state", headers={"origin": "https://malo.example"}).status_code == 403
         assert c.get("/api/state", headers={"host": "malo.example"}).status_code == 403
+
+
+def test_broken_uploads_are_not_offered_as_recent(rt, run):
+    folder = rt.home / "subidas" / "u_rota"
+    folder.mkdir(parents=True)
+    for name, data in (("roto.step", b"hola"), ("roto.a3d", b"hola"), ("vacio.stl", b""), ("bueno.step", b"ISO-10303-21;\nHEADER;")):
+        (folder / name).write_bytes(data)
+    names = {f["name"] for f in run("project.list_files") if Path(f["path"]).parent == folder}
+    assert names == {"bueno.step"}

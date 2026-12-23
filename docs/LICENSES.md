@@ -25,8 +25,11 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 ## Programas externos (nunca se importan ni se incluyen en el repo)
 | Programa | Licencia | Cómo se usa |
 |---|---|---|
-| Gmsh 5 | AGPL-3.0-or-later según PyPI | Proceso aparte, intercambio por archivos |
+| Gmsh 4.15.0 | GPL-2.0-or-later (conda-forge) | Proceso aparte, intercambio por archivos |
 | CalculiX 2.24 | GPL-2.0-or-later (conda-forge) | Proceso aparte, intercambio por archivos |
+| zstd 1.5.2 | BSD-3-Clause (conda-forge) | Proceso aparte; solo descomprime los paquetes anteriores |
 | OrcaSlicer 2.5.4 | AGPL-3.0 | Proceso aparte; se detecta el instalado antes de ofrecer descargarlo |
+
+Las bibliotecas que acompañan a Gmsh y CalculiX, con su versión, licencia y sha256, están en `backend/agent3d/plugins/fea/tools.lock.json`; al instalarlos se copian sus textos de licencia y un `ORIGEN.txt`.
 
 Mantenerlos como procesos separados reduce el alcance de sus licencias, pero esto no es asesoría legal: si Agent3D se distribuye o se ofrece como servicio, conviene que lo revise un profesional.

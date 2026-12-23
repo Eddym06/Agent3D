@@ -14,8 +14,8 @@ export interface SceneApi {
   /** Pose temporal (simulación, animación, arrastre). null devuelve la pieza a la del documento. No genera comandos. */
   setTransientPose(id: string, pose: Pose | null): void;
   clearTransientPoses(): void;
-  /** Oculta o atenúa una pieza de forma temporal, sin tocar el documento. null la restaura. */
-  setTransientVisibility(id: string, state: "hidden" | "ghost" | null): void;
+  /** Oculta o atenúa una pieza de forma temporal, sin tocar el documento. null la restaura. `pending` la atenúa y calla su contorno de selección: aún no está puesta. */
+  setTransientVisibility(id: string, state: "hidden" | "ghost" | "pending" | null): void;
   clearTransientVisibility(): void;
   /** Sustituye la apariencia de una pieza, por ejemplo con un mapa de tensiones. null la restaura. */
   setPartOverlay(id: string, overlay: { geometry: BufferGeometry; material: Material } | null): void;

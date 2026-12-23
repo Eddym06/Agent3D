@@ -1,4 +1,4 @@
-import { ArrowClockwise, ArrowCounterClockwise, CloudSlash, Command, SidebarSimple, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, CloudSlash, MagnifyingGlass, SidebarSimple, X } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { run } from "../core/api";
@@ -37,7 +37,7 @@ function ProjectName() {
     if (draft?.trim() && draft.trim() !== name) void run("project.rename", { name: draft.trim() });
     setDraft(null);
   };
-  return <input className="project-name" aria-label={t("shell.projectName")} value={draft ?? name} maxLength={120} spellCheck={false}
+  return <input className="project-name" name="project-name" aria-label={t("shell.projectName")} value={draft ?? name} maxLength={120} spellCheck={false}
     onChange={(e) => setDraft(e.target.value)} onBlur={commit}
     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setDraft(null); requestAnimationFrame(() => (document.activeElement as HTMLElement)?.blur()); } }} />;
 }
@@ -66,7 +66,7 @@ function TopBar() {
           label={history.undo_label ? t("shell.undoWhat", { what: history.undo_label }) : t("shell.undo")} />
         <IconButton icon={ArrowClockwise} keys="Ctrl ⇧ Z" disabled={!history.can_redo} onClick={() => void run("project.redo")}
           label={history.redo_label ? t("shell.redoWhat", { what: history.redo_label }) : t("shell.redo")} />
-        <IconButton icon={Command} label={t("shell.palette")} keys="Ctrl K" onClick={togglePalette} />
+        <IconButton icon={MagnifyingGlass} label={t("shell.palette")} keys="Ctrl K" onClick={togglePalette} />
         <span className="top-sep" />
         <IconButton icon={SidebarSimple} label={t("shell.left")} pressed={ui.left} onClick={() => setUi({ left: !ui.left })} />
         <span style={{ scale: "-1 1", display: "flex" }}>
@@ -79,7 +79,9 @@ function TopBar() {
 
 function Side({ side }: { side: "left" | "right" }) {
   const panels = usePanels(side);
-  const open = useStore((s) => s.ui[side]) && panels.length > 0;
+  // Sin piezas no hay detalles que enseñar: la bienvenida se queda sola.
+  const empty = useStore((s) => side === "right" && s.document !== null && Object.keys(s.document.parts).length === 0);
+  const open = useStore((s) => s.ui[side]) && panels.length > 0 && !empty;
   return (
     <aside className="side" data-side={side} aria-label={t(side === "left" ? "shell.left" : "shell.right")} hidden={!open}>
       <div className="side-inner">
@@ -146,7 +148,7 @@ function View() {
       onDragLeave={() => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setDropping(false); }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); depth.current = 0; setDropping(false); void openDropped([...e.dataTransfer.files]); }}>
-      <div className="view-canvas">{Viewport && <Guard name="viewer"><Viewport /></Guard>}</div>
+      <div className="view-canvas" inert={empty}>{Viewport && <Guard name="viewer"><Viewport /></Guard>}</div>
       {!empty && overlays.map((p) => <Guard key={p.id} name={p.id}><p.component /></Guard>)}
       {empty ? <Welcome /> : <ViewTools />}
       {dropping && <div className="drop">{t("shell.drop")}</div>}
@@ -159,7 +161,17 @@ function View() {
 function Bottom() {
   const [panel] = usePanels("bottom");
   const empty = useStore((s) => !s.document || Object.keys(s.document.parts).length === 0);
-  return panel && !empty ? <section className="bottom" aria-label={panel.title}><Guard name={panel.id}><panel.component /></Guard></section> : null;
+  // Con la franja abierta, en pantallas estrechas los paneles laterales terminan donde ella empieza.
+  const ref = useRef<HTMLElement>(null);
+  const shown = Boolean(panel) && !empty;
+  useEffect(() => {
+    const el = ref.current, root = document.documentElement;
+    if (!shown || !el) { root.style.setProperty("--bottom", "0px"); return; }
+    const size = new ResizeObserver(() => root.style.setProperty("--bottom", `${el.offsetHeight}px`));
+    size.observe(el);
+    return () => size.disconnect();
+  }, [shown]);
+  return panel && !empty ? <section ref={ref} className="bottom" aria-label={panel.title}><Guard name={panel.id}><panel.component /></Guard></section> : null;
 }
 
 function useShortcuts() {
