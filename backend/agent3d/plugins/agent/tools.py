@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from typing import TYPE_CHECKING, Any, Literal
 
 from ...core.bus import CommandSpec, registry
@@ -74,8 +75,25 @@ def agent_specs() -> list[CommandSpec]:
     return [s for s in registry.all() if s.agent and not s.name.startswith("test.")]
 
 
+_COMMAND = re.compile(r"(?<![\w.«\"/])[a-z]+\.[a-z_]+\b(?!\.\w)")
+
+
+def tool_names(text: str) -> str:
+    """Los textos citan comandos («parts.snap») y la IA llama a herramientas (parts_snap). Entre comillas se queda como está: ahí se pide el comando."""
+    known = {s.name: s.tool_name for s in agent_specs()}
+    return _COMMAND.sub(lambda m: known.get(m[0], m[0]), text)
+
+
+def _translated(node: Any) -> Any:
+    if isinstance(node, list):
+        return [_translated(n) for n in node]
+    if not isinstance(node, dict):
+        return node
+    return {k: tool_names(v) if k == "description" and isinstance(v, str) else _translated(v) for k, v in node.items()}
+
+
 def describe(spec: CommandSpec) -> str:
-    text = spec.description
+    text = tool_names(spec.description)
     if spec.job:
         text += "\nCálculo en segundo plano: si no termina a tiempo devuelve un trabajo; sigue con jobs_wait."
     if spec.confirm:
@@ -86,7 +104,7 @@ def describe(spec: CommandSpec) -> str:
 
 
 def tool_schema(spec: CommandSpec) -> dict[str, Any]:
-    schema = portable_schema(spec.schema())
+    schema = _translated(portable_schema(spec.schema()))
     if spec.confirm:
         schema["properties"]["confirmed"] = _CONFIRM
     return schema
@@ -118,6 +136,7 @@ def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 4
     out = _call(rt, name, arguments, wait)
     # La interfaz marca en el registro lo que no salió bien.
     if not out["ok"]:
+        out["error"] = {**out["error"], **{k: tool_names(out["error"][k]) for k in ("message", "hint") if out["error"].get(k)}}
         rt.hub.publish("agent.failed", {"tool": name, "message": out["error"]["message"]}, "agent")
     return out
 
