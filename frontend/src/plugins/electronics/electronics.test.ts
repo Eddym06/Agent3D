@@ -1,0 +1,47 @@
+import { expect, it } from "vitest";
+import { Vector3 } from "three";
+import { lines, tokens } from "./highlight";
+import { glyph } from "./lcd";
+import { messages } from "./messages";
+import { wireCurve } from "./models";
+import { freeId } from "./state";
+
+it("colorea sin perder ni un carácter", () => {
+  const code = '#include <Servo.h>\n/* dos\nlíneas */ int x = 0x1F; // fin\nchar* s = "a\\"b//no";\nvoid loop() { s = \'"\'; }\n';
+  expect(tokens(code).map((x) => x.text).join("")).toBe(code);
+  const rows = lines(code);
+  expect(rows).toHaveLength(code.split("\n").length);
+  expect(rows.map((r) => r.map((x) => x.text).join("")).join("\n")).toBe(code);
+  const kind = (text: string) => tokens(code).find((x) => x.text.includes(text))!.kind;
+  expect([kind("#include"), kind("dos"), kind("0x1F"), kind("fin"), kind("b//no"), kind("loop")]).toEqual(["directive", "comment", "number", "comment", "string", "word"]);
+  expect(rows[1]![0]!.kind).toBe("comment");
+  expect(rows[2]![0]!.kind).toBe("comment");
+});
+
+it("tiene letra para todo el ASCII y usa los dibujos del programa", () => {
+  const seen = new Set<string>();
+  for (let c = 0x20; c < 0x7e; c++) {
+    const g = glyph(c, null);
+    expect(g).toHaveLength(8);
+    expect(g.every((r) => r >= 0 && r < 32)).toBe(true);
+    seen.add(g.join());
+  }
+  expect(seen.size).toBe(0x7e - 0x20); // Ninguna repetida
+  expect(glyph(0x41, null)).toEqual([14, 17, 17, 17, 31, 17, 17, 0]);
+  const own = Array.from({ length: 64 }, (_, i) => i % 32);
+  expect(glyph(1, own)).toEqual(own.slice(8, 16));
+  expect(glyph(9, own)).toEqual(own.slice(8, 16)); // Del 8 al 15 se repiten
+});
+
+it("un cable empieza y acaba en sus pines", () => {
+  const a = new Vector3(0, 0, 10), b = new Vector3(80, 20, 40), c = wireCurve(a, new Vector3(0, 0, 1), b, new Vector3(-1, 0, 0), 2);
+  expect(c.getPoint(0).distanceTo(a)).toBeLessThan(1e-6);
+  expect(c.getPoint(1).distanceTo(b)).toBeLessThan(1e-6);
+  expect(c.getPoint(0.04).z).toBeGreaterThan(10);
+});
+
+it("no repite identificadores y los textos están en los dos idiomas", () => {
+  expect(freeId("servo", {})).toBe("servo");
+  expect(freeId("servo", { servo: 1, servo2: 1 })).toBe("servo3");
+  expect(Object.keys(messages.en).sort()).toEqual(Object.keys(messages.es).sort());
+});

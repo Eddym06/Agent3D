@@ -6,6 +6,7 @@
   "board": "arduino:avr:uno",
   "about": "ATmega328P a 16 MHz. Recibe corriente por USB. Origen en el centro de la placa, cara inferior; el USB mira a -X.",
   "size": [68.6, 53.4, 14],
+  "exit": [0, 0, 1],
   "props": {},
   "joined": [["GND", "GND.2", "GND.3"], ["A4", "SDA"], ["A5", "SCL"]],
   "pins": {
@@ -53,6 +54,7 @@
   "kind": "servo",
   "about": "Servo pequeño de 180°. Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X.",
   "size": [23, 12.2, 29],
+  "exit": [-1, 0, 0],
   "props": {
    "pulse_min": {"default": 500, "min": 300, "max": 1400, "unit": "µs", "text": "Pulso que lo lleva a 0°"},
    "pulse_max": {"default": 2500, "min": 1600, "max": 3000, "unit": "µs", "text": "Pulso que lo lleva a 180°"}
@@ -81,6 +83,7 @@
   "kind": "lcd",
   "about": "HD44780 de 2 líneas de 16 caracteres con adaptador PCF8574. Origen en el centro de la placa, cara trasera; la pantalla mira a +Z y el texto sube hacia +Y.",
   "size": [80, 36, 12.5],
+  "exit": [-0.45, 0, -0.9],
   "props": {
    "address": {"default": 39, "min": 32, "max": 63, "unit": "", "text": "Dirección I2C: 39 (0x27) o 63 (0x3F) según el adaptador"}
   },

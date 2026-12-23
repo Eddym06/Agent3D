@@ -109,19 +109,22 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
 
 def _issue(d: dict[str, Any], files: dict[str, str]) -> dict[str, Any]:
     name = re.split(r"[\\/]", d.get("file") or "")[-1]
-    message = str(d.get("message", "")).split("\n")[0]
-    severity = "error" if str(d.get("severity", "")).upper() in ("ERROR", "FATAL") else "warning" if str(d.get("severity", "")).upper() == "WARNING" else "note"
-    return {"file": name if name in files else None, "where": name, "line": d.get("line") if name in files else None, "column": d.get("column") if name in files else None,
-            "severity": severity, "message": message, "hint": _semicolon(message, files.get(name, ""), d.get("line"), d.get("column")) or hint(message)}
+    level = str(d.get("severity", "")).upper()
+    out = {"file": None, "where": name, "line": None, "column": None, "severity": "error" if level in ("ERROR", "FATAL") else level.lower(),
+           "message": str(d.get("message", "")).split("\n")[0]}
+    if name in files:
+        out |= {"file": name, "line": d.get("line"), "column": d.get("column"), **_semicolon(out["message"], files[name], d.get("line"), d.get("column"))}
+    return {"hint": hint(out["message"]), **out}
 
 
-def _semicolon(message: str, text: str, line: int | None, column: int | None) -> str:
-    """gcc señala lo que viene después del punto y coma que falta; si eso abre la línea, el fallo está en una anterior."""
+def _semicolon(message: str, text: str, line: int | None, column: int | None) -> dict[str, Any]:
+    """gcc señala lo que viene después del punto y coma que falta. Si eso abre su línea, el fallo está al final de la anterior con código."""
     rows = text.split("\n")
     if not re.search(_HINTS[0][0], message) or not line or not column or line > len(rows) or rows[line - 1][: column - 1].strip():
-        return ""
-    before = next((i for i in range(line - 1, 0, -1) if rows[i - 1].strip()), None)
-    return f"Falta un punto y coma al final de la línea {before}." if before else ""
+        return {}
+    code = [re.sub(r"//.*", "", r).rstrip() for r in rows]
+    before = next((i for i in range(line - 1, 0, -1) if code[i - 1].strip()), None)
+    return {"line": before, "column": len(code[before - 1]) + 1, "hint": f"Falta un punto y coma al final de la línea {before}."} if before else {}
 
 
 def _size(built: dict[str, Any]) -> dict[str, int]:

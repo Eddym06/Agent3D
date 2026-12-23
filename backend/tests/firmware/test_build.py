@@ -62,14 +62,14 @@ def test_program_with_libraries_runs(compiler, board, rt, run):
 
 
 def test_error_points_at_the_line(compiler, board, rt, run):
-    out = board(main_ino="void setup() {\n  int a = 1\n  pinMode(13, OUTPUT);\n}\nvoid loop() { abrir(); }\n")
+    out = board(main_ino="void setup() {\n  int a = 1  // uno\n  pinMode(13, OUTPUT);\n}\nvoid loop() { abrir(); }\n")
     print("\nErrores:", out["errors"])
     assert not out["ok"]
     first = out["errors"][0]
-    assert (first["file"], first["line"]) == ("main.ino", 3) and first["hint"] == "Falta un punto y coma al final de la línea 2."
+    assert (first["file"], first["line"], first["column"]) == ("main.ino", 2, 12) and first["hint"] == "Falta un punto y coma al final de la línea 2."
     assert any(e["line"] == 5 and "«abrir» no existe" in e["hint"] for e in out["errors"])
     info = rt.jobs.wait(run("electronics.start").id, 60)
-    assert info.error["code"] == "compile_failed" and "main.ino, línea 3" in info.error["message"]
+    assert info.error["code"] == "compile_failed" and "main.ino, línea 2" in info.error["message"]
 
 
 def test_error_in_a_second_file_and_missing_library(compiler, board):

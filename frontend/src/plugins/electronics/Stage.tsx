@@ -1,0 +1,107 @@
+/** Dibuja los componentes y sus cables en el visor, y conecta con lo que esté encendido. */
+import { useEffect } from "react";
+import { Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { type SceneApi, withScene } from "../../core/scene";
+import { useStore } from "../../core/store";
+import { closeLive, mountHand, useLive } from "../motion/live";
+import { LiveReadout } from "../motion/LivePanel";
+import { useSettledTheme } from "../motion/theme";
+import { build, type Model, wireColor, wireCurve, wireGeometry } from "./models";
+import { benchOf, circuitOf, enterBench, saveDraft, useElectronics } from "./state";
+import type { Catalog, Circuit } from "./types";
+
+const ONE = new Vector3(1, 1, 1);
+
+/** Todo lo que se ve del circuito. `place` lo pega a sus piezas; `show` pone el estado de lo encendido. */
+function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
+  const root = new Group(), models = new Map<string, Model>();
+  for (const [id, c] of Object.entries(circuit.components)) {
+    const spec = catalog[c.type];
+    if (!spec) continue;
+    if (c.pose) {
+      const m = build(spec);
+      models.set(id, m);
+      root.add(m.group);
+    }
+  }
+  const frames = new Map<string, Matrix4>();
+  /** Marco de un componente en el mundo. Sin modelo propio, su sitio es el de la pieza. */
+  const frame = (id: string): Matrix4 | null => {
+    const c = circuit.components[id]!, node = c.part ? scene.partObject(c.part) : undefined;
+    if (c.part && !node) return null;
+    const out = new Matrix4();
+    if (node) out.compose(node.position, node.quaternion, ONE);
+    if (c.pose) out.multiply(new Matrix4().compose(new Vector3(...c.pose.position!), new Quaternion(...c.pose.quat!), ONE));
+    return out;
+  };
+  const wires = Object.values(circuit.wires).map((w, i) => {
+    const mesh = new Mesh(undefined, new MeshStandardMaterial({ color: wireColor(w.color), roughness: 0.55 }));
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return { w, mesh, lane: i % 4 };
+  });
+  const place = (): boolean => {
+    const moved = new Set<string>();
+    for (const id of Object.keys(circuit.components)) {
+      const now = frame(id), old = frames.get(id);
+      if (!now || (old && now.elements.every((v, i) => Math.abs(v - old.elements[i]!) < 1e-4))) continue;
+      frames.set(id, now);
+      moved.add(id);
+      const m = models.get(id);
+      if (m) now.decompose(m.group.position, m.group.quaternion, new Vector3());
+    }
+    if (!moved.size) return false;
+    for (const { w, mesh, lane } of wires) {
+      const [a, b] = [w.from, w.to].map((end) => { const [id, ...pin] = end.split("."); return { id: id!, spec: catalog[circuit.components[id!]?.type ?? ""], pin: pin.join(".") }; }) as [{ id: string; spec?: Catalog[string]; pin: string }, { id: string; spec?: Catalog[string]; pin: string }];
+      if (!moved.has(a.id) && !moved.has(b.id)) continue;
+      const ends = [a, b].map((e) => {
+        const f = frames.get(e.id), pin = e.spec?.pins[e.pin];
+        return f && pin ? { at: new Vector3(...pin.at).applyMatrix4(f), out: new Vector3(...e.spec!.exit).transformDirection(f) } : null;
+      });
+      mesh.geometry.dispose();
+      mesh.visible = Boolean(ends[0] && ends[1]);
+      if (ends[0] && ends[1]) mesh.geometry = wireGeometry(wireCurve(ends[0].at, ends[0].out, ends[1].at, ends[1].out, lane));
+    }
+    return true;
+  };
+  place();
+  const off = scene.addLayer("electronics", root);
+  return {
+    place,
+    show: () => {
+      const bench = benchOf();
+      let changed = false;
+      for (const [id, m] of models) changed = m.update(bench?.components[id] ?? null) || changed;
+      return changed;
+    },
+    dispose: () => {
+      off();
+      models.forEach((m) => m.dispose());
+      wires.forEach(({ mesh }) => { mesh.geometry.dispose(); mesh.material.dispose(); });
+    },
+  };
+}
+
+export function Stage() {
+  const circuit = useStore(circuitOf), catalog = useElectronics((s) => s.catalog), parts = useStore((s) => s.document?.parts);
+  const physics = useLive((s) => s.id), theme = useSettledTheme();
+  useEffect(() => { void enterBench(); return () => { void saveDraft(); closeLive(); }; }, []);
+  useEffect(() => (physics ? withScene((scene) => mountHand(scene)) : undefined), [physics, theme]);
+  // El programa cambia con cada tecla guardada; el dibujo solo depende de componentes y cables.
+  const shape = JSON.stringify([circuit.components, circuit.wires]);
+  useEffect(() => {
+    if (!catalog) return;
+    return withScene((scene) => {
+      const view = mount(scene, circuit, catalog);
+      const draw = () => { if (view.show()) scene.invalidate(); };
+      draw();
+      scene.invalidate();
+      const offs = [useLive.subscribe(draw)];
+      if (physics) offs.push(scene.onFrame(() => void view.place()));
+      return () => { offs.forEach((f) => f()); view.dispose(); scene.invalidate(); };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape, catalog, parts, physics]);
+  return physics ? <LiveReadout /> : null;
+}
