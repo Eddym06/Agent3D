@@ -10,7 +10,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están hechos, en
 Orden: primero el 1; después el 2, que entonces apunta a `main`.
 
 ## Comprobado
-- 402 pruebas de servidor y 112 de interfaz; el CI pasa en Windows (servidor) y Linux (interfaz). Tres pruebas se saltan: necesitan OrcaSlicer.
+- 403 pruebas de servidor y 112 de interfaz; el CI pasa en Windows (servidor) y Linux (interfaz). Tres pruebas se saltan: necesitan OrcaSlicer.
 - Resistencia contra soluciones exactas y simulación contra casos conocidos: cifras en `docs/reports/B-1.md` y `B-2.md`.
 - Los seis bancos en Chrome DevTools con perfil vacío, en claro y oscuro, a 1440×900 y 1100×700, con la consola limpia.
 - De extremo a extremo sobre la versión compilada. Como persona: soltar un STEP, darle material, elegir caras con el ratón, calcular, revisar riesgos y guardar. Como IA, por MCP: leer lo que hizo la persona, medir, mirar, anotar, simular y deshacer, y comprobar que se le niega borrar sin permiso.
