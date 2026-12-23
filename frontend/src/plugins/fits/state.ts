@@ -5,7 +5,7 @@ import type { Event, FaceRef } from "../../core/contract.gen";
 import { t } from "../../core/i18n";
 import { getScene, type Vec3 } from "../../core/scene";
 import { useStore } from "../../core/store";
-import { usePrint } from "../print/state";
+import { include, included, usePrint } from "../print/state";
 
 export const KINDS = ["press", "snap", "turn", "slide"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -61,16 +61,17 @@ export function focusOnBed(parts: string[], { after = null as unknown, above = t
   const done = () => { stop(); clearTimeout(timeout); };
 }
 
-export function onlyCoupon(parts: string[]) {
-  const before = usePrint.getState().layout;
-  usePrint.setState({ excluded: Object.keys(useStore.getState().document?.parts ?? {}).filter((id) => !parts.includes(id)) });
-  focusOnBed(parts, { after: before });
+export async function onlyCoupon(parts: string[]) {
+  const before = usePrint.getState().layout, same = included().join() === parts.join();
+  if (!(await include(parts, "only"))) return;
+  // Hay que esperar al reparto nuevo, salvo que ya estuvieran solas.
+  focusOnBed(parts, { after: same ? null : before });
 }
 
 /** Enseña el par en la cama y devuelve a ella las piezas que se hubieran apartado. */
-export function showPair(parts: string[]) {
-  const { excluded, layout } = usePrint.getState(), back = parts.some((id) => excluded.includes(id));
-  if (back) usePrint.setState({ excluded: excluded.filter((id) => !parts.includes(id)) });
+export async function showPair(parts: string[]) {
+  const { layout } = usePrint.getState(), now = included(), back = parts.some((id) => !now.includes(id));
+  if (back && !(await include(parts, "add"))) return;
   focusOnBed(parts, { after: back ? layout : null, above: false });
 }
 

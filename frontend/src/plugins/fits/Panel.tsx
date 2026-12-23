@@ -43,7 +43,7 @@ function CouponBox({ coupon }: { coupon: Coupon }) {
         ))}
       </div>
       <small className="muted">{printer.trim() ? `${own(`fits.test.${coupon.kind}`, coupon.how_to_test)} ${t("fits.dots")}` : t("fits.needPrinter")}</small>
-      <Button onClick={() => onlyCoupon(coupon.parts)}>{t("fits.only")}</Button>
+      <Button onClick={() => void onlyCoupon(coupon.parts)}>{t("fits.only")}</Button>
     </div>
   );
 }
@@ -52,7 +52,7 @@ function Row({ f }: { f: Fit }) {
   const Icon = VERDICT[f.verdict], c = f.change;
   const show = () => {
     select([], f.faces);
-    showPair([f.a, f.b]);
+    void showPair([f.a, f.b]);
   };
   return (
     <li>

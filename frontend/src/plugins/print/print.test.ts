@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { duration, groupWarnings, type PartCheck } from "./state";
+import type { Part } from "../../core/contract.gen";
+import { duration, groupWarnings, isIncluded, type PartCheck } from "./state";
 import { decodeToolpath } from "./toolpath";
 
 it("lee el recorrido", () => {
@@ -19,4 +20,10 @@ it("escribe duraciones", () => expect([duration(1500), duration(3723)]).toEqual(
 it("agrupa avisos de piezas iguales", () => {
   const part = (size: number[]) => ({ size, warnings: [{ code: "overhang", message: "m" }] }) as unknown as PartCheck;
   expect(groupWarnings({ a: part([1]), b: part([1]), c: part([2]) }).map((g) => [g.id, g.more])).toEqual([["a", 1], ["c", 0]]);
+});
+it("lo comprado empieza fuera y la elección manda", () => {
+  const p = (id: string, more: object = {}) => ({ id, name: id, geometry: "g", visible: true, supply: null, ...more }) as unknown as Part;
+  const buy = p("b", { supply: "buy" });
+  expect([p("a"), buy, p("c", { visible: false })].map((x) => isIncluded(x, undefined))).toEqual([true, false, false]);
+  expect([p("a"), buy, p("c", { visible: false })].map((x) => isIncluded(x, { include: { a: false, b: true, c: true } }))).toEqual([false, true, false]);
 });

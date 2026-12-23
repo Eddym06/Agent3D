@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { runJob } from "../../core/api";
-import type { Pose } from "../../core/contract.gen";
+import { run, runJob } from "../../core/api";
+import type { Part, Pose } from "../../core/contract.gen";
 import { useStore } from "../../core/store";
 import { decodeToolpath, type Toolpath } from "./toolpath";
 
@@ -18,20 +18,26 @@ const initial: Setup = { printer: "", process: "", filament: "", supports: false
 const saved = (): Setup => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return initial; } };
 
 export const usePrint = create<{
-  excluded: string[]; bed: [number, number, number]; layout: Layout | null;
-  check: { parts: Record<string, PartCheck>; at: unknown } | null;
+  bed: [number, number, number]; layout: Layout | null;
+  check: { parts: Record<string, PartCheck>; key: string } | null;
   setup: Setup; slice: Slice | null; plate: number; path: Toolpath | null; layer: number; only: boolean;
-}>(() => ({ excluded: [], bed: [256, 256, 256], layout: null, check: null, setup: saved(), slice: null, plate: 0, path: null, layer: 0, only: false }));
+}>(() => ({ bed: [256, 256, 256], layout: null, check: null, setup: saved(), slice: null, plate: 0, path: null, layer: 0, only: false }));
 
 export function setSetup(p: Partial<Setup>) {
   usePrint.setState((s) => ({ setup: { ...s.setup, ...p } }));
   try { localStorage.setItem(KEY, JSON.stringify(usePrint.getState().setup)); } catch { /* preferencia de la sesión */ }
 }
 
+/** Qué se imprime vive en el proyecto (`ext.print.include`). Sin elegir nada va todo menos lo comprado: la misma regla que el servidor. */
+export interface Choice { include?: Record<string, boolean>; quat?: Record<string, number[]> }
+export const isIncluded = (p: Part, choice: Choice | undefined) => p.visible !== false && (choice?.include?.[p.id] ?? p.supply !== "buy");
 export const included = () => {
-  const { excluded } = usePrint.getState();
-  return Object.values(useStore.getState().document?.parts ?? {}).filter((p) => p.visible && !excluded.includes(p.id)).map((p) => p.id);
+  const { parts = {}, ext } = useStore.getState().document ?? {};
+  return Object.values(parts).filter((p) => isIncluded(p, ext?.print as Choice | undefined)).map((p) => p.id);
 };
+export const include = (parts: string[], how: "add" | "remove" | "only") => run<{ parts: string[] }>("print.include", { parts, how });
+/** Lo que miró la última revisión: si cambia la orientación o lo elegido, caduca. */
+export const checkKey = () => { const ids = included(), quat = (useStore.getState().document?.ext?.print as Choice | undefined)?.quat; return JSON.stringify(ids.map((id) => [id, quat?.[id]])); };
 
 /** Las piezas repetidas (cuatro tornillos iguales) comparten un solo aviso. */
 export function groupWarnings(parts: Record<string, PartCheck>) {

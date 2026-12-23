@@ -35,7 +35,7 @@ export function Plate() {
   const parts = useStore((s) => s.document?.parts);
   const ext = useStore((s) => s.document?.ext?.print);
   const theme = useStore((s) => s.ui.theme);
-  const { excluded, bed, path, layout, slice } = usePrint();
+  const { bed, path, layout, slice } = usePrint();
   const size = slice?.bed ?? bed;
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export function Plate() {
     if (!ids.length) { usePrint.setState({ layout: null }); return; }
     void run<Layout>("print.layout", { parts: ids, bed }).then((l) => { if (live && l) usePrint.setState({ layout: l }); });
     return () => { live = false; };
-  }, [parts, ext, excluded, bed]);
+  }, [parts, ext, bed]);
 
   useEffect(() => withScene((scene) => {
     for (const id of scene.partIds()) {
