@@ -1,0 +1,84 @@
+# Biblioteca de componentes electrónicos
+
+Pedido del usuario, 23-12-2026: cada componente lleva dentro su ficha, su lógica, su física y su animación, y el motor solo presta servicios comunes. **Uno por tipo, bien hecho**: no diez modelos de cada uno. Es la base de la E-2 de `docs/duet.md`.
+
+## Una carpeta por componente
+```
+backend/agent3d/plugins/electronics/library/hc_sr04/
+  ficha.json     pines, tensiones, consumos, medidas, propiedades, y de dónde sale cada cifra
+  device.mjs     lógica rápida: lo que hace el chip con las señales
+  physics.py     lo que siente o mueve en la escena
+  test_*.py      sus pruebas (o en backend/tests/electronics/, si el CI lo prefiere)
+frontend/src/plugins/electronics/library/hc_sr04/
+  view.ts        carga su GLB, enciende luces, mueve partes y dibuja sus ondas
+  modelo.glb
+modelos/componentes/hc-sr04/
+  modelo.mjs, ficha.json, NOTAS.md    de dónde sale el GLB
+```
+Se descubren por carpeta, como los plugins: añadir uno no edita ningún archivo común. Uno, servo y pantalla de la E-1 pasan también a esta forma, sin cambiar lo que hacen. Todo este código es del repositorio y se revisa; un `.a3d` solo dice **qué** componentes usa y con qué propiedades, nunca trae lógica.
+
+## Por qué la lógica va en dos sitios
+Placa y física se hablan cada 5 ms. Un HC-SR04 contesta en menos de 1 ms, y hay bibliotecas de Arduino que se rinden si tarda más. Una respuesta calculada en Python llegaría tarde. Por eso:
+
+| Parte | Dónde corre | Ritmo | En el ultrasonidos |
+|---|---|---|---|
+| `device.mjs` | En el proceso de la placa, junto al emulador | Exacto, en µs | Ve el pulso de TRIG, espera la ráfaga y sube y baja ECHO en su momento |
+| `physics.py` | En el servidor, con la física | Cada tramo de 5 ms | Lanza los rayos y dice «el eco tarda 1166 µs» o «no hay eco» |
+| `view.ts` | En la ventana | Cada fotograma | Dibuja el cono, las ondas que salen y las que vuelven |
+
+`device.mjs` usa el último dato de la física, así que puede ir un tramo atrasado (5 ms). Es menos de lo que tarda el propio sensor entre dos medidas. Lo que no necesita física, como un botón que rebota, vive entero en `device.mjs`.
+
+## Qué presta el motor
+Pequeño y sin nombrar ningún componente. Si uno necesita algo que solo le sirve a él, va en su carpeta.
+- **Señales** (`device.mjs`): enterarse de un flanco con su µs, poner un pin alto, bajo o suelto **en un instante futuro**, dar tensión a una entrada analógica, contestar por I2C o SPI, y un reloj propio. En el Uno, `cpu.addClockEvent` ya da la precisión. Hoy la orden `run` de `serve.mjs` no admite entradas: hay que añadirlo.
+- **Escena** (`physics.py`): lanzar rayos y saber pieza, distancia, normal y material; contactos; posición y esfuerzo de una junta; mover una junta con par y velocidad limitados; temperatura ambiente. Cuidado: la física en vivo usa formas convexas, y una caja hueca le parece maciza. Para medir, usa la malla de verdad, o dilo si no se puede.
+- **Corriente**: tensión que llega, y lo que consume cada componente en cada estado. El cálculo de caídas es de la E-4.
+- **Dibujo** (`view.ts`): cargar el GLB, sus nodos y sus luces, y un material de ondas y conos compartido.
+
+## Fidelidad: hasta dónde
+Se simula lo que cambia **lo que lee el programa** o **lo que se mueve**. No se resuelve la presión del aire ni el campo magnético de un motor.
+
+### El ultrasonidos, como ejemplo completo
+Cápsulas de 40 kHz: una emite, la otra escucha.
+1. TRIG alto 10 µs o más → ráfaga de 8 ciclos (200 µs) → sube ECHO → baja cuando vuelve el eco.
+2. La física lanza un haz de rayos dentro del cono, unos 50, y sigue uno o dos rebotes.
+3. Cada rayo llega con una intensidad: la directividad de las dos cápsulas, la distancia (ida y vuelta), lo que absorbe el aire y lo que devuelve el material. Una superficie lisa refleja como un espejo, porque la onda mide 8,6 mm: si está muy girada, el eco se va a otro lado y **el sensor no la ve**. Tela y espuma devuelven poco.
+4. Vale el **primer** eco que pasa del umbral, no el más cercano al eje. Por eso una mesa por debajo puede engañarlo, como en la realidad.
+5. Tiempo = camino ÷ velocidad del sonido, 331,3 + 0,606 × °C (m/s). El programa divide entre 58, así que con frío o calor se equivoca un poco: es fiel que ocurra.
+6. Por debajo de 2 cm no mide bien. Sin eco, ECHO se queda alto hasta agotar el tiempo.
+
+| Dato | Valor | Origen |
+|---|---|---|
+| Alcance, precisión | 2 a 400 cm, 3 mm | [Manual del HC-SR04](https://www-users.cs.york.ac.uk/~mjf/roach/Datasheets/HCSR04_Manual.pdf) y copias de la hoja de ElecFreaks |
+| Ángulo, corriente, medidas | 15°, 15 mA, 45 × 20 × 15 mm | Hoja de ElecFreaks |
+| Entre medidas | 60 ms o más | Hoja de ElecFreaks |
+| Espera hasta subir ECHO, y tiempo máximo sin eco | unos 450 µs y 38 ms | **Supuesto**: cambia según el fabricante y no lo encontramos en una hoja |
+| Reflexión de cada material, umbral, absorción del aire | por fijar | **Supuesto**. Ajústalo para que una pared lisa de frente se vea a 4 m |
+
+**Animación.** El cono se ve al seleccionar el sensor o pedirlo. Las ondas son arcos que salen del emisor, chocan donde chocó el rayo que ganó, y vuelven al receptor. La onda real tarda milisegundos: se enseña más lenta y se dice «ondas ralentizadas». Verde si hay eco; apagadas si se pierden. Nunca se dibuja un eco que la física no calculó.
+
+**Pruebas mínimas:** pared a 20 cm → 20 ± 0,3 cm por `pulseIn`; pared girada 45° → sin eco; objeto fuera del cono → no cuenta; espuma lejos → sin eco; dos objetos → el primero; TRIG de 5 µs → nada; a 0 °C la lectura sale larga; y una biblioteca habitual lo lee sin fallar.
+
+## Los demás de la E-2, con lo que los hace reales
+| Componente | Lo que no puede faltar |
+|---|---|
+| LED | Brillo según la corriente media (PWM incluido); se quema sin resistencia (con aviso, no con drama) |
+| Botón | Rebota unos ms al pulsar; pull-up interno; se pulsa con el ratón o con una pieza |
+| Potenciómetro | Reparte tensión según el giro de su eje o de una junta |
+| Motor DC con driver | Par y velocidad según tensión y carga; arranca, frena y se bloquea |
+| Paso a paso con driver | Pierde pasos si se le pide más par o velocidad de la que da |
+| Relé | Tarda en cambiar, suena y aísla los dos circuitos. Solo baja tensión |
+| Zumbador | Frecuencia y volumen del PWM; el sonido, apagado por defecto |
+| OLED SSD1306 | Su memoria real por I2C, píxel a píxel |
+| Temperatura | Sigue al ambiente con retraso, no al instante |
+| Final de carrera | Lo cierra un contacto de verdad de la física |
+
+## El modelo 3D
+Lo hace la skill `modelos/.agents/skills/componentes-electronicos/SKILL.md` (escrita por Antigravity al hacer el HC-SR04). Léela antes de modelar y usa su kit, para que todos parezcan de la misma familia. Resumen del contrato:
+- GLB en mm, hecho con código, sin nada descargado ni marcas. La serigrafía de los pines sí va.
+- Nodo `body`; un nodo vacío `pin_NOMBRE` en la punta de cada pin; las marcas que haga falta (`emisor`, `receptor`); lo que se mueve, en su nodo; lo que se enciende, con un material de nombre propio.
+- `ver-componente.mjs` lo comprueba y saca dos láminas. **Míralas** y corrige, tres vueltas como mínimo.
+- Ligero: hasta 30 000 triángulos y 12 mallas. Puede haber treinta a la vez.
+- Las ondas, los conos y la luz no van en el GLB: los dibuja `view.ts`.
+
+En Linux: `cd modelos && npm install`, y `CHROME=/ruta/al/chrome` si no lo encuentra. `modelos/componentes/` es también terreno de Duet.

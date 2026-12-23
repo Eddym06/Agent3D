@@ -120,6 +120,8 @@ Un programa mínimo, sin interfaz: un Uno mueve un pin y se mide el ancho de pul
 Un Arduino Uno, un servo SG90 y una LCD 1602 por I2C, en `examples/electronica-servo/`. Botón Compilar, monitor serie, consola de errores con la línea señalada. El servo mueve una junta real y la LCD muestra el texto en 3D. Todo también por comandos de la IA.
 
 ### E-2. Más componentes
+**Lee antes `docs/componentes.md`:** cada componente es una carpeta con su ficha, su lógica, su física, su dibujo y su modelo, y el motor solo presta servicios. Empieza por esa estructura y por el ultrasonidos, enséñalo funcionando de principio a fin, y sigue con los demás. Los modelos 3D salen de la skill `modelos/.agents/skills/componentes-electronicos`. Uno por tipo.
+
 LED, botón, potenciómetro, motor DC con driver, paso a paso con driver, relé, zumbador, OLED SSD1306, ultrasonidos, temperatura y final de carrera. Los sensores leen la escena: el ultrasonidos mide la distancia real a la pieza, el final de carrera se activa al tocarlo. Catálogo ampliable sin tocar código común.
 
 ### E-3. ESP32
