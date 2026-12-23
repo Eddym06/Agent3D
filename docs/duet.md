@@ -37,7 +37,9 @@ Comandos reservados: `electronics.*` y `firmware.*`. No cambies `core/models.py`
 No escribas un emulador de procesador. Usa estos y **compruébalos tú mismo** antes de construir encima.
 
 ### Arduino Uno, Nano y Mega (AVR)
-`avr8js`, licencia MIT: https://github.com/wokwi/avr8js. Solo trae el núcleo y sus periféricos; los componentes conectados los haces tú. Comprueba qué chips cubre de verdad: el Uno es el objetivo; el Mega, solo si sale sin forzarlo.
+`avr8js`, licencia MIT: https://github.com/wokwi/avr8js. Solo trae el núcleo y sus periféricos; los componentes conectados los haces tú. El Uno es el objetivo.
+
+**Cambio acordado tras E-0 (23-12-2026): sin Arduino Mega.** avr8js trae sus puertos, pero no sus temporizadores ni sus interrupciones.
 
 ### ESP32
 `esp-emulator` (`esp-emu`), oficial de Espressif: https://github.com/espressif/esp-emulator. Según su documentación, leída el 23-12-2026 y **sin probar por nosotros**:
@@ -46,6 +48,17 @@ No escribas un emulador de procesador. Usa estos y **compruébalos tú mismo** a
 - `--cosim-tcp` conecta aparatos externos: recibe cambios de los pines y responde por I2C y SPI. Es la vía natural para servos y pantallas. Ver `docs/guides/HOST-INTERFACES.md`.
 - Hay binarios para Linux y macOS, y una versión para navegador (WASM). **No aparece uno nativo para Windows.**
 - Dice aceptar programas de Arduino-ESP32, con la imagen de flash unida. Comprueba cómo se genera.
+
+**Cambio acordado tras E-0 (23-12-2026): el ESP32 se compila a 80 MHz por defecto** (opción `CPUFreq=80` de la placa). 240 MHz queda como opción y, al elegirla, se avisa de que puede ir a cámara lenta.
+
+Velocidad medida, en veces el tiempo real:
+
+| | Uno | ESP32 a 240 MHz | ESP32 a 240 MHz, sin descansar |
+|---|---|---|---|
+| PC del dueño (Windows 11), medido por él | 4,2 | 0,71 | 0,39 |
+| CI de Windows | 1,9 | 0,27 | 0,17 |
+
+A 80 MHz solo hay medida en Linux, unas tres veces más rápido que a 240: 0,75 en la prueba entera y 0,49 sin descansar.
 
 No uses el QEMU de Espressif para esto: su propia tabla marca I2C y la matriz de pines como no emulados.
 
@@ -108,6 +121,8 @@ Un Arduino Uno, un servo SG90 y una LCD 1602 por I2C, en `examples/electronica-s
 LED, botón, potenciómetro, motor DC con driver, paso a paso con driver, relé, zumbador, OLED SSD1306, ultrasonidos, temperatura y final de carrera. Los sensores leen la escena: el ultrasonidos mide la distancia real a la pieza, el final de carrera se activa al tocarlo. Catálogo ampliable sin tocar código común.
 
 ### E-3. ESP32
+Antes de nada: medir el ESP32 a 80 MHz en Windows, y pedir permiso diciendo la cifra antes de descargar los 2,4 GB de su soporte en `arduino-cli`.
+
 El mismo caso de E-1 y dos más, en ESP32 y S3. Wi-Fi solo si sale sin abrir la red del usuario; por defecto, cerrado.
 
 ### E-4. Energía, avisos y fallos

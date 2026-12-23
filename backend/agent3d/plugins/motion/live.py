@@ -23,7 +23,7 @@ import time
 import weakref
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import mujoco
 import numpy as np
@@ -47,6 +47,7 @@ IDLE = 600.0  # s sin nadie mirando ni dando órdenes antes de cerrarse
 HAND = 150.0  # N: lo que tira una mano sin esfuerzo extraordinario
 EFFORT = {"r": 5.0, "t": 300.0}  # N·m y N: tope de una junta accionada si su motor no dice otro
 SCREW = 1500.0  # N que transmite como mucho una rosca de escena antes de patinar
+LINK_STEPS = 5  # pasos de física entre dos llamadas a los acoplamientos
 _open: weakref.WeakKeyDictionary[Any, Live] = weakref.WeakKeyDictionary()
 
 
@@ -94,15 +95,32 @@ class Meter:
     b: frozenset[str] = frozenset()
 
 
+class Link(Protocol):
+    """Algo de fuera que avanza a la par que la física: lee juntas y les da órdenes. Se llama con `cond` tomado, así que no
+    puede tardar ni lanzar excepciones: lo que le falle lo cuenta en su estado."""
+
+    name: str
+
+    def tick(self, live: Live, now: float, until: float) -> None:
+        """Está todo en el instante `now` (s de simulación) y la física va a avanzar hasta `until`."""
+
+    def reset(self, live: Live) -> None: ...
+
+    def state(self) -> dict[str, Any]: ...
+
+    def close(self) -> None: ...
+
+
 @dataclass
 class Staging:
-    """Lo que una escena añade a la física: objetos, roscas, cifras y a qué altura está la mesa."""
+    """Lo que se añade a la física: objetos, roscas, cifras, a qué altura está la mesa y acoplamientos con otros programas."""
 
-    scene: str
+    scene: str = ""
     extras: list[Extra] = field(default_factory=list)
     couplings: list[Coupling] = field(default_factory=list)
     meters: list[Meter] = field(default_factory=list)
     floor: float | None = None  # mm
+    links: list[Link] = field(default_factory=list)
 
 
 def _place_key(doc: Document) -> str:
@@ -120,6 +138,9 @@ class Live:
         self.screws = [(i, (int(m.jnt_qposadr[m.eq_obj1id[i]]), int(m.jnt_qposadr[m.eq_obj2id[i]]))) for i in range(m.neq) if m.eq_type[i] == mujoco.mjtEq.mjEQ_JOINT]
         self.meters = {m.id: 0.0 for m in staging.meters} if staging else {}
         self.on: set[str] = set()  # botones de la escena que están accionados
+        self.links = staging.links if staging else []
+        self.led: dict[str, str] = {}  # juntas que mueve un acoplamiento, y su nombre
+        self.beat = 0
         self.app, self.doc, self.b, self.notes, self.active = app, doc, built, notes, active
         self.id = new_id("live")
         self.project, self.known, self.key = app.project, app.project.document, _place_key(doc)
@@ -185,6 +206,17 @@ class Live:
         old = old if old and math.isfinite(old.goal) else None
         start = old.now if old else value
         self.drives[jid] = Drive(goal, start, abs(goal - start) / max(seconds, 0.05) + 1e-9)
+
+    def lead(self, link: Link, jid: str, value: float, speed: float, effort: float) -> None:
+        """Un acoplamiento lleva una junta hacia `value` (grados o mm) sin pasar de esa velocidad (por segundo) ni de ese esfuerzo."""
+        self._hold(jid, value * self._unit(jid), 1.0, effort)
+        self.drives[jid].rate = speed * self._unit(jid)
+        self.led[jid] = link.name
+
+    def feel(self, jid: str) -> tuple[float, float]:
+        """Dónde está una junta (grados o mm) y qué esfuerzo hace su motor (N·m o N)."""
+        jm = self.jm[jid]
+        return float(self.b.data.qpos[jm.qpos[0]]) / self._unit(jid), float(self.b.data.actuator_force[jm.actuator])
 
     def spin(self, jid: str, speed: float, effort: float) -> None:
         """Gira o avanza sin parar a una velocidad (unidades internas por segundo), con el esfuerzo limitado."""
@@ -266,12 +298,18 @@ class Live:
         with self.cond:
             if self.ended is None:
                 self.ended = reason
+                for link in self.links:
+                    link.close()
                 self.cond.notify_all()
                 self.app.hub.publish("motion.live", {"live": None, "reason": reason})
 
     def _advance(self, steps: int) -> None:
         m, d = self.b.model, self.b.data
         for _ in range(steps):
+            if self.links and self.beat % LINK_STEPS == 0:
+                for link in self.links:
+                    link.tick(self, self.beat * STEP, (self.beat + LINK_STEPS) * STEP)
+            self.beat += 1
             for jid, x in self.drives.items():
                 x.now += float(np.clip(x.goal - x.now, -x.rate * STEP, x.rate * STEP))
                 jm = self.jm[jid]
@@ -423,8 +461,10 @@ class Live:
         }
         if self.broken:
             out["broken"] = self.broken
-        if self.staging:
+        if self.staging and self.staging.scene:
             out |= {"meters": self._read(), "on": sorted(self.on)}
+        if self.links:
+            out["links"] = {link.name: link.state() for link in self.links}
         return out
 
     def _read(self) -> dict[str, float]:
@@ -465,7 +505,7 @@ class Live:
                            "lower": lim.lower if lim else None, "upper": lim.upper if lim else None})
         return {"live": self.id, "parts": self.b.parts, "joints": joints,
                 "fixed": [p for p, b in zip(self.b.parts, self.b.part_body, strict=True) if b == 0 or self.b.model.body_dofnum[b] == 0 and self.b.model.body_parentid[b] == 0],
-                "notes": self.notes, "scene": self.staging.scene if self.staging else None}
+                "notes": self.notes, "scene": self.staging.scene or None if self.staging else None}
 
     # --- Órdenes ----------------------------------------------------------------------------
 
@@ -537,7 +577,7 @@ class Live:
         # Mandar sobre una pieza suelta el accionamiento manual de su propio mecanismo, no el de los demás ni los motores del proyecto.
         mine = self.b.mech.component[self.b.mech.body_of[part]]
         for jid in list(self.drives):
-            if jid not in self.active and self.b.mech.component[self.b.mech.body_of[self.jm[jid].joint.child]] == mine and mine != 0:
+            if jid not in self.active and jid not in self.led and self.b.mech.component[self.b.mech.body_of[self.jm[jid].joint.child]] == mine and mine != 0:
                 self._mute(jid)
 
     def reset(self) -> None:
@@ -551,9 +591,12 @@ class Live:
         self.pairs.clear()
         self.passed.clear()
         self.on.clear()
-        self.broken, self.busy_until = None, 0.0
+        self.led.clear()
+        self.broken, self.busy_until, self.beat = None, 0.0, 0
         self._arm()
         mujoco.mj_forward(self.b.model, d)
+        for link in self.links:
+            link.reset(self)
 
 
 def _closed() -> A3DError:
@@ -591,7 +634,9 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
 
     doc, store, job, app = ctx.doc, ctx.geometry, ctx.job, ctx.app
     project = app.project
-    if not doc.parts:
+    staging = stage(doc) if stage else None
+    linked = bool(staging and staging.links)  # Un acoplamiento tiene sentido aunque no haya nada que mover.
+    if not doc.parts and not linked:
         raise A3DError("nothing_to_simulate", "No hay piezas que simular.", hint="Importa un STEP primero.")
     for pid in p.anchors:
         ctx.part(pid)
@@ -605,12 +650,11 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
     motors = {j.id: Motor() for j in doc.joints.values() if j.type not in ("fixed", "ball") and j.id not in locked}
     active = {j.id: j.motor for j in doc.joints.values() if p.motors and j.id in motors and j.motor and j.motor.enabled}
     floor = min(0.0, _lowest(doc, store)) if p.floor else None
-    staging = stage(doc) if stage else None
     if staging and staging.floor is not None:
         floor = staging.floor
     built = build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors,
                   extras=staging.extras if staging else (), couplings=staging.couplings if staging else ())
-    if built.model.nbody < 2:
+    if built.model.nbody < 2 and not linked:
         raise A3DError("nothing_moves", "Todas las piezas están fijas: no hay nada que mover.",
                        hint="Quita algún anclaje o cambia una unión fija por otra junta.")
     notes = built.notes + sorted({n for x in doc.parts.values() for n in solid(store, x.geometry, "draft").notes})
@@ -685,6 +729,8 @@ def live_drive(ctx: Context, p: DriveParams) -> dict[str, Any]:
     j = get_joint(live.doc, p.joint)
     if p.joint not in live.jm or live.jm[p.joint].actuator < 0:
         raise A3DError("joint_motor", f"«{j.name}» no se puede accionar.", hint="Usa una junta de giro o de avance que se mueva.")
+    if p.joint in live.led:
+        raise A3DError("joint_led", f"«{j.name}» la mueve ahora «{live.led[p.joint]}».", hint="Tira de la pieza con motion.live_pull.")
     lim = limits_of(j)[0]
     if p.value is not None and lim and not lim.lower - 1e-6 <= p.value <= lim.upper + 1e-6:
         raise A3DError("joint_limit", f"«{j.name}» solo va de {lim.lower:g} a {lim.upper:g}.", details={"min": lim.lower, "max": lim.upper})

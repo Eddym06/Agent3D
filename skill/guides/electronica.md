@@ -1,0 +1,31 @@
+# Electrónica del conjunto
+
+**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hoy hay Arduino Uno, servo SG90 y pantalla LCD 1602 por I2C. Es **continuidad y comportamiento**, no SPICE: no calcula corrientes de cada cable, caídas de tensión ni calor.
+
+## Pasos
+1. `electronics_catalog` da los tipos, sus pines con el nombre impreso y de dónde sale cada cifra. No inventes pines.
+2. `electronics_apply` monta todo **de una vez**: `components`, `wires` (`{"from": "uno.D9", "to": "servo.SIG"}`) y `programs`. Lee `warnings` y arréglalos antes de seguir.
+3. Un servo mueve una junta con `drives`: valor de la junta = `scale` × ángulo del servo + `offset`. La junta tiene que existir (`joints_list`) y tener bien puestos sus límites.
+4. `firmware_compile` y corrige lo que diga ([firmware](firmware.md)).
+5. `electronics_start` enciende: el programa corre en un emulador, a la par que la física. Sujeta la base con `anchors` si ninguna junta la une al suelo.
+6. `electronics_read` con `seconds` deja pasar el tiempo y dice qué ocurrió. Compara `during` con lo que debía hacer el programa: `angle_min` y `angle_max` del servo, los textos de `screens` y lo que salió por `serial`.
+7. `motion_live_control` pausa, reinicia o apaga.
+
+**Alimentación:** cada componente necesita su tensión **y** la masa unida a la de la placa. Sin masa común, la señal no llega. En un Uno el I2C son A4 (SDA) y A5 (SCL).
+
+**Dónde se dibuja:** sin `part` ni `pose`, delante del conjunto. Con `part` y `pose`, pegado a esa pieza y en sus ejes. Solo con `part`, la pieza del STEP ya es su forma. El origen de cada modelo lo explica `about` en el catálogo.
+
+## Probar fallos
+Con el montaje encendido:
+- **Cable suelto:** `electronics_apply` con `remove`. El servo afloja y el programa sigue. Vuelve a unirlo con `wires`.
+- **Servo atascado:** sujeta la pieza con `motion_live_pull`. Con `stalled: true` empuja al máximo y `current_mA` sube.
+
+## Errores comunes
+- **Leer una sola vez al final:** con `seconds: 5` un servo que va y vuelve puede acabar donde empezó. Mira `during`.
+- **`servo.write(90)` no da 90° exactos:** la biblioteca Servo usa pulsos de 544 a 2400 µs y este servo de 500 a 2500. Usa `servo.attach(9, 500, 2500)`, o ajusta `pulse_min` y `pulse_max` al servo real.
+- **Dar la corriente como medida:** sale del par en la física y de dos valores supuestos. Sirve para ver que sube, no para elegir una fuente.
+- **Varios cables al mismo pin:** aquí se puede; en una placa real no caben. Avisa de que hará falta una protoboard o una regleta.
+- **Cambiar el programa y no volver a encender:** `stale: true` dice que sigue corriendo el anterior.
+
+## Comprobar
+`warnings` vacío, el texto esperado en `screens`, cada servo en su ángulo sin `stalled`, y la junta (`joints`) con el valor que toca. Después `agent_look`. Nunca digas que el montaje real es seguro: di qué se probó y qué no.

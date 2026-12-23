@@ -1,0 +1,151 @@
+/** Paneles de la derecha: lo que hace el montaje encendido, sus avisos y qué está unido con qué. */
+import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Trash, Warning, WarningCircle } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
+import { num, t } from "../../core/i18n";
+import { useStore } from "../../core/store";
+import { Button, Empty, Field, IconButton, MenuButton } from "../../ui";
+import { controlLive, useLive } from "../motion/live";
+import { drawLcd } from "./lcd";
+import { wireColor } from "./models";
+import { addComponent, apply, freeId, start, useBench, useCircuit, useElectronics } from "./state";
+import type { BoardState, Catalog, Circuit, LcdState, ServoState, TypeSpec, Warn } from "./types";
+import "./electronics.css";
+
+const nameOf = (c: Circuit, catalog: Catalog | null, id: string) => c.components[id]?.name || catalog?.[c.components[id]?.type ?? ""]?.name || id;
+
+function Screen({ state, spec }: { state: LcdState; spec: TypeSpec }) {
+  const ref = useRef<HTMLCanvasElement>(null), lcd = spec.lcd!, scale = 8;
+  const key = JSON.stringify([state.cells, state.glyphs, state.backlight]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ref.current) drawLcd(ref.current, state, lcd, scale); }, [key]);
+  return <canvas ref={ref} className="elec-screen" width={lcd.view[0] * scale} height={lcd.view[1] * scale} role="img" aria-label={state.lines.filter(Boolean).join(" / ") || t("elec.blank")} />;
+}
+
+function Row({ id, state, spec, name }: { id: string; state: BoardState | ServoState | LcdState; spec: TypeSpec; name: string }) {
+  if (spec.kind === "lcd") {
+    const s = state as LcdState;
+    return <li key={id}><div><b>{name}</b><span>{s.powered ? "" : t("elec.noPower")}</span></div><Screen state={s} spec={spec} /></li>;
+  }
+  if (spec.kind === "servo") {
+    const s = state as ServoState, bad = !s.powered ? t("elec.noPower") : s.stalled ? t("elec.stalled") : !s.signal ? t("elec.noSignal") : "";
+    return (
+      <li key={id}>
+        <div><b>{name}</b><span data-warn={bad ? true : undefined}>{bad}</span></div>
+        <dl>
+          <div><dt>{t("elec.angle")}</dt><dd>{num(s.angle_deg, 0)}°{s.goal_deg !== null && Math.abs(s.goal_deg - s.angle_deg) >= 1.5 && <small> → {num(s.goal_deg, 0)}°</small>}</dd></div>
+          <div><dt>{t("elec.pulse")}</dt><dd>{s.pulse_us === null ? "–" : <>{num(s.pulse_us, 0)} <small>µs</small></>}</dd></div>
+          <div><dt data-tip={t("elec.currentHint")}>{t("elec.current")}</dt><dd>{num(s.current_mA, 0)} <small>mA</small></dd></div>
+        </dl>
+      </li>
+    );
+  }
+  const s = state as BoardState;
+  return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div></li>;
+}
+
+const Warnings = ({ items }: { items: Warn[] }) => (
+  <ul className="elec-warnings">{items.map((w, i) => (
+    <li key={i} data-level={w.level}>{w.level === "error" ? <WarningCircle size={14} aria-hidden /> : <Warning size={14} aria-hidden />}<span>{w.text} <em>{w.fix}</em></span></li>
+  ))}</ul>
+);
+
+export function RunPanel() {
+  const circuit = useCircuit(), { catalog, warnings, starting } = useElectronics(), bench = useBench();
+  const { state, paused, rate } = useLive();
+  if (!Object.keys(circuit.components).length) {
+    return <Empty title={t("elec.empty")}><p>{t("elec.emptyHint")}</p><Add label={t("elec.add")} /></Empty>;
+  }
+  if (!bench) return (
+    <>
+      {warnings.length > 0 && <Warnings items={warnings} />}
+      <Button variant="primary" icon={Lightning} busy={starting} onClick={() => void start()}>{t(starting ? "elec.starting" : "elec.start")}</Button>
+      <p className="muted">{t("elec.startHint")}</p>
+    </>
+  );
+  const stale = Object.values(bench.components).some((c) => "stale" in c && c.stale);
+  return (
+    <>
+      <div className="motion-live elec-live" data-paused={paused || undefined}>
+        <i aria-hidden /><strong role="status">{t(paused ? "motion.live.paused" : "elec.on")}</strong><time>{num(state?.time_s ?? 0, 1)} s</time>
+        <IconButton icon={paused ? Play : Pause} label={t(paused ? "motion.live.resume" : "motion.live.pause")} keys={t("shell.keySpace")} onClick={() => void controlLive(paused ? "resume" : "pause")} />
+        <IconButton icon={ArrowCounterClockwise} label={t("elec.reset")} onClick={() => void controlLive("reset")} />
+        <IconButton icon={Power} label={t("elec.stop")} onClick={() => void controlLive("stop")} />
+      </div>
+      {bench.fault && <p className="motion-warn" role="alert">{t("elec.fault", { why: bench.fault })}</p>}
+      {state?.broken && <p className="motion-warn" role="alert">{state.broken}</p>}
+      {!paused && rate < 0.9 && <p className="motion-warn">{t("elec.slow", { n: num(rate * 100, 0) })}</p>}
+      {stale && <div className="elec-stale"><p>{t("elec.staleRun")}</p><Button busy={starting} onClick={() => void start()}>{t("elec.restart")}</Button></div>}
+      {bench.warnings.length > 0 && <Warnings items={bench.warnings} />}
+      <ul className="elec-states">
+        {Object.entries(bench.components).map(([id, s]) => {
+          const spec = catalog?.[circuit.components[id]?.type ?? ""];
+          return spec && <Row key={id} id={id} state={s} spec={spec} name={nameOf(circuit, catalog, id)} />;
+        })}
+      </ul>
+      <p className="muted">{t("elec.estimate")}</p>
+    </>
+  );
+}
+
+function Add({ label }: { label?: string }) {
+  const catalog = useElectronics((s) => s.catalog);
+  return <MenuButton icon={Plus} aria-label={t("elec.add")} items={Object.entries(catalog ?? {}).map(([type, s]) => ({ label: s.name, run: () => void addComponent(type) }))}>{label}</MenuButton>;
+}
+export const CircuitActions = () => <Add />;
+
+function Pins({ id, label, value, onChange, circuit, catalog }: { id: string; label: string; value: string; onChange: (v: string) => void; circuit: Circuit; catalog: Catalog }) {
+  return (
+    <select id={id} className="ui-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{t("elec.pin")}</option>
+      {Object.entries(circuit.components).map(([cid, c]) => (
+        <optgroup key={cid} label={nameOf(circuit, catalog, cid)}>
+          {Object.entries(catalog[c.type]?.pins ?? {}).filter(([, p]) => p.role !== "none").map(([pin]) => <option key={pin} value={`${cid}.${pin}`}>{cid}.{pin}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+function ComponentRow({ id, circuit, catalog }: { id: string; circuit: Circuit; catalog: Catalog }) {
+  const c = circuit.components[id]!, spec = catalog[c.type], joints = useStore((s) => s.document?.joints) ?? {};
+  if (!spec) return null;
+  const movable = Object.values(joints).filter((j) => j.type === "revolute" || j.type === "slider"), d = c.drives;
+  return (
+    <li>
+      <details>
+        <summary><b>{nameOf(circuit, catalog, id)}</b><code>{id}</code></summary>
+        {spec.kind === "servo" && (
+          <Field label={t("elec.moves")}>{(fid) => (
+            <select id={fid} className="ui-input" value={d?.joint ?? ""} onChange={(e) => void apply({ components: { [id]: { drives: e.target.value ? { joint: e.target.value, scale: d?.scale ?? 1, offset: d?.offset ?? 0 } : null } } })}>
+              <option value="">{t("elec.movesNothing")}</option>{movable.map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
+            </select>
+          )}</Field>
+        )}
+        <h4>{t("elec.figures")}</h4>
+        <ul className="elec-figures">{spec.figures.map((f) => <li key={f.what}>{f.what}: {f.value}. {f.source ? <a href={f.source} target="_blank" rel="noreferrer">{t("elec.source")}</a> : <em>{t("elec.assumed")}</em>}</li>)}</ul>
+        <Button variant="ghost" icon={Trash} onClick={() => void apply({ remove: [id] })}>{t("elec.remove")}</Button>
+      </details>
+    </li>
+  );
+}
+
+export function CircuitPanel() {
+  const circuit = useCircuit(), catalog = useElectronics((s) => s.catalog), [from, setFrom] = useState(""), [to, setTo] = useState("");
+  if (!catalog) return <p className="muted">{t("shell.working")}</p>;
+  const join = () => { void apply({ wires: { [freeId("w1", circuit.wires)]: { from, to } } }).then(() => { setFrom(""); setTo(""); }); };
+  return (
+    <>
+      <ul className="elec-parts">{Object.keys(circuit.components).map((id) => <ComponentRow key={id} id={id} circuit={circuit} catalog={catalog} />)}</ul>
+      <h3 className="elec-title">{t("elec.wires")}</h3>
+      <ul className="elec-wires">{Object.entries(circuit.wires).map(([id, w]) => (
+        <li key={id}><i style={{ background: wireColor(w.color) }} aria-hidden /><code>{w.from}</code><code>{w.to}</code>
+          <IconButton icon={Trash} size={14} label={t("elec.unplug", { a: w.from, b: w.to })} onClick={() => void apply({ remove: [id] })} /></li>
+      ))}</ul>
+      <div className="elec-join">
+        <Pins id="elec-from" label={t("elec.from")} value={from} onChange={setFrom} circuit={circuit} catalog={catalog} />
+        <Pins id="elec-to" label={t("elec.to")} value={to} onChange={setTo} circuit={circuit} catalog={catalog} />
+        <Button disabled={!from || !to || from === to} onClick={join}>{t("elec.join")}</Button>
+      </div>
+    </>
+  );
+}

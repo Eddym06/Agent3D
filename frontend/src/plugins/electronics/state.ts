@@ -1,0 +1,157 @@
+/** Lo que el banco Electrónica recuerda en esta ventana, y sus órdenes. El circuito y el programa viven en el documento. */
+import { create } from "zustand";
+import { CommandError, run, runJob } from "../../core/api";
+import type { Event } from "../../core/contract.gen";
+import { useStore } from "../../core/store";
+import { findLive, onLiveEvent, useLive } from "../motion/live";
+import { useMotion } from "../motion/state";
+import type { BenchState, Build, Catalog, Circuit, Warn } from "./types";
+
+const EMPTY: Circuit = { components: {}, wires: {}, programs: {} };
+export const circuitOf = (s = useStore.getState()): Circuit => (s.document?.ext?.electronics as unknown as Circuit | undefined) ?? EMPTY;
+export const useCircuit = () => useStore(circuitOf);
+export const benchOf = (s = useLive.getState()): BenchState | null => (s.state?.links?.electronics as BenchState | undefined) ?? null;
+export const useBench = () => useLive(benchOf);
+export const here = () => useStore.getState().session?.mode === "electronics";
+
+export interface Draft { board: string; file: string; base: string; text: string }
+interface Tools { available: boolean; download: { version: string; mb: number; disk_mb: number } | null }
+
+export const useElectronics = create<{
+  catalog: Catalog | null; warnings: Warn[]; /** Última compilación de cada placa. */ builds: Record<string, Build>; /** Placas cuya compilación es la del programa actual. */ current: Record<string, boolean>;
+  board: string | null; file: string | null; tab: "errors" | "serial"; draft: Draft | null; compiling: boolean; starting: boolean; tools: Tools | null; installing: boolean; asking: boolean;
+}>(() => ({ catalog: null, warnings: [], builds: {}, current: {}, board: null, file: null, tab: "errors", draft: null, compiling: false, starting: false, tools: null, installing: false, asking: false }));
+const set = useElectronics.setState, get = useElectronics.getState;
+
+export const boardsOf = (c: Circuit, catalog: Catalog | null) => Object.keys(c.components).filter((id) => catalog?.[c.components[id]!.type]?.kind === "board");
+/** La placa que se enseña: la elegida o la primera. */
+export function activeBoard(): string | null {
+  const c = circuitOf(), all = boardsOf(c, get().catalog), chosen = get().board;
+  return chosen && all.includes(chosen) ? chosen : all[0] ?? null;
+}
+export function activeFile(board: string | null): string | null {
+  const names = Object.keys((board && circuitOf().programs[board]?.files) || {});
+  const chosen = get().file;
+  return chosen && names.includes(chosen) ? chosen : names.find((n) => n === "main.ino") ?? names.find((n) => n.endsWith(".ino")) ?? names[0] ?? null;
+}
+
+export async function loadCatalog() {
+  if (get().catalog) return;
+  const r = await run<{ types: Catalog }>("electronics.catalog", {}, { quiet: true });
+  if (r) { set({ catalog: r.types }); useStore.setState({}); }
+}
+
+export async function refresh() {
+  const r = await run<{ warnings: Warn[]; builds: Record<string, Build | null> }>("electronics.get", {}, { quiet: true });
+  if (!r) return;
+  const fresh = Object.fromEntries(Object.entries(r.builds).filter(([, b]) => b)) as Record<string, Build>;
+  set((s) => ({ warnings: r.warnings, builds: { ...s.builds, ...fresh }, current: Object.fromEntries(Object.entries(r.builds).map(([id, b]) => [id, b !== null])) }));
+}
+
+export async function enterBench() {
+  await Promise.all([loadCatalog(), refresh(), findLive()]);
+}
+
+// --- Programa ---------------------------------------------------------------------------------
+
+let timer = 0;
+let saving: Promise<unknown> = Promise.resolve();
+let sent: string | null = null;
+/** Lo que se escribe se guarda solo al dejar de teclear; compilar y encender lo guardan antes. */
+export function edit(board: string, file: string, text: string) {
+  const base = circuitOf().programs[board]?.files[file] ?? "";
+  set({ draft: { board, file, base, text } });
+  clearTimeout(timer);
+  timer = window.setTimeout(() => void saveDraft(), 700);
+}
+export function saveDraft(): Promise<unknown> {
+  clearTimeout(timer);
+  const d = get().draft;
+  if (!d || d.text === (circuitOf().programs[d.board]?.files[d.file] ?? "")) return saving;
+  sent = d.text;
+  saving = saving.then(() => run("firmware.set_program", { component: d.board, files: { [d.file]: d.text } }));
+  return saving;
+}
+
+/** Lanza un trabajo del banco. Si falta el compilador, ofrece descargarlo en vez de dar un error. */
+async function job(name: string, params: object): Promise<boolean> {
+  try {
+    await runJob(name, params, { quiet: true });
+    return true;
+  } catch (e) {
+    if (!(e instanceof CommandError)) throw e;
+    if (e.error.code === "compiler_missing") {
+      set({ tools: (await run<Tools>("firmware.tools", {}, { quiet: true })) ?? null, asking: true });
+    } else if (e.error.code === "compile_failed") {
+      set({ tab: "errors" });
+    }
+    if (!["compiler_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
+    return false;
+  }
+}
+
+export async function compile() {
+  const component = activeBoard();
+  if (!component || get().compiling) return;
+  set({ compiling: true });
+  await saveDraft();
+  if (await job("firmware.compile", { component })) set({ tab: "errors" });
+  await refresh();
+  set({ compiling: false });
+}
+
+export async function start() {
+  if (get().starting) return;
+  set({ starting: true });
+  await saveDraft();
+  const { setup } = useMotion.getState(), parts = useStore.getState().document?.parts ?? {};
+  const ok = await job("electronics.start", { gravity: setup.gravity, floor: setup.floor, motors: setup.motors, draft: setup.draft, anchors: setup.anchor && parts[setup.anchor] ? [setup.anchor] : [] });
+  if (ok) set({ tab: "serial" });
+  await refresh();
+  set({ starting: false });
+}
+
+export async function installTools() {
+  set({ asking: false, installing: true });
+  const ok = await runJob("firmware.install_tools", {}, { confirmed: true }).then(() => true, (e) => { if (!(e instanceof CommandError)) throw e; return false; });
+  set({ installing: false, tools: null });
+  if (ok) await compile();
+}
+
+// --- Circuito ---------------------------------------------------------------------------------
+
+export const apply = (params: object) => run("electronics.apply", params);
+/** El primer identificador libre: servo, servo2… */
+export function freeId(base: string, taken: Record<string, unknown>): string {
+  let id = base;
+  for (let n = 2; id in taken; n++) id = `${base}${n}`;
+  return id;
+}
+const NAMES: Record<string, string> = { board: "uno", servo: "servo", lcd: "lcd" };
+export const TEMPLATE = "void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n";
+export function addComponent(type: string) {
+  const kind = get().catalog![type]!.kind, id = freeId(NAMES[kind] ?? type, circuitOf().components);
+  return apply({ components: { [id]: { type } }, ...(kind === "board" ? { programs: { [id]: { files: { "main.ino": TEMPLATE } } } } : {}) });
+}
+
+// --- Avisos del servidor ----------------------------------------------------------------------
+
+let seen: unknown = null;
+useStore.subscribe((s) => {
+  const now = s.document?.ext?.electronics;
+  if (now === seen) return;
+  seen = now;
+  const d = get().draft, saved = d && circuitOf(s).programs[d.board]?.files[d.file];
+  // Lo que guarda la IA u otra ventana manda sobre lo que quedó a medio escribir aquí.
+  if (d && saved !== d.base) set({ draft: typeof saved === "string" && saved === sent && saved !== d.text ? { ...d, base: saved } : null });
+  if (here()) void refresh();
+});
+
+export function onElectronicsEvent(e: Event) {
+  if (e.type === "project.opened") {
+    set({ builds: {}, current: {}, warnings: [], draft: null, board: null, file: null, tab: "errors" });
+    if (here()) void enterBench();
+  } else if (e.type === "electronics.changed") {
+    if (here()) void refresh();
+  } else if (e.type === "motion.live" && here()) onLiveEvent(e.data as { live: string | null; reason?: string });
+}

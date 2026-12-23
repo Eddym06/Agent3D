@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 195 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 205 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1341,6 +1341,102 @@ Cambia solo los campos enviados de un cable. Para tocar un punto suelto usa cabl
   - `name` (texto)
 
 `cables_update({"cable": "c_1a2b3c4d", "min_bend_radius": 30, "slack": 0.1})`  
+
+## Electrónica
+
+### electronics_apply
+*Montar el circuito* · modifica el proyecto; se deshace con project_undo
+
+Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en un solo paso de deshacer. Devuelve los avisos de montaje: arréglalos antes de encender. Vale también con la simulación en marcha: quitar un cable es soltarlo. Después: firmware_compile para ver errores, electronics_start para encender y electronics_read para comprobar qué hace.
+
+- `components` (objeto): Identificador → componente. Los que ya existen se cambian
+- `wires` (objeto): Identificador → {from, to}. Cada extremo es componente.PIN
+- `programs` (objeto): Identificador de la placa → programa
+- `remove` (lista de texto): Componentes o cables que se quitan. Con un componente se van sus cables y su programa
+- `replace` (sí/no; por defecto `false`): Empezar de cero en vez de añadir a lo que hay
+
+`electronics_apply({"components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}, "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}}})`  
+`electronics_apply({"remove": ["w3"]})`  
+
+### electronics_catalog
+*Catálogo de componentes* · consulta
+
+Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN.
+
+
+### electronics_get
+*Ver el circuito* · consulta
+
+El circuito entero: componentes, conexiones, programas, avisos de montaje y cómo quedó la última compilación de cada placa.
+
+
+### electronics_read
+*Leer el montaje encendido* · consulta
+
+Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, juntas y avisos. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos que se pudieron leer en cada pantalla y lo que salió por serie. Úsala para comprobar que el programa hace lo que debe.
+
+- `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
+
+`electronics_read({"seconds": 3})`  
+
+### electronics_start
+*Encender* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Enciende el montaje: compila lo que falte, arranca el programa en la placa emulada y pone en marcha la física en vivo con el mismo reloj. Los servos mueven sus juntas y las pantallas muestran su texto. Sin nadie mirando, el tiempo solo avanza con electronics_read o las órdenes de motion.live_*, que también valen aquí (motion_live_pull para estorbar a un servo). Se pausa, reinicia y apaga con motion_live_control. Si el programa cambia, vuelve a encender.
+
+- `gravity` (sí/no; por defecto `true`)
+- `floor` (sí/no; por defecto `true`): Suelo horizontal con fricción, bajo la pieza más baja o en 0
+- `motors` (sí/no; por defecto `true`): Usar los motores activados de las juntas
+- `anchors` (lista de texto): Piezas clavadas en el sitio, sin crear juntas
+- `draft` (sí/no; por defecto `false`): Formas de choque simplificadas: más fluido y menos exacto
+
+`electronics_start({})`  
+`electronics_start({"anchors": ["p_base"]})`  
+
+## Programas de las placas
+
+### firmware_compile
+*Compilar* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Compila el programa de una placa. `ok: false` no es un fallo del comando: `errors` dice archivo, línea, columna, el mensaje del compilador y qué suele querer decir. Corrige con firmware_set_program y repite. `size` es lo que ocupa. No arranca nada.
+
+- `component` (texto; por defecto `"uno"`): Placa
+
+`firmware_compile({"component": "uno"})`  
+
+### firmware_install_tools
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco).
+
+Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada.
+
+
+
+### firmware_send
+*Escribir por serie* · acción sobre archivos o el historial
+
+Escribe en el puerto serie de una placa encendida, como desde el monitor serie. Lo que conteste sale en electronics_read.
+
+- `component` (texto; por defecto `"uno"`): Placa
+- `text`* (texto)
+- `newline` (sí/no; por defecto `true`): Añadir un salto de línea al final
+
+`firmware_send({"component": "uno", "text": "abrir"})`  
+
+### firmware_set_program
+*Cambiar el programa* · modifica el proyecto; se deshace con project_undo
+
+Escribe el programa de una placa. El archivo principal es main.ino; se pueden añadir .h y .cpp propios. No compila ni arranca nada: sigue con firmware_compile. Si el montaje está encendido, sigue con el programa anterior hasta electronics_start.
+
+- `component`* (texto): Placa, por ejemplo uno
+- `files`* (objeto): Nombre → texto completo. Los que no se nombran se quedan como están; null borra uno
+
+`firmware_set_program({"component": "uno", "files": {"main.ino": "void setup() {}\nvoid loop() {}\n"}})`  
+
+### firmware_tools
+*Estado del compilador* · consulta
+
+Dice si hay un compilador de Arduino listo, de quién es y, si no, qué se descargaría.
+
 
 ## Escenas de uso
 

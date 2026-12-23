@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 // Es dependencia de `frontend/`, que ya hay que instalar: así no hace falta otra carpeta de paquetes.
 const {
-  AVRADC, AVRClock, AVREEPROM, AVRIOPort, AVRSPI, AVRTimer, AVRTWI, AVRUSART, AVRWatchdog, CPU, EEPROMMemoryBackend,
+  AVRADC, AVRClock, AVREEPROM, AVRIOPort, PinState, AVRSPI, AVRTimer, AVRTWI, AVRUSART, AVRWatchdog, CPU, EEPROMMemoryBackend,
   adcConfig, avrInstruction, clockConfig, eepromConfig, portBConfig, portCConfig, portDConfig, spiConfig, timer0Config,
   timer1Config, timer2Config, twiConfig, usart0Config, watchdogConfig,
 } = createRequire(new URL("../../../../../frontend/package.json", import.meta.url))("avr8js");
@@ -11,6 +11,7 @@ const {
 const HZ = 16_000_000;
 const PER_US = HZ / 1e6;
 const FLASH_BYTES = 32 * 1024;
+const STATES = { [PinState.Low]: "low", [PinState.High]: "high", [PinState.Input]: "input", [PinState.InputPullUp]: "pullup" };
 
 /** Intel HEX a memoria de programa. Rechaza líneas con la suma mal y direcciones fuera del chip. */
 export function parseHex(text) {
@@ -60,6 +61,8 @@ export class AvrBoard {
     this.adc = new AVRADC(cpu, adcConfig);
     this.usart = new AVRUSART(cpu, usart0Config, HZ);
     this.usart.onByteTransmit = (byte) => this.onSerial(String.fromCharCode(byte), this.now());
+    this.usart.onRxComplete = () => this.#feed();
+    this.typed = [];
     this.twi = new AVRTWI(cpu, twiConfig, HZ);
     this.twi.eventHandler = this.#bus();
     for (const [letter, port] of Object.entries(this.ports)) {
@@ -79,6 +82,7 @@ export class AvrBoard {
   /** Corre hasta ese instante. Puede pasarse lo que dure la última instrucción, y el siguiente tramo lo descuenta. */
   runUntil(us) {
     const { cpu } = this;
+    this.#feed(); // Lo escrito antes de que el programa abriera el puerto espera aquí.
     const end = us * PER_US;
     while (cpu.cycles < end) {
       avrInstruction(cpu);
@@ -95,6 +99,24 @@ export class AvrBoard {
   setAnalog(pin, millivolts) {
     this.volts.set(pin, millivolts);
     this.adc.channelValues[Number(pin.slice(1))] = millivolts / 1000;
+  }
+
+  /** Texto que llega por serie, al ritmo de la velocidad que haya puesto el programa. */
+  sendSerial(text) {
+    this.typed.push(...Buffer.from(text, "latin1"));
+    this.#feed();
+  }
+
+  #feed() {
+    while (this.typed.length && this.usart.writeByte(this.typed[0])) this.typed.shift();
+  }
+
+  /** Cómo está cada pin: high, low, pullup o input. */
+  pins() {
+    const out = {};
+    for (const [letter, count] of [["D", 8], ["B", 6], ["C", 6]])
+      for (let bit = 0; bit < count; bit++) out[pinName(letter, bit)] = STATES[this.ports[letter].pinState(bit)];
+    return out;
   }
 
   close() {}
