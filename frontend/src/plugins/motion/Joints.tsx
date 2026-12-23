@@ -9,7 +9,7 @@ import { Button, Empty, Field, IconButton, NumberInput, Segmented, Slider, Switc
 import { TYPE_ICON, TYPES } from "./icons";
 import { DOFS, limitsOf, Mechanism } from "./kinematics";
 import { locate, seriesOf, valueAt } from "./result";
-import { commitJoint, dragJoint, importJoints, stopLive, useMotion, type Vec3 } from "./state";
+import { commitJoint, dragJoint, typeJoint, importJoints, stopLive, useMotion, type Vec3 } from "./state";
 import "./motion.css";
 
 const unitOf = (kind: string) => (kind === "r" ? "°" : "mm");
@@ -42,9 +42,12 @@ function Movable({ doc, joint, mechanism }: { doc: Doc; joint: Joint; mechanism:
         <Icon size={16} aria-hidden /><span title={joint.name}>{joint.name}</span>
       </button>
       {[...kinds].map((k, i) => {
-        const [lo, hi] = range(doc, joint, i, values[i]!);
-        return <Slider key={i} label={`${joint.name}${kinds.length > 1 ? `, ${t(k === "r" ? "motion.turn" : "motion.travel")}` : ""}`} min={lo} max={hi} step={k === "r" ? 0.5 : (hi - lo) / 400}
-          value={values[i]!} format={() => show(values[i]!, k)} onChange={(v) => change(i, v)} onCommit={() => void commitJoint(joint)} />;
+        const [lo, hi] = range(doc, joint, i, values[i]!), lim = limitsOf(joint)[i], label = `${joint.name}${kinds.length > 1 ? `, ${t(k === "r" ? "motion.turn" : "motion.travel")}` : ""}`;
+        return <Slider key={i} label={label} min={lo} max={hi} step={k === "r" ? 0.5 : (hi - lo) / 400}
+          value={values[i]!} format={() => show(values[i]!, k)} onChange={(v) => change(i, v)} onCommit={() => void commitJoint(joint)}
+          field={<span className="motion-value" data-tip={lim ? t("motion.between", { a: num(lim.lower), b: show(lim.upper, k) }) : undefined}>
+            <NumberInput aria-label={t("motion.valueOf", { what: label })} value={values[i]!} digits={k === "r" ? 1 : 2} min={lim?.lower} max={lim?.upper} unit={unitOf(k)} onCommit={(v) => typeJoint(joint, values.map((x, n) => (n === i ? v : x)))} />
+          </span>} />;
       })}
       {mine && drag.blocked && <p className="motion-warn" role="status">{t("motion.blocked")}</p>}
     </li>

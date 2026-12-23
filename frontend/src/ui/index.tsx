@@ -82,10 +82,11 @@ export function Segmented<T extends string>({ value, options, onChange, label, i
   );
 }
 
-export function Field({ label, children, hint }: { label: string; children: (id: string) => ReactNode; hint?: string }) {
+/** Con `wide` el campo va debajo de su etiqueta y ocupa todo el ancho: para nombres largos. */
+export function Field({ label, children, hint, wide }: { label: string; children: (id: string) => ReactNode; hint?: string; wide?: boolean }) {
   const id = useId();
   return (
-    <div className="ui-field">
+    <div className="ui-field" data-wide={wide || undefined}>
       <label htmlFor={id} data-tip={hint}>{label}</label>
       {children(id)}
     </div>
@@ -127,9 +128,9 @@ export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits 
   );
 }
 
-export function Slider({ value, min, max, step = 0.01, onChange, onCommit, label, format }: {
+export function Slider({ value, min, max, step = 0.01, onChange, onCommit, label, format, field }: {
   value: number; min: number; max: number; step?: number; onChange?: (v: number) => void; onCommit?: (v: number) => void;
-  label: string; format?: (v: number) => string;
+  label: string; format?: (v: number) => string; /** Ocupa el sitio de la cifra, para poder escribirla. */ field?: ReactNode;
 }) {
   const own = useId();
   const [live, setLive] = useState<number | null>(null);
@@ -142,7 +143,7 @@ export function Slider({ value, min, max, step = 0.01, onChange, onCommit, label
         style={{ "--fill": fill } as CSSProperties}
         onChange={(e) => { const v = Number(e.target.value); setLive(v); onChange?.(v); }}
         onPointerUp={end} onKeyUp={end} onBlur={end} />
-      <output>{format ? format(shown) : shown}</output>
+      {field ?? <output>{format ? format(shown) : shown}</output>}
     </div>
   );
 }
