@@ -1,35 +1,37 @@
 # Estado
 
-Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están hechos, en dos pull requests encadenados. Falta que Eddy los revise y los fusione.
-
-| Pull request | Rama | Contenido |
-|---|---|---|
-| #1, a `main` | `pr1-integracion` | Movimiento, simulación, pasos de armado, profundidad de choque, versiones, paneles de la IA y revisión de riesgos |
-| #2, encima del 1 | `pr2-alcance` | Manos, resistencia, medir, notas, STL y 3MF, escenas, verificación, ajustes, guía de construcción, cableado, guías de la skill, README y revisión de producto |
-
-Orden: primero el 1; después el 2, que entonces apunta a `main`.
+Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
 
 ## Comprobado
-- 403 pruebas de servidor y 112 de interfaz; el CI pasa en Windows (servidor) y Linux (interfaz). Tres pruebas se saltan: necesitan OrcaSlicer.
+- Pruebas de servidor y de interfaz en Windows 11 y en el CI. En Windows se salta una: simula un OrcaSlicer de Linux.
 - Resistencia contra soluciones exactas y simulación contra casos conocidos: cifras en `docs/reports/B-1.md` y `B-2.md`.
 - Los seis bancos en Chrome DevTools con perfil vacío, en claro y oscuro, a 1440×900 y 1100×700, con la consola limpia.
 - De extremo a extremo sobre la versión compilada. Como persona: soltar un STEP, darle material, elegir caras con el ratón, calcular, revisar riesgos y guardar. Como IA, por MCP: leer lo que hizo la persona, medir, mirar, anotar, simular y deshacer, y comprobar que se le niega borrar sin permiso.
 - Instalación desde cero siguiendo el README, en Linux.
 - Las guías, con una IA sin contexto que solo tenía la skill y las herramientas: completó 13 encargos y lo que le costó se corrigió.
 
+### En Windows 11 (Intel Arc, Chrome DevTools)
+- **Gmsh y CalculiX:** la descarga propia tarda 14 s (145 MB) y pasa todas las pruebas de resistencia; también con los que trae FreeCAD.
+- **OrcaSlicer 2.5.4:** la prensa entera con soportes en una Bambu A1, en PLA y PETG, con la cama a la temperatura de su perfil.
+- **Fluidez:** 165 fps con 200 piezas y 1,1 millones de triángulos, orbitando y moviéndolas todas (p95 de 6,2 ms). Manos, 164 fps. Escena, 157 fps, con un tirón de 0,12 s.
+- Medidas, notas con dibujo, paneles de la IA, comparación de versiones y laminado, en tema claro y oscuro, con la consola limpia.
+- **La skill, otra vez, con una IA sin contexto:** 12 encargos. Completó 10; el laminado en PETG fallaba y no podía ver las imágenes. Los dos fallos están corregidos, y las guías que la confundieron también.
+- El agente de ejemplo tiene una prueba completa contra un modelo fingido.
+
 ## Sin comprobar
-- **Un Windows de verdad.** Solo el CI. Gmsh y CalculiX para Windows están preparados y sus descargas verificadas, pero no se han ejecutado allí.
-- **Laminado con OrcaSlicer** en esta tanda; en la anterior sí, con perfiles de Bambu, Creality y Prusa. Tampoco se ha impreso ninguna probeta.
-- **Fluidez.** Aquí se dibuja por software. Las últimas medidas con tarjeta gráfica están en `docs/reports/A-1.md` y son anteriores a las manos y las escenas.
+- Imprimir de verdad: ni una pieza ni una probeta.
+- Qué rompió el contexto gráfico del servidor en la validación. No se consiguió repetir; ahora, si pasa, las imágenes se dibujan en un proceso aparte.
 - Táctil, lector de pantalla y navegadores que no sean Chrome.
 - Juntas exportadas desde un Fusion o SolidWorks reales; STL y 3MF de programas de terceros.
-- El agente de ejemplo con un modelo real: solo su demostración.
+- El agente de ejemplo con un modelo real.
 
 ## Límites conocidos
 - Los avisos que redacta el servidor (riesgos, impresión, resistencia) salen solo en español, también con la interfaz en inglés.
-- La primera simulación de un conjunto tarda unos 15 s o más: calcula las formas de choque y las guarda.
+- Entre piezas unidas por una junta no se calcula el choque: si se atraviesan, sale en `passed_through` y en un aviso, pero la simulación no se detiene.
+- La cama de impresión se supone la que suele traer cada impresora. Hay que confirmar que es la que está puesta.
+- La primera simulación de un conjunto tarda de 15 a 25 s: calcula las formas de choque y las guarda.
 - La revisión de riesgos usa los límites de las juntas y no ve si otra pieza frena antes. Lo avisa.
 - En el ejemplo de la prensa, la palanca toca la mesa hacia los 46° y la cabeza del husillo hace tope a 24 mm, aunque su junta declara 32. Es del diseño del ejemplo.
 
 ## Ideas para después
-Traducir los avisos del servidor, un modo de comparar dos resultados de resistencia lado a lado, y medir fluidez con las manos en un equipo con gráfica integrada.
+Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.

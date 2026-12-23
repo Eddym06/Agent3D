@@ -256,7 +256,7 @@ class ReadParams(Params):
 def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     """Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal como la vio quien la escribió. `since` avisa de lo que se
     ha movido desde entonces: compárala con agent.look usando `view.camera`. `image_source` = now si no se guardó imagen y se ha dibujado
-    con las piezas donde están ahora."""
+    con las piezas donde están ahora. Si no se puede dibujar, llega todo lo demás y `image_error` dice por qué."""
     note = _get(ctx.doc, p.note)
     out = {**_summary(ctx.doc, note), "anchor": note.anchor.model_dump(), "view": note.view.model_dump() if note.view else None,
            "strokes": [s.model_dump() for s in note.strokes] if sum(len(s.points) for s in note.strokes) < 200 else f"{len(note.strokes)} trazos: míralos en la imagen"}
@@ -266,7 +266,10 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     if raw:
         png, source = raw, "saved"
     else:
-        png, source = picture.draw(_scene_image(ctx, note.view), note.strokes), "now"
+        try:
+            png, source = picture.draw(_scene_image(ctx, note.view), note.strokes), "now"
+        except A3DError as exc:
+            return {**out, "image_error": f"{exc.message} {exc.hint or ''}".strip()}
     # Las imágenes para la IA salen de la caché de capturas, con su propio id.
     cid = "cap_" + uuid.uuid4().hex[:10]
     path: Path = image_path(ctx.app, cid)

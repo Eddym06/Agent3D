@@ -153,3 +153,12 @@ def test_sample_press(prensa, verify):
     r = verify()
     assert len(r["checked"]) == len(prensa.project.document.parts) and r["seconds"] < 60
     assert "no certifica" in r["note"]
+
+
+def test_faces_almost_touching_count_as_resting(add, verify):
+    add("p_a", Box(20, 20, 10))
+    add("p_b", Box(20, 20, 10), pos=(0, 0, 10.005))
+    assert verify(min_clearance=0.5)["findings"] == []
+    add("p_c", Box(20, 20, 10), pos=(0, 0, -10.1))
+    (f,) = verify(min_clearance=0.5)["findings"]
+    assert f["value"] == pytest.approx(0.1, abs=1e-3)

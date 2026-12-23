@@ -12,7 +12,7 @@
 1. `annotations_list` y `annotations_read`: mira primero lo que dejó el usuario. Es su forma de pedirte cosas.
 2. `agent_look` para ver el sitio.
 3. `annotations_add` con `anchor` y un texto corto: el problema y qué propones.
-4. Para dibujar encima: `capture` = `image.id` y `view.camera` = `camera`, los dos de `agent_look`, y `marks` con puntos **de 0 a 1**, fracción de la imagen, no píxeles.
+4. Para dibujar encima: `capture` = `image.id` y `view.camera` = `camera`, los dos de `agent_look`, y `marks` con puntos **de 0 a 1**, fracción de la imagen, no píxeles. Sin `view.camera` tampoco podrás añadir trazos después con `annotations_draw`.
 5. `annotations_show` lleva al usuario a esa vista. Resuelta, márcala con `annotations_edit`; no la borres sin preguntar.
 
 ## Errores comunes
@@ -21,4 +21,4 @@
 - **Fiarse de una nota vieja:** si `since` dice que las piezas se movieron, vuelve a mirar.
 
 ## Comprobar
-`annotations_read` devuelve la imagen con tu dibujo: mírala. `measure_list` con `status: "lost"` avisa de que la cara ya no existe.
+`annotations_read` devuelve la imagen con tu dibujo: mírala. Si trae `image_error`, no se pudo dibujar: di que no has visto cómo quedó. `measure_list` con `status: "lost"` avisa de que la cara ya no existe.

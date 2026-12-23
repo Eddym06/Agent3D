@@ -178,6 +178,22 @@ def test_real_orca(prensa, monkeypatch):
     assert done.result["plates"][0]["layers"] == 201 and done.result["time_s"] > 60 and done.result["filament_g"] > 1
 
 
+@pytest.mark.skipif(sys.platform != "win32" or orca.find(Path.home() / "Agent3D") is None, reason="OrcaSlicer no está instalado")
+def test_real_orca_heats_the_plate_the_printer_has(prensa, monkeypatch):
+    """Sin decirle la cama, Orca supone «Cool Plate»: el PLA de una A1 salía a 35 °C en vez de 65, y el PETG no se podía laminar."""
+    monkeypatch.setenv("AGENT3D_ORCA", str(orca.find(Path.home() / "Agent3D")))
+    params = {"printer": "Bambu Lab A1 0.4 nozzle", "parts": ["p_moving"]}
+    for filament, heat in (("Bambu PLA Basic @BBL A1", 65), ("Bambu PETG Basic @BBL A1", 70)):
+        done = prensa.jobs.wait(prensa.bus.execute("print.slice", {**params, "filament": filament}).job.id, 120)
+        assert done.status == "done", done.error
+        assert (done.result["plate"], done.result["bed_temperature"]) == ("Textured PEI Plate", heat)
+        with zipfile.ZipFile(done.result["file"]) as z:
+            text = next(z.read(n).decode() for n in z.namelist() if n.endswith(".gcode"))
+        assert f"M190 S{heat}" in text
+    bad = prensa.jobs.wait(prensa.bus.execute("print.slice", {**params, "filament": "Bambu PETG Basic @BBL A1", "plate": "Cool Plate"}).job.id, 60)
+    assert bad.error["code"] == "plate_unsupported" and "Textured PEI Plate" in bad.error["details"]["plates"]
+
+
 @pytest.mark.skipif(orca.find(Path.home() / "Agent3D") is None, reason="OrcaSlicer no está instalado")
 def test_every_packed_vendor_is_readable():
     root = orca.find(Path.home() / "Agent3D").parent / "resources" / "profiles"

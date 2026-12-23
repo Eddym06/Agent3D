@@ -72,7 +72,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, i
           <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={o.value === entry ? 0 : -1} disabled={o.disabled}
             className="ui-seg-item" data-value={o.value} data-tip={iconOnly ? o.label : undefined}
             aria-label={iconOnly ? o.label : undefined} onClick={() => !on && onChange(o.value)}>
-            {on && <motion.span className="ui-seg-thumb" layoutId={id} transition={{ type: "spring", stiffness: 420, damping: 38 }} />}
+            {on && <motion.span className="ui-seg-thumb" layoutId={id} layoutDependency={value} transition={{ type: "spring", stiffness: 420, damping: 38 }} />}
             {o.icon && <o.icon size={16} aria-hidden />}
             {!iconOnly && <span>{o.label}</span>}
           </button>

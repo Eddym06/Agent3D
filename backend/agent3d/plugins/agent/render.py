@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import logging
+import os
+import subprocess
+import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import mujoco
 import numpy as np
@@ -10,9 +16,13 @@ import numpy as np
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.models import Camera, Document
+from ._draw import draw
+
+log = logging.getLogger("agent3d.render")
 
 # El contexto de OpenGL pertenece a un hilo, así que todo se dibuja en el mismo.
 _pool = ThreadPoolExecutor(1, thread_name_prefix="a3d-render")
+_broken = False
 
 
 def _rgb(color: str) -> list[float]:
@@ -61,12 +71,27 @@ def _render(doc: Document, store: GeometryStore, cam: Camera, w: int, h: int, hi
     spec.worldbody.add_light(pos=(back + true_up * 1.2 + right * 0.8).tolist(), dir=(-back - true_up * 1.2 - right * 0.8).tolist(),
                              type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL, diffuse=[0.55] * 3, castshadow=False)
     spec.worldbody.add_camera(name="c", pos=back.tolist(), fovy=cam.fov, quat=_quat(right, true_up))
-    model = spec.compile()
-    data = mujoco.MjData(model)
-    mujoco.mj_forward(model, data)
-    with mujoco.Renderer(model, h, w) as renderer:
-        renderer.update_scene(data, camera="c")
-        return renderer.render()
+    return _pixels(spec.compile(), w, h)
+
+
+def _pixels(model: mujoco.MjModel, w: int, h: int) -> np.ndarray:
+    """Dibuja aquí, que es lo rápido. Un contexto de OpenGL roto no se recupera dentro del proceso: desde entonces se dibuja en otro."""
+    global _broken
+    if not _broken:
+        try:
+            return draw(model, w, h)
+        except Exception as exc:
+            log.warning("El dibujo sin navegador falló y pasa a un proceso aparte: %s", exc)
+            _broken = True
+    with tempfile.TemporaryDirectory(prefix="a3d-render-") as folder:
+        source, target = Path(folder) / "modelo.mjb", Path(folder) / "imagen.npy"
+        mujoco.mj_saveModel(model, str(source))
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        done = subprocess.run([sys.executable, str(Path(__file__).with_name("_draw.py")), str(source), str(target), str(w), str(h)],  # noqa: S603
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=40, stdin=subprocess.DEVNULL, creationflags=flags)
+        if not target.is_file():
+            raise RuntimeError(done.stderr[-500:] or f"código {done.returncode}")
+        return np.load(target)
 
 
 def _quat(x: np.ndarray, y: np.ndarray) -> list[float]:

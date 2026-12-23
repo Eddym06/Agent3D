@@ -564,7 +564,7 @@ Notas del proyecto. `since` dice qué piezas se han movido, cambiado o borrado d
 ### annotations_read
 *Leer nota* · consulta
 
-Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal como la vio quien la escribió. `since` avisa de lo que se ha movido desde entonces: compárala con agent_look usando `view.camera`. `image_source` = now si no se guardó imagen y se ha dibujado con las piezas donde están ahora.
+Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal como la vio quien la escribió. `since` avisa de lo que se ha movido desde entonces: compárala con agent_look usando `view.camera`. `image_source` = now si no se guardó imagen y se ha dibujado con las piezas donde están ahora. Si no se puede dibujar, llega todo lo demás y `image_error` dice por qué.
 
 - `note`* (texto)
 
@@ -781,7 +781,7 @@ Enseña una simulación al usuario en el visor: reproducir, pausar o ir a un ins
 ### motion_simulate
 *Simular movimiento* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia: para dejar las piezas donde acabaron usa motion_apply. Para ver cómo evoluciona un dato, motion_get_series. `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
+Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia: para dejar las piezas donde acabaron usa motion_apply. Para ver cómo evoluciona un dato, motion_get_series. `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
 
 - `duration` (número; de 0 a 120; por defecto `3.0`): s de tiempo simulado
 - `gravity` (3 × número; por defecto `[0.0, 0.0, -9.81]`): m/s² en el mundo; Z apunta hacia arriba
@@ -1754,7 +1754,7 @@ Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` m
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
-- `min_clearance` (número; de 0 a 20; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa
+- `min_clearance` (número; de 0 a 20; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas
 - `min_wall` (número; de 0 a 50): mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás
 - `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Meterse menos que esto se toma como contacto, no como interferencia
 - `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
@@ -1966,11 +1966,12 @@ Lista impresoras o, para una impresora, sus calidades (process) y filamentos com
 ### print_slice
 *Laminar* · consulta; cálculo largo (trabajo)
 
-Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impresora, con el detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. No envía nada a la impresora.
+Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impresora, con el detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. `plate` es la cama para la que se laminó y `bed_temperature` sus °C: tiene que ser la que hay puesta. No envía nada a la impresora.
 
 - `printer`* (texto): Nombre exacto de print_profiles
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
 - `filament` (texto): Filamento; vacío = el predeterminado de la impresora
+- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso
 - `parts` (lista de texto): Vacío = las elegidas en print_include
 - `supports` (sí/no): Vacío = lo que diga el perfil
 - `infill` (entero; de 0 a 100): Relleno en %

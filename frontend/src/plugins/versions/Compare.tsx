@@ -1,4 +1,4 @@
-/** Comparación en 3D: lo igual se atenúa, lo de antes se dibuja encima y un deslizador pasa de antes a ahora. */
+/** Comparación en 3D: lo igual se atenúa, lo que solo cambió de material o color queda sólido, lo de antes se dibuja encima y un deslizador pasa de antes a ahora. */
 import { ArrowUUpLeft, X } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { type BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial } from "three";
@@ -25,7 +25,7 @@ function mount(scene: SceneApi, before: Before) {
   const group = new Group(), off = scene.addLayer("versions", group), parts = useStore.getState().document!.parts;
   const film = (color: string) => new MeshStandardMaterial({ color: themedHex(color), roughness: 0.65, transparent: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   const gone = film("--danger"), old = film("--warn"), fresh = film("--ok");
-  const now = new Set([...before.changed, ...before.added]), veiled = Object.keys(parts).filter((id) => !now.has(id));
+  const now = new Set([...before.changed, ...before.added]), still = new Set(before.altered), veiled = Object.keys(parts).filter((id) => !now.has(id) && !still.has(id));
   let alive = true, blend = 0.5;
   veiled.forEach((id) => scene.setTransientVisibility(id, "ghost"));
   const mine = (id: string) => { const o = scene.partObject(id)?.children[0] as Mesh | undefined; return o?.geometry; };

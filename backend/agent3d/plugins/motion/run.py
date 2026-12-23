@@ -144,12 +144,35 @@ def _motors(doc: Document, p: SimulateParams) -> tuple[dict[str, Motor], dict[st
     return motors, signals
 
 
+def missed(doc: Document, motors: dict[str, Motor], signals: dict[str, tuple[np.ndarray, np.ndarray]], rec: Any, unit_of: dict[str, float]) -> list[str]:
+    """Motores que no llegaron a lo pedido. El valor final solo no lo delata."""
+    out = []
+    for jid, motor in motors.items():
+        key = {"position": "value", "velocity": "velocity"}.get(motor.kind)
+        j = doc.joints[jid]
+        where = {c["key"]: i for i, c in enumerate(rec.channels) if c["joint"] == jid}
+        if key is None or key not in where or not rec.stable:
+            continue
+        goal = float(np.interp(rec.times[-1], *signals[jid])) / unit_of[jid]
+        got, unit = float(rec.series[-1, where[key]]), rec.channels[where[key]]["unit"]
+        if key == "velocity" and j.limits:
+            value, slack = float(rec.series[-1, where["value"]]), 0.01 * max(j.limits.upper - j.limits.lower, 1e-6)
+            if value <= j.limits.lower + slack or value >= j.limits.upper - slack:
+                continue  # Llegó a su tope: pararse ahí es lo correcto
+        if abs(got - goal) > max(0.1 * abs(goal), 0.5):
+            what = "velocidad" if key == "velocity" else "posición"
+            out.append(f"El motor de «{j.name}» no alcanzó su objetivo de {what}: acabó en {got:.3g} {unit} y se pedían {goal:.3g}. "
+                       "Lo frenan el rozamiento o un choque, o le falta fuerza o tiempo.")
+    return out
+
+
 @command("motion.simulate", "Simular movimiento", kind="control", job=True, targets=lambda p: p.anchors, examples=[
     {"duration": 2}, {"duration": 3, "anchors": ["p_base"], "targets": [{"joint": "j_jaw", "kind": "position", "points": [{"t": 0, "value": 0}, {"t": 2, "value": -30}]}]}])
 def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     """Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores.
     Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base.
-    Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia:
+    Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son
+    las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia:
     para dejar las piezas donde acabaron usa motion.apply. Para ver cómo evoluciona un dato, motion.get_series.
     `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la
     junta y no se les calcula choque. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica."""
@@ -206,6 +229,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     label = lambda a, b: f"«{doc.parts[a].name}» y «{doc.parts[b].name}»"  # noqa: E731
     notes += [f"{label(a, b)} chocan con sus formas simplificadas, pero las piezas reales pasan a {gap:.1f} mm: ese contacto no es fiable."
               for a, b, gap in fake]
+    crossed: list[tuple[str, str, float]] = []
     if unchecked := sorted(skip | set(built.guided)):
         job.progress(None, "Comprobando con la geometría real")
         crossed = crossings(doc, store, rec, built.parts, unchecked)
@@ -214,7 +238,9 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         if clear:
             notes.append("Se comprobó con la geometría real que no se tocan, y se descartó su choque aproximado: "
                          + "; ".join(label(a, b) for a, b in clear) + ".")
+    notes += missed(doc, motors, signals, rec, unit_of)
     summary = summarize(doc, built, rec, draft=p.draft, notes=notes)
+    summary["passed_through"] = [{"a": a, "b": b, "names": [doc.parts[a].name, doc.parts[b].name], "first_s": round(t, 3)} for a, b, t in crossed]
     run_id, created = new_id("run"), time.time()
     title = p.title or time.strftime("Simulación %H:%M:%S")
     raw = encode(run_id, title, design_key(doc), created, p.model_dump(exclude_defaults=True), built, rec, summary)

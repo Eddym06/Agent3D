@@ -176,3 +176,54 @@ def test_heavy_pictures_fit_in_a_message(tmp_path):
     out = _picture(path)
     assert path.stat().st_size > 1_000_000 and out["mime"] == "image/jpeg" and len(out["data"]) < 1_000_000
     Image.open(io.BytesIO(base64.b64decode(out["data"]))).verify()
+
+
+def test_drawing_survives_a_broken_graphics_context(prensa, monkeypatch):
+    """Un contexto de OpenGL roto dejaba a la IA sin imágenes hasta reiniciar: ahora dibuja en un proceso aparte."""
+    from agent3d.plugins.agent import render
+
+    tries = []
+
+    def broken(*_):
+        tries.append(1)
+        raise RuntimeError("Default framebuffer is not complete, error 0x0")
+
+    monkeypatch.setattr(render, "_broken", False)
+    normal = call_tool(prensa, "agent_look", {"view": "iso", "width": 320, "height": 240})
+    skip_without_gl(normal)
+    monkeypatch.setattr(render, "draw", broken)
+    for _ in range(2):
+        out = call_tool(prensa, "agent_look", {"view": "iso", "width": 320, "height": 240})
+        assert out["ok"], out
+        assert out["images"][0]["data"] == normal["images"][0]["data"]
+    assert len(tries) == 1
+
+
+def test_two_windows_answering_at_once_leave_one_whole_picture(prensa):
+    import io
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from PIL import Image
+
+    from agent3d.plugins.agent import capture
+
+    raws = []
+    for seed in range(8):
+        out = io.BytesIO()
+        Image.effect_noise((900, 700), 90 + seed).convert("RGB").save(out, "PNG")
+        raws.append(out.getvalue())
+    cid = "cap_0123456789"
+    done = capture._pending[cid] = threading.Event()
+    try:
+        with ThreadPoolExecutor(8) as pool:
+            jobs = [pool.submit(capture.store_image, prensa, cid, raw) for raw in raws]
+            assert done.wait(20)
+            first = capture.image_path(prensa, cid).read_bytes()
+            capture._pending.pop(cid)
+            assert [j.result() for j in jobs] == [None] * 8
+    finally:
+        capture._pending.pop(cid, None)
+    Image.open(io.BytesIO(first)).load()
+    folder = capture.image_path(prensa, cid).parent
+    assert capture.image_path(prensa, cid).read_bytes() == first and not list(folder.glob("*.tmp"))

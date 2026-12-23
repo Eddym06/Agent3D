@@ -12,7 +12,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `confirmation_required` | La acción necesita permiso | Enseña `message` al usuario. Repite con `confirmed: true` solo si acepta |
 | `not_for_agents` | Esa acción es solo de la persona | Pídesela al usuario |
 | `result_too_large` | Se hizo, pero la respuesta no cabe | **No la repitas.** Consulta una parte más pequeña |
-| `nothing_to_undo`, `nothing_to_redo` | No hay más cambios en esa dirección. No insistas |
+| `nothing_to_undo`, `nothing_to_redo` | No hay más cambios en esa dirección | No insistas |
 | `process_timeout` | Tardó demasiado | Repite con `draft: true` o con menos piezas |
 | `offline` | Agent3D no está abierto | Pide al usuario que lo abra |
 | `internal` | Fallo del programa | Reintenta una vez; si sigue, informa |
@@ -47,7 +47,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | Código | Qué hacer |
 |---|---|
 | `nothing_visible` | Todo está oculto: `parts_show_all` |
-| `render_failed` | Pide al usuario que abra Agent3D en el navegador |
+| `render_failed` | No se pudo dibujar sin navegador. Sigue con los datos (`parts_check_collisions`, `measure_take`) y pide al usuario que abra Agent3D en el navegador |
 
 ## Colocar, juntas y simular
 
@@ -113,6 +113,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `too_big` | `details.parts` dice cuáles y cuánto miden. Prueba otra orientación o impresora; si no, hay que dividirlas en el CAD |
 | `not_solid` | La pieza tiene huecos en la superficie: se repara en el CAD |
 | `face_not_flat` | Elige una cara plana para apoyar |
+| `plate_unsupported` | Ese filamento no se imprime en esa cama. `details.plates` dice en cuáles sí: pregunta cuál tiene el usuario y pásala en `plate` |
 | `slice_failed` | Lee `details.log`. Suele ser una combinación de perfiles incompatible |
 | `slice_empty` | La pieza es más fina que una línea de impresión |
 

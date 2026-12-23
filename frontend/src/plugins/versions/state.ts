@@ -16,7 +16,7 @@ export interface Diff {
   steps_reordered: boolean; settings_changed: string[]; mass_kg: [number, number]; parts_without_mass: [number, number];
 }
 export interface OldPart { geometry: string; pose: Pose; name: string; visible: boolean }
-export interface Before { name: string; parts: Record<string, OldPart>; added: string[]; removed: string[]; changed: string[] }
+export interface Before { name: string; parts: Record<string, OldPart>; added: string[]; removed: string[]; changed: string[]; altered: string[] }
 
 export const useVersions = create<{
   list: Version[] | null;

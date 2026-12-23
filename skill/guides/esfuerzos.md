@@ -19,7 +19,7 @@
 
 ## Errores comunes
 - **`not_held`:** falta sujetar en una dirección. El mensaje dice hacia dónde se escapa.
-- **Sujetarla de más:** con tornillos, fija la cara donde apoya cada cabeza. Fija el agujero solo si el tornillo va ajustado en él, y la base entera solo si va pegada. Si dudas, calcula dos sujeciones y da el rango.
+- **Sujetarla de más:** con tornillos, fija la cara donde apoya cada cabeza. Fija el agujero solo si el tornillo va ajustado en él, y la base entera solo si va pegada. Si la carga empuja **de lado**, fijar solo las cabezas esconde el vuelco: la tracción de los tornillos y la tensión en la base salen más bajas de lo real. Calcula también con la base fija y di que los tornillos no están calculados. Si dudas, calcula dos sujeciones y da el rango.
 - **Olvidar los tornillos:** el estudio mira la pieza, no lo que la sujeta. Dilo.
 - **Dar la cifra de un borrador** como definitiva.
 

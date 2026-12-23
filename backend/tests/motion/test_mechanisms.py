@@ -76,3 +76,21 @@ def test_vise_handle_hits_the_base_when_it_lies_across(prensa, run, sim):
 def test_two_simulations_are_identical(biela, sim):
     a, b = (decode(biela.project.results[f"motion/{sim(duration=0.3)['run']}"]).poses for _ in range(2))
     assert np.array_equal(a, b)
+
+
+def test_reports_parts_that_pass_through_and_targets_not_met(prensa):
+    """La cabeza del husillo topa con el soporte a los 24 mm: la junta no lo ve, así que hay que decirlo con datos."""
+    anchors = [next(p.id for p in prensa.project.document.parts.values() if p.name == "Base")]
+    joint = next(j.id for j in prensa.project.document.joints.values() if j.name == "Avance de la mandíbula")
+
+    def go(**target):
+        info = prensa.jobs.wait(prensa.bus.execute("motion.simulate", {"duration": 2, "draft": True, "anchors": anchors, "targets": [{"joint": joint, **target}]}).job.id, 150)
+        assert info.status == "done", info.error
+        return info.result
+
+    far = go(kind="position", value=-30)
+    assert any("Husillo" in x["names"] and "Soporte del husillo" in x["names"] and x["first_s"] > 0 for x in far["passed_through"]), far["passed_through"]
+    slow = go(kind="velocity", value=-16)
+    assert any("no alcanzó su objetivo de velocidad" in w for w in slow["warnings"]), slow["joints"]
+    near = go(kind="position", value=-5)
+    assert near["passed_through"] == [] and not any("no alcanzó" in w for w in near["warnings"]), near["warnings"]

@@ -247,6 +247,8 @@ def setup(runtime: Any) -> None:
                                               for k, p in v.document.parts.items()},
                     "added": [x["part"] for x in diff["added"]], "removed": [x["part"] for x in diff["removed"]],
                     # Solo lo que se ve distinto: cambiar un nombre no mueve nada en la escena.
+                    # Mismo sitio y forma, otro material o color: no hay nada de antes que dibujar encima, pero sí algo que señalar.
+                    "altered": [x["part"] for x in diff["changed"] if all(c["what"] not in ("shape", "moved") for c in x["changes"])],
                     "changed": [x["part"] for x in diff["changed"] if any(c["what"] in ("shape", "moved") for c in x["changes"])]}
 
     runtime.routers["versions"] = router

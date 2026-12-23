@@ -22,12 +22,13 @@ from .gaps import Shapes, between
 from .walls import thin_walls
 
 KEY = "verify/informe.json"
+RESTING = 0.02  # mm. Dos caras planas así de cerca están apoyadas: ningún taller corriente afina tanto
 NOTE = ("Comprobación geométrica con las piezas quietas donde están ahora. No mira el movimiento, las tolerancias de fabricación ni la resistencia, "
         "y no certifica que el conjunto funcione.")
 
 
 class RunParams(PartsParams):
-    min_clearance: float = Field(0.2, ge=0, le=20, description="mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa")
+    min_clearance: float = Field(0.2, ge=0, le=20, description="mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas")
     min_wall: float | None = Field(None, gt=0, le=50, description="mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás")
     tolerance: float = Field(0.05, ge=0, le=10, description="mm. Meterse menos que esto se toma como contacto, no como interferencia")
     include_hidden: bool = Field(False, description="Incluir las piezas ocultas")
@@ -92,7 +93,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
             continue
         for g in gaps:
             # Tocarse es lo normal entre piezas apoyadas; solo interesa el hueco pequeño que quizá se cierre al fabricar.
-            snug = g.gap <= max(1e-3, g.accuracy if not g.exact else 0)
+            snug = g.gap <= max(RESTING if g.kind == "plane" else 1e-3, g.accuracy if not g.exact else 0)
             if (snug and not (g.kind == "cylinder" and g.exact and g.offset < 1e-3)) or g.gap > p.min_clearance - 1e-6:
                 continue
             where = (f"entre el eje de Ø{_mm(g.diameter or 0)} y su agujero de Ø{_mm(g.hole or 0)}" if g.kind == "cylinder" else "entre dos caras planas" if g.kind == "plane" else "entre dos superficies")

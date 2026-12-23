@@ -1,5 +1,5 @@
 import { ArrowsClockwise, CheckCircle, DownloadSimple, Warning as WarnIcon, WarningOctagon } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CommandError, run, runJob } from "../../core/api";
 import { num, t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
@@ -96,7 +96,7 @@ export function CheckPanel() {
 }
 
 interface Slicer { available: boolean; download: { version: string; bytes: number } | null }
-interface Profiles { bed: [number, number, number]; processes: string[]; filaments: string[]; default_process?: string; default_filament?: string[] }
+interface Profiles { bed: [number, number, number]; processes: string[]; filaments: string[]; default_process?: string; default_filament?: string[]; plates: string[]; default_plate: string }
 
 export function SlicePanel() {
   const [slicer, setSlicer] = useState<Slicer | null>(null);
@@ -129,6 +129,7 @@ function SliceForm() {
   const { setup, slice, path } = usePrint();
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<{ name: string; vendor: string }[]>([]);
+  const known = useRef(setup.printer);
   const [options, setOptions] = useState<Profiles | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -142,13 +143,14 @@ function SliceForm() {
       setOptions(r);
       usePrint.setState({ bed: r.bed });
       const now = usePrint.getState().setup;
-      setSetup({ process: r.processes.includes(now.process) ? now.process : r.default_process ?? "", filament: r.filaments.includes(now.filament) ? now.filament : r.default_filament?.[0] ?? "" });
+      setSetup({ process: r.processes.includes(now.process) ? now.process : r.default_process ?? "", filament: r.filaments.includes(now.filament) ? now.filament : r.default_filament?.[0] ?? "", bed: known.current === setup.printer && r.plates.includes(now.bed) ? now.bed : r.default_plate });
+      known.current = setup.printer;
     });
   }, [setup.printer]);
-  const select = (key: "process" | "filament", label: string, list: string[]) => (
+  const select = (key: "process" | "filament" | "bed", label: string, list: string[], name = (x: string) => x) => (
     <Field label={label} wide>{(id) => (
       <select id={id} className="ui-input" value={setup[key]} onChange={(e) => setSetup({ [key]: e.target.value })}>
-        {list.map((x) => <option key={x}>{x}</option>)}
+        {list.map((x) => <option key={x} value={x}>{name(x)}</option>)}
       </select>
     )}</Field>
   );
@@ -162,6 +164,7 @@ function SliceForm() {
       {setup.printer && options && <>
         {select("process", t("print.quality"), options.processes)}
         {select("filament", t("print.filament"), options.filaments)}
+        {select("bed", t("print.bed"), options.plates, (x) => t(`print.bed.${x.split(" ")[0]!.toLowerCase()}`))}
         <Field label={t("print.supports")}>{(id) => <Switch id={id} checked={setup.supports} onChange={(supports) => setSetup({ supports })} />}</Field>
         <Field label={t("print.infill")}>{() => <Slider label={t("print.infill")} min={0} max={100} step={5} value={setup.infill} format={(v) => `${v} %`} onCommit={(infill) => setSetup({ infill })} />}</Field>
       </>}
@@ -172,6 +175,7 @@ function SliceForm() {
           {slice.time_s && <div><dt>{t("print.time")}</dt><dd>{duration(slice.time_s)}</dd></div>}
           <div><dt>{t("print.mass")}</dt><dd>{slice.filament_g ? `${num(slice.filament_g, 1)} g · ` : ""}{num(slice.filament_m, 1)} m</dd></div>
           <div><dt>{t("print.count")}</dt><dd>{slice.plates.map((p) => p.layers).join(" + ")}</dd></div>
+          {slice.bed_temperature ? <div><dt>{t("print.bed")}</dt><dd>{num(slice.bed_temperature, 0)} °C</dd></div> : null}
           <div><dt>{t("print.supportShare")}</dt><dd>{num(Math.max(...slice.plates.map((p) => p.share.support ?? 0)) * 100, 0)} %</dd></div>
         </dl>
         <p className="muted">{t("print.estimate")}</p>

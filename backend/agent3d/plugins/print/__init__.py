@@ -225,6 +225,7 @@ def profiles(ctx: Context, p: ProfilesParams) -> dict[str, Any]:
     machine = orca.flat(exe, "machine", p.printer)
     return {"printer": p.printer, "bed": orca.bed_of(machine), "nozzle": machine.get("nozzle_diameter"),
             "default_process": machine.get("default_print_profile"), "default_filament": machine.get("default_filament_profile"),
+            "plates": list(orca.BEDS), "default_plate": orca.default_plate(exe, p.printer, machine),
             "processes": orca.compatible(exe, "process", p.printer), "filaments": orca.compatible(exe, "filament", p.printer)}
 
 
@@ -232,6 +233,8 @@ class SliceParams(Params):
     printer: str = Field(description="Nombre exacto de print.profiles")
     process: str | None = Field(None, description="Calidad; vacío = la predeterminada de la impresora")
     filament: str | None = Field(None, description="Filamento; vacío = el predeterminado de la impresora")
+    plate: Literal["Textured PEI Plate", "High Temp Plate", "Cool Plate", "Engineering Plate", "Supertack Plate"] | None = Field(
+        None, description="Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso")
     parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
     supports: bool | None = Field(None, description="Vacío = lo que diga el perfil")
     infill: int | None = Field(None, ge=0, le=100, description="Relleno en %")
@@ -244,13 +247,20 @@ class SliceParams(Params):
          examples=[{"printer": "Bambu Lab A1 0.4 nozzle", "supports": True, "infill": 20}])
 def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
     """Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impresora, con el
-    detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. No envía nada a la impresora."""
+    detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador.
+    `plate` es la cama para la que se laminó y `bed_temperature` sus °C: tiene que ser la que hay puesta. No envía nada a la impresora."""
     exe = _exe(ctx)
     machine = dict(orca.flat(str(exe), "machine", p.printer))
     process_name = p.process or machine.get("default_print_profile") or ""
     filament_name = p.filament or next(iter(machine.get("default_filament_profile") or []), "")
     process = dict(orca.flat(str(exe), "process", process_name))
     filament = dict(orca.flat(str(exe), "filament", filament_name))
+    plate = p.plate or orca.default_plate(str(exe), p.printer, machine)
+    heat = orca.bed_temperature(filament, plate)
+    if heat == 0:
+        fits = [b for b in orca.BEDS if orca.bed_temperature(filament, b)]
+        raise A3DError("plate_unsupported", f"«{filament_name}» no se imprime sobre «{plate}».", details={"plates": fits},
+                       hint=f"Con ese filamento sirven: {', '.join(fits)}. Elige la que tenga puesta la impresora." if fits else "Elige otro filamento.")
     changes = {"enable_support": None if p.supports is None else str(int(p.supports)),
                "sparse_infill_density": None if p.infill is None else f"{p.infill}%",
                "layer_height": None if p.layer_height is None else str(p.layer_height),
@@ -275,7 +285,7 @@ def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
             raise A3DError("too_big", f"No cabe en {bx:.0f} × {by:.0f} × {bz:.0f} mm: {', '.join(b['name'] for b in big)}.",
                            hint="Exclúyela, oriéntala con print.orient, divídela en el CAD o elige una impresora mayor.", details={"parts": big})
         ctx.job.progress(0.12, "Laminando")
-        texts, packed = orca.slice_(exe, stls, work, {"machine": machine, "process": process, "filament": filament}, ctx.job)
+        texts, packed = orca.slice_(exe, stls, work, {"machine": machine, "process": process, "filament": filament}, plate, ctx.job)
         ctx.job.progress(0.78, "Leyendo el recorrido")
         paths = [gcode.parse(t, lambda f, i=i: ctx.job.progress(0.78 + 0.2 * (i + f) / len(texts))) for i, t in enumerate(texts)]
         key = uuid.uuid4().hex[:10]
@@ -302,7 +312,7 @@ def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
     return {"file": str(out), "url": f"/api/files/{out.name}", "plates": plates, "time_s": total("time_s"),
             "filament_g": total("filament_g"), "filament_m": total("filament_m"),
             "has_supports": any("support" in plate["share"] for plate in plates), "bed": orca.bed_of(machine),
-            "printer": p.printer, "process": process_name, "filament": filament_name, "parts": chosen}
+            "printer": p.printer, "process": process_name, "filament": filament_name, "plate": plate, "bed_temperature": heat, "parts": chosen}
 
 
 def _paths(home: Path) -> Path:

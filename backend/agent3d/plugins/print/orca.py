@@ -167,6 +167,27 @@ def bed_of(machine: dict[str, Any]) -> list[float]:
             float(machine.get("printable_height", 256))]
 
 
+BEDS = {"Textured PEI Plate": "textured_plate_temp", "High Temp Plate": "hot_plate_temp", "Cool Plate": "cool_plate_temp",
+        "Engineering Plate": "eng_plate_temp", "Supertack Plate": "supertack_plate_temp"}
+
+
+def default_plate(exe: str, name: str, machine: dict[str, Any]) -> str:
+    """La cama que trae la impresora. Orca, sin interfaz, supone siempre «Cool Plate» y calentaría una cama texturizada a 35 °C."""
+    raw = str(machine.get("default_bed_type") or "")
+    if raw in BEDS:
+        return raw
+    return "Textured PEI Plate" if raw == "4" or _locate(exe, "machine", name, "")[0] == "BBL" else "High Temp Plate"
+
+
+def bed_temperature(filament: dict[str, Any], plate: str) -> float | None:
+    """°C de la primera capa. 0 = ese filamento no se usa en esa cama; None = el perfil no lo dice."""
+    raw = filament.get(f"{BEDS[plate]}_initial_layer") or filament.get(BEDS[plate])
+    try:
+        return float(raw[0] if isinstance(raw, list) else raw)
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
 def compatible(exe: str, kind: str, machine: str) -> list[str]:
     vendor = _locate(exe, "machine", machine, "")[0]
     out = set()
@@ -180,7 +201,7 @@ def compatible(exe: str, kind: str, machine: str) -> list[str]:
     return sorted(out)
 
 
-def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str, Any]], job: JobContext) -> tuple[list[str], Path]:
+def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str, Any]], plate: str, job: JobContext) -> tuple[list[str], Path]:
     """Lamina y devuelve (gcode de cada placa, archivo .gcode.3mf)."""
     files = {}
     for kind, data in profiles.items():
@@ -188,7 +209,7 @@ def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str
         files[kind].write_text(json.dumps({**data, "from": "system", "type": kind}, ensure_ascii=False), "utf-8")
     out = work / "salida.gcode.3mf"
     args = [str(exe), "--load-settings", f"{files['machine']};{files['process']}", "--load-filaments", str(files["filament"]),
-            "--arrange", "1", "--allow-rotations", "--orient", "0", "--allow-newer-file", "--slice", "0", "--outputdir", str(work),
+            "--arrange", "1", "--allow-rotations", "--orient", "0", "--allow-newer-file", "--slice", "0", "--curr-bed-type", plate, "--outputdir", str(work),
             "--export-3mf", out.name, *map(str, stls)]
 
     def on_line(line: str) -> None:

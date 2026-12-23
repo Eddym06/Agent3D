@@ -14,22 +14,13 @@ Agent3D: visor, ensamblador y simulador 3D que usan por igual una persona (inter
 
 ## Dónde está cada cosa
 
-| Rama | Contenido |
-|---|---|
-| `main` | Lo que había antes: fases 0 a 4 y 9 |
-| `pr1-integracion` | Pull request 1, a `main` |
-| `pr2-alcance` | Pull request 2, encima del 1. **Es la rama más completa: trabaja desde aquí** |
-| `agente-a`, `agente-b` | Trabajo de los subagentes, ya integrado entero. Sirven de historial |
-
-Eddy pidió dejarlo todo en dos pull requests y él los fusiona: nada va directo a `main`. Primero el 1 y después el 2.
+Todo está en `main`. Las ramas `pr1-integracion`, `pr2-alcance`, `agente-a` y `agente-b` ya están fusionadas y sirven de historial.
 
 ## Hecho
 Todo el encargo original y el alcance añadido. Qué se comprobó, qué no y los límites conocidos están en `docs/status.md`; el detalle de cada parte, en `docs/reports/`; las decisiones, en `docs/decisions.md`.
 
-## Siguiente paso exacto
-1. Mirar los comentarios y el CI de los dos pull requests y resolver lo que salga. Un arreglo del 1 se hace en `pr1-integracion` y se trae a `pr2-alcance` con una fusión.
-2. Cuando estén fusionados: probar en el Windows de Eddy lo que dice «Sin comprobar» en `docs/status.md`, empezando por la descarga de Gmsh y CalculiX, un laminado real y la fluidez.
-3. Después, sus peticiones o las «Ideas para después».
+## Siguiente paso
+Lo pedido está hecho y probado en el Windows de Eddy. Queda atender sus peticiones, lo de «Sin comprobar» en `docs/status.md` cuando haya con qué probarlo, y las «Ideas para después».
 
 ## Cómo probar
 ```powershell
@@ -42,6 +33,8 @@ cd frontend; pnpm install; pnpm typecheck; pnpm test
 
 ## A tener en cuenta
 - En Linux sin pantalla hace falta EGL para dibujar sin navegador; el programa lo elige solo. El CI de Windows no tiene OpenGL: las pruebas que dibujan se saltan o lo toleran allí.
+- Tras un `git pull`, `pnpm build`: el puerto 8100 sirve la interfaz compilada. El servidor avisa si está desfasada.
+- Orca, sin interfaz, supone siempre «Cool Plate». Hay que decirle la cama (`--curr-bed-type`) o calienta mal.
 - Tras cambiar comandos, `agent3d skill`; tras cambiar modelos, `agent3d contracts` y `pnpm contract`. El CI lo exige.
 - `main.tsx` no puede llevar `import.meta.glob`: Vite lo adelanta y las hojas de los plugins se cargarían antes que las de la base. Hay una prueba que lo vigila.
 - Al principio se actualizaron paquetes globales de Python del usuario (pillow 11.3.0→13.0.0, platformdirs 4.9.2→4.16.0, webcolors 25.10.0→24.8.0), y pillow choca con su streamlit. Se le avisó y no respondió.

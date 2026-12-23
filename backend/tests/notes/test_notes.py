@@ -166,3 +166,19 @@ def test_arrow_head_keeps_its_shape_in_wide_views():
     assert left[0] == pytest.approx(right[0]) and left[1] + right[1] == pytest.approx(1.0) and left[0] < 0.5
     raw = picture.draw(Image.new("RGB", (400, 200), "black"), [Stroke(points=line, color="#ff0000", width=10)])
     assert (np.abs(pixels(raw)[100, 100] - [255, 0, 0]) < 12).all()
+
+
+def test_reading_a_note_without_drawing_keeps_its_text(prensa, monkeypatch):
+    from agent3d.core.errors import A3DError
+    from agent3d.plugins import notes
+
+    def fail(*_):
+        raise A3DError("render_failed", "No se pudo dibujar.", hint="Abre Agent3D.")
+
+    monkeypatch.setattr(notes, "_scene_image", fail)
+    camera = {"position": [300, -300, 200], "target": [0, 0, 0], "fov": 35}
+    made = prensa.bus.execute("annotations.add", {"text": "Roza aquí", "anchor": {"part": "p_moving"}, "view": {"camera": camera}}, actor="agent")
+    assert made.ok, made.error
+    note = made.result.get("note") or made.result.get("id")
+    out = prensa.bus.execute("annotations.read", {"note": note}, actor="agent")
+    assert out.ok and out.result["text"] == "Roza aquí" and "No se pudo dibujar" in out.result["image_error"] and "image" not in out.result

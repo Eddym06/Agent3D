@@ -73,3 +73,12 @@ def test_viewer_data(prensa, run):
 def test_saved_view_rejects_nonsense(aspect):
     with pytest.raises(ValueError):
         SavedView(aspect=aspect)
+
+
+def test_a_new_material_is_pointed_out_without_an_old_shape(prensa, run):
+    v = run("versions.save", name="x")
+    run("parts.set_material", parts=["p_base"], material="abs")
+    run("parts.move", parts=["p_moving"], translate=[0, 0, 5])
+    with TestClient(create_app(prensa)) as client:
+        data = client.get(f"/api/x/versions/{v['id']}/parts").json()
+    assert data["altered"] == ["p_base"] and data["changed"] == ["p_moving"]

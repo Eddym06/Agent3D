@@ -8,13 +8,13 @@ export interface Warning { code: string; level: "high" | "medium"; message: stri
 export interface PartCheck { name: string; material: string; material_assumed: boolean; size: number[]; warnings: Warning[] }
 export interface PlateInfo { toolpath: string; layers: number; time_s: number | null; filament_g: number | null; filament_m: number; share: Record<string, number> }
 export interface Slice {
-  url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string;
+  url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string; plate?: string; bed_temperature?: number | null;
 }
-export interface Setup { printer: string; process: string; filament: string; supports: boolean; infill: number; material: string }
+export interface Setup { printer: string; process: string; filament: string; bed: string; supports: boolean; infill: number; material: string }
 export interface Layout { bed: [number, number, number]; fits: boolean; poses: Record<string, Pose> }
 
 const KEY = "agent3d.print";
-const initial: Setup = { printer: "", process: "", filament: "", supports: false, infill: 15, material: "" };
+const initial: Setup = { printer: "", process: "", filament: "", bed: "", supports: false, infill: 15, material: "" };
 const saved = (): Setup => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return initial; } };
 
 export const usePrint = create<{
@@ -66,8 +66,8 @@ export async function openSlice(slice: Slice, plate = 0) {
 
 export async function sliceNow() {
   const { setup } = usePrint.getState();
-  const { printer, process, filament, supports, infill } = setup;
-  await openSlice(await runJob<Slice>("print.slice", { printer, process: process || null, filament: filament || null, supports, infill, parts: included() }));
+  const { printer, process, filament, bed, supports, infill } = setup;
+  await openSlice(await runJob<Slice>("print.slice", { printer, process: process || null, filament: filament || null, plate: bed || null, supports, infill, parts: included() }));
 }
 
 export function duration(seconds: number): string {

@@ -12,12 +12,17 @@
 7. `motion_get_series` para una curva y `motion_playback` para enseñársela al usuario.
 8. Simula hasta **los dos** límites: pueden estar mal puestos y que otra pieza, o la mesa, frene antes.
 
+**¿Choca en cierta posición?** No hace falta simular: `joints_set_value` con el valor, `parts_check_collisions` y `joints_reset`. Prueba varios valores para saber dónde empieza el choque.
+
 ## Errores comunes
 - **Llamar «fuerza de apriete»** a lo que cuesta mover la junta en vacío. Para saber cuánto aprieta, tiene que haber algo entre medias.
 - **Un avance no mueve solo su tornillo:** si el diseño no dice el paso de la rosca, el giro y el avance son independientes. No lo inventes.
 - **Todo se cae o sale volando:** falta anclar la base, o hay piezas metidas unas en otras al empezar.
 - **Leer solo el valor final:** mira también `peak_force_N`, `stopped_by`, `contacts` y los avisos.
 - **Dar por buena una simulación con `stale: true`** (el diseño cambió) o `stable: false`.
+- **Pasar por alto `passed_through`:** entre piezas unidas por una junta (un eje en su agujero) no se calcula el choque, así que pueden atravesarse y seguir. Si sale una pareja ahí, el recorrido real acaba en `first_s` y las fuerzas posteriores no valen.
+- **Suponer que un motor llega a lo que le pides:** una velocidad puede quedarse corta por el rozamiento. Lo dice un aviso; compara también `end` con lo esperado.
+- **Confundir las dos fuerzas:** `peak_motor` es el esfuerzo del motor para mover la junta (accionamiento); `peak_force_N` es lo que la unión soporta en todas las direcciones, peso incluido.
 - **Fiarse del pico de un golpe:** entre cuerpos rígidos depende mucho del cálculo. Vale para comparar, no como cifra.
 
 ## Comprobar

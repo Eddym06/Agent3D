@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from ...core.runtime import Runtime
 
 _pending: dict[str, threading.Event] = {}
+_arrival = threading.Lock()
 VIEWS = {
     "iso": (1, -1.25, 0.85), "iso_back": (-1, 1.25, 0.85), "front": (0, -1, 0), "back": (0, 1, 0),
     "right": (1, 0, 0), "left": (-1, 0, 0), "top": (0, -1e-4, 1), "bottom": (0, -1e-4, -1),
@@ -40,18 +41,28 @@ def image_path(rt: Runtime, cid: str) -> Path:
 
 def store_image(rt: Runtime, cid: str, raw: bytes) -> None:
     """Guarda lo que envía el navegador. Se vuelve a codificar: nunca se confía en los bytes recibidos."""
+    path = image_path(rt, cid)
+    if path.is_file():
+        return  # Otra ventana llegó antes
     if cid not in _pending:
-        if image_path(rt, cid).is_file():
-            return  # Otra ventana llegó antes
         raise A3DError("capture_expired", "Esa captura ya no se espera.", status=410)
+    temp = path.with_name(f"{cid}-{uuid.uuid4().hex[:8]}.tmp")
     try:
         with Image.open(io.BytesIO(raw), formats=["PNG"]) as im:
             if im.width * im.height > 4096 * 4096:
                 raise ValueError("demasiado grande")
-            im.convert("RGBA" if im.mode == "RGBA" else "RGB").save(image_path(rt, cid), "PNG")
-    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            im.convert("RGBA" if im.mode == "RGBA" else "RGB").save(temp, "PNG")
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        temp.unlink(missing_ok=True)
         raise A3DError("capture_invalid", "La imagen recibida no es válida.") from exc
-    _pending[cid].set()
+    # Con dos ventanas abiertas llegan dos imágenes a la vez: vale la primera, y solo aparece cuando está entera.
+    with _arrival:
+        waiting = _pending.get(cid)
+        if waiting is None or waiting.is_set():
+            temp.unlink(missing_ok=True)
+        else:
+            temp.replace(path)
+            waiting.set()
 
 
 def _rotate(q: tuple[float, ...], v: np.ndarray) -> np.ndarray:
