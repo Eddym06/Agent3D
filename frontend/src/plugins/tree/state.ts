@@ -20,7 +20,7 @@ export function setOpen(group: string, open: boolean) {
 }
 
 interface Named { name: string }
-export interface Revision { updated: Named[]; moved: Named[]; added: Named[]; missing: Named[]; suspect_joints: (Named & { reason: string })[]; faces_lost: Named[]; deleted?: number }
+export interface Revision { updated: Named[]; moved: Named[]; added: Named[]; missing: Named[]; suspect_joints: (Named & { reason: string })[]; faces_lost: Named[]; retouches_pending?: Named[]; deleted?: number }
 interface ImportResult { parts?: number; warnings?: Notice[]; revision?: Revision }
 
 const names = (list: Named[]) => { const u = [...new Set(list.map((x) => x.name))]; return u.slice(0, 4).join(", ") + (u.length > 4 ? t("tree.rev.more", { n: u.length - 4 }) : ""); };
@@ -29,6 +29,7 @@ export function revisionNotices(r: Revision): Notice[] {
   const out: Notice[] = [], say = (code: string, list: Named[]) => { if (list.length) out.push({ code, message: t(`tree.rev.${code}`, { names: names(list) }) }); };
   for (const j of r.suspect_joints) out.push({ code: "joint", message: `${t("tree.rev.joint", { name: j.name })} ${j.reason}` });
   say("faces", r.faces_lost);
+  say("retouch", r.retouches_pending ?? []);
   say(r.deleted ? "deleted" : "missing", r.missing);
   say("updated", r.updated); say("moved", r.moved); say("added", r.added);
   return out.length ? out : [{ code: "same", message: t("tree.rev.same") }];

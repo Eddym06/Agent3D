@@ -94,6 +94,16 @@ def _face_places(geo: Geometry, pose: np.ndarray) -> np.ndarray:
     return np.array([f.center for f in geo.faces]) @ pose[:3, :3].T + pose[:3, 3]
 
 
+def middle(center: Any, axis: Any, origin: Any) -> np.ndarray:
+    """Centro de una cara para compararla. En una pared redonda completa el punto medio puede caer en cualquier lado: cuenta sobre todo su eje."""
+    c = np.array(center, float)
+    if not axis or not origin:
+        return c
+    o, d = np.array(origin, float), np.array(axis, float)
+    on = o + d * float((c - o) @ d)
+    return on + 0.1 * (c - on)
+
+
 def match_faces(old: Geometry, new: Geometry) -> dict[str, str | None]:
     """Cara vieja -> la misma cara en la forma nueva; None si ya no hay ninguna que lo parezca."""
     if old.id == new.id:
@@ -110,7 +120,7 @@ def match_faces(old: Geometry, new: Geometry) -> dict[str, str | None]:
             return math.inf
         if a.axis and b.axis and abs(float(np.dot(a.axis, b.axis))) < 0.97:
             return math.inf
-        ca, cb = np.array(a.center), np.array(b.center)
+        ca, cb = middle(a.center, a.axis, a.axis_origin), middle(b.center, b.axis, b.axis_origin)
         # La misma cara se queda en su sitio o en el mismo lugar relativo de una pieza que creció.
         gap = min(float(np.linalg.norm(ca - cb)) / size, float(np.linalg.norm((ca - lo[0]) / span[0] - (cb - lo[1]) / span[1])) / math.sqrt(3))
         return gap + abs(math.sqrt(max(a.area, 0)) - math.sqrt(max(b.area, 0))) / size + abs((a.radius or 0) - (b.radius or 0)) / size
@@ -175,6 +185,8 @@ def _coaxial(geo: Geometry, home: np.ndarray, origin: np.ndarray, axis: np.ndarr
 
 
 def apply(doc: Document, tree: Tree, leaves: list[Leaf], geometries: dict[int, Geometry], stem: str, new_id: Any, pose_of: Any, drop_missing: bool) -> dict[str, Any]:
+    from ..retouch.record import pending, revised  # retouch usa match_faces: se cargan en este orden
+
     found, missing = pair(doc, leaves, geometries, stem)
     if not found:
         raise A3DError("revise_no_match", "Ninguna pieza del archivo coincide con las del proyecto.",
@@ -190,6 +202,8 @@ def apply(doc: Document, tree: Tree, leaves: list[Leaf], geometries: dict[int, G
         geo, (old_geo, old_home) = geometries[leaf.shape], before[pid]
         home = pose_of(leaf.matrix)
         was = doc.geometries[old_geo]
+        if revised(doc, pid, geo):
+            geo = was  # En el archivo no cambió: se queda la retocada.
         same = congruent(was, geo)
         if same and _in_place(was, geo):
             geo = was  # No se toca: los resultados calculados con ella siguen valiendo.
@@ -294,7 +308,7 @@ def apply(doc: Document, tree: Tree, leaves: list[Leaf], geometries: dict[int, G
         for p in missing:
             doc.ext["importer"]["sources"][p] = {"name": doc.parts[p].name, "product": "", "path": [], **doc.ext["importer"]["sources"].get(p, {}), "file": stem}
     return {"updated": updated, "moved": moved, "added": added, "missing": gone, "unchanged": len(found) - len({x["part"] for x in [*updated, *moved]}),
-            "suspect_joints": check, "faces_followed": len(swapped),
+            "retouches_pending": [{"part": p, "name": name(p)} for p in pending(doc)], "suspect_joints": check, "faces_followed": len(swapped),
             "faces_lost": [{"part": p, "name": name(p), "face": f} for p, f in sorted(lost)]}
 
 

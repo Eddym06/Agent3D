@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 207 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 216 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2712,4 +2712,125 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
   - `holder_diameter` (número; de 0 a 300): Diámetro del portaherramientas, mm
 
 `cnc_simulate({"file": "base.nc", "part": "p_1a2b3c4d"})`  
-`cnc_simulate({"file": "base.nc", "part": "p_1a2b3c4d", "stock": [160, 80, 30], "zero": "top_corner", "tools": [{"number": 1, "diameter": 10, "flutes": 3}]})`
+`cnc_simulate({"file": "base.nc", "part": "p_1a2b3c4d", "stock": [160, 80, 30], "zero": "top_corner", "tools": [{"number": 1, "diameter": 10, "flutes": 3}]})`  
+
+## shape
+
+### shape_add_hole
+*Añadir un agujero* · modifica el proyecto; se deshace con project_undo
+
+Taladra una pieza STEP, para un tornillo (`screw`) o de un diámetro dado. Sin `depth` atraviesa la primera pared que encuentra, no las de detrás. No hace roscas. En plástico impreso los agujeros salen algo más estrechos: si importa el ajuste, mira fits.suggest.
+
+- `part`* (texto)
+- `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `at`* (3 × número): Punto de la superficie donde empieza, mm, en el mundo
+- `face` (texto): Cara plana donde empieza: el agujero entra recto y el punto se ajusta a ella
+- `direction` (3 × número): Hacia dónde entra, en el mundo. Hace falta si no das `face`
+- `diameter` (número; de 0 a 2000): mm. No hace falta con `screw`
+- `screw` (`M2` / `M2.5` / `M3` / `M4` / `M5` / `M6` / `M8` / `M10` / `M12`): Paso holgado para ese tornillo
+- `head` (`none` / `counterbore` / `countersink`; por defecto `"none"`): Alojar la cabeza: counterbore = Allen cilíndrica, countersink = avellanada a 90°
+- `head_diameter` (número; de 0 a 2000): mm. Vacío = el habitual de ese tornillo
+- `head_depth` (número; de 0 a 2000): mm, solo counterbore
+- `depth` (número; de 0 a 5000): mm. Vacío = atraviesa la primera pared
+
+`shape_add_hole({"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "at": [10, 0, 20], "screw": "M3", "head": "counterbore"})`  
+`shape_add_hole({"part": "p_1a2b3c4d", "at": [10, 0, 20], "direction": [0, 0, -1], "diameter": 5, "depth": 12})`  
+
+### shape_changes
+*Ver los retoques* · consulta
+
+Retoques hechos en cada pieza, en orden, para contárselos a quien lleva el CAD. `pending` = llegó otra versión del STEP con la pieza cambiada y sus retoques no están puestos: repítelos con shape_reapply. Las coordenadas de `params` van en los ejes de la pieza, los de su STEP.
+
+
+### shape_edit_hole
+*Cambiar un agujero* · modifica el proyecto; se deshace con project_undo
+
+Agranda, achica, mueve o tapa un agujero redondo de una pieza STEP. Di solo una cosa: `diameter`, `move` o `fill`. Mover y tapar afectan al agujero entero, con su avellanado; el diámetro, solo a ese tramo. Se deshace. Los ids de las caras cambian: vuelve a pedirlos antes del siguiente retoque. Después comprueba lo que motivó el cambio (choques, ajuste, paredes finas). `inside` < 1 = parte del agujero movido cae fuera de la pieza.
+
+- `part`* (texto)
+- `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `face`* (texto): Pared del agujero, de shape_holes
+- `diameter` (número; de 0 a 2000): Diámetro nuevo de ese tramo, mm
+- `move` (3 × número): Desplazamiento del agujero entero, mm, en el mundo
+- `fill` (sí/no; por defecto `false`): Taparlo
+
+`shape_edit_hole({"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "diameter": 5.2})`  
+`shape_edit_hole({"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "move": [2, 0, 0]})`  
+`shape_edit_hole({"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "fill": true})`  
+
+### shape_export
+*Exportar STEP* · acción sobre archivos o el historial
+
+Escribe un STEP nuevo con las piezas como están ahora, retoques incluidos, en la carpeta de exportes. Nunca pisa otro archivo. Las piezas de STL o 3MF no caben en un STEP y salen en `skipped`. Para llevarlo al CAD acompáñalo de shape_changes.
+
+- `parts` (lista de texto): Vacío = todas las que vienen de STEP
+- `name` (texto): Nombre del archivo
+- `in_place` (sí/no; por defecto `true`): Colocadas como en el montaje. false = cada una en sus propios ejes, los de su STEP original
+
+`shape_export({"parts": ["p_1a2b3c4d"]})`  
+`shape_export({})`  
+
+### shape_holes
+*Ver los agujeros* · consulta
+
+Agujeros redondos de una pieza STEP, con sus tramos (un tornillo con la cabeza alojada tiene dos). `face` sirve para shape_edit_hole. `start` y `end` son sus bocas y `axis` su dirección, en el mundo (mm). `through` = atraviesa. Los redondeos y las ranuras no salen.
+
+- `part`* (texto)
+
+`shape_holes({"part": "p_1a2b3c4d"})`  
+
+### shape_move_face
+*Mover una cara* · modifica el proyecto; se deshace con project_undo
+
+Saca o mete una cara plana de una pieza STEP para hacerla más gruesa, larga o fina. Los agujeros que salen a ella se alargan. Solo si las paredes de alrededor son rectas: con un borde redondeado o inclinado se niega en vez de dejar un escalón. Las demás piezas no se mueven: busca choques después.
+
+- `part`* (texto)
+- `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `face`* (texto): Cara plana
+- `distance`* (número; de -1000 a 1000): mm. Positivo la saca (más material); negativo la mete
+
+`shape_move_face({"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "distance": 2})`  
+
+### shape_reapply
+*Repetir los retoques* · modifica el proyecto; se deshace con project_undo
+
+Repite sobre la versión nueva de una pieza los retoques que tenía la anterior. Busca cada cara en su sitio; si no la encuentra con seguridad, se salta ese retoque y lo dice en `skipped`. Los cortes en dos no se repiten. Revisa el resultado.
+
+- `part`* (texto)
+
+`shape_reapply({"part": "p_1a2b3c4d"})`  
+
+### shape_round_edges
+*Redondear o achaflanar* · modifica el proyecto; se deshace con project_undo
+
+Redondea o achaflana aristas de una pieza STEP. En un rincón interior añade material: es lo que necesita una fresa, y reduce la tensión. Si no cabe, el error dice en `largest` el mayor que sale.
+
+- `part`* (texto)
+- `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `size`* (número; de 0 a 1000): Radio o lado del chaflán, mm
+- `chamfer` (sí/no; por defecto `false`): Chaflán en vez de redondeo
+- `edges` (lista de texto): Aristas, de measure_entities
+- `faces` (lista de texto): Una cara = su contorno exterior, sin las bocas de los agujeros. Dos o más = solo las aristas que comparten
+
+`shape_round_edges({"part": "p_1a2b3c4d", "faces": ["f_9c8b7a6d"], "size": 2})`  
+`shape_round_edges({"part": "p_1a2b3c4d", "edges": ["e_5e4f3a2b"], "size": 1, "chamfer": true})`  
+
+### shape_split
+*Cortar en dos* · modifica el proyecto; se deshace con project_undo
+
+Corta una pieza STEP en dos con un plano, por ejemplo para que quepa en la impresora, y añade pasadores con sus agujeros donde hay material de sobra. La pieza original pasa a ser la primera mitad y conserva su id; las juntas se quedan con la mitad que tienen más cerca. Las mitades quedan unidas por una junta fija. Unida con pegamento o pasadores aguanta menos que entera: repite el estudio de resistencia si carga peso.
+
+- `part`* (texto)
+- `normal`* (3 × número): Dirección perpendicular al corte, en el mundo. [1,0,0] la parte a lo largo de X
+- `at` (3 × número): Un punto del corte, en el mundo. Vacío = por la mitad
+- `pins` (entero; de 0 a 6; por defecto `2`): Pasadores para unir las mitades; 0 = ninguno
+- `pin_diameter` (número; de 0.5 a 50; por defecto `5`): mm
+- `pin_length` (número; de 2 a 300; por defecto `16`): mm, la mitad en cada lado
+- `clearance` (número; de 0 a 2; por defecto `0.2`): Holgura del agujero, mm en el diámetro
+
+`shape_split({"part": "p_1a2b3c4d", "normal": [1, 0, 0]})`  
+`shape_split({"part": "p_1a2b3c4d", "normal": [0, 0, 1], "at": [0, 0, 40], "pins": 0})`

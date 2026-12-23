@@ -50,6 +50,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Riesgos para las personas y errores de geometría | [seguridad](guides/seguridad.md) |
 | Holguras entre piezas impresas | [ajustes](guides/ajustes.md) |
 | Preparar una impresión 3D | [impresion](guides/impresion.md) |
+| Cambiar un agujero, un borde o el grosor, o partir una pieza STEP | [retoques](guides/retoques.md) |
 | Comprobar un programa G-code de fresadora | [fresadora](guides/fresadora.md) |
 | Cotas, notas y dibujos del usuario | [medir-y-notas](guides/medir-y-notas.md) |
 | Cámara, corte, explosión, capturas | [vista](guides/vista.md) |

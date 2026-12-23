@@ -17,6 +17,7 @@
 - `missing`: ya no vienen en el archivo y siguen en el proyecto. Pregunta si se borran; `drop_missing: true` lo hace.
 - `suspect_joints`: el eje ya no cae en su agujero. Corrige con `joints_update`.
 - `faces_lost`: cargas, medidas o notas que apuntaban a una cara que ya no está. Vuelve a ponerlas.
+- `retouches_pending`: piezas con retoques que cambiaron en el archivo. Mira [retoques](retoques.md).
 - Repite `checks_run`, y los estudios de las piezas en `updated`.
 
 ## Errores comunes

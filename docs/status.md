@@ -30,6 +30,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Máquinas con modelo propio:** seis impresoras (Bambu A1, A1 mini y P1S, Creality K1 y Ender-3 V3, Prusa MK4S), un torno y una fresadora, hechos con código en `modelos/`. Vistos funcionando a unos 165 fps; las demás impresoras usan la genérica. En la K1, la MK4S y la Ender-3 V3 hay medidas exteriores y de cabezal estimadas (`ficha.json`). Las máquinas de Fabricación cambian de escala con la pieza.
 - **Perfiles con erratas:** 73 de las 1201 configuraciones de OrcaSlicer citan un ajuste por defecto que no existe y no laminaban; ahora se usa el compatible más parecido, y el resultado dice cuál.
 - **La fresadora sobre el archivo real:** en Producir se elige Impresora o Fresadora. Sigue el G-code de tres ejes, quita el material con la forma de cada herramienta y lo compara con la pieza. Volumen, tiempo, potencia, profundidad de más y arcos se prueban contra cuentas hechas a mano, y los avisos, con programas con fallos puestos a propósito. El ejemplo (`examples/fresadora/base.nc`, 2128 líneas) tarda 2,3 s. Visto en Chrome en claro y oscuro, a 166 fps, pedido como IA.
+- **Retoques de STEP:** cambiar, mover, tapar y añadir agujeros, redondear, achaflanar, mover caras planas y partir una pieza con pasadores, como IA y desde el panel Retocar. Los volúmenes se prueban contra cuentas hechas a mano. En la prensa, partir la base deja 0 choques, igual que antes, y cada tornillo con su mitad. Si llega otra versión del STEP, los retoques se conservan o se repiten. Probado en Chrome, en claro y oscuro.
 - **Sensor HC-SR04 y skill de componentes:** modelo, comprobador y kit en `modelos/`, listos para la E-2 de Duet.
 - **Electrónica (E-1, de Duet):** un Arduino Uno emulado corre el programa real, mueve un servo con la física y escribe en una pantalla. Revisado en el PC del dueño con el compilador de su Arduino IDE: compila en unos 14 s, va a tiempo real a 165 fps, señala el error en su línea, y soltar o unir un cable y pausar funcionan en marcha. Se añadió que un circuito dañado o ajeno se compruebe al leerlo, antes de llegar al compilador. Siguiente: E-2.
 
@@ -37,6 +38,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - La electrónica emulada contra una placa, un servo y una pantalla de verdad.
 - Los modelos de máquinas frente a las máquinas reales: solo se han comparado con medidas publicadas y perfiles.
 - La fresadora con un programa salido de un CAM real (Fusion, FreeCAD…) y contra una pieza cortada de verdad: el ejemplo lo escribe un guion propio. Avances, giros y potencia de referencia son orientativos.
+- Los retoques sobre un STEP de un CAD real con superficies curvas complicadas, y las mitades con pasadores impresas y montadas.
 - La simulación contra una impresión cronometrada, y en impresoras que no sean Bambu. Las de tipo delta se dibujan como una de cama móvil, y se dice que está supuesto.
 - Abrir el archivo en la ventana de OrcaSlicer, y en Bambu Studio, PrusaSlicer, Cura y los demás, que no están en este PC: se buscan en sus carpetas conocidas.
 - El índice de resistencia de `print.explore` contra piezas rotas de verdad. El 55 % entre capas es un supuesto.
@@ -61,7 +63,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 Motivo escrito en cada versión. Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.
 
 ## Plan acordado (23-12-2026)
-Por orden: ~~Producir con impresión 3D~~ (hecho) · retoques de STEP y STL · temperatura · ~~fresadora con simulador del archivo final~~ (hecho) · torno y láser con lo mismo · aerodinámica. En paralelo, Duet con la electrónica (`docs/duet.md`) y el compañero con la PCB.
+Por orden: ~~Producir con impresión 3D~~ (hecho) · ~~retoques de STEP~~ (hecho) · retoques de STL (reparar, cortar y agujerear) · temperatura · ~~fresadora con simulador del archivo final~~ (hecho) · torno y láser con lo mismo · aerodinámica. En paralelo, Duet con la electrónica (`docs/duet.md`) y el compañero con la PCB.
 
 ### Mejora futura, cuando acabe todo lo anterior: manos por cámara
 1. **Prueba corta:** la mano de la persona mueve la mano 3D en directo (candidato: MediaPipe, 21 puntos por mano, en el navegador). Medir retraso y calidad antes de seguir. Comprobar licencia.
