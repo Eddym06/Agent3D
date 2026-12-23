@@ -59,7 +59,7 @@ export function StudyPanel() {
   return (
     <>
       {studies.length > 1 && (
-        <select className="ui-input" aria-label={t("fea.which")} value={study.id} onChange={(e) => { useFea.setState({ open: null }); const s = studies.find((x) => x.id === e.target.value)!; show({ study: s.id, result: s.results[0]?.result ?? null }); }}>
+        <select name="study" className="ui-input" aria-label={t("fea.which")} value={study.id} onChange={(e) => { useFea.setState({ open: null }); const s = studies.find((x) => x.id === e.target.value)!; show({ study: s.id, result: s.results[0]?.result ?? null }); }}>
           {studies.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}
@@ -279,7 +279,7 @@ export function ResultPanel() {
     <>
       {info && (
         <div className="fea-row">
-          {list.length > 1 ? <select className="ui-input" aria-label={t("fea.runs")} value={r.id} onChange={(e) => show({ result: e.target.value })}>{list.map((x) => <option key={x.result} value={x.result}>{label(x.result)}</option>)}</select>
+          {list.length > 1 ? <select name="result" className="ui-input" aria-label={t("fea.runs")} value={r.id} onChange={(e) => show({ result: e.target.value })}>{list.map((x) => <option key={x.result} value={x.result}>{label(x.result)}</option>)}</select>
             : <small className="muted">{label(r.id)}</small>}
           <IconButton icon={Trash} label={t("fea.deleteResult")} onClick={() => void change("fea.delete_result", { result: r.id })} />
         </div>

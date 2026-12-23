@@ -59,7 +59,7 @@ li[data-selected] > .motion-joint svg { color: var(--accent); }
 .motion-bar > .ui-slider { flex: 1; min-width: 160px; }
 .motion-bar > .ui-slider output { min-width: 92px; }
 .motion-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 0 16px 8px 12px; }
-.motion-chart { display: grid; gap: 2px; min-width: 0; margin: 0; }
+.motion-chart { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 2px; min-width: 0; margin: 0; container-type: inline-size; }
 .motion-chart figcaption { display: flex; align-items: baseline; gap: 4px; min-width: 0; font-size: 12px; }
 .motion-chart strong { font-weight: 600; }
 .motion-chart small { color: var(--text-muted); }
@@ -75,4 +75,8 @@ li[data-selected] > .motion-joint svg { color: var(--accent); }
 .motion-head { position: absolute; top: 0; bottom: 0; left: -0.75px; width: 1.5px; background: var(--accent); pointer-events: none; }
 .motion-head::before { content: ""; position: absolute; top: 0; left: -3px; width: 7.5px; height: 7.5px; border-radius: 50%; background: var(--accent); }
 @media (max-height: 760px) { .motion-plot { height: 88px; } }
-@media (max-width: 1180px) { .motion-chart ul { gap: 8px; } .motion-chart li b { min-width: 4ch; } .motion-charts { gap: 14px; } }
+/* Con poco ancho la leyenda baja a su propia línea y salta de renglón: los nombres se leen enteros. */
+@container (max-width: 700px) {
+  .motion-chart figcaption { flex-wrap: wrap; }
+  .motion-chart ul { flex: 1 0 100%; flex-wrap: wrap; justify-content: flex-start; gap: 0 16px; }
+}

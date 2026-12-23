@@ -1,5 +1,5 @@
 import { ArrowCounterClockwise, CaretDown, FileArrowUp, Plus, Trash, X } from "@phosphor-icons/react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { call, CommandError, run } from "../../core/api";
 import type { FaceRef, Joint, Limits, Motor } from "../../core/contract.gen";
 import { num, t } from "../../core/i18n";
@@ -59,7 +59,7 @@ export function JointActions() {
       {moved && <IconButton icon={ArrowCounterClockwise} label={t("motion.reset")} onClick={() => { stopLive(); void run("joints.reset"); }} />}
       <IconButton icon={FileArrowUp} label={t("motion.import")} onClick={() => file.current?.click()} />
       <IconButton icon={Plus} label={t("motion.new")} onClick={() => useMotion.setState((s) => ({ creating: !s.creating, joint: null, preview: null }))} />
-      <input ref={file} type="file" hidden accept=".urdf,.xml,.json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importJoints(f); }} />
+      <input ref={file} name="joints-file" type="file" hidden accept=".urdf,.xml,.json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importJoints(f); }} />
     </>
   );
 }
@@ -191,22 +191,25 @@ function NewJoint({ doc }: { doc: Doc }) {
 
 // --- Editar -------------------------------------------------------------------------------------
 
-const Triple = ({ label, value, onCommit, digits = 2, unit }: { label: string; value: readonly number[]; onCommit: (v: Vec3) => void; digits?: number; unit?: string }) => (
-  <div className="motion-triple" role="group" aria-label={label}>
-    <span className="ui-field-label">{label}{unit && <small> {unit}</small>}</span>
-    {["X", "Y", "Z"].map((a, i) => <NumberInput key={a} aria-label={`${label} ${a}`} value={value[i]!} digits={digits} unit={a} onCommit={(v) => onCommit(value.map((x, k) => (k === i ? v : x)) as Vec3)} />)}
-  </div>
-);
+function Triple({ label, value, onCommit, digits = 2, unit }: { label: string; value: readonly number[]; onCommit: (v: Vec3) => void; digits?: number; unit?: string }) {
+  const id = useId();
+  return (
+    <div className="motion-triple" role="group" aria-label={label}>
+      <span className="ui-field-label">{label}{unit && <small> {unit}</small>}</span>
+      {["X", "Y", "Z"].map((a, i) => <NumberInput key={a} id={`${id}${a}`} aria-label={`${label} ${a}`} value={value[i]!} digits={digits} unit={a} onCommit={(v) => onCommit(value.map((x, k) => (k === i ? v : x)) as Vec3)} />)}
+    </div>
+  );
+}
 
 function LimitRow({ label, kind, limits, value, onCommit }: { label: string; kind: string; limits: Limits | null; value: number; onCommit: (l: Limits | null) => void }) {
-  const wide = kind === "r" ? 90 : 20;
+  const wide = kind === "r" ? 90 : 20, id = useId();
   return (
     <>
       <Field label={label}>{(id) => <Switch id={id} checked={limits !== null} onChange={(on) => onCommit(on ? { lower: Math.min(-wide, Math.floor(value)), upper: Math.max(wide, Math.ceil(value)) } : null)} />}</Field>
       {limits && <div className="motion-pair">
-        <NumberInput aria-label={`${label}: ${t("motion.min")}`} value={limits.lower} max={limits.upper} unit={unitOf(kind)} onCommit={(lower) => onCommit({ ...limits, lower })} />
+        <NumberInput id={`${id}min`} aria-label={`${label}: ${t("motion.min")}`} value={limits.lower} max={limits.upper} unit={unitOf(kind)} onCommit={(lower) => onCommit({ ...limits, lower })} />
         <span aria-hidden>{t("motion.to")}</span>
-        <NumberInput aria-label={`${label}: ${t("motion.max")}`} value={limits.upper} min={limits.lower} unit={unitOf(kind)} onCommit={(upper) => onCommit({ ...limits, upper })} />
+        <NumberInput id={`${id}max`} aria-label={`${label}: ${t("motion.max")}`} value={limits.upper} min={limits.lower} unit={unitOf(kind)} onCommit={(upper) => onCommit({ ...limits, upper })} />
       </div>}
     </>
   );
@@ -253,7 +256,7 @@ export function JointEditor() {
   );
   return (
     <>
-      <input className="ui-input motion-name" aria-label={t("motion.name")} value={title ?? joint.name} maxLength={120} onChange={(e) => setTitle(e.target.value)} onBlur={rename}
+      <input name="joint-title" autoComplete="off" className="ui-input motion-name" aria-label={t("motion.name")} value={title ?? joint.name} maxLength={120} onChange={(e) => setTitle(e.target.value)} onBlur={rename}
         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setTitle(null); } }} />
       <Field label={t("motion.type")}>{(fid) => <TypeSelect id={fid} value={joint.type} onChange={(type) => save({ type, ...(type === "pin_slot" && !joint.axis2 && { axis2: Math.abs(joint.axis![0]) < 0.9 ? orthogonal([1, 0, 0], joint.axis!) : [0, 0, 1] }) })} />}</Field>
       <dl className="motion-ends">

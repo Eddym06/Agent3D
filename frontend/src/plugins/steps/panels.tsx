@@ -103,7 +103,7 @@ function TextField({ value, label, area, onCommit, placeholder, id }: { value: s
   const [text, setText] = useState<string | null>(null);
   const done = () => { if (text !== null && text.trim() !== value) onCommit(text.trim()); setText(null); };
   const props = {
-    id, className: "ui-input", "aria-label": label, value: text ?? value, placeholder, onBlur: done,
+    id, name: id ?? (area ? "step-text" : "step-title"), autoComplete: "off", className: "ui-input", "aria-label": label, value: text ?? value, placeholder, onBlur: done,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value),
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
       if (e.key === "Enter" && !area) e.currentTarget.blur();
@@ -119,7 +119,7 @@ const GESTURES = ["none", "grip", "pinch", "twist", "press", "uncap"] as const;
 export function EditorPanel() {
   const list = useList(), index = useSteps((s) => s.index), step = list[index];
   const parts = useStore((s) => s.document?.parts);
-  const picked = useStore((s) => s.session?.selection);
+  const picked = useStore((s) => s.session?.selection), cables = useStore((s) => s.document?.cables);
   const status = useSteps((s) => (step ? s.status[step.id] : undefined));
   if (!step || !parts) return null;
   const save = (p: object) => void run("steps.update", { step: step.id, ...p }).then(refresh);
@@ -138,9 +138,13 @@ export function EditorPanel() {
       <ul className="steps-chips" aria-label={t("steps.parts")}>
         {step.parts.map((p) => (
           <li key={p}><button type="button" onClick={() => void run("view.select", { parts: [p] })}>{parts[p]?.name}</button>
-            {step.parts.length > 1 && <IconButton icon={X} size={12} label={t("steps.removePart", { what: parts[p]?.name ?? "" })} onClick={() => save({ parts: step.parts.filter((x) => x !== p) })} />}</li>
+            {(step.parts.length > 1 || (step.cables?.length ?? 0) > 0) && <IconButton icon={X} size={12} label={t("steps.removePart", { what: parts[p]?.name ?? "" })} onClick={() => save({ parts: step.parts.filter((x) => x !== p) })} />}</li>
         ))}
       </ul>
+      {(step.cables?.length ?? 0) > 0 && <ul className="steps-chips" aria-label={t("steps.cables")}>{step.cables!.map((c) => (
+        <li key={c}><button type="button" onClick={() => void run("cables.show", { cable: c })}>{cables?.[c]?.name}</button>
+          {(step.parts.length > 0 || step.cables!.length > 1) && <IconButton icon={X} size={12} label={t("steps.removePart", { what: cables?.[c]?.name ?? "" })} onClick={() => save({ cables: step.cables!.filter((x) => x !== c) })} />}</li>
+      ))}</ul>}
       {extra.length > 0 && <Button icon={Plus} onClick={() => save({ parts: [...step.parts, ...extra] })}>{t("steps.addPicked", { n: extra.length })}</Button>}
       <Field label={t("steps.action")}>{(id) => (
         <select id={id} className="ui-input" value={step.action} onChange={(e) => save({ action: e.target.value, ...(e.target.value === "screw" && !step.turns && { turns: 6, axis: step.axis ?? unit(from), gesture: "twist" }), ...(e.target.value !== "screw" && step.turns && { turns: 0 }) })}>
@@ -148,10 +152,10 @@ export function EditorPanel() {
         </select>
       )}</Field>
       <Field label={t("steps.tool")}>{(id) => <TextField key={`${step.id}h`} id={id} value={step.tool ?? ""} placeholder={t("steps.noTool")} onCommit={(tool) => save({ tool: tool || null })} />}</Field>
-      <div className="motion-triple" role="group" aria-label={t("steps.from")}>
+      {step.parts.length > 0 && <div className="motion-triple" role="group" aria-label={t("steps.from")}>
         <span className="ui-field-label" data-tip={t("steps.fromHint")}>{t("steps.from")} <small>mm</small></span>
-        {["X", "Y", "Z"].map((a, i) => <NumberInput key={step.id + a} aria-label={`${t("steps.from")} ${a}`} value={from[i]!} digits={1} step={5} unit={a} onCommit={(v) => start(i, v)} />)}
-      </div>
+        {["X", "Y", "Z"].map((a, i) => <NumberInput key={step.id + a} id={`step-from-${a}`} aria-label={`${t("steps.from")} ${a}`} value={from[i]!} digits={1} step={5} unit={a} onCommit={(v) => start(i, v)} />)}
+      </div>}
       {path.length > 2 && <p className="muted">{t("steps.more", { n: path.length - 2 })}</p>}
       {step.action === "screw" && <Field label={t("steps.turns")}>{(id) => <NumberInput id={id} value={step.turns ?? 0} min={0} max={200} digits={1} onCommit={(turns) => save({ turns, axis: step.axis ?? unit(from) })} />}</Field>}
       <Field label={t("steps.duration")} hint={t("steps.durationHint")}>{(id) => <NumberInput id={id} value={step.duration ?? 1.2} min={0.1} max={60} step={0.1} unit="s" onCommit={(duration) => save({ duration })} />}</Field>

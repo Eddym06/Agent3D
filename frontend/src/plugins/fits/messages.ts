@@ -26,5 +26,13 @@ export const messages: Record<Locale, Messages> = {
     "fits.verdict.tight": "Tighter than recommended", "fits.verdict.matches": "As recommended", "fits.verdict.loose": "Looser than recommended",
     "fits.today": "today", "fits.want": "better", "fits.change": "Hole to Ø{h} or shaft to Ø{s}", "fits.changeFlat": "Move them {n} mm further apart", "fits.changeFlatLess": "Move them {n} mm closer", "fits.notPrinted": "One of the two is not printed: this advice does not apply to it.",
     "fits.old": "Computed with other conditions: compare again.",
+    // Solo en inglés: en español se enseña el texto del servidor.
+    "fits.src.press": "Agent3D starting point, with no published source: printed holes tend to come out smaller than drawn. Print a coupon: every printer is different.",
+    "fits.src.slide": "University of Florida makerspace, for the Prusa MK4 and XL: 0.20 to 0.25 mm for sliding fits. It does not say if that is per side; taken per side. Print a coupon: every printer is different.",
+    "fits.src.turn": "Prusa: at least 0.3 mm for moving parts. It does not say if that is per side; taken per side. Print a coupon: every printer is different.",
+    "fits.src.snap": "Hubs: 0.5 mm for snap fits in FDM. It does not say if that is per side; taken as the total, 0.25 per side. Print a coupon: every printer is different.",
+    "fits.src.measured": "Measured with your coupon.", "fits.src.measured_other_layer": "Measured with your coupon, but at another layer height: repeat the coupon at this one.",
+    "fits.test.press": "Push the shaft in by hand or with a light tap. Pick the first hole it fully enters without coming out when pulled.", "fits.test.turn": "Put the shaft in and turn it. Pick the smallest hole where it turns smoothly with two fingers, with no wobble.",
+    "fits.test.slide": "Put the bar in and let go. Pick the smallest hole where it drops by its weight or with one finger, with no wobble.", "fits.test.snap": "Push the tongue until it clicks and pull it. Pick the smallest one it enters without forcing and stays held.",
   },
 };

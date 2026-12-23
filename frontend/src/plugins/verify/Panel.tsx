@@ -12,6 +12,9 @@ import "./verify.css";
 const ICON: Record<Kind, IconType> = { interference: Intersect, clearance: ArrowsInLineHorizontal, thin_wall: CircleHalf };
 const mm = (v: number) => num(v, v < 0.01 ? 3 : 2);
 
+/** El servidor escribe en español. Si hay texto propio en el idioma elegido, se usa; si no, el suyo. */
+const own = (key: string, text: string, vars?: Record<string, string | number>) => { const s = t(key, vars); return s === key ? text : s; };
+
 export function VerifyActions() {
   const open = useVerify((s) => s.report?.open ?? 0);
   if (!open) return null;
@@ -31,7 +34,7 @@ function Item({ row }: { row: Row }) {
       </button>
       {on && (
         <div className="verify-more">
-          <p>{shown.message}</p><p className="muted">{f.fix}</p>
+          <p>{own(`verify.say.${f.kind}${f.value === null ? ".unknown" : ""}`, shown.message, { mm: mm(f.value ?? 0) })}</p><p className="muted">{own(`verify.fix.${f.kind}`, f.fix, { mm: mm(f.limit) })}</p>
           <div><small className="muted">{f.accuracy ? t("verify.about", { n: num(f.accuracy, 3) }) : t("verify.exact")}</small>
             <Button icon={f.accepted ? Warning : Check} onClick={() => void accept(row, !f.accepted)}>{t(f.accepted ? "verify.reopen" : "verify.accept")}</Button></div>
         </div>
@@ -51,7 +54,7 @@ export function VerifyPanel() {
       <Field label={t("verify.clearance")} hint={t("verify.clearanceHint")}>{(id) => <NumberInput id={id} value={limits.clearance} unit="mm" min={0} max={20} step={0.05} onCommit={(clearance) => setLimits({ clearance })} />}</Field>
       <Field label={t("verify.wall")} hint={t("verify.wallHint")}>{(id) => (
         <span className="verify-wall">
-          {limits.wall === null ? <small className="muted">{t("verify.auto")}</small> : <NumberInput aria-label={t("verify.wall")} value={limits.wall} unit="mm" min={0.05} max={50} step={0.1} onCommit={(wall) => setLimits({ wall })} />}
+          {limits.wall === null ? <small className="muted">{t("verify.auto")}</small> : <NumberInput id={`${id}-mm`} aria-label={t("verify.wall")} value={limits.wall} unit="mm" min={0.05} max={50} step={0.1} onCommit={(wall) => setLimits({ wall })} />}
           <Switch id={id} checked={limits.wall !== null} onChange={(on) => setLimits({ wall: on ? 0.8 : null })} />
         </span>
       )}</Field>

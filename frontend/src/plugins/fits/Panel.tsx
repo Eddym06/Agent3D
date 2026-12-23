@@ -13,6 +13,9 @@ const MATERIALS = ["pla", "petg", "abs", "nylon", "tpu"];
 const VERDICT = { tight: ArrowsInLineHorizontal, matches: CheckCircle, loose: ArrowsOutLineHorizontal } as const;
 const mm = (v: number) => num(v, 3);
 
+/** El servidor escribe en español. Si hay texto propio en el idioma elegido, se usa; si no, el suyo. */
+const own = (key: string, text: string, vars?: Record<string, string | number>) => { const s = t(key, vars); return s === key ? text : s; };
+
 function Advice() {
   const { kind, advice } = useFits(), a = advice.find((x) => x.kind === kind);
   if (!a) return null;
@@ -21,7 +24,7 @@ function Advice() {
       <p><b className="mono">{mm(a.clearance)}</b><span>{t("fits.perSide")}{(kind === "press" || kind === "turn") && <small>{t("fits.total", { n: mm(2 * a.clearance) })}</small>}</span>
         <em data-basis={a.basis}>{t(`fits.${a.basis}`)}</em>
         {a.measure && <IconButton icon={ArrowCounterClockwise} label={t("fits.forget")} onClick={() => void run("fits.forget", { measure: a.measure }).then(refresh)} />}</p>
-      <small className="muted">{a.source}{a.url && <> <a href={a.url} target="_blank" rel="noreferrer">{t("fits.source")}<ArrowSquareOut size={12} aria-hidden /></a></>}</small>
+      <small className="muted">{own(`fits.src.${a.basis === "suggested" ? a.kind : a.basis}`, a.source)}{a.url && <> <a href={a.url} target="_blank" rel="noreferrer">{t("fits.source")}<ArrowSquareOut size={12} aria-hidden /></a></>}</small>
     </div>
   );
 }
@@ -39,7 +42,7 @@ function CouponBox({ coupon }: { coupon: Coupon }) {
             onClick={async () => { setBusy(true); await record(coupon, i + 1); setBusy(false); }}><b>{i + 1}</b><small className="mono">{mm(v)}</small></button>
         ))}
       </div>
-      <small className="muted">{printer.trim() ? `${coupon.how_to_test} ${t("fits.dots")}` : t("fits.needPrinter")}</small>
+      <small className="muted">{printer.trim() ? `${own(`fits.test.${coupon.kind}`, coupon.how_to_test)} ${t("fits.dots")}` : t("fits.needPrinter")}</small>
       <Button onClick={() => onlyCoupon(coupon.parts)}>{t("fits.only")}</Button>
     </div>
   );
