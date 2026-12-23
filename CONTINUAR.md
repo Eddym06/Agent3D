@@ -18,7 +18,7 @@ Agent3D: visor, ensamblador y simulador 3D que usan por igual una persona (inter
 |---|---|
 | `main` | Fases 0, 1, 2, 3, 4 y 9; contratos del alcance añadido; versiones a medias |
 | `agente-b` | Fases 5 y 6 terminadas por B (juntas, simulación MuJoCo, importadores URDF/JSON/Fusion, pasos de armado, lista de materiales). **Sin revisar ni integrar.** Informe: `docs/reports/B-1.md` de esa rama |
-| `agente-a` | Corrección de la profundidad de choque, con pruebas. **Sin revisar ni integrar.** De las manos (fase 7) no había código guardado al escribir esto; mira si existe `docs/reports/A-2.md` en esa rama |
+| `agente-a` | Profundidad de choque corregida, con 10 pruebas nuevas. **Sin revisar ni integrar.** De las manos (fase 7) no hay código, solo un diseño en `docs/reports/A-2.md` de esa rama. Tras fusionar, ejecutar `agent3d skill` |
 
 En otra máquina: `git fetch`, y `git worktree add .worktrees/a agente-a` (igual con `b`).
 
