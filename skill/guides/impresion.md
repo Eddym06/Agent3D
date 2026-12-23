@@ -1,17 +1,22 @@
 # Imprimir en 3D
 
-**Cuándo:** preparar piezas para la impresora. Agent3D lamina y entrega el archivo; **no envía nada a ninguna máquina**. Quien pulsa «imprimir» es siempre una persona, delante de su impresora.
+**Cuándo:** preparar piezas para la impresora (banco Producir). Agent3D busca cómo imprimirlas, lamina y entrega el archivo; **no envía nada a ninguna máquina**. Quien pulsa «imprimir» es siempre una persona, delante de su impresora.
 
 ## Pasos
 1. `print_slicer`. Si falta OrcaSlicer, `print_install_slicer` lo descarga: pide permiso. Sin él puedes orientar y revisar, pero no elegir perfil ni laminar.
-2. Pregunta impresora y material si no constan. `print_profiles` da los nombres exactos.
+2. Pregunta impresora y material si no constan. `print_profiles` da los nombres exactos. Se guardan en el proyecto (`print_setup`) y este PC recuerda la última: si sale `printer_remembered`, confírmala.
 3. `print_parts` dice qué va a la cama; `print_include` lo cambia. Lo comprado empieza fuera. Deja fuera también tornillos y piezas de metal.
-4. `print_orient` busca la mejor postura. Si la pieza trabaja a tracción, decide tú: las capas se separan antes que un filamento continuo.
-5. `print_check` con el material real. Trata primero los avisos `high`.
-6. `print_slice`. Da tiempo, gramos, soportes y placas, con qué perfil, y para qué cama (`plate`) y a qué temperatura. Si no indicas `plate` usa la que suele traer esa impresora: confirma con el usuario que es la que tiene puesta.
-7. Entrega el archivo, recomienda mirar la primera capa y, si es un ajuste, imprimir antes una [probeta](ajustes.md).
+4. `print_explore`: lamina varias combinaciones de postura, soportes, capa, paredes y relleno, y devuelve las tres que más valen la pena. Pon en `goal` lo que le importa al usuario y sus topes en `max_hours` y `max_grams`. Si sabes hacia dónde se tira de la pieza dilo en `pull`; si tiene un estudio de resistencia, se usa solo. No pruebes ajustes uno a uno con `print_slice`.
+5. Enseña las tres con su `why`, recomienda una y aplica la que elija con `print_choose`. Trata antes sus avisos `high`. `shape_ideas` son cambios de forma: propónlos, no los des por hechos.
+6. Si quiere revisarlo o imprimir desde su programa, `print_programs` dice cuáles tiene y `print_open` abre uno con todo cargado. Pregunta antes de abrirlo. Allí pulsa él.
+7. Para algo concreto que ya está decidido, `print_slice` a mano, con `print_orient` y `print_check`. Da tiempo, gramos, soportes y placas, con qué perfil, y para qué cama (`plate`) y a qué temperatura. Si no indicas `plate` usa la que suele traer esa impresora: confirma con el usuario que es la que tiene puesta.
+8. Entrega el archivo, recomienda mirar la primera capa y, si es un ajuste, imprimir antes una [probeta](ajustes.md).
 
 ## Errores comunes
+- **Decir que una pieza aguanta** por su `strength`: es un índice de 0 a 100 que solo compara esas opciones entre sí. Para cargas, [esfuerzos](esfuerzos.md).
+- **`within_limits` = false:** ninguna cabe en el tope. Dilo y ofrece la que menos se pasa, menos piezas o un tope mayor.
+- **`options_stale`:** las piezas cambiaron; repite la búsqueda.
+- **`settings_included` = false:** en ese programa solo entran las piezas; allí hay que elegir impresora, filamento y calidad.
 - **Laminar con el perfil de otra impresora** porque se parece.
 - **Laminar para otra cama:** cambia la temperatura y la pieza se despega, o se pega de más. No todos los filamentos sirven en todas (`plate_unsupported`).
 - **`too_big`:** otra orientación, otra impresora o dividir la pieza en el CAD.
@@ -19,4 +24,4 @@
 - **Arrancar, calentar o mover una máquina real**, aunque otra herramienta tuya lo permita, sin que la persona lo confirme en ese momento.
 
 ## Comprobar
-Ningún aviso `high` sin explicar, y tiempo y gramos razonables para el tamaño. Di siempre impresora, perfil, filamento y cama.
+Ningún aviso `high` sin explicar, y tiempo y gramos razonables para el tamaño. Di siempre impresora, perfil, filamento y cama, y qué es estimado.

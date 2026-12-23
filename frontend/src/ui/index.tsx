@@ -94,15 +94,16 @@ export function Field({ label, children, hint, wide }: { label: string; children
 }
 
 /** Campo numérico con unidad. Acepta coma decimal; confirma con Intro o al salir; Escape revierte. Con `null` se ve vacío: aún no se sabe. */
-export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits = 2, ...rest }: {
+export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits = 2, empty, ...rest }: {
   value: number | null; onCommit: (v: number) => void; unit?: string; min?: number; max?: number; step?: number; digits?: number;
-  id?: string; disabled?: boolean; "aria-label"?: string;
+  id?: string; disabled?: boolean; "aria-label"?: string; /** Lo que significa dejarlo vacío. Vaciarlo entrega 0. */ empty?: string;
 }) {
   const show = (v: number | null) => (v === null ? "" : num(v, digits, false));
   const own = useId();
   const [text, setText] = useState<string | null>(null);
+  const blank = empty !== undefined && text?.trim() === "";
   const parsed = text === null ? value ?? NaN : Number(text.replace(",", "."));
-  const bad = !Number.isFinite(parsed) || text?.trim() === "" || (min !== undefined && parsed < min) || (max !== undefined && parsed > max);
+  const bad = !Number.isFinite(parsed) || (text?.trim() === "" && !blank) || (min !== undefined && parsed < min) || (max !== undefined && parsed > max);
   const commit = () => {
     if (text === null) return;
     if (!bad && parsed !== value) onCommit(parsed);
@@ -115,7 +116,7 @@ export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits 
   };
   return (
     <span className="ui-number">
-      <input className="ui-input" inputMode="decimal" style={unit ? { paddingRight: `calc(${unit.length}ch + 16px)` } : undefined} value={text ?? show(value)} placeholder={value === null ? "?" : undefined} aria-invalid={text !== null && bad}
+      <input className="ui-input" inputMode="decimal" style={unit && !(empty && (text ?? show(value)) === "") ? { paddingRight: `calc(${unit.length}ch + 16px)` } : undefined} value={text ?? show(value)} placeholder={empty ?? (value === null ? "?" : undefined)} aria-invalid={text !== null && bad}
         onChange={(e) => setText(e.target.value)} onBlur={commit} onFocus={(e) => e.target.select()}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
@@ -123,7 +124,7 @@ export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits 
           else if (e.key === "ArrowUp") nudge(1, e);
           else if (e.key === "ArrowDown") nudge(-1, e);
         }} {...rest} id={rest.id ?? own} />
-      {unit && <span className="ui-number-unit" aria-hidden>{unit}</span>}
+      {unit && !(empty && (text ?? show(value)) === "") && <span className="ui-number-unit" aria-hidden>{unit}</span>}
     </span>
   );
 }

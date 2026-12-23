@@ -7,7 +7,7 @@
 - **Ver por dentro:** `view_section` con una normal. Apágalo al terminar con `enabled: false`.
 - **Separar las piezas:** `view_set` con `explode` de 0 a 1. No mueve nada de verdad.
 - **Tapar lo que estorba:** `parts_isolate` y luego `parts_show_all`. Queda en el historial.
-- **Cambiar de banco:** `view_set` con `mode`: `assemble`, `motion`, `making`, `steps`, `strength`, `review` o `print`.
+- **Cambiar de banco:** `view_set` con `mode`: `assemble`, `motion`, `making`, `steps`, `strength`, `review` o `produce`.
 - **Presentar el objeto:** `view_set` con `environment` y `finish`.
 
 ## Errores comunes

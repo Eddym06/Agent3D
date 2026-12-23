@@ -14,7 +14,7 @@ No diseña piezas. Recibe lo que hace tu CAD (STEP, y si hay, un JSON con materi
 | **Armar** | Pasos de montaje con manos animadas, lista de materiales y guía de construcción para imprimir |
 | **Resistencia** | Tensiones y deformación de una pieza. Malla con Gmsh; resuelve Agent3D en memoria, o CalculiX si no es lineal |
 | **Revisar** | Riesgos para las personas, piezas que se cruzan, huecos y paredes finas |
-| **Imprimir** | Orientar, revisar, ajustar holguras con probetas y laminar con OrcaSlicer |
+| **Producir** | Preparar los archivos para la máquina. Hoy, impresión 3D: buscar la mejor impresión entre varias laminadas de verdad, ajustar holguras con probetas y abrir el resultado en tu programa |
 
 > Los cálculos y las revisiones son estimaciones: sirven para comparar y decidir qué probar. Agent3D no certifica que nada sea seguro y no envía nada a ninguna máquina.
 
@@ -48,7 +48,7 @@ Agent3D los descarga cuando los pides, comprueba que sean los originales y los g
 | Programa | Para | Cómo |
 |---|---|---|
 | Gmsh 4.15 y CalculiX 2.24 | Resistencia | Botón **Descargar** en el banco Resistencia |
-| OrcaSlicer 2.5.4 | Laminar | Botón **Descargar OrcaSlicer** en Imprimir. Si ya lo tienes, indica su ruta en `AGENT3D_ORCA` |
+| OrcaSlicer 2.5.4 | Laminar | Botón **Descargar OrcaSlicer** en Producir. Si ya lo tienes, indica su ruta en `AGENT3D_ORCA` |
 
 ## Usarlo
 

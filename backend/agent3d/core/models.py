@@ -7,9 +7,9 @@ Cuaterniones en orden [x, y, z, w]. Las poses de las piezas son absolutas (mundo
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 SCHEMA_VERSION = 1
 
@@ -338,7 +338,7 @@ class Selection(Model):
 class Session(Model):
     selection: Selection = Field(default_factory=Selection)
     camera: Camera = Field(default_factory=Camera)
-    mode: str = Field("assemble", description="Banco de trabajo activo")
+    mode: Annotated[str, BeforeValidator(lambda v: "produce" if v == "print" else v)] = Field("assemble", description="Banco de trabajo activo")
     environment: str = "studio"
     finish: Literal["solid", "color"] = "color"
     edges: bool = True

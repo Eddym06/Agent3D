@@ -7,7 +7,7 @@ import json
 import re
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, model_validator
 
 from ...core.bus import CommandSpec, Context, Params, command, registry
 from ...core.errors import A3DError, NotFound
@@ -89,8 +89,8 @@ class Item(Model):
         return self
 
 
-Bench = Literal["assemble", "motion", "steps", "strength", "review", "print"]
-_BENCHES = "Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba"
+Bench = Annotated[Literal["assemble", "motion", "making", "steps", "strength", "review", "produce"], BeforeValidator(lambda v: "produce" if v == "print" else v)]
+_BENCHES = "Bancos donde se ve: assemble, motion, making, steps, strength, review, produce. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba"
 
 
 class Panel(Model):

@@ -1,14 +1,13 @@
 import { ArrowsClockwise, CheckCircle, DownloadSimple, Warning as WarnIcon, WarningOctagon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
-import { CommandError, run, runJob } from "../../core/api";
+import { useEffect, useState } from "react";
+import { run, runJob } from "../../core/api";
 import { num, t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
-import { Button, Dialog, Empty, Field, Slider, Switch } from "../../ui";
-import { checkKey, type Choice, duration, groupWarnings, include, included, isIncluded, type PartCheck, setSetup, sliceNow, usePrint } from "./state";
+import { Button, Empty, Field, NumberInput, Slider, Switch } from "../../ui";
+import { NeedSlicer, PrinterField } from "./Printer";
+import { checkKey, type Choice, duration, groupWarnings, include, included, isIncluded, type PartCheck, quiet, setRecipe, setSetup, sliceNow, usePrint } from "./state";
 import "./print.css";
-
-const quiet = (p: Promise<unknown>) => p.catch((e) => { if (!(e instanceof CommandError)) throw e; });
 
 export function PartsPanel() {
   const all = useStore((s) => s.document?.parts);
@@ -95,47 +94,14 @@ export function CheckPanel() {
   );
 }
 
-interface Slicer { available: boolean; download: { version: string; bytes: number } | null }
 interface Profiles { bed: [number, number, number]; processes: string[]; filaments: string[]; default_process?: string; default_filament?: string[]; plates: string[]; default_plate: string }
 
-export function SlicePanel() {
-  const [slicer, setSlicer] = useState<Slicer | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const refresh = () => run<Slicer>("print.slicer", {}, { quiet: true }).then((s) => s && setSlicer(s));
-  useEffect(() => { void refresh(); }, []);
-  if (!slicer) return <p className="muted">{t("shell.working")}</p>;
-  if (slicer.available) return <SliceForm />;
-  const install = async () => {
-    setAsking(false);
-    setBusy(true);
-    await quiet(runJob("print.install_slicer", {}, { confirmed: true }));
-    setBusy(false);
-    void refresh();
-  };
-  return (
-    <>
-      <Empty title={t("print.noSlicer")}><p>{t("print.noSlicerHint")}</p>
-        <Button icon={DownloadSimple} busy={busy} onClick={() => setAsking(true)}>{t("print.install")}</Button></Empty>
-      <Dialog open={asking} onClose={() => setAsking(false)} title={t("print.installTitle", { v: slicer.download!.version })} actions={<>
-        <Button onClick={() => setAsking(false)}>{t("ui.cancel")}</Button>
-        <Button variant="primary" onClick={() => void install()}>{t("print.download")}</Button>
-      </>}><p className="muted">{t("print.installBody", { mb: Math.round(slicer.download!.bytes / 1048576) })}</p></Dialog>
-    </>
-  );
-}
+export const SlicePanel = () => <NeedSlicer><SliceForm /></NeedSlicer>;
 
 function SliceForm() {
-  const { setup, slice, path } = usePrint();
-  const [search, setSearch] = useState("");
-  const [found, setFound] = useState<{ name: string; vendor: string }[]>([]);
-  const known = useRef(setup.printer);
+  const { setup, slice, path, option } = usePrint(), recipe = useStore((s) => s.document?.ext?.print) as Choice | undefined;
   const [options, setOptions] = useState<Profiles | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => void run<{ printers: typeof found }>("print.profiles", { search }).then((r) => setFound(r?.printers ?? [])), 200);
-    return () => clearTimeout(id);
-  }, [search]);
   useEffect(() => {
     if (!setup.printer) return;
     void run<Profiles>("print.profiles", { printer: setup.printer }).then((r) => {
@@ -143,34 +109,32 @@ function SliceForm() {
       setOptions(r);
       usePrint.setState({ bed: r.bed });
       const now = usePrint.getState().setup;
-      setSetup({ process: r.processes.includes(now.process) ? now.process : r.default_process ?? "", filament: r.filaments.includes(now.filament) ? now.filament : r.default_filament?.[0] ?? "", bed: known.current === setup.printer && r.plates.includes(now.bed) ? now.bed : r.default_plate });
-      known.current = setup.printer;
+      setSetup({ process: r.processes.includes(now.process) ? now.process : r.default_process ?? "", filament: r.filaments.includes(now.filament) ? now.filament : r.default_filament?.[0] ?? "", bed: r.plates.includes(now.bed) ? now.bed : r.default_plate });
     });
   }, [setup.printer]);
   const select = (key: "process" | "filament" | "bed", label: string, list: string[], name = (x: string) => x) => (
     <Field label={label} wide>{(id) => (
-      <select id={id} className="ui-input" value={setup[key]} onChange={(e) => setSetup({ [key]: e.target.value })}>
+      <select id={id} className="ui-input" value={setup[key]} onChange={(e) => void setRecipe({ [key === "bed" ? "plate" : key]: e.target.value })}>
         {list.map((x) => <option key={x} value={x}>{name(x)}</option>)}
       </select>
     )}</Field>
   );
+  const layer = recipe?.recipe?.layer_height;
   return (
     <>
-      <Field label={t("print.printer")} wide>{(id) => (
-        <><input id={id} className="ui-input" list="print-printers" placeholder={t("print.search")} defaultValue={setup.printer}
-          onChange={(e) => { setSearch(e.target.value); if (found.some((p) => p.name === e.target.value)) setSetup({ printer: e.target.value }); }} />
-          <datalist id="print-printers">{found.map((p) => <option key={p.name} value={p.name} />)}</datalist></>
-      )}</Field>
+      <PrinterField />
       {setup.printer && options && <>
         {select("process", t("print.quality"), options.processes)}
+        {layer && <p className="muted">{t("print.layerSet", { mm: num(layer, 2) })}</p>}
         {select("filament", t("print.filament"), options.filaments)}
         {select("bed", t("print.bed"), options.plates, (x) => t(`print.bed.${x.split(" ")[0]!.toLowerCase()}`))}
-        <Field label={t("print.supports")}>{(id) => <Switch id={id} checked={setup.supports} onChange={(supports) => setSetup({ supports })} />}</Field>
-        <Field label={t("print.infill")}>{() => <Slider label={t("print.infill")} min={0} max={100} step={5} value={setup.infill} format={(v) => `${v} %`} onCommit={(infill) => setSetup({ infill })} />}</Field>
+        <Field label={t("print.supports")}>{(id) => <Switch id={id} checked={setup.supports} onChange={(supports) => void setRecipe({ supports })} />}</Field>
+        <Field label={t("print.walls")}>{(id) => <NumberInput id={id} value={setup.walls} min={1} max={20} digits={0} onCommit={(walls) => void setRecipe({ walls })} />}</Field>
+        <Field label={t("print.infill")}>{() => <Slider label={t("print.infill")} min={0} max={100} step={5} value={setup.infill} format={(v) => `${v} %`} onCommit={(infill) => void setRecipe({ infill })} />}</Field>
       </>}
-      <Button variant="primary" busy={busy} disabled={!setup.printer || !options || !included().length}
+      <Button busy={busy} disabled={!setup.printer || !options || !included().length}
         onClick={async () => { setBusy(true); await quiet(sliceNow()); setBusy(false); }}>{t("print.go")}</Button>
-      {slice && path && <>
+      {slice && path && !option && <>
         <dl className="print-result">
           {slice.time_s && <div><dt>{t("print.time")}</dt><dd>{duration(slice.time_s)}</dd></div>}
           <div><dt>{t("print.mass")}</dt><dd>{slice.filament_g ? `${num(slice.filament_g, 1)} g · ` : ""}{num(slice.filament_m, 1)} m</dd></div>

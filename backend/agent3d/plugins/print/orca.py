@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import zipfile
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -50,7 +51,7 @@ def find(home: Path) -> Path | None:
 
 def missing() -> A3DError:
     return A3DError("slicer_missing", "OrcaSlicer no está instalado.", status=409,
-                    hint="Instálalo desde el banco Imprimir (print.install_slicer), con permiso del usuario, o indica su ruta en AGENT3D_ORCA.")
+                    hint="Instálalo desde el banco Producir (print.install_slicer), con permiso del usuario, o indica su ruta en AGENT3D_ORCA.")
 
 
 def install(home: Path, job: JobContext) -> Path:
@@ -201,7 +202,8 @@ def compatible(exe: str, kind: str, machine: str) -> list[str]:
     return sorted(out)
 
 
-def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str, Any]], plate: str, job: JobContext) -> tuple[list[str], Path]:
+def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str, Any]], plate: str, job: JobContext,
+           progress: Callable[[float, str], None]) -> tuple[list[str], Path]:
     """Lamina y devuelve (gcode de cada placa, archivo .gcode.3mf)."""
     files = {}
     for kind, data in profiles.items():
@@ -214,7 +216,7 @@ def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str
 
     def on_line(line: str) -> None:
         if m := re.search(r"(\d{1,3})\s*%|percent[\"=: ]+(\d{1,3})", line):
-            job.progress(0.15 + 0.6 * min(int(m.group(1) or m.group(2)), 100) / 100, "Laminando")
+            progress(0.15 + 0.6 * min(int(m.group(1) or m.group(2)), 100) / 100, "Laminando")
 
     code, log = job.run_process(args, cwd=work, on_line=on_line, timeout=1800)
     if out.is_file():

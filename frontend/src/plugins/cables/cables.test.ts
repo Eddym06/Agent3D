@@ -43,7 +43,7 @@ it("aparece en su paso y, si no tiene, cuando están sus piezas", () => {
   expect([0, 1, 2].map((index) => shownShare(own, doc, "steps", { index, phase: 0.4 }))).toEqual([0, 0, 0.4]);
   expect([0, 1].map((index) => shownShare(free, doc, "steps", { index, phase: 0 }))).toEqual([0, 1]);
   expect(shownShare(own, doc, "assemble", null)).toBe(1);
-  expect(shownShare(own, doc, "print", null)).toBe(0);
+  expect(shownShare(own, doc, "produce", null)).toBe(0);
 });
 
 it("todos los textos están en los dos idiomas", () => {

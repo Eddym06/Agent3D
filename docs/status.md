@@ -25,8 +25,11 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Resistencia:** de 48 a 10 s en la misma pieza, y 3 s si solo cambia la carga, con el mismo resultado que CalculiX.
 - **Fabricación:** banco nuevo con la fabricación animada de cada pieza. Probado con la prensa y una chapa, en claro y oscuro, a 122–165 fps.
 - **Demo:** banco nuevo con el conjunto funcionando en un taller, con física, botones y cifras en vivo. Sin terminar: al llevar un objeto con la mano contra otro, puede hundirse en él (medido, hasta 26 mm), porque la mano lo mueve demasiado rápido. Los movimientos de las manos los hará el dueño del proyecto.
+- **Producir:** el banco Imprimir pasa a llamarse así y busca la mejor impresión. Con una Bambu A1 de 0,4: una pieza, de 4 a 7 s; tres, menos de 16 s; la prensa entera (14 piezas), 34 s. Aplicar, deshacer, ver las capas y llegar desde Fabricación, probado en Chrome en claro y oscuro. El archivo copiado como `.3mf` se volvió a abrir y laminar con OrcaSlicer por línea de comandos.
 
 ## Sin comprobar
+- Abrir el archivo en la ventana de OrcaSlicer, y en Bambu Studio, PrusaSlicer, Cura y los demás, que no están en este PC: se buscan en sus carpetas conocidas.
+- El índice de resistencia de `print.explore` contra piezas rotas de verdad. El 55 % entre capas es un supuesto.
 - Revisar un STEP salido de un programa de CAD real: las pruebas usan archivos generados aquí.
 - Imprimir de verdad: ni una pieza ni una probeta.
 - Qué rompió el contexto gráfico del servidor en la validación. No se consiguió repetir; ahora, si pasa, las imágenes se dibujan en un proceso aparte.
@@ -48,7 +51,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 Motivo escrito en cada versión. Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.
 
 ## Plan acordado (23-12-2026)
-Por orden: Producir con impresión 3D · retoques de STEP y STL · temperatura · CNC y torno con simulador del archivo final · aerodinámica. En paralelo, Duet con la electrónica (`docs/duet.md`) y el compañero con la PCB.
+Por orden: ~~Producir con impresión 3D~~ (hecho) · retoques de STEP y STL · temperatura · CNC y torno con simulador del archivo final · aerodinámica. En paralelo, Duet con la electrónica (`docs/duet.md`) y el compañero con la PCB.
 
 ### Mejora futura, cuando acabe todo lo anterior: manos por cámara
 1. **Prueba corta:** la mano de la persona mueve la mano 3D en directo (candidato: MediaPipe, 21 puntos por mano, en el navegador). Medir retraso y calidad antes de seguir. Comprobar licencia.

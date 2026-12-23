@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 187 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 193 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -433,7 +433,7 @@ Selecciona piezas o caras. Sin argumentos, limpia la selección.
 
 Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados.
 
-- `mode` (texto): Banco: assemble, motion, making, steps, strength, review o print
+- `mode` (texto): Banco: assemble, motion, making, steps, strength, review o produce (preparar los archivos para la máquina)
 - `camera` (objeto)
   - `position` (3 × número)
   - `target` (3 × número)
@@ -2187,6 +2187,36 @@ Busca problemas antes de laminar, sin necesidad de OrcaSlicer: voladizos, parede
 `print_check({})`  
 `print_check({"parts": ["p_1a2b3c4d"], "material": "abs"})`  
 
+### print_choose
+*Usar esta opción* · modifica el proyecto; se deshace con project_undo
+
+Aplica una opción de print_explore: guarda su postura y sus ajustes en el proyecto. Se deshace. Su archivo ya está laminado: ábrelo con print_open.
+
+- `option` (texto): `id` de la opción; vacío = la recomendada
+
+`print_choose({})`  
+`print_choose({"option": "9f8e7d6c5b"})`  
+
+### print_explore
+*Buscar la mejor impresión* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Encuentra cómo imprimir: lamina de verdad varias combinaciones de postura, soportes, altura de capa, paredes y relleno, y devuelve las tres mejores, distintas entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos. `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`. `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que constan de un material que no se imprime: pregunta antes de darlas por impresas. `shape_ideas` son cambios de forma para proponer: aquí no se toca la pieza. No cambia el proyecto: aplica una con print_choose. No imprime nada.
+
+- `goal` (`balanced` / `fast` / `light` / `strong` / `fine`; por defecto `"balanced"`): Qué pesa más al recomendar: balanced, fast = tiempo, light = material, strong = resistencia, fine = acabado
+- `parts` (lista de texto): Vacío = las elegidas en print_include
+- `max_hours` (número; de 0 a 1000): Tope de tiempo, si el usuario puso uno
+- `max_grams` (número; de 0 a 100000.0): Tope de material
+- `pull` (objeto): Hacia dónde se tira de cada pieza al usarla, en ejes del mundo y con el conjunto como está: {pieza: [x, y, z]}. Vacío = se saca de su estudio de resistencia o de su forma
+- `keep_orientation` (sí/no; por defecto `false`): No probar otras posturas
+- `supports` (sí/no): false = ninguna opción lleva soportes. Vacío = solo donde hacen falta
+- `printer` (texto): Nombre exacto de print_profiles. Vacío = la del proyecto o la última usada en este PC
+- `filament` (texto): Filamento; vacío = el predeterminado de la impresora
+- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso
+- `tries` (entero; de 3 a 24; por defecto `10`): Cuántas combinaciones se laminan
+
+`print_explore({"printer": "Bambu Lab A1 0.4 nozzle"})`  
+`print_explore({"goal": "strong", "max_hours": 3, "pull": {"p_1a2b3c4d": [0, 0, 1]}})`  
+
 ### print_include
 *Elegir qué se imprime* · modifica el proyecto; se deshace con project_undo
 
@@ -2212,6 +2242,22 @@ Coloca las piezas en filas sobre la cama, centrada en el origen. Es una vista pr
 
 - `parts` (lista de texto): Vacío = las elegidas en print_include
 - `bed` (3 × número; por defecto `[256, 256, 256]`): Volumen de impresión en mm
+
+
+### print_open
+*Abrir en otro programa* · acción sobre archivos o el historial; **pide permiso antes**: Abre un programa de impresión en el PC del usuario, con las piezas y los ajustes ya cargados. No imprime.
+
+Abre el programa de impresión del usuario con el proyecto cargado, para que lo revise, cambie lo que quiera e imprima él. No envía nada a la impresora ni la arranca. Pregunta siempre antes. `settings_included` = false: allí tendrá que elegir impresora, filamento y calidad.
+
+- `program`* (texto): `id` de print_programs, por ejemplo bambu u orca
+- `slice` (texto): `id` de un laminado o de una opción; vacío = la opción aplicada con print_choose
+
+`print_open({"program": "bambu"})`  
+
+### print_options
+*Opciones de impresión encontradas* · consulta
+
+Las tres opciones de la última búsqueda (print_explore), con todo su detalle. `stale` = las piezas cambiaron después. `chosen` = la que está aplicada. `last` = impresora, filamento y cama que se usaron la última vez en este PC.
 
 
 ### print_orient
@@ -2244,22 +2290,51 @@ Lista impresoras o, para una impresora, sus calidades (process) y filamentos com
 `print_profiles({"search": "ender 3"})`  
 `print_profiles({"printer": "Bambu Lab A1 0.4 nozzle"})`  
 
-### print_slice
-*Laminar* · consulta; cálculo largo (trabajo)
+### print_programs
+*Programas de impresión instalados* · consulta
 
-Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impresora, con el detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. `plate` es la cama para la que se laminó y `bed_temperature` sus °C: tiene que ser la que hay puesta. No envía nada a la impresora.
+Programas de impresión 3D que hay en este PC y se pueden abrir con print_open. `keeps_settings` = entran también los ajustes; si no, solo las piezas ya colocadas y hay que elegir allí impresora y calidad. `ours` = es la copia de OrcaSlicer que descargó Agent3D.
 
-- `printer`* (texto): Nombre exacto de print_profiles
+
+### print_setup
+*Ajustar la impresión* · modifica el proyecto; se deshace con project_undo
+
+Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes y borde. Solo cambia lo que envíes y es lo mismo que ve la persona. print_slice y print_explore lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa.
+
+- `printer` (texto): Nombre exacto de print_profiles. Vacío = la del proyecto o la última usada en este PC
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
 - `filament` (texto): Filamento; vacío = el predeterminado de la impresora
 - `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso
-- `parts` (lista de texto): Vacío = las elegidas en print_include
 - `supports` (sí/no): Vacío = lo que diga el perfil
+- `support_style` (`tree` / `normal`): tree = de árbol, normal = rectos. Vacío = lo que diga el perfil
 - `infill` (entero; de 0 a 100): Relleno en %
 - `layer_height` (número; de 0.04 a 0.8): mm
 - `walls` (entero; de 1 a 20)
 - `brim` (sí/no)
+- `reset` (sí/no; por defecto `false`): Olvida antes los ajustes guardados, salvo impresora, filamento y cama
 
+`print_setup({"printer": "Bambu Lab A1 0.4 nozzle"})`  
+`print_setup({"infill": 25, "walls": 4})`  
+`print_setup({"reset": true})`  
+
+### print_slice
+*Laminar* · consulta; cálculo largo (trabajo)
+
+Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_setup o print_choose) y, si no hay, del perfil. Devuelve tiempo, gramos y el archivo listo para la impresora, con el detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. `plate` es la cama para la que se laminó y `bed_temperature` sus °C: tiene que ser la que hay puesta. Si `printer_remembered` es true, nadie dijo la impresora en este proyecto y se usó la última de este PC: confírmala. No envía nada a la impresora.
+
+- `printer` (texto): Nombre exacto de print_profiles. Vacío = la del proyecto o la última usada en este PC
+- `process` (texto): Calidad; vacío = la predeterminada de la impresora
+- `filament` (texto): Filamento; vacío = el predeterminado de la impresora
+- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso
+- `supports` (sí/no): Vacío = lo que diga el perfil
+- `support_style` (`tree` / `normal`): tree = de árbol, normal = rectos. Vacío = lo que diga el perfil
+- `infill` (entero; de 0 a 100): Relleno en %
+- `layer_height` (número; de 0.04 a 0.8): mm
+- `walls` (entero; de 1 a 20)
+- `brim` (sí/no)
+- `parts` (lista de texto): Vacío = las elegidas en print_include
+
+`print_slice({})`  
 `print_slice({"printer": "Bambu Lab A1 0.4 nozzle", "supports": true, "infill": 20})`  
 
 ### print_slicer
@@ -2344,7 +2419,7 @@ Crea un panel a medida para el usuario: deslizadores, números, interruptores, l
 
 - `title`* (texto)
 - `note` (texto; por defecto `""`): Para qué sirve, en una frase
-- `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
+- `benches` (lista de `assemble` / `motion` / `making` / `steps` / `strength` / `review` / `produce`): Bancos donde se ve: assemble, motion, making, steps, strength, review, produce. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
 - `items`* (lista de objeto)
   - `kind`* (`slider` / `number` / `switch` / `choice` / `button` / `reading` / `text`)
   - `label` (texto)
@@ -2409,7 +2484,7 @@ Cambia el título, la nota, dónde se ve o los elementos de un panel. Solo toca 
 - `panel`* (texto): Id del panel, por ejemplo panel_1a2b3c4d
 - `title` (texto)
 - `note` (texto)
-- `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
+- `benches` (lista de `assemble` / `motion` / `making` / `steps` / `strength` / `review` / `produce`): Bancos donde se ve: assemble, motion, making, steps, strength, review, produce. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
 - `items` (lista de objeto): Sustituye todos los elementos
   - `kind`* (`slider` / `number` / `switch` / `choice` / `button` / `reading` / `text`)
   - `label` (texto)

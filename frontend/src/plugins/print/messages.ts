@@ -2,7 +2,7 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
-    "print.mode": "Imprimir", "print.parts": "Piezas en la cama", "print.check": "Antes de imprimir", "print.slice": "Laminado", "print.layers": "Capas",
+    "print.mode": "Producir", "print.parts": "Piezas en la cama", "print.check": "Antes de imprimir", "print.slice": "Ajustes a mano", "print.layers": "Capas",
     "print.include": "Imprimir {what}", "print.all": "Todas", "print.noneOf": "Ninguna", "print.chosen": "{n} de {all}", "print.bought": "Comprada", "print.orient": "Orientar automáticamente", "print.face": "Apoyar en la cara elegida",
     "print.faceHint": "Selecciona una cara plana de la pieza para apoyarla en la cama.", "print.none": "Ninguna pieza elegida",
     "print.noFit": "No caben todas a la vez en la cama. OrcaSlicer puede usar varias, o imprímelas por tandas.",
@@ -19,9 +19,17 @@ export const messages: Record<Locale, Messages> = {
     "print.plates": "Placas", "print.plate": "Placa {i}", "print.close": "Volver a las piezas", "print.layer": "Capa {i} de {n}", "print.only": "Solo esta capa", "print.play": "Reproducir capas", "print.pause": "Pausar",
     "print.t.other": "Otros", "print.t.outer_wall": "Pared exterior", "print.t.inner_wall": "Pared interior", "print.t.overhang": "Voladizo", "print.t.infill": "Relleno",
     "print.t.solid_infill": "Relleno sólido", "print.t.top": "Superficie superior", "print.t.bottom": "Base", "print.t.bridge": "Puente", "print.t.support": "Soporte", "print.t.skirt": "Borde y purga",
+    "print.best": "Mejor impresión", "print.goal": "Prioridad", "print.goal.balanced": "Equilibrio", "print.goal.fast": "Rapidez", "print.goal.light": "Poco material", "print.goal.strong": "Resistencia", "print.goal.fine": "Acabado",
+    "print.maxHours": "Tiempo máximo", "print.noLimit": "Sin tope", "print.find": "Buscar la mejor", "print.findAgain": "Buscar otra vez", "print.findHint": "Lamina unas diez combinaciones de postura, soportes, capa, paredes y relleno, y te enseña las tres que más valen la pena.",
+    "print.optionsStale": "Las piezas cambiaron. Busca otra vez.", "print.overAll": "Ninguna cumple el tiempo máximo. Estas son las que menos se pasan.", "print.otherMaterial": "{n} no constan de plástico, como «{what}». Comprueba que las quieres impresas.",
+    "print.kind.balanced": "Equilibrada", "print.kind.fast": "Más rápida", "print.kind.light": "Menos material", "print.kind.strong": "Más resistente", "print.kind.fine": "Mejor acabado", "print.kind.other": "Punto medio",
+    "print.strength": "Resistencia {n}", "print.strengthShort": "Resist.", "print.with": "Capa {layer} mm · {walls} paredes · relleno {infill} %", "print.withSupports": "{g} g de soportes", "print.noSupports": "sin soportes", "print.nPlates": "{n} placas",
+    "print.use": "Usar esta", "print.inUse": "En uso", "print.openIn": "Abrir en…", "print.onlyParts": "{name} (solo las piezas)", "print.estimated": "Estimado.",
+    "print.basis.told": "La resistencia compara estas opciones según la dirección indicada.", "print.basis.study": "La resistencia compara estas opciones según el estudio de la pieza.", "print.basis.shape": "La resistencia compara estas opciones, suponiendo que se dobla a lo largo.", "print.basis.unknown": "La resistencia compara estas opciones por el material que llevan.",
+    "print.ideas": "Para mejorar el diseño", "print.showFaces": "Señalar en la pieza", "print.tested": "Ver las {n} pruebas", "print.layerMm": "Capa", "print.walls": "Paredes", "print.layerSet": "Capa de {mm} mm, de la opción elegida.",
   },
   en: {
-    "print.mode": "Print", "print.parts": "Parts on the bed", "print.check": "Before printing", "print.slice": "Slicing", "print.layers": "Layers",
+    "print.mode": "Produce", "print.parts": "Parts on the bed", "print.check": "Before printing", "print.slice": "Manual settings", "print.layers": "Layers",
     "print.include": "Print {what}", "print.all": "All", "print.noneOf": "None", "print.chosen": "{n} of {all}", "print.bought": "Bought", "print.orient": "Orient automatically", "print.face": "Lay on selected face",
     "print.faceHint": "Select a flat face of the part to lay it on the bed.", "print.none": "No part chosen",
     "print.noFit": "They don't all fit on the bed at once. OrcaSlicer can use several, or print them in batches.",
@@ -38,5 +46,13 @@ export const messages: Record<Locale, Messages> = {
     "print.plates": "Plates", "print.plate": "Plate {i}", "print.close": "Back to the parts", "print.layer": "Layer {i} of {n}", "print.only": "Only this layer", "print.play": "Play layers", "print.pause": "Pause",
     "print.t.other": "Other", "print.t.outer_wall": "Outer wall", "print.t.inner_wall": "Inner wall", "print.t.overhang": "Overhang", "print.t.infill": "Infill",
     "print.t.solid_infill": "Solid infill", "print.t.top": "Top surface", "print.t.bottom": "Bottom", "print.t.bridge": "Bridge", "print.t.support": "Support", "print.t.skirt": "Brim and purge",
+    "print.best": "Best print", "print.goal": "Priority", "print.goal.balanced": "Balance", "print.goal.fast": "Speed", "print.goal.light": "Less material", "print.goal.strong": "Strength", "print.goal.fine": "Finish",
+    "print.maxHours": "Time limit", "print.noLimit": "No limit", "print.find": "Find the best", "print.findAgain": "Search again", "print.findHint": "Slices about ten combinations of orientation, supports, layer, walls and infill, and shows the three most worth it.",
+    "print.optionsStale": "The parts changed. Search again.", "print.overAll": "None meets the time limit. These come closest.", "print.otherMaterial": "{n} aren't plastic, such as “{what}”. Check you want them printed.",
+    "print.kind.balanced": "Balanced", "print.kind.fast": "Fastest", "print.kind.light": "Least material", "print.kind.strong": "Strongest", "print.kind.fine": "Best finish", "print.kind.other": "Middle ground",
+    "print.strength": "Strength {n}", "print.strengthShort": "Str.", "print.with": "{layer} mm layer · {walls} walls · {infill} % infill", "print.withSupports": "{g} g of supports", "print.noSupports": "no supports", "print.nPlates": "{n} plates",
+    "print.use": "Use this one", "print.inUse": "In use", "print.openIn": "Open in…", "print.onlyParts": "{name} (parts only)", "print.estimated": "Estimated.",
+    "print.basis.told": "Strength compares these options along the given direction.", "print.basis.study": "Strength compares these options using the part's study.", "print.basis.shape": "Strength compares these options, assuming it bends lengthwise.", "print.basis.unknown": "Strength compares these options by how much material they carry.",
+    "print.ideas": "To improve the design", "print.showFaces": "Show on the part", "print.tested": "See the {n} trials", "print.layerMm": "Layer", "print.walls": "Walls", "print.layerSet": "{mm} mm layer, from the chosen option.",
   },
 };

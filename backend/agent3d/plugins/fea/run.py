@@ -361,7 +361,7 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         if m.yield_strength and worst.value > 0:
             layers["factor_if_half"] = _sig(0.5 * m.yield_strength / worst.value, 3)
         warnings.append("Pieza impresa: entre capas resiste bastante menos que a lo largo y el cálculo la trata como maciza e igual en todas direcciones. "
-                        + ("Se ha usado la orientación elegida en Imprimir." if chosen else "Como no hay orientación de impresión elegida, se supone que se imprime tal como está colocada."))
+                        + ("Se ha usado la orientación elegida en Producir." if chosen else "Como no hay orientación de impresión elegida, se supone que se imprime tal como está colocada."))
     assumptions += ["Pieza maciza, de material uniforme e igual en todas direcciones.",
                     "Las fijaciones son perfectamente rígidas; la pared o el tornillo reales ceden algo.",
                     "Cargas quietas: no cuenta golpes, vibración ni fatiga por repetición."]
@@ -501,7 +501,8 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
     summary["tools"] = {"gmsh": gmsh.version} | ({"solver": "agent3d"} if passes[-1].solution.own else {"calculix": ccx.version})
     fields = _fields(doc, study, last)
     rid, created = new_id("res"), time.time()
-    head = {"id": rid, "title": p.title or study.name, "created": created, "design": design_key(doc, study), "definition": study.model_dump(), "geometry": geo.id, "summary": summary}
+    head = {"id": rid, "title": p.title or study.name, "created": created, "design": design_key(doc, study), "definition": study.model_dump(), "geometry": geo.id, "summary": summary,
+            "worst": _worst(last)}
     raw = results.encode(head, last.mesh.nodes, last.frame.displacement, fields, last.mesh.tris, last.mesh.tri_face, [f.id for f in geo.faces])
     with ctx.app.bus.lock:
         if ctx.app.project is not project:
@@ -518,6 +519,28 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
     ctx.app.publish_project(ctx.actor)
     ctx.emit("fea.finished", {"result": rid, "study": study.id})
     return {"result": rid, **summary}
+
+
+def _worst(p: Pass) -> list[list[float]]:
+    """Tensión (6 valores, MPa, ejes de la pieza) en los puntos con más tracción, lejos de picos del modelo. La impresión elige con esto la postura."""
+    stress = p.frame.stress[p.clear] if p.clear.any() else p.frame.stress
+    main = np.linalg.eigvalsh(tensors(stress))[:, 2]
+    top = np.argsort(-main)[: max(1, len(main) // 50)]
+    return [[float(f"{v:.4g}") for v in row] for row in stress[top[:: max(1, len(top) // 24)]]]
+
+
+def worst_stress(app: Any, doc: Document, part: str) -> np.ndarray | None:
+    """(n, 3, 3) MPa del último resultado vigente de esa pieza, o None."""
+    every = studies(doc)
+    heads = sorted((h for _, h in _heads(app) if h.get("worst")), key=lambda h: -h["created"])
+    for h in heads:
+        # Ni el material ni la orientación de impresión cambian por dónde trabaja más la pieza; las sujeciones y las cargas, sí.
+        same = {"fixtures", "loads", "gravity"}
+        study = every.get(h["definition"]["id"])
+        if (h["definition"]["part"] == part and part in doc.parts and h["geometry"] == doc.parts[part].geometry
+                and (study is None or study.model_dump(include=same) == Study.model_validate(h["definition"]).model_dump(include=same))):
+            return tensors(np.array(h["worst"], float))
+    return None
 
 
 def _refinement(p: Pass, size: float, k: int) -> list[msh.Refine]:

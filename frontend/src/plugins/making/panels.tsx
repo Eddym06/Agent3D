@@ -78,6 +78,7 @@ export function PiecePanel() {
         </div>
       ))}
       <div className="making-actions">
+        {p.process === "print" && <Button variant="primary" icon={Printer} onClick={() => { drop(); void run("view.set", { mode: "produce" }).then(() => run("view.select", { parts: p.parts })); }}>{t("making.produce")}</Button>}
         {p.proposal && <Button onClick={() => void setProcess(p, p.process)}>{t("making.accept")}</Button>}
         {p.edited && <Button variant="ghost" data-tip={t("making.edited")} onClick={() => void run("making.set_operations", { parts: p.parts, operations: [] })}>{t("making.reset")}</Button>}
       </div>

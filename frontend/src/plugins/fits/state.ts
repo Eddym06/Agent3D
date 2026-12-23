@@ -105,5 +105,5 @@ export async function compare(parts: string[]) {
 let timer = 0;
 export function onFitsEvent(e: Event) {
   if (e.type === "project.opened") set({ coupons: [], checked: null });
-  if ((e.type === "document.patch" || e.type === "project.opened") && useStore.getState().session?.mode === "print") { clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 60); }
+  if ((e.type === "document.patch" || e.type === "project.opened") && useStore.getState().session?.mode === "produce") { clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 60); }
 }

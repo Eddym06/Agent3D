@@ -29,3 +29,32 @@
 .print-legend i { width: 9px; height: 9px; border-radius: 2px; }
 .print-legend span { color: var(--text-muted); }
 a.ui-btn { text-decoration: none; }
+.print-options { display: grid; min-width: 0; margin: 0 -6px; padding: 0; border: 0; }
+.print-options:disabled { opacity: 0.55; }
+.print-option { border-radius: var(--r-md); }
+.print-option + .print-option { margin-top: 2px; }
+.print-option[data-open] { background: var(--surface-2); }
+.print-option label { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 4px 8px; padding: 8px 6px; border-radius: var(--r-md); cursor: pointer; }
+.print-option label:hover { background: var(--surface-2); }
+.print-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.print-option strong { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.print-option strong svg { color: var(--accent); }
+.print-option .mono { font-size: 12px; }
+.print-power { display: grid; grid-column: 2 / -1; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; }
+.print-meter { height: 3px; overflow: hidden; border-radius: 2px; background: var(--surface-3); }
+.print-meter i { display: block; height: 100%; border-radius: 2px; background: var(--text-muted); transform-origin: left; transition: transform var(--t-base, 200ms) ease-out; }
+.print-option[data-open] .print-meter i { background: var(--accent); }
+.print-option small { color: var(--text-muted); font-size: 12px; }
+.print-detail { display: grid; gap: 8px; padding: 0 6px 10px 30px; }
+.print-detail p { text-wrap: pretty; }
+.print-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.print-tip { color: var(--text); text-decoration: underline dotted; text-underline-offset: 3px; }
+.print-ideas h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.print-ideas ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.print-ideas li { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 6px; }
+.print-ideas b { font-weight: 500; }
+.print-tested summary { color: var(--text-muted); cursor: pointer; }
+.print-tested table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 12px; }
+.print-tested th { color: var(--text-muted); font-weight: 500; }
+.print-tested th, .print-tested td { padding: 3px 2px; text-align: right; white-space: nowrap; }
+.print-tested td { border-top: 1px solid var(--border); font-family: var(--font-mono); }

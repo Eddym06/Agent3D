@@ -107,7 +107,7 @@ def _mill_ops(r: Reading, *, side_only: bool = False) -> list[dict[str, Any]]:
 
 def _operations(process: str, r: Reading, part: Part, stock: dict[str, Any]) -> list[dict[str, Any]]:
     if process == "print":
-        return [{"op": "print", "from": "+z", "title": "Imprimir por capas", "tool": "Impresora 3D de filamento", "note": "Orienta la pieza en el banco Imprimir: ahí se ven voladizos, soportes, tiempo y material."}]
+        return [{"op": "print", "from": "+z", "title": "Imprimir por capas", "tool": "Impresora 3D de filamento", "note": "Orienta la pieza en el banco Producir: ahí se ven voladizos, soportes, tiempo y material."}]
     if process == "laser":
         return [{"op": "laser", "from": "+z", "title": "Cortar el contorno", "tool": "Láser o chorro de agua", "note": f"De plancha de {mm(stock['size'][2])} mm. Primero los huecos y al final el contorno."},
                 {"op": "hand", "from": "+z", "title": "Quitar la rebaba", "tool": "Lima fina", "note": "Repasa los cantos: el corte los deja afilados."}]
