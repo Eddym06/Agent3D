@@ -13,6 +13,7 @@
 .measure-out { display: grid; gap: 8px; transition: opacity var(--dur-tap); }
 .measure-out[data-busy] { opacity: 0.6; }
 .measure-out output { font: 500 24px/1.15 var(--font-mono); letter-spacing: -0.03em; }
+.measure-out output small { display: block; margin-bottom: 1px; color: var(--text-muted); font: 400 12px/1.35 var(--font-sans); letter-spacing: 0; }
 .measure-out dl { display: grid; gap: 2px; margin: 0; }
 .measure-out dl div { display: flex; justify-content: space-between; gap: 12px; }
 .measure-out dt { color: var(--text-muted); }

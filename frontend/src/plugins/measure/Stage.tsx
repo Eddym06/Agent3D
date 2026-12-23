@@ -66,7 +66,7 @@ function Card() {
       {error && <p className="measure-error" role="alert">{error}</p>}
       {reading && (
         <div className="measure-out" aria-live="polite" data-busy={busy || undefined}>
-          {reading.value !== null && <output>{format(reading)}</output>}
+          {reading.value !== null && <output>{picks.length === 1 && <small>{t(`measure.is.${reading.kind}`)}</small>}{format(reading)}</output>}
           {extra.length > 0 && <dl>{extra.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="mono">{v}</dd></div>)}</dl>}
           {reading.note && <p className="muted">{reading.note}</p>}
           <Button icon={FloppyDisk} variant="primary" onClick={() => void save()}>{t("measure.save")}</Button>
