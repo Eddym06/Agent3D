@@ -34,7 +34,7 @@ def test_bracket_from_solve_to_file(rt, run, bracket, job, tmp_path):
     listed = run("fea.list_results")
     assert [x["result"] for x in listed] == [r["result"]] and not listed[0]["stale"]
     # Moverla en el ensamble no cambia nada; cambiar el material o la carga, sí.
-    run("parts.move", parts=["p_pieza"], translation=[10, 0, 0])
+    run("parts.move", parts=["p_pieza"], translate=[10, 0, 0])
     assert not run("fea.get_result")["stale"]
     run("parts.set_material", parts=["p_pieza"], material="petg")
     old = run("fea.get_result")

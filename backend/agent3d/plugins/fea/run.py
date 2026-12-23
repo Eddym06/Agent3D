@@ -146,12 +146,11 @@ def check_held(mesh: msh.TetMesh, constraints: dict[int, np.ndarray], doc: Docum
     free = vt[s < 0.006 * max(s[0], 1e-9)]
     if not len(free):
         return
-    ways = set()
-    slides = free[np.linalg.norm(free[:, 3:], axis=1) < 0.05]
-    for v in slides:
-        ways.add(f"avanzar en {tilt(to_world(part, v[:3]))}")
-    for v in free[np.linalg.norm(free[:, 3:], axis=1) >= 0.05]:
-        ways.add(f"girar alrededor de {tilt(to_world(part, v[3:]))}")
+    # Se separan los giros de los avances puros: la base que da la descomposición los trae mezclados.
+    u, turn, _ = np.linalg.svd(free[:, 3:], full_matrices=True)
+    turn = np.concatenate([turn, np.zeros(max(0, len(free) - len(turn)))])[: len(free)]
+    mixed = u.T @ free
+    ways = {f"girar alrededor de {tilt(to_world(part, v[3:]))}" if t > 0.05 else f"avanzar en {tilt(to_world(part, v[:3]))}" for v, t in zip(mixed, turn, strict=True)}
     raise A3DError("not_held", f"La pieza no está bien sujeta: todavía puede {', '.join(sorted(ways))}.",
                    hint="Añade otra fijación o usa una de tipo fijo (fixed).", details={"free_motions": len(free)})
 
