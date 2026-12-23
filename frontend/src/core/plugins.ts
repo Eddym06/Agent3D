@@ -52,6 +52,10 @@ export interface Plugin {
   panels?: () => Panel[];
   tools?: () => Tool[];
   actions?: () => Action[];
+  /** Capa que cubre toda la aplicación y existe aunque no haya proyecto; ella decide cuándo se ve. */
+  over?: ComponentType;
+  /** Botón en la barra superior. */
+  top?: ComponentType;
   /** Solo lo define el plugin viewer. */
   viewport?: ComponentType;
   onEvent?: (e: Event) => void;
@@ -60,8 +64,8 @@ export interface Plugin {
 
 export const definePlugin = (p: Plugin) => p;
 
-export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; files: FileHandler[]; viewport?: ComponentType }
-export const registry: Registry = { modes: [], panels: [], tools: [], actions: [], files: [] };
+export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; files: FileHandler[]; over: ComponentType[]; top: ComponentType[]; viewport?: ComponentType }
+export const registry: Registry = { modes: [], panels: [], tools: [], actions: [], files: [], over: [], top: [] };
 
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
 
@@ -74,6 +78,8 @@ export function loadPlugins(plugins: Plugin[]) {
       registry.tools.push(...(p.tools?.() ?? []));
       registry.actions.push(...(p.actions?.() ?? []));
       registry.files.push(...(p.files?.() ?? []));
+      if (p.over) registry.over.push(p.over);
+      if (p.top) registry.top.push(p.top);
       if (p.viewport) registry.viewport = p.viewport;
       if (p.onEvent) onEvent(p.onEvent);
       if (p.onScene) withScene(p.onScene);

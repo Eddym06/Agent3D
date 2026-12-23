@@ -107,11 +107,10 @@ export class Stage3D {
   home() { this.orbit.set(620, 1.0, 0); this.stale = true; }
 
   private useTool(id: string, size: string | null) {
-    const key = `${id}|${size}`;
+    const spec = toolOf(id), key = `${id}|${size}|${spec ? 1 : 0}`;
     if (key === this.toolKey) return this.tool;
     this.toolKey = key;
     if (this.tool) { this.scene.remove(this.tool.group); this.tool.dispose(); }
-    const spec = toolOf(id);
     this.tool = spec ? buildTool(spec, size) : null;
     if (this.tool) this.scene.add(this.tool.group);
     return this.tool;
