@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import re
 from typing import Any, Literal
 
@@ -18,13 +19,18 @@ _COPY = re.compile(r"\s*[\(\[#]?\d+[\)\]]?$")
 
 
 def stem(names: list[str]) -> str:
-    """Nombre común de piezas iguales: «Tornillo M6×44 (1)» y «(2)» dan «Tornillo M6×44»."""
+    """Nombre común de piezas iguales: «Tornillo M6×44 (1)» y «(2)» dan «Tornillo M6×44»; «Pomo derecho» e «izquierdo», «Pomo»."""
     if len(names) == 1:
         return names[0]
     cut = {re.sub(r"\s*\(\d+\)$", "", n) for n in names}
     if len(cut) > 1:
         cut = {_COPY.sub("", n).strip() for n in names}
-    return cut.pop() if len(cut) == 1 and "" not in cut else names[0]
+    if len(cut) == 1 and "" not in cut:
+        return cut.pop()
+    words = os.path.commonprefix([n.split() for n in names])
+    while words and len(words[-1]) < 4 and words[-1].isalpha():  # No acabar en «de», «del», «la».
+        words.pop()
+    return " ".join(words) or names[0]
 
 
 def rows(ctx: Context, only: set[str] | None = None) -> list[dict[str, Any]]:

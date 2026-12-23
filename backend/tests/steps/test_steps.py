@@ -10,7 +10,7 @@ from build123d import Box, Cylinder, Pos
 
 from agent3d.core.models import Part, Pose
 from agent3d.core.runtime import REPO
-from agent3d.plugins.steps.bom import safe
+from agent3d.plugins.steps.bom import safe, stem
 from agent3d.plugins.steps.trajectory import pose_at
 
 PARITY = REPO / "frontend" / "src" / "plugins" / "steps" / "parity.json"
@@ -167,6 +167,11 @@ def test_bom_groups_and_csv_is_safe(rt, run, add):
 def test_formula_cells_are_neutralised(text):
     assert safe(text).startswith("'")
     assert safe("Tornillo M6-20") == "Tornillo M6-20"
+
+
+def test_common_name_of_equal_parts():
+    assert stem(["Pomo derecho", "Pomo izquierdo"]) == "Pomo" and stem(["Placa de agarre fija", "Placa de agarre móvil"]) == "Placa de agarre"
+    assert stem(["Tornillo M6 (1)", "Tornillo M6 (2)"]) == "Tornillo M6" and stem(["Tapa", "Aro"]) == "Tapa"
 
 
 def test_screw_motion(rt, prensa):
