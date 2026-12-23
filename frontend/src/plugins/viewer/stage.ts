@@ -827,7 +827,11 @@ export class Stage implements SceneApi {
       this.uniforms.uHatch.value = 9;
       aspect.value = width / height;
       this.plane.follow(new Vector3(...(camera ?? this.rig.get()).target), cam.position.distanceTo(new Vector3(...(camera ?? this.rig.get()).target)));
+      // Sin capas tampoco debe quedar la sombra de lo que hay en ellas.
+      const redo = !layers && this.layers.visible;
+      if (redo) { this.layers.visible = false; this.stale.shadows = true; }
       this.draw(cam, { layers, background: !transparent });
+      if (redo) { this.layers.visible = true; this.stale.shadows = true; }
       canvas.getContext("2d")!.drawImage(this.renderer.domElement, 0, 0);
     } finally {
       this.renderer.setPixelRatio(ratio);
