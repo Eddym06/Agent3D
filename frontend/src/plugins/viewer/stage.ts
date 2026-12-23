@@ -7,7 +7,7 @@ import type { Camera, Part, Pose, Selection, Session } from "../../core/contract
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
 import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { Doc } from "../../core/store";
-import { blendCamera, CameraRig, fitDistance, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
+import { blendCamera, CameraRig, fitBox, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
 import { buildReflections, environment } from "./environments";
 import { explodeOffsets, type Offset, stagger } from "./explode";
 import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
@@ -123,7 +123,10 @@ export class Stage implements SceneApi {
     const rig = this.rig;
     this.three = { scene: this.scene, get camera() { return rig.active; }, renderer: this.renderer, canvas };
     this.resize = new ResizeObserver(() => this.onResize());
-    this.resize.observe(host);
+    // En píxeles reales: cambiar de monitor o de zoom puede variar solo la densidad, sin tocar el tamaño CSS.
+    try { this.resize.observe(host, { box: "device-pixel-content-box" }); } catch { this.resize.observe(host); }
+    // Una pestaña oculta no recibe avisos de tamaño: se comprueba al volver a ella.
+    document.addEventListener("visibilitychange", this.onResize);
     this.refreshTheme();
     this.onResize();
   }
@@ -133,6 +136,7 @@ export class Stage implements SceneApi {
     cancelAnimationFrame(this.raf);
     this.stopWarm();
     this.resize.disconnect();
+    document.removeEventListener("visibilitychange", this.onResize);
     this.rig.dispose();
     for (const m of this.ready.values()) { m.surface.dispose(); m.edges.dispose(); }
     for (const n of this.nodes.values()) n.material.dispose();
@@ -289,13 +293,16 @@ export class Stage implements SceneApi {
     this.cancel("explode");
     this.exploded = this.look.explode;
     // Las cajas vienen en el documento: se puede encuadrar antes de recibir las mallas.
-    const final = start ?? this.framing(undefined, "iso");
-    if (final) {
-      this.rig.set(final);
-      if (!start) this.onCamera?.(final);
-    }
+    const first = start ?? this.framing(undefined, "iso");
+    if (first) this.rig.set(first);
     await Promise.allSettled(Object.values(doc.parts).map((p) => this.meshes.get(p.geometry)));
     if (this.doc?.id !== doc.id || this.disposed) return;
+    // Al abrir aparecen los paneles y el visor se estrecha: se encuadra otra vez con el tamaño definitivo.
+    const final = start ?? this.framing(undefined, "iso");
+    if (!start && final) {
+      this.rig.set(final);
+      this.onCamera?.(final);
+    }
     this.revealed = true;
     this.stopWarm();
     this.stopWarm = warm([...this.ready.values()].map((m) => m.surface));
@@ -470,13 +477,13 @@ export class Stage implements SceneApi {
     void this.tween("explode", live ? 0 : DUR.explode * Math.max(Math.abs(value - from), 0.35), (k) => apply(from + (value - from) * easeInOutCubic(k)));
   }
 
-  private onResize() {
+  private onResize = () => {
     const { clientWidth: w, clientHeight: h } = this.host;
     if (!w || !h) return;
     this.applySize();
     this.rig.resize(w / h);
     this.render();
-  }
+  };
 
   private applySize() {
     const { clientWidth: w, clientHeight: h } = this.host;
@@ -683,10 +690,10 @@ export class Stage implements SceneApi {
     const box = this.extent(ids, this.look.explode);
     if (box.isEmpty()) return null;
     const now = this.rig.get(), target = box.getCenter(new Vector3());
-    const radius = Math.max(box.getSize(new Vector3()).length() / 2, 0.05);
+    if (box.getSize(new Vector3()).length() < 0.1) box.expandByScalar(0.05);
     const dir = view ? new Vector3(...VIEWS[view]) : new Vector3(...now.position).sub(new Vector3(...now.target));
     const { clientWidth: w, clientHeight: h } = this.host;
-    const distance = fitDistance(radius, now.fov, w && h ? w / h : 1.6, now.projection === "orthographic", ids?.length ? 1.45 : 1.02);
+    const distance = fitBox(box, dir, now.fov, w && h ? w / h : 1.6, now.projection === "orthographic", ids?.length ? [0.62, 0.58] : [0.84, 0.76]);
     return { ...now, position: target.clone().addScaledVector(dir.normalize(), distance).toArray(), target: target.toArray() };
   }
 
