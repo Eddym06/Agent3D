@@ -28,7 +28,7 @@ from ..core.project import new_id
 from ..core.runtime import REPO, Runtime
 
 log = logging.getLogger("agent3d.api")
-UPLOADS = {".step", ".stp", ".a3d", ".json", ".xml", ".urdf", ".csv", ".zip", ".stl", ".3mf", ".gcode"}
+UPLOADS = {".step", ".stp", ".a3d", ".json", ".xml", ".urdf", ".csv", ".zip", ".stl", ".3mf", ".gcode", ".nc", ".cnc", ".ngc", ".tap"}
 MAX_UPLOAD = 600 * 1024 * 1024
 LOCAL = {"127.0.0.1", "localhost", "::1", "testserver"}
 

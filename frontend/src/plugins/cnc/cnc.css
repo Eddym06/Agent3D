@@ -1,0 +1,14 @@
+.cnc-file { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cnc-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cnc-file svg { flex: none; color: var(--text-muted); }
+.cnc-stock { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cnc-stock > span:first-child { grid-column: 1 / -1; }
+.cnc-compare { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.cnc-tools { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cnc-tools li { display: grid; grid-template-columns: 32px 1fr 92px auto; align-items: center; gap: 8px; min-height: 30px; }
+.cnc-tools .mono { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.print-bar.cnc-bar { grid-template-columns: auto minmax(220px, 1fr) auto minmax(340px, 460px) auto; gap: 12px; }
+.cnc-now { display: grid; grid-template-columns: 5ch 1fr auto; align-items: center; gap: 10px; margin: 0; white-space: nowrap; }
+.cnc-now code { overflow: hidden; font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; }
+.cnc-now .mono { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cnc-now .mono:first-child { text-align: right; }

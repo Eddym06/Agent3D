@@ -62,7 +62,7 @@ export async function latheModel(k: Kit, r: number, len: number, support: boolea
   };
 }
 
-const REST = 250, JAW = 17.8;
+export const millUrl = mill, REST = 250, JAW = 17.8;
 
 /** Escala de la fresadora para un bloque: la misma en todas sus operaciones, salvo que uno muy alto no quepa bajo el puente. */
 export function millFit(stock: number[], height: number): number {

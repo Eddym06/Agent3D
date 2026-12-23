@@ -8,7 +8,7 @@ Nadie edita carpetas ajenas. Si necesitas un cambio fuera de lo tuyo, pídelo en
 | `backend/pyproject.toml`, `uv.lock`, `frontend/package.json`, `pnpm-lock.yaml` | Orquestador |
 | `frontend/src/core`, `ui`, `shell`, `main.tsx` | Orquestador |
 | `docs/` (salvo `docs/reports/`), `.github`, `scripts`, `skill`, `CLAUDE.md` | Orquestador |
-| Plugins `project`, `agent`, `print`, `versions`, `panels`, `safety` (backend, frontend y pruebas); `modelos/` | Orquestador |
+| Plugins `project`, `agent`, `print`, `cnc`, `versions`, `panels`, `safety` (backend, frontend y pruebas); `modelos/` | Orquestador |
 | Plugins `importer`, `view`, `assembly`, `hands`, `measure`, `notes`, `scenes` en backend; `viewer`, `tree`, `assembly`, `hands`, `measure`, `notes`, `scenes` en frontend; sus pruebas | A |
 | Plugins `motion`, `steps`, `fea`, `verify`, `checks`, `fits`, `guide`, `making`, `cables` (backend, frontend y pruebas); `backend/agent3d/core/materials.py` | B |
 | Plugins `electronics` y `firmware` (backend, frontend y pruebas); `examples/electronica-*`; `modelos/componentes/`; `skill/guides/electronica.md`, `firmware.md`, `soldadura.md`; `docs/reports/E-*.md` | Duet, según `docs/duet.md` |

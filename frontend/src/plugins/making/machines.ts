@@ -50,7 +50,7 @@ function table(x: number, y: number, z: number, slots: number): BufferGeometry {
 }
 
 /** Hélice de una broca o una fresa: sección con canales, girada a lo largo. Radio 1, de z = 0 (punta) a z = h. */
-function fluted(h: number, flutes: number, turns: number, core: number, point: number): BufferGeometry {
+export function fluted(h: number, flutes: number, turns: number, core: number, point: number): BufferGeometry {
   const around = flutes * 14, up = 40, pos: number[] = [], index: number[] = [];
   for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) {
     const a = (i / around) * Math.PI * 2, f = ((a * flutes) / (Math.PI * 2)) % 1, dip = Math.sin(Math.min(1, f / 0.62) * Math.PI) ** 0.8, z = (h * j) / up;

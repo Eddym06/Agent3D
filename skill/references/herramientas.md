@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 205 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 207 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2661,4 +2661,55 @@ Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo
 - `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
 - `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
 
-`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`
+`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`  
+
+## cnc
+
+### cnc_machine
+*Mover la fresadora simulada* · acción sobre archivos o el historial
+
+Lleva la fresadora simulada a un segundo o a una línea del programa, para enseñárselo a la persona o mirarlo tú con agent_look. Devuelve posición de la punta desde el cero del programa, línea y su texto, herramienta, avance y vueltas. Es la simulación en pantalla: no mueve ninguna máquina real.
+
+- `simulation` (texto): `id` de cnc_simulate; vacío = la última
+- `at_s` (número; mín. 0): Segundo desde el principio
+- `line` (entero; mín. 1): O el final de esta línea del programa
+- `play` (sí/no; por defecto `false`): Que siga en marcha desde ahí
+- `speed` (número; de 0 a 1000; por defecto `10`): Veces más rápido que la realidad
+
+`cnc_machine({"line": 120})`  
+`cnc_machine({"at_s": 45, "play": true, "speed": 10})`  
+
+### cnc_simulate
+*Simular la fresadora* · consulta; cálculo largo (trabajo)
+
+Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier CAM) y quita el material de verdad, con la forma de cada herramienta. Hazlo antes de entregar un programa. `warnings` trae choques en vacío, del portaherramientas o con la mordaza, cortes de más en la pieza, avances y profundidades excesivos, y lo que el programa usa y aquí no se simula; cada uno con su línea, segundo, punto y arreglo. `match` compara con la pieza: `gouge` = cortado de más, `left` = lo que sobra; lo que sobra es normal si faltan otros programas u otra cara. `around_mm3` = material unido alrededor. `assumed` y `tools[].assumed` son datos supuestos: confírmalos con la persona (sobre todo `zero`, `stock` y el diámetro), porque si están mal el resultado no vale. La persona ve la máquina en Producir; muévela con cnc_machine. No arranca nada.
+
+- `file`* (texto): Ruta del programa: .nc, .cnc, .ngc, .tap o .gcode
+- `part`* (texto): Pieza que tiene que salir
+- `side` (`+x` / `-x` / `+y` / `-y` / `+z` / `-z`): Cara que queda arriba, en los ejes de making_get (`from`). Vacío = la primera que se fresa
+- `turn` (`0` / `90` / `180` / `270`; por defecto `0`): Giro de la pieza en la mesa, grados. Con 0, el lado largo va en X
+- `stock` (3 × número): Bloque de partida, mm en X, Y, Z de la máquina. Vacío = el de making_get
+- `part_at` (3 × número): Esquina baja de la pieza medida desde la del bloque, mm. Vacío = centrada
+- `zero` (`top_center` / `top_corner` / `bottom_center` / `bottom_corner`): Dónde está el cero del programa en el bloque; corner = esquina de delante a la izquierda. Vacío = se deduce
+- `zero_offset` (3 × número; por defecto `[0, 0, 0]`): mm que se añaden a ese cero
+- `grip` (número; de 0 a 200): mm de bloque dentro de la mordaza; 0 = sujeto de otra forma
+- `tools` (lista de objeto): Lo que el programa no diga de cada herramienta
+  - `number`* (entero; de 0 a 999): El de T en el programa
+  - `diameter` (número; de 0 a 200): mm
+  - `type` (`flat` / `ball` / `bull` / `face` / `drill` / `vee` / `tap`): flat = recta, bull = tórica, face = de planear, vee = en punta
+  - `corner` (número; de 0 a 50): Radio de la esquina, mm (bull)
+  - `angle` (número; de 10 a 180): Ángulo de la punta, grados (drill y vee)
+  - `flutes` (entero; de 1 a 20): Número de filos
+  - `cut_length` (número; de 0 a 300): Largo del filo, mm
+  - `stickout` (número; de 0 a 400): Lo que sobresale del portaherramientas, mm
+- `machine` (objeto): Datos de la máquina real. Vacío = una pequeña genérica
+  - `name` (texto)
+  - `travel` (3 × número): Recorrido en X, Y, Z, mm
+  - `rapid` (número; de 0 a 100000): Velocidad en vacío, mm/min
+  - `accel` (número; de 0 a 50000): Aceleración, mm/s²
+  - `max_rpm` (número; de 0 a 200000)
+  - `power` (número; de 0 a 200000): Del husillo, W
+  - `holder_diameter` (número; de 0 a 300): Diámetro del portaherramientas, mm
+
+`cnc_simulate({"file": "base.nc", "part": "p_1a2b3c4d"})`  
+`cnc_simulate({"file": "base.nc", "part": "p_1a2b3c4d", "stock": [160, 80, 30], "zero": "top_corner", "tools": [{"number": 1, "diameter": 10, "flutes": 3}]})`

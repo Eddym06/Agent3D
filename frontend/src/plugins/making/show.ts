@@ -64,10 +64,13 @@ function solidMesh(k: Kit, base: BufferGeometry, count: number, attribute: strin
   return { mesh, live, material };
 }
 
-class Remains {
+/** Una rejilla de alturas que se puede llevar a cualquier instante. */
+export interface Cells { basis: Basis; u0: number; v0: number; c: number; nu: number; nv: number; floor: Float32Array; start: Float32Array; now: Float32Array; seek(u: number): boolean }
+
+export class Remains<F extends Cells = Field> {
   readonly mesh: Mesh;
   private cells: Uint32Array; private data: Float32Array; private live: InstancedBufferAttribute; readonly material: MeshStandardMaterial;
-  constructor(k: Kit, readonly field: Field, raw: Color, fresh: Color, rough: number, metal: number) {
+  constructor(k: Kit, readonly field: F, raw: Color, fresh: Color, rough: number, metal: number) {
     const f = field, on: number[] = [];
     for (let i = 0; i < f.start.length; i++) if (f.start[i]! > f.floor[i]! + 1e-3) on.push(i);
     this.cells = Uint32Array.from(on);

@@ -16,6 +16,7 @@
 
 4. Añade lo que el plan no puede saber: roscas, soldadura, pintura, tratamientos. `making_set_operations` recibe la lista **entera**: copia la de `making_get`, cambia los textos y mete pasos `hand` donde toquen. Con la lista vacía vuelve la propuesta.
 5. `making_show` abre el banco Fabricación y lo reproduce en la pantalla del usuario.
+6. Si ya tiene el G-code de una fresadora, compruébalo de verdad con [fresadora](fresadora.md).
 
 ## Errores comunes
 - **Presentar la animación como una simulación de corte.** Es ilustrada: enseña el orden y qué material se quita. No calcula fuerzas, velocidades, vibraciones ni tolerancias.

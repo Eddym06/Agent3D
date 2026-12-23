@@ -1,0 +1,114 @@
+/** Elegir máquina y programa, leer lo que encontró la simulación y moverse por ella. */
+import { CaretRight, CheckCircle, FileCode, Pause, Play, Warning as WarnIcon, X } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
+import { num, t } from "../../core/i18n";
+import { getScene } from "../../core/scene";
+import { useStore } from "../../core/store";
+import { Button, Field, IconButton, NumberInput, Segmented, Slider, Switch } from "../../ui";
+import "../print/print.css";
+import { quiet } from "../print/state";
+import { toWorld } from "./Stage";
+import { choose, chosenPart, close, type CutWarning, load, seek, setSetup, simulate, SPEEDS, useCnc, type Zero } from "./state";
+import "./cnc.css";
+
+const EXTENSIONS = ".nc,.cnc,.ngc,.tap,.gcode", ZEROS: Zero[] = ["top_center", "top_corner", "bottom_center", "bottom_corner"];
+const clock = (s: number) => { const v = Math.floor(s); return [Math.floor(v / 3600), Math.floor(v / 60) % 60, v % 60].map((x, i) => (i ? String(x).padStart(2, "0") : x)).join(":"); };
+
+export function MachinePanel() {
+  const machine = useCnc((s) => s.machine);
+  return <Segmented label={t("cnc.machine")} value={machine} onChange={choose} options={[{ value: "print", label: t("cnc.print") }, { value: "mill", label: t("cnc.mill") }]} />;
+}
+
+export function ProgramPanel() {
+  const { setup, busy, report } = useCnc(), file = useRef<HTMLInputElement>(null), all = useStore((s) => s.document?.parts), selected = useStore((s) => s.session?.selection.parts[0]);
+  const parts = Object.values(all ?? {}), part = chosenPart(setup, parts.map((p) => p.id), selected);
+  return (
+    <>
+      {setup.file ? <p className="cnc-file"><FileCode size={16} aria-hidden /><span>{setup.fileName}</span><Button variant="ghost" onClick={() => file.current?.click()}>{t("cnc.change")}</Button></p>
+        : <><p className="muted">{t("cnc.hint")}</p><Button icon={FileCode} onClick={() => file.current?.click()}>{t("cnc.pick")}</Button></>}
+      <input ref={file} type="file" name="program" hidden accept={EXTENSIONS} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void quiet(load(f)); }} />
+      {setup.file && (
+        <>
+          <Field label={t("cnc.part")}>{(id) => <select id={id} className="ui-input" value={part} onChange={(e) => setSetup({ part: e.target.value })}>{parts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>
+          <Field label={t("cnc.zero")}>{(id) => (
+            <select id={id} className="ui-input" value={setup.zero} onChange={(e) => setSetup({ zero: e.target.value as Zero | "" })}>
+              <option value="">{t("cnc.zeroAuto")}</option>
+              {ZEROS.map((z) => <option key={z} value={z}>{t(`cnc.z.${z}`)}</option>)}
+            </select>
+          )}</Field>
+          <div className="cnc-stock" role="group" aria-label={t("cnc.stock")}>
+            <span>{t("cnc.stock")}</span>
+            {setup.stock.map((v, i) => <NumberInput key={i} aria-label={t("cnc.axis", { a: "XYZ"[i]! })} value={v} min={0} max={2000} empty={t("cnc.auto")} onCommit={(x) => setSetup({ stock: setup.stock.map((o, j) => (j === i ? x || null : o)) as typeof setup.stock })} />)}
+          </div>
+          <Button variant={report ? "default" : "primary"} busy={busy} disabled={!part} onClick={() => void simulate(part)}>{t(report ? "cnc.again" : "cnc.run")}</Button>
+        </>
+      )}
+    </>
+  );
+}
+
+export function ResultPanel() {
+  const { report, compare } = useCnc();
+  if (!report) return null;
+  const { match } = report, assumed = [...report.assumed, ...(report.shapes.some((s) => s.assumed.length) ? ["tools"] : [])];
+  const show = (w: CutWarning) => {
+    useCnc.setState({ compare: false });
+    seek(w.time_s);
+    if (!w.at) return;
+    const at = toWorld(report, w.at), r = Math.max(...report.stock) * 1.3;
+    void getScene()?.flyTo({ target: at.toArray(), position: [at.x + r * 0.45, at.y - r * 1.2, at.z + r * 0.55] });
+  };
+  return (
+    <>
+      {report.warnings.length === 0 ? <p className="print-ok"><CheckCircle size={16} weight="fill" aria-hidden />{t("cnc.clean")}</p>
+        : <ul className="print-warnings">{report.warnings.map((w) => (
+          <li key={w.code + w.message}><button type="button" data-level={w.level} onClick={() => show(w)}><WarnIcon size={16} weight="fill" aria-hidden /><span><strong>{w.message}</strong>{w.fix}<small>{t("cnc.where", { n: w.line, time: clock(w.time_s) })}</small></span><CaretRight size={14} aria-hidden /></button></li>
+        ))}</ul>}
+      <dl className="print-result">
+        <div><dt>{t("cnc.time")}</dt><dd>{clock(report.time_s)}</dd></div>
+        <div><dt>{t("cnc.cutting")}</dt><dd>{num((100 * report.cutting_s) / report.time_s, 0)} %</dd></div>
+        <div><dt>{t("cnc.removed")}</dt><dd>{num(report.removed_mm3 / 1000, 1)} cm³</dd></div>
+        <div><dt>{t("cnc.gouge")}</dt><dd>{match.gouge_max_mm ? `${num(match.gouge_max_mm, 2)} mm` : t("cnc.none")}</dd></div>
+        <div><dt>{t("cnc.left")}</dt><dd>{match.left_max_mm ? `${num(match.left_max_mm, 2)} mm` : t("cnc.none")}</dd></div>
+      </dl>
+      <div className="cnc-compare"><span>{t("cnc.compare")}</span><Switch label={t("cnc.compare")} checked={compare} onChange={(v) => useCnc.setState({ compare: v, playing: false })} /></div>
+      {compare && <p className="muted">{t("cnc.legend")} {match.left_mm3 > 0 && t("cnc.legendLeft")}</p>}
+      <p className="muted">{assumed.length > 0 && `${t("cnc.assumed", { what: assumed.map((a) => t(`cnc.a.${a}`)).join(", ") })} `}<span className="print-tip" tabIndex={0} data-tip={report.note}>{t("cnc.note")}</span></p>
+    </>
+  );
+}
+
+export function ToolsPanel() {
+  const { report, setup } = useCnc();
+  if (!report) return null;
+  return (
+    <>
+      <ul className="cnc-tools">{report.shapes.map((s) => {
+        const guessed = s.assumed.includes("diameter");
+        return (
+          <li key={s.number}><strong>T{s.number}</strong><span>{t(`cnc.t.${s.type}`)}</span>
+            {guessed || setup.diameters[s.number] ? <NumberInput aria-label={t("cnc.diameter", { n: s.number })} unit="mm" min={0.05} max={200} value={setup.diameters[s.number] ?? s.diameter} onCommit={(v) => setSetup({ diameters: { ...setup.diameters, [s.number]: v } })} /> : <span className="mono">Ø {num(s.diameter, 2)} mm</span>}
+            <span className="mono">{clock(report.tools.find((x) => x.tool === s.number)?.time_s ?? 0)}</span></li>
+        );
+      })}</ul>
+      {report.shapes.some((s) => s.assumed.includes("diameter")) && <p className="muted">{t("cnc.toolHint")}</p>}
+    </>
+  );
+}
+
+export function CutBar() {
+  const { cut, code, time, playing, speed } = useCnc(), [read, setRead] = useState(0);
+  // La línea cambia ocho veces por segundo: más deprisa no se lee.
+  useEffect(() => { if (!playing) return; const timer = setInterval(() => setRead(useCnc.getState().time), 125); return () => clearInterval(timer); }, [playing]);
+  if (!cut) return null;
+  const total = cut.total, now = cut.sample(playing ? read : time);
+  return (
+    <div className="print-bar cnc-bar">
+      <IconButton icon={playing ? Pause : Play} label={t(playing ? "cnc.pause" : "cnc.play")} onClick={() => { useCnc.setState({ compare: false }); seek(!playing && time >= total ? 0 : time, !playing); }} />
+      <Slider label={t("cnc.time")} min={0} max={total} step={0.1} value={Math.min(time, total)} onChange={(v) => { useCnc.setState({ compare: false }); seek(v); }} format={(v) => `${clock(v)} / ${clock(total)}`} />
+      <Segmented label={t("cnc.speed")} value={String(speed)} onChange={(v) => useCnc.setState({ speed: Number(v) })} options={[...new Set([...SPEEDS, speed])].sort((a, b) => a - b).map((s) => ({ value: String(s), label: `${num(s, 1)}×` }))} />
+      <p className="cnc-now" aria-label={t("cnc.line")}><span className="mono">{now.line}</span><code>{code[now.line - 1]?.trim()}</code><span className="mono">T{now.tool} · {now.kind === "cut" ? t("cnc.cut", { v: num(now.feed, 0) }) : t(`cnc.${now.kind}`)}</span></p>
+      <IconButton icon={X} label={t("cnc.close")} onClick={close} />
+    </div>
+  );
+}

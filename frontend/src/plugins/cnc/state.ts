@@ -1,0 +1,106 @@
+/** La fresadora siguiendo el archivo: qué programa, qué bloque, qué instante y cuánto material queda. */
+import { create } from "zustand";
+import { CommandError, runJob, upload } from "../../core/api";
+import type { Event } from "../../core/contract.gen";
+import { useStore } from "../../core/store";
+import type { Cells } from "../making/show";
+
+type Vec = [number, number, number];
+export type Zero = "top_center" | "top_corner" | "bottom_center" | "bottom_corner";
+export interface Shape { number: number; diameter: number; type: "flat" | "ball" | "bull" | "face" | "drill" | "vee" | "tap"; corner: number; angle: number; flutes: number; cut_length: number; stickout: number; assumed: string[] }
+export interface CutWarning { code: string; level: "high" | "medium"; message: string; fix: string; line: number; count: number; time_s: number; at: Vec | null }
+export interface Zone { kind: "gouge" | "left"; area_mm2: number; max_mm: number; at: Vec }
+export interface Report {
+  id: string; file: string; /** Dónde está el programa en el servidor. */ path: string; part: string; name: string; material: string | null; side: string; stock: Vec; zero: Zero; zero_at: Vec; grip: number; assumed: string[];
+  time_s: number; cutting_s: number; rapid_s: number; tool_changes: number; removed_mm3: number; removed_percent: number; power_W: number | null; resolution_mm: number;
+  match: { gouge_max_mm: number; gouge_mm3: number; left_max_mm: number; left_mm3: number; around_mm3: number; zones: Zone[] };
+  tools: { tool: number; time_s: number }[]; shapes: Shape[]; warnings: CutWarning[]; note: string; machine: { name: string };
+}
+
+/** El material que queda, celda a celda, y todos los movimientos con su hora. */
+export class Cut implements Cells {
+  readonly basis = { u: [1, 0, 0] as Vec, v: [0, 1, 0] as Vec, w: [0, 0, 1] as Vec };
+  readonly u0: number; readonly v0: number; readonly c: number; readonly nu: number; readonly nv: number;
+  readonly floor: Float32Array; readonly start: Float32Array; readonly now: Float32Array;
+  readonly moves: number;
+  readonly end: Float64Array; readonly points: Float32Array; readonly feed: Float32Array; readonly spin: Float32Array; readonly line: Uint32Array; readonly tool: Uint16Array; readonly kind: Uint8Array;
+  private when: Float32Array; private cell: Uint32Array; private to: Float32Array; private done = 0;
+  readonly top: Float32Array; /** 0 bien, 1 sobra material, 2 falta. */ readonly verdict: Uint8Array;
+  constructor(buffer: ArrayBuffer, height: number) {
+    const view = new DataView(buffer);
+    if (buffer.byteLength < 12 || view.getUint32(0, false) !== 0x41334443) throw new Error("Simulación no válida");
+    const size = view.getUint32(8, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 12, size))), n: number = head.moves, e: number = head.events;
+    let at = 12 + size;
+    const next = (bytes: number) => { const from = at; at += bytes; return from; };
+    [this.nu, this.nv] = head.shape; [this.u0, this.v0] = head.origin;
+    this.c = head.cell; this.moves = n;
+    const cells = this.nu * this.nv;
+    this.end = new Float64Array(buffer, next(8 * n), n); this.points = new Float32Array(buffer, next(12 * (n + 1)), 3 * (n + 1));
+    this.feed = new Float32Array(buffer, next(4 * n), n); this.spin = new Float32Array(buffer, next(4 * n), n); this.line = new Uint32Array(buffer, next(4 * n), n);
+    this.when = new Float32Array(buffer, next(4 * e), e); this.cell = new Uint32Array(buffer, next(4 * e), e); this.to = new Float32Array(buffer, next(4 * e), e);
+    this.top = new Float32Array(buffer, next(4 * cells), cells);
+    this.tool = new Uint16Array(buffer, next(2 * n + ((2 * n) % 4)), n); this.kind = new Uint8Array(buffer, next(n), n); this.verdict = new Uint8Array(buffer, next(cells), cells);
+    this.floor = new Float32Array(cells); this.start = new Float32Array(cells).fill(height); this.now = this.start.slice();
+  }
+  /** Lleva el material al segundo `t`. */
+  seek(t: number): boolean {
+    const before = this.done;
+    if (this.done && this.when[this.done - 1]! > t) { this.now.set(this.start); this.done = 0; }
+    while (this.done < this.when.length && this.when[this.done]! <= t) { this.now[this.cell[this.done]!] = this.to[this.done]!; this.done++; }
+    return before !== this.done;
+  }
+  sample(t: number) {
+    let lo = 0, hi = this.moves - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (this.end[mid]! >= t) hi = mid; else lo = mid + 1; }
+    const from = lo ? this.end[lo - 1]! : 0, part = Math.min(Math.max((t - from) / Math.max(this.end[lo]! - from, 1e-9), 0), 1);
+    const at = [0, 1, 2].map((k) => this.points[3 * lo + k]! + (this.points[3 * lo + 3 + k]! - this.points[3 * lo + k]!) * part) as Vec;
+    return { at, line: this.line[lo]!, tool: this.tool[lo]!, feed: this.feed[lo]!, spin: this.spin[lo]!, kind: (["rapid", "cut", "wait"] as const)[this.kind[lo]!]! };
+  }
+  get total() { return this.end[this.moves - 1]!; }
+}
+
+export const SPEEDS = [1, 10, 60];
+export interface Setup { file: string; fileName: string; part: string; stock: [number | null, number | null, number | null]; zero: Zero | ""; diameters: Record<number, number> }
+const blank: Setup = { file: "", fileName: "", part: "", stock: [null, null, null], zero: "", diameters: {} };
+export const useCnc = create<{ machine: "print" | "mill"; setup: Setup; report: Report | null; cut: Cut | null; code: string[]; time: number; playing: boolean; speed: number; compare: boolean; busy: boolean }>(
+  () => ({ machine: "print", setup: blank, report: null, cut: null, code: [], time: 0, playing: false, speed: 10, compare: false, busy: false }));
+
+export const isMill = () => useCnc.getState().machine === "mill";
+/** Los paneles se deciden con el almacén principal: un toque hace que se vuelvan a mirar. */
+const touch = () => useStore.setState({});
+export const choose = (machine: "print" | "mill") => { useCnc.setState({ machine, playing: false }); touch(); };
+export const setSetup = (p: Partial<Setup>) => useCnc.setState((s) => ({ setup: { ...s.setup, ...p } }));
+export const seek = (time: number, playing = false) => useCnc.setState({ time, playing });
+export function close() { useCnc.setState({ report: null, cut: null, code: [], playing: false, time: 0, compare: false }); touch(); }
+export const chosenPart = (setup: Setup, parts: string[], selected: string | undefined) => (parts.includes(setup.part) ? setup.part : selected && parts.includes(selected) ? selected : parts[0] ?? "");
+
+export async function load(file: File) { setSetup({ file: await upload(file), fileName: file.name, diameters: {} }); }
+
+/** El resultado llega con el evento, lo pida la persona o la IA. */
+export async function simulate(part: string) {
+  const { setup } = useCnc.getState(), stock = setup.stock.every((v) => v) ? setup.stock : null;
+  useCnc.setState({ busy: true });
+  try {
+    await runJob("cnc.simulate", { file: setup.file, part, stock, zero: setup.zero || null, tools: Object.entries(setup.diameters).map(([number, diameter]) => ({ number: Number(number), diameter })) });
+  } catch (e) { if (!(e instanceof CommandError)) throw e; } finally { useCnc.setState({ busy: false }); }
+}
+
+async function open(report: Report, then: { time: number; playing: boolean; speed: number }) {
+  const now = useCnc.getState();
+  if (now.cut && now.report?.id === report.id) { useCnc.setState({ ...then, machine: "mill", compare: false }); touch(); return; }
+  const [cut, code] = await Promise.all([fetch(`/api/x/cnc/cut/${report.id}`), fetch(`/api/x/cnc/program/${report.id}`)]);
+  if (!cut.ok || !code.ok) throw new Error(String(cut.status));
+  // Lo que pidió la IA queda en el panel, para que la persona pueda cambiarlo y repetir.
+  const { setup } = now;
+  if (setup.file !== report.path) setSetup({ file: report.path, fileName: report.file, part: report.part, diameters: {}, zero: report.assumed.includes("zero") ? "" : report.zero, stock: report.assumed.includes("stock") ? [null, null, null] : report.stock });
+  else setSetup({ part: report.part });
+  useCnc.setState({ machine: "mill", report, cut: new Cut(await cut.arrayBuffer(), report.stock[2]), code: (await code.text()).split(/\r?\n/), compare: false, ...then });
+  touch();
+}
+export function onCncEvent(e: Event) {
+  if (e.type === "project.opened") { useCnc.setState({ setup: blank, machine: "print" }); close(); return; }
+  if (useStore.getState().session?.mode !== "produce") return;
+  const data = e.data as unknown as { simulation: Report; time_s: number; play: boolean; speed: number };
+  if (e.type === "cnc.simulated") void open(data.simulation, { time: 0, playing: !matchMedia("(prefers-reduced-motion: reduce)").matches, speed: 10 });
+  else if (e.type === "cnc.machine") void open(data.simulation, { time: data.time_s, playing: data.play, speed: data.speed });
+}
