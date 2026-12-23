@@ -20,7 +20,7 @@ export interface Phases { grasp: number; act: number; release: number; back: num
 export interface Stats { twist_deg: number; drive_deg: number; cycles: number; cycle_s: number; lost: number; guessed: number; delay_ms?: number | null }
 export interface VideoInfo { type: "video/webm" | "video/mp4"; bytes: number; offset_ms: number; width: number; height: number }
 export interface Take {
-  id: string; created: string; fps: number; frames: number; duration: number; trim: [number, number]; frame_tool: string; phases: Phases; stats: Stats; t: Channel;
+  id: string; created: string; fps: number; frames: number; duration: number; trim: [number, number]; frame_tool: string; up?: Vec3; phases: Phases; stats: Stats; t: Channel;
   hands: Partial<Record<Side, Track>>; video?: VideoInfo | null;
 }
 export interface Fit { position: Vec3; rotation: Vec3 }

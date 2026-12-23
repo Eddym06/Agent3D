@@ -118,6 +118,7 @@ class Take(Strict):
     duration: float = Field(gt=0, le=MAX_SECONDS, description="s")
     trim: tuple[float, float]
     frame_tool: str = Field("none", description="Herramienta con la que se fijaron los ejes de `wrist_*`: origen en su punta al actuar y Z por su eje. Si luego se cambia la herramienta, el simulador los rehace")
+    up: tuple[float, float, float] = Field((0.0, 0.0, 1.0), description="La vertical de la mesa en los ejes de `wrist_*`; supuesta si no se marcó la mesa")
     phases: Phases
     stats: Stats = Field(default_factory=Stats)
     t: Channel = Field(description="Instante real de cada fotograma, ms")

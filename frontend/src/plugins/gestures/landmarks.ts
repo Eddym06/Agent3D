@@ -125,7 +125,7 @@ export function solveHand(points: Vector3[], side: Side, last?: Posture): Solved
 }
 
 /** El canto de la mano también tapa: la palma no acaba en la línea de los puntos. */
-const EDGE = [[0, 5, 0.75], [5, 9, 0.75], [9, 13, 0.75], [13, 17, 0.75], [0, 17, 1.4]] as const;
+const EDGE = [[0, 5, 0.75], [1, 5, 0.75], [5, 9, 0.75], [9, 13, 0.75], [13, 17, 0.75], [0, 17, 1.4]] as const;
 /** Qué parte de cada dedo tiene delante la palma u otro dedo, visto desde la cámara: 1 = se ve entero, 0 = tapado. */
 export function visibility(p: Vector3[], scale = 1): number[] {
   const size = 9 * scale;

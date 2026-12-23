@@ -18,11 +18,15 @@ export interface Motion {
   /** De la herramienta a la mano, sin reflejar todavía la izquierda. */
   grip: Matrix4;
   /** Trozo de la fase central que se repite, y lo que avanza en él, en grados. */
-  loop: [number, number]; drive: number; /** Parte del trozo en que avanza; el resto es el retorno. */ peak: number;
+  loop: [number, number]; drive: number; /** Parte del trozo en que avanza; el resto es el retorno. */ peak: number; /** Giro que se tomó como centro, radianes. */ zero: number;
   /** +1 si aprieta girando a derechas visto desde fuera. */
   way: 1 | -1;
   /** Ejes de trabajo vistos desde donde se grabó. */
   work: Matrix4;
+  /** La toma en los ejes de trabajo, para guardarla sin rastro de dónde estaba la cámara. */
+  toWork(f: Frames): Frames;
+  /** Una dirección de antes, en los ejes de trabajo. */
+  upInWork(v: Vec3): Vec3;
 }
 
 const Z = new Vector3(0, 0, 1);
@@ -74,11 +78,13 @@ export function prepare(g: Pick<GestureFile, "hand" | "fit" | "setup" | "directi
       other: o && from ? { posture: unflat(o.posture), pos: new Vector3().setFromMatrixPosition(from), quat: new Quaternion().setFromRotationMatrix(from), conf: o.conf } : null,
     };
   });
+  const spin = new Quaternion().setFromRotationMatrix(into);
+  const toWork = (f: Frames): Frames => ({ t: f.t, hands: Object.fromEntries(Object.entries(f.hands).map(([side, list]) => [side, list.map((h) => { const q = spin.clone().multiply(new Quaternion(...h.quat)); return { ...h, pos: new Vector3(...h.pos).applyMatrix4(into).toArray(), quat: [q.x, q.y, q.z, q.w] as [number, number, number, number] }; })])) });
   // El giro medio al actuar es el cero: así la mano queda centrada en el lado que se elija.
   const zero = median(keys.slice(a, b + 1).map((k) => k.twist));
   for (const k of keys) k.twist -= zero;
   const way = g.direction === "cw" ? 1 : -1, turned = keys.map((k) => (-way * k.twist * 180) / Math.PI), { loop, drive, peak } = pickLoop(t, turned, a, b);
-  return { keys, phases, trim, side: g.hand, tool, size, grip, loop, drive, peak, way, work };
+  return { keys, phases, trim, side: g.hand, tool, size, grip, loop, drive, peak, way, work, toWork, zero, upInWork: (v) => new Vector3(...v).applyQuaternion(spin).toArray() };
 }
 
 /** Los dedos se quedan sobre el mango, pero en pinzas y alicates siguen abriendo y cerrando como la persona. */
@@ -207,4 +213,15 @@ export const prepareFile = (g: GestureFile, tool: Tool, handle: Handle | null, t
 export function workSignals(m: Motion, frames: Frames, direction: "cw" | "ccw") {
   const seat = m.side === "left" ? MIRROR.clone().multiply(m.grip).multiply(MIRROR) : m.grip;
   return signals(frames, m.side, m.tool.id === "none" ? null : Z.clone().transformDirection(seat), direction);
+}
+
+/** La toma tal como se grabó, para verla en el taller: mano o manos y herramienta en la mesa. */
+export function replay(m: Motion, t: number): { hands: { side: Side; posture: Posture; world: Matrix4; conf: number }[]; tool: Matrix4 | null; open: number } {
+  const k = sample(m, t), world = m.work.clone().multiply(new Matrix4().compose(k.tip, k.tilt.clone().multiply(new Quaternion().setFromAxisAngle(Z, k.twist + m.zero)), new Vector3(1, 1, 1)));
+  const seat = m.side === "left" ? MIRROR.clone().multiply(m.grip).multiply(MIRROR) : m.grip, size = new Vector3(m.size, m.size, m.size), off: Side = m.side === "right" ? "left" : "right";
+  const wrist = (w: Matrix4, side: Side) => { const x = w.scale(size); return side === "left" ? x.multiply(MIRROR) : x; };
+  return {
+    hands: [{ side: m.side, posture: k.posture, world: wrist(world.clone().multiply(seat.clone().invert()), m.side), conf: k.conf }, ...(k.other ? [{ side: off, posture: k.other.posture, world: wrist(m.work.clone().multiply(new Matrix4().compose(k.other.pos, k.other.quat, new Vector3(1, 1, 1))), off), conf: k.other.conf }] : [])],
+    tool: m.tool.id === "none" ? null : world, open: k.open,
+  };
 }
