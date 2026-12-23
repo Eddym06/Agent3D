@@ -91,7 +91,7 @@ function NameField({ part }: { part: Part }) {
     if (name && name !== part.name) void run("parts.rename", { part: part.id, name });
     setDraft(null);
   };
-  return <input className="ui-input prop-name" aria-label={t("tree.name")} value={draft ?? part.name} maxLength={120} spellCheck={false}
+  return <input name="part-name" className="ui-input prop-name" aria-label={t("tree.name")} value={draft ?? part.name} maxLength={120} spellCheck={false}
     onChange={(e) => setDraft(e.target.value)} onBlur={commit}
     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setDraft(null); } }} />;
 }
@@ -104,7 +104,7 @@ const Actions = ({ ids }: { ids: string[] }) => (
     <IconButton icon={ArrowLineDown} label={t("tree.drop")} onClick={() => drop(ids)} />
     <IconButton icon={FolderSimplePlus} label={t("tree.group")} onClick={() => void groupParts(ids)} />
     <span style={{ flex: 1 }} />
-    <IconButton icon={Trash} label={t("tree.delete")} keys="Supr" onClick={() => void deleteParts(ids)} />
+    <IconButton icon={Trash} label={t("tree.delete")} keys={t("tree.deleteKey")} onClick={() => void deleteParts(ids)} />
   </div>
 );
 

@@ -1,3 +1,10 @@
+.viewer-canvas { position: relative; width: 100%; height: 100%; outline: none; }
+/* Con el teclado, la mira del centro hace de puntero. */
+.viewer-canvas[data-keyboard]::before { content: ""; position: absolute; inset: 0; z-index: 1; border: 2px solid var(--accent); pointer-events: none;
+  background: linear-gradient(var(--accent) 0 0) 50% 50% / 21px 1.5px no-repeat, linear-gradient(var(--accent) 0 0) 50% 50% / 1.5px 21px no-repeat; }
+.viewer-canvas[data-keyboard]::after { content: attr(data-keys); position: absolute; left: 50%; bottom: 66px; z-index: 1; width: max-content; max-width: calc(100% - 24px); padding: 4px 10px; translate: -50% 0;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text-muted); font-size: 12px; text-align: center; pointer-events: none; }
+
 .viewer-cube { position: absolute; top: 16px; right: 16px; z-index: 2; display: grid; justify-items: center; gap: 12px; pointer-events: none; }
 .viewer-cube-box { width: 72px; height: 72px; display: grid; place-items: center; perspective: 420px; }
 .viewer-cube-body { position: relative; width: 0; height: 0; transform-style: preserve-3d; }
@@ -29,3 +36,7 @@
 .viewer-envs button > span { width: 100%; height: 34px; border-radius: 6px; outline: 1px solid var(--border-strong); outline-offset: -1px; transition: outline-color var(--dur-tap); }
 .viewer-envs button[aria-checked="true"] { color: var(--text); font-weight: 500; }
 .viewer-envs button[aria-checked="true"] > span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* En un visor estrecho se pliega lo que también está en los menús de Vistas y Aspecto. */
+@container (max-width: 520px) { .view-tools [data-fold] { display: none; } }
+@container (max-width: 400px) { .view-tools { gap: 0; } .view-tools-sep { margin: 0 1px; } .view-tools .ui-seg-item { padding: 0 7px; } }

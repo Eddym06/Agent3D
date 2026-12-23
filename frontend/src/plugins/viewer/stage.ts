@@ -1,7 +1,7 @@
 /** Escena three.js. Implementa SceneApi; React solo la monta y le pasa el estado. */
 import {
   Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
-  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
@@ -17,6 +17,8 @@ import { firstHit, warm } from "./pick";
 import { sharedUniforms, SurfaceMaterial } from "./surface";
 
 type Veil = "hidden" | "ghost";
+/** Lo que una capa declara en `userData.stand` cuando trae su propio decorado (las escenas de uso). */
+export interface Stand { /** Superficie donde se apoya el conjunto; null si no pone ninguna. */ ground: Box3 | null; /** Todo lo que se mueve. */ reach: Box3; /** Hay que rehacer las sombras. */ moved: boolean }
 interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
 export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" | "grid" | "explode" | "section">;
 
@@ -556,12 +558,23 @@ export class Stage implements SceneApi {
     return this.box;
   }
 
+  /** Decorado de una capa que pone su propio apoyo. Mientras está, la cuadrícula y las demás capas se apartan. */
+  private stand(): Stand | null {
+    return (this.layers.children.find((x) => x.visible && x.userData.stand)?.userData.stand as Stand | undefined) ?? null;
+  }
+
+  /** Zona que alumbra la luz con sombras: las piezas y, si hay decorado, lo que se mueve en él. */
+  private lit(): Sphere {
+    const extra = this.stand()?.reach;
+    return extra ? this.bounds().clone().union(extra).getBoundingSphere(new Sphere()) : this.sphere;
+  }
+
   private refreshShadows() {
     this.stale.shadows = false;
     const on = this.look.shadows && this.nodes.size > 0;
     this.contact.mesh.visible = on;
     this.key.castShadow = on;
-    const env = environment(this.look.environment), { center, radius } = this.sphere;
+    const env = environment(this.look.environment), { center, radius } = this.lit();
     for (const [light, from] of [[this.key, env.key.from], [this.rim, env.rim.from]] as const) {
       light.position.copy(new Vector3(...from).normalize().multiplyScalar(radius * 2.5).add(center));
       light.target.position.copy(center);
@@ -574,13 +587,16 @@ export class Stage implements SceneApi {
     cam.updateProjectionMatrix();
     this.key.shadow.normalBias = radius * 0.0022;
     this.key.shadow.bias = -0.0004;
+    const ground = this.stand()?.ground;
+    this.contact.limit(ground ? [ground.min.x, ground.min.y, ground.max.x, ground.max.y] : null);
     this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
     this.renderer.shadowMap.needsUpdate = true;
   }
 
   private draw(camera: ViewCamera, { layers = true, background = true } = {}) {
     this.scene.updateMatrixWorld();
-    const box = this.bounds();
+    const box = this.bounds(), stand = this.stand();
+    if (stand?.moved) { stand.moved = false; this.stale.shadows = true; }
     if (this.stale.outline) this.refreshOutline();
     if (this.stale.shadows) this.refreshShadows();
     this.plane.mesh.position.z = box.min.z >= -1e-6 && box.min.z < 1e-3 ? -this.sphere.radius * 0.0012 : 0;
@@ -589,7 +605,11 @@ export class Stage implements SceneApi {
     const shown = this.layers.visible, frame = this.frame.visible;
     this.layers.visible = shown && layers;
     this.frame.visible = frame && layers;
-    const hidden = background ? [] : [this.backdrop.mesh, this.plane.mesh, this.contact.mesh].filter((m) => m.visible);
+    const hidden: Object3D[] = background ? [] : [this.backdrop.mesh, this.plane.mesh, this.contact.mesh].filter((m) => m.visible);
+    if (stand && layers) {
+      if (stand.ground && background && this.plane.mesh.visible) hidden.push(this.plane.mesh);
+      hidden.push(...this.layers.children.filter((x) => x.visible && !x.userData.stand));
+    }
     hidden.forEach((m) => { m.visible = false; });
     this.renderer.render(this.scene, camera);
     hidden.forEach((m) => { m.visible = true; });
@@ -764,6 +784,19 @@ export class Stage implements SceneApi {
   private async moveTo(c: Camera, ms: number = DUR.camera) {
     this.onCamera?.(c);
     await this.flyTo(c, ms);
+  }
+
+  /** Pasos de cámara con el teclado: giro y elevación en grados, desplazamiento en fracción de la vista y acercamiento. */
+  nudge({ turn = 0, tilt = 0, right = 0, up = 0, zoom = 1 }: { turn?: number; tilt?: number; right?: number; up?: number; zoom?: number }) {
+    const c = this.rig.get(), target = new Vector3(...c.target), away = new Vector3(...c.position).sub(target);
+    const at = new Spherical().setFromVector3(new Vector3(away.x, away.z, -away.y));
+    at.theta += (turn * Math.PI) / 180;
+    at.phi = Math.min(Math.max(at.phi - (tilt * Math.PI) / 180, 1e-3), Math.PI - 1e-3);
+    at.radius = Math.min(Math.max(at.radius / zoom, this.rig.controls.minDistance), this.rig.controls.maxDistance);
+    const v = new Vector3().setFromSpherical(at), back = new Vector3(v.x, -v.z, v.y), side = new Vector3(0, 0, 1).cross(back).normalize(), above = back.clone().normalize().cross(side);
+    const reach = at.radius * Math.tan((c.fov * Math.PI) / 360) * 2;
+    target.addScaledVector(side, right * reach).addScaledVector(above, up * reach);
+    void this.moveTo({ ...c, position: target.clone().add(back).toArray(), target: target.toArray() }, 0);
   }
 
   setProjection(projection: Camera["projection"]) {

@@ -42,6 +42,8 @@ function Pop({ icon, label, keys, pressed, title, onOpen, children }: {
   );
 }
 
+/** Fila sin campo único: el grupo de dentro ya lleva su nombre. */
+const Plain = ({ label, children }: { label: string; children: ReactNode }) => <div className="viewer-pop-row"><span aria-hidden>{label}</span>{children}</div>;
 const Row = ({ label, children }: { label: string; children: (id: string) => ReactNode }) => {
   const id = useId();
   return <div className="viewer-pop-row"><label htmlFor={id}>{label}</label>{children(id)}</div>;
@@ -61,10 +63,10 @@ export function CameraTools() {
     <>
       <IconButton icon={CornersOut} size={18} label={t("viewer.fit")} keys="F" onClick={() => void mounted.stage?.fit(visibleSelection())} />
       <MenuButton data-icon aria-label={t("viewer.views")} data-tip={t("viewer.views")}
-        items={VIEW_KEYS.map(([v, k]) => ({ label: t(`viewer.view.${v}`), keys: k, run: () => void mounted.stage?.view(v) }))}>
+        items={[...VIEW_KEYS.map(([v, k]) => ({ label: t(`viewer.view.${v}`), keys: k, run: () => void mounted.stage?.view(v) })), null, { label: t(ortho ? "viewer.toPerspective" : "viewer.toOrtho"), keys: "P", run: toggleProjection }]}>
         <Cube size={18} aria-hidden />
       </MenuButton>
-      <IconButton icon={ortho ? CubeTransparent : Perspective} size={18} label={t(ortho ? "viewer.toPerspective" : "viewer.toOrtho")} keys="P" pressed={ortho} onClick={toggleProjection} />
+      <IconButton icon={ortho ? CubeTransparent : Perspective} size={18} data-fold label={t(ortho ? "viewer.toPerspective" : "viewer.toOrtho")} keys="P" pressed={ortho} onClick={toggleProjection} />
     </>
   );
 }
@@ -98,8 +100,8 @@ export function LookTool() {
           );
         })}
       </div>
-      <Row label={t("viewer.finish")}>{() => <Segmented label={t("viewer.finish")} value={finish} onChange={(v) => setView({ finish: v })}
-        options={[{ value: "color", label: t("viewer.finishColor") }, { value: "solid", label: t("viewer.finishSolid") }]} />}</Row>
+      <Plain label={t("viewer.finish")}><Segmented label={t("viewer.finish")} value={finish} onChange={(v) => setView({ finish: v })}
+        options={[{ value: "color", label: t("viewer.finishColor") }, { value: "solid", label: t("viewer.finishSolid") }]} /></Plain>
       <Row label={t("viewer.edges")}>{(id) => <Switch id={id} checked={edges} onChange={(v) => setView({ edges: v })} />}</Row>
       <Row label={t("viewer.shadows")}>{(id) => <Switch id={id} checked={shadows} onChange={(v) => setView({ shadows: v })} />}</Row>
       <Row label={t("viewer.grid")}>{(id) => <Switch id={id} checked={grid} onChange={(v) => setView({ grid: v })} />}</Row>
@@ -113,7 +115,7 @@ export function toggleFinish() {
 
 export function FinishTool() {
   const solid = useSession((s) => s.finish === "solid", false);
-  return <IconButton icon={CircleHalf} size={18} label={t(solid ? "viewer.toColor" : "viewer.toSolid")} keys="V" pressed={solid} onClick={toggleFinish} />;
+  return <IconButton icon={CircleHalf} size={18} data-fold label={t(solid ? "viewer.toColor" : "viewer.toSolid")} keys="V" pressed={solid} onClick={toggleFinish} />;
 }
 
 /** Separar o armar del todo; al separar, la cámara se aleja lo justo para verlo entero. */
