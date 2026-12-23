@@ -46,3 +46,13 @@ CATALOG: dict[str, Material] = {
 
 def default_materials() -> dict[str, Material]:
     return {k: v.model_copy() for k, v in CATALOG.items()}
+
+
+# Alargamiento uniforme (hasta la resistencia última) que se supone al calcular con plasticidad. Valores típicos:
+# aceros y latón, de sus normas de producto; plásticos, de hojas de fabricantes con probeta maciza.
+UNIFORM_ELONGATION = {"steel": 0.18, "steel_hard": 0.07, "stainless": 0.35, "aluminum": 0.08, "brass": 0.12,
+                      "pla": 0.02, "petg": 0.035, "abs": 0.025, "nylon": 0.08, "pom": 0.10}
+# Se imprimen en capas: resisten menos en la dirección que las separa.
+PRINTED = ("pla", "petg", "abs", "nylon", "tpu")
+# Se estiran mucho y no siguen una recta: necesitan el modelo hiperelástico.
+ELASTOMERS = ("tpu", "rubber")
