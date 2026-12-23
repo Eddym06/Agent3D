@@ -46,28 +46,86 @@ def _solid(mesh: MeshData) -> Manifold | None:
         return None  # Superficie abierta o malla con grietas.
 
 
-def _bvh(mesh: MeshData) -> fcl.BVHModel:
+def _tree(positions: np.ndarray, triangles: np.ndarray) -> fcl.BVHModel:
     model = fcl.BVHModel()
-    model.beginModel(len(mesh.positions), len(mesh.triangles))
-    model.addSubModel(mesh.positions.astype(float), mesh.triangles.astype(np.int64))
+    model.beginModel(len(positions), len(triangles))
+    model.addSubModel(positions, triangles)
     model.endModel()
     return model
 
 
-def _thickness(body: Manifold, volume: float, area: float) -> float:
-    """Profundidad de un solape: su lado más corto si es compacto; su grosor medio si es una lámina curva, como un anillo."""
-    hull = body.hull()
-    if hull.volume() > 0 and volume / hull.volume() > 0.85:
-        mesh = hull.to_mesh()
-        p = np.asarray(mesh.vert_properties)[:, :3].astype(float)
-        t = np.asarray(mesh.tri_verts)
-        n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-        size = np.linalg.norm(n, axis=1)
-        big = np.argsort(-size)[:200]
-        big = big[size[big] > 0]
-        along = p @ (n[big] / size[big, None]).T
-        return float(np.ptp(along, axis=0).min())
-    return 2 * volume / area  # Lámina de área A y espesor e: volumen = A·e, superficie = 2A.
+def _triangles(body: Manifold) -> tuple[np.ndarray, np.ndarray]:
+    mesh = body.to_mesh()
+    return np.asarray(mesh.vert_properties)[:, :3].astype(float), np.asarray(mesh.tri_verts).astype(np.int64)
+
+
+def _thickness(p: np.ndarray, t: np.ndarray, samples: int = 240) -> float:
+    """Diámetro de la mayor esfera que cabe dentro de la malla: su grosor en el punto más grueso.
+
+    Desde puntos repartidos por la superficie se cruza el sólido en perpendicular; la esfera se centra a mitad de camino.
+    """
+    a, e1, e2 = p[t[:, 0]], p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]
+    normal = np.cross(e1, e2)
+    size = np.linalg.norm(normal, axis=1)
+    keep = size > 1e-12
+    if not keep.any():
+        return 0.0
+    a, e1, e2, normal, size = a[keep], e1[keep], e2[keep], normal[keep] / size[keep, None], size[keep]
+    rng = np.random.default_rng(0)
+    share = np.cumsum(size) / size.sum()
+    pick = np.searchsorted(share, (np.arange(samples) + 0.5) / samples).clip(0, len(size) - 1)
+    u, v = rng.random((2, samples))
+    flip = u + v > 1
+    u[flip], v[flip] = 1 - u[flip], 1 - v[flip]
+    start = a[pick] + u[:, None] * e1[pick] + v[:, None] * e2[pick]
+    tree = fcl.CollisionObject(_tree(p, t))
+    best = 0.0
+    for origin, ray in zip(start, -normal[pick], strict=True):
+        h = np.cross(ray, e2)
+        det = (e1 * h).sum(axis=1)
+        ahead = np.abs(det) > 1e-12
+        inv, s = 1 / det[ahead], origin - a[ahead]
+        q = np.cross(s, e1[ahead])
+        x, y, far = (s * h[ahead]).sum(axis=1) * inv, q @ ray * inv, (e2[ahead] * q).sum(axis=1) * inv
+        hit = far[(x >= -1e-9) & (y >= -1e-9) & (x + y <= 1 + 1e-9) & (far > 1e-7)]
+        if len(hit) and hit.min() > best:  # Ninguna esfera es mayor que la cuerda que la contiene.
+            probe = fcl.CollisionObject(fcl.Sphere(1e-6), fcl.Transform(origin + ray * hit.min() / 2))
+            best = max(best, 2 * (float(fcl.distance(probe, tree)) + 1e-6))
+    return best
+
+
+def _separation(a: Manifold, b: Manifold, p: np.ndarray, t: np.ndarray, volume: float, limit: float) -> float | None:
+    """Lo mínimo que hay que mover `a` en línea recta para que deje de meterse en `b`, si basta con `limit` mm.
+
+    Prueba los ejes del mundo y las normales de las caras mayores de la zona común.
+    """
+    normal = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+    size = np.linalg.norm(normal, axis=1)
+    ways = [np.array(w, float) for w in np.vstack([np.eye(3), -np.eye(3)])]
+    for i in np.argsort(-size)[:60]:
+        if size[i] > 0 and len(ways) < 18 and all(normal[i] / size[i] @ w < 0.999 for w in ways):
+            ways += [normal[i] / size[i], -normal[i] / size[i]]
+
+    def clear(way: np.ndarray, mm: float) -> bool:
+        return (a.translate(tuple(way * mm)) ^ b).volume() <= volume * 1e-3
+
+    best = None
+    for way in ways:
+        low, high = 0.0, best or limit
+        if not clear(way, high):
+            continue
+        while high - low > max(high * 1e-3, 1e-4):
+            middle = (low + high) / 2
+            low, high = (low, middle) if clear(way, middle) else (middle, high)
+        best = high
+    return best
+
+
+def _depth(a: Manifold, b: Manifold, common: Manifold, volume: float) -> float:
+    """Cuánto se meten una en otra: lo que hay que separarlas o, si están encajadas (un eje en su anillo), el grosor del solape."""
+    p, t = _triangles(common)
+    thick = _thickness(p, t)
+    return _separation(a, b, p, t, volume, 2 * thick) or thick
 
 
 class Checker:
@@ -95,7 +153,8 @@ class Checker:
     def surface(self, pid: str) -> fcl.CollisionObject:
         part = self.doc.parts[pid]
         if part.geometry not in self._bvhs:
-            self._bvhs[part.geometry] = _bvh(self.store.mesh(part.geometry))
+            mesh = self.store.mesh(part.geometry)
+            self._bvhs[part.geometry] = _tree(mesh.positions.astype(float), mesh.triangles.astype(np.int64))
         x, y, z, w = part.pose.quat
         return fcl.CollisionObject(self._bvhs[part.geometry], fcl.Transform(np.array([w, x, y, z]), np.array(part.pose.position)))
 
@@ -105,11 +164,11 @@ class Checker:
         if sa is None or sb is None:
             return None
         common = sa ^ sb
-        volume, area = common.volume(), common.surface_area()
-        if common.is_empty() or volume <= 1e-9 or area <= 0:
+        volume = common.volume()
+        if common.is_empty() or volume <= 1e-9:
             return 0.0, 0.0, []
         low, high = np.array(common.bounding_box()[:3]), np.array(common.bounding_box()[3:])
-        return volume, _thickness(common, volume, area), ((low + high) / 2).tolist()
+        return volume, _depth(sa, sb, common, volume), ((low + high) / 2).tolist()
 
     def gap(self, a: str, b: str) -> tuple[float, list[float]]:
         """Separación mínima entre superficies (0 si se cruzan) y dónde está."""
@@ -152,7 +211,8 @@ def check_collisions(ctx: Context, p: CheckParams) -> dict[str, Any]:
     """Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí.
 
     Cada par de `pairs`, del más grave al más leve, trae `kind`:
-    overlap = choque: comparten `volume` (mm³) con `depth` aproximada (mm), mayor que `tolerance`.
+    overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`.
+    `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape.
     contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas.
     touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto.
     `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo).
