@@ -10,14 +10,14 @@ Nadie edita carpetas ajenas. Si necesitas un cambio fuera de lo tuyo, pídelo en
 | `docs/` (salvo `docs/reports/`), `.github`, `scripts`, `skill`, `CLAUDE.md` | Orquestador |
 | Plugins `project`, `agent`, `print`, `versions`, `panels`, `safety` (backend, frontend y pruebas) | Orquestador |
 | Plugins `importer`, `view`, `assembly`, `hands`, `measure`, `notes`, `scenes` en backend; `viewer`, `tree`, `assembly`, `hands`, `measure`, `notes`, `scenes` en frontend; sus pruebas | A |
-| Plugins `motion`, `steps`, `fea`, `verify`, `checks`, `fits`, `guide`, `cables` (backend, frontend y pruebas); `backend/agent3d/core/materials.py` | B |
+| Plugins `motion`, `steps`, `fea`, `verify`, `checks`, `fits`, `guide`, `making`, `cables` (backend, frontend y pruebas); `backend/agent3d/core/materials.py` | B |
 | `docs/reports/A-*.md` / `docs/reports/B-*.md` | A / B |
 | `examples/<nombre>/` | Quien lo crea; `examples/build_samples.py` y `prensa` son del orquestador |
 
 Pruebas en `backend/tests/<plugin>/` y junto al código en el frontend (`*.test.ts`).
 
 ## Nombres reservados de comandos
-`import.*`, `view.*`, `parts.*`, `groups.*`, `hands.*`, `measure.*`, `annotations.*`, `scenes.*` → A · `joints.*`, `motion.*`, `steps.*`, `fea.*`, `materials.*`, `verify.*`, `checks.*`, `fits.*`, `guide.*`, `cables.*` → B · `project.*`, `jobs.*`, `agent.*`, `print.*`, `versions.*`, `panels.*`, `safety.*` → orquestador.
+`import.*`, `view.*`, `parts.*`, `groups.*`, `hands.*`, `measure.*`, `annotations.*`, `scenes.*` → A · `joints.*`, `motion.*`, `steps.*`, `fea.*`, `materials.*`, `verify.*`, `checks.*`, `fits.*`, `guide.*`, `making.*`, `cables.*` → B · `project.*`, `jobs.*`, `agent.*`, `print.*`, `versions.*`, `panels.*`, `safety.*` → orquestador.
 
 Las notas (`annotations.*`) viven en el plugin `notes` desde la entrega A-3; `agent` conserva el cursor, la actividad y las capturas.
 

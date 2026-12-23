@@ -30,13 +30,16 @@ Fusion une componentes con juntas que definen a la vez posición y movimiento: r
 **Qué tomamos:** el vocabulario de siete juntas de Fusion, porque describe directamente un mecanismo y se traduce bien a MuJoCo.
 
 ## 3D Builds, usado de verdad (23-12-2026)
-La misma prensa de `examples/prensa` en los dos programas. En 3D Builds se usaron su línea de comandos y sus herramientas; su página pide iniciar sesión y **no se vio funcionando**, ni se probaron sus guías de armado.
+La misma prensa de `examples/prensa` en los dos programas. En 3D Builds se usaron su línea de comandos y, con sesión iniciada, su página: editor, demo, fabricación y prueba de esfuerzo.
 
 | | 3D Builds | Agent3D antes | Agent3D ahora |
 |---|---|---|---|
 | Mandíbula fija con 3000 N: flecha | 0,0029 mm | 0,0029 mm | 0,0029 mm |
 | Tensión máxima | 7,5 MPa | 15,5 MPa en el borde fijo, 5,3 fuera de él | igual |
-| Tiempo de ese cálculo | unos 3 s | 48 s | 20 s |
+| Tiempo de ese cálculo | unos 3 s | 48 s | 10 s; 3 s si solo cambia la carga |
+| Fabricación animada, pieza a pieza | sí: fresa, torno, láser, impresión, coser, papel… | no | sí: fresa, taladro, torno, láser, sierra e impresión |
+| Avisos de lo que no se puede fabricar así | en el chat | no | en la pieza, con la cara señalada |
+| Archivos para el taller (STEP, 3MF, SVG, DXF) | sí | no, exportar geometría quedó fuera del alcance | no |
 | Física que se toca | sí | no, calcular y reproducir | sí |
 | Criterios escritos antes, con cumple / no cumple | sí | no | sí |
 | Choques en todo el recorrido | sí | posición a posición | sí |
@@ -46,4 +49,6 @@ La misma prensa de `examples/prensa` en los dos programas. En 3D Builds se usaro
 | Laminado con OrcaSlicer y visor de G-code | no visto | sí | sí |
 | Revisión de riesgos, cables, ajustes con probetas | no visto | sí | sí |
 
-Se tomaron ideas, no código, textos ni imágenes. Siguen siendo mejores allí: la rapidez del cálculo, el motivo escrito en cada versión y las escenas con muebles y manos.
+Se tomaron ideas, no código, textos ni imágenes. Siguen siendo mejores allí: la demo en un taller con manos, el sonido, los archivos para el taller, tirar de la fuerza con el ratón en la prueba de esfuerzo y el motivo escrito en cada versión.
+
+**Por qué calcula más rápido.** Usa el mismo método que las herramientas abiertas: tetraedros de diez nodos. La diferencia es que su solver es propio, solo hace el caso lineal de una pieza y trabaja en memoria. CalculiX es de uso general, y cada cálculo le cuesta escribir y leer archivos de texto y arrancar un programa. No es un método mejor, es un camino más corto, y a cambio no hace plasticidad ni caucho. Su documentación avisa de que la tensión lejos del pico puede leer un 20 % baja y de que no está validado para firmar un diseño. Agent3D sigue ahora la misma idea en el caso lineal y conserva CalculiX para lo demás (decisión 25).

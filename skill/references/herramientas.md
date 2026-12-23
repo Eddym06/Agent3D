@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 178 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 182 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -433,7 +433,7 @@ Selecciona piezas o caras. Sin argumentos, limpia la selección.
 
 Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados.
 
-- `mode` (texto): Banco: assemble, motion, steps, strength, review o print
+- `mode` (texto): Banco: assemble, motion, making, steps, strength, review o print
 - `camera` (objeto)
   - `position` (3 × número)
   - `target` (3 × número)
@@ -1150,6 +1150,55 @@ Anota cómo comprar unas piezas y las marca como «comprar». Cambia solo los ca
 
 Abre la guía de construcción en la pantalla del usuario, en el banco Armar, lista para leer o imprimir.
 
+
+## Fabricación
+
+### making_get
+*Leer cómo se fabrica* · consulta
+
+Plan de fabricación de cada pieza, deducido de su forma: `process` (print, mill, turn, laser, saw o buy) y por qué; `stock`, el material de partida (mm); `operations` en orden, con herramienta, lado por el que se entra y agujeros con diámetro y profundidad; `options`, qué otros procesos sirven; y `warnings`: caras a las que no llega la herramienta, rincones vivos, agujeros muy hondos. `proposal` es una propuesta sin confirmar: dilo así. Es orientativo: no conoce tolerancias, roscas ni la máquina, y no da tiempos ni precios.
+
+- `parts` (lista de texto): Vacío = todas; las iguales van juntas
+
+`making_get({})`  
+`making_get({"parts": ["p_1a2b3c4d"]})`  
+
+### making_set_operations
+*Escribir las operaciones* · modifica el proyecto; se deshace con project_undo
+
+Cambia la lista de operaciones de una pieza: sus textos, el orden o pasos a mano que el plan no puede deducir (roscas, acabados). Parte de making_get. Los agujeros de cada operación «drill» se rellenan solos con los que se abren por ese lado. Escribe solo lo que conste.
+
+- `parts`* (lista de texto): Piezas iguales
+- `operations`* (lista de objeto): La lista entera, en orden. Vacía = volver a la propuesta automática
+  - `op`* (`mill` / `drill` / `turn` / `print` / `laser` / `saw` / `hand`): hand = trabajo a mano: roscar, lijar, pintar, pegar
+  - `from` (`+x` / `-x` / `+y` / `-y` / `+z` / `-z`): Lado por el que entra la herramienta, en los ejes de `frame`
+  - `title`* (texto)
+  - `note` (texto): Qué hacer, en frases cortas
+  - `tool` (texto)
+
+`making_set_operations({"parts": ["p_1a2b3c4d"], "operations": [{"op": "mill", "from": "+z", "title": "Fresar por arriba"}, {"op": "hand", "title": "Roscar M6", "tool": "Macho M6", "note": "Con aceite, media vuelta adelante y un cuarto atrás."}]})`  
+
+### making_set_process
+*Decidir el proceso* · modifica el proyecto; se deshace con project_undo
+
+Decide cómo se fabrican unas piezas y rehace sus operaciones. También actualiza la guía de construcción (imprimir, cortar o fabricar). Si la forma no sale con ese proceso, se niega y explica por qué: mira `options` en making_get.
+
+- `parts`* (lista de texto): Una o varias piezas
+- `process`* (`print` / `mill` / `turn` / `laser` / `saw`): print = imprimir, mill = fresar de un bloque, turn = tornear de barra, laser = cortar de plancha, saw = cortar de barra. Para comprarla usa guide_assign con buy
+
+`making_set_process({"parts": ["p_1a2b3c4d"], "process": "turn"})`  
+
+### making_show
+*Enseñar la fabricación* · cambia la vista; no entra en el historial
+
+Abre el banco Fabricar en la pantalla del usuario y reproduce cómo se hace una pieza, desde el bloque en bruto. La animación es ilustrada.
+
+- `part` (texto): Vacío = la primera que se fabrica
+- `operation` (entero; mín. 1; por defecto `1`): Número de operación
+- `play` (sí/no; por defecto `true`): Reproducir la animación
+
+`making_show({})`  
+`making_show({"part": "p_1a2b3c4d", "operation": 2})`  
 
 ## Cableado físico
 

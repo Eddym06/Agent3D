@@ -1,0 +1,28 @@
+# Fabricación: cómo se hace cada pieza
+
+**Cuándo:** el usuario pregunta cómo se fabrica algo, qué material comprar para hacerlo, o si una forma se puede fresar, tornear, cortar o imprimir. Para el orden de montaje, [armado](armado.md); para las hojas que se imprimen, [construccion](construccion.md).
+
+## Pasos
+1. `making_get`. Las piezas iguales vienen juntas. Mira `process` y `why`: con `proposal: true` es una deducción, no una decisión.
+2. Si el usuario tiene otras máquinas o ideas, mira `options`: cada proceso dice si la forma sale (`fits`) y por qué. Decide con `making_set_process`. Para comprar una pieza, `guide_assign` con `supply: "buy"`.
+3. Lee `warnings` y cuéntalos antes de seguir. Traen las caras: enséñalas con `view_select`.
+
+   | `code` | Qué significa | Qué proponer |
+   |---|---|---|
+   | `unreachable` | Ninguna herramienta recta llega | Partir la pieza, abrir la zona o imprimirla |
+   | `sharp_corner` | Rincón interior en ángulo vivo | Un radio en el diseño, mayor que el de la fresa |
+   | `deep_hole` | Más de ocho diámetros de hondo | Agujero más ancho, o entrar por los dos lados |
+   | `small_hole` | Más estrecho que el grosor de la plancha | Cortarlo menor y repasarlo con broca |
+
+4. Añade lo que el plan no puede saber: roscas, soldadura, pintura, tratamientos. `making_set_operations` recibe la lista **entera**: copia la de `making_get`, cambia los textos y mete pasos `hand` donde toquen. Con la lista vacía vuelve la propuesta.
+5. `making_show` abre el banco Fabricar y lo reproduce en la pantalla del usuario.
+
+## Errores comunes
+- **Presentar la animación como una simulación de corte.** Es ilustrada: enseña el orden y qué material se quita. No calcula fuerzas, velocidades, vibraciones ni tolerancias.
+- **Dar tiempos o precios.** El plan no los conoce. No los inventes.
+- **Mandar solo el paso nuevo a `making_set_operations`.** Sustituye la lista completa.
+- **Suponer una rosca** por el diámetro de un agujero. Pregunta.
+- **Creer que `wasted_percent` es el coste.** Es la parte del bloque propuesto que acaba en viruta.
+
+## Comprobar
+`making_get`: sin `proposal` en lo que el usuario ya decidió y cada aviso contado. Antes de cortar, que lo revise quien vaya a fabricarlo.

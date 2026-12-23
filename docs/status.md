@@ -5,7 +5,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 ## Comprobado
 - Pruebas de servidor y de interfaz en Windows 11 y en el CI. En Windows se salta una: simula un OrcaSlicer de Linux.
 - Resistencia contra soluciones exactas y simulación contra casos conocidos: cifras en `docs/reports/B-1.md` y `B-2.md`.
-- Los seis bancos en Chrome DevTools con perfil vacío, en claro y oscuro, a 1440×900 y 1100×700, con la consola limpia.
+- Los seis bancos de entonces en Chrome DevTools con perfil vacío, en claro y oscuro, a 1440×900 y 1100×700, con la consola limpia.
 - De extremo a extremo sobre la versión compilada. Como persona: soltar un STEP, darle material, elegir caras con el ratón, calcular, revisar riesgos y guardar. Como IA, por MCP: leer lo que hizo la persona, medir, mirar, anotar, simular y deshacer, y comprobar que se le niega borrar sin permiso.
 - Instalación desde cero siguiendo el README, en Linux.
 - Las guías, con una IA sin contexto que solo tenía la skill y las herramientas: completó 13 encargos y lo que le costó se corrigió.
@@ -22,7 +22,8 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Física en vivo:** agarrar piezas con el ratón, mover juntas con esfuerzo limitado, pausa, reinicio y dejar las piezas así. La IA tira a la vez, en naranja. 165 fps.
 - **Requisitos** en el banco Revisar. En la prensa encuentra que el husillo choca con su soporte a −24 mm, y la primera medida tarda 1,5 s.
 - **Versión nueva de un STEP** desde la ventana y como IA: con un husillo 10 mm más largo se conservó todo y el requisito pasó a cumplirse.
-- **Resistencia:** de 48 a 20 s en la misma pieza y con el mismo resultado.
+- **Resistencia:** de 48 a 10 s en la misma pieza, y 3 s si solo cambia la carga, con el mismo resultado que CalculiX.
+- **Fabricar:** banco nuevo con la fabricación animada de cada pieza. Probado con la prensa y una chapa, en claro y oscuro, a 122–165 fps.
 
 ## Sin comprobar
 - Revisar un STEP salido de un programa de CAD real: las pruebas usan archivos generados aquí.

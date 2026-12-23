@@ -9,7 +9,7 @@
 4. Busca las caras con `measure_entities`: tipo, área, centro y normal. No adivines un id.
 5. `fea_set_fixture` donde de verdad se sujeta. `fixed` = no se mueve nada; `slide` = apoyada: resbala, pero tampoco se levanta.
 6. `fea_set_load`: `force` en N totales, `pressure` en MPa, `moment` en N·m. `-z` es hacia abajo en el mundo; `push` empuja contra la cara. Se reparte por toda la cara: si la carga real entra más arriba, añade el par que falta con `moment`.
-7. `fea_solve` con `quality: "draft"` para ver si el planteamiento tiene sentido; después `normal`. Para una cifra que importe, `converge: true`: son hasta tres cálculos y puede tardar minutos.
+7. `fea_solve` con `quality: "draft"` para ver si el planteamiento tiene sentido; después `normal`. Una pieza corriente tarda unos 10 s, y 3 s si solo cambian las cargas. Para una cifra que importe, `converge: true`: son hasta tres cálculos y puede tardar minutos.
 8. `fea_show` lo enseña y `fea_probe` lee un punto.
 
 ## Cómo leerlo
