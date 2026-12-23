@@ -125,6 +125,7 @@ class Project:
         self.revision = 0
         self.saved_revision = 0
         self.results: dict[str, bytes] = {}
+        self.checkpoints: dict[str, Document] = {}
         self._undo: list[_Change] = []
         self._redo: list[_Change] = []
         self._step: tuple[tuple[str, ...], bytes] | None = None

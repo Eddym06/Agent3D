@@ -10,7 +10,7 @@ from pydantic import Field
 
 from ..core.bus import Context, Params, command
 from ..core.errors import A3DError
-from ..core.project import Project
+from ..core.project import Project, clone_document
 
 
 class NewParams(Params):
@@ -100,6 +100,33 @@ def redo(ctx: Context) -> dict[str, Any]:
     return {"redone": label}
 
 
+class CheckpointParams(Params):
+    name: str = Field(min_length=1, max_length=80, description="Nombre corto, por ejemplo «antes de engrosar la base»")
+
+
+@command("project.checkpoint", "Guardar punto de control", kind="control")
+def checkpoint(ctx: Context, p: CheckpointParams) -> dict[str, Any]:
+    """Recuerda el estado actual con un nombre para poder volver a él. Dura mientras el proyecto siga abierto."""
+    points = ctx.app.project.checkpoints
+    points.pop(p.name, None)
+    points[p.name] = ctx.app.project.document
+    while len(points) > 30:
+        points.pop(next(iter(points)))
+    return {"checkpoints": list(points)}
+
+
+@command("project.restore", "Volver a un punto de control", kind="control")
+def restore(ctx: Context, p: CheckpointParams) -> dict[str, Any]:
+    """Vuelve a un punto de control. Se puede deshacer, así que sirve para comparar dos variantes."""
+    project = ctx.app.project
+    if p.name not in project.checkpoints:
+        raise A3DError("checkpoint_not_found", f"No hay un punto de control «{p.name}».", status=404,
+                       details={"known": list(project.checkpoints)})
+    patch = project.commit(f"Volver a «{p.name}»", clone_document(project.checkpoints[p.name]))
+    ctx.app.publish_document(patch, ctx.actor)
+    return {"changed": sorted(patch)}
+
+
 class StateParams(Params):
     include: list[str] = Field(
         ["parts", "joints", "steps"],
@@ -167,6 +194,12 @@ class WaitParams(JobParams):
 def job_get(ctx: Context, p: JobParams) -> dict[str, Any]:
     """Estado, progreso y resultado de un trabajo en segundo plano."""
     return ctx.app.jobs.get(p.job).model_dump()
+
+
+@command("jobs.wait", "Esperar trabajo", blocking=True, examples=[{"job": "job_1a2b3c4d5e", "timeout": 60}])
+def job_wait(ctx: Context, p: WaitParams) -> dict[str, Any]:
+    """Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso."""
+    return ctx.app.jobs.wait(p.job, p.timeout).model_dump()
 
 
 @command("jobs.list", "Listar trabajos")
