@@ -4,6 +4,7 @@ import type { Posture } from "../hands/anatomy";
 import type { Vec3 } from "../../core/scene";
 import type { Found } from "./detector.worker";
 import { OneEuro, smoothBoth } from "./filter";
+import { type Fitted, fitHand, placed } from "./fit";
 import { flat, fromWorld, HAND_MM, locate, solveHand, unflat, visibility } from "./landmarks";
 import type { Frames, HandFrame, Setup, Side } from "./types";
 
@@ -101,7 +102,7 @@ export interface RawFrame { t: number; hands: (Found & { side: Side })[] }
 /** La toma entera: rellena los huecos (diciéndolo), suaviza sin retraso y resuelve cada fotograma. null si la mano que trabaja casi no se vio. */
 export function bake(raw: readonly RawFrame[], b: Bench, hand: Side): Frames | null {
   if (raw.length < 6) return null;
-  const t0 = raw[0]!.t, t = raw.map((f) => f.t - t0), turn = toBench(b), aspect = b.width / Math.max(b.height, 1) || 4 / 3, hands: Frames["hands"] = {};
+  const t0 = raw[0]!.t, t = raw.map((f) => f.t - t0), turn = toBench(b), hands: Frames["hands"] = {};
   let anchor: Vector3 | null = null;
   for (const side of [hand, hand === "right" ? "left" : "right"] as Side[]) {
     const got = raw.map((f) => f.hands.find((h) => h.side === side)), known = got.flatMap((h, i) => (h ? [i] : []));
@@ -116,17 +117,34 @@ export function bake(raw: readonly RawFrame[], b: Bench, hand: Side): Frames | n
       });
     };
     const image = fill((h) => h.image), world = fill((h) => h.world);
-    const soft = smoothBoth(world.map((w) => w.map((v) => v * 1000)), t, 2.4, 0.04).map((w) => { const p = fromWorld(w.map((v) => v / 1000)); return b.bones ? reconcile(p, b.bones) : p; });
-    let last: Posture | undefined;
-    const solved = soft.map((p) => { const s = solveHand(p, side, last); last = s.posture; return s; });
-    const size = [...solved.map((s) => s.scale)].sort((x, y) => x - y)[solved.length >> 1]!, k = b.hand_mm / HAND_MM / size;
-    const rel = soft.map((p, i) => p.map((v) => v.clone().sub(solved[i]!.origin).multiplyScalar(k)));
-    const place = smoothBoth(rel.map((p, i) => locate(p, image[i]!, b.fov_deg, aspect).toArray()), t, 1.4, 0.015).map((v) => new Vector3(...(v as Vec3)));
-    const posture = smoothBoth(solved.map((s) => flat(s.posture)), t, 4, 0.05);
+    // Cada fotograma visto se ajusta entero a la imagen, partiendo del anterior; los huecos se rellenan entre sus vecinos.
+    const view = { fov_deg: b.fov_deg, width: b.width || 640, height: b.height || 480, hand_mm: b.hand_mm };
+    let before: Fitted | null = null, lastSeen = -2;
+    const fits = got.map((h, i) => {
+      if (!h) return null;
+      const f: Fitted = fitHand(h.image, h.world, side, view, i - lastSeen > 3 ? null : before);
+      before = f; lastSeen = i;
+      return f;
+    });
+    // q y -q son el mismo giro: se elige el que sigue al anterior para poder promediar.
+    let sign: Quaternion | null = null;
+    for (const f of fits) if (f) { if (sign && f.quat.dot(sign) < 0) f.quat.set(-f.quat.x, -f.quat.y, -f.quat.z, -f.quat.w); sign = f.quat; }
+    const rows = (pick: (f: Fitted) => number[]) => {
+      let k = 0;
+      return fits.map((f, i) => {
+        if (f) return pick(f);
+        while (k < known.length && known[k]! < i) k++;
+        const a = known[k - 1] ?? known[0]!, c = known[k] ?? known.at(-1)!, u = c > a ? (t[i]! - t[a]!) / (t[c]! - t[a]!) : 0, p = pick(fits[a]!), q = pick(fits[c]!);
+        return p.map((v, j) => v + (q[j]! - v) * u);
+      });
+    };
+    const place = smoothBoth(rows((f) => f.pos.toArray()), t, 1.4, 0.015).map((v) => new Vector3(...(v as Vec3)));
+    const quat = smoothBoth(rows((f) => f.quat.toArray()), t, 3, 1).map((v) => new Quaternion(...(v as [number, number, number, number])).normalize());
+    const posture = smoothBoth(rows((f) => flat(f.posture)), t, 4, 0.05);
     anchor ??= anchorFor(place[known[0]!]!, turn, b);
-    hands[side] = solved.map((s, i): HandFrame => {
-      const q = turn.clone().multiply(s.quat).normalize();
-      return { conf: got[i]?.score ?? 0, seen: got[i] ? visibility(rel[i]!, b.hand_mm / HAND_MM) : [0, 0, 0, 0, 0], posture: posture[i]!, pos: place[i]!.clone().sub(anchor!).applyQuaternion(turn).toArray(), quat: [q.x, q.y, q.z, q.w], image: image[i]!, world: world[i]! };
+    hands[side] = fits.map((f, i): HandFrame => {
+      const q = turn.clone().multiply(quat[i]!).normalize(), own = f && placed(f, side, view);
+      return { conf: got[i]?.score ?? 0, seen: own ? visibility(own.map((p) => p.sub(f.pos)), b.hand_mm / HAND_MM) : [0, 0, 0, 0, 0], posture: posture[i]!, pos: place[i]!.clone().sub(anchor!).applyQuaternion(turn).toArray(), quat: [q.x, q.y, q.z, q.w], image: image[i]!, world: world[i]! };
     });
   }
   return { t, hands };

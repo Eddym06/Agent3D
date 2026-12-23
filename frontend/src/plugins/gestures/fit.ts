@@ -13,15 +13,11 @@ const RAD = Math.PI / 180, FOLLOW = 0.62, N = 23, M = 17;
 const THUMB = (() => { const e = pose({ ...REST, thumb: [0, 0, 0, 0, 0] })[boneOf("thumb", 0)]!.elements; return [e[0]!, e[1]!, e[2]!, e[4]!, e[5]!, e[6]!, e[8]!, e[9]!, e[10]!]; })();
 const BASES = DIGITS.map((d) => CHAINS[d].base), BONES = DIGITS.map((d) => CHAINS[d].bones);
 
-/** Proporciones de la mano de la persona frente a la modelo: nudillos (5 × x, y, z) y huesos (5 × 3). null = las de la modelo. */
-export interface Shape { bases: number[][]; bones: number[][] }
-
 /** Los 21 puntos de la mano modelo derecha, 63 números en `out`. Lo mismo que `pointsOf`, sin matrices: se llama miles de veces por segundo. */
-export function joints(q: ArrayLike<number>, shape: Shape | null, out: Float64Array): Float64Array {
+export function joints(q: ArrayLike<number>, out: Float64Array): Float64Array {
   out[0] = out[1] = out[2] = 0;
-  const bases = shape?.bases ?? BASES, bones = shape?.bones ?? BONES;
   for (let d = 0; d < 5; d++) {
-    const at = 3 + d * 12, base = bases[d]!, len = bones[d]!, j = d ? 5 + (d - 1) * 3 : 0;
+    const at = 3 + d * 12, base = BASES[d]!, len = BONES[d]!, j = d ? 5 + (d - 1) * 3 : 0;
     let x = base[0]!, y = base[1]!, z = base[2]!, f1: number, f2: number, f3: number, cz: number, sz: number, cy = 1, sy = 0;
     if (d) { const a = q[j]! * RAD; cz = Math.cos(a); sz = Math.sin(a); f1 = q[j + 1]!; f2 = f1 + q[j + 2]!; f3 = f2 + q[j + 2]! * FOLLOW; }
     else { const a = -q[1]! * RAD, b = -q[2]! * RAD; cz = Math.cos(a); sz = Math.sin(a); cy = Math.cos(b); sy = Math.sin(b); f1 = q[0]!; f2 = f1 + q[3]!; f3 = f2 + q[4]!; }
@@ -39,7 +35,7 @@ export function joints(q: ArrayLike<number>, shape: Shape | null, out: Float64Ar
   return out;
 }
 
-export interface View { fov_deg: number; width: number; height: number; hand_mm: number; shape: Shape | null }
+export interface View { fov_deg: number; width: number; height: number; hand_mm: number }
 export interface Fitted { posture: Posture; quat: Quaternion; /** Muñeca en ejes de cámara, mm. */ pos: Vector3; /** Error medio en la imagen, en tanto por uno del tamaño de la mano. */ miss: number }
 
 const LO = Float64Array.from(JOINT_LIMITS, (l) => l[0]), HI = Float64Array.from(JOINT_LIMITS, (l) => l[1]), HOME = Float64Array.from(flat(REST));
@@ -47,7 +43,8 @@ const LO = Float64Array.from(JOINT_LIMITS, (l) => l[0]), HI = Float64Array.from(
 const EASE = Float64Array.from([70, 70, 45, 70, 70, ...FINGERS.flatMap(() => [30, 95, 110])]);
 /** Lo que se fía de cada punto: los nudillos y la muñeca son más firmes que las yemas. */
 const TRUST = Float64Array.from({ length: 21 }, (_, i) => (i === 0 ? 0.8 : i === 1 ? 0.45 : [5, 9, 13, 17].includes(i) ? 1.1 : 1));
-export const TUNE = { z: 26, robustZ: 0, ease: 1, last: 40 };
+/** Holguras: profundidad que da el detector (mm de mano modelo) y cambio de un fotograma al siguiente (grados). */
+const Z_SLACK = 26, LAST = 40;
 const ROWS = 21 * 3 + M * 3 + 6;
 
 /** `before`: el fotograma anterior, para arrancar cerca y no temblar. */
@@ -69,7 +66,7 @@ export function fitHand(image: readonly number[], world: readonly number[], side
     x.set(flat(posture)); x[M + 3] = 0;
     if (pos) { x[M + 3] = pos.x; x[M + 4] = pos.y; x[M + 5] = pos.z; }
     else {
-      joints(x, v.shape, pts);
+      joints(x, pts);
       let a = 0, b = 0;
       const seen: [number, number][] = [];
       for (const i of [0, 5, 9, 13, 17]) { p.set(pts[i * 3]! * mirror, pts[i * 3 + 1]!, pts[i * 3 + 2]!).multiplyScalar(k).applyQuaternion(quat); seen.push([p.x, p.y]); }
@@ -82,7 +79,7 @@ export function fitHand(image: readonly number[], world: readonly number[], side
   const size = Math.max(hx - lx, hy - ly, 0.02), sharp = 1 / (size * 0.028), last = before ? Float64Array.from(flat(before.posture)) : null;
 
   const residual = (x: Float64Array, base: Quaternion, r: Float64Array) => {
-    joints(x, v.shape, pts);
+    joints(x, pts);
     const ax = x[M]!, ay = x[M + 1]!, az = x[M + 2]!, angle = Math.hypot(ax, ay, az), s = angle > 1e-9 ? Math.sin(angle / 2) / angle : 0.5;
     q.set(ax * s, ay * s, az * s, Math.cos(angle / 2)).multiply(base);
     const { x: qx, y: qy, z: qz, w: qw } = q;
@@ -95,14 +92,14 @@ export function fitHand(image: readonly number[], world: readonly number[], side
       // Un punto muy desviado (tapado o confundido) deja de tirar.
       const w = TRUST[i]! / Math.sqrt(1 + (ex * ex + ey * ey) / 9);
       r[n++] = ex * w; r[n++] = ey * w;
-      const ez = ((rz - deep[i]!) / (k * TUNE.z)) * (i ? 1 : 0);
-      r[n++] = TUNE.robustZ ? ez / Math.sqrt(1 + (ez * ez) / TUNE.robustZ) : ez;
+      const ez = ((rz - deep[i]!) / (k * Z_SLACK)) * (i ? 1 : 0);
+      r[n++] = ez;
     }
     for (let i = 0; i < M; i++) {
       const a = x[i]!;
-      r[n++] = (a - HOME[i]!) / (EASE[i]! * TUNE.ease);
+      r[n++] = (a - HOME[i]!) / EASE[i]!;
       r[n++] = (Math.max(LO[i]! - a, 0) + Math.max(a - HI[i]!, 0)) * 0.35;
-      r[n++] = last ? (a - last[i]!) / TUNE.last : 0;
+      r[n++] = last ? (a - last[i]!) / LAST : 0;
     }
     for (let f = 1; f < 4; f++) { const i = 5 + f * 3; r[n++] = (x[i + 1]! - x[i - 2]!) / 60; r[n++] = (x[i + 2]! - x[i - 1]!) / 70; }
     return r;
@@ -167,20 +164,7 @@ function cholesky(A: Float64Array, b: Float64Array, damp: number): Float64Array 
 }
 
 /** Los 21 puntos en el espacio, en ejes de cámara y mm: para saber qué dedo tapa a cuál. */
-export function placed(f: Pick<Fitted, "posture" | "quat" | "pos">, side: Side, v: Pick<View, "hand_mm" | "shape">): Vector3[] {
-  const p = joints(flat(f.posture), v.shape, new Float64Array(63)), k = v.hand_mm / HAND_MM, m = side === "left" ? -k : k;
+export function placed(f: Pick<Fitted, "posture" | "quat" | "pos">, side: Side, v: Pick<View, "hand_mm">): Vector3[] {
+  const p = joints(flat(f.posture), new Float64Array(63)), k = v.hand_mm / HAND_MM, m = side === "left" ? -k : k;
   return Array.from({ length: 21 }, (_, i) => new Vector3(p[i * 3]! * m, p[i * 3 + 1]! * k, p[i * 3 + 2]! * k).applyQuaternion(f.quat).add(f.pos));
-}
-
-/** Proporciones de esa mano, de una imagen con la mano abierta y de frente a la cámara: cada hueso frente al de la modelo. */
-export function shapeOf(image: readonly number[], v: Pick<View, "width" | "height">): Shape {
-  const at = (i: number) => new Vector3(image[i * 3]! * v.width, -image[i * 3 + 1]! * v.height, 0), rest = joints(HOME, null, new Float64Array(63));
-  const far = (i: number, j: number) => at(i).distanceTo(at(j)), model = (i: number, j: number) => Math.hypot(rest[i * 3]! - rest[j * 3]!, rest[i * 3 + 1]! - rest[j * 3 + 1]!, rest[i * 3 + 2]! - rest[j * 3 + 2]!);
-  const palm = [[0, 5], [0, 9], [0, 13], [0, 17], [5, 17]] as const, unit = palm.reduce((s, [i, j]) => s + far(i, j), 0) / palm.reduce((s, [i, j]) => s + model(i, j), 0);
-  const near = (v2: number) => Math.min(Math.max(v2, 0.78), 1.25);
-  return {
-    // El pulgar apunta hacia la cámara y se ve corto: no se puede medir así, se queda con el de la modelo.
-    bases: BASES.map((b, d) => (d ? b.map((x) => x * near(far(0, 1 + d * 4) / unit / model(0, 1 + d * 4))) : [...b])),
-    bones: BONES.map((b, d) => (d ? b.map((x, s) => x * near(far(1 + d * 4 + s, 2 + d * 4 + s) / unit / x)) : [...b])),
-  };
 }
