@@ -68,7 +68,7 @@ function fluted(h: number, flutes: number, turns: number, core: number, point: n
 }
 
 /** Sombra blanda bajo la máquina, para que no flote. */
-function shade(k: Kit, x: number, y: number): Mesh {
+export function shade(k: Kit, x: number, y: number): Mesh {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const p = c.getContext("2d")!, g = p.createRadialGradient(64, 64, 18, 64, 64, 64);
@@ -94,6 +94,30 @@ export interface Rig {
   front?: number;
   /** Todo lo que hay que encuadrar, de lado a lado. */
   span: Vector3;
+}
+
+/** Broca, fresa y plato de planear, con la punta en el origen y `len` de largo. `size` elige y ajusta la que toca a su radio. */
+export function cutters(k: Kit, s: number, len: number, drilling: boolean): { root: Group; size(r: number): void } {
+  const p = paints(k), root = new Group(), big = s * 0.12;
+  const end = new Group(), face = new Group(), bit = new Group();
+  const reach = len + s * 0.02, arbor = k.mesh(rod(s * 0.05, len, 32), p.steel, 0, 0, len / 2 + s * 0.05);
+  if (drilling) {
+    const twist = k.mesh(fluted(reach, 2, reach / (s * 0.16), 0.55, 0.62), p.steel);
+    bit.add(twist);
+  } else {
+    end.add(k.mesh(fluted(reach, 3, reach / (s * 0.42), 0.62, 0), p.ground));
+    face.add(k.mesh(turned([[0, s * 0.014], [0.82, s * 0.014], [1, s * 0.03], [0.96, s * 0.07], [0.6, s * 0.1], [0.5, s * 0.16], [0, s * 0.16]]), p.steel));
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, tooth = k.mesh(box(0.2, 0.09, s * 0.045, 0.01), p.carbide, Math.cos(a) * 0.9, Math.sin(a) * 0.9, s * 0.022); tooth.rotation.z = a; face.add(tooth); }
+  }
+  root.add(end, face, bit, arbor);
+  return {
+    root,
+    size(r) {
+      const wide = r > big;
+      bit.scale.set(r, r, 1); face.scale.set(r, r, 1); end.scale.set(r, r, 1);
+      face.visible = arbor.visible = wide; end.visible = !wide;
+    },
+  };
 }
 
 /** Fresadora y taladro: mesa, mordaza y cabezal. `s` es el tamaño del bloque. */
@@ -126,29 +150,15 @@ export function millRig(k: Kit, s: number, grip: number, drilling: boolean, heig
     const u = i / 8, x = side * (s * 0.2 + Math.sin(u * Math.PI) * s * 0.09 - u * s * 0.09), z = len + s * 0.26 - u * s * 0.42;
     head.add(i < 8 ? k.mesh(new CylinderGeometry(s * 0.022, s * 0.026, s * 0.055, 16).rotateX(Math.PI / 2), p.rubber, x, -s * 0.05 * u, z) : k.mesh(rod(s * 0.008, s * 0.07, 16, s * 0.022).rotateY(side * 0.5), p.carbide, x, -s * 0.05, z));
   }
-  const end = new Group(), face = new Group(), bit = new Group();
-  const reach = len + s * 0.02, arbor = k.mesh(rod(s * 0.05, len, 32), p.steel, 0, 0, len / 2 + s * 0.05);
-  if (drilling) {
-    const twist = k.mesh(fluted(reach, 2, reach / (s * 0.16), 0.55, 0.62), p.steel);
-    bit.add(twist);
-  } else {
-    end.add(k.mesh(fluted(reach, 3, reach / (s * 0.42), 0.62, 0), p.ground));
-    face.add(k.mesh(turned([[0, s * 0.014], [0.82, s * 0.014], [1, s * 0.03], [0.96, s * 0.07], [0.6, s * 0.1], [0.5, s * 0.16], [0, s * 0.16]]), p.steel));
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, tooth = k.mesh(box(0.2, 0.09, s * 0.045, 0.01), p.carbide, Math.cos(a) * 0.9, Math.sin(a) * 0.9, s * 0.022); tooth.rotation.z = a; face.add(tooth); }
-  }
-  turning.add(end, face, bit, arbor);
+  const cutter = cutters(k, s, len, drilling);
+  turning.add(cutter.root);
   root.add(head);
-  const big = s * 0.12;
   return {
     root, bed, span: new Vector3(s * 1.5, s * 1.2, bed + height + s * 0.75),
     tool(at, r, spin) {
       head.position.copy(at);
       turning.rotation.z = -spin;
-      bit.scale.set(r, r, 1);
-      const wide = r > big;
-      face.visible = wide; end.visible = !wide;
-      face.scale.set(r, r, 1); end.scale.set(r, r, 1);
-      arbor.visible = wide;
+      cutter.size(r);
     },
     hold(half) { jaws.forEach((j, i) => { j.position.y = (i ? 1 : -1) * half; }); },
   };

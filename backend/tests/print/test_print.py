@@ -416,6 +416,12 @@ def test_arcs_do_not_brake_at_every_piece():
     assert arc == pytest.approx(np.pi * 20 / 50 + 2 * 45 / 1000 / 2 * 0.9, rel=0.01)
 
 
+def test_structure_comes_from_the_profile_or_the_model():
+    kinds = [motion.Machine.read(f"; printer_model = {n}\n" + x).structure for n, x in
+             (("Creality K1C", ""), ("Prusa MK4S", ""), ("Otra", "; printer_structure = corexy\n"))]
+    assert kinds == ["corexy", "i3", "corexy"]
+
+
 def test_clean_print_has_no_warnings():
     _, moving, out, codes_ = simulated(tower(50, 50, 0, 6))
     assert codes_ == {} and out["layers"] == 30
@@ -447,3 +453,18 @@ def test_simulate_and_machine(acme, run):
     assert now["layer"] == 2 and 0 < now["time_s"] < sim["time_s"]
     assert acme.bus.execute("print.machine", {"slice": out["id"], "layer": 9}).error["code"] == "layer_missing"
     assert acme.jobs.wait(acme.bus.execute("print.simulate", {"slice": out["id"], "plate": 3}).job.id, 30).error["code"] == "plate_missing"
+
+
+def test_misspelt_default_profile_falls_back_to_the_closest(monkeypatch):
+    def entry(**own):
+        return {"own": own, "inherits": "", "includes": [], "instantiation": True}
+
+    fits = {"compatible_printers": ["M"]}
+    index = {"V": {"machine": {"M": entry()}, "filament": {},
+                   "process": {"0.12mm Fine @X Ender-3": entry(**fits), "0.20mm Standard @X Ender-3": entry(**fits), "0.20mm Standard @X Ender3 Pro": entry()}}}
+    monkeypatch.setattr(orca, "_index", lambda exe: index)
+    orca.flat.cache_clear()
+    assert orca.default_profile("x", "process", "M", "0.20mm Standard @X Ender3") == "0.20mm Standard @X Ender-3"
+    assert orca.default_profile("x", "process", "M", "0.12mm Fine @X Ender-3;otro") == "0.12mm Fine @X Ender-3"
+    assert orca.default_profile("x", "filament", "M", "PLA") == "PLA"
+    orca.flat.cache_clear()

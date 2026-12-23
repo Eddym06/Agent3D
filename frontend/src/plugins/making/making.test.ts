@@ -1,5 +1,6 @@
 import { BoxGeometry, CylinderGeometry } from "three";
 import { describe, expect, it } from "vitest";
+import { latheFit, millFit } from "./models";
 import type { Vec3 } from "../../core/scene";
 import { basisFor, cross, drill, mill, Profile, silhouette, trace, type Hole, type Way } from "./field";
 
@@ -59,4 +60,11 @@ describe("quitar material", () => {
     expect(p.now[middle]).toBeLessThan(6.1);
     expect(p.parted).toBeGreaterThan(0.8);
   });
+});
+it("escala las máquinas para que la pieza quepa", () => {
+  const { f, gap } = latheFit(10, 96);
+  expect([10 / f <= 60, (96 + gap) / f <= 390, gap / f]).toEqual([true, true, 32]);
+  expect((900 + latheFit(100, 900).gap) / latheFit(100, 900).f).toBeLessThanOrEqual(390.001);
+  expect(millFit([79, 163, 29.5], 29.5)).toBe(1);
+  expect(millFit([600, 300, 20], 300)).toBeCloseTo(300 / 95);
 });

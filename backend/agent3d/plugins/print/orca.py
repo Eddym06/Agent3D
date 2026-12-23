@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import logging
@@ -200,6 +201,18 @@ def compatible(exe: str, kind: str, machine: str) -> list[str]:
             if machine in allowed or (not allowed and v == _LIBRARY):
                 out.add(name)
     return sorted(out)
+
+
+def _exists(exe: str, kind: str, name: str) -> bool:
+    return any(name in vendor[kind] for vendor in _index(exe).values())
+
+
+def default_profile(exe: str, kind: str, machine: str, named: str) -> str:
+    """El perfil que la impresora trae por defecto. Algunos fabricantes lo citan con una errata: entonces, el compatible que más se parece."""
+    named = named.split(";")[0]
+    if not named or _exists(exe, kind, named):
+        return named
+    return next(iter(difflib.get_close_matches(named, compatible(exe, kind, machine), 1, 0)), named)
 
 
 def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str, Any]], plate: str, job: JobContext,

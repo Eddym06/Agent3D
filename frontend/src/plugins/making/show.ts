@@ -10,6 +10,7 @@ import { CASTER_LAYER } from "../viewer/ground";
 import type { Stand } from "../viewer/stage";
 import { type Basis, basisFor, box, cross, drill, type Field, type Hole, mill, Profile, silhouette, type Solid, toFrame, trace, type Way, wayVector } from "./field";
 import { benchRig, Chips, Kit, latheRig, laserRig, millRig, printRig, type Rig, sawRig } from "./machines";
+import { latheFit, latheModel, millFit, millModel } from "./models";
 
 export type Op = "mill" | "drill" | "turn" | "print" | "laser" | "saw" | "hand";
 export interface Operation { n: number; op: Op; from: Way; title: string; note: string; tool: string; holes?: (Hole & { face: string })[] }
@@ -170,13 +171,13 @@ export class Show {
         const scale = Math.max(...stock.size), fields: Field[] = [];
         if (op.op === "mill") { const cut = mill(tri, op.from, cur.low, cur.high, bounds, solid, holes, first && below > 0.5); solid = cut.after; if (!cut.field.empty) fields.push(cut.field); }
         else for (const h of op.holes ?? []) { const cut = drill(h, op.from, cur.low, cur.high, solid); solid = cut.after; if (!cut.field.empty) fields.push(cut.field); }
-        const rig = millRig(k, scale, grip, op.op === "drill", tall), shift = new Vector3(-mid[0]!, -mid[1]!, rig.bed - all.low[2]);
+        const rig = await millModel(k, scale, grip, op.op === "drill", tall, millFit(stock.size, tall)).catch(() => millRig(k, scale, grip, op.op === "drill", tall)), shift = new Vector3(-mid[0]!, -mid[1]!, rig.bed - all.low[2]);
         rig.hold!((all.high[1] - all.low[1]) / 2, 0);
         const layers = fields.map((f) => new Remains(k, f, op.op === "drill" ? colour : raw, fresh, op.op === "drill" ? (m?.roughness ?? 0.6) : 0.72, op.op === "drill" ? metal * 0.8 : metal * 0.45)), hop = 0.22;
         const total = fields.reduce((t, f) => t + f.seconds, 0) + hop * Math.max(0, fields.length - 1), idle = new Vector3(0, 0, rig.bed + tall + scale * 0.35);
         const spot = (f: Field, u: number) => { const a = f.at(u); return { at: new Vector3(a.u, a.v, a.w).add(shift), r: a.r, cut: a.cut }; };
         stop = {
-          op, rig, layers, shift, quat: rotation(b), seconds: fields.length ? clamp(total, 3, op.op === "mill" ? 13 : 9) : 1.5, focus: new Vector3(0, 0, rig.bed + tall * 0.5), radius: scale * 0.8,
+          op, rig, layers, shift, quat: rotation(b), seconds: fields.length ? clamp(total, 3, op.op === "mill" ? 13 : 9) : 1.5, focus: new Vector3(0, 0, rig.bed + tall * 0.7), radius: scale * 0.98,
           drive: (u) => {
             let t = u * total, now = { at: idle, r: scale * 0.05, cut: false };
             layers.forEach((l, i) => {
@@ -198,14 +199,14 @@ export class Show {
         }
         first = false;
       } else if (op.op === "turn") {
-        const r = stock.size[0] / 2, cx = (stock.low[0] + stock.high[0]) / 2, cy = (stock.low[1] + stock.high[1]) / 2, gap = Math.max(r * 0.8, 4), z0 = stock.low[2] - gap, back = Math.max(r * 1.2, 6), len = stock.high[2] - z0;
+        const r = stock.size[0] / 2, cx = (stock.low[0] + stock.high[0]) / 2, cy = (stock.low[1] + stock.high[1]) / 2, { f, gap } = latheFit(r, stock.high[2] - stock.low[2]), z0 = stock.low[2] - gap, back = Math.max(r * 1.2, 6), len = stock.high[2] - z0;
         const n = 300, dz = (len + back) / n, radii = silhouette(tri, cx, cy, z0 - back, dz, n), profile = new Profile(z0 - back, dz, n, radii, r, low[2], high[2]);
-        const rig = latheRig(k, r, len, len > r * 7), shift = new Vector3(rig.front! - z0, cy, rig.bed - cx), bar = new Bar(k, profile, cx, cy, raw, fresh, metal * 0.6), axis = new Vector3(0, 0, rig.bed);
+        const rig = await latheModel(k, r, len, len > r * 7, f).catch(() => latheRig(k, r, len, len > r * 7)), shift = new Vector3(rig.front! - z0, cy, rig.bed - cx), bar = new Bar(k, profile, cx, cy, raw, fresh, metal * 0.6), axis = new Vector3(0, 0, rig.bed);
         const basis: Basis = { u: [0, 0, 1], v: [0, -1, 0], w: [1, 0, 0] }, before = solid;
         solid = (x, y, z) => { const i = Math.floor((z - z0 + back) / dz); return i >= 0 && i < n && z >= low[2] && z <= high[2] && Math.hypot(x - cx, y - cy) <= radii[i]! + 0.01 && before(x, y, z); };
         const slip = new Vector3(rig.front! + len * 0.5, 0, rig.bed);
         stop = {
-          op, rig, layers: [], bar, shift, quat: rotation(basis), seconds: clamp(profile.seconds, 6, 13), focus: slip, radius: Math.max(len * 0.68, r * 3.6),
+          op, rig, layers: [], bar, shift, quat: rotation(basis), seconds: clamp(profile.seconds, 6, 13), focus: slip, radius: Math.max(len * 0.86, r * 4.4),
           drive: (u) => { bar.seek(u); const a = profile.at(u); return { at: new Vector3(a.z + shift.x, -Math.max(a.r, 0), axis.z), r: r * 0.05, cut: a.cut }; },
         };
         cur.low = [...low]; cur.high = [...high];

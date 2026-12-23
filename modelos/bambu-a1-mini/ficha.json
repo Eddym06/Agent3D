@@ -1,0 +1,17 @@
+{
+ "nombre": "Bambu Lab A1 mini",
+ "estructura": "i3",
+ "cama": [
+  180,
+  180,
+  180
+ ],
+ "boquilla": 4.76,
+ "barra": 25,
+ "exterior": [
+  347,
+  315,
+  365
+ ],
+ "nota": "Una sola columna, a la derecha: la barra del eje X va en voladizo hacia la izquierda."
+}

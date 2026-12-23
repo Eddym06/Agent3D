@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
+import { Vector3 } from "three";
 import type { Part } from "../../core/contract.gen";
 import { duration, groupWarnings, isIncluded, type PartCheck } from "./state";
+import { hose } from "./catalog";
 import { type Motion, purged, sample } from "./sim";
 import { decodeToolpath } from "./toolpath";
 
@@ -35,4 +37,8 @@ it("sabe qué hace la impresora en cada instante", () => {
   expect(sample(m, 0.5)).toMatchObject({ at: [5, 0, 1], done: 3, part: 0, kind: "travel", layer: 0 });
   expect(sample(m, 2)).toMatchObject({ at: [20, 0, 1], done: 3, part: 0.5, kind: "other", layer: 1 });
   expect(sample(m, 99)).toMatchObject({ at: [30, 0, 1], done: 3, part: 1 });
+});
+it("el tubo de filamento conserva su largo", () => {
+  const up = new Vector3(0, 0, 1), out = new Vector3(-1, 0, 0), end = new Vector3(95, 74, 436);
+  for (const x of [-128, 0, 128]) for (const z of [146, 402]) expect(hose(new Vector3(x, 0, z), up, end, out, 470).getLength()).toBeCloseTo(470, -1);
 });

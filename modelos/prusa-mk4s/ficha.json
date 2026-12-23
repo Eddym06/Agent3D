@@ -1,0 +1,21 @@
+{
+ "nombre": "Prusa MK4S",
+ "estructura": "i3",
+ "cama": [
+  250,
+  210,
+  220
+ ],
+ "boquilla": 4,
+ "barra": 14,
+ "exterior": [
+  500,
+  550,
+  400
+ ],
+ "nota": "Marco vertical de chapa plana, varillas lisas en Z, piezas negras con acentos naranjas, pantalla delantera con mando giratorio, bobina arriba.",
+ "estimado": [
+  "boquilla",
+  "exterior"
+ ]
+}

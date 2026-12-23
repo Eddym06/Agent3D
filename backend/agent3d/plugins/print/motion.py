@@ -23,6 +23,8 @@ TRAVEL = len(gcode.TYPES)  # Tipo de los movimientos sin material.
 CELL = 0.4  # mm, cuadrícula para saber qué hay debajo
 COARSE = 10  # celdas por cada una de la cuadrícula gruesa, la del cabezal
 GAP = 0.4  # mm de hueco que se da por apoyado: entre el soporte y la pieza siempre se deja uno
+# Sus perfiles no dicen la estructura, y la cama baja en vez de ir y venir.
+COREXY = ("Creality K1", "Creality K2", "Prusa CORE One", "Voron 2.4", "Voron Trident", "RatRig V-Core")
 _CONFIG = re.compile(r"^; (\w+) = (.*)$", re.MULTILINE)
 
 
@@ -62,7 +64,7 @@ class Machine:
             pairs = [p.split("x") for p in raw.get(key, "").split(",") if "x" in p]
             return [(float(a), float(b)) for a, b in pairs]
 
-        structure = raw.get("printer_structure", "")
+        structure = raw.get("printer_structure", "") or ("corexy" if m.name.startswith(COREXY) else "")
         m.structure = {"corexy": "corexy", "hbot": "corexy", "i3": "i3"}.get(structure, "i3")
         if structure not in ("corexy", "hbot", "i3"):
             m.assumed.append("printer_structure")

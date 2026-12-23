@@ -220,7 +220,8 @@ def profiles(ctx: Context, p: ProfilesParams) -> dict[str, Any]:
         return {"count": len(found), "printers": found[:60]}
     machine = orca.flat(exe, "machine", p.printer)
     return {"printer": p.printer, "bed": orca.bed_of(machine), "nozzle": machine.get("nozzle_diameter"),
-            "default_process": machine.get("default_print_profile"), "default_filament": machine.get("default_filament_profile"),
+            "default_process": orca.default_profile(exe, "process", p.printer, machine.get("default_print_profile") or ""),
+            "default_filament": [orca.default_profile(exe, "filament", p.printer, f) for f in machine.get("default_filament_profile") or []],
             "plates": list(orca.BEDS), "default_plate": orca.default_plate(exe, p.printer, machine),
             "processes": orca.compatible(exe, "process", p.printer), "filaments": orca.compatible(exe, "filament", p.printer)}
 

@@ -110,8 +110,8 @@ def prepare(ctx: Context, asked: Recipe) -> Setup:
                        hint="Pregunta al usuario y busca el nombre exacto con print.profiles. Después se recuerda.")
     path = str(exe)
     machine = dict(orca.flat(path, "machine", recipe.printer))
-    recipe.process = recipe.process or machine.get("default_print_profile") or ""
-    recipe.filament = recipe.filament or next(iter(machine.get("default_filament_profile") or []), "")
+    recipe.process = recipe.process or orca.default_profile(path, "process", recipe.printer, machine.get("default_print_profile") or "")
+    recipe.filament = recipe.filament or orca.default_profile(path, "filament", recipe.printer, next(iter(machine.get("default_filament_profile") or []), ""))
     process, filament = dict(orca.flat(path, "process", recipe.process)), dict(orca.flat(path, "filament", recipe.filament))
     recipe.plate = recipe.plate or orca.default_plate(path, recipe.printer, machine)  # type: ignore[assignment]
     heat = orca.bed_temperature(filament, str(recipe.plate))

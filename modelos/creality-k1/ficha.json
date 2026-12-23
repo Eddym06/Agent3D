@@ -1,0 +1,21 @@
+{
+ "nombre": "Creality K1",
+ "estructura": "corexy",
+ "cama": [
+  220,
+  220,
+  250
+ ],
+ "boquilla": 4,
+ "barra": 45,
+ "exterior": [
+  355,
+  355,
+  480
+ ],
+ "nota": "Cerrada, bastidor oscuro de aluminio, puerta de vidrio y tapa transparente.",
+ "estimado": [
+  "boquilla",
+  "exterior"
+ ]
+}

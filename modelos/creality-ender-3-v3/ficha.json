@@ -1,0 +1,21 @@
+{
+ "nombre": "Creality Ender-3 V3",
+ "estructura": "i3",
+ "cama": [
+  220,
+  220,
+  250
+ ],
+ "boquilla": 4,
+ "barra": 14,
+ "exterior": [
+  433,
+  413,
+  491
+ ],
+ "nota": "Portico de fundicion oscuro, abierto, pantalla tactil a la derecha.",
+ "estimado": [
+  "boquilla",
+  "exterior"
+ ]
+}

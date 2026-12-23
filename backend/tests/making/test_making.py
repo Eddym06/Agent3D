@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from build123d import Axis, Box, Cylinder, Pos, Rot, fillet
+from build123d import Align, Axis, Box, Cylinder, Pos, Rot, fillet
 
 from agent3d.core.models import Part, Pose
 
@@ -58,6 +58,14 @@ def test_hidden_groove_is_reported(add, one):
     p = one()
     found = next(w for w in p["warnings"] if w["code"] == "unreachable")
     assert found["faces"]
+
+
+def test_small_steps_of_a_shaft_are_reachable(add, one):
+    up = (Align.CENTER, Align.CENTER, Align.MIN)
+    add(Cylinder(9, 60, align=up) + Pos(0, 0, 60) * Cylinder(7, 110, align=up) + Pos(0, 0, 170) * Cylinder(5, 50, align=up))
+    p = one()
+    assert p["process"] == "turn"
+    assert "unreachable" not in {w["code"] for w in p["warnings"]}
 
 
 def test_shaft_is_turned_from_standard_bar(add, one):

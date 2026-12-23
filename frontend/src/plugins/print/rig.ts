@@ -6,7 +6,7 @@ import type { Report } from "./sim";
 /** Altura de la cama sobre el suelo, en mm. */
 const FLOOR = 62;
 
-export interface Printer { root: Group; /** Va con la cama: aquí se cuelga lo impreso, con el origen en el centro de la cama. */ plate: Group; move(at: [number, number, number]): Vector3 }
+export interface Printer { root: Group; /** Va con la cama: aquí se cuelga lo impreso, con el origen en el centro de la cama. */ plate: Group; /** Altura de la cama con Z = 0. */ zero: number; /** Cerrada: se mira por la puerta. */ closed?: boolean; move(at: [number, number, number]): Vector3 }
 
 export function buildPrinter(k: Kit, { structure, bed: [w, d, h], origin, radius, nozzle, rod }: Report["machine"]): Printer {
   const body = k.paint("#8b918f", 0.6, 0.05), dark = k.paint("#26292b", 0.6, 0.3), steel = k.paint("#a7adb2", 0.3, 0.9), sheet = k.paint("#4b4740", 0.85, 0.15), brass = k.paint("#b59a55", 0.35, 0.8), rubber = k.paint("#1c1e1f", 0.85);
@@ -54,15 +54,20 @@ export function buildPrinter(k: Kit, { structure, bed: [w, d, h], origin, radius
     add(root, 2 * side + 42, 34, 30, body, [0, back + 14, tall], 5);
   }
 
-  const at3 = new Vector3();
+  return rigged({ structure, bed: [w, d, h], origin }, root, plate, head, beam, structure === "corexy" ? FLOOR + h : FLOOR);
+}
+
+/** Mueve las partes. `zero` es la altura de la cama sobre el suelo con Z = 0. */
+export function rigged({ structure, bed: [w, d], origin }: Pick<Report["machine"], "structure" | "bed" | "origin">, root: Group, plate: Group, head: Group, beam: Group, zero: number): Printer {
+  const at3 = new Vector3(), core = structure === "corexy";
   return {
-    root, plate,
+    root, plate, zero,
     move([x, y, z]) {
       const px = x - origin[0] - w / 2, py = y - origin[1] - d / 2;
-      if (structure === "corexy") { plate.position.set(0, 0, FLOOR + h - z); at3.set(px, py, FLOOR + h); }
-      else { plate.position.set(0, -py, FLOOR); at3.set(px, 0, FLOOR + z); }
+      if (core) { plate.position.set(0, 0, zero - z); at3.set(px, py, zero); }
+      else { plate.position.set(0, -py, zero); at3.set(px, 0, zero + z); }
       head.position.copy(at3);
-      beam.position.set(0, structure === "corexy" ? at3.y : 0, at3.z);
+      beam.position.set(0, core ? at3.y : 0, at3.z);
       return at3;
     },
   };

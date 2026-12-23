@@ -264,6 +264,9 @@ def _read(store: GeometryStore, gid: str, raw: str) -> Reading:
                 h.way, h.at = other, tuple(round(v, 4) for v in at)
             else:
                 ways.append(h.way)
+    # Una cara pequeña puede no merecer otra postura y aun así tener acceso: solo falta la que nadie ve.
+    for r in reach.values():
+        left &= ~r
     names = [name for name, _, _ in mesh.faces]
     totals, lost = np.bincount(owner, minlength=len(names)), np.bincount(owner[left], minlength=len(names))
     missed = [names[i] for i in np.nonzero(lost > np.maximum(0.25 * totals, 12))[0]]

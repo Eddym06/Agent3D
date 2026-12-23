@@ -17,7 +17,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | httpx | BSD-3-Clause | Descarga verificada de OrcaSlicer |
 | uvicorn, numpy, scipy, networkx | BSD-3-Clause | Servidor y cálculo |
 | pillow | MIT-CMU | Imágenes |
-| three, three-mesh-bvh, react, zustand, motion, uplot, vite, vitest | MIT | Interfaz |
+| three, three-mesh-bvh (también en `modelos/`), react, zustand, motion, uplot, vite, vitest | MIT | Interfaz |
 | typescript | Apache-2.0 | Compilación |
 | avr8js 0.21.1 | MIT (npm y su archivo LICENSE) | Emulador del Arduino Uno, en un proceso aparte de Node |
 | @phosphor-icons/react | MIT | Iconos |
