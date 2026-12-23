@@ -21,9 +21,9 @@ const themed = (name: string) => {
 /** Cama de impresión: base, cuadrícula de 10 mm y el volumen útil. */
 function bedLayer(scene: SceneApi, [w, d, h]: number[]): () => void {
   const group = new Group();
-  const base = new Mesh(new PlaneGeometry(w, d), new MeshBasicMaterial({ color: themed("--surface-2"), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+  const base = new Mesh(new PlaneGeometry(w, d), new MeshBasicMaterial({ color: themed("--surface-2"), toneMapped: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
   base.position.z = -0.02;
-  const box = new LineSegments(new EdgesGeometry(new BoxGeometry(w, d, h)), new LineBasicMaterial({ color: themed("--border-strong"), transparent: true, opacity: 0.6 }));
+  const box = new LineSegments(new EdgesGeometry(new BoxGeometry(w, d, h)), new LineBasicMaterial({ color: themed("--border-strong"), toneMapped: false, transparent: true, opacity: 0.6 }));
   box.position.z = h! / 2;
   group.add(base, box);
   const off = scene.addLayer("print.bed", group);

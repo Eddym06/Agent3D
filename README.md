@@ -36,6 +36,8 @@ backend\.venv\Scripts\agent3d serve --open examples\prensa\prensa.a3d
 
 Abre http://127.0.0.1:8100. Tus proyectos y archivos subidos quedan en la carpeta `Agent3D` de tu usuario.
 
+Para actualizar: `git pull` y repite las líneas de `uv sync` y `pnpm install; pnpm build`. Si se te olvida, el servidor lo avisa al arrancar.
+
 En Linux es igual, con `backend/.venv/bin/agent3d`.
 
 ### Programas opcionales

@@ -265,7 +265,8 @@ function Verdict() {
   if (p && p.max_strain_percent > 0.01) return say(true, null, t("fea.partial"), t("fea.partialNote", { mm: sig(p.permanent_mm ?? 0) }));
   if (factor === null) return <p className="muted">{t("fea.factorNone")}</p>;
   // Un factor de miles no dice que la pieza aguante, sino que la carga puesta no es la de verdad.
-  const huge = factor > 100, figure = huge ? "> 100" : sig(factor), about = (key: string) => `${t(key)}${huge ? `. ${t("fea.factorHuge")}` : ""}`;
+  const huge = factor > 100, figure = huge ? "> 100" : sig(factor), edge = s.factor !== null && s.factor < factor * 0.95 ? `. ${t("fea.factorEdge", { n: sig(s.factor) })}` : "";
+  const about = (key: string) => `${t(key)}${edge}${huge ? `. ${t("fea.factorHuge")}` : ""}`;
   if (s.strength.basis === "ultimate") return say(factor < 1, figure, t(factor < 1 ? "fea.breaks" : "fea.belowBreak"), about("fea.factorUltimate"));
   return say(factor < 1, figure, t(factor < 1 ? "fea.over" : "fea.below"), about("fea.factorYield"));
 }

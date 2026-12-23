@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 from build123d import Box, Cylinder, Pos
-from conftest import SAMPLE
 from fastapi.testclient import TestClient
 
 from agent3d.api.app import create_app
@@ -19,6 +18,9 @@ from agent3d.core.errors import A3DError
 from agent3d.core.geometry import GeometryStore, MeshData
 from agent3d.core.models import Limits, Pose
 from agent3d.core.project import Project
+from agent3d.core.runtime import REPO
+
+SAMPLE = REPO / "examples" / "prensa" / "prensa.a3d"
 
 
 class _Sleep(Params):

@@ -6,6 +6,18 @@ import argparse
 import logging
 import os
 import sys
+from pathlib import Path
+
+
+def web_warning(frontend: Path) -> str | None:
+    """Tras actualizar el repositorio, el servidor seguiría enseñando la interfaz compilada antes, sin que se note."""
+    build = "cd frontend; pnpm install; pnpm build"
+    page, sources = frontend / "dist" / "index.html", frontend / "src"
+    if not page.is_file():
+        return f"La interfaz no está compilada. Ejecuta: {build}"
+    if sources.is_dir() and max(f.stat().st_mtime for f in sources.rglob("*") if f.is_file()) > page.stat().st_mtime:
+        return f"La interfaz compilada es más antigua que su código. Ejecuta: {build}"
+    return None
 
 
 def main() -> None:
@@ -42,7 +54,10 @@ def main() -> None:
     import uvicorn
 
     from .api.app import create_app
-    from .core.runtime import Runtime
+    from .core.runtime import REPO, Runtime
+
+    if warning := web_warning(REPO / "frontend"):
+        logging.getLogger("agent3d").warning(warning)
 
     runtime = Runtime()
     if args.open:
