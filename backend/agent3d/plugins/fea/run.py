@@ -420,9 +420,29 @@ class SolveParams(Params):
     title: str | None = Field(None, max_length=120)
 
 
+_meshes: dict[str, msh.TetMesh] = {}  # Las últimas mallas: cambiar una carga no obliga a mallar otra vez
+
+
+def _mesh(gmsh: tools.Tool, ctx: Context, geo: Geometry, quality: str, work: Path, size: float, refine: list[msh.Refine] | None, limit: int | None) -> msh.TetMesh:
+    from hashlib import sha256
+
+    def build() -> msh.TetMesh:
+        return msh.tetrahedralize(gmsh.path, ctx.geometry, geo, quality, work, ctx.job, size=size, refine=refine, limit=limit)
+
+    if refine:
+        return build()
+    key = sha256(f"{gmsh.version}|{quality}|{size}|{limit}|{geo.model_dump_json()}".encode()).hexdigest()
+    mesh = _meshes.pop(key, None) or build()
+    _meshes[key] = mesh
+    for old in list(_meshes)[:-3]:
+        _meshes.pop(old, None)
+    return mesh
+
+
 @command("fea.solve", "Calcular resistencia", kind="control", job=True, examples=[{}, {"quality": "draft"}, {"quality": "normal", "converge": True}])
 def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
-    """Calcula tensiones y deformaciones del estudio con Gmsh y CalculiX, que deben estar instalados (mira fea.tools).
+    """Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX.
+    Los dos programas deben estar instalados (mira fea.tools). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos.
     Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto
     al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico.
     Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría."""
@@ -452,7 +472,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
             note = f" (malla {k + 1})" if rounds > 1 else ""
             job.progress(low + 0.02, f"Mallando{note}")
             try:
-                mesh = msh.tetrahedralize(gmsh.path, ctx.geometry, geo, p.quality, work, job, size=size, refine=refine, limit=NONLINEAR_LIMIT if nonlinear else None)
+                mesh = _mesh(gmsh, ctx, geo, p.quality, work, size, refine, NONLINEAR_LIMIT if nonlinear else None)
             except A3DError as exc:
                 if k and exc.code == "mesh_failed":
                     break  # La malla más fina no salió: lo ya calculado sigue valiendo.
@@ -478,7 +498,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
     finally:
         shutil.rmtree(work, ignore_errors=True)
     summary["seconds"] = round(time.monotonic() - started, 1)
-    summary["tools"] = {"gmsh": gmsh.version, "calculix": ccx.version}
+    summary["tools"] = {"gmsh": gmsh.version} | ({"solver": "agent3d"} if passes[-1].solution.own else {"calculix": ccx.version})
     fields = _fields(doc, study, last)
     rid, created = new_id("res"), time.time()
     head = {"id": rid, "title": p.title or study.name, "created": created, "design": design_key(doc, study), "definition": study.model_dump(), "geometry": geo.id, "summary": summary}

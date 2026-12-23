@@ -173,26 +173,51 @@ def test_rubber_stretch(rt, run, add, face, job):
     assert r["factor"] is None and any("30 %" in w for w in r["warnings"]) == (r["max_stretch_percent"] > 30)
 
 
-def test_iterative_solver_matches_the_direct_one(rt, run, add, face, job, monkeypatch):
-    """Las mallas grandes de piezas macizas usan otro solver: tiene que dar lo mismo que el directo."""
-    from agent3d.plugins.fea import solver
+CASES = {
+    # forma, material, sujeción, cara cargada (eje, lado), dirección
+    "maciza con agujero": (lambda: Box(50, 40, 30) - Cylinder(8, 60), "steel", [((2, -1), "fixed")], (0, 1), "z"),
+    "esbelta": (lambda: Box(200, 6, 6), "steel", [((0, -1), "fixed")], (0, 1), "-z"),
+    "chapa fina": (lambda: Box(80, 60, 1.5), "pla", [((0, -1), "fixed")], (0, 1), "-z"),
+    "goma, casi incompresible": (lambda: Box(30, 20, 10), "tpu", [((2, -1), "fixed")], (2, 1), "x"),
+    "apoyos deslizantes girados": (lambda: Box(40, 30, 20), "steel", [((0, -1), "slide"), ((1, -1), "slide"), ((2, -1), "slide")], (0, 1), "pull"),
+}
 
-    geo = add(Box(50, 40, 30) - Cylinder(8, 60))
-    run("fea.create_study", part="p_pieza")
-    run("fea.set_fixture", faces=[face(geo, 2, -1)])
-    run("fea.set_load", faces=[face(geo, 0, 1)], kind="force", value=5000, direction="z")
-    kinds, real = [], solver.suits_iterative
 
-    def watch(p):
-        kinds.append(real(p))
-        return kinds[-1]
+@pytest.mark.parametrize("name", CASES)
+def test_own_solver_matches_calculix(rt, run, add, face, job, monkeypatch, name):
+    """El cálculo lineal se hace en memoria; CalculiX, con los mismos tetraedros, tiene que dar lo mismo."""
+    from agent3d.plugins.fea import fast
 
-    monkeypatch.setattr(solver, "suits_iterative", watch)
-    monkeypatch.setattr(solver, "BIG", 10**9)
-    direct = job("fea.solve")
-    monkeypatch.setattr(solver, "BIG", 100)
-    fast = job("fea.solve")
-    assert kinds == [False, True]
-    assert fast["max_displacement"]["value"] == pytest.approx(direct["max_displacement"]["value"], rel=0.005)
-    assert fast["max_von_mises"]["value"] == pytest.approx(direct["max_von_mises"]["value"], rel=0.01)
-    assert fast["equilibrium_error_percent"] < 0.5  # El directo queda por debajo de 0,01
+    shape, material, fixtures, loaded, direction = CASES[name]
+    geo = add(shape(), material=material, pose=Pose(position=(5, 6, 7), quat=(0.2, 0.3, 0.1, 0.9)))
+    run("fea.create_study", part="p_pieza", model="linear")
+    for where, kind in fixtures:
+        run("fea.set_fixture", faces=[face(geo, *where)], kind=kind)
+    run("fea.set_load", faces=[face(geo, *loaded)], kind="force", value=50, direction=direction)
+    solved, real = [], fast.solve
+    monkeypatch.setattr(fast, "solve", lambda *a: solved.append(real(*a)) or solved[-1])
+    own = job("fea.solve", quality="draft")
+    assert len(solved) == 1, "no ha convergido"
+
+    def fail(*_):
+        raise fast.NotConverged("prueba")
+
+    monkeypatch.setattr(fast, "solve", fail)
+    calculix = job("fea.solve", quality="draft")
+    assert own["max_displacement"]["value"] == pytest.approx(calculix["max_displacement"]["value"], rel=1e-3)
+    assert own["max_von_mises"]["value"] == pytest.approx(calculix["max_von_mises"]["value"], rel=2e-3)
+    assert own["equilibrium_error_percent"] < 0.01
+
+
+def test_own_solver_declines_a_loose_part():
+    """Si algo puede moverse como un sólido, no inventa un resultado."""
+    import numpy as np
+
+    from agent3d.plugins.fea import fast
+
+    corners = np.array([[0, 0, 0], [10, 0, 0], [0, 10, 0], [0, 0, 10]], float)
+    nodes = np.vstack([corners, [(corners[a] + corners[b]) / 2 for a, b in fast.EDGES]])
+    pull = np.zeros((10, 3))
+    pull[3, 2] = 1.0
+    with pytest.raises(fast.NotConverged):
+        fast.solve(nodes, np.arange(10)[None], 210_000, 0.3, {0: np.eye(3)}, pull)
