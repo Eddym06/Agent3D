@@ -83,11 +83,16 @@ class Item(Model):
         return self
 
 
+Bench = Literal["assemble", "motion", "steps", "strength", "review", "print"]
+_BENCHES = "Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba"
+
+
 class Panel(Model):
     id: str
     title: str = Field(min_length=1, max_length=60)
     note: str = Field("", max_length=300)
     author: Literal["human", "agent", "system"] = "agent"
+    benches: list[Bench] = []
     items: list[Item] = Field(min_length=1, max_length=MAX_ITEMS)
 
 
@@ -260,10 +265,11 @@ def _row(panel: Panel) -> dict[str, Any]:
 class CreateParams(Params):
     title: str = Field(min_length=1, max_length=60)
     note: str = Field("", max_length=300, description="Para qué sirve, en una frase")
+    benches: list[Bench] = Field([], description=_BENCHES)
     items: list[Item] = Field(min_length=1, max_length=MAX_ITEMS)
 
 
-_EXAMPLE = {"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "items": [
+_EXAMPLE = {"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "benches": ["assemble", "motion"], "items": [
     {"kind": "slider", "label": "Apertura", "unit": "mm", "min": -30, "max": 30, "step": 0.5, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value",
      "source": {"command": "joints.list", "path": "joints.id=j_jaw.value"}},
     {"kind": "button", "label": "Volver al montaje", "command": "joints.reset"}]}
@@ -280,7 +286,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
         raise A3DError("too_many_panels", f"Ya hay {MAX_PANELS} paneles.", hint="Borra alguno con panels.delete.")
     for item in p.items:
         check_item(item)
-    panel = Panel(id=new_id("panel"), title=p.title.strip(), note=p.note.strip(), author=ctx.actor, items=p.items)
+    panel = Panel(id=new_id("panel"), title=p.title.strip(), note=p.note.strip(), author=ctx.actor, benches=p.benches, items=p.items)
     _store(ctx, {**panels, panel.id: panel})
     return {"panel": panel.id, "readings": _read(ctx, panel)}
 
@@ -292,17 +298,18 @@ class PanelParams(Params):
 class UpdateParams(PanelParams):
     title: str | None = Field(None, min_length=1, max_length=60)
     note: str | None = Field(None, max_length=300)
+    benches: list[Bench] | None = Field(None, description=_BENCHES)
     items: list[Item] | None = Field(None, min_length=1, max_length=MAX_ITEMS, description="Sustituye todos los elementos")
 
 
 @command("panels.update", "Editar panel", kind="edit", examples=[{"panel": "panel_1a2b3c4d", "title": "Apertura de la mordaza"}])
 def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
-    """Cambia el título, la nota o los elementos de un panel. Solo toca lo que envíes."""
+    """Cambia el título, la nota, dónde se ve o los elementos de un panel. Solo toca lo que envíes."""
     panels = _load(ctx)
     old = _get(ctx, p.panel)
     for item in p.items or []:
         check_item(item)
-    new = old.model_copy(update={k: v for k, v in (("title", p.title), ("note", p.note), ("items", p.items)) if v is not None})
+    new = old.model_copy(update={k: v for k, v in (("title", p.title), ("note", p.note), ("benches", p.benches), ("items", p.items)) if v is not None})
     _store(ctx, {**panels, new.id: new})
     return {"panel": new.id, "readings": _read(ctx, new)}
 

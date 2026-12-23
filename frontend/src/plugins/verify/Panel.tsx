@@ -58,7 +58,7 @@ export function VerifyPanel() {
           <Switch id={id} checked={limits.wall !== null} onChange={(on) => setLimits({ wall: on ? 0.8 : null })} />
         </span>
       )}</Field>
-      <Button variant={report && !report.stale ? "default" : "primary"} busy={busy} onClick={() => void verify()}>{t(busy ? "verify.running" : report ? "verify.again" : "verify.run")}</Button>
+      <Button busy={busy} onClick={() => void verify()}>{t(busy ? "verify.running" : report ? "verify.again" : "verify.run")}</Button>
       {!report && <p className="muted">{t("verify.hint")}</p>}
       {report?.stale && <p className="verify-stale"><Warning size={14} weight="fill" aria-hidden />{t("verify.stale")}</p>}
       {report && !pending.length && <Empty title={t(done.length ? "verify.allAccepted" : "verify.none")}><p>{t("verify.noneHint", { n: report.checked.length })}</p></Empty>}

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { BufferGeometry, Group, Line, LineDashedMaterial, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry, Vector3 } from "three";
 import type { Step } from "../../core/contract.gen";
 import { num, t } from "../../core/i18n";
-import { withScene } from "../../core/scene";
+import { keepView, withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { themedHex, useSettledTheme } from "../motion/theme";
 import { poseAt } from "./path";
@@ -70,6 +70,8 @@ export function Stage() {
   const list = doc?.steps as Step[] | undefined, step = list?.[index];
 
   useEffect(() => leave, []);
+  // El recorrido mueve la vista de paso en paso. Al salir se vuelve a donde estaba, o el modelo queda medio fuera.
+  useEffect(keepView, []);
   // Las mallas llegan después del documento: withScene y el cambio de piezas vuelven a colocarlo todo.
   useEffect(() => withScene(() => { goTo(useSteps.getState().index, useSteps.getState().phase); }), []);
   useEffect(() => { if (list && index >= list.length) useSteps.setState({ index: Math.max(0, list.length - 1), phase: 1, playing: null }); draw(); }, [doc?.parts, doc?.geometries, list, pending, index]);

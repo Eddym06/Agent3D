@@ -50,6 +50,21 @@ export function provideScene(scene: SceneApi | null) {
 
 export const getScene = () => current;
 
+let returning: Camera | null = null;
+/** Para lo que mueve la vista por su cuenta: recuerda dónde estaba y devuelve cómo volver. */
+export function keepView(): () => void {
+  let before: Camera | null = null;
+  // Al saltar de un banco a otro, la vista aún viene de camino: vale el destino, no el punto por donde pasa.
+  const stop = withScene((scene) => { before ??= returning ?? scene.camera(); });
+  return () => {
+    stop();
+    const to = before;
+    if (!to || !current) return;
+    returning = to;
+    void current.flyTo(to).finally(() => { if (returning === to) returning = null; });
+  };
+}
+
 /** Ejecuta `fn` cuando el visor esté listo; lo que devuelva se llama al desmontar. */
 export function withScene(fn: Ready): () => void {
   waiting.set(fn, current ? fn(current) : undefined);

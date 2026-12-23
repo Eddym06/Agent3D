@@ -94,8 +94,8 @@ function follow(step: Step) {
   if (!Number.isFinite(lo.x)) return;
   const radius = Math.max(lo.distanceTo(hi) / 2, all[0].distanceTo(all[1]) * 0.27), now = scene.camera();
   const target = lo.clone().add(hi).multiplyScalar(0.5), dir = new Vector3(...(now.position as Vec3)).sub(new Vector3(...(now.target as Vec3))).normalize();
-  // La tarjeta tapa la izquierda: se encuadra en el hueco libre y se desplaza el centro hacia él.
-  const { clientWidth: w, clientHeight: h } = scene.three.canvas, card = w > 560 ? 288 : 0, half = ((now.fov ?? 35) * Math.PI) / 360;
+  // La tarjeta tapa la esquina de arriba a la izquierda: el centro se corre un poco hacia el lado libre.
+  const { clientWidth: w, clientHeight: h } = scene.three.canvas, card = w > 560 ? 150 : 0, half = ((now.fov ?? 35) * Math.PI) / 360;
   const distance = (radius * 1.12) / Math.sin(Math.min(half, Math.atan(Math.tan(half) * Math.max((w - card) / Math.max(h, 1), 0.1))));
   const right = dir.clone().cross(new Vector3(0, 0, 1)).normalize().negate();
   target.addScaledVector(right, (-card * distance * Math.tan(half)) / Math.max(h, 1));

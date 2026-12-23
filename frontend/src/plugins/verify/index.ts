@@ -16,7 +16,7 @@ export default definePlugin({
   onEvent: onVerifyEvent,
   panels: () => [
     { id: "verify.marker", slot: "overlay", title: t("verify.title"), order: 20, component: Marker, modes },
-    { id: "verify.report", slot: "right", title: t("verify.title"), order: 5, component: VerifyPanel, actions: VerifyActions, modes },
+    { id: "verify.report", slot: "right", title: t("verify.title"), order: 8, component: VerifyPanel, actions: VerifyActions, modes },
   ],
   actions: () => [
     { id: "verify.run", label: t("verify.run"), icon: Ruler, keywords: "interferencias holguras paredes geometria choques", when: (s) => s.session?.mode === "review" && !useVerify.getState().busy, run: () => void verify() },

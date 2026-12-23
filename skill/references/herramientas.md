@@ -1758,9 +1758,10 @@ Crea un panel a medida para el usuario: deslizadores, números, interruptores, l
 
 - `title`* (texto)
 - `note` (texto; por defecto `""`): Para qué sirve, en una frase
+- `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
 - `items`* (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source})
 
-`panels_create({"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "items": [{"kind": "slider", "label": "Apertura", "unit": "mm", "min": -30, "max": 30, "step": 0.5, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value", "source": {"command": "joints.list", "path": "joints.id=j_jaw.value"}}, {"kind": "button", "label": "Volver al montaje", "command": "joints.reset"}]})`  
+`panels_create({"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "benches": ["assemble", "motion"], "items": [{"kind": "slider", "label": "Apertura", "unit": "mm", "min": -30, "max": 30, "step": 0.5, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value", "source": {"command": "joints.list", "path": "joints.id=j_jaw.value"}}, {"kind": "button", "label": "Volver al montaje", "command": "joints.reset"}]})`  
 
 ### panels_delete
 *Quitar panel* · modifica el proyecto; se deshace con project_undo
@@ -1799,11 +1800,12 @@ Mueve un control de un panel o pulsa un botón: ejecuta su comando con ese valor
 ### panels_update
 *Editar panel* · modifica el proyecto; se deshace con project_undo
 
-Cambia el título, la nota o los elementos de un panel. Solo toca lo que envíes.
+Cambia el título, la nota, dónde se ve o los elementos de un panel. Solo toca lo que envíes.
 
 - `panel`* (texto): Id del panel, por ejemplo panel_1a2b3c4d
 - `title` (texto)
 - `note` (texto)
+- `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
 - `items` (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source}): Sustituye todos los elementos
 
 `panels_update({"panel": "panel_1a2b3c4d", "title": "Apertura de la mordaza"})`  

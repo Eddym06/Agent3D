@@ -12,6 +12,7 @@ from pydantic import Field
 from ...core.bus import Context, Params, command, registry
 from ...core.errors import A3DError
 from ...core.models import Document
+from ...core.project import Project
 from . import rules
 
 KEY = "safety/informe.json"
@@ -56,10 +57,11 @@ def set_context(ctx: Context, p: ContextParams) -> dict[str, Any]:
     return {"context": now, "questions": rules.questions(now, ctx.doc)}
 
 
-def design_key(doc: Document) -> str:
+def design_key(project: Project) -> str:
+    doc = project.document
     parts = [(p.id, p.geometry, p.material, p.density, p.supply, p.visible, [round(v, 3) for v in (*p.home.position, *p.home.quat)]) for p in doc.parts.values()]
     joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()]
-    return hashlib.sha256(json.dumps([parts, joints, context(doc)], sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return hashlib.sha256(json.dumps([parts, joints, context(doc), sorted(k for k in project.results if k.startswith("fea/"))], sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 @command("safety.review", "Revisar riesgos", kind="control", job=True)
@@ -81,7 +83,7 @@ def review(ctx: Context) -> dict[str, Any]:
     done = ctx.app.bus.execute("fea.list_results", {}, actor=ctx.actor).result if "fea.list_results" in known else []
     found += rules.strength(doc, c, done or []) + rules.surroundings(doc, c) + rules.loose(doc)
     found.sort(key=lambda r: rules.ORDER[r["level"]])
-    report = {"created": time.time(), "design": design_key(doc), "context": c, "risks": found, "not_checked": gaps, "note": NOTE}
+    report = {"created": time.time(), "design": design_key(project), "context": c, "risks": found, "not_checked": gaps, "note": NOTE}
     with ctx.app.bus.lock:
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se revisaba.", hint="Vuelve a revisar.")
@@ -89,19 +91,20 @@ def review(ctx: Context) -> dict[str, Any]:
         project.touch()
     ctx.app.publish_project(ctx.actor)
     ctx.emit("safety.finished", {"risks": len(found)})
-    return _present(project.document, report)
+    return _present(project, report)
 
 
-def _present(doc: Document, report: dict[str, Any]) -> dict[str, Any]:
+def _present(project: Project, report: dict[str, Any]) -> dict[str, Any]:
+    doc = project.document
     notes = _notes(doc)
     risks = [{**r, "handled": r["id"] in notes, "note": str(notes.get(r["id"], {}).get("note", "")), "by": notes.get(r["id"], {}).get("by")} for r in report["risks"]]
-    return {**report, "risks": risks, "open": sum(not r["handled"] for r in risks), "questions": rules.questions(context(doc), doc), "stale": design_key(doc) != report["design"]}
+    return {**report, "risks": risks, "open": sum(not r["handled"] for r in risks), "questions": rules.questions(context(doc), doc), "stale": design_key(project) != report["design"]}
 
 
 def _report(ctx: Context) -> dict[str, Any] | None:
     raw = ctx.app.project.results.get(KEY)
     try:
-        return _present(ctx.doc, json.loads(raw)) if raw else None
+        return _present(ctx.app.project, json.loads(raw)) if raw else None
     except (ValueError, KeyError, TypeError, AttributeError):
         return None
 

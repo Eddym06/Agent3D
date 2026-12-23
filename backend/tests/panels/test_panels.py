@@ -79,3 +79,10 @@ def test_edit_and_delete(prensa, run):
     assert run("panels.list") == []
     with pytest.raises(AssertionError):
         run("panels.read", panel=pid)
+
+
+def test_only_where_it_helps(run, prensa):
+    made = run("panels.create", actor="agent", title="Mordaza", benches=["motion"], items=[{"kind": "text", "text": "Gira despacio"}])
+    assert run("panels.list")[0]["benches"] == ["motion"] and prensa.project.document.ext["panels"]["items"][0]["benches"] == ["motion"]
+    run("panels.update", panel=made["panel"], benches=[])
+    assert run("panels.list")[0]["benches"] == [] and run("panels.list")[0]["items"][0]["text"] == "Gira despacio"

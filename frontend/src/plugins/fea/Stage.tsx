@@ -5,7 +5,7 @@ import {
   BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, LineSegments, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3,
 } from "three";
 import { num, t } from "../../core/i18n";
-import { getScene, type SceneApi, withScene } from "../../core/scene";
+import { getScene, keepView, type SceneApi, withScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { IconButton, Slider } from "../../ui";
 import { themed, useSettledTheme } from "../motion/theme";
@@ -265,7 +265,10 @@ export function Stage() {
   const shared = useShared(), study = activeStudy(studies, shared), wanted = study && shared.result !== undefined ? shared.result : study?.results[0]?.result;
   useEffect(() => { enter(); return leave; }, []);
   useEffect(() => { void load(wanted); }, [wanted]);
+  useEffect(keepView, []);
   const current = result && result.id === wanted ? result : null, on = !!current && shared.visible !== false && !busy;
+  // El mapa es de una sola pieza: se mira de cerca, no perdida entre las demás.
+  useEffect(() => (on ? withScene((s) => void s.fit([current!.summary.part])) : undefined), [on, current?.summary.part]);
   const field: FieldKey = current && shared.field && current.values[shared.field] ? shared.field : "von_mises";
   const scale = current ? scaleOf(current, shared, drag) : 0;
   useMap(current, field, on);

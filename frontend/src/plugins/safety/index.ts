@@ -17,7 +17,7 @@ export default definePlugin({
   modes: () => [{ id: "review", label: t("safety.mode"), icon: ShieldWarning, order: 45 }],
   panels: () => [
     { id: "safety.risks", slot: "right", title: t("safety.title"), order: 4, component: RisksPanel, modes },
-    { id: "safety.context", slot: "right", title: t("safety.context"), order: 12, component: ContextPanel, modes },
+    { id: "safety.context", slot: "right", title: t("safety.context"), order: 6, component: ContextPanel, modes },
   ],
   actions: () => [{ id: "safety.run", label: t("safety.run"), icon: ShieldWarning, keywords: "seguridad peligro atrapamiento niños filos vuelco", when: (s) => Object.keys(s.document?.parts ?? {}).length > 0,
     run: () => { useStore.getState().patchSession({ mode: "review" }); void run("view.set", { mode: "review" }); void review(); } }],
