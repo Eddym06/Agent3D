@@ -5,7 +5,7 @@ Escrito el 23-12-2026. Tú trabajas en la nube, desde este repositorio. Este doc
 ## Qué hay que conseguir
 Que un conjunto de Agent3D funcione con su electrónica: el programa **real** de un Arduino o un ESP32 corre dentro de Agent3D, mueve servos y motores en la física, escribe en una pantalla y lee sensores. Y que se pueda aprender a montarlo: jumpers, baterías, chips y soldadura.
 
-La persona y la IA lo usan por igual: todo pasa por un comando del bus.
+**La IA es quien trabaja; la persona pide, mira y decide.** Diseña primero los comandos para la IA: que con pocos pasos monte el circuito, escriba el programa, lo ejecute y compruebe sola si funciona, leyendo pines, pantalla, serie y avisos. La interfaz enseña lo que hace y deja intervenir. Todo pasa por un comando del bus.
 
 ## Lee antes de escribir código
 1. `CLAUDE.md`: reglas y comandos.

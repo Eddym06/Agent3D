@@ -14,6 +14,7 @@ backend/.venv/Scripts/python -m agent3d.cli contracts; cd frontend; pnpm contrac
 ```
 
 ## Reglas
+- La IA es quien trabaja; la persona pide, mira y decide (decisión 29). Diseña cada función primero para la IA.
 - Todo cambio pasa por un comando del bus. La interfaz no tiene caminos propios.
 - Identificadores del código en inglés; textos, comentarios y docs en español. Textos visibles siempre con `t()`.
 - Sin dependencias nuevas sin pasar por el orquestador y `docs/LICENSES.md`. Gmsh, CalculiX y OrcaSlicer nunca se importan: se ejecutan.
