@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { num, t } from "../../core/i18n";
-import { useStore } from "../../core/store";
 import { Draft, IconButton, Segmented, Slider } from "../../ui";
 import { lastTime, locate, type Run, seriesOf, valueAt } from "./result";
 import { closeRun, pause, seek, SPEEDS, togglePlay, useMotion } from "./state";
+import { useSettledTheme } from "./theme";
 import "./motion.css";
 
 interface Line { joint: string; name: string; values: Float32Array }
@@ -21,6 +21,9 @@ function lines(run: Run, key: string): Line[] {
   });
 }
 
+const read = (v: number) => num(v, Math.abs(v) < 0.1 ? 3 : 2);
+const clock = (s: number) => new Intl.NumberFormat(document.documentElement.lang || "es", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(s);
+
 const token = (el: Element, name: string) => {
   const probe = document.createElement("i");
   probe.style.color = `var(${name})`;
@@ -32,7 +35,7 @@ const token = (el: Element, name: string) => {
 
 function Chart({ run, channel, title, unit }: { run: Run; channel: string; title: string; unit: string }) {
   const host = useRef<HTMLDivElement>(null);
-  const theme = useStore((s) => s.ui.theme);
+  const theme = useSettledTheme();
   const chosen = useMotion((s) => s.joint);
   const data = useMemo(() => lines(run, channel), [run, channel]);
   const at = useMotion((s) => s.hover ?? s.time);
@@ -44,7 +47,7 @@ function Chart({ run, channel, title, unit }: { run: Run; channel: string; title
     head.className = "motion-head";
     let over = false;
     const plot = new uPlot({
-      width: el.clientWidth || 300, height: el.clientHeight || 110, legend: { show: false }, padding: [6, 8, 0, 0],
+      width: el.clientWidth || 300, height: el.clientHeight || 110, legend: { show: false }, padding: [6, 16, 0, 0],
       scales: { x: { time: false, range: [0, end] }, y: { range: (_, lo, hi) => { const top = hi - Math.min(lo, 0) || 1; return [Math.min(lo, 0), hi + top * 0.08]; } } },
       cursor: { sync: { key: "motion" }, y: false, drag: { setScale: false, x: false, y: false }, points: { size: 7, width: 2 } },
       axes: [
@@ -75,7 +78,7 @@ function Chart({ run, channel, title, unit }: { run: Run; channel: string; title
     <figure className="motion-chart">
       <figcaption><strong>{title}</strong> <small>{unit}</small>
         <ul>{data.map((d, i) => (
-          <li key={d.joint} data-dim={(chosen && chosen !== d.joint && data.some((x) => x.joint === chosen)) || undefined}><i style={{ background: `var(--motion-${i + 1})` }} /><span title={d.name}>{d.name}</span><b>{num(valueAt(d.values, place), 2)}</b></li>
+          <li key={d.joint} data-dim={(chosen && chosen !== d.joint && data.some((x) => x.joint === chosen)) || undefined}><i style={{ background: `var(--motion-${i + 1})` }} /><span title={d.name}>{d.name}</span><b>{read(valueAt(d.values, place))}</b></li>
         ))}</ul>
       </figcaption>
       <div ref={host} className="motion-plot" role="img" aria-label={t("motion.chartLabel", { what: title, unit })} />
@@ -93,7 +96,7 @@ export function Timeline() {
       <div className="motion-bar">
         <IconButton icon={playing ? Pause : Play} label={t(playing ? "motion.pause" : "motion.play")} keys="Espacio" size={18} onClick={togglePlay} />
         <Slider label={t("motion.time")} min={0} max={end} step={end / 1000} value={time} onChange={(v) => { pause(); seek(v); }}
-          format={() => `${time.toFixed(2)} / ${end.toFixed(2)} s`} />
+          format={() => `${clock(time)} / ${clock(end)} s`} />
         <Segmented label={t("motion.speed")} value={String(speed)} options={SPEEDS.map((v) => ({ value: v, label: `${num(Number(v))}×` }))} onChange={(v) => useMotion.setState({ speed: Number(v) })} />
         {run.summary.draft && <Draft />}
         {plotted && <IconButton icon={ChartLine} label={t("motion.charts")} pressed={charts} onClick={() => useMotion.setState({ charts: !charts })} />}

@@ -6,18 +6,7 @@ import { type SceneApi, withScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { axes, DOFS, Mechanism, poseMatrix } from "./kinematics";
 import { endDrag, enter, leave, type Preview, shownPose, stopLive, tick, useMotion } from "./state";
-
-const themed = (name: string) => {
-  const probe = document.createElement("i");
-  probe.style.color = `var(${name})`;
-  document.body.append(probe);
-  const c = document.createElement("canvas").getContext("2d")!;
-  c.fillStyle = getComputedStyle(probe).color;
-  probe.remove();
-  c.fillRect(0, 0, 1, 1);
-  const [r, g, b] = c.getImageData(0, 0, 1, 1).data;
-  return (r! << 16) | (g! << 8) | b!;
-};
+import { themedHex, useSettledTheme } from "./theme";
 
 /** Longitud de medio eje: acorde con la pieza que se mueve, sin salirse del ensamble. */
 function reach(doc: Doc, part: string | undefined): number {
@@ -83,7 +72,7 @@ function carry(doc: Doc, scene: SceneApi, parent: string | null | undefined): Ma
 
 export function Stage() {
   const doc = useStore((s) => s.document);
-  const theme = useStore((s) => s.ui.theme);
+  const theme = useSettledTheme();
   const explode = useStore((s) => (s.session?.explode ?? 0) > 0);
   const { joint, preview, playing, live, creating } = useMotion();
 
@@ -97,7 +86,7 @@ export function Stage() {
   useEffect(() => {
     if (!doc || (explode && !live)) return;
     return withScene((scene) => {
-      const muted = themed("--text-muted"), accent = themed("--accent"), free = new Mechanism(doc);
+      const muted = themedHex("--text-muted"), accent = themedHex("--accent"), free = new Mechanism(doc);
       const drawn: { group: Group; dispose: () => void; parent?: string | null }[] = [];
       if (preview) drawn.push(symbol({ ...preview, axis2: null }, reach(doc, undefined) * 1.4, accent, true));
       if (!creating) for (const j of Object.values(doc.joints)) {
@@ -105,7 +94,7 @@ export function Stage() {
         drawn.push({ ...symbol(j, reach(doc, j.child), j.id === joint ? accent : muted, j.id === joint), parent: j.parent });
       }
       const root = new Group();
-      root.add(...drawn.map((d) => d.group));
+      for (const d of drawn) root.add(d.group);
       const place = () => {
         for (const d of drawn) if (d.parent) carry(doc, scene, d.parent).decompose(d.group.position, d.group.quaternion as Quaternion, new Vector3());
         scene.invalidate();

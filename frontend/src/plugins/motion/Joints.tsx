@@ -8,6 +8,7 @@ import { type Doc, useStore } from "../../core/store";
 import { Button, Empty, Field, IconButton, NumberInput, Segmented, Slider, Switch } from "../../ui";
 import { TYPE_ICON, TYPES } from "./icons";
 import { DOFS, limitsOf, Mechanism } from "./kinematics";
+import { locate, seriesOf, valueAt } from "./result";
 import { commitJoint, dragJoint, importJoints, stopLive, useMotion, type Vec3 } from "./state";
 import "./motion.css";
 
@@ -27,10 +28,12 @@ function range(doc: Doc, j: Joint, i: number, value: number): [number, number] {
 const name = (doc: Doc, id: string | null | undefined) => (id ? doc.parts[id]?.name ?? "" : t("motion.ground"));
 
 function Movable({ doc, joint, mechanism }: { doc: Doc; joint: Joint; mechanism: Mechanism }) {
-  const { joint: open, drag } = useMotion();
+  const { joint: open, drag, live, run: sim, time } = useMotion();
   const on = open === joint.id, Icon = TYPE_ICON[joint.type], kinds = DOFS[joint.type];
   const still = useMemo(() => mechanism.values(joint), [mechanism, joint]);
-  const values = drag?.q[joint.id] ?? still;
+  // Mientras se ve una simulación, los deslizadores enseñan sus valores; al arrastrar uno se parte del documento.
+  const seen = live && sim ? [...kinds].map((_, i) => seriesOf(sim, joint.id, i ? `value${i + 1}` : "value")) : [];
+  const values = seen.length && seen.every(Boolean) ? seen.map((v) => valueAt(v!, locate(sim!.times, time))) : drag?.q[joint.id] ?? still;
   const mine = drag?.joint === joint.id;
   const change = (i: number, v: number) => dragJoint(joint, (mine ? drag.q[joint.id]! : still).map((x, k) => (k === i ? v : x)));
   return (
