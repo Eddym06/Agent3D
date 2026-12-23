@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { call, CommandError, run } from "../../core/api";
 import type { Camera, FaceRef, Selection, Session } from "../../core/contract.gen";
 import { useStore } from "../../core/store";
+import { getScene, withScene } from "../../core/scene";
 import type { Stage } from "./stage";
 
 export const useViewer = create<{
@@ -116,3 +117,19 @@ export const visibleSelection = (): string[] => {
   const s = useStore.getState(), sel = s.session?.selection;
   return [...new Set([...(sel?.parts ?? []), ...(sel?.faces ?? []).map((f) => f.part)])].filter((id) => s.document?.parts[id]);
 };
+
+let returning: Camera | null = null;
+/** Para lo que mueve la vista por su cuenta: recuerda dónde estaba y devuelve cómo volver. */
+export function keepView(): () => void {
+  let before: Camera | null = null;
+  // Al saltar de un banco a otro, la vista aún viene de camino: vale el destino, no el punto por donde pasa.
+  const stop = withScene((scene) => { before ??= returning ?? scene.camera(); });
+  return () => {
+    stop();
+    const to = before;
+    if (!to || !getScene()) return;
+    returning = to;
+    shareCamera(to);
+    void getScene()!.flyTo(to).finally(() => { if (returning === to) returning = null; });
+  };
+}

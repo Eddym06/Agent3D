@@ -5,11 +5,12 @@ import {
   BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, LineSegments, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3,
 } from "three";
 import { num, t } from "../../core/i18n";
-import { getScene, keepView, type SceneApi, withScene } from "../../core/scene";
+import { getScene, type SceneApi, withScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { IconButton, Slider } from "../../ui";
 import { themed, useSettledTheme } from "../motion/theme";
 import { decodeMesh, type PartMesh } from "../viewer/mesh";
+import { keepView } from "../viewer/state";
 import { sig } from "./panels";
 import { autoScale, buildGeometry, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf } from "./result";
 import { activeStudy, enter, leave, load, scaleOf, show, type Study, useFea, useShared } from "./state";
