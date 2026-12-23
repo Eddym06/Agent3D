@@ -1,4 +1,4 @@
-"""Todo lo que la IA necesita para trabajar como una persona: herramientas, vista, cursor y notas."""
+"""Todo lo que la IA necesita para trabajar como una persona: herramientas, vista y cursor."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from pydantic import Field
 from ...core.bus import Params
 from ...core.errors import A3DError
 from . import cursor, mcp_server
-from . import notes as notes  # registra annotations.*
 from .capture import open_image, store_image
 from .tools import Format, call_tool, definitions
 

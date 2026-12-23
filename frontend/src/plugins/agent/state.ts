@@ -1,21 +1,17 @@
 import { create } from "zustand";
-import type { Anchor, Event } from "../../core/contract.gen";
+import type { Event } from "../../core/contract.gen";
 import type { Camera } from "../../core/contract.gen";
-import { t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
-import { type Store, useStore } from "../../core/store";
+import { useStore } from "../../core/store";
 
 export interface Intent { id: string; command: string; title: string; kind: string; targets: string[]; wait: boolean; at: number; error?: string }
 
 export const useAgent = create<{
   intent: Intent | null;
   log: Intent[];
-  draft: Anchor | null;
-  openNote: string | null;
-  showResolved: boolean;
   /** Hay un cursor en pantalla que confirmará la llegada. */
   present: boolean;
-}>(() => ({ intent: null, log: [], draft: null, openNote: null, showResolved: false, present: false }));
+}>(() => ({ intent: null, log: [], present: false }));
 
 const post = (path: string, body?: Blob) =>
   fetch(`/api/x/agent/${path}`, { method: "POST", body }).catch(() => undefined);
@@ -45,15 +41,4 @@ export function onAgentEvent(e: Event) {
       .then((blob) => post(`captures/${id}`, blob))
       .catch((err) => console.error("No se pudo capturar la escena", err));
   }
-}
-
-/** Abre el editor de nota sobre lo seleccionado. */
-export function startNote(s: Store) {
-  const face = s.session?.selection.faces[0];
-  const part = face?.part ?? s.session?.selection.parts[0];
-  if (!part) {
-    s.toast({ kind: "info", message: t("agent.pickFirst") });
-    return;
-  }
-  useAgent.setState({ draft: { part, face: face?.face ?? null, point: null } });
 }

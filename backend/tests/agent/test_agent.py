@@ -70,18 +70,6 @@ def test_look_in_empty_project(rt):
     assert call_tool(rt, "agent_look", {"view": "iso"})["error"]["code"] == "nothing_visible"
 
 
-def test_annotations(prensa, run):
-    face = next(iter(prensa.project.document.geometries[prensa.project.document.parts["p_base"].geometry].faces))
-    note = call_tool(prensa, "annotations_add", {"text": "Mira", "anchor": {"part": "p_base", "face": face.id}})["result"]
-    assert note["author"] == "agent" and note["anchor"]["point"] == list(face.center) or tuple(note["anchor"]["point"]) == face.center
-    run("annotations.edit", note=note["id"], resolved=True)
-    assert prensa.project.document.annotations[note["id"]].resolved
-    run("annotations.delete", note=note["id"])
-    run("project.undo")
-    assert note["id"] in prensa.project.document.annotations
-    assert not prensa.bus.execute("annotations.add", {"text": "x", "anchor": {}}).ok
-
-
 def test_checkpoints(prensa, run):
     run("project.checkpoint", name="a")
     run("project.rename", name="Otra")

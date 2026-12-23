@@ -1,12 +1,7 @@
-import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import type { Annotation } from "../../core/contract.gen";
 import { t } from "../../core/i18n";
 import { easeInOutCubic, reducedMotion } from "../../core/motion";
-import { run } from "../../core/api";
 import { getScene, type Vec3 } from "../../core/scene";
-import { useStore } from "../../core/store";
-import { Button, Dialog } from "../../ui";
 import { arrived, type Intent, useAgent } from "./state";
 import "./agent.css";
 
@@ -76,83 +71,4 @@ function Cursor() {
   );
 }
 
-/** Recoloca los marcadores solo cuando la cámara o las piezas se mueven, sin forzar que la escena se dibuje. */
-function Pins() {
-  const notes = useStore((s) => s.document?.annotations);
-  const show = useAgent((s) => s.showResolved);
-  const open = useAgent((s) => s.openNote);
-  const refs = useRef(new Map<string, HTMLElement>());
-  const visible = Object.values(notes ?? {}).filter((n) => show || !n.resolved);
-  const key = visible.map((n) => n.id).join();
-  useEffect(() => {
-    if (!key) return;
-    let raf = 0;
-    const loop = () => {
-      const scene = getScene();
-      if (scene) {
-        for (const n of Object.values(useStore.getState().document?.annotations ?? {})) {
-          const el = refs.current.get(n.id);
-          if (!el) continue;
-          const p = pinPoint(n);
-          const s = p && scene.project(p);
-          const next = s?.visible ? `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)` : "";
-          if (el.dataset.at !== next) { el.dataset.at = next; el.style.transform = next; el.style.visibility = next ? "visible" : "hidden"; }
-        }
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    loop();
-    return () => cancelAnimationFrame(raf);
-  }, [key]);
-  return (
-    <div className="agent-area">
-      <AnimatePresence>
-        {visible.map((n, i) => (
-          <div key={n.id} className="agent-pin" ref={(el) => { if (el) refs.current.set(n.id, el); else refs.current.delete(n.id); }}>
-            <motion.button type="button" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 28 }}
-              data-author={n.author} data-resolved={n.resolved || undefined} aria-expanded={open === n.id} aria-label={t("agent.open", { text: n.text })}
-              onClick={() => useAgent.setState({ openNote: open === n.id ? null : n.id })}>{i + 1}</motion.button>
-            {open === n.id && <p className="agent-bubble">{n.text}</p>}
-          </div>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function pinPoint(n: Annotation): Vec3 | null {
-  const scene = getScene();
-  if (!n.anchor.part) return n.anchor.point as Vec3 | null;
-  const object = scene?.partObject(n.anchor.part);
-  if (!object?.visible) return null;
-  if (!n.anchor.point) return scene!.anchor(n.anchor.part, n.anchor.face);
-  const v = object.position.clone().fromArray(n.anchor.point);
-  return object.localToWorld(v).toArray();
-}
-
-function Editor() {
-  const draft = useAgent((s) => s.draft);
-  const name = useStore((s) => (draft?.part ? s.document?.parts[draft.part]?.name : undefined));
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const close = () => { useAgent.setState({ draft: null }); setText(""); };
-  const save = async () => {
-    if (!text.trim() || !draft || busy) return;
-    setBusy(true);
-    const note = await run<Annotation>("annotations.add", { text, anchor: draft });
-    setBusy(false);
-    if (note) { close(); useAgent.setState({ openNote: note.id }); }
-  };
-  return (
-    <Dialog open={draft !== null} onClose={close} title={t("agent.noteOn", { what: name ?? "" })} actions={<>
-      <Button onClick={close}>{t("ui.cancel")}</Button>
-      <Button variant="primary" busy={busy} disabled={!text.trim()} onClick={() => void save()}>{t("agent.save")}</Button>
-    </>}>
-      <textarea className="ui-input" rows={4} maxLength={2000} autoFocus aria-label={t("agent.noteText")} placeholder={t("agent.notePlaceholder")}
-        value={text} onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void save(); }} />
-    </Dialog>
-  );
-}
-
-export const Overlay = () => <><Pins /><Cursor /><Editor /></>;
+export const Overlay = () => <Cursor />;
