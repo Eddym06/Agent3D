@@ -16,7 +16,8 @@ import { Outline, type OutlineItem } from "./outline";
 import { firstHit, warm } from "./pick";
 import { sharedUniforms, SurfaceMaterial } from "./surface";
 
-type Veil = "hidden" | "ghost";
+type Veil = "hidden" | "ghost" | "pending";
+const faint = (v: Veil | undefined) => v === "ghost" || v === "pending";
 /** Lo que una capa declara en `userData.stand` cuando trae su propio decorado (las escenas de uso). */
 export interface Stand { /** Superficie donde se apoya el conjunto; null si no pone ninguna. */ ground: Box3 | null; /** Todo lo que se mueve. */ reach: Box3; /** Hay que rehacer las sombras. */ moved: boolean }
 interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
@@ -251,7 +252,7 @@ export class Stage implements SceneApi {
   private clip(n: Node) {
     const s = this.look.section;
     const plane = s.enabled ? this.cut : null;
-    n.material.setSection(plane, s.cap && this.veil.get(n.group.name) !== "ghost");
+    n.material.setSection(plane, s.cap && !faint(this.veil.get(n.group.name)));
     if (n.overlay) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
   }
 
@@ -381,7 +382,7 @@ export class Stage implements SceneApi {
     const part = this.doc?.parts[id];
     if (!part) return;
     const mat = part.material ? this.doc!.materials[part.material] : undefined;
-    const ghost = this.veil.get(id) === "ghost";
+    const ghost = faint(this.veil.get(id));
     const visible = part.visible && this.veil.get(id) !== "hidden";
     if (visible !== node.group.visible) this.touch();
     node.group.visible = visible;
@@ -450,8 +451,9 @@ export class Stage implements SceneApi {
       fill.frustumCulled = false;
       this.faceMeshes.add(fill);
     };
-    for (const id of this.selection.parts) part(id, false);
-    for (const f of this.selection.faces) face(f.part, f.face, false);
+    const there = (id: string) => this.veil.get(id) !== "pending";
+    for (const id of this.selection.parts) if (there(id)) part(id, false);
+    for (const f of this.selection.faces) if (there(f.part)) face(f.part, f.face, false);
     const h = this.hovered;
     if (h?.face) face(h.part, h.face, true);
     else if (h && !this.selection.parts.includes(h.part)) part(h.part, true);

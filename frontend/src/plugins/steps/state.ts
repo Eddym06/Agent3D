@@ -64,7 +64,7 @@ export function draw() {
     if (own < 0) waiting.add(part.id);
     else if (own <= 1) moving.push({ part: part.id, phase: u, pose: at.pose, home: part.home!, turnLeft: at.turn, turning: at.turning });
   }
-  for (const id of Object.keys(d.parts)) scene.setTransientVisibility(id, later.has(id) || waiting.has(id) ? s.pending : null);
+  for (const id of Object.keys(d.parts)) scene.setTransientVisibility(id, !later.has(id) && !waiting.has(id) ? null : s.pending === "ghost" ? "pending" : "hidden");
   stepProgress.setState({
     active: true, playing: s.playing !== null && s.rest <= 0, step: step.id, index: s.index, count: list.length, phase: s.phase, duration: seconds(step), speed: s.speed,
     action: step.action ?? "place", gesture: step.gesture ?? "none", parts: step.parts, moving, heading: heading(step).toArray(),
