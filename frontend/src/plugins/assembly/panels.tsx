@@ -195,7 +195,7 @@ function Row({ pair }: { pair: Pair }) {
       </button>
       {on && (
         <dl className="props">
-          {pair.volume ? <div className="prop"><dt>{t("assembly.volume")}</dt><dd><span className="mono">{num(pair.volume, 2)}</span> <small>mm³</small></dd></div> : null}
+          {pair.volume ? <div className="prop"><dt>{t("assembly.volume")}</dt><dd><span className="mono">{num(pair.volume, pair.volume < 10 ? 2 : 0)}</span> <small>mm³</small></dd></div> : null}
           {pair.kind === "contact" && !pair.volume ? <div className="prop"><dt>{t("assembly.gap")}</dt><dd><span className="mono">{num(pair.gap, 3)}</span> <small>mm</small></dd></div> : null}
           <div className="prop"><dt>{t("assembly.error")}</dt><dd><span className="mono">± {num(pair.accuracy, 3)}</span> <small>mm</small></dd></div>
           {pair.joined && <p className="asm-note">{t("assembly.joined")}</p>}

@@ -5,7 +5,7 @@ import type { Joint, Pose } from "../../core/contract.gen";
 import { num } from "../../core/i18n";
 import { easeOutExpo, motionScale } from "../../core/motion";
 import type { SceneApi } from "../../core/scene";
-import { useStore } from "../../core/store";
+import { type Doc, useStore } from "../../core/store";
 import { css } from "../viewer/stage";
 import { latest, setHover, visibleSelection } from "../viewer/state";
 import { Gizmo, type Handle, type Motion } from "./gizmo";
@@ -21,6 +21,12 @@ export function moveTarget(): { ids: string[]; joint: Joint | null } {
   const ids = visibleSelection().filter((id) => doc?.parts[id]?.visible);
   const joint = doc && ids.length === 1 && byJoint && commands.has("joints.set_value") ? drivingJoint(doc, ids[0]!) : null;
   return { ids: ids.filter((id) => !doc?.parts[id]?.locked), joint };
+}
+
+/** Dónde se dibuja el tirador de una junta: en la pieza si avanza; en el eje, a su altura, si gira. */
+function jointPivot(doc: Doc, joint: Joint, ids: string[]): Vector3 {
+  const { drive, origin, axis } = jointHandle(doc, joint), center = centerOf(doc, ids);
+  return drive === "slide" ? center : origin.clone().addScaledVector(axis, center.sub(origin).dot(axis));
 }
 
 const signed = (v: number, digits: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${num(Math.abs(v), digits)}`;
@@ -44,7 +50,7 @@ function mountMove(scene: SceneApi) {
     start: () => {
       const doc = useStore.getState().document!;
       ({ ids, joint } = moveTarget());
-      motion = still(joint && joint.type !== "slider" ? jointHandle(doc, joint).origin : centerOf(doc, ids));
+      motion = still(joint ? jointPivot(doc, joint, ids) : centerOf(doc, ids));
       startValue = sent = joint?.value ?? 0;
       scene.clearTransientPoses();
     },
@@ -113,7 +119,7 @@ function mountMove(scene: SceneApi) {
     if (target.joint) {
       const h = jointHandle(doc, target.joint);
       handles = [{ id: `joint.${h.drive}`, kind: h.drive, dir: h.axis, color: jointColor(), full: true }];
-      gizmo.setPivot(h.drive === "slide" ? centerOf(doc, target.ids) : h.origin);
+      gizmo.setPivot(jointPivot(doc, target.joint, target.ids));
     } else {
       const q = a.space === "local" ? new Quaternion(...doc.parts[target.ids[0]!]!.pose!.quat!) : new Quaternion();
       handles = AXES.flatMap(([id, color], i) => {
