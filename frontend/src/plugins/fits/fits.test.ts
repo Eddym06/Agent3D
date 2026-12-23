@@ -21,7 +21,8 @@ describe("ajustes", () => {
   });
 
   it("tiene los mismos textos en los dos idiomas y uno por tipo de ajuste", () => {
-    expect(Object.keys(messages.en).sort()).toEqual(Object.keys(messages.es).sort());
-    for (const k of KINDS) expect(messages.es[`fits.does.${k}`]).toBeTruthy();
+    // Los textos del servidor ya vienen en español: su versión propia solo existe en inglés.
+    expect(Object.keys(messages.en).filter((k) => !/^fits\.(src|test)\./.test(k)).sort()).toEqual(Object.keys(messages.es).sort());
+    for (const k of KINDS) { expect(messages.es[`fits.does.${k}`]).toBeTruthy(); expect(messages.en[`fits.src.${k}`] && messages.en[`fits.test.${k}`]).toBeTruthy(); }
   });
 });

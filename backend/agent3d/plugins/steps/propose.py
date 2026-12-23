@@ -81,25 +81,29 @@ class Planner:
         return out
 
     def exit(self, pid: str, others: list[str]) -> Exit | None:
-        best: tuple[tuple[Any, ...], Exit] | None = None
+        ways = []
         for i, (d, own) in enumerate(self.directions(pid)):
             blocker = self.known.get((pid, i))
             if blocker and blocker[0] in others:
                 continue  # Lo que la bloqueaba sigue puesto.
-            free = self._free(pid, d, others, i)
-            if free is None:
-                continue
-            down = d[2] < -0.5
+            near, reach = self._near(pid, d, others)
             # Abajo solo si no hay otra; el eje propio si encaja; después, lo más corto, mejor si sube.
             fits = own and any(self.scene.rest(pid, o) > 0 or o in self.touch[pid] for o in others)
-            rank = (down, not (fits and is_fastener(self.doc.parts[pid].name)), free * (1.0 if d[2] > 0.5 else 1.4))
-            if best is None or rank < best[0]:
-                best = rank, Exit(d, free, own)
-        return best[1] if best else None
+            rank = (bool(d[2] < -0.5), not (fits and is_fastener(self.doc.parts[pid].name)), reach * (1.0 if d[2] > 0.5 else 1.4))
+            ways.append((rank, i, d, own, near, reach))
+        # Se prueban de mejor a peor: la primera que queda libre es la buena, y comprobar choques es lo que cuesta.
+        for _, i, d, own, near, reach in sorted(ways, key=lambda w: w[:2]):
+            if self._clear(pid, d, near, reach, i):
+                return Exit(d, reach, own)
+        return None
 
     def _free(self, pid: str, d: np.ndarray, others: list[str], key: int) -> float | None:
         """Distancia (mm) hasta quedar fuera de todo, o None si choca por el camino."""
-        g, r, p = self.scene.home(pid)
+        near, reach = self._near(pid, d, others)
+        return reach if self._clear(pid, d, near, reach, key) else None
+
+    def _near(self, pid: str, d: np.ndarray, others: list[str]) -> tuple[list[tuple[str, float, float]], float]:
+        """Con qué se cruza la caja de la pieza al salir, entre qué distancias, y cuánto hay que recorrer para quedar fuera."""
         lo, hi = self.scene.home_box(pid)
         reach = 0.0
         near = []
@@ -123,13 +127,17 @@ class Planner:
                 continue
             near.append((o, max(enter, 0.0), leave))
             reach = max(reach, leave)
+        return near, reach
+
+    def _clear(self, pid: str, d: np.ndarray, near: list[tuple[str, float, float]], reach: float, key: int) -> bool:
+        _, r, p = self.scene.home(pid)
         for s in np.arange(self.step_mm, reach + self.step_mm, max(self.step_mm, reach / 400)):
             self.check()
             for o, enter, leave in near:
                 if enter - self.step_mm <= s <= leave + self.step_mm and self.scene.clash(pid, r, p + d * s, o):
                     self.known[pid, key] = o, float(s)
-                    return None
-        return reach
+                    return False
+        return True
 
     def splits(self, pid: str, left: list[str], base: str) -> bool:
         """¿Quitarla deja alguna pieza en el aire, sin camino de contactos hasta la base?"""
@@ -142,11 +150,15 @@ class Planner:
 
     def tighten(self, order: list[tuple[str, Exit | None]]) -> list[tuple[str, Exit | None]]:
         """Adelanta cada tornillo hasta justo después de lo que sujeta, si no estorba a lo que viene detrás."""
+        # Nunca más tarde de donde estaba: lo que venía después quizá le cierre la entrada.
+        rank = {pid: i for i, (pid, _) in enumerate(order)}
         fast = [x for x in order if x[1] and is_fastener(self.doc.parts[x[0]].name)]
         out = [x for x in order if x not in fast]
         for pid, way in fast:
-            at = max((i for i, (o, _) in enumerate(out) if o in self.touch[pid]), default=len(out) - 1) + 1
-            for i in range(at, len(out)):
+            # Posición en `out` de la primera pieza que iba detrás; los tornillos ya recolocados no cuentan.
+            stop = next((i for i, (o, _) in enumerate(out) if rank[o] > rank[pid] and not is_fastener(self.doc.parts[o].name)), len(out))
+            at = max((i for i, (o, _) in enumerate(out[:stop]) if o in self.touch[pid]), default=stop - 1) + 1
+            for i in range(at, stop):
                 other, leave = out[i]
                 if leave and self._free(other, leave.direction, [pid], -1) is None:
                     at = i + 1
@@ -292,5 +304,6 @@ def _goes_in(doc: Document, pid: str, direction: np.ndarray, placed: list[str]) 
         return out
 
     mine = lines(pid)
+    there = [x for o in placed for x in lines(o)] if mine else []
     return any(shaft != other and abs(r - r2) < 0.1 * r + 0.3 and np.linalg.norm(np.cross(a - b, direction)) < 0.1
-               for a, r, shaft in mine for o in placed for b, r2, other in lines(o))
+               for a, r, shaft in mine for b, r2, other in there)

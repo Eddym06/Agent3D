@@ -23,6 +23,9 @@ export const messages: Record<Locale, Messages> = {
     "verify.allAccepted": "Everything found was accepted", "verify.stale": "The parts changed since this check.",
     "verify.more": "and {n} alike", "verify.more.one": "and 1 alike", "verify.of": "min. {n} mm", "verify.exact": "Measured on the exact surfaces", "verify.about": "Measured on the mesh, ± {n} mm",
     "verify.accept": "It is on purpose", "verify.reopen": "Look at it again", "verify.accepted": "Accepted", "verify.skipped": "Thickness not measured", "verify.next": "Next finding", "verify.prev": "Previous finding",
+    // Solo en inglés: en español se enseña el texto del servidor, que da más detalle.
+    "verify.say.interference": "They go {mm} mm into each other.", "verify.say.interference.unknown": "They cross; one is not a closed solid, so how much cannot be measured.", "verify.say.clearance": "There are {mm} mm per side between them.", "verify.say.thin_wall": "There is a {mm} mm wall.",
+    "verify.fix.interference": "If it is a press fit on purpose, accept it. If not, move them apart or trim one of them.", "verify.fix.clearance": "If it has to move or go in by hand, leave a larger gap. Fits tells you how much for your printer.", "verify.fix.thin_wall": "Thicken it to {mm} mm or more.",
     "verify.found": "{n} to look at", "verify.found.one": "1 to look at",
   },
 };

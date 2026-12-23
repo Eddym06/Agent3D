@@ -240,7 +240,7 @@ function Legend({ result, field, scale }: { result: Result; field: FieldKey; sca
   const place = (v: number) => `${(100 * v) / (top || 1)}%`;
   return (
     <section className="fea-legend" aria-label={t("fea.legend")}>
-      <select className="ui-input" aria-label={t("fea.field")} value={field} onChange={(e) => show({ field: e.target.value as FieldKey })}>
+      <select name="field" className="ui-input" aria-label={t("fea.field")} value={field} onChange={(e) => show({ field: e.target.value as FieldKey })}>
         {result.fields.map((f) => <option key={f.key} value={f.key}>{t(`fea.field.${f.key}`)}</option>)}
       </select>
       {over !== null && <p className="fea-over"><i style={{ background: OVER }} /><span>{t("fea.overScale", { v: `${format(over)} ${unit}` })}</span></p>}

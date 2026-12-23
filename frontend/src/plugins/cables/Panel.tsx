@@ -45,7 +45,7 @@ function Point({ cable, p, i, doc }: { cable: Required<Cable>; p: CablePoint; i:
         <IconButton icon={X} size={14} label={t("cables.removePoint", { i: i + 1 })} disabled={cable.points.length < 3} onClick={() => void run("cables.remove_point", { cable: cable.id, index: i })} />
       </div>
       {on && at && <div className="motion-triple" role="group" aria-label={t("cables.position")}><span className="ui-field-label">{t("cables.position")} <small>mm</small></span>
-        {["X", "Y", "Z"].map((a, k) => <NumberInput key={a} aria-label={`${t("cables.position")} ${a}`} value={at[k]!} digits={1} step={1} unit={a} onCommit={(v) => nudge(k, v)} />)}</div>}
+        {["X", "Y", "Z"].map((a, k) => <NumberInput key={a} id={`cable-at-${a}`} aria-label={`${t("cables.position")} ${a}`} value={at[k]!} digits={1} step={1} unit={a} onCommit={(v) => nudge(k, v)} />)}</div>}
     </li>
   );
 }

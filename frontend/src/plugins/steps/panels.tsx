@@ -103,7 +103,7 @@ function TextField({ value, label, area, onCommit, placeholder, id }: { value: s
   const [text, setText] = useState<string | null>(null);
   const done = () => { if (text !== null && text.trim() !== value) onCommit(text.trim()); setText(null); };
   const props = {
-    id, className: "ui-input", "aria-label": label, value: text ?? value, placeholder, onBlur: done,
+    id, name: id ?? (area ? "step-text" : "step-title"), autoComplete: "off", className: "ui-input", "aria-label": label, value: text ?? value, placeholder, onBlur: done,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value),
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
       if (e.key === "Enter" && !area) e.currentTarget.blur();
@@ -154,7 +154,7 @@ export function EditorPanel() {
       <Field label={t("steps.tool")}>{(id) => <TextField key={`${step.id}h`} id={id} value={step.tool ?? ""} placeholder={t("steps.noTool")} onCommit={(tool) => save({ tool: tool || null })} />}</Field>
       {step.parts.length > 0 && <div className="motion-triple" role="group" aria-label={t("steps.from")}>
         <span className="ui-field-label" data-tip={t("steps.fromHint")}>{t("steps.from")} <small>mm</small></span>
-        {["X", "Y", "Z"].map((a, i) => <NumberInput key={step.id + a} aria-label={`${t("steps.from")} ${a}`} value={from[i]!} digits={1} step={5} unit={a} onCommit={(v) => start(i, v)} />)}
+        {["X", "Y", "Z"].map((a, i) => <NumberInput key={step.id + a} id={`step-from-${a}`} aria-label={`${t("steps.from")} ${a}`} value={from[i]!} digits={1} step={5} unit={a} onCommit={(v) => start(i, v)} />)}
       </div>}
       {path.length > 2 && <p className="muted">{t("steps.more", { n: path.length - 2 })}</p>}
       {step.action === "screw" && <Field label={t("steps.turns")}>{(id) => <NumberInput id={id} value={step.turns ?? 0} min={0} max={200} digits={1} onCommit={(turns) => save({ turns, axis: step.axis ?? unit(from) })} />}</Field>}
