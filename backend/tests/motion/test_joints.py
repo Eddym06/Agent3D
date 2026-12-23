@@ -110,3 +110,14 @@ def test_suggested_axes_come_from_shared_cylinders(rt, run, prensa):
     assert best["why"] == "shared_axis" and abs(best["axis"][0]) == pytest.approx(1) and best["origin"][1:] == pytest.approx([0, 36])
     assert run("joints.suggest", child=ids["Mandíbula fija"], parent=ids["Base"])["options"]
     assert run("joints.suggest", child=ids["Husillo"])["options"][0]["why"] == "own_axis"
+
+
+def test_axis_from_a_face_when_the_base_has_moved(rt, run, add):
+    add("p_base", Box(60, 40, 10) - Pos(12, 7, 0) * Cylinder(4, 20))
+    add("p_arm", Box(10, 10, 10), pos=(12, 7, 10))
+    ground = run("joints.create", type="slider", child="p_base", origin=[0, 0, 0], axis=[0, 1, 0])["joint"]["id"]
+    j = run("joints.create", type="revolute", parent="p_base", child="p_arm", origin=[0, 0, 0], axis=[1, 0, 0])["joint"]["id"]
+    run("joints.set_value", joint=ground, value=25)
+    face = next(f for f in rt.project.document.geometries[rt.project.document.parts["p_base"].geometry].faces if f.kind == "cylinder")
+    out = run("joints.update", joint=j, face={"part": "p_base", "face": face.id})["joint"]
+    assert out["origin"][:2] == pytest.approx([12, 7]) and abs(out["axis"][2]) == pytest.approx(1)

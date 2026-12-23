@@ -265,6 +265,7 @@ class UpdateParams(Params):
     origin: Vec3 | None = Field(None, description="mm, en el mundo con las piezas en su posición de montaje")
     axis: Vec3 | None = None
     axis2: Vec3 | None = None
+    face: FaceRef | None = Field(None, description="Toma origen y eje de esta cara, tal como está ahora la pieza")
     limits: Limits | None = Field(None, description="Envía null para quitarlos")
     limits2: Limits | None = None
     damping: float | None = Field(None, ge=0)
@@ -280,7 +281,12 @@ def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
     j = get_joint(ctx.doc, p.joint)
     clearable = {"parent", "axis2", "limits", "limits2", "motor"}
     data = j.model_dump()
-    for name in p.model_fields_set - {"joint"}:
+    if p.face:
+        origin, axis = _from_face(ctx, p.face)
+        base = ctx.part(data["parent"]) if data["parent"] else None
+        back = pose_matrix(base.home) @ inverse(pose_matrix(base.pose)) if base else np.eye(4)
+        data["origin"], data["axis"] = (back[:3, :3] @ origin + back[:3, 3]).tolist(), (back[:3, :3] @ axis).tolist()
+    for name in p.model_fields_set - {"joint", "face"}:
         value = getattr(p, name)
         if value is not None or name in clearable:
             data[name] = value
