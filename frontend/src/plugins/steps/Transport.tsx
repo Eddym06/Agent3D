@@ -14,7 +14,7 @@ export function Transport() {
   return (
     <div className="steps-bar">
       <IconButton icon={SkipBack} label={t("steps.previous")} keys="," size={18} disabled={index === 0 && phase === 0} onClick={previous} />
-      <IconButton icon={playing ? Pause : Play} label={t(playing ? "steps.pause" : "steps.play")} keys="Espacio" size={18} onClick={togglePlay} />
+      <IconButton icon={playing ? Pause : Play} label={t(playing ? "steps.pause" : "steps.play")} keys={t("shell.keySpace")} size={18} onClick={togglePlay} />
       <IconButton icon={SkipForward} label={t("steps.next")} keys="." size={18} disabled={index === list.length - 1 && phase === 1} onClick={next} />
       <div className="steps-track" role="group" aria-label={t("steps.track")}>
         {list.map((s, i) => (

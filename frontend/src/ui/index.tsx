@@ -96,6 +96,7 @@ export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits 
   id?: string; disabled?: boolean; "aria-label"?: string;
 }) {
   const show = (v: number) => num(v, digits, false);
+  const own = useId();
   const [text, setText] = useState<string | null>(null);
   const parsed = text === null ? value : Number(text.replace(",", "."));
   const bad = !Number.isFinite(parsed) || text?.trim() === "" || (min !== undefined && parsed < min) || (max !== undefined && parsed > max);
@@ -118,7 +119,7 @@ export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits 
           else if (e.key === "Escape") { e.stopPropagation(); setText(null); }
           else if (e.key === "ArrowUp") nudge(1, e);
           else if (e.key === "ArrowDown") nudge(-1, e);
-        }} {...rest} />
+        }} {...rest} id={rest.id ?? own} />
       {unit && <span className="ui-number-unit" aria-hidden>{unit}</span>}
     </span>
   );
@@ -128,13 +129,14 @@ export function Slider({ value, min, max, step = 0.01, onChange, onCommit, label
   value: number; min: number; max: number; step?: number; onChange?: (v: number) => void; onCommit?: (v: number) => void;
   label: string; format?: (v: number) => string;
 }) {
+  const own = useId();
   const [live, setLive] = useState<number | null>(null);
   const shown = live ?? value;
   const fill = `${((shown - min) / (max - min || 1)) * 100}%`;
   const end = () => { if (live !== null) { onCommit?.(live); setLive(null); } };
   return (
     <div className="ui-slider">
-      <input type="range" aria-label={label} aria-valuetext={format?.(shown)} min={min} max={max} step={step} value={shown}
+      <input type="range" id={own} aria-label={label} aria-valuetext={format?.(shown)} min={min} max={max} step={step} value={shown}
         style={{ "--fill": fill } as CSSProperties}
         onChange={(e) => { const v = Number(e.target.value); setLive(v); onChange?.(v); }}
         onPointerUp={end} onKeyUp={end} onBlur={end} />
@@ -144,9 +146,10 @@ export function Slider({ value, min, max, step = 0.01, onChange, onCommit, label
 }
 
 export function Switch({ checked, onChange, id, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; id?: string; label?: string; disabled?: boolean }) {
+  const own = useId();
   return (
     <span className="ui-switch">
-      <input type="checkbox" role="switch" id={id} aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" id={id ?? own} aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span aria-hidden />
     </span>
   );
@@ -214,10 +217,13 @@ export function MenuButton({ items, children, ...rest }: { items: (MenuItem | nu
     const b = btn.current!.getBoundingClientRect();
     const m = menu.current!;
     const right = b.left + 220 > innerWidth;
-    m.style.top = `${b.bottom + 4}px`;
+    // Aún no se ha medido: 28 px por opción y el relleno. Si no cabe debajo, se abre hacia arriba.
+    const up = b.bottom + items.length * 28 + 18 > innerHeight && b.top > innerHeight / 2;
+    m.style.top = up ? "auto" : `${b.bottom + 4}px`;
+    m.style.bottom = up ? `${innerHeight - b.top + 4}px` : "auto";
     m.style.left = right ? "auto" : `${b.left}px`;
     m.style.right = right ? `${innerWidth - b.right}px` : "auto";
-    m.style.transformOrigin = right ? "top right" : "top left";
+    m.style.transformOrigin = `${up ? "bottom" : "top"} ${right ? "right" : "left"}`;
   };
   const step = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

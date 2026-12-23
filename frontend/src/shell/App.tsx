@@ -37,7 +37,7 @@ function ProjectName() {
     if (draft?.trim() && draft.trim() !== name) void run("project.rename", { name: draft.trim() });
     setDraft(null);
   };
-  return <input className="project-name" aria-label={t("shell.projectName")} value={draft ?? name} maxLength={120} spellCheck={false}
+  return <input className="project-name" name="project-name" aria-label={t("shell.projectName")} value={draft ?? name} maxLength={120} spellCheck={false}
     onChange={(e) => setDraft(e.target.value)} onBlur={commit}
     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setDraft(null); requestAnimationFrame(() => (document.activeElement as HTMLElement)?.blur()); } }} />;
 }
@@ -159,7 +159,17 @@ function View() {
 function Bottom() {
   const [panel] = usePanels("bottom");
   const empty = useStore((s) => !s.document || Object.keys(s.document.parts).length === 0);
-  return panel && !empty ? <section className="bottom" aria-label={panel.title}><Guard name={panel.id}><panel.component /></Guard></section> : null;
+  // Con la franja abierta, en pantallas estrechas los paneles laterales terminan donde ella empieza.
+  const ref = useRef<HTMLElement>(null);
+  const shown = Boolean(panel) && !empty;
+  useEffect(() => {
+    const el = ref.current, root = document.documentElement;
+    if (!shown || !el) { root.style.setProperty("--bottom", "0px"); return; }
+    const size = new ResizeObserver(() => root.style.setProperty("--bottom", `${el.offsetHeight}px`));
+    size.observe(el);
+    return () => size.disconnect();
+  }, [shown]);
+  return panel && !empty ? <section ref={ref} className="bottom" aria-label={panel.title}><Guard name={panel.id}><panel.component /></Guard></section> : null;
 }
 
 function useShortcuts() {

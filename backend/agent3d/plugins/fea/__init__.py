@@ -18,11 +18,12 @@ def status(ctx: Context) -> dict[str, Any]:
             "download": None if ready else tools.download_info()}
 
 
-_SIZE = tools.download_info()
+# La descarga mayor de todas las plataformas: el texto debe ser el mismo en Windows y en Linux.
+_MB = max(sum(x["size"] for x in p["zstd"] + p["packages"]) for p in tools.LOCK["platforms"].values()) >> 20
 
 
 @command("fea.install_tools", "Descargar Gmsh y CalculiX", kind="control", job=True,
-         confirm=f"Descarga Gmsh {tools.LOCK['gmsh']} y CalculiX {tools.LOCK['calculix']} ({(_SIZE or {'bytes': 70 << 20})['bytes'] >> 20} MB) de conda-forge "
+         confirm=f"Descarga Gmsh {tools.LOCK['gmsh']} y CalculiX {tools.LOCK['calculix']} (hasta {_MB} MB) de conda-forge "
                  "y los guarda en la carpeta de Agent3D.")
 def install(ctx: Context) -> dict[str, Any]:
     """Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las deja en la carpeta de Agent3D. No instala nada en el sistema.

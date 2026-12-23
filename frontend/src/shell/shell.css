@@ -67,7 +67,7 @@
 
 @media (max-width: 1180px) { .side[data-side="right"] .side-inner { width: 272px; } .side-inner { width: 232px; } .top .ui-seg-item > svg { display: none; } }
 @media (max-width: 860px) {
-  .side { position: absolute; z-index: 7; top: 48px; bottom: 0; box-shadow: var(--shadow-float); }
+  .side { position: absolute; z-index: 7; top: 48px; bottom: var(--bottom, 0px); box-shadow: var(--shadow-float); }
   .side[data-side="left"] { left: 0; } .side[data-side="right"] { right: 0; }
   .app { grid-template-areas: "top top top" "view view view" "bottom bottom bottom"; }
   .top { grid-template-columns: auto 1fr auto; } .top .ui-seg-item > span:not(.ui-seg-thumb) { display: none; } .top .ui-seg-item > svg { display: block; }

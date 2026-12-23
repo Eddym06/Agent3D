@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 124 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 154 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -724,7 +724,7 @@ Simula el ensamble con física real desde la posición actual: gravedad, masas, 
 ### steps_bom
 *Lista de materiales* · acción sobre archivos o el historial
 
-Lista de materiales en orden de montaje: las piezas con la misma forma y material van en una sola fila, con cantidad, material, medidas de su caja (mm) y masa (g). `assumed` marca las masas estimadas porque falta el material o el sólido no es cerrado. Con `csv` devuelve también `url` para descargar el archivo.
+Lista de materiales en orden de montaje: las piezas con la misma forma y material van en una sola fila, con cantidad, material, medidas de su caja (mm), masa (g) y cómo se consigue (`supply`: buy, print, cut, make o null si no se ha decidido). `assumed` marca las masas estimadas porque falta el material o el sólido no es cerrado. `cables` son los cables y mangueras, con su largo de corte (mm, holgura incluida). Con `csv` devuelve también `url` para descargar el archivo.
 
 - `csv` (sí/no; por defecto `false`): Guarda además un archivo CSV en la carpeta de exportes
 - `separator` (`;` / `,`; por defecto `";"`): ; con coma decimal, como Excel en español; , con punto decimal
@@ -739,7 +739,7 @@ Lista de materiales en orden de montaje: las piezas con la misma forma y materia
 Añade un paso de armado: qué piezas se colocan, por dónde entran y con qué herramienta. No comprueba choques: ejecuta steps.verify después. Para generar todos los pasos de una vez usa steps.propose.
 
 - `title`* (texto): Qué se hace, en imperativo: «Atornilla la tapa»
-- `parts`* (lista de texto): Piezas que se colocan. Las iguales pueden ir juntas
+- `parts` (lista de texto): Piezas que se colocan. Las iguales pueden ir juntas. Vacío solo si el paso tiende cables
 - `description` (texto; por defecto `""`)
 - `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`; por defecto `"place"`): screw, press y snap colocan sus piezas de una en una; las demás, a la vez
 - `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
@@ -748,6 +748,7 @@ Añade un paso de armado: qué piezas se colocan, por dónde entran y con qué h
 - `tool` (texto): Herramienta, con su medida
 - `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`; por defecto `"none"`): Gesto de las manos animadas
 - `duration` (número; de 0 a 60; por defecto `1.2`): s que dura la animación de cada pieza
+- `cables` (lista de texto): Cables o mangueras que se tienden en este paso
 - `index` (entero; mín. 0): Posición en la lista, desde 0; si falta, al final
 
 `steps_create({"title": "Coloca la tapa", "parts": ["p_1a2b3c4d"], "path": [{"position": [0, 0, 60]}], "gesture": "grip"})`  
@@ -765,7 +766,7 @@ Borra pasos. Las piezas no se tocan.
 ### steps_list
 *Listar pasos* · consulta
 
-Pasos en orden, con el estado de su última comprobación: ok, collides, stale (el diseño, el paso o lo colocado antes cambió desde entonces; `why` dice qué) o unverified. También las piezas que ningún paso coloca.
+Pasos en orden, con sus piezas, sus cables y el estado de su última comprobación: ok, collides, stale (el diseño, el paso o lo colocado antes cambió desde entonces; `why` dice qué) o unverified. También las piezas que ningún paso coloca.
 
 
 ### steps_propose
@@ -810,6 +811,7 @@ Cambia solo los campos enviados de un paso.
 - `step`* (texto)
 - `title` (texto)
 - `parts` (lista de texto)
+- `cables` (lista de texto): Cables que se tienden en este paso
 - `description` (texto)
 - `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`)
 - `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
@@ -866,6 +868,347 @@ Enseña u oculta las manos animadas del banco Armar. Son una guía visual sincro
 - `visible`* (sí/no)
 
 `hands_set_visible({"visible": false})`  
+
+## Guía de construcción
+
+### guide_accept
+*Aceptar las propuestas* · modifica el proyecto; se deshace con project_undo
+
+Convierte en decisión las propuestas de guide.propose: todas, o solo las de `parts`. Las piezas ya decididas no cambian. Se puede deshacer.
+
+- `parts` (lista de texto): Vacío = todas las que no se han decidido
+
+`guide_accept({})`  
+`guide_accept({"parts": ["p_1a2b3c4d"]})`  
+
+### guide_assign
+*Decidir cómo se consigue* · modifica el proyecto; se deshace con project_undo
+
+Decide si unas piezas se compran, se imprimen, se cortan o se hacen de otro modo. Acepta muchas a la vez. Con «buy» no hace falta material.
+
+- `parts`* (lista de texto): Una o varias piezas
+- `supply`* (`buy` / `print` / `cut` / `make`): buy = comprar hecha, print = imprimir, cut = cortar de plancha, barra o tubo, make = otro proceso (mecanizar, doblar, encargar); null = volver a «sin decidir»
+
+`guide_assign({"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "supply": "buy"})`  
+`guide_assign({"parts": ["p_9c0d1e2f"], "supply": "print"})`  
+
+### guide_get
+*Leer la guía de construcción* · consulta
+
+La guía de construcción en datos: `groups` (buy, print, cut, make, undecided) con cantidades, material, medidas de la caja (mm) y masa (g); `cables`; `tools`; `steps` en orden; `fits` y `findings` que ya constan; `missing`, lo que falta por saber; y `edition`, si la copia impresa quedó desfasada. Se calcula en el momento con lo que hay en el proyecto. `proposal` es una propuesta automática sin confirmar: dilo así. Para leerla de corrido usa guide.read.
+
+
+### guide_illustrate
+*Crear las imágenes de los pasos* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Dibuja una imagen por paso para la guía: la pieza que entra, en color, y lo ya montado, en gris. La hace el visor si hay una ventana abierta en el banco Armar; si no, el servidor. Se guardan con el proyecto y la guía avisa cuando dejan de corresponder al diseño.
+
+- `steps` (lista de texto): Pasos que redibujar aunque estén al día; vacío = los que no tienen imagen o cambiaron
+- `again` (sí/no; por defecto `false`): Redibuja todos
+
+`guide_illustrate({})`  
+`guide_illustrate({"again": true})`  
+
+### guide_issue
+*Registrar la copia impresa* · acción sobre archivos o el historial
+
+Anota que se imprimió o entregó la guía tal como está ahora. Desde entonces, guide.get dice en `edition` si el diseño cambió y qué, para no construir con un papel viejo. El código de edición sale también en el papel.
+
+
+### guide_mark
+*Marcar como hecho* · modifica el proyecto; se deshace con project_undo
+
+Marca lo que ya está en la mesa: piezas conseguidas, cables cortados o pasos montados. Se guarda cómo era en ese momento, así que si el diseño cambia después la guía avisa («changed») de que quizá haya que repetirlo. Márcalo solo si la persona dice que está hecho.
+
+- `parts` (lista de texto): Piezas ya compradas, impresas o cortadas
+- `steps` (lista de texto): Pasos ya montados
+- `cables` (lista de texto): Cables ya cortados
+- `done` (sí/no; por defecto `true`): false quita la marca
+
+`guide_mark({"parts": ["p_1a2b3c4d"]})`  
+`guide_mark({"steps": ["s_1a2b3c4d"], "done": false})`  
+
+### guide_propose
+*Proponer cómo se consigue* · consulta
+
+Propone cómo conseguir las piezas sin decidir, con su motivo: por el nombre (tornillos = comprar), el material (plásticos = imprimir) o la forma (grosor constante = cortar). No cambia nada. `without_proposal` son las que no dan pistas. Se aplican con guide.accept, o con guide.assign si no estás de acuerdo.
+
+- `parts` (lista de texto): Vacío = todas las que no se han decidido
+
+`guide_propose({})`  
+
+### guide_read
+*Leer la guía en texto* · consulta
+
+La guía entera como un texto en Markdown: compra, impresión, corte, herramientas, pasos, avisos y lo que falta por decidir. Es la forma más corta de saber cómo se fabrica y se monta el proyecto. Casillas: [x] hecho, [-] en parte, [!] cambió después de marcarlo.
+
+
+### guide_set_intro
+*Escribir la introducción* · modifica el proyecto; se deshace con project_undo
+
+Texto libre al principio de la guía: qué es, precauciones, preparativos.
+
+- `text`* (texto): Lo que hay que saber antes de empezar. Vacío lo quita
+
+`guide_set_intro({"text": "Lima los bordes de las piezas cortadas antes de montar."})`  
+
+### guide_set_purchase
+*Datos de compra* · modifica el proyecto; se deshace con project_undo
+
+Anota cómo comprar unas piezas y las marca como «comprar». Cambia solo los campos enviados; un texto vacío lo borra. Escribe únicamente datos que consten: nunca precios, existencias ni tiendas supuestas.
+
+- `parts`* (lista de texto): Piezas iguales que se compran con el mismo dato
+- `spec` (texto): Lo que basta para comprarla: «Tornillo ISO 4762 M6×40, 8.8, cincado»
+- `supplier` (texto): Solo si alguien lo ha dicho; no lo inventes
+- `reference` (texto): Referencia del proveedor o del fabricante
+- `url` (texto): Enlace http o https. Texto vacío lo quita
+
+`guide_set_purchase({"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "spec": "Tornillo ISO 4762 M6×40, 8.8, cincado"})`  
+
+### guide_show
+*Enseñar la guía* · cambia la vista; no entra en el historial
+
+Abre la guía de construcción en la pantalla del usuario, en el banco Armar, lista para leer o imprimir.
+
+
+## Cableado físico
+
+### cables_add_point
+*Añadir punto al cable* · modifica el proyecto; se deshace con project_undo
+
+Añade un punto por el que pasa el cable, por ejemplo para rodear una pieza o apoyarlo en ella.
+
+- `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+- `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+- `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+- `face` (texto): Cara sobre la que está
+- `rest` (sí/no; por defecto `false`): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+- `clamp` (sí/no; por defecto `false`): Hay una sujeción: por ahí el cable no corre
+- `name` (texto; por defecto `""`)
+- `cable`* (texto)
+- `index` (entero; mín. 0): Posición que ocupará, desde 0. Vacío = entre los dos puntos más cercanos
+
+`cables_add_point({"cable": "c_1a2b3c4d", "part": "p_5e6f7a8b", "at": [20, 10, 62], "rest": true})`  
+
+### cables_check
+*Comprobar cables* · consulta
+
+Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y qué hacer (`fix`): lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual); stretch = una junta lo estira en algún punto de su recorrido (`missing_mm`); slack = lo afloja mucho; bend_moving = una junta lo dobla de más. `slack_needed` es la holgura mínima para que ninguna junta lo estire (0.08 = 8 %). Que no haya avisos no garantiza que el cable aguante.
+
+- `cables` (lista de texto): Vacío = todos
+
+`cables_check({})`  
+`cables_check({"cables": ["c_1a2b3c4d"]})`  
+
+### cables_create
+*Trazar cable* · modifica el proyecto; se deshace con project_undo
+
+Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones eléctricas. Los ids de cara están en project.get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura. Después usa cables.check: dice si se dobla de más, atraviesa una pieza o alguna junta lo estira.
+
+- `points`* (lista de objeto {part, point, at, face, rest, clamp, name}): Del origen al destino. El cable pasa por todos con una curva suave
+- `diameter`* (número; de 0 a 500): Diámetro exterior, mm
+- `name` (texto; por defecto `""`)
+- `kind` (`cable` / `hose` / `tube`; por defecto `"cable"`): cable, hose = manguera, tube = tubo
+- `min_bend_radius` (número; de 0 a 5000): Radio mínimo de curvatura al eje, mm, de la hoja del fabricante. Vacío = se supone (4 diámetros en cables, 6 en mangueras y tubos) y queda marcado como supuesto
+- `slack` (número; de 0 a 1; por defecto `0.05`): Holgura que se añade a la longitud: 0.05 = 5 %
+- `color` (texto; por defecto `"#2b2f33"`)
+- `spec` (texto; por defecto `""`): Tipo o referencia para comprarlo. No lo inventes
+- `step` (texto): Paso de armado en que se tiende
+
+`cables_create({"name": "Cable del motor", "diameter": 5, "min_bend_radius": 25, "points": [{"part": "p_1a2b3c4d", "face": "f_11aa22bb"}, {"part": "p_5e6f7a8b", "at": [40, 0, 62], "rest": true, "clamp": true}, {"part": "p_9c0d1e2f", "point": [0, 0, 8]}]})`  
+
+### cables_delete
+*Borrar cable* · modifica el proyecto; se deshace con project_undo
+
+Borra cables y los quita de sus pasos. Un paso que solo tendía ese cable también se borra. Se puede deshacer.
+
+- `cables`* (lista de texto)
+
+`cables_delete({"cables": ["c_1a2b3c4d"]})`  
+
+### cables_list
+*Listar cables* · consulta
+
+Cables con sus puntos (`at` = mm en el mundo ahora mismo), longitud actual, radio menor, largo de corte (`cut_mm`: longitud montado más holgura) y puntos perdidos porque se borró su pieza. Para los avisos usa cables.check.
+
+
+### cables_remove_point
+*Quitar punto del cable* · modifica el proyecto; se deshace con project_undo
+
+Quita un punto del recorrido. Tienen que quedar al menos dos.
+
+- `cable`* (texto)
+- `index`* (entero; mín. 0): Punto, desde 0
+
+`cables_remove_point({"cable": "c_1a2b3c4d", "index": 2})`  
+
+### cables_set_point
+*Mover punto del cable* · modifica el proyecto; se deshace con project_undo
+
+Cambia un punto: lo lleva a otro sitio (`at`, `point` o `face`), a otra pieza (`part`), o solo pone o quita su sujeción (`clamp`) o su nombre. Lo que no se envía no cambia; sin `part`, sigue en la suya. `part` null con `at` lo deja fijo en el mundo.
+
+- `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+- `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+- `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+- `face` (texto): Cara sobre la que está
+- `rest` (sí/no; por defecto `false`): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+- `clamp` (sí/no; por defecto `false`): Hay una sujeción: por ahí el cable no corre
+- `name` (texto; por defecto `""`)
+- `cable`* (texto)
+- `index`* (entero; mín. 0): Punto, desde 0
+
+`cables_set_point({"cable": "c_1a2b3c4d", "index": 1, "at": [40, 0, 70]})`  
+`cables_set_point({"cable": "c_1a2b3c4d", "index": 1, "clamp": true})`  
+
+### cables_set_step
+*Poner el cable en un paso* · modifica el proyecto; se deshace con project_undo
+
+Dice en qué paso de armado se tiende un cable: aparece en ese paso, en la animación y en la guía. Un cable está en un solo paso.
+
+- `cable`* (texto)
+- `step` (texto): Paso existente en que se tiende. Vacío = crea un paso propio al final
+- `remove` (sí/no; por defecto `false`): Solo lo quita del paso en que está
+
+`cables_set_step({"cable": "c_1a2b3c4d", "step": "s_1a2b3c4d"})`  
+`cables_set_step({"cable": "c_1a2b3c4d"})`  
+
+### cables_show
+*Enseñar un cable* · cambia la vista; no entra en el historial
+
+Lleva al usuario al banco Ensamblar y le abre un cable, resaltado y encuadrado.
+
+- `cable`* (texto)
+
+`cables_show({"cable": "c_1a2b3c4d"})`  
+
+### cables_update
+*Editar cable* · modifica el proyecto; se deshace con project_undo
+
+Cambia solo los campos enviados de un cable. Para tocar un punto suelto usa cables.set_point.
+
+- `cable`* (texto)
+- `name` (texto)
+- `kind` (`cable` / `hose` / `tube`)
+- `diameter` (número; de 0 a 500): mm
+- `min_bend_radius` (número; de 0 a 5000): mm
+- `slack` (número; de 0 a 1): 0.05 = 5 %
+- `color` (texto)
+- `spec` (texto)
+- `points` (lista de objeto {part, point, at, face, rest, clamp, name}): Sustituye el recorrido entero
+
+`cables_update({"cable": "c_1a2b3c4d", "min_bend_radius": 30, "slack": 0.1})`  
+
+## Escenas de uso
+
+### scenes_create
+*Crear escena de uso* · modifica el proyecto; se deshace con project_undo
+
+Crea una escena corta que enseña el objeto usándose: dónde está puesto (`place`), qué objetos sencillos entran en juego (`props`), qué se mueve y cuándo (`actions`), rótulos y cámara. Tiempos en segundos, medidas en mm, Z arriba. Todo parte del ensamble montado y no cambia el proyecto: los objetos no son piezas. Solo las acciones `simulation` cuentan como simuladas; el resto se marca como ilustrado. Para un movimiento con física, lanza antes motion.simulate. Lee `warnings`: dice si algo se atraviesa. Después, scenes.play y agent.look.
+
+- `title`* (texto)
+- `description` (texto; por defecto `""`): Qué enseña, para quien la vea
+- `duration` (número; de 0.5 a 60; por defecto `6`): s
+- `place` (objeto {kind, size, offset, side, part}): Dónde está puesto el objeto.
+- `props` (lista de objeto {id, name, shape, size, position, rotation, color, start, end}): Objetos que entran en juego
+- `actions` (lista de objeto {id, kind, name, start, end, ease, keys, joint, run, run_start, run_end, parts, part, prop, axis, gesture, approach, across, turns}): Qué se mueve o actúa y cuándo
+- `labels` (lista de objeto {id, text, start, end, part, prop, at})
+- `shots` (lista de objeto {t, camera, toward, focus, zoom}): Recorrido de cámara; vacío = todo el ensamble desde una esquina
+- `assumptions` (lista de texto): Lo que se ha supuesto y no sale del diseño, por ejemplo un paso de rosca. Se enseña junto a la escena
+
+`scenes_create({"title": "Cerrar la mordaza", "duration": 5, "place": {"kind": "table"}, "props": [{"id": "taco", "name": "Taco de aluminio", "shape": "box", "size": [26, 44, 34], "position": [-25, 0, 24]}], "actions": [{"kind": "joint", "joint": "j_jaw", "name": "La mandíbula avanza", "start": 1, "end": 4, "keys": [{"t": 1, "value": 0}, {"t": 4, "value": -6}]}], "labels": [{"text": "Pieza sujeta", "prop": "taco", "start": 4}]})`  
+
+### scenes_delete
+*Borrar escena* · modifica el proyecto; se deshace con project_undo
+
+Borra una escena. No toca las piezas ni las simulaciones. Se puede deshacer.
+
+- `scene`* (texto)
+
+`scenes_delete({"scene": "sc_1a2b3c4d"})`  
+
+### scenes_example
+*Crear escena de ejemplo* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Prepara una escena de uso a partir del ensamble abierto, lista para enseñar y para editar: elige apoyo, objetos, movimiento, cámara y rótulos. Lo que supone y no sale del diseño (por ejemplo el paso de rosca) queda escrito en `assumptions`. Devuelve la escena creada.
+
+- `kind` (`auto` / `clamp` / `running` / `show`; por defecto `"auto"`): clamp = sujetar una pieza girando la palanca (necesita una corredera y un giro con el mismo eje); running = el mecanismo funcionando con una simulación (usa la última válida o la lanza); show = sobre una mesa, dando la vuelta; auto = lo que mejor encaje
+- `language` (`es` / `en`; por defecto `"es"`): Idioma de los rótulos
+
+`scenes_example({})`  
+`scenes_example({"kind": "running"})`  
+
+### scenes_get
+*Leer escena* · consulta
+
+Una escena completa. Cada acción lleva `basis` (simulated o illustrated) y, si es simulada, `source` con la simulación de la que sale y si sigue existiendo (`status`) o el diseño cambió después (`stale`). Con `time`, `at` dice qué acciones y rótulos están activos en ese instante y dónde está lo que se ha movido (mm, cuaternión [x, y, z, w]).
+
+- `scene`* (texto)
+- `time` (número; mín. 0): s: añade en `at` qué pasa y dónde está todo en ese instante
+
+`scenes_get({"scene": "sc_1a2b3c4d", "time": 3.5})`  
+
+### scenes_list
+*Ver escenas* · consulta
+
+Escenas de uso del proyecto, con lo que se mueve en cada una, si es simulado o ilustrado y qué no cuadra (`warnings`).
+
+
+### scenes_play
+*Reproducir escena* · cambia la vista; no entra en el historial
+
+Enseña una escena en el visor del usuario: reproducir, pausar, ir a un instante o cerrarla. Cambia al banco Mover. La interfaz indica siempre qué es simulado y qué ilustrado. Para verla tú, usa `seek` y después agent.look.
+
+- `scene` (texto): Si falta, la que esté abierta; con close no hace falta
+- `action` (`play` / `pause` / `seek` / `close`; por defecto `"play"`)
+- `time` (número; mín. 0): s; con play, desde dónde empieza
+- `speed` (número; de 0 a 4; por defecto `1`): 1 = tiempo real
+
+`scenes_play({"scene": "sc_1a2b3c4d"})`  
+`scenes_play({"scene": "sc_1a2b3c4d", "action": "seek", "time": 3.5})`  
+`scenes_play({"action": "close"})`  
+
+### scenes_put
+*Añadir a la escena* · modifica el proyecto; se deshace con project_undo
+
+Añade objetos, acciones, rótulos o planos de cámara a una escena, o sustituye los que tengan el mismo `id`. Lo demás no cambia.
+
+- `scene`* (texto)
+- `props` (lista de objeto {id, name, shape, size, position, rotation, color, start, end})
+- `actions` (lista de objeto {id, kind, name, start, end, ease, keys, joint, run, run_start, run_end, parts, part, prop, axis, gesture, approach, across, turns})
+- `labels` (lista de objeto {id, text, start, end, part, prop, at})
+- `shots` (lista de objeto {t, camera, toward, focus, zoom}): Sustituye el plano que haya en ese mismo instante
+
+`scenes_put({"scene": "sc_1a2b3c4d", "labels": [{"text": "Gira a la derecha", "part": "p_1a2b3c4d", "start": 1, "end": 3}]})`  
+`scenes_put({"scene": "sc_1a2b3c4d", "actions": [{"id": "act_1", "kind": "hand", "part": "p_1a2b3c4d", "gesture": "grip", "start": 1, "end": 3}]})`  
+
+### scenes_remove
+*Quitar de la escena* · modifica el proyecto; se deshace con project_undo
+
+Quita elementos de una escena. Al quitar un objeto se van también las acciones y los rótulos que lo usaban.
+
+- `scene`* (texto)
+- `ids` (lista de texto): Ids de objetos, acciones o rótulos
+- `shots` (lista de número): Instantes de los planos de cámara que quitar, s
+
+`scenes_remove({"scene": "sc_1a2b3c4d", "ids": ["label_1"]})`  
+
+### scenes_update
+*Cambiar escena* · modifica el proyecto; se deshace con project_undo
+
+Cambia los campos enviados de una escena; las listas se sustituyen enteras. Para tocar un solo elemento es más cómodo scenes.put. Sin campos, da por buena la escena con el diseño actual y quita el aviso de que el diseño cambió.
+
+- `scene`* (texto)
+- `title` (texto)
+- `description` (texto)
+- `duration` (número; de 0.5 a 60): s
+- `place` (objeto {kind, size, offset, side, part})
+- `props` (lista de objeto {id, name, shape, size, position, rotation, color, start, end}): Sustituye todos los objetos
+- `actions` (lista de objeto {id, kind, name, start, end, ease, keys, joint, run, run_start, run_end, parts, part, prop, axis, gesture, approach, across, turns}): Sustituye todas las acciones
+- `labels` (lista de objeto {id, text, start, end, part, prop, at}): Sustituye todos los rótulos
+- `shots` (lista de objeto {t, camera, toward, focus, zoom}): Sustituye todo el recorrido de cámara
+- `assumptions` (lista de texto)
+
+`scenes_update({"scene": "sc_1a2b3c4d", "title": "Cómo se usa", "duration": 8})`  
 
 ## Medir
 
@@ -978,7 +1321,7 @@ Resumen completo de un cálculo: el mismo que devolvió fea.solve, y si está de
 
 
 ### fea_install_tools
-*Descargar Gmsh y CalculiX* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga Gmsh 4.15.0 y CalculiX 2.24 (65 MB) de conda-forge y los guarda en la carpeta de Agent3D.
+*Descargar Gmsh y CalculiX* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga Gmsh 4.15.0 y CalculiX 2.24 (hasta 65 MB) de conda-forge y los guarda en la carpeta de Agent3D.
 
 Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las deja en la carpeta de Agent3D. No instala nada en el sistema. Son programas libres con licencia GPL que Agent3D ejecuta aparte.
 
