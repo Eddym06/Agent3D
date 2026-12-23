@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 58 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 83 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -108,7 +108,7 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 ### parts_check_collisions
 *Buscar choques* · consulta; cálculo largo (trabajo)
 
-Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) con `depth` aproximada (mm), mayor que `tolerance`. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Devuelve un trabajo: espera a que termine para leer el resultado.
+Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Devuelve un trabajo: espera a que termine para leer el resultado.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -456,6 +456,318 @@ Cambia el texto de una nota o la marca como resuelta.
 - `text` (texto)
 - `resolved` (sí/no)
 
+
+## Juntas
+
+### joints_create
+*Crear junta* · modifica el proyecto; se deshace con project_undo
+
+Crea una junta entre dos piezas, o entre una pieza y el suelo, tal como están colocadas ahora: esa posición es el cero. Origen y ejes en coordenadas del mundo (mm). Lo más fiable es indicar `face` con el agujero o eje real. Para que un ensamble no caiga al simular, une una pieza al suelo con una junta fixed sin `parent`.
+
+- `type`* (`fixed` / `revolute` / `slider` / `cylindrical` / `ball` / `planar` / `pin_slot`): fixed une sin movimiento; revolute gira; slider avanza; cylindrical gira y avanza; ball gira en todas direcciones; planar se desliza sobre un plano; pin_slot gira y corre por una ranura
+- `child`* (texto): Pieza que se mueve
+- `parent` (texto): Pieza base; null = suelo
+- `origin` (3 × número): Punto de la junta en el mundo, mm, con las piezas donde están ahora. Si falta se toma de `face`
+- `axis` (3 × número): Eje de giro o avance en el mundo; en planar, la normal. Si falta se toma de `face` o es Z
+- `axis2` (3 × número): pin_slot: dirección de la ranura. planar: primera dirección de avance
+- `face` (objeto {part, face}): Cara de la que tomar origen y eje: agujero, cilindro o plano
+- `name` (texto)
+- `limits` (objeto {lower, upper}): Del primer grado de libertad: grados en giros, mm en avances; 0 es la posición actual
+- `limits2` (objeto {lower, upper}): Del segundo: mm en cylindrical, pin_slot y planar
+- `damping` (número; mín. 0; por defecto `0.0`): N·m·s/rad en giros, N·s/m en avances
+- `friction` (número; mín. 0; por defecto `0.0`): N·m en giros, N en avances
+- `motor` (objeto {kind, target, max_force, stiffness, damping, enabled})
+
+`joints_create({"type": "revolute", "parent": "p_base", "child": "p_puerta", "face": {"part": "p_base", "face": "f_1a2b3c4d"}})`  
+`joints_create({"type": "slider", "parent": "p_guia", "child": "p_carro", "origin": [0, 0, 24], "axis": [1, 0, 0], "limits": {"lower": 0, "upper": 80}})`  
+
+### joints_delete
+*Borrar juntas* · modifica el proyecto; se deshace con project_undo
+
+Borra juntas. Las piezas se quedan donde están y quedan sueltas entre sí.
+
+- `joints`* (lista de texto)
+
+`joints_delete({"joints": ["j_1a2b3c4d"]})`  
+
+### joints_import
+*Importar juntas* · modifica el proyecto; se deshace con project_undo
+
+Añade al ensamble abierto las juntas de un URDF (metros y radianes; se convierten) o de un JSON de juntas (mm y grados). Las piezas se buscan por su nombre, sin distinguir mayúsculas, acentos ni guiones; las que no aparezcan se devuelven en `skipped` para que repitas la llamada con `map`. Las posiciones se toman con el ensamble en su posición de montaje. No importa geometría, masas ni sensores. Revisa después el resultado con joints.list.
+
+- `path`* (texto): Archivo .urdf, .xml o .json ya subido, o dentro de una carpeta permitida
+- `map` (objeto): Qué pieza (id) es cada nombre del archivo; null = suelo. Solo hace falta para los que no coinciden
+- `base` (objeto {position, quat}): URDF: dónde está el marco raíz del robot en el mundo. Por defecto, el origen
+- `replace` (sí/no; por defecto `false`): Borra antes las juntas que ya hubiera
+
+`joints_import({"path": "brazo.urdf"})`  
+`joints_import({"path": "juntas.json", "replace": true})`  
+`joints_import({"path": "brazo.urdf", "map": {"link_2_v1": "p_1a2b3c4d", "base_link": null}})`  
+
+### joints_list
+*Listar juntas* · consulta
+
+Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada.
+
+
+### joints_reset
+*Volver a la posición de montaje* · modifica el proyecto; se deshace con project_undo
+
+Devuelve a cero todas las juntas: cada pieza unida por juntas vuelve a su posición de montaje.
+
+
+### joints_set_value
+*Mover junta* · modifica el proyecto; se deshace con project_undo
+
+Coloca una junta en un valor y mueve con ella todas las piezas que dependen, también en mecanismos de lazo cerrado. Respeta los límites. No simula fuerzas ni choques: para eso usa motion.simulate.
+
+- `joint`* (texto)
+- `value`* (número): Grados en giros, mm en avances; 0 es la posición de montaje
+- `others` (lista de número): Demás grados de libertad: avance en mm (cylindrical, pin_slot); segundo avance y giro (planar); si faltan, no cambian
+
+`joints_set_value({"joint": "j_jaw", "value": -20})`  
+
+### joints_suggest
+*Proponer ejes* · consulta
+
+Busca dónde podría ir una junta entre dos piezas mirando su geometría: cilindros con el mismo eje (un perno en su agujero) y caras planas apoyadas. Devuelve hasta 8 opciones, la más probable primero, con el `origin` (mm, mundo) y el `axis` listos para joints.create. Es una propuesta geométrica: no sabe qué movimiento quieres.
+
+- `child`* (texto): Pieza que se movería
+- `parent` (texto): Pieza base; null = suelo
+
+`joints_suggest({"child": "p_puerta", "parent": "p_marco"})`  
+
+### joints_update
+*Editar junta* · modifica el proyecto; se deshace con project_undo
+
+Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y `parent` aceptan null para quitarlos.
+
+- `joint`* (texto)
+- `name` (texto)
+- `type` (`fixed` / `revolute` / `slider` / `cylindrical` / `ball` / `planar` / `pin_slot`)
+- `parent` (texto): Envía null para unirla al suelo
+- `child` (texto)
+- `origin` (3 × número): mm, en el mundo con las piezas en su posición de montaje
+- `axis` (3 × número)
+- `axis2` (3 × número)
+- `face` (objeto {part, face}): Toma origen y eje de esta cara, tal como está ahora la pieza
+- `limits` (objeto {lower, upper}): Envía null para quitarlos
+- `limits2` (objeto {lower, upper})
+- `damping` (número; mín. 0)
+- `friction` (número; mín. 0)
+- `motor` (objeto {kind, target, max_force, stiffness, damping, enabled}): Envía null para quitarlo
+
+`joints_update({"joint": "j_1a2b3c4d", "limits": {"lower": -90, "upper": 90}})`  
+`joints_update({"joint": "j_1a2b3c4d", "motor": {"kind": "velocity", "target": 360, "max_force": 2}})`  
+
+## Simular movimiento
+
+### motion_apply
+*Dejar las piezas como en la simulación* · modifica el proyecto; se deshace con project_undo
+
+Coloca las piezas como estaban en un instante de la simulación. Se puede deshacer.
+
+- `run` (texto): Id de la simulación; si falta, la última
+- `time` (número): s; si falta, el final
+
+
+### motion_delete_run
+*Borrar simulación* · acción sobre archivos o el historial
+
+Quita del proyecto una simulación guardada. Se puede volver a calcular.
+
+- `run`* (texto)
+
+
+### motion_get_poses
+*Poses en un instante* · consulta
+
+Dónde está cada pieza en un instante de la simulación: posición en mm y cuaternión [x, y, z, w].
+
+- `run` (texto): Id de la simulación; si falta, la última
+- `time`* (número): s
+- `parts` (lista de texto): Limitar a estas piezas
+
+
+### motion_get_result
+*Leer simulación* · consulta
+
+Resumen de una simulación: el mismo que devolvió motion.simulate, y los datos disponibles para motion.get_series.
+
+- `run` (texto): Id de la simulación; si falta, la última
+
+
+### motion_get_series
+*Consultar una serie* · consulta
+
+Evolución de un dato de la simulación, reducida a pocos puntos [t, valor] sin perder los picos.
+
+- `run` (texto): Id de la simulación; si falta, la última
+- `joint` (texto): Id de la junta; null para la energía total
+- `channel` (texto; por defecto `"value"`): value, velocity, force, torque, motor, value2, velocity2 o energy
+- `points` (entero; de 5 a 400; por defecto `40`): Puntos como máximo; se conservan los picos
+- `start` (número; mín. 0; por defecto `0`): s
+- `end` (número): s
+
+`motion_get_series({"joint": "j_jaw", "channel": "force", "points": 30})`  
+
+### motion_list_runs
+*Listar simulaciones* · consulta
+
+Simulaciones guardadas en el proyecto, la más reciente primero. `stale` indica que el diseño cambió después.
+
+
+### motion_playback
+*Reproducir simulación* · cambia la vista; no entra en el historial
+
+Enseña una simulación al usuario en el visor: reproducir, pausar o ir a un instante. Cambia al banco Mover.
+
+- `run` (texto): Id de la simulación; si falta, la última
+- `action` (`play` / `pause` / `seek`; por defecto `"play"`)
+- `time` (número; mín. 0): s; con play, desde dónde empieza
+- `speed` (número; de 0 a 8; por defecto `1.0`): 1 = tiempo real, 0.25 = cámara lenta
+
+`motion_playback({"action": "play", "speed": 0.5})`  
+`motion_playback({"action": "seek", "time": 1.2})`  
+
+### motion_simulate
+*Simular movimiento* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia: para dejar las piezas donde acabaron usa motion.apply. Para ver cómo evoluciona un dato, motion.get_series. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
+
+- `duration` (número; de 0 a 120; por defecto `3.0`): s de tiempo simulado
+- `gravity` (3 × número; por defecto `[0.0, 0.0, -9.81]`): m/s² en el mundo; Z apunta hacia arriba
+- `floor` (sí/no; por defecto `true`): Suelo horizontal con fricción
+- `floor_z` (número): Altura del suelo, mm. Si falta: 0, o la pieza más baja si está por debajo
+- `anchors` (lista de texto): Piezas clavadas en el sitio durante esta simulación, sin crear juntas
+- `motors` (sí/no; por defecto `true`): Usar los motores activados de las juntas
+- `targets` (lista de objeto {joint, kind, value, points, max_force}): Objetivos para esta simulación; mandan sobre los motores de las juntas
+- `ramp` (número; de 0 a 10; por defecto `0.4`): s que tarda un objetivo constante en alcanzarse
+- `loads` (lista de objeto {part, force, torque, start, end}): Fuerzas externas sobre piezas
+- `initial` (lista de objeto {joint, velocity}): Velocidades iniciales; las posiciones iniciales son las actuales
+- `stop_when` (lista de objeto {joint, channel, above, below}): Termina antes si se cumple cualquiera
+- `draft` (sí/no; por defecto `false`): Borrador: formas de choque simplificadas y paso doble. Más rápido y menos exacto
+- `fps` (entero; de 10 a 240; por defecto `60`): Fotogramas guardados por segundo
+- `timestep_ms` (número; de 0.05 a 5): Paso de cálculo; por defecto 0,5 ms; 1 en borrador
+- `title` (texto)
+
+`motion_simulate({"duration": 2})`  
+`motion_simulate({"duration": 3, "anchors": ["p_base"], "targets": [{"joint": "j_jaw", "kind": "position", "points": [{"t": 0, "value": 0}, {"t": 2, "value": -30}]}]})`  
+
+## Pasos de armado
+
+### steps_bom
+*Lista de materiales* · acción sobre archivos o el historial
+
+Lista de materiales en orden de montaje: las piezas con la misma forma y material van en una sola fila, con cantidad, material, medidas de su caja (mm) y masa (g). `assumed` marca las masas estimadas porque falta el material o el sólido no es cerrado. Con `csv` devuelve también `url` para descargar el archivo.
+
+- `csv` (sí/no; por defecto `false`): Guarda además un archivo CSV en la carpeta de exportes
+- `separator` (`;` / `,`; por defecto `";"`): ; con coma decimal, como Excel en español; , con punto decimal
+- `parts` (lista de texto): Limitar a estas piezas
+
+`steps_bom({})`  
+`steps_bom({"csv": true})`  
+
+### steps_create
+*Crear paso* · modifica el proyecto; se deshace con project_undo
+
+Añade un paso de armado: qué piezas se colocan, por dónde entran y con qué herramienta. No comprueba choques: ejecuta steps.verify después. Para generar todos los pasos de una vez usa steps.propose.
+
+- `title`* (texto): Qué se hace, en imperativo: «Atornilla la tapa»
+- `parts`* (lista de texto): Piezas que se colocan. Las iguales pueden ir juntas
+- `description` (texto; por defecto `""`)
+- `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`; por defecto `"place"`): screw, press y snap colocan sus piezas de una en una; las demás, a la vez
+- `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+- `turns` (número; de 0 a 200; por defecto `0.0`): Vueltas alrededor de `axis` al final del recorrido, como una rosca a derechas
+- `axis` (3 × número): Dirección del tornillo en el mundo; el sentido se deduce del recorrido
+- `tool` (texto): Herramienta, con su medida
+- `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`; por defecto `"none"`): Gesto de las manos animadas
+- `duration` (número; de 0 a 60; por defecto `1.2`): s que dura la animación de cada pieza
+- `index` (entero; mín. 0): Posición en la lista, desde 0; si falta, al final
+
+`steps_create({"title": "Coloca la tapa", "parts": ["p_1a2b3c4d"], "path": [{"position": [0, 0, 60]}], "gesture": "grip"})`  
+`steps_create({"title": "Atornilla la tapa", "parts": ["p_5e6f7a8b", "p_9c0d1e2f"], "action": "screw", "path": [{"position": [0, 0, 40]}], "turns": 8, "axis": [0, 0, 1], "tool": "Llave Allen de 4 mm", "gesture": "twist"})`  
+
+### steps_delete
+*Borrar pasos* · modifica el proyecto; se deshace con project_undo
+
+Borra pasos. Las piezas no se tocan.
+
+- `steps`* (lista de texto)
+
+`steps_delete({"steps": ["s_1a2b3c4d"]})`  
+
+### steps_list
+*Listar pasos* · consulta
+
+Pasos en orden, con el estado de su última comprobación: ok, collides, stale (el diseño, el paso o lo colocado antes cambió desde entonces; `why` dice qué) o unverified. También las piezas que ningún paso coloca.
+
+
+### steps_propose
+*Proponer pasos* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Genera el orden de armado y la entrada de cada pieza a partir de la geometría: desmonta el conjunto pieza a pieza buscando salidas rectas sin choques, y lo invierte. Agrupa tornillos iguales que entran a la vez en la misma zona. Reconoce los tornillos por su nombre. Límites: solo prueba salidas en línea recta (ejes del mundo y de sus cilindros) y no piensa en estabilidad, piezas flexibles ni acceso de la herramienta; revisa los títulos y el orden. Las piezas que no encuentran salida van en `stuck`, sin trayectoria.
+
+- `parts` (lista de texto): Limitar a estas piezas; si falta, todas las visibles
+- `tolerance_mm` (número; de 0 a 5; por defecto `0.3`): Solape medio admitido como ajuste
+- `step_mm` (número; de 0.2 a 20; por defecto `2.0`): Avance entre comprobaciones
+- `apply` (sí/no; por defecto `true`): Sustituye los pasos actuales (se puede deshacer); false = solo devuelve la propuesta
+
+`steps_propose({})`  
+`steps_propose({"apply": false})`  
+
+### steps_reorder
+*Reordenar pasos* · modifica el proyecto; se deshace con project_undo
+
+Mueve un paso a otra posición de la lista. El orden importa: cada pieza se comprueba contra las colocadas antes.
+
+- `step`* (texto)
+- `index`* (entero; mín. 0): Posición nueva, desde 0
+
+`steps_reorder({"step": "s_1a2b3c4d", "index": 0})`  
+
+### steps_show
+*Enseñar un paso* · cambia la vista; no entra en el historial
+
+Lleva al usuario al banco Armar y le enseña un paso animado, o todos seguidos desde el primero.
+
+- `step` (texto): Paso; si falta, el primero
+- `play` (sí/no; por defecto `true`): Reproduce desde ese paso; false = lo enseña terminado y quieto
+
+`steps_show({"step": "s_1a2b3c4d"})`  
+`steps_show({})`  
+
+### steps_update
+*Editar paso* · modifica el proyecto; se deshace con project_undo
+
+Cambia solo los campos enviados de un paso.
+
+- `step`* (texto)
+- `title` (texto)
+- `parts` (lista de texto)
+- `description` (texto)
+- `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`)
+- `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+- `turns` (número; de 0 a 200): Vueltas alrededor de `axis` al final del recorrido, como una rosca a derechas
+- `axis` (3 × número): Envía null para quitarlo
+- `tool` (texto): Envía null para quitarla
+- `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`)
+- `duration` (número; de 0 a 60): s
+
+`steps_update({"step": "s_1a2b3c4d", "path": [{"position": [0, 0, 120]}, {"position": [0, 0, 40]}]})`  
+`steps_update({"step": "s_1a2b3c4d", "tool": null})`  
+
+### steps_verify
+*Comprobar pasos* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cuáles chocan, dónde (`at`, mm en el mundo), cuánto (`depth_mm`, `volume_mm3`) y a qué distancia del final. El solape que las piezas ya tienen montadas (roscas sin dibujar, ajustes a presión) se descuenta y se lista en `assembled_overlaps`. Límites: mira posiciones cada `step_mm`, usa mallas con error de décimas y no comprueba si caben la mano o la herramienta. No modifica los pasos.
+
+- `steps` (lista de texto): Pasos que comprobar; si falta, todos
+- `tolerance_mm` (número; de 0 a 5; por defecto `0.3`): Solape medio que se admite como ajuste u holgura de la malla
+- `step_mm` (número; de 0.2 a 20; por defecto `1.5`): Avance entre comprobaciones; lo más fino que eso puede escaparse
+
+`steps_verify({})`  
+`steps_verify({"steps": ["s_1a2b3c4d"], "step_mm": 0.5})`  
 
 ## Impresión 3D
 

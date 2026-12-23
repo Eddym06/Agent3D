@@ -95,6 +95,8 @@ def verify(ctx: Context, p: VerifyParams) -> dict[str, Any]:
         ids = {s.id for s in project.document.steps}
         merged = {k: v for k, v in {**load(project), **results}.items() if k in ids}
         project.results[KEY] = json.dumps({"tolerance_mm": p.tolerance_mm, "steps": merged}, ensure_ascii=False).encode()
+        project.touch()
+    ctx.app.publish_project(ctx.actor)
     ctx.emit("steps.verified", {"steps": list(results)})
     used = {x for s in doc.steps for x in s.parts}
     opened = sorted({doc.parts[x].name for s in todo for x in [*s.parts, *before(doc, s)] if solid(ctx.geometry, doc.parts[x].geometry).manifold is None})

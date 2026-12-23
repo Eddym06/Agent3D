@@ -222,6 +222,8 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         old = sorted((header(v)[0]["created"], k) for k, v in project.results.items() if k.startswith("motion/"))
         for _, k in old[:-KEEP]:
             del project.results[k]
+        project.touch()
+    ctx.app.publish_project(ctx.actor)
     ctx.emit("motion.finished", {"run": run_id, "stable": rec.stable, "draft": p.draft})
     return {"run": run_id, "title": title, **summary}
 
@@ -364,6 +366,8 @@ def delete_run(ctx: Context, p: DeleteRunParams) -> dict[str, Any]:
     """Quita del proyecto una simulación guardada. Se puede volver a calcular."""
     _raw(ctx.app, p.run)
     del ctx.app.project.results[f"motion/{p.run}"]
+    ctx.app.project.touch()
+    ctx.app.publish_project(ctx.actor)
     ctx.emit("motion.finished", {"run": None})
     return {"deleted": p.run}
 

@@ -276,6 +276,11 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             continue
         linked = mech.component[mech.body_of[a]] == mech.component[mech.body_of[b]]
         near = (boxes[a][0] - TOUCH <= boxes[b][1]).all() and (boxes[b][0] - TOUCH <= boxes[a][1]).all()
+        if near and linked and _sleeved(doc, a, b, poses):
+            # Un eje que atraviesa su agujero sin junta directa (el husillo en su soporte): las formas aproximadas nunca dejan
+            # el agujero del todo limpio y lo atascarían. También se comprueba al final con la geometría real.
+            guided.append((a, b))
+            continue
         if near and linked and _touching(doc, store, a, b, poses):
             touching.add((a, b))
             if frozenset((mech.body_of[a], mech.body_of[b])) in hinged:
@@ -357,6 +362,29 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         mujoco.mj_forward(built.model, built.data)
     _tune_motors(built, motors, dt)
     return built
+
+
+def _sleeved(doc: Document, a: str, b: str, poses: dict[str, np.ndarray]) -> bool:
+    """¿Una de las dos es un eje metido en un agujero de la otra, con el mismo centro y poca holgura?"""
+
+    def cylinders(pid: str) -> list[tuple[np.ndarray, np.ndarray, float, bool]]:
+        m, out = poses[pid], []
+        for f in doc.geometries[doc.parts[pid].geometry].faces:
+            if f.kind == "cylinder" and f.axis and f.axis_origin and f.radius and f.normal:
+                o = np.array(f.axis_origin)
+                shaft = float((np.array(f.center) - o) @ np.array(f.normal)) > 0
+                out.append((m[:3, :3] @ o + m[:3, 3], m[:3, :3] @ np.array(f.axis), f.radius, shaft))
+        return out
+
+    mine, theirs = cylinders(a), cylinders(b)
+    for o, d, r, shaft in mine:
+        for o2, d2, r2, shaft2 in theirs:
+            if shaft == shaft2 or abs(float(d @ d2)) < 0.9999 or np.linalg.norm(np.cross(o2 - o, d)) > 0.1:
+                continue
+            inner, outer = (r, r2) if shaft else (r2, r)
+            if -0.3 <= outer - inner <= max(0.5, 0.1 * inner):
+                return True
+    return False
 
 
 def _nested_pairs(b: Built, doc: Document, touching: set[tuple[str, str]]) -> list[str]:
