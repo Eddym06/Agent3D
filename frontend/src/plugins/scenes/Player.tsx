@@ -32,7 +32,7 @@ export function Player() {
   const kinds = [...new Set(open.actions.map((a) => a.basis))].sort();
   return (
     <div className="scenes-player" onKeyDown={(e) => { if (e.key === "Home") seek(0); else if (e.key === "End") seek(end); }}>
-      <IconButton icon={playing ? Pause : Play} label={t(playing ? "scenes.pause" : "scenes.play")} keys="Espacio" size={18} onClick={togglePlay} />
+      <IconButton icon={playing ? Pause : Play} label={t(playing ? "scenes.pause" : "scenes.play")} keys={t("scenes.playKey")} size={18} onClick={togglePlay} />
       <Slider label={t("scenes.time")} min={0} max={end} step={end / 600} value={time} onChange={(v) => { pause(); seek(v, true); }} format={() => `${clock(time)} / ${clock(end)} s`} />
       <div className="scenes-controls">
         <Segmented label={t("scenes.speed")} value={String(speed)} options={SPEEDS.map((v) => ({ value: v, label: `${num(Number(v))}×` }))} onChange={(v) => useScenes.setState({ speed: Number(v) })} />
@@ -40,14 +40,14 @@ export function Player() {
         <IconButton icon={VideoCamera} label={t("scenes.follow")} pressed={follow} onClick={() => useScenes.setState({ follow: !follow })} />
         <IconButton icon={X} label={t("scenes.close")} onClick={() => closeScene()} />
       </div>
-      <div className="scenes-legend">{kinds.map((k) => <Badge key={k} basis={k} />)}</div>
-      <div className="scenes-lanes" ref={track} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }} onPointerMove={(e) => { if (e.buttons & 1) scrub(e); }}>
+      {kinds.length > 0 && <div className="scenes-legend">{kinds.map((k) => <Badge key={k} basis={k} />)}</div>}
+      {(rows.length > 0 || open.shots.length > 1) && <div className="scenes-lanes" ref={track} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }} onPointerMove={(e) => { if (e.buttons & 1) scrub(e); }}>
         {open.shots.length > 1 && <div className="scenes-shots" aria-hidden>{open.shots.map((s) => <i key={s.t} style={{ left: at(s.t) }}><CameraIcon size={11} weight="fill" /></i>)}</div>}
         {rows.map((row, i) => (
           <div key={i} className="scenes-lane">
             {row.map((a) => (
               <button key={a.id} type="button" data-basis={a.basis} data-on={(time >= a.start && time <= a.end) || undefined} data-picked={picked === a.id || undefined}
-                style={{ left: at(a.start), width: `${((Math.min(a.end, end) - a.start) / end) * 100}%` }}
+                title={a.title} style={{ left: at(a.start), width: `${((Math.min(a.end, end) - a.start) / end) * 100}%` }}
                 aria-label={`${a.title}. ${t(`scenes.${a.basis}`)}. ${t("scenes.span", { a: clock(a.start), b: clock(a.end) })}`}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pause(); seek(a.start, true); useScenes.setState({ picked: a.id }); } }}
                 onDoubleClick={() => useScenes.setState({ picked: a.id })}><span>{a.title}</span></button>
@@ -55,7 +55,7 @@ export function Player() {
           </div>
         ))}
         <b className="scenes-head" style={{ left: at(time) }} aria-hidden />
-      </div>
+      </div>}
     </div>
   );
 }

@@ -410,7 +410,7 @@ class Baker:
         for e in elements:
             for w in e["problems"]:
                 self.warn(w)
-        if design and design != key:
+        if design and design != key and not any(e.get("source", {}).get("stale") for e in elements):
             self.warn("El diseño cambió desde que se hizo esta escena: se enseña con el diseño de ahora. Revísala.")
         if s.place.kind == "hand" and s.place.part not in self.index:
             self.warn("La pieza por la que se sostenía ya no existe: se ve sin mano.")

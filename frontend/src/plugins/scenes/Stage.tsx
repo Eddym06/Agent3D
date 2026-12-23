@@ -1,4 +1,5 @@
 /** Reproduce la escena abierta sobre el visor: decorado, piezas, manos, cámara y rótulos. Siempre dice qué es simulado y qué ilustrado. */
+import { Warning } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { Box3, Group, Matrix4, Quaternion, Vector3 } from "three";
 import { reducedMotion } from "../../core/motion";
@@ -51,12 +52,13 @@ function mount(scene: SceneApi, s: Scene, doc: Doc): () => void {
   if (place) root.add(place.object);
   for (const b of built) { b.object.matrixAutoUpdate = false; root.add(b.object); }
   const hands = s.hands.map((h) => { const hand = new Hand(); hand.setTheme(dark); root.add(hand.group); return { track: h, hand, solved: solve(h.grasp), body: index.get(`hand:${h.id}`)! }; });
-  let ground: Box3 | null = null;
-  if (s.place.center && s.place.size) {
+  // Colgado de una pared o en la mano no hay suelo: ni cuadrícula ni sombra de contacto.
+  let ground: Box3 | null = s.place.kind === "wall" || s.place.kind === "hand" ? new Box3(new Vector3(), new Vector3()) : null;
+  if (s.place.kind !== "wall" && s.place.center && s.place.size) {
     const [x, y, z] = s.place.center, [w, d] = s.place.size;
     ground = s.place.kind === "table" ? new Box3(new Vector3(x - w / 2, y - d / 2, z), new Vector3(x + w / 2, y + d / 2, z)) : new Box3(new Vector3(-1e9, -1e9, z), new Vector3(1e9, 1e9, z));
   }
-  const stand: Stand = { ground: s.place.kind === "wall" ? null : ground, reach, moved: true };
+  const stand: Stand = { ground, reach, moved: true };
   root.userData.stand = stand;
   const live = moving(s), first = { done: false };
 
@@ -122,7 +124,11 @@ function Labels({ scene: s }: { scene: Scene }) {
       const view = getScene(), box = area.current, { time } = useScenes.getState();
       raf = requestAnimationFrame(place);
       if (!view || !box) return;
-      const taken: [number, number, number, number][] = [];
+      // La tarjeta de la escena y el cubo de vistas ya ocupan su sitio.
+      const from = box.getBoundingClientRect(), taken: [number, number, number, number][] = [...box.parentElement!.querySelectorAll(".scenes-card, .viewer-cube")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top];
+      });
       for (const el of box.querySelectorAll<HTMLElement>("[data-label]")) {
         const l = s.labels.find((x) => x.id === el.dataset.label), line = el.nextElementSibling as HTMLElement;
         if (!l?.point) continue;
@@ -135,7 +141,7 @@ function Labels({ scene: s }: { scene: Scene }) {
           const hit = taken.find(([a, b, c, d]) => x < c + 6 && x + w > a - 6 && y < d + 6 && y + h > b - 6);
           if (!hit) break;
           y = hit[1] - h - 7;
-          if (y < 8) { y = hit[3] + 7; break; }
+          if (y < 8) { y = Math.max(...taken.filter(([a, , c]) => x < c + 6 && x + w > a - 6).map((r) => r[3])) + 7; break; }
         }
         taken.push([x, y, x + w, y + h]);
         const ok = p.visible;
@@ -159,6 +165,12 @@ function Labels({ scene: s }: { scene: Scene }) {
   );
 }
 
+/** Lo que pone en duda un movimiento simulado se dice también mientras se ve, no solo en el editor. */
+function doubt(actions: Scene["actions"]) {
+  const why = actions.some((a) => a.source?.status === "missing") ? "gone" : actions.some((a) => a.source?.stale) ? "stale" : actions.some((a) => a.source?.draft) ? "draft" : null;
+  return why && <em><Warning size={12} weight="fill" aria-hidden />{t(`scenes.doubt.${why}`)}</em>;
+}
+
 /** Rótulo fijo sobre el visor: qué escena es y de dónde sale lo que se mueve en este momento. */
 function Card({ scene: s }: { scene: Scene }) {
   const measuring = useMeasure((x) => x.active);
@@ -171,7 +183,8 @@ function Card({ scene: s }: { scene: Scene }) {
       {kinds.length === 0 && <p className="muted">{t("scenes.static")}</p>}
       {kinds.map((k) => {
         const mine = active.filter((a) => a.basis === k), speed = mine.find((a) => a.source?.speed && Math.abs(a.source.speed - 1) > 0.01)?.source?.speed;
-        return <div key={k} className="scenes-now"><Badge basis={k} /><span>{mine.length ? mine.map((a) => a.title).join(" · ") : t(`scenes.${k}Hint`)}{speed ? ` · ${t("scenes.atSpeed", { n: speed })}` : ""}</span></div>;
+        return <div key={k} className="scenes-now"><Badge basis={k} /><span>{mine.length ? mine.map((a) => a.title).join(" · ") : t(`scenes.${k}Hint`)}{speed ? ` · ${t("scenes.atSpeed", { n: speed })}` : ""}</span>
+          {doubt(k === "simulated" ? s.actions.filter((a) => a.basis === k) : [])}</div>;
       })}
     </section>
   );

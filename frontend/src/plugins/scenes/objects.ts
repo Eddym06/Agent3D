@@ -8,7 +8,7 @@ import type { Vec3 } from "../../core/scene";
 import { CASTER_LAYER } from "../viewer/ground";
 import type { Placed, Prop } from "./frames";
 
-const PROP = { light: "#98958f", dark: "#7f7d79" }, TOP = { light: "#868d8f", dark: "#363c40" }, LEG = { light: "#6f7678", dark: "#262b2e" };
+const PROP = { light: "#98958f", dark: "#7f7d79" }, TOP = { light: "#868d8f", dark: "#363c40" }, WALL = { light: "#b2b7b8", dark: "#5a6368" }, LEG = { light: "#6f7678", dark: "#262b2e" };
 
 export interface Built { object: Object3D; fade(k: number): void; dispose(): void }
 
@@ -99,14 +99,16 @@ function person(k: ReturnType<typeof kit>, m: MeshStandardMaterial, s: number): 
   return out;
 }
 
+/** El borde que se apaga va por fuera de la medida pedida. */
+const SPREAD = 1.6;
 /** Mancha que se apaga hacia el borde: una pared o un suelo sin corte visible. */
 function haze(): CanvasTexture {
   const c = document.createElement("canvas");
   c.width = c.height = 256;
   const g = c.getContext("2d")!, image = g.createImageData(256, 256);
   for (let i = 0; i < 65536; i++) {
-    const x = ((i % 256) - 127.5) / 127.5, y = (Math.floor(i / 256) - 127.5) / 127.5, r = Math.min(Math.hypot(x, y), 1), k = r < 0.35 ? 1 : 1 - ((r - 0.35) / 0.65) ** 1.4;
-    image.data.set([Math.max(k, 0) * 255, Math.max(k, 0) * 255, Math.max(k, 0) * 255, 255], i * 4);
+    const x = ((i % 256) - 127.5) / 127.5, y = (Math.floor(i / 256) - 127.5) / 127.5, r = Math.min(Math.hypot(x, y), 1), u = Math.max(r - 0.12, 0) / 0.88, k = 255 * (1 - u * u * (3 - 2 * u));
+    image.data.set([k, k, k, 255], i * 4);
   }
   g.putImageData(image, 0, 0);
   return new CanvasTexture(c);
@@ -132,7 +134,7 @@ export function buildPlace(p: Placed, dark: boolean, drop: number): Built | null
   }
   const alpha = haze();
   k.trash.push(alpha);
-  const m = k.paint(TOP[tone], 0.95), sheet = k.solid(new PlaneGeometry(w, d), m, false), n = new Vector3(...(p.normal ?? [0, 0, 1]));
+  const m = k.paint((p.kind === "wall" ? WALL : TOP)[tone], 0.95), sheet = k.solid(new PlaneGeometry(w * SPREAD, d * SPREAD), m, false), n = new Vector3(...(p.normal ?? [0, 0, 1]));
   m.alphaMap = alpha;
   m.transparent = true;
   m.depthWrite = p.kind !== "floor";

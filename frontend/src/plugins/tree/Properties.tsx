@@ -104,7 +104,7 @@ const Actions = ({ ids }: { ids: string[] }) => (
     <IconButton icon={ArrowLineDown} label={t("tree.drop")} onClick={() => drop(ids)} />
     <IconButton icon={FolderSimplePlus} label={t("tree.group")} onClick={() => void groupParts(ids)} />
     <span style={{ flex: 1 }} />
-    <IconButton icon={Trash} label={t("tree.delete")} keys="Supr" onClick={() => void deleteParts(ids)} />
+    <IconButton icon={Trash} label={t("tree.delete")} keys={t("tree.deleteKey")} onClick={() => void deleteParts(ids)} />
   </div>
 );
 
