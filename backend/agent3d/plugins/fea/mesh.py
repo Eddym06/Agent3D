@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,9 +18,10 @@ from ...core.geometry import GeometryStore, MeshData
 from ...core.jobs import JobContext
 from ...core.models import Geometry
 
-# Por calidad: divisiones de la diagonal, elementos por espesor medio, elementos por vuelta en curvas y límite de elementos.
+# Por calidad: divisiones de la diagonal, elementos por espesor medio, elementos por vuelta en curvas, límite de elementos
+# y cuánto menor que el tamaño general puede ser un elemento en un detalle.
 # El límite es por memoria: con 47 000 elementos CalculiX usa 2,6 GB.
-QUALITY = {"draft": (14, 0.6, 10, 12_000), "normal": (22, 1.1, 16, 40_000), "fine": (34, 1.8, 24, 75_000)}
+QUALITY = {"draft": (14, 0.6, 10, 12_000, 5), "normal": (22, 1.1, 16, 40_000, 9), "fine": (34, 1.8, 24, 75_000, 14)}
 _COLUMNS = {15: 1, 1: 2, 2: 3, 4: 4, 8: 3, 9: 6, 11: 10}
 
 
@@ -32,6 +32,8 @@ class TetMesh:
     tris: np.ndarray  # (k, 6) de la superficie, con la normal hacia fuera
     tri_face: np.ndarray  # (k,) posición de la cara en Geometry.faces
     size: float  # tamaño de elemento pedido, mm
+    floor: float = 0.0  # el menor elemento permitido, mm
+    coarsened: bool = False  # Los detalles se han dejado más gruesos para no pasarse de elementos
 
     def face_tris(self, index: int) -> np.ndarray:
         return self.tris[self.tri_face == index]
@@ -48,7 +50,7 @@ class Refine:
 
 def element_size(geo: Geometry, quality: str, limit: int | None = None) -> tuple[float, bool]:
     """(tamaño en mm, se ha agrandado para no pasarse de elementos)."""
-    parts, across, _, most = QUALITY[quality]
+    parts, across, _, most, _ = QUALITY[quality]
     diagonal = math.dist(geo.bbox_min, geo.bbox_max)
     wall = 2 * geo.volume / max(geo.area, 1e-9)  # Espesor medio: exacto en una chapa, menor que el diámetro en un taco.
     size = min(diagonal / parts, wall / across)
@@ -76,11 +78,11 @@ def _size_field(geo: Geometry, size: float, refine: list[Refine], path: Path) ->
         np.savetxt(f, want.reshape(-1, 1), "%.5g")
 
 
-def write_geo(path: Path, *, size: float, quality: str, field: bool, order: int = 2, algorithm: int = 1) -> None:
+def write_geo(path: Path, *, size: float, floor: float, quality: str, field: bool, order: int = 2, algorithm: int = 1) -> None:
     turn = QUALITY[quality][2]
     lines = [
         'SetFactory("OpenCASCADE");', 'Geometry.OCCTargetUnit = "MM";', 'Merge "pieza.step";',
-        f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {size / 25:.9g};", f"Mesh.MeshSizeFromCurvature = {turn};",
+        f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {floor:.9g};", f"Mesh.MeshSizeFromCurvature = {turn};",
         "Mesh.MeshSizeExtendFromBoundary = 1;", f"Mesh.ElementOrder = {order};", "Mesh.HighOrderOptimize = 2;", "Mesh.Optimize = 1;",
         "Mesh.OptimizeThreshold = 0.35;", f"Mesh.Algorithm3D = {algorithm};", "Mesh.RandomSeed = 1;", "Mesh.MshFileVersion = 2.2;",
         "Mesh.Binary = 0;", "Mesh.SaveAll = 1;", "General.NumThreads = 2;",
@@ -117,6 +119,13 @@ def read_msh(path: Path) -> tuple[np.ndarray, dict[int, tuple[np.ndarray, np.nda
         out.setdefault(kind, []).append((rows[:, 2 + tags], index[rows[:, 3 + tags :]]))
         at += count * width
     return table[:, 1:], {k: (np.concatenate([a for a, _ in v]), np.concatenate([b for _, b in v])) for k, v in out.items()}
+
+
+def _guess(nodes: np.ndarray, tris: np.ndarray) -> float:
+    """Tetraedros que saldrán de una superficie ya mallada: los de cada triángulo hacia dentro, más o menos cuatro."""
+    volume = abs(float(np.einsum("ij,ij->i", nodes[tris[:, 0]], np.cross(nodes[tris[:, 1]], nodes[tris[:, 2]])).sum()) / 6)
+    side = float(np.sqrt(np.median(_tri_measure(nodes, tris)[0]) * 2.3))
+    return min(4.0 * len(tris), 4.0 * len(tris) * 0.5 + volume / (0.12 * side**3))
 
 
 def _tri_measure(p: np.ndarray, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -157,7 +166,7 @@ def _failed(geo: Geometry, log: str) -> A3DError:
 
 
 def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str, work: Path, job: JobContext, *,
-                   size: float | None = None, refine: list[Refine] | None = None, report: Callable[[str], None] | None = None) -> TetMesh:
+                   size: float | None = None, refine: list[Refine] | None = None, limit: int | None = None) -> TetMesh:
     """Malla la pieza. Si el primer método falla prueba otro antes de rendirse."""
     shape: Shape = store.shape(geo.id)
     solids = shape.solids()
@@ -174,15 +183,33 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
         _size_field(geo, size, refine, work / "tamanos.txt")
     out = work / "pieza.msh"
     log = ""
+    limit = min(limit or QUALITY[quality][3], QUALITY[quality][3]) if not refine else QUALITY["fine"][3]
+    floor = min([size / QUALITY[quality][4], *(r.size * 0.5 for r in refine or [])])
+    wanted = floor
+
+    def run(dimension: int) -> tuple[int, str]:
+        out.unlink(missing_ok=True)
+        return job.run_process([str(gmsh), "pieza.geo", f"-{dimension}", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"], cwd=work,
+                               env={"GMSH_HOME": str(work)}, timeout=900)
+
+    # Un redondeo diminuto puede pedir millones de elementos. La superficie se malla en un momento y avisa a tiempo.
+    for _ in range(6):
+        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), order=1)
+        code, log = run(2)
+        if code or not out.is_file():
+            break
+        nodes, blocks = read_msh(out)
+        guess = _guess(nodes, blocks[2][1]) if 2 in blocks else 0
+        if guess <= limit * 1.2:
+            break
+        floor *= max(math.sqrt(guess / limit), 1.25)
     # Segundo orden con lados curvos; si algún tetraedro queda del revés, los lados se dejan rectos.
     for algorithm, straight in ((1, False), (1, True), (10, True)):
-        out.unlink(missing_ok=True)
-        write_geo(work / "pieza.geo", size=size, quality=quality, field=bool(refine), algorithm=algorithm)
+        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), algorithm=algorithm)
         if straight:
             with (work / "pieza.geo").open("a", encoding="ascii") as f:
                 f.write("Mesh.SecondOrderLinear = 1;\n")
-        code, log = job.run_process([str(gmsh), "pieza.geo", "-3", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"], cwd=work,
-                                    env={"GMSH_HOME": str(work)}, on_line=lambda s: report(s) if report else None, timeout=1800)
+        code, log = run(3)
         if code or not out.is_file():
             continue
         nodes, blocks = read_msh(out)
@@ -200,7 +227,7 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
     used = np.unique(tets)
     index = np.full(len(nodes), -1, np.int64)
     index[used] = np.arange(len(used))
-    mesh = TetMesh(nodes[used], index[tets], index[tris], np.array([names[int(e)] for e in entity]), size)
+    mesh = TetMesh(nodes[used], index[tets], index[tris], np.array([names[int(e)] for e in entity]), size, floor, floor > wanted * 1.01)
     _outward(mesh)
     return mesh
 
@@ -276,7 +303,7 @@ def nodal(shape: np.ndarray, density: np.ndarray, tris: np.ndarray, count: int) 
 
 
 def summary(mesh: TetMesh) -> dict[str, Any]:
-    return {"nodes": len(mesh.nodes), "elements": len(mesh.tets), "size_mm": round(mesh.size, 3)}
+    return {"nodes": len(mesh.nodes), "elements": len(mesh.tets), "size_mm": round(mesh.size, 3), "smallest_mm": round(mesh.floor, 3)}
 
 
 def volume_forces(nodes: np.ndarray, tets: np.ndarray, per_mm3: np.ndarray) -> tuple[np.ndarray, float]:

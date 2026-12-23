@@ -1,0 +1,314 @@
+import { ArrowsDownUp, ArrowsIn, ArrowClockwise, Copy, Crosshair, Lock, Plus, Selection as SelectionIcon, Trash, Warning, WarningOctagon, DownloadSimple, HandPointing, Path, Eye, EyeSlash, Play } from "@phosphor-icons/react";
+import { type ReactNode, useState } from "react";
+import type { FaceRef } from "../../core/contract.gen";
+import { num, t } from "../../core/i18n";
+import { getScene, type Vec3 } from "../../core/scene";
+import { type Doc, useStore } from "../../core/store";
+import { Button, Dialog, Draft, Empty, Field, IconButton, type IconType, NumberInput, Segmented, Switch } from "../../ui";
+import { select } from "../viewer/state";
+import {
+  activeStudy, change, type Fixture, type FixtureKind, install, type Load, type LoadKind, type ModelKind, type Quality, show, solve, type Study, useFea, useShared,
+} from "./state";
+import type { Spot } from "./result";
+import "./fea.css";
+
+const LOAD_ICON: Record<LoadKind, IconType> = { force: ArrowsDownUp, pressure: ArrowsIn, moment: ArrowClockwise };
+const FIX_ICON: Record<FixtureKind, IconType> = { fixed: Lock, slide: Path };
+
+/** 3 cifras significativas, sin notación científica: 0,00454 · 18,8 · 1.240 */
+export const sig = (v: number, n = 3) => num(v, v === 0 ? 0 : Math.max(0, Math.min(6, n - 1 - Math.floor(Math.log10(Math.abs(v))))));
+
+function useStudy(): Study | null {
+  const studies = useFea((s) => s.studies);
+  return activeStudy(studies, useShared());
+}
+
+const usePickedFaces = () => useStore((s) => s.session?.selection.faces) as FaceRef[] | undefined ?? [];
+/** Pieza elegida, o la de la primera cara elegida. */
+const usePickedPart = () => useStore((s) => { const x = s.session?.selection, id = x?.faces[0]?.part ?? (x?.parts.length === 1 ? x.parts[0] : undefined); return id && s.document?.parts[id] ? id : null; });
+
+// --- Estudio ----------------------------------------------------------------------------------
+
+const create = (part: string) => change("fea.create_study", { part });
+
+export function StudyActions() {
+  const alone = useFea((s) => s.alone), several = useStore((s) => Object.keys(s.document?.parts ?? {}).length > 1);
+  const study = useStudy(), part = usePickedPart(), name = useStore((s) => (part ? s.document?.parts[part]?.name : undefined));
+  if (!study) return null;
+  return (
+    <>
+      {several && <IconButton icon={SelectionIcon} pressed={alone} label={t("fea.alone")} onClick={() => useFea.setState({ alone: !alone })} />}
+      <IconButton icon={Copy} label={t("fea.duplicate")} onClick={() => void change("fea.duplicate_study", { study: study.id })} />
+      <IconButton icon={Trash} label={t("fea.delete")} onClick={() => void change("fea.delete_study", { study: study.id })} />
+      <IconButton icon={Plus} label={name ? t("fea.newOf", { what: name }) : t("fea.new")} disabled={!part} onClick={() => void create(part!)} />
+    </>
+  );
+}
+
+export function StudyPanel() {
+  const studies = useFea((s) => s.studies), loaded = useFea((s) => s.loaded);
+  const study = useStudy(), part = usePickedPart(), doc = useStore((s) => s.document);
+  if (!doc || !loaded) return null;
+  if (!study) return (
+    <Empty title={t("fea.none")}><p>{t("fea.noneHint")}</p>
+      {part && <Button variant="primary" icon={Plus} onClick={() => void create(part)}>{t("fea.newOf", { what: doc.parts[part]!.name })}</Button>}</Empty>
+  );
+  const own = doc.materials[doc.parts[study.part]?.material ?? ""];
+  const materials = Object.values(doc.materials).filter((m) => m.young).toSorted((a, b) => a.name.localeCompare(b.name));
+  const update = (patch: object) => void change("fea.update_study", { study: study.id, ...patch });
+  return (
+    <>
+      {studies.length > 1 && (
+        <select className="ui-input" aria-label={t("fea.which")} value={study.id} onChange={(e) => { useFea.setState({ open: null }); const s = studies.find((x) => x.id === e.target.value)!; show({ study: s.id, result: s.results[0]?.result ?? null }); }}>
+          {studies.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      )}
+      <Field label={t("fea.part")}>{(id) => <button id={id} type="button" className="fea-link" onClick={() => { select([study.part]); void getScene()?.fit([study.part]); }}>{study.part_name ?? "—"}</button>}</Field>
+      <Field label={t("fea.material")}>{(id) => (
+        <select id={id} className="ui-input" value={study.material ?? "part"} onChange={(e) => update({ material: e.target.value })}>
+          <option value="part">{t("fea.ownMaterial", { what: own?.name ?? t("fea.noMaterial") })}</option>
+          {materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+      )}</Field>
+      <Field label={t("fea.model")} hint={t("fea.modelHint")}>{(id) => (
+        <select id={id} className="ui-input" value={study.model} onChange={(e) => update({ model: e.target.value as ModelKind })}>
+          {(["linear", "plastic", "hyperelastic"] as const).map((m) => <option key={m} value={m}>{t(`fea.model.${m}`)}</option>)}
+        </select>
+      )}</Field>
+      <Field label={t("fea.gravity")} hint={t("fea.gravityHint")}>{(id) => <Switch id={id} checked={study.gravity !== null} onChange={(gravity) => update({ gravity })} />}</Field>
+    </>
+  );
+}
+
+// --- Fijaciones y cargas ----------------------------------------------------------------------
+
+const UNIT = { force: "N", pressure: "MPa", moment: "N·m" } as const;
+const WAYS = ["push", "pull", "-z", "z", "x", "-x", "y", "-y"] as const, AXES = ["z", "-z", "x", "-x", "y", "-y"] as const;
+
+/** ¿Tienen todas las caras elegidas un «contra la cara» claro? Solo las planas. */
+const flat = (doc: Doc, part: string, faces: string[]) => {
+  const all = doc.geometries[doc.parts[part]?.geometry ?? ""]?.faces ?? [];
+  return faces.length > 0 && faces.every((id) => all.find((f) => f.id === id)?.kind === "plane");
+};
+
+const loadText = (l: Load) => `${sig(l.value)} ${UNIT[l.kind]}`;
+const vector = (v: Vec3) => v.map((x) => num(x, 2)).join("; ");
+
+function Extra({ load }: { load: Load }) {
+  if (load.kind === "force" && load.value >= 1) return <small className="fea-extra">{t("fea.kilos", { n: num(load.value / 9.81, load.value < 100 ? 1 : 0) })}</small>;
+  if (load.kind === "pressure") return <small className="fea-extra">{t("fea.bars", { n: num(load.value * 10, 2) })}</small>;
+  return null;
+}
+
+/** Con el mapa de colores puesto no se pueden señalar caras. */
+const useMapped = () => { const shared = useShared(); return useFea((s) => s.result !== null) && shared.visible !== false; };
+
+function Item({ study, icon: Icon, item, tone, value, children }: { study: Study; icon: IconType; item: Fixture | Load; tone: string; value: string; children: ReactNode }) {
+  const open = useFea((s) => s.open === item.id);
+  const mapped = useMapped();
+  const lost = item.faces.some((f) => study.lost_faces.includes(f));
+  const picked = usePickedFaces().filter((f) => f.part === study.part).map((f) => f.face);
+  const isLoad = "value" in item;
+  const other = picked.length > 0 && [...picked].sort().join() !== [...item.faces].sort().join();
+  return (
+    <li data-open={open || undefined}>
+      <button type="button" className="fea-item" aria-expanded={open} onClick={() => {
+        useFea.setState({ open: open ? null : item.id });
+        if (!open && mapped) show({ visible: false });
+        if (!open) select([], item.faces.filter((f) => !study.lost_faces.includes(f)).map((face) => ({ part: study.part, face })));
+      }}>
+        <span data-tone={tone}><Icon size={16} aria-hidden /></span><span className="fea-item-name" title={item.name}>{item.name}</span><span className="mono">{value}</span>
+      </button>
+      {lost && <p className="fea-warn">{t("fea.lost")}</p>}
+      {open && (
+        <div className="fea-edit">
+          {children}
+          <div className="fea-row">
+            {other ? <Button icon={HandPointing} onClick={() => void change(isLoad ? "fea.set_load" : "fea.set_fixture", { study: study.id, [isLoad ? "load" : "fixture"]: item.id, faces: picked })}>{t("fea.useFaces")}</Button>
+              : <small className="muted">{t("fea.faces", { n: item.faces.length })}</small>}
+            <IconButton icon={Trash} label={t("fea.remove", { what: item.name })} onClick={() => { useFea.setState({ open: null }); void change("fea.remove_condition", { study: study.id, ids: [item.id] }); }} />
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function FixtureItem({ study, f }: { study: Study; f: Fixture }) {
+  return (
+    <Item study={study} item={f} icon={FIX_ICON[f.kind]} tone="hold" value={t(`fea.${f.kind}`)}>
+      <Segmented label={t("fea.fixtureKind")} value={f.kind} onChange={(kind) => void change("fea.set_fixture", { study: study.id, fixture: f.id, kind })}
+        options={[{ value: "fixed", label: t("fea.fixed") }, { value: "slide", label: t("fea.slide") }]} />
+      <small className="muted">{t(`fea.does.${f.kind}`)}</small>
+    </Item>
+  );
+}
+
+function LoadItem({ study, doc, l }: { study: Study; doc: Doc; l: Load }) {
+  const edit = (patch: object) => void change("fea.set_load", { study: study.id, load: l.id, ...patch });
+  const plane = flat(doc, study.part, l.faces), ways = l.kind === "moment" ? AXES : WAYS.filter((w) => plane || (w !== "push" && w !== "pull"));
+  const kind = (next: LoadKind) => edit({ kind: next, value: next === "pressure" ? 0.1 : next === "moment" ? 1 : 10, ...(next === "force" ? { direction: plane ? "push" : "-z" } : next === "moment" ? { direction: "z" } : {}) });
+  return (
+    <Item study={study} item={l} icon={LOAD_ICON[l.kind]} tone="load" value={loadText(l)}>
+      <Segmented label={t("fea.loadKind")} value={l.kind} onChange={kind} options={(["force", "pressure", "moment"] as const).map((k) => ({ value: k, label: t(`fea.${k}`) }))} />
+      <Field label={t("fea.value")}>{(id) => <NumberInput id={id} value={l.value} unit={UNIT[l.kind]} digits={4} step={l.kind === "force" ? 5 : 0.1} min={l.kind === "pressure" ? undefined : 1e-6} onCommit={(value) => value && edit({ value })} />}</Field>
+      <Extra load={l} />
+      {l.kind !== "pressure" && (
+        <Field label={t(l.kind === "moment" ? "fea.axis" : "fea.direction")}>{(id) => (
+          <select id={id} className="ui-input" value={l.way ?? ""} onChange={(e) => edit({ direction: e.target.value })}>
+            {l.way === null && <option value="" disabled>{t("fea.way.custom", { what: vector(l.world_direction ?? [0, 0, 0]) })}</option>}
+            {ways.map((w) => <option key={w} value={w}>{t(`fea.${l.kind === "moment" ? "around" : "way"}.${w}`)}</option>)}
+          </select>
+        )}</Field>
+      )}
+    </Item>
+  );
+}
+
+export function ConditionsPanel() {
+  const study = useStudy(), doc = useStore((s) => s.document), faces = usePickedFaces(), mapped = useMapped();
+  if (!study || !doc) return null;
+  const mine = faces.filter((f) => f.part === study.part).map((f) => f.face), foreign = faces.length > 0 && !mine.length;
+  const add = async (name: string, params: object, key: "fixture" | "load") => {
+    const r = await change<Record<string, { id: string }>>(name, { study: study.id, faces: mine, ...params });
+    if (r) useFea.setState({ open: r[key]!.id });
+  };
+  return (
+    <>
+      {(study.fixtures.length > 0 || study.loads.length > 0) && (
+        <ul className="fea-items">
+          {study.fixtures.map((f) => <FixtureItem key={f.id} study={study} f={f} />)}
+          {study.loads.map((l) => <LoadItem key={l.id} study={study} doc={doc} l={l} />)}
+        </ul>
+      )}
+      {mapped ? <Button icon={HandPointing} onClick={() => show({ visible: false })}>{t("fea.unmap")}</Button> : (
+        <>
+          <div className="fea-add">
+            <Button icon={Lock} disabled={!mine.length} onClick={() => void add("fea.set_fixture", { kind: "fixed" }, "fixture")}>{t("fea.hold")}</Button>
+            <Button icon={ArrowsDownUp} disabled={!mine.length} onClick={() => void add("fea.set_load", { kind: "force", value: 10, direction: flat(doc, study.part, mine) ? "push" : "-z" }, "load")}>{t("fea.load")}</Button>
+          </div>
+          <p className="muted" role="status">{foreign ? t("fea.otherPart", { what: study.part_name ?? "" }) : mine.length ? t("fea.picked", { n: mine.length }) : t("fea.pickHint")}</p>
+        </>
+      )}
+    </>
+  );
+}
+
+// --- Calcular ---------------------------------------------------------------------------------
+
+function ToolsMissing() {
+  const { tools, busy } = useFea();
+  const [asking, setAsking] = useState(false);
+  const d = tools!.download;
+  return (
+    <>
+      <Empty title={t("fea.toolsNone")}><p>{t("fea.toolsHint")}</p>
+        {d ? <Button icon={DownloadSimple} busy={busy} onClick={() => setAsking(true)}>{t(busy ? "fea.installing" : "fea.install")}</Button> : <p>{t("fea.toolsManual")}</p>}</Empty>
+      {d && <Dialog open={asking} onClose={() => setAsking(false)} title={t("fea.installTitle", { g: d.gmsh, c: d.calculix })} actions={<>
+        <Button onClick={() => setAsking(false)}>{t("ui.cancel")}</Button>
+        <Button variant="primary" onClick={() => { setAsking(false); void install(); }}>{t("fea.install")}</Button>
+      </>}><p className="muted">{t("fea.installBody", { mb: num(d.bytes / 1048576, 0), big: num(d.unpacked / 1048576, 0) })}</p></Dialog>}
+    </>
+  );
+}
+
+export function SolvePanel() {
+  const { tools, busy, quality, converge } = useFea();
+  const study = useStudy();
+  if (!tools || !study) return null;
+  if (!tools.available) return <ToolsMissing />;
+  return (
+    <>
+      <div className="fea-quality"><span className="ui-field-label">{t("fea.quality")}</span><Segmented<Quality> label={t("fea.quality")} value={quality} onChange={(q) => useFea.setState({ quality: q })}
+        options={(["draft", "normal", "fine"] as const).map((q) => ({ value: q, label: t(`fea.${q}`) }))} /></div>
+      <Field label={t("fea.converge")} hint={t("fea.convergeHint")}>{(id) => <Switch id={id} checked={converge} onChange={(c) => useFea.setState({ converge: c })} />}</Field>
+      {study.missing.length > 0 && <div className="fea-missing"><p>{t("fea.missing")}</p><ul>{study.missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
+      <Button variant="primary" icon={Play} busy={busy} disabled={study.missing.length > 0} onClick={() => void solve(study.id)}>{t(busy ? "fea.solving" : study.results.length ? "fea.solveAgain" : "fea.solve")}</Button>
+    </>
+  );
+}
+
+// --- Resultado --------------------------------------------------------------------------------
+
+export function ResultActions() {
+  const r = useFea((s) => s.result), shared = useShared();
+  if (!r) return null;
+  const on = shared.visible !== false;
+  return <>{r.summary.draft && <Draft />}<IconButton icon={on ? Eye : EyeSlash} pressed={on} label={t(on ? "fea.hide" : "fea.showMap")} onClick={() => show({ visible: !on })} /></>;
+}
+
+/** Encuadra el punto y enseña el campo del que se habla. */
+function goTo(part: string, spot: Spot, field: "von_mises" | "displacement" | "layers") {
+  show({ field, visible: true });
+  const scene = getScene(), object = scene?.partObject(part);
+  if (!scene || !object) return;
+  const at = object.localToWorld(object.position.clone().fromArray(spot.point)), cam = scene.camera(), eye = at.clone().fromArray(cam.position!), look = at.clone().fromArray(cam.target!);
+  const away = eye.sub(look).multiplyScalar(0.55);
+  void scene.flyTo({ target: at.toArray(), position: at.clone().add(away).toArray() });
+}
+
+const Figure = ({ label, value, unit, onClick, tip, note }: { label: string; value: string; unit: string; onClick?: () => void; tip?: string; note?: string }) => (
+  <div><dt>{label}</dt><dd>{note && <small>{note} </small>}<b className="mono">{value}</b> <small>{unit}</small>{onClick && <IconButton icon={Crosshair} size={14} label={tip!} onClick={onClick} />}</dd></div>
+);
+
+/** La respuesta primero: qué pasa con la carga, y el número que lo dice. Nunca dice que algo es seguro. */
+function Verdict() {
+  const s = useFea((x) => x.result)!.summary, p = s.plastic, factor = s.factor_away ?? s.factor;
+  const say = (bad: boolean, figure: string | null, title: string, note: string) => (
+    <div className="fea-verdict" data-level={bad ? "bad" : undefined}>
+      {figure ? <b className="mono">{figure}</b> : <WarningOctagon size={18} weight="fill" aria-hidden />}
+      <div><strong>{title}</strong><small>{note}</small></div>
+    </div>
+  );
+  if (p?.collapse_percent) return say(true, null, t("fea.fails"), t("fea.collapse", { n: num(p.collapse_percent, 0) }));
+  if (p && p.max_strain_percent > 0.01) return say(true, null, t("fea.partial"), t("fea.partialNote", { mm: sig(p.permanent_mm ?? 0) }));
+  if (factor === null) return <p className="muted">{t("fea.factorNone")}</p>;
+  if (s.strength.basis === "ultimate") return say(factor < 1, sig(factor), t(factor < 1 ? "fea.breaks" : "fea.belowBreak"), t("fea.factorUltimate"));
+  return say(factor < 1, sig(factor), t(factor < 1 ? "fea.over" : "fea.below"), t("fea.factorYield"));
+}
+
+const Fold = ({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) => <details className="fea-fold" open={open}><summary>{title}</summary>{children}</details>;
+
+export function ResultPanel() {
+  const r = useFea((s) => s.result), study = useStudy();
+  if (!r) return null;
+  const s = r.summary, info = study?.results.find((x) => x.result === r.id), list = study?.results ?? [];
+  const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${sig(x.max_von_mises)} MPa${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
+  const strength = s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
+  return (
+    <>
+      {info && (
+        <div className="fea-row">
+          {list.length > 1 ? <select className="ui-input" aria-label={t("fea.runs")} value={r.id} onChange={(e) => show({ result: e.target.value })}>{list.map((x) => <option key={x.result} value={x.result}>{label(x.result)}</option>)}</select>
+            : <small className="muted">{label(r.id)}</small>}
+          <IconButton icon={Trash} label={t("fea.deleteResult")} onClick={() => void change("fea.delete_result", { result: r.id })} />
+        </div>
+      )}
+      {info?.stale && <p className="fea-warn"><Warning size={14} weight="fill" aria-hidden />{t("fea.stale", { why: info.stale_reason ?? "" })}</p>}
+      <Verdict />
+      <dl className="fea-figures">
+        {s.max_away ? (
+          <>
+            <Figure label={t("fea.stressAway")} value={sig(s.max_away.value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, s.max_away!, "von_mises")} />
+            <Figure label={t("fea.stress")} value={sig(s.max_von_mises.value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, s.max_von_mises, "von_mises")} />
+          </>
+        ) : <Figure label={t("fea.stress")} value={sig(s.max_von_mises.value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, s.max_von_mises, "von_mises")} />}
+        {strength && <Figure label={t(s.strength.basis === "yield" ? "fea.yield" : "fea.ultimate")} value={sig(strength)} unit="MPa" />}
+        <Figure label={t("fea.move")} value={sig(s.max_displacement.value)} unit="mm" tip={t("fea.goMove")} onClick={() => goTo(s.part, s.max_displacement, "displacement")} />
+        {s.max_stretch_percent !== null && <Figure label={t("fea.stretch")} value={sig(s.max_stretch_percent)} unit="%" />}
+        {s.plastic && <Figure label={t("fea.plasticStrain")} value={sig(s.plastic.max_strain_percent)} unit="%" />}
+        {s.plastic?.permanent_mm != null && <Figure label={t("fea.permanent")} value={sig(s.plastic.permanent_mm)} unit="mm" />}
+        {s.layers && <Figure label={t("fea.layersMax")} value={sig(s.layers.max_tension.value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, s.layers!.max_tension, "layers")} />}
+      </dl>
+      {s.warnings.length > 0 && <ul className="fea-warnings" aria-label={t("fea.warnings")}>{s.warnings.map((w) => <li key={w}><Warning size={14} weight="fill" aria-hidden /><span>{w}</span></li>)}</ul>}
+      {s.convergence?.settled && <p className="muted">{s.convergence.message}</p>}
+      <Fold title={t("fea.test")}><p>{s.physical_test}</p></Fold>
+      <Fold title={t("fea.reactions")}>
+        <dl className="fea-figures">{s.reactions.map((x) => <Figure key={x.fixture} label={x.name} value={sig(x.magnitude)} unit="N" />)}</dl>
+        {s.equilibrium_error_percent !== null && <p>{t("fea.balance", { n: num(s.equilibrium_error_percent, 2) })}</p>}
+      </Fold>
+      <Fold title={t("fea.assumptions")}><ul>{s.assumptions.map((a) => <li key={a}>{a}</li>)}</ul><p>{t("fea.meshInfo", { e: num(s.mesh.elements, 0), n: num(s.mesh.nodes, 0), s: num(s.seconds, 0) })}</p></Fold>
+      <p className="muted">{t("fea.estimate")}</p>
+    </>
+  );
+}

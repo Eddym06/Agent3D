@@ -1,0 +1,183 @@
+/** Resultado de un cálculo de resistencia. Formato A3DR, descrito en backend/agent3d/plugins/fea/results.py. */
+import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, ShaderMaterial, SRGBColorSpace } from "three";
+import type { Vec3 } from "../../core/scene";
+
+export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers";
+export interface Spot { value: number; unit: string; point: Vec3; world_point: Vec3; face: string | null }
+export interface Summary {
+  study: string; title: string; part: string; part_name: string; material: string; material_name: string; model: "linear" | "plastic" | "hyperelastic";
+  quality: "draft" | "normal" | "fine"; draft: boolean; max_von_mises: Spot & { mesh_dependent: boolean; why: "fixture" | "corner" | null }; max_away: Spot | null; max_displacement: Spot;
+  strength: { yield: number | null; ultimate: number | null; basis: "yield" | "ultimate" | null }; factor: number | null; factor_away: number | null; max_stretch_percent: number | null;
+  applied: Vec3; weight: number; reactions: { fixture: string; name: string; force: Vec3; magnitude: number }[]; equilibrium_error_percent: number | null;
+  plastic: { max_strain_percent: number; load_reached_percent: number; collapse_percent: number | null; gives_way_percent: number | null; permanent_mm: number | null } | null;
+  layers: { normal: Vec3; max_tension: Spot; orientation_chosen: boolean; factor_if_half?: number } | null;
+  convergence: { levels: { elements: number; max_von_mises: number; max_away: number; max_displacement: number }[]; settled: boolean; message: string } | null;
+  mesh: { nodes: number; elements: number; size_mm: number }; warnings: string[]; assumptions: string[]; physical_test: string; seconds: number;
+}
+export interface FieldInfo { key: FieldKey; unit: string; min: number; max: number }
+export interface Result {
+  id: string; title: string; geometry: string; design: string; created: number; summary: Summary; fields: FieldInfo[]; faces: string[];
+  positions: Float32Array; displacement: Float32Array; values: Partial<Record<FieldKey, Float32Array>>; triangles: Uint32Array; owner: Uint32Array;
+}
+
+export function decodeResult(buffer: ArrayBuffer): Result {
+  const view = new DataView(buffer);
+  if (buffer.byteLength < 12 || new TextDecoder().decode(new Uint8Array(buffer, 0, 4)) !== "A3DR" || view.getUint32(4, true) !== 1) throw new Error("A3DR");
+  const size = view.getUint32(8, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 12, size))) as Omit<Result, "triangles"> & { vertices: number; triangles: number };
+  const n = head.vertices, m = head.triangles;
+  if (buffer.byteLength !== 12 + size + n * 4 * (6 + head.fields.length) + m * 16) throw new Error("A3DR");
+  let at = 12 + size;
+  const floats = (k: number) => { const a = new Float32Array(buffer, at, k); at += k * 4; return a; };
+  const positions = floats(n * 3), displacement = floats(n * 3), values: Result["values"] = {};
+  for (const f of head.fields) values[f.key] = floats(n);
+  const triangles = new Uint32Array(buffer, at, m * 3);
+  return { ...head, positions, displacement, values, triangles, owner: new Uint32Array(buffer, at + m * 12, m) };
+}
+
+// --- Colores ----------------------------------------------------------------------------------
+
+/** Viridis: su claridad crece por igual a lo largo de la escala y se lee con cualquier daltonismo. */
+export const SCALE = ["#440154", "#472d7b", "#3b528b", "#2c728e", "#21918c", "#28ae80", "#5ec962", "#addc30", "#fde725"] as const;
+/** Por encima de la escala: el pico que depende de la malla no debe apagar el resto del mapa. */
+export const OVER = "#fffdf0";
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Vec3;
+
+export function colorAt(k: number): Vec3 {
+  const x = Math.min(Math.max(k, 0), 1) * (SCALE.length - 1), i = Math.min(Math.floor(x), SCALE.length - 2), a = rgb(SCALE[i]!), b = rgb(SCALE[i + 1]!);
+  return a.map((v, c) => Math.round(v + (b[c]! - v) * (x - i))) as Vec3;
+}
+
+/** Hasta dónde llega la escala: el máximo fiable, si el absoluto está en un borde fijo o una esquina viva. */
+export function topOf(r: Result, key: FieldKey): { top: number; over: number | null } {
+  const max = r.fields.find((f) => f.key === key)?.max ?? 0, away = r.summary.max_away?.value;
+  if (key === "von_mises" && away && away < max * 0.97) return { top: away, over: max };
+  return { top: max, over: null };
+}
+
+/** Marcas de la leyenda: el máximo siempre y, por debajo, números redondos. */
+export function ticks(top: number, count = 5): number[] {
+  if (!(top > 0)) return [0];
+  const raw = top / count, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw)!;
+  const out = [];
+  for (let v = 0; v < top - step * 0.45; v += step) out.push(+v.toPrecision(6));
+  return [...out, top];
+}
+
+/** Cuánto exagerar para que la deformación se vea: el punto que más se mueve recorre un 8 % de la pieza. Número redondo. */
+export function autoScale(r: Result): number {
+  let lo = Infinity, hi = -Infinity, diagonal = 0;
+  for (let c = 0; c < 3; c++) {
+    lo = Infinity; hi = -Infinity;
+    for (let i = c; i < r.positions.length; i += 3) { const v = r.positions[i]!; if (v < lo) lo = v; if (v > hi) hi = v; }
+    diagonal += (hi - lo) ** 2;
+  }
+  const want = (0.08 * Math.sqrt(diagonal)) / Math.max(r.summary.max_displacement.value, 1e-12);
+  if (want <= 1.5) return 1;
+  const p = 10 ** Math.floor(Math.log10(want));
+  return [5, 2, 1].map((k) => k * p).find((s) => s <= want)!;
+}
+
+// --- Dibujo -----------------------------------------------------------------------------------
+
+/** Superficie con aristas vivas entre caras (sus nodos se duplican) y las líneas de esas aristas. */
+export function buildGeometry(r: Result, key: FieldKey): { surface: BufferGeometry; edges: BufferGeometry } {
+  const at = new Map<number, number>(), from: number[] = [], index = new Uint32Array(r.triangles.length), n = r.positions.length / 3;
+  for (let i = 0; i < r.triangles.length; i++) {
+    const v = r.triangles[i]!, code = r.owner[(i / 3) | 0]! * n + v;
+    let k = at.get(code);
+    if (k === undefined) { k = from.length; at.set(code, k); from.push(v); }
+    index[i] = k;
+  }
+  const pick = (a: Float32Array, w: number) => { const out = new Float32Array(from.length * w); from.forEach((v, i) => { for (let c = 0; c < w; c++) out[i * w + c] = a[v * w + c]!; }); return out; };
+  const surface = new BufferGeometry();
+  surface.setAttribute("position", new BufferAttribute(pick(r.positions, 3), 3));
+  surface.setAttribute("aMove", new BufferAttribute(pick(r.displacement, 3), 3));
+  surface.setAttribute("aValue", new BufferAttribute(pick(r.values[key] ?? new Float32Array(n), 1), 1));
+  surface.setIndex(new BufferAttribute(index, 1));
+  surface.computeVertexNormals();
+  // Una arista viva es la que comparten dos triángulos de caras distintas.
+  const seen = new Map<number, number>(), pairs: number[] = [];
+  for (let i = 0; i < r.triangles.length; i++) {
+    const tri = (i / 3) | 0, a = r.triangles[i]!, b = r.triangles[tri * 3 + ((i + 1) % 3)]!, code = Math.min(a, b) * n + Math.max(a, b), other = seen.get(code);
+    if (other === undefined) seen.set(code, r.owner[tri]!);
+    else if (other !== r.owner[tri]) pairs.push(a, b);
+  }
+  const line = (src: Float32Array) => { const out = new Float32Array(pairs.length * 3); pairs.forEach((v, i) => { for (let c = 0; c < 3; c++) out[i * 3 + c] = src[v * 3 + c]!; }); return out; };
+  const edges = new BufferGeometry();
+  edges.setAttribute("position", new BufferAttribute(line(r.positions), 3));
+  edges.setAttribute("aMove", new BufferAttribute(line(r.displacement), 3));
+  return { surface, edges };
+}
+
+function ramp(): DataTexture {
+  const n = 256, data = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) data.set([...colorAt(i / (n - 1)), 255], i * 4);
+  const tex = new DataTexture(data, n, 1);
+  tex.colorSpace = SRGBColorSpace;
+  tex.magFilter = tex.minFilter = LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export const shared = { uScale: { value: 0 } };
+const over = rgb(OVER).map((v) => (v / 255) ** 2.2);
+
+/** El color dice el valor; la luz solo lo modela un poco, para que se pueda comparar con la leyenda. */
+export function resultMaterial(top: number): ShaderMaterial {
+  const map = ramp();
+  const m = new ShaderMaterial({
+    uniforms: { ...shared, uTop: { value: Math.max(top, 1e-30) }, uMap: { value: map }, uOver: { value: over } },
+    clipping: true, side: 2, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    vertexShader: `
+#include <clipping_planes_pars_vertex>
+attribute vec3 aMove; attribute float aValue; uniform float uScale; varying float vValue; varying vec3 vN; varying vec3 vP;
+void main() {
+  vValue = aValue; vN = normalMatrix * normal;
+  vec4 mvPosition = modelViewMatrix * vec4(position + aMove * uScale, 1.0);
+  vP = mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
+}`,
+    fragmentShader: `
+#include <clipping_planes_pars_fragment>
+uniform float uTop; uniform sampler2D uMap; uniform vec3 uOver; varying float vValue; varying vec3 vN; varying vec3 vP;
+void main() {
+  #include <clipping_planes_fragment>
+  if (!gl_FrontFacing) { gl_FragColor = vec4(vec3(0.30), 1.0); }
+  else {
+    float k = vValue / uTop;
+    vec3 c = k > 1.02 ? uOver : texture2D(uMap, vec2(clamp(k, 0.0, 1.0) * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).rgb;
+    vec3 n = normalize(vN), l = normalize(vec3(0.35, 0.65, 0.7));
+    float shade = 0.74 + 0.16 * max(dot(n, l), 0.0) + 0.12 * abs(dot(n, normalize(vP)));
+    gl_FragColor = vec4(c * shade, 1.0);
+  }
+  #include <colorspace_fragment>
+}`,
+  });
+  m.addEventListener("dispose", () => map.dispose());
+  return m;
+}
+
+/** Líneas que se deforman con la pieza; con `still` se quedan en la forma sin carga. */
+export function edgeMaterial(color: readonly [number, number, number], opacity: number, still: boolean): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uScale: still ? { value: 0 } : shared.uScale, uColor: { value: color.map((v) => (v / 255) ** 2.2) }, uAlpha: { value: opacity } },
+    transparent: true, depthWrite: false, clipping: true,
+    vertexShader: `
+#include <clipping_planes_pars_vertex>
+attribute vec3 aMove; uniform float uScale;
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position + aMove * uScale, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
+}`,
+    fragmentShader: `
+#include <clipping_planes_pars_fragment>
+uniform vec3 uColor; uniform float uAlpha;
+void main() {
+  #include <clipping_planes_fragment>
+  gl_FragColor = vec4(uColor, uAlpha);
+  #include <colorspace_fragment>
+}`,
+  });
+}

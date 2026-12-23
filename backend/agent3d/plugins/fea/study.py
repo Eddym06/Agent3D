@@ -305,7 +305,7 @@ def set_fixture(ctx: Context, p: FixtureParams) -> dict[str, Any]:
         item.name = p.name or item.name
     else:
         kind = p.kind or "fixed"
-        label = p.name or _name("Fija" if kind == "fixed" else "Apoyo", [f.name for f in study.fixtures])
+        label = p.name or _name("Fijación" if kind == "fixed" else "Apoyo", [f.name for f in study.fixtures])
         item = Fixture(id=new_id("fx"), name=label, kind=kind, faces=_faces(ctx, study, p.faces))
         study.fixtures = [*study.fixtures, item]
     _store(ctx, study)

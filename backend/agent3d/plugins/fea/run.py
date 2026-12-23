@@ -243,7 +243,12 @@ def analyse(p: solver.Problem, mesh: msh.TetMesh, setup: Setup, solution: solver
     held = np.fromiter(setup.constraints, np.int64, len(setup.constraints))
     risky = np.union1d(held, sharp_nodes(mesh))
     far = cKDTree(mesh.nodes[risky]).query(mesh.nodes)[0] if len(risky) else np.full(len(mesh.nodes), np.inf)
-    return Pass(mesh, setup, solution, frame, fraction, collapse, gives, von_mises(frame.stress), far > 1.5 * mesh.size)
+    vm = von_mises(frame.stress)
+    if p.model == "plastic" and frame.plastic is not None:
+        # Llevar la tensión de los puntos de cálculo a los nodos la sube por encima de lo que el material ya cedido puede dar.
+        stress, strain = np.array(p.curve).T
+        vm = np.minimum(vm, np.interp(np.maximum(frame.plastic, 0), strain, stress))
+    return Pass(mesh, setup, solution, frame, fraction, collapse, gives, vm, far > 1.5 * mesh.size)
 
 
 # --- Contarlo ---------------------------------------------------------------------------------
@@ -331,7 +336,7 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
     plastic = None
     if study.model == "plastic":
         worst = peak(p.frame.plastic) if p.frame.plastic is not None else None
-        rest = next((f for f in p.solution.frames if f.step == 2), None)
+        rest = next((f for f in reversed(p.solution.frames) if f.step == 2), None)
         plastic = {"max_strain_percent": _sig(100 * worst.value, 3) if worst else 0.0, "point": spot(worst, "")["world_point"] if worst else None,
                    "load_reached_percent": round(100 * p.fraction, 1), "collapse_percent": round(100 * p.collapse, 1) if p.collapse else None,
                    "gives_way_percent": round(100 * p.gives, 1) if p.gives else None,
@@ -342,6 +347,8 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
             warnings.insert(0, f"Desde el {100 * p.gives:.0f} % de la carga la pieza cede en toda una sección: se mueve mucho más y no recupera la forma.")
         if worst and 100 * worst.value > 100 * 0.6 * UNIFORM_ELONGATION.get(m.id, 0.05):
             warnings.append("La deformación plástica se acerca al alargamiento con el que el material empieza a romperse.")
+        if worst and worst.value > 1e-4:
+            factor = away_factor = None  # Ya ha cedido: cuenta lo que queda deformado, no un factor.
     # Capas de impresión
     layers = None
     found = layer_normal(doc, study)
@@ -444,7 +451,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
             low, high = k / rounds, (k + 1) / rounds
             note = f" (malla {k + 1})" if rounds > 1 else ""
             job.progress(low + 0.02, f"Mallando{note}")
-            mesh = msh.tetrahedralize(gmsh.path, ctx.geometry, geo, p.quality, work, job, size=size, refine=refine)
+            mesh = msh.tetrahedralize(gmsh.path, ctx.geometry, geo, p.quality, work, job, size=size, refine=refine, limit=NONLINEAR_LIMIT if nonlinear else None)
             if k and len(mesh.tets) > (NONLINEAR_LIMIT if nonlinear else msh.QUALITY["fine"][3]) * 1.3:
                 break  # No cabe otra vuelta: vale la anterior.
             setup = prepare(mesh, geo, study, part.density or m.density)
@@ -458,7 +465,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
                 refine = _refinement(passes[-1], size, k)
         last = passes[-1]
         job.progress(0.96, "Preparando el mapa de colores")
-        summary = summarize(doc, study, geo, m, last, quality=p.quality, clipped=clipped)
+        summary = summarize(doc, study, geo, m, last, quality=p.quality, clipped=clipped or last.mesh.coarsened)
         if p.converge:
             summary["convergence"] = _convergence(passes)
             if not summary["convergence"]["settled"]:

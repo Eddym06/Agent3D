@@ -140,7 +140,9 @@ def test_plasticity_follows_the_curve(rt, run, add, face, job):
     want = (300 - sy) / (su - sy) * eu
     close("Deformación plástica (%)", r["plastic"]["max_strain_percent"], 100 * want, 0.01)
     close("Alargamiento permanente (mm)", run("fea.probe", faces=[face(geo, 0, 1)])["faces"][face(geo, 0, 1)]["displacement"]["min"] - 300 / 210_000 * 60, 60 * want, 0.01)
-    assert r["plastic"]["collapse_percent"] is None and r["plastic"]["permanent_mm"] == pytest.approx(60 * want, rel=0.03)
+    side = 0.5 * want * 12, 0.5 * want * 8  # encoge de lado sin cambiar de volumen
+    assert r["plastic"]["collapse_percent"] is None and r["factor"] is None
+    close("Lo que queda al descargar (mm)", r["plastic"]["permanent_mm"], math.hypot(60 * want, *side), 0.01)
 
 
 def test_collapse_load(rt, run, add, job):

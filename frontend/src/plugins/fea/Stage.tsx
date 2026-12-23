@@ -1,0 +1,284 @@
+/** Lo que el banco Resistencia dibuja: fijaciones y cargas, el mapa de colores sobre la pieza deformada, el máximo y la leyenda. */
+import { Pause, Play } from "@phosphor-icons/react";
+import { useEffect, useMemo, useRef } from "react";
+import {
+  BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, LineSegments, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3,
+} from "three";
+import { num, t } from "../../core/i18n";
+import { getScene, type SceneApi, withScene } from "../../core/scene";
+import { type Doc, useStore } from "../../core/store";
+import { IconButton, Slider } from "../../ui";
+import { themed, useSettledTheme } from "../motion/theme";
+import { decodeMesh, type PartMesh } from "../viewer/mesh";
+import { sig } from "./panels";
+import { autoScale, buildGeometry, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf } from "./result";
+import { activeStudy, enter, leave, load, scaleOf, show, type Study, useFea, useShared } from "./state";
+import "./fea.css";
+
+const HOLD = "--fea-hold", LOAD = "--fea-load";
+const hex = ([r, g, b]: [number, number, number]) => (r << 16) | (g << 8) | b;
+
+// --- Símbolos ---------------------------------------------------------------------------------
+
+const meshes = new Map<string, Promise<PartMesh | null>>();
+const meshOf = (geometry: string) => {
+  let p = meshes.get(geometry);
+  if (!p) {
+    p = fetch(`/api/geometry/${geometry}/mesh`).then(async (r) => (r.ok ? decodeMesh(await r.arrayBuffer()) : null)).catch(() => null);
+    meshes.set(geometry, p);
+    if (meshes.size > 6) meshes.delete(meshes.keys().next().value!);
+  }
+  return p;
+};
+
+/** Triángulos de unas caras y puntos bien repartidos por ellas, con su normal hacia fuera. */
+function patch(mesh: PartMesh, faces: string[], count: number) {
+  const index = mesh.surface.index!.array as Uint32Array, pos = mesh.surface.attributes.position!.array as Float32Array;
+  const chosen: number[] = [], centers: Vector3[] = [], normals: Vector3[] = [], a = new Vector3(), b = new Vector3(), c = new Vector3(), middle = new Vector3();
+  let area = 0;
+  for (const [id, start, n] of mesh.faces) if (faces.includes(id)) for (let i = start; i < start + n; i += 3) {
+    chosen.push(index[i]!, index[i + 1]!, index[i + 2]!);
+    a.fromArray(pos, index[i]! * 3); b.fromArray(pos, index[i + 1]! * 3); c.fromArray(pos, index[i + 2]! * 3);
+    const normal = b.clone().sub(a).cross(c.clone().sub(a)), size = normal.length() / 2;
+    // Un triángulo grande aporta varios puntos: si no, una cara de dos triángulos tendría solo dos flechas.
+    for (const [u, v] of [[1 / 3, 1 / 3], [0.15, 0.15], [0.7, 0.15], [0.15, 0.7], [0.45, 0.1], [0.1, 0.45], [0.45, 0.45]] as const) {
+      centers.push(a.clone().multiplyScalar(1 - u - v).addScaledVector(b, u).addScaledVector(c, v));
+      normals.push(normal.clone().normalize());
+    }
+    middle.addScaledVector(a.clone().add(b).add(c), size / 3);
+    area += size;
+  }
+  if (!centers.length) return null;
+  middle.divideScalar(area || 1);
+  const spread = Math.max(...centers.map((p) => p.distanceTo(middle)));
+  const far = centers.map((p) => p.distanceTo(middle)), picks: number[] = [];
+  // El primero, el más centrado; después, siempre el más alejado de los ya elegidos.
+  let next = far.indexOf(Math.min(...far));
+  const gap = centers.map(() => Infinity);
+  while (picks.length < count) {
+    picks.push(next);
+    centers.forEach((p, i) => { gap[i] = Math.min(gap[i]!, p.distanceTo(centers[next]!)); });
+    next = gap.indexOf(Math.max(...gap));
+    if (gap[next]! < spread * 0.35) break;
+  }
+  const surface = new BufferGeometry();
+  surface.setAttribute("position", new BufferAttribute(pos, 3));
+  surface.setIndex(chosen);
+  return { surface, middle, spread, points: picks.map((i) => ({ at: centers[i]!, normal: normals[i]! })) };
+}
+
+const UP = new Vector3(0, 1, 0);
+
+/** Fijaciones y cargas en coordenadas de la pieza. */
+function symbols(study: Study, mesh: PartMesh, size: number, hold: [number, number, number], push: [number, number, number], focus: string | null, films: boolean) {
+  const root = new Group(), trash: { dispose(): void }[] = [];
+  const solid = (color: [number, number, number]) => { const m = new MeshBasicMaterial({ color: hex(color), toneMapped: false }); trash.push(m); return m; };
+  const film = (color: [number, number, number], strong: boolean) => { const m = new MeshBasicMaterial({ color: hex(color), transparent: true, opacity: strong ? 0.5 : 0.3, depthWrite: false, toneMapped: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); trash.push(m); return m; };
+  const holdSolid = solid(hold), pushSolid = solid(push);
+  const cone = new ConeGeometry(size * 0.016, size * 0.036, 4), tip = new ConeGeometry(size * 0.013, size * 0.036, 20), rod = new CylinderGeometry(size * 0.0035, size * 0.0035, 1, 10);
+  trash.push(cone, tip, rod);
+  const paint = (g: BufferGeometry, color: [number, number, number], id: string) => { trash.push(g); if (!films) return; const m = new Mesh(g, film(color, focus === id)); m.renderOrder = 3; root.add(m); };
+  const arrow = (from: Vector3, dir: Vector3, length: number, headOnly = false) => {
+    const q = new Quaternion().setFromUnitVectors(UP, dir), head = new Mesh(tip, pushSolid);
+    head.quaternion.copy(q);
+    head.position.copy(from).addScaledVector(dir, length - size * 0.018);
+    root.add(head);
+    if (headOnly) return;
+    const body = new Mesh(rod, pushSolid), l = length - size * 0.034;
+    body.quaternion.copy(q);
+    body.scale.set(1, l, 1);
+    body.position.copy(from).addScaledVector(dir, l / 2);
+    root.add(body);
+  };
+  for (const f of study.fixtures) {
+    const p = patch(mesh, f.faces, 9);
+    if (!p) continue;
+    paint(p.surface, hold, f.id);
+    for (const { at, normal } of p.points) {
+      const m = new Mesh(cone, holdSolid);
+      // La punta toca la cara; en un apoyo hay un hueco: por ahí resbala.
+      m.quaternion.setFromUnitVectors(UP, normal.clone().negate());
+      m.position.copy(at).addScaledVector(normal, size * (f.kind === "slide" ? 0.027 : 0.018));
+      root.add(m);
+    }
+  }
+  for (const l of study.loads) {
+    const p = patch(mesh, l.faces, l.kind === "moment" ? 1 : 5);
+    if (!p) continue;
+    paint(p.surface, push, l.id);
+    const long = size * 0.13;
+    if (l.kind === "moment" && l.direction) {
+      const axis = new Vector3(...l.direction), r = Math.min(Math.max(p.spread * 0.75, size * 0.05), size * 0.16), ring = new TorusGeometry(r, size * 0.0035, 8, 48, Math.PI * 1.5), m = new Mesh(ring, pushSolid);
+      trash.push(ring);
+      m.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), axis);
+      m.position.copy(p.middle).addScaledVector(axis, size * 0.02 * Math.sign(p.points[0]!.normal.dot(axis) || 1));
+      root.add(m);
+      // El arco acaba a 270°: la punta sigue la tangente.
+      const end = new Vector3(0, -r, 0).applyQuaternion(m.quaternion).add(m.position), way = new Vector3(1, 0, 0).applyQuaternion(m.quaternion);
+      arrow(end, way, size * 0.034, true);
+      continue;
+    }
+    for (const { at, normal } of p.points) {
+      const dir = l.kind === "pressure" ? normal.clone().multiplyScalar(-Math.sign(l.value) || -1) : new Vector3(...l.direction!);
+      // Empujando, la punta llega a la cara; tirando o de lado, la flecha sale de ella.
+      const inward = dir.dot(normal) < -0.3;
+      arrow(inward ? at.clone().addScaledVector(dir, -long) : at.clone(), dir, long);
+    }
+  }
+  root.traverse((x) => { x.renderOrder ||= 4; });
+  return { root, dispose: () => trash.forEach((x) => x.dispose()) };
+}
+
+/** Coloca un grupo donde esté la pieza, también si la mueven, la explotan o la arrastran. */
+function follow(scene: SceneApi, part: string, group: Group): boolean {
+  const node = scene.partObject(part);
+  group.visible = !!node?.visible;
+  if (!node || group.matrix.equals(node.matrixWorld)) return false;
+  group.matrixAutoUpdate = false;
+  group.matrix.copy(node.matrixWorld);
+  group.updateMatrixWorld(true);
+  return true;
+}
+
+const every = (fn: () => void) => { let raf = 0; const loop = () => { fn(); raf = requestAnimationFrame(loop); }; loop(); return () => cancelAnimationFrame(raf); };
+
+const diagonal = (doc: Doc, part: string) => { const g = doc.geometries[doc.parts[part]?.geometry ?? ""]; return g ? Math.hypot(...g.bbox_max.map((v, i) => v - g.bbox_min[i]!)) : 1; };
+
+/** Con el mapa de colores puesto quedan solo las flechas y las cuñas: teñir la cara falsearía la escala. */
+function useSymbols(study: Study | null, films: boolean) {
+  const theme = useSettledTheme(), doc = useStore((s) => s.document), focus = useFea((s) => s.open);
+  const geometry = doc?.parts[study?.part ?? ""]?.geometry;
+  useEffect(() => {
+    if (!study || !doc || !geometry) return;
+    let off = () => {}, live = true;
+    void meshOf(geometry).then((mesh) => {
+      if (!mesh || !live) return;
+      off = withScene((scene) => {
+        const s = symbols(study, mesh, diagonal(doc, study.part), themed(HOLD), themed(LOAD), focus, films);
+        const remove = scene.addLayer("fea.symbols", s.root);
+        const stop = every(() => { if (follow(scene, study.part, s.root)) scene.invalidate(); });
+        return () => { stop(); remove(); s.dispose(); scene.invalidate(); };
+      });
+    });
+    return () => { live = false; off(); };
+  }, [study, geometry, films, theme, focus]);
+}
+
+// --- Mapa de colores --------------------------------------------------------------------------
+
+function useMap(result: Result | null, field: FieldKey, shown: boolean) {
+  const theme = useSettledTheme();
+  const part = result?.summary.part, exists = useStore((s) => !!s.document?.parts[part ?? ""] && s.document.parts[part!]!.geometry === result?.geometry);
+  useEffect(() => {
+    if (!result || !shown || !exists || !part) return;
+    return withScene((scene) => {
+      const built = buildGeometry(result, field), material = resultMaterial(topOf(result, field).top);
+      const dark = edgeMaterial([12, 16, 20], 0.55, false), still = edgeMaterial(themed("--text-muted"), 0.6, true);
+      const group = new Group(), moved = new LineSegments(built.edges, dark), rest = new LineSegments(built.edges, still);
+      moved.frustumCulled = rest.frustumCulled = false;
+      group.add(rest, moved);
+      const remove = scene.addLayer("fea.edges", group);
+      let on = false;
+      const stop = every(() => {
+        const node = scene.partObject(part);
+        if (node && !on) { scene.setPartOverlay(part, { geometry: built.surface, material }); on = true; }
+        if (follow(scene, part, group)) scene.invalidate();
+        dark.clippingPlanes = still.clippingPlanes = material.clippingPlanes;
+        rest.visible = uniforms.uScale.value > 0;
+      });
+      return () => {
+        stop(); remove();
+        scene.setPartOverlay(part, null);
+        built.surface.dispose(); built.edges.dispose(); material.dispose(); dark.dispose(); still.dispose();
+      };
+    });
+  }, [result, field, shown, exists, theme]);
+}
+
+/** Las demás piezas se quitan de en medio para elegir caras; con el resultado puesto quedan como contexto. */
+function useSurroundings(part: string | undefined, how: "hidden" | "ghost" | null) {
+  const parts = useStore((s) => s.document?.parts);
+  useEffect(() => {
+    if (!part || !how || !parts?.[part]) return;
+    const others = Object.keys(parts).filter((id) => id !== part);
+    return withScene((scene) => {
+      others.forEach((id) => scene.setTransientVisibility(id, how));
+      return () => others.forEach((id) => scene.setTransientVisibility(id, null));
+    });
+  }, [part, how, parts]);
+}
+
+const format = (v: number) => (v === 0 ? "0" : sig(v));
+
+/** Marca del máximo: sigue al punto deformado. */
+function Peak({ result, field }: { result: Result; field: FieldKey }) {
+  const el = useRef<HTMLDivElement>(null);
+  const { top, over } = topOf(result, field);
+  const values = result.values[field]!, index = useMemo(() => {
+    let best = -1, at = 0;
+    for (let i = 0; i < values.length; i++) { const v = values[i]!; if (v > best && (over === null || v <= top * 1.0005)) { best = v; at = i; } }
+    return at;
+  }, [values, top, over]);
+  const unit = result.fields.find((f) => f.key === field)!.unit;
+  useEffect(() => every(() => {
+    const scene = getScene(), node = scene?.partObject(result.summary.part), box = el.current;
+    if (!box) return;
+    let next = "";
+    if (scene && node?.visible) {
+      const k = uniforms.uScale.value, at = [0, 1, 2].map((c) => result.positions[index * 3 + c]! + result.displacement[index * 3 + c]! * k);
+      const s = scene.project(new Vector3(...(at as [number, number, number])).applyMatrix4(new Matrix4().copy(node.matrixWorld)).toArray());
+      if (s.visible) next = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)`;
+    }
+    if (box.dataset.at !== next) { box.dataset.at = next; box.style.transform = next; box.style.visibility = next ? "visible" : "hidden"; }
+  }), [result, index]);
+  return <div className="fea-peak" ref={el} aria-hidden><i /><span>{t("fea.max")} <b className="mono">{format(top)}</b> {unit}</span></div>;
+}
+
+function Legend({ result, field, scale }: { result: Result; field: FieldKey; scale: number }) {
+  const shared = useShared(), { top, over } = topOf(result, field), unit = result.fields.find((f) => f.key === field)!.unit, marks = ticks(top);
+  const auto = useMemo(() => autoScale(result), [result]), limit = field === "von_mises" ? result.summary.strength.yield : null;
+  const place = (v: number) => `${(100 * v) / (top || 1)}%`;
+  return (
+    <section className="fea-legend" aria-label={t("fea.legend")}>
+      <select className="ui-input" aria-label={t("fea.field")} value={field} onChange={(e) => show({ field: e.target.value as FieldKey })}>
+        {result.fields.map((f) => <option key={f.key} value={f.key}>{t(`fea.field.${f.key}`)}</option>)}
+      </select>
+      {over !== null && <p className="fea-over"><i style={{ background: OVER }} /><span>{t("fea.overScale", { v: `${format(over)} ${unit}` })}</span></p>}
+      <div className="fea-bar">
+        <i style={{ background: `linear-gradient(to top, ${SCALE.join()})` }} />
+        <ol>{marks.map((v, i) => <li key={v} style={{ bottom: place(v) }}><span className="mono">{format(v)}</span>{i === marks.length - 1 && <small> {unit}</small>}</li>)}</ol>
+        {limit !== null && limit < top && <span className="fea-limit" data-tip={t("fea.yield")} style={{ bottom: place(limit) }}>{t("fea.yield")}</span>}
+      </div>
+      <div className="fea-deform">
+        <span>{t("fea.deform")}</span>
+        <output className="mono">{scale === 1 ? t("fea.deformReal") : t("fea.deformTimes", { n: num(scale, scale < 10 ? 1 : 0) })}</output>
+        <IconButton icon={shared.animate ? Pause : Play} pressed={shared.animate ?? false} label={t(shared.animate ? "fea.pause" : "fea.play")} onClick={() => show({ animate: !shared.animate })} />
+        <Slider label={t("fea.deform")} min={0} max={Math.max(auto * 2.5, 2)} step={auto > 20 ? 1 : 0.1} value={Math.min(scale, Math.max(auto * 2.5, 2))} format={() => ""}
+          onChange={(drag) => useFea.setState({ drag })} onCommit={(deform) => { show({ deform }); useFea.setState({ drag: null }); }} />
+      </div>
+    </section>
+  );
+}
+
+export function Stage() {
+  const { studies, result, drag, busy, alone } = useFea();
+  const shared = useShared(), study = activeStudy(studies, shared), wanted = study && shared.result !== undefined ? shared.result : study?.results[0]?.result;
+  useEffect(() => { enter(); return leave; }, []);
+  useEffect(() => { void load(wanted); }, [wanted]);
+  const current = result && result.id === wanted ? result : null, on = !!current && shared.visible !== false && !busy;
+  const field: FieldKey = current && shared.field && current.values[shared.field] ? shared.field : "von_mises";
+  const scale = current ? scaleOf(current, shared, drag) : 0;
+  useMap(current, field, on);
+  useSymbols(study, !on);
+  useSurroundings(study?.part, on ? "ghost" : alone ? "hidden" : null);
+  useEffect(() => {
+    const scene = getScene();
+    if (!on || !shared.animate) { uniforms.uScale.value = on ? scale : 0; scene?.invalidate(); return; }
+    let time = 0;
+    return withScene((s) => s.onFrame((dt) => { time += dt; uniforms.uScale.value = scale * (0.5 - 0.5 * Math.cos((time * Math.PI * 2) / 2.4)); }));
+  }, [on, scale, shared.animate]);
+  // El panel de resultado aparece y se va con él.
+  useEffect(() => { useStore.setState({}); }, [current]);
+  if (!on) return null;
+  return <><Peak result={current} field={field} /><Legend result={current} field={field} scale={scale} /></>;
+}
