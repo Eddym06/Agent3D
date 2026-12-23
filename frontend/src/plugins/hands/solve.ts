@@ -69,6 +69,12 @@ export function volume(g: Grasp, s = solve(g)): number[][] {
 
 const frames = Object.fromEntries((Object.keys(PRIORS) as Style[]).map((s) => [s, frame(s)])) as Record<Style, ReturnType<typeof frame>>;
 
+/** Hacia dónde sale el antebrazo y hacia dónde mira el dorso de una mano derecha con ese agarre, antes de resolverlo. */
+export function lie(style: Style, approach: Vector3, close: Vector3): { arm: Vector3; back: Vector3 } {
+  const turn = new Matrix4().makeBasis(approach, close, approach.clone().cross(close)).multiply(frames[style].basis.clone().transpose());
+  return { arm: new Vector3(0, -1, 0).transformDirection(turn), back: new Vector3(0, 0, 1).transformDirection(turn) };
+}
+
 const flat = (p: Posture) => DIGITS.flatMap((d) => p[d]);
 const limits = DIGITS.flatMap((d) => LIMITS[d]);
 function unflat(v: ArrayLike<number>): Posture {

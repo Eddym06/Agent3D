@@ -1,51 +1,43 @@
 /** Una mano en la escena: malla, huesos y material. Quien la usa le da una postura, dónde está y cuánto se ve. */
-import { Bone, Color, Group, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh } from "three";
+import { Bone, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Skeleton, SkinnedMesh } from "three";
 import { pose, type Posture, REST } from "./anatomy";
 import { handGeometry } from "./form";
+import { cloth, SKIN, skin } from "./skin";
 
-/** Porcelana mate: neutra, y distinta de los metales y plásticos que suele tener al lado. */
-const SKIN = { light: "#a6a29d", dark: "#8f8c88" };
 const inverses = pose(REST).map((m) => m.invert());
 
-function skin(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: SKIN.light, roughness: 0.78, metalness: 0, transparent: true, depthWrite: false });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 nail; varying vec4 vNail; varying float vArm;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvNail = nail; vArm = position.y;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vNail; varying float vArm;")
-      .replace("#include <color_fragment>", `#include <color_fragment>
-// La muñeca se desvanece: no hay brazo.
-diffuseColor.a *= smoothstep(-66.0, -14.0, vArm);
-// Uña: un rectángulo de esquinas redondas sobre el dorso de la última falange.
-vec2 nailAt = vec2(vNail.x / 0.72, vNail.y / 0.8);
-float nailR = 0.62;
-vec2 nailQ = abs(nailAt) - vec2(1.0 - nailR);
-float nailD = length(max(nailQ, 0.0)) + min(max(nailQ.x, nailQ.y), 0.0) - nailR;
-float nailW = max(fwidth(nailD), 0.02);
-float nailOn = vNail.w > 0.98 && vNail.z > 0.2 ? 1.0 : 0.0;
-float nailIn = nailOn * (1.0 - smoothstep(-nailW, nailW, nailD));
-float nailEdge = nailOn * (1.0 - smoothstep(0.05, 0.05 + nailW * 1.5, abs(nailD)));
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.03, 1.0, 0.985) + 0.02, nailIn);
-diffuseColor.rgb *= 1.0 - 0.2 * nailEdge;`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.36, nailIn);")
-      .replace("#include <opaque_fragment>", `
-// Borde algo más oscuro: separa la mano de un fondo claro, y un dedo de otro.
-float rimHand = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
-outgoingLight *= 1.0 - 0.34 * rimHand * rimHand;
-#include <opaque_fragment>`);
-  };
-  return m;
+/** Puño y manga: un tubo elíptico con arrugas, algo más ancho que la muñeca. */
+function sleeve(): BufferGeometry {
+  const rings = 64, sides = 56, at: number[] = [], uv: number[] = [], index: number[] = [];
+  for (let i = 0; i <= rings; i++) for (let j = 0; j <= sides; j++) {
+    const t = i / rings, a = (j / sides) * Math.PI * 2, y = i < 3 ? -40 - i * 0.6 : -42 - (t ** 1.2) * 440;
+    // El borde del puño vuelve hacia dentro; lejos de él, los pliegues son más hondos.
+    const lip = i === 0 ? -3.2 : i === 1 ? -0.9 : 0, deep = Math.min(t * 6, 1), wide = 1 + t * 0.62;
+    const crease = deep * (1.9 * Math.sin(y * 0.115 + 1.7 * Math.sin(a + 0.6)) * (0.6 + 0.4 * Math.cos(a - 1)) + 1.1 * Math.sin(y * 0.061 - a * 2 + 2)) - 1.6 * Math.exp(-(((y + 61) / 2.4) ** 2));
+    at.push(Math.cos(a) * ((34 + crease + lip) * wide), y, Math.sin(a) * ((26 + crease + lip) * wide));
+    uv.push((a * 32), y);
+  }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) { const k = i * (sides + 1) + j, n = k + sides + 1; index.push(k, k + 1, n, k + 1, n + 1, n); }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(at, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
 }
 
 export class Hand {
   readonly group = new Group();
   private bones = Array.from({ length: 16 }, () => { const b = new Bone(); b.matrixAutoUpdate = false; return b; });
-  private material = skin();
+  private material: MeshStandardMaterial;
   /** Solo profundidad: al desvanecerse, la mano se ve entera y no por dentro. */
   private depth = new MeshBasicMaterial({ colorWrite: false, transparent: true });
   private scratch = pose(REST);
+  private cuff: { mesh: Mesh<BufferGeometry, MeshStandardMaterial>; depth: Mesh } | null = null;
 
-  constructor() {
+  /** Con `sleeveColor`, la mano lleva manga y no se desvanece en la muñeca. */
+  constructor(sleeveColor?: Color) {
+    this.material = skin(sleeveColor !== undefined);
     const skeleton = new Skeleton(this.bones, inverses.map((m) => m.clone()));
     for (const [material, order] of [[this.depth, 3], [this.material, 4]] as const) {
       const mesh = new SkinnedMesh(handGeometry(), material);
@@ -57,6 +49,14 @@ export class Hand {
       this.group.add(mesh);
     }
     this.group.add(...this.bones);
+    if (sleeveColor) {
+      const shape = sleeve(), depth = new Mesh(shape, this.depth), mesh = new Mesh(shape, cloth(sleeveColor));
+      depth.renderOrder = 3;
+      mesh.renderOrder = 4;
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.group.add(depth, mesh);
+      this.cuff = { mesh, depth };
+    }
     this.group.matrixAutoUpdate = false;
     this.group.visible = false;
   }
@@ -66,10 +66,12 @@ export class Hand {
     this.group.matrix.copy(world);
     this.group.matrixWorldNeedsUpdate = true;
     this.material.opacity = opacity;
+    if (this.cuff) this.cuff.mesh.material.opacity = opacity;
     this.group.visible = opacity > 0.01;
   }
 
   hide() { this.group.visible = false; }
   setTheme(dark: boolean) { this.material.color = new Color(dark ? SKIN.dark : SKIN.light); }
-  dispose() { this.material.dispose(); this.depth.dispose(); }
+  setSleeve(color: Color) { this.cuff?.mesh.material.color.copy(color); }
+  dispose() { this.material.dispose(); this.depth.dispose(); this.cuff?.mesh.geometry.dispose(); this.cuff?.mesh.material.dispose(); }
 }

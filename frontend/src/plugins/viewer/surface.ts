@@ -12,11 +12,13 @@ export interface SharedUniforms {
   uBias: IUniform<number>;
   uProjection: IUniform<Matrix4>;
   uHatch: IUniform<number>;
+  /** 1 = acabado con relieve, para verlo de cerca en un lugar con luz fotográfica. */
+  uDetail: IUniform<number>;
 }
 
 export const sharedUniforms = (): SharedUniforms => ({
   uSweep: { value: 1e9 }, uBand: { value: 1 }, uSolid: { value: new Color("#b9c0c5") },
-  uBias: { value: 0.01 }, uProjection: { value: new Matrix4() }, uHatch: { value: 9 },
+  uBias: { value: 0.01 }, uProjection: { value: new Matrix4() }, uHatch: { value: 9 }, uDetail: { value: 0 },
 });
 
 export class SurfaceMaterial extends MeshStandardMaterial {
@@ -46,11 +48,17 @@ export class SurfaceMaterial extends MeshStandardMaterial {
   override onBeforeCompile(shader: WebGLProgramParametersWithUniforms) {
     Object.assign(shader.uniforms, this.shared, { uHatchDir: this.hatch });
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vWorldZ;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvWorldZ = (modelMatrix * vec4(transformed, 1.0)).z;");
+      .replace("#include <common>", "#include <common>\nvarying float vWorldZ; varying vec3 vLocal; varying vec3 vLocalN;")
+      .replace("#include <project_vertex>", "vLocal = position; vLocalN = normal;\n#include <project_vertex>\nvWorldZ = (modelMatrix * vec4(transformed, 1.0)).z;");
     let f = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-varying float vWorldZ;
+varying float vWorldZ; varying vec3 vLocal; varying vec3 vLocalN; uniform float uDetail;
+float a3dHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float a3dNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(a3dHash(i), a3dHash(i + vec3(1, 0, 0)), f.x), mix(a3dHash(i + vec3(0, 1, 0)), a3dHash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(a3dHash(i + vec3(0, 0, 1)), a3dHash(i + vec3(1, 0, 1)), f.x), mix(a3dHash(i + vec3(0, 1, 1)), a3dHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 uniform float uSweep; uniform float uBand; uniform vec3 uSolid;
 uniform float uBias; uniform mat4 uProjection; uniform float uHatch; uniform vec2 uHatchDir;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -59,7 +67,21 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uSolid, a3dSolid);`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.6, a3dSolid);
 metalnessFactor = mix(metalnessFactor, 0.0, a3dSolid);
-totalEmissiveRadiance += vec3(0.22) * (4.0 * a3dSolid * (1.0 - a3dSolid));`);
+totalEmissiveRadiance += vec3(0.22) * (4.0 * a3dSolid * (1.0 - a3dSolid));
+float a3dGrain = 0.5;
+if (uDetail > 0.0) {
+  // Pequeñas diferencias de brillo y de tono: manos, aceite y mecanizado. Sin ellas, cualquier pieza parece de plástico.
+  float smudge = a3dNoise(vLocal * 0.09 + 3.0) * 0.6 + a3dNoise(vLocal * 0.31) * 0.4;
+  a3dGrain = a3dNoise(vLocal * 3.1) * 0.5 + a3dNoise(vLocal * 6.7) * 0.5;
+  roughnessFactor = clamp(roughnessFactor + uDetail * (0.24 * (smudge - 0.5) + 0.1 * (a3dGrain - 0.5)), 0.08, 1.0);
+  diffuseColor.rgb *= 1.0 + uDetail * (0.16 * (smudge - 0.5) + 0.1 * (a3dGrain - 0.5) * roughnessFactor);
+}`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+if (uDetail > 0.0) {
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+  float det = dot(sx, r1) * faceDirection, h = a3dGrain * 0.05 * roughnessFactor * (1.0 - smoothstep(0.12, 0.5, length(sx)));
+  normal = normalize(abs(det) * normal - uDetail * sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+}`);
     if (this.capped) {
       f = f.replace("#include <opaque_fragment>", `
 // Un rayo que nace dentro del material sale por una cara trasera: si es lo primero que se ve, ese píxel es corte.

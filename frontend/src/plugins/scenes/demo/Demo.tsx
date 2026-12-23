@@ -1,0 +1,151 @@
+/** Interfaz de la demo en vivo: botones unidos a lo que accionan, cifras y salida. Lo demás de la aplicación se aparta mientras dura. */
+import { ArrowClockwise, HandGrabbing, Info, X } from "@phosphor-icons/react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { Box3, Vector3 } from "three";
+import type { Camera } from "../../../core/contract.gen";
+import { num, t } from "../../../core/i18n";
+import { type SceneApi, withScene } from "../../../core/scene";
+import { useStore } from "../../../core/store";
+import { Button, IconButton } from "../../../ui";
+import { useLive } from "../../motion/live";
+import { useSettledTheme } from "../../motion/theme";
+import { Badge } from "../Badge";
+import type { Show } from "./show";
+import { demoItem, enterDemo, exitDemo, leaveDemo, openDemo, press, resetDemo, useDemo } from "./state";
+import type { DemoData } from "./types";
+import "./demo.css";
+
+/** Coloca cada botón encima de su pieza sin que se pisen, y su línea. Se escribe en el DOM, sin pasar por React. */
+function follow(scene: SceneApi, area: HTMLElement, show: Show): () => void {
+  const kept = new Map<string, [number, number]>();
+  return scene.onFrame((dt) => {
+    const W = area.clientWidth, H = area.clientHeight, items = [...area.querySelectorAll<HTMLElement>("[data-anchor]")].map((el) => {
+      const at = show.anchor(el.dataset.anchor!), p = at && scene.project(at);
+      return { el, p, w: el.offsetWidth, h: el.offsetHeight, x: 0, y: 0 };
+    }).filter((i) => { const ok = i.p?.visible ?? false; i.el.parentElement!.toggleAttribute("data-lost", !ok); return ok; }).sort((a, b) => a.p!.x - b.p!.x);
+    if (!items.length) return;
+    // En fila por encima de todo lo señalado: así las líneas no se cruzan.
+    const top = Math.max(Math.min(...items.map((i) => i.p!.y)) - 96, 20), gap = 14;
+    items.forEach((i, n) => { i.x = i.p!.x + (n - (items.length - 1) / 2) * 26 - i.w / 2; i.y = Math.min(top + (n % 2) * 6, H - 130); });
+    for (let n = 1; n < items.length; n++) items[n]!.x = Math.max(items[n]!.x, items[n - 1]!.x + items[n - 1]!.w + gap);
+    const over = Math.max(items.at(-1)!.x + items.at(-1)!.w - (W - 16), 0);
+    items.at(-1)!.x -= over;
+    for (let n = items.length - 2; n >= 0; n--) items[n]!.x = Math.min(items[n]!.x, items[n + 1]!.x - items[n]!.w - gap);
+    for (const i of items) {
+      const id = i.el.dataset.anchor! + i.el.dataset.id, old = kept.get(id), k = old ? 1 - Math.exp(-dt * 9) : 1, x = old ? old[0] + (i.x - old[0]) * k : i.x, y = old ? old[1] + (i.y - old[1]) * k : i.y;
+      kept.set(id, [x, y]);
+      i.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      const line = i.el.nextElementSibling as HTMLElement, fx = Math.min(Math.max(i.p!.x, x + 14), x + i.w - 14), fy = y + i.h, dx = i.p!.x - fx, dy = i.p!.y - fy;
+      line.style.width = `${Math.hypot(dx, dy).toFixed(1)}px`;
+      line.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(4)}rad)`;
+    }
+  });
+}
+
+function Buttons({ data, area }: { data: DemoData; area: RefObject<HTMLDivElement | null> }) {
+  const on = useLive((s) => s.state?.on), pressing = useDemo((s) => s.pressing);
+  return (
+    <div className="demo-buttons" ref={area}>
+      {data.buttons.map((b, i) => {
+        const active = on?.includes(b.id) ?? false;
+        return <span key={b.id} className="demo-anchor">
+          <button type="button" data-anchor={b.on} data-id={b.id} data-on={active || undefined} aria-pressed={b.back.length ? active : undefined} aria-busy={pressing === b.id} aria-keyshortcuts={String(i + 1)}
+            disabled={pressing !== null && pressing !== b.id} onClick={() => void press(b.id)}>{active && b.text_back ? b.text_back : b.text}</button><i aria-hidden />
+        </span>;
+      })}
+    </div>
+  );
+}
+
+function Readouts({ data }: { data: DemoData }) {
+  const meters = useLive((s) => s.state?.meters);
+  return <dl className="demo-readouts">{data.readouts.map((r) => {
+    const v = meters?.[r.id], n = v === undefined ? "–" : num(Object.is(+v.toFixed(r.digits), -0) ? 0 : v, r.digits);
+    return <div key={r.id}><dt>{r.text}</dt><dd>{n}{r.unit && <small>{r.unit}</small>}</dd></div>;
+  })}</dl>;
+}
+
+function About({ data }: { data: DemoData }) {
+  const id = useId(), box = useRef<HTMLDivElement>(null), anchor = useRef<HTMLSpanElement>(null);
+  return <>
+    <span ref={anchor} style={{ display: "contents" }}><IconButton icon={Info} label={t("demo.about")} aria-haspopup="dialog" {...{ popoverTarget: id }} /></span>
+    <div id={id} ref={box} popover="auto" className="ui-menu demo-about" role="dialog" aria-label={t("demo.about")} onBeforeToggle={(e) => {
+      if (e.newState !== "open") return;
+      const b = anchor.current!.firstElementChild!.getBoundingClientRect(), el = box.current!;
+      el.style.left = `${Math.max(8, Math.min(innerWidth - 336, b.left + b.width / 2 - 160))}px`;
+      el.style.bottom = `${innerHeight - b.top + 14}px`;
+    }}>
+      <h3>{t("demo.about")}</h3>
+      <p><Badge basis="simulated" /> {t("demo.simulated")}</p>
+      <p><Badge basis="illustrated" /> {t("demo.illustrated")}</p>
+      {data.assumptions.length > 0 && <><h3>{t("scenes.assumptions")}</h3><ul>{data.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></>}
+    </div>
+  </>;
+}
+
+export function Demo() {
+  const doc = useStore((s) => s.document), { id, busy, failed, dragged, holding } = useDemo(), live = useLive((s) => s.id), scene = useLive((s) => s.scene), broken = useLive((s) => s.state?.broken), theme = useSettledTheme();
+  // `doc` cambia con cada edición: la demo solo se vuelve a montar si cambian sus datos o la física empieza de nuevo.
+  const data = doc && id ? demoItem(id)?.data ?? null : null, [ready, setReady] = useState(false), area = useRef<HTMLDivElement>(null), before = useRef<Camera | null>(null), empty = Object.keys(doc?.parts ?? {}).length === 0;
+
+  useEffect(() => {
+    document.documentElement.dataset.demo = "";
+    const off = withScene((s) => { before.current = s.camera(); });
+    void enterDemo();
+    return () => { delete document.documentElement.dataset.demo; off(); leaveDemo(); };
+  }, []);
+  // Al salir, la cámara vuelve a donde estaba.
+  useEffect(() => withScene((s) => () => { if (before.current) void s.flyTo(before.current, 0); }), []);
+
+  useEffect(() => {
+    if (!data || !live || scene !== id) return;
+    let stop = false, show: Show | null = null, unfollow = () => {};
+    const off = withScene((view) => {
+      void Promise.all([import("./show"), import("./workshop").then((m) => m.loadAssets())]).then(([{ mountDemo, enterCamera }, assets]) => {
+        if (stop) return;
+        show = mountDemo(view, data, assets);
+        const box = new Box3(), one = new Box3(), all = useStore.getState().document!;
+        for (const p of Object.values(all.parts)) { const g = all.geometries[p.geometry]; if (g) box.union(one.set(new Vector3(...g.bbox_min), new Vector3(...g.bbox_max)).translate(new Vector3(...p.pose.position))); }
+        enterCamera(view, data, box);
+        if (area.current) unfollow = follow(view, area.current, show);
+        // Los sombreadores se compilan en el primer dibujo: se descubre cuando ya se ha visto.
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (!stop) setReady(true); }));
+      }).catch((e) => { console.error(e); if (!stop) useDemo.setState({ failed: true }); });
+    });
+    return () => { stop = true; setReady(false); unfollow(); show?.dispose(); off(); };
+  }, [data, live, scene, id, theme]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).matches?.("input, textarea, select") || document.querySelector(":popover-open, dialog[open]")) return;
+      const b = data?.buttons[Number(e.key) - 1];
+      if (b) void press(b.id);
+      else if (e.key.toLowerCase() === "r") void resetDemo();
+      else if (e.key === "Escape") exitDemo();
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [data]);
+
+  if (empty) return null;
+  return (
+    <section className="demo" aria-label={t("demo.title")} data-ready={ready || undefined} data-holding={holding || undefined}>
+      <div className="demo-cover" aria-hidden={ready} role="status">
+        {failed && !busy ? <><p>{t("demo.failed")}</p><Button variant="primary" onClick={() => void openDemo()}>{t("shell.retry")}</Button></> : <p>{t("demo.preparing")}</p>}
+      </div>
+      {data && <Buttons data={data} area={area} />}
+      {data && <footer className="demo-bar">
+        <div className="demo-what"><h2>{data.title}</h2><Badge basis="simulated" /></div>
+        {broken ? <p className="demo-hint" role="alert">{t("demo.broken")}</p> : <Readouts data={data} />}
+        <div className="demo-tools">
+          <About data={data} />
+          <Button icon={ArrowClockwise} onClick={() => void resetDemo()} aria-keyshortcuts="R">{t("demo.reset")}</Button>
+          <Button icon={X} onClick={exitDemo} aria-keyshortcuts="Escape">{t("demo.exit")}</Button>
+        </div>
+      </footer>}
+      {ready && !dragged && <p className="demo-tip"><HandGrabbing size={16} aria-hidden />{t("demo.tip")}</p>}
+    </section>
+  );
+}

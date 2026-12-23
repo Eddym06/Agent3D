@@ -1,0 +1,42 @@
+/* La demo ocupa toda la ventana salvo la barra superior. No cambia lo que la persona tenía abierto: solo lo tapa. */
+:root[data-demo] :is(.side, .bottom, .view-tools, .viewer-cube, .viewer-scale) { display: none; }
+
+.demo { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.demo-cover { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg); color: var(--text-muted); font-size: 15px; pointer-events: auto; transition: opacity 500ms var(--ease-out), visibility 0s 500ms; }
+.demo:not([data-ready]) .demo-buttons { visibility: hidden; }
+.demo[data-ready] .demo-cover { opacity: 0; visibility: hidden; }
+
+.demo-buttons { position: absolute; inset: 0; overflow: hidden; }
+.demo-anchor { transition: opacity 160ms; }
+.demo[data-holding] .demo-anchor { opacity: 0.18; }
+.demo-anchor[data-lost] { visibility: hidden; }
+.demo-anchor button {
+  position: absolute; left: 0; top: 0; z-index: 1; height: 40px; padding: 0 18px; border: 0; border-radius: var(--r-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-float);
+  font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; pointer-events: auto; transition: background var(--dur-tap), color var(--dur-tap), scale var(--dur-tap);
+}
+.demo-anchor button:hover { background: var(--surface-3); }
+.demo-anchor button:active { scale: 0.97; }
+.demo-anchor button[data-on], .demo-anchor button[aria-busy="true"] { background: var(--accent); color: var(--on-accent); }
+.demo-anchor button:disabled { opacity: 0.6; cursor: default; }
+.demo-anchor i { position: absolute; left: 0; top: 0; height: 1.5px; margin-top: -0.75px; background: #f6f7f8; transform-origin: 0 50%; box-shadow: 0 0 3px #0007; }
+.demo-anchor i::after { content: ""; position: absolute; right: -4px; top: -3.25px; width: 8px; height: 8px; border-radius: 50%; background: #f6f7f8; box-shadow: 0 0 4px #0008; }
+
+.demo-bar {
+  position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; min-height: 60px; padding: 8px 10px 8px 18px;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); pointer-events: auto;
+}
+.demo-what { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.demo-what h2 { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.demo-readouts { display: flex; gap: 30px; margin: 0; }
+.demo-readouts div { display: grid; min-width: 78px; }
+.demo-readouts dt { color: var(--text-muted); font-size: 12px; }
+.demo-readouts dd { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.15; font-stretch: 108%; white-space: nowrap; }
+.demo-readouts small { margin-left: 4px; color: var(--text-muted); font-size: 12px; font-weight: 500; font-stretch: 100%; }
+.demo-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.demo-hint { color: var(--warn); }
+.demo-tip { position: absolute; left: 50%; bottom: 90px; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-float); font-weight: 500; white-space: nowrap; translate: -50% 0; }
+.ui-menu.demo-about { width: 320px; padding: 14px 16px; }
+.demo-about h3 { margin-bottom: 8px; } .demo-about p { margin-bottom: 8px; color: var(--text-muted); text-wrap: pretty; } .demo-about p .scenes-badge { margin-right: 2px; }
+.demo-about ul { display: grid; gap: 6px; margin: 0; padding-left: 16px; color: var(--text-muted); }
+@media (max-width: 1080px) { .demo-bar { grid-template-columns: auto 1fr; } .demo-what { display: none; } .demo-readouts { gap: 18px; } }
+@media (max-width: 700px) { .demo-bar { grid-template-columns: 1fr; gap: 8px; } .demo-tip { bottom: 140px; } .demo-readouts { justify-content: space-between; } }

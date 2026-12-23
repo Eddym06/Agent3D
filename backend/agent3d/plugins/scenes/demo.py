@@ -420,12 +420,12 @@ def _around(say: dict[str, str], center: np.ndarray, span: np.ndarray, z: float,
     w, d = max(float(span[0]) / 2, 40), max(float(span[1]) / 2, 30)
     at = lambda x, y: (round(float(center[0]) + x, 1), round(float(center[1]) + y, 1), round(z + 0.2, 2))  # noqa: E731
     return [
-        DemoProp(id="screwdriver", name=say["screwdriver"], model="screwdriver", position=at(w + 150, -d - 18), rotation=(0, 0, 200)),
-        DemoProp(id="wrench", name=say["wrench"], model="wrench", position=at(-w - 135, -d - 40), rotation=(0, 0, 28)),
-        DemoProp(id="tape_roll", name=say["tape_roll"], model="tape_roll", position=at(-w - 95, d + 60)),
-        DemoProp(id="ball", name=say["ball"], model="sphere", size=(22, 22, 22), look="steel", position=at(w + 62, -d - 62)),
-        DemoProp(id="hammer", name=say["hammer"], model="hammer", position=at(w + 200, d + 88), rotation=(0, 0, -24)),
-        DemoProp(id="block_a", name=say["block"], model="box", size=(62, 30, 30), look="wood", position=at(-w - 62, -d + 4), rotation=(0, 0, -34)),
+        DemoProp(id="screwdriver", name=say["screwdriver"], model="screwdriver", position=at(w + 128, -d - 52), rotation=(0, 0, 196)),
+        DemoProp(id="wrench", name=say["wrench"], model="wrench", position=at(-w - 78, -d - 62), rotation=(0, 0, 24)),
+        DemoProp(id="tape_roll", name=say["tape_roll"], model="tape_roll", position=at(-w - 60, d + 78)),
+        DemoProp(id="ball", name=say["ball"], model="sphere", size=(22, 22, 22), look="steel", position=at(w + 46, -d + 2)),
+        DemoProp(id="hammer", name=say["hammer"], model="hammer", position=at(w + 150, d + 70), rotation=(0, 0, -24)),
+        DemoProp(id="block_a", name=say["block"], model="box", size=(62, 30, 30), look="wood", position=at(-w - 66, -d + 26), rotation=(0, 0, -34)),
     ]
 
 
@@ -462,6 +462,10 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
     d = DemoData.model_validate(item["data"])
     info = launch(ctx, StartParams(anchors=d.anchors, motors=False), lambda _: staging(item["id"], d))
     holder |= summary(item, ctx.app.project.document)
+    with ctx.app.bus.lock:
+        session = ctx.app.project.session.model_copy(deep=True)
+        session.mode = "demo"
+        ctx.app.set_session(session, ctx.actor)
     ctx.emit("scenes.demo", {"demo": item["id"], "live": info["live"]})
     return {**holder, "live": info["live"], "notes": info["notes"], "basis": "simulated"}
 
