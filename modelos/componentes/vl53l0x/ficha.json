@@ -1,0 +1,26 @@
+{
+ "componente": "sensor de distancia por tiempo de vuelo (láser infrarrojo) VL53L0X, en su placa genérica de 25x10,7 mm con seis pines",
+ "unidades": "mm",
+ "origen": "centro de la placa, en su cara trasera; el sensor mira a +Z y los pines salen hacia -Y",
+ "medidas": {"placa": [25, 10.7, 1.6], "sensor": [4.4, 2.4, 1.0], "sensor_en": [0, 2.45], "agujero_montaje": 3, "agujeros_en": [[-10.2, 2.75], [10.2, 2.75]], "paso_pines": 2.54},
+ "limites": [["x", -12.6, 12.6], ["y", -14, 5.45], ["z", -2.65, 3.3]],
+ "nodos": {"body": {"en": [0, 0, 0]}},
+ "pines": {
+  "VIN": {"en": [-6.35, -13.9, -1.27], "sale": [0, -1, 0]},
+  "GND": {"en": [-3.81, -13.9, -1.27], "sale": [0, -1, 0]},
+  "SCL": {"en": [-1.27, -13.9, -1.27], "sale": [0, -1, 0]},
+  "SDA": {"en": [1.27, -13.9, -1.27], "sale": [0, -1, 0]},
+  "GPIO1": {"en": [3.81, -13.9, -1.27], "sale": [0, -1, 0]},
+  "XSHUT": {"en": [6.35, -13.9, -1.27], "sale": [0, -1, 0]}
+ },
+ "marcas": {"emisor": {"en": [-1.35, 2.45, 2.66], "mira": [0, 0, 1]}, "receptor": {"en": [0.95, 2.45, 2.66], "mira": [0, 0, 1]}},
+ "luces": [],
+ "maximos": {"triangulos": 30000, "mallas": 12, "kB": 1500},
+ "fuentes": {
+  "sensor": "hoja de datos de ST del VL53L0X, tabla 1: 4,40 x 2,40 x 1,00 mm, 12 pines, 940 nm, campo de 25 grados",
+  "placa": "ficha de venta del módulo VL53L0XV2 (Nilambara Electronics): 25 x 10,7 x 3,2 mm en total, seis pines",
+  "agujero_montaje": "hoja de datos de AZ-Delivery: agujeros de 3 mm",
+  "tension": "hoja de datos de AZ-Delivery y Pololu: entrada de 2,6 a 5,5 V, con regulador a 2,8 V y adaptadores de nivel"
+ },
+ "estimado": ["sitio de los agujeros y del sensor en la placa", "posición y diámetro de las dos ventanas del sensor", "grosor de la placa (1,6 mm)", "pines acodados: el módulo se vende con la tira suelta", "reparto de regulador, adaptadores, resistencias y condensadores", "color morado"]
+}

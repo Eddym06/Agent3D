@@ -514,6 +514,7 @@ export function addTiraPinesAcodada(
     housingH = 2.54,
     pinW = 0.64,
     solderFront = true,
+    solderSegs = 12,
   } = {}
 ) {
   const startX = -((count - 1) * pitch) / 2;
@@ -543,14 +544,16 @@ export function addTiraPinesAcodada(
     vert.translate(px, padY, zBendTop + vertLen / 2);
     col.add(mats.solderSilver, vert);
 
-    const bendSegs = 5;
-    const bendPts = [];
-    for (let s = 0; s <= bendSegs; s++) {
-      const a = (s / bendSegs) * (Math.PI / 2);
-      bendPts.push([px, padY - bendR * (1 - Math.cos(a)), pinCenterZ + bendR * Math.sin(a)]);
-    }
-    bendPts.reverse();
-    col.add(mats.solderSilver, tuboCurvo(bendPts, pinW * 0.56, 6, 4));
+    // Codo de sección cuadrada: sector de anillo en el plano YZ, extruido al ancho del pin
+    const codo = new THREE.Shape();
+    codo.absarc(0, 0, bendR + pinW / 2, Math.PI, Math.PI * 1.5, false);
+    codo.absarc(0, 0, bendR - pinW / 2, Math.PI * 1.5, Math.PI, true);
+    const bend = new THREE.ExtrudeGeometry(codo, { depth: pinW, bevelEnabled: false, curveSegments: 6 });
+    // El sector va de -X a -Y; en la placa debe ir del tramo vertical (+Y) al horizontal que sale hacia -Y
+    bend.translate(0, 0, -pinW / 2);
+    bend.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
+    bend.translate(px, padY - bendR, pinCenterZ + bendR);
+    col.add(mats.solderSilver, bend);
 
     const yBendEnd = padY - bendR;
     const yShaftEnd = pinTipY + tipLen;
@@ -574,7 +577,7 @@ export function addTiraPinesAcodada(
         rTop: 0.36,
         height: 0.85,
         face: "top",
-        segs: 12,
+        segs: solderSegs,
       });
     }
   }
@@ -883,5 +886,44 @@ export function addRejillaMetalica(
     const g = new THREE.RingGeometry(Math.max(0.2, radius - 0.18), radius + 0.14, 28);
     g.translate(x, y, z + wireH * 0.9);
     col.add(mats.aluminumCap, g);
+  }
+}
+
+// ============================================================================
+// 12. Encapsulados pequeños con patas gull-wing a dos lados (SOT-23-5, SOT-363...) y QFN
+// ============================================================================
+export function addSOT(
+  col,
+  mats,
+  { x = 0, y = 0, z = 0, face = "top", rotZ = 0, len = 2.9, wid = 1.6, h = 1.1, span = 2.8, pitch = 0.95, abajo = [-1, 0, 1], arriba = [-1, 1], legW = 0.4, dot = true } = {}
+) {
+  const put = (mat, g) => col.add(mat, placeOnFace(g, x, y, z, face, rotZ));
+  const body = cajaRedondeada(len, wid, h - 0.08, 0.1, 1);
+  body.translate(0, 0, (h - 0.08) / 2 + 0.08);
+  put(mats.icBlack, body);
+  if (dot) {
+    const d = new THREE.CircleGeometry(0.16, 12);
+    d.translate(-len / 2 + 0.38, -wid / 2 + 0.36, h + 0.012);
+    put(mats.darkPlastic, d);
+  }
+  const t = 0.13, zMid = h * 0.52, y0 = wid / 2 - 0.05, y1 = wid / 2 + 0.12, yFoot = span / 2;
+  for (const [side, row] of [[-1, abajo], [1, arriba]]) {
+    for (const i of row) {
+      const lx = i * pitch;
+      const pad = new THREE.PlaneGeometry(legW + 0.2, 0.75);
+      pad.translate(lx, side * (yFoot - 0.12), 0.022);
+      put(mats.solderSilver, pad);
+      const hombro = new THREE.BoxGeometry(legW, y1 - y0 + t, t);
+      hombro.translate(lx, side * ((y0 + y1) / 2), zMid);
+      put(mats.solderSilver, hombro);
+      const yB = yFoot - 0.36, dy = yB - y1, dz = zMid - t / 2 - 0.03;
+      const baja = new THREE.BoxGeometry(legW, Math.hypot(dy, dz) + t * 0.6, t);
+      baja.rotateX(side * Math.atan2(-dz, dy));
+      baja.translate(lx, side * ((y1 + yB) / 2), (zMid + t / 2 + 0.03) / 2);
+      put(mats.solderSilver, baja);
+      const pie = new THREE.BoxGeometry(legW, 0.42, t);
+      pie.translate(lx, side * (yFoot - 0.21), t / 2 + 0.03);
+      put(mats.solderSilver, pie);
+    }
   }
 }
