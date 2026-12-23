@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 
 import pytest
 from build123d import Box, Cylinder, Pos
@@ -30,6 +31,8 @@ def add(rt):
 def work(rt, run):
     def _work(name, **params):
         info = rt.jobs.wait(run(name, **params).id, 120)
+        if os.environ.get("CI") and info.status == "failed" and info.error["code"] == "render_failed":
+            pytest.skip("sin OpenGL en CI")
         assert info.status == "done", info.error
         return info.result
 
