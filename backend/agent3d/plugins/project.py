@@ -69,6 +69,9 @@ def save(ctx: Context, p: SaveParams) -> dict[str, Any]:
     if path.exists() and path != project.path and not p.overwrite:
         raise A3DError("file_exists", f"Ya existe «{path.name}».", status=409,
                        hint="Elige otro nombre o repite con overwrite=true.", details={"path": str(path)})
+    from .versions import autosave
+
+    autosave(ctx)
     project.save(path)
     ctx.app.publish_project(ctx.actor)
     return {"path": str(path), "bytes": path.stat().st_size}
@@ -106,7 +109,7 @@ class CheckpointParams(Params):
 
 @command("project.checkpoint", "Guardar punto de control", kind="control")
 def checkpoint(ctx: Context, p: CheckpointParams) -> dict[str, Any]:
-    """Recuerda el estado actual con un nombre para poder volver a él. Dura mientras el proyecto siga abierto."""
+    """Recuerda el estado actual con un nombre para poder volver a él. Dura mientras el proyecto siga abierto; para conservarlo usa versions.save."""
     points = ctx.app.project.checkpoints
     points.pop(p.name, None)
     points[p.name] = ctx.app.project.document

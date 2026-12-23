@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 58 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -9,7 +9,7 @@ Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N�
 ### project_checkpoint
 *Guardar punto de control* · acción sobre archivos o el historial
 
-Recuerda el estado actual con un nombre para poder volver a él. Dura mientras el proyecto siga abierto.
+Recuerda el estado actual con un nombre para poder volver a él. Dura mientras el proyecto siga abierto; para conservarlo usa versions.save.
 
 - `name`* (texto): Nombre corto, por ejemplo «antes de engrosar la base»
 
@@ -569,4 +569,71 @@ Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso dev
 - `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
 - `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
 
-`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`
+`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`  
+
+## versions
+
+### versions_compare
+*Comparar versiones* · consulta
+
+Diferencias de `base` a `against`: piezas añadidas, quitadas y cambiadas (forma, posición, material…), juntas, pasos y masa total. Las piezas se emparejan por id. Si se reimportó un STEP como proyecto nuevo, los ids cambian y todo saldrá como añadido y quitado. `mass_kg` es [base, against] y no cuenta las piezas sin material (`parts_without_mass`). Para verlo en 3D usa versions.show.
+
+- `base`* (texto): Versión de partida
+- `against` (texto; por defecto `"actual"`): Versión con la que se compara; «actual» = el proyecto como está ahora
+
+`versions_compare({"base": "v_1a2b3c4d"})`  
+`versions_compare({"base": "v_1a2b3c4d", "against": "v_5e6f7a8b"})`  
+
+### versions_delete
+*Borrar versión* · acción sobre archivos o el historial; **pide permiso antes**: Borrar una versión no se puede deshacer. ¿La borro?
+
+Borra una versión para siempre. No afecta al proyecto actual.
+
+- `version`* (texto): Id de versión, por ejemplo v_1a2b3c4d
+
+
+### versions_edit
+*Editar versión* · acción sobre archivos o el historial
+
+Cambia el nombre o la nota de una versión. Ponerle nombre a una automática hace que se conserve.
+
+- `version`* (texto): Id de versión, por ejemplo v_1a2b3c4d
+- `name` (texto)
+- `note` (texto)
+
+
+### versions_list
+*Listar versiones* · consulta
+
+Versiones guardadas, la más reciente primero. `auto` = creada sola al guardar el proyecto; de esas se conservan las 20 últimas.
+
+
+### versions_restore
+*Restaurar versión* · modifica el proyecto; se deshace con project_undo
+
+Devuelve el proyecto al contenido de una versión. Es un cambio más: project.undo lo revierte y el resto de versiones se conservan.
+
+- `version`* (texto): Id de versión, por ejemplo v_1a2b3c4d
+
+`versions_restore({"version": "v_1a2b3c4d"})`  
+
+### versions_save
+*Guardar versión* · acción sobre archivos o el historial
+
+Guarda una copia con nombre del proyecto entero. No se pierde al deshacer ni al cerrar, siempre que después se guarde el proyecto con project.save. Úsala antes de un cambio importante y al alcanzar un resultado que merezca la pena. Para una prueba rápida basta project.checkpoint.
+
+- `name`* (texto): Qué tiene de particular, por ejemplo «Base de 14 mm»
+- `note` (texto; por defecto `""`): Por qué se guarda o qué se probó
+
+`versions_save({"name": "Base de 14 mm", "note": "Antes de aligerar"})`  
+
+### versions_show
+*Comparar en 3D* · cambia la vista; no entra en el historial
+
+Superpone una versión al proyecto actual en el visor. Las piezas iguales se atenúan; lo quitado, lo añadido y lo cambiado se distingue por color. Mira el resultado con agent.look y ciérralo con version = null al terminar.
+
+- `version`* (texto): Versión que se superpone a la actual; null cierra la comparación
+- `blend` (número; de 0 a 1; por defecto `0.5`): 0 = solo la versión, 1 = solo lo actual, 0.5 = ambas
+
+`versions_show({"version": "v_1a2b3c4d"})`  
+`versions_show({"version": null})`
