@@ -1,0 +1,206 @@
+from __future__ import annotations
+
+import csv
+import json
+import os
+
+import numpy as np
+import pytest
+from build123d import Box, Cylinder, Pos
+
+from agent3d.core.models import Part, Pose
+from agent3d.core.runtime import REPO
+from agent3d.plugins.steps.bom import safe
+from agent3d.plugins.steps.trajectory import pose_at
+
+PARITY = REPO / "frontend" / "src" / "plugins" / "steps" / "parity.json"
+
+
+@pytest.fixture
+def add(rt):
+    def _add(pid, shape, pos=(0, 0, 0), name=None, material=None):
+        g = rt.project.geometry.add(shape, pid)
+
+        def edit(doc):
+            doc.geometries[g.id] = g
+            pose = Pose(position=pos)
+            doc.parts[pid] = Part(id=pid, name=name or pid, geometry=g.id, pose=pose, home=pose.model_copy(), material=material)
+
+        rt.edit("prueba", edit)
+
+    return _add
+
+
+@pytest.fixture
+def work(rt, run):
+    """Lanza un trabajo y devuelve su resultado."""
+
+    def _work(name, **params):
+        info = rt.jobs.wait(run(name, **params).id, 120)
+        assert info.status == "done", info.error
+        return info.result
+
+    return _work
+
+
+@pytest.fixture
+def plate_and_peg(add):
+    add("p_plate", Box(60, 60, 20) - Cylinder(5.1, 30), name="Placa")
+    add("p_peg", Cylinder(5, 40), name="Perno")
+
+
+def test_a_peg_through_its_hole_is_fine_and_from_the_side_is_not(rt, run, work, plate_and_peg):
+    run("steps.create", title="Placa", parts=["p_plate"], path=[{"position": [0, 0, 50]}])
+    peg = run("steps.create", title="Perno", parts=["p_peg"], path=[{"position": [0, 0, 60]}])["step"]
+    assert work("steps.verify")["ok"] == 2
+    assert [s["status"] for s in run("steps.list")["steps"]] == ["ok", "ok"]
+    run("steps.update", step=peg, path=[{"position": [60, 0, 0]}])
+    listed = run("steps.list")["steps"][1]
+    assert listed["status"] == "stale" and "editó" in listed["why"][0]
+    out = work("steps.verify")
+    hit = out["colliding"][0]["collisions"][0]
+    # A media entrada, el perno macizo ocupa la placa en todo su espesor: Ø10 × 20 mm.
+    assert (hit["part"], hit["other"]) == ("p_peg", "p_plate") and hit["volume_mm3"] == pytest.approx(np.pi * 25 * 20, rel=0.02)
+    assert hit["depth_mm"] == pytest.approx(10, abs=0.2) and abs(hit["at"][2]) < 0.1 and 5 < hit["at"][0] < 30
+    assert run("steps.list")["steps"][1]["status"] == "collides"
+
+
+def test_thin_wall_is_not_jumped_over(run, work, add):
+    add("p_wall", Pos(0, 0, 30) * Box(60, 60, 1), name="Lámina")
+    add("p_box", Box(10, 10, 10), name="Caja")
+    run("steps.create", title="1", parts=["p_wall"])
+    run("steps.create", title="2", parts=["p_box"], path=[{"position": [0, 0, 100]}])
+    assert work("steps.verify")["colliding"][0]["collisions"][0]["other"] == "p_wall"
+
+
+def test_press_fit_is_reported_but_not_a_collision(run, work, add):
+    add("p_ring", Box(40, 40, 20) - Cylinder(9.6, 30), name="Aro")
+    add("p_pin", Cylinder(10, 20), name="Pasador")
+    run("steps.create", title="1", parts=["p_ring"])
+    run("steps.create", title="2", parts=["p_pin"], action="press", path=[{"position": [0, 0, 40]}])
+    out = work("steps.verify")
+    assert out["ok"] == 2 and out["assembled_overlaps"][0]["thickness_mm"] == pytest.approx(0.4, abs=0.1)
+
+
+def test_design_changes_make_steps_stale(rt, run, work, prensa):
+    assert work("steps.verify") | {"colliding": []} == work("steps.verify") and run("steps.list")["parts_without_step"] == []
+    run("project.save", path=str(rt.home / "proyectos" / "x.a3d"))
+    run("project.open", path=str(rt.home / "proyectos" / "x.a3d"))
+    assert {s["status"] for s in run("steps.list")["steps"]} == {"ok"}  # viaja con el proyecto
+
+    def shift(doc):
+        doc.parts["p_fixed"].home = Pose(position=(0, 0, 3))
+
+    rt.edit("mover", shift)
+    steps = run("steps.list")["steps"]
+    assert steps[0]["status"] == "ok" and steps[1]["status"] == "stale" and "Mandíbula fija" in steps[1]["why"][0]
+    run("project.undo")
+    run("steps.reorder", step=steps[3]["id"], index=1)
+    assert "mismas piezas" in " ".join(run("steps.list")["steps"][1]["why"])
+
+
+def test_press_example_has_twelve_clean_steps(prensa, work):
+    out = work("steps.verify", step_mm=0.75)
+    assert out["checked"] == 12 and out["colliding"] == [] and not out["warnings"]
+
+
+@pytest.mark.parametrize("sample", ["prensa", "biela"])
+def test_proposal_covers_everything_and_verifies(rt, run, work, sample):
+    run("project.open", path=str(REPO / "examples" / sample / f"{sample}.a3d"))
+    out = work("steps.propose")
+    doc = rt.project.document
+    placed = [p for s in doc.steps for p in s.parts]
+    assert out["stuck"] == [] and sorted(placed) == sorted(doc.parts) and doc.steps[0].parts == ["p_base"]
+    assert work("steps.verify")["colliding"] == []
+    screws = [s for s in doc.steps if s.action == "screw"]
+    assert sum(len(s.parts) for s in screws) == 4 and all(len(s.parts) > 1 and s.turns for s in screws)
+    run("project.undo")
+    assert len(rt.project.document.steps) == {"prensa": 12, "biela": 7}[sample]
+
+
+def test_locked_parts_are_admitted(run, work, add):
+    add("p_shell", Box(40, 40, 40) - Box(30, 30, 30), name="Caja cerrada")
+    add("p_core", Box(20, 20, 20), name="Núcleo")
+    out = work("steps.propose")
+    assert [x["id"] for x in out["stuck"]] == ["p_core"]
+    assert work("steps.verify")["warnings"]
+
+
+def test_errors_and_editing(rt, run, plate_and_peg, fail_cmd):
+    assert fail_cmd("steps.create", title="x", parts=["p_no"])["code"] == "part_not_found"
+    assert fail_cmd("steps.create", title="x", parts=[])["code"] == "params_invalid"
+    assert fail_cmd("steps.create", title="x", parts=["p_peg"], turns=3)["code"] == "step_axis"
+    assert fail_cmd("steps.show")["code"] == "no_steps"
+    a = run("steps.create", title="a", parts=["p_plate"], tool="Mazo")["step"]
+    b = run("steps.create", title="b", parts=["p_peg"], index=0)["step"]
+    assert "ya se coloca" in run("steps.create", title="c", parts=["p_peg"])["warnings"][0]
+    assert run("steps.reorder", step=a, index=0)["order"][:2] == [a, b]
+    run("steps.update", step=a, tool=None, title="A")
+    assert (rt.project.document.steps[0].tool, rt.project.document.steps[0].title) == (None, "A")
+    assert run("steps.delete", steps=[a, b])["left"] == 1
+    assert run("steps.show")["title"] == "c" and rt.project.session.mode == "steps"
+
+
+@pytest.fixture
+def fail_cmd(rt):
+    def _fail(name, **params):
+        res = rt.bus.execute(name, params)
+        assert not res.ok, res.result
+        return res.error
+
+    return _fail
+
+
+def test_bom_groups_and_csv_is_safe(rt, run, add):
+    for i in range(3):
+        add(f"p_{i}", Box(10, 10, 10), pos=(20 * i, 0, 0), name=f"=HYPERLINK(1) ({i + 1})", material="steel")
+    add("p_x", Box(5, 5, 5), pos=(0, 50, 0), name="Tapa")
+    out = run("steps.bom", csv=True)
+    cube = next(r for r in out["items"] if r["quantity"] == 3)
+    assert cube["mass_g"] == pytest.approx(7.85) and cube["total_g"] == pytest.approx(23.55) and out["pieces"] == 4 and "warning" in out
+    with open(out["file"], encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f, delimiter=";"))
+    assert ["'=HYPERLINK(1)", "3", "7,85"] == [next(r for r in rows if r[2] == "3")[i] for i in (1, 2, 5)]
+
+
+@pytest.mark.parametrize("text", ["=1+1", "+1", "-1", "@x", "  =1", "\t=1", "\r=1", "＝1"])
+def test_formula_cells_are_neutralised(text):
+    assert safe(text).startswith("'")
+    assert safe("Tornillo M6-20") == "Tornillo M6-20"
+
+
+def test_screw_motion(rt, prensa):
+    """Primero se acerca y luego enrosca: llega a su sitio con giro cero y gira a derechas al bajar."""
+    doc = rt.project.document
+    step = next(s for s in doc.steps if s.action == "screw")
+    pid = step.parts[0]
+    home = np.array(doc.parts[pid].home.position)
+    r, p = pose_at(doc, step, pid, 1)
+    assert p == pytest.approx(home) and r == pytest.approx(np.eye(3), abs=1e-9)
+    r, p = pose_at(doc, step, pid, 0)
+    assert (p - home)[2] == pytest.approx(70)
+    r, _ = pose_at(doc, step, pid, 1 - 1e-3)  # le falta un poco de giro alrededor de -Z: se ve girado +Z
+    assert r[1, 0] > 0
+
+
+@pytest.mark.parametrize("sample", ["prensa", "biela"])
+def test_parity_with_the_interface(rt, run, sample):
+    run("project.open", path=str(REPO / "examples" / sample / f"{sample}.a3d"))
+    doc = rt.project.document
+    doc.steps[0].path = [Pose(position=(0, 0, 80)), Pose(position=(30, 0, 20), quat=(0, 0.6, 0, 0.8)), Pose()]
+    cases = []
+    for s in doc.steps:
+        for u in (0, 0.2, 0.55, 0.93, 1):
+            r, p = pose_at(doc, s, s.parts[-1], u)
+            cases.append({"step": s.id, "part": s.parts[-1], "phase": u, "position": p.tolist(), "rotation": r.ravel().tolist()})
+    if os.environ.get("AGENT3D_PARITY"):
+        used = {doc.parts[c["part"]].geometry for c in cases}
+        data = json.loads(PARITY.read_text("utf-8")) if PARITY.exists() else {}
+        keep = ("bbox_min", "bbox_max", "center_of_mass")
+        data[sample] = {"steps": [s.model_dump() for s in doc.steps], "cases": cases,
+                        "parts": {c["part"]: doc.parts[c["part"]].model_dump(include={"id", "geometry", "home"}) for c in cases},
+                        "geometries": {g: {k: getattr(doc.geometries[g], k) for k in keep} for g in used}}
+        PARITY.parent.mkdir(parents=True, exist_ok=True)
+        PARITY.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8", newline="\n")
+    for case, old in zip(cases, json.loads(PARITY.read_text("utf-8"))[sample]["cases"], strict=True):
+        assert case["position"] == pytest.approx(old["position"], abs=1e-6) and case["rotation"] == pytest.approx(old["rotation"], abs=1e-6)
