@@ -70,7 +70,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, i
         const on = o.value === value;
         return (
           <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={o.value === entry ? 0 : -1} disabled={o.disabled}
-            className="ui-seg-item" data-value={o.value} data-tip={iconOnly ? o.label : undefined}
+            className="ui-seg-item" data-value={o.value} data-tip={o.label}
             aria-label={iconOnly ? o.label : undefined} onClick={() => !on && onChange(o.value)}>
             {on && <motion.span className="ui-seg-thumb" layoutId={id} layoutDependency={value} transition={{ type: "spring", stiffness: 420, damping: 38 }} />}
             {o.icon && <o.icon size={16} aria-hidden />}
@@ -266,7 +266,9 @@ export function Tooltips() {
     const show = (e: Event) => {
       const el = (e.target as Element).closest?.<HTMLElement>("[data-tip]");
       clearTimeout(timer);
-      if (!el || (e.type === "focusin" && !el.matches(":focus-visible"))) { setTip(null); return; }
+      // Una ayuda que repite el texto que ya se lee sobra; si el texto está recogido por falta de sitio, hace falta.
+      const said = el && [...el.children].some((c) => c.textContent === el.dataset.tip && c.getBoundingClientRect().width > 2);
+      if (!el || said || (e.type === "focusin" && !el.matches(":focus-visible"))) { setTip(null); return; }
       const delay = performance.now() - warm < 400 ? 0 : 450;
       timer = window.setTimeout(() => {
         if (el.isConnected) setTip({ text: el.dataset.tip!, keys: el.dataset.tipKeys, rect: el.getBoundingClientRect() });

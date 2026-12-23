@@ -187,3 +187,17 @@ def test_servo_ignores_noise_and_lets_go(lcd):
     assert s.goal == pytest.approx(90)
     s.step(200_000, 0.005, True, joined=False)
     assert s.goal is None and s.state()["signal"] is False
+
+
+@pytest.mark.parametrize("spoil", [
+    lambda d: d["components"]["servo"].update(type="desconocido"),
+    lambda d: d["wires"]["s1"].update({"to": "servo.NADA"}),
+    lambda d: d["wires"]["s1"].update({"to": "nadie.SIG"}),
+    lambda d: d["programs"]["uno"].update(board="--otra-cosa"),
+])
+def test_a_damaged_file_is_refused_with_a_clear_error(arm, run, rt, circuit, files, spoil):
+    """Un .a3d ajeno no pasa por electronics.apply: se comprueba al leerlo, antes de darle nada al compilador."""
+    run("electronics.apply", **circuit, programs={"uno": {"files": files}})
+    spoil(rt.project.document.ext[KEY])
+    for name, params in (("electronics.get", {}), ("firmware.set_program", {"component": "uno", "files": {}})):
+        assert rt.bus.execute(name, params, actor="agent").error["code"] == "electronics_invalid"

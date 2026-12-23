@@ -68,8 +68,13 @@
 .palette li[aria-selected="true"] { background: var(--accent-soft); }
 .palette-none { padding: 18px 16px; color: var(--text-muted); }
 
-/* Con poco ancho los bancos dejan de ir centrados para que el nombre del proyecto quepa. */
-@media (max-width: 1180px) { .top { grid-template-columns: minmax(0, auto) auto minmax(max-content, 1fr); } .side[data-side="right"] .side-inner { width: 272px; } .side-inner { width: 232px; } .top .ui-seg-item > svg { display: none; } }
+/* Los nueve bancos ocupan mucho: primero pierden el icono, luego dejan de ir centrados y al final solo el elegido enseña su nombre. */
+@media (max-width: 1640px) { .top .ui-seg-item > svg { display: none; } }
+@media (max-width: 1360px) { .top { grid-template-columns: minmax(0, auto) auto minmax(max-content, 1fr); } }
+@media (max-width: 1180px) {
+  .side[data-side="right"] .side-inner { width: 272px; } .side-inner { width: 232px; }
+  .top .ui-seg-item > svg { display: block; } .top .ui-seg-item:not([aria-checked="true"]) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (max-width: 860px) {
   .side { position: absolute; z-index: 7; top: 48px; bottom: var(--bottom, 0px); box-shadow: var(--shadow-float); }
   .side[data-side="left"] { left: 0; } .side[data-side="right"] { right: 0; }

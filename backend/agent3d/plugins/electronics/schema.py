@@ -86,12 +86,15 @@ class Electronics(Model):
 
 
 def load(doc: Document) -> Electronics:
+    """Lo guardado puede venir de un archivo ajeno: pasa las mismas comprobaciones que un comando antes de usarse o compilarse."""
     raw = doc.ext.get(KEY)
     try:
-        return Electronics.model_validate(raw or {})
-    except ValueError as exc:
+        data = Electronics.model_validate(raw or {})
+        check(data, doc, set())
+        return data
+    except (ValueError, A3DError) as exc:
         raise A3DError("electronics_invalid", "La electrónica de este proyecto no se puede leer.", details=str(exc),
-                       hint="Puede ser de una versión más nueva de Agent3D.") from exc
+                       hint="Puede ser de una versión más nueva de Agent3D o estar dañada.") from exc
 
 
 def store(doc: Document, data: Electronics) -> None:

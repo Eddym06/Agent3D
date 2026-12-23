@@ -29,8 +29,10 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **La impresora sobre el archivo real:** una máquina sigue el G-code movimiento a movimiento. En doce laminados de verdad (Bambu A1 y P1S), el tiempo calculado aquí queda a un 1 % o menos del de OrcaSlicer, sin avisos falsos; tarda hasta 1,7 s. Los avisos se probaron con archivos hechos adrede para fallar. A 165 fps en Chrome, en claro y oscuro.
 - **Máquinas con modelo propio:** seis impresoras (Bambu A1, A1 mini y P1S, Creality K1 y Ender-3 V3, Prusa MK4S), un torno y una fresadora, hechos con código en `modelos/`. Vistos funcionando a unos 165 fps; las demás impresoras usan la genérica. En la K1, la MK4S y la Ender-3 V3 hay medidas exteriores y de cabezal estimadas (`ficha.json`). Las máquinas de Fabricación cambian de escala con la pieza.
 - **Perfiles con erratas:** 73 de las 1201 configuraciones de OrcaSlicer citan un ajuste por defecto que no existe y no laminaban; ahora se usa el compatible más parecido, y el resultado dice cuál.
+- **Electrónica (E-1, de Duet):** un Arduino Uno emulado corre el programa real, mueve un servo con la física y escribe en una pantalla. Revisado en el PC del dueño con el compilador de su Arduino IDE: compila en unos 14 s, va a tiempo real a 165 fps, señala el error en su línea, y soltar o unir un cable y pausar funcionan en marcha. Se añadió que un circuito dañado o ajeno se compruebe al leerlo, antes de llegar al compilador. Siguiente: E-2.
 
 ## Sin comprobar
+- La electrónica emulada contra una placa, un servo y una pantalla de verdad.
 - Los modelos de máquinas frente a las máquinas reales: solo se han comparado con medidas publicadas y perfiles.
 - La simulación contra una impresión cronometrada, y en impresoras que no sean Bambu. Las de tipo delta se dibujan como una de cama móvil, y se dice que está supuesto.
 - Abrir el archivo en la ventana de OrcaSlicer, y en Bambu Studio, PrusaSlicer, Cura y los demás, que no están en este PC: se buscan en sus carpetas conocidas.

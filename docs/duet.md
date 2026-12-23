@@ -115,6 +115,8 @@ Una rama y un pull request por entrega, en este orden. No empieces una sin cerra
 Un programa mínimo, sin interfaz: un Uno mueve un pin y se mide el ancho de pulso; lo mismo con un ESP32 y un I2C. Responde con pruebas: ¿corre igual en Windows?, ¿a qué velocidad respecto al tiempo real?, ¿se puede ir por tramos? Añade un trabajo de CI en `windows-latest`. Si el ESP32 no sale, dilo y sigue con Arduino.
 
 ### E-1. Un caso completo de principio a fin
+**Aprobada e integrada el 23-12-2026.** Al revisarla: `load` comprueba ahora también lo que viene de un archivo (`electronics_invalid`), y la barra superior hace sitio a los nueve bancos. Puedes empezar la E-2 desde `main`.
+
 Un Arduino Uno, un servo SG90 y una LCD 1602 por I2C, en `examples/electronica-servo/`. Botón Compilar, monitor serie, consola de errores con la línea señalada. El servo mueve una junta real y la LCD muestra el texto en 3D. Todo también por comandos de la IA.
 
 ### E-2. Más componentes
