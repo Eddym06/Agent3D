@@ -927,3 +927,111 @@ export function addSOT(
     }
   }
 }
+
+// Resuelve una geometría local (cara superior, z=0 en la placa) a su sitio y la añade
+const pon = (col, { x = 0, y = 0, z = 0, face = "top", rotZ = 0 }) => (mat, g) => col.add(mat, placeOnFace(g, x, y, z, face, rotZ));
+const caja = (dx, dy, dz, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(dx, dy, dz); g.translate(x, y, z); return g; };
+
+// QFN: cuerpo bajo sin patas, con contactos a ras en los cuatro lados
+export function addQFN(col, mats, { size = 4, h = 0.85, perSide = 6, pitch = 0.5, ...sitio } = {}) {
+  const put = pon(col, sitio), m = size / 2;
+  const cuerpo = cajaRedondeada(size, size, h, 0.06, 1);
+  cuerpo.translate(0, 0, h / 2 + 0.03);
+  put(mats.icBlack, cuerpo);
+  const d = new THREE.CircleGeometry(size * 0.05, 14);
+  d.translate(-m + size * 0.14, m - size * 0.14, h + 0.042);
+  put(mats.silkWhite, d);
+  for (let l = 0; l < 4; l++) for (let i = 0; i < perSide; i++) {
+    const g = caja(0.26, 0.3, 0.2, (i - (perSide - 1) / 2) * pitch, m + 0.1, 0.1);
+    g.rotateZ((l * Math.PI) / 2);
+    put(mats.solderSilver, g);
+  }
+}
+
+// Tira larga: un solo perfil de plástico con sus muescas. count grande sin gastar triángulos. Corre a lo largo de Y.
+export function addTiraPinesColumna(col, mats, { count = 20, pitch = 2.54, x = 0, yTop = 0, zBoardBack = 0, zBoardFront = 1.6, pinLen = 8.5, pinW = 0.64, housingH = 2.5, wid = 2.5, padR = 0.8, solderSegs = 10 } = {}) {
+  const c = 0.42, h = wid / 2, izq = [], der = [];
+  for (let i = 0; i < count; i++) {
+    const a = yTop + pitch / 2 - i * pitch, b = a - pitch;
+    der.push([h - c, a], [h, a - c], [h, b + c], [h - c, b]);
+    izq.push([-h + c, a], [-h, a - c], [-h, b + c], [-h + c, b]);
+  }
+  const perfil = new THREE.Shape([...der, ...izq.reverse()].reverse().map(([u, v]) => new THREE.Vector2(u, v)));
+  const plastico = new THREE.ExtrudeGeometry(perfil, { depth: housingH, bevelEnabled: false });
+  plastico.translate(x, 0, zBoardBack - housingH);
+  col.add(mats.darkPlastic, plastico);
+  const punta = 0.42, zPunta = zBoardBack - pinLen, zAlto = zBoardFront + 0.85;
+  for (let i = 0; i < count; i++) {
+    const y = yTop - i * pitch;
+    col.add(mats.solderSilver, caja(pinW, pinW, zAlto - zPunta - punta, x, y, (zAlto + zPunta + punta) / 2));
+    const tip = buildPinTipBox(pinW, punta, 1);
+    tip.rotateX(-Math.PI / 2);
+    tip.translate(x, y, zPunta + punta / 2);
+    col.add(mats.solderSilver, tip);
+    addSoldadura(col, mats.solderSilver, { x, y, z: zBoardFront, rBase: padR, rTop: 0.42, height: 0.6, face: "top", segs: solderSegs });
+  }
+}
+
+// Micro-USB hembra de superficie. Boca hacia -Y en y=0; la parte estrecha mira a la placa.
+export function addMicroUSB(col, mats, { w = 7.5, d = 5.0, h = 2.5, ...sitio } = {}) {
+  const put = pon(col, sitio);
+  const perfil = (m, labio = 0) => {
+    const a = w / 2 - m + labio, b = w / 2 - 1.05 - m * 0.6 + labio, z0 = 0.06 + m - labio, z1 = 0.06 + h - m + labio, zc = 0.06 + 1.05;
+    return [[-b, z0], [b, z0], [a, zc], [a, z1], [-a, z1], [-a, zc]].map(([u, v]) => new THREE.Vector2(u, v));
+  };
+  const tubo = (fuera, dentro, prof) => {
+    const s = new THREE.Shape(fuera);
+    s.holes.push(new THREE.Path([...dentro].reverse()));
+    const g = new THREE.ExtrudeGeometry(s, { depth: prof, bevelEnabled: false });
+    g.rotateX(Math.PI / 2);
+    return g;
+  };
+  const vaso = tubo(perfil(0), perfil(0.25), d - 0.25); vaso.translate(0, d, 0); put(mats.aluminumCap, vaso);
+  const labio = tubo(perfil(0, 0.22), perfil(0.2), 0.3); labio.translate(0, 0.3, 0); put(mats.aluminumCap, labio);
+  put(mats.aluminumCap, caja(w - 0.5, 0.2, h - 1.15, 0, d - 0.1, 0.06 + 1.05 + (h - 1.15) / 2 - 0.1));
+  put(mats.darkPlastic, caja(w - 0.6, 0.3, h - 0.9, 0, d - 0.9, 0.06 + h / 2 + 0.1)); // fondo
+  put(mats.darkPlastic, caja(4.0, d - 1.4, 0.65, 0, d / 2 + 0.3, 0.06 + h * 0.62)); // lengüeta
+  for (let i = -2; i <= 2; i++) {
+    put(mats.solderSilver, caja(0.38, d - 1.6, 0.06, i * 0.65, d / 2 + 0.2, 0.06 + h * 0.62 - 0.35));
+    put(mats.solderSilver, caja(0.4, 0.9, 0.14, i * 0.65, d + 0.35, 0.09));
+  }
+  for (const s of [-1, 1]) for (const y of [d * 0.32, d * 0.8]) put(mats.solderSilver, caja(1.0, 1.3, 0.35, s * (w / 2 - 0.05), y, 0.16));
+}
+
+// Pulsador de superficie: caja de chapa con el botón aparte, para que se mueva (col y colBoton distintos)
+export function addPulsadorSMD(col, mats, { w = 3.6, d = 3.0, h = 1.6, r = 0.85, colBoton = col, zBoton = 0.75, ...sitio } = {}) {
+  const put = pon(col, sitio);
+  const base = cajaRedondeada(w, d, h * 0.5, 0.15, 1); base.translate(0, 0, h * 0.25 + 0.04); put(mats.darkPlastic, base);
+  const s = rectRedondeado(w - 0.1, d - 0.1, 0.25), hueco = new THREE.Path();
+  hueco.absarc(0, 0, r + 0.14, 0, Math.PI * 2, true); s.holes.push(hueco);
+  const chapa = new THREE.ExtrudeGeometry(s, { depth: h * 0.5, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelOffset: -0.06, bevelSegments: 1, curveSegments: 18 });
+  chapa.translate(0, 0, h * 0.5 - 0.02); put(mats.aluminumCap, chapa);
+  for (const lx of [-1, 1]) put(mats.solderSilver, caja(0.7, 0.9, 0.2, lx * (w / 2 + 0.2), 0, 0.12));
+  const boton = revolucionZ([[r, h * 0.5 + 0.35], [r, h + zBoton - 0.14], [r - 0.14, h + zBoton], [0.01, h + zBoton]], 24);
+  pon(colBoton, sitio)(mats.darkPlastic, boton);
+}
+
+// LED de color de 5 x 5 mm con cuatro contactos y su ventana redonda
+export function addLed5050(col, mats, { matLuz, size = 5, h = 1.55, ...sitio } = {}) {
+  const put = pon(col, sitio), s = rectRedondeado(size, size, 0.25), hueco = new THREE.Path();
+  hueco.absarc(0, 0, size * 0.36, 0, Math.PI * 2, true); s.holes.push(hueco);
+  const marco = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 24 });
+  marco.translate(0, 0, 0.05); put(mats.silkWhite, marco);
+  const lente = new THREE.CircleGeometry(size * 0.365, 32); lente.translate(0, 0, h - 0.18); put(matLuz, lente);
+  for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    put(mats.solderSilver, caja(0.9, 1.0, 0.5, u * (size / 2 - 0.1), v * size * 0.32, 0.27));
+    const dado = new THREE.PlaneGeometry(0.42, 0.42); dado.translate(u * 0.5, v * 0.45, h - 0.16); put(mats.solderSilver, dado);
+  }
+}
+
+// SOT-223: regulador con aleta. Aleta hacia +Y
+export function addSOT223(col, mats, { h = 1.6, ...sitio } = {}) {
+  const put = pon(col, sitio);
+  const cuerpo = cajaRedondeada(6.5, 3.5, h, 0.15, 1); cuerpo.translate(0, 0, h / 2 + 0.08); put(mats.icBlack, cuerpo);
+  for (const [lx, w, s] of [[-2.3, 0.7, -1], [0, 0.7, -1], [2.3, 0.7, -1], [0, 3.0, 1]]) {
+    put(mats.solderSilver, caja(w, 0.55, 0.25, lx, s * 1.95, 0.75));
+    put(mats.solderSilver, caja(w, 0.25, 0.75, lx, s * 2.35, 0.45));
+    put(mats.solderSilver, caja(w, 1.1, 0.22, lx, s * 2.95, 0.16));
+    const pad = new THREE.PlaneGeometry(w + 0.35, 1.6); pad.translate(lx, s * 3.0, 0.022); put(mats.solderSilver, pad);
+  }
+}
