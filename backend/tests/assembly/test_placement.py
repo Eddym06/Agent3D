@@ -201,3 +201,52 @@ def test_choques_de_la_prensa(prensa, run):
     r = collide(prensa, run)
     print([(x["a_name"], x["b_name"], x["kind"], x["depth"], x["volume"]) for x in r["pairs"] if x["kind"] != "contact"])
     assert r["checked_parts"] == 14
+
+
+# --- Profundidad de choque con penetración conocida ---
+
+
+def drilled():
+    """Bloque de 80×60×20 con cuatro agujeros pasantes; su cara superior está en z = 10."""
+    body = Box(80, 60, 20)
+    for x in (-25, 25):
+        for y in (-15, 15):
+            body -= Pos(x, y, 0) * Cylinder(5, 30)
+    return body
+
+
+def grid():
+    body = Box(60, 60, 20)
+    for x in range(-27, 28, 6):
+        body -= Pos(x, 0, 0) * Box(3, 50, 30)
+    return body
+
+
+RAIL = Box(80, 60, 20) + Pos(0, 0, 13) * Box(80, 14, 6)
+SLIDER = Box(40, 50, 20) - Pos(0, 0, -7) * Box(40, 14.4, 6.2)
+TILT = tuple(Rotation.from_euler("xyz", (20, 30, 0), degrees=True).as_quat().tolist())
+
+
+@pytest.mark.parametrize(("a", "b", "expected", "error"), [
+    (drilled(), (Box(60, 40, 20), Pose(position=(0, 0, 12.5))), 7.5, 0.02),
+    (drilled(), (Box(60, 40, 20), Pose(position=(0, 0, 19.8))), 0.2, 0.005),
+    (RAIL, (SLIDER, Pose(position=(0, 0, 18.5))), 1.5, 0.01),
+    (grid(), (Box(60, 60, 20), Pose(position=(0, 0, 12.5))), 7.5, 0.02),
+    ((Box(20, 20, 20), Pose(quat=TILT)), (Pos(0, 0, 18) * Box(12, 12, 20), Pose(quat=TILT)), 2.0, 0.01),
+    (Cylinder(10.1, 30), Cylinder(20, 20) - Cylinder(10, 20), 0.1, 0.02),
+    ((Cylinder(10, 30), Pose(position=(0.4, 0, 0))), Cylinder(20, 20) - Cylinder(10, 20), 0.4, 0.03),
+    (Box(30, 30, 30), Box(4, 6, 8), 4.0, 0.01),
+    ((Pos(0, 0, 9) * Cylinder(3, 60), Pose()), Box(40, 40, 40), 6.0, 0.1),
+], ids=["agujeros", "agujeros-poco", "riel", "rejilla", "girados", "eje-en-anillo", "eje-desplazado", "dentro", "atravesado"])
+def test_profundidad_conocida(scene, run, a, b, expected, error):
+    pair = collide(scene(a=a, b=b), run)["pairs"][0]
+    assert pair["kind"] == "overlap" and pair["depth"] == pytest.approx(expected, abs=error)
+
+
+def test_mandibula_hundida_en_la_base(prensa, run):
+    """Lo que hay que subirla para sacarla es justo lo que se bajó, aunque tenga agujeros y guía."""
+    jaw = next(p.id for p in prensa.project.document.parts.values() if p.name == "Mandíbula móvil")
+    base = next(p.id for p in prensa.project.document.parts.values() if p.name == "Base")
+    run("parts.move", parts=[jaw], translate=(0, 0, -7.5))
+    pair = collide(prensa, run, parts=[jaw], against=[base])["pairs"][0]
+    assert pair["kind"] == "overlap" and pair["depth"] == pytest.approx(7.5, abs=0.02)

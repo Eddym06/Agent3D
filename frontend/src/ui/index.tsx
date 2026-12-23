@@ -90,14 +90,14 @@ export function Field({ label, children, hint }: { label: string; children: (id:
   );
 }
 
-/** Campo numérico con unidad. Acepta coma decimal; confirma con Intro o al salir; Escape revierte. */
+/** Campo numérico con unidad. Acepta coma decimal; confirma con Intro o al salir; Escape revierte. Con `null` se ve vacío: aún no se sabe. */
 export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits = 2, ...rest }: {
-  value: number; onCommit: (v: number) => void; unit?: string; min?: number; max?: number; step?: number; digits?: number;
+  value: number | null; onCommit: (v: number) => void; unit?: string; min?: number; max?: number; step?: number; digits?: number;
   id?: string; disabled?: boolean; "aria-label"?: string;
 }) {
-  const show = (v: number) => num(v, digits, false);
+  const show = (v: number | null) => (v === null ? "" : num(v, digits, false));
   const [text, setText] = useState<string | null>(null);
-  const parsed = text === null ? value : Number(text.replace(",", "."));
+  const parsed = text === null ? value ?? NaN : Number(text.replace(",", "."));
   const bad = !Number.isFinite(parsed) || text?.trim() === "" || (min !== undefined && parsed < min) || (max !== undefined && parsed > max);
   const commit = () => {
     if (text === null) return;
@@ -106,12 +106,12 @@ export function NumberInput({ value, onCommit, unit, min, max, step = 1, digits 
   };
   const nudge = (dir: number, e: React.KeyboardEvent) => {
     e.preventDefault();
-    const next = (bad ? value : parsed) + dir * step * (e.shiftKey ? 10 : 1);
+    const next = (bad ? value ?? min ?? 0 : parsed) + dir * step * (e.shiftKey ? 10 : 1);
     setText(show(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, next))));
   };
   return (
     <span className="ui-number">
-      <input className="ui-input" inputMode="decimal" style={unit ? { paddingRight: `calc(${unit.length}ch + 16px)` } : undefined} value={text ?? show(value)} aria-invalid={text !== null && bad}
+      <input className="ui-input" inputMode="decimal" style={unit ? { paddingRight: `calc(${unit.length}ch + 16px)` } : undefined} value={text ?? show(value)} placeholder={value === null ? "?" : undefined} aria-invalid={text !== null && bad}
         onChange={(e) => setText(e.target.value)} onBlur={commit} onFocus={(e) => e.target.select()}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
@@ -152,8 +152,9 @@ export function Switch({ checked, onChange, id, label, disabled }: { checked: bo
   );
 }
 
-export function Section({ title, actions, children, id }: { title: string; actions?: ReactNode; children: ReactNode; id: string }) {
-  const closed = useStore((s) => s.ui.closedSections.includes(id));
+export function Section({ title, actions, children, id, folded = false }: { title: string; actions?: ReactNode; children: ReactNode; id: string; folded?: boolean }) {
+  // closedSections guarda las que la persona cambió respecto a su estado inicial.
+  const closed = useStore((s) => s.ui.closedSections.includes(id) !== folded);
   const toggle = useStore((s) => s.toggleSection);
   return (
     <section className="ui-section" aria-label={title}>

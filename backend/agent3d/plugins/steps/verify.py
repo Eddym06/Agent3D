@@ -1,0 +1,112 @@
+"""steps.verify: recorre cada trayectoria con la geometría real y dice qué choca, dónde y cuánto."""
+
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+import numpy as np
+from pydantic import Field
+
+from ...core.bus import Context, Params, command
+from ...core.errors import A3DError
+from ...core.models import Document, Step
+from ..motion.shapes import solid
+from .clash import Clash, Scene
+from .edit import get_step
+from .status import KEY, before, load, record
+from .trajectory import length, pose_at, windows
+
+TOLERANCE = 0.3
+MAX_SAMPLES = 240
+
+
+def samples(doc: Document, step: Step, step_mm: float) -> np.ndarray:
+    n = max(2, math.ceil(length(step) / step_mm))
+    if step.turns:
+        n = max(n, math.ceil(step.turns * 12 / 0.6))
+    # El final (fase 1) no se mira aquí: lo que se solapa ya montado se informa aparte.
+    return np.linspace(0, 1, min(n, MAX_SAMPLES) + 1)[:-1]
+
+
+def sweep(scene: Scene, step: Step, pid: str, placed: list[str], step_mm: float, check: Any) -> list[dict[str, Any]]:
+    """Peor choque de una pieza contra cada una de las ya colocadas."""
+    doc = scene.doc
+    worst: dict[str, tuple[Clash, float]] = {}
+    first: dict[str, float] = {}
+    for u in samples(doc, step, step_mm):
+        check()
+        r, p = pose_at(doc, step, pid, float(u))
+        for other in placed:
+            c = scene.clash(pid, r, p, other)
+            if c is None:
+                continue
+            first.setdefault(other, float(u))
+            if other not in worst or c.volume > worst[other][0].volume:
+                worst[other] = c, float(u)
+    end = pose_at(doc, step, pid, 1.0)[1]
+    out = []
+    for other, (c, u) in worst.items():
+        left = float(np.linalg.norm(pose_at(doc, step, pid, u)[1] - end))
+        out.append({"part": pid, "part_name": doc.parts[pid].name, "other": other, "other_name": doc.parts[other].name,
+                    "depth_mm": round(c.depth, 2), "volume_mm3": round(c.volume, 1), "at": [round(float(v), 1) for v in c.at],
+                    "phase": round(u, 3), "first_phase": round(first[other], 3), "distance_to_go_mm": round(left, 1)})
+    return sorted(out, key=lambda x: -x["volume_mm3"])
+
+
+class VerifyParams(Params):
+    steps: list[str] | None = Field(None, description="Pasos que comprobar; si falta, todos")
+    tolerance_mm: float = Field(TOLERANCE, ge=0, le=5, description="Solape medio que se admite como ajuste u holgura de la malla")
+    step_mm: float = Field(1.5, ge=0.2, le=20, description="Avance entre comprobaciones; lo más fino que eso puede escaparse")
+
+
+@command("steps.verify", "Comprobar pasos", kind="control", job=True, examples=[{}, {"steps": ["s_1a2b3c4d"], "step_mm": 0.5}])
+def verify(ctx: Context, p: VerifyParams) -> dict[str, Any]:
+    """Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cuáles chocan, dónde (`at`, mm en el mundo),
+    cuánto (`depth_mm`, `volume_mm3`) y a qué distancia del final. El solape que las piezas ya tienen montadas (roscas sin
+    dibujar, ajustes a presión) se descuenta y se lista en `assembled_overlaps`. Límites: mira posiciones cada `step_mm`, usa
+    mallas con error de décimas y no comprueba si caben la mano o la herramienta. No modifica los pasos."""
+    doc, job, project = ctx.doc, ctx.job, ctx.app.project
+    if not doc.steps:
+        raise A3DError("no_steps", "Todavía no hay pasos que comprobar.", hint="Créalos con steps.propose o steps.create.")
+    todo = [get_step(doc, s) for s in p.steps] if p.steps else list(doc.steps)
+    scene = Scene(doc, ctx.geometry, p.tolerance_mm)
+    results: dict[str, dict[str, Any]] = {}
+    fits: dict[tuple[str, str], dict[str, Any]] = {}
+    total = sum(len(s.parts) for s in todo)
+    done = 0
+    for s in todo:
+        placed = before(doc, s)
+        clashes: list[dict[str, Any]] = []
+        turn = len({w[1] for w in windows(s)}) > 1
+        for i, pid in enumerate(s.parts):
+            job.progress(done / total, s.title)
+            against = placed + (s.parts[:i] if turn else [])
+            clashes += sweep(scene, s, pid, against, p.step_mm, job.check)
+            for other in against:
+                if (t := scene.rest(pid, other)) > p.tolerance_mm:
+                    fits[pid, other] = {"a": pid, "b": other, "names": [doc.parts[pid].name, doc.parts[other].name], "thickness_mm": round(t, 2)}
+            done += 1
+        results[s.id] = record(doc, s, clashes)
+    with ctx.app.bus.lock:
+        if ctx.app.project is not project:
+            raise A3DError("project_changed", "Se abrió otro proyecto mientras se comprobaba.", hint="Vuelve a comprobar.")
+        ids = {s.id for s in project.document.steps}
+        merged = {k: v for k, v in {**load(project), **results}.items() if k in ids}
+        project.results[KEY] = json.dumps({"tolerance_mm": p.tolerance_mm, "steps": merged}, ensure_ascii=False).encode()
+        project.touch()
+    ctx.app.publish_project(ctx.actor)
+    ctx.emit("steps.verified", {"steps": list(results)})
+    used = {x for s in doc.steps for x in s.parts}
+    opened = sorted({doc.parts[x].name for s in todo for x in [*s.parts, *before(doc, s)] if solid(ctx.geometry, doc.parts[x].geometry).manifold is None})
+    warnings = []
+    if opened:
+        warnings.append("Sin volumen cerrado, así que sus choques no se pudieron medir: " + ", ".join(f"«{n}»" for n in opened[:8]) + ".")
+    if empty := [s.title for s in todo if length(s) == 0]:
+        warnings.append("Sin trayectoria; solo se sabe que aparecen en su sitio: " + ", ".join(f"«{n}»" for n in empty[:8]) + ".")
+    bad = [{"step": s.id, "index": doc.steps.index(s), "title": s.title, "collisions": results[s.id]["collisions"][:6]}
+           for s in todo if results[s.id]["collisions"]]
+    return {"checked": len(todo), "ok": len(todo) - len(bad), "colliding": bad, "assembled_overlaps": list(fits.values())[:20],
+            "parts_without_step": [{"id": x.id, "name": x.name} for x in doc.parts.values() if x.id not in used][:40],
+            "tolerance_mm": p.tolerance_mm, "step_mm": p.step_mm, "warnings": warnings}

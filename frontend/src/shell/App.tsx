@@ -84,7 +84,7 @@ function Side({ side }: { side: "left" | "right" }) {
     <aside className="side" data-side={side} aria-label={t(side === "left" ? "shell.left" : "shell.right")} hidden={!open}>
       <div className="side-inner">
         {panels.map((p) => (
-          <Section key={p.id} id={p.id} title={p.title} actions={p.actions && <p.actions />}>
+          <Section key={p.id} id={p.id} title={p.title} folded={p.folded} actions={p.actions && <p.actions />}>
             <Guard name={p.id}><p.component /></Guard>
           </Section>
         ))}

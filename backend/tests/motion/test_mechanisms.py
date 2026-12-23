@@ -1,0 +1,78 @@
+"""Los ejemplos reales: la prensa no explota y la biela-manivela cierra su lazo."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from agent3d.core.runtime import REPO
+from agent3d.plugins.motion.simulate import decode
+
+ROD, CRANK = 110.0, 30.0
+BIELA = REPO / "examples" / "biela" / "biela.a3d"
+
+
+def stroke(degrees):
+    a = np.radians(degrees)
+    return CRANK * np.sin(a) + np.sqrt(ROD**2 - (CRANK * np.cos(a)) ** 2) - math.sqrt(ROD**2 - CRANK**2)
+
+
+@pytest.fixture
+def biela(rt, run):
+    run("project.open", path=str(BIELA))
+    return rt
+
+
+def test_slider_crank_follows_its_equation(biela, run):
+    for angle in (45, 90, 200, 360, -90):
+        out = run("joints.set_value", joint="j_crank", value=angle)
+        assert out["other_joints"]["j_piston"] == pytest.approx(stroke(angle), abs=1e-3)
+
+
+def test_slider_crank_dead_point_is_refused_and_nothing_moves(biela, run, fail):
+    before = biela.project.document.parts["p_piston"].pose
+    assert fail("joints.set_value", joint="j_piston", value=60)["code"] == "joint_unreachable"
+    assert biela.project.document.parts["p_piston"].pose == before
+
+
+def test_slider_crank_simulation_turns_and_keeps_its_loop_closed(biela, sim):
+    s = sim(duration=1.6)
+    run_ = decode(biela.project.results[f"motion/{s['run']}"])
+    at = {(c["joint"], c["key"]): i for i, c in enumerate(run_.head["channels"])}
+    q, x = (run_.series[:, at[j, "value"]].astype(float) for j in ("j_crank", "j_piston"))
+    error = float(np.abs(x - stroke(q)).max())
+    print(f"\nBiela: gira {q[-1]:.1f}°, error máximo del pistón {error:.5f} mm")
+    assert s["stable"] and q[-1] > 450 and error < 0.02
+    assert not any("abrirse" in w or "atraviesan" in w for w in s["warnings"])
+    assert s["contacts_total"] == 0  # la biela pasa por dentro del cilindro sin tocarlo
+
+
+def test_vise_rests_and_closes(prensa, run, sim):
+    joints = {j["name"]: j for j in run("joints.list")["joints"]}
+    jaw = joints["Avance de la mandíbula"]
+    rest = sim(duration=1)
+    assert rest["stable"] and rest["parts_moved"] == 0
+    weight = rest["total_mass_kg"] * 9.81
+    assert rest["contacts"][0]["mean_force_N"] == pytest.approx(weight, rel=0.01)
+    s = sim(duration=1.5, anchors=[jaw["parent"]], motors=False,
+            targets=[{"joint": jaw["id"], "kind": "position", "value": 20, "max_force": 300}])
+    end = next(j for j in s["joints"] if j["id"] == jaw["id"])
+    assert s["stable"] and end["end"] == pytest.approx(20, abs=0.2)
+
+
+def test_vise_handle_hits_the_base_when_it_lies_across(prensa, run, sim):
+    """Hallazgo real del ejemplo: al cerrar 20 mm con la palanca girada, el pomo da en la base."""
+    joints = {j["name"]: j for j in run("joints.list")["joints"]}
+    jaw, screw = joints["Avance de la mandíbula"], joints["Giro del husillo"]
+    s = sim(duration=2.5, anchors=[jaw["parent"]], targets=[
+        {"joint": jaw["id"], "kind": "position", "points": [{"t": 0, "value": 0}, {"t": 2, "value": -32}], "max_force": 500},
+        {"joint": screw["id"], "kind": "velocity", "value": 360}])
+    assert s["stable"] and any("esfuerzo máximo" in w for w in s["warnings"])
+    assert any("Pomo" in " ".join(c["names"]) and "Base" in c["names"] for c in s["contacts"])
+
+
+def test_two_simulations_are_identical(biela, sim):
+    a, b = (decode(biela.project.results[f"motion/{sim(duration=0.3)['run']}"]).poses for _ in range(2))
+    assert np.array_equal(a, b)

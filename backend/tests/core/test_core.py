@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import zipfile
 
@@ -142,7 +143,8 @@ def test_process_dies_on_cancel(rt, tmp_path):
 
 
 def test_paths_are_confined(rt):
-    for bad in ("../../x.a3d", "C:/Windows/x.a3d", "/etc/x.a3d"):
+    # Fuera de Windows, «C:/…» es un nombre relativo: cae dentro de la carpeta de proyectos y no hay nada que prohibir.
+    for bad in ("../../x.a3d", "/etc/x.a3d", *(["C:/Windows/x.a3d"] if os.name == "nt" else [])):
         assert rt.bus.execute("project.open", {"path": bad}).error["code"] == "path_forbidden"
     assert rt.bus.execute("project.open", {"path": "x.exe"}).error["code"] == "file_type"
 

@@ -11,7 +11,9 @@ from .plugins.agent.tools import agent_specs, describe, tool_schema
 AREAS = {
     "project": "Proyecto e historial", "import": "Importar", "parts": "Piezas", "groups": "Grupos", "view": "Vista del usuario",
     "agent": "Ver la escena", "annotations": "Notas", "joints": "Juntas", "motion": "Simular movimiento", "steps": "Pasos de armado",
-    "materials": "Materiales", "fea": "Resistencia", "print": "Impresión 3D", "hands": "Manos", "jobs": "Trabajos en segundo plano",
+    "hands": "Manos", "guide": "Guía de construcción", "cables": "Cableado físico", "scenes": "Escenas de uso", "measure": "Medir",
+    "materials": "Materiales", "fea": "Resistencia", "verify": "Verificación geométrica", "safety": "Revisión de riesgos",
+    "fits": "Ajustes y probetas", "print": "Impresión 3D", "versions": "Versiones", "panels": "Paneles", "jobs": "Trabajos en segundo plano",
 }
 _KIND = {"query": "consulta", "edit": "modifica el proyecto; se deshace con project_undo", "session": "cambia la vista; no entra en el historial",
          "control": "acción sobre archivos o el historial"}
@@ -61,7 +63,7 @@ def render() -> str:
     specs = agent_specs()
     out = ["# Herramientas", "", f"Generado con `agent3d skill`; no lo edites a mano. {len(specs)} herramientas.", "",
            "Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.", ""]
-    seen = sorted({s.name.split(".")[0] for s in specs}, key=lambda a: list(AREAS).index(a) if a in AREAS else 99)
+    seen = sorted({s.name.split(".")[0] for s in specs}, key=lambda a: (list(AREAS).index(a) if a in AREAS else 99, a))
     for area in seen:
         out += [f"## {AREAS.get(area, area)}", ""]
         for spec in (s for s in specs if s.name.startswith(area + ".")):

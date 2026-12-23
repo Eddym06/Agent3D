@@ -18,6 +18,8 @@ export interface Panel {
   /** Bancos donde aparece. Sin definir: en todos. */
   modes?: string[];
   when?: (s: Store) => boolean;
+  /** Empieza plegado. La persona puede abrirlo y se recuerda. */
+  folded?: boolean;
   /** Controles a la derecha del título. */
   actions?: ComponentType;
 }
@@ -33,8 +35,15 @@ export interface Action {
   run: () => void;
   when?: (s: Store) => boolean;
 }
+/** Archivos que un plugin sabe abrir al soltarlos o elegirlos, además de .a3d, STEP y JSON. */
+export interface FileHandler {
+  /** En minúsculas y con punto: [".stl", ".3mf"]. */
+  extensions: string[];
+  open: (files: File[]) => Promise<unknown> | void;
+}
 export interface Plugin {
   id: string;
+  files?: () => FileHandler[];
   messages?: Partial<Record<Locale, Messages>>;
   /** Funciones y no listas, para que los textos se lean con el idioma ya elegido. */
   modes?: () => Mode[];
@@ -49,8 +58,8 @@ export interface Plugin {
 
 export const definePlugin = (p: Plugin) => p;
 
-export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; viewport?: ComponentType }
-export const registry: Registry = { modes: [], panels: [], tools: [], actions: [] };
+export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; files: FileHandler[]; viewport?: ComponentType }
+export const registry: Registry = { modes: [], panels: [], tools: [], actions: [], files: [] };
 
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
 
@@ -62,6 +71,7 @@ export function loadPlugins(plugins: Plugin[]) {
       registry.panels.push(...(p.panels?.() ?? []));
       registry.tools.push(...(p.tools?.() ?? []));
       registry.actions.push(...(p.actions?.() ?? []));
+      registry.files.push(...(p.files?.() ?? []));
       if (p.viewport) registry.viewport = p.viewport;
       if (p.onEvent) onEvent(p.onEvent);
       if (p.onScene) withScene(p.onScene);
