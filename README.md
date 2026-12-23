@@ -14,7 +14,7 @@ No diseña piezas. Recibe lo que hace tu CAD (STEP, y si hay, un JSON con materi
 | **Armar** | Pasos de montaje con manos animadas, lista de materiales y guía de construcción para imprimir |
 | **Resistencia** | Tensiones y deformación de una pieza. Malla con Gmsh; resuelve Agent3D en memoria, o CalculiX si no es lineal |
 | **Revisar** | Riesgos para las personas, piezas que se cruzan, huecos y paredes finas |
-| **Producir** | Preparar los archivos para la máquina. Hoy, impresión 3D: buscar la mejor impresión entre varias laminadas de verdad, ajustar holguras con probetas y abrir el resultado en tu programa |
+| **Producir** | Preparar los archivos para la máquina. Hoy, impresión 3D: buscar la mejor impresión entre varias laminadas de verdad, ver una impresora siguiendo el archivo real con avisos de choques, ajustar holguras con probetas y abrir el resultado en tu programa |
 
 > Los cálculos y las revisiones son estimaciones: sirven para comparar y decidir qué probar. Agent3D no certifica que nada sea seguro y no envía nada a ninguna máquina.
 

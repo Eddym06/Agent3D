@@ -1,12 +1,16 @@
-import { Pause, Play, Stack, X } from "@phosphor-icons/react";
+import { Pause, Play, Printer, Stack, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { num, t } from "../../core/i18n";
 import { IconButton, Segmented, Slider } from "../../ui";
-import { closePath, openSlice, usePrint } from "./state";
+import { SimBar } from "./Machine";
+import { simulate, useSim } from "./sim";
+import { closePath, openSlice, quiet, usePrint } from "./state";
 import { COLORS } from "./toolpath";
 import "./print.css";
 
-export function LayerBar() {
+export const LayerBar = () => (useSim((s) => s.motion !== null) ? <SimBar /> : <Layers />);
+
+function Layers() {
   const { path, layer, only, slice, plate } = usePrint();
   const [playing, setPlaying] = useState(false);
   const count = path?.layers.length ?? 0;
@@ -35,6 +39,7 @@ export function LayerBar() {
         onChange={(v) => { setPlaying(false); usePrint.setState({ layer: v }); }}
         format={(v) => `${t("print.layer", { i: v + 1, n: count })} · ${num(path.layers[v]?.[0] ?? 0)} mm`} />
       <IconButton icon={Stack} label={t("print.only")} pressed={only} onClick={() => usePrint.setState({ only: !only })} />
+      <IconButton icon={Printer} label={t("print.sim")} onClick={() => void quiet(simulate())} />
       <ul className="print-legend">
         {Object.entries(slice.plates[plate]!.share).filter(([, v]) => v >= 0.005).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
           <li key={k}><i style={{ background: COLORS[k] }} />{t(`print.t.${k}`)} <span>{num(v * 100, 0)} %</span></li>

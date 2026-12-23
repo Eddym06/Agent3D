@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import time
+import zipfile
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
@@ -15,7 +16,7 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
 from ...core.models import Part
-from . import explore, orca, programs, slicing
+from . import explore, motion, orca, programs, slicing
 from .check import WARP, Solid, best_orientations, check, quat_down, rotation
 from .slicing import FIELDS, Recipe
 
@@ -362,6 +363,84 @@ def choose(ctx: Context, p: ChooseParams) -> dict[str, Any]:
     return {"option": item["id"], "title": item["title"], "recipe": item["recipe"], "file": item["slice"]["file"], "warnings": item["warnings"]}
 
 
+# --- La impresora siguiendo el archivo --------------------------------------------------------------
+
+
+def _which(ctx: Context, key: str | None) -> tuple[str, Any]:
+    key = key or _settings(ctx).get("option")
+    source = slicing.exported(ctx.app.home, key) if key else None
+    if not key or source is None:
+        raise A3DError("slice_missing", "No hay ningún laminado que simular." if not key else "Ese laminado ya no está en el disco.", status=404,
+                       hint="Usa print.explore o print.slice y pasa su `id`.")
+    return key, source
+
+
+def _simulated(ctx: Context, key: str, plate: int) -> tuple[dict[str, Any], motion.Motion]:
+    """Del disco si ya se hizo; si no, se calcula ahora."""
+    name = key if plate == 1 else f"{key}_{plate}"
+    home = slicing.folder(ctx.app.home)
+    report, moves = home / f"{name}.sim.json", home / f"{name}.a3dm"
+    try:
+        return json.loads(report.read_text("utf-8")), motion.Motion.decode(moves.read_bytes())
+    except (OSError, ValueError):
+        pass
+    source = _which(ctx, key)[1]
+    try:
+        with zipfile.ZipFile(source) as z:
+            text = z.read(f"Metadata/plate_{plate}.gcode").decode("utf-8", "replace")
+    except KeyError:
+        raise A3DError("plate_missing", f"Ese laminado no tiene placa {plate}.", status=404) from None
+    try:
+        machine, moving, found = motion.follow(text, ctx.job.progress if ctx.spec.job else lambda _f, _m: None)
+    except ValueError as exc:
+        raise A3DError("motion_unreadable", "No se pudo leer el recorrido de ese archivo.", details=str(exc)) from exc
+    out = {"slice": key, "plate": plate, "motion": name, **found, "machine": machine.about(),
+           "note": "Sigue el archivo real con una máquina genérica, con las medidas del perfil. El tiempo empieza en la primera capa: no cuenta calentar ni nivelar. "
+                   "No mira temperatura, adherencia ni vibraciones, así que no asegura que la impresión salga bien."}
+    moves.write_bytes(moving.encode())
+    report.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+    return out, moving
+
+
+class SimulateParams(Params):
+    slice: str | None = Field(None, description="`id` de un laminado o de una opción; vacío = la opción aplicada con print.choose")
+    plate: int = Field(1, ge=1, le=100, description="Número de placa")
+
+
+@command("print.simulate", "Simular la impresora", kind="query", job=True, examples=[{}, {"slice": "9f8e7d6c5b", "plate": 2}])
+def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
+    """Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, zonas reservadas, la boquilla, el cabezal o la barra contra
+    lo ya impreso, trozos que empiezan en el aire y más caudal del que admite el filamento. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo,
+    punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo.
+    `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla;
+    muévela con print.machine. No envía nada a la impresora."""
+    key, _ = _which(ctx, p.slice)
+    out, _ = _simulated(ctx, key, p.plate)
+    ctx.emit("print.simulated", {"simulation": out, "slice": slicing.recall(ctx.app.home, key)})
+    return out
+
+
+class MachineParams(SimulateParams):
+    at_s: float | None = Field(None, ge=0, description="Segundo desde la primera capa")
+    layer: int | None = Field(None, ge=1, description="O el principio de esta capa")
+    play: bool = Field(False, description="Que siga en marcha desde ahí")
+    speed: float = Field(30, gt=0, le=1000, description="Veces más rápido que la realidad")
+
+
+@command("print.machine", "Mover la impresora simulada", kind="control", blocking=True, examples=[{"layer": 12}, {"at_s": 640, "play": True, "speed": 30}])
+def machine_(ctx: Context, p: MachineParams) -> dict[str, Any]:
+    """Lleva la impresora simulada a un momento, para enseñárselo a la persona o mirarlo tú con agent.look. Devuelve qué hace ahí: posición de la boquilla en la cama,
+    capa, tipo de línea y velocidad. Es la simulación en pantalla: no mueve ninguna máquina real."""
+    key, _ = _which(ctx, p.slice)
+    out, moving = _simulated(ctx, key, p.plate)
+    if p.layer is not None and p.layer > len(moving.layers):
+        raise A3DError("layer_missing", f"Esa placa tiene {len(moving.layers)} capas.", status=422)
+    t = p.at_s if p.at_s is not None else moving.layers[p.layer - 1][1] + 0.002 if p.layer else 0.0
+    now = moving.at(t)
+    ctx.emit("print.machine", {"simulation": out, "slice": slicing.recall(ctx.app.home, key), "time_s": now["time_s"], "play": p.play, "speed": p.speed})
+    return now
+
+
 # --- Llevarlo a otro programa -----------------------------------------------------------------------
 
 
@@ -404,4 +483,12 @@ def toolpath(key: str, request: Request) -> FileResponse:
     path = slicing.folder(request.app.state.runtime.home) / f"{key}.a3dg"
     if not re.fullmatch(r"\w{4,40}", key) or not path.is_file():
         raise A3DError("toolpath_not_found", "Ese laminado ya no está disponible.", status=404, hint="Vuelve a laminar.")
+    return FileResponse(path, media_type="application/octet-stream")
+
+
+@router.get("/motion/{key}")
+def moves(key: str, request: Request) -> FileResponse:
+    path = slicing.folder(request.app.state.runtime.home) / f"{key}.a3dm"
+    if not re.fullmatch(r"[0-9a-f]{10}(_\d+)?", key) or not path.is_file():
+        raise NotFound("motion", key, [])
     return FileResponse(path, media_type="application/octet-stream")

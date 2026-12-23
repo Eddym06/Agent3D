@@ -22,8 +22,8 @@
 .print-result div { display: flex; justify-content: space-between; }
 .print-result dt { color: var(--text-muted); }
 .print-result dd { margin: 0; font-family: var(--font-mono); font-size: 12px; }
-.print-bar { display: grid; grid-template-columns: auto minmax(280px, 1fr) auto minmax(0, max-content) auto; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px; }
-.print-bar[data-plates] { grid-template-columns: auto auto minmax(280px, 1fr) auto minmax(0, max-content) auto; }
+.print-bar { display: grid; grid-template-columns: auto minmax(280px, 1fr) auto auto minmax(0, max-content) auto; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px; }
+.print-bar[data-plates] { grid-template-columns: auto auto minmax(280px, 1fr) auto auto minmax(0, max-content) auto; }
 .print-legend { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); font-size: 12px; }
 .print-legend li { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .print-legend i { width: 9px; height: 9px; border-radius: 2px; }
@@ -58,3 +58,11 @@ a.ui-btn { text-decoration: none; }
 .print-tested th { color: var(--text-muted); font-weight: 500; }
 .print-tested th, .print-tested td { padding: 3px 2px; text-align: right; white-space: nowrap; }
 .print-tested td { border-top: 1px solid var(--border); font-family: var(--font-mono); }
+.print-bar[data-sim] { grid-template-columns: auto minmax(240px, 1fr) auto minmax(300px, max-content) auto; gap: 12px; }
+.print-now { display: flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
+.print-now i { width: 9px; height: 9px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.print-now .mono { margin-left: auto; color: var(--text-muted); font-size: 12px; }
+.print-ok { display: flex; align-items: flex-start; gap: 8px; }
+.print-ok svg { flex: none; margin-top: 2px; color: var(--ok, var(--text-muted)); }
+.print-warnings button > span { flex: 1; }
+.print-warnings button > svg:last-child:not(:first-child) { color: var(--text-muted); }

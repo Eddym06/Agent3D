@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 193 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 195 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2244,6 +2244,21 @@ Coloca las piezas en filas sobre la cama, centrada en el origen. Es una vista pr
 - `bed` (3 × número; por defecto `[256, 256, 256]`): Volumen de impresión en mm
 
 
+### print_machine
+*Mover la impresora simulada* · acción sobre archivos o el historial
+
+Lleva la impresora simulada a un momento, para enseñárselo a la persona o mirarlo tú con agent_look. Devuelve qué hace ahí: posición de la boquilla en la cama, capa, tipo de línea y velocidad. Es la simulación en pantalla: no mueve ninguna máquina real.
+
+- `slice` (texto): `id` de un laminado o de una opción; vacío = la opción aplicada con print_choose
+- `plate` (entero; de 1 a 100; por defecto `1`): Número de placa
+- `at_s` (número; mín. 0): Segundo desde la primera capa
+- `layer` (entero; mín. 1): O el principio de esta capa
+- `play` (sí/no; por defecto `false`): Que siga en marcha desde ahí
+- `speed` (número; de 0 a 1000; por defecto `30`): Veces más rápido que la realidad
+
+`print_machine({"layer": 12})`  
+`print_machine({"at_s": 640, "play": true, "speed": 30})`  
+
 ### print_open
 *Abrir en otro programa* · acción sobre archivos o el historial; **pide permiso antes**: Abre un programa de impresión en el PC del usuario, con las piezas y los ajustes ya cargados. No imprime.
 
@@ -2316,6 +2331,17 @@ Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, 
 `print_setup({"printer": "Bambu Lab A1 0.4 nozzle"})`  
 `print_setup({"infill": 25, "walls": 4})`  
 `print_setup({"reset": true})`  
+
+### print_simulate
+*Simular la impresora* · consulta; cálculo largo (trabajo)
+
+Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, zonas reservadas, la boquilla, el cabezal o la barra contra lo ya impreso, trozos que empiezan en el aire y más caudal del que admite el filamento. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo, punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo. `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla; muévela con print_machine. No envía nada a la impresora.
+
+- `slice` (texto): `id` de un laminado o de una opción; vacío = la opción aplicada con print_choose
+- `plate` (entero; de 1 a 100; por defecto `1`): Número de placa
+
+`print_simulate({})`  
+`print_simulate({"slice": "9f8e7d6c5b", "plate": 2})`  
 
 ### print_slice
 *Laminar* · consulta; cálculo largo (trabajo)

@@ -26,8 +26,10 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Fabricación:** banco nuevo con la fabricación animada de cada pieza. Probado con la prensa y una chapa, en claro y oscuro, a 122–165 fps.
 - **Demo:** banco nuevo con el conjunto funcionando en un taller, con física, botones y cifras en vivo. Sin terminar: al llevar un objeto con la mano contra otro, puede hundirse en él (medido, hasta 26 mm), porque la mano lo mueve demasiado rápido. Los movimientos de las manos los hará el dueño del proyecto.
 - **Producir:** el banco Imprimir pasa a llamarse así y busca la mejor impresión. Con una Bambu A1 de 0,4: una pieza, de 4 a 7 s; tres, menos de 16 s; la prensa entera (14 piezas), 34 s. Aplicar, deshacer, ver las capas y llegar desde Fabricación, probado en Chrome en claro y oscuro. El archivo copiado como `.3mf` se volvió a abrir y laminar con OrcaSlicer por línea de comandos.
+- **La impresora sobre el archivo real:** una máquina sigue el G-code movimiento a movimiento. En doce laminados de verdad (Bambu A1 y P1S), el tiempo calculado aquí queda a un 1 % o menos del de OrcaSlicer, sin avisos falsos; tarda hasta 1,7 s. Los avisos se probaron con archivos hechos adrede para fallar. A 165 fps en Chrome, en claro y oscuro.
 
 ## Sin comprobar
+- La simulación contra una impresión cronometrada, y en impresoras que no sean Bambu. Las de tipo delta se dibujan como una de cama móvil, y se dice que está supuesto.
 - Abrir el archivo en la ventana de OrcaSlicer, y en Bambu Studio, PrusaSlicer, Cura y los demás, que no están en este PC: se buscan en sus carpetas conocidas.
 - El índice de resistencia de `print.explore` contra piezas rotas de verdad. El 55 % entre capas es un supuesto.
 - Revisar un STEP salido de un programa de CAD real: las pruebas usan archivos generados aquí.
