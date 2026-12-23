@@ -102,3 +102,11 @@ def test_free_bodies_collide_with_real_shapes(rt, add, sim):
     s = sim(duration=0.8, anchors=["p_ring"], floor_z=-100)
     z = next(p for p in s["parts"] if p["part"] == "p_drop")["position"][2]
     assert z == pytest.approx(-90, abs=0.3), np.round(z, 2)
+
+
+def test_suggested_axes_come_from_shared_cylinders(rt, run, prensa):
+    ids = {p.name: p.id for p in rt.project.document.parts.values()}
+    best = run("joints.suggest", child=ids["Husillo"], parent=ids["Soporte del husillo"])["options"][0]
+    assert best["why"] == "shared_axis" and abs(best["axis"][0]) == pytest.approx(1) and best["origin"][1:] == pytest.approx([0, 36])
+    assert run("joints.suggest", child=ids["Mandíbula fija"], parent=ids["Base"])["options"]
+    assert run("joints.suggest", child=ids["Husillo"])["options"][0]["why"] == "own_axis"

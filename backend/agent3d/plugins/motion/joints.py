@@ -109,6 +109,64 @@ def _from_face(ctx: Context, ref: FaceRef) -> tuple[np.ndarray, np.ndarray]:
     return m[:3, :3] @ origin + m[:3, 3], m[:3, :3] @ axis
 
 
+class SuggestParams(Params):
+    child: str = Field(description="Pieza que se movería")
+    parent: str | None = Field(None, description="Pieza base; null = suelo")
+
+
+@command("joints.suggest", "Proponer ejes", targets=lambda p: [x for x in (p.parent, p.child) if x],
+         examples=[{"child": "p_puerta", "parent": "p_marco"}])
+def suggest(ctx: Context, p: SuggestParams) -> dict[str, Any]:
+    """Busca dónde podría ir una junta entre dos piezas mirando su geometría: cilindros con el mismo eje (un perno en su
+    agujero) y caras planas apoyadas. Devuelve hasta 8 opciones, la más probable primero, con el `origin` (mm, mundo) y el
+    `axis` listos para joints.create. Es una propuesta geométrica: no sabe qué movimiento quieres."""
+    child = ctx.part(p.child)
+    cyl, flat = _features(ctx.doc, child)
+    options: list[dict[str, Any]] = []
+    if p.parent:
+        other_cyl, other_flat = _features(ctx.doc, ctx.part(p.parent))
+        for o, a, r, area in cyl:
+            for o2, a2, r2, _ in other_cyl:
+                if abs(a @ a2) > 0.9999 and np.linalg.norm(np.cross(o2 - o, a)) < 0.1 and abs(r - r2) <= max(0.6, 0.1 * r):
+                    options.append({"type": "revolute", "why": "shared_axis", "diameter": 2 * r, "origin": o, "axis": a, "rank": 2 + area})
+        for o, a, area in flat:
+            for o2, a2, area2 in other_flat:
+                if a @ a2 < -0.9999 and abs((o2 - o) @ a) < 0.05:
+                    options.append({"type": "planar", "why": "touching_faces", "origin": o, "axis": a, "rank": min(1, 1e-6 * min(area, area2))})
+    if not any(x["why"] == "shared_axis" for x in options):
+        options += [{"type": "revolute", "why": "own_axis", "diameter": 2 * r, "origin": o, "axis": a, "rank": 1 + 1e-6 * area} for o, a, r, area in cyl]
+    out: list[dict[str, Any]] = []
+    for x in sorted(options, key=lambda x: -x["rank"]):
+        # Un mismo eje suele tener varias caras: agujero, avellanado, media caña.
+        if any(y["why"] == x["why"] and abs(np.dot(y["axis"], x["axis"])) > 0.9999
+               and np.linalg.norm(np.cross(np.subtract(x["origin"], y["origin"]), x["axis"]) if x["why"] != "touching_faces"
+                                  else [np.dot(np.subtract(x["origin"], y["origin"]), x["axis"])]) < 0.1 for y in out):
+            continue
+        item = {k: v for k, v in x.items() if k != "rank"}
+        item["origin"], item["axis"] = ([round(float(v), 5) + 0.0 for v in item[k]] for k in ("origin", "axis"))
+        if "diameter" in item:
+            item["diameter"] = round(item["diameter"], 3)
+        out.append(item)
+        if len(out) == 8:
+            break
+    return {"options": out}
+
+
+def _features(doc: Document, part: Any) -> tuple[list[Any], list[Any]]:
+    """Cilindros (punto, eje, radio, área) y planos (punto, normal, área) de una pieza, en el mundo y en su pose actual."""
+    m = pose_matrix(part.pose)
+    r, t = m[:3, :3], m[:3, 3]
+    cyl, flat = [], []
+    for f in doc.geometries[part.geometry].faces:
+        c = r @ np.array(f.center) + t
+        if f.kind == "cylinder" and f.axis and f.axis_origin and f.radius:
+            a, o = r @ np.array(f.axis), r @ np.array(f.axis_origin) + t
+            cyl.append((o + a * ((c - o) @ a), a, f.radius, f.area))
+        elif f.kind == "plane" and f.normal:
+            flat.append((c, r @ np.array(f.normal), f.area))
+    return sorted(cyl, key=lambda x: -x[3])[:60], sorted(flat, key=lambda x: -x[2])[:60]
+
+
 class CreateParams(Params):
     type: JointType = Field(description="fixed une sin movimiento; revolute gira; slider avanza; cylindrical gira y avanza; "
                                         "ball gira en todas direcciones; planar se desliza sobre un plano; pin_slot gira y corre por una ranura")

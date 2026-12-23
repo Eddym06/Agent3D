@@ -315,10 +315,11 @@ class Mechanism:
         for i in range(1, steps + 1):
             q[joint.id] = [a + (b - a) * i / steps for a, b in zip(start, target, strict=True)]
             if not self._close(c, q, cuts, frozen=joint.id):
+                reached = start[0] + (target[0] - start[0]) * (i - 1) / steps
                 raise A3DError(
                     "joint_unreachable", f"El mecanismo no llega a ese valor de «{joint.name}».",
-                    hint=f"Se bloquea cerca de {q[joint.id][0]:.4g} {'°' if DOFS[joint.type][0] == 'r' else 'mm'}. Prueba un valor intermedio.",
-                    details={"joint": joint.id, "reached": round(start[0] + (target[0] - start[0]) * (i - 1) / steps, 3)})
+                    hint=f"Llega al menos hasta {reached:.4g} {'°' if DOFS[joint.type][0] == 'r' else 'mm'}. Prueba un valor intermedio.",
+                    details={"joint": joint.id, "reached": round(reached, 3)})
         t = self.forward(c, q)
         for k in cuts:
             q[k.id] = measure(k, self.relative(k, t), k.value)
