@@ -11,7 +11,9 @@ export const useViewer = create<{
   pick: "part" | "face";
   /** Se está arrastrando un control: la escena sigue el valor sin animar. */
   scrub: boolean;
-}>(() => ({ hover: null, pick: "part", scrub: false }));
+  /** Una herramienta guiada recibe las caras pulsadas en lugar de la selección normal. */
+  onFace: ((f: FaceRef) => void) | null;
+}>(() => ({ hover: null, pick: "part", scrub: false, onFace: null }));
 
 export const setHover = (hover: { part: string; face: string | null } | null) => {
   const old = useViewer.getState().hover;

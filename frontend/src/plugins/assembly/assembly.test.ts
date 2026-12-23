@@ -4,7 +4,7 @@ import type { Joint } from "../../core/contract.gen";
 import type { Doc } from "../../core/store";
 import { en, es } from "./messages";
 import { alongAxis, applyRigid, aroundAxis, awayFromHome, centerOf, drivingJoint, jointHandle, snapTo, unwrap } from "./rigid";
-import { fitFaces } from "./state";
+import { fitFaces, nextFaces } from "./state";
 
 const quarter = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
 const pose = (x = 0, y = 0, z = 0, q = [0, 0, 0, 1]) => ({ position: [x, y, z], quat: q });
@@ -75,6 +75,12 @@ describe("encajar", () => {
     expect(fitFaces([f("a", "1"), f("a", "2")], false)).toBeNull();
     expect(fitFaces([f("a", "1"), f("b", "2"), f("c", "3")], false)).toEqual({ moving: f("a", "1"), target: f("c", "3") });
     expect(fitFaces([f("a", "1"), f("b", "2")], true)!.moving.part).toBe("b");
+  });
+  it("al pulsar caras se puede corregir tanto la que se mueve como el destino", () => {
+    expect(nextFaces([], f("a", "1"))).toEqual([f("a", "1")]);
+    expect(nextFaces([f("a", "1")], f("b", "2"))).toEqual([f("a", "1"), f("b", "2")]);
+    expect(nextFaces([f("a", "1"), f("b", "2")], f("b", "3"))).toEqual([f("a", "1"), f("b", "3")]);
+    expect(nextFaces([f("a", "1"), f("b", "2")], f("a", "9"))).toEqual([f("a", "9"), f("b", "2")]);
   });
 });
 

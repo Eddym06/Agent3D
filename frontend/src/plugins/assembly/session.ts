@@ -12,7 +12,7 @@ import { Gizmo, type Handle, type Motion } from "./gizmo";
 import { applyRigid, centerOf, drivingJoint, jointHandle, type Rigid, snapTo, still } from "./rigid";
 import { commitTransient, type FitPreview, fitParams, type Pair, setTool, useAssembly } from "./state";
 
-const AXES = [["x", "#c8413b"], ["y", "#4d8f3a"], ["z", "#2f6fbf"]] as const;
+const AXES = [["x", "#d8453e"], ["y", "#4f9a3a"], ["z", "#2f78d4"]] as const;
 const DEG = 180 / Math.PI;
 
 /** Lo que puede mover el tirador ahora mismo; el panel muestra lo mismo. */
@@ -127,7 +127,7 @@ function mountMove(scene: SceneApi) {
   const jointColor = () => `#${css("--accent").getHexString()}`;
 
   gizmo.onHover = (inside) => { if (inside) setHover(null); };
-  const paint = () => gizmo.setAccent(css("--accent"));
+  const paint = () => gizmo.setColors(css("--accent"), css("--surface"));
   paint();
   refresh();
   const offs = [

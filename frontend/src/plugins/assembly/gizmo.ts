@@ -14,18 +14,19 @@ export interface Handle { id: string; kind: HandleKind; dir: Vector3; color: str
 export interface Motion { handle: Handle; /** mm o radianes a lo largo o alrededor de dir. */ amount: number; /** Desplazamiento en el mundo. */ shift: Vector3; fine: boolean }
 export interface GizmoEvents { start: (h: Handle) => void; move: (m: Motion) => void; end: (h: Handle) => void; cancel: () => void }
 
-const SIZE = 92, ARC = 0.74, SQUARE = [0.2, 0.42] as const, NEAR = 9;
+const SIZE = 100, HALO = 0.013, ARC = 0.74, SQUARE = [0.2, 0.42] as const, NEAR = 9;
 const UP = new Vector3(0, 1, 0);
 
 export class Gizmo {
   readonly object = new Group();
-  private handles: { handle: Handle; group: Group; materials: MeshBasicMaterial[]; meshes: Mesh[] }[] = [];
+  private handles: { handle: Handle; group: Group; material: MeshBasicMaterial; halo: MeshBasicMaterial; meshes: Mesh[] }[] = [];
   private pivot = new Vector3();
   private hover: Handle | null = null;
   private held: { handle: Handle; pointer: number; start: number; total: number; from: Vector3; zero: Vector3; at: Vector2; tangent: boolean } | null = null;
   private host: HTMLElement;
   private off: () => void;
   private accent = new Color();
+  private under = new Color();
 
   constructor(private scene: SceneApi, private on: GizmoEvents) {
     this.host = scene.three.canvas.parentElement!;
@@ -49,7 +50,7 @@ export class Gizmo {
 
   get dragging() { return this.held !== null; }
 
-  setAccent(c: Color) { this.accent.copy(c); this.paint(); }
+  setColors(accent: Color, under: Color) { this.accent.copy(accent); this.under.copy(under); this.paint(); }
 
   setHandles(handles: Handle[]) {
     if (this.held) return;
@@ -68,7 +69,7 @@ export class Gizmo {
   }
 
   private clear() {
-    for (const h of this.handles) { h.meshes.forEach((m) => m.geometry.dispose()); h.materials.forEach((m) => m.dispose()); this.object.remove(h.group); }
+    for (const h of this.handles) { h.meshes.forEach((m) => m.geometry.dispose()); h.material.dispose(); h.halo.dispose(); this.object.remove(h.group); }
     this.handles = [];
     this.scene.invalidate();
   }
@@ -77,21 +78,24 @@ export class Gizmo {
 
   private build(handle: Handle) {
     const group = new Group();
-    const material = new MeshBasicMaterial({ color: handle.color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide });
+    const flat = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide };
+    const material = new MeshBasicMaterial({ color: handle.color, ...flat }), halo = new MeshBasicMaterial(flat);
     const meshes: Mesh[] = [];
-    const add = (mesh: Mesh) => { mesh.renderOrder = 20; mesh.frustumCulled = false; mesh.updateMatrix(); this.follow(mesh, handle); meshes.push(mesh); group.add(mesh); };
+    const add = (mesh: Mesh) => { mesh.renderOrder = mesh.material === halo ? 19 : 20; mesh.frustumCulled = false; mesh.updateMatrix(); this.follow(mesh, handle); meshes.push(mesh); group.add(mesh); };
     if (handle.kind === "slide") {
       const shaft = new Mesh(new CylinderGeometry(0.014, 0.014, 0.66, 10), material), tip = new Mesh(new ConeGeometry(0.052, 0.17, 20), material);
-      shaft.position.y = 0.52; tip.position.y = 0.92;
-      add(shaft); add(tip);
-    } else if (handle.kind === "spin") add(new Mesh(new TorusGeometry(ARC, 0.014, 8, handle.full ? 96 : 40, handle.full ? Math.PI * 2 : Math.PI / 2), material));
-    else {
+      const under = new Mesh(new CylinderGeometry(0.014 + HALO, 0.014 + HALO, 0.68, 10), halo), cap = new Mesh(new ConeGeometry(0.052 + HALO * 1.6, 0.17 + HALO * 4, 20), halo);
+      shaft.position.y = under.position.y = 0.52; tip.position.y = cap.position.y = 0.92;
+      add(under); add(cap); add(shaft); add(tip);
+    } else if (handle.kind === "spin") {
+      for (const [r, m] of [[0.014 + HALO, halo], [0.014, material]] as const) add(new Mesh(new TorusGeometry(ARC, r, 8, handle.full ? 96 : 40, handle.full ? Math.PI * 2 : Math.PI / 2), m));
+    } else {
       const [a, b] = SQUARE, square = new Mesh(new PlaneGeometry(b - a, b - a), material);
       square.position.set((a + b) / 2, (a + b) / 2, 0);
       add(square);
     }
     this.object.add(group);
-    this.handles.push({ handle, group, materials: [material], meshes });
+    this.handles.push({ handle, group, material, halo, meshes });
   }
 
   /** Se coloca justo antes de dibujarse, con la cámara de esa pasada: así también sale bien en las capturas. */
@@ -133,13 +137,12 @@ export class Gizmo {
 
   private paint() {
     const active = this.held?.handle ?? this.hover;
-    for (const { handle, materials } of this.handles) {
-      const on = active?.id === handle.id;
-      for (const m of materials) {
-        m.color.set(handle.color);
-        if (on) m.color.copy(this.accent);
-        m.opacity = this.held && !on ? 0.12 : handle.kind === "plane" ? (on ? 0.75 : 0.4) : on ? 1 : 0.92;
-      }
+    for (const { handle, material, halo } of this.handles) {
+      const on = active?.id === handle.id, away = this.held !== null && !on;
+      if (on) material.color.copy(this.accent); else material.color.set(handle.color);
+      material.opacity = away ? 0.12 : handle.kind === "plane" ? (on ? 0.85 : 0.5) : 1;
+      halo.color.copy(this.under);
+      halo.opacity = away ? 0 : on ? 0.95 : 0.6;
     }
     this.scene.invalidate();
   }

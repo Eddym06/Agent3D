@@ -5,7 +5,7 @@ import type { FaceRef, Pose } from "../../core/contract.gen";
 import { t } from "../../core/i18n";
 import { getScene, type Vec3 } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
-import { useViewer, visibleSelection } from "../viewer/state";
+import { select, useViewer, visibleSelection } from "../viewer/state";
 
 export type ToolId = "none" | "move" | "fit";
 export interface Pair {
@@ -46,6 +46,17 @@ export async function loadCommands() {
   } catch { /* Sin lista se mueve libre. */ }
 }
 
+const chosen = () => useStore.getState().session?.selection.faces ?? [];
+/** Si ya había caras elegidas sirven como punto de partida. */
+const keepFaces = () => chosen().length > 0;
+
+/** Primera cara: lo que se mueve. Después, cualquier cara de otra pieza es el destino, y pulsar otra lo cambia. */
+export function nextFaces(faces: FaceRef[], f: FaceRef): FaceRef[] {
+  const first = faces[0];
+  return !first || first.part === f.part ? [f, ...faces.filter((x) => x.part !== f.part).slice(-1)] : [first, f];
+}
+const pickFitFace = (f: FaceRef) => select([], nextFaces(chosen(), f));
+
 let pickBefore: "part" | "face" = "part";
 
 export function setTool(tool: ToolId) {
@@ -54,8 +65,9 @@ export function setTool(tool: ToolId) {
   if (tool !== "none") clearFocus();
   if (tool === "fit") {
     pickBefore = useViewer.getState().pick;
-    useViewer.setState({ pick: "face" });
-  } else if (old === "fit") useViewer.setState({ pick: pickBefore });
+    useViewer.setState({ pick: "face", onFace: pickFitFace });
+    if (!keepFaces()) select([]);
+  } else if (old === "fit") useViewer.setState({ pick: pickBefore, onFace: null });
   useAssembly.setState({ tool, fit: plain, preview: null, fitError: null, readout: null });
 }
 
@@ -102,7 +114,10 @@ export const fitParams = () => {
 export async function applyFit() {
   const params = fitParams(), preview = useAssembly.getState().preview;
   if (!params || !preview) return;
-  if (await commitTransient("parts.snap", params, Object.keys(preview.poses))) setTool("none");
+  if (await commitTransient("parts.snap", params, Object.keys(preview.poses))) {
+    setTool("none");
+    select([params.moving.part]);
+  }
 }
 
 // --- Choques ----------------------------------------------------------------------------------
