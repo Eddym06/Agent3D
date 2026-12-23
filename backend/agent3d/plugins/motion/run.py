@@ -151,7 +151,8 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base.
     Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia:
     para dejar las piezas donde acabaron usa motion.apply. Para ver cómo evoluciona un dato, motion.get_series.
-    Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica."""
+    `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la
+    junta y no se les calcula choque. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica."""
     doc, store, job = ctx.doc, ctx.geometry, ctx.job
     project = ctx.app.project
     if not doc.parts:

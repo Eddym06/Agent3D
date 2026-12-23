@@ -76,7 +76,7 @@ Vuelve a un punto de control. Se puede deshacer, así que sirve para comparar do
 ### project_save
 *Guardar proyecto* · acción sobre archivos o el historial
 
-Guarda el proyecto en un archivo .a3d.
+Guarda el proyecto en un archivo .a3d. Sin `path` usa el suyo; un ejemplo de Agent3D o un proyecto nuevo se guarda como copia en la carpeta del usuario.
 
 - `path` (texto): Destino .a3d; si falta, usa la ruta actual o el nombre del proyecto
 - `overwrite` (sí/no; por defecto `false`): Permite reemplazar otro archivo que ya existe
@@ -305,8 +305,12 @@ Vuelve a mostrar todas las piezas ocultas.
 
 Encaja una pieza en otra a partir de una cara de cada una. Mueve solo la primera (y `along`), lo mínimo necesario. Plana con plana: quedan en el mismo plano y enfrentadas; la pieza no se desliza de lado salvo con center=true. Cilindro con cilindro (también conos y toros): los ejes coinciden; la pieza no avanza por el eje salvo con center=true u `offset`. Los encajes se suman: para un tornillo, primero vástago con agujero y después la cara de apoyo, que conserva el eje. Los ids de cara salen de project_get_state con parts=[...] y faces=true; ahí están tipo, centro, normal, eje y radio. `diameters.difference` positivo es holgura (mm) si el destino es un agujero. Comprueba el resultado con parts_check_collisions.
 
-- `moving`* (objeto {part, face}): Cara de la pieza que se mueve
-- `target`* (objeto {part, face}): Cara de otra pieza, que se queda quieta
+- `moving`* (objeto): Cara de la pieza que se mueve
+  - `part`* (texto)
+  - `face`* (texto)
+- `target`* (objeto): Cara de otra pieza, que se queda quieta
+  - `part`* (texto)
+  - `face`* (texto)
 - `along` (lista de texto): Otras piezas que se mueven con ella, por ejemplo lo que ya lleva montado
 - `flip` (sí/no; por defecto `false`): Da la vuelta: caras planas mirando al mismo lado, o eje en sentido contrario
 - `center` (sí/no; por defecto `false`): Además hace coincidir los centros de las dos caras
@@ -321,8 +325,12 @@ Encaja una pieza en otra a partir de una cara de cada una. Mueve solo la primera
 
 Calcula dónde quedaría la pieza con parts_snap, sin mover nada. Mismos parámetros y resultado.
 
-- `moving`* (objeto {part, face}): Cara de la pieza que se mueve
-- `target`* (objeto {part, face}): Cara de otra pieza, que se queda quieta
+- `moving`* (objeto): Cara de la pieza que se mueve
+  - `part`* (texto)
+  - `face`* (texto)
+- `target`* (objeto): Cara de otra pieza, que se queda quieta
+  - `part`* (texto)
+  - `face`* (texto)
 - `along` (lista de texto): Otras piezas que se mueven con ella, por ejemplo lo que ya lleva montado
 - `flip` (sí/no; por defecto `false`): Da la vuelta: caras planas mirando al mismo lado, o eje en sentido contrario
 - `center` (sí/no; por defecto `false`): Además hace coincidir los centros de las dos caras
@@ -410,7 +418,9 @@ Corta la vista con un plano para mirar dentro. Se oculta el lado hacia el que ap
 Selecciona piezas o caras. Sin argumentos, limpia la selección.
 
 - `parts` (lista de texto)
-- `faces` (lista de objeto {part, face})
+- `faces` (lista de objeto)
+  - `part`* (texto)
+  - `face`* (texto)
 - `op` (`set` / `add` / `remove` / `toggle`; por defecto `"set"`)
 
 `view_select({"parts": ["p_1a2b3c4d"]})`  
@@ -422,14 +432,23 @@ Selecciona piezas o caras. Sin argumentos, limpia la selección.
 Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados.
 
 - `mode` (texto): Banco: assemble, motion, steps, strength, review o print
-- `camera` (objeto {position, target, up, fov, projection})
+- `camera` (objeto)
+  - `position` (3 × número)
+  - `target` (3 × número)
+  - `up` (3 × número)
+  - `fov` (número; de 1 a 120)
+  - `projection` (`perspective` / `orthographic`)
 - `environment` (`studio` / `granite` / `workshop` / `blueprint` / `night`): studio = fotografía neutra; granite = mesa de metrología; workshop = luz cálida de taller; blueprint = plano técnico; night = oscuro con contraluz
 - `finish` (`solid` / `color`): solid = gris uniforme; color = materiales
 - `edges` (sí/no)
 - `shadows` (sí/no)
 - `grid` (sí/no): Cuadrícula del plano de trabajo (Z = 0)
 - `explode` (número; de 0 a 1): 0 = armado, 1 = separado del todo
-- `section` (objeto {enabled, normal, offset, cap}): Para cortar es más cómodo view_section
+- `section` (objeto): Para cortar es más cómodo view_section
+  - `enabled` (sí/no)
+  - `normal` (3 × número)
+  - `offset` (número): Distancia del plano al origen a lo largo de la normal, mm
+  - `cap` (sí/no)
 
 `view_set({"explode": 0.6})`  
 `view_set({"finish": "solid", "edges": true})`  
@@ -439,11 +458,16 @@ Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados.
 ### agent_look
 *Mirar la escena* · consulta
 
-Captura una imagen de la escena para que la veas. No mueve la cámara del usuario. Úsala después de cada cambio importante: comprueba con los ojos lo que dicen los números. `source` indica si la imagen es del visor (incluye explosión, sección y mapas de resultados) o del servidor (solo piezas en su pose guardada).
+Captura una imagen de la escena para que la veas. No mueve la cámara del usuario. Úsala después de cada cambio importante: comprueba con los ojos lo que dicen los números. `source` indica si la imagen es del visor (incluye explosión, sección y mapas de resultados) o del servidor (solo piezas en su pose guardada: sin cables, objetos ni manos de una escena, notas, mapas ni explosión). En ese caso `note` lo recuerda.
 
 - `view` (`current` / `iso` / `iso_back` / `front` / `back` / `right` / `left` / `top` / `bottom`; por defecto `"current"`): current = lo que ve el usuario. Las demás encuadran `parts`, o todo
 - `parts` (lista de texto): Piezas que encuadrar en una vista con nombre
-- `camera` (objeto {position, target, up, fov, projection}): Cámara exacta, en mm; tiene prioridad sobre `view`
+- `camera` (objeto): Cámara exacta, en mm; tiene prioridad sobre `view`
+  - `position` (3 × número)
+  - `target` (3 × número)
+  - `up` (3 × número)
+  - `fov` (número; de 1 a 120)
+  - `projection` (`perspective` / `orthographic`)
 - `highlight` (lista de texto): Piezas que resaltar en azul; solo en capturas sin navegador
 - `width` (entero; de 128 a 2048; por defecto `1024`)
 - `height` (entero; de 128 a 2048; por defecto `768`)
@@ -461,10 +485,34 @@ Captura una imagen de la escena para que la veas. No mueve la cámara del usuari
 Deja una nota en una pieza, una cara o un punto. Puede llevar la vista desde la que se mira y un dibujo encima, para señalar un problema o una propuesta. Para dibujar: mira con agent_look, usa su `image.id` en `capture` y su `camera` en `view.camera`, y da los puntos como fracción de esa imagen. Sin `view` y con dibujo se usa la vista actual del usuario. Comprueba el resultado con annotations_read.
 
 - `text` (texto; por defecto `""`): Puede ir vacío si hay dibujo
-- `anchor` (objeto {part, face, point}): Pieza, y si quieres cara o punto local en mm. Puede faltar si hay `view`
-- `view` (objeto {camera, aspect, section, explode, hidden, capture}): Desde dónde se mira, para poder volver. Si vas a dibujar sobre una imagen de agent_look, pon aquí su `camera`
-- `strokes` (lista de objeto {points, color, width}): Trazos a mano
-- `marks` (lista de objeto {shape, points, color}): Flechas, círculos y recuadros: lo más cómodo para señalar
+- `anchor` (objeto): Pieza, y si quieres cara o punto local en mm. Puede faltar si hay `view`
+  - `part` (texto)
+  - `face` (texto)
+  - `point` (3 × número): Local a la pieza si hay `part`; si no, mundo
+- `view` (objeto): Desde dónde se mira, para poder volver. Si vas a dibujar sobre una imagen de agent_look, pon aquí su `camera`
+  - `camera` (objeto)
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `aspect` (número; de 0.1 a 10): Ancho entre alto del visor al guardar
+  - `section` (objeto)
+    - `enabled` (sí/no)
+    - `normal` (3 × número)
+    - `offset` (número): Distancia del plano al origen a lo largo de la normal, mm
+    - `cap` (sí/no)
+  - `explode` (número; de 0 a 1)
+  - `hidden` (lista de texto): Piezas ocultas en ese momento
+  - `capture` (texto): Imagen guardada, clave dentro de resultados/
+- `strokes` (lista de objeto): Trazos a mano
+  - `points`* (lista de 2 × número): Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda
+  - `color` (texto)
+  - `width` (número; de 0 a 40): px sobre una vista de 1000 px de ancho
+- `marks` (lista de objeto): Flechas, círculos y recuadros: lo más cómodo para señalar
+  - `shape` (`arrow` / `circle` / `box` / `line`): arrow = de donde sale a lo que señala; circle y box = las dos esquinas opuestas; line = trazo libre por todos los puntos
+  - `points`* (lista de 2 × número): Fracción del ancho y del alto de la imagen: [0,0] arriba a la izquierda, [1,1] abajo a la derecha
+  - `color` (texto)
 - `capture` (texto): Id de la imagen sobre la que se dibuja: `image.id` de agent_look
 
 `annotations_add({"text": "Esta pared mide 0,8 mm: engrósala.", "anchor": {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d"}})`  
@@ -484,8 +532,14 @@ Borra una nota. Se puede deshacer.
 Añade trazos al dibujo de una nota, sobre su misma imagen, por ejemplo para contestar. Léela antes con annotations_read: los puntos son fracciones de esa imagen.
 
 - `note`* (texto)
-- `strokes` (lista de objeto {points, color, width}): Trazos a mano
-- `marks` (lista de objeto {shape, points, color})
+- `strokes` (lista de objeto): Trazos a mano
+  - `points`* (lista de 2 × número): Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda
+  - `color` (texto)
+  - `width` (número; de 0 a 40): px sobre una vista de 1000 px de ancho
+- `marks` (lista de objeto)
+  - `shape` (`arrow` / `circle` / `box` / `line`): arrow = de donde sale a lo que señala; circle y box = las dos esquinas opuestas; line = trazo libre por todos los puntos
+  - `points`* (lista de 2 × número): Fracción del ancho y del alto de la imagen: [0,0] arriba a la izquierda, [1,1] abajo a la derecha
+  - `color` (texto)
 
 `annotations_draw({"note": "n_1a2b3c4d", "marks": [{"shape": "circle", "points": [[0.4, 0.4], [0.55, 0.6]]}]})`  
 
@@ -538,13 +592,25 @@ Crea una junta entre dos piezas, o entre una pieza y el suelo, tal como están c
 - `origin` (3 × número): Punto de la junta en el mundo, mm, con las piezas donde están ahora. Si falta se toma de `face`
 - `axis` (3 × número): Eje de giro o avance en el mundo; en planar, la normal. Si falta se toma de `face` o es Z
 - `axis2` (3 × número): pin_slot: dirección de la ranura. planar: primera dirección de avance
-- `face` (objeto {part, face}): Cara de la que tomar origen y eje: agujero, cilindro o plano
+- `face` (objeto): Cara de la que tomar origen y eje: agujero, cilindro o plano
+  - `part`* (texto)
+  - `face`* (texto)
 - `name` (texto)
-- `limits` (objeto {lower, upper}): Del primer grado de libertad: grados en giros, mm en avances; 0 es la posición actual
-- `limits2` (objeto {lower, upper}): Del segundo: mm en cylindrical, pin_slot y planar
+- `limits` (objeto): Del primer grado de libertad: grados en giros, mm en avances; 0 es la posición actual
+  - `lower`* (número)
+  - `upper`* (número)
+- `limits2` (objeto): Del segundo: mm en cylindrical, pin_slot y planar
+  - `lower`* (número)
+  - `upper`* (número)
 - `damping` (número; mín. 0; por defecto `0.0`): N·m·s/rad en giros, N·s/m en avances
 - `friction` (número; mín. 0; por defecto `0.0`): N·m en giros, N en avances
-- `motor` (objeto {kind, target, max_force, stiffness, damping, enabled})
+- `motor` (objeto)
+  - `kind` (`position` / `velocity` / `torque`)
+  - `target` (número): grados o mm; grados/s o mm/s; N·m o N, según `kind`
+  - `max_force` (número; mín. 0): N·m en giros, N en deslizamientos
+  - `stiffness` (número; mín. 0): Ganancia proporcional
+  - `damping` (número; mín. 0): Ganancia derivativa
+  - `enabled` (sí/no)
 
 `joints_create({"type": "revolute", "parent": "p_base", "child": "p_puerta", "face": {"part": "p_base", "face": "f_1a2b3c4d"}})`  
 `joints_create({"type": "slider", "parent": "p_guia", "child": "p_carro", "origin": [0, 0, 24], "axis": [1, 0, 0], "limits": {"lower": 0, "upper": 80}})`  
@@ -565,7 +631,9 @@ Añade al ensamble abierto las juntas de un URDF (metros y radianes; se conviert
 
 - `path`* (texto): Archivo .urdf, .xml o .json ya subido, o dentro de una carpeta permitida
 - `map` (objeto): Qué pieza (id) es cada nombre del archivo; null = suelo. Solo hace falta para los que no coinciden
-- `base` (objeto {position, quat}): URDF: dónde está el marco raíz del robot en el mundo. Por defecto, el origen
+- `base` (objeto): URDF: dónde está el marco raíz del robot en el mundo. Por defecto, el origen
+  - `position` (3 × número)
+  - `quat` (4 × número): Cuaternión unitario [x, y, z, w]
 - `replace` (sí/no; por defecto `false`): Borra antes las juntas que ya hubiera
 
 `joints_import({"path": "brazo.urdf"})`  
@@ -618,12 +686,24 @@ Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y
 - `origin` (3 × número): mm, en el mundo con las piezas en su posición de montaje
 - `axis` (3 × número)
 - `axis2` (3 × número)
-- `face` (objeto {part, face}): Toma origen y eje de esta cara, tal como está ahora la pieza
-- `limits` (objeto {lower, upper}): Envía null para quitarlos
-- `limits2` (objeto {lower, upper})
+- `face` (objeto): Toma origen y eje de esta cara, tal como está ahora la pieza
+  - `part`* (texto)
+  - `face`* (texto)
+- `limits` (objeto): Envía null para quitarlos
+  - `lower`* (número)
+  - `upper`* (número)
+- `limits2` (objeto)
+  - `lower`* (número)
+  - `upper`* (número)
 - `damping` (número; mín. 0)
 - `friction` (número; mín. 0)
-- `motor` (objeto {kind, target, max_force, stiffness, damping, enabled}): Envía null para quitarlo
+- `motor` (objeto): Envía null para quitarlo
+  - `kind` (`position` / `velocity` / `torque`)
+  - `target` (número): grados o mm; grados/s o mm/s; N·m o N, según `kind`
+  - `max_force` (número; mín. 0): N·m en giros, N en deslizamientos
+  - `stiffness` (número; mín. 0): Ganancia proporcional
+  - `damping` (número; mín. 0): Ganancia derivativa
+  - `enabled` (sí/no)
 
 `joints_update({"joint": "j_1a2b3c4d", "limits": {"lower": -90, "upper": 90}})`  
 `joints_update({"joint": "j_1a2b3c4d", "motor": {"kind": "velocity", "target": 360, "max_force": 2}})`  
@@ -701,7 +781,7 @@ Enseña una simulación al usuario en el visor: reproducir, pausar o ir a un ins
 ### motion_simulate
 *Simular movimiento* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia: para dejar las piezas donde acabaron usa motion_apply. Para ver cómo evoluciona un dato, motion_get_series. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
+Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia: para dejar las piezas donde acabaron usa motion_apply. Para ver cómo evoluciona un dato, motion_get_series. `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
 
 - `duration` (número; de 0 a 120; por defecto `3.0`): s de tiempo simulado
 - `gravity` (3 × número; por defecto `[0.0, 0.0, -9.81]`): m/s² en el mundo; Z apunta hacia arriba
@@ -709,11 +789,29 @@ Simula el ensamble con física real desde la posición actual: gravedad, masas, 
 - `floor_z` (número): Altura del suelo, mm. Si falta: 0, o la pieza más baja si está por debajo
 - `anchors` (lista de texto): Piezas clavadas en el sitio durante esta simulación, sin crear juntas
 - `motors` (sí/no; por defecto `true`): Usar los motores activados de las juntas
-- `targets` (lista de objeto {joint, kind, value, points, max_force}): Objetivos para esta simulación; mandan sobre los motores de las juntas
+- `targets` (lista de objeto): Objetivos para esta simulación; mandan sobre los motores de las juntas
+  - `joint`* (texto)
+  - `kind` (`position` / `velocity` / `torque`): Si falta, el del motor de la junta, o position
+  - `value` (número): Objetivo constante: grados o mm; grados/s o mm/s; N·m o N. Se alcanza con una rampa suave
+  - `points` (lista de objeto): Objetivo en el tiempo; entre puntos se interpola en línea recta
+    - `t`* (número; mín. 0): s
+    - `value`* (número)
+  - `max_force` (número; mín. 0): Esfuerzo máximo, N·m o N
 - `ramp` (número; de 0 a 10; por defecto `0.4`): s que tarda un objetivo constante en alcanzarse
-- `loads` (lista de objeto {part, force, torque, start, end}): Fuerzas externas sobre piezas
-- `initial` (lista de objeto {joint, velocity}): Velocidades iniciales; las posiciones iniciales son las actuales
-- `stop_when` (lista de objeto {joint, channel, above, below}): Termina antes si se cumple cualquiera
+- `loads` (lista de objeto): Fuerzas externas sobre piezas
+  - `part`* (texto)
+  - `force` (3 × número): N, en el mundo, aplicada en `point`
+  - `torque` (3 × número): N·m, en el mundo
+  - `start` (número; mín. 0): s
+  - `end` (número): s
+- `initial` (lista de objeto): Velocidades iniciales; las posiciones iniciales son las actuales
+  - `joint`* (texto)
+  - `velocity`* (número): Velocidad inicial, grados/s o mm/s
+- `stop_when` (lista de objeto): Termina antes si se cumple cualquiera
+  - `joint`* (texto)
+  - `channel` (`value` / `velocity` / `force` / `torque` / `motor`)
+  - `above` (número)
+  - `below` (número)
 - `draft` (sí/no; por defecto `false`): Borrador: formas de choque simplificadas y paso doble. Más rápido y menos exacto
 - `fps` (entero; de 10 a 240; por defecto `60`): Fotogramas guardados por segundo
 - `timestep_ms` (número; de 0.05 a 5): Paso de cálculo; por defecto 0,5 ms; 1 en borrador
@@ -745,7 +843,9 @@ Añade un paso de armado: qué piezas se colocan, por dónde entran y con qué h
 - `parts` (lista de texto): Piezas que se colocan. Las iguales pueden ir juntas. Vacío solo si el paso tiende cables
 - `description` (texto; por defecto `""`)
 - `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`; por defecto `"place"`): screw, press y snap colocan sus piezas de una en una; las demás, a la vez
-- `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+- `path` (lista de objeto): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+  - `position` (3 × número)
+  - `quat` (4 × número): Cuaternión unitario [x, y, z, w]
 - `turns` (número; de 0 a 200; por defecto `0.0`): Vueltas alrededor de `axis` al final del recorrido, como una rosca a derechas
 - `axis` (3 × número): Dirección del tornillo en el mundo; el sentido se deduce del recorrido
 - `tool` (texto): Herramienta, con su medida
@@ -817,7 +917,9 @@ Cambia solo los campos enviados de un paso.
 - `cables` (lista de texto): Cables que se tienden en este paso
 - `description` (texto)
 - `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`)
-- `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+- `path` (lista de objeto): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+  - `position` (3 × número)
+  - `quat` (4 × número): Cuaternión unitario [x, y, z, w]
 - `turns` (número; de 0 a 200): Vueltas alrededor de `axis` al final del recorrido, como una rosca a derechas
 - `axis` (3 × número): Envía null para quitarlo
 - `tool` (texto): Envía null para quitarla
@@ -844,12 +946,13 @@ Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cu�
 ### hands_plan
 *Cómo cogen las manos* · consulta
 
-Dónde pone la animación las manos en un paso: cuántas, por qué lado llegan, qué abertura hace falta (`width_mm`) y qué toca cada dedo, en mm del mundo y con la pieza en su sitio. Es animación guiada, no agarre físico: no calcula fuerza ni estabilidad. `clash_mm` es cuánto se metería la mano dibujada en lo ya montado (aproximado); si es grande, puede que tampoco quepa una mano de verdad: compruébalo aparte. Para cambiar el gesto de un paso usa steps_update con `gesture`.
+Dónde pone la animación las manos en un paso: cuántas, por qué lado llegan, qué abertura hace falta (`width_mm`) y qué toca cada dedo, en mm del mundo y con la pieza en su sitio. Es animación guiada, no agarre físico: no calcula fuerza ni estabilidad. `clash_mm` es cuánto se metería la mano dibujada en lo ya montado (aproximado): hasta 8 mm es un roce normal del dibujo; por encima hay aviso y puede que tampoco quepa una mano de verdad. `scale` es el tamaño con que se dibuja la mano frente a una de adulto (menos de 1 en conjuntos pequeños): si es menor que 1, una mano real ocupa más. Sin parámetros devuelve `steps`, un resumen de cada paso con su peor `clash_mm`. Para cambiar el gesto de un paso usa steps_update con `gesture`.
 
-- `step` (texto): Paso de armado; si falta, usa `parts` tal como están montadas
+- `step` (texto): Paso de armado; si falta, usa `parts` tal como están montadas. Sin ninguno de los dos, resumen de todos los pasos
 - `parts` (lista de texto): Limitar a estas piezas; vacío = todas las del paso
 - `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`): Probar otro gesto sin cambiar el paso. pinch = pinzar con dos dedos; grip = sujetar; twist = girar entre los dedos; press = presionar; uncap = destapar; none = se elige según la pieza
 
+`hands_plan({})`  
 `hands_plan({"step": "s_1a2b3c4d"})`  
 `hands_plan({"parts": ["p_1a2b3c4d"], "gesture": "pinch"})`  
 
@@ -1008,7 +1111,14 @@ Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y
 
 Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones eléctricas. Los ids de cara están en project_get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura. Después usa cables_check: dice si se dobla de más, atraviesa una pieza o alguna junta lo estira.
 
-- `points`* (lista de objeto {part, point, at, face, rest, clamp, name}): Del origen al destino. El cable pasa por todos con una curva suave
+- `points`* (lista de objeto): Del origen al destino. El cable pasa por todos con una curva suave
+  - `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+  - `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+  - `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+  - `face` (texto): Cara sobre la que está
+  - `rest` (sí/no): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+  - `clamp` (sí/no): Hay una sujeción: por ahí el cable no corre
+  - `name` (texto)
 - `diameter`* (número; de 0 a 500): Diámetro exterior, mm
 - `name` (texto; por defecto `""`)
 - `kind` (`cable` / `hose` / `tube`; por defecto `"cable"`): cable, hose = manguera, tube = tubo
@@ -1097,7 +1207,14 @@ Cambia solo los campos enviados de un cable. Para tocar un punto suelto usa cabl
 - `slack` (número; de 0 a 1): 0.05 = 5 %
 - `color` (texto)
 - `spec` (texto)
-- `points` (lista de objeto {part, point, at, face, rest, clamp, name}): Sustituye el recorrido entero
+- `points` (lista de objeto): Sustituye el recorrido entero
+  - `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+  - `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+  - `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+  - `face` (texto): Cara sobre la que está
+  - `rest` (sí/no): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+  - `clamp` (sí/no): Hay una sujeción: por ahí el cable no corre
+  - `name` (texto)
 
 `cables_update({"cable": "c_1a2b3c4d", "min_bend_radius": 30, "slack": 0.1})`  
 
@@ -1111,11 +1228,65 @@ Crea una escena corta que enseña el objeto usándose: dónde está puesto (`pla
 - `title`* (texto)
 - `description` (texto; por defecto `""`): Qué enseña, para quien la vea
 - `duration` (número; de 0.5 a 60; por defecto `6`): s
-- `place` (objeto {kind, size, offset, side, part}): Dónde está puesto el objeto.
-- `props` (lista de objeto {id, name, shape, size, position, rotation, color, start, end}): Objetos que entran en juego
-- `actions` (lista de objeto {id, kind, name, start, end, ease, keys, joint, run, run_start, run_end, parts, part, prop, axis, gesture, approach, across, turns}): Qué se mueve o actúa y cuándo
-- `labels` (lista de objeto {id, text, start, end, part, prop, at})
-- `shots` (lista de objeto {t, camera, toward, focus, zoom}): Recorrido de cámara; vacío = todo el ensamble desde una esquina
+- `place` (objeto): Dónde está puesto el objeto.
+  - `kind` (`none` / `table` / `wall` / `floor` / `hand`): table = sobre una mesa, a la altura de lo más bajo del ensamble; wall = pared justo detrás; floor = suelo; hand = lo sostiene una mano por `part`; none = nada
+  - `size` (3 × número): mm: [ancho X, fondo Y, grosor]. En una pared, [ancho, alto, grosor]. Si falta, según el ensamble
+  - `offset` (3 × número): mm: mueve el apoyo respecto a su sitio automático (centrado bajo el ensamble). Sirve para dejar algo al borde de la mesa
+  - `side` (`back` / `front` / `left` / `right`): En una pared, a qué lado queda
+  - `part` (texto): En hand, la pieza por la que se coge
+- `props` (lista de objeto): Objetos que entran en juego
+  - `id` (texto): Para nombrarlo en las acciones; vacío = se pone solo
+  - `name` (texto)
+  - `shape` (`box` / `cylinder` / `sphere` / `bar` / `person`): box; cylinder (eje Z); sphere; bar = barra redonda a lo largo de X; person = maniquí de pie para dar escala
+  - `size` (3 × número): mm, su caja: [X, Y, Z]. En cylinder [diámetro, diámetro, alto]; en bar [largo, diámetro, diámetro]; en person manda el alto (1700)
+  - `position` (3 × número): mm del mundo: centro de su base
+  - `rotation` (3 × número): grados alrededor de X, Y y Z del mundo, en ese orden, girando sobre `position`
+  - `color` (texto): Si falta, gris de maqueta, para que destaque el objeto
+  - `start` (número; mín. 0): s: cuándo aparece
+  - `end` (número; mín. 0): s: cuándo desaparece; si falta, se queda
+- `actions` (lista de objeto): Qué se mueve o actúa y cuándo
+  - `id` (texto)
+  - `kind`* (`joint` / `simulation` / `parts` / `prop` / `hand`): simulation = reproduce una simulación guardada de motion_simulate (lo único que cuenta como simulado). Todo lo demás es animación ilustrada: joint = mueve una junta según `keys`; parts = desplaza piezas según `keys`; prop = mueve un objeto, según `keys` o acompañando a `part`; hand = una mano llega, sujeta y se va
+  - `name` (texto): Qué está pasando, en pocas palabras
+  - `start` (número; mín. 0): s
+  - `end`* (número; mín. 0): s. Lo que se movió se queda donde acabó
+  - `ease` (`smooth` / `linear`): Entre puntos: arranca y frena con suavidad, o a ritmo constante
+  - `keys` (lista de objeto): Puntos en el tiempo, para joint, parts y prop
+    - `t`* (número; mín. 0): s de la escena
+    - `value` (número): En joint: posición absoluta de la junta, grados o mm; 0 = montado
+    - `offset` (3 × número): En parts y prop: desplazamiento en mm respecto a su sitio
+    - `turn` (número): En parts y prop: giro en grados alrededor de `axis`, sobre su centro
+  - `joint` (texto)
+  - `run` (texto): En simulation: id de motion_list_runs; si falta, la última
+  - `run_start` (número; mín. 0): s de la simulación por donde empieza
+  - `run_end` (número; mín. 0): s de la simulación donde acaba; si dura distinto que end - start, se ve más rápida o más lenta
+  - `parts` (lista de texto): En parts: piezas que se desplazan juntas
+  - `part` (texto): En hand: pieza que sujeta. En prop: pieza a la que acompaña, como si fuera pegado
+  - `prop` (texto): En prop: objeto que se mueve. En hand: objeto que sujeta, en lugar de una pieza
+  - `axis` (3 × número): Eje de `turn`
+  - `gesture` (`pinch` / `grip` / `press`): En hand: pinch = con dos dedos; grip = con toda la mano; press = empuja con el índice
+  - `approach` (3 × número): En hand: hacia dónde avanza al llegar, por ejemplo [0, 0, -1] desde arriba. Si falta, se elige
+  - `across` (3 × número): En hand: dirección del pulgar a los dedos; si falta, el lado más estrecho
+  - `turns` (sí/no): En hand: true = gira con lo que sujeta; false = lo acompaña sin girar la muñeca, como al dar vueltas a una manivela
+- `labels` (lista de objeto)
+  - `id` (texto)
+  - `text`* (texto)
+  - `start` (número; mín. 0): s
+  - `end` (número; mín. 0): s; si falta, hasta el final
+  - `part` (texto): Pieza a la que señala y acompaña
+  - `prop` (texto): Objeto al que señala y acompaña
+  - `at` (3 × número): Punto señalado, mm del mundo al empezar la escena. Si falta, lo alto de la pieza u objeto. Sin nada de esto, el rótulo va al pie
+- `shots` (lista de objeto): Recorrido de cámara; vacío = todo el ensamble desde una esquina
+  - `t` (número; mín. 0): s
+  - `camera` (objeto): Cámara exacta; manda sobre lo demás
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `toward` (3 × número): Hacia dónde está la cámara vista desde el objeto. X derecha, -Y frente, Z arriba
+  - `focus` (lista de texto): Ids de piezas u objetos que encuadrar; vacío = todo el ensamble
+  - `zoom` (número; de 0.05 a 20): 1 = lo justo para que quepa; 2 = el doble de cerca
 - `assumptions` (lista de texto): Lo que se ha supuesto y no sale del diseño, por ejemplo un paso de rosca. Se enseña junto a la escena
 
 `scenes_create({"title": "Cerrar la mordaza", "duration": 5, "place": {"kind": "table"}, "props": [{"id": "taco", "name": "Taco de aluminio", "shape": "box", "size": [26, 44, 34], "position": [-25, 0, 24]}], "actions": [{"kind": "joint", "joint": "j_jaw", "name": "La mandíbula avanza", "start": 1, "end": 4, "keys": [{"t": 1, "value": 0}, {"t": 4, "value": -6}]}], "labels": [{"text": "Pieza sujeta", "prop": "taco", "start": 4}]})`  
@@ -1176,10 +1347,59 @@ Enseña una escena en el visor del usuario: reproducir, pausar, ir a un instante
 Añade objetos, acciones, rótulos o planos de cámara a una escena, o sustituye los que tengan el mismo `id`. Lo demás no cambia.
 
 - `scene`* (texto)
-- `props` (lista de objeto {id, name, shape, size, position, rotation, color, start, end})
-- `actions` (lista de objeto {id, kind, name, start, end, ease, keys, joint, run, run_start, run_end, parts, part, prop, axis, gesture, approach, across, turns})
-- `labels` (lista de objeto {id, text, start, end, part, prop, at})
-- `shots` (lista de objeto {t, camera, toward, focus, zoom}): Sustituye el plano que haya en ese mismo instante
+- `props` (lista de objeto)
+  - `id` (texto): Para nombrarlo en las acciones; vacío = se pone solo
+  - `name` (texto)
+  - `shape` (`box` / `cylinder` / `sphere` / `bar` / `person`): box; cylinder (eje Z); sphere; bar = barra redonda a lo largo de X; person = maniquí de pie para dar escala
+  - `size` (3 × número): mm, su caja: [X, Y, Z]. En cylinder [diámetro, diámetro, alto]; en bar [largo, diámetro, diámetro]; en person manda el alto (1700)
+  - `position` (3 × número): mm del mundo: centro de su base
+  - `rotation` (3 × número): grados alrededor de X, Y y Z del mundo, en ese orden, girando sobre `position`
+  - `color` (texto): Si falta, gris de maqueta, para que destaque el objeto
+  - `start` (número; mín. 0): s: cuándo aparece
+  - `end` (número; mín. 0): s: cuándo desaparece; si falta, se queda
+- `actions` (lista de objeto)
+  - `id` (texto)
+  - `kind`* (`joint` / `simulation` / `parts` / `prop` / `hand`): simulation = reproduce una simulación guardada de motion_simulate (lo único que cuenta como simulado). Todo lo demás es animación ilustrada: joint = mueve una junta según `keys`; parts = desplaza piezas según `keys`; prop = mueve un objeto, según `keys` o acompañando a `part`; hand = una mano llega, sujeta y se va
+  - `name` (texto): Qué está pasando, en pocas palabras
+  - `start` (número; mín. 0): s
+  - `end`* (número; mín. 0): s. Lo que se movió se queda donde acabó
+  - `ease` (`smooth` / `linear`): Entre puntos: arranca y frena con suavidad, o a ritmo constante
+  - `keys` (lista de objeto): Puntos en el tiempo, para joint, parts y prop
+    - `t`* (número; mín. 0): s de la escena
+    - `value` (número): En joint: posición absoluta de la junta, grados o mm; 0 = montado
+    - `offset` (3 × número): En parts y prop: desplazamiento en mm respecto a su sitio
+    - `turn` (número): En parts y prop: giro en grados alrededor de `axis`, sobre su centro
+  - `joint` (texto)
+  - `run` (texto): En simulation: id de motion_list_runs; si falta, la última
+  - `run_start` (número; mín. 0): s de la simulación por donde empieza
+  - `run_end` (número; mín. 0): s de la simulación donde acaba; si dura distinto que end - start, se ve más rápida o más lenta
+  - `parts` (lista de texto): En parts: piezas que se desplazan juntas
+  - `part` (texto): En hand: pieza que sujeta. En prop: pieza a la que acompaña, como si fuera pegado
+  - `prop` (texto): En prop: objeto que se mueve. En hand: objeto que sujeta, en lugar de una pieza
+  - `axis` (3 × número): Eje de `turn`
+  - `gesture` (`pinch` / `grip` / `press`): En hand: pinch = con dos dedos; grip = con toda la mano; press = empuja con el índice
+  - `approach` (3 × número): En hand: hacia dónde avanza al llegar, por ejemplo [0, 0, -1] desde arriba. Si falta, se elige
+  - `across` (3 × número): En hand: dirección del pulgar a los dedos; si falta, el lado más estrecho
+  - `turns` (sí/no): En hand: true = gira con lo que sujeta; false = lo acompaña sin girar la muñeca, como al dar vueltas a una manivela
+- `labels` (lista de objeto)
+  - `id` (texto)
+  - `text`* (texto)
+  - `start` (número; mín. 0): s
+  - `end` (número; mín. 0): s; si falta, hasta el final
+  - `part` (texto): Pieza a la que señala y acompaña
+  - `prop` (texto): Objeto al que señala y acompaña
+  - `at` (3 × número): Punto señalado, mm del mundo al empezar la escena. Si falta, lo alto de la pieza u objeto. Sin nada de esto, el rótulo va al pie
+- `shots` (lista de objeto): Sustituye el plano que haya en ese mismo instante
+  - `t` (número; mín. 0): s
+  - `camera` (objeto): Cámara exacta; manda sobre lo demás
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `toward` (3 × número): Hacia dónde está la cámara vista desde el objeto. X derecha, -Y frente, Z arriba
+  - `focus` (lista de texto): Ids de piezas u objetos que encuadrar; vacío = todo el ensamble
+  - `zoom` (número; de 0.05 a 20): 1 = lo justo para que quepa; 2 = el doble de cerca
 
 `scenes_put({"scene": "sc_1a2b3c4d", "labels": [{"text": "Gira a la derecha", "part": "p_1a2b3c4d", "start": 1, "end": 3}]})`  
 `scenes_put({"scene": "sc_1a2b3c4d", "actions": [{"id": "act_1", "kind": "hand", "part": "p_1a2b3c4d", "gesture": "grip", "start": 1, "end": 3}]})`  
@@ -1204,11 +1424,65 @@ Cambia los campos enviados de una escena; las listas se sustituyen enteras. Para
 - `title` (texto)
 - `description` (texto)
 - `duration` (número; de 0.5 a 60): s
-- `place` (objeto {kind, size, offset, side, part})
-- `props` (lista de objeto {id, name, shape, size, position, rotation, color, start, end}): Sustituye todos los objetos
-- `actions` (lista de objeto {id, kind, name, start, end, ease, keys, joint, run, run_start, run_end, parts, part, prop, axis, gesture, approach, across, turns}): Sustituye todas las acciones
-- `labels` (lista de objeto {id, text, start, end, part, prop, at}): Sustituye todos los rótulos
-- `shots` (lista de objeto {t, camera, toward, focus, zoom}): Sustituye todo el recorrido de cámara
+- `place` (objeto)
+  - `kind` (`none` / `table` / `wall` / `floor` / `hand`): table = sobre una mesa, a la altura de lo más bajo del ensamble; wall = pared justo detrás; floor = suelo; hand = lo sostiene una mano por `part`; none = nada
+  - `size` (3 × número): mm: [ancho X, fondo Y, grosor]. En una pared, [ancho, alto, grosor]. Si falta, según el ensamble
+  - `offset` (3 × número): mm: mueve el apoyo respecto a su sitio automático (centrado bajo el ensamble). Sirve para dejar algo al borde de la mesa
+  - `side` (`back` / `front` / `left` / `right`): En una pared, a qué lado queda
+  - `part` (texto): En hand, la pieza por la que se coge
+- `props` (lista de objeto): Sustituye todos los objetos
+  - `id` (texto): Para nombrarlo en las acciones; vacío = se pone solo
+  - `name` (texto)
+  - `shape` (`box` / `cylinder` / `sphere` / `bar` / `person`): box; cylinder (eje Z); sphere; bar = barra redonda a lo largo de X; person = maniquí de pie para dar escala
+  - `size` (3 × número): mm, su caja: [X, Y, Z]. En cylinder [diámetro, diámetro, alto]; en bar [largo, diámetro, diámetro]; en person manda el alto (1700)
+  - `position` (3 × número): mm del mundo: centro de su base
+  - `rotation` (3 × número): grados alrededor de X, Y y Z del mundo, en ese orden, girando sobre `position`
+  - `color` (texto): Si falta, gris de maqueta, para que destaque el objeto
+  - `start` (número; mín. 0): s: cuándo aparece
+  - `end` (número; mín. 0): s: cuándo desaparece; si falta, se queda
+- `actions` (lista de objeto): Sustituye todas las acciones
+  - `id` (texto)
+  - `kind`* (`joint` / `simulation` / `parts` / `prop` / `hand`): simulation = reproduce una simulación guardada de motion_simulate (lo único que cuenta como simulado). Todo lo demás es animación ilustrada: joint = mueve una junta según `keys`; parts = desplaza piezas según `keys`; prop = mueve un objeto, según `keys` o acompañando a `part`; hand = una mano llega, sujeta y se va
+  - `name` (texto): Qué está pasando, en pocas palabras
+  - `start` (número; mín. 0): s
+  - `end`* (número; mín. 0): s. Lo que se movió se queda donde acabó
+  - `ease` (`smooth` / `linear`): Entre puntos: arranca y frena con suavidad, o a ritmo constante
+  - `keys` (lista de objeto): Puntos en el tiempo, para joint, parts y prop
+    - `t`* (número; mín. 0): s de la escena
+    - `value` (número): En joint: posición absoluta de la junta, grados o mm; 0 = montado
+    - `offset` (3 × número): En parts y prop: desplazamiento en mm respecto a su sitio
+    - `turn` (número): En parts y prop: giro en grados alrededor de `axis`, sobre su centro
+  - `joint` (texto)
+  - `run` (texto): En simulation: id de motion_list_runs; si falta, la última
+  - `run_start` (número; mín. 0): s de la simulación por donde empieza
+  - `run_end` (número; mín. 0): s de la simulación donde acaba; si dura distinto que end - start, se ve más rápida o más lenta
+  - `parts` (lista de texto): En parts: piezas que se desplazan juntas
+  - `part` (texto): En hand: pieza que sujeta. En prop: pieza a la que acompaña, como si fuera pegado
+  - `prop` (texto): En prop: objeto que se mueve. En hand: objeto que sujeta, en lugar de una pieza
+  - `axis` (3 × número): Eje de `turn`
+  - `gesture` (`pinch` / `grip` / `press`): En hand: pinch = con dos dedos; grip = con toda la mano; press = empuja con el índice
+  - `approach` (3 × número): En hand: hacia dónde avanza al llegar, por ejemplo [0, 0, -1] desde arriba. Si falta, se elige
+  - `across` (3 × número): En hand: dirección del pulgar a los dedos; si falta, el lado más estrecho
+  - `turns` (sí/no): En hand: true = gira con lo que sujeta; false = lo acompaña sin girar la muñeca, como al dar vueltas a una manivela
+- `labels` (lista de objeto): Sustituye todos los rótulos
+  - `id` (texto)
+  - `text`* (texto)
+  - `start` (número; mín. 0): s
+  - `end` (número; mín. 0): s; si falta, hasta el final
+  - `part` (texto): Pieza a la que señala y acompaña
+  - `prop` (texto): Objeto al que señala y acompaña
+  - `at` (3 × número): Punto señalado, mm del mundo al empezar la escena. Si falta, lo alto de la pieza u objeto. Sin nada de esto, el rótulo va al pie
+- `shots` (lista de objeto): Sustituye todo el recorrido de cámara
+  - `t` (número; mín. 0): s
+  - `camera` (objeto): Cámara exacta; manda sobre lo demás
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `toward` (3 × número): Hacia dónde está la cámara vista desde el objeto. X derecha, -Y frente, Z arriba
+  - `focus` (lista de texto): Ids de piezas u objetos que encuadrar; vacío = todo el ensamble
+  - `zoom` (número; de 0.05 a 20): 1 = lo justo para que quepa; 2 = el doble de cerca
 - `assumptions` (lista de texto)
 
 `scenes_update({"scene": "sc_1a2b3c4d", "title": "Cómo se usa", "duration": 8})`  
@@ -1220,7 +1494,12 @@ Cambia los campos enviados de una escena; las listas se sustituyen enteras. Para
 
 Mide y deja la cota dibujada en la escena y guardada en el proyecto. Se recalcula sola cuando las piezas se mueven; si la cara o la arista desaparece, la medida se conserva marcada como perdida (`status` = lost). Se puede deshacer.
 
-- `refs`* (lista de objeto {part, face, edge, point, use}): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+- `refs`* (lista de objeto): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+  - `part`* (texto)
+  - `face` (texto)
+  - `edge` (texto)
+  - `point` (3 × número): mm, local a la pieza
+  - `use` (`surface` / `axis` / `center`): Qué tomar de la entidad
 - `kind` (`auto` / `distance` / `angle` / `radius` / `area` / `length` / `position`; por defecto `"auto"`): auto = con dos, distance; con una, radius si es redonda, area si es otra cara, length si es otra arista. distance = la mínima, mm; angle = la abertura entre las dos, grados; radius = radio y diámetro
 - `name` (texto; por defecto `""`): Nombre corto; vacío = se pone solo
 
@@ -1259,7 +1538,12 @@ Medidas guardadas, calculadas con las piezas donde están ahora. `status` = lost
 
 Mide sin guardar nada, con las piezas donde están ahora. Devuelve `value` y `unit` (mm, mm2 o deg), los puntos del mundo entre los que se mide y `exact`: true si sale de la geometría exacta, false si es sobre una malla (STL, 3MF). La distancia es la mínima en línea recta entre las dos entidades; si son paralelas añade `parallel_mm`, la separación perpendicular. Los ids de caras y aristas salen de measure_entities. Para dejar la cota a la vista usa measure_add.
 
-- `refs`* (lista de objeto {part, face, edge, point, use}): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+- `refs`* (lista de objeto): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+  - `part`* (texto)
+  - `face` (texto)
+  - `edge` (texto)
+  - `point` (3 × número): mm, local a la pieza
+  - `use` (`surface` / `axis` / `center`): Qué tomar de la entidad
 - `kind` (`auto` / `distance` / `angle` / `radius` / `area` / `length` / `position`; por defecto `"auto"`): auto = con dos, distance; con una, radius si es redonda, area si es otra cara, length si es otra arista. distance = la mínima, mm; angle = la abertura entre las dos, grados; radius = radio y diámetro
 
 `measure_take({"refs": [{"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "use": "axis"}, {"part": "p_1a2b3c4d", "face": "f_5e4f3a2b", "use": "axis"}]})`  
@@ -1417,7 +1701,7 @@ Calcula tensiones y deformaciones del estudio con Gmsh y CalculiX, que deben est
 
 - `study` (texto): Vacío = el estudio activo
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB
-- `converge` (sí/no; por defecto `false`): Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos
+- `converge` (sí/no; por defecto `false`): Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos: puede tardar varios minutos
 - `title` (texto)
 
 `fea_solve({})`  
@@ -1527,7 +1811,7 @@ Guarda cómo se usará el objeto: es lo que decide qué riesgos importan. Solo c
 ### fits_check
 *Comparar ajustes con las piezas* · consulta; cálculo largo (trabajo)
 
-Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa impresora. Cada elemento de `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = quedará más justo de lo recomendado, matches, loose = más suelto) y `change`: a qué medida llevar el agujero o el eje en el CAD. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven.
+Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa impresora. Cada elemento de `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = quedará más justo de lo recomendado, matches, loose = más suelto) y `change`: a qué medida llevar el agujero o el eje en el CAD. `not_printed` son las piezas de la pareja que no se imprimen. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven.
 
 - `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_profiles. Vacío = sin especificar
 - `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
@@ -1779,7 +2063,25 @@ Crea un panel a medida para el usuario: deslizadores, números, interruptores, l
 - `title`* (texto)
 - `note` (texto; por defecto `""`): Para qué sirve, en una frase
 - `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
-- `items`* (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source})
+- `items`* (lista de objeto)
+  - `kind`* (`slider` / `number` / `switch` / `choice` / `button` / `reading` / `text`)
+  - `label` (texto)
+  - `text` (texto): Solo en kind = text
+  - `unit` (texto)
+  - `digits` (entero; de 0 a 6)
+  - `command` (texto): Controles: comando que se ejecuta. Solo edit o session que no pidan permiso, no trabajos
+  - `params` (objeto): Controles: parámetros fijos del comando
+  - `slot` (texto): Controles con valor: camino dentro de `params` donde se pone el valor, por ejemplo «value» o «translate.2»
+  - `min` (número)
+  - `max` (número)
+  - `step` (número; mín. 0)
+  - `options` (lista de objeto)
+    - `label`* (texto)
+    - `value`* (número o sí/no o texto)
+  - `source` (objeto): reading: la cifra. En un control, su valor actual, para que el mando no mienta
+    - `command`* (texto): Comando de consulta, por ejemplo «joints.list»
+    - `params` (objeto)
+    - `path`* (texto): Camino hasta el valor dentro del resultado. Claves separadas por puntos; en una lista, un número o clave=valor para buscar: «joints.id=j_1a2b3c4d.value»
 
 `panels_create({"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "benches": ["assemble", "motion"], "items": [{"kind": "slider", "label": "Apertura", "unit": "mm", "min": -30, "max": 30, "step": 0.5, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value", "source": {"command": "joints.list", "path": "joints.id=j_jaw.value"}}, {"kind": "button", "label": "Volver al montaje", "command": "joints.reset"}]})`  
 
@@ -1826,7 +2128,25 @@ Cambia el título, la nota, dónde se ve o los elementos de un panel. Solo toca 
 - `title` (texto)
 - `note` (texto)
 - `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
-- `items` (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source}): Sustituye todos los elementos
+- `items` (lista de objeto): Sustituye todos los elementos
+  - `kind`* (`slider` / `number` / `switch` / `choice` / `button` / `reading` / `text`)
+  - `label` (texto)
+  - `text` (texto): Solo en kind = text
+  - `unit` (texto)
+  - `digits` (entero; de 0 a 6)
+  - `command` (texto): Controles: comando que se ejecuta. Solo edit o session que no pidan permiso, no trabajos
+  - `params` (objeto): Controles: parámetros fijos del comando
+  - `slot` (texto): Controles con valor: camino dentro de `params` donde se pone el valor, por ejemplo «value» o «translate.2»
+  - `min` (número)
+  - `max` (número)
+  - `step` (número; mín. 0)
+  - `options` (lista de objeto)
+    - `label`* (texto)
+    - `value`* (número o sí/no o texto)
+  - `source` (objeto): reading: la cifra. En un control, su valor actual, para que el mando no mienta
+    - `command`* (texto): Comando de consulta, por ejemplo «joints.list»
+    - `params` (objeto)
+    - `path`* (texto): Camino hasta el valor dentro del resultado. Claves separadas por puntos; en una lista, un número o clave=valor para buscar: «joints.id=j_1a2b3c4d.value»
 
 `panels_update({"panel": "panel_1a2b3c4d", "title": "Apertura de la mordaza"})`  
 
@@ -1857,7 +2177,7 @@ Trabajos recientes y su estado, sin resultados.
 ### jobs_wait
 *Esperar trabajo* · consulta
 
-Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso.
+Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo mismo que habría devuelto la herramienta que lo lanzó, o su error. Si sigue en curso, `result` es null y `job` trae el progreso: repite.
 
 - `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
 - `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera

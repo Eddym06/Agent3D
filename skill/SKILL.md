@@ -21,10 +21,10 @@ Toda respuesta trae `ok`. Si es `false`, lee `error.message`, `error.hint` y `er
 
 1. **Mira antes de tocar.** `project_get_state` da piezas, juntas y pasos con sus ids; `agent_look` te da una imagen.
 2. **Usa ids, no nombres.** `p_…` pieza, `f_…` cara, `j_…` junta. Los ids de cara cambian si cambia la forma de la cara: vuelve a consultarlos tras importar.
-3. **Un cambio, una comprobación.** Tras cada paso importante, `agent_look` y el dato numérico que toque. La imagen y el número deben contar lo mismo.
+3. **Un cambio, una comprobación.** Tras cada paso importante, `agent_look` y el dato numérico que toque. La imagen y el número deben contar lo mismo. Si `source` es `server`, no hay navegador abierto y solo ves las piezas.
 4. **Guarda un punto de control** (`project_checkpoint`) antes de probar variantes, y vuelve con `project_restore`. `project_undo` deshace cualquier edición.
 5. **Señala, no solo cuentes.** `annotations_add` deja una nota sobre la pieza o la cara exacta.
-6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs_wait` hasta que acabe. No repitas la llamada original.
+6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs_wait` hasta que acabe: entonces devuelve el resultado, o el error, de la herramienta que lo lanzó. No repitas la llamada original.
 
 Unidades siempre: mm, grados, kg, kg/m³, N, N·m, MPa, s. Z hacia arriba. Cuaterniones `[x, y, z, w]`.
 

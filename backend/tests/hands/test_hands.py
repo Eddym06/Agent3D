@@ -127,3 +127,10 @@ def test_errors_say_what_to_do(rt):
     assert rt.bus.execute("hands.plan", {"step": "s_no"}).error["code"] == "step_not_found"
     text = " ".join(registry.get(n).description for n in ("hands.plan", "hands.preview"))
     assert text.count("no agarre físico") == 2
+
+
+def test_overview_of_every_step(run, prensa):
+    out = run("hands.plan")
+    steps = prensa.project.document.steps
+    assert [r["step"] for r in out["steps"]] == [s.id for s in steps if s.parts]
+    assert all((r["clash_mm"] is None) == (r["hands"] == 0) for r in out["steps"]) and any(r["clash_mm"] for r in out["steps"])

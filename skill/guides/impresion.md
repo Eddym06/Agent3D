@@ -3,11 +3,11 @@
 **Cuándo:** preparar piezas para la impresora. Agent3D lamina y entrega el archivo; **no envía nada a ninguna máquina**. Quien pulsa «imprimir» es siempre una persona, delante de su impresora.
 
 ## Pasos
-1. Pregunta impresora y material si no constan. `print_profiles` da los nombres exactos.
-2. `print_parts` dice qué va a la cama; `print_include` lo cambia. Lo comprado empieza fuera. Deja fuera también tornillos y piezas de metal.
-3. `print_orient` busca la mejor postura. Si la pieza trabaja a tracción, decide tú: las capas se separan antes que un filamento continuo.
-4. `print_check` con el material real. Trata primero los avisos `high`.
-5. `print_slicer`. Si falta OrcaSlicer, `print_install_slicer` lo descarga: pide permiso.
+1. `print_slicer`. Si falta OrcaSlicer, `print_install_slicer` lo descarga: pide permiso. Sin él puedes orientar y revisar, pero no elegir perfil ni laminar.
+2. Pregunta impresora y material si no constan. `print_profiles` da los nombres exactos.
+3. `print_parts` dice qué va a la cama; `print_include` lo cambia. Lo comprado empieza fuera. Deja fuera también tornillos y piezas de metal.
+4. `print_orient` busca la mejor postura. Si la pieza trabaja a tracción, decide tú: las capas se separan antes que un filamento continuo.
+5. `print_check` con el material real. Trata primero los avisos `high`.
 6. `print_slice`. Da tiempo, gramos, soportes y placas, y con qué perfil.
 7. Entrega el archivo, recomienda mirar la primera capa y, si es un ajuste, imprimir antes una [probeta](ajustes.md).
 

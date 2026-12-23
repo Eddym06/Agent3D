@@ -416,7 +416,7 @@ def design_key(doc: Document, study: Study) -> str:
 class SolveParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
     quality: Quality = Field("normal", description="draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB")
-    converge: bool = Field(False, description="Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos")
+    converge: bool = Field(False, description="Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos: puede tardar varios minutos")
     title: str | None = Field(None, max_length=120)
 
 
@@ -451,7 +451,12 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
             low, high = k / rounds, (k + 1) / rounds
             note = f" (malla {k + 1})" if rounds > 1 else ""
             job.progress(low + 0.02, f"Mallando{note}")
-            mesh = msh.tetrahedralize(gmsh.path, ctx.geometry, geo, p.quality, work, job, size=size, refine=refine, limit=NONLINEAR_LIMIT if nonlinear else None)
+            try:
+                mesh = msh.tetrahedralize(gmsh.path, ctx.geometry, geo, p.quality, work, job, size=size, refine=refine, limit=NONLINEAR_LIMIT if nonlinear else None)
+            except A3DError as exc:
+                if k and exc.code == "mesh_failed":
+                    break  # La malla más fina no salió: lo ya calculado sigue valiendo.
+                raise
             if k and len(mesh.tets) > (NONLINEAR_LIMIT if nonlinear else msh.QUALITY["fine"][3]) * 1.3:
                 break  # No cabe otra vuelta: vale la anterior.
             setup = prepare(mesh, geo, study, part.density or m.density)

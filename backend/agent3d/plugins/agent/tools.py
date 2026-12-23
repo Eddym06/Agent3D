@@ -156,6 +156,12 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
     if not response.ok:
         return {"ok": False, "error": response.error, "images": []}
     result = response.result
+    if spec.name in ("jobs.wait", "jobs.get"):
+        # Un trabajo contesta igual que la herramienta que lo lanzó: su resultado o su error, no un sobre dentro de otro.
+        info = rt.jobs.get(args["job"])
+        if not info.finished:
+            return {"ok": True, "result": None, "images": [], "job": info.model_dump(exclude={"result"}), "note": f"Sigue en curso. Repite jobs_wait con job={info.id}."}
+        response.job = info
     if response.job:
         info = rt.jobs.wait(response.job.id, wait)
         if not info.finished:

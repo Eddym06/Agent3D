@@ -7,7 +7,7 @@
 2. Repasa lo que la máquina no sabe: orden lógico, si algo se queda sin apoyo, si cabe la herramienta, títulos en imperativo («Atornilla la tapa»).
 3. Corrige con `steps_update`, `steps_create` y `steps_reorder`. En `path`, las posiciones son desplazamientos respecto al sitio montado: `[{"position": [0, 0, 80]}]` la baja 80 mm. Un tornillo lleva además `turns` y `axis`.
 4. `steps_verify`: dice qué pieza choca al entrar, dónde y a qué distancia del final.
-5. `hands_plan` dice por dónde la cogen las manos y qué no cabe; `hands_set_visible` las muestra.
+5. `hands_plan` sin parámetros resume todos los pasos: por encima de 8 mm de `clash_mm` seguramente hace falta una llave o cambiar el orden. Con `step` da el detalle. `hands_set_visible` las muestra.
 6. `steps_show` lo enseña al usuario. `steps_bom` da la lista de materiales.
 
 ## Errores comunes

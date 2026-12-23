@@ -86,3 +86,10 @@ def test_only_where_it_helps(run, prensa):
     assert run("panels.list")[0]["benches"] == ["motion"] and prensa.project.document.ext["panels"]["items"][0]["benches"] == ["motion"]
     run("panels.update", panel=made["panel"], benches=[])
     assert run("panels.list")[0]["benches"] == [] and run("panels.list")[0]["items"][0]["text"] == "Gira despacio"
+
+
+def test_listed_items_can_be_sent_back(run, prensa):
+    made = run("panels.create", actor="agent", title="Mordaza", items=[
+        {"kind": "slider", "label": "Apertura", "min": -10, "max": 10, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value"}])
+    items = run("panels.list")[0]["items"]
+    assert items[0]["live"] and run("panels.update", panel=made["panel"], items=items)["panel"] == made["panel"]

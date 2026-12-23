@@ -12,7 +12,7 @@ it("corta las listas largas sin perder la cuenta", () => {
 });
 
 it("todos los códigos que envía el servidor tienen texto en los dos idiomas", () => {
-  const codes = ["supply", "spec", "material", "closed", "steps", "tool", "loose", "unchecked", "cable", "cable_step"].map((c) => `guide.missing.${c}`)
+  const codes = ["supply", "spec", "material", "closed", "steps", "tool", "loose", "unchecked", "cable", "cable_radius", "cable_step"].map((c) => `guide.missing.${c}`)
     .concat(["fastener", "catalog", "plastic", "mesh", "sheet", "bar", "metal"].map((c) => `guide.why.${c}`))
     .concat(["parts", "steps", "cables"].flatMap((w) => ["added", "removed", "changed"].map((h) => `guide.change.${w}.${h}`)), "guide.change.steps.reordered");
   for (const c of codes) for (const l of ["es", "en"] as const) expect(messages[l][c], `${l} ${c}`).toBeTruthy();

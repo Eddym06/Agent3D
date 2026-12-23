@@ -47,8 +47,23 @@ def _type(s: dict[str, Any]) -> str:
         inner = _type(s.get("items") or {})
         return f"{n} × {inner}" if n else f"lista de {inner}"
     if s.get("type") == "object" and s.get("properties"):
-        return "objeto {" + ", ".join(s["properties"]) + "}"
+        return "objeto"
     return {"string": "texto", "number": "número", "integer": "entero", "boolean": "sí/no", "object": "objeto"}.get(s.get("type", ""), "valor")
+
+
+def _fields(s: dict[str, Any], depth: int = 1) -> list[str]:
+    """Lo que lleva por dentro un objeto o una lista de objetos: sin esto, la IA tendría que adivinarlo."""
+    for o in [s, *s.get("anyOf", [])]:
+        inner = o.get("items") if o.get("type") == "array" else o
+        if isinstance(inner, dict) and inner.get("type") == "object" and inner.get("properties"):
+            out = []
+            for name, f in inner["properties"].items():
+                star = "*" if name in inner.get("required", []) else ""
+                out.append(f"{'  ' * depth}- `{name}`{star} ({_type(f)}{_range(f)}){': ' + f['description'] if f.get('description') else ''}")
+                if depth < 2:
+                    out += _fields(f, depth + 1)
+            return out
+    return []
 
 
 def _range(s: dict[str, Any]) -> str:
@@ -77,6 +92,7 @@ def render() -> str:
                     continue
                 default = f"; por defecto `{json.dumps(s['default'], ensure_ascii=False)}`" if s.get("default") not in (None, [], {}) else ""
                 out.append(f"- `{name}`{'*' if name in required else ''} ({_type(s)}{_range(s)}{default}){': ' + s['description'] if s.get('description') else ''}")
+                out += _fields(s)
             if schema["properties"]:
                 out.append("")
             for e in spec.examples[:3]:

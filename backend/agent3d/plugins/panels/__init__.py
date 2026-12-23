@@ -60,6 +60,12 @@ class Item(Model):
     options: list[Option] = Field([], max_length=12)
     source: Source | None = Field(None, description="reading: la cifra. En un control, su valor actual, para que el mando no mienta")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _copied(cls, raw: Any) -> Any:
+        """`live` sale en panels.list. Quien copie un elemento de ahí para editarlo no debe tropezar con él."""
+        return {k: v for k, v in raw.items() if k != "live"} if isinstance(raw, dict) else raw
+
     @model_validator(mode="after")
     def _shape(self) -> Item:
         if self.kind == "text":

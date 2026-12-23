@@ -7,9 +7,9 @@
 2. Pregunta la carga: cuánto, dónde y hacia dónde. 1 kg colgado son 9,81 N. Si no lo sabe, propón un valor y di que es supuesto.
 3. `fea_create_study`. La pieza necesita STEP, un solo sólido y material con módulo de Young.
 4. Busca las caras con `measure_entities`: tipo, área, centro y normal. No adivines un id.
-5. `fea_set_fixture` donde de verdad se sujeta. `fixed` = atornillada o pegada; `slide` = apoyada, resbala.
-6. `fea_set_load`: `force` en N totales, `pressure` en MPa, `moment` en N·m. `-z` es hacia abajo en el mundo; `push` empuja contra la cara.
-7. `fea_solve` con `quality: "draft"` para ver si el planteamiento tiene sentido; después `normal`. Para una cifra que importe, `converge: true`.
+5. `fea_set_fixture` donde de verdad se sujeta. `fixed` = no se mueve nada; `slide` = apoyada: resbala, pero tampoco se levanta.
+6. `fea_set_load`: `force` en N totales, `pressure` en MPa, `moment` en N·m. `-z` es hacia abajo en el mundo; `push` empuja contra la cara. Se reparte por toda la cara: si la carga real entra más arriba, añade el par que falta con `moment`.
+7. `fea_solve` con `quality: "draft"` para ver si el planteamiento tiene sentido; después `normal`. Para una cifra que importe, `converge: true`: son hasta tres cálculos y puede tardar minutos.
 8. `fea_show` lo enseña y `fea_probe` lee un punto.
 
 ## Cómo leerlo
@@ -19,7 +19,8 @@
 
 ## Errores comunes
 - **`not_held`:** falta sujetar en una dirección. El mensaje dice hacia dónde se escapa.
-- **Fijar toda la base** cuando son cuatro tornillos: fija los agujeros.
+- **Sujetarla de más:** con tornillos, fija la cara donde apoya cada cabeza. Fija el agujero solo si el tornillo va ajustado en él, y la base entera solo si va pegada. Si dudas, calcula dos sujeciones y da el rango.
+- **Olvidar los tornillos:** el estudio mira la pieza, no lo que la sujeta. Dilo.
 - **Dar la cifra de un borrador** como definitiva.
 
 ## Comprobar

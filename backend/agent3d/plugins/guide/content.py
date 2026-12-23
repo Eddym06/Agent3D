@@ -218,6 +218,8 @@ def _missing(g: dict[str, Any]) -> list[dict[str, Any]]:
             out.append({"code": code, "names": names, "parts": ids, "text": f"{text}: {_names(names)}."})
     if cut := [c for c in g["cables"] if c["lost"]]:
         out.append({"code": "cable", "names": [c["name"] for c in cut], "parts": [], "text": f"Cables sueltos, se borró la pieza de un punto: {_names([c['name'] for c in cut])}."})
+    if guess := [c for c in g["cables"] if c["min_bend_radius"] is None]:
+        out.append({"code": "cable_radius", "names": [c["name"] for c in guess], "parts": [], "text": f"Radio mínimo supuesto, falta el del fabricante: {_names([c['name'] for c in guess])}."})
     if g["steps"] and (free := [c for c in g["cables"] if not c["steps"]]):
         out.append({"code": "cable_step", "names": [c["name"] for c in free], "parts": [], "text": f"Ningún paso tiende: {_names([c['name'] for c in free])}."})
     if not g["steps"]:

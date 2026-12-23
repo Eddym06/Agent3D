@@ -14,7 +14,7 @@ Siempre responde 200 con:
 {"ok": true, "result": null, "job": {"id": "job_…", "progress": 0.4}, "note": "Sigue en curso…"}
 {"ok": false, "error": {"code": "part_not_found", "message": "…", "hint": "…", "details": {}}, "images": []}
 ```
-`wait` (0 a 120) son los segundos que espera un cálculo antes de devolverte el trabajo.
+`wait` (0 a 120) son los segundos que espera un cálculo antes de devolverte el trabajo. Sigue con `jobs_wait`, que contesta con esta misma forma.
 
 - **Imágenes:** entrégalas al modelo como contenido de imagen. Si tu API no las admite en el resultado de herramienta, ponlas en un mensaje de usuario justo después.
 - **Permisos:** quita `confirmed` de los argumentos que produzca el modelo. Ante `confirmation_required`, pregunta a la persona y repite tú con `confirmed: true`.

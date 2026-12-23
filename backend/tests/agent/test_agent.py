@@ -152,3 +152,19 @@ def test_mcp_over_http(prensa, monkeypatch):
     finally:
         server.should_exit = True
         th.join(5)
+
+
+def test_a_finished_job_answers_like_the_tool_that_started_it(rt, run, prensa):
+    first = call_tool(rt, "verify_run", {}, wait=0)
+    assert first["ok"] and first["result"] is None and first["job"]["id"]
+    done = call_tool(rt, "jobs_wait", {"job": first["job"]["id"], "timeout": 60})
+    assert done["ok"] and "findings" in done["result"]
+    bad = call_tool(rt, "fits_check", {"parts": ["p_base"]}, wait=0)
+    lost = call_tool(rt, "jobs_wait", {"job": bad["job"]["id"], "timeout": 60}) if bad["ok"] else bad
+    assert not lost["ok"] and lost["error"]["code"] == "params_invalid"
+
+
+def test_a_picture_without_browser_says_what_is_missing(rt, prensa):
+    out = call_tool(rt, "agent_look", {"width": 200, "height": 160})
+    skip_without_gl(out)
+    assert out["result"]["source"] == "server" and "cables" in out["result"]["note"]

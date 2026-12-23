@@ -56,7 +56,7 @@ class SaveParams(Params):
 
 @command("project.save", "Guardar proyecto", kind="control")
 def save(ctx: Context, p: SaveParams) -> dict[str, Any]:
-    """Guarda el proyecto en un archivo .a3d."""
+    """Guarda el proyecto en un archivo .a3d. Sin `path` usa el suyo; un ejemplo de Agent3D o un proyecto nuevo se guarda como copia en la carpeta del usuario."""
     project = ctx.app.project
     if p.path:
         path = ctx.app.resolve(p.path, suffixes=(".a3d",), exists=False)
@@ -217,7 +217,8 @@ def job_get(ctx: Context, p: JobParams) -> dict[str, Any]:
 
 @command("jobs.wait", "Esperar trabajo", blocking=True, examples=[{"job": "job_1a2b3c4d5e", "timeout": 60}])
 def job_wait(ctx: Context, p: WaitParams) -> dict[str, Any]:
-    """Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso."""
+    """Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo mismo que habría devuelto la herramienta que lo lanzó, o su error.
+    Si sigue en curso, `result` es null y `job` trae el progreso: repite."""
     return ctx.app.jobs.wait(p.job, p.timeout).model_dump()
 
 

@@ -19,7 +19,7 @@
 
 ## Errores comunes
 - **Comparar tras reimportar un STEP como proyecto nuevo:** los ids cambian y todo sale como quitado y añadido.
-- **Olvidar `project_save`:** la versión vive dentro del archivo.
+- **Olvidar `project_save`:** la versión vive dentro del archivo. Un ejemplo no se sobrescribe: se guarda como copia en la carpeta del usuario; dale otro nombre con `path`.
 - **Dejar la comparación abierta:** ciérrala con `versions_show` y `version: null`.
 - `versions_delete` no se puede deshacer: pide permiso.
 

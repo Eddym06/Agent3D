@@ -5,8 +5,9 @@
 ## Riesgos para las personas
 1. Pregunta cómo se usará y guárdalo con `safety_set_context`. Escribe lo que te digan; lo que no se sabe queda sin responder.
 2. `safety_review`. Cada riesgo trae por qué (`why`), en qué se basa (`basis`), qué falta por saber (`unknown`), qué prueba física haría falta (`test`) y qué hacer (`action`).
-3. Cuenta primero los `high`, con su prueba. Cuenta también `not_checked`.
-4. Propón arreglos. Cuando el usuario decida, `safety_note` con lo que **él** hizo o dijo.
+3. No mira qué pasa si otra pieza o la mesa frena el movimiento antes del límite: simúlalo.
+4. Cuenta primero los `high`, con su prueba. Cuenta también `not_checked`.
+5. Propón arreglos. Cuando el usuario decida, `safety_note` con lo que **él** hizo o dijo.
 
 ## Geometría antes de fabricar
 1. `verify_run`, con `min_clearance` y `min_wall` si el proceso los pide.

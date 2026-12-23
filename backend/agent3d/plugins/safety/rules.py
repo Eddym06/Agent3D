@@ -276,6 +276,8 @@ def blind(doc: Document) -> list[str]:
         out.append(f"No son sólidos cerrados: {names(doc, broken)}. Su peso y sus filos no se pueden medir bien.")
     if not doc.joints and len(doc.parts) > 1:
         out.append("No hay juntas: no se sabe qué se mueve ni qué sujeta a qué, así que no se buscaron atrapamientos.")
+    if any(j.type != "fixed" for j in doc.joints.values()):
+        out.append("El recorrido se mira entre los límites de cada junta. Si otra pieza o la mesa frena antes, el hueco real es otro; si no frena, puede haber golpes: compruébalo simulando hasta los dos límites.")
     if any(j.type == "ball" for j in doc.joints.values()):
         out.append("Los atrapamientos en rótulas no se miran.")
     out.append("No se valoran electricidad, baterías, productos químicos, presión, ruido, fuego ni normas legales.")

@@ -11,6 +11,7 @@
 6. Para que un movimiento sea **simulado**, lanza `motion_simulate` y usa una acción `simulation` con su `run`.
 
 ## Errores comunes
+- **Fiarse de una captura con `source: "server"`:** sin navegador abierto no salen los objetos, las manos ni la escena en pausa. Compruébala con `scenes_get` y `time`.
 - **Decir que «funciona» por una acción ilustrada.** Solo lo que tiene `basis: "simulated"` sale de la física.
 - **Valores de junta relativos:** son absolutos, y 0 es el montaje.
 - **Colocar un objeto por su centro:** `position` es el centro de su base.

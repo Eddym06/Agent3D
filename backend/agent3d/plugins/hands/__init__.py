@@ -41,24 +41,43 @@ def _hands(ctx: Context, pids: list[str], step: Any, gesture: str) -> dict[str, 
 
 
 class PlanParams(Params):
-    step: str | None = Field(None, description="Paso de armado; si falta, usa `parts` tal como están montadas")
+    step: str | None = Field(None, description="Paso de armado; si falta, usa `parts` tal como están montadas. Sin ninguno de los dos, resumen de todos los pasos")
     parts: list[str] = Field([], max_length=40, description="Limitar a estas piezas; vacío = todas las del paso")
     gesture: Gesture | None = Field(None, description=f"Probar otro gesto sin cambiar el paso. {GESTURES}")
 
 
-@command("hands.plan", "Cómo cogen las manos", blocking=True, targets=lambda p: p.parts, examples=[{"step": "s_1a2b3c4d"}, {"parts": ["p_1a2b3c4d"], "gesture": "pinch"}])
+@command("hands.plan", "Cómo cogen las manos", blocking=True, targets=lambda p: p.parts, examples=[{}, {"step": "s_1a2b3c4d"}, {"parts": ["p_1a2b3c4d"], "gesture": "pinch"}])
 def show_plan(ctx: Context, p: PlanParams) -> dict[str, Any]:
     """Dónde pone la animación las manos en un paso: cuántas, por qué lado llegan, qué abertura hace falta (`width_mm`) y qué toca cada dedo,
     en mm del mundo y con la pieza en su sitio. Es animación guiada, no agarre físico: no calcula fuerza ni estabilidad. `clash_mm` es cuánto
-    se metería la mano dibujada en lo ya montado (aproximado); si es grande, puede que tampoco quepa una mano de verdad: compruébalo aparte.
+    se metería la mano dibujada en lo ya montado (aproximado): hasta 8 mm es un roce normal del dibujo; por encima hay aviso y puede que tampoco quepa una
+    mano de verdad. `scale` es el tamaño con que se dibuja la mano frente a una de adulto (menos de 1 en conjuntos pequeños): si es menor que 1, una mano real
+    ocupa más. Sin parámetros devuelve `steps`, un resumen de cada paso con su peor `clash_mm`.
     Para cambiar el gesto de un paso usa steps.update con `gesture`."""
     step = get_step(ctx.doc, p.step) if p.step else None
     for pid in p.parts:
         ctx.part(pid)
     pids = [x for x in (step.parts if step else p.parts) if not p.parts or x in p.parts]
+    if not pids and step is None and ctx.doc.steps:
+        return _overview(ctx, p.gesture)
     if not pids:
-        raise A3DError("nothing_given", "Indica un paso, o las piezas que cogen las manos.")
-    gesture = p.gesture or (step.gesture if step else "none")
+        raise A3DError("nothing_given", "Indica un paso, o las piezas que cogen las manos.", hint="Todavía no hay pasos: créalos con steps.propose, o da `parts`." if not ctx.doc.steps else None)
+    return _plan(ctx, pids, step, p.gesture or (step.gesture if step else "none"))
+
+
+def _overview(ctx: Context, gesture: str | None) -> dict[str, Any]:
+    rows, scale = [], 1.0
+    for i, step in enumerate(ctx.doc.steps):
+        if not step.parts:
+            continue
+        plan = _plan(ctx, step.parts, step, gesture or step.gesture)
+        scale, hands = plan["scale"], [h for found in plan["hands"].values() for h in found]
+        rows.append({"step": step.id, "number": i + 1, "title": step.title, "gesture": plan["gesture"], "hands": len(hands),
+                     "clash_mm": max((h["clash_mm"] for h in hands), default=None), "warnings": plan["warnings"]})
+    return {"scale": scale, "steps": rows, "note": NOTE}
+
+
+def _plan(ctx: Context, pids: list[str], step: Any, gesture: str) -> dict[str, Any]:
     out = _hands(ctx, pids, step, gesture)
     lost = [ctx.doc.parts[k].name for k, hands in out["hands"].items() if not hands]
     tight = [ctx.doc.parts[k].name for k, hands in out["hands"].items() if hands and max(h["clash_mm"] for h in hands) > 8]

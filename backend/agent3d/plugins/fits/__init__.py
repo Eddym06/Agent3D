@@ -13,6 +13,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
+from ...core.materials import PRINTED
 from ...core.models import Document, Group, Model, Part, Pose
 from ...core.project import new_id
 from ..assembly.bounds import world_bounds
@@ -283,7 +284,7 @@ class CheckParams(Conditions):
 def check(ctx: Context, p: CheckParams) -> dict[str, Any]:
     """Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa impresora. Cada elemento de `fits` trae
     `today` y `recommended` (mm por lado), `verdict` (tight = quedará más justo de lo recomendado, matches, loose = más suelto) y `change`: a qué medida
-    llevar el agujero o el eje en el CAD. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven."""
+    llevar el agujero o el eje en el CAD. `not_printed` son las piezas de la pareja que no se imprimen. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven."""
     doc = ctx.doc
     if p.parts and len(p.parts) != 2:
         raise A3DError("params_invalid", "Indica exactamente dos piezas, o ninguna para mirar todas las juntas.")
@@ -309,6 +310,11 @@ def check(ctx: Context, p: CheckParams) -> dict[str, Any]:
     return {"fits": rows, "without_fit": empty, "note": "La holgura es la del diseño. La pieza impresa sale algo distinta: por eso manda la probeta."}
 
 
+def _other(part: Part) -> bool:
+    """No sale de una impresora 3D: lo dice su origen o, si nadie lo ha decidido, su material."""
+    return part.supply in ("buy", "cut", "make") or (part.supply is None and part.material is not None and part.material not in PRINTED)
+
+
 def _row(doc: Document, g: Gap, advice: dict[str, Any]) -> dict[str, Any]:
     round_ = g.kind == "cylinder"
     today = (g.hole - g.diameter) / 2 if round_ and g.hole and g.diameter else g.gap  # Centrado: descentrar un eje no cambia el ajuste.
@@ -323,4 +329,4 @@ def _row(doc: Document, g: Gap, advice: dict[str, Any]) -> dict[str, Any]:
             "shaft_in": shaft, "hole_in": (g.b if shaft == g.a else g.a) if round_ else None, "diameter": round(g.diameter, 3) if g.diameter else None, "hole": round(g.hole, 3) if g.hole else None,
             "today": round(today, 4), "recommended": advice["clearance"], "basis": advice["basis"], "source": advice["source"], "url": advice["url"], "verdict": verdict, "change": change,
             "point": [round(float(v), 3) for v in g.point], "faces": [*({"part": g.a, "face": f} for f in g.faces_a), *({"part": g.b, "face": f} for f in g.faces_b)],
-            "accuracy": round(g.accuracy, 4), "not_printed": [x for x in (g.a, g.b) if doc.parts[x].supply in ("buy", "cut", "make")]}
+            "accuracy": round(g.accuracy, 4), "not_printed": [x for x in (g.a, g.b) if _other(doc.parts[x])]}
