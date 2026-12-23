@@ -12,7 +12,7 @@ import uuid
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
 from build123d import Compound, Shape, export_step, import_step
 from pydantic import ValidationError
@@ -21,14 +21,14 @@ from .. import __version__
 from .errors import A3DError
 from .geometry import GeometryStore, MeshData
 from .materials import default_materials
-from .models import SCHEMA_VERSION, Document, HistoryInfo, Manifest, Session
+from .models import SCHEMA_VERSION, Document, Geometry, HistoryInfo, Manifest, Model, Session
 
-DICT_SECTIONS = ("geometries", "groups", "parts", "materials", "joints", "annotations", "ext")
+DICT_SECTIONS = ("geometries", "groups", "parts", "materials", "joints", "annotations", "cables", "ext")
 MAX_ENTRY = 1_500_000_000
 MAX_TOTAL = 3_000_000_000
 MAX_ENTRIES = 20_000
 _ENTRY = re.compile(
-    r"^(manifest\.json|geometria\.step|anotaciones/[\w.\-]+|mallas/[\w.\-]+\.a3dm|resultados/[\w.\-]+(/[\w.\-]+)*)$"
+    r"^(manifest\.json|geometria\.step|anotaciones/[\w.\-]+|mallas/[\w.\-]+\.a3dm|versiones/[\w.\-]+\.json|resultados/[\w.\-]+(/[\w.\-]+)*)$"
 )
 
 
@@ -39,7 +39,7 @@ def new_id(prefix: str) -> str:
 def clone_document(doc: Document) -> Document:
     """Copia de trabajo. Las geometrías son inmutables, así que solo se copia su diccionario."""
     copy = doc.model_copy()
-    for section in ("groups", "parts", "materials", "joints", "annotations"):
+    for section in ("groups", "parts", "materials", "joints", "annotations", "cables"):
         setattr(copy, section, {k: v.model_copy(deep=True) for k, v in getattr(doc, section).items()})
     copy.geometries = dict(doc.geometries)
     copy.steps = [s.model_copy(deep=True) for s in doc.steps]
@@ -74,7 +74,7 @@ def check_document(doc: Document) -> None:
         return A3DError("document_invalid", what, details=details,
                         hint="El cambio se descartó; el documento no se modificó.")
 
-    for section in ("geometries", "groups", "parts", "materials", "joints", "annotations"):
+    for section in ("geometries", "groups", "parts", "materials", "joints", "annotations", "cables"):
         for key, value in getattr(doc, section).items():
             if key != value.id:
                 raise bad(f"El identificador «{key}» no coincide con su contenido.", section=section)
@@ -107,6 +107,20 @@ def check_document(doc: Document) -> None:
         missing = [p for p in s.parts if p not in doc.parts]
         if missing:
             raise bad(f"El paso «{s.title}» usa piezas que no existen.", step=s.id, parts=missing)
+        if lost := [c for c in s.cables if c not in doc.cables]:
+            raise bad(f"El paso «{s.title}» usa cables que no existen.", step=s.id, cables=lost)
+
+
+class Version(Model):
+    """Copia con nombre del documento. Se guarda en el .a3d, fuera del historial de deshacer."""
+
+    id: str
+    name: str
+    note: str = ""
+    author: Literal["human", "agent", "system"] = "human"
+    auto: bool = False
+    created: str
+    document: Document
 
 
 @dataclass
@@ -126,13 +140,19 @@ class Project:
         self.saved_revision = 0
         self.results: dict[str, bytes] = {}
         self.checkpoints: dict[str, Document] = {}
+        self.versions: dict[str, Version] = {}  # De la más antigua a la más reciente
+        self._touched = False
         self._undo: list[_Change] = []
         self._redo: list[_Change] = []
         self._step: tuple[tuple[str, ...], bytes] | None = None
 
     @property
     def dirty(self) -> bool:
-        return self.revision != self.saved_revision
+        return self._touched or self.revision != self.saved_revision
+
+    def touch(self) -> None:
+        """Hay algo que guardar aunque el documento no haya cambiado."""
+        self._touched = True
 
     @property
     def history(self) -> HistoryInfo:
@@ -201,6 +221,7 @@ class Project:
         doc = clone_document(self.document)
         used = {p.geometry for p in doc.parts.values()}
         doc.geometries = {k: v for k, v in doc.geometries.items() if k in used}
+        old = {k: g for v in self.versions.values() for k, g in v.document.geometries.items() if k not in doc.geometries}
         manifest = Manifest(
             generator=f"Agent3D {__version__}",
             saved=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -213,10 +234,18 @@ class Project:
         try:
             with os.fdopen(fd, "wb") as raw, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
                 z.writestr("manifest.json", manifest.model_dump_json(indent=1))
-                if doc.geometries:
-                    ids = tuple(sorted(doc.geometries))
-                    z.writestr("geometria.step", self._step_bytes(ids))
-                    for gid in ids:
+                if old:
+                    z.writestr("versiones/geometrias.json", json.dumps({k: g.model_dump() for k, g in old.items()}))
+                for v in self.versions.values():
+                    # Las geometrías se comparten: cada versión solo guarda sus ids.
+                    data = v.model_dump()
+                    data["document"]["geometries"] = {}
+                    data["geometries"] = sorted(v.document.geometries)
+                    z.writestr(f"versiones/{v.id}.json", json.dumps(data, ensure_ascii=False))
+                if every := {**doc.geometries, **old}:
+                    if ids := tuple(sorted(k for k, g in every.items() if g.source == "brep")):
+                        z.writestr("geometria.step", self._step_bytes(ids))
+                    for gid in sorted(every):
                         z.writestr(f"mallas/{gid}.a3dm", self.geometry.mesh(gid).encode())
                 for name, data in self.results.items():
                     z.writestr(f"resultados/{name}", data)
@@ -226,6 +255,7 @@ class Project:
             raise
         self.path = path
         self.saved_revision = self.revision
+        self._touched = False
 
     @classmethod
     def load(cls, path: Path) -> Project:
@@ -264,7 +294,20 @@ class Project:
         doc = manifest.document
         check_document(doc)
         project = cls()
-        if doc.geometries:
+        try:
+            stored = {n: json.loads(z.read(n)) for n in sorted(names) if n.startswith("versiones/")}
+            old = {k: Geometry.model_validate(g) for k, g in stored.pop("versiones/geometrias.json", {}).items()}
+        except (ValueError, AttributeError) as exc:
+            raise A3DError("a3d_invalid", "Las versiones guardadas no cumplen el formato.", details=str(exc)[:500]) from exc
+        every = {**old, **doc.geometries}
+        for gid, meta in every.items():
+            if gid != meta.id:
+                raise A3DError("a3d_invalid", "Hay una geometría con el identificador cambiado.", details={"geometry": gid})
+            if meta.source == "mesh":
+                if f"mallas/{gid}.a3dm" not in names:
+                    raise A3DError("a3d_corrupt", "Falta una malla dentro del proyecto.", details={"missing": gid})
+                every[gid] = project.geometry.add_mesh(MeshData.decode(z.read(f"mallas/{gid}.a3dm")), meta=meta)
+        if exact := {k: g for k, g in every.items() if g.source == "brep"}:
             if "geometria.step" not in names:
                 raise A3DError("a3d_corrupt", "Falta geometria.step dentro del proyecto.")
             step = z.read("geometria.step")
@@ -275,12 +318,23 @@ class Project:
                     root = import_step(file)
                 except Exception as exc:
                     raise A3DError("step_invalid", "La geometría guardada no se puede leer.", details=str(exc)) from exc
-            shapes = {s.label: s for s in ([root] if root.label in doc.geometries else root.children)}
-            missing = [g for g in doc.geometries if g not in shapes]
+            shapes = {s.label: s for s in ([root] if root.label in exact else root.children)}
+            missing = [g for g in exact if g not in shapes]
             if missing:
                 raise A3DError("a3d_corrupt", "Faltan geometrías en geometria.step.", details={"missing": missing[:20]})
-            for gid, meta in list(doc.geometries.items()):
-                doc.geometries[gid] = project.geometry.add(_detach(shapes[gid]), meta=meta)
+            for gid, meta in exact.items():
+                every[gid] = project.geometry.add(_detach(shapes[gid]), meta=meta)
+        doc.geometries = {k: every[k] for k in doc.geometries}
+        try:
+            for data in stored.values():
+                ids = data.pop("geometries")
+                version = Version.model_validate(data)
+                version.document.geometries = {k: every[k] for k in ids}
+                check_document(version.document)
+                project.versions[version.id] = version
+        except (ValueError, KeyError, TypeError, AttributeError, A3DError) as exc:
+            raise A3DError("a3d_invalid", "Las versiones guardadas no cumplen el formato.", details=str(exc)[:500]) from exc
+        project.versions = dict(sorted(project.versions.items(), key=lambda kv: kv[1].created))
         for name in names:
             if name.startswith("resultados/"):
                 project.results[name.removeprefix("resultados/")] = z.read(name)

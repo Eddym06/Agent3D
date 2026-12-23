@@ -4,6 +4,8 @@ export interface Wire {
   Anchor?: Anchor;
   Annotation?: Annotation;
   AppState?: AppState;
+  Cable?: Cable;
+  CablePoint?: CablePoint;
   Camera?: Camera;
   CommandRequest?: CommandRequest;
   CommandResponse?: CommandResponse;
@@ -26,10 +28,13 @@ export interface Wire {
   Motor?: Motor;
   Part?: Part;
   Pose?: Pose2;
+  Purchase?: Purchase;
+  SavedView?: SavedView;
   SectionPlane?: SectionPlane;
   Selection?: Selection;
   Session?: Session;
   Step?: Step;
+  Stroke?: Stroke;
   Units?: Units;
 }
 export interface Anchor {
@@ -46,7 +51,83 @@ export interface Annotation {
   created: string;
   id: string;
   resolved: boolean;
+  /**
+   * Dibujo sobre `view`
+   *
+   * @maxItems 200
+   */
+  strokes: Stroke[];
   text: string;
+  view: SavedView | null;
+}
+/**
+ * Trazo a mano sobre una vista guardada.
+ */
+export interface Stroke {
+  color: string;
+  /**
+   * Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda
+   *
+   * @minItems 1
+   * @maxItems 2000
+   */
+  points: [[number, number], ...[number, number][]];
+  /**
+   * px sobre una vista de 1000 px de ancho
+   */
+  width: number;
+}
+/**
+ * Desde dónde se miraba. Permite volver a la misma vista y que la IA entienda un dibujo.
+ */
+export interface SavedView {
+  /**
+   * Ancho entre alto del visor al guardar
+   */
+  aspect: number;
+  camera: Camera;
+  /**
+   * Imagen guardada, clave dentro de resultados/
+   */
+  capture: string | null;
+  explode: number;
+  /**
+   * Piezas ocultas en ese momento
+   */
+  hidden: string[];
+  section: SectionPlane;
+}
+export interface Camera {
+  fov: number;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  position: [number, number, number];
+  projection: "perspective" | "orthographic";
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  target: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  up: [number, number, number];
+}
+export interface SectionPlane {
+  cap: boolean;
+  enabled: boolean;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  normal: [number, number, number];
+  /**
+   * Distancia del plano al origen a lo largo de la normal, mm
+   */
+  offset: number;
 }
 /**
  * Todo lo que un cliente necesita para dibujar la aplicación.
@@ -66,6 +147,9 @@ export interface AppState {
 export interface Document {
   annotations: {
     [k: string]: Annotation;
+  };
+  cables: {
+    [k: string]: Cable;
   };
   /**
    * Datos persistentes de cada plugin, bajo su propio id
@@ -96,6 +180,46 @@ export interface Document {
   units: Units;
 }
 /**
+ * Recorrido físico de un cable o manguera. No describe conexiones ni circuitos.
+ */
+export interface Cable {
+  color: string;
+  /**
+   * Diámetro exterior, mm
+   */
+  diameter: number;
+  id: string;
+  kind: "cable" | "hose" | "tube";
+  /**
+   * Radio mínimo de curvatura al eje, mm
+   */
+  min_bend_radius: number;
+  name: string;
+  /**
+   * Del origen al destino
+   *
+   * @minItems 2
+   * @maxItems 200
+   */
+  points: [CablePoint, CablePoint, ...CablePoint[]];
+  /**
+   * Holgura añadida a la longitud, 0.05 = 5 %
+   */
+  slack: number;
+  /**
+   * Tipo o referencia, para la lista de materiales
+   */
+  spec: string;
+}
+export interface CablePoint {
+  anchor: Anchor;
+  /**
+   * Hay una sujeción en este punto
+   */
+  clamp: boolean;
+  name: string;
+}
+/**
  * Forma inmutable compartida por una o más piezas. La B-Rep vive en geometria.step.
  */
 export interface Geometry {
@@ -115,10 +239,22 @@ export interface Geometry {
    * @maxItems 3
    */
   center_of_mass: [number, number, number];
+  /**
+   * Falso si la superficie tiene huecos o está dañada: volumen y masa no son fiables
+   */
+  closed: boolean;
   faces: Face[];
   id: string;
+  /**
+   * Problemas encontrados al importar, para mostrarlos
+   */
+  issues: string[];
   name: string;
   solids: number;
+  /**
+   * mesh = viene de STL o 3MF: sin superficies exactas; sus caras son zonas detectadas
+   */
+  source: "brep" | "mesh";
   triangles: number;
   /**
    * mm³; 0 si no es un sólido cerrado
@@ -280,6 +416,11 @@ export interface Part {
    */
   parent: string | null;
   pose: Pose1;
+  purchase: Purchase | null;
+  /**
+   * Comprar, imprimir, cortar u otro proceso; null = sin decidir
+   */
+  supply: ("buy" | "print" | "cut" | "make") | null;
   visible: boolean;
 }
 /**
@@ -316,9 +457,25 @@ export interface Pose1 {
    */
   quat: [number, number, number, number];
 }
+/**
+ * Cómo conseguir una pieza comercial. Son datos escritos por alguien, no una oferta comprobada.
+ */
+export interface Purchase {
+  reference: string;
+  /**
+   * Especificación que basta para comprarla, por ejemplo «Tornillo ISO 4762 M6×40, 8.8»
+   */
+  spec: string;
+  supplier: string;
+  url: string | null;
+}
 export interface Step {
   action: "place" | "insert" | "screw" | "snap" | "press" | "glue" | "other";
   axis: [number, number, number] | null;
+  /**
+   * Cables o mangueras que se tienden en este paso
+   */
+  cables: string[];
   description: string;
   /**
    * s
@@ -416,38 +573,6 @@ export interface Session {
   section: SectionPlane;
   selection: Selection;
   shadows: boolean;
-}
-export interface Camera {
-  fov: number;
-  /**
-   * @minItems 3
-   * @maxItems 3
-   */
-  position: [number, number, number];
-  projection: "perspective" | "orthographic";
-  /**
-   * @minItems 3
-   * @maxItems 3
-   */
-  target: [number, number, number];
-  /**
-   * @minItems 3
-   * @maxItems 3
-   */
-  up: [number, number, number];
-}
-export interface SectionPlane {
-  cap: boolean;
-  enabled: boolean;
-  /**
-   * @minItems 3
-   * @maxItems 3
-   */
-  normal: [number, number, number];
-  /**
-   * Distancia del plano al origen a lo largo de la normal, mm
-   */
-  offset: number;
 }
 export interface Selection {
   faces: FaceRef[];

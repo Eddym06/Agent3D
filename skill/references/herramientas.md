@@ -19,7 +19,7 @@ Recuerda el estado actual con un nombre para poder volver a él. Dura mientras e
 
 Lee el proyecto abierto: piezas, juntas, pasos, materiales y vista. Empieza por aquí.
 
-- `include` (lista de texto; por defecto `["parts", "joints", "steps"]`): Secciones: parts, groups, joints, steps, materials, geometries, annotations, session, ext
+- `include` (lista de texto; por defecto `["parts", "joints", "steps"]`): Secciones: parts, groups, joints, steps, materials, geometries, annotations, cables, session, ext
 - `parts` (lista de texto): Limitar a estas piezas
 - `faces` (sí/no; por defecto `false`): Incluir las caras de cada geometría; úsalo con `parts` acotado
 

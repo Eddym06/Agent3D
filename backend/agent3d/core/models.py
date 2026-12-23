@@ -88,12 +88,31 @@ class Geometry(Model):
     solids: int
     triangles: int = 0
     faces: list[Face] = []
+    source: Literal["brep", "mesh"] = Field("brep", description="mesh = viene de STL o 3MF: sin superficies exactas; sus caras son zonas detectadas")
+    closed: bool = Field(True, description="Falso si la superficie tiene huecos o está dañada: volumen y masa no son fiables")
+    issues: list[str] = Field([], description="Problemas encontrados al importar, para mostrarlos")
 
 
 class Group(Model):
     id: str
     name: str
     parent: str | None = None
+
+
+class Purchase(Model):
+    """Cómo conseguir una pieza comercial. Son datos escritos por alguien, no una oferta comprobada."""
+
+    spec: str = Field("", max_length=300, description="Especificación que basta para comprarla, por ejemplo «Tornillo ISO 4762 M6×40, 8.8»")
+    supplier: str = Field("", max_length=120)
+    reference: str = Field("", max_length=120)
+    url: str | None = Field(None, max_length=500)
+
+    @field_validator("url")
+    @classmethod
+    def _web(cls, u: str | None) -> str | None:
+        if u and not u.startswith(("https://", "http://")):
+            raise ValueError("solo se admiten enlaces http o https")
+        return u or None
 
 
 class Part(Model):
@@ -108,6 +127,8 @@ class Part(Model):
     color: str | None = Field(None, description="Sustituye al color del material, #rrggbb")
     visible: bool = True
     locked: bool = False
+    supply: Literal["buy", "print", "cut", "make"] | None = Field(None, description="Comprar, imprimir, cortar u otro proceso; null = sin decidir")
+    purchase: Purchase | None = None
 
     @field_validator("color")
     @classmethod
@@ -187,12 +208,77 @@ class Step(Model):
     gesture: Gesture = "none"
     duration: float = Field(1.2, gt=0, le=60, description="s")
     warnings: list[str] = []
+    cables: list[str] = Field([], description="Cables o mangueras que se tienden en este paso")
 
 
 class Anchor(Model):
     part: str | None = None
     face: str | None = None
     point: Vec3 | None = Field(None, description="Local a la pieza si hay `part`; si no, mundo")
+
+
+class Camera(Model):
+    position: Vec3 = (260.0, -320.0, 220.0)
+    target: Vec3 = (0.0, 0.0, 0.0)
+    up: Vec3 = (0.0, 0.0, 1.0)
+    fov: float = Field(35.0, gt=1, lt=120)
+    projection: Literal["perspective", "orthographic"] = "perspective"
+
+
+class SectionPlane(Model):
+    enabled: bool = False
+    normal: Vec3 = (1.0, 0.0, 0.0)
+    offset: float = Field(0.0, description="Distancia del plano al origen a lo largo de la normal, mm")
+    cap: bool = True
+
+
+class SavedView(Model):
+    """Desde dónde se miraba. Permite volver a la misma vista y que la IA entienda un dibujo."""
+
+    camera: Camera = Field(default_factory=Camera)
+    aspect: float = Field(1.6, gt=0.1, lt=10, description="Ancho entre alto del visor al guardar")
+    section: SectionPlane = Field(default_factory=SectionPlane)
+    explode: float = Field(0.0, ge=0, le=1)
+    hidden: list[str] = Field([], description="Piezas ocultas en ese momento")
+    capture: str | None = Field(None, description="Imagen guardada, clave dentro de resultados/")
+
+
+class Stroke(Model):
+    """Trazo a mano sobre una vista guardada."""
+
+    points: list[tuple[float, float]] = Field(min_length=1, max_length=2000, description="Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda")
+    color: str = Field("#2f78d4", pattern=r"^#[0-9a-fA-F]{6}$")
+    width: float = Field(3.0, gt=0, le=40, description="px sobre una vista de 1000 px de ancho")
+
+
+class EntityRef(Model):
+    """Algo que se puede medir o señalar: una cara, una arista o un punto de una pieza."""
+
+    part: str
+    face: str | None = None
+    edge: str | None = None
+    point: Vec3 | None = Field(None, description="mm, local a la pieza")
+    use: Literal["surface", "axis", "center"] = Field("surface", description="Qué tomar de la entidad")
+
+
+class CablePoint(Model):
+    anchor: Anchor
+    clamp: bool = Field(False, description="Hay una sujeción en este punto")
+    name: str = ""
+
+
+class Cable(Model):
+    """Recorrido físico de un cable o manguera. No describe conexiones ni circuitos."""
+
+    id: str
+    name: str
+    kind: Literal["cable", "hose", "tube"] = "cable"
+    diameter: float = Field(gt=0, le=500, description="Diámetro exterior, mm")
+    min_bend_radius: float = Field(gt=0, description="Radio mínimo de curvatura al eje, mm")
+    points: list[CablePoint] = Field(min_length=2, max_length=200, description="Del origen al destino")
+    slack: float = Field(0.0, ge=0, le=1, description="Holgura añadida a la longitud, 0.05 = 5 %")
+    color: str = Field("#2b2f33", pattern=r"^#[0-9a-fA-F]{6}$")
+    spec: str = Field("", max_length=300, description="Tipo o referencia, para la lista de materiales")
 
 
 class Annotation(Model):
@@ -202,6 +288,8 @@ class Annotation(Model):
     author: Literal["human", "agent"] = "human"
     resolved: bool = False
     created: str
+    view: SavedView | None = None
+    strokes: list[Stroke] = Field([], max_length=200, description="Dibujo sobre `view`")
 
 
 class Document(Model):
@@ -217,6 +305,7 @@ class Document(Model):
     joints: dict[str, Joint] = {}
     steps: list[Step] = []
     annotations: dict[str, Annotation] = {}
+    cables: dict[str, Cable] = {}
     ext: dict[str, dict[str, Any]] = Field(
         {}, description="Datos persistentes de cada plugin, bajo su propio id"
     )
@@ -244,21 +333,6 @@ class FaceRef(Model):
 class Selection(Model):
     parts: list[str] = []
     faces: list[FaceRef] = []
-
-
-class Camera(Model):
-    position: Vec3 = (260.0, -320.0, 220.0)
-    target: Vec3 = (0.0, 0.0, 0.0)
-    up: Vec3 = (0.0, 0.0, 1.0)
-    fov: float = Field(35.0, gt=1, lt=120)
-    projection: Literal["perspective", "orthographic"] = "perspective"
-
-
-class SectionPlane(Model):
-    enabled: bool = False
-    normal: Vec3 = (1.0, 0.0, 0.0)
-    offset: float = Field(0.0, description="Distancia del plano al origen a lo largo de la normal, mm")
-    cap: bool = True
 
 
 class Session(Model):

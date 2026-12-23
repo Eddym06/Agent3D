@@ -90,9 +90,30 @@
      "title": "Resolved",
      "type": "boolean"
     },
+    "strokes": {
+     "default": [],
+     "description": "Dibujo sobre `view`",
+     "items": {
+      "$ref": "#/$defs/Stroke"
+     },
+     "maxItems": 200,
+     "title": "Strokes",
+     "type": "array"
+    },
     "text": {
      "title": "Text",
      "type": "string"
+    },
+    "view": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SavedView"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "required": [
@@ -101,7 +122,9 @@
     "anchor",
     "author",
     "resolved",
-    "created"
+    "created",
+    "view",
+    "strokes"
    ],
    "title": "Annotation",
    "type": "object"
@@ -159,6 +182,113 @@
     "jobs"
    ],
    "title": "AppState",
+   "type": "object"
+  },
+  "Cable": {
+   "additionalProperties": false,
+   "description": "Recorrido físico de un cable o manguera. No describe conexiones ni circuitos.",
+   "properties": {
+    "color": {
+     "default": "#2b2f33",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "title": "Color",
+     "type": "string"
+    },
+    "diameter": {
+     "description": "Diámetro exterior, mm",
+     "exclusiveMinimum": 0,
+     "maximum": 500,
+     "title": "Diameter",
+     "type": "number"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "default": "cable",
+     "enum": [
+      "cable",
+      "hose",
+      "tube"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "min_bend_radius": {
+     "description": "Radio mínimo de curvatura al eje, mm",
+     "exclusiveMinimum": 0,
+     "title": "Min Bend Radius",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "points": {
+     "description": "Del origen al destino",
+     "items": {
+      "$ref": "#/$defs/CablePoint"
+     },
+     "maxItems": 200,
+     "minItems": 2,
+     "title": "Points",
+     "type": "array"
+    },
+    "slack": {
+     "default": 0.0,
+     "description": "Holgura añadida a la longitud, 0.05 = 5 %",
+     "maximum": 1,
+     "minimum": 0,
+     "title": "Slack",
+     "type": "number"
+    },
+    "spec": {
+     "default": "",
+     "description": "Tipo o referencia, para la lista de materiales",
+     "maxLength": 300,
+     "title": "Spec",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "kind",
+    "diameter",
+    "min_bend_radius",
+    "points",
+    "slack",
+    "color",
+    "spec"
+   ],
+   "title": "Cable",
+   "type": "object"
+  },
+  "CablePoint": {
+   "additionalProperties": false,
+   "properties": {
+    "anchor": {
+     "$ref": "#/$defs/Anchor"
+    },
+    "clamp": {
+     "default": false,
+     "description": "Hay una sujeción en este punto",
+     "title": "Clamp",
+     "type": "boolean"
+    },
+    "name": {
+     "default": "",
+     "title": "Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "anchor",
+    "clamp",
+    "name"
+   ],
+   "title": "CablePoint",
    "type": "object"
   },
   "Camera": {
@@ -372,6 +502,14 @@
      "title": "Annotations",
      "type": "object"
     },
+    "cables": {
+     "additionalProperties": {
+      "$ref": "#/$defs/Cable"
+     },
+     "default": {},
+     "title": "Cables",
+     "type": "object"
+    },
     "ext": {
      "additionalProperties": {
       "additionalProperties": true,
@@ -453,6 +591,7 @@
     "joints",
     "steps",
     "annotations",
+    "cables",
     "ext"
    ],
    "title": "Document",
@@ -724,6 +863,12 @@
      "title": "Center Of Mass",
      "type": "array"
     },
+    "closed": {
+     "default": true,
+     "description": "Falso si la superficie tiene huecos o está dañada: volumen y masa no son fiables",
+     "title": "Closed",
+     "type": "boolean"
+    },
     "faces": {
      "default": [],
      "items": {
@@ -736,6 +881,15 @@
      "title": "Id",
      "type": "string"
     },
+    "issues": {
+     "default": [],
+     "description": "Problemas encontrados al importar, para mostrarlos",
+     "items": {
+      "type": "string"
+     },
+     "title": "Issues",
+     "type": "array"
+    },
     "name": {
      "default": "",
      "title": "Name",
@@ -744,6 +898,16 @@
     "solids": {
      "title": "Solids",
      "type": "integer"
+    },
+    "source": {
+     "default": "brep",
+     "description": "mesh = viene de STL o 3MF: sin superficies exactas; sus caras son zonas detectadas",
+     "enum": [
+      "brep",
+      "mesh"
+     ],
+     "title": "Source",
+     "type": "string"
     },
     "triangles": {
      "default": 0,
@@ -766,7 +930,10 @@
     "center_of_mass",
     "solids",
     "triangles",
-    "faces"
+    "faces",
+    "source",
+    "closed",
+    "issues"
    ],
    "title": "Geometry",
    "type": "object"
@@ -1931,6 +2098,36 @@
      "$ref": "#/$defs/Pose",
      "description": "Pose actual, absoluta"
     },
+    "purchase": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Purchase"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "supply": {
+     "anyOf": [
+      {
+       "enum": [
+        "buy",
+        "print",
+        "cut",
+        "make"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Comprar, imprimir, cortar u otro proceso; null = sin decidir",
+     "title": "Supply"
+    },
     "visible": {
      "default": true,
      "title": "Visible",
@@ -1948,7 +2145,9 @@
     "density",
     "color",
     "visible",
-    "locked"
+    "locked",
+    "supply",
+    "purchase"
    ],
    "title": "Part",
    "type": "object"
@@ -2011,6 +2210,111 @@
     "quat"
    ],
    "title": "Pose",
+   "type": "object"
+  },
+  "Purchase": {
+   "additionalProperties": false,
+   "description": "Cómo conseguir una pieza comercial. Son datos escritos por alguien, no una oferta comprobada.",
+   "properties": {
+    "reference": {
+     "default": "",
+     "maxLength": 120,
+     "title": "Reference",
+     "type": "string"
+    },
+    "spec": {
+     "default": "",
+     "description": "Especificación que basta para comprarla, por ejemplo «Tornillo ISO 4762 M6×40, 8.8»",
+     "maxLength": 300,
+     "title": "Spec",
+     "type": "string"
+    },
+    "supplier": {
+     "default": "",
+     "maxLength": 120,
+     "title": "Supplier",
+     "type": "string"
+    },
+    "url": {
+     "anyOf": [
+      {
+       "maxLength": 500,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Url"
+    }
+   },
+   "required": [
+    "spec",
+    "supplier",
+    "reference",
+    "url"
+   ],
+   "title": "Purchase",
+   "type": "object"
+  },
+  "SavedView": {
+   "additionalProperties": false,
+   "description": "Desde dónde se miraba. Permite volver a la misma vista y que la IA entienda un dibujo.",
+   "properties": {
+    "aspect": {
+     "default": 1.6,
+     "description": "Ancho entre alto del visor al guardar",
+     "exclusiveMaximum": 10,
+     "exclusiveMinimum": 0.1,
+     "title": "Aspect",
+     "type": "number"
+    },
+    "camera": {
+     "$ref": "#/$defs/Camera"
+    },
+    "capture": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Imagen guardada, clave dentro de resultados/",
+     "title": "Capture"
+    },
+    "explode": {
+     "default": 0.0,
+     "maximum": 1,
+     "minimum": 0,
+     "title": "Explode",
+     "type": "number"
+    },
+    "hidden": {
+     "default": [],
+     "description": "Piezas ocultas en ese momento",
+     "items": {
+      "type": "string"
+     },
+     "title": "Hidden",
+     "type": "array"
+    },
+    "section": {
+     "$ref": "#/$defs/SectionPlane"
+    }
+   },
+   "required": [
+    "camera",
+    "aspect",
+    "section",
+    "explode",
+    "hidden",
+    "capture"
+   ],
+   "title": "SavedView",
    "type": "object"
   },
   "SectionPlane": {
@@ -2213,6 +2517,15 @@
      "default": null,
      "title": "Axis"
     },
+    "cables": {
+     "default": [],
+     "description": "Cables o mangueras que se tienden en este paso",
+     "items": {
+      "type": "string"
+     },
+     "title": "Cables",
+     "type": "array"
+    },
     "description": {
      "default": "",
      "title": "Description",
@@ -2303,9 +2616,57 @@
     "tool",
     "gesture",
     "duration",
-    "warnings"
+    "warnings",
+    "cables"
    ],
    "title": "Step",
+   "type": "object"
+  },
+  "Stroke": {
+   "additionalProperties": false,
+   "description": "Trazo a mano sobre una vista guardada.",
+   "properties": {
+    "color": {
+     "default": "#2f78d4",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "title": "Color",
+     "type": "string"
+    },
+    "points": {
+     "description": "Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda",
+     "items": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array"
+     },
+     "maxItems": 2000,
+     "minItems": 1,
+     "title": "Points",
+     "type": "array"
+    },
+    "width": {
+     "default": 3.0,
+     "description": "px sobre una vista de 1000 px de ancho",
+     "exclusiveMinimum": 0,
+     "maximum": 40,
+     "title": "Width",
+     "type": "number"
+    }
+   },
+   "required": [
+    "points",
+    "color",
+    "width"
+   ],
+   "title": "Stroke",
    "type": "object"
   },
   "Units": {

@@ -11,3 +11,6 @@
 9. **Pruebas sin xdist por defecto.** Importar OpenCascade y MuJoCo en cada proceso cuesta más que ejecutar la suite en serie.
 10. **Python 3.12 o 3.13 con uv**, en `backend/.venv`. Nunca en el Python del sistema.
 11. **Perfiles `.opc` de OrcaSlicer.** Desde la 2.5 el programa no trae los perfiles en JSON sino en una caché binaria documentada. La leemos con un lector propio (`plugins/print/opc.py`), con CRC y versión comprobados, y resolvemos la herencia nosotros porque la línea de comandos no lo hace. Si Orca cambia el formato, el error lo dice; con versiones anteriores se usan sus JSON.
+12. **Versiones dentro del `.a3d`.** Copias del documento en `versiones/`, con las geometrías compartidas. Fuera del historial de deshacer, para que sobrevivan al cierre.
+13. **Mallas sin B-Rep.** STL y 3MF se guardan como malla (`Geometry.source = "mesh"`), sin convertirlas en STEP facetado: sería lento y parecería exacto sin serlo.
+14. **Chrome DevTools con perfil vacío.** Las pruebas abren un Chrome aparte con `--remote-debugging-port=9223` y su propia carpeta de datos, y el MCP se conecta a él. Nunca se copia ni se abre el perfil personal.

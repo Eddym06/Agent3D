@@ -130,7 +130,7 @@ def restore(ctx: Context, p: CheckpointParams) -> dict[str, Any]:
 class StateParams(Params):
     include: list[str] = Field(
         ["parts", "joints", "steps"],
-        description="Secciones: parts, groups, joints, steps, materials, geometries, annotations, session, ext",
+        description="Secciones: parts, groups, joints, steps, materials, geometries, annotations, cables, session, ext",
     )
     parts: list[str] | None = Field(None, description="Limitar a estas piezas")
     faces: bool = Field(False, description="Incluir las caras de cada geometría; úsalo con `parts` acotado")
@@ -140,7 +140,7 @@ class StateParams(Params):
 def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
     """Lee el proyecto abierto: piezas, juntas, pasos, materiales y vista. Empieza por aquí."""
     d = ctx.doc
-    valid = {"parts", "groups", "joints", "steps", "materials", "geometries", "annotations", "session", "ext"}
+    valid = {"parts", "groups", "joints", "steps", "materials", "geometries", "annotations", "cables", "session", "ext"}
     if bad := set(p.include) - valid:
         raise A3DError("params_invalid", f"Secciones desconocidas: {', '.join(sorted(bad))}.", details=sorted(valid))
     out: dict[str, Any] = {"name": d.name, "revision": ctx.app.project.revision, "units": d.units.model_dump(),
@@ -156,7 +156,7 @@ def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
     if "geometries" in p.include or p.faces:
         skip = set() if p.faces else {"faces"}
         out["geometries"] = [d.geometries[g].model_dump(exclude=skip) for g in sorted(geos)]
-    for key in ("groups", "joints", "materials", "annotations"):
+    for key in ("groups", "joints", "materials", "annotations", "cables"):
         if key in p.include:
             out[key] = [v.model_dump() for v in getattr(d, key).values()]
     if "steps" in p.include:

@@ -258,6 +258,7 @@ class GeometryStore:
         self._shapes: dict[str, Shape] = {}
         self._meta: dict[str, Geometry] = {}
         self._meshes: dict[tuple[str, str], MeshData] = {}
+        self._raw: dict[str, MeshData] = {}  # Geometrías que solo existen como malla
         self._lock = threading.RLock()
 
     def add(self, shape: Shape, name: str = "", *, meta: Geometry | None = None) -> Geometry:
@@ -302,7 +303,43 @@ class GeometryStore:
             geometry.triangles = len(self.mesh(gid).triangles)
             return geometry
 
+    def add_mesh(self, mesh: MeshData, name: str = "", *, faces: list[Face] | None = None, closed: bool = True,
+                 issues: list[str] | None = None, meta: Geometry | None = None) -> Geometry:
+        """Registra una malla importada (STL, 3MF). No tiene B-Rep: `shape` la rechaza y `mesh` devuelve siempre la misma.
+
+        `mesh.faces` son las zonas detectadas y `faces` su descripción, con los mismos ids y en el mismo orden.
+        """
+        with self._lock:
+            if not len(mesh.indices):
+                raise A3DError("mesh_empty", "La geometría no produce ninguna superficie visible.")
+            if meta:
+                geometry = meta.model_copy()
+            else:
+                gid = "g_" + hashlib.sha1(mesh.positions.astype("<f4").tobytes() + mesh.indices.astype("<u4").tobytes()).hexdigest()[:10]
+                if gid in self._meta:
+                    return self._meta[gid]
+                if [f.id for f in faces or []] != [f[0] for f in mesh.faces]:
+                    raise ValueError("`faces` y `mesh.faces` deben describir las mismas zonas")
+                tri = mesh.positions[mesh.triangles].astype(float)
+                cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+                low, high = mesh.positions.min(axis=0), mesh.positions.max(axis=0)
+                v = np.einsum("ij,ij->i", tri[:, 0] - low, np.cross(tri[:, 1] - low, tri[:, 2] - low)) / 6
+                volume = float(v.sum()) if closed else 0.0
+                com = (low + high) / 2
+                if volume > 0:
+                    com = low + ((tri - low).sum(axis=1) / 4 * v[:, None]).sum(axis=0) / volume
+                geometry = Geometry(id=gid, name=name, bbox_min=tuple(low.tolist()), bbox_max=tuple(high.tolist()), volume=max(volume, 0.0),
+                                    area=float(np.linalg.norm(cross, axis=1).sum() / 2), center_of_mass=tuple(com.tolist()),
+                                    solids=1 if volume > 0 else 0, triangles=len(tri), faces=faces or [], source="mesh", closed=closed,
+                                    issues=issues or [])
+            self._meta[geometry.id] = geometry
+            self._raw[geometry.id] = mesh
+            return geometry
+
     def shape(self, gid: str) -> Shape:
+        if gid in self._raw:
+            raise A3DError("brep_missing", f"«{self._meta[gid].name or gid}» es una malla: no tiene superficies exactas.",
+                           hint="Para esta operación importa la pieza en STEP.", details={"geometry": gid})
         if gid not in self._shapes:
             raise NotFound("geometry", gid)
         return self._shapes[gid]
@@ -315,6 +352,8 @@ class GeometryStore:
     def mesh(self, gid: str, quality: str = "normal") -> MeshData:
         if quality not in QUALITY:
             raise A3DError("quality_invalid", f"Calidad desconocida: {quality}.", hint="draft, normal o fine")
+        if gid in self._raw:
+            return self._raw[gid]
         with self._lock:
             key = (gid, quality)
             if key not in self._meshes:
@@ -325,4 +364,4 @@ class GeometryStore:
         self._meshes[(gid, quality)] = mesh
 
     def ids(self) -> list[str]:
-        return list(self._shapes)
+        return [*self._shapes, *self._raw]
