@@ -66,8 +66,8 @@ export function graspAt(target: Mesh, others: Mesh[], point: Vector3, normal: Ve
   for (const [a, cost] of ways) {
     const e1 = (Math.abs(a.z) > 0.95 ? right.clone() : up.clone().cross(a)).normalize(), e2 = a.clone().cross(e1);
     for (let turn = 0; turn < 24; turn++) {
-      const angle = (turn * Math.PI) / 12, c = e1.clone().multiplyScalar(Math.cos(angle)).addScaledVector(e2, Math.sin(angle)), u = c.clone().cross(a), pre = lie("twist", a, c), pain = awkward(pre.arm, pre.back);
-      if (pain > 2.2) continue;
+      const angle = (turn * Math.PI) / 12, c = e1.clone().multiplyScalar(Math.cos(angle)).addScaledVector(e2, Math.sin(angle)), u = c.clone().cross(a), pains = (["pick", "twist", "grip"] as const).map((s) => { const l = lie(s, a, c); return awkward(l.arm, l.back); }) as [number, number, number];
+      if (Math.min(...pains) > 2.4) continue;
       for (const depth of [20, 11, 5, 2]) {
         const g0 = point.clone().addScaledVector(normal, -0.5).addScaledVector(a, depth), thumb = cast(body, g0.clone().addScaledVector(c, -FAR), c), finger = cast(body, g0.clone().addScaledVector(c, FAR), c.clone().negate());
         if (!thumb || !finger) continue;
@@ -77,8 +77,8 @@ export function graspAt(target: Mesh, others: Mesh[], point: Vector3, normal: Ve
         if (square < 0.55) continue;
         // Cuántos dedos caben a lo largo del objeto.
         const at = (off: number) => cast(body, middle.clone().addScaledVector(u, off).addScaledVector(c, FAR), c.clone().negate(), FAR), flat = (h: ReturnType<typeof at>) => h !== null && Math.abs(h.point.clone().sub(finger.point).dot(c)) < 14;
-        const four = [30, 10, -10, -30].map(at), two = [10, -10].map(at), style: Style = four.every(flat) ? "grip" : two.every(flat) ? "twist" : "pinch";
-        const tips = style === "grip" ? four : style === "twist" ? two : [finger], base = style === "grip" ? cast(body, middle.clone().addScaledVector(u, 12).addScaledVector(c, -FAR), c, FAR) ?? thumb : thumb;
+        const four = [30, 10, -10, -30].map(at), two = [10, -10].map(at), style: Style = four.every(flat) && pains[2] < Math.min(pains[0], pains[1]) + 0.3 ? "grip" : pains[0] <= pains[1] ? "pick" : two.every(flat) ? "twist" : "pinch", pain = style === "grip" ? pains[2] : style === "pick" ? pains[0] : pains[1];
+        const tips = style === "grip" ? four : two.every(flat) ? two : [finger], base = style === "grip" ? cast(body, middle.clone().addScaledVector(u, 12).addScaledVector(c, -FAR), c, FAR) ?? thumb : thumb;
         const arr = (v: Vector3) => v.toArray() as Vec3, contacts: Contact[] = [{ digit: "thumb", point: arr(base.point), normal: arr(base.normal) }, ...tips.map((h, i) => ({ digit: FINGERS[i]!, point: arr(h!.point), normal: arr(h!.normal) }))];
         found.push({ score: 2.4 * square - pain - Math.abs(width - 38) / 55 - middle.distanceTo(point) / 60 - cost + (style === "grip" ? 0.35 : style === "twist" ? 0.2 : 0) + depth * 0.012,
           grasp: { side: "right", style, point: arr(middle), approach: arr(a), close: arr(c), scale: 1, contacts } });
@@ -107,7 +107,7 @@ export function graspAt(target: Mesh, others: Mesh[], point: Vector3, normal: Ve
   let best: { cost: number; solved: Solved; grasp: Grasp } | null = null;
   for (const { score, grasp } of picked) {
     const solved = solve(grasp);
-    let cost = solved.error * 0.12 - score + 0.6 * awkward(new Vector3(0, -1, 0).transformDirection(solved.wrist), new Vector3(0, 0, 1).transformDirection(solved.wrist));
+    let cost = solved.error * 0.12 - score + 1.5 * awkward(new Vector3(0, -1, 0).transformDirection(solved.wrist), new Vector3(0, 0, 1).transformDirection(solved.wrist));
     for (const [at, r] of balls(solved.posture, solved.wrist)) {
       cost += Math.max(0, table + r * 0.9 - at.z) * 0.14 + Math.max(0, sink(body, at, r * 0.8)) * 0.1;
       for (const b of around) cost += sink(b, at, r) * 0.07;

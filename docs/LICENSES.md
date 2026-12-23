@@ -22,6 +22,32 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | @phosphor-icons/react | MIT | Iconos |
 | Archivo, Spline Sans Mono | OFL-1.1 | Tipografías |
 
+## Imágenes y modelos de la demo en vivo
+Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; comprobado el 23-12-2026 en https://polyhaven.com/license). Van reducidos en `frontend/src/plugins/scenes/demo/assets/` (unos 3,5 MB en total, se descargan solo al abrir la demo); `build.py`, en esa carpeta, los rehace a partir de los originales. La mano, la manga, los tablones, los listones y el resto de formas son propios.
+
+| Recurso | Licencia | Uso |
+|---|---|---|
+| https://polyhaven.com/a/teak_veneer | CC0 1.0 | Madera del banco |
+| https://polyhaven.com/a/cherry_veneer | CC0 1.0 | Madera de tacos y calzo |
+| https://polyhaven.com/a/painted_brick | CC0 1.0 | Pared (color cambiado) |
+| https://polyhaven.com/a/artist_workshop | CC0 1.0 | Luz HDR del taller |
+| https://polyhaven.com/a/flathead_screwdriver | CC0 1.0 | Destornillador |
+| https://polyhaven.com/a/measuring_tape_01 | CC0 1.0 | Cinta métrica |
+| https://polyhaven.com/a/medical_tape | CC0 1.0 | Rollo de cinta |
+| https://polyhaven.com/a/combination_wrench | CC0 1.0 | Llaves |
+| https://polyhaven.com/a/cross_pein_hammer | CC0 1.0 | Martillo |
+| https://polyhaven.com/a/hand_plane_no4 | CC0 1.0 | Cepillo |
+| https://polyhaven.com/a/industrial_pipe_lamp | CC0 1.0 | Lámpara |
+| https://polyhaven.com/a/metal_toolbox | CC0 1.0 | Caja de herramientas |
+| https://polyhaven.com/a/small_oil_can_01 | CC0 1.0 | Aceitera |
+| https://polyhaven.com/a/oil_tin | CC0 1.0 | Lata |
+| https://polyhaven.com/a/potted_plant_04 | CC0 1.0 | Planta |
+| https://polyhaven.com/a/handsaw_wood | CC0 1.0 | Serrucho |
+| https://polyhaven.com/a/adjustable_wrench | CC0 1.0 | Llave inglesa |
+| https://polyhaven.com/a/pliers | CC0 1.0 | Alicates |
+| https://polyhaven.com/a/vintage_hand_drill | CC0 1.0 | Berbiquí |
+| https://polyhaven.com/a/rusted_hacksaw | CC0 1.0 | Sierra de arco |
+
 ## Programas externos (nunca se importan ni se incluyen en el repo)
 | Programa | Licencia | Cómo se usa |
 |---|---|---|

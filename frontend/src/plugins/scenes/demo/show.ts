@@ -33,8 +33,8 @@ export interface Show { /** Punto del que cuelga un botón, en el mundo. */ anch
 
 export function mountDemo(scene: SceneApi, d: DemoData, assets: Awaited<ReturnType<typeof loadAssets>>): Show {
   const dark = themed("--bg").reduce((a, b) => a + b, 0) < 380, shop = buildWorkshop(assets, d, scene.three.renderer, dark), pipeline = new Pipeline(), offs: (() => void)[] = [];
-  const dense = Math.min(devicePixelRatio, 2) > 1.6;
-  let level = dense ? 3 : 0;
+  const density = Math.min(devicePixelRatio, 2);
+  let level = density > 1.6 ? 3 : density > 1.1 ? 1 : 0;
   const aperture = dark ? 0.62 : 0.55;
   const studio: Studio = { ...shop.studio, outline: null, scale: SCALES[level]!, render: (r, s, c, focus) => pipeline.render(r, s, c, focus, aperture) };
   const stand: Stand = { ground: null, reach: studio.region, moved: true, studio };

@@ -2,11 +2,10 @@
 
     backend/.venv/Scripts/python frontend/src/plugins/scenes/demo/assets/build.py CARPETA
 
-CARPETA contiene `m/<modelo>/<modelo>.gltf` y `t/<textura>_{diff,nor,arm}.jpg` y `h/<mapa>.hdr` de Poly Haven, y `right.glb` del paquete
-@webxr-input-profiles/assets. Escribe:
+CARPETA contiene `m/<modelo>/<modelo>.gltf` y `t/<textura>_{diff,nor,arm}.jpg` y `h/<mapa>.hdr` de Poly Haven.
+Escribe:
     taller.glb           modelos en mm, Z arriba, apoyados y con la base centrada en el origen; posiciones y normales cuantizadas, texturas webp
     *.webp, taller.hdr   madera, pared e iluminación
-    mano.bin             superficie de la mano (ver hands/skin.ts)
     ../../../../../../backend/agent3d/plugins/scenes/models.json   tamaño, masa y formas de choque de cada modelo
 """
 

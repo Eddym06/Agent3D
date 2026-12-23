@@ -21,7 +21,7 @@ from ...core.errors import A3DError, NotFound
 from ...core.models import Camera, Document, Joint, Vec3
 from ...core.project import new_id
 from ..motion.kinematics import DOFS, WORLD, Mechanism, limits_of
-from ..motion.live import EFFORT, Live, Meter, StartParams, Staging, current, launch
+from ..motion.live import EFFORT, Live, Meter, Staging, StartParams, current, launch
 from ..motion.mjc import Coupling, Extra
 from ..motion.shapes import quat
 from ..motion.simulate import design_key
@@ -44,14 +44,14 @@ TEXT = {
         "title": "{name} en el taller", "work": "Taco de madera", "tighten": "Aprieta", "loosen": "Afloja", "pull": "Tira del taco", "force": "Apriete", "gap": "Apertura",
         "tug": "Tirón", "start": "Ponlo en marcha", "stop": "Páralo", "turn": "Gira", "push": "Empuja", "open": "Mueve", "back": "Vuelve", "speed": "Giro", "stroke": "Carrera", "position": "Posición", "angle": "Ángulo",
         "ball": "Bola de acero", "block": "Taco suelto", "screwdriver": "Destornillador", "wrench": "Llave combinada", "tape_roll": "Rollo de cinta", "tape_measure": "Cinta métrica", "hammer": "Martillo de peña",
-        "a_grip": "Se supone que la mano aprieta hasta {n} N; el diseño no lo dice.", "a_pitch": "Se supone que el husillo avanza {n} mm por vuelta: el diseño no lo dice.",
+        "a_grip": "Se supone que la mano aprieta hasta {n} N; el diseño no lo dice.", "a_pitch": "Se supone que el husillo avanza {n} mm por vuelta y que la rosca patina por encima de 1500 N: el diseño no lo dice.",
         "a_work": "El taco de {n} mm es de pino (650 kg/m³) y no forma parte del diseño.", "a_anchor": "«{part}» está sujeta al banco.", "a_effort": "Las juntas sin motor se accionan con un esfuerzo corriente: 5 N·m o 300 N.",
     },
     "en": {
         "title": "{name} in the workshop", "work": "Wooden block", "tighten": "Tighten", "loosen": "Loosen", "pull": "Pull the block", "force": "Clamping", "gap": "Opening",
         "tug": "Pull", "start": "Start it", "stop": "Stop it", "turn": "Turn", "push": "Push", "open": "Move", "back": "Back", "speed": "Speed", "stroke": "Stroke", "position": "Position", "angle": "Angle",
         "ball": "Steel ball", "block": "Loose block", "screwdriver": "Screwdriver", "wrench": "Combination wrench", "tape_roll": "Tape roll", "tape_measure": "Tape measure", "hammer": "Cross-peen hammer",
-        "a_grip": "The hand is assumed to clamp with up to {n} N; the design does not say.", "a_pitch": "The screw is assumed to advance {n} mm per turn: the design does not say.",
+        "a_grip": "The hand is assumed to clamp with up to {n} N; the design does not say.", "a_pitch": "The screw is assumed to advance {n} mm per turn and to slip above 1500 N: the design does not say.",
         "a_work": "The {n} mm block is pine (650 kg/m³) and is not part of the design.", "a_anchor": "“{part}” is fixed to the bench.", "a_effort": "Joints without a motor are driven with ordinary effort: 5 N·m or 300 N.",
     },
 }
@@ -222,12 +222,12 @@ def check(doc: Document, d: DemoData) -> None:
             raise A3DError("demo_screw", "Una rosca une una junta de avance (`slide`) con una de giro (`turn`).", hint="Revisa las dos juntas y el paso.")
 
 
-def _save(ctx: Context, did: str, data: DemoData, author: str, auto: bool) -> None:
+def _save(ctx: Context, did: str, data: DemoData, author: str, auto: bool, language: str) -> None:
     check(ctx.doc, data)
     items = {k: v for k, v in demos(ctx.doc).items() if k != did}
     if len(items) >= MAX_DEMOS:
         raise A3DError("too_many", f"Hay {MAX_DEMOS} demos. Borra alguna antes de crear otra.")
-    items[did] = {"id": did, "author": author, "auto": auto, "design": design_key(ctx.doc), "data": data.model_dump(mode="json")}
+    items[did] = {"id": did, "author": author, "auto": auto, "language": language, "design": design_key(ctx.doc), "data": data.model_dump(mode="json")}
     ctx.doc.ext["scenes"] = {**ctx.doc.ext.get("scenes", {}), "demos": items}
 
 
@@ -393,6 +393,9 @@ def _sweep(doc: Document, baker: Baker, mech: Mechanism, grounded: set[str]) -> 
     for j in doc.joints.values():
         if j.type not in ("revolute", "cylindrical") or j.child in grounded:
             continue
+        # En un lazo, lo que no gira sobre la bancada solo se balancea: contarlo como una vuelta entera pondría un calzo enorme.
+        if mech.cuts and j.parent not in grounded:
+            continue
         o, e = np.array(j.origin), unit(j.axis)
         i = mech.body_of[j.child]
         for p in mech.bodies[i]:
@@ -435,7 +438,7 @@ def _around(say: dict[str, str], center: np.ndarray, span: np.ndarray, z: float,
 class DemoParams(Params):
     demo: str | None = Field(None, description="Abrir esta; si falta, la última del proyecto o, si no hay ninguna, una nueva")
     fresh: bool = Field(False, description="Proponer otra vez la demo con el diseño de ahora, en lugar de la guardada")
-    language: Literal["es", "en"] = Field("es", description="Idioma de los botones y cifras que se proponen")
+    language: Literal["es", "en"] | None = Field(None, description="Idioma de los botones y cifras que se proponen; si falta, el que ya tenía o español")
 
 
 @command("scenes.demo", "Abrir la demo en vivo", kind="control", job=True, examples=[{}, {"fresh": True}])
@@ -448,14 +451,15 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
         raise A3DError("nothing_visible", "No hay piezas que enseñar.", hint="Importa un STEP primero.")
     items, holder = demos(ctx.doc), {}
     item = None if p.fresh or (not items and p.demo is None) else _get(ctx.doc, p.demo)
-    # Una propuesta automática se rehace sola si el diseño cambió; la que alguien retocó se respeta.
-    if item is None or (item["auto"] and item["design"] != design_key(ctx.doc)):
+    language = p.language or (item or {}).get("language", "es")
+    # Una propuesta automática se rehace sola si el diseño o el idioma cambian; la que alguien retocó se respeta.
+    if item is None or (item["auto"] and (item["design"] != design_key(ctx.doc) or item["language"] != language)):
         ctx.job.progress(None, "Preparando el taller")
-        project, data = ctx.app.project, propose(ctx, p.language)
+        project, data = ctx.app.project, propose(ctx, language)
         did = item["id"] if item else next((k for k, v in items.items() if v["auto"]), None) or new_id("dm")
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se preparaba la demo.")
-        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", True))
+        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", True, language))
         item = demos(ctx.app.project.document)[did]
     else:
         check(ctx.doc, DemoData.model_validate(item["data"]))
@@ -492,7 +496,7 @@ def demo_edit(ctx: Context, p: DemoEditParams) -> dict[str, Any]:
     lista de pasos (drive, spin, free, pull) con esfuerzo limitado. Con scenes.demo_get lees la actual. Vuelve a abrirla con scenes.demo para que la física lo recoja."""
     item = _get(ctx.doc, p.demo)
     given = {k: v for k, v in p.model_dump(exclude={"demo"}).items() if v is not None}
-    _save(ctx, item["id"], DemoData.model_validate({**item["data"], **given}), item["author"], False)
+    _save(ctx, item["id"], DemoData.model_validate({**item["data"], **given}), item["author"], False, item["language"])
     return summary(demos(ctx.doc)[item["id"]], ctx.doc)
 
 

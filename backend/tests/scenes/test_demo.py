@@ -49,6 +49,19 @@ def test_the_screw_turns_with_the_jaw(vise, run):
     assert abs(turn) > 300 and abs(turn) / 360 * 2 == pytest.approx(abs(jaw), rel=0.05)
 
 
+def test_a_hard_pull_on_the_handle_crushes_nothing(vise, run):
+    """La palanca multiplica: 150 N en ella no pueden meter una mordaza dentro de la otra."""
+    for to in ([110, 60, 0], [110, 0, -30], [110, -60, 40], [110, 0, 90]) * 4:
+        out = run("motion.live_pull", part="p_knob_2", to=to, seconds=0.4, strength=150, hold=True)
+        jaw = next(j["value"] for j in out["joints"] if j["id"] == "j_jaw")
+        assert -7.5 < jaw < 32, out["joints"]
+        assert not out["passed_through"]
+        assert out["meters"]["force"] < 2500
+    run("motion.live_release")
+    run("motion.live_control", action="reset")
+    assert run("motion.live_read", seconds=0.2)["meters"]["gap"] == pytest.approx(32, abs=0.3)
+
+
 def test_props_rest_fall_and_stay_out_of_the_document(vise, run, rt):
     parts = set(rt.project.document.parts)
     rest = run("motion.live_read", seconds=1.5)

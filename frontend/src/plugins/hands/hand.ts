@@ -71,7 +71,7 @@ export class Hand {
   }
 
   hide() { this.group.visible = false; }
-  setTheme(dark: boolean) { this.material.color = new Color(dark ? SKIN.dark : SKIN.light); }
+  setTheme(dark: boolean) { this.material.color = new Color(this.cuff ? (dark ? SKIN.photoDark : SKIN.photo) : dark ? SKIN.dark : SKIN.light); }
   setSleeve(color: Color) { this.cuff?.mesh.material.color.copy(color); }
   dispose() { this.material.dispose(); this.depth.dispose(); this.cuff?.mesh.geometry.dispose(); this.cuff?.mesh.material.dispose(); }
 }

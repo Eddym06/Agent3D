@@ -46,6 +46,7 @@ TICK = 1 / 60
 IDLE = 600.0  # s sin nadie mirando ni dando órdenes antes de cerrarse
 HAND = 150.0  # N: lo que tira una mano sin esfuerzo extraordinario
 EFFORT = {"r": 5.0, "t": 300.0}  # N·m y N: tope de una junta accionada si su motor no dice otro
+SCREW = 1500.0  # N que transmite como mucho una rosca de escena antes de patinar
 _open: weakref.WeakKeyDictionary[Any, Live] = weakref.WeakKeyDictionary()
 
 
@@ -115,6 +116,8 @@ class Live:
                  staging: Staging | None = None) -> None:
         self.staging = staging
         self.names = {**{p.id: p.name for p in doc.parts.values()}, **{x.id: x.name for x in (staging.extras if staging else [])}}
+        m = built.model
+        self.screws = [(i, (int(m.jnt_qposadr[m.eq_obj1id[i]]), int(m.jnt_qposadr[m.eq_obj2id[i]]))) for i in range(m.neq) if m.eq_type[i] == mujoco.mjtEq.mjEQ_JOINT]
         self.meters = {m.id: 0.0 for m in staging.meters} if staging else {}
         self.on: set[str] = set()  # botones de la escena que están accionados
         self.app, self.doc, self.b, self.notes, self.active = app, doc, built, notes, active
@@ -284,6 +287,8 @@ class Live:
                     continue
                 self._tug(g)
             mujoco.mj_step(m, d)
+            if m.neq:
+                self._slip()
             if d.ncon:
                 _contacts(self.b, self.pairs, float(d.time))
             if not np.isfinite(d.qacc).all() or np.abs(d.cvel[1:, 3:]).max(initial=0) > 1e3 or np.abs(d.xpos).max() > 1e3:
@@ -291,6 +296,14 @@ class Live:
                 self.grips.clear()
                 return
         self._doubt()
+
+    def _slip(self) -> None:
+        """Una rosca multiplica la fuerza de la palanca por cientos; sin tope, un tirón corriente haría atravesarse las piezas. Pasado SCREW, patina."""
+        m, d = self.b.model, self.b.data
+        for i, at in self.screws:
+            row = np.flatnonzero((d.efc_type[:d.ne] == mujoco.mjtConstraint.mjCNSTR_EQUALITY) & (d.efc_id[:d.ne] == i))
+            if len(row) and abs(d.efc_force[row[0]]) > SCREW:
+                m.eq_data[i, 0] = d.qpos[at[0]] - m.qpos0[at[0]] - m.eq_data[i, 1] * (d.qpos[at[1]] - m.qpos0[at[1]])
 
     def _point(self, g: Grip) -> np.ndarray:
         d = self.b.data
@@ -435,7 +448,7 @@ class Live:
                 if m.kind == "effort":
                     v = abs(float(d.actuator_force[jm.actuator])) if jm.actuator >= 0 else 0.0
                 else:
-                    v = float((d.qvel[jm.dof[0]] if m.kind == "speed" else d.qpos[jm.qpos[0]])) / unit
+                    v = float(d.qvel[jm.dof[0]] if m.kind == "speed" else d.qpos[jm.qpos[0]]) / unit
                 v = v * m.scale + m.offset
             old = self.meters[m.id]
             self.meters[m.id] = v if m.kind == "joint" or abs(v - old) > 0.5 * max(abs(v), abs(old)) else old + (v - old) * 0.35
@@ -530,6 +543,8 @@ class Live:
     def reset(self) -> None:
         d = self.b.data
         mujoco.mj_resetData(self.b.model, d)
+        for i, _ in self.screws:
+            self.b.model.eq_data[i, 0] = 0
         d.qpos[:] = self.home
         self.grips.clear()
         self.drives.clear()

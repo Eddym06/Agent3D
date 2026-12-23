@@ -1,7 +1,8 @@
 /** Piel de la mano: color, pliegues, uñas y luz que se cuela por debajo. Todo se calcula en el sombreador; no hay texturas. */
 import { type Color, DoubleSide, MeshStandardMaterial, ShaderChunk } from "three";
 
-export const SKIN = { light: "#c98d6d", dark: "#b87c5e" };
+/** `photo` es para la demo, cuyo revelado apaga los colores; con el del visor ese mismo tono saldría anaranjado. */
+export const SKIN = { photo: "#c98d6d", photoDark: "#b87c5e", light: "#d0a28a", dark: "#ba8b74" };
 
 const NOISE = `
 float handHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -45,7 +46,7 @@ float skinHeight(vec3 p, vec4 k, out float crease) {
 
 /** `whole`: la muñeca sigue bajo una manga en vez de desvanecerse. */
 export function skin(whole = false): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: SKIN.light, roughness: 0.52, metalness: 0, transparent: true, depthWrite: false });
+  const m = new MeshStandardMaterial({ color: SKIN.photo, roughness: 0.52, metalness: 0, transparent: true, depthWrite: false });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 nail; attribute vec4 fold; varying vec4 vNail; varying vec4 vFold; varying vec3 vRest;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvNail = nail; vFold = fold; vRest = position;");
