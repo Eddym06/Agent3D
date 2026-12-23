@@ -46,3 +46,15 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 
 ## Ideas para después
 Motivo escrito en cada versión. Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.
+
+## Plan acordado (23-12-2026)
+Por orden: Producir con impresión 3D · retoques de STEP y STL · temperatura · CNC y torno con simulador del archivo final · aerodinámica. En paralelo, Duet con la electrónica (`docs/duet.md`) y el compañero con la PCB.
+
+### Mejora futura, cuando acabe todo lo anterior: manos por cámara
+1. **Prueba corta:** la mano de la persona mueve la mano 3D en directo (candidato: MediaPipe, 21 puntos por mano, en el navegador). Medir retraso y calidad antes de seguir. Comprobar licencia.
+2. **Grabador de gestos:** cámara a un lado, mano simulada al otro. Se graba, se recorta y se etiqueta («atornillar»). El movimiento se guarda respecto a la herramienta y en fases (acercar, agarrar, actuar, soltar, volver), con la fase central repetible. Los dedos se ajustan al contacto después. Varias tomas por gesto y, si hace falta, un marcador impreso en la herramienta real.
+3. **Biblioteca de gestos** en formato propio, para la persona y la IA, en pasos y demo.
+4. **Manejar la demo con la cámara:** pellizcar para coger. Antes hay que arreglar que un objeto llevado con la mano se hunda en otro.
+5. Después: practicar un gesto y ver en qué fase se desvía; gafas VR.
+
+El vídeo no sale del PC: solo se guardan los movimientos. Los gestos los graba el dueño del proyecto.
