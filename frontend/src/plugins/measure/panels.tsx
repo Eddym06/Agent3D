@@ -41,7 +41,7 @@ function Row({ m }: { m: Saved }) {
       </span>
       {open && (
         <div className="measure-more">
-          <input className="ui-input" aria-label={t("measure.name")} maxLength={80} value={name ?? m.name} onChange={(e) => setName(e.target.value)} onBlur={commit}
+          <input name="measure-name" className="ui-input" aria-label={t("measure.name")} maxLength={80} value={name ?? m.name} onChange={(e) => setName(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setName(null); } }} />
           <ul>{m.of.map((x, i) => <li key={i}>{x}</li>)}</ul>
           {m.status === "lost" && <p className="measure-warn">{m.why} {t("measure.last", { v: format({ ...m.last, kind: m.kind }) })}</p>}

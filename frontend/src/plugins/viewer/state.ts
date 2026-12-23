@@ -14,7 +14,7 @@ export const useViewer = create<{
   /** Una herramienta guiada recibe las caras pulsadas en lugar de la selección normal. */
   onFace: ((f: FaceRef) => void) | null;
   /** Otra herramienta se queda con el puntero: decide ella qué hay debajo (aristas, vértices) y qué hacer al pulsar. */
-  probe: { move(x: number, y: number, alt: boolean): boolean; leave(): void; click(x: number, y: number, alt: boolean): void } | null;
+  probe: { move(x: number, y: number, alt: boolean): boolean; leave(): void; click(x: number, y: number, alt: boolean): void; /** Ya tiene lo que necesita: Intro es para confirmar, no para elegir más. */ full?(): boolean } | null;
 }>(() => ({ hover: null, pick: "part", scrub: false, onFace: null, probe: null }));
 
 export const setHover = (hover: { part: string; face: string | null } | null) => {

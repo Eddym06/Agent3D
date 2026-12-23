@@ -15,6 +15,8 @@ const lookOf = (s: Store["session"]) => Object.fromEntries(LOOK.map((k) => [k, s
 export function Viewport() {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  /** Se llegó aquí con el tabulador: la mira del centro hace de puntero. */
+  const [keyboard, setKeyboard] = useState(false);
   useEffect(() => {
     let stage: Stage;
     try {
@@ -78,21 +80,46 @@ export function Viewport() {
       if (host.current) host.current.style.cursor = next ? "pointer" : "";
     });
   };
+  const pickAt = (x: number, y: number, alt: boolean, more: boolean) => {
+    const { probe, onFace } = useViewer.getState();
+    if (probe) { probe.click(x, y, alt); return; }
+    const hit = target(x, y, alt);
+    if (onFace) { if (hit?.face) onFace({ part: hit.part, face: hit.face }); return; }
+    if (!hit) { if (!more) clearSelection(); }
+    else if (hit.face) select([], [{ part: hit.part, face: hit.face }], more ? "toggle" : "set");
+    else select([hit.part], [], more ? "toggle" : "set");
+  };
+  const center = (): [number, number] => { const r = host.current!.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  /** Resalta lo que hay bajo la mira, para saber qué elegiría Intro. */
+  const aim = () => requestAnimationFrame(() => {
+    if (!host.current) return;
+    const [x, y] = center(), { probe } = useViewer.getState();
+    if (probe) probe.move(x, y, false); else setHover(target(x, y, false));
+  });
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const stage = mounted.stage;
+    if (e.target !== host.current || !stage || e.ctrlKey || e.metaKey || e.altKey) return;
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (way) stage.nudge(e.shiftKey ? { right: way[0]! * 0.06, up: way[1]! * 0.06 } : { turn: way[0]! * 7.5, tilt: way[1]! * 7.5 });
+    else if (e.key === "+" || e.key === "=") stage.nudge({ zoom: 1.15 });
+    else if (e.key === "-" || e.key === "_") stage.nudge({ zoom: 1 / 1.15 });
+    else if (e.key === "Enter" && keyboard && !useViewer.getState().probe?.full?.()) pickAt(...center(), false, e.shiftKey);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (keyboard) aim();
+  };
   if (failed) return <div style={{ padding: 24 }} role="alert"><Empty title={t("viewer.noWebgl")}><p>{t("viewer.noWebglHint")}</p></Empty></div>;
-  return <div ref={host} role="application" aria-label={t("viewer.canvas")} style={{ position: "relative", width: "100%", height: "100%" }}
-    onPointerDown={(e) => { down.current = [e.clientX, e.clientY]; }}
+  return <div ref={host} role="application" aria-label={t("viewer.canvas")} className="viewer-canvas" tabIndex={0} aria-description={t("viewer.keys")} data-keyboard={keyboard || undefined} data-keys={t("viewer.keys")}
+    onFocus={(e) => { if (e.target === e.currentTarget && e.currentTarget.matches(":focus-visible")) { setKeyboard(true); aim(); } }}
+    onBlur={() => { if (keyboard) { setKeyboard(false); setHover(null); useViewer.getState().probe?.leave(); } }}
+    onKeyDown={onKeyDown}
+    onPointerDown={(e) => { setKeyboard(false); down.current = [e.clientX, e.clientY]; }}
     onPointerMove={hover}
     onPointerLeave={() => { cancelAnimationFrame(pending.current); useViewer.getState().probe?.leave(); setHover(null); }}
     onClick={(e) => {
       if (Math.hypot(e.clientX - down.current[0], e.clientY - down.current[1]) > 4) return;
-      const { probe } = useViewer.getState();
-      if (probe) { probe.click(e.clientX, e.clientY, e.altKey); return; }
-      const hit = target(e.clientX, e.clientY, e.altKey);
-      const more = e.ctrlKey || e.metaKey || e.shiftKey, { onFace } = useViewer.getState();
-      if (onFace) { if (hit?.face) onFace({ part: hit.part, face: hit.face }); return; }
-      if (!hit) { if (!more) clearSelection(); }
-      else if (hit.face) select([], [{ part: hit.part, face: hit.face }], more ? "toggle" : "set");
-      else select([hit.part], [], more ? "toggle" : "set");
+      pickAt(e.clientX, e.clientY, e.altKey, e.ctrlKey || e.metaKey || e.shiftKey);
     }}
     onDoubleClick={(e) => {
       if (useViewer.getState().probe) return;

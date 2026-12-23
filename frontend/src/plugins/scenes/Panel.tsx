@@ -33,7 +33,7 @@ export function Panel() {
       <p>{t("scenes.noneHint")}</p>
       <div className="scenes-start">
         <Button variant="primary" icon={Sparkle} busy={busy} onClick={() => void createExample("auto")}>{t(busy ? "scenes.creating" : "scenes.example")}</Button>
-        <MenuButton disabled={busy} items={templates()}>{t("scenes.other")}</MenuButton>
+        <Upward><MenuButton disabled={busy} items={templates()}>{t("scenes.other")}</MenuButton></Upward>
       </div>
     </Empty>
   );
@@ -57,6 +57,15 @@ export function Panel() {
       {open && <Editor key={open.id} scene={open} />}
     </>
   );
+}
+
+/** Lleva algo a la vista dentro de su panel, sin desplazar nada más de la aplicación. */
+function reveal(el: Element | null | undefined, top = false) {
+  const box = el?.closest(".side-inner");
+  if (!el || !box) return;
+  const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (top || a.top < b.top) box.scrollTop += a.top - b.top;
+  else if (a.bottom > b.bottom) box.scrollTop += Math.min(a.bottom - b.bottom, a.top - b.top);
 }
 
 // --- Editor ---------------------------------------------------------------------------------------
@@ -83,7 +92,7 @@ function Span({ start, end, max, onChange }: { start: number; end: number; max: 
     <Field label={t("scenes.when")}>{(id) => (
       <span className="scenes-pair">
         <NumberInput id={id} aria-label={t("scenes.from")} value={start} min={0} max={end - 0.05} step={0.1} unit="s" onCommit={(v) => onChange(second(v), end)} />
-        <NumberInput aria-label={t("scenes.to")} value={end} min={start + 0.05} max={max} step={0.1} unit="s" onCommit={(v) => onChange(start, second(v))} />
+        <NumberInput id={`${id}-to`} aria-label={t("scenes.to")} value={end} min={start + 0.05} max={max} step={0.1} unit="s" onCommit={(v) => onChange(start, second(v))} />
       </span>
     )}</Field>
   );
@@ -117,7 +126,7 @@ function ActionFields({ a, max }: { a: RawAction; max: number }) {
         {ends && <Field label={t("scenes.travel")} hint={t("scenes.travelHint")}>{(id) => (
           <span className="scenes-pair">
             <NumberInput id={id} aria-label={t("scenes.valueFrom")} value={a.keys[0]!.value} min={joint?.limits?.lower} max={joint?.limits?.upper} unit={unit} onCommit={(v) => key(0, v)} />
-            <NumberInput aria-label={t("scenes.valueTo")} value={a.keys.at(-1)!.value} min={joint?.limits?.lower} max={joint?.limits?.upper} unit={unit} onCommit={(v) => key(a.keys.length - 1, v)} />
+            <NumberInput id={`${id}-to`} aria-label={t("scenes.valueTo")} value={a.keys.at(-1)!.value} min={joint?.limits?.lower} max={joint?.limits?.upper} unit={unit} onCommit={(v) => key(a.keys.length - 1, v)} />
           </span>
         )}</Field>}
       </>}
@@ -145,7 +154,7 @@ function PropFields({ p, max }: { p: Prop; max: number }) {
   const size = p.size ?? useScenes.getState().open?.props.find((x) => x.id === p.id)?.size ?? [40, 40, 40];
   const triple = (value: Vec3, onChange: (v: Vec3) => void, min?: number) => (id: string) => (
     <span className="scenes-triple">{(["X", "Y", "Z"] as const).map((axis, i) => (
-      <NumberInput key={axis} {...(i ? {} : { id })} aria-label={axis} value={value[i]!} min={min} digits={1} onCommit={(v) => onChange(value.map((x, n) => (n === i ? v : x)) as Vec3)} />
+      <NumberInput key={axis} id={i ? `${id}-${axis}` : id} aria-label={axis} value={value[i]!} min={min} digits={1} onCommit={(v) => onChange(value.map((x, n) => (n === i ? v : x)) as Vec3)} />
     ))}</span>
   );
   return (
@@ -174,7 +183,7 @@ function LabelFields({ l, max }: { l: Label; max: number }) {
 
 function Item({ id, title, at, badge, problems, children }: { id: string; title: string; at: number; badge?: ReactNode; problems?: string[]; children: ReactNode }) {
   const open = useScenes((s) => s.picked === id), ref = useRef<HTMLLIElement>(null);
-  useEffect(() => { if (open) ref.current?.scrollIntoView({ block: "nearest" }); }, [open]);
+  useEffect(() => { if (open) reveal(ref.current); }, [open]);
   return (
     <li ref={ref} data-open={open || undefined}>
       <button type="button" className="scenes-item" aria-expanded={open} onClick={() => { useScenes.setState({ picked: open ? null : id }); if (!open) { pause(); seek(at, true); } }}>
@@ -187,6 +196,23 @@ function Item({ id, title, at, badge, problems, children }: { id: string; title:
       </div>}
     </li>
   );
+}
+
+/** Los menús de este panel salen de botones que pueden estar al fondo de la pantalla: si no caben debajo, se abren hacia arriba. */
+function Upward({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current!, fit = (e: Event) => {
+      const menu = e.target as HTMLElement;
+      if ((e as ToggleEvent).newState !== "open" || !menu.matches(".ui-menu")) return;
+      const box = menu.getBoundingClientRect(), button = el.getBoundingClientRect();
+      if (box.bottom > innerHeight - 8) menu.style.top = `${Math.max(8, Math.min(button.top - 4, innerHeight - 8) - menu.offsetHeight)}px`;
+    };
+    // `toggle` no sube por el árbol: se escucha en la bajada.
+    el.addEventListener("toggle", fit, true);
+    return () => el.removeEventListener("toggle", fit, true);
+  }, []);
+  return <div ref={ref} className="scenes-up">{children}</div>;
 }
 
 const Part = ({ title, children }: { title: string; children: ReactNode }) => <div className="scenes-part"><h3>{title}</h3><ul>{children}</ul></div>;
@@ -209,7 +235,10 @@ function addItems(scene: Scene, data: SceneData): (MenuItem | null)[] {
   const joints = Object.values(doc.joints).filter((j) => DOFS[j.type]), joint = joints.find((j) => j.id === useMotion.getState().joint) ?? joints[0], runs = useMotion.getState().runs;
   const object = (shape: Shape, size: Vec3) => () => {
     const box = around(doc), id = free("prop");
-    add(id, { props: [{ id, shape, size, name: t(`scenes.shape.${shape}`), position: [Math.round(box.max.x + size[0] / 2 + 30), Math.round((box.min.y + box.max.y) / 2), second(box.min.z)] }] });
+    // A la derecha del conjunto, o a la izquierda si ahí se acaba la mesa.
+    const away = size[0] / 2 + 30, { center, size: top } = scene.place, edge = scene.place.kind === "table" && center && top ? center[0] + top[0] / 2 : Infinity;
+    const x = box.max.x + away + size[0] / 2 > edge ? box.min.x - away : box.max.x + away;
+    add(id, { props: [{ id, shape, size, name: t(`scenes.shape.${shape}`), position: [Math.round(x), Math.round((box.min.y + box.max.y) / 2), second(box.min.z)] }] });
   };
   const k = Math.max(around(doc).getSize(new Vector3()).length() / 8, 5), r = (n: number) => Math.round(k * n);
   return [
@@ -235,11 +264,14 @@ function addItems(scene: Scene, data: SceneData): (MenuItem | null)[] {
 
 function Editor({ scene }: { scene: Scene }) {
   const data = useStore(() => dataOf(scene.id));
+  const ref = useRef<HTMLDivElement>(null);
   useStore((s) => s.session?.selection);
+  // El banco Mover tiene mucho encima: al abrir una escena, su panel sube a la vista.
+  useEffect(() => reveal(ref.current?.closest(".ui-section"), true), []);
   if (!data) return null;
   const known = new Map(scene.actions.map((a) => [a.id, a]));
   return (
-    <div className="scenes-editor">
+    <div className="scenes-editor" ref={ref}>
       <Text label={t("scenes.titleField")} value={data.title} onCommit={(title) => { if (title) void update({ title }); }} />
       <Text rows={2} max={1000} label={t("scenes.description")} placeholder={t("scenes.descriptionHint")} value={data.description} onCommit={(description) => void update({ description })} />
       <Field label={t("scenes.place")}>{(id) => (
@@ -264,7 +296,7 @@ function Editor({ scene }: { scene: Scene }) {
           <IconButton icon={Trash} label={t("scenes.removeShot", { n: i + 1 })} onClick={() => void command("scenes.remove", { scene: scene.id, shots: [s.t] })} />
         </li>
       ))}</Part>}
-      <div><MenuButton icon={Plus} variant="default" items={addItems(scene, data)}>{t("scenes.add")}</MenuButton></div>
+      <Upward><MenuButton icon={Plus} variant="default" items={addItems(scene, data)}>{t("scenes.add")}</MenuButton></Upward>
       {data.assumptions.length > 0 && <div className="scenes-part"><h3>{t("scenes.assumptions")}</h3>{data.assumptions.map((x) => <p key={x} className="muted">{x}</p>)}</div>}
       <p className="muted">{t("scenes.disclaimer")}</p>
     </div>

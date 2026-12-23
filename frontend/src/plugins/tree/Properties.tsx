@@ -91,7 +91,7 @@ function NameField({ part }: { part: Part }) {
     if (name && name !== part.name) void run("parts.rename", { part: part.id, name });
     setDraft(null);
   };
-  return <input className="ui-input prop-name" aria-label={t("tree.name")} value={draft ?? part.name} maxLength={120} spellCheck={false}
+  return <input name="part-name" className="ui-input prop-name" aria-label={t("tree.name")} value={draft ?? part.name} maxLength={120} spellCheck={false}
     onChange={(e) => setDraft(e.target.value)} onBlur={commit}
     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setDraft(null); } }} />;
 }

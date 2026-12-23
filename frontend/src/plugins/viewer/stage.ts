@@ -1,7 +1,7 @@
 /** Escena three.js. Implementa SceneApi; React solo la monta y le pasa el estado. */
 import {
   Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
-  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
@@ -784,6 +784,19 @@ export class Stage implements SceneApi {
   private async moveTo(c: Camera, ms: number = DUR.camera) {
     this.onCamera?.(c);
     await this.flyTo(c, ms);
+  }
+
+  /** Pasos de cámara con el teclado: giro y elevación en grados, desplazamiento en fracción de la vista y acercamiento. */
+  nudge({ turn = 0, tilt = 0, right = 0, up = 0, zoom = 1 }: { turn?: number; tilt?: number; right?: number; up?: number; zoom?: number }) {
+    const c = this.rig.get(), target = new Vector3(...c.target), away = new Vector3(...c.position).sub(target);
+    const at = new Spherical().setFromVector3(new Vector3(away.x, away.z, -away.y));
+    at.theta += (turn * Math.PI) / 180;
+    at.phi = Math.min(Math.max(at.phi - (tilt * Math.PI) / 180, 1e-3), Math.PI - 1e-3);
+    at.radius = Math.min(Math.max(at.radius / zoom, this.rig.controls.minDistance), this.rig.controls.maxDistance);
+    const v = new Vector3().setFromSpherical(at), back = new Vector3(v.x, -v.z, v.y), side = new Vector3(0, 0, 1).cross(back).normalize(), above = back.clone().normalize().cross(side);
+    const reach = at.radius * Math.tan((c.fov * Math.PI) / 360) * 2;
+    target.addScaledVector(side, right * reach).addScaledVector(above, up * reach);
+    void this.moveTo({ ...c, position: target.clone().add(back).toArray(), target: target.toArray() }, 0);
   }
 
   setProjection(projection: Camera["projection"]) {

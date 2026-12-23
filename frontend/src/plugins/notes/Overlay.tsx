@@ -146,7 +146,7 @@ function Composer() {
   return (
     <section className="notes-card" aria-label={t(draft.note ? "notes.reply" : "notes.new")} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancelNote(); } }}>
       <header><h2>{t(draft.note ? "notes.reply" : "notes.new")}</h2><IconButton icon={X} label={t("ui.cancel")} keys="Esc" onClick={cancelNote} /></header>
-      {!draft.note && <textarea className="ui-input" rows={3} maxLength={2000} autoFocus aria-label={t("notes.text")} placeholder={t("notes.placeholder")} value={draft.text}
+      {!draft.note && <textarea name="note" className="ui-input" rows={3} maxLength={2000} autoFocus aria-label={t("notes.text")} placeholder={t("notes.placeholder")} value={draft.text}
         onChange={(e) => patchDraft({ text: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void saveNote(); }} />}
       <div className="notes-tools">
         {!draft.note && <Segmented label={t("notes.how")} value={draft.mode} onChange={(mode) => patchDraft({ mode })} options={[{ value: "point", label: t("notes.point"), icon: CursorClick }, { value: "draw", label: t("notes.draw"), icon: PencilSimple }]} />}

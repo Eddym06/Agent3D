@@ -56,7 +56,7 @@
 .scenes-row .scenes-badge, .scenes-item .scenes-badge { padding: 0 2px; }
 
 .scenes-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
-.scenes-editor textarea { resize: none; field-sizing: content; }
+.scenes-editor textarea.ui-input { resize: none; field-sizing: content; }
 .scenes-part { display: grid; gap: 4px; margin-top: 6px; }
 .scenes-part h3 { color: var(--text-muted); font-size: 12px; font-weight: 500; font-stretch: 100%; }
 .scenes-part ul { display: grid; gap: 2px; margin: 0 -6px; padding: 0; list-style: none; }
@@ -69,17 +69,18 @@
 .scenes-item[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .scenes-item > span:not(.scenes-badge) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scenes-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 2px 6px 8px 24px; }
-.scenes-fields .ui-field { grid-template-columns: 72px minmax(0, 1fr); }
+.scenes-fields .ui-field { grid-template-columns: 82px minmax(0, 1fr); }
 .scenes-fields .ui-input { background: var(--surface); }
 .scenes-fields > .ui-btn { justify-self: start; margin-left: -10px; }
 .scenes-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .scenes-triple { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .scenes-triple .ui-number .ui-input { padding: 0 5px; }
-.scenes-shot { display: flex; align-items: center; }
-.scenes-shot > .ui-btn { opacity: 0; }
+.scenes-shot { position: relative; }
+.scenes-shot > .ui-btn { position: absolute; right: 0; top: 0; opacity: 0; }
 .scenes-shot:is(:hover, :focus-within) > .ui-btn { opacity: 1; }
+.scenes-shot:is(:hover, :focus-within) small { margin-right: 26px; }
 .scenes-warnings { display: grid; gap: 6px; margin: 0; padding: 0; color: var(--warn); font-size: 12px; list-style: none; }
 .scenes-warnings li { display: grid; grid-template-columns: auto 1fr; gap: 6px; }
 .scenes-warnings svg { margin-top: 1px; }
 .scenes-warn { color: var(--warn); font-size: 12px; }
-@media (pointer: coarse) { .scenes-list > li > .ui-btn { display: inline-flex; } .scenes-shot > .ui-btn { opacity: 1; } }
+@media (pointer: coarse) { .scenes-list > li > .ui-btn { display: inline-flex; } .scenes-shot > .ui-btn { opacity: 1; } .scenes-shot small { margin-right: 44px; } }

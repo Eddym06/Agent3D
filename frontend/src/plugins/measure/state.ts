@@ -60,6 +60,7 @@ const probe = {
     return hover !== null;
   },
   leave() { set({ hover: null }); },
+  full: () => get().picks.length === 2,
   click(x: number, y: number, alt: boolean) {
     const scene = getScene(), d = doc(), t = scene && d ? targetAt(scene, d, x, y, alt, () => undefined) : null;
     if (!t) return;

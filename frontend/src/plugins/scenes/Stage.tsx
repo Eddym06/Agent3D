@@ -102,11 +102,13 @@ function release(scene: SceneApi): () => void {
   let from: [number, number] | null = null;
   const down = (e: PointerEvent) => { from = [e.clientX, e.clientY]; }, up = () => { from = null; };
   const move = (e: PointerEvent) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 4) free(); };
+  const host = canvas.parentElement!, key = (e: KeyboardEvent) => { if (e.target === host && /^(Arrow|[+\-=_]$)/.test(e.key)) free(); };
+  host.addEventListener("keydown", key, true);
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("wheel", free, { passive: true });
-  return () => { canvas.removeEventListener("pointerdown", down); canvas.removeEventListener("pointermove", move); canvas.removeEventListener("pointerup", up); canvas.removeEventListener("wheel", free); };
+  return () => { host.removeEventListener("keydown", key, true); canvas.removeEventListener("pointerdown", down); canvas.removeEventListener("pointermove", move); canvas.removeEventListener("pointerup", up); canvas.removeEventListener("wheel", free); };
 }
 
 function Labels({ scene: s }: { scene: Scene }) {
