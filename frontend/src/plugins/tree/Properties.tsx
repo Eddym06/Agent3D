@@ -63,7 +63,7 @@ function Appearance({ doc, parts }: { doc: Doc; parts: Part[] }) {
   return (
     <>
       <Field label={t("tree.material")}>{(id) => (
-        <select id={id} className="ui-input" value={material === undefined ? "?" : material ?? ""} onChange={(e) => void run("parts.set_material", { parts: ids, material: e.target.value || null })}>
+        <select id={id} className="ui-input" data-tip={material ? doc.materials[material]?.name : undefined} value={material === undefined ? "?" : material ?? ""} onChange={(e) => void run("parts.set_material", { parts: ids, material: e.target.value || null })}>
           {material === undefined && <option value="?" disabled>{t("tree.mixed")}</option>}
           <option value="">{t("tree.noMaterial")}</option>
           {materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -172,7 +172,7 @@ function FacesInfo({ doc, faces }: { doc: Doc; faces: FaceRef[] }) {
   );
 }
 
-const Coords = ({ v }: { v: readonly number[] }) => <><span className="mono">{v.map((x) => num(x, 1)).join("  ")}</span> <small>mm</small></>;
+const Coords = ({ v }: { v: readonly number[] }) => <><span className="mono">{v.map((x) => num(x, 1)).join("\u00a0\u00a0")}</span> <small>mm</small></>;
 
 function Overview({ doc }: { doc: Doc }) {
   const ids = Object.keys(doc.parts);

@@ -171,6 +171,20 @@ def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
     return out
 
 
+SIGNS = {".a3d": b"PK", ".3mf": b"PK", ".step": b"ISO-10303-21", ".stp": b"ISO-10303-21"}
+
+
+def _plausible(f: Path) -> bool:
+    """Una subida que no se pudo abrir se queda en el disco: sin esto volvería a ofrecerse como reciente."""
+    sign = SIGNS.get(f.suffix.lower())
+    try:
+        with f.open("rb") as h:
+            head = h.read(4096)
+    except OSError:
+        return False
+    return bool(head) and (sign is None or sign in head)
+
+
 @command("project.list_files", "Listar archivos")
 def list_files(ctx: Context) -> list[dict[str, Any]]:
     """Lista los proyectos .a3d, los STEP y las mallas STL y 3MF que se pueden abrir, los más recientes primero.
@@ -183,7 +197,7 @@ def list_files(ctx: Context) -> list[dict[str, Any]]:
                 found += list(sub.rglob(pattern))[:500]
     files = [{"path": str(f), "name": f.name, "kind": {".a3d": "project", ".stl": "mesh", ".3mf": "mesh"}.get(f.suffix.lower(), "step"),
               "bytes": f.stat().st_size, "modified": f.stat().st_mtime,
-              "sample": not f.is_relative_to(ctx.app.home)} for f in set(found)]
+              "sample": not f.is_relative_to(ctx.app.home)} for f in set(found) if _plausible(f)]
     return sorted(files, key=lambda f: -f["modified"])[:200]
 
 

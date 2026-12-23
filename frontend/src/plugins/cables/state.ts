@@ -215,5 +215,5 @@ export function onCablesEvent(e: Event) {
 export function warningText(w: Warning): string {
   const n = (v: number | undefined) => String(Math.round((v ?? 0) * 10) / 10).replace(".", document.documentElement.lang === "en" ? "." : ",");
   return t(`cables.w.${w.kind}`, { n: w.points?.length ?? 2, i: (w.points?.[0] ?? w.span?.[0] ?? 0) + 1, j: (w.span?.[1] ?? 0) + 1, r: n(w.kind === "bend" ? w.value : w.radius_mm), min: n(w.limit), part: w.part_name ?? "",
-    from: n(w.from_mm), joint: w.joint_name ?? "", at: `${n(w.value)}${w.unit === "°" ? "°" : ` ${w.unit ?? ""}`}`, mm: n(w.missing_mm ?? w.spare_mm) });
+    from: n(w.from_mm), joint: w.joint_name ?? "", at: `${n(w.value)}${w.unit === "°" ? "°" : `\u00a0${w.unit ?? ""}`}`, mm: n(w.missing_mm ?? w.spare_mm) });
 }

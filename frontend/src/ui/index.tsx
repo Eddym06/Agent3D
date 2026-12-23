@@ -52,6 +52,8 @@ export function Segmented<T extends string>({ value, options, onChange, label, i
 }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // Sin nada elegido todavía, se entra con el tabulador por la primera opción.
+  const entry = options.some((o) => o.value === value) ? value : options.find((o) => !o.disabled)?.value;
   const move = (e: React.KeyboardEvent) => {
     const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!dir) return;
@@ -67,7 +69,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, i
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={o.disabled}
+          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={o.value === entry ? 0 : -1} disabled={o.disabled}
             className="ui-seg-item" data-value={o.value} data-tip={iconOnly ? o.label : undefined}
             aria-label={iconOnly ? o.label : undefined} onClick={() => !on && onChange(o.value)}>
             {on && <motion.span className="ui-seg-thumb" layoutId={id} transition={{ type: "spring", stiffness: 420, damping: 38 }} />}

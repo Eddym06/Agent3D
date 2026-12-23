@@ -191,7 +191,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                 {i.joint: i.velocity * unit_of[i.joint] for i in p.initial})
     skip: frozenset[tuple[str, str]] = frozenset()
     for attempt in range(4):
-        rec = simulate(built, plan, lambda f, t: job.progress(f, f"{t:.2f} de {p.duration:g} s"))
+        rec = simulate(built, plan, lambda f, t: job.progress(f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")))
         fake = phantoms(doc, store, built, rec)
         # Entre piezas del mismo mecanismo se puede prescindir de un choque falso; una pieza suelta se caería.
         linked = {(a, b) for a, b, _ in fake if built.mech.component[built.mech.body_of[a]] == built.mech.component[built.mech.body_of[b]]}

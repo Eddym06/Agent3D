@@ -30,7 +30,7 @@ li[data-selected] > .motion-joint svg { color: var(--accent); }
 .motion-triple { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 6px; }
 .motion-triple > .ui-field-label { grid-column: 1 / -1; }
 .motion-triple .ui-number .ui-input { padding: 0 22px 0 6px; }
-.motion-details summary { height: 28px; line-height: 28px; color: var(--text-muted); cursor: pointer; }
+.motion-details summary { height: 28px; color: var(--text-muted); }
 .motion-details summary:hover { color: var(--text); }
 .motion-details[open] { display: grid; gap: 8px; }
 .motion-details::details-content { display: grid; gap: 8px; }

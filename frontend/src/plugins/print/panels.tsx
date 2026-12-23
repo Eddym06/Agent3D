@@ -72,11 +72,11 @@ export function CheckPanel() {
       {check && Object.values(check.parts).some((p) => p.material_assumed) && <p className="muted">{t("print.assumed")}</p>}
       {check && !found.length && <Empty title={t("print.clean")}><p><CheckCircle size={14} aria-hidden /> {t("print.cleanHint")}</p></Empty>}
       <ul className="print-warnings">
-        {found.map(({ id, p, w, more }) => (
+        {found.map(({ id, p, w, more }, i) => (
           <li key={id + w.code + w.message}>
             <button type="button" data-level={w.level} onClick={() => show(id, w.faces)}>
               {w.level === "high" ? <WarningOctagon size={16} weight="fill" aria-hidden /> : <WarnIcon size={16} weight="fill" aria-hidden />}
-              <span><strong>{p.name}{more > 0 && ` ${t("print.more", { n: more })}`}</strong>{w.message}{w.fix && <small>{w.fix}</small>}</span>
+              <span><strong>{p.name}{more > 0 && ` ${t("print.more", { n: more })}`}</strong>{w.message}{/* El mismo consejo no se repite en cada pieza: se lee en la primera. */}{w.fix && found.findIndex((x) => x.w.fix === w.fix) === i && <small>{w.fix}</small>}</span>
             </button>
           </li>
         ))}

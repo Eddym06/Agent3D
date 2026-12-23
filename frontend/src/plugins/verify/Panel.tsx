@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Check, CircleHalf, Intersect, ArrowsInLineHorizontal, ShieldCheck, Warning } from "@phosphor-icons/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 import { num, t } from "../../core/i18n";
 import { withScene } from "../../core/scene";
@@ -25,8 +25,11 @@ function Item({ row }: { row: Row }) {
   const focus = useVerify((s) => s.focus), { finding: f, same } = row, on = same.some((x) => x.id === focus), Icon = ICON[f.kind], shown = same.find((x) => x.id === focus) ?? f;
   const names = useStore((s) => shown.parts.map((p) => s.document?.parts[p]?.name ?? "?").join(" · "));
   const show = () => { const at = same.findIndex((x) => x.id === focus); look(same[(at + 1) % same.length]!); };
+  // Al recorrerlos con las flechas, el abierto puede quedar fuera del panel.
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => { if (on) ref.current?.scrollIntoView({ block: "nearest" }); }, [on]);
   return (
-    <li data-on={on || undefined}>
+    <li ref={ref} data-on={on || undefined}>
       <button type="button" className="verify-item" aria-pressed={on} onClick={show}>
         <span className="verify-icon" data-level={f.level}><Icon size={16} aria-hidden /></span>
         <span className="verify-text"><strong>{t(`verify.kind.${f.kind}`)}{same.length > 1 && <small> {t("verify.more", { n: same.length - 1 })}</small>}</strong><span>{names}</span></span>

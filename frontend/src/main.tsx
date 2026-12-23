@@ -1,15 +1,17 @@
+// Primero la base: las hojas de los plugins y del marco se cargan después y mandan.
+import "./ui/tokens.css";
+import "./ui/ui.css";
 import { ArrowClockwise, ArrowCounterClockwise, Command, FilePlus, FloppyDisk, FolderOpen, Moon, Translate } from "@phosphor-icons/react";
 import { createRoot } from "react-dom/client";
 import { connect, run } from "./core/api";
 import { addMessages, setLocale, t } from "./core/i18n";
-import { definePlugin, loadPlugins, type Plugin } from "./core/plugins";
+import { definePlugin, loadPlugins } from "./core/plugins";
 import { useStore } from "./core/store";
 import { App } from "./shell/App";
 import { newProject, pickFiles, save } from "./shell/files";
+import { found } from "./shell/found";
 import { en, es } from "./shell/messages";
 import { togglePalette } from "./shell/Palette";
-import "./ui/tokens.css";
-import "./ui/ui.css";
 
 addMessages({ es, en });
 // Antes de cargar los plugins: sus títulos se leen una sola vez.
@@ -36,7 +38,6 @@ const shell = definePlugin({
   ],
 });
 
-const found = import.meta.glob<{ default: Plugin }>("./plugins/*/index.{ts,tsx}", { eager: true });
-loadPlugins([shell, ...Object.values(found).map((m) => m.default)]);
+loadPlugins([shell, ...found]);
 connect();
 createRoot(document.getElementById("root")!).render(<App />);

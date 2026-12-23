@@ -3,7 +3,7 @@ import type { Locale, Messages } from "../../core/i18n";
 export const messages: Record<Locale, Messages> = {
   es: {
     "fea.mode": "Resistencia", "fea.study": "Estudio", "fea.conditions": "Fijaciones y cargas", "fea.solvePanel": "Cálculo", "fea.result": "Resultado",
-    "fea.none": "Sin estudios", "fea.noneHint": "Un estudio calcula cuánto se deforma y cuánta tensión soporta una pieza. Elige una en la vista para empezar.",
+    "fea.none": "Sin estudios", "fea.noneHint": "Un estudio calcula cuánto se deforma una pieza y qué tensión aparece en ella con la carga que le pongas. Elige una en la vista para empezar.",
     "fea.new": "Nuevo estudio", "fea.newOf": "Estudiar «{what}»", "fea.duplicate": "Duplicar estudio", "fea.delete": "Borrar estudio", "fea.which": "Estudio que se ve",
     "fea.alone": "Ver solo esta pieza", "fea.part": "Pieza", "fea.material": "Material", "fea.ownMaterial": "{what} (el suyo)", "fea.noMaterial": "sin material", "fea.model": "Modelo",
     "fea.model.linear": "Elástico", "fea.model.plastic": "Con plasticidad", "fea.model.hyperelastic": "Muy elástico (caucho, TPU)",
@@ -25,7 +25,7 @@ export const messages: Record<Locale, Messages> = {
     "fea.toolsManual": "Este sistema no tiene descarga preparada: instálalos y define AGENT3D_GMSH y AGENT3D_CCX.",
     "fea.install": "Descargar", "fea.installing": "Descargando", "fea.installTitle": "Descargar Gmsh {g} y CalculiX {c}", "fea.installBody": "Son {mb} MB de conda-forge y ocupan {big} MB. Antes de usarlos se comprueba que son los originales. Licencia GPL.",
     "fea.toolsWith": "Gmsh {g} · CalculiX {c}",
-    "fea.factorYield": "Factor respecto al límite elástico", "fea.factorUltimate": "Factor respecto a la rotura", "fea.factorNone": "Sin factor: este material no tiene límite elástico claro.",
+    "fea.factorYield": "Factor respecto al límite elástico", "fea.factorUltimate": "Factor respecto a la rotura", "fea.factorHuge": "La carga es muy pequeña para esta pieza: repasa su valor y su unidad", "fea.factorNone": "Sin factor: este material no tiene límite elástico claro.",
     "fea.over": "Supera el límite elástico", "fea.below": "Por debajo del límite elástico", "fea.fails": "No aguanta la carga completa",
     "fea.stress": "Tensión máxima", "fea.stressAway": "Lejos del borde", "fea.move": "Se mueve como mucho", "fea.yield": "Límite elástico", "fea.ultimate": "Rotura",
     "fea.stretch": "Estiramiento máximo", "fea.plasticStrain": "Deformación plástica", "fea.permanent": "Queda deformada", "fea.collapse": "Se hunde hacia el {n} % de la carga.", "fea.partial": "Cede en parte", "fea.partialNote": "Al quitar la carga queda deformada {mm} mm.", "fea.breaks": "Supera la resistencia a rotura", "fea.belowBreak": "Por debajo de la rotura",
@@ -38,7 +38,7 @@ export const messages: Record<Locale, Messages> = {
   },
   en: {
     "fea.mode": "Strength", "fea.study": "Study", "fea.conditions": "Supports and loads", "fea.solvePanel": "Computation", "fea.result": "Result",
-    "fea.none": "No studies", "fea.noneHint": "A study computes how much a part deforms and how much stress it carries. Pick one in the view to start.",
+    "fea.none": "No studies", "fea.noneHint": "A study computes how much a part deforms and what stress appears in it under the load you set. Pick one in the view to start.",
     "fea.new": "New study", "fea.newOf": "Study “{what}”", "fea.duplicate": "Duplicate study", "fea.delete": "Delete study", "fea.which": "Study shown",
     "fea.alone": "Show only this part", "fea.part": "Part", "fea.material": "Material", "fea.ownMaterial": "{what} (own)", "fea.noMaterial": "no material", "fea.model": "Model",
     "fea.model.linear": "Elastic", "fea.model.plastic": "With plasticity", "fea.model.hyperelastic": "Very elastic (rubber, TPU)",
@@ -60,7 +60,7 @@ export const messages: Record<Locale, Messages> = {
     "fea.toolsManual": "There is no prepared download for this system: install them and set AGENT3D_GMSH and AGENT3D_CCX.",
     "fea.install": "Download", "fea.installing": "Downloading", "fea.installTitle": "Download Gmsh {g} and CalculiX {c}", "fea.installBody": "{mb} MB from conda-forge, {big} MB on disk. Checksums are verified before use. GPL licence.",
     "fea.toolsWith": "Gmsh {g} · CalculiX {c}",
-    "fea.factorYield": "Factor against yield", "fea.factorUltimate": "Factor against breaking", "fea.factorNone": "No factor: this material has no clear yield point.",
+    "fea.factorYield": "Factor against yield", "fea.factorUltimate": "Factor against breaking", "fea.factorHuge": "The load is very small for this part: check its value and unit", "fea.factorNone": "No factor: this material has no clear yield point.",
     "fea.over": "Past the yield point", "fea.below": "Below the yield point", "fea.fails": "Does not carry the full load",
     "fea.stress": "Highest stress", "fea.stressAway": "Away from the edge", "fea.move": "Moves at most", "fea.yield": "Yield strength", "fea.ultimate": "Breaking",
     "fea.stretch": "Highest stretch", "fea.plasticStrain": "Plastic strain", "fea.permanent": "Stays bent by", "fea.collapse": "It collapses at about {n} % of the load.", "fea.partial": "Yields in part", "fea.partialNote": "It stays bent by {mm} mm once unloaded.", "fea.breaks": "Past the breaking strength", "fea.belowBreak": "Below the breaking strength",

@@ -14,7 +14,7 @@ export const es: Messages = {
   "assembly.moves": "Se mueve", "assembly.stays": "Se queda", "assembly.swap": "Intercambiar", "assembly.flip": "Dar la vuelta", "assembly.center": "Centrar", "assembly.offset": "Separación",
   "assembly.clearance": "Holgura en diámetro", "assembly.interference": "Apriete en diámetro", "assembly.apply": "Encajar", "assembly.cancel": "Cancelar",
   "assembly.collisions": "Choques", "assembly.check": "Buscar choques", "assembly.checkSelection": "Buscar en la selección", "assembly.tolerance": "Tolerancia", "assembly.toleranceHint": "Hasta esta profundidad se considera contacto",
-  "assembly.free": "Sin choques", "assembly.freeHint": "{n} piezas revisadas, {c} contactos.", "assembly.overlaps": "{n} choques", "assembly.overlaps.one": "1 choque",
+  "assembly.free": "Sin choques", "assembly.freeHint": "{n} piezas revisadas.", "assembly.overlaps": "{n} choques", "assembly.overlaps.one": "1 choque",
   "assembly.stale": "Algo ha cambiado desde esta revisión.", "assembly.contacts": "{n} contactos", "assembly.contacts.one": "1 contacto", "assembly.contact": "contacto", "assembly.crossing": "se cruzan", "assembly.joined": "Las une una junta: puede ser un ajuste a propósito.",
   "assembly.focus": "Ver el choque entre {a} y {b}", "assembly.closeFocus": "Ver todo otra vez", "assembly.volume": "Volumen común", "assembly.gap": "Separación", "assembly.error": "Error posible",
 };
@@ -33,7 +33,7 @@ export const en: Messages = {
   "assembly.moves": "Moves", "assembly.stays": "Stays", "assembly.swap": "Swap", "assembly.flip": "Flip", "assembly.center": "Center", "assembly.offset": "Offset",
   "assembly.clearance": "Diameter clearance", "assembly.interference": "Diameter interference", "assembly.apply": "Mate", "assembly.cancel": "Cancel",
   "assembly.collisions": "Collisions", "assembly.check": "Find collisions", "assembly.checkSelection": "Check selection", "assembly.tolerance": "Tolerance", "assembly.toleranceHint": "Up to this depth it counts as contact",
-  "assembly.free": "No collisions", "assembly.freeHint": "{n} parts checked, {c} contacts.", "assembly.overlaps": "{n} collisions", "assembly.overlaps.one": "1 collision",
+  "assembly.free": "No collisions", "assembly.freeHint": "{n} parts checked.", "assembly.overlaps": "{n} collisions", "assembly.overlaps.one": "1 collision",
   "assembly.stale": "Something changed since this check.", "assembly.contacts": "{n} contacts", "assembly.contacts.one": "1 contact", "assembly.contact": "contact", "assembly.crossing": "crossing", "assembly.joined": "A joint links them: it may be an intended fit.",
   "assembly.focus": "Show the collision between {a} and {b}", "assembly.closeFocus": "Show everything again", "assembly.volume": "Shared volume", "assembly.gap": "Gap", "assembly.error": "Possible error",
 };

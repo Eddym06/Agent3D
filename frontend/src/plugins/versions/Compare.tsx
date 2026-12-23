@@ -97,7 +97,7 @@ export function CompareBar() {
       <div className="versions-blend">
         <button type="button" onClick={() => blendTo(0, true)}>{t("versions.before")}</button>
         <input type="range" name="version-blend" min={0} max={1} step={0.01} value={blend} aria-label={t("versions.blend")} aria-valuetext={blend < 0.02 ? t("versions.before") : blend > 0.98 ? t("versions.today") : t("versions.both")}
-          style={{ "--at": `${blend * 100}%` } as React.CSSProperties} onChange={(e) => blendTo(Number(e.target.value), false)} onPointerUp={end} onKeyUp={end} />
+          onChange={(e) => blendTo(Number(e.target.value), false)} onPointerUp={end} onKeyUp={end} />
         <button type="button" onClick={() => blendTo(1, true)}>{t("versions.today")}</button>
       </div>
       <div className="versions-bar-end">

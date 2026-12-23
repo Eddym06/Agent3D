@@ -223,7 +223,7 @@ export function CollisionsPanel() {
             {bad.length ? t("assembly.overlaps", { n: bad.length }) : t("assembly.free")}<Draft />
             {focus && <IconButton icon={X} label={t("assembly.closeFocus")} keys="Esc" onClick={clearFocus} />}
           </div>
-          {!bad.length && <p className="asm-note">{t("assembly.freeHint", { n: report.checked_parts, c: report.contacts })}</p>}
+          {!bad.length && <p className="asm-note">{t("assembly.freeHint", { n: report.checked_parts })}</p>}
           {bad.length > 0 && <ul className="asm-hits">{bad.map((p) => <Row key={`${p.a}/${p.b}`} pair={p} />)}</ul>}
           {touch.length > 0 && <div className="asm-buttons"><Button variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>{t("assembly.contacts", { n: touch.length })}</Button></div>}
           {all && <ul className="asm-hits">{touch.map((p) => <Row key={`${p.a}/${p.b}`} pair={p} />)}</ul>}

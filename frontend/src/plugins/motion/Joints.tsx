@@ -270,7 +270,7 @@ export function JointEditor() {
       {kinds && <>
         {joint.type !== "ball" && <MotorFields joint={joint} kind={kinds[0]!} save={save} />}
         <Field label={t("motion.friction")} hint={t("motion.frictionHint")}>{(fid) => <NumberInput id={fid} value={joint.friction ?? 0} min={0} digits={4} unit={friction} onCommit={(v) => save({ friction: v })} />}</Field>
-        <Field label={t("motion.damping")} hint={damping}>{(fid) => <NumberInput id={fid} value={joint.damping ?? 0} min={0} digits={4} unit="c" onCommit={(v) => save({ damping: v })} />}</Field>
+        <Field label={t("motion.damping")}>{(fid) => <NumberInput id={fid} value={joint.damping ?? 0} min={0} digits={4} unit={damping} onCommit={(v) => save({ damping: v })} />}</Field>
       </>}
       <details className="motion-details"><summary>{t("motion.place")}</summary>{more}</details>
     </>
