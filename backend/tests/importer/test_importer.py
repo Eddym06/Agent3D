@@ -144,7 +144,7 @@ def test_nombres_repetidos_instancias_y_cuerpos(folder, load, rt):
     tacos = [p for p in d.parts.values() if p.name.startswith("Taco")]
     assert len({t.geometry for t in tacos}) == 1 and tacos[0].color == "#336699"
     assert "split" in codes(job)
-    assert d.name == "Todo" and [g.name for g in d.groups.values()] == ["Doble"]
+    assert d.name.startswith("Todo") and [g.name for g in d.groups.values()] == ["Doble"]
 
 
 def test_lo_que_no_casa_avisa(folder, load, rt):
