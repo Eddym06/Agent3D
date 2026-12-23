@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 44 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -105,6 +105,22 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 
 ## Piezas
 
+### parts_check_collisions
+*Buscar choques* · consulta; cálculo largo (trabajo)
+
+Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) con `depth` aproximada (mm), mayor que `tolerance`. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Devuelve un trabajo: espera a que termine para leer el resultado.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+- `against` (lista de texto): Contra qué piezas comprobar `parts`; vacío = contra todas las demás
+- `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Hasta esta separación o profundidad es contacto; más hondo es choque
+- `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
+- `contacts` (sí/no; por defecto `true`): Devolver también los pares que solo se tocan
+
+`parts_check_collisions({})`  
+`parts_check_collisions({"parts": ["p_1a2b3c4d"], "tolerance": 0.02})`  
+`parts_check_collisions({"parts": ["p_1a2b3c4d"], "against": ["p_5e6f7a8b"], "contacts": false})`  
+
 ### parts_delete
 *Eliminar piezas* · modifica el proyecto; se deshace con project_undo
 
@@ -148,6 +164,24 @@ Deja visibles solo estas piezas y oculta el resto. Se deshace con parts.show_all
 
 `parts_isolate({"parts": ["p_1a2b3c4d"]})`  
 
+### parts_move
+*Mover piezas* · modifica el proyecto; se deshace con project_undo
+
+Mueve y gira piezas como un bloque rígido: primero gira alrededor de `pivot` y después desplaza. Todo es un solo paso de deshacer. No comprueba choques (usa parts.check_collisions) ni respeta juntas: para mover un mecanismo usa joints.set_value. `separated_joints` lista las juntas cuyas dos piezas ya no se movieron juntas. La posición de montaje no cambia: parts.reset_pose vuelve a ella y parts.set_home la sustituye por la actual. Para apoyar una cara en otra o meter un eje en un agujero usa parts.snap, que calcula la posición exacta.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+- `translate` (3 × número; por defecto `[0.0, 0.0, 0.0]`): Desplazamiento en mm, en los ejes de `space`
+- `rotate_axis` (3 × número): Eje de giro, en los ejes de `space`; se normaliza
+- `rotate_deg` (número; por defecto `0.0`): Giro en grados alrededor de `rotate_axis`, regla de la mano derecha
+- `pivot` (3 × número): Punto del mundo por el que pasa el eje (mm); por defecto, el centro de la caja de lo movido
+- `space` (`world` / `local`; por defecto `"world"`): world = ejes X, Y, Z del mundo; local = ejes propios de la primera pieza
+- `poses` (objeto): Alternativa a todo lo anterior: pose absoluta final de cada pieza, {id: {position, quat}}
+
+`parts_move({"parts": ["p_1a2b3c4d"], "translate": [0, 0, 12.5]})`  
+`parts_move({"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "rotate_axis": [0, 0, 1], "rotate_deg": 90, "pivot": [0, 0, 0]})`  
+`parts_move({"poses": {"p_1a2b3c4d": {"position": [10, 0, 0], "quat": [0, 0, 0, 1]}}})`  
+
 ### parts_rename
 *Renombrar pieza* · modifica el proyecto; se deshace con project_undo
 
@@ -156,6 +190,17 @@ Cambia el nombre de una pieza. Si ya lo tiene otra, se numera para que siga sien
 - `part`* (texto)
 - `name`* (texto)
 
+
+### parts_reset_pose
+*Volver al montaje* · modifica el proyecto; se deshace con project_undo
+
+Devuelve piezas a su posición de montaje; sin argumentos, todo el ensamble. El visor lo anima. Es la posición con la que se importaron, salvo que parts.set_home la cambiara. No afecta a la vista explosionada: para armar o desarmar en pantalla usa view.set con explode = 0 o 1.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+
+`parts_reset_pose({})`  
+`parts_reset_pose({"parts": ["p_1a2b3c4d"]})`  
 
 ### parts_set_color
 *Cambiar color* · modifica el proyecto; se deshace con project_undo
@@ -177,6 +222,28 @@ Fija una densidad propia, por ejemplo para una pieza impresa con relleno parcial
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
 - `density`* (número; de 0 a 30000): kg/m³; null vuelve a la del material
 
+
+### parts_set_home
+*Fijar como montaje* · modifica el proyecto; se deshace con project_undo
+
+Toma la posición actual como posición de montaje; sin argumentos, la de todas las piezas. De ella parten la explosión, los pasos y las juntas. Las juntas entre piezas que se movieron juntas las acompañan; si una junta uniría dos piezas ya separadas se rechaza y no cambia nada.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+
+`parts_set_home({"parts": ["p_1a2b3c4d"]})`  
+`parts_set_home({})`  
+
+### parts_set_locked
+*Bloquear piezas* · modifica el proyecto; se deshace con project_undo
+
+Bloquea piezas para que parts.move y parts.snap no puedan moverlas por accidente, o las desbloquea.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+- `locked` (sí/no; por defecto `true`)
+
+`parts_set_locked({"parts": ["p_1a2b3c4d"], "locked": true})`  
 
 ### parts_set_material
 *Asignar material* · modifica el proyecto; se deshace con project_undo
@@ -206,6 +273,37 @@ Muestra u oculta piezas. Las ocultas siguen en el ensamble.
 
 Vuelve a mostrar todas las piezas ocultas.
 
+
+### parts_snap
+*Encajar piezas* · modifica el proyecto; se deshace con project_undo
+
+Encaja una pieza en otra a partir de una cara de cada una. Mueve solo la primera (y `along`), lo mínimo necesario. Plana con plana: quedan en el mismo plano y enfrentadas; la pieza no se desliza de lado salvo con center=true. Cilindro con cilindro (también conos y toros): los ejes coinciden; la pieza no avanza por el eje salvo con center=true u `offset`. Los encajes se suman: para un tornillo, primero vástago con agujero y después la cara de apoyo, que conserva el eje. Los ids de cara salen de project.get_state con parts=[...] y faces=true; ahí están tipo, centro, normal, eje y radio. `diameters.difference` positivo es holgura (mm) si el destino es un agujero. Comprueba el resultado con parts.check_collisions.
+
+- `moving`* (objeto {part, face}): Cara de la pieza que se mueve
+- `target`* (objeto {part, face}): Cara de otra pieza, que se queda quieta
+- `along` (lista de texto): Otras piezas que se mueven con ella, por ejemplo lo que ya lleva montado
+- `flip` (sí/no; por defecto `false`): Da la vuelta: caras planas mirando al mismo lado, o eje en sentido contrario
+- `center` (sí/no; por defecto `false`): Además hace coincidir los centros de las dos caras
+- `offset` (número; por defecto `0.0`): Separación en mm: hacia fuera de la cara de destino, o a lo largo del eje de destino
+- `angle` (número; por defecto `0.0`): Giro extra en grados alrededor de la normal o del eje de destino
+
+`parts_snap({"moving": {"part": "p_1a2b3c4d", "face": "f_11aa22bb"}, "target": {"part": "p_5e6f7a8b", "face": "f_33cc44dd"}})`  
+`parts_snap({"moving": {"part": "p_1a2b3c4d", "face": "f_11aa22bb"}, "target": {"part": "p_5e6f7a8b", "face": "f_33cc44dd"}, "center": true, "offset": 0.2})`  
+
+### parts_snap_preview
+*Previsualizar encaje* · consulta
+
+Calcula dónde quedaría la pieza con parts.snap, sin mover nada. Mismos parámetros y resultado.
+
+- `moving`* (objeto {part, face}): Cara de la pieza que se mueve
+- `target`* (objeto {part, face}): Cara de otra pieza, que se queda quieta
+- `along` (lista de texto): Otras piezas que se mueven con ella, por ejemplo lo que ya lleva montado
+- `flip` (sí/no; por defecto `false`): Da la vuelta: caras planas mirando al mismo lado, o eje en sentido contrario
+- `center` (sí/no; por defecto `false`): Además hace coincidir los centros de las dos caras
+- `offset` (número; por defecto `0.0`): Separación en mm: hacia fuera de la cara de destino, o a lo largo del eje de destino
+- `angle` (número; por defecto `0.0`): Giro extra en grados alrededor de la normal o del eje de destino
+
+`parts_snap_preview({"moving": {"part": "p_1a2b3c4d", "face": "f_11aa22bb"}, "target": {"part": "p_5e6f7a8b", "face": "f_33cc44dd"}})`  
 
 ## Grupos
 
