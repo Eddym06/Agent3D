@@ -1,0 +1,237 @@
+"""Electrónica del conjunto: componentes, conexiones y su simulación con el programa real de la placa.
+
+Los datos van en `doc.ext["electronics"]`. El programa corre en un emulador, en otro proceso, a la par que la física en vivo.
+Abrir un proyecto no compila ni arranca nada: hace falta electronics.start.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+import numpy as np
+from pydantic import Field
+
+from ...core.bus import Context, Params, command
+from ...core.errors import A3DError, NotFound
+from ...core.models import Pose
+from ..firmware import arduino, build
+from ..motion.kinematics import pose_matrix
+from ..motion.live import Live, Staging, StartParams, current, launch
+from ..motion.shapes import solid
+from .link import NAME, Bench, programs
+from .net import review
+from .schema import Component, Drives, Electronics, Program, Wire, catalog, check, load, program, store
+
+NOTE = "Es una estimación: comprueba conexiones y tensiones nominales, no calcula corrientes ni calor. No demuestra que el montaje real sea seguro."
+_COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
+
+
+@command("electronics.catalog", "Catálogo de componentes")
+def catalog_(ctx: Context) -> dict[str, Any]:
+    """Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada
+    cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN."""
+    return {"types": catalog(), "note": NOTE}
+
+
+class ComponentIn(Params):
+    """Al cambiar uno que ya existe, basta con lo que cambia."""
+
+    type: str | None = Field(None, description="Tipo del catálogo. Obligatorio si es nuevo")
+    name: str | None = None
+    part: str | None = Field(None, description="Pieza a la que va unido. Sin `pose`, esa pieza ya es su forma y no se dibuja otra")
+    pose: Pose | None = Field(None, description="Dónde va su modelo, mm: en los ejes de `part` si la hay; si no, en el mundo. Si faltan los dos, se coloca delante del conjunto")
+    props: dict[str, float] | None = None
+    drives: Drives | None = Field(None, description="Junta que mueve un servo: valor de la junta = scale × ángulo + offset")
+
+
+class ProgramIn(Params):
+    files: dict[str, str] = Field(description="Nombre → texto. El principal, main.ino")
+
+
+class ApplyParams(Params):
+    components: dict[str, ComponentIn] = Field({}, description="Identificador → componente. Los que ya existen se cambian")
+    wires: dict[str, Wire] = Field({}, description="Identificador → {from, to}. Cada extremo es componente.PIN")
+    programs: dict[str, ProgramIn] = Field({}, description="Identificador de la placa → programa")
+    remove: list[str] = Field([], description="Componentes o cables que se quitan. Con un componente se van sus cables y su programa")
+    replace: bool = Field(False, description="Empezar de cero en vez de añadir a lo que hay")
+
+
+_EXAMPLE = {
+    "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}},
+    "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}},
+    "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}},
+}
+
+
+@command("electronics.apply", "Montar el circuito", kind="edit", examples=[_EXAMPLE, {"remove": ["w3"]}],
+         targets=lambda p: [c.part for c in p.components.values() if c.part])
+def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
+    """Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en un solo paso de deshacer. Devuelve los avisos
+    de montaje: arréglalos antes de encender. Vale también con la simulación en marcha: quitar un cable es soltarlo.
+    Después: firmware.compile para ver errores, electronics.start para encender y electronics.read para comprobar qué hace."""
+    data = Electronics() if p.replace else load(ctx.doc)
+    for gone in p.remove:
+        if gone in data.wires:
+            del data.wires[gone]
+        elif gone in data.components:
+            del data.components[gone]
+            data.programs.pop(gone, None)
+            data.wires = {k: w for k, w in data.wires.items() if gone not in (w.a.partition(".")[0], w.b.partition(".")[0])}
+        else:
+            raise NotFound("component", gone, [*data.components, *data.wires])
+    placed = []
+    for cid, c in p.components.items():
+        fields = {k: getattr(c, k) for k in c.model_fields_set}
+        old = data.components.get(cid)
+        if old and c.type in (None, old.type):
+            if c.props:
+                fields["props"] = {**old.props, **c.props}
+            fields = {k: v for k, v in fields.items() if v is not None or k in ("part", "pose", "drives")}
+            data.components[cid] = Component.model_validate({**old.model_dump(), **{k: _raw(v) for k, v in fields.items()}})
+        else:
+            if c.type is None:
+                raise A3DError("params_invalid", f"A «{cid}» le falta el tipo.", hint="Consulta electronics.catalog.", status=422)
+            data.components[cid] = Component.model_validate({k: _raw(v) for k, v in fields.items() if v is not None})
+        if data.components[cid].part is None and data.components[cid].pose is None:
+            placed.append(cid)
+    data.wires |= p.wires
+    for cid, x in p.programs.items():
+        data.programs[cid] = program(x.files)
+    check(data, ctx.doc, {*p.components, *p.wires})
+    _place(ctx, data, placed)
+    for wid in p.wires:
+        w = data.wires[wid]
+        w.color = w.color or _color(data, w)
+    store(ctx.doc, data)
+    ctx.label = "Montar el circuito" if p.components or p.wires else "Cambiar el programa" if p.programs else "Quitar del circuito"
+    return _summary(ctx, data)
+
+
+def _raw(value: Any) -> Any:
+    return value.model_dump() if hasattr(value, "model_dump") else value
+
+
+def _color(data: Electronics, w: Wire) -> str:
+    """El color de costumbre: rojo la corriente, negro la masa."""
+    infos = [catalog()[data.components[e.partition(".")[0]].type]["pins"][e.partition(".")[2]] for e in (w.a, w.b)]
+    for x in infos:
+        if x["role"] in ("source", "ground"):
+            return _COLORS[x["role"]]
+    return next((_COLORS[x["bus"]] for x in infos if x["role"] == "bus"), "orange")
+
+
+def _place(ctx: Context, data: Electronics, ids: list[str]) -> None:
+    """En fila sobre el suelo, delante del conjunto, para que se vean sin pedir sitio."""
+    if not ids:
+        return
+    known = catalog()
+    corners = [solid(ctx.geometry, x.geometry, "draft").hull @ pose_matrix(x.pose)[:3, :3].T + pose_matrix(x.pose)[:3, 3] for x in ctx.doc.parts.values()]
+    low = np.min([c.min(axis=0) for c in corners], axis=0) if corners else np.zeros(3)
+    high = np.max([c.max(axis=0) for c in corners], axis=0) if corners else np.zeros(3)
+    taken = [c.pose.position[0] + known[c.type]["size"][0] / 2 for k, c in data.components.items() if k not in ids and c.pose and not c.part]
+    x = max([float(low[0] + high[0]) / 2 - sum(known[data.components[i].type]["size"][0] + 20 for i in ids) / 2, *(t + 20 for t in taken)])
+    for cid in ids:
+        kind, size = known[data.components[cid].type]["kind"], known[data.components[cid].type]["size"]
+        tilt = math.radians(30) if kind == "lcd" else 0.0  # De pie, para que se lea
+        up = {"lcd": 24.0, "servo": 23.0}.get(kind, 3.0)
+        data.components[cid].pose = Pose(position=(round(x + size[0] / 2, 1), round(float(low[1]) - 60, 1), round(min(float(low[2]), 0.0) + up, 1)),
+                                         quat=(math.sin(tilt), 0, 0, math.cos(tilt)))
+        x += size[0] + 20
+
+
+def _summary(ctx: Context, data: Electronics) -> dict[str, Any]:
+    done = {cid: build.stored(ctx.app.project.results, cid, data.programs[cid]) for cid in programs(data)}
+    return {"components": list(data.components), "wires": len(data.wires), "warnings": review(data, ctx.doc),
+            "programs": {cid: "sin compilar" if r is None else "compilado" if r["ok"] else "con errores" for cid, r in done.items()}}
+
+
+@command("electronics.get", "Ver el circuito")
+def get(ctx: Context) -> dict[str, Any]:
+    """El circuito entero: componentes, conexiones, programas, avisos de montaje y cómo quedó la última compilación de cada placa."""
+    data = load(ctx.doc)
+    return {**data.model_dump(by_alias=True), "warnings": review(data, ctx.doc), "running": _bench(ctx.app) is not None, "note": NOTE,
+            "builds": {cid: build.public(build.stored(ctx.app.project.results, cid, data.programs.get(cid))) for cid in programs(data)}}
+
+
+def _bench(app: Any) -> tuple[Live, Bench] | None:
+    try:
+        live = current(app)
+    except A3DError:
+        return None
+    return next(((live, x) for x in live.links if isinstance(x, Bench)), None)
+
+
+def running(app: Any) -> tuple[Live, Bench]:
+    if (found := _bench(app)) is None:
+        raise A3DError("electronics_off", "La electrónica está apagada.", status=409, hint="Enciéndela con electronics.start.")
+    return found
+
+
+@command("electronics.start", "Encender", kind="control", job=True, examples=[{}, {"anchors": ["p_base"]}])
+def start(ctx: Context, p: StartParams) -> dict[str, Any]:
+    """Enciende el montaje: compila lo que falte, arranca el programa en la placa emulada y pone en marcha la física en vivo con el
+    mismo reloj. Los servos mueven sus juntas y las pantallas muestran su texto. Sin nadie mirando, el tiempo solo avanza con
+    electronics.read o las órdenes de motion.live_*, que también valen aquí (motion.live_pull para estorbar a un servo).
+    Se pausa, reinicia y apaga con motion.live_control. Si el programa cambia, vuelve a encender."""
+    data = load(ctx.doc)
+    ready = programs(data)
+    if not data.components:
+        raise A3DError("electronics_empty", "No hay ningún circuito.", hint="Móntalo con electronics.apply.")
+    if not ready:
+        raise A3DError("no_program", "Ninguna placa tiene programa.", hint="Escríbelo con firmware.set_program.")
+    firmware = {}
+    for cid in ready:
+        report = build.stored(ctx.app.project.results, cid, data.programs[cid]) or compile_and_store(ctx, cid, data.programs[cid])
+        if not report["ok"]:
+            first = report["errors"][0]
+            where = f"{first['file']}, línea {first['line']}: " if first["file"] else ""
+            raise A3DError("compile_failed", f"El programa de «{cid}» no compila. {where}{first['message']}", hint=first["hint"] or None, details=build.public(report))
+        firmware[cid] = (build.program_of(report), report["source"])
+    ctx.job.progress(None, "Arrancando la placa")
+    bench = Bench(data, firmware)
+    try:
+        info = launch(ctx, p, lambda _: Staging(links=[bench]))
+    except BaseException:
+        bench.close()
+        raise
+    ctx.emit("electronics.changed", {})
+    return {**info, "warnings": review(data, ctx.doc), "electronics": True}
+
+
+def compile_and_store(ctx: Context, cid: str, code: Program) -> dict[str, Any]:
+    chain = arduino.find(ctx.app.home)
+    if chain is None:
+        raise arduino.missing()
+    project = ctx.app.project
+    report = build.compile_(chain, code, ctx.job)
+    project.results[build.key(cid)] = json.dumps(report, ensure_ascii=False).encode()
+    project.touch()
+    ctx.emit("electronics.changed", {"build": cid})
+    return report
+
+
+class ReadParams(Params):
+    seconds: float = Field(0, ge=0, le=20, description="Deja pasar antes este tiempo simulado, s")
+
+
+@command("electronics.read", "Leer el montaje encendido", blocking=True, examples=[{"seconds": 3}])
+def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
+    """Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, juntas y avisos.
+    Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los
+    textos que se pudieron leer en cada pantalla y lo que salió por serie. Úsala para comprobar que el programa hace lo que debe."""
+    live, bench = running(ctx.app)
+    out = live.order(lambda: None, p.seconds) if p.seconds else None
+    with live.cond:
+        out = out or live.state()
+        during = bench.since()
+    links = out.pop("links", {}).get(NAME, {})
+    for state in links.get("components", {}).values():
+        for heavy in ("cells", "glyphs", "serial_total"):
+            state.pop(heavy, None)
+        if "serial" in state:
+            state["serial"] = state["serial"][-1500:]
+    joints = [{k: j[k] for k in ("id", "name", "value", "unit", "goal", "saturated") if k in j} for j in out["joints"]]
+    return {"time_s": out["time_s"], "paused": out["paused"], **links, "during": during, "joints": joints, "contacts": out["contacts"], "note": NOTE,
+            **({"broken": out["broken"]} if "broken" in out else {})}

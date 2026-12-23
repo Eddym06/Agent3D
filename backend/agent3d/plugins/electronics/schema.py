@@ -1,0 +1,167 @@
+"""Datos de `doc.ext["electronics"]`: componentes, conexiones y programas. Los tipos de componente salen de `catalog.json`."""
+
+from __future__ import annotations
+
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import ConfigDict, Field, ValidationError, field_validator
+
+from ...core.errors import A3DError, NotFound
+from ...core.models import Document, Model, Pose
+
+KEY = "electronics"
+FILE = re.compile(r"[A-Za-z][\w-]{0,40}\.(ino|h|hpp|c|cpp)")
+MAX_CODE = 200_000
+_ID = r"^[A-Za-z][\w-]{0,40}$"
+
+
+@lru_cache(maxsize=1)
+def catalog() -> dict[str, dict[str, Any]]:
+    raw = json.loads(Path(__file__).with_name("catalog.json").read_text("utf-8"))
+    return {k: v for k, v in raw.items() if not k.startswith("_")}
+
+
+class Drives(Model):
+    """La junta que mueve un actuador: valor de la junta = scale × ángulo del servo + offset."""
+
+    joint: str
+    scale: float = 1.0
+    offset: float = 0.0
+
+    @field_validator("scale")
+    @classmethod
+    def _moves(cls, v: float) -> float:
+        if abs(v) < 1e-6:
+            raise ValueError("no puede ser cero")
+        return v
+
+
+class Component(Model):
+    type: str = Field(description="Tipo del catálogo, por ejemplo servo_sg90")
+    name: str = Field("", max_length=80)
+    part: str | None = Field(None, description="Pieza a la que va unido. Sin `pose`, esa pieza ya es su forma y no se dibuja otra")
+    pose: Pose | None = Field(None, description="Dónde se dibuja su modelo, mm. En los ejes de `part` si la hay; si no, en el mundo")
+    props: dict[str, float] = {}
+    drives: Drives | None = Field(None, description="Junta que mueve, si es un actuador")
+
+
+class Wire(Model):
+    """Unión eléctrica entre dos pines. No dice por dónde va: eso es un cable del plugin `cables`, y `cable` apunta a él."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, serialize_by_alias=True)
+
+    a: str = Field(alias="from", description="componente.PIN, con el nombre impreso en la placa: uno.D9")
+    b: str = Field(alias="to", description="componente.PIN")
+    color: str = Field("", max_length=20)
+    kind: str = Field("", max_length=40, description="Libre: jumper_mm, jumper_mf, pista…")
+    cable: str | None = None
+
+
+class Program(Model):
+    language: Literal["arduino"] = "arduino"
+    board: str = "arduino:avr:uno"
+    files: dict[str, str] = Field({}, description="Nombre → texto. Uno acaba en .ino")
+
+    @field_validator("files")
+    @classmethod
+    def _files(cls, files: dict[str, str]) -> dict[str, str]:
+        for name in files:
+            if not FILE.fullmatch(name):
+                raise ValueError(f"«{name}» no vale como nombre: letras, números, - y _, y acabar en .ino, .h, .hpp, .c o .cpp")
+        if sum(map(len, files.values())) > MAX_CODE:
+            raise ValueError("el programa es demasiado largo")
+        return files
+
+
+class Electronics(Model):
+    version: Literal[1] = 1
+    source: Literal["manual"] = "manual"
+    components: dict[str, Component] = {}
+    wires: dict[str, Wire] = {}
+    programs: dict[str, Program] = {}
+
+
+def load(doc: Document) -> Electronics:
+    raw = doc.ext.get(KEY)
+    try:
+        return Electronics.model_validate(raw or {})
+    except ValueError as exc:
+        raise A3DError("electronics_invalid", "La electrónica de este proyecto no se puede leer.", details=str(exc),
+                       hint="Puede ser de una versión más nueva de Agent3D.") from exc
+
+
+def store(doc: Document, data: Electronics) -> None:
+    if data.components or data.wires or data.programs:
+        doc.ext[KEY] = data.model_dump(by_alias=True)
+    else:
+        doc.ext.pop(KEY, None)
+
+
+def program(files: dict[str, str]) -> Program:
+    try:
+        return Program(files={k: v.replace("\r\n", "\n") for k, v in files.items()})
+    except ValidationError as exc:
+        raise A3DError("params_invalid", exc.errors()[0]["msg"].removeprefix("Value error, "), status=422) from exc
+
+
+def component(data: Electronics, cid: str) -> Component:
+    if cid not in data.components:
+        raise NotFound("component", cid, list(data.components))
+    return data.components[cid]
+
+
+def prop(c: Component, key: str) -> float:
+    return c.props.get(key, catalog()[c.type]["props"][key]["default"])
+
+
+def boards(data: Electronics) -> list[str]:
+    return [cid for cid, c in data.components.items() if catalog()[c.type]["kind"] == "board"]
+
+
+def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
+    """Rechaza lo que no puede existir. Lo que está mal conectado no es un error: sale como aviso en `net.review`.
+
+    Las referencias a piezas, juntas y cables solo se exigen a lo que se toca ahora (`fresh`): si después se borra una pieza,
+    lo demás se puede seguir editando."""
+    known = catalog()
+    for cid, c in data.components.items():
+        if not re.match(_ID, cid):
+            raise A3DError("params_invalid", f"«{cid}» no vale como identificador.", hint="Letras, números, - y _, empezando por letra.", status=422)
+        if c.type not in known:
+            raise A3DError("component_type", f"No hay ningún componente «{c.type}» en el catálogo.", hint="Consulta electronics.catalog.",
+                           details={"known": sorted(known)}, status=404)
+        spec = known[c.type]["props"]
+        for key, value in c.props.items():
+            if key not in spec:
+                raise A3DError("params_invalid", f"«{cid}» no tiene la propiedad «{key}».", details={"known": sorted(spec)}, status=422)
+            if not spec[key]["min"] <= value <= spec[key]["max"]:
+                raise A3DError("params_invalid", f"{spec[key]['text']}: de {spec[key]['min']} a {spec[key]['max']} {spec[key]['unit']}.".replace(" .", "."), status=422)
+        if cid in fresh and c.part and c.part not in doc.parts:
+            raise NotFound("part", c.part, list(doc.parts))
+        if c.drives and cid in fresh:
+            if known[c.type]["kind"] != "servo":
+                raise A3DError("params_invalid", f"«{cid}» no mueve nada: `drives` es para actuadores.", status=422)
+            if c.drives.joint not in doc.joints:
+                raise NotFound("joint", c.drives.joint, list(doc.joints))
+            if doc.joints[c.drives.joint].type not in ("revolute", "slider"):
+                raise A3DError("joint_motor", f"Un servo no puede mover «{doc.joints[c.drives.joint].name}».", hint="Usa una junta de giro o de avance.")
+    for wid, w in data.wires.items():
+        for end in (w.a, w.b):
+            cid, _, pin = end.partition(".")
+            pins = known[component(data, cid).type]["pins"]
+            if pin not in pins:
+                raise A3DError("pin_not_found", f"El cable «{wid}» va a «{end}», que no existe.", details={"known": list(pins)}, status=404,
+                               hint="Un extremo es componente.PIN, con el nombre impreso en la placa.")
+        if w.a == w.b:
+            raise A3DError("params_invalid", f"El cable «{wid}» une un pin consigo mismo.", status=422)
+        if wid in fresh and w.cable and w.cable not in doc.cables:
+            raise NotFound("cable", w.cable, list(doc.cables))
+    for cid, p in data.programs.items():
+        if known[component(data, cid).type]["kind"] != "board":
+            raise A3DError("params_invalid", f"«{cid}» no es una placa: no lleva programa.", status=422)
+        if p.board != known[data.components[cid].type]["board"]:
+            raise A3DError("params_invalid", f"El programa de «{cid}» es para otra placa ({p.board}).", status=422)

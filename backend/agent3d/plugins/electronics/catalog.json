@@ -1,0 +1,101 @@
+{
+ "_nota": "Tipos de componente. Medidas en mm y ángulos en grados. `at` es el sitio de cada pin en los ejes del componente. Lo que lleva `assumed` no sale de una hoja de datos leída.",
+ "arduino_uno": {
+  "name": "Arduino Uno R3",
+  "kind": "board",
+  "board": "arduino:avr:uno",
+  "about": "ATmega328P a 16 MHz. Recibe corriente por USB. Origen en el centro de la placa, cara inferior; el USB mira a -X.",
+  "size": [68.6, 53.4, 14],
+  "props": {},
+  "joined": [["GND", "GND.2", "GND.3"], ["A4", "SDA"], ["A5", "SCL"]],
+  "pins": {
+   "IOREF": {"role": "source", "volts": 5, "at": [-3.8, -24.1, 10.1]},
+   "RESET": {"role": "none", "at": [-1.3, -24.1, 10.1]},
+   "3V3": {"role": "source", "volts": 3.3, "at": [1.3, -24.1, 10.1]},
+   "5V": {"role": "source", "volts": 5, "at": [3.8, -24.1, 10.1]},
+   "GND": {"role": "ground", "at": [6.3, -24.1, 10.1]},
+   "GND.2": {"role": "ground", "at": [8.9, -24.1, 10.1]},
+   "VIN": {"role": "none", "at": [11.4, -24.1, 10.1]},
+   "A0": {"role": "gpio", "at": [16.5, -24.1, 10.1]},
+   "A1": {"role": "gpio", "at": [19.0, -24.1, 10.1]},
+   "A2": {"role": "gpio", "at": [21.6, -24.1, 10.1]},
+   "A3": {"role": "gpio", "at": [24.1, -24.1, 10.1]},
+   "A4": {"role": "gpio", "bus": "sda", "at": [26.7, -24.1, 10.1]},
+   "A5": {"role": "gpio", "bus": "scl", "at": [29.2, -24.1, 10.1]},
+   "SCL": {"role": "gpio", "bus": "scl", "at": [-15.5, 24.1, 10.1]},
+   "SDA": {"role": "gpio", "bus": "sda", "at": [-13.0, 24.1, 10.1]},
+   "AREF": {"role": "none", "at": [-10.4, 24.1, 10.1]},
+   "GND.3": {"role": "ground", "at": [-7.9, 24.1, 10.1]},
+   "D13": {"role": "gpio", "at": [-5.3, 24.1, 10.1]},
+   "D12": {"role": "gpio", "at": [-2.8, 24.1, 10.1]},
+   "D11": {"role": "gpio", "at": [-0.3, 24.1, 10.1]},
+   "D10": {"role": "gpio", "at": [2.3, 24.1, 10.1]},
+   "D9": {"role": "gpio", "at": [4.8, 24.1, 10.1]},
+   "D8": {"role": "gpio", "at": [7.4, 24.1, 10.1]},
+   "D7": {"role": "gpio", "at": [11.4, 24.1, 10.1]},
+   "D6": {"role": "gpio", "at": [14.0, 24.1, 10.1]},
+   "D5": {"role": "gpio", "at": [16.5, 24.1, 10.1]},
+   "D4": {"role": "gpio", "at": [19.0, 24.1, 10.1]},
+   "D3": {"role": "gpio", "at": [21.6, 24.1, 10.1]},
+   "D2": {"role": "gpio", "at": [24.1, 24.1, 10.1]},
+   "D1": {"role": "gpio", "at": [26.7, 24.1, 10.1]},
+   "D0": {"role": "gpio", "at": [29.2, 24.1, 10.1]}
+  },
+  "figures": [
+   {"what": "Orden y nombre de los pines", "value": "conectores JANALOG y JDIGITAL", "source": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf"},
+   {"what": "Reloj", "value": "16 MHz", "source": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf"},
+   {"what": "Medidas de la placa y sitio de los pines", "value": "68,6 × 53,4 mm, paso de 2,54 mm", "assumed": true},
+   {"what": "Tensión de los pines", "value": "5 V y 3,3 V exactos, sin caída por consumo", "assumed": true}
+  ]
+ },
+ "servo_sg90": {
+  "name": "Servo SG90",
+  "kind": "servo",
+  "about": "Servo pequeño de 180°. Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X.",
+  "size": [23, 12.2, 29],
+  "props": {
+   "pulse_min": {"default": 500, "min": 300, "max": 1400, "unit": "µs", "text": "Pulso que lo lleva a 0°"},
+   "pulse_max": {"default": 2500, "min": 1600, "max": 3000, "unit": "µs", "text": "Pulso que lo lleva a 180°"}
+  },
+  "joined": [],
+  "pins": {
+   "GND": {"role": "ground", "at": [-7.5, -1.3, -19]},
+   "VCC": {"role": "power", "min": 4.0, "max": 6.0, "at": [-7.5, 0, -19]},
+   "SIG": {"role": "signal", "at": [-7.5, 1.3, -19]}
+  },
+  "servo": {"travel_deg": 180, "deg_per_s": 600, "torque_Nm": 0.1765, "dead_us": 10, "idle_mA": 10, "stall_mA": 650, "silence_ms": 100, "loose": 0.2},
+  "figures": [
+   {"what": "Medidas", "value": "23 × 12,2 × 29 mm, 9 g", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
+   {"what": "Par máximo a 4,8 V", "value": "1,8 kgf·cm (0,1765 N·m)", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
+   {"what": "Velocidad sin carga a 4,8 V", "value": "0,1 s cada 60° (600 °/s)", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
+   {"what": "Banda muerta", "value": "10 µs", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
+   {"what": "Centro", "value": "1500 µs", "source": "https://bit.nkust.edu.tw/~csshieh/teach/111A/mc/datasheet/SG90.pdf"},
+   {"what": "Pulsos en los extremos", "value": "500 y 2500 µs; las hojas no coinciden (500 a 2400, o 1000 a 2000) y cada servo varía", "assumed": true},
+   {"what": "Tensión admitida", "value": "de 4 a 6 V; la hoja solo da 4,8 V", "assumed": true},
+   {"what": "Corriente", "value": "10 mA quieto y 650 mA bloqueado, proporcional al par", "assumed": true},
+   {"what": "Sin señal", "value": "a los 100 ms afloja y conserva un 20 % del par por el rozamiento de sus engranajes", "assumed": true}
+  ]
+ },
+ "lcd1602_i2c": {
+  "name": "Pantalla LCD 1602 por I2C",
+  "kind": "lcd",
+  "about": "HD44780 de 2 líneas de 16 caracteres con adaptador PCF8574. Origen en el centro de la placa, cara trasera; la pantalla mira a +Z y el texto sube hacia +Y.",
+  "size": [80, 36, 12.5],
+  "props": {
+   "address": {"default": 39, "min": 32, "max": 63, "unit": "", "text": "Dirección I2C: 39 (0x27) o 63 (0x3F) según el adaptador"}
+  },
+  "joined": [],
+  "pins": {
+   "GND": {"role": "ground", "at": [-41, 12.5, -5]},
+   "VCC": {"role": "power", "min": 4.5, "max": 5.5, "at": [-41, 10, -5]},
+   "SDA": {"role": "bus", "bus": "sda", "at": [-41, 7.5, -5]},
+   "SCL": {"role": "bus", "bus": "scl", "at": [-41, 5, -5]}
+  },
+  "lcd": {"columns": 16, "rows": 2, "view": [64.5, 16.4], "dot": [0.56, 0.61], "dot_pitch": [0.61, 0.66], "pitch": [3.51, 5.75], "logic_mA": 1.5, "light_mA": 15},
+  "figures": [
+   {"what": "Medidas, ventana y puntos", "value": "80 × 36 × 12,5 mm; ventana de 64,5 × 16,4 mm", "source": "https://datasheet.sic-components.com/acm1602kc.pdf"},
+   {"what": "Consumo", "value": "1,5 mA la lógica y 15 mA la luz", "source": "https://datasheet.sic-components.com/acm1602kc.pdf"},
+   {"what": "Adaptador I2C: sitio de sus pines y dirección 0x27", "value": "lo habitual en estos módulos", "assumed": true}
+  ]
+ }
+}

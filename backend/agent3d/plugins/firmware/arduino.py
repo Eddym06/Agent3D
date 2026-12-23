@@ -1,0 +1,149 @@
+"""arduino-cli: encontrarlo, descargarlo con permiso y compilar con él. Siempre como programa aparte."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import platform
+import shutil
+import subprocess
+import tarfile
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from ...core.errors import A3DError
+from ...core.jobs import JobContext
+
+LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
+_EXE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
+_ready: dict[str, dict[str, str]] = {}  # Núcleos instalados según cada programa. Solo se recuerda si está el que hace falta
+
+
+@dataclass
+class Toolchain:
+    exe: Path
+    origin: str  # agent3d, variable, path o ide
+    env: dict[str, str] = field(default_factory=dict)
+
+    def call(self, *args: str, timeout: float = 60) -> Any:
+        done = subprocess.run([str(self.exe), *args, "--json"], capture_output=True, timeout=timeout, env={**os.environ, **self.env},  # noqa: S603
+                              creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        return read_json(done.stdout.decode("utf-8", "replace"))
+
+    def cores(self) -> dict[str, str]:
+        """Núcleos instalados: {"arduino:avr": "1.8.6"}."""
+        key = str(self.exe)
+        if key not in _ready:
+            try:
+                found = self.call("core", "list")
+                cores = {p["id"]: p.get("installed_version", "") for p in found.get("platforms") or []}
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError):
+                return {}
+            if "arduino:avr" not in cores:
+                return cores
+            _ready[key] = cores
+        return _ready[key]
+
+
+def read_json(text: str) -> Any:
+    """arduino-cli puede escribir avisos antes del JSON."""
+    start = text.find("{")
+    if start < 0:
+        raise ValueError(text[-500:])
+    return json.JSONDecoder().raw_decode(text[start:])[0]
+
+
+def folder(home: Path) -> Path:
+    return home / "herramientas" / f"arduino-cli-{LOCK['version']}"
+
+
+def _own(home: Path) -> Toolchain:
+    root = folder(home)
+    data = {"DATA": root / "datos", "DOWNLOADS": root / "descargas", "USER": root / "usuario"}
+    return Toolchain(root / _EXE, "agent3d", {f"ARDUINO_DIRECTORIES_{k}": str(v) for k, v in data.items()} | {"ARDUINO_UPDATER_ENABLE_NOTIFICATION": "false"})
+
+
+def candidates(home: Path) -> list[Toolchain]:
+    """El de Agent3D, el que diga AGENT3D_ARDUINO_CLI, el del PATH y el que trae Arduino IDE 2. Los tres últimos usan los
+    núcleos y bibliotecas que la persona ya tenga instalados."""
+    out = [_own(home)]
+    if raw := os.environ.get("AGENT3D_ARDUINO_CLI"):
+        out.append(Toolchain(Path(raw), "variable"))
+    if hit := shutil.which("arduino-cli"):
+        out.append(Toolchain(Path(hit), "path"))
+    ide = Path("resources/app/lib/backend/resources") / _EXE
+    for var, sub in (("LOCALAPPDATA", "Programs/Arduino IDE"), ("LOCALAPPDATA", "Programs/arduino-ide"), ("ProgramFiles", "Arduino IDE")):
+        if var in os.environ:
+            out.append(Toolchain(Path(os.environ[var]) / sub / ide, "ide"))
+    return [t for t in out if t.exe.is_file()]
+
+
+def find(home: Path) -> Toolchain | None:
+    return next((t for t in candidates(home) if "arduino:avr" in t.cores()), None)
+
+
+def missing() -> A3DError:
+    return A3DError("compiler_missing", "Falta el compilador de Arduino.", status=409,
+                    hint="Instálalo desde el banco Electrónica o con firmware.install_tools, con permiso del usuario. "
+                         "Si ya tienes arduino-cli, indica su ruta en AGENT3D_ARDUINO_CLI.")
+
+
+def _package() -> dict[str, Any]:
+    key = {"nt": "win-64", "posix": "linux-64"}.get(os.name, "")
+    if key not in LOCK["platforms"] or platform.machine().lower() not in ("amd64", "x86_64") or platform.system() == "Darwin":
+        raise A3DError("unsupported_os", "La descarga automática solo está preparada para Windows y Linux de 64 bits.",
+                       hint="Instala arduino-cli y define AGENT3D_ARDUINO_CLI.")
+    return LOCK["platforms"][key]
+
+
+def _unpack(raw: bytes, name: str) -> dict[str, bytes]:
+    """Solo el programa y su licencia."""
+    keep = {_EXE, "LICENSE.txt"}
+    if name.endswith(".zip"):
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            return {n: z.read(n) for n in z.namelist() if n in keep}
+    with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+        return {m.name: f.read() for m in tar.getmembers() if m.name in keep and (f := tar.extractfile(m))}
+
+
+def install(home: Path, job: JobContext) -> Toolchain:
+    package, own = _package(), _own(home)
+    root = folder(home)
+    if not own.exe.is_file():
+        raw = bytearray()
+        try:
+            with httpx.stream("GET", LOCK["url"] + package["file"], follow_redirects=True, timeout=30) as r:
+                r.raise_for_status()
+                for chunk in r.iter_bytes(1 << 18):
+                    raw += chunk
+                    if len(raw) > package["size"]:
+                        break
+                    job.progress(0.3 * len(raw) / package["size"], f"Descargando arduino-cli {LOCK['version']}: {len(raw) >> 20} de {package['size'] >> 20} MB")
+        except httpx.HTTPError as exc:
+            raise A3DError("download_failed", "No se pudo descargar arduino-cli.", hint="Comprueba la conexión.", details=str(exc)) from exc
+        if len(raw) != package["size"] or hashlib.sha256(raw).hexdigest() != package["sha256"]:
+            raise A3DError("checksum", "La descarga no coincide con la versión verificada y se ha descartado.", hint="Prueba otra vez.")
+        root.mkdir(parents=True, exist_ok=True)
+        for name, data in sorted(_unpack(bytes(raw), package["file"]).items(), key=lambda x: x[0] == _EXE):
+            (root / name).write_bytes(data)
+        own.exe.chmod(0o755)
+    steps = [(["core", "update-index"], "Leyendo el índice de Arduino"), (["lib", "update-index"], "Leyendo el índice de bibliotecas"),
+             (["core", "install", LOCK["core"], "--skip-post-install"], "Descargando el compilador para Arduino Uno"),
+             (["lib", "install", *LOCK["libraries"]], "Descargando las bibliotecas Servo y LiquidCrystal I2C")]
+    for i, (args, text) in enumerate(steps):
+        job.progress(0.3 + 0.7 * i / len(steps), text)
+        code, log = job.run_process([str(own.exe), *args, "--no-color"], cwd=root, env=own.env, timeout=1200)
+        if code:
+            raise A3DError("download_failed", "Arduino no pudo descargar sus herramientas.", details=log[-1500:],
+                           hint="Comprueba la conexión y prueba otra vez: sigue por donde iba.")
+    _ready.pop(str(own.exe), None)
+    shutil.rmtree(root / "descargas", ignore_errors=True)
+    if "arduino:avr" not in own.cores():
+        raise missing()
+    return own
