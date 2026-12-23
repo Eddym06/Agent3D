@@ -14,6 +14,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | trimesh | MIT | Mallas |
 | manifold3d | Apache-2.0 (PyPI no la declara) | Booleanas de mallas |
 | fastapi, mcp, pydantic | MIT | API y herramientas |
+| httpx | BSD-3-Clause | Descarga verificada de OrcaSlicer |
 | uvicorn, numpy, scipy, networkx | BSD-3-Clause | Servidor y cálculo |
 | pillow | MIT-CMU | Imágenes |
 | three, three-mesh-bvh, react, zustand, motion, uplot, vite, vitest | MIT | Interfaz |
