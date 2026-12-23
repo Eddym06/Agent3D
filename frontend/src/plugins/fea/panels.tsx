@@ -1,7 +1,8 @@
 import { ArrowsDownUp, ArrowsIn, ArrowClockwise, Copy, Crosshair, Lock, Plus, Selection as SelectionIcon, Trash, Warning, WarningOctagon, DownloadSimple, HandPointing, Path, Eye, EyeSlash, Play } from "@phosphor-icons/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { FaceRef } from "../../core/contract.gen";
 import { num, t } from "../../core/i18n";
+import { reducedMotion } from "../../core/motion";
 import { getScene, type Vec3 } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { Button, Dialog, Draft, Empty, Field, IconButton, type IconType, NumberInput, Segmented, Switch } from "../../ui";
@@ -64,7 +65,7 @@ export function StudyPanel() {
         </select>
       )}
       <Field label={t("fea.part")}>{(id) => <button id={id} type="button" className="fea-link" onClick={() => { select([study.part]); void getScene()?.fit([study.part]); }}>{study.part_name ?? "—"}</button>}</Field>
-      <Field label={t("fea.material")}>{(id) => (
+      <Field label={t("fea.material")} wide>{(id) => (
         <select id={id} className="ui-input" value={study.material ?? "part"} onChange={(e) => update({ material: e.target.value })}>
           <option value="part">{t("fea.ownMaterial", { what: own?.name ?? t("fea.noMaterial") })}</option>
           {materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -272,7 +273,15 @@ function Verdict() {
 const Fold = ({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) => <details className="fea-fold" open={open}><summary>{title}</summary>{children}</details>;
 
 export function ResultPanel() {
-  const r = useFea((s) => s.result), study = useStudy();
+  const r = useFea((s) => s.result), awaited = useFea((s) => s.awaited), study = useStudy(), foot = useRef<HTMLParagraphElement>(null);
+  // El botón de calcular queda encima: al terminar, lo que se quería ver estaría fuera de la vista.
+  useEffect(() => {
+    if (!r || awaited !== r.id) return;
+    useFea.setState({ awaited: null });
+    const box = foot.current?.closest(".ui-section"), side = box?.parentElement;
+    // Solo se desplaza el panel: scrollIntoView movería también la ventana si falta sitio debajo.
+    if (box && side) side.scrollBy({ top: box.getBoundingClientRect().top - side.getBoundingClientRect().top, behavior: reducedMotion() ? "auto" : "smooth" });
+  }, [r, awaited]);
   if (!r) return null;
   const s = r.summary, info = study?.results.find((x) => x.result === r.id), list = study?.results ?? [];
   const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${sig(x.max_von_mises)} MPa${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
@@ -310,7 +319,7 @@ export function ResultPanel() {
         {s.equilibrium_error_percent !== null && <p>{t("fea.balance", { n: num(s.equilibrium_error_percent, 2) })}</p>}
       </Fold>
       <Fold title={t("fea.assumptions")}><ul>{s.assumptions.map((a) => <li key={a}>{a}</li>)}</ul><p>{t("fea.meshInfo", { e: num(s.mesh.elements, 0), n: num(s.mesh.nodes, 0), s: num(s.seconds, 0) })}</p></Fold>
-      <p className="muted">{t("fea.estimate")}</p>
+      <p ref={foot} className="muted">{t("fea.estimate")}</p>
     </>
   );
 }

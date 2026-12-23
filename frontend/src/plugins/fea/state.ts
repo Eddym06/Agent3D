@@ -31,13 +31,15 @@ export const useFea = create<{
   result: Result | null;
   loading: boolean;
   busy: boolean;
+  /** Resultado que la persona acaba de pedir: al llegar, el panel lo trae a la vista. */
+  awaited: string | null;
   quality: Quality;
   converge: boolean;
   /** Las demás piezas se apartan: las caras que se sujetan suelen estar tapadas por ellas. */
   alone: boolean;
   /** Escala mientras se arrastra el deslizador. */
   drag: number | null;
-}>(() => ({ studies: [], loaded: false, tools: null, open: null, result: null, loading: false, busy: false, quality: "normal", converge: false, alone: true, drag: null }));
+}>(() => ({ studies: [], loaded: false, tools: null, open: null, result: null, loading: false, busy: false, awaited: null, quality: "normal", converge: false, alone: true, drag: null }));
 
 const set = useFea.setState, get = useFea.getState;
 export const benchOpen = () => useStore.getState().session?.mode === "strength";
@@ -94,7 +96,7 @@ export async function solve(study: string) {
   const { quality, converge } = get();
   set({ busy: true });
   try {
-    await runJob("fea.solve", { study, quality, converge });
+    set({ awaited: (await runJob<{ result: string }>("fea.solve", { study, quality, converge })).result });
     if (sharedOf().visible === false) show({ visible: true });
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;
