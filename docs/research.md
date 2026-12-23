@@ -28,3 +28,22 @@ Fuentes: [ayuda oficial](https://support.claude.com/en/articles/19151300-get-sta
 Fusion une componentes con juntas que definen a la vez posición y movimiento: rígida, giratoria, deslizante, cilíndrica, ranura-pasador, plana y esférica ([guía](https://www.nobledesktop.com/learn/cad/understanding-joints-in-fusion-360)). SolidWorks quita grados de libertad con relaciones de posición, normalmente tres. Las páginas de ayuda de SolidWorks sobre vistas explosionadas e interferencias no entregaron contenido legible, así que el diseño de esas funciones se apoya en conocimiento general y no en esa fuente.
 
 **Qué tomamos:** el vocabulario de siete juntas de Fusion, porque describe directamente un mecanismo y se traduce bien a MuJoCo.
+
+## 3D Builds, usado de verdad (23-12-2026)
+La misma prensa de `examples/prensa` en los dos programas. En 3D Builds se usaron su línea de comandos y sus herramientas; su página pide iniciar sesión y **no se vio funcionando**, ni se probaron sus guías de armado.
+
+| | 3D Builds | Agent3D antes | Agent3D ahora |
+|---|---|---|---|
+| Mandíbula fija con 3000 N: flecha | 0,0029 mm | 0,0029 mm | 0,0029 mm |
+| Tensión máxima | 7,5 MPa | 15,5 MPa en el borde fijo, 5,3 fuera de él | igual |
+| Tiempo de ese cálculo | unos 3 s | 48 s | 20 s |
+| Física que se toca | sí | no, calcular y reproducir | sí |
+| Criterios escritos antes, con cumple / no cumple | sí | no | sí |
+| Choques en todo el recorrido | sí | posición a posición | sí |
+| Actualizar desde un archivo nuevo | sí | no | sí, conservando juntas, estudios y notas |
+| Juntas y materiales al importar | hubo que rehacerlos | con el JSON | con el JSON |
+| Dibujar la pieza (CAD paramétrico) | sí | no, es de otra herramienta | no |
+| Laminado con OrcaSlicer y visor de G-code | no visto | sí | sí |
+| Revisión de riesgos, cables, ajustes con probetas | no visto | sí | sí |
+
+Se tomaron ideas, no código, textos ni imágenes. Siguen siendo mejores allí: la rapidez del cálculo, el motivo escrito en cada versión y las escenas con muebles y manos.

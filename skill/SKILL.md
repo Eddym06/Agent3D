@@ -36,7 +36,8 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 |---|---|
 | Abrir un STEP, STL, 3MF o .a3d | [importar](guides/importar.md) |
 | Colocar y encajar piezas | [ensamblar](guides/ensamblar.md) |
-| Juntas, límites, motores y física | [simulacion](guides/simulacion.md) |
+| Juntas, límites, motores, física y tirar de las piezas en vivo | [simulacion](guides/simulacion.md) |
+| Límites que el diseño tiene que cumplir | [requisitos](guides/requisitos.md) |
 | ¿Chocan las piezas, quietas o en cierta posición? | [simulacion](guides/simulacion.md) |
 | Orden de montaje, choques al entrar, manos | [armado](guides/armado.md) |
 | Hojas para fabricar y lista de compra | [construccion](guides/construccion.md) |

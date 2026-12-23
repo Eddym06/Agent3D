@@ -5,6 +5,8 @@ import type { Joint } from "../../core/contract.gen";
 import { type SceneApi, withScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { axes, DOFS, Mechanism, poseMatrix } from "./kinematics";
+import { LiveReadout } from "./LivePanel";
+import { mountHand, useLive } from "./live";
 import { endDrag, enter, leave, type Preview, shownPose, stopLive, tick, useMotion } from "./state";
 import { themedHex, useSettledTheme } from "./theme";
 
@@ -75,8 +77,10 @@ export function Stage() {
   const theme = useSettledTheme();
   const explode = useStore((s) => (s.session?.explode ?? 0) > 0);
   const { joint, preview, playing, live, creating } = useMotion();
+  const physics = useLive((s) => s.id);
 
   useEffect(() => { void enter(); return leave; }, []);
+  useEffect(() => (physics ? withScene((scene) => mountHand(scene)) : undefined), [physics, theme]);
   useEffect(() => withScene((scene) => (playing ? scene.onFrame(tick) : undefined)), [playing]);
 
   // Un cambio en el documento manda sobre lo temporal: se suelta el arrastre y la simulación deja de taparlo.
@@ -84,7 +88,7 @@ export function Stage() {
   useEffect(() => { endDrag(); stopLive(); }, [parts, joints]);
 
   useEffect(() => {
-    if (!doc || (explode && !live)) return;
+    if (!doc || physics || (explode && !live)) return;
     return withScene((scene) => {
       const muted = themedHex("--text-muted"), accent = themedHex("--accent"), free = new Mechanism(doc);
       const drawn: { group: Group; dispose: () => void; parent?: string | null }[] = [];
@@ -104,6 +108,6 @@ export function Stage() {
       const unsubscribe = useMotion.subscribe((s, p) => { if (s.time !== p.time || s.drag !== p.drag || s.live !== p.live) place(); });
       return () => { unsubscribe(); off(); drawn.forEach((d) => d.dispose()); };
     });
-  }, [doc, joint, preview as Preview | null, theme, explode, live, creating]);
-  return null;
+  }, [doc, joint, preview as Preview | null, theme, explode, live, creating, physics]);
+  return physics ? <LiveReadout /> : null;
 }

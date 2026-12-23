@@ -9,7 +9,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
-from ...core.models import Group
+from ...core.models import Document, Group
 from ...core.project import new_id
 from . import collisions, placement  # noqa: F401  registran sus comandos
 from .bounds import moved, rotate, world_bounds
@@ -173,7 +173,13 @@ def inspect_parts(ctx: Context, p: PartsParams) -> dict[str, Any]:
 def delete(ctx: Context, p: PartsParams) -> dict[str, Any]:
     """Elimina piezas y lo que dependía de ellas: juntas, notas y su presencia en los pasos. Se puede deshacer."""
     gone = set(p.resolve(ctx))
-    doc = ctx.doc
+    out = drop(ctx.doc, gone)
+    _deselect(ctx, gone)
+    return out
+
+
+def drop(doc: Document, gone: set[str]) -> dict[str, Any]:
+    """Quita piezas y lo que dependía de ellas."""
     joints = [j.id for j in doc.joints.values() if j.child in gone or j.parent in gone]
     for jid in joints:
         del doc.joints[jid]
@@ -187,7 +193,6 @@ def delete(ctx: Context, p: PartsParams) -> dict[str, Any]:
     doc.steps = [s for s in doc.steps if s.parts or s.cables]
     for pid in gone:
         del doc.parts[pid]
-    _deselect(ctx, gone)
     return {"deleted": len(gone), "joints": len(joints), "annotations": len(notes), "steps": before - len(doc.steps)}
 
 

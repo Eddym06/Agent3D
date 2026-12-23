@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { Raycaster, Vector3 } from "three";
+import { decodeFrame, onPlane } from "./live";
 import type { Pose } from "../../core/contract.gen";
 import { type MiniDoc, Mechanism, type Values } from "./kinematics";
 import parity from "./parity.json";
@@ -46,4 +48,15 @@ it("lee una simulación e interpola", () => {
   expect(pose.quat![2]).toBeCloseTo(Math.sin(Math.PI / 8));
   expect([...seriesOf(run, "j", "force")!]).toEqual([3, 5]);
   expect(() => decodeRun(buffer.slice(0, 40))).toThrow();
+});
+
+it("lee un fotograma de la física en vivo", () => {
+  const f = decodeFrame(new Float32Array([1.5, 1, 40, 2, 1, 2, 3, 4, 5, 6, 1, 0, 10, 0, 0, 0, 0, 0, 1]).buffer);
+  expect(f).toMatchObject({ time: 1.5, force: 40, who: 2, point: [1, 2, 3], goal: [4, 5, 6], full: true });
+  expect(f.poses[0]).toBe(10);
+});
+
+it("lleva el puntero al plano del punto agarrado", () => {
+  const ray = new Raycaster(new Vector3(5, 0, 100), new Vector3(0, 0, -1)).ray;
+  expect(onPlane(ray, new Vector3(0, 0, 20), new Vector3(0, 0, 1))!.toArray()).toEqual([5, 0, 20]);
 });

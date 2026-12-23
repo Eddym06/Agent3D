@@ -14,6 +14,17 @@
 
 **¿Choca en cierta posición?** No hace falta simular: `joints_set_value` con el valor, `parts_check_collisions` y `joints_reset`. Prueba varios valores para saber dónde empieza el choque.
 
+## En vivo
+Para probar qué pasa si alguien aprieta, empuja o tira, sin escribir la simulación entera:
+1. `motion_live_start` con `anchors` para la base. La persona lo ve en su ventana y puede agarrar piezas a la vez que tú.
+2. `motion_live_drive` lleva una junta con esfuerzo limitado y la mantiene: así se aprieta una mordaza. `saturated` quiere decir que empuja al máximo contra algo.
+3. `motion_live_pull` tira de una pieza. Con `at_limit` la mano no pudo más; mira `moved_mm` para saber si cedió.
+4. `motion_live_apply` deja las piezas así, o `motion_live_control` con `stop` las devuelve.
+
+Lo que salga depende del rozamiento supuesto. Sirve para decidir; la cifra que vayas a contar, sácala de `motion_simulate`.
+
+**¿Choca en algún punto del recorrido?** `checks_add` con `{"kind": "no_clash"}` y `checks_run` lo barren entero ([requisitos](requisitos.md)).
+
 ## Errores comunes
 - **Llamar «fuerza de apriete»** a lo que cuesta mover la junta en vacío. Para saber cuánto aprieta, tiene que haber algo entre medias.
 - **Un avance no mueve solo su tornillo:** si el diseño no dice el paso de la rosca, el giro y el avance son independientes. No lo inventes.

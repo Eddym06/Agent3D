@@ -171,3 +171,28 @@ def test_rubber_stretch(rt, run, add, face, job):
     end = run("fea.probe", points=[[20, -5, -5]])["points"][0]
     close("Estiramiento", 1 + end["displacement"][0] / 40, stretch, 0.015)
     assert r["factor"] is None and any("30 %" in w for w in r["warnings"]) == (r["max_stretch_percent"] > 30)
+
+
+def test_iterative_solver_matches_the_direct_one(rt, run, add, face, job, monkeypatch):
+    """Las mallas grandes de piezas macizas usan otro solver: tiene que dar lo mismo que el directo."""
+    from agent3d.plugins.fea import solver
+
+    geo = add(Box(50, 40, 30) - Cylinder(8, 60))
+    run("fea.create_study", part="p_pieza")
+    run("fea.set_fixture", faces=[face(geo, 2, -1)])
+    run("fea.set_load", faces=[face(geo, 0, 1)], kind="force", value=5000, direction="z")
+    kinds, real = [], solver.suits_iterative
+
+    def watch(p):
+        kinds.append(real(p))
+        return kinds[-1]
+
+    monkeypatch.setattr(solver, "suits_iterative", watch)
+    monkeypatch.setattr(solver, "BIG", 10**9)
+    direct = job("fea.solve")
+    monkeypatch.setattr(solver, "BIG", 100)
+    fast = job("fea.solve")
+    assert kinds == [False, True]
+    assert fast["max_displacement"]["value"] == pytest.approx(direct["max_displacement"]["value"], rel=0.005)
+    assert fast["max_von_mises"]["value"] == pytest.approx(direct["max_von_mises"]["value"], rel=0.01)
+    assert fast["equilibrium_error_percent"] < 0.5  # El directo queda por debajo de 0,01

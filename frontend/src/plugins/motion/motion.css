@@ -85,3 +85,16 @@ li[data-selected] .motion-value .ui-input:is(:hover, :focus) { background: var(-
   .motion-chart figcaption { flex-wrap: wrap; }
   .motion-chart ul { flex: 1 0 100%; flex-wrap: wrap; justify-content: flex-start; gap: 0 16px; }
 }
+
+/* --- En vivo --- */
+.motion-effort { display: flex; justify-content: space-between; gap: 8px; margin: 0; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.motion-effort[data-full] { color: var(--warn); }
+.motion-effort button { flex: none; padding: 0; border: 0; background: none; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
+.motion-live { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.motion-live strong { font-weight: 600; }
+.motion-live time { color: var(--text-muted); font: 500 12px var(--font-mono); }
+.motion-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.motion-live[data-paused] i { background: var(--text-muted); }
+.motion-live > :nth-last-child(2) { margin-left: auto; }
+.motion-pull { position: absolute; top: 0; left: 0; z-index: 6; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-float); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; visibility: hidden; }
+.motion-pull[data-full] { color: var(--warn); }

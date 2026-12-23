@@ -12,7 +12,7 @@ AREAS = {
     "project": "Proyecto e historial", "import": "Importar", "parts": "Piezas", "groups": "Grupos", "view": "Vista del usuario",
     "agent": "Ver la escena", "annotations": "Notas", "joints": "Juntas", "motion": "Simular movimiento", "steps": "Pasos de armado",
     "hands": "Manos", "guide": "Guía de construcción", "cables": "Cableado físico", "scenes": "Escenas de uso", "measure": "Medir",
-    "materials": "Materiales", "fea": "Resistencia", "verify": "Verificación geométrica", "safety": "Revisión de riesgos",
+    "materials": "Materiales", "fea": "Resistencia", "verify": "Verificación geométrica", "checks": "Requisitos", "safety": "Revisión de riesgos",
     "fits": "Ajustes y probetas", "print": "Impresión 3D", "versions": "Versiones", "panels": "Paneles", "jobs": "Trabajos en segundo plano",
 }
 _KIND = {"query": "consulta", "edit": "modifica el proyecto; se deshace con project_undo", "session": "cambia la vista; no entra en el historial",

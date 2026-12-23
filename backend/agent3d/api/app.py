@@ -33,7 +33,7 @@ MAX_UPLOAD = 600 * 1024 * 1024
 LOCAL = {"127.0.0.1", "localhost", "::1", "testserver"}
 
 
-def _trusted(headers: Any) -> bool:
+def trusted(headers: Any) -> bool:
     """El servidor es local: rechaza otras webs (Origin) y el DNS rebinding (Host)."""
     allowed = LOCAL | {h for h in os.environ.get("AGENT3D_HOSTS", "").split(",") if h}
     host = urlparse("//" + (headers.get("host") or "")).hostname
@@ -60,7 +60,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def guard(request: Request, call_next: Any) -> Response:
-        if not _trusted(request.headers):
+        if not trusted(request.headers):
             return JSONResponse({"error": {"code": "forbidden", "message": "Origen no permitido."}}, 403)
         return await call_next(request)
 
@@ -128,7 +128,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
 
     @app.websocket("/api/events")
     async def events(ws: WebSocket) -> None:
-        if not _trusted(ws.headers):
+        if not trusted(ws.headers):
             await ws.close(4403)
             return
         await ws.accept()

@@ -18,9 +18,12 @@ from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Document, Group, InputManifest, Joint, Material, Part, Pose, Step
 from ...core.project import Project, new_id
+from ..assembly import drop
 from ..assembly.bounds import world_bounds
 from . import meshes as meshes  # noqa: F401  registra import.mesh
 from .matching import Leaf, Resolver, assign_names, build_tree
+from .revise import apply as revision_apply
+from .revise import keep_choices, remember
 
 WORKER = Path(__file__).with_name("worker.py")
 HEAVY_TRIANGLES = 3_000_000
@@ -40,13 +43,16 @@ class ImportParams(Params):
     path: str = Field(description="Archivo .step o .stp dentro de las carpetas permitidas")
     manifest: str | None = Field(None, description="JSON de entrada con materiales, juntas y pasos (contracts/input.schema.json)")
     discard: bool = Field(False, description="Con mode=replace, descartar los cambios sin guardar del proyecto abierto")
-    mode: Literal["replace", "merge"] = Field(
-        "replace", description="replace abre un proyecto nuevo; merge añade las piezas al proyecto abierto")
+    mode: Literal["replace", "merge", "revise"] = Field(
+        "replace", description="replace abre un proyecto nuevo; merge añade las piezas al proyecto abierto; revise actualiza las piezas "
+        "del proyecto abierto con otra versión del mismo diseño, sin perder materiales, juntas, pasos ni estudios")
+    drop_missing: bool = Field(False, description="Con mode=revise, borrar las piezas que ya no vienen en el archivo. Por defecto se quedan y se listan")
 
 
 @command("import.step", "Importar STEP", kind="control", job=True, examples=[
     {"path": "subidas/u_1a2b3c4d/soporte.step", "manifest": "subidas/u_1a2b3c4d/soporte.json"},
     {"path": "tornillo.step", "mode": "merge"},
+    {"path": "subidas/u_9f8e7d6c/soporte_v2.step", "mode": "revise"},
 ])
 def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
     """Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e instancias repetidas.
@@ -54,6 +60,9 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
     Las unidades del archivo se convierten a mm y las coordenadas no se tocan: usa parts.drop_to_plane si quieres
     apoyarlo sobre el plano. Lo que el JSON pida y no exista en el STEP llega en `warnings`; léelos siempre.
     Una pieza con varios cuerpos se separa en una pieza por cuerpo.
+    Con `mode: revise` el CAD manda en la forma y la posición, y el proyecto en todo lo demás. `revision` dice qué cambió: lee siempre
+    `missing`, `suspect_joints` y `faces_lost`, porque ahí hay algo que decidir. Los resultados de resistencia y las comprobaciones
+    de antes quedan desfasados. Se deshace de un solo paso.
     """
     app = ctx.app
     project, revision = app.project, app.project.revision
@@ -77,7 +86,7 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
     _notes(tree.notes, warn)
 
     # Las formas se registran en el almacén de destino; mientras no se aplique el documento, no se ven.
-    target = project if p.mode == "merge" else Project()
+    target = project if p.mode != "replace" else Project()
     geometries = {}
     names: dict[int, str] = {}
     for leaf in tree.leaves:
@@ -117,6 +126,20 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
                                       home=pose.model_copy(), color=leaf.color)
         if manifest:
             _apply(doc, leaves, manifest, warn)
+        remember(doc, leaves, source.stem)
+
+    revision_: dict[str, Any] = {}
+
+    def revise(doc: Document) -> None:
+        known = set(doc.parts)
+        revision_.update(revision_apply(doc, tree, leaves, geometries, source.stem, new_id, _pose, p.drop_missing))
+        if manifest:
+            restore = keep_choices(doc, known & set(doc.parts))
+            _apply(doc, leaves, manifest, warn)
+            revision_["joints_added"] = restore()
+        if p.drop_missing:
+            drop(doc, {x["part"] for x in revision_["missing"]})
+            revision_["deleted"] = len(revision_["missing"])
 
     if p.mode == "replace":
         d = target.document
@@ -136,9 +159,14 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
             ctx.job.check()
             if app.project is not project:
                 raise A3DError("project_changed", "Se abrió otro proyecto mientras se importaba.", hint="Repite la importación.")
-            ctx.commit(fill, f"Importar {source.stem}")
+            if p.mode == "revise":
+                ctx.commit(revise, f"Actualizar desde {source.stem}")
+                chosen = [x["part"] for x in [*revision_["updated"], *revision_["added"]]]
+            else:
+                ctx.commit(fill, f"Importar {source.stem}")
+                chosen = [x.id for x in leaves]
             session = project.session.model_copy(deep=True)
-            session.selection.parts, session.selection.faces = [x.id for x in leaves], []
+            session.selection.parts, session.selection.faces = chosen, []
             app.set_session(session, ctx.actor)
             d = project.document
 
@@ -150,7 +178,7 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
         "name": d.name, "mode": p.mode, "parts": len(leaves), "groups": len({x.parent for x in leaves if x.parent}),
         "geometries": len({g.id for g in geometries.values()}), "joints": len(d.joints), "steps": len(d.steps),
         "triangles": triangles, "bounds": {"min": low, "max": high}, "part_ids": [x.id for x in leaves][:500],
-        "warnings": warnings,
+        "warnings": warnings, **({"revision": revision_} if p.mode == "revise" else {}),
     }
 
 

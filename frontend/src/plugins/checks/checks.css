@@ -1,0 +1,18 @@
+.checks-list { display: grid; gap: 2px; margin: 0 -6px; padding: 0; list-style: none; }
+.checks-list li { border-radius: var(--r-md); }
+.checks-list li[data-on] { background: var(--surface-2); }
+.checks-item { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 6px; border: 0; border-radius: var(--r-md); background: none; text-align: left; cursor: pointer; }
+.checks-item:hover { background: var(--surface-2); }
+.checks-icon { display: flex; margin-top: 1px; color: var(--text-muted); }
+.checks-icon[data-status="pass"] { color: var(--ok); }
+.checks-icon[data-status="fail"] { color: var(--danger); }
+.checks-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.checks-text strong { font-weight: 500; text-wrap: pretty; }
+.checks-text > span { color: var(--text-muted); font-size: 12px; line-height: 1.35; text-wrap: pretty; }
+.checks-more { display: grid; gap: 6px; padding: 0 6px 8px 30px; font-size: 12px; }
+.checks-more > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.checks-more .ui-btn:not([data-icon]) { background: var(--surface); }
+.checks-new { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.checks-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.checks-buttons { display: flex; justify-content: flex-end; gap: 6px; }
+.checks-note { font-size: 12px; }

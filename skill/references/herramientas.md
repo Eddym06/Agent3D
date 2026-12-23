@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 166 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 178 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -119,15 +119,17 @@ Mira un STL o 3MF sin importarlo: tamaño, unidades, triángulos, cuerpos y si e
 ### import_step
 *Importar STEP* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e instancias repetidas. Las unidades del archivo se convierten a mm y las coordenadas no se tocan: usa parts_drop_to_plane si quieres apoyarlo sobre el plano. Lo que el JSON pida y no exista en el STEP llega en `warnings`; léelos siempre. Una pieza con varios cuerpos se separa en una pieza por cuerpo.
+Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e instancias repetidas. Las unidades del archivo se convierten a mm y las coordenadas no se tocan: usa parts_drop_to_plane si quieres apoyarlo sobre el plano. Lo que el JSON pida y no exista en el STEP llega en `warnings`; léelos siempre. Una pieza con varios cuerpos se separa en una pieza por cuerpo. Con `mode: revise` el CAD manda en la forma y la posición, y el proyecto en todo lo demás. `revision` dice qué cambió: lee siempre `missing`, `suspect_joints` y `faces_lost`, porque ahí hay algo que decidir. Los resultados de resistencia y las comprobaciones de antes quedan desfasados. Se deshace de un solo paso.
 
 - `path`* (texto): Archivo .step o .stp dentro de las carpetas permitidas
 - `manifest` (texto): JSON de entrada con materiales, juntas y pasos (contracts/input.schema.json)
 - `discard` (sí/no; por defecto `false`): Con mode=replace, descartar los cambios sin guardar del proyecto abierto
-- `mode` (`replace` / `merge`; por defecto `"replace"`): replace abre un proyecto nuevo; merge añade las piezas al proyecto abierto
+- `mode` (`replace` / `merge` / `revise`; por defecto `"replace"`): replace abre un proyecto nuevo; merge añade las piezas al proyecto abierto; revise actualiza las piezas del proyecto abierto con otra versión del mismo diseño, sin perder materiales, juntas, pasos ni estudios
+- `drop_missing` (sí/no; por defecto `false`): Con mode=revise, borrar las piezas que ya no vienen en el archivo. Por defecto se quedan y se listan
 
 `import_step({"path": "subidas/u_1a2b3c4d/soporte.step", "manifest": "subidas/u_1a2b3c4d/soporte.json"})`  
 `import_step({"path": "tornillo.step", "mode": "merge"})`  
+`import_step({"path": "subidas/u_9f8e7d6c/soporte_v2.step", "mode": "revise"})`  
 
 ## Piezas
 
@@ -764,6 +766,78 @@ Evolución de un dato de la simulación, reducida a pocos puntos [t, valor] sin 
 
 Simulaciones guardadas en el proyecto, la más reciente primero. `stale` indica que el diseño cambió después.
 
+
+### motion_live_apply
+*Dejar las piezas como en vivo* · modifica el proyecto; se deshace con project_undo
+
+Deja las piezas donde están ahora en la física en vivo y la cierra. Se puede deshacer.
+
+
+### motion_live_control
+*Pausar, reiniciar o cerrar la física en vivo* · acción sobre archivos o el historial
+
+pause y resume detienen y reanudan el tiempo; reset vuelve al punto de partida con todo suelto; stop la cierra y las piezas vuelven a verse como en el documento. Para conservar donde están, antes motion_live_apply.
+
+- `action`* (`pause` / `resume` / `reset` / `stop`)
+
+`motion_live_control({"action": "reset"})`  
+
+### motion_live_drive
+*Accionar una junta en vivo* · acción sobre archivos o el historial
+
+Lleva una junta a un valor con esfuerzo limitado en la física en vivo, y la mantiene ahí apretando: sirve para cerrar una mordaza sobre una pieza y luego tirar de ella. Si choca antes de llegar se queda empujando (`saturated`). Responde como motion_live_pull.
+
+- `joint`* (texto)
+- `value` (número): Adónde llevarla: grados o mm. null la deja libre
+- `seconds` (número; de 0 a 20; por defecto `1.0`): s que tarda; con 0 responde al instante y sigue moviéndose
+- `max_force` (número; mín. 0): Tope de esfuerzo, N·m en giros o N en avances. Por defecto el de su motor, o 5 N·m y 300 N
+
+`motion_live_drive({"joint": "j_jaw", "value": -20, "seconds": 2, "max_force": 400})`  
+
+### motion_live_pull
+*Tirar de una pieza* · acción sobre archivos o el historial
+
+Agarra una pieza en la física en vivo y tira de ella, como haría una mano: hacia un punto (`to`), un desplazamiento (`by`) o con una fuerza constante (`force`); da solo uno. Devuelve cuánto se movió cada pieza, los contactos con su pico de fuerza, las juntas y la fuerza que hizo falta. Si `pulling` dice `at_limit`, la mano no pudo más: algo la frena. `passed_through` son piezas que se atraviesan: en la realidad el movimiento acabaría ahí.
+
+- `part`* (texto)
+- `point` (3 × número): Por dónde se agarra: punto en el mundo, mm. Si falta, su centro de masa (o donde ya estaba agarrada)
+- `to` (3 × número): Llevar ese punto hasta aquí, mm en el mundo
+- `by` (3 × número): O desplazarlo esto, mm
+- `force` (3 × número): O empujar con esta fuerza constante, N en el mundo
+- `strength` (número; de 0 a 20000; por defecto `150.0`): Fuerza máxima de la mano al llevarla, N
+- `seconds` (número; de 0 a 20; por defecto `1.0`): s que dura. La respuesta llega al terminar; con 0, al instante
+- `hold` (sí/no; por defecto `false`): Seguir sujetando después, hasta motion_live_release
+
+`motion_live_pull({"part": "p_jaw", "by": [-20, 0, 0], "seconds": 1})`  
+`motion_live_pull({"part": "p_block", "force": [0, 0, 30], "seconds": 2})`  
+
+### motion_live_read
+*Leer la física en vivo* · consulta
+
+Cómo está el conjunto ahora mismo en la física en vivo: juntas con su esfuerzo, contactos y piezas agarradas. Con `seconds` deja correr el tiempo antes, por ejemplo para ver si algo se cae al soltarlo.
+
+- `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
+
+
+### motion_live_release
+*Soltar la pieza* · acción sobre archivos o el historial
+
+Suelta la pieza que estabas sujetando en la física en vivo.
+
+
+### motion_live_start
+*Probar en vivo* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Arranca la física en vivo desde la posición actual: el conjunto queda «encendido» y se le puede tirar de las piezas (motion_live_pull) o accionar sus juntas (motion_live_drive) y ver qué pasa, sin planear antes toda la simulación. Úsala para explorar: si algo agarra, se cae, se atasca o vuelve a su sitio. Para medir un pico, guardar gráficas o comparar, usa motion_simulate. El documento no cambia y se cierra sola si se edita el diseño. Sin nadie mirando, el tiempo solo avanza con tus órdenes. Es una estimación con cuerpos rígidos: nada se dobla ni se rompe, así que no demuestra resistencia.
+
+- `gravity` (sí/no; por defecto `true`)
+- `floor` (sí/no; por defecto `true`): Suelo horizontal con fricción, bajo la pieza más baja o en 0
+- `motors` (sí/no; por defecto `true`): Usar los motores activados de las juntas
+- `anchors` (lista de texto): Piezas clavadas en el sitio, sin crear juntas
+- `draft` (sí/no; por defecto `false`): Formas de choque simplificadas: más fluido y menos exacto
+
+`motion_live_start({})`  
+`motion_live_start({"anchors": ["p_base"]})`  
 
 ### motion_playback
 *Reproducir simulación* · cambia la vista; no entra en el historial
@@ -1762,6 +1836,57 @@ Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` m
 `verify_run({})`  
 `verify_run({"min_clearance": 0.3, "min_wall": 1.2})`  
 `verify_run({"parts": ["p_1a2b3c4d"]})`  
+
+## Requisitos
+
+### checks_add
+*Añadir un requisito* · modifica el proyecto; se deshace con project_undo
+
+Escribe algo que el diseño tiene que cumplir. Queda guardado con el proyecto y se vuelve a mirar después de cada cambio. Apunta los requisitos del usuario en cuanto los diga, antes de calcular: así el resultado no influye en el listón. Clases: clearance (holgura entre dos piezas), no_clash (sin choques en todo el recorrido de las juntas), wall (pared mínima), mass (peso), size (caber en una caja) y strength (factor mínimo de un estudio). Compruébalos con checks_run.
+
+- `rule`* (valor): Qué se exige; `kind` decide los demás campos
+- `name` (texto; por defecto `""`): Vacío = se redacta solo
+- `why` (texto; por defecto `""`): De dónde sale: quién lo pidió o qué evita
+
+`checks_add({"rule": {"kind": "no_clash"}, "why": "La mandíbula recorre todo el husillo"})`  
+`checks_add({"rule": {"kind": "clearance", "a": "p_1a2b3c4d", "b": "p_5e6f7a8b", "min_mm": 0.3}})`  
+`checks_add({"rule": {"kind": "strength", "study": "st_1a2b3c4d", "min_factor": 3, "max_move_mm": 0.5}})`  
+
+### checks_list
+*Leer los requisitos* · consulta
+
+Requisitos del diseño con su estado: pass (se cumple), fail (no) o unknown (sin medir, desfasado o no se puede saber). `text` dice lo medido y `needs` qué comando falta para saberlo. Un unknown nunca se cuenta como cumplido.
+
+
+### checks_remove
+*Quitar un requisito* · modifica el proyecto; se deshace con project_undo
+
+Quita un requisito. Se puede deshacer. No lo quites porque falle: díselo al usuario.
+
+- `check`* (texto)
+
+
+### checks_run
+*Comprobar los requisitos* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Mide los requisitos pendientes o desfasados y devuelve todos con su estado. Hazlo después de cada cambio del diseño. no_clash mueve cada junta de tope a tope en 17 posiciones con la geometría real y acota dónde empieza el choque; las juntas se mueven una a una, no todas a la vez, y un roce muy breve entre dos posiciones puede escaparse. La resistencia no se calcula aquí: si sale unknown con `needs: fea_solve`, lánzala con ese estudio.
+
+- `checks` (lista de texto): Solo estos; vacío = todos los que haya que volver a medir
+- `force` (sí/no; por defecto `false`): Volver a medir también los que siguen al día
+
+`checks_run({})`  
+
+### checks_update
+*Cambiar un requisito* · modifica el proyecto; se deshace con project_undo
+
+Cambia un requisito. Aflojarlo porque no se cumple es decisión del usuario: pregúntale antes y escribe el motivo en `why`.
+
+- `check`* (texto)
+- `rule` (valor)
+- `name` (texto)
+- `why` (texto)
+
+`checks_update({"check": "rq_1a2b3c4d", "rule": {"kind": "mass", "max_kg": 3}, "why": "El cliente acepta 3 kg"})`  
 
 ## Revisión de riesgos
 

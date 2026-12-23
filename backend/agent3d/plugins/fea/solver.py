@@ -88,7 +88,7 @@ def _boundary_text(constraints: dict[int, np.ndarray]) -> tuple[str, str]:
     return "\n".join(equations), "\n".join(fixed)
 
 
-def write_inp(p: Problem, path: Path) -> None:
+def write_inp(p: Problem, path: Path, *, iterative: bool = False) -> None:
     n = len(p.nodes)
     out = ["*NODE, NSET=TODOS", "\n".join(f"{i},{x:.9g},{y:.9g},{z:.9g}" for i, (x, y, z) in enumerate(p.nodes.tolist(), 1)),
            "*ELEMENT, TYPE=C3D10, ELSET=PIEZA",
@@ -112,7 +112,7 @@ def write_inp(p: Problem, path: Path) -> None:
     loads = [f"{i + 1},{k + 1},{{:.9g}}" for i, k in np.argwhere(np.abs(forces) > tiny).tolist()]
     values = [float(forces[i, k]) for i, k in np.argwhere(np.abs(forces) > tiny).tolist()]
     for step in range(2 if p.unload else 1):
-        out += ["*STEP" if smooth else f"*STEP, INC=200{', NLGEOM' if p.large or p.model == 'hyperelastic' else ''}", "*STATIC"]
+        out += ["*STEP" if smooth else f"*STEP, INC=200{', NLGEOM' if p.large or p.model == 'hyperelastic' else ''}", "*STATIC, SOLVER=ITERATIVE CHOLESKY" if iterative else "*STATIC"]
         if not smooth:
             out.append("0.1,1.,1e-3,0.15" if step == 0 else "0.5,1.,1e-3,1.")
         if values:
@@ -165,9 +165,36 @@ def read_frd(path: Path, nodes: int, *, last_only: bool = True) -> list[Frame]:
     return [frames[k] for k in sorted(frames)]
 
 
+BIG, CHUNKY = 25_000, 0.08
+
+
+def suits_iterative(p: Problem) -> bool:
+    """El solver iterativo da lo mismo (0,1 %) y tarda la mitad en mallas grandes de piezas macizas. En las esbeltas converge despacio
+    y gana el directo. Medidas en docs/decisions.md."""
+    if p.model != "linear" or p.large or len(p.tets) < BIG:
+        return False
+    a, b, c, d = (p.nodes[p.tets[:, i]] for i in range(4))
+    volume = float(np.abs(np.einsum("ij,ij->i", b - a, np.cross(c - a, d - a))).sum()) / 6
+    corners = np.sort(np.concatenate([p.tets[:, i] for i in ([0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3])]), axis=1)
+    faces, times = np.unique(corners, axis=0, return_counts=True)
+    x, y, z = (p.nodes[faces[times == 1][:, i]] for i in range(3))
+    area = float(np.linalg.norm(np.cross(y - x, z - x), axis=1).sum()) / 2
+    return 2 * volume / area > CHUNKY * float(np.linalg.norm(np.ptp(p.nodes, axis=0)))
+
+
 def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[float, float] = (0.0, 1.0), label: str = "Calculando") -> Solution:
-    write_inp(p, work / "caso.inp")
-    threads = str(max(1, min(4, (os.cpu_count() or 2) - 1)))
+    if suits_iterative(p):
+        try:
+            return _solve(ccx, p, work, job, share, label, iterative=True)
+        except A3DError as exc:
+            if exc.code not in ("solver_failed", "not_held"):
+                raise
+    return _solve(ccx, p, work, job, share, label, iterative=False)
+
+
+def _solve(ccx: Path, p: Problem, work: Path, job: JobContext, share: tuple[float, float], label: str, *, iterative: bool) -> Solution:
+    write_inp(p, work / "caso.inp", iterative=iterative)
+    threads = str(max(1, min(8, (os.cpu_count() or 2) // 2)))
     low, high = share
     job.progress(low, label)
 

@@ -18,7 +18,14 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **La skill, otra vez, con una IA sin contexto:** 12 encargos. Completó 10; el laminado en PETG fallaba y no podía ver las imágenes. Los dos fallos están corregidos, y las guías que la confundieron también.
 - El agente de ejemplo tiene una prueba completa contra un modelo fingido.
 
+### Mejoras tras comparar con 3D Builds (detalle en `docs/research.md`)
+- **Física en vivo:** agarrar piezas con el ratón, mover juntas con esfuerzo limitado, pausa, reinicio y dejar las piezas así. La IA tira a la vez, en naranja. 165 fps.
+- **Requisitos** en el banco Revisar. En la prensa encuentra que el husillo choca con su soporte a −24 mm, y la primera medida tarda 1,5 s.
+- **Versión nueva de un STEP** desde la ventana y como IA: con un husillo 10 mm más largo se conservó todo y el requisito pasó a cumplirse.
+- **Resistencia:** de 48 a 20 s en la misma pieza y con el mismo resultado.
+
 ## Sin comprobar
+- Revisar un STEP salido de un programa de CAD real: las pruebas usan archivos generados aquí.
 - Imprimir de verdad: ni una pieza ni una probeta.
 - Qué rompió el contexto gráfico del servidor en la validación. No se consiguió repetir; ahora, si pasa, las imágenes se dibujan en un proceso aparte.
 - Táctil, lector de pantalla y navegadores que no sean Chrome.
@@ -31,7 +38,9 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - La cama de impresión se supone la que suele traer cada impresora. Hay que confirmar que es la que está puesta.
 - La primera simulación de un conjunto tarda de 15 a 25 s: calcula las formas de choque y las guarda.
 - La revisión de riesgos usa los límites de las juntas y no ve si otra pieza frena antes. Lo avisa.
+- La física en vivo supone los rozamientos y piezas rígidas. `no_clash` mueve las juntas una a una, en 17 posiciones.
+- Al revisar un STEP las piezas se emparejan por nombre: si el CAD los cambia, salen como nuevas y como ausentes.
 - En el ejemplo de la prensa, la palanca toca la mesa hacia los 46° y la cabeza del husillo hace tope a 24 mm, aunque su junta declara 32. Es del diseño del ejemplo.
 
 ## Ideas para después
-Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.
+Motivo escrito en cada versión. Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.

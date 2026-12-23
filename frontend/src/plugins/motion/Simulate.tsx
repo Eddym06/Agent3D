@@ -1,15 +1,19 @@
-import { CheckCircle, Play, Trash, Warning, WarningOctagon } from "@phosphor-icons/react";
+import { CheckCircle, HandGrabbing, Play, Trash, Warning, WarningOctagon } from "@phosphor-icons/react";
 import { run as command } from "../../core/api";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { Button, Draft, Field, IconButton, NumberInput, Switch } from "../../ui";
+import { LivePanel } from "./LivePanel";
+import { startLive, useLive } from "./live";
 import { openRun, refreshRuns, setSetup, simulate, useMotion } from "./state";
 import "./motion.css";
 
 export function SimulatePanel() {
   const { setup, busy } = useMotion();
   const doc = useStore((s) => s.document);
+  const { id: live, starting } = useLive();
   if (!doc) return null;
+  if (live) return <LivePanel />;
   const joints = Object.values(doc.joints), grounded = joints.some((j) => !j.parent);
   const motors = joints.filter((j) => j.motor?.enabled).length;
   return (
@@ -28,6 +32,8 @@ export function SimulatePanel() {
       )}</Field>}
       <Field label={t("motion.draft")} hint={t("motion.draftHint")}>{(id) => <Switch id={id} checked={setup.draft} onChange={(draft) => setSetup({ draft })} />}</Field>
       <Button variant="primary" icon={Play} busy={busy} onClick={() => void simulate()}>{t(busy ? "motion.simulating" : "motion.simulate")}</Button>
+      <Button icon={HandGrabbing} busy={starting} disabled={busy} onClick={() => void startLive()}>{t("motion.live.start")}</Button>
+      <p className="muted">{t("motion.live.startHint")}</p>
     </>
   );
 }

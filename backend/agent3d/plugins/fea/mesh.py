@@ -78,12 +78,12 @@ def _size_field(geo: Geometry, size: float, refine: list[Refine], path: Path) ->
         np.savetxt(f, want.reshape(-1, 1), "%.5g")
 
 
-def write_geo(path: Path, *, size: float, floor: float, quality: str, field: bool, order: int = 2, algorithm: int = 1) -> None:
+def write_geo(path: Path, *, size: float, floor: float, quality: str, field: bool, order: int = 2, algorithm: int = 1, smooth: bool = False) -> None:
     turn = QUALITY[quality][2]
     lines = [
         'SetFactory("OpenCASCADE");', 'Geometry.OCCTargetUnit = "MM";', 'Merge "pieza.step";',
         f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {floor:.9g};", f"Mesh.MeshSizeFromCurvature = {turn};",
-        "Mesh.MeshSizeExtendFromBoundary = 1;", f"Mesh.ElementOrder = {order};", "Mesh.HighOrderOptimize = 2;", "Mesh.Optimize = 1;",
+        "Mesh.MeshSizeExtendFromBoundary = 1;", f"Mesh.ElementOrder = {order};", f"Mesh.HighOrderOptimize = {2 if smooth else 0};", "Mesh.Optimize = 1;",
         "Mesh.OptimizeThreshold = 0.35;", f"Mesh.Algorithm3D = {algorithm};", "Mesh.RandomSeed = 1;", "Mesh.MshFileVersion = 2.2;",
         "Mesh.Binary = 0;", "Mesh.SaveAll = 1;", "General.NumThreads = 2;",
     ]
@@ -204,8 +204,9 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
             break
         floor *= max(math.sqrt(guess / limit), 1.25)
     # Segundo orden con lados curvos; si algún tetraedro queda del revés, los lados se dejan rectos.
-    for algorithm, straight in ((1, False), (1, True), (10, True)):
-        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), algorithm=algorithm)
+    # Optimizar los lados curvos es lo más lento de todo (20 s de 23 en una pieza mediana) y casi nunca hace falta: solo si sale mala.
+    for algorithm, straight, smooth, least in ((1, False, False, 0.1), (1, False, True, 0.0), (1, True, True, 0.0), (10, True, True, 0.0)):
+        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), algorithm=algorithm, smooth=smooth)
         if straight:
             with (work / "pieza.geo").open("a", encoding="ascii") as f:
                 f.write("Mesh.SecondOrderLinear = 1;\n")
@@ -218,7 +219,7 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
         tets = blocks[11][1]
         # Los dos últimos nodos intermedios van al revés en Gmsh y en CalculiX.
         tets = tets[:, [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]]
-        if straight or min_jacobian(nodes, tets) > 0:
+        if straight or min_jacobian(nodes, tets) > least:
             break
     else:
         raise _failed(geo, log)

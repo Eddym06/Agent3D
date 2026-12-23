@@ -1,6 +1,9 @@
 """Juntas y simulación dinámica con MuJoCo."""
 
-from . import importers, joints, run  # noqa: F401
+from . import importers, joints, live, run  # noqa: F401
+from .live import setup, stream
 from .run import router
 
-__all__ = ["router"]
+router.add_api_websocket_route("/live", stream)
+
+__all__ = ["router", "setup"]

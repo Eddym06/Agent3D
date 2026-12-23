@@ -6,6 +6,7 @@ import { t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { Mechanism, type Values } from "./kinematics";
+import { closeLive, driveLive, findLive, onLiveEvent, useLive } from "./live";
 import { decodeRun, lastTime, locate, poseAt, type Run } from "./result";
 
 export type Vec3 = [number, number, number];
@@ -50,6 +51,7 @@ let mech: { mechanism: Mechanism; doc: Doc; joint: string } | null = null;
 
 /** Coloca las piezas al instante. El servidor solo se entera al soltar. */
 export function dragJoint(joint: Joint, values: number[]) {
+  if (useLive.getState().id) { driveLive(joint.id, values[0]!); return; }
   const d = doc(), scene = getScene();
   stopLive();
   if (mech?.doc !== d || mech.joint !== joint.id) mech = { mechanism: new Mechanism(d, joint.id), doc: d, joint: joint.id };
@@ -62,6 +64,7 @@ export function dragJoint(joint: Joint, values: number[]) {
 }
 
 export async function commitJoint(joint: Joint) {
+  if (useLive.getState().id) return;
   const drag = get().drag;
   if (drag?.joint !== joint.id) return;
   const [value, ...others] = drag.q[joint.id]!;
@@ -74,6 +77,7 @@ export async function commitJoint(joint: Joint) {
 
 /** Un valor escrito va directo al servidor: si no se puede, su aviso dice por qué. */
 export function typeJoint(joint: Joint, [value, ...others]: number[]) {
+  if (useLive.getState().id) { driveLive(joint.id, value!); return; }
   stopLive();
   endDrag();
   void command("joints.set_value", { joint: joint.id, value, others });
@@ -103,7 +107,7 @@ function draw(run: Run, time: number) {
 
 export function seek(time: number) {
   const { run } = get();
-  if (!run) return;
+  if (!run || useLive.getState().id) return;
   const clamped = Math.min(Math.max(time, 0), lastTime(run));
   if (get().drag) set({ drag: null });
   draw(run, clamped);
@@ -119,6 +123,7 @@ export function stopLive() {
 }
 
 export function play(from?: number) {
+  if (useLive.getState().id) return;
   const { run, time, live } = get();
   if (!run) return;
   seek(from ?? (!live || time >= lastTime(run) - 1e-3 ? 0 : time));
@@ -210,6 +215,7 @@ export async function importJoints(file: File) {
 
 export function onMotionEvent(e: Event) {
   if (e.type === "project.opened") {
+    closeLive();
     current = {};
     mech = null;
     loading.clear();
@@ -222,6 +228,9 @@ export function onMotionEvent(e: Event) {
       if (run && benchOpen() && !get().busy && !get().playing && !get().drag) void openRun(run);
       else if (get().run && !runs.some((r) => r.run === get().run!.id)) closeRun();
     });
+  } else if (e.type === "motion.live") {
+    stopLive();
+    if (benchOpen()) onLiveEvent(e.data as { live: string | null; reason?: string });
   } else if (e.type === "motion.playback") {
     const { run, action, time, speed } = e.data as { run: string; action: string; time: number | null; speed: number };
     set({ speed });
@@ -232,11 +241,13 @@ export function onMotionEvent(e: Event) {
 
 /** Al entrar en el banco se recupera la última simulación, sin mover nada todavía. */
 export async function enter() {
+  void findLive();
   const runs = await refreshRuns();
   if (runs[0] && !get().run && benchOpen()) await openRun(runs[0].run, "keep");
 }
 
 export function leave() {
+  closeLive();
   set({ playing: false, live: false, drag: null, creating: false, preview: null, hover: null });
   current = {};
   getScene()?.clearTransientPoses();

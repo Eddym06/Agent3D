@@ -1,0 +1,69 @@
+/** Requisitos del proyecto y su estado, tal como los cuenta el servidor. */
+import { create } from "zustand";
+import { CommandError, run, runJob } from "../../core/api";
+import type { Event } from "../../core/contract.gen";
+import { getScene, type Vec3 } from "../../core/scene";
+import { useStore } from "../../core/store";
+import { select } from "../viewer/state";
+
+export type Kind = "no_clash" | "clearance" | "wall" | "mass" | "size" | "strength";
+export type Rule = { kind: Kind } & Record<string, unknown>;
+export type Status = "pass" | "fail" | "unknown";
+export interface Row {
+  id: string; name: string; why: string; author: "human" | "agent"; rule: Rule; status: Status; text: string;
+  value?: number | number[]; limit?: number | number[]; unit?: string; needs?: string; before?: Status; study?: string;
+  parts?: string[]; point?: Vec3; joint?: string; at?: number; notes?: string[]; estimate?: boolean;
+}
+
+export const useChecks = create<{ rows: Row[]; counts: Record<Status, number>; loaded: boolean; busy: boolean; focus: string | null; adding: boolean }>(() => ({
+  rows: [], counts: { pass: 0, fail: 0, unknown: 0 }, loaded: false, busy: false, focus: null, adding: false,
+}));
+const set = useChecks.setState, get = useChecks.getState;
+
+export async function refresh() {
+  const r = await run<{ checks: Row[]; counts: Record<Status, number> }>("checks.list", {}, { quiet: true });
+  if (r) set({ rows: r.checks, counts: r.counts, loaded: true });
+}
+
+export async function measure(force = false) {
+  if (get().busy) return;
+  set({ busy: true });
+  try {
+    await runJob("checks.run", { force });
+  } catch (e) {
+    if (!(e instanceof CommandError)) throw e;
+  } finally {
+    set({ busy: false });
+    await refresh();
+  }
+}
+
+/** Añade el requisito y lo mide enseguida: así se ve si el diseño de ahora ya lo cumple. */
+export async function add(rule: Rule, why: string) {
+  if (!(await run("checks.add", { rule, why }))) return;
+  set({ adding: false });
+  await refresh();
+  if (get().rows.some((r) => r.needs === "checks.run")) await measure();
+}
+
+export const remove = (id: string) => run("checks.remove", { check: id }).then(refresh);
+
+/** Lleva la junta hasta donde chocan, para verlo. Es un movimiento normal: se deshace. */
+export async function show(row: Row) {
+  set((s) => ({ focus: s.focus === row.id ? null : row.id }));
+  if (get().focus !== row.id || !row.parts?.length) return;
+  select(row.parts, []);
+  const scene = getScene();
+  if (!scene || !row.point || row.joint) return;
+  const cam = scene.camera(), way = cam.position!.map((v, i) => v - cam.target![i]!), length = Math.hypot(...way) || 1, p = row.point;
+  void scene.flyTo({ target: p, position: p.map((v, i) => v + (way[i]! / length) * 140) as Vec3 });
+}
+
+export const moveThere = (row: Row) => run("joints.set_value", { joint: row.joint, value: row.at });
+
+const open = () => useStore.getState().session?.mode === "review";
+let timer = 0;
+export function onChecksEvent(e: Event) {
+  if (e.type === "project.opened") { set({ rows: [], loaded: false, focus: null, adding: false }); if (open()) void refresh(); }
+  else if ((e.type === "checks.finished" && !get().busy) || ((e.type === "document.patch" || e.type === "fea.finished") && open())) { clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 150); }
+}

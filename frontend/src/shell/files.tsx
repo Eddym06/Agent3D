@@ -16,6 +16,14 @@ async function guarded(action: (discard: boolean) => Promise<unknown>) {
   else await action(false);
 }
 
+type Mode = "replace" | "merge" | "revise";
+/** Con un proyecto abierto, un STEP puede ser otro diseño, piezas que faltaban o la versión nueva de este. */
+const useMode = create<{ ask: null | { name: string; answer: (mode: Mode | null) => void } }>(() => ({ ask: null }));
+const askMode = (name: string) => new Promise<Mode | null>((answer) => {
+  if (Object.keys(useStore.getState().document?.parts ?? {}).length) useMode.setState({ ask: { name, answer } });
+  else answer("replace");
+});
+
 let input: HTMLInputElement | null = null;
 export const pickFiles = () => input?.click();
 
@@ -44,6 +52,9 @@ export async function openDropped(files: File[]) {
   try {
     if (project) return await openPath(await upload(project));
     const [path, manifest] = await Promise.all([upload(step!), json ? upload(json) : null]);
+    const mode = await askMode(step!.name);
+    if (!mode) return;
+    if (mode !== "replace") return void (await runJob("import.step", { path, manifest, mode }).catch(() => undefined));
     await guarded((discard) => runJob("import.step", { path, manifest, discard }).catch(() => undefined));
   } catch (e) {
     if (!(e instanceof CommandError)) useStore.getState().toast({ kind: "error", message: t("core.uploadFailed") });
@@ -81,11 +92,19 @@ export const fileMenu = (): (MenuItem | null)[] => [
 export function FilePickers() {
   const ask = usePrompt((s) => s.ask);
   const [busy, setBusy] = useState(false);
+  const mode = useMode((s) => s.ask);
+  const choose = (m: Mode | null) => { const a = useMode.getState().ask; useMode.setState({ ask: null }); a?.answer(m); };
   const close = () => usePrompt.setState({ ask: null });
   return (
     <>
       <input type="file" name="files" hidden multiple accept={[".a3d", ".step", ".stp", ".json", ...registry.files.flatMap((h) => h.extensions)].join(",")} ref={(el) => { input = el; }}
         onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void openDropped(f); }} />
+      <Dialog open={mode !== null} onClose={() => choose(null)} title={t("files.modeTitle", { name: mode?.name ?? "" })} actions={<>
+        <Button onClick={() => choose("replace")}>{t("files.modeNew")}</Button>
+        <span style={{ flex: 1 }} />
+        <Button onClick={() => choose("merge")}>{t("files.modeAdd")}</Button>
+        <Button variant="primary" onClick={() => choose("revise")}>{t("files.modeUpdate")}</Button>
+      </>}><p className="muted">{t("files.modeBody")}</p></Dialog>
       <Dialog open={ask !== null} onClose={close} title={t("files.unsavedTitle")} actions={<>
         <Button variant="danger" disabled={busy} onClick={() => { const a = ask!; close(); void a.proceed(true); }}>{t("files.discard")}</Button>
         <span style={{ flex: 1 }} />

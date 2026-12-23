@@ -266,7 +266,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
                               contype=0, conaffinity=0)
     # El contacto de MuJoCo acopla deslizar con separarse: con la misma rigidez en ambos sentidos, una pieza que resbala
     # da saltitos. Una referencia tangencial más blanda lo evita a cambio de una deriva de décimas de mm por segundo.
-    contact = {"condim": 3, "solref": [8 * dt, 1.0], "solreffriction": [0.05, 1.0], "solimp": [0.95, 0.99, 1e-4, 0.5, 2]}
+    # El 0,9998 importa al apretar piezas de pocos gramos: con 0,99, un taco de 14 g entre mordazas a 200 N se hundía 4 mm.
+    contact = {"condim": 3, "solref": [8 * dt, 1.0], "solreffriction": [0.05, 1.0], "solimp": [0.95, 0.9998, 1e-4, 0.5, 2]}
     touching: set[tuple[str, str]] = set()
     guided: list[tuple[str, str]] = []
     hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}

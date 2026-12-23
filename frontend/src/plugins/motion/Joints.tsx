@@ -8,6 +8,7 @@ import { type Doc, useStore } from "../../core/store";
 import { Button, Empty, Field, IconButton, NumberInput, Segmented, Slider, Switch } from "../../ui";
 import { TYPE_ICON, TYPES } from "./icons";
 import { DOFS, limitsOf, Mechanism } from "./kinematics";
+import { releaseJoint, useLive } from "./live";
 import { locate, seriesOf, valueAt } from "./result";
 import { commitJoint, dragJoint, typeJoint, importJoints, stopLive, useMotion, type Vec3 } from "./state";
 import "./motion.css";
@@ -33,7 +34,8 @@ function Movable({ doc, joint, mechanism }: { doc: Doc; joint: Joint; mechanism:
   const still = useMemo(() => mechanism.values(joint), [mechanism, joint]);
   // Mientras se ve una simulación, los deslizadores enseñan sus valores; al arrastrar uno se parte del documento.
   const seen = live && sim ? [...kinds].map((_, i) => seriesOf(sim, joint.id, i ? `value${i + 1}` : "value")) : [];
-  const values = seen.length && seen.every(Boolean) ? seen.map((v) => valueAt(v!, locate(sim!.times, time))) : drag?.q[joint.id] ?? still;
+  const now = useLive((s) => (s.id ? s.state?.joints.find((j) => j.id === joint.id) : undefined));
+  const values = now ? still.map((v, i) => (i ? v : now.value)) : seen.length && seen.every(Boolean) ? seen.map((v) => valueAt(v!, locate(sim!.times, time))) : drag?.q[joint.id] ?? still;
   const mine = drag?.joint === joint.id;
   const change = (i: number, v: number) => dragJoint(joint, (mine ? drag.q[joint.id]! : still).map((x, k) => (k === i ? v : x)));
   return (
@@ -42,6 +44,7 @@ function Movable({ doc, joint, mechanism }: { doc: Doc; joint: Joint; mechanism:
         <Icon size={16} aria-hidden /><span title={joint.name}>{joint.name}</span>
       </button>
       {[...kinds].map((k, i) => {
+        if (now && i) return null; // En vivo solo se acciona el primer movimiento; el resto lo decide la física.
         const [lo, hi] = range(doc, joint, i, values[i]!), lim = limitsOf(joint)[i], label = `${joint.name}${kinds.length > 1 ? `, ${t(k === "r" ? "motion.turn" : "motion.travel")}` : ""}`;
         return <Slider key={i} label={label} min={lo} max={hi} step={k === "r" ? 0.5 : (hi - lo) / 400}
           value={values[i]!} format={() => show(values[i]!, k)} onChange={(v) => change(i, v)} onCommit={() => void commitJoint(joint)}
@@ -49,6 +52,12 @@ function Movable({ doc, joint, mechanism }: { doc: Doc; joint: Joint; mechanism:
             <NumberInput aria-label={t("motion.valueOf", { what: label })} value={values[i]!} digits={k === "r" ? 1 : 2} min={lim?.lower} max={lim?.upper} unit={unitOf(k)} onCommit={(v) => typeJoint(joint, values.map((x, n) => (n === i ? v : x)))} />
           </span>} />;
       })}
+      {now?.goal !== undefined && (
+        <p className="motion-effort" data-full={now.saturated || undefined}>
+          <span>{t(now.saturated ? "motion.live.full" : "motion.live.holding", { f: `${num(Math.abs(now.motor ?? 0), 1)} ${kinds[0] === "r" ? "N·m" : "N"}` })}</span>
+          <button type="button" onClick={() => releaseJoint(joint.id)}>{t("motion.live.free")}</button>
+        </p>
+      )}
       {mine && drag.blocked && <p className="motion-warn" role="status">{t("motion.blocked")}</p>}
     </li>
   );
