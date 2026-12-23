@@ -20,6 +20,9 @@ type Veil = "hidden" | "ghost";
 interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
 export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" | "grid" | "explode" | "section">;
 
+/** Rayados del corte: ángulo y paso. Se reparten por orden de pieza para que dos vecinas no coincidan. */
+const HATCHES: [number, number][] = [[1, 1], [1, -1], [0.45, 1.33], [1.33, -0.45], [0, 1.41], [1.33, 0.45], [0.45, -1.33]];
+
 const css = (name: string) => {
   const el = document.createElement("i");
   el.style.color = `var(${name})`;
@@ -332,6 +335,7 @@ export class Stage implements SceneApi {
     if (this.disposed || this.doc?.parts[part.id]?.geometry !== part.geometry || this.nodes.has(part.id)) return;
     const open = (this.doc.geometries[part.geometry]?.solids ?? 1) === 0;
     const material = new SurfaceMaterial(this.uniforms, open);
+    material.hatch.value.set(...HATCHES[Object.keys(this.doc.parts).indexOf(part.id) % HATCHES.length]!);
     const surface = new Mesh(mesh.surface, material);
     surface.castShadow = surface.receiveShadow = true;
     surface.layers.enable(CASTER_LAYER);
@@ -520,7 +524,7 @@ export class Stage implements SceneApi {
     cam.updateProjectionMatrix();
     this.key.shadow.normalBias = radius * 0.0022;
     this.key.shadow.bias = -0.0004;
-    this.contact.update(this.renderer, this.scene, this.bounds());
+    this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
     this.renderer.shadowMap.needsUpdate = true;
   }
 
@@ -530,10 +534,7 @@ export class Stage implements SceneApi {
     if (this.stale.outline) this.refreshOutline();
     if (this.stale.shadows) this.refreshShadows();
     this.plane.mesh.position.z = box.min.z >= -1e-6 && box.min.z < 1e-3 ? -this.sphere.radius * 0.0012 : 0;
-    const view = camera.matrixWorldInverse;
-    const n = new Vector3(...this.look.section.normal), p = n.clone().multiplyScalar(this.look.section.offset).applyMatrix4(view);
-    n.transformDirection(view);
-    this.uniforms.uCut.value.set(n.x, n.y, n.z, n.dot(p));
+    this.uniforms.uBias.value = this.sphere.radius * 0.0008;
     this.uniforms.uProjection.value.copy(camera.projectionMatrix);
     const shown = this.layers.visible, frame = this.frame.visible;
     this.layers.visible = shown && layers;
