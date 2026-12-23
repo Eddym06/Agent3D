@@ -9,6 +9,7 @@ from typing import Any
 
 from ...core.bus import Context
 from ...core.models import Document, Part, Step
+from ..cables.check import check
 from ..steps.bom import rows
 from ..steps.status import before, part_key, statuses, step_key
 from ..verify import _report as verify_report
@@ -166,7 +167,14 @@ def build(ctx: Context) -> dict[str, Any]:
 
 
 def _cables(ctx: Context, marks: dict[str, Any]) -> list[dict[str, Any]]:
-    return []
+    out, doc = [], ctx.doc
+    when = {c: i + 1 for i, s in enumerate(doc.steps) for c in s.cables}
+    for c in doc.cables.values():
+        report = check(doc, ctx.geometry, c)
+        out.append({"id": c.id, "name": c.name, "kind": c.kind, "diameter": c.diameter, "spec": c.spec, "cut_mm": report["cut_mm"], "min_bend_radius": c.min_bend_radius,
+                    "warnings": [w["message"] for w in report["warnings"]], "lost": bool(report["lost_points"]), "steps": [when[c.id]] if c.id in when else [],
+                    "done": _done(marks.get("cables", {}), {c.id: cable_hash(doc, c.id)})})
+    return out
 
 
 def _fits(doc: Document) -> list[dict[str, Any]]:
@@ -208,6 +216,10 @@ def _missing(g: dict[str, Any]) -> list[dict[str, Any]]:
         names, ids = rows_with(code)
         if names:
             out.append({"code": code, "names": names, "parts": ids, "text": f"{text}: {_names(names)}."})
+    if cut := [c for c in g["cables"] if c["lost"]]:
+        out.append({"code": "cable", "names": [c["name"] for c in cut], "parts": [], "text": f"Cables sueltos, se borró la pieza de un punto: {_names([c['name'] for c in cut])}."})
+    if g["steps"] and (free := [c for c in g["cables"] if not c["steps"]]):
+        out.append({"code": "cable_step", "names": [c["name"] for c in free], "parts": [], "text": f"Ningún paso tiende: {_names([c['name'] for c in free])}."})
     if not g["steps"]:
         out.append({"code": "steps", "names": [], "parts": [], "text": "No hay pasos de armado: créalos con steps.propose o steps.create."})
     if lost := [s for s in g["steps"] if "tool" in s["missing"]]:
@@ -215,7 +227,7 @@ def _missing(g: dict[str, Any]) -> list[dict[str, Any]]:
     if g["steps"] and g["parts_without_step"]:
         names = [p["name"] for p in g["parts_without_step"]]
         out.append({"code": "loose", "names": names, "parts": [p["id"] for p in g["parts_without_step"]], "text": f"Ningún paso coloca: {_names(names)}."})
-    if unsure := [s for s in g["steps"] if s["check"] != "ok"]:
+    if unsure := [s for s in g["steps"] if s["check"] != "ok" and s["parts"]]:
         out.append({"code": "unchecked", "names": [s["title"] for s in unsure], "parts": [],
                     "text": f"Pasos que chocan, cambiaron o no se han comprobado (steps.verify): {_names([s['title'] for s in unsure])}."})
     return out

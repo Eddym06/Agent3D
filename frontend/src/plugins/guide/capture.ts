@@ -3,6 +3,7 @@ import { BufferGeometry, Group, Line, LineBasicMaterial, LineDashedMaterial, Lin
 import type { Camera, Step } from "../../core/contract.gen";
 import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
+import { stage as cables } from "../cables/layer";
 import { poseAt } from "../steps/path";
 import { benchOpen, draw, steps } from "../steps/state";
 import { setHover } from "../viewer/state";
@@ -23,6 +24,7 @@ export async function captureStep(r: Request): Promise<Blob | null> {
   let off = () => {}, image: Promise<Blob>;
   try {
     setHover(null);
+    cables.override = { index, phase: 1 };
     store.patchSession({ section: { ...session.section, enabled: false }, selection: { parts: [], faces: [] } });
     for (const part of Object.values(doc.parts)) {
       const now = mine.has(part.id), shown = now || placed.has(part.id);
@@ -65,6 +67,7 @@ export async function captureStep(r: Request): Promise<Blob | null> {
   function restore() {
     if (!scene || !doc) return;
     off();
+    cables.override = null;
     hidden.forEach((x) => { x.visible = true; });
     for (const id of [...mine, ...placed]) scene.setPartOverlay(id, null);
     scene.clearTransientPoses();

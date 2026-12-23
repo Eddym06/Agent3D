@@ -211,14 +211,30 @@ def propose(ctx: Context, p: ProposeParams) -> dict[str, Any]:
             missing = [x for x in ids if x not in d.parts]
             if ctx.app.project is not project or missing:
                 raise A3DError("project_changed", "El proyecto cambió mientras se calculaba.", hint="Vuelve a proponer los pasos.")
+            old = d.steps
             keep = [s for s in d.steps if not set(s.parts) & set(ids)] if p.parts else []
             d.steps = keep + steps
+            relay(d, old)
         ctx.commit(write)
     by_id = [{"id": s.id, "title": s.title, "parts": s.parts, "action": s.action,
               "from_mm": [round(v, 1) for v in s.path[0].position] if s.path else None} for s in steps]
     out = {"applied": p.apply, "count": len(steps), "steps": by_id[:80], "stuck": [{"id": x, "name": doc.parts[x].name} for x in stuck],
            "note": "Propuesta geométrica: revisa el orden y compruébala con steps.verify."}
     return out
+
+
+def relay(doc: Document, old: list[Step]) -> None:
+    """Los cables que tenían paso lo conservan: se tienden en cuanto están puestas todas las piezas que tocan."""
+    here = {c for s in doc.steps for c in s.cables}
+    for s in old:
+        for cid in [c for c in s.cables if c in doc.cables and c not in here]:
+            own = {p.anchor.part for p in doc.cables[cid].points}
+            at = max((i for i, x in enumerate(doc.steps) if own & set(x.parts)), default=len(doc.steps) - 1)
+            if s.parts:
+                doc.steps[at].cables = [*doc.steps[at].cables, cid]
+            else:  # Tenía un paso para él solo, quizá con su texto: se mantiene.
+                doc.steps.insert(at + 1, s.model_copy(update={"cables": [cid]}))
+                s = s.model_copy(update={"id": new_id("s")})
 
 
 def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> list[Step]:

@@ -12,6 +12,8 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
+from ..cables.rows import KIND
+from ..cables.rows import rows as cable_rows
 from ..motion.mjc import DEFAULT_DENSITY, part_mass
 from ..motion.shapes import solid
 
@@ -77,7 +79,7 @@ class BomParams(Params):
 def bom(ctx: Context, p: BomParams) -> dict[str, Any]:
     """Lista de materiales en orden de montaje: las piezas con la misma forma y material van en una sola fila, con cantidad,
     material, medidas de su caja (mm), masa (g) y cómo se consigue (`supply`: buy, print, cut, make o null si no se ha decidido). `assumed` marca las masas estimadas porque falta el material o el sólido no es
-    cerrado. Con `csv` devuelve también `url` para descargar el archivo."""
+    cerrado. `cables` son los cables y mangueras, con su largo de corte (mm, holgura incluida). Con `csv` devuelve también `url` para descargar el archivo."""
     for pid in p.parts or []:
         ctx.part(pid)
     items = rows(ctx, set(p.parts) if p.parts else None)
@@ -85,6 +87,8 @@ def bom(ctx: Context, p: BomParams) -> dict[str, Any]:
         raise A3DError("no_parts", "No hay piezas que listar.", hint="Importa un STEP primero.")
     out: dict[str, Any] = {"items": items, "kinds": len(items), "pieces": sum(r["quantity"] for r in items),
                            "total_kg": round(sum(r["total_g"] for r in items) / 1000, 4)}
+    if lines := cable_rows(ctx) if not p.parts else []:
+        out["cables"] = lines
     if any(r["assumed"] for r in items):
         out["warning"] = f"Algunas masas son estimadas: sin material se usan {DEFAULT_DENSITY:.0f} kg/m³."
     if p.csv:
@@ -95,6 +99,8 @@ def bom(ctx: Context, p: BomParams) -> dict[str, Any]:
         for r in items:
             w.writerow([r["item"], safe(r["name"]), r["quantity"], safe(r["material"]), " x ".join(number(v) for v in r["size_mm"]),
                         number(r["mass_g"]), number(r["total_g"]), "sí" if r["assumed"] else "", SUPPLY[r["supply"]], safe(r["spec"])])
+        for i, c in enumerate(lines):
+            w.writerow([len(items) + i + 1, safe(c["name"]), 1, "", f"Ø{number(c['diameter_mm'])}" + (f" x {number(c['cut_mm'])}" if c["cut_mm"] else ""), "", "", "", KIND[c["kind"]], safe(c["spec"])])
         name = re.sub(r"[^\w\- ]+", "_", ctx.doc.name).strip()[:60] or "proyecto"
         path = ctx.app.home / "exportes" / f"{name} - materiales.csv"
         try:
