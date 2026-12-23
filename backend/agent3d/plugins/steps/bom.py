@@ -86,7 +86,7 @@ def bom(ctx: Context, p: BomParams) -> dict[str, Any]:
     if not items:
         raise A3DError("no_parts", "No hay piezas que listar.", hint="Importa un STEP primero.")
     out: dict[str, Any] = {"items": items, "kinds": len(items), "pieces": sum(r["quantity"] for r in items),
-                           "total_kg": round(sum(r["total_g"] for r in items) / 1000, 4)}
+                           "total_kg": round(sum(r["total_g"] for r in items) / 1000, 6)}
     if lines := cable_rows(ctx) if not p.parts else []:
         out["cables"] = lines
     if any(r["assumed"] for r in items):

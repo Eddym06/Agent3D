@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from agent3d.api.app import create_app
-from agent3d.plugins.agent.tools import agent_specs, call_tool, definitions
+from agent3d.plugins.agent.tools import _picture, agent_specs, call_tool, definitions
 
 
 def skip_without_gl(out):
@@ -168,3 +168,11 @@ def test_a_picture_without_browser_says_what_is_missing(rt, prensa):
     out = call_tool(rt, "agent_look", {"width": 200, "height": 160})
     skip_without_gl(out)
     assert out["result"]["source"] == "server" and "cables" in out["result"]["note"]
+
+
+def test_heavy_pictures_fit_in_a_message(tmp_path):
+    path = tmp_path / "ruido.png"
+    Image.fromarray(np.random.default_rng(1).integers(0, 255, (1024, 1400, 3), "uint8")).save(path)
+    out = _picture(path)
+    assert path.stat().st_size > 1_000_000 and out["mime"] == "image/jpeg" and len(out["data"]) < 1_000_000
+    Image.open(io.BytesIO(base64.b64decode(out["data"]))).verify()

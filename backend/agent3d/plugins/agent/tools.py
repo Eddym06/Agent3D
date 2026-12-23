@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from ...core.bus import CommandSpec, registry
@@ -15,6 +17,7 @@ if TYPE_CHECKING:
 
 Format = Literal["openai", "openai-responses", "anthropic", "gemini", "mcp"]
 MAX_CHARS = 60_000
+MAX_PNG = 600_000  # En base64 ocupa un tercio más
 _CONFIRM = {
     "type": "boolean",
     "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
@@ -141,6 +144,22 @@ def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 4
     return out
 
 
+def _picture(path: Path) -> dict[str, str]:
+    """La imagen para el modelo. Los clientes de MCP cortan los mensajes de más de 1 MB: si el PNG pesa mucho, va en JPEG."""
+    raw, mime = path.read_bytes(), "image/png"
+    if len(raw) > MAX_PNG:
+        from PIL import Image
+
+        picture = Image.open(io.BytesIO(raw)).convert("RGB")
+        for quality in (90, 80, 65, 45):
+            out = io.BytesIO()
+            picture.save(out, "JPEG", quality=quality, optimize=True)
+            raw, mime = out.getvalue(), "image/jpeg"
+            if len(raw) <= MAX_PNG:
+                break
+    return {"mime": mime, "data": base64.b64encode(raw).decode()}
+
+
 def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
     args = dict(arguments)
     try:
@@ -179,7 +198,7 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
 
         path = image_path(rt, result["image"]["id"])
         if path.is_file():
-            images.append({"mime": "image/png", "data": base64.b64encode(path.read_bytes()).decode()})
+            images.append(_picture(path))
     size = len(json.dumps(result, ensure_ascii=False))
     if size > MAX_CHARS:
         return {"ok": False, "images": images, "error": {
