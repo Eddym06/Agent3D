@@ -1,6 +1,6 @@
 export const messages = {
   es: {
-    "making.mode": "Fabricar", "making.list": "Piezas que se fabrican", "making.piece": "Cómo se hace", "making.buy": "Comprar y montar", "making.of": "Operación {i} de {n}", "making.track": "Operaciones",
+    "making.mode": "Fabricación", "making.list": "Piezas que se fabrican", "making.piece": "Cómo se hace", "making.buy": "Comprar y montar", "making.of": "Operación {i} de {n}", "making.track": "Operaciones",
     "making.play": "Reproducir", "making.pause": "Pausa", "making.playPause": "Reproducir o pausar la fabricación", "making.next": "Operación siguiente", "making.previous": "Operación anterior", "making.speed": "Velocidad",
     "making.process": "Proceso", "making.p.print": "Imprimir", "making.p.mill": "Fresar", "making.p.turn": "Tornear", "making.p.laser": "Cortar plancha", "making.p.saw": "Cortar barra", "making.p.buy": "Comprar",
     "making.unfit": "{p}, no sirve", "making.proposal": "Propuesta", "making.accept": "Confirmar proceso", "making.stock": "Material de partida", "making.block": "Bloque de {s} mm", "making.bar": "Barra de {s} mm", "making.roundBar": "Barra Ø{d} × {l} mm", "making.sheet": "Plancha de {s} mm",
@@ -9,7 +9,7 @@ export const messages = {
     "making.review": "Que lo revise quien vaya a fabricarla.", "making.make": "Fabricarla: {p}", "making.how": "Cómo conseguirla", "making.edited": "Pasos escritos a mano", "making.reset": "Volver a la propuesta", "making.showFaces": "Señalar en la pieza",
   },
   en: {
-    "making.mode": "Make", "making.list": "Parts to make", "making.piece": "How it's made", "making.buy": "Buy and assemble", "making.of": "Operation {i} of {n}", "making.track": "Operations",
+    "making.mode": "Manufacturing", "making.list": "Parts to make", "making.piece": "How it's made", "making.buy": "Buy and assemble", "making.of": "Operation {i} of {n}", "making.track": "Operations",
     "making.play": "Play", "making.pause": "Pause", "making.playPause": "Play or pause the making of a part", "making.next": "Next operation", "making.previous": "Previous operation", "making.speed": "Speed",
     "making.process": "Process", "making.p.print": "3D print", "making.p.mill": "Mill", "making.p.turn": "Turn", "making.p.laser": "Cut from sheet", "making.p.saw": "Cut from bar", "making.p.buy": "Buy",
     "making.unfit": "{p}, won't work", "making.proposal": "Suggested", "making.accept": "Confirm process", "making.stock": "Starting stock", "making.block": "{s} mm block", "making.bar": "{s} mm bar", "making.roundBar": "Ø{d} × {l} mm bar", "making.sheet": "{s} mm sheet",

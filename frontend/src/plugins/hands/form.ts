@@ -111,7 +111,7 @@ function weights(x: number, y: number, z: number, out: Float64Array) {
 }
 
 /** Tamaño de la celda de muestreo, mm. */
-const CELL = 1.8, BLOCK = 4;
+const CELL = 1.5, BLOCK = 4;
 
 export function buildHand(cell = CELL): BufferGeometry {
   const lo: V = [-88, -82, -82], size: V = [152, 274, 128];
@@ -154,8 +154,8 @@ export function buildHand(cell = CELL): BufferGeometry {
     if (u < 0) index.push(w0!, w1!, w2!, w0!, w2!, w3!); else index.push(w0!, w2!, w1!, w0!, w3!, w2!);
   }
   const count = points.length / 3, position = new Float32Array(points), normal = new Float32Array(points.length);
-  const joints = new Uint8Array(count * 4), share = new Float32Array(count * 4), nail = new Float32Array(count * 4), w = new Float64Array(BONES);
-  const tips = DIGITS.map((d) => rest[boneOf(d, 2)]!.clone().invert()), e = 0.6;
+  const joints = new Uint8Array(count * 4), share = new Float32Array(count * 4), nail = new Float32Array(count * 4), fold = new Float32Array(count * 4), w = new Float64Array(BONES);
+  const tips = DIGITS.map((d) => rest[boneOf(d, 2)]!.clone().invert()), local = rest.map((m) => m.clone().invert()), e = 0.6;
   for (let i = 0; i < count; i++) {
     let [x, y, z] = [position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!];
     const a = solid(x + e, y - e, z - e), b = solid(x - e, y - e, z + e), c = solid(x - e, y + e, z - e), d = solid(x + e, y + e, z + e);
@@ -169,10 +169,17 @@ export function buildHand(cell = CELL): BufferGeometry {
     weights(x, y, z, w);
     const order = [...w.keys()].sort((a, b) => w[b]! - w[a]!).slice(0, 4), total = order.reduce((s, b) => s + w[b]!, 0) || 1;
     order.forEach((b, j) => { joints[i * 4 + j] = b; share[i * 4 + j] = w[b]! / total; });
+    // Dónde cae cada punto del dedo respecto a sus dos articulaciones y a su contorno: de ahí salen los pliegues de la piel.
+    const bone = order[0]!, digit = bone > 0 ? DIGITS[Math.floor((bone - 1) / 3)]! : null, segment = (bone - 1) % 3, v = new Vector3(x, y, z);
+    if (digit) {
+      const [, near, far] = axes[digit] as [unknown, (typeof axes)["index"][0], (typeof axes)["index"][0]], r = CHAINS[digit].radii[segment]!, q = v.clone().applyMatrix4(local[bone]!);
+      fold.set([v.clone().sub(near!.joint).dot(near!.normal), v.clone().sub(far!.joint).dot(far!.normal), q.z / r, q.x / r], i * 4);
+    } else fold.set([-99, -99, 0, 0], i * 4); // Muy atrás: al interpolar hacia el dedo no se cruza ninguna articulación.
     // Coordenadas dentro de la última falange: con ellas el material dibuja la uña con el borde nítido.
     const who = DIGITS.findIndex((d) => boneOf(d, 2) === order[0]);
     if (who >= 0) {
-      const { bones, radii } = CHAINS[DIGITS[who]!], v = new Vector3(x, y, z).applyMatrix4(tips[who]!);
+      const { bones, radii } = CHAINS[DIGITS[who]!];
+      v.applyMatrix4(tips[who]!);
       nail.set([v.x / radii[3], (v.y - bones[2] * 0.73) / radii[3], v.z / radii[3], 1], i * 4);
     }
   }
@@ -182,6 +189,7 @@ export function buildHand(cell = CELL): BufferGeometry {
   g.setAttribute("skinIndex", new BufferAttribute(joints, 4));
   g.setAttribute("skinWeight", new BufferAttribute(share, 4));
   g.setAttribute("nail", new BufferAttribute(nail, 4));
+  g.setAttribute("fold", new BufferAttribute(fold, 4));
   g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
   return g;
 }

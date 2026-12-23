@@ -10,6 +10,14 @@
 5. Lee `warnings`: dice si algo se atraviesa. `scenes_play` con `action: "seek"` y `agent_look` en los momentos clave; después `scenes_play` para enseñarla.
 6. Para que un movimiento sea **simulado**, lanza `motion_simulate` y usa una acción `simulation` con su `run`.
 
+## Demo en vivo
+La forma más rápida de enseñar que algo funciona: un taller de aspecto real, física en marcha y objetos que se cogen con la mano.
+1. `scenes_demo` sin parámetros la propone, la guarda y la abre. Sirve para cualquier conjunto; con una mordaza pone un taco entre las caras.
+2. `scenes_demo_press` pulsa un botón y espera. Lee `meters` y, si tiraba de algo, `held` y `peak_pull_N`: son la prueba de que aguanta.
+3. `motion_live_pull` coge cualquier pieza u objeto por su `id` (con `steady: true` no se balancea); `agent_look` para verlo.
+4. Para cambiar objetos, botones o cifras: `scenes_demo_get`, `scenes_demo_edit` con las listas enteras y otra vez `scenes_demo`. Son datos: cada botón es una lista de pasos `drive`, `spin`, `free` o `pull`, siempre con fuerza limitada.
+5. Lo que se supone (fuerza de la mano, paso de rosca) está en `assumptions`: dilo al enseñarla. El movimiento es simulado con cuerpos rígidos; el taller y la mano son dibujo.
+
 ## Errores comunes
 - **Fiarse de una captura con `source: "server"`:** sin navegador abierto no salen los objetos, las manos ni la escena en pausa. Compruébala con `scenes_get` y `time`.
 - **Decir que «funciona» por una acción ilustrada.** Solo lo que tiene `basis: "simulated"` sale de la física.

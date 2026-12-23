@@ -17,7 +17,7 @@ from ...core.models import Document
 from ...core.project import new_id
 from ..motion.run import _list as list_runs
 from ..motion.simulate import design_key
-from . import bake, examples
+from . import bake, demo, examples
 from .schema import Action, Label, Place, Prop, SceneData, Shot
 
 router = APIRouter()
@@ -221,8 +221,9 @@ def delete(ctx: Context, p: SceneParams) -> dict[str, Any]:
 
 @command("scenes.list", "Ver escenas", blocking=True)
 def list_(ctx: Context) -> dict[str, Any]:
-    """Escenas de uso del proyecto, con lo que se mueve en cada una, si es simulado o ilustrado y qué no cuadra (`warnings`)."""
-    return {"scenes": [{k: v for k, v in _summary(baked(ctx.app, ctx.doc, sid)[0]).items() if k != "note"} for sid in _items(ctx.doc)], "note": NOTE}
+    """Escenas de uso y demos en vivo (`demos`, se abren con scenes.demo) del proyecto, con lo que se mueve en cada una, si es simulado o ilustrado y qué no cuadra (`warnings`)."""
+    return {"scenes": [{k: v for k, v in _summary(baked(ctx.app, ctx.doc, sid)[0]).items() if k != "note"} for sid in _items(ctx.doc)],
+            "demos": [demo.summary(x, ctx.doc) for x in demo.demos(ctx.doc).values()], "note": NOTE}
 
 
 class GetParams(SceneParams):

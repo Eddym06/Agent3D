@@ -78,7 +78,7 @@ def infer(doc: Document, part: Part, r: Reading) -> tuple[str, str, bool]:
     if supply == "buy" or (guess and guess["supply"] == "buy"):
         return "buy", guess["reason"] if guess else "Decidido: se compra.", supply is None
     if kept and (supply is None or SUPPLY[kept] == supply):
-        return kept, "Decidido en Fabricar.", False
+        return kept, "Decidido en Fabricación.", False
     want = supply or (guess["supply"] if guess else None)
     if want == "print":
         return "print", guess["reason"] if guess else "Decidido: se imprime.", supply is None

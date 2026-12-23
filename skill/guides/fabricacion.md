@@ -15,7 +15,7 @@
    | `small_hole` | Más estrecho que el grosor de la plancha | Cortarlo menor y repasarlo con broca |
 
 4. Añade lo que el plan no puede saber: roscas, soldadura, pintura, tratamientos. `making_set_operations` recibe la lista **entera**: copia la de `making_get`, cambia los textos y mete pasos `hand` donde toquen. Con la lista vacía vuelve la propuesta.
-5. `making_show` abre el banco Fabricar y lo reproduce en la pantalla del usuario.
+5. `making_show` abre el banco Fabricación y lo reproduce en la pantalla del usuario.
 
 ## Errores comunes
 - **Presentar la animación como una simulación de corte.** Es ilustrada: enseña el orden y qué material se quita. No calcula fuerzas, velocidades, vibraciones ni tolerancias.

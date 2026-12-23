@@ -1,4 +1,4 @@
-/** Banco Fabricar: qué pieza se enseña, por qué operación va y el reloj de la animación. */
+/** Banco Fabricación: qué pieza se enseña, por qué operación va y el reloj de la animación. */
 import { create } from "zustand";
 import { run } from "../../core/api";
 import type { Event } from "../../core/contract.gen";

@@ -1,4 +1,4 @@
-/** Banco Fabricar: cómo se hace cada pieza, desde el material en bruto. */
+/** Banco Fabricación: cómo se hace cada pieza, desde el material en bruto. */
 import { Factory, Play, SkipBack, SkipForward } from "@phosphor-icons/react";
 import { t } from "../../core/i18n";
 import { definePlugin } from "../../core/plugins";

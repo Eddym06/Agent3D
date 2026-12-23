@@ -92,7 +92,7 @@ class ShowParams(Params):
 
 @command("making.show", "Enseñar la fabricación", kind="session", targets=lambda p: [p.part] if p.part else [], examples=[{}, {"part": "p_1a2b3c4d", "operation": 2}])
 def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
-    """Abre el banco Fabricar en la pantalla del usuario y reproduce cómo se hace una pieza, desde el bloque en bruto. La animación es ilustrada."""
+    """Abre el banco Fabricación en la pantalla del usuario y reproduce cómo se hace una pieza, desde el bloque en bruto. La animación es ilustrada."""
     if not ctx.doc.parts:
         raise A3DError("no_parts", "No hay piezas todavía.", hint="Importa un STEP primero.")
     if p.part:

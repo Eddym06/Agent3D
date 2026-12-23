@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 182 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 187 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -807,6 +807,7 @@ Agarra una pieza en la física en vivo y tira de ella, como haría una mano: hac
 - `strength` (número; de 0 a 20000; por defecto `150.0`): Fuerza máxima de la mano al llevarla, N
 - `seconds` (número; de 0 a 20; por defecto `1.0`): s que dura. La respuesta llega al terminar; con 0, al instante
 - `hold` (sí/no; por defecto `false`): Seguir sujetando después, hasta motion_live_release
+- `steady` (sí/no; por defecto `false`): Conservar además el giro que tenía al agarrarla, como con los dedos alrededor. Solo en objetos y piezas sueltas
 
 `motion_live_pull({"part": "p_jaw", "by": [-20, 0, 0], "seconds": 1})`  
 `motion_live_pull({"part": "p_block", "force": [0, 0, 30], "seconds": 2})`  
@@ -1191,7 +1192,7 @@ Decide cómo se fabrican unas piezas y rehace sus operaciones. También actualiz
 ### making_show
 *Enseñar la fabricación* · cambia la vista; no entra en el historial
 
-Abre el banco Fabricar en la pantalla del usuario y reproduce cómo se hace una pieza, desde el bloque en bruto. La animación es ilustrada.
+Abre el banco Fabricación en la pantalla del usuario y reproduce cómo se hace una pieza, desde el bloque en bruto. La animación es ilustrada.
 
 - `part` (texto): Vacío = la primera que se fabrica
 - `operation` (entero; mín. 1; por defecto `1`): Número de operación
@@ -1423,6 +1424,112 @@ Borra una escena. No toca las piezas ni las simulaciones. Se puede deshacer.
 
 `scenes_delete({"scene": "sc_1a2b3c4d"})`  
 
+### scenes_demo
+*Abrir la demo en vivo* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Pone el conjunto abierto en un taller, a su escala y funcionando con física de verdad: objetos sueltos que se cogen, botones que accionan sus juntas con esfuerzo limitado y cifras en vivo. Sirve para cualquier conjunto: si no hay demo guardada, la propone a partir de las juntas, la guarda (se deshace) y la abre. Lo que no sale del diseño queda en `assumptions`. Después: scenes_demo_press para pulsar un botón, motion_live_pull para coger algo (`part` admite el id de un objeto), motion_live_read para leer y agent_look para verla. Para cambiarla, scenes_demo_edit. El movimiento es simulado con cuerpos rígidos; el taller y las manos, dibujados.
+
+- `demo` (texto): Abrir esta; si falta, la última del proyecto o, si no hay ninguna, una nueva
+- `fresh` (sí/no; por defecto `false`): Proponer otra vez la demo con el diseño de ahora, en lugar de la guardada
+- `language` (`es` / `en`): Idioma de los botones y cifras que se proponen; si falta, el que ya tenía o español
+
+`scenes_demo({})`  
+`scenes_demo({"fresh": true})`  
+
+### scenes_demo_delete
+*Borrar la demo* · modifica el proyecto; se deshace con project_undo
+
+Borra una demo guardada. No toca las piezas. Se puede deshacer.
+
+- `demo` (texto): Si falta, la última
+
+
+### scenes_demo_edit
+*Cambiar la demo* · modifica el proyecto; se deshace con project_undo
+
+Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituyen enteras y lo demás no cambia. Son datos, no código: cada botón es una lista de pasos (drive, spin, free, pull) con esfuerzo limitado. Con scenes_demo_get lees la actual. Vuelve a abrirla con scenes_demo para que la física lo recoja.
+
+- `demo` (texto): Si falta, la última
+- `title` (texto)
+- `props` (lista de objeto): Sustituye todos los objetos
+  - `id`* (texto)
+  - `name`* (texto)
+  - `model` (`box` / `cylinder` / `sphere` / `screwdriver` / `tape_measure` / `tape_roll` / `wrench` / `hammer`): box, cylinder (eje Z) y sphere usan `size` y `look`; los demás son modelos con su tamaño y su masa reales
+  - `size` (3 × número): mm. En cylinder [diámetro, diámetro, alto]; en sphere manda el primero. Los modelos no lo usan
+  - `look` (`wood` / `steel` / `brass` / `rubber` / `plastic`): Acabado y densidad de box, cylinder y sphere
+  - `position`* (3 × número): mm del mundo: centro de su base
+  - `rotation` (3 × número): grados alrededor de X, Y y Z del mundo, en ese orden
+  - `mass` (número; de 0 a 200): kg; si falta, la de su material
+  - `friction` (número; de 0 a 2)
+  - `fixed` (sí/no): Clavado en el sitio: no se puede coger
+- `buttons` (lista de objeto): Sustituye todos los botones
+  - `id`* (texto)
+  - `text`* (texto): Un verbo corto: «Aprieta»
+  - `text_back` (texto): Lo que dice cuando ya está accionado, si tiene `back`: «Afloja»
+  - `on`* (texto): Pieza u objeto al que va unido
+  - `steps`* (lista de objeto)
+    - `do`* (`drive` / `spin` / `free` / `pull`): drive = lleva `joint` a `value` y la mantiene apretando; spin = la mueve sin parar a `speed`; free = la suelta; pull = una mano tira de `target` `by` mm
+    - `joint` (texto)
+    - `value` (número): Posición absoluta de la junta, grados o mm
+    - `speed` (número): grados/s o mm/s
+    - `max_force` (número; de 0 a 1000000.0): N o N·m
+    - `target` (texto): Pieza u objeto del que se tira
+    - `by` (3 × número): mm
+    - `strength` (número; de 0 a 20000): Fuerza máxima de la mano, N
+    - `seconds` (número; de 0 a 15): Cuánto dura; el paso siguiente espera
+  - `back` (lista de objeto): Qué hace la segunda pulsación. Vacío = repite lo mismo
+    - `do`* (`drive` / `spin` / `free` / `pull`): drive = lleva `joint` a `value` y la mantiene apretando; spin = la mueve sin parar a `speed`; free = la suelta; pull = una mano tira de `target` `by` mm
+    - `joint` (texto)
+    - `value` (número): Posición absoluta de la junta, grados o mm
+    - `speed` (número): grados/s o mm/s
+    - `max_force` (número; de 0 a 1000000.0): N o N·m
+    - `target` (texto): Pieza u objeto del que se tira
+    - `by` (3 × número): mm
+    - `strength` (número; de 0 a 20000): Fuerza máxima de la mano, N
+    - `seconds` (número; de 0 a 15): Cuánto dura; el paso siguiente espera
+- `readouts` (lista de objeto): Sustituye todas las cifras
+  - `id`* (texto)
+  - `text`* (texto)
+  - `kind`* (`joint` / `speed` / `effort` / `contact` / `pull`): joint = posición de `joint`; speed = su velocidad; effort = lo que hace su motor; contact = fuerza entre lo de `a` y lo de `b`; pull = lo que tira la mano
+  - `joint` (texto)
+  - `scale` (número): La cifra es valor × scale + offset. Con speed, 0.1667 pasa de °/s a rpm
+  - `offset` (número)
+  - `unit` (texto): Si falta, la natural: mm, °, N…
+  - `a` (lista de texto): En contact: piezas u objetos de un lado
+  - `b` (lista de texto): En contact: los del otro
+  - `digits` (entero; de 0 a 3)
+- `screws` (lista de objeto)
+  - `slide`* (texto)
+  - `turn`* (texto)
+  - `pitch`* (número): mm que avanza la corredera por vuelta; el signo dice hacia dónde
+- `anchors` (lista de texto)
+- `camera` (objeto)
+  - `position` (3 × número)
+  - `target` (3 × número)
+  - `up` (3 × número)
+  - `fov` (número; de 1 a 120)
+  - `projection` (`perspective` / `orthographic`)
+- `assumptions` (lista de texto)
+
+`scenes_demo_edit({"props": [{"id": "work", "name": "Tubo de latón", "model": "cylinder", "look": "brass", "size": [24, 24, 40], "position": [-25, 0, 24]}], "buttons": [{"id": "tighten", "text": "Aprieta", "text_back": "Afloja", "on": "p_moving", "steps": [{"do": "drive", "joint": "j_jaw", "value": -20, "max_force": 500}], "back": [{"do": "drive", "joint": "j_jaw", "value": 5}]}], "readouts": [{"id": "force", "text": "Apriete", "kind": "contact", "a": ["work"], "b": ["p_plate_f"], "unit": "N"}]})`  
+
+### scenes_demo_get
+*Leer la demo* · consulta
+
+La demo entera, con todos sus datos: objetos, botones, cifras, calzo, banco y lo que se ha supuesto.
+
+- `demo` (texto): Si falta, la última
+
+
+### scenes_demo_press
+*Pulsar un botón de la demo* · acción sobre archivos o el historial
+
+Pulsa un botón de la demo abierta y espera a que acabe. Si el botón tiene dos sentidos, la segunda pulsación hace el contrario. Devuelve las cifras (`meters`), lo que se movió y, si tiraba de algo, `held`: true si aguantó en su sitio, con la fuerza máxima del tirón en `peak_pull_N`.
+
+- `button`* (texto)
+
+`scenes_demo_press({"button": "tighten"})`  
+
 ### scenes_example
 *Crear escena de ejemplo* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
@@ -1447,7 +1554,7 @@ Una escena completa. Cada acción lleva `basis` (simulated o illustrated) y, si 
 ### scenes_list
 *Ver escenas* · consulta
 
-Escenas de uso del proyecto, con lo que se mueve en cada una, si es simulado o ilustrado y qué no cuadra (`warnings`).
+Escenas de uso y demos en vivo (`demos`, se abren con scenes_demo) del proyecto, con lo que se mueve en cada una, si es simulado o ilustrado y qué no cuadra (`warnings`).
 
 
 ### scenes_play

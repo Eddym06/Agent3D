@@ -1,4 +1,4 @@
-/** Paneles del banco Fabricar: lista de piezas, cómo se hace la elegida y lo que se compra. */
+/** Paneles del banco Fabricación: lista de piezas, cómo se hace la elegida y lo que se compra. */
 import { Cube, Cylinder, Eye, Hand, type Icon, ListNumbers, Printer, Scissors, ShoppingCart, SquareSplitHorizontal, Warning as WarningIcon } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { run } from "../../core/api";

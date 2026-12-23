@@ -3,7 +3,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Vec3 } from "../../core/scene";
 import { boneOf, CHAINS, type Digit, DIGITS, FINGERS, LIMITS, pad, pose, type Posture } from "./anatomy";
 
-export type Style = "pinch" | "grip" | "twist" | "press" | "push" | "uncap" | "hold";
+export type Style = "pinch" | "grip" | "twist" | "press" | "push" | "uncap" | "hold" | "pick";
 export interface Contact { digit: Digit; point: Vec3; /** Hacia fuera de la pieza. */ normal: Vec3 }
 export interface Grasp {
   side: "right" | "left";
@@ -27,6 +27,8 @@ export const PRIORS: Record<Style, Prior> = {
   twist: { edge: 0.12, aim: 1.3, posture: { thumb: [18, -12, 16, 10, 12], index: [4, 44, 34], middle: [-1, 46, 38], ring: [-4, 58, 66], pinky: [-10, 60, 66] } },
   grip: { edge: 0, aim: 1, posture: { thumb: [14, -14, 16, 10, 12], index: [3, 42, 32], middle: [0, 42, 36], ring: [-3, 42, 36], pinky: [-8, 42, 32] } },
   uncap: { edge: 0.2, aim: 1.2, posture: { thumb: [4, -8, 10, 8, 12], index: [8, 34, 40], middle: [0, 34, 42], ring: [-8, 36, 42], pinky: [-18, 38, 42] } },
+  /** Recoger de una mesa: la muñeca, alta, y los dedos hacia abajo. */
+  pick: { edge: 0.25, aim: 1.4, posture: { thumb: [13, -20, 14, 8, 8], index: [3, 38, 50], middle: [0, 38, 52], ring: [-3, 46, 62], pinky: [-9, 48, 66] } },
   press: { edge: 0.45, aim: 1.2, posture: { thumb: [30, 8, -6, 24, 34], index: [1, 26, 22], middle: [0, 74, 88], ring: [-1, 80, 92], pinky: [-4, 82, 90] } },
   push: { edge: 0.3, aim: 1.2, posture: { thumb: [-4, 4, -14, 8, 12], index: [4, 38, 14], middle: [0, 38, 15], ring: [-4, 38, 15], pinky: [-10, 40, 16] } },
   hold: { edge: 0.1, aim: 1.6, posture: { thumb: [10, 4, 0, 10, 14], index: [6, 14, 16], middle: [1, 14, 16], ring: [-5, 15, 16], pinky: [-12, 16, 16] } },
@@ -35,7 +37,7 @@ export const PRIORS: Record<Style, Prior> = {
 /** Eje pulgar → dedos, sentido de avance y lado del índice, medidos en la postura de partida de cada estilo. */
 function frame(style: Style): { origin: Vector3; basis: Matrix4 } {
   const { posture, edge } = PRIORS[style], bones = pose(posture);
-  const lead: Digit[] = style === "pinch" ? ["index"] : style === "twist" ? ["index", "middle"] : style === "press" ? ["index"] : [...FINGERS];
+  const lead: Digit[] = style === "pinch" ? ["index"] : style === "twist" || style === "pick" ? ["index", "middle"] : style === "press" ? ["index"] : [...FINGERS];
   const tips = lead.map((d) => pad(bones, d, edge)), mean = (v: Vector3[]) => v.reduce((a, b) => a.add(b), new Vector3()).divideScalar(v.length);
   const at = mean(tips.map((t) => t.center.clone().addScaledVector(t.push, t.radius)));
   let close: Vector3, approach: Vector3;
@@ -68,6 +70,12 @@ export function volume(g: Grasp, s = solve(g)): number[][] {
 }
 
 const frames = Object.fromEntries((Object.keys(PRIORS) as Style[]).map((s) => [s, frame(s)])) as Record<Style, ReturnType<typeof frame>>;
+
+/** Hacia dónde sale el antebrazo y hacia dónde mira el dorso de una mano derecha con ese agarre, antes de resolverlo. */
+export function lie(style: Style, approach: Vector3, close: Vector3): { arm: Vector3; back: Vector3 } {
+  const turn = new Matrix4().makeBasis(approach, close, approach.clone().cross(close)).multiply(frames[style].basis.clone().transpose());
+  return { arm: new Vector3(0, -1, 0).transformDirection(turn), back: new Vector3(0, 0, 1).transformDirection(turn) };
+}
 
 const flat = (p: Posture) => DIGITS.flatMap((d) => p[d]);
 const limits = DIGITS.flatMap((d) => LIMITS[d]);

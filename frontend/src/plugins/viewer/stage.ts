@@ -1,7 +1,7 @@
 /** Escena three.js. Implementa SceneApi; React solo la monta y le pasa el estado. */
 import {
-  Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
-  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Euler, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
+  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, type Texture, type ToneMapping, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
@@ -18,8 +18,22 @@ import { sharedUniforms, SurfaceMaterial } from "./surface";
 
 type Veil = "hidden" | "ghost" | "pending";
 const faint = (v: Veil | undefined) => v === "ghost" || v === "pending";
+/** Un lugar con su propia luz y su propia forma de dibujar (la demo en vivo). Mientras está, el entorno del visor se aparta. */
+export interface Studio {
+  environment: Texture; intensity: number; /** Giro del mapa de luz. */ turn: Euler; exposure: number; toneMapping: ToneMapping;
+  key: { from: [number, number, number]; color: string; power: number; /** Suavidad de la sombra, en texels. */ blur: number };
+  /** Zona que alumbra la luz con sombras. */
+  region: Box3;
+  /** Lo que se resalta además de las piezas. */
+  outline: OutlineItem | null;
+  /** Límites de la cámara: inclinación máxima, giro a cada lado (radianes) y distancia, mm. */
+  reach: { tilt: [number, number]; turn: [number, number]; distance: [number, number] };
+  /** Parte de la resolución a la que se dibuja. */
+  scale: number;
+  render(renderer: WebGLRenderer, scene: Scene, camera: ViewCamera, focus: number): void;
+}
 /** Lo que una capa declara en `userData.stand` cuando trae su propio decorado (las escenas de uso). */
-export interface Stand { /** Superficie donde se apoya el conjunto; null si no pone ninguna. */ ground: Box3 | null; /** Todo lo que se mueve. */ reach: Box3; /** Hay que rehacer las sombras. */ moved: boolean }
+export interface Stand { /** Superficie donde se apoya el conjunto; null si no pone ninguna. */ ground: Box3 | null; /** Todo lo que se mueve. */ reach: Box3; /** Hay que rehacer las sombras. */ moved: boolean; studio?: Studio }
 interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
 export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" | "grid" | "explode" | "section">;
 
@@ -98,6 +112,7 @@ export class Stage implements SceneApi {
   private hovered: { part: string; face: string | null } | null = null;
   private look: Look = { environment: "studio", finish: "color", edges: true, shadows: true, grid: true, explode: 0, section: { enabled: false, normal: [1, 0, 0], offset: 0, cap: true } };
   private styled = "";
+  private studio: Studio | null = null;
   private resize: ResizeObserver;
   private stopWarm = () => {};
   private disposed = false;
@@ -186,10 +201,11 @@ export class Stage implements SceneApi {
   }
 
   private style() {
-    const id = `${this.look.environment}/${this.dark}`;
+    const id = this.studio ? "studio" : `${this.look.environment}/${this.dark}`;
     if (id === this.styled) return;
     if (this.styled) this.crossfade();
     this.styled = id;
+    if (this.studio) { this.styleStudio(this.studio); return; }
     const env = environment(this.look.environment);
     const b = this.dark ? env.dark : env.light;
     this.backdrop.set(b.top, b.middle, b.bottom);
@@ -209,8 +225,42 @@ export class Stage implements SceneApi {
     this.invalidate();
   }
 
+  /** Entra o sale de un lugar con luz propia. */
+  private enterStudio(next: Studio | null) {
+    if (next === this.studio) return;
+    this.studio = next;
+    this.uniforms.uDetail.value = next ? 1 : 0;
+    const c = this.rig.controls;
+    [c.minPolarAngle, c.maxPolarAngle] = next?.reach.tilt ?? [0, Math.PI];
+    [c.minAzimuthAngle, c.maxAzimuthAngle] = next?.reach.turn ?? [-Infinity, Infinity];
+    if (!next) {
+      this.scene.environmentRotation.set(0, 0, 0);
+      this.renderer.toneMapping = NeutralToneMapping;
+      this.key.shadow.radius = 5;
+      this.stale.bounds = true;
+    }
+    this.styled = "";
+    this.style();
+    this.paint();
+    this.applySize();
+  }
+
+  private styleStudio(s: Studio) {
+    this.scene.environment = s.environment;
+    this.scene.environmentIntensity = s.intensity;
+    this.scene.environmentRotation.copy(s.turn);
+    this.renderer.toneMapping = s.toneMapping;
+    this.renderer.toneMappingExposure = s.exposure;
+    this.key.color.set(s.key.color); this.key.intensity = s.key.power;
+    this.key.shadow.radius = s.key.blur;
+    this.rim.intensity = 0;
+    this.stale.shadows = true;
+    this.invalidate();
+  }
+
   /** Funde el fotograma anterior sobre el nuevo al cambiar de entorno o de tema. */
   private crossfade() {
+    if (this.studio) return;
     const { width, height } = this.renderer.domElement;
     if (!motionScale() || !width || document.hidden) return;
     const copy = document.createElement("canvas");
@@ -399,7 +449,7 @@ export class Stage implements SceneApi {
     m.emissive.copy(this.accent);
     m.emissiveIntensity = selected ? (this.dark ? 0.1 : 0.2) : 0;
     node.edges.material = selected ? this.linesSelected : this.lines;
-    node.edges.visible = !ghost && !node.overlay && (this.look.edges || selected);
+    node.edges.visible = !ghost && !node.overlay && !this.studio && (this.look.edges || selected);
     this.place(id);
   }
 
@@ -457,6 +507,7 @@ export class Stage implements SceneApi {
     const h = this.hovered;
     if (h?.face) face(h.part, h.face, true);
     else if (h && !this.selection.parts.includes(h.part)) part(h.part, true);
+    if (this.studio?.outline) items.push(this.studio.outline);
     this.outline.setItems(items);
     this.stale.outline = false;
   }
@@ -534,7 +585,7 @@ export class Stage implements SceneApi {
 
   private applySize() {
     const { clientWidth: w, clientHeight: h } = this.host;
-    const ratio = Math.min(devicePixelRatio, 2) * this.scale;
+    const ratio = Math.min(devicePixelRatio, 2) * (this.studio ? this.studio.scale : this.scale);
     if (!w || !h) return;
     const size = this.renderer.getSize(new Vector2());
     if (size.x === w && size.y === h && this.renderer.getPixelRatio() === ratio) return;
@@ -556,6 +607,7 @@ export class Stage implements SceneApi {
     if (this.box.isEmpty()) this.box.set(new Vector3(-50, -50, 0), new Vector3(50, 50, 50));
     this.box.getBoundingSphere(this.sphere);
     this.rig.limits(this.sphere.radius * 2);
+    if (this.studio) [this.rig.controls.minDistance, this.rig.controls.maxDistance] = this.studio.reach.distance;
     this.stale.bounds = false;
     return this.box;
   }
@@ -567,17 +619,18 @@ export class Stage implements SceneApi {
 
   /** Zona que alumbra la luz con sombras: las piezas y, si hay decorado, lo que se mueve en él. */
   private lit(): Sphere {
+    if (this.studio) return this.studio.region.getBoundingSphere(new Sphere());
     const extra = this.stand()?.reach;
     return extra ? this.bounds().clone().union(extra).getBoundingSphere(new Sphere()) : this.sphere;
   }
 
   private refreshShadows() {
     this.stale.shadows = false;
-    const on = this.look.shadows && this.nodes.size > 0;
-    this.contact.mesh.visible = on;
+    const on = (this.look.shadows || this.studio !== null) && this.nodes.size > 0;
+    this.contact.mesh.visible = on && !this.studio;
     this.key.castShadow = on;
     const env = environment(this.look.environment), { center, radius } = this.lit();
-    for (const [light, from] of [[this.key, env.key.from], [this.rim, env.rim.from]] as const) {
+    for (const [light, from] of [[this.key, this.studio?.key.from ?? env.key.from], [this.rim, env.rim.from]] as const) {
       light.position.copy(new Vector3(...from).normalize().multiplyScalar(radius * 2.5).add(center));
       light.target.position.copy(center);
       light.target.updateMatrixWorld();
@@ -589,6 +642,7 @@ export class Stage implements SceneApi {
     cam.updateProjectionMatrix();
     this.key.shadow.normalBias = radius * 0.0022;
     this.key.shadow.bias = -0.0004;
+    if (this.studio) { this.renderer.shadowMap.needsUpdate = true; return; }
     const ground = this.stand()?.ground;
     this.contact.limit(ground ? [ground.min.x, ground.min.y, ground.max.x, ground.max.y] : null);
     this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
@@ -597,7 +651,9 @@ export class Stage implements SceneApi {
 
   private draw(camera: ViewCamera, { layers = true, background = true } = {}) {
     this.scene.updateMatrixWorld();
-    const box = this.bounds(), stand = this.stand();
+    const stand = this.stand();
+    if ((stand?.studio ?? null) !== this.studio) this.enterStudio(stand?.studio ?? null);
+    const box = this.bounds();
     if (stand?.moved) { stand.moved = false; this.stale.shadows = true; }
     if (this.stale.outline) this.refreshOutline();
     if (this.stale.shadows) this.refreshShadows();
@@ -607,13 +663,14 @@ export class Stage implements SceneApi {
     const shown = this.layers.visible, frame = this.frame.visible;
     this.layers.visible = shown && layers;
     this.frame.visible = frame && layers;
-    const hidden: Object3D[] = background ? [] : [this.backdrop.mesh, this.plane.mesh, this.contact.mesh].filter((m) => m.visible);
+    const hidden: Object3D[] = background && !this.studio ? [] : [this.backdrop.mesh, this.plane.mesh, this.contact.mesh].filter((m) => m.visible);
     if (stand && layers) {
       if (stand.ground && background && this.plane.mesh.visible) hidden.push(this.plane.mesh);
       hidden.push(...this.layers.children.filter((x) => x.visible && !x.userData.stand));
     }
     hidden.forEach((m) => { m.visible = false; });
-    this.renderer.render(this.scene, camera);
+    if (this.studio && layers && background) this.studio.render(this.renderer, this.scene, camera, camera.position.distanceTo(this.rig.controls.target));
+    else this.renderer.render(this.scene, camera);
     hidden.forEach((m) => { m.visible = true; });
     this.layers.visible = shown;
     this.frame.visible = frame;
@@ -677,6 +734,8 @@ export class Stage implements SceneApi {
   }
 
   // --- SceneApi ---------------------------------------------------------------------------
+  /** El resalte de una capa cambió. */
+  touchOutline() { this.stale.outline = true; this.invalidate(); }
   invalidate = () => { if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.tick); };
   partIds = () => [...this.nodes.keys()];
   partObject = (id: string) => this.nodes.get(id)?.group;

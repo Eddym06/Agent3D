@@ -23,7 +23,8 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Requisitos** en el banco Revisar. En la prensa encuentra que el husillo choca con su soporte a −24 mm, y la primera medida tarda 1,5 s.
 - **Versión nueva de un STEP** desde la ventana y como IA: con un husillo 10 mm más largo se conservó todo y el requisito pasó a cumplirse.
 - **Resistencia:** de 48 a 10 s en la misma pieza, y 3 s si solo cambia la carga, con el mismo resultado que CalculiX.
-- **Fabricar:** banco nuevo con la fabricación animada de cada pieza. Probado con la prensa y una chapa, en claro y oscuro, a 122–165 fps.
+- **Fabricación:** banco nuevo con la fabricación animada de cada pieza. Probado con la prensa y una chapa, en claro y oscuro, a 122–165 fps.
+- **Demo:** banco nuevo con el conjunto funcionando en un taller, con física, botones y cifras en vivo. Sin terminar: al llevar un objeto con la mano contra otro, puede hundirse en él (medido, hasta 26 mm), porque la mano lo mueve demasiado rápido. Los movimientos de las manos los hará el dueño del proyecto.
 
 ## Sin comprobar
 - Revisar un STEP salido de un programa de CAD real: las pruebas usan archivos generados aquí.

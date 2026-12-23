@@ -10,7 +10,7 @@ No diseña piezas. Recibe lo que hace tu CAD (STEP, y si hay, un JSON con materi
 |---|---|
 | **Ensamblar** | Colocar y encajar piezas, buscar choques, medir, trazar cables, dejar notas y comparar versiones en 3D |
 | **Mover** | Juntas, límites y motores, simulación con física y escenas de uso |
-| **Fabricar** | Cómo se hace cada pieza desde el bloque en bruto: proceso, operaciones animadas, avisos y material de partida |
+| **Fabricación** | Cómo se hace cada pieza desde el bloque en bruto: proceso, operaciones animadas, avisos y material de partida |
 | **Armar** | Pasos de montaje con manos animadas, lista de materiales y guía de construcción para imprimir |
 | **Resistencia** | Tensiones y deformación de una pieza. Malla con Gmsh; resuelve Agent3D en memoria, o CalculiX si no es lineal |
 | **Revisar** | Riesgos para las personas, piezas que se cruzan, huecos y paredes finas |

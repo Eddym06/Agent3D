@@ -12,6 +12,7 @@ import { themedHex } from "./theme";
 
 export interface LiveJoint { id: string; name: string; value: number; unit: string; goal?: number; motor?: number; saturated?: boolean }
 export interface LiveState {
+  live: string; pulling: { part: string; actor: string; at_limit: boolean }[]; meters?: Record<string, number>; on?: string[];
   time_s: number; paused: boolean; broken?: string; joints: LiveJoint[];
   contacts: { a: string | null; b: string; names: [string, string]; peak_force_N: number }[];
   passed_through: { names: [string, string] }[];
@@ -20,8 +21,8 @@ export interface LiveState {
 export interface Frame { time: number; rate: number; force: number; who: 0 | 1 | 2; point: Vec3; goal: Vec3; full: boolean; poses: Float32Array }
 export const HEAD = 12;
 
-export const useLive = create<{ id: string | null; starting: boolean; parts: string[]; fixed: Set<string>; notes: string[]; state: LiveState | null; paused: boolean; rate: number; strength: number }>(() => ({
-  id: null, starting: false, parts: [], fixed: new Set(), notes: [], state: null, paused: false, rate: 1, strength: 150,
+export const useLive = create<{ id: string | null; /** Demo a la que pertenece, si la hay. */ scene: string | null; starting: boolean; parts: string[]; fixed: Set<string>; notes: string[]; state: LiveState | null; paused: boolean; rate: number; strength: number }>(() => ({
+  id: null, scene: null, starting: false, parts: [], fixed: new Set(), notes: [], state: null, paused: false, rate: 1, strength: 150,
 }));
 const set = useLive.setState, get = useLive.getState;
 
@@ -34,8 +35,10 @@ let socket: WebSocket | null = null;
 let last: Frame | null = null;
 let fresh = false;
 export const lastFrame = () => last;
+/** El último fotograma, solo si aún no se había recogido. */
+export function takeFrame(): Frame | null { const f = fresh ? last : null; fresh = false; return f; }
 
-function connect() {
+export function connect() {
   closeLive();
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/x/motion/live`);
   ws.binaryType = "arraybuffer";
@@ -44,7 +47,7 @@ function connect() {
     if (socket !== ws) return;
     if (m.data instanceof ArrayBuffer) { last = decodeFrame(m.data); fresh = true; return; }
     const msg = JSON.parse(m.data as string);
-    if (msg.type === "start") set({ id: msg.live, parts: msg.parts, fixed: new Set(msg.fixed), notes: msg.notes, state: null, paused: false });
+    if (msg.type === "start") set({ id: msg.live, scene: msg.scene ?? null, parts: msg.parts, fixed: new Set(msg.fixed), notes: msg.notes, state: null, paused: false });
     else if (msg.type === "state") set({ state: msg, paused: msg.paused, rate: last?.rate ?? 1 });
     else if (msg.type === "end") finish(msg.reason);
   };
@@ -66,7 +69,7 @@ export function closeLive() {
   last = null;
   fresh = false;
   if (!get().id) return;
-  set({ id: null, state: null, parts: [], paused: false });
+  set({ id: null, scene: null, state: null, parts: [], paused: false });
   getScene()?.clearTransientPoses();
 }
 
