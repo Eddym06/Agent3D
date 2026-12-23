@@ -8,6 +8,7 @@ import { reducedMotion } from "../../core/motion";
 import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { stopLive, useMotion } from "../motion/state";
+import { shareCamera } from "../viewer/state";
 import { type Action, type Basis, decodeScene, type Label, type Prop, type RawAction, type Scene, type SceneData, type Shot } from "./frames";
 
 export interface Row {
@@ -87,7 +88,7 @@ export function closeScene(tell = true) {
   if (!get().open) return;
   set({ open: null, playing: false, time: 0, picked: null });
   poke();
-  if (before && benchOpen()) void getScene()?.flyTo(before);
+  if (before && benchOpen()) { void getScene()?.flyTo(before); shareCamera(before); }
   before = null;
   if (tell) void command("scenes.play", { action: "close" }, { quiet: true });
 }

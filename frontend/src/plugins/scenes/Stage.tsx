@@ -11,6 +11,7 @@ import { solve } from "../hands/solve";
 import { useMeasure } from "../measure/state";
 import { themed, useSettledTheme } from "../motion/theme";
 import type { Stand } from "../viewer/stage";
+import { shareCamera } from "../viewer/state";
 import { Badge } from "./Badge";
 import { cameraAt, handPhase, moving, poseAt, type Scene } from "./frames";
 import { type Built, buildPlace, buildProp } from "./objects";
@@ -86,10 +87,15 @@ function mount(scene: SceneApi, s: Scene, doc: Doc): () => void {
     }
     scene.invalidate();
   };
+  // En pausa se cuenta a los demás desde dónde se mira: la IA lo recibe al capturar y las notas guardan la vista buena.
+  let timer = 0;
+  const tell = () => { clearTimeout(timer); timer = window.setTimeout(() => { const s = useScenes.getState(); if (!s.playing && s.follow) shareCamera(scene.camera()); }, 180); };
   draw();
+  tell();
   const off = scene.addLayer("scenes", root);
-  const unsubscribe = useScenes.subscribe((a, b) => { if (a.time !== b.time || (a.follow && !b.follow)) draw(); });
+  const unsubscribe = useScenes.subscribe((a, b) => { if (a.time !== b.time || (a.follow && !b.follow)) draw(); tell(); });
   return () => {
+    clearTimeout(timer);
     unsubscribe();
     off();
     place?.dispose();

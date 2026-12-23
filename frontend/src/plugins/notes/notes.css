@@ -23,7 +23,7 @@
 .notes-card header { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px -4px 0; }
 .notes-card h2 { font-size: 15px; }
 .notes-card .muted { font-size: 12px; text-wrap: pretty; }
-.notes-card textarea { resize: none; }
+.notes-card textarea.ui-input { resize: none; }
 .notes-tools { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
 .notes-tools:empty { display: none; }
 
