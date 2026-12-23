@@ -1,16 +1,24 @@
 /** Escena three.js. Implementa SceneApi; React solo la monta y le pasa el estado. */
 import {
-  ACESFilmicToneMapping, Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Matrix4, Mesh,
-  MeshStandardMaterial, type Object3D, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, SRGBColorSpace,
+  Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
+  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { Camera, Part, Pose, Selection } from "../../core/contract.gen";
-import { DUR, easeInOutCubic, motionScale } from "../../core/motion";
+import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
+import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
 import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { Doc } from "../../core/store";
+import { blendCamera, CameraRig, fitDistance, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
+import { buildReflections, environment } from "./environments";
+import { explodeOffsets, type Offset, stagger } from "./explode";
+import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
 import { decodeMesh, faceAt, type PartMesh } from "./mesh";
+import { Outline, type OutlineItem } from "./outline";
+import { firstHit, warm } from "./pick";
+import { sharedUniforms, SurfaceMaterial } from "./surface";
 
-interface Node { group: Group; surface: Mesh; edges: LineSegments; material: MeshStandardMaterial; geometry: string; overlay: boolean }
+type Veil = "hidden" | "ghost";
+interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
+export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" | "grid" | "explode" | "section">;
 
 const css = (name: string) => {
   const el = document.createElement("i");
@@ -26,49 +34,91 @@ const css = (name: string) => {
 
 export class Stage implements SceneApi {
   readonly three: SceneApi["three"];
+  /** Tras cada fotograma en que la cámara pudo moverse. Lo usan el cubo de orientación y la escala. */
+  onView?: (camera: ViewCamera, gridStep: number) => void;
+  /** El usuario movió la cámara. */
+  onCamera?: (c: Camera) => void;
+
   private scene = new Scene();
-  private cam = new PerspectiveCamera(35, 1, 1, 20000);
   private renderer: WebGLRenderer;
-  private controls: OrbitControls;
+  private rig: CameraRig;
   private root = new Group();
   private layers = new Group();
+  private backdrop = new Backdrop();
+  private plane = new WorkPlane();
+  private contact = new ContactShadow();
+  private outline = new Outline();
+  private key = new DirectionalLight();
+  private rim = new DirectionalLight();
+  private uniforms = sharedUniforms();
+  private lines = new LineBasicMaterial({ transparent: true });
+  private linesSelected = new LineBasicMaterial({ transparent: true, opacity: 0.9 });
+  private faceFill = new MeshBasicMaterial({ transparent: true, opacity: 0.62, side: DoubleSide, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  private faceMeshes = new Group();
+  private frame = new LineLoop(new BufferGeometry(), new LineBasicMaterial({ transparent: true, opacity: 0.7, depthTest: false }));
+  private cut = new Plane();
+
   private nodes = new Map<string, Node>();
   private meshes = new Map<string, Promise<PartMesh>>();
   private ready = new Map<string, PartMesh>();
+  private faceCache = new Map<string, BufferGeometry>();
+  private reflections = new Map<string, ReturnType<typeof buildReflections>>();
   private transient = new Map<string, Pose>();
-  private veil = new Map<string, "hidden" | "ghost">();
+  private veil = new Map<string, Veil>();
+  private offsets = new Map<string, Offset>();
+  private exploded = 0;
+  private box = new Box3();
+  private sphere = new Sphere(new Vector3(), 100);
+  private stale = { bounds: true, shadows: true, outline: true };
+
   private frames = new Set<(dt: number, now: number) => void>();
-  private grid?: GridHelper;
-  private lineMaterial = new LineBasicMaterial();
-  private accent = new Color();
+  private tweens = new Map<string, () => void>();
   private raf = 0;
   private last = 0;
+  private slow = 0;
+  private scale = 1;
+  private interacting = false;
+  private accent = new Color();
+  private dark = false;
   private doc: Doc | null = null;
+  private opened: string | null = null;
+  private revealed = true;
   private selection: Selection = { parts: [], faces: [] };
+  private hovered: { part: string; face: string | null } | null = null;
+  private look: Look = { environment: "studio", finish: "color", edges: true, shadows: true, grid: true, explode: 0, section: { enabled: false, normal: [1, 0, 0], offset: 0, cap: true } };
+  private styled = "";
   private resize: ResizeObserver;
-  private fitted: string | null = null;
-  onCamera?: (c: Camera) => void;
+  private stopWarm = () => {};
+  private disposed = false;
 
   constructor(private host: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.localClippingEnabled = true;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     const canvas = this.renderer.domElement;
     canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
     host.append(canvas);
-    this.cam.up.set(0, 0, 1);
-    this.cam.position.set(260, -320, 220);
-    const key = new DirectionalLight(0xffffff, 2.6);
-    key.position.set(300, -400, 700);
-    const rim = new DirectionalLight(0xdfe9ff, 1.1);
-    rim.position.set(-500, 300, 200);
-    this.scene.add(new HemisphereLight(0xffffff, 0x9aa3ab, 1.6), key, rim, this.root, this.layers);
-    this.controls = new OrbitControls(this.cam, canvas);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.12;
-    this.controls.addEventListener("change", () => this.invalidate());
-    this.controls.addEventListener("end", () => this.onCamera?.(this.camera()));
-    this.three = { scene: this.scene, camera: this.cam, renderer: this.renderer, canvas };
+    this.rig = new CameraRig(canvas, this.sphere);
+    this.rig.controls.addEventListener("change", () => this.invalidate());
+    this.rig.controls.addEventListener("start", () => { this.cancel("camera"); this.interacting = true; });
+    this.rig.controls.addEventListener("end", () => {
+      this.interacting = false;
+      this.scale = 1;
+      this.applySize();
+      this.onCamera?.(this.camera());
+    });
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.radius = 5;
+    this.key.shadow.autoUpdate = true;
+    this.frame.visible = false;
+    this.frame.renderOrder = 5;
+    this.scene.add(this.backdrop.mesh, this.plane.mesh, this.contact.mesh, this.key, this.key.target, this.rim, this.rim.target, this.root, this.faceMeshes, this.frame, this.layers);
+    const rig = this.rig;
+    this.three = { scene: this.scene, get camera() { return rig.active; }, renderer: this.renderer, canvas };
     this.resize = new ResizeObserver(() => this.onResize());
     this.resize.observe(host);
     this.refreshTheme();
@@ -76,46 +126,182 @@ export class Stage implements SceneApi {
   }
 
   dispose() {
+    this.disposed = true;
     cancelAnimationFrame(this.raf);
+    this.stopWarm();
     this.resize.disconnect();
-    this.controls.dispose();
+    this.rig.dispose();
     for (const m of this.ready.values()) { m.surface.dispose(); m.edges.dispose(); }
     for (const n of this.nodes.values()) n.material.dispose();
+    for (const g of this.faceCache.values()) g.dispose();
+    for (const r of this.reflections.values()) r.dispose();
+    for (const x of [this.backdrop, this.plane, this.contact, this.outline, this.lines, this.linesSelected, this.faceFill]) x.dispose();
+    this.key.shadow.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
 
+  // --- Apariencia -------------------------------------------------------------------------
+
   refreshTheme() {
     this.accent = css("--accent");
-    this.lineMaterial.color = css("--text");
-    this.lineMaterial.transparent = true;
-    this.lineMaterial.opacity = 0.55;
-    if (this.grid) { this.scene.remove(this.grid); this.grid.dispose(); }
-    this.grid = new GridHelper(1000, 100, css("--border-strong"), css("--border"));
-    this.grid.rotation.x = Math.PI / 2;
-    this.grid.position.z = -0.05;
-    this.scene.add(this.grid);
+    const bg = css("--bg");
+    this.dark = bg.r + bg.g + bg.b < 0.6;
+    this.linesSelected.color.copy(this.accent);
+    this.faceFill.color.copy(this.accent);
+    (this.frame.material as LineBasicMaterial).color.copy(this.accent);
+    this.outline.setColor(this.accent, 2.6 * this.renderer.getPixelRatio());
+    this.style();
     this.paint();
   }
 
-  /** Aplica el documento. Las piezas nuevas aparecen cuando llega su malla. */
-  update(doc: Doc, selection: Selection) {
+  /** Aplica la parte visual de la sesión. `live` indica que alguien arrastra un control: sin animaciones. */
+  setLook(next: Look, live = false) {
+    const old = this.look;
+    this.look = next;
+    if (next.environment !== old.environment) this.style();
+    if (next.finish !== old.finish) this.reveal();
+    if (next.explode !== old.explode) this.explodeTo(next.explode, live);
+    if (next.section !== old.section) this.setSection();
+    if (next.shadows !== old.shadows) this.stale.shadows = true;
+    this.plane.uniforms.lines!.value = next.grid ? 1 : 0;
+    this.plane.mesh.visible = next.grid || (environment(next.environment)[this.dark ? "dark" : "light"].tableAlpha ?? 0) > 0;
+    if (next.edges !== old.edges) this.paint();
+    this.invalidate();
+  }
+
+  private style() {
+    const id = `${this.look.environment}/${this.dark}`;
+    if (id === this.styled) return;
+    if (this.styled) this.crossfade();
+    this.styled = id;
+    const env = environment(this.look.environment);
+    const b = this.dark ? env.dark : env.light;
+    this.backdrop.set(b.top, b.middle, b.bottom);
+    this.plane.set(b.ink, b.grid, b.table, b.tableAlpha, env.speckle);
+    this.plane.mesh.visible = this.look.grid || (b.tableAlpha ?? 0) > 0;
+    this.lines.color.set(b.edge);
+    this.lines.opacity = b.edgeAlpha;
+    this.contact.mesh.material.uniforms.strength!.value = b.shadow;
+    let r = this.reflections.get(this.look.environment);
+    if (!r) this.reflections.set(this.look.environment, (r = buildReflections(this.renderer, env)));
+    this.scene.environment = r.texture;
+    this.scene.environmentIntensity = env.reflections * (this.dark ? 0.82 : 1);
+    this.renderer.toneMappingExposure = env.exposure;
+    this.key.color.set(env.key.color); this.key.intensity = env.key.power;
+    this.rim.color.set(env.rim.color); this.rim.intensity = env.rim.power;
+    this.stale.shadows = true;
+    this.invalidate();
+  }
+
+  /** Funde el fotograma anterior sobre el nuevo al cambiar de entorno o de tema. */
+  private crossfade() {
+    const { width, height } = this.renderer.domElement;
+    if (!motionScale() || !width || document.hidden) return;
+    const copy = document.createElement("canvas");
+    copy.width = width; copy.height = height;
+    this.draw(this.rig.active);
+    copy.getContext("2d")!.drawImage(this.renderer.domElement, 0, 0);
+    copy.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+    this.host.append(copy);
+    copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease-in-out" }).finished.finally(() => copy.remove());
+  }
+
+  /** Barrido de abajo arriba: hacia color, sube; hacia sólido, baja. */
+  private reveal() {
+    if (!this.revealed) return;
+    const { min, max } = this.bounds();
+    const height = Math.max(max.z - min.z, 1e-3), band = height * 0.07;
+    this.uniforms.uBand.value = band;
+    const low = min.z - band * 1.5, high = max.z + band * 1.5;
+    const toColor = this.look.finish === "color";
+    const from = Math.min(Math.max(this.uniforms.uSweep.value, low), high), to = toColor ? high : low;
+    void this.tween("reveal", DUR.reveal * Math.abs(to - from) / (high - low), (k) => {
+      this.uniforms.uSweep.value = k >= 1 ? (toColor ? 1e9 : -1e9) : from + (to - from) * easeInOutCubic(k);
+    });
+  }
+
+  private setSection() {
+    const s = this.look.section;
+    // three descarta donde n·p + d < 0; la sección oculta el lado hacia el que apunta su normal.
+    this.cut.normal.set(...s.normal).negate();
+    this.cut.constant = s.offset;
+    const plane = s.enabled ? this.cut : null;
+    for (const n of this.nodes.values()) this.clip(n);
+    for (const m of [this.lines, this.linesSelected, this.faceFill]) m.clippingPlanes = plane ? [plane] : null;
+    this.outline.setSection(plane);
+    this.stale.shadows = this.stale.outline = true;
+    this.placeFrame();
+  }
+
+  private clip(n: Node) {
+    const s = this.look.section;
+    const plane = s.enabled ? this.cut : null;
+    n.material.setSection(plane, s.cap && this.veil.get(n.group.name) !== "ghost");
+    if (n.overlay) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
+  }
+
+  /** Marco del plano de corte, para entender por dónde pasa. */
+  private placeFrame() {
+    const s = this.look.section;
+    this.frame.visible = s.enabled && this.nodes.size > 0;
+    if (!this.frame.visible) return;
+    const box = this.bounds(), n = new Vector3(...s.normal);
+    const u = new Vector3(...(Math.abs(n.z) < 0.9 ? [0, 0, 1] : [1, 0, 0])).cross(n).normalize(), v = n.clone().cross(u);
+    const c = box.getCenter(new Vector3()), h = box.getSize(new Vector3()).multiplyScalar(0.54);
+    const reach = (d: Vector3) => Math.abs(d.x) * h.x + Math.abs(d.y) * h.y + Math.abs(d.z) * h.z;
+    c.addScaledVector(n, s.offset - c.dot(n));
+    const a = reach(u), b = reach(v);
+    this.frame.geometry.dispose();
+    this.frame.geometry = new BufferGeometry().setFromPoints([[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, y]) => c.clone().addScaledVector(u, x!).addScaledVector(v, y!)));
+  }
+
+  // --- Documento --------------------------------------------------------------------------
+
+  /** Aplica el documento. `start` es la cámara guardada; sin ella se encuadra. */
+  update(doc: Doc, selection: Selection, start?: Camera | null) {
+    const old = this.doc;
     this.doc = doc;
     this.selection = selection;
+    const opening = this.opened !== doc.id && Object.keys(doc.parts).length > 0;
+    if (opening) this.uniforms.uSweep.value = -1e9;
+    if (doc.parts !== old?.parts || doc.joints !== old?.joints || doc.steps !== old?.steps || doc.geometries !== old?.geometries) this.offsets = explodeOffsets(doc);
     for (const [id, node] of this.nodes) {
-      if (doc.parts[id]?.geometry !== node.geometry) { this.root.remove(node.group); node.material.dispose(); this.nodes.delete(id); }
+      if (doc.parts[id]?.geometry !== node.geometry) { this.root.remove(node.group); node.material.dispose(); this.nodes.delete(id); this.touch(); }
     }
     for (const part of Object.values(doc.parts)) if (!this.nodes.has(part.id)) void this.load(part);
     this.paint();
-    void this.autoFit();
+    if (opening) void this.open(doc, start ?? null);
   }
 
-  private async autoFit() {
-    const doc = this.doc!;
-    if (this.fitted === doc.id || !Object.keys(doc.parts).length) return;
-    this.fitted = doc.id;
+  private async open(doc: Doc, start: Camera | null) {
+    this.opened = doc.id;
+    this.revealed = false;
+    for (const [id, mesh] of this.ready) {
+      if (doc.geometries[id]) continue;
+      mesh.surface.dispose(); mesh.edges.dispose();
+      this.ready.delete(id); this.meshes.delete(id);
+      for (const key of this.faceCache.keys()) if (key.startsWith(`${id}/`)) this.faceCache.delete(key);
+    }
+    this.cancel("explode");
+    this.exploded = this.look.explode;
+    // Las cajas vienen en el documento: se puede encuadrar antes de recibir las mallas.
+    const final = start ?? this.framing(undefined, "iso");
+    if (final) {
+      this.rig.set(final);
+      if (!start) this.onCamera?.(final);
+    }
     await Promise.allSettled(Object.values(doc.parts).map((p) => this.meshes.get(p.geometry)));
-    if (this.doc?.id === doc.id) await this.fit(undefined, 0);
+    if (this.doc?.id !== doc.id || this.disposed) return;
+    this.revealed = true;
+    this.stopWarm();
+    this.stopWarm = warm([...this.ready.values()].map((m) => m.surface));
+    this.reveal();
+    if (!start && final && motionScale() && !document.hidden) {
+      // Un acercamiento corto acompaña al barrido: la pieza «llega» a la mesa.
+      const away = new Vector3(...final.position).sub(new Vector3(...final.target)).multiplyScalar(1.14).add(new Vector3(...final.target)).toArray();
+      void this.tween("camera", 1100, (k) => this.rig.set(blendCamera({ ...final, position: away }, final, easeOutExpo(k))));
+    }
   }
 
   private fetchMesh(id: string): Promise<PartMesh> {
@@ -124,6 +310,8 @@ export class Stage implements SceneApi {
       p = fetch(`/api/geometry/${id}/mesh`).then(async (r) => {
         if (!r.ok) throw new Error(`malla ${id}: ${r.status}`);
         const mesh = decodeMesh(await r.arrayBuffer());
+        mesh.surface.computeBoundingBox();
+        mesh.surface.computeBoundingSphere();
         this.ready.set(id, mesh);
         return mesh;
       });
@@ -141,71 +329,281 @@ export class Stage implements SceneApi {
       console.error(e);
       return;
     }
-    if (this.doc?.parts[part.id]?.geometry !== part.geometry || this.nodes.has(part.id)) return;
-    const material = new MeshStandardMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    if (this.disposed || this.doc?.parts[part.id]?.geometry !== part.geometry || this.nodes.has(part.id)) return;
+    const open = (this.doc.geometries[part.geometry]?.solids ?? 1) === 0;
+    const material = new SurfaceMaterial(this.uniforms, open);
     const surface = new Mesh(mesh.surface, material);
-    const edges = new LineSegments(mesh.edges, this.lineMaterial);
+    surface.castShadow = surface.receiveShadow = true;
+    surface.layers.enable(CASTER_LAYER);
+    const edges = new LineSegments(mesh.edges, this.lines);
     const group = new Group();
     group.name = part.id;
-    surface.userData.part = part.id;
+    surface.userData = { part: part.id, open };
     group.add(surface, edges);
     this.root.add(group);
-    this.nodes.set(part.id, { group, surface, edges, material, geometry: part.geometry, overlay: false });
-    this.paint();
-  }
-
-  private paint() {
-    const doc = this.doc;
-    if (!doc) return;
-    const selected = new Set(this.selection.parts);
-    for (const [id, node] of this.nodes) {
-      const part = doc.parts[id];
-      if (!part) continue;
-      const mat = part.material ? doc.materials[part.material] : undefined;
-      const veil = this.veil.get(id);
-      node.group.visible = part.visible && veil !== "hidden";
-      node.material.transparent = veil === "ghost";
-      node.material.opacity = veil === "ghost" ? 0.12 : 1;
-      node.material.depthWrite = veil !== "ghost";
-      node.material.color.set(part.color ?? mat?.color ?? "#9aa3ab");
-      node.material.roughness = mat?.roughness ?? 0.5;
-      node.material.metalness = (mat?.metalness ?? 0) * 0.35;
-      node.material.emissive.copy(this.accent);
-      node.material.emissiveIntensity = selected.has(id) ? 0.38 : 0;
-      this.place(id);
-    }
+    const node: Node = { group, surface, edges, material, geometry: part.geometry, overlay: false };
+    this.nodes.set(part.id, node);
+    this.clip(node);
+    this.paintPart(part.id, node);
+    this.touch();
+    this.stale.outline = true;
     this.invalidate();
   }
 
+  private touch() { this.stale.bounds = this.stale.shadows = true; }
+
+  private paint() {
+    for (const [id, node] of this.nodes) this.paintPart(id, node);
+    this.stale.outline = true;
+    this.invalidate();
+  }
+
+  private paintPart(id: string, node: Node) {
+    const part = this.doc?.parts[id];
+    if (!part) return;
+    const mat = part.material ? this.doc!.materials[part.material] : undefined;
+    const ghost = this.veil.get(id) === "ghost";
+    const visible = part.visible && this.veil.get(id) !== "hidden";
+    if (visible !== node.group.visible) this.touch();
+    node.group.visible = visible;
+    const m = node.material;
+    if (m.transparent !== ghost) { m.transparent = ghost; m.needsUpdate = true; this.clip(node); this.touch(); }
+    m.opacity = ghost ? 0.12 : 1;
+    m.depthWrite = !ghost;
+    node.surface.castShadow = !ghost;
+    if (ghost) node.surface.layers.disable(CASTER_LAYER); else node.surface.layers.enable(CASTER_LAYER);
+    m.color.set(part.color ?? mat?.color ?? "#9aa3ab");
+    m.roughness = mat?.roughness ?? 0.5;
+    m.metalness = (mat?.metalness ?? 0) * 0.8;
+    const selected = this.selection.parts.includes(id);
+    m.emissive.copy(this.accent);
+    m.emissiveIntensity = selected ? (this.dark ? 0.1 : 0.2) : 0;
+    node.edges.material = selected ? this.linesSelected : this.lines;
+    node.edges.visible = !ghost && !node.overlay && (this.look.edges || selected);
+    this.place(id);
+  }
+
+  setHover(target: { part: string; face: string | null } | null) {
+    if (this.hovered?.part === target?.part && this.hovered?.face === target?.face) return;
+    this.hovered = target;
+    this.stale.outline = true;
+    this.invalidate();
+  }
+
+  /** Subconjunto de triángulos de una cara; comparte los vértices con la pieza. */
+  private faceGeometry(node: Node, face: string): BufferGeometry | null {
+    const key = `${node.geometry}/${face}`;
+    let g = this.faceCache.get(key);
+    if (!g) {
+      const mesh = this.ready.get(node.geometry);
+      const range = mesh?.faces.find((f) => f[0] === face);
+      if (!mesh || !range?.[2]) return null;
+      g = new BufferGeometry();
+      g.setAttribute("position", mesh.surface.getAttribute("position"));
+      g.setIndex(new BufferAttribute((mesh.surface.index!.array as Uint32Array).slice(range[1], range[1] + range[2]), 1));
+      this.faceCache.set(key, g);
+    }
+    return g;
+  }
+
+  private refreshOutline() {
+    const items: OutlineItem[] = [];
+    this.faceMeshes.clear();
+    const part = (id: string, hover: boolean) => {
+      const n = this.nodes.get(id);
+      if (n?.group.visible) items.push({ geometry: n.surface.geometry, matrix: n.surface.matrixWorld, hover });
+    };
+    const face = (id: string, f: string, hover: boolean) => {
+      const n = this.nodes.get(id);
+      const geometry = n?.group.visible && !n.overlay ? this.faceGeometry(n, f) : null;
+      if (!n || !geometry) return;
+      items.push({ geometry, matrix: n.surface.matrixWorld, hover });
+      if (hover) return;
+      const fill = new Mesh(geometry, this.faceFill);
+      fill.matrixAutoUpdate = fill.matrixWorldAutoUpdate = false;
+      fill.matrixWorld = n.surface.matrixWorld;
+      fill.frustumCulled = false;
+      this.faceMeshes.add(fill);
+    };
+    for (const id of this.selection.parts) part(id, false);
+    for (const f of this.selection.faces) face(f.part, f.face, false);
+    const h = this.hovered;
+    if (h?.face) face(h.part, h.face, true);
+    else if (h && !this.selection.parts.includes(h.part)) part(h.part, true);
+    this.outline.setItems(items);
+    this.stale.outline = false;
+  }
+
+  // --- Posición ---------------------------------------------------------------------------
+
   private place(id: string) {
     const node = this.nodes.get(id);
-    const pose = this.transient.get(id) ?? this.doc?.parts[id]?.pose;
+    const live = this.transient.get(id);
+    const pose = live ?? this.doc?.parts[id]?.pose;
     if (!node || !pose) return;
-    node.group.position.fromArray(pose.position ?? [0, 0, 0]);
-    node.group.quaternion.fromArray(pose.quat ?? [0, 0, 0, 1]);
+    const before = node.group.position.clone(), turned = node.group.quaternion.clone();
+    node.group.position.fromArray(pose.position);
+    node.group.quaternion.fromArray(pose.quat);
+    // Una pose temporal ya es la definitiva: quien anima decide dónde está la pieza.
+    if (!live && this.exploded > 0) this.shift(node.group.position, id, this.exploded);
+    if (!before.equals(node.group.position) || !turned.equals(node.group.quaternion)) this.touch();
+  }
+
+  private shift(out: Vector3, id: string, value: number) {
+    const o = this.offsets.get(id);
+    if (!o) return;
+    const k = stagger(value, o.turn);
+    out.x += o.offset[0] * k; out.y += o.offset[1] * k; out.z += o.offset[2] * k;
+  }
+
+  private explodeTo(value: number, live: boolean) {
+    const from = this.exploded;
+    const apply = (v: number) => {
+      this.exploded = v;
+      for (const id of this.nodes.keys()) this.place(id);
+      this.placeFrame();
+    };
+    void this.tween("explode", live ? 0 : DUR.explode * Math.max(Math.abs(value - from), 0.35), (k) => apply(from + (value - from) * easeInOutCubic(k)));
   }
 
   private onResize() {
     const { clientWidth: w, clientHeight: h } = this.host;
     if (!w || !h) return;
+    this.applySize();
+    this.rig.resize(w / h);
+    this.render();
+  }
+
+  private applySize() {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    const ratio = Math.min(devicePixelRatio, 2) * this.scale;
+    if (!w || !h) return;
+    const size = this.renderer.getSize(new Vector2());
+    if (size.x === w && size.y === h && this.renderer.getPixelRatio() === ratio) return;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
-    this.cam.aspect = w / h;
-    this.cam.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.cam);
+    this.outline.setColor(this.accent, 2.6 * ratio);
+    this.uniforms.uHatch.value = 9 * ratio;
+    this.invalidate();
+  }
+
+  // --- Dibujo -----------------------------------------------------------------------------
+
+  private bounds(): Box3 {
+    if (!this.stale.bounds) return this.box;
+    this.root.updateMatrixWorld(true);
+    this.box.makeEmpty();
+    const one = new Box3();
+    for (const n of this.nodes.values()) if (n.group.visible) this.box.union(one.copy(n.surface.geometry.boundingBox ?? new Box3()).applyMatrix4(n.surface.matrixWorld));
+    if (this.box.isEmpty()) this.box.set(new Vector3(-50, -50, 0), new Vector3(50, 50, 50));
+    this.box.getBoundingSphere(this.sphere);
+    this.rig.limits(this.sphere.radius * 2);
+    this.stale.bounds = false;
+    return this.box;
+  }
+
+  private refreshShadows() {
+    this.stale.shadows = false;
+    const on = this.look.shadows && this.nodes.size > 0;
+    this.contact.mesh.visible = on;
+    this.key.castShadow = on;
+    const env = environment(this.look.environment), { center, radius } = this.sphere;
+    for (const [light, from] of [[this.key, env.key.from], [this.rim, env.rim.from]] as const) {
+      light.position.copy(new Vector3(...from).normalize().multiplyScalar(radius * 2.5).add(center));
+      light.target.position.copy(center);
+      light.target.updateMatrixWorld();
+    }
+    if (!on) return;
+    const cam = this.key.shadow.camera;
+    cam.left = cam.bottom = -radius; cam.right = cam.top = radius;
+    cam.near = radius; cam.far = radius * 4;
+    cam.updateProjectionMatrix();
+    this.key.shadow.normalBias = radius * 0.0022;
+    this.key.shadow.bias = -0.0004;
+    this.contact.update(this.renderer, this.scene, this.bounds());
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  private draw(camera: ViewCamera, { layers = true, background = true } = {}) {
+    this.scene.updateMatrixWorld();
+    const box = this.bounds();
+    if (this.stale.outline) this.refreshOutline();
+    if (this.stale.shadows) this.refreshShadows();
+    this.plane.mesh.position.z = box.min.z >= -1e-6 && box.min.z < 1e-3 ? -this.sphere.radius * 0.0012 : 0;
+    const view = camera.matrixWorldInverse;
+    const n = new Vector3(...this.look.section.normal), p = n.clone().multiplyScalar(this.look.section.offset).applyMatrix4(view);
+    n.transformDirection(view);
+    this.uniforms.uCut.value.set(n.x, n.y, n.z, n.dot(p));
+    this.uniforms.uProjection.value.copy(camera.projectionMatrix);
+    const shown = this.layers.visible, frame = this.frame.visible;
+    this.layers.visible = shown && layers;
+    this.frame.visible = frame && layers;
+    const hidden = background ? [] : [this.backdrop.mesh, this.plane.mesh, this.contact.mesh].filter((m) => m.visible);
+    hidden.forEach((m) => { m.visible = false; });
+    this.renderer.render(this.scene, camera);
+    hidden.forEach((m) => { m.visible = true; });
+    this.layers.visible = shown;
+    this.frame.visible = frame;
+    if (layers && !this.outline.empty) this.outline.render(this.renderer, camera);
+  }
+
+  private render() {
+    if (this.disposed) return;
+    this.bounds();
+    this.rig.refresh();
+    const { clientWidth: w, clientHeight: h } = this.host;
+    this.backdrop.mesh.material.uniforms.aspect!.value = w / Math.max(h, 1);
+    const step = this.plane.follow(this.rig.controls.target, this.rig.distance);
+    this.rig.active.updateMatrixWorld();
+    this.draw(this.rig.active);
+    this.onView?.(this.rig.active, step);
   }
 
   private tick = (now: number) => {
     this.raf = 0;
-    const dt = Math.min((now - (this.last || now)) / 1000, 0.1);
+    const gap = now - (this.last || now);
+    const dt = Math.min(gap / 1000, 0.1);
     for (const fn of [...this.frames]) fn(dt, now);
-    this.controls.update();
-    this.renderer.render(this.scene, this.cam);
-    this.last = this.frames.size ? now : 0;
+    this.rig.controls.update();
+    this.adapt(gap);
+    this.render();
+    this.last = this.frames.size || this.interacting || this.raf ? now : 0;
     if (this.frames.size) this.invalidate();
   };
 
-  // --- SceneApi ---
-  invalidate = () => { if (!this.raf) this.raf = requestAnimationFrame(this.tick); };
+  /** Si el equipo no llega a 40 fps al orbitar, baja la resolución mientras dura el gesto. */
+  private adapt(gap: number) {
+    if (!this.interacting) { this.slow = 0; return; }
+    if (gap <= 0) return;
+    this.slow = gap > 25 ? this.slow + 1 : Math.max(this.slow - 1, 0);
+    if (this.slow > 10 && this.scale > 0.5) { this.scale *= 0.75; this.slow = 0; this.applySize(); }
+  }
+
+  /** Una animación por canal: la nueva sustituye a la anterior. */
+  private tween(channel: string, ms: number, fn: (k: number) => void): Promise<void> {
+    this.cancel(channel);
+    const total = document.hidden ? 0 : ms * motionScale();
+    if (total <= 0) { fn(1); this.invalidate(); return Promise.resolve(); }
+    return new Promise((resolve) => {
+      let elapsed = 0;
+      const off = this.onFrame((dt) => {
+        elapsed += dt * 1000;
+        const k = Math.min(elapsed / total, 1);
+        fn(k);
+        if (k >= 1) this.cancel(channel);
+      });
+      this.tweens.set(channel, () => { off(); resolve(); });
+    });
+  }
+
+  private cancel(channel: string) {
+    const stop = this.tweens.get(channel);
+    this.tweens.delete(channel);
+    stop?.();
+  }
+
+  // --- SceneApi ---------------------------------------------------------------------------
+  invalidate = () => { if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.tick); };
   partIds = () => [...this.nodes.keys()];
   partObject = (id: string) => this.nodes.get(id)?.group;
 
@@ -222,9 +620,13 @@ export class Stage implements SceneApi {
     this.invalidate();
   }
 
-  setTransientVisibility(id: string, state: "hidden" | "ghost" | null) {
+  setTransientVisibility(id: string, state: Veil | null) {
+    if ((this.veil.get(id) ?? null) === state) return;
     if (state) this.veil.set(id, state); else this.veil.delete(id);
-    this.paint();
+    const node = this.nodes.get(id);
+    if (node) this.paintPart(id, node);
+    this.stale.outline = true;
+    this.invalidate();
   }
 
   clearTransientVisibility() {
@@ -235,11 +637,14 @@ export class Stage implements SceneApi {
   setPartOverlay(id: string, overlay: Parameters<SceneApi["setPartOverlay"]>[1]) {
     const node = this.nodes.get(id);
     if (!node) return;
-    const base = this.ready.get(node.geometry)!;
-    node.surface.geometry = overlay?.geometry ?? base.surface;
+    node.surface.geometry = overlay?.geometry ?? this.ready.get(node.geometry)!.surface;
+    if (!node.surface.geometry.boundingBox) node.surface.geometry.computeBoundingBox();
     node.surface.material = overlay?.material ?? node.material;
-    node.edges.visible = !overlay;
     node.overlay = overlay !== null;
+    this.clip(node);
+    this.paintPart(id, node);
+    this.touch();
+    this.stale.outline = true;
     this.invalidate();
   }
 
@@ -256,63 +661,81 @@ export class Stage implements SceneApi {
     return () => void this.frames.delete(fn);
   }
 
-  private bounds(ids?: string[]): Box3 {
-    this.root.updateMatrixWorld(true);
-    const box = new Box3();
-    for (const id of ids?.length ? ids : this.nodes.keys()) {
-      const n = this.nodes.get(id);
-      if (!n || !n.group.visible) continue;
-      n.surface.geometry.computeBoundingBox();
-      box.union(new Box3().copy(n.surface.geometry.boundingBox!).applyMatrix4(n.surface.matrixWorld));
+  /** Caja de unas piezas según el documento y la explosión, aunque su malla aún no haya llegado. */
+  private extent(ids: string[] | undefined, explode: number): Box3 {
+    const doc = this.doc, box = new Box3();
+    if (!doc) return box;
+    const one = new Box3(), at = new Vector3();
+    for (const id of ids?.length ? ids : Object.keys(doc.parts)) {
+      const part = doc.parts[id], g = part && doc.geometries[part.geometry];
+      if (!part || !g || (!ids?.length && (!part.visible || this.veil.get(id) === "hidden"))) continue;
+      const live = this.transient.get(id), pose = live ?? part.pose;
+      at.fromArray(pose.position);
+      if (!live) this.shift(at, id, explode);
+      box.union(one.set(new Vector3(...g.bbox_min), new Vector3(...g.bbox_max)).applyMatrix4(new Matrix4().compose(at, new Quaternion(...pose.quat), new Vector3(1, 1, 1))));
     }
     return box;
   }
 
+  /** Cámara que encuadra unas piezas desde la dirección actual o una vista con nombre. */
+  framing(ids?: string[], view?: ViewName): Camera | null {
+    const box = this.extent(ids, this.look.explode);
+    if (box.isEmpty()) return null;
+    const now = this.rig.get(), target = box.getCenter(new Vector3());
+    const radius = Math.max(box.getSize(new Vector3()).length() / 2, 0.05);
+    const dir = view ? new Vector3(...VIEWS[view]) : new Vector3(...now.position).sub(new Vector3(...now.target));
+    const { clientWidth: w, clientHeight: h } = this.host;
+    const distance = fitDistance(radius, now.fov, w && h ? w / h : 1.6, now.projection === "orthographic", ids?.length ? 1.45 : 1.02);
+    return { ...now, position: target.clone().addScaledVector(dir.normalize(), distance).toArray(), target: target.toArray() };
+  }
+
+  /** Tramo que ocupan las piezas visibles a lo largo de una dirección: recorrido útil del corte. */
+  span(normal: readonly [number, number, number]): [number, number] {
+    const box = this.extent(undefined, this.look.explode);
+    if (box.isEmpty()) return [0, 1];
+    const n = new Vector3(...normal), c = box.getCenter(new Vector3()).dot(n), h = box.getSize(new Vector3()).multiplyScalar(0.5);
+    const r = Math.abs(n.x) * h.x + Math.abs(n.y) * h.y + Math.abs(n.z) * h.z;
+    return [c - r, c + r];
+  }
+
   async fit(ids?: string[], ms: number = DUR.camera) {
-    const box = this.bounds(ids);
-    if (box.isEmpty()) return;
-    const center = box.getCenter(new Vector3());
-    const radius = Math.max(box.getSize(new Vector3()).length() / 2, 1);
-    const half = (this.cam.fov * Math.PI) / 360;
-    const distance = (radius * 1.08) / Math.sin(Math.min(half, Math.atan(Math.tan(half) * this.cam.aspect)));
-    const dir = this.cam.position.clone().sub(this.controls.target).normalize();
-    await this.flyTo({ position: center.clone().addScaledVector(dir, distance).toArray(), target: center.toArray() }, ms);
+    const c = this.framing(ids);
+    if (c) await this.moveTo(c, ms);
+  }
+
+  async view(name: ViewName) {
+    const c = this.framing(undefined, name);
+    if (c) await this.moveTo(c);
+  }
+
+  /** Movimiento pedido por el usuario: al llegar se comparte con la sesión. */
+  private async moveTo(c: Camera, ms: number = DUR.camera) {
+    this.onCamera?.(c);
+    await this.flyTo(c, ms);
+  }
+
+  setProjection(projection: Camera["projection"]) {
+    const c = { ...this.rig.get(), projection };
+    this.crossfade();
+    this.cancel("camera");
+    this.rig.set(c);
+    this.onCamera?.(c);
+    this.invalidate();
   }
 
   flyTo(camera: Partial<Camera>, ms: number = DUR.camera): Promise<void> {
-    const p0 = this.cam.position.clone(), t0 = this.controls.target.clone(), f0 = this.cam.fov;
-    const p1 = new Vector3(...(camera.position ?? p0.toArray())), t1 = new Vector3(...(camera.target ?? t0.toArray()));
-    const f1 = camera.fov ?? f0;
-    const total = ms * motionScale();
-    return new Promise((resolve) => {
-      let elapsed = 0;
-      const off = this.onFrame((dt) => {
-        elapsed += dt * 1000;
-        const k = total ? easeInOutCubic(Math.min(elapsed / total, 1)) : 1;
-        // Se interpola la distancia aparte para que la cámara gire alrededor de la pieza en vez de atravesarla.
-        const target = t0.clone().lerp(t1, k);
-        const a = p0.clone().sub(t0), b = p1.clone().sub(t1);
-        const length = a.length() + (b.length() - a.length()) * k;
-        const dir = a.normalize().lerp(b.normalize(), k);
-        this.cam.position.copy(target).addScaledVector(dir.lengthSq() < 1e-6 ? new Vector3(0, -1, 0) : dir.normalize(), length);
-        this.controls.target.copy(target);
-        this.cam.fov = f0 + (f1 - f0) * k;
-        this.cam.near = Math.max(length / 200, 0.1);
-        this.cam.far = length * 60;
-        this.cam.updateProjectionMatrix();
-        if (k >= 1) { off(); resolve(); }
-      });
-    });
+    const from = this.rig.get(), to = { ...from, ...camera };
+    // El cambio de proyección es instantáneo y ocurre al principio; el resto se interpola.
+    const start = { ...from, projection: to.projection };
+    return this.tween("camera", ms, (k) => this.rig.set(blendCamera(start, to, easeInOutCubic(k))));
   }
 
-  camera(): Camera {
-    return { position: this.cam.position.toArray(), target: this.controls.target.toArray(), up: [0, 0, 1], fov: this.cam.fov, projection: "perspective" };
-  }
+  camera = (): Camera => this.rig.get();
 
   project(point: Vec3) {
-    const v = new Vector3(...point).project(this.cam);
+    const v = new Vector3(...point).project(this.rig.active);
     const { clientWidth: w, clientHeight: h } = this.host;
-    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, visible: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 };
+    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, visible: Math.abs(v.z) < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 };
   }
 
   anchor(part: string, face?: string | null): Vec3 | null {
@@ -320,56 +743,53 @@ export class Stage implements SceneApi {
     if (!node) return null;
     node.group.updateMatrixWorld(true);
     const meta = this.doc?.geometries[node.geometry];
-    const center = face ? meta?.faces?.find((f) => f.id === face)?.center : undefined;
+    const center = face ? meta?.faces.find((f) => f.id === face)?.center : undefined;
     if (center) return new Vector3(...center).applyMatrix4(node.group.matrixWorld).toArray();
-    return this.bounds([part]).getCenter(new Vector3()).toArray();
+    return new Box3().copy(node.surface.geometry.boundingBox!).applyMatrix4(node.surface.matrixWorld).getCenter(new Vector3()).toArray();
   }
 
   pick(clientX: number, clientY: number): PickHit | null {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const ray = new Raycaster();
-    ray.setFromCamera(new Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), this.cam);
-    const hit = ray.intersectObjects([...this.nodes.values()].filter((n) => n.group.visible).map((n) => n.surface), false)[0];
-    if (!hit) return null;
-    const id = hit.object.userData.part as string;
-    const node = this.nodes.get(id)!;
-    const normal = hit.face!.normal.clone().transformDirection(hit.object.matrixWorld);
-    return { part: id, face: node.overlay ? null : faceAt(this.ready.get(node.geometry)!.faces, hit.faceIndex!), point: hit.point.toArray(), normal: normal.toArray() };
+    const x = ((clientX - r.left) / r.width) * 2 - 1, y = 1 - ((clientY - r.top) / r.height) * 2;
+    const cam = this.rig.active;
+    cam.updateMatrixWorld();
+    this.root.updateMatrixWorld();
+    const origin = new Vector3(x, y, -1).unproject(cam), far = new Vector3(x, y, 1).unproject(cam);
+    if (!this.rig.isOrthographic) origin.setFromMatrixPosition(cam.matrixWorld);
+    const meshes = [...this.nodes.values()].filter((n) => n.group.visible).map((n) => n.surface);
+    const found = firstHit(meshes, new Ray(origin, far.sub(origin).normalize()), this.look.section.enabled ? this.cut : null);
+    if (!found) return null;
+    const id = found.mesh.userData.part as string, node = this.nodes.get(id)!;
+    const normal = found.hit.face!.normal.clone().transformDirection(found.mesh.matrixWorld);
+    // El interior de un sólido cortado selecciona la pieza, pero no una cara.
+    const inside = this.look.section.enabled && normal.dot(far) > 0;
+    return { part: id, face: node.overlay || inside ? null : faceAt(this.ready.get(node.geometry)!.faces, found.hit.faceIndex!), point: found.hit.point.toArray(), normal: normal.toArray() };
   }
 
-  async capture({ width, height, camera, transparent, layers = true }: CaptureOptions): Promise<Blob> {
-    const cam = this.cam.clone();
-    if (camera) {
-      cam.position.set(...(camera.position ?? cam.position.toArray()));
-      cam.up.set(...(camera.up ?? [0, 0, 1]));
-      cam.fov = camera.fov ?? cam.fov;
-      cam.lookAt(new Vector3(...(camera.target ?? [0, 0, 0])));
-    }
-    cam.aspect = width / height;
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld(true);
-    const target = new WebGLRenderTarget(width, height, { samples: 4, colorSpace: SRGBColorSpace });
-    const background = this.scene.background;
-    const shown = this.layers.visible;
-    if (!transparent) this.scene.background = css("--bg");
-    this.layers.visible = layers && shown;
-    this.renderer.setRenderTarget(target);
-    this.renderer.render(this.scene, cam);
-    this.renderer.setRenderTarget(null);
-    this.scene.background = background;
-    this.layers.visible = shown;
-    const pixels = new Uint8Array(width * height * 4);
-    await this.renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels);
-    target.dispose();
+  /** Dibuja en el propio lienzo con el tamaño pedido y lo restaura antes de que el navegador lo muestre. */
+  async capture({ width, height, camera, transparent = false, layers = true }: CaptureOptions): Promise<Blob> {
+    this.bounds();
+    const cam = this.rig.detached(camera ?? this.rig.get(), width / height);
+    setDepth(cam, cam.position.distanceTo(new Vector3(...(camera ?? this.rig.get()).target)), this.sphere);
     const canvas = new OffscreenCanvas(width, height);
-    const ctx = canvas.getContext("2d")!;
-    const image = ctx.createImageData(width, height);
-    for (let y = 0; y < height; y++) image.data.set(pixels.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
-    ctx.putImageData(image, 0, 0);
-    this.invalidate();
+    const size = this.renderer.getSize(new Vector2()), ratio = this.renderer.getPixelRatio(), hatch = this.uniforms.uHatch.value;
+    const aspect = this.backdrop.mesh.material.uniforms.aspect!;
+    try {
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(width, height, false);
+      this.outline.setColor(this.accent, 2.6);
+      this.uniforms.uHatch.value = 9;
+      aspect.value = width / height;
+      this.plane.follow(new Vector3(...(camera ?? this.rig.get()).target), cam.position.distanceTo(new Vector3(...(camera ?? this.rig.get()).target)));
+      this.draw(cam, { layers, background: !transparent });
+      canvas.getContext("2d")!.drawImage(this.renderer.domElement, 0, 0);
+    } finally {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(size.x, size.y, false);
+      this.outline.setColor(this.accent, 2.6 * ratio);
+      this.uniforms.uHatch.value = hatch;
+      this.render();
+    }
     return canvas.convertToBlob({ type: "image/png" });
   }
 }
-
-export const poseMatrix = (p: Pose) =>
-  new Matrix4().compose(new Vector3(...(p.position ?? [0, 0, 0])), new Quaternion(...(p.quat ?? [0, 0, 0, 1])), new Vector3(1, 1, 1));

@@ -55,12 +55,28 @@ def install(rt: Runtime) -> None:
     rt.lifespans.append(lambda: server.session_manager.run())
 
 
+def local_definitions() -> list[dict[str, Any]]:
+    import importlib
+    import pkgutil
+
+    from ... import plugins
+    from .tools import definitions
+
+    for info in pkgutil.iter_modules(plugins.__path__):
+        importlib.import_module(f"{plugins.__name__}.{info.name}")
+    return definitions("mcp")
+
+
 def run_stdio(url: str) -> None:
     """Puente stdio: habla con el Agent3D abierto, para compartir pantalla y estado con el usuario."""
+    import logging
+
     import anyio
+    import anyio.to_thread
     import httpx
     from mcp.server.stdio import stdio_server
 
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     offline = {"ok": False, "images": [], "error": {
         "code": "offline", "message": f"Agent3D no responde en {url}.",
         "hint": "Pide al usuario que lo abra con: agent3d serve"}}
@@ -68,7 +84,11 @@ def run_stdio(url: str) -> None:
     async def main() -> None:
         async with httpx.AsyncClient(base_url=url, timeout=180) as http:
             async def lister() -> list[dict[str, Any]]:
-                return (await http.get("/api/x/agent/tools", params={"format": "mcp"})).raise_for_status().json()
+                try:
+                    return (await http.get("/api/x/agent/tools", params={"format": "mcp"})).raise_for_status().json()
+                except httpx.HTTPError:
+                    # Agent3D cerrado: las definiciones salen de la misma fuente y cada llamada dirá cómo abrirlo.
+                    return await anyio.to_thread.run_sync(local_definitions)
 
             async def caller(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 try:

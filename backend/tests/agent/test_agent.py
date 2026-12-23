@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import threading
 import time
 
@@ -14,6 +15,12 @@ from PIL import Image
 
 from agent3d.api.app import create_app
 from agent3d.plugins.agent.tools import agent_specs, call_tool, definitions
+
+
+def skip_without_gl(out):
+    """Los servidores de CI de Windows no tienen OpenGL. Fuera de ahí, no poder dibujar es un fallo."""
+    if os.environ.get("CI") and not out["ok"] and out["error"]["code"] == "render_failed":
+        pytest.skip("sin OpenGL en CI")
 
 
 def find(node, key):
@@ -46,6 +53,7 @@ def test_call_reports_errors_the_model_can_fix(prensa):
 
 def test_look_without_browser(prensa):
     out = call_tool(prensa, "agent_look", {"view": "iso", "width": 480, "height": 360, "highlight": ["p_moving"]})
+    skip_without_gl(out)
     assert out["ok"], out
     assert out["result"]["source"] == "server"
     im = np.asarray(Image.open(io.BytesIO(base64.b64decode(out["images"][0]["data"]))).convert("RGB")).astype(int)
@@ -125,10 +133,11 @@ def test_cursor_and_viewer_capture(prensa):
         assert c.get("/api/x/agent/captures/..%2f..%2fx.png").status_code in (400, 404)
 
 
-def test_mcp_over_http(prensa):
+def test_mcp_over_http(prensa, monkeypatch):
     import socket
 
     import uvicorn
+    monkeypatch.setattr("agent3d.plugins.agent.capture.render", lambda doc, store, cam, w, h, hl: np.zeros((h, w, 3), np.uint8))
     from mcp.client.session import ClientSession
     from mcp.client.streamable_http import streamable_http_client
 
