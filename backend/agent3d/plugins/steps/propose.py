@@ -1,0 +1,280 @@
+"""steps.propose: orden de armado por desmontaje inverso.
+
+Con todo montado se busca qué pieza puede salir en línea recta sin chocar; se quita y se repite. Al revés, eso es armar.
+Se prefiere sacar primero los tornillos, luego lo que menos piezas toca y, a igualdad, lo más pequeño.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from pydantic import Field
+
+from ...core.bus import Context, Params, command
+from ...core.errors import A3DError
+from ...core.models import Document, Pose, Step
+from ...core.project import new_id
+from ..motion.kinematics import pose_matrix
+from ..motion.shapes import solid
+from .bom import stem
+from .clash import Scene
+
+FASTENER = re.compile(r"\b(torn\w*|perno\w*|esp[aá]rrago\w*|tuerca\w*|screw\w*|bolt\w*|nut|nuts|prisionero\w*|M\d+([.,]\d+)?\s*[x×]\s*\d+)", re.IGNORECASE)
+SIDES = [(0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, -1)]
+MAX_PARTS = 400
+
+
+@dataclass
+class Exit:
+    direction: np.ndarray
+    distance: float
+    own_axis: bool  # sale a lo largo de un cilindro propio que encaja en otra pieza
+
+
+def is_fastener(name: str) -> bool:
+    return FASTENER.search(name) is not None
+
+
+def _axes(doc: Document, pid: str) -> list[np.ndarray]:
+    """Ejes de los cilindros de la pieza en el mundo, los de más área primero, sin repetir."""
+    part = doc.parts[pid]
+    r = pose_matrix(part.home)[:3, :3]
+    area: list[tuple[float, np.ndarray]] = []
+    for f in doc.geometries[part.geometry].faces:
+        if f.kind == "cylinder" and f.axis:
+            a = r @ np.array(f.axis)
+            for i, (n, b) in enumerate(area):
+                if abs(a @ b) > 0.9999:
+                    area[i] = n + f.area, b
+                    break
+            else:
+                area.append((f.area, a))
+    return [a for _, a in sorted(area, key=lambda x: -x[0])[:3]]
+
+
+class Planner:
+    def __init__(self, ctx: Context, tolerance: float, step_mm: float) -> None:
+        self.doc, self.store, self.check = ctx.doc, ctx.geometry, ctx.job.check
+        self.scene = Scene(ctx.doc, ctx.geometry, tolerance)
+        self.step_mm = step_mm
+        self.touch: dict[str, set[str]] = {p: set() for p in ctx.doc.parts}
+        ids = list(ctx.doc.parts)
+        for i, a in enumerate(ids):
+            self.check()
+            (lo, hi) = self.scene.home_box(a)
+            for b in ids[i + 1:]:
+                olo, ohi = self.scene.home_box(b)
+                if (lo - 0.2 <= ohi).all() and (olo - 0.2 <= hi).all():
+                    self.touch[a].add(b)
+                    self.touch[b].add(a)
+        self.known: dict[tuple[str, int], tuple[str, float] | None] = {}  # quién bloqueó cada salida la última vez
+
+    def directions(self, pid: str) -> list[tuple[np.ndarray, bool]]:
+        own = [s * a for a in _axes(self.doc, pid) for s in (1, -1)]
+        own.sort(key=lambda d: -d[2])
+        out = [(d, True) for d in own]
+        out += [(np.array(s, float), False) for s in SIDES if not any(np.dot(s, d) > 0.9999 for d, _ in out)]
+        return out
+
+    def exit(self, pid: str, others: list[str]) -> Exit | None:
+        best: tuple[tuple[Any, ...], Exit] | None = None
+        for i, (d, own) in enumerate(self.directions(pid)):
+            blocker = self.known.get((pid, i))
+            if blocker and blocker[0] in others:
+                continue  # Lo que la bloqueaba sigue puesto.
+            free = self._free(pid, d, others, i)
+            if free is None:
+                continue
+            down = d[2] < -0.5
+            # Abajo solo si no hay otra; el eje propio si encaja; después, lo más corto, mejor si sube.
+            fits = own and any(self.scene.rest(pid, o) > 0 or o in self.touch[pid] for o in others)
+            rank = (down, not (fits and is_fastener(self.doc.parts[pid].name)), free * (1.0 if d[2] > 0.5 else 1.4))
+            if best is None or rank < best[0]:
+                best = rank, Exit(d, free, own)
+        return best[1] if best else None
+
+    def _free(self, pid: str, d: np.ndarray, others: list[str], key: int) -> float | None:
+        """Distancia (mm) hasta quedar fuera de todo, o None si choca por el camino."""
+        g, r, p = self.scene.home(pid)
+        lo, hi = self.scene.home_box(pid)
+        reach = 0.0
+        near = []
+        for o in others:
+            olo, ohi = self.scene.home_box(o)
+            leave = math.inf  # recorrido a partir del cual las cajas ya no se tocan
+            for k in range(3):
+                if d[k] > 1e-9:
+                    leave = min(leave, (ohi[k] - lo[k]) / d[k])
+                elif d[k] < -1e-9:
+                    leave = min(leave, (hi[k] - olo[k]) / -d[k])
+            enter = -math.inf
+            for k in range(3):
+                if d[k] > 1e-9:
+                    enter = max(enter, (olo[k] - hi[k]) / d[k])
+                elif d[k] < -1e-9:
+                    enter = max(enter, (lo[k] - ohi[k]) / -d[k])
+                elif hi[k] < olo[k] or ohi[k] < lo[k]:
+                    enter = math.inf
+            if leave <= 0 or enter >= leave:
+                continue
+            near.append((o, max(enter, 0.0), leave))
+            reach = max(reach, leave)
+        for s in np.arange(self.step_mm, reach + self.step_mm, max(self.step_mm, reach / 400)):
+            self.check()
+            for o, enter, leave in near:
+                if enter - self.step_mm <= s <= leave + self.step_mm and self.scene.clash(pid, r, p + d * s, o):
+                    self.known[pid, key] = o, float(s)
+                    return None
+        return reach
+
+    def splits(self, pid: str, left: list[str], base: str) -> bool:
+        """¿Quitarla deja alguna pieza en el aire, sin camino de contactos hasta la base?"""
+        seen, queue = {base, pid}, [base]
+        while queue:
+            for x in self.touch[queue.pop()] & set(left) - seen:
+                seen.add(x)
+                queue.append(x)
+        return len(seen) < len(left)
+
+    def tighten(self, order: list[tuple[str, Exit | None]]) -> list[tuple[str, Exit | None]]:
+        """Adelanta cada tornillo hasta justo después de lo que sujeta, si no estorba a lo que viene detrás."""
+        fast = [x for x in order if x[1] and is_fastener(self.doc.parts[x[0]].name)]
+        out = [x for x in order if x not in fast]
+        for pid, way in fast:
+            at = max((i for i, (o, _) in enumerate(out) if o in self.touch[pid]), default=len(out) - 1) + 1
+            for i in range(at, len(out)):
+                other, leave = out[i]
+                if leave and self._free(other, leave.direction, [pid], -1) is None:
+                    at = i + 1
+            # Detrás de sus iguales ya puestos, para que formen un solo paso.
+            while at < len(out) and is_fastener(self.doc.parts[out[at][0]].name):
+                at += 1
+            out.insert(at, (pid, way))
+        return out
+
+    def base(self, ids: list[str]) -> str:
+        """La pieza sobre la que se arma todo: la fijada al suelo o, si no, la que más toca y más pesa."""
+        fixed = [j.child for j in self.doc.joints.values() if j.type == "fixed" and j.parent is None and j.child in ids]
+        volume = lambda p: solid(self.store, self.doc.parts[p].geometry).volume  # noqa: E731
+        return max(fixed or ids, key=lambda p: (len(self.touch[p]) >= max(len(self.touch[q]) for q in ids) * 0.6, volume(p)))
+
+
+class ProposeParams(Params):
+    parts: list[str] | None = Field(None, description="Limitar a estas piezas; si falta, todas las visibles")
+    tolerance_mm: float = Field(0.3, ge=0, le=5, description="Solape medio admitido como ajuste")
+    step_mm: float = Field(2.0, ge=0.2, le=20, description="Avance entre comprobaciones")
+    apply: bool = Field(True, description="Sustituye los pasos actuales (se puede deshacer); false = solo devuelve la propuesta")
+
+
+@command("steps.propose", "Proponer pasos", kind="control", job=True, targets=lambda p: p.parts or [], examples=[{}, {"apply": False}])
+def propose(ctx: Context, p: ProposeParams) -> dict[str, Any]:
+    """Genera el orden de armado y la entrada de cada pieza a partir de la geometría: desmonta el conjunto pieza a pieza buscando
+    salidas rectas sin choques, y lo invierte. Agrupa tornillos iguales que entran a la vez en la misma zona. Reconoce los
+    tornillos por su nombre. Límites: solo prueba salidas en línea recta (ejes del mundo y de sus cilindros) y no piensa en
+    estabilidad, piezas flexibles ni acceso de la herramienta; revisa los títulos y el orden. Las piezas que no encuentran salida
+    van en `stuck`, sin trayectoria."""
+    doc, job, project = ctx.doc, ctx.job, ctx.app.project
+    ids = list(dict.fromkeys(p.parts)) if p.parts else [x.id for x in doc.parts.values() if x.visible]
+    for pid in ids:
+        ctx.part(pid)
+    if not ids:
+        raise A3DError("no_parts", "No hay piezas que armar.", hint="Importa un STEP o muestra las piezas ocultas.")
+    if len(ids) > MAX_PARTS:
+        raise A3DError("too_many", f"Son {len(ids)} piezas y el máximo es {MAX_PARTS}.", hint="Propón los pasos por conjuntos con `parts`.")
+    job.progress(None, "Buscando qué toca a qué")
+    plan = Planner(ctx, p.tolerance_mm, p.step_mm)
+    base = plan.base(ids)
+    left, removed, stuck = list(ids), [], []
+    volume = {i: solid(ctx.geometry, doc.parts[i].geometry).volume for i in ids}
+    while len(left) > 1:
+        job.progress(1 - len(left) / len(ids), f"Quedan {len(left)} piezas por ordenar")
+        order = sorted((x for x in left if x != base),
+                       key=lambda x: (not is_fastener(doc.parts[x].name), plan.splits(x, left, base), len(plan.touch[x] & set(left)), volume[x]))
+        for pid in order:
+            out = plan.exit(pid, [o for o in left if o != pid])
+            if out:
+                removed.append((pid, out))
+                left.remove(pid)
+                break
+        else:
+            pid = order[0]
+            stuck.append(pid)
+            removed.append((pid, None))
+            left.remove(pid)
+    steps = _steps(ctx, plan.tighten([(left[0], None), *reversed(removed)]), base)
+    if p.apply:
+        def write(d: Document) -> None:
+            missing = [x for x in ids if x not in d.parts]
+            if ctx.app.project is not project or missing:
+                raise A3DError("project_changed", "El proyecto cambió mientras se calculaba.", hint="Vuelve a proponer los pasos.")
+            keep = [s for s in d.steps if not set(s.parts) & set(ids)] if p.parts else []
+            d.steps = keep + steps
+        ctx.commit(write)
+    by_id = [{"id": s.id, "title": s.title, "parts": s.parts, "action": s.action,
+              "from_mm": [round(v, 1) for v in s.path[0].position] if s.path else None} for s in steps]
+    out = {"applied": p.apply, "count": len(steps), "steps": by_id[:80], "stuck": [{"id": x, "name": doc.parts[x].name} for x in stuck],
+           "note": "Propuesta geométrica: revisa el orden y compruébala con steps.verify."}
+    return out
+
+
+def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> list[Step]:
+    doc = ctx.doc
+    groups: list[tuple[list[str], Exit | None]] = []
+    for pid, out in order:
+        last = groups[-1] if groups else None
+        if (last and out and last[1] and is_fastener(doc.parts[pid].name) and doc.parts[last[0][0]].geometry == doc.parts[pid].geometry
+                and last[1].direction @ out.direction > 0.999):
+            last[0].append(pid)
+            last[1].distance = max(last[1].distance, out.distance)
+        else:
+            groups.append(([pid], out))
+    steps, placed = [], []
+    for pids, out in groups:
+        part = doc.parts[pids[0]]
+        g = doc.geometries[part.geometry]
+        size = np.array(g.bbox_max) - np.array(g.bbox_min)
+        name = stem([doc.parts[p].name for p in pids])
+        small = float(size.max()) < 45
+        common = {"id": new_id("s"), "parts": pids}
+        if out is None:
+            text = "" if pids[0] == base or not placed else "No se encontró una entrada recta sin choques: ajusta su recorrido."
+            steps.append(Step(**common, title=f"Coloca «{name}»", description=text, gesture="pinch" if small else "grip",
+                              path=[] if placed else [Pose(position=(0, 0, 80)), Pose()], warnings=[text] if text else []))
+        else:
+            travel = max(out.distance + 12.0, 0.8 * float(np.abs(out.direction @ pose_matrix(part.home)[:3, :3]) @ size), 40.0)
+            path = [Pose(position=tuple(round(float(v), 3) + 0.0 for v in out.direction * travel)), Pose()]
+            if is_fastener(part.name):
+                r = pose_matrix(part.home)[:3, :3]
+                along = float(np.abs(out.direction @ r) @ size)
+                across = float(np.median(np.abs(r @ size))) / 1.6
+                steps.append(Step(**common, title=f"Atornilla «{name}»" if len(pids) == 1 else f"Atornilla {len(pids)} × «{name}»",
+                                  description="Apriétalos de forma alterna." if len(pids) > 1 else "", action="screw", path=path,
+                                  turns=float(min(10, max(3, round(along / max(0.16 * across, 0.5) / 2)))),
+                                  axis=tuple(float(v) for v in out.direction), gesture="twist", duration=2.4))
+            else:
+                insert = out.own_axis and _goes_in(doc, pids[0], out.direction, placed)
+                steps.append(Step(**common, title=f"{'Mete' if insert else 'Coloca'} «{name}»", action="insert" if insert else "place",
+                                  path=path, gesture="pinch" if small else "grip"))
+        placed += pids
+    return steps
+
+
+def _goes_in(doc: Document, pid: str, direction: np.ndarray, placed: list[str]) -> bool:
+    """¿Hay un eje que entra en un agujero? Dos agujeros alineados (para un tornillo) no cuentan."""
+
+    def lines(x: str) -> list[tuple[np.ndarray, float, bool]]:
+        part, out = doc.parts[x], []
+        m = pose_matrix(part.home)
+        for f in doc.geometries[part.geometry].faces:
+            if f.kind == "cylinder" and f.axis and f.axis_origin and f.radius and f.normal and abs(m[:3, :3] @ np.array(f.axis) @ direction) > 0.9999:
+                outward = float((np.array(f.center) - np.array(f.axis_origin)) @ np.array(f.normal)) > 0
+                out.append((m[:3, :3] @ np.array(f.axis_origin) + m[:3, 3], f.radius, outward))
+        return out
+
+    mine = lines(pid)
+    return any(shaft != other and abs(r - r2) < 0.1 * r + 0.3 and np.linalg.norm(np.cross(a - b, direction)) < 0.1
+               for a, r, shaft in mine for o in placed for b, r2, other in lines(o))
