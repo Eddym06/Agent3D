@@ -22,6 +22,8 @@ Agent3D: visor, ensamblador y simulador 3D que usan por igual una persona (inter
 
 En otra máquina: `git fetch`, y `git worktree add .worktrees/a agente-a` (igual con `b`).
 
+B terminó y paró. Según su informe: 173 de 174 pruebas de backend (la que falla se arregla con `agent3d skill` tras fusionar) y 58 de 58 de frontend. No probó el navegador tras su última fusión, ni Fusion y SolidWorks reales, ni conjuntos de más de 14 piezas. Para las manos dejó `frontend/src/plugins/steps/progress.ts` (`stepProgress`).
+
 ## Hecho y en `main`
 - Importar STEP + JSON, visor, árbol, propiedades, entornos, corte, explosión, cámaras.
 - Mover, girar, encajar, choques, bloquear, volver al montaje.
@@ -71,5 +73,7 @@ cd frontend; pnpm install; pnpm typecheck; pnpm test
 ## Fallos conocidos y sin probar
 - Rendimiento (200 piezas, 1,1 M de triángulos, Intel Arc integrada): media de 89 a 161 fps al orbitar, con fotogramas sueltos por debajo de 60 en lienzos grandes; una medida anterior dio 58–59 fps en los casos más exigentes. Sin medir en NVIDIA.
 - Sin probar: táctil, lector de pantalla, otros navegadores e interfaz en inglés en pantalla.
+- Prensa de ejemplo (`agente-b`): al cerrar unos 20 mm con la palanca a unos 46°, «Pomo izquierdo» choca con «Base». Es un defecto del diseño del ejemplo, no del detector.
+- La primera simulación de la prensa tarda 35–41 s; después usa caché.
 - Los errores del servidor salen solo en español.
 - Al principio se actualizaron paquetes globales de Python del usuario (pillow 11.3.0→13.0.0, platformdirs 4.9.2→4.16.0, webcolors 25.10.0→24.8.0), y pillow choca con su streamlit. Se le avisó y no respondió.

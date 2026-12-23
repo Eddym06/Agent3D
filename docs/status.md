@@ -6,7 +6,7 @@ Actualizado: 23-12-2026.
 |---|---|---|
 | 0 Base, contratos, diseño, shell | Orquestador | Hecha |
 | 1–3 Importar, visor, ensamblar | A | Hecha e integrada. Informe: `docs/reports/A-1.md` |
-| 5–6 Movimiento y pasos | B | Escritas en su rama; pendiente su entrega e integración |
+| 5–6 Movimiento y pasos | B | Terminadas en `agente-b`; falta revisar e integrar |
 | 4 Agente (MCP, API, cursor, capturas, notas) | Orquestador | Hecha |
 | 7 Manos | A | En marcha |
 | 8 Resistencia | B | Tras la 6 |
@@ -26,6 +26,8 @@ Detalle, contrato y criterio de terminado en `docs/scope-2.md`. Contratos amplia
 | Guías `skill/guides/` y su validación | Orquestador | — | Con cada integración |
 
 A y B lo reciben al empezar su siguiente entrega; no se les interrumpe.
+
+**Traspaso: lee `CONTINUAR.md`.** Versiones: backend hecho, falta la interfaz. Paneles y riesgos: sin empezar.
 
 ## Para retomar
 Worktrees en `.worktrees/a` (rama `agente-a`) y `.worktrees/b` (rama `agente-b`). Los informes están en `docs/reports/`.

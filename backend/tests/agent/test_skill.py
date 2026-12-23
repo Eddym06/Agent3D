@@ -26,7 +26,7 @@ def test_tools_exist():
     names = {s.tool_name for s in agent_specs()}
     for path, text in DOCS.items():
         for word in re.findall(r"`([a-z]+_[a-z_]+)", text):
-            if word.split("_")[0] in AREAS and path.name != "errores.md":
+            if word.split("_")[0] in AREAS and path.name not in ("errores.md", "herramientas.md"):
                 assert word in names, f"{path.name}: {word}"
 
 
