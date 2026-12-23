@@ -11,7 +11,7 @@ import pytest
 from build123d import Box, Cylinder, Pos
 
 from agent3d.core.geometry import GeometryStore
-from agent3d.plugins.print import explore, gcode, opc, orca, programs
+from agent3d.plugins.print import explore, gcode, motion, opc, orca, programs
 from agent3d.plugins.print.check import Solid, best_orientations, check, rotation
 
 ARGS = {"material": "pla", "nozzle": 0.4, "layer": 0.2, "limit": 45, "bed": (256, 256, 256)}
@@ -175,7 +175,7 @@ def test_real_orca(prensa, monkeypatch):
     job = prensa.bus.execute("print.slice", {"printer": "Bambu Lab A1 0.4 nozzle", "parts": ["p_moving"]}).job
     done = prensa.jobs.wait(job.id, 120)
     assert done.status == "done", done.error
-    assert done.result["plates"][0]["layers"] == 201 and done.result["time_s"] > 60 and done.result["filament_g"] > 1
+    assert done.result["plates"][0]["layers"] == 200 and done.result["time_s"] > 60 and done.result["filament_g"] > 1
 
 
 @pytest.mark.skipif(sys.platform != "win32" or orca.find(Path.home() / "Agent3D") is None, reason="OrcaSlicer no está instalado")
@@ -355,3 +355,95 @@ def test_open_asks_first_and_never_guesses(acme, run, monkeypatch, tmp_path):
 def test_old_bench_name_still_opens(prensa, run):
     run("view.set", mode="print")
     assert prensa.project.session.mode == "produce"
+
+
+# --- La impresora siguiendo el archivo --------------------------------------------------------------
+
+HEAD = """; printer_structure = i3
+; printable_area = 0x0,200x0,200x200,0x200
+; printable_height = 180
+; machine_max_speed_x = 100,50
+; machine_max_speed_y = 100,50
+; machine_max_speed_z = 10
+; machine_max_acceleration_x = 1000
+; machine_max_acceleration_y = 1000
+; machine_max_acceleration_z = 100
+; machine_max_jerk_x = 10
+; machine_max_jerk_y = 10
+; machine_max_jerk_z = 1
+; extruder_clearance_radius = 20
+; extruder_clearance_height_to_rod = 25
+; extruder_clearance_dist_to_rod = 30
+; nozzle_height = 4
+; filament_max_volumetric_speed = 10
+G90
+M83
+G1 X-40 Y-9 Z5 F6000
+G1 X-10 E9
+M204 S1000
+"""
+
+
+def tower(x: float, y: float, z0: float, z1: float, step: float = 0.2) -> str:
+    """Un cuadrado de 10 mm, relleno, capa a capa."""
+    out = []
+    for k in range(round((z1 - z0) / step)):
+        out.append(f";LAYER_CHANGE\n;HEIGHT:{step}\n;TYPE:Outer wall\nG1 X{x} Y{y} F6000\nG1 Z{z0 + step * (k + 1):.3f} F600")
+        out += [f"G1 X{x + (10 if i % 2 == 0 else 0)} Y{y + i * 0.4:.1f} E.3 F3000\nG1 Y{y + (i + 1) * 0.4:.1f} E.01" for i in range(25)]
+    return "\n".join(out) + "\n"
+
+
+def simulated(body: str):
+    m, moving, out = motion.follow(HEAD + body, lambda *_: None)
+    return m, moving, out, {w["code"]: w for w in out["warnings"]}
+
+
+def test_motion_timing_matches_hand_calculation():
+    """100 mm a 100 mm/s con 1000 mm/s² y salida a 5: acelera y frena 0,095 s y 4,9875 mm por lado."""
+    m, moving, out, _ = simulated(";LAYER_CHANGE\nG1 X50 Y50 Z0.2 F6000\nG4 P500\n;TYPE:Outer wall\nG1 X150 Y50 E1 F12000\n")
+    assert (m.structure, m.height, m.radius) == ("i3", 180, 20) and moving.layers[0][0] == 0.2
+    assert moving.end[-1] - moving.end[-2] == pytest.approx(2 * 0.095 + (100 - 2 * 4.9875) / 100, abs=1e-6), "el límite de la máquina manda sobre lo pedido"
+    middle = moving.at(float(moving.end[-2] + moving.end[-1]) / 2)
+    assert middle["position"][0] == pytest.approx(100, abs=0.1) and middle["doing"] == "outer_wall" and out["time_by"]["travel"] > 0
+    again = motion.Motion.decode(moving.encode())
+    assert np.allclose(again.end, moving.end) and np.allclose(again.points, moving.points) and again.layers == [tuple(x) for x in moving.layers]
+
+
+def test_arcs_do_not_brake_at_every_piece():
+    """Media vuelta de radio 20 a 50 mm/s: 62,8 mm sin pararse. Troceada en esquinas tardaría bastante más."""
+    _, moving, _, _ = simulated(";LAYER_CHANGE\nG1 X100 Y100 Z.2 F6000\nG4 P100\n;TYPE:Outer wall\nG3 X60 Y100 I-20 J0 E2 F3000\n")
+    arc = moving.end[-1] - moving.end[moving.kinds == motion.TRAVEL][-1]
+    assert arc == pytest.approx(np.pi * 20 / 50 + 2 * 45 / 1000 / 2 * 0.9, rel=0.01)
+
+
+def test_clean_print_has_no_warnings():
+    _, moving, out, codes_ = simulated(tower(50, 50, 0, 6))
+    assert codes_ == {} and out["layers"] == 30
+    assert [a[2] for a in moving.layers[:-1]] == [b[1] for b in moving.layers[1:]], "las capas cubren todo el tiempo sin huecos"
+
+
+def test_sees_each_failure():
+    assert simulated(tower(195, 50, 0, 1))[3]["out_of_bed"]["layer"] == 1
+    # Dos torres, una entera y luego la otra al lado: el cabezal da con la primera.
+    beside = simulated(tower(50, 50, 0, 10) + tower(70, 50, 0, 1))[3]
+    assert "head_hits" in beside and "nozzle_hits" not in beside and beside["head_hits"]["layer"] == 51
+    # A la misma altura en Y pero lejos en X, el cabezal libra; la barra no, si la torre es alta.
+    assert set(simulated(tower(10, 50, 0, 10) + tower(150, 50, 0, 1))[3]) == set()
+    assert set(simulated(tower(10, 50, 0, 40) + tower(150, 50, 0, 1))[3]) == {"rod_hits"}
+    assert "nozzle_hits" in simulated(tower(50, 50, 0, 3) + ";LAYER_CHANGE\nG1 Z1 F600\nG1 X40 Y55 F6000\n;TYPE:Outer wall\nG1 X70 Y55 E1\n")[3]
+    air = simulated(tower(50, 50, 0, 3) + tower(100, 100, 3, 4))[3]["in_air"]
+    assert air["layer"] == 16 and air["at"][0] >= 100
+    fast = simulated(";LAYER_CHANGE\n;TYPE:Outer wall\nG1 X50 Y50 Z.2 F6000\nG1 X150 E40 F6000\n")[3]
+    assert fast["flow"]["level"] == "medium"
+
+
+def test_simulate_and_machine(acme, run):
+    assert acme.jobs.wait(acme.bus.execute("print.simulate", {}).job.id, 30).error["code"] == "slice_missing"
+    out = _job(acme, "print.slice", printer="Acme One", parts=["p_rod"])
+    assert run("print.machine", slice=out["id"])["time_s"] == 0, "sirve sin haber simulado antes"
+    sim = _job(acme, "print.simulate", slice=out["id"])
+    assert sim["layers"] == 2 and "printer_structure" in sim["machine"]["assumed"] and "no asegura" in sim["note"]
+    now = run("print.machine", slice=out["id"], layer=2)
+    assert now["layer"] == 2 and 0 < now["time_s"] < sim["time_s"]
+    assert acme.bus.execute("print.machine", {"slice": out["id"], "layer": 9}).error["code"] == "layer_missing"
+    assert acme.jobs.wait(acme.bus.execute("print.simulate", {"slice": out["id"], "plate": 3}).job.id, 30).error["code"] == "plate_missing"

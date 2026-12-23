@@ -8,13 +8,15 @@
 3. `print_parts` dice qué va a la cama; `print_include` lo cambia. Lo comprado empieza fuera. Deja fuera también tornillos y piezas de metal.
 4. `print_explore`: lamina varias combinaciones de postura, soportes, capa, paredes y relleno, y devuelve las tres que más valen la pena. Pon en `goal` lo que le importa al usuario y sus topes en `max_hours` y `max_grams`. Si sabes hacia dónde se tira de la pieza dilo en `pull`; si tiene un estudio de resistencia, se usa solo. No pruebes ajustes uno a uno con `print_slice`.
 5. Enseña las tres con su `why`, recomienda una y aplica la que elija con `print_choose`. Trata antes sus avisos `high`. `shape_ideas` son cambios de forma: propónlos, no los des por hechos.
-6. Si quiere revisarlo o imprimir desde su programa, `print_programs` dice cuáles tiene y `print_open` abre uno con todo cargado. Pregunta antes de abrirlo. Allí pulsa él.
-7. Para algo concreto que ya está decidido, `print_slice` a mano, con `print_orient` y `print_check`. Da tiempo, gramos, soportes y placas, con qué perfil, y para qué cama (`plate`) y a qué temperatura. Si no indicas `plate` usa la que suele traer esa impresora: confirma con el usuario que es la que tiene puesta.
-8. Entrega el archivo, recomienda mirar la primera capa y, si es un ajuste, imprimir antes una [probeta](ajustes.md).
+6. `print_simulate` antes de entregar nada: una impresora sigue el archivo real y avisa si se sale de la cama, puede chocar, empieza un trozo en el aire o pide más caudal del que da el filamento. Con `print_machine` la llevas a la capa o al segundo de un aviso para enseñárselo; `agent_look` te lo deja ver a ti (en el banco `produce`).
+7. Si quiere revisarlo o imprimir desde su programa, `print_programs` dice cuáles tiene y `print_open` abre uno con todo cargado. Pregunta antes de abrirlo. Allí pulsa él.
+8. Para algo concreto que ya está decidido, `print_slice` a mano, con `print_orient` y `print_check`. Da tiempo, gramos, soportes y placas, con qué perfil, y para qué cama (`plate`) y a qué temperatura. Si no indicas `plate` usa la que suele traer esa impresora: confirma con el usuario que es la que tiene puesta.
+9. Entrega el archivo, recomienda mirar la primera capa y, si es un ajuste, imprimir antes una [probeta](ajustes.md).
 
 ## Errores comunes
 - **Decir que una pieza aguanta** por su `strength`: es un índice de 0 a 100 que solo compara esas opciones entre sí. Para cargas, [esfuerzos](esfuerzos.md).
 - **`within_limits` = false:** ninguna cabe en el tope. Dilo y ofrece la que menos se pasa, menos piezas o un tope mayor.
+- **Dar la impresión por buena** porque la simulación salió limpia: no mira temperatura, adherencia ni vibraciones. Los choques se calculan con las medidas del perfil, y las de `machine.assumed` son supuestas.
 - **`options_stale`:** las piezas cambiaron; repite la búsqueda.
 - **`settings_included` = false:** en ese programa solo entran las piezas; allí hay que elegir impresora, filamento y calidad.
 - **Laminar con el perfil de otra impresora** porque se parece.

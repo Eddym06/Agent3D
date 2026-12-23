@@ -167,8 +167,9 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
         if not any(path.layers for path in paths):
             raise A3DError("slice_empty", "El laminado salió vacío.", hint="Comprueba que la pieza no sea más fina que una línea.")
         key, plates = uuid.uuid4().hex[:10], []
-        for old in sorted(folder(home).glob("*.a3dg"), key=lambda f: -f.stat().st_mtime)[KEEP:]:
-            old.unlink(missing_ok=True)
+        for kind in ("*.a3dg", "*.a3dm", "*.json"):
+            for old in sorted(folder(home).glob(kind), key=lambda f: -f.stat().st_mtime)[2 * KEEP if kind == "*.json" else KEEP :]:
+                old.unlink(missing_ok=True)
         for i, path in enumerate(paths):
             name = key if i == 0 else f"{key}_{i + 1}"
             (folder(home) / f"{name}.a3dg").write_bytes(path.encode())
@@ -185,14 +186,25 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
         values = [plate[k] for plate in plates if plate[k] is not None]
         return round(sum(values), 2) if values else None
 
-    return {"id": key, "file": str(out), "url": f"/api/files/{out.name}", "plates": plates, "time_s": total("time_s"),
+    result = {"id": key, "file": str(out), "url": f"/api/files/{out.name}", "plates": plates, "time_s": total("time_s"),
             "filament_g": total("filament_g"), "filament_m": total("filament_m"),
             "has_supports": any("support" in plate["share"] for plate in plates), "bed": setup.bed,
             "printer": recipe.printer, "process": recipe.process, "filament": recipe.filament, "plate": recipe.plate, "bed_temperature": setup.heat, "parts": parts}
+    (folder(home) / f"{key}.json").write_text(json.dumps(result, ensure_ascii=False), "utf-8")
+    return result
+
+
+def recall(home: Path, key: str) -> dict[str, Any] | None:
+    """Lo que devolvió un laminado, por su clave."""
+    try:
+        return json.loads((folder(home) / f"{key}.json").read_text("utf-8")) if re.fullmatch(r"[0-9a-f]{10}", key) else None
+    except (OSError, ValueError):
+        return None
 
 
 def discard(home: Path, result: dict[str, Any]) -> None:
     """Borra los archivos de un laminado de prueba que no se va a enseñar."""
     Path(result["file"]).unlink(missing_ok=True)
+    (folder(home) / f"{result['id']}.json").unlink(missing_ok=True)
     for plate in result["plates"]:
         (folder(home) / f"{plate['toolpath']}.a3dg").unlink(missing_ok=True)

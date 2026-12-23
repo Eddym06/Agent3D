@@ -25,9 +25,9 @@ export class Kit {
 }
 
 const upright = (g: BufferGeometry) => g.rotateX(Math.PI / 2);
-const box = (x: number, y: number, z: number, r = 0.02) => new RoundedBoxGeometry(x, y, z, 3, Math.min(r, x / 2, y / 2, z / 2) * 0.98);
+export const box = (x: number, y: number, z: number, r = 0.02) => new RoundedBoxGeometry(x, y, z, 3, Math.min(r, x / 2, y / 2, z / 2) * 0.98);
 const rod = (r: number, h: number, seg = 40, top = r) => upright(new CylinderGeometry(top, r, h, seg));
-const turned = (points: [number, number][], seg = 64) => upright(new LatheGeometry(points.map(([r, z]) => new Vector2(r, z)), seg));
+export const turned = (points: [number, number][], seg = 64) => upright(new LatheGeometry(points.map(([r, z]) => new Vector2(r, z)), seg));
 
 function paints(k: Kit) {
   return {

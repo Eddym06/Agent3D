@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { Part } from "../../core/contract.gen";
 import { duration, groupWarnings, isIncluded, type PartCheck } from "./state";
+import { type Motion, purged, sample } from "./sim";
 import { decodeToolpath } from "./toolpath";
 
 it("lee el recorrido", () => {
@@ -26,4 +27,12 @@ it("lo comprado empieza fuera y la elección manda", () => {
   const buy = p("b", { supply: "buy" });
   expect([p("a"), buy, p("c", { visible: false })].map((x) => isIncluded(x, undefined))).toEqual([true, false, false]);
   expect([p("a"), buy, p("c", { visible: false })].map((x) => isIncluded(x, { include: { a: false, b: true, c: true } }))).toEqual([false, true, false]);
+});
+it("sabe qué hace la impresora en cada instante", () => {
+  // Un viaje de 1 s hasta x = 10 y un cordón de 2 s hasta x = 30, tras una purga de 3 cordones.
+  const m = { moves: 2, layers: [[0.2, 0, 1.5], [0.4, 1.5, 3]], types: ["other", "travel"], end: new Float64Array([1, 3]), points: new Float32Array([0, 0, 1, 10, 0, 1, 30, 0, 1]), speed: new Float32Array([10, 10]), drawn: new Uint32Array([3, 4]), kinds: new Uint8Array([1, 0]) } as Motion;
+  expect(purged(m)).toBe(3);
+  expect(sample(m, 0.5)).toMatchObject({ at: [5, 0, 1], done: 3, part: 0, kind: "travel", layer: 0 });
+  expect(sample(m, 2)).toMatchObject({ at: [20, 0, 1], done: 3, part: 0.5, kind: "other", layer: 1 });
+  expect(sample(m, 99)).toMatchObject({ at: [30, 0, 1], done: 3, part: 1 });
 });

@@ -26,10 +26,11 @@ export const COLORS: Record<string, string> = {
 
 const vertexShader = /* glsl */ `
 in vec3 corner; in vec4 a; in vec4 b; in float kind;
-uniform vec3 palette[11]; uniform int from; uniform vec3 key;
+uniform vec3 palette[11]; uniform int from; uniform int last; uniform float part; uniform vec3 key;
 flat out vec3 vColor; out float vLight;
 void main() {
   vec3 start = a.xyz, end = vec3(a.w, b.xy); float w = b.z, h = b.w;
+  if (gl_InstanceID == last) end = mix(start, end, part);
   vec3 dir = end - start; float len = length(dir); dir = len > 1e-6 ? dir / len : vec3(1., 0., 0.);
   vec3 side = normalize(vec3(-dir.y, dir.x, 1e-6));
   vec3 p = mix(start, end, corner.x) + side * corner.y * w * .5 + vec3(0., 0., (corner.z - 1.) * h * .5);
@@ -42,7 +43,7 @@ const fragmentShader = /* glsl */ `
 flat in vec3 vColor; in float vLight; out vec4 color;
 void main() { color = vec4(vColor * vLight, 1.); color = linearToOutputTexel(color); }`;
 
-export function toolpathMesh(path: Toolpath): { mesh: Mesh; show(layer: number, only: boolean): void; dispose(): void } {
+export function toolpathMesh(path: Toolpath): { mesh: Mesh; show(layer: number, only: boolean): void; /** Los primeros `skip` no se dibujan; el que sigue a `done` va a medias. */ part(skip: number, done: number, part: number): void; dispose(): void } {
   const geometry = new InstancedBufferGeometry();
   // Sección en rombo: cuatro caras laterales bastan para que un cordón parezca redondeado.
   const corners: number[] = [];
@@ -57,7 +58,7 @@ export function toolpathMesh(path: Toolpath): { mesh: Mesh; show(layer: number, 
   geometry.setAttribute("kind", new InstancedBufferAttribute(path.kinds, 1));
   const material = new ShaderMaterial({
     glslVersion: GLSL3, vertexShader, fragmentShader, side: DoubleSide,
-    uniforms: { palette: { value: path.types.map((k) => new Color(COLORS[k] ?? COLORS.other)) }, from: { value: 0 }, key: { value: new Vector3(0.35, -0.55, 0.76).normalize() } },
+    uniforms: { palette: { value: path.types.map((k) => new Color(COLORS[k] ?? COLORS.other)) }, from: { value: 0 }, last: { value: -1 }, part: { value: 1 }, key: { value: new Vector3(0.35, -0.55, 0.76).normalize() } },
   });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
@@ -67,6 +68,12 @@ export function toolpathMesh(path: Toolpath): { mesh: Mesh; show(layer: number, 
       const [, start, count] = path.layers[layer] ?? [0, 0, 0];
       geometry.instanceCount = start + count;
       material.uniforms.from!.value = only ? start : 0;
+    },
+    part(skip, done, part) {
+      geometry.instanceCount = done + (part > 0 ? 1 : 0);
+      material.uniforms.from!.value = skip;
+      material.uniforms.last!.value = done;
+      material.uniforms.part!.value = part;
     },
     dispose() { geometry.dispose(); material.dispose(); },
   };

@@ -45,7 +45,31 @@ class Toolpath:
         return b"".join([b"A3DG", struct.pack("<II", 1, len(head)), head, self.segments.astype("<f4").tobytes(), self.kinds.tobytes()])
 
 
-def parse(text: str, progress: Callable[[float], None] | None = None) -> Toolpath:
+@dataclass
+class Record:
+    """Todos los movimientos desde la primera capa, también los que no dejan material. Lo rellena `parse` si se le pasa."""
+
+    accel: float = 5000
+    travel_accel: float | None = None
+    feed: float = 50
+    jerk: dict[str, float] = field(default_factory=dict)
+    start: tuple[float, float, float] = (0, 0, 0)
+    began: bool = False
+    # x, y, z, material, mm/s pedidos, mm/s², segmentos dibujados al acabar, tipo (len(TYPES) = sin material), espera en s, radio si sigue dentro del mismo arco
+    moves: list[tuple[float, ...]] = field(default_factory=list)
+
+    def other(self, cmd: str, code: str, at: tuple[float, float, float], drawn: int) -> None:
+        w = {k: float(v) for k, v in _WORD.findall(code[len(cmd):])}
+        if cmd == "M204":
+            self.accel = w.get("P", w.get("S", self.accel)) or self.accel
+            self.travel_accel = w.get("T", w.get("S", self.travel_accel))
+        elif cmd == "M205":
+            self.jerk = {**self.jerk, **{k: v for k, v in w.items() if k in "XYZ" and v > 0}}
+        elif (wait := w.get("S", 0) + w.get("P", 0) / 1000) > 0:
+            self.moves.append((*at, 0, self.feed, self.accel, drawn, len(TYPES), wait, 0))
+
+
+def parse(text: str, progress: Callable[[float], None] | None = None, record: Record | None = None) -> Toolpath:
     x = y = z = e = 0.0
     absolute, absolute_e = True, True
     width, height, kind = 0.42, 0.2, 0
@@ -54,6 +78,7 @@ def parse(text: str, progress: Callable[[float], None] | None = None) -> Toolpat
     layers: list[tuple[float, int]] = []
     info: dict[str, Any] = {"time_s": None, "filament_g": None, "filament_mm": None}
     fil_e = 0.0
+    marked = False
     pending = False  # Llegó un cambio de capa; empieza de verdad con la siguiente extrusión
     lines = text.splitlines()
     for i, line in enumerate(lines):
@@ -71,6 +96,12 @@ def parse(text: str, progress: Callable[[float], None] | None = None) -> Toolpat
                 height = _number(value, height)
             elif key in ("LAYER_CHANGE", "CHANGE_LAYER"):
                 pending = True
+                if not marked:  # Lo anterior es la purga: no cuenta como capa.
+                    marked = True
+                    layers.clear()
+                    if record:
+                        record.moves.clear()
+                        record.start, record.began = (x, y, z), True
             elif "estimated" in low and "time" in low:
                 part = low.split("total estimated time")[-1] if "total estimated time" in low else low.split("=")[-1]
                 if "silent" not in low and (s := _seconds(part)) and "first layer" not in low:
@@ -93,19 +124,32 @@ def parse(text: str, progress: Callable[[float], None] | None = None) -> Toolpat
                 de = w["E"] - e if absolute_e else w["E"]
                 e = w["E"] if absolute_e else e + w["E"]
             fil_e += de
-            if de > 0 and (nx != x or ny != y):
+            if record and "F" in w:
+                record.feed = w["F"] / 60
+            lays = de > 0 and (nx != x or ny != y)
+            if lays:
                 if pending or not layers:
-                    layers.append((round(nz, 4), len(segs)))
+                    layers.append((round(nz, 4), len(segs) if layers else 0))
                     pending = False
                 points = _arc(x, y, z, nx, ny, nz, w, cmd == "G2") if cmd in ("G2", "G3") else [(nx, ny, nz)]
                 px, py, pz = x, y, z
-                for q in points:
+                r = math.hypot(w.get("I", 0), w.get("J", 0)) if len(points) > 1 else 0
+                for k, q in enumerate(points):
                     segs.append((px, py, pz, *q, width, height))
                     kinds.append(kind)
+                    if record:
+                        record.moves.append((*q, de / len(points), record.feed, record.accel, len(segs), kind, 0, r if k else 0))
                     px, py, pz = q
                 if len(segs) > MAX_SEGMENTS:
                     raise ValueError("demasiados movimientos")
+            elif record and (de or nx != x or ny != y or nz != z):
+                points = _arc(x, y, z, nx, ny, nz, w, cmd == "G2") if cmd in ("G2", "G3") else [(nx, ny, nz)]
+                r = math.hypot(w.get("I", 0), w.get("J", 0)) if len(points) > 1 else 0
+                for k, q in enumerate(points):
+                    record.moves.append((*q, de / len(points), record.feed, record.travel_accel or record.accel, len(segs), len(TYPES), 0, r if k else 0))
             x, y, z = nx, ny, nz
+        elif record and cmd in ("M204", "M205", "G4", "M400"):
+            record.other(cmd, code, (x, y, z), len(segs))
         elif cmd == "G90":
             absolute = True
         elif cmd == "G91":

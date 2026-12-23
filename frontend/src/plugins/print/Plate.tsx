@@ -3,6 +3,8 @@ import { BoxGeometry, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mes
 import { run } from "../../core/api";
 import { getScene, type SceneApi, withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
+import { Machine } from "./Machine";
+import { useSim } from "./sim";
 import { included, type Layout, usePrint } from "./state";
 import { toolpathMesh } from "./toolpath";
 
@@ -36,7 +38,7 @@ export function Plate() {
   const ext = useStore((s) => s.document?.ext?.print);
   const theme = useStore((s) => s.ui.theme);
   const { bed, path, layout, slice } = usePrint();
-  const size = slice?.bed ?? bed;
+  const size = slice?.bed ?? bed, machine = useSim((s) => s.motion !== null);
 
   useEffect(() => {
     let live = true;
@@ -62,7 +64,7 @@ export function Plate() {
     requestAnimationFrame(() => void getScene()?.fit(ids));
   }, [ready]);
 
-  useEffect(() => withScene((scene) => bedLayer(scene, size)), [size, theme]);
+  useEffect(() => machine ? undefined : withScene((scene) => bedLayer(scene, size)), [size, theme, machine]);
   useEffect(() => () => {
     const scene = getScene();
     scene?.clearTransientPoses();
@@ -72,7 +74,7 @@ export function Plate() {
   }, []);
 
   useEffect(() => {
-    if (!path) return;
+    if (!path || machine) return;
     return withScene((scene) => {
       const drawn = toolpathMesh(path);
       drawn.mesh.position.set(-size[0] / 2, -size[1] / 2, 0);
@@ -88,6 +90,6 @@ export function Plate() {
       const unsubscribe = usePrint.subscribe(apply);
       return () => { unsubscribe(); off(); drawn.dispose(); };
     });
-  }, [path, size]);
-  return null;
+  }, [path, size, machine]);
+  return <Machine />;
 }

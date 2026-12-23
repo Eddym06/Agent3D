@@ -8,7 +8,7 @@ export interface Warning { code: string; level: "high" | "medium"; message: stri
 export interface PartCheck { name: string; material: string; material_assumed: boolean; size: number[]; warnings: Warning[] }
 export interface PlateInfo { toolpath: string; layers: number; time_s: number | null; filament_g: number | null; filament_m: number; share: Record<string, number> }
 export interface Slice {
-  url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string; plate?: string; bed_temperature?: number | null;
+  id: string; url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string; plate?: string; bed_temperature?: number | null;
 }
 export interface Setup { printer: string; process: string; filament: string; bed: string; supports: boolean; infill: number; walls: number; material: string; goal: string; hours: number }
 export interface Recipe { printer?: string; process?: string; filament?: string; plate?: string; supports?: boolean; infill?: number; walls?: number; layer_height?: number }
