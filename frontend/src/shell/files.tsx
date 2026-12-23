@@ -4,6 +4,7 @@ import { useState } from "react";
 import { create } from "zustand";
 import { call, CommandError, run, runJob, upload } from "../core/api";
 import { t } from "../core/i18n";
+import { registry } from "../core/plugins";
 import { useStore } from "../core/store";
 import { Button, Dialog, type MenuItem } from "../ui";
 
@@ -28,6 +29,12 @@ export async function openDropped(files: File[]) {
   const project = files.find((f) => /\.a3d$/i.test(f.name));
   const step = files.find((f) => /\.(step|stp)$/i.test(f.name));
   const json = files.find((f) => /\.json$/i.test(f.name));
+  const extension = (f: File) => /\.[^.]+$/.exec(f.name)?.[0].toLowerCase() ?? "";
+  const handler = !project && !step && registry.files.find((h) => files.some((f) => h.extensions.includes(extension(f))));
+  if (handler) {
+    await handler.open(files.filter((f) => handler.extensions.includes(extension(f))));
+    return;
+  }
   if (!project && !step) {
     useStore.getState().toast({ kind: "error", message: t("files.unsupported"), hint: t("files.supported") });
     return;
@@ -75,7 +82,7 @@ export function FilePickers() {
   const close = () => usePrompt.setState({ ask: null });
   return (
     <>
-      <input type="file" hidden multiple accept=".a3d,.step,.stp,.json" ref={(el) => { input = el; }}
+      <input type="file" hidden multiple accept={[".a3d", ".step", ".stp", ".json", ...registry.files.flatMap((h) => h.extensions)].join(",")} ref={(el) => { input = el; }}
         onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void openDropped(f); }} />
       <Dialog open={ask !== null} onClose={close} title={t("files.unsavedTitle")} actions={<>
         <Button variant="danger" disabled={busy} onClick={() => { const a = ask!; close(); void a.proceed(true); }}>{t("files.discard")}</Button>

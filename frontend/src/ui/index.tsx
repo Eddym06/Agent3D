@@ -152,8 +152,9 @@ export function Switch({ checked, onChange, id, label, disabled }: { checked: bo
   );
 }
 
-export function Section({ title, actions, children, id }: { title: string; actions?: ReactNode; children: ReactNode; id: string }) {
-  const closed = useStore((s) => s.ui.closedSections.includes(id));
+export function Section({ title, actions, children, id, folded = false }: { title: string; actions?: ReactNode; children: ReactNode; id: string; folded?: boolean }) {
+  // closedSections guarda las que la persona cambió respecto a su estado inicial.
+  const closed = useStore((s) => s.ui.closedSections.includes(id) !== folded);
   const toggle = useStore((s) => s.toggleSection);
   return (
     <section className="ui-section" aria-label={title}>

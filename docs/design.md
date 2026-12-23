@@ -64,7 +64,7 @@ Una sola física: llega rápido, frena suave, sin rebote.
 
 ## Estructura
 
-Barra superior (proyecto · bancos de trabajo · acciones), panel izquierdo (piezas), visor, panel derecho (contexto) y franja inferior (tiempo). Los bancos son tareas: **Ensamblar, Mover, Armar, Resistencia, Imprimir**. Cambiar de banco cambia los paneles, nunca la cámara ni la selección.
+Barra superior (proyecto · bancos de trabajo · acciones), panel izquierdo (piezas), visor, panel derecho (contexto) y franja inferior (tiempo). Los bancos son tareas: **Ensamblar, Mover, Armar, Resistencia, Revisar, Imprimir**. Revisar reúne lo que se comprueba antes de fabricar: verificación geométrica y riesgos. Las escenas de uso van en Mover, los ajustes en Imprimir, la guía de construcción en Armar y el cableado en Ensamblar. Los paneles secundarios empiezan plegados (`folded`). Cambiar de banco cambia los paneles, nunca la cámara ni la selección.
 
 ## Voz
 

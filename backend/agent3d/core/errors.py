@@ -44,6 +44,13 @@ class NotFound(A3DError):
             "geometry": "la geometría",
             "material": "el material",
             "job": "el trabajo",
+            "version": "la versión",
+            "annotation": "la nota",
+            "cable": "el cable",
+            "scene": "la escena",
+            "panel": "el panel",
+            "measure": "la medida",
+            "study": "el estudio",
             "command": "el comando",
         }
         super().__init__(
