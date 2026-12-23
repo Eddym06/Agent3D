@@ -160,12 +160,14 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         ctx.part(pid)
     motors, signals = _motors(doc, p)
     job.progress(None, "Preparando formas de choque")
-    hulls = convex_parts(ctx.app.jobs, store, [x.geometry for x in doc.parts.values()], draft=p.draft, job=job)
+    hulls = convex_parts(ctx.app.jobs, store, [x.geometry for x in doc.parts.values()], draft=p.draft, job=job,
+                         names={x.geometry: x.name for x in reversed(doc.parts.values())})
     notes = sorted({n for x in doc.parts.values() for n in solid(store, x.geometry, "draft").notes})
     dt = (p.timestep_ms or (1.0 if p.draft else 0.5)) * 1e-3
     floor = None
     if p.floor:
         floor = p.floor_z if p.floor_z is not None else min(0.0, _lowest(doc, store))
+    begun = job.info.progress or 0.0  # Si hubo que calcular formas, la barra ya va por ahí.
     job.progress(None, "Montando el modelo físico")
     make = lambda skip: build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip)  # noqa: E731
     built = make(frozenset())
@@ -191,7 +193,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                 {i.joint: i.velocity * unit_of[i.joint] for i in p.initial})
     skip: frozenset[tuple[str, str]] = frozenset()
     for attempt in range(4):
-        rec = simulate(built, plan, lambda f, t: job.progress(f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")))
+        rec = simulate(built, plan, lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")))
         fake = phantoms(doc, store, built, rec)
         # Entre piezas del mismo mecanismo se puede prescindir de un choque falso; una pieza suelta se caería.
         linked = {(a, b) for a, b, _ in fake if built.mech.component[built.mech.body_of[a]] == built.mech.component[built.mech.body_of[b]]}
