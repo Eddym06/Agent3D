@@ -13,7 +13,7 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
-from ...core.models import Document, Geometry, Group, Part, Pose
+from ...core.models import Document, Geometry, Group, Part, Pose, Vec3
 from ...core.project import Project, new_id
 from ..assembly.bounds import world_bounds
 from .matching import clean
@@ -116,6 +116,9 @@ class MeshParams(Params):
     unit: Unit | None = Field(None, description="Unidad del archivo. Obligatoria en STL, que no la guarda: mira import.mesh_info y confírmala con "
                               "el usuario si hay duda. En 3MF se usa la del archivo salvo que la cambies aquí")
     mode: Literal["merge", "replace"] = Field("merge", description="merge añade las piezas al proyecto abierto; replace abre un proyecto nuevo")
+    place: Literal["beside", "file"] = Field("beside", description="Con mode=merge y piezas ya en el proyecto: beside deja lo importado al lado del conjunto, "
+                                             "separado en X y apoyado en Z = 0; file respeta las coordenadas del archivo, para una malla que ya viene en su sitio")
+    position: Vec3 | None = Field(None, description="Dónde dejarlo, en mm: X e Y del centro y Z del punto más bajo de lo importado. Manda sobre `place`")
     split: bool = Field(False, description="Separar en una pieza cada cuerpo suelto, para un conjunto exportado en un solo STL")
     discard: bool = Field(False, description="Con mode=replace, descartar los cambios sin guardar del proyecto abierto")
 
@@ -123,13 +126,15 @@ class MeshParams(Params):
 @command("import.mesh", "Importar STL o 3MF", kind="control", job=True, examples=[
     {"paths": ["subidas/u_1a2b3c4d/soporte.stl"], "unit": "mm"},
     {"paths": ["subidas/u_1a2b3c4d/conjunto.3mf"], "split": True},
+    {"paths": ["subidas/u_1a2b3c4d/tapa.stl"], "unit": "mm", "position": [0, 0, 40]},
 ])
 def import_mesh(ctx: Context, p: MeshParams) -> dict[str, Any]:
     """Importa mallas STL o 3MF como piezas. Prefiere import.step cuando haya STEP: una malla no tiene superficies exactas.
 
     Se unen los vértices y se giran las caras del revés; los huecos no se tapan. Las caras se deducen (planas, cilíndricas, cónicas, esféricas
     y curvas), así que se pueden señalar y medir con error de malla. Lee siempre `warnings`: dice qué falta y qué está mal. Después suele
-    hacer falta parts.set_material, porque sin material no hay masa. No mueve nada: parts.drop_to_plane lo apoya en el plano."""
+    hacer falta parts.set_material, porque sin material no hay masa. Si el proyecto ya tiene piezas, lo nuevo queda al lado y no dentro del
+    conjunto (`place`, `position`); lo importado a la vez conserva su posición entre sí. `offset` dice cuánto se movió respecto al archivo."""
     from . import _unsaved
 
     app = ctx.app
@@ -180,6 +185,7 @@ def import_mesh(ctx: Context, p: MeshParams) -> dict[str, Any]:
     ctx.job.progress(0.97, "Colocando las piezas")
 
     ids: list[str] = []
+    offset = np.zeros(3)
 
     def unique(name: str) -> str:
         n, out = 1, name
@@ -200,13 +206,14 @@ def import_mesh(ctx: Context, p: MeshParams) -> dict[str, Any]:
         for path, b, geo, m, name in placed:
             pid = new_id("p")
             ids.append(pid)
-            pose = Pose(position=tuple(float(x) for x in m[:3, 3]), quat=_quat(m[:3, :3]))
+            pose = Pose(position=tuple(float(x) for x in m[:3, 3] + offset), quat=_quat(m[:3, :3]))
             doc.geometries[geo.id] = geo
             doc.parts[pid] = Part(id=pid, name=unique(name), geometry=geo.id, parent=folders.get(path), pose=pose, home=pose.model_copy(), color=b.color)
 
     if p.mode == "replace":
         d = target.document
         d.name = (clean(files[0][1].title) or files[0][0].stem)[:120]
+        offset = _offset(p, target, placed)
         fill(d)
         for key_ in ("mode", "environment", "finish", "edges", "shadows", "grid"):
             setattr(target.session, key_, getattr(project.session, key_))
@@ -220,6 +227,7 @@ def import_mesh(ctx: Context, p: MeshParams) -> dict[str, Any]:
             ctx.job.check()
             if app.project is not project:
                 raise A3DError("project_changed", "Se abrió otro proyecto mientras se importaba.", hint="Repite la importación.")
+            offset = _offset(p, project, placed)
             ctx.commit(fill, f"Importar {files[0][0].stem}" + (f" y {len(files) - 1} más" if len(files) > 1 else ""))
             session = project.session.model_copy(deep=True)
             session.selection.parts, session.selection.faces = ids[:], []
@@ -237,8 +245,23 @@ def import_mesh(ctx: Context, p: MeshParams) -> dict[str, Any]:
     return {
         "name": d.name, "mode": p.mode, "parts": len(ids), "geometries": len({x[2].id for x in placed}), "unit": unit,
         "triangles": sum(x[2].triangles for x in placed), "faces": dict(Counter(f.kind for x in placed for f in x[2].faces)),
-        "bounds": {"min": low, "max": high}, "closed": all(x[2].closed for x in placed), "part_ids": ids[:500], "missing": missing, "warnings": warnings,
+        "bounds": {"min": low, "max": high}, "offset": [round(float(x), 4) for x in offset], "closed": all(x[2].closed for x in placed), "part_ids": ids[:500], "missing": missing, "warnings": warnings,
     }
+
+
+def _offset(p: MeshParams, project: Project, placed: list[tuple[Path, Body, Geometry, np.ndarray, str]]) -> np.ndarray:
+    """Cuánto se mueve todo lo importado, en bloque, para dejarlo donde toca."""
+    present = list(project.document.parts.values())
+    if p.position is None and (p.place == "file" or not present):
+        return np.zeros(3)
+    points = [project.geometry.mesh(geo.id).positions @ m[:3, :3].T + m[:3, 3] for _, _, geo, m, _ in placed]
+    low, high = np.min([x.min(axis=0) for x in points], axis=0), np.max([x.max(axis=0) for x in points], axis=0)
+    base = np.array([(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]])
+    if p.position is not None:
+        return np.array(p.position) - base
+    a, b = (np.array(x) for x in world_bounds(project.geometry, present))
+    gap = float(np.clip(0.15 * max(b[0] - a[0], high[0] - low[0]), 10, 60))
+    return np.array([math.ceil(b[0] + gap - low[0]), (a[1] + b[1]) / 2 - base[1], -low[2]])
 
 
 def _prepare(ctx: Context, target: Project, v: np.ndarray, f: np.ndarray, name: str, split: bool, warn: Any) -> list[tuple[Geometry, np.ndarray]]:

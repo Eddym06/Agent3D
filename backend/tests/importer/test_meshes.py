@@ -340,3 +340,35 @@ def test_simulation_and_steps_accept_meshes(rt, run, pair):
     for command in ("motion.simulate", "steps.propose"):
         job = run(command)
         assert rt.jobs.wait(job.id, 120).status == "done", command
+
+
+# --- Dónde queda -----------------------------------------------------------------------------------
+
+
+def test_lands_beside_what_is_already_there(prensa, folder, load, run):
+    before = run("parts.inspect")["total"]["bounds"]
+    poses = {k: p.pose for k, p in prensa.project.document.parts.items()}
+    # Dos archivos de un mismo conjunto, lejos del origen: se mueven en bloque.
+    a, b = stl(folder / "a.stl", CUBE + [500, 0, -300]), stl(folder / "b.stl", CUBE + [530, 5, -300])
+    r = load(a, b, unit="mm").result
+    low, high = r["bounds"]["min"], r["bounds"]["max"]
+    assert low[0] >= before["max"][0] + 10 and low[2] == pytest.approx(0, abs=1e-3)
+    assert (low[1] + high[1]) / 2 == pytest.approx((before["min"][1] + before["max"][1]) / 2, abs=1e-3)
+    d = prensa.project.document
+    pa, pb = (np.array(d.parts[x].pose.position) for x in r["part_ids"])
+    assert pb - pa == pytest.approx((0, 0, 0), abs=1e-6)  # la separación de 30 y 5 mm va en la propia malla
+    assert high[0] - low[0] == pytest.approx(50, abs=1e-3)
+    assert {k: d.parts[k].pose for k in poses} == poses and d.parts[r["part_ids"][0]].home == d.parts[r["part_ids"][0]].pose
+    assert prensa.project.session.selection.parts == r["part_ids"]
+
+
+def test_file_coordinates_or_an_exact_place(prensa, folder, load):
+    path = stl(folder / "tapa.stl", CUBE)
+    r = load(path, unit="mm", place="file").result
+    assert r["offset"] == [0, 0, 0] and r["bounds"]["min"] == pytest.approx([-10, -15, -20], abs=1e-3)
+    r = load(path, unit="mm", position=[5, 6, 40]).result
+    assert r["bounds"]["min"] == pytest.approx([-5, -9, 40], abs=1e-3) and r["bounds"]["max"] == pytest.approx([15, 21, 80], abs=1e-3)
+
+
+def test_first_mesh_keeps_its_coordinates(folder, load):
+    assert load(stl(folder / "sola.stl", CUBE), unit="mm").result["bounds"]["min"] == pytest.approx([-10, -15, -20], abs=1e-3)

@@ -55,7 +55,7 @@ export function MeshImport() {
   const go = () => {
     const paths = info!.files.map((f) => f.path);
     close();
-    void runJob("import.mesh", { paths, unit, split, mode: fresh ? "replace" : "merge", discard: lose }).then(() => { setTimeout(() => void getScene()?.fit(), 150); }, () => undefined);
+    void runJob<{ part_ids: string[] }>("import.mesh", { paths, unit, split, mode: fresh ? "replace" : "merge", discard: lose }).then((r) => { setTimeout(() => void getScene()?.fit(fresh ? undefined : r.part_ids), 150); }, () => undefined);
   };
   const units: Unit[] = ["mm", "cm", "m", "in", ...(info?.suggested === "um" ? ["um" as const] : [])];
   return (
