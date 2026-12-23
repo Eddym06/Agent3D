@@ -1,7 +1,7 @@
 # Alcance añadido (23-12-2026)
 
 Pedido por el usuario después de la Fase 3. No interrumpe las entregas en curso: cada función entra en la entrega indicada.
-**Fuera:** exportar geometría, electrónica, diseño de circuitos.
+**Fuera:** exportar geometría y diseño de circuitos. La electrónica entró el 23-12-2026: ver `duet.md`. La PCB y su JSON los prepara otro miembro del equipo.
 
 ## Terminado significa
 1. Se usa desde la interfaz **y** desde las herramientas de la IA, por el mismo comando del bus.
