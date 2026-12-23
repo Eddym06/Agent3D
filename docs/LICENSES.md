@@ -57,12 +57,15 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | zstd 1.5.2 | BSD-3-Clause (conda-forge) | Proceso aparte; solo descomprime los paquetes anteriores |
 | OrcaSlicer 2.5.4 | AGPL-3.0 | Proceso aparte; se detecta el instalado antes de ofrecer descargarlo |
 | esp-emu 1.6.0, versión WebAssembly | Apache-2.0: lo dicen el repositorio, el archivo LICENSE y el `package.json` que van dentro del paquete | Proceso aparte de Node; descarga oficial con sha256 fijo en `plugins/firmware/tools.lock.json` |
-| arduino-cli 1.6.1 | GPL-3.0 | Solo en el CI, para compilar la prueba |
+| arduino-cli 1.6.1 | GPL-3.0 | Proceso aparte; se detecta el instalado antes de ofrecer descargarlo, con sha256 fijo en `plugins/firmware/arduino.lock.json` |
+| Núcleo `arduino:avr` 1.8.6, con avr-gcc | LGPL-2.1 el núcleo; GPL-3.0 con excepción de biblioteca el compilador | Los descarga arduino-cli de los servidores de Arduino, que comprueba sus sumas |
+| Servo 1.3.0 | LGPL-2.1-or-later | Biblioteca de Arduino; la descarga arduino-cli |
+| LiquidCrystal I2C 1.1.2 | Sin licencia declarada en su paquete | La descarga arduino-cli para que compilen los programas que ya la usan. Ni su código ni un binario que la lleve se incluyen en el repositorio: el ejemplo usa `pantalla.h`, propia |
 
 Las bibliotecas que acompañan a Gmsh y CalculiX, con su versión, licencia y sha256, están en `backend/agent3d/plugins/fea/tools.lock.json`; al instalarlos se copian sus textos de licencia y un `ORIGEN.txt`.
 
 El paquete de esp-emu lleva dentro la ROM de los chips y bibliotecas de terceros, y no trae una lista de avisos aparte. Para usarlo basta; antes de redistribuirlo con Agent3D habría que pedírsela a Espressif.
 
-`backend/tests/firmware/prueba_e0.*` son programas de prueba ya compilados a partir de `prueba_e0.ino`. Contienen el núcleo de Arduino y la biblioteca Servo (LGPL-2.1) y, el de ESP32, partes de ESP-IDF (Apache-2.0).
+`backend/tests/firmware/prueba_e0.*` son programas de prueba ya compilados a partir de `prueba_e0.ino`. Contienen el núcleo de Arduino y la biblioteca Servo (LGPL-2.1) y, el de ESP32, partes de ESP-IDF (Apache-2.0). Lo mismo vale para `backend/tests/electronics/banco.uno.hex` y para el programa ya compilado que va dentro de `examples/electronica-servo/electronica-servo.a3d`; su código está al lado.
 
 Mantenerlos como procesos separados reduce el alcance de sus licencias, pero esto no es asesoría legal: si Agent3D se distribuye o se ofrece como servicio, conviene que lo revise un profesional.

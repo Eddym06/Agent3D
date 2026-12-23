@@ -124,3 +124,18 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `risk_not_found`, `finding_not_found` | El informe cambió. Léelo otra vez |
 | `note_needed` | Escribe lo que decidió el usuario. Si no ha decidido, no anotes nada |
 | `too_many_versions` | Enseña la lista al usuario y que elija cuáles borrar |
+
+## Electrónica
+
+| Código | Qué hacer |
+|---|---|
+| `component_not_found`, `component_type`, `pin_not_found` | Mira `details.known`. Un extremo es `componente.PIN`, con el nombre impreso en la placa |
+| `electronics_empty`, `no_program`, `program_empty` | Falta el circuito (`electronics_apply`) o el programa (`firmware_set_program`) |
+| `electronics_off` | Enciende con `electronics_start` |
+| `electronics_invalid` | La electrónica del archivo es de una versión más nueva o está dañada. Dilo; no la sobrescribas |
+| `compile_failed` | El programa tiene errores: archivo, línea y mensaje van en `details.errors` |
+| `compiler_missing` | Falta arduino-cli. `firmware_install_tools`, con permiso |
+| `compiler_failed` | El compilador no arrancó. Enseña `details` al usuario |
+| `node_missing`, `emulator_missing` | Falta Node.js o las dependencias de la interfaz. Lo instala el usuario |
+| `board_failed` | La placa no pudo arrancar. Vuelve a compilar; si sigue, informa |
+| `joint_led` | Esa junta la mueve ahora un servo. Tira de la pieza con `motion_live_pull` |

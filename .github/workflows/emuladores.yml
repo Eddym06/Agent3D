@@ -2,13 +2,13 @@
 name: Emuladores
 on:
   pull_request:
-    paths: ["backend/agent3d/plugins/firmware/**", "backend/tests/firmware/**", "frontend/pnpm-lock.yaml", ".github/workflows/emuladores.yml"]
+    paths: ["backend/agent3d/plugins/firmware/**", "backend/agent3d/plugins/electronics/**", "backend/agent3d/plugins/motion/live.py", "backend/tests/firmware/**", "backend/tests/electronics/**", "examples/electronica-*/**", "frontend/pnpm-lock.yaml", ".github/workflows/emuladores.yml"]
 permissions: { contents: read }
 concurrency: { group: "emuladores-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
@@ -22,13 +22,11 @@ jobs:
         working-directory: frontend
       - run: uv sync --locked --python 3.13
       - run: uv run python -m agent3d.plugins.firmware.tools
-      # El compilador solo se usa aquí: es un programa externo y no se incluye.
-      - uses: arduino/setup-arduino-cli@v2
-        with: { version: "1.6.1" }
-      - run: |
-          arduino-cli core update-index
-          arduino-cli core install arduino:avr@1.8.6
-          arduino-cli lib install Servo@1.3.0
-          arduino-cli compile --fqbn arduino:avr:uno --output-dir ../.tools/uno tests/firmware/prueba_e0
-      - run: uv run pytest tests/firmware -s -v
-        env: { AGENT3D_NEED_EMULATORS: "1", AGENT3D_UNO_HEX: "${{ github.workspace }}/.tools/uno/prueba_e0.ino.hex" }
+      # Instala el compilador con el mismo comando que usa la interfaz, y luego compila y corre con él.
+      - run: uv run python tests/firmware/instalar.py ../.tools/casa
+      - shell: bash
+        run: |
+          source ../.tools/casa/entorno.sh
+          "$AGENT3D_ARDUINO_CLI" compile --fqbn arduino:avr:uno --output-dir ../.tools/uno tests/firmware/prueba_e0
+          uv run pytest tests/firmware tests/electronics -s -v --durations=8
+        env: { AGENT3D_NEED_EMULATORS: "1", AGENT3D_NEED_COMPILER: "1", AGENT3D_UNO_HEX: "${{ github.workspace }}/.tools/uno/prueba_e0.ino.hex" }

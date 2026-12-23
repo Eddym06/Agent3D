@@ -108,9 +108,13 @@ def program(files: dict[str, str]) -> Program:
         raise A3DError("params_invalid", exc.errors()[0]["msg"].removeprefix("Value error, "), status=422) from exc
 
 
+def absent(ident: str, known: list[str], what: str = "el componente") -> A3DError:
+    return A3DError("component_not_found", f"No existe {what} «{ident}».", status=404, details={"known": known[:50]}, hint="Consulta el circuito con electronics.get.")
+
+
 def component(data: Electronics, cid: str) -> Component:
     if cid not in data.components:
-        raise NotFound("component", cid, list(data.components))
+        raise absent(cid, list(data.components))
     return data.components[cid]
 
 

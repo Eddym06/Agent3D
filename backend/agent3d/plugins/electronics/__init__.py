@@ -14,7 +14,7 @@ import numpy as np
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
-from ...core.errors import A3DError, NotFound
+from ...core.errors import A3DError
 from ...core.models import Pose
 from ..firmware import arduino, build
 from ..motion.kinematics import pose_matrix
@@ -22,7 +22,19 @@ from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
 from .link import NAME, Bench, programs
 from .net import review
-from .schema import Component, Drives, Electronics, Program, Wire, catalog, check, load, program, store
+from .schema import (
+    Component,
+    Drives,
+    Electronics,
+    Program,
+    Wire,
+    absent,
+    catalog,
+    check,
+    load,
+    program,
+    store,
+)
 
 NOTE = "Es una estimación: comprueba conexiones y tensiones nominales, no calcula corrientes ni calor. No demuestra que el montaje real sea seguro."
 _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
@@ -80,7 +92,7 @@ def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
             data.programs.pop(gone, None)
             data.wires = {k: w for k, w in data.wires.items() if gone not in (w.a.partition(".")[0], w.b.partition(".")[0])}
         else:
-            raise NotFound("component", gone, [*data.components, *data.wires])
+            raise absent(gone, [*data.components, *data.wires], "el componente o cable")
     placed = []
     for cid, c in p.components.items():
         fields = {k: getattr(c, k) for k in c.model_fields_set}
