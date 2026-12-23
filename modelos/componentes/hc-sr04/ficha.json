@@ -1,0 +1,19 @@
+{
+ "componente": "sensor ultrasónico de distancia HC-SR04, versión clásica de dos cápsulas",
+ "unidades": "mm",
+ "origen": "centro de la placa, en su cara trasera; las cápsulas miran a +Z y los pines salen hacia -Y",
+ "medidas": {"placa": [45, 20, 1.6], "alto_total": 15, "capsula_diametro": 16, "entre_capsulas": 26, "capsulas_en": [[-13, 0], [13, 0]], "paso_pines": 2.54},
+ "limites": [["x", -22.6, 22.6], ["y", -17, 10.1], ["z", -5, 15.1]],
+ "nodos": {"body": {"en": [0, 0, 0]}},
+ "pines": {
+  "VCC": {"en": [-3.81, -16, -1.27], "sale": [0, -1, 0]},
+  "TRIG": {"en": [-1.27, -16, -1.27], "sale": [0, -1, 0]},
+  "ECHO": {"en": [1.27, -16, -1.27], "sale": [0, -1, 0]},
+  "GND": {"en": [3.81, -16, -1.27], "sale": [0, -1, 0]}
+ },
+ "marcas": {"emisor": {"en": [-13, 0, 13.6], "mira": [0, 0, 1]}, "receptor": {"en": [13, 0, 13.6], "mira": [0, 0, 1]}},
+ "luces": [],
+ "maximos": {"triangulos": 30000, "mallas": 12, "kB": 1500},
+ "fuentes": {"placa, alto_total": "hoja de datos de ElecFreaks (45x20x15 mm)", "capsula_diametro, entre_capsulas": "soporte comercial para el HC-SR04 (agujeros de 16 mm a 26 mm)"},
+ "estimado": ["alto de las cápsulas", "sitio y largo de los pines", "agujeros de montaje", "electrónica trasera"]
+}
