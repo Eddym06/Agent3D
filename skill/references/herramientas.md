@@ -1405,7 +1405,7 @@ Compila el programa de una placa. `ok: false` no es un fallo del comando: `error
 `firmware_compile({"component": "uno"})`  
 
 ### firmware_install_tools
-*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 350 MB en disco).
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco).
 
 Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada.
 

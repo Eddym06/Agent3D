@@ -85,7 +85,7 @@ def tools_(ctx: Context) -> dict[str, Any]:
                 "version": lock["version"], "license": lock["license"], "core": lock["core"], "libraries": lock["libraries"], "mb": MB, "disk_mb": DISK_MB}}
 
 
-MB, DISK_MB = 90, 350
+MB, DISK_MB = 90, 370  # El CI de Windows mide lo que ocupa de verdad: tests/firmware/instalar.py
 
 
 @command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True,
