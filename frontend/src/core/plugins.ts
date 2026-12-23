@@ -40,6 +40,8 @@ export interface FileHandler {
   /** En minúsculas y con punto: [".stl", ".3mf"]. */
   extensions: string[];
   open: (files: File[]) => Promise<unknown> | void;
+  /** Lo mismo con un archivo que ya está en las carpetas del servidor. */
+  openPath?: (path: string) => Promise<unknown> | void;
 }
 export interface Plugin {
   id: string;

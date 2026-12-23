@@ -19,7 +19,7 @@ Pruebas en `backend/tests/<plugin>/` y junto al código en el frontend (`*.test.
 ## Nombres reservados de comandos
 `import.*`, `view.*`, `parts.*`, `groups.*`, `hands.*`, `measure.*`, `annotations.*`, `scenes.*` → A · `joints.*`, `motion.*`, `steps.*`, `fea.*`, `materials.*`, `verify.*`, `fits.*`, `guide.*`, `cables.*` → B · `project.*`, `jobs.*`, `agent.*`, `print.*`, `versions.*`, `panels.*`, `safety.*` → orquestador.
 
-**Traspaso:** `annotations.*` y las notas del frontend siguen en el plugin `agent` hasta la entrega A-3; entonces A las mueve al plugin `notes` y puede quitar de `agent` solo esos archivos y registros.
+Las notas (`annotations.*`) viven en el plugin `notes` desde la entrega A-3; `agent` conserva el cursor, la actividad y las capturas.
 
 ## Puertos y datos
 | | API | Web | `AGENT3D_HOME` |

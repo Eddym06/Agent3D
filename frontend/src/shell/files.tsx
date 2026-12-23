@@ -20,6 +20,8 @@ let input: HTMLInputElement | null = null;
 export const pickFiles = () => input?.click();
 
 export async function openPath(path: string) {
+  const handler = registry.files.find((h) => h.openPath && h.extensions.some((x) => path.toLowerCase().endsWith(x)));
+  if (handler) return void (await handler.openPath!(path));
   await guarded((discard) => /\.a3d$/i.test(path)
     ? run("project.open", { path, discard })
     : runJob("import.step", { path, discard }).catch(() => undefined));

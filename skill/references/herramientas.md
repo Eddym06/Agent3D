@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 83 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 124 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -29,7 +29,7 @@ Lee el proyecto abierto: piezas, juntas, pasos, materiales y vista. Empieza por 
 ### project_list_files
 *Listar archivos* · consulta
 
-Lista los proyectos .a3d y los STEP que se pueden abrir, los más recientes primero.
+Lista los proyectos .a3d, los STEP y las mallas STL y 3MF que se pueden abrir, los más recientes primero. `kind` dice cómo: project con project.open, step con import.step y mesh con import.mesh.
 
 
 ### project_new
@@ -90,6 +90,29 @@ Deshace el último cambio del documento.
 
 ## Importar
 
+### import_mesh
+*Importar STL o 3MF* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Importa mallas STL o 3MF como piezas. Prefiere import.step cuando haya STEP: una malla no tiene superficies exactas. Se unen los vértices y se giran las caras del revés; los huecos no se tapan. Las caras se deducen (planas, cilíndricas, cónicas, esféricas y curvas), así que se pueden señalar y medir con error de malla. Lee siempre `warnings`: dice qué falta y qué está mal. Después suele hacer falta parts.set_material, porque sin material no hay masa. No mueve nada: parts.drop_to_plane lo apoya en el plano.
+
+- `paths`* (lista de texto): Archivos .stl o .3mf dentro de las carpetas permitidas. Varios STL a la vez conservan su posición entre sí: así se trae un conjunto exportado pieza a pieza
+- `unit` (`mm` / `cm` / `m` / `in` / `ft` / `um`): Unidad del archivo. Obligatoria en STL, que no la guarda: mira import.mesh_info y confírmala con el usuario si hay duda. En 3MF se usa la del archivo salvo que la cambies aquí
+- `mode` (`merge` / `replace`; por defecto `"merge"`): merge añade las piezas al proyecto abierto; replace abre un proyecto nuevo
+- `split` (sí/no; por defecto `false`): Separar en una pieza cada cuerpo suelto, para un conjunto exportado en un solo STL
+- `discard` (sí/no; por defecto `false`): Con mode=replace, descartar los cambios sin guardar del proyecto abierto
+
+`import_mesh({"paths": ["subidas/u_1a2b3c4d/soporte.stl"], "unit": "mm"})`  
+`import_mesh({"paths": ["subidas/u_1a2b3c4d/conjunto.3mf"], "split": true})`  
+
+### import_mesh_info
+*Mirar un STL o 3MF* · consulta
+
+Mira un STL o 3MF sin importarlo: tamaño, unidades, triángulos, cuerpos y si está abierto. Úsalo antes de import.mesh. Un STL no dice sus unidades. `size` son las medidas tal como vienen y `options` lo que serían en cada unidad, de más a menos verosímil; `suggested` es solo una propuesta por tamaño. Con `sure` = false pregunta al usuario cuánto mide de verdad la pieza.
+
+- `paths`* (lista de texto): Archivos .stl o .3mf dentro de las carpetas permitidas. Varios STL a la vez conservan su posición entre sí: así se trae un conjunto exportado pieza a pieza
+
+`import_mesh_info({"paths": ["subidas/u_1a2b3c4d/soporte.stl"]})`  
+
 ### import_step
 *Importar STEP* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
@@ -144,7 +167,7 @@ Sube o baja piezas hasta que su punto más bajo toque el plano de trabajo (Z = 0
 `parts_drop_to_plane({"parts": ["p_1a2b3c4d"], "each": true})`  
 
 ### parts_inspect
-*Medir piezas* · consulta
+*Datos de piezas* · consulta
 
 Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) de cada pieza y del conjunto. Sin argumentos mide todo el ensamble. La masa es null si a la pieza le falta material.
 
@@ -432,12 +455,17 @@ Captura una imagen de la escena para que la veas. No mueve la cámara del usuari
 ### annotations_add
 *Añadir nota* · modifica el proyecto; se deshace con project_undo
 
-Deja una nota visible sobre una pieza o una cara. Úsala para señalar un problema o una propuesta.
+Deja una nota en una pieza, una cara o un punto. Puede llevar la vista desde la que se mira y un dibujo encima, para señalar un problema o una propuesta. Para dibujar: mira con agent.look, usa su `image.id` en `capture` y su `camera` en `view.camera`, y da los puntos como fracción de esa imagen. Sin `view` y con dibujo se usa la vista actual del usuario. Comprueba el resultado con annotations.read.
 
-- `text`* (texto)
-- `anchor`* (objeto {part, face, point}): Pieza, y si quieres cara o punto local en mm
+- `text` (texto; por defecto `""`): Puede ir vacío si hay dibujo
+- `anchor` (objeto {part, face, point}): Pieza, y si quieres cara o punto local en mm. Puede faltar si hay `view`
+- `view` (objeto {camera, aspect, section, explode, hidden, capture}): Desde dónde se mira, para poder volver. Si vas a dibujar sobre una imagen de agent.look, pon aquí su `camera`
+- `strokes` (lista de objeto {points, color, width}): Trazos a mano
+- `marks` (lista de objeto {shape, points, color}): Flechas, círculos y recuadros: lo más cómodo para señalar
+- `capture` (texto): Id de la imagen sobre la que se dibuja: `image.id` de agent.look
 
 `annotations_add({"text": "Esta pared mide 0,8 mm: engrósala.", "anchor": {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d"}})`  
+`annotations_add({"text": "Aquí falta sitio para la llave.", "anchor": {"part": "p_1a2b3c4d"}, "capture": "cap_0123456789", "view": {"camera": {"position": [260, -320, 220], "target": [0, 0, 20]}}, "marks": [{"shape": "arrow", "points": [[0.8, 0.2], [0.62, 0.41]]}]})`  
 
 ### annotations_delete
 *Borrar nota* · modifica el proyecto; se deshace con project_undo
@@ -446,6 +474,17 @@ Borra una nota. Se puede deshacer.
 
 - `note`* (texto)
 
+
+### annotations_draw
+*Dibujar en una nota* · modifica el proyecto; se deshace con project_undo
+
+Añade trazos al dibujo de una nota, sobre su misma imagen, por ejemplo para contestar. Léela antes con annotations.read: los puntos son fracciones de esa imagen.
+
+- `note`* (texto)
+- `strokes` (lista de objeto {points, color, width}): Trazos a mano
+- `marks` (lista de objeto {shape, points, color})
+
+`annotations_draw({"note": "n_1a2b3c4d", "marks": [{"shape": "circle", "points": [[0.4, 0.4], [0.55, 0.6]]}]})`  
 
 ### annotations_edit
 *Editar nota* · modifica el proyecto; se deshace con project_undo
@@ -456,6 +495,32 @@ Cambia el texto de una nota o la marca como resuelta.
 - `text` (texto)
 - `resolved` (sí/no)
 
+
+### annotations_list
+*Ver notas* · consulta
+
+Notas del proyecto. `since` dice qué piezas se han movido, cambiado o borrado desde que se escribió cada una: si hay alguna, puede que lo señalado ya no esté ahí. Las que tienen dibujo hay que verlas con annotations.read.
+
+- `resolved` (sí/no; por defecto `true`): Incluir las ya resueltas
+
+
+### annotations_read
+*Leer nota* · consulta
+
+Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal como la vio quien la escribió. `since` avisa de lo que se ha movido desde entonces: compárala con agent.look usando `view.camera`. `image_source` = now si no se guardó imagen y se ha dibujado con las piezas donde están ahora.
+
+- `note`* (texto)
+
+`annotations_read({"note": "n_1a2b3c4d"})`  
+
+### annotations_show
+*Volver a la vista de una nota* · cambia la vista; no entra en el historial
+
+Lleva al usuario a la vista en la que se escribió una nota, con su corte, su separación y su dibujo. No mueve piezas.
+
+- `note`* (texto)
+
+`annotations_show({"note": "n_1a2b3c4d"})`  
 
 ## Juntas
 
@@ -769,6 +834,388 @@ Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cu�
 `steps_verify({})`  
 `steps_verify({"steps": ["s_1a2b3c4d"], "step_mm": 0.5})`  
 
+## Manos
+
+### hands_plan
+*Cómo cogen las manos* · consulta
+
+Dónde pone la animación las manos en un paso: cuántas, por qué lado llegan, qué abertura hace falta (`width_mm`) y qué toca cada dedo, en mm del mundo y con la pieza en su sitio. Es animación guiada, no agarre físico: no calcula fuerza ni estabilidad. `clash_mm` es cuánto se metería la mano dibujada en lo ya montado (aproximado); si es grande, puede que tampoco quepa una mano de verdad: compruébalo aparte. Para cambiar el gesto de un paso usa steps.update con `gesture`.
+
+- `step` (texto): Paso de armado; si falta, usa `parts` tal como están montadas
+- `parts` (lista de texto): Limitar a estas piezas; vacío = todas las del paso
+- `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`): Probar otro gesto sin cambiar el paso. pinch = pinzar con dos dedos; grip = sujetar; twist = girar entre los dedos; press = presionar; uncap = destapar; none = se elige según la pieza
+
+`hands_plan({"step": "s_1a2b3c4d"})`  
+`hands_plan({"parts": ["p_1a2b3c4d"], "gesture": "pinch"})`  
+
+### hands_preview
+*Enseñar un gesto* · cambia la vista; no entra en el historial
+
+Enseña una vez, sobre una pieza donde está montada, cómo la coge una mano con ese gesto. No mueve la pieza ni cambia el proyecto. Es animación guiada, no agarre físico. Sirve para elegir el `gesture` de un paso antes de guardarlo.
+
+- `part`* (texto)
+- `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`; por defecto `"none"`): pinch = pinzar con dos dedos; grip = sujetar; twist = girar entre los dedos; press = presionar; uncap = destapar; none = se elige según la pieza
+
+`hands_preview({"part": "p_1a2b3c4d", "gesture": "twist"})`  
+
+### hands_set_visible
+*Mostrar u ocultar las manos* · cambia la vista; no entra en el historial
+
+Enseña u oculta las manos animadas del banco Armar. Son una guía visual sincronizada con los pasos, no una simulación de agarre.
+
+- `visible`* (sí/no)
+
+`hands_set_visible({"visible": false})`  
+
+## Medir
+
+### measure_add
+*Guardar medida* · modifica el proyecto; se deshace con project_undo
+
+Mide y deja la cota dibujada en la escena y guardada en el proyecto. Se recalcula sola cuando las piezas se mueven; si la cara o la arista desaparece, la medida se conserva marcada como perdida (`status` = lost). Se puede deshacer.
+
+- `refs`* (lista de objeto {part, face, edge, point, use}): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+- `kind` (`auto` / `distance` / `angle` / `radius` / `area` / `length` / `position`; por defecto `"auto"`): auto = con dos, distance; con una, radius si es redonda, area si es otra cara, length si es otra arista. distance = la mínima, mm; angle = la abertura entre las dos, grados; radius = radio y diámetro
+- `name` (texto; por defecto `""`): Nombre corto; vacío = se pone solo
+
+`measure_add({"name": "Entre ejes", "refs": [{"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "use": "axis"}, {"part": "p_1a2b3c4d", "face": "f_5e4f3a2b", "use": "axis"}]})`  
+
+### measure_delete
+*Borrar medidas* · modifica el proyecto; se deshace con project_undo
+
+Borra medidas guardadas. Se puede deshacer.
+
+- `measures`* (lista de texto): Ids; vacío = todas
+
+`measure_delete({"measures": ["m_1a2b3c4d"]})`  
+
+### measure_entities
+*Listar caras y aristas* · consulta
+
+Caras y aristas de una pieza que se pueden medir, con su id, tipo, tamaño y dónde están ahora en el mundo (mm). De mayor a menor, o por cercanía si das `near`. Con estos ids se llama a measure.take, measure.add y a las notas.
+
+- `part`* (texto)
+- `what` (`faces` / `edges` / `both`; por defecto `"both"`)
+- `kinds` (lista de texto): Solo estos tipos: plane, cylinder, cone, sphere, torus, bspline; line, circle, ellipse, curve
+- `near` (3 × número): Ordena por cercanía a este punto del mundo, mm
+- `limit` (entero; de 1 a 400; por defecto `60`)
+
+`measure_entities({"part": "p_1a2b3c4d", "kinds": ["cylinder", "circle"]})`  
+
+### measure_list
+*Ver medidas* · consulta
+
+Medidas guardadas, calculadas con las piezas donde están ahora. `status` = lost si ya no existe algo de lo que medían: `why` dice qué y `last` es el último valor que tuvo.
+
+
+### measure_take
+*Medir* · consulta
+
+Mide sin guardar nada, con las piezas donde están ahora. Devuelve `value` y `unit` (mm, mm2 o deg), los puntos del mundo entre los que se mide y `exact`: true si sale de la geometría exacta, false si es sobre una malla (STL, 3MF). La distancia es la mínima en línea recta entre las dos entidades; si son paralelas añade `parallel_mm`, la separación perpendicular. Los ids de caras y aristas salen de measure.entities. Para dejar la cota a la vista usa measure.add.
+
+- `refs`* (lista de objeto {part, face, edge, point, use}): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+- `kind` (`auto` / `distance` / `angle` / `radius` / `area` / `length` / `position`; por defecto `"auto"`): auto = con dos, distance; con una, radius si es redonda, area si es otra cara, length si es otra arista. distance = la mínima, mm; angle = la abertura entre las dos, grados; radius = radio y diámetro
+
+`measure_take({"refs": [{"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "use": "axis"}, {"part": "p_1a2b3c4d", "face": "f_5e4f3a2b", "use": "axis"}]})`  
+`measure_take({"refs": [{"part": "p_1a2b3c4d", "edge": "e_0f1e2d3c"}]})`  
+
+### measure_update
+*Editar medida* · modifica el proyecto; se deshace con project_undo
+
+Cambia el nombre de una medida o si su cota se ve en la escena. No cambia lo que mide.
+
+- `measure`* (texto)
+- `name` (texto)
+- `visible` (sí/no): Dibujar la cota en la escena
+
+`measure_update({"measure": "m_1a2b3c4d", "visible": false})`  
+
+## Resistencia
+
+### fea_create_study
+*Crear estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Empieza un estudio de resistencia de una pieza. Después sujétala con fea.set_fixture, cárgala con fea.set_load y calcula con fea.solve. Necesita una pieza con superficies exactas (STEP) y un solo sólido, y un material con módulo de Young.
+
+- `part`* (texto): Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas
+- `name` (texto)
+- `material` (texto): Probar otro material sin cambiar la pieza; vacío = el suyo
+- `model` (`linear` / `plastic` / `hyperelastic`): linear = elástico, rápido; plastic = con deformación permanente a partir del límite elástico; hyperelastic = caucho y TPU. Vacío = linear, o hyperelastic en caucho y TPU
+- `gravity` (sí/no; por defecto `false`): Contar el peso propio, hacia abajo en el mundo
+
+`fea_create_study({"part": "p_1a2b3c4d"})`  
+
+### fea_delete_result
+*Borrar resultado de resistencia* · acción sobre archivos o el historial
+
+Quita del proyecto un resultado guardado. Se puede volver a calcular.
+
+- `result`* (texto)
+
+
+### fea_delete_study
+*Borrar estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Borra un estudio con sus fijaciones y cargas. Se puede deshacer; sus resultados guardados no se tocan.
+
+- `study`* (texto)
+
+
+### fea_duplicate_study
+*Duplicar estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra carga.
+
+- `study` (texto): Vacío = el estudio activo
+
+
+### fea_get_result
+*Leer resultado de resistencia* · consulta
+
+Resumen completo de un cálculo: el mismo que devolvió fea.solve, y si está desfasado respecto al diseño actual.
+
+- `result` (texto): Id del resultado; vacío = el último
+
+
+### fea_install_tools
+*Descargar Gmsh y CalculiX* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga Gmsh 4.15.0 y CalculiX 2.24 (65 MB) de conda-forge y los guarda en la carpeta de Agent3D.
+
+Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las deja en la carpeta de Agent3D. No instala nada en el sistema. Son programas libres con licencia GPL que Agent3D ejecuta aparte.
+
+
+
+### fea_list_results
+*Listar resultados de resistencia* · consulta
+
+Resultados guardados en el proyecto, el más reciente primero. `stale` indica que el diseño cambió después de calcular, y por qué.
+
+
+### fea_list_studies
+*Listar estudios de resistencia* · consulta
+
+Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados.
+
+
+### fea_probe
+*Consultar un punto del resultado* · consulta
+
+Valores del resultado en puntos o caras de la superficie: tensión de von Mises (MPa), desplazamiento (mm) y los demás campos.
+
+- `result` (texto): Id del resultado; vacío = el último
+- `points` (lista de 3 × número): mm, en el mundo con la pieza donde está ahora. Se usa el punto de la superficie más cercano
+- `faces` (lista de texto): Ids de cara: mínimo, media y máximo de cada una
+
+`fea_probe({"faces": ["f_9c8b7a6d"]})`  
+`fea_probe({"points": [[10, 0, 25]]})`  
+
+### fea_remove_condition
+*Quitar fijación o carga* · modifica el proyecto; se deshace con project_undo
+
+Quita fijaciones o cargas de un estudio.
+
+- `study` (texto): Vacío = el estudio activo
+- `ids`* (lista de texto): Fijaciones y cargas que se quitan
+
+
+### fea_set_fixture
+*Sujetar la pieza* · modifica el proyecto; se deshace con project_undo
+
+Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando. Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde.
+
+- `study` (texto): Vacío = el estudio activo
+- `fixture` (texto): Id de una fijación que se quiere cambiar; vacío = añadir otra
+- `faces` (lista de texto): Ids de cara de la pieza del estudio. Obligatorio al añadir
+- `kind` (`fixed` / `slide`): fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala (en un agujero, gira y desliza como sobre un eje)
+- `name` (texto)
+
+`fea_set_fixture({"faces": ["f_9c8b7a6d"]})`  
+`fea_set_fixture({"faces": ["f_9c8b7a6d"], "kind": "slide"})`  
+
+### fea_set_load
+*Cargar la pieza* · modifica el proyecto; se deshace con project_undo
+
+Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área: en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo.
+
+- `study` (texto): Vacío = el estudio activo
+- `load` (texto): Id de una carga que se quiere cambiar; vacío = añadir otra
+- `faces` (lista de texto): Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir
+- `kind` (`force` / `pressure` / `moment`): force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total
+- `value` (número): Magnitud en N, MPa o N·m. 1 kg colgado son 9,81 N
+- `direction` (`x` / `-x` / `y` / `-y` / `z` / `-z` / `push` / `pull` o 3 × número): Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. En un par es el eje de giro, regla de la mano derecha. La presión no la usa
+- `name` (texto)
+
+`fea_set_load({"kind": "force", "faces": ["f_9c8b7a6d"], "value": 50, "direction": "-z"})`  
+`fea_set_load({"kind": "pressure", "faces": ["f_1a2b3c4d"], "value": 0.4})`  
+`fea_set_load({"load": "ld_1a2b3c4d", "value": 80})`  
+
+### fea_show
+*Enseñar resultado de resistencia* · cambia la vista; no entra en el historial
+
+Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla.
+
+- `result` (texto): Id del resultado; vacío = el que se está viendo o el último
+- `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
+- `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
+- `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
+- `animate` (sí/no): Balancear entre sin carga y con carga
+- `visible` (sí/no): false vuelve a enseñar la pieza normal, para elegir caras
+
+`fea_show({"field": "von_mises"})`  
+`fea_show({"field": "displacement", "animate": true})`  
+`fea_show({"visible": false})`  
+
+### fea_solve
+*Calcular resistencia* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula tensiones y deformaciones del estudio con Gmsh y CalculiX, que deben estar instalados (mira fea.tools). Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
+
+- `study` (texto): Vacío = el estudio activo
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB
+- `converge` (sí/no; por defecto `false`): Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos
+- `title` (texto)
+
+`fea_solve({})`  
+`fea_solve({"quality": "draft"})`  
+`fea_solve({"quality": "normal", "converge": true})`  
+
+### fea_tools
+*Estado de Gmsh y CalculiX* · consulta
+
+Dice si están los programas que calculan la resistencia, de dónde salen y su versión; y, si faltan, qué se descargaría.
+
+
+### fea_update_study
+*Editar estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Cambia nombre, material de prueba, modelo o peso propio. Los resultados anteriores quedan marcados como desfasados, no se borran.
+
+- `study` (texto): Vacío = el estudio activo
+- `name` (texto)
+- `material` (texto): Id de material; «part» vuelve al de la pieza
+- `model` (`linear` / `plastic` / `hyperelastic`)
+- `gravity` (sí/no): Contar el peso propio, hacia abajo en el mundo tal como está ahora la pieza
+
+`fea_update_study({"model": "plastic"})`  
+`fea_update_study({"material": "petg"})`  
+
+## Verificación geométrica
+
+### verify_accept
+*Dar por bueno un hallazgo* · modifica el proyecto; se deshace con project_undo
+
+Marca un hallazgo como intencionado para que deje de contar. Se recuerda en las siguientes verificaciones y se puede deshacer. La IA solo debe hacerlo si el usuario ha dicho que es a propósito.
+
+- `finding`* (texto): Id del hallazgo
+- `accepted` (sí/no; por defecto `true`): false lo vuelve a poner pendiente
+- `reason` (texto; por defecto `""`): Por qué es correcto, por ejemplo «rodamiento a presión»
+
+`verify_accept({"finding": "v_1a2b3c4d5e", "reason": "Rodamiento a presión"})`  
+
+### verify_get_report
+*Leer la verificación* · consulta
+
+Último informe de verify.run, guardado con el proyecto. `stale` = las piezas cambiaron o se movieron después; `open` = hallazgos sin dar por buenos. `report` es null si nunca se ha verificado.
+
+
+### verify_run
+*Verificar la geometría* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles. Cada elemento de `findings`, del más grave al más leve, trae `kind`: interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`; thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `accuracy` es el error posible en mm y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify.accept. Que no haya hallazgos no significa que el diseño sea correcto: di siempre con qué límites se miró. Para choques al moverse usa motion.simulate.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+- `min_clearance` (número; de 0 a 20; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa
+- `min_wall` (número; de 0 a 50): mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás
+- `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Meterse menos que esto se toma como contacto, no como interferencia
+- `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
+
+`verify_run({})`  
+`verify_run({"min_clearance": 0.3, "min_wall": 1.2})`  
+`verify_run({"parts": ["p_1a2b3c4d"]})`  
+
+## Ajustes y probetas
+
+### fits_check
+*Comparar ajustes con las piezas* · consulta; cálculo largo (trabajo)
+
+Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa impresora. Cada elemento de `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = quedará más justo de lo recomendado, matches, loose = más suelto) y `change`: a qué medida llevar el agujero o el eje en el CAD. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven.
+
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print.profiles. Vacío = sin especificar
+- `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
+- `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
+- `parts` (lista de texto): Dos piezas que encajan. Vacío = todas las parejas unidas por una junta que gira o desliza
+- `kind` (`press` / `snap` / `turn` / `slide`): Ajuste que se quiere. Vacío = según la junta que las une, o giro
+
+`fits_check({"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"})`  
+`fits_check({})`  
+
+### fits_create_coupon
+*Crear probeta de ajuste* · modifica el proyecto; se deshace con project_undo
+
+Añade al proyecto dos piezas para imprimir: una placa con huecos de holgura creciente y lo que se prueba en ellos. El hueco 1 lleva un punto y está junto a la esquina cortada; el 2 lleva dos puntos, y así sucesivamente. Lamínalas con print.slice pasando `parts`, con los mismos ajustes que usarás en las piezas reales. Pregunta al usuario qué hueco funcionó y anótalo con fits.record. Los huecos van en vertical: si en tus piezas el agujero se imprime tumbado, el resultado no vale tal cual.
+
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print.profiles. Vacío = sin especificar
+- `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
+- `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
+- `kind`* (`press` / `snap` / `turn` / `slide`): press, snap, turn o slide
+- `size` (número; de 5 a 25; por defecto `8`): Medida del eje, la barra o la lengüeta, mm. Mejor la de tus piezas: el ajuste cambia algo con el tamaño
+- `count` (entero; de 3 a 8; por defecto `7`): Cuántos huecos
+- `step` (número; de 0.02 a 0.2; por defecto `0.05`): Diferencia de holgura entre un hueco y el siguiente, mm por lado
+- `start` (número; de -0.3 a 1): Holgura del primer hueco, mm por lado. Vacío = centrada en la recomendada
+
+`fits_create_coupon({"kind": "turn", "size": 8, "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"})`  
+
+### fits_forget
+*Olvidar una medida* · acción sobre archivos o el historial
+
+Borra una medida anotada, de este equipo y del proyecto; vuelve a mandar la sugerencia.
+
+- `measure`* (texto)
+
+
+### fits_list
+*Listar probetas y medidas* · consulta
+
+Probetas del proyecto, con la holgura de cada hueco y cuál funcionó, y todas las medidas anotadas en este equipo.
+
+
+### fits_recommend
+*Holgura recomendada* · consulta
+
+Qué holgura dejar entre dos piezas impresas, en mm POR LADO (en un agujero, el diámetro crece el doble; negativo = el eje es mayor). `basis` dice de dónde sale: measured = medida con una probeta en esa impresora, material y altura de capa; measured_other_layer = medida a otra altura de capa; suggested = valor general publicado, con su fuente. Di siempre cuál es: una sugerencia no está comprobada en su impresora.
+
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print.profiles. Vacío = sin especificar
+- `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
+- `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
+- `kind` (`press` / `snap` / `turn` / `slide`): press = a presión, no se suelta; snap = clic; turn = gira; slide = desliza. Vacío = los cuatro
+
+`fits_recommend({"kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg", "layer_height": 0.2})`  
+
+### fits_record
+*Anotar qué ajuste funcionó* · acción sobre archivos o el historial
+
+Guarda la holgura que funcionó de verdad para una impresora, un material y una altura de capa. Desde entonces manda sobre las sugerencias, en este proyecto y en los demás de este equipo. Anota solo lo que el usuario haya probado con la pieza en la mano, nunca una suposición.
+
+- `coupon` (texto): Probeta impresa; con ella basta `hole`
+- `hole` (entero; de 1 a 8): Número del hueco que funcionó: sus puntos
+- `kind` (`press` / `snap` / `turn` / `slide`): Sin probeta: tipo de ajuste
+- `clearance` (número; de -0.5 a 2): Sin probeta: holgura que funcionó, mm por lado
+- `printer` (texto): Vacío = la de la probeta
+- `material` (texto): Vacío = el de la probeta
+- `layer_height` (número; de 0.04 a 0.8): mm. Vacío = la de la probeta
+- `note` (texto; por defecto `""`)
+
+`fits_record({"coupon": "cp_1a2b3c4d", "hole": 4})`  
+`fits_record({"kind": "press", "clearance": 0.08, "printer": "Ender 3", "material": "pla", "layer_height": 0.2})`  
+
+### fits_remove_coupon
+*Quitar probeta* · modifica el proyecto; se deshace con project_undo
+
+Quita del proyecto las piezas de una probeta. Lo que se anotó con ella se conserva. Se puede deshacer.
+
+- `coupon`* (texto)
+
+
 ## Impresión 3D
 
 ### print_check
@@ -849,41 +1296,7 @@ Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impres
 Dice si OrcaSlicer está disponible y, si no, qué se descargaría.
 
 
-## Trabajos en segundo plano
-
-### jobs_cancel
-*Cancelar trabajo* · acción sobre archivos o el historial
-
-Pide a un trabajo que se detenga.
-
-- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
-
-
-### jobs_get
-*Consultar trabajo* · consulta
-
-Estado, progreso y resultado de un trabajo en segundo plano.
-
-- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
-
-
-### jobs_list
-*Listar trabajos* · consulta
-
-Trabajos recientes y su estado, sin resultados.
-
-
-### jobs_wait
-*Esperar trabajo* · consulta
-
-Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso.
-
-- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
-- `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
-
-`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`  
-
-## versions
+## Versiones
 
 ### versions_compare
 *Comparar versiones* · consulta
@@ -948,4 +1361,38 @@ Superpone una versión al proyecto actual en el visor. Las piezas iguales se ate
 - `blend` (número; de 0 a 1; por defecto `0.5`): 0 = solo la versión, 1 = solo lo actual, 0.5 = ambas
 
 `versions_show({"version": "v_1a2b3c4d"})`  
-`versions_show({"version": null})`
+`versions_show({"version": null})`  
+
+## Trabajos en segundo plano
+
+### jobs_cancel
+*Cancelar trabajo* · acción sobre archivos o el historial
+
+Pide a un trabajo que se detenga.
+
+- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
+
+
+### jobs_get
+*Consultar trabajo* · consulta
+
+Estado, progreso y resultado de un trabajo en segundo plano.
+
+- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
+
+
+### jobs_list
+*Listar trabajos* · consulta
+
+Trabajos recientes y su estado, sin resultados.
+
+
+### jobs_wait
+*Esperar trabajo* · consulta
+
+Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso.
+
+- `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
+- `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
+
+`jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`

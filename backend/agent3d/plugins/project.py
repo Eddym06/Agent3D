@@ -173,13 +173,15 @@ def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
 
 @command("project.list_files", "Listar archivos")
 def list_files(ctx: Context) -> list[dict[str, Any]]:
-    """Lista los proyectos .a3d y los STEP que se pueden abrir, los más recientes primero."""
+    """Lista los proyectos .a3d, los STEP y las mallas STL y 3MF que se pueden abrir, los más recientes primero.
+
+    `kind` dice cómo: project con project.open, step con import.step y mesh con import.mesh."""
     found: list[Path] = []
     for root in ctx.app.roots:
         for sub in ([root / "proyectos", root / "subidas"] if root == ctx.app.home else [root]):
-            for pattern in ("*.a3d", "*.step", "*.stp"):
+            for pattern in ("*.a3d", "*.step", "*.stp", "*.stl", "*.3mf"):
                 found += list(sub.rglob(pattern))[:500]
-    files = [{"path": str(f), "name": f.name, "kind": "project" if f.suffix == ".a3d" else "step",
+    files = [{"path": str(f), "name": f.name, "kind": {".a3d": "project", ".stl": "mesh", ".3mf": "mesh"}.get(f.suffix.lower(), "step"),
               "bytes": f.stat().st_size, "modified": f.stat().st_mtime,
               "sample": not f.is_relative_to(ctx.app.home)} for f in set(found)]
     return sorted(files, key=lambda f: -f["modified"])[:200]

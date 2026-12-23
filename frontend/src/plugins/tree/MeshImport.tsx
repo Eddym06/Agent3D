@@ -18,12 +18,22 @@ const set = useMesh.setState;
 export async function openMeshes(files: File[]) {
   set({ reading: true, info: null });
   try {
-    const paths = await Promise.all(files.map(upload));
+    await inspectMeshes(await Promise.all(files.map(upload)));
+  } catch (e) {
+    if (!(e instanceof CommandError)) useStore.getState().toast({ kind: "error", message: t("core.uploadFailed") });
+  } finally {
+    set({ reading: false });
+  }
+}
+
+export async function inspectMeshes(paths: string[]) {
+  set({ reading: true, info: null });
+  try {
     const { result } = await call<Info>("import.mesh_info", { paths });
     // Si el tamaño encaja con varias unidades no se elige ninguna: que lo diga la persona.
     set({ info: result, unit: result.sure ? result.suggested : null, split: false, fresh: false });
   } catch (e) {
-    if (!(e instanceof CommandError)) useStore.getState().toast({ kind: "error", message: t("core.uploadFailed") });
+    if (!(e instanceof CommandError)) throw e;
   } finally {
     set({ reading: false });
   }

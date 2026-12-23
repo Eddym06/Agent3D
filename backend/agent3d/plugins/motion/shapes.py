@@ -78,7 +78,10 @@ class Solid:
     @cached_property
     def manifold(self) -> manifold3d.Manifold | None:
         """Sólido para calcular intersecciones exactas. None si la malla no es cerrada."""
-        m = manifold3d.Manifold(manifold3d.Mesh(self.vertices.astype(np.float32), self.faces.astype(np.uint32)))
+        try:
+            m = manifold3d.Manifold(manifold3d.Mesh(self.vertices.astype(np.float32), self.faces.astype(np.uint32)))
+        except manifold3d.ManifoldError:  # Superficie abierta
+            return None
         return m if m.status() == manifold3d.Error.NoError and m.volume() > 0 else None
 
     @cached_property
@@ -107,10 +110,14 @@ def solid(store: GeometryStore, gid: str, quality: str = "normal") -> Solid:
     vertices, faces = weld(data.positions, data.triangles)
     meta = store.meta(gid)
     if meta.solids and meta.volume > 0:
-        props = GProp_GProps()
-        BRepGProp.VolumeProperties_s(store.shape(gid).wrapped, props)
-        m = props.MatrixOfInertia()
-        inertia = np.array([[m.Value(i, j) for j in (1, 2, 3)] for i in (1, 2, 3)], float)
+        if meta.source == "mesh":  # STL o 3MF: no hay B-Rep que integrar
+            body = trimesh.Trimesh(vertices, faces, process=False)
+            inertia = np.asarray(body.moment_inertia, float) / float(body.density)
+        else:
+            props = GProp_GProps()
+            BRepGProp.VolumeProperties_s(store.shape(gid).wrapped, props)
+            m = props.MatrixOfInertia()
+            inertia = np.array([[m.Value(i, j) for j in (1, 2, 3)] for i in (1, 2, 3)], float)
         out = Solid(vertices, faces, meta.volume, np.array(meta.center_of_mass, float), inertia, True)
         # La inercia ha de ser físicamente posible: con caras mal orientadas OpenCascade puede dar valores negativos.
         w = np.linalg.eigvalsh((inertia + inertia.T) / 2)

@@ -1,12 +1,12 @@
 /** Qué hay bajo el puntero: un vértice, una arista o una cara, en ese orden de cercanía. */
 import { Vector3 } from "three";
 import type { PickHit, SceneApi, Vec3 } from "../../core/scene";
+import type { EntityRef } from "../../core/contract.gen";
 import type { Doc } from "../../core/store";
 
 export interface EdgeShape { id: string; kind: string; line: number[]; center: Vec3 | null; closed: boolean }
 export type Use = "surface" | "axis" | "center";
-/** Igual que EntityRef de core/models.py; no sale en contract.gen porque ningún mensaje lo usa. */
-export interface EntityRef { part: string; face?: string | null; edge?: string | null; point?: Vec3 | null; use?: Use }
+export type { EntityRef };
 /** `kind`: plane, cylinder…, line, circle, curve o point. */
 export interface Target { ref: EntityRef; kind: string }
 

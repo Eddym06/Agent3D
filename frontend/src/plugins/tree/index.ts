@@ -4,7 +4,7 @@ import { t } from "../../core/i18n";
 import { definePlugin } from "../../core/plugins";
 import type { Store } from "../../core/store";
 import { visibleSelection } from "../viewer/state";
-import { MeshImport, openMeshes } from "./MeshImport";
+import { MeshImport, inspectMeshes, openMeshes } from "./MeshImport";
 import { en, es } from "./messages";
 import { Properties } from "./Properties";
 import { deleteParts, drop, groupParts, hideParts, isolateParts, onImport, showAll, useTree } from "./state";
@@ -17,7 +17,7 @@ export default definePlugin({
   id: "tree",
   messages: { es, en },
   onEvent: onImport,
-  files: () => [{ extensions: [".stl", ".3mf"], open: openMeshes }],
+  files: () => [{ extensions: [".stl", ".3mf"], open: openMeshes, openPath: (path) => inspectMeshes([path]) }],
   panels: () => [
     { id: "tree.mesh", slot: "overlay", title: t("tree.mesh.go"), order: 95, component: MeshImport },
     { id: "tree.notices", slot: "left", title: t("tree.notices"), order: 5, component: Notices, actions: NoticeActions, when: () => useTree.getState().notices.length > 0 },

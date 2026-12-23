@@ -334,7 +334,6 @@ def test_uploads_reach_the_command(rt, folder):
     assert rt.bus.execute("import.mesh_info", {"paths": [path]}).result["files"][0]["triangles"] == 12
 
 
-@pytest.mark.xfail(reason="motion/shapes.py pide la B-Rep de las mallas cerradas; el arreglo está en docs/reports/A-3.md", strict=False)
 def test_simulation_and_steps_accept_meshes(rt, run, pair):
     plate, pin = pair
     run("parts.set_material", parts=pair, material="pla")
