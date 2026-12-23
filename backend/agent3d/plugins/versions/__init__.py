@@ -214,6 +214,7 @@ class ShowParams(Params):
 def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
     """Superpone una versión al proyecto actual en el visor. Las piezas iguales se atenúan; lo quitado, lo añadido y lo cambiado se distingue por color.
 
+    Rojo: solo estaba en la versión. Verde: es nuevo. Ámbar: dónde o cómo era lo que cambió. Cambia al banco Ensamblar.
     Mira el resultado con agent.look y ciérralo con version = null al terminar.
     """
     ext = {k: v for k, v in ctx.session.ext.items() if k != "versions"}
@@ -222,6 +223,7 @@ def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
         return {"showing": None}
     v = _get(ctx, p.version)
     ctx.session.ext = {**ext, "versions": {"base": v.id, "blend": p.blend}}
+    ctx.session.mode = "assemble"  # Los demás bancos dibujan lo suyo sobre las piezas.
     return {"showing": v.name, "summary": compare_docs(v.document, ctx.doc)["summary"]}
 
 
