@@ -20,11 +20,12 @@ from typing import Any
 from nanocct.BinTools import BinTools
 from nanocct.BRep import BRep_Builder
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
+from nanocct.DESTEP import DESTEP_Parameters
 from nanocct.gp import gp_Trsf
 from nanocct.IFSelect import IFSelect_ReturnStatus
-from nanocct.Interface import Interface_Static
 from nanocct.NCollection import NCollection_Sequence
 from nanocct.Quantity import Quantity_ColorRGBA, Quantity_TypeOfColor
+from nanocct.Resource import Resource_FormatType
 from nanocct.STEPCAFControl import STEPCAFControl_Reader
 from nanocct.TCollection import TCollection_AsciiString, TCollection_ExtendedString
 from nanocct.TDataStd import TDataStd_Name
@@ -63,11 +64,12 @@ class Reader:
         reader = STEPCAFControl_Reader()
         reader.SetNameMode(True)
         reader.SetColorMode(True)
-        Interface_Static.SetIVal_s("read.stepcaf.subshapes.name", 1)
+        params = DESTEP_Parameters()
+        params.ReadSubshapeNames = True
         if not is_utf8(path):
             # Sin \X2\ y sin UTF-8: casi siempre es un CAD de Windows que escribió los acentos tal cual.
-            Interface_Static.SetCVal_s("read.step.codepage", "CP_1252")
-        if reader.ReadFile(str(path)) != IFSelect_ReturnStatus.IFSelect_RetDone:
+            params.ReadCodePage = Resource_FormatType.Resource_FormatType_CP1252
+        if reader.ReadFile(str(path), params) != IFSelect_ReturnStatus.IFSelect_RetDone:
             raise Fail("damaged")
         say("transfer")
         self.doc = TDocStd_Document(TCollection_ExtendedString("XCAF"))
