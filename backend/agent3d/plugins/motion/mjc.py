@@ -1,0 +1,406 @@
+"""Del documento a MuJoCo. Aquí, y solo aquí, se pasa de mm a m, de grados a radianes y de xyzw a wxyz.
+
+- Cada grupo de piezas unidas por juntas fijas es un cuerpo, con la masa y la inercia de su geometría real.
+- El marco de cada cuerpo nace en su centro de masa, alineado con el mundo y con las piezas en `home`.
+- Un lazo se cierra partiendo el cuerpo en dos mitades iguales que se sueldan entre sí: una cuelga del árbol y la
+  otra, de la junta que cierra. Así esa junta conserva sus límites, motor, fricción y lectura de esfuerzos.
+- Los choques se declaran por parejas de formas convexas. Entre piezas de un mismo mecanismo que ya se tocan al
+  empezar se anulan las formas que están en contacto (ese contacto lo describe la junta) y se conservan las demás:
+  la caña de un husillo no roza su agujero, pero su cabeza sí choca con el soporte al llegar.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from dataclasses import dataclass, field
+
+import fcl
+import mujoco
+import numpy as np
+
+from ...core.errors import A3DError
+from ...core.geometry import GeometryStore
+from ...core.models import Document, Joint, Motor
+from .kinematics import DOFS, WORLD, Mechanism, axes, limits_of, measure, pose_matrix
+from .shapes import quat, solid
+
+MM = 1e-3
+DEFAULT_DENSITY = 1000.0
+DEFAULT_FRICTION = 0.5
+TOUCH = 0.15  # mm: más cerca que esto, dos piezas del mismo mecanismo se consideran en contacto
+NEAR = 0.6  # mm: holgura bajo la que se anulan dos formas de piezas en contacto; cubre el error de la descomposición
+MAX_PAIRS = 60_000
+OUTER = {"cylindrical": (1, 0), "pin_slot": (1, 0), "planar": (0, 1, 2)}  # del más externo al más interno
+
+
+@dataclass
+class JointMap:
+    joint: Joint
+    body: int
+    ball: bool
+    qpos: list[int]  # en el orden de DOFS
+    dof: list[int]
+    anchor: np.ndarray  # punto de la junta en el marco del cuerpo, m
+    actuator: int = -1
+    flip: bool = False
+
+
+@dataclass
+class Built:
+    model: mujoco.MjModel
+    data: mujoco.MjData
+    mech: Mechanism
+    parts: list[str]
+    part_body: np.ndarray  # cuerpo MuJoCo de cada pieza
+    part_offset: np.ndarray  # (n, 3) posición de home respecto al marco del cuerpo, mm
+    part_quat: np.ndarray  # (n, 4) cuaternión de home, xyzw
+    joints: list[JointMap]
+    welds: list[tuple[int, int]]  # mitades que deben coincidir
+    geom_part: np.ndarray  # índice de pieza por geom; -1 = suelo
+    mass: dict[str, float]
+    notes: list[str] = field(default_factory=list)
+    ignored: list[tuple[str, str]] = field(default_factory=list)
+
+
+def wxyz(q: tuple[float, ...]) -> list[float]:
+    return [q[3], q[0], q[1], q[2]]
+
+
+def part_mass(doc: Document, store: GeometryStore, pid: str) -> tuple[float, bool]:
+    """Masa en kg y si la densidad es conocida."""
+    part = doc.parts[pid]
+    material = doc.materials.get(part.material or "")
+    density = part.density or (material.density if material else None)
+    return solid(store, part.geometry).volume * 1e-9 * (density or DEFAULT_DENSITY), density is not None
+
+
+def _friction(doc: Document, pid: str) -> float:
+    m = doc.materials.get(doc.parts[pid].material or "")
+    return m.friction if m else DEFAULT_FRICTION
+
+
+def body_props(doc: Document, store: GeometryStore, pids: list[str]) -> tuple[float, np.ndarray, np.ndarray]:
+    """Masa (kg), centro (mm) e inercia en el centro (kg·m²) de un grupo rígido, con las piezas en `home`."""
+    items = []
+    for pid in pids:
+        part, s = doc.parts[pid], solid(store, doc.parts[pid].geometry)
+        h = pose_matrix(part.home)
+        m, _ = part_mass(doc, store, pid)
+        items.append((m, h[:3, :3] @ s.com + h[:3, 3], h[:3, :3] @ (s.inertia * (m / s.volume)) @ h[:3, :3].T))
+    mass = sum(i[0] for i in items)
+    com = sum((i[0] * i[1] for i in items), np.zeros(3)) / mass
+    inertia = np.zeros((3, 3))
+    for m, c, i in items:
+        d = c - com
+        inertia += i + m * ((d @ d) * np.eye(3) - np.outer(d, d))
+    return mass, com, (inertia + inertia.T) / 2 * MM * MM
+
+
+def _add_joint(body: mujoco.MjsBody, j: Joint, com: np.ndarray, flip: bool, dt: float) -> None:
+    sign = -1.0 if flip else 1.0
+    anchor = ((np.array(j.origin) - com) * MM).tolist()
+    hard = [2 * dt, 1.0]
+    common = {"damping": [j.damping, 0, 0], "frictionloss": j.friction, "solref_friction": hard,
+              "solimp_friction": [0.95, 0.99, 1e-3, 0.5, 2]}
+    if j.type == "ball":
+        item = body.add_joint(name=f"{j.id}/0", type=mujoco.mjtJoint.mjJNT_BALL, pos=anchor, **common)
+        if j.limits:
+            item.limited, item.range = 1, [0, math.radians(max(j.limits.upper, 1e-3))]
+            item.solref_limit = hard
+        return
+    kinds, ax, lim = DOFS[j.type], axes(j), limits_of(j)
+    order = OUTER.get(j.type, (0,))
+    for i in reversed(order) if flip else order:
+        spin = kinds[i] == "r"
+        unit = math.radians(1) if spin else MM
+        item = body.add_joint(name=f"{j.id}/{i}", pos=anchor, axis=(ax[i] * sign).tolist(),
+                              type=mujoco.mjtJoint.mjJNT_HINGE if spin else mujoco.mjtJoint.mjJNT_SLIDE, **common)
+        if lim[i]:
+            item.limited, item.range = 1, [lim[i].lower * unit, lim[i].upper * unit]
+            item.solref_limit, item.solimp_limit = hard, [0.95, 0.99, 1e-4, 0.5, 2]
+
+
+def _touching(doc: Document, store: GeometryStore, a: str, b: str, pose: dict[str, np.ndarray]) -> bool:
+    """¿Las mallas reales están a menos de TOUCH mm?"""
+    oa, ob = (fcl.CollisionObject(solid(store, doc.parts[p].geometry).bvh, fcl.Transform(pose[p][:3, :3], pose[p][:3, 3]))
+              for p in (a, b))
+    if fcl.collide(oa, ob, fcl.CollisionRequest(), fcl.CollisionResult()):
+        return True
+    return fcl.distance(oa, ob, fcl.DistanceRequest(), fcl.DistanceResult()) < TOUCH
+
+
+def _names(doc: Document, pids: list[str], limit: int = 6) -> str:
+    text = ", ".join(f"«{doc.parts[p].name}»" for p in pids[:limit])
+    return text + (f" y {len(pids) - limit} más" if len(pids) > limit else "")
+
+
+def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]], *, dt: float,
+          gravity: tuple[float, float, float], floor: float | None, anchors: list[str],
+          motors: dict[str, Motor]) -> Built:
+    mech = Mechanism.build(doc, anchors=anchors)
+    notes: list[str] = []
+    if mech.locked:
+        notes.append("Estas juntas unen piezas que ya son un solo cuerpo y no hacen nada: "
+                     + ", ".join(f"«{j.name}»" for j in mech.locked) + ".")
+    masses, unknown = {}, []
+    for pid in doc.parts:
+        masses[pid], known = part_mass(doc, store, pid)
+        if not known:
+            unknown.append(pid)
+        if not solid(store, doc.parts[pid].geometry).closed:
+            notes.append(f"«{doc.parts[pid].name}» no es un sólido cerrado: su masa se estima con su envolvente.")
+    if unknown:
+        notes.append(f"Sin material asignado, se usan {DEFAULT_DENSITY:.0f} kg/m³: {_names(doc, unknown)}.")
+
+    # Las piezas arrancan donde las juntas dicen, no donde alguien las dejó.
+    start: dict[int, np.ndarray] = {}
+    values: dict[str, list[float]] = {e.joint.id: mech.values(e.joint) for e in mech.tree}
+    for c in mech.roots:
+        start |= mech.forward(c, values)
+    for k in mech.cuts:
+        values[k.id] = measure(k, mech.relative(k, start), k.value)
+        gap = mech.detached(k)
+        if gap and (gap[0] > 0.5 or gap[1] > 0.5):
+            raise A3DError("loop_open", f"El mecanismo no cierra en «{k.name}»: faltan {gap[0]:.2f} mm y {gap[1]:.2f}°.",
+                           hint="Usa joints.reset para volver a la posición de montaje, o corrige el origen y el eje de la junta.",
+                           details={"joint": k.id, "gap_mm": gap[0], "gap_deg": gap[1]})
+    apart = [e.joint for e in mech.tree if mech.detached(e.joint)] + [
+        j for j in doc.joints.values() if j.type == "fixed" and mech.detached(j)]
+    if apart:
+        notes.append("Había piezas separadas de su junta; la simulación empieza con ellas en su sitio: "
+                     + ", ".join(f"«{j.name}»" for j in apart[:6]) + ".")
+    for j in doc.joints.values():
+        for v, lim, kind in zip(values.get(j.id, []), limits_of(j), DOFS[j.type], strict=False):
+            if lim and not lim.lower - 1e-3 <= v <= lim.upper + 1e-3:
+                unit = "°" if kind == "r" else " mm"
+                raise A3DError("joint_out_of_limits", f"«{j.name}» empieza en {v:.4g}{unit}, fuera de sus límites "
+                               f"({lim.lower:g} a {lim.upper:g}).", hint="Muévela dentro de los límites o amplíalos.",
+                               details={"joint": j.id, "value": v})
+
+    spec = mujoco.MjSpec()
+    spec.compiler.degree = False
+    opt = spec.option
+    opt.timestep, opt.gravity = dt, list(gravity)
+    opt.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    opt.solver, opt.cone, opt.impratio = mujoco.mjtSolver.mjSOL_NEWTON, mujoco.mjtCone.mjCONE_ELLIPTIC, 50
+    opt.iterations, opt.tolerance = 100, 1e-10
+    # Sin reinicio automático: si algo diverge hay que decirlo, no taparlo.
+    opt.disableflags = int(mujoco.mjtDisableBit.mjDSBL_AUTORESET)
+    opt.enableflags = int(mujoco.mjtEnableBit.mjENBL_ENERGY)
+    spec.memory = 256 * 1024 * 1024
+
+    props = {i: body_props(doc, store, pids) for i, pids in enumerate(mech.bodies) if pids and i != WORLD}
+    com = {WORLD: np.zeros(3), **{i: p[1] for i, p in props.items()}}
+    # La junta que cierra un lazo se cuelga de su base y se suelda a su hijo; si el hijo es el suelo, al revés.
+    closing = []
+    for k in mech.cuts:
+        a, b = mech.body_of[k.parent], mech.body_of[k.child]
+        closing.append((k, a, b, False) if b != WORLD else (k, b, a, True))
+    share = {i: 1.0 / (1 + sum(b == i for _, _, b, _ in closing)) for i in props}
+    nodes: dict[int, mujoco.MjsBody] = {WORLD: spec.worldbody}
+
+    def inertial(node: mujoco.MjsBody, i: int) -> None:
+        m, _, inertia = props[i]
+        k = share[i]
+        node.mass, node.explicitinertial, node.ipos = m * k, True, [0, 0, 0]
+        node.fullinertia = [inertia[0, 0] * k, inertia[1, 1] * k, inertia[2, 2] * k,
+                            inertia[0, 1] * k, inertia[0, 2] * k, inertia[1, 2] * k]
+
+    free = []
+    for c, root in mech.roots.items():
+        if root != WORLD:
+            node = spec.worldbody.add_body(name=f"b{root}", pos=(com[root] * MM).tolist())
+            node.add_freejoint(name=f"free{root}")
+            inertial(node, root)
+            nodes[root] = node
+            free.append(root)
+        for e in mech.tree:
+            if mech.component[e.child] != c:
+                continue
+            node = nodes[e.parent].add_body(name=f"b{e.child}", pos=((com[e.child] - com[e.parent]) * MM).tolist())
+            _add_joint(node, e.joint, com[e.child], e.flip, dt)
+            inertial(node, e.child)
+            nodes[e.child] = node
+    for n, (k, a, b, flip) in enumerate(closing):
+        node = nodes[a].add_body(name=f"c{n}", pos=((com[b] - com[a]) * MM).tolist())
+        _add_joint(node, k, com[b], flip, dt)
+        inertial(node, b)
+        weld = spec.add_equality(name=f"w{n}", type=mujoco.mjtEq.mjEQ_WELD, objtype=mujoco.mjtObj.mjOBJ_BODY,
+                                 name1=f"b{b}", name2=f"c{n}")
+        weld.data = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+        weld.solref, weld.solimp = [2 * dt, 1], [0.99, 0.999, 1e-4, 0.5, 2]
+
+    # --- Choques ---
+    pids = list(doc.parts)
+    count = {p: len(hulls[doc.parts[p].geometry]) for p in pids}
+    poses = {p: start[mech.body_of[p]] @ pose_matrix(doc.parts[p].home) for p in pids}
+    boxes = {}
+    for p in pids:
+        v = solid(store, doc.parts[p].geometry).hull @ poses[p][:3, :3].T + poses[p][:3, 3]
+        boxes[p] = v.min(axis=0), v.max(axis=0)
+    for gid in dict.fromkeys(doc.parts[p].geometry for p in pids):
+        for i, h in [*enumerate(hulls[gid]), ("hull", solid(store, gid).hull)]:
+            mesh = spec.add_mesh(name=f"{gid}/{i}")
+            mesh.uservert = (h * MM).ravel().tolist()
+            mesh.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
+    for pid in pids:
+        part, i = doc.parts[pid], mech.body_of[pid]
+        for n in range(count[pid]):
+            nodes[i].add_geom(name=f"{pid}/{n}", type=mujoco.mjtGeom.mjGEOM_MESH, meshname=f"{part.geometry}/{n}",
+                              pos=((np.array(part.home.position) - com[i]) * MM).tolist(), quat=wxyz(part.home.quat),
+                              contype=0, conaffinity=0)
+        if floor is not None and i != WORLD:  # Contra un plano basta la envolvente, y es exacta.
+            nodes[i].add_geom(name=f"{pid}/floor", type=mujoco.mjtGeom.mjGEOM_MESH, meshname=f"{part.geometry}/hull",
+                              pos=((np.array(part.home.position) - com[i]) * MM).tolist(), quat=wxyz(part.home.quat),
+                              contype=0, conaffinity=0)
+    # El contacto de MuJoCo acopla deslizar con separarse: con la misma rigidez en ambos sentidos, una pieza que resbala
+    # da saltitos. Una referencia tangencial más blanda lo evita a cambio de una deriva de décimas de mm por segundo.
+    contact = {"condim": 3, "solref": [8 * dt, 1.0], "solreffriction": [0.05, 1.0], "solimp": [0.95, 0.99, 1e-4, 0.5, 2]}
+    touching: set[tuple[str, str]] = set()
+    pairs = 0
+    for a, b in itertools.combinations(pids, 2):
+        if mech.body_of[a] == mech.body_of[b]:
+            continue
+        linked = mech.component[mech.body_of[a]] == mech.component[mech.body_of[b]]
+        near = (boxes[a][0] - TOUCH <= boxes[b][1]).all() and (boxes[b][0] - TOUCH <= boxes[a][1]).all()
+        if near and linked and _touching(doc, store, a, b, poses):
+            touching.add((a, b))
+        mu = math.sqrt(_friction(doc, a) * _friction(doc, b))
+        for i, k in itertools.product(range(count[a]), range(count[b])):
+            pair = spec.add_pair(name=f"{a}|{b}|{i}|{k}", geomname1=f"{a}/{i}", geomname2=f"{b}/{k}", **contact)
+            pair.friction = [mu, mu, 0.005, 0.0001, 0.0001]
+            pairs += 1
+        if pairs > MAX_PAIRS:
+            raise A3DError("too_many_pairs", "Hay demasiadas piezas sueltas para calcular sus choques.",
+                           hint="Une con juntas fijas las que no se mueven entre sí, o simula en modo borrador.")
+    if floor is not None:
+        spec.worldbody.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[10, 10, 0.1],
+                                pos=[0, 0, floor * MM], contype=0, conaffinity=0)
+        for pid in pids:
+            if mech.body_of[pid] == WORLD:
+                continue
+            mu = _friction(doc, pid)
+            pair = spec.add_pair(name=f"floor|{pid}", geomname1="floor", geomname2=f"{pid}/floor", **contact)
+            pair.friction = [mu, mu, 0.005, 0.0001, 0.0001]
+
+    for jid, motor in motors.items():
+        act = spec.add_actuator(name=jid, target=f"{jid}/0", trntype=mujoco.mjtTrn.mjTRN_JOINT)
+        if motor.max_force:
+            act.forcelimited, act.forcerange = 1, [-motor.max_force, motor.max_force]
+    try:
+        model = spec.compile()
+    except ValueError as exc:
+        raise A3DError("model_invalid", "MuJoCo no acepta este ensamble.", hint="Revisa piezas muy finas o sin volumen.",
+                       details=str(exc)[:500]) from exc
+
+    data = mujoco.MjData(model)
+    maps = []
+    entries = [(e.joint, f"b{e.child}", com[e.child], e.flip) for e in mech.tree] + [
+        (k, f"c{n}", com[b], flip) for n, (k, _, b, flip) in enumerate(closing)]
+    for j, body, center, flip in entries:
+        ids = [model.joint(f"{j.id}/{i}").id for i in range(1 if j.type == "ball" else len(DOFS[j.type]))]
+        jm = JointMap(j, model.body(body).id, j.type == "ball", [int(model.jnt_qposadr[i]) for i in ids],
+                      [int(model.jnt_dofadr[i]) for i in ids], (np.array(j.origin) - center) * MM, flip=flip)
+        if j.id in motors:
+            jm.actuator = model.actuator(j.id).id
+        if jm.ball:
+            r = mech.relative(j, start)[:3, :3]
+            data.qpos[jm.qpos[0]: jm.qpos[0] + 4] = wxyz(quat(r.T if flip else r))
+        else:
+            for adr, v, kind in zip(jm.qpos, values[j.id], DOFS[j.type], strict=True):
+                data.qpos[adr] = v * (math.radians(1) if kind == "r" else MM)
+        maps.append(jm)
+    for root in free:
+        adr = model.jnt_qposadr[model.joint(f"free{root}").id]
+        t = start[root]
+        data.qpos[adr: adr + 3] = (t[:3, :3] @ com[root] + t[:3, 3]) * MM
+        data.qpos[adr + 3: adr + 7] = wxyz(quat(t[:3, :3]))
+    mujoco.mj_forward(model, data)
+
+    geom_part = np.full(model.ngeom, -1)
+    for i, pid in enumerate(pids):
+        for n in range(count[pid]):
+            geom_part[model.geom(f"{pid}/{n}").id] = i
+        if floor is not None and mech.body_of[pid] != WORLD:
+            geom_part[model.geom(f"{pid}/floor").id] = i
+    built = Built(
+        model, data, mech, pids,
+        np.array([0 if mech.body_of[p] == WORLD else model.body(f"b{mech.body_of[p]}").id for p in pids], int),
+        np.array([np.array(doc.parts[p].home.position) - com[mech.body_of[p]] for p in pids]).reshape(-1, 3),
+        np.array([doc.parts[p].home.quat for p in pids]).reshape(-1, 4),
+        maps, [(model.body(f"b{b}").id, model.body(f"c{n}").id) for n, (_, _, b, _) in enumerate(closing)],
+        geom_part, masses, notes)
+    off = _nested_pairs(built, doc, touching)
+    if off:
+        for name in off:
+            spec.delete(spec.pair(name))
+        built.model = spec.compile()
+        built.data = mujoco.MjData(built.model)
+        built.data.qpos[:] = data.qpos
+        mujoco.mj_forward(built.model, built.data)
+    _tune_motors(built, motors, dt)
+    return built
+
+
+def _nested_pairs(b: Built, doc: Document, touching: set[tuple[str, str]]) -> list[str]:
+    """Parejas de formas que empiezan en contacto dentro de un mecanismo o clavadas entre sí: harían saltar el ensamble."""
+    model, data = b.model, b.data
+    off: set[int] = set()
+    clash: set[tuple[str, str]] = set()
+    parts = [(int(b.geom_part[x]), int(b.geom_part[y])) for x, y in zip(model.pair_geom1, model.pair_geom2, strict=True)]
+    where = {(int(x), int(y)): i for i, (x, y) in enumerate(zip(model.pair_geom1, model.pair_geom2, strict=True))}
+    segment = np.zeros(6)
+    for i, (x, y) in enumerate(parts):
+        if min(x, y) < 0 or (b.parts[min(x, y)], b.parts[max(x, y)]) not in touching:
+            continue
+        if mujoco.mj_geomDistance(model, data, int(model.pair_geom1[i]), int(model.pair_geom2[i]), 2 * NEAR * MM, segment) < NEAR * MM:
+            off.add(i)
+    sunk: set[str] = set()
+    for i in range(data.ncon):
+        c = data.contact[i]
+        if c.dist >= -0.05 * MM:
+            continue
+        pa, pb = sorted(int(b.geom_part[g]) for g in c.geom)
+        if pa < 0:
+            sunk.add(b.parts[pb])
+            continue
+        pair = where.get((int(c.geom[0]), int(c.geom[1])), where.get((int(c.geom[1]), int(c.geom[0])), -1))
+        off.add(pair)
+        clash.add((b.parts[pa], b.parts[pb]))
+    if sunk:
+        raise A3DError("floor_overlap", f"Estas piezas empiezan por debajo del suelo: {_names(doc, sorted(sunk))}.",
+                       hint="Baja el suelo con floor_z o quítalo con floor=false.")
+    b.ignored = sorted(touching | clash)
+    loose = [(x, y) for x, y in sorted(clash)
+             if b.mech.component[b.mech.body_of[x]] != b.mech.component[b.mech.body_of[y]]]
+    if loose:
+        b.notes.append("Estas piezas empiezan metidas una en otra, así que se ignora el contacto en esa zona: "
+                       + "; ".join(f"«{doc.parts[x].name}» y «{doc.parts[y].name}»" for x, y in loose[:6]) + ".")
+    return [model.pair(i).name for i in sorted(off)]
+
+
+def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
+    """Ganancias. Si no se dan, salen de la inercia que ve cada junta, para que el motor sea rígido pero estable."""
+    model, data = b.model, b.data
+    full = np.zeros((model.nv, model.nv))
+    mujoco.mj_fullM(model, data, full)
+    omega = min(300.0, 0.15 / dt)
+    for jm in b.joints:
+        if jm.actuator < 0:
+            continue
+        motor, a = motors[jm.joint.id], jm.actuator
+        inertia = max(float(full[jm.dof[0], jm.dof[0]]), 1e-9)
+        model.actuator_gaintype[a] = mujoco.mjtGain.mjGAIN_FIXED
+        model.actuator_biastype[a] = mujoco.mjtBias.mjBIAS_AFFINE
+        kp = kv = 0.0
+        if motor.kind == "position":
+            kp = motor.stiffness if motor.stiffness is not None else inertia * omega**2
+            kv = motor.damping if motor.damping is not None else 2 * math.sqrt(kp * inertia)
+            model.actuator_gainprm[a, 0] = kp
+        elif motor.kind == "velocity":
+            kv = motor.damping if motor.damping is not None else inertia * omega * 2
+            model.actuator_gainprm[a, 0] = kv
+        else:
+            model.actuator_gainprm[a, 0] = 1.0
+        model.actuator_biasprm[a, :3] = [0, -kp, -kv]

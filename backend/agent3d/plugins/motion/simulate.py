@@ -1,0 +1,387 @@
+"""Ejecuta la simulación, vigila que sea estable y resume lo que pasó.
+
+Resultado binario A3DS (little endian), en /api/x/motion/runs/{id}:
+    4 bytes  «A3DS»
+    u32      versión (1)
+    u32      longitud de la cabecera JSON, rellena con espacios a múltiplo de 4
+    JSON     {id, times: n, parts: [id...], channels: [{joint, key, unit}...], summary: {...}, ...}
+    f32[]    tiempos, s (n)
+    f32[]    poses x y z qx qy qz qw en mm, por fotograma y pieza (n * piezas * 7)
+    f32[]    canales por fotograma (n * canales)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import struct
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+import mujoco
+import numpy as np
+
+from ...core.errors import A3DError
+from ...core.models import Document
+from .kinematics import DOFS, UNIT
+from .mjc import MM, Built
+
+DEG = 180 / math.pi
+CHANNEL_UNITS = {"force": "N", "torque": "N*m", "motor_force": "N", "motor_torque": "N*m", "energy": "J"}
+
+
+@dataclass
+class Load:
+    part: int
+    force: np.ndarray
+    torque: np.ndarray
+    start: float
+    end: float
+
+
+@dataclass
+class Stop:
+    joint: str | None
+    channel: str
+    above: float | None
+    below: float | None
+
+
+@dataclass
+class Plan:
+    duration: float
+    fps: int
+    signals: dict[str, tuple[np.ndarray, np.ndarray]]  # junta -> tiempos, valores en unidades internas
+    loads: list[Load] = field(default_factory=list)
+    stops: list[Stop] = field(default_factory=list)
+    velocities: dict[str, float] = field(default_factory=dict)  # unidades internas
+
+
+@dataclass
+class Record:
+    times: np.ndarray
+    poses: np.ndarray
+    channels: list[dict[str, str]]
+    series: np.ndarray
+    peaks: np.ndarray  # máximo absoluto de cada canal, mirando todos los pasos
+    peak_times: np.ndarray
+    contacts: list[dict[str, Any]]
+    stable: bool
+    reason: str | None
+    stopped_by: str | None
+    gap: float  # mm, apertura máxima de los lazos
+    gained: float  # J ganados sin motores ni cargas
+
+
+def _quat_mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Producto de cuaterniones xyzw por filas."""
+    ax, ay, az, aw = a.T
+    bx, by, bz, bw = b.T
+    return np.stack([aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+                     aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz], axis=1)
+
+
+def _poses(b: Built) -> np.ndarray:
+    r = b.data.xmat[b.part_body].reshape(-1, 3, 3)
+    p = b.data.xpos[b.part_body] / MM + np.einsum("nij,nj->ni", r, b.part_offset)
+    q = b.data.xquat[b.part_body][:, [1, 2, 3, 0]]
+    return np.hstack([p, _quat_mul(q, b.part_quat)])
+
+
+def channels_of(b: Built) -> list[dict[str, str]]:
+    out = []
+    for jm in b.joints:
+        kinds = "r" if jm.ball else DOFS[jm.joint.type]
+        for i, k in enumerate(kinds):
+            tail = "" if i == 0 else str(i + 1)
+            out.append({"joint": jm.joint.id, "key": f"value{tail}", "unit": UNIT[k]})
+            out.append({"joint": jm.joint.id, "key": f"velocity{tail}", "unit": f"{UNIT[k]}/s"})
+        out.append({"joint": jm.joint.id, "key": "force", "unit": "N"})
+        out.append({"joint": jm.joint.id, "key": "torque", "unit": "N*m"})
+        if jm.actuator >= 0:
+            out.append({"joint": jm.joint.id, "key": "motor", "unit": "N*m" if kinds[0] == "r" else "N"})
+    out.append({"joint": "", "key": "energy", "unit": "J"})
+    return out
+
+
+def _sample(b: Built, qpos: np.ndarray, qvel: np.ndarray, out: np.ndarray) -> None:
+    """Lee todos los canales. Fuerza y par son los que la base ejerce sobre el hijo, en el origen de la junta."""
+    d, m = b.data, b.model
+    n = 0
+    for jm in b.joints:
+        if jm.ball:
+            a = jm.qpos[0]
+            out[n] = 2 * math.atan2(math.hypot(*qpos[a + 1: a + 4]), abs(qpos[a])) * DEG
+            out[n + 1] = math.hypot(*qvel[jm.dof[0]: jm.dof[0] + 3]) * DEG
+            n += 2
+        else:
+            for qa, da, k in zip(jm.qpos, jm.dof, DOFS[jm.joint.type], strict=True):
+                scale = DEG if k == "r" else 1 / MM
+                out[n], out[n + 1] = qpos[qa] * scale, qvel[da] * scale
+                n += 2
+        c = d.cfrc_int[jm.body]
+        f = c[3:]
+        point = d.xpos[jm.body] + d.xmat[jm.body].reshape(3, 3) @ jm.anchor
+        arm = d.subtree_com[m.body_rootid[jm.body]] - point
+        t = c[:3] + np.array([arm[1] * f[2] - arm[2] * f[1], arm[2] * f[0] - arm[0] * f[2], arm[0] * f[1] - arm[1] * f[0]])
+        out[n], out[n + 1] = math.sqrt(f @ f), math.sqrt(t @ t)
+        n += 2
+        if jm.actuator >= 0:
+            out[n] = d.actuator_force[jm.actuator]
+            n += 1
+    out[n] = d.energy[0] + d.energy[1]
+
+
+def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Record:
+    m, d = b.model, b.data
+    dt = float(m.opt.timestep)
+    steps = max(1, round(plan.duration / dt))
+    frames = max(2, round(plan.duration * plan.fps) + 1)
+    marks = np.round(np.linspace(0, steps, frames)).astype(int)
+    channels = channels_of(b)
+    column = {(c["joint"], c["key"]): i for i, c in enumerate(channels)}
+    now = np.zeros(len(channels))
+    peak, peak_time = np.zeros(len(channels)), np.zeros(len(channels))
+    times, poses, series = [], [], []
+    pairs: dict[tuple[int, int], dict[str, float]] = {}
+    signals = [(jm.actuator, *plan.signals[jm.joint.id]) for jm in b.joints if jm.joint.id in plan.signals]
+    for jm in b.joints:
+        if jm.joint.id in plan.velocities:
+            d.qvel[jm.dof[0]] = plan.velocities[jm.joint.id]
+    passive = not signals and not plan.loads
+    stable, reason, stopped, gap, gained, first_energy = True, None, None, 0.0, 0.0, None
+    kinetic = 0.0
+    mark = 0
+    size = max(float(m.stat.extent), 0.01)
+
+    for step in range(steps + 1):
+        t = step * dt
+        for act, ts, vs in signals:
+            d.ctrl[act] = np.interp(t, ts, vs)
+        if plan.loads:
+            d.xfrc_applied[:] = 0
+            for load in plan.loads:
+                if load.start <= t <= load.end:
+                    body = b.part_body[load.part]
+                    r = d.xmat[body].reshape(3, 3)
+                    point = d.xpos[body] + r @ (b.part_offset[load.part] * MM)
+                    d.xfrc_applied[body, :3] += load.force
+                    d.xfrc_applied[body, 3:] += load.torque + np.cross(point - d.xipos[body], load.force)
+        qpos, qvel = d.qpos.copy(), d.qvel.copy()
+        if step < steps:
+            mujoco.mj_step(m, d)
+        else:
+            mujoco.mj_forward(m, d)
+        # Tras mj_step, posiciones de cuerpos, contactos y fuerzas corresponden al instante t, antes de integrar.
+        if not np.isfinite(d.qacc).all() or not np.isfinite(d.qpos).all():
+            stable, reason = False, "aparecieron valores no numéricos"
+        elif any(d.warning[i].number for i in (mujoco.mjtWarning.mjWARN_BADQPOS, mujoco.mjtWarning.mjWARN_BADQVEL,
+                                               mujoco.mjtWarning.mjWARN_BADQACC)):
+            stable, reason = False, "las velocidades se dispararon"
+        elif np.abs(d.cvel[1:, 3:]).max(initial=0) > 1e3 or np.abs(d.xpos).max() > 1e3 + 100 * size:
+            stable, reason = False, "alguna pieza salió despedida"
+        if not stable:
+            break
+        mujoco.mj_rnePostConstraint(m, d)
+        _sample(b, qpos, qvel, now)
+        better = np.abs(now) > np.abs(peak)
+        peak[better], peak_time[better] = now[better], t
+        e = float(now[-1])
+        first_energy = e if first_energy is None else first_energy
+        kinetic = max(kinetic, float(d.energy[1]))
+        gained = max(gained, e - first_energy)
+        for x, y in b.welds:
+            gap = max(gap, float(np.linalg.norm(d.xpos[x] - d.xpos[y])) / MM)
+        if d.ncon:
+            _contacts(b, pairs, t)
+        if mark < frames and step >= marks[mark]:
+            while mark < frames and step >= marks[mark]:
+                mark += 1
+            times.append(t)
+            poses.append(_poses(b))
+            series.append(now.copy())
+            tick(step / steps, t)
+        for s in plan.stops:
+            v = now[column[s.joint or "", s.channel]]
+            if (s.above is not None and v > s.above) or (s.below is not None and v < s.below):
+                name = next((j.joint.name for j in b.joints if j.joint.id == s.joint), "")
+                word = f"superó {s.above:g}" if s.above is not None and v > s.above else f"bajó de {s.below:g}"
+                stopped = f"«{name}» ({s.channel}) {word} en t = {t:.3f} s"
+        if stopped:
+            if times[-1] != t:
+                times.append(t)
+                poses.append(_poses(b))
+                series.append(now.copy())
+            break
+    if len(times) < 2:
+        raise A3DError("simulation_diverged", f"La simulación falló nada más empezar: {reason or 'sin datos'}.",
+                       hint="Revisa piezas solapadas, límites y ganancias de motores, o prueba en modo borrador.")
+    return Record(np.array(times), np.array(poses), channels, np.array(series), peak, peak_time, _contact_list(b, pairs, dt),
+                  stable, reason, stopped, gap, gained if passive and gained > 0.02 * kinetic + 1e-9 else 0.0)
+
+
+def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float) -> None:
+    d = b.data
+    n = d.ncon
+    adr = np.array(d.contact.efc_address[:n])
+    on = adr >= 0
+    if not on.any():
+        return
+    geoms = np.array(d.contact.geom[:n])[on]
+    force = d.efc_force[adr[on]]
+    totals: dict[tuple[int, int], float] = {}
+    for (g1, g2), f in zip(geoms.tolist(), force.tolist(), strict=True):
+        if f <= 0:
+            continue
+        x, y = int(b.geom_part[g1]), int(b.geom_part[g2])
+        key = (x, y) if x < y else (y, x)
+        totals[key] = totals.get(key, 0.0) + f
+    for key, f in totals.items():
+        c = pairs.setdefault(key, {"peak": 0.0, "at": t, "first": t, "last": t, "steps": 0, "sum": 0.0})
+        if f > c["peak"]:
+            c["peak"], c["at"] = f, t
+        c["last"], c["steps"], c["sum"] = t, c["steps"] + 1, c["sum"] + f
+
+
+def _contact_list(b: Built, pairs: dict[tuple[int, int], dict[str, float]], dt: float) -> list[dict[str, Any]]:
+    out = []
+    for (x, y), c in sorted(pairs.items(), key=lambda kv: -kv[1]["peak"]):
+        out.append({"a": None if x < 0 else b.parts[x], "b": b.parts[y], "peak_force_N": _r(c["peak"]), "peak_at_s": _r(c["at"]),
+                    "mean_force_N": _r(c["sum"] / c["steps"]), "first_s": _r(c["first"]), "last_s": _r(c["last"]),
+                    "contact_time_s": _r(c["steps"] * dt)})
+    return out
+
+
+def _r(v: float, digits: int = 4) -> float:
+    return float(f"{float(v):.{digits}g}")
+
+
+def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[str]) -> dict[str, Any]:
+    """Resumen legible: es lo que leen la persona y la IA. Las series completas van aparte."""
+    warnings = list(b.notes) + notes
+    end = float(rec.times[-1])
+    if not rec.stable:
+        warnings.insert(0, f"INESTABLE: {rec.reason} en t ≈ {end:.3f} s. Lo posterior no se calculó y lo anterior no es de fiar.")
+    if rec.gap > 0.1:
+        warnings.append(f"Los lazos del mecanismo llegaron a abrirse {rec.gap:.2f} mm: revisa ejes y orígenes de sus juntas.")
+    if rec.gained:
+        warnings.append(f"El conjunto ganó {rec.gained:.3g} J sin motores ni cargas; la precisión es baja, prueba con un paso menor.")
+    joints = []
+    last = rec.series[max(0, int(len(rec.series) * 0.95)):]
+    for jm in b.joints:
+        idx = {c["key"]: i for i, c in enumerate(rec.channels) if c["joint"] == jm.joint.id}
+        v = rec.series[:, idx["value"]]
+        item: dict[str, Any] = {
+            "id": jm.joint.id, "name": jm.joint.name, "type": jm.joint.type, "unit": rec.channels[idx["value"]]["unit"],
+            "start": _r(v[0]), "end": _r(v[-1]), "min": _r(v.min()), "max": _r(v.max()),
+            "peak_force_N": _r(rec.peaks[idx["force"]]), "peak_force_at_s": _r(rec.peak_times[idx["force"]]),
+            "peak_torque_Nm": _r(rec.peaks[idx["torque"]]), "peak_torque_at_s": _r(rec.peak_times[idx["torque"]]),
+            "end_force_N": _r(last[:, idx["force"]].mean()), "end_torque_Nm": _r(last[:, idx["torque"]].mean()),
+        }
+        if "value2" in idx:
+            item["second_end"] = _r(rec.series[-1, idx["value2"]])
+        if "motor" in idx:
+            item["peak_motor"] = _r(rec.peaks[idx["motor"]])
+            item["motor_unit"] = rec.channels[idx["motor"]]["unit"]
+            motor = jm.joint.motor
+            if motor and motor.max_force and abs(rec.peaks[idx["motor"]]) >= motor.max_force * 0.999:
+                item["motor_saturated"] = True
+                warnings.append(f"El motor de «{jm.joint.name}» llegó a su esfuerzo máximo ({motor.max_force:g}).")
+        lim = jm.joint.limits
+        if lim and jm.joint.type != "ball":
+            tol = 0.01 * max(lim.upper - lim.lower, 1e-6)
+            if v[0] > lim.lower + tol and v.min() <= lim.lower + tol:
+                item["hit_limit"] = "lower"
+            elif v[0] < lim.upper - tol and v.max() >= lim.upper - tol:
+                item["hit_limit"] = "upper"
+        joints.append(item)
+    final = []
+    q0, q1 = rec.poses[0], rec.poses[-1]
+    for i, pid in enumerate(b.parts):
+        moved = float(np.linalg.norm(q1[i, :3] - q0[i, :3]))
+        turned = 2 * math.degrees(math.acos(min(1.0, abs(float(q0[i, 3:] @ q1[i, 3:])))))
+        if moved > 0.05 or turned > 0.05:
+            final.append({"part": pid, "name": doc.parts[pid].name, "position": [round(float(x), 2) for x in q1[i, :3]],
+                          "quat": [round(float(x), 5) for x in q1[i, 3:]], "moved_mm": _r(moved), "turned_deg": _r(turned)})
+    final.sort(key=lambda x: -x["moved_mm"])
+    contacts = [{**c, "names": ["Suelo" if c["a"] is None else doc.parts[c["a"]].name, doc.parts[c["b"]].name]} for c in rec.contacts[:20]]
+    if rec.contacts:
+        warnings.append("Los picos de contacto dependen de la rigidez supuesta: úsalos como orden de magnitud.")
+    return {
+        "stable": rec.stable, "draft": draft, "duration_s": _r(end), "stopped_by": rec.stopped_by,
+        "total_mass_kg": _r(sum(b.mass.values())), "joints": joints, "parts": final[:60], "parts_moved": len(final),
+        "contacts": contacts, "contacts_total": len(rec.contacts), "warnings": warnings,
+        "ignored_contacts": len(b.ignored),
+    }
+
+
+def design_key(doc: Document) -> str:
+    """Huella de lo que afecta a una simulación: si cambia, el resultado guardado está desfasado."""
+    parts = [(p.id, p.geometry, p.home.model_dump(), p.density, p.material) for p in doc.parts.values()]
+    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()]
+    used = {p.material for p in doc.parts.values()}
+    materials = [(m.id, m.density, m.friction) for m in doc.materials.values() if m.id in used]
+    return hashlib.sha256(json.dumps([parts, joints, materials], sort_keys=True).encode()).hexdigest()[:16]
+
+
+def encode(run_id: str, title: str, key: str, created: float, params: dict[str, Any], b: Built, rec: Record,
+           summary: dict[str, Any]) -> bytes:
+    head = json.dumps({
+        "id": run_id, "title": title, "design": key, "created": created, "params": params, "times": len(rec.times),
+        "parts": b.parts, "channels": rec.channels, "summary": summary,
+    }, ensure_ascii=False, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    return b"".join([b"A3DS", struct.pack("<II", 1, len(head)), head, rec.times.astype("<f4").tobytes(),
+                     rec.poses.astype("<f4").tobytes(), rec.series.astype("<f4").tobytes()])
+
+
+@dataclass
+class Run:
+    head: dict[str, Any]
+    times: np.ndarray
+    poses: np.ndarray
+    series: np.ndarray
+
+
+def header(raw: bytes) -> tuple[dict[str, Any], int]:
+    try:
+        if raw[:4] != b"A3DS":
+            raise ValueError("firma")
+        version, size = struct.unpack_from("<II", raw, 4)
+        if version != 1:
+            raise ValueError("versión")
+        head = json.loads(raw[12: 12 + size])
+        n, p, c = int(head["times"]), len(head["parts"]), len(head["channels"])
+        if len(raw) != 12 + size + 4 * n * (1 + 7 * p + c):
+            raise ValueError("tamaño")
+        return head, 12 + size
+    except (ValueError, KeyError, TypeError, struct.error) as exc:
+        raise A3DError("run_invalid", "La simulación guardada está dañada.", hint="Vuelve a simular.", details=str(exc)) from exc
+
+
+def decode(raw: bytes) -> Run:
+    head, at = header(raw)
+    n, p, c = head["times"], len(head["parts"]), len(head["channels"])
+    data = np.frombuffer(raw, "<f4", offset=at)
+    return Run(head, data[:n], data[n: n + n * p * 7].reshape(n, p, 7), data[n + n * p * 7:].reshape(n, c))
+
+
+def reduce_series(t: np.ndarray, v: np.ndarray, points: int) -> list[list[float]]:
+    """Menos puntos sin perder la forma ni los picos (Largest Triangle Three Buckets)."""
+    n = len(t)
+    if n <= points:
+        return [[_r(a, 5), _r(b, 5)] for a, b in zip(t, v, strict=True)]
+    edges = np.linspace(1, n - 1, points - 1).astype(int)
+    keep, a = [0], 0
+    for i in range(points - 2):
+        lo, hi = edges[i], max(edges[i + 1], edges[i] + 1)
+        nlo, nhi = (edges[i + 1], max(edges[i + 2], edges[i + 1] + 1)) if i + 2 < len(edges) else (n - 1, n)
+        ct, cv = t[nlo:nhi].mean(), v[nlo:nhi].mean()
+        area = np.abs((t[a] - ct) * (v[lo:hi] - v[a]) - (t[a] - t[lo:hi]) * (cv - v[a]))
+        a = lo + int(np.argmax(area))
+        keep.append(a)
+    # El máximo absoluto se incluye siempre.
+    keep = sorted({*keep, n - 1, int(np.argmax(np.abs(v)))})
+    return [[_r(t[i], 5), _r(v[i], 5)] for i in keep]

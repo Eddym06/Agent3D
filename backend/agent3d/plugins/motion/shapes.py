@@ -1,0 +1,215 @@
+"""Datos sólidos de cada geometría: malla soldada, masa, inercia, envolventes convexas y modelos de choque.
+
+Lo comparten `motion` y `steps`. Las geometrías son inmutables, así que todo se guarda mientras viva el proyecto.
+Unidades internas: mm.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import sys
+import weakref
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from functools import cached_property
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import fcl
+import manifold3d
+import numpy as np
+import trimesh
+from nanocct.BRepGProp import BRepGProp
+from nanocct.GProp import GProp_GProps
+
+from ...core.errors import A3DError
+from ...core.geometry import GeometryStore
+
+if TYPE_CHECKING:
+    from ...core.jobs import JobContext, JobManager
+
+log = logging.getLogger("agent3d.motion")
+COACD_OPTIONS: dict[str, Any] = {
+    "threshold": 0.15, "preprocess_mode": "off", "resolution": 500, "mcts_nodes": 10, "mcts_iterations": 10,
+    "mcts_max_depth": 1, "max_ch_vertex": 48, "decimate": True, "max_convex_hull": 32, "seed": 0,
+}
+COACD_TIMEOUT = 90.0
+
+
+@dataclass
+class Solid:
+    vertices: np.ndarray  # (n, 3) float64, soldados
+    faces: np.ndarray  # (m, 3) int64
+    volume: float  # mm³
+    com: np.ndarray  # mm
+    inertia: np.ndarray  # (3, 3) mm⁵ con densidad 1, respecto al centro de masa
+    closed: bool  # False: superficie abierta, masa estimada con su envolvente
+    hulls: dict[str, list[np.ndarray]] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+
+    @cached_property
+    def lo(self) -> np.ndarray:
+        return self.vertices.min(axis=0)
+
+    @cached_property
+    def hi(self) -> np.ndarray:
+        return self.vertices.max(axis=0)
+
+    @cached_property
+    def hull(self) -> np.ndarray:
+        """Vértices de la envolvente convexa."""
+        try:
+            return np.asarray(trimesh.convex.convex_hull(self.vertices).vertices, float)
+        except Exception:
+            # Una chapa plana no tiene envolvente con volumen: se le da un grosor mínimo.
+            return np.vstack([self.vertices - 0.05, self.vertices + 0.05])
+
+    @cached_property
+    def bvh(self) -> fcl.BVHModel:
+        model = fcl.BVHModel()
+        model.beginModel(len(self.vertices), len(self.faces))
+        model.addSubModel(self.vertices, self.faces)
+        model.endModel()
+        return model
+
+    @cached_property
+    def manifold(self) -> manifold3d.Manifold | None:
+        """Sólido para calcular intersecciones exactas. None si la malla no es cerrada."""
+        m = manifold3d.Manifold(manifold3d.Mesh(self.vertices.astype(np.float32), self.faces.astype(np.uint32)))
+        return m if m.status() == manifold3d.Error.NoError and m.volume() > 0 else None
+
+    @cached_property
+    def digest(self) -> str:
+        h = hashlib.sha1(np.round(self.vertices, 3).astype("<f4").tobytes())
+        h.update(self.faces.astype("<u4").tobytes())
+        return h.hexdigest()[:16]
+
+
+_cache: weakref.WeakKeyDictionary[GeometryStore, dict[tuple[str, str], Solid]] = weakref.WeakKeyDictionary()
+
+
+def weld(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    mesh = trimesh.Trimesh(positions.astype(float), triangles.astype(np.int64), process=False)
+    mesh.merge_vertices(digits_vertex=4)
+    mesh.update_faces(mesh.nondegenerate_faces())
+    mesh.remove_unreferenced_vertices()
+    return np.asarray(mesh.vertices, float), np.asarray(mesh.faces, np.int64)
+
+
+def solid(store: GeometryStore, gid: str, quality: str = "normal") -> Solid:
+    known = _cache.setdefault(store, {})
+    if (gid, quality) in known:
+        return known[gid, quality]
+    data = store.mesh(gid, quality)
+    vertices, faces = weld(data.positions, data.triangles)
+    meta = store.meta(gid)
+    if meta.solids and meta.volume > 0:
+        props = GProp_GProps()
+        BRepGProp.VolumeProperties_s(store.shape(gid).wrapped, props)
+        m = props.MatrixOfInertia()
+        inertia = np.array([[m.Value(i, j) for j in (1, 2, 3)] for i in (1, 2, 3)], float)
+        out = Solid(vertices, faces, meta.volume, np.array(meta.center_of_mass, float), inertia, True)
+        # La inercia ha de ser físicamente posible: con caras mal orientadas OpenCascade puede dar valores negativos.
+        w = np.linalg.eigvalsh((inertia + inertia.T) / 2)
+        if not (np.isfinite(inertia).all() and w[0] > 0 and w[0] + w[1] >= w[2] * (1 - 1e-6)):
+            _from_hull(out)
+    else:
+        out = Solid(vertices, faces, 0.0, np.zeros(3), np.zeros((3, 3)), False)
+        _from_hull(out)
+    known[gid, quality] = out
+    return out
+
+
+def _from_hull(s: Solid) -> None:
+    hull = trimesh.convex.convex_hull(s.hull)
+    s.volume = max(float(hull.volume), 1e-3)
+    s.com = np.asarray(hull.center_mass, float)
+    s.inertia = np.asarray(hull.moment_inertia, float) / float(hull.density)
+    s.closed = False
+
+
+def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *, draft: bool,
+                 job: JobContext | None = None) -> dict[str, list[np.ndarray]]:
+    """Envolventes convexas (vértices en mm) por geometría. En borrador, una sola por pieza."""
+    gids = list(dict.fromkeys(gids))
+    solids = {g: solid(store, g, "draft") for g in gids}
+    if draft:
+        return {g: [s.hull] for g, s in solids.items()}
+    pending = [g for g in gids if "coacd" not in solids[g].hulls]
+    done = 0
+
+    def work(gid: str) -> None:
+        nonlocal done
+        solids[gid].hulls["coacd"] = _decompose(jobs, solids[gid], store.meta(gid).name, job)
+        done += 1
+        if job:
+            job.progress(None, f"Formas de choque: {done} de {len(pending)}")
+
+    if pending:
+        with ThreadPoolExecutor(min(6, len(pending))) as pool:
+            for future in [pool.submit(work, g) for g in pending]:
+                future.result()
+    return {g: s.hulls["coacd"] for g, s in solids.items()}
+
+
+def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) -> list[np.ndarray]:
+    hull_volume = float(trimesh.convex.convex_hull(s.hull).volume)
+    if s.closed and s.volume >= hull_volume * 0.985:
+        return [s.hull]  # Ya es convexa salvo detalles menores.
+    options = {**COACD_OPTIONS, "preprocess_mode": "off" if s.manifold is not None else "on",
+               "preprocess_resolution": 30}
+    folder = jobs.cache_path("motion", jobs.cache_key("coacd", 1, s.digest, options))
+    target = folder / "hulls.npz"
+    if not target.exists():
+        source, partial = folder / "mesh.npz", folder / "partial.npz"
+        np.savez(source, v=s.vertices, f=s.faces)
+        args = [sys.executable, str(Path(__file__).with_name("_coacd.py")), str(source), str(partial), json.dumps(options)]
+        try:
+            if job is None:
+                raise A3DError("no_job", "La descomposición solo se calcula dentro de un trabajo.")
+            code, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT)
+            if code or not partial.exists():
+                raise A3DError("coacd_failed", "La descomposición convexa falló.", details=text[-500:])
+            partial.replace(target)
+        except A3DError as exc:
+            if exc.code == "cancelled":
+                raise
+            log.warning("CoACD no pudo con %s: %s", name, exc.message)
+            s.notes.append(f"«{name}» choca con su envolvente convexa: la descomposición no terminó.")
+            return [s.hull]
+        finally:
+            source.unlink(missing_ok=True)
+    with np.load(target) as data:
+        hulls = [data[k] for k in data.files]
+    return hulls or [s.hull]
+
+
+# --- Rotaciones: cuaternión [x, y, z, w] <-> matriz ------------------------------------------
+
+
+def rot(q: Iterable[float]) -> np.ndarray:
+    x, y, z, w = q
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ])
+
+
+def quat(r: np.ndarray) -> tuple[float, float, float, float]:
+    t = np.trace(r)
+    if t > 0:
+        s = 2 * np.sqrt(t + 1)
+        q = ((r[2, 1] - r[1, 2]) / s, (r[0, 2] - r[2, 0]) / s, (r[1, 0] - r[0, 1]) / s, s / 4)
+    else:
+        i = int(np.argmax(np.diag(r)))
+        j, k = (i + 1) % 3, (i + 2) % 3
+        s = 2 * np.sqrt(max(1 + r[i, i] - r[j, j] - r[k, k], 1e-18))
+        v = [0.0] * 3
+        v[i], v[j], v[k] = s / 4, (r[j, i] + r[i, j]) / s, (r[k, i] + r[i, k]) / s
+        q = (*v, (r[k, j] - r[j, k]) / s)
+    n = float(np.linalg.norm(q))
+    return tuple(float(c / n) for c in q)  # type: ignore[return-value]
