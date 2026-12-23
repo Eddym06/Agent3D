@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from agent3d.core.runtime import REPO
@@ -28,7 +30,9 @@ def test_opens_quietly_and_is_current(example, run):
 
 def test_barrier_opens_and_a_hand_can_stop_it(emulator, example, run, job):
     job("electronics.start")
+    began = time.perf_counter()
     out = run("electronics.read", seconds=5)
+    print(f"\nPlaca y física juntas: {5 / (time.perf_counter() - began):.2f} veces el tiempo real")
     assert out["during"]["servo"]["angle_max"] == pytest.approx(90, abs=1) and "Barrera abierta" in out["components"]["uno"]["serial"]
     assert any(s.startswith("Barrera abierta") for s in out["during"]["lcd"]["screens"])
     run("firmware.send", component="uno", text="cerrar")
