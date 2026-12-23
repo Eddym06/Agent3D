@@ -133,7 +133,7 @@ def set_density(ctx: Context, p: DensityParams) -> dict[str, Any]:
 # --- Medidas ----------------------------------------------------------------------------------
 
 
-@command("parts.inspect", "Medir piezas", targets=_targets, examples=[{"parts": ["p_1a2b3c4d"]}, {}])
+@command("parts.inspect", "Datos de piezas", targets=_targets, examples=[{"parts": ["p_1a2b3c4d"]}, {}])
 def inspect_parts(ctx: Context, p: PartsParams) -> dict[str, Any]:
     """Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) de cada pieza y del conjunto.
 

@@ -125,7 +125,9 @@ function PartsInfo({ doc, ids }: { doc: Doc; ids: string[] }) {
         <Data label={t("tree.size")}>{shown && <Size v={shown} />}</Data>
         <Data label={t("tree.volume")}>{sum.volume ? <Volume mm3={sum.volume} /> : <span className="muted">{t("tree.noSolid")}</span>}</Data>
         <Data label={t("tree.area")}><Area mm2={sum.area} /></Data>
+        {one && doc.geometries[one.geometry]!.source === "mesh" && <Data label={t("tree.source")}><span data-tip={t("tree.fromMeshHint")}>{t("tree.fromMesh")}</span></Data>}
       </dl>
+      {one && doc.geometries[one.geometry]!.issues!.length > 0 && <ul className="tree-notices">{doc.geometries[one.geometry]!.issues!.map((x) => <li key={x}>{x}</li>)}</ul>}
     </>
   );
 }
