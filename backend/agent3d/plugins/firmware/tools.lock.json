@@ -1,0 +1,14 @@
+{
+ "_nota": "Versión web (WebAssembly) del emulador oficial de Espressif. Solo se extraen los archivos de `keep`.",
+ "version": "1.6.0",
+ "license": "Apache-2.0",
+ "url": "https://github.com/espressif/esp-emulator/releases/download/v1.6.0/esp-emu-1.6.0-wasm.tar.gz",
+ "size": 6117571,
+ "sha256": "781d255ed43d25341c14ee420b4c8ee2d0d80e7c4a7a2287e4abdbd0567e568b",
+ "keep": {
+  "esp-emu-1.6.0-wasm/www/pkg/esp_emu.js": "esp_emu.mjs",
+  "esp-emu-1.6.0-wasm/www/pkg/esp_emu_bg.wasm": "esp_emu_bg.wasm",
+  "esp-emu-1.6.0-wasm/www/pkg/LICENSE": "LICENSE",
+  "esp-emu-1.6.0-wasm/www/vendor/esp_cosim_pb.js": "esp_cosim_pb.mjs"
+ }
+}

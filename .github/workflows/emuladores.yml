@@ -1,0 +1,34 @@
+# Emuladores de Arduino y ESP32 en Windows, que es donde se usan. Aparte de `ci.yml` para no gastar minutos en cada cambio.
+name: Emuladores
+on:
+  pull_request:
+    paths: ["backend/agent3d/plugins/firmware/**", "backend/tests/firmware/**", "frontend/pnpm-lock.yaml", ".github/workflows/emuladores.yml"]
+permissions: { contents: read }
+concurrency: { group: "emuladores-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: uv sync --locked --python 3.13
+      - run: uv run python -m agent3d.plugins.firmware.tools
+      # El compilador solo se usa aquí: es un programa externo y no se incluye.
+      - uses: arduino/setup-arduino-cli@v2
+        with: { version: "1.6.1" }
+      - run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr@1.8.6
+          arduino-cli lib install Servo@1.3.0
+          arduino-cli compile --fqbn arduino:avr:uno --output-dir ../.tools/uno tests/firmware/prueba_e0
+      - run: uv run pytest tests/firmware -s -v
+        env: { AGENT3D_NEED_EMULATORS: "1", AGENT3D_UNO_HEX: "${{ github.workspace }}/.tools/uno/prueba_e0.ino.hex" }

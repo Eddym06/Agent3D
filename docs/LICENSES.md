@@ -19,6 +19,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | pillow | MIT-CMU | Imágenes |
 | three, three-mesh-bvh, react, zustand, motion, uplot, vite, vitest | MIT | Interfaz |
 | typescript | Apache-2.0 | Compilación |
+| avr8js 0.21.1 | MIT (npm y su archivo LICENSE) | Emulador del Arduino Uno, en un proceso aparte de Node |
 | @phosphor-icons/react | MIT | Iconos |
 | Archivo, Spline Sans Mono | OFL-1.1 | Tipografías |
 
@@ -55,7 +56,13 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | CalculiX 2.24 | GPL-2.0-or-later (conda-forge) | Proceso aparte, intercambio por archivos |
 | zstd 1.5.2 | BSD-3-Clause (conda-forge) | Proceso aparte; solo descomprime los paquetes anteriores |
 | OrcaSlicer 2.5.4 | AGPL-3.0 | Proceso aparte; se detecta el instalado antes de ofrecer descargarlo |
+| esp-emu 1.6.0, versión WebAssembly | Apache-2.0: lo dicen el repositorio, el archivo LICENSE y el `package.json` que van dentro del paquete | Proceso aparte de Node; descarga oficial con sha256 fijo en `plugins/firmware/tools.lock.json` |
+| arduino-cli 1.6.1 | GPL-3.0 | Solo en el CI, para compilar la prueba |
 
 Las bibliotecas que acompañan a Gmsh y CalculiX, con su versión, licencia y sha256, están en `backend/agent3d/plugins/fea/tools.lock.json`; al instalarlos se copian sus textos de licencia y un `ORIGEN.txt`.
+
+El paquete de esp-emu lleva dentro la ROM de los chips y bibliotecas de terceros, y no trae una lista de avisos aparte. Para usarlo basta; antes de redistribuirlo con Agent3D habría que pedírsela a Espressif.
+
+`backend/tests/firmware/prueba_e0.*` son programas de prueba ya compilados a partir de `prueba_e0.ino`. Contienen el núcleo de Arduino y la biblioteca Servo (LGPL-2.1) y, el de ESP32, partes de ESP-IDF (Apache-2.0).
 
 Mantenerlos como procesos separados reduce el alcance de sus licencias, pero esto no es asesoría legal: si Agent3D se distribuye o se ofrece como servicio, conviene que lo revise un profesional.
