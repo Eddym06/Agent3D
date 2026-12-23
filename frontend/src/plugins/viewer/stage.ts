@@ -23,7 +23,8 @@ export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" 
 /** Rayados del corte: ángulo y paso. Se reparten por orden de pieza para que dos vecinas no coincidan. */
 const HATCHES: [number, number][] = [[1, 1], [1, -1], [0.45, 1.33], [1.33, -0.45], [0, 1.41], [1.33, 0.45], [0.45, -1.33]];
 
-const css = (name: string) => {
+/** Color de un token de la interfaz, ya resuelto para el tema actual. */
+export const css = (name: string) => {
   const el = document.createElement("i");
   el.style.color = `var(${name})`;
   document.body.append(el);
@@ -68,6 +69,10 @@ export class Stage implements SceneApi {
   private reflections = new Map<string, ReturnType<typeof buildReflections>>();
   private transient = new Map<string, Pose>();
   private veil = new Map<string, Veil>();
+  /** Piezas en camino hacia su nueva pose: de dónde salieron. */
+  private travel = new Map<string, Pose>();
+  private traveled = 0;
+  private retarget = 0;
   private offsets = new Map<string, Offset>();
   private exploded = 0;
   private box = new Box3();
@@ -270,6 +275,7 @@ export class Stage implements SceneApi {
     const old = this.doc;
     this.doc = doc;
     this.selection = selection;
+    if (old && old.id === doc.id && old.parts !== doc.parts) this.glide(old, doc);
     const opening = this.opened !== doc.id && Object.keys(doc.parts).length > 0;
     if (opening) this.uniforms.uSweep.value = -1e9;
     if (doc.parts !== old?.parts || doc.joints !== old?.joints || doc.steps !== old?.steps || doc.geometries !== old?.geometries) this.offsets = explodeOffsets(doc);
@@ -450,14 +456,45 @@ export class Stage implements SceneApi {
   private place(id: string) {
     const node = this.nodes.get(id);
     const live = this.transient.get(id);
-    const pose = live ?? this.doc?.parts[id]?.pose;
+    const goal = this.doc?.parts[id]?.pose, from = live ? undefined : this.travel.get(id);
+    const pose = live ?? goal;
     if (!node || !pose) return;
     const before = node.group.position.clone(), turned = node.group.quaternion.clone();
     node.group.position.fromArray(pose.position);
     node.group.quaternion.fromArray(pose.quat);
+    if (from) {
+      node.group.position.lerpVectors(new Vector3(...from.position), node.group.position, this.traveled);
+      node.group.quaternion.slerpQuaternions(new Quaternion(...from.quat), node.group.quaternion.clone(), this.traveled);
+    }
     // Una pose temporal ya es la definitiva: quien anima decide dónde está la pieza.
     if (!live && this.exploded > 0) this.shift(node.group.position, id, this.exploded);
     if (!before.equals(node.group.position) || !turned.equals(node.group.quaternion)) this.touch();
+  }
+
+  /** Lleva las piezas de donde se ven a su nueva pose, para que se entienda qué cambió, lo haya hecho quien lo haya hecho. */
+  private glide(old: Doc, doc: Doc) {
+    const now = performance.now(), quick = now - this.retarget < 250;
+    this.retarget = now;
+    const from = new Map<string, Pose>();
+    for (const [id, part] of Object.entries(doc.parts)) {
+      const before = old.parts[id], node = this.nodes.get(id);
+      if (!before || !node || this.transient.has(id) || (before.pose === part.pose && !this.travel.has(id))) continue;
+      if (before.pose !== part.pose && JSON.stringify(before.pose) === JSON.stringify(part.pose) && !this.travel.has(id)) continue;
+      const position = node.group.position.clone(), shifted = new Vector3();
+      if (this.exploded > 0) this.shift(shifted, id, this.exploded);
+      from.set(id, { position: position.sub(shifted).toArray(), quat: node.group.quaternion.toArray() as Pose["quat"] });
+    }
+    this.cancel("glide");
+    this.travel = from;
+    if (!from.size) return;
+    this.traveled = 0;
+    // Una ráfaga de cambios es alguien arrastrando un control: se sigue sin animar.
+    void this.tween("glide", quick ? 0 : 480, (k) => {
+      this.traveled = easeOutExpo(k);
+      const ids = [...this.travel.keys()];
+      if (k >= 1) this.travel.clear();
+      for (const id of ids) this.place(id);
+    });
   }
 
   private shift(out: Vector3, id: string, value: number) {
