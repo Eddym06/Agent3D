@@ -16,7 +16,7 @@ import hashlib
 import json
 import math
 import struct
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,11 +24,14 @@ import mujoco
 import numpy as np
 
 from ...core.errors import A3DError
+from ...core.geometry import GeometryStore
 from ...core.models import Document
 from .kinematics import DOFS, UNIT
-from .mjc import MM, Built
+from .mjc import MM, Built, real_gap
+from .shapes import overlap, rot, touching
 
 DEG = 180 / math.pi
+PHANTOM = 0.5  # mm entre piezas reales a partir de los que un choque se considera falso
 CHANNEL_UNITS = {"force": "N", "torque": "N*m", "motor_force": "N", "motor_torque": "N*m", "energy": "J"}
 
 
@@ -73,6 +76,7 @@ class Record:
     stopped_by: str | None
     gap: float  # mm, apertura máxima de los lazos
     gained: float  # J ganados sin motores ni cargas
+    touches: list[tuple[tuple[int, int], Any, Any]] = field(default_factory=list)  # poses en el pico de cada choque
 
 
 def _quat_mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -219,7 +223,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
         raise A3DError("simulation_diverged", f"La simulación falló nada más empezar: {reason or 'sin datos'}.",
                        hint="Revisa piezas solapadas, límites y ganancias de motores, o prueba en modo borrador.")
     return Record(np.array(times), np.array(poses), channels, np.array(series), peak, peak_time, _contact_list(b, pairs, dt),
-                  stable, reason, stopped, gap, gained if passive and gained > 0.02 * kinetic + 1e-9 else 0.0)
+                  stable, reason, stopped, gap, gained if passive and gained > 0.02 * kinetic + 1e-9 else 0.0,
+                  [(k, *c["pose"]) for k, c in pairs.items() if "pose" in c])
 
 
 def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float) -> None:
@@ -242,7 +247,45 @@ def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float
         c = pairs.setdefault(key, {"peak": 0.0, "at": t, "first": t, "last": t, "steps": 0, "sum": 0.0})
         if f > c["peak"]:
             c["peak"], c["at"] = f, t
+            if key[0] >= 0:
+                c["pose"] = [_pose(b, i) for i in key]
         c["last"], c["steps"], c["sum"] = t, c["steps"] + 1, c["sum"] + f
+
+
+def _pose(b: Built, i: int) -> tuple[np.ndarray, np.ndarray]:
+    """Giro y posición (mm) de una pieza ahora."""
+    r = b.data.xmat[b.part_body[i]].reshape(3, 3)
+    return r @ rot(b.part_quat[i]), b.data.xpos[b.part_body[i]] / MM + r @ b.part_offset[i]
+
+
+def phantoms(doc: Document, store: GeometryStore, b: Built, rec: Record) -> list[tuple[str, str, float]]:
+    """Choques que solo existen entre las formas simplificadas: en su peor momento, las piezas reales no se tocan."""
+    out = []
+    for (x, y), pa, pb in rec.touches:
+        a, c = b.parts[x], b.parts[y]
+        gap = real_gap(store, (doc.parts[a].geometry, *pa), (doc.parts[c].geometry, *pb))
+        if gap > PHANTOM:
+            out.append((a, c, gap))
+    return out
+
+
+def crossings(doc: Document, store: GeometryStore, rec: Record, parts: list[str], pairs: Iterable[tuple[str, str]]) -> list[tuple[str, str, float]]:
+    """De las parejas sin choque calculado, cuáles se atraviesan de verdad y cuándo empiezan (s).
+    Lo que ya se solapaba al empezar (roscas, ajustes a presión) no cuenta."""
+    out = []
+    frames = np.unique(np.linspace(0, len(rec.times) - 1, min(len(rec.times), 60)).astype(int))
+    for a, c in pairs:
+        i, k = parts.index(a), parts.index(c)
+        base = None
+        for f in frames:
+            pa, pb = ((doc.parts[x].geometry, rot(q[3:]), q[:3].astype(float)) for x, q in ((a, rec.poses[f, i]), (c, rec.poses[f, k])))
+            found = overlap(store, pa, pb) if touching(store, pa, pb) else None
+            depth = found[1] if found else 0.0
+            base = depth if base is None else base
+            if depth > base + PHANTOM:
+                out.append((a, c, float(rec.times[f])))
+                break
+    return out
 
 
 def _contact_list(b: Built, pairs: dict[tuple[int, int], dict[str, float]], dt: float) -> list[dict[str, Any]]:
@@ -285,10 +328,11 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
         if "motor" in idx:
             item["peak_motor"] = _r(rec.peaks[idx["motor"]])
             item["motor_unit"] = rec.channels[idx["motor"]]["unit"]
-            motor = jm.joint.motor
-            if motor and motor.max_force and abs(rec.peaks[idx["motor"]]) >= motor.max_force * 0.999:
+            top = float(b.model.actuator_forcerange[jm.actuator, 1]) if b.model.actuator_forcelimited[jm.actuator] else math.inf
+            if abs(rec.peaks[idx["motor"]]) >= top * 0.999:
                 item["motor_saturated"] = True
-                warnings.append(f"El motor de «{jm.joint.name}» llegó a su esfuerzo máximo ({motor.max_force:g}).")
+                warnings.append(f"El motor de «{jm.joint.name}» llegó a su esfuerzo máximo ({top:g} {item['motor_unit'].replace('*', '·')}): "
+                                "puede que no alcance su objetivo.")
         lim = jm.joint.limits
         if lim and jm.joint.type != "ball":
             tol = 0.01 * max(lim.upper - lim.lower, 1e-6)

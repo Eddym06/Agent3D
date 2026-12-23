@@ -33,8 +33,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("agent3d.motion")
 COACD_OPTIONS: dict[str, Any] = {
-    "threshold": 0.15, "preprocess_mode": "off", "resolution": 500, "mcts_nodes": 10, "mcts_iterations": 10,
-    "mcts_max_depth": 1, "max_ch_vertex": 48, "decimate": True, "max_convex_hull": 32, "seed": 0,
+    "thresholds": [0.15, 0.05], "preprocess_mode": "off", "resolution": 500, "mcts_nodes": 10, "mcts_iterations": 10,
+    "mcts_max_depth": 1, "max_ch_vertex": 48, "decimate": True, "max_convex_hull": 48, "seed": 0,
 }
 COACD_TIMEOUT = 90.0
 
@@ -146,7 +146,7 @@ def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *,
         solids[gid].hulls["coacd"] = _decompose(jobs, solids[gid], store.meta(gid).name, job)
         done += 1
         if job:
-            job.progress(None, f"Formas de choque: {done} de {len(pending)}")
+            job.progress(None, f"Formas de choque: {done} de {len(pending)} (solo la primera vez)")
 
     if pending:
         with ThreadPoolExecutor(min(6, len(pending))) as pool:
@@ -161,30 +161,66 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
         return [s.hull]  # Ya es convexa salvo detalles menores.
     options = {**COACD_OPTIONS, "preprocess_mode": "off" if s.manifold is not None else "on",
                "preprocess_resolution": 30}
-    folder = jobs.cache_path("motion", jobs.cache_key("coacd", 1, s.digest, options))
+    folder = jobs.cache_path("motion", jobs.cache_key("coacd", 2, s.digest, options))
     target = folder / "hulls.npz"
     if not target.exists():
         source, partial = folder / "mesh.npz", folder / "partial.npz"
-        np.savez(source, v=s.vertices, f=s.faces)
+        np.savez(source, v=s.vertices, f=s.faces, volume=s.volume)
         args = [sys.executable, str(Path(__file__).with_name("_coacd.py")), str(source), str(partial), json.dumps(options)]
         try:
             if job is None:
                 raise A3DError("no_job", "La descomposición solo se calcula dentro de un trabajo.")
-            code, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT)
-            if code or not partial.exists():
+            _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT)
+            if not partial.exists():
                 raise A3DError("coacd_failed", "La descomposición convexa falló.", details=text[-500:])
             partial.replace(target)
         except A3DError as exc:
             if exc.code == "cancelled":
                 raise
+            if partial.exists() and _readable(partial):  # Se acabó el tiempo afinando: vale lo que ya había.
+                with np.load(partial) as data:
+                    return [data[k] for k in data.files if k != "excess"]
             log.warning("CoACD no pudo con %s: %s", name, exc.message)
             s.notes.append(f"«{name}» choca con su envolvente convexa: la descomposición no terminó.")
             return [s.hull]
         finally:
             source.unlink(missing_ok=True)
     with np.load(target) as data:
-        hulls = [data[k] for k in data.files]
+        hulls = [data[k] for k in data.files if k != "excess"]
     return hulls or [s.hull]
+
+
+Placed = tuple[str, np.ndarray, np.ndarray]  # geometría, giro (3x3) y posición (mm)
+
+
+def touching(store: GeometryStore, a: Placed, b: Placed) -> bool:
+    """¿Se cortan las superficies reales? Rápido, pero no dice cuánto."""
+    oa, ob = (fcl.CollisionObject(solid(store, g).bvh, fcl.Transform(r, p)) for g, r, p in (a, b))
+    return fcl.collide(oa, ob, fcl.CollisionRequest(), fcl.CollisionResult()) > 0
+
+
+def overlap(store: GeometryStore, a: Placed, b: Placed) -> tuple[float, float, np.ndarray] | None:
+    """Volumen común de dos piezas: (mm³, espesor medio en mm, centro). None si no comparten volumen o no son sólidos.
+
+    El espesor medio es 2·V/S: en un roce fino (rosca, ajuste) da su profundidad real; en un choque franco se queda corto."""
+    ma, mb = (solid(store, g).manifold for g, _, _ in (a, b))
+    if ma is None or mb is None:
+        return None
+    ta, tb = (m.transform(np.hstack([r, np.reshape(p, (3, 1))])) for m, (_, r, p) in ((ma, a), (mb, b)))
+    common = ta ^ tb
+    volume, area = float(common.volume()), float(common.surface_area())
+    if volume <= 1e-6 or area <= 1e-9:
+        return None
+    box = common.bounding_box()
+    return volume, 2 * volume / area, (np.array(box[:3]) + np.array(box[3:])) / 2
+
+
+def _readable(path: Path) -> bool:
+    try:
+        with np.load(path) as data:
+            return any(k != "excess" and len(data[k]) for k in data.files)
+    except Exception:
+        return False
 
 
 # --- Rotaciones: cuaternión [x, y, z, w] <-> matriz ------------------------------------------

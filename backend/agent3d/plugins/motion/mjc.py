@@ -61,6 +61,7 @@ class Built:
     mass: dict[str, float]
     notes: list[str] = field(default_factory=list)
     ignored: list[tuple[str, str]] = field(default_factory=list)
+    guided: list[tuple[str, str]] = field(default_factory=list)  # piezas en contacto unidas por una junta móvil
 
 
 def wxyz(q: tuple[float, ...]) -> list[float]:
@@ -130,6 +131,14 @@ def _touching(doc: Document, store: GeometryStore, a: str, b: str, pose: dict[st
     return fcl.distance(oa, ob, fcl.DistanceRequest(), fcl.DistanceResult()) < TOUCH
 
 
+def real_gap(store: GeometryStore, a: tuple[str, np.ndarray, np.ndarray], b: tuple[str, np.ndarray, np.ndarray]) -> float:
+    """Distancia (mm) entre las superficies reales de dos geometrías (id, giro, posición); 0 si se cortan."""
+    oa, ob = (fcl.CollisionObject(solid(store, g).bvh, fcl.Transform(r, p)) for g, r, p in (a, b))
+    if fcl.collide(oa, ob, fcl.CollisionRequest(), fcl.CollisionResult()):
+        return 0.0
+    return max(0.0, float(fcl.distance(oa, ob, fcl.DistanceRequest(), fcl.DistanceResult())))
+
+
 def _names(doc: Document, pids: list[str], limit: int = 6) -> str:
     text = ", ".join(f"«{doc.parts[p].name}»" for p in pids[:limit])
     return text + (f" y {len(pids) - limit} más" if len(pids) > limit else "")
@@ -137,7 +146,8 @@ def _names(doc: Document, pids: list[str], limit: int = 6) -> str:
 
 def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]], *, dt: float,
           gravity: tuple[float, float, float], floor: float | None, anchors: list[str],
-          motors: dict[str, Motor]) -> Built:
+          motors: dict[str, Motor], skip: frozenset[tuple[str, str]] = frozenset()) -> Built:
+    """`skip` son parejas de piezas cuyos choques no se calculan."""
     mech = Mechanism.build(doc, anchors=anchors)
     notes: list[str] = []
     if mech.locked:
@@ -258,14 +268,20 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     # da saltitos. Una referencia tangencial más blanda lo evita a cambio de una deriva de décimas de mm por segundo.
     contact = {"condim": 3, "solref": [8 * dt, 1.0], "solreffriction": [0.05, 1.0], "solimp": [0.95, 0.99, 1e-4, 0.5, 2]}
     touching: set[tuple[str, str]] = set()
+    guided: list[tuple[str, str]] = []
+    hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}
     pairs = 0
     for a, b in itertools.combinations(pids, 2):
-        if mech.body_of[a] == mech.body_of[b]:
+        if mech.body_of[a] == mech.body_of[b] or (a, b) in skip:
             continue
         linked = mech.component[mech.body_of[a]] == mech.component[mech.body_of[b]]
         near = (boxes[a][0] - TOUCH <= boxes[b][1]).all() and (boxes[b][0] - TOUCH <= boxes[a][1]).all()
         if near and linked and _touching(doc, store, a, b, poses):
             touching.add((a, b))
+            if frozenset((mech.body_of[a], mech.body_of[b])) in hinged:
+                # Guía y carro, eje y agujero: la junta ya describe ese contacto. Se comprueba al final si se atraviesan.
+                guided.append((a, b))
+                continue
         mu = math.sqrt(_friction(doc, a) * _friction(doc, b))
         for i, k in itertools.product(range(count[a]), range(count[b])):
             pair = spec.add_pair(name=f"{a}|{b}|{i}|{k}", geomname1=f"{a}/{i}", geomname2=f"{b}/{k}", **contact)
@@ -330,7 +346,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         np.array([np.array(doc.parts[p].home.position) - com[mech.body_of[p]] for p in pids]).reshape(-1, 3),
         np.array([doc.parts[p].home.quat for p in pids]).reshape(-1, 4),
         maps, [(model.body(f"b{b}").id, model.body(f"c{n}").id) for n, (_, _, b, _) in enumerate(closing)],
-        geom_part, masses, notes)
+        geom_part, masses, notes, guided=guided)
     off = _nested_pairs(built, doc, touching)
     if off:
         for name in off:

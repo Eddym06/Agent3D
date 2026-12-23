@@ -5,6 +5,17 @@ import pytest
 from agent3d.core.models import Part, Pose
 
 
+@pytest.fixture(scope="session")
+def _shapes(tmp_path_factory):
+    return tmp_path_factory.mktemp("formas")
+
+
+@pytest.fixture(autouse=True)
+def _shared_cache(rt, _shapes):
+    """Las formas de choque se calculan una vez para todas las pruebas."""
+    rt.jobs.cache_dir = _shapes
+
+
 @pytest.fixture
 def add(rt):
     """add("p_a", forma, pos=(x, y, z), density=…): mete una pieza en el proyecto abierto."""

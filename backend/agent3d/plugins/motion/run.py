@@ -24,10 +24,12 @@ from .simulate import (
     Plan,
     Stop,
     channels_of,
+    crossings,
     decode,
     design_key,
     encode,
     header,
+    phantoms,
     reduce_series,
     simulate,
     summarize,
@@ -165,7 +167,8 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     if p.floor:
         floor = p.floor_z if p.floor_z is not None else min(0.0, _lowest(doc, store))
     job.progress(None, "Montando el modelo físico")
-    built = build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors)
+    make = lambda skip: build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip)  # noqa: E731
+    built = make(frozenset())
     moving = [i for i in range(1, built.model.nbody)]
     if not moving:
         raise A3DError("nothing_moves", "Todas las piezas están fijas: no hay nada que simular.",
@@ -186,7 +189,28 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                 [Load(index[x.part], np.array(x.force, float), np.array(x.torque, float), x.start, x.end) for x in p.loads],
                 [Stop(s.joint, s.channel, s.above, s.below) for s in p.stop_when],
                 {i.joint: i.velocity * unit_of[i.joint] for i in p.initial})
-    rec = simulate(built, plan, lambda f, t: job.progress(f, f"{t:.2f} de {p.duration:g} s"))
+    skip: frozenset[tuple[str, str]] = frozenset()
+    for attempt in range(4):
+        rec = simulate(built, plan, lambda f, t: job.progress(f, f"{t:.2f} de {p.duration:g} s"))
+        fake = phantoms(doc, store, built, rec)
+        # Entre piezas del mismo mecanismo se puede prescindir de un choque falso; una pieza suelta se caería.
+        linked = {(a, b) for a, b, _ in fake if built.mech.component[built.mech.body_of[a]] == built.mech.component[built.mech.body_of[b]]}
+        if not linked or attempt == 3:
+            break
+        skip |= linked
+        job.progress(None, "Repitiendo sin choques falsos")
+        built = make(skip)
+    label = lambda a, b: f"«{doc.parts[a].name}» y «{doc.parts[b].name}»"  # noqa: E731
+    notes += [f"{label(a, b)} chocan con sus formas simplificadas, pero las piezas reales pasan a {gap:.1f} mm: ese contacto no es fiable."
+              for a, b, gap in fake]
+    if unchecked := sorted(skip | set(built.guided)):
+        job.progress(None, "Comprobando con la geometría real")
+        crossed = crossings(doc, store, rec, built.parts, unchecked)
+        notes += [f"{label(a, b)} se atraviesan desde t = {t:.2f} s: en la realidad chocarían y el movimiento se detendría." for a, b, t in crossed]
+        clear = [x for x in sorted(skip) if x not in {(a, b) for a, b, _ in crossed}]
+        if clear:
+            notes.append("Se comprobó con la geometría real que no se tocan, y se descartó su choque aproximado: "
+                         + "; ".join(label(a, b) for a, b in clear) + ".")
     summary = summarize(doc, built, rec, draft=p.draft, notes=notes)
     run_id, created = new_id("run"), time.time()
     title = p.title or time.strftime("Simulación %H:%M:%S")
