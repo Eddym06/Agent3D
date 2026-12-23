@@ -1,0 +1,155 @@
+"""Verificación geométrica: lo que encuentra, dónde lo señala y con qué precisión."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+from build123d import Box, Cylinder, Pos, Rot
+
+from agent3d.core.geometry import MeshData
+from agent3d.core.models import Joint, Part, Pose
+from agent3d.plugins.verify.walls import thin_walls
+
+
+@pytest.fixture
+def add(rt):
+    def _add(pid, shape, pos=(0, 0, 0), quat=(0, 0, 0, 1), material="steel", name=None):
+        geo = rt.project.geometry.add(shape, pid)
+
+        def put(doc):
+            doc.geometries[geo.id] = geo
+            pose = Pose(position=pos, quat=quat)
+            doc.parts[pid] = Part(id=pid, name=name or pid, geometry=geo.id, material=material, pose=pose, home=pose)
+
+        rt.edit("Añadir", put)
+        return geo
+
+    return _add
+
+
+@pytest.fixture
+def verify(rt, run):
+    def _verify(**params):
+        info = rt.jobs.wait(run("verify.run", **params).id, 120)
+        assert info.status == "done", info.error
+        return info.result
+
+    return _verify
+
+
+def test_shaft_clearance_is_exact_and_placed(rt, add, verify):
+    """Un eje de Ø10 en un agujero de Ø10,3, girados: 0,15 mm por lado, exactos, y el punto está en la pared del agujero."""
+    s = math.sin(math.radians(20))
+    quat = (s, 0, 0, math.cos(math.radians(20)))
+    add("p_buje", Box(30, 30, 20) - Cylinder(5.15, 30), pos=(5, 6, 7), quat=quat)
+    add("p_eje", Cylinder(5, 60), pos=(5, 6, 7), quat=quat)
+    r = verify(min_clearance=0.2)
+    (f,) = r["findings"]
+    assert f["kind"] == "clearance" and f["value"] == pytest.approx(0.15, abs=1e-6) and f["accuracy"] == 0
+    axis = np.array([0, -math.sin(math.radians(40)), math.cos(math.radians(40))])
+    arm = np.array(f["point"]) - [5, 6, 7]
+    assert np.linalg.norm(np.cross(axis, arm)) == pytest.approx(5.15, abs=1e-3)
+    assert {x["part"] for x in f["faces"]} == {"p_buje", "p_eje"} and "Ø10 " in f["message"] and "Ø10,3" in f["message"]
+    assert verify(min_clearance=0.1)["findings"] == []
+
+
+def test_off_centre_shaft_leaves_less_on_one_side(add, verify):
+    add("p_buje", Box(30, 30, 20) - Cylinder(5.3, 30))
+    add("p_eje", Cylinder(5, 60), pos=(0.2, 0, 0))
+    (f,) = verify(min_clearance=0.25)["findings"]
+    assert f["value"] == pytest.approx(0.1, abs=1e-6) and f["point"][0] == pytest.approx(5.3, abs=1e-3)
+
+
+def test_press_fit_is_interference_until_accepted(rt, run, add, verify):
+    add("p_buje", Box(30, 30, 20) - Cylinder(4.95, 30))
+    add("p_eje", Cylinder(5.05, 60))
+    (f,) = verify()["findings"]
+    assert f["kind"] == "interference" and f["value"] == pytest.approx(0.1, abs=1e-6) and "no entra" in f["message"]
+    assert run("verify.get_report")["report"]["open"] == 1
+    run("verify.accept", finding=f["id"], reason="A presión")
+    # Se recuerda al volver a verificar y se puede deshacer.
+    again = verify()
+    assert again["open"] == 0 and again["findings"][0]["reason"] == "A presión"
+    run("project.undo")
+    assert run("verify.get_report")["report"]["open"] == 1
+
+
+def test_blocks_that_overlap_touch_or_almost(add, verify):
+    add("p_a", Box(20, 20, 10))
+    add("p_b", Box(20, 20, 10), pos=(0, 0, 9))  # se mete 1 mm
+    add("p_c", Box(20, 20, 10), pos=(0, 0, -10))  # apoyada: normal
+    add("p_d", Box(20, 20, 10), pos=(20.1, 0, 0))  # a 0,1 mm
+    r = verify()
+    kinds = {(f["kind"], *sorted(f["parts"])): f for f in r["findings"]}
+    assert set(kinds) == {("interference", "p_a", "p_b"), ("clearance", "p_a", "p_d"), ("clearance", "p_b", "p_d")}
+    assert kinds["interference", "p_a", "p_b"]["value"] == pytest.approx(1, abs=0.01) and r["findings"][0]["kind"] == "interference"
+    near = kinds["clearance", "p_a", "p_d"]
+    assert near["value"] == pytest.approx(0.1, abs=1e-5) and near["accuracy"] == 0 and near["point"][0] == pytest.approx(10.05, abs=1e-3)
+
+
+def test_thin_wall_says_where(add, verify):
+    """Caja con una pared de 0,6 mm: un solo hallazgo con sus dos caras y el punto dentro de ella."""
+    add("p_caja", Box(40, 30, 20) - Pos(-0.7, 0, 2) * Box(37.4, 26, 20), pos=(100, 0, 0), material="pla")
+    r = verify()
+    (f,) = r["findings"]
+    assert f["kind"] == "thin_wall" and f["value"] == pytest.approx(0.6, abs=1e-3) and f["limit"] == 0.8
+    # Va de x = 80 a x = 80,6: el punto señalado está en medio.
+    assert len(f["faces"]) == 2 and f["point"][0] == pytest.approx(80.3, abs=1e-3) and "boquilla" in f["fix"]
+    assert verify(min_wall=0.5)["findings"] == []
+
+
+def test_thin_floor_away_from_the_centre():
+    """Una chapa gruesa con un rebaje en una esquina: el punto señalado cae en el rebaje, no en el centro de la cara."""
+    from agent3d.core.geometry import GeometryStore
+
+    store = GeometryStore()
+    geo = store.add(Box(100, 60, 5) - Pos(40, 20, 1) * Box(12, 12, 4), "chapa")
+    walls, least = thin_walls(store.mesh(geo.id), 2)
+    assert least == pytest.approx(1.5, abs=1e-3) and len(walls) == 1
+    x, y, _ = walls[0].point
+    assert 33 < x < 47 and 13 < y < 27
+
+
+def test_report_travels_and_goes_stale(rt, run, add, verify, tmp_path):
+    add("p_a", Box(20, 20, 10))
+    add("p_b", Box(20, 20, 10), pos=(20.1, 0, 0))
+    verify()
+    file = tmp_path / "home" / "proyectos" / "v.a3d"
+    run("project.save", path=str(file))
+    run("project.open", path=str(file))
+    report = run("verify.get_report")["report"]
+    assert report["counts"]["clearance"] == 1 and not report["stale"]
+    run("parts.move", parts=["p_b"], translate=[5, 0, 0])
+    assert run("verify.get_report")["report"]["stale"]
+
+
+def test_mesh_parts_are_checked_and_open_ones_are_declared(rt, add, verify):
+    """Una malla se mide con su error; una superficie abierta no tiene espesor y se dice."""
+    add("p_a", Box(20, 20, 10))
+    add("p_b", Rot(0, 0, 0) * Box(20, 20, 10), pos=(20.1, 0, 0))
+    store = rt.project.geometry
+    solid = store.mesh(rt.project.document.parts["p_b"].geometry)
+    faces = rt.project.document.geometries[rt.project.document.parts["p_b"].geometry].faces
+    closed = store.add_mesh(MeshData(solid.positions + 0.0, solid.normals, solid.indices, solid.edges, solid.faces), "malla", faces=faces)
+    rt.edit("Malla", lambda doc: (doc.geometries.update({closed.id: closed}), setattr(doc.parts["p_b"], "geometry", closed.id)))
+    r = verify()
+    assert r["findings"][0]["value"] == pytest.approx(0.1, abs=0.01) and r["findings"][0]["accuracy"] > 0
+    half = store.add_mesh(MeshData(solid.positions, solid.normals, solid.indices[:-6], solid.edges, solid.faces[:-1]), "rota", faces=faces[:-1], closed=False)
+    rt.edit("Rota", lambda doc: (doc.geometries.update({half.id: half}), setattr(doc.parts["p_b"], "geometry", half.id)))
+    assert verify()["skipped"][0]["part"] == "p_b"
+
+
+def test_joined_parts_are_less_urgent(rt, add, verify):
+    add("p_a", Box(20, 20, 10))
+    add("p_b", Box(20, 20, 10), pos=(20.1, 0, 0))
+    rt.edit("Unir", lambda doc: doc.joints.update(j=Joint(id="j", name="Pegada", type="fixed", parent="p_a", child="p_b", origin=(10, 0, 0))))
+    assert verify()["findings"][0]["level"] == "low"
+
+
+def test_sample_press(prensa, verify):
+    """La prensa de ejemplo se revisa entera en poco tiempo, y nunca se dice que está bien."""
+    r = verify()
+    assert len(r["checked"]) == len(prensa.project.document.parts) and r["seconds"] < 60
+    assert "no certifica" in r["note"]
