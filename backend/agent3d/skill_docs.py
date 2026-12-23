@@ -1,0 +1,83 @@
+"""Genera skill/references/herramientas.md desde el registro de comandos: la skill nunca se desfasa del código."""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any
+
+from .plugins.agent.tools import agent_specs, describe, tool_schema
+
+AREAS = {
+    "project": "Proyecto e historial", "import": "Importar", "parts": "Piezas", "groups": "Grupos", "view": "Vista del usuario",
+    "agent": "Ver la escena", "annotations": "Notas", "joints": "Juntas", "motion": "Simular movimiento", "steps": "Pasos de armado",
+    "materials": "Materiales", "fea": "Resistencia", "print": "Impresión 3D", "hands": "Manos", "jobs": "Trabajos en segundo plano",
+}
+_KIND = {"query": "consulta", "edit": "modifica el proyecto; se deshace con project_undo", "session": "cambia la vista; no entra en el historial",
+         "control": "acción sobre archivos o el historial"}
+
+
+def write(check: bool = False) -> int:
+    """Escribe la referencia, o con check=True solo dice si está al día."""
+    from .core.runtime import REPO
+    from .plugins.agent.mcp_server import local_definitions
+
+    local_definitions()  # Registra los comandos de todos los plugins
+    path = REPO / "skill" / "references" / "herramientas.md"
+    text = render()
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return 0
+    if check:
+        print("Desactualizado: skill/references/herramientas.md. Ejecuta: agent3d skill", file=sys.stderr)
+        return 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return 0
+
+
+def _type(s: dict[str, Any]) -> str:
+    if "enum" in s:
+        return " / ".join(f"`{v}`" for v in s["enum"])
+    if "anyOf" in s:
+        return " o ".join(dict.fromkeys(_type(o) for o in s["anyOf"] if o.get("type") != "null"))
+    if s.get("type") == "array":
+        n = s.get("minItems") if s.get("minItems") == s.get("maxItems") else None
+        inner = _type(s.get("items") or {})
+        return f"{n} × {inner}" if n else f"lista de {inner}"
+    if s.get("type") == "object" and s.get("properties"):
+        return "objeto {" + ", ".join(s["properties"]) + "}"
+    return {"string": "texto", "number": "número", "integer": "entero", "boolean": "sí/no", "object": "objeto"}.get(s.get("type", ""), "valor")
+
+
+def _range(s: dict[str, Any]) -> str:
+    for o in [s, *s.get("anyOf", [])]:
+        lo, hi = o.get("minimum", o.get("exclusiveMinimum")), o.get("maximum", o.get("exclusiveMaximum"))
+        if lo is not None or hi is not None:
+            return f"; de {lo} a {hi}" if None not in (lo, hi) else f"; mín. {lo}" if hi is None else f"; máx. {hi}"
+    return ""
+
+
+def render() -> str:
+    specs = agent_specs()
+    out = ["# Herramientas", "", f"Generado con `agent3d skill`; no lo edites a mano. {len(specs)} herramientas.", "",
+           "Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.", ""]
+    seen = sorted({s.name.split(".")[0] for s in specs}, key=lambda a: list(AREAS).index(a) if a in AREAS else 99)
+    for area in seen:
+        out += [f"## {AREAS.get(area, area)}", ""]
+        for spec in (s for s in specs if s.name.startswith(area + ".")):
+            schema = tool_schema(spec)
+            text = describe(spec).split("\nEjemplos: ")[0].split("\nCálculo en segundo plano")[0].split("\nPide permiso")[0]
+            tags = [_KIND[spec.kind]] + (["cálculo largo (trabajo)"] if spec.job else []) + (["**pide permiso antes**: " + spec.confirm] if spec.confirm else [])
+            out += [f"### {spec.tool_name}", f"*{spec.title}* · {'; '.join(tags)}", "", " ".join(text.split()), ""]
+            required = schema.get("required", [])
+            for name, s in schema["properties"].items():
+                if name == "confirmed":
+                    continue
+                default = f"; por defecto `{json.dumps(s['default'], ensure_ascii=False)}`" if s.get("default") not in (None, [], {}) else ""
+                out.append(f"- `{name}`{'*' if name in required else ''} ({_type(s)}{_range(s)}{default}){': ' + s['description'] if s.get('description') else ''}")
+            if schema["properties"]:
+                out.append("")
+            for e in spec.examples[:3]:
+                out.append(f"`{spec.tool_name}({json.dumps(e, ensure_ascii=False)})`  ")
+            out.append("")
+    return "\n".join(line.rstrip() if not line.endswith("  ") else line for line in out).rstrip() + "\n"
