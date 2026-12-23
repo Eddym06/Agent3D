@@ -14,3 +14,10 @@
 12. **Versiones dentro del `.a3d`.** Copias del documento en `versiones/`, con las geometrías compartidas. Fuera del historial de deshacer, para que sobrevivan al cierre.
 13. **Mallas sin B-Rep.** STL y 3MF se guardan como malla (`Geometry.source = "mesh"`), sin convertirlas en STEP facetado: sería lento y parecería exacto sin serlo.
 14. **Chrome DevTools con perfil vacío.** Las pruebas abren un Chrome aparte con `--remote-debugging-port=9223` y su propia carpeta de datos, y el MCP se conecta a él. Nunca se copia ni se abre el perfil personal.
+15. **Paneles de la IA sin código.** Un control ejecuta un comando que ya existe con un hueco para el valor; una cifra sale de una consulta y un camino. Se valida todo al crearlo y no se admiten HTML ni direcciones: un panel guardado en un proyecto ajeno no puede hacer nada que la persona no pudiera pulsar.
+16. **Riesgos con contexto declarado.** Las reglas miran geometría, juntas y materiales, pero lo que cambia la gravedad (niños, personas debajo, comida, calor) lo dice la persona. Lo que no se sabe se pregunta, y lo que no se miró se enumera. Ningún resultado dice «seguro».
+17. **Gmsh y CalculiX de conda-forge**, con versión y sha256 fijos, en la carpeta de Agent3D. Gmsh no está en `pyproject.toml`: su licencia es GPL y solo se ejecuta como programa.
+18. **Lo que mueve la vista la devuelve.** Armar y Resistencia encuadran por su cuenta; al salir, `keepView` restaura la vista de la persona.
+19. **Qué se imprime vive en el proyecto** (`ext.print`), no en el navegador: la persona y la IA laminan lo mismo. Lo comprado empieza fuera.
+20. **Un trabajo contesta como su herramienta.** Para la IA, `jobs_wait` devuelve el resultado o el error de lo que se lanzó, sin sobres. Las capturas de más de 600 KB viajan en JPEG: algunos clientes MCP cortan los mensajes de 1 MB.
+21. **Las descripciones citan herramientas, no comandos.** El código escribe `parts.snap`; a la IA le llega `parts_snap`. Solo los paneles usan el nombre con punto.

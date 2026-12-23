@@ -1,33 +1,35 @@
 # Estado
 
-Actualizado: 23-12-2026.
+Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están hechos, en dos pull requests encadenados. Falta que Eddy los revise y los fusione.
 
-| Fase | Responsable | Estado |
+| Pull request | Rama | Contenido |
 |---|---|---|
-| 0 Base, contratos, diseño, shell | Orquestador | Hecha |
-| 1–3 Importar, visor, ensamblar | A | Hecha e integrada. Informe: `docs/reports/A-1.md` |
-| 5–6 Movimiento y pasos | B | Terminadas en `agente-b`; falta revisar e integrar |
-| 4 Agente (MCP, API, cursor, capturas, notas) | Orquestador | Hecha |
-| 7 Manos | A | En marcha |
-| 8 Resistencia | B | Tras la 6 |
-| 9 Impresión | Orquestador | Hecha. Laminado real probado con OrcaSlicer 2.5.4 (Bambu, Creality y Prusa). Sin enviar a impresoras |
-| Skill del harness, README, revisión de producto | Orquestador | Pendiente |
+| #1, a `main` | `pr1-integracion` | Movimiento, simulación, pasos de armado, profundidad de choque, versiones, paneles de la IA y revisión de riesgos |
+| #2, encima del 1 | `pr2-alcance` | Manos, resistencia, medir, notas, STL y 3MF, escenas, verificación, ajustes, guía de construcción, cableado, guías de la skill, README y revisión de producto |
 
-## Alcance añadido
-Detalle, contrato y criterio de terminado en `docs/scope-2.md`. Contratos ampliados: `EntityRef`, `SavedView`, `Stroke`, `Cable`, `Purchase`, `Part.supply`, `Step.cables`, geometrías de malla y versiones en el `.a3d`.
+Orden: primero el 1; después el 2, que entonces apunta a `main`.
 
-| Función | Responsable | Entrega | Estado |
-|---|---|---|---|
-| 1 Medir · 2 Comentarios y dibujo · 3 STL y 3MF | A | A-3 | Asignada |
-| 8 Escenas de uso | A | A-4 | Asignada |
-| 4 Verificación geométrica · 5 Ajustes y probetas | B | B-3 | Asignada |
-| 9 Guía de construcción · 10 Cableado físico | B | B-4 | Asignada |
-| 6 Versiones · 7 Paneles de la IA · 11 Riesgos | Orquestador | — | En marcha |
-| Guías `skill/guides/` y su validación | Orquestador | — | Con cada integración |
+## Comprobado
+- 402 pruebas de servidor y 112 de interfaz; el CI pasa en Windows (servidor) y Linux (interfaz). Tres pruebas se saltan: necesitan OrcaSlicer.
+- Resistencia contra soluciones exactas y simulación contra casos conocidos: cifras en `docs/reports/B-1.md` y `B-2.md`.
+- Los seis bancos en Chrome DevTools con perfil vacío, en claro y oscuro, a 1440×900 y 1100×700, con la consola limpia.
+- De extremo a extremo sobre la versión compilada. Como persona: soltar un STEP, darle material, elegir caras con el ratón, calcular, revisar riesgos y guardar. Como IA, por MCP: leer lo que hizo la persona, medir, mirar, anotar, simular y deshacer, y comprobar que se le niega borrar sin permiso.
+- Instalación desde cero siguiendo el README, en Linux.
+- Las guías, con una IA sin contexto que solo tenía la skill y las herramientas: completó 13 encargos y lo que le costó se corrigió.
 
-A y B lo reciben al empezar su siguiente entrega; no se les interrumpe.
+## Sin comprobar
+- **Un Windows de verdad.** Solo el CI. Gmsh y CalculiX para Windows están preparados y sus descargas verificadas, pero no se han ejecutado allí.
+- **Laminado con OrcaSlicer** en esta tanda; en la anterior sí, con perfiles de Bambu, Creality y Prusa. Tampoco se ha impreso ninguna probeta.
+- **Fluidez.** Aquí se dibuja por software. Las últimas medidas con tarjeta gráfica están en `docs/reports/A-1.md` y son anteriores a las manos y las escenas.
+- Táctil, lector de pantalla y navegadores que no sean Chrome.
+- Juntas exportadas desde un Fusion o SolidWorks reales; STL y 3MF de programas de terceros.
+- El agente de ejemplo con un modelo real: solo su demostración.
 
-**Traspaso: lee `CONTINUAR.md`.** Versiones: backend hecho, falta la interfaz. Paneles y riesgos: sin empezar.
+## Límites conocidos
+- Los avisos que redacta el servidor (riesgos, impresión, resistencia) salen solo en español, también con la interfaz en inglés.
+- La primera simulación de un conjunto tarda unos 15 s o más: calcula las formas de choque y las guarda.
+- La revisión de riesgos usa los límites de las juntas y no ve si otra pieza frena antes. Lo avisa.
+- En el ejemplo de la prensa, la palanca toca la mesa hacia los 46° y la cabeza del husillo hace tope a 24 mm, aunque su junta declara 32. Es del diseño del ejemplo.
 
-## Para retomar
-Worktrees en `.worktrees/a` (rama `agente-a`) y `.worktrees/b` (rama `agente-b`). Los informes están en `docs/reports/`.
+## Ideas para después
+Traducir los avisos del servidor, un modo de comparar dos resultados de resistencia lado a lado, y medir fluidez con las manos en un equipo con gráfica integrada.
