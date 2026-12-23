@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 import fcl
 import mujoco
@@ -47,6 +49,28 @@ class JointMap:
 
 
 @dataclass
+class Extra:
+    """Objeto de escena que entra en la física sin ser una pieza del documento. Medidas en mm, en sus propios ejes."""
+
+    id: str
+    name: str
+    shapes: list[tuple[str, Any, tuple[float, float, float]]]  # ("box", lados), ("cylinder", (radio, alto)), ("sphere", radio) u ("hull", puntos); y su centro
+    position: tuple[float, float, float]
+    quat: tuple[float, float, float, float]
+    mass: float = 0.0  # kg; 0 = clavado al mundo
+    friction: float = DEFAULT_FRICTION
+
+
+@dataclass
+class Coupling:
+    """Rosca: el giro avanza `pitch` mm de la corredera por vuelta (con signo)."""
+
+    slide: str
+    turn: str
+    pitch: float
+
+
+@dataclass
 class Built:
     model: mujoco.MjModel
     data: mujoco.MjData
@@ -61,6 +85,7 @@ class Built:
     mass: dict[str, float]
     notes: list[str] = field(default_factory=list)
     ignored: list[tuple[str, str]] = field(default_factory=list)
+    extras: int = 0  # los últimos de `parts` son objetos de escena
     guided: list[tuple[str, str]] = field(default_factory=list)  # piezas en contacto unidas por una junta móvil
 
 
@@ -146,8 +171,9 @@ def _names(doc: Document, pids: list[str], limit: int = 6) -> str:
 
 def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]], *, dt: float,
           gravity: tuple[float, float, float], floor: float | None, anchors: list[str],
-          motors: dict[str, Motor], skip: frozenset[tuple[str, str]] = frozenset()) -> Built:
-    """`skip` son parejas de piezas cuyos choques no se calculan."""
+          motors: dict[str, Motor], skip: frozenset[tuple[str, str]] = frozenset(), extras: Sequence[Extra] = (),
+          couplings: Sequence[Coupling] = ()) -> Built:
+    """`skip` son parejas de piezas cuyos choques no se calculan; `extras`, objetos de escena que no están en el documento."""
     mech = Mechanism.build(doc, anchors=anchors)
     notes: list[str] = []
     if mech.locked:
@@ -306,6 +332,13 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             pair = spec.add_pair(name=f"floor|{pid}", geomname1="floor", geomname2=f"{pid}/floor", **contact)
             pair.friction = [mu, mu, 0.005, 0.0001, 0.0001]
 
+    _add_extras(spec, doc, extras, count, [p for p in pids if mech.body_of[p] == WORLD], floor is not None, contact)
+    for c in couplings:
+        eq = spec.add_equality(name=f"screw/{c.turn}", type=mujoco.mjtEq.mjEQ_JOINT, name1=f"{c.slide}/0", name2=f"{c.turn}/0")
+        eq.data = [0, c.pitch * MM / (2 * math.pi), *[0] * 10]
+        # MuJoCo pesa el error con la inercia del husillo sin contar el paso, que es diminuto: sin la mayor rigidez posible la rosca sería de goma.
+        eq.solref, eq.solimp = [2 * dt, 1], [0.9999, 0.9999, 1e-4, 0.5, 2]
+
     for jid, motor in motors.items():
         act = spec.add_actuator(name=jid, target=f"{jid}/0", trntype=mujoco.mjtTrn.mjTRN_JOINT)
         if motor.max_force:
@@ -346,13 +379,18 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             geom_part[model.geom(f"{pid}/{n}").id] = i
         if floor is not None and mech.body_of[pid] != WORLD:
             geom_part[model.geom(f"{pid}/floor").id] = i
+    for k, x in enumerate(extras):
+        for n in range(len(x.shapes)):
+            geom_part[model.geom(f"{x.id}/{n}").id] = len(pids) + k
+        masses[x.id] = x.mass
+    # Los cuerpos de los objetos nacen en sus propios ejes; `body_ipos` dice dónde cae su centro de masa.
     built = Built(
-        model, data, mech, pids,
-        np.array([0 if mech.body_of[p] == WORLD else model.body(f"b{mech.body_of[p]}").id for p in pids], int),
-        np.array([np.array(doc.parts[p].home.position) - com[mech.body_of[p]] for p in pids]).reshape(-1, 3),
-        np.array([doc.parts[p].home.quat for p in pids]).reshape(-1, 4),
+        model, data, mech, [*pids, *(x.id for x in extras)],
+        np.array([0 if mech.body_of[p] == WORLD else model.body(f"b{mech.body_of[p]}").id for p in pids] + [model.body(x.id).id for x in extras], int),
+        np.array([np.array(doc.parts[p].home.position) - com[mech.body_of[p]] for p in pids] + [(0, 0, 0)] * len(extras)).reshape(-1, 3),
+        np.array([doc.parts[p].home.quat for p in pids] + [(0, 0, 0, 1)] * len(extras)).reshape(-1, 4),
         maps, [(model.body(f"b{b}").id, model.body(f"c{n}").id) for n, (_, _, b, _) in enumerate(closing)],
-        geom_part, masses, notes, guided=guided)
+        geom_part, masses, notes, guided=guided, extras=len(extras))
     off = _nested_pairs(built, doc, touching)
     if off:
         for name in off:
@@ -363,6 +401,45 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         mujoco.mj_forward(built.model, built.data)
     _tune_motors(built, motors, dt)
     return built
+
+
+def _add_extras(spec: mujoco.MjSpec, doc: Document, extras: Sequence[Extra], count: dict[str, int], still: list[str], floor: bool, contact: dict[str, Any]) -> None:
+    """Un cuerpo libre (o fijo) por objeto, con sus choques contra el suelo, las piezas y los demás objetos."""
+    kinds = {"box": mujoco.mjtGeom.mjGEOM_BOX, "cylinder": mujoco.mjtGeom.mjGEOM_CYLINDER, "sphere": mujoco.mjtGeom.mjGEOM_SPHERE, "hull": mujoco.mjtGeom.mjGEOM_MESH}
+    fixed = set(still)
+
+    def pair(a: str, b: str, mu: float) -> None:
+        # Con rozamiento a rodar y a pivotar: si no, lo redondo no se pararía nunca.
+        item = spec.add_pair(name=f"{a}|{b}", geomname1=a, geomname2=b, **{**contact, "condim": 6})
+        item.friction = [mu, mu, 0.002, 0.00012, 0.00012]
+
+    for i, x in enumerate(extras):
+        node = spec.worldbody.add_body(name=x.id, pos=(np.array(x.position) * MM).tolist(), quat=wxyz(x.quat))
+        if x.mass > 0:
+            node.add_freejoint(name=f"free/{x.id}")
+        for n, (kind, size, center) in enumerate(x.shapes):
+            more: dict[str, Any] = {}
+            if kind == "hull":
+                mesh = spec.add_mesh(name=f"{x.id}/{n}")
+                mesh.uservert = (np.array(size, float) * MM).ravel().tolist()
+                more["meshname"] = mesh.name
+            else:
+                more["size"] = {"box": lambda s: [v / 2 * MM for v in s], "cylinder": lambda s: [s[0] * MM, s[1] / 2 * MM, 0], "sphere": lambda s: [s * MM, 0, 0]}[kind](size)
+            node.add_geom(name=f"{x.id}/{n}", type=kinds[kind], pos=(np.array(center, float) * MM).tolist(), contype=0, conaffinity=0,
+                          mass=max(x.mass, 1e-6) / len(x.shapes), **more)
+            me = f"{x.id}/{n}"
+            if floor and x.mass > 0:
+                pair("floor", me, x.friction)
+            for pid, hulls in count.items():
+                if x.mass <= 0 and pid in fixed:
+                    continue
+                mu = math.sqrt(_friction(doc, pid) * x.friction)
+                for k in range(hulls):
+                    pair(f"{pid}/{k}", me, mu)
+            for other in extras[:i]:
+                if x.mass > 0 or other.mass > 0:
+                    for k in range(len(other.shapes)):
+                        pair(f"{other.id}/{k}", me, math.sqrt(other.friction * x.friction))
 
 
 def _sleeved(doc: Document, a: str, b: str, poses: dict[str, np.ndarray]) -> bool:
@@ -413,9 +490,11 @@ def _nested_pairs(b: Built, doc: Document, touching: set[tuple[str, str]]) -> li
         pair = where.get((int(c.geom[0]), int(c.geom[1])), where.get((int(c.geom[1]), int(c.geom[0])), -1))
         off.add(pair)
         clash.add((b.parts[pa], b.parts[pb]))
+    sunk -= {p for p in sunk if p not in doc.parts}
     if sunk:
         raise A3DError("floor_overlap", f"Estas piezas empiezan por debajo del suelo: {_names(doc, sorted(sunk))}.",
                        hint="Baja el suelo con floor_z o quítalo con floor=false.")
+    clash = {c for c in clash if c[0] in doc.parts and c[1] in doc.parts}
     b.ignored = sorted(touching | clash)
     loose = [(x, y) for x, y in sorted(clash)
              if b.mech.component[b.mech.body_of[x]] != b.mech.component[b.mech.body_of[y]]]

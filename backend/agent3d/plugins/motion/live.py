@@ -36,7 +36,7 @@ from ...core.models import Actor, Document, Motor, Pose, Vec3
 from ...core.project import new_id
 from .joints import get_joint, refresh_values
 from .kinematics import DOFS, UNIT, Mechanism, limits_of
-from .mjc import MM, Built, build, real_gap
+from .mjc import MM, Built, Coupling, Extra, build, real_gap
 from .shapes import convex_parts, overlap, solid, touching
 from .simulate import PHANTOM, _contacts, _pose, _poses, _r, _sample, channels_of
 
@@ -62,6 +62,7 @@ class Grip:
     insist: np.ndarray = field(default_factory=lambda: np.zeros(3))  # N que se suman mientras el punto no llega
     applied: float = 0.0
     peak: float = 0.0
+    steady: np.ndarray | None = None  # giro (3x3) que la mano intenta conservar en un objeto suelto
 
 
 @dataclass
@@ -69,6 +70,7 @@ class Drive:
     goal: float  # unidades internas
     now: float
     rate: float  # por segundo
+    lean: float = 0.0  # lo que se pasa de la meta para apretar de verdad cuando algo la frena
 
 
 @dataclass
@@ -78,6 +80,30 @@ class Snapshot:
     state: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class Meter:
+    """Cifra que se lee en vivo, además de las de las juntas."""
+
+    id: str
+    kind: str  # joint, speed, effort, contact, pull
+    joint: str | None = None
+    scale: float = 1.0
+    offset: float = 0.0
+    a: frozenset[str] = frozenset()
+    b: frozenset[str] = frozenset()
+
+
+@dataclass
+class Staging:
+    """Lo que una escena añade a la física: objetos, roscas, cifras y a qué altura está la mesa."""
+
+    scene: str
+    extras: list[Extra] = field(default_factory=list)
+    couplings: list[Coupling] = field(default_factory=list)
+    meters: list[Meter] = field(default_factory=list)
+    floor: float | None = None  # mm
+
+
 def _place_key(doc: Document) -> str:
     """Si esto cambia, lo que se ve en vivo ya no corresponde al documento."""
     parts = [(p.id, p.geometry, p.home.model_dump(), p.pose.model_dump(), p.density, p.material) for p in doc.parts.values()]
@@ -85,7 +111,12 @@ def _place_key(doc: Document) -> str:
 
 
 class Live:
-    def __init__(self, app: Any, doc: Document, built: Built, notes: list[str], active: dict[str, Motor]) -> None:
+    def __init__(self, app: Any, doc: Document, built: Built, notes: list[str], active: dict[str, Motor],
+                 staging: Staging | None = None) -> None:
+        self.staging = staging
+        self.names = {**{p.id: p.name for p in doc.parts.values()}, **{x.id: x.name for x in (staging.extras if staging else [])}}
+        self.meters = {m.id: 0.0 for m in staging.meters} if staging else {}
+        self.on: set[str] = set()  # botones de la escena que están accionados
         self.app, self.doc, self.b, self.notes, self.active = app, doc, built, notes, active
         self.id = new_id("live")
         self.project, self.known, self.key = app.project, app.project.document, _place_key(doc)
@@ -148,8 +179,19 @@ class Live:
         m.actuator_biasprm[a, :3] = [0, -kp, -kv]
         m.actuator_forcelimited[a], m.actuator_forcerange[a] = 1, [-effort, effort]
         old = self.drives.get(jid)
+        old = old if old and math.isfinite(old.goal) else None
         start = old.now if old else value
         self.drives[jid] = Drive(goal, start, abs(goal - start) / max(seconds, 0.05) + 1e-9)
+
+    def spin(self, jid: str, speed: float, effort: float) -> None:
+        """Gira o avanza sin parar a una velocidad (unidades internas por segundo), con el esfuerzo limitado."""
+        m, a, kv = self.b.model, self.jm[jid].actuator, self.gains[jid][1]
+        self._mute(jid)
+        m.actuator_gaintype[a], m.actuator_biastype[a] = mujoco.mjtGain.mjGAIN_FIXED, mujoco.mjtBias.mjBIAS_AFFINE
+        m.actuator_gainprm[a, 0] = kv
+        m.actuator_biasprm[a, :3] = [0, 0, -kv]
+        m.actuator_forcelimited[a], m.actuator_forcerange[a] = 1, [-effort, effort]
+        self.b.data.ctrl[a] = speed
 
     def _arm(self) -> None:
         """Al empezar solo trabajan los motores que la persona dejó activados en sus juntas."""
@@ -229,7 +271,12 @@ class Live:
         for _ in range(steps):
             for jid, x in self.drives.items():
                 x.now += float(np.clip(x.goal - x.now, -x.rate * STEP, x.rate * STEP))
-                d.ctrl[self.jm[jid].actuator] = x.now
+                jm = self.jm[jid]
+                m_kp, top, now = float(m.actuator_gainprm[jm.actuator, 0]), float(m.actuator_forcerange[jm.actuator, 1]), float(d.qpos[jm.qpos[0]])
+                if m_kp > 0 and x.now == x.goal:  # Ha llegado el mando pero no la junta: aprieta hasta su tope.
+                    reach = 1.05 * top / m_kp
+                    x.lean = float(np.clip(x.lean + (x.goal - now) * 12 * STEP, -reach, reach))
+                d.ctrl[jm.actuator] = x.now + x.lean
             d.xfrc_applied[:] = 0
             for who, g in list(self.grips.items()):
                 if d.time >= g.until - 1e-9:
@@ -276,14 +323,22 @@ class Live:
         d.xfrc_applied[g.body, :3] += push
         d.xfrc_applied[g.body, 3:] += np.cross(point - d.xipos[g.body], push)
         if m.body_dofnum[g.body] == 6:  # Suelta en el aire, una pieza colgada de un dedo no debe quedarse girando.
-            spin = d.xmat[g.body].reshape(3, 3) @ d.qvel[m.body_dofadr[g.body] + 3: m.body_dofadr[g.body] + 6]
-            d.xfrc_applied[g.body, 3:] -= 15 * float(m.body_inertia[g.body].mean()) * spin
+            turn = d.xmat[g.body].reshape(3, 3)
+            spin = turn @ d.qvel[m.body_dofadr[g.body] + 3: m.body_dofadr[g.body] + 6]
+            mean = float(m.body_inertia[g.body].mean())
+            if g.steady is None:
+                d.xfrc_applied[g.body, 3:] -= 15 * mean * spin
+            else:  # Con los dedos alrededor, además, casi no gira: un muelle de muñeca con el par limitado.
+                off = g.steady @ turn.T
+                lean = np.array([off[2, 1] - off[1, 2], off[0, 2] - off[2, 0], off[1, 0] - off[0, 1]]) / 2
+                twist = mean * (30.0**2 * lean - 2 * 30.0 * spin)
+                d.xfrc_applied[g.body, 3:] += twist * min(1.0, 2.5 / max(float(np.linalg.norm(twist)), 1e-9))
 
     def _doubt(self) -> None:
         """Contrasta con la geometría real los choques aproximados y los contactos que guía una junta."""
         b, geo = self.b, self.project.geometry
         for (x, y), c in self.pairs.items():
-            if x < 0 or (x, y) in self.real or "pose" not in c:
+            if x < 0 or y >= len(self.doc.parts) or (x, y) in self.real or "pose" not in c:
                 continue
             a, k = b.parts[x], b.parts[y]
             if b.mech.component[b.mech.body_of[a]] != b.mech.component[b.mech.body_of[k]]:
@@ -342,7 +397,7 @@ class Live:
                          "saturated": bool(abs(d.actuator_force[jm.actuator]) >= top * 0.999)}
             joints.append(item)
         now = float(d.time)
-        name = lambda i: "Suelo" if i < 0 else self.doc.parts[b.parts[i]].name  # noqa: E731
+        name = lambda i: "Suelo" if i < 0 else self.names[b.parts[i]]  # noqa: E731
         touching_now = sorted(((k, c) for k, c in self.pairs.items() if now - c["last"] < 0.05 and "false" not in c), key=lambda kc: -kc[1]["peak"])
         out: dict[str, Any] = {
             "live": self.id, "time_s": _r(now), "paused": self.paused, "joints": joints,
@@ -355,7 +410,36 @@ class Live:
         }
         if self.broken:
             out["broken"] = self.broken
+        if self.staging:
+            out |= {"meters": self._read(), "on": sorted(self.on)}
         return out
+
+    def _read(self) -> dict[str, float]:
+        """Cifras de la escena, algo suavizadas para que se puedan leer."""
+        b, d = self.b, self.b.data
+        for m in self.staging.meters if self.staging else []:
+            v = 0.0
+            if m.kind == "contact":
+                for i in range(d.ncon):
+                    c = d.contact[i]
+                    if c.efc_address < 0:
+                        continue
+                    x, y = (b.parts[k] if k >= 0 else "" for k in (int(b.geom_part[g]) for g in c.geom))
+                    if (x in m.a and y in m.b) or (x in m.b and y in m.a):
+                        v += max(float(d.efc_force[c.efc_address]), 0.0)
+            elif m.kind == "pull":
+                v = max((g.applied for g in self.grips.values()), default=0.0)
+            elif m.joint in self.jm:
+                jm = self.jm[m.joint]
+                unit = self._unit(m.joint)
+                if m.kind == "effort":
+                    v = abs(float(d.actuator_force[jm.actuator])) if jm.actuator >= 0 else 0.0
+                else:
+                    v = float((d.qvel[jm.dof[0]] if m.kind == "speed" else d.qpos[jm.qpos[0]])) / unit
+                v = v * m.scale + m.offset
+            old = self.meters[m.id]
+            self.meters[m.id] = v if m.kind == "joint" or abs(v - old) > 0.5 * max(abs(v), abs(old)) else old + (v - old) * 0.35
+        return {k: _r(v) for k, v in self.meters.items()}
 
     def start_info(self) -> dict[str, Any]:
         joints = []
@@ -367,7 +451,8 @@ class Live:
             joints.append({"id": jid, "name": self.doc.joints[jid].name, "unit": UNIT[DOFS[j.type][0]],
                            "lower": lim.lower if lim else None, "upper": lim.upper if lim else None})
         return {"live": self.id, "parts": self.b.parts, "joints": joints,
-                "fixed": [p for p, b in zip(self.b.parts, self.b.part_body, strict=True) if b == 0], "notes": self.notes}
+                "fixed": [p for p, b in zip(self.b.parts, self.b.part_body, strict=True) if b == 0 or self.b.model.body_dofnum[b] == 0 and self.b.model.body_parentid[b] == 0],
+                "notes": self.notes, "scene": self.staging.scene if self.staging else None}
 
     # --- Órdenes ----------------------------------------------------------------------------
 
@@ -399,18 +484,18 @@ class Live:
             if self.ended is not None:
                 raise _closed()
             after = _poses(self.b)
-            moved = [{"part": p, "name": self.doc.parts[p].name, "moved_mm": _r(np.linalg.norm(after[i, :3] - before[i, :3])),
+            moved = [{"part": p, "name": self.names[p], "moved_mm": _r(np.linalg.norm(after[i, :3] - before[i, :3])),
                       "turned_deg": _r(2 * math.degrees(math.acos(min(1.0, abs(float(before[i, 3:] @ after[i, 3:]))))))}
                      for i, p in enumerate(self.b.parts)]
             moved = sorted((x for x in moved if x["moved_mm"] > 0.05 or x["turned_deg"] > 0.05), key=lambda x: -x["moved_mm"])
             return {**self.state(), "moved": moved[:20], "moved_total": len(moved)}
 
     def grab(self, part: str, actor: Actor, point: Vec3 | None, to: Vec3 | None, by: Vec3 | None, force: Vec3 | None,
-             strength: float, seconds: float, hold: bool) -> None:
+             strength: float, seconds: float, hold: bool, steady: bool = False) -> None:
         i = self.index[part]
         body = int(self.b.part_body[i])
-        if body == 0:
-            raise A3DError("part_fixed", f"«{self.doc.parts[part].name}» está fija al suelo: no se puede tirar de ella.",
+        if body == 0 or (self.b.model.body_parentid[body] == 0 and self.b.model.body_dofnum[body] == 0):
+            raise A3DError("part_fixed", f"«{self.names[part]}» está fija al suelo: no se puede tirar de ella.",
                            hint="Tira de una pieza que se mueva.")
         d = self.b.data
         r, base = d.xmat[body].reshape(3, 3), d.xpos[body]
@@ -418,12 +503,14 @@ class Live:
         if old and old.part == part and point is None:
             g = old
         else:
-            if point is None:
+            if point is None and part not in self.doc.parts:
+                where = d.xipos[body].copy()
+            elif point is None:
                 gr, gp = _pose(self.b, i)
                 where = (gr @ solid(self.project.geometry, self.doc.parts[part].geometry).com + gp) * MM
             else:
                 where = np.array(point, float) * MM
-            g = Grip(part, body, r.T @ (where - base), actor, strength)
+            g = Grip(part, body, r.T @ (where - base), actor, strength, steady=r.copy() if steady else None)
         g.strength, g.force, g.goal = strength, None, None
         if force is not None:
             g.force = np.array(force, float)
@@ -432,6 +519,8 @@ class Live:
             g.goal = np.array(to, float) * MM if to is not None else self._point(g) + np.array(by or (0, 0, 0), float) * MM
         g.until = math.inf if hold else float(d.time) + seconds
         self.grips = {**{k: v for k, v in self.grips.items() if k != actor}, actor: g}
+        if part not in self.doc.parts:
+            return
         # Mandar sobre una pieza suelta el accionamiento manual de su propio mecanismo, no el de los demás ni los motores del proyecto.
         mine = self.b.mech.component[self.b.mech.body_of[part]]
         for jid in list(self.drives):
@@ -446,6 +535,7 @@ class Live:
         self.drives.clear()
         self.pairs.clear()
         self.passed.clear()
+        self.on.clear()
         self.broken, self.busy_until = None, 0.0
         self._arm()
         mujoco.mj_forward(self.b.model, d)
@@ -477,6 +567,11 @@ def live_start(ctx: Context, p: StartParams) -> dict[str, Any]:
     Úsala para explorar: si algo agarra, se cae, se atasca o vuelve a su sitio. Para medir un pico, guardar gráficas o comparar,
     usa motion.simulate. El documento no cambia y se cierra sola si se edita el diseño. Sin nadie mirando, el tiempo solo avanza
     con tus órdenes. Es una estimación con cuerpos rígidos: nada se dobla ni se rompe, así que no demuestra resistencia."""
+    return launch(ctx, p)
+
+
+def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | None = None) -> dict[str, Any]:
+    """Monta el modelo y lo pone en marcha. `stage` añade los objetos de una escena de demostración."""
     from .run import _lowest
 
     doc, store, job, app = ctx.doc, ctx.geometry, ctx.job, ctx.app
@@ -495,7 +590,11 @@ def live_start(ctx: Context, p: StartParams) -> dict[str, Any]:
     motors = {j.id: Motor() for j in doc.joints.values() if j.type not in ("fixed", "ball") and j.id not in locked}
     active = {j.id: j.motor for j in doc.joints.values() if p.motors and j.id in motors and j.motor and j.motor.enabled}
     floor = min(0.0, _lowest(doc, store)) if p.floor else None
-    built = build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors)
+    staging = stage(doc) if stage else None
+    if staging and staging.floor is not None:
+        floor = staging.floor
+    built = build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors,
+                  extras=staging.extras if staging else (), couplings=staging.couplings if staging else ())
     if built.model.nbody < 2:
         raise A3DError("nothing_moves", "Todas las piezas están fijas: no hay nada que mover.",
                        hint="Quita algún anclaje o cambia una unión fija por otra junta.")
@@ -506,7 +605,7 @@ def live_start(ctx: Context, p: StartParams) -> dict[str, Any]:
         old = _open.get(app)
         if old:
             old.end("replaced")
-        live = _open[app] = Live(app, doc, built, notes, active)
+        live = _open[app] = Live(app, doc, built, notes, active, staging)
     ctx.emit("motion.live", {"live": live.id})
     return {**live.start_info(), "seconds_per_step": STEP}
 
@@ -520,6 +619,7 @@ class PullParams(Params):
     strength: float = Field(HAND, gt=0, le=20000, description="Fuerza máxima de la mano al llevarla, N")
     seconds: float = Field(1.0, ge=0, le=20, description="s que dura. La respuesta llega al terminar; con 0, al instante")
     hold: bool = Field(False, description="Seguir sujetando después, hasta motion.live_release")
+    steady: bool = Field(False, description="Conservar además el giro que tenía al agarrarla, como con los dedos alrededor. Solo en objetos y piezas sueltas")
 
 
 @command("motion.live_pull", "Tirar de una pieza", kind="control", blocking=True, targets=lambda p: [p.part], examples=[
@@ -531,12 +631,12 @@ def live_pull(ctx: Context, p: PullParams) -> dict[str, Any]:
     `passed_through` son piezas que se atraviesan: en la realidad el movimiento acabaría ahí."""
     live = current(ctx.app)
     if p.part not in live.index:
-        ctx.part(p.part)
+        ctx.part(p.part)  # Da el error de siempre si no existe.
     if sum(x is not None for x in (p.to, p.by, p.force)) != 1:
         raise A3DError("params_invalid", "Da uno solo: `to`, `by` o `force`.", status=422)
     if p.seconds == 0 and not p.hold:
         raise A3DError("params_invalid", "Con `seconds: 0` hace falta `hold: true`; si no, no llegaría a tirar.", status=422)
-    act = lambda: live.grab(p.part, ctx.actor, p.point, p.to, p.by, p.force, p.strength, p.seconds, p.hold)  # noqa: E731
+    act = lambda: live.grab(p.part, ctx.actor, p.point, p.to, p.by, p.force, p.strength, p.seconds, p.hold, p.steady)  # noqa: E731
     held: list[Grip] = []
 
     def go() -> None:
@@ -627,7 +727,7 @@ def live_apply(ctx: Context) -> dict[str, Any]:
     live = current(ctx.app)
     with live.cond:
         poses = _poses(live.b)
-    for pid, q in zip(live.b.parts, poses, strict=True):
+    for pid, q in zip(live.b.parts, poses, strict=True):  # Los objetos de escena no son del documento.
         if pid in ctx.doc.parts:
             ctx.doc.parts[pid].pose = Pose(position=tuple(q[:3].tolist()), quat=tuple(q[3:].tolist()))
     refresh_values(ctx.doc)

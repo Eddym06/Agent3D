@@ -1,0 +1,95 @@
+"""Demo en vivo: propuesta automática, objetos con física, botones y cifras."""
+
+from __future__ import annotations
+
+import pytest
+
+from agent3d.plugins.motion.live import _open
+
+
+@pytest.fixture
+def close(rt):
+    yield
+    if rt in _open:
+        _open[rt].end("prueba")
+
+
+@pytest.fixture
+def vise(prensa, job, close):
+    return job("scenes.demo")
+
+
+def meters(run):
+    return run("motion.live_read", seconds=0.4)["meters"]
+
+
+def test_vise_holds_the_block(vise, run, rt):
+    """Apretar sujeta el taco: el tirón de 150 N no lo saca. Al aflojar, sale."""
+    assert [b["id"] for b in vise["buttons"]] == ["tighten", "pull"] and vise["assumptions"]
+    start = meters(run)
+    assert start["force"] < 5
+    shut = run("scenes.demo_press", button="tighten")
+    assert not shut["reversed"] and "tighten" in shut["on"]
+    now = meters(run)
+    print("\nApriete:", now, "partida:", start)
+    assert now["force"] == pytest.approx(800, rel=0.1) and now["gap"] < start["gap"] - 2
+    held = run("scenes.demo_press", button="pull")
+    assert held["held"] and held["peak_pull_N"] == pytest.approx(150, rel=0.05)
+    assert run("scenes.demo_press", button="tighten")["reversed"]
+    out = run("scenes.demo_press", button="pull")
+    assert not out["held"]
+    assert not [m for m in out["moved"] if m["part"] == "p_base"]
+
+
+def test_the_screw_turns_with_the_jaw(vise, run):
+    """La palanca da vueltas al apretar: 2 mm por vuelta."""
+    before = {j["id"]: j["value"] for j in run("motion.live_read", seconds=0.2)["joints"]}
+    after = {j["id"]: j["value"] for j in run("scenes.demo_press", button="tighten")["joints"]}
+    jaw, turn = after["j_jaw"] - before["j_jaw"], after["j_spindle"] - before["j_spindle"]
+    assert abs(turn) > 300 and abs(turn) / 360 * 2 == pytest.approx(abs(jaw), rel=0.05)
+
+
+def test_props_rest_fall_and_stay_out_of_the_document(vise, run, rt):
+    parts = set(rt.project.document.parts)
+    rest = run("motion.live_read", seconds=1.5)
+    assert not rest.get("broken")
+    assert not [m for m in rest["moved"] if m["moved_mm"] > 8], rest["moved"]
+    up = run("motion.live_pull", part="screwdriver", by=[0, 0, 150], seconds=1, hold=True, steady=True)
+    lifted = next(m for m in up["moved"] if m["part"] == "screwdriver")
+    assert lifted["moved_mm"] == pytest.approx(150, abs=12) and lifted["turned_deg"] < 6
+    run("motion.live_release")
+    down = run("motion.live_read", seconds=1)
+    assert next(m for m in down["moved"] if m["part"] == "screwdriver")["moved_mm"] > 100
+    assert set(rt.project.document.parts) == parts
+
+
+def test_any_assembly(biela, job, run, close):
+    """Biela-manivela: el botón la pone en marcha y la carrera sale de la geometría."""
+    info = job("scenes.demo", language="en")
+    assert info["buttons"][0]["text"] == "Start it"
+    run("scenes.demo_press", button="joint_1")
+    assert abs(meters(run)["read_1"]) == pytest.approx(60, rel=0.1)
+    run("scenes.demo_press", button="joint_1")
+    assert abs(run("motion.live_read", seconds=3)["meters"]["read_1"]) < 40
+
+
+def test_saved_undone_and_edited(vise, run, rt, job, fail):
+    did = vise["id"]
+    assert run("scenes.list")["demos"][0]["id"] == did
+    data = run("scenes.demo_get")
+    prop = {"id": "tubo", "name": "Tubo", "model": "cylinder", "look": "brass", "size": [20, 20, 40], "position": [0, -120, data["table_z"]]}
+    run("scenes.demo_edit", props=[*data["props"], prop])
+    assert "tubo" in [x["id"] for x in job("scenes.demo", demo=did)["props"]]
+    assert run("motion.live_read", seconds=0.3)["meters"]
+    assert fail("scenes.demo_edit", buttons=[{"id": "x", "text": "X", "on": "nada", "steps": [{"do": "free", "joint": "j_jaw"}]}])["code"] == "part_not_found"
+    assert fail("scenes.demo_edit", buttons=[{"id": "x", "text": "X", "on": "p_base", "steps": [{"do": "drive", "joint": "j_jaw", "value": 900}]}])["code"] == "joint_limit"
+    assert fail("scenes.demo_edit", buttons=[{"id": "x", "text": "X", "on": "p_base", "steps": [{"do": "pull"}]}])["code"] == "params_invalid"
+    assert fail("scenes.demo_press", button="nada")["code"] == "button_not_found"
+    run("project.undo")
+    run("project.undo")
+    assert not run("scenes.list")["demos"]
+
+
+def test_needs_an_open_demo(prensa, fail):
+    assert fail("scenes.demo_press", button="tighten")["code"] == "live_closed"
+    assert fail("scenes.demo_get")["code"] == "demo_missing"
