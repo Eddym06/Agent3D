@@ -96,17 +96,23 @@ function NameField({ part }: { part: Part }) {
     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setDraft(null); } }} />;
 }
 
-const Actions = ({ ids }: { ids: string[] }) => (
-  <div className="prop-actions">
-    <IconButton icon={CornersOut} label={t("tree.focus")} keys="F" onClick={() => void getScene()?.fit(ids)} />
-    <IconButton icon={SelectionIcon} label={t("tree.isolate")} keys="I" onClick={() => isolateParts(ids)} />
-    <IconButton icon={EyeSlash} label={t("tree.hide")} keys="H" onClick={() => hideParts(ids)} />
-    <IconButton icon={ArrowLineDown} label={t("tree.drop")} onClick={() => drop(ids)} />
-    <IconButton icon={FolderSimplePlus} label={t("tree.group")} onClick={() => void groupParts(ids)} />
-    <span style={{ flex: 1 }} />
-    <IconButton icon={Trash} label={t("tree.delete")} keys={t("tree.deleteKey")} onClick={() => void deleteParts(ids)} />
-  </div>
-);
+/** Posar mueve las piezas: solo tiene sentido donde se colocan. */
+const usePlacing = () => useStore((s) => s.session?.mode === "assemble");
+
+function Actions({ ids }: { ids: string[] }) {
+  const placing = usePlacing();
+  return (
+    <div className="prop-actions">
+      <IconButton icon={CornersOut} label={t("tree.focus")} keys="F" onClick={() => void getScene()?.fit(ids)} />
+      <IconButton icon={SelectionIcon} label={t("tree.isolate")} keys="I" onClick={() => isolateParts(ids)} />
+      <IconButton icon={EyeSlash} label={t("tree.hide")} keys="H" onClick={() => hideParts(ids)} />
+      {placing && <IconButton icon={ArrowLineDown} label={t("tree.drop")} onClick={() => drop(ids)} />}
+      <IconButton icon={FolderSimplePlus} label={t("tree.group")} onClick={() => void groupParts(ids)} />
+      <span style={{ flex: 1 }} />
+      <IconButton icon={Trash} label={t("tree.delete")} keys={t("tree.deleteKey")} onClick={() => void deleteParts(ids)} />
+    </div>
+  );
+}
 
 function PartsInfo({ doc, ids }: { doc: Doc; ids: string[] }) {
   const parts = ids.map((id) => doc.parts[id]!);
@@ -176,7 +182,7 @@ const Coords = ({ v }: { v: readonly number[] }) => <><span className="mono">{v.
 
 function Overview({ doc }: { doc: Doc }) {
   const ids = Object.keys(doc.parts);
-  const sum = totals(doc, ids);
+  const sum = totals(doc, ids), placing = usePlacing();
   const size = useSize(doc, ids, false);
   const hidden = Object.values(doc.parts).filter((p) => !p.visible).length;
   const without = Object.values(doc.parts).filter((p) => !p.material).map((p) => p.id);
@@ -190,7 +196,7 @@ function Overview({ doc }: { doc: Doc }) {
       </dl>
       {without.length > 0 && <button type="button" className="prop-warn prop-link" onClick={() => select(without)}>{t("tree.withoutMaterial", { n: without.length })}</button>}
       <div className="prop-buttons">
-        <Button icon={ArrowLineDown} data-tip={t("tree.dropHint")} onClick={() => drop([])}>{t("tree.drop")}</Button>
+        {placing && <Button icon={ArrowLineDown} data-tip={t("tree.dropHint")} onClick={() => drop([])}>{t("tree.drop")}</Button>}
         {hidden > 0 && <Button variant="ghost" onClick={showAll}>{t("tree.showHidden", { n: hidden })}</Button>}
       </div>
     </>

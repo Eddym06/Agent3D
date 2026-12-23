@@ -30,7 +30,7 @@ export default definePlugin({
     { id: "tree.isolate", label: t("tree.isolate"), icon: Selection, keys: "i", keywords: "aislar", when: chosen, run: () => isolateParts(visibleSelection()) },
     { id: "tree.rename", label: t("tree.rename"), icon: PencilSimple, keys: "F2", when: chosen, run: renameSelected },
     { id: "tree.group", label: t("tree.group"), icon: FolderSimplePlus, keywords: "conjunto", when: chosen, run: () => void groupParts() },
-    { id: "tree.drop", label: t("tree.drop"), icon: ArrowLineDown, keywords: "suelo mesa apoyar", when: hasParts, run: () => drop(visibleSelection()) },
+    { id: "tree.drop", label: t("tree.drop"), icon: ArrowLineDown, keywords: "suelo mesa apoyar", when: (s) => s.session?.mode === "assemble" && hasParts(s), run: () => drop(visibleSelection()) },
     { id: "tree.delete", label: t("tree.delete"), icon: Trash, keys: "delete", keywords: "borrar quitar", when: chosen, run: () => void deleteParts() },
   ],
 });
