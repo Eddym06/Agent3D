@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { CommandError, run, runJob } from "../../core/api";
 import type { Event, Step } from "../../core/contract.gen";
-import { DUR, easeInOutCubic } from "../../core/motion";
+import { DUR, easeInOutCubic, reducedMotion } from "../../core/motion";
 import { getScene, type Vec3 } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { heading, poseAt, seconds, windows } from "./path";
@@ -106,6 +106,8 @@ function follow(step: Step) {
 export function goTo(index: number, phase = 0, playing: "all" | "one" | null = null) {
   const list = steps();
   if (!list.length) return;
+  // Con «reducir movimiento», cambiar de paso lo enseña ya colocado; solo se anima si se pulsa Reproducir.
+  if (playing === "one" && reducedMotion()) { phase = 1; playing = null; }
   const at = Math.min(Math.max(index, 0), list.length - 1), moved = at !== get().index || !stepProgress.getState().active;
   set({ index: at, phase, playing, rest: 0 });
   draw();
