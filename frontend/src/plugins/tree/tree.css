@@ -49,3 +49,4 @@
 .prop-faces li { display: flex; justify-content: space-between; gap: 8px; }
 .prop-faces span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prop-faces small { color: var(--text-muted); white-space: nowrap; }
+.prop-color .ui-number .ui-input { padding-right: 48px; }

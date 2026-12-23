@@ -7,7 +7,7 @@ import type { Camera, Part, Pose, Selection, Session } from "../../core/contract
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
 import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { Doc } from "../../core/store";
-import { blendCamera, CameraRig, fitDistance, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
+import { blendCamera, CameraRig, fitBox, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
 import { buildReflections, environment } from "./environments";
 import { explodeOffsets, type Offset, stagger } from "./explode";
 import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
@@ -20,7 +20,11 @@ type Veil = "hidden" | "ghost";
 interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
 export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" | "grid" | "explode" | "section">;
 
-const css = (name: string) => {
+/** Rayados del corte: ángulo y paso. Se reparten por orden de pieza para que dos vecinas no coincidan. */
+const HATCHES: [number, number][] = [[1, 1], [1, -1], [0.45, 1.33], [1.33, -0.45], [0, 1.41], [1.33, 0.45], [0.45, -1.33]];
+
+/** Color de un token de la interfaz, ya resuelto para el tema actual. */
+export const css = (name: string) => {
   const el = document.createElement("i");
   el.style.color = `var(${name})`;
   document.body.append(el);
@@ -65,6 +69,10 @@ export class Stage implements SceneApi {
   private reflections = new Map<string, ReturnType<typeof buildReflections>>();
   private transient = new Map<string, Pose>();
   private veil = new Map<string, Veil>();
+  /** Piezas en camino hacia su nueva pose: de dónde salieron. */
+  private travel = new Map<string, Pose>();
+  private traveled = 0;
+  private retarget = 0;
   private offsets = new Map<string, Offset>();
   private exploded = 0;
   private box = new Box3();
@@ -120,7 +128,10 @@ export class Stage implements SceneApi {
     const rig = this.rig;
     this.three = { scene: this.scene, get camera() { return rig.active; }, renderer: this.renderer, canvas };
     this.resize = new ResizeObserver(() => this.onResize());
-    this.resize.observe(host);
+    // En píxeles reales: cambiar de monitor o de zoom puede variar solo la densidad, sin tocar el tamaño CSS.
+    try { this.resize.observe(host, { box: "device-pixel-content-box" }); } catch { this.resize.observe(host); }
+    // Una pestaña oculta no recibe avisos de tamaño: se comprueba al volver a ella.
+    document.addEventListener("visibilitychange", this.onResize);
     this.refreshTheme();
     this.onResize();
   }
@@ -130,6 +141,7 @@ export class Stage implements SceneApi {
     cancelAnimationFrame(this.raf);
     this.stopWarm();
     this.resize.disconnect();
+    document.removeEventListener("visibilitychange", this.onResize);
     this.rig.dispose();
     for (const m of this.ready.values()) { m.surface.dispose(); m.edges.dispose(); }
     for (const n of this.nodes.values()) n.material.dispose();
@@ -263,6 +275,7 @@ export class Stage implements SceneApi {
     const old = this.doc;
     this.doc = doc;
     this.selection = selection;
+    if (old && old.id === doc.id && old.parts !== doc.parts) this.glide(old, doc);
     const opening = this.opened !== doc.id && Object.keys(doc.parts).length > 0;
     if (opening) this.uniforms.uSweep.value = -1e9;
     if (doc.parts !== old?.parts || doc.joints !== old?.joints || doc.steps !== old?.steps || doc.geometries !== old?.geometries) this.offsets = explodeOffsets(doc);
@@ -286,13 +299,16 @@ export class Stage implements SceneApi {
     this.cancel("explode");
     this.exploded = this.look.explode;
     // Las cajas vienen en el documento: se puede encuadrar antes de recibir las mallas.
-    const final = start ?? this.framing(undefined, "iso");
-    if (final) {
-      this.rig.set(final);
-      if (!start) this.onCamera?.(final);
-    }
+    const first = start ?? this.framing(undefined, "iso");
+    if (first) this.rig.set(first);
     await Promise.allSettled(Object.values(doc.parts).map((p) => this.meshes.get(p.geometry)));
     if (this.doc?.id !== doc.id || this.disposed) return;
+    // Al abrir aparecen los paneles y el visor se estrecha: se encuadra otra vez con el tamaño definitivo.
+    const final = start ?? this.framing(undefined, "iso");
+    if (!start && final) {
+      this.rig.set(final);
+      this.onCamera?.(final);
+    }
     this.revealed = true;
     this.stopWarm();
     this.stopWarm = warm([...this.ready.values()].map((m) => m.surface));
@@ -332,6 +348,7 @@ export class Stage implements SceneApi {
     if (this.disposed || this.doc?.parts[part.id]?.geometry !== part.geometry || this.nodes.has(part.id)) return;
     const open = (this.doc.geometries[part.geometry]?.solids ?? 1) === 0;
     const material = new SurfaceMaterial(this.uniforms, open);
+    material.hatch.value.set(...HATCHES[Object.keys(this.doc.parts).indexOf(part.id) % HATCHES.length]!);
     const surface = new Mesh(mesh.surface, material);
     surface.castShadow = surface.receiveShadow = true;
     surface.layers.enable(CASTER_LAYER);
@@ -439,14 +456,45 @@ export class Stage implements SceneApi {
   private place(id: string) {
     const node = this.nodes.get(id);
     const live = this.transient.get(id);
-    const pose = live ?? this.doc?.parts[id]?.pose;
+    const goal = this.doc?.parts[id]?.pose, from = live ? undefined : this.travel.get(id);
+    const pose = live ?? goal;
     if (!node || !pose) return;
     const before = node.group.position.clone(), turned = node.group.quaternion.clone();
     node.group.position.fromArray(pose.position);
     node.group.quaternion.fromArray(pose.quat);
+    if (from) {
+      node.group.position.lerpVectors(new Vector3(...from.position), node.group.position, this.traveled);
+      node.group.quaternion.slerpQuaternions(new Quaternion(...from.quat), node.group.quaternion.clone(), this.traveled);
+    }
     // Una pose temporal ya es la definitiva: quien anima decide dónde está la pieza.
     if (!live && this.exploded > 0) this.shift(node.group.position, id, this.exploded);
     if (!before.equals(node.group.position) || !turned.equals(node.group.quaternion)) this.touch();
+  }
+
+  /** Lleva las piezas de donde se ven a su nueva pose, para que se entienda qué cambió, lo haya hecho quien lo haya hecho. */
+  private glide(old: Doc, doc: Doc) {
+    const now = performance.now(), quick = now - this.retarget < 250;
+    this.retarget = now;
+    const from = new Map<string, Pose>();
+    for (const [id, part] of Object.entries(doc.parts)) {
+      const before = old.parts[id], node = this.nodes.get(id);
+      if (!before || !node || this.transient.has(id) || (before.pose === part.pose && !this.travel.has(id))) continue;
+      if (before.pose !== part.pose && JSON.stringify(before.pose) === JSON.stringify(part.pose) && !this.travel.has(id)) continue;
+      const position = node.group.position.clone(), shifted = new Vector3();
+      if (this.exploded > 0) this.shift(shifted, id, this.exploded);
+      from.set(id, { position: position.sub(shifted).toArray(), quat: node.group.quaternion.toArray() as Pose["quat"] });
+    }
+    this.cancel("glide");
+    this.travel = from;
+    if (!from.size) return;
+    this.traveled = 0;
+    // Una ráfaga de cambios es alguien arrastrando un control: se sigue sin animar.
+    void this.tween("glide", quick ? 0 : 480, (k) => {
+      this.traveled = easeOutExpo(k);
+      const ids = [...this.travel.keys()];
+      if (k >= 1) this.travel.clear();
+      for (const id of ids) this.place(id);
+    });
   }
 
   private shift(out: Vector3, id: string, value: number) {
@@ -466,13 +514,13 @@ export class Stage implements SceneApi {
     void this.tween("explode", live ? 0 : DUR.explode * Math.max(Math.abs(value - from), 0.35), (k) => apply(from + (value - from) * easeInOutCubic(k)));
   }
 
-  private onResize() {
+  private onResize = () => {
     const { clientWidth: w, clientHeight: h } = this.host;
     if (!w || !h) return;
     this.applySize();
     this.rig.resize(w / h);
     this.render();
-  }
+  };
 
   private applySize() {
     const { clientWidth: w, clientHeight: h } = this.host;
@@ -520,7 +568,7 @@ export class Stage implements SceneApi {
     cam.updateProjectionMatrix();
     this.key.shadow.normalBias = radius * 0.0022;
     this.key.shadow.bias = -0.0004;
-    this.contact.update(this.renderer, this.scene, this.bounds());
+    this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
     this.renderer.shadowMap.needsUpdate = true;
   }
 
@@ -530,10 +578,7 @@ export class Stage implements SceneApi {
     if (this.stale.outline) this.refreshOutline();
     if (this.stale.shadows) this.refreshShadows();
     this.plane.mesh.position.z = box.min.z >= -1e-6 && box.min.z < 1e-3 ? -this.sphere.radius * 0.0012 : 0;
-    const view = camera.matrixWorldInverse;
-    const n = new Vector3(...this.look.section.normal), p = n.clone().multiplyScalar(this.look.section.offset).applyMatrix4(view);
-    n.transformDirection(view);
-    this.uniforms.uCut.value.set(n.x, n.y, n.z, n.dot(p));
+    this.uniforms.uBias.value = this.sphere.radius * 0.0008;
     this.uniforms.uProjection.value.copy(camera.projectionMatrix);
     const shown = this.layers.visible, frame = this.frame.visible;
     this.layers.visible = shown && layers;
@@ -566,6 +611,7 @@ export class Stage implements SceneApi {
     for (const fn of [...this.frames]) fn(dt, now);
     this.rig.controls.update();
     this.adapt(gap);
+    this.applySize();
     this.render();
     this.last = this.frames.size || this.interacting || this.raf ? now : 0;
     if (this.frames.size) this.invalidate();
@@ -682,10 +728,10 @@ export class Stage implements SceneApi {
     const box = this.extent(ids, this.look.explode);
     if (box.isEmpty()) return null;
     const now = this.rig.get(), target = box.getCenter(new Vector3());
-    const radius = Math.max(box.getSize(new Vector3()).length() / 2, 0.05);
+    if (box.getSize(new Vector3()).length() < 0.1) box.expandByScalar(0.05);
     const dir = view ? new Vector3(...VIEWS[view]) : new Vector3(...now.position).sub(new Vector3(...now.target));
     const { clientWidth: w, clientHeight: h } = this.host;
-    const distance = fitDistance(radius, now.fov, w && h ? w / h : 1.6, now.projection === "orthographic", ids?.length ? 1.45 : 1.02);
+    const distance = fitBox(box, dir, now.fov, w && h ? w / h : 1.6, now.projection === "orthographic", ids?.length ? [0.62, 0.58] : [0.84, 0.76]);
     return { ...now, position: target.clone().addScaledVector(dir.normalize(), distance).toArray(), target: target.toArray() };
   }
 

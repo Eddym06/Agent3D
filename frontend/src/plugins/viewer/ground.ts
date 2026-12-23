@@ -1,7 +1,7 @@
 /** Fondo, plano de trabajo con cuadrícula y sombras de contacto. */
 import {
   Color, GLSL3, HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, type Scene, ShaderMaterial,
-  Vector2, Vector3, WebGLRenderTarget, type WebGLRenderer,
+  type Plane, Vector2, Vector3, Vector4, WebGLRenderTarget, type WebGLRenderer,
 } from "three";
 import type { Box3 } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
@@ -128,8 +128,9 @@ export class ContactShadow {
   private targets = [0, 1, 2].map(() => new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, format: RedFormat, depthBuffer: true }));
   private caster = new RawShaderMaterial({
     glslVersion: GLSL3, side: 2, blending: NoBlending,
-    vertexShader: "uniform mat4 projectionMatrix, modelViewMatrix; in vec3 position; out float vNear; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vNear = 1.0 - (gl_Position.z * 0.5 + 0.5); }",
-    fragmentShader: "precision highp float; in float vNear; out vec4 o; void main() { o = vec4(clamp(vNear, 0.0, 1.0), 0.0, 0.0, 1.0); }",
+    uniforms: { cut: { value: new Vector4(0, 0, 0, 1) } },
+    vertexShader: "uniform mat4 projectionMatrix, modelViewMatrix, modelMatrix; uniform vec4 cut; in vec3 position; out float vNear; out float vCut; void main() { vCut = dot(modelMatrix * vec4(position, 1.0), cut); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vNear = 1.0 - (gl_Position.z * 0.5 + 0.5); }",
+    fragmentShader: "precision highp float; in float vNear; in float vCut; out vec4 o; void main() { if (vCut < 0.0) discard; o = vec4(clamp(vNear, 0.0, 1.0), 0.0, 0.0, 1.0); }",
   });
   private blur = new FullScreenQuad(new RawShaderMaterial({
     glslVersion: GLSL3, depthTest: false, depthWrite: false, blending: NoBlending,
@@ -158,7 +159,9 @@ void main() {
   }
 
   /** Solo hace falta al cambiar la escena, no al mover la cámara. */
-  update(renderer: WebGLRenderer, scene: Scene, box: Box3) {
+  update(renderer: WebGLRenderer, scene: Scene, box: Box3, cut: Plane | null) {
+    const c4 = this.caster.uniforms.cut!.value as Vector4;
+    if (cut) c4.set(cut.normal.x, cut.normal.y, cut.normal.z, cut.constant); else c4.set(0, 0, 0, 1);
     const size = box.getSize(new Vector3()), c = box.getCenter(new Vector3());
     const extent = Math.max(size.x, size.y, size.z * 0.4, 1e-3) * 1.7;
     const depth = Math.max(Math.min(size.z, Math.max(size.x, size.y) * 0.5), extent * 0.02);
@@ -172,9 +175,8 @@ void main() {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
     this.mesh.position.set(c.x, c.y, floor);
-    // Vista desde abajo la imagen sale reflejada en X.
+    // Vista desde abajo la imagen sale reflejada en X. three ya invierte el sentido de las caras con escala negativa.
     this.mesh.scale.set(-extent, extent, 1);
-    this.mesh.material.side = 1;
     const [raw, near, wide] = this.targets as [WebGLRenderTarget, WebGLRenderTarget, WebGLRenderTarget];
     const target = renderer.getRenderTarget(), shadows = renderer.shadowMap.enabled, color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha();
     renderer.shadowMap.enabled = false;
@@ -191,7 +193,7 @@ void main() {
       this.blur.render(renderer);
     };
     // Primero la amplia, usando `near` como auxiliar; luego la de contacto, que exige estar casi tocando.
-    pass(raw, near, 0.075, 0, 2.2); pass(near, wide, 0, 0.075, 1);
+    pass(raw, near, 0.1, 0, 1.6); pass(near, wide, 0, 0.1, 1);
     pass(raw, near, 0.014, 0, 14);
     pass(near, raw, 0, 0.014, 1);
     this.mesh.material.uniforms.near!.value = raw.texture;
