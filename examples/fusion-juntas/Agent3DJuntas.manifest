@@ -1,0 +1,8 @@
+{
+ "autodeskProduct": "Fusion",
+ "type": "script",
+ "author": "Agent3D",
+ "description": {"": "Guarda las juntas del diseño en un JSON para Agent3D"},
+ "supportedOS": "windows|mac",
+ "editEnabled": true
+}
