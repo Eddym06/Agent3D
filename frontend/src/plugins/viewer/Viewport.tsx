@@ -67,6 +67,12 @@ export function Viewport() {
     const { clientX, clientY, altKey } = e;
     cancelAnimationFrame(pending.current);
     pending.current = requestAnimationFrame(() => {
+      const { probe } = useViewer.getState();
+      if (probe) {
+        const hit = probe.move(clientX, clientY, altKey);
+        if (host.current) host.current.style.cursor = hit ? "crosshair" : "";
+        return;
+      }
       const next = target(clientX, clientY, altKey);
       setHover(next);
       if (host.current) host.current.style.cursor = next ? "pointer" : "";
@@ -76,9 +82,11 @@ export function Viewport() {
   return <div ref={host} role="application" aria-label={t("viewer.canvas")} style={{ position: "relative", width: "100%", height: "100%" }}
     onPointerDown={(e) => { down.current = [e.clientX, e.clientY]; }}
     onPointerMove={hover}
-    onPointerLeave={() => { cancelAnimationFrame(pending.current); setHover(null); }}
+    onPointerLeave={() => { cancelAnimationFrame(pending.current); useViewer.getState().probe?.leave(); setHover(null); }}
     onClick={(e) => {
       if (Math.hypot(e.clientX - down.current[0], e.clientY - down.current[1]) > 4) return;
+      const { probe } = useViewer.getState();
+      if (probe) { probe.click(e.clientX, e.clientY, e.altKey); return; }
       const hit = target(e.clientX, e.clientY, e.altKey);
       const more = e.ctrlKey || e.metaKey || e.shiftKey, { onFace } = useViewer.getState();
       if (onFace) { if (hit?.face) onFace({ part: hit.part, face: hit.face }); return; }
@@ -87,6 +95,7 @@ export function Viewport() {
       else select([hit.part], [], more ? "toggle" : "set");
     }}
     onDoubleClick={(e) => {
+      if (useViewer.getState().probe) return;
       const hit = mounted.stage?.pick(e.clientX, e.clientY);
       void mounted.stage?.fit(hit ? [hit.part] : undefined);
     }} />;

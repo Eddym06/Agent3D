@@ -407,6 +407,12 @@ export class Stage implements SceneApi {
     this.invalidate();
   }
 
+  /** Triángulos de una cara en coordenadas de la pieza, para resaltarla. Son del visor: no hay que liberarlos. */
+  faceShape(part: string, face: string): BufferGeometry | null {
+    const n = this.nodes.get(part);
+    return n ? this.faceGeometry(n, face) : null;
+  }
+
   /** Subconjunto de triángulos de una cara; comparte los vértices con la pieza. */
   private faceGeometry(node: Node, face: string): BufferGeometry | null {
     const key = `${node.geometry}/${face}`;
