@@ -143,10 +143,11 @@ void main() { float s = 0.0, t = 0.0; for (int i = -12; i <= 12; i++) { float x 
     this.camera.layers.set(CASTER_LAYER);
     this.mesh = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { near: { value: null }, wide: { value: null }, strength: { value: 0.5 } },
-      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `varying vec2 vUv; uniform sampler2D near; uniform sampler2D wide; uniform float strength;
+      uniforms: { near: { value: null }, wide: { value: null }, strength: { value: 0.5 }, region: { value: new Vector4(-1e9, -1e9, 1e9, 1e9) } },
+      vertexShader: "varying vec2 vUv; varying vec2 vAt; void main() { vUv = uv; vAt = (modelMatrix * vec4(position, 1.0)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `varying vec2 vUv; varying vec2 vAt; uniform vec4 region; uniform sampler2D near; uniform sampler2D wide; uniform float strength;
 void main() {
+  if (vAt.x < region.x || vAt.y < region.y || vAt.x > region.z || vAt.y > region.w) discard;
   vec2 uv = vec2(vUv.x, vUv.y);
   float a = 1.0 - (1.0 - 0.62 * texture2D(near, uv).r) * (1.0 - 0.75 * texture2D(wide, uv).r);
   vec2 e = abs(vUv - 0.5) * 2.0; a *= 1.0 - smoothstep(0.85, 1.0, max(e.x, e.y));
@@ -156,6 +157,11 @@ void main() {
     this.mesh.renderOrder = -10;
     this.mesh.material.uniforms.near!.value = this.targets[1]!.texture;
     this.mesh.material.uniforms.wide!.value = this.targets[2]!.texture;
+  }
+
+  /** La sombra no pasa del borde de lo que la recibe: [x mínima, y mínima, x máxima, y máxima], mm. */
+  limit(region: [number, number, number, number] | null) {
+    (this.mesh.material.uniforms.region!.value as Vector4).set(...(region ?? ([-1e9, -1e9, 1e9, 1e9] as const)));
   }
 
   /** Solo hace falta al cambiar la escena, no al mover la cámara. */
