@@ -1,6 +1,6 @@
 /** Comparación en 3D: lo igual se atenúa, lo de antes se dibuja encima y un deslizador pasa de antes a ahora. */
 import { ArrowUUpLeft, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { type BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial } from "three";
 import { t } from "../../core/i18n";
 import { type SceneApi, withScene } from "../../core/scene";
@@ -88,7 +88,6 @@ export function CompareStage() {
 export function CompareBar() {
   const base = useStore((s) => showing(s)?.base), shared = useStore((s) => showing(s)?.blend ?? 0.5);
   const { list, diff, live } = useVersions(), v = list?.find((x) => x.id === base), blend = live ?? shared, s = diff?.summary;
-  const [asking, setAsking] = useState(false);
   if (!v) return null;
   const end = (e: { currentTarget: HTMLInputElement }) => blendTo(Number(e.currentTarget.value), true);
   return (
@@ -101,8 +100,8 @@ export function CompareBar() {
         <button type="button" onClick={() => blendTo(1, true)}>{t("versions.today")}</button>
       </div>
       <div className="versions-bar-end">
-        {asking ? <><span className="muted">{t("versions.restoreAsk")}</span><Button variant="primary" onClick={() => { setAsking(false); void restore(v); }}>{t("versions.restore")}</Button><Button variant="ghost" onClick={() => setAsking(false)}>{t("ui.cancel")}</Button></>
-          : <><Button icon={ArrowUUpLeft} disabled={!s || s.same} onClick={() => setAsking(true)}>{t("versions.restoreThis")}</Button><IconButton icon={X} label={t("versions.close")} keys="Esc" onClick={() => void compare(null)} /></>}
+        <Button icon={ArrowUUpLeft} disabled={!s || s.same} onClick={() => void restore(v)}>{t("versions.restoreThis")}</Button>
+        <IconButton icon={X} label={t("versions.close")} keys="Esc" onClick={() => void compare(null)} />
       </div>
     </div>
   );
