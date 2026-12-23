@@ -10,6 +10,7 @@ export interface Wire {
   CommandRequest?: CommandRequest;
   CommandResponse?: CommandResponse;
   Document?: Document;
+  EntityRef?: EntityRef;
   Event?: Event;
   Face?: Face;
   FaceRef?: FaceRef;
@@ -607,6 +608,22 @@ export interface CommandResponse {
     [k: string]: unknown;
   };
   revision: number;
+}
+/**
+ * Algo que se puede medir o señalar: una cara, una arista o un punto de una pieza.
+ */
+export interface EntityRef {
+  edge: string | null;
+  face: string | null;
+  part: string;
+  /**
+   * mm, local a la pieza
+   */
+  point: [number, number, number] | null;
+  /**
+   * Qué tomar de la entidad
+   */
+  use: "surface" | "axis" | "center";
 }
 export interface Event {
   actor: "human" | "agent" | "system";

@@ -20,6 +20,8 @@ let input: HTMLInputElement | null = null;
 export const pickFiles = () => input?.click();
 
 export async function openPath(path: string) {
+  const handler = registry.files.find((h) => h.openPath && h.extensions.some((x) => path.toLowerCase().endsWith(x)));
+  if (handler) return void (await handler.openPath!(path));
   await guarded((discard) => /\.a3d$/i.test(path)
     ? run("project.open", { path, discard })
     : runJob("import.step", { path, discard }).catch(() => undefined));
@@ -82,7 +84,7 @@ export function FilePickers() {
   const close = () => usePrompt.setState({ ask: null });
   return (
     <>
-      <input type="file" hidden multiple accept={[".a3d", ".step", ".stp", ".json", ...registry.files.flatMap((h) => h.extensions)].join(",")} ref={(el) => { input = el; }}
+      <input type="file" name="files" hidden multiple accept={[".a3d", ".step", ".stp", ".json", ...registry.files.flatMap((h) => h.extensions)].join(",")} ref={(el) => { input = el; }}
         onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void openDropped(f); }} />
       <Dialog open={ask !== null} onClose={close} title={t("files.unsavedTitle")} actions={<>
         <Button variant="danger" disabled={busy} onClick={() => { const a = ask!; close(); void a.proceed(true); }}>{t("files.discard")}</Button>

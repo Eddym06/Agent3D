@@ -2,7 +2,7 @@
 import type { ComponentType } from "react";
 import type { IconType } from "../ui";
 import type { Event } from "./contract.gen";
-import { addMessages, type Locale, type Messages } from "./i18n";
+import { addMessages, type Locale, type Messages, t } from "./i18n";
 import { withScene, type SceneApi } from "./scene";
 import type { Store } from "./store";
 import { onEvent } from "./api";
@@ -40,6 +40,8 @@ export interface FileHandler {
   /** En minúsculas y con punto: [".stl", ".3mf"]. */
   extensions: string[];
   open: (files: File[]) => Promise<unknown> | void;
+  /** Lo mismo con un archivo que ya está en las carpetas del servidor. */
+  openPath?: (path: string) => Promise<unknown> | void;
 }
 export interface Plugin {
   id: string;
@@ -93,4 +95,4 @@ export function matchKeys(keys: string, e: KeyboardEvent): boolean {
 }
 
 export const showKeys = (keys: string) =>
-  keys.split("+").map((k) => ({ mod: "Ctrl", shift: "⇧", alt: "Alt", space: "Espacio", escape: "Esc", delete: "Supr" })[k] ?? k.toUpperCase()).join(" ");
+  keys.split("+").map((k) => ({ mod: "Ctrl", shift: "⇧", alt: "Alt", space: t("shell.keySpace"), escape: "Esc", delete: t("shell.keyDelete") } as Record<string, string>)[k] ?? k.toUpperCase()).join(" ");

@@ -1,5 +1,5 @@
 import { Baby, CaretRight, CheckCircle, HandPalm, Info, Question, Warning, WarningOctagon } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { run } from "../../core/api";
 import { t } from "../../core/i18n";
 import { useStore } from "../../core/store";
@@ -46,8 +46,10 @@ export function ContextPanel() {
 function Item({ r }: { r: Risk }) {
   const { focus, noting } = useSafety(), on = focus === r.id, Icon = ICON[r.kind] ?? LEVEL[r.level], [text, setText] = useState(r.note);
   const save = () => { useSafety.setState({ noting: null }); void run("safety.note", { risk: r.id, note: text }).then(refresh); };
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => { if (on) ref.current?.scrollIntoView({ block: "nearest" }); }, [on]);
   return (
-    <li data-on={on || undefined}>
+    <li ref={ref} data-on={on || undefined}>
       <button type="button" className="safety-item" aria-expanded={on} onClick={() => look(r)}>
         <span className="safety-icon" data-level={r.level}><Icon size={16} weight={r.handled ? "regular" : "fill"} aria-hidden /></span>
         <span><strong>{r.title}</strong>{r.handled ? <small>{r.note}</small> : <small>{t(`safety.level.${r.level}`)}</small>}</span>

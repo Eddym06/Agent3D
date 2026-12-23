@@ -1,0 +1,32 @@
+/** Banco Resistencia: sujetar, cargar y calcular una pieza; ver tensiones y deformación sobre ella. */
+import { Barbell, Eye, Play } from "@phosphor-icons/react";
+import { t } from "../../core/i18n";
+import { definePlugin } from "../../core/plugins";
+import type { Store } from "../../core/store";
+import { messages } from "./messages";
+import { ConditionsPanel, ResultActions, ResultPanel, SolvePanel, StudyActions, StudyPanel } from "./panels";
+import { Stage } from "./Stage";
+import { activeStudy, benchOpen, onFeaEvent, sharedOf, show, solve, useFea } from "./state";
+
+const modes = ["strength"];
+const hasStudy = (s: Store) => ((s.document?.ext?.fea?.studies as unknown[] | undefined)?.length ?? 0) > 0;
+const current = () => activeStudy(useFea.getState().studies, sharedOf());
+
+export default definePlugin({
+  id: "fea",
+  messages,
+  onEvent: onFeaEvent,
+  modes: () => [{ id: "strength", label: t("fea.mode"), icon: Barbell, order: 40 }],
+  panels: () => [
+    { id: "fea.stage", slot: "overlay", title: t("fea.mode"), order: 10, component: Stage, modes },
+    { id: "fea.study", slot: "right", title: t("fea.study"), order: 1, component: StudyPanel, actions: StudyActions, modes },
+    { id: "fea.conditions", slot: "right", title: t("fea.conditions"), order: 2, component: ConditionsPanel, modes, when: hasStudy },
+    { id: "fea.solve", slot: "right", title: t("fea.solvePanel"), order: 3, component: SolvePanel, modes, when: hasStudy },
+    { id: "fea.result", slot: "right", title: t("fea.result"), order: 4, component: ResultPanel, actions: ResultActions, modes, when: () => useFea.getState().result !== null },
+  ],
+  actions: () => [
+    { id: "fea.solve", label: t("fea.solve"), icon: Play, keywords: "resistencia tension fem elementos finitos", when: () => benchOpen() && !useFea.getState().busy && current()?.missing.length === 0, run: () => void solve(current()!.id) },
+    { id: "fea.animate", label: t("fea.play"), icon: Play, keys: "space", when: () => benchOpen() && useFea.getState().result !== null, run: () => show({ animate: !sharedOf().animate }) },
+    { id: "fea.map", label: t("fea.showMap"), icon: Eye, when: () => benchOpen() && useFea.getState().result !== null, run: () => show({ visible: sharedOf().visible === false }) },
+  ],
+});

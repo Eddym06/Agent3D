@@ -74,7 +74,7 @@ def verify(ctx: Context, p: VerifyParams) -> dict[str, Any]:
     scene = Scene(doc, ctx.geometry, p.tolerance_mm)
     results: dict[str, dict[str, Any]] = {}
     fits: dict[tuple[str, str], dict[str, Any]] = {}
-    total = sum(len(s.parts) for s in todo)
+    total = max(sum(len(s.parts) for s in todo), 1)
     done = 0
     for s in todo:
         placed = before(doc, s)
@@ -103,7 +103,7 @@ def verify(ctx: Context, p: VerifyParams) -> dict[str, Any]:
     warnings = []
     if opened:
         warnings.append("Sin volumen cerrado, así que sus choques no se pudieron medir: " + ", ".join(f"«{n}»" for n in opened[:8]) + ".")
-    if empty := [s.title for s in todo if length(s) == 0]:
+    if empty := [s.title for s in todo if s.parts and length(s) == 0]:
         warnings.append("Sin trayectoria; solo se sabe que aparecen en su sitio: " + ", ".join(f"«{n}»" for n in empty[:8]) + ".")
     bad = [{"step": s.id, "index": doc.steps.index(s), "title": s.title, "collisions": results[s.id]["collisions"][:6]}
            for s in todo if results[s.id]["collisions"]]

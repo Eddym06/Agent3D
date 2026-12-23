@@ -41,7 +41,7 @@ const ItemName = ({ row, renaming }: { row: Row; renaming: boolean }) => {
     if (name && name !== row.name) void run(row.kind === "part" ? "parts.rename" : "groups.rename", { [row.kind]: row.id, name });
     tree?.focus({ preventScroll: true });
   };
-  return <input className="ui-input tree-rename" defaultValue={row.name} aria-label={t("tree.rename")} maxLength={120} autoFocus spellCheck={false}
+  return <input name="rename" className="ui-input tree-rename" defaultValue={row.name} aria-label={t("tree.rename")} maxLength={120} autoFocus spellCheck={false}
     onFocus={(e) => e.target.select()} onBlur={(e) => finish(e.target.value, e.target)} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
     onKeyDown={(e) => {
       e.stopPropagation();
@@ -159,7 +159,7 @@ export function Tree() {
       {many && (
         <div className="tree-search">
           <MagnifyingGlass size={14} aria-hidden />
-          <input className="ui-input" type="search" value={query} placeholder={t("tree.search")} aria-label={t("tree.search")} spellCheck={false}
+          <input name="tree-search" className="ui-input" type="search" value={query} placeholder={t("tree.search")} aria-label={t("tree.search")} spellCheck={false}
             onChange={(e) => useTree.setState({ query: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === "Escape") { e.stopPropagation(); if (query) useTree.setState({ query: "" }); else e.currentTarget.blur(); }

@@ -183,3 +183,26 @@ def test_every_packed_vendor_is_readable():
     root = orca.find(Path.home() / "Agent3D").parent / "resources" / "profiles"
     for path in root.glob("*.opc"):
         assert opc.read(path)["machine"] or path.stem == "OrcaFilamentLibrary", path.stem
+
+
+def test_what_is_printed_is_shared(prensa, run):
+    """La elección vive en el proyecto: la ven igual la persona y la IA, y lo comprado empieza fuera."""
+    everything = set(prensa.project.document.parts)
+    assert set(run("print.layout")["poses"]) == everything
+    run("guide.assign", parts=["p_base"], supply="buy")
+    assert set(run("print.layout")["poses"]) == everything - {"p_base"}
+    row = next(r for r in run("print.parts")["parts"] if r["id"] == "p_base")
+    assert not row["include"] and not row["chosen"] and row["supply"] == "buy"
+    assert set(run("print.include", parts=["p_base"], how="add")["parts"]) == everything  # la elección manda
+    assert run("print.include", parts=["p_moving"], how="only", actor="agent")["parts"] == ["p_moving"]
+    assert run("print.include", how="remove")["parts"] == []
+    assert prensa.bus.execute("print.layout", {}).error["code"] == "nothing_to_print"
+    assert set(run("print.layout", parts=["p_base"])["poses"]) == {"p_base"}
+    run("project.undo")
+    assert set(run("print.layout")["poses"]) == {"p_moving"}
+    run("parts.set_visible", parts=["p_moving"], visible=False)
+    assert run("print.parts")["included"] == 0
+    run("parts.show_all")
+    run("print.orient", parts=["p_moving"])
+    run("print.include", how="default")
+    assert set(prensa.project.document.ext["print"]) == {"quat"} and set(run("print.layout")["poses"]) == everything - {"p_base"}

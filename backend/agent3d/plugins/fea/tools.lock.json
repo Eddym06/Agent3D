@@ -1,0 +1,830 @@
+{
+ "_nota": ["Paquetes de conda-forge fijados para Gmsh y CalculiX. Solo se extraen los archivos de `keep`.", "Resuelto con: micromamba create --platform <plataforma> -c conda-forge --dry-run --json calculix=2.24 'gmsh=4.15.0=*_4' 'occt=*=novtk*' 'libblas=*=*openblas'", "`keep` sale de seguir las bibliotecas que gmsh y ccx piden de verdad (objdump -p); el resto del entorno no se descarga.", "`zstd` son los paquetes .tar.bz2 con los que se descomprimen los demás: Python 3.13 no trae zstd."],
+ "base": "https://conda.anaconda.org/conda-forge",
+ "gmsh": "4.15.0",
+ "calculix": "2.24",
+ "platforms": {
+  "win-64": {
+   "unpacked": 150729049,
+   "zstd": [
+    {
+     "file": "zstd-1.5.2-h7755175_4.tar.bz2",
+     "size": 411021,
+     "sha256": "109f83494b8bc82d1c41eea92a3cf8303a151674b623df08cc85ca54061cb008",
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/zstd.exe", "Library/bin/zstd.dll"]
+    },
+    {
+     "file": "vs2015_runtime-14.29.30139-h890b9b1_9.tar.bz2",
+     "size": 1300267,
+     "sha256": "fb91b1a1c8a67b5c12eab1ac2c539200bb0569d9e2713e03e8aff99efb899a6a",
+     "license": "LicenseRef-ProprietaryMicrosoft",
+     "keep": ["vcruntime140.dll"]
+    }
+   ],
+   "packages": [
+    {
+     "file": "arpack-3.9.1-nompi_h1f7371d_102.conda",
+     "sha256": "393a0f11fe53c9a4ce8e003f0f9816ce098179d4c06eacffd573afbb0f2e2f0c",
+     "size": 162939,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/mingw-w64/bin/libarpack.dll"]
+    },
+    {
+     "file": "cairo-1.18.6-h3b62391_3.conda",
+     "sha256": "f9405f583be2b9364adf12edf02a234102d378e1e06fe06f7e9427751158963f",
+     "size": 1537570,
+     "license": "LGPL-2.1-only OR MPL-1.1",
+     "keep": ["Library/bin/cairo.dll"]
+    },
+    {
+     "file": "calculix-2.24-pl5321h7abefab_0.conda",
+     "sha256": "301f8970959e44ec212791632bb1c77726e0a0ed482f2d80fda9b295f91f2ea3",
+     "size": 2618387,
+     "license": "GPL-2.0-or-later",
+     "keep": ["Library/bin/ccx.exe"]
+    },
+    {
+     "file": "fontconfig-2.18.4-hbf4c354_0.conda",
+     "sha256": "6c74dfe9537e0b310979a0b7501b0518debb40dccee267ef696d66c3bac8b7eb",
+     "size": 219249,
+     "license": "MIT",
+     "keep": ["Library/bin/fontconfig-1.dll"]
+    },
+    {
+     "file": "freeimage-3.18.0-h17567e8_27.conda",
+     "sha256": "532b2ee17e2ccff72e8f7a7c6e608ab6a4dd2b61626dbbe0dc2987687e5557bc",
+     "size": 470377,
+     "license": "GPL-2.0-or-later OR GPL-3.0-or-later OR FreeImage",
+     "keep": ["Library/bin/FreeImage.dll"]
+    },
+    {
+     "file": "gmsh-4.15.0-h88842c5_4.conda",
+     "sha256": "474ff6b4d48700fe60d5d19a7351b659be177c582f0310fc4eff1e3e1ffb880a",
+     "size": 9546351,
+     "license": "GPL-2.0-or-later",
+     "keep": ["Library/bin/gmsh.dll", "Library/bin/gmsh.exe"]
+    },
+    {
+     "file": "imath-3.2.3-h1608b31_1.conda",
+     "sha256": "0f1adaeaa4a9e0137fc61340f2d8389b87060a877d1c18186f1410ffb9f2fa92",
+     "size": 161894,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/Imath.dll"]
+    },
+    {
+     "file": "lcms2-2.20-hf2c6c5f_0.conda",
+     "sha256": "7389c5b7fafa0ff27466df34fdadb70c726ad4377f0d97aed8edbc7d0a948155",
+     "size": 528399,
+     "license": "MIT",
+     "keep": ["Library/bin/lcms2.dll"]
+    },
+    {
+     "file": "lerc-4.3.0-hd936e49_0.conda",
+     "sha256": "e96230bcb2e65df55c14c52ef2cbd5b688482fbb8760de59688879edcdfa3679",
+     "size": 174409,
+     "license": "Apache-2.0",
+     "keep": ["Library/bin/Lerc.dll"]
+    },
+    {
+     "file": "libblas-3.11.0-12_h0adab6e_openblas.conda",
+     "sha256": "e019adbf481a7b84de39b535a9dd4beafcb2afad772a5f34d7bf6b360d90e9ee",
+     "size": 67016,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/libblas.dll"]
+    },
+    {
+     "file": "libbrotlicommon-1.2.1-hf02afa3_1.conda",
+     "sha256": "ed187235399123ab072168af25ecf8be23f6d1e513a007c35b8bd2942d12eb8d",
+     "size": 82173,
+     "license": "MIT",
+     "keep": ["Library/bin/brotlicommon.dll"]
+    },
+    {
+     "file": "libbrotlidec-1.2.1-h84f9c24_1.conda",
+     "sha256": "55a5c6ed5b70f92abee4761462b79179ddfd8aed79594bcc7dfd1e7eb6db6be3",
+     "size": 34689,
+     "license": "MIT",
+     "keep": ["Library/bin/brotlidec.dll"]
+    },
+    {
+     "file": "libdeflate-1.27-h22eda64_0.conda",
+     "sha256": "818c63ac4d871eacfbe36db93d65e1cc6a9f2faff2f020c15965918a799aa01d",
+     "size": 162338,
+     "license": "MIT",
+     "keep": ["Library/bin/deflate.dll"]
+    },
+    {
+     "file": "libexpat-2.11.0-h5461014_0.conda",
+     "sha256": "3821f2020adeeb3f9f43d25a160f97f062b75406cc66e651af62620eaeccd53b",
+     "size": 76121,
+     "license": "MIT",
+     "keep": ["Library/bin/libexpat.dll"]
+    },
+    {
+     "file": "libfreetype6-2.15.0-hb26be4d_2.conda",
+     "sha256": "00162ae28ef266276804b57b94c7925f56dd2002556e78e035ccc290a2b606a1",
+     "size": 406835,
+     "license": "GPL-2.0-only OR FTL",
+     "keep": ["Library/bin/freetype.dll"]
+    },
+    {
+     "file": "libgcc-16.2.0-h110b43a_10.conda",
+     "sha256": "cd2bcb9da5c9e96a50df0c2d2b6da98139ba723e11d095da91822458b5e8e942",
+     "size": 802694,
+     "license": "GPL-3.0-only WITH GCC-exception-3.1",
+     "keep": ["Library/bin/libgcc_s_seh-1.dll", "Library/bin/libquadmath-0.dll"]
+    },
+    {
+     "file": "libgfortran5-16.2.0-h7c9de5e_10.conda",
+     "sha256": "1db15e974141402e39891638a27972ca3119f34bb09b82e93212ab219952699a",
+     "size": 2684707,
+     "license": "GPL-3.0-only WITH GCC-exception-3.1",
+     "keep": ["Library/bin/libgfortran-5.dll"]
+    },
+    {
+     "file": "libgomp-16.2.0-h8ee18e1_10.conda",
+     "sha256": "065d3299166a7556071ff1fcdc89cdeb6930682d8c196c99337d2ba81030f072",
+     "size": 637386,
+     "license": "GPL-3.0-only WITH GCC-exception-3.1",
+     "keep": ["Library/bin/libgomp-1.dll"]
+    },
+    {
+     "file": "libiconv-1.18-hc1393d2_3.conda",
+     "sha256": "35e04e3ddac7720fc7c550a1c9f998604299d6a7bd1f3ec9b2825d825061daa2",
+     "size": 694899,
+     "license": "LGPL-2.1-only",
+     "keep": ["Library/bin/charset.dll", "Library/bin/iconv.dll"]
+    },
+    {
+     "file": "libintl-0.22.5-h5728263_4.conda",
+     "sha256": "85b50be2209f3b8a873830ec9894477d260f4c7ba9540e65959f5812bf7219f8",
+     "size": 96669,
+     "license": "LGPL-2.1-or-later",
+     "keep": ["Library/bin/intl-8.dll"]
+    },
+    {
+     "file": "libjpeg-turbo-3.2.2-h7a3f0e1_2.conda",
+     "sha256": "9cc01c78d6aa053098b77700645da3d0630036677dc842374c0b37c4b9a721a1",
+     "size": 1167373,
+     "license": "IJG AND BSD-3-Clause AND Zlib",
+     "keep": ["Library/bin/jpeg8.dll"]
+    },
+    {
+     "file": "liblapack-3.11.0-12_hd232482_openblas.conda",
+     "sha256": "2cd61d177472f91a50087c07a44609086fc3aa5f18b7b4c49f3bb487117fa2b9",
+     "size": 79547,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/liblapack.dll"]
+    },
+    {
+     "file": "liblzma-5.8.5-h6590445_0.conda",
+     "sha256": "c8704a72b5f515d1d952fcc0b9ded8c1b525b67443dd3968c7b382aecede0345",
+     "size": 105727,
+     "license": "0BSD",
+     "keep": ["Library/bin/liblzma.dll"]
+    },
+    {
+     "file": "libopenblas-0.3.34-pthreads_h952cde7_2.conda",
+     "sha256": "138056f68cf8f92cb1830fe1ed950d70856cc840f5f4b2569f9e849cb109bf7e",
+     "size": 4772945,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/openblas.dll"]
+    },
+    {
+     "file": "libpng-1.6.59-hdc8cecf_0.conda",
+     "sha256": "36050852deae6edc98d7b71489b8d07254e2753c69bd524bf5784927cd1f0b2c",
+     "size": 385760,
+     "license": "zlib-acknowledgement",
+     "keep": ["Library/bin/libpng16.dll"]
+    },
+    {
+     "file": "libraw-0.22.3-h345c428_0.conda",
+     "sha256": "714fe0773e45283575b3d3ccee67a0d3a3e792950e78da22503a84a3e9fb76aa",
+     "size": 575769,
+     "license": "LGPL-2.1-only",
+     "keep": ["Library/bin/raw.dll"]
+    },
+    {
+     "file": "libtiff-4.7.2-h6a3b6d3_4.conda",
+     "sha256": "fc42f52a57c2c246d75fe0f749bc65a90977e1cf110ff817fdd281bb0e314fbd",
+     "size": 1015345,
+     "license": "HPND",
+     "keep": ["Library/bin/tiff.dll"]
+    },
+    {
+     "file": "libwebp-base-1.6.0-h4d5522a_1.conda",
+     "sha256": "4470d98d3178b0d45492eed4808afe421d2e7808352b8d06c2dc29166b75d94d",
+     "size": 278886,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/libsharpyuv.dll", "Library/bin/libwebp.dll", "Library/bin/libwebpmux.dll"]
+    },
+    {
+     "file": "libwinpthread-12.0.0.r688.g6b2176247.1-h57928b3_0.conda",
+     "sha256": "bab5558663cb0e964988b859abd69d0f2380b6ea9f140495ab543e51af13635d",
+     "size": 34475,
+     "license": "MIT",
+     "keep": ["Library/bin/libwinpthread-1.dll"]
+    },
+    {
+     "file": "libzlib-1.3.2-h6590445_4.conda",
+     "sha256": "49fabae8c6e54e79121eebd0e627f564c6680ae7b7c8bf8c49a604f3002a8a42",
+     "size": 58893,
+     "license": "Zlib",
+     "keep": ["Library/bin/zlib.dll"]
+    },
+    {
+     "file": "occt-7.9.3-novtk_h1b358ef_103.conda",
+     "sha256": "8ea162476f44a6aa1396f1a446e79bece507de6e88d477e9437dfd0d8f59cd7a",
+     "size": 24503850,
+     "license": "LGPL-2.1-only",
+     "keep": ["Library/bin/TKBO.dll", "Library/bin/TKBRep.dll", "Library/bin/TKBool.dll", "Library/bin/TKCAF.dll", "Library/bin/TKCDF.dll", "Library/bin/TKDE.dll", "Library/bin/TKDEIGES.dll", "Library/bin/TKDESTEP.dll", "Library/bin/TKFillet.dll", "Library/bin/TKG2d.dll", "Library/bin/TKG3d.dll", "Library/bin/TKGeomAlgo.dll", "Library/bin/TKGeomBase.dll", "Library/bin/TKHLR.dll", "Library/bin/TKLCAF.dll", "Library/bin/TKMath.dll", "Library/bin/TKMesh.dll", "Library/bin/TKOffset.dll", "Library/bin/TKPrim.dll", "Library/bin/TKService.dll", "Library/bin/TKShHealing.dll", "Library/bin/TKTopAlgo.dll", "Library/bin/TKV3d.dll", "Library/bin/TKVCAF.dll", "Library/bin/TKXCAF.dll", "Library/bin/TKXSBase.dll", "Library/bin/TKernel.dll"]
+    },
+    {
+     "file": "openexr-3.5.5-h455ad1b_2.conda",
+     "sha256": "f140f58a8ed15db08499da7370e590879b45774bcf0ef7d8b52b1800f893f961",
+     "size": 972390,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/Iex.dll", "Library/bin/IlmThread.dll", "Library/bin/OpenEXR.dll", "Library/bin/OpenEXRCore.dll"]
+    },
+    {
+     "file": "openjpeg-2.5.4-h90fa87c_2.conda",
+     "sha256": "d1c630ccd9ae0898b48d84e986f4c330f66a25e535f99efe8cbf03f042b33da5",
+     "size": 274994,
+     "license": "BSD-2-Clause",
+     "keep": ["Library/bin/openjp2.dll"]
+    },
+    {
+     "file": "openjph-0.33.0-hf13a347_0.conda",
+     "sha256": "0df9d040a87995d644a08761306cfc28298b9e4ae78ef6c42bca982915fe5581",
+     "size": 243733,
+     "license": "BSD-2-Clause",
+     "keep": ["Library/bin/openjph.dll"]
+    },
+    {
+     "file": "pixman-0.46.4-h5112557_3.conda",
+     "sha256": "cad8b94c2b00264a15d469eed6dc53aac1c59c6d46f27ad1d91bfaf227cf136a",
+     "size": 257473,
+     "license": "MIT",
+     "keep": ["Library/bin/pixman-1-0.dll"]
+    },
+    {
+     "file": "ucrt-10.0.28000.0-h57928b3_0.conda",
+     "sha256": "46c94185993682f9173d51757b10e4d1856b5c32bc9e4fc77f6be5bba9a14e77",
+     "size": 682593,
+     "license": "LicenseRef-MicrosoftWindowsSDK10",
+     "keep": ["Library/bin/api-ms-win-crt-convert-l1-1-0.dll", "Library/bin/api-ms-win-crt-environment-l1-1-0.dll", "Library/bin/api-ms-win-crt-filesystem-l1-1-0.dll", "Library/bin/api-ms-win-crt-heap-l1-1-0.dll", "Library/bin/api-ms-win-crt-locale-l1-1-0.dll", "Library/bin/api-ms-win-crt-math-l1-1-0.dll", "Library/bin/api-ms-win-crt-multibyte-l1-1-0.dll", "Library/bin/api-ms-win-crt-private-l1-1-0.dll", "Library/bin/api-ms-win-crt-process-l1-1-0.dll", "Library/bin/api-ms-win-crt-runtime-l1-1-0.dll", "Library/bin/api-ms-win-crt-stdio-l1-1-0.dll", "Library/bin/api-ms-win-crt-string-l1-1-0.dll", "Library/bin/api-ms-win-crt-time-l1-1-0.dll", "Library/bin/api-ms-win-crt-utility-l1-1-0.dll"]
+    },
+    {
+     "file": "vc14_runtime-14.52.37029-h0e191be_46.conda",
+     "sha256": "8291fefd950b3cab8770327ce3db243bb9c6cbe9a4fb9e635dd260bb2bb514d7",
+     "size": 836967,
+     "license": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime",
+     "keep": ["Library/bin/msvcp140.dll", "Library/bin/vcruntime140.dll", "Library/bin/vcruntime140_1.dll"]
+    },
+    {
+     "file": "vcomp14-14.52.37029-h54d7a3b_46.conda",
+     "sha256": "a4f93f374563607c7411bd1538e49bcfee42f82fb07bfd7891cb692937aafff8",
+     "size": 167036,
+     "license": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime",
+     "keep": ["Library/bin/vcomp140.dll"]
+    },
+    {
+     "file": "zstd-1.6.0-h49982e4_0.conda",
+     "sha256": "695ba7625e42c1daf7d8bc1182ffa323c3792c56bda054bf29a2a4536b40b039",
+     "size": 368181,
+     "license": "BSD-3-Clause",
+     "keep": ["Library/bin/zstd.dll"]
+    }
+   ]
+  },
+  "linux-64": {
+   "unpacked": 190575080,
+   "zstd": [
+    {
+     "file": "zstd-1.5.2-h8a70e8d_4.tar.bz2",
+     "size": 458766,
+     "sha256": "e1d73591ba6caef2a30ff0fc85414f5aef4ac50fb23c7f1e5beb49d8133a2ec4",
+     "license": "BSD-3-Clause",
+     "keep": ["bin/zstd", "lib/libzstd.so.1.5.2"]
+    }
+   ],
+   "packages": [
+    {
+     "file": "_openmp_mutex-4.5-20_gnu.conda",
+     "sha256": "1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9",
+     "size": 28948,
+     "license": "BSD-3-Clause",
+     "keep": [],
+     "links": {
+      "lib/libgomp.so.1": "lib/libgomp.so.1.0.0"
+     }
+    },
+    {
+     "file": "arpack-3.9.1-nompi_hf03ea27_102.conda",
+     "sha256": "6d71343420292132be0192ddd962b308f7b8a0a0630d1db83fb9d65e8167c6ce",
+     "size": 130412,
+     "license": "BSD-3-Clause",
+     "keep": ["lib/libarpack.so.2.1.0"],
+     "links": {
+      "lib/libarpack.so.2": "lib/libarpack.so.2.1.0"
+     }
+    },
+    {
+     "file": "cairo-1.18.6-h9f5ca07_3.conda",
+     "sha256": "1a9ea2b390d58834e6e34c5c849ffe4d9a81da0ed478e9040242622b8194ac3a",
+     "size": 1010354,
+     "license": "LGPL-2.1-only OR MPL-1.1",
+     "keep": ["lib/libcairo.so.2.11806.6"],
+     "links": {
+      "lib/libcairo.so.2": "lib/libcairo.so.2.11806.6"
+     }
+    },
+    {
+     "file": "calculix-2.24-pl5321h92dc11e_0.conda",
+     "sha256": "e372fd7054edd041a566426947a583d082c36c2598383ed291fc43de65b7df4f",
+     "size": 2705108,
+     "license": "GPL-2.0-or-later",
+     "keep": ["bin/ccx"]
+    },
+    {
+     "file": "fltk-1.3.10-hff38c0f_0.conda",
+     "sha256": "acd4cd48be0fbb5a35c20c041572b1cc8498c0e15c5f49c1d9054c203b409146",
+     "size": 1500520,
+     "license": "LGPL-2.0-or-later",
+     "keep": ["lib/libfltk.so.1.3", "lib/libfltk_gl.so.1.3", "lib/libfltk_images.so.1.3"]
+    },
+    {
+     "file": "fontconfig-2.18.4-h4db4eae_0.conda",
+     "sha256": "0bc4c652727b3f9002d6a04c58823a3afc48ecd8c09b1ce5b2760bb5978d192e",
+     "size": 298277,
+     "license": "MIT",
+     "keep": ["lib/libfontconfig.so.1.17.0"],
+     "links": {
+      "lib/libfontconfig.so.1": "lib/libfontconfig.so.1.17.0"
+     }
+    },
+    {
+     "file": "freeimage-3.18.0-h3038e8d_27.conda",
+     "sha256": "e890e01c6b275b0b1022ace4142d71b611b94e84f9d3dc34837bacb3062df013",
+     "size": 472511,
+     "license": "GPL-2.0-or-later OR GPL-3.0-or-later OR FreeImage",
+     "keep": ["lib/libfreeimage.so.3.18.0"],
+     "links": {
+      "lib/libfreeimage.so.3": "lib/libfreeimage.so.3.18.0"
+     }
+    },
+    {
+     "file": "gmp-6.3.0-hfd2156b_3.conda",
+     "sha256": "f36c336efc874f346a53a9011f67e997f9faac505562cc18c13b6d399cfe61c7",
+     "size": 493498,
+     "license": "GPL-2.0-or-later OR LGPL-3.0-or-later",
+     "keep": ["lib/libgmp.so.10.5.0"],
+     "links": {
+      "lib/libgmp.so.10": "lib/libgmp.so.10.5.0"
+     }
+    },
+    {
+     "file": "gmsh-4.15.0-hbdcdd55_4.conda",
+     "sha256": "fcdd9bcc8eb9160ae4cd0336405bb20a77365b16aa1751611ccf4d8341cb72a7",
+     "size": 8412355,
+     "license": "GPL-2.0-or-later",
+     "keep": ["bin/gmsh", "lib/libgmsh.so.4.15.0"],
+     "links": {
+      "lib/libgmsh.so.4.15": "lib/libgmsh.so.4.15.0"
+     }
+    },
+    {
+     "file": "imath-3.2.3-h923cf36_1.conda",
+     "sha256": "2bbf9d66ffca314d322e5461379cbde1066e49c6e370aaa9aa575306100ddbc8",
+     "size": 163323,
+     "license": "BSD-3-Clause",
+     "keep": ["lib/libImath.so.30.3.2.3"],
+     "links": {
+      "lib/libImath.so.30": "lib/libImath.so.30.3.2.3"
+     }
+    },
+    {
+     "file": "jxrlib-1.1-hd590300_3.conda",
+     "sha256": "2057ca87b313bde5b74b93b0e696f8faab69acd4cb0edebb78469f3f388040c0",
+     "size": 239104,
+     "license": "BSD-2-Clause",
+     "keep": ["lib/libjpegxr.so.1.1", "lib/libjxrglue.so.1.1"],
+     "links": {
+      "lib/libjpegxr.so.0": "lib/libjpegxr.so.1.1",
+      "lib/libjxrglue.so.0": "lib/libjxrglue.so.1.1"
+     }
+    },
+    {
+     "file": "lcms2-2.20-h9073bf1_0.conda",
+     "sha256": "f19bd0697093c5ba8b459f02dd3d21c5d953dc49db185fdf7a159153f7e3b7fd",
+     "size": 254943,
+     "license": "MIT",
+     "keep": ["lib/liblcms2.so.2.0.20"],
+     "links": {
+      "lib/liblcms2.so.2": "lib/liblcms2.so.2.0.20"
+     }
+    },
+    {
+     "file": "lerc-4.3.0-he78707d_0.conda",
+     "sha256": "467aa52e9ba7a438f17944909e1904399eab863778ab501cf271e30cfa4bc6f3",
+     "size": 269911,
+     "license": "Apache-2.0",
+     "keep": ["lib/libLerc.so.4"]
+    },
+    {
+     "file": "libblas-3.11.0-12_h4a7cf45_openblas.conda",
+     "sha256": "6a6263c3d4a484dbac4ae7a8191be5f868c0574bbc7faa42b258bb59dc6d5fa2",
+     "size": 18102,
+     "license": "BSD-3-Clause",
+     "keep": [],
+     "links": {
+      "lib/libblas.so.3": "lib/libopenblasp-r0.3.34.so"
+     }
+    },
+    {
+     "file": "libbrotlicommon-1.2.1-h39a168f_1.conda",
+     "sha256": "c8e66e6987a9c604e4677cb044331039296b4824b0bab566d3ad0b6932eb613e",
+     "size": 80692,
+     "license": "MIT",
+     "keep": ["lib/libbrotlicommon.so.1.2.1"],
+     "links": {
+      "lib/libbrotlicommon.so.1": "lib/libbrotlicommon.so.1.2.1"
+     }
+    },
+    {
+     "file": "libbrotlidec-1.2.1-ha411449_1.conda",
+     "sha256": "1c405e036e77b5ebdb5aec61cc3b36741fee0c96fe4d12509df255302d3d5c68",
+     "size": 34983,
+     "license": "MIT",
+     "keep": ["lib/libbrotlidec.so.1.2.1"],
+     "links": {
+      "lib/libbrotlidec.so.1": "lib/libbrotlidec.so.1.2.1"
+     }
+    },
+    {
+     "file": "libdeflate-1.27-h3e2fecd_0.conda",
+     "sha256": "2763640874e9a6b17ab691c079aef9a1e2ad12a22b3239b8e9c16f84675d5575",
+     "size": 80774,
+     "license": "MIT",
+     "keep": ["lib/libdeflate.so.0"]
+    },
+    {
+     "file": "libexpat-2.11.0-hd2095e1_0.conda",
+     "sha256": "f81a13d80aa62aa6cba1ab54cce5262eea4f2a05979a0c35d0fe979f0ea94600",
+     "size": 83976,
+     "license": "MIT",
+     "keep": ["lib/libexpat.so.1.14.0"],
+     "links": {
+      "lib/libexpat.so.1": "lib/libexpat.so.1.14.0"
+     }
+    },
+    {
+     "file": "libfreetype6-2.15.0-h2c64f3f_2.conda",
+     "sha256": "27c6844f290e6ebf3db8ddc0844401b97465235e6fa55fec56eaccd9571d6394",
+     "size": 460783,
+     "license": "GPL-2.0-only OR FTL",
+     "keep": ["lib/libfreetype.so.6.20.7"],
+     "links": {
+      "lib/libfreetype.so.6": "lib/libfreetype.so.6.20.7"
+     }
+    },
+    {
+     "file": "libgcc-16.2.0-ha9f2e26_10.conda",
+     "sha256": "33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108",
+     "size": 1060938,
+     "license": "GPL-3.0-only WITH GCC-exception-3.1",
+     "keep": ["lib/libgcc_s.so.1", "lib/libquadmath.so.0.0.0"],
+     "links": {
+      "lib/libquadmath.so.0": "lib/libquadmath.so.0.0.0"
+     }
+    },
+    {
+     "file": "libgfortran5-16.2.0-h6b99dfc_10.conda",
+     "sha256": "72939e896b1bf8e26e470092408e15769bf044d5687e6c821c25bea5b0cdd22f",
+     "size": 2530578,
+     "license": "GPL-3.0-only WITH GCC-exception-3.1",
+     "keep": ["lib/libgfortran.so.5.0.0"],
+     "links": {
+      "lib/libgfortran.so.5": "lib/libgfortran.so.5.0.0"
+     }
+    },
+    {
+     "file": "libgl-1.7.1-ha4b6fd6_0.conda",
+     "sha256": "f99e802130f9abffe8bfd0d49a8a6aca4229facfb0ffab4778eb8a46678a814f",
+     "size": 133521,
+     "license": "LicenseRef-libglvnd",
+     "keep": ["lib/libGL.so.1.7.0"],
+     "links": {
+      "lib/libGL.so.1": "lib/libGL.so.1.7.0"
+     }
+    },
+    {
+     "file": "libglu-9.0.3-hd2095e1_2.conda",
+     "sha256": "38a8ba514cfe32edd0c547feaab095916336247603cd20e915d83212a1e60473",
+     "size": 328398,
+     "license": "SGI-B-2.0",
+     "keep": ["lib/libGLU.so.1.3.1"],
+     "links": {
+      "lib/libGLU.so.1": "lib/libGLU.so.1.3.1"
+     }
+    },
+    {
+     "file": "libglvnd-1.7.1-ha4b6fd6_0.conda",
+     "sha256": "e31c2436dd5bae4f8f4f0d7ec49915f7da258086f6e021ffca655a34fe03aa8e",
+     "size": 139133,
+     "license": "LicenseRef-libglvnd",
+     "keep": ["lib/libGLdispatch.so.0.0.0"],
+     "links": {
+      "lib/libGLdispatch.so.0": "lib/libGLdispatch.so.0.0.0"
+     }
+    },
+    {
+     "file": "libglx-1.7.1-ha4b6fd6_0.conda",
+     "sha256": "158da6ed76473cc3e54135f8b1cc3bf4720b793c38f70ea7ae06c5a1477eeb7a",
+     "size": 80073,
+     "license": "LicenseRef-libglvnd",
+     "keep": ["lib/libGLX.so.0.0.0"],
+     "links": {
+      "lib/libGLX.so.0": "lib/libGLX.so.0.0.0"
+     }
+    },
+    {
+     "file": "libgomp-16.2.0-he0feb66_10.conda",
+     "sha256": "8f10809bcc745bca927dabc57eac358045e22aa1382a07af40253d2c55b9dfd8",
+     "size": 645351,
+     "license": "GPL-3.0-only WITH GCC-exception-3.1",
+     "keep": ["lib/libgomp.so.1.0.0"]
+    },
+    {
+     "file": "libjpeg-turbo-3.2.2-hebe6cf0_2.conda",
+     "sha256": "544b3fecd378ac7396c45b0dd29f58de5607b2c081f3171b2f9bb8ab3df6366a",
+     "size": 730649,
+     "license": "IJG AND BSD-3-Clause AND Zlib",
+     "keep": ["lib/libjpeg.so.8.3.2"],
+     "links": {
+      "lib/libjpeg.so.8": "lib/libjpeg.so.8.3.2"
+     }
+    },
+    {
+     "file": "liblapack-3.11.0-12_h47877c9_openblas.conda",
+     "sha256": "f048e68a22fbdd927b8a7e007c3da19c6f1d2c08a9e4f6065af68f463c369f19",
+     "size": 18085,
+     "license": "BSD-3-Clause",
+     "keep": [],
+     "links": {
+      "lib/liblapack.so.3": "lib/libopenblasp-r0.3.34.so"
+     }
+    },
+    {
+     "file": "liblzma-5.8.5-h7cc23a3_0.conda",
+     "sha256": "1c8eed71afb44eb91bb021853327bf9ae32d42087cb099a2af129000b1cebabb",
+     "size": 115804,
+     "license": "0BSD",
+     "keep": ["lib/liblzma.so.5"]
+    },
+    {
+     "file": "libopenblas-0.3.34-pthreads_hf13c14d_2.conda",
+     "sha256": "69a722751e14eab2eb3bfdcb9acb1187afbd962b0c49b48d829341e0f6787f60",
+     "size": 6845411,
+     "license": "BSD-3-Clause",
+     "keep": ["lib/libopenblasp-r0.3.34.so"]
+    },
+    {
+     "file": "libopengl-1.7.1-ha4b6fd6_0.conda",
+     "sha256": "dd7669a538309ba454d273b78985c9646ae2822f8e595f47cab68b5f7d6a3be0",
+     "size": 51340,
+     "license": "LicenseRef-libglvnd",
+     "keep": ["lib/libOpenGL.so.0.0.0"],
+     "links": {
+      "lib/libOpenGL.so.0": "lib/libOpenGL.so.0.0.0"
+     }
+    },
+    {
+     "file": "libpng-1.6.59-h922cc85_0.conda",
+     "sha256": "c7381be8ef713501f6cd2f5ad473e401f2edeaec3c46788296b8dbf0de165e15",
+     "size": 316872,
+     "license": "zlib-acknowledgement",
+     "keep": ["lib/libpng16.so.16.59.0"],
+     "links": {
+      "lib/libpng16.so.16": "lib/libpng16.so.16.59.0"
+     }
+    },
+    {
+     "file": "libraw-0.22.3-hab3bfc1_0.conda",
+     "sha256": "998bd633349c75ff01549c398e990d0e0b34df1f3673f63c880becd99d8fcc90",
+     "size": 750787,
+     "license": "LGPL-2.1-only",
+     "keep": ["lib/libraw.so.25.0.0"],
+     "links": {
+      "lib/libraw.so.25": "lib/libraw.so.25.0.0"
+     }
+    },
+    {
+     "file": "libstdcxx-16.2.0-h934c35e_10.conda",
+     "sha256": "e1f2d7ab4cbb175629a609b0386d20db4ef0b7da3dcf2775c130fd0a994ddb44",
+     "size": 6621112,
+     "license": "GPL-3.0-only WITH GCC-exception-3.1",
+     "keep": ["lib/libstdc++.so.6.0.36"],
+     "links": {
+      "lib/libstdc++.so.6": "lib/libstdc++.so.6.0.36"
+     }
+    },
+    {
+     "file": "libtiff-4.7.2-h57b6509_4.conda",
+     "sha256": "8f75380893a07377126dd6577e9623036971b5876200a8e7ffb431cbb3966667",
+     "size": 459719,
+     "license": "HPND",
+     "keep": ["lib/libtiff.so.6.3.0"],
+     "links": {
+      "lib/libtiff.so.6": "lib/libtiff.so.6.3.0"
+     }
+    },
+    {
+     "file": "libwebp-base-1.6.0-hd42ef1d_1.conda",
+     "sha256": "8415001414f488c85b72b9d8cc2071dfb3981a47bc3c8eb56ef91a57d12eae7f",
+     "size": 428430,
+     "license": "BSD-3-Clause",
+     "keep": ["lib/libsharpyuv.so.0.1.2", "lib/libwebp.so.7.2.0", "lib/libwebpmux.so.3.1.2"],
+     "links": {
+      "lib/libsharpyuv.so.0": "lib/libsharpyuv.so.0.1.2",
+      "lib/libwebp.so.7": "lib/libwebp.so.7.2.0",
+      "lib/libwebpmux.so.3": "lib/libwebpmux.so.3.1.2"
+     }
+    },
+    {
+     "file": "libxcb-1.17.0-hb83e432_3.conda",
+     "sha256": "38021f35547021762c04860d1c9f2d3186b83e090e5f1773216045de06cf10cc",
+     "size": 398900,
+     "license": "MIT",
+     "keep": ["lib/libxcb-render.so.0.0.0", "lib/libxcb-shm.so.0.0.0", "lib/libxcb.so.1.1.0"],
+     "links": {
+      "lib/libxcb-render.so.0": "lib/libxcb-render.so.0.0.0",
+      "lib/libxcb-shm.so.0": "lib/libxcb-shm.so.0.0.0",
+      "lib/libxcb.so.1": "lib/libxcb.so.1.1.0"
+     }
+    },
+    {
+     "file": "libzlib-1.3.2-hc0fcb76_4.conda",
+     "sha256": "0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3",
+     "size": 64244,
+     "license": "Zlib",
+     "keep": ["lib/libz.so.1.3.2"],
+     "links": {
+      "lib/libz.so.1": "lib/libz.so.1.3.2"
+     }
+    },
+    {
+     "file": "occt-7.9.3-novtk_hb176d5c_103.conda",
+     "sha256": "cf6eb5894a9aa0074623fb14c7c364d89b3da63bee5ab932f0542f6a4866acfa",
+     "size": 25385099,
+     "license": "LGPL-2.1-only",
+     "keep": ["lib/libTKBO.so.7.9.3", "lib/libTKBRep.so.7.9.3", "lib/libTKBool.so.7.9.3", "lib/libTKCAF.so.7.9.3", "lib/libTKCDF.so.7.9.3", "lib/libTKDE.so.7.9.3", "lib/libTKDEIGES.so.7.9.3", "lib/libTKDESTEP.so.7.9.3", "lib/libTKFillet.so.7.9.3", "lib/libTKG2d.so.7.9.3", "lib/libTKG3d.so.7.9.3", "lib/libTKGeomAlgo.so.7.9.3", "lib/libTKGeomBase.so.7.9.3", "lib/libTKHLR.so.7.9.3", "lib/libTKLCAF.so.7.9.3", "lib/libTKMath.so.7.9.3", "lib/libTKMesh.so.7.9.3", "lib/libTKOffset.so.7.9.3", "lib/libTKPrim.so.7.9.3", "lib/libTKService.so.7.9.3", "lib/libTKShHealing.so.7.9.3", "lib/libTKTopAlgo.so.7.9.3", "lib/libTKV3d.so.7.9.3", "lib/libTKVCAF.so.7.9.3", "lib/libTKXCAF.so.7.9.3", "lib/libTKXSBase.so.7.9.3", "lib/libTKernel.so.7.9.3"],
+     "links": {
+      "lib/libTKBO.so.7.9": "lib/libTKBO.so.7.9.3",
+      "lib/libTKBRep.so.7.9": "lib/libTKBRep.so.7.9.3",
+      "lib/libTKBool.so.7.9": "lib/libTKBool.so.7.9.3",
+      "lib/libTKCAF.so.7.9": "lib/libTKCAF.so.7.9.3",
+      "lib/libTKCDF.so.7.9": "lib/libTKCDF.so.7.9.3",
+      "lib/libTKDE.so.7.9": "lib/libTKDE.so.7.9.3",
+      "lib/libTKDEIGES.so.7.9": "lib/libTKDEIGES.so.7.9.3",
+      "lib/libTKDESTEP.so.7.9": "lib/libTKDESTEP.so.7.9.3",
+      "lib/libTKFillet.so.7.9": "lib/libTKFillet.so.7.9.3",
+      "lib/libTKG2d.so.7.9": "lib/libTKG2d.so.7.9.3",
+      "lib/libTKG3d.so.7.9": "lib/libTKG3d.so.7.9.3",
+      "lib/libTKGeomAlgo.so.7.9": "lib/libTKGeomAlgo.so.7.9.3",
+      "lib/libTKGeomBase.so.7.9": "lib/libTKGeomBase.so.7.9.3",
+      "lib/libTKHLR.so.7.9": "lib/libTKHLR.so.7.9.3",
+      "lib/libTKLCAF.so.7.9": "lib/libTKLCAF.so.7.9.3",
+      "lib/libTKMath.so.7.9": "lib/libTKMath.so.7.9.3",
+      "lib/libTKMesh.so.7.9": "lib/libTKMesh.so.7.9.3",
+      "lib/libTKOffset.so.7.9": "lib/libTKOffset.so.7.9.3",
+      "lib/libTKPrim.so.7.9": "lib/libTKPrim.so.7.9.3",
+      "lib/libTKService.so.7.9": "lib/libTKService.so.7.9.3",
+      "lib/libTKShHealing.so.7.9": "lib/libTKShHealing.so.7.9.3",
+      "lib/libTKTopAlgo.so.7.9": "lib/libTKTopAlgo.so.7.9.3",
+      "lib/libTKV3d.so.7.9": "lib/libTKV3d.so.7.9.3",
+      "lib/libTKVCAF.so.7.9": "lib/libTKVCAF.so.7.9.3",
+      "lib/libTKXCAF.so.7.9": "lib/libTKXCAF.so.7.9.3",
+      "lib/libTKXSBase.so.7.9": "lib/libTKXSBase.so.7.9.3",
+      "lib/libTKernel.so.7.9": "lib/libTKernel.so.7.9.3"
+     }
+    },
+    {
+     "file": "openexr-3.5.5-hfa907fc_2.conda",
+     "sha256": "68993a7dd2ff01893fccbc837234ee4cc4fee212ad73946d2b3ace95c58880d9",
+     "size": 1293466,
+     "license": "BSD-3-Clause",
+     "keep": ["lib/libIex.so.34.3.5.5", "lib/libIlmThread.so.34.3.5.5", "lib/libOpenEXR.so.34.3.5.5", "lib/libOpenEXRCore.so.34.3.5.5"],
+     "links": {
+      "lib/libIex.so.34": "lib/libIex.so.34.3.5.5",
+      "lib/libIlmThread.so.34": "lib/libIlmThread.so.34.3.5.5",
+      "lib/libOpenEXR.so.34": "lib/libOpenEXR.so.34.3.5.5",
+      "lib/libOpenEXRCore.so.34": "lib/libOpenEXRCore.so.34.3.5.5"
+     }
+    },
+    {
+     "file": "openjpeg-2.5.4-heb1ab33_2.conda",
+     "sha256": "131688a88bea8da92fe418c4558c5073435e2848911bc4c836c3a9dd5994b4aa",
+     "size": 391242,
+     "license": "BSD-2-Clause",
+     "keep": ["lib/libopenjp2.so.2.5.4"],
+     "links": {
+      "lib/libopenjp2.so.7": "lib/libopenjp2.so.2.5.4"
+     }
+    },
+    {
+     "file": "openjph-0.33.0-h2a08dbc_0.conda",
+     "sha256": "8ec4559dfa5bdcec995b0b597922cdf48e98016710200d7eb9c967be4313eb7e",
+     "size": 312106,
+     "license": "BSD-2-Clause",
+     "keep": ["lib/libopenjph.so.0.33.0"],
+     "links": {
+      "lib/libopenjph.so.0.33": "lib/libopenjph.so.0.33.0"
+     }
+    },
+    {
+     "file": "pixman-0.46.4-h54a6638_3.conda",
+     "sha256": "829d8288764282de5a9f7b9169acb75cc7dc0b6c3fe2535cfe87dea3436bbc5d",
+     "size": 376704,
+     "license": "MIT",
+     "keep": ["lib/libpixman-1.so.0.46.4"],
+     "links": {
+      "lib/libpixman-1.so.0": "lib/libpixman-1.so.0.46.4"
+     }
+    },
+    {
+     "file": "xorg-libx11-1.8.14-hb83e432_0.conda",
+     "sha256": "1815dc9900bf3a4678caeb343bccbbc74cd5e5a5ff3f6e0a2c01c5e19cd9d30b",
+     "size": 846774,
+     "license": "MIT",
+     "keep": ["lib/libX11-xcb.so.1.0.0", "lib/libX11.so.6.4.0"],
+     "links": {
+      "lib/libX11-xcb.so.1": "lib/libX11-xcb.so.1.0.0",
+      "lib/libX11.so.6": "lib/libX11.so.6.4.0"
+     }
+    },
+    {
+     "file": "xorg-libxau-1.0.12-h7cc23a3_2.conda",
+     "sha256": "3ec065b94554dc48a4ca582a960a5484bc166b26e83ce0954653e08d17e8bd53",
+     "size": 18793,
+     "license": "MIT",
+     "keep": ["lib/libXau.so.6.0.0"],
+     "links": {
+      "lib/libXau.so.6": "lib/libXau.so.6.0.0"
+     }
+    },
+    {
+     "file": "xorg-libxdmcp-1.1.5-h7cc23a3_2.conda",
+     "sha256": "8a095df9bc1d2e50f2504ce8858a047ae29ea634aad6cc0b43298c63361da6d9",
+     "size": 22606,
+     "license": "MIT",
+     "keep": ["lib/libXdmcp.so.6.0.0"],
+     "links": {
+      "lib/libXdmcp.so.6": "lib/libXdmcp.so.6.0.0"
+     }
+    },
+    {
+     "file": "xorg-libxext-1.3.7-h7cc23a3_1.conda",
+     "sha256": "aa9bbe8b278aacc194e280ff5037f9f9a1f2c5b33ed97de8e7f01cfbe90dda43",
+     "size": 53124,
+     "license": "MIT",
+     "keep": ["lib/libXext.so.6.4.0"],
+     "links": {
+      "lib/libXext.so.6": "lib/libXext.so.6.4.0"
+     }
+    },
+    {
+     "file": "xorg-libxfixes-6.0.2-h7cc23a3_1.conda",
+     "sha256": "aec84f554fc897bf4085c7bc8b8f0740e4c224e13bca3cc51c93e7699d56f83a",
+     "size": 21440,
+     "license": "MIT",
+     "keep": ["lib/libXfixes.so.3.1.0"],
+     "links": {
+      "lib/libXfixes.so.3": "lib/libXfixes.so.3.1.0"
+     }
+    },
+    {
+     "file": "xorg-libxrender-0.9.13-h7cc23a3_0.conda",
+     "sha256": "008d610d6ec1d021ad678024afd5dcf534ff84d9c1e9d2877ff36d112c89896f",
+     "size": 34604,
+     "license": "MIT",
+     "keep": ["lib/libXrender.so.1.3.0"],
+     "links": {
+      "lib/libXrender.so.1": "lib/libXrender.so.1.3.0"
+     }
+    },
+    {
+     "file": "zstd-1.6.0-h5c3369b_0.conda",
+     "sha256": "9be09472e95d66a2785b4cea74e7705b3da1e31202d5fcf6127aaa4d8557eb61",
+     "size": 507257,
+     "license": "BSD-3-Clause",
+     "keep": ["lib/libzstd.so.1.6.0"],
+     "links": {
+      "lib/libzstd.so.1": "lib/libzstd.so.1.6.0"
+     }
+    }
+   ]
+  }
+ }
+}

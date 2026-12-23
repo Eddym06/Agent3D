@@ -94,7 +94,7 @@ export function Timeline() {
   return (
     <div className="motion-time" onKeyDown={(e) => { if (e.key === "Home") seek(0); else if (e.key === "End") seek(end); }}>
       <div className="motion-bar">
-        <IconButton icon={playing ? Pause : Play} label={t(playing ? "motion.pause" : "motion.play")} keys="Espacio" size={18} onClick={togglePlay} />
+        <IconButton icon={playing ? Pause : Play} label={t(playing ? "motion.pause" : "motion.play")} keys={t("shell.keySpace")} size={18} onClick={togglePlay} />
         <Slider label={t("motion.time")} min={0} max={end} step={end / 1000} value={time} onChange={(v) => { pause(); seek(v); }}
           format={() => `${clock(time)} / ${clock(end)} s`} />
         <Segmented label={t("motion.speed")} value={String(speed)} options={SPEEDS.map((v) => ({ value: v, label: `${num(Number(v))}×` }))} onChange={(v) => useMotion.setState({ speed: Number(v) })} />

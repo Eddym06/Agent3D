@@ -27,8 +27,6 @@ agent3d = "agent3d.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8.4", "pytest-xdist>=3.8", "ruff>=0.12"]
-# Gmsh es AGPL: se ejecuta como programa externo, nunca se importa. Ver docs/LICENSES.md
-fea = ["gmsh>=5.0"]
 
 [build-system]
 requires = ["hatchling"]

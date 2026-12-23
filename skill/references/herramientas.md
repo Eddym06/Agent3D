@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 93 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 166 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -9,7 +9,7 @@ Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N�
 ### project_checkpoint
 *Guardar punto de control* · acción sobre archivos o el historial
 
-Recuerda el estado actual con un nombre para poder volver a él. Dura mientras el proyecto siga abierto; para conservarlo usa versions.save.
+Recuerda el estado actual con un nombre para poder volver a él. Dura mientras el proyecto siga abierto; para conservarlo usa versions_save.
 
 - `name`* (texto): Nombre corto, por ejemplo «antes de engrosar la base»
 
@@ -29,7 +29,7 @@ Lee el proyecto abierto: piezas, juntas, pasos, materiales y vista. Empieza por 
 ### project_list_files
 *Listar archivos* · consulta
 
-Lista los proyectos .a3d y los STEP que se pueden abrir, los más recientes primero.
+Lista los proyectos .a3d, los STEP y las mallas STL y 3MF que se pueden abrir, los más recientes primero. `kind` dice cómo: project con project_open, step con import_step y mesh con import_mesh.
 
 
 ### project_new
@@ -76,7 +76,7 @@ Vuelve a un punto de control. Se puede deshacer, así que sirve para comparar do
 ### project_save
 *Guardar proyecto* · acción sobre archivos o el historial
 
-Guarda el proyecto en un archivo .a3d.
+Guarda el proyecto en un archivo .a3d. Sin `path` usa el suyo; un ejemplo de Agent3D o un proyecto nuevo se guarda como copia en la carpeta del usuario.
 
 - `path` (texto): Destino .a3d; si falta, usa la ruta actual o el nombre del proyecto
 - `overwrite` (sí/no; por defecto `false`): Permite reemplazar otro archivo que ya existe
@@ -90,10 +90,36 @@ Deshace el último cambio del documento.
 
 ## Importar
 
+### import_mesh
+*Importar STL o 3MF* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Importa mallas STL o 3MF como piezas. Prefiere import_step cuando haya STEP: una malla no tiene superficies exactas. Se unen los vértices y se giran las caras del revés; los huecos no se tapan. Las caras se deducen (planas, cilíndricas, cónicas, esféricas y curvas), así que se pueden señalar y medir con error de malla. Lee siempre `warnings`: dice qué falta y qué está mal. Después suele hacer falta parts_set_material, porque sin material no hay masa. Si el proyecto ya tiene piezas, lo nuevo queda al lado y no dentro del conjunto (`place`, `position`); lo importado a la vez conserva su posición entre sí. `offset` dice cuánto se movió respecto al archivo.
+
+- `paths`* (lista de texto): Archivos .stl o .3mf dentro de las carpetas permitidas. Varios STL a la vez conservan su posición entre sí: así se trae un conjunto exportado pieza a pieza
+- `unit` (`mm` / `cm` / `m` / `in` / `ft` / `um`): Unidad del archivo. Obligatoria en STL, que no la guarda: mira import_mesh_info y confírmala con el usuario si hay duda. En 3MF se usa la del archivo salvo que la cambies aquí
+- `mode` (`merge` / `replace`; por defecto `"merge"`): merge añade las piezas al proyecto abierto; replace abre un proyecto nuevo
+- `place` (`beside` / `file`; por defecto `"beside"`): Con mode=merge y piezas ya en el proyecto: beside deja lo importado al lado del conjunto, separado en X y apoyado en Z = 0; file respeta las coordenadas del archivo, para una malla que ya viene en su sitio
+- `position` (3 × número): Dónde dejarlo, en mm: X e Y del centro y Z del punto más bajo de lo importado. Manda sobre `place`
+- `split` (sí/no; por defecto `false`): Separar en una pieza cada cuerpo suelto, para un conjunto exportado en un solo STL
+- `discard` (sí/no; por defecto `false`): Con mode=replace, descartar los cambios sin guardar del proyecto abierto
+
+`import_mesh({"paths": ["subidas/u_1a2b3c4d/soporte.stl"], "unit": "mm"})`  
+`import_mesh({"paths": ["subidas/u_1a2b3c4d/conjunto.3mf"], "split": true})`  
+`import_mesh({"paths": ["subidas/u_1a2b3c4d/tapa.stl"], "unit": "mm", "position": [0, 0, 40]})`  
+
+### import_mesh_info
+*Mirar un STL o 3MF* · consulta
+
+Mira un STL o 3MF sin importarlo: tamaño, unidades, triángulos, cuerpos y si está abierto. Úsalo antes de import_mesh. Un STL no dice sus unidades. `size` son las medidas tal como vienen y `options` lo que serían en cada unidad, de más a menos verosímil; `suggested` es solo una propuesta por tamaño. Con `sure` = false pregunta al usuario cuánto mide de verdad la pieza.
+
+- `paths`* (lista de texto): Archivos .stl o .3mf dentro de las carpetas permitidas. Varios STL a la vez conservan su posición entre sí: así se trae un conjunto exportado pieza a pieza
+
+`import_mesh_info({"paths": ["subidas/u_1a2b3c4d/soporte.stl"]})`  
+
 ### import_step
 *Importar STEP* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e instancias repetidas. Las unidades del archivo se convierten a mm y las coordenadas no se tocan: usa parts.drop_to_plane si quieres apoyarlo sobre el plano. Lo que el JSON pida y no exista en el STEP llega en `warnings`; léelos siempre. Una pieza con varios cuerpos se separa en una pieza por cuerpo.
+Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e instancias repetidas. Las unidades del archivo se convierten a mm y las coordenadas no se tocan: usa parts_drop_to_plane si quieres apoyarlo sobre el plano. Lo que el JSON pida y no exista en el STEP llega en `warnings`; léelos siempre. Una pieza con varios cuerpos se separa en una pieza por cuerpo.
 
 - `path`* (texto): Archivo .step o .stp dentro de las carpetas permitidas
 - `manifest` (texto): JSON de entrada con materiales, juntas y pasos (contracts/input.schema.json)
@@ -144,7 +170,7 @@ Sube o baja piezas hasta que su punto más bajo toque el plano de trabajo (Z = 0
 `parts_drop_to_plane({"parts": ["p_1a2b3c4d"], "each": true})`  
 
 ### parts_inspect
-*Medir piezas* · consulta
+*Datos de piezas* · consulta
 
 Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) de cada pieza y del conjunto. Sin argumentos mide todo el ensamble. La masa es null si a la pieza le falta material.
 
@@ -157,7 +183,7 @@ Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) 
 ### parts_isolate
 *Aislar piezas* · modifica el proyecto; se deshace con project_undo
 
-Deja visibles solo estas piezas y oculta el resto. Se deshace con parts.show_all.
+Deja visibles solo estas piezas y oculta el resto. Se deshace con parts_show_all.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -167,7 +193,7 @@ Deja visibles solo estas piezas y oculta el resto. Se deshace con parts.show_all
 ### parts_move
 *Mover piezas* · modifica el proyecto; se deshace con project_undo
 
-Mueve y gira piezas como un bloque rígido: primero gira alrededor de `pivot` y después desplaza. Todo es un solo paso de deshacer. No comprueba choques (usa parts.check_collisions) ni respeta juntas: para mover un mecanismo usa joints.set_value. `separated_joints` lista las juntas cuyas dos piezas ya no se movieron juntas. La posición de montaje no cambia: parts.reset_pose vuelve a ella y parts.set_home la sustituye por la actual. Para apoyar una cara en otra o meter un eje en un agujero usa parts.snap, que calcula la posición exacta.
+Mueve y gira piezas como un bloque rígido: primero gira alrededor de `pivot` y después desplaza. Todo es un solo paso de deshacer. No comprueba choques (usa parts_check_collisions) ni respeta juntas: para mover un mecanismo usa joints_set_value. `separated_joints` lista las juntas cuyas dos piezas ya no se movieron juntas. La posición de montaje no cambia: parts_reset_pose vuelve a ella y parts_set_home la sustituye por la actual. Para apoyar una cara en otra o meter un eje en un agujero usa parts_snap, que calcula la posición exacta.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -194,7 +220,7 @@ Cambia el nombre de una pieza. Si ya lo tiene otra, se numera para que siga sien
 ### parts_reset_pose
 *Volver al montaje* · modifica el proyecto; se deshace con project_undo
 
-Devuelve piezas a su posición de montaje; sin argumentos, todo el ensamble. El visor lo anima. Es la posición con la que se importaron, salvo que parts.set_home la cambiara. No afecta a la vista explosionada: para armar o desarmar en pantalla usa view.set con explode = 0 o 1.
+Devuelve piezas a su posición de montaje; sin argumentos, todo el ensamble. El visor lo anima. Es la posición con la que se importaron, salvo que parts_set_home la cambiara. No afecta a la vista explosionada: para armar o desarmar en pantalla usa view_set con explode = 0 o 1.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -237,7 +263,7 @@ Toma la posición actual como posición de montaje; sin argumentos, la de todas 
 ### parts_set_locked
 *Bloquear piezas* · modifica el proyecto; se deshace con project_undo
 
-Bloquea piezas para que parts.move y parts.snap no puedan moverlas por accidente, o las desbloquea.
+Bloquea piezas para que parts_move y parts_snap no puedan moverlas por accidente, o las desbloquea.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -252,7 +278,7 @@ Asigna un material: decide la masa, la fricción, la resistencia y, salvo keep_c
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
-- `material`* (texto): Id de un material del proyecto (project.get_state include=materials); null lo quita
+- `material`* (texto): Id de un material del proyecto (project_get_state include=materials); null lo quita
 - `keep_color` (sí/no; por defecto `false`): Conservar el color propio de la pieza en vez de usar el del material
 
 `parts_set_material({"parts": ["p_1a2b3c4d"], "material": "aluminum"})`  
@@ -277,10 +303,14 @@ Vuelve a mostrar todas las piezas ocultas.
 ### parts_snap
 *Encajar piezas* · modifica el proyecto; se deshace con project_undo
 
-Encaja una pieza en otra a partir de una cara de cada una. Mueve solo la primera (y `along`), lo mínimo necesario. Plana con plana: quedan en el mismo plano y enfrentadas; la pieza no se desliza de lado salvo con center=true. Cilindro con cilindro (también conos y toros): los ejes coinciden; la pieza no avanza por el eje salvo con center=true u `offset`. Los encajes se suman: para un tornillo, primero vástago con agujero y después la cara de apoyo, que conserva el eje. Los ids de cara salen de project.get_state con parts=[...] y faces=true; ahí están tipo, centro, normal, eje y radio. `diameters.difference` positivo es holgura (mm) si el destino es un agujero. Comprueba el resultado con parts.check_collisions.
+Encaja una pieza en otra a partir de una cara de cada una. Mueve solo la primera (y `along`), lo mínimo necesario. Plana con plana: quedan en el mismo plano y enfrentadas; la pieza no se desliza de lado salvo con center=true. Cilindro con cilindro (también conos y toros): los ejes coinciden; la pieza no avanza por el eje salvo con center=true u `offset`. Los encajes se suman: para un tornillo, primero vástago con agujero y después la cara de apoyo, que conserva el eje. Los ids de cara salen de project_get_state con parts=[...] y faces=true; ahí están tipo, centro, normal, eje y radio. `diameters.difference` positivo es holgura (mm) si el destino es un agujero. Comprueba el resultado con parts_check_collisions.
 
-- `moving`* (objeto {part, face}): Cara de la pieza que se mueve
-- `target`* (objeto {part, face}): Cara de otra pieza, que se queda quieta
+- `moving`* (objeto): Cara de la pieza que se mueve
+  - `part`* (texto)
+  - `face`* (texto)
+- `target`* (objeto): Cara de otra pieza, que se queda quieta
+  - `part`* (texto)
+  - `face`* (texto)
 - `along` (lista de texto): Otras piezas que se mueven con ella, por ejemplo lo que ya lleva montado
 - `flip` (sí/no; por defecto `false`): Da la vuelta: caras planas mirando al mismo lado, o eje en sentido contrario
 - `center` (sí/no; por defecto `false`): Además hace coincidir los centros de las dos caras
@@ -293,10 +323,14 @@ Encaja una pieza en otra a partir de una cara de cada una. Mueve solo la primera
 ### parts_snap_preview
 *Previsualizar encaje* · consulta
 
-Calcula dónde quedaría la pieza con parts.snap, sin mover nada. Mismos parámetros y resultado.
+Calcula dónde quedaría la pieza con parts_snap, sin mover nada. Mismos parámetros y resultado.
 
-- `moving`* (objeto {part, face}): Cara de la pieza que se mueve
-- `target`* (objeto {part, face}): Cara de otra pieza, que se queda quieta
+- `moving`* (objeto): Cara de la pieza que se mueve
+  - `part`* (texto)
+  - `face`* (texto)
+- `target`* (objeto): Cara de otra pieza, que se queda quieta
+  - `part`* (texto)
+  - `face`* (texto)
 - `along` (lista de texto): Otras piezas que se mueven con ella, por ejemplo lo que ya lleva montado
 - `flip` (sí/no; por defecto `false`): Da la vuelta: caras planas mirando al mismo lado, o eje en sentido contrario
 - `center` (sí/no; por defecto `false`): Además hace coincidir los centros de las dos caras
@@ -351,7 +385,7 @@ Cambia el nombre de un grupo.
 ### view_look
 *Encuadrar* · cambia la vista; no entra en el historial
 
-Mueve la cámara que ve el usuario: encuadra unas piezas o todo, desde una vista estándar o la dirección actual. Para mirar tú sin mover la cámara del usuario usa agent.look.
+Mueve la cámara que ve el usuario: encuadra unas piezas o todo, desde una vista estándar o la dirección actual. Para mirar tú sin mover la cámara del usuario usa agent_look.
 
 - `view` (`iso` / `iso_back` / `front` / `back` / `right` / `left` / `top` / `bottom`): Vista con nombre; si falta, se conserva la dirección actual
 - `parts` (lista de texto): Piezas que encuadrar; vacío = todas las visibles
@@ -384,7 +418,9 @@ Corta la vista con un plano para mirar dentro. Se oculta el lado hacia el que ap
 Selecciona piezas o caras. Sin argumentos, limpia la selección.
 
 - `parts` (lista de texto)
-- `faces` (lista de objeto {part, face})
+- `faces` (lista de objeto)
+  - `part`* (texto)
+  - `face`* (texto)
 - `op` (`set` / `add` / `remove` / `toggle`; por defecto `"set"`)
 
 `view_select({"parts": ["p_1a2b3c4d"]})`  
@@ -395,15 +431,24 @@ Selecciona piezas o caras. Sin argumentos, limpia la selección.
 
 Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados.
 
-- `mode` (texto): Banco: assemble, motion, steps, strength o print
-- `camera` (objeto {position, target, up, fov, projection})
+- `mode` (texto): Banco: assemble, motion, steps, strength, review o print
+- `camera` (objeto)
+  - `position` (3 × número)
+  - `target` (3 × número)
+  - `up` (3 × número)
+  - `fov` (número; de 1 a 120)
+  - `projection` (`perspective` / `orthographic`)
 - `environment` (`studio` / `granite` / `workshop` / `blueprint` / `night`): studio = fotografía neutra; granite = mesa de metrología; workshop = luz cálida de taller; blueprint = plano técnico; night = oscuro con contraluz
 - `finish` (`solid` / `color`): solid = gris uniforme; color = materiales
 - `edges` (sí/no)
 - `shadows` (sí/no)
 - `grid` (sí/no): Cuadrícula del plano de trabajo (Z = 0)
 - `explode` (número; de 0 a 1): 0 = armado, 1 = separado del todo
-- `section` (objeto {enabled, normal, offset, cap}): Para cortar es más cómodo view.section
+- `section` (objeto): Para cortar es más cómodo view_section
+  - `enabled` (sí/no)
+  - `normal` (3 × número)
+  - `offset` (número): Distancia del plano al origen a lo largo de la normal, mm
+  - `cap` (sí/no)
 
 `view_set({"explode": 0.6})`  
 `view_set({"finish": "solid", "edges": true})`  
@@ -413,11 +458,16 @@ Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados.
 ### agent_look
 *Mirar la escena* · consulta
 
-Captura una imagen de la escena para que la veas. No mueve la cámara del usuario. Úsala después de cada cambio importante: comprueba con los ojos lo que dicen los números. `source` indica si la imagen es del visor (incluye explosión, sección y mapas de resultados) o del servidor (solo piezas en su pose guardada).
+Captura una imagen de la escena para que la veas. No mueve la cámara del usuario. Úsala después de cada cambio importante: comprueba con los ojos lo que dicen los números. `source` indica si la imagen es del visor (incluye explosión, sección y mapas de resultados) o del servidor (solo piezas en su pose guardada: sin cables, objetos ni manos de una escena, notas, mapas ni explosión). En ese caso `note` lo recuerda.
 
 - `view` (`current` / `iso` / `iso_back` / `front` / `back` / `right` / `left` / `top` / `bottom`; por defecto `"current"`): current = lo que ve el usuario. Las demás encuadran `parts`, o todo
 - `parts` (lista de texto): Piezas que encuadrar en una vista con nombre
-- `camera` (objeto {position, target, up, fov, projection}): Cámara exacta, en mm; tiene prioridad sobre `view`
+- `camera` (objeto): Cámara exacta, en mm; tiene prioridad sobre `view`
+  - `position` (3 × número)
+  - `target` (3 × número)
+  - `up` (3 × número)
+  - `fov` (número; de 1 a 120)
+  - `projection` (`perspective` / `orthographic`)
 - `highlight` (lista de texto): Piezas que resaltar en azul; solo en capturas sin navegador
 - `width` (entero; de 128 a 2048; por defecto `1024`)
 - `height` (entero; de 128 a 2048; por defecto `768`)
@@ -432,12 +482,41 @@ Captura una imagen de la escena para que la veas. No mueve la cámara del usuari
 ### annotations_add
 *Añadir nota* · modifica el proyecto; se deshace con project_undo
 
-Deja una nota visible sobre una pieza o una cara. Úsala para señalar un problema o una propuesta.
+Deja una nota en una pieza, una cara o un punto. Puede llevar la vista desde la que se mira y un dibujo encima, para señalar un problema o una propuesta. Para dibujar: mira con agent_look, usa su `image.id` en `capture` y su `camera` en `view.camera`, y da los puntos como fracción de esa imagen. Sin `view` y con dibujo se usa la vista actual del usuario. Comprueba el resultado con annotations_read.
 
-- `text`* (texto)
-- `anchor`* (objeto {part, face, point}): Pieza, y si quieres cara o punto local en mm
+- `text` (texto; por defecto `""`): Puede ir vacío si hay dibujo
+- `anchor` (objeto): Pieza, y si quieres cara o punto local en mm. Puede faltar si hay `view`
+  - `part` (texto)
+  - `face` (texto)
+  - `point` (3 × número): Local a la pieza si hay `part`; si no, mundo
+- `view` (objeto): Desde dónde se mira, para poder volver. Si vas a dibujar sobre una imagen de agent_look, pon aquí su `camera`
+  - `camera` (objeto)
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `aspect` (número; de 0.1 a 10): Ancho entre alto del visor al guardar
+  - `section` (objeto)
+    - `enabled` (sí/no)
+    - `normal` (3 × número)
+    - `offset` (número): Distancia del plano al origen a lo largo de la normal, mm
+    - `cap` (sí/no)
+  - `explode` (número; de 0 a 1)
+  - `hidden` (lista de texto): Piezas ocultas en ese momento
+  - `capture` (texto): Imagen guardada, clave dentro de resultados/
+- `strokes` (lista de objeto): Trazos a mano
+  - `points`* (lista de 2 × número): Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda
+  - `color` (texto)
+  - `width` (número; de 0 a 40): px sobre una vista de 1000 px de ancho
+- `marks` (lista de objeto): Flechas, círculos y recuadros: lo más cómodo para señalar
+  - `shape` (`arrow` / `circle` / `box` / `line`): arrow = de donde sale a lo que señala; circle y box = las dos esquinas opuestas; line = trazo libre por todos los puntos
+  - `points`* (lista de 2 × número): Fracción del ancho y del alto de la imagen: [0,0] arriba a la izquierda, [1,1] abajo a la derecha
+  - `color` (texto)
+- `capture` (texto): Id de la imagen sobre la que se dibuja: `image.id` de agent_look
 
 `annotations_add({"text": "Esta pared mide 0,8 mm: engrósala.", "anchor": {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d"}})`  
+`annotations_add({"text": "Aquí falta sitio para la llave.", "anchor": {"part": "p_1a2b3c4d"}, "capture": "cap_0123456789", "view": {"camera": {"position": [260, -320, 220], "target": [0, 0, 20]}}, "marks": [{"shape": "arrow", "points": [[0.8, 0.2], [0.62, 0.41]]}]})`  
 
 ### annotations_delete
 *Borrar nota* · modifica el proyecto; se deshace con project_undo
@@ -446,6 +525,23 @@ Borra una nota. Se puede deshacer.
 
 - `note`* (texto)
 
+
+### annotations_draw
+*Dibujar en una nota* · modifica el proyecto; se deshace con project_undo
+
+Añade trazos al dibujo de una nota, sobre su misma imagen, por ejemplo para contestar. Léela antes con annotations_read: los puntos son fracciones de esa imagen.
+
+- `note`* (texto)
+- `strokes` (lista de objeto): Trazos a mano
+  - `points`* (lista de 2 × número): Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda
+  - `color` (texto)
+  - `width` (número; de 0 a 40): px sobre una vista de 1000 px de ancho
+- `marks` (lista de objeto)
+  - `shape` (`arrow` / `circle` / `box` / `line`): arrow = de donde sale a lo que señala; circle y box = las dos esquinas opuestas; line = trazo libre por todos los puntos
+  - `points`* (lista de 2 × número): Fracción del ancho y del alto de la imagen: [0,0] arriba a la izquierda, [1,1] abajo a la derecha
+  - `color` (texto)
+
+`annotations_draw({"note": "n_1a2b3c4d", "marks": [{"shape": "circle", "points": [[0.4, 0.4], [0.55, 0.6]]}]})`  
 
 ### annotations_edit
 *Editar nota* · modifica el proyecto; se deshace con project_undo
@@ -456,6 +552,32 @@ Cambia el texto de una nota o la marca como resuelta.
 - `text` (texto)
 - `resolved` (sí/no)
 
+
+### annotations_list
+*Ver notas* · consulta
+
+Notas del proyecto. `since` dice qué piezas se han movido, cambiado o borrado desde que se escribió cada una: si hay alguna, puede que lo señalado ya no esté ahí. Las que tienen dibujo hay que verlas con annotations_read.
+
+- `resolved` (sí/no; por defecto `true`): Incluir las ya resueltas
+
+
+### annotations_read
+*Leer nota* · consulta
+
+Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal como la vio quien la escribió. `since` avisa de lo que se ha movido desde entonces: compárala con agent_look usando `view.camera`. `image_source` = now si no se guardó imagen y se ha dibujado con las piezas donde están ahora.
+
+- `note`* (texto)
+
+`annotations_read({"note": "n_1a2b3c4d"})`  
+
+### annotations_show
+*Volver a la vista de una nota* · cambia la vista; no entra en el historial
+
+Lleva al usuario a la vista en la que se escribió una nota, con su corte, su separación y su dibujo. No mueve piezas.
+
+- `note`* (texto)
+
+`annotations_show({"note": "n_1a2b3c4d"})`  
 
 ## Juntas
 
@@ -470,13 +592,25 @@ Crea una junta entre dos piezas, o entre una pieza y el suelo, tal como están c
 - `origin` (3 × número): Punto de la junta en el mundo, mm, con las piezas donde están ahora. Si falta se toma de `face`
 - `axis` (3 × número): Eje de giro o avance en el mundo; en planar, la normal. Si falta se toma de `face` o es Z
 - `axis2` (3 × número): pin_slot: dirección de la ranura. planar: primera dirección de avance
-- `face` (objeto {part, face}): Cara de la que tomar origen y eje: agujero, cilindro o plano
+- `face` (objeto): Cara de la que tomar origen y eje: agujero, cilindro o plano
+  - `part`* (texto)
+  - `face`* (texto)
 - `name` (texto)
-- `limits` (objeto {lower, upper}): Del primer grado de libertad: grados en giros, mm en avances; 0 es la posición actual
-- `limits2` (objeto {lower, upper}): Del segundo: mm en cylindrical, pin_slot y planar
+- `limits` (objeto): Del primer grado de libertad: grados en giros, mm en avances; 0 es la posición actual
+  - `lower`* (número)
+  - `upper`* (número)
+- `limits2` (objeto): Del segundo: mm en cylindrical, pin_slot y planar
+  - `lower`* (número)
+  - `upper`* (número)
 - `damping` (número; mín. 0; por defecto `0.0`): N·m·s/rad en giros, N·s/m en avances
 - `friction` (número; mín. 0; por defecto `0.0`): N·m en giros, N en avances
-- `motor` (objeto {kind, target, max_force, stiffness, damping, enabled})
+- `motor` (objeto)
+  - `kind` (`position` / `velocity` / `torque`)
+  - `target` (número): grados o mm; grados/s o mm/s; N·m o N, según `kind`
+  - `max_force` (número; mín. 0): N·m en giros, N en deslizamientos
+  - `stiffness` (número; mín. 0): Ganancia proporcional
+  - `damping` (número; mín. 0): Ganancia derivativa
+  - `enabled` (sí/no)
 
 `joints_create({"type": "revolute", "parent": "p_base", "child": "p_puerta", "face": {"part": "p_base", "face": "f_1a2b3c4d"}})`  
 `joints_create({"type": "slider", "parent": "p_guia", "child": "p_carro", "origin": [0, 0, 24], "axis": [1, 0, 0], "limits": {"lower": 0, "upper": 80}})`  
@@ -493,11 +627,13 @@ Borra juntas. Las piezas se quedan donde están y quedan sueltas entre sí.
 ### joints_import
 *Importar juntas* · modifica el proyecto; se deshace con project_undo
 
-Añade al ensamble abierto las juntas de un URDF (metros y radianes; se convierten) o de un JSON de juntas (mm y grados). Las piezas se buscan por su nombre, sin distinguir mayúsculas, acentos ni guiones; las que no aparezcan se devuelven en `skipped` para que repitas la llamada con `map`. Las posiciones se toman con el ensamble en su posición de montaje. No importa geometría, masas ni sensores. Revisa después el resultado con joints.list.
+Añade al ensamble abierto las juntas de un URDF (metros y radianes; se convierten) o de un JSON de juntas (mm y grados). Las piezas se buscan por su nombre, sin distinguir mayúsculas, acentos ni guiones; las que no aparezcan se devuelven en `skipped` para que repitas la llamada con `map`. Las posiciones se toman con el ensamble en su posición de montaje. No importa geometría, masas ni sensores. Revisa después el resultado con joints_list.
 
 - `path`* (texto): Archivo .urdf, .xml o .json ya subido, o dentro de una carpeta permitida
 - `map` (objeto): Qué pieza (id) es cada nombre del archivo; null = suelo. Solo hace falta para los que no coinciden
-- `base` (objeto {position, quat}): URDF: dónde está el marco raíz del robot en el mundo. Por defecto, el origen
+- `base` (objeto): URDF: dónde está el marco raíz del robot en el mundo. Por defecto, el origen
+  - `position` (3 × número)
+  - `quat` (4 × número): Cuaternión unitario [x, y, z, w]
 - `replace` (sí/no; por defecto `false`): Borra antes las juntas que ya hubiera
 
 `joints_import({"path": "brazo.urdf"})`  
@@ -519,7 +655,7 @@ Devuelve a cero todas las juntas: cada pieza unida por juntas vuelve a su posici
 ### joints_set_value
 *Mover junta* · modifica el proyecto; se deshace con project_undo
 
-Coloca una junta en un valor y mueve con ella todas las piezas que dependen, también en mecanismos de lazo cerrado. Respeta los límites. No simula fuerzas ni choques: para eso usa motion.simulate.
+Coloca una junta en un valor y mueve con ella todas las piezas que dependen, también en mecanismos de lazo cerrado. Respeta los límites. No simula fuerzas ni choques: para eso usa motion_simulate.
 
 - `joint`* (texto)
 - `value`* (número): Grados en giros, mm en avances; 0 es la posición de montaje
@@ -530,7 +666,7 @@ Coloca una junta en un valor y mueve con ella todas las piezas que dependen, tam
 ### joints_suggest
 *Proponer ejes* · consulta
 
-Busca dónde podría ir una junta entre dos piezas mirando su geometría: cilindros con el mismo eje (un perno en su agujero) y caras planas apoyadas. Devuelve hasta 8 opciones, la más probable primero, con el `origin` (mm, mundo) y el `axis` listos para joints.create. Es una propuesta geométrica: no sabe qué movimiento quieres.
+Busca dónde podría ir una junta entre dos piezas mirando su geometría: cilindros con el mismo eje (un perno en su agujero) y caras planas apoyadas. Devuelve hasta 8 opciones, la más probable primero, con el `origin` (mm, mundo) y el `axis` listos para joints_create. Es una propuesta geométrica: no sabe qué movimiento quieres.
 
 - `child`* (texto): Pieza que se movería
 - `parent` (texto): Pieza base; null = suelo
@@ -550,12 +686,24 @@ Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y
 - `origin` (3 × número): mm, en el mundo con las piezas en su posición de montaje
 - `axis` (3 × número)
 - `axis2` (3 × número)
-- `face` (objeto {part, face}): Toma origen y eje de esta cara, tal como está ahora la pieza
-- `limits` (objeto {lower, upper}): Envía null para quitarlos
-- `limits2` (objeto {lower, upper})
+- `face` (objeto): Toma origen y eje de esta cara, tal como está ahora la pieza
+  - `part`* (texto)
+  - `face`* (texto)
+- `limits` (objeto): Envía null para quitarlos
+  - `lower`* (número)
+  - `upper`* (número)
+- `limits2` (objeto)
+  - `lower`* (número)
+  - `upper`* (número)
 - `damping` (número; mín. 0)
 - `friction` (número; mín. 0)
-- `motor` (objeto {kind, target, max_force, stiffness, damping, enabled}): Envía null para quitarlo
+- `motor` (objeto): Envía null para quitarlo
+  - `kind` (`position` / `velocity` / `torque`)
+  - `target` (número): grados o mm; grados/s o mm/s; N·m o N, según `kind`
+  - `max_force` (número; mín. 0): N·m en giros, N en deslizamientos
+  - `stiffness` (número; mín. 0): Ganancia proporcional
+  - `damping` (número; mín. 0): Ganancia derivativa
+  - `enabled` (sí/no)
 
 `joints_update({"joint": "j_1a2b3c4d", "limits": {"lower": -90, "upper": 90}})`  
 `joints_update({"joint": "j_1a2b3c4d", "motor": {"kind": "velocity", "target": 360, "max_force": 2}})`  
@@ -592,7 +740,7 @@ Dónde está cada pieza en un instante de la simulación: posición en mm y cuat
 ### motion_get_result
 *Leer simulación* · consulta
 
-Resumen de una simulación: el mismo que devolvió motion.simulate, y los datos disponibles para motion.get_series.
+Resumen de una simulación: el mismo que devolvió motion_simulate, y los datos disponibles para motion_get_series.
 
 - `run` (texto): Id de la simulación; si falta, la última
 
@@ -633,7 +781,7 @@ Enseña una simulación al usuario en el visor: reproducir, pausar o ir a un ins
 ### motion_simulate
 *Simular movimiento* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia: para dejar las piezas donde acabaron usa motion.apply. Para ver cómo evoluciona un dato, motion.get_series. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
+Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. El documento no cambia: para dejar las piezas donde acabaron usa motion_apply. Para ver cómo evoluciona un dato, motion_get_series. `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
 
 - `duration` (número; de 0 a 120; por defecto `3.0`): s de tiempo simulado
 - `gravity` (3 × número; por defecto `[0.0, 0.0, -9.81]`): m/s² en el mundo; Z apunta hacia arriba
@@ -641,11 +789,29 @@ Simula el ensamble con física real desde la posición actual: gravedad, masas, 
 - `floor_z` (número): Altura del suelo, mm. Si falta: 0, o la pieza más baja si está por debajo
 - `anchors` (lista de texto): Piezas clavadas en el sitio durante esta simulación, sin crear juntas
 - `motors` (sí/no; por defecto `true`): Usar los motores activados de las juntas
-- `targets` (lista de objeto {joint, kind, value, points, max_force}): Objetivos para esta simulación; mandan sobre los motores de las juntas
+- `targets` (lista de objeto): Objetivos para esta simulación; mandan sobre los motores de las juntas
+  - `joint`* (texto)
+  - `kind` (`position` / `velocity` / `torque`): Si falta, el del motor de la junta, o position
+  - `value` (número): Objetivo constante: grados o mm; grados/s o mm/s; N·m o N. Se alcanza con una rampa suave
+  - `points` (lista de objeto): Objetivo en el tiempo; entre puntos se interpola en línea recta
+    - `t`* (número; mín. 0): s
+    - `value`* (número)
+  - `max_force` (número; mín. 0): Esfuerzo máximo, N·m o N
 - `ramp` (número; de 0 a 10; por defecto `0.4`): s que tarda un objetivo constante en alcanzarse
-- `loads` (lista de objeto {part, force, torque, start, end}): Fuerzas externas sobre piezas
-- `initial` (lista de objeto {joint, velocity}): Velocidades iniciales; las posiciones iniciales son las actuales
-- `stop_when` (lista de objeto {joint, channel, above, below}): Termina antes si se cumple cualquiera
+- `loads` (lista de objeto): Fuerzas externas sobre piezas
+  - `part`* (texto)
+  - `force` (3 × número): N, en el mundo, aplicada en `point`
+  - `torque` (3 × número): N·m, en el mundo
+  - `start` (número; mín. 0): s
+  - `end` (número): s
+- `initial` (lista de objeto): Velocidades iniciales; las posiciones iniciales son las actuales
+  - `joint`* (texto)
+  - `velocity`* (número): Velocidad inicial, grados/s o mm/s
+- `stop_when` (lista de objeto): Termina antes si se cumple cualquiera
+  - `joint`* (texto)
+  - `channel` (`value` / `velocity` / `force` / `torque` / `motor`)
+  - `above` (número)
+  - `below` (número)
 - `draft` (sí/no; por defecto `false`): Borrador: formas de choque simplificadas y paso doble. Más rápido y menos exacto
 - `fps` (entero; de 10 a 240; por defecto `60`): Fotogramas guardados por segundo
 - `timestep_ms` (número; de 0.05 a 5): Paso de cálculo; por defecto 0,5 ms; 1 en borrador
@@ -659,7 +825,7 @@ Simula el ensamble con física real desde la posición actual: gravedad, masas, 
 ### steps_bom
 *Lista de materiales* · acción sobre archivos o el historial
 
-Lista de materiales en orden de montaje: las piezas con la misma forma y material van en una sola fila, con cantidad, material, medidas de su caja (mm) y masa (g). `assumed` marca las masas estimadas porque falta el material o el sólido no es cerrado. Con `csv` devuelve también `url` para descargar el archivo.
+Lista de materiales en orden de montaje: las piezas con la misma forma y material van en una sola fila, con cantidad, material, medidas de su caja (mm), masa (g) y cómo se consigue (`supply`: buy, print, cut, make o null si no se ha decidido). `assumed` marca las masas estimadas porque falta el material o el sólido no es cerrado. `cables` son los cables y mangueras, con su largo de corte (mm, holgura incluida). Con `csv` devuelve también `url` para descargar el archivo.
 
 - `csv` (sí/no; por defecto `false`): Guarda además un archivo CSV en la carpeta de exportes
 - `separator` (`;` / `,`; por defecto `";"`): ; con coma decimal, como Excel en español; , con punto decimal
@@ -671,18 +837,21 @@ Lista de materiales en orden de montaje: las piezas con la misma forma y materia
 ### steps_create
 *Crear paso* · modifica el proyecto; se deshace con project_undo
 
-Añade un paso de armado: qué piezas se colocan, por dónde entran y con qué herramienta. No comprueba choques: ejecuta steps.verify después. Para generar todos los pasos de una vez usa steps.propose.
+Añade un paso de armado: qué piezas se colocan, por dónde entran y con qué herramienta. No comprueba choques: ejecuta steps_verify después. Para generar todos los pasos de una vez usa steps_propose.
 
 - `title`* (texto): Qué se hace, en imperativo: «Atornilla la tapa»
-- `parts`* (lista de texto): Piezas que se colocan. Las iguales pueden ir juntas
+- `parts` (lista de texto): Piezas que se colocan. Las iguales pueden ir juntas. Vacío solo si el paso tiende cables
 - `description` (texto; por defecto `""`)
 - `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`; por defecto `"place"`): screw, press y snap colocan sus piezas de una en una; las demás, a la vez
-- `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+- `path` (lista de objeto): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+  - `position` (3 × número)
+  - `quat` (4 × número): Cuaternión unitario [x, y, z, w]
 - `turns` (número; de 0 a 200; por defecto `0.0`): Vueltas alrededor de `axis` al final del recorrido, como una rosca a derechas
 - `axis` (3 × número): Dirección del tornillo en el mundo; el sentido se deduce del recorrido
 - `tool` (texto): Herramienta, con su medida
 - `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`; por defecto `"none"`): Gesto de las manos animadas
 - `duration` (número; de 0 a 60; por defecto `1.2`): s que dura la animación de cada pieza
+- `cables` (lista de texto): Cables o mangueras que se tienden en este paso
 - `index` (entero; mín. 0): Posición en la lista, desde 0; si falta, al final
 
 `steps_create({"title": "Coloca la tapa", "parts": ["p_1a2b3c4d"], "path": [{"position": [0, 0, 60]}], "gesture": "grip"})`  
@@ -700,7 +869,7 @@ Borra pasos. Las piezas no se tocan.
 ### steps_list
 *Listar pasos* · consulta
 
-Pasos en orden, con el estado de su última comprobación: ok, collides, stale (el diseño, el paso o lo colocado antes cambió desde entonces; `why` dice qué) o unverified. También las piezas que ningún paso coloca.
+Pasos en orden, con sus piezas, sus cables y el estado de su última comprobación: ok, collides, stale (el diseño, el paso o lo colocado antes cambió desde entonces; `why` dice qué) o unverified. También las piezas que ningún paso coloca.
 
 
 ### steps_propose
@@ -745,9 +914,12 @@ Cambia solo los campos enviados de un paso.
 - `step`* (texto)
 - `title` (texto)
 - `parts` (lista de texto)
+- `cables` (lista de texto): Cables que se tienden en este paso
 - `description` (texto)
 - `action` (`place` / `insert` / `screw` / `snap` / `press` / `glue` / `other`)
-- `path` (lista de objeto {position, quat}): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+- `path` (lista de objeto): Recorrido de entrada: desplazamientos respecto a la posición montada, del punto de partida al final. Posición en mm en los ejes del mundo y giro [x,y,z,w] alrededor del centro de la pieza. [{'position':[0,0,80]}] la baja 80 mm. Vacío = aparece en su sitio
+  - `position` (3 × número)
+  - `quat` (4 × número): Cuaternión unitario [x, y, z, w]
 - `turns` (número; de 0 a 200): Vueltas alrededor de `axis` al final del recorrido, como una rosca a derechas
 - `axis` (3 × número): Envía null para quitarlo
 - `tool` (texto): Envía null para quitarla
@@ -769,12 +941,834 @@ Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cu�
 `steps_verify({})`  
 `steps_verify({"steps": ["s_1a2b3c4d"], "step_mm": 0.5})`  
 
+## Manos
+
+### hands_plan
+*Cómo cogen las manos* · consulta
+
+Dónde pone la animación las manos en un paso: cuántas, por qué lado llegan, qué abertura hace falta (`width_mm`) y qué toca cada dedo, en mm del mundo y con la pieza en su sitio. Es animación guiada, no agarre físico: no calcula fuerza ni estabilidad. `clash_mm` es cuánto se metería la mano dibujada en lo ya montado (aproximado): hasta 8 mm es un roce normal del dibujo; por encima hay aviso y puede que tampoco quepa una mano de verdad. `scale` es el tamaño con que se dibuja la mano frente a una de adulto (menos de 1 en conjuntos pequeños): si es menor que 1, una mano real ocupa más. Sin parámetros devuelve `steps`, un resumen de cada paso con su peor `clash_mm`. Para cambiar el gesto de un paso usa steps_update con `gesture`.
+
+- `step` (texto): Paso de armado; si falta, usa `parts` tal como están montadas. Sin ninguno de los dos, resumen de todos los pasos
+- `parts` (lista de texto): Limitar a estas piezas; vacío = todas las del paso
+- `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`): Probar otro gesto sin cambiar el paso. pinch = pinzar con dos dedos; grip = sujetar; twist = girar entre los dedos; press = presionar; uncap = destapar; none = se elige según la pieza
+
+`hands_plan({})`  
+`hands_plan({"step": "s_1a2b3c4d"})`  
+`hands_plan({"parts": ["p_1a2b3c4d"], "gesture": "pinch"})`  
+
+### hands_preview
+*Enseñar un gesto* · cambia la vista; no entra en el historial
+
+Enseña una vez, sobre una pieza donde está montada, cómo la coge una mano con ese gesto. No mueve la pieza ni cambia el proyecto. Es animación guiada, no agarre físico. Sirve para elegir el `gesture` de un paso antes de guardarlo.
+
+- `part`* (texto)
+- `gesture` (`none` / `pinch` / `grip` / `twist` / `uncap` / `press`; por defecto `"none"`): pinch = pinzar con dos dedos; grip = sujetar; twist = girar entre los dedos; press = presionar; uncap = destapar; none = se elige según la pieza
+
+`hands_preview({"part": "p_1a2b3c4d", "gesture": "twist"})`  
+
+### hands_set_visible
+*Mostrar u ocultar las manos* · cambia la vista; no entra en el historial
+
+Enseña u oculta las manos animadas del banco Armar. Son una guía visual sincronizada con los pasos, no una simulación de agarre.
+
+- `visible`* (sí/no)
+
+`hands_set_visible({"visible": false})`  
+
+## Guía de construcción
+
+### guide_accept
+*Aceptar las propuestas* · modifica el proyecto; se deshace con project_undo
+
+Convierte en decisión las propuestas de guide_propose: todas, o solo las de `parts`. Las piezas ya decididas no cambian. Se puede deshacer.
+
+- `parts` (lista de texto): Vacío = todas las que no se han decidido
+
+`guide_accept({})`  
+`guide_accept({"parts": ["p_1a2b3c4d"]})`  
+
+### guide_assign
+*Decidir cómo se consigue* · modifica el proyecto; se deshace con project_undo
+
+Decide si unas piezas se compran, se imprimen, se cortan o se hacen de otro modo. Acepta muchas a la vez. Con «buy» no hace falta material.
+
+- `parts`* (lista de texto): Una o varias piezas
+- `supply`* (`buy` / `print` / `cut` / `make`): buy = comprar hecha, print = imprimir, cut = cortar de plancha, barra o tubo, make = otro proceso (mecanizar, doblar, encargar); null = volver a «sin decidir»
+
+`guide_assign({"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "supply": "buy"})`  
+`guide_assign({"parts": ["p_9c0d1e2f"], "supply": "print"})`  
+
+### guide_get
+*Leer la guía de construcción* · consulta
+
+La guía de construcción en datos: `groups` (buy, print, cut, make, undecided) con cantidades, material, medidas de la caja (mm) y masa (g); `cables`; `tools`; `steps` en orden; `fits` y `findings` que ya constan; `missing`, lo que falta por saber; y `edition`, si la copia impresa quedó desfasada. Se calcula en el momento con lo que hay en el proyecto. `proposal` es una propuesta automática sin confirmar: dilo así. Para leerla de corrido usa guide_read.
+
+
+### guide_illustrate
+*Crear las imágenes de los pasos* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Dibuja una imagen por paso para la guía: la pieza que entra, en color, y lo ya montado, en gris. La hace el visor si hay una ventana abierta en el banco Armar; si no, el servidor. Se guardan con el proyecto y la guía avisa cuando dejan de corresponder al diseño.
+
+- `steps` (lista de texto): Pasos que redibujar aunque estén al día; vacío = los que no tienen imagen o cambiaron
+- `again` (sí/no; por defecto `false`): Redibuja todos
+
+`guide_illustrate({})`  
+`guide_illustrate({"again": true})`  
+
+### guide_issue
+*Registrar la copia impresa* · acción sobre archivos o el historial
+
+Anota que se imprimió o entregó la guía tal como está ahora. Desde entonces, guide_get dice en `edition` si el diseño cambió y qué, para no construir con un papel viejo. El código de edición sale también en el papel.
+
+
+### guide_mark
+*Marcar como hecho* · modifica el proyecto; se deshace con project_undo
+
+Marca lo que ya está en la mesa: piezas conseguidas, cables cortados o pasos montados. Se guarda cómo era en ese momento, así que si el diseño cambia después la guía avisa («changed») de que quizá haya que repetirlo. Márcalo solo si la persona dice que está hecho.
+
+- `parts` (lista de texto): Piezas ya compradas, impresas o cortadas
+- `steps` (lista de texto): Pasos ya montados
+- `cables` (lista de texto): Cables ya cortados
+- `done` (sí/no; por defecto `true`): false quita la marca
+
+`guide_mark({"parts": ["p_1a2b3c4d"]})`  
+`guide_mark({"steps": ["s_1a2b3c4d"], "done": false})`  
+
+### guide_propose
+*Proponer cómo se consigue* · consulta
+
+Propone cómo conseguir las piezas sin decidir, con su motivo: por el nombre (tornillos = comprar), el material (plásticos = imprimir) o la forma (grosor constante = cortar). No cambia nada. `without_proposal` son las que no dan pistas. Se aplican con guide_accept, o con guide_assign si no estás de acuerdo.
+
+- `parts` (lista de texto): Vacío = todas las que no se han decidido
+
+`guide_propose({})`  
+
+### guide_read
+*Leer la guía en texto* · consulta
+
+La guía entera como un texto en Markdown: compra, impresión, corte, herramientas, pasos, avisos y lo que falta por decidir. Es la forma más corta de saber cómo se fabrica y se monta el proyecto. Casillas: [x] hecho, [-] en parte, [!] cambió después de marcarlo.
+
+
+### guide_set_intro
+*Escribir la introducción* · modifica el proyecto; se deshace con project_undo
+
+Texto libre al principio de la guía: qué es, precauciones, preparativos.
+
+- `text`* (texto): Lo que hay que saber antes de empezar. Vacío lo quita
+
+`guide_set_intro({"text": "Lima los bordes de las piezas cortadas antes de montar."})`  
+
+### guide_set_purchase
+*Datos de compra* · modifica el proyecto; se deshace con project_undo
+
+Anota cómo comprar unas piezas y las marca como «comprar». Cambia solo los campos enviados; un texto vacío lo borra. Escribe únicamente datos que consten: nunca precios, existencias ni tiendas supuestas.
+
+- `parts`* (lista de texto): Piezas iguales que se compran con el mismo dato
+- `spec` (texto): Lo que basta para comprarla: «Tornillo ISO 4762 M6×40, 8.8, cincado»
+- `supplier` (texto): Solo si alguien lo ha dicho; no lo inventes
+- `reference` (texto): Referencia del proveedor o del fabricante
+- `url` (texto): Enlace http o https. Texto vacío lo quita
+
+`guide_set_purchase({"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "spec": "Tornillo ISO 4762 M6×40, 8.8, cincado"})`  
+
+### guide_show
+*Enseñar la guía* · cambia la vista; no entra en el historial
+
+Abre la guía de construcción en la pantalla del usuario, en el banco Armar, lista para leer o imprimir.
+
+
+## Cableado físico
+
+### cables_add_point
+*Añadir punto al cable* · modifica el proyecto; se deshace con project_undo
+
+Añade un punto por el que pasa el cable, por ejemplo para rodear una pieza o apoyarlo en ella.
+
+- `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+- `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+- `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+- `face` (texto): Cara sobre la que está
+- `rest` (sí/no; por defecto `false`): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+- `clamp` (sí/no; por defecto `false`): Hay una sujeción: por ahí el cable no corre
+- `name` (texto; por defecto `""`)
+- `cable`* (texto)
+- `index` (entero; mín. 0): Posición que ocupará, desde 0. Vacío = entre los dos puntos más cercanos
+
+`cables_add_point({"cable": "c_1a2b3c4d", "part": "p_5e6f7a8b", "at": [20, 10, 62], "rest": true})`  
+
+### cables_check
+*Comprobar cables* · consulta
+
+Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y qué hacer (`fix`): lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual); stretch = una junta lo estira en algún punto de su recorrido (`missing_mm`); slack = lo afloja mucho; bend_moving = una junta lo dobla de más. `slack_needed` es la holgura mínima para que ninguna junta lo estire (0.08 = 8 %). Que no haya avisos no garantiza que el cable aguante.
+
+- `cables` (lista de texto): Vacío = todos
+
+`cables_check({})`  
+`cables_check({"cables": ["c_1a2b3c4d"]})`  
+
+### cables_create
+*Trazar cable* · modifica el proyecto; se deshace con project_undo
+
+Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones eléctricas. Los ids de cara están en project_get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura. Después usa cables_check: dice si se dobla de más, atraviesa una pieza o alguna junta lo estira.
+
+- `points`* (lista de objeto): Del origen al destino. El cable pasa por todos con una curva suave
+  - `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+  - `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+  - `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+  - `face` (texto): Cara sobre la que está
+  - `rest` (sí/no): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+  - `clamp` (sí/no): Hay una sujeción: por ahí el cable no corre
+  - `name` (texto)
+- `diameter`* (número; de 0 a 500): Diámetro exterior, mm
+- `name` (texto; por defecto `""`)
+- `kind` (`cable` / `hose` / `tube`; por defecto `"cable"`): cable, hose = manguera, tube = tubo
+- `min_bend_radius` (número; de 0 a 5000): Radio mínimo de curvatura al eje, mm, de la hoja del fabricante. Vacío = se supone (4 diámetros en cables, 6 en mangueras y tubos) y queda marcado como supuesto
+- `slack` (número; de 0 a 1; por defecto `0.05`): Holgura que se añade a la longitud: 0.05 = 5 %
+- `color` (texto; por defecto `"#2b2f33"`)
+- `spec` (texto; por defecto `""`): Tipo o referencia para comprarlo. No lo inventes
+- `step` (texto): Paso de armado en que se tiende
+
+`cables_create({"name": "Cable del motor", "diameter": 5, "min_bend_radius": 25, "points": [{"part": "p_1a2b3c4d", "face": "f_11aa22bb"}, {"part": "p_5e6f7a8b", "at": [40, 0, 62], "rest": true, "clamp": true}, {"part": "p_9c0d1e2f", "point": [0, 0, 8]}]})`  
+
+### cables_delete
+*Borrar cable* · modifica el proyecto; se deshace con project_undo
+
+Borra cables y los quita de sus pasos. Un paso que solo tendía ese cable también se borra. Se puede deshacer.
+
+- `cables`* (lista de texto)
+
+`cables_delete({"cables": ["c_1a2b3c4d"]})`  
+
+### cables_list
+*Listar cables* · consulta
+
+Cables con sus puntos (`at` = mm en el mundo ahora mismo), longitud actual, radio menor, largo de corte (`cut_mm`: longitud montado más holgura) y puntos perdidos porque se borró su pieza. Para los avisos usa cables_check.
+
+
+### cables_remove_point
+*Quitar punto del cable* · modifica el proyecto; se deshace con project_undo
+
+Quita un punto del recorrido. Tienen que quedar al menos dos.
+
+- `cable`* (texto)
+- `index`* (entero; mín. 0): Punto, desde 0
+
+`cables_remove_point({"cable": "c_1a2b3c4d", "index": 2})`  
+
+### cables_set_point
+*Mover punto del cable* · modifica el proyecto; se deshace con project_undo
+
+Cambia un punto: lo lleva a otro sitio (`at`, `point` o `face`), a otra pieza (`part`), o solo pone o quita su sujeción (`clamp`) o su nombre. Lo que no se envía no cambia; sin `part`, sigue en la suya. `part` null con `at` lo deja fijo en el mundo.
+
+- `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+- `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+- `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+- `face` (texto): Cara sobre la que está
+- `rest` (sí/no; por defecto `false`): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+- `clamp` (sí/no; por defecto `false`): Hay una sujeción: por ahí el cable no corre
+- `name` (texto; por defecto `""`)
+- `cable`* (texto)
+- `index`* (entero; mín. 0): Punto, desde 0
+
+`cables_set_point({"cable": "c_1a2b3c4d", "index": 1, "at": [40, 0, 70]})`  
+`cables_set_point({"cable": "c_1a2b3c4d", "index": 1, "clamp": true})`  
+
+### cables_set_step
+*Poner el cable en un paso* · modifica el proyecto; se deshace con project_undo
+
+Dice en qué paso de armado se tiende un cable: aparece en ese paso, en la animación y en la guía. Un cable está en un solo paso.
+
+- `cable`* (texto)
+- `step` (texto): Paso existente en que se tiende. Vacío = crea un paso propio al final
+- `remove` (sí/no; por defecto `false`): Solo lo quita del paso en que está
+
+`cables_set_step({"cable": "c_1a2b3c4d", "step": "s_1a2b3c4d"})`  
+`cables_set_step({"cable": "c_1a2b3c4d"})`  
+
+### cables_show
+*Enseñar un cable* · cambia la vista; no entra en el historial
+
+Lleva al usuario al banco Ensamblar y le abre un cable, resaltado y encuadrado.
+
+- `cable`* (texto)
+
+`cables_show({"cable": "c_1a2b3c4d"})`  
+
+### cables_update
+*Editar cable* · modifica el proyecto; se deshace con project_undo
+
+Cambia solo los campos enviados de un cable. Para tocar un punto suelto usa cables_set_point.
+
+- `cable`* (texto)
+- `name` (texto)
+- `kind` (`cable` / `hose` / `tube`)
+- `diameter` (número; de 0 a 500): mm
+- `min_bend_radius` (número; de 0 a 5000): mm
+- `slack` (número; de 0 a 1): 0.05 = 5 %
+- `color` (texto)
+- `spec` (texto)
+- `points` (lista de objeto): Sustituye el recorrido entero
+  - `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
+  - `point` (3 × número): mm, en los ejes propios de la pieza. Alternativa: `at`, o solo `face` para usar su centro
+  - `at` (3 × número): mm, en el mundo, con la pieza donde está ahora
+  - `face` (texto): Cara sobre la que está
+  - `rest` (sí/no): El punto está sobre la superficie: se levanta medio diámetro para que el cable quede apoyado y no enterrado
+  - `clamp` (sí/no): Hay una sujeción: por ahí el cable no corre
+  - `name` (texto)
+
+`cables_update({"cable": "c_1a2b3c4d", "min_bend_radius": 30, "slack": 0.1})`  
+
+## Escenas de uso
+
+### scenes_create
+*Crear escena de uso* · modifica el proyecto; se deshace con project_undo
+
+Crea una escena corta que enseña el objeto usándose: dónde está puesto (`place`), qué objetos sencillos entran en juego (`props`), qué se mueve y cuándo (`actions`), rótulos y cámara. Tiempos en segundos, medidas en mm, Z arriba. Todo parte del ensamble montado y no cambia el proyecto: los objetos no son piezas. Solo las acciones `simulation` cuentan como simuladas; el resto se marca como ilustrado. Para un movimiento con física, lanza antes motion_simulate. Lee `warnings`: dice si algo se atraviesa. Después, scenes_play y agent_look.
+
+- `title`* (texto)
+- `description` (texto; por defecto `""`): Qué enseña, para quien la vea
+- `duration` (número; de 0.5 a 60; por defecto `6`): s
+- `place` (objeto): Dónde está puesto el objeto.
+  - `kind` (`none` / `table` / `wall` / `floor` / `hand`): table = sobre una mesa, a la altura de lo más bajo del ensamble; wall = pared justo detrás; floor = suelo; hand = lo sostiene una mano por `part`; none = nada
+  - `size` (3 × número): mm: [ancho X, fondo Y, grosor]. En una pared, [ancho, alto, grosor]. Si falta, según el ensamble
+  - `offset` (3 × número): mm: mueve el apoyo respecto a su sitio automático (centrado bajo el ensamble). Sirve para dejar algo al borde de la mesa
+  - `side` (`back` / `front` / `left` / `right`): En una pared, a qué lado queda
+  - `part` (texto): En hand, la pieza por la que se coge
+- `props` (lista de objeto): Objetos que entran en juego
+  - `id` (texto): Para nombrarlo en las acciones; vacío = se pone solo
+  - `name` (texto)
+  - `shape` (`box` / `cylinder` / `sphere` / `bar` / `person`): box; cylinder (eje Z); sphere; bar = barra redonda a lo largo de X; person = maniquí de pie para dar escala
+  - `size` (3 × número): mm, su caja: [X, Y, Z]. En cylinder [diámetro, diámetro, alto]; en bar [largo, diámetro, diámetro]; en person manda el alto (1700)
+  - `position` (3 × número): mm del mundo: centro de su base
+  - `rotation` (3 × número): grados alrededor de X, Y y Z del mundo, en ese orden, girando sobre `position`
+  - `color` (texto): Si falta, gris de maqueta, para que destaque el objeto
+  - `start` (número; mín. 0): s: cuándo aparece
+  - `end` (número; mín. 0): s: cuándo desaparece; si falta, se queda
+- `actions` (lista de objeto): Qué se mueve o actúa y cuándo
+  - `id` (texto)
+  - `kind`* (`joint` / `simulation` / `parts` / `prop` / `hand`): simulation = reproduce una simulación guardada de motion_simulate (lo único que cuenta como simulado). Todo lo demás es animación ilustrada: joint = mueve una junta según `keys`; parts = desplaza piezas según `keys`; prop = mueve un objeto, según `keys` o acompañando a `part`; hand = una mano llega, sujeta y se va
+  - `name` (texto): Qué está pasando, en pocas palabras
+  - `start` (número; mín. 0): s
+  - `end`* (número; mín. 0): s. Lo que se movió se queda donde acabó
+  - `ease` (`smooth` / `linear`): Entre puntos: arranca y frena con suavidad, o a ritmo constante
+  - `keys` (lista de objeto): Puntos en el tiempo, para joint, parts y prop
+    - `t`* (número; mín. 0): s de la escena
+    - `value` (número): En joint: posición absoluta de la junta, grados o mm; 0 = montado
+    - `offset` (3 × número): En parts y prop: desplazamiento en mm respecto a su sitio
+    - `turn` (número): En parts y prop: giro en grados alrededor de `axis`, sobre su centro
+  - `joint` (texto)
+  - `run` (texto): En simulation: id de motion_list_runs; si falta, la última
+  - `run_start` (número; mín. 0): s de la simulación por donde empieza
+  - `run_end` (número; mín. 0): s de la simulación donde acaba; si dura distinto que end - start, se ve más rápida o más lenta
+  - `parts` (lista de texto): En parts: piezas que se desplazan juntas
+  - `part` (texto): En hand: pieza que sujeta. En prop: pieza a la que acompaña, como si fuera pegado
+  - `prop` (texto): En prop: objeto que se mueve. En hand: objeto que sujeta, en lugar de una pieza
+  - `axis` (3 × número): Eje de `turn`
+  - `gesture` (`pinch` / `grip` / `press`): En hand: pinch = con dos dedos; grip = con toda la mano; press = empuja con el índice
+  - `approach` (3 × número): En hand: hacia dónde avanza al llegar, por ejemplo [0, 0, -1] desde arriba. Si falta, se elige
+  - `across` (3 × número): En hand: dirección del pulgar a los dedos; si falta, el lado más estrecho
+  - `turns` (sí/no): En hand: true = gira con lo que sujeta; false = lo acompaña sin girar la muñeca, como al dar vueltas a una manivela
+- `labels` (lista de objeto)
+  - `id` (texto)
+  - `text`* (texto)
+  - `start` (número; mín. 0): s
+  - `end` (número; mín. 0): s; si falta, hasta el final
+  - `part` (texto): Pieza a la que señala y acompaña
+  - `prop` (texto): Objeto al que señala y acompaña
+  - `at` (3 × número): Punto señalado, mm del mundo al empezar la escena. Si falta, lo alto de la pieza u objeto. Sin nada de esto, el rótulo va al pie
+- `shots` (lista de objeto): Recorrido de cámara; vacío = todo el ensamble desde una esquina
+  - `t` (número; mín. 0): s
+  - `camera` (objeto): Cámara exacta; manda sobre lo demás
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `toward` (3 × número): Hacia dónde está la cámara vista desde el objeto. X derecha, -Y frente, Z arriba
+  - `focus` (lista de texto): Ids de piezas u objetos que encuadrar; vacío = todo el ensamble
+  - `zoom` (número; de 0.05 a 20): 1 = lo justo para que quepa; 2 = el doble de cerca
+- `assumptions` (lista de texto): Lo que se ha supuesto y no sale del diseño, por ejemplo un paso de rosca. Se enseña junto a la escena
+
+`scenes_create({"title": "Cerrar la mordaza", "duration": 5, "place": {"kind": "table"}, "props": [{"id": "taco", "name": "Taco de aluminio", "shape": "box", "size": [26, 44, 34], "position": [-25, 0, 24]}], "actions": [{"kind": "joint", "joint": "j_jaw", "name": "La mandíbula avanza", "start": 1, "end": 4, "keys": [{"t": 1, "value": 0}, {"t": 4, "value": -6}]}], "labels": [{"text": "Pieza sujeta", "prop": "taco", "start": 4}]})`  
+
+### scenes_delete
+*Borrar escena* · modifica el proyecto; se deshace con project_undo
+
+Borra una escena. No toca las piezas ni las simulaciones. Se puede deshacer.
+
+- `scene`* (texto)
+
+`scenes_delete({"scene": "sc_1a2b3c4d"})`  
+
+### scenes_example
+*Crear escena de ejemplo* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Prepara una escena de uso a partir del ensamble abierto, lista para enseñar y para editar: elige apoyo, objetos, movimiento, cámara y rótulos. Lo que supone y no sale del diseño (por ejemplo el paso de rosca) queda escrito en `assumptions`. Devuelve la escena creada.
+
+- `kind` (`auto` / `clamp` / `running` / `show`; por defecto `"auto"`): clamp = sujetar una pieza girando la palanca (necesita una corredera y un giro con el mismo eje); running = el mecanismo funcionando con una simulación (usa la última válida o la lanza); show = sobre una mesa, dando la vuelta; auto = lo que mejor encaje
+- `language` (`es` / `en`; por defecto `"es"`): Idioma de los rótulos
+
+`scenes_example({})`  
+`scenes_example({"kind": "running"})`  
+
+### scenes_get
+*Leer escena* · consulta
+
+Una escena completa. Cada acción lleva `basis` (simulated o illustrated) y, si es simulada, `source` con la simulación de la que sale y si sigue existiendo (`status`) o el diseño cambió después (`stale`). Con `time`, `at` dice qué acciones y rótulos están activos en ese instante y dónde está lo que se ha movido (mm, cuaternión [x, y, z, w]).
+
+- `scene`* (texto)
+- `time` (número; mín. 0): s: añade en `at` qué pasa y dónde está todo en ese instante
+
+`scenes_get({"scene": "sc_1a2b3c4d", "time": 3.5})`  
+
+### scenes_list
+*Ver escenas* · consulta
+
+Escenas de uso del proyecto, con lo que se mueve en cada una, si es simulado o ilustrado y qué no cuadra (`warnings`).
+
+
+### scenes_play
+*Reproducir escena* · cambia la vista; no entra en el historial
+
+Enseña una escena en el visor del usuario: reproducir, pausar, ir a un instante o cerrarla. Cambia al banco Mover. La interfaz indica siempre qué es simulado y qué ilustrado. Para verla tú, usa `seek` y después agent_look.
+
+- `scene` (texto): Si falta, la que esté abierta; con close no hace falta
+- `action` (`play` / `pause` / `seek` / `close`; por defecto `"play"`)
+- `time` (número; mín. 0): s; con play, desde dónde empieza
+- `speed` (número; de 0 a 4; por defecto `1`): 1 = tiempo real
+
+`scenes_play({"scene": "sc_1a2b3c4d"})`  
+`scenes_play({"scene": "sc_1a2b3c4d", "action": "seek", "time": 3.5})`  
+`scenes_play({"action": "close"})`  
+
+### scenes_put
+*Añadir a la escena* · modifica el proyecto; se deshace con project_undo
+
+Añade objetos, acciones, rótulos o planos de cámara a una escena, o sustituye los que tengan el mismo `id`. Lo demás no cambia.
+
+- `scene`* (texto)
+- `props` (lista de objeto)
+  - `id` (texto): Para nombrarlo en las acciones; vacío = se pone solo
+  - `name` (texto)
+  - `shape` (`box` / `cylinder` / `sphere` / `bar` / `person`): box; cylinder (eje Z); sphere; bar = barra redonda a lo largo de X; person = maniquí de pie para dar escala
+  - `size` (3 × número): mm, su caja: [X, Y, Z]. En cylinder [diámetro, diámetro, alto]; en bar [largo, diámetro, diámetro]; en person manda el alto (1700)
+  - `position` (3 × número): mm del mundo: centro de su base
+  - `rotation` (3 × número): grados alrededor de X, Y y Z del mundo, en ese orden, girando sobre `position`
+  - `color` (texto): Si falta, gris de maqueta, para que destaque el objeto
+  - `start` (número; mín. 0): s: cuándo aparece
+  - `end` (número; mín. 0): s: cuándo desaparece; si falta, se queda
+- `actions` (lista de objeto)
+  - `id` (texto)
+  - `kind`* (`joint` / `simulation` / `parts` / `prop` / `hand`): simulation = reproduce una simulación guardada de motion_simulate (lo único que cuenta como simulado). Todo lo demás es animación ilustrada: joint = mueve una junta según `keys`; parts = desplaza piezas según `keys`; prop = mueve un objeto, según `keys` o acompañando a `part`; hand = una mano llega, sujeta y se va
+  - `name` (texto): Qué está pasando, en pocas palabras
+  - `start` (número; mín. 0): s
+  - `end`* (número; mín. 0): s. Lo que se movió se queda donde acabó
+  - `ease` (`smooth` / `linear`): Entre puntos: arranca y frena con suavidad, o a ritmo constante
+  - `keys` (lista de objeto): Puntos en el tiempo, para joint, parts y prop
+    - `t`* (número; mín. 0): s de la escena
+    - `value` (número): En joint: posición absoluta de la junta, grados o mm; 0 = montado
+    - `offset` (3 × número): En parts y prop: desplazamiento en mm respecto a su sitio
+    - `turn` (número): En parts y prop: giro en grados alrededor de `axis`, sobre su centro
+  - `joint` (texto)
+  - `run` (texto): En simulation: id de motion_list_runs; si falta, la última
+  - `run_start` (número; mín. 0): s de la simulación por donde empieza
+  - `run_end` (número; mín. 0): s de la simulación donde acaba; si dura distinto que end - start, se ve más rápida o más lenta
+  - `parts` (lista de texto): En parts: piezas que se desplazan juntas
+  - `part` (texto): En hand: pieza que sujeta. En prop: pieza a la que acompaña, como si fuera pegado
+  - `prop` (texto): En prop: objeto que se mueve. En hand: objeto que sujeta, en lugar de una pieza
+  - `axis` (3 × número): Eje de `turn`
+  - `gesture` (`pinch` / `grip` / `press`): En hand: pinch = con dos dedos; grip = con toda la mano; press = empuja con el índice
+  - `approach` (3 × número): En hand: hacia dónde avanza al llegar, por ejemplo [0, 0, -1] desde arriba. Si falta, se elige
+  - `across` (3 × número): En hand: dirección del pulgar a los dedos; si falta, el lado más estrecho
+  - `turns` (sí/no): En hand: true = gira con lo que sujeta; false = lo acompaña sin girar la muñeca, como al dar vueltas a una manivela
+- `labels` (lista de objeto)
+  - `id` (texto)
+  - `text`* (texto)
+  - `start` (número; mín. 0): s
+  - `end` (número; mín. 0): s; si falta, hasta el final
+  - `part` (texto): Pieza a la que señala y acompaña
+  - `prop` (texto): Objeto al que señala y acompaña
+  - `at` (3 × número): Punto señalado, mm del mundo al empezar la escena. Si falta, lo alto de la pieza u objeto. Sin nada de esto, el rótulo va al pie
+- `shots` (lista de objeto): Sustituye el plano que haya en ese mismo instante
+  - `t` (número; mín. 0): s
+  - `camera` (objeto): Cámara exacta; manda sobre lo demás
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `toward` (3 × número): Hacia dónde está la cámara vista desde el objeto. X derecha, -Y frente, Z arriba
+  - `focus` (lista de texto): Ids de piezas u objetos que encuadrar; vacío = todo el ensamble
+  - `zoom` (número; de 0.05 a 20): 1 = lo justo para que quepa; 2 = el doble de cerca
+
+`scenes_put({"scene": "sc_1a2b3c4d", "labels": [{"text": "Gira a la derecha", "part": "p_1a2b3c4d", "start": 1, "end": 3}]})`  
+`scenes_put({"scene": "sc_1a2b3c4d", "actions": [{"id": "act_1", "kind": "hand", "part": "p_1a2b3c4d", "gesture": "grip", "start": 1, "end": 3}]})`  
+
+### scenes_remove
+*Quitar de la escena* · modifica el proyecto; se deshace con project_undo
+
+Quita elementos de una escena. Al quitar un objeto se van también las acciones y los rótulos que lo usaban.
+
+- `scene`* (texto)
+- `ids` (lista de texto): Ids de objetos, acciones o rótulos
+- `shots` (lista de número): Instantes de los planos de cámara que quitar, s
+
+`scenes_remove({"scene": "sc_1a2b3c4d", "ids": ["label_1"]})`  
+
+### scenes_update
+*Cambiar escena* · modifica el proyecto; se deshace con project_undo
+
+Cambia los campos enviados de una escena; las listas se sustituyen enteras. Para tocar un solo elemento es más cómodo scenes_put. Sin campos, da por buena la escena con el diseño actual y quita el aviso de que el diseño cambió.
+
+- `scene`* (texto)
+- `title` (texto)
+- `description` (texto)
+- `duration` (número; de 0.5 a 60): s
+- `place` (objeto)
+  - `kind` (`none` / `table` / `wall` / `floor` / `hand`): table = sobre una mesa, a la altura de lo más bajo del ensamble; wall = pared justo detrás; floor = suelo; hand = lo sostiene una mano por `part`; none = nada
+  - `size` (3 × número): mm: [ancho X, fondo Y, grosor]. En una pared, [ancho, alto, grosor]. Si falta, según el ensamble
+  - `offset` (3 × número): mm: mueve el apoyo respecto a su sitio automático (centrado bajo el ensamble). Sirve para dejar algo al borde de la mesa
+  - `side` (`back` / `front` / `left` / `right`): En una pared, a qué lado queda
+  - `part` (texto): En hand, la pieza por la que se coge
+- `props` (lista de objeto): Sustituye todos los objetos
+  - `id` (texto): Para nombrarlo en las acciones; vacío = se pone solo
+  - `name` (texto)
+  - `shape` (`box` / `cylinder` / `sphere` / `bar` / `person`): box; cylinder (eje Z); sphere; bar = barra redonda a lo largo de X; person = maniquí de pie para dar escala
+  - `size` (3 × número): mm, su caja: [X, Y, Z]. En cylinder [diámetro, diámetro, alto]; en bar [largo, diámetro, diámetro]; en person manda el alto (1700)
+  - `position` (3 × número): mm del mundo: centro de su base
+  - `rotation` (3 × número): grados alrededor de X, Y y Z del mundo, en ese orden, girando sobre `position`
+  - `color` (texto): Si falta, gris de maqueta, para que destaque el objeto
+  - `start` (número; mín. 0): s: cuándo aparece
+  - `end` (número; mín. 0): s: cuándo desaparece; si falta, se queda
+- `actions` (lista de objeto): Sustituye todas las acciones
+  - `id` (texto)
+  - `kind`* (`joint` / `simulation` / `parts` / `prop` / `hand`): simulation = reproduce una simulación guardada de motion_simulate (lo único que cuenta como simulado). Todo lo demás es animación ilustrada: joint = mueve una junta según `keys`; parts = desplaza piezas según `keys`; prop = mueve un objeto, según `keys` o acompañando a `part`; hand = una mano llega, sujeta y se va
+  - `name` (texto): Qué está pasando, en pocas palabras
+  - `start` (número; mín. 0): s
+  - `end`* (número; mín. 0): s. Lo que se movió se queda donde acabó
+  - `ease` (`smooth` / `linear`): Entre puntos: arranca y frena con suavidad, o a ritmo constante
+  - `keys` (lista de objeto): Puntos en el tiempo, para joint, parts y prop
+    - `t`* (número; mín. 0): s de la escena
+    - `value` (número): En joint: posición absoluta de la junta, grados o mm; 0 = montado
+    - `offset` (3 × número): En parts y prop: desplazamiento en mm respecto a su sitio
+    - `turn` (número): En parts y prop: giro en grados alrededor de `axis`, sobre su centro
+  - `joint` (texto)
+  - `run` (texto): En simulation: id de motion_list_runs; si falta, la última
+  - `run_start` (número; mín. 0): s de la simulación por donde empieza
+  - `run_end` (número; mín. 0): s de la simulación donde acaba; si dura distinto que end - start, se ve más rápida o más lenta
+  - `parts` (lista de texto): En parts: piezas que se desplazan juntas
+  - `part` (texto): En hand: pieza que sujeta. En prop: pieza a la que acompaña, como si fuera pegado
+  - `prop` (texto): En prop: objeto que se mueve. En hand: objeto que sujeta, en lugar de una pieza
+  - `axis` (3 × número): Eje de `turn`
+  - `gesture` (`pinch` / `grip` / `press`): En hand: pinch = con dos dedos; grip = con toda la mano; press = empuja con el índice
+  - `approach` (3 × número): En hand: hacia dónde avanza al llegar, por ejemplo [0, 0, -1] desde arriba. Si falta, se elige
+  - `across` (3 × número): En hand: dirección del pulgar a los dedos; si falta, el lado más estrecho
+  - `turns` (sí/no): En hand: true = gira con lo que sujeta; false = lo acompaña sin girar la muñeca, como al dar vueltas a una manivela
+- `labels` (lista de objeto): Sustituye todos los rótulos
+  - `id` (texto)
+  - `text`* (texto)
+  - `start` (número; mín. 0): s
+  - `end` (número; mín. 0): s; si falta, hasta el final
+  - `part` (texto): Pieza a la que señala y acompaña
+  - `prop` (texto): Objeto al que señala y acompaña
+  - `at` (3 × número): Punto señalado, mm del mundo al empezar la escena. Si falta, lo alto de la pieza u objeto. Sin nada de esto, el rótulo va al pie
+- `shots` (lista de objeto): Sustituye todo el recorrido de cámara
+  - `t` (número; mín. 0): s
+  - `camera` (objeto): Cámara exacta; manda sobre lo demás
+    - `position` (3 × número)
+    - `target` (3 × número)
+    - `up` (3 × número)
+    - `fov` (número; de 1 a 120)
+    - `projection` (`perspective` / `orthographic`)
+  - `toward` (3 × número): Hacia dónde está la cámara vista desde el objeto. X derecha, -Y frente, Z arriba
+  - `focus` (lista de texto): Ids de piezas u objetos que encuadrar; vacío = todo el ensamble
+  - `zoom` (número; de 0.05 a 20): 1 = lo justo para que quepa; 2 = el doble de cerca
+- `assumptions` (lista de texto)
+
+`scenes_update({"scene": "sc_1a2b3c4d", "title": "Cómo se usa", "duration": 8})`  
+
+## Medir
+
+### measure_add
+*Guardar medida* · modifica el proyecto; se deshace con project_undo
+
+Mide y deja la cota dibujada en la escena y guardada en el proyecto. Se recalcula sola cuando las piezas se mueven; si la cara o la arista desaparece, la medida se conserva marcada como perdida (`status` = lost). Se puede deshacer.
+
+- `refs`* (lista de objeto): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+  - `part`* (texto)
+  - `face` (texto)
+  - `edge` (texto)
+  - `point` (3 × número): mm, local a la pieza
+  - `use` (`surface` / `axis` / `center`): Qué tomar de la entidad
+- `kind` (`auto` / `distance` / `angle` / `radius` / `area` / `length` / `position`; por defecto `"auto"`): auto = con dos, distance; con una, radius si es redonda, area si es otra cara, length si es otra arista. distance = la mínima, mm; angle = la abertura entre las dos, grados; radius = radio y diámetro
+- `name` (texto; por defecto `""`): Nombre corto; vacío = se pone solo
+
+`measure_add({"name": "Entre ejes", "refs": [{"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "use": "axis"}, {"part": "p_1a2b3c4d", "face": "f_5e4f3a2b", "use": "axis"}]})`  
+
+### measure_delete
+*Borrar medidas* · modifica el proyecto; se deshace con project_undo
+
+Borra medidas guardadas. Se puede deshacer.
+
+- `measures`* (lista de texto): Ids; vacío = todas
+
+`measure_delete({"measures": ["m_1a2b3c4d"]})`  
+
+### measure_entities
+*Listar caras y aristas* · consulta
+
+Caras y aristas de una pieza que se pueden medir, con su id, tipo, tamaño y dónde están ahora en el mundo (mm). De mayor a menor, o por cercanía si das `near`. Con estos ids se llama a measure_take, measure_add y a las notas.
+
+- `part`* (texto)
+- `what` (`faces` / `edges` / `both`; por defecto `"both"`)
+- `kinds` (lista de texto): Solo estos tipos: plane, cylinder, cone, sphere, torus, bspline; line, circle, ellipse, curve
+- `near` (3 × número): Ordena por cercanía a este punto del mundo, mm
+- `limit` (entero; de 1 a 400; por defecto `60`)
+
+`measure_entities({"part": "p_1a2b3c4d", "kinds": ["cylinder", "circle"]})`  
+
+### measure_list
+*Ver medidas* · consulta
+
+Medidas guardadas, calculadas con las piezas donde están ahora. `status` = lost si ya no existe algo de lo que medían: `why` dice qué y `last` es el último valor que tuvo.
+
+
+### measure_take
+*Medir* · consulta
+
+Mide sin guardar nada, con las piezas donde están ahora. Devuelve `value` y `unit` (mm, mm2 o deg), los puntos del mundo entre los que se mide y `exact`: true si sale de la geometría exacta, false si es sobre una malla (STL, 3MF). La distancia es la mínima en línea recta entre las dos entidades; si son paralelas añade `parallel_mm`, la separación perpendicular. Los ids de caras y aristas salen de measure_entities. Para dejar la cota a la vista usa measure_add.
+
+- `refs`* (lista de objeto): Una o dos entidades. Cada una es una pieza y UNA cosa suya: `face`, `edge` o `point` (mm, local a la pieza). `use` elige qué tomar: surface = la superficie o la arista en sí; axis = su eje (cilindros, círculos, rectas); center = su centro. Para la distancia entre dos agujeros usa axis en ambos
+  - `part`* (texto)
+  - `face` (texto)
+  - `edge` (texto)
+  - `point` (3 × número): mm, local a la pieza
+  - `use` (`surface` / `axis` / `center`): Qué tomar de la entidad
+- `kind` (`auto` / `distance` / `angle` / `radius` / `area` / `length` / `position`; por defecto `"auto"`): auto = con dos, distance; con una, radius si es redonda, area si es otra cara, length si es otra arista. distance = la mínima, mm; angle = la abertura entre las dos, grados; radius = radio y diámetro
+
+`measure_take({"refs": [{"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "use": "axis"}, {"part": "p_1a2b3c4d", "face": "f_5e4f3a2b", "use": "axis"}]})`  
+`measure_take({"refs": [{"part": "p_1a2b3c4d", "edge": "e_0f1e2d3c"}]})`  
+
+### measure_update
+*Editar medida* · modifica el proyecto; se deshace con project_undo
+
+Cambia el nombre de una medida o si su cota se ve en la escena. No cambia lo que mide.
+
+- `measure`* (texto)
+- `name` (texto)
+- `visible` (sí/no): Dibujar la cota en la escena
+
+`measure_update({"measure": "m_1a2b3c4d", "visible": false})`  
+
+## Resistencia
+
+### fea_create_study
+*Crear estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Empieza un estudio de resistencia de una pieza. Después sujétala con fea_set_fixture, cárgala con fea_set_load y calcula con fea_solve. Necesita una pieza con superficies exactas (STEP) y un solo sólido, y un material con módulo de Young.
+
+- `part`* (texto): Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas
+- `name` (texto)
+- `material` (texto): Probar otro material sin cambiar la pieza; vacío = el suyo
+- `model` (`linear` / `plastic` / `hyperelastic`): linear = elástico, rápido; plastic = con deformación permanente a partir del límite elástico; hyperelastic = caucho y TPU. Vacío = linear, o hyperelastic en caucho y TPU
+- `gravity` (sí/no; por defecto `false`): Contar el peso propio, hacia abajo en el mundo
+
+`fea_create_study({"part": "p_1a2b3c4d"})`  
+
+### fea_delete_result
+*Borrar resultado de resistencia* · acción sobre archivos o el historial
+
+Quita del proyecto un resultado guardado. Se puede volver a calcular.
+
+- `result`* (texto)
+
+
+### fea_delete_study
+*Borrar estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Borra un estudio con sus fijaciones y cargas. Se puede deshacer; sus resultados guardados no se tocan.
+
+- `study`* (texto)
+
+
+### fea_duplicate_study
+*Duplicar estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra carga.
+
+- `study` (texto): Vacío = el estudio activo
+
+
+### fea_get_result
+*Leer resultado de resistencia* · consulta
+
+Resumen completo de un cálculo: el mismo que devolvió fea_solve, y si está desfasado respecto al diseño actual.
+
+- `result` (texto): Id del resultado; vacío = el último
+
+
+### fea_install_tools
+*Descargar Gmsh y CalculiX* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga Gmsh 4.15.0 y CalculiX 2.24 (hasta 65 MB) de conda-forge y los guarda en la carpeta de Agent3D.
+
+Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las deja en la carpeta de Agent3D. No instala nada en el sistema. Son programas libres con licencia GPL que Agent3D ejecuta aparte.
+
+
+
+### fea_list_results
+*Listar resultados de resistencia* · consulta
+
+Resultados guardados en el proyecto, el más reciente primero. `stale` indica que el diseño cambió después de calcular, y por qué.
+
+
+### fea_list_studies
+*Listar estudios de resistencia* · consulta
+
+Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados.
+
+
+### fea_probe
+*Consultar un punto del resultado* · consulta
+
+Valores del resultado en puntos o caras de la superficie: tensión de von Mises (MPa), desplazamiento (mm) y los demás campos.
+
+- `result` (texto): Id del resultado; vacío = el último
+- `points` (lista de 3 × número): mm, en el mundo con la pieza donde está ahora. Se usa el punto de la superficie más cercano
+- `faces` (lista de texto): Ids de cara: mínimo, media y máximo de cada una
+
+`fea_probe({"faces": ["f_9c8b7a6d"]})`  
+`fea_probe({"points": [[10, 0, 25]]})`  
+
+### fea_remove_condition
+*Quitar fijación o carga* · modifica el proyecto; se deshace con project_undo
+
+Quita fijaciones o cargas de un estudio.
+
+- `study` (texto): Vacío = el estudio activo
+- `ids`* (lista de texto): Fijaciones y cargas que se quitan
+
+
+### fea_set_fixture
+*Sujetar la pieza* · modifica el proyecto; se deshace con project_undo
+
+Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando. Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde.
+
+- `study` (texto): Vacío = el estudio activo
+- `fixture` (texto): Id de una fijación que se quiere cambiar; vacío = añadir otra
+- `faces` (lista de texto): Ids de cara de la pieza del estudio. Obligatorio al añadir
+- `kind` (`fixed` / `slide`): fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala (en un agujero, gira y desliza como sobre un eje)
+- `name` (texto)
+
+`fea_set_fixture({"faces": ["f_9c8b7a6d"]})`  
+`fea_set_fixture({"faces": ["f_9c8b7a6d"], "kind": "slide"})`  
+
+### fea_set_load
+*Cargar la pieza* · modifica el proyecto; se deshace con project_undo
+
+Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área: en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo.
+
+- `study` (texto): Vacío = el estudio activo
+- `load` (texto): Id de una carga que se quiere cambiar; vacío = añadir otra
+- `faces` (lista de texto): Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir
+- `kind` (`force` / `pressure` / `moment`): force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total
+- `value` (número): Magnitud en N, MPa o N·m. 1 kg colgado son 9,81 N
+- `direction` (`x` / `-x` / `y` / `-y` / `z` / `-z` / `push` / `pull` o 3 × número): Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. En un par es el eje de giro, regla de la mano derecha. La presión no la usa
+- `name` (texto)
+
+`fea_set_load({"kind": "force", "faces": ["f_9c8b7a6d"], "value": 50, "direction": "-z"})`  
+`fea_set_load({"kind": "pressure", "faces": ["f_1a2b3c4d"], "value": 0.4})`  
+`fea_set_load({"load": "ld_1a2b3c4d", "value": 80})`  
+
+### fea_show
+*Enseñar resultado de resistencia* · cambia la vista; no entra en el historial
+
+Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla.
+
+- `result` (texto): Id del resultado; vacío = el que se está viendo o el último
+- `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
+- `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
+- `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
+- `animate` (sí/no): Balancear entre sin carga y con carga
+- `visible` (sí/no): false vuelve a enseñar la pieza normal, para elegir caras
+
+`fea_show({"field": "von_mises"})`  
+`fea_show({"field": "displacement", "animate": true})`  
+`fea_show({"visible": false})`  
+
+### fea_solve
+*Calcular resistencia* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula tensiones y deformaciones del estudio con Gmsh y CalculiX, que deben estar instalados (mira fea_tools). Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
+
+- `study` (texto): Vacío = el estudio activo
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB
+- `converge` (sí/no; por defecto `false`): Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos: puede tardar varios minutos
+- `title` (texto)
+
+`fea_solve({})`  
+`fea_solve({"quality": "draft"})`  
+`fea_solve({"quality": "normal", "converge": true})`  
+
+### fea_tools
+*Estado de Gmsh y CalculiX* · consulta
+
+Dice si están los programas que calculan la resistencia, de dónde salen y su versión; y, si faltan, qué se descargaría.
+
+
+### fea_update_study
+*Editar estudio de resistencia* · modifica el proyecto; se deshace con project_undo
+
+Cambia nombre, material de prueba, modelo o peso propio. Los resultados anteriores quedan marcados como desfasados, no se borran.
+
+- `study` (texto): Vacío = el estudio activo
+- `name` (texto)
+- `material` (texto): Id de material; «part» vuelve al de la pieza
+- `model` (`linear` / `plastic` / `hyperelastic`)
+- `gravity` (sí/no): Contar el peso propio, hacia abajo en el mundo tal como está ahora la pieza
+
+`fea_update_study({"model": "plastic"})`  
+`fea_update_study({"material": "petg"})`  
+
+## Verificación geométrica
+
+### verify_accept
+*Dar por bueno un hallazgo* · modifica el proyecto; se deshace con project_undo
+
+Marca un hallazgo como intencionado para que deje de contar. Se recuerda en las siguientes verificaciones y se puede deshacer. La IA solo debe hacerlo si el usuario ha dicho que es a propósito.
+
+- `finding`* (texto): Id del hallazgo
+- `accepted` (sí/no; por defecto `true`): false lo vuelve a poner pendiente
+- `reason` (texto; por defecto `""`): Por qué es correcto, por ejemplo «rodamiento a presión»
+
+`verify_accept({"finding": "v_1a2b3c4d5e", "reason": "Rodamiento a presión"})`  
+
+### verify_get_report
+*Leer la verificación* · consulta
+
+Último informe de verify_run, guardado con el proyecto. `stale` = las piezas cambiaron o se movieron después; `open` = hallazgos sin dar por buenos. `report` es null si nunca se ha verificado.
+
+
+### verify_run
+*Verificar la geometría* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles. Cada elemento de `findings`, del más grave al más leve, trae `kind`: interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`; thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `accuracy` es el error posible en mm y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify_accept. Que no haya hallazgos no significa que el diseño sea correcto: di siempre con qué límites se miró. Para choques al moverse usa motion_simulate.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+- `min_clearance` (número; de 0 a 20; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa
+- `min_wall` (número; de 0 a 50): mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás
+- `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Meterse menos que esto se toma como contacto, no como interferencia
+- `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
+
+`verify_run({})`  
+`verify_run({"min_clearance": 0.3, "min_wall": 1.2})`  
+`verify_run({"parts": ["p_1a2b3c4d"]})`  
+
 ## Revisión de riesgos
 
 ### safety_get_report
 *Leer la revisión de riesgos* · consulta
 
-Última revisión de safety.review, guardada con el proyecto, y el contexto de uso declarado. `stale` = el diseño o el contexto cambiaron después. `report` es null si nunca se ha revisado.
+Última revisión de safety_review, guardada con el proyecto, y el contexto de uso declarado. `stale` = el diseño o el contexto cambiaron después. `report` es null si nunca se ha revisado.
 
 
 ### safety_note
@@ -791,7 +1785,7 @@ Anota qué se hizo con un riesgo y lo pasa a atendidos. Atendido no es seguro: e
 ### safety_review
 *Revisar riesgos* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Busca riesgos para las personas en el diseño: piezas que un niño puede tragar, dedos atrapados al mover una junta, vuelcos, filos, piezas impresas que cargan, calor, alimentos, falta de cálculos. Cada uno trae `why`, en qué se basa (`basis`), qué falta por saber (`unknown`), qué prueba física haría falta (`test`) y qué hacer (`action`). `questions` es lo que conviene preguntar al usuario y guardar con safety.set_context; `not_checked`, lo que no se pudo mirar. Nunca digas que el diseño es seguro, tampoco si la lista sale vacía: di qué se miró y qué falta.
+Busca riesgos para las personas en el diseño: piezas que un niño puede tragar, dedos atrapados al mover una junta, vuelcos, filos, piezas impresas que cargan, calor, alimentos, falta de cálculos. Cada uno trae `why`, en qué se basa (`basis`), qué falta por saber (`unknown`), qué prueba física haría falta (`test`) y qué hacer (`action`). `questions` es lo que conviene preguntar al usuario y guardar con safety_set_context; `not_checked`, lo que no se pudo mirar. Nunca digas que el diseño es seguro, tampoco si la lista sale vacía: di qué se miró y qué falta.
 
 
 ### safety_set_context
@@ -812,6 +1806,89 @@ Guarda cómo se usará el objeto: es lo que decide qué riesgos importan. Solo c
 
 `safety_set_context({"use": "Soporte de pared para una bici", "carries_load": true, "load_n": 150, "children": false})`  
 
+## Ajustes y probetas
+
+### fits_check
+*Comparar ajustes con las piezas* · consulta; cálculo largo (trabajo)
+
+Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa impresora. Cada elemento de `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = quedará más justo de lo recomendado, matches, loose = más suelto) y `change`: a qué medida llevar el agujero o el eje en el CAD. `not_printed` son las piezas de la pareja que no se imprimen. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven.
+
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_profiles. Vacío = sin especificar
+- `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
+- `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
+- `parts` (lista de texto): Dos piezas que encajan. Vacío = todas las parejas unidas por una junta que gira o desliza
+- `kind` (`press` / `snap` / `turn` / `slide`): Ajuste que se quiere. Vacío = según la junta que las une, o giro
+
+`fits_check({"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"})`  
+`fits_check({})`  
+
+### fits_create_coupon
+*Crear probeta de ajuste* · modifica el proyecto; se deshace con project_undo
+
+Añade al proyecto dos piezas para imprimir: una placa con huecos de holgura creciente y lo que se prueba en ellos. El hueco 1 lleva un punto y está junto a la esquina cortada; el 2 lleva dos puntos, y así sucesivamente. Lamínalas con print_slice pasando `parts`, con los mismos ajustes que usarás en las piezas reales. Pregunta al usuario qué hueco funcionó y anótalo con fits_record. Los huecos van en vertical: si en tus piezas el agujero se imprime tumbado, el resultado no vale tal cual.
+
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_profiles. Vacío = sin especificar
+- `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
+- `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
+- `kind`* (`press` / `snap` / `turn` / `slide`): press, snap, turn o slide
+- `size` (número; de 5 a 25; por defecto `8`): Medida del eje, la barra o la lengüeta, mm. Mejor la de tus piezas: el ajuste cambia algo con el tamaño
+- `count` (entero; de 3 a 8; por defecto `7`): Cuántos huecos
+- `step` (número; de 0.02 a 0.2; por defecto `0.05`): Diferencia de holgura entre un hueco y el siguiente, mm por lado
+- `start` (número; de -0.3 a 1): Holgura del primer hueco, mm por lado. Vacío = centrada en la recomendada
+
+`fits_create_coupon({"kind": "turn", "size": 8, "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"})`  
+
+### fits_forget
+*Olvidar una medida* · acción sobre archivos o el historial
+
+Borra una medida anotada, de este equipo y del proyecto; vuelve a mandar la sugerencia.
+
+- `measure`* (texto)
+
+
+### fits_list
+*Listar probetas y medidas* · consulta
+
+Probetas del proyecto, con la holgura de cada hueco y cuál funcionó, y todas las medidas anotadas en este equipo.
+
+
+### fits_recommend
+*Holgura recomendada* · consulta
+
+Qué holgura dejar entre dos piezas impresas, en mm POR LADO (en un agujero, el diámetro crece el doble; negativo = el eje es mayor). `basis` dice de dónde sale: measured = medida con una probeta en esa impresora, material y altura de capa; measured_other_layer = medida a otra altura de capa; suggested = valor general publicado, con su fuente. Di siempre cuál es: una sugerencia no está comprobada en su impresora.
+
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_profiles. Vacío = sin especificar
+- `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
+- `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
+- `kind` (`press` / `snap` / `turn` / `slide`): press = a presión, no se suelta; snap = clic; turn = gira; slide = desliza. Vacío = los cuatro
+
+`fits_recommend({"kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg", "layer_height": 0.2})`  
+
+### fits_record
+*Anotar qué ajuste funcionó* · acción sobre archivos o el historial
+
+Guarda la holgura que funcionó de verdad para una impresora, un material y una altura de capa. Desde entonces manda sobre las sugerencias, en este proyecto y en los demás de este equipo. Anota solo lo que el usuario haya probado con la pieza en la mano, nunca una suposición.
+
+- `coupon` (texto): Probeta impresa; con ella basta `hole`
+- `hole` (entero; de 1 a 8): Número del hueco que funcionó: sus puntos
+- `kind` (`press` / `snap` / `turn` / `slide`): Sin probeta: tipo de ajuste
+- `clearance` (número; de -0.5 a 2): Sin probeta: holgura que funcionó, mm por lado
+- `printer` (texto): Vacío = la de la probeta
+- `material` (texto): Vacío = el de la probeta
+- `layer_height` (número; de 0.04 a 0.8): mm. Vacío = la de la probeta
+- `note` (texto; por defecto `""`)
+
+`fits_record({"coupon": "cp_1a2b3c4d", "hole": 4})`  
+`fits_record({"kind": "press", "clearance": 0.08, "printer": "Ender 3", "material": "pla", "layer_height": 0.2})`  
+
+### fits_remove_coupon
+*Quitar probeta* · modifica el proyecto; se deshace con project_undo
+
+Quita del proyecto las piezas de una probeta. Lo que se anotó con ella se conserva. Se puede deshacer.
+
+- `coupon`* (texto)
+
+
 ## Impresión 3D
 
 ### print_check
@@ -819,7 +1896,7 @@ Guarda cómo se usará el objeto: es lo que decide qué riesgos importan. Solo c
 
 Busca problemas antes de laminar, sin necesidad de OrcaSlicer: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y riesgo de que se despeguen las esquinas (warping). Cada aviso trae las caras afectadas y cómo arreglarlo.
 
-- `parts` (lista de texto): Vacío = todas las visibles
+- `parts` (lista de texto): Vacío = las elegidas en print_include
 - `material` (texto): Uno de pla, petg, abs, nylon, tpu. Vacío = el de cada pieza, o PLA
 - `nozzle` (número; de 0.1 a 1.2; por defecto `0.4`): Boquilla en mm
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa en mm
@@ -828,6 +1905,17 @@ Busca problemas antes de laminar, sin necesidad de OrcaSlicer: voladizos, parede
 
 `print_check({})`  
 `print_check({"parts": ["p_1a2b3c4d"], "material": "abs"})`  
+
+### print_include
+*Elegir qué se imprime* · modifica el proyecto; se deshace con project_undo
+
+Elige qué piezas van a la cama. Se guarda con el proyecto y es lo mismo que ve la persona en «Piezas en la cama». No oculta ni cambia nada más: para decir cómo se consigue una pieza usa guide_assign.
+
+- `parts` (lista de texto): Vacío = todas las visibles
+- `how` (`add` / `remove` / `only` / `default`; por defecto `"add"`): add las incluye, remove las aparta, only imprime solo estas, default olvida lo elegido y vuelve a la regla de partida
+
+`print_include({"parts": ["p_1a2b3c4d"], "how": "only"})`  
+`print_include({"how": "remove"})`  
 
 ### print_install_slicer
 *Descargar OrcaSlicer* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga OrcaSlicer 2.5.4 (192 MB) desde su GitHub oficial.
@@ -841,7 +1929,7 @@ Descarga la versión portátil fijada, comprueba su sha256 y la guarda en la car
 
 Coloca las piezas en filas sobre la cama, centrada en el origen. Es una vista previa: al laminar, OrcaSlicer reparte a su manera.
 
-- `parts` (lista de texto): Vacío = todas las visibles
+- `parts` (lista de texto): Vacío = las elegidas en print_include
 - `bed` (3 × número; por defecto `[256, 256, 256]`): Volumen de impresión en mm
 
 
@@ -857,6 +1945,12 @@ Elige cómo se apoya cada pieza en la cama. Sin `face` ni `quat` busca la mejor:
 
 `print_orient({"parts": ["p_1a2b3c4d"]})`  
 `print_orient({"parts": ["p_1a2b3c4d"], "face": "f_9c8b7a6d"})`  
+
+### print_parts
+*Qué se imprime* · consulta
+
+Piezas visibles y cuáles se van a imprimir: son las que usan print_layout, print_check y print_slice cuando no les dices `parts`. De entrada van todas menos las compradas (supply = buy). `chosen` = true si alguien lo decidió a mano. Se cambia con print_include.
+
 
 ### print_profiles
 *Perfiles de impresión* · consulta
@@ -874,10 +1968,10 @@ Lista impresoras o, para una impresora, sus calidades (process) y filamentos com
 
 Lamina con OrcaSlicer. Devuelve tiempo, gramos y el archivo listo para la impresora, con el detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. No envía nada a la impresora.
 
-- `printer`* (texto): Nombre exacto de print.profiles
+- `printer`* (texto): Nombre exacto de print_profiles
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
 - `filament` (texto): Filamento; vacío = el predeterminado de la impresora
-- `parts` (lista de texto): Vacío = todas las visibles
+- `parts` (lista de texto): Vacío = las elegidas en print_include
 - `supports` (sí/no): Vacío = lo que diga el perfil
 - `infill` (entero; de 0 a 100): Relleno en %
 - `layer_height` (número; de 0.04 a 0.8): mm
@@ -897,7 +1991,7 @@ Dice si OrcaSlicer está disponible y, si no, qué se descargaría.
 ### versions_compare
 *Comparar versiones* · consulta
 
-Diferencias de `base` a `against`: piezas añadidas, quitadas y cambiadas (forma, posición, material…), juntas, pasos y masa total. Las piezas se emparejan por id. Si se reimportó un STEP como proyecto nuevo, los ids cambian y todo saldrá como añadido y quitado. `mass_kg` es [base, against] y no cuenta las piezas sin material (`parts_without_mass`). Para verlo en 3D usa versions.show.
+Diferencias de `base` a `against`: piezas añadidas, quitadas y cambiadas (forma, posición, material…), juntas, pasos y masa total. Las piezas se emparejan por id. Si se reimportó un STEP como proyecto nuevo, los ids cambian y todo saldrá como añadido y quitado. `mass_kg` es [base, against] y no cuenta las piezas sin material (`parts_without_mass`). Para verlo en 3D usa versions_show.
 
 - `base`* (texto): Versión de partida
 - `against` (texto; por defecto `"actual"`): Versión con la que se compara; «actual» = el proyecto como está ahora
@@ -932,7 +2026,7 @@ Versiones guardadas, la más reciente primero. `auto` = creada sola al guardar e
 ### versions_restore
 *Restaurar versión* · modifica el proyecto; se deshace con project_undo
 
-Devuelve el proyecto al contenido de una versión. Es un cambio más: project.undo lo revierte y el resto de versiones se conservan.
+Devuelve el proyecto al contenido de una versión. Es un cambio más: project_undo lo revierte y el resto de versiones se conservan.
 
 - `version`* (texto): Id de versión, por ejemplo v_1a2b3c4d
 
@@ -941,7 +2035,7 @@ Devuelve el proyecto al contenido de una versión. Es un cambio más: project.un
 ### versions_save
 *Guardar versión* · acción sobre archivos o el historial
 
-Guarda una copia con nombre del proyecto entero. No se pierde al deshacer ni al cerrar, siempre que después se guarde el proyecto con project.save. Úsala antes de un cambio importante y al alcanzar un resultado que merezca la pena. Para una prueba rápida basta project.checkpoint.
+Guarda una copia con nombre del proyecto entero. No se pierde al deshacer ni al cerrar, siempre que después se guarde el proyecto con project_save. Úsala antes de un cambio importante y al alcanzar un resultado que merezca la pena. Para una prueba rápida basta project_checkpoint.
 
 - `name`* (texto): Qué tiene de particular, por ejemplo «Base de 14 mm»
 - `note` (texto; por defecto `""`): Por qué se guarda o qué se probó
@@ -951,7 +2045,7 @@ Guarda una copia con nombre del proyecto entero. No se pierde al deshacer ni al 
 ### versions_show
 *Comparar en 3D* · cambia la vista; no entra en el historial
 
-Superpone una versión al proyecto actual en el visor. Las piezas iguales se atenúan; lo quitado, lo añadido y lo cambiado se distingue por color. Rojo: solo estaba en la versión. Verde: es nuevo. Ámbar: dónde o cómo era lo que cambió. Cambia al banco Ensamblar. Mira el resultado con agent.look y ciérralo con version = null al terminar.
+Superpone una versión al proyecto actual en el visor. Las piezas iguales se atenúan; lo quitado, lo añadido y lo cambiado se distingue por color. Rojo: solo estaba en la versión. Verde: es nuevo. Ámbar: dónde o cómo era lo que cambió. Cambia al banco Ensamblar. Mira el resultado con agent_look y ciérralo con version = null al terminar.
 
 - `version`* (texto): Versión que se superpone a la actual; null cierra la comparación
 - `blend` (número; de 0 a 1; por defecto `0.5`): 0 = solo la versión, 1 = solo lo actual, 0.5 = ambas
@@ -964,13 +2058,32 @@ Superpone una versión al proyecto actual en el visor. Las piezas iguales se ate
 ### panels_create
 *Crear panel* · modifica el proyecto; se deshace con project_undo
 
-Crea un panel a medida para el usuario: deslizadores, números, interruptores, listas y botones que ejecutan un comando existente, y cifras que salen de una consulta. Úsalo cuando vaya a repetir el mismo ajuste muchas veces. Los controles solo admiten comandos edit o session que no pidan permiso; las cifras, comandos query. En `source` pon de dónde sale el valor actual de cada control. Se comprueba entero al crearlo y `readings` te devuelve las cifras ya leídas: si alguna trae `error`, corrígela con panels.update. No admite código, HTML ni direcciones. Se guarda con el proyecto y se puede deshacer.
+Crea un panel a medida para el usuario: deslizadores, números, interruptores, listas y botones que ejecutan un comando existente, y cifras que salen de una consulta. Úsalo cuando vaya a repetir el mismo ajuste muchas veces. Los controles solo admiten comandos edit o session que no pidan permiso; las cifras, comandos query. En `source` pon de dónde sale el valor actual de cada control. Se comprueba entero al crearlo y `readings` te devuelve las cifras ya leídas: si alguna trae `error`, corrígela con panels_update. No admite código, HTML ni direcciones. Se guarda con el proyecto y se puede deshacer.
 
 - `title`* (texto)
 - `note` (texto; por defecto `""`): Para qué sirve, en una frase
-- `items`* (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source})
+- `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
+- `items`* (lista de objeto)
+  - `kind`* (`slider` / `number` / `switch` / `choice` / `button` / `reading` / `text`)
+  - `label` (texto)
+  - `text` (texto): Solo en kind = text
+  - `unit` (texto)
+  - `digits` (entero; de 0 a 6)
+  - `command` (texto): Controles: comando que se ejecuta. Solo edit o session que no pidan permiso, no trabajos
+  - `params` (objeto): Controles: parámetros fijos del comando
+  - `slot` (texto): Controles con valor: camino dentro de `params` donde se pone el valor, por ejemplo «value» o «translate.2»
+  - `min` (número)
+  - `max` (número)
+  - `step` (número; mín. 0)
+  - `options` (lista de objeto)
+    - `label`* (texto)
+    - `value`* (número o sí/no o texto)
+  - `source` (objeto): reading: la cifra. En un control, su valor actual, para que el mando no mienta
+    - `command`* (texto): Comando de consulta, por ejemplo «joints.list»
+    - `params` (objeto)
+    - `path`* (texto): Camino hasta el valor dentro del resultado. Claves separadas por puntos; en una lista, un número o clave=valor para buscar: «joints.id=j_1a2b3c4d.value»
 
-`panels_create({"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "items": [{"kind": "slider", "label": "Apertura", "unit": "mm", "min": -30, "max": 30, "step": 0.5, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value", "source": {"command": "joints.list", "path": "joints.id=j_jaw.value"}}, {"kind": "button", "label": "Volver al montaje", "command": "joints.reset"}]})`  
+`panels_create({"title": "Mordaza", "note": "Abre y cierra para ver cuánto cabe.", "benches": ["assemble", "motion"], "items": [{"kind": "slider", "label": "Apertura", "unit": "mm", "min": -30, "max": 30, "step": 0.5, "command": "joints.set_value", "params": {"joint": "j_jaw"}, "slot": "value", "source": {"command": "joints.list", "path": "joints.id=j_jaw.value"}}, {"kind": "button", "label": "Volver al montaje", "command": "joints.reset"}]})`  
 
 ### panels_delete
 *Quitar panel* · modifica el proyecto; se deshace con project_undo
@@ -983,7 +2096,7 @@ Quita un panel. Lo que se cambió con él se queda como está. Se puede deshacer
 ### panels_list
 *Listar paneles* · consulta
 
-Paneles del proyecto con sus elementos. El número de elemento que piden panels.set y panels.read es su posición, desde 0.
+Paneles del proyecto con sus elementos. El número de elemento que piden panels_set y panels_read es su posición, desde 0.
 
 
 ### panels_read
@@ -1009,12 +2122,31 @@ Mueve un control de un panel o pulsa un botón: ejecuta su comando con ese valor
 ### panels_update
 *Editar panel* · modifica el proyecto; se deshace con project_undo
 
-Cambia el título, la nota o los elementos de un panel. Solo toca lo que envíes.
+Cambia el título, la nota, dónde se ve o los elementos de un panel. Solo toca lo que envíes.
 
 - `panel`* (texto): Id del panel, por ejemplo panel_1a2b3c4d
 - `title` (texto)
 - `note` (texto)
-- `items` (lista de objeto {kind, label, text, unit, digits, command, params, slot, min, max, step, options, source}): Sustituye todos los elementos
+- `benches` (lista de `assemble` / `motion` / `steps` / `strength` / `review` / `print`): Bancos donde se ve: assemble, motion, steps, strength, review, print. Vacío = en todos. Pon solo donde sirva: arriba del todo estorba
+- `items` (lista de objeto): Sustituye todos los elementos
+  - `kind`* (`slider` / `number` / `switch` / `choice` / `button` / `reading` / `text`)
+  - `label` (texto)
+  - `text` (texto): Solo en kind = text
+  - `unit` (texto)
+  - `digits` (entero; de 0 a 6)
+  - `command` (texto): Controles: comando que se ejecuta. Solo edit o session que no pidan permiso, no trabajos
+  - `params` (objeto): Controles: parámetros fijos del comando
+  - `slot` (texto): Controles con valor: camino dentro de `params` donde se pone el valor, por ejemplo «value» o «translate.2»
+  - `min` (número)
+  - `max` (número)
+  - `step` (número; mín. 0)
+  - `options` (lista de objeto)
+    - `label`* (texto)
+    - `value`* (número o sí/no o texto)
+  - `source` (objeto): reading: la cifra. En un control, su valor actual, para que el mando no mienta
+    - `command`* (texto): Comando de consulta, por ejemplo «joints.list»
+    - `params` (objeto)
+    - `path`* (texto): Camino hasta el valor dentro del resultado. Claves separadas por puntos; en una lista, un número o clave=valor para buscar: «joints.id=j_1a2b3c4d.value»
 
 `panels_update({"panel": "panel_1a2b3c4d", "title": "Apertura de la mordaza"})`  
 
@@ -1045,7 +2177,7 @@ Trabajos recientes y su estado, sin resultados.
 ### jobs_wait
 *Esperar trabajo* · consulta
 
-Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso.
+Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo mismo que habría devuelto la herramienta que lo lanzó, o su error. Si sigue en curso, `result` es null y `job` trae el progreso: repite.
 
 - `job`* (texto): Id del trabajo, por ejemplo job_1a2b3c4d5e
 - `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera

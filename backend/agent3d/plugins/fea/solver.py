@@ -1,0 +1,216 @@
+"""CalculiX como proceso externo: escribe el .inp, lo ejecuta y lee el .frd. Unidades: mm, N, MPa."""
+
+from __future__ import annotations
+
+import math
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from ...core.errors import A3DError
+from ...core.jobs import JobContext
+
+MODELS = ("linear", "plastic", "hyperelastic")
+
+
+@dataclass
+class Problem:
+    nodes: np.ndarray  # (n, 3) mm
+    tets: np.ndarray  # (m, 10) desde 0, orden de CalculiX
+    young: float  # MPa
+    poisson: float
+    model: str = "linear"
+    curve: list[tuple[float, float]] = field(default_factory=list)  # (tensión real MPa, deformación plástica)
+    constraints: dict[int, np.ndarray] = field(default_factory=dict)  # nodo → filas unitarias bloqueadas
+    forces: np.ndarray | None = None  # (n, 3) N
+    large: bool = False  # Grandes desplazamientos
+    unload: bool = False  # Segundo paso sin cargas: lo que queda deformado
+
+
+@dataclass
+class Frame:
+    step: int
+    time: float
+    displacement: np.ndarray  # (n, 3)
+    stress: np.ndarray | None = None  # (n, 6) xx yy zz xy yz zx
+    strain: np.ndarray | None = None
+    force: np.ndarray | None = None  # (n, 3) fuerza interna en los nodos
+    plastic: np.ndarray | None = None  # (n,)
+    error: np.ndarray | None = None  # (n,) %
+
+
+@dataclass
+class Solution:
+    frames: list[Frame]  # Solo el último de cada paso lleva tensiones
+    history: list[tuple[float, float]]  # (fracción de carga, desplazamiento máximo)
+    converged: bool
+    reached: float  # Fracción de la carga que se llegó a equilibrar
+    log: str
+
+
+def _g(v: float) -> str:
+    return f"{v:.9g}" if "." in f"{v:.9g}" or "e" in f"{v:.9g}" else f"{v:.9g}."
+
+
+def reduce_rows(rows: np.ndarray) -> np.ndarray:
+    """Base ortonormal de las direcciones bloqueadas de un nodo; las casi repetidas cuentan una vez."""
+    _, s, vt = np.linalg.svd(np.atleast_2d(rows), full_matrices=False)
+    return vt[s > 0.05 * max(s[0], 1e-12)]
+
+
+def _boundary_text(constraints: dict[int, np.ndarray]) -> tuple[str, str]:
+    """(ecuaciones, apoyos). Un nodo con una dirección oblicua se bloquea con una ecuación; las demás, por ejes."""
+    equations, fixed = [], []
+    for node, raw in constraints.items():
+        rows = reduce_rows(raw)
+        if len(rows) == 3:
+            fixed.append(f"{node + 1},1,3")
+            continue
+        # Forma escalonada: cada ecuación elimina un grado de libertad distinto.
+        m, pivots = rows.copy(), []
+        for i in range(len(m)):
+            free = [c for c in range(3) if c not in pivots]
+            c = free[int(np.argmax(np.abs(m[i, free])))]
+            m[i] /= m[i, c]
+            for k in range(len(m)):
+                if k != i:
+                    m[k] -= m[k, c] * m[i]
+            pivots.append(c)
+        for row, pivot in zip(m, pivots, strict=True):
+            terms = [(pivot, 1.0)] + [(c, row[c]) for c in range(3) if c != pivot and abs(row[c]) > 1e-9]
+            if len(terms) == 1:
+                fixed.append(f"{node + 1},{pivot + 1},{pivot + 1}")
+            else:
+                equations.append(f"*EQUATION\n{len(terms)}\n" + ",".join(f"{node + 1},{c + 1},{_g(float(v))}" for c, v in terms))
+    return "\n".join(equations), "\n".join(fixed)
+
+
+def write_inp(p: Problem, path: Path) -> None:
+    n = len(p.nodes)
+    out = ["*NODE, NSET=TODOS", "\n".join(f"{i},{x:.9g},{y:.9g},{z:.9g}" for i, (x, y, z) in enumerate(p.nodes.tolist(), 1)),
+           "*ELEMENT, TYPE=C3D10, ELSET=PIEZA",
+           "\n".join(f"{i}," + ",".join(map(str, row)) for i, row in enumerate((p.tets + 1).tolist(), 1)), "*MATERIAL, NAME=MAT"]
+    if p.model == "hyperelastic":
+        c10, d1 = p.young / (4 * (1 + p.poisson)), 6 * (1 - 2 * p.poisson) / p.young
+        out += ["*HYPERELASTIC, NEO HOOKE", f"{_g(c10)},{_g(d1)}"]
+    else:
+        out += ["*ELASTIC", f"{_g(p.young)},{_g(p.poisson)}"]
+    if p.model == "plastic":
+        out += ["*PLASTIC", *(f"{_g(s)},{_g(e)}" for s, e in p.curve)]
+    out.append("*SOLID SECTION, ELSET=PIEZA, MATERIAL=MAT")
+    equations, fixed = _boundary_text(p.constraints)
+    if equations:
+        out.append(equations)
+    if fixed:
+        out += ["*BOUNDARY", fixed]
+    smooth = p.model == "linear" and not p.large
+    forces = p.forces if p.forces is not None else np.zeros((n, 3))
+    tiny = 1e-12 * float(np.abs(forces).max(initial=0))
+    loads = [f"{i + 1},{k + 1},{{:.9g}}" for i, k in np.argwhere(np.abs(forces) > tiny).tolist()]
+    values = [float(forces[i, k]) for i, k in np.argwhere(np.abs(forces) > tiny).tolist()]
+    for step in range(2 if p.unload else 1):
+        out += ["*STEP" if smooth else f"*STEP, INC=200{', NLGEOM' if p.large or p.model == 'hyperelastic' else ''}", "*STATIC"]
+        if not smooth:
+            out.append("0.1,1.,1e-3,0.15" if step == 0 else "0.5,1.,1e-3,1.")
+        if values:
+            out += ["*CLOAD", *(line.format(v if step == 0 else 0.0) for line, v in zip(loads, values, strict=True))]
+        out += ["*NODE FILE", "U,RF", "*EL FILE", "S,E,ERR" + (",PEEQ" if p.model == "plastic" else ""), "*END STEP"]
+    path.write_text("\n".join(out) + "\n", "ascii")
+
+
+_BLOCK = re.compile(rb"\n -4  (\w+)\s")
+_WANTED = {b"DISP": ("displacement", 3), b"STRESS": ("stress", 6), b"TOSTRAIN": ("strain", 6), b"FORC": ("force", 3), b"PE": ("plastic", 1), b"ERROR": ("error", 1)}
+
+
+def _columns(raw: bytes, start: int, n: int, count: int) -> np.ndarray:
+    """Tabla de ancho fijo: « -1», nodo en 10 columnas y valores de 12."""
+    width = 13 + 12 * count + 1
+    table = np.frombuffer(raw, "S1", n * width, start).reshape(n, width)
+    if bytes(table[0, :3].tobytes()) != b" -1" or not (table[:, -1] == b"\n").all():
+        raise A3DError("solver_output", "No se entiende la salida de CalculiX.", status=500)
+    text = np.ascontiguousarray(table[:, 13 : 13 + 12 * count]).view("S12").reshape(n, count)
+    return np.char.strip(text).astype(float)
+
+
+def read_frd(path: Path, nodes: int, *, last_only: bool = True) -> list[Frame]:
+    """Resultados por nodo. Con `last_only`, de los incrementos intermedios solo se lee el desplazamiento."""
+    raw = path.read_bytes().replace(b"\r\n", b"\n")
+    frames: dict[tuple[int, float], Frame] = {}
+    found = []
+    for m in _BLOCK.finditer(raw):
+        name = m.group(1)
+        if name not in _WANTED:
+            continue
+        # La cabecera del bloque: «  100CL  101 1.000000000       12345 ... paso».
+        head = raw[raw.rfind(b"\n  100C", 0, m.start()) + 1 : m.start()].split(b"\n")[0]
+        time = float(head[12:24])  # Tiempo total: cada paso dura 1.
+        step = max(1, math.ceil(time - 1e-6))
+        at = m.end()
+        while raw[at - 1 : at + 3] != b"\n -1":  # Cabeceras « -5» de cada componente.
+            at = raw.index(b"\n", at) + 1
+        found.append((step, time, name, at))
+    if not found:
+        return []
+    final = {step: max(t for s, t, _, _ in found if s == step) for step, *_ in found}
+    for step, time, name, at in found:
+        key, count = _WANTED[name]
+        if last_only and time != final[step] and name != b"DISP":
+            continue
+        data = _columns(raw, at, nodes, count)
+        frame = frames.setdefault((step, time), Frame(step, time, np.zeros((0, 3))))
+        setattr(frame, key, data[:, 0] if count == 1 else data)
+    return [frames[k] for k in sorted(frames)]
+
+
+def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[float, float] = (0.0, 1.0), label: str = "Calculando") -> Solution:
+    write_inp(p, work / "caso.inp")
+    threads = str(max(1, min(4, (os.cpu_count() or 2) - 1)))
+    low, high = share
+    job.progress(low, label)
+
+    def on_line(line: str) -> None:
+        # Los cálculos no lineales cuentan por dónde van.
+        if m := re.search(r"actual total time=\s*([\d.eE+-]+)", line):
+            total = 2 if p.unload else 1
+            job.progress(low + (high - low) * min(float(m.group(1)) / total, 1), f"{label}: {min(float(m.group(1)), 1) * 100:.0f} % de la carga")
+
+    for old in ("caso.frd", "caso.sta"):
+        (work / old).unlink(missing_ok=True)
+    code, log = job.run_process([str(ccx), "-i", "caso"], cwd=work, on_line=on_line, timeout=7200,
+                                env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
+    errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]
+    done = _sta(work / "caso.sta")
+    converged = "Job finished" in log and not errors and code == 0
+    frames = read_frd(work / "caso.frd", len(p.nodes)) if (work / "caso.frd").is_file() else []
+    if not converged and not (done and p.model != "linear"):
+        if re.search(r"singular|zero (?:diagonal|pivot)|negative", log, re.I) and "jacobian" not in log:
+            raise A3DError("not_held", "La pieza no está bien sujeta: puede moverse sin que nada la frene.",
+                           hint="Añade una fijación o bloquea más direcciones.", details={"log": log[-1200:]})
+        memory = code in (-9, -6, 3221225477) or "allocat" in log or "memory" in log.lower()
+        raise A3DError("solver_failed", "CalculiX no pudo resolver el caso." + (" Parece que faltó memoria." if memory else ""),
+                       hint="Prueba una calidad menor." if memory else "Revisa las cargas y las fijaciones, o prueba otra calidad.",
+                       details={"code": code, "errors": errors[:5], "log": log[-1500:]})
+    if not converged:
+        # El último incremento guardado es el que no cerró: se descarta y se mira el anterior equilibrado.
+        good = {(s, round(t, 6)) for s, t in done}
+        frames = [f for f in read_frd(work / "caso.frd", len(p.nodes), last_only=False) if (f.step, round(f.time, 6)) in good]
+    if not frames or frames[-1].displacement.shape[0] != len(p.nodes) or not np.isfinite(frames[-1].displacement).all():
+        raise A3DError("solver_failed", "CalculiX terminó sin resultados utilizables.", details={"log": log[-1500:]})
+    history = [(min(f.time, 1.0), float(np.linalg.norm(f.displacement, axis=1).max())) for f in frames if f.step == 1]
+    reached = 1.0 if converged else max((t for s, t in done if s == 1), default=0.0)
+    return Solution(frames, history, converged, min(reached, 1.0), log[-2000:])
+
+
+def _sta(path: Path) -> list[tuple[int, float]]:
+    """Incrementos equilibrados, según el .sta: (paso, tiempo total)."""
+    if not path.is_file():
+        return []
+    out = []
+    for line in path.read_text("ascii", "replace").splitlines():
+        cells = line.split()
+        if len(cells) >= 7 and cells[0].isdigit() and not cells[2].endswith("U"):
+            out.append((int(cells[0]), float(cells[4])))
+    return out

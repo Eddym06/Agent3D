@@ -29,7 +29,7 @@ export function onImport(e: Event) {
   }
   if (e.type !== "job.updated") return;
   const job = (e.data as { job: JobInfo }).job;
-  if (job.command !== "import.step" || job.status !== "done") return;
+  if (!["import.step", "import.mesh"].includes(job.command) || job.status !== "done") return;
   const { parts = 0, warnings = [] } = job.result as ImportResult;
   useTree.setState({ notices: warnings });
   useStore.getState().toast({ kind: "ok", message: t("tree.imported", { n: parts }), hint: warnings.length ? t("tree.withNotices", { n: warnings.length }) : undefined });

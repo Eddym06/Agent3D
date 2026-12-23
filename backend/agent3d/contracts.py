@@ -19,7 +19,7 @@ ROOTS: dict[str, type[BaseModel]] = {
     "manifest": m.Manifest,
     "input": m.InputManifest,
 }
-WIRE: list[type[BaseModel]] = [m.AppState, m.Manifest, m.InputManifest, m.Event, m.CommandRequest, m.CommandResponse]
+WIRE: list[type[BaseModel]] = [m.AppState, m.Manifest, m.InputManifest, m.Event, m.CommandRequest, m.CommandResponse, m.EntityRef]
 
 
 def write_contracts(check: bool = False) -> int:

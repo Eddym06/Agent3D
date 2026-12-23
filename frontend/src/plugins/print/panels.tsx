@@ -5,7 +5,7 @@ import { num, t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { Button, Dialog, Empty, Field, Slider, Switch } from "../../ui";
-import { duration, groupWarnings, included, type PartCheck, setSetup, sliceNow, usePrint } from "./state";
+import { checkKey, type Choice, duration, groupWarnings, include, included, isIncluded, type PartCheck, setSetup, sliceNow, usePrint } from "./state";
 import "./print.css";
 
 const quiet = (p: Promise<unknown>) => p.catch((e) => { if (!(e instanceof CommandError)) throw e; });
@@ -14,27 +14,35 @@ export function PartsPanel() {
   const all = useStore((s) => s.document?.parts);
   const face = useStore((s) => s.session?.selection.faces[0]);
   const selected = useStore((s) => s.session?.selection.parts);
-  const { excluded, layout } = usePrint();
+  const choice = useStore((s) => s.document?.ext?.print) as Choice | undefined, layout = usePrint((s) => s.layout);
   const [busy, setBusy] = useState(false);
-  const parts = Object.values(all ?? {}).filter((p) => p.visible);
+  const parts = Object.values(all ?? {}).filter((p) => p.visible), chosen = parts.filter((p) => isIncluded(p, choice)).length;
   const orient = async (params: object) => { setBusy(true); await run("print.orient", params); setBusy(false); };
   return (
     <>
+      {parts.length > 1 && (
+        <div className="print-pick">
+          <span className="muted">{t("print.chosen", { n: chosen, all: parts.length })}</span>
+          <Button variant="ghost" disabled={chosen === parts.length} onClick={() => void include([], "add")}>{t("print.all")}</Button>
+          <Button variant="ghost" disabled={!chosen} onClick={() => void include([], "remove")}>{t("print.noneOf")}</Button>
+        </div>
+      )}
       <ul className="print-parts">
         {parts.map((p) => {
-          const on = !excluded.includes(p.id);
+          const on = isIncluded(p, choice);
           return (
             <li key={p.id} data-off={!on || undefined} data-selected={selected?.includes(p.id) || undefined}>
               <button type="button" onClick={() => void run("view.select", { parts: [p.id] })}>{p.name}</button>
+              {p.supply === "buy" && <small>{t("print.bought")}</small>}
               <Switch label={t("print.include", { what: p.name })} checked={on}
-                onChange={() => usePrint.setState({ excluded: on ? [...excluded, p.id] : excluded.filter((x) => x !== p.id) })} />
+                onChange={() => void include([p.id], on ? "remove" : "add")} />
             </li>
           );
         })}
       </ul>
       {layout && !layout.fits && <p className="muted">{t("print.noFit")}</p>}
       <div className="print-row">
-        <Button icon={ArrowsClockwise} busy={busy} disabled={parts.length === excluded.length} onClick={() => void orient({ parts: included() })}>{t("print.orient")}</Button>
+        <Button icon={ArrowsClockwise} busy={busy} disabled={!chosen} onClick={() => void orient({ parts: included() })}>{t("print.orient")}</Button>
       </div>
       {face ? <Button disabled={busy} onClick={() => void orient({ parts: [face.part], face: face.face })}>{t("print.face")}</Button>
         : <p className="muted">{t("print.faceHint")}</p>}
@@ -46,12 +54,13 @@ const MATERIALS = ["pla", "petg", "abs", "nylon", "tpu"];
 
 export function CheckPanel() {
   const { check, setup } = usePrint();
-  const ext = useStore((s) => s.document?.ext?.print);
+  const now = useStore(checkKey);
   const [busy, setBusy] = useState(false);
   const go = async () => {
+    const key = checkKey();
     setBusy(true);
     await quiet(runJob<{ parts: Record<string, PartCheck> }>("print.check", { parts: included(), material: setup.material || null, bed: usePrint.getState().bed })
-      .then((r) => usePrint.setState({ check: { parts: r.parts, at: useStore.getState().document?.ext?.print } })));
+      .then((r) => usePrint.setState({ check: { parts: r.parts, key } })));
     setBusy(false);
   };
   const found = groupWarnings(check?.parts ?? {}).sort((a, b) => (a.w.level === b.w.level ? 0 : a.w.level === "high" ? -1 : 1));
@@ -68,15 +77,15 @@ export function CheckPanel() {
         </select>
       )}</Field>
       {!check && <p className="muted">{t("print.checkHint")}</p>}
-      {check && check.at !== ext && <p className="print-stale">{t("print.stale")}</p>}
+      {check && check.key !== now && <p className="print-stale">{t("print.stale")}</p>}
       {check && Object.values(check.parts).some((p) => p.material_assumed) && <p className="muted">{t("print.assumed")}</p>}
       {check && !found.length && <Empty title={t("print.clean")}><p><CheckCircle size={14} aria-hidden /> {t("print.cleanHint")}</p></Empty>}
       <ul className="print-warnings">
-        {found.map(({ id, p, w, more }) => (
+        {found.map(({ id, p, w, more }, i) => (
           <li key={id + w.code + w.message}>
             <button type="button" data-level={w.level} onClick={() => show(id, w.faces)}>
               {w.level === "high" ? <WarningOctagon size={16} weight="fill" aria-hidden /> : <WarnIcon size={16} weight="fill" aria-hidden />}
-              <span><strong>{p.name}{more > 0 && ` ${t("print.more", { n: more })}`}</strong>{w.message}{w.fix && <small>{w.fix}</small>}</span>
+              <span><strong>{p.name}{more > 0 && ` ${t("print.more", { n: more })}`}</strong>{w.message}{/* El mismo consejo no se repite en cada pieza: se lee en la primera. */}{w.fix && found.findIndex((x) => x.w.fix === w.fix) === i && <small>{w.fix}</small>}</span>
             </button>
           </li>
         ))}
@@ -137,7 +146,7 @@ function SliceForm() {
     });
   }, [setup.printer]);
   const select = (key: "process" | "filament", label: string, list: string[]) => (
-    <Field label={label}>{(id) => (
+    <Field label={label} wide>{(id) => (
       <select id={id} className="ui-input" value={setup[key]} onChange={(e) => setSetup({ [key]: e.target.value })}>
         {list.map((x) => <option key={x}>{x}</option>)}
       </select>
@@ -145,14 +154,14 @@ function SliceForm() {
   );
   return (
     <>
-      <div className="print-wide"><Field label={t("print.printer")}>{(id) => (
+      <Field label={t("print.printer")} wide>{(id) => (
         <><input id={id} className="ui-input" list="print-printers" placeholder={t("print.search")} defaultValue={setup.printer}
           onChange={(e) => { setSearch(e.target.value); if (found.some((p) => p.name === e.target.value)) setSetup({ printer: e.target.value }); }} />
           <datalist id="print-printers">{found.map((p) => <option key={p.name} value={p.name} />)}</datalist></>
-      )}</Field></div>
+      )}</Field>
       {setup.printer && options && <>
-        <div className="print-wide">{select("process", t("print.quality"), options.processes)}</div>
-        <div className="print-wide">{select("filament", t("print.filament"), options.filaments)}</div>
+        {select("process", t("print.quality"), options.processes)}
+        {select("filament", t("print.filament"), options.filaments)}
         <Field label={t("print.supports")}>{(id) => <Switch id={id} checked={setup.supports} onChange={(supports) => setSetup({ supports })} />}</Field>
         <Field label={t("print.infill")}>{() => <Slider label={t("print.infill")} min={0} max={100} step={5} value={setup.infill} format={(v) => `${v} %`} onCommit={(infill) => setSetup({ infill })} />}</Field>
       </>}

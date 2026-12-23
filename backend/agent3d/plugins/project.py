@@ -56,7 +56,7 @@ class SaveParams(Params):
 
 @command("project.save", "Guardar proyecto", kind="control")
 def save(ctx: Context, p: SaveParams) -> dict[str, Any]:
-    """Guarda el proyecto en un archivo .a3d."""
+    """Guarda el proyecto en un archivo .a3d. Sin `path` usa el suyo; un ejemplo de Agent3D o un proyecto nuevo se guarda como copia en la carpeta del usuario."""
     project = ctx.app.project
     if p.path:
         path = ctx.app.resolve(p.path, suffixes=(".a3d",), exists=False)
@@ -171,17 +171,33 @@ def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
     return out
 
 
+SIGNS = {".a3d": b"PK", ".3mf": b"PK", ".step": b"ISO-10303-21", ".stp": b"ISO-10303-21"}
+
+
+def _plausible(f: Path) -> bool:
+    """Una subida que no se pudo abrir se queda en el disco: sin esto volvería a ofrecerse como reciente."""
+    sign = SIGNS.get(f.suffix.lower())
+    try:
+        with f.open("rb") as h:
+            head = h.read(4096)
+    except OSError:
+        return False
+    return bool(head) and (sign is None or sign in head)
+
+
 @command("project.list_files", "Listar archivos")
 def list_files(ctx: Context) -> list[dict[str, Any]]:
-    """Lista los proyectos .a3d y los STEP que se pueden abrir, los más recientes primero."""
+    """Lista los proyectos .a3d, los STEP y las mallas STL y 3MF que se pueden abrir, los más recientes primero.
+
+    `kind` dice cómo: project con project.open, step con import.step y mesh con import.mesh."""
     found: list[Path] = []
     for root in ctx.app.roots:
         for sub in ([root / "proyectos", root / "subidas"] if root == ctx.app.home else [root]):
-            for pattern in ("*.a3d", "*.step", "*.stp"):
+            for pattern in ("*.a3d", "*.step", "*.stp", "*.stl", "*.3mf"):
                 found += list(sub.rglob(pattern))[:500]
-    files = [{"path": str(f), "name": f.name, "kind": "project" if f.suffix == ".a3d" else "step",
+    files = [{"path": str(f), "name": f.name, "kind": {".a3d": "project", ".stl": "mesh", ".3mf": "mesh"}.get(f.suffix.lower(), "step"),
               "bytes": f.stat().st_size, "modified": f.stat().st_mtime,
-              "sample": not f.is_relative_to(ctx.app.home)} for f in set(found)]
+              "sample": not f.is_relative_to(ctx.app.home)} for f in set(found) if _plausible(f)]
     return sorted(files, key=lambda f: -f["modified"])[:200]
 
 
@@ -201,7 +217,8 @@ def job_get(ctx: Context, p: JobParams) -> dict[str, Any]:
 
 @command("jobs.wait", "Esperar trabajo", blocking=True, examples=[{"job": "job_1a2b3c4d5e", "timeout": 60}])
 def job_wait(ctx: Context, p: WaitParams) -> dict[str, Any]:
-    """Espera a que termine un trabajo, hasta `timeout` segundos. Si sigue en curso devuelve su progreso."""
+    """Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo mismo que habría devuelto la herramienta que lo lanzó, o su error.
+    Si sigue en curso, `result` es null y `job` trae el progreso: repite."""
     return ctx.app.jobs.wait(p.job, p.timeout).model_dump()
 
 

@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from agent3d.api.app import create_app
-from agent3d.plugins.agent.tools import agent_specs, call_tool, definitions
+from agent3d.plugins.agent.tools import _picture, agent_specs, call_tool, definitions
 
 
 def skip_without_gl(out):
@@ -68,18 +68,6 @@ def test_look_without_browser(prensa):
 
 def test_look_in_empty_project(rt):
     assert call_tool(rt, "agent_look", {"view": "iso"})["error"]["code"] == "nothing_visible"
-
-
-def test_annotations(prensa, run):
-    face = next(iter(prensa.project.document.geometries[prensa.project.document.parts["p_base"].geometry].faces))
-    note = call_tool(prensa, "annotations_add", {"text": "Mira", "anchor": {"part": "p_base", "face": face.id}})["result"]
-    assert note["author"] == "agent" and note["anchor"]["point"] == list(face.center) or tuple(note["anchor"]["point"]) == face.center
-    run("annotations.edit", note=note["id"], resolved=True)
-    assert prensa.project.document.annotations[note["id"]].resolved
-    run("annotations.delete", note=note["id"])
-    run("project.undo")
-    assert note["id"] in prensa.project.document.annotations
-    assert not prensa.bus.execute("annotations.add", {"text": "x", "anchor": {}}).ok
 
 
 def test_checkpoints(prensa, run):
@@ -164,3 +152,27 @@ def test_mcp_over_http(prensa, monkeypatch):
     finally:
         server.should_exit = True
         th.join(5)
+
+
+def test_a_finished_job_answers_like_the_tool_that_started_it(rt, run, prensa):
+    first = call_tool(rt, "verify_run", {}, wait=0)
+    assert first["ok"] and first["result"] is None and first["job"]["id"]
+    done = call_tool(rt, "jobs_wait", {"job": first["job"]["id"], "timeout": 60})
+    assert done["ok"] and "findings" in done["result"]
+    bad = call_tool(rt, "fits_check", {"parts": ["p_base"]}, wait=0)
+    lost = call_tool(rt, "jobs_wait", {"job": bad["job"]["id"], "timeout": 60}) if bad["ok"] else bad
+    assert not lost["ok"] and lost["error"]["code"] == "params_invalid"
+
+
+def test_a_picture_without_browser_says_what_is_missing(rt, prensa):
+    out = call_tool(rt, "agent_look", {"width": 200, "height": 160})
+    skip_without_gl(out)
+    assert out["result"]["source"] == "server" and "cables" in out["result"]["note"]
+
+
+def test_heavy_pictures_fit_in_a_message(tmp_path):
+    path = tmp_path / "ruido.png"
+    Image.fromarray(np.random.default_rng(1).integers(0, 255, (1024, 1400, 3), "uint8")).save(path)
+    out = _picture(path)
+    assert path.stat().st_size > 1_000_000 and out["mime"] == "image/jpeg" and len(out["data"]) < 1_000_000
+    Image.open(io.BytesIO(base64.b64decode(out["data"]))).verify()

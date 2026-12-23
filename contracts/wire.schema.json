@@ -597,6 +597,86 @@
    "title": "Document",
    "type": "object"
   },
+  "EntityRef": {
+   "additionalProperties": false,
+   "description": "Algo que se puede medir o señalar: una cara, una arista o un punto de una pieza.",
+   "properties": {
+    "edge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Edge"
+    },
+    "face": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Face"
+    },
+    "part": {
+     "title": "Part",
+     "type": "string"
+    },
+    "point": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "mm, local a la pieza",
+     "title": "Point"
+    },
+    "use": {
+     "default": "surface",
+     "description": "Qué tomar de la entidad",
+     "enum": [
+      "surface",
+      "axis",
+      "center"
+     ],
+     "title": "Use",
+     "type": "string"
+    }
+   },
+   "required": [
+    "part",
+    "face",
+    "edge",
+    "point",
+    "use"
+   ],
+   "title": "EntityRef",
+   "type": "object"
+  },
   "Event": {
    "additionalProperties": false,
    "properties": {

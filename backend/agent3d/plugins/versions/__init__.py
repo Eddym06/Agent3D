@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-import time
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import Field
@@ -45,7 +45,7 @@ def _changed(ctx: Context) -> None:
 def store(ctx: Context, name: str, note: str = "", *, auto: bool = False) -> Version:
     versions = ctx.app.project.versions
     v = Version(id=new_id("v"), name=name, note=note, auto=auto, author=ctx.actor, document=ctx.app.project.document,
-                created=time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + f".{time.time_ns() // 1000 % 1_000_000:06d}Z")
+                created=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ"))
     versions[v.id] = v
     for old in [k for k, x in versions.items() if x.auto][:-MAX_AUTO]:
         del versions[old]

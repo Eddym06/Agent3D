@@ -23,7 +23,7 @@ View = Literal["iso", "iso_back", "front", "back", "right", "left", "top", "bott
 
 
 class ViewParams(Params):
-    mode: str | None = Field(None, description="Banco: assemble, motion, steps, strength o print")
+    mode: str | None = Field(None, description="Banco: assemble, motion, steps, strength, review o print")
     camera: Camera | None = None
     environment: Environment | None = Field(
         None, description="studio = fotografía neutra; granite = mesa de metrología; workshop = luz cálida de taller; "

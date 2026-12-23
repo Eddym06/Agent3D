@@ -34,7 +34,7 @@ export function Palette() {
   return (
     <dialog ref={ref} className="ui-dialog palette" aria-label={t("shell.palette")} onClose={() => useOpen.setState({ open: false })}
       onPointerDown={(e) => { if (e.target === ref.current) ref.current.close(); }}>
-      <input role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={items[index] ? `pal-${items[index].id}` : undefined}
+      <input name="palette" role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={items[index] ? `pal-${items[index].id}` : undefined}
         aria-label={t("shell.paletteHint")} placeholder={t("shell.paletteHint")} value={query}
         onChange={(e) => { setQuery(e.target.value); setIndex(0); }}
         onKeyDown={(e) => {

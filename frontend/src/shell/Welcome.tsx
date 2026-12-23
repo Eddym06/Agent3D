@@ -27,7 +27,7 @@ export function Welcome() {
         {items.map((f) => (
           <li key={f.path}><button type="button" disabled={opening !== null} onClick={() => void open(f)}>
             {f.kind === "project" ? <Cube size={16} aria-hidden /> : <FileIcon size={16} aria-hidden />}
-            <span>{f.name}</span><small>{num(f.bytes / 1024 / 1024, 1)} MB</small>
+            <span>{f.name}</span><small>{f.bytes < 1e5 ? `${num(Math.ceil(f.bytes / 1024), 0)} KB` : `${num(f.bytes / 1048576, 1)} MB`}</small>
           </button></li>
         ))}
       </ul>

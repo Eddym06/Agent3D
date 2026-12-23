@@ -5,6 +5,9 @@
 .print-parts li[data-selected] { background: var(--accent-soft); }
 .print-parts li[data-off] button { color: var(--text-muted); }
 .print-parts button { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.print-parts small { color: var(--text-muted); font-size: 12px; }
+.print-pick { display: flex; align-items: center; margin-right: -10px; }
+.print-pick > span { flex: 1; }
 .print-row { display: grid; }
 .print-stale { color: var(--warn); }
 .print-warnings { display: grid; gap: 2px; margin: 0 -6px; }
@@ -15,7 +18,6 @@
 .print-warnings strong, .print-warnings small { display: block; }
 .print-warnings strong { font-weight: 600; }
 .print-warnings small { margin-top: 2px; color: var(--text-muted); font-size: 12px; }
-.print-wide > .ui-field { grid-template-columns: 1fr; gap: 3px; }
 .print-result { display: grid; gap: 4px; margin: 4px 0 0; }
 .print-result div { display: flex; justify-content: space-between; }
 .print-result dt { color: var(--text-muted); }

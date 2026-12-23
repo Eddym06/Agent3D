@@ -1,12 +1,13 @@
 /** Copia local del estado del servidor + preferencias de esta ventana. Solo los eventos lo modifican. */
 import { create } from "zustand";
+import type { Locale } from "./i18n";
 import type { AppState, Document, Event, HistoryInfo, JobInfo, Session } from "./contract.gen";
 
 export type Doc = Required<Document>;
 export interface Toast { id: number; kind: "info" | "ok" | "error"; message: string; hint?: string }
 export type Theme = "system" | "light" | "dark";
 
-interface UiPrefs { theme: Theme; left: boolean; right: boolean; closedSections: string[] }
+interface UiPrefs { theme: Theme; left: boolean; right: boolean; closedSections: string[]; locale: Locale }
 
 export interface Store {
   status: "connecting" | "online" | "offline";
@@ -30,7 +31,7 @@ export interface Store {
 }
 
 const PREFS = "agent3d.ui";
-const defaults: UiPrefs = { theme: "system", left: true, right: true, closedSections: [] };
+const defaults: UiPrefs = { theme: "system", left: true, right: true, closedSections: [], locale: "es" };
 
 function loadPrefs(): UiPrefs {
   try {

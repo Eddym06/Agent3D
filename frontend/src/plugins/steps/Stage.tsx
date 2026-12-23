@@ -6,6 +6,7 @@ import type { Step } from "../../core/contract.gen";
 import { num, t } from "../../core/i18n";
 import { withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
+import { keepView } from "../viewer/state";
 import { themedHex, useSettledTheme } from "../motion/theme";
 import { poseAt } from "./path";
 import { type Collision, draw, goTo, leave, refresh, refreshBom, steps, tick, useSteps } from "./state";
@@ -48,13 +49,15 @@ function Card() {
   const index = useSteps((s) => s.index);
   const step = list?.[index];
   const status = useSteps((s) => (step ? s.status[step.id] : undefined));
+  const cables = useStore((s) => s.document?.cables);
   if (!step || !parts) return null;
   return (
     <section className="steps-card" aria-label={t("steps.card")}>
       <p className="steps-count">{t("steps.of", { i: index + 1, n: list!.length })}</p>
       <h2 aria-live="polite">{step.title}</h2>
       {step.description && <p className="steps-text">{step.description}</p>}
-      <ul className="steps-parts">{grouped(step, parts).map((g) => <li key={g.ids[0]}><span>{g.name}</span>{g.n > 1 && <b>× {g.n}</b>}</li>)}</ul>
+      <ul className="steps-parts">{grouped(step, parts).map((g) => <li key={g.ids[0]}><span>{g.name}</span>{g.n > 1 && <b>× {g.n}</b>}</li>)}
+        {(step.parts.length > 0 || step.cables!.length > 1) && step.cables?.map((c) => cables?.[c] && <li key={c}><span>{t("steps.lay", { what: cables[c].name })}</span></li>)}</ul>
       {step.tool && <p className="steps-tool"><Toolbox size={16} aria-hidden />{step.tool}</p>}
       {status?.status === "collides" && <CollisionList items={status.collisions!.slice(0, 3)} index={index} />}
     </section>
@@ -68,6 +71,8 @@ export function Stage() {
   const list = doc?.steps as Step[] | undefined, step = list?.[index];
 
   useEffect(() => leave, []);
+  // El recorrido mueve la vista de paso en paso. Al salir se vuelve a donde estaba, o el modelo queda medio fuera.
+  useEffect(keepView, []);
   // Las mallas llegan después del documento: withScene y el cambio de piezas vuelven a colocarlo todo.
   useEffect(() => withScene(() => { goTo(useSteps.getState().index, useSteps.getState().phase); }), []);
   useEffect(() => { if (list && index >= list.length) useSteps.setState({ index: Math.max(0, list.length - 1), phase: 1, playing: null }); draw(); }, [doc?.parts, doc?.geometries, list, pending, index]);

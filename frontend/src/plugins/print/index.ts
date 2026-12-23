@@ -16,9 +16,9 @@ export default definePlugin({
   modes: () => [{ id: "print", label: t("print.mode"), icon: Printer, order: 50 }],
   panels: () => [
     { id: "print.plate", slot: "overlay", title: t("print.mode"), order: 10, component: Plate, modes },
-    { id: "print.parts", slot: "right", title: t("print.parts"), order: 10, component: PartsPanel, modes },
-    { id: "print.check", slot: "right", title: t("print.check"), order: 20, component: CheckPanel, modes },
-    { id: "print.slice", slot: "right", title: t("print.slice"), order: 30, component: SlicePanel, modes },
+    { id: "print.parts", slot: "right", title: t("print.parts"), order: 1, component: PartsPanel, modes },
+    { id: "print.check", slot: "right", title: t("print.check"), order: 2, component: CheckPanel, modes },
+    { id: "print.slice", slot: "right", title: t("print.slice"), order: 3, component: SlicePanel, modes },
     { id: "print.layers", slot: "bottom", title: t("print.layers"), order: 10, component: LayerBar, modes, when: () => usePrint.getState().path !== null },
   ],
 });

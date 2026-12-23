@@ -133,7 +133,7 @@ def set_density(ctx: Context, p: DensityParams) -> dict[str, Any]:
 # --- Medidas ----------------------------------------------------------------------------------
 
 
-@command("parts.inspect", "Medir piezas", targets=_targets, examples=[{"parts": ["p_1a2b3c4d"]}, {}])
+@command("parts.inspect", "Datos de piezas", targets=_targets, examples=[{"parts": ["p_1a2b3c4d"]}, {}])
 def inspect_parts(ctx: Context, p: PartsParams) -> dict[str, Any]:
     """Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) de cada pieza y del conjunto.
 
@@ -184,7 +184,7 @@ def delete(ctx: Context, p: PartsParams) -> dict[str, Any]:
     for step in doc.steps:
         if gone & set(step.parts):
             step.parts = [x for x in step.parts if x not in gone]
-    doc.steps = [s for s in doc.steps if s.parts]
+    doc.steps = [s for s in doc.steps if s.parts or s.cables]
     for pid in gone:
         del doc.parts[pid]
     _deselect(ctx, gone)
@@ -238,6 +238,10 @@ def drop_to_plane(ctx: Context, p: DropParams) -> dict[str, Any]:
             for note in doc.annotations.values():
                 if note.anchor.part is None and note.anchor.point is not None:
                     note.anchor.point = tuple((np.array(note.anchor.point) + offset).tolist())
+            for cable in doc.cables.values():
+                for point in cable.points:
+                    if point.anchor.part is None and point.anchor.point is not None:
+                        point.anchor.point = tuple((np.array(point.anchor.point) + offset).tolist())
     return {"moved": len(moves), "offsets": dict(list(moves.items())[:50])}
 
 

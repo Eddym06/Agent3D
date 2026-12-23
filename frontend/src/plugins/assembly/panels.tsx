@@ -41,7 +41,7 @@ function Position({ doc, ids }: { doc: Doc; ids: string[] }) {
     <div className="asm-xyz" role="group" aria-label={t("assembly.position")}>
       {AXES.map((a, i) => (
         <div key={a} data-axis={a}><span aria-hidden>{a.toUpperCase()}</span>
-          <NumberInput aria-label={`${t("assembly.position")}, ${t("assembly.axis", { a: a.toUpperCase() })} (mm)`} value={c[i]!} digits={3}
+          <NumberInput id={`asm-${a}`} aria-label={`${t("assembly.position")}, ${t("assembly.axis", { a: a.toUpperCase() })} (mm)`} value={c[i]!} digits={3}
             onCommit={(v) => void run("parts.move", { parts: ids, translate: along(a, v - c[i]!) })} />
         </div>
       ))}
@@ -57,7 +57,7 @@ function Rotate({ ids }: { ids: string[] }) {
   return (
     <div className="asm-turn" role="group" aria-label={t("assembly.rotate")}>
       <Segmented label={t("assembly.rotAxis")} value={axis} onChange={setAxis} options={AXES.map((a) => ({ value: a, label: a.toUpperCase() }))} />
-      <NumberInput aria-label={t("assembly.rotateBy")} value={deg} unit="°" min={0} max={360} step={5} onCommit={setDeg} />
+      <NumberInput id="asm-turn" aria-label={t("assembly.rotateBy")} value={deg} unit="°" min={0} max={360} step={5} onCommit={setDeg} />
       <IconButton icon={ArrowCounterClockwise} label={`${t("assembly.rotateRight")} +${num(deg)}°`} onClick={() => turn(1)} />
       <IconButton icon={ArrowClockwise} label={`${t("assembly.rotateLeft")} −${num(deg)}°`} onClick={() => turn(-1)} />
     </div>
@@ -69,12 +69,12 @@ function MoveOptions() {
   const joint = moveTarget().joint;
   return (
     <>
-      <Field label={t("assembly.space")}>{() => <Segmented label={t("assembly.space")} value={space} onChange={(v) => setPrefs({ space: v })}
-        options={[{ value: "world", label: t("assembly.world") }, { value: "local", label: t("assembly.local") }]} />}</Field>
+      <div className="ui-field"><span className="ui-field-label" aria-hidden>{t("assembly.space")}</span><Segmented label={t("assembly.space")} value={space} onChange={(v) => setPrefs({ space: v })}
+        options={[{ value: "world", label: t("assembly.world") }, { value: "local", label: t("assembly.local") }]} /></div>
       <Field label={t("assembly.step")} hint={t("assembly.stepHint")}>{(id) => (
         <span className="asm-pair">
           <NumberInput id={id} aria-label={t("assembly.stepMm")} value={step} unit="mm" min={0} max={1000} step={0.5} digits={3} onCommit={(v) => setPrefs({ step: v })} />
-          <NumberInput aria-label={t("assembly.stepDeg")} value={turn} unit="°" min={0} max={180} step={5} onCommit={(v) => setPrefs({ turn: v })} />
+          <NumberInput id={`${id}-deg`} aria-label={t("assembly.stepDeg")} value={turn} unit="°" min={0} max={180} step={5} onCommit={(v) => setPrefs({ turn: v })} />
         </span>
       )}</Field>
       {commands.has("joints.set_value") && <Field label={t("assembly.byJoint")}>{(id) => <Switch id={id} checked={byJoint} onChange={(v) => setPrefs({ byJoint: v })} />}</Field>}
@@ -223,7 +223,7 @@ export function CollisionsPanel() {
             {bad.length ? t("assembly.overlaps", { n: bad.length }) : t("assembly.free")}<Draft />
             {focus && <IconButton icon={X} label={t("assembly.closeFocus")} keys="Esc" onClick={clearFocus} />}
           </div>
-          {!bad.length && <p className="asm-note">{t("assembly.freeHint", { n: report.checked_parts, c: report.contacts })}</p>}
+          {!bad.length && <p className="asm-note">{t("assembly.freeHint", { n: report.checked_parts })}</p>}
           {bad.length > 0 && <ul className="asm-hits">{bad.map((p) => <Row key={`${p.a}/${p.b}`} pair={p} />)}</ul>}
           {touch.length > 0 && <div className="asm-buttons"><Button variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>{t("assembly.contacts", { n: touch.length })}</Button></div>}
           {all && <ul className="asm-hits">{touch.map((p) => <Row key={`${p.a}/${p.b}`} pair={p} />)}</ul>}

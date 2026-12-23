@@ -11,7 +11,12 @@
 .motion-joint:hover span { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 li[data-selected] > .motion-joint { font-weight: 500; }
 li[data-selected] > .motion-joint svg { color: var(--accent); }
-.motion-joints .ui-slider output { min-width: 62px; }
+/* La cifra se lee como texto y se vuelve campo al acercarse. */
+.motion-value { width: 82px; margin-right: -6px; }
+.motion-value .ui-input { height: 22px; padding-left: 4px; background: transparent; }
+.motion-value .ui-number-unit { line-height: 22px; }
+.motion-value .ui-input:is(:hover, :focus) { background: var(--surface-2); }
+li[data-selected] .motion-value .ui-input:is(:hover, :focus) { background: var(--surface); }
 .motion-more { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0; border: 0; background: none; color: var(--text-muted); cursor: pointer; }
 .motion-more:hover { color: var(--text); }
 .motion-more svg { transition: transform var(--dur-panel) var(--ease-out); }
@@ -30,7 +35,7 @@ li[data-selected] > .motion-joint svg { color: var(--accent); }
 .motion-triple { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 6px; }
 .motion-triple > .ui-field-label { grid-column: 1 / -1; }
 .motion-triple .ui-number .ui-input { padding: 0 22px 0 6px; }
-.motion-details summary { height: 28px; line-height: 28px; color: var(--text-muted); cursor: pointer; }
+.motion-details summary { height: 28px; color: var(--text-muted); }
 .motion-details summary:hover { color: var(--text); }
 .motion-details[open] { display: grid; gap: 8px; }
 .motion-details::details-content { display: grid; gap: 8px; }
@@ -59,7 +64,7 @@ li[data-selected] > .motion-joint svg { color: var(--accent); }
 .motion-bar > .ui-slider { flex: 1; min-width: 160px; }
 .motion-bar > .ui-slider output { min-width: 92px; }
 .motion-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 0 16px 8px 12px; }
-.motion-chart { display: grid; gap: 2px; min-width: 0; margin: 0; }
+.motion-chart { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 2px; min-width: 0; margin: 0; container-type: inline-size; }
 .motion-chart figcaption { display: flex; align-items: baseline; gap: 4px; min-width: 0; font-size: 12px; }
 .motion-chart strong { font-weight: 600; }
 .motion-chart small { color: var(--text-muted); }
@@ -75,4 +80,8 @@ li[data-selected] > .motion-joint svg { color: var(--accent); }
 .motion-head { position: absolute; top: 0; bottom: 0; left: -0.75px; width: 1.5px; background: var(--accent); pointer-events: none; }
 .motion-head::before { content: ""; position: absolute; top: 0; left: -3px; width: 7.5px; height: 7.5px; border-radius: 50%; background: var(--accent); }
 @media (max-height: 760px) { .motion-plot { height: 88px; } }
-@media (max-width: 1180px) { .motion-chart ul { gap: 8px; } .motion-chart li b { min-width: 4ch; } .motion-charts { gap: 14px; } }
+/* Con poco ancho la leyenda baja a su propia línea y salta de renglón: los nombres se leen enteros. */
+@container (max-width: 700px) {
+  .motion-chart figcaption { flex-wrap: wrap; }
+  .motion-chart ul { flex: 1 0 100%; flex-wrap: wrap; justify-content: flex-start; gap: 0 16px; }
+}

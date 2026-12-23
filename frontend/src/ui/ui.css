@@ -36,6 +36,7 @@
 
 /* Campos */
 .ui-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 8px; min-height: 28px; }
+.ui-field[data-wide] { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 .ui-field > label, .ui-field-label { color: var(--text-muted); }
 .ui-input {
   width: 100%; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r-md);
@@ -44,6 +45,7 @@
 .ui-input:hover { border-color: var(--border-strong); }
 .ui-input:focus { outline: none; border-color: var(--accent); }
 .ui-input[aria-invalid="true"] { border-color: var(--danger); animation: ui-shake 200ms; }
+.ui-input::placeholder, .palette input::placeholder { color: var(--text-muted); opacity: 1; }
 textarea.ui-input { height: auto; padding: 6px 8px; resize: vertical; }
 select.ui-input { cursor: pointer; }
 @keyframes ui-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
@@ -88,6 +90,12 @@ select.ui-input { cursor: pointer; }
 .ui-section-toggle svg { color: var(--text-muted); transition: transform var(--dur-panel) var(--ease-out); }
 .ui-section-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .ui-section-body { display: grid; gap: 8px; padding: 0 12px 14px; }
+
+/* Plegado dentro de un panel: la misma flecha que las secciones, no el triángulo del navegador. */
+summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px; border: solid var(--text-muted); border-width: 0 1.25px 1.25px 0; rotate: -45deg; transition: rotate var(--dur-panel) var(--ease-out); }
+details[open] > summary::before { rotate: 45deg; }
 
 /* Diálogo, menú, aviso */
 .ui-dialog, .ui-menu { opacity: 0; transition-property: opacity, transform, display, overlay; transition-duration: var(--dur-exit); transition-timing-function: var(--ease-in); transition-behavior: allow-discrete; }
