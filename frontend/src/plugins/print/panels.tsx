@@ -145,14 +145,14 @@ function SliceForm() {
   );
   return (
     <>
-      <Field label={t("print.printer")}>{(id) => (
+      <div className="print-wide"><Field label={t("print.printer")}>{(id) => (
         <><input id={id} className="ui-input" list="print-printers" placeholder={t("print.search")} defaultValue={setup.printer}
           onChange={(e) => { setSearch(e.target.value); if (found.some((p) => p.name === e.target.value)) setSetup({ printer: e.target.value }); }} />
           <datalist id="print-printers">{found.map((p) => <option key={p.name} value={p.name} />)}</datalist></>
-      )}</Field>
+      )}</Field></div>
       {setup.printer && options && <>
-        {select("process", t("print.quality"), options.processes)}
-        {select("filament", t("print.filament"), options.filaments)}
+        <div className="print-wide">{select("process", t("print.quality"), options.processes)}</div>
+        <div className="print-wide">{select("filament", t("print.filament"), options.filaments)}</div>
         <Field label={t("print.supports")}>{(id) => <Switch id={id} checked={setup.supports} onChange={(supports) => setSetup({ supports })} />}</Field>
         <Field label={t("print.infill")}>{() => <Slider label={t("print.infill")} min={0} max={100} step={5} value={setup.infill} format={(v) => `${v} %`} onCommit={(infill) => setSetup({ infill })} />}</Field>
       </>}
@@ -162,8 +162,8 @@ function SliceForm() {
         <dl className="print-result">
           {slice.time_s && <div><dt>{t("print.time")}</dt><dd>{duration(slice.time_s)}</dd></div>}
           <div><dt>{t("print.mass")}</dt><dd>{slice.filament_g ? `${num(slice.filament_g, 1)} g · ` : ""}{num(slice.filament_m, 1)} m</dd></div>
-          <div><dt>{t("print.count")}</dt><dd>{slice.layers}</dd></div>
-          <div><dt>{t("print.supportShare")}</dt><dd>{num((slice.share.support ?? 0) * 100, 0)} %</dd></div>
+          <div><dt>{t("print.count")}</dt><dd>{slice.plates.map((p) => p.layers).join(" + ")}</dd></div>
+          <div><dt>{t("print.supportShare")}</dt><dd>{num(Math.max(...slice.plates.map((p) => p.share.support ?? 0)) * 100, 0)} %</dd></div>
         </dl>
         <p className="muted">{t("print.estimate")}</p>
         <a className="ui-btn" href={slice.url} download><DownloadSimple size={16} aria-hidden />{t("print.save")}</a>

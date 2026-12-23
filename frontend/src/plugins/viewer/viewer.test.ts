@@ -1,8 +1,8 @@
-import { BoxGeometry, Mesh, Plane, Ray, Sphere, Vector3 } from "three";
+import { Box3, BoxGeometry, Mesh, PerspectiveCamera, Plane, Ray, Sphere, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Camera } from "../../core/contract.gen";
 import type { Doc } from "../../core/store";
-import { applyCamera, blendCamera, CameraRig, fitDistance, sameCamera } from "./cameras";
+import { applyCamera, blendCamera, CameraRig, fitBox, sameCamera, setDepth } from "./cameras";
 import { explodeOffsets, homeBox, stagger } from "./explode";
 import { gridScale } from "./ground";
 import { en, es } from "./messages";
@@ -15,6 +15,20 @@ const make = (poses: Record<string, [number, number, number]>, extra: object = {
   geometries: { g: cube }, groups: {}, joints: {}, steps: [], materials: {},
   parts: Object.fromEntries(Object.entries(poses).map(([id, p]) => [id, { id, geometry: "g", home: at(...p), pose: at(...p), parent: null }])), ...extra,
 }) as unknown as Doc;
+
+describe("profundidad", () => {
+  it("el suelo no se corta en la parte baja de la vista aunque la pieza sea pequeña", () => {
+    const cam = new PerspectiveCamera(35, 1);
+    cam.up.set(0, 0, 1);
+    cam.position.set(300, -375, 255);
+    cam.lookAt(0, 0, 0);
+    setDepth(cam, cam.position.length(), new Sphere(new Vector3(), 20));
+    cam.updateMatrixWorld(true);
+    const low = new Vector3(0, -1, 0.5).unproject(cam).sub(cam.position).normalize();
+    const ground = cam.position.clone().addScaledVector(low, -cam.position.z / low.z);
+    expect(ground.project(cam).z).toBeGreaterThan(-1);
+  });
+});
 
 describe("explosión", () => {
   it("sigue la trayectoria del paso y libra lo que ya estaba montado", () => {
@@ -57,8 +71,15 @@ const cam = (position: [number, number, number], projection: Camera["projection"
 
 describe("cámaras", () => {
   it("la esfera cabe en vertical y en pantallas estrechas", () => {
-    expect(fitDistance(10, 60, 1.6, false, 1)).toBeCloseTo(20);
-    expect(fitDistance(10, 60, 0.5, false, 1)).toBeGreaterThan(20);
+    const box = new Box3(new Vector3(-10, -10, -10), new Vector3(10, 10, 10)), dir = new Vector3(1, -1.25, 0.85).normalize();
+    for (const [aspect, fov] of [[1.6, 35], [0.5, 35], [1, 60]] as const) {
+      const d = fitBox(box, dir, fov, aspect, false, [0.8, 0.7]);
+      const cam = new PerspectiveCamera(fov, aspect);
+      applyCamera(cam, { position: dir.clone().multiplyScalar(d).toArray(), target: [0, 0, 0], up: [0, 0, 1], fov, projection: "perspective" }, aspect, new Sphere(new Vector3(), 18));
+      let x = 0, y = 0;
+      for (let i = 0; i < 8; i++) { const p = new Vector3(i & 1 ? 10 : -10, i & 2 ? 10 : -10, i & 4 ? 10 : -10).project(cam); x = Math.max(x, Math.abs(p.x)); y = Math.max(y, Math.abs(p.y)); }
+      expect(Math.max(x / 0.8, y / 0.7)).toBeCloseTo(1, 5);
+    }
   });
   it("la ortográfica muestra el mismo alto que la perspectiva en el objetivo", () => {
     const rig = new CameraRig(document.createElement("canvas"), new Sphere(new Vector3(), 50));

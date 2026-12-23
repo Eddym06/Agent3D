@@ -80,7 +80,8 @@ export function Viewport() {
     onClick={(e) => {
       if (Math.hypot(e.clientX - down.current[0], e.clientY - down.current[1]) > 4) return;
       const hit = target(e.clientX, e.clientY, e.altKey);
-      const more = e.ctrlKey || e.metaKey || e.shiftKey;
+      const more = e.ctrlKey || e.metaKey || e.shiftKey, { onFace } = useViewer.getState();
+      if (onFace) { if (hit?.face) onFace({ part: hit.part, face: hit.face }); return; }
       if (!hit) { if (!more) clearSelection(); }
       else if (hit.face) select([], [{ part: hit.part, face: hit.face }], more ? "toggle" : "set");
       else select([hit.part], [], more ? "toggle" : "set");

@@ -6,9 +6,9 @@ import { decodeToolpath, type Toolpath } from "./toolpath";
 
 export interface Warning { code: string; level: "high" | "medium"; message: string; faces: string[]; fix: string | null }
 export interface PartCheck { name: string; material: string; material_assumed: boolean; size: number[]; warnings: Warning[] }
+export interface PlateInfo { toolpath: string; layers: number; time_s: number | null; filament_g: number | null; filament_m: number; share: Record<string, number> }
 export interface Slice {
-  toolpath: string; url: string; layers: number; time_s: number | null; filament_g: number | null; filament_m: number;
-  share: Record<string, number>; bed: [number, number, number]; printer: string;
+  url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string;
 }
 export interface Setup { printer: string; process: string; filament: string; supports: boolean; infill: number; material: string }
 export interface Layout { bed: [number, number, number]; fits: boolean; poses: Record<string, Pose> }
@@ -20,8 +20,8 @@ const saved = (): Setup => { try { return { ...initial, ...JSON.parse(localStora
 export const usePrint = create<{
   excluded: string[]; bed: [number, number, number]; layout: Layout | null;
   check: { parts: Record<string, PartCheck>; at: unknown } | null;
-  setup: Setup; slice: Slice | null; path: Toolpath | null; layer: number; only: boolean;
-}>(() => ({ excluded: [], bed: [256, 256, 256], layout: null, check: null, setup: saved(), slice: null, path: null, layer: 0, only: false }));
+  setup: Setup; slice: Slice | null; plate: number; path: Toolpath | null; layer: number; only: boolean;
+}>(() => ({ excluded: [], bed: [256, 256, 256], layout: null, check: null, setup: saved(), slice: null, plate: 0, path: null, layer: 0, only: false }));
 
 export function setSetup(p: Partial<Setup>) {
   usePrint.setState((s) => ({ setup: { ...s.setup, ...p } }));
@@ -50,11 +50,11 @@ export function closePath() {
   useStore.setState({});
 }
 
-export async function openSlice(slice: Slice) {
-  const r = await fetch(`/api/x/print/toolpath/${slice.toolpath}`);
+export async function openSlice(slice: Slice, plate = 0) {
+  const r = await fetch(`/api/x/print/toolpath/${slice.plates[plate]!.toolpath}`);
   if (!r.ok) throw new Error(String(r.status));
   const path = decodeToolpath(await r.arrayBuffer());
-  usePrint.setState({ slice, path, layer: path.layers.length - 1, only: false });
+  usePrint.setState({ slice, plate, path, layer: path.layers.length - 1, only: false });
   useStore.setState({});
 }
 

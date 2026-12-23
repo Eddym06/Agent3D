@@ -1,10 +1,11 @@
-"""agent3d serve | mcp | contracts"""
+"""agent3d serve | mcp | contracts | skill"""
 
 from __future__ import annotations
 
 import argparse
 import logging
 import os
+import sys
 
 
 def main() -> None:
@@ -18,6 +19,8 @@ def main() -> None:
     contracts.add_argument("--check", action="store_true", help="Falla si contracts/ no está al día")
     mcp = sub.add_parser("mcp", help="Servidor MCP por stdio, conectado al Agent3D que ya esté abierto")
     mcp.add_argument("--url", default=os.environ.get("AGENT3D_URL", "http://127.0.0.1:8100"))
+    skill = sub.add_parser("skill", help="Regenera la referencia de herramientas de skill/")
+    skill.add_argument("--check", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -26,6 +29,10 @@ def main() -> None:
 
         raise SystemExit(write_contracts(check=args.check))
 
+    if args.cmd == "skill":
+        from .skill_docs import write
+
+        sys.exit(write(args.check))
     if args.cmd == "mcp":
         from .plugins.agent.mcp_server import run_stdio
 

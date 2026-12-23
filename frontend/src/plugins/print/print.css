@@ -15,12 +15,14 @@
 .print-warnings strong, .print-warnings small { display: block; }
 .print-warnings strong { font-weight: 600; }
 .print-warnings small { margin-top: 2px; color: var(--text-muted); font-size: 12px; }
+.print-wide > .ui-field { grid-template-columns: 1fr; gap: 3px; }
 .print-result { display: grid; gap: 4px; margin: 4px 0 0; }
 .print-result div { display: flex; justify-content: space-between; }
 .print-result dt { color: var(--text-muted); }
 .print-result dd { margin: 0; font-family: var(--font-mono); font-size: 12px; }
-.print-bar { display: grid; grid-template-columns: auto minmax(220px, 1fr) auto auto auto; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px; }
-.print-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
+.print-bar { display: grid; grid-template-columns: auto minmax(280px, 1fr) auto minmax(0, max-content) auto; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px; }
+.print-bar[data-plates] { grid-template-columns: auto auto minmax(280px, 1fr) auto minmax(0, max-content) auto; }
+.print-legend { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); font-size: 12px; }
 .print-legend li { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .print-legend i { width: 9px; height: 9px; border-radius: 2px; }
 .print-legend span { color: var(--text-muted); }

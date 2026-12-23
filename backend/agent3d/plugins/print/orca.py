@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -16,6 +17,9 @@ import httpx
 
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
+from . import opc
+
+log = logging.getLogger("agent3d.print")
 
 VERSION = "2.5.4"
 URL = f"https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v{VERSION}/OrcaSlicer_Windows_V{VERSION}_x64_portable.zip"
@@ -90,46 +94,69 @@ def install(home: Path, job: JobContext) -> Path:
 
 # --- Perfiles ---
 
-@lru_cache(maxsize=2)
-def _index(exe: str) -> dict[str, dict[str, dict[str, Any]]]:
-    """{tipo: {nombre: {vendor, path}}} leyendo los índices de cada fabricante."""
-    root = Path(exe).parent / "resources" / "profiles"
-    out: dict[str, dict[str, dict[str, Any]]] = {"machine": {}, "process": {}, "filament": {}}
-    for index in sorted(root.glob("*.json")):
-        try:
-            data = json.loads(index.read_text("utf-8"))
-        except (OSError, ValueError):
-            continue
-        for kind in out:
-            for item in data.get(f"{kind}_list", []):
-                path = root / index.stem / item.get("sub_path", "")
-                out[kind].setdefault(item.get("name", ""), {"vendor": index.stem, "path": path})
+Entry = dict[str, Any]  # vendor, own, inherits, includes, instantiation
+
+
+def _json_vendor(index: Path) -> dict[str, dict[str, Entry]]:
+    """Versiones anteriores a la 2.5: un índice y un JSON por perfil."""
+    data = json.loads(index.read_text("utf-8"))
+    out: dict[str, dict[str, Entry]] = {}
+    for kind in opc.KINDS:
+        out[kind] = {}
+        for item in data.get(f"{kind}_list", []):
+            try:
+                own = json.loads((index.with_suffix("") / item["sub_path"]).read_text("utf-8"))
+            except (OSError, ValueError, KeyError):
+                continue
+            inherits, active = own.pop("inherits", ""), own.pop("instantiation", "") == "true"
+            out[kind][item["name"]] = {"own": own, "inherits": inherits, "includes": own.pop("include", []), "instantiation": active}
     return out
 
 
+@lru_cache(maxsize=2)
+def _index(exe: str) -> dict[str, dict[str, dict[str, Entry]]]:
+    """{fabricante: {tipo: {nombre: perfil}}} de todos los fabricantes que trae el programa."""
+    root = Path(exe).parent / "resources" / "profiles"
+    out = {}
+    for path in sorted([*root.glob("*.opc"), *root.glob("*.json")]):
+        if path.stem in out:
+            continue
+        try:
+            out[path.stem] = opc.read(path) if path.suffix == ".opc" else _json_vendor(path)
+        except (OSError, ValueError) as exc:
+            log.warning("Perfiles de %s ignorados: %s", path.stem, exc)
+    if not any(v["machine"] for v in out.values()):
+        raise A3DError("profiles_unreadable", "No se pueden leer los perfiles de esta versión de OrcaSlicer.",
+                       hint=f"Usa la versión {VERSION}, que es la probada.")
+    return out
+
+
+_LIBRARY = "OrcaFilamentLibrary"
+
+
+def _locate(exe: str, kind: str, name: str, vendor: str) -> tuple[str, Entry]:
+    index = _index(exe)
+    for v in (vendor, _LIBRARY, *index):
+        if v in index and name in index[v][kind]:
+            return v, index[v][kind][name]
+    raise A3DError("profile_not_found", f"No existe el perfil «{name}».", status=404, hint="Consulta los nombres exactos con print.profiles.")
+
+
 @lru_cache(maxsize=20_000)
-def flat(exe: str, kind: str, name: str) -> dict[str, Any]:
+def flat(exe: str, kind: str, name: str, vendor: str = "") -> dict[str, Any]:
     """Perfil con toda su herencia resuelta: la línea de comandos de Orca no la resuelve."""
-    entry = _index(exe)[kind].get(name)
-    if entry is None:
-        raise A3DError("profile_not_found", f"No existe el perfil «{name}».", status=404, hint="Consulta print.profiles.")
-    data = json.loads(entry["path"].read_text("utf-8"))
-    parent = data.get("inherits")
-    base = dict(flat(exe, kind, parent)) if parent and parent != name else {}
-    base.pop("instantiation", None)
-    return {**base, **data}
+    vendor, entry = _locate(exe, kind, name, vendor)
+    out: dict[str, Any] = {}
+    for parent in [entry["inherits"], *entry["includes"]]:
+        if parent and parent != name:
+            out.update(flat(exe, kind, parent, vendor))
+    return {**out, **entry["own"], "name": name}
 
 
 def printers(exe: str, search: str) -> list[dict[str, Any]]:
     words = search.lower().split()
-    out = []
-    for name, entry in _index(exe)["machine"].items():
-        if not all(w in f"{entry['vendor']} {name}".lower() for w in words) or not entry["path"].is_file():
-            continue
-        data = json.loads(entry["path"].read_text("utf-8"))
-        if data.get("instantiation") == "true":
-            out.append({"name": name, "vendor": entry["vendor"]})
-    return out
+    return [{"name": name, "vendor": vendor} for vendor, kinds in _index(exe).items() for name, e in kinds["machine"].items()
+            if e["instantiation"] and all(w in f"{vendor} {name}".lower() for w in words)]
 
 
 def bed_of(machine: dict[str, Any]) -> list[float]:
@@ -141,30 +168,27 @@ def bed_of(machine: dict[str, Any]) -> list[float]:
 
 
 def compatible(exe: str, kind: str, machine: str) -> list[str]:
-    vendor = _index(exe)["machine"][machine]["vendor"]
-    out = []
-    for name, entry in _index(exe)[kind].items():
-        if entry["vendor"] not in (vendor, "OrcaFilamentLibrary"):
-            continue
-        try:
-            data = flat(exe, kind, name)
-        except (A3DError, OSError, ValueError):
-            continue
-        allowed = data.get("compatible_printers") or []
-        if data.get("instantiation") == "true" and (machine in allowed or (not allowed and entry["vendor"] == "OrcaFilamentLibrary")):
-            out.append(name)
+    vendor = _locate(exe, "machine", machine, "")[0]
+    out = set()
+    for v in {vendor, _LIBRARY} & set(_index(exe)):
+        for name, entry in _index(exe)[v][kind].items():
+            if not entry["instantiation"]:
+                continue
+            allowed = flat(exe, kind, name, v).get("compatible_printers") or []
+            if machine in allowed or (not allowed and v == _LIBRARY):
+                out.add(name)
     return sorted(out)
 
 
-def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str, Any]], job: JobContext) -> tuple[str, Path]:
-    """Lamina y devuelve (gcode, archivo .gcode.3mf)."""
+def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str, Any]], job: JobContext) -> tuple[list[str], Path]:
+    """Lamina y devuelve (gcode de cada placa, archivo .gcode.3mf)."""
     files = {}
     for kind, data in profiles.items():
         files[kind] = work / f"{kind}.json"
         files[kind].write_text(json.dumps({**data, "from": "system", "type": kind}, ensure_ascii=False), "utf-8")
     out = work / "salida.gcode.3mf"
     args = [str(exe), "--load-settings", f"{files['machine']};{files['process']}", "--load-filaments", str(files["filament"]),
-            "--arrange", "1", "--orient", "0", "--allow-newer-file", "--slice", "0", "--outputdir", str(work),
+            "--arrange", "1", "--allow-rotations", "--orient", "0", "--allow-newer-file", "--slice", "0", "--outputdir", str(work),
             "--export-3mf", out.name, *map(str, stls)]
 
     def on_line(line: str) -> None:
@@ -174,8 +198,9 @@ def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str
     code, log = job.run_process(args, cwd=work, on_line=on_line, timeout=1800)
     if out.is_file():
         with zipfile.ZipFile(out) as z:
-            if name := next((n for n in z.namelist() if n.endswith(".gcode")), None):
-                return z.read(name).decode("utf-8", "replace"), out
+            names = sorted((n for n in z.namelist() if n.endswith(".gcode")), key=lambda n: (len(n), n))
+            if names:
+                return [z.read(n).decode("utf-8", "replace") for n in names], out
     reason = ""
     result = work / "result.json"
     if result.is_file():

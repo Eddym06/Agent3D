@@ -1,5 +1,5 @@
 /** Cámaras: perspectiva y ortográfica con los mismos datos (posición, objetivo y ángulo), y su control. */
-import { OrthographicCamera, PerspectiveCamera, type Sphere, Vector3 } from "three";
+import { type Box3, OrthographicCamera, PerspectiveCamera, type Sphere, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Camera } from "../../core/contract.gen";
 
@@ -33,7 +33,8 @@ export function setDepth(cam: ViewCamera, distance: number, scene: Sphere) {
   const depth = scene.center.clone().sub(cam.position).dot(forward);
   const radius = Math.max(scene.radius, 1e-3) * 1.05;
   if (cam instanceof PerspectiveCamera) {
-    cam.near = Math.max(depth - radius, distance / 400, 1e-3);
+    // El suelo llega más cerca que las piezas: un plano cercano ajustado solo a ellas lo cortaba y dejaba una franja vacía abajo.
+    cam.near = Math.max(Math.min(depth - radius, distance * 0.04), distance / 400, 1e-3);
     cam.far = Math.max(depth + radius, distance * 6, cam.near * 10);
   } else {
     // Un ortográfico puede tener la pieza detrás de la cámara: el plano cercano admite valores negativos.
@@ -43,11 +44,20 @@ export function setDepth(cam: ViewCamera, distance: number, scene: Sphere) {
   cam.updateProjectionMatrix();
 }
 
-/** Distancia a la que una esfera cabe entera en la vista. */
-export function fitDistance(radius: number, fov: number, aspect: number, orthographic: boolean, margin = 1.08): number {
-  const half = (fov * Math.PI) / 360;
-  if (orthographic) return (radius * margin) / (Math.tan(half) * Math.min(1, aspect));
-  return (radius * margin) / Math.sin(Math.min(half, Math.atan(Math.tan(half) * aspect)));
+/** Distancia mínima a la que una caja cabe entera mirando en `dir` (hacia la cámara). `fill` es la parte útil del ancho y del alto. */
+export function fitBox(box: Box3, dir: Vector3, fov: number, aspect: number, orthographic: boolean, fill: [number, number]): number {
+  const center = box.getCenter(new Vector3()), back = dir.clone().normalize();
+  const right = new Vector3(0, 0, 1).cross(back);
+  if (right.lengthSq() < 1e-10) right.set(1, 0, 0);
+  right.normalize();
+  const up = back.clone().cross(right), tan = Math.tan((fov * Math.PI) / 360), v = new Vector3();
+  let distance = 0;
+  for (let i = 0; i < 8; i++) {
+    v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(center);
+    const wide = Math.max(Math.abs(v.dot(right)) / (tan * aspect * fill[0]), Math.abs(v.dot(up)) / (tan * fill[1]));
+    distance = Math.max(distance, wide + (orthographic ? 0 : v.dot(back)));
+  }
+  return distance;
 }
 
 export class CameraRig {
