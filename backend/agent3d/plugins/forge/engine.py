@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
-from build123d import Plane, Shape
+from build123d import Compound, Plane, Shape
 from nanocct.gp import gp_Trsf
 
 from ...core.errors import A3DError
@@ -91,6 +91,77 @@ class Result:
     notes: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     reused: int = 0
+
+
+@dataclass
+class PieceOut:
+    """Una pieza de un conjunto: su forma, su sitio y lo que se dijo de ella."""
+
+    name: str  # Identificador en el conjunto
+    label: str  # Texto visible
+    body: Body
+    matrix: Any  # Local a conjunto, 4×4 (la misma forma que usa `Pose`)
+    settings: dict[str, str] = field(default_factory=dict)
+    params: list[dict[str, Any]] = field(default_factory=list)
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    checks: list[dict[str, Any]] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    reused: int = 0
+
+
+@dataclass
+class JointOut:
+    """Una unión del conjunto, con su origen y su eje en coordenadas del conjunto."""
+
+    name: str
+    type: str  # fixed, revolute o slider
+    parent: str
+    child: str
+    origin: tuple[float, float, float]
+    axis: tuple[float, float, float]
+    limits: tuple[float, float] | None = None  # grados o mm, según el tipo
+
+
+@dataclass
+class FitOut:
+    """Un encaje declarado entre un eje y un agujero, con su holgura radial (mm por lado)."""
+
+    name: str
+    kind: str  # press, snap, turn o slide
+    clearance: float
+    shaft_piece: str
+    shaft_step: str
+    shaft_face: str
+    hole_piece: str
+    hole_step: str
+    hole_face: str
+    shaft_radius: float
+    hole_radius: float
+    actual_clearance: float
+    origin: tuple[float, float, float]
+    axis: tuple[float, float, float]
+
+
+@dataclass
+class AssemblyResult:
+    """Texto → conjunto: piezas colocadas, uniones y encajes como datos simples."""
+
+    name: str
+    pieces: list[PieceOut] = field(default_factory=list)
+    joints: list[JointOut] = field(default_factory=list)
+    fits: list[FitOut] = field(default_factory=list)
+    params: list[dict[str, Any]] = field(default_factory=list)
+    checks: list[dict[str, Any]] = field(default_factory=list)
+    settings: dict[str, str] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    reused: int = 0
+    body: Body = field(default_factory=lambda: Body(None))  # Vistas juntas, para leer y para las pruebas
+
+    @property
+    def steps(self) -> list[dict[str, Any]]:
+        return [{"name": f"{p.name}.{x['name']}", **{k: v for k, v in x.items() if k != "name"}} for p in self.pieces for x in p.steps]
 
 
 def frame(at: np.ndarray, n: np.ndarray, local: np.ndarray, turn: float) -> np.ndarray:
@@ -541,9 +612,9 @@ class Engine:
         for n, f in inner.steps.items():
             scope.steps[f"{x.name}.{n}"] = f
 
-    def checks(self, scope: Scope) -> None:
+    def checks(self, scope: Scope, block: s.Block | None = None) -> None:
         """Los `must`: se dicen todos, cumplan o no. No impiden crear la pieza."""
-        rules = [x for x in self.program.part.body if x.kind == "must"]
+        rules = [x for x in (block or self.program.part).body if x.kind == "must"]
         if not rules:
             return
         lo, hi = self.box()
@@ -573,11 +644,539 @@ def transform(m: np.ndarray) -> gp_Trsf:
     return Plane(origin=tuple(m[:3, 3]), x_dir=tuple(m[:3, 0]), z_dir=tuple(m[:3, 2])).location.wrapped.Transformation()
 
 
-def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False) -> Result:
-    """Texto → pieza. `density` da los kg/m³ de un material, para los `must` de masa. `original` es la forma de un STEP para `import original`."""
+# --- Conjuntos --------------------------------------------------------------------------------------
+
+FIT_KINDS = ("press", "snap", "turn", "slide")
+
+
+@dataclass
+class _PieceState:
+    out: PieceOut
+    scope: Scope
+    placed: bool = False
+
+
+@dataclass
+class _FaceRef:
+    piece: str
+    state: _PieceState
+    step: str
+    label: str | None
+    text: str
+    roots: tuple[Root, ...]
+    faces: tuple[Any, ...]
+
+
+@dataclass
+class _Axis:
+    origin: np.ndarray
+    direction: np.ndarray
+    axial: bool
+    radius: float | None = None
+
+
+def _world(m: np.ndarray, q: Any) -> np.ndarray:
+    return m[:3, :3] @ np.asarray(q, float) + m[:3, 3]
+
+
+def _world_dir(m: np.ndarray, d: Any) -> np.ndarray:
+    return solid._u(m[:3, :3] @ np.asarray(d, float))
+
+
+def _direction(node: Any, scope: Scope) -> tuple[float, ...]:
+    if isinstance(node, s.Neg) and isinstance(node.a, s.Name) and f"-{node.a.id}" in b.WAYS:
+        return b.WAYS[f"-{node.a.id}"]
+    if isinstance(node, s.Name) and node.id in b.WAYS and node.id not in scope.values:
+        return b.WAYS[node.id]
+    return b.direction(value(node, scope))
+
+
+def _resolve_ref(node: Any, states: dict[str, _PieceState], scope: Scope) -> _FaceRef:
+    """`piece.paso.cara` o `piece.paso.side[0]` dentro del conjunto."""
+    text, trail = s.show(node), []
+    while isinstance(node, (s.Attr, s.Index)):
+        if isinstance(node, s.Attr):
+            trail.append(node.name)
+        else:
+            i = value(node.at, scope)
+            if not isinstance(i, Q) or i.d != NONE or i.v != int(i.v) or i.v < 0:
+                raise Wrong(f"en «{text}» el índice tiene que ser un número entero.", "Escribe un índice desde 0, como side[0].")
+            trail.append(f"[{int(i.v)}]")
+        node = node.of
+    if not isinstance(node, s.Name):
+        raise Wrong(f"«{text}» no es una cara ni un eje.", "Se escriben pieza.paso.cara, como hoja.cuerpo.top.")
+    piece_id = node.id
+    if piece_id not in states:
+        raise Wrong(f"no existe la pieza «{piece_id}».{close(piece_id, states)}", f"Piezas: {', '.join(states) or 'ninguna'}.")
+    state = states[piece_id]
+    if not trail:
+        raise Wrong(f"«{text}» nombra la pieza entera: falta el paso y la cara.", "Escribe pieza.paso.cara, como hoja.cuerpo.top.")
+    trail.reverse()
+    first = trail[0]
+    if first not in state.scope.steps:
+        raise Wrong(f"en «{piece_id}» no hay ningún paso «{first}».{close(first, state.scope.steps)}", f"Pasos: {', '.join(state.scope.steps) or 'ninguno'}.")
+    full = state.scope.steps[first]
+    trail = trail[1:]
+    while trail and not trail[0].startswith("[") and f"{full}.{trail[0]}" in state.scope.steps:
+        full = state.scope.steps[f"{full}.{trail[0]}"]
+        trail.pop(0)
+    label = "".join(t if t.startswith("[") else (f".{t}" if k else t) for k, t in enumerate(trail)) or None
+    body = state.out.body
+    roots = tuple(body.find(full, label))
+    shown = full + (("" if label and label.startswith("[") else ".") + label if label else "")
+    if not roots:
+        have = [x for x in body.labels(full, alive=False) if not x.startswith("[")]
+        raise Wrong(f"«{text}» no existe.{close(label or '', have)}", f"«{piece_id}» tiene: {', '.join(have) or 'ninguna cara'}.")
+    if not any(r.faces for r in roots):
+        raise Wrong(f"«{text}» ya no está: un paso anterior la quitó entera.", f"De «{shown}» quedan: {', '.join(x for x in body.labels(full) if not x.startswith('[')) or 'ninguna'}.")
+    faces = tuple(dict.fromkeys(f for r in roots if r.faces for f in r.faces))
+    return _FaceRef(piece_id, state, full, label, text, roots, faces)
+
+
+def _one_face(ref: _FaceRef) -> Any:
+    if len(ref.faces) != 1:
+        raise Wrong(f"«{ref.text}» son {len(ref.faces)} caras y aquí va una.", "Elige una con su número, como side[0], o con un paso «face near […]».")
+    return ref.faces[0]
+
+
+def _face_axis(state: _PieceState, face: Any) -> _Axis:
+    m, kind = state.out.matrix, face.geom_type.name
+    if kind in ("CYLINDER", "CONE", "TORUS"):
+        axis = face.axis_of_rotation
+        return _Axis(_world(m, tuple(axis.position)), _world_dir(m, tuple(axis.direction)), True, float(face.radius) if kind == "CYLINDER" else None)
+    if kind == "PLANE":
+        return _Axis(_world(m, tuple(face.position_at(0.5, 0.5))), _world_dir(m, tuple(face.normal_at())), False)
+    raise Wrong(f"esa cara ({kind.lower()}) no tiene eje.", "Usa una cara plana, un cilindro, un cono o un toro.")
+
+
+def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
+    vals: dict[str, Any] = {"on": None, "on_axis": None, "at": None, "dir": None, "turn": 0.0, "lift": 0.0, "flip": False}
+    seen: set[str] = set()
+    terms, i = stmt.terms, 0
+    while i < len(terms):
+        t = terms[i]
+        i += 1
+        if not isinstance(t, s.Name):
+            raise Wrong(f"«place» no sabe qué hacer con «{s.show(t)}».", "Campos: on, on axis, at, dir, turn, lift, flip.")
+        key = t.id
+        if key == "flip":
+            if key in seen:
+                raise Wrong("«flip» está dos veces.", "Pon flip una sola vez.")
+            seen.add(key)
+            vals["flip"] = True
+            continue
+        if key not in ("on", "at", "dir", "turn", "lift"):
+            raise Wrong(f"«place» no sabe qué hacer con «{key}».", "Campos: on, on axis, at, dir, turn, lift, flip.")
+        if key in seen:
+            raise Wrong(f"«{key}» está dos veces.", "Da cada campo una sola vez.")
+        seen.add(key)
+        if i >= len(terms):
+            raise Wrong(f"falta el valor de «{key}».", "Cada campo lleva su valor: on, on axis, at, dir, turn o lift.")
+        v = terms[i]
+        i += 1
+        if key == "on":
+            if isinstance(v, s.Name) and v.id == "axis":
+                if i >= len(terms):
+                    raise Wrong("falta la cara del eje: on axis pieza.paso.side.", "Escribe on axis pieza.paso.cara, como on axis hoja.rulo.side.")
+                vals["on_axis"] = terms[i]
+                i += 1
+            else:
+                vals["on"] = v
+        elif key == "at":
+            vals["at"] = b.place(value(v, scope))
+        elif key == "dir":
+            vals["dir"] = _direction(v, scope)
+        elif key == "turn":
+            vals["turn"] = b.angle(value(v, scope))
+        elif key == "lift":
+            vals["lift"] = b.length(value(v, scope))
+    return vals
+
+
+def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope) -> None:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en place.", "Coloca la pieza siempre o quita la condición.")
+    target = stmt.name
+    if target not in states:
+        raise Wrong(f"no existe la pieza «{target}».{close(target, states)}", f"Piezas: {', '.join(states)}.")
+    state = states[target]
+    if state.placed:
+        raise Wrong(f"la pieza «{target}» ya está colocada.", "Cada pieza va en un solo sitio.")
+    vals = _place_fields(stmt, scope)
+    turn, lift = float(vals["turn"]), float(vals["lift"])
+    if vals["on"] is not None:
+        if vals["dir"] is not None:
+            raise Wrong("lleva «on» y «dir»: da solo uno.", "Elige una cara con on o una dirección con dir, no las dos.")
+        node = vals["on"]
+        if isinstance(node, s.Name) and node.id in b.PLANES:
+            n, center = np.array(b.PLANES[node.id], float), np.zeros(3)
+        else:
+            ref = _resolve_ref(node, states, scope)
+            if ref.piece == target:
+                raise Wrong("una pieza se coloca respecto de otra, no de sí misma.", "Usa una cara o un eje de otra pieza ya colocada.")
+            if not states[ref.piece].placed:
+                raise Wrong(f"coloca antes la pieza «{ref.piece}».", "La pieza que sirve de referencia va primero.")
+            if any(f.geom_type.name != "PLANE" for f in ref.faces):
+                if len(ref.faces) == 1 and ref.faces[0].geom_type.name in ("CYLINDER", "CONE", "TORUS"):
+                    raise Wrong(f"«{ref.text}» es un eje, no una cara plana.", "Para alinear ejes usa «on axis …»; para apoyar, una cara plana.")
+                raise Wrong(f"«{ref.text}» no es plana.", "Usa «on» con una cara plana o «on axis» con un cilindro.")
+            pm = states[ref.piece].out.matrix
+            n = solid._u(pm[:3, :3] @ np.array(tuple(ref.faces[0].normal_at()), float))
+            p0 = _world(pm, tuple(ref.faces[0].position_at(0.5, 0.5)))
+            if any(float(solid._u(pm[:3, :3] @ np.array(tuple(f.normal_at()), float)) @ n) < 1 - 1e-6 or abs(float((_world(pm, tuple(f.position_at(0.5, 0.5))) - p0) @ n)) > 1e-3 for f in ref.faces[1:]):
+                raise Wrong(f"«{ref.text}» son varias caras en planos distintos.", "Elige una, como side[0].")
+            center = _world(pm, tuple(ref.roots[0].center))
+            center = center - n * float((center - p0) @ n)
+        base = frame(np.zeros(3), n, np.eye(3), 0.0)
+        pts = vals["at"] or ((0.0, 0.0),)
+        if len(pts) != 1:
+            raise Wrong("una pieza va en un solo sitio.", "Quita los puntos de más.")
+        q = pts[0]
+        if len(q) == 2:
+            spot = center + base[:3, 0] * float(q[0]) + base[:3, 1] * float(q[1])
+        else:
+            spot = np.array(q, float)
+            spot = spot - n * float((spot - center) @ n)
+        m = frame(spot + n * lift, n, np.eye(3), turn)
+    elif vals["on_axis"] is not None:
+        if vals["dir"] is not None:
+            raise Wrong("lleva «on» y «dir»: da solo uno.", "Elige un eje con on axis o una dirección con dir, no las dos.")
+        ref = _resolve_ref(vals["on_axis"], states, scope)
+        if ref.piece == target:
+            raise Wrong("una pieza se coloca respecto de otra, no de sí misma.", "Usa una cara o un eje de otra pieza ya colocada.")
+        if not states[ref.piece].placed:
+            raise Wrong(f"coloca antes la pieza «{ref.piece}».", "La pieza que sirve de referencia va primero.")
+        face = _one_face(ref)
+        ax = _face_axis(states[ref.piece], face)
+        if not ax.axial:
+            raise Wrong(f"«{ref.text}» no es un eje: es una cara plana.", "Usa «on» para apoyar en una cara plana.")
+        n = -ax.direction if vals["flip"] else ax.direction
+        origin = ax.origin.copy()
+        if vals["at"] is not None:
+            pts = vals["at"]
+            if len(pts) != 1:
+                raise Wrong("una pieza va en un solo sitio.", "Quita los puntos de más.")
+            q = pts[0]
+            if len(q) != 3:
+                raise Wrong("sobre un eje, at es un punto [x, y, z].", "Usa lift para deslizarlo por el eje.")
+            at = np.array(q, float)
+            origin = ax.origin + ax.direction * float((at - ax.origin) @ ax.direction)
+        origin = origin + n * lift
+        m = frame(origin, n, np.eye(3), turn)
+    else:
+        n = solid._u(np.array(vals["dir"], float)) if vals["dir"] is not None else np.array((0.0, 0.0, 1.0), float)
+        pts = vals["at"] or ((0.0, 0.0, 0.0),)
+        if len(pts) != 1:
+            raise Wrong("una pieza va en un solo sitio.", "Quita los puntos de más.")
+        q = pts[0]
+        spot = np.array((float(q[0]), float(q[1]), 0.0)) if len(q) == 2 else np.array(q, float)
+        m = frame(spot + n * lift, n, np.eye(3), turn)
+    state.out.matrix = m
+    state.placed = True
+
+
+def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names: set[str]) -> JointOut:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en joint.", "Una unión se declara siempre.")
+    terms = stmt.terms
+    if len(terms) < 3:
+        raise Wrong(f"a la unión «{stmt.name}» le faltan piezas.", "Ejemplo: joint giro = revolute base tapa on base.eje.side limits -90 deg to 90 deg")
+    kind_term, parent_term, child_term = terms[0], terms[1], terms[2]
+    if not isinstance(kind_term, s.Name) or kind_term.id not in ("fixed", "revolute", "slider"):
+        raise Wrong(f"el tipo de unión «{s.show(kind_term)}» no vale.", "Usa fixed, revolute o slider.")
+    kind = kind_term.id
+    if not isinstance(parent_term, s.Name) or parent_term.id not in states:
+        raise Wrong(f"no existe la pieza «{s.show(parent_term)}».{close(s.show(parent_term), states)}", f"Piezas: {', '.join(states)}.")
+    if not isinstance(child_term, s.Name) or child_term.id not in states:
+        raise Wrong(f"no existe la pieza «{s.show(child_term)}».{close(s.show(child_term), states)}", f"Piezas: {', '.join(states)}.")
+    parent, child = parent_term.id, child_term.id
+    if parent == child:
+        raise Wrong("una unión necesita dos piezas distintas.", "Elige otra pieza para la base o para la que se mueve.")
+    vals: dict[str, Any] = {"on": None, "axis": None, "at": None, "limits": None}
+    seen: set[str] = set()
+    i = 3
+    while i < len(terms):
+        kw = terms[i]
+        i += 1
+        if not isinstance(kw, s.Name) or kw.id not in vals:
+            raise Wrong(f"«joint» no sabe qué hacer con «{s.show(kw)}».", "Campos: on, axis, at, limits a to b.")
+        if kw.id in seen:
+            raise Wrong(f"«{kw.id}» está dos veces.", "Da cada campo una sola vez.")
+        seen.add(kw.id)
+        if kw.id == "limits":
+            if i + 2 >= len(terms):
+                raise Wrong("«limits» va de un tope a otro: limits -90 deg to 90 deg.", "Indica los dos topes con su unidad: grados en revolute y mm en slider.")
+            low_node = terms[i]
+            i += 1
+            if not (isinstance(terms[i], s.Name) and terms[i].id == "to"):
+                raise Wrong("«limits» va de un tope a otro: limits -90 deg to 90 deg.", "Indica los dos topes con su unidad: grados en revolute y mm en slider.")
+            i += 1
+            vals["limits"] = (low_node, terms[i])
+            i += 1
+        else:
+            if i >= len(terms):
+                raise Wrong(f"falta el valor de «{kw.id}».", "Cada campo lleva su valor después de su nombre.")
+            node = terms[i]
+            i += 1
+            if kw.id == "on":
+                vals["on"] = node
+            elif kw.id == "axis":
+                vals["axis"] = _direction(node, scope)
+            elif kw.id == "at":
+                vals["at"] = b.point(value(node, scope))
+    if vals["on"] is not None and vals["axis"] is not None:
+        raise Wrong("lleva «on» y «axis»: da solo uno.", "Usa una cara de la que sacar el eje, o axis con un punto at.")
+    origin: np.ndarray | None = None
+    axis_vec: np.ndarray | None = None
+    if vals["on"] is not None:
+        ref = _resolve_ref(vals["on"], states, scope)
+        if ref.piece not in (parent, child):
+            raise Wrong(f"la cara «{ref.text}» no es de «{parent}» ni de «{child}».", "El eje de la unión sale de una de las dos piezas.")
+        ax = _face_axis(states[ref.piece], _one_face(ref))
+        origin, axis_vec = ax.origin.copy(), ax.direction.copy()
+        if vals["at"] is not None:
+            p = np.array(vals["at"], float)
+            if ax.axial:
+                origin = ax.origin + ax.direction * float((p - ax.origin) @ ax.direction)
+            else:
+                origin = p - ax.direction * float((p - ax.origin) @ ax.direction)
+    elif vals["axis"] is not None:
+        axis_vec = solid._u(np.array(vals["axis"], float))
+        if vals["at"] is not None:
+            origin = np.array(vals["at"], float)
+        elif kind == "fixed":
+            origin = states[child].out.matrix[:3, 3].copy()
+        else:
+            raise Wrong("un eje pasa por un punto: falta «at».", "Añade at [x, y, z] mm con un punto del eje.")
+    else:
+        if kind == "fixed":
+            origin = states[child].out.matrix[:3, 3].copy()
+            axis_vec = np.array((0.0, 0.0, 1.0), float)
+        else:
+            raise Wrong(f"una unión {kind} necesita su eje: usa «on <cara>» o «axis <dirección> at [...]».", "El eje puede salir de un cilindro, de un agujero o de una dirección.")
+    limits = None
+    if vals["limits"] is not None:
+        if kind == "fixed":
+            raise Wrong("una unión fija no se mueve: no admite topes.", "Quita limits o usa revolute o slider.")
+        low_node, high_node = vals["limits"]
+        conv = b.angle if kind == "revolute" else b.length
+        low, high = float(conv(value(low_node, scope))), float(conv(value(high_node, scope)))
+        if low > high + 1e-9:
+            raise Wrong(f"el tope de abajo ({low:g}) es mayor que el de arriba ({high:g}).", "Escribe primero el tope menor y después el mayor.")
+        limits = (low, high)
+    if stmt.name in names:
+        raise Wrong(f"la unión «{stmt.name}» ya existe.", "Pon otro nombre a la unión.")
+    names.add(stmt.name)
+    assert origin is not None and axis_vec is not None
+    return JointOut(stmt.name, kind, parent, child, tuple(float(round(x, 9)) for x in origin), tuple(float(round(x, 9)) for x in solid._u(axis_vec)), limits)
+
+
+def _axial_span(state: _PieceState, face: Any, direction: np.ndarray) -> tuple[float, float]:
+    bb = face.bounding_box()
+    corners = np.array([(x, y, z) for x in (bb.min.X, bb.max.X) for y in (bb.min.Y, bb.max.Y) for z in (bb.min.Z, bb.max.Z)], float)
+    world = corners @ state.out.matrix[:3, :3].T + state.out.matrix[:3, 3]
+    along = world @ direction
+    return float(along.min()), float(along.max())
+
+
+def _apply_fit(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names: set[str]) -> FitOut:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en fit.", "Un encaje se declara siempre.")
+    terms = stmt.terms
+    if len(terms) != 7 or not (isinstance(terms[1], s.Name) and terms[1].id == "in") or not (isinstance(terms[3], s.Name) and terms[3].id == "kind") or not (isinstance(terms[5], s.Name) and terms[5].id == "clearance"):
+        raise Wrong(f"un encaje se escribe «fit {stmt.name} = eje in agujero kind turn clearance 0.3 mm».", "Va entre dos caras cilíndricas, de la pieza del eje y de la del agujero.")
+    kind_term = terms[4]
+    if not isinstance(kind_term, s.Name) or kind_term.id not in FIT_KINDS:
+        raise Wrong(f"el tipo de encaje «{s.show(kind_term)}» no vale.", f"Usa {', '.join(FIT_KINDS)}.")
+    kind = kind_term.id
+    clearance = float(b.length(value(terms[6], scope)))
+    if clearance < 0:
+        raise Wrong(f"la holgura no puede ser negativa ({clearance:g} mm).", "El eje tiene que caber en el agujero: usa una holgura mayor o igual que 0.")
+    if stmt.name in names:
+        raise Wrong(f"el encaje «{stmt.name}» ya existe.", "Pon otro nombre al encaje.")
+    shaft_ref, hole_ref = _resolve_ref(terms[0], states, scope), _resolve_ref(terms[2], states, scope)
+    if shaft_ref.piece == hole_ref.piece:
+        raise Wrong("un encaje une dos piezas distintas.", "El eje y su agujero tienen que ser de piezas diferentes.")
+    shaft_face, hole_face = _one_face(shaft_ref), _one_face(hole_ref)
+    if shaft_face.geom_type.name != "CYLINDER" or hole_face.geom_type.name != "CYLINDER":
+        raise Wrong("un encaje va entre dos caras cilíndricas: el eje y su agujero.", "Usa la pared de un cilindro o de un agujero.")
+    shaft_radius, hole_radius = float(shaft_face.radius), float(hole_face.radius)
+    shaft_axis, hole_axis = _face_axis(states[shaft_ref.piece], shaft_face), _face_axis(states[hole_ref.piece], hole_face)
+    if abs(float(shaft_axis.direction @ hole_axis.direction)) < 1 - 1e-6:
+        raise Wrong("el eje y el agujero no están alineados.", "Coloca una pieza con «on axis» usando la cara del eje o del agujero.")
+    gap = hole_axis.origin - shaft_axis.origin
+    off_axis = float(np.linalg.norm(gap - shaft_axis.direction * float(gap @ shaft_axis.direction)))
+    if off_axis > 1e-3:
+        raise Wrong(f"el eje y el agujero no comparten eje: están a {off_axis:.3g} mm.", "Colócalos con «on axis» sobre la misma cara.")
+    lo1, hi1 = _axial_span(states[shaft_ref.piece], shaft_face, shaft_axis.direction)
+    lo2, hi2 = _axial_span(states[hole_ref.piece], hole_face, shaft_axis.direction)
+    if min(hi1, hi2) - max(lo1, lo2) <= 1e-6:
+        raise Wrong("el eje y el agujero no se solapan a lo largo del eje.", "Acerca la pieza con lift o con at.")
+    actual = hole_radius - shaft_radius
+    if actual < -1e-9:
+        raise Wrong(f"el eje (Ø{2 * shaft_radius:g} mm) no cabe en el agujero (Ø{2 * hole_radius:g} mm).", "Reduce el eje o agranda el agujero.")
+    if abs(actual - clearance) > 1e-3:
+        raise Wrong(f"el encaje declara {clearance:g} mm de holgura por lado y mide {actual:g} mm.", "Iguala el diámetro del agujero al del eje más dos veces la holgura.")
+    names.add(stmt.name)
+    return FitOut(stmt.name, kind, clearance, shaft_ref.piece, shaft_ref.step, shaft_ref.label or "", hole_ref.piece, hole_ref.step, hole_ref.label or "", shaft_radius, hole_radius, actual,
+                  tuple(float(round(x, 9)) for x in shaft_axis.origin), tuple(float(round(x, 9)) for x in shaft_axis.direction))
+
+
+def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
+    """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar."""
+    notes: list[str] = []
+    world = [moved(p.body, transform(p.matrix)) for p in pieces]
+    boxes = []
+    for w in world:
+        bb = w.shape.bounding_box(optimal=False)
+        boxes.append((np.array(tuple(bb.min)), np.array(tuple(bb.max))))
+    for i in range(len(pieces)):
+        for j in range(i + 1, len(pieces)):
+            lo, hi = np.maximum(boxes[i][0], boxes[j][0]), np.minimum(boxes[i][1], boxes[j][1])
+            if np.any(hi - lo <= 1e-9):
+                continue
+            got = combine("keep", Body(world[i].shape), Body(world[j].shape))
+            if got is None:
+                notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
+                continue
+            if got.shape is not None:
+                shared = got.volume
+                if shared > 1e-4:
+                    raise Wrong(f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³.", "Muévelas con place o deja una holgura entre ellas.")
+    return notes
+
+
+def _combined_body(pieces: list[PieceOut]) -> Body:
+    world = [moved(p.body, transform(p.matrix)) for p in pieces]
+    shapes = [w.shape for w in world]
+    shape = shapes[0] if len(shapes) == 1 else Compound(children=shapes)
+    roots = tuple(Root(frozenset(f"{p.name}|{n}" for n in r.names), r.center, r.faces) for p, w in zip(pieces, world, strict=True) for r in w.roots)
+    return Body(shape, roots)
+
+
+def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None) -> tuple[Engine, Scope]:
+    sub = Engine(program, original, cache, quick)
+    sub.out = Result(block.label or block.name, sub.body)
+    sub.out.settings = dict(common_settings)
+    sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
+    scope = Scope(values=dict(common.values))
+    sub.block(block, scope, "", {}, 0)
+    if sub.problems:
+        raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
+    if sub.body.shape is None:
+        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» no crea ninguna pieza.", "Añade al menos un paso «cuerpo = add …».")], "forge_failed")
+    if (n := len(sub.body.shape.solids())) > 1:
+        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza.")], "forge_failed")
+    material = sub.out.settings.get("material")
+    if material is not None and density is not None:
+        sub.out.settings["density"] = str(density(str(material)))
+    sub.checks(scope, block)
+    sub.out.settings.pop("density", None)
+    sub.out.body = sub.body
+    return sub, scope
+
+
+def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, density: Callable[[str], float] | None) -> None:
+    if not rules:
+        return
+    volume = sum(p.body.volume for p in result.pieces)
+    area = sum(float(p.body.shape.area) for p in result.pieces)
+    bb = result.body.shape.bounding_box(optimal=False)
+    lo, hi = np.array(tuple(bb.min)), np.array(tuple(bb.max))
+    facts: dict[str, Any] = {"volume": Q(volume, (3, 0, 0, 0)), "area": Q(area, (2, 0, 0, 0)), "size": {k: Q(float(hi[i] - lo[i]), LENGTH) for i, k in enumerate("xyz")}}
+    if density is not None:
+        masses, ok = [], True
+        for p in result.pieces:
+            material = p.settings.get("material")
+            if material is None:
+                ok = False
+                break
+            masses.append(p.body.volume * float(density(str(material))) * 1e-6)
+        if ok:
+            facts["mass"] = Q(sum(masses), MASS)
+    inner = Scope({**facts, **scope.values})
+    for x in rules:
+        try:
+            ok = value(x.value, inner)
+            if not isinstance(ok, bool):
+                raise Wrong("«must» lleva una comparación, como mass < 60 g.", "Compara una medida: volume, area, mass o size.x.")
+            sides = [value(e, inner) for e in (x.value.a, x.value.b)] if isinstance(x.value, s.Bin) else []
+            result.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **({"why": x.label} if x.label else {})})
+        except Wrong as w:
+            hint = "Para usar mass, pon antes el material en todas las piezas." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, size.x, size.y y size.z."
+            raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None
+
+
+def make_assembly(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False) -> AssemblyResult:
+    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
     program = s.parse(source)
+    block = program.assembly
+    if block is None:
+        raise A3DError("not_assembly", "ese diseño es una pieza, no un conjunto.", status=422, hint="Para una pieza usa engine.make.")
+    if len(block.pieces) < 2:
+        raise s.fail([s.Problem(block.line, "un assembly lleva al menos dos piezas.", "Declara cada pieza con piece nombre \"Etiqueta\" { … }.")], "forge_failed")
+    common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
+    actions = [x for x in block.body if x.kind in ("place", "joint", "fit")]
+    known = {x.name for x in common_stmts if x.kind == "param"}
+    if extra := set(params or {}) - known:
+        raise A3DError("param_unknown", f"El diseño no tiene la medida {', '.join(sorted(extra))}.", status=422, hint=f"Tiene: {', '.join(sorted(known)) or 'ninguna'}.")
+    common_engine = Engine(program, original, cache, quick)
+    common_scope = Scope()
+    common_engine.block(s.Block("assembly", block.name, block.line, body=common_stmts), common_scope, "", params or {}, 0)
+    if common_engine.problems:
+        raise s.fail(common_engine.problems, "forge_failed")
+    common_settings = dict(common_engine.out.settings)
+    states: dict[str, _PieceState] = {}
+    pieces: list[PieceOut] = []
+    notes, skipped, reused = list(common_engine.notes), list(common_engine.out.skipped), common_engine.out.reused
+    for piece_block in block.pieces:
+        sub, scope = _build_piece(program, piece_block, common_scope, common_settings, original, cache, quick, density)
+        out = PieceOut(piece_block.name, piece_block.label or piece_block.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks), list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused)
+        states[piece_block.name] = _PieceState(out, scope)
+        pieces.append(out)
+        notes += out.notes
+        skipped += out.skipped
+        reused += out.reused
+    for st in actions:
+        if st.kind == "place":
+            try:
+                _apply_place(st, states, common_scope)
+            except Wrong as w:
+                raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+    for state in states.values():
+        if not state.placed:
+            line = next(pb.line for pb in block.pieces if pb.name == state.out.name)
+            raise s.fail([s.Problem(line, f"a la pieza «{state.out.name}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
+    try:
+        notes += _check_overlaps(pieces)
+    except Wrong as w:
+        raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+    joints: list[JointOut] = []
+    fits: list[FitOut] = []
+    joint_names: set[str] = set()
+    fit_names: set[str] = set()
+    for st in actions:
+        try:
+            if st.kind == "joint":
+                joints.append(_apply_joint(st, states, common_scope, joint_names))
+            elif st.kind == "fit":
+                fits.append(_apply_fit(st, states, common_scope, fit_names))
+        except Wrong as w:
+            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+    result = AssemblyResult(block.name, pieces, joints, fits, list(common_engine.out.params), [], dict(common_settings), list(dict.fromkeys(notes)), skipped, reused, _combined_body(pieces))
+    _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
+    return result
+
+
+def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False) -> Result | AssemblyResult:
+    """Texto → pieza (o conjunto, con make_assembly). `density` da los kg/m³ de un material, para los `must` de masa. `original` es la forma de un STEP para `import original`."""
+    from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
+
+    program = s.parse(source)
+    if program.assembly is not None:
+        return make_assembly(source, params, original, density, cache, quick)
     e = Engine(program, original, cache, quick)
     material = next((x for x in program.part.body if x.kind == "set" and x.word == "material"), None)
     if material is not None and density is not None:
@@ -587,4 +1186,4 @@ def make(source: str, params: dict[str, Any] | None = None, original: Any = None
     return out
 
 
-__all__ = ["Drawn", "Engine", "Result", "Shape", "make"]
+__all__ = ["AssemblyResult", "Drawn", "Engine", "FitOut", "JointOut", "PieceOut", "Result", "Shape", "make", "make_assembly"]

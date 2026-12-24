@@ -92,18 +92,21 @@ class Stmt:
 
 @dataclass
 class Block:
-    kind: str  # part | component
+    kind: str  # part | component | assembly | piece
     name: str
     line: int
     body: list[Stmt] = field(default_factory=list)
     params: list[Stmt] = field(default_factory=list)  # Solo en component
+    pieces: list[Block] = field(default_factory=list)  # Solo en assembly
+    label: str = ""  # Texto visible de una pieza o un conjunto
 
 
 @dataclass
 class Program:
     version: int
-    part: Block
+    part: Block  # La part, o el assembly. Así with_params encuentra sus medidas comunes.
     components: dict[str, Block]
+    assembly: Block | None = None
 
 
 # --- Piezas del texto -------------------------------------------------------------------------------
@@ -188,6 +191,7 @@ def tokens(source: str) -> list[Token]:
 
 SETTINGS = ("material", "color", "supply")
 RESERVED = {"forgedown", "part", "component", "assembly", "param", "let", "must", "when", "in", "of", "true", "false", "all", *SETTINGS}
+ASSEMBLY_WORDS = {"piece", "place", "joint", "fit", "fixed", "revolute", "slider", "on", "at", "dir", "turn", "lift", "flip", "axis", "limits", "to", "in", "kind", "clearance"}
 
 
 class Parser:
@@ -239,6 +243,7 @@ class Parser:
         except Problem as p:
             raise fail([p]) from None
         parts: list[Block] = []
+        assemblies: list[Block] = []
         components: dict[str, Block] = {}
         while True:
             self.blank()
@@ -248,17 +253,24 @@ class Parser:
                 block = self.block()
                 if block.kind == "part":
                     parts.append(block)
+                elif block.kind == "assembly":
+                    assemblies.append(block)
                 elif block.name in components:
                     self.problems.append(Problem(block.line, f"el componente «{block.name}» ya existe."))
-                components[block.name] = block if block.kind == "component" else components.get(block.name)  # type: ignore[assignment]
+                else:
+                    components[block.name] = block
             except Problem as p:
                 self.problems.append(p)
                 break
         if self.problems:
             raise fail(self.problems)
-        if len(parts) != 1:
-            raise fail([Problem(parts[1].line if parts else 1, "un diseño lleva una sola «part \"Nombre\" { … }».", "Los conjuntos de varias piezas (assembly) aún no existen: crea un diseño por pieza.")])
-        return Program(version, parts[0], {k: v for k, v in components.items() if v is not None})
+        mains = parts + assemblies
+        if not mains:
+            raise fail([Problem(1, "un diseño lleva una «part \"Nombre\" { … }» o un «assembly \"Nombre\" { … }».")])
+        if len(mains) != 1:
+            raise fail([Problem(mains[1].line, "un diseño lleva una sola part o un solo assembly, no dos.")])
+        main = mains[0]
+        return Program(version, main, components, main if main.kind == "assembly" else None)
 
     def block(self) -> Block:
         head = self.take()
@@ -278,19 +290,31 @@ class Parser:
                 if not self.sees(")"):
                     self.need(",")
             self.take()
+        elif head.text == "assembly":
+            if self.now.kind != "str":
+                raise Problem(head.line, "el nombre del conjunto va entre comillas: assembly \"Bisagra\" { … }.")
+            out = Block("assembly", unquote(self.take().text).strip() or "Conjunto", head.line)
+            return self.assembly(out)
         else:
-            raise Problem(head.line, f"aquí va «part» o «component», no «{head.text}».", "Todas las líneas del diseño van dentro de part \"Nombre\" { … }.")
+            raise Problem(head.line, f"aquí va «part», «component» o «assembly», no «{head.text}».", "Todas las líneas del diseño van dentro de part \"Nombre\" { … } o assembly \"Nombre\" { … }.")
+        self.body(out, head)
+        return out
+
+    def body(self, out: Block, head: Token) -> None:
         self.need("{")
         while True:
             self.blank()
             if self.sees("}"):
                 self.take()
-                return out
+                return
             if self.now.kind == "end":
                 raise Problem(head.line, f"falta cerrar «{out.name}» con «}}».")
             start = self.i
             try:
-                out.body.append(self.statement())
+                st = self.statement()
+                if st.kind in ("place", "joint", "fit"):
+                    raise Problem(st.line, f"«{st.kind}» solo vale dentro de un bloque assembly.")
+                out.body.append(st)
                 if self.now.kind not in ("nl", "end") and not self.sees("}"):
                     raise Problem(self.now.line, f"sobra «{self._shown()}».", "Cada línea lleva una sola orden.")
             except Problem as p:
@@ -299,6 +323,60 @@ class Parser:
                 self.i = max(self.i, start + 1)
                 while self.now.kind not in ("nl", "end"):
                     self.take()
+
+    def assembly(self, out: Block) -> Block:
+        """Bloque de conjunto: medidas comunes, piezas y después dónde va cada una, sus uniones y encajes."""
+        self.need("{")
+        seen_piece = False
+        while True:
+            self.blank()
+            if self.sees("}"):
+                self.take()
+                return out
+            if self.now.kind == "end":
+                raise Problem(out.line, f"falta cerrar «{out.name}» con «}}».")
+            start = self.i
+            try:
+                if self.sees("piece") and self.t[self.i + 1].kind == "id":
+                    piece = self.piece_block()
+                    if any(x.name == piece.name for x in out.pieces):
+                        raise Problem(piece.line, f"la pieza «{piece.name}» ya existe en el conjunto.")
+                    out.pieces.append(piece)
+                    seen_piece = True
+                else:
+                    st = self.statement()
+                    if st.kind in ("param", "let", "must", "set"):
+                        if seen_piece:
+                            raise Problem(st.line, "las medidas comunes van arriba, antes de las piezas.")
+                        out.body.append(st)
+                    elif st.kind in ("place", "joint", "fit"):
+                        if not seen_piece:
+                            raise Problem(st.line, f"«{st.kind}» va después de las piezas.")
+                        out.body.append(st)
+                    else:
+                        raise Problem(st.line, f"dentro de un conjunto no va «{st.kind}»: usa param, let, must, material, piece, place, joint o fit.")
+                if self.now.kind not in ("nl", "end") and not self.sees("}"):
+                    raise Problem(self.now.line, f"sobra «{self._shown()}».", "Cada línea lleva una sola orden.")
+            except Problem as p:
+                self.problems.append(p)
+                self.depth = 0
+                self.i = max(self.i, start + 1)
+                while self.now.kind not in ("nl", "end"):
+                    self.take()
+
+    def piece_block(self) -> Block:
+        head = self.take()
+        if self.now.kind != "id":
+            raise Problem(head.line, "la pieza lleva un nombre: piece hoja \"Hoja\" { … }.")
+        name = self.fresh(self.take())
+        if name in ASSEMBLY_WORDS:
+            raise Problem(head.line, f"«{name}» es una palabra del conjunto y no puede ser el nombre de una pieza.")
+        label = name
+        if self.now.kind == "str":
+            label = unquote(self.take().text).strip() or name
+        out = Block("piece", name, head.line, label=label)
+        self.body(out, head)
+        return out
 
     def fresh(self, t: Token) -> str:
         if t.text in RESERVED:
@@ -338,18 +416,37 @@ class Parser:
             return s
         if t.text in SETTINGS:
             return Stmt("set", t.line, word=t.text, value=self.expr())
+        if t.text in ("place", "joint", "fit") and self._action(t):
+            return self.action(t)
         s = Stmt("step", t.line, name=self.fresh(t))
         if not self.sees("="):
             raise Problem(t.line, f"a «{t.text}» le falta «=»: cada paso se escribe «nombre = operación …».", "Órdenes sin «=»: param, let, must, material, color, supply.")
         self.take()
         s.word = self.ident("una operación").text
+        self.terms(s)
+        return s
+
+    def _action(self, t: Token) -> bool:
+        """Distingue una orden de conjunto de un paso que se llame place, joint o fit."""
+        if t.text == "place":
+            return not self.sees("=")
+        return self.now.kind == "id" and self.i + 1 < len(self.t) and self.t[self.i + 1].text == "="
+
+    def action(self, t: Token) -> Stmt:
+        s = Stmt(t.text, t.line, word=t.text)
+        s.name = self.fresh(self.ident("la pieza o la orden"))
+        if t.text != "place":
+            self.need("=")
+        self.terms(s)
+        return s
+
+    def terms(self, s: Stmt) -> None:
         while self.now.kind not in ("nl", "end") and not self.sees("}"):
             if self.sees("when"):
                 self.take()
                 s.when = self.expr(compare=True)
                 break
             s.terms.append(self.expr(loose=True))
-        return s
 
     # Fórmulas. `loose`: se están leyendo términos separados por espacios, y « -2 mm» empieza uno nuevo.
     def expr(self, loose: bool = False, compare: bool = False) -> Any:

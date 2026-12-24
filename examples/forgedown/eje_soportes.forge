@@ -1,0 +1,36 @@
+forgedown 1
+// Eje con dos soportes: los soportes van sobre el eje, a distancia «largo».
+// Cambiar «eje» cambia el eje y los dos agujeros; el eje desliza entre sus topes.
+assembly "Eje con dos soportes" {
+  material pla
+  param largo   = 90 mm in 70..120 "Largo del eje"
+  param eje     = 8 mm in 5..12 "Diámetro del eje"
+  param holgura = 0.25 mm in 0.1..0.5 "Holgura por lado"
+  param lado    = 24 mm in 18..32 "Lado del soporte"
+  param alto    = 16 mm in 12..24 "Alto del soporte"
+  param tope    = 15 mm in 5..25 "Recorrido"
+
+  let agujero = eje + 2 * holgura
+
+  piece pasador "Eje" {
+    cuerpo = add cylinder d eje h largo at [0, 0, 0]
+  }
+  piece soporte_izq "Soporte izquierdo" {
+    bloque  = add box [lado, lado, alto] at [0, 0, 0]
+    taladro = cut cylinder d agujero h alto + 2 mm at [0, 0, -1 mm]
+  }
+  piece soporte_der "Soporte derecho" {
+    bloque  = add box [lado, lado, alto] at [0, 0, 0]
+    taladro = cut cylinder d agujero h alto + 2 mm at [0, 0, -1 mm]
+  }
+
+  place pasador at [0, 0, 0]
+  place soporte_izq on axis pasador.cuerpo.side
+  place soporte_der on axis pasador.cuerpo.side lift largo - alto
+
+  joint armazon = fixed soporte_izq soporte_der
+  joint desliza = slider soporte_izq pasador on pasador.cuerpo.side limits 0 mm to tope
+
+  fit izquierdo = pasador.cuerpo.side in soporte_izq.taladro.side kind slide clearance holgura
+  fit derecho   = pasador.cuerpo.side in soporte_der.taladro.side kind slide clearance holgura
+}

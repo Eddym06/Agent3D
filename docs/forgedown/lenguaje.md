@@ -10,11 +10,11 @@ component poste(alto: 20 mm) {    // opcional: trozos que se reutilizan
   cuerpo = add cylinder d 8 mm h alto at [0, 0, 0]
 }
 
-part "Caja" {                     // una sola por diseño
+part "Caja" {                     // una pieza, o un assembly de varias
   …
 }
 ```
-Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse. Un texto va entre comillas dobles; dentro valen `\n`, `\"` y `\\` (y un texto puede ocupar varias líneas).
+Un diseño lleva **una `part` o un `assembly`**, no las dos cosas. Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse. Un texto va entre comillas dobles; dentro valen `\n`, `\"` y `\\` (y un texto puede ocupar varias líneas).
 
 ## Órdenes
 | Orden | Qué hace |
@@ -164,6 +164,49 @@ Una cara partida en dos sigue siendo un nombre con dos trozos. Dos caras que se 
 ## Componentes
 Son trozos de diseño con sus medidas y sus propios ejes. Se usan como una operación y se colocan como una forma: `p = poste alto 30 mm on tapa.bottom at [10, 10] mm`. Solo ven sus medidas, no las de fuera. No pueden usarse a sí mismos.
 
+## Conjuntos
+Un `assembly` declara varias piezas que comparten las medidas de arriba y se colocan unas respecto de otras. Cambiar una medida común cambia a la vez todas las piezas que la usan.
+
+```
+assembly "Bisagra" {
+  material pla
+  param eje = 5 mm in 4..8 "Eje"
+  param holgura = 0.25 mm in 0.1..0.5 "Holgura por lado"
+  let agujero = eje + 2 * holgura
+
+  piece hoja "Hoja" {
+    rulo = add cylinder d eje + 5 mm h 30 mm at [0, 0, 0]
+    taladro = cut cylinder d agujero h 32 mm at [0, 0, -1 mm]
+  }
+  piece pasador "Pasador" {
+    cuerpo = add cylinder d eje h 30 mm at [0, 0, 0]
+  }
+
+  place hoja at [0, 0, 0] dir x
+  place pasador on axis hoja.rulo.side
+
+  joint giro = revolute hoja pasador on pasador.cuerpo.side limits -90 deg to 90 deg
+  fit encaje = pasador.cuerpo.side in hoja.taladro.side kind turn clearance holgura
+}
+```
+
+Las **medidas comunes** (`param`, `let`, `must`, `material`, `color`, `supply`) van arriba, antes de las piezas. Cada `piece nombre "Etiqueta" { … }` tiene sus propios pasos y sus propias caras, que se nombran `pieza.paso.cara`, como `hoja.rulo.side[0]`. Ve las medidas comunes y puede añadir las suyas; no puede repetir un nombre común. Un conjunto lleva al menos dos piezas y cada pieza tiene que ser un solo cuerpo. El material y el color comunes valen en todas las piezas salvo que la pieza ponga los suyos.
+
+**Colocar.** Cada pieza se coloca una vez con `place`, en orden: la pieza que sirve de referencia ya tiene que estar colocada. La orientación local de una pieza es su Z hacia arriba, como la de una forma.
+| Se escribe | Significa |
+|---|---|
+| `place p at [x, y, z] [dir d] [turn a] [lift l]` | Su origen va en ese punto del conjunto, con su Z hacia `d` (por defecto Z). |
+| `place p on otra.cara at [x, y] [turn a] [lift l]` | Apoyada en una cara plana de otra pieza. `at [x, y]` cuenta desde el centro de esa cara en los ejes del conjunto; `at [x, y, z]` es un punto del conjunto que se lleva al plano. |
+| `place p on axis otra.cara at [x, y, z] [turn a] [lift l] [flip]` | Su Z se alinea con el eje de una cara cilíndrica, cónica o toroidal de otra pieza. `at [x, y, z]` elige un punto del conjunto sobre ese eje; `lift` la desliza por él y `flip` la pone al revés. |
+
+Si dos piezas se meten una en otra, el conjunto se niega: dice cuáles y cuánto se solapan. Tocar una cara no es cortarse.
+
+**Uniones.** `joint nombre = fixed|revolute|slider padre hijo [on cara | axis d at [x, y, z]] [limits a to b]`. `fixed` es fija; `revolute` gira; `slider` desliza. El padre es la pieza base y el hijo la que se mueve. El eje y el origen salen de una cara (`on`): el eje de un cilindro, la normal de un plano, o de `axis` con un punto `at`. La cara tiene que ser del padre o del hijo. Los topes van con `limits`: grados en `revolute` y milímetros en `slider`, con el de abajo primero; sin `limits`, gira o desliza libre. Una unión fija no lleva topes.
+
+**Encajes.** `fit nombre = cara_eje in cara_agujero kind press|snap|turn|slide clearance longitud`. Las dos caras son cilíndricas, de piezas distintas, tienen que estar en el mismo eje y solaparse a lo largo de él. La holgura es **por lado** (radio del agujero menos radio del eje), no puede ser negativa y tiene que ser la que mide de verdad: si el agujero no es el del eje más dos veces la holgura, el encaje se niega. `kind` es el mismo ajuste que usa el proyecto: `press`, `snap`, `turn` o `slide`.
+
+Los `must` comunes se miden sobre el conjunto entero: `volume`, `area`, `size` y, si todas las piezas tienen material, `mass`.
+
 ## Piezas importadas
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
 
@@ -172,11 +215,18 @@ Un diseño dice su versión y siempre se lee con las reglas de esa versión. Qu�
 
 ## Gramática
 ```
-diseño     = "forgedown" entero { componente } parte { componente }
+diseño     = "forgedown" entero { componente } ( parte | conjunto ) { componente }
 componente = "component" nombre "(" [ nombre ":" fórmula { "," … } ] ")" bloque
 parte      = "part" texto bloque
-bloque     = "{" { orden fin-de-línea } "}"
-orden      = param | let | must | ajuste | paso
+conjunto   = "assembly" texto "{" { común } { pieza } { orden-conjunto } "}"
+pieza      = "piece" nombre [ texto ] bloque
+bloque     = "{" { orden } "}"
+orden      = común | paso
+común      = param | let | must | ajuste
+orden-conjunto = colocar | unir | encajar
+colocar    = "place" nombre { fórmula }
+unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" ) nombre nombre { fórmula }
+encajar    = "fit" nombre "=" fórmula "in" fórmula "kind" nombre "clearance" fórmula
 param      = "param" nombre "=" fórmula [ "in" fórmula ".." fórmula | "of" lista ] [ texto ]
 let        = "let" nombre "=" comparación
 must       = "must" comparación [ texto ]
