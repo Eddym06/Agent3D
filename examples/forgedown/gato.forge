@@ -1,0 +1,40 @@
+forgedown 1
+// Figura decorativa: un gato sentado sobre una base plana
+part "Gato sentado" {
+  material pla
+  param oreja = 16 mm in 12..20 "Alto de las orejas"
+  param cabeza = 34 mm in 30..38 "Ancho de la cabeza"
+
+  // Cuerpo: las ancas anchas abajo, el pecho delante y el cuello
+  ancas   = blob ellipsoid [40, 42, 38] mm at [0, 7, 17] mm detail 0.55 mm
+  lomo    = blob limb [[0, 8, 18], [0, 1, 36], [0, -5, 52]] mm d [34, 29, 23] mm soft 8 mm
+  pecho   = blob ellipsoid [22, 20, 30] mm at [0, -6, 33] mm soft 6 mm
+  muslo   = blob ellipsoid [17, 30, 27] mm at [15, 3, 14] mm soft 4 mm mirror x
+  pie     = blob limb [[16, 0, 4], [15, -16, 4]] mm d [9, 10] mm soft 3 mm mirror x
+  pata    = blob limb [[6.5, -8.5, 35], [8, -16, 18], [8, -17, 4]] mm d [11, 9, 9.5] mm soft 3 mm mirror x
+  zarpa   = blob ellipsoid [11, 13, 8] mm at [8, -19, 3] mm soft 2.5 mm mirror x
+
+  // Cabeza, hocico y orejas
+  craneo  = blob ellipsoid [cabeza, 29, 29] mm at [0, -9, 61] mm soft 5 mm
+  moflete = blob sphere 15 mm at [7, -17, 57] mm soft 5 mm mirror x
+  hocico  = blob ellipsoid [13, 10, 9] mm at [0, -22, 56] mm soft 3 mm
+  orejas  = blob limb [[9.5, -8, 70], [13, -7, 70 + oreja/1 mm]] mm d [13, 2.5] mm soft 2.5 mm mirror x
+  interior = carve limb [[10.5, -14, 72], [12.5, -11.5, 70 + 0.7 * oreja/1 mm]] mm d [6, 1.5] mm soft 1 mm mirror x
+  cuenca  = carve sphere 6.5 mm at [6.6, -25, 63] mm soft 2 mm mirror x
+  ojos    = blob ellipsoid [6.4, 4.4, 6.4] mm at [6.5, -21.5, 63] mm soft 0.6 mm mirror x
+  pupila  = carve ellipsoid [2.2, 3.4, 4.8] mm at [6.4, -24.7, 63] mm soft 0.7 mm mirror x
+  nariz   = blob ellipsoid [5.4, 3.6, 3.2] mm at [0, -26.6, 58] mm soft 0.8 mm
+  boca    = carve limb [[0, -27.8, 55.8], [0, -27, 53.6], [2.2, -26, 52.4], [4.6, -24.8, 53.2]] mm d [1.8, 1.8, 1.6, 1.2] mm soft 0.8 mm mirror x
+
+  // La cola rodea el cuerpo por la derecha hasta las patas
+  cola    = blob limb [[4, 23, 7], [20, 18, 5], [26, 3, 4.6], [23, -13, 4], [13, -22, 3.6], [7, -23, 3.4]] mm d [12, 10.5, 9, 8, 7, 5.6] mm soft 2 mm
+
+  // Dedos
+  dedos   = carve limb [[5.8, -27, 6], [5.8, -24, 1]] mm d [1.4, 1.4] mm soft 0.8 mm mirror x
+  dedos2  = carve limb [[10.2, -27, 6], [10.2, -24, 1]] mm d [1.4, 1.4] mm soft 0.8 mm mirror x
+
+  hombros = smooth at [8, -12, 35] mm r 9 mm mirror x
+
+  // Base plana para apoyarse
+  base    = cut box [120, 120, 20] mm at [0, 0, -20] mm
+}
