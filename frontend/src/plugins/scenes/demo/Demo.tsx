@@ -14,6 +14,7 @@ import type { Show } from "./show";
 import { ChangeButton } from "../../notes/panels";
 import { demoItem, enterDemo, exitDemo, leaveDemo, openDemo, press, resetDemo, useDemo } from "./state";
 import type { DemoData } from "./types";
+import { Catalog } from "./Catalog";
 import "./demo.css";
 
 /** Coloca cada botón encima de su pieza sin que se pisen, y su línea. Se escribe en el DOM, sin pasar por React. */
@@ -153,6 +154,7 @@ export function Demo() {
             else void getScene()?.flyTo({ position: [x - 130 * k, y - 4550 * k, ground + 1490 * k], target: [x, y + 270, ground + 842 * k], fov: 39, projection: "perspective", up: [0, 0, 1] }, 580);
             setWide(!wide);
           }}>{wide ? t("demo.focus") : t("demo.wide")}</Button>}
+          {data.place === "garden" && id && <Catalog data={data} did={id} />}
           <About data={data} />
           <ChangeButton />
           <Button icon={ArrowClockwise} onClick={() => void resetDemo()} aria-keyshortcuts="R">{t("demo.reset")}</Button>

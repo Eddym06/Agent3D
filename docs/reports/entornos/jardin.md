@@ -24,4 +24,10 @@ La búsqueda de animales riggeados dio bípedos y modelos de baja poligonizació
 
 La marcha y las miradas son animaciones. Los animales tienen piel ligada a huesos. La persona tiene articulaciones por grupos. Los tres evitan el frente del diseño y las posiciones de partida de las cosas. El apoyo de patas, el giro y el gesto de aseo son aproximados. Los personajes no participan en el cálculo de fuerzas. El tamaño de los tres modelos externos es cero bytes, se generan con código.
 
-Fase 4. Verificados encuadre, cambio de postura, apariciones, andar y reducción del movimiento en Chrome. A medias la reacción ante obstáculos móviles. Sigue el catálogo. Sin probar todavía el ciclo de memoria ni persistencia de los personajes.
+## Catálogo
+
+[Añadir](jardin/catalogo.webp). La búsqueda funciona con tildes o sin ellas. La primera versión cortaba la última fila, los personajes quedaban ocultos al fondo y las imágenes del banco y la silla enseñaban el respaldo. Pasé los personajes arriba, corregí la cámara de miniaturas y fijé la altura desplazable. Los modelos y las masas salen de `scenes.demo_get {"catalog":true}`. Prueba con `scenes.demo_edit {"add":{"model":"cat","near":"pot","id":"miso"}}`, `{"move":{"id":"miso","behavior":"sit"}}` y `{"remove":"miso"}`. Reabre con `scenes.demo` para iniciar la física según el documento. `project.undo` revierte una edición. La colocación automática usa envolventes y busca hueco sobre la mesa o el patio. Si se especifica una posición ocupada, devuelve un error con indicación para recolocar.
+
+Probado en Chrome: añadí un segundo gato, lo enfoqué, lo moví con la flecha derecha de X=7 a X=37, lo quité y deshice. La consulta devolvió el gato en X=37. Al principio no cabía el banco entre las rutas de los animales y la mesa. Amplié las losas. Pasan ambas pruebas del jardín, incluido añadir cada modelo, y TypeScript.
+
+Fase 5. Quedan pruebas generales, memoria, vistas extremas y pulido en el navegador. Sin probar todavía agent.look, guardado en disco o GPU física.

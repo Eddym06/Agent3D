@@ -238,6 +238,13 @@ def check(doc: Document, d: DemoData) -> None:
     """Todo lo que se nombra existe y se puede accionar."""
     if d.actors and d.place != "garden":
         raise A3DError("actor_place", "Los personajes necesitan el jardín.", hint="Elige place=garden.")
+    for actor in d.actors:
+        if actor.model == "gardener" and actor.behavior == "sit":
+            raise A3DError("actor_pose", "La jardinera necesita estar de pie.", hint="Usa stay o wander.")
+        if not all(math.isfinite(v) for v in [*actor.position, *actor.zone]):
+            raise A3DError("actor_zone", "La zona necesita coordenadas finitas.")
+    if d.place != "garden" and any(p.model in CATALOG for p in d.props):
+        raise A3DError("garden_needed", "Estos modelos son del jardín.", hint="Abre place=garden.")
     ids = [x.id for x in [*d.props, *d.actors]]
     if len({*ids}) != len(ids) or set(ids) & set(doc.parts) or "block" in ids:
         raise A3DError("demo_ids", "Hay objetos con el mismo identificador o con el de una pieza.", hint="Usa un `id` distinto para cada objeto.")
@@ -579,7 +586,153 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
     return {**holder, "live": info["live"], "notes": info["notes"], "basis": "simulated"}
 
 
+PETS = {
+    "cat": ("pets", "Gato atigrado", "Tabby cat", (790, 160, 390), 4.6, False),
+    "dog": ("pets", "Border collie", "Border collie", (1210, 240, 590), 19, False),
+    "gardener": ("people", "Jardinera", "Gardener", (430, 590, 1675), 67, False),
+}
+ACTOR_SPACE = {"cat": 310, "dog": 490, "gardener": 346}
+
+
+def catalog(language: str) -> list[dict[str, Any]]:
+    return [{"model": k, "category": category, "name": es if language == "es" else en, "size": list(size),
+             "mass": mass, "grabbable": loose, "actor": k in PETS}
+            for k, (category, es, en, size, mass, loose) in (CATALOG | PETS).items()]
+
+
+class Addition(Params):
+    model: str = Field(max_length=52, description="Id de catálogo de scenes.demo_get(catalog=true)")
+    id: str | None = Field(None, pattern=ID, min_length=1)
+    near: str | None = Field(None, description="Id junto al que se busca espacio")
+    position: Vec3 | None = Field(None, description="Centro de la base en mm. Se ajusta Z al apoyo")
+    rotation: float | None = Field(None, ge=-360, le=360)
+    behavior: Literal["wander", "stay", "sit"] | None = None
+
+
+class MoveItem(Params):
+    id: str = Field(pattern=ID, min_length=1)
+    near: str | None = None
+    position: Vec3 | None = None
+    rotation: float | None = Field(None, ge=-360, le=360)
+    behavior: Literal["wander", "stay", "sit"] | None = None
+
+
+def _extent(model: str, heading: float) -> tuple[float, float]:
+    if model in PETS:
+        return ACTOR_SPACE[model], ACTOR_SPACE[model]
+    w, t, _ = CATALOG[model][3]
+    if w == t:
+        return w / 2, t / 2
+    a = math.radians(heading)
+    u, v = abs(math.cos(a)), abs(math.sin(a))
+    return (w * u + t * v) / 2, (w * v + t * u) / 2
+
+
+def _spot(ctx: Context, scene: DemoData, model: str, request: Addition | MoveItem, angle: float) -> Vec3:
+    """No mover el diseño para hacer sitio. Primero la franja visible y luego anillos de huecos."""
+    cx, cy = scene.center
+    w, t = scene.bench
+    floor = model in PETS or model in ("chair", "bench")
+    table = w == 1600
+    rx, ry = _extent(model, angle)
+    z = scene.table_z - (750 if floor and table else 0)
+    if floor:
+        left, right = cx - max(3050, w / 2 + 1500), cx + max(3050, w / 2 + 1500)
+        front, back = cy + 160, cy + max(2140, t * 0.62 + 800)
+    else:
+        left, right, front, back = cx - w / 2, cx + w / 2, cy - t * 0.38 + 14, cy + t * 0.62 - 116
+    baker = Baker(ctx.doc, ctx.geometry, SceneData(title="x", place=Place(kind="none")), {})
+    lo, hi = baker.bounds(baker.home)
+    occupied = [(cx, cy, w / 2, 524)] if floor and table else [(cx, cy, float(hi[0] - lo[0]) / 2, float(hi[1] - lo[1]) / 2)]
+    origin = (cx, cy)
+    if request.near:
+        other = next((q for q in [*scene.props, *scene.actors] if q.id == request.near), None)
+        if not other:
+            raise NotFound("object", request.near, [q.id for q in [*scene.props, *scene.actors]])
+        origin = other.position[:2]
+    for obj in scene.props:
+        if abs(z - obj.position[2]) > 400:
+            continue
+        a, b = _extent(obj.model, obj.rotation[2]) if obj.model in CATALOG else (obj.size[0] / 2, obj.size[1] / 2)
+        occupied.append((*obj.position[:2], a, b))
+    if floor:
+        for actor in scene.actors:
+            r = ACTOR_SPACE[actor.model]
+            x, y, dx, dy = actor.zone
+            occupied.append((x, y, r + dx, r + dy))
+
+    def available(x: float, y: float) -> bool:
+        if not (left + rx <= x <= right - rx and front + ry <= y <= back - ry):
+            return False
+        return all(abs(x - a) >= rx + u + 9 or abs(y - b) >= ry + v + 9 for a, b, u, v in occupied)
+
+    if request.position:
+        choices = [request.position[:2]]
+    else:
+        step = 70 if floor else 24
+        ox, oy = origin
+        points = [(x, y) for y in range(math.ceil(front + ry), int(back - ry) + 1, step)
+                  for x in range(math.ceil(left + rx), int(right - rx) + 1, step)]
+        # A igual distancia, el lado orientado a la cámara.
+        choices = sorted(points, key=lambda p: (math.hypot(p[0] - ox, p[1] - oy), p[1]))
+    for x, y in choices:
+        if available(x, y):
+            return float(x), float(y), round(z + (0.2 if not floor else 0), 2)
+    raise A3DError("garden_full", "No hay sitio libre en ese punto.", hint="Omite position para buscar automáticamente o quita un objeto.")
+
+
+def _change_one(ctx: Context, data: DemoData, language: str, p: DemoEditParams) -> str:
+    if data.place != "garden":
+        raise A3DError("garden_needed", "Abre el jardín para usar el catálogo.", hint="Usa place=garden.")
+    entries = {v.id: v for v in [*data.actors, *data.props]}
+    used = {*entries, *ctx.doc.parts, "block", *(f"edge_{i}" for i in range(4))}
+    if p.add:
+        req: Addition | MoveItem = p.add
+        model = p.add.model
+        if model not in CATALOG and model not in PETS:
+            raise NotFound("model", model, [*CATALOG, *PETS])
+        did = p.add.id or next(f"{model}_{i}" for i in range(1, 1000) if f"{model}_{i}" not in used)
+        if did in used:
+            raise A3DError("demo_ids", "Ese identificador ya existe.", hint="Omite id para generar uno disponible.")
+        previous = None
+    else:
+        did = p.remove or (p.move.id if p.move else "")
+        if did not in entries:
+            raise NotFound("object", did, list(entries))
+        previous = entries[did]
+        if previous.model not in CATALOG and previous.model not in PETS:
+            raise A3DError("design_prop", "Este objeto pertenece al mecanismo.", hint="Edita sus pasos y objetos juntos.")
+        model = previous.model
+        data.actors = [a for a in data.actors if a.id != did]
+        data.props = [q for q in data.props if q.id != did]
+        if p.remove:
+            return did
+        assert p.move is not None
+        req = p.move
+    if req.near and req.position:
+        raise A3DError("placement", "Elige near o position.", hint="Para colocación automática basta near.")
+    rotation = previous.rotation if isinstance(previous, DemoActor) else previous.rotation[2] if previous else -90 if model in PETS else 0
+    angle = rotation if req.rotation is None else req.rotation
+    if previous and not req.near and not req.position:
+        req.position = previous.position
+    pos = _spot(ctx, data, model, req, angle)
+    if model in PETS:
+        behavior = req.behavior or (previous.behavior if isinstance(previous, DemoActor) else "wander")
+        if model == "gardener" and behavior == "sit":
+            raise A3DError("actor_pose", "La jardinera necesita estar de pie.", hint="Usa stay o wander.")
+        data.actors.append(DemoActor(id=did, model=model, position=pos, rotation=angle, behavior=behavior,
+                                     zone=(pos[0], pos[1], 160, 235)))
+    else:
+        if req.behavior:
+            raise A3DError("actor_only", "Solo los personajes tienen comportamiento.", hint="Quita behavior.")
+        data.props.append(garden_prop(model, pos, language, did, angle))
+    return did
+
+
 class DemoEditParams(Params):
+    add: Addition | None = None
+    move: MoveItem | None = None
+    remove: str | None = Field(None, pattern=ID, min_length=1)
     actors: list[DemoActor] | None = Field(None, max_length=8)
     place: DemoPlace | None = None
     demo: str | None = Field(None, description="Si falta, la última")
@@ -599,15 +752,28 @@ class DemoEditParams(Params):
                  "back": [{"do": "drive", "joint": "j_jaw", "value": 5}]}],
     "readouts": [{"id": "force", "text": "Apriete", "kind": "contact", "a": ["work"], "b": ["p_plate_f"], "unit": "N"}]}])
 def demo_edit(ctx: Context, p: DemoEditParams) -> dict[str, Any]:
-    """Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituyen enteras y lo demás no cambia. Son datos, no código: cada botón es una
+    """En el jardín, add={model,near?}, move={id,position?} o remove=id. Lee modelos con scenes.demo_get(catalog=true).
+    Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituyen enteras y lo demás no cambia. Son datos, no código: cada botón es una
     lista de pasos (drive, spin, free, pull) con esfuerzo limitado. Con scenes.demo_get lees la actual. Vuelve a abrirla con scenes.demo para que la física lo recoja."""
     item = _get(ctx.doc, p.demo)
-    given = {k: v for k, v in p.model_dump(exclude={"demo"}).items() if v is not None}
+    given = {k: v for k, v in p.model_dump(exclude={"demo", "add", "remove", "move"}).items() if v is not None}
     base = item["data"]
     if p.place and p.place != base.get("place", "workshop"):
         base = propose(ctx, item["language"], p.place).model_dump(mode="json")
-    _save(ctx, item["id"], DemoData.model_validate({**base, **given}), item["author"], False, item["language"])
-    return summary(demos(ctx.doc)[item["id"]], ctx.doc)
+    data = DemoData.model_validate({**base, **given})
+    count = sum(v is not None for v in (p.add, p.move, p.remove))
+    if count > 1 or (count and (p.props is not None or p.actors is not None)):
+        raise A3DError("demo_operation", "Elige una sola edición.", hint="Usa add, move o remove en llamadas sucesivas.")
+    affected = _change_one(ctx, data, item["language"], p) if count else None
+    _save(ctx, item["id"], DemoData.model_validate(data.model_dump()), item["author"], False, item["language"])
+    info = summary(demos(ctx.doc)[item["id"]], ctx.doc)
+    return {**info, "affected": affected}
+
+
+class CatalogRef(Params):
+    demo: str | None = None
+    catalog: bool = Field(False, description="Lista de modelos, categorías, tamaño mm, masa kg y agarre")
+    language: Literal["es", "en"] = "es"
 
 
 class DemoRef(Params):
@@ -615,8 +781,10 @@ class DemoRef(Params):
 
 
 @command("scenes.demo_get", "Leer la demo", blocking=True)
-def demo_get(ctx: Context, p: DemoRef) -> dict[str, Any]:
-    """La demo entera, con todos sus datos: objetos, botones, cifras, calzo, banco y lo que se ha supuesto."""
+def demo_get(ctx: Context, p: CatalogRef) -> dict[str, Any]:
+    """Con catalog=true lees el catálogo para add y move. La demo entera, con todos sus datos: objetos, botones, cifras, calzo, banco y lo que se ha supuesto."""
+    if p.catalog:
+        return {"catalog": catalog(p.language)}
     item = _get(ctx.doc, p.demo)
     return {"id": item["id"], "author": item["author"], "changed": item["design"] != design_key(ctx.doc), **item["data"]}
 

@@ -77,7 +77,7 @@ export function build(pale: MeshStandardMaterial, d: DemoData, renderer: WebGLRe
     yard.add(mesh);
     return mesh;
   };
-  const patio = Math.max(3050, w / 2 + 1500), back = Math.max(1620, t * 0.62 + 200);
+  const patio = Math.max(3050, w / 2 + 1500), back = Math.max(2140, t * 0.62 + 800);
   const lawn = material("#7d9246"), stone = material("#bbb5a5"), cedar = material("#9c8369"), rail = material("#776352");
   const random = seed(654);
   const mottled = (m: MeshStandardMaterial, scale: number, strength: number) => {

@@ -65,6 +65,8 @@ Comprobado el 24-12-2026. El jardín reutiliza la teca ya procesada del taller. 
 | [pets.ts](../frontend/src/plugins/scenes/demo/places/garden/pets.ts) | MIT, obra original | Piel, esqueleto y poses del atigrado y del collie |
 | [gardener.ts](../frontend/src/plugins/scenes/demo/places/garden/gardener.ts) | MIT, obra original | Costura por secciones, huesos y movimiento de la jardinera |
 | [cast.ts](../frontend/src/plugins/scenes/demo/places/garden/cast.ts) | MIT, obra original | Recorridos y comportamiento |
+| [preview.ts](../frontend/src/plugins/scenes/demo/places/garden/preview.ts) | MIT, obra original | Miniaturas generadas con las mallas del catálogo |
+| [Catalog.tsx](../frontend/src/plugins/scenes/demo/Catalog.tsx) | MIT, obra original | Selección y colocación |
 | [objects.ts](../frontend/src/plugins/scenes/demo/places/garden/objects.ts) | MIT, obra original | Modelos generados en milímetros |
 
 ## Modelos que se descargan con permiso (no van en el repo)
