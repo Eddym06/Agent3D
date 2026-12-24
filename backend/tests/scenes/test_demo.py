@@ -123,3 +123,15 @@ def test_looking_at_the_demo_does_not_change_the_project(prensa, rt, close):
     assert info.status == "done", info.error
     assert (rt.project.history, rt.project.dirty) == before
     assert rt.project.document.ext["scenes"]["demos"]
+
+
+def test_old_demos_without_place_open_in_the_workshop(vise, run, rt, job, fail):
+    """Las demos guardadas antes del registro (sin `place`) se siguen abriendo en el taller."""
+    did = vise["id"]
+    data = run("scenes.demo_get")
+    assert data["place"] == "workshop"
+    demos = rt.project.document.ext["scenes"]["demos"]
+    demos[did]["data"].pop("place")
+    info = job("scenes.demo", demo=did)
+    assert info["place"] == "workshop" and info["live"]
+    assert fail("scenes.demo_edit", place="nada")["code"] == "params_invalid"
