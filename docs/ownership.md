@@ -8,7 +8,7 @@ Nadie edita carpetas ajenas. Si necesitas un cambio fuera de lo tuyo, pídelo en
 | `backend/pyproject.toml`, `uv.lock`, `frontend/package.json`, `pnpm-lock.yaml` | Orquestador |
 | `frontend/src/core`, `ui`, `shell`, `main.tsx` | Orquestador |
 | `docs/` (salvo `docs/reports/`), `.github`, `scripts`, `skill`, `CLAUDE.md` | Orquestador |
-| Plugins `project`, `agent`, `cad`, `print`, `cnc`, `retouch`, `versions`, `panels`, `safety` (backend, frontend y pruebas); `modelos/` | Orquestador |
+| Plugins `project`, `agent`, `cad`, `gestures`, `print`, `cnc`, `retouch`, `versions`, `panels`, `safety` (backend, frontend y pruebas); `modelos/` | Orquestador |
 | Plugins `importer`, `view`, `assembly`, `hands`, `measure`, `notes`, `scenes` en backend; `viewer`, `tree`, `assembly`, `hands`, `measure`, `notes`, `scenes` en frontend; sus pruebas | A |
 | Plugins `motion`, `steps`, `fea`, `verify`, `checks`, `fits`, `guide`, `making`, `cables` (backend, frontend y pruebas); `backend/agent3d/core/materials.py` | B |
 | Plugins `electronics` y `firmware` (backend, frontend y pruebas); `examples/electronica-*`; `modelos/componentes/`; `skill/guides/electronica.md`, `firmware.md`, `soldadura.md`; `docs/reports/E-*.md` | Duet, según `docs/duet.md` |
@@ -18,7 +18,7 @@ Nadie edita carpetas ajenas. Si necesitas un cambio fuera de lo tuyo, pídelo en
 Pruebas en `backend/tests/<plugin>/` y junto al código en el frontend (`*.test.ts`).
 
 ## Nombres reservados de comandos
-`import.*`, `view.*`, `parts.*`, `groups.*`, `hands.*`, `measure.*`, `annotations.*`, `scenes.*` → A · `joints.*`, `motion.*`, `steps.*`, `fea.*`, `materials.*`, `verify.*`, `checks.*`, `fits.*`, `guide.*`, `making.*`, `cables.*` → B · `electronics.*`, `firmware.*` → Duet · `project.*`, `jobs.*`, `agent.*`, `print.*`, `versions.*`, `panels.*`, `safety.*`, `cad.*` → orquestador.
+`import.*`, `view.*`, `parts.*`, `groups.*`, `hands.*`, `measure.*`, `annotations.*`, `scenes.*` → A · `joints.*`, `motion.*`, `steps.*`, `fea.*`, `materials.*`, `verify.*`, `checks.*`, `fits.*`, `guide.*`, `making.*`, `cables.*` → B · `electronics.*`, `firmware.*` → Duet · `project.*`, `jobs.*`, `agent.*`, `print.*`, `versions.*`, `panels.*`, `safety.*`, `cad.*`, `gestures.*` → orquestador.
 
 Las notas (`annotations.*`) viven en el plugin `notes` desde la entrega A-3; `agent` conserva el cursor, la actividad y las capturas.
 

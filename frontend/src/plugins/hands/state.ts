@@ -90,7 +90,8 @@ function draw(now = performance.now()) {
     const u = (now - preview.start) / PREVIEW, g = preview.hands[0]!.grasp;
     if (u >= 1) preview = null;
     else show(preview.hands, { phase: u, thread: g.style === "twist" ? Math.min(Math.max((u - 0.2) / 0.6, 0), 1) : null, strokes: 2, carry: new Matrix4(), heading: g.approach });
-  } else if (p.active && d && shown(useStore.getState())) {
+  } else if (p.active && d && shown(useStore.getState()) && !(d.ext?.gestures as { steps?: Record<string, unknown> } | undefined)?.steps?.[p.step ?? ""]) {
+    // Un paso con gesto grabado enseña esa mano (plugin gestures) y no la automática.
     const step = d.steps.find((s) => s.id === p.step) as Step | undefined;
     for (const x of p.moving) {
       const list = ready.get(x.part), part = d.parts[x.part], geo = part && d.geometries[part.geometry];

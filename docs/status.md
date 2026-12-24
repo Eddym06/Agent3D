@@ -38,6 +38,9 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Traer de SolidWorks** (`cad.convert`): el ejemplo `weldingrobot` llega con 14 de 14 piezas en su sitio, 19,2094 kg igual que SolidWorks, 5 juntas móviles y 0 choques, en unos 20 s.
 - **La fresadora con un CAM real:** FreeCAD 26.3 generó el G-code de una pieza del robot en linuxcnc, grbl y fanuc. En la fresadora simulada: 0 mm de más, 0 mm³ de menos y 38 828 mm³ quitados (38 838 calculados aparte). Detectó cuatro fallos puestos a propósito. No se fresó nada en una máquina real.
 
+### Gestos
+- Taller de gestos (`gestures.*`, `docs/gestos.md`): grabar la mano, recortar, marcar fases, etiquetar y usar el gesto en un paso. Probado con manos dibujadas, sin cámara: error medio de 9 a 15 grados en los dedos y de 20 a 28 mm en las yemas; el giro de cada vaivén es poco fiable. **Con una cámara real no se ha probado nada.**
+
 ## Sin comprobar
 - La electrónica emulada contra una placa, un servo y una pantalla de verdad.
 - Los modelos de máquinas frente a las máquinas reales: solo se han comparado con medidas publicadas y perfiles.

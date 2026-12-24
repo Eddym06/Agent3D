@@ -40,6 +40,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Límites que el diseño tiene que cumplir | [requisitos](guides/requisitos.md) |
 | ¿Chocan las piezas, quietas o en cierta posición? | [simulacion](guides/simulacion.md) |
 | Orden de montaje, choques al entrar, manos | [armado](guides/armado.md) |
+| Grabar las manos del usuario y usar el gesto en un paso | [gestos](guides/gestos.md) |
 | Cómo se hace una pieza: fresar, tornear, cortar, imprimir | [fabricacion](guides/fabricacion.md) |
 | Hojas para fabricar y lista de compra | [construccion](guides/construccion.md) |
 | Recorrido y corte de cables y mangueras | [cableado](guides/cableado.md) |

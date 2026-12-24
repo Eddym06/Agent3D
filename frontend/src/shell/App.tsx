@@ -66,6 +66,7 @@ function TopBar() {
           label={history.undo_label ? t("shell.undoWhat", { what: history.undo_label }) : t("shell.undo")} />
         <IconButton icon={ArrowClockwise} keys="Ctrl ⇧ Z" disabled={!history.can_redo} onClick={() => void run("project.redo")}
           label={history.redo_label ? t("shell.redoWhat", { what: history.redo_label }) : t("shell.redo")} />
+        {registry.top.map((Item, i) => <Guard key={i} name="top"><Item /></Guard>)}
         <IconButton icon={MagnifyingGlass} label={t("shell.palette")} keys="Ctrl K" onClick={togglePalette} />
         <span className="top-sep" />
         <IconButton icon={SidebarSimple} label={t("shell.left")} pressed={ui.left} onClick={() => setUi({ left: !ui.left })} />
@@ -204,7 +205,7 @@ export function App() {
   return (
     <>
       <div className="app"><TopBar /><Side side="left" /><View /><Side side="right" /><Bottom /></div>
-      <FilePickers /><Palette /><Toasts /><Tooltips />
+      {registry.over.map((Layer, i) => <Guard key={i} name="over"><Layer /></Guard>)}<FilePickers /><Palette /><Toasts /><Tooltips />
     </>
   );
 }

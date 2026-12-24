@@ -22,6 +22,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | pywin32 (llega con `mcp` en Windows) | PSF | COM con SolidWorks, en un proceso aparte |
 | avr8js 0.21.1 | MIT (npm y su archivo LICENSE) | Emulador del Arduino Uno, en un proceso aparte de Node |
 | @phosphor-icons/react | MIT | Iconos |
+| @mediapipe/tasks-vision 0.10.35 | Apache-2.0 | Reconocer las manos en el navegador, en el taller de gestos; su WebAssembly (unos 11 MB) va en la compilación de la web |
 | Archivo, Spline Sans Mono | OFL-1.1 | Tipografías |
 
 ## Imágenes y modelos de la demo en vivo
@@ -49,6 +50,11 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/pliers | CC0 1.0 | Alicates |
 | https://polyhaven.com/a/vintage_hand_drill | CC0 1.0 | Berbiquí |
 | https://polyhaven.com/a/rusted_hacksaw | CC0 1.0 | Sierra de arco |
+
+## Modelos que se descargan con permiso (no van en el repo)
+| Modelo | Licencia | Cómo se usa |
+|---|---|---|
+| MediaPipe Hand Landmarker float16-1, 7,8 MB | Apache-2.0, según su ficha | `gestures.install_model` lo baja de Google una vez, con sha256 fijo en `plugins/gestures/model.lock.json`, a `~/Agent3D/herramientas` |
 
 ## Programas externos (nunca se importan ni se incluyen en el repo)
 | Programa | Licencia | Cómo se usa |

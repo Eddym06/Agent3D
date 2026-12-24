@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 218 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 232 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2743,6 +2743,170 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 
 `cnc_simulate({"file": "base.nc", "part": "p_1a2b3c4d"})`  
 `cnc_simulate({"file": "base.nc", "part": "p_1a2b3c4d", "stock": [160, 80, 30], "zero": "top_corner", "tools": [{"number": 1, "diameter": 10, "flutes": 3}]})`  
+
+## gestures
+
+### gestures_assign
+*Usar un gesto en un paso* · modifica el proyecto; se deshace con project_undo
+
+Hace que la mano de un paso de armado repita un gesto grabado, con su herramienta: la punta va al tornillo y al eje del paso. El proyecto se queda con una copia del movimiento (sin puntos de la cámara ni vídeo), así que se ve igual en otro PC. Se deshace con project_undo. `repeats` dice cuántos vaivenes harían falta de verdad para las vueltas del paso, cuántos caben en su duración y `real_seconds`, lo que tardaría al ritmo grabado: si sale mucho más que la duración, propón alargarla con steps_update.
+
+- `step`* (texto)
+- `gesture`* (texto): Gesto de la biblioteca, o null para volver a las manos automáticas
+- `take` (texto): Por defecto, la toma elegida
+- `yaw` (número; de -360 a 360; por defecto `0`): Grados que se gira la mano alrededor del eje del tornillo respecto al lado elegido solo
+- `repeats` (entero; de 1 a 200): Veces que se repite la fase de actuar. null = las que pidan las vueltas y quepan en la duración del paso
+
+`gestures_assign({"step": "s_1a2b3c4d", "gesture": "g_1a2b3c4d"})`  
+`gestures_assign({"step": "s_1a2b3c4d", "gesture": null})`  
+
+### gestures_delete
+*Borrar un gesto* · acción sobre archivos o el historial; **pide permiso antes**: Borrar un gesto, una toma o su vídeo no se puede deshacer. ¿Lo borro?
+
+Borra del PC un gesto entero, una de sus tomas o solo su vídeo. Los proyectos que ya lo usan guardan su propia copia del movimiento y siguen igual.
+
+- `gesture`* (texto)
+- `take` (texto): Solo esa toma. Sin ella se borra el gesto entero
+- `video_only` (sí/no; por defecto `false`): Borra solo el vídeo guardado y conserva el movimiento
+
+`gestures_delete({"gesture": "g_1a2b3c4d"})`  
+
+### gestures_export
+*Exportar un gesto* · acción sobre archivos o el historial
+
+Escribe un gesto, con todas sus tomas, en un solo archivo .json de la carpeta de exportes. Nunca incluye el vídeo.
+
+- `gesture`* (texto)
+
+`gestures_export({"gesture": "g_1a2b3c4d"})`  
+
+### gestures_export_dataset
+*Exportar conjunto de datos* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Prepara una carpeta en este PC para entrenar una red: índice con etiquetas, herramienta, descripción y fases; números de cada toma en .npz con tiempos reales; y el vídeo de las tomas en que la persona quiso guardarlo. No sale nada del PC. El formato está en docs/gestos.md.
+
+- `gestures` (lista de texto): Vacío = todos
+- `video` (sí/no; por defecto `true`): Incluye el vídeo de las tomas en que la persona lo guardó
+- `all_takes` (sí/no; por defecto `true`): Todas las tomas, no solo la elegida de cada gesto
+
+`gestures_export_dataset({})`  
+`gestures_export_dataset({"video": false})`  
+
+### gestures_get
+*Leer un gesto* · consulta
+
+Un gesto con sus tomas: fases en segundos, recorte, giro medido (`twist_deg`, `drive_deg` por vaivén), y cuánto no se vio (`lost`, `guessed`). `phases.source` dice si las propuso el programa (auto) o las corrigió alguien.
+
+- `gesture`* (texto)
+- `data` (sí/no; por defecto `false`): Incluye los números de cada fotograma, en base64. Ocupa cientos de kB: casi nunca hace falta
+
+`gestures_get({"gesture": "g_1a2b3c4d"})`  
+
+### gestures_import
+*Importar un gesto* · acción sobre archivos o el historial
+
+Añade a la biblioteca un gesto exportado. Si ya hay uno con ese identificador, entra como copia: nunca sustituye nada.
+
+- `path`* (texto): Archivo .json subido o dentro de las carpetas permitidas
+
+`gestures_import({"path": "subidas/u_1a2b3c4d/apretar.gesto.json"})`  
+
+### gestures_install_model
+*Descargar el modelo de manos* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga el modelo de manos de MediaPipe (8 MB, licencia Apache-2.0) desde los servidores de Google, una sola vez. Después todo funciona sin conexión.
+
+Descarga el modelo que encuentra las manos en la imagen, con versión y suma fijadas, a la carpeta de herramientas de Agent3D. Si ya está, no hace nada.
+
+
+
+### gestures_list
+*Gestos guardados* · consulta
+
+Los gestos que ha grabado la persona, del más reciente al más antiguo. Con `for_step`, cada uno lleva `match` de 0 a 1 según su acción y su herramienta. `unreadable` son archivos dañados o de una versión más nueva.
+
+- `label` (`screw` / `tighten` / `loosen` / `fit` / `press` / `hold` / `uncap` / `strike` / `cut` / `solder` / `drill` / `measure` / `pick` / `place` / `plug` / `other`): screw = atornillar; tighten = apretar; loosen = aflojar; fit = encajar; press = presionar; hold = sujetar; uncap = destapar; strike = golpear; cut = cortar; solder = soldar; drill = taladrar; measure = medir; pick = coger; place = colocar; plug = enchufar; other = otro
+- `tool` (texto): Id de gestures_tools
+- `for_step` (texto): Ordena primero los que mejor encajan con ese paso de armado
+
+`gestures_list({})`  
+`gestures_list({"label": "screw"})`  
+`gestures_list({"for_step": "s_1a2b3c4d"})`  
+
+### gestures_open
+*Abrir el taller de gestos* · cambia la vista; no entra en el historial
+
+Abre en la pantalla del usuario el taller donde graba sus manos, con la herramienta y la etiqueta ya puestas. **No enciende la cámara ni graba**: eso solo lo hace la persona, con un clic. Después de abrirlo, dile qué movimiento te vendría bien y espera a que lo grabe.
+
+- `gesture` (texto): Lo abre ya elegido
+- `tool` (texto): Deja elegida una herramienta para la próxima toma
+- `label` (`screw` / `tighten` / `loosen` / `fit` / `press` / `hold` / `uncap` / `strike` / `cut` / `solder` / `drill` / `measure` / `pick` / `place` / `plug` / `other`): screw = atornillar; tighten = apretar; loosen = aflojar; fit = encajar; press = presionar; hold = sujetar; uncap = destapar; strike = golpear; cut = cortar; solder = soldar; drill = taladrar; measure = medir; pick = coger; place = colocar; plug = enchufar; other = otro
+
+`gestures_open({"tool": "hex_key", "label": "tighten"})`  
+
+### gestures_plan
+*Dónde trabaja la herramienta* · consulta
+
+Para un paso con gesto asignado, dónde apoya la punta en cada pieza (`point`, mm del mundo con la pieza en su sitio), el eje de trabajo hacia fuera y el lado por el que entra la mano. `clash_mm` es cuánto se metería el puño en lo ya montado (aproximado): por encima de 8 puede que no quepa una mano de verdad con esa herramienta.
+
+- `step`* (texto)
+
+`gestures_plan({"step": "s_1a2b3c4d"})`  
+
+### gestures_status
+*Estado del taller de gestos* · consulta
+
+Dice si está descargado el modelo que reconoce las manos, cuántos gestos hay y cuánto ocupan los vídeos guardados en este PC.
+
+
+### gestures_tools
+*Herramientas de ensamblaje* · consulta
+
+Las herramientas que se pueden poner en la mano de un gesto: para qué sirven, tallas, por dónde se cogen y cómo se mueven. Medidas en mm; en los ejes de cada una la punta está en el origen y +Z sale de la pieza. `motion`: spin = gira sobre su eje; swing = vaivén y se saca en cada vuelta; ratchet = vaivén sin sacarla; power = gira sola; squeeze = abre y cierra; strike = golpea; draw = se arrastra; hold = se apoya.
+
+- `label` (`screw` / `tighten` / `loosen` / `fit` / `press` / `hold` / `uncap` / `strike` / `cut` / `solder` / `drill` / `measure` / `pick` / `place` / `plug` / `other`): Solo las que valen para esa acción
+
+`gestures_tools({})`  
+`gestures_tools({"label": "tighten"})`  
+
+### gestures_trim
+*Recortar una toma* · acción sobre archivos o el historial
+
+Deja solo el trozo entre `start` y `end`, en segundos de la toma. No borra lo grabado: se puede volver a abrir el recorte. Las fases que queden fuera se arriman al nuevo borde.
+
+- `gesture`* (texto)
+- `take` (texto): Por defecto, la elegida
+- `start`* (número; mín. 0): s
+- `end`* (número; mín. 0): s
+
+`gestures_trim({"gesture": "g_1a2b3c4d", "start": 0.4, "end": 5.2})`  
+
+### gestures_update
+*Etiquetar un gesto* · acción sobre archivos o el historial
+
+Cambia el nombre, la etiqueta, la descripción, la herramienta, la toma elegida o las fases de un gesto. No toca lo grabado. No entra en el historial de deshacer: es de la biblioteca de la persona, no del proyecto. Los pasos que ya lo usan no cambian hasta volver a asignarlo.
+
+- `gesture`* (texto)
+- `name` (texto)
+- `label` (`screw` / `tighten` / `loosen` / `fit` / `press` / `hold` / `uncap` / `strike` / `cut` / `solder` / `drill` / `measure` / `pick` / `place` / `plug` / `other`): screw = atornillar; tighten = apretar; loosen = aflojar; fit = encajar; press = presionar; hold = sujetar; uncap = destapar; strike = golpear; cut = cortar; solder = soldar; drill = taladrar; measure = medir; pick = coger; place = colocar; plug = enchufar; other = otro
+- `description` (texto)
+- `tool` (texto): Id de gestures_tools
+- `tool_size` (texto): Una de `sizes` de la herramienta
+- `fastener` (texto): «M4 Allen», «clip»…
+- `hand` (`right` / `left`): Mano que trabaja
+- `direction` (`cw` / `ccw`): Sentido de giro visto desde la herramienta: cw aprieta una rosca normal
+- `fit` (objeto): Ajuste de la herramienta en la mano: mm y grados
+  - `position` (3 × número)
+  - `rotation` (3 × número)
+- `best` (texto): Toma elegida
+- `take` (texto): Toma cuyas fases se cambian; por defecto, la elegida
+- `phases` (objeto): Segundos: inicio de agarrar, actuar, soltar y volver
+  - `grasp`* (número; mín. 0)
+  - `act`* (número; mín. 0)
+  - `release`* (número; mín. 0)
+  - `back`* (número; mín. 0)
+  - `source` (`auto` / `human` / `agent`)
+  - `confidence` (número; de 0 a 1)
+
+`gestures_update({"gesture": "g_1a2b3c4d", "label": "tighten", "name": "Apretar M6 con Allen", "tool": "hex_key", "tool_size": "5"})`  
 
 ## shape
 

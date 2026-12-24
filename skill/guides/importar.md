@@ -16,7 +16,7 @@
 Solo si SolidWorks está en este PC, con licencia y **cerrado**. No guarda nunca en el original.
 1. `cad_find` dice si está, si hay uno abierto (`open_now`) y qué ensambles se pueden abrir. Si está abierto, pide que guarden y lo cierren: no lo cierres tú.
 2. `cad_convert` con `path`. Crea el STEP, el JSON y el proyecto en 15 a 60 s. `mode`: `replace` (nuevo), `merge` (se añade), `revise` (otra versión del abierto) o `none` (solo los archivos).
-3. Lee `notes` enteras y cuéntalas. Compara `check`: `mass_kg` con `cad_mass_kg`, y `parts_in_place` con el total.
+3. Lee `notes` enteras y cuéntalas. Compara `check`: `mass_kg` con `cad_mass_kg`, y cuántas piezas quedaron en su sitio con el total.
 4. Si sale tumbado, repite con `up: "z"`. `import_step` acepta el mismo `up` y se recuerda al actualizar.
 5. `joints_list` y mueve cada junta antes de simular. Las juntas se deducen de todas las restricciones a la vez, así que alguna puede quedar más libre o más rígida que en el CAD.
 
