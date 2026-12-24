@@ -96,6 +96,10 @@ class Solid:
 
 _cache: weakref.WeakKeyDictionary[GeometryStore, dict[tuple[str, str], Solid]] = weakref.WeakKeyDictionary()
 
+# OpenBLAS reserva memoria por cada núcleo al arrancar: con 22 eran 1,4 GB por proceso, y seis a la vez agotaban la de Windows, que
+# entonces tumba el servidor con un «stack overflow» engañoso. CoACD no usa OpenBLAS: con un hilo tarda y da lo mismo con 0,06 GB.
+LEAN = {"OPENBLAS_NUM_THREADS": "1"}
+
 
 def weld(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     mesh = trimesh.Trimesh(positions.astype(float), triangles.astype(np.int64), process=False)
@@ -193,7 +197,7 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
         try:
             if job is None:
                 raise A3DError("no_job", "La descomposición solo se calcula dentro de un trabajo.")
-            _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT)
+            _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT, env=LEAN)
             if not partial.exists():
                 raise A3DError("coacd_failed", "La descomposición convexa falló.", details=text[-500:])
         except A3DError as exc:

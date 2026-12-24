@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import gc
 import json
+import weakref
 
 import numpy as np
 import pytest
@@ -131,3 +133,16 @@ def test_stream_rejects_other_sites(rt, add, live):
         live()
         with pytest.raises(Exception), client.websocket_connect("/api/x/motion/live", headers={"origin": "https://otra.web"}) as ws:  # noqa: B017
             ws.receive_text()
+
+
+def test_a_closed_session_is_let_go(rt, add, run, live):
+    """Cada sesión reserva 256 MB: si algo la retiene después de cerrarla, el servidor acaba sin memoria."""
+    add("p_a", Box(40, 40, 40), pos=(0, 0, 20))
+    live()
+    seen = weakref.ref(_open[rt])
+    thread = _open[rt].thread
+    run("motion.live_control", action="stop")
+    thread.join(5)
+    del thread
+    gc.collect()
+    assert rt not in _open and seen() is None

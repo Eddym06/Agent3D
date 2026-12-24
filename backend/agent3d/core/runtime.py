@@ -35,6 +35,7 @@ class Runtime:
         self.routers: dict[str, Any] = {}
         self.mounts: dict[str, Any] = {}  # Aplicaciones ASGI de los plugins, por ruta
         self.lifespans: list[Callable[[], Any]] = []  # Contextos asíncronos que viven con el servidor
+        self.closers: list[Callable[[], Any]] = []  # Lo que cada plugin suelta al cerrar
         self.plugin_errors: dict[str, str] = {}
         self._load_plugins()
 
@@ -120,4 +121,6 @@ class Runtime:
         return path
 
     def close(self) -> None:
+        for closer in self.closers:
+            closer()
         self.jobs.shutdown()

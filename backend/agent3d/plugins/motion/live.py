@@ -302,6 +302,9 @@ class Live:
                     link.close()
                 self.cond.notify_all()
                 self.app.hub.publish("motion.live", {"live": None, "reason": reason})
+                # Cada sesión reserva 256 MB para MuJoCo: cerrada, no puede quedarse en el registro.
+                if _open.get(self.app) is self:
+                    del _open[self.app]
 
     def _advance(self, steps: int) -> None:
         m, d = self.b.model, self.b.data
@@ -841,10 +844,14 @@ async def stream(ws: WebSocket) -> None:
 
 
 def setup(app: Any) -> None:
-    @contextlib.asynccontextmanager
-    async def closing() -> AsyncIterator[None]:
-        yield
+    def close() -> None:
         if live := _open.get(app):
             live.end("closed")
 
+    @contextlib.asynccontextmanager
+    async def closing() -> AsyncIterator[None]:
+        yield
+        close()
+
     app.lifespans.append(closing)
+    app.closers.append(close)

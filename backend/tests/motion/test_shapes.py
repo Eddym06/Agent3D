@@ -49,3 +49,20 @@ def test_two_decompositions_at_once_do_not_share_files(rt, tmp_path):
         np.testing.assert_array_equal(hulls[0], s.vertices)
     (folder,) = (rt.jobs.cache_dir / "motion").iterdir()
     assert [p.name for p in folder.iterdir()] == ["hulls.npz"]  # No quedan archivos de trabajo.
+
+
+def test_decomposition_does_not_reserve_memory_per_core(rt, tmp_path):
+    """Seis procesos con OpenBLAS a todos los núcleos agotaban la memoria de Windows y tumbaban el servidor."""
+    rt.jobs.cache_dir = tmp_path / "cache"
+    box = trimesh.creation.box((10, 10, 10))
+    s = Solid(np.asarray(box.vertices, float), np.asarray(box.faces, np.int64), 1000.0, np.zeros(3), np.eye(3), False)
+    seen = {}
+
+    class Job:
+        def run_process(self, args, *, env=None, **_):
+            seen.update(env or {})
+            np.savez(args[3], excess=0.0, h0=s.vertices)
+            return 0, ""
+
+    _decompose(rt.jobs, s, "caja", Job())
+    assert seen["OPENBLAS_NUM_THREADS"] == "1"
