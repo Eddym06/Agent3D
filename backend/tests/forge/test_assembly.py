@@ -352,3 +352,27 @@ def test_common_settings_and_piece_checks():
     assert out.pieces[0].settings == {"material": "pla"} and out.pieces[1].settings == {"material": "petg"}
     assert out.pieces[0].checks[0]["ok"] and out.checks[0]["ok"]
     assert out.checks[0]["why"] == "cabe"
+
+
+HOLED = '''forgedown 1
+assembly "Placa y eje" {
+  piece placa { b = add box [30, 30, 10] mm at [0, 0, 0]
+    t = cut cylinder d 6.4 mm h 12 mm at [0, 0, -1] mm }
+  piece eje { c = add cylinder d 6 mm h 30 mm at [0, 0, 0] }
+  place placa at [0, 0, 0]
+  place eje on axis placa.t.side %s
+  %s
+}'''
+
+
+def test_a_piece_on_a_hole_starts_where_the_hole_does():
+    """El corte asoma 1 mm por debajo de la placa; la pieza empieza en la cara, no en el corte."""
+    assert engine.make_assembly(HOLED % ("", "")).pieces[1].matrix[2, 3] == pytest.approx(0)
+    down = engine.make_assembly(HOLED % ("flip", "")).pieces[1].matrix
+    assert down[2, 3] == pytest.approx(10) and down[2, 2] == pytest.approx(-1)
+
+
+def test_two_pieces_take_one_joint():
+    with pytest.raises(A3DError) as e:
+        engine.make_assembly(HOLED % ("", "joint a = fixed placa eje\n  joint b = revolute eje placa on eje.c.side"))
+    assert "ya están unidas por «a»" in e.value.message

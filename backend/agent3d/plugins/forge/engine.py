@@ -851,7 +851,8 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope) -> 
         if not ax.axial:
             raise Wrong(f"«{ref.text}» no es un eje: es una cara plana.", "Usa «on» para apoyar en una cara plana.")
         n = -ax.direction if vals["flip"] else ax.direction
-        origin = ax.origin.copy()
+        # Desde donde la cara empieza de verdad: el cilindro de un corte suele asomar por fuera.
+        origin = ax.origin + n * (_axial_span(states[ref.piece], face, n)[0] - float(ax.origin @ n))
         if vals["at"] is not None:
             pts = vals["at"]
             if len(pts) != 1:
@@ -875,7 +876,7 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope) -> 
     state.placed = True
 
 
-def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names: set[str]) -> JointOut:
+def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names: set[str], pairs: dict[frozenset[str], str]) -> JointOut:
     if stmt.when is not None:
         raise Wrong("«when» no vale en joint.", "Una unión se declara siempre.")
     terms = stmt.terms
@@ -966,7 +967,10 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
         limits = (low, high)
     if stmt.name in names:
         raise Wrong(f"la unión «{stmt.name}» ya existe.", "Pon otro nombre a la unión.")
+    if (pair := frozenset((parent, child))) in pairs:
+        raise Wrong(f"«{parent}» y «{child}» ya están unidas por «{pairs[pair]}».", "Dos piezas llevan una sola unión: deja la que describe su movimiento.")
     names.add(stmt.name)
+    pairs[pair] = stmt.name
     assert origin is not None and axis_vec is not None
     return JointOut(stmt.name, kind, parent, child, tuple(float(round(x, 9)) for x in origin), tuple(float(round(x, 9)) for x in solid._u(axis_vec)), limits)
 
@@ -1156,11 +1160,12 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     joints: list[JointOut] = []
     fits: list[FitOut] = []
     joint_names: set[str] = set()
+    pairs: dict[frozenset[str], str] = {}
     fit_names: set[str] = set()
     for st in actions:
         try:
             if st.kind == "joint":
-                joints.append(_apply_joint(st, states, common_scope, joint_names))
+                joints.append(_apply_joint(st, states, common_scope, joint_names, pairs))
             elif st.kind == "fit":
                 fits.append(_apply_fit(st, states, common_scope, fit_names))
         except Wrong as w:
