@@ -265,6 +265,8 @@ def _fail(code: str, message: str, hint: str, **details: Any) -> dict[str, Any]:
 def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
     """Traduce una herramienta a su comando, lo ejecuta y, si se pidió, añade la imagen."""
     args = dict(arguments)
+    if len(args) == 1 and isinstance(args.get("args"), dict):  # Copiado de la forma de `batch`.
+        args = arguments = dict(args["args"])
     look = args.pop("look", False) is True
     if name in GROUPS:
         actions = GROUPS[name][1]
@@ -316,8 +318,8 @@ def _batch(rt: Runtime, arguments: dict[str, Any], wait: float) -> dict[str, Any
     if isinstance(steps, str):  # Algunos modelos mandan la lista escrita como texto.
         try:
             steps = json.loads(steps)
-        except ValueError:
-            pass
+        except json.JSONDecodeError as exc:
+            return _fail("params_invalid", f"`steps` llegó como texto y no es JSON válido: falla en el carácter {exc.pos}, cerca de «{steps[max(0, exc.pos - 25) : exc.pos + 10]}».", "Manda la lista tal cual, sin comillas, o revisa las llaves y corchetes.")
     if not isinstance(steps, list) or not 0 < len(steps) <= MAX_STEPS or not all(isinstance(s, dict) and s.get("tool") for s in steps):
         return _fail("params_invalid", f"`steps` es una lista de 1 a {MAX_STEPS} objetos con `tool` y `args`.", "Revisa la forma de `steps`.")
     done: list[Any] = []

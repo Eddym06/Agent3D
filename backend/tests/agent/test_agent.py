@@ -315,3 +315,14 @@ def test_a_study_is_duplicated_with_its_name(prensa):
     first = call_tool(prensa, "fea_study", {"do": "create", "part": "p_moving"})["result"]["id"]
     assert call_tool(prensa, "fea_study", {"do": "duplicate", "study": first, "name": "En PLA"})["result"]["name"] == "En PLA"
     assert call_tool(prensa, "fea_study", {"do": "duplicate", "study": first})["result"]["name"] not in ("", "En PLA")
+
+
+def test_broken_batch_text_says_where(prensa):
+    out = call_tool(prensa, "batch", {"steps": '[{"tool": "view", "args": {"do": "select"}}}'})
+    assert not out["ok"] and "carácter" in out["error"]["message"]
+
+
+def test_arguments_wrapped_in_args_are_understood(prensa):
+    """Un modelo real copió la forma de `batch` en una llamada suelta."""
+    assert call_tool(prensa, "view", {"args": {"do": "select", "parts": ["p_rod"]}})["ok"]
+    assert prensa.project.session.selection.parts == ["p_rod"]

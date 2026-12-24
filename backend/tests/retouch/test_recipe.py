@@ -253,3 +253,32 @@ def test_the_recipe_is_repeated_on_a_new_version(rt, run, add, geo):
     res = run("shape.reapply", part="p")
     assert len(res["done"]) == 1 and not res["skipped"]
     assert geo().volume == pytest.approx(64 * 40 * 20 + PI * 25 * 5 - PI * 2.25**2 * 25)
+
+
+def test_text_size_is_the_height_of_a_capital(make, run, geo):
+    make({"op": "add", "shape": "text", "text": "H", "size": 8, "h": 1, "on": TOP, "at": [0, 0, 10]})
+    letter = [f for f in geo().faces if f.kind == "plane" and f.normal and f.normal[1] > 0.99 and f.center[2] > 10]
+    assert max(f.center[1] for f in letter) == pytest.approx(4, abs=0.02)
+
+
+def test_a_cut_that_falls_outside_is_told(run, add):
+    add(Box(60, 40, 20))
+    slot = {"op": "cut", "shape": "slot", "length": 50, "width": 8, "h": 4, "on": TOP, "at": [0, 0, 10]}
+    assert not run("shape.build", part="p", ops=[slot], preview=True)["warnings"]
+    assert any("%" in w for w in run("shape.build", part="p", ops=[slot | {"turn": 90}], preview=True)["warnings"])
+
+
+def test_every_edge_at_once(run, add, geo, code):
+    add(Box(60, 40, 20))
+    assert run("shape.round_edges", part="p", size=2, all=True, preview=True)["volume_after_mm3"] < geo().volume
+    run("shape.build", part="p", ops=[{"op": "chamfer", "size": 2, "all": True}])
+    assert len(geo().faces) == 26
+    assert code("shape.round_edges", part="p", size=40, all=True) == "retouch_failed"
+
+
+def test_a_threaded_hole_is_one_hole(run, add, code):
+    add(Box(60, 40, 20))
+    run("shape.build", part="p", ops=[{"op": "hole", "screw": "M8", "kind": "tap", "on": TOP, "at": [0, 0, 10]}, {"op": "thread", "face": [3.4, 0, 0], "screw": "M8"}])
+    found = run("shape.holes", part="p")["holes"]
+    assert len(found) == 1 and found[0]["threaded"] and found[0]["depth"] > 15
+    assert code("shape.edit_hole", part="p", face=found[0]["face"], diameter=10) == "threaded_hole"

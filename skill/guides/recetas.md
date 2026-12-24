@@ -18,7 +18,9 @@ Pieza nueva: `shape_edit(do="create", name, ops)`. El primer paso es un `add` co
 - `at` es el centro de la base de la forma. `on` es la cara plana donde se apoya: `add` sale de ella y `cut` entra. Con `on`, `at` se ajusta a la cara, y sin `at` va a su centro. Sin `on`, la forma crece hacia `dir` (por defecto, arriba).
 - En una cara vertical, la `x` de la forma va hacia la derecha de quien la mira de frente y la `y` hacia arriba. En una horizontal vista desde arriba, `x` es la X del mundo.
 - Una cara o arista se nombra por su id (el de antes de la receta) o por un punto `[x, y, z]` que esté sobre ella. Lo que crean los pasos no tiene id: usa un punto, que quede dentro de la cara y no en su borde.
-- `cut` sin `h` atraviesa todo lo que encuentre.
+- En `slot`, `length` va en la `x` de la forma; en `profile`, los puntos son `[x, y]`. Para lo contrario, `turn: 90`.
+- En `text`, `size` es el alto de las mayúsculas.
+- `cut` sin `h` atraviesa todo lo que encuentre. Con `h`, un aviso dice si parte de la forma cae fuera de la pieza.
 
 ## Ejemplos
 Refuerzo atornillado, con los bordes suaves:
@@ -41,6 +43,7 @@ Mover una cara con el borde redondeado: `remove` del redondeo, `move_face` y otr
 ## Errores comunes
 - **`nothing_changes`:** la forma no toca material. Casi siempre `at` no está en el mundo, o falta `on`.
 - **`broken_apart`:** lo añadido no toca la pieza. Un `add` que solo roza por una línea tampoco vale: métela unas décimas.
+- **`threaded_hole`:** ya tiene rosca tallada. Deshazla antes de cambiar el agujero.
 - **`point_shared`:** el punto cae justo en el borde de dos caras.
 - **Rosca o solo su agujero.** `kind: "tap"` hace el agujero para roscar con macho, que es lo normal en metal. `thread` talla la rosca: es para imprimir, de M6 en adelante sale mejor. Con M3 o M4 en plástico usa `kind: "insert"` o `"nut"`.
 - **Inserto:** la medida es la habitual. Pide la ficha del que tenga la persona.

@@ -234,8 +234,23 @@ def holes(shape: Shape, g: Geometry) -> list[Hole]:
     return found
 
 
+def turns(found: list[Hole], h: Hole) -> list[Hole]:
+    """Las vueltas de una misma rosca: tramos del mismo eje y diámetro que se solapan. En un agujero liso solo sale él."""
+    same = sorted((x for x in found if x.origin is h.origin and abs(x.parts[0].ra - h.parts[0].ra) < NEAR), key=lambda x: x.a)
+    i = next(k for k, x in enumerate(same) if x is h)
+    lo = hi = i
+    while lo and same[lo - 1].b > same[lo].a + NEAR:
+        lo -= 1
+    while hi + 1 < len(same) and same[hi].b > same[hi + 1].a + NEAR:
+        hi += 1
+    return same[lo : hi + 1]
+
+
 def hole_of(shape: Shape, g: Geometry, index: int) -> Hole:
-    found = next((h for h in holes(shape, g) if index in h.faces), None)
+    every = holes(shape, g)
+    found = next((h for h in every if index in h.faces), None)
+    if found is not None and len(turns(every, found)) > 1:
+        raise A3DError("threaded_hole", "Ese agujero tiene la rosca tallada.", status=422, hint="Deshaz la rosca, cambia el agujero y vuelve a tallarla.")
     if found is None:
         raise A3DError("not_a_hole", "Esa cara no es de un agujero redondo completo.", status=422, hint="shape.holes lista los agujeros de la pieza y sus caras.")
     return found
@@ -461,8 +476,8 @@ def thread(shape: Shape, origin: np.ndarray, axis: np.ndarray, a: float, b: floa
 
 def remove(shape: Shape, g: Geometry, which: list[int]) -> Shape:
     """Quita un detalle (redondeo, saliente, hueco) y prolonga las caras de alrededor."""
-    if len(which) == 1 and (h := next((h for h in holes(shape, g) if which[0] in h.faces), None)):
-        return fill_hole(shape, h)
+    if len(which) == 1 and any(which[0] in h.faces for h in holes(shape, g)):
+        return fill_hole(shape, hole_of(shape, g, which[0]))
     out = _without(shape, which)
     if not _ok(out) or (abs(volume(out) - volume(shape)) < 1e-6 and len(out.faces()) >= len(shape.faces())):  # type: ignore[arg-type,union-attr]
         raise _failed("No se pudo quitar ese detalle.", "Da todas sus caras, también el fondo y los lados. Si las de alrededor no se pueden prolongar hasta cerrarse, usa cut o add.")

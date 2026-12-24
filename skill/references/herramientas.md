@@ -2966,12 +2966,12 @@ Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, aguj
 - `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
 - `ops`* (lista de objeto): Cada paso es {"op": …}. Puntos y direcciones en el mundo, mm. Una cara o arista se nombra por su id (el de antes de la receta) o por un punto [x,y,z] que esté sobre ella.
-- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size h font? · part part gap? (otra pieza del proyecto, con holgura).
-  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). `turn` = giro en grados. cut sin `h` atraviesa todo.
+- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size(alto de las mayúsculas) h font? · part part gap? (otra pieza del proyecto, con holgura).
+  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). Mirando esa cara de frente, la x de la forma (size[0], length, points[0]) va a la derecha y la y hacia arriba; en una horizontal, a +X. `turn` = giro en grados. cut sin `h` atraviesa todo.
   `repeat` (uno o varios, se multiplican): {line:[dx,dy,dz],count} · {circle:[punto del eje],axis,count,angle} · {mirror:[normal],at}.
 - hole at on|dir, d o screw (M2…M12), kind clear|tap|insert|nut, head counterbore|countersink, depth?, repeat?
 - resize face d (agujero o eje) · thread face screw|pitch gap? (rosca de verdad en un agujero o eje) · remove faces (quita ese detalle: redondeo, saliente, agujero)
-- round | chamfer size, y edges, faces o last:true (lo que creó el paso anterior) · move_face face by · hollow wall open[caras] · draft faces angle at dir
+- round | chamfer size, y edges, faces, last:true (lo que creó el paso anterior) o all:true (toda la pieza) · move_face face by · hollow wall open[caras] · draft faces angle at dir
 - slice at dir (quita lo que queda hacia dir) · scale by at? · mirror dir at? both?
 
 `shape_edit({"do": "build", "part": "p_1a2b3c4d", "ops": [{"op": "add", "shape": "box", "size": [20, 6, 15], "on": "f_9c8b7a6d", "at": [0, 0, 20]}, {"op": "hole", "screw": "M4", "on": "f_9c8b7a6d", "at": [15, 0, 20], "repeat": {"mirror": [1, 0, 0]}}, {"op": "round", "size": 1, "edges": [[10, 3, 27]]}]})`  
@@ -2990,12 +2990,12 @@ Pieza nueva y sencilla en su sitio del montaje: un separador, un soporte, un ada
 
 - `name`* (texto)
 - `ops`* (lista de objeto): Cada paso es {"op": …}. Puntos y direcciones en el mundo, mm. Una cara o arista se nombra por su id (el de antes de la receta) o por un punto [x,y,z] que esté sobre ella.
-- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size h font? · part part gap? (otra pieza del proyecto, con holgura).
-  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). `turn` = giro en grados. cut sin `h` atraviesa todo.
+- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size(alto de las mayúsculas) h font? · part part gap? (otra pieza del proyecto, con holgura).
+  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). Mirando esa cara de frente, la x de la forma (size[0], length, points[0]) va a la derecha y la y hacia arriba; en una horizontal, a +X. `turn` = giro en grados. cut sin `h` atraviesa todo.
   `repeat` (uno o varios, se multiplican): {line:[dx,dy,dz],count} · {circle:[punto del eje],axis,count,angle} · {mirror:[normal],at}.
 - hole at on|dir, d o screw (M2…M12), kind clear|tap|insert|nut, head counterbore|countersink, depth?, repeat?
 - resize face d (agujero o eje) · thread face screw|pitch gap? (rosca de verdad en un agujero o eje) · remove faces (quita ese detalle: redondeo, saliente, agujero)
-- round | chamfer size, y edges, faces o last:true (lo que creó el paso anterior) · move_face face by · hollow wall open[caras] · draft faces angle at dir
+- round | chamfer size, y edges, faces, last:true (lo que creó el paso anterior) o all:true (toda la pieza) · move_face face by · hollow wall open[caras] · draft faces angle at dir
 - slice at dir (quita lo que queda hacia dir) · scale by at? · mirror dir at? both?
 - `material` (texto): Id del material
 - `supply` (`buy` / `print` / `cut` / `make`): Cómo se consigue
@@ -3035,7 +3035,7 @@ Escribe un STEP nuevo con las piezas como están ahora, retoques incluidos, en l
 ### shape_info(do="holes")
 *Ver los agujeros* · consulta
 
-Agujeros redondos de una pieza STEP, con sus tramos (un tornillo con la cabeza alojada tiene dos). `face` sirve para shape_edit(do="edit_hole"). `start` y `end` son sus bocas y `axis` su dirección, en el mundo (mm). `through` = atraviesa. Los redondeos y las ranuras no salen.
+Agujeros redondos de una pieza STEP, con sus tramos (un tornillo con la cabeza alojada tiene dos). `face` sirve para shape_edit(do="edit_hole"). `start` y `end` son sus bocas y `axis` su dirección, en el mundo (mm). `through` = atraviesa. Los redondeos y las ranuras no salen. `threaded` = con la rosca tallada; su diámetro es el interior.
 
 - `part`* (texto)
 
@@ -3075,6 +3075,7 @@ Redondea o achaflana aristas de una pieza STEP. En un rincón interior añade ma
 - `chamfer` (sí/no; por defecto `false`): Chaflán en vez de redondeo
 - `edges` (lista de texto): Aristas, de measure(do="entities")
 - `faces` (lista de texto): Una cara = su contorno exterior, sin las bocas de los agujeros. Dos o más = solo las aristas que comparten
+- `all` (sí/no; por defecto `false`): Todas las aristas de la pieza
 
 `shape_edit({"do": "round_edges", "part": "p_1a2b3c4d", "faces": ["f_9c8b7a6d"], "size": 2})`  
 `shape_edit({"do": "round_edges", "part": "p_1a2b3c4d", "edges": ["e_5e4f3a2b"], "size": 1, "chamfer": true})`  

@@ -167,11 +167,12 @@ class Soften(Model):
     edges: list[Ref] = Field([], max_length=200)
     faces: list[Ref] = Field([], max_length=50)
     last: bool = False
+    all: bool = False
 
     @model_validator(mode="after")
     def _one(self) -> Soften:
-        if sum((bool(self.edges), bool(self.faces), self.last)) != 1:
-            raise ValueError("di qué aristas: `edges`, `faces` o `last`, una sola cosa")
+        if sum((bool(self.edges), bool(self.faces), self.last, self.all)) != 1:
+            raise ValueError("di qué aristas: `edges`, `faces`, `last` o `all`, una sola cosa")
         return self
 
 
@@ -218,12 +219,12 @@ Step = Annotated[Solid | Hole | Resize | Thread | Remove | Soften | MoveFace | S
 _step: TypeAdapter[Any] = TypeAdapter(Step)
 
 GRAMMAR = """Cada paso es {"op": …}. Puntos y direcciones en el mundo, mm. Una cara o arista se nombra por su id (el de antes de la receta) o por un punto [x,y,z] que esté sobre ella.
-- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size h font? · part part gap? (otra pieza del proyecto, con holgura).
-  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). `turn` = giro en grados. cut sin `h` atraviesa todo.
+- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size(alto de las mayúsculas) h font? · part part gap? (otra pieza del proyecto, con holgura).
+  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). Mirando esa cara de frente, la x de la forma (size[0], length, points[0]) va a la derecha y la y hacia arriba; en una horizontal, a +X. `turn` = giro en grados. cut sin `h` atraviesa todo.
   `repeat` (uno o varios, se multiplican): {line:[dx,dy,dz],count} · {circle:[punto del eje],axis,count,angle} · {mirror:[normal],at}.
 - hole at on|dir, d o screw (M2…M12), kind clear|tap|insert|nut, head counterbore|countersink, depth?, repeat?
 - resize face d (agujero o eje) · thread face screw|pitch gap? (rosca de verdad en un agujero o eje) · remove faces (quita ese detalle: redondeo, saliente, agujero)
-- round | chamfer size, y edges, faces o last:true (lo que creó el paso anterior) · move_face face by · hollow wall open[caras] · draft faces angle at dir
+- round | chamfer size, y edges, faces, last:true (lo que creó el paso anterior) o all:true (toda la pieza) · move_face face by · hollow wall open[caras] · draft faces angle at dir
 - slice at dir (quita lo que queda hacia dir) · scale by at? · mirror dir at? both?"""
 
 

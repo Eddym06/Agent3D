@@ -157,10 +157,19 @@ class PartParams(Params):
 @command("shape.holes", "Ver los agujeros", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
 def holes(ctx: Context, p: PartParams) -> dict[str, Any]:
     """Agujeros redondos de una pieza STEP, con sus tramos (un tornillo con la cabeza alojada tiene dos). `face` sirve para shape.edit_hole. `start` y `end` son sus bocas y
-    `axis` su dirección, en el mundo (mm). `through` = atraviesa. Los redondeos y las ranuras no salen."""
+    `axis` su dirección, en el mundo (mm). `through` = atraviesa. Los redondeos y las ranuras no salen. `threaded` = con la
+    rosca tallada; su diámetro es el interior."""
     part, g, shape = _open(ctx, p.part)
     rows = []
-    for h in solid.holes(shape, g):
+    found, seen = solid.holes(shape, g), set()
+    for h in found:
+        if id(h) in seen:
+            continue
+        if len(coil := solid.turns(found, h)) > 1:
+            seen |= {id(x) for x in coil}
+            a, b, wide = coil[0].a, coil[-1].b, round(2 * h.parts[0].ra, 4)
+            rows.append({"face": g.faces[h.parts[0].faces[0]].id, "diameter": wide, "depth": round(b - a, 4), "threaded": True, "through": coil[0].open[0] and coil[-1].open[1], "steps": [], "start": _world(part, h.at(a)), "end": _world(part, h.at(b)), "axis": _turned(part, h.axis)})
+            continue
         steps = [{"face": g.faces[s.faces[0]].id, "diameter": round(2 * s.ra, 4), "depth": round(s.b - s.a, 4)} if s.cylinder else
                  {"face": g.faces[s.faces[0]].id, "cone": [round(2 * s.ra, 4), round(2 * s.rb, 4)], "depth": round(s.b - s.a, 4)} for s in h.parts]
         main = min((s for s in steps if "diameter" in s), key=lambda s: s["diameter"])
@@ -279,6 +288,7 @@ class EdgeParams(Base):
     chamfer: bool = Field(False, description="Chaflán en vez de redondeo")
     edges: list[str] = Field([], max_length=400, description="Aristas, de measure.entities")
     faces: list[str] = Field([], max_length=50, description="Una cara = su contorno exterior, sin las bocas de los agujeros. Dos o más = solo las aristas que comparten")
+    all: bool = Field(False, description="Todas las aristas de la pieza")
 
 
 @command("shape.round_edges", "Redondear o achaflanar", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d", "faces": ["f_9c8b7a6d"], "size": 2}, {"part": "p_1a2b3c4d", "edges": ["e_5e4f3a2b"], "size": 1, "chamfer": True}])
@@ -287,7 +297,11 @@ def round_edges(ctx: Context, p: EdgeParams) -> dict[str, Any]:
     `largest` el mayor que sale."""
     part, g, shape = _open(ctx, p.part)
     table = edges(ctx.geometry, part.geometry)
-    if p.edges:
+    if p.all and (p.edges or p.faces):
+        raise A3DError("one_choice", "Da `all`, `edges` o `faces`, no varios.", status=422)
+    if p.all:
+        chosen = list(table.values())
+    elif p.edges:
         if missing := [e for e in p.edges if e not in table]:
             raise NotFound("edge", missing[0], list(table)[:20])
         chosen = [table[e] for e in dict.fromkeys(p.edges)]
@@ -300,7 +314,7 @@ def round_edges(ctx: Context, p: EdgeParams) -> dict[str, Any]:
         if not chosen:
             raise A3DError("no_shared_edge", "Esas caras no comparten ninguna arista.", status=422)
     else:
-        raise A3DError("nothing_given", "Di qué aristas o qué caras.", status=422)
+        raise A3DError("nothing_given", "Di qué aristas o qué caras.", status=422, hint="Da `edges`, `faces` o `all`: true para toda la pieza.")
     out = solid.soften(shape, [e.shape for e in chosen], p.size, p.chamfer)
     many = f"{len(chosen)} aristas" if len(chosen) > 1 else "una arista"
     return _finish(ctx, p, out, "edges", f"{'Chaflán' if p.chamfer else 'Redondeo'} de {mm(p.size)} mm en {many} de «{part.name}»", {"edges": [e.snap() for e in chosen], "size": p.size, "chamfer": p.chamfer}, edges=len(chosen))

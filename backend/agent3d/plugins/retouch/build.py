@@ -177,10 +177,13 @@ def _solid(s: r.Solid, high: float, inward: bool) -> Shape:
     if s.shape == "loft":
         top = outline(s.points2).moved(Location((0, 0, k * high)))  # type: ignore[arg-type]
         return Solid.loft([outline(s.points).outer_wire(), top.outer_wire()], True)  # type: ignore[arg-type]
-    text = Compound.make_text(s.text, s.size, font=s.font or "Arial", font_style=FontStyle.BOLD)  # type: ignore[arg-type]
+    font = s.font or "Arial"
+    capital = Compound.make_text("H", 10, font=font, font_style=FontStyle.BOLD).bounding_box().size.Y or 10  # `size` es el alto de una mayúscula, no el cuerpo de la letra
+    text = Compound.make_text(s.text, s.size * 10 / capital, font=font, font_style=FontStyle.BOLD)  # type: ignore[arg-type,operator]
     if not text.faces():
         raise bad("text_empty", "Ese texto no tiene ningún trazo que dibujar.")
-    return raised(text)
+    drawn = text.bounding_box()
+    return raised(text.moved(Location((-(drawn.min.X + drawn.max.X) / 2, -(drawn.min.Y + drawn.max.Y) / 2, 0))))  # Centrado por lo que se ve
 
 
 def _moved(shape: Shape, t: gp_Trsf) -> Shape:
@@ -572,7 +575,12 @@ class Run:
             kind = {"box": "caja", "cylinder": "cilindro", "cone": "cono", "sphere": "esfera", "prism": "prisma", "slot": "ranura", "profile": "perfil", "revolve": "pieza torneada", "loft": "transición", "text": "texto"}[s.shape]
             text = f"{kind} {size}".strip() + ("" if s.shape in ("sphere", "revolve") else f", {'hondura' if inward else 'alto'} {mm(s.h)}" if s.h else ", de lado a lado")
         tools = self.copies([tool], s.repeats)
+        had = self.body.volume
         self.body.combine(s.op, tools)
+        if s.op == "cut" and s.h and s.shape != "part" and len(tools) == 1:  # Con hondura pedida, lo que cae fuera suele ser un giro o un sitio equivocado.
+            whole = solid.volume(tools[0])
+            if (inside := (had - self.body.volume) / whole) < 0.98:
+                self.notes.append(f"Restar {text}: solo el {math.floor(100 * inside)} % de la forma cae dentro de la pieza. Si no lo querías así, revisa `at`, `turn` y la hondura.")
         many = f" ({len(tools)} veces)" if len(tools) > 1 else ""
         return f"{ {'add': 'Añadir', 'cut': 'Restar', 'keep': 'Dejar solo'}[s.op]} {text}{many}"
 
@@ -653,7 +661,9 @@ class Run:
     def _soften(self, s: r.Soften) -> str:
         body = self.exact(s.op)
         table = self.edge_table()
-        if s.last:
+        if s.all:
+            chosen = table
+        elif s.last:
             chosen = [e for e in table if e.id in {x.id for x in self.fresh}]
             if not chosen:
                 raise bad("nothing_new", "El paso anterior no creó aristas.", "Usa `edges` con puntos sobre ellas.")
