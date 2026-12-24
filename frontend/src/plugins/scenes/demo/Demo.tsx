@@ -141,6 +141,9 @@ export function Demo() {
         <div className="demo-what"><h2>{data.title}</h2><Badge basis="simulated" /></div>
         {broken ? <p className="demo-hint" role="alert">{t("demo.broken")}</p> : <Readouts data={data} />}
         <div className="demo-tools">
+          <Button disabled={busy} onClick={() => void openDemo(false, data.place === "garden" ? "workshop" : "garden")}>
+            {data.place === "garden" ? t("demo.workshop") : t("demo.garden")}
+          </Button>
           <About data={data} />
           <ChangeButton />
           <Button icon={ArrowClockwise} onClick={() => void resetDemo()} aria-keyshortcuts="R">{t("demo.reset")}</Button>

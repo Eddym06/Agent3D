@@ -19,7 +19,7 @@ import modelsUrl from "../../assets/taller.glb?url";
 import lightUrl from "../../assets/taller.hdr?url";
 import type { DemoData, DemoProp } from "../../types";
 
-interface Assets { models: Map<string, Mesh>; wood: MeshStandardMaterial; pale: MeshStandardMaterial; wall: MeshStandardMaterial; hdr: Texture }
+export interface Assets { models: Map<string, Mesh>; wood: MeshStandardMaterial; pale: MeshStandardMaterial; wall: MeshStandardMaterial; hdr: Texture }
 let loading: Promise<Assets> | null = null;
 
 /** Se descargan una vez y se conservan mientras viva la ventana. */
@@ -70,7 +70,7 @@ export function load(): Promise<Assets> {
 const random = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 /** Textura de madera sobre una caja: la veta sigue el lado largo y las testas la enseñan apretada. */
-function grain(g: BufferGeometry, size: Vector3, seed: number, scale = 1 / 520): BufferGeometry {
+export function grain(g: BufferGeometry, size: Vector3, seed: number, scale = 1 / 520): BufferGeometry {
   const flat = g.index ? g.toNonIndexed() : g, p = flat.getAttribute("position"), n = flat.getAttribute("normal"), uv = new Float32Array(p.count * 2), color = new Float32Array(p.count * 3), next = random(seed);
   const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2, [a, b] = [0, 1, 2].filter((i) => i !== long) as [number, number], u0 = next(), v0 = next(), axis = new Vector3();
   // Las tres esquinas de un triángulo comparten cara: si no, la textura se estira en los cantos redondeados.
@@ -91,7 +91,7 @@ function grain(g: BufferGeometry, size: Vector3, seed: number, scale = 1 / 520):
 }
 
 /** Tablones con los cantos matados y cada uno con su trozo de veta. */
-function planks(length: number, depth: number, thick: number): BufferGeometry {
+export function planks(length: number, depth: number, thick: number): BufferGeometry {
   const next = random(41), rows: BufferGeometry[] = [], wide = 132, count = Math.round(depth / wide), w = depth / count, r = 1.3;
   for (let i = 0; i < count; i++) {
     const y0 = -depth / 2 + i * w + 0.35, y1 = y0 + w - 0.7, at: number[] = [], nor: number[] = [], uv: number[] = [], color: number[] = [], u = next(), v = next(), tone = 0.86 + next() * 0.2, warm = next() * 0.07;
@@ -189,11 +189,40 @@ export function build(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boo
     place("oil_tin", cx + 560 * s, y + 30, z, [0, 0, 24 * RAD]), place("oil_can", cx + 700 * s, y - 60, z, [0, 0, 200 * RAD]), place("plant", cx + 790 * s, y + 66, z),
   ].filter((o): o is Mesh => o !== null));
 
+  const { props, block } = furnish(a, d, group, trash);
+
+  // La bombilla del flexo, cálida, y un relleno mínimo para que la sombra no sea negra.
+  const bulb = new PointLight("#ffb468", dark ? 340000 : 190000, 1500 * s, 2);
+  bulb.position.set(cx - 300 * s, y - 70, z + 330);
+  group.add(bulb, new AmbientLight("#ffe9d2", 0.04));
+
+  const pmrem = new PMREMGenerator(renderer), env = pmrem.fromEquirectangular(a.hdr);
+  pmrem.dispose();
+  trash.push(env);
+  const region = new Box3(new Vector3(cx - 620 * s, front, z - 20), new Vector3(cx + 620 * s, wallY, z + 420));
+  return {
+    group, props, still, block,
+    studio: {
+      environment: env.texture, intensity: dark ? 0.6 : 0.86, turn: new Euler(Math.PI / 2, 0, 0), exposure: dark ? 0.86 : 1.02, toneMapping: ACESFilmicToneMapping,
+      key: { from: [-0.85, -0.75, 1.15], color: dark ? "#ffe4c6" : "#fff3e4", power: dark ? 2.1 : 3.1, blur: 3.5 },
+      region, reach: { tilt: [0.25, 1.49], turn: [-1.15, 1.15], distance: [90, 1250 * s] },
+    },
+    dispose() { trash.forEach((x) => x.dispose()); group.clear(); },
+  };
+}
+
+export function furnish(a: Pick<Assets, "models" | "pale">, d: DemoData, group: Group, trash: { dispose(): void }[]) {
+  const own = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x; };
+  const RAD = Math.PI / 180;
   let block: Mesh | null = null;
   if (d.block) {
     const [w, t, h] = d.block.size, size = new Vector3(w, t, h), oak = own(a.pale.clone());
     oak.color.set("#8f8b82"); oak.vertexColors = true; oak.roughness = 0.62;
-    block = add(grain(new RoundedBoxGeometry(w, t, h, 3, Math.min(2.4, h * 0.1)), size, 7), oak, d.block.position[0], d.block.position[1], d.block.position[2] + h / 2);
+    block = new Mesh(own(grain(new RoundedBoxGeometry(w, t, h, 3, Math.min(2.4, h * 0.1)), size, 7)), oak);
+    block.position.set(...d.block.position);
+    block.position.z += h / 2;
+    block.castShadow = block.receiveShadow = true;
+    group.add(block);
   }
 
   const props = new Map<string, Placed>(), light = own(a.pale.clone());
@@ -219,22 +248,5 @@ export function build(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boo
     props.set(p.id, { prop: p, mesh });
   });
 
-  // La bombilla del flexo, cálida, y un relleno mínimo para que la sombra no sea negra.
-  const bulb = new PointLight("#ffb468", dark ? 340000 : 190000, 1500 * s, 2);
-  bulb.position.set(cx - 300 * s, y - 70, z + 330);
-  group.add(bulb, new AmbientLight("#ffe9d2", 0.04));
-
-  const pmrem = new PMREMGenerator(renderer), env = pmrem.fromEquirectangular(a.hdr);
-  pmrem.dispose();
-  trash.push(env);
-  const region = new Box3(new Vector3(cx - 620 * s, front, z - 20), new Vector3(cx + 620 * s, wallY, z + 420));
-  return {
-    group, props, still, block,
-    studio: {
-      environment: env.texture, intensity: dark ? 0.6 : 0.86, turn: new Euler(Math.PI / 2, 0, 0), exposure: dark ? 0.86 : 1.02, toneMapping: ACESFilmicToneMapping,
-      key: { from: [-0.85, -0.75, 1.15], color: dark ? "#ffe4c6" : "#fff3e4", power: dark ? 2.1 : 3.1, blur: 3.5 },
-      region, reach: { tilt: [0.25, 1.49], turn: [-1.15, 1.15], distance: [90, 1250 * s] },
-    },
-    dispose() { trash.forEach((x) => x.dispose()); group.clear(); },
-  };
+  return { props, block };
 }

@@ -136,3 +136,13 @@ def test_looking_at_the_demo_does_not_change_the_project(prensa, rt, close):
     assert info.status == "done", info.error
     assert (rt.project.history, rt.project.dirty) == before
     assert rt.project.document.ext["scenes"]["demos"]
+
+
+def test_garden_and_workshop_are_independent(vise, run, job):
+    garden = job("scenes.demo", place="garden")
+    assert garden["id"] != vise["id"]
+    data = run("scenes.demo_get", demo=garden["id"])
+    assert data["place"] == "garden" and "jardín" in data["title"]
+    assert run("scenes.demo_get", demo=vise["id"])["place"] == "workshop"
+    assert job("scenes.demo", place="workshop")["id"] == vise["id"]
+    assert job("scenes.demo", place="garden")["id"] == garden["id"]

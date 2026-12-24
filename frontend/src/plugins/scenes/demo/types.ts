@@ -8,7 +8,7 @@ export interface DemoProp { id: string; name: string; model: PropModel; size: Ve
 export interface DemoButton { id: string; text: string; text_back: string; on: string; back: unknown[] }
 export interface DemoReadout { id: string; text: string; kind: "joint" | "speed" | "effort" | "contact" | "pull"; unit: string; digits: number }
 export interface DemoData {
-  title: string; place: "workshop"; table_z: number; center: [number, number]; bench: [number, number]; block: { position: Vec3; size: Vec3 } | null; anchors: string[];
+  title: string; place: "workshop" | "garden"; table_z: number; center: [number, number]; bench: [number, number]; block: { position: Vec3; size: Vec3 } | null; anchors: string[];
   props: DemoProp[]; buttons: DemoButton[]; readouts: DemoReadout[]; camera: Camera | null; assumptions: string[];
 }
 export interface DemoItem { id: string; author: string; auto: boolean; data: DemoData }

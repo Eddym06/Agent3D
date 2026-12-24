@@ -41,14 +41,14 @@ MAX_DEMOS = 20
 
 TEXT = {
     "es": {
-        "title": "{name} en el taller", "work": "Taco de madera", "tighten": "Aprieta", "loosen": "Afloja", "pull": "Tira del taco", "force": "Apriete", "gap": "Apertura",
+        "garden": "{name} en el jardín", "title": "{name} en el taller", "work": "Taco de madera", "tighten": "Aprieta", "loosen": "Afloja", "pull": "Tira del taco", "force": "Apriete", "gap": "Apertura",
         "tug": "Tirón", "start": "Ponlo en marcha", "stop": "Páralo", "turn": "Gira", "push": "Empuja", "open": "Mueve", "back": "Vuelve", "speed": "Giro", "stroke": "Carrera", "position": "Posición", "angle": "Ángulo",
         "ball": "Bola de acero", "block": "Taco suelto", "screwdriver": "Destornillador", "wrench": "Llave combinada", "tape_roll": "Rollo de cinta", "tape_measure": "Cinta métrica", "hammer": "Martillo de peña",
         "a_grip": "Se supone que la mano aprieta hasta {n} N; el diseño no lo dice.", "a_pitch": "Se supone que el husillo avanza {n} mm por vuelta y que la rosca patina por encima de 1500 N: el diseño no lo dice.",
         "a_work": "El taco de {n} mm es de pino (650 kg/m³) y no forma parte del diseño.", "a_anchor": "«{part}» está sujeta al banco.", "a_effort": "Las juntas sin motor se accionan con un esfuerzo corriente: 5 N·m o 300 N.",
     },
     "en": {
-        "title": "{name} in the workshop", "work": "Wooden block", "tighten": "Tighten", "loosen": "Loosen", "pull": "Pull the block", "force": "Clamping", "gap": "Opening",
+        "garden": "{name} in the garden", "title": "{name} in the workshop", "work": "Wooden block", "tighten": "Tighten", "loosen": "Loosen", "pull": "Pull the block", "force": "Clamping", "gap": "Opening",
         "tug": "Pull", "start": "Start it", "stop": "Stop it", "turn": "Turn", "push": "Push", "open": "Move", "back": "Back", "speed": "Speed", "stroke": "Stroke", "position": "Position", "angle": "Angle",
         "ball": "Steel ball", "block": "Loose block", "screwdriver": "Screwdriver", "wrench": "Combination wrench", "tape_roll": "Tape roll", "tape_measure": "Tape measure", "hammer": "Cross-peen hammer",
         "a_grip": "The hand is assumed to clamp with up to {n} N; the design does not say.", "a_pitch": "The screw is assumed to advance {n} mm per turn and to slip above 1500 N: the design does not say.",
@@ -147,7 +147,7 @@ class DemoBlock(Params):
     size: Vec3
 
 
-DemoPlace = Literal["workshop"]
+DemoPlace = Literal["workshop", "garden"]
 
 
 class DemoData(Params):
@@ -236,7 +236,7 @@ def _save(ctx: Context, did: str, data: DemoData, author: str, auto: bool, langu
 
 def summary(item: dict[str, Any], doc: Document) -> dict[str, Any]:
     d = item["data"]
-    return {"id": item["id"], "title": d["title"], "author": item["author"], "changed": item["design"] != design_key(doc),
+    return {"id": item["id"], "place": d.get("place", "workshop"), "title": d["title"], "author": item["author"], "changed": item["design"] != design_key(doc),
             "buttons": [{"id": b["id"], "text": b["text"], "on": b["on"]} for b in d["buttons"]], "readouts": [r["id"] for r in d["readouts"]],
             "props": [{"id": p["id"], "name": p["name"]} for p in d["props"]], "assumptions": d["assumptions"]}
 
@@ -281,7 +281,15 @@ def staging(did: str, d: DemoData) -> Staging:
 # --- Proponer una demo --------------------------------------------------------------------------
 
 
-def propose(ctx: Context, language: str) -> DemoData:
+def surface(place: DemoPlace, span: np.ndarray) -> tuple[float, float]:
+    if place == "garden":
+        if max(span) > 600:
+            return max(3200, float(span[0]) + 1600), max(3000, float(span[1]) * 1.5 + 1400)
+        return 1600, 840
+    return float(max(1900, span[0] * 2.4)), float(max(800, span[1] * 2.6 + 260))
+
+
+def propose(ctx: Context, language: str, place: DemoPlace = "workshop") -> DemoData:
     doc, say = ctx.doc, TEXT[language]
     baker = Baker(doc, ctx.geometry, SceneData(title="x", place=Place(kind="none")), {})
     lo, hi = baker.bounds(baker.home)
@@ -320,10 +328,11 @@ def propose(ctx: Context, language: str) -> DemoData:
         block = DemoBlock(position=(*((base_lo + base_hi) / 2).round(1).tolist(), round(table, 2)), size=(*size.round(1).tolist(), round(rise, 2)))
     center = ((lo + hi) / 2)[:2].round(1)
     span = (hi - lo)[:2]
-    props += _around(say, center, span, table, int(design_key(doc)[:4], 16) if design_key(doc)[:4].isalnum() else 0)
+    if place == "workshop":
+        props += _around(say, center, span, table, int(design_key(doc)[:4], 16) if design_key(doc)[:4].isalnum() else 0)
     return DemoData(
-        title=say["title"].format(name=doc.name)[:120], table_z=round(table, 2), center=tuple(center.tolist()),
-        bench=(float(max(1900, span[0] * 2.4)), float(max(800, span[1] * 2.6 + 260))), block=block, anchors=anchors,
+        place=place, title=say["title" if place == "workshop" else "garden"].format(name=doc.name)[:120], table_z=round(table, 2), center=tuple(center.tolist()),
+        bench=surface(place, span), block=block, anchors=anchors,
         props=props, buttons=buttons, readouts=readouts, screws=screws, assumptions=assumptions)
 
 
@@ -464,17 +473,20 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
         raise A3DError("nothing_visible", "No hay piezas que enseñar.", hint="Importa un STEP primero.")
     items, holder = demos(ctx.doc), {}
     item = None if p.fresh or (not items and p.demo is None) else _get(ctx.doc, p.demo)
+    place = p.place or (item or {}).get("data", {}).get("place", "workshop")
+    if item and item["data"].get("place", "workshop") != place:
+        item = next((v for v in reversed(items.values()) if v["data"].get("place", "workshop") == place), None)
     language = p.language or (item or {}).get("language", "es")
     # Una propuesta automática se rehace sola si el diseño o el idioma cambian; la que alguien retocó se respeta.
     if item is None or (item["auto"] and (item["design"] != design_key(ctx.doc) or item["language"] != language)):
         ctx.job.progress(None, "Preparando la demo")
-        project, data = ctx.app.project, propose(ctx, language)
-        did = item["id"] if item else next((k for k, v in items.items() if v["auto"]), None) or new_id("dm")
+        project, data = ctx.app.project, propose(ctx, language, place)
+        did = item["id"] if item else next((k for k, v in items.items() if v["auto"] and v["data"].get("place", "workshop") == place), None) or new_id("dm")
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se preparaba la demo.")
         ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", True, language),
                    # Que la persona mire la demo no cambia su proyecto; lo que pide la IA o rehacerla a propósito, sí.
-                   history=ctx.actor == "agent" or p.fresh)
+                   history=ctx.actor == "agent" or p.fresh or p.place is not None)
         item = demos(ctx.app.project.document)[did]
     else:
         check(ctx.doc, DemoData.model_validate(item["data"]))
@@ -490,6 +502,7 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
 
 
 class DemoEditParams(Params):
+    place: DemoPlace | None = None
     demo: str | None = Field(None, description="Si falta, la última")
     title: str | None = Field(None, min_length=1, max_length=120)
     props: list[DemoProp] | None = Field(None, max_length=24, description="Sustituye todos los objetos")
@@ -511,7 +524,10 @@ def demo_edit(ctx: Context, p: DemoEditParams) -> dict[str, Any]:
     lista de pasos (drive, spin, free, pull) con esfuerzo limitado. Con scenes.demo_get lees la actual. Vuelve a abrirla con scenes.demo para que la física lo recoja."""
     item = _get(ctx.doc, p.demo)
     given = {k: v for k, v in p.model_dump(exclude={"demo"}).items() if v is not None}
-    _save(ctx, item["id"], DemoData.model_validate({**item["data"], **given}), item["author"], False, item["language"])
+    base = item["data"]
+    if p.place and p.place != base.get("place", "workshop"):
+        base = propose(ctx, item["language"], p.place).model_dump(mode="json")
+    _save(ctx, item["id"], DemoData.model_validate({**base, **given}), item["author"], False, item["language"])
     return summary(demos(ctx.doc)[item["id"]], ctx.doc)
 
 

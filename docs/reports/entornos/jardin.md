@@ -8,4 +8,8 @@ Carga diferida por lugar. El taller sigue siendo el valor por defecto para datos
 
 Pasaron pnpm typecheck y las 10 pruebas de test_demo.py. El entorno de pruebas y las herramientas de captura están fuera del contenido distribuido.
 
-Hecho hasta la fase 1. En curso la composición del jardín. Sigue luz, cámara y escala. Sin probar el jardín ni la suite completa.
+## Escala, luz y cámara
+
+Con la prensa seleccionar Jardín o ejecutar `scenes.demo {"place":"garden"}`. Para volver usar Taller. [Bloques de día](jardin/escala.webp). Por encima de 600 mm de planta se propone la terraza. En el primer pase la cerca se cortaba por el plano lejano, el modelo quedaba oscuro por el contraluz y la pista casi tocaba el calzo. Amplié el recorte sólo al dibujar, cambié la dirección de la luz y abrí el encuadre. Quedan el ritmo repetido de la valla, el tronco recto y la falta de flores. La apertura y la luz cambian con el tema.
+
+Fase 2. Tipos y Ruff correctos. Falta vestir los volúmenes, colocar objetos y verificar la escala grande. Siguiente paso, materiales y vegetación.

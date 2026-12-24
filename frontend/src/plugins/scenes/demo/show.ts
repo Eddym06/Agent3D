@@ -24,6 +24,13 @@ const SCALES = [1, 0.86, 0.74, 0.62, 0.5];
 /** Encuadre de salida: el conjunto en el centro y sitio arriba para los botones. */
 export function frameOf(d: DemoData, box: Box3): Camera {
   if (d.camera) return d.camera;
+  if (d.place === "garden") {
+    const target = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
+    const radius = Math.max(125, size.x * 0.57 + size.y * 0.26, (box.max.z - d.table_z) * 1.24);
+    target.z += radius * 0.1;
+    const position = target.clone().addScaledVector(new Vector3(0.29, -1, 0.17).normalize(), radius / Math.tan(Math.PI / 10));
+    return { position: position.toArray(), target: target.toArray(), up: [0, 0, 1], fov: 36, projection: "perspective" };
+  }
   const c = box.getCenter(new Vector3()), s = box.getSize(new Vector3()), reach = Math.max(Math.hypot(s.x, s.y) * 0.5 + 62, s.z * 0.9 + 30, 95), dir = new Vector3(0.3, -1, 0.4).normalize();
   const target = new Vector3(c.x, c.y, d.table_z + (c.z - d.table_z) * 0.9 + reach * 0.06);
   return { position: target.clone().addScaledVector(dir, reach / Math.tan((15.5 * Math.PI) / 180)).toArray(), target: target.toArray(), up: [0, 0, 1], fov: 31, projection: "perspective" };
@@ -35,8 +42,20 @@ export function mountDemo(scene: SceneApi, d: DemoData, build: Build): Show {
   const dark = themed("--bg").reduce((a, b) => a + b, 0) < 380, shop = build(d, scene.three.renderer, dark), pipeline = new Pipeline(), offs: (() => void)[] = [];
   const density = Math.min(devicePixelRatio, 2);
   let level = density > 1.6 ? 3 : density > 1.1 ? 1 : 0;
-  const aperture = dark ? 0.62 : 0.55;
-  const studio: Studio = { ...shop.studio, outline: null, scale: SCALES[level]!, render: (r, s, c, focus) => pipeline.render(r, s, c, focus, aperture) };
+  const aperture = d.place === "garden" ? 0.21 : dark ? 0.62 : 0.55;
+  const studio: Studio = { ...shop.studio, outline: null, scale: SCALES[level]!, render(r, s, c, focus) {
+    if (d.place !== "garden") return pipeline.render(r, s, c, focus, aperture);
+    // El recorte automático del visor se ajusta a la pieza. Sólo el decorado necesita ver hasta el cielo.
+    const far = c.far;
+    c.far = Math.max(24000, far);
+    c.updateProjectionMatrix();
+    try {
+      pipeline.render(r, s, c, focus, aperture);
+    } finally {
+      c.far = far;
+      c.updateProjectionMatrix();
+    }
+  } };
   const stand: Stand = { ground: null, reach: studio.region, moved: true, studio };
   shop.group.userData.stand = stand;
   offs.push(scene.addLayer("scenes.demo", shop.group));
@@ -130,7 +149,7 @@ export function mountDemo(scene: SceneApi, d: DemoData, build: Build): Show {
     if (!to) return;
     to.z = Math.max(to.z, held.low);
     const [cx, cy] = d.center, [w, t] = d.bench;
-    to.x = Math.min(Math.max(to.x, cx - w * 0.36), cx + w * 0.36);
+    to.x = Math.min(Math.max(to.x, cx - w * (d.place === "garden" ? 0.48 : 0.36)), cx + w * (d.place === "garden" ? 0.48 : 0.36));
     to.y = Math.min(Math.max(to.y, cy - t * 0.33), cy + t * 0.4);
     held.aim.copy(to);
     void send({ part: held.id, to: to.toArray(), seconds: 0, hold: true, strength: STRENGTH, steady: true });

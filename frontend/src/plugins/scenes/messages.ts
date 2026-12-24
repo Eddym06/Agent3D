@@ -2,7 +2,7 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
-    "demo.mode": "Demo", "demo.title": "Demo en vivo", "demo.open": "Abrir la demo en vivo", "demo.fresh": "Proponer otra demo con el diseño de ahora", "demo.preparing": "Preparando la demo", "demo.failed": "La demo no se pudo abrir",
+    "demo.workshop": "Taller", "demo.garden": "Jardín", "demo.mode": "Demo", "demo.title": "Demo en vivo", "demo.open": "Abrir la demo en vivo", "demo.fresh": "Proponer otra demo con el diseño de ahora", "demo.preparing": "Preparando la demo", "demo.failed": "La demo no se pudo abrir",
     "demo.reset": "Reiniciar", "demo.exit": "Salir", "demo.about": "Sobre esta demo", "demo.tip": "Arrastra cualquier objeto o pieza móvil", "demo.broken": "La física se volvió inestable. Reinicia la demo.",
     "demo.simulated": "Los movimientos, choques y cifras: física de cuerpos rígidos en tiempo real. Es una estimación, no un ensayo.", "demo.illustrated": "El entorno y la mano. La mano enseña por dónde se tira; no calcula el agarre de los dedos.",
     "scenes.title": "Escenas de uso", "scenes.none": "Todavía no hay escenas", "scenes.noneHint": "Una escena enseña el objeto usándose: dónde se pone, qué se mueve y en qué orden.",
@@ -28,7 +28,7 @@ export const messages: Record<Locale, Messages> = {
     "scenes.shape.box": "Caja", "scenes.shape.cylinder": "Cilindro", "scenes.shape.sphere": "Esfera", "scenes.shape.bar": "Barra", "scenes.shape.person": "Persona de escala",
   },
   en: {
-    "demo.mode": "Demo", "demo.title": "Live demo", "demo.open": "Open the live demo", "demo.fresh": "Propose a new demo for the current design", "demo.preparing": "Setting up the demo", "demo.failed": "The demo could not be opened",
+    "demo.workshop": "Workshop", "demo.garden": "Garden", "demo.mode": "Demo", "demo.title": "Live demo", "demo.open": "Open the live demo", "demo.fresh": "Propose a new demo for the current design", "demo.preparing": "Setting up the demo", "demo.failed": "The demo could not be opened",
     "demo.reset": "Reset", "demo.exit": "Exit", "demo.about": "About this demo", "demo.tip": "Drag any object or moving part", "demo.broken": "The physics became unstable. Reset the demo.",
     "demo.simulated": "Motion, collisions and figures: real-time rigid-body physics. It is an estimate, not a test.", "demo.illustrated": "The setting and the hand. The hand shows where the pull is; it does not work out finger grip.",
     "scenes.title": "Usage scenes", "scenes.none": "No scenes yet", "scenes.noneHint": "A scene shows the object in use: where it sits, what moves and in what order.",
