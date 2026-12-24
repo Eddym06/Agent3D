@@ -7,11 +7,12 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-from build123d import Edge, Face, Plane, Shape, Solid, Vector, Wire
+from build123d import Compound, Edge, Face, Plane, Shape, Solid, Vector, Wire
 
 from ...retouch import build as old
 from ...retouch import solid
 from ..body import _inner_point, volume
+from ..drawing import Drawing
 from ..engine import Drawn
 from ..evaluate import Wrong
 from ..registry import Field, shape
@@ -178,12 +179,14 @@ def tube(a: Any, h: float, k: int) -> Drawn:
     return Drawn(whole, names=_names(edges, closed, (a.hole, a.d)))
 
 
-@shape("sweep", "Barrido: un contorno que sigue un recorrido, como el de un tubo", [
-    Field("points", "outline", "El contorno, como en profile", True, bare=True),
+@shape("sweep", "Barrido: un contorno, o un dibujo plano, que sigue un recorrido, como el de un tubo", [
+    Field("points", "contour", "El contorno, como en profile, o un dibujo plano", True, bare=True),
     Field("path", "path", "Los puntos del recorrido", True),
     Field("bend", "length", "Radio de las curvas del recorrido. Sin él, el doble del punto más alejado del contorno"),
 ], "barra = add sweep [[-4, -2], [4, -2], [4, 2], [-4, 2]] mm path [[0, 0, 0], [0, 0, 30], [30, 0, 30]] mm bend 12 mm at [0, 0, 0]", ENDS)
 def sweep(a: Any, h: float, k: int) -> Drawn:
+    if isinstance(a.points, Drawing):
+        return _flat_sweep(a.points, a.path, a.bend, k)
     reach = max(math.hypot(p[0], p[1]) for p in a.points)
     bend = 2 * reach if a.bend is None else a.bend
     edges, closed = _spine(_turn(a.path, k), bend, reach, "el contorno")
@@ -193,6 +196,38 @@ def sweep(a: Any, h: float, k: int) -> Drawn:
     offset = float(np.linalg.norm(np.array(tuple(section.center())) - np.array(tuple(edges[0].position_at(0)))))
     turned = sum(float(e.length) / bend for e in edges if e.geom_type.name == "CIRCLE")
     return Drawn(_follow(section, edges, offset, turned), names=_names(edges, closed))
+
+
+def _flat_sweep(drawing: Drawing, path: Any, bend: Any, k: int) -> Drawn:
+    """Un dibujo plano barrido por el recorrido. Si tiene varios trozos, cada uno da su sólido."""
+    boxes = [f.bounding_box() for f in drawing.faces]
+    reach = max(math.hypot(x, y) for b in boxes for x in (b.min.X, b.max.X) for y in (b.min.Y, b.max.Y))
+    if reach <= 1e-9:
+        raise Wrong("ese dibujo no tiene tamaño para barrerlo.")
+    bend = 2 * reach if bend is None else bend
+    edges, closed = _spine(_turn(path, k), bend, reach, "el contorno")
+    _clear(edges, closed, reach, "el contorno")
+    wire = Wire(edges)
+    flat = Plane(origin=tuple(edges[0].position_at(0)), x_dir=tuple(_across(edges[0])), z_dir=tuple(edges[0].tangent_at(0)))
+    sections = [f.moved(flat.location) for f in drawing.faces]
+    start = np.array(tuple(edges[0].position_at(0)))
+    offset = max(float(np.linalg.norm(np.array(tuple(f.center())) - start)) for f in sections)
+    turned = sum(float(e.length) / bend for e in edges if e.geom_type.name == "CIRCLE")
+    pieces = []
+    for section in sections:
+        try:
+            out = Solid.sweep(section, wire)
+        except Exception as exc:
+            raise Wrong("ese recorrido no da un sólido sano.", "Revisa los puntos del recorrido y el radio de doblado.") from exc
+        if not solid._ok(out):
+            raise Wrong("ese recorrido no da un sólido sano.", "Revisa los puntos del recorrido y el radio de doblado.")
+        pieces.append(out)
+    whole = pieces[0] if len(pieces) == 1 else Compound(children=pieces)
+    area = sum(float(f.area) for f in sections)
+    want = area * float(wire.length)
+    if abs(volume(whole) - want) > 1e-3 * want + area * offset * turned * 1.001:
+        raise Wrong(*CROSSED)
+    return Drawn(whole, names=_names(edges, closed))
 
 
 @shape("coil", "Muelle: hélice de sección redonda", [

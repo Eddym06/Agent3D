@@ -402,11 +402,11 @@ perfil = add profile [[0, 0], [30, 0], [30, 5], [5, 5, 3], [5, 30], [0, 30]] mm 
 ```
 
 ### `revolve`
-Torneado: un contorno [radio, alto] que gira sobre su eje.
+Torneado: un contorno [radio, alto], o un dibujo plano, que gira sobre su eje.
 
 | Campo | Qué es | |
 |---|---|---|
-| `points` | Los puntos [radio, alto]. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
+| `points` | Los puntos [radio, alto], o un dibujo plano. Lista de [x, y] o un dibujo plano | obligatorio; sin nombre |
 | `angle` | Cuánto gira. Ángulo |  |
 
 Caras: `sides`, todas.
@@ -464,11 +464,11 @@ asa = add tube [[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm d 8 mm at [0, 0, 0]
 ```
 
 ### `sweep`
-Barrido: un contorno que sigue un recorrido, como el de un tubo.
+Barrido: un contorno, o un dibujo plano, que sigue un recorrido, como el de un tubo.
 
 | Campo | Qué es | |
 |---|---|---|
-| `points` | El contorno, como en profile. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
+| `points` | El contorno, como en profile, o un dibujo plano. Lista de [x, y] o un dibujo plano | obligatorio; sin nombre |
 | `path` | Los puntos del recorrido. Lista de [x, y, z] | obligatorio |
 | `bend` | Radio de las curvas del recorrido. Sin él, el doble del punto más alejado del contorno. Longitud |  |
 
@@ -492,6 +492,205 @@ Caras: `start`, la boca por donde empieza el recorrido; `end`, la del otro extre
 
 ```
 muelle = add coil 20 mm pitch 4 mm turns 6.5 wire 2 mm at [0, 0, 0]
+```
+
+## Dibujos
+
+### `rect`
+Rectángulo. Con `r` redondea sus esquinas.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | [ancho, alto]. [x, y] | obligatorio; sin nombre |
+| `r` | Radio de las cuatro esquinas. Longitud mayor que 0 |  |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, delante, derecha, detrás e izquierda, de 0 a 3; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+base = rect [80, 50] mm r 4 mm at [0, 0]
+```
+
+### `circle`
+Círculo.
+
+| Campo | Qué es | |
+|---|---|---|
+| `d` | Diámetro. Longitud mayor que 0 | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, su único tramo.
+
+```
+hueco = circle d 8 mm at [20, 0] mm
+```
+
+### `polygon`
+Polígono regular, por su medida entre caras opuestas.
+
+| Campo | Qué es | |
+|---|---|---|
+| `sides` | Cuántos lados. Número entero | obligatorio |
+| `across` | Medida entre caras opuestas. Longitud mayor que 0 | obligatorio |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+tuerca = polygon sides 6 across 20 mm
+```
+
+### `capsule`
+Ranura de puntas redondas.
+
+| Campo | Qué es | |
+|---|---|---|
+| `length` | Largo total, con las puntas. Longitud mayor que 0 | obligatorio |
+| `width` | Ancho. Longitud mayor que 0 | obligatorio |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, delante, punta derecha, detrás y punta izquierda, de 0 a 3.
+
+```
+ranura = capsule length 30 mm width 8 mm at [10, 0] mm
+```
+
+### `trace`
+Trazado de rectas y arcos: un tercer valor en un punto redondea su esquina.
+
+| Campo | Qué es | |
+|---|---|---|
+| `points` | Los puntos [x, y], recorriendo el borde. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+pieza = trace [[0, 0], [60, 0], [60, 20, 6], [20, 20], [20, 50], [0, 50]] mm
+```
+
+### `svg`
+Contorno de un trazado SVG: el texto de su atributo `d`, o un SVG entero con sus figuras.
+
+| Campo | Qué es | |
+|---|---|---|
+| `data` | El texto del trazado o del SVG. Texto largo entre comillas | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+marca = svg "M 0 0 L 30 0 A 8 8 0 0 1 30 16 L 0 16 Z" at [0, 0]
+```
+
+### `dxf`
+Contorno de un DXF de texto, dado por su contenido: LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, ELLIPSE y SPLINE.
+
+| Campo | Qué es | |
+|---|---|---|
+| `data` | El texto del archivo DXF. Texto largo entre comillas | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+contorno = dxf contenido
+```
+
+### `join`
+Une dos dibujos planos en uno.
+
+| Campo | Qué es | |
+|---|---|---|
+| `first` | Un dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
+| `second` | El otro dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+cuerpo = rect [80, 50] mm
+oreja = circle d 30 mm at [40, 0] mm
+forma = join cuerpo oreja
+```
+
+### `minus`
+Resta un dibujo plano a otro.
+
+| Campo | Qué es | |
+|---|---|---|
+| `first` | Un dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
+| `second` | El otro dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+forma = rect [80, 50] mm
+taladro = circle d 10 mm at [20, 0] mm
+huecos = minus forma taladro
+```
+
+### `common`
+Deja solo lo que dos dibujos planos tienen en común.
+
+| Campo | Qué es | |
+|---|---|---|
+| `first` | Un dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
+| `second` | El otro dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+forma = rect [80, 50] mm
+plantilla = circle d 40 mm
+cruce = common forma plantilla
+```
+
+### `fillet`
+Redondea las esquinas de un dibujo plano. Con `concave`, las de dentro.
+
+| Campo | Qué es | |
+|---|---|---|
+| `of` | El dibujo plano. Un dibujo plano anterior | obligatorio; sin nombre |
+| `size` | Radio de las esquinas. Longitud mayor que 0 | obligatorio; sin nombre |
+| `concave` | Redondea los rincones de dentro en vez de los de fuera. Palabra suelta, sin valor |  |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada arco nuevo.
+
+```
+cuerpo = rect [80, 50] mm
+suave = fillet cuerpo 4 mm
+```
+
+### `offset`
+Aparta el borde de un dibujo plano: + hacia fuera, − hacia dentro. Las esquinas de fuera toman arcos del radio.
+
+| Campo | Qué es | |
+|---|---|---|
+| `of` | El dibujo plano. Un dibujo plano anterior | obligatorio; sin nombre |
+| `by` | Cuánto se aparta el borde: + hacia fuera, − hacia dentro. Longitud | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo |  |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+cuerpo = rect [80, 50] mm
+mayor = offset cuerpo by 2 mm
 ```
 
 ## Funciones

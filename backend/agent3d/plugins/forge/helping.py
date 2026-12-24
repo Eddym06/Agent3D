@@ -5,7 +5,7 @@ from __future__ import annotations
 from ...core.errors import A3DError
 from . import ops  # noqa: F401
 from .evaluate import close
-from .registry import FUNCS, KINDS, OPS, PLACE, SHAPES, Entry, Field
+from .registry import DRAWS, FUNCS, KINDS, OPS, PLACE, SHAPES, Entry, Field
 
 EXAMPLE = '''forgedown 1
 part "Escuadra" {
@@ -42,6 +42,11 @@ ARISTAS. a.top & b.front = donde se tocan; varias parejas: a & b + c & d; a.top 
 ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Con «round … all convex», taladra después, o redondeará también las bocas de los agujeros.
 COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end."""
 
+DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
+  rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (un tercer valor redondea la esquina) · svg "M …" · dxf texto
+Combinar: join a b · minus a b · common a b · fillet dibujo r [concave] · offset dibujo by 2 mm
+Se usan con add, cut y keep (con h; sin él atraviesan), revolve (x es el radio) y sweep. Cada tramo del borde da una cara: paso.side[i], o corner[i] en los arcos. Ej.: base = rect [80, 50] mm r 4 mm · placa = add base h 5 mm at [0, 0, 0] · forma = join cuerpo oreja"""
+
 
 def _field(f: Field) -> str:
     name = f.name if not f.bare else f"({f.name})"
@@ -55,7 +60,8 @@ def _line(e: Entry) -> str:
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
     return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
-                      "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
+                      "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
+                      "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
 def describe(e: Entry) -> str:
@@ -64,25 +70,25 @@ def describe(e: Entry) -> str:
         marks = [KINDS[f.kind] if f.kind != "word" else " | ".join(f.words), *(["obligatorio"] if f.required else []), *(["puede ir sin su nombre"] if f.bare else []), *([f"por defecto {f.default}"] if f.default not in (None, "") else [])]
         out.append(f"- {f.name} ({', '.join(marks)}): {f.doc}")
     if e.faces:
-        out += ["", "Caras: " + "; ".join(f"{k}, {v}" for k, v in e.faces.items())]
+        out += ["", ("Tramos: " if e.group == "draw" else "Caras: ") + "; ".join(f"{k}, {v}" for k, v in e.faces.items())]
     return "\n".join([*out, "", "Ejemplo:", *("  " + x for x in e.example.splitlines())])
 
 
 def topic(name: str) -> str:
-    table = {**OPS, **SHAPES, **FUNCS}
+    table = {**OPS, **SHAPES, **DRAWS, **FUNCS}
     if name in {f.name for f in PLACE}:
         return "Dónde se pone una forma:\n" + "\n".join(f"- {f.name} ({KINDS[f.kind]}): {f.doc}" for f in PLACE)
     if name == "all":
         return "\n\n".join(describe(e) for e in table.values())
     if name not in table:
-        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Formas: {', '.join(SHAPES)}. Funciones: {', '.join(FUNCS)}.")
+        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Funciones: {', '.join(FUNCS)}.")
     return describe(table[name])
 
 
 def reference() -> str:
     """`docs/forgedown/referencia.md`, entera."""
     out = ["# Referencia de ForgeDown 1", "", "La escribe `python -m agent3d.cli skill` a partir del registro (`backend/agent3d/plugins/forge/`). No la edites a mano.", ""]
-    for title, table in (("Operaciones", OPS), ("Formas", SHAPES), ("Funciones", FUNCS)):
+    for title, table in (("Operaciones", OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Funciones", FUNCS)):
         out += [f"## {title}", ""]
         for e in table.values():
             out += [f"### `{e.name}`", f"{e.doc}.", ""]
@@ -94,6 +100,6 @@ def reference() -> str:
                     out.append(f"| `{f.name}` | {f.doc}. {kind[0].upper() + kind[1:]} | {flags} |")
                 out.append("")
             if e.faces:
-                out += ["Caras: " + "; ".join(f"`{k}`, {v}" for k, v in e.faces.items()) + ".", ""]
+                out += [("Tramos: " if e.group == "draw" else "Caras: ") + "; ".join(f"`{k}`, {v}" for k, v in e.faces.items()) + ".", ""]
             out += ["```", e.example, "```", ""]
     return "\n".join(out).rstrip() + "\n"

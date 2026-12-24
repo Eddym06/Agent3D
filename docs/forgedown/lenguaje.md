@@ -14,7 +14,7 @@ part "Caja" {                     // una sola por diseño
   …
 }
 ```
-Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse.
+Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse. Un texto va entre comillas dobles; dentro valen `\n`, `\"` y `\\` (y un texto puede ocupar varias líneas).
 
 ## Órdenes
 | Orden | Qué hace |
@@ -71,6 +71,43 @@ El recorrido son puntos `[x, y, z]` en los ejes de la forma, como el contorno de
 Sus caras: `start` y `end` son las bocas, `sides` las de fuera, `side[0]` la pared de cada tramo del recorrido y, si hay hueco, `bore` la de dentro (el hueco no se llama `sides`). En un `coil`, `start` y `end` son los dos extremos del hilo.
 
 Se niegan: un radio de doblado que no cabe en su tramo o que no deja sitio a la sección, un recorrido que se cruza o pasa tan cerca de sí mismo que se tocaría, y un muelle con espiras que se tocan (paso no mayor que el hilo).
+
+## Dibujo plano
+Un paso que empieza por una de las operaciones de dibujo no cambia la pieza: crea un **dibujo plano** en z=0 que después se usa.
+Sigue siendo `nombre = operación términos`.
+
+```
+  cuerpo   = rect [100, 60] mm r 6 mm
+  oreja    = circle d 30 mm at [50, 0] mm
+  forma    = join cuerpo oreja
+  alivio   = capsule length 24 mm width 8 mm at [-25, 0] mm
+  taladro  = circle d 10 mm at [10, 0] mm
+  huecos   = join alivio taladro
+  plantilla = minus forma huecos
+  placa    = add plantilla h 5 mm at [0, 0, 0]
+```
+
+| Operación | Qué hace |
+|---|---|
+| `rect [ancho, alto] mm` | Rectángulo centrado. Con `r` redondea sus cuatro esquinas |
+| `circle d 20 mm` | Círculo |
+| `polygon sides 6 across 20 mm` | Polígono regular, por la medida entre caras opuestas |
+| `capsule length 30 mm width 8 mm` | Ranura de puntas redondas; `length` es el largo total |
+| `trace [[x, y], …] mm` | Trazado de rectas y arcos: un tercer valor en un punto redondea esa esquina, como en `profile`. Se cierra solo |
+| `svg "M … Z"` | Contorno de un trazado SVG: el texto de su atributo `d` (M, L, H, V, C, Q, A y Z), o un SVG entero con sus `path`, `rect`, `circle`, `ellipse`, `polygon`, `polyline` y `line`. Sus medidas se toman en mm |
+| `dxf contenido` | Contorno de un DXF de texto: LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, ELLIPSE y SPLINE. Las splines se aproximan a 0,02 mm y se dice; las demás entidades de curva (INSERT, HATCH…) se niegan |
+| `join a b` · `minus a b` · `common a b` | Unir, restar y dejar lo común |
+| `fillet a 4 mm` | Redondea las esquinas de fuera; con `concave`, las de dentro (huecos y rincones) |
+| `offset a by 2 mm` | Aparta el borde: positivo hacia fuera (redondea las esquinas de fuera con arcos del radio), negativo hacia dentro |
+
+Todas llevan `at [x, y]` y `turn`. Si `at` es una lista de puntos, se repiten y se unen; entonces sus nombres llevan el número de copia, como `agujeros[1].side[0]`. En `svg` y `dxf`, un contorno dentro de otro es su hueco; dos contornos que se tocan o se superponen se niegan.
+El dibujo se coloca después donde se use: en `add`, `cut` y `keep` con `h` (sin `h`, un corte o un `keep` atraviesan de lado a lado), en `revolve` como el contorno que gira (`x` es el radio e `y` el alto) y en `sweep` como la sección que sigue el recorrido.
+
+**Nombres del borde.** Cada tramo del borde lleva nombre desde que nace: `base.side[0]`, `base.corner[0]` en los arcos. Al combinar, un tramo que sigue por el mismo sitio conserva el nombre (aunque se parta en dos o se una a otro); si hay duda, lo pierde y toma uno nuevo del paso que lo crea. Al levantar el dibujo, **cada tramo da una cara** con ese nombre: `placa.base.side[0]`, `placa.cuerpo.corner[1]`, `placa.taladro.side[0]`; además tiene las seis direcciones (`top`, `bottom`, `left`…) y `sides`.
+
+**Texto SVG y DXF.** El lenguaje no lee archivos. El texto va dentro del diseño, en un texto entre comillas, o en un `param` de texto al que se lo pasa quien llama (y que se cambia con `params` al editar). En un texto valen `\n`, `\"` y `\\`, y puede ocupar varias líneas si se pega tal cual. El valor de partida del `param` tiene que dar un contorno válido. Un diseño admite 60 000 caracteres: un DXF mayor se pasa al calcularlo como valor del `param`, sin escribirlo en el diseño.
+
+Se niegan: un contorno abierto, uno que se cruza o se toca consigo mismo, dos contornos que se superponen, una resta o una común que quedan vacías, un redondeo o un desplazamiento que no cabe, y un radio negativo en `revolve`.
 
 ## Caras
 Todo paso que crea caras les pone nombre: `paso.cara`.

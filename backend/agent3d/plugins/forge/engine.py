@@ -22,8 +22,9 @@ from ..retouch import solid
 from . import bind as b
 from . import syntax as s
 from .body import Body, Root, combine, moved, renamed
+from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
-from .registry import OPS, PLACE, SHAPES, Entry, Field
+from .registry import DRAWS, OPS, PLACE, SHAPES, Entry, Field
 from .units import LENGTH, MASS, NONE, Q, kind
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
@@ -54,6 +55,7 @@ class State:
     tools: tuple[tuple[str, tuple[Tool, ...]], ...] = ()
     said: str = ""
     notes: tuple[str, ...] = ()
+    drawing: Any = None  # El dibujo plano que deja un paso de dibujo, para no rehacerlo
 
 
 class Cache:
@@ -370,7 +372,7 @@ class Engine:
                 return
 
     def fresh(self, name: str, scope: Scope) -> None:
-        if name in scope.values or name in scope.steps or name in scope.skipped:
+        if name in scope.values or name in scope.steps or name in scope.skipped or name in scope.drawings:
             raise Wrong("ese nombre ya está usado.", "Cada medida, valor y paso lleva un nombre distinto.")
 
     def param(self, x: s.Stmt, scope: Scope, given: dict[str, Any], prefix: str) -> None:
@@ -429,7 +431,7 @@ class Engine:
         full = prefix + x.name
         if x.word in self.program.components:
             return self.component(x, scope, full, deep)
-        entry, terms, fields = self._entry(x)
+        entry, terms, fields = self._entry(x, scope)
         a = b.bind(x.word, terms, fields, scope, entry.example)
         # La clave lleva los valores ya calculados: una medida que este paso no usa no lo invalida.
         self.key = hashlib.sha1(repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist())).encode()).hexdigest()
@@ -438,17 +440,33 @@ class Engine:
             self.body, self.tools = hit.body, dict(hit.tools)
             self.notes += hit.notes
             said = hit.said
+            if entry.group == "draw":
+                scope.drawings[x.name] = hit.drawing
             self.out.reused += 1
         else:
             had = len(self.notes)
-            run: Callable[..., str] = OPS[x.word].run
-            said = run(self, full, a, entry) if entry.group == "shape" else run(self, full, a)
-            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:])))
-        scope.steps[x.name] = full
+            if entry.group == "draw":
+                said = self._draw(entry, x.name, prefix, full, scope, a)
+            else:
+                run: Callable[..., str] = OPS[x.word].run
+                said = run(self, full, a, entry) if entry.group == "shape" else run(self, full, a)
+            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name)))
+        if entry.group != "draw":
+            scope.steps[x.name] = full
         self.out.steps.append({"name": full, "op": x.word, "line": x.line, "text": said, "volume_change_mm3": round(self.body.volume - before, 2)})
 
-    def _entry(self, x: s.Stmt) -> tuple[Entry, list[Any], tuple[Field, ...]]:
+    def _draw(self, entry: Entry, name: str, prefix: str, full: str, scope: Scope, a: Any) -> str:
+        """Un dibujo plano no cambia la pieza: se guarda con su nombre para los pasos que lo usan."""
+        drawing, said = entry.run(self, full, a)
+        if not isinstance(drawing, Drawing):
+            raise Wrong("esa operación de dibujo no ha dado un dibujo.")
+        scope.drawings[name] = drawing
+        return said
+
+    def _entry(self, x: s.Stmt, scope: Scope) -> tuple[Entry, list[Any], tuple[Field, ...]]:
         """La operación y sus campos. add, cut y keep toman además los de la forma que sigue."""
+        if (draw := DRAWS.get(x.word)) is not None:
+            return draw, x.terms, draw.fields
         op = OPS.get(x.word)
         if op is None:
             if x.word in SHAPES:
@@ -457,10 +475,18 @@ class Engine:
         if x.word not in ("add", "cut", "keep"):
             return op, x.terms, op.fields
         first = x.terms[0] if x.terms else None
+        if isinstance(first, s.Name) and first.id in scope.skipped:
+            raise Wrong(f"«{first.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
         shape = SHAPES.get(first.id) if isinstance(first, s.Name) else None
+        if shape is None and isinstance(first, s.Name) and first.id in scope.drawings:
+            from .ops.draw import entry_for
+
+            shape = entry_for(first.id)
+            return shape, x.terms, shape.fields + op.fields
         if shape is None:
             said = s.show(first) if first is not None else "nada"
-            raise Wrong(f"tras «{x.word}» va una forma, no «{said}».{close(said, SHAPES)}", f"Hay: {', '.join(SHAPES)}.")
+            drawings = f" Dibujos: {', '.join(scope.drawings)}." if scope.drawings else ""
+            raise Wrong(f"tras «{x.word}» va una forma, no «{said}».{close(said, SHAPES)}", f"Hay: {', '.join(SHAPES)}.{drawings}")
         return shape, x.terms[1:], shape.fields + op.fields
 
     def component(self, x: s.Stmt, scope: Scope, full: str, deep: int) -> None:

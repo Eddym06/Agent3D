@@ -5,12 +5,14 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from build123d import Compound, Location, Plane, Solid, Vector
+from build123d import Axis, Compound, Location, Plane, Solid, Vector
 
 from ...retouch import build as old
+from ...retouch import solid
+from ..drawing import Drawing
 from ..engine import Drawn
 from ..evaluate import Wrong
-from ..registry import Field, shape
+from ..registry import Entry, Field, shape
 
 H = Field("h", "size", "Alto, o hondura en un corte. Un corte sin h atraviesa todo")
 SIDES = {"start": "la base, donde se apoya", "end": "la del otro extremo (en un corte, el fondo)", "sides": "todas las de alrededor"}
@@ -74,12 +76,31 @@ def profile(a: Any, h: float, k: int) -> Drawn:
     return _raised(a.points, h, k)
 
 
-@shape("revolve", "Torneado: un contorno [radio, alto] que gira sobre su eje", [Field("points", "outline", "Los puntos [radio, alto]", True, bare=True), Field("angle", "angle", "Cuánto gira", default=360.0)],
+@shape("revolve", "Torneado: un contorno [radio, alto], o un dibujo plano, que gira sobre su eje", [Field("points", "contour", "Los puntos [radio, alto], o un dibujo plano", True, bare=True), Field("angle", "angle", "Cuánto gira", default=360.0)],
        "pomo = add revolve [[0, 0], [12, 0], [15, 10, 3], [0, 20]] mm at [0, 0, 0]", {"sides": "todas"})
 def revolve(a: Any, h: float, k: int) -> Drawn:
     if not 0 < a.angle <= 360:
         raise Wrong("`angle` va de 0 a 360 deg.")
+    if isinstance(a.points, Drawing):
+        return _turned(a.points, a.angle, k)
     return Drawn(_old("revolve", h, k, points=list(a.points), angle=a.angle))
+
+
+def _turned(drawing: Drawing, angle: float, k: int) -> Drawn:
+    """El dibujo plano, con x = radio e y = alto, girando sobre el eje Z."""
+    if min(float(f.bounding_box().min.X) for f in drawing.faces) < -1e-9:
+        raise Wrong("en «revolve» el radio no puede ser negativo.", "Dibuja el contorno a la derecha de su eje: x es el radio e y el alto.")
+    plane = Plane((0, 0, 0), x_dir=(1, 0, 0), z_dir=(0, -k, 0))
+    pieces = []
+    for face in drawing.faces:
+        try:
+            pieces.append(Solid.revolve(face.moved(plane.location), angle, Axis.Z))
+        except Exception:
+            raise Wrong("ese dibujo no se puede tornear.", "Revisa que no toque el eje de forma rara y que el ángulo no sea cero.") from None
+    out = pieces[0] if len(pieces) == 1 else Compound(children=pieces)
+    if not solid._ok(out):
+        raise Wrong("ese dibujo no da un sólido sano al girar.", "Revisa el contorno y su sitio respecto del eje.")
+    return Drawn(out)
 
 
 @shape("loft", "Transición recta entre un contorno abajo y otro arriba", [Field("points", "outline", "Contorno de la base", True), Field("to", "outline", "Contorno del otro extremo", True), H],
@@ -94,12 +115,10 @@ def text(a: Any, h: float, k: int) -> Drawn:
     return Drawn(_old("text", h, k, text=a.say, size=a.size, font=a.font))
 
 
-def through(kind: str, a: Any, h: float) -> Drawn:
+def through(shape: Entry, a: Any, h: float) -> Drawn:
     """La misma forma, a los dos lados de su base: un corte que atraviesa todo desde un plano."""
-    from ..registry import SHAPES
-
-    drawn = SHAPES[kind].run(a, 2 * h, 1)
-    return Drawn(drawn.shape.moved(Location((0, 0, -h))), drawn.segments)
+    drawn = shape.run(a, 2 * h, 1)
+    return Drawn(drawn.shape.moved(Location((0, 0, -h))), drawn.segments, drawn.names)
 
 
 __all__ = ["Compound", "Plane", "through"]

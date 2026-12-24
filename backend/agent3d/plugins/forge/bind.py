@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from . import syntax as s
+from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
 from .registry import Field
 from .units import ANGLE, LENGTH, NONE, Q, kind
@@ -19,6 +20,7 @@ SCREWS = ("M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10", "M12")
 WAYS = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1), "-x": (-1, 0, 0), "-y": (0, -1, 0), "-z": (0, 0, -1)}
 PLANES = {"xy": (0, 0, 1), "xz": (0, -1, 0), "yz": (1, 0, 0)}
 BIG = 5000.0
+MAX_SPOTS = 400
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,8 @@ def step_of(node: Any, scope: Scope) -> tuple[str, str | None]:
     if node.id not in scope.steps:
         if node.id in scope.skipped:
             raise Wrong(f"«{node.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+        if node.id in scope.drawings:
+            raise Wrong(f"«{node.id}» es un dibujo plano, no una cara.", "Sus tramos son caras de la pieza al levantarlo: paso.<dibujo>.side[0].")
         raise Wrong(f"no hay ningún paso anterior llamado «{node.id}».{close(node.id, scope.steps)}")
     trail.reverse()
     full = scope.steps[node.id]
@@ -184,6 +188,21 @@ def path(x: Any) -> tuple[tuple[float, ...], ...]:
     return tuple(point(p) for p in x)
 
 
+def spot(x: Any) -> tuple[tuple[float, float], ...]:
+    """[x, y] o una lista de puntos: dónde se pone un dibujo plano."""
+    if not isinstance(x, list) or not x:
+        raise Wrong("aquí va [x, y] o una lista de [x, y].")
+    rows = x if isinstance(x[0], list) else [x]
+    if len(rows) > MAX_SPOTS:
+        raise Wrong(f"son {len(rows)} copias: el máximo es {MAX_SPOTS}.")
+    return tuple(tuple(length(v) for v in _list(p, (2,), "[x, y]")) for p in rows)  # type: ignore[return-value]
+
+
+def contour(x: Any) -> Any:
+    """Un contorno de puntos o un dibujo plano."""
+    return x if isinstance(x, Drawing) else outline(x)
+
+
 def screw(x: Any) -> str:
     if x not in SCREWS:
         raise Wrong("aquí va una rosca métrica.", f"Hay {', '.join(SCREWS)}.")
@@ -200,16 +219,43 @@ def text(x: Any) -> str:
     return x
 
 
+def content(x: Any) -> str:
+    """Un texto largo: el trazado de un SVG o el contenido de un DXF."""
+    if not isinstance(x, str):
+        raise Wrong("aquí va un texto entre comillas.")
+    if not x:
+        raise Wrong("el texto está vacío.", "Pega el trazado o el contenido del archivo.")
+    if len(x) > 2_000_000:
+        raise Wrong("ese texto pasa de 2 000 000 caracteres.")
+    return x
+
+
 CONVERT: dict[str, Callable[[Any], Any]] = {
-    "length": length, "size": size, "angle": angle, "number": number, "count": count, "text": text, "screw": screw, "bore": bore, "point": point, "vector": point, "place": place,
-    "direction": direction, "outline": outline, "path": path, "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
+    "length": length, "size": size, "angle": angle, "number": number, "count": count, "text": text, "content": content, "screw": screw, "bore": bore, "point": point, "vector": point, "place": place,
+    "direction": direction, "outline": outline, "path": path, "spot": spot, "contour": contour,
+    "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
 }
 SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps}
+DRAW_KINDS_NAMED = ("drawing", "contour", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction")
+
+
+def _drawing(node: Any, scope: Scope) -> Any:
+    if isinstance(node, s.Name) and node.id in scope.drawings:
+        return scope.drawings[node.id]
+    if isinstance(node, s.Name):
+        if node.id in scope.skipped:
+            raise Wrong(f"«{node.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+        if node.id in scope.values:
+            raise Wrong(f"«{node.id}» no es un dibujo plano.", "Un dibujo se hace con rect, circle, polygon, capsule, trace, svg, dxf, join, minus, common, fillet u offset.")
+        raise Wrong(f"no existe el dibujo «{node.id}».{close(node.id, scope.drawings)}", f"Los dibujos se hacen antes: {', '.join(scope.drawings) or 'todavía no hay ninguno'}.")
+    raise Wrong(f"aquí va un dibujo plano, no «{s.show(node)}».", "Nombra un dibujo anterior, como base.")
 
 
 def convert(f: Field, node: Any, scope: Scope) -> Any:
     if f.kind in SYMBOLS:
         return SYMBOLS[f.kind](node, scope)
+    if f.kind == "drawing":
+        return _drawing(node, scope)
     if f.kind in ("seat", "plane"):
         if isinstance(node, s.Name) and node.id in PLANES:
             return PlaneRef(node.id)
@@ -220,7 +266,12 @@ def convert(f: Field, node: Any, scope: Scope) -> Any:
         return WAYS[f"-{node.a.id}"]
     if f.kind == "direction" and isinstance(node, s.Name) and node.id in WAYS and node.id not in scope.values:
         return WAYS[node.id]
-    x = value(node, scope, words=f.kind in ("word", "screw", "bore", "text"))
+    if f.kind == "contour" and isinstance(node, s.Name):
+        if node.id in scope.drawings:
+            return scope.drawings[node.id]
+        if node.id in scope.skipped:
+            raise Wrong(f"«{node.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+    x = value(node, scope, words=f.kind in ("word", "screw", "bore", "text", "content"))
     if f.kind == "word":
         if x not in f.words:
             raise Wrong(f"«{s.show(node)}» no vale: usa {', '.join(f.words)}.")
@@ -238,7 +289,7 @@ def bind(word: str, terms: list[Any], fields: tuple[Field, ...], scope: Scope, e
         f = table.get(t.id) if isinstance(t, s.Name) else None
         if f is None:
             f = next((b for b in bare if b.name not in given), None)
-            if f is None or (isinstance(t, s.Name) and t.id not in scope.values and t.id not in scope.steps and f.kind not in ("word", "screw", "bore", "steps", "edges", "text", "seat", "plane", "direction")):
+            if f is None or (isinstance(t, s.Name) and t.id not in scope.values and t.id not in scope.steps and f.kind not in ("steps", "edges", *DRAW_KINDS_NAMED)):
                 extra = close(t.id, table) if isinstance(t, s.Name) else ""
                 raise Wrong(f"«{word}» no sabe qué hacer con «{s.show(t)}».{extra}", f"Campos: {', '.join(table)}. Ejemplo: {example}")
             node = t

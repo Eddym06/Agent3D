@@ -112,10 +112,23 @@ _TOKEN = re.compile(r"""
   (?P<skip>[ \t\r]+|//[^\n]*)
  |(?P<nl>\n)
  |(?P<num>\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?![\w]) | \d+(?:\.\d+)?(?=[^\W\d]))
- |(?P<str>"[^"\n]*")
+ |(?P<str>"(?:[^"\\]|\\.)*")
  |(?P<id>M\d+\.\d+ | [^\W\d]\w*)
  |(?P<op>\.\.|<=|>=|==|!=|[-+*/()\[\]{},=<>&.:|])
 """, re.X)
+
+
+def unquote(text: str) -> str:
+    """El texto entre comillas, con \\n, \\" y \\\\ ya resueltos. Cualquier otra barra queda tal cual."""
+    body, out, i = text[1:-1].replace("\r\n", "\n").replace("\r", "\n"), [], 0
+    while i < len(body):
+        if body[i] == "\\" and i + 1 < len(body) and body[i + 1] in 'n"\\':
+            out.append({"n": "\n", '"': '"', "\\": "\\"}[body[i + 1]])
+            i += 2
+        else:
+            out.append(body[i])
+            i += 1
+    return "".join(out)
 
 
 @dataclass(frozen=True)
@@ -144,15 +157,19 @@ def fail(problems: list[Problem], code: str = "forge_syntax") -> A3DError:
 
 
 def tokens(source: str) -> list[Token]:
-    if len(source) > MAX_SOURCE or source.count("\n") > MAX_LINES:
+    if len(source) > MAX_SOURCE:
         raise A3DError("forge_big", f"El diseño pasa de {MAX_SOURCE} caracteres o {MAX_LINES} líneas.", status=422)
     out: list[Token] = []
-    at, line, depth = 0, 1, 0
+    at, line, depth, design = 0, 1, 0, 1
     while at < len(source):
         m = _TOKEN.match(source, at)
         if m is None:
             raise fail([Problem(line, f"no se entiende «{source[at]}».", "Los textos van entre comillas dobles y los comentarios empiezan por //.")])
         kind, text = str(m.lastgroup), m.group()
+        if kind == "nl":
+            design += 1
+            if design > MAX_LINES:
+                raise A3DError("forge_big", f"El diseño pasa de {MAX_SOURCE} caracteres o {MAX_LINES} líneas.", status=422)
         if kind == "op" and text in "([":
             depth += 1
         elif kind == "op" and text in ")]":
@@ -160,7 +177,7 @@ def tokens(source: str) -> list[Token]:
         if kind != "skip" and not (kind == "nl" and depth):
             after = m.end() >= len(source) or source[m.end()] in " \t\r\n"
             out.append(Token(kind, text, line, at, m.end(), at == 0 or source[at - 1] in " \t\r\n", after))
-        line += kind == "nl"
+        line += 1 if kind == "nl" else text.count("\n") if kind == "str" else 0
         at = m.end()
     out.append(Token("nl", "\n", line, at, at, True, True))
     out.append(Token("end", "", line, at, at, True, True))
@@ -248,7 +265,7 @@ class Parser:
         if head.text == "part":
             if self.now.kind != "str":
                 raise Problem(head.line, "el nombre de la pieza va entre comillas: part \"Soporte\" { … }.")
-            out = Block("part", self.take().text[1:-1].strip() or "Pieza", head.line)
+            out = Block("part", unquote(self.take().text).strip() or "Pieza", head.line)
         elif head.text == "component":
             out = Block("component", self.fresh(self.ident("el nombre del componente")), head.line)
             self.need("(", " con sus medidas")
@@ -305,7 +322,7 @@ class Parser:
                 self.take()
                 s.options = self.expr()
             if self.now.kind == "str":
-                s.label = self.take().text[1:-1]
+                s.label = unquote(self.take().text)
             return s
         if t.text == "let":
             s = Stmt("let", t.line, name=self.fresh(self.ident("el nombre del valor")))
@@ -317,7 +334,7 @@ class Parser:
             s = Stmt("must", t.line, value=self.expr(compare=True))
             s.span = (begin, self.t[self.i - 1].end)
             if self.now.kind == "str":
-                s.label = self.take().text[1:-1]
+                s.label = unquote(self.take().text)
             return s
         if t.text in SETTINGS:
             return Stmt("set", t.line, word=t.text, value=self.expr())
@@ -389,7 +406,7 @@ class Parser:
             self.take()
             return Num(float(t.text), self.unit())
         if t.kind == "str":
-            return Text(self.take().text[1:-1])
+            return Text(unquote(self.take().text))
         if self.sees("("):
             self.take()
             a = self.expr(compare=True)
@@ -438,7 +455,8 @@ def show(node: Any) -> str:
         case Num(v, u):
             return f"{v:g}" + (f" {u}" if u else "")
         case Text(v):
-            return f'"{v}"'
+            safe = v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+            return f'"{safe}"'
         case Name(v):
             return v
         case Attr(a, n):
