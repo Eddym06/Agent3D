@@ -57,6 +57,21 @@ Ejes de la pieza: X a la derecha, Y hacia atrás, Z arriba.
 
 De frente a la cara, `x` va a la derecha e `y` hacia arriba. En una cara horizontal, `x` es la X de la pieza. `add` sale de la cara; `cut` y `hole` entran.
 
+## Recorridos
+`tube`, `sweep` y `coil` son formas como las demás: valen en `add`, `cut` y `keep`, se colocan con `at`/`on` y nombran sus caras.
+
+```
+tubo   = add tube [[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm d 10 mm hole 6 mm bend 12 mm at [0, 0, 0]
+barra  = add sweep [[-4, -2], [4, -2], [4, 2], [-4, 2]] mm path [[0, 0, 0], [0, 0, 40]] mm bend 10 mm at [0, 0, 0]
+muelle = add coil 20 mm pitch 4 mm turns 6.5 wire 2 mm at [0, 0, 0]
+```
+
+El recorrido son puntos `[x, y, z]` en los ejes de la forma, como el contorno de `profile`: lo que se coloca con `at` es su origen. Los quiebros se redondean con `bend`; sin él, en un `tube` vale el diámetro y en un `sweep` el doble del punto más alejado del contorno. Un corte que entra en una cara recorre los puntos hacia dentro, igual que `h` en las demás formas. Si el último punto repite el primero, el recorrido se cierra como un anillo.
+
+Sus caras: `start` y `end` son las bocas, `sides` las de fuera, `side[0]` la pared de cada tramo del recorrido y, si hay hueco, `bore` la de dentro (el hueco no se llama `sides`). En un `coil`, `start` y `end` son los dos extremos del hilo.
+
+Se niegan: un radio de doblado que no cabe en su tramo o que no deja sitio a la sección, un recorrido que se cruza o pasa tan cerca de sí mismo que se tocaría, y un muelle con espiras que se tocan (paso no mayor que el hilo).
+
 ## Caras
 Todo paso que crea caras les pone nombre: `paso.cara`.
 

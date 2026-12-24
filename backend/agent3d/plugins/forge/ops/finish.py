@@ -13,7 +13,7 @@ from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 
 from ...retouch import solid
 from .. import bind as b
-from ..body import Body, Root, adopt, center
+from ..body import Body, Root, adopt, center, volume
 from ..engine import Engine
 from ..evaluate import Wrong
 from ..registry import Field, op
@@ -36,7 +36,7 @@ def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
         shape = Shape.cast(job.Shape()) if job.IsDone() else None
     except Exception:
         shape = None
-    if not solid._ok(shape) or abs(solid.volume(shape) - e.body.volume) < 1e-9:  # type: ignore[arg-type]
+    if not solid._ok(shape) or abs(volume(shape) - e.body.volume) < 1e-9:  # type: ignore[arg-type]
         if e.quick:
             raise Wrong("esa medida no cabe en esas aristas.")
         shape, job = solid.soften(e.body.shape, [x.wrapped for x in edges], a.size, word == "chamfer"), None  # Vuelve a intentarlo y, si no cabe, dice el mayor que sale
@@ -72,7 +72,7 @@ def hollow(e: Engine, step: str, a: Any) -> str:
             shape = Shape.cast(job.Shape()) if job.IsDone() else None
         except Exception:
             shape = None
-        if not solid._ok(shape) or not 1e-6 < solid.volume(shape) < e.body.volume - 1e-6:  # type: ignore[arg-type]
+        if not solid._ok(shape) or not 1e-6 < volume(shape) < e.body.volume - 1e-6:  # type: ignore[arg-type]
             shape, job = solid.hollow(e.body.shape, faces, a.wall), None
     else:
         shape = solid.hollow(e.body.shape, [], a.wall)

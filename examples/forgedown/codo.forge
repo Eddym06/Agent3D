@@ -1,0 +1,13 @@
+forgedown 1
+part "Codo" {
+  material petg
+  param radio  = 26 mm in 20..30 "Radio de la curva"
+  param brazos = 40 mm in 34..50 "Brazos rectos"
+  param tubo   = 16 mm in 14..20 "Diámetro exterior"
+  param pared  = 3 mm in 2..4 "Pared"
+  let hueco = tubo - 2 * pared
+
+  codo = add tube [[0, 0, 0], [0, 0, brazos], [brazos, 0, brazos]] mm d tubo hole hueco bend radio at [0, 0, 0]
+
+  must mass < 40 g "que pese poco"
+}

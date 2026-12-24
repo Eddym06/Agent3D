@@ -41,6 +41,8 @@ def star(a, h, k):
 ```
 Con eso funcionan `add star`, `cut star` y `keep star`, colocarla, repetirla y nombrar sus caras. `_raised` levanta un contorno y numera sus lados. Para otra cosa devuelve `Drawn(solido)`.
 
+Si la forma sabe nombrar sus caras mejor que el motor, que empieza por `start`, `end`, `sides` y `side[i]`, devuelve `Drawn(solido, names=lambda cara: ("bore",))`: esos nombres son los que valen, y las seis direcciones se añaden igual. Lo usan las formas que siguen un recorrido (`ops/sweeps.py`), que saben qué cara es la boca y cuál el hueco.
+
 ## Añadir una operación
 ```python
 # ops/finish.py
@@ -117,7 +119,9 @@ Hoy un diseño de una versión más nueva se rechaza con un mensaje y su texto q
 - Añadir dependencias sin pasar por `docs/LICENSES.md`.
 
 ## Trampas conocidas
-- OpenCascade puede dar un sólido «válido» con el volumen mal. Por eso `combine` calcula dos veces: no la esquives.
+- OpenCascade puede dar un sólido «válido» con el volumen mal. Por eso `combine` calcula dos veces: no la esquives. Mídelo con `body.volume`: el rápido se va hasta un 3 % en una cara de spline recortada, y el preciso cuesta un 40 % más, así que solo se usa ahí.
+- Un barrido tiene siempre volumen de sección × largo del eje. Si sale otra cosa, está mal. Pero **uno que se atraviesa a sí mismo también cumple esa cuenta**: los solapes se niegan antes, midiendo distancias, y se contrastan con cortes de la malla.
+- Un barrido por un quiebro sin radio sale mal y OpenCascade lo da por bueno: ni se intenta.
 - `Face.center()` de un cilindro cae en su pared, no en su eje.
 - El centro de una cara con agujeros puede caer fuera de ella: usa `body._inner_point`.
 - En un vaciado, el historial puede dar la cara de dentro como si fuera la de fuera: `hollow` no lo usa.

@@ -1,0 +1,12 @@
+forgedown 1
+part "Muelle" {
+  material petg
+  param diametro = 22 mm in 18..30 "Diámetro exterior"
+  param paso     = 5 mm in 4..8 "Paso"
+  param vueltas  = 6.5 in 4..12 "Vueltas"
+  param hilo     = 2 mm in 1.6..3 "Hilo"
+
+  muelle = add coil diametro pitch paso turns vueltas wire hilo at [0, 0, 0]
+
+  must mass < 12 g "que no pese"
+}

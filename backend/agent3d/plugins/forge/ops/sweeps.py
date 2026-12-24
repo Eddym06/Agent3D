@@ -1,0 +1,216 @@
+"""Formas que siguen un recorrido: tubos, barridos y muelles. El eje es una línea quebrada con las curvas redondeadas."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
+from build123d import Edge, Face, Plane, Shape, Solid, Vector, Wire
+
+from ...retouch import build as old
+from ...retouch import solid
+from ..body import _inner_point, volume
+from ..engine import Drawn
+from ..evaluate import Wrong
+from ..registry import Field, shape
+
+ENDS = {"start": "la boca por donde empieza el recorrido", "end": "la del otro extremo", "sides": "las de fuera",
+        "side[0]": "la pared de cada tramo del recorrido, contando desde 0"}
+TUBE = {**ENDS, "bore": "la pared de dentro del hueco"}
+MAX_TURNS = 500.0
+CROSSED = "ese recorrido se cruza o se toca consigo mismo: el volumen no es sección × largo.", "Separa los tramos del recorrido o baja el radio de doblado."
+
+
+def _mm(v: float) -> str:
+    return f"{v:.6g}".replace(".", ",")
+
+
+def _turn(points: Any, k: int) -> list[np.ndarray]:
+    """Los puntos del recorrido. Un corte entra en la cara: el recorrido se mide hacia dentro."""
+    return [np.array((float(x), float(y), float(k) * float(z))) for x, y, z in points]
+
+
+def _spine(points: list[np.ndarray], bend: float, reach: float, what: str) -> tuple[list[Edge], bool]:
+    """El eje: rectas y arcos de radio `bend` en cada quiebro. `reach` es lo que se aparta la sección del eje."""
+    closed = len(points) > 3 and float(np.linalg.norm(points[-1] - points[0])) < 1e-6
+    spots = points[:-1] if closed else points
+    count = len(spots)
+    if count < (3 if closed else 2):
+        raise Wrong("un recorrido cerrado necesita tres puntos distintos.", "Da los puntos del borde y repite el primero al final.")
+    for i in range(count):
+        if float(np.linalg.norm(spots[(i + 1) % count] - spots[i])) < 1e-6:
+            raise Wrong(f"el punto {i + 1} del recorrido cae encima del anterior.", "Quita uno de los dos.")
+    before = {i: solid._u(spots[i - 1 if i else count - 1] - spots[i]) for i in range(count)}
+    after = {i: solid._u(spots[(i + 1) % count] - spots[i]) for i in range(count)}
+    back, arc = {}, {}
+    for i in range(count) if closed else range(1, count - 1):
+        half = math.acos(float(np.clip(before[i] @ after[i], -1, 1))) / 2
+        if half < 1e-3:
+            raise Wrong(f"el recorrido vuelve sobre sí mismo en el punto {i + 1}.", "Dos tramos seguidos no pueden ir y volver por el mismo sitio.")
+        if half > math.pi / 2 - 1e-6:
+            continue  # Sigue recto: ahí no hay curva
+        if bend <= 0:
+            raise Wrong(f"el recorrido dobla en el punto {i + 1} y no tiene radio de doblado.", f"Pon `bend` con un radio mayor que {_mm(reach)} mm, o quita ese punto.")
+        if bend <= reach + 1e-9:
+            raise Wrong(f"el radio de doblado de {_mm(bend)} mm no deja sitio: {what} se aparta {_mm(reach)} mm del recorrido.",
+                        f"Usa un radio de doblado mayor que {_mm(reach)} mm.")
+        back[i], arc[i] = bend / math.tan(half), half
+    for i in range(count if closed else count - 1):
+        need = back.get(i, 0.0) + back.get((i + 1) % count, 0.0)
+        long = float(np.linalg.norm(spots[(i + 1) % count] - spots[i]))
+        if need > long + 1e-9:
+            raise Wrong(f"el radio de doblado de {_mm(bend)} mm no cabe en el tramo {i + 1}: mide {_mm(long)} mm y sus dos curvas necesitan {_mm(need)} mm.",
+                        "Baja `bend` o separa los puntos del recorrido.")
+    edges: list[Edge] = []
+    for i in range(count if closed else count - 1):
+        j = (i + 1) % count
+        if i in arc:
+            near, far = spots[i] + before[i] * back[i], spots[i] + after[i] * back[i]
+            middle = spots[i] + solid._u(before[i] + after[i]) * (bend / math.sin(arc[i]) - bend)
+            edges.append(Edge.make_three_point_arc(Vector(*near), Vector(*middle), Vector(*far)))
+        head = spots[i] + after[i] * back[i] if i in back else spots[i]
+        tail = spots[j] + before[j] * back[j] if j in back else spots[j]
+        if float(np.linalg.norm(tail - head)) > 1e-7:
+            edges.append(Edge.make_line(Vector(*head), Vector(*tail)))
+    return edges, closed
+
+
+def _clear(edges: list[Edge], closed: bool, reach: float, what: str) -> None:
+    """El eje no puede cruzarse ni pasar a menos de su propia anchura de sí mismo."""
+    wide, lengths = 2 * reach, [float(e.length) for e in edges]
+    along = np.concatenate(([0.0], np.cumsum(lengths)))  # Lo recorrido hasta el principio de cada tramo
+    boxes = [np.array([[*e.bounding_box().min], [*e.bounding_box().max]]) for e in edges]
+    for i in range(len(edges)):
+        for k in range(i + 2, len(edges)):
+            if closed and i == 0 and k == len(edges) - 1:
+                continue
+            # Lo recorrido de un tramo al otro: si es poco, los une una curva y tocarse es lo normal.
+            round_trip = along[k] - along[i + 1]
+            if closed:
+                round_trip = min(round_trip, along[-1] - round_trip - lengths[i] - lengths[k])
+            if round_trip < math.pi * reach:
+                continue
+            apart = np.maximum(0.0, np.maximum(boxes[i][0] - boxes[k][1], boxes[k][0] - boxes[i][1]))
+            if float(np.linalg.norm(apart)) > wide:
+                continue
+            gap = float(edges[i].distance_to(edges[k]))
+            if gap < 1e-6:
+                raise Wrong(f"el recorrido se cruza consigo mismo: el tramo {i + 1} toca al {k + 1}.", "Separa esos dos tramos del recorrido.")
+            if gap < wide - 1e-6:
+                raise Wrong(f"el recorrido pasa a {_mm(gap)} mm de sí mismo (tramos {i + 1} y {k + 1}) y {what} mide {_mm(wide)} mm de ancho: se tocaría.",
+                            "Separa esos tramos o adelgaza la sección.")
+
+
+def _across(edge: Edge) -> np.ndarray:
+    """La x del contorno de frente al primer tramo: a la derecha de quien lo recorre, como en una cara."""
+    w = solid._u(np.array(tuple(edge.tangent_at(0))))
+    x = np.array([1.0, 0.0, 0.0]) if abs(w[2]) > 0.999 else solid._u(np.cross((0.0, 0.0, 1.0), w))
+    return solid._u(x - w * float(x @ w))
+
+
+def _follow(section: Face, edges: list[Edge], offset: float = 0.0, turned: float = 0.0) -> Shape:
+    """Barre la sección a lo largo del eje y comprueba que el volumen sea sección × largo. Si el centro de la sección va a `offset`
+    del eje, en las curvas (`turned` radianes en total) recorre algo más o algo menos.
+    Ojo: un sólido que se atraviesa a sí mismo también cumple esa cuenta. De eso se encargan `_clear` y las reglas de `coil`."""
+    try:
+        out = Solid.sweep(section, Wire(edges))
+    except Exception as exc:
+        raise Wrong("ese recorrido no da un sólido sano.", "Revisa los puntos del recorrido y el radio de doblado.") from exc
+    if not solid._ok(out):
+        raise Wrong("ese recorrido no da un sólido sano.", "Revisa los puntos del recorrido y el radio de doblado.")
+    want = float(section.area) * float(Wire(edges).length)
+    if abs(volume(out) - want) > 1e-3 * want + float(section.area) * offset * turned * 1.001:
+        raise Wrong(*CROSSED)
+    return out
+
+
+def _ring(size: float, edges: list[Edge]) -> Shape:
+    """Sección redonda de diámetro `size`, de frente al principio del eje, barrida por él."""
+    plane = Plane(origin=tuple(edges[0].position_at(0)), z_dir=tuple(edges[0].tangent_at(0)))
+    return _follow(Face(Wire(Edge.make_circle(size / 2, plane))), edges)
+
+
+def _names(edges: list[Edge], closed: bool, bore: tuple[float, float] | None = None) -> Callable[[Any], tuple[str, ...]]:
+    """Nombra cada cara: `start`, `end`, `sides` y `side[i]` por tramos; con hueco, `bore` en vez de `sides`."""
+    at = np.array(tuple(edges[0].position_at(0))), np.array(tuple(edges[-1].position_at(1)))
+    way = solid._u(np.array(tuple(edges[0].tangent_at(0)))), solid._u(np.array(tuple(edges[-1].tangent_at(1))))
+
+    def names(face: Any) -> tuple[str, ...]:
+        spot = np.array(tuple(_inner_point(face)))
+        if not closed and face.geom_type.name == "PLANE":
+            normal = solid._u(np.array(tuple(face.normal_at(Vector(*spot)))))
+            for name, (p, t) in zip(("start", "end"), zip(at, way, strict=True), strict=True):
+                if abs(float(normal @ t)) > 1 - 1e-6 and abs(float((spot - p) @ t)) < 1e-5:
+                    return (name,)
+        gaps = [float(e.distance_to(Vector(*spot))) for e in edges]
+        i = int(np.argmin(gaps))
+        if bore is not None and abs(gaps[i] - bore[0] / 2) < abs(gaps[i] - bore[1] / 2):
+            return ("bore",)
+        return ("sides", f"side[{i}]")
+
+    return names
+
+
+@shape("tube", "Tubo o barra: sigue un recorrido, con las curvas redondeadas", [
+    Field("path", "path", "Los puntos del recorrido", True, bare=True),
+    Field("d", "size", "Diámetro exterior", True),
+    Field("hole", "size", "Diámetro del hueco. Sin él, macizo"),
+    Field("bend", "length", "Radio de las curvas del recorrido. Sin él, el diámetro del tubo"),
+], "asa = add tube [[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm d 8 mm at [0, 0, 0]", TUBE)
+def tube(a: Any, h: float, k: int) -> Drawn:
+    if a.hole is not None and a.hole >= a.d:
+        raise Wrong(f"el hueco de Ø{_mm(a.hole)} mm no cabe en un tubo de Ø{_mm(a.d)} mm.", "El hueco tiene que ser menor que el diámetro exterior.")
+    bend = a.d if a.bend is None else a.bend
+    edges, closed = _spine(_turn(a.path, k), bend, a.d / 2, "el tubo")
+    _clear(edges, closed, a.d / 2, "el tubo")
+    out = _ring(a.d, edges)
+    if a.hole is None:
+        return Drawn(out, names=_names(edges, closed))
+    inner = _ring(a.hole, edges)
+    whole = solid.cut(out, inner)
+    if not solid._ok(whole):
+        raise Wrong("ese tubo hueco no da un sólido sano.", "Prueba con un hueco menor o un radio de doblado mayor.")
+    want = math.pi * ((a.d / 2) ** 2 - (a.hole / 2) ** 2) * float(Wire(edges).length)
+    if abs(volume(whole) - want) > 1e-3 * want:
+        raise Wrong(*CROSSED)
+    return Drawn(whole, names=_names(edges, closed, (a.hole, a.d)))
+
+
+@shape("sweep", "Barrido: un contorno que sigue un recorrido, como el de un tubo", [
+    Field("points", "outline", "El contorno, como en profile", True, bare=True),
+    Field("path", "path", "Los puntos del recorrido", True),
+    Field("bend", "length", "Radio de las curvas del recorrido. Sin él, el doble del punto más alejado del contorno"),
+], "barra = add sweep [[-4, -2], [4, -2], [4, 2], [-4, 2]] mm path [[0, 0, 0], [0, 0, 30], [30, 0, 30]] mm bend 12 mm at [0, 0, 0]", ENDS)
+def sweep(a: Any, h: float, k: int) -> Drawn:
+    reach = max(math.hypot(p[0], p[1]) for p in a.points)
+    bend = 2 * reach if a.bend is None else a.bend
+    edges, closed = _spine(_turn(a.path, k), bend, reach, "el contorno")
+    _clear(edges, closed, reach, "el contorno")
+    flat = Plane(origin=tuple(edges[0].position_at(0)), x_dir=tuple(_across(edges[0])), z_dir=tuple(edges[0].tangent_at(0)))
+    section = old.outline(list(a.points)).moved(flat.location)
+    offset = float(np.linalg.norm(np.array(tuple(section.center())) - np.array(tuple(edges[0].position_at(0)))))
+    turned = sum(float(e.length) / bend for e in edges if e.geom_type.name == "CIRCLE")
+    return Drawn(_follow(section, edges, offset, turned), names=_names(edges, closed))
+
+
+@shape("coil", "Muelle: hélice de sección redonda", [
+    Field("d", "size", "Diámetro exterior de la hélice", True, bare=True),
+    Field("pitch", "size", "Paso, lo que sube cada vuelta", True),
+    Field("turns", "number", "Cuántas vueltas da", True),
+    Field("wire", "size", "Diámetro del hilo", True),
+], "muelle = add coil 20 mm pitch 4 mm turns 6.5 wire 2 mm at [0, 0, 0]", ENDS)
+def coil(a: Any, h: float, k: int) -> Drawn:
+    if not 0 < a.turns <= MAX_TURNS:
+        raise Wrong(f"`turns` tiene que ser mayor que 0 y no pasar de {MAX_TURNS:g} vueltas, y vale {a.turns:g}.")
+    if a.d <= 2 * a.wire:
+        raise Wrong(f"el hilo de Ø{_mm(a.wire)} mm no cabe en una hélice de Ø{_mm(a.d)} mm: se atravesaría en el centro.", f"El diámetro exterior tiene que pasar de {_mm(2 * a.wire)} mm, dos veces el hilo.")
+    around = math.pi * (a.d - a.wire)
+    apart = a.pitch * around / math.hypot(around, a.pitch)  # Entre espiras, medido de través al hilo: con mucha inclinación es bastante menos que el paso
+    if apart <= a.wire:
+        raise Wrong(f"las espiras se tocan: con hilo de Ø{_mm(a.wire)} mm el paso de {_mm(a.pitch)} mm deja {_mm(apart)} mm de un centro a otro.", "Sube `pitch` o adelgaza el hilo.")
+    helix = Edge.make_helix(a.pitch, a.turns * a.pitch, (a.d - a.wire) / 2, normal=(0, 0, k))
+    plane = Plane(origin=tuple(helix.position_at(0)), z_dir=tuple(helix.tangent_at(0)))
+    section = Face(Wire(Edge.make_circle(a.wire / 2, plane)))
+    return Drawn(_follow(section, [helix]), names=_names([helix], False))

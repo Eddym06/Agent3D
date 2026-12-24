@@ -447,6 +447,53 @@ placa = add box [50, 20, 3] mm at [0, 0, 0]
 rotulo = add text "AGENT" size 6 mm h 1 mm on placa.top
 ```
 
+### `tube`
+Tubo o barra: sigue un recorrido, con las curvas redondeadas.
+
+| Campo | Qué es | |
+|---|---|---|
+| `path` | Los puntos del recorrido. Lista de [x, y, z] | obligatorio; sin nombre |
+| `d` | Diámetro exterior. Longitud mayor que 0 | obligatorio |
+| `hole` | Diámetro del hueco. Sin él, macizo. Longitud mayor que 0 |  |
+| `bend` | Radio de las curvas del recorrido. Sin él, el diámetro del tubo. Longitud |  |
+
+Caras: `start`, la boca por donde empieza el recorrido; `end`, la del otro extremo; `sides`, las de fuera; `side[0]`, la pared de cada tramo del recorrido, contando desde 0; `bore`, la pared de dentro del hueco.
+
+```
+asa = add tube [[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm d 8 mm at [0, 0, 0]
+```
+
+### `sweep`
+Barrido: un contorno que sigue un recorrido, como el de un tubo.
+
+| Campo | Qué es | |
+|---|---|---|
+| `points` | El contorno, como en profile. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
+| `path` | Los puntos del recorrido. Lista de [x, y, z] | obligatorio |
+| `bend` | Radio de las curvas del recorrido. Sin él, el doble del punto más alejado del contorno. Longitud |  |
+
+Caras: `start`, la boca por donde empieza el recorrido; `end`, la del otro extremo; `sides`, las de fuera; `side[0]`, la pared de cada tramo del recorrido, contando desde 0.
+
+```
+barra = add sweep [[-4, -2], [4, -2], [4, 2], [-4, 2]] mm path [[0, 0, 0], [0, 0, 30], [30, 0, 30]] mm bend 12 mm at [0, 0, 0]
+```
+
+### `coil`
+Muelle: hélice de sección redonda.
+
+| Campo | Qué es | |
+|---|---|---|
+| `d` | Diámetro exterior de la hélice. Longitud mayor que 0 | obligatorio; sin nombre |
+| `pitch` | Paso, lo que sube cada vuelta. Longitud mayor que 0 | obligatorio |
+| `turns` | Cuántas vueltas da. Número sin unidad | obligatorio |
+| `wire` | Diámetro del hilo. Longitud mayor que 0 | obligatorio |
+
+Caras: `start`, la boca por donde empieza el recorrido; `end`, la del otro extremo; `sides`, las de fuera; `side[0]`, la pared de cada tramo del recorrido, contando desde 0.
+
+```
+muelle = add coil 20 mm pitch 4 mm turns 6.5 wire 2 mm at [0, 0, 0]
+```
+
 ## Funciones
 
 ### `sin`
