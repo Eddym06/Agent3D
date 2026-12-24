@@ -712,7 +712,7 @@ class Model:
             return np.concatenate((self.all(x), CLOSE * (x - x0)))
 
         options = {"bounds": (lower, upper), "method": "trf", "ftol": 1e-13, "xtol": 1e-13, "gtol": 1e-13, "max_nfev": 4000}
-        solved = least_squares(near, x0, **options)
+        solved = least_squares(near, self._walk(x0, lower, upper), **options)
         if not np.all(np.isfinite(solved.x)):
             raise Wrong("las relaciones no dan una solución numérica.", "Revisa las medidas: puede haber una división por cero o una forma sin salida.")
         x = solved.x
@@ -735,9 +735,35 @@ class Model:
         internal_error = self.internal(x)
         if len(internal_error) and float(np.max(np.abs(internal_error))) > ARC_TOL:
             raise Wrong("las relaciones no dejan los extremos de un arco sobre su círculo.", "Revisa las medidas que tocan ese arco.")
+        if any(a * b < 0 for a, b in zip(self._turns(x0), self._turns(x), strict=True)):
+            raise Wrong("las relaciones le darían la vuelta al dibujo, como en un espejo.", "Escribe el dibujo de partida más parecido al que quieres, con sus medidas aproximadas.")
         drawing = self._rebuild(x)
         dof, loose_points, loose_radii = self._freedom(x)
         return drawing, dof, loose_points, loose_radii
+
+    def _walk(self, x0: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
+        """Va del dibujo escrito a las medidas pedidas poco a poco. De un salto, una medida muy distinta de la escrita acaba en otra
+        solución igual de válida, como la misma figura en espejo."""
+        first = self.all(x0)
+        size = max(float(np.ptp(x0)), 1.0)
+        steps = min(math.ceil(float(np.max(np.abs(first), initial=0.0)) / (0.1 * size)), 60)
+        x = x0
+        for i in range(1, steps):
+            left = first * (1 - i / steps)
+            here = x
+            step = least_squares(lambda z, left=left, here=here: np.concatenate((self.all(z) - left, 1e-3 * (z - here))), x, bounds=(lower, upper), method="trf", max_nfev=30)
+            if not np.all(np.isfinite(step.x)):
+                break
+            x = step.x
+        return np.clip(x, lower, upper)
+
+    def _turns(self, x: np.ndarray) -> list[float]:
+        """Área con signo de cada contorno por sus vértices: cambia de signo si el contorno se da la vuelta. 0 = no se puede decir."""
+        out = []
+        for loop in self.loops:
+            p = np.array([self._point_at(x, node.start) for node in loop.nodes if not getattr(node, "full", False)])
+            out.append(float(np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.roll(p[:, 0], -1) * p[:, 1])) if len(p) > 2 else 0.0)
+        return out
 
     def _freedom(self, x: np.ndarray) -> tuple[int, list[str], list[str]]:
         m, n = len(self.all(x)), len(x)

@@ -314,3 +314,22 @@ p = add base h 1 mm at [0, 0, 0]"""
     assert out.body.volume == pytest.approx(100 + 25 * PI, rel=1e-6)
     assert box(out) == pytest.approx((-10, -5, 0, 10, 5, 1), abs=1e-4)
     assert owned(out) and "p|raw.side[0]" in labels(out)
+
+
+FAR = """forgedown 1
+part "x" {
+  param a = 70 mm in 2..5000
+  param b = 44 mm in 2..5000
+  q = trace [[2, -1], [73, 2], [69, 46], [-2, 43]] mm
+  f = constrain q [horizontal(side[0]), horizontal(side[2]), vertical(side[1]), vertical(side[3]), distance(side[0], a), distance(side[1], b),
+                   distance(origin, side[0], 0 mm), distance(origin, side[3], 0 mm)]
+  p = add f h 1 mm at [0, 0, 0]
+}"""
+
+
+@pytest.mark.parametrize(("a", "b"), [(2, 44), (400, 44), (600, 44), (900, 44), (5000, 44), (70, 3), (70, 900), (3000, 3), (900, 1200)])
+def test_a_measure_far_from_the_drawing_keeps_its_side(a, b):
+    """El dibujo escrito mide 70 × 44. Con 600 mm salía en espejo, por debajo del eje, sin decirlo."""
+    out = engine.make(FAR, {"a": a, "b": b})
+    box = out.body.shape.bounding_box()
+    assert (box.min.X, box.min.Y, box.max.X, box.max.Y) == pytest.approx((0, 0, a, b), abs=2e-3)
