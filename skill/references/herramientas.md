@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 50 herramientas para 242 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 244 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2850,6 +2850,38 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 
 `cnc({"do": "simulate", "file": "base.nc", "part": "p_1a2b3c4d"})`  
 `cnc({"do": "simulate", "file": "base.nc", "part": "p_1a2b3c4d", "stock": [160, 80, 30], "zero": "top_corner", "tools": [{"number": 1, "diameter": 10, "flutes": 3}]})`  
+
+## export
+
+### export(do="model")
+*Exportar STL o 3MF* · acción sobre archivos o el historial
+
+Exporta piezas a STL o 3MF en mm, sin pisar archivos. En 3MF hay un objeto de malla por forma (las copias comparten la malla), con nombre, color y unidad `millimeter`. En STL no caben nombres ni unidades: el archivo va en mm y se dice en el resultado; con `merge` se eligen todas juntas o una por archivo. La tolerancia `tolerance_mm` se mide en mm y vale también para piezas de malla. Una malla abierta se avisa y se escribe igual: no encierra volumen. Revisa `skipped` con el motivo de lo que no se pudo escribir. Devuelve `file`, `url` y `bytes` si hay un solo archivo, y siempre `files`; `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
+
+- `format` (`stl` / `3mf`; por defecto `"3mf"`): En mm
+- `parts` (lista de texto): Piezas
+- `in_place` (sí/no; por defecto `true`): montaje (true) o ejes propios (false)
+- `merge` (sí/no; por defecto `false`): STL: juntas (true) o una por archivo (false)
+- `name` (texto): Archivo; vacío = pieza o proyecto
+- `tolerance_mm` (número; de 0 a 5; por defecto `0.05`): Malla en mm; 0,05 para imprimir
+
+`export({"do": "model", "format": "3mf"})`  
+`export({"do": "model", "format": "stl", "parts": ["p_1a2b3c4d"], "merge": true})`  
+`export({"do": "model", "format": "stl", "in_place": false})`  
+
+### export(do="outline")
+*Exportar contorno DXF o SVG* · acción sobre archivos o el historial
+
+Exporta una cara o desplegado a DXF o SVG en mm. Se ve desde fuera de la pieza, sin espejo: en DXF la X queda a la derecha y la Y arriba; en SVG la Y baja como en pantalla. Las capas son `corte` (contorno y huecos), `plegado` (pliegues del desplegado) y `grabado` (vacía si no hay marcas). Sin `face` se elige la cara plana más grande y el resultado dice cuál. Rectas y arcos salen exactos; otra curva se aproxima con `curve_tolerance_mm` y el resultado lo dice con su desviación. Una chapa de ForgeDown exporta su desplegado con sus pliegues, rehecho desde su texto si el proyecto no lo guarda, y se marca como borrador. Nunca pisa otro archivo de exportes.
+
+- `part`* (texto): Pieza
+- `face` (texto): Cara plana por id; vacío = la mayor
+- `format` (`dxf` / `svg`; por defecto `"dxf"`): En mm
+- `name` (texto): Archivo; vacío = pieza o proyecto
+- `curve_tolerance_mm` (número; de 0 a 1; por defecto `0.02`): Cota en mm de curvas no rectas ni arcos
+
+`export({"do": "outline", "part": "p_1a2b3c4d"})`  
+`export({"do": "outline", "part": "p_1a2b3c4d", "format": "svg", "face": "f_9c8b7a6d"})`  
 
 ## gestures
 
