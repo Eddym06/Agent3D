@@ -19,7 +19,7 @@ export function mesh(id: string): Promise<PartMesh | null> {
   return p;
 }
 /** Solo unas caras de la malla. */
-function only(m: PartMesh, ids: string[]): BufferGeometry {
+export function only(m: PartMesh, ids: string[]): BufferGeometry {
   const want = new Set(ids), all = m.surface.index!.array, out: number[] = [], g = new BufferGeometry();
   for (const [id, start, count] of m.faces) if (want.has(id)) for (let i = start; i < start + count; i++) out.push(all[i]!);
   g.setAttribute("position", m.surface.getAttribute("position"));

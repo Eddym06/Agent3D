@@ -38,8 +38,8 @@ def named(out, step: str, label: str):
     return [root for root in out.body.roots if f"{step}|{label}" in root.names]
 
 
-def dxf_text(build) -> str:
-    doc = ezdxf.new("R2010")
+def dxf_text(build, units: int = 4) -> str:
+    doc = ezdxf.new("R2010", units=units)
     build(doc.modelspace())
     text = io.StringIO()
     doc.write(text)
@@ -367,3 +367,25 @@ part "Placa" {
     assert run("forge.try", source=source, count=8)["ok"]
     faces = run("forge.read", part=pid, faces=True)["face_ids"]
     assert "placa.top" in faces and "placa.cuerpo.side[0]" in faces and "placa.hueco.side[0]" in faces
+
+
+def test_imported_outlines_keep_their_size_and_are_not_mirrored():
+    """Un SVG se ve como en pantalla y en sus milímetros; un DXF en pulgadas se pasa a mm y se dice."""
+    up = make('f = svg "M 5 0 L 10 10 L 0 10 Z"\np = add f h 1 mm at [0, 0, 0]')
+    assert up.body.shape.center().Y == pytest.approx(-20 / 3), "la punta de arriba sigue arriba"
+    sheet = "<svg xmlns='http://www.w3.org/2000/svg' width='20mm' height='20mm' viewBox='0 0 200 200'><rect width='100' height='100'/></svg>"
+    assert make(f'f = svg "{sheet}"\np = add f h 1 mm at [0, 0, 0]').body.volume == pytest.approx(100, rel=1e-5)
+    assert "letras" in fails("f = svg \"<svg xmlns='http://www.w3.org/2000/svg'><text x='1' y='9'>A</text></svg>\"").message
+    inches = dxf_text(lambda msp: msp.add_circle((0, 0), 1), units=1).replace("\\", "\\\\").replace('"', '\\"')
+    out = make(f'f = dxf "{inches}"\np = add f h 1 mm at [0, 0, 0]')
+    assert out.body.volume == pytest.approx(PI * 25.4**2, rel=1e-6)
+    assert any("25.4" in str(n) or "25,4" in str(n) for n in out.notes)
+
+
+def test_a_text_param_survives_being_rewritten():
+    from agent3d.plugins.forge import syntax, with_params
+
+    source = 'forgedown 1\npart "x" {\n param t = "a"\n b = add box 5 mm at [0, 0, 0]\n}'
+    for text in ('di "hola"', "barra \\ y\ndos líneas", "<svg width=\"2\"/>"):
+        new = with_params(source, {"t": text})
+        assert next(x for x in syntax.parse(new).part.body if x.kind == "param").value.value == text

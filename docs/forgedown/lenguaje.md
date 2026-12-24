@@ -94,8 +94,8 @@ Sigue siendo `nombre = operación términos`.
 | `polygon sides 6 across 20 mm` | Polígono regular, por la medida entre caras opuestas |
 | `capsule length 30 mm width 8 mm` | Ranura de puntas redondas; `length` es el largo total |
 | `trace [[x, y], …] mm` | Trazado de rectas y arcos: un tercer valor en un punto redondea esa esquina, como en `profile`. Se cierra solo |
-| `svg "M … Z"` | Contorno de un trazado SVG: el texto de su atributo `d` (M, L, H, V, C, Q, A y Z), o un SVG entero con sus `path`, `rect`, `circle`, `ellipse`, `polygon`, `polyline` y `line`. Sus medidas se toman en mm |
-| `dxf contenido` | Contorno de un DXF de texto: LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, ELLIPSE y SPLINE. Las splines se aproximan a 0,02 mm y se dice; las demás entidades de curva (INSERT, HATCH…) se niegan |
+| `svg "M … Z"` | Contorno de un trazado SVG: el texto de su atributo `d` (M, L, H, V, C, Q, A y Z), o un SVG entero con sus `path`, `rect`, `circle`, `ellipse`, `polygon`, `polyline` y `line`. Una medida sin unidad es 1 mm y las que la llevan (`20mm`, `1in`) se respetan. Se ve como en pantalla: la y de un SVG va hacia abajo, así que el dibujo queda por debajo de su origen |
+| `dxf contenido` | Contorno de un DXF de texto: LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, ELLIPSE y SPLINE. Si el archivo dice su unidad (pulgadas, cm…) se pasa a mm y se dice; si no, son mm. Las splines se aproximan a 0,02 mm y se dice; las demás entidades de curva (INSERT, HATCH…) se niegan |
 | `join a b` · `minus a b` · `common a b` | Unir, restar y dejar lo común |
 | `fillet a 4 mm` | Redondea las esquinas de fuera; con `concave`, las de dentro (huecos y rincones) |
 | `offset a by 2 mm` | Aparta el borde: positivo hacia fuera (redondea las esquinas de fuera con arcos del radio), negativo hacia dentro |

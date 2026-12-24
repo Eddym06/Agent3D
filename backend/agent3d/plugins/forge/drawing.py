@@ -565,7 +565,7 @@ def offset_drawing(drawing: Drawing, by: float, prefix: str, step: str) -> Drawi
 
 def _offset_gone(by: float, step: str) -> tuple[str, str]:
     if by < 0:
-        return f"desplazar el borde {by:g} mm en «{step}» se come el dibujo.", "Prueba con un desplazamiento menor o parte de un dibujo mayor."
+        return f"desplazar el borde {by:g} mm en «{step}» se come el dibujo o lo parte por un sitio estrecho.", "Prueba con un desplazamiento menor, o desplaza cada parte por separado y únelas."
     return f"desplazar el borde {by:g} mm en «{step}» deja el dibujo inservible.", "Prueba con un desplazamiento menor."
 
 
@@ -628,11 +628,13 @@ def _svg_traces(text: str) -> list[str]:
     import svgelements
 
     try:
-        document = svgelements.SVG.parse(io.StringIO(text))
+        document = svgelements.SVG.parse(io.StringIO(text), ppi=25.4)  # Así «20mm» son 20 y una medida sin unidad es 1 mm
     except Exception:
         raise Wrong("ese texto SVG no se entiende como trazado.", "Usa el atributo d de un path, o un SVG con paths, rectángulos, círculos y polígonos.") from None
     traces = []
     for element in document.elements():
+        if isinstance(element, svgelements.Text):
+            raise Wrong("ese SVG lleva letras escritas como texto.", "Conviértelas en trazados en el programa de dibujo, o usa la forma text.")
         drawing = getattr(element, "d", None)
         if callable(drawing):
             try:
@@ -643,7 +645,8 @@ def _svg_traces(text: str) -> list[str]:
 
 
 def svg_drawing(text: str, prefix: str) -> Drawing:
-    """El trazado `d` de un SVG, o un SVG entero: rectas, arcos y curvas; cada subtrazado cerrado es un contorno."""
+    """El trazado `d` de un SVG, o un SVG entero: rectas, arcos y curvas; cada subtrazado cerrado es un contorno.
+    En un SVG la y crece hacia abajo: se voltea para que se vea igual que en pantalla, sin espejo."""
     from ocpsvg.svg import continuous_edges_from_svg_path
 
     if not text.strip():
@@ -663,6 +666,7 @@ def svg_drawing(text: str, prefix: str) -> Drawing:
         edges = [Shape.cast(x) for x in raw]
         if not all(isinstance(edge, Edge) for edge in edges):
             raise Wrong("ese texto SVG tiene un tramo que no se entiende.", "Usa solo paths con rectas, arcos y curvas.")
+        edges = [edge.mirror(Plane.XZ) for edge in edges]
         if not edges:
             continue
         loop = _loop_edges(edges)
@@ -785,6 +789,9 @@ def dxf_drawing(text: str, prefix: str, note: Any = None) -> Drawing:
     closed: list[list[Any]] = []
     open_edges: list[Any] = []
     splines = 0
+    unit = ezdxf.units.conversion_factor(doc.units, ezdxf.units.MM) if doc.units else 1.0  # Sin unidad escrita: mm
+    if unit != 1 and note is not None:
+        note(f"El DXF dice que su unidad son {unit:g} mm: sus medidas se han pasado a mm.")
     for entity in doc.modelspace():
         kind = entity.dxftype()
         if kind in ("TEXT", "MTEXT", "ATTRIB", "ATTDEF", "DIMENSION", "LEADER", "POINT", "VIEWPORT", "IMAGE", "WIPEOUT"):
@@ -792,6 +799,8 @@ def dxf_drawing(text: str, prefix: str, note: Any = None) -> Drawing:
         if kind not in ("LINE", "CIRCLE", "ARC", "LWPOLYLINE", "POLYLINE", "ELLIPSE", "SPLINE"):
             raise Wrong(f"ese DXF lleva entidades que no se leen: {kind}.", "Deja solo LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, ELLIPSE o SPLINE.")
         splines += kind == "SPLINE"
+        if unit != 1:
+            entity.transform(ezdxf.math.Matrix44.scale(unit))
         for edge in _dxf_edges(entity):
             if _far(_point(edge, 0), _point(edge, 1)) <= 1e-6:
                 closed.append([edge])
