@@ -195,9 +195,9 @@ def _smooth_normals(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
     return (n / np.where(length < 1e-20, 1, length)).astype(np.float32)
 
 
-def tessellate(shape: Shape, faces: list[Face], quality: str = "normal") -> MeshData:
+def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, rough: bool = False) -> MeshData:
     rel, ang = QUALITY[quality]
-    size = shape.bounding_box().size
+    size = shape.bounding_box(optimal=not rough).size
     diag = max(math.sqrt(size.X**2 + size.Y**2 + size.Z**2), 1e-3)
     tol = max(diag * rel, 1e-4)
     BRepTools.Clean_s(shape.wrapped)
@@ -302,6 +302,13 @@ class GeometryStore:
             self._meta[gid] = geometry
             geometry.triangles = len(self.mesh(gid).triangles)
             return geometry
+
+    def glimpse(self, shape: Shape) -> tuple[MeshData, list[float]]:
+        """Malla ligera y medidas de una forma que solo se va a mirar un momento: no se guarda ni tiene id."""
+        with self._lock:
+            blank = [Face(id=str(i), kind="other", area=0, center=(0, 0, 0)) for i in range(len(shape.faces()))]
+            mesh = tessellate(shape, blank, "normal", rough=True)
+            return mesh, [round(float(v), 2) for v in np.ptp(mesh.positions, axis=0)]
 
     def add_mesh(self, mesh: MeshData, name: str = "", *, faces: list[Face] | None = None, closed: bool = True,
                  issues: list[str] | None = None, meta: Geometry | None = None) -> Geometry:

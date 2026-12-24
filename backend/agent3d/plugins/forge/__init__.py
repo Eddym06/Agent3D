@@ -6,6 +6,7 @@ Cómo ampliarlo: `docs/forgedown/ampliar.md`.
 
 from __future__ import annotations
 
+import base64
 import random
 import re
 import time
@@ -91,7 +92,8 @@ def _dress(ctx: Context, part: Part, r: engine.Result) -> None:
 
 
 def with_params(source: str, given: dict[str, float | str]) -> str:
-    """Escribe medidas nuevas en el texto. Solo cambia su valor: el resto, comentarios incluidos, queda igual."""
+    """Escribe medidas nuevas en el texto. Solo cambia su valor: el resto, comentarios incluidos, queda igual.
+    Un número va en la unidad con la que está escrita la medida, que es la que dan forge.read y `params`."""
     program = syntax.parse(source)
     lines = {x.name: x for x in program.part.body if x.kind == "param"}
     if extra := [k for k in given if k not in lines]:
@@ -252,6 +254,22 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     _keep(ctx.doc, {**designs(ctx.doc), p.part: {"source": source, "geometry": g.id, "original": original}})
     ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
     return out
+
+
+class GlimpseParams(PartParams):
+    params: dict[str, float | str] = Field(description="Medidas que se prueban, en su unidad")
+
+
+@command("forge.glimpse", "Ver una medida mientras se mueve", agent=False, targets=lambda p: [p.part])
+def glimpse(ctx: Context, p: GlimpseParams) -> dict[str, Any]:
+    """Cómo quedaría la pieza con otras medidas, con su malla (A3DM en base64) para dibujarla ya. No cambia nada ni guarda la forma.
+    La IA tiene lo mismo, en cifras, con forge.edit y preview."""
+    part, mine = _mine(ctx, p.part)
+    if part.geometry != mine["geometry"]:
+        raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Pide a la IA que lo ponga al día.")
+    r = _make(ctx, with_params(mine["source"], p.params), mine.get("original"), quick=True)
+    mesh, size = ctx.geometry.glimpse(r.body.shape)
+    return {"mesh": base64.b64encode(mesh.encode()).decode(), "size": size, "volume_mm3": round(r.body.volume, 2), "params": r.params, "checks": r.checks, "skipped": r.skipped, "warnings": r.notes}
 
 
 class TryParams(Params):

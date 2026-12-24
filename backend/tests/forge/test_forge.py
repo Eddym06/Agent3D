@@ -326,3 +326,29 @@ def test_numbers_are_written_in_the_unit_of_the_text():
     assert "a = 3 cm in" in out and "t = M5 of" in out and "n = 4\n" in out
     assert pytest.raises(A3DError, with_params, source, {"f": 3}).value.code == "param_formula"
     assert str(Q(25.4, (1, 0, 0, 0))) == "25.4 mm"
+
+
+# --- El editor de medidas ---------------------------------------------------------------------------
+
+
+def test_params_are_told_in_the_unit_of_the_text():
+    source = 'forgedown 1\npart "x" {\nparam ancho = 4 cm in 2..8 "Ancho"\nparam giro = 90 deg\nb = add box [ancho, 10 mm, 10 mm] at [0, 0, 0]\n}'
+    assert engine.make(source).params[0] | {"line": 0} == {"name": "ancho", "label": "Ancho", "value": 4, "unit": "cm", "min": 2, "max": 8, "line": 0}
+    assert "ancho = 5 cm in 2..8" in with_params(source, {"ancho": 5, "giro": 45}) and "giro = 45 deg" in with_params(source, {"giro": 45})
+
+
+def test_glimpse_shows_without_changing_anything(rt, run):
+    import base64
+
+    from agent3d.core.geometry import MeshData
+
+    source = 'forgedown 1\npart "x" {\nmaterial pla\nparam ancho = 40 mm in 20..80\nb = add box [ancho, 10 mm, 10 mm] at [0, 0, 0]\nmust size.x < 50 mm\n}'
+    pid = run("forge.create", source=source)["part"]
+    revision, stored = rt.project.revision, len(rt.project.geometry.ids())
+    out = run("forge.glimpse", part=pid, params={"ancho": 60})
+    mesh = MeshData.decode(base64.b64decode(out["mesh"]))
+    assert float(mesh.positions[:, 0].max() - mesh.positions[:, 0].min()) == pytest.approx(60) and out["size"] == [60, 10, 10] and out["volume_mm3"] == 6000
+    assert out["checks"][0]["ok"] is False
+    assert rt.project.revision == revision and len(rt.project.geometry.ids()) == stored and "ancho = 40 mm" in run("forge.read", part=pid)["source"]
+    assert rt.bus.execute("forge.glimpse", {"part": pid, "params": {"ancho": 90}}).error["code"] == "forge_failed"
+    assert "forge_glimpse" not in str([s["name"] for s in __import__("agent3d.plugins.agent.tools", fromlist=["definitions"]).definitions("mcp")])

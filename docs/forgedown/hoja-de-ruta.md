@@ -2,10 +2,11 @@
 
 **Hecho (24-12-2026):** medidas con unidad y margen, fórmulas, caras con nombre, 10 formas, 18 operaciones, componentes, reglas `must`, partir de un STEP y prueba de márgenes.
 
+**Editor (24-12-2026):** panel «Diseño» en Modelo. Barras para las medidas con la pieza cambiando a la vez, reglas, pasos que iluminan sus caras y, en la vista avanzada, el texto. Una medida se ve en 140 ms de mediana en los 21 diseños de muestra; el 15 % de las veces pasa de 300 ms (las peores, `placa_texto`, `caja` y algún caso de `tolva`, 0,9 s).
+
 ## Lo siguiente, en orden
 | | Qué | Se da por bueno si |
 |---|---|---|
-| 1 | **Editor**: deslizadores para las medidas, lista de pasos que ilumina sus caras, y el texto en la vista avanzada | Mover una medida de una pieza normal se ve en menos de 300 ms |
 | 2 | **Contornos planos**: dibujar, unir, restar y redondear en 2D antes de levantar; importar SVG y DXF | Una placa con forma libre se describe sin calcular puntos |
 | 3 | **Recorridos**: tubos y barridos, transiciones entre varios contornos | Un asa, un muelle y un codo |
 | 4 | **Conjuntos** (`assembly`): varias piezas con medidas compartidas y sus juntas | Cambiar un eje cambia su agujero, y el mecanismo sigue moviéndose |

@@ -24,7 +24,7 @@ from . import syntax as s
 from .body import Body, Root, combine, moved, renamed
 from .evaluate import Scope, Wrong, close, value
 from .registry import OPS, PLACE, SHAPES, Entry, Field
-from .units import LENGTH, MASS, NONE, Q, kind
+from .units import LENGTH, MASS, NONE, Q, kind, parse
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
 SIDES = {"top": (0, 0, 1), "bottom": (0, 0, -1), "right": (1, 0, 0), "left": (-1, 0, 0), "back": (0, 1, 0), "front": (0, -1, 0)}
@@ -136,7 +136,8 @@ class Engine:
         """Una distancia con la que seguro que se sale de la pieza."""
         if self.body.shape is None:
             return 1.0
-        lo, hi = self.box()
+        q = self.body.shape.bounding_box(optimal=False)  # Holgada, pero diez veces más rápida
+        lo, hi = np.array(tuple(q.min)), np.array(tuple(q.max))
         return float(np.linalg.norm(hi - lo) + np.linalg.norm(at - (lo + hi) / 2)) + 1
 
     def need(self, what: str) -> None:
@@ -373,34 +374,37 @@ class Engine:
         v = value(x.value, scope, words=True)
         if isinstance(v, list) or isinstance(v, bool):
             raise Wrong("un param es un número o una palabra.", "Para puntos y listas usa let.")
+        # La unidad en que está escrita: la toma el margen, y en ella se dice y se cambia.
+        written = getattr(x.value.a if isinstance(x.value, s.Neg) else x.value, "unit", None)
         low = high = None
         if x.low is not None:
             if not isinstance(v, Q):
                 raise Wrong("solo un número tiene mínimo y máximo.")
-            low, high = (self._as(value(e, scope), v) for e in (x.low, x.high))
+            low, high = (self._as(value(e, scope), v, written) for e in (x.low, x.high))
             if low.v > high.v:
                 raise Wrong(f"el mínimo ({low}) es mayor que el máximo ({high}).")
         options = value(x.options, scope, words=True) if x.options is not None else None
         if x.name in given:
             new = given[x.name]
-            v = new if isinstance(new, (Q, str)) else self._as(Q(float(new)), v)
+            v = new if isinstance(new, (Q, str)) else self._as(Q(float(new)), v, written)
         if low is not None and not low.v - 1e-9 <= v.v <= high.v + 1e-9:  # type: ignore[union-attr]
             raise Wrong(f"{v} se sale de su margen, de {low} a {high}.", "Cambia el valor o el margen.")
         if options is not None and not any(o == v for o in options):
             raise Wrong(f"{v} no está entre sus opciones: {', '.join(map(str, options))}.")
         scope.values[x.name] = v
         if not prefix:
-            unit = "" if isinstance(v, str) else str(v).partition(" ")[2]
-            one = lambda q: q if isinstance(q, str) else float(str(q).partition(" ")[0])  # noqa: E731
-            self.out.params.append({"name": x.name, "label": x.label or x.name, "value": one(v), "unit": unit, **({"min": one(low), "max": one(high)} if low is not None else {}), **({"options": [one(o) for o in options]} if options else {}), "line": x.line})
+            unit = "" if isinstance(v, str) else written or str(v).partition(" ")[2]
+            literal = isinstance(x.value.a if isinstance(x.value, s.Neg) else x.value, (s.Num, s.Name, s.Text)) and not (isinstance(x.value, s.Name) and isinstance(v, Q))
+            one = lambda q: q if isinstance(q, str) else round(q.v / parse(unit)[0], 9) if written else float(str(q).partition(" ")[0])  # noqa: E731
+            self.out.params.append({"name": x.name, "label": x.label or x.name, "value": one(v), "unit": unit, **({"min": one(low), "max": one(high)} if low is not None else {}), **({"options": [one(o) for o in options]} if options else {}), **({} if literal else {"formula": True}), "line": x.line})
 
     @staticmethod
-    def _as(q: Any, like: Any) -> Any:
+    def _as(q: Any, like: Any, written: str | None = None) -> Any:
         """Un número suelto toma la unidad del valor al que acompaña: `40 mm in 20..80`."""
         if isinstance(q, Q) and isinstance(like, Q):
             if q.d == NONE and like.d != NONE:
-                from .units import KINDS, parse
-                unit = KINDS.get(like.d, ("", ""))[1]
+                from .units import KINDS
+                unit = written or KINDS.get(like.d, ("", ""))[1]
                 return Q(q.v * (parse(unit)[0] if unit else 1), like.d)
             if q.d != like.d:
                 raise Wrong(f"{q} no es {kind(like.d)}.")

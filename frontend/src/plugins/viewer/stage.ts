@@ -303,7 +303,7 @@ export class Stage implements SceneApi {
     const s = this.look.section;
     const plane = s.enabled ? this.cut : null;
     n.material.setSection(plane, s.cap && !faint(this.veil.get(n.group.name)));
-    if (n.overlay) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
+    if (n.overlay && n.surface.material !== n.material) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
   }
 
   /** Marco del plano de corte, para entender por dónde pasa. */
@@ -332,10 +332,9 @@ export class Stage implements SceneApi {
     const opening = this.opened !== doc.id && Object.keys(doc.parts).length > 0;
     if (opening) this.uniforms.uSweep.value = -1e9;
     if (doc.parts !== old?.parts || doc.joints !== old?.joints || doc.steps !== old?.steps || doc.geometries !== old?.geometries) this.offsets = explodeOffsets(doc);
-    for (const [id, node] of this.nodes) {
-      if (doc.parts[id]?.geometry !== node.geometry) { this.root.remove(node.group); node.material.dispose(); this.nodes.delete(id); this.touch(); }
-    }
-    for (const part of Object.values(doc.parts)) if (!this.nodes.has(part.id)) void this.load(part);
+    // Una pieza que cambia de forma sigue a la vista hasta que llega la nueva: sin huecos ni parpadeos.
+    for (const id of [...this.nodes.keys()]) if (!doc.parts[id] || old?.id !== doc.id) this.discard(id);
+    for (const part of Object.values(doc.parts)) if (this.nodes.get(part.id)?.geometry !== part.geometry) void this.load(part);
     this.paint();
     if (opening) void this.open(doc, start ?? null);
   }
@@ -390,15 +389,26 @@ export class Stage implements SceneApi {
     return p;
   }
 
+  private discard(id: string) {
+    const node = this.nodes.get(id);
+    if (!node) return;
+    this.root.remove(node.group);
+    node.material.dispose();
+    this.nodes.delete(id);
+    this.touch();
+  }
+
   private async load(part: Part) {
     let mesh: PartMesh;
     try {
       mesh = await this.fetchMesh(part.geometry);
     } catch (e) {
       console.error(e);
+      if (this.doc?.parts[part.id]?.geometry === part.geometry) { this.discard(part.id); this.invalidate(); }
       return;
     }
-    if (this.disposed || this.doc?.parts[part.id]?.geometry !== part.geometry || this.nodes.has(part.id)) return;
+    if (this.disposed || this.doc?.parts[part.id]?.geometry !== part.geometry || this.nodes.get(part.id)?.geometry === part.geometry) return;
+    this.discard(part.id);
     const open = (this.doc.geometries[part.geometry]?.solids ?? 1) === 0;
     const material = new SurfaceMaterial(this.uniforms, open);
     material.hatch.value.set(...HATCHES[Object.keys(this.doc.parts).indexOf(part.id) % HATCHES.length]!);
