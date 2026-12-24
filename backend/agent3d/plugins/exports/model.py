@@ -33,8 +33,8 @@ class ModelParams(Params):
     parts: list[str] = Field([], description="Piezas")
     in_place: bool = Field(True, description="montaje (true) o ejes propios (false)")
     merge: bool = Field(False, description="STL: juntas (true) o una por archivo (false)")
-    name: str | None = Field(None, description="Archivo; vacío = pieza o proyecto")
-    tolerance_mm: float = Field(DEFAULT_TOLERANCE, gt=0, le=5, description="Malla en mm; 0,05 para imprimir")
+    name: str | None = Field(None, description="Nombre del archivo")
+    tolerance_mm: float = Field(DEFAULT_TOLERANCE, gt=0, le=5, description="0,05 para imprimir")
 
 
 @command("export.model", "Exportar STL o 3MF", kind="control", blocking=True, targets=lambda p: p.parts,
@@ -42,11 +42,8 @@ class ModelParams(Params):
 def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
     """Exporta piezas a STL o 3MF en mm, sin pisar archivos.
 
-    En 3MF hay un objeto de malla por forma (las copias comparten la malla), con nombre, color y unidad `millimeter`. En STL no caben
-    nombres ni unidades: el archivo va en mm y se dice en el resultado; con `merge` se eligen todas juntas o una por archivo. La
-    tolerancia `tolerance_mm` se mide en mm y vale también para piezas de malla. Una malla abierta se avisa y se escribe igual: no
-    encierra volumen. Revisa `skipped` con el motivo de lo que no se pudo escribir. Devuelve `file`, `url` y `bytes` si hay un solo
-    archivo, y siempre `files`; `volume_mm3` es el de la malla y `volume_model_mm3` el exacto."""
+    3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Una malla abierta se avisa y se escribe igual. Mira
+    `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto."""
     if p.format == "3mf" and p.merge:
         raise A3DError("params_conflict", "El 3MF siempre va en un solo archivo; `merge` solo vale para STL.", status=422,
                        hint="Quita `merge` o pide format=\"stl\".")
@@ -168,7 +165,7 @@ def _mesh_of(ctx: Context, gid: str, tolerance_mm: float) -> dict[str, Any]:
         tri = data.indices.reshape(-1, 3).astype(np.int64)
         source = "mesh"
     else:
-        pos, tri = _brep_mesh(ctx.geometry.shape(gid), tolerance_mm)
+        pos, tri = _brep_mesh(ctx, gid, tolerance_mm)
         source = "brep"
     pos, tri = _weld(pos, tri, max(1e-6, min(tolerance_mm * 1e-3, 1e-3)))
     if not len(tri):
@@ -183,14 +180,17 @@ def _mesh_of(ctx: Context, gid: str, tolerance_mm: float) -> dict[str, Any]:
             "mesh_volume": volume, "volume": float(meta.volume), "source": source}
 
 
-def _brep_mesh(shape: Any, tolerance_mm: float) -> tuple[np.ndarray, np.ndarray]:
+def _brep_mesh(ctx: Context, gid: str, tolerance_mm: float) -> tuple[np.ndarray, np.ndarray]:
+    """Malla de una copia: la forma del proyecto la puede estar usando otro a la vez y OpenCascade guarda la malla dentro de ella."""
+    from build123d import Shape
     from nanocct.BRep import BRep_Tool
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_Copy
     from nanocct.BRepMesh import BRepMesh_IncrementalMesh
-    from nanocct.BRepTools import BRepTools
     from nanocct.TopAbs import TopAbs_Orientation
     from nanocct.TopLoc import TopLoc_Location
 
-    BRepTools.Clean_s(shape.wrapped)
+    with ctx.geometry._lock:
+        shape = Shape.cast(BRepBuilderAPI_Copy(ctx.geometry.shape(gid).wrapped, True, False).Shape())
     BRepMesh_IncrementalMesh(shape.wrapped, float(tolerance_mm), False, ANGLE, True)
     all_vertices: list[np.ndarray] = []
     all_triangles: list[np.ndarray] = []

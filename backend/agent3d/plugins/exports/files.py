@@ -10,7 +10,8 @@ from typing import Any
 def safe_stem(name: str, fallback: str = "pieza") -> str:
     """Nombre de archivo sin caracteres que no valgan en Windows, Linux o macOS."""
     clean = re.sub(r"[^\w\- ()]+", "_", name, flags=re.UNICODE).strip()[:80].strip()
-    return clean or fallback
+    # Nombres que Windows se reserva aunque lleven extensión
+    return f"_{clean}" if re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", clean) else clean or fallback
 
 
 def write_unique(folder: Path, stem: str, suffix: str, data: bytes) -> Path:

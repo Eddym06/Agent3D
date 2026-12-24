@@ -137,7 +137,7 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 ### parts_check_collisions
 *Buscar choques* · consulta; cálculo largo (trabajo)
 
-Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar; `also`, las demás juntas que llevan al mismo choque). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
+Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi (`gap`, mm): lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: es aproximado, con `accuracy` mm de error posible, y no certifica nada. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth`, lo que se mete ahí; `also`, otras juntas que llevan al mismo choque). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -2857,14 +2857,14 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 ### export(do="model")
 *Exportar STL o 3MF* · acción sobre archivos o el historial
 
-Exporta piezas a STL o 3MF en mm, sin pisar archivos. En 3MF hay un objeto de malla por forma (las copias comparten la malla), con nombre, color y unidad `millimeter`. En STL no caben nombres ni unidades: el archivo va en mm y se dice en el resultado; con `merge` se eligen todas juntas o una por archivo. La tolerancia `tolerance_mm` se mide en mm y vale también para piezas de malla. Una malla abierta se avisa y se escribe igual: no encierra volumen. Revisa `skipped` con el motivo de lo que no se pudo escribir. Devuelve `file`, `url` y `bytes` si hay un solo archivo, y siempre `files`; `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
+Exporta piezas a STL o 3MF en mm, sin pisar archivos. 3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Una malla abierta se avisa y se escribe igual. Mira `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
 
 - `format` (`stl` / `3mf`; por defecto `"3mf"`): En mm
 - `parts` (lista de texto): Piezas
 - `in_place` (sí/no; por defecto `true`): montaje (true) o ejes propios (false)
 - `merge` (sí/no; por defecto `false`): STL: juntas (true) o una por archivo (false)
-- `name` (texto): Archivo; vacío = pieza o proyecto
-- `tolerance_mm` (número; de 0 a 5; por defecto `0.05`): Malla en mm; 0,05 para imprimir
+- `name` (texto): Nombre del archivo
+- `tolerance_mm` (número; de 0 a 5; por defecto `0.05`): 0,05 para imprimir
 
 `export({"do": "model", "format": "3mf"})`  
 `export({"do": "model", "format": "stl", "parts": ["p_1a2b3c4d"], "merge": true})`  
@@ -2873,13 +2873,13 @@ Exporta piezas a STL o 3MF en mm, sin pisar archivos. En 3MF hay un objeto de ma
 ### export(do="outline")
 *Exportar contorno DXF o SVG* · acción sobre archivos o el historial
 
-Exporta una cara o desplegado a DXF o SVG en mm. Se ve desde fuera de la pieza, sin espejo: en DXF la X queda a la derecha y la Y arriba; en SVG la Y baja como en pantalla. Las capas son `corte` (contorno y huecos), `plegado` (pliegues del desplegado) y `grabado` (vacía si no hay marcas). Sin `face` se elige la cara plana más grande y el resultado dice cuál. Rectas y arcos salen exactos; otra curva se aproxima con `curve_tolerance_mm` y el resultado lo dice con su desviación. Una chapa de ForgeDown exporta su desplegado con sus pliegues, rehecho desde su texto si el proyecto no lo guarda, y se marca como borrador. Nunca pisa otro archivo de exportes.
+Exporta una cara o desplegado a DXF o SVG en mm. Visto desde fuera de la pieza, sin espejo, en capas `corte`, `plegado` y `grabado`. Rectas y arcos exactos; otra curva se aproxima y lo dice. Una chapa de ForgeDown sin `face` da su desplegado con sus pliegues, como borrador.
 
 - `part`* (texto): Pieza
 - `face` (texto): Cara plana por id; vacío = la mayor
 - `format` (`dxf` / `svg`; por defecto `"dxf"`): En mm
-- `name` (texto): Archivo; vacío = pieza o proyecto
-- `curve_tolerance_mm` (número; de 0 a 1; por defecto `0.02`): Cota en mm de curvas no rectas ni arcos
+- `name` (texto): Nombre del archivo
+- `curve_tolerance_mm` (número; de 0 a 1; por defecto `0.02`): Para curvas que no son arcos
 
 `export({"do": "outline", "part": "p_1a2b3c4d"})`  
 `export({"do": "outline", "part": "p_1a2b3c4d", "format": "svg", "face": "f_9c8b7a6d"})`  

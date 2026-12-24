@@ -406,7 +406,7 @@ part "Chapa" {
     assert out["unfold"] is True and out["size_mm"] == pytest.approx([60, 40 + arm], abs=1e-4)
     assert out["holes"] == 1 and len(out["bends"]) == 1
     refused = rt.bus.execute("export.outline", {"part": pid, "face": "f_loquesea"})
-    assert refused.error["code"] == "sheet_has_no_face"
+    assert refused.error["code"] == "face_not_found", "con `face`, una chapa es una pieza como las demás"
 
     solid_src = 'forgedown 1\npart "Taco" {\n  pie = add box [40, 30, 10] mm at [0, 0, 0]\n  hueco = hole 6 mm on pie.top\n}'
     tip = run("forge.create", source=solid_src)["part"]
@@ -453,4 +453,37 @@ def test_outline_refusals_and_no_overwrite(rt, run):
     run("project.new", name="chapa", discard=True)
     sid = run("forge.create", source=src)["part"]
     res = rt.bus.execute("export.outline", {"part": sid, "face": "f_x"})
-    assert res.error["code"] == "sheet_has_no_face" and "face" in res.error["hint"]
+    assert res.error["code"] == "face_not_found"
+
+
+def test_a_sheet_changed_elsewhere_does_not_export_its_old_unfold(rt, run):
+    run("project.new", name="Chapa")
+    part = run("forge.create", source=(REPO / "examples" / "forgedown" / "caja_chapa.forge").read_text(encoding="utf-8"))["part"]
+    run("export.outline", part=part)
+    geo = rt.project.geometry.add(Box(30, 20, 2), "otra")
+
+    def put(doc):
+        doc.geometries[geo.id] = geo
+        doc.parts[part].geometry = geo.id
+
+    rt.edit("Cambiar por otro lado", put)
+    res = rt.bus.execute("export.outline", {"part": part})
+    assert not res.ok and res.error["code"] == "design_drifted"
+    face = next(f.id for f in geo.faces if f.kind == "plane")
+    assert run("export.outline", part=part, face=face)["holes"] == 0
+
+
+def test_a_part_that_is_not_a_plate_says_the_outline_is_only_its_face(rt, run):
+    plate = Box(60, 40, 4) - Pos(12, 7, 0) * Cylinder(4, 10)
+    add_part(rt, plate, "Placa", "a")
+    add_part(rt, plate + Pos(-20, 0, 10) * Cylinder(5, 20), "Con poste", "b")
+    assert run("export.outline", part="a")["warnings"] == []
+    assert any("no es una placa" in w for w in run("export.outline", part="b")["warnings"])
+
+
+def test_export_leaves_the_shared_mesh_alone(rt, run):
+    geo, pid = add_part(rt, Cylinder(10, 20), "CON")
+    before = rt.project.geometry.mesh(geo.id).encode()
+    out = run("export.model", format="stl", parts=[pid], tolerance_mm=2)
+    assert Path(out["file"]).name == "_CON.stl"
+    assert rt.project.geometry.mesh(geo.id).encode() == before and rt.project.geometry.shape(geo.id).is_valid

@@ -35,8 +35,10 @@ polilínea y el resultado lo dice en `approximated` (`curves`, `tolerance_mm`, `
 
 Una **chapa de ForgeDown** exporta su desplegado con sus pliegues, no una cara. Si el proyecto no guarda el desplegado se
 rehace desde el texto del diseño (`forge`); si es una pieza suelta y no trae `unfold`, se añade al vuelo. Se marca
-`draft: true`, `note` con el aviso de borrador y `cut_bends`/`skipped` si un corte atraviesa un pliegue. Pasar `face` en
-una chapa se niega con `sheet_has_no_face`.
+`draft: true`, `note` con el aviso de borrador y `cut_bends`/`skipped` si un corte atraviesa un pliegue. Con `face` se
+exporta solo esa cara, como en cualquier pieza. Si la pieza cambió por otro lado, se niega con `design_drifted`.
+
+Si la pieza no es una placa recta, `warnings` dice que el archivo lleva solo el contorno de esa cara.
 
 ## Errores que conviene conocer
 
@@ -47,6 +49,12 @@ una chapa se niega con `sheet_has_no_face`.
 | `mesh_empty` | La geometría no produce triángulos |
 | `mesh_has_no_face` | Se pide contorno de una pieza que viene de malla |
 | `no_planar_face` · `face_not_planar` · `face_not_found` | La pieza o la cara elegida no sirven para un contorno plano |
-| `sheet_has_no_face` | Se pide una cara de una chapa de ForgeDown; hay que pedir el desplegado |
+| `design_drifted` | La chapa se retocó después de su diseño y su desplegado ya no vale |
 | `no_unfold` | El diseño de chapa no da desplegado y no se pudo añadir `unfold` |
 | `outline_open` · `outline_empty` | El contorno de la cara no cierra o no tiene área |
+
+## En la pantalla
+
+«Archivo → Descargar piezas…» (`frontend/src/plugins/exports`) pregunta para qué es el archivo y usa estos mismos comandos, más `shape.export` para STEP. Baja las piezas elegidas o todas; un contorno sale siempre de una sola. Si hay `warnings` o `skipped`, la ventana se queda abierta y los dice.
+
+**Sin probar:** ninguna máquina ni programa de taller real ha abierto todavía estos archivos.

@@ -25,8 +25,8 @@ class OutlineParams(Params):
     part: str = Field(description="Pieza")
     face: str | None = Field(None, description="Cara plana por id; vacío = la mayor")
     format: Literal["dxf", "svg"] = Field("dxf", description="En mm")
-    name: str | None = Field(None, description="Archivo; vacío = pieza o proyecto")
-    curve_tolerance_mm: float = Field(DEFAULT_CURVE_TOLERANCE, gt=0, le=1, description="Cota en mm de curvas no rectas ni arcos")
+    name: str | None = Field(None, description="Nombre del archivo")
+    curve_tolerance_mm: float = Field(DEFAULT_CURVE_TOLERANCE, gt=0, le=1, description="Para curvas que no son arcos")
 
 
 @command("export.outline", "Exportar contorno DXF o SVG", kind="control", blocking=True, targets=lambda p: [p.part],
@@ -34,19 +34,13 @@ class OutlineParams(Params):
 def export_outline(ctx: Context, p: OutlineParams) -> dict[str, Any]:
     """Exporta una cara o desplegado a DXF o SVG en mm.
 
-    Se ve desde fuera de la pieza, sin espejo: en DXF la X queda a la derecha y la Y arriba; en SVG la Y baja como en pantalla.
-    Las capas son `corte` (contorno y huecos), `plegado` (pliegues del desplegado) y `grabado` (vacía si no hay marcas).
-    Sin `face` se elige la cara plana más grande y el resultado dice cuál. Rectas y arcos salen exactos; otra curva se aproxima
-    con `curve_tolerance_mm` y el resultado lo dice con su desviación. Una chapa de ForgeDown exporta su desplegado con sus pliegues,
-    rehecho desde su texto si el proyecto no lo guarda, y se marca como borrador. Nunca pisa otro archivo de exportes."""
+    Visto desde fuera de la pieza, sin espejo, en capas `corte`, `plegado` y `grabado`. Rectas y arcos exactos; otra curva se aproxima y
+    lo dice. Una chapa de ForgeDown sin `face` da su desplegado con sus pliegues, como borrador."""
     part = ctx.part(p.part)
     design = ctx.doc.ext.get("forge", {}).get("parts", {}).get(p.part)
-    sheet = _forge_sheet(ctx, part, design) if design else None
+    sheet = _forge_sheet(ctx, part, design) if design and not p.face else None
     if sheet is not None:
         data, notes = sheet
-        if p.face:
-            raise A3DError("sheet_has_no_face", f"«{part.name}» es una chapa de ForgeDown: se exporta su desplegado entero, no una cara.",
-                           status=422, hint="Quita `face` para exportar el desplegado; para una cara usa una pieza que no sea chapa.")
         contour = [_unfold_prim(s) for s in data.get("contour", [])]
         holes = [[_unfold_prim(s) for s in wire] for wire in data.get("holes", [])]
         folds = [_line_prim(b["line"][0], b["line"][1]) for b in data.get("bends", []) if b.get("line")]
@@ -80,7 +74,7 @@ def export_outline(ctx: Context, p: OutlineParams) -> dict[str, Any]:
         counts = _counts([prims, *holes])
         area = round(float(face_meta.area), 3)
         draft, note = counts["approximated"] > 0, None
-        warnings = []
+        warnings = _not_a_plate(ctx, part, face_meta)
         skipped = []
         approx = None
         if counts["approximated"]:
@@ -124,6 +118,16 @@ def export_outline(ctx: Context, p: OutlineParams) -> dict[str, Any]:
     if note:
         out["note"] = note
     return out
+
+
+def _not_a_plate(ctx: Context, part: Any, face_meta: Any) -> list[str]:
+    """Cortar este contorno solo da la pieza si es una placa recta con esa cara. Si no, se dice."""
+    normal = np.array(face_meta.normal, float)
+    ends = [np.array(tuple(v), float) @ normal for v in ctx.geometry.shape(part.geometry).vertices()]
+    thickness, volume = float(max(ends) - min(ends)) if ends else 0.0, float(ctx.geometry.meta(part.geometry).volume)
+    if volume <= 0 or abs(volume - float(face_meta.area) * thickness) <= 1e-3 * volume:
+        return []
+    return ["La pieza no es una placa recta con esta cara: el archivo lleva solo el contorno de la cara, sin rebajes, avellanados ni otros cuerpos."]
 
 
 def _face_outline(ctx: Context, part: Any, wanted: str | None, tolerance: float) -> tuple[str, list[dict[str, Any]], list[list[dict[str, Any]]], Any]:
@@ -460,13 +464,10 @@ def _pick_flat(mapping: Any) -> dict[str, Any] | None:
     return None
 
 
-def _make_forge(ctx: Context, source: str, original: str | None) -> Any:
-    from ..forge import _material, _original, engine
+def _make_forge(ctx: Context, source: str, design: dict[str, Any]) -> Any:
+    from ..forge import _bought, _make
 
-    def density(name: str) -> float:
-        return float(ctx.doc.materials[_material(ctx.doc, name)].density)
-
-    return engine.make(source, None, _original(ctx, original), density)
+    return _make(ctx, source, design.get("original"), bought=_bought(ctx, design))
 
 
 def _forge_sheet(ctx: Context, part: Any, design: dict[str, Any]) -> tuple[dict[str, Any], list[str]] | None:
@@ -479,16 +480,18 @@ def _forge_sheet(ctx: Context, part: Any, design: dict[str, Any]) -> tuple[dict[
         return None
     if not re.search(r"(?m)(?:^|[^A-Za-z0-9_])sheet(?:\s|\[)", source):
         return None
-    original = design.get("original")
-    result = _make_forge(ctx, source, original)
+    result = _make_forge(ctx, source, design)
     body, flat, notes = _forge_parts(result, design)
     if getattr(body, "sheet", None) is None:
         return None
+    if part.geometry != design.get("geometry"):
+        raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño: su desplegado ya no es el de la pieza.", status=409,
+                       hint="Pon el diseño al día con forge.edit, o da `face` para exportar solo una cara.")
     data = _pick_flat(flat)
     if data is None:
         augmented = _add_unfold(source)
         if augmented != source:
-            result = _make_forge(ctx, augmented, original)
+            result = _make_forge(ctx, augmented, design)
             body, flat, more = _forge_parts(result, design)
             notes = list(dict.fromkeys([*notes, *more]))
             data = _pick_flat(flat)
