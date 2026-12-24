@@ -29,8 +29,13 @@ class Root:
     faces: tuple[Any, ...]  # Las caras de ahora. Puede haber varias (una ranura la partió) o ninguna (desapareció)
 
 
+SMOOTH = {"PLANE", "CYLINDER", "CONE", "SPHERE", "TORUS"}
+
+
 def volume(shape: Any) -> float:
-    """El volumen de una forma. Se calcula con precisión: en superficies curvas el cálculo rápido se va hasta un 3 %."""
+    """El volumen de una forma. Con caras de spline recortadas el cálculo rápido se va hasta un 3 %: ahí se usa el preciso, más lento."""
+    if all(f.geom_type.name in SMOOTH for f in shape.faces()):
+        return solid.volume(shape)
     total = 0.0
     for piece in shape.solids():
         props = GProp_GProps()

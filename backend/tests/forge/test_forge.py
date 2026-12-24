@@ -250,6 +250,10 @@ def test_recorridos_refuse_what_cannot_be_built():
     e = fails("m = add coil 20 mm pitch 2 mm turns 5 wire 2 mm at [0, 0, 0]")
     assert "las espiras se tocan" in e.message and "pitch" in e.hint
     assert "no cabe en una hélice" in fails("m = add coil 3 mm pitch 4 mm turns 5 wire 3 mm at [0, 0, 0]").message
+    assert "se atravesaría" in fails("m = add coil 4 mm pitch 3.2 mm turns 5 wire 3 mm at [0, 0, 0]").message
+    assert "se tocan" in fails("m = add coil 6.2 mm pitch 3.05 mm turns 4 wire 3 mm at [0, 0, 0]").message, "de través quedan menos de 3 mm"
+    aside = "b = add sweep [[0, 0], [10, 0], [10, 2], [0, 2]] mm path [[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm bend 12 mm at [0, 0, 0]"
+    assert any(volume(aside) == pytest.approx(20 * (2 * 28 + PI / 2 * (12 + s)), rel=1e-3) for s in (1, -1, 5, -5)), "un contorno apartado del recorrido vale"
     assert "vueltas" in fails("m = add coil 20 mm pitch 4 mm turns 0 wire 2 mm at [0, 0, 0]").message
 
 

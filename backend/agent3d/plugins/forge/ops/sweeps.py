@@ -110,8 +110,10 @@ def _across(edge: Edge) -> np.ndarray:
     return solid._u(x - w * float(x @ w))
 
 
-def _follow(section: Face, edges: list[Edge]) -> Shape:
-    """Barre la sección a lo largo del eje. Comprueba que el volumen sea sección × largo: si no, se cruza o se toca."""
+def _follow(section: Face, edges: list[Edge], offset: float = 0.0, turned: float = 0.0) -> Shape:
+    """Barre la sección a lo largo del eje y comprueba que el volumen sea sección × largo. Si el centro de la sección va a `offset`
+    del eje, en las curvas (`turned` radianes en total) recorre algo más o algo menos.
+    Ojo: un sólido que se atraviesa a sí mismo también cumple esa cuenta. De eso se encargan `_clear` y las reglas de `coil`."""
     try:
         out = Solid.sweep(section, Wire(edges))
     except Exception as exc:
@@ -119,7 +121,7 @@ def _follow(section: Face, edges: list[Edge]) -> Shape:
     if not solid._ok(out):
         raise Wrong("ese recorrido no da un sólido sano.", "Revisa los puntos del recorrido y el radio de doblado.")
     want = float(section.area) * float(Wire(edges).length)
-    if abs(volume(out) - want) > 1e-3 * want:
+    if abs(volume(out) - want) > 1e-3 * want + float(section.area) * offset * turned * 1.001:
         raise Wrong(*CROSSED)
     return out
 
@@ -188,7 +190,9 @@ def sweep(a: Any, h: float, k: int) -> Drawn:
     _clear(edges, closed, reach, "el contorno")
     flat = Plane(origin=tuple(edges[0].position_at(0)), x_dir=tuple(_across(edges[0])), z_dir=tuple(edges[0].tangent_at(0)))
     section = old.outline(list(a.points)).moved(flat.location)
-    return Drawn(_follow(section, edges), names=_names(edges, closed))
+    offset = float(np.linalg.norm(np.array(tuple(section.center())) - np.array(tuple(edges[0].position_at(0)))))
+    turned = sum(float(e.length) / bend for e in edges if e.geom_type.name == "CIRCLE")
+    return Drawn(_follow(section, edges, offset, turned), names=_names(edges, closed))
 
 
 @shape("coil", "Muelle: hélice de sección redonda", [
@@ -200,10 +204,12 @@ def sweep(a: Any, h: float, k: int) -> Drawn:
 def coil(a: Any, h: float, k: int) -> Drawn:
     if not 0 < a.turns <= MAX_TURNS:
         raise Wrong(f"`turns` tiene que ser mayor que 0 y no pasar de {MAX_TURNS:g} vueltas, y vale {a.turns:g}.")
-    if a.d <= a.wire:
-        raise Wrong(f"el hilo de Ø{_mm(a.wire)} mm no cabe en una hélice de Ø{_mm(a.d)} mm.", "El diámetro de la hélice tiene que ser mayor que el del hilo.")
-    if a.pitch <= a.wire:
-        raise Wrong(f"las espiras se tocan: con hilo de Ø{_mm(a.wire)} mm el paso de {_mm(a.pitch)} mm no deja hueco.", "Pon un `pitch` mayor que el diámetro del hilo.")
+    if a.d <= 2 * a.wire:
+        raise Wrong(f"el hilo de Ø{_mm(a.wire)} mm no cabe en una hélice de Ø{_mm(a.d)} mm: se atravesaría en el centro.", f"El diámetro exterior tiene que pasar de {_mm(2 * a.wire)} mm, dos veces el hilo.")
+    around = math.pi * (a.d - a.wire)
+    apart = a.pitch * around / math.hypot(around, a.pitch)  # Entre espiras, medido de través al hilo: con mucha inclinación es bastante menos que el paso
+    if apart <= a.wire:
+        raise Wrong(f"las espiras se tocan: con hilo de Ø{_mm(a.wire)} mm el paso de {_mm(a.pitch)} mm deja {_mm(apart)} mm de un centro a otro.", "Sube `pitch` o adelgaza el hilo.")
     helix = Edge.make_helix(a.pitch, a.turns * a.pitch, (a.d - a.wire) / 2, normal=(0, 0, k))
     plane = Plane(origin=tuple(helix.position_at(0)), z_dir=tuple(helix.tangent_at(0)))
     section = Face(Wire(Edge.make_circle(a.wire / 2, plane)))

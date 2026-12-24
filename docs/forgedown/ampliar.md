@@ -119,8 +119,8 @@ Hoy un diseño de una versión más nueva se rechaza con un mensaje y su texto q
 - Añadir dependencias sin pasar por `docs/LICENSES.md`.
 
 ## Trampas conocidas
-- OpenCascade puede dar un sólido «válido» con el volumen mal. Por eso `combine` calcula dos veces: no la esquives. El volumen se mide con precisión, con `body.volume`: el rápido se va hasta un 3 % en una cara de spline recortada.
-- Un barrido tiene siempre volumen de sección × largo del eje. Si sale otra cosa, el eje se cruza o se toca: es la comprobación que hace `_follow`.
+- OpenCascade puede dar un sólido «válido» con el volumen mal. Por eso `combine` calcula dos veces: no la esquives. Mídelo con `body.volume`: el rápido se va hasta un 3 % en una cara de spline recortada, y el preciso cuesta un 40 % más, así que solo se usa ahí.
+- Un barrido tiene siempre volumen de sección × largo del eje. Si sale otra cosa, está mal. Pero **uno que se atraviesa a sí mismo también cumple esa cuenta**: los solapes se niegan antes, midiendo distancias, y se contrastan con cortes de la malla.
 - Un barrido por un quiebro sin radio sale mal y OpenCascade lo da por bueno: ni se intenta.
 - `Face.center()` de un cilindro cae en su pared, no en su eje.
 - El centro de una cara con agujeros puede caer fuera de ella: usa `body._inner_point`.
