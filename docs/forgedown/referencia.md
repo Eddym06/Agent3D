@@ -86,7 +86,7 @@ Corta por un plano y quita lo que queda hacia su dirección.
 | Campo | Qué es | |
 |---|---|---|
 | `plane` | xy, xz o yz. Xy, xz o yz | obligatorio; sin nombre |
-| `shift` | Mueve el plano: +z en xy, −y en xz, +x en yz. Longitud |  |
+| `shift` | Mueve el plano: +z en xy, −y en xz, +x en yz. Longitud | por defecto 0.0 |
 | `other` | Quita el otro lado. Palabra suelta, sin valor |  |
 
 Caras: `new`, la cara del corte.
@@ -104,7 +104,7 @@ Talla una rosca de verdad en un agujero o un eje. Lento: solo si se va a imprimi
 | `face` | La pared redonda. Una cara | obligatorio; sin nombre |
 | `screw` | Rosca de paso grueso. Rosca M2…M12 |  |
 | `pitch` | Paso, si no es una métrica. Longitud mayor que 0 |  |
-| `gap` | Holgura al imprimir, en el diámetro. Longitud |  |
+| `gap` | Holgura al imprimir, en el diámetro. Longitud | por defecto 0.0 |
 
 Caras: `new`, las caras del filete.
 
@@ -177,10 +177,10 @@ Suma una forma. La primera línea de una pieza es un add.
 | Campo | Qué es | |
 |---|---|---|
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
-| `turn` | Giro sobre su base. Ángulo |  |
-| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud |  |
+| `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
 | `center` | La mitad a cada lado de su base. Palabra suelta, sin valor |  |
 
 ```
@@ -193,10 +193,10 @@ Quita una forma. Sobre una cara entra; sin `h` atraviesa todo.
 | Campo | Qué es | |
 |---|---|---|
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
-| `turn` | Giro sobre su base. Ángulo |  |
-| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud |  |
+| `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
 | `center` | La mitad a cada lado de su base. Palabra suelta, sin valor |  |
 
 ```
@@ -210,10 +210,10 @@ Deja solo lo que cae dentro de la forma.
 | Campo | Qué es | |
 |---|---|---|
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
-| `turn` | Giro sobre su base. Ángulo |  |
-| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud |  |
+| `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
 | `center` | La mitad a cada lado de su base. Palabra suelta, sin valor |  |
 
 ```
@@ -228,7 +228,7 @@ Agujero. M4 = de paso, el tornillo entra holgado; M4 tap = para roscarle el torn
 |---|---|---|
 | `d` | M4 (paso holgado) o un diámetro. Rosca M2…M12 o diámetro | obligatorio; sin nombre |
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
 | `depth` | Hondura. Longitud mayor que 0 |  |
 | `all` | Atraviesa todas las paredes, no solo la primera. Palabra suelta, sin valor |  |
@@ -269,9 +269,9 @@ Copia pasos alrededor de un eje. `count` incluye el original.
 |---|---|---|
 | `steps` | Qué pasos se copian, unidos con +. Pasos anteriores, unidos con +, o all | obligatorio; sin nombre |
 | `count` | Cuántos en total. Número entero | obligatorio |
-| `about` | Dirección del eje. X, y, z, -x… o [x, y, z] |  |
-| `at` | Un punto del eje. [x, y, z] |  |
-| `angle` | Ángulo que ocupan todas. Ángulo |  |
+| `about` | Dirección del eje. X, y, z, -x… o [x, y, z] | por defecto (0, 0, 1) |
+| `at` | Un punto del eje. [x, y, z] | por defecto (0.0, 0.0, 0.0) |
+| `angle` | Ángulo que ocupan todas. Ángulo | por defecto 360.0 |
 
 Caras: `[1].top`, las caras de cada copia, con su número desde 1; `top`, la misma cara en todas las copias.
 
@@ -288,7 +288,7 @@ Copia pasos, o toda la pieza con `all`, al otro lado de un plano.
 |---|---|---|
 | `steps` | Qué pasos se copian, unidos con +. Pasos anteriores, unidos con +, o all | obligatorio; sin nombre |
 | `across` | xy, xz o yz. Xy, xz o yz | obligatorio |
-| `shift` | Mueve el plano en su dirección. Longitud |  |
+| `shift` | Mueve el plano en su dirección. Longitud | por defecto 0.0 |
 
 Caras: `[1].top`, las caras de cada copia, con su número desde 1; `top`, la misma cara en todas las copias.
 
@@ -334,7 +334,7 @@ Cono, o tronco de cono con d2 > 0.
 | Campo | Qué es | |
 |---|---|---|
 | `d` | Diámetro de la base. Longitud mayor que 0 | obligatorio |
-| `d2` | Diámetro del otro extremo. Longitud |  |
+| `d2` | Diámetro del otro extremo. Longitud | por defecto 0.0 |
 | `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
 
 Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side`, la pared inclinada.
@@ -407,7 +407,7 @@ Torneado: un contorno [radio, alto], o un dibujo plano, que gira sobre su eje.
 | Campo | Qué es | |
 |---|---|---|
 | `points` | Los puntos [radio, alto], o un dibujo plano. Lista de [x, y] o un dibujo plano | obligatorio; sin nombre |
-| `angle` | Cuánto gira. Ángulo |  |
+| `angle` | Cuánto gira. Ángulo | por defecto 360.0 |
 
 Caras: `sides`, todas.
 
@@ -437,7 +437,7 @@ Letras en relieve, o grabadas con cut.
 |---|---|---|
 | `say` | Lo que dice. Texto entre comillas | obligatorio; sin nombre |
 | `size` | Alto de las mayúsculas. Longitud mayor que 0 | obligatorio |
-| `font` | Tipo de letra. Texto entre comillas |  |
+| `font` | Tipo de letra. Texto entre comillas | por defecto Arial |
 | `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
 
 Caras: `sides`, los bordes de las letras; `end`, su cara de arriba.
@@ -445,6 +445,29 @@ Caras: `sides`, los bordes de las letras; `end`, su cara de arriba.
 ```
 placa = add box [50, 20, 3] mm at [0, 0, 0]
 rotulo = add text "AGENT" size 6 mm h 1 mm on placa.top
+```
+
+### `gear`
+Engranaje de evolvente para prototipos: el flanco se aparta de la evolvente menos de 0,002 mm y el diámetro de paso es `module` por `teeth`. Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado.
+
+| Campo | Qué es | |
+|---|---|---|
+| `module` | Módulo: el diámetro de paso es el módulo por los dientes. Longitud mayor que 0 | obligatorio |
+| `teeth` | Cuántos dientes. Número entero | obligatorio |
+| `h` | Ancho: lo que mide de largo el diente. En un corte, sin h atraviesa todo. Longitud mayor que 0 |  |
+| `pressure` | Ángulo de presión. Ángulo | por defecto 20.0 |
+| `gap` | Holgura: lo que se estrecha cada diente en el círculo de paso, la mitad por cada flanco. Longitud | por defecto 0.0 |
+| `shift` | Desplazamiento de perfil, en módulos: con pocos dientes evita el socavado. Número sin unidad | por defecto 0.0 |
+| `bore` | Diámetro del agujero del eje. Sin él, maciza. Longitud mayor que 0 |  |
+| `internal` | Corona interior: los dientes miran al centro y `outer` es su diámetro de fuera. Palabra suelta, sin valor |  |
+| `outer` | Diámetro de fuera de una corona interior. Longitud mayor que 0 |  |
+| `rack` | Cremallera: la línea de paso es el eje X y los dientes miran a +Y. Palabra suelta, sin valor |  |
+| `back` | Cremallera: alto del cuerpo bajo el fondo de los dientes. Sin él, dos módulos. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la cara de arriba (en un corte, el fondo); `sides`, los flancos, las puntas y el fondo entre dientes; `bore`, la pared del agujero del eje; `outer`, la pared de fuera de una corona interior.
+
+```
+rueda = add gear module 2 mm teeth 20 h 8 mm bore 6 mm at [0, 0, 0]
 ```
 
 ### `tube`
@@ -504,7 +527,7 @@ Rectángulo. Con `r` redondea sus esquinas.
 | `size` | [ancho, alto]. [x, y] | obligatorio; sin nombre |
 | `r` | Radio de las cuatro esquinas. Longitud mayor que 0 |  |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, delante, derecha, detrás e izquierda, de 0 a 3; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -519,7 +542,7 @@ Círculo.
 |---|---|---|
 | `d` | Diámetro. Longitud mayor que 0 | obligatorio; sin nombre |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, su único tramo.
 
@@ -535,7 +558,7 @@ Polígono regular, por su medida entre caras opuestas.
 | `sides` | Cuántos lados. Número entero | obligatorio |
 | `across` | Medida entre caras opuestas. Longitud mayor que 0 | obligatorio |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -551,7 +574,7 @@ Ranura de puntas redondas.
 | `length` | Largo total, con las puntas. Longitud mayor que 0 | obligatorio |
 | `width` | Ancho. Longitud mayor que 0 | obligatorio |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, delante, punta derecha, detrás y punta izquierda, de 0 a 3.
 
@@ -566,7 +589,7 @@ Trazado de rectas y arcos: un tercer valor en un punto redondea su esquina.
 |---|---|---|
 | `points` | Los puntos [x, y], recorriendo el borde. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -579,9 +602,10 @@ Contorno de un trazado SVG: el texto de su atributo `d`, o un SVG entero con sus
 
 | Campo | Qué es | |
 |---|---|---|
-| `data` | El texto del trazado o del SVG. Texto largo entre comillas | obligatorio; sin nombre |
+| `data` | El texto del trazado o del SVG. Una medida sin unidad es 1 mm; se ve como en pantalla, con su y hacia abajo. Texto largo entre comillas | obligatorio; sin nombre |
+| `center` | Pone el centro del dibujo en `at`, en vez de su propio origen. Palabra suelta, sin valor |  |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -595,8 +619,9 @@ Contorno de un DXF de texto, dado por su contenido: LINE, ARC, CIRCLE, LWPOLYLIN
 | Campo | Qué es | |
 |---|---|---|
 | `data` | El texto del archivo DXF. Texto largo entre comillas | obligatorio; sin nombre |
+| `center` | Pone el centro del dibujo en `at`, en vez de su propio origen. Palabra suelta, sin valor |  |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -612,7 +637,7 @@ Une dos dibujos planos en uno.
 | `first` | Un dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
 | `second` | El otro dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -630,7 +655,7 @@ Resta un dibujo plano a otro.
 | `first` | Un dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
 | `second` | El otro dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -648,7 +673,7 @@ Deja solo lo que dos dibujos planos tienen en común.
 | `first` | Un dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
 | `second` | El otro dibujo. Un dibujo plano anterior | obligatorio; sin nombre |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -667,7 +692,7 @@ Redondea las esquinas de un dibujo plano. Con `concave`, las de dentro.
 | `size` | Radio de las esquinas. Longitud mayor que 0 | obligatorio; sin nombre |
 | `concave` | Redondea los rincones de dentro en vez de los de fuera. Palabra suelta, sin valor |  |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada arco nuevo.
 
@@ -684,7 +709,7 @@ Aparta el borde de un dibujo plano: + hacia fuera, − hacia dentro. Las esquina
 | `of` | El dibujo plano. Un dibujo plano anterior | obligatorio; sin nombre |
 | `by` | Cuánto se aparta el borde: + hacia fuera, − hacia dentro. Longitud | obligatorio; sin nombre |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
-| `turn` | Giro sobre su origen. Ángulo |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
 Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
 
@@ -826,4 +851,18 @@ Puntos en un círculo centrado: RADIO, cuántos y ángulo del primero.
 
 ```
 ring(d/2 - 8 mm, 6, 30 deg)
+```
+
+### `ring_pinion`
+Con cuántos dientes como mínimo gira un piñón sin desplazamiento dentro de una corona interior.
+
+```
+ring_pinion(60)
+```
+
+### `axis_distance`
+Distancia entre los ejes de dos ruedas exteriores que engranan, con sus desplazamientos de perfil si los llevan.
+
+```
+axis_distance(2 mm, 20, 40)
 ```

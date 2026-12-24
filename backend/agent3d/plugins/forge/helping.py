@@ -42,6 +42,8 @@ ARISTAS. a.top & b.front = donde se tocan; varias parejas: a & b + c & d; a.top 
 ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Con «round … all convex», taladra después, o redondeará también las bocas de los agujeros.
 COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end."""
 
+ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidades", "units"}  # Se explican juntas
+
 DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
   rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (un tercer valor redondea la esquina) · svg "M …" · dxf texto
 Combinar: join a b · minus a b · common a b · fillet dibujo r [concave] · offset dibujo by 2 mm
@@ -76,6 +78,8 @@ def describe(e: Entry) -> str:
 
 def topic(name: str) -> str:
     table = {**OPS, **SHAPES, **DRAWS, **FUNCS}
+    if name in ORDERS:
+        return RULES.split("SITIO.")[0].split("\n\n", 1)[1].rstrip()
     if name in {f.name for f in PLACE}:
         return "Dónde se pone una forma:\n" + "\n".join(f"- {f.name} ({KINDS[f.kind]}): {f.doc}" for f in PLACE)
     if name == "all":
@@ -96,7 +100,8 @@ def reference() -> str:
                 out += ["| Campo | Qué es | |", "|---|---|---|"]
                 for f in e.fields:
                     kind = KINDS[f.kind] if f.kind != "word" else " o ".join(f"`{w}`" for w in f.words)
-                    flags = "; ".join([*(["obligatorio"] if f.required else []), *(["sin nombre"] if f.bare else [])])
+                    flags = "; ".join([*(["obligatorio"] if f.required else []), *(["sin nombre"] if f.bare else []),
+                                       *([f"por defecto {f.default}"] if f.kind != "flag" and f.default not in (None, "") else [])])
                     out.append(f"| `{f.name}` | {f.doc}. {kind[0].upper() + kind[1:]} | {flags} |")
                 out.append("")
             if e.faces:

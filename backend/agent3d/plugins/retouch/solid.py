@@ -161,6 +161,8 @@ def _walls(shape: Shape, g: Geometry, outer: bool = False) -> list[_Wall]:
         if meta.kind not in ("cylinder", "cone") or meta.normal is None:
             continue
         surface = face.geom_adaptor()
+        while hasattr(surface, "BasisSurface"):  # Un cilindro recortado envuelve al de verdad
+            surface = surface.BasisSurface()
         surface = surface.Cylinder() if meta.kind == "cylinder" else surface.Cone()
         p, d = surface.Location(), surface.Axis().Direction()
         origin, axis = np.array((p.X(), p.Y(), p.Z())), np.array((d.X(), d.Y(), d.Z()))

@@ -11,6 +11,7 @@ from ..body import _inner_point
 from ..drawing import (
     Drawing,
     capsule_drawing,
+    centered,
     circle_drawing,
     combine_drawings,
     dxf_drawing,
@@ -122,20 +123,21 @@ def trace(e: Any, step: str, a: Any) -> tuple[Drawing, str]:
     return drawing, f"Trazado de {len(a.points)} puntos"
 
 
-@draw("svg", "Contorno de un trazado SVG: el texto de su atributo `d`, o un SVG entero con sus figuras", [Field("data", "content", "El texto del trazado o del SVG", True, bare=True), *PLACE2],
+@draw("svg", "Contorno de un trazado SVG: el texto de su atributo `d`, o un SVG entero con sus figuras", [Field("data", "content", "El texto del trazado o del SVG. Una medida sin unidad es 1 mm; se ve como en pantalla, con su y hacia abajo", True, bare=True), Field("center", "flag", "Pone el centro del dibujo en `at`, en vez de su propio origen"), *PLACE2],
       'marca = svg "M 0 0 L 30 0 A 8 8 0 0 1 30 16 L 0 16 Z" at [0, 0]', FLAT)
 def svg(e: Any, step: str, a: Any) -> tuple[Drawing, str]:
     prefix = prefix_of(step)
-    drawing = svg_drawing(a.data, prefix)
+    drawing = centered(svg_drawing(a.data, prefix)) if a.center else svg_drawing(a.data, prefix)
     drawing = place_drawing(drawing, _spots(a), a.turn, prefix, step)
     return drawing, f"Trazado SVG de {len(drawing.edges)} tramos"
 
 
-@draw("dxf", "Contorno de un DXF de texto, dado por su contenido: LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, ELLIPSE y SPLINE", [Field("data", "content", "El texto del archivo DXF", True, bare=True), *PLACE2],
+@draw("dxf", "Contorno de un DXF de texto, dado por su contenido: LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, ELLIPSE y SPLINE", [Field("data", "content", "El texto del archivo DXF", True, bare=True), Field("center", "flag", "Pone el centro del dibujo en `at`, en vez de su propio origen"), *PLACE2],
       "contorno = dxf contenido", FLAT)
 def dxf(e: Any, step: str, a: Any) -> tuple[Drawing, str]:
     prefix = prefix_of(step)
     drawing = dxf_drawing(a.data, prefix, e.notes.append)
+    drawing = centered(drawing) if a.center else drawing
     drawing = place_drawing(drawing, _spots(a), a.turn, prefix, step)
     return drawing, f"Contorno DXF de {len(drawing.edges)} tramos"
 

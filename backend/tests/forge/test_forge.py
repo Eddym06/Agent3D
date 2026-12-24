@@ -408,3 +408,36 @@ def test_glimpse_shows_without_changing_anything(rt, run):
     assert rt.project.revision == revision and len(rt.project.geometry.ids()) == stored and "ancho = 40 mm" in run("forge.read", part=pid)["source"]
     assert rt.bus.execute("forge.glimpse", {"part": pid, "params": {"ancho": 90}}).error["code"] == "forge_failed"
     assert "forge_glimpse" not in str([s["name"] for s in __import__("agent3d.plugins.agent.tools", fromlist=["definitions"]).definitions("mcp")])
+
+
+def test_what_a_new_ai_stumbled_on():
+    """Lo que falló cuando otra IA diseñó cuatro piezas sin conocer el lenguaje (24-12-2026)."""
+    # Una U: las dos bocas están en el mismo plano y cada una tiene su nombre
+    handle = "asa = add tube [[-64, 0, 0], [-64, 0, 29], [64, 0, 29], [64, 0, 0]] mm d 12 mm bend 12 mm at [0, 0, 0]\n"
+    out = make(handle + "izq = hole M4 insert depth 8 mm on asa.start\nder = hole M4 insert depth 8 mm on asa.end")
+    assert [round(out.body.find("asa", n)[0].center[0]) for n in ("start", "end")] == [-64, 64]
+    # Sin cara, [x, y] es sobre la mesa
+    assert volume(BLOCK + "h = cut cylinder d 6 mm h 10 mm at [5, 0] mm") == pytest.approx(12000 - PI * 9 * 10)
+    # Un número suelto con unidad tras una medida: dice qué sobra
+    e = fails("param g = 12 mm\nc = add cylinder d g mm h 5 mm at [0, 0, 0]")
+    assert "sobra «mm»" in e.message and "número" in e.hint
+    # Asomar por fuera no es un error; casi no tocar, sí
+    edge = make(BLOCK + "n = cut cylinder d 6 mm h 10 mm at [20, 0, 0] mm")
+    assert not [n for n in edge.notes if "cae dentro" in n]
+    for word in ("param", "must", "let"):
+        assert "param nombre" in helping.topic(word) and "must mass" in helping.topic(word)
+
+
+def test_a_side_hole_can_be_threaded_and_listed():
+    """Un taladro lateral hecho con cut deja un cilindro recortado: listar agujeros y roscarlo fallaba por dentro."""
+    knob = ("cubo = add cylinder d 14 mm h 12 mm at [0, 0, 0]\neje = cut cylinder d 6 mm h 14 mm at [0, 0, -1] mm\n"
+            "lado = cut cylinder d 2.5 mm h 8 mm at [8, 0, 6] mm dir [-1, 0, 0]\n")
+    from agent3d.core.geometry import GeometryStore
+    from agent3d.plugins.retouch import solid as kernel
+
+    shape = make(knob).body.shape
+    store = GeometryStore()
+    assert len(kernel.holes(shape, store.add(shape))) == 2
+    assert "tallar esa rosca" in fails(knob + "rosca = thread lado.side screw M3").message, "llega al otro agujero: se niega con un mensaje, no con un fallo interno"
+    plain = "b = add box [20, 20, 12] mm at [0, 0, 0]\nlado = cut cylinder d 2.5 mm h 8 mm at [11, 0, 6] mm dir [-1, 0, 0]\n"
+    assert volume(plain + "rosca = thread lado.side screw M3") < volume(plain)

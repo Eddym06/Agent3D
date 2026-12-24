@@ -14,7 +14,7 @@ from . import syntax as s
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
 from .registry import Field
-from .units import ANGLE, LENGTH, NONE, Q, kind
+from .units import ANGLE, LENGTH, NONE, UNITS, Q, kind
 
 SCREWS = ("M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10", "M12")
 WAYS = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1), "-x": (-1, 0, 0), "-y": (0, -1, 0), "-z": (0, 0, -1)}
@@ -290,6 +290,8 @@ def bind(word: str, terms: list[Any], fields: tuple[Field, ...], scope: Scope, e
         if f is None:
             f = next((b for b in bare if b.name not in given), None)
             if f is None or (isinstance(t, s.Name) and t.id not in scope.values and t.id not in scope.steps and f.kind not in ("steps", "edges", *DRAW_KINDS_NAMED)):
+                if isinstance(t, s.Name) and t.id in UNITS:
+                    raise Wrong(f"sobra «{t.id}»: una medida con nombre o una fórmula ya lleva su unidad.", "La unidad solo va pegada a un número o a una lista: 5 mm, [0, 10] mm.")
                 extra = close(t.id, table) if isinstance(t, s.Name) else ""
                 raise Wrong(f"«{word}» no sabe qué hacer con «{s.show(t)}».{extra}", f"Campos: {', '.join(table)}. Ejemplo: {example}")
             node = t

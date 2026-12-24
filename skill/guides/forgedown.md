@@ -35,7 +35,7 @@ ForgeDown es el lenguaje de Agent3D: la pieza es su texto y se rehace al cambiar
 - **`thread`** talla la rosca y es lento. Solo si se imprime.
 
 ## Límites
-Hace piezas mecánicas: placas, soportes, cajas, ruedas y ejes. También dibuja contornos planos (rect, círculo, polígono, ranura, trazado, SVG o DXF), los combina en 2D y los levanta, los tornea o los barre. Todavía no hay transiciones entre contornos, chapa ni superficies de estilo. Para eso, un CAD y su STEP. No diseñes armas, sus piezas ni réplicas.
+Hace piezas mecánicas: placas, soportes, cajas, ruedas y ejes. También dibuja contornos planos (rect, círculo, polígono, ranura, trazado, SVG o DXF), los combina en 2D y los levanta, los tornea o los barre. Y engranajes rectos de perfil de evolvente (rueda con `gear`, corona interior con `internal` y cremallera con `rack`) con `axis_distance` para la distancia entre dos ruedas: son para prototipos y no comprueban ninguna norma ni la resistencia. Todavía no hay transiciones entre contornos, chapa ni superficies de estilo. Para eso, un CAD y su STEP. No diseñes armas, sus piezas ni réplicas.
 
 ## Comprobar
 `steps` suma lo esperado, `size` es el pedido, todo `checks` se cumple, `forge(do="try")` no falla y la imagen enseña lo que se pidió. Crear la pieza no demuestra que aguante ni que encaje: eso lo dicen [esfuerzos](esfuerzos.md), [ajustes](ajustes.md) y los choques.

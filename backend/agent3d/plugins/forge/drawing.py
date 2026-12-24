@@ -403,6 +403,12 @@ def _moved(drawing: Drawing, spot: Any) -> Drawing:
     return Drawing(faces, edges)
 
 
+def centered(drawing: Drawing) -> Drawing:
+    """El dibujo con el centro de su caja en el origen."""
+    box = drawing.shape.bounding_box()
+    return _moved(drawing, Location((-(box.min.X + box.max.X) / 2, -(box.min.Y + box.max.Y) / 2, 0)))
+
+
 def place_drawing(drawing: Drawing, spots: tuple[tuple[float, float], ...], turn: float, prefix: str, step: str) -> Drawing:
     """Copia el dibujo en cada punto, girado `turn` sobre su origen. Con varias copias, cada una lleva su número."""
     if len(spots) == 1 and abs(spots[0][0]) < 1e-12 and abs(spots[0][1]) < 1e-12 and abs(turn) < 1e-12:
@@ -447,11 +453,7 @@ def _corner_kinds(face: Any, loop: list[Any]) -> list[tuple[np.ndarray, bool]]:
     return out
 
 
-def _shortest(drawing: Drawing) -> float:
-    return min((float(e.length) for e, _ in drawing.edges), default=0.0)
-
-
-def fillet_drawing(drawing: Drawing, radius: float, concave: bool, prefix: str, step: str) -> Drawing:
+def _fillet(drawing: Drawing, radius: float, concave: bool, prefix: str, step: str) -> Drawing:
     """Redondea las esquinas de fuera (o las de dentro con `concave`) con arcos de radio `radius`."""
     faces: list[Any] = []
     made = 0
@@ -476,7 +478,7 @@ def fillet_drawing(drawing: Drawing, radius: float, concave: bool, prefix: str, 
             except Exception:
                 pieces = []
             if len(pieces) != 1 or not _valid(pieces[0]):
-                raise Wrong(f"el radio {radius:g} mm no cabe en las esquinas de «{step}».", f"Prueba con un radio menor que {_shortest(drawing) / 2:g} mm.")
+                raise Wrong(f"el radio {radius:g} mm no cabe en las esquinas de «{step}».")
             made += len(picked)
             done.append((_loop_edges(list(pieces[0].outer_wire().edges())), is_outer))
         outer = next(loop for loop, is_outer in done if is_outer)
@@ -486,7 +488,7 @@ def fillet_drawing(drawing: Drawing, radius: float, concave: bool, prefix: str, 
         except Exception:
             new_face = None
         if new_face is None or not _valid(new_face):
-            raise Wrong(f"el radio {radius:g} mm no cabe en las esquinas de «{step}».", f"Prueba con un radio menor que {_shortest(drawing) / 2:g} mm.")
+            raise Wrong(f"el radio {radius:g} mm no cabe en las esquinas de «{step}».")
         faces.append(new_face)
     if made == 0:
         raise Wrong(f"«{step}» no tiene esquinas {'de dentro' if concave else 'de fuera'} que redondear.", "Cambia `concave` o parte de otro dibujo.")
@@ -494,9 +496,28 @@ def fillet_drawing(drawing: Drawing, radius: float, concave: bool, prefix: str, 
     now = _normalize(shape)
     area = sum(float(f.area) for f in now)
     if not now or not all(_valid(f) for f in now) or (area > drawing.area) != concave:
-        raise Wrong(f"el radio {radius:g} mm no cabe en las esquinas de «{step}».", f"Prueba con un radio menor que {_shortest(drawing) / 2:g} mm.")
+        raise Wrong(f"el radio {radius:g} mm no cabe en las esquinas de «{step}».")
     edges = _boundary(now)
     return Drawing(now, _fresh(_carry(drawing.edges, edges), prefix))
+
+
+def fillet_drawing(drawing: Drawing, radius: float, concave: bool, prefix: str, step: str) -> Drawing:
+    """Redondea las esquinas. Si no cabe, busca el mayor radio que sí y lo dice."""
+    try:
+        return _fillet(drawing, radius, concave, prefix, step)
+    except Wrong as exc:
+        if "no cabe" not in str(exc):
+            raise
+        low, high = 0.0, radius
+        for _ in range(11):
+            middle = (low + high) / 2
+            try:
+                _fillet(drawing, middle, concave, prefix, step)
+                low = middle
+            except Wrong:
+                high = middle
+        good = math.floor(low * 100) / 100
+        raise Wrong(f"el radio {radius:g} mm no cabe en las esquinas de «{step}».", f"El mayor que cabe es de unos {good:g} mm." if good > 0 else "Ahí no cabe ningún redondeo: cambia el dibujo.") from None
 
 
 def _line_pair(a: Any, b: Any) -> tuple[np.ndarray, np.ndarray, float, float] | None:
@@ -838,6 +859,6 @@ def extrude_of(drawing: Drawing, high: float, direction: int) -> Any:
 
 
 __all__ = [
-    "Drawing", "capsule_drawing", "circle_drawing", "combine_drawings", "dxf_drawing", "extrude_of", "fillet_drawing",
+    "Drawing", "capsule_drawing", "centered", "circle_drawing", "combine_drawings", "dxf_drawing", "extrude_of", "fillet_drawing",
     "offset_drawing", "place_drawing", "polygon_drawing", "rect_drawing", "svg_drawing", "trace_drawing",
 ]
