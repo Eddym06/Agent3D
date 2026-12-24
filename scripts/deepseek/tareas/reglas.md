@@ -13,6 +13,8 @@ Reglas:
 - No copies código, sintaxis ni textos de otros lenguajes de CAD.
 - No diseñes armas, sus piezas, accesorios ni réplicas, tampoco como ejemplo o prueba.
 - Un resultado aproximado se dice que lo es.
+- Un resultado incompleto, también: si algo de la pieza no aparece en lo que devuelves, dilo en el propio resultado o niégate. Un límite escrito solo en la documentación no basta.
+- No recortes la ayuda de los demás para que quepa la tuya. Si no cabe, da a lo nuevo su propio tema en `forge.learn` y nómbralo en una línea.
 - Busca tú cómo romperlo: valores extremos, formas que se atraviesan, contornos apartados de su origen. Que el volumen cuadre no demuestra que un sólido no se atraviese a sí mismo; compruébalo midiendo distancias o cortando la malla.
 - Comprueba tamaño, unidades y orientación con un caso asimétrico, no solo el volumen: una pieza en espejo o a otra escala también cierra bien.
 - Una comprobación de seguridad no puede negar un diseño correcto. Prueba también casos raros que sí deben salir.
