@@ -286,3 +286,9 @@ def test_metal_parts_are_flagged_before_printing(prensa):
     out = call_tool(prensa, "print_prepare", {"do": "parts"})["result"]
     flagged = {p["id"] for p in out["not_printable_material"]}
     assert "p_rod" in flagged and 'guide(do="assign")' in out["advice"]
+
+
+def test_the_rules_of_a_check_are_in_its_description(prensa):
+    tool = next(t for t in definitions("mcp") if t["name"] == "checks")
+    text = tool["inputSchema"]["properties"]["rule"]["description"]
+    assert all(f'kind: "{k}"' in text for k in ("clearance", "no_clash", "wall", "mass", "size", "strength")) and "min_mm*" in text

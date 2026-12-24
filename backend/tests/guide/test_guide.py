@@ -135,10 +135,13 @@ def test_text_has_everything_for_an_ai(rt, run, work, prensa):
     run("guide.accept")
     run("guide.set_intro", text="Lima los bordes.")
     rt.edit("nota", lambda d: d.annotations.update(n_1=Annotation(id="n_1", text="Falta la arandela", created="x")))
+    rt.edit("pedido", lambda d: d.annotations.update(n_2=Annotation(id="n_2", text="Agranda el agujero", created="x", request=True),
+                                                     n_3=Annotation(id="n_3", text="Revisado por la IA", created="x", author="agent")))
     work("verify.run")
     text = run("guide.read")["text"]
     for x in ("guía de construcción", "Lima los bordes.", "## Qué comprar", "## Falta por resolver", "## Herramientas", "## Armado", "### [ ] 1.", "## Verificación geométrica", "Falta la arandela"):
         assert x in text, x
+    assert "Agranda el agujero" not in text and "Revisado por la IA" not in text, "el trabajo en curso no va en la guía"
     doc = rt.project.document
     assert sum(r["quantity"] for g in run("guide.get")["groups"].values() for r in g) == len(doc.parts)
     assert "€" not in text and "$" not in text

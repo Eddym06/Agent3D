@@ -91,6 +91,9 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `mesh_failed` | Otra `quality`. Si sigue, hay caras diminutas o abiertas en el CAD |
 | `no_normal` | Da una dirección o usa `pressure` |
 | `solver_failed` | Lee `details`. Vuelve al borrador con un planteamiento más simple |
+| `out_of_memory` | Al equipo le faltó memoria. Repite con `quality: "draft"`, o pide a la persona que cierre programas |
+| `which_hole` | La pieza tiene varios agujeros o tramos: `details.holes` los lista. Repite con la `face` del que toque |
+| `no_holes` | Esa pieza no tiene agujeros. Si te pidieron cambiar uno, pregunta cuál en vez de adivinar |
 
 ## Medir, notas y paneles
 

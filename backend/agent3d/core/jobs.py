@@ -122,6 +122,11 @@ class JobManager:
                 info.status = "cancelled"
             except A3DError as exc:
                 info.status, info.error = "failed", exc.to_dict()
+            except MemoryError:
+                log.exception("Sin memoria en %s", command)
+                info.status = "failed"
+                info.error = {"code": "out_of_memory", "message": "Al equipo le faltó memoria para este cálculo.",
+                              "hint": "Prueba con menos detalle, o cierra otros programas y repite.", "details": None}
             except Exception as exc:
                 log.exception("Falló %s", command)
                 info.status = "failed"

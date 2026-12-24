@@ -140,13 +140,29 @@ def _sentence(text: str) -> str:
     return re.split(r"(?<=\.) (?=[A-ZÁÉÍÓÚ¿`])", first)[0]
 
 
+def _variants(field: dict[str, Any]) -> list[str]:
+    """Las clases de un campo que cambia según `kind`, en una línea cada una: {kind: "mass", max_kg*, parts}."""
+    out = []
+    for o in [x for y in [field, *field.get("anyOf", [])] for x in [*y.get("oneOf", []), *(y.get("anyOf", []) if y is not field else [])]]:
+        props = o.get("properties", {})
+        if "const" not in props.get("kind", {}):
+            continue
+        required = o.get("required", [])
+        rest = "".join(f", {n}{'*' if n in required else ''}" for n in props if n != "kind")
+        about = (o.get("description") or "").split("\n")[0].split(". ")[0].rstrip(".")
+        out.append(f'{{kind: "{props["kind"]["const"]}"{rest}}}' + (f" = {about}" if about else ""))
+    return out
+
+
 def _brief(field: dict[str, Any]) -> dict[str, Any]:
     """Los objetos muy anidados ocupan más que el resto de la herramienta junta: se anuncian y se explican al pedirlos."""
     if len(json.dumps(field, ensure_ascii=False)) <= MAX_FIELD:
         return field
     options = [o for o in field.get("anyOf", [field]) if o.get("type") != "null"]
     kind = options[0].get("type", "object")
-    short = {"type": kind, "description": f"{field.get('description', '')} Su forma exacta: do=\"help\".".strip()}
+    shapes = _variants(field)
+    tail = f"Una de: {' | '.join(shapes)}" if shapes else 'Su forma exacta: do="help".'
+    short = {"type": kind, "description": f"{field.get('description', '')} {tail}".strip()}
     if kind == "array":
         short["items"] = {"type": "object"}
     return short
@@ -179,6 +195,8 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
             shapes.setdefault(json.dumps(shape, sort_keys=True), shape)
             if field.get("description"):
                 texts.setdefault(field["description"], []).append(action)
+        # Si una explicación ya está dentro de otra (la regla de add y la de update), no se repite.
+        texts = {t: w for t, w in texts.items() if not any(t != o and o.endswith(t) for o in texts)}
         options = list(shapes.values())
         merged = dict(options[0]) if len(options) == 1 else {"anyOf": options}
         if texts:

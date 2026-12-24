@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from PIL import Image
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 router = APIRouter()
 INK = {"human": "#2f78d4", "agent": "#d4581f"}
 MAX_UPLOAD = 40_000_000
+NOTE = Field(validation_alias=AliasChoices("note", "id"), description="El `id` de la nota o del pedido")
 POINT = "Fracción del ancho y del alto de la imagen: [0,0] arriba a la izquierda, [1,1] abajo a la derecha"
 
 
@@ -178,7 +179,7 @@ def add(ctx: Context, p: AddParams) -> dict[str, Any]:
 
 
 class DrawParams(Params):
-    note: str
+    note: str = NOTE
     strokes: list[Stroke] = Field([], max_length=200, description="Trazos a mano")
     marks: list[Mark] = Field([], max_length=40)
 
@@ -206,7 +207,7 @@ def draw_on(ctx: Context, p: DrawParams) -> dict[str, Any]:
 
 
 class EditParams(Params):
-    note: str
+    note: str = NOTE
     text: str | None = Field(None, min_length=1, max_length=2000)
     resolved: bool | None = None
     reply: str | None = Field(None, max_length=2000, description="Contestación a un pedido: qué se hizo o por qué no. La persona la ve")
@@ -226,7 +227,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
 
 
 class DeleteParams(Params):
-    note: str
+    note: str = NOTE
 
 
 @command("annotations.delete", "Borrar nota", kind="edit")
@@ -295,7 +296,7 @@ def suggest(ctx: Context, p: SuggestParams) -> dict[str, Any]:
 
 
 class ReadParams(Params):
-    note: str
+    note: str = NOTE
 
 
 @command("annotations.read", "Leer nota", blocking=True, targets=lambda p: [], examples=[{"note": "n_1a2b3c4d"}])

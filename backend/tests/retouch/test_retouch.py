@@ -358,3 +358,18 @@ def test_solids_stay_valid(rt, add):
     i = next(k for k, f in enumerate(g.faces) if f.radius == pytest.approx(3))
     out, old = solid.resize_hole(body, g, i, 5)
     assert old == pytest.approx(6) and out.is_valid
+
+
+def test_the_only_hole_needs_no_face(rt, add, run, vol, code):
+    add(Box(30, 30, 10) - Cylinder(3, 10))
+    before = vol()
+    run("shape.edit_hole", part="p", diameter=8)
+    assert before - vol() == pytest.approx(math.pi / 4 * (8**2 - 6**2) * 10, rel=1e-6)
+    add(plate(), "q")
+    res = rt.bus.execute("shape.edit_hole", {"part": "q", "diameter": 9})
+    assert res.error["code"] == "which_hole" and {h["diameter"] for h in res.error["details"]["holes"]} == {6, 8, 12}
+    add(Box(10, 10, 10), "r")
+    assert code("shape.edit_hole", part="r", diameter=2) == "no_holes"
+    add(Box(30, 30, 20) - Cylinder(3, 20) - Pos(0, 0, 7.5) * Cylinder(6, 5), "s")
+    assert code("shape.edit_hole", part="s", diameter=7) == "which_hole", "dos tramos: no se adivina cuál"
+    run("shape.edit_hole", part="s", fill=True)

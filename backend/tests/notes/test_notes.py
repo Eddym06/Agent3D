@@ -216,3 +216,12 @@ def test_suggestions_and_a_request_without_a_place(prensa, run):
     call_tool(prensa, "annotations_suggest", {"suggestions": []})
     assert prensa.project.document.ext["notes"]["suggestions"] == []
     assert not call_tool(prensa, "annotations_add", {"text": "sin sitio", "request": True})["ok"]  # La IA sí necesita un sitio.
+
+
+def test_the_id_of_a_request_opens_it(prensa, run):
+    """annotations.requests entrega `id`: con ese nombre también se lee y se cierra."""
+    run("annotations.add", text="Agrándalo", request=True, anchor={"part": "p_moving"})
+    (req,) = run("annotations.requests", actor="agent")["requests"]
+    assert call_tool(prensa, "annotations", {"do": "read", "id": req["id"]})["result"]["id"] == req["id"]
+    assert call_tool(prensa, "annotations", {"do": "edit", "id": req["id"], "resolved": True, "reply": "Hecho"})["ok"]
+    assert call_tool(prensa, "annotations", {"do": "read"})["error"]["code"] == "params_invalid"

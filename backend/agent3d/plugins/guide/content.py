@@ -159,7 +159,8 @@ def build(ctx: Context) -> dict[str, Any]:
         "groups": groups, "cables": _cables(ctx, marks), "tools": [{"name": k, "steps": v} for k, v in tools.items()], "steps": steps,
         "parts_without_step": [{"id": p, "name": doc.parts[p].name} for p in doc.parts if p in ids and p not in placed],
         "fits": _fits(doc), "findings": _findings(ctx), "notes": [{"id": a.id, "text": a.text, "part": doc.parts[a.anchor.part].name if a.anchor.part in doc.parts else None}
-                                                                 for a in doc.annotations.values() if not a.resolved and a.text.strip()],
+                                                                 # Los pedidos a la IA y lo que ella anota son trabajo en curso, no algo para quien arma.
+                                                                 for a in doc.annotations.values() if not a.resolved and not a.request and a.author == "human" and a.text.strip()],
         "edition": edition(ctx),
     }
     out["missing"] = _missing(out)

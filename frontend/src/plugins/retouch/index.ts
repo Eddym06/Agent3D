@@ -7,7 +7,7 @@ import { messages } from "./messages";
 import { RetouchPanel } from "./Panel";
 import "./retouch.css";
 import { RetouchStage } from "./Stage";
-import { drop, listen, useRetouch, watch } from "./state";
+import { drop, hasList, listen, useRetouch, watch } from "./state";
 
 const modes = ["assemble"];
 const here = (s: Store) => s.session?.mode === "assemble" && Object.keys(s.document?.parts ?? {}).length > 0;
@@ -17,7 +17,7 @@ export default definePlugin({
   messages,
   onScene: (scene) => { const a = watch(), b = listen(scene); return () => { a(); b(); }; },
   panels: () => [
-    { id: "retouch.panel", slot: "right", simple: () => false, title: t("retouch.title"), order: 13, component: RetouchPanel, modes, when: here },
+    { id: "retouch.panel", slot: "right", simple: hasList, simpleOrder: 9.5, title: t("retouch.title"), order: 13, component: RetouchPanel, modes, when: here },
     { id: "retouch.stage", slot: "overlay", title: t("retouch.title"), order: 31, component: RetouchStage, modes, when: here },
   ],
   actions: () => [

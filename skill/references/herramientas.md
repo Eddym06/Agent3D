@@ -527,7 +527,7 @@ Deja una nota en una pieza, una cara o un punto (un pedido de la persona puede i
 
 Borra una nota. Se puede deshacer.
 
-- `note`* (texto)
+- `note`* (texto): El `id` de la nota o del pedido
 
 
 ### annotations(do="draw")
@@ -535,7 +535,7 @@ Borra una nota. Se puede deshacer.
 
 Añade trazos al dibujo de una nota, sobre su misma imagen, por ejemplo para contestar. Léela antes con annotations(do="read"): los puntos son fracciones de esa imagen.
 
-- `note`* (texto)
+- `note`* (texto): El `id` de la nota o del pedido
 - `strokes` (lista de objeto): Trazos a mano
   - `points`* (lista de 2 × número): Fracción del ancho y alto de la vista, [0,0] arriba a la izquierda
   - `color` (texto)
@@ -552,7 +552,7 @@ Añade trazos al dibujo de una nota, sobre su misma imagen, por ejemplo para con
 
 Cambia el texto de una nota o la marca como resuelta. Para cerrar un pedido de la persona: `resolved` = true y `reply` con lo que hiciste.
 
-- `note`* (texto)
+- `note`* (texto): El `id` de la nota o del pedido
 - `text` (texto)
 - `resolved` (sí/no)
 - `reply` (texto): Contestación a un pedido: qué se hizo o por qué no. La persona la ve
@@ -571,7 +571,7 @@ Notas del proyecto. `since` dice qué piezas se han movido, cambiado o borrado d
 
 Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal como la vio quien la escribió. `since` avisa de lo que se ha movido desde entonces: compárala con agent_look usando `view.camera`. `image_source` = now si no se guardó imagen y se ha dibujado con las piezas donde están ahora. Si no se puede dibujar, llega todo lo demás y `image_error` dice por qué.
 
-- `note`* (texto)
+- `note`* (texto): El `id` de la nota o del pedido
 
 `annotations({"do": "read", "note": "n_1a2b3c4d"})`  
 
@@ -590,7 +590,7 @@ Lo que la persona ha pedido cambiar desde la interfaz (botón «Cambiar») y sig
 
 Lleva al usuario a la vista en la que se escribió una nota, con su corte, su separación y su dibujo. No mueve piezas.
 
-- `note`* (texto)
+- `note`* (texto): El `id` de la nota o del pedido
 
 `annotations({"do": "show", "note": "n_1a2b3c4d"})`  
 
@@ -2969,14 +2969,14 @@ Agranda, achica, mueve o tapa un agujero redondo de una pieza STEP. Di solo una 
 - `part`* (texto)
 - `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
-- `face`* (texto): Pared del agujero, de shape_info(do="holes")
+- `face` (texto): Pared del agujero, de shape_info(do="holes"). Puede faltar si la pieza solo tiene uno
 - `diameter` (número; de 0 a 2000): Diámetro nuevo de ese tramo, mm
 - `move` (3 × número): Desplazamiento del agujero entero, mm, en el mundo
 - `fill` (sí/no; por defecto `false`): Taparlo
 
 `shape_edit({"do": "edit_hole", "part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "diameter": 5.2})`  
+`shape_edit({"do": "edit_hole", "part": "p_1a2b3c4d", "diameter": 5.2})`  
 `shape_edit({"do": "edit_hole", "part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "move": [2, 0, 0]})`  
-`shape_edit({"do": "edit_hole", "part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "fill": true})`  
 
 ### shape_export
 *Exportar STEP* · acción sobre archivos o el historial

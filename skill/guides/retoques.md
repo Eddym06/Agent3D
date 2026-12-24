@@ -9,7 +9,7 @@
 
    | Quiero | Herramienta |
    |---|---|
-   | Agrandar, achicar, mover o tapar un agujero | `shape_edit(do="edit_hole")` |
+   | Agrandar, achicar, mover o tapar un agujero | `shape_edit(do="edit_hole")`. Sin `face` si la pieza solo tiene uno; si hay varios, el error los lista |
    | Un agujero nuevo, también con la cabeza del tornillo alojada | `shape_edit(do="add_hole")` |
    | Redondear o achaflanar | `shape_edit(do="round_edges")` |
    | Más o menos grosor, largo o alto | `shape_edit(do="move_face")` |

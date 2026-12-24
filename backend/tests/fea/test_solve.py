@@ -91,3 +91,26 @@ def test_cancel_stops_the_program(rt, run, bracket):
     run("jobs.cancel", job=info.id)
     assert rt.jobs.wait(info.id, 20).status == "cancelled"
     assert not list((rt.home / "cache").glob("a3d-fea-*"))
+
+
+@pytest.mark.parametrize("code", [0xC000012D, 0xC0000017, 0xC00000FD])
+def test_running_out_of_memory_says_so(rt, tmp_path, monkeypatch, code):
+    """Windows devuelve un número y CalculiX no llega a escribir nada."""
+    from types import SimpleNamespace
+
+    from agent3d.core.errors import A3DError
+    from agent3d.plugins.fea import solver
+
+    monkeypatch.setattr(solver, "write_inp", lambda *_: None)
+    job = SimpleNamespace(progress=lambda *_: None, run_process=lambda *_, **__: (code, ""))
+    with pytest.raises(A3DError) as caught:
+        solver._solve(tmp_path / "ccx.exe", SimpleNamespace(model="linear", unload=False, nodes=[]), tmp_path, job, (0, 1), "x")
+    assert caught.value.code == "out_of_memory" and "draft" in caught.value.hint
+
+
+def test_a_job_without_memory_says_so(rt):
+    def work(_):
+        raise MemoryError
+
+    info = rt.jobs.wait(rt.jobs.start("x", "x", work).id, 5)
+    assert info.status == "failed" and info.error["code"] == "out_of_memory"

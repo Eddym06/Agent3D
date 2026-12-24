@@ -167,14 +167,26 @@ def holes(ctx: Context, p: PartParams) -> dict[str, Any]:
 
 
 class HoleParams(Base):
-    face: str = Field(description="Pared del agujero, de shape.holes")
+    face: str | None = Field(None, description="Pared del agujero, de shape.holes. Puede faltar si la pieza solo tiene uno")
     diameter: float | None = Field(None, gt=0, le=2000, description="Diámetro nuevo de ese tramo, mm")
     move: Vec3 | None = Field(None, description="Desplazamiento del agujero entero, mm, en el mundo")
     fill: bool = Field(False, description="Taparlo")
 
 
+def _only_hole(part: Part, g: Geometry, shape: Shape, sizing: bool) -> int:
+    """La pared del único agujero de la pieza. Si hay duda, dice cuáles hay para no tener que volver a preguntar."""
+    found = solid.holes(shape, g)
+    if not found:
+        raise A3DError("no_holes", f"«{part.name}» no tiene agujeros redondos.", status=422, hint="¿Es esta la pieza? Mira las demás con shape.holes o pregunta.")
+    walls = [(s, 2 * s.ra) for h in found for s in h.parts if s.cylinder]
+    if len(found) > 1 or (sizing and len(walls) > 1):
+        raise A3DError("which_hole", f"«{part.name}» tiene {len(found)} agujeros." if len(found) > 1 else "El agujero tiene varios tramos de distinto diámetro.", status=422,
+                       hint="Repite con la `face` del que quieras cambiar.", details={"holes": [{"face": g.faces[s.faces[0]].id, "diameter": round(d, 4)} for s, d in walls]})
+    return int(walls[0][0].faces[0])
+
+
 @command("shape.edit_hole", "Cambiar un agujero", kind="edit", targets=lambda p: [p.part], examples=[
-    {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "diameter": 5.2}, {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "move": [2, 0, 0]}, {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "fill": True}])
+    {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "diameter": 5.2}, {"part": "p_1a2b3c4d", "diameter": 5.2}, {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "move": [2, 0, 0]}, {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "fill": True}])
 def edit_hole(ctx: Context, p: HoleParams) -> dict[str, Any]:
     """Agranda, achica, mueve o tapa un agujero redondo de una pieza STEP. Di solo una cosa: `diameter`, `move` o `fill`. Mover y tapar afectan al agujero entero, con su
     avellanado; el diámetro, solo a ese tramo. Se deshace. Los ids de las caras cambian: vuelve a pedirlos antes del siguiente retoque. Después comprueba lo que motivó el cambio
@@ -182,7 +194,7 @@ def edit_hole(ctx: Context, p: HoleParams) -> dict[str, Any]:
     if sum((p.diameter is not None, p.move is not None, p.fill)) != 1:
         raise A3DError("one_change", "Elige una sola cosa: diámetro, mover o tapar.", status=422)
     part, g, shape = _open(ctx, p.part)
-    i = _index(g, part, p.face)
+    i = _index(g, part, p.face) if p.face else _only_hole(part, g, shape, p.diameter is not None)
     place = record.spot(g, i)
     if p.diameter is not None:
         out, old = solid.resize_hole(shape, g, i, p.diameter)

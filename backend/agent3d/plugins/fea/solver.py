@@ -168,6 +168,10 @@ def read_frd(path: Path, nodes: int, *, last_only: bool = True) -> list[Frame]:
     return [frames[k] for k in sorted(frames)]
 
 
+# Cómo acaba un programa sin memoria. En Windows: sin memoria, sin espacio para reservar, acceso inválido y pila que no puede crecer.
+NO_MEMORY = (-9, -6, 0xC0000017, 0xC000012D, 0xC0000005, 0xC00000FD)
+
+
 def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[float, float] = (0.0, 1.0), label: str = "Calculando") -> Solution:
     if p.model == "linear" and not p.large and not p.unload and p.forces is not None:
         job.progress(share[0], label)
@@ -204,9 +208,10 @@ def _solve(ccx: Path, p: Problem, work: Path, job: JobContext, share: tuple[floa
         if re.search(r"singular|zero (?:diagonal|pivot)|negative", log, re.I) and "jacobian" not in log:
             raise A3DError("not_held", "La pieza no está bien sujeta: puede moverse sin que nada la frene.",
                            hint="Añade una fijación o bloquea más direcciones.", details={"log": log[-1200:]})
-        memory = code in (-9, -6, 3221225477) or "allocat" in log or "memory" in log.lower()
-        raise A3DError("solver_failed", "CalculiX no pudo resolver el caso." + (" Parece que faltó memoria." if memory else ""),
-                       hint="Prueba una calidad menor." if memory else "Revisa las cargas y las fijaciones, o prueba otra calidad.",
+        if code in NO_MEMORY or "allocat" in log or "memory" in log.lower():
+            raise A3DError("out_of_memory", "Al equipo le faltó memoria para este cálculo.",
+                           hint="Prueba con `quality` = draft, o cierra otros programas y repite.", details={"code": code, "log": log[-1500:]})
+        raise A3DError("solver_failed", "CalculiX no pudo resolver el caso.", hint="Revisa las cargas y las fijaciones, o prueba otra calidad.",
                        details={"code": code, "errors": errors[:5], "log": log[-1500:]})
     if not converged:
         # El último incremento guardado es el que no cerró: se descarta y se mira el anterior equilibrado.

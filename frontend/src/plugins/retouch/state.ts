@@ -30,6 +30,13 @@ export function subject(s: Store): { part: string; faces: FaceRef[] } | null {
 }
 type Doc = Store["document"];
 export const noteOf = (doc: Doc, part: string) => (doc?.ext?.retouch as { parts?: Record<string, Note> } | undefined)?.parts?.[part];
+/** Piezas con retoques anotados. */
+export const retouched = (doc: Doc) => Object.keys((doc?.ext?.retouch as { parts?: Record<string, Note> } | undefined)?.parts ?? {}).filter((k) => doc!.parts[k]);
+/** En la vista sencilla la IA retoca y la persona mira qué cambió: el panel sale solo si hay algo que contar de lo que está elegido. */
+export function hasList(s: Store): boolean {
+  const it = subject(s);
+  return it ? !!noteOf(s.document, it.part) : retouched(s.document).length > 0;
+}
 
 let timer = 0, turn = 0, mine = false;
 export function drop() {

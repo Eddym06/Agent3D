@@ -9,7 +9,7 @@ import { useStore } from "../../core/store";
 import { Button, Field, IconButton, NumberInput, Segmented, Slider, Switch } from "../../ui";
 import { select } from "../viewer/state";
 import { mesh, worldBox } from "./Stage";
-import { apply, applySplit, drop, type Hole, noteOf, prepare, spot, type Step, subject, useRetouch } from "./state";
+import { apply, applySplit, drop, type Hole, noteOf, prepare, retouched, spot, type Step, subject, useRetouch } from "./state";
 
 const AXES = ["X", "Y", "Z"] as const, SCREWS = ["M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10", "M12"], FREE = "free";
 const mm = (v: number) => `${num(v, 2)} mm`;
@@ -172,7 +172,22 @@ function Body({ part, faces }: { part: string; faces: FaceRef[] }) {
   </>;
 }
 
+/** Vista sencilla: qué ha cambiado en cada pieza. Cambiarlo se le pide a la IA. */
+function Changes() {
+  const doc = useStore((s) => s.document), on = useStore((s) => subject(s)?.part), name = (p: string) => doc!.parts[p]!.name;
+  if (!doc) return null;
+  if (on) return doc.parts[on] ? <div className="retouch"><List part={on} name={name(on)} /></div> : null;
+  return <div className="retouch"><ul className="retouch-holes">{retouched(doc).map((p) => (
+    <li key={p}><button type="button" onClick={() => { select([p]); void getScene()?.fit([p]); }}><b>{name(p)}</b><small>{t("retouch.count", { n: noteOf(doc, p)!.log.length })}</small></button></li>
+  ))}</ul></div>;
+}
+
 export function RetouchPanel() {
+  const advanced = useStore((s) => s.ui.advanced);
+  return advanced ? <Tools /> : <Changes />;
+}
+
+function Tools() {
   const on = useStore((s) => JSON.stringify(subject(s))), it = JSON.parse(on) as ReturnType<typeof subject>, doc = useStore((s) => s.document), part = it && doc?.parts[it.part];
   const busy = useRetouch((s) => !!(s.draft || s.cut));
   if (!it || !part) return <p className="muted retouch">{t("retouch.pick")}</p>;
