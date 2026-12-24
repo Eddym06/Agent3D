@@ -38,7 +38,7 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
         m[:3, 3] += m[:3, 2] * k * a.lift
         long = high if high is not None else e.reach(m[:3, 3])
         try:
-            drawn: Drawn = through(shape.name, a, long) if has_h and high is None and not inward else shape.run(a, long, k)
+            drawn: Drawn = through(shape, a, long) if has_h and high is None and not inward else shape.run(a, long, k)
         except Wrong:
             raise
         except old.A3DError:

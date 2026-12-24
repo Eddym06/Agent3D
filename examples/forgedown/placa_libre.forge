@@ -1,0 +1,22 @@
+forgedown 1
+part "Placa con forma" {
+  material pla
+  color "#3366cc"
+  param largo  = 120 mm in 90..160 "Largo"
+  param ancho  = 84 mm in 76..110 "Ancho"
+  param lobulo = 40 mm in 28..42 "Diámetro del lóbulo"
+  param hueco  = 10 mm in 6..14 "Taladro"
+  param ranura = 28 mm in 18..34 "Ranura"
+  param rincón = 10 mm in 5..12 "Rincón"
+  param grueso = 5 mm in 3..8 "Grueso"
+
+  cuerpo    = rect [largo, ancho] mm r rincón
+  oreja     = circle d lobulo at [largo/2, 0] mm
+  forma     = join cuerpo oreja
+  hombro    = fillet forma 2 mm concave
+  alivio    = capsule length ranura width hueco at [-largo/4, 0] mm
+  taladro   = circle d hueco at [largo/4, 0] mm
+  huecos    = join alivio taladro
+  plantilla = minus hombro huecos
+  placa     = add plantilla h grueso at [0, 0, 0]
+}

@@ -13,10 +13,11 @@ from typing import Any
 # Qué puede ser un campo. La conversión está en bind.py; añade ahí el tuyo si no te vale ninguno.
 KINDS = {
     "length": "longitud", "size": "longitud mayor que 0", "angle": "ángulo", "number": "número sin unidad", "count": "número entero", "flag": "palabra suelta, sin valor",
-    "word": "una de sus palabras", "text": "texto entre comillas", "screw": "rosca M2…M12", "bore": "rosca M2…M12 o diámetro", "sizes2": "[x, y]", "sizes3": "[x, y, z]",
+    "word": "una de sus palabras", "text": "texto entre comillas", "content": "texto largo entre comillas", "screw": "rosca M2…M12", "bore": "rosca M2…M12 o diámetro", "sizes2": "[x, y]", "sizes3": "[x, y, z]",
     "point": "[x, y, z]", "place": "[x, y], [x, y, z] o una lista de puntos", "vector": "[x, y, z] con longitud", "direction": "x, y, z, -x… o [x, y, z]", "plane": "xy, xz o yz",
     "outline": "lista de [x, y] o [x, y, radio]", "path": "lista de [x, y, z]", "seat": "una cara plana, xy, xz o yz", "face": "una cara", "faces": "caras, unidas con +",
     "edges": "aristas: a.top & b.front, a.top o all", "steps": "pasos anteriores, unidos con +, o all",
+    "drawing": "un dibujo plano anterior", "spot": "[x, y] o una lista de [x, y]", "contour": "lista de [x, y] o un dibujo plano",
 }
 
 
@@ -51,11 +52,12 @@ class Entry:
 
 OPS: dict[str, Entry] = {}
 SHAPES: dict[str, Entry] = {}
+DRAWS: dict[str, Entry] = {}
 FUNCS: dict[str, Entry] = {}
 
 
 def _register(table: dict[str, Entry], entry: Entry) -> None:
-    if entry.name in OPS or entry.name in SHAPES or entry.name in FUNCS:
+    if entry.name in OPS or entry.name in SHAPES or entry.name in DRAWS or entry.name in FUNCS:
         raise ValueError(f"«{entry.name}» ya existe en ForgeDown")
     table[entry.name] = entry
 
@@ -72,6 +74,14 @@ def shape(name: str, doc: str, fields: list[Field], example: str, faces: dict[st
     """Forma para add, cut y keep: `fn(a, h, k) -> Drawn`. Se dibuja con la base en z=0 y crece hacia k·z (k es 1 o −1). `h` es el alto."""
     def wrap(fn: Any) -> Any:
         _register(SHAPES, Entry(name, "shape", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def draw(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Dibujo plano: `fn(engine, step, a) -> (Drawing, qué hizo)`. No cambia la pieza: su resultado se usa en add, cut, keep, revolve, sweep o en otro dibujo."""
+    def wrap(fn: Any) -> Any:
+        _register(DRAWS, Entry(name, "draw", doc, tuple(fields), example, faces or {}, fn))
         return fn
     return wrap
 

@@ -7,7 +7,8 @@ Todo en `backend/agent3d/plugins/forge/`.
 
 | Archivo | Qué hace | ¿Lo tocas? |
 |---|---|---|
-| `ops/*.py` | Formas y operaciones | **Casi siempre solo esto.** Un archivo nuevo se carga solo |
+| `ops/*.py` | Formas, operaciones y dibujos planos | **Casi siempre solo esto.** Un archivo nuevo se carga solo |
+| `drawing.py` | Geometría de los dibujos planos y el nombre de cada tramo | Al añadir una forma o un tipo de contorno nuevo |
 | `registry.py` | Qué es un campo, una forma, una operación | Para un tipo de campo nuevo |
 | `bind.py` | Convierte lo escrito en valores | Para un tipo de campo nuevo |
 | `units.py` | Unidades | Una línea por unidad |
@@ -42,6 +43,21 @@ def star(a, h, k):
 Con eso funcionan `add star`, `cut star` y `keep star`, colocarla, repetirla y nombrar sus caras. `_raised` levanta un contorno y numera sus lados. Para otra cosa devuelve `Drawn(solido)`.
 
 Si la forma sabe nombrar sus caras mejor que el motor, que empieza por `start`, `end`, `sides` y `side[i]`, devuelve `Drawn(solido, names=lambda cara: ("bore",))`: esos nombres son los que valen, y las seis direcciones se añaden igual. Lo usan las formas que siguen un recorrido (`ops/sweeps.py`), que saben qué cara es la boca y cuál el hueco.
+
+## Añadir un dibujo plano
+Un dibujo plano es un paso que no cambia la pieza: deja un valor que se usa en `add`, `cut`, `keep`, `revolve`, `sweep` o en otro dibujo.
+
+```python
+# ops/draw.py
+@draw("star", "Estrella plana", [Field("points", "count", "Cuántas puntas", True), *PLACE2],
+      "estrella = star points 5 at [0, 0] mm", FLAT)
+def star(e, step, a):
+    ns = step.rsplit(".", 1)[-1]                                  # Delante de los nombres de sus tramos: estrella.side[0]
+    corners = [(r * math.cos(t), r * math.sin(t)) for t in turns(a.points)]  # Los puntos del borde
+    drawing = place_drawing(trace_drawing(corners, ns), _spots(a), a.turn, ns, step)
+    return drawing, "Estrella de 5 puntas"                        # El dibujo y lo que lee la persona
+```
+`Drawing` guarda sus caras en z=0 y cada tramo del borde con sus nombres (`side[i]`, `corner[i]`). Al combinar, `_carry` pasa el nombre de un tramo viejo al nuevo que sigue por el mismo sitio; si no hay uno claro, `_fresh` le da uno del paso. Al levantarlo, `raised` da a cada cara el nombre de su tramo. Para un contorno de fuera, devuelve los bucles cerrados a `_loops_to_faces`, que anida los de dentro como huecos. Los campos `drawing` y `contour` del registro aceptan un dibujo por su nombre, y `spot` es un `[x, y]` o una lista de ellos.
 
 ## Añadir una operación
 ```python

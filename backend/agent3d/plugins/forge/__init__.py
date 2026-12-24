@@ -102,7 +102,7 @@ def with_params(source: str, given: dict[str, float | str]) -> str:
         x, new = lines[name], given[name]
         a, b = x.span
         if isinstance(new, str):
-            text = new if re.fullmatch(r"[^\W\d][\w.]*|-?\d+(\.\d+)?\s*[A-Za-z]\w*(/[A-Za-z]\w*)*", new) else f'"{new.replace(chr(34), "")}"'
+            text = new if re.fullmatch(r"[^\W\d][\w.]*|-?\d+(\.\d+)?\s*[A-Za-z]\w*(/[A-Za-z]\w*)*", new) else syntax.show(syntax.Text(new))
         else:
             unit = x.value.unit if isinstance(x.value, syntax.Num) else x.value.a.unit if isinstance(x.value, syntax.Neg) and isinstance(x.value.a, syntax.Num) else None
             if unit is None and not isinstance(x.value, (syntax.Num, syntax.Neg)):
