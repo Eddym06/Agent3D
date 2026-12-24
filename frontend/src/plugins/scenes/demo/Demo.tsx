@@ -8,7 +8,7 @@ import { type SceneApi, withScene } from "../../../core/scene";
 import { useStore } from "../../../core/store";
 import { Button, IconButton } from "../../../ui";
 import { useLive } from "../../motion/live";
-import { useSettledTheme } from "../../motion/theme";
+import { themed, useSettledTheme } from "../../motion/theme";
 import { Badge } from "../Badge";
 import type { Show } from "./show";
 import { ChangeButton } from "../../notes/panels";
@@ -102,16 +102,19 @@ export function Demo() {
     if (!data || !live || scene !== id) return;
     let stop = false, show: Show | null = null, unfollow = () => {};
     const off = withScene((view) => {
-      void Promise.all([import("./show"), import("./workshop").then((m) => m.loadAssets())]).then(([{ mountDemo, enterCamera }, assets]) => {
+      void (async () => {
+        const [{ mountDemo, enterCamera }, { buildPlace }] = await Promise.all([import("./show"), import("./places")]);
         if (stop) return;
-        show = mountDemo(view, data, assets);
+        const dark = themed("--bg").reduce((a, b) => a + b, 0) < 380, place = await buildPlace(data.place ?? "workshop", data, view.three.renderer, dark);
+        if (stop) { place.dispose(); return; }
+        show = mountDemo(view, data, place);
         const box = new Box3(), one = new Box3(), all = useStore.getState().document!;
         for (const p of Object.values(all.parts)) { const g = all.geometries[p.geometry]; if (g) box.union(one.set(new Vector3(...g.bbox_min), new Vector3(...g.bbox_max)).translate(new Vector3(...p.pose.position))); }
         enterCamera(view, data, box);
         if (area.current) unfollow = follow(view, area.current, show);
         // Los sombreadores se compilan en el primer dibujo: se descubre cuando ya se ha visto.
         requestAnimationFrame(() => requestAnimationFrame(() => { if (!stop) setReady(true); }));
-      }).catch((e) => { console.error(e); if (!stop) useDemo.setState({ failed: true }); });
+      })().catch((e) => { console.error(e); if (!stop) useDemo.setState({ failed: true }); });
     });
     return () => { stop = true; setReady(false); unfollow(); show?.dispose(); off(); };
   }, [data, live, scene, id, theme]);

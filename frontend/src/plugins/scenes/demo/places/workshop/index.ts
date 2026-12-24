@@ -7,23 +7,24 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Studio } from "../../viewer/stage";
-import paleUrl from "./assets/clara.webp?url";
-import woodUrl from "./assets/madera.webp?url";
-import woodNormalUrl from "./assets/madera_nor.webp?url";
-import woodRoughUrl from "./assets/madera_rug.webp?url";
-import wallUrl from "./assets/pared.webp?url";
-import wallArmUrl from "./assets/pared_arm.webp?url";
-import wallNormalUrl from "./assets/pared_nor.webp?url";
-import modelsUrl from "./assets/taller.glb?url";
-import lightUrl from "./assets/taller.hdr?url";
-import type { DemoData, DemoProp } from "./types";
+import paleUrl from "../../assets/clara.webp?url";
+import woodUrl from "../../assets/madera.webp?url";
+import woodNormalUrl from "../../assets/madera_nor.webp?url";
+import woodRoughUrl from "../../assets/madera_rug.webp?url";
+import wallUrl from "../../assets/pared.webp?url";
+import wallArmUrl from "../../assets/pared_arm.webp?url";
+import wallNormalUrl from "../../assets/pared_nor.webp?url";
+import modelsUrl from "../../assets/taller.glb?url";
+import lightUrl from "../../assets/taller.hdr?url";
+import type { DemoData } from "../../types";
+import { grain, LOOKS, random } from "../shared";
+import type { Placed, Place, PlaceModule } from "../types";
 
 interface Assets { models: Map<string, Mesh>; wood: MeshStandardMaterial; pale: MeshStandardMaterial; wall: MeshStandardMaterial; hdr: Texture }
 let loading: Promise<Assets> | null = null;
 
 /** Se descargan una vez y se conservan mientras viva la ventana. */
-export function loadAssets(): Promise<Assets> {
+export function load(): Promise<Assets> {
   loading ??= (async () => {
     const loader = new TextureLoader(), texture = async (url: string, color = false) => {
       const t = await loader.loadAsync(url);
@@ -67,29 +68,6 @@ export function loadAssets(): Promise<Assets> {
   return loading;
 }
 
-const random = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-
-/** Textura de madera sobre una caja: la veta sigue el lado largo y las testas la enseñan apretada. */
-function grain(g: BufferGeometry, size: Vector3, seed: number, scale = 1 / 520): BufferGeometry {
-  const flat = g.index ? g.toNonIndexed() : g, p = flat.getAttribute("position"), n = flat.getAttribute("normal"), uv = new Float32Array(p.count * 2), color = new Float32Array(p.count * 3), next = random(seed);
-  const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2, [a, b] = [0, 1, 2].filter((i) => i !== long) as [number, number], u0 = next(), v0 = next(), axis = new Vector3();
-  // Las tres esquinas de un triángulo comparten cara: si no, la textura se estira en los cantos redondeados.
-  for (let i = 0; i < p.count; i += 3) {
-    axis.set(0, 0, 0);
-    for (let k = 0; k < 3; k++) axis.add(new Vector3(n.getX(i + k), n.getY(i + k), n.getZ(i + k)));
-    const w = [Math.abs(axis.x), Math.abs(axis.y), Math.abs(axis.z)], face = w.indexOf(Math.max(...w));
-    for (let k = i; k < i + 3; k++) {
-      const at = [p.getX(k), p.getY(k), p.getZ(k)], end = face === long;
-      uv[k * 2] = u0 + (end ? at[b]! * scale * 0.22 : at[long]! * scale);
-      uv[k * 2 + 1] = v0 + face * 0.37 + (end ? at[a]! * scale * 2.4 : at[face === a ? b : a]! * scale);
-      color.fill(end ? 0.72 : 1, k * 3, k * 3 + 3);
-    }
-  }
-  flat.setAttribute("uv", new Float32BufferAttribute(uv, 2));
-  flat.setAttribute("color", new Float32BufferAttribute(color, 3));
-  return flat;
-}
-
 /** Tablones con los cantos matados y cada uno con su trozo de veta. */
 function planks(length: number, depth: number, thick: number): BufferGeometry {
   const next = random(41), rows: BufferGeometry[] = [], wide = 132, count = Math.round(depth / wide), w = depth / count, r = 1.3;
@@ -114,17 +92,7 @@ function planks(length: number, depth: number, thick: number): BufferGeometry {
   return all;
 }
 
-const LOOKS: Record<string, () => MeshStandardMaterial> = {
-  steel: () => new MeshStandardMaterial({ color: "#c9ccd0", metalness: 1, roughness: 0.16 }),
-  brass: () => new MeshStandardMaterial({ color: "#c99a4b", metalness: 1, roughness: 0.28 }),
-  rubber: () => new MeshStandardMaterial({ color: "#26282a", roughness: 0.86 }),
-  plastic: () => new MeshStandardMaterial({ color: "#8c3b2e", roughness: 0.42 }),
-};
-
-export interface Placed { prop: DemoProp; mesh: Mesh }
-export interface Workshop { group: Group; props: Map<string, Placed>; still: Mesh[]; /** Calzo bajo el conjunto. */ block: Mesh | null; studio: Omit<Studio, "render" | "outline" | "scale">; dispose(): void }
-
-export function buildWorkshop(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boolean): Workshop {
+function build(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boolean): Place {
   const group = new Group(), trash: { dispose(): void }[] = [], still: Mesh[] = [], z = d.table_z, [cx, cy] = d.center, [long, deep] = d.bench, front = cy - deep * 0.38, back = front + deep;
   const add = (g: BufferGeometry, m: MeshStandardMaterial, x: number, y: number, h: number, shadow = true) => {
     const o = new Mesh(g, m);
@@ -238,3 +206,5 @@ export function buildWorkshop(a: Assets, d: DemoData, renderer: WebGLRenderer, d
     dispose() { trash.forEach((x) => x.dispose()); group.clear(); },
   };
 }
+
+export default { load, build } satisfies PlaceModule<Assets>;

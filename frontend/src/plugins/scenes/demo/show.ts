@@ -16,7 +16,7 @@ import { graspAt, type Hold } from "./grasp";
 import { Pipeline } from "./pipeline";
 import { useDemo } from "./state";
 import type { DemoData } from "./types";
-import { buildWorkshop, type loadAssets } from "./workshop";
+import type { Place } from "./places/types";
 
 const ONE = new Vector3(1, 1, 1), STRENGTH = 150;
 const SCALES = [1, 0.86, 0.74, 0.62, 0.5];
@@ -31,8 +31,8 @@ export function frameOf(d: DemoData, box: Box3): Camera {
 
 export interface Show { /** Punto del que cuelga un botón, en el mundo. */ anchor(id: string): Vec3 | null; dispose(): void }
 
-export function mountDemo(scene: SceneApi, d: DemoData, assets: Awaited<ReturnType<typeof loadAssets>>): Show {
-  const dark = themed("--bg").reduce((a, b) => a + b, 0) < 380, shop = buildWorkshop(assets, d, scene.three.renderer, dark), pipeline = new Pipeline(), offs: (() => void)[] = [];
+export function mountDemo(scene: SceneApi, d: DemoData, built: Place): Show {
+  const dark = themed("--bg").reduce((a, b) => a + b, 0) < 380, shop = built, pipeline = new Pipeline(), offs: (() => void)[] = [];
   const density = Math.min(devicePixelRatio, 2);
   let level = density > 1.6 ? 3 : density > 1.1 ? 1 : 0;
   const aperture = dark ? 0.62 : 0.55;

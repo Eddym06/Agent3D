@@ -44,3 +44,10 @@ it("la cámara de salida mira al conjunto desde delante y por encima", async () 
   expect(c.position[1]).toBeLessThan(-250);
   expect(c.position[2]).toBeGreaterThan(100);
 });
+
+it("el registro de lugares tiene el taller y responde a un lugar desconocido con un error claro", async () => {
+  const { PLACES, buildPlace, placeIds } = await import("./places");
+  expect(placeIds()).toContain("workshop");
+  expect(PLACES.workshop).toBeTypeOf("function");
+  await expect(buildPlace("nada" as never, {} as DemoData, {} as never, false)).rejects.toThrow(/desconocido/);
+});

@@ -32,6 +32,9 @@ from .schema import ID, Place, SceneData
 
 MODELS: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "models.json").read_text(encoding="utf-8"))
 Model = Literal["box", "cylinder", "sphere", "screwdriver", "tape_measure", "tape_roll", "wrench", "hammer"]
+# Lugares que sabe dibujar la demo (frontend/src/plugins/scenes/demo/places/<id>). Las demos guardadas sin `place` son del taller.
+PLACES = ("workshop", "garden")
+PlaceId = Literal["workshop", "garden"]
 Look = Literal["wood", "steel", "brass", "rubber", "plastic"]
 # Densidad (kg/m³) y rozamiento de cada acabado, para los objetos de forma sencilla.
 LOOKS: dict[str, tuple[float, float]] = {"wood": (650, 0.45), "steel": (7850, 0.35), "brass": (8500, 0.35), "rubber": (1100, 0.9), "plastic": (1150, 0.4)}
@@ -149,7 +152,7 @@ class DemoBlock(Params):
 
 class DemoData(Params):
     title: str = Field(min_length=1, max_length=120)
-    place: Literal["workshop"] = "workshop"
+    place: PlaceId = Field("workshop", description="Lugar donde se monta: workshop (taller) o garden (jardín)")
     table_z: float = Field(description="Altura del banco, mm del mundo")
     center: tuple[float, float] = Field((0, 0), description="mm: dónde queda el conjunto en el banco")
     bench: tuple[float, float] = Field((1900, 800), description="mm: largo y fondo del banco")
@@ -233,7 +236,7 @@ def _save(ctx: Context, did: str, data: DemoData, author: str, auto: bool, langu
 
 def summary(item: dict[str, Any], doc: Document) -> dict[str, Any]:
     d = item["data"]
-    return {"id": item["id"], "title": d["title"], "author": item["author"], "changed": item["design"] != design_key(doc),
+    return {"id": item["id"], "title": d["title"], "place": d.get("place", "workshop"), "author": item["author"], "changed": item["design"] != design_key(doc),
             "buttons": [{"id": b["id"], "text": b["text"], "on": b["on"]} for b in d["buttons"]], "readouts": [r["id"] for r in d["readouts"]],
             "props": [{"id": p["id"], "name": p["name"]} for p in d["props"]], "assumptions": d["assumptions"]}
 

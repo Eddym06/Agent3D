@@ -2,13 +2,14 @@
 import type { Camera } from "../../../core/contract.gen";
 import type { Vec3 } from "../../../core/scene";
 
+export type PlaceId = "workshop" | "garden";
 export type PropModel = "box" | "cylinder" | "sphere" | "screwdriver" | "tape_measure" | "tape_roll" | "wrench" | "hammer";
 export type PropLook = "wood" | "steel" | "brass" | "rubber" | "plastic";
 export interface DemoProp { id: string; name: string; model: PropModel; size: Vec3; look: PropLook; position: Vec3; rotation: Vec3; fixed: boolean }
 export interface DemoButton { id: string; text: string; text_back: string; on: string; back: unknown[] }
 export interface DemoReadout { id: string; text: string; kind: "joint" | "speed" | "effort" | "contact" | "pull"; unit: string; digits: number }
 export interface DemoData {
-  title: string; place: "workshop"; table_z: number; center: [number, number]; bench: [number, number]; block: { position: Vec3; size: Vec3 } | null; anchors: string[];
+  title: string; place: PlaceId; table_z: number; center: [number, number]; bench: [number, number]; block: { position: Vec3; size: Vec3 } | null; anchors: string[];
   props: DemoProp[]; buttons: DemoButton[]; readouts: DemoReadout[]; camera: Camera | null; assumptions: string[];
 }
 export interface DemoItem { id: string; author: string; auto: boolean; data: DemoData }
