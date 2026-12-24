@@ -151,8 +151,24 @@ def check_held(mesh: msh.TetMesh, constraints: dict[int, np.ndarray], doc: Docum
     turn = np.concatenate([turn, np.zeros(max(0, len(free) - len(turn)))])[: len(free)]
     mixed = u.T @ free
     ways = {f"girar alrededor de {tilt(to_world(part, v[3:]))}" if t > 0.05 else f"avanzar en {tilt(to_world(part, v[:3]))}" for v, t in zip(mixed, turn, strict=True)}
+    stoppers = _stoppers(doc, study, [v[:3] for v, t in zip(mixed, turn, strict=True) if t <= 0.05])
+    hint = "Añade otra fijación o usa una de tipo fijo (fixed)."
+    if stoppers:
+        hint += f" Caras planas que frenarían el avance, si de verdad apoyan en algo: {', '.join(stoppers)}."
     raise A3DError("not_held", f"La pieza no está bien sujeta: todavía puede {', '.join(sorted(ways))}.",
-                   hint="Añade otra fijación o usa una de tipo fijo (fixed).", details={"free_motions": len(free)})
+                   hint=hint, details={"free_motions": len(free), "faces_that_would_hold": stoppers})
+
+
+def _stoppers(doc: Document, study: Study, ways: list[np.ndarray]) -> list[str]:
+    """Las caras planas más grandes, aún libres, que miran hacia donde la pieza todavía se escapa."""
+    held = {f for fixture in study.fixtures for f in fixture.faces}
+    faces = doc.geometries[doc.parts[study.part].geometry].faces
+    out: list[str] = []
+    for way in ways:
+        way = way / max(float(np.linalg.norm(way)), 1e-12)
+        facing = [f for f in faces if f.kind == "plane" and f.normal and f.id not in held and abs(float(np.dot(f.normal, way))) > 0.9]
+        out += [f.id for f in sorted(facing, key=lambda f: -f.area)[:2] if f.id not in out]
+    return out
 
 
 # --- Leer lo que ha salido --------------------------------------------------------------------

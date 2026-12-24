@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import numpy as np
-from pydantic import Field, ValidationError
+from pydantic import BeforeValidator, Field, ValidationError
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
@@ -318,7 +318,7 @@ class LoadParams(Params):
     faces: list[str] | None = Field(None, description="Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir")
     kind: Literal["force", "pressure", "moment"] | None = Field(None, description="force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total")
     value: float | None = Field(None, description="Magnitud en N, MPa o N·m. 1 kg colgado son 9,81 N")
-    direction: Way | Vec3 | None = Field(
+    direction: Annotated[Way | Vec3 | None, BeforeValidator(lambda v: v.removeprefix("+") if isinstance(v, str) else v)] = Field(
         None, description="Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. "
         "En un par es el eje de giro, regla de la mano derecha. La presión no la usa")
     name: str | None = Field(None, max_length=120)

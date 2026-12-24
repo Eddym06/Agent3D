@@ -90,6 +90,8 @@ def test_reports_parts_that_pass_through_and_targets_not_met(prensa):
 
     far = go(kind="position", value=-30)
     assert any("Husillo" in x["names"] and "Soporte del husillo" in x["names"] and x["first_s"] > 0 for x in far["passed_through"]), far["passed_through"]
+    hit = next(x for x in far["passed_through"] if "Husillo" in x["names"] and "Soporte del husillo" in x["names"])
+    assert -30 < hit["joints_at_first"]["Avance de la mandíbula"] < -20, "dice en qué punto del recorrido empieza el choque"
     slow = go(kind="velocity", value=-16)
     assert any("no alcanzó su objetivo de velocidad" in w for w in slow["warnings"]), slow["joints"]
     near = go(kind="position", value=-5)

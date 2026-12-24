@@ -74,6 +74,9 @@ def test_hole_as_a_shaft_support(rt, run, add, face, job):
     run("fea.set_load", faces=[face(geo, 0, 1)], value=100, direction="-y")
     info = rt.jobs.wait(run("fea.solve", quality="draft").id, 120)
     assert info.error["code"] == "not_held" and "avanzar en Z" in info.error["message"] and "girar alrededor de Z" in info.error["message"]
+    assert info.error["details"]["faces_that_would_hold"], "sugiere qué caras frenarían el avance"
+    assert run("fea.set_load", load=run("fea.list_studies")["studies"][0]["loads"][0]["id"], direction="+y")
+    run("fea.set_load", load=run("fea.list_studies")["studies"][0]["loads"][0]["id"], direction="-y")
     run("fea.set_fixture", faces=[face(geo, 0, -1)])
     r = job("fea.solve", quality="draft")
     assert r["equilibrium_error_percent"] < 0.01 and len(r["reactions"]) == 2

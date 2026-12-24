@@ -8,6 +8,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - Comprobado en el navegador sobre la prensa, haciendo de IA por la API: pedidos, sugerencias, un cálculo de resistencia real, una versión con motivo y «Cambiar» en la Demo.
 - Sin probar: una IA conectada de verdad, fresadora, electrónica, laminado y Revisar en la vista nueva, ni teclado completo y lector de pantalla.
 - Sin hacer: arrastrar las cargas o las juntas sobre la pieza (se usan botones y deslizadores) y nombrar las pestañas de resultados según sus datos.
+- Pendiente (24-12-2026): la batería completa del servidor se cae a veces en Windows por desbordamiento de pila, con `tests/motion/test_live.py` en marcha; sola, esa parte pasa. No se sabe desde cuándo.
 
 ## Comprobado
 - Pruebas de servidor y de interfaz en Windows 11 y en el CI. En Windows se salta una: simula un OrcaSlicer de Linux.

@@ -275,3 +275,14 @@ def test_look_returns_the_picture_with_the_change(prensa):
     out = call_tool(prensa, "parts_edit", {"do": "color", "parts": ["p_base"], "color": "#ff0000", "look": True})
     skip_without_gl(call_tool(prensa, "agent_look", {}))
     assert out["ok"] and out["images"]
+
+
+def test_help_works_on_tools_without_do(prensa):
+    out = call_tool(prensa, "fea_solve", {"do": "help"})
+    assert out["ok"] and "quality" in out["result"]["help"]["params"]
+
+
+def test_metal_parts_are_flagged_before_printing(prensa):
+    out = call_tool(prensa, "print_prepare", {"do": "parts"})["result"]
+    flagged = {p["id"] for p in out["not_printable_material"]}
+    assert "p_rod" in flagged and 'guide(do="assign")' in out["advice"]

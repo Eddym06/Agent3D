@@ -21,7 +21,16 @@ Toda respuesta trae `ok`. Si es `false`, lee `error.message`, `error.hint` y `er
 
 Cada herramienta agrupa acciones parecidas y eliges con `do`: `parts_place(do="move", …)`. `do="help"` explica sus opciones, y con `of` una entera con sus parámetros.
 
+La descripción de cada herramienta ya trae sus opciones y campos: no pidas ayuda antes de llamar.
+
 Para gastar menos llamadas: `batch` manda varios pasos juntos y deja usar lo que devolvió uno en el siguiente (`"$1.id"`); `look: true` devuelve la imagen junto con el cambio. Los cálculos ya esperan solos hasta 45 s.
+
+```json
+{"steps": [
+  {"tool": "view", "args": {"do": "select", "parts": ["p_1a2b3c4d"]}},
+  {"tool": "parts_edit", "args": {"do": "color", "parts": "$1.parts", "color": "#3366cc"}}
+], "look": true}
+```
 
 ## Cómo trabajar
 

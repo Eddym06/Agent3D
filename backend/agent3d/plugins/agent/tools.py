@@ -23,7 +23,7 @@ _CONFIRM = {
     "type": "boolean",
     "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
 }
-_LOOK = {"type": "boolean", "description": "true para recibir además una imagen de cómo quedó, sin llamar a agent_look."}
+_LOOK = {"type": "boolean", "description": "Pon true en el cambio que quieras comprobar: llega la imagen en la misma respuesta y te ahorras llamar a agent_look."}
 _KIND = {"query": "consulta", "edit": "cambia el proyecto", "session": "cambia la vista", "control": "acción"}
 MAX_STEPS = 20
 MAX_FIELD = 1200  # Una forma anidada más larga se resume; do="help" la da entera
@@ -32,7 +32,9 @@ BATCH = "batch"
 BATCH_TEXT = (
     "Varias herramientas en una sola llamada, en orden; se detiene en el primer error. Un argumento \"$1.id\" toma el campo `id` del resultado "
     "del paso 1 (vale \"$2.parts.0\"). Úsalo siempre que ya sepas los pasos, por ejemplo crear un estudio, sujetar, cargar y calcular. "
-    f"Máximo {MAX_STEPS}. Las acciones que piden permiso no entran: llámalas solas."
+    f"Máximo {MAX_STEPS}. Las acciones que piden permiso no entran: llámalas solas. Ejemplo: "
+    '{"steps": [{"tool": "fea_study", "args": {"do": "create", "part": "p_1a2b3c4d"}}, '
+    '{"tool": "fea_study", "args": {"do": "set_fixture", "study": "$1.study.id", "faces": ["f_9c8b7a6d"]}}, {"tool": "fea_solve", "args": {"study": "$1.study.id"}}]}'
 )
 
 
@@ -154,7 +156,7 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
     """Una herramienta para varios comandos: su texto, su esquema (la unión de los parámetros) y sus comandos."""
     title = GROUPS[tool][0]
     specs = [registry.get(c) for c in actions.values()]
-    lines, fields = [f"{title}. Elige con `do`; do=\"help\" explica cada opción entera. * = obligatorio."], {}
+    lines, fields = [f"{title}. Elige con `do`. Cada opción lista sus campos (* = obligatorio): llama directamente; do=\"help\" solo si algo falla."], {}
     for action, spec in zip(actions, specs, strict=True):
         schema = tool_schema(spec)
         required = set(schema.get("required", []))
@@ -164,6 +166,9 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
         for name, field in schema["properties"].items():
             if name != "confirmed":
                 fields.setdefault(name, []).append((action, _brief({k: v for k, v in field.items() if k != "default"})))
+    shown = next(((a, s.examples[0]) for a, s in zip(actions, specs, strict=True) if s.examples and s.examples[0]), None)
+    if shown:
+        lines.append(f"Ejemplo: {json.dumps({'do': shown[0], **shown[1]}, ensure_ascii=False)}")
     properties: dict[str, Any] = {"do": {"type": "string", "enum": [*actions, "help"], "description": "Qué hacer."},
                                   "of": {"type": "string", "enum": list(actions), "description": "Con do=help: la opción que quieres ver entera, con sus parámetros."}}
     for name, uses in fields.items():
@@ -256,6 +261,10 @@ def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) ->
         if action not in actions:
             return _fail("params_invalid", f"{name} necesita `do` con una de sus opciones.", "Elige una de details.do.", do=list(actions))
         name = actions[action]
+    elif args.get("do") == "help":  # Las que van sueltas no llevan `do`, pero pedir ayuda así tiene que funcionar.
+        spec = next((s for s in agent_specs() if name in (s.name, s.tool_name)), None)
+        if spec:
+            return {"ok": True, "result": {"help": {"text": describe(spec), "params": tool_schema(spec)["properties"]}}, "images": []}
     out = _call(rt, name, args, wait)
     if not out["ok"] and out["error"]["code"] == "params_invalid" and arguments.get("do"):
         hint = out["error"].get("hint") or ""

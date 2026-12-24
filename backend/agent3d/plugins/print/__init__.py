@@ -56,14 +56,28 @@ def _parts(ctx: Context, parts: list[str]) -> list[str]:
     return chosen
 
 
+def _doubtful(ctx: Context, chosen: list[str]) -> dict[str, Any]:
+    """Piezas que irían a la cama siendo de un material que no se imprime (un tornillo de acero) sin que nadie haya dicho cómo se consiguen."""
+    picked = _settings(ctx).get("include", {})
+    parts = [ctx.doc.parts[x] for x in chosen]
+    found = [{"id": p.id, "name": p.name, "material": p.material} for p in parts
+             if p.supply is None and p.id not in picked and family(p.material) and family(p.material) not in WARP]
+    if not found:
+        return {}
+    return {"not_printable_material": found,
+            "advice": "Estas piezas son de un material que no se imprime con filamento. No las des por impresas: pregunta si se compran o se "
+                      "fabrican aparte y anótalo con guide(do=\"assign\") (supply = buy sale de la cama)."}
+
+
 @command("print.parts", "Qué se imprime")
 def parts_(ctx: Context) -> dict[str, Any]:
     """Piezas visibles y cuáles se van a imprimir: son las que usan print.layout, print.check y print.slice cuando no les dices `parts`.
     De entrada van todas menos las compradas (supply = buy). `chosen` = true si alguien lo decidió a mano. Se cambia con print.include."""
     picked = _settings(ctx).get("include", {})
-    rows = [{"id": p.id, "name": p.name, "supply": p.supply, "include": _included(ctx, p), "chosen": p.id in picked}
+    rows = [{"id": p.id, "name": p.name, "supply": p.supply, "material": p.material, "include": _included(ctx, p), "chosen": p.id in picked}
             for p in ctx.doc.parts.values() if p.visible]
-    return {"parts": rows, "included": sum(r["include"] for r in rows), "hidden": len(ctx.doc.parts) - len(rows)}
+    return {"parts": rows, "included": sum(r["include"] for r in rows), "hidden": len(ctx.doc.parts) - len(rows),
+            **_doubtful(ctx, [r["id"] for r in rows if r["include"]])}
 
 
 class IncludeParams(Params):
@@ -186,7 +200,7 @@ def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
                        limit=p.overhang_angle, bed=p.bed)
         out[pid] = {"name": part.name, "material": material, "material_assumed": p.material is None and family(part.material) not in WARP, **result}
     levels = [w["level"] for r in out.values() for w in r["warnings"]]
-    return {"parts": out, "high": levels.count("high"), "medium": levels.count("medium"), "note": _NOTE}
+    return {"parts": out, "high": levels.count("high"), "medium": levels.count("medium"), "note": _NOTE, **_doubtful(ctx, chosen)}
 
 
 @command("print.slicer", "Estado del laminador")

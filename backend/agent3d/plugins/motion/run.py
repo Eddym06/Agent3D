@@ -241,6 +241,8 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     notes += missed(doc, motors, signals, rec, unit_of)
     summary = summarize(doc, built, rec, draft=p.draft, notes=notes)
     summary["passed_through"] = [{"a": a, "b": b, "names": [doc.parts[a].name, doc.parts[b].name], "first_s": round(t, 3)} for a, b, t in crossed]
+    for item in [*summary["contacts"], *summary["passed_through"]]:
+        item["joints_at_first"] = _where(built, rec, item["first_s"])
     run_id, created = new_id("run"), time.time()
     title = p.title or time.strftime("Simulación %H:%M:%S")
     raw = encode(run_id, title, design_key(doc), created, p.model_dump(exclude_defaults=True), built, rec, summary)
@@ -255,6 +257,17 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     ctx.app.publish_project(ctx.actor)
     ctx.emit("motion.finished", {"run": run_id, "stable": rec.stable, "draft": p.draft})
     return {"run": run_id, "title": title, **summary}
+
+
+def _where(built: Any, rec: Any, t: float) -> dict[str, float]:
+    """Cuánto llevaba cada junta que se movió cuando empezó algo: es lo que dice en qué punto del recorrido hay un choque."""
+    frame = int(np.argmin(np.abs(rec.times - t)))
+    out = {}
+    for jm in built.joints:
+        i = next(i for i, c in enumerate(rec.channels) if c["joint"] == jm.joint.id and c["key"] == "value")
+        if np.ptp(rec.series[:, i]) > 0.1:
+            out[jm.joint.name] = round(float(rec.series[frame, i]), 2)
+    return out
 
 
 def _lowest(doc: Document, store: Any) -> float:
