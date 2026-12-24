@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import sys
+import tempfile
 import weakref
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -182,8 +183,11 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
                "preprocess_resolution": 30}
     folder = jobs.cache_path("motion", jobs.cache_key("coacd", 2, s.digest, options))
     target = folder / "hulls.npz"
-    if not target.exists():
-        source, partial = folder / "mesh.npz", folder / "partial.npz"
+    if target.exists():
+        return _load(target) or [s.hull]
+    # Cada intento usa sus propios archivos: dos trabajos pueden descomponer la misma pieza a la vez.
+    with tempfile.TemporaryDirectory(dir=folder, ignore_cleanup_errors=True) as tmp:
+        source, partial = Path(tmp) / "mesh.npz", Path(tmp) / "partial.npz"
         np.savez(source, v=s.vertices, f=s.faces, volume=s.volume)
         args = [sys.executable, str(Path(__file__).with_name("_coacd.py")), str(source), str(partial), json.dumps(options)]
         try:
@@ -192,21 +196,27 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
             _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT)
             if not partial.exists():
                 raise A3DError("coacd_failed", "La descomposición convexa falló.", details=text[-500:])
-            partial.replace(target)
         except A3DError as exc:
             if exc.code == "cancelled":
                 raise
             if partial.exists() and _readable(partial):  # Se acabó el tiempo afinando: vale lo que ya había.
-                with np.load(partial) as data:
-                    return [data[k] for k in data.files if k != "excess"]
+                return _load(partial)
             log.warning("CoACD no pudo con %s: %s", name, exc.message)
             s.notes.append(f"«{name}» choca con su envolvente convexa: la descomposición no terminó.")
             return [s.hull]
-        finally:
-            source.unlink(missing_ok=True)
-    with np.load(target) as data:
-        hulls = [data[k] for k in data.files if k != "excess"]
+        hulls = _load(partial)
+        try:
+            if not target.exists():
+                partial.replace(target)
+        except OSError:  # Otro trabajo la publicó a la vez y Windows no deja sustituirla mientras se lee.
+            if not target.exists():
+                raise
     return hulls or [s.hull]
+
+
+def _load(path: Path) -> list[np.ndarray]:
+    with np.load(path) as data:
+        return [data[k] for k in data.files if k != "excess"]
 
 
 Placed = tuple[str, np.ndarray, np.ndarray]  # geometría, giro (3x3) y posición (mm)
