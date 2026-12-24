@@ -26,6 +26,9 @@ def _mm(v: float) -> str:
 
 
 def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
+    if mode == "add" and e.body.sheet is not None:
+        t = e.body.sheet.thickness
+        raise Wrong(f"esta pieza es una chapa de {t:g} mm y no se le suman formas de otro grosor.", "Haz las pestañas con «bend»; los agujeros y recortes van con «hole» o «cut».")
     where, on_face = e.seat(a)
     inward = mode == "cut" and on_face
     high = a.size[2] if shape.name == "box" else getattr(a, "h", None)

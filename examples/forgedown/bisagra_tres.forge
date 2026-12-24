@@ -1,0 +1,42 @@
+forgedown 1
+// Bisagra de tres piezas: dos hojas y su pasador. Cambiar «eje» cambia a la vez
+// el pasador y los agujeros de las hojas; la holgura del encaje sigue siendo «holgura».
+assembly "Bisagra de tres piezas" {
+  material pla
+  param largo   = 60 mm in 50..80 "Largo"
+  param ancho   = 30 mm in 24..40 "Ancho de las hojas"
+  param grueso  = 3 mm in 2..5 "Grueso"
+  param eje     = 5 mm in 4..8 "Pasador"
+  param holgura = 0.25 mm in 0.1..0.5 "Holgura por lado"
+
+  let juego   = 0.5 mm
+  let media   = largo / 2 - juego / 2
+  let cubierta = eje + 5 mm
+  let radio   = cubierta / 2
+  let solape  = 1 mm
+  let agujero = eje + 2 * holgura
+
+  piece hoja_izq "Hoja izquierda" {
+    rulo    = add cylinder d cubierta h media at [0, 0, 0]
+    hoja    = add box [ancho, grueso, media] at [-(radio - solape + ancho / 2), 0, 0]
+    taladro = cut cylinder d agujero h media + 2 mm at [0, 0, -1 mm]
+  }
+  piece hoja_der "Hoja derecha" {
+    rulo    = add cylinder d cubierta h media at [0, 0, 0]
+    hoja    = add box [ancho, grueso, media] at [radio - solape + ancho / 2, 0, 0]
+    taladro = cut cylinder d agujero h media + 2 mm at [0, 0, -1 mm]
+  }
+  piece pasador "Pasador" {
+    cuerpo = add cylinder d eje h largo at [0, 0, 0]
+  }
+
+  place hoja_izq at [0, 0, 0] dir x
+  place hoja_der on axis hoja_izq.rulo.side lift media + juego
+  place pasador on axis hoja_izq.rulo.side
+
+  joint bisagra_izq = revolute hoja_izq pasador on pasador.cuerpo.side limits -90 deg to 90 deg
+  joint bisagra_der = revolute pasador hoja_der on pasador.cuerpo.side limits -90 deg to 90 deg
+
+  fit izquierdo = pasador.cuerpo.side in hoja_izq.taladro.side kind turn clearance holgura
+  fit derecho   = pasador.cuerpo.side in hoja_der.taladro.side kind turn clearance holgura
+}

@@ -1,0 +1,154 @@
+"""Un conjunto de ForgeDown en el proyecto: cada `piece` es una pieza normal y cada `joint`, una junta normal.
+
+Todas guardan el mismo texto y a qué conjunto pertenecen, así que el resto de la aplicación no necesita saber que nacieron juntas.
+En `ext.forge`: `parts[pid]` lleva además `set`, `piece` y `at` (su sitio según el diseño); `sets[id]` guarda qué junta es cada unión.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+from ...core.bus import Context
+from ...core.errors import A3DError
+from ...core.models import Document, Geometry, Group, Joint, Limits, Part
+from ...core.project import new_id
+from ..motion.joints import refresh_values
+from ..motion.kinematics import inverse, matrix_pose, pose_matrix
+from . import engine
+
+
+def members(mine: dict[str, dict[str, Any]], sid: str) -> dict[str, str]:
+    """Pieza del diseño → pieza del proyecto."""
+    return {str(v["piece"]): pid for pid, v in mine.items() if v.get("set") == sid}
+
+
+def piece_of(r: engine.AssemblyResult, name: str) -> engine.PieceOut:
+    return next(p for p in r.pieces if p.name == name)
+
+
+def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, str] | None = None) -> dict[str, Any]:
+    """Lo que se cuenta de un conjunto, con cada pieza por su nombre."""
+    pieces = [{"piece": p.name, "name": p.label, **({"part": ids[p.name]} if ids and p.name in ids else {}), "position": [round(float(x), 3) for x in p.matrix[:3, 3]],
+               "size": [round(b - a, 3) for a, b in zip(shapes[p.name].bbox_min, shapes[p.name].bbox_max, strict=True)], "volume_mm3": round(p.body.volume, 2), "steps": p.steps,
+               **({"params": p.params} if p.params else {})} for p in r.pieces]
+    box = r.body.shape.bounding_box()
+    out: dict[str, Any] = {"size": [round(v, 3) for v in (box.max - box.min)], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
+                           "joints": [{"name": j.name, "type": j.type, "parent": j.parent, "child": j.child, **({"limits": list(j.limits)} if j.limits else {})} for j in r.joints]}
+    if r.fits:
+        out["fits"] = [{"name": f.name, "kind": f.kind, "shaft": f.shaft_piece, "hole": f.hole_piece, "clearance": round(f.clearance, 4), "diameter": round(2 * f.shaft_radius, 4)} for f in r.fits]
+    if checks := rules(r):
+        out |= {"checks": checks, "checks_ok": all(c["ok"] for c in checks)}
+    if r.skipped:
+        out["skipped"] = r.skipped
+    return out | {"warnings": list(r.notes)}
+
+
+def rules(r: engine.Result | engine.AssemblyResult) -> list[dict[str, Any]]:
+    """Todo lo que el diseño pide que se cumpla; lo de una pieza dice de cuál es."""
+    if isinstance(r, engine.Result):
+        return r.checks
+    return r.checks + [{**c, "piece": p.name} for p in r.pieces for c in p.checks]
+
+
+def _joint(j: engine.JointOut, jid: str, ids: dict[str, str], shift: np.ndarray, was: Joint | None) -> Joint:
+    """La junta de una unión. Lo que el diseño no dice (motor, rozamiento) se conserva."""
+    spot, axis = shift[:3, :3] @ np.array(j.origin) + shift[:3, 3], shift[:3, :3] @ np.array(j.axis)
+    said = {"name": j.name, "type": j.type, "parent": ids[j.parent], "child": ids[j.child], "origin": tuple(float(x) for x in spot), "axis": tuple(float(x) for x in axis),
+            "limits": Limits(lower=j.limits[0], upper=j.limits[1]) if j.limits else None}
+    kept = was.model_dump(exclude={*said, "id", "value"}) if was and was.type == j.type else {}
+    return Joint(id=jid, **said, **kept)
+
+
+def _links(doc: Document, r: engine.AssemblyResult, ids: dict[str, str], shifts: dict[str, np.ndarray], known: dict[str, str]) -> dict[str, str]:
+    """Pone, cambia y quita las juntas para que sean las del diseño."""
+    out: dict[str, str] = {}
+    for j in r.joints:
+        jid = known.get(j.name) or new_id("j")
+        doc.joints[jid] = _joint(j, jid, ids, shifts[j.parent], doc.joints.get(jid))
+        out[j.name] = jid
+    for name, jid in known.items():
+        if name not in out:
+            doc.joints.pop(jid, None)
+    return out
+
+
+def create(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, Geometry], dress: Any) -> tuple[dict[str, dict[str, Any]], str, dict[str, Any]]:
+    """Piezas, juntas y grupo nuevos. Devuelve lo que hay que recordar de cada pieza, el conjunto y sus juntas."""
+    doc, sid, gid = ctx.doc, new_id("fa"), new_id("g")
+    doc.groups[gid] = Group(id=gid, name=r.name[:120])
+    mine: dict[str, dict[str, Any]] = {}
+    for p in r.pieces:
+        mine |= _add(ctx, source, sid, gid, p, shapes[p.name], np.eye(4), dress)
+    ids = members(mine, sid)
+    return mine, sid, {"group": gid, "joints": _links(doc, r, ids, {n: np.eye(4) for n in ids}, {})}
+
+
+def _add(ctx: Context, source: str, sid: str, gid: str | None, p: engine.PieceOut, g: Geometry, shift: np.ndarray, dress: Any) -> dict[str, dict[str, Any]]:
+    pid, home = new_id("p"), matrix_pose(shift @ p.matrix)
+    ctx.doc.geometries[g.id] = g
+    ctx.doc.parts[pid] = Part(id=pid, name=p.label[:120], geometry=g.id, parent=gid if gid in ctx.doc.groups else None, home=home, pose=home.model_copy())
+    dress(ctx, ctx.doc.parts[pid], p.label, p.settings)
+    return {pid: {"source": source, "geometry": g.id, "original": None, "set": sid, "piece": p.name, "at": matrix_pose(p.matrix).model_dump(mode="json")}}
+
+
+def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, Geometry], mine: dict[str, dict[str, Any]], sid: str, kept: dict[str, Any], dress: Any,
+         swap: Any) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
+    """Lleva el proyecto al diseño nuevo. Una pieza sigue siendo la misma mientras conserve su nombre en el texto; lo que se le
+    haya movido a mano, a ella o al conjunto entero, se respeta. `swap` cambia la forma de una pieza y lleva lo que apuntaba a sus caras."""
+    from ..assembly import drop
+
+    doc, ids, warnings, suspects = ctx.doc, members(mine, sid), [], []
+    names = {p.name for p in r.pieces}
+    if gone := {pid for name, pid in ids.items() if name not in names}:
+        drop(doc, gone)
+        ctx.session.selection.parts = [x for x in ctx.session.selection.parts if x not in gone]
+        ctx.session.selection.faces = [x for x in ctx.session.selection.faces if x.part not in gone]
+    shifts = {name: pose_matrix(doc.parts[pid].home) @ inverse(pose_matrix(_pose(mine[pid]["at"]))) for name, pid in ids.items() if name in names}
+    # Una pieza nueva acompaña a las que ya estaban.
+    common = next(iter(shifts.values()), np.eye(4))
+    out: dict[str, dict[str, Any]] = {}
+    moved = False
+    for p in r.pieces:
+        g = shapes[p.name]
+        if p.name not in shifts:
+            shifts[p.name] = common
+            out |= _add(ctx, source, sid, kept.get("group"), p, g, common, dress)
+            moved = True
+            continue
+        pid = ids[p.name]
+        was = ctx.geometry.meta(doc.parts[pid].geometry)
+        home = matrix_pose(shifts[p.name] @ p.matrix)
+        moved |= not np.allclose(pose_matrix(home), pose_matrix(doc.parts[pid].home), atol=1e-6)
+        doc.parts[pid].home = home
+        if g.id != was.id:
+            done = swap(ctx, pid, was, g)
+            if done["references_lost"]:
+                warnings.append(f"En «{p.label}», alguna medida, nota o estudio apuntaba a una cara que ya no está.")
+            suspects += done["suspect_joints"]
+        dress(ctx, doc.parts[pid], p.label, p.settings)
+        out[pid] = {**mine[pid], "source": source, "geometry": g.id, "at": matrix_pose(p.matrix).model_dump(mode="json")}
+    before = {name: doc.joints[jid].model_dump(exclude={"value"}) for name, jid in kept.get("joints", {}).items() if jid in doc.joints}
+    ids = members(out, sid)
+    joints = _links(doc, r, ids, shifts, kept.get("joints", {}))
+    ours = set(joints.values())
+    if moved or before != {name: doc.joints[jid].model_dump(exclude={"value"}) for name, jid in joints.items()}:
+        for pid in ids.values():
+            doc.parts[pid].pose = doc.parts[pid].home.model_copy()
+    refresh_values(doc)
+    # Las del conjunto ya están donde dice el diseño: solo interesan las que puso otra persona.
+    suspects = list({s["joint"]: s for s in suspects if s["joint"] in doc.joints and s["joint"] not in ours}.values())
+    if suspects:
+        warnings.append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
+    return out, {**kept, "joints": joints}, {"warnings": warnings, **({"suspect_joints": suspects} if suspects else {})}
+
+
+def _pose(at: dict[str, Any]) -> Any:
+    from ...core.models import Pose
+    return Pose.model_validate(at)
+
+
+def same_kind(was: bool, now: bool) -> None:
+    if was != now:
+        raise A3DError("design_kind", "Un diseño de una pieza no pasa a conjunto, ni al revés.", status=422, hint="Crea el nuevo con forge.create y borra el de ahora si sobra.")

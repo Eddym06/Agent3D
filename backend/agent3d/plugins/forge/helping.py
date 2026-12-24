@@ -24,7 +24,7 @@ part "Escuadra" {
   must mass < 60 g "que no pese"
 }'''
 
-RULES = """ForgeDown describe una pieza en texto. Se lee de arriba abajo y cada línea es una orden. mm, Z arriba, X a la derecha, −Y hacia quien mira.
+RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly (tema assembly). Se lee de arriba abajo y cada línea es una orden. mm, Z arriba, X a la derecha, −Y hacia quien mira.
 
 ÓRDENES
   param nombre = 40 mm in 20..80 "Etiqueta"   medida que se puede cambiar. También: param talla = M4 of [M3, M4, M5]
@@ -40,7 +40,41 @@ RECORRIDOS. tube, sweep y coil siguen una lista de puntos [x, y, z] en los ejes 
 CARAS. Se nombran paso.cara, y siguen siendo esa cara aunque cambien las medidas: pie.top bottom left right front back, start (su base), end (la otra), sides, side[0]. En un corte, bottom es el fondo. Varias: a.top + b.top.
 ARISTAS. a.top & b.front = donde se tocan; varias parejas: a & b + c & d; a.top = todas las suyas; all. Con convex o concave se filtran.
 ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Con «round … all convex», taladra después, o redondeará también las bocas de los agujeros.
-COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end."""
+COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end.
+CHAPA. sheet hace la base, bend dobla una pestaña en un canto (largo ≥ radio + 2*grosor), relief alivia una esquina antes de doblar y unfold da el desplegado, un borrador."""
+
+ASSEMBLY = """CONJUNTOS: varias piezas con medidas comunes. Cada `piece` sale como una pieza del proyecto, colocada y con sus juntas.
+
+forgedown 1
+assembly "Bisagra" {
+  material pla
+  param eje     = 5 mm in 4..8 "Pasador"
+  param holgura = 0.25 mm in 0.1..0.5 "Holgura por lado"
+
+  piece hoja "Hoja" {
+    rulo    = add cylinder d eje + 5 mm h 30 mm at [0, 0, 0]
+    ala     = add box [30, 3, 30] mm at [18, 0, 0] mm
+    taladro = cut cylinder d eje + 2*holgura h 32 mm at [0, 0, -1] mm
+  }
+  piece pasador "Pasador" {
+    cuerpo = add cylinder d eje h 40 mm at [0, 0, 0]
+  }
+
+  place hoja at [0, 0, 0]
+  place pasador on axis hoja.taladro.side
+  joint giro = revolute hoja pasador on pasador.cuerpo.side limits -90 deg to 90 deg
+  fit encaje = pasador.cuerpo.side in hoja.taladro.side kind turn clearance holgura
+}
+
+ORDEN: medidas comunes (param, let, must, material, color, supply), piezas y, al final, place, joint y fit. Las medidas que se cambian van arriba; dentro de una pieza se usan. Fuera de su pieza, una cara se nombra pieza.paso.cara.
+place, una vez por pieza; la de referencia, antes:
+  place p at [x, y, z] dir x turn 30 deg         su origen en ese punto y su Z hacia dir
+  place p on otra.paso.top at [x, y] lift 2 mm   apoyada en una cara plana, desde su centro
+  place p on axis otra.paso.side lift 5 mm flip  su Z en el eje de un cilindro o agujero, desde donde empieza; flip le da la vuelta
+joint nombre = fixed | revolute | slider base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b. Una por pareja de piezas.
+fit nombre = eje in agujero kind press | snap | turn | slide clearance holgura. Es por lado y se comprueba: el agujero mide eje + 2*holgura.
+SE NIEGA si dos piezas se cortan al montarlas. No mira los choques al mover: para eso, motion.
+CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto."""
 
 ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidades", "units"}  # Se explican juntas
 
@@ -78,6 +112,8 @@ def describe(e: Entry) -> str:
 
 def topic(name: str) -> str:
     table = {**OPS, **SHAPES, **DRAWS, **FUNCS}
+    if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
+        return ASSEMBLY
     if name in ORDERS:
         return RULES.split("SITIO.")[0].split("\n\n", 1)[1].rstrip()
     if name in {f.name for f in PLACE}:
