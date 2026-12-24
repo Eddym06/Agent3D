@@ -34,13 +34,13 @@ def ask_user(question):
 
 
 def demo():
-    files = call("project_list_files", {})["result"]
+    files = call("project_file", {"do": "list_files"})["result"]
     sample = next(f["path"] for f in files if f["name"] == "prensa.a3d")
-    opened = call("project_open", {"path": sample})
+    opened = call("project_file", {"do": "open", "path": sample})
     print(opened["result"] if opened["ok"] else opened["error"])
     seen = call("agent_look", {"view": "iso", "width": 640, "height": 480})
     print("captura:", seen["result"]["source"], len(seen["images"]), "imagen")
-    print("error de ejemplo:", call("view_select", {"parts": ["no_existe"]})["error"])
+    print("error de ejemplo:", call("view", {"do": "select", "parts": ["no_existe"]})["error"])
 
 
 def run(task, max_turns=30):

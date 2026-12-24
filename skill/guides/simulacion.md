@@ -3,27 +3,27 @@
 **Cuándo:** algo gira, desliza o cae, y quieres saber hasta dónde llega, qué fuerza hace o si choca al moverse.
 
 ## Pasos
-1. `joints_list`. Si faltan, `joints_suggest` propone a partir de la geometría o `joints_import` lee un URDF o un JSON. Si no, `joints_create` indicando `face` (el agujero o eje real): es más fiable que escribir origen y eje.
+1. `joints(do="list")`. Si faltan, `joints(do="suggest")` propone a partir de la geometría o `joints(do="import")` lee un URDF o un JSON. Si no, `joints(do="create")` indicando `face` (el agujero o eje real): es más fiable que escribir origen y eje.
 2. Da `limits` a lo que tenga tope. **El valor 0 es la posición de montaje.**
 3. Une la base al suelo: junta `fixed` sin `parent`, o `anchors` solo para esa simulación. Si no, se cae.
-4. `joints_set_value` recorre el movimiento sin física: mira si es el que esperabas y vuelve con `joints_reset`.
-5. `parts_set_material` en todo: sin masa no hay física que valga.
+4. `joints(do="set_value")` recorre el movimiento sin física: mira si es el que esperabas y vuelve con `joints(do="reset")`.
+5. `parts_edit(do="material")` en todo: sin masa no hay física que valga.
 6. `motion_simulate`. Con `draft: true` para probar y sin él para el dato que vas a contar. Mueve con `targets` (posición, velocidad o par). La primera vez tarda más porque calcula las formas de choque.
-7. `motion_get_series` para una curva y `motion_playback` para enseñársela al usuario.
+7. `motion_results(do="series")` para una curva y `motion_results(do="playback")` para enseñársela al usuario.
 8. Simula hasta **los dos** límites: pueden estar mal puestos y que otra pieza, o la mesa, frene antes.
 
-**¿Choca en cierta posición?** No hace falta simular: `joints_set_value` con el valor, `parts_check_collisions` y `joints_reset`. Prueba varios valores para saber dónde empieza el choque.
+**¿Choca en cierta posición?** No hace falta simular: `joints(do="set_value")` con el valor, `parts_check_collisions` y `joints(do="reset")`. Prueba varios valores para saber dónde empieza el choque.
 
 ## En vivo
 Para probar qué pasa si alguien aprieta, empuja o tira, sin escribir la simulación entera:
-1. `motion_live_start` con `anchors` para la base. La persona lo ve en su ventana y puede agarrar piezas a la vez que tú.
-2. `motion_live_drive` lleva una junta con esfuerzo limitado y la mantiene: así se aprieta una mordaza. `saturated` quiere decir que empuja al máximo contra algo.
-3. `motion_live_pull` tira de una pieza. Con `at_limit` la mano no pudo más; mira `moved_mm` para saber si cedió.
-4. `motion_live_apply` deja las piezas así, o `motion_live_control` con `stop` las devuelve.
+1. `motion_live(do="start")` con `anchors` para la base. La persona lo ve en su ventana y puede agarrar piezas a la vez que tú.
+2. `motion_live(do="drive")` lleva una junta con esfuerzo limitado y la mantiene: así se aprieta una mordaza. `saturated` quiere decir que empuja al máximo contra algo.
+3. `motion_live(do="pull")` tira de una pieza. Con `at_limit` la mano no pudo más; mira `moved_mm` para saber si cedió.
+4. `motion_live(do="apply")` deja las piezas así, o `motion_live(do="control")` con `stop` las devuelve.
 
 Lo que salga depende del rozamiento supuesto. Sirve para decidir; la cifra que vayas a contar, sácala de `motion_simulate`.
 
-**¿Choca en algún punto del recorrido?** `checks_add` con `{"kind": "no_clash"}` y `checks_run` lo barren entero ([requisitos](requisitos.md)).
+**¿Choca en algún punto del recorrido?** `checks(do="add")` con `{"kind": "no_clash"}` y `checks(do="run")` lo barren entero ([requisitos](requisitos.md)).
 
 ## Errores comunes
 - **Llamar «fuerza de apriete»** a lo que cuesta mover la junta en vacío. Para saber cuánto aprieta, tiene que haber algo entre medias.

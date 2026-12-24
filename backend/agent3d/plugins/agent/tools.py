@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from ...core.bus import CommandSpec, registry
 from ...core.errors import A3DError
+from .toolset import ALIASES, GROUPS
 
 if TYPE_CHECKING:
     from ...core.runtime import Runtime
@@ -22,6 +23,17 @@ _CONFIRM = {
     "type": "boolean",
     "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
 }
+_LOOK = {"type": "boolean", "description": "true para recibir además una imagen de cómo quedó, sin llamar a agent_look."}
+_KIND = {"query": "consulta", "edit": "cambia el proyecto", "session": "cambia la vista", "control": "acción"}
+MAX_STEPS = 20
+MAX_FIELD = 1200  # Una forma anidada más larga se resume; do="help" la da entera
+_REF = re.compile(r"\$(\d+)((?:\.\w+)+)")
+BATCH = "batch"
+BATCH_TEXT = (
+    "Varias herramientas en una sola llamada, en orden; se detiene en el primer error. Un argumento \"$1.id\" toma el campo `id` del resultado "
+    "del paso 1 (vale \"$2.parts.0\"). Úsalo siempre que ya sepas los pasos, por ejemplo crear un estudio, sujetar, cargar y calcular. "
+    f"Máximo {MAX_STEPS}. Las acciones que piden permiso no entran: llámalas solas."
+)
 
 
 def portable_schema(schema: dict[str, Any]) -> dict[str, Any]:
@@ -82,9 +94,17 @@ _COMMAND = re.compile(r"(?<![\w.«\"/])[a-z]+\.[a-z_]+\b(?!\.\w)")
 
 
 def tool_names(text: str) -> str:
-    """Los textos citan comandos («parts.snap») y la IA llama a herramientas (parts_snap). Entre comillas se queda como está: ahí se pide el comando."""
-    known = {s.name: s.tool_name for s in agent_specs()}
+    """Los textos citan comandos («parts.snap») y la IA llama a herramientas. Entre comillas se queda como está: ahí se pide el comando."""
+    known = {s.name: called(s.name) for s in agent_specs()}
     return _COMMAND.sub(lambda m: known.get(m[0], m[0]), text)
+
+
+def called(command: str) -> str:
+    """Cómo pide la IA un comando: parts_place(do="move"), o su nombre si va suelto."""
+    if command in ALIASES:
+        tool, action = ALIASES[command]
+        return f'{tool}(do="{action}")'
+    return command.replace(".", "_")
 
 
 def _translated(node: Any) -> Any:
@@ -98,7 +118,7 @@ def _translated(node: Any) -> Any:
 def describe(spec: CommandSpec) -> str:
     text = tool_names(spec.description)
     if spec.job:
-        text += "\nCálculo en segundo plano: si no termina a tiempo devuelve un trabajo; sigue con jobs_wait."
+        text += f"\nCálculo en segundo plano: si no termina a tiempo devuelve un trabajo; sigue con {called('jobs.wait')}."
     if spec.confirm:
         text += f"\nPide permiso al usuario antes de usarla: {spec.confirm}"
     if spec.examples:
@@ -113,10 +133,90 @@ def tool_schema(spec: CommandSpec) -> dict[str, Any]:
     return schema
 
 
+def _sentence(text: str) -> str:
+    first = " ".join(text.split("\n\n")[0].split())
+    return re.split(r"(?<=\.) (?=[A-ZÁÉÍÓÚ¿`])", first)[0]
+
+
+def _brief(field: dict[str, Any]) -> dict[str, Any]:
+    """Los objetos muy anidados ocupan más que el resto de la herramienta junta: se anuncian y se explican al pedirlos."""
+    if len(json.dumps(field, ensure_ascii=False)) <= MAX_FIELD:
+        return field
+    options = [o for o in field.get("anyOf", [field]) if o.get("type") != "null"]
+    kind = options[0].get("type", "object")
+    short = {"type": kind, "description": f"{field.get('description', '')} Su forma exacta: do=\"help\".".strip()}
+    if kind == "array":
+        short["items"] = {"type": "object"}
+    return short
+
+
+def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], list[CommandSpec]]:
+    """Una herramienta para varios comandos: su texto, su esquema (la unión de los parámetros) y sus comandos."""
+    title = GROUPS[tool][0]
+    specs = [registry.get(c) for c in actions.values()]
+    lines, fields = [f"{title}. Elige con `do`; do=\"help\" explica cada opción entera. * = obligatorio."], {}
+    for action, spec in zip(actions, specs, strict=True):
+        schema = tool_schema(spec)
+        required = set(schema.get("required", []))
+        names = [n + ("*" if n in required else "") for n in schema["properties"] if n != "confirmed"]
+        extra = [_KIND[spec.kind]] + (["pide permiso"] if spec.confirm else []) + (["cálculo largo"] if spec.job else [])
+        lines.append(f"- {action} ({', '.join(extra)}): {_sentence(tool_names(spec.description))} {', '.join(names)}".rstrip())
+        for name, field in schema["properties"].items():
+            if name != "confirmed":
+                fields.setdefault(name, []).append((action, _brief({k: v for k, v in field.items() if k != "default"})))
+    properties: dict[str, Any] = {"do": {"type": "string", "enum": [*actions, "help"], "description": "Qué hacer."},
+                                  "of": {"type": "string", "enum": list(actions), "description": "Con do=help: la opción que quieres ver entera, con sus parámetros."}}
+    for name, uses in fields.items():
+        shapes: dict[str, dict[str, Any]] = {}
+        texts: dict[str, list[str]] = {}
+        for action, field in uses:
+            shape = {k: v for k, v in field.items() if k != "description"}
+            shapes.setdefault(json.dumps(shape, sort_keys=True), shape)
+            if field.get("description"):
+                texts.setdefault(field["description"], []).append(action)
+        options = list(shapes.values())
+        merged = dict(options[0]) if len(options) == 1 else {"anyOf": options}
+        if texts:
+            merged["description"] = next(iter(texts)) if len(texts) == 1 else " · ".join(f"{'/'.join(a)}: {t}" for t, a in texts.items())
+        properties[name] = merged
+    if any(s.confirm for s in specs):
+        properties["confirmed"] = _CONFIRM
+    return "\n".join(lines), {"type": "object", "properties": properties, "required": ["do"], "additionalProperties": False}, specs
+
+
+def _batch_schema() -> dict[str, Any]:
+    step = {"type": "object", "properties": {"tool": {"type": "string", "description": "Nombre de la herramienta."},
+                                             "args": {"type": "object", "description": "Sus argumentos, con `do` si lo lleva."}},
+            "required": ["tool"], "additionalProperties": False}
+    return {"type": "object", "properties": {"steps": {"type": "array", "items": step, "minItems": 1, "maxItems": MAX_STEPS}, "look": _LOOK},
+            "required": ["steps"], "additionalProperties": False}
+
+
+def toolset() -> list[dict[str, Any]]:
+    """Las herramientas de la IA, antes de darles la forma de cada proveedor."""
+    specs = {s.name: s for s in agent_specs()}
+    out, grouped = [], set()
+    for tool, (title, actions) in GROUPS.items():
+        present = {a: c for a, c in actions.items() if c in specs}
+        if not present:
+            continue
+        text, schema, used = _merged(tool, present)
+        grouped.update(present.values())
+        out.append({"name": tool, "title": title, "text": text, "schema": schema, "specs": used})
+    for spec in specs.values():
+        if spec.name not in grouped:
+            out.append({"name": spec.tool_name, "title": spec.title, "text": describe(spec), "schema": tool_schema(spec), "specs": [spec]})
+    for t in out:
+        if any(s.kind in ("edit", "session") for s in t["specs"]):
+            t["schema"]["properties"]["look"] = _LOOK
+    out.append({"name": BATCH, "title": "Varios pasos en una llamada", "text": BATCH_TEXT, "schema": _batch_schema(), "specs": []})
+    return sorted(out, key=lambda t: t["name"])
+
+
 def definitions(fmt: Format) -> list[dict[str, Any]]:
     out = []
-    for spec in agent_specs():
-        name, text, schema = spec.tool_name, describe(spec), tool_schema(spec)
+    for t in toolset():
+        name, text, schema = t["name"], t["text"], t["schema"]
         if fmt == "openai":
             out.append({"type": "function", "function": {"name": name, "description": text, "parameters": schema}})
         elif fmt == "openai-responses":
@@ -126,17 +226,103 @@ def definitions(fmt: Format) -> list[dict[str, Any]]:
         elif fmt == "gemini":
             out.append({"name": name, "description": text, "parameters": _gemini(schema)})
         else:
+            specs = t["specs"]
             out.append({
-                "name": name, "title": spec.title, "description": text, "inputSchema": schema,
-                "annotations": {"title": spec.title, "readOnlyHint": spec.kind == "query",
-                                "destructiveHint": spec.confirm is not None, "openWorldHint": False},
+                "name": name, "title": t["title"], "description": text, "inputSchema": schema,
+                "annotations": {"title": t["title"], "readOnlyHint": bool(specs) and all(s.kind == "query" for s in specs),
+                                "destructiveHint": any(s.confirm for s in specs), "openWorldHint": False},
             })
     return out
 
 
+def _fail(code: str, message: str, hint: str, **details: Any) -> dict[str, Any]:
+    return {"ok": False, "error": {"code": code, "message": message, "hint": hint, "details": details or None}, "images": []}
+
+
+def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
+    """Traduce una herramienta a su comando, lo ejecuta y, si se pidió, añade la imagen."""
+    args = dict(arguments)
+    look = args.pop("look", False) is True
+    if name in GROUPS:
+        actions = GROUPS[name][1]
+        action = args.pop("do", None)
+        if action == "help":
+            wanted = args.get("of")
+            chosen = {a: c for a, c in actions.items() if wanted in (None, a)}
+            texts = {a: describe(registry.get(c)) for a, c in chosen.items()}
+            if wanted:
+                texts = {a: {"text": t, "params": tool_schema(registry.get(chosen[a]))["properties"]} for a, t in texts.items()}
+            return {"ok": True, "result": {"help": texts}, "images": []}
+        if action not in actions:
+            return _fail("params_invalid", f"{name} necesita `do` con una de sus opciones.", "Elige una de details.do.", do=list(actions))
+        name = actions[action]
+    out = _call(rt, name, args, wait)
+    if not out["ok"] and out["error"]["code"] == "params_invalid" and arguments.get("do"):
+        hint = out["error"].get("hint") or ""
+        out["error"] = {**out["error"], "hint": f'{hint} La forma exacta: do="help", of="{arguments["do"]}".'.strip()}
+    if look and out["ok"] and not out.get("job"):
+        seen = _call(rt, "agent.look", {}, wait)
+        out["images"] = out["images"] + seen["images"]
+    return out
+
+
+def _value(value: Any, done: list[Any]) -> Any:
+    """Sustituye "$1.id" por lo que devolvió ese paso."""
+    if isinstance(value, dict):
+        return {k: _value(v, done) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_value(v, done) for v in value]
+    found = _REF.fullmatch(value) if isinstance(value, str) else None
+    if not found:
+        return value
+    node = done[int(found[1]) - 1] if 0 < int(found[1]) <= len(done) else None
+    for key in found[2][1:].split("."):
+        try:
+            node = node[int(key)] if isinstance(node, list) else node[key]
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise A3DError("params_invalid", f"{value} no existe en los resultados anteriores.", hint="Mira qué devuelve ese paso.") from None
+    return node
+
+
+def _batch(rt: Runtime, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
+    steps = arguments.get("steps")
+    if not isinstance(steps, list) or not 0 < len(steps) <= MAX_STEPS or not all(isinstance(s, dict) and s.get("tool") for s in steps):
+        return _fail("params_invalid", f"`steps` es una lista de 1 a {MAX_STEPS} objetos con `tool` y `args`.", "Revisa la forma de `steps`.")
+    done: list[Any] = []
+    images: list[dict[str, str]] = []
+
+    def stop(n: int, error: dict[str, Any]) -> dict[str, Any]:
+        return {"ok": False, "images": images, "error": {**error, "message": f"Paso {n}: {error['message']}",
+                                                         "details": {"step": n, "results": done, "error": error.get("details")}}}
+
+    for n, step in enumerate(steps, 1):
+        name = step["tool"]
+        args = dict(step.get("args") or {})
+        command = GROUPS[name][1].get(args.get("do", ""), "") if name in GROUPS else name
+        spec = next((s for s in agent_specs() if command in (s.name, s.tool_name)), None)
+        if name == BATCH or (spec and spec.confirm):
+            return stop(n, {"code": "params_invalid", "message": f"{name} no puede ir dentro de {BATCH}.", "hint": "Llámala sola.", "details": None})
+        try:
+            out = _dispatch(rt, name, _value(args, done), wait)
+        except A3DError as exc:
+            return stop(n, exc.to_dict())
+        images += out["images"]
+        if not out["ok"]:
+            return stop(n, out["error"])
+        if out.get("job"):
+            return {"ok": True, "images": images, "job": out["job"], "result": {"results": done, "pending_steps": len(steps) - n},
+                    "note": f"El paso {n} sigue en curso. Espera con {called('jobs.wait')} y manda los que faltan."}
+        done.append(out["result"])
+    if arguments.get("look") is True:
+        images += _call(rt, "agent.look", {}, wait)["images"]
+    if len(json.dumps(done, ensure_ascii=False)) > MAX_CHARS:
+        done = [None] * (len(done) - 1) + [done[-1]]
+    return {"ok": True, "result": {"results": done}, "images": images}
+
+
 def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 45) -> dict[str, Any]:
     """Ejecuta una herramienta como la IA. Devuelve {ok, result | error, job?, images}."""
-    out = _call(rt, name, arguments, wait)
+    out = _batch(rt, arguments, wait) if name == BATCH else _dispatch(rt, name, arguments, wait)
     # La interfaz marca en el registro lo que no salió bien.
     if not out["ok"]:
         out["error"] = {**out["error"], **{k: tool_names(out["error"][k]) for k in ("message", "hint") if out["error"].get(k)}}
@@ -171,7 +357,7 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
         if not spec.agent:
             raise A3DError("not_for_agents", f"{spec.name} no está disponible para la IA.", status=403)
     except A3DError as exc:
-        known = [s.tool_name for s in agent_specs()]
+        known = [t["name"] for t in toolset()]
         return {"ok": False, "error": {**exc.to_dict(), "hint": "Usa uno de los nombres de details.tools.",
                                        "details": {"tools": known}}, "images": []}
     confirmed = bool(args.pop("confirmed", False)) if spec.confirm else False
@@ -183,13 +369,13 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
         # Un trabajo contesta igual que la herramienta que lo lanzó: su resultado o su error, no un sobre dentro de otro.
         info = rt.jobs.get(args["job"])
         if not info.finished:
-            return {"ok": True, "result": None, "images": [], "job": info.model_dump(exclude={"result"}), "note": f"Sigue en curso. Repite jobs_wait con job={info.id}."}
+            return {"ok": True, "result": None, "images": [], "job": info.model_dump(exclude={"result"}), "note": f"Sigue en curso. Repite {called('jobs.wait')} con job={info.id}."}
         response.job = info
     if response.job:
         info = rt.jobs.wait(response.job.id, wait)
         if not info.finished:
             return {"ok": True, "result": None, "images": [], "job": info.model_dump(exclude={"result"}),
-                    "note": f"Sigue en curso. Llama a jobs_wait con job={info.id}."}
+                    "note": f"Sigue en curso. Llama a {called('jobs.wait')} con job={info.id}."}
         if info.status != "done":
             error = info.error or {"code": "cancelled", "message": "Trabajo cancelado.", "hint": None}
             return {"ok": False, "error": error, "images": []}

@@ -5,7 +5,7 @@ import re
 
 from agent3d.core.runtime import REPO
 from agent3d.plugins.agent.mcp_server import local_definitions
-from agent3d.plugins.agent.tools import agent_specs, describe, tool_schema
+from agent3d.plugins.agent.tools import agent_specs, describe, tool_schema, toolset
 from agent3d.skill_docs import AREAS, write
 
 SKILL = REPO / "skill"
@@ -24,7 +24,7 @@ def test_links_exist():
 
 def test_tools_exist():
     local_definitions()
-    names = {s.tool_name for s in agent_specs()}
+    names = {t["name"] for t in toolset()}
     for path, text in DOCS.items():
         for word in re.findall(r"`([a-z]+_[a-z_]+)", text):
             if word.split("_")[0] in AREAS and path.name not in ("errores.md", "herramientas.md"):

@@ -133,7 +133,7 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
     if source == "server":
         cam = camera or ctx.session.camera
         if not ctx.doc.parts:
-            raise A3DError("nothing_visible", "El proyecto está vacío.", hint="Importa un STEP con import_step.")
+            raise A3DError("nothing_visible", "El proyecto está vacío.", hint="Importa un STEP con import.step.")
         pixels = render(ctx.doc, ctx.geometry, cam, p.width, p.height, set(p.highlight))
         Image.fromarray(pixels).save(path, "PNG")
         camera = cam

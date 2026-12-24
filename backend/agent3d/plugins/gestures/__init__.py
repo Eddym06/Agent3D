@@ -272,7 +272,7 @@ class AssignParams(Params):
 @command("gestures.assign", "Usar un gesto en un paso", kind="edit", examples=[{"step": "s_1a2b3c4d", "gesture": "g_1a2b3c4d"}, {"step": "s_1a2b3c4d", "gesture": None}])
 def assign(ctx: Context, p: AssignParams) -> dict[str, Any]:
     """Hace que la mano de un paso de armado repita un gesto grabado, con su herramienta: la punta va al tornillo y al eje del paso. El proyecto se queda
-    con una copia del movimiento (sin puntos de la cámara ni vídeo), así que se ve igual en otro PC. Se deshace con project_undo.
+    con una copia del movimiento (sin puntos de la cámara ni vídeo), así que se ve igual en otro PC. Se deshace con project.undo.
     `repeats` dice cuántos vaivenes harían falta de verdad para las vueltas del paso, cuántos caben en su duración y `real_seconds`, lo que
     tardaría al ritmo grabado: si sale mucho más que la duración, propón alargarla con steps.update."""
     step = get_step(ctx.doc, p.step)

@@ -33,4 +33,6 @@ def paint(ctx: Context, p: PaintParams) -> dict:
 
 Con eso ya existe como botón posible, endpoint, herramienta MCP y función. Cálculos largos: `job=True`, `ctx.job.progress(0.4, "Mallando")`, `ctx.job.check()`, `ctx.job.run_process([...])`, caché con `ctx.app.jobs.cache_key/cache_path`. Para aplicar cambios al terminar, `ctx.commit(lambda doc: ...)`. Datos persistentes propios en `doc.ext["<id>"]`; binarios en `app.project.results["<id>/archivo"]`; rutas binarias extra con `router` → `/api/x/<id>/...`. Emite eventos propios con `ctx.emit("<id>.algo", {...})`.
 
+La IA no ve un comando nuevo suelto si se parece a otros: añádelo a su grupo en `plugins/agent/toolset.py`. Una prueba limita el total de herramientas.
+
 Frontend, `src/plugins/<id>/index.ts` con `export default definePlugin({...})`: bancos, paneles, herramientas de vista, acciones con atajo, `onScene`, `onEvent`, textos en `messages`. Lee de `useStore`, cambia solo con `run()`/`runJob()`, dibuja solo con `SceneApi` y componentes de `src/ui`.

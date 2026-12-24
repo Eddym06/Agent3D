@@ -4,11 +4,11 @@
 
 ## Pasos
 1. La placa tiene que estar en el circuito ([electronica](electronica.md)).
-2. `firmware_set_program` con `files`: el principal es `main.ino`; puedes añadir `.h` y `.cpp` propios. Manda cada archivo entero. Los que no nombras se quedan igual.
-3. `firmware_compile`. `ok: false` no es un fallo de la herramienta: `errors` trae archivo, línea, columna, el mensaje del compilador y, en `hint`, lo que suele querer decir. Corrige **el primero** y repite: los demás suelen venir de él.
-4. `electronics_start` y `electronics_read` para ver si hace lo que debe. `firmware_send` escribe por serie.
+2. `firmware(do="set_program")` con `files`: el principal es `main.ino`; puedes añadir `.h` y `.cpp` propios. Manda cada archivo entero. Los que no nombras se quedan igual.
+3. `firmware(do="compile")`. `ok: false` no es un fallo de la herramienta: `errors` trae archivo, línea, columna, el mensaje del compilador y, en `hint`, lo que suele querer decir. Corrige **el primero** y repite: los demás suelen venir de él.
+4. `electronics(do="start")` y `electronics(do="read")` para ver si hace lo que debe. `firmware(do="send")` escribe por serie.
 
-**Si falta el compilador** (`compiler_missing`): `firmware_tools` dice qué se descargaría. `firmware_install_tools` pide permiso: enséñale el mensaje al usuario. Si ya tiene Arduino IDE 2 con el núcleo AVR, se usa ese.
+**Si falta el compilador** (`compiler_missing`): `firmware(do="status")` dice qué se descargaría. `firmware(do="install")` pide permiso: enséñale el mensaje al usuario. Si ya tiene Arduino IDE 2 con el núcleo AVR, se usa ese.
 
 ## Escribir un programa que se pueda comprobar
 - Sin `delay` largos en `loop()`: usa `millis()`. Así responde a la vez a la serie y a los sensores.

@@ -21,13 +21,13 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 | Código | Qué hacer |
 |---|---|
-| `unsaved_changes` | Ofrece guardar con `project_save`. `discard: true` solo si el usuario acepta perderlos |
+| `unsaved_changes` | Ofrece guardar con `project_file(do="save")`. `discard: true` solo si el usuario acepta perderlos |
 | `file_exists` | Usa otro nombre. `overwrite: true` solo con permiso |
-| `file_not_found` | Mira `details` o `project_list_files` |
+| `file_not_found` | Mira `details` o `project_file(do="list_files")` |
 | `path_forbidden` | El archivo está fuera de las carpetas permitidas: hay que subirlo o añadir su carpeta a `AGENT3D_ROOTS` |
 | `a3d_corrupt`, `a3d_invalid`, `a3d_unsafe` | El proyecto está dañado o no es de fiar. Pide otra copia o el STEP original |
 | `a3d_newer` | Hace falta actualizar Agent3D |
-| `checkpoint_not_found` | Los puntos de control se pierden al cerrar el proyecto. Usa `project_undo` |
+| `checkpoint_not_found` | Los puntos de control se pierden al cerrar el proyecto. Usa `project_history(do="undo")` |
 
 ## Importar
 
@@ -46,22 +46,22 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 | Código | Qué hacer |
 |---|---|
-| `nothing_visible` | Todo está oculto: `parts_show_all` |
-| `render_failed` | No se pudo dibujar sin navegador. Sigue con los datos (`parts_check_collisions`, `measure_take`) y pide al usuario que abra Agent3D en el navegador |
+| `nothing_visible` | Todo está oculto: `parts_edit(do="show_all")` |
+| `render_failed` | No se pudo dibujar sin navegador. Sigue con los datos (`parts_check_collisions`, `measure(do="take")`) y pide al usuario que abra Agent3D en el navegador |
 
 ## Colocar, juntas y simular
 
 | Código | Qué hacer |
 |---|---|
-| `part_locked` | El usuario la bloqueó a propósito. Pregunta antes de `parts_set_locked` |
-| `snap_mismatch`, `snap_unsupported`, `snap_same_part` | Plana con plana o cilindro con cilindro, de piezas distintas. Mira los tipos con `measure_entities` |
-| `joint_would_break` | Usa `parts_reset_pose` o incluye las dos piezas. No borres la junta para salir del paso |
-| `joint_not_home` | `joints_reset` y repite |
-| `joint_locked`, `joint_exists` | Ya están unidas. Mira `joints_list` |
+| `part_locked` | El usuario la bloqueó a propósito. Pregunta antes de `parts_edit(do="lock")` |
+| `snap_mismatch`, `snap_unsupported`, `snap_same_part` | Plana con plana o cilindro con cilindro, de piezas distintas. Mira los tipos con `measure(do="entities")` |
+| `joint_would_break` | Usa `parts_place(do="reset")` o incluye las dos piezas. No borres la junta para salir del paso |
+| `joint_not_home` | `joints(do="reset")` y repite |
+| `joint_locked`, `joint_exists` | Ya están unidas. Mira `joints(do="list")` |
 | `joint_origin`, `face_no_axis` | Indica `face` con un agujero, un eje o una cara plana |
 | `joint_unreachable`, `joint_out_of_limits` | El mecanismo no llega. `hint` o `message` dan el valor posible |
-| `loop_open` | El lazo no cierra: `joints_reset`, y si sigue, revisa origen y eje |
-| `floor_overlap` | Hay piezas bajo el suelo: `parts_drop_to_plane`, o `floor_z` |
+| `loop_open` | El lazo no cierra: `joints(do="reset")`, y si sigue, revisa origen y eje |
+| `floor_overlap` | Hay piezas bajo el suelo: `parts_place(do="drop")`, o `floor_z` |
 | `nothing_moves` | Todo está fijo. Quita un anclaje o cambia una junta `fixed` |
 | `too_many_pairs` | Une con juntas fijas lo que no se mueve entre sí, o usa `draft` |
 | `simulation_diverged` | Suele ser por piezas metidas unas en otras: `parts_check_collisions` |
@@ -70,19 +70,19 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 | Código | Qué hacer |
 |---|---|
-| `no_steps` | Créalos con `steps_propose` |
+| `no_steps` | Créalos con `steps(do="propose")` |
 | `step_axis` | Una rosca necesita `axis`, la dirección del tornillo |
 | `no_grasp` | Prueba otro gesto; puede que no quepan los dedos, y eso también es un dato |
 | `file_busy` | El archivo está abierto en otro programa, casi siempre Excel. Pide que lo cierren |
-| `point_missing`, `point_lost`, `cable_short` | A un punto le falta su sitio o su pieza. Mira `cables_list` |
-| `example_unfit` | Ese ejemplo no va con este objeto: `scenes_create` |
+| `point_missing`, `point_lost`, `cable_short` | A un punto le falta su sitio o su pieza. Mira `cables(do="list")` |
+| `example_unfit` | Ese ejemplo no va con este objeto: `scenes(do="create")` |
 | `joint_limit`, `joint_fixed` | La animación pide un movimiento que la junta no permite |
 
 ## Resistencia
 
 | Código | Qué hacer |
 |---|---|
-| `fea_tools_missing` | Falta Gmsh o CalculiX: `fea_install_tools`, con permiso |
+| `fea_tools_missing` | Falta Gmsh o CalculiX: `fea_install(do="install")`, con permiso |
 | `checksum`, `download_failed` | Repite una vez. Si sigue, que el usuario los instale a mano |
 | `study_incomplete` | Falta una fijación, una carga o el material: el mensaje lo dice |
 | `not_held` | La pieza se escapa hacia donde indica el mensaje. Añade una fijación ahí |
@@ -97,7 +97,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | Código | Qué hacer |
 |---|---|
 | `entity_invalid`, `measure_refs` | Da la pieza y **una** cosa suya: `face`, `edge` o `point` |
-| `no_axis`, `no_radius`, `no_direction` | Esa cara no sirve para eso. Elige otra en `measure_entities` |
+| `no_axis`, `no_radius`, `no_direction` | Esa cara no sirve para eso. Elige otra en `measure(do="entities")` |
 | `view_missing` | Un dibujo necesita `view.camera`: la `camera` que devolvió `agent_look` |
 | `panel_command` | Ese comando no puede ir en un panel: solo ediciones y vista, sin permiso ni cálculos largos |
 | `panel_path`, `panel_slot`, `panel_params` | Ejecuta el comando a mano, mira su forma y corrige el camino |
@@ -106,10 +106,10 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 | Código | Qué hacer |
 |---|---|
-| `nothing_to_print` | No hay piezas elegidas: `print_include`. Las compradas empiezan fuera |
+| `nothing_to_print` | No hay piezas elegidas: `print_prepare(do="include")`. Las compradas empiezan fuera |
 | `material_unknown` | Usa un material de impresión: pla, petg, abs, nylon, tpu… |
-| `slicer_missing` | Falta OrcaSlicer. Propón `print_install_slicer`; pide permiso porque descarga un programa |
-| `profile_not_found` | Los nombres son exactos: búscalos con `print_profiles` |
+| `slicer_missing` | Falta OrcaSlicer. Propón `print_prepare(do="install_slicer")`; pide permiso porque descarga un programa |
+| `profile_not_found` | Los nombres son exactos: búscalos con `print_prepare(do="profiles")` |
 | `too_big` | `details.parts` dice cuáles y cuánto miden. Prueba otra orientación o impresora; si no, hay que dividirlas en el CAD |
 | `not_solid` | La pieza tiene huecos en la superficie: se repara en el CAD |
 | `face_not_flat` | Elige una cara plana para apoyar |
@@ -130,12 +130,12 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | Código | Qué hacer |
 |---|---|
 | `component_not_found`, `component_type`, `pin_not_found` | Mira `details.known`. Un extremo es `componente.PIN`, con el nombre impreso en la placa |
-| `electronics_empty`, `no_program`, `program_empty` | Falta el circuito (`electronics_apply`) o el programa (`firmware_set_program`) |
-| `electronics_off` | Enciende con `electronics_start` |
+| `electronics_empty`, `no_program`, `program_empty` | Falta el circuito (`electronics(do="apply")`) o el programa (`firmware(do="set_program")`) |
+| `electronics_off` | Enciende con `electronics(do="start")` |
 | `electronics_invalid` | La electrónica del archivo es de una versión más nueva o está dañada. Dilo; no la sobrescribas |
 | `compile_failed` | El programa tiene errores: archivo, línea y mensaje van en `details.errors` |
-| `compiler_missing` | Falta arduino-cli. `firmware_install_tools`, con permiso |
+| `compiler_missing` | Falta arduino-cli. `firmware(do="install")`, con permiso |
 | `compiler_failed` | El compilador no arrancó. Enseña `details` al usuario |
 | `node_missing`, `emulator_missing` | Falta Node.js o las dependencias de la interfaz. Lo instala el usuario |
 | `board_failed` | La placa no pudo arrancar. Vuelve a compilar; si sigue, informa |
-| `joint_led` | Esa junta la mueve ahora un servo. Tira de la pieza con `motion_live_pull` |
+| `joint_led` | Esa junta la mueve ahora un servo. Tira de la pieza con `motion_live(do="pull")` |

@@ -14,7 +14,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from agent3d.api.app import create_app
-from agent3d.plugins.agent.tools import _picture, agent_specs, call_tool, definitions
+from agent3d.plugins.agent.tools import _picture, agent_specs, call_tool, definitions, toolset
+from agent3d.plugins.agent.toolset import ALIASES
 
 
 def skip_without_gl(out):
@@ -32,7 +33,7 @@ def find(node, key):
 @pytest.mark.parametrize("fmt", ["openai", "openai-responses", "anthropic", "gemini", "mcp"])
 def test_definitions_are_portable(rt, fmt):
     tools = definitions(fmt)
-    assert len(tools) == len(agent_specs()) > 10
+    assert len(tools) == len(toolset()) > 10
     for t in tools:
         body = t.get("function", t)
         schema = body.get("parameters") or body.get("input_schema") or body.get("inputSchema")
@@ -227,3 +228,50 @@ def test_two_windows_answering_at_once_leave_one_whole_picture(prensa):
     Image.open(io.BytesIO(first)).load()
     folder = capture.image_path(prensa, cid).parent
     assert capture.image_path(prensa, cid).read_bytes() == first and not list(folder.glob("*.tmp"))
+
+
+def test_few_tools_cover_every_command(prensa):
+    """La IA ve pocas herramientas, pero no pierde ningún comando."""
+    tools = definitions("mcp")
+    assert len(tools) <= 55
+    reachable = {s.name for t in toolset() for s in t["specs"]}
+    assert reachable == {s.name for s in agent_specs()}
+    assert not set(ALIASES) - reachable, "un grupo nombra un comando que no existe"
+    assert len(json.dumps(tools, ensure_ascii=False)) < 180_000
+
+
+def test_a_grouped_tool_runs_its_command(prensa):
+    assert call_tool(prensa, "view", {"do": "select", "parts": ["p_base"]})["result"]["parts"] == ["p_base"]
+    lost = call_tool(prensa, "view", {"parts": ["p_base"]})
+    assert lost["error"]["code"] == "params_invalid" and "select" in lost["error"]["details"]["do"]
+    wrong = call_tool(prensa, "view", {"do": "select", "volumen": 1})
+    assert 'do="help", of="select"' in wrong["error"]["hint"]
+    explained = call_tool(prensa, "view", {"do": "help", "of": "set"})["result"]["help"]
+    assert list(explained) == ["set"] and "explode" in explained["set"]["params"]
+
+
+def test_batch_runs_steps_in_order_and_chains_results(prensa):
+    out = call_tool(prensa, "batch", {"steps": [
+        {"tool": "view", "args": {"do": "select", "parts": ["p_base"]}},
+        {"tool": "parts_inspect", "args": {"parts": "$1.parts"}},
+    ]})
+    assert out["ok"], out
+    assert len(out["result"]["results"]) == 2
+    broken = call_tool(prensa, "batch", {"steps": [
+        {"tool": "view", "args": {"do": "select", "parts": ["p_rod"]}},
+        {"tool": "view", "args": {"do": "select", "parts": ["p_nada"]}},
+        {"tool": "view", "args": {"do": "select", "parts": ["p_base"]}},
+    ]})
+    assert not broken["ok"] and broken["error"]["details"]["step"] == 2
+    assert prensa.project.session.selection.parts == ["p_rod"], "se detiene en el primer error"
+
+
+def test_batch_never_grants_permission(prensa):
+    out = call_tool(prensa, "batch", {"steps": [{"tool": "versions", "args": {"do": "delete", "version": "v", "confirmed": True}}]})
+    assert not out["ok"] and "no puede ir dentro" in out["error"]["message"]
+
+
+def test_look_returns_the_picture_with_the_change(prensa):
+    out = call_tool(prensa, "parts_edit", {"do": "color", "parts": ["p_base"], "color": "#ff0000", "look": True})
+    skip_without_gl(call_tool(prensa, "agent_look", {}))
+    assert out["ok"] and out["images"]

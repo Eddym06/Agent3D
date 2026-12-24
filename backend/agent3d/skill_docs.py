@@ -6,7 +6,7 @@ import json
 import sys
 from typing import Any
 
-from .plugins.agent.tools import agent_specs, describe, tool_schema
+from .plugins.agent.tools import agent_specs, called, describe, tool_schema, toolset
 
 AREAS = {
     "project": "Proyecto e historial", "import": "Importar", "parts": "Piezas", "groups": "Grupos", "view": "Vista del usuario",
@@ -16,7 +16,7 @@ AREAS = {
     "materials": "Materiales", "fea": "Resistencia", "verify": "Verificación geométrica", "checks": "Requisitos", "safety": "Revisión de riesgos",
     "fits": "Ajustes y probetas", "print": "Impresión 3D", "versions": "Versiones", "panels": "Paneles", "jobs": "Trabajos en segundo plano",
 }
-_KIND = {"query": "consulta", "edit": "modifica el proyecto; se deshace con project_undo", "session": "cambia la vista; no entra en el historial",
+_KIND = {"query": "consulta", "edit": "modifica el proyecto; se deshace con project_history(do=\"undo\")", "session": "cambia la vista; no entra en el historial",
          "control": "acción sobre archivos o el historial"}
 
 
@@ -36,6 +36,13 @@ def write(check: bool = False) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
     return 0
+
+
+def _example(command: str, args: dict[str, Any]) -> str:
+    tool, _, chosen = called(command).partition("(")
+    if chosen:
+        args = {"do": chosen.split('"')[1], **args}
+    return f"{tool}({json.dumps(args, ensure_ascii=False)})"
 
 
 def _type(s: dict[str, Any]) -> str:
@@ -77,7 +84,7 @@ def _range(s: dict[str, Any]) -> str:
 
 def render() -> str:
     specs = agent_specs()
-    out = ["# Herramientas", "", f"Generado con `agent3d skill`; no lo edites a mano. {len(specs)} herramientas.", "",
+    out = ["# Herramientas", "", f"Generado con `agent3d skill`; no lo edites a mano. {len(toolset())} herramientas para {len(specs)} acciones.", "",
            "Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.", ""]
     seen = sorted({s.name.split(".")[0] for s in specs}, key=lambda a: (list(AREAS).index(a) if a in AREAS else 99, a))
     for area in seen:
@@ -86,7 +93,7 @@ def render() -> str:
             schema = tool_schema(spec)
             text = describe(spec).split("\nEjemplos: ")[0].split("\nCálculo en segundo plano")[0].split("\nPide permiso")[0]
             tags = [_KIND[spec.kind]] + (["cálculo largo (trabajo)"] if spec.job else []) + (["**pide permiso antes**: " + spec.confirm] if spec.confirm else [])
-            out += [f"### {spec.tool_name}", f"*{spec.title}* · {'; '.join(tags)}", "", " ".join(text.split()), ""]
+            out += [f"### {called(spec.name)}", f"*{spec.title}* · {'; '.join(tags)}", "", " ".join(text.split()), ""]
             required = schema.get("required", [])
             for name, s in schema["properties"].items():
                 if name == "confirmed":
@@ -97,6 +104,6 @@ def render() -> str:
             if schema["properties"]:
                 out.append("")
             for e in spec.examples[:3]:
-                out.append(f"`{spec.tool_name}({json.dumps(e, ensure_ascii=False)})`  ")
+                out.append(f"`{_example(spec.name, e)}`  ")
             out.append("")
     return "\n".join(line.rstrip() if not line.endswith("  ") else line for line in out).rstrip() + "\n"

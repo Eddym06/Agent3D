@@ -114,7 +114,7 @@ python examples\api\agente_minimo.py "Abre la prensa y dime qué choca al cerrar
 Tu programa debe hacer dos cosas:
 
 - **Pedir permiso a la persona** cuando una herramienta responda `confirmation_required`, y repetir la llamada con `confirmed: true` solo si acepta. Quita ese campo de lo que escriba el modelo.
-- **Seguir los cálculos largos**: si llega `job` con `result: null`, llama a `jobs_wait`.
+- **Seguir los cálculos largos**: si llega `job` con `result: null`, llama a `jobs` con `do="wait"`.
 
 ### Por MCP
 

@@ -3,13 +3,13 @@
 **Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hoy hay Arduino Uno, servo SG90 y pantalla LCD 1602 por I2C. Es **continuidad y comportamiento**, no SPICE: no calcula corrientes de cada cable, caídas de tensión ni calor.
 
 ## Pasos
-1. `electronics_catalog` da los tipos, sus pines con el nombre impreso y de dónde sale cada cifra. No inventes pines.
-2. `electronics_apply` monta todo **de una vez**: `components`, `wires` (`{"from": "uno.D9", "to": "servo.SIG"}`) y `programs`. Lee `warnings` y arréglalos antes de seguir.
-3. Un servo mueve una junta con `drives`: valor de la junta = `scale` × ángulo del servo + `offset`. La junta tiene que existir (`joints_list`) y tener bien puestos sus límites.
-4. `firmware_compile` y corrige lo que diga ([firmware](firmware.md)).
-5. `electronics_start` enciende: el programa corre en un emulador, a la par que la física. Sujeta la base con `anchors` si ninguna junta la une al suelo.
-6. `electronics_read` con `seconds` deja pasar el tiempo y dice qué ocurrió. Compara `during` con lo que debía hacer el programa: `angle_min` y `angle_max` del servo, los textos de `screens` y lo que salió por `serial`.
-7. `motion_live_control` pausa, reinicia o apaga.
+1. `electronics(do="catalog")` da los tipos, sus pines con el nombre impreso y de dónde sale cada cifra. No inventes pines.
+2. `electronics(do="apply")` monta todo **de una vez**: `components`, `wires` (`{"from": "uno.D9", "to": "servo.SIG"}`) y `programs`. Lee `warnings` y arréglalos antes de seguir.
+3. Un servo mueve una junta con `drives`: valor de la junta = `scale` × ángulo del servo + `offset`. La junta tiene que existir (`joints(do="list")`) y tener bien puestos sus límites.
+4. `firmware(do="compile")` y corrige lo que diga ([firmware](firmware.md)).
+5. `electronics(do="start")` enciende: el programa corre en un emulador, a la par que la física. Sujeta la base con `anchors` si ninguna junta la une al suelo.
+6. `electronics(do="read")` con `seconds` deja pasar el tiempo y dice qué ocurrió. Compara `during` con lo que debía hacer el programa: `angle_min` y `angle_max` del servo, los textos de `screens` y lo que salió por `serial`.
+7. `motion_live(do="control")` pausa, reinicia o apaga.
 
 **Alimentación:** cada componente necesita su tensión **y** la masa unida a la de la placa. Sin masa común, la señal no llega. En un Uno el I2C son A4 (SDA) y A5 (SCL).
 
@@ -17,8 +17,8 @@
 
 ## Probar fallos
 Con el montaje encendido:
-- **Cable suelto:** `electronics_apply` con `remove`. El servo afloja y el programa sigue. Vuelve a unirlo con `wires`.
-- **Servo atascado:** sujeta la pieza con `motion_live_pull`. Con `stalled: true` empuja al máximo y `current_mA` sube.
+- **Cable suelto:** `electronics(do="apply")` con `remove`. El servo afloja y el programa sigue. Vuelve a unirlo con `wires`.
+- **Servo atascado:** sujeta la pieza con `motion_live(do="pull")`. Con `stalled: true` empuja al máximo y `current_mA` sube.
 
 ## Errores comunes
 - **Leer una sola vez al final:** con `seconds: 5` un servo que va y vuelve puede acabar donde empezó. Mira `during`.

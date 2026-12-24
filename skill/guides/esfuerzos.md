@@ -3,14 +3,14 @@
 **Cuándo:** comparar diseños de **una** pieza maciza con apoyos y cargas conocidos. No sirve para declarar que algo aguantará.
 
 ## Pasos
-1. `fea_tools`. Si falta algo, `fea_install_tools` descarga Gmsh y CalculiX: pide permiso.
+1. `fea_install(do="status")`. Si falta algo, `fea_install(do="install")` descarga Gmsh y CalculiX: pide permiso.
 2. Pregunta la carga: cuánto, dónde y hacia dónde. 1 kg colgado son 9,81 N. Si no lo sabe, propón un valor y di que es supuesto.
-3. `fea_create_study`. La pieza necesita STEP, un solo sólido y material con módulo de Young.
-4. Busca las caras con `measure_entities`: tipo, área, centro y normal. No adivines un id.
-5. `fea_set_fixture` donde de verdad se sujeta. `fixed` = no se mueve nada; `slide` = apoyada: resbala, pero tampoco se levanta.
-6. `fea_set_load`: `force` en N totales, `pressure` en MPa, `moment` en N·m. `-z` es hacia abajo en el mundo; `push` empuja contra la cara. Se reparte por toda la cara: si la carga real entra más arriba, añade el par que falta con `moment`.
+3. `fea_study(do="create")`. La pieza necesita STEP, un solo sólido y material con módulo de Young.
+4. Busca las caras con `measure(do="entities")`: tipo, área, centro y normal. No adivines un id.
+5. `fea_study(do="set_fixture")` donde de verdad se sujeta. `fixed` = no se mueve nada; `slide` = apoyada: resbala, pero tampoco se levanta.
+6. `fea_study(do="set_load")`: `force` en N totales, `pressure` en MPa, `moment` en N·m. `-z` es hacia abajo en el mundo; `push` empuja contra la cara. Se reparte por toda la cara: si la carga real entra más arriba, añade el par que falta con `moment`.
 7. `fea_solve` con `quality: "draft"` para ver si el planteamiento tiene sentido; después `normal`. Una pieza corriente tarda unos 10 s, y 3 s si solo cambian las cargas. Para una cifra que importe, `converge: true`: son hasta tres cálculos y puede tardar minutos.
-8. `fea_show` lo enseña y `fea_probe` lee un punto.
+8. `fea_results(do="show")` lo enseña y `fea_results(do="probe")` lee un punto.
 
 ## Cómo leerlo
 - `factor` 1 = empieza a deformarse para siempre (o a romper, si `basis` es `ultimate`). Un factor de cientos casi siempre delata una carga o una unidad equivocada.

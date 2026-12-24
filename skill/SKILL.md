@@ -7,7 +7,7 @@ description: Usar Agent3D para ver, ensamblar, medir, simular, analizar, documen
 
 Agent3D es una mesa de trabajo 3D compartida: el usuario la ve en su navegador y tú la manejas con herramientas. Los dos ejecutáis exactamente los mismos comandos sobre el mismo proyecto, y tu cursor (naranja) se ve moverse antes de cada acción.
 
-**No diseña geometría.** Otra herramienta hace el CAD y entrega un STEP, a veces con un JSON de materiales y juntas. Si hay que cambiar la forma de una pieza, explica qué cambiar, pide el STEP nuevo y vuelve a importarlo.
+**No diseña piezas.** Otra herramienta hace el CAD y entrega un STEP, a veces con un JSON de materiales y juntas. Sí hace [retoques](guides/retoques.md) en la pieza: agujeros, bordes, una cara plana o partirla en dos; quedan anotados para pasarlos al CAD. Si hay que rediseñar, explica qué cambiar, pide el STEP nuevo y vuelve a importarlo.
 
 ## Conexión
 
@@ -17,15 +17,21 @@ Agent3D es una mesa de trabajo 3D compartida: el usuario la ve en su navegador y
 
 Toda respuesta trae `ok`. Si es `false`, lee `error.message`, `error.hint` y `error.details`: suelen incluir los identificadores válidos.
 
+## Las herramientas
+
+Cada herramienta agrupa acciones parecidas y eliges con `do`: `parts_place(do="move", …)`. `do="help"` explica sus opciones, y con `of` una entera con sus parámetros.
+
+Para gastar menos llamadas: `batch` manda varios pasos juntos y deja usar lo que devolvió uno en el siguiente (`"$1.id"`); `look: true` devuelve la imagen junto con el cambio. Los cálculos ya esperan solos hasta 45 s.
+
 ## Cómo trabajar
 
 1. **Mira antes de tocar.** `project_get_state` da piezas, juntas y pasos con sus ids; `agent_look` te da una imagen.
 2. **Usa ids, no nombres.** `p_…` pieza, `f_…` cara, `j_…` junta. Los ids de cara cambian si cambia la forma de la cara: vuelve a consultarlos tras importar.
 3. **Un cambio, una comprobación.** Tras cada paso importante, `agent_look` y el dato numérico que toque. La imagen y el número deben contar lo mismo. Si `source` es `server`, no hay navegador abierto y solo ves las piezas.
-4. **Guarda un punto de control** (`project_checkpoint`) antes de probar variantes, y vuelve con `project_restore`. `project_undo` deshace cualquier edición.
-5. **Señala, no solo cuentes.** `annotations_add` deja una nota sobre la pieza o la cara exacta.
-6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs_wait` hasta que acabe: entonces devuelve el resultado, o el error, de la herramienta que lo lanzó. No repitas la llamada original.
-- **Atiende los pedidos.** La persona señala algo con «Cambiar» y lo pide. Si una respuesta trae `pending_requests`, o quieres quedarte a la escucha, usa `annotations_requests` (con `wait`), míralo con `annotations_read` y ciérralo con `annotations_edit` (`resolved: true` y `reply` con lo que hiciste).
+4. **Guarda un punto de control** (`project_history(do="checkpoint")`) antes de probar variantes, y vuelve con `project_history(do="restore")`. `project_history(do="undo")` deshace cualquier edición.
+5. **Señala, no solo cuentes.** `annotations(do="add")` deja una nota sobre la pieza o la cara exacta.
+6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs(do="wait")` hasta que acabe: entonces devuelve el resultado, o el error, de la herramienta que lo lanzó. No repitas la llamada original.
+- **Atiende los pedidos.** La persona señala algo con «Cambiar» y lo pide. Si una respuesta trae `pending_requests`, o quieres quedarte a la escucha, usa `annotations_requests` (con `wait`), míralo con `annotations(do="read")` y ciérralo con `annotations(do="edit")` (`resolved: true` y `reply` con lo que hiciste).
 - **Propón qué probar.** Con un diseño abierto, `annotations_suggest` pone en el «+» de la persona hasta cuatro cosas concretas de ese diseño (una prueba de resistencia, preparar la impresión). Solo lo que puedas cumplir.
 
 Unidades siempre: mm, grados, kg, kg/m³, N, N·m, MPa, s. Z hacia arriba. Cuaterniones `[x, y, z, w]`.
