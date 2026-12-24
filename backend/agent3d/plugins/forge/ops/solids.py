@@ -64,7 +64,7 @@ MORE = [*PLACE, Field("center", "flag", "La mitad a cada lado de su base")]
 
 
 # Cómo se le cuenta cada forma a la persona. Una que no esté sale con el nombre del lenguaje.
-NAMES = {"box": "caja", "cylinder": "cilindro", "cone": "cono", "sphere": "esfera", "prism": "prisma", "slot": "ranura", "profile": "contorno", "revolve": "torneado", "loft": "transición", "text": "texto", "tube": "tubo", "sweep": "barrido", "coil": "muelle", "gear": "engranaje"}
+NAMES = {"box": "caja", "cylinder": "cilindro", "cone": "cono", "sphere": "esfera", "prism": "prisma", "slot": "ranura", "profile": "contorno", "revolve": "torneado", "loft": "transición", "text": "texto", "tube": "tubo", "sweep": "barrido", "coil": "muelle", "gear": "engranaje", "heightmap": "mapa de alturas", "thicken": "superficie con grosor"}
 
 
 @op("add", "Suma una forma. La primera línea de una pieza es un add", MORE, "pie = add box [40, 60, 5] mm at [0, 0, 0]")

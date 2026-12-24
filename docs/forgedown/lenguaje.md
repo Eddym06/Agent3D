@@ -144,6 +144,30 @@ base = constrain torcida [
 
 Solo se pueden restringir dibujos de rectas y arcos circulares (no elipses, splines ni otros contornos de `svg` o `dxf`). El resultado tiene que seguir siendo un contorno válido: se niegan un tramo de longitud cero, un arco sin recorrido o despegado de sus extremos, un contorno que se cruza o se toca consigo mismo y un hueco que sale de su contorno o lo toca.
 
+## Superficies
+
+Formas suaves sin esculpido libre: una transición entre varios contornos, una rejilla de alturas y el grosor de una superficie. `skin` no cambia la pieza: deja una **superficie abierta** que después se engrosa con `thicken`.
+
+```
+piel = skin [base, media, boca] h 30 mm levels [10 mm, 30 mm] guides [[[0, -20, 0], [0, -12, 10], [0, -8, 30]], …]
+cuenco = add thicken piel by 3 mm at [0, 0, 0]
+colina = add heightmap [[1, 2, 1], [2, 4, 2], [1, 2, 1]] mm size [60, 40] mm at [0, 0, 0]
+tolva = add loft points base to [media, boca] levels [10 mm, 30 mm] h 30 mm guides [[[x, y, z], …], …] at [0, 0, 0]
+```
+
+| Operación | Qué hace |
+|---|---|
+| `loft points … to … h … [levels …] [guides …]` | Transición cerrada entre dos o más contornos. Con un solo `to`, dos contornos, es la transición recta de siempre; con varios contornos o guías, la superficie pasa por todos ellos. `to` puede ser una lista de contornos o dibujos planos. `levels` da la altura de cada contorno de `to` (la última es `h`); sin él se reparten a igual distancia. |
+| `skin [contornos…] h … [levels …] [guides …]` | La misma transición, pero **abierta** (sin las tapas), lista para darle grosor. El primer contorno puede ser un solo punto `[x, y]`. |
+| `thicken superficie by 3 mm` | Forma para `add`, `cut` o `keep`: da grosor a una superficie hecha con `skin` y la cierra en un sólido. Positivo hacia la normal de la superficie y negativo al otro lado. |
+| `heightmap [[alturas…], …] size [ancho, fondo]` | Sólido entre una base plana en `z=0` y la superficie que **pasa por** la rejilla de alturas: cada fila es una `y` y cada columna una `x`, en mm. Todas las alturas son de 0 en adelante. Se coloca con `at`, `turn`, etc., como las demás formas. |
+
+**Caras.** `heightmap` nombra `surface` (la cara de arriba), `bottom` (la base), `sides` y `side[0]`…`side[3]` (delante, derecha, detrás e izquierda). `thicken` nombra `skin` (la superficie original), `offset` (la desplazada) y `rim` (los cantos que cierran el grosor); además tiene las seis direcciones cuando son planas. `loft` conserva `start`, `end`, `sides` y las seis direcciones.
+
+**Guías.** Cada guía es un camino `[[x, y, z], …]` de abajo arriba que pasa por todos los contornos y no se cruza con otra. Con guías, cada tramo de un contorno entre dos guías tiene que ser una sola recta o arco: pon las guías en los vértices (o quita `guides` y deja que la superficie pase por los contornos sin guías).
+
+Se niegan: guías que no tocan un contorno, se cruzan o siguen otro orden; un contorno que se cruza; superficies que se atraviesan a sí mismas; una rejilla que se dobla o se hunde por debajo de la base, una con alturas negativas o todas cero; un grosor de cero o **mayor que el radio de curvatura** de la superficie; y un sólido que no cierra. La comprobación de que una superficie no se atraviesa se hace sobre su malla, con la tolerancia de la pieza; un cruce más pequeño que esa tolerancia puede pasar. El radio de curvatura se mide por muestreo denso de la superficie.
+
 ## Chapa
 
 Piezas de grosor constante: una base plana, pestañas dobladas en sus cantos y su desplegado.

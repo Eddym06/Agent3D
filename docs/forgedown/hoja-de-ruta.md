@@ -10,21 +10,24 @@
 
 **Hecho (24-12-2026):** restricciones en el dibujo plano: `constrain` con `horizontal`, `vertical`, `parallel`, `perpendicular`, `tangent`, `equal`, `coincident`, `distance`, `angle`, `radius` y `symmetry` sobre tramos, puntos (`.start`, `.end`, `.center`), `origin` y los ejes `x` e `y`. Se resuelven con mínimos cuadrados de scipy (`least_squares`), repetibles, partiendo de las coordenadas escritas hacia la solución más cercana. Cuenta grados de libertad y dice qué puntos o radios quedan sueltos; si una relación no se cumple a 0,001 mm se niega diciendo cuáles se contradicen. Conserva los nombres de los tramos y los rechaza si el contorno se cruza, si un arco queda despegado o sin recorrido o si el dibujo tiene curvas que no son rectas o arcos circulares. Tres dibujos con solución a mano (rectángulo 50×30, trapecio de 135° de 750 mm² y placa con una esquina redondeada), uno incompleto, uno contradictorio, uno lejos del origen y un triángulo que cambia de medidas sin saltar de espejo. Muestra nueva: `placa_restringida.forge`.
 
+**Hecho (24-12-2026):** superficies: `loft` entre varios contornos con `levels` y guías opcionales, `skin` (superficie abierta) y `thicken` (grosor en forma para `add`, `cut` o `keep`), y `heightmap` (sólido que pasa por una rejilla de alturas con base plana). Se niegan guías que no tocan, se cruzan o cambian de orden, tramos con quiebro entre guías, superficies que se atraviesan, rejillas que se doblan o bajan de la base y grosores mayores que el radio de curvatura. Volúmenes contrastados a mano en un tronco de cono (`7000π`), una transición guiada de cuadrado a cuadrado (`28000`), un anillo de grosor (`3840` y `1250π`) y una rampa de alturas; tres muestras nuevas: `carcasa.forge`, `cuenco.forge` y `transicion.forge`, con sus medidas al mínimo y al máximo. El grosor de un aro cilíndrico se contrasta con `π(r+t)²−πr²` y las muestras con el volumen de su malla. La comprobación de superficies que se cruzan usa la malla y el radio de curvatura se muestrea; ambas son aproximadas y conservadoras.
+
 **Editor (24-12-2026):** panel «Diseño» en Modelo. Barras para las medidas con la pieza cambiando a la vez, reglas, pasos que iluminan sus caras y, en la vista avanzada, el texto. Una medida se ve en 140 ms de mediana en los 21 diseños de muestra; el 15 % de las veces pasa de 300 ms (las peores, `placa_texto`, `caja` y algún caso de `tolva`, 0,9 s).
 
 ## Lo siguiente, en orden
 | | Qué | Se da por bueno si |
 |---|---|---|
-| 2 | **Transiciones entre varios contornos** y recorridos que no son una línea: curvas de Bézier o por puntos de paso | Un codo que se estrecha y un asa de sección variable |
+| 2 | Recorridos que no son una línea: curvas de Bézier o por puntos de paso (las transiciones entre varios contornos ya están) | Un codo que se estrecha y un asa de sección variable |
 | 3 | **Biblioteca** de componentes: bisagras, cajas, soportes de motor, encajes a presión | Se usan sin copiarlos en cada diseño |
 | 4 | Más reglas `must`: pared mínima, resistencia y choques, con los cálculos que Agent3D ya tiene | Un borrador se dice borrador |
-| 5 | Superficies libres y texturas; engranaje helicoidal | Las pide una pieza real |
+| 5 | Esculpido libre y texturas; engranaje helicoidal | Las pide una pieza real |
 | 6 | **Datos de fuera**: pasar el texto de un SVG o DXF al diseño por `forge.create`/`forge.edit` sin que quede pegado en su texto | Un DXF grande se cambia sin tocar el diseño |
 
 ## Qué le falta frente a Partdown
-Superficies, esculpido y texturas. **Hoy ForgeDown es más corto.** Lo que tiene de más es estar unido a la física, la resistencia y la fabricación de Agent3D, y probar sus propios márgenes.
+Esculpido libre y texturas (las superficies mínimas ya están: transiciones, rejillas de altura y grosor). **Hoy ForgeDown es más corto.** Lo que tiene de más es estar unido a la física, la resistencia y la fabricación de Agent3D, y probar sus propios márgenes.
 
 ## Dudas abiertas
+- Superficies: con guías, cada tramo entre dos guías de un contorno tiene que ser una sola recta o arco; un quiebro dentro de un tramo se niega en vez de redondearse en silencio. Solo se engrosa una superficie de `skin`; un sólido de `heightmap` no lleva `thicken` (se le quita material con otro `heightmap` o con `cut`). La comprobación de que una superficie no se atraviesa usa la malla y puede dejar pasar un cruce más pequeño que la tolerancia de esa malla; el radio de curvatura se muestrea, no se calcula de forma exacta. Un `heightmap` es una función de (x, y): no hay paredes que vuelvan sobre sí mismas. Vaciar un sólido de `heightmap` con `hollow` no es fiable (el núcleo no consigue desplazar esa superficie); el ejemplo de la carcasa quita el hueco con un segundo `heightmap`.
 - Piezas grandes: lo probado llega a unas decenas de pasos.
 - Engranajes: el tiempo crece con los dientes, casi todo al comprobar el sólido cara por cara. Una rueda no sabe con qué engrana: el socavado se niega en la rueda sola, pero el choque de puntas de un par (un piñón de pocos dientes con una corona interior) lo tiene que ver quien lo coloca.
 - El engranaje es de dientes rectos: no hay helicoidal. Tampoco lleva chavetero, radio de acuerdo en el fondo del diente (es una recta radial desde el círculo base) ni rebaje en la punta.

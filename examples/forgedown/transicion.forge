@@ -1,0 +1,24 @@
+forgedown 1
+part "Transición de cuadrado a círculo" {
+  material pla
+  param lado = 50 mm in 40..64 "Lado del cuadrado"
+  param boca = 34 mm in 26..44 "Diámetro de la boca"
+  param alto = 42 mm in 30..56 "Alto"
+
+  let medio = lado * 0.62 + boca * 0.38
+  let radio = medio * 0.3535533905932738
+  let punta = boca * 0.3535533905932738
+  let mitad = alto * 0.5
+
+  cuadrado = rect [lado, lado] mm
+  redondo  = circle d medio
+  salida   = circle d boca
+
+  // Cuatro guías por las esquinas del cuadrado y los 45° de los círculos.
+  canal = add loft points cuadrado to [redondo, salida] levels [mitad, alto] h alto guides [
+    [[-lado/2, -lado/2, 0], [-radio, -radio, mitad], [-punta, -punta, alto]],
+    [[lado/2, -lado/2, 0], [radio, -radio, mitad], [punta, -punta, alto]],
+    [[lado/2, lado/2, 0], [radio, radio, mitad], [punta, punta, alto]],
+    [[-lado/2, lado/2, 0], [-radio, radio, mitad], [-punta, punta, alto]],
+  ] mm at [0, 0, 0]
+}

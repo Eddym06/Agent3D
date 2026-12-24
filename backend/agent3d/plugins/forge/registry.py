@@ -19,6 +19,8 @@ KINDS = {
     "edges": "aristas: a.top & b.front, a.top o all", "steps": "pasos anteriores, unidos con +, o all",
     "drawing": "un dibujo plano anterior", "spot": "[x, y] o una lista de [x, y]", "contour": "lista de [x, y] o un dibujo plano",
     "relations": "lista de relaciones entre tramos y puntos: [horizontal(side[0]), distance(side[0], 40 mm)]",
+    "surface": "una superficie anterior, por su nombre", "contours": "uno o varios contornos [x, y], o dibujos planos",
+    "guides": "lista de caminos [x, y, z] de guía", "levels": "lista de alturas, de menor a mayor", "heights": "rejilla de alturas: una lista de filas",
 }
 
 
@@ -54,11 +56,13 @@ class Entry:
 OPS: dict[str, Entry] = {}
 SHAPES: dict[str, Entry] = {}
 DRAWS: dict[str, Entry] = {}
+SURFS: dict[str, Entry] = {}
+SURFACE_SHAPES: dict[str, Entry] = {}
 FUNCS: dict[str, Entry] = {}
 
 
 def _register(table: dict[str, Entry], entry: Entry) -> None:
-    if entry.name in OPS or entry.name in SHAPES or entry.name in DRAWS or entry.name in FUNCS:
+    if entry.name in OPS or entry.name in SHAPES or entry.name in DRAWS or entry.name in SURFS or entry.name in SURFACE_SHAPES or entry.name in FUNCS:
         raise ValueError(f"«{entry.name}» ya existe en ForgeDown")
     table[entry.name] = entry
 
@@ -83,6 +87,22 @@ def draw(name: str, doc: str, fields: list[Field], example: str, faces: dict[str
     """Dibujo plano: `fn(engine, step, a) -> (Drawing, qué hizo)`. No cambia la pieza: su resultado se usa en add, cut, keep, revolve, sweep o en otro dibujo."""
     def wrap(fn: Any) -> Any:
         _register(DRAWS, Entry(name, "draw", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def surface(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Superficie abierta: `fn(engine, name, a) -> (SkinSurface, qué hizo)`. No cambia la pieza: se usa en `thicken`."""
+    def wrap(fn: Any) -> Any:
+        _register(SURFS, Entry(name, "surface", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def surface_shape(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Forma que usa superficies o una rejilla de alturas: `fn(a, h, k) -> Drawn`, como las formas de add, cut y keep."""
+    def wrap(fn: Any) -> Any:
+        _register(SURFACE_SHAPES, Entry(name, "shape", doc, tuple(fields), example, faces or {}, fn))
         return fn
     return wrap
 

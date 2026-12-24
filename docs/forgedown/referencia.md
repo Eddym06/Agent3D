@@ -481,12 +481,14 @@ pomo = add revolve [[0, 0], [12, 0], [15, 10, 3], [0, 20]] mm at [0, 0, 0]
 ```
 
 ### `loft`
-Transición recta entre un contorno abajo y otro arriba.
+Transición de varios contornos, con guías.
 
 | Campo | Qué es | |
 |---|---|---|
-| `points` | Contorno de la base. Lista de [x, y] o [x, y, radio] | obligatorio |
-| `to` | Contorno del otro extremo. Lista de [x, y] o [x, y, radio] | obligatorio |
+| `points` | Contorno de la base. Uno o varios contornos [x, y], o dibujos planos | obligatorio |
+| `to` | Contorno o contornos del otro extremo. Uno o varios contornos [x, y], o dibujos planos | obligatorio |
+| `levels` | Altura de cada contorno de `to`; la última es h. Lista de alturas, de menor a mayor |  |
+| `guides` | Caminos [x, y, z] de guía, de abajo arriba. Lista de caminos [x, y, z] de guía |  |
 | `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
 
 Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor.
@@ -798,6 +800,56 @@ Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esq
 ```
 raw  = trace [[0, 0], [51, 2], [49, 31], [-2, 28]] mm
 base = constrain raw [horizontal(side[0]), vertical(side[1]), horizontal(side[2]), vertical(side[3]), coincident(side[0].start, origin), distance(side[0], 50 mm), distance(side[1], 30 mm)]
+```
+
+## Superficies
+
+### `skin`
+Superficie abierta que une varios contornos, con guías opcionales.
+
+| Campo | Qué es | |
+|---|---|---|
+| `contours` | Los contornos, el primero abajo: puntos [x, y] o dibujos planos. Uno o varios contornos [x, y], o dibujos planos | obligatorio; sin nombre |
+| `h` | Alto total. Longitud mayor que 0 | obligatorio |
+| `levels` | Altura de cada contorno después del primero; la última es h. Lista de alturas, de menor a mayor |  |
+| `guides` | Caminos [x, y, z] de guía, de abajo arriba. Lista de caminos [x, y, z] de guía |  |
+
+```
+base = rect [40, 30] mm r 4 mm
+boca = circle d 20 mm
+piel = skin [base, boca] h 20 mm
+plato = add thicken piel by 2 mm at [0, 0, 0]
+```
+
+### `heightmap`
+Sólido que pasa por una rejilla de alturas, con base plana en z=0.
+
+| Campo | Qué es | |
+|---|---|---|
+| `heights` | Alturas por filas (y) y columnas (x). Rejilla de alturas: una lista de filas | obligatorio; sin nombre |
+| `size` | [ancho, fondo] en planta. [x, y] | obligatorio |
+
+Caras: `surface`, la cara de arriba; `bottom`, la base plana; `sides`, las cuatro paredes; `side[0]`, delante, derecha, detrás e izquierda, de 0 a 3.
+
+```
+colina = add heightmap [[1, 2, 1], [2, 3, 2], [1, 2, 1]] mm size [40, 30] mm at [0, 0, 0]
+```
+
+### `thicken`
+Da grosor a una superficie y la cierra en un sólido.
+
+| Campo | Qué es | |
+|---|---|---|
+| `surface` | La superficie a engrosar. Una superficie anterior, por su nombre | obligatorio; sin nombre |
+| `by` | Grosor; positivo hacia su normal, negativo al otro lado. Longitud | obligatorio |
+
+Caras: `skin`, la superficie original; `offset`, la desplazada; `rim`, los cantos que cierran el grosor.
+
+```
+base = rect [40, 30] mm r 4 mm
+boca = circle d 20 mm
+piel = skin [base, boca] h 20 mm
+placa = add thicken piel by 2 mm at [0, 0, 0]
 ```
 
 ## Funciones

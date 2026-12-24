@@ -24,7 +24,7 @@ from . import syntax as s
 from .body import Body, Root, combine, moved, renamed
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
-from .registry import DRAWS, OPS, PLACE, SHAPES, Entry, Field
+from .registry import DRAWS, OPS, PLACE, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
 from .units import LENGTH, MASS, NONE, Q, kind, parse
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
@@ -57,6 +57,7 @@ class State:
     notes: tuple[str, ...] = ()
     drawing: Any = None  # El dibujo plano que deja un paso de dibujo, para no rehacerlo
     data: Any = None  # Lo que un paso deja como dato, como el desplegado de una chapa
+    surface: Any = None  # La superficie abierta que deja un paso de superficie
 
 
 class Cache:
@@ -189,6 +190,7 @@ class Engine:
         self.body, self.local = Body(None), np.eye(4)
         self.tools: dict[str, tuple[Tool, ...]] = {}
         self.data: Any = None
+        self.surface: Any = None
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
         self.out = Result(program.part.name, self.body)
@@ -449,7 +451,7 @@ class Engine:
                 return
 
     def fresh(self, name: str, scope: Scope) -> None:
-        if name in scope.values or name in scope.steps or name in scope.skipped or name in scope.drawings:
+        if name in scope.values or name in scope.steps or name in scope.skipped or name in scope.drawings or name in scope.surfaces:
             raise Wrong("ese nombre ya está usado.", "Cada medida, valor y paso lleva un nombre distinto.")
 
     def param(self, x: s.Stmt, scope: Scope, given: dict[str, Any], prefix: str) -> None:
@@ -522,20 +524,25 @@ class Engine:
             self.notes += hit.notes
             said = hit.said
             self.data = hit.data
+            self.surface = hit.surface
             if entry.group == "draw":
                 scope.drawings[x.name] = hit.drawing
+            if entry.group == "surface":
+                scope.surfaces[x.name] = hit.surface
             self.out.reused += 1
         else:
             had = len(self.notes)
             if entry.group == "draw":
                 said = self._draw(entry, x.name, prefix, full, scope, a)
+            elif entry.group == "surface":
+                said = self._surface(entry, x.name, prefix, full, scope, a)
             else:
                 run: Callable[..., str] = OPS[x.word].run
                 said = run(self, full, a, entry) if entry.group == "shape" else run(self, full, a)
-            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data))
+            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data, scope.surfaces.get(x.name)))
         if self.data is not None:
             self.out.flat[full] = self.data
-        if entry.group != "draw":
+        if entry.group not in ("draw", "surface"):
             scope.steps[x.name] = full
         record: dict[str, Any] = {"name": full, "op": x.word, "line": x.line, "text": said, "volume_change_mm3": round(self.body.volume - before, 2)}
         if self.data is not None:
@@ -550,30 +557,46 @@ class Engine:
         scope.drawings[name] = drawing
         return said
 
+    def _surface(self, entry: Entry, name: str, prefix: str, full: str, scope: Scope, a: Any) -> str:
+        """Una superficie abierta no cambia la pieza: se guarda con su nombre para darle grosor."""
+        from .ops.surfaces import SkinSurface
+
+        surface, said = entry.run(self, full, a)
+        if not isinstance(surface, SkinSurface):
+            raise Wrong("esa operación de superficie no ha dado una superficie.")
+        scope.surfaces[name] = surface
+        return said
+
     def _entry(self, x: s.Stmt, scope: Scope) -> tuple[Entry, list[Any], tuple[Field, ...]]:
         """La operación y sus campos. add, cut y keep toman además los de la forma que sigue."""
         if (draw := DRAWS.get(x.word)) is not None:
             return draw, x.terms, draw.fields
+        if (surf := SURFS.get(x.word)) is not None:
+            return surf, x.terms, surf.fields
         op = OPS.get(x.word)
         if op is None:
-            if x.word in SHAPES:
-                raise Wrong(f"«{x.word}» es una forma: di si se suma o se quita.", f"Ejemplo: {SHAPES[x.word].example}")
+            if x.word in SHAPES or x.word in SURFACE_SHAPES:
+                shape_ = SHAPES.get(x.word) or SURFACE_SHAPES[x.word]
+                raise Wrong(f"«{x.word}» es una forma: di si se suma o se quita.", f"Ejemplo: {shape_.example}")
             raise Wrong(f"no existe la operación «{x.word}».{close(x.word, [*OPS, *self.program.components])}", f"Hay: {', '.join(OPS)}." + (f" Componentes: {', '.join(self.program.components)}." if self.program.components else ""))
         if x.word not in ("add", "cut", "keep"):
             return op, x.terms, op.fields
         first = x.terms[0] if x.terms else None
         if isinstance(first, s.Name) and first.id in scope.skipped:
             raise Wrong(f"«{first.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
-        shape = SHAPES.get(first.id) if isinstance(first, s.Name) else None
+        shape = (SHAPES.get(first.id) or SURFACE_SHAPES.get(first.id)) if isinstance(first, s.Name) else None
         if shape is None and isinstance(first, s.Name) and first.id in scope.drawings:
             from .ops.draw import entry_for
 
             shape = entry_for(first.id)
             return shape, x.terms, shape.fields + op.fields
+        if shape is None and isinstance(first, s.Name) and first.id in scope.surfaces:
+            raise Wrong(f"«{first.id}» es una superficie: dale grosor antes de sumarla.", f"Ejemplo: {x.word} thicken {first.id} by 2 mm at [0, 0, 0]")
         if shape is None:
             said = s.show(first) if first is not None else "nada"
             drawings = f" Dibujos: {', '.join(scope.drawings)}." if scope.drawings else ""
-            raise Wrong(f"tras «{x.word}» va una forma, no «{said}».{close(said, SHAPES)}", f"Hay: {', '.join(SHAPES)}.{drawings}")
+            shapes = [*SHAPES, *SURFACE_SHAPES]
+            raise Wrong(f"tras «{x.word}» va una forma, no «{said}».{close(said, shapes)}", f"Hay: {', '.join(shapes)}.{drawings}")
         return shape, x.terms[1:], shape.fields + op.fields
 
     def component(self, x: s.Stmt, scope: Scope, full: str, deep: int) -> None:

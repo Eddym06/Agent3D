@@ -204,6 +204,99 @@ def contour(x: Any) -> Any:
     return x if isinstance(x, Drawing) else outline(x)
 
 
+def _one_contour(x: Any) -> Any:
+    """Un contorno: un dibujo plano, una lista de [x, y, radio] o un solo punto [x, y]."""
+    if isinstance(x, Drawing):
+        return x
+    if not isinstance(x, list) or not x:
+        raise Wrong("un contorno lleva de 3 a 400 puntos [x, y], o es un solo punto [x, y].")
+    if all(isinstance(v, Q) for v in x):
+        return (tuple(length(v) for v in _list(x, (2,), "un punto [x, y]")),)
+    if not isinstance(x[0], list):
+        raise Wrong("un contorno se escribe con puntos [x, y].")
+    if len(x) == 1:
+        return (tuple(length(v) for v in _list(x[0], (2,), "un punto [x, y]")),)
+    return outline(x)
+
+
+def contours_value(x: Any) -> tuple[Any, ...]:
+    """Uno o varios contornos ya calculados, en una tupla inmutable."""
+    if isinstance(x, Drawing):
+        return (x,)
+    if not isinstance(x, list) or not x:
+        raise Wrong("aquí va un contorno o una lista de contornos.")
+    if all(isinstance(v, Q) for v in x):
+        return (_one_contour(x),)
+    if all(isinstance(v, list) and all(isinstance(q, Q) for q in v) for v in x):
+        return (outline(x),)
+    return tuple(_one_contour(c) for c in x)
+
+
+def _contours(node: Any, scope: Scope) -> tuple[Any, ...]:
+    """Contornos escritos como lista de puntos o como nombres de dibujos planos."""
+    if isinstance(node, s.Name):
+        if node.id in scope.drawings:
+            return (scope.drawings[node.id],)
+        if node.id in scope.skipped:
+            raise Wrong(f"«{node.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+        return contours_value(value(node, scope))
+    if isinstance(node, s.List) and any(isinstance(t, s.Name) and t.id in scope.drawings for t in node.items):
+        if node.unit is not None:
+            raise Wrong("en una lista con dibujos, pon la unidad en cada contorno de puntos.")
+        out = []
+        for t in node.items:
+            if isinstance(t, s.Name) and t.id in scope.drawings:
+                out.append(scope.drawings[t.id])
+            elif isinstance(t, s.Name) and t.id in scope.skipped:
+                raise Wrong(f"«{t.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+            else:
+                out.append(_one_contour(value(t, scope)))
+        return tuple(out)
+    return contours_value(value(node, scope))
+
+
+def guides(x: Any) -> tuple[tuple[tuple[float, ...], ...], ...]:
+    """Caminos [x, y, z] de guía: una lista de caminos."""
+    if not isinstance(x, list) or not x or not isinstance(x[0], list) or not x[0] or not isinstance(x[0][0], list):
+        raise Wrong("las guías son una lista de caminos [[x, y, z], …].")
+    if len(x) > 20:
+        raise Wrong("hacen falta como mucho 20 guías.")
+    paths = []
+    for path_ in x:
+        if not isinstance(path_, list) or not 2 <= len(path_) <= 100:
+            raise Wrong("cada guía lleva de 2 a 100 puntos [x, y, z].")
+        paths.append(tuple(point(p) for p in path_))
+    return tuple(paths)
+
+
+def levels(x: Any) -> tuple[float, ...]:
+    """Alturas de los contornos, de menor a mayor."""
+    if not isinstance(x, list) or not x:
+        raise Wrong("`levels` es una lista de alturas, una por contorno.")
+    out = tuple(length(v) for v in x)
+    if any(b <= a + 1e-9 for a, b in zip((0.0, *out), out, strict=False)):
+        raise Wrong("`levels` tiene que subir desde 0, de menor a mayor.")
+    return out
+
+
+def heights(x: Any) -> tuple[tuple[float, ...], ...]:
+    """Rejilla de alturas: filas (y) por columnas (x)."""
+    if not isinstance(x, list) or not 2 <= len(x) <= 60:
+        raise Wrong("la rejilla necesita de 2 a 60 filas de alturas.")
+    rows, many = [], None
+    for row in x:
+        if not isinstance(row, list) or not 2 <= len(row) <= 60:
+            raise Wrong("cada fila de la rejilla lleva de 2 a 60 alturas.")
+        if many is None:
+            many = len(row)
+        elif len(row) != many:
+            raise Wrong(f"las filas de la rejilla miden distinto: {len(row)} y {many}.")
+        rows.append(tuple(length(v) for v in row))
+    if len(rows) * many > 1600:
+        raise Wrong("la rejilla pasa de 1600 alturas: usa menos puntos.")
+    return tuple(rows)
+
+
 def screw(x: Any) -> str:
     if x not in SCREWS:
         raise Wrong("aquí va una rosca métrica.", f"Hay {', '.join(SCREWS)}.")
@@ -234,10 +327,11 @@ def content(x: Any) -> str:
 CONVERT: dict[str, Callable[[Any], Any]] = {
     "length": length, "size": size, "angle": angle, "number": number, "count": count, "text": text, "content": content, "screw": screw, "bore": bore, "point": point, "vector": point, "place": place,
     "direction": direction, "outline": outline, "path": path, "spot": spot, "contour": contour,
+    "guides": guides, "levels": levels, "heights": heights,
     "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
 }
-SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations}
-DRAW_KINDS_NAMED = ("drawing", "contour", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction")
+SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours}
+DRAW_KINDS_NAMED = ("drawing", "contour", "contours", "surface", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction")
 
 
 def _drawing(node: Any, scope: Scope) -> Any:
@@ -252,11 +346,27 @@ def _drawing(node: Any, scope: Scope) -> Any:
     raise Wrong(f"aquí va un dibujo plano, no «{s.show(node)}».", "Nombra un dibujo anterior, como base.")
 
 
+def _surface(node: Any, scope: Scope) -> Any:
+    if isinstance(node, s.Name) and node.id in scope.surfaces:
+        return scope.surfaces[node.id]
+    if isinstance(node, s.Name):
+        if node.id in scope.skipped:
+            raise Wrong(f"«{node.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+        if node.id in scope.drawings:
+            raise Wrong(f"«{node.id}» es un dibujo plano, no una superficie.", "Las superficies se hacen con skin.")
+        if node.id in scope.values:
+            raise Wrong(f"«{node.id}» no es una superficie.", "Una superficie se hace con skin, por ejemplo piel = skin [base, boca] h 20 mm.")
+        raise Wrong(f"no existe la superficie «{node.id}».{close(node.id, scope.surfaces)}", f"Las superficies se hacen antes: {', '.join(scope.surfaces) or 'todavía no hay ninguna'}.")
+    raise Wrong(f"aquí va una superficie, no «{s.show(node)}».", "Nombra una superficie anterior, como piel.")
+
+
 def convert(f: Field, node: Any, scope: Scope) -> Any:
     if f.kind in SYMBOLS:
         return SYMBOLS[f.kind](node, scope)
     if f.kind == "drawing":
         return _drawing(node, scope)
+    if f.kind == "surface":
+        return _surface(node, scope)
     if f.kind in ("seat", "plane"):
         if isinstance(node, s.Name) and node.id in PLANES:
             return PlaneRef(node.id)

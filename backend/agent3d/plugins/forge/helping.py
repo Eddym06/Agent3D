@@ -5,7 +5,7 @@ from __future__ import annotations
 from ...core.errors import A3DError
 from . import ops  # noqa: F401
 from .evaluate import close
-from .registry import DRAWS, FUNCS, KINDS, OPS, PLACE, SHAPES, Entry, Field
+from .registry import DRAWS, FUNCS, KINDS, OPS, PLACE, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
 
 EXAMPLE = '''forgedown 1
 part "Escuadra" {
@@ -85,6 +85,22 @@ Restringir: constrain dibujo [horizontal(side[0]), distance(a, 40 mm), angle(a, 
 Se usan con add, cut y keep (con h; sin él atraviesan), revolve (x es el radio) y sweep. Cada tramo del borde da una cara: paso.side[i], o corner[i] en los arcos. Ej.: base = rect [80, 50] mm r 4 mm · placa = add base h 5 mm at [0, 0, 0] · forma = join cuerpo oreja"""
 
 
+SURFACES = """SUPERFICIES (tema surfaces). No son dibujos planos: son superficies en 3D o sólidos que nacen de alturas.
+
+  piel = skin [contornos…] h alto [levels [alturas…]] [guides [caminos…]]
+      Contornos: puntos [x, y] o dibujos planos (rect, circle…), el primero abajo. `levels` da la altura de cada contorno después del primero; la última es h. Sin `levels`, se reparten a igual distancia.
+      Con guías, cada guía es un camino [[x, y, z], …] que pasa por todos los contornos y cada tramo entre dos guías de un contorno tiene que ser una sola recta o arco: pon las guías en los vértices.
+
+  cuerpo = add heightmap [[z…], …] mm size [ancho, fondo] mm at [x, y, z]
+      Sólido entre la base plana z=0 y la superficie que pasa por la rejilla de alturas (filas en y, columnas en x). Todas las alturas son de 0 en adelante. Caras: surface, bottom, sides, side[0]…3.
+
+  pieza = add thicken piel by 2 mm at [x, y, z]
+      Da grosor a una superficie hecha con skin: positivo hacia su normal, negativo al otro lado. La superficie tiene que ser anterior (piel = skin …). Caras: skin (la original), offset (la desplazada) y rim (los cantos).
+
+Se niegan: guías que se cruzan o no siguen el mismo orden, superficies que se atraviesan, una rejilla que se dobla o baja de la base, un grosor mayor que el radio de curvatura y un sólido que no cierra.
+Ejemplo: base = rect [40, 30] mm r 4 mm · boca = circle d 20 mm · piel = skin [base, boca] h 20 mm · plato = add thicken piel by 2 mm at [0, 0, 0]"""
+
+
 def _field(f: Field) -> str:
     name = f.name if not f.bare else f"({f.name})"
     return name + ("" if f.required or f.kind == "flag" else "?")
@@ -98,6 +114,7 @@ def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
     return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
                       "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
+                      "SUPERFICIES: tema surfaces",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -112,9 +129,11 @@ def describe(e: Entry) -> str:
 
 
 def topic(name: str) -> str:
-    table = {**OPS, **SHAPES, **DRAWS, **FUNCS}
+    table = {**OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
     if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
         return ASSEMBLY
+    if name in ("surfaces", "superficies", "surface", "superficie"):
+        return SURFACES
     if name in ORDERS:
         return RULES.split("SITIO.")[0].split("\n\n", 1)[1].rstrip()
     if name in {f.name for f in PLACE}:
@@ -122,14 +141,14 @@ def topic(name: str) -> str:
     if name == "all":
         return "\n\n".join(describe(e) for e in table.values())
     if name not in table:
-        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Funciones: {', '.join(FUNCS)}.")
+        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Superficies: {', '.join([*SURFS, *SURFACE_SHAPES])}. Funciones: {', '.join(FUNCS)}.")
     return describe(table[name])
 
 
 def reference() -> str:
     """`docs/forgedown/referencia.md`, entera."""
     out = ["# Referencia de ForgeDown 1", "", "La escribe `python -m agent3d.cli skill` a partir del registro (`backend/agent3d/plugins/forge/`). No la edites a mano.", ""]
-    for title, table in (("Operaciones", OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Funciones", FUNCS)):
+    for title, table in (("Operaciones", OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Superficies", {**SURFS, **SURFACE_SHAPES}), ("Funciones", FUNCS)):
         out += [f"## {title}", ""]
         for e in table.values():
             out += [f"### `{e.name}`", f"{e.doc}.", ""]

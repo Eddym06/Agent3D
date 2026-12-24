@@ -29,6 +29,7 @@ class Scope:
     steps: dict[str, str] = field(default_factory=dict)  # Nombre en este bloque -> nombre completo del paso
     skipped: set[str] = field(default_factory=set)  # Pasos que un `when` dejó fuera
     drawings: dict[str, Any] = field(default_factory=dict)  # Dibujos planos por su nombre
+    surfaces: dict[str, Any] = field(default_factory=dict)  # Superficies abiertas por su nombre
 
 
 def close(name: str, options: Any) -> str:
@@ -96,6 +97,8 @@ def value(node: Any, scope: Scope, words: bool = False) -> Any:
                 return scope.values[name]
             if name in scope.drawings:
                 raise Wrong(f"«{name}» es un dibujo plano, no un valor.", "Úsalo con add, cut, keep, revolve, sweep o para combinar dibujos.")
+            if name in scope.surfaces:
+                raise Wrong(f"«{name}» es una superficie, no un valor.", "Dale grosor con «thicken», por ejemplo add thicken piel by 2 mm.")
             if name == "pi":
                 return Q(math.pi)
             if name in ("true", "false"):
