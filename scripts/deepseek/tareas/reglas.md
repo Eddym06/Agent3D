@@ -14,6 +14,7 @@ Reglas:
 - No diseñes armas, sus piezas, accesorios ni réplicas, tampoco como ejemplo o prueba.
 - Un resultado aproximado se dice que lo es.
 - Busca tú cómo romperlo: valores extremos, formas que se atraviesan, contornos apartados de su origen. Que el volumen cuadre no demuestra que un sólido no se atraviese a sí mismo; compruébalo midiendo distancias o cortando la malla.
+- Comprueba tamaño, unidades y orientación con un caso asimétrico, no solo el volumen: una pieza en espejo o a otra escala también cierra bien.
 - Una comprobación de seguridad no puede negar un diseño correcto. Prueba también casos raros que sí deben salir.
 - Mide el tiempo de las muestras antes y después si tocas algo que usan todas las operaciones. La persona mueve las medidas en directo.
 
