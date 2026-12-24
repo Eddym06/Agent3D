@@ -211,7 +211,7 @@ export function build(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boo
   };
 }
 
-export function furnish(a: Pick<Assets, "models" | "pale">, d: DemoData, group: Group, trash: { dispose(): void }[]) {
+export function furnish(a: Pick<Assets, "models" | "pale">, d: DemoData, group: Group, trash: { dispose(): void }[], custom?: (model: string) => Mesh | null) {
   const own = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x; };
   const RAD = Math.PI / 180;
   let block: Mesh | null = null;
@@ -231,7 +231,11 @@ export function furnish(a: Pick<Assets, "models" | "pale">, d: DemoData, group: 
   d.props.forEach((p, i) => {
     const source = a.models.get(p.model), [x, w, h] = p.size;
     let mesh: Mesh;
-    if (source) {
+    const made = custom?.(p.model);
+    if (made) {
+      mesh = made;
+      trash.push(mesh.geometry, ...(Array.isArray(mesh.material) ? mesh.material : [mesh.material]));
+    } else if (source) {
       let m = source.material as MeshStandardMaterial;
       if (p.model === "tape_roll") { m = own(m.clone()); m.color.set("#efe6d2"); }
       mesh = new Mesh(source.geometry, m);

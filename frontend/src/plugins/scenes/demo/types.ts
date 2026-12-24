@@ -2,7 +2,7 @@
 import type { Camera } from "../../../core/contract.gen";
 import type { Vec3 } from "../../../core/scene";
 
-export type PropModel = "box" | "cylinder" | "sphere" | "screwdriver" | "tape_measure" | "tape_roll" | "wrench" | "hammer";
+export type PropModel = "box" | "cylinder" | "sphere" | "screwdriver" | "tape_measure" | "tape_roll" | "wrench" | "hammer" | "pot" | "watering_can" | "garden_ball" | "gloves" | "trowel" | "chair" | "bench" | "rosemary" | "aloe";
 export type PropLook = "wood" | "steel" | "brass" | "rubber" | "plastic";
 export interface DemoProp { id: string; name: string; model: PropModel; size: Vec3; look: PropLook; position: Vec3; rotation: Vec3; fixed: boolean }
 export interface DemoButton { id: string; text: string; text_back: string; on: string; back: unknown[] }

@@ -31,7 +31,8 @@ from .props import euler, unit
 from .schema import ID, Place, SceneData
 
 MODELS: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "models.json").read_text(encoding="utf-8"))
-Model = Literal["box", "cylinder", "sphere", "screwdriver", "tape_measure", "tape_roll", "wrench", "hammer"]
+Model = Literal["box", "cylinder", "sphere", "screwdriver", "tape_measure", "tape_roll", "wrench", "hammer",
+                "pot", "watering_can", "garden_ball", "gloves", "trowel", "rosemary", "aloe", "bench", "chair"]
 Look = Literal["wood", "steel", "brass", "rubber", "plastic"]
 # Densidad (kg/m³) y rozamiento de cada acabado, para los objetos de forma sencilla.
 LOOKS: dict[str, tuple[float, float]] = {"wood": (650, 0.45), "steel": (7850, 0.35), "brass": (8500, 0.35), "rubber": (1100, 0.9), "plastic": (1150, 0.4)}
@@ -147,6 +148,27 @@ class DemoBlock(Params):
     size: Vec3
 
 
+# El tamaño incluye asas y hojas. La base de choque de cada planta es la maceta.
+# id, categoría, español, inglés, volumen envolvente en mm, kg, se puede coger.
+CATALOG = {
+    "pot": ("garden", "Maceta de barro", "Clay pot", (116, 116, 103), 0.58, True),
+    "watering_can": ("garden", "Regadera", "Watering can", (263, 110, 157), 0.48, True),
+    "gloves": ("garden", "Guantes", "Gloves", (156, 174, 34), 0.14, True),
+    "trowel": ("tools", "Pala de jardín", "Garden trowel", (232, 62, 30), 0.21, True),
+    "garden_ball": ("toys", "Pelota", "Ball", (104, 104, 104), 0.22, True),
+    "rosemary": ("plants", "Romero", "Rosemary", (188, 188, 267), 0.95, True),
+    "aloe": ("plants", "Sábila", "Aloe", (250, 250, 267), 1.1, True),
+    "bench": ("furniture", "Banco", "Bench", (1360, 560, 865), 32, False),
+    "chair": ("furniture", "Silla", "Chair", (470, 560, 865), 7, False),
+}
+
+
+def garden_prop(model: Model, position: Vec3, language: str, did: str, angle: float = 0) -> DemoProp:
+    _, es, en, size, mass, loose = CATALOG[model]
+    return DemoProp(id=did, name=es if language == "es" else en, model=model, size=size, position=position,
+                    rotation=(0, 0, angle), fixed=not loose, mass=mass)
+
+
 DemoPlace = Literal["workshop", "garden"]
 
 
@@ -251,7 +273,20 @@ def _hulls() -> dict[str, list[tuple[str, Any, tuple[float, float, float]]]]:
 
 def _extra(p: DemoProp) -> Extra:
     x, y, z = p.size
-    if p.model in MODELS:
+    if p.model in CATALOG:
+        _, _, _, (x, y, z), mass, _ = CATALOG[p.model]
+        mu = 0.65
+        shapes: list[tuple[str, Any, tuple[float, float, float]]]
+        if p.model == "garden_ball":
+            shapes = [("sphere", 52, (0, 0, 52))]
+        elif p.model in ("pot", "rosemary", "aloe"):
+            shapes = [("cylinder", (56, 103), (0, 0, 51.5))]
+        elif p.model == "watering_can":
+            shapes = [("cylinder", (54, 100), (0, 0, 50)), ("box", (66, 13, 60), (-70, 0, 53)),
+                      ("box", (106, 24, 44), (93, 0, 73)), ("box", (80, 14, 50), (0, 0, 125))]
+        else:
+            shapes = [("box", (x, y, z), (0, 0, z / 2))]
+    elif p.model in MODELS:
         shapes, mass, mu = _hulls()[p.model], MODELS[p.model]["mass"], 0.45
     else:
         density, mu = LOOKS[p.look]
@@ -330,6 +365,13 @@ def propose(ctx: Context, language: str, place: DemoPlace = "workshop") -> DemoD
     span = (hi - lo)[:2]
     if place == "workshop":
         props += _around(say, center, span, table, int(design_key(doc)[:4], 16) if design_key(doc)[:4].isalnum() else 0)
+    else:
+        for model, x, y in [("rosemary", -291, 151), ("garden_ball", 199, 123), ("trowel", -256, -58),
+                            ("gloves", 398, 70), ("watering_can", -567, 214), ("pot", 630, 150)]:
+            direction = -1 if x < 0 else 1
+            at = (float(center[0]) + x + direction * max(0.0, float(span[0]) / 2 - 123),
+                  float(center[1]) + y + max(0.0, float(span[1]) / 2 - 70), round(table + 0.3, 2))
+            props.append(garden_prop(model, at, language, model, {"trowel": 14, "watering_can": 55}.get(model, 0)))
     return DemoData(
         place=place, title=say["title" if place == "workshop" else "garden"].format(name=doc.name)[:120], table_z=round(table, 2), center=tuple(center.tolist()),
         bench=surface(place, span), block=block, anchors=anchors,

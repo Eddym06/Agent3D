@@ -12,4 +12,8 @@ Pasaron pnpm typecheck y las 10 pruebas de test_demo.py. El entorno de pruebas y
 
 Con la prensa seleccionar Jardín o ejecutar `scenes.demo {"place":"garden"}`. Para volver usar Taller. [Bloques de día](jardin/escala.webp). Por encima de 600 mm de planta se propone la terraza. En el primer pase la cerca se cortaba por el plano lejano, el modelo quedaba oscuro por el contraluz y la pista casi tocaba el calzo. Amplié el recorte sólo al dibujar, cambié la dirección de la luz y abrí el encuadre. Quedan el ritmo repetido de la valla, el tronco recto y la falta de flores. La apertura y la luz cambian con el tema.
 
-Fase 2. Tipos y Ruff correctos. Falta vestir los volúmenes, colocar objetos y verificar la escala grande. Siguiente paso, materiales y vegetación.
+## Materiales y objetos
+
+[Terraza y mesa](jardin/terraza.webp). Los primeros arbustos eran transparentes, los tallos repetían la misma curva y el guante tenía la palma plana. Aumenté la cobertura, varié las enredaderas y rehíce el cuero. La geometría nace de semillas fijas. Los modelos se generan al montar. Madera CC0 reutilizada, fuentes en docs/LICENSES.md. En Chrome se elevó la pelota 110 mm con motion.live_pull, se soltó y se reinició. El resto inicial no mostró desplazamientos en 0,3 s. Los choques de las herramientas son aproximados. Pasan 11 pruebas de demo y el chequeo de tipos.
+
+Fase 3. Queda afinar el encuadre de los útiles laterales y probar agarre manual. Sigue modelado y movimiento de personajes. Faltan pruebas de conjunto, memoria y fluidez.
