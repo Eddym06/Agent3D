@@ -32,10 +32,12 @@ SIDES = {"top": (0, 0, 1), "bottom": (0, 0, -1), "right": (1, 0, 0), "left": (-1
 
 @dataclass(frozen=True)
 class Drawn:
-    """Lo que devuelve una forma. `segments` son los puntos de su contorno, para numerar los lados."""
+    """Lo que devuelve una forma. `segments` son los puntos de su contorno, para numerar los lados; `names` nombra cada cara
+    cuando la forma lo sabe mejor que el motor (un tubo sabe dónde empieza su recorrido y cuál es su hueco)."""
 
     shape: Any
     segments: tuple[tuple[float, ...], ...] = ()
+    names: Callable[[Any], tuple[str, ...]] | None = None
 
 
 @dataclass(frozen=True)
@@ -250,6 +252,9 @@ class Engine:
         faces, seg = drawn.shape.faces(), np.array([p[:2] for p in drawn.segments]) if drawn.segments else None
         names: list[set[str]] = []
         for f in faces:
+            if drawn.names is not None:
+                names.append(set(drawn.names(f)))
+                continue
             c, flat = np.array(tuple(f.center())), f.geom_type.name == "PLANE"
             nz = abs(f.normal_at().Z) if flat else 0.0
             if flat and nz > 0.9999 and high and min(abs(c[2]), abs(c[2] - high)) < 1e-6:

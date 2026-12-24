@@ -1,0 +1,15 @@
+forgedown 1
+part "Asa" {
+  material petg
+  param largo = 70 mm in 58..90 "Largo del asa"
+  param alto  = 52 mm in 46..70 "Alto"
+  param barra = 8 mm in 6..12 "Grueso de la barra"
+  param placa = 6 mm in 4..10 "Grueso de la placa"
+
+  base  = add box [largo + 20 mm, 26 mm, placa] at [0, 0, 0]
+  asa   = add sweep [[-barra, -barra/2], [barra, -barra/2], [barra, barra/2], [-barra, barra/2]] mm path [[-largo/2, 0, 0], [-largo/2, 0, alto], [largo/2, 0, alto], [largo/2, 0, 0]] mm bend barra*2 at [0, 0, placa/2]
+  tornillos = hole M4 on base.top at row([-largo/4, 0], [largo/4, 0], 2)
+  cantos = round 1 mm edges base.bottom
+
+  must mass < 60 g "que no pese"
+}

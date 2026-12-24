@@ -201,6 +201,58 @@ def test_copies_by_hand():
     assert "no se puede copiar" in fails(BLOCK + "r = round 1 mm edges b.top\nm = mirror r across yz").message
 
 
+def test_tubes_sweeps_and_coils_by_hand():
+    """Sección × largo del eje, al 0,1 %, también en las curvas."""
+    axis = 2 * (60 - 12) + PI / 2 * 12
+    assert volume("t = add tube [[0, 0, 0], [0, 0, 60]] mm d 8 mm at [0, 0, 0]") == pytest.approx(PI * 16 * 60, rel=1e-3)
+    bent = "t = add tube [[0, 0, 0], [0, 0, 60], [60, 0, 60]] mm d 8 mm bend 12 mm at [0, 0, 0]"
+    assert volume(bent) == pytest.approx(PI * 16 * axis, rel=1e-3)
+    hollow = "t = add tube [[0, 0, 0], [0, 0, 60], [60, 0, 60]] mm d 10 mm hole 6 mm bend 12 mm at [0, 0, 0]"
+    assert volume(hollow) == pytest.approx(PI * (25 - 9) * axis, rel=1e-3)
+    bar = "b = add sweep [[-4, -2], [4, -2], [4, 2], [-4, 2]] mm path [[0, 0, 0], [0, 0, 60], [60, 0, 60]] mm bend 12 mm at [0, 0, 0]"
+    assert volume(bar) == pytest.approx(32 * axis, rel=1e-3)
+    spring = volume("m = add coil 20 mm pitch 4 mm turns 6.5 wire 2 mm at [0, 0, 0]")
+    assert spring == pytest.approx(PI * 6.5 * math.hypot(PI * 18, 4), rel=1e-3)
+
+
+def test_recorridos_use_add_cut_keep_and_keep_the_names():
+    """Un tubo vale para sumar, quitar y dejar solo; sus caras y las de antes siguen valiendo."""
+    tubo = "t = add tube [[0, 0, 0], [0, 0, 20], [20, 0, 20]] mm d 8 mm bend 10 mm on b.top\n"
+    out = make(BLOCK + tubo + "h = hole M4 on b.top at [-15, 0] mm")
+    axle = 2 * (20 - 10) + PI / 2 * 10
+    assert out.body.volume == pytest.approx(12000 + PI * 16 * axle - PI * 2.25**2 * 10)
+    assert sorted({n for r in out.body.roots for n in r.names if n.startswith("t|")}) == [
+        "t|bottom", "t|end", "t|right", "t|side[0]", "t|side[1]", "t|side[2]", "t|sides", "t|start"]
+    cap = make(BLOCK + tubo + "p = add cylinder d 4 mm h 5 mm on t.end")
+    assert cap.body.shape.bounding_box().max.X == pytest.approx(25), "el tubo acaba en x=20 y el vástago sigue hacia +x"
+    groove = "g = cut tube [[-15, 0, 0], [15, 0, 0]] mm d 6 mm on b.top at [0, 0] mm"
+    assert volume(BLOCK + groove) == pytest.approx(12000 - PI * 9 * 15)
+    assert volume(BLOCK + "k = keep tube [[-15, 0, 0], [15, 0, 0]] mm d 6 mm at [0, 0, 5] mm") == pytest.approx(PI * 9 * 30)
+    hueco = make(BLOCK + "t = add tube [[0, 0, 0], [0, 0, 20]] mm d 10 mm hole 6 mm at [0, 0, 4] mm")
+    assert sorted(hueco.body.labels("t")) == ["bore", "end", "side", "side[0]", "sides", "top"], "el hueco tiene su propio nombre"
+    assert hueco.body.find("t", "bore")[0].faces[0].geom_type.name == "CYLINDER"
+    muelle = make(BLOCK + "k = keep coil 16 mm pitch 4 mm turns 1.5 wire 2 mm at [0, 0, 1.5] mm")
+    assert muelle.body.volume == pytest.approx(PI * 1.5 * math.hypot(PI * 14, 4), rel=1e-3), "el muelle cabe entero en la caja"
+    assert sorted({n for r in muelle.body.roots for n in r.names if n.startswith("k|")}) == [
+        "k|end", "k|front", "k|side", "k|side[0]", "k|sides", "k|start"], "el muelle deja sus caras con nombre"
+    assert make(BLOCK + "m = add coil 16 mm pitch 4 mm turns 4 wire 2 mm at [0, 0, 4] mm").body.find("m", "sides"), "el muelle se suma a la caja"
+
+
+def test_recorridos_refuse_what_cannot_be_built():
+    e = fails("t = add tube [[0, 0, 0], [0, 0, 20], [40, 0, 20]] mm d 8 mm bend 24 mm at [0, 0, 0]")
+    assert "no cabe en el tramo 1" in e.message and "bend" in e.hint
+    assert "se cruza consigo mismo" in fails("t = add tube [[0, 0, 0], [30, 0, 0], [30, 0, 40], [10, 0, 40], [10, 0, -20]] mm d 6 mm bend 5 mm at [0, 0, 0]").message
+    assert "se tocaría" in fails("t = add tube [[0, 0, 0], [40, 0, 0], [40, 0, 40], [5, 0, 40], [5, 0, 6], [40, 0, 6]] mm d 8 mm bend 5 mm at [0, 0, 0]").message
+    assert "no deja sitio" in fails("t = add tube [[0, 0, 0], [0, 0, 20], [20, 0, 20]] mm d 12 mm bend 5 mm at [0, 0, 0]").message
+    assert "no tiene radio de doblado" in fails("t = add tube [[0, 0, 0], [0, 0, 20], [20, 0, 20]] mm d 8 mm bend 0 mm at [0, 0, 0]").message
+    assert "vuelve sobre sí mismo" in fails("t = add tube [[0, 0, 0], [0, 0, 20], [0, 0, 5]] mm d 8 mm at [0, 0, 0]").message
+    assert "hueco" in fails("t = add tube [[0, 0, 0], [0, 0, 20]] mm d 8 mm hole 8 mm at [0, 0, 0]").message
+    e = fails("m = add coil 20 mm pitch 2 mm turns 5 wire 2 mm at [0, 0, 0]")
+    assert "las espiras se tocan" in e.message and "pitch" in e.hint
+    assert "no cabe en una hélice" in fails("m = add coil 3 mm pitch 4 mm turns 5 wire 3 mm at [0, 0, 0]").message
+    assert "vueltas" in fails("m = add coil 20 mm pitch 4 mm turns 0 wire 2 mm at [0, 0, 0]").message
+
+
 def test_components_have_their_own_axes_and_names():
     source = 'forgedown 1\ncomponent pata(d: 6 mm, h: 10 mm) {{\n  c = add cylinder d d h h at [0, 0, 0]\n  t = hole M3 tap on c.end depth 5 mm\n}}\npart "x" {{\n{}\n}}'
     out = engine.make(source.format(BLOCK + "p = pata h 20 mm on b.bottom at [5, 5] mm\ns = chamfer 0.5 mm edges p.c.end & p.c.side"))

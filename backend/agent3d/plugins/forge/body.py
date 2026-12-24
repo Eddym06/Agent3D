@@ -14,6 +14,8 @@ from typing import Any
 import numpy as np
 from build123d import Face, Shape
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
+from nanocct.BRepGProp import BRepGProp
+from nanocct.GProp import GProp_GProps
 from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from nanocct.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
@@ -27,6 +29,16 @@ class Root:
     faces: tuple[Any, ...]  # Las caras de ahora. Puede haber varias (una ranura la partió) o ninguna (desapareció)
 
 
+def volume(shape: Any) -> float:
+    """El volumen de una forma. Se calcula con precisión: en superficies curvas el cálculo rápido se va hasta un 3 %."""
+    total = 0.0
+    for piece in shape.solids():
+        props = GProp_GProps()
+        BRepGProp.VolumeProperties_s(piece.wrapped, props, 1e-6)
+        total += props.Mass()
+    return float(total)
+
+
 @dataclass(frozen=True)
 class Body:
     shape: Any  # Shape, o None si aún no hay nada
@@ -34,7 +46,7 @@ class Body:
 
     @property
     def volume(self) -> float:
-        return solid.volume(self.shape) if self.shape is not None else 0.0
+        return volume(self.shape) if self.shape is not None else 0.0
 
     def find(self, step: str, label: str | None) -> list[Root]:
         if label is None:
@@ -164,11 +176,11 @@ def combine(op: str, a: Body, b: Body) -> Body | None:
             shape = Shape.cast(job.Shape())
         except Exception:
             continue
-        got = solid.volume(shape)
+        got = volume(shape)
         other = build._boolean("cut" if op == "keep" else "keep", a.shape, [b.shape], fuzzy)
         if other is None:
             continue
-        rest = solid.volume(other)
+        rest = volume(other)
         want = {"add": had + extra - rest, "cut": had - rest, "keep": had - rest}[op]
         if abs(got - want) >= close * (had + (0 if op == "keep" else extra)):
             continue
@@ -197,4 +209,4 @@ def renamed(body: Body, change: Callable[[str], Iterable[str]]) -> Body:
     return Body(body.shape, tuple(replace(r, names=frozenset(x for n in r.names for x in change(n))) for r in body.roots))
 
 
-__all__ = ["Body", "Face", "Root", "adopt", "center", "combine", "follow", "moved", "named", "renamed", "tidy"]
+__all__ = ["Body", "Face", "Root", "adopt", "center", "combine", "follow", "moved", "named", "renamed", "tidy", "volume"]
