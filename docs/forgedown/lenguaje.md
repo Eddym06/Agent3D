@@ -109,6 +109,35 @@ El dibujo se coloca después donde se use: en `add`, `cut` y `keep` con `h` (sin
 
 Se niegan: un contorno abierto, uno que se cruza o se toca consigo mismo, dos contornos que se superponen, una resta o una común que quedan vacías, un redondeo o un desplazamiento que no cabe, y un radio negativo en `revolve`.
 
+## Engranajes
+
+`gear` es una rueda recta de perfil de evolvente: `module` (módulo), `teeth` (dientes), `h` (ancho), `pressure` (ángulo de presión, 20° por defecto), `gap` (holgura entre dientes), `shift` (desplazamiento de perfil, en módulos) y `bore` (agujero del eje).
+
+```
+rueda = add gear module 2 mm teeth 20 h 8 mm bore 6 mm gap 0.1 mm at [0, 0, 0]
+```
+
+| Cuenta | Vale |
+|---|---|
+| Diámetro de paso | `module × teeth` |
+| Diámetro exterior | `module × (teeth + 2 + 2·shift)` |
+| Diámetro de fondo | `module × (teeth − 2.5 + 2·shift)` |
+| Grosor del diente en el círculo de paso | `module·π/2 + 2·module·shift·tan(pressure) − gap` |
+
+Los dientes son evolventes de verdad: cada flanco es la evolvente del círculo base (`radio de paso × cos(pressure)`) y se dibuja con tramos rectos que se apartan de la curva **menos de 0,005 mm**, siempre del lado en que el diente queda más estrecho; la punta y el fondo son arcos exactos. Por debajo del círculo base el flanco baja en recta hasta el fondo. `gap` estrecha cada diente en el círculo de paso: dos ruedas con la misma holgura dejan entre sus dientes el doble.
+
+Con pocos dientes el diente quedaría socavado y se niega: dice el `shift` mínimo (`1 − teeth·sen²(pressure)/2`) y los dientes que hacen falta (18 a 20° sin desplazamiento). También se niegan un diente que acaba en punta antes de su altura, unos dientes que se tocan en el fondo, un agujero que llega al fondo del diente y una holgura que se come el diente.
+
+`internal` hace una corona interior: los dientes miran al centro, la punta queda a `module × (teeth/2 − 1)` y el fondo a `module × (teeth/2 + 1.25)`. Necesita `outer`, su diámetro de fuera, y no lleva `shift`, `bore` ni `back`. La punta ha de quedar fuera del círculo base: con 20° hacen falta 34 dientes. Engrana con un piñón a `module × (teeth − teeth_piñón) / 2`, girando los dos hacia el mismo lado; con 20° el piñón necesita 34 dientes o más, o la punta de la corona entra en su flanco por debajo del círculo base.
+
+`rack` hace una cremallera: la línea de paso es el eje X, los dientes miran a +Y y el cuerpo baja hacia −Y. Mide de largo `teeth × π·module` y `back` es lo que baja el cuerpo bajo el fondo de los dientes (sin él, dos módulos). Sus flancos son rectos, inclinados `pressure` respecto de la normal a la línea de paso: no hay aproximación.
+
+Sus caras: `start` y `end` son las dos planas, `sides` los flancos y las puntas, `bore` la pared del agujero y `outer` la de fuera de una corona.
+
+`axis_distance(module, dientes1, dientes2 [, shift1, shift2 [, pressure]])` da la distancia entre los ejes de dos ruedas exteriores que engranan: `module·(z1 + z2)/2` sin desplazamiento y, con él, `inv(αw) = inv(α) + 2·tan(α)·(x1 + x2)/(z1 + z2)` y `a = a0·cos(α)/cos(αw)`. Se niega si las puntas tocarían el fondo de la otra rueda o si no hay ángulo de trabajo.
+
+Es geometría para prototipos: no se comprueba ninguna norma (ISO, DIN…) ni la resistencia, la carga o el desgaste del diente.
+
 ## Caras
 Todo paso que crea caras les pone nombre: `paso.cara`.
 

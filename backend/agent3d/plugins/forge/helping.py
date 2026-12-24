@@ -96,7 +96,8 @@ def reference() -> str:
                 out += ["| Campo | Qué es | |", "|---|---|---|"]
                 for f in e.fields:
                     kind = KINDS[f.kind] if f.kind != "word" else " o ".join(f"`{w}`" for w in f.words)
-                    flags = "; ".join([*(["obligatorio"] if f.required else []), *(["sin nombre"] if f.bare else [])])
+                    flags = "; ".join([*(["obligatorio"] if f.required else []), *(["sin nombre"] if f.bare else []),
+                                       *([f"por defecto {f.default}"] if f.kind != "flag" and f.default not in (None, "") else [])])
                     out.append(f"| `{f.name}` | {f.doc}. {kind[0].upper() + kind[1:]} | {flags} |")
                 out.append("")
             if e.faces:

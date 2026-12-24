@@ -1,0 +1,17 @@
+forgedown 1
+part "Engranaje recto" {
+  material petg
+  param modulo  = 2 mm in 1..3 "Módulo"
+  param dientes = 24 in 18..40 "Dientes"
+  param ancho   = 8 mm in 4..14 "Ancho"
+  param presion = 20 deg in 20..25 "Ángulo de presión"
+  param holgura = 0.15 mm in 0..0.3 "Holgura entre dientes"
+  param eje     = 6 mm in 3..10 "Agujero del eje"
+
+  // Geometría de prototipo: el diámetro de paso es módulo × dientes y no se comprueba ninguna norma.
+  rueda = add gear module modulo teeth dientes h ancho pressure presion gap holgura bore eje at [0, 0, 0]
+  let paso = modulo * dientes
+  must size.x < 140 mm "que quepa en la cama"
+  must size.z == ancho "el ancho es lo que mide de largo su eje"
+  must paso < 130 mm "que el diámetro de paso no pase de 130 mm"
+}
