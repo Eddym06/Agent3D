@@ -89,6 +89,8 @@
 .tabs-list { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs-space { flex: 1; }
 .app[data-simple] .view { grid-area: view; }
+/* A la derecha lo taparía la tarjeta flotante; más abajo pisa la etiqueta de la IA. */
+.app[data-simple] .jobs { right: auto; left: 50%; bottom: 100px; translate: -50% 0; }
 .card {
   grid-area: view; z-index: 6; align-self: end; display: flex; min-height: 0; max-height: calc(100% - 170px); margin: 0 12px 12px;
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); overflow: hidden;

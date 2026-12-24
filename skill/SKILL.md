@@ -40,7 +40,7 @@ Para gastar menos llamadas: `batch` manda varios pasos juntos y deja usar lo que
 4. **Guarda un punto de control** (`project_history(do="checkpoint")`) antes de probar variantes, y vuelve con `project_history(do="restore")`. `project_history(do="undo")` deshace cualquier edición.
 5. **Señala, no solo cuentes.** `annotations(do="add")` deja una nota sobre la pieza o la cara exacta.
 6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs(do="wait")` hasta que acabe: entonces devuelve el resultado, o el error, de la herramienta que lo lanzó. No repitas la llamada original.
-- **Atiende los pedidos.** La persona señala algo con «Cambiar» y lo pide. Si una respuesta trae `pending_requests`, o quieres quedarte a la escucha, usa `annotations_requests` (con `wait`), míralo con `annotations(do="read")` y ciérralo con `annotations(do="edit")` (`resolved: true` y `reply` con lo que hiciste).
+- **Atiende los pedidos.** La persona señala algo con «Cambiar» y lo pide. Si una respuesta trae `pending_requests`, o quieres quedarte a la escucha, usa `annotations_requests` (con `wait`), míralo con `annotations(do="read")` y ciérralo con `annotations(do="edit")` (`resolved: true` y `reply` con lo que hiciste). Si el pedido no cuadra con lo señalado (habla de «los tornillos» y esa pieza no lleva), no cambies otra cosa parecida: pregunta en `reply`, déjalo abierto y sigue con lo demás.
 - **Propón qué probar.** Con un diseño abierto, `annotations_suggest` pone en el «+» de la persona hasta cuatro cosas concretas de ese diseño (una prueba de resistencia, preparar la impresión). Solo lo que puedas cumplir.
 
 Unidades siempre: mm, grados, kg, kg/m³, N, N·m, MPa, s. Z hacia arriba. Cuaterniones `[x, y, z, w]`.
@@ -55,7 +55,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Colocar y encajar piezas | [ensamblar](guides/ensamblar.md) |
 | Juntas, límites, motores, física y tirar de las piezas en vivo | [simulacion](guides/simulacion.md) |
 | Límites que el diseño tiene que cumplir | [requisitos](guides/requisitos.md) |
-| ¿Chocan las piezas, quietas o en cierta posición? | [simulacion](guides/simulacion.md) |
+| ¿Chocan las piezas? Quietas, `parts_check_collisions`; al abrir, cerrar o girar, la misma con `travel: true` | [simulacion](guides/simulacion.md) |
 | Orden de montaje, choques al entrar, manos | [armado](guides/armado.md) |
 | Grabar las manos del usuario y usar el gesto en un paso | [gestos](guides/gestos.md) |
 | Cómo se hace una pieza: fresar, tornear, cortar, imprimir | [fabricacion](guides/fabricacion.md) |

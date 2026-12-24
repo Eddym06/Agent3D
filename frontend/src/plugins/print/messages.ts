@@ -3,7 +3,7 @@ import type { Locale, Messages } from "../../core/i18n";
 export const messages: Record<Locale, Messages> = {
   es: {
     "print.mode": "Producir", "print.parts": "Piezas en la cama", "print.check": "Antes de imprimir", "print.slice": "Ajustes a mano", "print.layers": "Capas",
-    "print.include": "Imprimir {what}", "print.all": "Todas", "print.noneOf": "Ninguna", "print.chosen": "{n} de {all}", "print.bought": "Comprada", "print.orient": "Orientar automáticamente", "print.face": "Apoyar en la cara elegida",
+    "print.include": "Imprimir {what}", "print.all": "Todas", "print.noneOf": "Ninguna", "print.chosen": "{n} de {all}", "print.bought": "Comprada", "print.odd": "No se imprime", "print.emptyBed": "La cama está vacía: estas piezas son de un material que no se imprime, o se compran.", "print.inPlastic": "Probar en plástico", "print.orient": "Orientar automáticamente", "print.face": "Apoyar en la cara elegida",
     "print.faceHint": "Selecciona una cara plana de la pieza para apoyarla en la cama.", "print.none": "Ninguna pieza elegida",
     "print.noFit": "No caben todas a la vez en la cama. OrcaSlicer puede usar varias, o imprímelas por tandas.",
     "print.material": "Material", "print.byPart": "El de cada pieza", "print.run": "Revisar", "print.again": "Revisar de nuevo",
@@ -35,7 +35,7 @@ export const messages: Record<Locale, Messages> = {
   },
   en: {
     "print.mode": "Produce", "print.parts": "Parts on the bed", "print.check": "Before printing", "print.slice": "Manual settings", "print.layers": "Layers",
-    "print.include": "Print {what}", "print.all": "All", "print.noneOf": "None", "print.chosen": "{n} of {all}", "print.bought": "Bought", "print.orient": "Orient automatically", "print.face": "Lay on selected face",
+    "print.include": "Print {what}", "print.all": "All", "print.noneOf": "None", "print.chosen": "{n} of {all}", "print.bought": "Bought", "print.odd": "Not printed", "print.emptyBed": "The bed is empty: these parts are made of a material that is not printed, or are bought.", "print.inPlastic": "Try in plastic", "print.orient": "Orient automatically", "print.face": "Lay on selected face",
     "print.faceHint": "Select a flat face of the part to lay it on the bed.", "print.none": "No part chosen",
     "print.noFit": "They don't all fit on the bed at once. OrcaSlicer can use several, or print them in batches.",
     "print.material": "Material", "print.byPart": "Each part's own", "print.run": "Check", "print.again": "Check again",

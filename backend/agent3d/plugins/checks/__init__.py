@@ -23,11 +23,11 @@ from ..assembly.bounds import world_bounds
 from ..assembly.collisions import CheckParams, check_collisions
 from ..fea.run import listing
 from ..fea.study import studies
-from ..motion.kinematics import DOFS, Mechanism, limits_of
+from ..motion.kinematics import DOFS
 from ..motion.mjc import part_mass
 from ..verify.gaps import Shapes, between
 from ..verify.walls import thin_walls
-from .sweep import sweep
+from .sweep import walk
 
 KEY = "checks/informe.json"
 MAX = 60
@@ -231,17 +231,7 @@ def slow(ctx: Context, doc: Document, rule: Any, tick: Any) -> Answer:
         r = hard[0]
         return _answer("fail", f"«{r['a_name']}» y «{r['b_name']}» se meten {_mm(r['depth'])} mm sin mover nada" + (f", y {_more(len(hard) - 1, 'pareja', 'parejas')} más." if len(hard) > 1 else "."),
                        value=round(r["depth"], 3), limit=rule.tolerance_mm, unit="mm", parts=[r["a"], r["b"]], point=r["point"])
-    mech = Mechanism.build(doc)
-    able = [j for j in doc.joints.values() if j.type not in ("fixed", "ball") and not any(k.id == j.id for k in mech.locked)]
-    chosen = [doc.joints[j] for j in rule.joints] if rule.joints is not None else [j for j in able if limits_of(j)[0] or DOFS[j.type][0] == "r"]
-    clashes, notes = [], []
-    for n, j in enumerate(chosen):
-        hits, said = sweep(doc, store, j, only, rule.tolerance_mm, lambda f, n=n: tick((n + f) / len(chosen)))
-        clashes += hits
-        notes += said
-    skipped = [j.name for j in able if rule.joints is None and j not in chosen]
-    if skipped:
-        notes.append(f"Sin recorrer, porque no tienen límites: {', '.join(skipped[:4])}.")
+    clashes, notes, chosen = walk(doc, store, rule.joints, only, rule.tolerance_mm, tick)
     if clashes:
         c = clashes[0]
         unit = "°" if DOFS[doc.joints[c.joint].type][0] == "r" else " mm"

@@ -107,7 +107,7 @@ def test_commands(prensa, run):
 
 
 def test_check_job(prensa, run):
-    job = prensa.bus.execute("print.check", {}).job
+    job = prensa.bus.execute("print.check", {"parts": list(prensa.project.document.parts)}).job
     done = prensa.jobs.wait(job.id, 60)
     assert done.status == "done", done.error
     assert len(done.result["parts"]) == len(prensa.project.document.parts) and done.result["parts"]["p_base"]["material_assumed"]
@@ -204,6 +204,7 @@ def test_every_packed_vendor_is_readable():
 def test_what_is_printed_is_shared(prensa, run):
     """La elección vive en el proyecto: la ven igual la persona y la IA, y lo comprado empieza fuera."""
     everything = set(prensa.project.document.parts)
+    run("parts.set_material", parts=list(everything), material="pla")
     assert set(run("print.layout")["poses"]) == everything
     run("guide.assign", parts=["p_base"], supply="buy")
     assert set(run("print.layout")["poses"]) == everything - {"p_base"}
@@ -468,3 +469,15 @@ def test_misspelt_default_profile_falls_back_to_the_closest(monkeypatch):
     assert orca.default_profile("x", "process", "M", "0.12mm Fine @X Ender-3;otro") == "0.12mm Fine @X Ender-3"
     assert orca.default_profile("x", "filament", "M", "PLA") == "PLA"
     orca.flat.cache_clear()
+
+
+def test_metal_and_screws_start_off_the_bed(prensa, run):
+    """La prensa es de metal: la cama empieza vacía y se dice por qué. Lo elegido o hecho de plástico sí entra."""
+    out = run("print.parts")
+    assert out["included"] == 0 and "p_base" in {p["id"] for p in out["not_printable_material"]}
+    assert prensa.bus.execute("print.layout", {}).error["code"] == "nothing_to_print"
+    run("parts.set_material", parts=["p_moving"], material="petg")
+    run("guide.assign", parts=["p_base"], supply="print")
+    run("parts.set_material", parts=["p_screw_1"], material=None)
+    assert {r["id"] for r in run("print.parts")["parts"] if r["include"]} == {"p_moving", "p_base"}
+    assert "p_screw_1" in run("print.include", parts=["p_screw_1"], how="add")["parts"], "la elección manda"

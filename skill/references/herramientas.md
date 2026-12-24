@@ -137,7 +137,7 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 ### parts_check_collisions
 *Buscar choques* · consulta; cálculo largo (trabajo)
 
-Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Devuelve un trabajo: espera a que termine para leer el resultado.
+Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -145,6 +145,7 @@ Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revi
 - `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Hasta esta separación o profundidad es contacto; más hondo es choque
 - `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
 - `contacts` (sí/no; por defecto `true`): Devolver también los pares que solo se tocan
+- `travel` (sí/no; por defecto `false`): Mover además cada junta de tope a tope, sin tocar el proyecto, y decir desde qué valor choca
 
 `parts_check_collisions({})`  
 `parts_check_collisions({"parts": ["p_1a2b3c4d"], "tolerance": 0.02})`  
@@ -175,7 +176,7 @@ Sube o baja piezas hasta que su punto más bajo toque el plano de trabajo (Z = 0
 ### parts_inspect
 *Datos de piezas* · consulta
 
-Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) de cada pieza y del conjunto. Sin argumentos mide todo el ensamble. La masa es null si a la pieza le falta material.
+Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) de cada pieza y del conjunto. Sin argumentos mide todo el ensamble. La masa es null si a la pieza le falta material. `round` son sus tramos redondos: ejes (shaft) y agujeros (hole) con su diámetro y su largo. Para saber si un eje entra en un agujero compara esos diámetros, no la caja: una cabeza ancha la agranda. Con más de 40 piezas solo sale si las pides en `parts`.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -578,7 +579,7 @@ Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal c
 ### annotations_requests
 *Ver pedidos de la persona* · consulta
 
-Lo que la persona ha pedido cambiar desde la interfaz (botón «Cambiar») y sigue pendiente. Cada uno dice qué pieza señaló; míralo con annotations(do="read") para ver su imagen y lo que rodeó. Cuando lo hagas, ciérralo con annotations(do="edit") (`resolved` = true, `reply` = qué hiciste). Para quedarte a la escucha, llama con `wait` y repite.
+Lo que la persona ha pedido cambiar desde la interfaz (botón «Cambiar») y sigue pendiente. Cada uno dice qué pieza señaló; míralo con annotations(do="read") para ver su imagen y lo que rodeó. Cuando lo hagas, ciérralo con annotations(do="edit") (`resolved` = true, `reply` = qué hiciste). Si lo que dice no cuadra con la pieza señalada, no elijas por la persona: pregunta en `reply` y déjalo sin resolver. Para quedarte a la escucha, llama con `wait` y repite.
 
 - `wait` (número; de 0 a 40; por defecto `0`): Segundos que esperar a que llegue uno si no hay ninguno pendiente
 
@@ -1948,6 +1949,7 @@ Borra un estudio con sus fijaciones y cargas. Se puede deshacer; sus resultados 
 Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra carga.
 
 - `study` (texto): Vacío = el estudio activo
+- `name` (texto; por defecto `""`): Vacío = el del original con un número
 
 
 ### fea_results(do="get")
@@ -2412,7 +2414,7 @@ Elige cómo se apoya cada pieza en la cama. Sin `face` ni `quat` busca la mejor:
 ### print_prepare(do="parts")
 *Qué se imprime* · consulta
 
-Piezas visibles y cuáles se van a imprimir: son las que usan print_prepare(do="layout"), print_make(do="check") y print_make(do="slice") cuando no les dices `parts`. De entrada van todas menos las compradas (supply = buy). `chosen` = true si alguien lo decidió a mano. Se cambia con print_prepare(do="include").
+Piezas visibles y cuáles se van a imprimir: son las que usan print_prepare(do="layout"), print_make(do="check") y print_make(do="slice") cuando no les dices `parts`. De entrada quedan fuera lo comprado (supply = buy), los tornillos y lo que es de metal u otro material que no se imprime. `chosen` = true si alguien lo decidió a mano. Se cambia con print_prepare(do="include").
 
 
 ### print_prepare(do="profiles")

@@ -160,8 +160,8 @@ def check_held(mesh: msh.TetMesh, constraints: dict[int, np.ndarray], doc: Docum
 
 
 def _stoppers(doc: Document, study: Study, ways: list[np.ndarray]) -> list[str]:
-    """Las caras planas más grandes, aún libres, que miran hacia donde la pieza todavía se escapa."""
-    held = {f for fixture in study.fixtures for f in fixture.faces}
+    """Las caras planas más grandes, sin sujetar ni cargar, que miran hacia donde la pieza todavía se escapa."""
+    held = {f for c in [*study.fixtures, *study.loads] for f in c.faces}
     faces = doc.geometries[doc.parts[study.part].geometry].faces
     out: list[str] = []
     for way in ways:

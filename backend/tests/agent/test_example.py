@@ -51,6 +51,7 @@ def test_the_example_agent_completes_a_task(prensa, run, monkeypatch):
         monkeypatch.setenv("AGENT3D_URL", f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}")
         monkeypatch.setenv("MODEL_URL", f"http://127.0.0.1:{model.server_port}/v1/chat/completions")
         monkeypatch.setenv("MODEL_NAME", "fingido")
+        monkeypatch.setenv("MODEL_EXTRA", '{"reasoning": {"enabled": true}}')
         spec = importlib.util.spec_from_file_location("agente_minimo", REPO / "examples" / "api" / "agente_minimo.py")
         agent = importlib.util.module_from_spec(spec)
         monkeypatch.setattr("sys.stdout.reconfigure", lambda **_: None, raising=False)
@@ -67,3 +68,7 @@ def test_the_example_agent_completes_a_task(prensa, run, monkeypatch):
     assert answers[1]["error"]["code"] == "part_not_found"
     assert answers[2]["error"]["code"] == "confirmation_required" and len(asked) == 1
     assert version in prensa.project.versions
+    assert "Agent3D" in seen[0]["messages"][0]["content"] and seen[0]["reasoning"] == {"enabled": True}, "lleva la skill y lo propio del proveedor"
+    assert agent.use("leer_guia", '{"ruta": "guides/simulacion.md"}')["ok"]
+    assert not agent.use("leer_guia", '{"ruta": "../README.md"}')["ok"], "no sale de la skill"
+    assert agent.use("view", "{roto")["error"]["code"] == "arguments_invalid"

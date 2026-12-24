@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { run } from "../../core/api";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
-import { Button, IconButton } from "../../ui";
+import { Button, IconButton, Progress } from "../../ui";
 import { closeGuide, type Done, type Guide, type GuideCable, type GuideStep, illustrate, later, refresh, type Row, stalePictures, SUPPLIES, useGuide } from "./state";
 import { changeText, day, missingText, supplyName } from "./words";
 import "./guide.css";
@@ -147,6 +147,8 @@ export function Reader() {
 
 function Page() {
   const { data: g, drawing } = useGuide(), doc = useStore((s) => s.document), ref = useRef<HTMLDialogElement>(null);
+  // La hoja tapa los procesos del visor: el suyo se enseña aquí.
+  const job = useStore((s) => Object.values(s.jobs).find((j) => !j.finished && j.command === "guide.illustrate"));
   // El foco empieza en la hoja: se puede leer con las flechas y no se abre la ayuda de ningún botón.
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>(".guide-body")?.focus({ preventScroll: true }); }, []);
   useEffect(later, [doc?.parts, doc?.steps, doc?.cables, doc?.joints, doc?.annotations, doc?.ext, doc?.name]);
@@ -161,6 +163,7 @@ function Page() {
         {old > 0 && <Button icon={ImageSquare} busy={drawing} onClick={() => void illustrate()}>{none ? t("guide.pictures") : t("guide.picturesSome", { n: old })}</Button>}
         <Button variant="primary" icon={Printer} data-tip={t("guide.printHint")} disabled={!g || drawing} onClick={() => void print()}>{t("guide.print")}</Button>
         <IconButton icon={X} label={t("guide.close")} keys="Esc" onClick={() => ref.current?.close()} />
+        {job && <Progress value={job.progress ?? null} label={job.title} actor={job.actor} />}
       </div>
       <div className="guide-body" tabIndex={-1}>
         {g && <nav aria-label={t("guide.contents")}><ul>{sections(g).map(([id, title]) => <li key={id}><button type="button" onClick={() => document.getElementById(`guide-${id}`)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>{title}</button></li>)}</ul></nav>}

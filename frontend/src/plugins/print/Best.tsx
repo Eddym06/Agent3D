@@ -7,7 +7,7 @@ import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { Button, Field, IconButton, MenuButton, NumberInput } from "../../ui";
 import { NeedSlicer, PrinterField } from "./Printer";
-import { chosenOption, duration, explore, GOALS, included, loadOptions, openOption, type Option, quiet, setSetup, usePrint } from "./state";
+import { chosenOption, duration, explore, GOALS, include, included, inPlastic, loadOptions, openOption, type Option, quiet, setSetup, usePrint } from "./state";
 import "./print.css";
 
 export const BestPanel = () => <NeedSlicer><Best /></NeedSlicer>;
@@ -33,7 +33,11 @@ function Best() {
         <NumberInput id={id} value={setup.hours || null} min={0} max={1000} step={0.5} digits={1} unit="h" empty={t("print.noLimit")} onCommit={(hours) => setSetup({ hours })} />
       )}</Field>
       <Button variant={found?.options.length && !found.stale ? "default" : "primary"} icon={MagnifyingGlass} busy={busy} disabled={!setup.printer || !any} onClick={() => void go()}>{t(found?.options.length ? "print.findAgain" : "print.find")}</Button>
-      {!found?.options.length && <p className="muted">{t("print.findHint")}</p>}
+      {!any && inPlastic().length > 0 && <>
+        <p className="muted">{t("print.emptyBed")}</p>
+        <Button onClick={() => void include(inPlastic(), "add")}>{t("print.inPlastic")}</Button>
+      </>}
+      {any && !found?.options.length && <p className="muted">{t("print.findHint")}</p>}
       {found && found.options.length > 0 && <>
         {found.stale && <p className="print-stale">{t("print.optionsStale")}</p>}
         {!found.within_limits && <p className="print-stale">{t("print.overAll")}</p>}

@@ -180,7 +180,9 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   return <div className="ui-empty"><strong>{title}</strong>{children}</div>;
 }
 
-export function Progress({ value, label, actor }: { value: number | null; label: string; actor?: string }) {
+/** Al empezar aún no hay nada que llenar: la barra se mueve para que se vea que está trabajando. */
+export function Progress({ value: given, label, actor }: { value: number | null; label: string; actor?: string }) {
+  const value = given === null || given < 0.03 ? null : given;
   return (
     <div className="ui-progress" role="progressbar" aria-label={label} data-actor={actor} data-indeterminate={value === null || undefined}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={value === null ? undefined : Math.round(value * 100)}>

@@ -267,6 +267,7 @@ class RequestsParams(Params):
 def requests(ctx: Context, p: RequestsParams) -> dict[str, Any]:
     """Lo que la persona ha pedido cambiar desde la interfaz (botón «Cambiar») y sigue pendiente. Cada uno dice qué pieza señaló; míralo con
     annotations.read para ver su imagen y lo que rodeó. Cuando lo hagas, ciérralo con annotations.edit (`resolved` = true, `reply` = qué hiciste).
+    Si lo que dice no cuadra con la pieza señalada, no elijas por la persona: pregunta en `reply` y déjalo sin resolver.
     Para quedarte a la escucha, llama con `wait` y repite."""
     end = time.monotonic() + p.wait
     while not (found := pending(ctx.app.project.document)) and time.monotonic() < end:

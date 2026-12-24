@@ -121,3 +121,26 @@ def test_bad_rules(rt, add):
                        ({"kind": "no_clash", "joints": ["j_x"]}, "joint_not_found"), ({"kind": "strength", "study": "st_x", "min_factor": 2}, "study_not_found"),
                        ({"kind": "otra"}, "params_invalid")]:
         assert rt.bus.execute("checks.add", {"rule": rule}).error["code"] == code
+
+
+def test_travel_without_writing_a_check(prensa, run):
+    """La prensa se recorre en una llamada: dice qué choca y desde dónde, y no deja nada movido ni guardado."""
+    still = prensa.jobs.wait(run("parts.check_collisions").id, 60).result
+    assert "travel" in still["only_here"], "quieta avisa de que no ha mirado el recorrido"
+    before = prensa.project.document.model_dump_json()
+    out = prensa.jobs.wait(run("parts.check_collisions", travel=True, contacts=False).id, 120)
+    assert out.status == "done", out.error
+    assert out.result["overlaps"] == 0, "donde está no choca"
+    hit = next(c for c in out.result["travel"]["clashes"] if {c["a"], c["b"]} == {"p_spindle", "p_bracket"})
+    assert out.result["travel"]["clear"] is False and hit["unit"] == "mm" and -25 < hit["at"] < -23
+    assert prensa.project.document.model_dump_json() == before
+
+
+def test_travel_is_clear_only_if_everything_moved(rt, add, run):
+    add("p_carro", Box(20, 20, 20))
+    add("p_tope", Box(10, 20, 20), pos=(45, 0, 0))
+    jid = run("joints.create", type="slider", child="p_carro", origin=[0, 0, 0], axis=[1, 0, 0], limits={"lower": -10, "upper": 20})["joint"]["id"]
+    look = lambda: rt.jobs.wait(run("parts.check_collisions", travel=True).id, 60).result["travel"]  # noqa: E731
+    assert look()["clear"] is True
+    run("joints.delete", joints=[jid])
+    assert look()["clear"] is None, "sin juntas no se ha recorrido nada"

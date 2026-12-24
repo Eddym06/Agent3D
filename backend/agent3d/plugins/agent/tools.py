@@ -34,7 +34,7 @@ BATCH_TEXT = (
     "del paso 1 (vale \"$2.parts.0\"). Úsalo siempre que ya sepas los pasos, por ejemplo crear un estudio, sujetar, cargar y calcular. "
     f"Máximo {MAX_STEPS}. Las acciones que piden permiso no entran: llámalas solas. Ejemplo: "
     '{"steps": [{"tool": "fea_study", "args": {"do": "create", "part": "p_1a2b3c4d"}}, '
-    '{"tool": "fea_study", "args": {"do": "set_fixture", "study": "$1.study.id", "faces": ["f_9c8b7a6d"]}}, {"tool": "fea_solve", "args": {"study": "$1.study.id"}}]}'
+    '{"tool": "fea_study", "args": {"do": "set_fixture", "study": "$1.id", "faces": ["f_9c8b7a6d"]}}, {"tool": "fea_solve", "args": {"study": "$1.id"}}]}'
 )
 
 
@@ -313,6 +313,11 @@ def _value(value: Any, done: list[Any]) -> Any:
 
 def _batch(rt: Runtime, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
     steps = arguments.get("steps")
+    if isinstance(steps, str):  # Algunos modelos mandan la lista escrita como texto.
+        try:
+            steps = json.loads(steps)
+        except ValueError:
+            pass
     if not isinstance(steps, list) or not 0 < len(steps) <= MAX_STEPS or not all(isinstance(s, dict) and s.get("tool") for s in steps):
         return _fail("params_invalid", f"`steps` es una lista de 1 a {MAX_STEPS} objetos con `tool` y `args`.", "Revisa la forma de `steps`.")
     done: list[Any] = []

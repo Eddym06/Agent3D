@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from agent3d.api.app import create_app
-from agent3d.plugins.agent.tools import _picture, agent_specs, call_tool, definitions, toolset
+from agent3d.plugins.agent.tools import BATCH_TEXT, _picture, agent_specs, call_tool, definitions, toolset
 from agent3d.plugins.agent.toolset import ALIASES
 
 
@@ -292,3 +292,26 @@ def test_the_rules_of_a_check_are_in_its_description(prensa):
     tool = next(t for t in definitions("mcp") if t["name"] == "checks")
     text = tool["inputSchema"]["properties"]["rule"]["description"]
     assert all(f'kind: "{k}"' in text for k in ("clearance", "no_clash", "wall", "mass", "size", "strength")) and "min_mm*" in text
+
+
+def test_the_batch_example_really_runs(prensa):
+    """El ejemplo que lee la IA, con ids de verdad: si un comando cambia lo que devuelve, esto falla."""
+    raw = json.loads(BATCH_TEXT[BATCH_TEXT.index('{"steps"'):])
+    face = next(f.id for f in prensa.project.document.geometries[prensa.project.document.parts["p_moving"].geometry].faces if f.kind == "plane")
+    text = json.dumps(raw["steps"][:-1]).replace("p_1a2b3c4d", "p_moving").replace("f_9c8b7a6d", face)
+    out = call_tool(prensa, "batch", {"steps": json.loads(text)})
+    assert out["ok"], out
+    assert raw["steps"][-1]["args"]["study"] == raw["steps"][1]["args"]["study"]
+
+
+def test_batch_accepts_steps_written_as_text(prensa):
+    """Un modelo real mandó la lista como texto JSON: se entiende igual, y lo ilegible se dice."""
+    assert call_tool(prensa, "batch", {"steps": '[{"tool": "view", "args": {"do": "select", "parts": ["p_rod"]}}]'})["ok"]
+    assert prensa.project.session.selection.parts == ["p_rod"]
+    assert call_tool(prensa, "batch", {"steps": "[{roto"})["error"]["code"] == "params_invalid"
+
+
+def test_a_study_is_duplicated_with_its_name(prensa):
+    first = call_tool(prensa, "fea_study", {"do": "create", "part": "p_moving"})["result"]["id"]
+    assert call_tool(prensa, "fea_study", {"do": "duplicate", "study": first, "name": "En PLA"})["result"]["name"] == "En PLA"
+    assert call_tool(prensa, "fea_study", {"do": "duplicate", "study": first})["result"]["name"] not in ("", "En PLA")

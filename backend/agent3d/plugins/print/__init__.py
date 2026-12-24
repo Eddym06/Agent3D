@@ -15,8 +15,9 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
-from ...core.materials import family
+from ...core.materials import CATALOG, family
 from ...core.models import Part
+from ..steps.propose import is_fastener
 from . import explore, motion, orca, programs, slicing
 from .check import WARP, Solid, best_orientations, check, quat_down, rotation
 from .slicing import FIELDS, Recipe
@@ -42,8 +43,19 @@ def _solid(ctx: Context, part: str, quality: str = "draft") -> Solid:
 
 
 def _included(ctx: Context, part: Part) -> bool:
-    """Lo que alguien eligió; si nadie ha elegido, todo menos lo que se compra. La interfaz aplica la misma regla."""
-    return part.visible and _settings(ctx).get("include", {}).get(part.id, part.supply != "buy")
+    """Lo que alguien eligió; si nadie ha elegido, lo que tiene sentido imprimir. La interfaz aplica la misma regla."""
+    return part.visible and _settings(ctx).get("include", {}).get(part.id, _printable(part))
+
+
+def _odd(material: str | None) -> bool:
+    """Un material conocido que no sale de una impresora de filamento: metal, caucho, madera."""
+    return family(material) in CATALOG and family(material) not in WARP
+
+
+def _printable(part: Part) -> bool:
+    if part.supply in ("buy", "print"):
+        return part.supply == "print"
+    return not _odd(part.material) and not (is_fastener(part.name) and family(part.material) not in WARP)
 
 
 def _parts(ctx: Context, parts: list[str]) -> list[str]:
@@ -52,32 +64,33 @@ def _parts(ctx: Context, parts: list[str]) -> list[str]:
         ctx.part(p)
     if not chosen:
         raise A3DError("nothing_to_print", "No hay ninguna pieza elegida para imprimir.",
-                       hint="Elige con print.include. Las ocultas no cuentan y las compradas empiezan fuera.")
+                       hint="Elige con print.include. Las ocultas no cuentan, y lo comprado, los tornillos y las piezas de metal empiezan fuera.")
     return chosen
 
 
 def _doubtful(ctx: Context, chosen: list[str]) -> dict[str, Any]:
-    """Piezas que irían a la cama siendo de un material que no se imprime (un tornillo de acero) sin que nadie haya dicho cómo se consiguen."""
+    """Piezas de un material que no se imprime (un tornillo de acero) sin que nadie haya dicho cómo se consiguen."""
     picked = _settings(ctx).get("include", {})
     parts = [ctx.doc.parts[x] for x in chosen]
     found = [{"id": p.id, "name": p.name, "material": p.material} for p in parts
-             if p.supply is None and p.id not in picked and family(p.material) and family(p.material) not in WARP]
+             if p.supply is None and p.id not in picked and _odd(p.material)]
     if not found:
         return {}
     return {"not_printable_material": found,
-            "advice": "Estas piezas son de un material que no se imprime con filamento. No las des por impresas: pregunta si se compran o se "
-                      "fabrican aparte y anótalo con guide(do=\"assign\") (supply = buy sale de la cama)."}
+            "advice": "Estas piezas son de un material que no se imprime con filamento, así que de entrada no van a la cama. Pregunta si se compran o se "
+                      "fabrican aparte y anótalo con guide(do=\"assign\"). Si la persona quiere una versión en plástico, ponlas con "
+                      "print_prepare(do=\"include\") y avisa de que aguantará menos: compruébalo con un estudio en ese material."}
 
 
 @command("print.parts", "Qué se imprime")
 def parts_(ctx: Context) -> dict[str, Any]:
     """Piezas visibles y cuáles se van a imprimir: son las que usan print.layout, print.check y print.slice cuando no les dices `parts`.
-    De entrada van todas menos las compradas (supply = buy). `chosen` = true si alguien lo decidió a mano. Se cambia con print.include."""
+    De entrada quedan fuera lo comprado (supply = buy), los tornillos y lo que es de metal u otro material que no se imprime. `chosen` = true si alguien lo decidió a mano. Se cambia con print.include."""
     picked = _settings(ctx).get("include", {})
     rows = [{"id": p.id, "name": p.name, "supply": p.supply, "material": p.material, "include": _included(ctx, p), "chosen": p.id in picked}
             for p in ctx.doc.parts.values() if p.visible]
     return {"parts": rows, "included": sum(r["include"] for r in rows), "hidden": len(ctx.doc.parts) - len(rows),
-            **_doubtful(ctx, [r["id"] for r in rows if r["include"]])}
+            **_doubtful(ctx, [r["id"] for r in rows])}
 
 
 class IncludeParams(Params):

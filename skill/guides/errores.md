@@ -109,7 +109,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 | Código | Qué hacer |
 |---|---|
-| `nothing_to_print` | No hay piezas elegidas: `print_prepare(do="include")`. Las compradas empiezan fuera |
+| `nothing_to_print` | No hay piezas elegidas: `print_prepare(do="include")`. Lo comprado, los tornillos y lo de metal empiezan fuera |
 | `material_unknown` | Usa un material de impresión: pla, petg, abs, nylon, tpu… |
 | `slicer_missing` | Falta OrcaSlicer. Propón `print_prepare(do="install_slicer")`; pide permiso porque descarga un programa |
 | `profile_not_found` | Los nombres son exactos: búscalos con `print_prepare(do="profiles")` |

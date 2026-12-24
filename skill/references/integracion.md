@@ -6,7 +6,7 @@ El usuario abre Agent3D (`agent3d serve`, puerto 8100). Sin eso no hay herramien
 ## Llamar por API
 ```http
 POST /api/x/agent/call
-{"name": "view(do="select")", "arguments": {"parts": ["p_base"]}, "wait": 45}
+{"name": "view", "arguments": {"do": "select", "parts": ["p_base"]}, "wait": 45}
 ```
 Siempre responde 200 con:
 ```json
@@ -21,7 +21,7 @@ Siempre responde 200 con:
 - **Orden:** ejecuta en serie las herramientas que modifican; las consultas pueden ir en paralelo.
 - **Resultados grandes:** `result_too_large` significa que la acción se hizo pero la respuesta no cabe. Pide menos.
 
-Ejemplo completo sin dependencias: `examples/api/agente_minimo.py`.
+Ejemplo completo sin dependencias: `examples/api/agente_minimo.py`. Le da al modelo esta skill como instrucciones y una herramienta para leer las guías.
 
 ## MCP
 - HTTP: `http://127.0.0.1:8100/mcp/`

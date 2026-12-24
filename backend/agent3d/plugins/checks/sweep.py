@@ -26,6 +26,7 @@ class Clash:
     value: float  # primer valor de la junta en que ocurre, alejándose de donde está ahora
     depth: float
     point: list[float]
+    unit: str = "mm"
 
 
 def _boxes(doc: Document, store: GeometryStore, ids: list[str], pose: dict[str, np.ndarray]) -> dict[str, tuple[np.ndarray, np.ndarray]]:
@@ -103,6 +104,25 @@ def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | No
                     bad, deep, point = middle, d, at
                 else:
                     good = middle
-            hits[a, b] = Clash(joint.id, a, b, round(bad, 3), round(deep, 3), [round(float(v), 3) for v in point])
+            hits[a, b] = Clash(joint.id, a, b, round(bad, 3), round(deep, 3), [round(float(v), 3) for v in point],
+                                "deg" if DOFS[joint.type][0] == "r" else "mm")
         previous[side] = value
     return sorted(hits.values(), key=lambda c: abs(c.value - now)), notes
+
+
+def walk(doc: Document, store: GeometryStore, joints: list[str] | None, only: set[str] | None, tolerance: float,
+         tick: Callable[[float], None]) -> tuple[list[Clash], list[str], list[Joint]]:
+    """Recorre esas juntas, o todas las que tienen recorrido, una a una: (choques, lo que no se pudo mirar, juntas recorridas)."""
+    mech = Mechanism.build(doc)
+    able = [j for j in doc.joints.values() if j.type not in ("fixed", "ball") and not any(k.id == j.id for k in mech.locked)]
+    chosen = [doc.joints[j] for j in joints] if joints is not None else [j for j in able if limits_of(j)[0] or DOFS[j.type][0] == "r"]
+    clashes: list[Clash] = []
+    notes: list[str] = []
+    for n, j in enumerate(chosen):
+        hits, said = sweep(doc, store, j, only, tolerance, lambda f, n=n: tick((n + f) / len(chosen)))
+        clashes += hits
+        notes += said
+    skipped = [j.name for j in able if joints is None and j not in chosen]
+    if skipped:
+        notes.append(f"Sin recorrer, porque no tienen límites: {', '.join(skipped[:4])}.")
+    return clashes, notes, chosen

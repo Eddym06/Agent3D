@@ -18,6 +18,7 @@ from .bounds import rotate
 from .select import PartsParams
 
 MAX_PAIRS = 500
+ONLY_HERE = "Solo se miró la posición actual. Para saber si choca al moverse, repite con `travel` = true: recorre todas las juntas en una llamada."
 
 
 class CheckParams(PartsParams):
@@ -25,6 +26,7 @@ class CheckParams(PartsParams):
     tolerance: float = Field(0.05, ge=0, le=10, description="mm. Hasta esta separación o profundidad es contacto; más hondo es choque")
     include_hidden: bool = Field(False, description="Incluir las piezas ocultas")
     contacts: bool = Field(True, description="Devolver también los pares que solo se tocan")
+    travel: bool = Field(False, description="Mover además cada junta de tope a tope, sin tocar el proyecto, y decir desde qué valor choca")
 
 
 def deflection(g: Geometry, quality: str) -> float:
@@ -206,9 +208,10 @@ class Checker:
 
 
 @command("parts.check_collisions", "Buscar choques", job=True, targets=lambda p: p.parts, examples=[
-    {}, {"parts": ["p_1a2b3c4d"], "tolerance": 0.02}, {"parts": ["p_1a2b3c4d"], "against": ["p_5e6f7a8b"], "contacts": False}])
+    {}, {"parts": ["p_1a2b3c4d"], "tolerance": 0.02}, {"parts": ["p_1a2b3c4d"], "against": ["p_5e6f7a8b"], "contacts": False}, {"travel": True}])
 def check_collisions(ctx: Context, p: CheckParams) -> dict[str, Any]:
     """Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí.
+    Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una.
 
     Cada par de `pairs`, del más grave al más leve, trae `kind`:
     overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`.
@@ -217,6 +220,8 @@ def check_collisions(ctx: Context, p: CheckParams) -> dict[str, Any]:
     touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto.
     `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo).
     Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación.
+    Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar). Las juntas se mueven una a una, en 17 posiciones, y
+    nada queda movido ni guardado. `travel.clear` = null si algo no se pudo recorrer.
     Devuelve un trabajo: espera a que termine para leer el resultado.
     """
     doc = ctx.doc
@@ -260,4 +265,17 @@ def check_collisions(ctx: Context, p: CheckParams) -> dict[str, Any]:
     listed = [r for r in pairs if p.contacts or r["kind"] != "contact"]
     return {"pairs": listed[:MAX_PAIRS], "truncated": len(listed) > MAX_PAIRS, "overlaps": counts["overlap"], "contacts": counts["contact"],
             "touching_surfaces": counts["touching_surface"], "checked_parts": len(ids), "checked_pairs": len(near), "tolerance": p.tolerance,
-            "approximate": True}
+            "approximate": True, **({"travel": _travel(ctx, p, chosen)} if p.travel else {"only_here": ONLY_HERE} if any(j.type != "fixed" for j in doc.joints.values()) else {})}
+
+
+def _travel(ctx: Context, p: CheckParams, chosen: list[str]) -> dict[str, Any]:
+    from ..checks.sweep import walk  # Aquí dentro: los requisitos ya importan este módulo.
+
+    doc, tick = ctx.doc, ctx.job.progress
+    only = set(chosen) if p.parts or p.groups else None
+    clashes, notes, moved = walk(doc, ctx.geometry, None, only, max(p.tolerance, 0.1), lambda f: tick(f, "Recorriendo las juntas"))
+    if p.against:
+        clashes = [c for c in clashes if {c.a, c.b} & set(p.against)]
+    rows = [{"joint": c.joint, "joint_name": doc.joints[c.joint].name, "at": c.value, "unit": c.unit, "a": c.a, "b": c.b, "a_name": doc.parts[c.a].name,
+             "b_name": doc.parts[c.b].name, "depth": c.depth, "point": c.point} for c in clashes]
+    return {"clear": False if rows else None if notes or not moved else True, "clashes": rows[:50], "joints_moved": [j.name for j in moved], "notes": notes}

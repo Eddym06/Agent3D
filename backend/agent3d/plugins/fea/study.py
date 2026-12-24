@@ -243,13 +243,17 @@ class StudyParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
 
 
+class DuplicateParams(StudyParams):
+    name: str = Field("", max_length=120, description="Vacío = el del original con un número")
+
+
 @command("fea.duplicate_study", "Duplicar estudio de resistencia", kind="edit")
-def duplicate(ctx: Context, p: StudyParams) -> dict[str, Any]:
+def duplicate(ctx: Context, p: DuplicateParams) -> dict[str, Any]:
     """Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra carga."""
     old = get_study(ctx, p.study)
     every = studies(ctx.doc)
     new = old.model_copy(deep=True)
-    new.id, new.name = new_id("st"), _name(old.name, [s.name for s in every.values()])
+    new.id, new.name = new_id("st"), p.name.strip() or _name(old.name, [s.name for s in every.values()])
     every[new.id] = new
     save(ctx.doc, every)
     activate(ctx, new.id, result=None)

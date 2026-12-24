@@ -120,3 +120,12 @@ def test_seleccion_de_caras(prensa, run):
     assert len(run("view.select", faces=[f[0], f[0]])["faces"]) == 1
     assert len(run("view.select", faces=f[:2], op="toggle")["faces"]) == 1
     assert run("view.select") == {"parts": [], "faces": []}
+
+
+def test_round_stretches_tell_the_shank_from_the_head(prensa, run):
+    """El husillo mide 20 por la cabeza, pero lo que entra en la mandíbula es de 12."""
+    rows = {r["id"]: r.get("round", []) for r in run("parts.inspect")["parts"]}
+    shafts = [r for r in rows["p_spindle"] if r["kind"] == "shaft"]
+    assert shafts[0]["diameter"] == 12 and shafts[0]["length"] == pytest.approx(78) and 20 in [r["diameter"] for r in shafts]
+    assert [(r["kind"], r["diameter"]) for r in rows["p_moving"]] == [("hole", 12.2)], "sin contar los redondeos"
+    assert {r["diameter"] for r in rows["p_spindle"] if r["kind"] == "hole"} == {6}

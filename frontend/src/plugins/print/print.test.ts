@@ -30,6 +30,11 @@ it("lo comprado empieza fuera y la elección manda", () => {
   expect([p("a"), buy, p("c", { visible: false })].map((x) => isIncluded(x, undefined))).toEqual([true, false, false]);
   expect([p("a"), buy, p("c", { visible: false })].map((x) => isIncluded(x, { include: { a: false, b: true, c: true } }))).toEqual([false, true, false]);
 });
+it("el metal y los tornillos empiezan fuera", () => {
+  const p = (material: string | null, name = "Base", supply: string | null = null) => ({ id: "a", name, geometry: "g", visible: true, supply, material }) as unknown as Part;
+  expect([p("steel"), p("stainless__aisi_316l"), p("pla"), p(null), p("de_un_cad"), p(null, "Tornillo M6×44 (1)"), p("pla", "Tornillo"), p("steel", "Base", "print")].map((x) => isIncluded(x, undefined)))
+    .toEqual([false, false, true, true, true, false, true, true]);
+});
 it("sabe qué hace la impresora en cada instante", () => {
   // Un viaje de 1 s hasta x = 10 y un cordón de 2 s hasta x = 30, tras una purga de 3 cordones.
   const m = { moves: 2, layers: [[0.2, 0, 1.5], [0.4, 1.5, 3]], types: ["other", "travel"], end: new Float64Array([1, 3]), points: new Float32Array([0, 0, 1, 10, 0, 1, 30, 0, 1]), speed: new Float32Array([10, 10]), drawn: new Uint32Array([3, 4]), kinds: new Uint8Array([1, 0]) } as Motion;

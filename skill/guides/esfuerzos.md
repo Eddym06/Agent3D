@@ -12,7 +12,7 @@
 7. `fea_solve` con `quality: "draft"` para ver si el planteamiento tiene sentido; después `normal`. Una pieza corriente tarda unos 10 s, y 3 s si solo cambian las cargas. Para una cifra que importe, `converge: true`: son hasta tres cálculos y puede tardar minutos.
 8. `fea_results(do="show")` lo enseña y `fea_results(do="probe")` lee un punto.
 
-Cuando ya sepas las caras, manda los pasos 3 a 7 juntos con `batch`; `"$1.study.id"` es el estudio recién creado.
+Cuando ya sepas las caras, manda los pasos 3 a 7 juntos con `batch`; `"$1.id"` es el estudio recién creado.
 
 ## Cómo leerlo
 - `factor` 1 = empieza a deformarse para siempre (o a romper, si `basis` es `ultimate`). Un factor de cientos casi siempre delata una carga o una unidad equivocada.

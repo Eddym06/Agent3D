@@ -13,6 +13,7 @@ from ...core.models import Document, Group
 from ...core.project import new_id
 from . import collisions, placement  # noqa: F401  registran sus comandos
 from .bounds import moved, rotate, world_bounds
+from .rounds import MOST, rounds
 from .select import PartsParams
 
 
@@ -138,6 +139,8 @@ def inspect_parts(ctx: Context, p: PartsParams) -> dict[str, Any]:
     """Volumen (mm³), masa (kg), área (mm²), centro de masa y caja en el mundo (mm) de cada pieza y del conjunto.
 
     Sin argumentos mide todo el ensamble. La masa es null si a la pieza le falta material.
+    `round` son sus tramos redondos: ejes (shaft) y agujeros (hole) con su diámetro y su largo. Para saber si un eje entra en un agujero compara esos
+    diámetros, no la caja: una cabeza ancha la agranda. Con más de 40 piezas solo sale si las pides en `parts`.
     """
     ids = p.resolve(ctx) if p.parts or p.groups else list(ctx.doc.parts)
     rows, total, weighted, unknown = [], 0.0, np.zeros(3), []
@@ -155,7 +158,8 @@ def inspect_parts(ctx: Context, p: PartsParams) -> dict[str, Any]:
             total += mass
             weighted += com * mass
         rows.append({"id": pid, "name": part.name, "material": part.material, "volume": geo.volume, "area": geo.area,
-                     "mass": mass, "center_of_mass": com.tolist(), "bounds": {"min": low, "max": high}})
+                     "mass": mass, "center_of_mass": com.tolist(), "bounds": {"min": low, "max": high},
+                     **({"round": found[:MOST]} if (p.parts or len(ids) <= 40) and (found := rounds(ctx.geometry, geo.id)) else {})})
     low, high = world_bounds(ctx.geometry, [ctx.doc.parts[i] for i in ids])
     return {
         "parts": rows,

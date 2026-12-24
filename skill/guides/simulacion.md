@@ -12,7 +12,7 @@
 7. `motion_results(do="series")` para una curva y `motion_results(do="playback")` para enseñársela al usuario.
 8. Simula hasta **los dos** límites: pueden estar mal puestos y que otra pieza, o la mesa, frene antes.
 
-**¿Choca en cierta posición?** No hace falta simular: `joints(do="set_value")` con el valor, `parts_check_collisions` y `joints(do="reset")`. Prueba varios valores para saber dónde empieza el choque.
+**¿Choca en cierta posición?** No hace falta simular: `joints(do="set_value")` con el valor, `parts_check_collisions` y `joints(do="reset")`.
 
 ## En vivo
 Para probar qué pasa si alguien aprieta, empuja o tira, sin escribir la simulación entera:
@@ -23,7 +23,7 @@ Para probar qué pasa si alguien aprieta, empuja o tira, sin escribir la simulac
 
 Lo que salga depende del rozamiento supuesto. Sirve para decidir; la cifra que vayas a contar, sácala de `motion_simulate`.
 
-**¿Choca en algún punto del recorrido?** `checks(do="add")` con `{"kind": "no_clash"}` y `checks(do="run")` lo barren entero ([requisitos](requisitos.md)).
+**¿Abre, cierra o gira sin chocar?** `parts_check_collisions` con `travel: true`: una llamada recorre todas las juntas de tope a tope y dice desde qué valor choca, sin mover ni guardar nada. No pruebes posiciones a mano. Si es algo que el diseño debe cumplir siempre, apúntalo como requisito `no_clash` ([requisitos](requisitos.md)).
 
 ## Errores comunes
 - **Llamar «fuerza de apriete»** a lo que cuesta mover la junta en vacío. Para saber cuánto aprieta, tiene que haber algo entre medias.

@@ -6,7 +6,7 @@ import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { Button, Empty, Field, NumberInput, Slider, Switch } from "../../ui";
 import { NeedSlicer, PrinterField } from "./Printer";
-import { checkKey, type Choice, duration, groupWarnings, include, included, isIncluded, type PartCheck, quiet, setRecipe, setSetup, sliceNow, usePrint } from "./state";
+import { checkKey, type Choice, duration, groupWarnings, include, included, isIncluded, isOdd, type PartCheck, quiet, setRecipe, setSetup, sliceNow, usePrint } from "./state";
 import "./print.css";
 
 export function PartsPanel() {
@@ -32,7 +32,7 @@ export function PartsPanel() {
           return (
             <li key={p.id} data-off={!on || undefined} data-selected={selected?.includes(p.id) || undefined}>
               <button type="button" onClick={() => void run("view.select", { parts: [p.id] })}>{p.name}</button>
-              {p.supply === "buy" && <small>{t("print.bought")}</small>}
+              {p.supply === "buy" ? <small>{t("print.bought")}</small> : isOdd(p) && !on && <small>{t("print.odd")}</small>}
               <Switch label={t("print.include", { what: p.name })} checked={on}
                 onChange={() => void include([p.id], on ? "remove" : "add")} />
             </li>

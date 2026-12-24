@@ -41,9 +41,17 @@ export function setSetup(p: Partial<Setup>) {
   try { localStorage.setItem(KEY, JSON.stringify(usePrint.getState().setup)); } catch { /* preferencia de la sesión */ }
 }
 
-/** Qué se imprime vive en el proyecto (`ext.print.include`). Sin elegir nada va todo menos lo comprado: la misma regla que el servidor. */
+/** Qué se imprime vive en el proyecto (`ext.print.include`). Sin elegir nada quedan fuera lo comprado, los tornillos y el metal: la misma regla que el servidor. */
+const FASTENER = /\b(torn\w*|perno\w*|esp[aá]rrago\w*|tuerca\w*|screw\w*|bolt\w*|nut|nuts|prisionero\w*|M\d+([.,]\d+)?\s*[x×]\s*\d+)/i;
+const PLASTIC = ["pla", "petg", "abs", "nylon", "tpu"], ODD = ["steel", "steel_hard", "stainless", "aluminum", "brass", "cast_iron", "pom", "rubber", "plywood"];
+const family = (p: Part) => p.material?.split("__", 1)[0] ?? "";
+export const isOdd = (p: Part) => ODD.includes(family(p));
+const loose = (p: Part) => FASTENER.test(p.name) && !PLASTIC.includes(family(p));
+export const isPrintable = (p: Part) => (p.supply === "buy" || p.supply === "print" ? p.supply === "print" : !isOdd(p) && !loose(p));
 export interface Choice { include?: Record<string, boolean>; quat?: Record<string, number[]>; recipe?: Recipe; option?: string }
-export const isIncluded = (p: Part, choice: Choice | undefined) => p.visible !== false && (choice?.include?.[p.id] ?? p.supply !== "buy");
+export const isIncluded = (p: Part, choice: Choice | undefined) => p.visible !== false && (choice?.include?.[p.id] ?? isPrintable(p));
+/** Para probar en plástico un diseño de metal: todo menos los tornillos y lo que se compra. */
+export const inPlastic = () => Object.values(useStore.getState().document?.parts ?? {}).filter((p) => p.visible !== false && p.supply !== "buy" && !loose(p)).map((p) => p.id);
 export const included = () => {
   const { parts = {}, ext } = useStore.getState().document ?? {};
   return Object.values(parts).filter((p) => isIncluded(p, ext?.print as Choice | undefined)).map((p) => p.id);
