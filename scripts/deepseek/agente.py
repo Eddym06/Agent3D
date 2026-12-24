@@ -40,6 +40,9 @@ SHOWN = 30_000  # caracteres por respuesta de herramienta
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".worktrees", "dist"}
 
 
+RESERVE = 0.40  # $ de saldo real con los que se para, para que la persona recargue a tiempo
+
+
 class Stop(Exception):
     """El agente para por un límite; la conversación queda guardada."""
 
@@ -69,6 +72,16 @@ def read_key() -> str:
 def balance(key: str) -> str:
     data = request("GET", "/user/balance", key)
     return ", ".join(f"{b['total_balance']} {b['currency']}" for b in data["balance_infos"]) + ("" if data["is_available"] else " (no alcanza para usar la API)")
+
+
+def check_reserve(key: str) -> None:
+    """Para si el saldo de verdad baja de la reserva. Si no se puede consultar, sigue: el tope por tarea también limita."""
+    try:
+        left = sum(float(b["total_balance"]) for b in request("GET", "/user/balance", key)["balance_infos"] if b["currency"] == "USD")
+    except (OSError, ValueError, KeyError):
+        return
+    if left <= RESERVE:
+        raise Stop(f"SALDO BAJO: quedan {left:.2f} $. Hay que recargar; la misma orden sigue donde quedó")
 
 
 def save_key() -> None:
@@ -312,6 +325,8 @@ def work(task: str, limit: float, turns: int, dear_ok: bool, reply=None) -> None
                 raise Stop(f"Tope de turnos: {turns}")
             if peak() and not dear_ok and not reply:
                 raise Stop("Empezó la hora cara. Repite la orden cuando acabe, o añade --hora-cara")
+            if not reply and (state["turns"] - began) % 5 == 0:
+                check_reserve(key)
             dear = peak()
             answer = (reply or (lambda m: ask(key, m)))(state["messages"])
             choice, usage = answer["choices"][0], answer.get("usage") or {}
