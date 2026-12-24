@@ -148,18 +148,37 @@ def thread(e: Engine, step: str, a: Any) -> str:
 # --- Piezas de fuera --------------------------------------------------------------------------------
 
 
-@op("import", "Parte de la forma original de una pieza importada. Va la primera", [Field("what", "word", "La forma con la que llegó", True, bare=True, words=("original",))], "base = import original",
-    {"f_…": "cada cara por el id que da measure.entities", "top": "la plana más alta, y lo mismo bottom, left, right, front y back"})
+@op("import", "Parte de una forma original o comprada", [
+    Field("what", "word", "original o bought", True, bare=True, words=("original", "bought")),
+    Field("id", "text", "Identificador de la comprada", bare=True),
+], "base = import original",
+    {"f_…": "cada cara por su id o su número; en una comprada, f_0, f_1…", "top": "la plana más alta, y lo mismo bottom, left, right, front y back"})
 def import_(e: Engine, step: str, a: Any) -> str:
-    if e.original is None:
-        raise Wrong("este diseño no parte de ninguna pieza importada.", "Usa forge.adopt sobre una pieza del proyecto.")
-    if e.body.shape is not None:
-        raise Wrong("«import» tiene que ser el primer paso.")
-    shape, ids = e.original
-    faces = shape.faces()
-    names: list[set[str]] = [{i} for i in ids]
     from ..engine import SIDES
 
+    if a.what == "original":
+        if a.id:
+            raise Wrong("«import original» no lleva identificador.", "Escribe solo: base = import original")
+        if e.original is None:
+            raise Wrong("este diseño no parte de ninguna pieza importada.", "Usa forge.adopt sobre una pieza del proyecto.")
+        if e.body.shape is not None:
+            raise Wrong("«import» tiene que ser el primer paso.")
+        shape, ids = e.original
+        faces = shape.faces()
+        names: list[set[str]] = [{i} for i in ids]
+    elif a.what == "bought":
+        if e.body.shape is not None:
+            raise Wrong("«import» tiene que ser el primer paso.")
+        if not e.assembly:
+            raise Wrong("«import bought» solo vale dentro de un assembly.",
+                        "Una pieza comprada se coloca respecto de las demás: declárala como piece dentro de un assembly.")
+        if not a.id:
+            raise Wrong("a «import bought» le falta el identificador de la forma comprada.", 'Ejemplo: cuerpo = import bought "servo35"')
+        shape = e.bought_shape(a.id)
+        faces = shape.faces()
+        names = [{f"f_{i}"} for i in range(len(faces))]
+    else:
+        raise Wrong(f"«import {a.what}» no vale.", "Usa import original o import bought \"identificador\".")
     for side, way in SIDES.items():
         flat = [(float(np.array(center(f)) @ np.array(way)), i) for i, f in enumerate(faces) if f.geom_type.name == "PLANE" and float(np.array(tuple(f.normal_at())) @ np.array(way)) > 0.9999]
         if flat:
@@ -168,6 +187,10 @@ def import_(e: Engine, step: str, a: Any) -> str:
                 if v > best - 1e-4:
                     names[i].add(side)
     e.body = Body(shape, tuple(Root(frozenset(f"{step}|{n}" for n in names[i]), center(f), (f,)) for i, f in enumerate(faces)))
+    if a.what == "bought":
+        e.locked = True
+        e.out.bought = a.id
+        return f"Parte de la pieza comprada «{a.id}» de {len(faces)} caras"
     return f"Parte de una pieza importada de {len(faces)} caras"
 
 

@@ -115,13 +115,14 @@ rosca = thread vastago.side screw M8 gap 0.2 mm
 ```
 
 ### `import`
-Parte de la forma original de una pieza importada. Va la primera.
+Parte de una forma original o comprada.
 
 | Campo | Qué es | |
 |---|---|---|
-| `what` | La forma con la que llegó. `original` | obligatorio; sin nombre |
+| `what` | original o bought. `original` o `bought` | obligatorio; sin nombre |
+| `id` | Identificador de la comprada. Texto entre comillas | sin nombre |
 
-Caras: `f_…`, cada cara por el id que da measure.entities; `top`, la plana más alta, y lo mismo bottom, left, right, front y back.
+Caras: `f_…`, cada cara por su id o su número; en una comprada, f_0, f_1…; `top`, la plana más alta, y lo mismo bottom, left, right, front y back.
 
 ```
 base = import original
@@ -361,6 +362,76 @@ Caras: `[1].top`, las caras de cada copia, con su número desde 1; `top`, la mis
 pie = add box [60, 30, 5] mm at [0, 0, 0]
 oreja = add cylinder d 10 mm h 12 mm on pie.top at [20, 0] mm
 otra = mirror oreja across yz
+```
+
+## Piezas compradas y montajes
+
+### `mount`
+Punto de montaje con nombre sobre las caras de la pieza: axis (eje), face (cara de apoyo) o pattern (patrón de agujeros).
+
+| Campo | Qué es | |
+|---|---|---|
+| `kind` | Qué punto es: axis, face o pattern. `axis` o `face` o `pattern` | obligatorio; sin nombre |
+| `type` | Tipo de cara a buscar. `plane` o `cylinder` o `cone` o `sphere` o `torus` |  |
+| `d` | Diámetro de una cara redonda. Longitud mayor que 0 |  |
+| `at` | Un punto de la cara, del eje o del centro del patrón. [x, y, z] |  |
+| `dir` | Normal de la cara plana o dirección del eje. X, y, z, -x… o [x, y, z] |  |
+
+Caras: `axis`, la cara redonda del eje; `face`, la cara plana de apoyo; `pattern`, las caras de los agujeros del patrón.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+taladro = hole 5 mm on pie.top at [10, 0] mm
+salida = mount axis d 5 mm dir -z
+apoyo = mount face dir -z at [0, 0, 0] mm
+```
+
+### `pocket`
+Hueco para alojar otra pieza anterior del conjunto, con la holgura declarada por lado.
+
+| Campo | Qué es | |
+|---|---|---|
+| `piece` | Pieza anterior que se aloja. Nombre de otra pieza anterior del conjunto | obligatorio; sin nombre |
+| `clearance` | Holgura por lado. Longitud | obligatorio |
+| `at` | Dónde se lleva el origen de la pieza alojada. [x, y, z] |  |
+| `turn` | Giro del hueco alrededor de Z. Ángulo | por defecto 0.0 |
+
+Caras: `wall`, las caras del hueco.
+
+```
+assembly "Prueba" {
+  piece pin "Pin" { c = add cylinder d 10 mm h 20 mm at [0, 0, 0] }
+  piece base "Base" { b = add box [40, 40, 30] mm at [0, 0, 0]
+    h = pocket pin clearance 1 mm }
+  place pin at [0, 0, 0]
+  place base at [0, 0, 0]
+}
+```
+
+### `pattern`
+Taladra en esta pieza el patrón de agujeros de un punto de montaje de otra pieza anterior, con el diámetro de paso que se dé.
+
+| Campo | Qué es | |
+|---|---|---|
+| `of` | Pieza.punto, un punto de montaje de tipo pattern. Pieza.punto, un punto de montaje de otra pieza anterior | obligatorio; sin nombre |
+| `d` | Diámetro de paso (M3 = de paso, o un diámetro). Rosca M2…M12 o diámetro | obligatorio |
+
+Caras: `side`, la pared de cada agujero; `mouth`, las bocas.
+
+```
+assembly "Prueba" {
+  piece servo "Servo" {
+    c = add box [40, 20, 30] mm at [0, 0, 0]
+    agujeros = cut cylinder d 3.2 mm h 40 mm at [[-10, -5, 0], [10, -5, 0], [-10, 5, 0], [10, 5, 0]] mm
+    tornillos = mount pattern d 3.2 mm dir z
+  }
+  piece soporte "Soporte" {
+    placa = add box [60, 40, 8] mm at [0, 0, -8 mm]
+    taladros = pattern servo.tornillos d M3
+  }
+  place servo at [0, 0, 0]
+  place soporte at [0, 0, 0]
+}
 ```
 
 ## Formas

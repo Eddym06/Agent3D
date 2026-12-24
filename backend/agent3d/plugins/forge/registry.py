@@ -21,6 +21,7 @@ KINDS = {
     "relations": "lista de relaciones entre tramos y puntos: [horizontal(side[0]), distance(side[0], 40 mm)]",
     "surface": "una superficie anterior, por su nombre", "contours": "uno o varios contornos [x, y], o dibujos planos",
     "guides": "lista de caminos [x, y, z] de guía", "levels": "lista de alturas, de menor a mayor", "heights": "rejilla de alturas: una lista de filas",
+    "piece": "nombre de otra pieza anterior del conjunto", "mount": "pieza.punto, un punto de montaje de otra pieza anterior",
 }
 
 
@@ -54,6 +55,7 @@ class Entry:
 
 
 OPS: dict[str, Entry] = {}
+ASSEMBLY_OPS: dict[str, Entry] = {}  # Operaciones de pieza dentro de un conjunto: montajes, hueco y patrón
 SHAPES: dict[str, Entry] = {}
 DRAWS: dict[str, Entry] = {}
 SURFS: dict[str, Entry] = {}
@@ -62,7 +64,7 @@ FUNCS: dict[str, Entry] = {}
 
 
 def _register(table: dict[str, Entry], entry: Entry) -> None:
-    if entry.name in OPS or entry.name in SHAPES or entry.name in DRAWS or entry.name in SURFS or entry.name in SURFACE_SHAPES or entry.name in FUNCS:
+    if entry.name in OPS or entry.name in ASSEMBLY_OPS or entry.name in SHAPES or entry.name in DRAWS or entry.name in SURFS or entry.name in SURFACE_SHAPES or entry.name in FUNCS:
         raise ValueError(f"«{entry.name}» ya existe en ForgeDown")
     table[entry.name] = entry
 
@@ -71,6 +73,14 @@ def op(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, 
     """Operación: `fn(engine, name, a) -> str`. Cambia `engine.body` y devuelve qué hizo, en español. `a` trae los campos ya convertidos (mm, grados)."""
     def wrap(fn: Any) -> Any:
         _register(OPS, Entry(name, "op", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def assembly_op(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Operación de conjunto o de pieza con puntos de montaje. Se usa igual que una operación, pero vive en su propio tema (`bought`)."""
+    def wrap(fn: Any) -> Any:
+        _register(ASSEMBLY_OPS, Entry(name, "op", doc, tuple(fields), example, faces or {}, fn))
         return fn
     return wrap
 

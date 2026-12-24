@@ -330,6 +330,38 @@ Los `must` comunes se miden sobre el conjunto entero: `volume`, `area`, `size` y
 ## Piezas importadas
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
 
+## Piezas compradas
+Dentro de un `assembly`, una pieza puede usar la forma de otra ya importada en el proyecto. El texto solo la nombra con un identificador; no abre archivos ni conoce rutas. Quien ejecuta el diseño entrega la forma con una función `bought(identificador) -> Shape` que recibe `make_assembly` (o `make`).
+
+```
+piece servo "Servo" {
+  cuerpo    = import bought "servo35"
+  salida    = mount axis d 6 mm at [8 mm, 0 mm, 40 mm] dir z
+  apoyo     = mount face dir -z at [0, 0, 0] mm
+  tornillos = mount pattern d 3.2 mm dir z
+}
+piece soporte "Soporte" {
+  bloque = add box [70, 48, 26] mm at [0, 0, -8 mm]
+  hueco  = pocket servo clearance 0.25 mm
+  taladros = pattern servo.tornillos d M3
+}
+```
+
+`import bought "id"` va el primero de su pieza. La pieza comprada es **intocable**: después solo valen puntos de montaje (`mount`); cualquier operación que cambie su forma se niega. Lleva `supply buy` por defecto, salvo que la pieza diga otro `supply`. Si la forma no está, no es un sólido sano o tiene más de un sólido, se niega y lo explica.
+
+**Puntos de montaje.** `nombre = mount axis|face|pattern …` añade un nombre a las caras que cumplen lo que son, nunca por su orden en el STEP:
+- `axis`: una cara cilíndrica, cónica o toroidal; guarda su eje, dirección y radio.
+- `face`: una cara plana; guarda su normal y un punto.
+- `pattern`: una o varias caras cilíndricas con ejes paralelos; guarda una línea de eje por agujero.
+
+Los criterios opcionales son `type` (`plane`, `cylinder`, `cone`, `sphere`, `torus`), `d` (diámetro de una cara redonda), `at` (un punto de la cara o del eje; en un `pattern`, un punto del eje de su centro) y `dir` (normal de la cara plana o dirección del eje). La tolerancia de cota es 0,001 mm y las direcciones han de coincidir. Si no queda ninguna candidata, o para `axis`/`face` queda más de una, se niega diciendo qué buscaba y qué hay. Los nombres anteriores de la pieza siguen valiendo. Los puntos se usan en el resto del conjunto: `place tapa on servo.apoyo`, `place eje on axis servo.salida`, `joint giro = revolute servo eje on servo.salida`, `fit …`.
+
+**Hueco y patrón.** En otra pieza anterior del mismo conjunto:
+- `hueco = pocket pieza clearance c` resta la forma de esa pieza dilatada `c` mm por lado (una holgura declarada; no puede ser negativa). El hueco queda en los ejes locales de la pieza alojada; `at` y `turn` lo desplazan o giran si hace falta.
+- `agujeros = pattern pieza.punto d M3` taladra en esta pieza los ejes del patrón de la otra, con el diámetro de paso que se dé: una rosca (`M3` = de paso) o un diámetro. Atraviesa la pieza a lo largo de cada eje.
+
+Las dos operaciones miran a piezas ya declaradas antes en el mismo `assembly`; el patrón tiene que ser de tipo `pattern`. El hueco y los taladros se construyen en los ejes locales de la pieza de origen, así que coloca el soporte y la comprada en el mismo sitio para que coincidan. Si la pieza comprada cambia de forma o de tamaño, las operaciones que la usan se rehacen con la nueva; si un punto de montaje ya no se encuentra o ahora es ambiguo, el diseño se niega y dice cuál falta. El hueco es la forma dilatada con las aristas exteriores redondeadas del radio de la holgura; con una holgura que no cabe se niega.
+
 ## Compatibilidad
 Un diseño dice su versión y siempre se lee con las reglas de esa versión. Qué se puede cambiar dentro de la 1 y qué obliga a una 2 está en [ampliar.md](ampliar.md#versiones).
 

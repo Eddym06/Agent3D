@@ -5,7 +5,19 @@ from __future__ import annotations
 from ...core.errors import A3DError
 from . import ops  # noqa: F401
 from .evaluate import close
-from .registry import DRAWS, FUNCS, KINDS, OPS, PLACE, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
+from .registry import (
+    ASSEMBLY_OPS,
+    DRAWS,
+    FUNCS,
+    KINDS,
+    OPS,
+    PLACE,
+    SHAPES,
+    SURFACE_SHAPES,
+    SURFS,
+    Entry,
+    Field,
+)
 
 EXAMPLE = '''forgedown 1
 part "Escuadra" {
@@ -111,6 +123,21 @@ SUBCONJUNTOS. Un assembly con nombre y medidas de entrada se declara fuera del p
 Cada uso es una copia entera: se coloca con place como un bloque y conserva sus uniones y encajes, con los nombres prefijados (pinza_izq.giro). Sus caras se nombran pinza_izq.dedo.c.top. Hasta tres niveles de subconjuntos.
 Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos copias con el mismo nombre y las copias que se cortan. make_assembly devuelve todo ya aplanado y dice en shared qué piezas comparten forma."""
 
+BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
+
+Dentro de un assembly, una pieza puede venir de una forma ya importada en el proyecto. El texto solo la nombra por su identificador; quien ejecuta el diseño entrega la forma en una función `bought(identificador) -> Shape` que recibe make_assembly. El lenguaje no abre archivos ni rutas.
+  piece servo "Servo" {
+    cuerpo = import bought "servo35"        // primer paso; la pieza es intocable y lleva supply buy por defecto
+    salida = mount axis d 6 mm at [8, 0, 40] mm dir z
+    apoyo  = mount face dir -z at [0, 0, 0] mm
+    tornillos = mount pattern d 3.2 mm dir z
+  }
+Sobre una pieza comprada solo valen puntos de montaje (mount); cualquier operación que cambie su forma se niega. mount busca caras por tipo (`type`), diámetro (`d`), punto (`at`) y normal o eje (`dir`), nunca por el orden del STEP. Si no encuentra ninguna o, para un axis o face, hay dos candidatas, se niega y dice por qué; un pattern admite varias caras cilíndricas paralelas.
+  place tapa on servo.apoyo at [10, 0] mm     // una cara de apoyo con nombre
+  place eje on axis servo.salida              // el eje de salida
+  joint giro = revolute servo eje on servo.salida limits -90 deg to 90 deg
+En otra pieza anterior del conjunto, `hueco = pocket servo clearance 0.25 mm` sustituye a la forma por su dilatada y deja el hueco con esa holgura por lado. `taladros = pattern servo.tornillos d M3` taladra en la pieza los mismos ejes del patrón con el diámetro de paso dado (M3 = de paso, o un diámetro). Las dos trabajan en los ejes locales de la pieza de origen: coloca el soporte y la comprada en el mismo sitio para que coincidan. El patrón se niega si el punto no existe o no es un pattern."""
+
 ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidades", "units"}  # Se explican juntas
 
 DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
@@ -149,7 +176,7 @@ def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
     return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
                       "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
-                      "SUPERFICIES: tema surfaces",
+                      "SUPERFICIES: tema surfaces", "COMPRADAS: tema bought",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -164,13 +191,15 @@ def describe(e: Entry) -> str:
 
 
 def topic(name: str) -> str:
-    table = {**OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
+    table = {**OPS, **ASSEMBLY_OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
     if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
         return ASSEMBLY
     if name in ("subassemblies", "subassembly", "subconjunto", "subconjuntos", "copias", "repetir"):
         return SUBASSEMBLIES
     if name in ("surfaces", "superficies", "surface", "superficie"):
         return SURFACES
+    if name in ("bought", "purchased", "compradas", "comprada", "montajes", "mounts"):
+        return BOUGHT
     if name in ORDERS:
         return RULES.split("SITIO.")[0].split("\n\n", 1)[1].rstrip()
     if name in {f.name for f in PLACE}:
@@ -178,14 +207,14 @@ def topic(name: str) -> str:
     if name == "all":
         return "\n\n".join(describe(e) for e in table.values())
     if name not in table:
-        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Superficies: {', '.join([*SURFS, *SURFACE_SHAPES])}. Funciones: {', '.join(FUNCS)}.")
+        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Montajes: {', '.join(ASSEMBLY_OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Superficies: {', '.join([*SURFS, *SURFACE_SHAPES])}. Funciones: {', '.join(FUNCS)}.")
     return describe(table[name])
 
 
 def reference() -> str:
     """`docs/forgedown/referencia.md`, entera."""
     out = ["# Referencia de ForgeDown 1", "", "La escribe `python -m agent3d.cli skill` a partir del registro (`backend/agent3d/plugins/forge/`). No la edites a mano.", ""]
-    for title, table in (("Operaciones", OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Superficies", {**SURFS, **SURFACE_SHAPES}), ("Funciones", FUNCS)):
+    for title, table in (("Operaciones", OPS), ("Piezas compradas y montajes", ASSEMBLY_OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Superficies", {**SURFS, **SURFACE_SHAPES}), ("Funciones", FUNCS)):
         out += [f"## {title}", ""]
         for e in table.values():
             out += [f"### `{e.name}`", f"{e.doc}.", ""]

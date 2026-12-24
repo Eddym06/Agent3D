@@ -1,0 +1,27 @@
+forgedown 1
+// Soporte con hueco y patrón copiado de otra pieza del conjunto.
+// Cambiar «largo», «fondo» o «holgura» rehace el hueco y los taladros.
+assembly "Soporte con patrón" {
+  material pla
+  param largo   = 60 mm in 52..72 "Largo"
+  param fondo   = 40 mm in 34..48 "Fondo"
+  param base    = 8 mm in 6..12 "Grosor de la base"
+  param alto    = 22 mm in 16..28 "Alto de las paredes"
+  param holgura = 0.3 mm in 0.1..0.6 "Holgura por lado"
+  param paso    = M3 of [M2, M3, M4] "Tornillo de paso"
+
+  piece molde "Molde" {
+    cuerpo = add box [30, 18, 24] mm at [0, 0, 0]
+    agujeros = cut cylinder d 3.2 mm h 30 mm at [[-10, -5, 0], [10, -5, 0], [-10, 5, 0], [10, 5, 0]] mm
+    ejes = mount pattern d 3.2 mm dir z
+  }
+  piece soporte "Soporte" {
+    bloque = add box [largo, fondo, base + alto] mm at [0, 0, -base]
+    hueco = pocket molde clearance holgura
+    taladros = pattern molde.ejes d paso
+  }
+
+  place molde at [0, 0, 0]
+  place soporte at [0, 0, 0]
+  joint fija = fixed soporte molde
+}

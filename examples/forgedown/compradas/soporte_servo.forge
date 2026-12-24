@@ -1,0 +1,29 @@
+forgedown 1
+// Soporte de un servo comprado. El texto nombra la forma por «servo»:
+// quien ejecuta el diseño la entrega con make_assembly(..., bought=...).
+// El hueco y los taladros salen de la forma comprada y de su patrón de tornillos.
+assembly "Soporte de servo" {
+  material pla
+  param holgura = 0.25 mm in 0.1..0.5 "Holgura del hueco por lado"
+  param paso    = M3 of [M2, M3, M4] "Tornillo de paso"
+  param largo   = 70 mm in 64..80 "Largo del soporte"
+  param fondo   = 48 mm in 42..56 "Fondo del soporte"
+  param base    = 8 mm in 6..12 "Grosor de la base"
+  param alto    = 20 mm in 14..26 "Alto de las paredes"
+
+  piece servo "Servo comprado" {
+    cuerpo    = import bought "servo"
+    salida    = mount axis d 6 mm at [8 mm, 0 mm, 40 mm] dir z
+    apoyo     = mount face dir -z at [0, 0, 0] mm
+    tornillos = mount pattern d 3.2 mm dir z
+  }
+  piece soporte "Soporte" {
+    bloque   = add box [largo, fondo, base + alto] mm at [0, 0, -base]
+    hueco    = pocket servo clearance holgura
+    taladros = pattern servo.tornillos d paso
+  }
+
+  place servo at [0, 0, 0]
+  place soporte at [0, 0, 0]
+  joint fija = fixed soporte servo
+}

@@ -108,6 +108,38 @@ def steps(node: Any, scope: Scope) -> tuple[str, ...] | None:
     return (full,)
 
 
+def _path(node: Any, scope: Scope, what: str) -> tuple[str, list[str]]:
+    """`servo`, `servo.tornillos`, `pinza.servo.tornillos`: el nombre base y sus tramos."""
+    text, trail = s.show(node), []
+    while isinstance(node, (s.Attr, s.Index)):
+        if isinstance(node, s.Attr):
+            trail.append(node.name)
+        else:
+            i = value(node.at, scope)
+            if not isinstance(i, Q) or i.d != NONE or i.v != int(i.v) or i.v < 0:
+                raise Wrong(f"en «{text}» el índice tiene que ser un número entero.")
+            trail.append(f"[{int(i.v)}]")
+        node = node.of
+    if not isinstance(node, s.Name):
+        raise Wrong(f"«{text}» no es {what}.")
+    trail.reverse()
+    return node.id, trail
+
+
+def piece(node: Any, scope: Scope) -> str:
+    """El nombre de una pieza anterior del conjunto, tal como se declara."""
+    base, trail = _path(node, scope, "el nombre de una pieza")
+    return base + "".join(t if t.startswith("[") else f".{t}" for t in trail)
+
+
+def mount(node: Any, scope: Scope) -> tuple[str, str]:
+    """`servo.tornillos` → (pieza, punto de montaje)."""
+    base, trail = _path(node, scope, "un punto de montaje: pieza.punto")
+    if not trail or trail[-1].startswith("["):
+        raise Wrong(f"«{s.show(node)}» no nombra un punto de montaje.", "Escribe pieza.punto, como servo.tornillos.")
+    return base + "".join(t if t.startswith("[") else f".{t}" for t in trail[:-1]), trail[-1]
+
+
 # --- Valores ----------------------------------------------------------------------------------------
 
 
@@ -330,8 +362,9 @@ CONVERT: dict[str, Callable[[Any], Any]] = {
     "guides": guides, "levels": levels, "heights": heights,
     "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
 }
-SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours}
-DRAW_KINDS_NAMED = ("drawing", "contour", "contours", "surface", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction")
+SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours,
+                                                    "piece": piece, "mount": mount}
+DRAW_KINDS_NAMED = ("drawing", "contour", "contours", "surface", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction", "piece", "mount")
 
 
 def _drawing(node: Any, scope: Scope) -> Any:
