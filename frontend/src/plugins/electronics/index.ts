@@ -18,7 +18,7 @@ export default definePlugin({
   id: "electronics",
   messages,
   onEvent: onElectronicsEvent,
-  modes: () => [{ id: "electronics", label: t("elec.mode"), icon: Circuitry, order: 25 }],
+  modes: () => [{ id: "electronics", label: t("elec.mode"), icon: Circuitry, order: 25, when: (s) => Object.keys((s.document?.ext?.electronics as { components?: object } | undefined)?.components ?? {}).length > 0 }],
   panels: () => [
     { id: "electronics.stage", slot: "overlay", title: t("elec.mode"), order: 10, component: Stage, modes },
     { id: "electronics.run", slot: "right", title: t("elec.run"), order: 1, component: RunPanel, modes },

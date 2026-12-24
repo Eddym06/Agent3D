@@ -142,7 +142,7 @@ export function Demo() {
         <div className="demo-tools">
           <About data={data} />
           <Button icon={ArrowClockwise} onClick={() => void resetDemo()} aria-keyshortcuts="R">{t("demo.reset")}</Button>
-          <Button icon={X} onClick={exitDemo} aria-keyshortcuts="Escape">{t("demo.exit")}</Button>
+          <span className="demo-exit"><Button icon={X} onClick={exitDemo} aria-keyshortcuts="Escape">{t("demo.exit")}</Button></span>
         </div>
       </footer>}
       {ready && !dragged && <p className="demo-tip"><HandGrabbing size={16} aria-hidden />{t("demo.tip")}</p>}

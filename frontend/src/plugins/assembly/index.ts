@@ -21,8 +21,8 @@ export default definePlugin({
   onEvent: (e) => { if (e.type === "hello") void loadCommands(); },
   tools: () => [{ id: "assembly.tools", order: 15, group: "assembly", component: ToolButtons, modes }],
   panels: () => [
-    { id: "assembly.place", slot: "right", title: t("assembly.place"), order: 12, component: PlacePanel, modes, when: here },
-    { id: "assembly.collisions", slot: "right", title: t("assembly.collisions"), order: 14, component: CollisionsPanel, modes, when: here },
+    { id: "assembly.place", slot: "right", simple: () => false, title: t("assembly.place"), order: 12, component: PlacePanel, modes, when: here },
+    { id: "assembly.collisions", slot: "right", simple: () => false, title: t("assembly.collisions"), order: 14, component: CollisionsPanel, modes, when: here },
     { id: "assembly.readout", slot: "overlay", title: t("assembly.move"), order: 20, component: Readout, modes },
   ],
   actions: () => [

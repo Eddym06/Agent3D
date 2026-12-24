@@ -179,6 +179,19 @@ class Project:
         self.revision += 1
         return patch
 
+    def cache(self, after: Document) -> dict[str, Any]:
+        """Sustituye el documento con datos que se pueden rehacer solos: no entra en el historial ni deja el proyecto sin guardar."""
+        check_document(after)
+        patch = diff_document(self.document, after)
+        if not patch:
+            return patch
+        clean = self.revision == self.saved_revision
+        self.document = after
+        self.revision += 1
+        if clean:
+            self.saved_revision = self.revision
+        return patch
+
     def undo(self) -> tuple[str, dict[str, Any]]:
         if not self._undo:
             raise A3DError("nothing_to_undo", "No hay nada que deshacer.")

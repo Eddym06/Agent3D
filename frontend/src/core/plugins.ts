@@ -7,7 +7,13 @@ import { withScene, type SceneApi } from "./scene";
 import type { Store } from "./store";
 import { onEvent } from "./api";
 
-export interface Mode { id: string; label: string; icon: IconType; order: number }
+export interface Mode {
+  id: string; label: string; icon: IconType; order: number;
+  /** Vista sencilla: la pestaña solo sale cuando hay algo que enseñar. Si no, queda en «+». */
+  when?: (s: Store) => boolean;
+  /** Sitio en la vista sencilla, si no es `order`. */
+  simpleOrder?: number;
+}
 export interface Panel {
   id: string;
   /** left y right apilan secciones; bottom muestra solo la primera; overlay va sobre el visor. */
@@ -20,6 +26,8 @@ export interface Panel {
   when?: (s: Store) => boolean;
   /** Empieza plegado. La persona puede abrirlo y se recuerda. */
   folded?: boolean;
+  /** Vista sencilla: `"fold"` sale plegado; una función decide si sale. Sin definir: como en la avanzada. */
+  simple?: "fold" | ((s: Store) => boolean);
   /** Controles a la derecha del título. */
   actions?: ComponentType;
 }

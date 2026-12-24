@@ -468,7 +468,9 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
         did = item["id"] if item else next((k for k, v in items.items() if v["auto"]), None) or new_id("dm")
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se preparaba la demo.")
-        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", True, language))
+        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", True, language),
+                   # Que la persona mire la demo no cambia su proyecto; lo que pide la IA o rehacerla a propósito, sí.
+                   history=ctx.actor == "agent" or p.fresh)
         item = demos(ctx.app.project.document)[did]
     else:
         check(ctx.doc, DemoData.model_validate(item["data"]))

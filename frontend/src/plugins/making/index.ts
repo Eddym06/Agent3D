@@ -21,8 +21,8 @@ export default definePlugin({
   panels: () => [
     { id: "making.stage", slot: "overlay", title: t("making.mode"), order: 20, component: Stage, modes, when: here },
     { id: "making.list", slot: "right", title: t("making.list"), order: 1, component: ListPanel, modes, when: here },
-    { id: "making.piece", slot: "right", title: t("making.piece"), order: 2, component: PiecePanel, modes, when: here },
-    { id: "making.buy", slot: "right", title: t("making.buy"), order: 3, component: BuyPanel, modes, when: (s) => here(s) && Object.keys(s.document!.parts).length > 1 },
+    { id: "making.piece", slot: "right", simple: "fold", title: t("making.piece"), order: 2, component: PiecePanel, modes, when: here },
+    { id: "making.buy", slot: "right", simple: () => false, title: t("making.buy"), order: 3, component: BuyPanel, modes, when: (s) => here(s) && Object.keys(s.document!.parts).length > 1 },
     { id: "making.transport", slot: "bottom", title: t("making.track"), order: 10, component: Transport, modes, when: here },
   ],
   actions: () => [

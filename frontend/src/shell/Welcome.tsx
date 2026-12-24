@@ -17,7 +17,8 @@ export function Welcome() {
     await openPath(f.path);
     setOpening(null);
   };
-  const sample = files?.find((f) => f.sample && f.kind === "project");
+  // El botón dice «prensa»: se busca por nombre, no el primer ejemplo de la lista (van por fecha).
+  const sample = files?.find((f) => f.sample && f.kind === "project" && f.name === "prensa.a3d");
   const recent = files?.filter((f) => !f.sample).slice(0, 6) ?? [];
   const samples = files?.filter((f) => f.sample).slice(0, 6) ?? [];
   const list = (title: string, items: Entry[]) => items.length > 0 && (

@@ -7,7 +7,13 @@ export type Doc = Required<Document>;
 export interface Toast { id: number; kind: "info" | "ok" | "error"; message: string; hint?: string }
 export type Theme = "system" | "light" | "dark";
 
-interface UiPrefs { theme: Theme; left: boolean; right: boolean; closedSections: string[]; locale: Locale }
+interface UiPrefs {
+  theme: Theme; left: boolean; right: boolean; closedSections: string[]; locale: Locale;
+  /** La interfaz completa, con todos los bancos y paneles. */
+  advanced: boolean;
+  /** Vista sencilla: la lista de piezas se abre a petición. */
+  parts: boolean;
+}
 
 export interface Store {
   status: "connecting" | "online" | "offline";
@@ -31,7 +37,7 @@ export interface Store {
 }
 
 const PREFS = "agent3d.ui";
-const defaults: UiPrefs = { theme: "system", left: true, right: true, closedSections: [], locale: "es" };
+const defaults: UiPrefs = { theme: "system", left: true, right: true, closedSections: [], locale: "es", advanced: false, parts: false };
 
 function loadPrefs(): UiPrefs {
   try {

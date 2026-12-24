@@ -24,6 +24,6 @@ export default definePlugin({
   onEvent: onHandsEvent,
   onScene: mount,
   tools: () => [{ id: "hands.toggle", order: 50, group: "hands", component: HandsTool, modes }],
-  panels: () => [{ id: "hands.panel", slot: "right", title: t("hands.title"), order: 4, component: HandsPanel, modes, when: ready, folded: true }],
+  panels: () => [{ id: "hands.panel", slot: "right", simple: () => false, title: t("hands.title"), order: 4, component: HandsPanel, modes, when: ready, folded: true }],
   actions: () => [{ id: "hands.toggle", label: t("hands.toggle"), icon: Hand, keys: "shift+m", keywords: "gesto agarre guia", when: ready, run: () => setVisible(!shown(useStore.getState())) }],
 });

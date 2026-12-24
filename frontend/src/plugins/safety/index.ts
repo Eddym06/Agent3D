@@ -14,7 +14,7 @@ export default definePlugin({
   id: "safety",
   messages,
   onEvent: onSafetyEvent,
-  modes: () => [{ id: "review", label: t("safety.mode"), icon: ShieldWarning, order: 45 }],
+  modes: () => [{ id: "review", label: t("safety.mode"), icon: ShieldWarning, order: 45, when: (s) => Boolean(s.document?.ext?.safety || s.document?.ext?.checks || s.document?.ext?.verify) }],
   panels: () => [
     { id: "safety.risks", slot: "right", title: t("safety.title"), order: 4, component: RisksPanel, modes },
     { id: "safety.context", slot: "right", title: t("safety.context"), order: 6, component: ContextPanel, modes },

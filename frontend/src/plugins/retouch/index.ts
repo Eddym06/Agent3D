@@ -17,7 +17,7 @@ export default definePlugin({
   messages,
   onScene: (scene) => { const a = watch(), b = listen(scene); return () => { a(); b(); }; },
   panels: () => [
-    { id: "retouch.panel", slot: "right", title: t("retouch.title"), order: 13, component: RetouchPanel, modes, when: here },
+    { id: "retouch.panel", slot: "right", simple: () => false, title: t("retouch.title"), order: 13, component: RetouchPanel, modes, when: here },
     { id: "retouch.stage", slot: "overlay", title: t("retouch.title"), order: 31, component: RetouchStage, modes, when: here },
   ],
   actions: () => [

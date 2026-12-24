@@ -82,3 +82,32 @@
   .top { grid-template-columns: auto 1fr auto; } .top .ui-seg-item > span:not(.ui-seg-thumb) { display: none; } .top .ui-seg-item > svg { display: block; }
   .brand, .brand + .top-sep, .save-state { display: none; }
 }
+
+/* Vista sencilla: la pieza ocupa todo; lo demás flota encima. */
+.app[data-simple] { grid-template: "top" 48px "tabs" 40px "view" minmax(0, 1fr) "card" auto "bottom" auto / minmax(0, 1fr); }
+.tabs { grid-area: tabs; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.tabs-list { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs-space { flex: 1; }
+.app[data-simple] .view { grid-area: view; }
+.card {
+  grid-area: view; z-index: 6; align-self: end; display: flex; min-height: 0; max-height: calc(100% - 170px); margin: 0 12px 12px;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); overflow: hidden;
+}
+.card[data-side="right"] { justify-self: end; align-self: start; margin-top: 158px; }
+.card[data-side="left"] { justify-self: start; align-self: end; }
+.app[data-simple] .card .side-inner { width: 296px; }
+.app[data-simple] .card[data-side="left"] .side-inner { width: 248px; }
+:root[data-demo] .card { display: none; }
+:root[data-demo] .app[data-simple] .demo-exit { display: none; }
+/* En estrecho la tarjeta es una hoja bajo la vista: no tapa la pieza ni las herramientas. */
+@media (max-width: 860px) {
+  .app[data-simple] .card { grid-area: card; justify-self: stretch; align-self: stretch; max-height: 38dvh; margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  .app[data-simple] .card .side-inner, .app[data-simple] .card[data-side="left"] .side-inner { width: 100%; }
+  .app[data-simple] .card[data-side="left"] ~ .card[data-side="right"] { display: none; }
+  .app[data-simple] .top .brand, .app[data-simple] .top .save-state { display: none; }
+  .app[data-simple] .top { grid-template-columns: minmax(0, 1fr) auto; }
+  .app[data-simple] .top > span { display: none; }
+  .tabs .ui-btn[data-variant="ghost"][aria-pressed] { font-size: 0; }
+  .app[data-simple] .bottom { min-width: 0; overflow: hidden; }
+  .app[data-simple] .bottom > * { flex-wrap: wrap; row-gap: 4px; }
+}

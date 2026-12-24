@@ -16,7 +16,7 @@ export default definePlugin({
   onEvent: onNotesEvent,
   panels: () => [
     { id: "notes.overlay", slot: "overlay", title: t("notes.title"), order: 80, component: Overlay },
-    { id: "notes.list", slot: "right", title: t("notes.title"), order: 80, component: Notes, actions: NoteActions, when: any },
+    { id: "notes.list", slot: "right", simple: (s) => Object.keys(s.document?.annotations ?? {}).length > 0, title: t("notes.title"), order: 80, component: Notes, actions: NoteActions, when: any },
   ],
   actions: () => [
     { id: "notes.new", label: t("notes.new"), icon: ChatTeardropText, keys: "n", keywords: "comentario anotar", when: any, run: () => startNote() },

@@ -64,7 +64,11 @@ Una sola física: llega rápido, frena suave, sin rebote.
 
 ## Estructura
 
-Barra superior (proyecto · bancos de trabajo · acciones), panel izquierdo (piezas), visor, panel derecho (contexto) y franja inferior (tiempo). Los bancos son tareas: **Ensamblar, Mover, Fabricación, Armar, Resistencia, Revisar, Producir** y **Demo**, que enseña el conjunto funcionando a pantalla completa y aparta los paneles sin cambiar los que la persona tenía abiertos. Revisar reúne lo que se comprueba antes de fabricar: verificación geométrica y riesgos. Las escenas de uso van en Mover, los ajustes en Producir, la guía de construcción en Armar y el cableado en Ensamblar. Los paneles secundarios empiezan plegados (`folded`). Cambiar de banco cambia los paneles, nunca la cámara ni la selección.
+Hay una vista **sencilla**, la de entrada, y una **avanzada** (`Ctrl K` → «Cambiar a la vista avanzada»).
+
+**Sencilla** (decisión 38): barra superior, fila de pestañas y la pieza a todo el ancho. Pestañas: **Modelo, Demo, Fabricación, Armar, Producir**; Electrónica, Resistencia y Revisar salen solo cuando el proyecto tiene circuito, estudio o informe, y Mover y las que faltan esperan en «+». Lo propio de la pestaña flota en una tarjeta a la derecha («Detalles»); la lista de piezas, a la izquierda y solo en Modelo («Piezas»). Las propiedades aparecen al seleccionar. Por debajo de 860 px la tarjeta es una hoja bajo la vista, que nunca la tapa. Antes de añadir algo a una tarjeta: ¿se puede pedir a la IA?
+
+**Avanzada:** Barra superior (proyecto · bancos de trabajo · acciones), panel izquierdo (piezas), visor, panel derecho (contexto) y franja inferior (tiempo). Los bancos son tareas: **Ensamblar, Mover, Fabricación, Armar, Resistencia, Revisar, Producir** y **Demo**, que enseña el conjunto funcionando a pantalla completa y aparta los paneles sin cambiar los que la persona tenía abiertos. Revisar reúne lo que se comprueba antes de fabricar: verificación geométrica y riesgos. Las escenas de uso van en Mover, los ajustes en Producir, la guía de construcción en Armar y el cableado en Ensamblar. Los paneles secundarios empiezan plegados (`folded`). Cambiar de banco cambia los paneles, nunca la cámara ni la selección.
 
 ## Voz
 

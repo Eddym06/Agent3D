@@ -17,7 +17,7 @@ export default definePlugin({
   onEvent: onCablesEvent,
   panels: () => [
     { id: "cables.stage", slot: "overlay", title: t("cables.title"), order: 32, component: Stage },
-    { id: "cables.panel", slot: "right", title: t("cables.title"), order: 60, component: CablesPanel, actions: PanelActions, modes: ["assemble"], when: any, folded: true },
+    { id: "cables.panel", slot: "right", simple: () => false, title: t("cables.title"), order: 60, component: CablesPanel, actions: PanelActions, modes: ["assemble"], when: any, folded: true },
   ],
   actions: () => [
     { id: "cables.trace", label: t("cables.trace"), icon: Path, keywords: "cable manguera tubo hose tube wire recorrido", when: any, run: startTrace },

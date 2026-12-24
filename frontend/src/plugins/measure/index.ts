@@ -18,7 +18,7 @@ export default definePlugin({
   tools: () => [{ id: "measure.tool", order: 42, group: "inspect", component: MeasureTool, modes: BENCHES }],
   panels: () => [
     { id: "measure.stage", slot: "overlay", title: t("measure.title"), order: 30, component: Stage },
-    { id: "measure.list", slot: "right", title: t("measure.list"), order: 16, component: MeasurePanel, actions: PanelActions, modes: BENCHES,
+    { id: "measure.list", slot: "right", simple: (s) => Object.keys((s.document?.ext?.measure as { items?: object } | undefined)?.items ?? {}).length > 0, title: t("measure.list"), order: 16, component: MeasurePanel, actions: PanelActions, modes: BENCHES,
       when: (s) => Object.keys((s.document?.ext?.measure as { items?: object } | undefined)?.items ?? {}).length > 0 },
   ],
   actions: () => [

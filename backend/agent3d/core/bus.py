@@ -155,9 +155,10 @@ class Context:
             raise NotFound("part", pid, list(self.doc.parts))
         return self.doc.parts[pid]
 
-    def commit(self, fn: Callable[[Document], Any], label: str | None = None) -> Any:
-        """Desde un trabajo: aplica un cambio al documento vigente, como un paso que se puede deshacer."""
-        return self.app.edit(label or self.label, fn, self.actor)
+    def commit(self, fn: Callable[[Document], Any], label: str | None = None, history: bool = True) -> Any:
+        """Desde un trabajo: aplica un cambio al documento vigente, como un paso que se puede deshacer.
+        Con `history=False` es una copia de trabajo que se rehace sola: ni se deshace ni deja el proyecto sin guardar."""
+        return self.app.edit(label or self.label, fn, self.actor, history)
 
     def emit(self, type_: str, data: dict[str, Any] | None = None) -> None:
         self.app.hub.publish(type_, data, self.actor)

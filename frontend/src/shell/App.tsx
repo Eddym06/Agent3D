@@ -1,9 +1,9 @@
-import { ArrowClockwise, ArrowCounterClockwise, CloudSlash, MagnifyingGlass, SidebarSimple, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, CloudSlash, ListBullets, MagnifyingGlass, Plus, SidebarSimple, X } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { run } from "../core/api";
 import { t } from "../core/i18n";
-import { matchKeys, type Panel, registry } from "../core/plugins";
+import { matchKeys, type Mode, type Panel, registry } from "../core/plugins";
 import { useStore } from "../core/store";
 import { Button, IconButton, MenuButton, Progress, Section, Segmented, Toasts, Tooltips } from "../ui";
 import { FilePickers, fileMenu, openDropped } from "./files";
@@ -30,6 +30,13 @@ function usePanels(slot: Panel["slot"]): Panel[] {
   return key ? key.split("|").map((id) => registry.panels.find((p) => p.id === id)!) : [];
 }
 
+const hasParts = (s: { document: { parts?: object } | null }) => Object.keys(s.document?.parts ?? {}).length > 0;
+
+function goTo(m: string) {
+  useStore.getState().patchSession({ mode: m });
+  void run("view.set", { mode: m });
+}
+
 function ProjectName() {
   const name = useStore((s) => s.document?.name ?? "");
   const [draft, setDraft] = useState<string | null>(null);
@@ -49,6 +56,7 @@ function TopBar() {
   const path = useStore((s) => s.path);
   const ui = useStore((s) => s.ui);
   const setUi = useStore((s) => s.setUi);
+  const advanced = ui.advanced;
   return (
     <header className="top">
       <div className="top-left">
@@ -57,9 +65,8 @@ function TopBar() {
         <ProjectName />
         <span className="save-state" role="status">{dirty ? t("shell.unsaved") : path ? t("shell.saved") : ""}</span>
       </div>
-      {registry.modes.length > 1 ? (
-        <Segmented label={t("shell.modes")} value={mode} options={registry.modes.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))}
-          onChange={(m) => { useStore.getState().patchSession({ mode: m }); void run("view.set", { mode: m }); }} />
+      {advanced && registry.modes.length > 1 ? (
+        <Segmented label={t("shell.modes")} value={mode} options={registry.modes.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))} onChange={goTo} />
       ) : <span />}
       <div className="top-right">
         <IconButton icon={ArrowCounterClockwise} keys="Ctrl Z" disabled={!history.can_undo} onClick={() => void run("project.undo")}
@@ -68,13 +75,66 @@ function TopBar() {
           label={history.redo_label ? t("shell.redoWhat", { what: history.redo_label }) : t("shell.redo")} />
         {registry.top.map((Item, i) => <Guard key={i} name="top"><Item /></Guard>)}
         <IconButton icon={MagnifyingGlass} label={t("shell.palette")} keys="Ctrl K" onClick={togglePalette} />
-        <span className="top-sep" />
-        <IconButton icon={SidebarSimple} label={t("shell.left")} pressed={ui.left} onClick={() => setUi({ left: !ui.left })} />
-        <span style={{ scale: "-1 1", display: "flex" }}>
-          <IconButton icon={SidebarSimple} label={t("shell.right")} pressed={ui.right} onClick={() => setUi({ right: !ui.right })} />
-        </span>
+        {advanced && <>
+          <span className="top-sep" />
+          <IconButton icon={SidebarSimple} label={t("shell.left")} pressed={ui.left} onClick={() => setUi({ left: !ui.left })} />
+          <span style={{ scale: "-1 1", display: "flex" }}>
+            <IconButton icon={SidebarSimple} label={t("shell.right")} pressed={ui.right} onClick={() => setUi({ right: !ui.right })} />
+          </span>
+        </>}
       </div>
     </header>
+  );
+}
+
+/** Vista sencilla: una pestaña por cosa que se puede mirar; el resto espera en «+». */
+function Tabs() {
+  const mode = useStore((s) => s.session?.mode ?? "assemble");
+  const key = useStore((s) => registry.modes.filter((m) => m.id === s.session?.mode || !m.when || m.when(s)).map((m) => m.id).join("|"));
+  const shown = key.split("|");
+  const place = (m: Mode) => m.simpleOrder ?? m.order;
+  const tabs = registry.modes.filter((m) => shown.includes(m.id)).sort((a, b) => place(a) - place(b));
+  const hidden = registry.modes.filter((m) => !shown.includes(m.id));
+  const parts = useStore((s) => s.ui.parts);
+  const setUi = useStore((s) => s.setUi);
+  const modeling = mode === "assemble";
+  const empty = useStore((s) => !hasParts(s));
+  const right = usePanels("right");
+  const details = useStore((s) => right.some((p) => typeof p.simple !== "function" || p.simple(s)));
+  const open = useStore((s) => s.ui.right);
+  const item = (m: Mode) => ({ label: m.label, icon: m.icon, run: () => goTo(m.id) });
+  return (
+    <nav className="tabs" aria-label={t("shell.modes")}>
+      <div className="tabs-list">
+        <Segmented label={t("shell.modes")} value={mode} options={tabs.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))} onChange={goTo} />
+      </div>
+      {hidden.length > 0 && !empty && <MenuButton items={hidden.map(item)} aria-label={t("shell.more")} data-tip={t("shell.more")}><Plus size={16} aria-hidden /></MenuButton>}
+      <span className="tabs-space" />
+      {!empty && <>
+        {modeling && <Button variant="ghost" icon={ListBullets} pressed={parts} onClick={() => setUi({ parts: !parts })}>{t("shell.partsButton")}</Button>}
+        {details && <Button variant="ghost" icon={SidebarSimple} pressed={open} onClick={() => setUi({ right: !open })}>{t("shell.details")}</Button>}
+      </>}
+    </nav>
+  );
+}
+
+/** Vista sencilla: solo lo de esta pestaña, en una tarjeta que flota sobre la pieza. */
+function Card({ side }: { side: "left" | "right" }) {
+  const all = usePanels(side);
+  const key = useStore((s) => all.filter((p) => typeof p.simple !== "function" || p.simple(s)).map((p) => p.id).join("|"));
+  const open = useStore((s) => (side === "left" ? s.ui.parts && (s.session?.mode ?? "assemble") === "assemble" : s.ui.right) && hasParts(s));
+  if (!open || !key) return null;
+  const shown = key.split("|");
+  return (
+    <aside className="card" data-side={side} aria-label={t(side === "left" ? "shell.left" : "shell.right")}>
+      <div className="side-inner">
+        {all.filter((p) => shown.includes(p.id)).map((p) => (
+          <Section key={p.id} id={p.simple === "fold" ? `simple:${p.id}` : p.id} title={p.title} folded={p.folded || p.simple === "fold"} actions={p.actions && <p.actions />}>
+            <Guard name={p.id}><p.component /></Guard>
+          </Section>
+        ))}
+      </div>
+    </aside>
   );
 }
 
@@ -198,13 +258,16 @@ function useShortcuts() {
 export function App() {
   useShortcuts();
   const theme = useStore((s) => s.ui.theme);
+  const advanced = useStore((s) => s.ui.advanced);
   useEffect(() => {
     if (theme === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
   return (
     <>
-      <div className="app"><TopBar /><Side side="left" /><View /><Side side="right" /><Bottom /></div>
+      {advanced
+        ? <div className="app"><TopBar /><Side side="left" /><View /><Side side="right" /><Bottom /></div>
+        : <div className="app" data-simple><TopBar /><Tabs /><View /><Card side="left" /><Card side="right" /><Bottom /></div>}
       {registry.over.map((Layer, i) => <Guard key={i} name="over"><Layer /></Guard>)}<FilePickers /><Palette /><Toasts /><Tooltips />
     </>
   );

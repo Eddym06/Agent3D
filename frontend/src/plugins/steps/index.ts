@@ -21,8 +21,8 @@ export default definePlugin({
   panels: () => [
     { id: "steps.stage", slot: "overlay", title: t("steps.mode"), order: 20, component: Stage, modes },
     { id: "steps.list", slot: "right", title: t("steps.list"), order: 1, component: ListPanel, actions: ListActions, modes },
-    { id: "steps.editor", slot: "right", title: t("steps.editor"), order: 2, component: EditorPanel, actions: EditorActions, modes, when: ready },
-    { id: "steps.bom", slot: "right", title: t("steps.bom"), order: 3, component: BomPanel, modes, when: here },
+    { id: "steps.editor", slot: "right", simple: () => false, title: t("steps.editor"), order: 2, component: EditorPanel, actions: EditorActions, modes, when: ready },
+    { id: "steps.bom", slot: "right", simple: () => false, title: t("steps.bom"), order: 3, component: BomPanel, modes, when: here },
     { id: "steps.transport", slot: "bottom", title: t("steps.track"), order: 10, component: Transport, modes, when: ready },
   ],
   actions: () => [

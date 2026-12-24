@@ -98,7 +98,15 @@ def test_saved_undone_and_edited(vise, run, rt, job, fail):
     assert fail("scenes.demo_edit", buttons=[{"id": "x", "text": "X", "on": "p_base", "steps": [{"do": "drive", "joint": "j_jaw", "value": 900}]}])["code"] == "joint_limit"
     assert fail("scenes.demo_edit", buttons=[{"id": "x", "text": "X", "on": "p_base", "steps": [{"do": "pull"}]}])["code"] == "params_invalid"
     assert fail("scenes.demo_press", button="nada")["code"] == "button_not_found"
+    # La persona solo la abrió: en el historial queda el retoque, no la apertura.
     run("project.undo")
+    assert "tubo" not in [x["id"] for x in run("scenes.demo_get")["props"]]
+    assert not rt.project.history.can_undo
+
+
+def test_a_demo_the_ai_opens_can_be_undone(prensa, run, rt, close):
+    info = rt.jobs.wait(rt.bus.execute("scenes.demo", {}, actor="agent").job.id, 120)
+    assert info.status == "done", info.error
     run("project.undo")
     assert not run("scenes.list")["demos"]
 
@@ -106,3 +114,12 @@ def test_saved_undone_and_edited(vise, run, rt, job, fail):
 def test_needs_an_open_demo(prensa, fail):
     assert fail("scenes.demo_press", button="tighten")["code"] == "live_closed"
     assert fail("scenes.demo_get")["code"] == "demo_missing"
+
+
+def test_looking_at_the_demo_does_not_change_the_project(prensa, rt, close):
+    """Abrirla como persona no deja nada que guardar ni que deshacer."""
+    before = rt.project.history, rt.project.dirty
+    info = rt.jobs.wait(rt.bus.execute("scenes.demo", {}, actor="human").job.id, 120)
+    assert info.status == "done", info.error
+    assert (rt.project.history, rt.project.dirty) == before
+    assert rt.project.document.ext["scenes"]["demos"]

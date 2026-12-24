@@ -83,11 +83,12 @@ class Runtime:
             self.project.session = session
             self.hub.publish("session.patch", {"patch": patch}, actor)
 
-    def edit(self, label: str, fn: Callable[[Document], Any], actor: Actor = "system") -> Any:
+    def edit(self, label: str, fn: Callable[[Document], Any], actor: Actor = "system", history: bool = True) -> Any:
         with self.bus.lock:
             work = clone_document(self.project.document)
             result = fn(work)
-            self.publish_document(self.project.commit(label, work), actor)
+            patch = self.project.commit(label, work) if history else self.project.cache(work)
+            self.publish_document(patch, actor)
             return result
 
     def replace_project(self, project: Project, actor: Actor) -> None:

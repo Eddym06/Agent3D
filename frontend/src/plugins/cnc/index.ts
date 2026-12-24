@@ -25,7 +25,7 @@ export default definePlugin({
     { id: "cnc.stage", slot: "overlay", title: t("cnc.mill"), order: 10, component: Stage, modes, when: isMill },
     { id: "cnc.program", slot: "right", title: t("cnc.program"), order: 1, component: ProgramPanel, modes, when: isMill },
     { id: "cnc.result", slot: "right", title: t("cnc.result"), order: 2, component: ResultPanel, modes, when: done },
-    { id: "cnc.tools", slot: "right", title: t("cnc.tools"), order: 3, component: ToolsPanel, modes, when: done },
+    { id: "cnc.tools", slot: "right", simple: "fold", title: t("cnc.tools"), order: 3, component: ToolsPanel, modes, when: done },
     { id: "cnc.track", slot: "bottom", title: t("cnc.track"), order: 10, component: CutBar, modes, when: done },
   ],
 });

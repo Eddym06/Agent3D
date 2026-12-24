@@ -9,5 +9,5 @@ export default definePlugin({
   id: "fits",
   messages,
   onEvent: onFitsEvent,
-  panels: () => [{ id: "fits.panel", slot: "right", title: t("fits.title"), order: 6, component: FitsPanel, modes: ["produce"], folded: true }],
+  panels: () => [{ id: "fits.panel", slot: "right", simple: "fold", title: t("fits.title"), order: 6, component: FitsPanel, modes: ["produce"], folded: true }],
 });

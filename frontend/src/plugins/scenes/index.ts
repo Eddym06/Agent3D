@@ -20,7 +20,7 @@ export default definePlugin({
   id: "scenes",
   messages,
   onEvent: (e) => { onScenesEvent(e); onDemoEvent(e); },
-  modes: () => [{ id: "demo", label: t("demo.mode"), icon: HandGrabbing, order: 90 }],
+  modes: () => [{ id: "demo", label: t("demo.mode"), icon: HandGrabbing, order: 90, simpleOrder: 15 }],
   panels: () => [
     { id: "scenes.demo", slot: "overlay", title: t("demo.title"), order: 16, component: Demo, modes: ["demo"] },
     { id: "scenes.stage", slot: "overlay", title: t("scenes.title"), order: 15, component: Stage, modes },

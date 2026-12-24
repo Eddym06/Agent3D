@@ -22,7 +22,7 @@ export default definePlugin({
     { id: "tree.mesh", slot: "overlay", title: t("tree.mesh.go"), order: 95, component: MeshImport },
     { id: "tree.notices", slot: "left", title: t("tree.notices"), order: 5, component: Notices, actions: NoticeActions, when: () => useTree.getState().notices.length > 0 },
     { id: "tree.parts", slot: "left", title: t("tree.title"), order: 10, component: Tree, actions: TreeActions },
-    { id: "tree.properties", slot: "right", title: t("tree.properties"), order: 10, component: Properties, when: hasParts },
+    { id: "tree.properties", slot: "right", simple: (s) => s.session?.mode === "assemble" && (s.session?.selection.parts.length ?? 0) + (s.session?.selection.faces.length ?? 0) > 0, title: t("tree.properties"), order: 10, component: Properties, when: hasParts },
   ],
   actions: () => [
     { id: "tree.hide", label: t("tree.hide"), icon: EyeSlash, keys: "h", when: chosen, run: () => hideParts(visibleSelection()) },

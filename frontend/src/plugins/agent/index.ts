@@ -13,7 +13,7 @@ export default definePlugin({
   },
   panels: () => [
     { id: "agent.overlay", slot: "overlay", title: t("agent.name"), order: 90, component: Overlay },
-    { id: "agent.activity", slot: "right", title: t("agent.activity"), order: 90, component: Activity, when: (s) => s.revision >= 0 && useAgent.getState().log.length > 0 },
+    { id: "agent.activity", slot: "right", simple: "fold", title: t("agent.activity"), order: 90, component: Activity, when: (s) => s.revision >= 0 && useAgent.getState().log.length > 0 },
   ],
   onEvent: onAgentEvent,
 });

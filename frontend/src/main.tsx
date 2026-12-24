@@ -1,7 +1,7 @@
 // Primero la base: las hojas de los plugins y del marco se cargan después y mandan.
 import "./ui/tokens.css";
 import "./ui/ui.css";
-import { ArrowClockwise, ArrowCounterClockwise, Command, FilePlus, FloppyDisk, FolderOpen, Moon, Translate } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, Command, FilePlus, FloppyDisk, FolderOpen, Moon, SlidersHorizontal, Translate } from "@phosphor-icons/react";
 import { createRoot } from "react-dom/client";
 import { connect, run } from "./core/api";
 import { addMessages, setLocale, t } from "./core/i18n";
@@ -33,6 +33,8 @@ const shell = definePlugin({
     { id: "shell.redo", label: t("shell.redo"), icon: ArrowClockwise, keys: "mod+shift+z", when: (s) => s.history.can_redo ?? false, run: () => void run("project.redo") },
     { id: "shell.theme", label: t("shell.theme"), icon: Moon, keywords: "tema noche dia", run: () => useStore.getState().setUi({ theme: isDark() ? "light" : "dark" }) },
     { id: "shell.themeSystem", label: t("shell.themeSystem"), icon: Moon, keywords: "tema automatico", run: () => useStore.getState().setUi({ theme: "system" }) },
+    { id: "shell.advanced", label: t(useStore.getState().ui.advanced ? "shell.simple" : "shell.advanced"), icon: SlidersHorizontal, keywords: "avanzada sencilla paneles bancos advanced simple",
+      run: () => { const ui = useStore.getState(); ui.setUi({ advanced: !ui.ui.advanced }); location.reload(); } },
     { id: "shell.language", label: t("shell.language"), icon: Translate, keywords: "idioma language english español",
       run: () => { const ui = useStore.getState(); ui.setUi({ locale: ui.ui.locale === "es" ? "en" : "es" }); location.reload(); } },
   ],

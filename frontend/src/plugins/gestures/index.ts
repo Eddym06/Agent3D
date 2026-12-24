@@ -42,6 +42,6 @@ export default definePlugin({
   onScene: mount,
   over: Workshop,
   top: () => createElement(IconButton, { icon: HandPalm, label: t("gestures.open"), onClick: open }),
-  panels: () => [{ id: "gestures.step", slot: "right", title: t("gestures.step"), order: 4.5, component: StepPanel, modes: ["steps"], when: (s) => s.session?.mode === "steps" && (s.document?.steps.length ?? 0) > 0, folded: true }],
+  panels: () => [{ id: "gestures.step", slot: "right", simple: () => false, title: t("gestures.step"), order: 4.5, component: StepPanel, modes: ["steps"], when: (s) => s.session?.mode === "steps" && (s.document?.steps.length ?? 0) > 0, folded: true }],
   actions: () => [{ id: "gestures.open", label: t("gestures.open"), icon: HandPalm, keywords: "gesto camara mano grabar", run: open }],
 });

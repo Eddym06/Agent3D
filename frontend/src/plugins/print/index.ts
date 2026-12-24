@@ -23,9 +23,9 @@ export default definePlugin({
     { id: "print.plate", slot: "overlay", title: t("print.mode"), order: 10, component: Plate, modes, when },
     { id: "print.best", slot: "right", title: t("print.best"), order: 1, component: BestPanel, modes, when },
     { id: "print.sim", slot: "right", title: t("print.simTitle"), order: 2, component: SimPanel, modes, when },
-    { id: "print.parts", slot: "right", title: t("print.parts"), order: 3, component: PartsPanel, modes, when },
-    { id: "print.check", slot: "right", title: t("print.check"), order: 4, component: CheckPanel, modes, when, folded: true },
-    { id: "print.slice", slot: "right", title: t("print.slice"), order: 5, component: SlicePanel, modes, when, folded: true },
+    { id: "print.parts", slot: "right", simple: "fold", title: t("print.parts"), order: 3, component: PartsPanel, modes, when },
+    { id: "print.check", slot: "right", simple: "fold", title: t("print.check"), order: 4, component: CheckPanel, modes, when, folded: true },
+    { id: "print.slice", slot: "right", simple: "fold", title: t("print.slice"), order: 5, component: SlicePanel, modes, when, folded: true },
     { id: "print.layers", slot: "bottom", title: t("print.layers"), order: 10, component: LayerBar, modes, when: () => !isMill() && usePrint.getState().path !== null },
   ],
 });
