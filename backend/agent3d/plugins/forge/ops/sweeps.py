@@ -142,9 +142,10 @@ def _names(edges: list[Edge], closed: bool, bore: tuple[float, float] | None = N
         spot = np.array(tuple(_inner_point(face)))
         if not closed and face.geom_type.name == "PLANE":
             normal = solid._u(np.array(tuple(face.normal_at(Vector(*spot)))))
-            for name, (p, t) in zip(("start", "end"), zip(at, way, strict=True), strict=True):
-                if abs(float(normal @ t)) > 1 - 1e-6 and abs(float((spot - p) @ t)) < 1e-5:
-                    return (name,)
+            # Las dos bocas pueden estar en el mismo plano, como en una U: manda la que tiene su centro más cerca.
+            name, (p, t) = min(zip(("start", "end"), zip(at, way, strict=True), strict=True), key=lambda x: float(np.linalg.norm(spot - x[1][0])))
+            if abs(float(normal @ t)) > 1 - 1e-6 and abs(float((spot - p) @ t)) < 1e-5:
+                return (name,)
         gaps = [float(e.distance_to(Vector(*spot))) for e in edges]
         i = int(np.argmin(gaps))
         if bore is not None and abs(gaps[i] - bore[0] / 2) < abs(gaps[i] - bore[1] / 2):

@@ -69,8 +69,11 @@ def crossings(body, radius: float) -> list[float]:
             a, b = edge.position_at(0), edge.position_at(1)
             ra, rb = math.hypot(a.X, a.Y), math.hypot(b.X, b.Y)
             if (ra - radius) * (rb - radius) < 0:
-                t = (radius - ra) / (rb - ra)
-                p = a + (b - a) * t
+                low, high = 0.0, 1.0  # Por mitades: el flanco es una curva
+                for _ in range(40):
+                    t = (low + high) / 2
+                    p = edge.position_at(t)
+                    low, high = (t, high) if (math.hypot(p.X, p.Y) - radius) * (ra - radius) > 0 else (low, t)
                 out.append(math.degrees(math.atan2(p.Y, p.X)))
     return sorted(out)
 
@@ -106,7 +109,7 @@ def test_gear_volume_matches_the_hand_count():
         want = tooth_area(module, teeth, pressure, gap, shift) * width
         if bore is not None:
             want -= PI * (bore / 2) ** 2 * width
-        assert volume("r = add gear " + text) == pytest.approx(want, rel=2e-3), text  # el tramo recto va por dentro: pierde menos del 0,2 %
+        assert volume("r = add gear " + text) == pytest.approx(want, rel=2e-3), text
 
 
 def test_outer_and_pitch_diameters_match_the_count():
@@ -121,7 +124,7 @@ def test_outer_and_pitch_diameters_match_the_count():
 
 
 def test_the_flanks_are_real_involutes_with_a_known_error():
-    """Cada flanco es la evolvente del círculo base; los tramos rectos se apartan de ella menos de 0,005 mm, por dentro."""
+    """Cada flanco es la evolvente del círculo base; se aparta de ella menos de 0,002 mm, también en módulos grandes."""
     module, teeth = 2.0, 20
     out = make(f"r = add gear module {module} mm teeth {teeth} h 4 mm at [0, 0, 0]")
     wheel = gears.wheel(module, teeth, 20.0, 0.0, 0.0)
@@ -136,24 +139,30 @@ def test_the_flanks_are_real_involutes_with_a_known_error():
     straight = half_low + (half_high - half_low) * (middle - low) / (high - low)
     exact = wheel.half_base - inv(math.acos(wheel.base / middle))
     assert abs(straight - exact) * middle > 0.05, "una recta no daría la evolvente"
-    # El error de la aproximación: la distancia de la curva exacta al borde de la pieza
-    wire = gears.outline(wheel)
-    lines = [(e.position_at(0), e.position_at(1)) for e in wire.edges() if e.geom_type.name == "LINE"]
-    rolls = (math.tan(math.acos(wheel.base / wheel.start)), math.tan(math.acos(wheel.base / wheel.tip)))
-    c, s = math.cos(-wheel.half_base), math.sin(-wheel.half_base)
-    worst = 0.0
-    for k in range(201):
-        roll = rolls[0] + (rolls[1] - rolls[0]) * k / 200
-        x, y = wheel.base * (math.cos(roll) + roll * math.sin(roll)), wheel.base * (math.sin(roll) - roll * math.cos(roll))
-        worst = max(worst, min(_segment(x * c - y * s, x * s + y * c, a, b) for a, b in lines))
-    assert 0.002 < worst <= gears.TOL + 1e-6, f"la flecha máxima medida es {worst:.5f} mm"
+    # El error de la aproximación: lo que se aparta cada flanco de la evolvente exacta, a la misma altura
+    for size, count, angle, shift in ((1, 20, 20, 0), (2, 8, 20, 0.55), (10, 12, 20, 0.3), (10, 14, 25, 0)):
+        some = gears.wheel(size, count, angle, 0.0, shift)
+        edges = [e for e in gears.outline(some).edges() if e.geom_type.name == "BSPLINE"]
+        assert len(edges) == 2 * count, "una sola curva por flanco"
+        worst = 0.0
+        for edge in edges[:4]:
+            for k in range(41):
+                p = edge.position_at(k / 40)
+                radius, around = math.hypot(p.X, p.Y), math.atan2(p.Y, p.X)
+                side = abs((around + some.step / 2) % some.step - some.step / 2)
+                worst = max(worst, abs(side - some.half_base + inv(math.acos(min(1.0, some.base / radius)))) * radius)
+        assert worst < gears.TOL, f"módulo {size}: {worst:.5f} mm"
 
 
-def _segment(x: float, y: float, a, b) -> float:
-    dx, dy = b.X - a.X, b.Y - a.Y
-    size = dx * dx + dy * dy
-    t = 0.0 if size < 1e-18 else max(0.0, min(1.0, ((x - a.X) * dx + (y - a.Y) * dy) / size))
-    return math.hypot(x - (a.X + t * dx), y - (a.Y + t * dy))
+def test_small_pinions_turn_inside_a_ring():
+    """Una planetaria corriente: corona de 60 con piñón de 21, el mínimo que dice `ring_pinion`."""
+    out = make("let z = ring_pinion(60)\nr = add gear module 1 mm teeth z h 3 mm at [0, 0, 0]\nmust size.x < 24 mm")
+    assert out.body.volume == pytest.approx(tooth_area(1, 21, 20.0, 0.0, 0.0) * 3, rel=1e-3)
+    ring = make("c = add gear module 1 mm teeth 60 h 3 mm internal outer 70 mm at [0, 0, 0]").body.shape
+    for k in range(4):
+        turn = 360 / 60 * k / 4
+        wheel = make(f"r = add gear module 1 mm teeth 21 h 3 mm at [19.5 mm, 0, 0] turn {180 / 21 + turn * 60 / 21} deg").body.shape
+        assert common_volume(ring.rotate(Axis.Z, turn), wheel) < 2e-2, k
 
 
 # --- Nombres, sitio y unidades ------------------------------------------------------------------------
@@ -289,7 +298,7 @@ def test_internal_ring_by_hand_and_its_parts():
     assert out.body.volume == pytest.approx(want, rel=2e-3)  # el tramo recto va por el lado del diente: pierde menos del 0,2 %
     assert thickness_at(out.body, 48) == pytest.approx(PI * 2 / 2 - 0.2, abs=0.01), "en el círculo de paso el diente mide medio paso menos la holgura"
     box = out.body.shape.bounding_box()
-    assert (box.min.X, box.max.X, box.min.Z, box.max.Z) == pytest.approx((-55, 55, 0, 8))
+    assert (box.min.X, box.max.X, box.min.Z, box.max.Z) == pytest.approx((-55, 55, 0, 8), abs=1e-5)
     assert out.body.find("k", "outer")[0].faces[0].geom_type.name == "CYLINDER"
     assert out.body.find("k", "start") and out.body.find("k", "end") and out.body.find("k", "sides")
 

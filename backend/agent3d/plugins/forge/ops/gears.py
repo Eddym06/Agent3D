@@ -1,8 +1,8 @@
 """Engranajes: rueda recta de perfil de evolvente, corona interior y cremallera.
 
-El flanco de cada diente es la evolvente exacta del círculo base, aproximada por tramos rectos que se apartan de ella menos que `TOL` mm,
-siempre del lado en que el diente queda más estrecho: así dos ruedas engranadas no se muerden. En la rueda, por debajo del círculo base el
-flanco baja en recta hasta el fondo; la punta y el fondo son arcos exactos. En la cremallera los flancos son rectos y no hay aproximación.
+El flanco de cada diente es una sola curva que pasa por puntos exactos de la evolvente del círculo base y se aparta de ella menos que `TOL` mm:
+una cara por flanco, que se calcula y se ve mejor que muchos tramos rectos. En la rueda, por debajo del círculo base el flanco baja en recta
+hasta el fondo; la punta y el fondo son arcos exactos. En la cremallera los flancos son rectos y no hay aproximación.
 Es geometría para prototipos: no se comprueba ninguna norma ni la resistencia, la carga o el desgaste del diente.
 """
 
@@ -22,7 +22,8 @@ from ..evaluate import Wrong
 from ..registry import Field, func, shape
 from ..units import ANGLE, LENGTH, NONE, Q, kind
 
-TOL = 0.005  # mm: lo que se aparta como mucho cada tramo recto de la evolvente exacta
+TOL = 0.002  # mm: lo que se aparta como mucho el flanco de la evolvente exacta, medido en las pruebas hasta módulo 10
+KNOTS = 12  # Tramos entre los puntos exactos por los que pasa cada flanco
 ADDENDUM, DEDENDUM = 1.0, 1.25  # En módulos: lo que sube la punta y lo que baja el fondo
 MIN_TEETH, MAX_TEETH = 4, 200
 FACES = {"start": "la base, donde se apoya", "end": "la cara de arriba (en un corte, el fondo)", "sides": "los flancos, las puntas y el fondo entre dientes", "bore": "la pared del agujero del eje"}
@@ -168,63 +169,44 @@ def wheel(module: float, teeth: int, pressure: float, gap: float, shift: float) 
                  half_base - _inv(_pressure(tip, base)), half_base - _inv(_pressure(start, base)), start)
 
 
-def _rolls(first: float, last: float, base: float, tol: float) -> list[float]:
-    """Los valores del parámetro de la evolvente que la aproximan con tramos rectos de flecha menor que `tol`."""
-    def point(t: float) -> tuple[float, float]:
-        return base * (math.cos(t) + t * math.sin(t)), base * (math.sin(t) - t * math.cos(t))
-
-    def gap(a: float, b: float) -> float:
-        """La flecha del tramo recto: lo más que se aparta de él la evolvente. Cerca del círculo base la curva es muy cerrada, así que se mira en tres puntos."""
-        (x0, y0), (x1, y1) = point(a), point(b)
-        dx, dy, size = x1 - x0, y1 - y0, math.hypot(x1 - x0, y1 - y0)
-        if size < 1e-12:
-            return 0.0
-        out = 0.0
-        for k in (0.25, 0.5, 0.75):
-            xm, ym = point(a + (b - a) * k)
-            out = max(out, abs((xm - x0) * dy - (ym - y0) * dx) / size)
-        return out
-
-    out, todo = [first], [(first, last, 0)]
-    while todo:
-        a, b, depth = todo.pop()
-        if depth >= 30 or gap(a, b) <= tol:
-            out.append(b)
-            continue
-        middle = (a + b) / 2
-        todo += [(middle, b, depth + 1), (a, middle, depth + 1)]
-    return out
+def _flank(first: float, last: float, base: float) -> list[tuple[float, float]]:
+    """Puntos exactos de la evolvente que sale del eje X, de un ángulo de presión a otro. A pasos iguales del ángulo que se desenrolla:
+    así hay más puntos cerca del círculo base, donde la curva es más cerrada."""
+    low, high = math.tan(first), math.tan(last)
+    rolls = [low + (high - low) * i / KNOTS for i in range(KNOTS + 1)]
+    return [(base * (math.cos(t) + t * math.sin(t)), base * (math.sin(t) - t * math.cos(t))) for t in rolls]
 
 
-def outline(wheel: Wheel, tol: float = TOL) -> Wire:
+def _curve(points: list[tuple[float, float]], angle: float) -> Any:
+    """El flanco girado a su sitio, en una sola curva."""
+    c, s = math.cos(angle), math.sin(angle)
+    return Edge.make_spline([Vector(x * c - y * s, x * s + y * c, 0) for x, y in points])
+
+
+def outline(wheel: Wheel) -> Wire:
     """El contorno de la rueda: por diente, el fondo, el flanco que sube, la punta, el flanco que baja y la vuelta al fondo."""
     def polar(radius: float, angle: float) -> Vector:
         return Vector(radius * math.cos(angle), radius * math.sin(angle), 0)
 
-    def turn(point: Vector, angle: float) -> Vector:
-        c, s = math.cos(angle), math.sin(angle)
-        return Vector(point.X * c - point.Y * s, point.X * s + point.Y * c, 0)
-
-    rolls = _rolls(math.tan(_pressure(wheel.start, wheel.base)), math.tan(_pressure(wheel.tip, wheel.base)), wheel.base, tol)
-    flank = [Vector(wheel.base * (math.cos(t) + t * math.sin(t)), wheel.base * (math.sin(t) - t * math.cos(t)), 0) for t in rolls]
-    mirror = [Vector(p.X, -p.Y, 0) for p in flank]
+    flank = _flank(_pressure(wheel.start, wheel.base), _pressure(wheel.tip, wheel.base), wheel.base)
+    mirror = [(x, -y) for x, y in flank[::-1]]
     edges: list[Any] = []
     for i in range(wheel.teeth):
         middle = i * wheel.step
         if wheel.root < wheel.base - 1e-12:
             edges.append(Edge.make_line(polar(wheel.root, middle - wheel.half_root), polar(wheel.start, middle - wheel.half_base)))
-        edges += [Edge.make_line(turn(p, middle - wheel.half_base), turn(q, middle - wheel.half_base)) for p, q in zip(flank, flank[1:], strict=False)]
+        edges.append(_curve(flank, middle - wheel.half_base))
         edges.append(Edge.make_circle(wheel.tip, Plane((0, 0, 0)), math.degrees(middle - wheel.half_tip), math.degrees(middle + wheel.half_tip)))
-        edges += [Edge.make_line(turn(p, middle + wheel.half_base), turn(q, middle + wheel.half_base)) for p, q in zip(mirror[::-1], mirror[-2::-1], strict=False)]
+        edges.append(_curve(mirror, middle + wheel.half_base))
         if wheel.root < wheel.base - 1e-12:
             edges.append(Edge.make_line(polar(wheel.start, middle + wheel.half_base), polar(wheel.root, middle + wheel.half_root)))
         edges.append(Edge.make_circle(wheel.root, Plane((0, 0, 0)), math.degrees(middle + wheel.half_root), math.degrees(middle + wheel.step - wheel.half_root)))
     return Wire(edges)
 
 
-def body_of(wheel: Wheel, high: float, direction: int, bore: float | None, tol: float = TOL) -> Any:
+def body_of(wheel: Wheel, high: float, direction: int, bore: float | None) -> Any:
     """La rueda levantada `high` mm hacia `direction` (1 o −1), con su agujero, si lo lleva."""
-    wire = outline(wheel, tol)
+    wire = outline(wheel)
     try:
         face = Face(wire)
         face = face if face.normal_at().Z > 0 else -face
@@ -292,35 +274,25 @@ def ring(module: float, teeth: int, pressure: float, gap: float, outer: float) -
     return Ring(module, teeth, alpha, gap, pitch, base, tip, root, outer, half_pitch, half_tip, half_root)
 
 
-def ring_outline(crown: Ring, tol: float = TOL) -> Wire:
-    """El contorno del hueco de la corona: por diente, la punta, el flanco que sube, el fondo y el flanco que baja.
-    Los tramos rectos llevan media tolerancia hacia el diente, para que el diente nunca quede más gordo que la evolvente exacta."""
-    def rot(point: tuple[float, float], angle: float) -> Vector:
-        c, s = math.cos(angle), math.sin(angle)
-        return Vector(point[0] * c - point[1] * s, point[0] * s + point[1] * c, 0)
-
-    rolls = _rolls(math.tan(_pressure(crown.tip, crown.base)), math.tan(_pressure(crown.root, crown.base)), crown.base, tol / 2)
-    points: list[tuple[float, float]] = []
-    for i, t in enumerate(rolls):
-        x, y = crown.base * (math.cos(t) + t * math.sin(t)), crown.base * (math.sin(t) - t * math.cos(t))
-        if 0 < i < len(rolls) - 1:
-            x, y = x + tol / 2 * math.sin(t), y - tol / 2 * math.cos(t)
-        points.append((x, y))
+def ring_outline(crown: Ring) -> Wire:
+    """El contorno del hueco de la corona: por diente, la punta, el flanco que sube, el fondo y el flanco que baja."""
+    flank = _flank(_pressure(crown.tip, crown.base), _pressure(crown.root, crown.base), crown.base)
+    mirror = [(x, -y) for x, y in flank[::-1]]
     edges: list[Any] = []
     for k in range(crown.teeth):
         middle = k * crown.step
         edges.append(Edge.make_circle(crown.tip, Plane((0, 0, 0)), math.degrees(middle - crown.half_tip), math.degrees(middle + crown.half_tip)))
         going_up = middle + crown.half_pitch - _inv(crown.pressure)
-        edges += [Edge.make_line(rot(p, going_up), rot(q, going_up)) for p, q in zip(points, points[1:], strict=False)]
+        edges.append(_curve(flank, going_up))
         edges.append(Edge.make_circle(crown.root, Plane((0, 0, 0)), math.degrees(middle + crown.half_root), math.degrees(middle + crown.step - crown.half_root)))
         coming_down = middle + crown.step - crown.half_pitch + _inv(crown.pressure)
-        edges += [Edge.make_line(rot((p[0], -p[1]), coming_down), rot((q[0], -q[1]), coming_down)) for p, q in zip(points[::-1], points[-2::-1], strict=False)]
+        edges.append(_curve(mirror, coming_down))
     return Wire(edges)
 
 
-def crown_body(crown: Ring, high: float, direction: int, tol: float = TOL) -> Any:
+def crown_body(crown: Ring, high: float, direction: int) -> Any:
     """La corona levantada `high` mm hacia `direction`: un disco fuera y el hueco dentado quitado de dentro."""
-    wire = ring_outline(crown, tol)
+    wire = ring_outline(crown)
     try:
         face = Face(wire)
         face = face if face.normal_at().Z > 0 else -face
@@ -428,7 +400,7 @@ def _names(high: float, direction: int, bore: float | None, outer: float | None,
     return names
 
 
-@shape("gear", "Engranaje de evolvente para prototipos: el flanco se aparta de la curva menos de 0,005 mm y el diámetro de paso es `module` por `teeth`. "
+@shape("gear", "Engranaje de evolvente para prototipos: el flanco se aparta de la evolvente menos de 0,002 mm y el diámetro de paso es `module` por `teeth`. "
        "Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado", [
     Field("module", "size", "Módulo: el diámetro de paso es el módulo por los dientes", True),
     Field("teeth", "count", "Cuántos dientes", True),
@@ -512,6 +484,14 @@ def _clear(module: float, first: int, second: int, alpha: float, shift_a: float,
     tip_a, root_a = module * (first / 2 + ADDENDUM + shift_a), module * (first / 2 - DEDENDUM + shift_a)
     tip_b, root_b = module * (second / 2 + ADDENDUM + shift_b), module * (second / 2 - DEDENDUM + shift_b)
     return min(distance - tip_a - root_b, distance - tip_b - root_a)
+
+
+@func("ring_pinion", "Con cuántos dientes como mínimo gira un piñón sin desplazamiento dentro de una corona interior", "ring_pinion(60)")
+def ring_pinion(teeth: Any, pressure: Any = Q(20.0, ANGLE)) -> Q:
+    """La punta de la corona no puede tocar el flanco del piñón por debajo de su círculo base."""
+    count, alpha = _whole(teeth, "los dientes de la corona"), math.radians(_degrees(pressure, "el ángulo de presión"))
+    crown = ring(1.0, count, math.degrees(alpha), 0.0, 2.0 * count)
+    return Q(float(math.ceil(count - 2 * math.sqrt(crown.tip**2 - crown.base**2) / math.sin(alpha) - 1e-9)))
 
 
 @func("axis_distance", "Distancia entre los ejes de dos ruedas exteriores que engranan, con sus desplazamientos de perfil si los llevan", "axis_distance(2 mm, 20, 40)")

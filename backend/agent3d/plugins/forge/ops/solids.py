@@ -52,7 +52,7 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
         bodies.append(e.named(step, drawn, k * long if has_h else 0.0, m))
     tool = e.merge(e.many(step, bodies))
     change = e.apply(step, mode, tool)
-    if mode == "cut" and high is not None and -change < 0.98 * tool.volume:
+    if mode == "cut" and high is not None and -change < 0.25 * tool.volume:  # Que un corte asome por fuera es normal; que casi no toque, un error
         e.notes.append(f"«{step}»: solo el {math.floor(-100 * change / tool.volume)} % de lo que se quita cae dentro de la pieza.")
     return f"{ {'add': 'Suma', 'cut': 'Quita', 'keep': 'Deja solo'}[mode]}: {NAMES.get(shape.name, shape.name)}" + (TIMES.format(len(bodies)) if len(bodies) > 1 else "")
 

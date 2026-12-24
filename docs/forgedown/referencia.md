@@ -177,7 +177,7 @@ Suma una forma. La primera línea de una pieza es un add.
 | Campo | Qué es | |
 |---|---|---|
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
 | `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
 | `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
@@ -193,7 +193,7 @@ Quita una forma. Sobre una cara entra; sin `h` atraviesa todo.
 | Campo | Qué es | |
 |---|---|---|
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
 | `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
 | `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
@@ -210,7 +210,7 @@ Deja solo lo que cae dentro de la forma.
 | Campo | Qué es | |
 |---|---|---|
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
 | `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
 | `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
@@ -228,7 +228,7 @@ Agujero. M4 = de paso, el tornillo entra holgado; M4 tap = para roscarle el torn
 |---|---|---|
 | `d` | M4 (paso holgado) o un diámetro. Rosca M2…M12 o diámetro | obligatorio; sin nombre |
 | `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
-| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
 | `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
 | `depth` | Hondura. Longitud mayor que 0 |  |
 | `all` | Atraviesa todas las paredes, no solo la primera. Palabra suelta, sin valor |  |
@@ -448,7 +448,7 @@ rotulo = add text "AGENT" size 6 mm h 1 mm on placa.top
 ```
 
 ### `gear`
-Engranaje de evolvente para prototipos: el flanco se aparta de la curva menos de 0,005 mm y el diámetro de paso es `module` por `teeth`. Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado.
+Engranaje de evolvente para prototipos: el flanco se aparta de la evolvente menos de 0,002 mm y el diámetro de paso es `module` por `teeth`. Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado.
 
 | Campo | Qué es | |
 |---|---|---|
@@ -602,7 +602,8 @@ Contorno de un trazado SVG: el texto de su atributo `d`, o un SVG entero con sus
 
 | Campo | Qué es | |
 |---|---|---|
-| `data` | El texto del trazado o del SVG. Texto largo entre comillas | obligatorio; sin nombre |
+| `data` | El texto del trazado o del SVG. Una medida sin unidad es 1 mm; se ve como en pantalla, con su y hacia abajo. Texto largo entre comillas | obligatorio; sin nombre |
+| `center` | Pone el centro del dibujo en `at`, en vez de su propio origen. Palabra suelta, sin valor |  |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
 | `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
@@ -618,6 +619,7 @@ Contorno de un DXF de texto, dado por su contenido: LINE, ARC, CIRCLE, LWPOLYLIN
 | Campo | Qué es | |
 |---|---|---|
 | `data` | El texto del archivo DXF. Texto largo entre comillas | obligatorio; sin nombre |
+| `center` | Pone el centro del dibujo en `at`, en vez de su propio origen. Palabra suelta, sin valor |  |
 | `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
 | `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
 
@@ -849,6 +851,13 @@ Puntos en un círculo centrado: RADIO, cuántos y ángulo del primero.
 
 ```
 ring(d/2 - 8 mm, 6, 30 deg)
+```
+
+### `ring_pinion`
+Con cuántos dientes como mínimo gira un piñón sin desplazamiento dentro de una corona interior.
+
+```
+ring_pinion(60)
 ```
 
 ### `axis_distance`

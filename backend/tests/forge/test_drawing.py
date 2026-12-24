@@ -300,7 +300,7 @@ def test_drawings_refuse_what_cannot_be_built():
     e = fails("a = circle d 10 mm\nb = offset a by -8 mm")
     assert "se come el dibujo" in e.message and "menor" in (e.hint or "")
     e = fails("a = rect [80, 50] mm\nb = fillet a 30 mm")
-    assert "no cabe" in e.message and "25" in (e.hint or "")
+    assert "no cabe" in e.message and "24.9" in (e.hint or "")
     assert "esquinas" in fails("a = capsule length 30 mm width 8 mm\nb = fillet a 2 mm").message
     e = fails("a = rect [30, 20] mm\np = add a")
     assert "at" in e.message
@@ -389,3 +389,11 @@ def test_a_text_param_survives_being_rewritten():
     for text in ('di "hola"', "barra \\ y\ndos líneas", "<svg width=\"2\"/>"):
         new = with_params(source, {"t": text})
         assert next(x for x in syntax.parse(new).part.body if x.kind == "param").value.value == text
+
+
+def test_an_imported_outline_can_be_centered_and_a_fillet_says_what_fits():
+    tee = 'f = svg "M 0 0 L 20 0 L 20 6 L 12 6 L 12 26 L 8 26 L 8 6 L 0 6 Z" center at [30, 5] mm\np = add f h 1 mm at [0, 0, 0]'
+    box = make(tee).body.shape.bounding_box()
+    assert ((box.min.X + box.max.X) / 2, (box.min.Y + box.max.Y) / 2) == pytest.approx((30, 5))
+    e = fails("a = rect [20, 10] mm\nf = fillet a 6 mm\np = add f h 1 mm at [0, 0, 0]")
+    assert "no cabe" in e.message and "4,9" in e.hint.replace(".", ","), e.hint

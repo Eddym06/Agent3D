@@ -233,13 +233,14 @@ class Engine:
         else:
             n = self.d(a.dir or (0, 0, 1))
             if a.at is None:
-                raise Wrong("falta `at`, el punto donde se pone (o `on`, una cara).")
+                raise Wrong("falta `at`, el punto donde se pone (o `on`, una cara).", "En el origen: at [0, 0, 0].")
         base = frame(np.zeros(3), n, turn, 0)
         out = []
         for q in a.at or ((0.0, 0.0),):
             if len(q) == 2:
-                if center is None:
-                    raise Wrong("sin `on`, `at` lleva tres valores: [x, y, z].")
+                if center is None:  # Sin cara, [x, y] es sobre la mesa: z = 0
+                    out.append((self.p((q[0], q[1], 0.0)), n))
+                    continue
                 spot = center + base[:3, 0] * q[0] + base[:3, 1] * q[1]
             else:
                 spot = self.p(q)

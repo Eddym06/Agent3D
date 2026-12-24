@@ -97,7 +97,7 @@ def func(name: str, doc: str, example: str) -> Callable[[Any], Any]:
 # Campos que comparten todas las formas y los componentes: dónde se ponen.
 PLACE = (
     Field("on", "seat", "Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran"),
-    Field("at", "place", "Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite"),
+    Field("at", "place", "Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite"),
     Field("dir", "direction", "Hacia dónde crece, si no hay `on`. Por defecto z"),
     Field("turn", "angle", "Giro sobre su base", default=0.0),
     Field("lift", "length", "Separa la base de su sitio, hacia donde crece; negativo la hunde", default=0.0),
