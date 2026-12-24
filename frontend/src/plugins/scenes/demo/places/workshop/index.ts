@@ -7,23 +7,23 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Studio } from "../../viewer/stage";
-import paleUrl from "./assets/clara.webp?url";
-import woodUrl from "./assets/madera.webp?url";
-import woodNormalUrl from "./assets/madera_nor.webp?url";
-import woodRoughUrl from "./assets/madera_rug.webp?url";
-import wallUrl from "./assets/pared.webp?url";
-import wallArmUrl from "./assets/pared_arm.webp?url";
-import wallNormalUrl from "./assets/pared_nor.webp?url";
-import modelsUrl from "./assets/taller.glb?url";
-import lightUrl from "./assets/taller.hdr?url";
-import type { DemoData, DemoProp } from "./types";
+import type { Studio } from "../../../../viewer/stage";
+import paleUrl from "../../assets/clara.webp?url";
+import woodUrl from "../../assets/madera.webp?url";
+import woodNormalUrl from "../../assets/madera_nor.webp?url";
+import woodRoughUrl from "../../assets/madera_rug.webp?url";
+import wallUrl from "../../assets/pared.webp?url";
+import wallArmUrl from "../../assets/pared_arm.webp?url";
+import wallNormalUrl from "../../assets/pared_nor.webp?url";
+import modelsUrl from "../../assets/taller.glb?url";
+import lightUrl from "../../assets/taller.hdr?url";
+import type { DemoData, DemoProp } from "../../types";
 
 interface Assets { models: Map<string, Mesh>; wood: MeshStandardMaterial; pale: MeshStandardMaterial; wall: MeshStandardMaterial; hdr: Texture }
 let loading: Promise<Assets> | null = null;
 
 /** Se descargan una vez y se conservan mientras viva la ventana. */
-export function loadAssets(): Promise<Assets> {
+export function load(): Promise<Assets> {
   loading ??= (async () => {
     const loader = new TextureLoader(), texture = async (url: string, color = false) => {
       const t = await loader.loadAsync(url);
@@ -124,7 +124,7 @@ const LOOKS: Record<string, () => MeshStandardMaterial> = {
 export interface Placed { prop: DemoProp; mesh: Mesh }
 export interface Workshop { group: Group; props: Map<string, Placed>; still: Mesh[]; /** Calzo bajo el conjunto. */ block: Mesh | null; studio: Omit<Studio, "render" | "outline" | "scale">; dispose(): void }
 
-export function buildWorkshop(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boolean): Workshop {
+export function build(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boolean): Workshop {
   const group = new Group(), trash: { dispose(): void }[] = [], still: Mesh[] = [], z = d.table_z, [cx, cy] = d.center, [long, deep] = d.bench, front = cy - deep * 0.38, back = front + deep;
   const add = (g: BufferGeometry, m: MeshStandardMaterial, x: number, y: number, h: number, shadow = true) => {
     const o = new Mesh(g, m);

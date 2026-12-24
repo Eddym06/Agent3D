@@ -147,9 +147,12 @@ class DemoBlock(Params):
     size: Vec3
 
 
+DemoPlace = Literal["workshop"]
+
+
 class DemoData(Params):
     title: str = Field(min_length=1, max_length=120)
-    place: Literal["workshop"] = "workshop"
+    place: DemoPlace = "workshop"
     table_z: float = Field(description="Altura del banco, mm del mundo")
     center: tuple[float, float] = Field((0, 0), description="mm: dónde queda el conjunto en el banco")
     bench: tuple[float, float] = Field((1900, 800), description="mm: largo y fondo del banco")
@@ -445,6 +448,7 @@ def _around(say: dict[str, str], center: np.ndarray, span: np.ndarray, z: float,
 
 
 class DemoParams(Params):
+    place: DemoPlace | None = None
     demo: str | None = Field(None, description="Abrir esta; si falta, la última del proyecto o, si no hay ninguna, una nueva")
     fresh: bool = Field(False, description="Proponer otra vez la demo con el diseño de ahora, en lugar de la guardada")
     language: Literal["es", "en"] | None = Field(None, description="Idioma de los botones y cifras que se proponen; si falta, el que ya tenía o español")
@@ -452,10 +456,10 @@ class DemoParams(Params):
 
 @command("scenes.demo", "Abrir la demo en vivo", kind="control", job=True, examples=[{}, {"fresh": True}])
 def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
-    """Pone el conjunto abierto en un taller, a su escala y funcionando con física de verdad: objetos sueltos que se cogen, botones que accionan sus juntas con
+    """Pone el conjunto abierto en su entorno, a su escala y funcionando con física de verdad: objetos sueltos que se cogen, botones que accionan sus juntas con
     esfuerzo limitado y cifras en vivo. Sirve para cualquier conjunto: si no hay demo guardada, la propone a partir de las juntas, la guarda (se deshace) y la abre.
     Lo que no sale del diseño queda en `assumptions`. Después: scenes.demo_press para pulsar un botón, motion.live_pull para coger algo (`part` admite el id
-    de un objeto), motion.live_read para leer y agent.look para verla. Para cambiarla, scenes.demo_edit. El movimiento es simulado con cuerpos rígidos; el taller y las manos, dibujados."""
+    de un objeto), motion.live_read para leer y agent.look para verla. Para cambiarla, scenes.demo_edit. El movimiento es simulado con cuerpos rígidos; el entorno y las manos, dibujados."""
     if not ctx.doc.parts:
         raise A3DError("nothing_visible", "No hay piezas que enseñar.", hint="Importa un STEP primero.")
     items, holder = demos(ctx.doc), {}
@@ -463,7 +467,7 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
     language = p.language or (item or {}).get("language", "es")
     # Una propuesta automática se rehace sola si el diseño o el idioma cambian; la que alguien retocó se respeta.
     if item is None or (item["auto"] and (item["design"] != design_key(ctx.doc) or item["language"] != language)):
-        ctx.job.progress(None, "Preparando el taller")
+        ctx.job.progress(None, "Preparando la demo")
         project, data = ctx.app.project, propose(ctx, language)
         did = item["id"] if item else next((k for k, v in items.items() if v["auto"]), None) or new_id("dm")
         if ctx.app.project is not project:

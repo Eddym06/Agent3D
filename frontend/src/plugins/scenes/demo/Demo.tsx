@@ -102,7 +102,7 @@ export function Demo() {
     if (!data || !live || scene !== id) return;
     let stop = false, show: Show | null = null, unfollow = () => {};
     const off = withScene((view) => {
-      void Promise.all([import("./show"), import("./workshop").then((m) => m.loadAssets())]).then(([{ mountDemo, enterCamera }, assets]) => {
+      void Promise.all([import("./show"), import("./places").then((m) => m.prepare(data.place))]).then(([{ mountDemo, enterCamera }, assets]) => {
         if (stop) return;
         show = mountDemo(view, data, assets);
         const box = new Box3(), one = new Box3(), all = useStore.getState().document!;

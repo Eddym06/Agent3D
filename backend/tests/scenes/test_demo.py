@@ -19,6 +19,19 @@ def vise(prensa, job, close):
     return job("scenes.demo")
 
 
+def test_old_place_and_unknown_place(vise, run):
+    from pydantic import ValidationError
+
+    from agent3d.plugins.scenes.demo import DemoData
+
+    data = run("scenes.demo_get")
+    for key in ("place", "id", "author", "changed"):
+        data.pop(key)
+    assert DemoData.model_validate(data).place == "workshop"
+    with pytest.raises(ValidationError):
+        DemoData.model_validate({**data, "place": "missing"})
+
+
 def meters(run):
     return run("motion.live_read", seconds=0.4)["meters"]
 
