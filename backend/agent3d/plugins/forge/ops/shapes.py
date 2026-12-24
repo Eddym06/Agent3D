@@ -1,0 +1,105 @@
+"""Formas para add, cut y keep. Se dibujan con la base en z=0, centradas, y crecen hacia k·z."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+from build123d import Compound, Location, Plane, Solid, Vector
+
+from ...retouch import build as old
+from ..engine import Drawn
+from ..evaluate import Wrong
+from ..registry import Field, shape
+
+H = Field("h", "size", "Alto, o hondura en un corte. Un corte sin h atraviesa todo")
+SIDES = {"start": "la base, donde se apoya", "end": "la del otro extremo (en un corte, el fondo)", "sides": "todas las de alrededor"}
+FLAT = {**SIDES, "side[0]": "cada lado, contando desde 0", "corner[0]": "cada esquina redondeada"}
+
+
+def _raised(points: Any, h: float, k: int) -> Drawn:
+    return Drawn(Solid.extrude(old.outline(list(points)), Vector(0, 0, k * h)), tuple(tuple(p) for p in points))
+
+
+def _old(kind: str, h: float, k: int, **fields: Any) -> Any:
+    names = ("size", "r", "d", "d2", "sides", "across", "length", "width", "points", "points2", "angle", "text", "font")
+    return old._solid(SimpleNamespace(shape=kind, **{n: fields.get(n) for n in names}), h, k < 0)  # type: ignore[arg-type]
+
+
+@shape("box", "Caja. El tercer valor es el alto", [Field("size", "sizes3", "[x, y, alto]", True, bare=True), Field("r", "size", "Radio de las cuatro esquinas verticales")],
+       "pie = add box [40, 60, 5] mm at [0, 0, 0]", {**FLAT, "side[0]": "delante, derecha, detrás e izquierda, de 0 a 3"})
+def box(a: Any, h: float, k: int) -> Drawn:
+    x, y, _ = a.size
+    if a.r and 2 * a.r > min(x, y) + 1e-9:
+        raise Wrong(f"el radio {a.r:g} mm no cabe: el lado menor mide {min(x, y):g} mm.")
+    return _raised(old._rect(x, y, a.r or 0), h, k)
+
+
+@shape("cylinder", "Cilindro", [Field("d", "size", "Diámetro", True, bare=True), H], "eje = add cylinder d 8 mm h 30 mm at [0, 0, 0]", {**SIDES, "side": "la pared redonda"})
+def cylinder(a: Any, h: float, k: int) -> Drawn:
+    return Drawn(_old("cylinder", h, k, d=a.d))
+
+
+@shape("cone", "Cono, o tronco de cono con d2 > 0", [Field("d", "size", "Diámetro de la base", True), Field("d2", "length", "Diámetro del otro extremo", default=0.0), H],
+       "punta = add cone d 20 mm d2 8 mm h 15 mm at [0, 0, 0]", {**SIDES, "side": "la pared inclinada"})
+def cone(a: Any, h: float, k: int) -> Drawn:
+    if a.d2 < 0:
+        raise Wrong("`d2` no puede ser negativo.")
+    return Drawn(_old("cone", h, k, d=a.d, d2=a.d2))
+
+
+@shape("sphere", "Esfera, con el centro en su sitio", [Field("d", "size", "Diámetro", True, bare=True)], "bola = add sphere 20 mm at [0, 0, 10] mm", {"sides": "su superficie", "side": "lo mismo"})
+def sphere(a: Any, h: float, k: int) -> Drawn:
+    return Drawn(_old("sphere", h, k, d=a.d))
+
+
+@shape("prism", "Prisma regular", [Field("sides", "count", "Cuántos lados", True), Field("across", "size", "Medida entre caras opuestas", True), H], "tuerca = add prism sides 6 across 13 mm h 6 mm at [0, 0, 0]", FLAT)
+def prism(a: Any, h: float, k: int) -> Drawn:
+    if not 3 <= a.sides <= 60:
+        raise Wrong("un prisma lleva de 3 a 60 lados.")
+    return _raised(old._polygon(a.sides, a.across), h, k)
+
+
+@shape("slot", "Barra de puntas redondas; en un corte, una ranura", [Field("length", "size", "Largo total, con las puntas", True), Field("width", "size", "Ancho", True), H],
+       "bloque = add box [40, 20, 6] mm at [0, 0, 0]\nranura = cut slot length 20 mm width 5 mm on bloque.top", FLAT)
+def slot(a: Any, h: float, k: int) -> Drawn:
+    if a.length <= a.width + 1e-6:
+        raise Wrong("`length` es el largo total y tiene que ser mayor que `width`.")
+    return _raised(old._rect(a.length, a.width, a.width / 2), h, k)
+
+
+@shape("profile", "Contorno levantado. Un tercer valor en un punto redondea esa esquina", [Field("points", "outline", "Los puntos, recorriendo el borde", True, bare=True), H],
+       "perfil = add profile [[0, 0], [30, 0], [30, 5], [5, 5, 3], [5, 30], [0, 30]] mm h 20 mm on xz", {**FLAT, "side[0]": "el lado del punto 0 al 1, y así"})
+def profile(a: Any, h: float, k: int) -> Drawn:
+    return _raised(a.points, h, k)
+
+
+@shape("revolve", "Torneado: un contorno [radio, alto] que gira sobre su eje", [Field("points", "outline", "Los puntos [radio, alto]", True, bare=True), Field("angle", "angle", "Cuánto gira", default=360.0)],
+       "pomo = add revolve [[0, 0], [12, 0], [15, 10, 3], [0, 20]] mm at [0, 0, 0]", {"sides": "todas"})
+def revolve(a: Any, h: float, k: int) -> Drawn:
+    if not 0 < a.angle <= 360:
+        raise Wrong("`angle` va de 0 a 360 deg.")
+    return Drawn(_old("revolve", h, k, points=list(a.points), angle=a.angle))
+
+
+@shape("loft", "Transición recta entre un contorno abajo y otro arriba", [Field("points", "outline", "Contorno de la base", True), Field("to", "outline", "Contorno del otro extremo", True), H],
+       "tolva = add loft points [[-20, -20], [20, -20], [20, 20], [-20, 20]] mm to [[-8, -8], [8, -8], [8, 8], [-8, 8]] mm h 30 mm at [0, 0, 0]", SIDES)
+def loft(a: Any, h: float, k: int) -> Drawn:
+    return Drawn(_old("loft", h, k, points=list(a.points), points2=list(a.to)))
+
+
+@shape("text", "Letras en relieve, o grabadas con cut", [Field("say", "text", "Lo que dice", True, bare=True), Field("size", "size", "Alto de las mayúsculas", True), Field("font", "text", "Tipo de letra", default="Arial"), H],
+       'placa = add box [50, 20, 3] mm at [0, 0, 0]\nrotulo = add text "AGENT" size 6 mm h 1 mm on placa.top', {"sides": "los bordes de las letras", "end": "su cara de arriba"})
+def text(a: Any, h: float, k: int) -> Drawn:
+    return Drawn(_old("text", h, k, text=a.say, size=a.size, font=a.font))
+
+
+def through(kind: str, a: Any, h: float) -> Drawn:
+    """La misma forma, a los dos lados de su base: un corte que atraviesa todo desde un plano."""
+    from ..registry import SHAPES
+
+    drawn = SHAPES[kind].run(a, 2 * h, 1)
+    return Drawn(drawn.shape.moved(Location((0, 0, -h))), drawn.segments)
+
+
+__all__ = ["Compound", "Plane", "through"]

@@ -1,0 +1,12 @@
+forgedown 1
+part "Rejilla" {
+  param largo = 70 mm in 50..120 "Largo"
+  param ancho = 40 mm in 40..80 "Ancho"
+  param n     = 7 in 3..11 "Ranuras"
+  let paso = (largo - 14 mm) / n
+
+  placa  = add box [largo, ancho, 3 mm] r 3 mm at [0, 0, 0]
+  ranura = cut slot length ancho - 14 mm width paso * 0.6 on placa.top at [-(n - 1) * paso / 2, 0] turn 90 deg
+  mas    = repeat ranura by [paso, 0, 0] count n
+  cantos = chamfer 0.5 mm edges placa.top & placa.sides
+}

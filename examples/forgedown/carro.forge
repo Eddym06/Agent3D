@@ -1,0 +1,13 @@
+forgedown 1
+part "Carro de guía" {
+  param largo = 50 mm in 30..90 "Largo"
+  param holgura = 0.3 mm in 0..0.6 "Holgura"
+  let w = 15 mm + 2*holgura
+
+  bloque = add box [30, 24, 1] mm at [0, 0, 0]
+  cuerpo = add box [30 mm, largo, 24 mm] at [0, 0, 0]
+  canal  = cut box [w, largo + 40 mm, 12.5 mm + holgura] on cuerpo.bottom
+  cola   = cut slot length w + 8 mm width 6 mm h largo + 40 mm on xz at [0, 5 mm] center
+  mesa   = hole M4 tap depth 8 mm on cuerpo.top at grid([2, 2], [20 mm, largo - 12 mm])
+  aligerar = cut cylinder d 10 mm h 6 mm on cuerpo.top when largo > 45 mm
+}

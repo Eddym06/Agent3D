@@ -13,7 +13,7 @@ AREAS = {
     "agent": "Ver la escena", "annotations": "Notas", "joints": "Juntas", "motion": "Simular movimiento", "steps": "Pasos de armado",
     "hands": "Manos", "guide": "Guía de construcción", "making": "Fabricación", "cables": "Cableado físico", "electronics": "Electrónica", "firmware": "Programas de las placas",
     "scenes": "Escenas de uso", "measure": "Medir",
-    "materials": "Materiales", "fea": "Resistencia", "verify": "Verificación geométrica", "checks": "Requisitos", "safety": "Revisión de riesgos",
+    "forge": "Diseñar con ForgeDown", "materials": "Materiales", "fea": "Resistencia", "verify": "Verificación geométrica", "checks": "Requisitos", "safety": "Revisión de riesgos",
     "fits": "Ajustes y probetas", "print": "Impresión 3D", "versions": "Versiones", "panels": "Paneles", "jobs": "Trabajos en segundo plano",
 }
 _KIND = {"query": "consulta", "edit": "modifica el proyecto; se deshace con project_history(do=\"undo\")", "session": "cambia la vista; no entra en el historial",
@@ -26,16 +26,19 @@ def write(check: bool = False) -> int:
     from .plugins.agent.mcp_server import local_definitions
 
     local_definitions()  # Registra los comandos de todos los plugins
-    path = REPO / "skill" / "references" / "herramientas.md"
-    text = render()
-    if path.is_file() and path.read_text(encoding="utf-8") == text:
-        return 0
-    if check:
-        print("Desactualizado: skill/references/herramientas.md. Ejecuta: agent3d skill", file=sys.stderr)
-        return 1
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    return 0
+    from .plugins.forge.helping import reference
+
+    old = 0
+    for path, text in ((REPO / "skill" / "references" / "herramientas.md", render()), (REPO / "docs" / "forgedown" / "referencia.md", reference())):
+        if path.is_file() and path.read_text(encoding="utf-8") == text:
+            continue
+        if check:
+            print(f"Desactualizado: {path.relative_to(REPO).as_posix()}. Ejecuta: agent3d skill", file=sys.stderr)
+            old = 1
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+    return old
 
 
 def _example(command: str, args: dict[str, Any]) -> str:

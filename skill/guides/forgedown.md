@@ -1,0 +1,41 @@
+# Diseñar con ForgeDown
+
+**Cuándo:** hay que crear una pieza desde cero, o una que luego va a cambiar de medidas. También para añadir cosas editables a un STEP. Para un cambio suelto en una pieza que no volverás a tocar bastan los [retoques](retoques.md) o una [receta](recetas.md).
+
+ForgeDown es el lenguaje de Agent3D: la pieza es su texto y se rehace al cambiarlo.
+
+## Pasos
+1. `forge(do="learn")`: el lenguaje en una página. Con `topic`, los campos de una operación. No lo escribas de memoria.
+2. Pregunta o mide lo que no sepas: con qué encaja, qué tornillos, cómo se fabrica. No inventes una medida que tenga que encajar.
+3. `forge(do="create", source, preview: true)`. Lee `steps` (cuánto cambia cada paso), `size`, `checks` y `warnings`.
+4. Créala sin `preview` y con `look: true`. La imagen y las cifras deben contar lo mismo.
+5. `forge(do="try", part)`: prueba las medidas en sus extremos. Si alguna combinación falla, corrige el diseño o estrecha el margen.
+6. Colócala con `parts_place(do="move")` y únela con `joints`.
+
+## Cambiarla
+- Una medida: `forge(do="edit", part, params: {"ancho": 50})`.
+- Una línea: `edits: [{"old": "round 2 mm", "new": "round 3 mm"}]`, con el trozo exacto de `forge(do="read")`.
+- Las juntas, notas y estudios que apuntaban a sus caras las siguen. Mira `suspect_joints` si aparece.
+- `design_drifted`: alguien la retocó por otro lado. Cuéntalo antes de usar `drift: "discard"`, que pierde ese cambio.
+
+## Sobre un STEP
+`forge(do="adopt", part)` y añade pasos después de `base = import original`. Al llegar otra versión del archivo, `edit` con `drift: "rebase"`. Sus medidas originales no se recuperan: dilo.
+
+## Buen diseño
+- Pon como `param` lo que la persona querrá cambiar, con margen y etiqueta en su idioma. Lo demás, calculado con `let`.
+- Apoya cada cosa en una cara (`on pie.top`), no en cotas sueltas: así se mueve con ella.
+- Nombres que digan qué es: `pared`, `tornillos`; no `b1`.
+- Una regla `must` por cada cosa que la persona pidió y se pueda medir.
+- Un comentario donde un cambio inocente estropearía algo.
+
+## Errores comunes
+- **`at` con `on` se cuenta desde el centro de esa cara**, no desde el origen.
+- **`hole M4` es de paso.** Para roscarle el tornillo, `tap`; en plástico, `insert` o `nut`.
+- **Redondear antes de copiar.** Lo redondeado no se copia: copia primero.
+- **`thread`** talla la rosca y es lento. Solo si se imprime.
+
+## Límites
+Hace piezas mecánicas: placas, soportes, cajas, ruedas, ejes. Todavía no dibuja contornos con curvas libres, tubos doblados, chapa ni superficies de estilo. Para eso, un CAD y su STEP. No diseñes armas, sus piezas ni réplicas.
+
+## Comprobar
+`steps` suma lo esperado, `size` es el pedido, todo `checks` se cumple, `forge(do="try")` no falla y la imagen enseña lo que se pidió. Crear la pieza no demuestra que aguante ni que encaje: eso lo dicen [esfuerzos](esfuerzos.md), [ajustes](ajustes.md) y los choques.

@@ -154,8 +154,18 @@ def _variants(field: dict[str, Any]) -> list[str]:
     return out
 
 
+def _lean(node: Any) -> Any:
+    """Quita de los objetos anidados lo que no dice nada nuevo: un `null` por defecto donde ya se admite null, y que no caben campos de más (el servidor los rechaza igual)."""
+    if isinstance(node, list):
+        return [_lean(x) for x in node]
+    if not isinstance(node, dict):
+        return node
+    return {k: _lean(v) for k, v in node.items() if not (k == "additionalProperties" and v is False) and not (k == "default" and v in (None, "") and not isinstance(v, dict))}
+
+
 def _brief(field: dict[str, Any]) -> dict[str, Any]:
     """Los objetos muy anidados ocupan más que el resto de la herramienta junta: se anuncian y se explican al pedirlos."""
+    field = _lean(field)
     if len(json.dumps(field, ensure_ascii=False)) <= MAX_FIELD:
         return field
     options = [o for o in field.get("anyOf", [field]) if o.get("type") != "null"]
@@ -172,7 +182,7 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
     """Una herramienta para varios comandos: su texto, su esquema (la unión de los parámetros) y sus comandos."""
     title = GROUPS[tool][0]
     specs = [registry.get(c) for c in actions.values()]
-    lines, fields = [f"{title}. Elige con `do`. Cada opción lista sus campos (* = obligatorio): llama directamente; do=\"help\" solo si algo falla."], {}
+    lines, fields = [f"{title}. Elige `do` y llama directamente (* = obligatorio); do=\"help\" solo si falla."], {}
     for action, spec in zip(actions, specs, strict=True):
         schema = tool_schema(spec)
         required = set(schema.get("required", []))
@@ -252,7 +262,7 @@ def definitions(fmt: Format) -> list[dict[str, Any]]:
             specs = t["specs"]
             out.append({
                 "name": name, "title": t["title"], "description": text, "inputSchema": schema,
-                "annotations": {"title": t["title"], "readOnlyHint": bool(specs) and all(s.kind == "query" for s in specs),
+                "annotations": {"readOnlyHint": bool(specs) and all(s.kind == "query" for s in specs),
                                 "destructiveHint": any(s.confirm for s in specs), "openWorldHint": False},
             })
     return out

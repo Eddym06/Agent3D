@@ -1,0 +1,11 @@
+forgedown 1
+part "Placa con nombre" {
+  color "#3366cc"
+  param largo = 60 mm in 45..120 "Largo"
+  param letra = 7 mm in 4..9 "Letra"
+  param hondo = 0.6 mm in 0.3..1.5 "Hondura"
+
+  placa  = add box [largo, 20 mm, 3 mm] r 3 mm at [0, 0, 0]
+  nombre = cut text "A3D" size letra h hondo on placa.top
+  ojal   = hole 4 mm on placa.top at [largo/2 - 5 mm, 0]
+}

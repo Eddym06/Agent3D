@@ -1,0 +1,203 @@
+"""Lo que se hace sobre una pieza ya formada: bordes, vaciado, paredes inclinadas, roscas y planos."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+from build123d import Shape
+from nanocct.BRepFilletAPI import BRepFilletAPI_MakeChamfer, BRepFilletAPI_MakeFillet
+from nanocct.BRepOffsetAPI import BRepOffsetAPI_DraftAngle, BRepOffsetAPI_MakeThickSolid
+from nanocct.gp import gp_Dir, gp_Pln, gp_Pnt
+from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
+
+from ...retouch import solid
+from .. import bind as b
+from ..body import Body, Root, adopt, center
+from ..engine import Engine
+from ..evaluate import Wrong
+from ..registry import Field, op
+
+BLOCK = "pie = add box [40, 30, 10] mm at [0, 0, 0]\n"
+EDGES = [Field("size", "size", "Radio, o lado del chaflán", True, bare=True), Field("edges", "edges", "a.top & b.front (entre dos caras), a.top (todas las suyas) o all", True, bare=True),
+         Field("convex", "flag", "Solo las que sobresalen"), Field("concave", "flag", "Solo los rincones")]
+
+
+def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
+    e.need(word)
+    if a.convex and a.concave:
+        raise Wrong("convex y concave no van juntos.")
+    edges = e.edges(a.edges, "convex" if a.convex else "concave" if a.concave else None)
+    try:
+        job = tool(e.body.shape.wrapped)
+        for x in edges:
+            job.Add(a.size, x.wrapped)
+        job.Build()
+        shape = Shape.cast(job.Shape()) if job.IsDone() else None
+    except Exception:
+        shape = None
+    if not solid._ok(shape) or abs(solid.volume(shape) - e.body.volume) < 1e-9:  # type: ignore[arg-type]
+        if e.quick:
+            raise Wrong("esa medida no cabe en esas aristas.")
+        shape, job = solid.soften(e.body.shape, [x.wrapped for x in edges], a.size, word == "chamfer"), None  # Vuelve a intentarlo y, si no cabe, dice el mayor que sale
+    e.body = adopt(e.body, shape, step, *([job] if job else []))
+    return f"{'Chaflán' if word == 'chamfer' else 'Redondeo'} de {a.size:g} mm en {len(edges)} {'arista' if len(edges) == 1 else 'aristas'}".replace(".", ",")
+
+
+@op("round", "Redondea aristas. Hazlo al final: no se puede copiar", EDGES, BLOCK + "suave = round 2 mm edges pie.top", {"new": "las caras redondeadas"})
+def round_(e: Engine, step: str, a: Any) -> str:
+    return _soften(e, step, a, BRepFilletAPI_MakeFillet, "round")
+
+
+@op("chamfer", "Achaflana aristas a 45°", EDGES, BLOCK + "bisel = chamfer 1 mm edges pie.bottom", {"new": "los chaflanes"})
+def chamfer(e: Engine, step: str, a: Any) -> str:
+    return _soften(e, step, a, BRepFilletAPI_MakeChamfer, "chamfer")
+
+
+@op("hollow", "Vacía la pieza y deja una pared. Va antes de lo que tenga que quedar macizo", [Field("wall", "size", "Grosor de la pared", True, bare=True), Field("open", "faces", "Caras que quedan abiertas")],
+    BLOCK + "hueco = hollow 2 mm open pie.top", {"new": "las caras de dentro"})
+def hollow(e: Engine, step: str, a: Any) -> str:
+    e.need("hollow")
+    if len(e.body.shape.solids()) != 1:
+        raise Wrong("solo se puede vaciar una pieza de un cuerpo.")
+    faces, job = e.faces(a.open) if a.open else [], None
+    if faces:
+        try:
+            shut = ShapeList()
+            for f in faces:
+                shut.Append(f.wrapped)
+            job = BRepOffsetAPI_MakeThickSolid()
+            job.MakeThickSolidByJoin(e.body.shape.solids()[0].wrapped, shut, -a.wall, 1e-3)
+            job.Build()
+            shape = Shape.cast(job.Shape()) if job.IsDone() else None
+        except Exception:
+            shape = None
+        if not solid._ok(shape) or not 1e-6 < solid.volume(shape) < e.body.volume - 1e-6:  # type: ignore[arg-type]
+            shape, job = solid.hollow(e.body.shape, faces, a.wall), None
+    else:
+        shape = solid.hollow(e.body.shape, [], a.wall)
+        e.notes.append("El hueco ha quedado cerrado por dentro: con resina o polvo no se podría vaciar.")
+    # Por sitio y no por historial: en un vaciado `Modified` puede dar también la cara de dentro.
+    e.body = adopt(e.body, shape, step)
+    return f"Vacía con pared de {a.wall:g} mm".replace(".", ",")
+
+
+@op("draft", "Inclina paredes, para que la pieza salga de un molde", [Field("angle", "angle", "Inclinación", True, bare=True), Field("faces", "faces", "Qué paredes", True), Field("from", "face", "Cara plana que no cambia de tamaño", True)],
+    BLOCK + "molde = draft 3 deg faces pie.sides from pie.bottom")
+def draft(e: Engine, step: str, a: Any) -> str:
+    base = e.face(getattr(a, "from"))
+    if base.geom_type.name != "PLANE":
+        raise Wrong("la cara de «from» tiene que ser plana.")
+    n, p = -np.array(tuple(base.normal_at())), np.array(tuple(base.position_at(0.5, 0.5)))
+    way = gp_Dir(*map(float, n))
+    try:
+        job = BRepOffsetAPI_DraftAngle(e.body.shape.wrapped)
+        for f in e.faces(a.faces):
+            job.Add(f.wrapped, way, float(np.radians(a.angle)), gp_Pln(gp_Pnt(*map(float, p)), way), True)
+        job.Build()
+        shape = Shape.cast(job.Shape()) if job.IsDone() else None
+    except Exception:
+        shape = None
+    if not solid._ok(shape):
+        raise Wrong("no se pudieron inclinar esas caras.", "Elige paredes que lleguen hasta «from», un ángulo menor, o inclina antes de redondear.")
+    e.body = adopt(e.body, shape, step, job)
+    return f"Inclina {a.angle:g}°".replace(".", ",")
+
+
+@op("push", "Saca (+) o mete (−) una cara plana, con sus paredes", [Field("face", "face", "Cuál", True, bare=True), Field("by", "length", "Cuánto", True)], BLOCK + "mas = push pie.top by 3 mm")
+def push(e: Engine, step: str, a: Any) -> str:
+    face = e.face(a.face)
+    if face.geom_type.name != "PLANE":
+        raise Wrong("solo se puede mover una cara plana.")
+    if abs(a.by) < 1e-6:
+        raise Wrong("la distancia es cero.")
+    n, was = np.array(tuple(face.normal_at())), e.body
+    shape = solid.move_face(was.shape, e.index(face), a.by)
+    out = adopt(was, shape, step)
+    # La cara movida no está en su sitio de antes: es la nueva que mira igual, a esa distancia.
+    goal = np.array(center(face)) + n * a.by
+    here = [f for r in out.roots if f"{step}|new" in r.names for f in r.faces if f.geom_type.name == "PLANE" and float(np.array(tuple(f.normal_at())) @ n) > 1 - 1e-6 and abs(float((np.array(center(f)) - goal) @ n)) < 1e-4]
+    roots = []
+    for r, before in zip(out.roots, was.roots, strict=False):
+        mine = face in before.faces
+        roots.append(Root(r.names | ({f"{step}|new"} if mine else set()), tuple(float(x) for x in np.array(r.center) + n * a.by) if mine else r.center, tuple(here) if mine else r.faces))  # type: ignore[arg-type]
+    roots += [Root(r.names, r.center, tuple(f for f in r.faces if f not in here)) for r in out.roots[len(was.roots):]]
+    e.body = Body(shape, tuple(roots))
+    return f"{'Saca' if a.by > 0 else 'Mete'} una cara {abs(a.by):g} mm".replace(".", ",")
+
+
+@op("slice", "Corta por un plano y quita lo que queda hacia su dirección", [Field("plane", "plane", "xy, xz o yz", True, bare=True), Field("shift", "length", "Mueve el plano: +z en xy, −y en xz, +x en yz", default=0.0), Field("other", "flag", "Quita el otro lado")],
+    BLOCK + "plano = slice xy shift 6 mm", {"new": "la cara del corte"})
+def slice_(e: Engine, step: str, a: Any) -> str:
+    e.need("slice")
+    n = np.array(b.PLANES[a.plane.name], float)
+    shape = solid.split(e.body.shape, e.p(n * a.shift), e.d(-n if a.other else n))[1]
+    e.body = adopt(e.body, shape, step)
+    return f"Corta por {a.plane.name}"
+
+
+@op("thread", "Talla una rosca de verdad en un agujero o un eje. Lento: solo si se va a imprimir", [Field("face", "face", "La pared redonda", True, bare=True), Field("screw", "screw", "Rosca de paso grueso"),
+    Field("pitch", "size", "Paso, si no es una métrica"), Field("gap", "length", "Holgura al imprimir, en el diámetro", default=0.0)],
+    "pomo = add cylinder d 20 mm h 6 mm at [0, 0, 0]\nvastago = add cylinder d 8 mm h 15 mm on pomo.top\nrosca = thread vastago.side screw M8 gap 0.2 mm", {"new": "las caras del filete"})
+def thread(e: Engine, step: str, a: Any) -> str:
+    shape, said = e.legacy("thread", face=e.index(e.face(a.face)), screw=a.screw, pitch=a.pitch, gap=a.gap)
+    e.body = adopt(e.body, shape, step)
+    return said
+
+
+# --- Piezas de fuera --------------------------------------------------------------------------------
+
+
+@op("import", "Parte de la forma original de una pieza importada. Va la primera", [Field("what", "word", "La forma con la que llegó", True, bare=True, words=("original",))], "base = import original",
+    {"f_…": "cada cara por el id que da measure.entities", "top": "la plana más alta, y lo mismo bottom, left, right, front y back"})
+def import_(e: Engine, step: str, a: Any) -> str:
+    if e.original is None:
+        raise Wrong("este diseño no parte de ninguna pieza importada.", "Usa forge.adopt sobre una pieza del proyecto.")
+    if e.body.shape is not None:
+        raise Wrong("«import» tiene que ser el primer paso.")
+    shape, ids = e.original
+    faces = shape.faces()
+    names: list[set[str]] = [{i} for i in ids]
+    from ..engine import SIDES
+
+    for side, way in SIDES.items():
+        flat = [(float(np.array(center(f)) @ np.array(way)), i) for i, f in enumerate(faces) if f.geom_type.name == "PLANE" and float(np.array(tuple(f.normal_at())) @ np.array(way)) > 0.9999]
+        if flat:
+            best = max(flat)[0]
+            for v, i in flat:
+                if v > best - 1e-4:
+                    names[i].add(side)
+    e.body = Body(shape, tuple(Root(frozenset(f"{step}|{n}" for n in names[i]), center(f), (f,)) for i, f in enumerate(faces)))
+    return f"Parte de una pieza importada de {len(faces)} caras"
+
+
+@op("face", "Pone nombre a la cara que pasa por un punto, para usarla después", [Field("near", "point", "Un punto sobre ella, en los ejes del diseño", True)], BLOCK + "apoyo = face near [0, 0, 10] mm\ntaladro = hole 4 mm on apoyo",
+    {"face": "esa cara; también vale el nombre solo"})
+def face_(e: Engine, step: str, a: Any) -> str:
+    from build123d import Vector
+
+    e.need("face")
+    q = Vector(*map(float, e.p(a.near)))
+    gaps = sorted(((f.distance_to(q), i, f) for i, f in enumerate(e.body.shape.faces())), key=lambda x: x[:2])
+    if gaps[0][0] > 0.05:
+        raise Wrong(f"ese punto no está sobre ninguna cara: la más cercana queda a {gaps[0][0]:.3g} mm.".replace(".", ",", 1))
+    if len(gaps) > 1 and gaps[1][0] < 1e-4:
+        raise Wrong("ese punto cae en el borde entre dos caras.", "Da uno que quede dentro de la cara.")
+    e.body = Body(e.body.shape, (*e.body.roots, Root(frozenset([f"{step}|face"]), center(gaps[0][2]), (gaps[0][2],))))
+    return "Pone nombre a una cara"
+
+
+@op("remove", "Quita un detalle (redondeo, saliente, agujero) y cierra la pieza", [Field("faces", "faces", "Todas las caras del detalle", True, bare=True)], BLOCK + "taladro = hole 5 mm on pie.top\nfuera = remove taladro.side")
+def remove(e: Engine, step: str, a: Any) -> str:
+    faces = e.faces(a.faces)
+    shape, _ = e.legacy("remove", faces=[e.index(f) for f in faces])
+    e.body = adopt(e.body, shape, step)
+    return f"Quita un detalle de {len(faces)} {'cara' if len(faces) == 1 else 'caras'}"
+
+
+@op("resize", "Cambia el diámetro de un agujero o eje ya hecho. Útil en piezas importadas", [Field("face", "face", "Su pared redonda", True, bare=True), Field("d", "size", "Diámetro nuevo", True)], BLOCK + "taladro = hole 5 mm on pie.top\nmayor = resize taladro.side d 6 mm",
+    {"new": "la pared con su medida nueva"})
+def resize(e: Engine, step: str, a: Any) -> str:
+    shape, said = e.legacy("resize", face=e.index(e.face(a.face)), d=a.d)
+    e.body = adopt(e.body, shape, step)
+    return said

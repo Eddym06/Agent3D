@@ -1,0 +1,11 @@
+forgedown 1
+part "Gancho" {
+  param grueso = 8 mm in 5..12 "Grueso"
+  param vuelo  = 30 mm in 20..60 "Vuelo"
+  param labio  = 12 mm in 8..20 "Labio"
+  let g = grueso * 0.7
+
+  perfil = add profile [[0, 0], [-vuelo - g, 0], [-vuelo - g, labio + g], [-vuelo, labio + g], [-vuelo, g, 3 mm], [-g, g, 3 mm], [-g, 60 mm], [0, 60 mm]] h grueso*2 on yz center
+  colgar = hole M4 countersink on perfil.side[5] at [0, 8 mm]
+  cantos = round 1 mm edges perfil.start
+}

@@ -1,0 +1,17 @@
+forgedown 1
+part "Hoja de bisagra" {
+  param largo  = 60 mm in 40..120 "Largo"
+  param dientes = 3 in 2..5 "Dientes"
+  param eje    = 4 mm in 3..6 "Pasador"
+  let paso = largo / (2 * dientes - 1)
+  let d = eje + 5 mm
+
+  hoja  = add box [largo, 30 mm, 3 mm] at [0, 15 mm, 0]
+  rulo  = add cylinder d d h paso at [-largo/2, 0, d/2] dir x
+  union = add box [paso, 5 mm, d/2] at [-largo/2 + paso/2, 2.5 mm, 0]
+  mas   = repeat rulo + union by [2*paso, 0, 0] count dientes
+  hueco = cut box [paso, 12 mm, 4 mm] at [-largo/2 + 1.5*paso, 0, 0]
+  huecos = repeat hueco by [2*paso, 0, 0] count dientes - 1
+  taladro = hole eje dir x at [-largo/2, 0, d/2] all
+  tornillos = hole M4 countersink on hoja.top at row([-largo/3, 4 mm], [largo/3, 4 mm], 2)
+}

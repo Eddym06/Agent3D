@@ -1,0 +1,11 @@
+forgedown 1
+part "Polea" {
+  param d     = 40 mm in 25..90 "Diámetro"
+  param ancho = 12 mm in 8..20 "Ancho"
+  param eje   = 5 mm in 3..8 "Eje"
+  let r = d / 2
+
+  cuerpo = add revolve [[0, 0], [r, 0], [r, ancho/4], [r - 3 mm, ancho/2], [r, 3*ancho/4], [r, ancho], [0, ancho]] at [0, 0, 0]
+  paso   = hole eje on cuerpo.top
+  plano  = add box [eje, 1 mm, ancho] at [0, eje/2 - 0.2 mm, 0] when eje > 4 mm
+}

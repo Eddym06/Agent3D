@@ -1,0 +1,583 @@
+# Referencia de ForgeDown 1
+
+La escribe `python -m agent3d.cli skill` a partir del registro (`backend/agent3d/plugins/forge/`). No la edites a mano.
+
+## Operaciones
+
+### `round`
+Redondea aristas. Hazlo al final: no se puede copiar.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | Radio, o lado del chaflán. Longitud mayor que 0 | obligatorio; sin nombre |
+| `edges` | a.top & b.front (entre dos caras), a.top (todas las suyas) o all. Aristas: a.top & b.front, a.top o all | obligatorio; sin nombre |
+| `convex` | Solo las que sobresalen. Palabra suelta, sin valor |  |
+| `concave` | Solo los rincones. Palabra suelta, sin valor |  |
+
+Caras: `new`, las caras redondeadas.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+suave = round 2 mm edges pie.top
+```
+
+### `chamfer`
+Achaflana aristas a 45°.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | Radio, o lado del chaflán. Longitud mayor que 0 | obligatorio; sin nombre |
+| `edges` | a.top & b.front (entre dos caras), a.top (todas las suyas) o all. Aristas: a.top & b.front, a.top o all | obligatorio; sin nombre |
+| `convex` | Solo las que sobresalen. Palabra suelta, sin valor |  |
+| `concave` | Solo los rincones. Palabra suelta, sin valor |  |
+
+Caras: `new`, los chaflanes.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+bisel = chamfer 1 mm edges pie.bottom
+```
+
+### `hollow`
+Vacía la pieza y deja una pared. Va antes de lo que tenga que quedar macizo.
+
+| Campo | Qué es | |
+|---|---|---|
+| `wall` | Grosor de la pared. Longitud mayor que 0 | obligatorio; sin nombre |
+| `open` | Caras que quedan abiertas. Caras, unidas con + |  |
+
+Caras: `new`, las caras de dentro.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+hueco = hollow 2 mm open pie.top
+```
+
+### `draft`
+Inclina paredes, para que la pieza salga de un molde.
+
+| Campo | Qué es | |
+|---|---|---|
+| `angle` | Inclinación. Ángulo | obligatorio; sin nombre |
+| `faces` | Qué paredes. Caras, unidas con + | obligatorio |
+| `from` | Cara plana que no cambia de tamaño. Una cara | obligatorio |
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+molde = draft 3 deg faces pie.sides from pie.bottom
+```
+
+### `push`
+Saca (+) o mete (−) una cara plana, con sus paredes.
+
+| Campo | Qué es | |
+|---|---|---|
+| `face` | Cuál. Una cara | obligatorio; sin nombre |
+| `by` | Cuánto. Longitud | obligatorio |
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+mas = push pie.top by 3 mm
+```
+
+### `slice`
+Corta por un plano y quita lo que queda hacia su dirección.
+
+| Campo | Qué es | |
+|---|---|---|
+| `plane` | xy, xz o yz. Xy, xz o yz | obligatorio; sin nombre |
+| `shift` | Mueve el plano: +z en xy, −y en xz, +x en yz. Longitud |  |
+| `other` | Quita el otro lado. Palabra suelta, sin valor |  |
+
+Caras: `new`, la cara del corte.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+plano = slice xy shift 6 mm
+```
+
+### `thread`
+Talla una rosca de verdad en un agujero o un eje. Lento: solo si se va a imprimir.
+
+| Campo | Qué es | |
+|---|---|---|
+| `face` | La pared redonda. Una cara | obligatorio; sin nombre |
+| `screw` | Rosca de paso grueso. Rosca M2…M12 |  |
+| `pitch` | Paso, si no es una métrica. Longitud mayor que 0 |  |
+| `gap` | Holgura al imprimir, en el diámetro. Longitud |  |
+
+Caras: `new`, las caras del filete.
+
+```
+pomo = add cylinder d 20 mm h 6 mm at [0, 0, 0]
+vastago = add cylinder d 8 mm h 15 mm on pomo.top
+rosca = thread vastago.side screw M8 gap 0.2 mm
+```
+
+### `import`
+Parte de la forma original de una pieza importada. Va la primera.
+
+| Campo | Qué es | |
+|---|---|---|
+| `what` | La forma con la que llegó. `original` | obligatorio; sin nombre |
+
+Caras: `f_…`, cada cara por el id que da measure.entities; `top`, la plana más alta, y lo mismo bottom, left, right, front y back.
+
+```
+base = import original
+```
+
+### `face`
+Pone nombre a la cara que pasa por un punto, para usarla después.
+
+| Campo | Qué es | |
+|---|---|---|
+| `near` | Un punto sobre ella, en los ejes del diseño. [x, y, z] | obligatorio |
+
+Caras: `face`, esa cara; también vale el nombre solo.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+apoyo = face near [0, 0, 10] mm
+taladro = hole 4 mm on apoyo
+```
+
+### `remove`
+Quita un detalle (redondeo, saliente, agujero) y cierra la pieza.
+
+| Campo | Qué es | |
+|---|---|---|
+| `faces` | Todas las caras del detalle. Caras, unidas con + | obligatorio; sin nombre |
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+taladro = hole 5 mm on pie.top
+fuera = remove taladro.side
+```
+
+### `resize`
+Cambia el diámetro de un agujero o eje ya hecho. Útil en piezas importadas.
+
+| Campo | Qué es | |
+|---|---|---|
+| `face` | Su pared redonda. Una cara | obligatorio; sin nombre |
+| `d` | Diámetro nuevo. Longitud mayor que 0 | obligatorio |
+
+Caras: `new`, la pared con su medida nueva.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+taladro = hole 5 mm on pie.top
+mayor = resize taladro.side d 6 mm
+```
+
+### `add`
+Suma una forma. La primera línea de una pieza es un add.
+
+| Campo | Qué es | |
+|---|---|---|
+| `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+| `turn` | Giro sobre su base. Ángulo |  |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud |  |
+| `center` | La mitad a cada lado de su base. Palabra suelta, sin valor |  |
+
+```
+pie = add box [40, 60, 5] mm at [0, 0, 0]
+```
+
+### `cut`
+Quita una forma. Sobre una cara entra; sin `h` atraviesa todo.
+
+| Campo | Qué es | |
+|---|---|---|
+| `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+| `turn` | Giro sobre su base. Ángulo |  |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud |  |
+| `center` | La mitad a cada lado de su base. Palabra suelta, sin valor |  |
+
+```
+pie = add box [40, 60, 5] mm at [0, 0, 0]
+hueco = cut box [20, 30, 2] mm on pie.top
+```
+
+### `keep`
+Deja solo lo que cae dentro de la forma.
+
+| Campo | Qué es | |
+|---|---|---|
+| `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+| `turn` | Giro sobre su base. Ángulo |  |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud |  |
+| `center` | La mitad a cada lado de su base. Palabra suelta, sin valor |  |
+
+```
+pie = add box [40, 60, 5] mm at [0, 0, 0]
+redondo = keep cylinder d 44 mm h 20 mm at [0, 0, 0]
+```
+
+### `hole`
+Agujero. M4 = de paso, el tornillo entra holgado; M4 tap = para roscarle el tornillo; o un diámetro. Sin `depth` atraviesa la primera pared.
+
+| Campo | Qué es | |
+|---|---|---|
+| `d` | M4 (paso holgado) o un diámetro. Rosca M2…M12 o diámetro | obligatorio; sin nombre |
+| `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+| `depth` | Hondura. Longitud mayor que 0 |  |
+| `all` | Atraviesa todas las paredes, no solo la primera. Palabra suelta, sin valor |  |
+| `tap` | Diámetro para roscar. Palabra suelta, sin valor |  |
+| `insert` | Para inserto térmico. Palabra suelta, sin valor |  |
+| `nut` | Con hueco para la tuerca en la entrada. Palabra suelta, sin valor |  |
+| `counterbore` | Con alojamiento para cabeza Allen. Palabra suelta, sin valor |  |
+| `countersink` | Avellanado a 90°. Palabra suelta, sin valor |  |
+
+Caras: `side`, la pared; `end`, el fondo, si no atraviesa; `seat`, el alojamiento de la cabeza o la tuerca.
+
+```
+pie = add box [40, 60, 5] mm at [0, 0, 0]
+tornillos = hole M4 on pie.top at row([-12 mm, 0], [12 mm, 0], 2)
+```
+
+### `repeat`
+Copia pasos en línea. `count` incluye el original.
+
+| Campo | Qué es | |
+|---|---|---|
+| `steps` | Qué pasos se copian, unidos con +. Pasos anteriores, unidos con +, o all | obligatorio; sin nombre |
+| `by` | Separación entre una y la siguiente. [x, y, z] con longitud | obligatorio |
+| `count` | Cuántos en total. Número entero | obligatorio |
+
+Caras: `[1].top`, las caras de cada copia, con su número desde 1; `top`, la misma cara en todas las copias.
+
+```
+pie = add box [60, 30, 5] mm at [0, 0, 0]
+ranura = cut box [4, 20, 2] mm on pie.top at [-24, 0] mm
+mas = repeat ranura by [8, 0, 0] mm count 7
+```
+
+### `spin`
+Copia pasos alrededor de un eje. `count` incluye el original.
+
+| Campo | Qué es | |
+|---|---|---|
+| `steps` | Qué pasos se copian, unidos con +. Pasos anteriores, unidos con +, o all | obligatorio; sin nombre |
+| `count` | Cuántos en total. Número entero | obligatorio |
+| `about` | Dirección del eje. X, y, z, -x… o [x, y, z] |  |
+| `at` | Un punto del eje. [x, y, z] |  |
+| `angle` | Ángulo que ocupan todas. Ángulo |  |
+
+Caras: `[1].top`, las caras de cada copia, con su número desde 1; `top`, la misma cara en todas las copias.
+
+```
+disco = add cylinder d 60 mm h 5 mm at [0, 0, 0]
+taladro = hole 5 mm on disco.top at [22, 0] mm
+mas = spin taladro count 6
+```
+
+### `mirror`
+Copia pasos, o toda la pieza con `all`, al otro lado de un plano.
+
+| Campo | Qué es | |
+|---|---|---|
+| `steps` | Qué pasos se copian, unidos con +. Pasos anteriores, unidos con +, o all | obligatorio; sin nombre |
+| `across` | xy, xz o yz. Xy, xz o yz | obligatorio |
+| `shift` | Mueve el plano en su dirección. Longitud |  |
+
+Caras: `[1].top`, las caras de cada copia, con su número desde 1; `top`, la misma cara en todas las copias.
+
+```
+pie = add box [60, 30, 5] mm at [0, 0, 0]
+oreja = add cylinder d 10 mm h 12 mm on pie.top at [20, 0] mm
+otra = mirror oreja across yz
+```
+
+## Formas
+
+### `box`
+Caja. El tercer valor es el alto.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | [x, y, alto]. [x, y, z] | obligatorio; sin nombre |
+| `r` | Radio de las cuatro esquinas verticales. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side[0]`, delante, derecha, detrás e izquierda, de 0 a 3; `corner[0]`, cada esquina redondeada.
+
+```
+pie = add box [40, 60, 5] mm at [0, 0, 0]
+```
+
+### `cylinder`
+Cilindro.
+
+| Campo | Qué es | |
+|---|---|---|
+| `d` | Diámetro. Longitud mayor que 0 | obligatorio; sin nombre |
+| `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side`, la pared redonda.
+
+```
+eje = add cylinder d 8 mm h 30 mm at [0, 0, 0]
+```
+
+### `cone`
+Cono, o tronco de cono con d2 > 0.
+
+| Campo | Qué es | |
+|---|---|---|
+| `d` | Diámetro de la base. Longitud mayor que 0 | obligatorio |
+| `d2` | Diámetro del otro extremo. Longitud |  |
+| `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side`, la pared inclinada.
+
+```
+punta = add cone d 20 mm d2 8 mm h 15 mm at [0, 0, 0]
+```
+
+### `sphere`
+Esfera, con el centro en su sitio.
+
+| Campo | Qué es | |
+|---|---|---|
+| `d` | Diámetro. Longitud mayor que 0 | obligatorio; sin nombre |
+
+Caras: `sides`, su superficie; `side`, lo mismo.
+
+```
+bola = add sphere 20 mm at [0, 0, 10] mm
+```
+
+### `prism`
+Prisma regular.
+
+| Campo | Qué es | |
+|---|---|---|
+| `sides` | Cuántos lados. Número entero | obligatorio |
+| `across` | Medida entre caras opuestas. Longitud mayor que 0 | obligatorio |
+| `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side[0]`, cada lado, contando desde 0; `corner[0]`, cada esquina redondeada.
+
+```
+tuerca = add prism sides 6 across 13 mm h 6 mm at [0, 0, 0]
+```
+
+### `slot`
+Barra de puntas redondas; en un corte, una ranura.
+
+| Campo | Qué es | |
+|---|---|---|
+| `length` | Largo total, con las puntas. Longitud mayor que 0 | obligatorio |
+| `width` | Ancho. Longitud mayor que 0 | obligatorio |
+| `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side[0]`, cada lado, contando desde 0; `corner[0]`, cada esquina redondeada.
+
+```
+bloque = add box [40, 20, 6] mm at [0, 0, 0]
+ranura = cut slot length 20 mm width 5 mm on bloque.top
+```
+
+### `profile`
+Contorno levantado. Un tercer valor en un punto redondea esa esquina.
+
+| Campo | Qué es | |
+|---|---|---|
+| `points` | Los puntos, recorriendo el borde. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
+| `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side[0]`, el lado del punto 0 al 1, y así; `corner[0]`, cada esquina redondeada.
+
+```
+perfil = add profile [[0, 0], [30, 0], [30, 5], [5, 5, 3], [5, 30], [0, 30]] mm h 20 mm on xz
+```
+
+### `revolve`
+Torneado: un contorno [radio, alto] que gira sobre su eje.
+
+| Campo | Qué es | |
+|---|---|---|
+| `points` | Los puntos [radio, alto]. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
+| `angle` | Cuánto gira. Ángulo |  |
+
+Caras: `sides`, todas.
+
+```
+pomo = add revolve [[0, 0], [12, 0], [15, 10, 3], [0, 20]] mm at [0, 0, 0]
+```
+
+### `loft`
+Transición recta entre un contorno abajo y otro arriba.
+
+| Campo | Qué es | |
+|---|---|---|
+| `points` | Contorno de la base. Lista de [x, y] o [x, y, radio] | obligatorio |
+| `to` | Contorno del otro extremo. Lista de [x, y] o [x, y, radio] | obligatorio |
+| `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+
+Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor.
+
+```
+tolva = add loft points [[-20, -20], [20, -20], [20, 20], [-20, 20]] mm to [[-8, -8], [8, -8], [8, 8], [-8, 8]] mm h 30 mm at [0, 0, 0]
+```
+
+### `text`
+Letras en relieve, o grabadas con cut.
+
+| Campo | Qué es | |
+|---|---|---|
+| `say` | Lo que dice. Texto entre comillas | obligatorio; sin nombre |
+| `size` | Alto de las mayúsculas. Longitud mayor que 0 | obligatorio |
+| `font` | Tipo de letra. Texto entre comillas |  |
+| `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+
+Caras: `sides`, los bordes de las letras; `end`, su cara de arriba.
+
+```
+placa = add box [50, 20, 3] mm at [0, 0, 0]
+rotulo = add text "AGENT" size 6 mm h 1 mm on placa.top
+```
+
+## Funciones
+
+### `sin`
+sin de un ángulo.
+
+```
+sin(30 deg)
+```
+
+### `cos`
+cos de un ángulo.
+
+```
+cos(30 deg)
+```
+
+### `tan`
+tan de un ángulo.
+
+```
+tan(30 deg)
+```
+
+### `asin`
+Ángulo cuyo sin es ese número.
+
+```
+asin(0.5)
+```
+
+### `acos`
+Ángulo cuyo cos es ese número.
+
+```
+acos(0.5)
+```
+
+### `atan`
+Ángulo cuyo tan es ese número.
+
+```
+atan(0.5)
+```
+
+### `floor`
+Redondea hacia abajo a un múltiplo del segundo valor (por defecto 1).
+
+```
+floor(largo / paso)
+```
+
+### `ceil`
+Redondea hacia arriba a un múltiplo del segundo valor (por defecto 1).
+
+```
+ceil(largo / paso)
+```
+
+### `round_to`
+Redondea al más cercano a un múltiplo del segundo valor (por defecto 1).
+
+```
+round_to(largo, 5 mm)
+```
+
+### `atan2`
+Ángulo de la recta que sube `y` por cada `x`.
+
+```
+atan2(alto, fondo)
+```
+
+### `sqrt`
+Raíz cuadrada.
+
+```
+sqrt(ancho*ancho + fondo*fondo)
+```
+
+### `abs`
+Valor sin signo.
+
+```
+abs(a - b)
+```
+
+### `min`
+El menor de varios valores.
+
+```
+min(ancho / 4, 8 mm)
+```
+
+### `max`
+El mayor de varios valores.
+
+```
+max(ancho / 4, 8 mm)
+```
+
+### `pick`
+Un valor u otro según una condición.
+
+```
+pick(alto > 50 mm, 6 mm, 4 mm)
+```
+
+### `len`
+Cuántos valores tiene una lista.
+
+```
+len(puntos)
+```
+
+### `row`
+Puntos en línea, con los dos extremos.
+
+```
+row([-20 mm, 0], [20 mm, 0], 3)
+```
+
+### `grid`
+Puntos en filas y columnas, centrados: cuántos y qué separación.
+
+```
+grid([3, 2], [20 mm, 15 mm])
+```
+
+### `ring`
+Puntos en un círculo centrado: RADIO, cuántos y ángulo del primero.
+
+```
+ring(d/2 - 8 mm, 6, 30 deg)
+```

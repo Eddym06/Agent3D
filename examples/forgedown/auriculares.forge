@@ -1,0 +1,38 @@
+forgedown 1
+part "Soporte de auriculares" {
+  material petg
+  color "#2b6f8a"
+  supply print
+
+  param ancho  = 46 mm in 36..60 "Ancho de la placa"
+  param vuelo  = 85 mm in 45..100 "Vuelo del brazo"
+  param grueso = 6 mm in 4..8 "Grosor"
+
+  let alto        = 70 mm
+  let ancho_brazo = min(ancho * 0.55, 26 mm)
+  let z_brazo     = 44 mm
+  let z_pie_brazo = z_brazo - 0.5 * grueso
+  let ref_largo   = 26 mm
+  let ref_alto    = 18 mm
+  let tope_alto   = 12 mm
+  let tornillo_z  = 0.5 * alto - 14 mm
+  let suave       = min(0.42 * grueso, 2.5 mm)
+
+  // Placa: el dorso queda en y=0 (pared) y crece hacia -Y
+  placa = add box [ancho, grueso, alto] at [0, -0.5 * grueso, 0]
+
+  // Brazo hacia fuera, con tope vertical al final
+  brazo = add box [ancho_brazo, grueso, vuelo] on placa.front at [0, z_brazo - 0.5 * alto]
+  tope  = add box [ancho_brazo, grueso, tope_alto] on brazo.top at [0, 0.5 * (grueso - vuelo)]
+
+  // Refuerzo triangular debajo del brazo (media anchura y espejo)
+  ref_a = add profile [[-grueso, z_pie_brazo], [-grueso - ref_largo, z_pie_brazo], [-grueso, z_pie_brazo - ref_alto]] mm h 0.5 * ancho_brazo on yz
+  ref_b = mirror ref_a across yz
+
+  cantos = round suave edges all convex
+
+  // Dos tornillos M4 avellanados en vertical (después del redondeo, para no redondear el avellanado)
+  taladros = hole M4 countersink on placa.front at [[0, -tornillo_z], [0, tornillo_z]]
+
+  must mass < 80 g "que pese menos de 80 g"
+}

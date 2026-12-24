@@ -1,0 +1,14 @@
+forgedown 1
+part "Abrazadera" {
+  param tubo  = 20 mm in 10..50 "Tubo"
+  param pared = 4 mm in 3..7 "Pared"
+  param ancho = 15 mm in 12..30 "Ancho"
+  let r = tubo / 2
+
+  anillo  = add cylinder d tubo + 2*pared h ancho at [0, 0, 0]
+  orejas  = add box [14 mm + pared, 2*pared + 3 mm, ancho] at [r + 7 mm + pared/2, 0, 0]
+  hueco   = cut cylinder d tubo at [0, 0, 0]
+  raja    = cut box [r + 40 mm, 3 mm, ancho] at [(r + 40 mm)/2, 0, 0]
+  cierre  = hole M4 on orejas.front at [pared/2, 0] all
+  tuerca  = cut prism sides 6 across 7.3 mm h 3 mm on orejas.back at [-pared/2, 0]
+}

@@ -1,0 +1,15 @@
+forgedown 1
+part "Rueda" {
+  param d      = 70 mm in 50..140 "Diámetro"
+  param radios = 5 in 3..8 "Radios"
+  param ancho  = 14 mm in 8..25 "Ancho"
+  let dentro = d - 12 mm
+
+  llanta  = add cylinder d d h ancho at [0, 0, 0]
+  vaciado = cut cylinder d dentro at [0, 0, 0]
+  cubo    = add cylinder d 18 mm h ancho at [0, 0, 0]
+  radio   = add box [d/2 - 2 mm, 5 mm, ancho*0.6] at [d/4 - 1 mm, 0, 0]
+  resto   = spin radio count radios
+  eje     = hole 8 mm on cubo.top
+  labio   = chamfer 1 mm edges llanta.top & llanta.side
+}

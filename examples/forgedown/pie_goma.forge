@@ -1,0 +1,11 @@
+forgedown 1
+part "Pata regulable" {
+  param d     = 30 mm in 20..50 "Diámetro"
+  param pocillo = 5 mm in 2..7 "Hondura"
+
+  base   = add cone d d d2 d*0.7 h 10 mm at [0, 0, 0]
+  cuello = add cylinder d d*0.45 h 12 mm on base.top
+  goma   = cut cylinder d d*0.8 h pocillo*0.5 on base.bottom
+  recto  = keep cylinder d d - 0.6 mm at [0, 0, 0]
+  rosca  = hole M6 tap depth 14 mm on cuello.top
+}

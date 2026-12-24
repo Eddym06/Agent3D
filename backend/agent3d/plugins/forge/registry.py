@@ -1,0 +1,94 @@
+"""Lo que ForgeDown sabe hacer. **Para ampliar el lenguaje se añade aquí, no en el lector.**
+
+Cada entrada declara sus campos, un ejemplo que se ejecuta en las pruebas y las caras que nombra. De ese único sitio salen la comprobación de lo escrito, los
+errores, `forge.learn`, la referencia de `docs/forgedown/` y, más adelante, los controles del editor. Guía completa: `docs/forgedown/ampliar.md`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+# Qué puede ser un campo. La conversión está en bind.py; añade ahí el tuyo si no te vale ninguno.
+KINDS = {
+    "length": "longitud", "size": "longitud mayor que 0", "angle": "ángulo", "number": "número sin unidad", "count": "número entero", "flag": "palabra suelta, sin valor",
+    "word": "una de sus palabras", "text": "texto entre comillas", "screw": "rosca M2…M12", "bore": "rosca M2…M12 o diámetro", "sizes2": "[x, y]", "sizes3": "[x, y, z]",
+    "point": "[x, y, z]", "place": "[x, y], [x, y, z] o una lista de puntos", "vector": "[x, y, z] con longitud", "direction": "x, y, z, -x… o [x, y, z]", "plane": "xy, xz o yz",
+    "outline": "lista de [x, y] o [x, y, radio]", "path": "lista de [x, y, z]", "seat": "una cara plana, xy, xz o yz", "face": "una cara", "faces": "caras, unidas con +",
+    "edges": "aristas: a.top & b.front, a.top o all", "steps": "pasos anteriores, unidos con +, o all",
+}
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    kind: str
+    doc: str
+    required: bool = False
+    default: Any = None
+    bare: bool = False  # Puede ir sin su nombre, en orden, justo tras la operación
+    words: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.kind not in KINDS:
+            raise ValueError(f"campo {self.name}: no existe el tipo {self.kind}")
+
+
+@dataclass(frozen=True)
+class Entry:
+    name: str
+    group: str  # op | shape | func
+    doc: str
+    fields: tuple[Field, ...]
+    example: str
+    faces: dict[str, str] = field(default_factory=dict)
+    run: Callable[..., Any] = lambda: None
+
+    def get(self, name: str) -> Field | None:
+        return next((f for f in self.fields if f.name == name), None)
+
+
+OPS: dict[str, Entry] = {}
+SHAPES: dict[str, Entry] = {}
+FUNCS: dict[str, Entry] = {}
+
+
+def _register(table: dict[str, Entry], entry: Entry) -> None:
+    if entry.name in OPS or entry.name in SHAPES or entry.name in FUNCS:
+        raise ValueError(f"«{entry.name}» ya existe en ForgeDown")
+    table[entry.name] = entry
+
+
+def op(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Operación: `fn(engine, name, a) -> str`. Cambia `engine.body` y devuelve qué hizo, en español. `a` trae los campos ya convertidos (mm, grados)."""
+    def wrap(fn: Any) -> Any:
+        _register(OPS, Entry(name, "op", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def shape(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Forma para add, cut y keep: `fn(a, h, k) -> Drawn`. Se dibuja con la base en z=0 y crece hacia k·z (k es 1 o −1). `h` es el alto."""
+    def wrap(fn: Any) -> Any:
+        _register(SHAPES, Entry(name, "shape", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def func(name: str, doc: str, example: str) -> Callable[[Any], Any]:
+    """Función para fórmulas: recibe y devuelve cantidades (`Q`), puntos o listas."""
+    def wrap(fn: Any) -> Any:
+        _register(FUNCS, Entry(name, "func", doc, (), example, {}, fn))
+        return fn
+    return wrap
+
+
+# Campos que comparten todas las formas y los componentes: dónde se ponen.
+PLACE = (
+    Field("on", "seat", "Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran"),
+    Field("at", "place", "Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño. Una lista de puntos la repite"),
+    Field("dir", "direction", "Hacia dónde crece, si no hay `on`. Por defecto z"),
+    Field("turn", "angle", "Giro sobre su base", default=0.0),
+    Field("lift", "length", "Separa la base de su sitio, hacia donde crece; negativo la hunde", default=0.0),
+)

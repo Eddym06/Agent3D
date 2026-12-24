@@ -1,0 +1,10 @@
+forgedown 1
+part "Cuña de molde" {
+  param salida = 3 deg in 0.5..8 "Salida"
+  param alto   = 20 mm in 10..30 "Alto"
+
+  bloque = add box [50 mm, 30 mm, alto] at [0, 0, 0]
+  caja   = cut box [30 mm, 14 mm, alto/2] on bloque.top
+  molde  = draft salida faces bloque.sides from bloque.bottom
+  borde  = round 1 mm edges bloque.sides & bloque.sides
+}

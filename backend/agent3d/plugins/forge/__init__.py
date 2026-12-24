@@ -1,0 +1,303 @@
+"""ForgeDown: el lenguaje de diseño de Agent3D. La pieza es su texto; la geometría se rehace a partir de él.
+
+Mapa: `syntax.py` lee, `registry.py` dice qué existe, `bind.py` reparte campos, `engine.py` ejecuta, `body.py` sigue las caras, `ops/` son las operaciones.
+Cómo ampliarlo: `docs/forgedown/ampliar.md`.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+import time
+from typing import Any, Literal
+
+from pydantic import Field
+
+from ...core.bus import Context, Params, command
+from ...core.errors import A3DError, NotFound
+from ...core.models import Document, Geometry, Part
+from ...core.project import new_id
+from ..importer.revise import match_faces
+from . import engine, syntax
+from .helping import overview, topic
+from .units import Q
+
+KEY = "forge"
+SUPPLY = ("buy", "print", "cut", "make")
+
+
+# --- Dónde se guarda --------------------------------------------------------------------------------
+
+
+def designs(doc: Document) -> dict[str, dict[str, Any]]:
+    return dict(doc.ext.get(KEY, {}).get("parts", {}))
+
+
+def _keep(doc: Document, mine: dict[str, dict[str, Any]]) -> None:
+    mine = {k: v for k, v in mine.items() if k in doc.parts}
+    if mine:
+        # `geometries`: el proyecto guarda también las formas de partida, aunque ya no las use ninguna pieza.
+        doc.ext[KEY] = {"parts": mine, "geometries": sorted({v["original"] for v in mine.values() if v.get("original")})}
+    else:
+        doc.ext.pop(KEY, None)
+
+
+def _mine(ctx: Context, pid: str) -> tuple[Part, dict[str, Any]]:
+    part = ctx.part(pid)
+    mine = designs(ctx.doc).get(pid)
+    if mine is None:
+        raise A3DError("not_forged", f"«{part.name}» no tiene diseño en ForgeDown.", status=409, hint="Con forge.adopt se parte de su forma actual; con forge.create se hace una nueva.")
+    return part, mine
+
+
+def _original(ctx: Context, gid: str | None) -> Any:
+    return (ctx.geometry.shape(gid), [f.id for f in ctx.geometry.meta(gid).faces]) if gid else None
+
+
+def _material(doc: Document, name: str) -> str:
+    low = name.strip().lower()
+    for m in doc.materials.values():
+        if low in (m.id.lower(), m.name.lower()):
+            return m.id
+    raise NotFound("material", name, list(doc.materials)[:30])
+
+
+def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any] | None = None, quick: bool = False) -> engine.Result:
+    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick)
+    if (how := out.settings.get("supply")) and how not in SUPPLY:
+        raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
+    if (c := out.settings.get("color")) and not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
+        raise A3DError("forge_failed", f"color «{c}» no vale: usa \"#rrggbb\".", status=422)
+    return out
+
+
+def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
+    out: dict[str, Any] = {"size": [round(b - a, 3) for a, b in zip(g.bbox_min, g.bbox_max, strict=True)], "volume_mm3": round(g.volume, 2), "steps": r.steps, "params": r.params}
+    if r.checks:
+        out |= {"checks": r.checks, "checks_ok": all(c["ok"] for c in r.checks)}
+    if r.skipped:
+        out["skipped"] = r.skipped
+    return out | {"warnings": r.notes}
+
+
+def _dress(ctx: Context, part: Part, r: engine.Result) -> None:
+    part.name = r.name[:120]
+    if "material" in r.settings:
+        part.material = _material(ctx.doc, r.settings["material"])
+    if "color" in r.settings:
+        part.color = r.settings["color"].lower()
+    if "supply" in r.settings:
+        part.supply = r.settings["supply"]  # type: ignore[assignment]
+
+
+def with_params(source: str, given: dict[str, float | str]) -> str:
+    """Escribe medidas nuevas en el texto. Solo cambia su valor: el resto, comentarios incluidos, queda igual."""
+    program = syntax.parse(source)
+    lines = {x.name: x for x in program.part.body if x.kind == "param"}
+    if extra := [k for k in given if k not in lines]:
+        raise A3DError("param_unknown", f"El diseño no tiene la medida {', '.join(extra)}.", status=422, hint=f"Tiene: {', '.join(lines) or 'ninguna'}.")
+    for name in sorted(given, key=lambda k: -lines[k].span[0]):
+        x, new = lines[name], given[name]
+        a, b = x.span
+        if isinstance(new, str):
+            text = new if re.fullmatch(r"[^\W\d][\w.]*|-?\d+(\.\d+)?\s*[A-Za-z]\w*(/[A-Za-z]\w*)*", new) else f'"{new.replace(chr(34), "")}"'
+        else:
+            unit = x.value.unit if isinstance(x.value, syntax.Num) else x.value.a.unit if isinstance(x.value, syntax.Neg) and isinstance(x.value.a, syntax.Num) else None
+            if unit is None and not isinstance(x.value, (syntax.Num, syntax.Neg)):
+                raise A3DError("param_formula", f"«{name}» es una fórmula: {source[a:b]}.", status=422, hint="Cambia las medidas de las que depende, o su línea con edits.")
+            text = f"{new:.10g}" + (f" {unit}" if unit else "")
+        source = source[:a] + text + source[b:]
+    return source
+
+
+# --- Comandos ---------------------------------------------------------------------------------------
+
+SOURCE = "El diseño: «forgedown 1» y una part \"Nombre\" { … }"
+
+
+class LearnParams(Params):
+    topic: str | None = Field(None, description="Una operación, forma o función (hole, box, row…). Vacío = todo en una página")
+
+
+@command("forge.learn", "Aprender ForgeDown", examples=[{}, {"topic": "hole"}])
+def learn(ctx: Context, p: LearnParams) -> dict[str, Any]:
+    """El lenguaje ForgeDown en una página, o una operación con sus campos, caras y ejemplo. Léelo antes de tu primer diseño."""
+    return {"text": topic(p.topic) if p.topic else overview()}
+
+
+class CreateParams(Params):
+    source: str = Field(min_length=10, max_length=syntax.MAX_SOURCE, description=SOURCE)
+    preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
+
+
+@command("forge.create", "Crear una pieza con ForgeDown", kind="edit", examples=[{"source": 'forgedown 1\npart "Separador" {\n  material pla\n  param alto = 8 mm in 4..20 "Alto"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}'}])
+def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
+    """Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge.learn. Queda suelta en el
+    origen: colócala con parts.move y únela con joints."""
+    r = _make(ctx, p.source, None)
+    g = ctx.geometry.add(r.body.shape, r.name)
+    out = {"name": r.name, "preview": p.preview, **_told(r, g)}
+    if p.preview:
+        return out
+    pid = new_id("p")
+    ctx.doc.geometries[g.id] = g
+    ctx.doc.parts[pid] = Part(id=pid, name=r.name, geometry=g.id)
+    _dress(ctx, ctx.doc.parts[pid], r)
+    _keep(ctx.doc, {**designs(ctx.doc), pid: {"source": p.source, "geometry": g.id, "original": None}})
+    ctx.session.selection.parts, ctx.session.selection.faces = [pid], []
+    ctx.label = f"Diseñar «{r.name}»"[:80]
+    return {"part": pid, **out}
+
+
+class PartParams(Params):
+    part: str
+
+
+@command("forge.adopt", "Seguir una pieza importada con ForgeDown", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
+def adopt(ctx: Context, p: PartParams) -> dict[str, Any]:
+    """Empieza un diseño a partir de la forma actual de una pieza STEP. Sus medidas originales no se recuperan: solo lo que
+    se añada después será editable. No cambia la forma."""
+    part = ctx.part(p.part)
+    if p.part in designs(ctx.doc):
+        raise A3DError("already_forged", f"«{part.name}» ya tiene su diseño.", status=409, hint="Léelo con forge.read y cámbialo con forge.edit.")
+    g = ctx.geometry.meta(part.geometry)
+    if g.source == "mesh":
+        raise A3DError("step_only", f"«{part.name}» es una malla y ForgeDown necesita superficies exactas.", status=422, hint="Consigue el STEP. Para cambios sueltos en una malla vale shape.build.")
+    source = f'forgedown 1\npart "{part.name.replace(chr(34), "")}" {{\n  base = import original\n}}\n'
+    _keep(ctx.doc, {**designs(ctx.doc), p.part: {"source": source, "geometry": g.id, "original": g.id}})
+    ctx.label = f"Seguir «{part.name}» con ForgeDown"[:80]
+    return {"part": p.part, "source": source, "faces": len(g.faces)}
+
+
+class ReadParams(PartParams):
+    faces: bool = Field(False, description="Da también el id de cada cara, para medir o anotar")
+
+
+@command("forge.read", "Leer un diseño", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
+def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
+    """El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado."""
+    part, mine = _mine(ctx, p.part)
+    r = _make(ctx, mine["source"], mine.get("original"))
+    out: dict[str, Any] = {"part": p.part, "name": part.name, "source": mine["source"], "in_sync": part.geometry == mine["geometry"], **_told(r, ctx.geometry.meta(mine["geometry"]))}
+    for x in out["steps"]:
+        x["faces"] = [n for n in r.body.labels(x["name"]) if not n.startswith(("[", "f_")) and n != "new"][:16]
+    if p.faces and out["in_sync"]:
+        ids = {f: m.id for f, m in zip(r.body.shape.faces(), ctx.geometry.meta(mine["geometry"]).faces, strict=False)}
+        table: dict[str, list[str]] = {}
+        for root in r.body.roots:
+            for n in root.names:
+                if "|f_" not in n:
+                    table.setdefault(n.replace("|", "."), []).extend(ids[f] for f in root.faces if f in ids)
+        out["face_ids"] = {k: list(dict.fromkeys(v)) for k, v in sorted(table.items()) if v}
+    return out
+
+
+class Change(Params):
+    old: str = Field(min_length=1, description="Trozo exacto del texto, que salga una sola vez")
+    new: str
+
+
+class EditParams(PartParams):
+    params: dict[str, float | str] | None = Field(None, description='Medidas nuevas en su unidad: {"ancho": 50}')
+    edits: list[Change] | None = Field(None, max_length=60, description="Cambios en el texto")
+    source: str | None = Field(None, max_length=syntax.MAX_SOURCE, description="El texto entero")
+    preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
+    drift: Literal["stop", "discard", "rebase"] = Field("stop", description="Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva")
+
+
+@command("forge.edit", "Cambiar un diseño", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d", "params": {"ancho": 50}}, {"part": "p_1a2b3c4d", "edits": [{"old": "round 2 mm", "new": "round 3 mm"}]}])
+def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
+    """Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a
+    sus caras."""
+    from ..retouch import _set, record
+
+    part, mine = _mine(ctx, p.part)
+    if not (p.params or p.edits or p.source):
+        raise A3DError("nothing_changes", "Di qué cambia: params, edits o source.", status=422)
+    source, original = p.source or mine["source"], mine.get("original")
+    if part.geometry != mine["geometry"]:
+        if p.drift == "stop":
+            raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409,
+                           hint="drift=\"discard\" pierde ese cambio" + ("; drift=\"rebase\" parte de la forma nueva." if original else "."))
+        if p.drift == "rebase":
+            if not original:
+                raise A3DError("not_imported", "Este diseño no parte de una pieza importada: no hay de dónde partir.", status=422, hint="Escribe ese cambio en el diseño y usa drift=\"discard\".")
+            table = match_faces(ctx.geometry.meta(original), ctx.geometry.meta(part.geometry))
+            used = set(re.findall(r"\bf_[0-9a-z]+", source))
+            if lost := sorted(f for f in used if table.get(f) is None):
+                raise A3DError("face_missing", f"En la forma nueva no se reconoce {', '.join(lost)}.", status=422, hint="Cambia esas caras en el texto por otras de la pieza nueva y repite.")
+            source = re.sub(r"\bf_[0-9a-z]+", lambda m: str(table[m.group()]), source)
+            original = part.geometry
+    for i, c in enumerate(p.edits or [], 1):
+        if (n := source.count(c.old)) != 1:
+            raise A3DError("edit_not_found" if n == 0 else "edit_ambiguous", f"El cambio {i} {'no encuentra' if n == 0 else f'encuentra {n} veces'} «{c.old[:80]}».", status=422, hint="Copia el trozo exacto de forge.read, con más texto alrededor si se repite. No se ha cambiado nada.")
+        source = source.replace(c.old, c.new)
+    if p.params:
+        source = with_params(source, p.params)
+    r = _make(ctx, source, original)
+    was, g = ctx.geometry.meta(part.geometry), ctx.geometry.add(r.body.shape, r.name)
+    out = {"part": p.part, "name": r.name, "preview": p.preview, "volume_before_mm3": round(was.volume, 2), "steps_reused": r.reused, **_told(r, g)}
+    if p.preview:
+        return out
+    if g.id != was.id:
+        done = _set(ctx, p.part, was, g)
+        if done["references_lost"]:
+            out["warnings"].append("Alguna medida, nota o estudio apuntaba a una cara que ya no está.")
+        if done["suspect_joints"]:
+            out["suspect_joints"] = done["suspect_joints"]
+            out["warnings"].append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
+    if p.drift != "stop":
+        record.keep(ctx.doc, {k: v for k, v in record.notes(ctx.doc).items() if k != p.part})
+    _dress(ctx, ctx.doc.parts[p.part], r)
+    _keep(ctx.doc, {**designs(ctx.doc), p.part: {"source": source, "geometry": g.id, "original": original}})
+    ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
+    return out
+
+
+class TryParams(Params):
+    part: str | None = Field(None, description="Una pieza con diseño")
+    source: str | None = Field(None, max_length=syntax.MAX_SOURCE, description="O un texto, sin crear la pieza")
+    count: int = Field(20, ge=1, le=60, description="Combinaciones")
+
+
+@command("forge.try", "Probar los márgenes de un diseño", blocking=True, targets=lambda p: [p.part] if p.part else [], examples=[{"part": "p_1a2b3c4d"}])
+def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
+    """Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno."""
+    if (p.part is None) == (p.source is None):
+        raise A3DError("one_design", "Da `part` o `source`, uno de los dos.", status=422)
+    mine = _mine(ctx, p.part)[1] if p.part else {"source": p.source}
+    first = _make(ctx, str(mine["source"]), mine.get("original"))
+    free = [x for x in first.params if "min" in x or "options" in x]
+    if not free:
+        raise A3DError("no_ranges", "Ninguna medida tiene margen.", status=422, hint="Dales uno: param ancho = 40 mm in 20..80.")
+    rng, whole = random.Random(7), {x["name"] for x in free if "min" in x and not x["unit"] and all(float(x[k]).is_integer() for k in ("value", "min", "max"))}
+    cases: list[dict[str, Any]] = []
+    for x in free:
+        cases += [{x["name"]: v} for v in ((x["min"], x["max"]) if "min" in x else x["options"])]
+    if "min" in free[0] or len(free) > 1:
+        cases += [{x["name"]: x[k] for x in free if k in x} for k in ("min", "max")]
+    rng.shuffle(cases)
+    while len(cases) < p.count:
+        cases.append({x["name"]: rng.choice(x["options"]) if "options" in x else rng.randint(int(x["min"]), int(x["max"])) if x["name"] in whole else round(rng.uniform(x["min"], x["max"]), 2) for x in free})
+    failed, broken, done, start = [], [], 0, time.monotonic()
+    units = {x["name"]: x["unit"] for x in free}
+    for case in cases[: p.count]:
+        if time.monotonic() - start > 40:
+            break
+        done += 1
+        given = {k: v if isinstance(v, str) or not units[k] else Q(v * syntax_unit(units[k])[0], syntax_unit(units[k])[1]) for k, v in case.items()}
+        try:
+            r = _make(ctx, str(mine["source"]), mine.get("original"), given, quick=len(failed) >= 2)
+            if bad := [c["rule"] for c in r.checks if not c["ok"]]:
+                broken.append({"params": case, "rules": bad})
+        except A3DError as e:
+            failed.append({"params": case, "error": e.message, "hint": e.hint})
+    out: dict[str, Any] = {"tried": done, "built": done - len(failed), "failed": failed[:8], "rules_broken": broken[:8], "ok": not failed}
+    if done < min(p.count, len(cases)):
+        out["note"] = f"Solo dio tiempo a {done}."
+    return out
+
+
+def syntax_unit(unit: str) -> Any:
+    from .units import parse
+    return parse(unit)

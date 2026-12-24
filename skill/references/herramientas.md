@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 49 herramientas para 237 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 50 herramientas para 242 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1923,6 +1923,75 @@ Cambia el nombre de una medida o si su cota se ve en la escena. No cambia lo que
 
 `measure({"do": "update", "measure": "m_1a2b3c4d", "visible": false})`  
 
+## Diseñar con ForgeDown
+
+### forge(do="adopt")
+*Seguir una pieza importada con ForgeDown* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Empieza un diseño a partir de la forma actual de una pieza STEP. Sus medidas originales no se recuperan: solo lo que se añada después será editable. No cambia la forma.
+
+- `part`* (texto)
+
+`forge({"do": "adopt", "part": "p_1a2b3c4d"})`  
+
+### forge(do="create")
+*Crear una pieza con ForgeDown* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints.
+
+- `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+
+`forge({"do": "create", "source": "forgedown 1\npart \"Separador\" {\n  material pla\n  param alto = 8 mm in 4..20 \"Alto\"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}"})`  
+
+### forge(do="edit")
+*Cambiar un diseño* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a sus caras.
+
+- `part`* (texto)
+- `params` (objeto): Medidas nuevas en su unidad: {"ancho": 50}
+- `edits` (lista de objeto): Cambios en el texto
+  - `old`* (texto): Trozo exacto del texto, que salga una sola vez
+  - `new`* (texto)
+- `source` (texto): El texto entero
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `drift` (`stop` / `discard` / `rebase`; por defecto `"stop"`): Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva
+
+`forge({"do": "edit", "part": "p_1a2b3c4d", "params": {"ancho": 50}})`  
+`forge({"do": "edit", "part": "p_1a2b3c4d", "edits": [{"old": "round 2 mm", "new": "round 3 mm"}]})`  
+
+### forge(do="learn")
+*Aprender ForgeDown* · consulta
+
+El lenguaje ForgeDown en una página, o una operación con sus campos, caras y ejemplo. Léelo antes de tu primer diseño.
+
+- `topic` (texto): Una operación, forma o función (hole, box, row…). Vacío = todo en una página
+
+`forge({"do": "learn"})`  
+`forge({"do": "learn", "topic": "hole"})`  
+
+### forge(do="read")
+*Leer un diseño* · consulta
+
+El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado.
+
+- `part`* (texto)
+- `faces` (sí/no; por defecto `false`): Da también el id de cada cara, para medir o anotar
+
+`forge({"do": "read", "part": "p_1a2b3c4d"})`  
+
+### forge(do="try")
+*Probar los márgenes de un diseño* · consulta
+
+Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno.
+
+- `part` (texto): Una pieza con diseño
+- `source` (texto): O un texto, sin crear la pieza
+- `count` (entero; de 1 a 60; por defecto `20`): Combinaciones
+
+`forge({"do": "try", "part": "p_1a2b3c4d"})`  
+
 ## Resistencia
 
 ### fea_study(do="create")
@@ -2972,7 +3041,7 @@ Taladra una pieza STEP, para un tornillo (`screw`) o de un diámetro dado. Sin `
 ### shape_edit(do="build")
 *Modelar con una receta* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, agujeros para tornillo, inserto o tuerca, ejes, roscas, texto, copias, vaciar y quitar detalles. Todo o nada: si un paso falla dice cuál y la pieza queda igual. Se deshace de una vez. También vale en piezas STL cerradas, con menos pasos.
+Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, agujeros, ejes, roscas, texto, copias, vaciar y quitar detalles. Si un paso falla dice cuál y la pieza queda igual. También vale en piezas STL cerradas, con menos pasos. Si la pieza tiene diseño (forge(do="read")), cámbiala con forge(do="edit").
 
 - `part`* (texto)
 - `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
@@ -2994,26 +3063,6 @@ Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, aguj
 
 Retoques hechos en cada pieza, en orden, para contárselos a quien lleva el CAD. `pending` = llegó otra versión del STEP con la pieza cambiada y sus retoques no están puestos: repítelos con shape_edit(do="reapply"). Las coordenadas de `params` van en los ejes de la pieza, los de su STEP.
 
-
-### shape_edit(do="create")
-*Crear una pieza con una receta* · modifica el proyecto; se deshace con project_history(do="undo")
-
-Pieza nueva y sencilla en su sitio del montaje: un separador, un soporte, un adaptador, una tapa. Los puntos van en el mundo. Queda suelta: únela con joints.add. Para diseñar algo grande desde cero sigue siendo mejor un CAD.
-
-- `name`* (texto)
-- `ops`* (lista de objeto): Cada paso es {"op": …}. Puntos y direcciones en el mundo, mm. Una cara o arista se nombra por su id (el de antes de la receta) o por un punto [x,y,z] que esté sobre ella.
-- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size(alto de las mayúsculas) h font? · part part gap? (otra pieza del proyecto, con holgura).
-  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). Mirando esa cara de frente, la x de la forma (size[0], length, points[0]) va a la derecha y la y hacia arriba; en una horizontal, a +X. `turn` = giro en grados. cut sin `h` atraviesa todo.
-  `repeat` (uno o varios, se multiplican): {line:[dx,dy,dz],count} · {circle:[punto del eje],axis,count,angle} · {mirror:[normal],at}.
-- hole at on|dir, d o screw (M2…M12), kind clear|tap|insert|nut, head counterbore|countersink, depth?, repeat?
-- resize face d (agujero o eje) · thread face screw|pitch gap? (rosca de verdad en un agujero o eje) · remove faces (quita ese detalle: redondeo, saliente, agujero)
-- round | chamfer size, y edges, faces, last:true (lo que creó el paso anterior) o all:true (toda la pieza) · move_face face by · hollow wall open[caras] · draft faces angle at dir
-- slice at dir (quita lo que queda hacia dir) · scale by at? · mirror dir at? both?
-- `material` (texto): Id del material
-- `supply` (`buy` / `print` / `cut` / `make`): Cómo se consigue
-- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
-
-`shape_edit({"do": "create", "name": "Separador", "material": "pla", "ops": [{"op": "add", "shape": "cylinder", "d": 12, "h": 8, "at": [0, 0, 0]}, {"op": "hole", "screw": "M5", "at": [0, 0, 8], "dir": [0, 0, -1]}]})`  
 
 ### shape_edit(do="edit_hole")
 *Cambiar un agujero* · modifica el proyecto; se deshace con project_history(do="undo")

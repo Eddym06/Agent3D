@@ -1,0 +1,17 @@
+forgedown 1
+part "Escuadra" {
+  material petg
+  param ancho  = 40 mm in 24..80 "Ancho"
+  param fondo  = 60 mm in 40..120 "Fondo"
+  param alto   = 50 mm in 40..100 "Alto"
+  param grueso = 5 mm in 3..8 "Grueso"
+
+  pie       = add box [ancho, fondo, grueso] at [0, -fondo/2, 0]
+  pared     = add box [ancho, grueso, alto] at [0, -grueso/2, 0]
+  tornillos = hole M4 on pie.top at row([-ancho/4, -fondo/5], [ancho/4, -fondo/5], 2)
+  colgar    = hole M4 countersink on pared.front at row([-ancho/4, alto/4], [ancho/4, alto/4], 2)
+  refuerzo  = round 3 mm edges pie.top & pared.front
+  cantos    = round 1 mm edges pie.sides & pie.top convex
+
+  must mass < 200 g "que no pese"
+}

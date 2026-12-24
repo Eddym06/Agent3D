@@ -1,0 +1,16 @@
+forgedown 1
+component arco(luz: 20 mm, grueso: 10 mm) {
+  hueco = cut cylinder d luz h grueso at [0, 0, 0] dir -y
+  baja  = cut box [luz, grueso, 40 mm] at [0, -grueso/2, -40 mm]
+}
+part "Puente" {
+  param luz    = 30 mm in 16..50 "Luz"
+  param n      = 2 in 1..4 "Arcos"
+  param ancho  = 14 mm in 8..30 "Ancho"
+  let paso = luz + 8 mm
+
+  muro  = add box [n*paso + 8 mm, ancho, luz/2 + 18 mm] at [0, -ancho/2, 0]
+  uno   = arco luz luz grueso ancho at [-(n - 1)*paso/2, 0, 8 mm]
+  mas   = repeat uno by [paso, 0, 0] count n
+  pista = add box [n*paso + 16 mm, ancho + 4 mm, 3 mm] on muro.top
+}

@@ -1,0 +1,16 @@
+forgedown 1
+part "Tolva" {
+  param boca  = 60 mm in 40..100 "Boca"
+  param salida = 20 mm in 10..30 "Salida"
+  param alto  = 40 mm in 25..80 "Alto"
+  param pared = 2 mm in 1.6..3 "Pared"
+  let a = salida / 2 + pared
+  let b = boca / 2 + pared
+  let s = 3 mm * (b - a) / alto   // lo que se estrecha el cono en el grueso del borde
+
+  cono  = add loft points [[-a, -a], [a, -a], [a, a], [-a, a]] to [[-b, -b], [b, -b], [b, b], [-b, b]] h alto at [0, 0, 0]
+  tubo  = add box [2*a, 2*a, 12 mm] on cono.bottom
+  hueco = hollow pared open cono.top + tubo.end
+  borde = add box [2*b + 10 mm, 2*b + 10 mm, 3 mm] on cono.top lift -3 mm
+  paso  = cut box [2*(b - s) - 4*pared, 2*(b - s) - 4*pared, 3 mm] on borde.top
+}

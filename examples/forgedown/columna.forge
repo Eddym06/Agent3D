@@ -1,0 +1,12 @@
+forgedown 1
+part "Columna" {
+  param n    = 6 in 3..8 "Lados"
+  param alto = 60 mm in 20..100 "Alto"
+  param giro = 0 deg in 0..45 deg "Giro del capitel"
+
+  base    = add box [40, 40, 6] mm at [0, 0, 0]
+  fuste   = add prism sides n across 24 mm h alto on base.top
+  capitel = add box [32, 32, 6] mm on fuste.end turn giro
+  bola    = add sphere 14 mm on capitel.top
+  pie     = hole M5 on base.top at grid([2, 2], [30, 30] mm)
+}

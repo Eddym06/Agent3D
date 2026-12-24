@@ -232,7 +232,8 @@ class Project:
 
     def save(self, path: Path) -> None:
         doc = clone_document(self.document)
-        used = {p.geometry for p in doc.parts.values()}
+        # Un plugin puede pedir que se guarden otras formas: ext[plugin]["geometries"].
+        used = {p.geometry for p in doc.parts.values()} | {g for v in doc.ext.values() for g in v.get("geometries", [])}
         doc.geometries = {k: v for k, v in doc.geometries.items() if k in used}
         old = {k: g for v in self.versions.values() for k, g in v.document.geometries.items() if k not in doc.geometries}
         manifest = Manifest(

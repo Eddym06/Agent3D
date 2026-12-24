@@ -1,0 +1,12 @@
+forgedown 1
+part "Separador" {
+  material pla
+  param alto   = 8 mm in 3..40 "Alto"
+  param pared  = 3 mm in 1.5..6 "Pared"
+  param talla  = M5 of [M3, M4, M5, M6, M8] "Tornillo"
+  let grande   = pick(talla == M8, 9 mm, 6.6 mm)
+
+  cuerpo = add cylinder d grande + 2*pared h alto at [0, 0, 0]
+  paso   = hole talla on cuerpo.top
+  bisel  = chamfer 0.4 mm edges cuerpo.sides & cuerpo.top
+}

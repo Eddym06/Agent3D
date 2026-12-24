@@ -1,0 +1,22 @@
+forgedown 1
+// Postes en las cuatro esquinas, con inserto para cerrar la tapa.
+component poste(alto: 20 mm) {
+  cuerpo  = add cylinder d 9 mm h alto at [0, 0, 0]
+  inserto = hole M3 insert on cuerpo.top
+}
+
+part "Caja" {
+  material petg
+  param largo = 80 mm in 60..160 "Largo"
+  param ancho = 50 mm in 45..100 "Ancho"
+  param alto  = 30 mm in 20..60 "Alto"
+  param pared = 2 mm in 1.2..3 "Pared"
+
+  bloque = add box [largo, ancho, alto] r 4 mm at [0, 0, 0]
+  hueco  = hollow pared open bloque.top
+  p1     = poste alto alto - pared at [largo/2 - 6 mm, ancho/2 - 6 mm, pared]
+  px     = mirror p1 across yz
+  py     = mirror p1 + px across xz
+  cable  = cut slot length 12 mm width 5 mm on bloque.left
+  base   = round 1 mm edges bloque.bottom
+}

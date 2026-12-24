@@ -1,6 +1,6 @@
 # Modelar con una receta
 
-**Cuándo:** hay que cambiar la forma de una pieza en más de un sitio, o con algo que no sea un agujero, un borde o una cara: un refuerzo, una ranura, un hueco para tuerca, un eje más grueso, texto, vaciarla. También para crear una pieza sencilla (separador, soporte, adaptador, tapa). Vale en piezas STEP y, con menos pasos, en STL y 3MF cerrados.
+**Cuándo:** hay que cambiar la forma de una pieza en más de un sitio, o con algo que no sea un agujero, un borde o una cara: un refuerzo, una ranura, un hueco para tuerca, un eje más grueso, texto, vaciarla. Para crear una pieza, [ForgeDown](forgedown.md). Vale en piezas STEP y, con menos pasos, en STL y 3MF cerrados.
 
 Una receta es una lista de pasos en datos. Sale entera o no sale: si el paso 3 falla, la pieza queda como estaba y el error dice en qué paso y por qué. Se deshace de una vez.
 
@@ -11,7 +11,7 @@ Una receta es una lista de pasos en datos. Sale entera o no sale: si el paso 3 f
 4. Comprueba lo que motivó el cambio: choques, resistencia, impresión.
 5. En piezas de STEP, entrega la lista y el STEP nuevo, como en [retoques](retoques.md).
 
-Pieza nueva: `shape_edit(do="create", name, ops)`. El primer paso es un `add` con `at`. Queda suelta: únela con `joints(do="create")`.
+Pieza nueva: [ForgeDown](forgedown.md), que además deja cambiar sus medidas.
 
 ## Cómo se dice dónde
 - **Todo va en el mundo, en mm**, también con la pieza girada.
@@ -48,7 +48,7 @@ Mover una cara con el borde redondeado: `remove` del redondeo, `move_face` y otr
 - **Rosca o solo su agujero.** `kind: "tap"` hace el agujero para roscar con macho, que es lo normal en metal. `thread` talla la rosca: es para imprimir, de M6 en adelante sale mejor. Con M3 o M4 en plástico usa `kind: "insert"` o `"nut"`.
 - **Inserto:** la medida es la habitual. Pide la ficha del que tenga la persona.
 - **Escalar para ajustar un encaje.** `scale` cambia también los tornillos: usa `resize` o `move_face`.
-- **Rediseñar a base de recetas.** Si cambia la idea de la pieza, es trabajo del CAD: dilo.
+- **Rediseñar a base de recetas.** Si cambia la idea de la pieza, diséñala con [ForgeDown](forgedown.md) o, si viene de un CAD, dilo.
 
 ## Comprobar
 `steps` suma lo esperado, `size_after` es el que querías, no hay choques nuevos y la imagen enseña el cambio en su sitio.

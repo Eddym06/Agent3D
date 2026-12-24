@@ -1,0 +1,13 @@
+forgedown 1
+part "Pomo" {
+  param d     = 32 mm in 24..60 "Diámetro"
+  param n     = 6 in 4..8 "Muescas"
+  param talla = M5 of [M4, M5, M6]
+
+  cabeza  = add cylinder d d h 12 mm at [0, 0, 0]
+  muesca  = cut cylinder d d/n at [d/2 + d/n/6, 0, 0]
+  muescas = spin muesca count n
+  cuello  = add cone d d*0.55 d2 d*0.4 h 8 mm on cabeza.bottom
+  tuerca  = hole talla nut on cabeza.top
+  suave   = round 0.8 mm edges cabeza.top & cabeza.side
+}

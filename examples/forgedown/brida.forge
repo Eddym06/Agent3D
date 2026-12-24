@@ -1,0 +1,14 @@
+forgedown 1
+part "Brida" {
+  param d       = 70 mm in 64..120 "Diámetro"
+  param eje     = 12 mm in 6..20 "Eje"
+  param n       = 6 in 3..10 "Tornillos"
+  param grueso  = 6 mm in 6..12 "Grueso"
+
+  plato  = add cylinder d d h grueso at [0, 0, 0]
+  cubo   = add cylinder d eje + 10 mm h 14 mm on plato.top
+  taladro = hole eje on cubo.top all
+  uno    = hole M4 counterbore on plato.top at [d/2 - 6 mm, 0]
+  resto  = spin uno count n
+  rincon = round 1.5 mm edges cubo.side & plato.top
+}

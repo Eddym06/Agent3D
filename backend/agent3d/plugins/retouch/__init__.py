@@ -72,7 +72,7 @@ def _set(ctx: Context, pid: str, was: Geometry, new: Geometry) -> dict[str, Any]
     lost: set[tuple[str, str]] = set()
     doc.geometries[new.id] = new
     part.geometry = new.id
-    doc.ext = {k: v if k in ("importer", "retouch") else _remap(v, None, table, lost, set()) for k, v in doc.ext.items()}
+    doc.ext = {k: v if k in ("importer", "retouch", "forge") else _remap(v, None, table, lost, set()) for k, v in doc.ext.items()}
     for a in doc.annotations.values():
         if a.anchor.part == pid and a.anchor.face in table[pid]:
             a.anchor.face = table[pid][a.anchor.face]
@@ -389,8 +389,8 @@ class BuildParams(Base):
     {"part": "p_1a2b3c4d", "ops": [{"op": "add", "shape": "box", "size": [20, 6, 15], "on": "f_9c8b7a6d", "at": [0, 0, 20]}, {"op": "hole", "screw": "M4", "on": "f_9c8b7a6d", "at": [15, 0, 20], "repeat": {"mirror": [1, 0, 0]}}, {"op": "round", "size": 1, "edges": [[10, 3, 27]]}]},
     {"part": "p_1a2b3c4d", "preview": True, "ops": [{"op": "cut", "shape": "part", "part": "p_5e6f7a8b", "gap": 0.2}]}])
 def build_shape(ctx: Context, p: BuildParams) -> dict[str, Any]:
-    """Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, agujeros para tornillo, inserto o tuerca, ejes, roscas, texto, copias, vaciar y quitar detalles. Todo o
-    nada: si un paso falla dice cuál y la pieza queda igual. Se deshace de una vez. También vale en piezas STL cerradas, con menos pasos."""
+    """Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, agujeros, ejes, roscas, texto, copias, vaciar y quitar detalles. Si un paso
+    falla dice cuál y la pieza queda igual. También vale en piezas STL cerradas, con menos pasos. Si la pieza tiene diseño (forge.read), cámbiala con forge.edit."""
     part = ctx.part(p.part)
     g = ctx.geometry.meta(part.geometry)
     steps = lang.read(p.ops)
@@ -416,16 +416,16 @@ def build_shape(ctx: Context, p: BuildParams) -> dict[str, Any]:
 
 class CreateParams(Params):
     name: str = Field(min_length=1, max_length=120)
-    ops: list[dict[str, Any]] = Field(min_length=1, max_length=lang.MAX_STEPS, description=lang.GRAMMAR)
+    ops: list[dict[str, Any]] = Field(min_length=1, max_length=lang.MAX_STEPS, description="Los mismos pasos que en shape.build. El primero, un add con `at`")
     material: str | None = Field(None, description="Id del material")
     supply: Literal["buy", "print", "cut", "make"] | None = Field(None, description="Cómo se consigue")
     preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
 
 
-@command("shape.create", "Crear una pieza con una receta", kind="edit", examples=[{"name": "Separador", "material": "pla", "ops": [{"op": "add", "shape": "cylinder", "d": 12, "h": 8, "at": [0, 0, 0]}, {"op": "hole", "screw": "M5", "at": [0, 0, 8], "dir": [0, 0, -1]}]}])
+@command("shape.create", "Crear una pieza con una receta", kind="edit", agent=False, examples=[{"name": "Separador", "material": "pla", "ops": [{"op": "add", "shape": "cylinder", "d": 12, "h": 8, "at": [0, 0, 0]}, {"op": "hole", "screw": "M5", "at": [0, 0, 8], "dir": [0, 0, -1]}]}])
 def create_shape(ctx: Context, p: CreateParams) -> dict[str, Any]:
-    """Pieza nueva y sencilla en su sitio del montaje: un separador, un soporte, un adaptador, una tapa. Los puntos van en el mundo. Queda suelta: únela con joints.add. Para diseñar algo
-    grande desde cero sigue siendo mejor un CAD."""
+    """Pieza nueva y sencilla en su sitio del montaje: un separador, un soporte, un adaptador, una tapa. Los puntos van en el mundo. Queda suelta: únela con joints.add. Si luego hay que
+    cambiar sus medidas, diséñala mejor con forge.create."""
     if p.material and p.material not in ctx.doc.materials:
         raise NotFound("material", p.material, list(ctx.doc.materials)[:20])
     steps = lang.read(p.ops)

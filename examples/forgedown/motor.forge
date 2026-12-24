@@ -1,0 +1,17 @@
+forgedown 1
+// Soporte para un motor paso a paso NEMA 17.
+part "Soporte de motor" {
+  param grueso = 5 mm in 3..8 "Grueso"
+  param alto   = 52 mm in 48..80 "Alto"
+  param fondo  = 45 mm in 30..60 "Fondo"
+
+  placa   = add box [50 mm, grueso, alto] at [0, 0, 0]
+  pie     = add box [50 mm, fondo, grueso] at [0, -fondo/2 + grueso/2, 0]
+  centro  = cut cylinder d 23 mm on placa.front at [0, 0]
+  motor   = hole M3 on placa.front at grid([2, 2], [31, 31] mm)
+  // Una cartela a cada lado, para que no cabecee.
+  nervio  = add profile [[0, 0], [-fondo*0.7, 0], [0, alto*0.7]] h 4 mm on yz at [0, 0] lift -25 mm
+  otro    = mirror nervio across yz
+  suelo   = hole M4 on pie.top at row([-15 mm, -fondo/4], [15 mm, -fondo/4], 2)
+  rincon  = round 2 mm edges pie.top & placa.front
+}

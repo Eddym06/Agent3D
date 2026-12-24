@@ -1,0 +1,12 @@
+forgedown 1
+part "Peine de galgas" {
+  param n     = 5 in 2..9 "Galgas"
+  param paso  = 12 mm in 9..20 "Paso"
+  let largo = n * paso + 6 mm
+
+  barra = add box [largo, 25 mm, 4 mm] at [0, 0, 0]
+  boca  = cut box [paso/2, 12 mm, 4 mm] at [-(n - 1)*paso/2, -6.5 mm, 0]
+  mas   = repeat boca by [paso, 0, 0] count n
+  corte = slice xz shift 11 mm
+  cantos = round 0.5 mm edges barra.top & barra.back
+}
