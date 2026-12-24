@@ -670,6 +670,10 @@ export interface InputManifest {
   parts: InputPart[];
   steps: InputStep[];
   units: Units;
+  /**
+   * Eje que apunta hacia arriba en el STEP. SolidWorks suele usar y. Las juntas y pasos van en los ejes del STEP
+   */
+  up: "x" | "y" | "z";
   version: 1;
 }
 export interface InputPart {

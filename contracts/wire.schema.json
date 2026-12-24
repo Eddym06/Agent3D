@@ -1316,6 +1316,17 @@
     "units": {
      "$ref": "#/$defs/Units"
     },
+    "up": {
+     "default": "z",
+     "description": "Eje que apunta hacia arriba en el STEP. SolidWorks suele usar y. Las juntas y pasos van en los ejes del STEP",
+     "enum": [
+      "x",
+      "y",
+      "z"
+     ],
+     "title": "Up",
+     "type": "string"
+    },
     "version": {
      "const": 1,
      "default": 1,
@@ -1328,6 +1339,7 @@
     "version",
     "name",
     "units",
+    "up",
     "materials",
     "parts",
     "joints",

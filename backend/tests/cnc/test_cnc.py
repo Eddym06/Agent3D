@@ -164,3 +164,28 @@ def test_tool_shapes():
     d = np.array([0.0, 3.0])
     assert Tool(1, 6, "ball").lift(d).tolist() == [0, 3] and Tool(1, 6, "bull", corner=1).lift(d).tolist() == [0, 1]
     assert Tool(1, 6, "vee", angle=90).lift(d)[1] == pytest.approx(3) and Tool(1, 6).lift(d).tolist() == [0, 0]
+
+
+def test_a_wedge_is_placed_as_the_cam_did(rt, run, wait, tmp_path):
+    """Una cuña tiene dos formas de ponerse recta. Si el CAM usó los ejes de la pieza, no hay que acusarlo de comérsela."""
+    from build123d import Polyline, extrude, make_face
+
+    geo = rt.project.geometry.add(extrude(make_face(Polyline((0, 0), (100, 3), (100, 23), (0, 26), close=True)), 10), "Cuña")
+
+    def put(doc):
+        doc.geometries[geo.id] = geo
+        doc.parts["w"] = Part(id="w", name="Cuña", geometry=geo.id, material="stainless", pose=Pose(), home=Pose())
+
+    rt.edit("Añadir", put)
+    # Fresa de 6 por fuera del contorno, con la pieza a 5 mm de cada borde del bloque.
+    n0, n1 = math.hypot(100, 3), 3.0
+    slope = 3 / 100
+    y0 = lambda x: 5 + slope * (x - 5) - n1 * n0 / 100  # noqa: E731
+    y1 = lambda x: 31 - slope * (x - 5) + n1 * n0 / 100  # noqa: E731
+    body = "G0 X2 Y2\n" + "".join(f"G1 Z{z} F200\nG1 X108 Y{y0(108):.4f} F600\nG1 Y{y1(108):.4f}\nG1 X2 Y{y1(2):.4f}\nG1 Y{y0(2):.4f}\n" for z in (-2, -4, -6, -8, -10))
+    file = tmp_path / "home" / "subidas" / "cuna.nc"
+    file.write_text(HEAD.replace("D=8.", "D=6.") + body + TAIL, "utf-8")
+    ask = {"file": str(file), "part": "w", "side": "+z", "stock": [110, 36, 12], "part_at": [5, 5, 2], "zero": "top_corner", "grip": 0}
+    out = wait(run("cnc.simulate", **ask))
+    assert out["axes"] == "part" and "axes" in out["assumed"] and out["match"]["gouge_max_mm"] == 0
+    assert "axes" not in wait(run("cnc.simulate", **ask, axes="part"))["assumed"]

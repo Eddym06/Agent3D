@@ -7,6 +7,8 @@ el relleno y la adhesión entre capas, y suele ser menor.
 
 from __future__ import annotations
 
+import re
+
 from .models import Material
 
 _T = "Valor nominal típico"
@@ -42,6 +44,26 @@ CATALOG: dict[str, Material] = {
            _T + "; anisótropo, aquí se trata como isótropo"),
     ]
 }
+
+
+def family(material: str | None) -> str | None:
+    """A qué material del catálogo se parece. Los que vienen de un CAD lo llevan delante: `stainless__aisi_316l`."""
+    return material.split("__", 1)[0] if material else None
+
+
+# Palabras de los nombres de material de los CAD, en orden: «Cast Stainless Steel» es inoxidable antes que acero o fundición.
+_WORDS = (("stainless", r"stainless|inoxidable|\binox|aisi 3\d\d|\b1\.4\d{3}"), ("cast_iron", r"cast iron|(gray|grey|ductile|malleable) .*iron|fundici|hierro (gris|colado)"),
+          ("aluminum", r"alum|\b[1-7]\d{3}[- ]?(t\d|o\b|h\d)"), ("brass", r"brass|lat[oó]n|bronze|bronce"), ("steel", r"steel|acero"), ("petg", r"\bpetg?\b"), ("pla", r"\bpla\b"), ("abs", r"\babs\b"),
+          ("nylon", r"nylon|nail[oó]n|\bpa ?(6|11|12|66)\b|poliamid"), ("tpu", r"\btp[ue]\b"), ("pom", r"\bpom\b|acetal|delrin"), ("rubber", r"rubber|caucho|goma|neopren|silicon|nbr|epdm"),
+          ("plywood", r"plywood|contrachapado"))
+
+
+def recognise(name: str, density: float | None = None, yield_strength: float | None = None) -> str | None:
+    """Material del catálogo que mejor lo representa al fresar, imprimir o avisar de riesgos; None si no hay ninguno parecido. Sus números propios se conservan aparte."""
+    found = next((k for k, pattern in _WORDS if re.search(pattern, name, re.IGNORECASE)), None)
+    if found and density and not 0.75 < density / CATALOG[found].density < 1.33:
+        return None  # El nombre dice una cosa y el peso otra.
+    return "steel_hard" if found == "steel" and (yield_strength or 0) >= 450 else found
 
 
 def default_materials() -> dict[str, Material]:

@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION
+from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, family
 from ...core.models import Document, Face, Geometry, Material, Vec3
 from ...core.project import new_id
 from . import mesh as msh
@@ -59,7 +59,7 @@ class Setup:
 def curve_of(m: Material) -> tuple[list[tuple[float, float]], str]:
     """Curva de endurecimiento en tensión real, a partir del límite elástico, la resistencia última y un alargamiento supuesto."""
     assert m.yield_strength and m.young
-    stretch = UNIFORM_ELONGATION.get(m.id, 0.05)
+    stretch = UNIFORM_ELONGATION.get(family(m.id) or "", 0.05)
     top = (m.ultimate_strength or m.yield_strength) * (1 + stretch)
     end = max(math.log(1 + stretch) - top / m.young, 1e-3)
     if top <= m.yield_strength * 1.001:
@@ -295,7 +295,7 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
     # Factor
     factor = away_factor = None
     basis = None
-    if study.model == "hyperelastic" or m.id in ELASTOMERS:
+    if study.model == "hyperelastic" or family(m.id) in ELASTOMERS:
         assumptions.append("Es un material muy elástico: no tiene límite elástico claro y no se da un factor. Compara el estiramiento con el que admite su hoja de datos.")
     elif m.yield_strength:
         basis = "yield"
@@ -345,7 +345,7 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
             warnings.insert(0, f"La pieza se hunde hacia el {100 * p.collapse:.0f} % de la carga: no la aguanta. Se enseña el último estado equilibrado, al {100 * p.fraction:.0f} %.")
         elif p.gives:
             warnings.insert(0, f"Desde el {100 * p.gives:.0f} % de la carga la pieza cede en toda una sección: se mueve mucho más y no recupera la forma.")
-        if worst and 100 * worst.value > 100 * 0.6 * UNIFORM_ELONGATION.get(m.id, 0.05):
+        if worst and 100 * worst.value > 100 * 0.6 * UNIFORM_ELONGATION.get(family(m.id) or "", 0.05):
             warnings.append("La deformación plástica se acerca al alargamiento con el que el material empieza a romperse.")
         if worst and worst.value > 1e-4:
             factor = away_factor = None  # Ya ha cedido: cuenta lo que queda deformado, no un factor.

@@ -17,6 +17,7 @@ import numpy as np
 from ...core.bus import Context
 from ...core.errors import A3DError
 from ...core.jobs import Cancelled
+from ...core.materials import family
 from . import slicing
 from .check import WARP, Solid, best_orientations, check, pose_metrics, rotation
 from .slicing import Recipe, Setup
@@ -389,7 +390,7 @@ def report(ctx: Context, setup: Setup, parts: list[str], solids: dict[str, Solid
         "goal": goal, "options": options, "within_limits": inside, "max_hours": max_hours, "max_grams": max_grams,
         "tested": [{"posture": t.posture, "layer_height": t.recipe.layer_height, "walls": t.recipe.walls, "infill": t.recipe.infill, "supports": t.recipe.supports, "support_style": t.recipe.support_style,
                     "time_s": t.time if t.result else None, "filament_g": round(t.grams, 1) if t.result else None, "strength": round(100 * t.strength / top) if t.result else None, "error": t.error} for t in trials],
-        "other_material": [ctx.part(p).name for p in parts if ctx.part(p).material and ctx.part(p).material not in WARP],
+        "other_material": [ctx.part(p).name for p in parts if ctx.part(p).material and family(ctx.part(p).material) not in WARP],
         "strength_basis": basis, "load": {p: w.basis for p, w in load.items()}, "shape_ideas": ideas[:6],
         "printer": setup.recipe.printer, "printer_remembered": setup.remembered, "filament": setup.recipe.filament, "plate": setup.recipe.plate,
         "note": f"Tiempo y material: estimación de OrcaSlicer. Resistencia: índice de 0 a 100 para comparar estas opciones entre sí, {BASIS[basis]}; "

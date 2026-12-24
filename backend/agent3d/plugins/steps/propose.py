@@ -19,6 +19,7 @@ from ...core.errors import A3DError
 from ...core.models import Document, Pose, Step
 from ...core.project import new_id
 from ..motion.kinematics import pose_matrix
+from ..motion.mjc import real_gap
 from ..motion.shapes import solid
 from .bom import stem
 from .clash import Scene
@@ -26,6 +27,7 @@ from .clash import Scene
 FASTENER = re.compile(r"\b(torn\w*|perno\w*|esp[aá]rrago\w*|tuerca\w*|screw\w*|bolt\w*|nut|nuts|prisionero\w*|M\d+([.,]\d+)?\s*[x×]\s*\d+)", re.IGNORECASE)
 SIDES = [(0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, -1)]
 MAX_PARTS = 400
+CONTACT = 0.5  # mm entre superficies a partir de los que dos piezas ya no se apoyan
 
 
 @dataclass
@@ -63,12 +65,23 @@ class Planner:
         self.step_mm = step_mm
         self.touch: dict[str, set[str]] = {p: set() for p in ctx.doc.parts}
         ids = list(ctx.doc.parts)
+        joined = {frozenset((j.parent, j.child)) for j in ctx.doc.joints.values() if j.parent}
+        near: dict[str, set[str]] = {p: set() for p in ids}
         for i, a in enumerate(ids):
             self.check()
             (lo, hi) = self.scene.home_box(a)
             for b in ids[i + 1:]:
                 olo, ohi = self.scene.home_box(b)
                 if (lo - 0.2 <= ohi).all() and (olo - 0.2 <= hi).all():
+                    near[a].add(b)
+                    near[b].add(a)
+                    # Que se crucen las cajas no basta: una base en L «tocaría» lo que solo tiene encima.
+                    if frozenset((a, b)) in joined or real_gap(self.store, self.scene.home(a), self.scene.home(b)) <= CONTACT:
+                        self.touch[a].add(b)
+                        self.touch[b].add(a)
+        for a in ids:  # Si no toca nada de verdad, cuenta lo que tiene cerca.
+            if not self.touch[a]:
+                for b in near[a]:
                     self.touch[a].add(b)
                     self.touch[b].add(a)
         self.known: dict[tuple[str, int], tuple[str, float] | None] = {}  # quién bloqueó cada salida la última vez
@@ -172,7 +185,8 @@ class Planner:
         """La pieza sobre la que se arma todo: la fijada al suelo o, si no, la que más toca y más pesa."""
         fixed = [j.child for j in self.doc.joints.values() if j.type == "fixed" and j.parent is None and j.child in ids]
         volume = lambda p: solid(self.store, self.doc.parts[p].geometry).volume  # noqa: E731
-        return max(fixed or ids, key=lambda p: (len(self.touch[p]) >= max(len(self.touch[q]) for q in ids) * 0.6, volume(p)))
+        most, total = max(len(self.touch[q]) for q in ids), sum(volume(q) for q in ids)
+        return max(fixed or ids, key=lambda p: (len(self.touch[p]) >= most * 0.6 or volume(p) >= total * 0.4, volume(p)))
 
 
 class ProposeParams(Params):
@@ -206,14 +220,19 @@ def propose(ctx: Context, p: ProposeParams) -> dict[str, Any]:
         job.progress(1 - len(left) / len(ids), f"Quedan {len(left)} piezas por ordenar")
         order = sorted((x for x in left if x != base),
                        key=lambda x: (not is_fastener(doc.parts[x].name), plan.splits(x, left, base), len(plan.touch[x] & set(left)), volume[x]))
+        shut: list[str] = []  # Las que se podrían quitar sin dejar nada en el aire, pero no tienen salida recta
         for pid in order:
             out = plan.exit(pid, [o for o in left if o != pid])
+            if out and shut and plan.splits(pid, left, base) and not any(plan.exit(x, [o for o in left if o not in (pid, x)]) for x in shut):
+                continue  # Quitar este apoyo dejaría piezas flotando sin liberar a ninguna de las atrapadas.
+            if not out and not plan.splits(pid, left, base):
+                shut.append(pid)
             if out:
                 removed.append((pid, out))
                 left.remove(pid)
                 break
         else:
-            pid = order[0]
+            pid = (shut or order)[0]
             stuck.append(pid)
             removed.append((pid, None))
             left.remove(pid)

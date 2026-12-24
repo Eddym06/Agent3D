@@ -352,6 +352,9 @@ def _clamp(doc: Document, mech: Mechanism, scene: SceneData, say: dict[str, str]
     assumptions += [say["a_work"].format(n=n(round(float(size[k])))), say["a_grip"].format(n=n(GRIP)), say["a_pitch"].format(n=n(examples.PITCH))]
 
 
+SLIDE = 30.0  # mm
+
+
 def _joints(doc: Document, mech: Mechanism, say: dict[str, str], buttons: list[DemoButton], readouts: list[DemoReadout], assumptions: list[str]) -> None:
     """Un botón por junta principal: primero las que llevan motor y después las que mueven más."""
     locked = {j.id for j in mech.locked} | {j.id for j in mech.cuts}
@@ -368,10 +371,16 @@ def _joints(doc: Document, mech: Mechanism, say: dict[str, str], buttons: list[D
             home = min(max(0.0, lim.lower), lim.upper)
             steps, back = [DemoStep(do="drive", joint=j.id, value=far, max_force=effort, seconds=1.6)], [DemoStep(do="drive", joint=j.id, value=home, max_force=effort, seconds=1.6)]
             text, other = say["turn" if spins else "push"], say["back"]
+        elif not spins and not j.motor:  # Sin topes, un avance continuo se saldría de la mesa.
+            steps, back = ([DemoStep(do="drive", joint=j.id, value=v, max_force=effort, seconds=1.6)] for v in (SLIDE, 0.0))
+            text, other = say["push"], say["back"]
         else:
             speed = j.motor.target if j.motor and j.motor.kind == "velocity" and j.motor.target else 360.0 if spins else 40.0
             steps, back = [DemoStep(do="spin", joint=j.id, speed=speed, max_force=effort, seconds=0.5)], [DemoStep(do="free", joint=j.id, seconds=0.2)]
             text, other = say["start"], say["stop"]
+        if len(chosen) > 1:  # Tres botones iguales no dicen cuál es cuál.
+            text = f"{text}: {doc.parts[j.child].name}"
+            text = text if len(text) <= 32 else text[:31].rstrip() + "…"
         buttons.append(DemoButton(id=f"joint_{n + 1}", text=text, text_back=other, on=j.child, steps=steps, back=back))
         if len(readouts) < 2:
             if spins and not lim:

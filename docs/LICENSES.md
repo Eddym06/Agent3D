@@ -19,6 +19,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | pillow | MIT-CMU | Imágenes |
 | three, three-mesh-bvh (también en `modelos/`), react, zustand, motion, uplot, vite, vitest | MIT | Interfaz |
 | typescript | Apache-2.0 | Compilación |
+| pywin32 (llega con `mcp` en Windows) | PSF | COM con SolidWorks, en un proceso aparte |
 | avr8js 0.21.1 | MIT (npm y su archivo LICENSE) | Emulador del Arduino Uno, en un proceso aparte de Node |
 | @phosphor-icons/react | MIT | Iconos |
 | Archivo, Spline Sans Mono | OFL-1.1 | Tipografías |
@@ -55,6 +56,7 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | Gmsh 4.15.0 | GPL-2.0-or-later (conda-forge) | Proceso aparte, intercambio por archivos |
 | CalculiX 2.24 | GPL-2.0-or-later (conda-forge) | Proceso aparte, intercambio por archivos |
 | zstd 1.5.2 | BSD-3-Clause (conda-forge) | Proceso aparte; solo descomprime los paquetes anteriores |
+| SolidWorks (el instalado por el usuario) | Comercial, de Dassault Systèmes; la licencia es del usuario | Se abre por COM, oculto y en solo lectura. Nada suyo se incluye: ni sus ejemplos ni su geometría |
 | OrcaSlicer 2.5.4 | AGPL-3.0 | Proceso aparte; se detecta el instalado antes de ofrecer descargarlo |
 | esp-emu 1.6.0, versión WebAssembly | Apache-2.0: lo dicen el repositorio, el archivo LICENSE y el `package.json` que van dentro del paquete | Proceso aparte de Node; descarga oficial con sha256 fijo en `plugins/firmware/tools.lock.json` |
 | arduino-cli 1.6.1 | GPL-3.0 | Proceso aparte; se detecta el instalado antes de ofrecer descargarlo, con sha256 fijo en `plugins/firmware/arduino.lock.json` |

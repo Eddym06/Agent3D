@@ -13,7 +13,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import PRINTED
+from ...core.materials import PRINTED, family
 from ...core.models import Document, Part
 from ..assembly.collisions import CheckParams, check_collisions, deflection
 from ..assembly.select import PartsParams
@@ -35,7 +35,7 @@ class RunParams(PartsParams):
 
 
 def printed(doc: Document, part: Part) -> bool:
-    return part.supply == "print" or (part.supply is None and part.material in PRINTED)
+    return part.supply == "print" or (part.supply is None and family(part.material) in PRINTED)
 
 
 def _mm(v: float) -> str:

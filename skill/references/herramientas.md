@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 216 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 218 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -125,6 +125,7 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 - `manifest` (texto): JSON de entrada con materiales, juntas y pasos (contracts/input.schema.json)
 - `discard` (sí/no; por defecto `false`): Con mode=replace, descartar los cambios sin guardar del proyecto abierto
 - `mode` (`replace` / `merge` / `revise`; por defecto `"replace"`): replace abre un proyecto nuevo; merge añade las piezas al proyecto abierto; revise actualiza las piezas del proyecto abierto con otra versión del mismo diseño, sin perder materiales, juntas, pasos ni estudios
+- `up` (`x` / `y` / `z`): Eje que apunta hacia arriba en el STEP: lo pone de pie, porque aquí es z. Vacío = el del JSON, o z
 - `drop_missing` (sí/no; por defecto `false`): Con mode=revise, borrar las piezas que ya no vienen en el archivo. Por defecto se quedan y se listan
 
 `import_step({"path": "subidas/u_1a2b3c4d/soporte.step", "manifest": "subidas/u_1a2b3c4d/soporte.json"})`  
@@ -2663,6 +2664,34 @@ Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo
 
 `jobs_wait({"job": "job_1a2b3c4d5e", "timeout": 60})`  
 
+## cad
+
+### cad_convert
+*Traer de SolidWorks* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Abre un ensamble con el SolidWorks de este PC, oculto y en solo lectura, y crea el STEP, el JSON y el proyecto. El JSON lleva nombres, colores, materiales con sus propiedades y las juntas con sus límites, deducidas de todas las restricciones a la vez. Tarda de 15 a 60 s. Lee `notes`: dice qué no se pudo traducir. `check` compara masa y posiciones con las del CAD. Necesita SolidWorks con licencia y cerrado; nunca guarda en el original. Repasa las juntas con joints_list antes de simular.
+
+- `path`* (texto): Archivo .sldasm o .sldprt, con sus piezas al lado. Los da cad_find
+- `mode` (`replace` / `merge` / `revise` / `none`; por defecto `"replace"`): Qué hacer después: abrir un proyecto nuevo, añadirlo al abierto, actualizarlo con esta versión, o solo escribir el STEP y el JSON
+- `config` (texto; por defecto `""`): Configuración; vacío = la última guardada
+- `up` (`x` / `y` / `z`; por defecto `"y"`): Eje vertical en el CAD. SolidWorks suele usar y; si sale tumbado, prueba z
+- `free_pose` (sí/no; por defecto `true`): No bloquear las juntas con las restricciones que solo fijan una postura (ángulos y puntos de boceto)
+- `discard` (sí/no; por defecto `false`): Con mode=replace, descartar los cambios sin guardar del proyecto abierto
+
+`cad_convert({"path": "C:/Users/Public/Documents/SOLIDWORKS/SOLIDWORKS 2026/samples/tutorial/motionstudies/weldingrobot/weldingrobot.sldasm"})`  
+`cad_convert({"path": "subidas/robot/robot.sldasm", "mode": "revise"})`  
+
+### cad_find
+*Buscar ensambles de CAD* · consulta
+
+Si SolidWorks está en este PC y qué ensambles suyos se pueden abrir: los de las carpetas permitidas y los ejemplos que trae. No arranca nada.
+
+- `query` (texto; por defecto `""`): Parte del nombre o de la carpeta
+- `limit` (entero; de 1 a 300; por defecto `40`)
+
+`cad_find({})`  
+`cad_find({"query": "robot"})`  
+
 ## cnc
 
 ### cnc_machine
@@ -2692,6 +2721,7 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 - `part_at` (3 × número): Esquina baja de la pieza medida desde la del bloque, mm. Vacío = centrada
 - `zero` (`top_center` / `top_corner` / `bottom_center` / `bottom_corner`): Dónde está el cero del programa en el bloque; corner = esquina de delante a la izquierda. Vacío = se deduce
 - `zero_offset` (3 × número; por defecto `[0, 0, 0]`): mm que se añaden a ese cero
+- `axes` (`part` / `block`): Cómo la orientó el CAM: part = con los ejes de su STEP, block = girada para gastar menos bloque, como making_get. Vacío = se prueban las dos si no coinciden
 - `grip` (número; de 0 a 200): mm de bloque dentro de la mordaza; 0 = sujeto de otra forma
 - `tools` (lista de objeto): Lo que el programa no diga de cada herramienta
   - `number`* (entero; de 0 a 999): El de T en el programa

@@ -1,6 +1,6 @@
 ---
 name: agent3d
-description: Usar Agent3D para ver, ensamblar, medir, simular, analizar, documentar e imprimir piezas 3D junto al usuario. Actívala cuando haya un STEP, STL, 3MF o .a3d, o se pida armar, mover, probar resistencia, revisar riesgos, hacer una guía de montaje o preparar una impresión 3D.
+description: Usar Agent3D para ver, ensamblar, medir, simular, analizar, documentar e imprimir piezas 3D junto al usuario. Actívala cuando haya un STEP, STL, 3MF, .a3d o un ensamble de SolidWorks, o se pida armar, mover, probar resistencia, revisar riesgos, hacer una guía de montaje o preparar una impresión 3D.
 ---
 
 # Agent3D
@@ -34,7 +34,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 
 | Quieres | Guía |
 |---|---|
-| Abrir un STEP, STL, 3MF o .a3d | [importar](guides/importar.md) |
+| Abrir un STEP, STL, 3MF, .a3d o un ensamble de SolidWorks | [importar](guides/importar.md) |
 | Colocar y encajar piezas | [ensamblar](guides/ensamblar.md) |
 | Juntas, límites, motores, física y tirar de las piezas en vivo | [simulacion](guides/simulacion.md) |
 | Límites que el diseño tiene que cumplir | [requisitos](guides/requisitos.md) |

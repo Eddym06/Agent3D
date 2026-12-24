@@ -10,7 +10,7 @@ from pydantic import Field, ValidationError
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
-from ...core.materials import ELASTOMERS, PRINTED
+from ...core.materials import ELASTOMERS, PRINTED, family
 from ...core.models import Document, Face, Model, Part, Vec3
 from ...core.project import new_id
 from ..print.check import rotation
@@ -186,7 +186,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     every = studies(ctx.doc)
     material = p.material or part.material
     study = Study(id=new_id("st"), name=p.name or _name(part.name, [s.name for s in every.values()]), part=part.id, material=p.material,
-                  model=p.model or ("hyperelastic" if material in ELASTOMERS else "linear"),
+                  model=p.model or ("hyperelastic" if family(material) in ELASTOMERS else "linear"),
                   gravity=_down(part) if p.gravity else None)
     every[study.id] = study
     save(ctx.doc, every)

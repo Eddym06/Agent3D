@@ -5,6 +5,7 @@
 ## Pasos
 1. Pide el archivo y averigua lo que no trae escrito: medidas del bloque, dónde puso el cero del programa, cuánto muerde la mordaza y qué herramientas lleva cada T.
 2. `cnc_simulate` con `file`, `part` y lo que sepas. `side` es la cara que queda arriba, como `from` en `making_get`; `turn` la gira en la mesa.
+   Una pieza con caras en cuña se puede poner recta de dos maneras: `axes: "part"` usa los ejes de su STEP (lo normal en un CAM) y `"block"` la gira para gastar menos bloque, como `making_get`. Sin `axes` se prueban las dos y vale la que casa con el programa; sale en `assumed`.
 3. Mira `assumed` y `tools[].assumed`. Son datos supuestos. Con el cero, el bloque o un diámetro mal, todo lo demás está mal: confírmalos con el usuario y repite antes de sacar conclusiones.
 4. Lee `warnings`, primero los `high`. Cada uno trae línea, segundo, punto (desde el cero del programa) y arreglo.
 

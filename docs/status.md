@@ -34,10 +34,14 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Sensor HC-SR04 y skill de componentes:** modelo, comprobador y kit en `modelos/`, listos para la E-2 de Duet.
 - **Electrónica (E-1, de Duet):** un Arduino Uno emulado corre el programa real, mueve un servo con la física y escribe en una pantalla. Revisado en el PC del dueño con el compilador de su Arduino IDE: compila en unos 14 s, va a tiempo real a 165 fps, señala el error en su línea, y soltar o unir un cable y pausar funcionan en marcha. Se añadió que un circuito dañado o ajeno se compruebe al leerlo, antes de llegar al compilador. Siguiente: E-2.
 
+### SolidWorks y CAM real
+- **Traer de SolidWorks** (`cad.convert`): el ejemplo `weldingrobot` llega con 14 de 14 piezas en su sitio, 19,2094 kg igual que SolidWorks, 5 juntas móviles y 0 choques, en unos 20 s.
+- **La fresadora con un CAM real:** FreeCAD 26.3 generó el G-code de una pieza del robot en linuxcnc, grbl y fanuc. En la fresadora simulada: 0 mm de más, 0 mm³ de menos y 38 828 mm³ quitados (38 838 calculados aparte). Detectó cuatro fallos puestos a propósito. No se fresó nada en una máquina real.
+
 ## Sin comprobar
 - La electrónica emulada contra una placa, un servo y una pantalla de verdad.
 - Los modelos de máquinas frente a las máquinas reales: solo se han comparado con medidas publicadas y perfiles.
-- La fresadora con un programa salido de un CAM real (Fusion, FreeCAD…) y contra una pieza cortada de verdad: el ejemplo lo escribe un guion propio. Avances, giros y potencia de referencia son orientativos.
+- La fresadora contra una pieza cortada de verdad, y con CAM que no sea FreeCAD. Avances, giros y potencia de referencia son orientativos.
 - Los retoques sobre un STEP de un CAD real con superficies curvas complicadas, y las mitades con pasadores impresas y montadas.
 - La simulación contra una impresión cronometrada, y en impresoras que no sean Bambu. Las de tipo delta se dibujan como una de cama móvil, y se dice que está supuesto.
 - Abrir el archivo en la ventana de OrcaSlicer, y en Bambu Studio, PrusaSlicer, Cura y los demás, que no están en este PC: se buscan en sus carpetas conocidas.
@@ -46,7 +50,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - Imprimir de verdad: ni una pieza ni una probeta.
 - Qué rompió el contexto gráfico del servidor en la validación. No se consiguió repetir; ahora, si pasa, las imágenes se dibujan en un proceso aparte.
 - Táctil, lector de pantalla y navegadores que no sean Chrome.
-- Juntas exportadas desde un Fusion o SolidWorks reales; STL y 3MF de programas de terceros.
+- Juntas exportadas desde un Fusion real, y las de SolidWorks en ensambles propios (solo se probaron sus ejemplos); STL y 3MF de programas de terceros.
 - El agente de ejemplo con un modelo real.
 
 ## Límites conocidos

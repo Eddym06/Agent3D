@@ -395,6 +395,7 @@ class InputManifest(Model):
     version: Literal[1] = 1
     name: str | None = None
     units: Units = Field(default_factory=Units)
+    up: Literal["x", "y", "z"] = Field("z", description="Eje que apunta hacia arriba en el STEP. SolidWorks suele usar y. Las juntas y pasos van en los ejes del STEP")
     materials: list[Material] = []
     parts: list[InputPart] = []
     joints: list[InputJoint] = []

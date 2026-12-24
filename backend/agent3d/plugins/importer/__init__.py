@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 from build123d import Compound, Shape
 from nanocct.BinTools import BinTools
 from nanocct.gp import gp_Trsf
@@ -20,6 +21,7 @@ from ...core.models import Document, Group, InputManifest, Joint, Material, Part
 from ...core.project import Project, new_id
 from ..assembly import drop
 from ..assembly.bounds import world_bounds
+from ..motion.kinematics import matrix_pose, pose_matrix
 from . import meshes as meshes  # noqa: F401  registra import.mesh
 from .matching import Leaf, Resolver, assign_names, build_tree
 from .revise import apply as revision_apply
@@ -46,6 +48,7 @@ class ImportParams(Params):
     mode: Literal["replace", "merge", "revise"] = Field(
         "replace", description="replace abre un proyecto nuevo; merge añade las piezas al proyecto abierto; revise actualiza las piezas "
         "del proyecto abierto con otra versión del mismo diseño, sin perder materiales, juntas, pasos ni estudios")
+    up: Literal["x", "y", "z"] | None = Field(None, description="Eje que apunta hacia arriba en el STEP: lo pone de pie, porque aquí es z. Vacío = el del JSON, o z")
     drop_missing: bool = Field(False, description="Con mode=revise, borrar las piezas que ya no vienen en el archivo. Por defecto se quedan y se listan")
 
 
@@ -101,6 +104,12 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
         except Exception as exc:
             warn("part_skipped", f"«{name}» se omitió: su geometría no es válida.", details=str(exc)[:300])
     leaves = [x for x in tree.leaves if x.shape in geometries]
+    up = p.up or (manifest.up if manifest else None) or (ctx.doc.ext.get("importer", {}).get("up", {}).get(source.stem, "z") if p.mode == "revise" else "z")
+    if up != "z":
+        for leaf in tree.leaves:
+            leaf.matrix = _stand(leaf.matrix, up)
+        if manifest:
+            manifest = _stand_manifest(manifest, up)
     if not leaves:
         code, message, hint = FAILS["no_geometry"]
         raise A3DError(code, message, hint=hint, details=warnings)
@@ -127,6 +136,8 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
         if manifest:
             _apply(doc, leaves, manifest, warn)
         remember(doc, leaves, source.stem)
+        if up != "z":
+            doc.ext["importer"].setdefault("up", {})[source.stem] = up
 
     revision_: dict[str, Any] = {}
 
@@ -180,6 +191,30 @@ def import_step_file(ctx: Context, p: ImportParams) -> dict[str, Any]:
         "triangles": triangles, "bounds": {"min": low, "max": high}, "part_ids": [x.id for x in leaves][:500],
         "warnings": warnings, **({"revision": revision_} if p.mode == "revise" else {}),
     }
+
+
+TURNS = {"x": ((0, 1, 0), (0, 0, 1), (1, 0, 0)), "y": ((1, 0, 0), (0, 0, -1), (0, 1, 0))}  # Giros sin espejo que llevan ese eje a z
+
+
+def _stand(m: list[list[float]], up: str) -> list[list[float]]:
+    return [[sum(r[k] * m[k][c] for k in range(3)) + 0.0 for c in range(4)] for r in TURNS[up]] + [list(x) for x in m[3:]]
+
+
+def _stand_manifest(m: InputManifest, up: str) -> InputManifest:
+    """Las juntas y los pasos del JSON van en los ejes del STEP: se giran con las piezas."""
+    turn = lambda v: v and tuple(sum(r[k] * v[k] for k in range(3)) + 0.0 for r in TURNS[up])  # noqa: E731
+    out = m.model_copy(deep=True)
+    for j in out.joints:
+        j.origin, j.axis, j.axis2 = turn(j.origin), turn(j.axis), turn(j.axis2)
+    r = np.array(TURNS[up], float)
+    for s in out.steps:
+        s.axis = turn(s.axis)
+        for q in s.path:
+            t = np.eye(4)
+            t[:3, :3] = r
+            q_ = matrix_pose(t @ pose_matrix(q) @ t.T)
+            q.position, q.quat = q_.position, q_.quat
+    return out
 
 
 def _unsaved() -> A3DError:

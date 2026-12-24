@@ -11,7 +11,7 @@ import { Button, Dialog, type MenuItem } from "../ui";
 const usePrompt = create<{ ask: null | { proceed: (discard: boolean) => Promise<unknown> } }>(() => ({ ask: null }));
 
 /** Si hay cambios sin guardar pregunta antes; `action` recibe si se descartan. */
-async function guarded(action: (discard: boolean) => Promise<unknown>) {
+export async function guarded(action: (discard: boolean) => Promise<unknown>) {
   if (useStore.getState().dirty) usePrompt.setState({ ask: { proceed: action } });
   else await action(false);
 }
@@ -19,7 +19,7 @@ async function guarded(action: (discard: boolean) => Promise<unknown>) {
 type Mode = "replace" | "merge" | "revise";
 /** Con un proyecto abierto, un STEP puede ser otro diseño, piezas que faltaban o la versión nueva de este. */
 const useMode = create<{ ask: null | { name: string; answer: (mode: Mode | null) => void } }>(() => ({ ask: null }));
-const askMode = (name: string) => new Promise<Mode | null>((answer) => {
+export const askMode = (name: string) => new Promise<Mode | null>((answer) => {
   if (Object.keys(useStore.getState().document?.parts ?? {}).length) useMode.setState({ ask: { name, answer } });
   else answer("replace");
 });
@@ -85,6 +85,7 @@ export const newProject = () => guarded((discard) => run("project.new", { discar
 export const fileMenu = (): (MenuItem | null)[] => [
   { label: t("files.new"), icon: FilePlus, run: () => void newProject() },
   { label: t("files.open"), icon: FolderOpen, keys: "Ctrl O", run: pickFiles },
+  ...registry.actions.filter((a) => a.id === "cad.open").map((a) => ({ label: a.label, icon: a.icon, run: a.run })),
   null,
   { label: t("files.save"), icon: FloppyDisk, keys: "Ctrl S", run: () => void save() },
 ];

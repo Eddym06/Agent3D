@@ -209,3 +209,25 @@ def test_parity_with_the_interface(rt, run, sample):
         PARITY.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8", newline="\n")
     for case, old in zip(cases, json.loads(PARITY.read_text("utf-8"))[sample]["cases"], strict=True):
         assert case["position"] == pytest.approx(old["position"], abs=1e-6) and case["rotation"] == pytest.approx(old["rotation"], abs=1e-6)
+
+
+def test_nothing_is_left_hanging(run, work, add):
+    """Un brazo metido entre dos orejas no sale recto: se dice, pero su soporte no se pone después que él."""
+    add("base", Box(200, 200, 10), name="Base")
+    fork = Pos(0, 0, 30) * Box(40, 40, 50) - Pos(0, 0, 35) * Box(20, 60, 30)
+    add("fork", fork, name="Soporte")
+    add("arm", Pos(0, 0, 35) * (Box(19.8, 30, 29.8) + Pos(0, 30, 0) * Box(60, 20, 29) + Pos(0, -30, 0) * Box(60, 20, 29)), name="Brazo")
+    out = work("steps.propose")
+    order = [s["title"] for s in out["steps"]]
+    assert [x["name"] for x in out["stuck"]] == ["Brazo"] and [next(n for n in ("Base", "Soporte", "Brazo") if n in t) for t in order] == ["Base", "Soporte", "Brazo"]
+
+
+def test_a_shaft_still_frees_its_wheel(run, work, add):
+    """Quitar el eje deja la rueda suelta, y así es como sale: el eje entra el último."""
+    ring = Cylinder(20, 8, rotation=(0, 90, 0)) - Cylinder(5.1, 20, rotation=(0, 90, 0))
+    holder = Pos(0, 0, -30) * Box(60, 60, 10) + Pos(-14, 0, 0) * Box(8, 60, 52) + Pos(14, 0, 0) * Box(8, 60, 52) + Pos(0, 0, 24) * Box(60, 60, 4) + Pos(0, 28, 0) * Box(36, 4, 52) + Pos(0, -28, 0) * Box(36, 4, 52)
+    add("holder", holder - Cylinder(5.1, 100, rotation=(0, 90, 0)) - Pos(0, 0, 24) * Box(9, 44, 10), name="Caja")
+    add("wheel", ring, name="Rueda")
+    add("shaft", Cylinder(5, 44, rotation=(0, 90, 0)), name="Eje")
+    out = work("steps.propose")
+    assert not out["stuck"] and "Eje" in out["steps"][-1]["title"]

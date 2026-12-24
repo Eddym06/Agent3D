@@ -15,6 +15,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
+from ...core.materials import family
 from ...core.models import Vec3
 from ..making.plan import _quat, plan
 from ..making.shape import DIRS, read
@@ -24,7 +25,7 @@ from .program import CUT, KINDS, RAPID, Program, parse
 router = APIRouter()
 SUFFIXES = (".nc", ".cnc", ".ngc", ".tap", ".gcode")
 MAX_BYTES = 80_000_000
-VERSION = 1  # Sube al cambiar el cálculo: lo guardado deja de valer.
+VERSION = 2  # Sube al cambiar el cálculo: lo guardado deja de valer.
 MACHINE = {"name": "Fresadora pequeña genérica", "travel": [300.0, 220.0, 150.0], "rapid": 5000.0, "accel": 500.0, "max_rpm": 12000.0, "power": 1500.0, "holder_diameter": 40.0, "jaw": 25.0, "jaw_width": 150.0}
 NOTE = ("Sigue el archivo real, movimiento a movimiento, en tres ejes y desde un lado, siempre sobre un bloque entero. No calcula vibraciones, flexión, calor ni desgaste, "
         "y no conoce tu máquina ni cómo has sujetado la pieza. No asegura que el programa sea seguro: la primera vez, prueba en vacío y con la mano en la parada.")
@@ -61,6 +62,7 @@ class SimulateParams(Params):
     part_at: Vec3 | None = Field(None, description="Esquina baja de la pieza medida desde la del bloque, mm. Vacío = centrada")
     zero: Zero | None = Field(None, description="Dónde está el cero del programa en el bloque; corner = esquina de delante a la izquierda. Vacío = se deduce")
     zero_offset: Vec3 = Field((0, 0, 0), description="mm que se añaden a ese cero")
+    axes: Literal["part", "block"] | None = Field(None, description="Cómo la orientó el CAM: part = con los ejes de su STEP, block = girada para gastar menos bloque, como making.get. Vacío = se prueban las dos si no coinciden")
     grip: float | None = Field(None, ge=0, le=200, description="mm de bloque dentro de la mordaza; 0 = sujeto de otra forma")
     tools: list[ToolIn] = Field([], max_length=60, description="Lo que el programa no diga de cada herramienta")
     machine: MachineIn | None = Field(None, description="Datos de la máquina real. Vacío = una pequeña genérica")
@@ -101,7 +103,7 @@ def _guess(program: Program, size: np.ndarray) -> Zero:
     return ("top_" if top else "bottom_") + ("center" if centred else "corner")  # type: ignore[return-value]
 
 
-def _place(ctx: Context, p: SimulateParams) -> dict[str, Any]:
+def _place(ctx: Context, p: SimulateParams, axes: str) -> dict[str, Any]:
     """Pone la pieza dentro del bloque, con la cara elegida hacia arriba."""
     part = ctx.part(p.part)
     g = ctx.doc.geometries[part.geometry]
@@ -116,6 +118,9 @@ def _place(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                           [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
     else:
         frame = read(ctx.app.project.geometry, g).turn
+    tilted = bool(np.abs(frame).max(axis=1).min() < 0.99999)
+    if tilted and axes == "part":  # Los ejes de la pieza más cercanos: las caras siguen llamándose igual.
+        frame = np.array([np.eye(3)[k] * np.sign(row[k]) for row in frame for k in [int(np.argmax(np.abs(row)))]])
     mesh = ctx.geometry.mesh(part.geometry, "fine")
     local = mesh.positions[mesh.indices].astype(float) @ frame.T
     size = np.ptp(local, axis=0)
@@ -123,6 +128,8 @@ def _place(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     k = "xyz".index(side[1])
     a, b = (i for i in range(3) if i != k)
     along = np.eye(3)[a if size[a] >= size[b] else b]
+    if tilted and axes == "part" and (frame.T @ along).sum() < 0:  # La X del programa va como la de la pieza, no a 180°.
+        along = -along
     basis = np.array([along, np.cross(up, along), up])
     c, s = round(np.cos(np.radians(p.turn))), round(np.sin(np.radians(p.turn)))
     basis = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ basis
@@ -132,7 +139,7 @@ def _place(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     assumed = []
     if p.stock is None:
         assumed.append("stock")
-        if side == first:
+        if side == first and not (tilted and axes == "part"):
             ends = np.array([made["stock"]["low"], made["stock"]["high"]]) @ basis.T
             stock, at = np.ptp(ends, axis=0), low - ends.min(axis=0)
         else:
@@ -151,7 +158,7 @@ def _place(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                        details={"part": [round(float(v), 3) for v in mine], "stock": [round(float(v), 3) for v in stock]})
     turned = basis @ frame
     shift = at - low
-    return {"tri": (tri + shift).reshape(-1, 3, 3), "stock": stock, "at": at, "size": mine, "side": side, "quat": _quat(turned), "shift": [round(float(v), 4) for v in shift], "assumed": assumed,
+    return {"tri": (tri + shift).reshape(-1, 3, 3), "stock": stock, "at": at, "size": mine, "side": side, "quat": _quat(turned), "shift": [round(float(v), 4) for v in shift], "assumed": assumed, "tilted": tilted, "axes": axes,
             "material": part.material, "name": part.name}
 
 
@@ -171,6 +178,30 @@ def _last(ctx: Context) -> str:
     return path.read_text("utf-8")
 
 
+def _follow(ctx: Context, p: SimulateParams, program: Program, raw: bytes, path: Path, machine: dict[str, Any], place: dict[str, Any], progress: Any) -> str:
+    """Corta con la pieza puesta de una manera y lo guarda. Devuelve la clave de lo guardado."""
+    folder = _folder(ctx.app.home)
+    stock = place["stock"]
+    zero = p.zero or _guess(program, stock)
+    origin = np.array([stock[0] / 2 if zero.endswith("center") else 0, stock[1] / 2 if zero.endswith("center") else 0, stock[2] if zero.startswith("top") else 0]) + np.array(p.zero_offset, float)
+    tools = _tools(program, p.tools)
+    grip = p.grip if p.grip is not None else max(0.0, round(float(place["at"][2]) * 0.9, 2))
+    settings = {"stock": stock.tolist(), "zero": origin.tolist(), "tools": [vars(t) for t in tools.values()], "grip": grip, "machine": machine, "place": [place["quat"], place["shift"]], "material": place["material"],
+                "geometry": ctx.doc.geometries[ctx.part(p.part).geometry].model_dump(mode="json"), "part": p.part, "assumed": [p.zero is None, p.grip is None, p.stock is None, p.axes is None]}
+    key = hashlib.sha256(raw + json.dumps([VERSION, path.name, settings], sort_keys=True).encode()).hexdigest()[:12]
+    report = folder / f"{key}.json"
+    if not (report.is_file() and (folder / f"{key}.a3dc").is_file()):
+        result = run(program, Setup(stock, origin, place["tri"], tools, grip, machine, family(place["material"]) if family(place["material"]) in STOCKS else None), progress)
+        (folder / f"{key}.a3dc").write_bytes(result.encode())
+        (folder / f"{key}.nc").write_bytes(raw)
+        assumed = [*place["assumed"], *(["axes"] if place["tilted"] and p.axes is None else []), *(["zero"] if p.zero is None else []), *(["grip"] if p.grip is None else []), *(["machine"] if p.machine is None else [])]
+        out = {"id": key, "file": path.name, "part": p.part, "name": place["name"], "material": place["material"], "side": place["side"], "axes": place["axes"], "stock": [round(float(v), 3) for v in stock],
+               "part_at": [round(float(v), 3) for v in place["at"]], "zero": zero, "zero_at": [round(float(v), 3) for v in origin], "grip": grip, "assumed": assumed, **result.report,
+               "pose": {"quat": place["quat"], "shift": place["shift"]}, "shapes": [vars(t) for t in tools.values()], "machine": machine, "note": NOTE}
+        report.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+    return key
+
+
 @command("cnc.simulate", "Simular la fresadora", kind="query", job=True, targets=lambda p: [p.part],
          examples=[{"file": "base.nc", "part": "p_1a2b3c4d"}, {"file": "base.nc", "part": "p_1a2b3c4d", "stock": [160, 80, 30], "zero": "top_corner", "tools": [{"number": 1, "diameter": 10, "flutes": 3}]}])
 def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
@@ -183,36 +214,40 @@ def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     if path.stat().st_size > MAX_BYTES:
         raise A3DError("program_large", "Ese programa pasa de 80 MB.", status=413)
     raw = path.read_bytes()
-    place = _place(ctx, p)
     machine = {**MACHINE, **(p.machine.model_dump(exclude_none=True) if p.machine else {})}
     machine["travel"] = [float(v) for v in machine["travel"]]
     text = raw.decode("utf-8", "replace")
     ctx.job.progress(0.02, "Leyendo el programa")
-    home = float(place["stock"][2]) + 50
+    # Una pieza en cuña no tiene una sola forma de ponerse recta. Si no se dice cuál usó el CAM, vale la que casa con su programa.
+    places, small = [], None
+    for axes in [p.axes] if p.axes else ["block", "part"]:
+        try:
+            places.append(_place(ctx, p, axes))
+        except A3DError as exc:
+            if exc.code != "stock_small":
+                raise
+            small = small or exc
+        if places and not places[0]["tilted"]:
+            break
+    if not places:
+        raise small or A3DError("stock_small", "La pieza no cabe en ese bloque.", status=422)
+    home = float(places[0]["stock"][2]) + 50
     try:
         program = parse(text, home, lambda f: ctx.job.progress(0.02 + 0.08 * f, "Leyendo el programa"))
     except ValueError as exc:
         raise A3DError("program_unreadable", f"No se puede simular ese archivo: {exc}.", status=422, hint="Tiene que ser G-code de fresadora de tres ejes.") from exc
-    stock = place["stock"]
-    zero = p.zero or _guess(program, stock)
-    origin = np.array([stock[0] / 2 if zero.endswith("center") else 0, stock[1] / 2 if zero.endswith("center") else 0, stock[2] if zero.startswith("top") else 0]) + np.array(p.zero_offset, float)
-    tools = _tools(program, p.tools)
-    grip = p.grip if p.grip is not None else max(0.0, round(float(place["at"][2]) * 0.9, 2))
-    settings = {"stock": stock.tolist(), "zero": origin.tolist(), "tools": [vars(t) for t in tools.values()], "grip": grip, "machine": machine, "place": [place["quat"], place["shift"]], "material": place["material"],
-                "geometry": ctx.doc.geometries[ctx.part(p.part).geometry].model_dump(mode="json"), "part": p.part, "assumed": [p.zero is None, p.grip is None, p.stock is None]}
-    key = hashlib.sha256(raw + json.dumps([VERSION, path.name, settings], sort_keys=True).encode()).hexdigest()[:12]
     folder = _folder(ctx.app.home)
+    keys = []
+    for i, place in enumerate(places):
+        low, span = 0.1 + 0.88 * i / len(places), 0.88 / len(places)
+        keys.append(_follow(ctx, p, program, raw, path, machine, place, lambda f, text="", low=low, span=span: ctx.job.progress(low + span * f, text or "Quitando material")))
+
+    def off(key: str) -> float:
+        m = json.loads((folder / f"{key}.json").read_text("utf-8"))["match"]
+        return m["gouge_mm3"] + m["left_mm3"]
+
+    key = min(keys, key=off)
     report = folder / f"{key}.json"
-    if not (report.is_file() and (folder / f"{key}.a3dc").is_file()):
-        result = run(program, Setup(stock, origin, place["tri"], tools, grip, machine, place["material"] if place["material"] in STOCKS else None), ctx.job.progress)
-        ctx.job.progress(0.97, "Guardando")
-        (folder / f"{key}.a3dc").write_bytes(result.encode())
-        (folder / f"{key}.nc").write_bytes(raw)
-        assumed = [*place["assumed"], *(["zero"] if p.zero is None else []), *(["grip"] if p.grip is None else []), *(["machine"] if p.machine is None else [])]
-        out = {"id": key, "file": path.name, "part": p.part, "name": place["name"], "material": place["material"], "side": place["side"], "stock": [round(float(v), 3) for v in stock],
-               "part_at": [round(float(v), 3) for v in place["at"]], "zero": zero, "zero_at": [round(float(v), 3) for v in origin], "grip": grip, "assumed": assumed, **result.report,
-               "pose": {"quat": place["quat"], "shift": place["shift"]}, "shapes": [vars(t) for t in tools.values()], "machine": machine, "note": NOTE}
-        report.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
     out = json.loads(report.read_text("utf-8")) | {"path": str(path)}
     (folder / f"{re.sub(r'[^A-Za-z0-9_]', '_', ctx.doc.id)}.last").write_text(key, "utf-8")
     ctx.emit("cnc.simulated", {"simulation": out})

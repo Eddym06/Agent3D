@@ -15,6 +15,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
+from ...core.materials import family
 from ...core.models import Part
 from . import explore, motion, orca, programs, slicing
 from .check import WARP, Solid, best_orientations, check, quat_down, rotation
@@ -180,10 +181,10 @@ def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
     for i, pid in enumerate(chosen):
         part = ctx.part(pid)
         ctx.job.progress(i / len(chosen), part.name)
-        material = p.material or (part.material if part.material in WARP else "pla")
+        material = p.material or (family(part.material) if family(part.material) in WARP else "pla")
         result = check(_solid(ctx, pid), _quat(ctx, pid), material=material, nozzle=p.nozzle, layer=p.layer_height,
                        limit=p.overhang_angle, bed=p.bed)
-        out[pid] = {"name": part.name, "material": material, "material_assumed": p.material is None and part.material not in WARP, **result}
+        out[pid] = {"name": part.name, "material": material, "material_assumed": p.material is None and family(part.material) not in WARP, **result}
     levels = [w["level"] for r in out.values() for w in r["warnings"]]
     return {"parts": out, "high": levels.count("high"), "medium": levels.count("medium"), "note": _NOTE}
 

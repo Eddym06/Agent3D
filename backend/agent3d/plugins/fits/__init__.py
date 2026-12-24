@@ -13,7 +13,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import PRINTED
+from ...core.materials import PRINTED, family
 from ...core.models import Document, Group, Model, Part, Pose
 from ...core.project import new_id
 from ..assembly.bounds import world_bounds
@@ -312,7 +312,7 @@ def check(ctx: Context, p: CheckParams) -> dict[str, Any]:
 
 def _other(part: Part) -> bool:
     """No sale de una impresora 3D: lo dice su origen o, si nadie lo ha decidido, su material."""
-    return part.supply in ("buy", "cut", "make") or (part.supply is None and part.material is not None and part.material not in PRINTED)
+    return part.supply in ("buy", "cut", "make") or (part.supply is None and part.material is not None and family(part.material) not in PRINTED)
 
 
 def _row(doc: Document, g: Gap, advice: dict[str, Any]) -> dict[str, Any]:

@@ -15,6 +15,7 @@ import trimesh
 from scipy.spatial import ConvexHull, QhullError
 
 from ...core.geometry import GeometryStore
+from ...core.materials import family
 from ...core.models import Document, Part
 from ..motion.kinematics import DOFS, Mechanism, pose_matrix
 from ..motion.mjc import part_mass
@@ -48,7 +49,7 @@ def n(v: float, digits: int = 1) -> str:
 
 
 def printed(part: Part) -> bool:
-    return part.supply == "print" or (part.supply is None and part.material in PRINTED)
+    return part.supply == "print" or (part.supply is None and family(part.material) in PRINTED)
 
 
 def circle(points: np.ndarray) -> float:
@@ -215,21 +216,21 @@ def edges(doc: Document, store: GeometryStore, c: dict[str, Any]) -> list[dict[s
 def surroundings(doc: Document, c: dict[str, Any]) -> list[dict[str, Any]]:
     out = []
     if c["max_temp"] is not None:
-        hot = [p.id for p in doc.parts.values() if p.material in SOFTENS and c["max_temp"] >= SOFTENS[p.material] - 10]
+        hot = [p.id for p in doc.parts.values() if family(p.material) in SOFTENS and c["max_temp"] >= SOFTENS[family(p.material)] - 10]
         if hot:
-            worst = min(SOFTENS[doc.parts[i].material or ""] for i in hot)
+            worst = min(SOFTENS[family(doc.parts[i].material) or ""] for i in hot)
             out.append(risk("heat", "high" if c["max_temp"] >= worst else "medium", "Puede ablandarse con el calor",
                             f"{names(doc, hot)} empieza{'n' if len(hot) > 1 else ''} a ceder hacia los {worst} °C y dijiste que llegará a {n(c['max_temp'], 0)} °C.", parts=hot,
                             basis="Material y temperatura declarada; el valor cambia según la marca", unknown="La temperatura real de la pieza al sol, dentro de un coche o junto a un motor.",
                             test="Dejar la pieza cargada a esa temperatura unas horas y medir si se ha deformado.", action="Cambia a un material que aguante más calor."))
     if c["food"]:
-        ids = [p.id for p in doc.parts.values() if printed(p) or p.material is None or p.material in ("brass", "steel", "steel_hard", "rubber")]
+        ids = [p.id for p in doc.parts.values() if printed(p) or p.material is None or family(p.material) in ("brass", "steel", "steel_hard", "rubber")]
         if ids:
             out.append(risk("food", "medium", "Contacto con alimentos sin comprobar", f"No consta que {names(doc, ids)} sirva{'n' if len(ids) > 1 else ''} para alimentos. Las piezas impresas guardan bacterias entre capas.",
                             parts=ids, basis="Material y uso declarado", unknown="El grado alimentario del material, del colorante y de la boquilla.",
                             test="Pedir al fabricante el certificado del material exacto; un ensayo de migración si se va a vender.", action="Usa material certificado y sin capas al descubierto, o una funda o recipiente aparte."))
     if c["outdoors"]:
-        ids = [p.id for p in doc.parts.values() if p.material in ("pla", "abs", "steel", "steel_hard", "nylon")]
+        ids = [p.id for p in doc.parts.values() if family(p.material) in ("pla", "abs", "steel", "steel_hard", "nylon")]
         if ids:
             out.append(risk("outdoors", "low", "Se estropea a la intemperie", f"{names(doc, ids)} pierde{'n' if len(ids) > 1 else ''} resistencia o se oxida{'n' if len(ids) > 1 else ''} con sol, agua o humedad.",
                             parts=ids, basis="Material y uso declarado", unknown="Cuánto tiempo estará fuera y con qué protección.", test="Dejar una copia fuera varias semanas y compararla cargada con una nueva.",

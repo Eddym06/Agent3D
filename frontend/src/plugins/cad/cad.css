@@ -1,0 +1,10 @@
+.cad-list { display: grid; gap: 1px; max-height: 240px; overflow: auto; margin: 8px 0 12px; padding: 2px; }
+.cad-list button { display: grid; gap: 1px; padding: 6px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cad-list button:hover { background: var(--surface-3); }
+.cad-list button[aria-pressed="true"] { background: var(--accent-soft); }
+.cad-list small { overflow: hidden; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.cad-up { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cad-facts { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0 0 12px; }
+.cad-facts dt { color: var(--text-muted); }
+.cad-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cad-notes { max-height: 200px; margin: 6px 0 0; padding-left: 18px; overflow: auto; color: var(--text-muted); }
