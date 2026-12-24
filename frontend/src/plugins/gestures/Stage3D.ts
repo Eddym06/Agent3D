@@ -165,7 +165,8 @@ export class Stage3D {
     this.mark.visible = true;
     this.mark.matrixAutoUpdate = false;
     this.mark.matrix.copy(r.motion.work); this.mark.matrixWorldNeedsUpdate = true;
-    if (this.jump) { const main = at.hands[0]!, p = pinchPoint(main.posture).applyMatrix4(main.world); this.aim.copy(new Vector3().setFromMatrixPosition(r.motion.work)).lerp(p, 0.5); }
+    // Se encuadra la mano mientras actúa, no como empieza: al principio puede estar lejos del punto de trabajo.
+    if (this.jump) { const main = replay(r.motion, r.motion.phases.act).hands[0]!, p = pinchPoint(main.posture).applyMatrix4(main.world); this.aim.copy(new Vector3().setFromMatrixPosition(r.motion.work)).lerp(p, 0.5); }
   }
 
   private tick = (now: number) => {
