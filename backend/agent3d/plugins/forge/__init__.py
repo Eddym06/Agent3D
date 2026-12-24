@@ -20,6 +20,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from . import assemblies, engine, syntax
+from .clay import meshbody
 from .evaluate import Wrong, close
 from .helping import overview, topic
 from .units import Q
@@ -105,12 +106,22 @@ def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any
     return out
 
 
+def _store(ctx: Context, body: engine.Body, name: str) -> Geometry:
+    """Guarda la forma: exacta, o como malla si se esculpió. Una malla nunca se disfraza de exacta."""
+    if not body.mesh:
+        return ctx.geometry.add(body.shape, name)
+    data, faces = meshbody.mesh_data(body)
+    return ctx.geometry.add_mesh(data, name, faces=faces)
+
+
 def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
     out: dict[str, Any] = {"size": [round(b - a, 3) for a, b in zip(g.bbox_min, g.bbox_max, strict=True)], "volume_mm3": round(g.volume, 2), "steps": r.steps, "params": r.params}
     if r.checks:
         out |= {"checks": r.checks, "checks_ok": all(c["ok"] for c in r.checks)}
     if r.skipped:
         out["skipped"] = r.skipped
+    if r.body.mesh:
+        out["mesh"] = dict(r.body.shape.info)
     return out | {"warnings": r.notes}
 
 
@@ -173,7 +184,8 @@ class CreateParams(Params):
 def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     """Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge.learn. Queda suelta en el
     origen: colócala con parts.move y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema
-    assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas."""
+    assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Para formas orgánicas (mangos, figuras),
+    tema sculpt: salen como malla."""
     used: dict[str, str] = {}
     r = _make(ctx, p.source, None, used=used)
     if isinstance(r, engine.AssemblyResult):
@@ -186,7 +198,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
         ctx.session.selection.parts, ctx.session.selection.faces = list(mine), []
         ctx.label = f"Diseñar «{r.name}»"[:80]
         return {"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **assemblies.told(r, shapes, assemblies.members(mine, sid)), "joint_ids": made["joints"]}
-    g = ctx.geometry.add(r.body.shape, r.name)
+    g = _store(ctx, r.body, r.name)
     out = {"name": r.name, "preview": p.preview, **_told(r, g)}
     if p.preview:
         return out
@@ -324,7 +336,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         out = plan | assemblies.told(r, shapes, assemblies.members(fresh, sid)) | {"joint_ids": kept["joints"]}
         out["warnings"] += done.pop("warnings")
         return out | done
-    was, g = ctx.geometry.meta(part.geometry), ctx.geometry.add(r.body.shape, r.name)
+    was, g = ctx.geometry.meta(part.geometry), _store(ctx, r.body, r.name)
     out = {"part": p.part, "name": r.name, "preview": p.preview, "volume_before_mm3": round(was.volume, 2), "steps_reused": r.reused, **_told(r, g)}
     if p.preview:
         return out
@@ -356,7 +368,11 @@ def glimpse(ctx: Context, p: GlimpseParams) -> dict[str, Any]:
         raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Pide a la IA que lo ponga al día.")
     r = _make(ctx, with_params(mine["source"], p.params), mine.get("original"), quick=True, bought=_bought(ctx, mine))
     body = r.body if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"]).body
-    mesh, size = ctx.geometry.glimpse(body.shape)
+    if body.mesh:
+        mesh = meshbody.mesh_data(body)[0]
+        size = [round(float(v), 2) for v in (mesh.positions.max(axis=0) - mesh.positions.min(axis=0))]
+    else:
+        mesh, size = ctx.geometry.glimpse(body.shape)
     return {"mesh": base64.b64encode(mesh.encode()).decode(), "size": size, "volume_mm3": round(body.volume, 2), "params": r.params, "checks": assemblies.rules(r), "skipped": r.skipped, "warnings": r.notes}
 
 

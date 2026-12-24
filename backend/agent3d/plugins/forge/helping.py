@@ -10,8 +10,10 @@ from .registry import (
     DRAWS,
     FUNCS,
     KINDS,
+    MASSES,
     OPS,
     PLACE,
+    SCULPTS,
     SHAPES,
     SURFACE_SHAPES,
     SURFS,
@@ -53,7 +55,7 @@ CARAS. Se nombran paso.cara, y siguen siendo esa cara aunque cambien las medidas
 ARISTAS. a.top & b.front = donde se tocan; varias parejas: a & b + c & d; a.top = todas las suyas; all. Con convex o concave se filtran.
 ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Con «round … all convex», taladra después, o redondeará también las bocas de los agujeros.
 COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end.
-CHAPA. sheet hace la base, bend dobla una pestaña en un canto (largo ≥ radio + 2*grosor), relief alivia una esquina antes de doblar y unfold da el desplegado, un borrador."""
+CHAPA. sheet, luego relief en la esquina, bend en cada canto (largo ≥ radio + 2*grosor) y unfold al final."""
 
 ASSEMBLY = """CONJUNTOS: varias piezas con medidas comunes. Cada `piece` sale como una pieza del proyecto, colocada y con sus juntas.
 
@@ -163,6 +165,33 @@ Se niegan: guías que se cruzan o no siguen el mismo orden, superficies que se a
 Ejemplo: base = rect [40, 30] mm r 4 mm · boca = circle d 20 mm · piel = skin [base, boca] h 20 mm · plato = add thicken piel by 2 mm at [0, 0, 0]"""
 
 
+SCULPT = """ESCULPIR: formas orgánicas (mangos, figuras) con masas que se funden y retoques. El resultado es una pieza de MALLA, no exacta.
+
+forgedown 1
+part "Pájaro" {
+  cuerpo = blob ellipsoid [30, 42, 30] mm at [0, 0, 15] mm detail 0.6 mm    // primero, una masa
+  cabeza = blob sphere 22 mm at [0, -16, 34] mm soft 5 mm                  // se funde con un empalme de 5 mm
+  cola   = blob limb [[0, 16, 14], [0, 30, 24], [0, 36, 34]] mm d [14, 9, 4] mm soft 4 mm
+  pico   = pull at [0, -27, 34] mm r 8 mm by [0, -4, -1] mm                // retoque local
+  ojos   = carve sphere 4 mm at [8, -23.5, 38] mm soft 0.6 mm mirror x     // simétrico respecto de x = 0
+  base   = cut box [80, 80, 20] mm at [0, 0, -18] mm                       // lo exacto, al final: apoyo plano
+}
+
+MASAS: blob suma y carve quita. blob|carve MASA campos… soft r (radio del empalme) mirror x|y|z.
+  sphere d · ellipsoid [x, y, z] · cushion [x, y, z] r (caja toda redondeada) · limb [[x, y, z]…] d [d1, d2…] [straight] (el grosor varía a lo largo)
+  y cualquier forma de add: box, cylinder, cone, revolve, profile, gear, un dibujo plano… Van con at, dir, turn y lift; no con on.
+  El centro de sphere, ellipsoid y cushion está en `at`; box, cylinder, cone tienen ahí su base, como en add.
+RETOQUES: llevan r (radio de la zona, con caída suave), y at (un punto, o varios) o path (un recorrido), y mirror.
+  swell by h (infla) · dent depth h (hunde) · pull by [x, y, z] (arrastra) · pinch by h (junta hacia la línea) · smooth [by s] · flatten [dir d]
+  Tope de fuerza: swell y dent 0,5·r, pull 0,55·r, pinch 0,35·r. El punto va sobre la superficie; si queda fuera, el error dice a cuánto y dónde está.
+TEXTURAS (hunden, en la zona): ribs pitch p depth h [dir d] (anillos) · flutes count n depth h [dir d] (canales alrededor de un eje que pasa por la zona) · grain pitch p depth h (rugosidad). h como mucho p/2.
+DETALLE: `detail` (solo en el primer blob) es el lado de la celda. Sin él sale del tamaño. Lo más fino que se ve: masas de 2 celdas, texturas con paso de 4.
+LO EXACTO va después de esculpir: add, cut, keep y hole (repeat, spin, mirror de esos pasos). Un hole de 8 mm mide 8 mm (±0,003) y un corte plano es plano. Se colocan con at y dir, o con on sobre la cara plana que dejó un corte: hole 8 mm on base.end.
+CARAS: cada masa da paso.skin (la piel que le toca); un corte exacto da sus caras de siempre (base.end, agujero.side).
+NO SE PUEDE: round, chamfer, hollow, push, sheet, assembly, STEP ni resistencia: es una malla. Redondea con soft o con smooth. Para vaciar, carve.
+PARA ACERTAR: construye de grande a pequeño; que cada masa se meta bien en la anterior; soft menor que la masa; mira la imagen desde varios ángulos y corrige."""
+
+
 def _field(f: Field) -> str:
     name = f.name if not f.bare else f"({f.name})"
     return name + ("" if f.required or f.kind == "flag" else "?")
@@ -174,9 +203,9 @@ def _line(e: Entry) -> str:
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
-                      "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
-                      "SUPERFICIES: tema surfaces", "COMPRADAS: tema bought",
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej.: {last(x)}" for x in SHAPES.values()),
+                      "", "OPERACIONES", *(f"{_line(x)}  Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
+                      "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ESCULPIR (mangos, figuras): tema sculpt",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -200,6 +229,11 @@ def topic(name: str) -> str:
         return SURFACES
     if name in ("bought", "purchased", "compradas", "comprada", "montajes", "mounts"):
         return BOUGHT
+    if name in ("sculpt", "esculpir", "esculpido", "organico", "orgánico"):
+        return SCULPT
+    if name in MASSES or name in SCULPTS:
+        e = MASSES.get(name) or SCULPTS[name]
+        return describe(e) + "\n\nCómo se combina con lo demás: tema sculpt."
     if name in ORDERS:
         return RULES.split("SITIO.")[0].split("\n\n", 1)[1].rstrip()
     if name in {f.name for f in PLACE}:
@@ -214,7 +248,7 @@ def topic(name: str) -> str:
 def reference() -> str:
     """`docs/forgedown/referencia.md`, entera."""
     out = ["# Referencia de ForgeDown 1", "", "La escribe `python -m agent3d.cli skill` a partir del registro (`backend/agent3d/plugins/forge/`). No la edites a mano.", ""]
-    for title, table in (("Operaciones", OPS), ("Piezas compradas y montajes", ASSEMBLY_OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Superficies", {**SURFS, **SURFACE_SHAPES}), ("Funciones", FUNCS)):
+    for title, table in (("Operaciones", OPS), ("Piezas compradas y montajes", ASSEMBLY_OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Superficies", {**SURFS, **SURFACE_SHAPES}), ("Esculpir", SCULPTS), ("Masas propias de blob y carve", MASSES), ("Funciones", FUNCS)):
         out += [f"## {title}", ""]
         for e in table.values():
             out += [f"### `{e.name}`", f"{e.doc}.", ""]

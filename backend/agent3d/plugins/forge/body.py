@@ -34,6 +34,8 @@ SMOOTH = {"PLANE", "CYLINDER", "CONE", "SPHERE", "TORUS"}
 
 def volume(shape: Any) -> float:
     """El volumen de una forma. Con caras de spline recortadas el cálculo rápido se va hasta un 3 %: ahí se usa el preciso, más lento."""
+    if hasattr(shape, "manifold"):  # Una pieza de malla: `clay.meshbody.MeshShape`
+        return shape.volume
     if all(f.geom_type.name in SMOOTH for f in shape.faces()):
         return solid.volume(shape)
     total = 0.0
@@ -49,6 +51,11 @@ class Body:
     shape: Any  # Shape, o None si aún no hay nada
     roots: tuple[Root, ...] = ()
     sheet: Any = None  # La chapa de la que sale la pieza, si es de chapa: ops/sheet.py la define
+    clay: Any = None  # El barro que se está esculpiendo, aún sin triangular (con `shape` None): clay/field.py
+
+    @property
+    def mesh(self) -> bool:
+        return hasattr(self.shape, "manifold")
 
     @property
     def volume(self) -> float:
@@ -172,6 +179,10 @@ def tidy(body: Body) -> Body:
 
 def combine(op: str, a: Body, b: Body) -> Body | None:
     """Suma, resta o parte común. Se calcula por dos caminos: si los volúmenes no cuadran, se repite con más tolerancia o no sale nada."""
+    if a.mesh or b.mesh:
+        from .clay import meshbody
+
+        return meshbody.combine(op, a, b)
     had, extra, close = a.volume, b.volume, 1e-4
     for fuzzy in (0.0, 1e-4, 1e-3):
         try:

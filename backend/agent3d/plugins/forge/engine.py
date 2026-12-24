@@ -24,11 +24,12 @@ from . import syntax as s
 from .body import Body, Root, combine, moved, renamed
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
-from .registry import ASSEMBLY_OPS, DRAWS, OPS, PLACE, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
+from .registry import ASSEMBLY_OPS, DRAWS, OPS, PLACE, SCULPTS, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
 from .units import LENGTH, MASS, NONE, Q, kind, parse
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
 MAX_SUB_LEVELS = 3
+ON_MESH = ("add", "cut", "keep", "hole", "repeat", "spin", "mirror")  # Lo que vale en una pieza de malla, además de esculpir
 SIDES = {"top": (0, 0, 1), "bottom": (0, 0, -1), "right": (1, 0, 0), "left": (-1, 0, 0), "back": (0, 1, 0), "front": (0, -1, 0)}
 
 
@@ -486,13 +487,27 @@ class Engine:
         self.block(self.program.part, scope, "", params or {}, 0)
         if self.problems:
             raise s.fail(self.problems, "forge_failed")
+        if self.body.clay is not None:
+            try:
+                self._solidify()
+            except Wrong as w:
+                raise s.fail([s.Problem(self.program.part.line, w.message, w.hint)], "forge_failed") from None
         if self.body.shape is None:
             raise s.fail([s.Problem(self.program.part.line, "el diseño no crea ninguna pieza.", "Añade al menos un paso «cuerpo = add …».")], "forge_failed")
         if (n := len(self.body.shape.solids())) > 1:
-            raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno. No se ha cambiado nada.")
+            raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if self.body.mesh else "") + " No se ha cambiado nada.")
+        if self.body.mesh:
+            said = self.body.shape.info
+            off = f"{max(said['deviation_mm'], 0.01):.2f}".replace(".", ",")
+            self.notes.append(f"Pieza esculpida: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos ni cálculo de resistencia.")
         self.out.body, self.out.notes = self.body, list(dict.fromkeys(self.notes))
         self.checks(scope)
         return self.out
+
+    def _solidify(self) -> None:
+        from .ops.sculpt import solidify
+
+        solidify(self)
 
     def block(self, block: s.Block, scope: Scope, prefix: str, params: dict[str, Any], deep: int) -> None:
         for x in block.body:
@@ -591,6 +606,12 @@ class Engine:
         if self.locked and entry.name != "mount":
             raise Wrong(f"«{self.out.name}» es una pieza comprada y no se puede cambiar: «{x.word}» cambiaría su forma.",
                         "Sobre una pieza comprada solo valen puntos de montaje: nombre = mount …")
+        if entry.group not in ("draw", "surface", "sculpt", "mass") and x.word not in SCULPTS:
+            if self.body.clay is not None:
+                self._solidify()
+            if self.body.mesh and x.word not in ON_MESH:
+                raise Wrong(f"«{x.word}» necesita superficies exactas y esta pieza es de malla, porque se ha esculpido.",
+                            f"En una pieza esculpida valen {', '.join(ON_MESH)}. Un redondeo se hace con `soft` al fundir, o con smooth antes de lo exacto.")
         a = b.bind(x.word, terms, fields, scope, entry.example)
         extra: Any = ""
         if entry.name == "import" and getattr(a, "what", None) == "bought" and a.id:
@@ -629,8 +650,8 @@ class Engine:
             elif entry.group == "surface":
                 said = self._surface(entry, x.name, prefix, full, scope, a)
             else:
-                run: Callable[..., str] = (OPS.get(x.word) or ASSEMBLY_OPS[x.word]).run
-                said = run(self, full, a, entry) if entry.group == "shape" else run(self, full, a)
+                run: Callable[..., str] = (SCULPTS.get(x.word) or OPS.get(x.word) or ASSEMBLY_OPS[x.word]).run
+                said = run(self, full, a, entry) if entry.group in ("shape", "mass") else run(self, full, a)
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
             self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
                                            scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full)))
@@ -639,6 +660,8 @@ class Engine:
         if entry.group not in ("draw", "surface"):
             scope.steps[x.name] = full
         record: dict[str, Any] = {"name": full, "op": x.word, "line": x.line, "text": said, "volume_change_mm3": round(self.body.volume - before, 2)}
+        if self.body.clay is not None and entry.group != "draw":
+            del record["volume_change_mm3"]  # Aún no hay malla que medir
         if self.data is not None:
             record["flat"] = self.data
         self.out.steps.append(record)
@@ -663,6 +686,8 @@ class Engine:
 
     def _entry(self, x: s.Stmt, scope: Scope) -> tuple[Entry, list[Any], tuple[Field, ...]]:
         """La operación y sus campos. add, cut y keep toman además los de la forma que sigue."""
+        if (tool := SCULPTS.get(x.word)) is not None:
+            return self._sculpt(tool, x, scope)
         if (draw := DRAWS.get(x.word)) is not None:
             return draw, x.terms, draw.fields
         if (surf := SURFS.get(x.word)) is not None:
@@ -693,6 +718,25 @@ class Engine:
             shapes = [*SHAPES, *SURFACE_SHAPES]
             raise Wrong(f"tras «{x.word}» va una forma, no «{said}».{close(said, shapes)}", f"Hay: {', '.join(shapes)}.{drawings}")
         return shape, x.terms[1:], shape.fields + op.fields
+
+    def _sculpt(self, tool: Entry, x: s.Stmt, scope: Scope) -> tuple[Entry, list[Any], tuple[Field, ...]]:
+        """Un paso de esculpido. blob y carve toman además los campos de la masa que sigue."""
+        if x.word not in ("blob", "carve"):
+            return tool, x.terms, tool.fields
+        from .ops.sculpt import entry_for
+
+        first = x.terms[0] if x.terms else None
+        shape = entry_for(first.id) if isinstance(first, s.Name) else None
+        terms = x.terms[1:]
+        if shape is None and isinstance(first, s.Name) and first.id in scope.drawings:
+            from .ops.draw import entry_for as drawn
+
+            shape, terms = drawn(first.id), x.terms
+        if shape is None:
+            said = s.show(first) if first is not None else "nada"
+            raise Wrong(f"tras «{x.word}» va una masa, no «{said}».", f"Hay: sphere, ellipsoid, cushion, limb y las formas de add ({', '.join(SHAPES)}).")
+        fields = shape.fields + tuple(f for f in tool.fields if shape.get(f.name) is None)
+        return replace(shape, group="mass"), terms, fields
 
     def component(self, x: s.Stmt, scope: Scope, full: str, deep: int) -> None:
         """Un componente es un trozo de diseño con sus medidas. Se coloca como una forma y sus pasos se nombran con punto: tapa.cuerpo.top."""
@@ -1486,6 +1530,8 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
     scope = Scope(values=dict(common.values))
     sub.block(block, scope, "", {}, 0)
+    if sub.body.clay is not None or sub.body.mesh:
+        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» está esculpida y una pieza de malla aún no va en un assembly.", "Créala aparte con su `part` y móntala con las juntas del proyecto.")], "forge_failed")
     if sub.problems:
         raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
     if sub.body.shape is None:

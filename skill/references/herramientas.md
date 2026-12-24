@@ -1937,7 +1937,7 @@ Empieza un diseño a partir de la forma actual de una pieza STEP. Sus medidas or
 ### forge(do="create")
 *Crear piezas con ForgeDown* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas.
+Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Para formas orgánicas (mangos, figuras), tema sculpt: salen como malla.
 
 - `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }, o un assembly con varias piezas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada

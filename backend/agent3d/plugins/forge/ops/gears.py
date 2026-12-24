@@ -400,7 +400,7 @@ def _names(high: float, direction: int, bore: float | None, outer: float | None,
     return names
 
 
-@shape("gear", "Engranaje de evolvente para prototipos: el flanco se aparta de la evolvente menos de 0,002 mm y el diámetro de paso es `module` por `teeth`. "
+@shape("gear", "Engranaje de evolvente para prototipos (flanco a menos de 0,002 mm); diámetro de paso = `module` por `teeth`. "
        "Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado", [
     Field("module", "size", "Módulo: el diámetro de paso es el módulo por los dientes", True),
     Field("teeth", "count", "Cuántos dientes", True),

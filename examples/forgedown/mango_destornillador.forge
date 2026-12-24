@@ -1,0 +1,36 @@
+forgedown 1
+// Mango de destornillador de puntas, para la mano derecha o izquierda. De pie: la base abajo y la boca de la punta arriba
+part "Mango de destornillador" {
+  material petg
+  param largo   = 108 mm in 96..124 "Largo del mango"
+  param grosor  = 31 mm in 27..35 "Grosor en la palma"
+  param espiga  = 6.35 mm in 4..8 "Punta hexagonal, entre caras"
+  param holgura = 0.15 mm in 0.05..0.4 "Holgura en el hueco"
+  param hondo   = 36 mm in 25..45 "Hondura del hueco"
+  let g = grosor / 2
+
+  // El cuerpo: pomo redondo abajo, panza en la palma, cintura y collar arriba
+  cuerpo = blob limb [[0, 0, 5], [0, 0, 0.14 * largo], [0, 1, 0.42 * largo], [0, 0, 0.7 * largo], [0, 0, 0.85 * largo], [0, 0, largo]] mm d [0.9 * grosor, 0.84 * grosor, 0.94 * grosor, 0.74 * grosor, 0.68 * grosor, 0.72 * grosor] detail 0.55 mm
+  panza  = blob ellipsoid [1.02 * grosor, 0.95 * grosor, 0.52 * largo] at [0, 0.5 mm, 0.42 * largo] soft 6 mm
+  pomo   = blob ellipsoid [0.98 * grosor, 0.92 * grosor, 15 mm] at [0, 0, 7.5 mm] soft 5 mm
+  collar = blob ellipsoid [0.86 * grosor, 0.86 * grosor, 9 mm] at [0, 0, largo - 4 mm] soft 2 mm
+
+  // Cuatro apoyos para los dedos, por delante, y uno para el pulgar, por detrás
+  indice  = dent path [[-9, -g + 3 mm, 0.71 * largo], [0, -g + 2 mm, 0.71 * largo], [9, -g + 3 mm, 0.71 * largo]] mm r 9 mm depth 2.4 mm
+  corazon = dent path [[-10, -g + 2 mm, 0.55 * largo], [0, -g + 1 mm, 0.55 * largo], [10, -g + 2 mm, 0.55 * largo]] mm r 9 mm depth 2.2 mm
+  anular  = dent path [[-10, -g + 2 mm, 0.39 * largo], [0, -g + 1 mm, 0.39 * largo], [10, -g + 2 mm, 0.39 * largo]] mm r 9 mm depth 2 mm
+  menique = dent path [[-9, -g + 3 mm, 0.24 * largo], [0, -g + 2 mm, 0.24 * largo], [9, -g + 3 mm, 0.24 * largo]] mm r 9 mm depth 1.6 mm
+  pulgar  = dent at [0, 0.37 * grosor, 0.83 * largo] r 13 mm depth 2.2 mm
+
+  // Agarre: grano en la palma y estrías en el pomo
+  agarre = grain path [[0, g - 3 mm, 0.2 * largo], [0, g - 2 mm, 0.62 * largo]] mm r 15 mm pitch 2.8 mm depth 0.8 mm
+  giro   = flutes path [[0, 0, 6], [0, 0, 9]] mm r 0.85 * grosor count 14 depth 0.8 mm
+
+  // Lo exacto: base plana para apoyarlo, boca plana y el hueco hexagonal de la punta
+  base  = cut box [60, 60, 20] mm at [0, 0, -18.5 mm]
+  boca  = cut box [60, 60, 20] mm at [0, 0, largo + 1 mm]
+  hueco = cut prism sides 6 across espiga + 2 * holgura h hondo on boca.start
+  entrada = cut cone d espiga + 2.4 mm d2 espiga h 1.2 mm on boca.start
+
+  must size.z < 130 mm "cabe en el cajón"
+}

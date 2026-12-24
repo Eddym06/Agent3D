@@ -67,8 +67,8 @@ def export_outline(ctx: Context, p: OutlineParams) -> dict[str, Any]:
                  "bends": data.get("bends", []), "reliefs": data.get("reliefs", [])}
     else:
         if ctx.geometry.meta(part.geometry).source == "mesh":
-            raise A3DError("mesh_has_no_face", f"«{part.name}» viene de una malla: sus caras son zonas detectadas y no tienen un contorno exacto.",
-                           status=422, hint="Importa el STEP para sacar una cara exacta; export.model sí vale para mallas.")
+            raise A3DError("mesh_has_no_face", f"«{part.name}» es una malla y no tiene caras con un contorno exacto.",
+                           status=422, hint="Descárgala en 3MF o STL. Un contorno necesita una pieza exacta: de un STEP, o hecha sin esculpir.")
         face_id, prims, holes, face_meta = _face_outline(ctx, part, p.face, p.curve_tolerance_mm)
         layers = {"corte": [prims, *holes], "plegado": [], "grabado": []}
         counts = _counts([prims, *holes])
