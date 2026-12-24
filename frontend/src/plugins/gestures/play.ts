@@ -12,7 +12,7 @@ import type { Frames, GestureFile, Handle, Phases, Side, Take, Tool } from "./ty
 export interface Target { /** Donde apoya la punta. */ point: Vec3; /** Hacia fuera de la pieza. */ axis: Vec3; /** Lado por el que entra la mano. */ side: Vec3 }
 
 /** Un instante, en los ejes de trabajo: punta en el origen al actuar, Z hacia fuera e Y hacia la mano. mm reales. */
-interface Key { t: number; tip: Vector3; tilt: Quaternion; twist: number; posture: Posture; open: number; conf: number; other: { posture: Posture; pos: Vector3; quat: Quaternion; conf: number } | null }
+interface Key { t: number; tip: Vector3; tilt: Quaternion; twist: number; posture: Posture; /** Con la herramienta ya en la mano: así llega y se va en un paso. */ carried: Posture; open: number; conf: number; other: { posture: Posture; pos: Vector3; quat: Quaternion; conf: number } | null }
 export interface Motion {
   keys: Key[]; phases: Phases; trim: [number, number]; side: Side; tool: Tool; size: number;
   /** De la herramienta a la mano, sin reflejar todavía la izquierda. */
@@ -74,7 +74,7 @@ export function prepare(g: Pick<GestureFile, "hand" | "fit" | "setup" | "directi
     const o = other?.[i], from = o && into.clone().multiply(new Matrix4().compose(new Vector3(...o.pos), new Quaternion(...o.quat), new Vector3(1, 1, 1)));
     const own = unflat(rows[i]!.posture), hold = closed ? smooth(phases.grasp, Math.max(phases.act, phases.grasp + 0.05), t[i]!) * (1 - smooth(phases.release, Math.max(phases.back, phases.release + 0.05), t[i]!)) : 0;
     return {
-      t: t[i]!, tip: new Vector3().setFromMatrixPosition(rel), tilt, twist: angle, posture: closed ? lerpPosture(own, squeeze(closed, own, held, tool), hold) : own, open: aperture(own), conf: rows[i]!.conf,
+      t: t[i]!, tip: new Vector3().setFromMatrixPosition(rel), tilt, twist: angle, posture: closed ? lerpPosture(own, squeeze(closed, own, held, tool), hold) : own, carried: closed ? squeeze(closed, own, held, tool) : own, open: aperture(own), conf: rows[i]!.conf,
       other: o && from ? { posture: unflat(o.posture), pos: new Vector3().setFromMatrixPosition(from), quat: new Quaternion().setFromRotationMatrix(from), conf: o.conf } : null,
     };
   });
@@ -112,7 +112,7 @@ function sample(m: Motion, t: number): Key {
 }
 function indexOf(k: Key[], t: number) { let lo = 0, hi = k.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (k[m]!.t <= t) lo = m; else hi = m - 1; } return lo; }
 const blend = (a: Key, b: Key, u: number): Key => ({
-  t: a.t + (b.t - a.t) * u, tip: a.tip.clone().lerp(b.tip, u), tilt: a.tilt.clone().slerp(b.tilt, u), twist: a.twist + (b.twist - a.twist) * u, posture: lerpPosture(a.posture, b.posture, u),
+  t: a.t + (b.t - a.t) * u, tip: a.tip.clone().lerp(b.tip, u), tilt: a.tilt.clone().slerp(b.tilt, u), twist: a.twist + (b.twist - a.twist) * u, posture: lerpPosture(a.posture, b.posture, u), carried: lerpPosture(a.carried, b.carried, u),
   open: a.open + (b.open - a.open) * u, conf: Math.min(a.conf, b.conf),
   other: a.other && b.other ? { posture: lerpPosture(a.other.posture, b.other.posture, u), pos: a.other.pos.clone().lerp(b.other.pos, u), quat: a.other.quat.clone().slerp(b.other.quat, u), conf: Math.min(a.other.conf, b.other.conf) } : a.other,
 });
@@ -192,7 +192,7 @@ export function perform(m: Motion, target: Target, at: Moment): Shown {
   const opacity = at.still ? smooth(0, 0.08, u) * (1 - smooth(0.94, 1, u)) : smooth(0, 0.09, u) * (1 - smooth(0.95, 1, u));
   const seat = m.side === "left" ? MIRROR.clone().multiply(m.grip).multiply(MIRROR) : m.grip;
   const wrist = (w: Matrix4, side: Side) => { const x = w.clone().scale(new Vector3(m.size, m.size, m.size)); return side === "left" ? x.multiply(MIRROR) : x; };
-  const hands: Shown["hands"] = [{ side: m.side, posture: key.posture, world: wrist(world.clone().multiply(seat.clone().invert()), m.side), opacity }];
+  const hands: Shown["hands"] = [{ side: m.side, posture: key.carried, world: wrist(world.clone().multiply(seat.clone().invert()), m.side), opacity }];
   const o = key.other;
   if (o && o.conf > 0.3 && !at.still) hands.push({ side: m.side === "right" ? "left" : "right", posture: o.posture, world: wrist(base.clone().multiply(new Matrix4().compose(soft(o.pos.clone(), 260), o.quat, new Vector3(1, 1, 1))), m.side === "right" ? "left" : "right"), opacity });
   const spins = m.tool.motion === "spin" || m.tool.motion === "power";
@@ -218,10 +218,12 @@ export function workSignals(m: Motion, frames: Frames, direction: "cw" | "ccw") 
 /** La toma tal como se grabó, para verla en el taller: mano o manos y herramienta en la mesa. */
 export function replay(m: Motion, t: number): { hands: { side: Side; posture: Posture; world: Matrix4; conf: number }[]; tool: Matrix4 | null; open: number } {
   const k = sample(m, t), world = m.work.clone().multiply(new Matrix4().compose(k.tip, k.tilt.clone().multiply(new Quaternion().setFromAxisAngle(Z, k.twist + m.zero)), new Vector3(1, 1, 1)));
+  // Antes de cogerla y después de soltarla, la herramienta espera puesta en su sitio de trabajo.
+  const rest = sample(m, Math.min(Math.max(t, m.phases.act), m.phases.release)), lies = m.work.clone().multiply(new Matrix4().compose(rest.tip, rest.tilt.clone().multiply(new Quaternion().setFromAxisAngle(Z, rest.twist + m.zero)), new Vector3(1, 1, 1)));
   const seat = m.side === "left" ? MIRROR.clone().multiply(m.grip).multiply(MIRROR) : m.grip, size = new Vector3(m.size, m.size, m.size), off: Side = m.side === "right" ? "left" : "right";
   const wrist = (w: Matrix4, side: Side) => { const x = w.scale(size); return side === "left" ? x.multiply(MIRROR) : x; };
   return {
     hands: [{ side: m.side, posture: k.posture, world: wrist(world.clone().multiply(seat.clone().invert()), m.side), conf: k.conf }, ...(k.other ? [{ side: off, posture: k.other.posture, world: wrist(m.work.clone().multiply(new Matrix4().compose(k.other.pos, k.other.quat, new Vector3(1, 1, 1))), off), conf: k.other.conf }] : [])],
-    tool: m.tool.id === "none" ? null : world, open: k.open,
+    tool: m.tool.id === "none" ? null : lies, open: k.open,
   };
 }

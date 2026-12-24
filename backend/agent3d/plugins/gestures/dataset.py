@@ -39,7 +39,7 @@ La profundidad sale de una sola cámara: es una estimación. No la trates como m
 def phase_of(take: Take, t: np.ndarray) -> np.ndarray:
     p, (a, b) = take.phases, take.trim
     out = np.searchsorted([p.grasp, p.act, p.release, p.back], t, side="right").astype(np.int8)
-    out[(t < a - 1e-6) | (t > b + 1e-6)] = -1
+    out[(t < a - 1e-3) | (t > b + 1e-3)] = -1  # Los instantes se guardan redondeados a 0,1 ms.
     return out
 
 

@@ -5,11 +5,12 @@ import { DIGITS, FINGERS, LIMITS, type Posture, REST } from "../hands/anatomy";
 import { decode, decodeFrames, encode, encodeFrames } from "./codec";
 import { OneEuro, smoothBoth } from "./filter";
 import { HOLDS, OPEN, seatWith, wrap } from "./grip";
-import { fitPalm, locate, pointsOf, solveHand, visibility } from "./landmarks";
+import { fitPalm, locate, pointsOf, solveHand, unflat, visibility } from "./landmarks";
 import { perform, prepare, repeatsFor, type Target } from "./play";
 import { accumulate, measure, proposeLabel, proposePhases, signals, strokes, unwrap } from "./signals";
 import { at, screwTake, SETUP, TRUTH } from "./synth";
 import { buildTool } from "./tools";
+import { bake, START } from "./track";
 import type { Tool } from "./types";
 
 const TOOLS = catalog.tools as unknown as Tool[], tool = (id: string) => TOOLS.find((x) => x.id === id)!;
@@ -232,5 +233,29 @@ describe("del gesto al paso de armado", () => {
     expect(new Vector3().setFromMatrixPosition(s.tool!.world).distanceTo(new Vector3(...targets[0]!.point))).toBeLessThan(0.05);
     expect(s.hands[0]!.world.determinant()).toBeLessThan(0);
     expect(Math.abs(m.drive - TRUTH.deg)).toBeLessThan(5);
+  });
+});
+
+describe("la toma entera", () => {
+  it("de puntos proyectados en una cámara salen los mismos ángulos y vaivenes", () => {
+    const axis = new Vector3(0.72, -0.62, 0.3).normalize(), truth = screwTake(30, axis), tan = Math.tan(Math.PI / 6), aspect = 640 / 480;
+    // Dorso hacia la cámara y algo de lado, a medio metro.
+    const work = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.55).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.35));
+    const raw = truth.t.map((t, i) => {
+      const h = truth.hands.right![i]!, q = work.clone().multiply(new Quaternion(...h.quat)), pos = new Vector3(...h.pos).applyQuaternion(work).add(new Vector3(0, -70, -470));
+      const points = pointsOf(unflat(h.posture), at(pos, q));
+      const image = points.flatMap((p) => [0.5 + p.x / -p.z / (2 * tan), 0.5 - (p.y / -p.z) * aspect / (2 * tan), 0]);
+      const world = points.flatMap((p) => [p.x / 1000, -p.y / 1000, -p.z / 1000]);
+      return { t, hands: [{ side: "right" as const, score: 0.95, image, world }] };
+    });
+    const out = bake(raw, { ...START, width: 640, height: 480 }, "right")!, rows = out.hands.right!;
+    const error = rows.flatMap((h, i) => [1, 2].map((j) => Math.abs(unflat(h.posture).index[j]! - unflat(truth.hands.right![i]!.posture).index[j]!)));
+    expect(error.reduce((a, b) => a + b, 0) / error.length).toBeLessThan(6);
+    const s = signals(out, "right", axis, "cw"), found = strokes(s.twist, 0, rows.length - 1);
+    expect(found.length).toBe(TRUTH.strokes);
+    for (const one of found) expect(Math.abs(one.deg - TRUTH.deg)).toBeLessThan(15);
+  });
+  it("sin la mano que trabaja casi no hay toma", () => {
+    expect(bake(Array.from({ length: 30 }, (_, i) => ({ t: i / 30, hands: [] })), { ...START, width: 640, height: 480 }, "right")).toBeNull();
   });
 });
