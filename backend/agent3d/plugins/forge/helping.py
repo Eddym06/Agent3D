@@ -74,7 +74,41 @@ place, una vez por pieza; la de referencia, antes:
 joint nombre = fixed | revolute | slider base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b. Una por pareja de piezas.
 fit nombre = eje in agujero kind press | snap | turn | slide clearance holgura. Es por lado y se comprueba: el agujero mide eje + 2*holgura.
 SE NIEGA si dos piezas se cortan al montarlas. No mira los choques al mover: para eso, motion.
-CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto."""
+CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto.
+COPIAS Y SUBCONJUNTOS: tema subassemblies (place con varios puntos, fila o círculo; assembly con nombre y medidas de entrada)."""
+
+SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
+
+COPIAS DE UNA PIEZA. Se declara una vez y se coloca varias. La geometría se calcula una vez y se comparte.
+  place pata at ring(radio, 6)                         seis copias en círculo: pata[1] … pata[6]
+  place pata at row([x0, y0, z0], [x1, y1, z1], 4)    en fila (también [ [x, y, z], [x, y, z], … ])
+  place pata at ring(radio, 6) turn giros              turn puede ser un ángulo o una lista con uno por copia
+  place pata as pata_izq at [0, 0, 0]                  nombre propio para una copia
+  place pata as pata_der at [20 mm, 0, 0]
+Las copias se numeran desde 1 y añadir una al final no cambia el nombre de las demás. Cada copia tiene sus caras y sus uniones: joint fija = fixed base pata[1], fit encaje = pata[1].c.side in … .
+Se niegan dos copias con el mismo nombre y las copias que se cortan entre sí.
+
+SUBCONJUNTOS. Un assembly con nombre y medidas de entrada se declara fuera del principal y se usa como un bloque:
+  assembly pinza "Pinza" {
+    param largo = 24 mm in 16..30
+    param alto  = 8 mm in 6..12
+    piece cuerpo "Cuerpo" { c = add box [largo, 8 mm, alto] at [0, 0, 0] }
+    piece dedo "Dedo" { c = add box [largo/2, 6 mm, alto] at [0, 0, 0] }
+    place cuerpo at [0, 0, 0]
+    place dedo on cuerpo.c.top at [0, 0]
+    joint giro = fixed cuerpo dedo
+  }
+  assembly "Brazo" {
+    piece brazo "Brazo" { c = add box [100 mm, 12 mm, 6 mm] at [0, 0, 0] }
+    use pinza_izq = pinza largo 20 mm            // las que no se dan toman su valor por defecto
+    use pinza_der = pinza largo 28 mm alto 9 mm
+    place brazo at [0, 0, 0]
+    place pinza_izq on brazo.c.top at [-30, 0]
+    place pinza_der on brazo.c.top at [30, 0]
+    joint izq = fixed brazo pinza_izq.cuerpo
+  }
+Cada uso es una copia entera: se coloca con place como un bloque y conserva sus uniones y encajes, con los nombres prefijados (pinza_izq.giro). Sus caras se nombran pinza_izq.dedo.c.top. Hasta tres niveles de subconjuntos.
+Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos copias con el mismo nombre y las copias que se cortan. make_assembly devuelve todo ya aplanado y dice en shared qué piezas comparten forma."""
 
 ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidades", "units"}  # Se explican juntas
 
@@ -132,6 +166,8 @@ def topic(name: str) -> str:
     table = {**OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
     if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
         return ASSEMBLY
+    if name in ("subassemblies", "subassembly", "subconjunto", "subconjuntos", "copias", "repetir"):
+        return SUBASSEMBLIES
     if name in ("surfaces", "superficies", "surface", "superficie"):
         return SURFACES
     if name in ORDERS:

@@ -10,11 +10,16 @@ component poste(alto: 20 mm) {    // opcional: trozos que se reutilizan
   cuerpo = add cylinder d 8 mm h alto at [0, 0, 0]
 }
 
+assembly pinza "Pinza" {          // opcional: subconjunto con medidas de entrada
+  param largo = 24 mm
+  …
+}
+
 part "Caja" {                     // una pieza, o un assembly de varias
   …
 }
 ```
-Un diseño lleva **una `part` o un `assembly`**, no las dos cosas. Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse. Un texto va entre comillas dobles; dentro valen `\n`, `\"` y `\\` (y un texto puede ocupar varias líneas).
+Un diseño lleva **una `part` o un `assembly` principal**, no las dos cosas. Puede declarar además componentes y subconjuntos con nombre antes, fuera del principal. Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse. Un texto va entre comillas dobles; dentro valen `\n`, `\"` y `\\` (y un texto puede ocupar varias líneas).
 
 ## Órdenes
 | Orden | Qué hace |
@@ -53,7 +58,7 @@ Ejes de la pieza: X a la derecha, Y hacia atrás, Z arriba.
 | `at [x, y, z]` | El centro de la base está ahí y la forma crece hacia `dir` (por defecto, arriba) |
 | `on pie.top at [x, y]` | Apoyada en esa cara. Se cuenta desde el centro **con el que nació** la cara: un corte a un lado no lo mueve |
 | `on xy`, `on xz`, `on yz` | Apoyada en ese plano, que mira a +Z, −Y y +X |
-| `at [[…], […]]`, `row`, `grid`, `ring` | Se repite en cada punto |
+| `at [[…], […]]`, `row`, `grid`, `ring` | Se repite en cada punto (también en una pieza colocada con `place`) |
 
 De frente a la cara, `x` va a la derecha e `y` hacia arriba. En una cara horizontal, `x` es la X de la pieza. `add` sale de la cara; `cut` y `hole` entran.
 
@@ -291,14 +296,30 @@ assembly "Bisagra" {
 
 Las **medidas comunes** (`param`, `let`, `must`, `material`, `color`, `supply`) van arriba, antes de las piezas. Cada `piece nombre "Etiqueta" { … }` tiene sus propios pasos y sus propias caras, que se nombran `pieza.paso.cara`, como `hoja.rulo.side[0]`. Ve las medidas comunes y puede añadir las suyas; no puede repetir un nombre común. Un conjunto lleva al menos dos piezas y cada pieza tiene que ser un solo cuerpo. El material y el color comunes valen en todas las piezas salvo que la pieza ponga los suyos.
 
-**Colocar.** Cada pieza se coloca una vez con `place`, en orden: la pieza que sirve de referencia ya tiene que estar colocada. La orientación local de una pieza es su Z hacia arriba, como la de una forma.
+**Colocar.** Cada pieza se coloca con `place`, en orden: la pieza que sirve de referencia ya tiene que estar colocada. La orientación local de una pieza es su Z hacia arriba, como la de una forma.
 | Se escribe | Significa |
 |---|---|
-| `place p at [x, y, z] [dir d] [turn a] [lift l]` | Su origen va en ese punto del conjunto, con su Z hacia `d` (por defecto Z). |
-| `place p on otra.cara at [x, y] [turn a] [lift l]` | Apoyada en una cara plana de otra pieza. `at [x, y]` cuenta desde el centro de esa cara en los ejes del conjunto; `at [x, y, z]` es un punto del conjunto que se lleva al plano. |
+| `place p at [x, y, z] [dir d] [turn a] [lift l] [as nombre]` | Su origen va en ese punto del conjunto, con su Z hacia `d` (por defecto Z). |
+| `place p on otra.cara at [x, y] [turn a] [lift l] [as nombre]` | Apoyada en una cara plana de otra pieza. `at [x, y]` cuenta desde el centro de esa cara en los ejes del conjunto; `at [x, y, z]` es un punto del conjunto que se lleva al plano. |
 | `place p on axis otra.cara at [x, y, z] [turn a] [lift l] [flip]` | Empieza donde empieza esa cara y su Z se alinea con el eje de una cara cilíndrica, cónica o toroidal de otra pieza. `at [x, y, z]` elige un punto del conjunto sobre ese eje; `lift` la desliza por él y `flip` la pone al revés. |
 
 Si dos piezas se meten una en otra, el conjunto se niega: dice cuáles y cuánto se solapan. Tocar una cara no es cortarse.
+
+**Repetir una pieza.** Una pieza declarada una vez se coloca varias veces: `at` admite una lista de puntos o `row`, `grid` o `ring`. Las copias se numeran desde 1 y se llaman `pata[1]`, `pata[2]`…; con `as nombre` se les da un nombre propio (con varios puntos, `nombre[1]`…). `turn` puede ser un ángulo para todas o una lista con uno por copia. La geometría se calcula una sola vez y todas las copias la comparten. Cada copia tiene su sitio, sus caras y sus uniones: `joint fija = fixed base pata[1]`, `fit encaje = pata[1].cuerpo.side in …`. Añadir una copia al final no cambia el nombre de las demás. Se niegan dos copias con el mismo nombre y las copias que se cortan.
+
+**Subconjuntos.** Un `assembly` con nombre y etiqueta, declarado fuera:
+```
+assembly pinza "Pinza" {
+  param largo = 24 mm in 16..30 "Largo"
+  param alto = 8 mm in 6..12 "Alto"
+  piece cuerpo "Cuerpo" { c = add box [largo, 8 mm, alto] at [0, 0, 0] }
+  piece dedo "Dedo" { c = add box [largo / 2, 6 mm, alto] at [0, 0, 0] }
+  place cuerpo at [0, 0, 0]
+  place dedo on cuerpo.c.top at [0, 0]
+  joint dedo_fijo = fixed cuerpo dedo
+}
+```
+se usa dentro de otro como un bloque con `use nombre = conjunto [medida valor …]`. Cada `use` es una copia del subconjunto; puede dar otras medidas, y las que no da toman su valor por defecto. Se coloca entero con `place nombre …` (en una cara, en un eje o con `at`), conserva sus uniones y encajes con el nombre prefijado (`pinza_izq.dedo_fijo`) y sus piezas se llaman `pinza_izq.cuerpo`, `pinza_izq.dedo`; sus caras, `pinza_izq.dedo.c.top`. Hasta tres niveles de subconjuntos. Se niega un subconjunto que se contenga a sí mismo, directa o indirectamente, y dos copias con el mismo nombre. `make_assembly` devuelve las piezas, uniones y encajes ya aplanados y en `shared` los grupos de piezas que comparten forma.
 
 **Uniones.** `joint nombre = fixed|revolute|slider padre hijo [on cara | axis d at [x, y, z]] [limits a to b]`. `fixed` es fija; `revolute` gira; `slider` desliza. El padre es la pieza base y el hijo la que se mueve. Dos piezas llevan una sola unión. El eje y el origen salen de una cara (`on`): el eje de un cilindro, la normal de un plano, o de `axis` con un punto `at`. La cara tiene que ser del padre o del hijo. Los topes van con `limits`: grados en `revolute` y milímetros en `slider`, con el de abajo primero; sin `limits`, gira o desliza libre. Una unión fija no lleva topes.
 
@@ -314,17 +335,20 @@ Un diseño dice su versión y siempre se lee con las reglas de esa versión. Qu�
 
 ## Gramática
 ```
-diseño     = "forgedown" entero { componente } ( parte | conjunto ) { componente }
+diseño     = "forgedown" entero { componente | subconjunto } ( parte | conjunto ) { componente | subconjunto }
 componente = "component" nombre "(" [ nombre ":" fórmula { "," … } ] ")" bloque
+subconjunto = "assembly" nombre [ texto ] conjunto-cuerpo
 parte      = "part" texto bloque
-conjunto   = "assembly" texto "{" { común } { pieza } { orden-conjunto } "}"
+conjunto   = "assembly" texto conjunto-cuerpo
+conjunto-cuerpo = "{" { común } { pieza | uso } { orden-conjunto } "}"
 pieza      = "piece" nombre [ texto ] bloque
+uso        = "use" nombre "=" nombre { fórmula }
 bloque     = "{" { orden } "}"
 orden      = común | paso
 común      = param | let | must | ajuste
 orden-conjunto = colocar | unir | encajar
 colocar    = "place" nombre { fórmula }
-unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" ) nombre nombre { fórmula }
+unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" ) fórmula fórmula { fórmula }
 encajar    = "fit" nombre "=" fórmula "in" fórmula "kind" nombre "clearance" fórmula
 param      = "param" nombre "=" fórmula [ "in" fórmula ".." fórmula | "of" lista ] [ texto ]
 let        = "let" nombre "=" comparación

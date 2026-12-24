@@ -1,0 +1,29 @@
+forgedown 1
+// Soporte con seis patas iguales: la pata se declara una vez y se coloca seis veces en círculo.
+// Cambiar «radio» mueve las seis a la vez; cambiar «cuerpo», «pata» o «alto» las rehace todas sin cortarse.
+assembly "Soporte de seis patas" {
+  material pla
+  param cuerpo = 70 mm in 64..90 "Diámetro de la base"
+  param grueso = 6 mm in 4..10 "Grueso de la base"
+  param pata   = 8 mm in 5..10 "Diámetro de la pata"
+  param radio  = 24 mm in 16..26 "Radio de las seis patas"
+  param alto   = 24 mm in 16..40 "Alto de las patas"
+
+  piece base "Base" {
+    plato = add cylinder d cuerpo h grueso at [0, 0, 0]
+  }
+  piece pata "Pata" {
+    poste = add cylinder d pata h alto at [0, 0, 0]
+  }
+
+  place base at [0, 0, 0]
+  // ring da seis puntos en círculo; cada copia se llama pata[1]…pata[6].
+  place pata on base.plato.top at ring(radio, 6)
+
+  joint fija1 = fixed base pata[1]
+  joint fija2 = fixed base pata[2]
+  joint fija3 = fixed base pata[3]
+  joint fija4 = fixed base pata[4]
+  joint fija5 = fixed base pata[5]
+  joint fija6 = fixed base pata[6]
+}
