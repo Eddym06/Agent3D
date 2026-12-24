@@ -293,8 +293,8 @@ class EdgeParams(Base):
 
 @command("shape.round_edges", "Redondear o achaflanar", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d", "faces": ["f_9c8b7a6d"], "size": 2}, {"part": "p_1a2b3c4d", "edges": ["e_5e4f3a2b"], "size": 1, "chamfer": True}])
 def round_edges(ctx: Context, p: EdgeParams) -> dict[str, Any]:
-    """Redondea o achaflana aristas de una pieza STEP. En un rincón interior añade material: es lo que necesita una fresa, y reduce la tensión. Si no cabe, el error dice en
-    `largest` el mayor que sale."""
+    """Redondea o achaflana aristas de una pieza STEP. En un rincón interior añade material: es lo que necesita una fresa, y reduce la tensión. Sigue solo por
+    las aristas tangentes a las elegidas. Si no cabe, el error dice en `largest` el mayor que sale y en `limited_by` qué aristas lo impiden."""
     part, g, shape = _open(ctx, p.part)
     table = edges(ctx.geometry, part.geometry)
     if p.all and (p.edges or p.faces):
@@ -315,7 +315,7 @@ def round_edges(ctx: Context, p: EdgeParams) -> dict[str, Any]:
             raise A3DError("no_shared_edge", "Esas caras no comparten ninguna arista.", status=422)
     else:
         raise A3DError("nothing_given", "Di qué aristas o qué caras.", status=422, hint="Da `edges`, `faces` o `all`: true para toda la pieza.")
-    out = solid.soften(shape, [e.shape for e in chosen], p.size, p.chamfer)
+    out = solid.soften(shape, [e.shape for e in chosen], p.size, p.chamfer, [e.id for e in chosen])
     many = f"{len(chosen)} aristas" if len(chosen) > 1 else "una arista"
     return _finish(ctx, p, out, "edges", f"{'Chaflán' if p.chamfer else 'Redondeo'} de {mm(p.size)} mm en {many} de «{part.name}»", {"edges": [e.snap() for e in chosen], "size": p.size, "chamfer": p.chamfer}, edges=len(chosen))
 

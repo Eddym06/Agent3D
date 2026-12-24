@@ -42,6 +42,7 @@ class Load:
     torque: np.ndarray
     start: float
     end: float
+    at: np.ndarray  # En los ejes de la pieza, mm
 
 
 @dataclass
@@ -170,7 +171,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
                 if load.start <= t <= load.end:
                     body = b.part_body[load.part]
                     r = d.xmat[body].reshape(3, 3)
-                    point = d.xpos[body] + r @ (b.part_offset[load.part] * MM)
+                    point = d.xpos[body] + r @ ((b.part_offset[load.part] + rot(b.part_quat[load.part]) @ load.at) * MM)
                     d.xfrc_applied[body, :3] += load.force
                     d.xfrc_applied[body, 3:] += load.torque + np.cross(point - d.xipos[body], load.force)
         qpos, qvel = d.qpos.copy(), d.qvel.copy()

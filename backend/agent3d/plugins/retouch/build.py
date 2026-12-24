@@ -677,7 +677,7 @@ class Run:
             if not chosen:
                 raise bad("no_shared_edge", "Esas caras no comparten ninguna arista.")
         unique = list({id(e): e for e in chosen}.values())
-        body.set(solid.soften(body.shape, [e.shape for e in unique], s.size, s.op == "chamfer"))  # type: ignore[arg-type]
+        body.set(solid.soften(body.shape, [e.shape for e in unique], s.size, s.op == "chamfer", [e.id for e in unique]))  # type: ignore[arg-type]
         return f"{'Chaflán' if s.op == 'chamfer' else 'Redondeo'} de {mm(s.size)} en {len(unique)} {'arista' if len(unique) == 1 else 'aristas'}"
 
     def _move_face(self, s: r.MoveFace) -> str:

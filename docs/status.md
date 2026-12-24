@@ -45,6 +45,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 
 ### SolidWorks y CAM real
 - **Traer de SolidWorks** (`cad.convert`): el ejemplo `weldingrobot` llega con 14 de 14 piezas en su sitio, 19,2094 kg igual que SolidWorks, 5 juntas móviles y 0 choques, en unos 20 s.
+- **Un mecanismo real con una IA:** el pedal de batería de ejemplo (29 piezas, lazo de barras) se convirtió en 39 s y DeepSeek lo revisó, retocó y documentó por 0,11 $. Informe en `docs/reports/prueba-deepseek-pedal.md`.
 - **La fresadora con un CAM real:** FreeCAD 26.3 generó el G-code de una pieza del robot en linuxcnc, grbl y fanuc. En la fresadora simulada: 0 mm de más, 0 mm³ de menos y 38 828 mm³ quitados (38 838 calculados aparte). Detectó cuatro fallos puestos a propósito. No se fresó nada en una máquina real.
 
 ### Gestos
@@ -54,7 +55,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - La electrónica emulada contra una placa, un servo y una pantalla de verdad.
 - Los modelos de máquinas frente a las máquinas reales: solo se han comparado con medidas publicadas y perfiles.
 - La fresadora contra una pieza cortada de verdad, y con CAM que no sea FreeCAD. Avances, giros y potencia de referencia son orientativos.
-- Los retoques sobre un STEP de un CAD real con superficies curvas complicadas, y las mitades con pasadores impresas y montadas.
+- Los retoques en caras curvas complicadas (en el pedal real se retocaron caras planas y bordes), y las mitades con pasadores impresas y montadas.
 - La simulación contra una impresión cronometrada, y en impresoras que no sean Bambu. Las de tipo delta se dibujan como una de cama móvil, y se dice que está supuesto.
 - Abrir el archivo en la ventana de OrcaSlicer, y en Bambu Studio, PrusaSlicer, Cura y los demás, que no están en este PC: se buscan en sus carpetas conocidas.
 - El índice de resistencia de `print.explore` contra piezas rotas de verdad. El 55 % entre capas es un supuesto.

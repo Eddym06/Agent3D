@@ -501,8 +501,39 @@ def hollow(shape: Shape, faces: list[Any], wall: float) -> Shape:
 # --- Bordes y caras ---------------------------------------------------------------------------------
 
 
-def soften(shape: Shape, edges: list[Any], size: float, chamfer: bool) -> Shape:
-    """Redondea o achaflana unas aristas (TopoDS_Edge)."""
+def _smooth(shape: Shape, edges: list[Any]) -> list[bool]:
+    """Qué aristas unen dos caras tangentes: ahí no hay borde, solo el final de un redondeo."""
+    around: dict[Any, list[Any]] = {}
+    for f in shape.faces():
+        for e in f.edges():
+            around.setdefault(e, []).append(f)
+    out = []
+    for raw in edges:
+        e = next((x for x in around if x.wrapped.IsSame(raw)), None)
+        faces = around.get(e, [])
+        try:
+            out.append(len(faces) == 2 and all(float(Vector(faces[0].normal_at(p)).dot(Vector(faces[1].normal_at(p)))) > 0.9995 for p in (e.position_at(t) for t in (0.2, 0.5, 0.8))))  # type: ignore[union-attr]
+        except Exception:
+            out.append(False)
+    return out
+
+
+def soften(shape: Shape, edges: list[Any], size: float, chamfer: bool, names: list[str] | None = None) -> Shape:
+    """Redondea o achaflana unas aristas (TopoDS_Edge). `names` son sus ids, para decir cuáles estorban."""
+    soft = _smooth(shape, edges)
+    if edges and all(soft):
+        raise A3DError("already_smooth", "Ahí no hay borde vivo: esas aristas son el límite de un redondeo que ya existe.", status=422, hint="Para cambiar ese redondeo, quítalo con remove y hazlo de nuevo.")
+    names = [n for n, s in zip(names or [""] * len(edges), soft, strict=True) if not s]
+    edges = [e for e, s in zip(edges, soft, strict=True) if not s]
+
+    def fits_alone(e: Any, v: float) -> bool:
+        nonlocal edges
+        every, edges = edges, [e]
+        try:
+            return attempt(v) is not None
+        finally:
+            edges = every
+
     def attempt(v: float) -> Shape | None:
         try:
             op = (BRepFilletAPI_MakeChamfer if chamfer else BRepFilletAPI_MakeFillet)(shape.wrapped)
@@ -523,6 +554,11 @@ def soften(shape: Shape, edges: list[Any], size: float, chamfer: bool) -> Shape:
         low, high = (mid, high) if attempt(mid) is not None else (low, mid)
     fits = math.floor(low * 20) / 20
     what = "chaflán" if chamfer else "radio"
+    if len(edges) > 1 and any(names):
+        stuck = [n for n, e in list(zip(names, edges, strict=True))[:40] if not fits_alone(e, size)]
+        if stuck:
+            hint = (f"El mayor que sale es de unos {f'{fits:g}'.replace('.', ',')} mm. " if fits > 0 else "") + f"{'Esta no lo admite' if len(stuck) == 1 else 'Estas no lo admiten'} ni sola{'' if len(stuck) == 1 else 's'}: {', '.join(stuck[:8])}."
+            raise A3DError("retouch_failed", f"Ese {what} no cabe en todas esas aristas.", status=422, hint=hint, details={"largest": fits, "limited_by": stuck})
     raise _failed(f"Ese {what} no cabe en esas aristas.", f"El mayor que sale es de unos {f'{fits:g}'.replace('.', ',')} mm." if fits > 0 else "Prueba con menos aristas o en otro orden.", largest=fits)
 
 

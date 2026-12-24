@@ -277,24 +277,25 @@ class Mechanism:
     def in_loop(self, j: Joint) -> bool:
         return any(j.id == c.id or j.id in self._loop(c) for c in self.cuts)
 
-    def _loop(self, cut: Joint) -> set[str]:
-        def path(b: int) -> list[str]:
-            out = []
-            while b in self._incoming:
-                out.append(self._incoming[b].joint.id)
-                b = self._incoming[b].parent
-            return out
+    def _path(self, body: int) -> set[str]:
+        """Juntas desde la raíz hasta ese cuerpo."""
+        out = set()
+        while body in self._incoming:
+            out.add(self._incoming[body].joint.id)
+            body = self._incoming[body].parent
+        return out
 
-        a, b = path(self.body_of[cut.parent]), path(self.body_of[cut.child])
-        return set(a) ^ set(b)
+    def _loop(self, cut: Joint) -> set[str]:
+        return self._path(self.body_of[cut.parent]) ^ self._path(self.body_of[cut.child])
 
     # --- Mover ------------------------------------------------------------------------------
 
-    def forward(self, component: int, q: dict[str, list[float]]) -> dict[int, np.ndarray]:
+    def forward(self, component: int, q: dict[str, list[float]], only: set[str] | None = None) -> dict[int, np.ndarray]:
+        """Dónde queda cada cuerpo. `only` limita la cuenta a esas juntas."""
         root = self.roots[component]
         t = {root: self.current(root)}
         for e in self.tree:
-            if e.parent in t:
+            if e.parent in t and (only is None or e.joint.id in only):
                 d = displacement(e.joint, q[e.joint.id])
                 t[e.child] = t[e.parent] @ (inverse(d) if e.flip else d)
         return t
@@ -313,9 +314,16 @@ class Mechanism:
         span = max(abs(b - a) / (4.0 if k == "r" else 4.0) for a, b, k in zip(start, target, DOFS[joint.type], strict=True))
         steps = max(1, min(90, math.ceil(span)))
         for i in range(1, steps + 1):
+            good = {k: list(v) for k, v in q.items()}
             q[joint.id] = [a + (b - a) * i / steps for a, b in zip(start, target, strict=True)]
             if not self._close(c, q, cuts, frozen=joint.id):
-                reached = start[0] + (target[0] - start[0]) * (i - 1) / steps
+                low, high = (i - 1) / steps, i / steps  # Se acota hasta dónde llega de verdad
+                for _ in range(7):
+                    middle = (low + high) / 2
+                    q = {k: list(v) for k, v in good.items()}
+                    q[joint.id] = [a + (b - a) * middle for a, b in zip(start, target, strict=True)]
+                    low, high, good = (middle, high, q) if self._close(c, q, cuts, frozen=joint.id) else (low, middle, good)
+                reached = start[0] + (target[0] - start[0]) * low
                 raise A3DError(
                     "joint_unreachable", f"El mecanismo no llega a ese valor de «{joint.name}».",
                     hint=f"Llega al menos hasta {reached:.4g} {'°' if DOFS[joint.type][0] == 'r' else 'mm'}. Prueba un valor intermedio.",
@@ -327,14 +335,17 @@ class Mechanism:
 
     def _close(self, c: int, q: dict[str, list[float]], cuts: list[Joint], frozen: str) -> bool:
         """Gauss-Newton amortiguado sobre las juntas libres hasta que los lazos cierran."""
-        free = [(e.joint.id, i) for e in self.tree if self.component[e.child] == c and e.joint.id != frozen
+        # Un tornillo que solo cuelga del mecanismo no ayuda a cerrarlo: fuera de la cuenta.
+        useful = set().union(*(self._loop(k) for k in cuts))
+        needed = set().union(*(self._path(self.body_of[x]) for k in cuts for x in (k.parent, k.child)))
+        free = [(e.joint.id, i) for e in self.tree if e.joint.id in useful and e.joint.id != frozen
                 for i in range(len(DOFS[e.joint.type]))]
         kinds = {e.joint.id: DOFS[e.joint.type] for e in self.tree}
         arm = max((float(np.linalg.norm(np.array(k.origin) - np.array(e.joint.origin))) for k in cuts for e in self.tree
                    if self.component[e.child] == c), default=50.0) or 50.0
 
         def residual() -> np.ndarray:
-            t = self.forward(c, q)
+            t = self.forward(c, q, needed)
             out = [_error(k, self.relative(k, t)) for k in cuts]
             return np.concatenate([np.concatenate([e[:3], e[3:] * arm]) for e in out])
 

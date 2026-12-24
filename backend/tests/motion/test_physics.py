@@ -122,10 +122,11 @@ def test_external_load_and_simply_supported_beam(rt, run, add, sim):
     report("Reacción del apoyo A", ends[a], weight / 2, "N")
     report("Reacción del apoyo B (cierra el lazo)", ends[b], weight / 2, "N")
     assert ends[a] == pytest.approx(weight / 2, rel=0.01) and ends[b] == pytest.approx(weight / 2, rel=0.01)
-    # La carga se aplica en el origen de la pieza, que está sobre el apoyo A.
-    s = sim(duration=1, floor=False, loads=[{"part": "p_beam", "force": [0, 0, -50]}])
-    ends = {j["id"]: j["end_force_N"] for j in s["joints"]}
-    assert ends[a] == pytest.approx(weight / 2 + 50, rel=0.01) and ends[b] == pytest.approx(weight / 2, rel=0.01)
+    # Sin `point` la carga va al centro de masas y se reparte; sobre el apoyo A, la lleva entera ese apoyo.
+    for extra, more_a, more_b in (({}, 25, 25), ({"point": [0, 0, 0]}, 50, 0)):
+        s = sim(duration=1, floor=False, loads=[{"part": "p_beam", "force": [0, 0, -50], **extra}])
+        ends = {j["id"]: j["end_force_N"] for j in s["joints"]}
+        assert ends[a] == pytest.approx(weight / 2 + more_a, rel=0.01) and ends[b] == pytest.approx(weight / 2 + more_b, rel=0.01)
 
 
 def test_viscous_and_dry_friction(rt, run, add, sim):

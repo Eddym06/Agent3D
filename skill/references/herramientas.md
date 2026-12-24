@@ -137,7 +137,7 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 ### parts_check_collisions
 *Buscar choques* · consulta; cálculo largo (trabajo)
 
-Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
+Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -466,7 +466,7 @@ Captura una imagen de la escena para que la veas. No mueve la cámara del usuari
 
 - `view` (`current` / `iso` / `iso_back` / `front` / `back` / `right` / `left` / `top` / `bottom`; por defecto `"current"`): current = lo que ve el usuario. Las demás encuadran `parts`, o todo
 - `parts` (lista de texto): Piezas que encuadrar en una vista con nombre
-- `camera` (objeto): Cámara exacta, en mm; tiene prioridad sobre `view`
+- `camera` (objeto): Cámara exacta, en mm; tiene prioridad sobre `view` y `parts`
   - `position` (3 × número)
   - `target` (3 × número)
   - `up` (3 × número)
@@ -902,6 +902,7 @@ Simula el ensamble con física real desde la posición actual: gravedad, masas, 
 - `loads` (lista de objeto): Fuerzas externas sobre piezas
   - `part`* (texto)
   - `force` (3 × número): N, en el mundo, aplicada en `point`
+  - `point` (3 × número): Dónde empuja la fuerza: punto del mundo con las piezas como están ahora, mm. Sigue a la pieza. Vacío = su centro de masas
   - `torque` (3 × número): N·m, en el mundo
   - `start` (número; mín. 0): s
   - `end` (número): s
@@ -2103,11 +2104,11 @@ Marca un hallazgo como intencionado para que deje de contar. Se recuerda en las 
 ### verify(do="run")
 *Verificar la geometría* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles. Cada elemento de `findings`, del más grave al más leve, trae `kind`: interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`; thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `accuracy` es el error posible en mm y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify(do="accept"). Que no haya hallazgos no significa que el diseño sea correcto: di siempre con qué límites se miró. Para choques al moverse usa motion_simulate.
+Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles. Cada elemento de `findings`, del más grave al más leve, trae `kind`: interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`; thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `same`, otros hallazgos iguales; `accuracy` es el error posible en mm y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify(do="accept"). Que no haya hallazgos no significa que el diseño sea correcto: di siempre con qué límites se miró. Para choques al moverse usa motion_simulate.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
-- `min_clearance` (número; de 0 a 20; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas
+- `min_clearance` (número; de 0 a 10; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas
 - `min_wall` (número; de 0 a 50): mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás
 - `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Meterse menos que esto se toma como contacto, no como interferencia
 - `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
@@ -3066,7 +3067,7 @@ Repite sobre la versión nueva de una pieza los retoques que tenía la anterior.
 ### shape_edit(do="round_edges")
 *Redondear o achaflanar* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Redondea o achaflana aristas de una pieza STEP. En un rincón interior añade material: es lo que necesita una fresa, y reduce la tensión. Si no cabe, el error dice en `largest` el mayor que sale.
+Redondea o achaflana aristas de una pieza STEP. En un rincón interior añade material: es lo que necesita una fresa, y reduce la tensión. Sigue solo por las aristas tangentes a las elegidas. Si no cabe, el error dice en `largest` el mayor que sale y en `limited_by` qué aristas lo impiden.
 
 - `part`* (texto)
 - `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas

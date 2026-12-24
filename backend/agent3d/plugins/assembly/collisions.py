@@ -221,7 +221,7 @@ def check_collisions(ctx: Context, p: CheckParams) -> dict[str, Any]:
     `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo).
     Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación.
     Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar). Las juntas se mueven una a una, en 17 posiciones, y
-    nada queda movido ni guardado. `travel.clear` = null si algo no se pudo recorrer.
+    nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer.
     Devuelve un trabajo: espera a que termine para leer el resultado.
     """
     doc = ctx.doc
@@ -273,9 +273,10 @@ def _travel(ctx: Context, p: CheckParams, chosen: list[str]) -> dict[str, Any]:
 
     doc, tick = ctx.doc, ctx.job.progress
     only = set(chosen) if p.parts or p.groups else None
-    clashes, notes, moved = walk(doc, ctx.geometry, None, only, max(p.tolerance, 0.1), lambda f: tick(f, "Recorriendo las juntas"))
+    ranges: dict[str, tuple[float, float]] = {}
+    clashes, notes, moved = walk(doc, ctx.geometry, None, only, max(p.tolerance, 0.1), lambda f: tick(f, "Recorriendo las juntas"), ranges)
     if p.against:
         clashes = [c for c in clashes if {c.a, c.b} & set(p.against)]
     rows = [{"joint": c.joint, "joint_name": doc.joints[c.joint].name, "at": c.value, "unit": c.unit, "a": c.a, "b": c.b, "a_name": doc.parts[c.a].name,
              "b_name": doc.parts[c.b].name, "depth": c.depth, "point": c.point} for c in clashes]
-    return {"clear": False if rows else None if notes or not moved else True, "clashes": rows[:50], "joints_moved": [j.name for j in moved], "notes": notes}
+    return {"clear": False if rows else None if notes or not moved else True, "clashes": rows[:50], "joints_moved": [j.name for j in moved], "ranges": {doc.joints[j].name: v for j, v in ranges.items() if v != (-180.0, 180.0)}, "notes": notes}

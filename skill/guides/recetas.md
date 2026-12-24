@@ -11,7 +11,7 @@ Una receta es una lista de pasos en datos. Sale entera o no sale: si el paso 3 f
 4. Comprueba lo que motivó el cambio: choques, resistencia, impresión.
 5. En piezas de STEP, entrega la lista y el STEP nuevo, como en [retoques](retoques.md).
 
-Pieza nueva: `shape_edit(do="create", name, ops)`. El primer paso es un `add` con `at`. Queda suelta: únela con `joints(do="add")`.
+Pieza nueva: `shape_edit(do="create", name, ops)`. El primer paso es un `add` con `at`. Queda suelta: únela con `joints(do="create")`.
 
 ## Cómo se dice dónde
 - **Todo va en el mundo, en mm**, también con la pieza girada.

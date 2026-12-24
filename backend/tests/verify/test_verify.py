@@ -162,3 +162,13 @@ def test_faces_almost_touching_count_as_resting(add, verify):
     add("p_c", Box(20, 20, 10), pos=(0, 0, -10.1))
     (f,) = verify(min_clearance=0.5)["findings"]
     assert f["value"] == pytest.approx(0.1, abs=1e-3)
+
+
+def test_the_ai_gets_equal_findings_in_one_row(rt, add, verify):
+    add("p_placa", Box(100, 30, 10) - Pos(-30, 0, 0) * Cylinder(3.05, 20) - Pos(30, 0, 0) * Cylinder(3.05, 20))
+    pin = add("p_1", Cylinder(3, 30), pos=(-30, 0, 0))
+    rt.edit("Otro igual", lambda doc: doc.parts.update(p_2=doc.parts["p_1"].model_copy(update={"id": "p_2", "geometry": pin.id, "pose": Pose(position=(30, 0, 0)), "home": Pose(position=(30, 0, 0))})))
+    person, ai = verify(), verify(actor="agent")
+    assert len(person["findings"]) == 2
+    assert len(ai["findings"]) == 1 and len(ai["findings"][0]["same"]) == 1 and ai["checked"] == 3
+    assert rt.bus.execute("verify.run", {"min_clearance": 20}).error["code"] == "params_invalid"

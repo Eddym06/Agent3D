@@ -96,3 +96,31 @@ def test_reports_parts_that_pass_through_and_targets_not_met(prensa):
     assert any("no alcanzó su objetivo de velocidad" in w for w in slow["warnings"]), slow["joints"]
     near = go(kind="position", value=-5)
     assert near["passed_through"] == [] and not any("no alcanzó" in w for w in near["warnings"]), near["warnings"]
+
+
+def test_a_force_pushes_where_it_is_told(add, run, sim):
+    """Una barra con el origen lejos de ella: en su centro de masas no gira; en la punta, sí."""
+    from build123d import Box, Pos
+
+    add("p_bar", Pos(200, 0, 0) * Box(100, 10, 10))
+    run("joints.create", type="revolute", child="p_bar", origin=[200, 0, 0], axis=[0, 0, 1])
+    push = lambda **k: abs(sim(duration=0.3, gravity=[0, 0, 0], loads=[{"part": "p_bar", "force": [0, 1, 0], **k}])["joints"][0]["end"])  # noqa: E731
+    assert push() < 0.01 and push(point=[250, 0, 0]) > 5
+
+
+def test_the_reach_of_a_loop_is_found_and_swept(biela, run):
+    """Con límites que no alcanza, la carrera del pistón la da la biela: se recorre entera y se dice."""
+    from agent3d.plugins.checks.sweep import walk
+
+    run("joints.update", joint="j_piston", limits={"lower": -90, "upper": 90})
+    doc, ranges = biela.project.document, {}
+    _, notes, _ = walk(doc, biela.project.geometry, ["j_piston"], None, 0.1, lambda _: None, ranges)
+    low, high = ranges["j_piston"]
+    assert any("solo llega" in n for n in notes)
+    assert low == pytest.approx(min(stroke(a) for a in range(360)), abs=0.6) and high == pytest.approx(max(stroke(a) for a in range(360)), abs=0.6)
+
+
+def test_unreachable_says_how_far_it_really_goes(biela, fail):
+    error = fail("joints.set_value", joint="j_piston", value=60)
+    top = max(stroke(a) for a in range(0, 360))
+    assert error["details"]["reached"] == pytest.approx(top, abs=0.6)

@@ -38,7 +38,7 @@ def _boxes(doc: Document, store: GeometryStore, ids: list[str], pose: dict[str, 
 
 
 def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | None, tolerance: float,
-          tick: Callable[[float], None]) -> tuple[list[Clash], list[str]]:
+          tick: Callable[[float], None], ranges: dict[str, tuple[float, float]] | None = None) -> tuple[list[Clash], list[str]]:
     """Mueve `joint` de tope a tope y busca parejas que se meten más de `tolerance` mm de lo que ya se metían al empezar."""
     lim = limits_of(joint)[0]
     if lim is None:
@@ -70,6 +70,19 @@ def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | No
         return (found[1], found[2]) if found else (0.0, None)
 
     now = first[0]
+    if mech.cuts and mech.in_loop(joint):  # En un lazo manda el mecanismo: se recorre hasta donde llega, no hasta donde se pide.
+        ends = []
+        for end in (lower, upper):
+            try:
+                mech.solve(joint, [end, *first[1:]])
+                ends.append(end)
+            except A3DError as exc:
+                ends.append(float((exc.details or {}).get("reached", now)))
+        if lim and (ends[0] > lower or ends[1] < upper):
+            notes.append(f"«{joint.name}» solo llega de {ends[0]:.3g} a {ends[1]:.3g}: no alcanza los límites que tiene puestos.")
+        lower, upper = ends
+    if ranges is not None:
+        ranges[joint.id] = (round(lower, 2), round(upper, 2))
     base: dict[tuple[str, str], float] = {}
     hits: dict[tuple[str, str], Clash] = {}
     places = sorted({*np.linspace(lower, upper, PLACES).tolist(), min(max(now, lower), upper)}, key=lambda v: abs(v - now))
@@ -86,8 +99,9 @@ def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | No
             blocked.add(side)
             continue
         box = _boxes(doc, store, ids, pose)
+        shift = {p: pose[p] @ np.linalg.inv(start[p]) for p in ids}
         for a, b in pairs:
-            if (a, b) in hits or not ((box[a][0] <= box[b][1]).all() and (box[b][0] <= box[a][1]).all()):
+            if (a, b) in hits or np.allclose(shift[a], shift[b], atol=1e-7) or not ((box[a][0] <= box[b][1]).all() and (box[b][0] <= box[a][1]).all()):
                 continue
             if (a, b) not in base:
                 base[a, b] = depth(a, b, start)[0]
@@ -111,7 +125,7 @@ def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | No
 
 
 def walk(doc: Document, store: GeometryStore, joints: list[str] | None, only: set[str] | None, tolerance: float,
-         tick: Callable[[float], None]) -> tuple[list[Clash], list[str], list[Joint]]:
+         tick: Callable[[float], None], ranges: dict[str, tuple[float, float]] | None = None) -> tuple[list[Clash], list[str], list[Joint]]:
     """Recorre esas juntas, o todas las que tienen recorrido, una a una: (choques, lo que no se pudo mirar, juntas recorridas)."""
     mech = Mechanism.build(doc)
     able = [j for j in doc.joints.values() if j.type not in ("fixed", "ball") and not any(k.id == j.id for k in mech.locked)]
@@ -119,7 +133,7 @@ def walk(doc: Document, store: GeometryStore, joints: list[str] | None, only: se
     clashes: list[Clash] = []
     notes: list[str] = []
     for n, j in enumerate(chosen):
-        hits, said = sweep(doc, store, j, only, tolerance, lambda f, n=n: tick((n + f) / len(chosen)))
+        hits, said = sweep(doc, store, j, only, tolerance, lambda f, n=n: tick((n + f) / len(chosen)), ranges)
         clashes += hits
         notes += said
     skipped = [j.name for j in able if joints is None and j not in chosen]

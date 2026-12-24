@@ -100,7 +100,7 @@ class LookParams(Params):
     view: Literal["current", "iso", "iso_back", "front", "back", "right", "left", "top", "bottom"] = Field(
         "current", description="current = lo que ve el usuario. Las demás encuadran `parts`, o todo")
     parts: list[str] = Field([], description="Piezas que encuadrar en una vista con nombre")
-    camera: Camera | None = Field(None, description="Cámara exacta, en mm; tiene prioridad sobre `view`")
+    camera: Camera | None = Field(None, description="Cámara exacta, en mm; tiene prioridad sobre `view` y `parts`")
     highlight: list[str] = Field([], description="Piezas que resaltar en azul; solo en capturas sin navegador")
     width: int = Field(1024, ge=128, le=2048)
     height: int = Field(768, ge=128, le=2048)

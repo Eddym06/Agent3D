@@ -28,7 +28,7 @@ NOTE = ("Comprobación geométrica con las piezas quietas donde están ahora. No
 
 
 class RunParams(PartsParams):
-    min_clearance: float = Field(0.2, ge=0, le=20, description="mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas")
+    min_clearance: float = Field(0.2, ge=0, le=10, description="mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas")
     min_wall: float | None = Field(None, gt=0, le=50, description="mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás")
     tolerance: float = Field(0.05, ge=0, le=10, description="mm. Meterse menos que esto se toma como contacto, no como interferencia")
     include_hidden: bool = Field(False, description="Incluir las piezas ocultas")
@@ -58,7 +58,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
     """Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles.
     Cada elemento de `findings`, del más grave al más leve, trae `kind`:
     interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`;
-    thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `accuracy` es el error posible en mm
+    thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `same`, otros hallazgos iguales; `accuracy` es el error posible en mm
     y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify.accept.
     Que no haya hallazgos no significa que el diseño sea correcto: di siempre con qué límites se miró. Para choques al moverse usa motion.simulate."""
     doc, job = ctx.doc, ctx.job
@@ -147,7 +147,8 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
         project.touch()
     ctx.app.publish_project(ctx.actor)
     ctx.emit("verify.finished", {"findings": len(findings)})
-    return _present(ctx.app.project.document, report)
+    out = _present(ctx.app.project.document, report)
+    return _brief(out) if ctx.actor == "agent" else out
 
 
 def _present(doc: Document, report: dict[str, Any]) -> dict[str, Any]:
@@ -155,6 +156,20 @@ def _present(doc: Document, report: dict[str, Any]) -> dict[str, Any]:
     findings = [{**f, "accepted": f["id"] in accepted, "reason": accepted.get(f["id"], "")} for f in report["findings"]]
     lost = [x for x in report["checked"] if x not in doc.parts]
     return {**report, "findings": findings, "open": sum(not f["accepted"] for f in findings), "stale": bool(lost) or design_key(doc, report["checked"]) != report["design"]}
+
+
+def _brief(report: dict[str, Any]) -> dict[str, Any]:
+    """Para la IA: los hallazgos iguales (cuatro tornillos iguales) en una fila, y sin listas largas de caras."""
+    rows: dict[Any, dict[str, Any]] = {}
+    for f in report["findings"]:
+        key = (f["like"], f["accepted"])
+        if key in rows:
+            rows[key].setdefault("same", []).append({"id": f["id"], "parts": f["parts"]})
+        else:
+            rows[key] = {k: v for k, v in f.items() if k not in ("like", "faces")} | {"faces": f["faces"][:4]}
+    listed = list(rows.values())
+    thin = dict(sorted(report["thinnest"].items(), key=lambda x: x[1])[:20])
+    return {**report, "findings": listed[:60], "not_listed": max(0, len(listed) - 60), "thinnest": thin, "checked": len(report["checked"])}
 
 
 def _report(ctx: Context) -> dict[str, Any] | None:
@@ -172,7 +187,8 @@ def _report(ctx: Context) -> dict[str, Any] | None:
 def get_report(ctx: Context) -> dict[str, Any]:
     """Último informe de verify.run, guardado con el proyecto. `stale` = las piezas cambiaron o se movieron después; `open` = hallazgos sin dar por buenos.
     `report` es null si nunca se ha verificado."""
-    return {"report": _report(ctx)}
+    report = _report(ctx)
+    return {"report": _brief(report) if report and ctx.actor == "agent" else report}
 
 
 class AcceptParams(Params):

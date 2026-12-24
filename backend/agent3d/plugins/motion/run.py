@@ -55,9 +55,18 @@ class Target(Params):
 class LoadParam(Params):
     part: str
     force: Vec3 = Field((0, 0, 0), description="N, en el mundo, aplicada en `point`")
+    point: Vec3 | None = Field(None, description="Dónde empuja la fuerza: punto del mundo con las piezas como están ahora, mm. Sigue a la pieza. Vacío = su centro de masas")
     torque: Vec3 = Field((0, 0, 0), description="N·m, en el mundo")
     start: float = Field(0, ge=0, description="s")
     end: float = Field(1e9, description="s")
+
+
+def _push_point(doc: Document, x: LoadParam) -> np.ndarray:
+    """El punto de la fuerza, en los ejes de la pieza (mm)."""
+    part = doc.parts[x.part]
+    if x.point is None:
+        return np.array(doc.geometries[part.geometry].center_of_mass, float)
+    return (np.linalg.inv(pose_matrix(part.pose)) @ [*x.point, 1.0])[:3]
 
 
 class Initial(Params):
@@ -212,7 +221,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
             raise A3DError("params_invalid", "Una condición de parada necesita `above` o `below`.")
     index = {pid: i for i, pid in enumerate(built.parts)}
     plan = Plan(p.duration, p.fps, signals,
-                [Load(index[x.part], np.array(x.force, float), np.array(x.torque, float), x.start, x.end) for x in p.loads],
+                [Load(index[x.part], np.array(x.force, float), np.array(x.torque, float), x.start, x.end, _push_point(doc, x)) for x in p.loads],
                 [Stop(s.joint, s.channel, s.above, s.below) for s in p.stop_when],
                 {i.joint: i.velocity * unit_of[i.joint] for i in p.initial})
     skip: frozenset[tuple[str, str]] = frozenset()

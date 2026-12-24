@@ -282,3 +282,15 @@ def test_a_threaded_hole_is_one_hole(run, add, code):
     found = run("shape.holes", part="p")["holes"]
     assert len(found) == 1 and found[0]["threaded"] and found[0]["depth"] > 15
     assert code("shape.edit_hole", part="p", face=found[0]["face"], diameter=10) == "threaded_hole"
+
+
+def test_smooth_edges_are_skipped_and_the_limit_is_named(run, rt, add, geo, code):
+    add(Box(60, 40, 20))
+    run("shape.build", part="p", ops=[{"op": "round", "size": 4, "edges": [[30, 20, 0]]}])
+    rows = run("measure.entities", part="p", what="edges", limit=100)["entities"]
+    soft = [e["edge"] for e in rows if e["kind"] == "line" and abs(e["length_mm"] - 20) < 1e-6 and (abs(e["center"][0] - 26) < 1e-3 or abs(e["center"][1] - 16) < 1e-3)]
+    assert len(soft) == 2 and code("shape.round_edges", part="p", edges=soft, size=1) == "already_smooth"
+    run("shape.round_edges", part="p", all=True, size=1)
+    add(Box(60, 40, 20) + Pos(0, 0, 11) * Box(60, 40, 2) + Pos(0, 0, 10.5) * Box(70, 50, 1), pid="q")
+    error = rt.bus.execute("shape.round_edges", {"part": "q", "all": True, "size": 3}).error
+    assert error["code"] == "retouch_failed" and error["details"]["limited_by"]
