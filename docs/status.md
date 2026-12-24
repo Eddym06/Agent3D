@@ -2,6 +2,13 @@
 
 Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
 
+## Interfaz sencilla (rama `interfaz-simple`, sin unir a `main`)
+
+- Pieza a pantalla completa con pestañas, tarjeta flotante y vista avanzada (`Ctrl K`). «Cambiar» y «+» envían pedidos a la IA (`annotations.requests`, `annotations.suggest`). Resistencia enseña primero el veredicto; las versiones guardan su motivo.
+- Comprobado en el navegador sobre la prensa, haciendo de IA por la API: pedidos, sugerencias, un cálculo de resistencia real, una versión con motivo y «Cambiar» en la Demo.
+- Sin probar: una IA conectada de verdad, fresadora, electrónica, laminado y Revisar en la vista nueva, ni teclado completo y lector de pantalla.
+- Sin hacer: arrastrar las cargas o las juntas sobre la pieza (se usan botones y deslizadores) y nombrar las pestañas de resultados según sus datos.
+
 ## Comprobado
 - Pruebas de servidor y de interfaz en Windows 11 y en el CI. En Windows se salta una: simula un OrcaSlicer de Linux.
 - Resistencia contra soluciones exactas y simulación contra casos conocidos: cifras en `docs/reports/B-1.md` y `B-2.md`.

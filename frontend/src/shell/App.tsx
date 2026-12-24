@@ -130,7 +130,7 @@ function Card({ side }: { side: "left" | "right" }) {
   return (
     <aside className="card" data-side={side} aria-label={t(side === "left" ? "shell.left" : "shell.right")}>
       <div className="side-inner">
-        {all.filter((p) => shown.includes(p.id)).map((p) => (
+        {all.filter((p) => shown.includes(p.id)).sort((a, b) => (a.simpleOrder ?? a.order) - (b.simpleOrder ?? b.order)).map((p) => (
           <Section key={p.id} id={p.simple === "fold" ? `simple:${p.id}` : p.id} title={p.title} folded={p.folded || p.simple === "fold"} actions={p.actions && <p.actions />}>
             <Guard name={p.id}><p.component /></Guard>
           </Section>

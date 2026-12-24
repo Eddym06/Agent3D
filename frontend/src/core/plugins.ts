@@ -28,6 +28,8 @@ export interface Panel {
   folded?: boolean;
   /** Vista sencilla: `"fold"` sale plegado; una función decide si sale. Sin definir: como en la avanzada. */
   simple?: "fold" | ((s: Store) => boolean);
+  /** Sitio en la tarjeta de la vista sencilla, si no es `order`. */
+  simpleOrder?: number;
   /** Controles a la derecha del título. */
   actions?: ComponentType;
 }

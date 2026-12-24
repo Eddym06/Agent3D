@@ -1,7 +1,7 @@
 import type { Messages } from "../../core/i18n";
 
 const es: Messages = {
-  "versions.title": "Versiones", "versions.diff": "Qué cambió", "versions.save": "Guardar versión", "versions.name": "Nombre de la versión", "versions.namePlaceholder": "Por ejemplo: base de 14 mm",
+  "versions.title": "Versiones", "versions.diff": "Qué cambió", "versions.save": "Guardar versión", "versions.name": "Nombre de la versión", "versions.why": "Por qué se guarda (opcional)", "versions.namePlaceholder": "Por ejemplo: base de 14 mm",
   "versions.saved": "Versión «{name}» guardada", "versions.savedHint": "Guarda el proyecto para conservarla al cerrar.",
   "versions.none": "Sin versiones", "versions.noneHint": "Guarda una antes de un cambio importante: podrás compararla en 3D y volver a ella.",
   "versions.auto": "Al guardar", "versions.now": "ahora mismo", "versions.byAgent": "La guardó la IA", "versions.byYou": "La guardaste tú", "versions.all": "Ver las {n}",
@@ -16,7 +16,7 @@ const es: Messages = {
   "versions.joints": "Juntas", "versions.steps": "Pasos", "versions.materials": "Materiales", "versions.notes": "Notas", "versions.cables": "Cables", "versions.mass": "Masa",
 };
 const en: Messages = {
-  "versions.title": "Versions", "versions.diff": "What changed", "versions.save": "Save version", "versions.name": "Version name", "versions.namePlaceholder": "For example: 14 mm base",
+  "versions.title": "Versions", "versions.diff": "What changed", "versions.save": "Save version", "versions.name": "Version name", "versions.why": "Why you are saving it (optional)", "versions.namePlaceholder": "For example: 14 mm base",
   "versions.saved": "Version “{name}” saved", "versions.savedHint": "Save the project to keep it after closing.",
   "versions.none": "No versions", "versions.noneHint": "Save one before a big change: you can compare it in 3D and go back to it.",
   "versions.auto": "On save", "versions.now": "just now", "versions.byAgent": "Saved by the AI", "versions.byYou": "Saved by you", "versions.all": "Show all {n}",

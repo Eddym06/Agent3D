@@ -19,10 +19,10 @@ export default definePlugin({
   modes: () => [{ id: "strength", label: t("fea.mode"), icon: Barbell, order: 40, when: hasStudy }],
   panels: () => [
     { id: "fea.stage", slot: "overlay", title: t("fea.mode"), order: 10, component: Stage, modes },
-    { id: "fea.study", slot: "right", title: t("fea.study"), order: 1, component: StudyPanel, actions: StudyActions, modes },
+    { id: "fea.study", slot: "right", simple: "fold", title: t("fea.study"), order: 1, component: StudyPanel, actions: StudyActions, modes },
     { id: "fea.conditions", slot: "right", title: t("fea.conditions"), order: 2, component: ConditionsPanel, modes, when: hasStudy },
     { id: "fea.solve", slot: "right", title: t("fea.solvePanel"), order: 3, component: SolvePanel, modes, when: hasStudy },
-    { id: "fea.result", slot: "right", title: t("fea.result"), order: 4, component: ResultPanel, actions: ResultActions, modes, when: () => useFea.getState().result !== null },
+    { id: "fea.result", slot: "right", simpleOrder: 0, title: t("fea.result"), order: 4, component: ResultPanel, actions: ResultActions, modes, when: () => useFea.getState().result !== null },
   ],
   actions: () => [
     { id: "fea.solve", label: t("fea.solve"), icon: Play, keywords: "resistencia tension fem elementos finitos", when: () => benchOpen() && !useFea.getState().busy && current()?.missing.length === 0, run: () => void solve(current()!.id) },

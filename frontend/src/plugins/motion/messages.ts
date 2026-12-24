@@ -2,7 +2,7 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
-    "motion.mode": "Mover", "motion.joints": "Juntas", "motion.editor": "Editar junta", "motion.simulation": "Simulación", "motion.result": "Resultado",
+    "motion.mode": "Mover", "motion.quick": "Mover esta pieza", "motion.joints": "Juntas", "motion.editor": "Editar junta", "motion.simulation": "Simulación", "motion.result": "Resultado",
     "motion.ground": "Suelo", "motion.valueOf": "Valor de {what}", "motion.between": "Entre {a} y {b}", "motion.turn": "giro", "motion.travel": "avance", "motion.blocked": "El mecanismo no llega más allá.",
     "motion.reset": "Volver a la posición de montaje", "motion.import": "Importar juntas (URDF o JSON)", "motion.new": "Nueva junta",
     "motion.none": "Sin juntas", "motion.noneHint": "Una junta dice cómo se mueve una pieza respecto a otra: girando, deslizando o fija.",
@@ -42,7 +42,7 @@ export const messages: Record<Locale, Messages> = {
     "motion.charts": "Gráficas", "motion.close": "Cerrar simulación", "motion.chartLabel": "{what} en {unit} a lo largo del tiempo",
   },
   en: {
-    "motion.mode": "Move", "motion.joints": "Joints", "motion.editor": "Edit joint", "motion.simulation": "Simulation", "motion.result": "Result",
+    "motion.mode": "Move", "motion.quick": "Move this part", "motion.joints": "Joints", "motion.editor": "Edit joint", "motion.simulation": "Simulation", "motion.result": "Result",
     "motion.ground": "Ground", "motion.valueOf": "Value of {what}", "motion.between": "Between {a} and {b}", "motion.turn": "turn", "motion.travel": "travel", "motion.blocked": "The mechanism can't go any further.",
     "motion.reset": "Back to assembled position", "motion.import": "Import joints (URDF or JSON)", "motion.new": "New joint",
     "motion.none": "No joints", "motion.noneHint": "A joint says how one part moves on another: turning, sliding or fixed.",

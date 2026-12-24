@@ -273,6 +273,11 @@ function Verdict() {
 
 const Fold = ({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) => <details className="fea-fold" open={open}><summary>{title}</summary>{children}</details>;
 
+/** En la vista sencilla manda el veredicto: las cifras esperan en «Detalles». */
+function Figures({ children }: { children: ReactNode }) {
+  return useStore((s) => s.ui.advanced) ? <>{children}</> : <Fold title={t("shell.details")}>{children}</Fold>;
+}
+
 export function ResultPanel() {
   const r = useFea((s) => s.result), awaited = useFea((s) => s.awaited), study = useStudy(), foot = useRef<HTMLParagraphElement>(null);
   // El botón de calcular queda encima: al terminar, lo que se quería ver estaría fuera de la vista.
@@ -298,6 +303,7 @@ export function ResultPanel() {
       )}
       {info?.stale && <p className="fea-warn"><Warning size={14} weight="fill" aria-hidden />{t("fea.stale", { why: info.stale_reason ?? "" })}</p>}
       <Verdict />
+      <Figures>
       <dl className="fea-figures">
         {s.max_away ? (
           <>
@@ -312,6 +318,7 @@ export function ResultPanel() {
         {s.plastic?.permanent_mm != null && <Figure label={t("fea.permanent")} value={sig(s.plastic.permanent_mm)} unit="mm" />}
         {s.layers && <Figure label={t("fea.layersMax")} value={sig(s.layers.max_tension.value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, s.layers!.max_tension, "layers")} />}
       </dl>
+      </Figures>
       {s.warnings.length > 0 && <ul className="fea-warnings" aria-label={t("fea.warnings")}>{s.warnings.map((w) => <li key={w}><Warning size={14} weight="fill" aria-hidden /><span>{w}</span></li>)}</ul>}
       {s.convergence?.settled && <p className="muted">{s.convergence.message}</p>}
       <Fold title={t("fea.test")}><p>{s.physical_test}</p></Fold>

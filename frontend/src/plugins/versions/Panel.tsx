@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, ArrowUUpLeft, BookmarkSimple, DotsThree, Plus } from "@phosphor-icons/react";
+import { ArrowsLeftRight, ArrowUUpLeft, BookmarkSimple, ClockCounterClockwise, DotsThree, Plus } from "@phosphor-icons/react";
 import { useState } from "react";
 import { num, t } from "../../core/i18n";
 import { run } from "../../core/api";
@@ -10,15 +10,33 @@ import "./versions.css";
 
 const set = useVersions.setState;
 
+/** Deja la lista de versiones a la vista, esté en la vista que esté. */
+export function openVersions() {
+  const s = useStore.getState();
+  if (s.ui.advanced) { if (!s.ui.left) s.setUi({ left: true }); }
+  else {
+    s.setUi({ parts: true });
+    if (s.session?.mode !== "assemble") { s.patchSession({ mode: "assemble" }); void run("view.set", { mode: "assemble" }); }
+  }
+  if (!useStore.getState().ui.closedSections.includes("versions.list")) useStore.getState().toggleSection("versions.list");
+}
+
+/** Vista sencilla: las versiones, a un toque en la barra de arriba. */
+export function VersionButton() {
+  const show = useStore((s) => !s.ui.advanced && Object.keys(s.document?.parts ?? {}).length > 0);
+  return show ? <IconButton icon={ClockCounterClockwise} label={t("versions.title")} onClick={openVersions} /> : null;
+}
+
 export const VersionActions = () => (
   <IconButton icon={Plus} label={t("versions.save")} onClick={() => { set({ naming: true }); const ui = useStore.getState().ui; if (!ui.closedSections.includes("versions.list")) useStore.getState().toggleSection("versions.list"); }} />
 );
 
-function NameForm({ value = "", action, onDone, onCancel }: { value?: string; action: string; onDone: (name: string) => void; onCancel: () => void }) {
-  const [name, setName] = useState(value);
+function NameForm({ value = "", action, why, onDone, onCancel }: { value?: string; action: string; why?: boolean; onDone: (name: string, note: string) => void; onCancel: () => void }) {
+  const [name, setName] = useState(value), [note, setNote] = useState("");
   return (
-    <form className="versions-form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onDone(name.trim()); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
+    <form className="versions-form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onDone(name.trim(), note.trim()); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
       <input className="ui-input" name="version-name" autoFocus aria-label={t("versions.name")} placeholder={t("versions.namePlaceholder")} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} />
+      {why && <input className="ui-input" name="version-note" aria-label={t("versions.why")} placeholder={t("versions.why")} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />}
       <div><Button type="submit" disabled={!name.trim()}>{action}</Button><Button variant="ghost" onClick={onCancel}>{t("ui.cancel")}</Button></div>
     </form>
   );
@@ -54,7 +72,7 @@ export function VersionsPanel() {
   const named = list.filter((v) => !v.auto), autos = list.filter((v) => v.auto), shown = all ? list : [...named, ...autos.slice(0, named.length ? 2 : 4)].sort((a, b) => b.created.localeCompare(a.created));
   return (
     <>
-      {naming && <NameForm action={t("versions.save")} onCancel={() => set({ naming: false })} onDone={(n) => void save(n)} />}
+      {naming && <NameForm why action={t("versions.save")} onCancel={() => set({ naming: false })} onDone={(n, note) => void save(n, note)} />}
       {!list.length && !naming && <Empty title={t("versions.none")}><p>{t("versions.noneHint")}</p><Button icon={BookmarkSimple} onClick={() => set({ naming: true })}>{t("versions.save")}</Button></Empty>}
       {list.length > 0 && <ul className="versions-list">{shown.map((v) => <Row key={v.id} v={v} open={v.id === base} />)}</ul>}
       {list.length > shown.length && <Button variant="ghost" onClick={() => setAll(true)}>{t("versions.all", { n: list.length })}</Button>}
