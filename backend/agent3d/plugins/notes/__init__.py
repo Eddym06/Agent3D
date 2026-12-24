@@ -139,7 +139,7 @@ class AddParams(Params):
     {"text": "Aquí falta sitio para la llave.", "anchor": {"part": "p_1a2b3c4d"}, "capture": "cap_0123456789",
      "view": {"camera": {"position": [260, -320, 220], "target": [0, 0, 20]}}, "marks": [{"shape": "arrow", "points": [[0.8, 0.2], [0.62, 0.41]]}]}])
 def add(ctx: Context, p: AddParams) -> dict[str, Any]:
-    """Deja una nota en una pieza, una cara o un punto. Puede llevar la vista desde la que se mira y un dibujo encima, para señalar un problema
+    """Deja una nota en una pieza, una cara o un punto (un pedido de la persona puede ir sin sitio). Puede llevar la vista desde la que se mira y un dibujo encima, para señalar un problema
     o una propuesta. Para dibujar: mira con agent.look, usa su `image.id` en `capture` y su `camera` en `view.camera`, y da los puntos como
     fracción de esa imagen. Sin `view` y con dibujo se usa la vista actual del usuario. Comprueba el resultado con annotations.read."""
     drawn = bool(p.strokes or p.marks)
@@ -162,9 +162,10 @@ def add(ctx: Context, p: AddParams) -> dict[str, Any]:
         view.hidden = [x for x in view.hidden if x in ctx.doc.parts]
         if base:
             view.aspect = base.width / base.height
-    _check(ctx, p.anchor, view is None)
+    asked = p.request and ctx.actor != "agent"
+    _check(ctx, p.anchor, view is None and not asked)  # Un pedido puede no referirse a ningún sitio.
     note = Annotation(id=new_id("n"), text=p.text.strip(), anchor=p.anchor, author="agent" if ctx.actor == "agent" else "human",
-                      request=p.request and ctx.actor != "agent", created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), view=view,
+                      request=asked, created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), view=view,
                       strokes=_strokes(p.strokes, p.marks, ctx.actor, view.aspect if view else 1.6))
     if base:
         _store(ctx, note, picture.draw(base, note.strokes))
@@ -270,6 +271,27 @@ def requests(ctx: Context, p: RequestsParams) -> dict[str, Any]:
     while not (found := pending(ctx.app.project.document)) and time.monotonic() < end:
         time.sleep(0.25)
     return {"requests": [_summary(ctx.app.project.document, n) for n in found]}
+
+
+class Suggestion(Params):
+    title: str = Field(min_length=1, max_length=60, description="Lo que se lee en el menú: «¿Aguanta la mandíbula el apriete?»")
+    why: str = Field("", max_length=140, description="Una línea: por qué vale la pena en este diseño")
+    ask: str = Field("", max_length=500, description="El pedido que recibirás si la persona la elige; vacío = el título")
+
+
+class SuggestParams(Params):
+    suggestions: list[Suggestion] = Field(max_length=4, description="Sustituyen a las anteriores; lista vacía = quitarlas")
+
+
+@command("annotations.suggest", "Sugerir qué probar", kind="edit", examples=[
+    {"suggestions": [{"title": "¿Aguanta la mandíbula el apriete?", "why": "Es la pieza que recibe toda la fuerza del husillo.",
+                      "ask": "Haz una prueba de resistencia de la mandíbula móvil con la fuerza de apriete."}]}])
+def suggest(ctx: Context, p: SuggestParams) -> dict[str, Any]:
+    """Pone en el menú «+» de la persona hasta cuatro cosas concretas que valdría la pena probar o preparar en ESTE diseño. No calcula nada:
+    si elige una, llega como pedido (annotations.requests). Ofrece solo lo que puedas cumplir, y cambia la lista cuando el diseño cambie."""
+    items = [{"title": s.title.strip(), "why": s.why.strip(), "ask": s.ask.strip() or s.title.strip()} for s in p.suggestions]
+    ctx.doc.ext["notes"] = {**ctx.doc.ext.get("notes", {}), "suggestions": items}
+    return {"suggestions": items}
 
 
 class ReadParams(Params):

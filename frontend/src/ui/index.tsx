@@ -210,7 +210,7 @@ export function Dialog({ open, onClose, title, children, actions }: { open: bool
   );
 }
 
-export interface MenuItem { label: string; icon?: IconType; keys?: string; disabled?: boolean; run: () => void }
+export interface MenuItem { label: string; /** Segunda línea, para explicar. */ hint?: string; icon?: IconType; keys?: string; disabled?: boolean; run: () => void }
 
 /** Botón que abre un menú anclado a él. `null` en items dibuja un separador. */
 export function MenuButton({ items, children, ...rest }: { items: (MenuItem | null)[] } & ButtonProps) {
@@ -245,7 +245,7 @@ export function MenuButton({ items, children, ...rest }: { items: (MenuItem | nu
         {items.map((it, i) => it === null ? <hr key={i} /> : (
           <button key={it.label} type="button" role="menuitem" disabled={it.disabled}
             onClick={() => { menu.current?.hidePopover(); it.run(); }}>
-            {it.icon && <it.icon size={16} aria-hidden />}{it.label}{it.keys && <Kbd>{it.keys}</Kbd>}
+            {it.icon && <it.icon size={16} aria-hidden />}{it.hint ? <span className="ui-menu-two">{it.label}<small>{it.hint}</small></span> : it.label}{it.keys && <Kbd>{it.keys}</Kbd>}
           </button>
         ))}
       </div>

@@ -102,6 +102,18 @@ export async function saveNote() {
   else set({ open: id });
 }
 
+export interface Suggestion { title: string; why: string; ask: string }
+/** Lo que la IA propone probar y aún no se ha pedido. */
+export function suggestions(): Suggestion[] {
+  const d = doc(), all = (d?.ext?.notes as { suggestions?: Suggestion[] } | undefined)?.suggestions ?? [];
+  const asked = new Set(Object.values(d?.annotations ?? {}).filter((n) => (n as Annotation).request && !(n as Annotation).resolved).map((n) => (n as Annotation).text));
+  return all.filter((s) => !asked.has(s.ask));
+}
+
+export async function ask(text: string) {
+  if (await run("annotations.add", { text, request: true })) useStore.getState().toast({ kind: "info", message: t("notes.sent") });
+}
+
 // --- Leer ---------------------------------------------------------------------------------------
 
 function veil(hidden: string[]) {

@@ -11,6 +11,7 @@ import { useLive } from "../../motion/live";
 import { useSettledTheme } from "../../motion/theme";
 import { Badge } from "../Badge";
 import type { Show } from "./show";
+import { ChangeButton } from "../../notes/panels";
 import { demoItem, enterDemo, exitDemo, leaveDemo, openDemo, press, resetDemo, useDemo } from "./state";
 import type { DemoData } from "./types";
 import "./demo.css";
@@ -141,6 +142,7 @@ export function Demo() {
         {broken ? <p className="demo-hint" role="alert">{t("demo.broken")}</p> : <Readouts data={data} />}
         <div className="demo-tools">
           <About data={data} />
+          <ChangeButton />
           <Button icon={ArrowClockwise} onClick={() => void resetDemo()} aria-keyshortcuts="R">{t("demo.reset")}</Button>
           <span className="demo-exit"><Button icon={X} onClick={exitDemo} aria-keyshortcuts="Escape">{t("demo.exit")}</Button></span>
         </div>

@@ -150,13 +150,16 @@ function Composer() {
   const { draft, saving } = useNotes(), parts = useStore((s) => s.document?.parts);
   if (!draft) return null;
   const about = draft.anchor?.part ? parts?.[draft.anchor.part]?.name : undefined;
-  const title = t(draft.request ? "notes.change" : draft.note ? "notes.reply" : "notes.new");
-  const hint = draft.request ? (about ? t("notes.aboutChange", { what: about }) : t("notes.changeHint"))
+  // «Otra cosa…»: un pedido que no parte de señalar nada.
+  const free = draft.request && draft.mode === "point";
+  const title = t(free ? "notes.other" : draft.request ? "notes.change" : draft.note ? "notes.reply" : "notes.new");
+  const hint = free ? (about ? t("notes.aboutChange", { what: about }) : t("notes.otherPoint"))
+    : draft.request ? (about ? t("notes.aboutChange", { what: about }) : t("notes.changeHint"))
     : draft.mode === "draw" ? t(draft.strokes.length ? "notes.drawLocked" : "notes.drawHint") : about ? t("notes.about", { what: about }) : t("notes.pointHint");
   return (
     <section className="notes-card" aria-label={title} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancelNote(); } }}>
       <header><h2>{title}</h2><IconButton icon={X} label={t("ui.cancel")} keys="Esc" onClick={cancelNote} /></header>
-      {!draft.note && <textarea name="note" className="ui-input" rows={3} maxLength={2000} autoFocus aria-label={t("notes.text")} placeholder={t(draft.request ? "notes.changePlaceholder" : "notes.placeholder")} value={draft.text}
+      {!draft.note && <textarea name="note" className="ui-input" rows={3} maxLength={2000} autoFocus aria-label={t("notes.text")} placeholder={t(free ? "notes.otherPlaceholder" : draft.request ? "notes.changePlaceholder" : "notes.placeholder")} value={draft.text}
         onChange={(e) => patchDraft({ text: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey || (draft.request && !e.shiftKey))) { e.preventDefault(); void saveNote(); } }} />}
       <div className="notes-tools">
         {!draft.note && !draft.request && <Segmented label={t("notes.how")} value={draft.mode} onChange={(mode) => patchDraft({ mode })} options={[{ value: "point", label: t("notes.point"), icon: CursorClick }, { value: "draw", label: t("notes.draw"), icon: PencilSimple }]} />}

@@ -204,3 +204,15 @@ def test_the_ai_cannot_ask_itself(prensa):
 
 def test_waiting_for_a_request_that_does_not_come(prensa, run):
     assert run("annotations.requests", wait=0.3) == {"requests": []}
+
+
+def test_suggestions_and_a_request_without_a_place(prensa, run):
+    """La IA propone en el «+»; la persona puede pedir sin señalar nada."""
+    out = call_tool(prensa, "annotations_suggest", {"suggestions": [{"title": "¿Aguanta el apriete?"}]})["result"]
+    assert out["suggestions"] == [{"title": "¿Aguanta el apriete?", "why": "", "ask": "¿Aguanta el apriete?"}]
+    run("annotations.add", text="¿Aguanta el apriete?", request=True)
+    assert [r["part"] for r in run("annotations.requests")["requests"]] == [None]
+    assert prensa.project.document.ext["notes"]["suggestions"]  # Añadir una nota no las borra.
+    call_tool(prensa, "annotations_suggest", {"suggestions": []})
+    assert prensa.project.document.ext["notes"]["suggestions"] == []
+    assert not call_tool(prensa, "annotations_add", {"text": "sin sitio", "request": True})["ok"]  # La IA sí necesita un sitio.

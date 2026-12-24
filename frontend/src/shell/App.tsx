@@ -99,6 +99,8 @@ function Tabs() {
   const setUi = useStore((s) => s.setUi);
   const modeling = mode === "assemble";
   const empty = useStore((s) => !hasParts(s));
+  useStore((s) => s.document);
+  const extra = registry.more.flatMap((f) => f());
   const right = usePanels("right");
   const details = useStore((s) => right.some((p) => typeof p.simple !== "function" || p.simple(s)));
   const open = useStore((s) => s.ui.right);
@@ -108,7 +110,7 @@ function Tabs() {
       <div className="tabs-list">
         <Segmented label={t("shell.modes")} value={mode} options={tabs.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))} onChange={goTo} />
       </div>
-      {hidden.length > 0 && !empty && <MenuButton items={hidden.map(item)} aria-label={t("shell.more")} data-tip={t("shell.more")}><Plus size={16} aria-hidden /></MenuButton>}
+      {(hidden.length > 0 || extra.length > 0) && !empty && <MenuButton items={[...hidden.map(item), ...(hidden.length && extra.length ? [null] : []), ...extra]} aria-label={t("shell.more")} data-tip={t("shell.more")}><Plus size={16} aria-hidden /></MenuButton>}
       <span className="tabs-space" />
       {!empty && <>
         {modeling && <Button variant="ghost" icon={ListBullets} pressed={parts} onClick={() => setUi({ parts: !parts })}>{t("shell.partsButton")}</Button>}

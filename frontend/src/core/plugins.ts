@@ -1,6 +1,6 @@
 /** Registro de plugins. Crear src/plugins/<id>/index.ts con `export default definePlugin({...})` basta para añadir uno. */
 import type { ComponentType } from "react";
-import type { IconType } from "../ui";
+import type { IconType, MenuItem } from "../ui";
 import type { Event } from "./contract.gen";
 import { addMessages, type Locale, type Messages, t } from "./i18n";
 import { withScene, type SceneApi } from "./scene";
@@ -60,6 +60,8 @@ export interface Plugin {
   panels?: () => Panel[];
   tools?: () => Tool[];
   actions?: () => Action[];
+  /** Entradas de este plugin en el menú «+» de la vista sencilla. Se piden cada vez que cambia el proyecto. */
+  more?: () => MenuItem[];
   /** Capa que cubre toda la aplicación y existe aunque no haya proyecto; ella decide cuándo se ve. */
   over?: ComponentType;
   /** Botón en la barra superior. */
@@ -72,8 +74,8 @@ export interface Plugin {
 
 export const definePlugin = (p: Plugin) => p;
 
-export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; files: FileHandler[]; over: ComponentType[]; top: ComponentType[]; viewport?: ComponentType }
-export const registry: Registry = { modes: [], panels: [], tools: [], actions: [], files: [], over: [], top: [] };
+export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; files: FileHandler[]; more: (() => MenuItem[])[]; over: ComponentType[]; top: ComponentType[]; viewport?: ComponentType }
+export const registry: Registry = { modes: [], panels: [], tools: [], actions: [], files: [], more: [], over: [], top: [] };
 
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
 
@@ -86,6 +88,7 @@ export function loadPlugins(plugins: Plugin[]) {
       registry.tools.push(...(p.tools?.() ?? []));
       registry.actions.push(...(p.actions?.() ?? []));
       registry.files.push(...(p.files?.() ?? []));
+      if (p.more) registry.more.push(p.more);
       if (p.over) registry.over.push(p.over);
       if (p.top) registry.top.push(p.top);
       if (p.viewport) registry.viewport = p.viewport;

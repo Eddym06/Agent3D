@@ -26,6 +26,7 @@ Toda respuesta trae `ok`. Si es `false`, lee `error.message`, `error.hint` y `er
 5. **Señala, no solo cuentes.** `annotations_add` deja una nota sobre la pieza o la cara exacta.
 6. **Cálculos largos:** si la respuesta trae `job` y `result` es `null`, sigue con `jobs_wait` hasta que acabe: entonces devuelve el resultado, o el error, de la herramienta que lo lanzó. No repitas la llamada original.
 - **Atiende los pedidos.** La persona señala algo con «Cambiar» y lo pide. Si una respuesta trae `pending_requests`, o quieres quedarte a la escucha, usa `annotations_requests` (con `wait`), míralo con `annotations_read` y ciérralo con `annotations_edit` (`resolved: true` y `reply` con lo que hiciste).
+- **Propón qué probar.** Con un diseño abierto, `annotations_suggest` pone en el «+» de la persona hasta cuatro cosas concretas de ese diseño (una prueba de resistencia, preparar la impresión). Solo lo que puedas cumplir.
 
 Unidades siempre: mm, grados, kg, kg/m³, N, N·m, MPa, s. Z hacia arriba. Cuaterniones `[x, y, z, w]`.
 

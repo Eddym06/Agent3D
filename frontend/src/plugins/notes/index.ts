@@ -1,12 +1,12 @@
 /** Comentarios anclados a piezas y dibujo sobre la vista. La IA los lee como imagen y también puede dibujar. */
-import { ChatTeardropText, PencilSimple } from "@phosphor-icons/react";
+import { ChatTeardropText, PencilSimple, Sparkle } from "@phosphor-icons/react";
 import { t } from "../../core/i18n";
 import { definePlugin } from "../../core/plugins";
 import type { Store } from "../../core/store";
 import { messages } from "./messages";
 import { Overlay } from "./Overlay";
 import { ChangeButton, NoteActions, Notes } from "./panels";
-import { cancelNote, closeNote, onNotesEvent, startNote, useNotes } from "./state";
+import { ask, cancelNote, closeNote, onNotesEvent, startNote, suggestions, useNotes } from "./state";
 
 const any = (s: Store) => Object.keys(s.document?.parts ?? {}).length > 0;
 
@@ -15,6 +15,10 @@ export default definePlugin({
   messages,
   onEvent: onNotesEvent,
   tools: () => [{ id: "notes.change", order: 5, group: "change", component: ChangeButton }],
+  more: () => [
+    ...suggestions().map((s) => ({ label: s.title, hint: s.why || undefined, icon: Sparkle, run: () => void ask(s.ask) })),
+    { label: t("notes.other"), hint: t("notes.otherHint"), icon: ChatTeardropText, run: () => startNote("point", true) },
+  ],
   panels: () => [
     { id: "notes.overlay", slot: "overlay", title: t("notes.title"), order: 80, component: Overlay },
     { id: "notes.list", slot: "right", simple: (s) => Object.keys(s.document?.annotations ?? {}).length > 0, title: t("notes.title"), order: 80, component: Notes, actions: NoteActions, when: any },

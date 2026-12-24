@@ -117,3 +117,4 @@
 .app[data-simple]:has(.notes-card) .card[data-side="left"] { display: none; }
 .app[data-simple] .view-tools { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
 .app[data-simple] .view-tools > * { flex: none; }
+:root[data-demo] .app[data-simple] .notes-card { bottom: 96px; }

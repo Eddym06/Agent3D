@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 233 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 234 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -485,7 +485,7 @@ Captura una imagen de la escena para que la veas. No mueve la cámara del usuari
 ### annotations_add
 *Añadir nota* · modifica el proyecto; se deshace con project_undo
 
-Deja una nota en una pieza, una cara o un punto. Puede llevar la vista desde la que se mira y un dibujo encima, para señalar un problema o una propuesta. Para dibujar: mira con agent_look, usa su `image.id` en `capture` y su `camera` en `view.camera`, y da los puntos como fracción de esa imagen. Sin `view` y con dibujo se usa la vista actual del usuario. Comprueba el resultado con annotations_read.
+Deja una nota en una pieza, una cara o un punto (un pedido de la persona puede ir sin sitio). Puede llevar la vista desde la que se mira y un dibujo encima, para señalar un problema o una propuesta. Para dibujar: mira con agent_look, usa su `image.id` en `capture` y su `camera` en `view.camera`, y da los puntos como fracción de esa imagen. Sin `view` y con dibujo se usa la vista actual del usuario. Comprueba el resultado con annotations_read.
 
 - `text` (texto; por defecto `""`): Puede ir vacío si hay dibujo
 - `anchor` (objeto): Pieza, y si quieres cara o punto local en mm. Puede faltar si hay `view`
@@ -593,6 +593,18 @@ Lleva al usuario a la vista en la que se escribió una nota, con su corte, su se
 - `note`* (texto)
 
 `annotations_show({"note": "n_1a2b3c4d"})`  
+
+### annotations_suggest
+*Sugerir qué probar* · modifica el proyecto; se deshace con project_undo
+
+Pone en el menú «+» de la persona hasta cuatro cosas concretas que valdría la pena probar o preparar en ESTE diseño. No calcula nada: si elige una, llega como pedido (annotations_requests). Ofrece solo lo que puedas cumplir, y cambia la lista cuando el diseño cambie.
+
+- `suggestions`* (lista de objeto): Sustituyen a las anteriores; lista vacía = quitarlas
+  - `title`* (texto): Lo que se lee en el menú: «¿Aguanta la mandíbula el apriete?»
+  - `why` (texto): Una línea: por qué vale la pena en este diseño
+  - `ask` (texto): El pedido que recibirás si la persona la elige; vacío = el título
+
+`annotations_suggest({"suggestions": [{"title": "¿Aguanta la mandíbula el apriete?", "why": "Es la pieza que recibe toda la fuerza del husillo.", "ask": "Haz una prueba de resistencia de la mandíbula móvil con la fuerza de apriete."}]})`  
 
 ## Juntas
 
