@@ -57,7 +57,14 @@ class Body:
     def find(self, step: str, label: str | None) -> list[Root]:
         if label is None:
             return [r for r in self.roots if any(n.startswith((step + "|", step + ".")) for n in r.names)]
-        return [r for r in self.roots if f"{step}|{label}" in r.names]
+        full = f"{step}|{label}"
+        out = [r for r in self.roots if full in r.names]
+        if not out and "[0]." in full:
+            # Con una sola copia no se numera: `taladro[0].side` es `taladro.side`, para que valga lo mismo con una que con seis.
+            head, rest = full.split("[0].", 1)
+            if not any(n.startswith(head + "[") for r in self.roots for n in r.names):
+                out = [r for r in self.roots if head + ("" if head.endswith("|") else ".") + rest in r.names]
+        return out
 
     def labels(self, step: str, alive: bool = True) -> list[str]:
         return sorted({n.split("|", 1)[1] for r in self.roots if r.faces or not alive for n in r.names if n.startswith(step + "|")})

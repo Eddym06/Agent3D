@@ -106,7 +106,7 @@ Sigue siendo `nombre = operación términos`.
 | `offset a by 2 mm` | Aparta el borde: positivo hacia fuera (redondea las esquinas de fuera con arcos del radio), negativo hacia dentro |
 | `constrain a [relaciones…]` | Fija relaciones entre sus tramos y puntos; resuelve y da el dibujo |
 
-Todas llevan `at [x, y]` y `turn`. Si `at` es una lista de puntos, se repiten y se unen; entonces sus nombres llevan el número de copia, como `agujeros[1].side[0]`. En `svg` y `dxf`, un contorno dentro de otro es su hueco; dos contornos que se tocan o se superponen se niegan.
+Todas llevan `at [x, y]` y `turn`. Si `at` es una lista de puntos, se repiten y se unen; entonces sus nombres llevan el número de copia, desde 0, como `agujeros[1].side[0]`, el segundo. En `svg` y `dxf`, un contorno dentro de otro es su hueco; dos contornos que se tocan o se superponen se niegan.
 El dibujo se coloca después donde se use: en `add`, `cut` y `keep` con `h` (sin `h`, un corte o un `keep` atraviesan de lado a lado), en `revolve` como el contorno que gira (`x` es el radio e `y` el alto) y en `sweep` como la sección que sigue el recorrido.
 
 **Nombres del borde.** Cada tramo del borde lleva nombre desde que nace: `base.side[0]`, `base.corner[0]` en los arcos. Al combinar, un tramo que sigue por el mismo sitio conserva el nombre (aunque se parta en dos o se una a otro); si hay duda, lo pierde y toma uno nuevo del paso que lo crea. Al levantar el dibujo, **cada tramo da una cara** con ese nombre: `placa.base.side[0]`, `placa.cuerpo.corner[1]`, `placa.taladro.side[0]`; además tiene las seis direcciones (`top`, `bottom`, `left`…) y `sides`.
@@ -248,7 +248,7 @@ Todo paso que crea caras les pone nombre: `paso.cara`.
 - `start` es la base, `end` el otro extremo, `sides` las de alrededor, `side[0]` cada una.
 - `top bottom left right front back` según hacia dónde miraban **al crearse**, en los ejes de su bloque.
 - En un corte son las de lo que se quita: el fondo de un hueco vertical es `bottom`.
-- Las copias se numeran: `mas[2].top`. Sin número, todas.
+- Lo que se repite se numera desde 0 en el orden de sus puntos: `taladro[2].side` es el tercero. Sin número, todas. En `repeat` y `spin` el 0 es el original, que no se rehace: su primera copia es `mas[1]`.
 - Lo de dentro de un componente: `caja.poste.top`.
 - El nombre del paso solo vale por todas sus caras.
 
@@ -305,7 +305,7 @@ Las **medidas comunes** (`param`, `let`, `must`, `material`, `color`, `supply`) 
 
 Si dos piezas se meten una en otra, el conjunto se niega: dice cuáles y cuánto se solapan. Tocar una cara no es cortarse.
 
-**Repetir una pieza.** Una pieza declarada una vez se coloca varias veces: `at` admite una lista de puntos o `row`, `grid` o `ring`. Las copias se numeran desde 1 y se llaman `pata[1]`, `pata[2]`…; con `as nombre` se les da un nombre propio (con varios puntos, `nombre[1]`…). `turn` puede ser un ángulo para todas o una lista con uno por copia. La geometría se calcula una sola vez y todas las copias la comparten. Cada copia tiene su sitio, sus caras y sus uniones: `joint fija = fixed base pata[1]`, `fit encaje = pata[1].cuerpo.side in …`. Añadir una copia al final no cambia el nombre de las demás. Se niegan dos copias con el mismo nombre y las copias que se cortan.
+**Repetir una pieza.** Una pieza declarada una vez se coloca varias veces: `at` admite una lista de puntos o `row`, `grid` o `ring`. Las copias se numeran desde 0, como las de un taladro repetido y también si solo hay una, y se llaman `pata[0]`, `pata[1]`…; con `as nombre` se les da un nombre propio (con varios puntos, `nombre[0]`…). `turn` puede ser un ángulo para todas o una lista con uno por copia. La geometría se calcula una sola vez y todas las copias la comparten. Cada copia tiene su sitio, sus caras y sus uniones: `joint fija = fixed base pata[0]`, `fit encaje = pata[0].cuerpo.side in …`. Con el nombre del grupo vale para todas: `joint fija = fixed base pata` da `fija[0]`, `fija[1]`…, así que el número de copias puede ser una medida; dos grupos se unen por parejas y tienen que tener las mismas copias. Añadir una copia al final no cambia el nombre de las demás. Se niegan dos copias con el mismo nombre y las copias que se cortan.
 
 **Subconjuntos.** Un `assembly` con nombre y etiqueta, declarado fuera:
 ```

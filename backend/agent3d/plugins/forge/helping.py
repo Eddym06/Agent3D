@@ -80,12 +80,13 @@ COPIAS Y SUBCONJUNTOS: tema subassemblies (place con varios puntos, fila o círc
 SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
 
 COPIAS DE UNA PIEZA. Se declara una vez y se coloca varias. La geometría se calcula una vez y se comparte.
-  place pata at ring(radio, 6)                         seis copias en círculo: pata[1] … pata[6]
+  place pata at ring(radio, 6)                         seis copias en círculo: pata[0] … pata[5]
   place pata at row([x0, y0, z0], [x1, y1, z1], 4)    en fila (también [ [x, y, z], [x, y, z], … ])
   place pata at ring(radio, 6) turn giros              turn puede ser un ángulo o una lista con uno por copia
   place pata as pata_izq at [0, 0, 0]                  nombre propio para una copia
   place pata as pata_der at [20 mm, 0, 0]
-Las copias se numeran desde 1 y añadir una al final no cambia el nombre de las demás. Cada copia tiene sus caras y sus uniones: joint fija = fixed base pata[1], fit encaje = pata[1].c.side in … .
+Las copias se numeran desde 0, como las de un taladro repetido, también si solo hay una, y añadir una al final no cambia el nombre de las demás.
+Una unión o un encaje con el nombre del grupo vale para todas: joint fija = fixed base pata da fija[0], fija[1]… Con pata[0] es solo esa. Así el número de copias puede ser una medida.
 Se niegan dos copias con el mismo nombre y las copias que se cortan entre sí.
 
 SUBCONJUNTOS. Un assembly con nombre y medidas de entrada se declara fuera del principal y se usa como un bloque:

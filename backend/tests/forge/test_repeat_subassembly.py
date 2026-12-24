@@ -7,6 +7,7 @@ import pathlib
 import statistics
 import time
 
+import numpy as np
 import pytest
 
 from agent3d.core.errors import A3DError
@@ -44,10 +45,10 @@ assembly "Soporte" {
   piece pata "Pata" { cuerpo = add box [diam, diam / 2, alto] at [0, 0, 0] }
   place base at [0, 0, 0]
   place pata on base.plato.top at ring(radio, 6)
-  joint fija = fixed base pata[1]
+  joint fija = fixed base pata[0]
 }'''
     out = make(source)
-    assert [p.name for p in out.pieces] == ["base", "pata[1]", "pata[2]", "pata[3]", "pata[4]", "pata[5]", "pata[6]"]
+    assert [p.name for p in out.pieces] == ["base", "pata[0]", "pata[1]", "pata[2]", "pata[3]", "pata[4]", "pata[5]"]
     assert out.pieces[0].body.volume == pytest.approx(PI * 40**2 * 5)
     assert len({id(p.body.shape) for p in out.pieces[1:]}) == 1, "la geometría se calcula una sola vez"
     for p in out.pieces[1:]:
@@ -56,8 +57,8 @@ assembly "Soporte" {
         assert p.matrix[2, 3] == pytest.approx(5)
     assert out.pieces[1].matrix[:3, 3] == pytest.approx([25, 0, 5])
     assert out.pieces[2].matrix[:3, 3] == pytest.approx([12.5, 25 * math.sin(PI / 3), 5])
-    assert out.shared == [["pata[1]", "pata[2]", "pata[3]", "pata[4]", "pata[5]", "pata[6]"]]
-    assert (out.joints[0].parent, out.joints[0].child) == ("base", "pata[1]")
+    assert out.shared == [["pata[0]", "pata[1]", "pata[2]", "pata[3]", "pata[4]", "pata[5]"]]
+    assert (out.joints[0].parent, out.joints[0].child) == ("base", "pata[0]")
     assert sum(p.body.volume for p in out.pieces) == pytest.approx(PI * 40**2 * 5 + 6 * 10 * 5 * 20)
     # Cambiar una medida común rehace las seis copias y conserva sus nombres.
     big = make(source, {"diam": 12})
@@ -75,7 +76,7 @@ assembly "Fila" {
   place p on base.c.top at row([-30 mm, 0], [-10 mm, 0], 3) turn giros
 }'''
     out = make(source)
-    assert [p.name for p in out.pieces] == ["base", "p[1]", "p[2]", "p[3]"]
+    assert [p.name for p in out.pieces] == ["base", "p[0]", "p[1]", "p[2]"]
     assert [round(float(p.matrix[0, 3]), 6) for p in out.pieces[1:]] == [-30, -20, -10]
     for got, want in zip(out.pieces[1:], (0, 30, 60), strict=True):
         assert math.degrees(math.atan2(got.matrix[1, 0], got.matrix[0, 0])) == pytest.approx(want)
@@ -93,8 +94,8 @@ assembly "Fila" {
     more = listed.replace("[-30, 0], [-10, 0], [10, 0]", "[-30, 0], [-10, 0], [10, 0], [30, 0]")
     first = make(listed)
     second = make(more)
-    assert [p.name for p in first.pieces] == ["base", "p[1]", "p[2]", "p[3]"]
-    assert [p.name for p in second.pieces] == ["base", "p[1]", "p[2]", "p[3]", "p[4]"]
+    assert [p.name for p in first.pieces] == ["base", "p[0]", "p[1]", "p[2]"]
+    assert [p.name for p in second.pieces] == ["base", "p[0]", "p[1]", "p[2]", "p[3]"]
     for a, b in zip(second.pieces[:4], first.pieces, strict=True):
         assert a.matrix[:3, 3] == pytest.approx(b.matrix[:3, 3])
     # Nombres propios con as, y colisión de nombres.
@@ -246,8 +247,8 @@ assembly "M" {
   place p on base.c.top at [[-40, 0], [0, 0], [40, 0]] mm
 }'''
     out = make(source)
-    assert [p.name for p in out.pieces] == ["base", "p[1].a", "p[1].b", "p[2].a", "p[2].b", "p[3].a", "p[3].b"]
-    assert out.shared == [["p[1].a", "p[2].a", "p[3].a"], ["p[1].b", "p[2].b", "p[3].b"]]
+    assert [p.name for p in out.pieces] == ["base", "p[0].a", "p[0].b", "p[1].a", "p[1].b", "p[2].a", "p[2].b"]
+    assert out.shared == [["p[0].a", "p[1].a", "p[2].a"], ["p[0].b", "p[1].b", "p[2].b"]]
     assert [p.matrix[0, 3] for p in out.pieces[1:]] == pytest.approx([-40, -40, 0, 0, 40, 40])
     # Añadir una copia al final no cambia los nombres anteriores.
     more = source.replace("[[-40, 0], [0, 0], [40, 0]]", "[[-40, 0], [0, 0], [40, 0], [80, 0]]")
@@ -319,7 +320,7 @@ assembly "M" {
   place p at [[0, 0, 0], [9 mm, 0, 0]]
 }'''
     e = fails(cutting)
-    assert "se cortan" in e.message and "p[1]" in e.message and "p[2]" in e.message
+    assert "se cortan" in e.message and "p[0]" in e.message and "p[1]" in e.message
     touching = cutting.replace("[9 mm, 0, 0]", "[10 mm, 0, 0]")
     ok = make(touching)
     assert sum(p.body.volume for p in ok.pieces) == pytest.approx(2 * 1000 + 1)
@@ -378,7 +379,7 @@ assembly "M" {
     assert t20 < 2 * t1, f"20 copias tardan {t20 / t1:.2f} veces lo de una"
     out = make(twenty)
     assert len(out.pieces) == 21
-    assert out.shared == [[f"p[{k}]" for k in range(1, 21)]]
+    assert out.shared == [[f"p[{k}]" for k in range(20)]]
 
 
 def test_samples_hold_ranges_against_hand_counts_and_never_overlap():
@@ -389,8 +390,9 @@ def test_samples_hold_ranges_against_hand_counts_and_never_overlap():
     assert all(p.body.volume == pytest.approx(PI * 4**2 * 24) for p in out.pieces[1:])
     for name, value in [(x["name"], v) for x in out.params for v in (x.get("options") or (x["min"], x["max"]))]:
         changed = make(with_params(support, {name: value}))
-        assert [p.name for p in changed.pieces] == [p.name for p in out.pieces]
         values = {x["name"]: x["value"] for x in changed.params}
+        assert [p.name for p in changed.pieces] == ["base", *(f"pata[{k}]" for k in range(int(values["patas"])))]
+        assert len(changed.joints) == values["patas"]
         assert changed.pieces[0].body.volume == pytest.approx(PI * (values["cuerpo"] / 2) ** 2 * values["grueso"])
         assert all(f.body.volume == pytest.approx(PI * (values["pata"] / 2) ** 2 * values["alto"]) for f in changed.pieces[1:])
 
@@ -413,3 +415,48 @@ def test_samples_hold_ranges_against_hand_counts_and_never_overlap():
     for i in range(len(wider.pieces)):
         for j in range(i + 1, len(wider.pieces)):
             assert overlap_volume(wider.pieces[i], wider.pieces[j]) == pytest.approx(0, abs=1e-4)
+
+
+GROUP = """forgedown 1
+assembly "x" {
+  param n = 4 in 1..8
+  piece base "Base" {
+    c = add box [120, 120, 5] mm at [0, 0, 0]
+    h = cut cylinder d 6 mm h 5 mm at ring(40 mm, n)
+  }
+  piece eje "Eje" { c = add cylinder d 5 mm h 20 mm at [0, 0, 0] }
+  place base at [0, 0, 0]
+  place eje at ring(40 mm, n)
+  joint gira = revolute base eje on eje.c.side limits -10 deg to 10 deg
+  fit uno = eje[0].c.side in base.h[0].side kind turn clearance 0.5 mm
+}"""
+
+
+@pytest.mark.parametrize("n", [1, 2, 4, 7])
+def test_a_joint_on_the_group_is_one_per_copy_and_numbers_match_the_holes(n):
+    out = engine.make_assembly(GROUP, {"n": n})
+    assert [(j.name, j.child) for j in out.joints] == [(f"gira[{k}]", f"eje[{k}]") for k in range(n)], "la primera copia no cambia de nombre al añadir otra"
+    for j, p in zip(out.joints, out.pieces[1:], strict=True):
+        assert np.allclose(j.origin[:2], p.matrix[:2, 3], atol=1e-6) and j.limits == (-10, 10)
+    assert out.fits[0].shaft_piece == "eje[0]", "la copia 0 va en el agujero 0"
+
+
+def test_groups_with_different_copies_do_not_pair():
+    source = GROUP.replace("  place eje at", '  piece t "T" { c = add box [3, 3, 3] mm at [0, 0, 0] }\n  place t on base.c.top at [[50, 50], [40, 50]] mm\n  place eje at').replace("revolute base eje on eje.c.side limits -10 deg to 10 deg", "fixed t eje")
+    with pytest.raises(A3DError, match="no hay las mismas copias"):
+        engine.make_assembly(source)
+
+
+def test_copies_in_the_project_share_their_shape_and_keep_who_they_are(rt, run):
+    source = (ROOT / "examples" / "forgedown" / "soporte_patas.forge").read_text(encoding="utf-8")
+    run("project.new", name="Soporte")
+    out = run("forge.create", source=source)
+    who = {x["piece"]: x["part"] for x in out["pieces"]}
+    doc = rt.project.document
+    assert len(doc.parts) == 7 and len(doc.joints) == 6 and len(doc.geometries) == 2, "seis patas, una sola forma guardada"
+    fewer = run("forge.edit", part=who["pata[1]"], params={"patas": 5, "alto": 30})
+    now, doc = {x["piece"]: x["part"] for x in fewer["pieces"]}, rt.project.document
+    assert now == {k: v for k, v in who.items() if k != "pata[5]"} and len(doc.joints) == 5
+    assert len({doc.parts[v].geometry for k, v in now.items() if k != "base"}) == 1
+    run("project.undo")
+    assert set(rt.project.document.parts) == set(who.values())

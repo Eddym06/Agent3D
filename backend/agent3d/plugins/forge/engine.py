@@ -845,7 +845,7 @@ def _face_axis(state: _PieceState, face: Any) -> _Axis:
 
 
 def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
-    vals: dict[str, Any] = {"on": None, "on_axis": None, "at": None, "dir": None, "turn": 0.0, "lift": 0.0, "flip": False, "as": None}
+    vals: dict[str, Any] = {"on": None, "on_axis": None, "at": None, "dir": None, "turn": 0.0, "lift": 0.0, "flip": False, "as": None, "many": False}
     seen: set[str] = set()
     terms, i = stmt.terms, 0
     while i < len(terms):
@@ -887,7 +887,8 @@ def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
             else:
                 vals["on"] = v
         elif key == "at":
-            vals["at"] = b.place(value(v, scope))
+            spots = value(v, scope)
+            vals["at"], vals["many"] = b.place(spots), bool(isinstance(spots, list) and spots and isinstance(spots[0], list))
         elif key == "dir":
             vals["dir"] = _direction(v, scope)
         elif key == "turn":
@@ -923,10 +924,39 @@ def _place_at(orientation: np.ndarray, spot: np.ndarray) -> np.ndarray:
     return m
 
 
-def _copy_names(target: str, alias: str | None, count: int) -> list[str]:
-    if alias is None:
-        return [target] if count == 1 else [f"{target}[{k}]" for k in range(1, count + 1)]
-    return [alias] if count == 1 else [f"{alias}[{k}]" for k in range(1, count + 1)]
+def _copy_names(name: str, many: bool, count: int) -> list[str]:
+    """Una lista de puntos numera siempre y desde 0, como todo en el lenguaje, también si es de uno: así pasar de una copia a dos no cambia el nombre de la primera."""
+    return [f"{name}[{k}]" for k in range(count)] if many else [name]
+
+
+def _groups_in(node: Any, groups: dict[str, int]) -> set[str]:
+    """Los grupos de copias que un término nombra enteros: `pata`, `pata.poste.side`; no `pata[2]`."""
+    if isinstance(node, s.Name):
+        return {node.id} & set(groups)
+    if isinstance(node, s.Attr) or (isinstance(node, s.Index) and not isinstance(node.of, s.Name)):
+        return _groups_in(node.of, groups)
+    return set()
+
+
+def _of_copy(node: Any, groups: set[str], k: int) -> Any:
+    if isinstance(node, s.Name):
+        return s.Index(node, s.Num(float(k))) if node.id in groups else node
+    if isinstance(node, s.Attr) or (isinstance(node, s.Index) and not isinstance(node.of, s.Name)):
+        return replace(node, of=_of_copy(node.of, groups, k))
+    return node
+
+
+def _per_copy(stmt: s.Stmt, groups: dict[str, int], spots: tuple[int, ...]) -> list[s.Stmt]:
+    """Una unión o un encaje que nombra un grupo entero es uno por copia: `fija[0]`, `fija[1]`… Con dos grupos, van por parejas.
+    `spots` son los términos donde va una pieza o una cara; en los demás, una palabra igual es otra cosa."""
+    where = {i for i in spots if i < len(stmt.terms)} | {i + 1 for i, t in enumerate(stmt.terms[:-1]) if i > 2 and isinstance(t, s.Name) and t.id == "on"}
+    named = set().union(*(_groups_in(stmt.terms[i], groups) for i in where)) if where else set()
+    if not named:
+        return [stmt]
+    if len({groups[n] for n in named}) > 1:
+        raise Wrong(f"no hay las mismas copias de cada: {', '.join(f'{groups[n]} de «{n}»' for n in sorted(named))}.", "Con dos grupos se unen por parejas. Di cuál con su número, como pata[1].")
+    count = groups[next(iter(named))]
+    return [replace(stmt, name=f"{stmt.name}[{k}]", terms=[_of_copy(t, named, k) if i in where else t for i, t in enumerate(stmt.terms)]) for k in range(count)]
 
 
 def _transformed(m: np.ndarray, q: Any, direction: bool = False) -> tuple[float, float, float]:
@@ -973,7 +1003,7 @@ def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dic
 
 def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, piece_sources: dict[str, _PieceSource], use_sources: dict[str, _UseSource],
                  declared: set[str], copies_by_source: dict[str, list[list[_PieceState]]], used_names: set[str], joints: list[JointOut], fits: list[FitOut],
-                 joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str]) -> None:
+                 joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str], groups: dict[str, int]) -> None:
     if stmt.when is not None:
         raise Wrong("«when» no vale en place.", "Coloca la pieza siempre o quita la condición.")
     target = stmt.name
@@ -1045,7 +1075,9 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
         for k, q in enumerate(pts):
             spot = np.array((float(q[0]), float(q[1]), 0.0)) if len(q) == 2 else np.array(q, float)
             mats.append(_place_at(orientations[k], spot + n * lift))
-    names = _copy_names(target, alias, len(mats))
+    names = _copy_names(alias or target, vals["many"], len(mats))
+    if vals["many"]:
+        groups[alias or target] = len(mats)
     for name in names:
         allowed = name == target and name not in used_names and name not in states
         if name in used_names or name in states or (name in declared and not allowed):
@@ -1509,10 +1541,11 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
     joint_names: set[str] = set()
     pairs: dict[frozenset[str], str] = {}
     fit_names: set[str] = set()
+    groups: dict[str, int] = {}
     places = [x for x in block.body if x.kind == "place"]
     for st in places:
         try:
-            _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs)
+            _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs, groups)
         except Wrong as w:
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for name, source in piece_sources.items():
@@ -1531,10 +1564,11 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
         if st.kind not in ("joint", "fit"):
             continue
         try:
-            if st.kind == "joint":
-                joints.append(_apply_joint(st, states, common_scope, joint_names, pairs))
-            else:
-                fits.append(_apply_fit(st, states, common_scope, fit_names))
+            for one in _per_copy(st, groups, (1, 2) if st.kind == "joint" else (0, 2)):
+                if st.kind == "joint":
+                    joints.append(_apply_joint(one, states, common_scope, joint_names, pairs))
+                else:
+                    fits.append(_apply_fit(one, states, common_scope, fit_names))
         except Wrong as w:
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for p in pieces:
