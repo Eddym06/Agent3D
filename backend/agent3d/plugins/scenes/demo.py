@@ -172,7 +172,35 @@ def garden_prop(model: Model, position: Vec3, language: str, did: str, angle: fl
 DemoPlace = Literal["workshop", "garden"]
 
 
+class DemoActor(Params):
+    """Movimiento ilustrado. La zona se da como centro, semiejes X e Y en milímetros."""
+    id: str = Field(pattern=ID, min_length=1)
+    model: Literal["cat", "dog", "gardener"]
+    position: Vec3
+    rotation: float = Field(-90, ge=-360, le=360, description="Grados alrededor de Z")
+    behavior: Literal["wander", "stay", "sit"] = "wander"
+    zone: tuple[float, float, float, float] = Field(description="x, y, semiancho y semifondo en mm")
+
+    @model_validator(mode="after")
+    def inside(self) -> DemoActor:
+        x, y, w, h = self.zone
+        if not (0 < w <= 20000 and 0 < h <= 20000 and abs(self.position[0] - x) <= w and abs(self.position[1] - y) <= h):
+            raise ValueError("Pon al personaje dentro de su zona.")
+        return self
+
+
+def cast(center: tuple[float, float], z: float, bench: tuple[float, float]) -> list[DemoActor]:
+    x, y = center
+    half = bench[0] / 2
+    result = []
+    for model, dx, dy, turn in [("cat", -half - 438, 530, -43), ("dog", half + 525, 664, -116), ("gardener", -half - 1400, 860, -62)]:
+        result.append(DemoActor(id=model, model=model, position=(x + dx, y + dy, z), rotation=turn,
+                                zone=(x + dx, y + dy, 188, 304)))
+    return result
+
+
 class DemoData(Params):
+    actors: list[DemoActor] = Field([], max_length=8)
     title: str = Field(min_length=1, max_length=120)
     place: DemoPlace = "workshop"
     table_z: float = Field(description="Altura del banco, mm del mundo")
@@ -208,10 +236,12 @@ def _get(doc: Document, did: str | None) -> dict[str, Any]:
 
 def check(doc: Document, d: DemoData) -> None:
     """Todo lo que se nombra existe y se puede accionar."""
-    ids = [x.id for x in d.props]
+    if d.actors and d.place != "garden":
+        raise A3DError("actor_place", "Los personajes necesitan el jardín.", hint="Elige place=garden.")
+    ids = [x.id for x in [*d.props, *d.actors]]
     if len({*ids}) != len(ids) or set(ids) & set(doc.parts) or "block" in ids:
         raise A3DError("demo_ids", "Hay objetos con el mismo identificador o con el de una pieza.", hint="Usa un `id` distinto para cada objeto.")
-    known = {*doc.parts, *ids}
+    known = {*doc.parts, *(p.id for p in d.props)}
 
     def need(what: str) -> None:
         if what not in known:
@@ -258,7 +288,7 @@ def _save(ctx: Context, did: str, data: DemoData, author: str, auto: bool, langu
 
 def summary(item: dict[str, Any], doc: Document) -> dict[str, Any]:
     d = item["data"]
-    return {"id": item["id"], "place": d.get("place", "workshop"), "title": d["title"], "author": item["author"], "changed": item["design"] != design_key(doc),
+    return {"actors": d.get("actors", []), "id": item["id"], "place": d.get("place", "workshop"), "title": d["title"], "author": item["author"], "changed": item["design"] != design_key(doc),
             "buttons": [{"id": b["id"], "text": b["text"], "on": b["on"]} for b in d["buttons"]], "readouts": [r["id"] for r in d["readouts"]],
             "props": [{"id": p["id"], "name": p["name"]} for p in d["props"]], "assumptions": d["assumptions"]}
 
@@ -372,9 +402,11 @@ def propose(ctx: Context, language: str, place: DemoPlace = "workshop") -> DemoD
             at = (float(center[0]) + x + direction * max(0.0, float(span[0]) / 2 - 123),
                   float(center[1]) + y + max(0.0, float(span[1]) / 2 - 70), round(table + 0.3, 2))
             props.append(garden_prop(model, at, language, model, {"trowel": 14, "watering_can": 55}.get(model, 0)))
+    bench = surface(place, span)
+    actors = cast(tuple(center.tolist()), round(table, 2) - (750 if bench[0] == 1600 else 0), bench) if place == "garden" else []
     return DemoData(
-        place=place, title=say["title" if place == "workshop" else "garden"].format(name=doc.name)[:120], table_z=round(table, 2), center=tuple(center.tolist()),
-        bench=surface(place, span), block=block, anchors=anchors,
+        place=place, actors=actors, title=say["title" if place == "workshop" else "garden"].format(name=doc.name)[:120], table_z=round(table, 2), center=tuple(center.tolist()),
+        bench=bench, block=block, anchors=anchors,
         props=props, buttons=buttons, readouts=readouts, screws=screws, assumptions=assumptions)
 
 
@@ -499,6 +531,7 @@ def _around(say: dict[str, str], center: np.ndarray, span: np.ndarray, z: float,
 
 
 class DemoParams(Params):
+    actors: list[DemoActor] | None = Field(None, max_length=8)
     place: DemoPlace | None = None
     demo: str | None = Field(None, description="Abrir esta; si falta, la última del proyecto o, si no hay ninguna, una nueva")
     fresh: bool = Field(False, description="Proponer otra vez la demo con el diseño de ahora, en lugar de la guardada")
@@ -520,15 +553,18 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
         item = next((v for v in reversed(items.values()) if v["data"].get("place", "workshop") == place), None)
     language = p.language or (item or {}).get("language", "es")
     # Una propuesta automática se rehace sola si el diseño o el idioma cambian; la que alguien retocó se respeta.
-    if item is None or (item["auto"] and (item["design"] != design_key(ctx.doc) or item["language"] != language)):
+    if item is None or p.actors is not None or (item["auto"] and (item["design"] != design_key(ctx.doc) or item["language"] != language)):
         ctx.job.progress(None, "Preparando la demo")
-        project, data = ctx.app.project, propose(ctx, language, place)
+        project = ctx.app.project
+        data = DemoData.model_validate(item["data"]) if item and p.actors is not None else propose(ctx, language, place)
+        if p.actors is not None:
+            data.actors = p.actors
         did = item["id"] if item else next((k for k, v in items.items() if v["auto"] and v["data"].get("place", "workshop") == place), None) or new_id("dm")
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se preparaba la demo.")
-        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", True, language),
+        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", p.actors is None, language),
                    # Que la persona mire la demo no cambia su proyecto; lo que pide la IA o rehacerla a propósito, sí.
-                   history=ctx.actor == "agent" or p.fresh or p.place is not None)
+                   history=ctx.actor == "agent" or p.fresh or p.place is not None or p.actors is not None)
         item = demos(ctx.app.project.document)[did]
     else:
         check(ctx.doc, DemoData.model_validate(item["data"]))
@@ -544,6 +580,7 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
 
 
 class DemoEditParams(Params):
+    actors: list[DemoActor] | None = Field(None, max_length=8)
     place: DemoPlace | None = None
     demo: str | None = Field(None, description="Si falta, la última")
     title: str | None = Field(None, min_length=1, max_length=120)

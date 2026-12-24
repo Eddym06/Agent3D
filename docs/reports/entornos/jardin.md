@@ -16,4 +16,12 @@ Con la prensa seleccionar Jardín o ejecutar `scenes.demo {"place":"garden"}`. P
 
 [Terraza y mesa](jardin/terraza.webp). Los primeros arbustos eran transparentes, los tallos repetían la misma curva y el guante tenía la palma plana. Aumenté la cobertura, varié las enredaderas y rehíce el cuero. La geometría nace de semillas fijas. Los modelos se generan al montar. Madera CC0 reutilizada, fuentes en docs/LICENSES.md. En Chrome se elevó la pelota 110 mm con motion.live_pull, se soltó y se reinició. El resto inicial no mostró desplazamientos en 0,3 s. Los choques de las herramientas son aproximados. Pasan 11 pruebas de demo y el chequeo de tipos.
 
-Fase 3. Queda afinar el encuadre de los útiles laterales y probar agarre manual. Sigue modelado y movimiento de personajes. Faltan pruebas de conjunto, memoria y fluidez.
+## Personajes
+
+En la barra, Ver jardín y Ver diseño. [Conjunto](jardin/jardin.webp) · [Atigrado](jardin/gato.webp) · [Marcha](jardin/camina.webp) · [Sentado](jardin/paso.webp) · [Collie](jardin/perro.webp) · [Descanso](jardin/collie.webp) · [Jardinera](jardin/jardinera.webp) · [Saludo](jardin/saluda.webp).
+
+La búsqueda de animales riggeados dio bípedos y modelos de baja poligonización. Usé tres figuras propias. Al revisar en Chrome el primer perro tenía el hocico cortado, el gato presentaba una cola segmentada y el sombrero dejaba salir el pelo. Aumenté el campo de muestreo, uní la cola con anillos y amplié la copa. En la primera vista general la jardinera miraba al fondo, el árbol le tapaba la cabeza y la mesa cortaba al gato. Separé las rutas, cambié el árbol y añadí el giro de vuelta. Las tomas de detalle usan la cámara del visor y la pausa de movimiento reducido, y las de acción el reloj de la Demo.
+
+La marcha y las miradas son animaciones. Los animales tienen piel ligada a huesos. La persona tiene articulaciones por grupos. Los tres evitan el frente del diseño y las posiciones de partida de las cosas. El apoyo de patas, el giro y el gesto de aseo son aproximados. Los personajes no participan en el cálculo de fuerzas. El tamaño de los tres modelos externos es cero bytes, se generan con código.
+
+Fase 4. Verificados encuadre, cambio de postura, apariciones, andar y reducción del movimiento en Chrome. A medias la reacción ante obstáculos móviles. Sigue el catálogo. Sin probar todavía el ciclo de memoria ni persistencia de los personajes.

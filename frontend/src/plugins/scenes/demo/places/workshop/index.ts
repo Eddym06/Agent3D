@@ -122,7 +122,7 @@ const LOOKS: Record<string, () => MeshStandardMaterial> = {
 };
 
 export interface Placed { prop: DemoProp; mesh: Mesh }
-export interface Workshop { group: Group; props: Map<string, Placed>; still: Mesh[]; /** Calzo bajo el conjunto. */ block: Mesh | null; studio: Omit<Studio, "render" | "outline" | "scale">; dispose(): void }
+export interface Workshop { update?(dt: number, target?: Vector3): void; group: Group; props: Map<string, Placed>; still: Mesh[]; /** Calzo bajo el conjunto. */ block: Mesh | null; studio: Omit<Studio, "render" | "outline" | "scale">; dispose(): void }
 
 export function build(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boolean): Workshop {
   const group = new Group(), trash: { dispose(): void }[] = [], still: Mesh[] = [], z = d.table_z, [cx, cy] = d.center, [long, deep] = d.bench, front = cy - deep * 0.38, back = front + deep;

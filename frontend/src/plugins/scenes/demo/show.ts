@@ -210,6 +210,11 @@ export function mountDemo(scene: SceneApi, d: DemoData, build: Build): Show {
       }
     }
     moveHand(dt);
+    if (shop.update && motionScale()) {
+      const part = useLive.getState().state?.pulling?.[0]?.part;
+      shop.update(Math.min(dt, 0.1), held?.aim ?? (part ? meshOf(part)?.getWorldPosition(new Vector3()) : undefined));
+      scene.invalidate();
+    }
     // Si el equipo no llega, se baja la resolución y, al final, los efectos.
     if (document.hidden || ++warm < 40 || dt >= 0.1) return;
     slow = dt > 0.0195 ? slow + 1 : Math.max(slow - 0.5, 0);

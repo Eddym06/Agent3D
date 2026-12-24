@@ -62,6 +62,9 @@ Comprobado el 24-12-2026. El jardín reutiliza la teca ya procesada del taller. 
 | [clara.webp](https://polyhaven.com/a/cherry_veneer) | CC0 1.0 | Calzo del diseño |
 | [index.ts](../frontend/src/plugins/scenes/demo/places/garden/index.ts) | MIT, obra original | Cielo, luz, piedra, madera y distribución |
 | [planting.ts](../frontend/src/plugins/scenes/demo/places/garden/planting.ts) | MIT, obra original | Árbol, hiedra, césped y flores generados al abrir |
+| [pets.ts](../frontend/src/plugins/scenes/demo/places/garden/pets.ts) | MIT, obra original | Piel, esqueleto y poses del atigrado y del collie |
+| [gardener.ts](../frontend/src/plugins/scenes/demo/places/garden/gardener.ts) | MIT, obra original | Costura por secciones, huesos y movimiento de la jardinera |
+| [cast.ts](../frontend/src/plugins/scenes/demo/places/garden/cast.ts) | MIT, obra original | Recorridos y comportamiento |
 | [objects.ts](../frontend/src/plugins/scenes/demo/places/garden/objects.ts) | MIT, obra original | Modelos generados en milímetros |
 
 ## Modelos que se descargan con permiso (no van en el repo)

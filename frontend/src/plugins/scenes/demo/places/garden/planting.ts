@@ -83,7 +83,7 @@ export function planting(yard: Group, back: number, fence: number, wood: MeshSta
     for (let j = 0; j < 6; j++) leaves.leaf(top.clone().addScaledVector(up, 4), j, r * 0.32, r * 0.4, 5, 3, tint("#ffb331", 1.3));
   };
 
-  const tx = -1830, ty = back + 680;
+  const tx = -890, ty = back + 1120;
   let last = new Vector3(tx, ty, -35);
   for (let i = 1; i <= 5; i++) {
     const fork = new Vector3(tx + 210 * Math.sin(i * 0.81), ty + 57 * i, 350 * i);
@@ -121,8 +121,8 @@ export function planting(yard: Group, back: number, fence: number, wood: MeshSta
     }
   }
   for (let i = 0; i < 24; i++) {
-    const x = -2800 + random() * 5500, y = back + 420 + random() * 680;
-    if (x < -1280 || x > 540) plant(x, y, 0, 420 + random() * 475, 350, 250, "#819744");
+    const x = -2800 + random() * 5500, y = back + 660 + random() * 950;
+    if (x < -1500 || x > 760) plant(x, y, 0, 420 + random() * 475, 350, 250, "#819744");
   }
   const petals = ["#fff8de", "#ff9875", "#fffcea", "#ffa92b", "#f05f51", "#be93ec"];
   for (let i = 0; i < 48; i++) {

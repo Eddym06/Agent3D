@@ -5,6 +5,7 @@ import {
   Vector3, type WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { cast } from "./cast";
 import { gardenObject } from "./objects";
 import { planting, seed } from "./planting";
 import { grain } from "../workshop";
@@ -76,7 +77,7 @@ export function build(pale: MeshStandardMaterial, d: DemoData, renderer: WebGLRe
     yard.add(mesh);
     return mesh;
   };
-  const patio = table ? 2400 : w / 2 + 400, back = table ? 1200 : t * 0.62 + 200;
+  const patio = Math.max(3050, w / 2 + 1500), back = Math.max(1620, t * 0.62 + 200);
   const lawn = material("#7d9246"), stone = material("#bbb5a5"), cedar = material("#9c8369"), rail = material("#776352");
   const random = seed(654);
   const mottled = (m: MeshStandardMaterial, scale: number, strength: number) => {
@@ -151,13 +152,15 @@ export function build(pale: MeshStandardMaterial, d: DemoData, renderer: WebGLRe
   dome.rotation.x = Math.PI / 2;
   dome.renderOrder = -10;
   yard.add(dome);
-  const region = new Box3(new Vector3(cx - w / 2, cy - t / 2, z + floor), new Vector3(cx + w / 2, cy + t * 0.62, z + (table ? 690 : w)));
+  const region = new Box3(new Vector3(cx - w / 2, cy - t / 2, z + floor), new Vector3(cx + w / 2, cy + t * 0.62, z + (table ? 1120 : w)));
+  // La cámara del suelo necesita sombras de las patas y del tronco además de la mesa.
+  if (table) region.expandByPoint(new Vector3(cx - 2450, cy + 1300, z + 1270)).expandByPoint(new Vector3(cx + 2050, cy - 400, z));
   return {
-    group, props, block, still: [],
+    group, props, block, still: [], update: cast(group, d, trash),
     studio: {
       environment: env.texture, intensity: dark ? 1.35 : 1.24, turn: new Euler(Math.PI / 2, 0, 0), exposure: dark ? 1.18 : 1.05, toneMapping: ACESFilmicToneMapping,
       key: { from: [-0.85, -0.58, dark ? 0.43 : 1], color: dark ? "#ffb673" : "#fff1db", power: dark ? 3.45 : 3.8, blur: 3.1 },
-      region, reach: { tilt: [0.09, 1.4], turn: [-1.25, 1.25], distance: [90, table ? 2500 : w] },
+      region, reach: { tilt: [0.09, 1.4], turn: [-1.25, 1.25], distance: [90, Math.max(6400, w * 2)] },
     },
     dispose() { trash.forEach((x) => x.dispose()); group.clear(); },
   };
