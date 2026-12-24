@@ -1935,11 +1935,11 @@ Empieza un diseño a partir de la forma actual de una pieza STEP. Sus medidas or
 `forge({"do": "adopt", "part": "p_1a2b3c4d"})`  
 
 ### forge(do="create")
-*Crear una pieza con ForgeDown* · modifica el proyecto; se deshace con project_history(do="undo")
+*Crear piezas con ForgeDown* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints.
+Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas.
 
-- `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }
+- `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }, o un assembly con varias piezas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
 
 `forge({"do": "create", "source": "forgedown 1\npart \"Separador\" {\n  material pla\n  param alto = 8 mm in 4..20 \"Alto\"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}"})`  
@@ -1947,7 +1947,7 @@ Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee ant
 ### forge(do="edit")
 *Cambiar un diseño* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a sus caras.
+Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a sus caras. En un conjunto vale cualquiera de sus piezas y se rehacen todas: las de `piece` nuevo se crean y las que ya no salen se borran.
 
 - `part`* (texto)
 - `params` (objeto): Medidas nuevas en su unidad: {"ancho": 50}
@@ -1974,7 +1974,7 @@ El lenguaje ForgeDown en una página, o una operación con sus campos, caras y e
 ### forge(do="read")
 *Leer un diseño* · consulta
 
-El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado.
+El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado. Si es de un conjunto, da también las demás piezas y sus uniones.
 
 - `part`* (texto)
 - `faces` (sí/no; por defecto `false`): Da también el id de cada cara, para medir o anotar

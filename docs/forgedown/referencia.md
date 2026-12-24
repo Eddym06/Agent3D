@@ -225,7 +225,7 @@ r = relief b.side[0] & b.side[1] d 4 mm
 ```
 
 ### `unfold`
-Desplegado: contorno, pliegues y ángulos, como datos (borrador).
+Desplegado de la pieza como está, con sus agujeros: contorno, pliegues y ángulos, como datos (borrador).
 
 | Campo | Qué es | |
 |---|---|---|

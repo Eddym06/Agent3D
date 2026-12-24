@@ -1,6 +1,6 @@
 forgedown 1
 part "Caja abierta de chapa" {
-  material pla
+  material aluminum
   color "#aa9977"
   supply cut
 

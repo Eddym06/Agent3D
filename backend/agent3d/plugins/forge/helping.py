@@ -24,31 +24,64 @@ part "Escuadra" {
   must mass < 60 g "que no pese"
 }'''
 
-RULES = """ForgeDown describe una pieza en texto. Se lee de arriba abajo, una orden por línea. mm, Z arriba, X a la derecha, −Y hacia quien mira.
+RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly (tema assembly). Se lee de arriba abajo y cada línea es una orden. mm, Z arriba, X a la derecha, −Y hacia quien mira.
 
 ÓRDENES
-  param nombre = 40 mm in 20..80 "Etiqueta"   medida cambiable; también param talla = M4 of [M3, M4, M5]
+  param nombre = 40 mm in 20..80 "Etiqueta"   medida que se puede cambiar. También: param talla = M4 of [M3, M4, M5]
   let nombre = fórmula o lista                valor calculado
-  nombre = operación valores campo valor …    un paso; al final, «when alto > 50 mm»
-  must mass < 60 g "motivo"                   se comprueba: volume, area, mass (con material), size.x|y|z o tus medidas
+  nombre = operación valores campo valor …    un paso. Al final puede llevar «when alto > 50 mm»
+  must mass < 60 g "motivo"                   se comprueba: volume, area, mass (con material), size.x, size.y, size.z o tus medidas
   material pla · color "#3366cc" · supply print|buy|cut|make
   // comentario
 
-UNIDADES. Longitud y ángulo la llevan: 5 mm, 30 deg; en lista, al final: [0, 10, 5] mm. Número suelto: cantidad o proporción (2*grueso; grueso + 2 no).
-SITIO. at [x, y, z] es el centro de la base; on cara apoya en ella (add sale, cut y hole entran) y at [x, y] desde su centro (de frente: x derecha, y arriba; horizontal: X e Y). on xy|xz|yz (+Z, −Y, +X). center: mitad a cada lado.
-RECORRIDOS. tube, sweep y coil siguen puntos [x, y, z] en sus ejes, que coloca at. Quiebros con bend (sin él: diámetro en tube, doble del punto más lejano en sweep); un corte los recorre hacia dentro; repetir el primero cierra. Caras: start, end, sides, side[0], bore.
-CARAS. paso.cara sigue a la cara aunque cambien las medidas: top bottom left right front back, start, end, sides, side[0]. En un corte, bottom es el fondo. Varias: a.top + b.top.
-ARISTAS. a.top & b.front = donde se tocan; a & b + c & d; a.top = todas las suyas; all; convex o concave filtran.
-ORDEN. Formas y cortes, copias, hollow y al final round y chamfer. Lo que el vaciado siga va antes de hollow (o con r en box). Lo redondeado no se copia. Con «round … all convex», taladra después.
-COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }; se usa pata h 30 mm on pie.bottom at [10, 10] mm; caras: p1.cuerpo.end."""
-CHAPA = "CHAPA. sheet: base; bend: pestaña (largo≥radio+2·grosor); relief: alivio antes de doblar; unfold: desplegado (K 0.4, borrador)."
+UNIDADES. Toda longitud y ángulo las lleva: 5 mm, 30 deg. En una lista pueden ir al final: [0, 10, 5] mm. Un número suelto es una cantidad o proporción: 2*grueso vale; grueso + 2 no.
+SITIO. at [x, y, z] es el centro de la base. on cara apoya en ella: add sale, cut y hole entran; entonces at [x, y] se cuenta desde el CENTRO de esa cara (de frente: x a la derecha, y arriba; en una horizontal, X e Y del diseño). on xy|xz|yz apoya en ese plano, que mira a +Z, −Y y +X. Con center, la forma queda mitad a cada lado de su base.
+RECORRIDOS. tube, sweep y coil siguen una lista de puntos [x, y, z] en los ejes de la forma, que es lo que se coloca con at. Los quiebros se redondean con bend (sin él, el diámetro en tube y el doble del punto más lejano en sweep); un corte recorre los puntos hacia dentro. Repitiendo el primer punto al final, el recorrido se cierra. Caras: start, end, sides, side[0] por tramo, y bore el hueco.
+CARAS. Se nombran paso.cara, y siguen siendo esa cara aunque cambien las medidas: pie.top bottom left right front back, start (su base), end (la otra), sides, side[0]. En un corte, bottom es el fondo. Varias: a.top + b.top.
+ARISTAS. a.top & b.front = donde se tocan; varias parejas: a & b + c & d; a.top = todas las suyas; all. Con convex o concave se filtran.
+ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Con «round … all convex», taladra después, o redondeará también las bocas de los agujeros.
+COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end.
+CHAPA. sheet hace la base, bend dobla una pestaña en un canto (largo ≥ radio + 2*grosor), relief alivia una esquina antes de doblar y unfold da el desplegado, un borrador."""
+
+ASSEMBLY = """CONJUNTOS: varias piezas con medidas comunes. Cada `piece` sale como una pieza del proyecto, colocada y con sus juntas.
+
+forgedown 1
+assembly "Bisagra" {
+  material pla
+  param eje     = 5 mm in 4..8 "Pasador"
+  param holgura = 0.25 mm in 0.1..0.5 "Holgura por lado"
+
+  piece hoja "Hoja" {
+    rulo    = add cylinder d eje + 5 mm h 30 mm at [0, 0, 0]
+    ala     = add box [30, 3, 30] mm at [18, 0, 0] mm
+    taladro = cut cylinder d eje + 2*holgura h 32 mm at [0, 0, -1] mm
+  }
+  piece pasador "Pasador" {
+    cuerpo = add cylinder d eje h 40 mm at [0, 0, 0]
+  }
+
+  place hoja at [0, 0, 0]
+  place pasador on axis hoja.taladro.side
+  joint giro = revolute hoja pasador on pasador.cuerpo.side limits -90 deg to 90 deg
+  fit encaje = pasador.cuerpo.side in hoja.taladro.side kind turn clearance holgura
+}
+
+ORDEN: medidas comunes (param, let, must, material, color, supply), piezas y, al final, place, joint y fit. Las medidas que se cambian van arriba; dentro de una pieza se usan. Fuera de su pieza, una cara se nombra pieza.paso.cara.
+place, una vez por pieza; la de referencia, antes:
+  place p at [x, y, z] dir x turn 30 deg         su origen en ese punto y su Z hacia dir
+  place p on otra.paso.top at [x, y] lift 2 mm   apoyada en una cara plana, desde su centro
+  place p on axis otra.paso.side lift 5 mm flip  su Z en el eje de un cilindro o agujero, desde donde empieza; flip le da la vuelta
+joint nombre = fixed | revolute | slider base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b. Una por pareja de piezas.
+fit nombre = eje in agujero kind press | snap | turn | slide clearance holgura. Es por lado y se comprueba: el agujero mide eje + 2*holgura.
+SE NIEGA si dos piezas se cortan al montarlas. No mira los choques al mover: para eso, motion.
+CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto."""
 
 ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidades", "units"}  # Se explican juntas
 
-DRAWN = """DIBUJOS PLANOS (z=0, no cambian la pieza). Con at [x, y] (lista: copias) y turn:
-  rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (3.er valor: radio de esquina) · svg "M …" · dxf texto
-  join a b · minus a b · common a b · fillet dibujo r [concave] · offset dibujo by 2 mm
-Se usan en add, cut, keep (con h; sin él atraviesan), revolve (x radio) y sweep. Cada tramo da una cara: paso.side[i], corner[i] en arcos. Ej.: r = rect [80, 50] mm r 4 mm · placa = add r h 5 mm at [0, 0, 0]"""
+DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
+  rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (un tercer valor redondea la esquina) · svg "M …" · dxf texto
+Combinar: join a b · minus a b · common a b · fillet dibujo r [concave] · offset dibujo by 2 mm
+Se usan con add, cut y keep (con h; sin él atraviesan), revolve (x es el radio) y sweep. Cada tramo del borde da una cara: paso.side[i], o corner[i] en los arcos. Ej.: base = rect [80, 50] mm r 4 mm · placa = add base h 5 mm at [0, 0, 0] · forma = join cuerpo oreja"""
 
 
 def _field(f: Field) -> str:
@@ -62,7 +95,7 @@ def _line(e: Entry) -> str:
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, CHAPA, "", "FORMAS para add, cut y keep. Sin nombre: entre paréntesis; opcional: ?. Además: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
                       "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
@@ -79,6 +112,8 @@ def describe(e: Entry) -> str:
 
 def topic(name: str) -> str:
     table = {**OPS, **SHAPES, **DRAWS, **FUNCS}
+    if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
+        return ASSEMBLY
     if name in ORDERS:
         return RULES.split("SITIO.")[0].split("\n\n", 1)[1].rstrip()
     if name in {f.name for f in PLACE}:

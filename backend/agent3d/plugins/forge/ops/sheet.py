@@ -13,7 +13,7 @@ from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common
 from ...retouch import solid
 from .. import drawing as dr
 from ..body import Body, center
-from ..engine import Drawn, Engine
+from ..engine import Drawn, Engine, transform
 from ..evaluate import Wrong
 from ..registry import PLACE, Field, op
 
@@ -343,64 +343,91 @@ def relief(e: Engine, step: str, a: Any) -> str:
     return f"Alivio de Ø{_mm(a.d)} mm en una esquina"
 
 
-def _base_drawing(sheet: Sheet, prefix: str) -> Any:
-    corners = [np.array((-sheet.width / 2, -sheet.depth / 2)), np.array((sheet.width / 2, -sheet.depth / 2)),
-               np.array((sheet.width / 2, sheet.depth / 2)), np.array((-sheet.width / 2, sheet.depth / 2))]
-    ways = [s[1][:2] for s in _sides(sheet)]
-    radii = [_relief_radius(sheet, i) for i in range(4)]
-
-    def v(p: np.ndarray) -> Vector:
-        return Vector(float(p[0]), float(p[1]), 0.0)
-
-    edges: list[Any] = []
-    for i in range(4):
-        start = corners[i] + ways[i] * radii[i]
-        end = corners[(i + 1) % 4] - ways[i] * radii[(i + 1) % 4]
-        if float(np.linalg.norm(end - start)) < 1e-7:
-            raise Wrong(f"el desplegado no tiene canto en el lado {i}: los alivios se lo comen.", "Usa alivios menores.")
-        edges.append(Edge.make_line(v(start), v(end)))
-        j = (i + 1) % 4
-        if radii[j] > 1e-9:
-            middle = corners[j] + radii[j] * solid._u(-ways[i] + ways[j])
-            edges.append(Edge.make_three_point_arc(v(corners[j] - ways[i] * radii[j]), v(middle), v(corners[j] + ways[j] * radii[j])))
-    try:
-        face = Face(Wire(edges))
-    except Exception as exc:
-        raise Wrong("el contorno de la chapa plana no cierra.", "Revisa los alivios y las medidas de la base.") from exc
-    if face.normal_at().Z < 0:
-        face = -face
-    return dr._make([face], (), prefix)
+def _frame(origin: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    m = np.eye(4)
+    m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, y, np.cross(x, y), origin
+    return m
 
 
-def _flat_drawing(sheet: Sheet, k: float, prefix: str, step: str) -> Any:
-    out = _base_drawing(sheet, prefix)
+def _allowance(fold: Fold, k: float, thickness: float) -> float:
+    """Lo que mide un pliegue en plano: el arco por donde la chapa ni estira ni encoge."""
+    return math.radians(fold.angle) * (fold.radius + k * thickness)
+
+
+def _slab(e: Engine, zone: np.ndarray, flat: np.ndarray, lo: tuple[float, float], hi: tuple[float, float]) -> list[Any]:
+    """Lo que queda de una zona plana de la chapa, cortada a medio grosor y llevada al plano: con sus agujeros y recortes de verdad."""
+    plane = Plane(origin=tuple(zone[:3, 3]), x_dir=tuple(zone[:3, 0]), z_dir=tuple(zone[:3, 2]))
+    size = (hi[0] - lo[0], hi[1] - lo[1])
+    cutter = plane * (Pos((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0) * Face.make_rect(*size))
+    got = solid._bool(BRepAlgoAPI_Common, cutter, e.body.shape)
+    if got is None:
+        return []
+    return [solid_moved(f, flat @ np.linalg.inv(zone)) for f in got.faces()]
+
+
+def solid_moved(shape: Any, m: np.ndarray) -> Any:
+    from build123d import Location
+
+    return shape.moved(Location(transform(m)))
+
+
+def _flat_face(e: Engine, sheet: Sheet, k: float, step: str) -> tuple[Any, list[str]]:
+    """El desplegado sale de la pieza tal como está, no de sus medidas: base y pestañas se cortan a medio grosor y se ponen en el plano.
+    Devuelve su cara y los pliegues que algún corte atraviesa, que no se pueden llevar al plano con exactitud."""
+    t, up = sheet.thickness, np.array((0.0, 0.0, 1.0))
+    zone = _axes(sheet) @ _frame(up * t / 2, np.array((1.0, 0, 0)), np.array((0, 1.0, 0)))
+    faces = _slab(e, zone, np.eye(4), (-sheet.width / 2, -sheet.depth / 2), (sheet.width / 2, sheet.depth / 2))
+    volume, crossed = sum(float(f.area) for f in faces) * t, []
     for fold in sheet.bends:
-        theta = math.radians(fold.angle)
-        allowance = theta * (fold.radius + k * sheet.thickness)
-        depth = allowance + fold.length
-        p = [tuple(_flat_point(sheet, fold.side, fold.start, 0.0)[:2]), tuple(_flat_point(sheet, fold.side, fold.end, 0.0)[:2]),
-             tuple(_flat_point(sheet, fold.side, fold.end, depth)[:2]), tuple(_flat_point(sheet, fold.side, fold.start, depth)[:2])]
-        arm = dr.trace_drawing(p, f"{prefix}.arm")
-        out = dr.combine_drawings("join", out, arm, prefix, step)
-    if len(out.faces) != 1:
-        raise Wrong("el desplegado sale en varios trozos.", "Revisa los pliegues y los alivios.")
-    return out
+        corner, u, out, _ = _sides(sheet)[fold.side]
+        theta, w = math.radians(fold.angle), -up if fold.down else up
+        start = corner + u * fold.start + (np.zeros(3) if fold.down else up * t)  # Donde nace el pliegue, por su cara de dentro
+        tangent = math.cos(theta) * out + math.sin(theta) * w
+        middle = start + fold.radius * w + (fold.radius + t / 2) * (math.sin(theta) * out - math.cos(theta) * w)
+        depth, wide = _allowance(fold, k, t), fold.end - fold.start
+        laid = _frame(corner + u * fold.start + out * depth, u, out)
+        arm = _slab(e, _axes(sheet) @ _frame(middle, u, tangent), laid, (0.0, 0.0), (wide, fold.length))
+        volume += sum(float(f.area) for f in arm) * t
+        whole = theta * ((fold.radius + t) ** 2 - fold.radius**2) / 2 * wide
+        flange = _make_bend(sheet, fold.side, fold.start, fold.end, fold.angle, 1e-3, fold.radius, fold.down)
+        left = _common_volume(e.body, Body(flange)) - 1e-3 * wide * t
+        if whole - left > 1e-3 * whole + 1e-2:
+            crossed.append(fold.step)
+        volume += min(left, whole)
+        faces += [*arm, solid_moved(Pos(wide / 2, depth / 2, 0) * Face.make_rect(wide, depth), _frame(corner + u * fold.start, u, out))]
+    extra = e.body.volume - volume
+    if extra > max(0.02 * e.body.volume, 1.0):
+        raise Wrong(f"la pieza tiene {_mm(extra)} mm³ que no salen de su base ni de sus pliegues, y no se pueden desplegar.", "Haz cada pestaña con «bend»: una copia o una simetría de otra no se despliega.")
+    if not faces:
+        raise Wrong("no queda chapa que desplegar.")
+    whole_flat = dr._make([faces[0]])
+    for f in faces[1:]:
+        whole_flat = dr.combine_drawings("join", whole_flat, dr._make([f]), "", step)
+    flat = whole_flat.faces
+    if len(flat) != 1:
+        raise Wrong(f"el desplegado sale en {len(flat)} trozos.", "Algún corte separa una pestaña de la base: revísalo.")
+    return flat[0], crossed
 
 
-def _contour(face: Any) -> list[dict[str, Any]]:
-    segments: list[dict[str, Any]] = []
-    for edge in dr._loop_edges(list(face.outer_wire().edges())):
-        a, b = edge.position_at(0), edge.position_at(1)
-        start, end = [round(float(a.X), 6), round(float(a.Y), 6)], [round(float(b.X), 6), round(float(b.Y), 6)]
-        if edge.geom_type.name == "LINE":
-            segments.append({"kind": "line", "from": start, "to": end})
+def _outline(wire: Any) -> list[dict[str, Any]]:
+    """Un borde como rectas, arcos y círculos. Otra curva se da con puntos cada 0,01 mm de flecha como mucho."""
+    said: list[dict[str, Any]] = []
+    at = lambda p: [round(float(p.X), 6) + 0.0, round(float(p.Y), 6) + 0.0]  # noqa: E731
+    for edge in dr._loop_edges(list(wire.edges())):
+        a, b, kind = edge.position_at(0), edge.position_at(1), edge.geom_type.name
+        if kind == "LINE":
+            said.append({"kind": "line", "from": at(a), "to": at(b)})
+        elif kind == "CIRCLE" and (a - b).length < 1e-6:
+            said.append({"kind": "circle", "center": at(edge.arc_center), "radius": round(float(edge.radius), 6)})
+        elif kind == "CIRCLE":
+            said.append({"kind": "arc", "from": at(a), "to": at(b), "through": at(edge.position_at(0.5)), "center": at(edge.arc_center), "radius": round(float(edge.radius), 6)})
         else:
-            centre = edge.arc_center
-            segments.append({"kind": "arc", "from": start, "to": end, "center": [round(float(centre.X), 6), round(float(centre.Y), 6)], "radius": round(float(edge.radius), 6)})
-    return segments
+            n = max(8, math.ceil(float(edge.length) / 0.5))
+            said.append({"kind": "points", "points": [at(edge.position_at(i / n)) for i in range(n + 1)]})
+    return said
 
 
-@op("unfold", "Desplegado: contorno, pliegues y ángulos, como datos (borrador)", [
+@op("unfold", "Desplegado de la pieza como está, con sus agujeros: contorno, pliegues y ángulos, como datos (borrador)", [
     Field("k", "number", "Factor K para este desplegado; sin él, el declarado en la chapa"),
 ], "b = sheet [60, 40] mm thickness 2 mm at [0, 0, 0]\np = unfold")
 def unfold(e: Engine, step: str, a: Any) -> str:
@@ -411,15 +438,12 @@ def unfold(e: Engine, step: str, a: Any) -> str:
     k = sheet.k if a.k is None else float(a.k)
     if not 0 <= k <= 1:
         raise Wrong(f"el factor K vale {_mm(k)} y tiene que estar entre 0 y 1.", "Usa un valor como 0.3 o 0.5.")
-    prefix = step.rsplit(".", 1)[-1]
-    drawing = _flat_drawing(sheet, k, prefix, step)
-    face = drawing.faces[0]
-    segments = _contour(face)
+    face, crossed = _flat_face(e, sheet, k, step)
     box = face.bounding_box()
     lo_x, lo_y, hi_x, hi_y = float(box.min.X), float(box.min.Y), float(box.max.X), float(box.max.Y)
     folds = []
     for fold in sheet.bends:
-        allowance = math.radians(fold.angle) * (fold.radius + k * sheet.thickness)
+        allowance = _allowance(fold, k, sheet.thickness)
         edge_a, edge_b = _flat_point(sheet, fold.side, fold.start, 0.0), _flat_point(sheet, fold.side, fold.end, 0.0)
         line_a, line_b = _flat_point(sheet, fold.side, fold.start, allowance / 2), _flat_point(sheet, fold.side, fold.end, allowance / 2)
         folds.append({
@@ -436,18 +460,23 @@ def unfold(e: Engine, step: str, a: Any) -> str:
         "step": step,
         "k": k,
         "thickness_mm": round(sheet.thickness, 6),
-        "contour": segments,
+        "contour": _outline(face.outer_wire()),
+        "holes": [_outline(w) for w in face.inner_wires()],
         "bends": folds,
         "reliefs": [{"step": r.step, "corner": r.corner, "diameter_mm": round(r.diameter, 6)} for r in sheet.reliefs],
         "area_mm2": round(float(face.area), 6),
         "bounds": [round(lo_x, 6), round(lo_y, 6), round(hi_x, 6), round(hi_y, 6)],
         "size_mm": [round(hi_x - lo_x, 6), round(hi_y - lo_y, 6)],
         "draft": True,
+        **({"cut_bends": crossed} if crossed else {}),
         "note": "Borrador: depende del material y de la plegadora.",
     }
     e.data = data
+    if crossed:
+        e.notes.append(f"Un corte atraviesa el pliegue de {', '.join(crossed)}: el desplegado enseña ese tramo entero, sin el corte. Aléjalo del pliegue o termínalo a mano.")
     e.notes.append("El desplegado es un borrador: depende del material y de la plegadora.")
-    return f"Desplegado con K {_mm(k)}: {_mm(hi_x - lo_x)} × {_mm(hi_y - lo_y)} mm y {len(folds)} pliegue{'s' if len(folds) != 1 else ''}"
+    n = len(data["holes"])
+    return f"Desplegado con K {_mm(k)}: {_mm(hi_x - lo_x)} × {_mm(hi_y - lo_y)} mm, {len(folds)} pliegue{'s' if len(folds) != 1 else ''} y {n} agujero{'s' if n != 1 else ''}"
 
 
 __all__ = ["DEFAULT_K", "Fold", "Relief", "Sheet"]

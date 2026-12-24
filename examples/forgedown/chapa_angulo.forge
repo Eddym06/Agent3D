@@ -1,6 +1,6 @@
 forgedown 1
 part "Escuadra de chapa" {
-  material pla
+  material aluminum
   color "#8899aa"
   supply cut
 

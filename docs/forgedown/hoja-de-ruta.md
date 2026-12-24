@@ -30,9 +30,10 @@ Contornos con restricciones, superficies, esculpido y texturas. **Hoy ForgeDown 
 - `thread` tarda más de un segundo por rosca, y un muelle de muchas vueltas otro tanto.
 - Un muelle es una superficie de spline: al sumarlo o restarlo de una pieza pequeña, el volumen que da OpenCascade sin precisión se va un 3 % y `combine` lo rechaza. Ahí se mide con precisión (`body.volume`); si vuelve a pasar, es que el núcleo geométrico no da más.
 - El recorrido es una línea de puntos: no hay curvas dadas por su centro y radio, y un quiebro sin `bend` se niega en vez de hacerse vivo.
-- Los conjuntos ya se leen y se comprueban, pero `forge.create`/`forge.edit` todavía no los convierten en varias piezas y juntas del proyecto: falta llevar `engine.make_assembly` a `Part` y `Joint` en `__init__.py`.
+- Al mover una medida de un conjunto en el editor solo se ve cambiar la pieza elegida; las demás se ponen al día al soltar.
+- Las medidas (`param`) declaradas dentro de una `piece` no salen en el editor ni en `params`: se cambian en el texto. Las que importan van arriba.
 - El conjunto comprueba que las piezas no se cortan en su posición de montaje; no recorre los topes de sus uniones para buscar choques en todo el movimiento.
 - Un DXF o SVG entra como texto: el diseño aguanta 60 000 caracteres y un DXF con muchas entidades puede pasar. Se pasa como valor de un `param`; `with_params` lo escribe en el diseño. Haría falta pasar datos de fuera sin escribirlos en el diseño.
-- Chapa: las pestañas solo se doblan en los cuatro cantos de la base (una por canto), no sobre otra pestaña; el desplegado no arrastra agujeros ni recortes hechos con `hole` o `cut`; el alivio se corta antes de doblar. El factor K es un borrador: depende del material y de la plegadora.
+- Chapa: las pestañas solo se doblan en los cuatro cantos de la base (una por canto), no sobre otra pestaña; el desplegado lleva los agujeros y recortes de la base y de las pestañas, pero un corte sobre el propio pliegue no: se avisa y sale en `cut_bends`; los avellanados se dan a medio grosor; el alivio se corta antes de doblar. El factor K es un borrador: depende del material y de la plegadora.
 - Un redondeo de 2D sobre un contorno con esquinas ya redondeadas sigue la tangente y redondea el borde entero, igual que `round` en 3D.
 - El offset de 2D redondea con arcos las esquinas de fuera y deja rectos los rincones. Hacia dentro se niega si lo come todo o si desaparece un paso estrecho entre dos partes; si parte la figura en dos trozos, al levantar la pieza se niega como dos trozos sueltos.

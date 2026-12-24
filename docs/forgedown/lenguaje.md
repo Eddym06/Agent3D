@@ -137,6 +137,7 @@ La pestaña necesita un tramo recto de al menos `r + 2·t` para que la plegadora
 ```
 {"step": "plano", "k": 0.4, "thickness_mm": 2, "draft": true,
  "contour": [{"kind": "line", "from": [x, y], "to": [x, y]}, {"kind": "arc", "from": …, "to": …, "center": [x, y], "radius": r}, …],
+ "holes": [[{"kind": "circle", "center": [x, y], "radius": r}], …],
  "bends": [{"step": "frente", "line": [[x0, y0], [x1, y1]], "edge": …, "angle_deg": 90, "radius_mm": 2, "length_mm": 15,
             "allowance_mm": 4.398, "direction": "up"}],
  "reliefs": [{"step": "alivio", "corner": 1, "diameter_mm": 4}],
@@ -144,7 +145,7 @@ La pestaña necesita un tramo recto de al menos `r + 2·t` para que la plegadora
  "note": "Borrador: depende del material y de la plegadora."}
 ```
 
-El contorno es exacto: rectas y arcos de los alivios, en los ejes planos de la base (x a lo largo de su ancho, y de su fondo). Cada pliegue alarga el plano `allowance = θ_rad · (r + k·t)` (el ángulo en radianes, el arco del eje neutro). `edge` es la línea del canto de la base y `line` la línea de pliegue, a mitad de ese arco. Los alivios recortan un cuarto de círculo en cada esquina y acortan los cantos lo mismo que su radio. **El desplegado es un borrador**: depende del material y de la plegadora; no lleva los agujeros y no sustituye la prueba en la máquina.
+Sale de la pieza tal como está, cortada a medio grosor: los agujeros y recortes de la base y de las pestañas aparecen donde hay que hacerlos. Un corte que atraviesa el propio pliegue no se puede llevar al plano: se avisa y su paso sale en `cut_bends`. Una pestaña hecha con una copia o una simetría se niega. El contorno es exacto: rectas y arcos, en los ejes planos de la base (x a lo largo de su ancho, y de su fondo). Cada pliegue alarga el plano `allowance = θ_rad · (r + k·t)` (el ángulo en radianes, el arco del eje neutro). `edge` es la línea del canto de la base y `line` la línea de pliegue, a mitad de ese arco. Los alivios recortan un cuarto de círculo en cada esquina y acortan los cantos lo mismo que su radio. **El desplegado es un borrador**: depende del material y de la plegadora; no lleva los agujeros y no sustituye la prueba en la máquina.
 
 Se niegan: una pestaña más corta que `r + 2·t`, dos pestañas que se solapan (se dice cuánto), un grosor distinto en la misma pieza (otra `sheet`, o sumar una forma con `add`), un alivio que no cabe o que se corta después de doblar, una pestaña más ancha que su canto o desplazada fuera de él, y un factor K fuera de 0…1.
 

@@ -227,3 +227,58 @@ a = bend base.side[0] angle 90 deg length 10 mm radius 1 mm width 20 mm shift 25
 a = bend base.side[0] angle 0 deg length 10 mm radius 1 mm""").message
     assert "entre 0 y 1" in fails("""base = sheet [60, 20] mm thickness 2 mm at [0, 0, 0]
 p = unfold k 1.5""").message
+
+
+# --- El desplegado sale de la pieza real (revisión) ---------------------------------------------------
+
+ANGLE = """forgedown 1
+part "Escuadra" {
+  base = sheet [80, 50] mm thickness 2 mm k 0.4 at [0, 0, 0] %s
+  frente = bend base.side[0] angle %s deg length 20 mm radius 3 mm %s
+  %s
+  plano = unfold
+}"""
+
+
+def _flat(where="", angle=90, more="", steps=""):
+    return engine.make(ANGLE % (where, angle, more, steps)).flat["plano"]
+
+
+def _circles(flat):
+    return sorted((*x["center"], x["radius"]) for h in flat["holes"] for x in h if x["kind"] == "circle")
+
+
+@pytest.mark.parametrize(("where", "angle", "more"), [("", 90, ""), ("", 90, "down"), ("", 35, ""), ("", 140, "down"), ("turn 30 deg", 90, "")])
+def test_holes_land_where_they_must_be_drilled(where, angle, more):
+    """Cuenta a mano: el centro de la pestaña queda a (arco neutro + medio largo) del canto, esté doblada como esté."""
+    flat = _flat(where, angle, more, "a = hole 5 mm on base.top at [-20, 10] mm\n  b = hole 4 mm on frente.outer at [0, 0]")
+    arc = math.radians(angle) * (3 + 0.4 * 2)
+    (x1, y1, r1), (x2, y2, r2) = _circles(flat)
+    turn = math.radians(-30) if where else 0.0  # `at` va en los ejes del diseño y el plano, en los de la chapa
+    want = (-20 * math.cos(turn) - 10 * math.sin(turn), -20 * math.sin(turn) + 10 * math.cos(turn), 2.5)
+    assert (x1, y1, r1) == pytest.approx(want, abs=1e-4)
+    assert (x2, y2, r2) == pytest.approx((0, -25 - arc - 10, 2), abs=1e-4)
+    assert flat["area_mm2"] == pytest.approx(80 * (50 + arc + 20) - math.pi * (2.5**2 + 2**2), abs=1e-2)
+    assert "cut_bends" not in flat
+
+
+def test_an_off_centre_hole_is_not_mirrored():
+    """A lo largo del canto y hacia el extremo libre: un desplegado del revés se nota aquí."""
+    out = engine.make(ANGLE % ("", 90, "", "b = cut cylinder d 4 mm h 10 mm at [25, -35, 17] mm dir y"))
+    (x, y, _), = _circles(out.flat["plano"])
+    arc = math.pi / 2 * 3.8
+    # La pestaña recta empieza a 5 mm de altura (grosor + radio): z = 17 son 12 mm de los 20
+    assert (x, y) == pytest.approx((25, -25 - arc - 12), abs=1e-4)
+
+
+def test_a_notch_changes_the_contour_and_a_cut_on_the_bend_is_told():
+    notch = _flat(steps="n = cut box [10, 10, 10] mm at [0, 25, -1] mm")
+    assert not notch["holes"] and notch["area_mm2"] == pytest.approx(80 * (70 + math.pi / 2 * 3.8) - 50, abs=1e-2)
+    out = engine.make(ANGLE % ("", 90, "", "n = cut cylinder d 6 mm h 20 mm at [0, -27, -5] mm"))
+    assert out.flat["plano"]["cut_bends"] == ["frente"] and any("atraviesa el pliegue" in n for n in out.notes)
+
+
+def test_a_copied_flange_cannot_be_unfolded_in_silence():
+    with pytest.raises(A3DError) as e:
+        engine.make(ANGLE % ("", 90, "", "otra = mirror frente across xz"))
+    assert "bend" in (e.value.hint or "") or "chapa" in e.value.message
