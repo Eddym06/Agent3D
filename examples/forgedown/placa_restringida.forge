@@ -1,0 +1,21 @@
+forgedown 1
+part "Placa restringida" {
+  material pla
+  color "#3366cc"
+  supply print
+
+  param ancho  = 70 mm in 50..90 "Ancho total"
+  param fondo  = 44 mm in 30..60 "Fondo total"
+  param radio  = 8 mm in 4..12 "Radio de la esquina"
+  param grueso = 4 mm in 2..6 "Grueso"
+
+  // El trazado de partida está torcido: las relaciones lo llevan a su sitio, sin escribir coordenadas.
+  torcida = trace [[2 mm, -1 mm, radio], [ancho + 3 mm, 2 mm], [ancho - 1 mm, fondo + 2 mm], [-2 mm, fondo - 1 mm]]
+  base = constrain torcida [
+    horizontal(side[0]), horizontal(side[2]), vertical(side[1]), vertical(side[3]),
+    tangent(corner[0], side[0]), tangent(corner[0], side[3]), radius(corner[0], radio),
+    distance(side[2], ancho), distance(side[1], fondo),
+    distance(origin, side[0], 0 mm), distance(origin, side[3], 0 mm),
+  ]
+  placa = add base h grueso at [0, 0, 0]
+}

@@ -81,6 +81,7 @@ ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidad
 DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
   rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (un tercer valor redondea la esquina) · svg "M …" · dxf texto
 Combinar: join a b · minus a b · common a b · fillet dibujo r [concave] · offset dibujo by 2 mm
+Restringir: constrain dibujo [horizontal(side[0]), distance(a, 40 mm), angle(a, b, 90 deg), radius(corner[0], 6 mm), …]; origin, x e y; solución más cercana a lo escrito, dice grados libres y falla a 0,001 mm. Tema: constrain.
 Se usan con add, cut y keep (con h; sin él atraviesan), revolve (x es el radio) y sweep. Cada tramo del borde da una cara: paso.side[i], o corner[i] en los arcos. Ej.: base = rect [80, 50] mm r 4 mm · placa = add base h 5 mm at [0, 0, 0] · forma = join cuerpo oreja"""
 
 

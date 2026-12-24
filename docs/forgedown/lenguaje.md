@@ -99,6 +99,7 @@ Sigue siendo `nombre = operación términos`.
 | `join a b` · `minus a b` · `common a b` | Unir, restar y dejar lo común |
 | `fillet a 4 mm` | Redondea las esquinas de fuera; con `concave`, las de dentro (huecos y rincones) |
 | `offset a by 2 mm` | Aparta el borde: positivo hacia fuera (redondea las esquinas de fuera con arcos del radio), negativo hacia dentro |
+| `constrain a [relaciones…]` | Fija relaciones entre sus tramos y puntos; resuelve y da el dibujo |
 
 Todas llevan `at [x, y]` y `turn`. Si `at` es una lista de puntos, se repiten y se unen; entonces sus nombres llevan el número de copia, como `agujeros[1].side[0]`. En `svg` y `dxf`, un contorno dentro de otro es su hueco; dos contornos que se tocan o se superponen se niegan.
 El dibujo se coloca después donde se use: en `add`, `cut` y `keep` con `h` (sin `h`, un corte o un `keep` atraviesan de lado a lado), en `revolve` como el contorno que gira (`x` es el radio e `y` el alto) y en `sweep` como la sección que sigue el recorrido.
@@ -108,6 +109,40 @@ El dibujo se coloca después donde se use: en `add`, `cut` y `keep` con `h` (sin
 **Texto SVG y DXF.** El lenguaje no lee archivos. El texto va dentro del diseño, en un texto entre comillas, o en un `param` de texto al que se lo pasa quien llama (y que se cambia con `params` al editar). En un texto valen `\n`, `\"` y `\\`, y puede ocupar varias líneas si se pega tal cual. El valor de partida del `param` tiene que dar un contorno válido. Un diseño admite 60 000 caracteres: un DXF mayor se pasa al calcularlo como valor del `param`, sin escribirlo en el diseño.
 
 Se niegan: un contorno abierto, uno que se cruza o se toca consigo mismo, dos contornos que se superponen, una resta o una común que quedan vacías, un redondeo o un desplazamiento que no cabe, y un radio negativo en `revolve`.
+
+## Restricciones en el dibujo
+
+Un dibujo de rectas y arcos circulares se puede fijar por relaciones en vez de por coordenadas con `constrain`. Las relaciones se resuelven todas juntas en un solo paso:
+
+```
+torcida = trace [[2 mm, -1 mm, 8 mm], [73 mm, 2 mm], [69 mm, 46 mm], [-2 mm, 43 mm]]
+base = constrain torcida [
+  horizontal(side[0]), horizontal(side[2]), vertical(side[1]), vertical(side[3]),
+  tangent(corner[0], side[0]), tangent(corner[0], side[3]), radius(corner[0], 8 mm),
+  distance(side[2], 70 mm), distance(side[1], 44 mm),
+  distance(origin, side[0], 0 mm), distance(origin, side[3], 0 mm),
+]
+```
+
+| Relación | Qué exige |
+|---|---|
+| `horizontal(recta)` · `vertical(recta)` | La recta, de su `start` a su `end`, horizontal o vertical |
+| `parallel(a, b)` · `perpendicular(a, b)` | Dos rectas paralelas o perpendiculares |
+| `tangent(a, b)` | Una recta y un arco o círculo, o dos arcos o círculos. Si comparten extremo, son tangentes ahí; si no, la recta toca al círculo del lado en que estaba al escribir, y dos círculos se tocan por fuera o por dentro según el dibujo de partida |
+| `equal(a, b)` | Dos rectas de igual largo, o dos arcos o círculos de igual radio |
+| `coincident(p, q)` | Dos puntos en el mismo sitio |
+| `distance(tramo, medida)` | El largo de una recta |
+| `distance(p, q, medida)` | La distancia entre dos puntos |
+| `distance(p, recta, medida)` | La distancia perpendicular del punto a la recta, del lado en que estaba al escribir; si estaba sobre ella, a su izquierda |
+| `angle(a, b, ángulo)` | El ángulo en grados de la dirección de `a` a la de `b`, de −180 a 180°, en sentido antihorario |
+| `radius(arco, medida)` | El radio de un arco o círculo |
+| `symmetry(p, q, eje)` | `p` y `q` simétricos respecto de la recta `eje`: su punto medio cae en ella y el segmento `pq` es perpendicular |
+
+**Puntos y nombres.** Cada tramo se nombra como al crearse (`side[i]`, `corner[i]`, o completo: `raw.side[0]`, `h[1].side[0]`). Un tramo de recta o arco tiene `.start` y `.end`; un arco o un círculo, `.center`. Un círculo entero no tiene extremos. `origin` es el punto fijo `[0, 0]`; `x` e `y` son los ejes que pasan por él y valen como rectas en `parallel`, `perpendicular`, `angle`, `distance(p, recta, …)` y `symmetry`. Si un nombre corto es ambiguo (dos círculos dentro de una placa), hay que escribir el completo. Los nombres de los tramos se conservan: la placa lleva `placa.raw.side[0]`, como antes de restringir.
+
+**Cómo se resuelve.** Es un ajuste por mínimos cuadrados con `scipy`: el mismo texto da siempre lo mismo. El punto de partida es el dibujo tal como se escribió y la solución es la más cercana que cumple todas las relaciones. Si faltan relaciones, el dibujo sale igualmente con esa solución más cercana y se dice en el aviso (y en el texto del paso) cuántos grados de libertad quedan y qué puntos o radios pueden moverse. Si las relaciones se contradicen, o alguna queda sin cumplir a 0,001 mm, es un error que dice cuáles fallan y cuánto (las relaciones de ángulo se miden como desvío en mm a lo largo de sus rectas). Nunca se da por bueno un resultado aproximado.
+
+Solo se pueden restringir dibujos de rectas y arcos circulares (no elipses, splines ni otros contornos de `svg` o `dxf`). El resultado tiene que seguir siendo un contorno válido: se niegan un tramo de longitud cero, un arco sin recorrido o despegado de sus extremos, un contorno que se cruza o se toca consigo mismo y un hueco que sale de su contorno o lo toca.
 
 ## Chapa
 

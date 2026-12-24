@@ -783,6 +783,23 @@ cuerpo = rect [80, 50] mm
 mayor = offset cuerpo by 2 mm
 ```
 
+### `constrain`
+Fija relaciones entre los tramos y puntos de un dibujo plano y da la solución más cercana al dibujo escrito.
+
+| Campo | Qué es | |
+|---|---|---|
+| `of` | El dibujo plano. Un dibujo plano anterior | obligatorio; sin nombre |
+| `relations` | Lista de relaciones: horizontal, vertical, parallel, perpendicular, tangent, equal, coincident, distance, angle, radius y symmetry. Lista de relaciones entre tramos y puntos: [horizontal(side[0]), distance(side[0], 40 mm)] | obligatorio; sin nombre |
+| `at` | Centro, en los ejes del dibujo; una lista lo repite. Por defecto [0, 0]. [x, y] o una lista de [x, y] |  |
+| `turn` | Giro sobre su origen. Ángulo | por defecto 0.0 |
+
+Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esquina redondeada con un arco.
+
+```
+raw  = trace [[0, 0], [51, 2], [49, 31], [-2, 28]] mm
+base = constrain raw [horizontal(side[0]), vertical(side[1]), horizontal(side[2]), vertical(side[3]), coincident(side[0].start, origin), distance(side[0], 50 mm), distance(side[1], 30 mm)]
+```
+
 ## Funciones
 
 ### `sin`
