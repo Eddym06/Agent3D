@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from . import syntax as s
+from .constraints import parse_relations
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
 from .registry import Field
@@ -235,7 +236,7 @@ CONVERT: dict[str, Callable[[Any], Any]] = {
     "direction": direction, "outline": outline, "path": path, "spot": spot, "contour": contour,
     "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
 }
-SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps}
+SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations}
 DRAW_KINDS_NAMED = ("drawing", "contour", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction")
 
 

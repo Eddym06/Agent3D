@@ -9,6 +9,7 @@ Todo en `backend/agent3d/plugins/forge/`.
 |---|---|---|
 | `ops/*.py` | Formas, operaciones y dibujos planos | **Casi siempre solo esto.** Un archivo nuevo se carga solo |
 | `drawing.py` | Geometría de los dibujos planos y el nombre de cada tramo | Al añadir una forma o un tipo de contorno nuevo |
+| `constraints.py` | Restricciones de un dibujo plano: variables, ecuaciones y mínimos cuadrados | Al añadir un tipo de relación |
 | `registry.py` | Qué es un campo, una forma, una operación | Para un tipo de campo nuevo |
 | `bind.py` | Convierte lo escrito en valores | Para un tipo de campo nuevo |
 | `units.py` | Unidades | Una línea por unidad |

@@ -18,6 +18,7 @@ KINDS = {
     "outline": "lista de [x, y] o [x, y, radio]", "path": "lista de [x, y, z]", "seat": "una cara plana, xy, xz o yz", "face": "una cara", "faces": "caras, unidas con +",
     "edges": "aristas: a.top & b.front, a.top o all", "steps": "pasos anteriores, unidos con +, o all",
     "drawing": "un dibujo plano anterior", "spot": "[x, y] o una lista de [x, y]", "contour": "lista de [x, y] o un dibujo plano",
+    "relations": "lista de relaciones entre tramos y puntos: [horizontal(side[0]), distance(side[0], 40 mm)]",
 }
 
 
