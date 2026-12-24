@@ -141,6 +141,10 @@ def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 4
     if not out["ok"]:
         out["error"] = {**out["error"], **{k: tool_names(out["error"][k]) for k in ("message", "hint") if out["error"].get(k)}}
         rt.hub.publish("agent.failed", {"tool": name, "message": out["error"]["message"]}, "agent")
+    # La IA se entera de que la persona pidió algo sin tener que preguntar.
+    waiting = sum(n.request and not n.resolved for n in rt.project.document.annotations.values())
+    if waiting and not name.startswith("annotations"):
+        out["pending_requests"] = waiting
     return out
 
 

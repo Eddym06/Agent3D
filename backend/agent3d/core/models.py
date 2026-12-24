@@ -290,6 +290,8 @@ class Annotation(Model):
     created: str
     view: SavedView | None = None
     strokes: list[Stroke] = Field([], max_length=200, description="Dibujo sobre `view`")
+    request: bool = Field(False, description="La persona pide un cambio a la IA; pendiente mientras no esté resuelta")
+    reply: str = Field("", max_length=2000, description="Lo que contestó quien lo atendió")
 
 
 class Document(Model):

@@ -111,3 +111,9 @@
   .app[data-simple] .bottom { min-width: 0; overflow: hidden; }
   .app[data-simple] .bottom > * { flex-wrap: wrap; row-gap: 4px; }
 }
+
+/* Mientras se escribe una nota o un pedido, la caja manda: centrada y sin la lista de piezas encima. */
+.app[data-simple] .notes-card { left: calc(50% - min(144px, 30cqw)); bottom: 72px; }
+.app[data-simple]:has(.notes-card) .card[data-side="left"] { display: none; }
+.app[data-simple] .view-tools { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
+.app[data-simple] .view-tools > * { flex: none; }

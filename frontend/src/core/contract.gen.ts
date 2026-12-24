@@ -51,6 +51,14 @@ export interface Annotation {
   author: "human" | "agent";
   created: string;
   id: string;
+  /**
+   * Lo que contestó quien lo atendió
+   */
+  reply: string;
+  /**
+   * La persona pide un cambio a la IA; pendiente mientras no esté resuelta
+   */
+  request: boolean;
   resolved: boolean;
   /**
    * Dibujo sobre `view`

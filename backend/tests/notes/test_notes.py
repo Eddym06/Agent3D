@@ -182,3 +182,25 @@ def test_reading_a_note_without_drawing_keeps_its_text(prensa, monkeypatch):
     note = made.result.get("note") or made.result.get("id")
     out = prensa.bus.execute("annotations.read", {"note": note}, actor="agent")
     assert out.ok and out.result["text"] == "Roza aquí" and "No se pudo dibujar" in out.result["image_error"] and "image" not in out.result
+
+
+def test_a_request_from_the_person_reaches_the_ai(prensa, run):
+    """La persona pide; la IA lo ve en cualquier respuesta, lo lee y lo cierra contestando."""
+    assert run("annotations.requests")["requests"] == []
+    nid = run("annotations.add", text="Hazla más alta", anchor={"part": "p_base"}, request=True)["id"]
+    assert call_tool(prensa, "project_get_state", {})["pending_requests"] == 1
+    got = call_tool(prensa, "annotations_requests", {"wait": 5})["result"]["requests"]
+    assert [(r["id"], r["part"], r["text"]) for r in got] == [(nid, "p_base", "Hazla más alta")]
+    call_tool(prensa, "annotations_edit", {"note": nid, "resolved": True, "reply": "Subida 5 mm."})
+    assert run("annotations.requests")["requests"] == []
+    assert "pending_requests" not in call_tool(prensa, "project_get_state", {})
+    assert prensa.project.document.annotations[nid].reply == "Subida 5 mm."
+
+
+def test_the_ai_cannot_ask_itself(prensa):
+    note = call_tool(prensa, "annotations_add", {"text": "x", "anchor": {"part": "p_base"}, "request": True})["result"]
+    assert note["request"] is False
+
+
+def test_waiting_for_a_request_that_does_not_come(prensa, run):
+    assert run("annotations.requests", wait=0.3) == {"requests": []}

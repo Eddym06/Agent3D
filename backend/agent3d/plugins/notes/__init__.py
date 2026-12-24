@@ -131,6 +131,7 @@ class AddParams(Params):
     strokes: list[Stroke] = Field([], max_length=200, description="Trazos a mano")
     marks: list[Mark] = Field([], max_length=40, description="Flechas, círculos y recuadros: lo más cómodo para señalar")
     capture: str | None = Field(None, description="Id de la imagen sobre la que se dibuja: `image.id` de agent.look")
+    request: bool = Field(False, description="Pedido de la persona a la IA. Solo lo puede poner una persona")
 
 
 @command("annotations.add", "Añadir nota", kind="edit", targets=lambda p: [p.anchor.part] if p.anchor.part else [], examples=[
@@ -163,7 +164,7 @@ def add(ctx: Context, p: AddParams) -> dict[str, Any]:
             view.aspect = base.width / base.height
     _check(ctx, p.anchor, view is None)
     note = Annotation(id=new_id("n"), text=p.text.strip(), anchor=p.anchor, author="agent" if ctx.actor == "agent" else "human",
-                      created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), view=view,
+                      request=p.request and ctx.actor != "agent", created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), view=view,
                       strokes=_strokes(p.strokes, p.marks, ctx.actor, view.aspect if view else 1.6))
     if base:
         _store(ctx, note, picture.draw(base, note.strokes))
@@ -207,16 +208,19 @@ class EditParams(Params):
     note: str
     text: str | None = Field(None, min_length=1, max_length=2000)
     resolved: bool | None = None
+    reply: str | None = Field(None, max_length=2000, description="Contestación a un pedido: qué se hizo o por qué no. La persona la ve")
 
 
 @command("annotations.edit", "Editar nota", kind="edit")
 def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
-    """Cambia el texto de una nota o la marca como resuelta."""
+    """Cambia el texto de una nota o la marca como resuelta. Para cerrar un pedido de la persona: `resolved` = true y `reply` con lo que hiciste."""
     note = _get(ctx.doc, p.note)
     if p.text is not None:
         note.text = p.text.strip()
     if p.resolved is not None:
         note.resolved = p.resolved
+    if p.reply is not None:
+        note.reply = p.reply.strip()
     return note.model_dump()
 
 
@@ -233,7 +237,7 @@ def delete(ctx: Context, p: DeleteParams) -> None:
 
 def _summary(doc: Document, n: Annotation) -> dict[str, Any]:
     part = doc.parts.get(n.anchor.part or "")
-    return {"id": n.id, "text": n.text, "author": n.author, "resolved": n.resolved, "created": n.created, "part": n.anchor.part,
+    return {"id": n.id, "text": n.text, "author": n.author, "resolved": n.resolved, "request": n.request, "reply": n.reply, "created": n.created, "part": n.anchor.part,
             "part_name": part.name if part else None, "has_view": n.view is not None, "has_drawing": bool(n.strokes), "since": changes(doc, n.id)}
 
 
@@ -246,6 +250,26 @@ def list_(ctx: Context, p: ListParams) -> dict[str, Any]:
     """Notas del proyecto. `since` dice qué piezas se han movido, cambiado o borrado desde que se escribió cada una: si hay alguna, puede que lo
     señalado ya no esté ahí. Las que tienen dibujo hay que verlas con annotations.read."""
     return {"notes": [_summary(ctx.doc, n) for n in ctx.doc.annotations.values() if p.resolved or not n.resolved]}
+
+
+def pending(doc: Document) -> list[Annotation]:
+    """Pedidos de la persona que nadie ha cerrado todavía."""
+    return [n for n in doc.annotations.values() if n.request and not n.resolved]
+
+
+class RequestsParams(Params):
+    wait: float = Field(0, ge=0, le=40, description="Segundos que esperar a que llegue uno si no hay ninguno pendiente")
+
+
+@command("annotations.requests", "Ver pedidos de la persona", blocking=True, examples=[{}, {"wait": 30}])
+def requests(ctx: Context, p: RequestsParams) -> dict[str, Any]:
+    """Lo que la persona ha pedido cambiar desde la interfaz (botón «Cambiar») y sigue pendiente. Cada uno dice qué pieza señaló; míralo con
+    annotations.read para ver su imagen y lo que rodeó. Cuando lo hagas, ciérralo con annotations.edit (`resolved` = true, `reply` = qué hiciste).
+    Para quedarte a la escucha, llama con `wait` y repite."""
+    end = time.monotonic() + p.wait
+    while not (found := pending(ctx.app.project.document)) and time.monotonic() < end:
+        time.sleep(0.25)
+    return {"requests": [_summary(ctx.app.project.document, n) for n in found]}
 
 
 class ReadParams(Params):

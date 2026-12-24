@@ -85,6 +85,19 @@
      "title": "Id",
      "type": "string"
     },
+    "reply": {
+     "default": "",
+     "description": "Lo que contestó quien lo atendió",
+     "maxLength": 2000,
+     "title": "Reply",
+     "type": "string"
+    },
+    "request": {
+     "default": false,
+     "description": "La persona pide un cambio a la IA; pendiente mientras no esté resuelta",
+     "title": "Request",
+     "type": "boolean"
+    },
     "resolved": {
      "default": false,
      "title": "Resolved",
@@ -124,7 +137,9 @@
     "resolved",
     "created",
     "view",
-    "strokes"
+    "strokes",
+    "request",
+    "reply"
    ],
    "title": "Annotation",
    "type": "object"

@@ -89,9 +89,9 @@ function Drawing() {
   const drawn = !!note?.strokes?.length && !!note.view;
   useFrame(!!note?.view, () => { const v = atView(note, getScene()?.camera()); if (v !== here) setHere(v); });
   return (
-    <div ref={area} className="notes-area" data-draw={!!draft && (draft.mode === "draw" || draft.strokes.length > 0) || undefined}>
+    <div ref={area} className="notes-area" data-draw={!!draft && (draft.mode !== "point" || draft.strokes.length > 0) || undefined}>
       {drawn && <svg className="notes-ink" data-on={here || undefined} width={w} height={h} role="img" aria-label={t("notes.drawing")}><Lines strokes={note.strokes!} aspect={note.view!.aspect ?? 1.6} w={w} h={h} /></svg>}
-      {draft && (draft.mode === "draw" || draft.strokes.length > 0) && <Pad w={w} h={h} />}
+      {draft && (draft.mode !== "point" || draft.strokes.length > 0) && <Pad w={w} h={h} />}
       {note?.view && !draft && (drawn || !here) && (
         <div className="notes-top">
           {drawn && note.text && <p>{note.text}</p>}
@@ -107,8 +107,15 @@ function Pad({ w, h }: { w: number; h: number }) {
   const draft = useNotes((s) => s.draft)!, note = useStore((s) => (draft.note ? s.document?.annotations[draft.note] : undefined)) as Annotation | undefined;
   const live = useRef<Point[]>([]), line = useRef<SVGPathElement>(null), aspect = note?.view?.aspect ?? w / Math.max(h, 1);
   const at = (e: ReactPointerEvent): Point => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const end = () => {
+  const end = (e: ReactPointerEvent) => {
     if (!live.current.length) return;
+    // En «Cambiar» un toque señala y un arrastre rodea; lo rodeado también dice qué pieza es, por su centro.
+    if (draft.mode === "auto") {
+      const xs = live.current.map((p) => p[0]), ys = live.current.map((p) => p[1]), r = e.currentTarget.getBoundingClientRect();
+      const wide = Math.max(...xs) - Math.min(...xs), tall = Math.max(...ys) - Math.min(...ys), tap = wide < 6 && tall < 6;
+      if (tap || !useNotes.getState().draft?.anchor) pointAt(r.left + Math.min(...xs) + wide / 2, r.top + Math.min(...ys) + tall / 2);
+      if (tap) { live.current = []; line.current?.setAttribute("d", ""); return; }
+    }
     // Con otra proporción de ventana, las fracciones se refieren a la vista guardada y no al visor.
     const wide = aspect * h, points = simplify(live.current, 0.8).map(([x, y]): Point => [x - (w - wide) / 2, y]).slice(0, 2000);
     patchDraft({ strokes: [...(useNotes.getState().draft?.strokes ?? []), { points: toView(points, wide, h) as Stroke["points"], color: INK, width: 4 }] });
@@ -143,17 +150,20 @@ function Composer() {
   const { draft, saving } = useNotes(), parts = useStore((s) => s.document?.parts);
   if (!draft) return null;
   const about = draft.anchor?.part ? parts?.[draft.anchor.part]?.name : undefined;
+  const title = t(draft.request ? "notes.change" : draft.note ? "notes.reply" : "notes.new");
+  const hint = draft.request ? (about ? t("notes.aboutChange", { what: about }) : t("notes.changeHint"))
+    : draft.mode === "draw" ? t(draft.strokes.length ? "notes.drawLocked" : "notes.drawHint") : about ? t("notes.about", { what: about }) : t("notes.pointHint");
   return (
-    <section className="notes-card" aria-label={t(draft.note ? "notes.reply" : "notes.new")} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancelNote(); } }}>
-      <header><h2>{t(draft.note ? "notes.reply" : "notes.new")}</h2><IconButton icon={X} label={t("ui.cancel")} keys="Esc" onClick={cancelNote} /></header>
-      {!draft.note && <textarea name="note" className="ui-input" rows={3} maxLength={2000} autoFocus aria-label={t("notes.text")} placeholder={t("notes.placeholder")} value={draft.text}
-        onChange={(e) => patchDraft({ text: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void saveNote(); }} />}
+    <section className="notes-card" aria-label={title} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancelNote(); } }}>
+      <header><h2>{title}</h2><IconButton icon={X} label={t("ui.cancel")} keys="Esc" onClick={cancelNote} /></header>
+      {!draft.note && <textarea name="note" className="ui-input" rows={3} maxLength={2000} autoFocus aria-label={t("notes.text")} placeholder={t(draft.request ? "notes.changePlaceholder" : "notes.placeholder")} value={draft.text}
+        onChange={(e) => patchDraft({ text: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey || (draft.request && !e.shiftKey))) { e.preventDefault(); void saveNote(); } }} />}
       <div className="notes-tools">
-        {!draft.note && <Segmented label={t("notes.how")} value={draft.mode} onChange={(mode) => patchDraft({ mode })} options={[{ value: "point", label: t("notes.point"), icon: CursorClick }, { value: "draw", label: t("notes.draw"), icon: PencilSimple }]} />}
+        {!draft.note && !draft.request && <Segmented label={t("notes.how")} value={draft.mode} onChange={(mode) => patchDraft({ mode })} options={[{ value: "point", label: t("notes.point"), icon: CursorClick }, { value: "draw", label: t("notes.draw"), icon: PencilSimple }]} />}
         {draft.strokes.length > 0 && <IconButton icon={ArrowCounterClockwise} label={t("notes.undoStroke")} onClick={() => patchDraft({ strokes: draft.strokes.slice(0, -1) })} />}
       </div>
-      <p className="muted" role="status">{draft.mode === "draw" ? t(draft.strokes.length ? "notes.drawLocked" : "notes.drawHint") : about ? t("notes.about", { what: about }) : t("notes.pointHint")}</p>
-      <Button variant="primary" busy={saving} disabled={!canSave(draft)} onClick={() => void saveNote()}>{t("notes.save")}</Button>
+      <p className="muted" role="status">{hint}</p>
+      <Button variant="primary" busy={saving} disabled={!canSave(draft)} onClick={() => void saveNote()}>{t(draft.request ? "notes.send" : "notes.save")}</Button>
     </section>
   );
 }

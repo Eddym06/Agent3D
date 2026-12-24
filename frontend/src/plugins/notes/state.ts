@@ -10,7 +10,7 @@ import { setActive } from "../measure/state";
 import { sameCamera } from "../viewer/cameras";
 import { useViewer } from "../viewer/state";
 
-export interface Draft { /** Nota a la que se añade dibujo; null = nota nueva. */ note: string | null; anchor: Anchor | null; strokes: Stroke[]; mode: "point" | "draw"; text: string }
+export interface Draft { /** Nota a la que se añade dibujo; null = nota nueva. */ note: string | null; anchor: Anchor | null; strokes: Stroke[]; mode: "point" | "draw" | "auto"; text: string; /** Pedido a la IA, no una nota. */ request?: boolean }
 export interface Since { known: boolean; moved: { part: string; name: string }[]; gone: { part: string; name: string }[] }
 type Look = Pick<SavedView, "section" | "explode">;
 
@@ -43,14 +43,14 @@ export function pointAt(x: number, y: number) {
   set({ draft: { ...draft, anchor: { part: hit.part, face: hit.face, point: local.toArray().map((v) => Math.round(v * 1e3) / 1e3) as [number, number, number] } } });
 }
 
-export function startNote(mode: Draft["mode"] = "point") {
+export function startNote(mode: Draft["mode"] = "point", request = false) {
   if (get().draft) return;
   const s = useStore.getState().session, face = s?.selection.faces[0], part = face?.part ?? s?.selection.parts[0];
   setTool("none");
   setActive(false);
   closeNote();
   useViewer.setState({ probe });
-  set({ draft: { note: null, anchor: part ? { part, face: face?.face ?? null, point: null } : null, strokes: [], mode, text: "" } });
+  set({ draft: { note: null, anchor: part ? { part, face: face?.face ?? null, point: null } : null, strokes: [], mode, text: "", request } });
 }
 
 /** Contestar dibujando sobre la misma vista. */
@@ -59,7 +59,7 @@ export async function drawOn(id: string) {
   setTool("none");
   setActive(false);
   useViewer.setState({ probe });
-  set({ draft: { note: id, anchor: null, strokes: [], mode: "draw", text: "" } });
+  set({ draft: { note: id, anchor: null, strokes: [], mode: "draw", text: "", request: false } });
 }
 
 export const patchDraft = (p: Partial<Draft>) => set((s) => ({ draft: s.draft && { ...s.draft, ...p } }));
@@ -93,12 +93,13 @@ export async function saveNote() {
     const { clientWidth: w, clientHeight: h } = scene.three.canvas, aspect = w / Math.max(h, 1);
     const view: SavedView = { camera: scene.camera(), aspect, section: s.section, explode: s.explode, hidden: Object.values(d.parts).filter((p) => !p.visible).map((p) => p.id), capture: null };
     const image = draft.strokes.length ? await capture(aspect) : null;
-    id = (await run<Annotation>("annotations.add", { text: draft.text, ...(draft.anchor && { anchor: draft.anchor }), view, strokes: draft.strokes, ...(image && { capture: image }) }))?.id ?? null;
+    id = (await run<Annotation>("annotations.add", { text: draft.text, ...(draft.anchor && { anchor: draft.anchor }), view, strokes: draft.strokes, request: draft.request, ...(image && { capture: image }) }))?.id ?? null;
   }
   set({ saving: false });
   if (!id) return;
   cancelNote();
-  set({ open: id });
+  if (draft.request) useStore.getState().toast({ kind: "info", message: t("notes.sent") });
+  else set({ open: id });
 }
 
 // --- Leer ---------------------------------------------------------------------------------------
@@ -157,8 +158,16 @@ export function onNotesEvent(e: Event) {
   }
 }
 
+/** La respuesta a un pedido se dice en voz alta: al cerrarse, deja de estar a la vista. */
+function answers(now: Record<string, Annotation>, then: Record<string, Annotation>) {
+  for (const n of Object.values(now)) {
+    if (n.request && n.resolved && n.reply && then[n.id] && !then[n.id]!.resolved) useStore.getState().toast({ kind: "info", message: t("notes.answer", { what: n.reply }) });
+  }
+}
+
 useStore.subscribe((s, p) => {
   if (s.document?.id !== p.document?.id) return;
+  if (s.document && p.document && s.document.annotations !== p.document.annotations) answers(s.document.annotations as Record<string, Annotation>, p.document.annotations as Record<string, Annotation>);
   if (s.document?.parts !== p.document?.parts || s.document?.annotations !== p.document?.annotations) {
     later();
     const { open } = get();

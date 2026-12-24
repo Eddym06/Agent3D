@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 232 herramientas.
+Generado con `agent3d skill`; no lo edites a mano. 233 herramientas.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -517,6 +517,7 @@ Deja una nota en una pieza, una cara o un punto. Puede llevar la vista desde la 
   - `points`* (lista de 2 × número): Fracción del ancho y del alto de la imagen: [0,0] arriba a la izquierda, [1,1] abajo a la derecha
   - `color` (texto)
 - `capture` (texto): Id de la imagen sobre la que se dibuja: `image.id` de agent_look
+- `request` (sí/no; por defecto `false`): Pedido de la persona a la IA. Solo lo puede poner una persona
 
 `annotations_add({"text": "Esta pared mide 0,8 mm: engrósala.", "anchor": {"part": "p_1a2b3c4d", "face": "f_9c8b7a6d"}})`  
 `annotations_add({"text": "Aquí falta sitio para la llave.", "anchor": {"part": "p_1a2b3c4d"}, "capture": "cap_0123456789", "view": {"camera": {"position": [260, -320, 220], "target": [0, 0, 20]}}, "marks": [{"shape": "arrow", "points": [[0.8, 0.2], [0.62, 0.41]]}]})`  
@@ -549,11 +550,12 @@ Añade trazos al dibujo de una nota, sobre su misma imagen, por ejemplo para con
 ### annotations_edit
 *Editar nota* · modifica el proyecto; se deshace con project_undo
 
-Cambia el texto de una nota o la marca como resuelta.
+Cambia el texto de una nota o la marca como resuelta. Para cerrar un pedido de la persona: `resolved` = true y `reply` con lo que hiciste.
 
 - `note`* (texto)
 - `text` (texto)
 - `resolved` (sí/no)
+- `reply` (texto): Contestación a un pedido: qué se hizo o por qué no. La persona la ve
 
 
 ### annotations_list
@@ -572,6 +574,16 @@ Una nota completa y, si guardó una vista, su imagen con el dibujo encima, tal c
 - `note`* (texto)
 
 `annotations_read({"note": "n_1a2b3c4d"})`  
+
+### annotations_requests
+*Ver pedidos de la persona* · consulta
+
+Lo que la persona ha pedido cambiar desde la interfaz (botón «Cambiar») y sigue pendiente. Cada uno dice qué pieza señaló; míralo con annotations_read para ver su imagen y lo que rodeó. Cuando lo hagas, ciérralo con annotations_edit (`resolved` = true, `reply` = qué hiciste). Para quedarte a la escucha, llama con `wait` y repite.
+
+- `wait` (número; de 0 a 40; por defecto `0`): Segundos que esperar a que llegue uno si no hay ninguno pendiente
+
+`annotations_requests({})`  
+`annotations_requests({"wait": 30})`  
 
 ### annotations_show
 *Volver a la vista de una nota* · cambia la vista; no entra en el historial

@@ -5,8 +5,15 @@ import { t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { Button, Empty, IconButton } from "../../ui";
 import { imageOf } from "./Overlay";
-import { closeNote, drawOn, openNote, sinceText, startNote, useNotes } from "./state";
+import { cancelNote, closeNote, drawOn, openNote, sinceText, startNote, useNotes } from "./state";
 import "./notes.css";
+
+/** «Cambiar»: la forma que tiene la persona de pedirle algo a la IA señalándolo. */
+export function ChangeButton() {
+  const on = useNotes((s) => !!s.draft?.request), empty = useStore((s) => Object.keys(s.document?.parts ?? {}).length === 0);
+  if (empty) return null;
+  return <Button variant="ghost" icon={ChatTeardropText} pressed={on} onClick={() => (on ? cancelNote() : startNote("auto", true))}>{t("notes.change")}</Button>;
+}
 
 export const NoteActions = () => <>
   <IconButton icon={PencilSimple} label={t("notes.drawNew")} keys="⇧ N" onClick={() => startNote("draw")} />
@@ -20,11 +27,12 @@ function Row({ n, i }: { n: Annotation; i: number }) {
     <li data-open={open || undefined} data-resolved={n.resolved || undefined}>
       <button type="button" className="notes-row" aria-expanded={open} onClick={() => (open ? closeNote() : void openNote(n.id))}>
         <span className="notes-badge" data-author={n.author}>{i + 1}</span>
-        <span><small>{t(n.author === "agent" ? "notes.agent" : "notes.you")}{name && ` · ${name}`}</small><span className="notes-text">{n.text || t("notes.drawing")}</span></span>
+        <span><small>{t(n.author === "agent" ? "notes.agent" : "notes.you")}{name && ` · ${name}`}{n.request && ` · ${t(n.resolved ? "notes.done" : "notes.waiting")}`}</small><span className="notes-text">{n.text || t("notes.drawing")}</span></span>
         {since && <span className="notes-moved" role="img" aria-label={since} data-tip={since}><WarningCircle size={16} weight="fill" aria-hidden /></span>}
       </button>
       {open && (
         <div className="notes-more">
+          {n.reply && <p>{t("notes.answer", { what: n.reply })}</p>}
           {since && <p className="notes-warn">{since}</p>}
           {n.view?.capture && <button type="button" className="notes-thumb" onClick={() => useNotes.setState({ picture: n.id })}><img src={imageOf(n)} alt={t("notes.enlarge")} loading="lazy" /></button>}
           <div className="notes-buttons">
