@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 49 herramientas para 236 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 49 herramientas para 237 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -137,7 +137,7 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 ### parts_check_collisions
 *Buscar choques* · consulta; cálculo largo (trabajo)
 
-Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
+Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar; `also`, las demás juntas que llevan al mismo choque). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -652,6 +652,16 @@ Borra juntas. Las piezas se quedan donde están y quedan sueltas entre sí.
 
 `joints({"do": "delete", "joints": ["j_1a2b3c4d"]})`  
 
+### joints(do="fix_hardware")
+*Fijar la tornillería* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Convierte en uniones fijas las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más: es lo que llega de muchos CAD. El mecanismo se mueve igual, y la lista y los cálculos se aligeran. No toca juntas con motor, límites o que use algo del proyecto. `doubtful` = piezas pequeñas que también giran sueltas y no lo dicen en su nombre: míralas y, si son tornillería, repite con `parts`.
+
+- `parts` (lista de texto): Qué piezas son tornillería. Vacío = las que lo dicen en su nombre
+
+`joints({"do": "fix_hardware"})`  
+`joints({"do": "fix_hardware", "parts": ["p_1a2b3c4d"]})`  
+
 ### joints(do="import")
 *Importar juntas* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -671,7 +681,7 @@ Añade al ensamble abierto las juntas de un URDF (metros y radianes; se conviert
 ### joints(do="list")
 *Listar juntas* · consulta
 
-Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada.
+Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada. Como IA, las uniones fijas sin problemas vienen aparte y resumidas, en `fixed`.
 
 
 ### joints(do="reset")
@@ -2703,6 +2713,7 @@ Abre un ensamble con el SolidWorks de este PC, oculto y en solo lectura, y crea 
 - `config` (texto; por defecto `""`): Configuración; vacío = la última guardada
 - `up` (`x` / `y` / `z`; por defecto `"y"`): Eje vertical en el CAD. SolidWorks suele usar y; si sale tumbado, prueba z
 - `free_pose` (sí/no; por defecto `true`): No bloquear las juntas con las restricciones que solo fijan una postura (ángulos y puntos de boceto)
+- `fix_hardware` (sí/no; por defecto `true`): Dejar fijos los tornillos, tuercas y pasadores cuyo giro no mueve nada. false = todos con su junta, como en el CAD
 - `discard` (sí/no; por defecto `false`): Con mode=replace, descartar los cambios sin guardar del proyecto abierto
 
 `import_file({"do": "solidworks", "path": "C:/Users/Public/Documents/SOLIDWORKS/SOLIDWORKS 2026/samples/tutorial/motionstudies/weldingrobot/weldingrobot.sldasm"})`  

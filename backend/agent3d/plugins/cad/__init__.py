@@ -22,7 +22,8 @@ from ...core.models import InputJoint, InputManifest, InputPart, Material
 from ...core.project import new_id
 from ..importer import ImportParams, _read, import_step_file
 from ..importer.matching import Leaf, assign_names, build_tree
-from .mates import _plain, solve
+from ..motion.hardware import Link, idle_leaves, is_hardware, settle
+from .mates import COUPLED, _plain, solve
 
 WORKER = Path(__file__).with_name("solidworks.py")
 SUFFIXES = (".sldasm", ".sldprt")
@@ -78,6 +79,7 @@ class ConvertParams(Params):
     config: str = Field("", max_length=200, description="Configuración; vacío = la última guardada")
     up: Literal["x", "y", "z"] = Field("y", description="Eje vertical en el CAD. SolidWorks suele usar y; si sale tumbado, prueba z")
     free_pose: bool = Field(True, description="No bloquear las juntas con las restricciones que solo fijan una postura (ángulos y puntos de boceto)")
+    fix_hardware: bool = Field(True, description="Dejar fijos los tornillos, tuercas y pasadores cuyo giro no mueve nada. false = todos con su junta, como en el CAD")
     discard: bool = Field(False, description="Con mode=replace, descartar los cambios sin guardar del proyecto abierto")
 
 
@@ -128,7 +130,7 @@ def convert(ctx: Context, p: ConvertParams) -> dict[str, Any]:
 
     tree = build_tree(_read(ctx, step)[0], new_id)
     assign_names(tree.leaves, [x.name for x in ctx.doc.parts.values()] if p.mode == "merge" else ())
-    manifest, notes, placed = build(raw, tree.leaves, p.up, p.free_pose)
+    manifest, notes, placed = build(raw, tree.leaves, p.up, p.free_pose, p.fix_hardware)
     path = folder / f"{stem}.json"
     path.write_text(json.dumps(manifest.model_dump(mode="json", exclude_defaults=True) | {"format": manifest.format, "version": manifest.version}, ensure_ascii=False, indent=1), encoding="utf-8")
     kinds: dict[str, int] = {}
@@ -145,7 +147,7 @@ def convert(ctx: Context, p: ConvertParams) -> dict[str, Any]:
     return out
 
 
-def build(raw: dict[str, Any], leaves: list[Leaf], up: str = "y", free_pose: bool = True) -> tuple[InputManifest, list[str], str]:
+def build(raw: dict[str, Any], leaves: list[Leaf], up: str = "y", free_pose: bool = True, still: bool = True) -> tuple[InputManifest, list[str], str]:
     """El JSON que acompaña al STEP. Cada pieza del CAD se busca en el STEP por su sitio y su nombre."""
     notes = []
     real = [c for c in raw["components"] if not c["assembly"]]
@@ -199,4 +201,15 @@ def build(raw: dict[str, Any], leaves: list[Leaf], up: str = "y", free_pose: boo
             notes.append(f"Junta «{j['name']}» omitida: una de sus piezas no está en el STEP.")
             continue
         joints.append(InputJoint(name=j["name"], type=j["type"], parent=ends[0].name if ends[0] else None, child=ends[1].name, origin=j["origin"], **{k: j[k] for k in ("axis", "axis2", "limits") if k in j}))
+    if still:
+        called = {x.name: c["name"] for c in real for x in found.get(c["name"], [])}
+        coupled = {f"{m['inside']}/{e['component']}" if m["inside"] else e["component"] for m in raw["mates"] if m["type"] in COUPLED and not m["suppressed"] for e in m["entities"] if e["component"]}
+        links = [Link(i, j.type, j.parent, j.child, j.origin, j.axis, bool(j.limits) or called.get(j.parent) in coupled or called.get(j.child) in coupled) for i, j in enumerate(joints)]
+        fixed = settle(links, {n for n, c in called.items() if is_hardware(c.rpartition("/")[2])})
+        for i in fixed:
+            joints[i].type, joints[i].axis2 = "fixed", None
+        if fixed:
+            notes.append(f"Tornillería fijada: {len(fixed)} juntas de tornillos, tuercas o pasadores que giraban sin mover nada.")
+        if free := [_plain(called[x]) for x in dict.fromkeys(idle_leaves(links, fixed)) if x in called]:
+            notes.append("Giran libres y no llevan nada detrás: " + ", ".join(f"«{x}»" for x in free[:12]) + ". Una rueda está bien así; si alguna va sujeta, fíjala con joints.fix_hardware y `parts`.")
     return InputManifest(name=raw["name"], up=up, materials=list(materials.values()), parts=parts, joints=joints), notes + got["notes"], f"{len(found)} de {len(real)}"

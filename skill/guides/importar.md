@@ -18,7 +18,8 @@ Solo si SolidWorks está en este PC, con licencia y **cerrado**. No guarda nunca
 2. `import_file(do="solidworks")` con `path`. Crea el STEP, el JSON y el proyecto en 15 a 60 s. `mode`: `replace` (nuevo), `merge` (se añade), `revise` (otra versión del abierto) o `none` (solo los archivos).
 3. Lee `notes` enteras y cuéntalas. Compara `check`: `mass_kg` con `cad_mass_kg`, y cuántas piezas quedaron en su sitio con el total.
 4. Si sale tumbado, repite con `up: "z"`. `import_file(do="step")` acepta el mismo `up` y se recuerda al actualizar.
-5. `joints(do="list")` y mueve cada junta antes de simular. Las juntas se deducen de todas las restricciones a la vez, así que alguna puede quedar más libre o más rígida que en el CAD.
+5. Los tornillos, tuercas, pasadores y rodamientos que giraban sin mover nada llegan ya fijos y `notes` dice cuántos (`fix_hardware: false` los deja como en el CAD). En un proyecto traído antes, `joints(do="fix_hardware")`; mira `doubtful`.
+6. `joints(do="list")` y mueve cada junta antes de simular. Las juntas se deducen de todas las restricciones a la vez, así que alguna puede quedar más libre o más rígida que en el CAD.
 
 **No se traducen:** engranajes, levas, cremalleras, roscas, acoplamientos ni cardán (cada pieza se mueve por su cuenta). Las restricciones que solo fijan una postura no bloquean la junta (`free_pose: false` para que sí). En ensambles muy grandes las juntas se miran pareja a pareja. Sin material en el CAD, la pieza queda sin material: SolidWorks la cuenta como agua y `check` no cuadrará.
 

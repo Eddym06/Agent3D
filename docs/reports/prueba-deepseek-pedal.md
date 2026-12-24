@@ -33,10 +33,10 @@ En pantalla: los cuatro tornillos se alcanzan desde arriba con el pedal montado 
 | `verify` devolvía 99 000 caracteres y no se podía leer | A la IA le llegan juntos los hallazgos iguales: 34 000 |
 | `verify` con `min_clearance` 20 daba un error interno | El máximo real es 10 y así se dice |
 | Redondear una arista ya suave decía «no cabe» | `already_smooth`; y si otras no lo admiten, dice cuáles |
+| Los tornillos llegaban girando libres y llenaban la lista de juntas (arreglado después) | Se fijan los que no mueven nada: de 22 juntas móviles a 7, con el mismo movimiento |
 | La guía de recetas citaba `joints(do="add")`, que no existe | `joints(do="create")` |
 
 ## Pendiente
-- Los tornillos llegan de SolidWorks como piezas que giran libres (allí también lo hacen). Alargan el recorrido y ensucian la lista de juntas.
 - `guide(do="get")` devuelve demasiado y `measure(do="entities")` no da el ancho y alto de una cara.
 - Poner material cambia el color que traía la pieza.
 

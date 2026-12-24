@@ -96,3 +96,17 @@ def test_only_allowed_folders(rt, fake, tmp_path):
 def test_find_lists_assemblies(rt, run, fake):
     out = run("cad.find", query="maquina")
     assert [f["name"] for f in out["files"]] == ["maquina"] and out["solidworks"]
+
+
+def test_screws_arrive_fixed_and_the_arm_still_turns(rt, fake):
+    raw = json.loads((fake[0] / "crudo.json").read_text())
+    base, arm, bolt = Pos(0, 5, 0) * Box(100, 10, 100), Pos(0, 30, 0) * Box(10, 40, 10), Pos(40, 12, 0) * Box(4, 4, 4)
+    base.label, arm.label, bolt.label = "base", "brazo", "hex bolt"
+    export_step(Compound(label="maquina", children=[base, arm, bolt]), str(fake[0] / "modelo.step"))
+    raw["components"].append(part("hex bolt-1", (40, 12, 0)))
+    raw["mates"] += [mate(CONCENTRIC, *[end(c, "cylinder", (40, 0, 0), Y) for c in ("base-1", "hex bolt-1")]), mate(COINCIDENT, *[end(c, "plane", (40, 10, 0), Y) for c in ("base-1", "hex bolt-1")])]
+    (fake[0] / "crudo.json").write_text(json.dumps(raw))
+    out = finish(rt, rt.bus.execute("cad.convert", {"path": fake[1]})).result
+    assert out["joints"]["revolute"] == 1 and any("Tornillería" in n for n in out["notes"])
+    out = finish(rt, rt.bus.execute("cad.convert", {"path": fake[1], "fix_hardware": False, "discard": True})).result
+    assert out["joints"]["revolute"] == 2

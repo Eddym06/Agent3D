@@ -11,6 +11,7 @@ from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
 from ...core.models import Document, FaceRef, Joint, JointType, Limits, Motor, Vec3
 from ...core.project import new_id
+from .hardware import Link, idle_leaves, is_hardware, settle
 from .kinematics import DOFS, UNIT, WORLD, Mechanism, inverse, limits_of, matrix_pose, pose_matrix
 
 TYPE_NAME = {"fixed": "Unión fija", "revolute": "Bisagra", "slider": "Deslizador", "cylindrical": "Cilíndrica",
@@ -328,14 +329,52 @@ def delete(ctx: Context, p: DeleteParams) -> dict[str, Any]:
     return {"deleted": len(set(p.joints))}
 
 
+class HardwareParams(Params):
+    parts: list[str] = Field([], max_length=2000, description="Qué piezas son tornillería. Vacío = las que lo dicen en su nombre")
+
+
+@command("joints.fix_hardware", "Fijar la tornillería", kind="edit", examples=[{}, {"parts": ["p_1a2b3c4d"]}])
+def fix_hardware(ctx: Context, p: HardwareParams) -> dict[str, Any]:
+    """Convierte en uniones fijas las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más: es lo que llega de muchos CAD. El mecanismo
+    se mueve igual, y la lista y los cálculos se aligeran. No toca juntas con motor, límites o que use algo del proyecto. `doubtful` = piezas pequeñas que también giran sueltas y
+    no lo dicen en su nombre: míralas y, si son tornillería, repite con `parts`."""
+    doc = ctx.doc
+    for x in p.parts:
+        ctx.part(x)
+    rest = doc.model_dump_json(exclude={"joints"})
+    links = [Link(j.id, j.type, j.parent, j.child, j.origin, j.axis, bool(j.motor or j.limits or j.limits2) or f'"{j.id}"' in rest) for j in doc.joints.values()]
+    hardware = set(p.parts) or {x.id for x in doc.parts.values() if is_hardware(x.name)}
+    found = settle(links, hardware)
+    shift = lambda x: np.eye(4) if x is None else pose_matrix(doc.parts[x].pose) @ inverse(pose_matrix(doc.parts[x].home))  # noqa: E731
+    before = Mechanism.build(doc)
+    for jid, holder in found.items():
+        j = doc.joints[jid]
+        loose = j.child if holder == j.parent else j.parent
+        move = shift(holder)
+        for x in before.bodies[before.body_of[loose]]:  # Lo que giró de más vuelve a su sitio
+            if x in hardware:
+                doc.parts[x].pose = matrix_pose(move @ pose_matrix(doc.parts[x].home))
+        j.type, j.axis2, j.value, j.damping, j.friction = "fixed", None, 0.0, 0.0, 0.0
+    refresh_values(doc)
+    total = sum(g.volume for g in (doc.geometries[x.geometry] for x in doc.parts.values()))
+    doubtful = [x for x in dict.fromkeys(idle_leaves(links, found)) if x not in hardware and doc.geometries[doc.parts[x].geometry].volume < 0.01 * total]
+    ctx.label = f"Fijar la tornillería ({len(found)})"
+    return {"fixed": len(found), "joints": [doc.joints[x].name for x in found][:60], "moving_left": sum(j.type != "fixed" for j in doc.joints.values()),
+            "doubtful": [{"part": x, "name": doc.parts[x].name} for x in doubtful[:30]]}
+
+
 @command("joints.list", "Listar juntas")
 def list_(ctx: Context) -> dict[str, Any]:
     """Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta
-    (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada."""
+    (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada. Como IA, las uniones fijas
+    sin problemas vienen aparte y resumidas, en `fixed`."""
     mech = Mechanism.build(ctx.doc)
     used = {x for j in ctx.doc.joints.values() for x in (j.parent, j.child)}
+    rows = [describe(mech, j) for j in ctx.doc.joints.values()]
+    short = [r for r in rows if ctx.actor == "agent" and r["type"] == "fixed" and "detached" not in r]
     return {
-        "joints": [describe(mech, j) for j in ctx.doc.joints.values()],
+        "joints": [r for r in rows if r not in short],
+        **({"fixed": [{k: r[k] for k in ("id", "name", "parent", "child")} for r in short]} if short else {}),
         "rigid_groups": [ids for ids in mech.bodies if len(ids) > 1],
         "loose_parts": [pid for pid in ctx.doc.parts if pid not in used],
         "grounded": any(j.parent is None for j in ctx.doc.joints.values()),

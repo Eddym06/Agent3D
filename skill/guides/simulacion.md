@@ -3,7 +3,7 @@
 **Cuándo:** algo gira, desliza o cae, y quieres saber hasta dónde llega, qué fuerza hace o si choca al moverse.
 
 ## Pasos
-1. `joints(do="list")`. Si faltan, `joints(do="suggest")` propone a partir de la geometría o `joints(do="import")` lee un URDF o un JSON. Si no, `joints(do="create")` indicando `face` (el agujero o eje real): es más fiable que escribir origen y eje.
+1. `joints(do="list")`. Si faltan, `joints(do="suggest")` propone a partir de la geometría o `joints(do="import")` lee un URDF o un JSON. Si hay muchos tornillos con su propia bisagra, `joints(do="fix_hardware")` los fija sin cambiar el mecanismo. Si no, `joints(do="create")` indicando `face` (el agujero o eje real): es más fiable que escribir origen y eje.
 2. Da `limits` a lo que tenga tope. **El valor 0 es la posición de montaje.**
 3. Une la base al suelo: junta `fixed` sin `parent`, o `anchors` solo para esa simulación. Si no, se cae.
 4. `joints(do="set_value")` recorre el movimiento sin física: mira si es el que esperabas y vuelve con `joints(do="reset")`.
