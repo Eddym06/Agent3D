@@ -171,6 +171,71 @@ taladro = hole 5 mm on pie.top
 mayor = resize taladro.side d 6 mm
 ```
 
+### `sheet`
+Chapa plana de grosor constante.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | [ancho, fondo] de la base. [x, y] | obligatorio; sin nombre |
+| `thickness` | Grosor constante de la chapa. Longitud mayor que 0 | obligatorio |
+| `k` | Factor K para el desplegado (0 a 1). Número sin unidad | por defecto 0.4 |
+| `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+| `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
+
+Caras: `start`, la base, por abajo; `end`, la de arriba; `sides`, los cuatro cantos; `side[0]`, delante, derecha, detrás e izquierda, de 0 a 3.
+
+```
+base = sheet [60, 40] mm thickness 2 mm at [0, 0, 0]
+```
+
+### `bend`
+Dobla una pestaña en un canto.
+
+| Campo | Qué es | |
+|---|---|---|
+| `face` | Canto de la chapa donde se dobla. Una cara | obligatorio; sin nombre |
+| `angle` | Ángulo del pliegue (0 a 180°). Ángulo | obligatorio |
+| `length` | Largo recto de la pestaña desde el pliegue. Longitud mayor que 0 | obligatorio |
+| `radius` | Radio interior del pliegue. Longitud mayor que 0 | obligatorio |
+| `width` | Ancho de la pestaña a lo largo del canto; sin él, todo el canto. Longitud mayor que 0 |  |
+| `shift` | Desplaza la pestaña a lo largo del canto, de frente a la cara. Longitud | por defecto 0.0 |
+| `down` | Dobla hacia abajo en vez de hacia arriba. Palabra suelta, sin valor |  |
+
+```
+b = sheet [60, 40] mm thickness 2 mm at [0, 0, 0]
+p = bend b.side[0] angle 90 deg length 12 mm radius 2 mm
+```
+
+### `relief`
+Alivio redondo en una esquina, antes de doblar.
+
+| Campo | Qué es | |
+|---|---|---|
+| `corner` | Las dos caras que se juntan en la esquina: chapa.side[0] & chapa.side[1]. Aristas: a.top & b.front, a.top o all | obligatorio; sin nombre |
+| `d` | Diámetro del alivio redondo. Longitud mayor que 0 | obligatorio; sin nombre |
+
+Caras: `relief`, la cara del alivio.
+
+```
+b = sheet [60, 40] mm thickness 2 mm at [0, 0, 0]
+r = relief b.side[0] & b.side[1] d 4 mm
+```
+
+### `unfold`
+Desplegado: contorno, pliegues y ángulos, como datos (borrador).
+
+| Campo | Qué es | |
+|---|---|---|
+| `k` | Factor K para este desplegado; sin él, el declarado en la chapa. Número sin unidad |  |
+
+```
+b = sheet [60, 40] mm thickness 2 mm at [0, 0, 0]
+p = unfold
+```
+
 ### `add`
 Suma una forma. La primera línea de una pieza es un add.
 

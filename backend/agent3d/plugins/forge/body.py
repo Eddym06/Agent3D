@@ -48,6 +48,7 @@ def volume(shape: Any) -> float:
 class Body:
     shape: Any  # Shape, o None si aún no hay nada
     roots: tuple[Root, ...] = ()
+    sheet: Any = None  # La chapa de la que sale la pieza, si es de chapa: ops/sheet.py la define
 
     @property
     def volume(self) -> float:
@@ -148,7 +149,7 @@ def adopt(body: Body, shape: Any, step: str, *jobs: Any, label: str = "new") -> 
     roots = inherit(roots, body.roots, shape)
     owned = {f for r in roots for f in r.faces}
     fresh = tuple(Root(frozenset([f"{step}|{label}"]), center(f), (f,)) for f in shape.faces() if f not in owned)
-    return Body(shape, roots + fresh)
+    return Body(shape, roots + fresh, body.sheet)
 
 
 def tidy(body: Body) -> Body:
@@ -157,7 +158,7 @@ def tidy(body: Body) -> Body:
         u = ShapeUpgrade_UnifySameDomain(body.shape.wrapped, True, True, False)
         u.Build()
         shape = Shape.cast(u.Shape())
-        return Body(shape, follow(body.roots, shape, u.History())) if solid._ok(shape) else body
+        return Body(shape, follow(body.roots, shape, u.History()), body.sheet) if solid._ok(shape) else body
     except Exception:
         return body
 
@@ -191,7 +192,7 @@ def combine(op: str, a: Body, b: Body) -> Body | None:
             continue
         if not shape.solids():
             return Body(None)
-        out = tidy(Body(shape, follow(a.roots + b.roots, shape, job)))
+        out = tidy(Body(shape, follow(a.roots + b.roots, shape, job), a.sheet if a.sheet is not None else b.sheet))
         if solid._ok(out.shape):
             return out
     return None
@@ -207,11 +208,14 @@ def moved(body: Body, t: Any) -> Body:
     for r in body.roots:
         faces = [Shape.cast(job.ModifiedShape(f.wrapped)) for f in r.faces]
         roots.append(Root(r.names, tuple(float(x) for x in m @ (*r.center, 1)), tuple(now[f] for f in faces if f in now)))
-    return Body(shape, tuple(roots))
+    whole = np.eye(4)
+    whole[:3, :] = m
+    sheet = body.sheet.moved(whole) if body.sheet is not None else None
+    return Body(shape, tuple(roots), sheet)
 
 
 def renamed(body: Body, change: Callable[[str], Iterable[str]]) -> Body:
-    return Body(body.shape, tuple(replace(r, names=frozenset(x for n in r.names for x in change(n))) for r in body.roots))
+    return Body(body.shape, tuple(replace(r, names=frozenset(x for n in r.names for x in change(n))) for r in body.roots), body.sheet)
 
 
 __all__ = ["Body", "Face", "Root", "adopt", "center", "combine", "follow", "moved", "named", "renamed", "tidy", "volume"]

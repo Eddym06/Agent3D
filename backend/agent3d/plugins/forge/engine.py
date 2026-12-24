@@ -56,6 +56,7 @@ class State:
     said: str = ""
     notes: tuple[str, ...] = ()
     drawing: Any = None  # El dibujo plano que deja un paso de dibujo, para no rehacerlo
+    data: Any = None  # Lo que un paso deja como dato, como el desplegado de una chapa
 
 
 class Cache:
@@ -91,6 +92,7 @@ class Result:
     notes: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     reused: int = 0
+    flat: dict[str, Any] = field(default_factory=dict)  # Desplegados, por paso
 
 
 @dataclass
@@ -108,6 +110,7 @@ class PieceOut:
     notes: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     reused: int = 0
+    flat: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -185,6 +188,7 @@ class Engine:
         self.quick = quick  # Al fallar, no busca cuál es la mayor medida que sí cabe
         self.body, self.local = Body(None), np.eye(4)
         self.tools: dict[str, tuple[Tool, ...]] = {}
+        self.data: Any = None
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
         self.out = Result(program.part.name, self.body)
@@ -512,10 +516,12 @@ class Engine:
         # La clave lleva los valores ya calculados: una medida que este paso no usa no lo invalida.
         self.key = hashlib.sha1(repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist())).encode()).hexdigest()
         before = self.body.volume
+        self.data = None
         if (hit := self.cache.get(self.key)) is not None:
             self.body, self.tools = hit.body, dict(hit.tools)
             self.notes += hit.notes
             said = hit.said
+            self.data = hit.data
             if entry.group == "draw":
                 scope.drawings[x.name] = hit.drawing
             self.out.reused += 1
@@ -526,10 +532,15 @@ class Engine:
             else:
                 run: Callable[..., str] = OPS[x.word].run
                 said = run(self, full, a, entry) if entry.group == "shape" else run(self, full, a)
-            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name)))
+            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data))
+        if self.data is not None:
+            self.out.flat[full] = self.data
         if entry.group != "draw":
             scope.steps[x.name] = full
-        self.out.steps.append({"name": full, "op": x.word, "line": x.line, "text": said, "volume_change_mm3": round(self.body.volume - before, 2)})
+        record: dict[str, Any] = {"name": full, "op": x.word, "line": x.line, "text": said, "volume_change_mm3": round(self.body.volume - before, 2)}
+        if self.data is not None:
+            record["flat"] = self.data
+        self.out.steps.append(record)
 
     def _draw(self, entry: Entry, name: str, prefix: str, full: str, scope: Scope, a: Any) -> str:
         """Un dibujo plano no cambia la pieza: se guarda con su nombre para los pasos que lo usan."""
@@ -1137,7 +1148,7 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     notes, skipped, reused = list(common_engine.notes), list(common_engine.out.skipped), common_engine.out.reused
     for piece_block in block.pieces:
         sub, scope = _build_piece(program, piece_block, common_scope, common_settings, original, cache, quick, density)
-        out = PieceOut(piece_block.name, piece_block.label or piece_block.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks), list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused)
+        out = PieceOut(piece_block.name, piece_block.label or piece_block.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks), list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat))
         states[piece_block.name] = _PieceState(out, scope)
         pieces.append(out)
         notes += out.notes

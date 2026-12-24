@@ -1,0 +1,20 @@
+forgedown 1
+part "Escuadra de chapa" {
+  material pla
+  color "#8899aa"
+  supply cut
+
+  param ancho  = 80 mm in 50..120 "Ancho"
+  param fondo  = 50 mm in 30..80 "Fondo"
+  param grueso = 2 mm in 1.5..3 "Grosor"
+  param largo  = 18 mm in 12..30 "Largo recto de la pestaña"
+  param radio  = 2.5 mm in 1..4 "Radio interior"
+  param angulo = 90 deg in 60..120 "Ángulo del pliegue"
+  param k      = 0.4 in 0.3..0.5 "Factor K del desplegado"
+
+  base    = sheet [ancho, fondo] mm thickness grueso k k at [0, 0, 0]
+  taladro = hole 5 mm on base.top at [-ancho/4, 0] mm
+  pestana = bend base.side[0] angle angulo length largo radius radio
+  agujero = hole 4 mm on pestana.outer at [0, 0] mm
+  plano   = unfold
+}

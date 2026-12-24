@@ -122,7 +122,7 @@ def push(e: Engine, step: str, a: Any) -> str:
         mine = face in before.faces
         roots.append(Root(r.names | ({f"{step}|new"} if mine else set()), tuple(float(x) for x in np.array(r.center) + n * a.by) if mine else r.center, tuple(here) if mine else r.faces))  # type: ignore[arg-type]
     roots += [Root(r.names, r.center, tuple(f for f in r.faces if f not in here)) for r in out.roots[len(was.roots):]]
-    e.body = Body(shape, tuple(roots))
+    e.body = Body(shape, tuple(roots), was.sheet)
     return f"{'Saca' if a.by > 0 else 'Mete'} una cara {abs(a.by):g} mm".replace(".", ",")
 
 
@@ -183,7 +183,7 @@ def face_(e: Engine, step: str, a: Any) -> str:
         raise Wrong(f"ese punto no está sobre ninguna cara: la más cercana queda a {gaps[0][0]:.3g} mm.".replace(".", ",", 1))
     if len(gaps) > 1 and gaps[1][0] < 1e-4:
         raise Wrong("ese punto cae en el borde entre dos caras.", "Da uno que quede dentro de la cara.")
-    e.body = Body(e.body.shape, (*e.body.roots, Root(frozenset([f"{step}|face"]), center(gaps[0][2]), (gaps[0][2],))))
+    e.body = Body(e.body.shape, (*e.body.roots, Root(frozenset([f"{step}|face"]), center(gaps[0][2]), (gaps[0][2],))), e.body.sheet)
     return "Pone nombre a una cara"
 
 
