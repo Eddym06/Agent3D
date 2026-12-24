@@ -11,8 +11,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
-from build123d import Axis, Compound, Face, Plane, Shape, Solid, Vector
+from build123d import Axis, Compound, Edge, Face, Plane, Shape, Solid, SweepFrame, Vector, Wire
 from nanocct.BRepAlgoAPI import (
+    BRepAlgoAPI_Common,
     BRepAlgoAPI_Cut,
     BRepAlgoAPI_Defeaturing,
     BRepAlgoAPI_Fuse,
@@ -153,7 +154,8 @@ class _Wall:
     flat: tuple[bool, bool] = field(default=(True, True))
 
 
-def _walls(shape: Shape, g: Geometry) -> list[_Wall]:
+def _walls(shape: Shape, g: Geometry, outer: bool = False) -> list[_Wall]:
+    """Paredes redondas: las de los agujeros o, con `outer`, las de ejes y salientes."""
     out = []
     for i, (face, meta) in enumerate(zip(shape.faces(), g.faces, strict=True)):
         if meta.kind not in ("cylinder", "cone") or meta.normal is None:
@@ -164,8 +166,8 @@ def _walls(shape: Shape, g: Geometry) -> list[_Wall]:
         origin, axis = np.array((p.X(), p.Y(), p.Z())), np.array((d.X(), d.Y(), d.Z()))
         out_ = np.array(meta.center) - origin
         radial = out_ - axis * float(out_ @ axis)
-        if float(np.dot(meta.normal, radial)) >= 0:
-            continue  # Es un eje o un borde redondeado, no un agujero.
+        if (float(np.dot(meta.normal, radial)) >= 0) != outer:
+            continue
         u0, u1, _, _ = BRepTools.UVBounds_s(face.wrapped)
         points, ends = [], []
         for e in face.edges():
@@ -273,21 +275,23 @@ def _apply(shape: Shape, tools: Iterable[Shape], op: Callable[[Shape, Shape], Sh
     return out
 
 
-def fill_hole(shape: Shape, h: Hole) -> Shape:
-    """Tapa el agujero entero siguiendo las caras de alrededor."""
-    before = volume(shape)
+def _without(shape: Shape, which: list[int]) -> Shape | None:
     faces = shape.faces()
-    out = None
     try:
         op = BRepAlgoAPI_Defeaturing()
         op.SetShape(shape.wrapped)
-        for i in h.faces:
+        for i in which:
             op.AddFaceToRemove(faces[i].wrapped)
         op.Build()
-        if op.IsDone() and not op.HasErrors():
-            out = Shape.cast(op.Shape())
+        return Shape.cast(op.Shape()) if op.IsDone() and not op.HasErrors() else None
     except Exception:
-        out = None
+        return None
+
+
+def fill_hole(shape: Shape, h: Hole) -> Shape:
+    """Tapa el agujero entero siguiendo las caras de alrededor."""
+    before = volume(shape)
+    out = _without(shape, h.faces)
     if not _ok(out) or volume(out) <= before + 1e-6:  # type: ignore[arg-type]
         ends = (h.parts[0].flat[0] or not h.open[0]) and (h.parts[-1].flat[1] or not h.open[1])
         out = _apply(shape, [_rod(h, s.a, s.b, s.ra, s.rb) for s in h.parts], fuse) if ends else None
@@ -336,18 +340,18 @@ def move_hole(shape: Shape, h: Hole, by: np.ndarray) -> tuple[Shape, float]:
     return out, min((volume(filled) - volume(out)) / whole, 1.0)  # type: ignore[arg-type]
 
 
-def add_hole(shape: Shape, at: np.ndarray, into: np.ndarray, diameter: float, depth: float | None, seat: tuple[str, float, float] | None) -> tuple[Shape, float, bool]:
-    """Agujero desde un punto de la superficie hacia dentro. `depth` vacío = atraviesa la primera pared. Devuelve hondura y si atraviesa."""
+def drill(marks: list[float], solid_there: bool, at: np.ndarray, into: np.ndarray, diameter: float, depth: float | None, seat: tuple[str, float, float] | None) -> tuple[list[Shape], float, bool]:
+    """Las herramientas de un agujero que entra desde un punto de la superficie. `marks` son las paredes que cruza esa recta. Devuelve también hondura y si atraviesa."""
     r = diameter / 2
-    along = [t for t in crossings(shape, at, into) if t > 1e-2]
-    if not inside(shape, at + into * 1e-2) or not along:
+    along = [t for t in marks if t > 1e-2]
+    if not solid_there or not along:
         raise A3DError("not_on_surface", "En ese punto no hay material que taladrar.", status=422, hint="Da un punto de la cara, en los ejes de la pieza.")
     wall = along[0]
     through = depth is None or depth >= wall - 1e-6
     deep = wall if through else float(depth)  # type: ignore[arg-type]
     past = min(2 * r + 1, (along[1] - wall) / 2 if len(along) > 1 else math.inf) if through else 0.0
     plane = lambda t: Plane(origin=tuple(at + into * t), z_dir=tuple(into))  # noqa: E731
-    behind = [-t for t in crossings(shape, at, into) if t < -1e-2]
+    behind = [-t for t in marks if t < -1e-2]
     lift = min(2 * r + 1, behind[0] / 2 if behind else math.inf)
     tools: list[Shape] = [Solid.make_cylinder(r, lift + deep + past, plane(-lift))]
     if seat:
@@ -363,10 +367,120 @@ def add_hole(shape: Shape, at: np.ndarray, into: np.ndarray, diameter: float, de
             if high >= deep:
                 raise A3DError("seat_deep", "El avellanado es más hondo que la pared.", status=422, details={"wall": round(deep, 3), "countersink": round(high, 3)})
             tools += [Solid.make_cone(wide / 2, r, high, plane(0)), Solid.make_cylinder(wide / 2, lift, plane(-lift))]
+    return tools, deep, through
+
+
+def add_hole(shape: Shape, at: np.ndarray, into: np.ndarray, diameter: float, depth: float | None, seat: tuple[str, float, float] | None) -> tuple[Shape, float, bool]:
+    """Agujero desde un punto de la superficie hacia dentro. `depth` vacío = atraviesa la primera pared. Devuelve hondura y si atraviesa."""
+    tools, deep, through = drill(crossings(shape, at, into), inside(shape, at + into * 1e-2), at, into, diameter, depth, seat)
     out = _apply(shape, tools, cut)
     if not _ok(out):
         raise _failed("No se pudo hacer ese agujero.", "Prueba otro punto u otro diámetro.")
     return out, deep, through  # type: ignore[return-value]
+
+
+# --- Ejes, roscas y detalles ------------------------------------------------------------------------
+
+
+def shaft_of(shape: Shape, g: Geometry, index: int) -> _Wall:
+    """El tramo cilíndrico completo, por fuera, al que pertenece la cara."""
+    walls = [w for w in _walls(shape, g, outer=True) if abs(w.ra - w.rb) < 1e-6]
+    mine = next((w for w in walls if w.index == index), None)
+    if mine is None:
+        raise A3DError("not_a_cylinder", "Esa cara no es la pared recta de un agujero, un eje o un saliente redondo.", status=422, hint="Elige la cara cilíndrica: measure.entities las lista con su radio.")
+    turn = 0.0
+    for w in walls:
+        gap, same = w.origin - mine.origin, float(w.axis @ mine.axis)
+        if abs(same) > 1 - 1e-7 and np.linalg.norm(np.cross(gap, mine.axis)) < NEAR and abs(w.ra - mine.ra) < NEAR:
+            ends = sorted(float(gap @ mine.axis) + same * t for t in (w.a, w.b))
+            if abs(ends[0] - mine.a) < NEAR and abs(ends[1] - mine.b) < NEAR:
+                turn += w.turn
+    if turn < 2 * math.pi - 0.01:
+        raise A3DError("not_a_shaft", "Esa pared no da la vuelta entera: es un borde redondeado o un eje con un corte.", status=422, hint="Quita material con cut o añádelo con add.")
+    return mine
+
+
+def _ring(w: _Wall, small: float, big: float) -> Shape | None:
+    plane = Plane(origin=tuple(w.origin + w.axis * w.a), z_dir=tuple(w.axis))
+    return cut(Solid.make_cylinder(big, w.b - w.a, plane), Solid.make_cylinder(small, w.b - w.a, plane))
+
+
+def resize_shaft(shape: Shape, g: Geometry, index: int, diameter: float) -> tuple[Shape, float]:
+    """Engorda o adelgaza un tramo de eje. Devuelve también el diámetro que tenía."""
+    w, new = shaft_of(shape, g, index), diameter / 2
+    if abs(new - w.ra) < 1e-6:
+        raise A3DError("nothing_changes", "Ese eje ya tiene ese diámetro.", status=422)
+    if not all(w.flat):
+        raise A3DError("shaft_uneven", "Ese tramo no acaba en planos rectos: termina en un redondeo, un chaflán u otra forma.", status=422, hint="Quita antes ese borde con remove, cambia el diámetro y vuelve a redondear.")
+    if new > w.ra and shape.faces()[index].inner_wires():
+        raise A3DError("shaft_crossed", "Un agujero atraviesa ese tramo: al engordarlo quedaría tapado.", status=422, hint="Tapa el agujero con remove, engorda el eje y vuelve a hacerlo.")
+    ring = _ring(w, w.ra, new) if new > w.ra else _ring(w, new, w.ra)
+    out = None if ring is None else fuse(shape, ring) if new > w.ra else _tidy(cut(shape, ring))
+    both = _bool(BRepAlgoAPI_Common, shape, ring) if ring is not None else None
+    change = 0.0 if both is None else volume(ring) - volume(both) if new > w.ra else -volume(both)  # type: ignore[arg-type]
+    if not _ok(out) or abs(volume(out) - volume(shape) - change) > 1e-4 * volume(shape):  # type: ignore[arg-type]
+        raise _failed("No se pudo cambiar el diámetro de ese eje.", "Prueba con una medida menos distinta.")
+    return out, 2 * w.ra  # type: ignore[return-value]
+
+
+def thread(shape: Shape, origin: np.ndarray, axis: np.ndarray, a: float, b: float, now: float, major: float, pitch: float, inner: bool) -> Shape:
+    """Rosca métrica (60°) modelada de verdad en un tramo de agujero o de eje. `now` = diámetro que tiene; `major` = el nominal."""
+    long, top, half = b - a, major / 2, now / 2
+    if long / pitch > 120:
+        raise A3DError("thread_long", f"Son {long / pitch:.0f} vueltas: el máximo es 120.", status=422, hint="Usa un paso mayor o un tramo más corto.")
+    core = max(half, top - 0.5413 * pitch) if inner else top - 0.6134 * pitch
+    if core <= 0.2 or top - core < 0.05 * pitch:
+        raise A3DError("thread_mismatch", "Ese diámetro no deja sitio para la rosca con ese paso.", status=422)
+    base = Plane(origin=tuple(origin + axis * a), z_dir=tuple(axis))
+    slope, t = math.tan(math.radians(30)), pitch / 16
+    # Volumen del filete entre el núcleo y la cresta: su ancho a cada radio, a lo largo de la hélice.
+    radii = np.linspace(core, top, 201)
+    ridge = float(np.trapezoid(2 * (t + (top - radii) * slope) * 2 * math.pi * radii, radii)) * long / pitch
+    bare = cut(shape, Solid.make_cylinder(core, long, base)) if inner and core > half + 1e-6 else shape
+    if not inner:
+        ring = cut(Solid.make_cylinder(max(half, top), long, base), Solid.make_cylinder(core, long, base))
+        bare = cut(shape, ring) if ring is not None else None
+    if bare is None or not _ok(bare):
+        raise _failed("No se pudo tallar esa rosca.", "Elige un tramo sin cortes ni agujeros que lo crucen.")
+    want = volume(bare) + (-ridge if inner else ridge)
+    # Con unas posiciones de la costura el núcleo geométrico da un sólido sano pero sin el centro: se comprueba el volumen y se prueba otra.
+    for lead, pad in ((1.3, 0.05), (1.0, 0.05), (1.37, 0.07), (1.15, 0.06), (1.61, 0.1), (1.83, 0.08)):
+        root = core - pad * pitch
+        w, z = t + (top - root) * slope, -lead * pitch
+        try:
+            helix = Edge.make_helix(pitch, long + 2 * lead * pitch, root, center=(0, 0, z))
+            tooth = Face(Wire.make_polygon([Vector(root, 0, z - w), Vector(top, 0, z - t), Vector(top, 0, z + t), Vector(root, 0, z + w)]))
+            band = _bool(BRepAlgoAPI_Common, Solid.sweep(tooth, Wire([helix]), frame=SweepFrame.FRENET), Solid.make_cylinder(top + pitch, long))
+            out = _bool(BRepAlgoAPI_Cut if inner else BRepAlgoAPI_Fuse, bare, band.moved(base.location)) if band is not None else None
+        except Exception:
+            continue
+        if _ok(out) and abs(volume(out) - want) < 0.03 * ridge:  # type: ignore[arg-type]
+            return out  # type: ignore[return-value]
+    raise _failed("No se pudo tallar esa rosca.", "Prueba con otro paso o un tramo sin cortes.")
+
+
+def remove(shape: Shape, g: Geometry, which: list[int]) -> Shape:
+    """Quita un detalle (redondeo, saliente, hueco) y prolonga las caras de alrededor."""
+    if len(which) == 1 and (h := next((h for h in holes(shape, g) if which[0] in h.faces), None)):
+        return fill_hole(shape, h)
+    out = _without(shape, which)
+    if not _ok(out) or (abs(volume(out) - volume(shape)) < 1e-6 and len(out.faces()) >= len(shape.faces())):  # type: ignore[arg-type,union-attr]
+        raise _failed("No se pudo quitar ese detalle.", "Da todas sus caras, también el fondo y los lados. Si las de alrededor no se pueden prolongar hasta cerrarse, usa cut o add.")
+    return out  # type: ignore[return-value]
+
+
+def hollow(shape: Shape, faces: list[Any], wall: float) -> Shape:
+    """Vacía la pieza dejando una pared. `faces` son las que quedan abiertas."""
+    body = shape.solids()
+    if len(body) != 1:
+        raise A3DError("many_solids", "Solo se puede vaciar una pieza de un solo cuerpo.", status=422)
+    try:
+        out = body[0].hollow(faces, -wall) if faces else cut(body[0], body[0].offset_3d(None, -wall))
+    except Exception:
+        out = None
+    if not _ok(out) or not 1e-6 < volume(out) < volume(shape) - 1e-6:  # type: ignore[arg-type]
+        raise _failed("No se pudo vaciar con esa pared.", "Prueba con una pared más fina, o vacía antes de redondear los bordes.")
+    return out  # type: ignore[return-value]
 
 
 # --- Bordes y caras ---------------------------------------------------------------------------------

@@ -49,9 +49,9 @@ def _id(kind: str, length: float, mid: np.ndarray, ends: list[np.ndarray], scale
     return hashlib.sha1(repr((kind, r(length), [r(v) for v in mid], points)).encode()).hexdigest()[:8]
 
 
-def _exact(store: GeometryStore, gid: str, scale: float) -> list[Edge]:
+def exact_edges(shape: Any, scale: float) -> list[Edge]:
     out = []
-    for e in store.shape(gid).edges():
+    for e in shape.edges():
         if BRep_Tool.Degenerated_s(e.wrapped):
             continue
         try:
@@ -178,7 +178,7 @@ def edges(store: GeometryStore, gid: str) -> dict[str, Edge]:
         g = store.meta(gid)
         scale = max((b - a for a, b in zip(g.bbox_min, g.bbox_max, strict=True)), default=1.0) or 1.0
         table: dict[str, Edge] = {}
-        for e in _approximate(store, gid, scale) if g.source == "mesh" else _exact(store, gid, scale):
+        for e in _approximate(store, gid, scale) if g.source == "mesh" else exact_edges(store.shape(gid), scale):
             base, n = f"e_{e.id}", 0
             e.id = base
             while e.id in table:  # Dos aristas idénticas: el orden las distingue.

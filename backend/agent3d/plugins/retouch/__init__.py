@@ -18,7 +18,8 @@ from ..importer.revise import OFF_AXIS, _coaxial, _remap, match_faces
 from ..making.plan import mm
 from ..measure.edges import edges
 from ..motion.kinematics import matrix_pose, pose_matrix
-from . import record, solid
+from . import build, record, solid
+from . import recipe as lang
 
 # Paso holgado medio (ISO 273). Alojamiento para cabeza Allen y avellanado a 90°, según las medidas habituales de cada métrica.
 SCREWS = {"M2": (2.4, 4.3, 2.4), "M2.5": (2.9, 5.0, 2.9), "M3": (3.4, 6.5, 3.4), "M4": (4.5, 8.0, 4.4), "M5": (5.5, 10.0, 5.4), "M6": (6.6, 11.0, 6.4), "M8": (9.0, 15.0, 8.6), "M10": (11.0, 18.0, 10.6), "M12": (13.5, 20.0, 12.6)}
@@ -108,11 +109,12 @@ def _fresh(a: Geometry, b: Geometry) -> list[str]:
     return [h.id for h in b.faces if not any(same(f, h) for f in a.faces)][:200]
 
 
-def _finish(ctx: Context, p: Base, shape: Shape, op: str, text: str, params: dict[str, Any], warnings: list[str] | None = None, **more: Any) -> dict[str, Any]:
-    part, was, old = _open(ctx, p.part)
-    if len(shape.solids()) > len(old.solids()):
+def _finish(ctx: Context, p: Base, shape: Shape | Geometry, op: str, text: str, params: dict[str, Any], warnings: list[str] | None = None, split: bool = False, **more: Any) -> dict[str, Any]:
+    part = ctx.part(p.part)
+    was = ctx.geometry.meta(part.geometry)
+    if split or (not isinstance(shape, Geometry) and len(shape.solids()) > len(ctx.geometry.shape(was.id).solids())):
         raise A3DError("broken_apart", "Con ese cambio la pieza se partiría en trozos sueltos.", status=422, hint="Para partirla a propósito usa shape.split.")
-    new = ctx.geometry.add(shape, was.name)
+    new = shape if isinstance(shape, Geometry) else ctx.geometry.add(shape, was.name)
     if new.id == was.id:
         raise A3DError("nothing_changes", "Ese cambio no altera la pieza.", status=422)
     warnings = list(warnings or [])
@@ -323,6 +325,117 @@ def move_face(ctx: Context, p: FaceParams) -> dict[str, Any]:
     return _finish(ctx, p, out, "face.move", f"Cara {'sacada' if p.distance > 0 else 'metida'} {mm(abs(p.distance))} mm en «{part.name}»", {"spot": record.spot(g, i), "distance": p.distance})
 
 
+# --- Recetas ----------------------------------------------------------------------------------------
+
+
+def _body(ctx: Context, pid: str | None, frame: np.ndarray, spots: dict[str, Any], snaps: dict[str, Any], others: dict[str, Any]) -> tuple[build.Exact | build.Mold, build.Run]:
+    """La pieza lista para modelar. `others` guarda qué forma y dónde estaba cada pieza usada como herramienta, para poder repetirlo."""
+    if pid is None:
+        body: build.Exact | build.Mold = build.Exact(None)
+    else:
+        g = ctx.geometry.meta(ctx.part(pid).geometry)
+        body = build.Mold(ctx.geometry.mesh(g.id), g.name) if g.source == "mesh" else build.Exact(ctx.geometry.shape(g.id))
+
+    def other(x: str) -> tuple[Any, str]:
+        if x == pid:
+            raise A3DError("same_part", "Una pieza no puede ser su propia herramienta.", status=422)
+        if x not in others:
+            q = ctx.part(x)
+            others[x] = {"geometry": q.geometry, "at": (frame @ pose_matrix(q.pose)).round(9).tolist(), "name": q.name}
+        o = others[x]
+        m = np.array(o["at"])
+        if ctx.geometry.meta(o["geometry"]).source == "mesh":
+            tool = build.to_manifold(ctx.geometry.mesh(o["geometry"]))
+            if tool is None:
+                raise A3DError("mesh_open", f"«{o['name']}» no es un sólido cerrado.", status=422)
+            return tool.transform(m[:3]), o["name"]
+        return build._place(ctx.geometry.shape(o["geometry"]), m), o["name"]
+
+    return body, build.Run(body, frame, spots, snaps, other)
+
+
+def _named(steps: list[Any]) -> tuple[set[str], set[str]]:
+    faces, sides = set(), set()
+    for s in steps:
+        faces |= {x for x in [getattr(s, "on", None), getattr(s, "face", None), *getattr(s, "faces", []), *getattr(s, "open", [])] if isinstance(x, str)}
+        sides |= {x for x in getattr(s, "edges", []) if isinstance(x, str)}
+    return faces, sides
+
+
+def _told(done: list[dict[str, Any]]) -> str:
+    said = [d["text"] for d in done]
+    return "; ".join(said[:3]) + (f" y {len(said) - 3} pasos más" if len(said) > 3 else "")
+
+
+class BuildParams(Base):
+    ops: list[dict[str, Any]] = Field(min_length=1, max_length=lang.MAX_STEPS, description=lang.GRAMMAR)
+
+
+@command("shape.build", "Modelar con una receta", kind="edit", targets=lambda p: [p.part], examples=[
+    {"part": "p_1a2b3c4d", "ops": [{"op": "add", "shape": "box", "size": [20, 6, 15], "on": "f_9c8b7a6d", "at": [0, 0, 20]}, {"op": "hole", "screw": "M4", "on": "f_9c8b7a6d", "at": [15, 0, 20], "repeat": {"mirror": [1, 0, 0]}}, {"op": "round", "size": 1, "edges": [[10, 3, 27]]}]},
+    {"part": "p_1a2b3c4d", "preview": True, "ops": [{"op": "cut", "shape": "part", "part": "p_5e6f7a8b", "gap": 0.2}]}])
+def build_shape(ctx: Context, p: BuildParams) -> dict[str, Any]:
+    """Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, agujeros para tornillo, inserto o tuerca, ejes, roscas, texto, copias, vaciar y quitar detalles. Todo o
+    nada: si un paso falla dice cuál y la pieza queda igual. Se deshace de una vez. También vale en piezas STL cerradas, con menos pasos."""
+    part = ctx.part(p.part)
+    g = ctx.geometry.meta(part.geometry)
+    steps = lang.read(p.ops)
+    faces, sides = _named(steps)
+    spots = {f.id: record.spot(g, i) for i, f in enumerate(g.faces) if f.id in faces}
+    snaps = {k: e.snap() for k, e in edges(ctx.geometry, g.id).items() if k in sides} if sides else {}
+    frame, others = np.linalg.inv(pose_matrix(part.pose)), {}  # type: ignore[var-annotated]
+    body, job = _body(ctx, p.part, frame, spots, snaps, others)
+    before = body.pieces
+    done = build.run(job, steps)
+    notes = list(dict.fromkeys(job.notes))
+    if any(s.op == "add" and s.shape == "part" for s in steps):
+        notes.append("La pieza que se ha sumado sigue también suelta en el proyecto: bórrala si ya no hace falta.")
+    if isinstance(body, build.Mold):
+        notes.append("Pieza de malla: el resultado son triángulos, no superficies exactas.")
+    params = {"ops": p.ops, "frame": frame.round(12).tolist(), "spots": spots, "snaps": snaps, "others": others}
+    out = _finish(ctx, p, body.result(ctx.geometry, g.name), "recipe", f"{_told(done)} en «{part.name}»", params, notes, split=body.pieces > before, steps=done)
+    for k in ("new_faces", "gone_faces"):  # Un texto deja cientos: para seguir basta con señalar un punto.
+        if len(out[k]) > 20:
+            out[f"{k}_total"], out[k] = len(out[k]), out[k][:20]
+    return out
+
+
+class CreateParams(Params):
+    name: str = Field(min_length=1, max_length=120)
+    ops: list[dict[str, Any]] = Field(min_length=1, max_length=lang.MAX_STEPS, description=lang.GRAMMAR)
+    material: str | None = Field(None, description="Id del material")
+    supply: Literal["buy", "print", "cut", "make"] | None = Field(None, description="Cómo se consigue")
+    preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
+
+
+@command("shape.create", "Crear una pieza con una receta", kind="edit", examples=[{"name": "Separador", "material": "pla", "ops": [{"op": "add", "shape": "cylinder", "d": 12, "h": 8, "at": [0, 0, 0]}, {"op": "hole", "screw": "M5", "at": [0, 0, 8], "dir": [0, 0, -1]}]}])
+def create_shape(ctx: Context, p: CreateParams) -> dict[str, Any]:
+    """Pieza nueva y sencilla en su sitio del montaje: un separador, un soporte, un adaptador, una tapa. Los puntos van en el mundo. Queda suelta: únela con joints.add. Para diseñar algo
+    grande desde cero sigue siendo mejor un CAD."""
+    if p.material and p.material not in ctx.doc.materials:
+        raise NotFound("material", p.material, list(ctx.doc.materials)[:20])
+    steps = lang.read(p.ops)
+    if steps[0].op != "add":
+        raise A3DError("recipe_invalid", "El primer paso de una pieza nueva tiene que ser add.", status=422)
+    if _named(steps[:1])[0]:
+        raise A3DError("recipe_invalid", "La pieza aún no tiene caras: el primer paso va con `at`, no con `on`.", status=422)
+    others: dict[str, Any] = {}
+    body, job = _body(ctx, None, np.eye(4), {}, {}, others)
+    done = build.run(job, steps)
+    if body.pieces > 1:
+        raise A3DError("broken_apart", f"Saldrían {body.pieces} trozos sueltos.", status=422, hint="Haz que se toquen, o crea una pieza por cada uno.")
+    g = body.result(ctx.geometry, p.name)
+    out = {"name": p.name, "steps": done, "size": _size(g), "volume_mm3": round(g.volume, 2), "preview": p.preview, "warnings": list(dict.fromkeys(job.notes))}
+    if p.preview:
+        return out
+    pid = new_id("p")
+    ctx.doc.geometries[g.id] = g
+    ctx.doc.parts[pid] = Part(id=pid, name=p.name, geometry=g.id, material=p.material, supply=p.supply)
+    ctx.session.selection.parts, ctx.session.selection.faces = [pid], []
+    ctx.label = f"Crear «{p.name}»"[:80]
+    return {"part": pid, **out}
+
+
 # --- Cortar en dos ----------------------------------------------------------------------------------
 
 
@@ -338,17 +451,23 @@ class SplitParams(Params):
 
 @command("shape.split", "Cortar en dos", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d", "normal": [1, 0, 0]}, {"part": "p_1a2b3c4d", "normal": [0, 0, 1], "at": [0, 0, 40], "pins": 0}])
 def split(ctx: Context, p: SplitParams) -> dict[str, Any]:
-    """Corta una pieza STEP en dos con un plano, por ejemplo para que quepa en la impresora, y añade pasadores con sus agujeros donde hay material de sobra. La pieza original pasa a ser
+    """Corta una pieza en dos con un plano, por ejemplo para que quepa en la impresora, y añade pasadores con sus agujeros donde hay material de sobra. La pieza original pasa a ser
     la primera mitad y conserva su id; las juntas se quedan con la mitad que tienen más cerca. Las mitades quedan unidas por una junta fija. Unida con pegamento o pasadores aguanta
     menos que entera: repite el estudio de resistencia si carga peso."""
-    part, g, shape = _open(ctx, p.part)
+    part = ctx.part(p.part)
+    g = ctx.geometry.meta(part.geometry)
     normal = solid._u(_way(part, p.normal))
     at = _in(part, p.at) if p.at else (np.array(g.bbox_min) + np.array(g.bbox_max)) / 2
-    a, b = solid.split(shape, at, normal)
     warnings = []
     radius, half = p.pin_diameter / 2, p.pin_length / 2
-    places = solid.pin_places(a, b, at, normal, p.pins, radius + p.clearance / 2, half + 0.5) if p.pins else []
-    if len(places) < p.pins:
+    if g.source == "mesh":
+        a, b, places = *build.halves(ctx.geometry.mesh(g.id), g.name, at, normal), []
+        if p.pins:
+            warnings.append("Es una malla: se corta sin pasadores. Puedes hacer los agujeros después con shape.build.")
+    else:
+        a, b = solid.split(ctx.geometry.shape(g.id), at, normal)
+        places = solid.pin_places(a, b, at, normal, p.pins, radius + p.clearance / 2, half + 0.5) if p.pins else []
+    if len(places) < p.pins and g.source != "mesh":
         warnings.append(f"Solo caben {len(places)} pasadores de esa medida." if places else "No hay sitio para pasadores de esa medida: prueba más finos o más cortos.")
     for q in places:
         hole = Solid.make_cylinder(radius + p.clearance / 2, 2 * half + 1, Plane(origin=tuple(q - normal * (half + 0.5)), z_dir=tuple(normal)))
@@ -356,7 +475,7 @@ def split(ctx: Context, p: SplitParams) -> dict[str, Any]:
         if a is None or b is None:
             raise A3DError("retouch_failed", "No se pudieron hacer los agujeros de los pasadores.", status=422, hint="Repite con pins=0.")
     doc, name = ctx.doc, part.name
-    ga, gb = ctx.geometry.add(a, f"{g.name} A"), ctx.geometry.add(b, f"{g.name} B")
+    ga, gb = (x.result(ctx.geometry, f"{g.name} {k}") if isinstance(x, build.Mold) else ctx.geometry.add(x, f"{g.name} {k}") for x, k in ((a, "A"), (b, "B")))
     record.write(doc, p.part, g, ga, {"op": "split", "text": f"«{name}» cortada en dos" + (f", con {len(places)} pasadores de Ø{mm(p.pin_diameter)} mm" if places else ""),
                                       "params": {"at": at.round(6).tolist(), "normal": normal.round(9).tolist(), "pins": len(places), "pin_diameter": p.pin_diameter, "pin_length": p.pin_length, "clearance": p.clearance}})
     done = _set(ctx, p.part, g, ga)
@@ -436,6 +555,13 @@ def reapply(ctx: Context, p: PartParams) -> dict[str, Any]:
                 out = solid.move_hole(shape, solid.hole_of(shape, g, i), np.array(x["move"]))[0]
             elif e["op"] == "hole.add":
                 out = solid.add_hole(shape, np.array(x["at"]), np.array(x["into"]), x["diameter"], x["depth"], tuple(x["seat"]) if x["seat"] else None)[0]
+            elif e["op"] == "recipe":
+                frame = np.array(x["frame"])
+                body, job = _body(ctx, p.part, frame, x["spots"], x["snaps"], x["others"])
+                build.run(job, lang.read(x["ops"]))
+                _finish(ctx, base, body.result(ctx.geometry, g.name), "recipe", e["text"], x, split=body.pieces > len(shape.solids()))
+                ran.append(e["text"])
+                continue
             elif e["op"] == "face.move":
                 out = solid.move_face(shape, i, x["distance"])
             elif e["op"] == "edges":

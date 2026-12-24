@@ -1,7 +1,7 @@
 import type { Messages } from "../../core/i18n";
 
 const es: Messages = {
-  "retouch.title": "Retocar", "retouch.pick": "Elige una pieza, o pulsa una de sus caras.", "retouch.mesh": "Esta pieza viene de una malla (STL o 3MF). Por ahora solo se retocan las de STEP.",
+  "retouch.title": "Retocar", "retouch.pick": "Elige una pieza, o pulsa una de sus caras.", "retouch.mesh": "Esta pieza viene de una malla (STL o 3MF). A mano solo se retocan las de STEP; pídele el cambio a la IA.",
   "retouch.what": "Pulsa una cara plana para moverla, agujerearla o redondear su borde.", "retouch.other": "Esta cara no se puede retocar aquí. Prueba con una plana o con la pared de un agujero.",
   "retouch.holes": "Agujeros", "retouch.diameter": "Diámetro", "retouch.fill": "Tapar", "retouch.move": "Mover", "retouch.deep": "{d} de hondo", "retouch.through": "pasante",
   "retouch.face": "Sacar o meter", "retouch.faceHint": "Positivo añade material; negativo lo quita", "retouch.addHole": "Agujero aquí", "retouch.for": "Para", "retouch.free": "Diámetro libre", "retouch.head": "Cabeza", "retouch.none": "Sin alojar", "retouch.counterbore": "Cilíndrica", "retouch.countersink": "Avellanada",
@@ -13,7 +13,7 @@ const es: Messages = {
   "retouch.pending": "Llegó otra versión de esta pieza. Sus retoques no están puestos.", "retouch.repeat": "Repetir retoques", "retouch.skipped": "No se pudo repetir: {list}", "retouch.repeated": "Retoques repetidos", "retouch.old": "La forma anterior ya no está en memoria.",
 };
 const en: Messages = {
-  "retouch.title": "Retouch", "retouch.pick": "Choose a part, or click one of its faces.", "retouch.mesh": "This part comes from a mesh (STL or 3MF). For now, only STEP parts can be retouched.",
+  "retouch.title": "Retouch", "retouch.pick": "Choose a part, or click one of its faces.", "retouch.mesh": "This part comes from a mesh (STL or 3MF). Only STEP parts can be retouched by hand; ask the AI for the change.",
   "retouch.what": "Click a flat face to move it, drill it or round its edge.", "retouch.other": "This face can't be retouched here. Try a flat one or the wall of a hole.",
   "retouch.holes": "Holes", "retouch.diameter": "Diameter", "retouch.fill": "Fill", "retouch.move": "Move", "retouch.deep": "{d} deep", "retouch.through": "through",
   "retouch.face": "Push or pull", "retouch.faceHint": "Positive adds material; negative removes it", "retouch.addHole": "Hole here", "retouch.for": "For", "retouch.free": "Free diameter", "retouch.head": "Head", "retouch.none": "No seat", "retouch.counterbore": "Counterbore", "retouch.countersink": "Countersink",

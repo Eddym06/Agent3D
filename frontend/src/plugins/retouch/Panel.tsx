@@ -127,6 +127,7 @@ function Outcome() {
 
 function List({ part, name }: { part: string; name: string }) {
   const note = useStore((s) => noteOf(s.document, part)), before = useRetouch((s) => s.before), toast = useStore((s) => s.toast), [busy, setBusy] = useState(false);
+  const stl = useStore((s) => s.document!.geometries[s.document!.parts[part]!.geometry]?.source === "mesh");
   if (!note) return null;
   const again = async () => {
     const r = await run<{ skipped: { change: string; reason: string }[] }>("shape.reapply", { part });
@@ -148,8 +149,8 @@ function List({ part, name }: { part: string; name: string }) {
     <ol className="retouch-list">{note.log.map((e) => <li key={e.n}>{e.text}</li>)}</ol>
     {note.pending ? <div className="retouch-row"><Button variant="primary" icon={ArrowsClockwise} onClick={() => void again()}>{t("retouch.repeat")}</Button></div> : <>
       <Segmented label={t("retouch.compare")} value={before ? "before" : "now"} options={(["before", "now"] as const).map((v) => ({ value: v, label: t(`retouch.${v}`) }))} onChange={(v) => void look(v === "before")} />
-      <div className="retouch-row"><Button icon={DownloadSimple} busy={busy} onClick={() => void save()}>{t("retouch.export")}</Button></div>
-      <small className="muted">{t("retouch.note")}</small>
+      {!stl && <div className="retouch-row"><Button icon={DownloadSimple} busy={busy} onClick={() => void save()}>{t("retouch.export")}</Button></div>}
+      {!stl && <small className="muted">{t("retouch.note")}</small>}
     </>}
   </>;
 }
@@ -191,6 +192,6 @@ function Tools() {
   const on = useStore((s) => JSON.stringify(subject(s))), it = JSON.parse(on) as ReturnType<typeof subject>, doc = useStore((s) => s.document), part = it && doc?.parts[it.part];
   const busy = useRetouch((s) => !!(s.draft || s.cut));
   if (!it || !part) return <p className="muted retouch">{t("retouch.pick")}</p>;
-  if (doc.geometries[part.geometry]?.source === "mesh") return <p className="muted retouch">{t("retouch.mesh")}</p>;
+  if (doc.geometries[part.geometry]?.source === "mesh") return <div className="retouch"><p className="muted">{t("retouch.mesh")}</p><List part={it.part} name={part.name} /></div>;
   return <div className="retouch"><Body part={it.part} faces={it.faces} />{!busy && <List part={it.part} name={part.name} />}</div>;
 }

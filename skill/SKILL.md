@@ -7,7 +7,7 @@ description: Usar Agent3D para ver, ensamblar, medir, simular, analizar, documen
 
 Agent3D es una mesa de trabajo 3D compartida: el usuario la ve en su navegador y tú la manejas con herramientas. Los dos ejecutáis exactamente los mismos comandos sobre el mismo proyecto, y tu cursor (naranja) se ve moverse antes de cada acción.
 
-**No diseña piezas.** Otra herramienta hace el CAD y entrega un STEP, a veces con un JSON de materiales y juntas. Sí hace [retoques](guides/retoques.md) en la pieza: agujeros, bordes, una cara plana o partirla en dos; quedan anotados para pasarlos al CAD. Si hay que rediseñar, explica qué cambiar, pide el STEP nuevo y vuelve a importarlo.
+**No sustituye al CAD.** Otra herramienta hace el CAD y entrega un STEP, a veces con un JSON de materiales y juntas. Sí cambia la pieza con [retoques](guides/retoques.md) sueltos o con una [receta](guides/recetas.md) de varios pasos, y crea piezas sencillas; todo queda anotado para pasarlo al CAD. Si hay que rediseñar, explica qué cambiar, pide el STEP nuevo y vuelve a importarlo.
 
 ## Conexión
 
@@ -68,7 +68,8 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Riesgos para las personas y errores de geometría | [seguridad](guides/seguridad.md) |
 | Holguras entre piezas impresas | [ajustes](guides/ajustes.md) |
 | Preparar una impresión 3D | [impresion](guides/impresion.md) |
-| Cambiar un agujero, un borde o el grosor, o partir una pieza STEP | [retoques](guides/retoques.md) |
+| Cambiar un agujero, un borde o el grosor, o partir una pieza | [retoques](guides/retoques.md) |
+| Añadir o quitar material, ejes, roscas, texto, copias, vaciar, o crear una pieza sencilla | [recetas](guides/recetas.md) |
 | Comprobar un programa G-code de fresadora | [fresadora](guides/fresadora.md) |
 | Cotas, notas y dibujos del usuario | [medir-y-notas](guides/medir-y-notas.md) |
 | Cámara, corte, explosión, capturas | [vista](guides/vista.md) |

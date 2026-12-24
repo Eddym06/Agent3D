@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 49 herramientas para 234 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 49 herramientas para 236 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2957,11 +2957,51 @@ Taladra una pieza STEP, para un tornillo (`screw`) o de un diámetro dado. Sin `
 `shape_edit({"do": "add_hole", "part": "p_1a2b3c4d", "face": "f_9c8b7a6d", "at": [10, 0, 20], "screw": "M3", "head": "counterbore"})`  
 `shape_edit({"do": "add_hole", "part": "p_1a2b3c4d", "at": [10, 0, 20], "direction": [0, 0, -1], "diameter": 5, "depth": 12})`  
 
+### shape_edit(do="build")
+*Modelar con una receta* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Cambia la forma de una pieza con una lista de pasos: sumar y restar formas, agujeros para tornillo, inserto o tuerca, ejes, roscas, texto, copias, vaciar y quitar detalles. Todo o nada: si un paso falla dice cuál y la pieza queda igual. Se deshace de una vez. También vale en piezas STL cerradas, con menos pasos.
+
+- `part`* (texto)
+- `equal` (sí/no; por defecto `false`): Hacer lo mismo en las piezas idénticas
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `ops`* (lista de objeto): Cada paso es {"op": …}. Puntos y direcciones en el mundo, mm. Una cara o arista se nombra por su id (el de antes de la receta) o por un punto [x,y,z] que esté sobre ella.
+- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size h font? · part part gap? (otra pieza del proyecto, con holgura).
+  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). `turn` = giro en grados. cut sin `h` atraviesa todo.
+  `repeat` (uno o varios, se multiplican): {line:[dx,dy,dz],count} · {circle:[punto del eje],axis,count,angle} · {mirror:[normal],at}.
+- hole at on|dir, d o screw (M2…M12), kind clear|tap|insert|nut, head counterbore|countersink, depth?, repeat?
+- resize face d (agujero o eje) · thread face screw|pitch gap? (rosca de verdad en un agujero o eje) · remove faces (quita ese detalle: redondeo, saliente, agujero)
+- round | chamfer size, y edges, faces o last:true (lo que creó el paso anterior) · move_face face by · hollow wall open[caras] · draft faces angle at dir
+- slice at dir (quita lo que queda hacia dir) · scale by at? · mirror dir at? both?
+
+`shape_edit({"do": "build", "part": "p_1a2b3c4d", "ops": [{"op": "add", "shape": "box", "size": [20, 6, 15], "on": "f_9c8b7a6d", "at": [0, 0, 20]}, {"op": "hole", "screw": "M4", "on": "f_9c8b7a6d", "at": [15, 0, 20], "repeat": {"mirror": [1, 0, 0]}}, {"op": "round", "size": 1, "edges": [[10, 3, 27]]}]})`  
+`shape_edit({"do": "build", "part": "p_1a2b3c4d", "preview": true, "ops": [{"op": "cut", "shape": "part", "part": "p_5e6f7a8b", "gap": 0.2}]})`  
+
 ### shape_info(do="changes")
 *Ver los retoques* · consulta
 
 Retoques hechos en cada pieza, en orden, para contárselos a quien lleva el CAD. `pending` = llegó otra versión del STEP con la pieza cambiada y sus retoques no están puestos: repítelos con shape_edit(do="reapply"). Las coordenadas de `params` van en los ejes de la pieza, los de su STEP.
 
+
+### shape_edit(do="create")
+*Crear una pieza con una receta* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Pieza nueva y sencilla en su sitio del montaje: un separador, un soporte, un adaptador, una tapa. Los puntos van en el mundo. Queda suelta: únela con joints.add. Para diseñar algo grande desde cero sigue siendo mejor un CAD.
+
+- `name`* (texto)
+- `ops`* (lista de objeto): Cada paso es {"op": …}. Puntos y direcciones en el mundo, mm. Una cara o arista se nombra por su id (el de antes de la receta) o por un punto [x,y,z] que esté sobre ella.
+- add | cut | keep (suma, resta, deja solo lo común) con `shape`: box size[x,y,h] r? · cylinder d h · cone d d2 h · sphere d · prism sides across h · slot length width h · profile points[[x,y,radio?]…] h · revolve points[[radio,alto]…] angle? · loft points points2 h · tube path[[x,y,z]…] d bend? hole? · text text size h font? · part part gap? (otra pieza del proyecto, con holgura).
+  Sitio: `at` = centro de su base. `on` = cara plana donde se apoya: add sale de ella, cut entra; `at` se ajusta a la cara y sin él va a su centro. Sin `on`, crece hacia `dir` (por defecto +Z). `turn` = giro en grados. cut sin `h` atraviesa todo.
+  `repeat` (uno o varios, se multiplican): {line:[dx,dy,dz],count} · {circle:[punto del eje],axis,count,angle} · {mirror:[normal],at}.
+- hole at on|dir, d o screw (M2…M12), kind clear|tap|insert|nut, head counterbore|countersink, depth?, repeat?
+- resize face d (agujero o eje) · thread face screw|pitch gap? (rosca de verdad en un agujero o eje) · remove faces (quita ese detalle: redondeo, saliente, agujero)
+- round | chamfer size, y edges, faces o last:true (lo que creó el paso anterior) · move_face face by · hollow wall open[caras] · draft faces angle at dir
+- slice at dir (quita lo que queda hacia dir) · scale by at? · mirror dir at? both?
+- `material` (texto): Id del material
+- `supply` (`buy` / `print` / `cut` / `make`): Cómo se consigue
+- `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+
+`shape_edit({"do": "create", "name": "Separador", "material": "pla", "ops": [{"op": "add", "shape": "cylinder", "d": 12, "h": 8, "at": [0, 0, 0]}, {"op": "hole", "screw": "M5", "at": [0, 0, 8], "dir": [0, 0, -1]}]})`  
 
 ### shape_edit(do="edit_hole")
 *Cambiar un agujero* · modifica el proyecto; se deshace con project_history(do="undo")
@@ -3042,7 +3082,7 @@ Redondea o achaflana aristas de una pieza STEP. En un rincón interior añade ma
 ### shape_edit(do="split")
 *Cortar en dos* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Corta una pieza STEP en dos con un plano, por ejemplo para que quepa en la impresora, y añade pasadores con sus agujeros donde hay material de sobra. La pieza original pasa a ser la primera mitad y conserva su id; las juntas se quedan con la mitad que tienen más cerca. Las mitades quedan unidas por una junta fija. Unida con pegamento o pasadores aguanta menos que entera: repite el estudio de resistencia si carga peso.
+Corta una pieza en dos con un plano, por ejemplo para que quepa en la impresora, y añade pasadores con sus agujeros donde hay material de sobra. La pieza original pasa a ser la primera mitad y conserva su id; las juntas se quedan con la mitad que tienen más cerca. Las mitades quedan unidas por una junta fija. Unida con pegamento o pasadores aguanta menos que entera: repite el estudio de resistencia si carga peso.
 
 - `part`* (texto)
 - `normal`* (3 × número): Dirección perpendicular al corte, en el mundo. [1,0,0] la parte a lo largo de X
