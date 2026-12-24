@@ -9,6 +9,8 @@ import pytest
 from build123d import Box, Cylinder, Pos
 
 from agent3d.core.errors import A3DError
+from agent3d.core.models import Part
+from agent3d.core.project import new_id
 from agent3d.plugins.forge import engine, with_params
 from agent3d.plugins.forge.body import Body, combine, moved
 from agent3d.plugins.retouch import solid
@@ -389,3 +391,73 @@ def test_bought_sample_holds_its_ranges_with_two_sizes_of_servo():
             assert out.pieces[0].settings["supply"] == "buy"
             assert overlap_volume(*out.pieces) == pytest.approx(0, abs=1e-4)
             assert solid._ok(out.pieces[1].body.shape)
+
+
+def test_a_mirrored_part_is_not_taken_for_the_one_before():
+    """Una pieza y su espejo miden lo mismo en todo: solo cambia dónde están sus caras."""
+    cache, body = engine.Cache(), 'piece servo "Servo" { c = import bought "servo" }\npiece base "Base" { b = add box [70, 60, 6] mm at [0, 0, -6] mm }\nplace servo at [0, 0, 0]\nplace base at [0, 0, 0]'
+    for x in (8.0, -8.0):
+        out = engine.make_assembly(f'forgedown 1\nassembly "Prueba" {{\n{body}\n}}', bought=lambda _, x=x: servo_shape(shaft_x=x), cache=cache)
+        shaft = [f for f in out.pieces[0].body.shape.faces() if f.geom_type.name == "CYLINDER" and abs(f.radius - 3) < 1e-6]
+        assert shaft[0].axis_of_rotation.position.X == pytest.approx(x)
+
+
+@pytest.mark.parametrize(("servo", "soporte", "warned"), [("", "", False), (" turn 90 deg", " turn 90 deg", False), (" turn 180 deg", "", False), (" turn 90 deg", "", True)])
+def test_copied_holes_that_end_up_apart_are_told(servo, soporte, warned):
+    base = 'piece soporte "Soporte" {\n  b = add box [70, 60, 6] mm at [0, 0, -6] mm\n  taladros = pattern servo.tornillos d M3\n}\n'
+    out = make(SERVO + base + f"place servo at [0, 0, 0]{servo}\nplace soporte at [0, 0, 0]{soporte}", SOURCES.get)
+    assert any("no quedan frente" in n for n in out.notes) == warned
+
+
+PROJECT = f'forgedown 1\nassembly "Soporte de servo" {{\n param holgura = 0.25 mm in 0.1..0.5\n{(SERVO + SOPORTE).replace("0.25 mm", "holgura")} joint fija = fixed soporte servo\n}}'
+
+
+def bring(rt, shape, name="servo"):
+    """Una pieza importada, como la deja import.step."""
+    def put(doc):
+        g = rt.project.geometry.add(shape, name)
+        doc.geometries[g.id] = g
+        pid = new_id("p")
+        doc.parts[pid] = Part(id=pid, name=name, geometry=g.id)
+        return pid
+    return rt.edit("Importar", put)
+
+
+def test_a_bought_part_in_the_project_survives_without_its_source_and_can_be_refreshed(rt, run):
+    run("project.new", name="Servo")
+    loose = bring(rt, servo_shape())
+    out = run("forge.create", source=PROJECT)
+    who = {x["piece"]: x["part"] for x in out["pieces"]}
+    doc = rt.project.document
+    assert doc.parts[who["servo"]].geometry == doc.parts[loose].geometry and doc.parts[who["servo"]].supply == "buy", "la misma forma, guardada una vez"
+    run("parts.delete", parts=[loose])
+    run("project.save", path=str(rt.home / "s.a3d"))
+    run("project.open", path=str(rt.home / "s.a3d"))
+    edited = run("forge.edit", part=who["soporte"], params={"holgura": 0.4})
+    assert {x["piece"]: x["part"] for x in edited["pieces"]} == who and run("forge.read", part=who["servo"])["in_sync"]
+    assert run("forge.try", part=who["soporte"], count=3)["ok"]
+    # Llega un STEP mayor con el mismo nombre: solo cambia cuando se pide
+    bring(rt, servo_shape(width=44.0))
+
+    def width():
+        doc = rt.project.document
+        return doc.geometries[doc.parts[who["servo"]].geometry].bbox_max[0] * 2
+
+    run("forge.edit", part=who["soporte"], params={"holgura": 0.3})
+    assert width() == pytest.approx(40)
+    run("forge.edit", part=who["soporte"], refresh=True)
+    assert width() == pytest.approx(44)
+
+
+def test_what_the_project_cannot_give_is_explained(rt, run):
+    run("project.new", name="Servo")
+    def error():
+        res = rt.bus.execute("forge.create", {"source": PROJECT})
+        assert not res.ok
+        return res.error["message"] + (res.error.get("hint") or "")
+    assert "no hay ninguna pieza «servo»" in error() and "import.step" in error()
+    bring(rt, servo_shape(), "Servo 1")
+    assert "Servo 1" in error()
+    bring(rt, servo_shape())
+    bring(rt, servo_shape(width=44.0))
+    assert "2 piezas distintas" in error()

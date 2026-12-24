@@ -268,18 +268,19 @@ def pattern(e: Engine, step: str, a: Any) -> str:
         return ["side"] if face.geom_type.name != "PLANE" else ["mouth"]
 
     bodies = []
-    for index, spot in enumerate(point.centers, 1):
+    for index, spot in enumerate(point.centers):
         origin = np.asarray(spot, float)
         start = origin + direction * ((lo - 1.0) - float(origin @ direction))
         cylinder = Solid.make_cylinder(diameter / 2, length, Plane(origin=tuple(float(x) for x in start), z_dir=tuple(float(x) for x in direction)))
         body = named(cylinder, step, label)
         touched = combine("keep", e.body, body)
         if touched is None:
-            e.notes.append(f"No se pudo comprobar si el agujero {index} del patrón «{piece_name}.{mount_name}» toca «{step}».")
+            e.notes.append(f"No se pudo comprobar si «{step}[{index}]», del patrón «{piece_name}.{mount_name}», toca la pieza.")
         elif touched.shape is None or touched.volume <= 1e-9:
-            raise Wrong(f"el agujero {index} del patrón «{piece_name}.{mount_name}» (Ø{_mm(diameter)} mm) no toca la pieza.",
+            raise Wrong(f"el agujero «{step}[{index}]», del patrón «{piece_name}.{mount_name}» (Ø{_mm(diameter)} mm) no toca la pieza.",
                         "Revisa el tamaño de la pieza o que las dos piezas compartan los mismos ejes locales.")
         bodies.append(body)
     tool = e.merge(e.many(step, bodies))
     e.apply(step, "cut", tool)
+    e.out.copied.append((step, piece_name, mount_name))
     return f"{len(bodies)} agujeros del patrón «{piece_name}.{mount_name}», Ø{_mm(diameter)} de paso"

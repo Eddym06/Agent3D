@@ -1955,6 +1955,7 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
   - `old`* (texto): Trozo exacto del texto, que salga una sola vez
   - `new`* (texto)
 - `source` (texto): El texto entero
+- `refresh` (sí/no; por defecto `false`): Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
 - `drift` (`stop` / `discard` / `rebase`; por defecto `"stop"`): Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva
 

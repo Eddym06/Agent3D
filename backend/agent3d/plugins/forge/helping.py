@@ -125,7 +125,7 @@ Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos c
 
 BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
 
-Dentro de un assembly, una pieza puede venir de una forma ya importada en el proyecto. El texto solo la nombra por su identificador; quien ejecuta el diseño entrega la forma en una función `bought(identificador) -> Shape` que recibe make_assembly. El lenguaje no abre archivos ni rutas.
+Dentro de un assembly, una pieza puede venir de una forma ya importada en el proyecto. El texto la nombra por su nombre o su id en el proyecto: impórtala antes con import.step. El diseño recuerda su forma, así que la pieza suelta de partida se puede borrar; con un STEP nuevo, forge.edit con refresh la toma otra vez.
   piece servo "Servo" {
     cuerpo = import bought "servo35"        // primer paso; la pieza es intocable y lleva supply buy por defecto
     salida = mount axis d 6 mm at [8, 0, 40] mm dir z

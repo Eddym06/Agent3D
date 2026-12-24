@@ -331,7 +331,7 @@ Los `must` comunes se miden sobre el conjunto entero: `volume`, `area`, `size` y
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
 
 ## Piezas compradas
-Dentro de un `assembly`, una pieza puede usar la forma de otra ya importada en el proyecto. El texto solo la nombra con un identificador; no abre archivos ni conoce rutas. Quien ejecuta el diseño entrega la forma con una función `bought(identificador) -> Shape` que recibe `make_assembly` (o `make`).
+Dentro de un `assembly`, una pieza puede usar la forma de otra ya importada en el proyecto. El texto solo la nombra con un identificador; no abre archivos ni conoce rutas. En el proyecto, ese identificador es el nombre o el id de una pieza venida de un STEP: impórtala antes. El diseño recuerda la forma que tomó, así que la pieza de partida se puede borrar; si luego llega un STEP nuevo, `forge.edit` con `refresh` la toma otra vez. Quien ejecuta el diseño entrega la forma con una función `bought(identificador) -> Shape` que recibe `make_assembly` (o `make`).
 
 ```
 piece servo "Servo" {
@@ -360,7 +360,7 @@ Los criterios opcionales son `type` (`plane`, `cylinder`, `cone`, `sphere`, `tor
 - `hueco = pocket pieza clearance c` resta la forma de esa pieza dilatada `c` mm por lado (una holgura declarada; no puede ser negativa). El hueco queda en los ejes locales de la pieza alojada; `at` y `turn` lo desplazan o giran si hace falta.
 - `agujeros = pattern pieza.punto d M3` taladra en esta pieza los ejes del patrón de la otra, con el diámetro de paso que se dé: una rosca (`M3` = de paso) o un diámetro. Atraviesa la pieza a lo largo de cada eje.
 
-Las dos operaciones miran a piezas ya declaradas antes en el mismo `assembly`; el patrón tiene que ser de tipo `pattern`. El hueco y los taladros se construyen en los ejes locales de la pieza de origen, así que coloca el soporte y la comprada en el mismo sitio para que coincidan. Si la pieza comprada cambia de forma o de tamaño, las operaciones que la usan se rehacen con la nueva; si un punto de montaje ya no se encuentra o ahora es ambiguo, el diseño se niega y dice cuál falta. El hueco es la forma dilatada con las aristas exteriores redondeadas del radio de la holgura; con una holgura que no cabe se niega.
+Las dos operaciones miran a piezas ya declaradas antes en el mismo `assembly`; el patrón tiene que ser de tipo `pattern`. El hueco y los taladros se construyen en los ejes locales de la pieza de origen, así que coloca el soporte y la comprada en el mismo sitio para que coincidan. Si los agujeros de `pattern` no quedan frente a los de la otra pieza, se avisa. Si la pieza comprada cambia de forma o de tamaño, las operaciones que la usan se rehacen con la nueva; si un punto de montaje ya no se encuentra o ahora es ambiguo, el diseño se niega y dice cuál falta. El hueco es la forma dilatada con las aristas exteriores redondeadas del radio de la holgura; con una holgura que no cabe se niega.
 
 ## Compatibilidad
 Un diseño dice su versión y siempre se lee con las reglas de esa versión. Qué se puede cambiar dentro de la 1 y qué obliga a una 2 está en [ampliar.md](ampliar.md#versiones).

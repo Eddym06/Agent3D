@@ -61,6 +61,7 @@ class State:
     surface: Any = None  # La superficie abierta que deja un paso de superficie
     bought: str | None = None  # Identificador de la pieza comprada, si este paso la trae
     mounts: tuple[tuple[str, Any], ...] = ()  # Puntos de montaje que deja este paso
+    copied: tuple[tuple[str, str, str], ...] = ()  # Patrones de agujeros que este paso tomó de otra pieza
 
 
 class Cache:
@@ -99,6 +100,7 @@ class Result:
     flat: dict[str, Any] = field(default_factory=dict)  # Desplegados, por paso
     bought: str | None = None  # Identificador de la pieza comprada, si el diseño la trae
     mounts: dict[str, MountOut] = field(default_factory=dict)  # Puntos de montaje, por paso
+    copied: list[tuple[str, str, str]] = field(default_factory=list)  # (paso, pieza, punto) de cada patrón tomado de otra
 
 
 @dataclass
@@ -130,6 +132,7 @@ class PieceOut:
     flat: dict[str, Any] = field(default_factory=dict)
     bought: str | None = None  # Identificador de la forma comprada, si la pieza lo es
     mounts: dict[str, MountOut] = field(default_factory=dict)
+    copied: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -190,7 +193,8 @@ class AssemblyResult:
 def _shape_key(shape: Any) -> str:
     """Huella estable de una forma comprada, para que un STEP nuevo invalide lo guardado."""
     box = shape.bounding_box(optimal=False)
-    faces = sorted((f.geom_type.name, round(float(f.area), 4), round(float(getattr(f, "radius", 0.0) or 0.0), 6)) for f in shape.faces())
+    # El sitio de cada cara también cuenta: una pieza y su espejo tienen las mismas áreas, el mismo volumen y la misma caja.
+    faces = sorted((f.geom_type.name, round(float(f.area), 4), round(float(getattr(f, "radius", 0.0) or 0.0), 6), tuple(round(float(x), 4) for x in f.center())) for f in shape.faces())
     data = (len(shape.solids()), round(float(solid.volume(shape)), 4), round(float(shape.area), 4),
             tuple(round(float(x), 6) for x in (*box.min, *box.max)), faces)
     return hashlib.sha1(repr(data).encode()).hexdigest()
@@ -612,6 +616,7 @@ class Engine:
                 self.out.bought, self.locked = hit.bought, True
             if hit.mounts:
                 self.out.mounts.update(hit.mounts)
+            self.out.copied.extend(hit.copied)
             if entry.group == "draw":
                 scope.drawings[x.name] = hit.drawing
             if entry.group == "surface":
@@ -628,7 +633,7 @@ class Engine:
                 said = run(self, full, a, entry) if entry.group == "shape" else run(self, full, a)
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
             self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
-                                           scope.surfaces.get(x.name), self.out.bought, mounts))
+                                           scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full)))
         if self.data is not None:
             self.out.flat[full] = self.data
         if entry.group not in ("draw", "surface"):
@@ -1340,6 +1345,30 @@ def _apply_fit(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names
                   tuple(float(round(x, 9)) for x in shaft_axis.origin), tuple(float(round(x, 9)) for x in shaft_axis.direction))
 
 
+def _unmatched_patterns(sources: dict[str, _PieceSource], copies: dict[str, list[list[_PieceState]]]) -> list[str]:
+    """Los agujeros tomados de otra pieza se hacen en los ejes de cada una: si luego se colocan distinto, no casan. Puede ser a propósito, así que se avisa."""
+    def lines(state: _PieceState, point: MountOut) -> tuple[np.ndarray, np.ndarray]:
+        return np.array([_world(state.out.matrix, c) for c in point.centers]), _world_dir(state.out.matrix, point.direction)
+
+    def fits(mine: _PieceState, other: _PieceState, point: MountOut) -> bool:
+        (a, way), (b_, their) = lines(mine, point), lines(other, point)
+        if abs(float(way @ their)) < 1 - 1e-6:
+            return False
+        gaps = a[:, None, :] - b_[None, :, :]
+        off = np.linalg.norm(gaps - (gaps @ way)[..., None] * way, axis=2)
+        return bool((off.min(axis=1) < 0.01).all())
+
+    out = []
+    for name, source in sources.items():
+        for step, target, mount in source.out.copied:
+            point = sources[target].out.mounts[mount]
+            others = [state for group in copies.get(target, []) for state in group]
+            for state in (x for group in copies.get(name, []) for x in group):
+                if not any(fits(state, other, point) for other in others):
+                    out.append(f"Los agujeros «{state.out.name}.{step}» no quedan frente a los de «{target}.{mount}»: colócalas con el mismo place, o gira y mueve las dos igual.")
+    return out
+
+
 def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
     """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar."""
     notes: list[str] = []
@@ -1598,7 +1627,7 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
             sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
             out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
                            list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
-                           bought=sub.out.bought, mounts=dict(sub.out.mounts))
+                           bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied))
             piece_sources[item.name] = _PieceSource(line, out, scope)
             skipped += out.skipped
             reused += out.reused
@@ -1650,6 +1679,7 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
             raise s.fail([s.Problem(source.line, f"al conjunto «{name}» le falta su place.", "Cada copia se coloca con place, respecto de otra o en at [x, y, z].")], "forge_failed")
     ordered = [state for _, what, item in declarations for group in copies_by_source.get(item.name, []) for state in group]
     pieces = [state.out for state in ordered]
+    notes += _unmatched_patterns(piece_sources, copies_by_source)
     try:
         notes += _check_overlaps(pieces)
     except Wrong as w:
