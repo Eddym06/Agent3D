@@ -1,6 +1,6 @@
 """ForgeDown: el lenguaje de diseño de Agent3D. La pieza es su texto; la geometría se rehace a partir de él.
 
-Mapa: `syntax.py` lee, `registry.py` dice qué existe, `bind.py` reparte campos, `engine.py` ejecuta, `body.py` sigue las caras, `ops/` son las operaciones.
+Mapa: `syntax.py` lee, `registry.py` dice qué existe, `bind.py` reparte campos, `engine.py` ejecuta, `body.py` sigue las caras, `ops/` son las operaciones y `assemblies.py` lleva un conjunto al proyecto.
 Cómo ampliarlo: `docs/forgedown/ampliar.md`.
 """
 
@@ -19,7 +19,7 @@ from ...core.errors import A3DError, NotFound
 from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
-from . import engine, syntax
+from . import assemblies, engine, syntax
 from .helping import overview, topic
 from .units import Q
 
@@ -31,14 +31,21 @@ SUPPLY = ("buy", "print", "cut", "make")
 
 
 def designs(doc: Document) -> dict[str, dict[str, Any]]:
-    return dict(doc.ext.get(KEY, {}).get("parts", {}))
+    return {k: v for k, v in doc.ext.get(KEY, {}).get("parts", {}).items() if k in doc.parts}
 
 
-def _keep(doc: Document, mine: dict[str, dict[str, Any]]) -> None:
+def sets(doc: Document) -> dict[str, dict[str, Any]]:
+    """De cada conjunto, su grupo y qué junta es cada unión del texto."""
+    return dict(doc.ext.get(KEY, {}).get("sets", {}))
+
+
+def _keep(doc: Document, mine: dict[str, dict[str, Any]], more: dict[str, dict[str, Any]] | None = None) -> None:
     mine = {k: v for k, v in mine.items() if k in doc.parts}
     if mine:
         # `geometries`: el proyecto guarda también las formas de partida, aunque ya no las use ninguna pieza.
-        doc.ext[KEY] = {"parts": mine, "geometries": sorted({v["original"] for v in mine.values() if v.get("original")})}
+        used = {v["set"] for v in mine.values() if v.get("set")}
+        now = {k: v for k, v in (sets(doc) | (more or {})).items() if k in used}
+        doc.ext[KEY] = {"parts": mine, "geometries": sorted({v["original"] for v in mine.values() if v.get("original")}), **({"sets": now} if now else {})}
     else:
         doc.ext.pop(KEY, None)
 
@@ -63,12 +70,13 @@ def _material(doc: Document, name: str) -> str:
     raise NotFound("material", name, list(doc.materials)[:30])
 
 
-def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any] | None = None, quick: bool = False) -> engine.Result:
+def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any] | None = None, quick: bool = False) -> engine.Result | engine.AssemblyResult:
     out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick)
-    if (how := out.settings.get("supply")) and how not in SUPPLY:
-        raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
-    if (c := out.settings.get("color")) and not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
-        raise A3DError("forge_failed", f"color «{c}» no vale: usa \"#rrggbb\".", status=422)
+    for said in (out.settings, *(x.settings for x in getattr(out, "pieces", []))):
+        if (how := said.get("supply")) and how not in SUPPLY:
+            raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
+        if (c := said.get("color")) and not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
+            raise A3DError("forge_failed", f"color «{c}» no vale: usa \"#rrggbb\".", status=422)
     return out
 
 
@@ -81,14 +89,18 @@ def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
     return out | {"warnings": r.notes}
 
 
-def _dress(ctx: Context, part: Part, r: engine.Result) -> None:
-    part.name = r.name[:120]
-    if "material" in r.settings:
-        part.material = _material(ctx.doc, r.settings["material"])
-    if "color" in r.settings:
-        part.color = r.settings["color"].lower()
-    if "supply" in r.settings:
-        part.supply = r.settings["supply"]  # type: ignore[assignment]
+def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
+    return {p.name: ctx.geometry.add(p.body.shape, p.label) for p in r.pieces}
+
+
+def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str]) -> None:
+    part.name = name[:120]
+    if "material" in settings:
+        part.material = _material(ctx.doc, settings["material"])
+    if "color" in settings:
+        part.color = settings["color"].lower()
+    if "supply" in settings:
+        part.supply = settings["supply"]  # type: ignore[assignment]
 
 
 def with_params(source: str, given: dict[str, float | str]) -> str:
@@ -114,7 +126,7 @@ def with_params(source: str, given: dict[str, float | str]) -> str:
 
 # --- Comandos ---------------------------------------------------------------------------------------
 
-SOURCE = "El diseño: «forgedown 1» y una part \"Nombre\" { … }"
+SOURCE = "El diseño: «forgedown 1» y una part \"Nombre\" { … }, o un assembly con varias piezas"
 
 
 class LearnParams(Params):
@@ -132,11 +144,21 @@ class CreateParams(Params):
     preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
 
 
-@command("forge.create", "Crear una pieza con ForgeDown", kind="edit", examples=[{"source": 'forgedown 1\npart "Separador" {\n  material pla\n  param alto = 8 mm in 4..20 "Alto"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}'}])
+@command("forge.create", "Crear piezas con ForgeDown", kind="edit", examples=[{"source": 'forgedown 1\npart "Separador" {\n  material pla\n  param alto = 8 mm in 4..20 "Alto"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}'}])
 def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     """Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge.learn. Queda suelta en el
-    origen: colócala con parts.move y únela con joints."""
+    origen: colócala con parts.move y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema
+    assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas."""
     r = _make(ctx, p.source, None)
+    if isinstance(r, engine.AssemblyResult):
+        shapes = _shapes(ctx, r)
+        if p.preview:
+            return {"name": r.name, "preview": True, **assemblies.told(r, shapes)}
+        mine, sid, made = assemblies.create(ctx, p.source, r, shapes, _dress)
+        _keep(ctx.doc, {**designs(ctx.doc), **mine}, {sid: made})
+        ctx.session.selection.parts, ctx.session.selection.faces = list(mine), []
+        ctx.label = f"Diseñar «{r.name}»"[:80]
+        return {"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **assemblies.told(r, shapes, assemblies.members(mine, sid)), "joint_ids": made["joints"]}
     g = ctx.geometry.add(r.body.shape, r.name)
     out = {"name": r.name, "preview": p.preview, **_told(r, g)}
     if p.preview:
@@ -144,7 +166,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     pid = new_id("p")
     ctx.doc.geometries[g.id] = g
     ctx.doc.parts[pid] = Part(id=pid, name=r.name, geometry=g.id)
-    _dress(ctx, ctx.doc.parts[pid], r)
+    _dress(ctx, ctx.doc.parts[pid], r.name, r.settings)
     _keep(ctx.doc, {**designs(ctx.doc), pid: {"source": p.source, "geometry": g.id, "original": None}})
     ctx.session.selection.parts, ctx.session.selection.faces = [pid], []
     ctx.label = f"Diseñar «{r.name}»"[:80]
@@ -171,22 +193,41 @@ def adopt(ctx: Context, p: PartParams) -> dict[str, Any]:
     return {"part": p.part, "source": source, "faces": len(g.faces)}
 
 
+def _drifted(ctx: Context, mine: dict[str, Any]) -> list[str]:
+    """Piezas de un conjunto que cambiaron de forma por otro lado."""
+    all_ = designs(ctx.doc)
+    return [ctx.doc.parts[pid].name for pid in assemblies.members(all_, mine["set"]).values() if ctx.doc.parts[pid].geometry != all_[pid]["geometry"]]
+
+
 class ReadParams(PartParams):
     faces: bool = Field(False, description="Da también el id de cada cara, para medir o anotar")
 
 
 @command("forge.read", "Leer un diseño", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
 def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
-    """El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado."""
+    """El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado.
+    Si es de un conjunto, da también las demás piezas y sus uniones."""
     part, mine = _mine(ctx, p.part)
     r = _make(ctx, mine["source"], mine.get("original"))
-    out: dict[str, Any] = {"part": p.part, "name": part.name, "source": mine["source"], "in_sync": part.geometry == mine["geometry"], **_told(r, ctx.geometry.meta(mine["geometry"]))}
+    out: dict[str, Any] = {"part": p.part, "name": part.name, "source": mine["source"], "in_sync": part.geometry == mine["geometry"]}
+    if isinstance(r, engine.AssemblyResult):
+        # Las cifras y los pasos son los de esta pieza; las medidas y las reglas, las del conjunto.
+        one, ids_of = assemblies.piece_of(r, mine["piece"]), assemblies.members(designs(ctx.doc), mine["set"])
+        whole = assemblies.told(r, _shapes(ctx, r), ids_of)
+        body, me = one.body, next(x for x in whole["pieces"] if x["piece"] == one.name)
+        rest = {k: v for k, v in whole.items() if k not in ("size", "volume_mm3", "pieces", "skipped")}
+        out |= {"assembly": r.name, "piece": one.name, "size": me["size"], "volume_mm3": me["volume_mm3"], "steps": me["steps"], **rest,
+                "pieces": [{k: v for k, v in x.items() if k != "steps"} for x in whole["pieces"]], **({"skipped": one.skipped} if one.skipped else {})}
+        out["in_sync"] = not _drifted(ctx, mine)
+    else:
+        body = r.body
+        out |= _told(r, ctx.geometry.meta(mine["geometry"]))
     for x in out["steps"]:
-        x["faces"] = [n for n in r.body.labels(x["name"]) if not n.startswith(("[", "f_")) and n != "new"][:16]
+        x["faces"] = [n for n in body.labels(x["name"]) if not n.startswith(("[", "f_")) and n != "new"][:16]
     if p.faces and out["in_sync"]:
-        ids = {f: m.id for f, m in zip(r.body.shape.faces(), ctx.geometry.meta(mine["geometry"]).faces, strict=False)}
+        ids = {f: m.id for f, m in zip(body.shape.faces(), ctx.geometry.meta(mine["geometry"]).faces, strict=False)}
         table: dict[str, list[str]] = {}
-        for root in r.body.roots:
+        for root in body.roots:
             for n in root.names:
                 if "|f_" not in n:
                     table.setdefault(n.replace("|", "."), []).extend(ids[f] for f in root.faces if f in ids)
@@ -210,16 +251,17 @@ class EditParams(PartParams):
 @command("forge.edit", "Cambiar un diseño", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d", "params": {"ancho": 50}}, {"part": "p_1a2b3c4d", "edits": [{"old": "round 2 mm", "new": "round 3 mm"}]}])
 def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     """Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a
-    sus caras."""
+    sus caras. En un conjunto vale cualquiera de sus piezas y se rehacen todas: las de `piece` nuevo se crean y las que ya no salen se borran."""
     from ..retouch import _set, record
 
     part, mine = _mine(ctx, p.part)
     if not (p.params or p.edits or p.source):
         raise A3DError("nothing_changes", "Di qué cambia: params, edits o source.", status=422)
     source, original = p.source or mine["source"], mine.get("original")
-    if part.geometry != mine["geometry"]:
+    drifted = _drifted(ctx, mine) if mine.get("set") else [part.name] if part.geometry != mine["geometry"] else []
+    if drifted:
         if p.drift == "stop":
-            raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409,
+            raise A3DError("design_drifted", f"«{drifted[0]}» cambió por otro lado después de su último diseño.", status=409,
                            hint="drift=\"discard\" pierde ese cambio" + ("; drift=\"rebase\" parte de la forma nueva." if original else "."))
         if p.drift == "rebase":
             if not original:
@@ -237,6 +279,21 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     if p.params:
         source = with_params(source, p.params)
     r = _make(ctx, source, original)
+    assemblies.same_kind(bool(mine.get("set")), isinstance(r, engine.AssemblyResult))
+    if isinstance(r, engine.AssemblyResult):
+        sid, shapes, all_ = mine["set"], _shapes(ctx, r), designs(ctx.doc)
+        old = assemblies.members(all_, sid)
+        plan = {"name": r.name, "preview": p.preview, "added": [x.name for x in r.pieces if x.name not in old], "removed": [n for n in old if n not in shapes], "steps_reused": r.reused}
+        if p.preview:
+            return plan | assemblies.told(r, shapes, old)
+        fresh, kept, done = assemblies.edit(ctx, source, r, shapes, {k: v for k, v in all_.items() if v.get("set") == sid}, sid, sets(ctx.doc).get(sid, {}), _dress, _set)
+        if p.drift != "stop":
+            record.keep(ctx.doc, {k: v for k, v in record.notes(ctx.doc).items() if k not in fresh})
+        _keep(ctx.doc, {**{k: v for k, v in all_.items() if v.get("set") != sid}, **fresh}, {sid: kept})
+        ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
+        out = plan | assemblies.told(r, shapes, assemblies.members(fresh, sid)) | {"joint_ids": kept["joints"]}
+        out["warnings"] += done.pop("warnings")
+        return out | done
     was, g = ctx.geometry.meta(part.geometry), ctx.geometry.add(r.body.shape, r.name)
     out = {"part": p.part, "name": r.name, "preview": p.preview, "volume_before_mm3": round(was.volume, 2), "steps_reused": r.reused, **_told(r, g)}
     if p.preview:
@@ -250,7 +307,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
             out["warnings"].append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
     if p.drift != "stop":
         record.keep(ctx.doc, {k: v for k, v in record.notes(ctx.doc).items() if k != p.part})
-    _dress(ctx, ctx.doc.parts[p.part], r)
+    _dress(ctx, ctx.doc.parts[p.part], r.name, r.settings)
     _keep(ctx.doc, {**designs(ctx.doc), p.part: {"source": source, "geometry": g.id, "original": original}})
     ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
     return out
@@ -265,11 +322,12 @@ def glimpse(ctx: Context, p: GlimpseParams) -> dict[str, Any]:
     """Cómo quedaría la pieza con otras medidas, con su malla (A3DM en base64) para dibujarla ya. No cambia nada ni guarda la forma.
     La IA tiene lo mismo, en cifras, con forge.edit y preview."""
     part, mine = _mine(ctx, p.part)
-    if part.geometry != mine["geometry"]:
+    if _drifted(ctx, mine) if mine.get("set") else part.geometry != mine["geometry"]:
         raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Pide a la IA que lo ponga al día.")
     r = _make(ctx, with_params(mine["source"], p.params), mine.get("original"), quick=True)
-    mesh, size = ctx.geometry.glimpse(r.body.shape)
-    return {"mesh": base64.b64encode(mesh.encode()).decode(), "size": size, "volume_mm3": round(r.body.volume, 2), "params": r.params, "checks": r.checks, "skipped": r.skipped, "warnings": r.notes}
+    body = r.body if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"]).body
+    mesh, size = ctx.geometry.glimpse(body.shape)
+    return {"mesh": base64.b64encode(mesh.encode()).decode(), "size": size, "volume_mm3": round(body.volume, 2), "params": r.params, "checks": assemblies.rules(r), "skipped": r.skipped, "warnings": r.notes}
 
 
 class TryParams(Params):
@@ -306,7 +364,7 @@ def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
         given = {k: v if isinstance(v, str) or not units[k] else Q(v * syntax_unit(units[k])[0], syntax_unit(units[k])[1]) for k, v in case.items()}
         try:
             r = _make(ctx, str(mine["source"]), mine.get("original"), given, quick=len(failed) >= 2)
-            if bad := [c["rule"] for c in r.checks if not c["ok"]]:
+            if bad := [c["rule"] for c in assemblies.rules(r) if not c["ok"]]:
                 broken.append({"params": case, "rules": bad})
         except A3DError as e:
             failed.append({"params": case, "error": e.message, "hint": e.hint})

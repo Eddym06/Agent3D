@@ -18,6 +18,12 @@ ForgeDown es el lenguaje de Agent3D: la pieza es su texto y se rehace al cambiar
 - Las juntas, notas y estudios que apuntaban a sus caras las siguen. Mira `suspect_joints` si aparece.
 - `design_drifted`: alguien la retocó por otro lado. Cuéntalo antes de usar `drift: "discard"`, que pierde ese cambio.
 
+## Varias piezas que encajan
+Bisagras, ejes con soportes, cajas con tapa: un solo diseño con `assembly` en vez de `part` (`forge(do="learn", topic="assembly")`). Las medidas comunes van arriba, así que cambiar el eje cambia su agujero.
+- Sale una pieza por cada `piece`, en un grupo, ya colocadas y con sus juntas. No las vuelvas a colocar ni a unir a mano.
+- `forge(do="edit")` con cualquiera de ellas las rehace todas. Conservan su sitio, sus notas y el motor de sus juntas. Quitar una `piece` del texto borra la pieza.
+- `fit` comprueba la holgura entre un eje y su agujero, y el conjunto se niega si dos piezas se cortan al montarlas. Los choques al moverse los dice la simulación.
+
 ## Sobre un STEP
 `forge(do="adopt", part)` y añade pasos después de `base = import original`. Al llegar otra versión del archivo, `edit` con `drift: "rebase"`. Sus medidas originales no se recuperan: dilo.
 
