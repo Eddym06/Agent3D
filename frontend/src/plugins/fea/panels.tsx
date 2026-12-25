@@ -8,9 +8,10 @@ import { type Doc, useStore } from "../../core/store";
 import { Button, Dialog, Draft, Empty, Field, IconButton, type IconType, NumberInput, Segmented, Switch } from "../../ui";
 import { select } from "../viewer/state";
 import {
-  activeStudy, change, type Fixture, type FixtureKind, install, type Load, type LoadKind, type ModelKind, type Quality, show, solve, type Study, useFea, useShared,
+  activeStudy, change, type Fixture, type FixtureKind, infoOf, install, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, type Quality, type ResultInfo, show, solve, type Study,
+  together, useFea, useShared,
 } from "./state";
-import type { Spot } from "./result";
+import { bucklingOf, type BucklingSummary, type ShapeInfo, type ShapesSummary, shapesOf, type Spot, thermalOf, type ThermalSummary } from "./result";
 import "./fea.css";
 
 const LOAD_ICON: Record<LoadKind, IconType> = { force: ArrowsDownUp, pressure: ArrowsIn, moment: ArrowClockwise };
@@ -213,18 +214,44 @@ function ToolsMissing() {
   );
 }
 
+/** Qué simulación y qué pieza se ven. Lo mismo que hace la IA con fea.show. */
+export function ViewPanel() {
+  const results = useFea((s) => s.results), shared = useShared(), names = useStore((s) => s.document?.parts), study = useStudy();
+  const kind = kindOf(results, shared), info = infoOf(results, shared), of = results.filter((r) => r.kind === kind);
+  const parts = [...new Set(of.map((r) => r.part))], many = of.some((r) => r.batch), all = !!shared.all && !!info?.batch;
+  return (
+    <>
+      <Field label={t("fea.kind")} wide>{(id) => (
+        <select id={id} name="kind" className="ui-input" value={kind} onChange={(e) => void look({ kind: e.target.value as Kind })}>
+          {KINDS.map((k) => <option key={k} value={k}>{t(`fea.kind.${k}`)}{results.some((r) => r.kind === k) ? "" : ` · ${t("fea.kindNone")}`}</option>)}
+        </select>
+      )}</Field>
+      {info && parts.length > 0 && <Field label={t("fea.part")} wide>{(id) => (
+        <select id={id} name="part" className="ui-input" value={all ? "" : info.part} onChange={(e) => { select([]); void look(e.target.value ? { part: e.target.value } : { all: true }); }}>
+          {many && <option value="">{t("fea.allParts")}</option>}
+          {parts.map((p) => <option key={p} value={p}>{names?.[p]?.name ?? p}</option>)}
+        </select>
+      )}</Field>}
+      {info ? parts.length > 1 && <p className="muted">{t("fea.clickPart")}</p> : <p className="muted">{t(kind === "thermal" ? "fea.askHeat" : study ? "fea.notYet" : "fea.askStudy")}</p>}
+    </>
+  );
+}
+
 export function SolvePanel() {
-  const { tools, busy, quality, converge } = useFea();
-  const study = useStudy();
+  const { tools, busy, quality, converge, results } = useFea();
+  const study = useStudy(), kind = kindOf(results, useShared()), done = results.some((r) => r.kind === kind && r.study === study?.id);
   if (!tools || !study) return null;
   if (!tools.available) return <ToolsMissing />;
+  if (kind === "thermal") return <p className="muted">{t("fea.askHeat")}</p>;
+  // Una pieza vibra sin que nadie la empuje: ahí sobran las cargas.
+  const missing = kind === "modes" ? study.missing.filter((m) => m !== "Falta una carga.") : study.missing;
   return (
     <>
       <div className="fea-quality"><span className="ui-field-label">{t("fea.quality")}</span><Segmented<Quality> label={t("fea.quality")} value={quality} onChange={(q) => useFea.setState({ quality: q })}
         options={(["draft", "normal", "fine"] as const).map((q) => ({ value: q, label: t(`fea.${q}`) }))} /></div>
-      <Field label={t("fea.converge")} hint={t("fea.convergeHint")}>{(id) => <Switch id={id} checked={converge} onChange={(c) => useFea.setState({ converge: c })} />}</Field>
-      {study.missing.length > 0 && <div className="fea-missing"><p>{t("fea.missing")}</p><ul>{study.missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
-      <Button variant="primary" icon={Play} busy={busy} disabled={study.missing.length > 0} onClick={() => void solve(study.id)}>{t(busy ? "fea.solving" : study.results.length ? "fea.solveAgain" : "fea.solve")}</Button>
+      {kind === "stress" && <Field label={t("fea.converge")} hint={t("fea.convergeHint")}>{(id) => <Switch id={id} checked={converge} onChange={(c) => useFea.setState({ converge: c })} />}</Field>}
+      {missing.length > 0 && <div className="fea-missing"><p>{t("fea.missing")}</p><ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
+      <Button variant="primary" icon={Play} busy={busy} disabled={missing.length > 0} onClick={() => void solve(study.id, kind)}>{t(busy ? "fea.solving" : done ? "fea.solveAgain" : "fea.solve")}</Button>
     </>
   );
 }
@@ -239,7 +266,7 @@ export function ResultActions() {
 }
 
 /** Encuadra el punto y enseña el campo del que se habla. */
-function goTo(part: string, spot: Spot, field: "von_mises" | "displacement" | "layers") {
+function goTo(part: string, spot: Spot, field: "von_mises" | "displacement" | "layers" | "temperature") {
   show({ field, visible: true });
   const scene = getScene(), object = scene?.partObject(part);
   if (!scene || !object) return;
@@ -278,8 +305,109 @@ function Figures({ children }: { children: ReactNode }) {
   return useStore((s) => s.ui.advanced) ? <>{children}</> : <Fold title={t("shell.details")}>{children}</Fold>;
 }
 
+/** Las formas de un resultado, para verlas una a una en la escena. */
+function ShapeList({ infos, words, marked }: { infos: ShapeInfo[]; words: { direction_text: string }[]; marked?: Set<number> }) {
+  const shared = useShared(), chosen = shared.visible === false ? 0 : Math.min(shared.shape ?? 1, infos.length);
+  return (
+    <ol className="fea-items" aria-label={t("fea.shape")}>
+      {infos.map((x, i) => (
+        <li key={x.title} data-open={chosen === i + 1 || undefined}>
+          <button type="button" className="fea-item" aria-pressed={chosen === i + 1} onClick={() => show({ shape: i + 1, visible: true })}>
+            {marked?.has(i + 1) && <span><Warning size={14} weight="fill" aria-label={t("fea.shaken")} /></span>}
+            <span className="fea-item-name">{i + 1} · {words[i]?.direction_text ?? x.title}</span><span className="mono">{x.unit === "×" ? `× ${sig(x.value)}` : `${sig(x.value)} ${x.unit}`}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Pandeo: con cuántas veces la carga se dobla, y si antes cede el material. */
+function Buckling({ s, infos }: { s: BucklingSummary; infos: ShapeInfo[] }) {
+  if (s.load_factor === null) return <div className="fea-verdict"><div><strong>{t("fea.noBend")}</strong><small>{t("fea.noBendNote")}</small></div></div>;
+  const first = Math.min(s.load_factor, s.material_factor ?? Infinity), bends = s.governs === "buckling";
+  return (
+    <>
+      <div className="fea-verdict" data-level={first < 1 ? "bad" : undefined}>
+        <b className="mono">× {sig(s.load_factor)}</b>
+        <div><strong>{t(first < 1 ? (bends ? "fea.bends" : "fea.yieldsFirst") : bends ? "fea.bendsFirst" : "fea.yieldsFirst")}</strong><small>{t("fea.bendsAt", { n: sig(s.load_n ?? 0) })}</small></div>
+      </div>
+      {s.material_factor !== null && <dl className="fea-figures"><Figure label={t("fea.materialFactor")} value={`× ${sig(s.material_factor)}`} unit="" /></dl>}
+      <ShapeList infos={infos} words={s.modes} />
+    </>
+  );
+}
+
+/** Calor: hasta dónde llega, si algo se ablanda y, con la pieza sujeta, qué tensión pone. */
+function Heat({ s }: { s: ThermalSummary }) {
+  const factor = s.factor_away ?? s.factor, soft = s.softening.exceeded, past = factor !== null && factor < 1;
+  return (
+    <>
+      <div className="fea-verdict" data-level={soft || past ? "bad" : undefined}>
+        <b className="mono">{num(s.max_temperature.value, 0)}<small> °C</small></b>
+        <div><strong>{t(soft ? "fea.softens" : past ? "fea.over" : "fea.belowSoft")}</strong>
+          <small>{t(soft ? "fea.softensNote" : "fea.softAt", { p: num(s.softening.volume_percent, 0), n: num(s.softening.temperature, 0) })}</small></div>
+      </div>
+      <Figures>
+        <dl className="fea-figures">
+          <Figure label={t("fea.hottest")} value={num(s.max_temperature.value, 1)} unit="°C" tip={t("fea.goHot")} onClick={() => goTo(s.part, s.max_temperature, "temperature")} />
+          <Figure label={t("fea.coldest")} value={num(s.min_temperature.value, 1)} unit="°C" tip={t("fea.goCold")} onClick={() => goTo(s.part, s.min_temperature, "temperature")} />
+          {s.expansion && <Figure label={t("fea.grows")} value={sig(s.expansion.value)} unit="mm" />}
+          {s.max_von_mises && <Figure label={t(s.max_away ? "fea.stressAway" : "fea.stress")} value={sig((s.max_away ?? s.max_von_mises).value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, (s.max_away ?? s.max_von_mises)!, "von_mises")} />}
+          {factor !== null && <Figure label={t("fea.factorYield")} value={sig(factor)} unit="" />}
+          {s.heat.map((h) => <Figure key={h.index} label={`${t(`fea.heat.${h.kind}`)}: ${t(h.heat_w < 0 ? "fea.heatOut" : "fea.heatIn")}`} value={sig(Math.abs(h.heat_w))} unit="W" />)}
+        </dl>
+      </Figures>
+    </>
+  );
+}
+
+/** Vibraciones: la primera arriba, y la lista para verlas una a una en la escena. */
+function Shapes({ s, infos }: { s: ShapesSummary; infos: ShapeInfo[] }) {
+  const hit = new Set([...s.crossings, ...s.resonances].map((x) => x.mode));
+  return (
+    <>
+      <div className="fea-verdict" data-level={hit.size ? "bad" : undefined}>
+        <b className="mono">{sig(s.first_mode_hz)}<small> Hz</small></b>
+        <div><strong>{t(hit.size ? "fea.shaken" : "fea.firstMode")}</strong><small>{t(hit.size ? "fea.shakenNote" : s.free ? "fea.freeNote" : "fea.firstModeNote")}</small></div>
+      </div>
+      <ShapeList infos={infos} words={s.modes} marked={hit} />
+    </>
+  );
+}
+
+/** Todas las piezas de un movimiento, de la más débil a la que va más sobrada. */
+function Every({ rows }: { rows: ResultInfo[] }) {
+  const names = useStore((s) => s.document?.parts), past = rows.filter((r) => (margin(r) ?? 1) < 1).length;
+  return (
+    <>
+      <div className="fea-verdict" data-level={past ? "bad" : undefined}>
+        <b className="mono">{past || sig(margin(rows[0]!) ?? 0)}</b>
+        <div><strong>{t(past ? "fea.pastLimit" : "fea.below", { n: past })}</strong><small>{t(past ? "fea.pastOf" : "fea.lowest", { n: rows.length })}</small></div>
+      </div>
+      <ol className="fea-items" aria-label={t("fea.allParts")}>
+        {rows.map((r) => (
+          <li key={r.result}>
+            <button type="button" className="fea-item" onClick={() => { select([]); void look({ part: r.part }); }}>
+              {(margin(r) ?? 1) < 1 && <span><Warning size={14} weight="fill" aria-label={t("fea.over")} /></span>}
+              <span className="fea-item-name">{names?.[r.part]?.name ?? r.part}</span><span className="mono">{margin(r) === null ? "—" : sig(margin(r)!)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="muted">{t("fea.factorMeans")}</p>
+      <p className="muted">{t("fea.estimate")}</p>
+    </>
+  );
+}
+
 export function ResultPanel() {
-  const r = useFea((s) => s.result), awaited = useFea((s) => s.awaited), study = useStudy(), foot = useRef<HTMLParagraphElement>(null);
+  const shared = useShared(), results = useFea((s) => s.results), rows = together(results, shared);
+  return shared.all && rows.length > 1 ? <Every rows={rows} /> : <Single />;
+}
+
+function Single() {
+  const r = useFea((s) => s.result), awaited = useFea((s) => s.awaited), results = useFea((s) => s.results), foot = useRef<HTMLParagraphElement>(null);
   // El botón de calcular queda encima: al terminar, lo que se quería ver estaría fuera de la vista.
   useEffect(() => {
     if (!r || awaited !== r.id) return;
@@ -289,9 +417,9 @@ export function ResultPanel() {
     if (box && side) side.scrollBy({ top: box.getBoundingClientRect().top - side.getBoundingClientRect().top, behavior: reducedMotion() ? "auto" : "smooth" });
   }, [r, awaited]);
   if (!r) return null;
-  const s = r.summary, info = study?.results.find((x) => x.result === r.id), list = study?.results ?? [];
-  const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${sig(x.max_von_mises)} MPa${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
-  const strength = s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
+  const s = r.summary, shapes = shapesOf(r), bends = bucklingOf(r), hot = thermalOf(r), info = results.find((x) => x.result === r.id), list = results.filter((x) => x.part === info?.part && x.kind === info.kind);
+  const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${x.kind === "thermal" ? `${num(x.max_temperature ?? 0, 0)} °C` : x.kind === "buckling" ? (x.load_factor ? `× ${sig(x.load_factor)}` : t("fea.noBend")) : x.first_mode_hz ? `${sig(x.first_mode_hz)} Hz` : `${sig(x.max_von_mises ?? 0)} MPa`}${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
+  const strength = shapes || bends || hot ? null : s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
   return (
     <>
       {info && (
@@ -302,7 +430,7 @@ export function ResultPanel() {
         </div>
       )}
       {info?.stale && <p className="fea-warn"><Warning size={14} weight="fill" aria-hidden />{t("fea.stale", { why: info.stale_reason ?? "" })}</p>}
-      <Verdict />
+      {shapes ? <Shapes s={shapes} infos={r.shapes ?? []} /> : bends ? <Buckling s={bends} infos={r.shapes ?? []} /> : hot ? <Heat s={hot} /> : <><Verdict />
       <Figures>
       <dl className="fea-figures">
         {s.max_away ? (
@@ -318,14 +446,14 @@ export function ResultPanel() {
         {s.plastic?.permanent_mm != null && <Figure label={t("fea.permanent")} value={sig(s.plastic.permanent_mm)} unit="mm" />}
         {s.layers && <Figure label={t("fea.layersMax")} value={sig(s.layers.max_tension.value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, s.layers!.max_tension, "layers")} />}
       </dl>
-      </Figures>
+      </Figures></>}
       {s.warnings.length > 0 && <ul className="fea-warnings" aria-label={t("fea.warnings")}>{s.warnings.map((w) => <li key={w}><Warning size={14} weight="fill" aria-hidden /><span>{w}</span></li>)}</ul>}
       {s.convergence?.settled && <p className="muted">{s.convergence.message}</p>}
       <Fold title={t("fea.test")}><p>{s.physical_test}</p></Fold>
-      <Fold title={t("fea.reactions")}>
-        <dl className="fea-figures">{s.reactions.map((x) => <Figure key={x.fixture} label={x.name} value={sig(x.magnitude)} unit="N" />)}</dl>
+      {!shapes && !bends && !hot && <Fold title={t("fea.reactions")}>
+        <dl className="fea-figures">{s.reactions.map((x, i) => <Figure key={x.fixture ?? i} label={x.name} value={sig(x.magnitude)} unit="N" />)}</dl>
         {s.equilibrium_error_percent !== null && <p>{t("fea.balance", { n: num(s.equilibrium_error_percent, 2) })}</p>}
-      </Fold>
+      </Fold>}
       <Fold title={t("fea.assumptions")}><ul>{s.assumptions.map((a) => <li key={a}>{a}</li>)}</ul><p>{t("fea.meshInfo", { e: num(s.mesh.elements, 0), n: num(s.mesh.nodes, 0), s: num(s.seconds, 0) })}</p></Fold>
       <p ref={foot} className="muted">{t("fea.estimate")}</p>
     </>

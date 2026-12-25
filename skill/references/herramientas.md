@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 248 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 251 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -618,6 +618,7 @@ Liga dos juntas: mover una mueve la otra, también en la física. Ruedas de 20 y
 - `second`* (texto)
 - `ratio` (número): Avance de second por cada grado o mm de first; negativo = al revés. null las suelta
 - `kind` (`gear` / `rack` / `screw` / `belt` / `ratio`; por defecto `"ratio"`)
+- `radius` (número; mín. 0): mm, polea de first; solo belt
 
 `joints({"do": "couple", "first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"})`  
 
@@ -2047,6 +2048,19 @@ Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fal
 
 ## Resistencia
 
+### fea_results(do="buckling")
+*Pandeo: con cuánta carga se dobla* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula con cuánta carga pandea la pieza (factor sobre todas las cargas del estudio) y si antes cede el material. Usa las sujeciones y cargas de fea_solve. Da cada forma, hacia dónde se aparta y dónde; los factores negativos, aparte: pandean con la carga al revés. Es optimista: una pieza real pandea antes. No vale para caucho ni TPU.
+
+- `study` (texto): Estudio; vacío = el activo
+- `modes` (entero; de 1 a 10; por defecto `3`): Cuántas formas de pandeo (3; máx. 10)
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+
+`fea_results({"do": "buckling"})`  
+`fea_results({"do": "buckling", "quality": "draft"})`  
+`fea_results({"do": "buckling", "study": "st_1a2b3c4d", "modes": 5})`  
+
 ### fea_study(do="create")
 *Crear estudio de resistencia* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -2116,7 +2130,7 @@ Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las dej
 ### fea_results(do="list")
 *Listar resultados de resistencia* · consulta
 
-Resultados guardados en el proyecto, el más reciente primero. `stale` indica que el diseño cambió después de calcular, y por qué.
+Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias, de pandeo y de calor (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
 
 
 ### fea_study(do="list")
@@ -2124,6 +2138,23 @@ Resultados guardados en el proyecto, el más reciente primero. `stale` indica qu
 
 Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados.
 
+
+### fea_results(do="modes")
+*Frecuencias naturales y resonancias* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula frecuencias naturales (Hz) y avisos de resonancia de una pieza. Usa un estudio (sus cargas no cuentan) o free=true; admite masas encima y fuentes en rpm o Hz. Devuelve los modos (forma normalizada a 1), masa arrastrada por eje, avisos de cercanía (<20 %) y de arranque, y el resultado. Se niega sin material o densidad, malla abierta, cara inexistente, masa negativa, fuente sin velocidad o estudio sin sujeciones sin free.
+
+- `study` (texto): Estudio; vacío = el activo
+- `part` (texto): Pieza (con free=true)
+- `free` (sí/no; por defecto `false`): Pieza suelta sin sujeciones
+- `modes` (entero; de 1 a 20; por defecto `6`): Cuántos modos (6; máx. 20)
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+- `masses` (lista de objeto): Masas encima: [{kg, faces, name?}]
+- `sources` (lista de objeto): Fuentes: [{name, rpm|hz (o [mín,máx]), orders?=[1,2]}]
+- `run` (texto): Simulación guardada
+
+`fea_results({"do": "modes", "free": true, "part": "p_1a2b3c4d", "quality": "draft"})`  
+`fea_results({"do": "modes", "study": "st_1a2b3c4d", "sources": [{"name": "motor", "rpm": [0, 3000], "orders": [1, 2]}], "masses": [{"kg": 0.5, "faces": ["f_9c8b7a6d"]}]})`  
 
 ### fea_results(do="probe")
 *Consultar un punto del resultado* · consulta
@@ -2180,11 +2211,15 @@ Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N
 ### fea_results(do="show")
 *Enseñar resultado de resistencia* · cambia la vista; no entra en el historial
 
-Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla.
+Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración o pandeo, `shape` elige la forma.
 
 - `result` (texto): Id del resultado; vacío = el que se está viendo o el último
 - `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
-- `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
+- `part` (texto): Enseñar solo esta pieza, del mismo cálculo si está en él
+- `all` (sí/no): true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada
+- `kind` (`stress` / `modes` / `buckling` / `thermal`): Tipo de simulación: enseña el último de ese tipo, o ninguno si falta
+- `field` (`von_mises` / `displacement` / `plastic` / `layers` / `temperature`): Qué se pinta. plastic, layers y temperature solo si el resultado los tiene
+- `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)
 - `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
 - `animate` (sí/no): Balancear entre sin carga y con carga
 - `visible` (sí/no): false vuelve a enseñar la pieza normal, para elegir caras
@@ -2206,6 +2241,23 @@ Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal 
 `fea_solve({})`  
 `fea_solve({"quality": "draft"})`  
 `fea_solve({"quality": "normal", "converge": true})`  
+
+### fea_results(do="thermal")
+*Calor: temperatura y tensión por dilatación* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula la temperatura final de una pieza (no cuánto tarda) y, si el estudio la sujeta, la tensión por dilatación más la de sus cargas. Calor en cada cara: temperatura fija, potencia o aire; sin temperatura fija ni aire no hay equilibrio y se niega. Devuelve lo más caliente y lo más frío, el volumen que se ablanda, cuánto crece, tensión y factor, y el calor que entra y sale. Es de una pieza, sin radiación.
+
+- `study` (texto): Estudio (sujeciones y cargas); o usa part
+- `part` (texto): Pieza suelta: sin tensión
+- `heat` (lista de objeto): Condiciones: [{faces, temperature} °C | {faces, power_w} W total, negativo si sale | {faces, air_temperature, h} °C y W/m²·K]
+- `ambient` (número; por defecto `20.0`): Temperatura sin tensión, °C
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+- `conductivity` (número): W/m·K, si no es la de tabla
+- `expansion` (número): 1/K, si no es la de tabla
+- `softening` (número): °C a los que se ablanda
+
+`fea_results({"do": "thermal", "study": "st_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "temperature": 70}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]})`  
+`fea_results({"do": "thermal", "part": "p_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "power_w": 5}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]})`  
 
 ### fea_install(do="status")
 *Estado de Gmsh y CalculiX* · consulta

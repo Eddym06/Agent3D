@@ -198,6 +198,8 @@ class Coupling(Model):
     first: str = Field(description="Junta")
     second: str = Field(description="Junta que la sigue. Mover cualquiera de las dos mueve la otra")
     ratio: float = Field(description="Cuánto avanza la segunda por cada grado o mm de la primera; negativo = al revés")
+    radius: float | None = Field(None, gt=0, description="mm: radio primitivo de la polea de `first`, en una correa")
+    pressure: float | None = Field(None, gt=0, lt=45, description="grados: ángulo de presión de los dientes; null = 20")
 
 
 Gesture = Literal["none", "pinch", "grip", "twist", "uncap", "press"]

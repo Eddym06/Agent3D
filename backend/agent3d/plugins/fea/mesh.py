@@ -12,6 +12,7 @@ import re
 import struct
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import numpy as np
@@ -30,6 +31,7 @@ from ..importer.mesh_check import MAX_CROSS, crossings, edges_of, groups
 # El límite es por memoria: con 47 000 elementos CalculiX usa 2,6 GB.
 QUALITY = {"draft": (14, 0.6, 10, 12_000, 5), "normal": (22, 1.1, 16, 40_000, 9), "fine": (34, 1.8, 24, 75_000, 14)}
 _COLUMNS = {15: 1, 1: 2, 2: 3, 4: 4, 8: 3, 9: 6, 11: 10}
+_writing = Lock()  # OpenCascade guarda en variables globales cómo se escribe un STEP
 TETS_PER_TRIANGLE = 2.2  # Tetraedros que salen por cada triángulo de la superficie; medido con las muestras esculpidas
 _EDGES = np.array([(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)])  # Nodos 4 a 9, orden de CalculiX
 
@@ -100,6 +102,7 @@ class Refine:
     points: np.ndarray
     size: float
     radius: float
+    local: bool = False  # Solo ahí: las curvas del resto quedan como sin afinar. Un diente no tiene que afinar los otros 39
 
 
 def element_size(geo: Geometry, quality: str, limit: int | None = None) -> tuple[float, bool]:
@@ -110,6 +113,18 @@ def element_size(geo: Geometry, quality: str, limit: int | None = None) -> tuple
     size = min(diagonal / parts, wall / across)
     smallest = (geo.volume / (0.2 * min(limit or most, most))) ** (1 / 3)
     return (smallest, True) if size < smallest else (size, False)
+
+
+def _round_faces(store: GeometryStore, geo: Geometry, size: float, quality: str) -> list[Refine]:
+    """Agujeros y ejes con el tamaño que les daría su curvatura, para cuando Gmsh no la mira."""
+    _, _, turn, _, small = QUALITY[quality]
+    shown = store.mesh(geo.id)
+    radius = {f.id: f.radius for f in geo.faces if f.kind == "cylinder" and f.radius}
+    out = []
+    for fid, start, count in shown.faces:
+        if fid in radius and (want := max(2 * math.pi * radius[fid] / turn, size / small)) < size:
+            out.append(Refine(shown.positions[np.unique(shown.indices[start:start + count])].astype(float), want, 0.0, True))
+    return out
 
 
 def _size_field(geo: Geometry, size: float, refine: list[Refine], path: Path) -> None:
@@ -132,12 +147,12 @@ def _size_field(geo: Geometry, size: float, refine: list[Refine], path: Path) ->
         np.savetxt(f, want.reshape(-1, 1), "%.5g")
 
 
-def write_geo(path: Path, *, size: float, floor: float, quality: str, field: bool, order: int = 2, algorithm: int = 1, smooth: bool = False) -> None:
+def write_geo(path: Path, *, size: float, floor: float, quality: str, field: bool, order: int = 2, curves: bool = True, algorithm: int = 1, smooth: bool = False) -> None:
     turn = QUALITY[quality][2]
     lines = [
         'SetFactory("OpenCASCADE");', 'Geometry.OCCTargetUnit = "MM";', 'Merge "pieza.step";',
-        f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {floor:.9g};", f"Mesh.MeshSizeFromCurvature = {turn};",
-        "Mesh.MeshSizeExtendFromBoundary = 1;", f"Mesh.ElementOrder = {order};", f"Mesh.HighOrderOptimize = {2 if smooth else 0};", "Mesh.Optimize = 1;",
+        f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {floor:.9g};", f"Mesh.MeshSizeFromCurvature = {turn if curves else 0};",
+        f"Mesh.MeshSizeExtendFromBoundary = {int(curves)};", f"Mesh.ElementOrder = {order};", f"Mesh.HighOrderOptimize = {2 if smooth else 0};", "Mesh.Optimize = 1;",
         "Mesh.OptimizeThreshold = 0.35;", f"Mesh.Algorithm3D = {algorithm};", "Mesh.RandomSeed = 1;", "Mesh.MshFileVersion = 2.2;",
         "Mesh.Binary = 0;", "Mesh.SaveAll = 1;", "General.NumThreads = 2;",
     ]
@@ -215,6 +230,8 @@ def match_faces(geo: Geometry, reference: MeshData, nodes: np.ndarray, entity: n
 
 def _failed(geo: Geometry, log: str) -> A3DError:
     errors = [m.strip() for m in re.findall(r"Error\s*:\s*(.+)", log)]
+    if re.search(r"bad.?alloc|out of memory|not enough memory|could not allocate", log, re.IGNORECASE):
+        return A3DError("out_of_memory", "Al equipo le faltó memoria para mallar la pieza.", hint="Cierra otros programas y repite, o usa `quality` = draft.")
     return A3DError("mesh_failed", "Gmsh no pudo mallar la pieza.", details={"geometry": geo.id, "log": errors[-5:] or log[-800:]},
                     hint="Suele deberse a caras diminutas, solapadas o abiertas. Prueba otra calidad o repara la pieza en el CAD.")
 
@@ -681,14 +698,19 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
     if not (work / "pieza.step").is_file():
         wrapped = shape.wrapped
         body = Compound(wrapped) if wrapped.ShapeType().name == "TopAbs_COMPOUND" else Shape.cast(wrapped)
-        if not export_step(body, str(work / "pieza.step")):
+        with _writing:
+            written = export_step(body, str(work / "pieza.step"))
+        if not written:
             raise A3DError("step_write_failed", "OpenCascade no pudo escribir la geometría.", status=500)
+    local = bool(refine) and all(r.local for r in refine)
+    if local:
+        refine = [*refine, *_round_faces(store, geo, size, quality)]
     if refine:
         _size_field(geo, size, refine, work / "tamanos.txt")
     out = work / "pieza.msh"
     log = ""
     limit = min(limit or QUALITY[quality][3], QUALITY[quality][3]) if not refine else QUALITY["fine"][3]
-    floor = min([size / QUALITY[quality][4], *(r.size * 0.5 for r in refine or [])])
+    floor = min([size / QUALITY[quality][4], *(r.size * (0.9 if local else 0.5) for r in refine or [])])
     wanted = floor
 
     def run(dimension: int) -> tuple[int, str]:
@@ -698,7 +720,7 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
 
     # Un redondeo diminuto puede pedir millones de elementos. La superficie se malla en un momento y avisa a tiempo.
     for _ in range(6):
-        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), order=1)
+        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), curves=not local, order=1)
         code, log = run(2)
         if code or not out.is_file():
             break
@@ -710,7 +732,7 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
     # Segundo orden con lados curvos; si algún tetraedro queda del revés, los lados se dejan rectos.
     # Optimizar los lados curvos es lo más lento de todo (20 s de 23 en una pieza mediana) y casi nunca hace falta: solo si sale mala.
     for algorithm, straight, smooth, least in ((1, False, False, 0.1), (1, False, True, 0.0), (1, True, True, 0.0), (10, True, True, 0.0)):
-        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), algorithm=algorithm, smooth=smooth)
+        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), curves=not local, algorithm=algorithm, smooth=smooth)
         if straight:
             with (work / "pieza.geo").open("a", encoding="ascii") as f:
                 f.write("Mesh.SecondOrderLinear = 1;\n")
@@ -724,6 +746,9 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
         # Los dos últimos nodos intermedios van al revés en Gmsh y en CalculiX.
         tets = tets[:, [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]]
         if straight or min_jacobian(nodes, tets) > least:
+            break
+        if not smooth and (better := _straighten(nodes, tets, least)) is not None:
+            nodes = better
             break
     else:
         raise _failed(geo, log)
@@ -770,14 +795,34 @@ def shape_gradients(r: float, s: float, t: float) -> np.ndarray:
 
 def min_jacobian(nodes: np.ndarray, tets: np.ndarray) -> float:
     """El menor volumen relativo en los puntos de cálculo; negativo si un tetraedro está del revés."""
-    worst = math.inf
+    return float(_jacobians(nodes, tets).min())
+
+
+def _jacobians(nodes: np.ndarray, tets: np.ndarray) -> np.ndarray:
+    """El menor de cada tetraedro."""
+    worst = np.full(len(tets), math.inf)
     x = nodes[tets]
     straight = np.einsum("ij,ij->i", np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]), x[:, 3] - x[:, 0])
     big, small = _G
     for p in ((small, small, small), (big, small, small), (small, big, small), (small, small, big)):
         jac = np.linalg.det(np.einsum("na,mnb->mab", shape_gradients(*p), x))
-        worst = min(worst, float((jac / np.maximum(np.abs(straight), 1e-30)).min()))
+        worst = np.minimum(worst, jac / np.maximum(np.abs(straight), 1e-30))
     return worst
+
+
+def _straighten(nodes: np.ndarray, tets: np.ndarray, least: float) -> np.ndarray | None:
+    """Endereza los lados solo de los tetraedros que el lado curvo dejó torcidos, y de los vecinos que eso tuerza. Alisar la pieza entera
+    con Gmsh por un puñado de ellos tarda minutos. None si no basta o son demasiados."""
+    nodes = nodes.copy()
+    for _ in range(8):
+        bad = _jacobians(nodes, tets) <= least
+        if not bad.any():
+            return nodes
+        if bad.mean() > 0.05:
+            return None
+        ends = tets[bad][:, _EDGES]
+        nodes[tets[bad][:, 4:]] = (nodes[ends[:, :, 0]] + nodes[ends[:, :, 1]]) / 2
+    return None
 
 
 def surface_quadrature(nodes: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

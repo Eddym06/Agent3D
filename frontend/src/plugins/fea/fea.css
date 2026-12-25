@@ -75,4 +75,5 @@ li[data-open] .fea-item-name { font-weight: 500; }
 .fea-peak { position: absolute; left: 0; top: 0; z-index: 3; visibility: hidden; pointer-events: none; }
 .fea-peak i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border: 2px solid light-dark(#fff, #0b1013); border-radius: 50%; background: light-dark(#14181b, #fff); }
 .fea-peak span { position: absolute; left: 12px; top: -26px; padding: 3px 7px; border-radius: var(--r-sm); background: light-dark(#14181b, #e7ebed); color: light-dark(#f6f7f8, #14181b); font-size: 12px; white-space: nowrap; }
+.fea-peak[data-left] span { left: auto; right: 12px; }
 .fea-peak b { font-weight: 600; }

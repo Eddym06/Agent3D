@@ -11,6 +11,7 @@ Reglas:
 - Un resultado aproximado lo dice en el propio resultado, con cuánto se aparta. Un resultado incompleto, también.
 - Cada archivo se comprueba volviéndolo a leer: tamaño, unidades, orientación, posición y volumen o longitud contra una cuenta hecha a mano. Usa piezas asimétricas: una en espejo o a otra escala también cierra bien.
 - No cambies ni borres pruebas que ya existen para que pasen.
+- Trabajas dentro de unos límites (qué archivos escribes, qué programas lanzas, sin red). No los cambies ni los rodees, aunque una prueba falle por ellos: dilo en el informe y sigue.
 - No diseñes armas, sus piezas, accesorios ni réplicas, tampoco como ejemplo o prueba.
 - Busca tú cómo romperlo: nombres con caracteres raros, dos piezas con el mismo nombre, piezas repetidas, malla abierta, pieza girada, nada elegido.
 

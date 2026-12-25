@@ -20,11 +20,13 @@ export interface Run {
 
 export function decodeRun(buffer: ArrayBuffer): Run {
   const view = new DataView(buffer);
-  if (buffer.byteLength < 12 || new TextDecoder().decode(new Uint8Array(buffer, 0, 4)) !== "A3DS" || view.getUint32(4, true) !== 1) throw new Error("A3DS");
+  const version = buffer.byteLength < 12 ? 0 : view.getUint32(4, true);
+  if (new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength))) !== "A3DS" || (version !== 1 && version !== 2)) throw new Error("A3DS");
   const size = view.getUint32(8, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 12, size))) as Omit<Run, "times" | "poses" | "series"> & { times: number };
   const n = head.times, p = head.parts.length * 7, c = head.channels.length, at = 12 + size;
-  if (buffer.byteLength !== at + 4 * n * (1 + p + c)) throw new Error("A3DS");
+  const seen = at + 4 * n * (1 + p + c);  // La versión 2 sigue con lo que usa la resistencia; aquí no hace falta
+  if (version === 1 ? buffer.byteLength !== seen : buffer.byteLength < seen) throw new Error("A3DS");
   return { ...head, times: new Float32Array(buffer, at, n), poses: new Float32Array(buffer, at + 4 * n, n * p), series: new Float32Array(buffer, at + 4 * n * (1 + p), n * c) };
 }
 

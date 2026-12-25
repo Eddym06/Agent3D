@@ -30,6 +30,9 @@ class Problem:
     forces: np.ndarray | None = None  # (n, 3) N
     large: bool = False  # Grandes desplazamientos
     unload: bool = False  # Segundo paso sin cargas: lo que queda deformado
+    expansion: float = 0.0  # Coeficiente de dilatación, 1/K
+    temperature: np.ndarray | None = None  # (n,) °C por nodo; con expansión pasa por CalculiX
+    initial_temperature: float = 20.0  # °C, temperatura sin tensión
 
 
 @dataclass
@@ -103,12 +106,18 @@ def write_inp(p: Problem, path: Path) -> None:
         out += ["*ELASTIC", f"{_g(p.young)},{_g(p.poisson)}"]
     if p.model == "plastic":
         out += ["*PLASTIC", *(f"{_g(s)},{_g(e)}" for s, e in p.curve)]
+    if p.expansion:
+        out += ["*EXPANSION", _g(p.expansion)]
     out.append("*SOLID SECTION, ELSET=PIEZA, MATERIAL=MAT")
     equations, fixed = _boundary_text(p.constraints)
     if equations:
         out.append(equations)
     if fixed:
         out += ["*BOUNDARY", fixed]
+    if p.temperature is not None:
+        if len(p.temperature) != n:
+            raise A3DError("solver_failed", "Las temperaturas por nodo no casan con la malla.", status=500)
+        out += ["*INITIAL CONDITIONS, TYPE=TEMPERATURE", "\n".join(f"{i},{_g(float(p.initial_temperature))}" for i in range(1, n + 1))]
     smooth = p.model == "linear" and not p.large
     forces = p.forces if p.forces is not None else np.zeros((n, 3))
     tiny = 1e-12 * float(np.abs(forces).max(initial=0))
@@ -120,6 +129,8 @@ def write_inp(p: Problem, path: Path) -> None:
             out.append("0.1,1.,1e-3,0.15" if step == 0 else "0.5,1.,1e-3,1.")
         if values:
             out += ["*CLOAD", *(line.format(v if step == 0 else 0.0) for line, v in zip(loads, values, strict=True))]
+        if p.temperature is not None:
+            out += ["*TEMPERATURE", "\n".join(f"{i},{_g(float(t))}" for i, t in enumerate(p.temperature.tolist(), 1))]
         out += ["*NODE FILE", "U,RF", "*EL FILE", "S,E,ERR" + (",PEEQ" if p.model == "plastic" else ""), "*END STEP"]
     path.write_text("\n".join(out) + "\n", "ascii")
 
@@ -173,7 +184,7 @@ NO_MEMORY = (-9, -6, 0xC0000017, 0xC000012D, 0xC0000005, 0xC00000FD)
 
 
 def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[float, float] = (0.0, 1.0), label: str = "Calculando") -> Solution:
-    if p.model == "linear" and not p.large and not p.unload and p.forces is not None:
+    if p.model == "linear" and not p.large and not p.unload and p.forces is not None and not p.expansion and p.temperature is None:
         job.progress(share[0], label)
         try:
             found = fast.solve(p.nodes, p.tets, p.young, p.poisson, p.constraints, p.forces, job.check)
@@ -208,7 +219,7 @@ def _solve(ccx: Path, p: Problem, work: Path, job: JobContext, share: tuple[floa
         if re.search(r"singular|zero (?:diagonal|pivot)|negative", log, re.I) and "jacobian" not in log:
             raise A3DError("not_held", "La pieza no está bien sujeta: puede moverse sin que nada la frene.",
                            hint="Añade una fijación o bloquea más direcciones.", details={"log": log[-1200:]})
-        if code in NO_MEMORY or "allocat" in log or "memory" in log.lower():
+        if code in NO_MEMORY or "allocat" in log.lower() or "memory" in log.lower():
             raise A3DError("out_of_memory", "Al equipo le faltó memoria para este cálculo.",
                            hint="Prueba con `quality` = draft, o cierra otros programas y repite.", details={"code": code, "log": log[-1500:]})
         raise A3DError("solver_failed", "CalculiX no pudo resolver el caso.", hint="Revisa las cargas y las fijaciones, o prueba otra calidad.",

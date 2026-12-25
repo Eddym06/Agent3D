@@ -441,7 +441,11 @@ def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
         began = time.monotonic()
         if began - start + last > 55:
             break
-        r = _make(ctx, str(mine["source"]), mine.get("original"), given, bought=shelf)
+        brief = engine.travel.ONE_CLASH.set(True)
+        try:
+            r = _make(ctx, str(mine["source"]), mine.get("original"), given, bought=shelf)
+        finally:
+            engine.travel.ONE_CLASH.reset(brief)
         seen, last = seen + 1, time.monotonic() - began
         if bad := [c["rule"] for c in assemblies.rules(r) if not c["ok"]]:
             broken.append({"params": case, "rules": bad})

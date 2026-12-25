@@ -115,7 +115,8 @@ def _ties(doc: Any, r: engine.AssemblyResult, joints: dict[str, str], known: dic
     out = {}
     for c in r.couplings:
         cid = known.get(c.name) or new_id("k")
-        doc.couplings[cid] = Coupling(id=cid, name=c.name, kind=c.kind, first=joints[c.first], second=joints[c.second], ratio=c.ratio)
+        doc.couplings[cid] = Coupling(id=cid, name=c.name, kind=c.kind, first=joints[c.first], second=joints[c.second], ratio=c.ratio,
+                                      radius=c.radius, pressure=c.pressure)
         out[c.name] = cid
     for name, cid in known.items():
         if name not in out:

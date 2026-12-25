@@ -14,6 +14,7 @@ La versión 2 añade, tras los canales, lo que necesita la resistencia:
              por fotograma y junta (n * juntas * 9), en el orden de motion.joints
     f32[]    cinemática de cada cuerpo MuJoCo: 12 valores [com xyz mm mundo, a_com xyz m/s², alfa xyz rad/s², omega xyz rad/s]
              por fotograma y cuerpo (n * cuerpos * 12); el cuerpo 0 (suelo) va a cero
+    El esfuerzo de cada acople, sobre su junta `first`, va en la cabecera: motion.couplings {id: [N*m o N por fotograma]}
     u32[]    offset de los contactos de cada fotograma (n + 1)
     f32[]    contactos agregados por pareja de piezas y fotograma: 11 valores
              [pieza_a, pieza_b, punto xyz mm mundo, fuerza xyz N sobre b, momento xyz N*mm respecto al punto]
@@ -92,6 +93,7 @@ class Record:
     kinematics: np.ndarray | None = None  # (n, cuerpos, 12) com, aceleración, alfa y omega de cada cuerpo
     contact_frames: list[Any] | None = None  # por fotograma, matriz (parejas, 11) en mm y N
     applied: list[dict[str, Any]] = field(default_factory=list)  # cargas externas de motion.simulate, en ejes de la pieza
+    efforts: dict[str, list[float]] = field(default_factory=dict)  # por acople, su esfuerzo sobre la junta `first`: N·m o N por fotograma
 
 
 
@@ -229,7 +231,46 @@ def _frame_extra(b: Built, qvel: np.ndarray) -> tuple[np.ndarray, np.ndarray, li
     return wrenches, kinematics, _contact_frame(b)
 
 
-def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Record:
+class _Ties:
+    """El esfuerzo de cada acople sobre su junta `first`, N·m o N.
+
+    Con acoples, `_tune_motors` aplica cada motor en la junta más pesada del tren. El movimiento es el mismo, pero lo que se hacen los dientes no:
+    aquí el motor vuelve a su junta y el esfuerzo de los acoples se corrige con la diferencia."""
+
+    def __init__(self, b: Built, doc: Document | None) -> None:
+        self.b, self.ids, self.rows = b, [], []
+        dof = {jm.joint.id: jm.dof[0] for jm in b.joints}
+        columns = []
+        for i in range(b.model.neq if doc else 0):
+            name = b.model.equality(i).name
+            tie = doc.couplings.get(name[7:]) if name.startswith("couple/") else None
+            if tie is None or tie.first not in dof or tie.second not in dof:
+                continue
+            ahead = b.model.joint(int(b.model.eq_obj1id[i])).name.rsplit("/", 1)[0]
+            factor = float(b.model.eq_data[i, 1])  # la de delante = factor · la otra
+            self.ids.append(tie.id)
+            self.rows.append((i, 1.0 if ahead == tie.first else -factor))
+            column = np.zeros(b.model.nv)
+            column[dof[tie.first]], column[dof[tie.second]] = 1.0, -(factor if ahead == tie.first else 1 / factor)
+            columns.append(column)
+        self.back = np.linalg.pinv(np.array(columns).T) if columns else None
+
+    def read(self) -> dict[str, float]:
+        if self.back is None:
+            return {}
+        d = self.b.data
+        out = []
+        for i, scale in self.rows:
+            row = np.flatnonzero((d.efc_type[:d.ne] == mujoco.mjtConstraint.mjCNSTR_EQUALITY) & (d.efc_id[:d.ne] == i))
+            out.append(float(d.efc_force[row[0]]) * scale if len(row) else 0.0)
+        moved = d.qfrc_actuator.copy()
+        for jm in self.b.joints:
+            if jm.actuator >= 0:
+                moved[jm.dof[0]] -= d.actuator_force[jm.actuator]
+        return dict(zip(self.ids, (np.array(out) + self.back @ moved).tolist(), strict=True))
+
+
+def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Document | None = None) -> Record:
     m, d = b.model, b.data
     dt = float(m.opt.timestep)
     steps = max(1, round(plan.duration / dt))
@@ -241,6 +282,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
     peak, peak_time = np.zeros(len(channels)), np.zeros(len(channels))
     times, poses, series = [], [], []
     wrenches, kinematics, contact_frames = [], [], []
+    ties = _Ties(b, doc)
+    efforts: dict[str, list[float]] = {k: [] for k in ties.ids}
     pairs: dict[tuple[int, int], dict[str, float]] = {}
     signals = [(jm.actuator, *plan.signals[jm.joint.id]) for jm in b.joints if jm.joint.id in plan.signals]
     for jm in b.joints:
@@ -253,6 +296,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
     size = max(float(m.stat.extent), 0.01)
     # Cálculo limpio en el instante t para guardar fuerzas y aceleraciones: tras mj_step, qvel ya es el del paso siguiente
     # y rnePostConstraint daría un par algo desfasado. Se rehace el forward en el mismo MjData y se devuelve la integración a su sitio.
+    effort_now: dict[str, float] = {}
+
     def snapshot(qpos_now: np.ndarray, qvel_now: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[list[float]], np.ndarray]:
         post_qpos, post_qvel = d.qpos.copy(), d.qvel.copy()
         warm = d.qacc_warmstart.copy()
@@ -261,6 +306,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
         mujoco.mj_rnePostConstraint(m, d)
         w, kin, contacts = _frame_extra(b, qvel_now)
         pose_now = _poses(b)
+        effort_now.update(ties.read())
         d.qpos[:], d.qvel[:] = post_qpos, post_qvel
         d.qacc_warmstart[:] = warm
         return w, kin, contacts, pose_now
@@ -315,6 +361,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
                 wrenches.append(nw)
                 kinematics.append(kin)
                 contact_frames.append(cts)
+                for k, v in effort_now.items():
+                    efforts[k].append(v)
             tick(step / steps, t)
         for s in plan.stops:
             v = now[column[s.joint or "", s.channel]]
@@ -331,6 +379,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
                 wrenches.append(nw)
                 kinematics.append(kin)
                 contact_frames.append(cts)
+                for k, v in effort_now.items():
+                    efforts[k].append(v)
             break
     if len(times) < 2:
         raise A3DError("simulation_diverged", f"La simulación falló nada más empezar: {reason or 'sin datos'}.",
@@ -342,7 +392,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
                   np.array(kinematics) if kinematics else np.zeros((0, b.model.nbody, 12)),
                   contact_frames,
                   [{"part": int(x.part), "force": x.force.tolist(), "torque": x.torque.tolist(),
-                    "at": x.at.tolist(), "start": float(x.start), "end": float(x.end)} for x in plan.loads])
+                    "at": x.at.tolist(), "start": float(x.start), "end": float(x.end)} for x in plan.loads], efforts)
 
 
 def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float) -> None:
@@ -507,7 +557,7 @@ def encode(run_id: str, title: str, key: str, created: float, params: dict[str, 
         "id": run_id, "title": title, "design": key, "created": created, "params": params, "times": n,
         "parts": b.parts, "channels": rec.channels, "summary": summary,
         "motion": {"joints": joints, "part_body": [int(x) for x in b.part_body], "bodies": nb, "contacts": len(contacts),
-                   "applied": rec.applied,
+                   "applied": rec.applied, "couplings": {k: [_r(x, 7) for x in v] for k, v in rec.efforts.items()},
                    "units": {"joints": "mm,N,N*mm", "bodies": "mm,(m/s^2),(rad/s^2),(rad/s)", "contacts": "mm,N,N*mm"}},
     }, ensure_ascii=False, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
@@ -531,6 +581,7 @@ class Run:
     joint_ids: list[str] | None = None
     contact_durations: dict[tuple[int, int], float] | None = None
     applied: list[dict[str, Any]] = field(default_factory=list)
+    efforts: dict[str, list[float]] = field(default_factory=dict)  # por acople; vacío en las simulaciones anteriores a guardarlo
 
 
 def header(raw: bytes) -> tuple[dict[str, Any], int]:
@@ -585,7 +636,8 @@ def decode(raw: bytes) -> Run:
     frames = [records[int(offsets[i]): int(offsets[i + 1])] for i in range(n)]
     return Run(head, times, poses, series, version=2, wrenches=wrenches, kinematics=kinematics, contact_frames=frames,
                part_body=np.array(meta["part_body"], int), joint_ids=list(meta["joints"]),
-               applied=list(meta.get("applied", [])))
+               applied=list(meta.get("applied", [])),
+               efforts={k: v for k, v in meta.get("couplings", {}).items() if len(v) == n})
 
 
 def reduce_series(t: np.ndarray, v: np.ndarray, points: int) -> list[list[float]]:

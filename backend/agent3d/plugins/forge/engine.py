@@ -23,7 +23,7 @@ from ..retouch import solid
 from . import bind as b
 from . import syntax as s
 from . import travel
-from .body import Body, Root, combine, moved, renamed
+from .body import Body, Root, combine, moved, nothing_shared, renamed
 from .clay import meshbody
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
@@ -70,7 +70,7 @@ class State:
 
 
 class Cache:
-    def __init__(self, size: int = 400) -> None:
+    def __init__(self, size: int = 1600) -> None:
         self.size, self.data, self.lock, self.hits = size, OrderedDict(), threading.Lock(), 0  # type: ignore[var-annotated]
 
     def get(self, key: str) -> State | None:
@@ -118,6 +118,8 @@ class CouplingOut:
     second: str
     ratio: float  # q_segundo = ratio · q_primero (grados, mm o mm/grado según el par)
     pitch: float | None = None  # Avance por vuelta, en mm, en un tornillo
+    radius: float | None = None  # Radio primitivo de la primera polea, en mm
+    pressure: float | None = None  # Ángulo de presión de los dientes, en grados
 
 
 @dataclass(frozen=True)
@@ -1432,7 +1434,7 @@ def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dic
         fit_names.add(f.name)
         fits.append(f)
     for tc in source.template.result.couplings:
-        c = CouplingOut(f"{prefix}.{tc.name}", tc.kind, f"{prefix}.{tc.first}", f"{prefix}.{tc.second}", tc.ratio, tc.pitch)
+        c = CouplingOut(f"{prefix}.{tc.name}", tc.kind, f"{prefix}.{tc.first}", f"{prefix}.{tc.second}", tc.ratio, tc.pitch, tc.radius, tc.pressure)
         if c.name in coupling_names:
             raise Wrong(f"el acople «{c.name}» ya existe.", "Pon otro nombre al acople.")
         coupling_names.add(c.name)
@@ -1944,7 +1946,7 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
                 raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
                             "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
             ratio = (1.0 if internal else -1.0) * (1.0 if dot > 0 else -1.0) * (ga.teeth / gb.teeth)
-            coupling = CouplingOut(stmt.name, "gear", ja_name, jb_name, ratio)
+            coupling = CouplingOut(stmt.name, "gear", ja_name, jb_name, ratio, pressure=ga.pressure)
         else:
             if {ra, rb} != {"turn", "slide"}:
                 raise Wrong("una cremallera se acopla entre una unión de giro y una de avance.", "Usa una revolute y una slider.")
@@ -1979,7 +1981,7 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
                 raise Wrong(f"la rueda y la cremallera no engranan: están a {abs(h):.4g} mm y deberían estar a {wanted:.4g} mm.", "Colócalas con «mesh».")
             _same_level(g_w, g_wheel, g_r, g_rack)
             ratio = (1.0 if h > 0 else -1.0) * radius * across * along_slide * math.pi / 180
-            coupling = CouplingOut(stmt.name, "rack", turn_name, slide_name, ratio)
+            coupling = CouplingOut(stmt.name, "rack", turn_name, slide_name, ratio, pressure=g_wheel.pressure)
     elif kind == "screw":
         pitch_pos = next((i for i, t in enumerate(rest) if isinstance(t, s.Name) and t.id == "pitch"), None)
         if pitch_pos is None or pitch_pos + 1 >= len(rest):
@@ -2051,7 +2053,7 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             if abs(dot) < 1 - 1e-6:
                 raise Wrong("los ejes de una correa tienen que ser paralelos.", "Usa uniones con ejes paralelos.")
             _same_level(_wheel(ja, ga, states, ja_name), ga, _wheel(jb, gb, states, jb_name), gb)
-            coupling = CouplingOut(stmt.name, "belt", ja_name, jb_name, (1.0 if dot > 0 else -1.0) * ga.teeth / gb.teeth)
+            coupling = CouplingOut(stmt.name, "belt", ja_name, jb_name, (1.0 if dot > 0 else -1.0) * ga.teeth / gb.teeth, radius=ga.module * ga.teeth / 2)
     if not math.isfinite(coupling.ratio) or abs(coupling.ratio) < 1e-12:
         raise Wrong("la relación de ese acople es cero.", "Revisa los dientes, el paso o la relación.")
     if kind != "ratio":
@@ -2169,6 +2171,11 @@ def _unmatched_patterns(sources: dict[str, _PieceSource], copies: dict[str, list
     return out
 
 
+def _touching(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bool:
+    """Si, por sus mallas, como mucho se apoyan una en otra."""
+    return travel.only_touching(a, b, *travel.placed_objects([a, b], np.array([ma, mb])))
+
+
 def _apart(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bool:
     """Si es seguro que no se cortan, mirando solo sus mallas: las superficies están más lejos que el error de las dos y ninguna está dentro de la otra."""
     if a.manifold is None or b.manifold is None:
@@ -2197,7 +2204,13 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
         return meshed[key]
 
     notes: list[str] = []
-    boxes, shapes, local = [], {}, {}
+    boxes, shapes, local, sizes = [], {}, {}, {}
+
+    def size_of(i: int) -> float:
+        key = id(pieces[i].body.shape)
+        if key not in sizes:
+            sizes[key] = pieces[i].body.volume
+        return sizes[key]
 
     def world_shape(i: int) -> Any:
         if i not in shapes:
@@ -2207,8 +2220,7 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
     for p in pieces:
         key = id(p.body.shape)
         if key not in local:
-            bb = p.body.shape.bounding_box(optimal=True)
-            local[key] = np.array([(x, y, z) for x in (bb.min.X, bb.max.X) for y in (bb.min.Y, bb.max.Y) for z in (bb.min.Z, bb.max.Z)], float)
+            local[key] = travel.corners_of(p.body.shape)
         corners = local[key]
         spot = corners @ p.matrix[:3, :3].T + p.matrix[:3, 3]
         lo, hi = spot.min(axis=0), spot.max(axis=0)
@@ -2224,7 +2236,10 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
             pair = (id(pieces[i].body.shape), id(pieces[j].body.shape), np.round(np.linalg.inv(pieces[i].matrix) @ pieces[j].matrix, 9).tobytes())
             if FREE.get(pair):
                 continue
-            got = combine("keep", Body(world_shape(i)), Body(world_shape(j)))
+            if _touching(mesh_of(i), mesh_of(j), pieces[i].matrix, pieces[j].matrix) and nothing_shared(world_shape(i), world_shape(j)):
+                FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
+                continue
+            got = combine("keep", Body(world_shape(i)), Body(world_shape(j)), (size_of(i), size_of(j)))
             if got is None:
                 notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
                 continue

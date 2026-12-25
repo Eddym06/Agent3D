@@ -48,6 +48,12 @@ it("lee una simulación e interpola", () => {
   expect(pose.quat![2]).toBeCloseTo(Math.sin(Math.PI / 8));
   expect([...seriesOf(run, "j", "force")!]).toEqual([3, 5]);
   expect(() => decodeRun(buffer.slice(0, 40))).toThrow();
+  // La versión 2 lleva detrás los datos de la resistencia
+  const longer = new ArrayBuffer(buffer.byteLength + 32);
+  new Uint8Array(longer).set(new Uint8Array(buffer));
+  expect(() => decodeRun(longer)).toThrow();
+  new DataView(longer).setUint32(4, 2, true);
+  expect([...seriesOf(decodeRun(longer), "j", "force")!]).toEqual([3, 5]);
 });
 
 it("lee un fotograma de la física en vivo", () => {

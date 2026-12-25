@@ -14,6 +14,7 @@ import shutil
 import tempfile
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,15 +34,16 @@ from ..motion.run import _raw as motion_raw
 from ..motion.shapes import solid
 from ..motion.simulate import decode
 from ..print.check import rotation
+from . import drives as driving
 from . import mesh as msh
 from . import paths as load_paths
 from . import results, solver, tools
 from .run import (
-    KEEP,
     Quality,
     _mesh,
     _sig,
     peak,
+    prune,
     sharp_nodes,
     tensors,
     von_mises,
@@ -127,7 +129,7 @@ def _net_external(loads: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _frame_loads(doc: Document, run: Any, frame: int, info: dict[str, PartInfo], paths: load_paths.Paths,
-                 joint_meta: list[tuple[Any, str | None, str, int]]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, tuple[np.ndarray, np.ndarray]]]:
+                 joint_meta: list[tuple[Any, str | None, str, int]], drives: list[driving.Drive]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, tuple[np.ndarray, np.ndarray]]]:
     run_parts = run.head["parts"]
     poses: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     loads: dict[str, list[dict[str, Any]]] = {pid: [] for pid in run_parts if pid in doc.parts}
@@ -156,10 +158,23 @@ def _frame_loads(doc: Document, run: Any, frame: int, info: dict[str, PartInfo],
             a_com, moment = np.zeros(3), np.zeros(3)
         force = it.mass * (g - a_com)
         loads[pid].append(_load("body", "Peso e inercia", part_com, force, moment, body=True))
+    # Lo que se hacen dientes, correas y roscas, en su sitio; su junta deja de cargar con ello.
+    relief: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for d in drives:
+        turn, move = _since_home(poses, info, d.base) if d.base else (np.eye(3), np.zeros(3))
+        spot, end, force, twist = d.on_first(float(run.efforts[d.id][frame]))
+        axis, centers = turn @ d.axis, [turn @ x + move for x in d.centers]
+        for own, (pid, jid, side, at, sign) in enumerate(zip(d.parts, d.joints, d.signs, (spot, end), (1, -1), strict=True)):
+            at, f, m = turn @ at + move, sign * (turn @ force), sign * (turn @ twist)
+            loads[pid].append(_load("drive", f"{driving.WHAT[d.kind]} de «{d.name}»", at, f, m, drive=d, own=own, axis=axis, centers=centers))
+            was = relief.get(jid, (np.zeros(3), np.zeros(3)))
+            relief[jid] = was[0] - side * f, was[1] - side * (m + np.cross(at, f))
     # Juntas móviles: la simulación guarda la fuerza de la base sobre la pieza hija.
     for j, parent, child, jindex in joint_meta:
         row = run.wrenches[frame, jindex] if run.wrenches is not None else np.zeros(9)
         point, force, torque = np.asarray(row[:3], float), np.asarray(row[3:6], float), np.asarray(row[6:9], float)
+        if j.id in relief:
+            force, torque = force + relief[j.id][0], torque + relief[j.id][1] - np.cross(point, relief[j.id][0])
         if j.id in paths.joints:
             turn_c, turn_p = _since_home(poses, info, child)[0], None if parent is None else _since_home(poses, info, parent)[0]
             for bond, at, f, m in load_paths.split_joint(paths, j.id, turn_c.T @ force, turn_c.T @ torque):
@@ -526,7 +541,18 @@ def _assemble_loads(mesh: msh.TetMesh, info: PartInfo, loads: list[dict[str, Any
         force_l = R.T @ item["force"]
         torque_l = R.T @ item["torque"]  # N*mm respecto al punto
         moment_origin = torque_l + np.cross(point_l, force_l)
-        if item.get("bond") is not None:
+        if kind == "drive":
+            if tree_data is None:
+                tree_data = _contact_tree(mesh)
+            picked, where = driving.pick(item, tree_data[0], tree_data[1], R, pos, item["own"])
+            if not _apply_wrench(faces, mesh, [], force_l, moment_origin, picked):
+                warnings.append(f"No se pudo repartir en «{info.part.name}» lo que recibe por «{item['name']}».")
+                complete = False
+                continue
+            assumptions.append(driving.SAID[item["drive"].kind])
+            owners = sorted({int(x) for x in mesh.tri_face[picked] if x >= 0})
+            used.append({"source": item["name"], "kind": "acople", "faces": [geo.faces[i].id for i in owners][:12], "match": "contact", "detail": where})
+        elif item.get("bond") is not None:
             if tree_data is None:
                 tree_data = _contact_tree(mesh)
             picked = _patch_tris(mesh, info, item, tree_data)
@@ -602,6 +628,17 @@ def _assemble_loads(mesh: msh.TetMesh, info: PartInfo, loads: list[dict[str, Any
     if not complete:
         warnings.append(f"La pieza «{info.part.name}» está incompleta: falta alguna cara donde aplicar una carga.")
     return faces, used, volume, complete
+
+
+def _teeth_size(scenes: list[tuple[dict[str, list[dict[str, Any]]], dict[str, tuple[np.ndarray, np.ndarray]]]], pid: str, size: float) -> list[msh.Refine]:
+    """Malla más fina en los dientes que trabajan: con la de la pieza entera, un diente cabría en un elemento."""
+    out = []
+    for loads, poses in scenes:
+        R, pos = poses[pid]
+        for item in loads[pid]:
+            if item["kind"] == "drive" and _norm(item["force"]) > 1e-9 and (found := driving.refine_at(item)) and found[1] < size:
+                out.append(msh.Refine((found[0] - pos) @ R, found[1], found[2], True))
+    return out
 
 
 def _pick_constraints(mesh: msh.TetMesh, forces: np.ndarray) -> dict[int, np.ndarray]:
@@ -879,9 +916,8 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
     moving = [doc.joints[x] for x in run.joint_ids or [] if x in doc.joints]
     job.progress(0.0, "Buscando por dónde se tocan las piezas")
     paths = load_paths.build(doc, run_parts, run.part_body, info, moving, list((run.head.get("params") or {}).get("anchors") or []))
-    tied = {doc.joints[x].name for c in doc.couplings.values() for x in (c.first, c.second) if x in doc.joints}
-    if tied:
-        global_warnings.append(f"Hay juntas acopladas ({', '.join(sorted(tied)[:6])}): la fuerza que se hacen los dientes, la correa o la rosca se cuenta en su junta, no en el diente.")
+    drives, unplaced = driving.find(doc, run_parts, run.part_body, info, run.efforts)
+    global_warnings += unplaced
     if p.parts is not None:
         requested: list[str] = []
         for pid in p.parts:
@@ -924,7 +960,7 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
     for frame in range(n_frames):
         if frame % 20 == 0:
             job.check()
-        loads, poses = _frame_loads(doc, run, frame, info, paths, joint_meta)
+        loads, poses = _frame_loads(doc, run, frame, info, paths, joint_meta, drives)
         for pid, items in loads.items():
             pos = poses[pid][1]
             total, contact = _load_score(items, pos, info[pid].radius)
@@ -944,7 +980,47 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
     gmsh, ccx = tools.require(ctx.app.home)
     work = Path(tempfile.mkdtemp(prefix="a3d-fea-", dir=ctx.app.home / "cache"))
     entries: list[dict[str, Any]] = []
-    saved_results: list[str] = []
+    batch = new_id("lote")  # las piezas de este cálculo se guardan, se enseñan y se borran juntas
+
+    def prepared(pi: int, pid: str) -> tuple[Any, ...]:
+        """Los instantes de una pieza, sus cargas y su malla. No depende de las demás: se hacen varias a la vez."""
+        geo, pos = info[pid].geo, part_pos[pid]
+        draft_warnings: list[str] = []
+        draft_assumptions: list[str] = []
+        if geo.source == "mesh":
+            draft_warnings.append("La pieza es una malla de triángulos: la forma es aproximada, no viene de superficies exactas. Las tensiones altas "
+                                  "en cantos y uniones de la malla son orientativas y crecen al afinar. Toma el resultado como borrador, no como certificación.")
+            draft_assumptions.append("Geometría de malla triangular: las zonas son aproximadas y el contorno no es exacto como en un STEP.")
+            job.info.draft = True
+            surface = msh.mesh_surface(geo, ctx.geometry.mesh(geo.id, "fine"), job)
+            size, clipped = msh.mesh_element_size(surface, p.quality, None)
+            msh.check_mesh_thin(surface, size, p.quality, job)
+        else:
+            size, clipped = msh.element_size(geo, p.quality, None)
+        # Elegir los instantes de esta pieza por su carga real.
+        candidates, spike = _choose_instants(index_series[:, pos], contact_series[:, pos], run.times, run, p.instants)
+        folder = work / f"parte-{pi}"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        mesh, scenes = None, []
+        if candidates:
+            scenes = [_frame_loads(doc, run, int(x["frame"]), info, paths, joint_meta, drives) for x in candidates]
+            refine = _teeth_size(scenes, pid, size) or None
+            try:
+                mesh = _mesh(gmsh, ctx, geo, p.quality, folder, size, refine, None)
+            except A3DError as exc:
+                if exc.code != "mesh_failed":
+                    raise
+                size *= 0.5  # Una cara diminuta que con elementos grandes se cruza suele salir con otros más finos
+                mesh = _mesh(gmsh, ctx, geo, p.quality, folder, size, refine, None)
+        return size, clipped, candidates, spike, scenes, mesh, draft_warnings, draft_assumptions, folder
+
+    def ready(pid: str) -> bool:
+        m = doc.materials.get(doc.parts[pid].material or "")
+        return pid not in paths.clamped and m is not None and bool(m.young) and m.poisson is not None
+
+    pool = ThreadPoolExecutor(3, thread_name_prefix="mallas")
+    ahead = {pid: pool.submit(prepared, pi, pid) for pi, pid in enumerate(requested) if ready(pid)}
     try:
         total_parts = len(requested)
         for pi, pid in enumerate(requested):
@@ -981,48 +1057,29 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                                          f"A «{material.name}» le falta el módulo de Young o el de Poisson: no se calcula su resistencia."]
                     entries.append(entry)
                     continue
-                is_mesh = geo.source == "mesh"
-                draft_warnings: list[str] = []
-                draft_assumptions: list[str] = []
-                if is_mesh:
-                    draft_warnings.append("La pieza es una malla de triángulos: la forma es aproximada, no viene de superficies exactas. Las tensiones altas "
-                                          "en cantos y uniones de la malla son orientativas y crecen al afinar. Toma el resultado como borrador, no como certificación.")
-                    draft_assumptions.append("Geometría de malla triangular: las zonas son aproximadas y el contorno no es exacto como en un STEP.")
-                    job.info.draft = True
-                    surface = msh.mesh_surface(geo, ctx.geometry.mesh(geo.id, "fine"), job)
-                    size, clipped = msh.mesh_element_size(surface, p.quality, None)
-                    msh.check_mesh_thin(surface, size, p.quality, job)
-                else:
-                    size, clipped = msh.element_size(geo, p.quality, None)
-                # Elegir los instantes de esta pieza por su carga real.
-                idx_p = index_series[:, part_pos[pid]]
-                candidates, detected_peak = _choose_instants(idx_p, contact_series[:, part_pos[pid]], run.times, run, p.instants)
+                job.progress(pi / max(total_parts, 1), f"Mallando «{part.name}»")
+                try:
+                    made = ahead[pid].result()
+                except A3DError as exc:
+                    if exc.code != "out_of_memory":
+                        raise
+                    made = prepared(pi, pid)  # Mallando varias a la vez puede faltar memoria: otra vez, a solas
+                size, clipped, candidates, detected_peak, scenes, mesh, draft_warnings, draft_assumptions, part_work = made
                 if detected_peak:
                     entry["detected_peak"] = detected_peak
-                if not candidates:
+                if mesh is None:
                     entry["warnings"] = [*base_warnings, f"No hay instantes que calcular para «{part.name}»."]
                     entries.append(entry)
                     continue
                 progress_floor = pi / max(total_parts, 1)
                 progress_span = 1.0 / max(total_parts, 1)
-                part_work = work / f"parte-{pi}"
-                part_work.mkdir(parents=True, exist_ok=True)
-                job.progress(progress_floor + 0.03 * progress_span, f"Mallando «{part.name}»")
-                try:
-                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, None, None)
-                except A3DError as exc:
-                    if exc.code != "mesh_failed":
-                        raise
-                    size *= 0.5  # Una cara diminuta que con elementos grandes se cruza suele salir con otros más finos
-                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, None, None)
                 params = run.head.get("params") or {}
                 g = np.asarray(params.get("gravity", GRAVITY), float)
                 # Construir las cargas nodales de cada instante y elegir los puntos de reacción una sola vez.
                 built: list[dict[str, Any]] = []
                 mag_sum = np.zeros((len(mesh.nodes), 3))
-                for cand in candidates:
+                for cand, (loads, poses) in zip(candidates, scenes, strict=True):
                     job.check()
-                    loads, poses = _frame_loads(doc, run, int(cand["frame"]), info, paths, joint_meta)
                     pose = poses[pid]
                     body_idx = int(run.part_body[part_pos[pid]])
                     kin = run.kinematics[int(cand["frame"]), body_idx] if run.kinematics is not None else np.zeros(12)
@@ -1049,7 +1106,6 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                         item["pose"], cand, part_work, job, (frac0, frac1), label, p.quality, clipped,
                         draft_warnings, item["warnings"], item["assumptions"], run,
                         it.mass * float(np.linalg.norm(g)), g, item["volume"])
-                    summary["_candidate"] = cand
                     evaluated.append({"instant": cand, "complete": True, "summary": summary, "warnings": summary["warnings"]})
                 # El peor instante sostenido manda; un pico de un solo paso se informa aparte.
                 sustained = [x for x in evaluated if x["complete"] and x["instant"]["kind"] == "sostenido"]
@@ -1093,18 +1149,15 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                 head = {"id": rid, "title": summary["title"], "created": created, "design": design_tag,
                         "definition": {"origin": "motion", "part": pid, "run": run.head["id"], "time_s": summary["time_s"]},
                         "geometry": geo.id, "summary": summary, "worst": _worst_for(mesh_s, frame, clear),
-                        "motion_run": run.head["id"]}
+                        "motion_run": run.head["id"], "batch": batch}
                 raw_result = results.encode(head, mesh_s.nodes, frame.displacement, fields, mesh_s.tris, mesh_s.tri_face, [f.id for f in geo.faces])
                 with ctx.app.bus.lock:
                     if ctx.app.project is not project:
                         raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", hint="Vuelve a calcular.")
                     project.results[results.PREFIX + rid] = raw_result
-                    old = sorted((h["created"], k) for k, h in _result_heads(ctx.app))
-                    for _, k in old[:-KEEP]:
-                        del project.results[k]
+                    prune(ctx.app)
                     project.touch()
                 ctx.app.publish_project(ctx.actor)
-                saved_results.append(rid)
                 entry = {**entry, **{k: v for k, v in summary.items() if k not in ("_mesh", "_frame", "_vm", "_clear")},
                          "part": pid, "name": part.name, "result": rid, "complete": True}
                 entries.append(entry)
@@ -1116,11 +1169,12 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                                 "max_displacement": None, "time_s": None, "instant": None, "dominant_load": None, "equilibrium_error_percent": None,
                                 "warnings": [f"No se pudo calcular: {exc.message}", *([exc.hint] if exc.hint else [])], "assumptions": []})
     finally:
+        pool.shutdown(wait=True, cancel_futures=True)
         shutil.rmtree(work, ignore_errors=True)
     # Ordenar de peor a mejor: menor factor primero; sin factor o incompletas, al final.
     def order_key(e: dict[str, Any]) -> tuple[int, float]:
         if e.get("complete") and e.get("factor") is not None:
-            return (0, float(e["factor"]))
+            return (0, float(e.get("factor_away") or e["factor"]))  # el pico de un borde depende de la malla: no ordena
         stress = (e.get("max_von_mises") or {}).get("value") if isinstance(e.get("max_von_mises"), dict) else None
         if e.get("complete") and stress is not None:
             return (1, -float(stress))
@@ -1128,7 +1182,15 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
 
     entries.sort(key=order_key)
     solvers = sorted({e.get("solver") for e in entries if e.get("solver")})
-    ctx.emit("fea.finished", {"result": entries[0].get("result") if entries else None})
+    best = entries[0].get("result") if entries else None
+    if best:
+        with ctx.app.bus.lock:
+            session = project.session.model_copy(deep=True)
+            several = sum(1 for e in entries if e.get("result")) > 1
+            session.ext["fea"] = {**session.ext.get("fea", {}), "result": best, "kind": "stress", "all": several, "field": "von_mises", "visible": True}
+            if ctx.app.project is project:
+                ctx.app.set_session(session, ctx.actor)
+    ctx.emit("fea.finished", {"result": best})
     return {
         "run": run.head["id"], "title": run.head.get("title", ""), "quality": p.quality,
         "draft": p.quality == "draft" or any(e.get("draft") for e in entries),
@@ -1144,17 +1206,6 @@ def _worst_for(mesh: msh.TetMesh, frame: solver.Frame, clear: np.ndarray) -> lis
     main = np.linalg.eigvalsh(tensors(stress))[:, 2]
     top = np.argsort(-main)[: max(1, len(main) // 50)]
     return [[float(f"{v:.4g}") for v in row] for row in stress[top[:: max(1, len(top) // 24)]]]
-
-
-def _result_heads(app: Any) -> list[tuple[str, dict[str, Any]]]:
-    out = []
-    for name, raw in app.project.results.items():
-        if name.startswith(results.PREFIX):
-            try:
-                out.append((name, results.header(raw)[0]))
-            except A3DError:
-                continue
-    return out
 
 
 __all__ = ["from_motion"]

@@ -245,6 +245,14 @@ export interface Coupling {
   kind: "gear" | "rack" | "screw" | "belt" | "ratio";
   name: string;
   /**
+   * grados: ángulo de presión de los dientes; null = 20
+   */
+  pressure: number | null;
+  /**
+   * mm: radio primitivo de la polea de `first`, en una correa
+   */
+  radius: number | null;
+  /**
    * Cuánto avanza la segunda por cada grado o mm de la primera; negativo = al revés
    */
   ratio: number;
