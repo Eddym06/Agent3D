@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 import pytest
-from build123d import Box, Pos
+from build123d import Box, Cylinder, Pos
 
 from agent3d.core.geometry import MeshData
 from agent3d.core.models import Face, Part, Pose
@@ -52,7 +52,8 @@ def _close(name: str, got: float, want: float, tol: float = 0.03) -> None:
 
 
 def _face(geo, axis: int, sign: int) -> str:
-    return next(f.id for f in geo.faces if f.kind == "plane" and f.normal and f.normal[axis] * sign > 0.99)
+    """La cara plana más alejada hacia ese lado."""
+    return max((f for f in geo.faces if f.kind == "plane" and f.normal and f.normal[axis] * sign > 0.99), key=lambda f: f.center[axis] * sign).id
 
 
 def _beam(add, length=200.0, width=10.0, height=20.0, *, pid="p_viga", material="steel", pose=None, name="Viga"):
@@ -156,6 +157,38 @@ def test_square_column_equal_pairs_and_short_thick_material(rt, run, add):
     assert thick["load_factor"] > 10.0 * thick["material_factor"]
     assert any("teórico" in w and "material" in w for w in thick["warnings"])
     assert not any("están cerca" in w for w in thick["warnings"])
+
+
+def test_other_supports_hollow_tube_and_a_weak_strut_among_pulled_ones(rt, run, add):
+    """Los dos extremos sin girar (cuatro veces más carga), un tubo, y un puntal flojo que las formas negativas no deben esconder."""
+    length, b, h = 300.0, 10.0, 20.0
+    euler = math.pi**2 * 210_000.0 * (h * b**3 / 12) / length**2
+    geo = add(Pos(length / 2, 0, 0) * Box(length, b, h) + Pos(length + 20, 0, 0) * Box(40, 40, h), pid="p_guiada", material="steel", name="Guiada")
+    sid = _study(run, geo, "p_guiada")
+    head = [f.id for f in geo.faces if f.kind == "plane" and f.normal and abs(f.normal[1]) > 0.99 and f.center[0] > length]
+    run("fea.set_fixture", study=sid, faces=head, kind="slide")
+    got = _buckling(rt, study=sid, modes=2)
+    sideways = next(m for m in got["modes"] if abs(m["direction"][1]) > 0.9)
+    _close("K = 0,5", sideways["factor"] * 1000.0, 4 * euler, 0.04)  # la cabeza no es infinitamente rígida
+    limit = rt.project.document.materials["steel"].yield_strength
+    _close("Material lejos de la sujeción", got["material_factor"], limit * b * h / 1000.0, 0.12)
+
+    tube = add(Pos(0, 0, 200) * (Cylinder(10, 400) - Cylinder(8, 400)), pid="p_tubo", material="steel", name="Tubo")
+    run("fea.create_study", part="p_tubo")
+    run("fea.set_fixture", faces=[_face(tube, 2, -1)])
+    run("fea.set_load", faces=[_face(tube, 2, 1)], kind="force", value=1000, direction="-z")
+    _close("Tubo", _buckling(rt, quality="draft", modes=1)["load_n"], math.pi**2 * 210_000.0 * math.pi * (10**4 - 8**4) / 4 / (4 * 400.0**2))
+
+    frame = Pos(0, 0, -10) * Box(140, 60, 20) + Pos(-40, 0, 75) * Box(6, 8, 150)
+    for x in (0, 30, 60):
+        frame += Pos(x, 0, 75) * Box(4, 5, 150)
+    posts = add(frame, pid="p_postes", material="steel", name="Postes")
+    tops = [f for f in posts.faces if f.kind == "plane" and f.normal and f.normal[2] > 0.99 and f.center[2] > 149]
+    run("fea.create_study", part="p_postes")
+    run("fea.set_fixture", faces=[_face(posts, 2, -1)])
+    run("fea.set_load", faces=[f.id for f in tops if f.center[0] < -30], kind="force", value=100, direction="-z")
+    run("fea.set_load", faces=[f.id for f in tops if f.center[0] > -30], kind="force", value=30_000, direction="z")
+    _close("Puntal flojo", _buckling(rt, quality="draft", modes=1)["load_factor"], math.pi**2 * 210_000.0 * (8 * 6**3 / 12) / (4 * 150.0**2) / 100.0)
 
 
 def test_tension_has_no_positive_and_gravity_is_announced(rt, run, add):

@@ -22,7 +22,7 @@ from ...core.materials import ELASTOMERS, PRINTED, family
 from ...core.models import Geometry, Material
 from . import mesh as msh
 from . import modal, solver, tools
-from .run import Quality, _mesh, _sig, check_held, design_key, prepare, tensors, von_mises
+from .run import Quality, _mesh, _sig, analyse, check_held, design_key, prepare, tensors, von_mises
 from .study import get_study, layer_normal, material_of, usable
 
 BOUNCE = 12  # valores extra que se piden a CalculiX para que los negativos no escondan el primero positivo
@@ -137,22 +137,21 @@ def _rows(part: Any, mesh: msh.TetMesh, surface: np.ndarray, pairs: list[tuple[f
     return rows, shape_rows
 
 
-def _material_factor(material: Material, stress: np.ndarray) -> tuple[float | None, str | None, list[str], list[str]]:
+def _material_factor(material: Material, stress: np.ndarray) -> tuple[float | None, str | None, list[str]]:
     """Factor del material del mismo caso elástico; None si no tiene límite con el que comparar."""
     warnings: list[str] = []
-    assumptions: list[str] = []
     vm = von_mises(stress)
     top = float(vm.max(initial=0.0))
     if family(material.id) in ELASTOMERS:
-        return None, None, warnings, assumptions
+        return None, None, warnings
     if material.yield_strength:
-        return (material.yield_strength / top if top > 0 else None), "yield", warnings, assumptions
+        return (material.yield_strength / top if top > 0 else None), "yield", warnings
     if material.ultimate_strength:
         tension = float(np.linalg.eigvalsh(tensors(stress))[:, 2].max(initial=0.0))
         warnings.append(f"«{material.name}» se rompe sin avisar: no tiene límite elástico, así que se compara la mayor tracción con la rotura.")
-        return (material.ultimate_strength / tension if tension > 0 else None), "ultimate", warnings, assumptions
+        return (material.ultimate_strength / tension if tension > 0 else None), "ultimate", warnings
     warnings.append(f"«{material.name}» no tiene límite elástico ni resistencia: no se puede comparar con el material.")
-    return None, None, warnings, assumptions
+    return None, None, warnings
 
 
 def _thickness_mm(geo: Geometry, surface: Any, job: Any) -> float | None:
@@ -230,7 +229,10 @@ def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
         job.check()
         if found.frames[-1].stress is None:
             raise A3DError("solver_failed", "No se pudo calcular la tensión elástica para comparar con el material.")
-        material_factor, material_basis, material_warnings, material_notes = _material_factor(material, found.frames[-1].stress)
+        # Junto a una sujeción rígida o una esquina viva la tensión sube sin fin al afinar: no sirve para decidir qué manda.
+        clear = analyse(case, mesh, setup, found).clear
+        stress = found.frames[-1].stress
+        material_factor, material_basis, material_warnings = _material_factor(material, stress[clear] if clear.any() else stress)
         # Pandeo: se piden formas de más para que los factores negativos no escondan el primero positivo.
         asked = p.modes + BOUNCE
         factors, shapes = _run(ccx.path, mesh, setup.constraints, material.young, material.poisson, setup.forces,
@@ -321,7 +323,7 @@ def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
             "Pandeo lineal elástico: la pieza es perfecta y la carga está bien centrada.",
             "La forma de pandeo no tiene tamaño: se guarda normalizada con máximo 1 en la superficie y no da mm ni tensiones.",
             "Las fijaciones se suponen perfectamente rígidas; las reales ceden y el factor real suele salir más bajo.",
-            "El factor del material compara la tensión elástica máxima con el límite elástico o la rotura.",
+            "El factor del material usa la tensión elástica máxima lejos de sujeciones y esquinas vivas; fea.solve la da entera.",
             f"Unidades mm, N, MPa; {len(mesh.tets)} elementos y {len(mesh.nodes)} nodos.",
         ]
         summary: dict[str, Any] = {
