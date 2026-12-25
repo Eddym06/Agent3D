@@ -156,7 +156,7 @@ def check_held(mesh: msh.TetMesh, constraints: dict[int, np.ndarray], doc: Docum
     if stoppers:
         hint += f" Caras planas que frenarían el avance, si de verdad apoyan en algo: {', '.join(stoppers)}."
     raise A3DError("not_held", f"La pieza no está bien sujeta: todavía puede {', '.join(sorted(ways))}.",
-                   hint=hint, details={"free_motions": len(free), "faces_that_would_hold": stoppers})
+                   status=422, hint=hint, details={"free_motions": len(free), "faces_that_would_hold": stoppers})
 
 
 def _stoppers(doc: Document, study: Study, ways: list[np.ndarray]) -> list[str]:
@@ -714,6 +714,9 @@ def listing(app: Any) -> list[dict[str, Any]]:
                "factor": s.get("factor"), "stale": stale is not None, "stale_reason": stale}
         if kind == "modes":
             row.update({"first_mode_hz": s.get("first_mode_hz"), "mode_count": len(s.get("modes") or [])})
+        elif kind == "buckling":
+            row.update({"load_factor": s.get("load_factor"), "material_factor": s.get("material_factor"),
+                        "governs": s.get("governs"), "mode_count": len(s.get("modes") or [])})
         out.append(row)
     return sorted(out, key=lambda r: -r["created"])
 
@@ -727,7 +730,7 @@ def list_studies(ctx: Context) -> dict[str, Any]:
 
 @command("fea.list_results", "Listar resultados de resistencia")
 def list_results(ctx: Context) -> list[dict[str, Any]]:
-    """Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia y de frecuencias (`kind`).
+    """Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias y de pandeo (`kind`).
     `stale` indica que el diseño cambió después de calcular, y por qué."""
     return listing(ctx.app)
 
@@ -738,7 +741,7 @@ def _raw(app: Any, rid: str | None) -> bytes:
         rid = max(known, key=lambda k: known[k]["created"])
     if rid is None or rid not in known:
         raise A3DError("result_not_found", "Ese resultado no existe." if rid else "Todavía no hay resultados de resistencia.", status=404,
-                       hint="Calcula con fea.solve o fea.modes, o mira fea.list_results.", details={"known": list(known)})
+                       hint="Calcula con fea.solve, fea.modes o fea.buckling, o mira fea.list_results.", details={"known": list(known)})
     return app.project.results[results.PREFIX + rid]
 
 
@@ -787,7 +790,7 @@ class ShowParams(ResultParams):
     result: str | None = Field(None, description="Id del resultado; vacío = el que se está viendo o el último")
     study: str | None = Field(None, description="Cambiar de estudio; enseña su último resultado si lo tiene")
     field: Literal["von_mises", "displacement", "plastic", "layers"] | None = Field(None, description="Qué se pinta. plastic y layers solo si el resultado los tiene")
-    shape: int | None = Field(None, ge=1, description="Qué forma, desde 1, en un resultado con varias (vibraciones)")
+    shape: int | None = Field(None, ge=1, description="Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)")
     deform: float | None = Field(None, ge=0, le=1e6, description="Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar")
     animate: bool | None = Field(None, description="Balancear entre sin carga y con carga")
     visible: bool | None = Field(None, description="false vuelve a enseñar la pieza normal, para elegir caras")
@@ -796,7 +799,7 @@ class ShowParams(ResultParams):
 @command("fea.show", "Enseñar resultado de resistencia", kind="session", examples=[{"field": "von_mises"}, {"field": "displacement", "animate": True}, {"visible": False}, {"shape": 2}])
 def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
     """Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia.
-    La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración, `shape` elige el modo."""
+    La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración o pandeo, `shape` elige la forma."""
     now = dict(ctx.session.ext.get("fea", {}))
     done = listing(ctx.app)
     if p.study:
@@ -817,12 +820,14 @@ def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
     shapes = len((head or {}).get("shapes") or [])
     if p.shape is not None:
         if head is None:
-            raise A3DError("result_not_found", "Todavía no hay resultados de resistencia.", status=404, hint="Calcula con fea.modes.")
+            raise A3DError("result_not_found", "Todavía no hay resultados de resistencia.", status=404,
+                           hint="Calcula con fea.modes o fea.buckling.")
         if not shapes:
-            raise A3DError("shape_not_found", "Ese resultado no tiene formas de vibración.", status=404,
-                           hint="Calcula frecuencias con fea.modes para poder enseñar un modo.", details={"available": 0})
+            raise A3DError("shape_not_found", "Ese resultado no tiene formas (vibración o pandeo).", status=404,
+                           hint="Calcula frecuencias con fea.modes o pandeo con fea.buckling para poder enseñar una forma.",
+                           details={"available": 0})
         if p.shape > shapes:
-            raise A3DError("shape_not_found", f"No existe el modo {p.shape}: el resultado tiene {shapes}.", status=404,
+            raise A3DError("shape_not_found", f"No existe la forma {p.shape}: el resultado tiene {shapes}.", status=404,
                            hint=f"Usa `shape` entre 1 y {shapes}.", details={"available": shapes})
         now["shape"] = p.shape
     elif shapes and (not isinstance(now.get("shape"), int) or not 1 <= now["shape"] <= shapes):

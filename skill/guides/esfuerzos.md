@@ -36,6 +36,17 @@ Ejemplo: un soporte de motor de 1,5 kg a 2400 rpm con dos armónicos y el motor 
 
 Leer: `warnings` arriba trae primero los cruces de arranque y las cercanías, con la distancia en % y qué hacer (más rigidez o menos masa suben el modo; menos rigidez o más masa lo bajan; u otra velocidad). Dos modos con la misma frecuencia (viga cuadrada, placa redonda) son dos y su dirección es arbitraria dentro del par. Los modos de 0 Hz de una pieza suelta o a medio sujetar no son vibración. No se conoce el amortiguamiento: se avisa de la resonancia, no de cuánto se moverá. Un plástico impreso tiene otra rigidez según la dirección y la sujeción real cede: la frecuencia real suele salir más baja.
 
+## Pandeo
+`fea_results(do="buckling", study="st_…", modes=3, quality="normal")` calcula con cuánta carga la pieza se aparta de lado (`*BUCKLE` de CalculiX, las mismas cargas y sujeciones que `fea_solve`; el peso propio, si está activado, también se multiplica).
+- Devuelve `load_factor` (multiplica todas las cargas) y `load_n` (carga total en N), `material_factor` (límite elástico o rotura del mismo caso elástico) y `governs` (`buckling` o `material`, el que se alcanza antes).
+- `modes` trae cada forma con su `factor`, `direction_text` y `world_point`. La forma se guarda normalizada a 1: no tiene mm ni tensiones. `fea_results(do="show", shape=2)` la enseña.
+- Factores negativos van aparte en `reverse`: pandean con la carga al revés y no son peligro para la carga actual. A tracción no hay positivo: es una respuesta correcta (`load_factor: null`).
+- `warnings` dice si el factor es menor que 3, si pandeo y material están cerca (se suman y falla antes), si el pandeo es teórico porque antes cede el material, y qué cambiar: más grueso en la dirección en que se dobla, más corto, un apoyo a media altura o un nervio. El pandeo lineal es optimista: una pieza real y una lámina fina curva pandean antes. Un plástico impreso pandea con el tiempo a menos carga.
+- Se niega sin cargas, sin sujeciones, si la pieza puede moverse entera, sin material, con malla abierta o en caucho y TPU. Menos de dos elementos en el grosor de una pared fina sale avisado.
+
+Ejemplo: una pata de 200×20×10 mm de acero, empotrada abajo y cargada a compresión con 1 kN:
+`fea_results(do="buckling", study="st_…", modes=3, quality="draft")`. Compara `load_factor` con `material_factor`, mira la dirección de la primera forma y, si el factor es bajo, engorda la sección en esa dirección.
+
 ## Cómo leerlo
 - `factor` 1 = empieza a deformarse para siempre (o a romper, si `basis` es `ultimate`). Un factor de cientos casi siempre delata una carga o una unidad equivocada.
 - `mesh_dependent: true`: el máximo está en una esquina viva o en el borde de una fijación y crece al afinar. Usa `max_away` y `factor_away`, y dilo.
