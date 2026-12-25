@@ -219,7 +219,8 @@ TEXTURAS (hunden, en la zona): ribs pitch p depth h [dir d] (anillos) · flutes 
 DETALLE: `detail` (solo en el primer blob) es el lado de la celda. Sin él sale del tamaño. Lo más fino que se ve: masas de 2 celdas, texturas con paso de 4.
 LO EXACTO va después de esculpir: add, cut, keep y hole (repeat, spin, mirror de esos pasos). Un hole de 8 mm mide 8 mm (±0,003) y un corte plano es plano. Se colocan con at y dir, o con on sobre la cara plana que dejó un corte: hole 8 mm on base.end.
 CARAS: cada masa da paso.skin (la piel que le toca); un corte exacto da sus caras de siempre (base.end, agujero.side).
-NO SE PUEDE: round, chamfer, hollow, push, sheet, assembly ni STEP: es una malla. La resistencia sí se calcula (`fea`), como borrador. Redondea con soft o con smooth. Para vaciar, carve.
+EN UN ASSEMBLY va como cualquier pieza, por sus caras exactas: corte plano donde apoya, taladro donde gira (place, joint, fit). La piel no sirve de referencia.
+NO SE PUEDE: round, chamfer, hollow, push, sheet, alojarla con pocket ni STEP: es una malla. La resistencia sí se calcula (`fea`), como borrador. Redondea con soft o con smooth. Para vaciar, carve.
 PARA ACERTAR: construye de grande a pequeño; que cada masa se meta bien en la anterior; soft menor que la masa; mira la imagen desde varios ángulos y corrige."""
 
 

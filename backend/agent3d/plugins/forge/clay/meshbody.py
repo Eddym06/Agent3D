@@ -13,8 +13,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+from build123d import Shape
 from manifold3d import Manifold, Mesh64
 from nanocct.BRep import BRep_Tool
+from nanocct.BRepBuilderAPI import BRepBuilderAPI_Copy
 from nanocct.BRepMesh import BRepMesh_IncrementalMesh
 from nanocct.BRepTools import BRepTools
 from nanocct.TopAbs import TopAbs_Orientation
@@ -27,6 +29,17 @@ from ..evaluate import Wrong
 
 # Las formas exactas se apartan de su superficie, como mucho, esto (mm) y esto (radianes entre dos facetas).
 CHORD, ANGLE = 0.002, 0.05
+# Dos superficies que se tocan, trianguladas por separado, se cruzan en una lámina así de fina: es contacto, no un choque.
+TOUCH = 3 * CHORD
+
+
+class Corner(np.ndarray):
+    """Una esquina de una caja: se usa como lista de números o con X, Y y Z, como en las formas exactas."""
+
+    def __new__(cls, spot: Any) -> Corner:
+        return np.asarray(spot, float).view(cls)
+
+    X, Y, Z = (property(lambda self, i=i: float(self[i])) for i in range(3))
 
 
 @dataclass(frozen=True, eq=False)
@@ -40,6 +53,17 @@ class Patch:
     axis: tuple[float, ...] | None = None
     axis_origin: tuple[float, ...] | None = None
     radius: float | None = None
+    low: tuple[float, ...] = (0, 0, 0)
+    high: tuple[float, ...] = (0, 0, 0)
+
+    def bounding_box(self, **_: Any) -> Any:
+        return SimpleNamespace(min=Corner(self.low), max=Corner(self.high))
+
+    @property
+    def axis_of_rotation(self) -> Any:
+        if self.axis is None or self.axis_origin is None:
+            raise Wrong("esa cara no tiene eje.", "Usa una cara plana o la pared de un cilindro.")
+        return SimpleNamespace(position=self.axis_origin, direction=self.axis)
 
     @property
     def geom_type(self) -> Any:
@@ -84,7 +108,29 @@ class MeshShape:
 
     def bounding_box(self, **_: Any) -> Any:
         v, _t = self.arrays
-        return SimpleNamespace(min=v.min(axis=0), max=v.max(axis=0))
+        return SimpleNamespace(min=Corner(v.min(axis=0)), max=Corner(v.max(axis=0)))
+
+    def zone(self, face: Patch) -> tuple[np.ndarray, np.ndarray]:
+        """Los vértices y los triángulos de una cara."""
+        v, t = self.arrays
+        mine = t[self.tags == next(i for i, p in enumerate(self.patches) if p is face)]
+        used, index = np.unique(mine, return_inverse=True)
+        return v[used], index.reshape(-1, 3)
+
+    def moved(self, place: Any) -> MeshShape:
+        """La misma pieza en otro sitio, como `Shape.moved`. Las caras salen en el mismo orden."""
+        t = place.wrapped.Transformation()
+        m = np.array([[t.Value(i, j) for j in range(1, 5)] for i in range(1, 4)])
+        r, spot = m[:, :3], m[:, 3]
+        v, tri = self.arrays
+        out = Manifold(Mesh64(vert_properties=np.ascontiguousarray(v @ r.T + spot), tri_verts=np.ascontiguousarray(tri, np.uint64), face_id=self.tags.astype(np.uint64)))
+        turn, put = lambda q: tuple(float(x) for x in r @ q), lambda q: tuple(float(x) for x in r @ q + spot)
+        patches = []
+        for p in self.patches:
+            corners = np.array([(x, y, z) for x in (p.low[0], p.high[0]) for y in (p.low[1], p.high[1]) for z in (p.low[2], p.high[2])]) @ r.T + spot
+            patches.append(replace(p, middle=put(p.middle), normal=turn(p.normal), axis=turn(p.axis) if p.axis else None, axis_origin=put(p.axis_origin) if p.axis_origin else None,
+                                   low=tuple(corners.min(axis=0)), high=tuple(corners.max(axis=0))))
+        return MeshShape(out, np.asarray(out.to_mesh64().face_id, np.int64), patches, self.info)
 
     def crossings(self, p: np.ndarray, d: np.ndarray) -> list[float]:
         from ...retouch import build as old
@@ -119,7 +165,8 @@ def _measure(shape_v: np.ndarray, tri: np.ndarray, tags: np.ndarray, patches: li
             j = mine[int(np.linalg.norm(middles[mine] - mean, axis=1).argmin())]
             mean, n = middles[j], cross[j]
         n = n / max(float(np.linalg.norm(n)), 1e-300)
-        out.append(replace(p, area=total, middle=tuple(float(x) for x in mean), normal=tuple(float(x) for x in n)))
+        ends = v[mine].reshape(-1, 3)
+        out.append(replace(p, area=total, low=tuple(float(x) for x in ends.min(axis=0)), high=tuple(float(x) for x in ends.max(axis=0)), middle=tuple(float(x) for x in mean), normal=tuple(float(x) for x in n)))
     return out
 
 
@@ -138,11 +185,13 @@ def build(solid: Manifold, tags: np.ndarray, patches: list[Patch], roots: list[t
 
 def _exact(body: Body) -> tuple[Manifold, list[Patch], list[tuple[frozenset[str], tuple[int, ...], tuple[float, ...] | None]], np.ndarray]:
     """Una forma exacta, triangulada fino y con cada cara marcada."""
-    BRepTools.Clean_s(body.shape.wrapped)
-    BRepMesh_IncrementalMesh(body.shape.wrapped, CHORD, False, ANGLE, True)
+    # Sobre una copia: la pieza puede ser de otro (una comprada, la de al lado en un conjunto) y no se le toca su malla.
+    copy = Shape.cast(BRepBuilderAPI_Copy(body.shape.wrapped, False, False).Shape())
+    BRepTools.Clean_s(copy.wrapped)
+    BRepMesh_IncrementalMesh(copy.wrapped, CHORD, False, ANGLE, True)
     points, triangles, tags, patches, faces = [], [], [], [], body.shape.faces()
     offset = 0
-    for i, face in enumerate(faces):
+    for i, face in enumerate(copy.faces()):
         loc = TopLoc_Location()
         poly = BRep_Tool.Triangulation_s(face.wrapped, loc)
         if poly is None:
@@ -194,6 +243,38 @@ def combine(op: str, a: Body, b: Body) -> Body | None:
     tags = np.asarray(out.to_mesh64().face_id, np.int64)
     roots = [*ra, *((names, tuple(i + len(pa) for i in mine), center) for names, mine, center in rb)]
     return build(out, tags, pa + pb, roots, info)
+
+
+def shared(body: Body) -> list[Manifold]:
+    """Los trozos que de verdad comparten dos piezas cuando alguna es de malla, sin las láminas de dos caras que solo se tocan."""
+    return [x for x in body.shape.manifold.decompose() if x.volume() > 1e-4 and 2 * x.volume() / max(x.surface_area(), 1e-12) > TOUCH]
+
+
+class Gathered:
+    """Varias piezas puestas juntas cuando alguna es de malla: lo que se pregunta a un conjunto entero."""
+
+    manifold = None  # No hay un sólido único
+
+    def __init__(self, shapes: list[Any]) -> None:
+        self.shapes = shapes
+
+    def faces(self) -> list[Any]:
+        return [f for x in self.shapes for f in x.faces()]
+
+    def solids(self) -> list[Any]:
+        return [y for x in self.shapes for y in x.solids()]
+
+    @property
+    def volume(self) -> float:
+        return float(sum(x.volume for x in self.shapes))
+
+    @property
+    def area(self) -> float:
+        return float(sum(x.area for x in self.shapes))
+
+    def bounding_box(self, *_: Any, **how: Any) -> Any:
+        boxes = [x.bounding_box(**how) for x in self.shapes]
+        return SimpleNamespace(min=Corner(np.min([[*b.min] for b in boxes], axis=0)), max=Corner(np.max([[*b.max] for b in boxes], axis=0)))
 
 
 def _shifted(solid: Manifold, by: int) -> Manifold:

@@ -428,13 +428,6 @@ def test_a_brush_outside_says_where_the_surface_is():
     assert "[20, 0, 20]" in fails(BALL + "b = dent at [50, 0, 20] mm r 5 mm depth 1 mm").hint
 
 
-def test_a_sculpted_piece_cannot_go_in_an_assembly():
-    source = 'forgedown 1\nassembly "x" {\n piece a { c = blob sphere 10 mm }\n piece b { c = add box [5, 5, 5] mm at [0, 0, 0] }\n place a at [0, 0, 0]\n place b at [30, 0, 0]\n}'
-    with pytest.raises(A3DError) as caught:
-        engine.make(source)
-    assert "assembly" in caught.value.message
-
-
 # --- Parámetros, repetición y tiempo ----------------------------------------------------------------
 
 

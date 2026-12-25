@@ -214,6 +214,8 @@ def pocket(e: Engine, step: str, a: Any) -> str:
         raise Wrong(f"no hay ninguna pieza anterior llamada «{a.piece}».", f"Declara y construye antes la pieza que se aloja. Hay: {', '.join(e.known) or 'ninguna'}.")
     if target.body.shape is None:
         raise Wrong(f"la pieza «{a.piece}» no tiene forma que alojar.")
+    if target.body.mesh:
+        raise Wrong(f"«{a.piece}» está esculpida y pocket necesita superficies exactas.", "Haz el hueco con una forma sencilla, como cut box, dejando holgura.")
     shape = target.body.shape
     if a.clearance > 0:
         try:

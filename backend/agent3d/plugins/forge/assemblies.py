@@ -32,7 +32,7 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
     """Lo que se cuenta de un conjunto, con cada pieza por su nombre."""
     pieces = [{"piece": p.name, "name": p.label, **({"part": ids[p.name]} if ids and p.name in ids else {}), "position": [round(float(x), 3) for x in p.matrix[:3, 3]],
                "size": [round(b - a, 3) for a, b in zip(shapes[p.name].bbox_min, shapes[p.name].bbox_max, strict=True)], "volume_mm3": round(p.body.volume, 2), "steps": p.steps,
-               **({"params": p.params} if p.params else {})} for p in r.pieces]
+               **({"mesh": dict(p.body.shape.info)} if p.body.mesh else {}), **({"params": p.params} if p.params else {})} for p in r.pieces]
     box = r.body.shape.bounding_box()
     said = [{k: v for k, v in {"name": j.name, "type": j.type, "parent": j.parent, "child": j.child,
                                 "limits": list(j.limits) if j.limits else None, "limits2": list(j.limits2) if j.limits2 else None,

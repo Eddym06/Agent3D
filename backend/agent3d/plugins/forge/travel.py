@@ -23,6 +23,7 @@ from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
 from nanocct.gp import gp_Pnt, gp_Trsf
 
 from .body import Body, combine
+from .clay import meshbody
 from .evaluate import Wrong
 
 EXACT_VOLUME = 1e-4  # mm³: el mismo tope que el montaje (`_check_overlaps`)
@@ -531,6 +532,9 @@ def _mesh_of(shape: Any) -> Mesh:
     hi = np.array([box.max.X, box.max.Y, box.max.Z], float)
     diagonal = float(np.linalg.norm(hi - lo))
     error = max(0.01, min(0.08, diagonal * 0.0008))
+    if hasattr(shape, "manifold"):  # Una pieza esculpida ya es su malla
+        points, tris = shape.arrays
+        return Mesh(points, tris, _tree(points, tris), shape.manifold, np.array([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])], float), 0.01)
     try:
         fresh = Shape.cast(BRepBuilderAPI_Copy(shape.wrapped).Shape())
         vertices, triangles = fresh.tessellate(error, 0.25)
@@ -614,6 +618,13 @@ def _exact_intersection(shape_a: Any, shape_b: Any) -> tuple[float, float, list[
         return None
     if got.shape is None:
         return 0.0, 0.0, []
+    if got.mesh:
+        bits = meshbody.shared(got)
+        if not bits:
+            return 0.0, 0.0, []
+        deep = max(bits, key=lambda x: x.volume() / x.surface_area())
+        ends = np.array(deep.bounding_box(), float)
+        return sum(x.volume() for x in bits), 2 * deep.volume() / deep.surface_area(), [float(x) for x in (ends[:3] + ends[3:]) / 2]
     volume = float(got.volume)
     if volume <= 1e-9:
         return 0.0, 0.0, []
@@ -1106,7 +1117,9 @@ def clear_run(
 # --- Regla reach ----------------------------------------------------------------------------------
 
 
-def _face_mesh(face: Any) -> tuple[np.ndarray, np.ndarray, float]:
+def _face_mesh(face: Any, shape: Any) -> tuple[np.ndarray, np.ndarray, float]:
+    if hasattr(shape, "manifold"):
+        return (*shape.zone(face), 0.01)
     box = face.bounding_box()
     diagonal = float(np.linalg.norm([box.max.X - box.min.X, box.max.Y - box.min.Y, box.max.Z - box.min.Z]))
     error = max(0.01, min(0.08, diagonal * 0.0008))
@@ -1159,7 +1172,7 @@ def reach_run(
 ) -> ReachOut:
     started = time.monotonic()
     budget = _Budget(time_limit, started)
-    fpoints, ftris, error = _face_mesh(face)
+    fpoints, ftris, error = _face_mesh(face, piece.body.shape)
     notes: list[str] = list(motion.notes)
     configs = motion.base_samples()
     positions: set[tuple[float, ...]] = set()

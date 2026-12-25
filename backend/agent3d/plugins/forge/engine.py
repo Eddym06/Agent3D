@@ -24,6 +24,7 @@ from . import bind as b
 from . import syntax as s
 from . import travel
 from .body import Body, Root, combine, moved, renamed
+from .clay import meshbody
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
 from .registry import ASSEMBLY_OPS, DRAWS, OPS, PLACE, SCULPTS, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
@@ -244,8 +245,15 @@ class AssemblyResult:
         return [{"name": f"{p.name}.{x['name']}", **{k: v for k, v in x.items() if k != "name"}} for p in self.pieces for x in p.steps]
 
 
+def _sculpted_note(body: Body, piece: str = "") -> str:
+    off = f"{max(body.shape.info['deviation_mm'], 0.01):.2f}".replace(".", ",")
+    return f"Pieza esculpida{f' («{piece}»)' if piece else ''}: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos; su resistencia se calcula como borrador."
+
+
 def _shape_key(shape: Any) -> str:
     """Huella estable de una forma comprada, para que un STEP nuevo invalide lo guardado."""
+    if hasattr(shape, "manifold"):
+        return hashlib.sha1(b"".join(x.tobytes() for x in shape.arrays)).hexdigest()
     box = shape.bounding_box(optimal=False)
     # El sitio de cada cara también cuenta: una pieza y su espejo tienen las mismas áreas, el mismo volumen y la misma caja.
     faces = sorted((f.geom_type.name, round(float(f.area), 4), round(float(getattr(f, "radius", 0.0) or 0.0), 6), tuple(round(float(x), 4) for x in f.center())) for f in shape.faces())
@@ -550,9 +558,7 @@ class Engine:
         if (n := len(self.body.shape.solids())) > 1:
             raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if self.body.mesh else "") + " No se ha cambiado nada.")
         if self.body.mesh:
-            said = self.body.shape.info
-            off = f"{max(said['deviation_mm'], 0.01):.2f}".replace(".", ",")
-            self.notes.append(f"Pieza esculpida: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos; su resistencia se calcula como borrador.")
+            self.notes.append(_sculpted_note(self.body))
         self.out.body, self.out.notes = self.body, list(dict.fromkeys(self.notes))
         self.checks(scope)
         return self.out
@@ -2180,7 +2186,7 @@ def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
                 notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
                 continue
             if got.shape is not None:
-                shared = got.volume
+                shared = sum(x.volume() for x in meshbody.shared(got)) if got.mesh else got.volume
                 if shared > 1e-4:
                     raise Wrong(f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³.", "Muévelas con place o deja una holgura entre ellas.")
     return notes
@@ -2235,7 +2241,7 @@ class _LazyRoots(tuple):
 
 def _combined_body(pieces: list[PieceOut]) -> Body:
     world = [_placed_shape(p.body, p.matrix) for p in pieces]
-    shape = world[0] if len(world) == 1 else Compound(children=world)
+    shape = world[0] if len(world) == 1 else meshbody.Gathered(world) if any(p.body.mesh for p in pieces) else Compound(children=world)
 
     def build() -> list[Root]:
         roots, index = [], {}
@@ -2267,14 +2273,19 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
     scope = Scope(values=dict(common.values))
     sub.block(block, scope, "", {}, 0)
-    if sub.body.clay is not None or sub.body.mesh:
-        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» está esculpida y una pieza de malla aún no va en un assembly.", "Créala aparte con su `part` y móntala con las juntas del proyecto.")], "forge_failed")
     if sub.problems:
         raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
+    if sub.body.clay is not None:
+        try:
+            sub._solidify()
+        except Wrong as w:
+            raise s.fail([s.Problem(block.line, f"En «{block.label or block.name}»: {w.message}", w.hint)], "forge_failed") from None
+    if sub.body.mesh:
+        sub.notes.append(_sculpted_note(sub.body, block.label or block.name))
     if sub.body.shape is None:
         raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» no crea ninguna pieza.", "Añade al menos un paso «cuerpo = add …».")], "forge_failed")
     if (n := len(sub.body.shape.solids())) > 1:
-        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza.")], "forge_failed")
+        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if sub.body.mesh else ""))], "forge_failed")
     if sub.out.bought is not None and not any(x.kind == "set" and x.word == "supply" for x in block.body):
         sub.out.settings["supply"] = "buy"
     material = sub.out.settings.get("material")
