@@ -1,0 +1,42 @@
+forgedown 1
+// @título: Cierre a presión de una pestaña elástica
+// @imprime: El macho tumbado de lado (sobre su cara -Y o +Y), para que las capas vayan a lo largo de la pestaña. La hembra plana. PETG (no PLA: se rompe).
+// @tornillos: Dos M3 en cada pieza para fijarlas.
+// @montaje: Fija cada mitad en su parte. Acércalas en línea recta: la pestaña cede y el diente salta por encima de la hembra. Para abrir, empuja el diente hacia -X desde arriba.
+// @caras: macho.base.bottom y hembra.marco.top (apoyos), macho.tornillos.side, hembra.tornillos.side.
+// @nota: La deformación al encajar es 1,5 * grueso * diente / largo al cuadrado; la regla la mantiene por debajo del 2 % (PETG). No se ha probado la fuerza de retención ni la fatiga.
+assembly "Cierre a presión" {
+  material petg
+  param largo  = 18 mm in 14..30 "Largo de la pestaña"
+  param grueso = 1.6 mm in 1.2..2.4 "Grosor de la pestaña"
+  param diente = 1.2 mm in 0.8..1.6 "Cuánto sobresale el diente"
+  param ancho  = 10 mm in 6..16 "Ancho de la pestaña"
+
+  let base_t = 5 mm
+  let e_marco = 5 mm
+  let z_d    = base_t + largo
+  let deform = 1.5 * grueso * diente / (largo * largo)
+  let x_min  = -grueso/2 - diente - 0.3 mm
+  let x_max  = grueso/2 + 0.2 mm
+  let y_torn = ancho/2 + 7 mm
+
+  must deform <= 0.02 "que la pestaña no se deforme más del 2 %"
+  must largo > 8 * grueso "que la pestaña sea esbelta"
+
+  piece macho "Pestaña" {
+    base      = add box [16 mm, ancho + 22 mm, base_t] r 4 mm at [0, 0, 0]
+    brazo     = add box [grueso, ancho, largo + 3.6 mm] at [0, 0, base_t]
+    gancho    = add profile [[grueso/2 - 0.1 mm, z_d], [grueso/2 + diente, z_d], [grueso/2 + 0.1 mm, z_d + 3.6 mm], [grueso/2 - 0.1 mm, z_d + 3.6 mm]] h ancho on xz center
+    raiz      = round 0.8 mm edges base.end & brazo.sides
+    tornillos = hole M3 on base.end at [[0, -y_torn], [0, y_torn]] counterbore
+  }
+  piece hembra "Marco" {
+    marco     = add box [16 mm, ancho + 22 mm, e_marco] r 4 mm at [0, 0, 0]
+    ventana   = cut box [x_max - x_min, ancho + 0.6 mm, e_marco + 2 mm] at [(x_min + x_max)/2, 0, -1 mm]
+    entrada   = chamfer 0.6 mm edges marco.bottom & ventana.sides
+    tornillos = hole M3 on marco.end at [[0, -y_torn], [0, y_torn]] counterbore
+  }
+  place macho at [0, 0, 0]
+  place hembra at [0, 0, z_d - e_marco]
+  joint cerrado = fixed macho hembra
+}

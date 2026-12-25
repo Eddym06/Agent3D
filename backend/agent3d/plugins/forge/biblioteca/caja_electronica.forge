@@ -1,0 +1,56 @@
+forgedown 1
+// @título: Caja con tapa y separadores para una placa
+// @imprime: Caja con el fondo abajo y tapa con la cara de fuera abajo, sin soportes. PETG o PLA.
+// @tornillos: Cuatro M3 avellanados autorroscantes de la tapa (piloto 2,5); cuatro M2,5 para la placa (piloto 2,1); dos M4 por las orejas.
+// @montaje: Atornilla la placa a los separadores, saca los cables por la abertura del lado +X y cierra la tapa: su pestaña entra en la caja.
+// @caras: caja.cuerpo.bottom (apoyo), caja.separadores.side (tornillos de la placa), tapa.placa.start (contra la caja).
+// @nota: Las medidas de la placa (largo, ancho y entre taladros) son entradas: mídelas en la tuya. No es estanca.
+assembly "Caja para electrónica" {
+  material petg
+  param placa_x    = 70 mm in 40..120 "Largo de la placa"
+  param placa_y    = 50 mm in 30..90 "Ancho de la placa"
+  param taladros_x = 62 mm in 32..112 "Entre taladros de la placa, a lo largo"
+  param taladros_y = 42 mm in 22..82 "Entre taladros de la placa, a lo ancho"
+  param separador  = 5 mm in 3..10 "Alto de los separadores"
+  param alto       = 24 mm in 16..50 "Alto libre por dentro"
+  param pared      = 2.4 mm in 2..3 "Pared"
+
+  let dentro_x = placa_x + 18 mm
+  let dentro_y = placa_y + 4 mm
+  let fuera_x  = dentro_x + 2*pared
+  let fuera_y  = dentro_y + 2*pared
+  let z_boca   = pared + alto
+  let tx       = dentro_x/2 - 3.6 mm
+  let ty       = dentro_y/2 - 3.6 mm
+
+  must taladros_x <= placa_x - 5 mm "que los taladros caigan dentro de la placa"
+  must taladros_y <= placa_y - 5 mm "que los taladros caigan dentro de la placa"
+  must tx - 4 mm >= placa_x/2 + 1 mm "que las columnas de la tapa no toquen la placa"
+  must alto >= separador + 8 mm "que quede sitio sobre la placa"
+
+  piece caja "Caja" {
+    cuerpo      = add box [fuera_x, fuera_y, z_boca] r 6 mm at [0, 0, 0]
+    interior    = cut box [dentro_x, dentro_y, alto + 1 mm] r 6 mm - pared at [0, 0, pared]
+    columnas    = add cylinder d 8 mm h alto at [[-tx, -ty, pared], [tx, -ty, pared], [-tx, ty, pared], [tx, ty, pared]]
+    pilotos_t   = cut cylinder d 2.5 mm h 12 mm at [[-tx, -ty, z_boca - 11 mm], [tx, -ty, z_boca - 11 mm], [-tx, ty, z_boca - 11 mm], [tx, ty, z_boca - 11 mm]]
+    separadores = add cylinder d 6 mm h separador at [[-taladros_x/2, -taladros_y/2, pared], [taladros_x/2, -taladros_y/2, pared], [-taladros_x/2, taladros_y/2, pared], [taladros_x/2, taladros_y/2, pared]]
+    pilotos_p   = cut cylinder d 2.1 mm h separador + 1 mm at [[-taladros_x/2, -taladros_y/2, pared], [taladros_x/2, -taladros_y/2, pared], [-taladros_x/2, taladros_y/2, pared], [taladros_x/2, taladros_y/2, pared]]
+    cables      = cut box [pared + 2 mm, 12 mm, 7 mm] at [dentro_x/2 + pared/2, 0, pared + separador]
+    oreja_a     = add box [14 mm, 16 mm, 4 mm] r 4 mm at [-fuera_x/2 - 5 mm, 0, 0]
+    oreja_b     = add box [14 mm, 16 mm, 4 mm] r 4 mm at [fuera_x/2 + 5 mm, 0, 0]
+    anclajes    = cut cylinder d 4.5 mm h 6 mm at [[-fuera_x/2 - 7 mm, 0, -1 mm], [fuera_x/2 + 7 mm, 0, -1 mm]]
+    base        = chamfer 0.8 mm edges cuerpo.bottom & cuerpo.sides
+  }
+  piece tapa "Tapa" {
+    placa     = add box [fuera_x, fuera_y, 3 mm] r 6 mm at [0, 0, 0]
+    canto     = chamfer 1 mm edges placa.end & placa.sides
+    labio     = add box [dentro_x - 0.4 mm, dentro_y - 0.4 mm, 2 mm] r 6 mm - pared at [0, 0, -2 mm]
+    centro    = cut box [dentro_x - 4 mm, dentro_y - 4 mm, 2 mm] r 3 mm at [0, 0, -2 mm]
+    esquinas  = cut cylinder d 9 mm h 2 mm at [[-tx, -ty, -2 mm], [tx, -ty, -2 mm], [-tx, ty, -2 mm], [tx, ty, -2 mm]]
+    rejilla   = cut slot length dentro_y/2 width 2.4 mm h 8 mm at row([-12 mm, 0, -3 mm], [12 mm, 0, -3 mm], 5) turn 90 deg
+    tornillos = hole M3 on placa.end at [[-tx, -ty], [tx, -ty], [-tx, ty], [tx, ty]] countersink
+  }
+  place caja at [0, 0, 0]
+  place tapa at [0, 0, z_boca]
+  joint cierre = fixed caja tapa
+}

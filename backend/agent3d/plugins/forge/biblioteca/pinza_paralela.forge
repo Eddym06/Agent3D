@@ -60,7 +60,7 @@ assembly "Pinza paralela" {
     ranura_a = cut slot length 2*carrera + 10.6 mm width 6.4 mm h 6 mm at [xj, -ysr, -1 mm]
     ranura_b = cut slot length 2*carrera + 10.6 mm width 6.4 mm h 6 mm at [-xj, ysr, -1 mm]
     munon    = cut cylinder d 5.4 mm h 6 mm at [0, 0, -1 mm]
-    tornillos = hole M3 on placa.end at [[-x_torn, -y_torn], [x_torn, -y_torn], [-x_torn, y_torn], [x_torn, y_torn]] counterbore
+    tornillos = hole M3 on placa.end at [[-x_torn, -y_torn], [x_torn, -y_torn], [-x_torn, y_torn], [x_torn, y_torn]] countersink
   }
   piece pinon "Piñón" {
     rueda    = add gear module modulo teeth dientes h 8 mm gap 0.15 mm at [0, 0, 0]
