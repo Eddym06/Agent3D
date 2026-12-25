@@ -1,0 +1,45 @@
+{
+  "componente": "nevera combi de dos puertas, congelador abajo",
+  "unidades": "mm",
+  "origen": "centro de la huella, en el suelo (z=0). Z arriba. Las puertas miran a -Y",
+  "medidas": {
+    "cuerpo": [
+      600,
+      650,
+      1850
+    ],
+    "puerta_grosor": 55,
+    "congelador_alto": 620
+  },
+  "limites": [
+    [
+      "x",
+      -302,
+      302
+    ],
+    [
+      "y",
+      -375,
+      330
+    ],
+    [
+      "z",
+      0,
+      1852
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 20000,
+    "mallas": 10,
+    "kB": 1500
+  }
+}

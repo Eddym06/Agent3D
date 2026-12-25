@@ -1,0 +1,17 @@
+{
+  "side": 512,
+  "faces": 8000,
+  "hulls": 4,
+  "card": {
+    "name": {
+      "es": "Grifo",
+      "en": "Faucet"
+    },
+    "category": "kitchen",
+    "mass": 1.6,
+    "stands": "clamp",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/faucet"
+  }
+}

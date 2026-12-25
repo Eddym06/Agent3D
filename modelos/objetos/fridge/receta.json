@@ -1,0 +1,17 @@
+{
+  "side": 1024,
+  "faces": 8000,
+  "hulls": 1,
+  "card": {
+    "name": {
+      "es": "Nevera",
+      "en": "Fridge"
+    },
+    "category": "kitchen",
+    "mass": 70,
+    "stands": "floor",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/fridge"
+  }
+}

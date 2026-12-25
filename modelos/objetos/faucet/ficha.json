@@ -1,0 +1,42 @@
+{
+  "componente": "grifo monomando de cocina, de caño alto y curvo",
+  "unidades": "mm",
+  "origen": "eje de la base, en la encimera (z=0). Z arriba. El caño sale hacia -Y; la palanca, a la derecha (+X)",
+  "medidas": {
+    "base_diametro": 52,
+    "alto": 350,
+    "alcance_del_cano": 210,
+    "cano_diametro": 26
+  },
+  "limites": [
+    [
+      "x",
+      -35,
+      95
+    ],
+    [
+      "y",
+      -230,
+      35
+    ],
+    [
+      "z",
+      0,
+      355
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 16000,
+    "mallas": 10,
+    "kB": 1200
+  }
+}

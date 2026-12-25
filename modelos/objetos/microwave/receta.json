@@ -1,0 +1,18 @@
+{
+  "side": 1024,
+  "faces": 10000,
+  "hulls": 1,
+  "card": {
+    "name": {
+      "es": "Microondas",
+      "en": "Microwave"
+    },
+    "category": "kitchen",
+    "mass": 12,
+    "stands": "table",
+    "friction": 0.5,
+    "top": 288,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/microwave"
+  }
+}

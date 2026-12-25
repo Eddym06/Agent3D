@@ -1,0 +1,45 @@
+{
+  "componente": "armario alto de cocina de dos puertas",
+  "unidades": "mm",
+  "origen": "centro de la cara trasera, que toca la pared (y=0). Z arriba, z=0 a media altura. Las puertas miran a -Y",
+  "medidas": {
+    "cuerpo": [
+      800,
+      340,
+      700
+    ],
+    "puerta_grosor": 20,
+    "rendija_entre_puertas": 3
+  },
+  "limites": [
+    [
+      "x",
+      -401,
+      401
+    ],
+    [
+      "y",
+      -375,
+      1
+    ],
+    [
+      "z",
+      -351,
+      351
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 16000,
+    "mallas": 10,
+    "kB": 1200
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "componente": "fregadero de acero de un seno, encajado en la encimera",
+  "unidades": "mm",
+  "origen": "centro del borde, a la altura de la encimera (z=0). El seno baja hacia -Z. Quien lo usa está en -Y",
+  "medidas": {
+    "borde": [
+      560,
+      440
+    ],
+    "grosor_borde": 2,
+    "seno": [
+      500,
+      380,
+      180
+    ],
+    "radio_esquinas": 35,
+    "desague_diametro": 90
+  },
+  "limites": [
+    [
+      "x",
+      -281,
+      281
+    ],
+    [
+      "y",
+      -221,
+      221
+    ],
+    [
+      "z",
+      -205,
+      4
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 20000,
+    "mallas": 10,
+    "kB": 1200
+  }
+}

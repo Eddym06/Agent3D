@@ -1,0 +1,51 @@
+{
+  "componente": "microondas moderno de sobremesa, apagado, con la hora encendida",
+  "unidades": "mm",
+  "origen": "centro de la huella, en la encimera (z=0). Z arriba. Quien lo usa está en -Y",
+  "medidas": {
+    "cuerpo": [
+      480,
+      350,
+      280
+    ],
+    "patas": 8,
+    "ventana": [
+      300,
+      170
+    ]
+  },
+  "limites": [
+    [
+      "x",
+      -242,
+      242
+    ],
+    [
+      "y",
+      -215,
+      180
+    ],
+    [
+      "z",
+      0,
+      290
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "luces": [
+    "hora"
+  ],
+  "maximos": {
+    "triangulos": 24000,
+    "mallas": 10,
+    "kB": 1500
+  }
+}
