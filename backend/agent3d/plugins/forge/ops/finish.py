@@ -44,6 +44,16 @@ def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
     return f"{'Chaflán' if word == 'chamfer' else 'Redondeo'} de {a.size:g} mm en {len(edges)} {'arista' if len(edges) == 1 else 'aristas'}".replace(".", ",")
 
 
+def _unfolded(shape: Any, hint: str) -> None:
+    """El núcleo da por válida una pieza cuyas paredes se cruzan entre sí (un cono que pasa de su punta): se mira en su malla."""
+    from ...importer.mesh_check import crossings
+    from ..travel import mesh_of
+
+    mesh = mesh_of(shape)
+    if crossings(mesh.vertices, mesh.triangles)[0]:
+        raise Wrong("las paredes se cruzarían entre sí.", hint)
+
+
 @op("round", "Redondea aristas. Hazlo al final: no se puede copiar", EDGES, BLOCK + "suave = round 2 mm edges pie.top", {"new": "las caras redondeadas"})
 def round_(e: Engine, step: str, a: Any) -> str:
     return _soften(e, step, a, BRepFilletAPI_MakeFillet, "round")
@@ -77,6 +87,8 @@ def hollow(e: Engine, step: str, a: Any) -> str:
     else:
         shape = solid.hollow(e.body.shape, [], a.wall)
         e.notes.append("El hueco ha quedado cerrado por dentro: con resina o polvo no se podría vaciar.")
+    if not e.quick:
+        _unfolded(shape, "Prueba con una pared más fina, o vacía antes de añadir lo que sobresale.")
     # Por sitio y no por historial: en un vaciado `Modified` puede dar también la cara de dentro.
     e.body = adopt(e.body, shape, step)
     return f"Vacía con pared de {a.wall:g} mm".replace(".", ",")
@@ -100,6 +112,8 @@ def draft(e: Engine, step: str, a: Any) -> str:
         shape = None
     if not solid._ok(shape):
         raise Wrong("no se pudieron inclinar esas caras.", "Elige paredes que lleguen hasta «from», un ángulo menor, o inclina antes de redondear.")
+    if not e.quick:
+        _unfolded(shape, "Usa un ángulo menor: con ese, las paredes llegan a juntarse antes de acabar.")
     e.body = adopt(e.body, shape, step, job)
     return f"Inclina {a.angle:g}°".replace(".", ",")
 

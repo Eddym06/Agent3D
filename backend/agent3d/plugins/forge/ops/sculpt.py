@@ -510,8 +510,12 @@ def _make(clay: f.Clay, quick: bool) -> tuple[Body, tuple[str, ...]]:
         if isinstance(n, f.Blend) and n.masses[0].thin < 2 * cell:
             raise Wrong(f"«{n.step}» mide {_mm(n.masses[0].thin)} mm y con detail {_mm(cell)} mm no se vería.", "Escribe un `detail` menor en el primer blob.")
     used = min(cell * 2.4, COARSEST) if quick else cell  # El borrador del arrastre
-    out = surfacing.surface(clay, used, rounds=1)
-    out = out.simplify(used * 0.025)
+    out = surfacing.surface(clay, used, rounds=1, check=not quick)
+    for share in (0.025, 0.006):  # Aligerar puede doblar la malla sobre sí misma en una pared fina: entonces se aligera menos, o nada
+        light = out.simplify(used * share)
+        if quick or not surfacing.folded(light):
+            out = light
+            break
     notes: list[str] = []
     bits = out.decompose()
     kept = [x for x in bits if not 0 <= x.volume() < (2 * used) ** 3]
