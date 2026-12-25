@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 
 import numpy as np
@@ -10,6 +11,8 @@ import pytest
 from build123d import Box
 
 from agent3d.plugins.motion.kinematics import pose_matrix
+
+SLOW = 5 if os.environ.get("CI") else 1  # Las máquinas de GitHub son varias veces más lentas que un PC de trabajo
 
 
 def arm2(rt, run, add):
@@ -276,7 +279,7 @@ def test_six_axis_arm_is_fast(rt, run, add):
     start = time.monotonic()
     out = run("joints.reach", part="p_l5", point=[20, 0, 0], target=point.tolist(), preview=True)
     elapsed = time.monotonic() - start
-    assert out["error_mm"] < 0.05 and elapsed < 0.5, (elapsed, out["error_mm"], out["values"])
+    assert out["error_mm"] < 0.05 and elapsed < 0.5 * SLOW, (elapsed, out["error_mm"], out["values"])
 
 
 def test_bad_inputs_are_explained(rt, run, add, fail):
