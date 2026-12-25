@@ -422,6 +422,12 @@ Son geometría para prototipos: no se ha calculado carga, par ni desgaste, ni se
 ## Piezas importadas
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
 
+### Mientras se ajusta
+`clear` y `reach` son lo lento de un conjunto grande. `forge(do="edit", …, travels: false)` los deja para el final y los nombra en `skipped`; el último cambio se pasa sin esa opción. Si nada de lo que se mueve cambia, el resultado anterior se reaprovecha.
+
+## Tornillería
+`add screw M4 length 12 mm [head socket|button|flat|hex|none] [tapped]`, `add nut M4 [lock]` y `add washer M4`, de M2 a M12 con las medidas nominales de su norma y la rosca lisa: sirven para montar, pesar y buscar choques, no para imprimir una rosca (eso es `thread`). El origen es donde apoya la cabeza y la caña va hacia -z. La pieza sale comprada y de acero aunque el conjunto sea de plástico. En un agujero roscado o piloto hace falta `tapped`, porque la caña es más ancha que el agujero.
+
 ## Piezas compradas
 Dentro de un `assembly`, una pieza puede usar la forma de otra ya importada en el proyecto. El texto solo la nombra con un identificador; no abre archivos ni conoce rutas. En el proyecto, ese identificador es el nombre o el id de una pieza venida de un STEP: impórtala antes. El diseño recuerda la forma que tomó, así que la pieza de partida se puede borrar; si luego llega un STEP nuevo, `forge.edit` con `refresh` la toma otra vez. Quien ejecuta el diseño entrega la forma con una función `bought(identificador) -> Shape` que recibe `make_assembly` (o `make`).
 

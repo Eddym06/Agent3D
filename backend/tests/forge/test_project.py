@@ -140,3 +140,26 @@ def test_the_help_example_works():
     source = text[text.index("forgedown 1"): text.index("\n\nORDEN")]
     r = engine.make(source)
     assert [p.name for p in r.pieces] == ["hoja", "pasador"] and r.fits and helping.topic("joint") == text
+
+
+def test_a_material_and_color_set_by_hand_survive_an_edit(rt, run, hinge):
+    who = ids(hinge)
+    name, pid = next(iter(who.items()))
+    run("parts.set_material", parts=[pid], material="abs")
+    run("parts.set_color", parts=[pid], color="#112233")
+    param = next(p for p in hinge["params"] if "max" in p)
+    out = run("forge.edit", part=pid, params={param["name"]: param["max"]})
+    part = rt.project.document.parts[pid]
+    assert part.material == "abs" and part.color == "#112233", "el texto no dijo nada nuevo: manda lo puesto a mano"
+    assert any("a mano" in w for w in out["warnings"]), out["warnings"]
+
+
+def test_the_slow_rules_can_wait_and_are_named(rt, run, hinge):
+    pid = hinge["pieces"][0]["part"]
+    text = HINGE.rstrip()[:-1] + "  clear libre = time 20 s\n}"
+    fast = run("forge.edit", part=pid, source=text, travels=False)
+    assert "clear libre" in fast["skipped"] and "clears" not in fast
+    full = run("forge.edit", part=pid, source=text)
+    assert full["clears"][0]["positions"] > 1 and "clear libre" not in full.get("skipped", [])
+    tried = run("forge.try", part=pid, count=4)
+    assert tried["travels_checked"] >= 1, tried

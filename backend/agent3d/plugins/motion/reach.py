@@ -615,7 +615,11 @@ class Problem:
                 if abs(inward[col] - x[col]) < 1e-9:
                     continue
                 res1, _ = self.evaluate(inward, use_orientation)
-                if float(res1 @ res1) >= cost0 - 1e-9:
+                # Que apartarse del tope no ayude no basta: pasarlo tiene que acercar de verdad. En un brazo estirado del todo, los
+                # topes de la pinza no son el motivo.
+                slope = (res1 - res0) / (inward[col] - x[col])
+                gain = float(slope @ res0) ** 2 / max(float(slope @ slope), 1e-12)
+                if float(res1 @ res1) >= cost0 - 1e-9 and gain > 0.05 * cost0:
                     out.append({"joint": v.joint.id, "name": v.joint.name, "side": side, "value": round(float(x[col]), 4),
                                 "limit": round(float(bound), 4), "unit": UNIT[v.kind]})
         for cut in self.active_cuts:
@@ -805,15 +809,12 @@ def _closest_error(problem: Problem, cand: Candidate, reference: dict[str, list[
         names = ", ".join(f"«{x['name']}» ({x['side']}, {x['value']:g} {x['unit']})" for x in limits[:4])
         reason = f"Lo impide el tope de {names}."
         hint = "Cambia el destino, acerca el alcance con otra junta o amplía el tope con joints.update."
-    elif problem.active_couplings:
-        reason = "Lo impide el acople entre las juntas."
-        hint = "Revisa la relación del acople o elige otro destino."
     elif problem.active_cuts:
         reason = "Lo impide el cierre del lazo del mecanismo."
         hint = "El destino queda fuera de lo que permite el lazo; elige otro punto o revisa las juntas."
     else:
-        reason = "Lo impide el alcance geométrico del mecanismo: no hay ningún tope de junta activo."
-        hint = "Acerca el destino o alarga el mecanismo."
+        reason = "El mecanismo no da más de sí: ningún tope de junta lo frena, le falta largo."
+        hint = "Acerca el destino, acerca la base o alarga el mecanismo."
     closest_values = {k: round(float(v[0]), 4) for k, v in cand.values.items()}
     details = {
         "closest": {"point": [round(float(x), 4) + 0.0 for x in cand.point], "error_mm": round(cand.error_mm, 4),

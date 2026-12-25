@@ -96,6 +96,19 @@ def frame(ctx: Context, view: str, parts: list[str], aspect: float) -> Camera:
     return Camera(position=tuple(eye.tolist()), target=tuple(center.tolist()), fov=fov)
 
 
+def _misses(ctx: Context, cam: Camera) -> bool:
+    """Si con esa cámara no se ve ninguna pieza, o todas quedan como un punto."""
+    lo, hi = world_box(ctx, [])
+    eye, center = np.array(cam.position, float), (lo + hi) / 2
+    radius, away = float(np.linalg.norm(hi - lo)) / 2, float(np.linalg.norm(center - eye))
+    if away <= radius:
+        return False
+    ahead = np.array(cam.target, float) - eye
+    off = math.acos(float(np.clip(ahead @ (center - eye) / (np.linalg.norm(ahead) * away + 1e-12), -1, 1)))
+    size = math.asin(min(1.0, radius / away))
+    return off - size > math.radians(cam.fov) * 0.8 or size < math.radians(cam.fov) * 0.02
+
+
 class LookParams(Params):
     view: Literal["current", "iso", "iso_back", "front", "back", "right", "left", "top", "bottom"] = Field(
         "current", description="current = lo que ve el usuario. Las demás encuadran `parts`, o todo")
@@ -116,7 +129,8 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
     (solo piezas en su pose guardada: sin cables, objetos ni manos de una escena, notas, mapas ni explosión). En ese caso `note` lo recuerda."""
     for pid in p.parts + p.highlight:
         ctx.part(pid)
-    camera = p.camera or (None if p.view == "current" else frame(ctx, p.view, p.parts, p.width / p.height))
+    lost = p.camera is None and p.view == "current" and ctx.actor == "agent" and any(x.visible for x in ctx.doc.parts.values()) and _misses(ctx, ctx.session.camera)
+    camera = p.camera or (frame(ctx, "iso", [], p.width / p.height) if lost else None if p.view == "current" else frame(ctx, p.view, p.parts, p.width / p.height))
     app = ctx.app
     cid = "cap_" + uuid.uuid4().hex[:10]
     path = image_path(app, cid)
@@ -144,7 +158,8 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
     note = {"note": "No hay ningún navegador con Agent3D abierto: esta imagen solo enseña las piezas en su sitio. No salen cables, escenas, manos, notas, cortes, explosión ni "
                     "mapas de resultados. Compruébalos con sus datos o pide al usuario que abra Agent3D."} if source == "server" else {}
     return {"image": {"id": cid, "url": f"/api/x/agent/captures/{cid}.png", "width": p.width, "height": p.height},
-            "source": source, "camera": used.model_dump(), **note}
+            "source": source, "camera": used.model_dump(), **note,
+            **({"reframed": "Desde la cámara actual no se veía ninguna pieza: la imagen es de todo el conjunto en iso."} if lost else {})}
 
 
 def open_image(rt: Runtime, cid: str) -> Path:

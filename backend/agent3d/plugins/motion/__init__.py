@@ -1,6 +1,6 @@
 """Juntas y simulación dinámica con MuJoCo."""
 
-from . import importers, joints, live, reach, run  # noqa: F401
+from . import hold, importers, joints, live, reach, run  # noqa: F401
 from .live import setup, stream
 from .run import router
 

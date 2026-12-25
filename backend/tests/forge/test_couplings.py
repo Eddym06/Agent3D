@@ -531,3 +531,21 @@ def test_in_the_project_one_joint_moves_the_other_and_the_text_rules(rt, run):
     assert set(doc().couplings) == ids and abs(next(iter(doc().couplings.values())).ratio) == pytest.approx(15 * 3.14159265 / 180, abs=1e-6)
     run("forge.edit", part=made["pieces"][0]["part"], source=text.replace("  couple c_izq = rack g_pinon pinon.r g_izq izquierda.r\n", ""))
     assert len(doc().couplings) == 1
+
+
+def test_a_rack_can_be_declared_by_its_radius_without_gears():
+    """Para una cremallera comprada o dibujada a mano, sin pasos `gear`."""
+    body = """
+  piece base { b = add box [60, 60, 5] mm at [0, 0, 0] }
+  piece rueda { r = add cylinder d 10 mm h 5 mm at [0, 0, 0] }
+  piece barra { b = add box [40, 5, 5] mm at [0, 0, 0] }
+  place base at [0, 0, 0]
+  place rueda at [0, 0, 6] mm
+  place barra at [0, 10, 6] mm
+  joint giro = revolute base rueda on rueda.r.side
+  joint avance = slider base barra axis x at [0, 10, 6] mm
+"""
+    c = make(body + "  couple c = rack giro avance radius 7 mm").couplings[0]
+    assert (c.kind, c.first, c.second) == ("rack", "giro", "avance") and c.ratio == pytest.approx(7 * 3.14159265 / 180)
+    assert make(body + "  couple c = rack avance giro radius -7 mm").couplings[0].ratio == pytest.approx(-7 * 3.14159265 / 180)
+    assert "radius" in fails(body + "  couple c = ratio giro avance 2").hint

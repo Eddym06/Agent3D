@@ -126,3 +126,27 @@ def test_live_physics_follows_whichever_joint_is_driven_last(rt, run, three):
         from agent3d.plugins.motion.live import _open
         if rt in _open:
             _open[rt].end("prueba")
+
+
+def test_a_light_pinion_pushes_a_heavy_rack_with_all_its_torque(rt, run, add, sim):
+    """Un piñón de gramos que mueve algo pesado: el acople no puede ceder como una goma. La fuerza sale de par / radio."""
+    add("p_base", Box(200, 60, 5), pos=(0, 0, -10))
+    run("joints.create", type="fixed", child="p_base")
+    add("p_pin", Cylinder(4, 5), pos=(-60, 0, 0), density=1000)
+    add("p_jaw", Box(20, 20, 10), pos=(0, 0, 0))
+    add("p_wall", Box(10, 40, 20), pos=(35, 0, 3))
+    run("joints.create", type="fixed", child="p_wall", parent="p_base")
+    pin = run("joints.create", type="revolute", parent="p_base", child="p_pin", origin=[-60, 0, 0], axis=[0, 0, 1], name="pinon")["joint"]["id"]
+    jaw = run("joints.create", type="slider", parent="p_base", child="p_jaw", origin=[0, 0, 0], axis=[1, 0, 0], name="dedo")["joint"]["id"]
+    run("joints.couple", first=pin, second=jaw, ratio=0.12217305, kind="rack")  # 7 mm de radio
+    s = sim(duration=1.5, targets=[{"joint": pin, "kind": "position", "value": 300, "max_force": 0.04}])
+    end = {j["name"]: j["end"] for j in s["joints"]}
+    assert end["dedo"] == pytest.approx(20, abs=0.3), "llega a la pared y se queda"
+    assert end["pinon"] * 0.12217305 == pytest.approx(end["dedo"], abs=0.2), "los dos siguen juntos aunque empuje"
+    push = next(c for c in s["contacts"] if {c["a"], c["b"]} == {"p_jaw", "p_wall"})
+    assert push["mean_force_N"] > 0.7 * 0.04 / 0.007, push
+
+
+def test_a_joint_left_without_a_target_is_named(run, three, sim):
+    s = sim(duration=0.2, targets=[{"joint": three["a"], "kind": "position", "value": 5, "max_force": 5}])
+    assert any("se mueven libres" in w and "b" in w and "c" in w for w in s["warnings"]), s["warnings"]

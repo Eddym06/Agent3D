@@ -1,0 +1,550 @@
+forgedown 1
+assembly "Brazo de sobremesa 4 ejes" {
+  material petg
+  param L1 = 110 mm in 100..125 "Largo del brazo (hombro a codo)"
+  param L2 = 100 mm in 90..120 "Largo del antebrazo (codo a muñeca)"
+  let Hs = 86 mm
+  let E = L1
+  let W = L1 + L2
+  piece base "Base" {
+    color "#2f3b4a"
+    pie = add cylinder d 200 mm h 5 mm at [0 mm, 0 mm, 0 mm] dir z
+    cuerpo = add cylinder d 110 mm h 52 mm at [0 mm, 0 mm, 0 mm] dir z
+    hueco = cut cylinder d 98 mm h 32.5 mm at [0 mm, 0 mm, 0 mm] dir z
+    ventana = cut box [(10.5 mm) - (-30.5 mm), (10.5 mm) - (-10.5 mm), (41.5 mm) - (32 mm)] at [((-30.5 mm) + (10.5 mm))/2, ((-10.5 mm) + (10.5 mm))/2, 32 mm]
+    paso = cut cylinder d 60 mm h 6.5 mm at [0 mm, 0 mm, 38.5 mm] dir z
+    asiento = cut cylinder d 65.1 mm h 7 mm at [0 mm, 0 mm, 45 mm] dir z
+    t_servo = cut cylinder d 3.4 mm h 6 mm at [[-34.5, -5, 32.5], [-34.5, 5, 32.5], [14.5, -5, 32.5], [14.5, 5, 32.5]] mm
+    t_mesa = cut cylinder d 4.5 mm h 6 mm at [[92, 0, 0], [-92, 0, 0], [0, 92, 0], [0, -92, 0]] mm
+    cable = cut box [(-40 mm) - (-60 mm), (7 mm) - (-7 mm), (10 mm) - (0 mm)] at [((-60 mm) + (-40 mm))/2, ((-7 mm) + (7 mm))/2, 0 mm]
+    suave = round 2 mm edges pie.end
+  }
+  piece servo_base "Servo estandar 20 kg cm (base)" {
+    supply buy
+    color "#222222"
+    material abs
+    cuerpo = add box [(10 mm) - (-30 mm), (10 mm) - (-10 mm), (41 mm) - (3 mm)] at [((-30 mm) + (10 mm))/2, ((-10 mm) + (10 mm))/2, 3 mm]
+    orejas = add box [(17 mm) - (-37 mm), (10 mm) - (-10 mm), (32.5 mm) - (30 mm)] at [((-37 mm) + (17 mm))/2, ((-10 mm) + (10 mm))/2, 30 mm]
+    eje = add cylinder d 6 mm h 4 mm at [0 mm, 0 mm, 41 mm] dir z
+    agujeros = cut cylinder d 4.4 mm h 3 mm at [[-34.5, -5, 29.8], [-34.5, 5, 29.8], [14.5, -5, 29.8], [14.5, 5, 29.8]] mm
+    rosca = cut cylinder d 2.5 mm h 6 mm at [0 mm, 0 mm, 39 mm] dir z
+  }
+  piece disco_base "Disco de servo 25T d20 (base)" {
+    supply buy
+    color "#b8bcc4"
+    material aluminum
+    d = add cylinder d 20 mm h 4 mm at [0 mm, 0 mm, 41 mm] dir z
+    eje = cut cylinder d 6 mm h 4 mm at [0 mm, 0 mm, 41 mm] dir z
+    roscas = cut cylinder d 2.5 mm h 4 mm at [[7, 0, 41], [-7, 0, 41], [0, 7, 41], [0, -7, 41]] mm
+  }
+  piece rod_base "Rodamiento 6810-2RS 50x65x7" {
+    supply buy
+    color "#b8bcc4"
+    material steel
+    aro = add cylinder d 65 mm h 7 mm at [0 mm, 0 mm, 45 mm] dir z
+    int = cut cylinder d 50 mm h 7 mm at [0 mm, 0 mm, 45 mm] dir z
+  }
+  piece torreta "Torreta" {
+    color "#e07b39"
+    piso = add box [74, 96, 6] mm r 14 mm at [9, 0, 52] mm
+    cubo = add cylinder d 49.9 mm h 7.01 mm at [0 mm, 0 mm, 45 mm] dir z
+    lado_a = add box [(42 mm) - (-22 mm), (48 mm) - (42 mm), (Hs + 16 mm) - (57 mm)] at [((-22 mm) + (42 mm))/2, ((42 mm) + (48 mm))/2, 57 mm]
+    lado_b = add box [(21 mm) - (-21 mm), (-42 mm) - (-48 mm), (Hs) - (57 mm)] at [((-21 mm) + (21 mm))/2, ((-48 mm) + (-42 mm))/2, 57 mm]
+    corona_b = add cylinder d 42 mm h 6 mm at [0 mm, -48 mm, Hs] dir y
+    boss = add cylinder d 7 mm h 7.5 mm at [0 mm, -42 mm, Hs] dir y
+    ventana = cut box [(30.25 mm) - (-10.25 mm), (49 mm) - (41 mm), (Hs + 10.25 mm) - (Hs - 10.25 mm)] at [((-10.25 mm) + (30.25 mm))/2, ((41 mm) + (49 mm))/2, Hs - 10.25 mm]
+    t_servo = cut cylinder d 3.4 mm h 8 mm at [[-14.5 mm, 41 mm, Hs - 5 mm], [-14.5 mm, 41 mm, Hs + 5 mm], [34.5 mm, 41 mm, Hs - 5 mm], [34.5 mm, 41 mm, Hs + 5 mm]] dir y
+    eje_b = cut cylinder d 5.3 mm h 16 mm at [0 mm, -49 mm, Hs] dir y
+    central = cut cylinder d 6 mm h 20 mm at [0 mm, 0 mm, 45 mm] dir z
+    avellanado = cut cylinder d 6 mm h 10 mm at [[7, 0, 49], [-7, 0, 49], [0, 7, 49], [0, -7, 49]] mm
+    pasantes = cut cylinder d 3.4 mm h 5 mm at [[7, 0, 45], [-7, 0, 45], [0, 7, 45], [0, -7, 45]] mm
+    cables = cut cylinder d 12 mm h 8 mm at [[-18, 30, 51], [-18, -30, 51]] mm
+    suave = round 1 mm edges lado_a.end
+  }
+  piece servo_hombro "Servo estandar 20 kg cm (hombro)" {
+    supply buy
+    color "#222222"
+    material abs
+    cuerpo = add box [(10 mm + 20 mm) - (10 mm - 20 mm), (48 mm + 29.5 mm) - (48 mm - 8.5 mm), (Hs + 10 mm) - (Hs - 10 mm)] at [((10 mm - 20 mm) + (10 mm + 20 mm))/2, ((48 mm - 8.5 mm) + (48 mm + 29.5 mm))/2, Hs - 10 mm]
+    orejas = add box [(10 mm + 27 mm) - (10 mm - 27 mm), (48 mm + 2.5 mm) - (48 mm), (Hs + 10 mm) - (Hs - 10 mm)] at [((10 mm - 27 mm) + (10 mm + 27 mm))/2, ((48 mm) + (48 mm + 2.5 mm))/2, Hs - 10 mm]
+    eje = add cylinder d 6 mm h 4 mm at [0 mm, 48 mm - 12.5 mm, Hs] dir y
+    agujeros = cut cylinder d 4.4 mm h 3 mm at [[10 mm - 24.5 mm, 48 mm - 0.2 mm, Hs - 5 mm], [10 mm - 24.5 mm, 48 mm - 0.2 mm, Hs + 5 mm], [10 mm + 24.5 mm, 48 mm - 0.2 mm, Hs - 5 mm], [10 mm + 24.5 mm, 48 mm - 0.2 mm, Hs + 5 mm]] dir y
+    rosca = cut cylinder d 2.5 mm h 6 mm at [0 mm, 48 mm - 12.5 mm, Hs] dir y
+  }
+  piece disco_hombro "Disco de servo 25T d20 (hombro)" {
+    supply buy
+    color "#b8bcc4"
+    material aluminum
+    d = add cylinder d 20 mm h 4 mm at [0 mm, 35.5 mm, Hs] dir y
+    eje = cut cylinder d 6 mm h 4 mm at [0 mm, 35.5 mm, Hs] dir y
+    roscas = cut cylinder d 2.5 mm h 4 mm at [[0 mm + 7.0 mm, 35.5 mm, Hs], [0 mm - 7.0 mm, 35.5 mm, Hs], [0 mm, 35.5 mm, Hs + 7.0 mm], [0 mm, 35.5 mm, Hs - 7.0 mm]] dir y
+  }
+  piece brazo_a "Brazo, placa del servo" {
+    color "#e07b39"
+    alma = add box [(E) - (0 mm), (30.5 mm + 5 mm) - (30.5 mm), (Hs + 17 mm) - (Hs - 17 mm)] at [((0 mm) + (E))/2, ((30.5 mm) + (30.5 mm + 5 mm))/2, Hs - 17 mm]
+    punta_a = add cylinder d 34 mm h 5 mm at [0 mm, 30.5 mm, Hs] dir y
+    punta_b = add cylinder d 38 mm h 5 mm at [E, 30.5 mm, Hs] dir y
+    pasantes = cut cylinder d 3.4 mm h 5 mm at [[0 mm + 7 mm, 30.5 mm, Hs + 0 mm], [0 mm + -7 mm, 30.5 mm, Hs + 0 mm], [0 mm + 0 mm, 30.5 mm, Hs + 7 mm], [0 mm + 0 mm, 30.5 mm, Hs + -7 mm]] dir y
+    cabezas = cut cylinder d 6 mm h 2.5 mm at [[0 mm + 7 mm, 30.5 mm, Hs + 0 mm], [0 mm + -7 mm, 30.5 mm, Hs + 0 mm], [0 mm + 0 mm, 30.5 mm, Hs + 7 mm], [0 mm + 0 mm, 30.5 mm, Hs + -7 mm]] dir y
+    central = cut cylinder d 6 mm h 5 mm at [0 mm, 30.5 mm, Hs] dir y
+    ventana = cut box [(E + 10.25 mm) - (E - 30.25 mm), (36 mm) - (30 mm), (Hs + 10.25 mm) - (Hs - 10.25 mm)] at [((E - 30.25 mm) + (E + 10.25 mm))/2, ((30 mm) + (36 mm))/2, Hs - 10.25 mm]
+    t_servo = cut cylinder d 3.4 mm h 5 mm at [[E - 34.5 mm, 30.5 mm, Hs - 5 mm], [E - 34.5 mm, 30.5 mm, Hs + 5 mm], [E + 14.5 mm, 30.5 mm, Hs - 5 mm], [E + 14.5 mm, 30.5 mm, Hs + 5 mm]] dir y
+    t_barra = cut cylinder d 3.4 mm h 5 mm at [[34 mm, 30.5 mm, Hs + 10 mm], [46 mm, 30.5 mm, Hs + 10 mm]] dir y
+    bridas = cut slot length 9 mm width 3.5 mm h 8 mm at [[56 mm, 29 mm, Hs - 9 mm], [68 mm, 29 mm, Hs - 9 mm]] dir y
+    suave = round 0.2 mm edges punta_a.end
+  }
+  piece brazo_b "Brazo, placa del apoyo" {
+    color "#e07b39"
+    alma = add box [(E) - (0 mm), (-35.5 mm + 5 mm) - (-35.5 mm), (Hs + 17 mm) - (Hs - 17 mm)] at [((0 mm) + (E))/2, ((-35.5 mm) + (-35.5 mm + 5 mm))/2, Hs - 17 mm]
+    punta_a = add cylinder d 34 mm h 5 mm at [0 mm, -35.5 mm, Hs] dir y
+    punta_b = add cylinder d 38 mm h 5 mm at [E, -35.5 mm, Hs] dir y
+    alojamiento = cut cylinder d 10.05 mm h 4 mm at [0 mm, -34.5 mm, Hs] dir y
+    labio = cut cylinder d 8 mm h 2 mm at [0 mm, -36 mm, Hs] dir y
+    boss = add cylinder d 7 mm h 7.5 mm at [E, -30.5 mm, Hs] dir y
+    eje_codo = cut cylinder d 5.3 mm h 16 mm at [E, -36 mm, Hs] dir y
+    t_barra = cut cylinder d 3.4 mm h 5 mm at [[34 mm, -35.5 mm, Hs + 10 mm], [46 mm, -35.5 mm, Hs + 10 mm]] dir y
+    aligerado = cut slot length 34 mm width 12 mm h 8 mm at [78 mm, -37 mm, Hs] dir y
+    suave = round 0.2 mm edges punta_a.end
+  }
+  piece barra_brazo "Travesano del brazo" {
+    color "#2f3b4a"
+    b = add box [(52 mm) - (28 mm), (30.5 mm) - (-30.5 mm), (Hs + 15 mm) - (Hs + 5 mm)] at [((28 mm) + (52 mm))/2, ((-30.5 mm) + (30.5 mm))/2, Hs + 5 mm]
+    roscas_a = cut cylinder d 2.5 mm h 8 mm at [[34 mm, 30.5 mm, Hs + 10 mm], [46 mm, 30.5 mm, Hs + 10 mm]] dir -y
+    roscas_b = cut cylinder d 2.5 mm h 8 mm at [[34 mm, -30.5 mm, Hs + 10 mm], [46 mm, -30.5 mm, Hs + 10 mm]] dir y
+    suave = round 1.5 mm edges b.end
+  }
+  piece rod_hombro "Rodamiento MR105ZZ (hombro)" {
+    supply buy
+    color "#b8bcc4"
+    material steel
+    aro = add cylinder d 10 mm h 4 mm at [0 mm, -34.5 mm, Hs] dir y
+    int = cut cylinder d 5 mm h 4 mm at [0 mm, -34.5 mm, Hs] dir y
+  }
+  piece servo_codo "Servo estandar 20 kg cm (codo)" {
+    supply buy
+    color "#222222"
+    material abs
+    cuerpo = add box [(E - 10 mm + 20 mm) - (E - 10 mm - 20 mm), (35.5 mm + 29.5 mm) - (35.5 mm - 8.5 mm), (Hs + 10 mm) - (Hs - 10 mm)] at [((E - 10 mm - 20 mm) + (E - 10 mm + 20 mm))/2, ((35.5 mm - 8.5 mm) + (35.5 mm + 29.5 mm))/2, Hs - 10 mm]
+    orejas = add box [(E - 10 mm + 27 mm) - (E - 10 mm - 27 mm), (35.5 mm + 2.5 mm) - (35.5 mm), (Hs + 10 mm) - (Hs - 10 mm)] at [((E - 10 mm - 27 mm) + (E - 10 mm + 27 mm))/2, ((35.5 mm) + (35.5 mm + 2.5 mm))/2, Hs - 10 mm]
+    eje = add cylinder d 6 mm h 4 mm at [E, 35.5 mm - 12.5 mm, Hs] dir y
+    agujeros = cut cylinder d 4.4 mm h 3 mm at [[E - 10 mm - 24.5 mm, 35.5 mm - 0.2 mm, Hs - 5 mm], [E - 10 mm - 24.5 mm, 35.5 mm - 0.2 mm, Hs + 5 mm], [E - 10 mm + 24.5 mm, 35.5 mm - 0.2 mm, Hs - 5 mm], [E - 10 mm + 24.5 mm, 35.5 mm - 0.2 mm, Hs + 5 mm]] dir y
+    rosca = cut cylinder d 2.5 mm h 6 mm at [E, 35.5 mm - 12.5 mm, Hs] dir y
+  }
+  piece disco_codo "Disco de servo 25T d20 (codo)" {
+    supply buy
+    color "#b8bcc4"
+    material aluminum
+    d = add cylinder d 20 mm h 4 mm at [E, 23 mm, Hs] dir y
+    eje = cut cylinder d 6 mm h 4 mm at [E, 23 mm, Hs] dir y
+    roscas = cut cylinder d 2.5 mm h 4 mm at [[E + 7.0 mm, 23 mm, Hs], [E - 7.0 mm, 23 mm, Hs], [E, 23 mm, Hs + 7.0 mm], [E, 23 mm, Hs - 7.0 mm]] dir y
+  }
+  piece ante_a "Antebrazo, placa del servo" {
+    color "#e07b39"
+    alma = add box [(W) - (E), (19 mm + 4 mm) - (19 mm), (Hs + 14 mm) - (Hs - 14 mm)] at [((E) + (W))/2, ((19 mm) + (19 mm + 4 mm))/2, Hs - 14 mm]
+    punta_a = add cylinder d 28 mm h 4 mm at [E, 19 mm, Hs] dir y
+    punta_b = add cylinder d 28 mm h 4 mm at [W, 19 mm, Hs] dir y
+    pasantes = cut cylinder d 3.4 mm h 4 mm at [[E + 7 mm, 19 mm, Hs + 0 mm], [E + -7 mm, 19 mm, Hs + 0 mm], [E + 0 mm, 19 mm, Hs + 7 mm], [E + 0 mm, 19 mm, Hs + -7 mm]] dir y
+    cabezas = cut cylinder d 6 mm h 1.5 mm at [[E + 7 mm, 19 mm, Hs + 0 mm], [E + -7 mm, 19 mm, Hs + 0 mm], [E + 0 mm, 19 mm, Hs + 7 mm], [E + 0 mm, 19 mm, Hs + -7 mm]] dir y
+    central = cut cylinder d 6 mm h 4 mm at [E, 19 mm, Hs] dir y
+    ventana = cut box [(W + 6.15 mm) - (W - 17.15 mm), (24 mm) - (18 mm), (Hs + 6.35 mm) - (Hs - 6.35 mm)] at [((W - 17.15 mm) + (W + 6.15 mm))/2, ((18 mm) + (24 mm))/2, Hs - 6.35 mm]
+    t_servo = cut cylinder d 1.7 mm h 4 mm at [[W - 19.4 mm, 19 mm, Hs], [W + 8.4 mm, 19 mm, Hs]] dir y
+    t_barra = cut cylinder d 3.4 mm h 4 mm at [[E + 36 mm, 19 mm, Hs + 8 mm], [E + 52 mm, 19 mm, Hs + 8 mm]] dir y
+    bridas = cut slot length 9 mm width 3.5 mm h 8 mm at [E + 66 mm, 17 mm, Hs - 7 mm] dir y
+    suave = round 0.6 mm edges punta_b.end
+  }
+  piece ante_b "Antebrazo, placa del apoyo" {
+    color "#e07b39"
+    alma = add box [(W) - (E), (-23 mm + 4 mm) - (-23 mm), (Hs + 14 mm) - (Hs - 14 mm)] at [((E) + (W))/2, ((-23 mm) + (-23 mm + 4 mm))/2, Hs - 14 mm]
+    punta_a = add cylinder d 28 mm h 4 mm at [E, -23 mm, Hs] dir y
+    punta_b = add cylinder d 28 mm h 4 mm at [W, -23 mm, Hs] dir y
+    rod_c = cut cylinder d 10.05 mm h 4 mm at [E, -23 mm, Hs] dir y
+    rod_m = cut cylinder d 10.05 mm h 4 mm at [W, -23 mm, Hs] dir y
+    t_barra = cut cylinder d 3.4 mm h 4 mm at [[E + 36 mm, -23 mm, Hs + 8 mm], [E + 52 mm, -23 mm, Hs + 8 mm]] dir y
+    suave = round 1 mm edges all convex
+  }
+  piece barra_ante "Travesano del antebrazo" {
+    color "#2f3b4a"
+    b = add box [(E + 58 mm) - (E + 30 mm), (19 mm) - (-19 mm), (Hs + 12 mm) - (Hs + 4 mm)] at [((E + 30 mm) + (E + 58 mm))/2, ((-19 mm) + (19 mm))/2, Hs + 4 mm]
+    roscas_a = cut cylinder d 2.5 mm h 8 mm at [[E + 36 mm, 19 mm, Hs + 8 mm], [E + 52 mm, 19 mm, Hs + 8 mm]] dir -y
+    roscas_b = cut cylinder d 2.5 mm h 8 mm at [[E + 36 mm, -19 mm, Hs + 8 mm], [E + 52 mm, -19 mm, Hs + 8 mm]] dir y
+    suave = round 1 mm edges b.end
+  }
+  piece rod_codo "Rodamiento MR105ZZ (codo)" {
+    supply buy
+    color "#b8bcc4"
+    material steel
+    aro = add cylinder d 10 mm h 4 mm at [E, -23 mm, Hs] dir y
+    int = cut cylinder d 5 mm h 4 mm at [E, -23 mm, Hs] dir y
+  }
+  piece servo_muneca "Servo micro 2 kg cm (muneca)" {
+    supply buy
+    color "#222222"
+    material abs
+    cuerpo = add box [(W + 5.9 mm) - (W - 16.9 mm), (41.4 mm) - (18.7 mm), (Hs + 6.1 mm) - (Hs - 6.1 mm)] at [((W - 16.9 mm) + (W + 5.9 mm))/2, ((18.7 mm) + (41.4 mm))/2, Hs - 6.1 mm]
+    orejas = add box [(W + 10.65 mm) - (W - 21.65 mm), (25.5 mm) - (23 mm), (Hs + 6.1 mm) - (Hs - 6.1 mm)] at [((W - 21.65 mm) + (W + 10.65 mm))/2, ((23 mm) + (25.5 mm))/2, Hs - 6.1 mm]
+    eje = add cylinder d 4.8 mm h 3.2 mm at [W, 15.5 mm, Hs] dir y
+    agujeros = cut cylinder d 2 mm h 3 mm at [[W - 19.4 mm, 22.8 mm, Hs], [W + 8.4 mm, 22.8 mm, Hs]] dir y
+    rosca = cut cylinder d 1.7 mm h 6.5 mm at [W, 15.5 mm, Hs] dir y
+  }
+  piece disco_muneca "Disco de servo micro d18" {
+    supply buy
+    color "#b8bcc4"
+    material aluminum
+    d = add cylinder d 18 mm h 3.2 mm at [W, 15.5 mm, Hs] dir y
+    eje = cut cylinder d 4.8 mm h 3.2 mm at [W, 15.5 mm, Hs] dir y
+    roscas = cut cylinder d 1.7 mm h 3.2 mm at [[W + 7.0 mm, 15.5 mm, Hs], [W - 7.0 mm, 15.5 mm, Hs]] dir y
+  }
+  piece rod_muneca "Rodamiento MR105ZZ (muneca)" {
+    supply buy
+    color "#b8bcc4"
+    material steel
+    aro = add cylinder d 10 mm h 4 mm at [W, -23 mm, Hs] dir y
+    int = cut cylinder d 5 mm h 4 mm at [W, -23 mm, Hs] dir y
+  }
+  piece muneca "Muneca y cuerpo de pinza" {
+    color "#2f3b4a"
+    bloque = add box [(W + 9.5 mm) - (W - 10.2 mm), (15.5 mm) - (-15.5 mm), (Hs + 11 mm) - (Hs - 11 mm)] at [((W - 10.2 mm) + (W + 9.5 mm))/2, ((-15.5 mm) + (15.5 mm))/2, Hs - 11 mm]
+    costado_a = add box [(W + 31 mm) - (W + 9 mm), (15.5 mm) - (7 mm), (Hs + 11 mm) - (Hs - 11 mm)] at [((W + 9 mm) + (W + 31 mm))/2, ((7 mm) + (15.5 mm))/2, Hs - 11 mm]
+    costado_b = add box [(W + 31 mm) - (W + 9 mm), (-7 mm) - (-15.5 mm), (Hs + 11 mm) - (Hs - 11 mm)] at [((W + 9 mm) + (W + 31 mm))/2, ((-15.5 mm) + (-7 mm))/2, Hs - 11 mm]
+    frente = add box [(W + 34 mm) - (W + 30 mm), (25.5 mm) - (-25.5 mm), (Hs + 21 mm) - (Hs - 23 mm)] at [((W + 30 mm) + (W + 34 mm))/2, ((-25.5 mm) + (25.5 mm))/2, Hs - 23 mm]
+    techo = add box [(W + 47 mm) - (W + 33 mm), (25.5 mm) - (-25.5 mm), (Hs + 21 mm) - (Hs + 16.2 mm)] at [((W + 33 mm) + (W + 47 mm))/2, ((-25.5 mm) + (25.5 mm))/2, Hs + 16.2 mm]
+    suelo = add box [(W + 47 mm) - (W + 33 mm), (25.5 mm) - (-25.5 mm), (Hs - 16.2 mm) - (Hs - 21 mm)] at [((W + 33 mm) + (W + 47 mm))/2, ((-25.5 mm) + (25.5 mm))/2, Hs - 21 mm]
+    repisa_a = add box [(W + 40.9 mm) - (W + 33 mm), (25.5 mm) - (-25.5 mm), (Hs + 16.3 mm) - (Hs + 13.5 mm)] at [((W + 33 mm) + (W + 40.9 mm))/2, ((-25.5 mm) + (25.5 mm))/2, Hs + 13.5 mm]
+    repisa_b = add box [(W + 40.9 mm) - (W + 33 mm), (25.5 mm) - (-25.5 mm), (Hs - 13.5 mm) - (Hs - 16.3 mm)] at [((W + 33 mm) + (W + 40.9 mm))/2, ((-25.5 mm) + (25.5 mm))/2, Hs - 16.3 mm]
+    ventana = cut box [(W + 41 mm) - (W + 17 mm), (6.35 mm) - (-6.35 mm), (Hs + 6.15 mm) - (Hs - 17.35 mm)] at [((W + 17 mm) + (W + 41 mm))/2, ((-6.35 mm) + (6.35 mm))/2, Hs - 17.35 mm]
+    paso_oreja = cut box [(W + 39 mm) - (W + 34 mm), (6.35 mm) - (-6.35 mm), (Hs - 13 mm) - (Hs - 22 mm)] at [((W + 34 mm) + (W + 39 mm))/2, ((-6.35 mm) + (6.35 mm))/2, Hs - 22 mm]
+    paso_llave = cut box [(W + 48 mm) - (W + 34 mm), (6.35 mm) - (-6.35 mm), (Hs - 16 mm) - (Hs - 21.5 mm)] at [((W + 34 mm) + (W + 48 mm))/2, ((-6.35 mm) + (6.35 mm))/2, Hs - 21.5 mm]
+    t_servo = cut cylinder d 1.7 mm h 5 mm at [[W + 29 mm, 0 mm, Hs + 8.4 mm], [W + 29 mm, 0 mm, Hs - 19.4 mm]] dir x
+    t_tapa = cut cylinder d 1.7 mm h 8 mm at [[W + 39 mm, 21 mm, Hs + 18.6 mm], [W + 39 mm, -21 mm, Hs + 18.6 mm], [W + 39 mm, 21 mm, Hs - 18.6 mm], [W + 39 mm, -21 mm, Hs - 18.6 mm]] dir x
+    boss = add cylinder d 8 mm h 3.5 mm at [W, -19 mm, Hs] dir y
+    t_eje = cut cylinder d 4.4 mm h 10 mm at [W, -19 mm, Hs] dir y
+    t_disco = cut cylinder d 2.3 mm h 4 mm at [[W - 7 mm, 12 mm, Hs], [W + 7 mm, 12 mm, Hs]] dir y
+    acceso = cut cylinder d 4.2 mm h 28 mm at [[W - 7 mm, -15.5 mm, Hs], [W + 7 mm, -15.5 mm, Hs]] dir y
+    cabeza = cut cylinder d 4.6 mm h 2.5 mm at [W, 13 mm, Hs] dir y
+    suave = round 1 mm edges frente.end
+  }
+  piece servo_pinza "Servo micro 2 kg cm (pinza)" {
+    supply buy
+    color "#222222"
+    material abs
+    cuerpo = add box [(W + 40.8 mm) - (W + 18.1 mm), (6.1 mm) - (-6.1 mm), (Hs + 5.9 mm) - (Hs - 16.9 mm)] at [((W + 18.1 mm) + (W + 40.8 mm))/2, ((-6.1 mm) + (6.1 mm))/2, Hs - 16.9 mm]
+    orejas = add box [(W + 36.5 mm) - (W + 34 mm), (6.1 mm) - (-6.1 mm), (Hs + 10.65 mm) - (Hs - 21.65 mm)] at [((W + 34 mm) + (W + 36.5 mm))/2, ((-6.1 mm) + (6.1 mm))/2, Hs - 21.65 mm]
+    eje = add cylinder d 4.8 mm h 3.2 mm at [W + 40.8 mm, 0 mm, Hs] dir x
+    agujeros = cut cylinder d 2 mm h 3 mm at [[W + 33.8 mm, 0 mm, Hs + 8.4 mm], [W + 33.8 mm, 0 mm, Hs - 19.4 mm]] dir x
+    rosca = cut cylinder d 1.7 mm h 7.2 mm at [W + 36.8 mm, 0 mm, Hs] dir x
+  }
+  piece pinon "Pinon de la pinza" {
+    color "#f2c14e"
+    rueda = add gear module 1 mm teeth 14 h 5.5 mm shift 0.2 at [W + 41.2 mm, 0 mm, Hs] dir x
+    eje = cut cylinder d 4.8 mm h 2.8 mm at [W + 41.2 mm, 0 mm, Hs] dir x
+    tornillo = cut cylinder d 2.2 mm h 8 mm at [W + 41 mm, 0 mm, Hs] dir x
+    cabeza = cut cylinder d 4.2 mm h 1.8 mm at [W + 45 mm, 0 mm, Hs] dir x
+  }
+  piece dedo_a "Dedo superior" {
+    color "#e07b39"
+    barra = add box [(W + 46.7 mm) - (W + 41.2 mm), (23 mm) - (-5 mm), (Hs + 16 mm) - (Hs + 8.45 mm)] at [((W + 41.2 mm) + (W + 46.7 mm))/2, ((-5 mm) + (23 mm))/2, Hs + 8.45 mm]
+    d0 = add profile [[-4.202, 94.600], [-3.742, 93.200], [-3.392, 92.200], [-2.892, 92.200], [-2.542, 93.200], [-2.082, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d1 = add profile [[-1.060, 94.600], [-0.600, 93.200], [-0.250, 92.200], [0.250, 92.200], [0.600, 93.200], [1.060, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d2 = add profile [[2.082, 94.600], [2.542, 93.200], [2.892, 92.200], [3.392, 92.200], [3.742, 93.200], [4.202, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d3 = add profile [[5.223, 94.600], [5.683, 93.200], [6.033, 92.200], [6.533, 92.200], [6.883, 93.200], [7.343, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d4 = add profile [[8.365, 94.600], [8.825, 93.200], [9.175, 92.200], [9.675, 92.200], [10.025, 93.200], [10.485, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d5 = add profile [[11.506, 94.600], [11.966, 93.200], [12.316, 92.200], [12.816, 92.200], [13.166, 93.200], [13.626, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d6 = add profile [[14.648, 94.600], [15.108, 93.200], [15.458, 92.200], [15.958, 92.200], [16.308, 93.200], [16.768, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d7 = add profile [[17.790, 94.600], [18.250, 93.200], [18.600, 92.200], [19.100, 92.200], [19.450, 93.200], [19.910, 94.600]] mm h 5.5 mm on yz lift W + 41.2 mm
+    vastago = add box [(W + 55 mm) - (W + 46.6 mm), (23 mm) - (17 mm), (Hs + 13.25 mm) - (Hs + 10.25 mm)] at [((W + 46.6 mm) + (W + 55 mm))/2, ((17 mm) + (23 mm))/2, Hs + 10.25 mm]
+    mordaza = add box [(W + 76 mm) - (W + 53 mm), (21 mm) - (17 mm), (Hs + 13.25 mm) - (Hs - 10 mm)] at [((W + 53 mm) + (W + 76 mm))/2, ((17 mm) + (21 mm))/2, Hs - 10 mm]
+    suave = round 1 mm edges mordaza.end
+  }
+  piece dedo_b "Dedo inferior" {
+    color "#e07b39"
+    barra = add box [(W + 46.7 mm) - (W + 41.2 mm), (5 mm) - (-23 mm), (Hs - 8.45 mm) - (Hs - 16 mm)] at [((W + 41.2 mm) + (W + 46.7 mm))/2, ((-23 mm) + (5 mm))/2, Hs - 16 mm]
+    d0 = add profile [[2.082, 77.400], [2.542, 78.800], [2.892, 79.800], [3.392, 79.800], [3.742, 78.800], [4.202, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d1 = add profile [[-1.060, 77.400], [-0.600, 78.800], [-0.250, 79.800], [0.250, 79.800], [0.600, 78.800], [1.060, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d2 = add profile [[-4.202, 77.400], [-3.742, 78.800], [-3.392, 79.800], [-2.892, 79.800], [-2.542, 78.800], [-2.082, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d3 = add profile [[-7.343, 77.400], [-6.883, 78.800], [-6.533, 79.800], [-6.033, 79.800], [-5.683, 78.800], [-5.223, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d4 = add profile [[-10.485, 77.400], [-10.025, 78.800], [-9.675, 79.800], [-9.175, 79.800], [-8.825, 78.800], [-8.365, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d5 = add profile [[-13.626, 77.400], [-13.166, 78.800], [-12.816, 79.800], [-12.316, 79.800], [-11.966, 78.800], [-11.506, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d6 = add profile [[-16.768, 77.400], [-16.308, 78.800], [-15.958, 79.800], [-15.458, 79.800], [-15.108, 78.800], [-14.648, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    d7 = add profile [[-19.910, 77.400], [-19.450, 78.800], [-19.100, 79.800], [-18.600, 79.800], [-18.250, 78.800], [-17.790, 77.400]] mm h 5.5 mm on yz lift W + 41.2 mm
+    vastago = add box [(W + 55 mm) - (W + 46.6 mm), (-17 mm) - (-23 mm), (Hs - 10.25 mm) - (Hs - 13.25 mm)] at [((W + 46.6 mm) + (W + 55 mm))/2, ((-23 mm) + (-17 mm))/2, Hs - 13.25 mm]
+    mordaza = add box [(W + 76 mm) - (W + 53 mm), (-17 mm) - (-21 mm), (Hs + 10 mm) - (Hs - 13.25 mm)] at [((W + 53 mm) + (W + 76 mm))/2, ((-21 mm) + (-17 mm))/2, Hs - 13.25 mm]
+    suave = round 1 mm edges mordaza.end
+  }
+  piece goma_a "Goma de mordaza superior" {
+    supply cut
+    color "#111111"
+    material rubber
+    g = add box [(W + 75 mm) - (W + 55 mm), (17 mm) - (15.5 mm), (Hs + 8 mm) - (Hs - 8 mm)] at [((W + 55 mm) + (W + 75 mm))/2, ((15.5 mm) + (17 mm))/2, Hs - 8 mm]
+  }
+  piece goma_b "Goma de mordaza inferior" {
+    supply cut
+    color "#111111"
+    material rubber
+    g = add box [(W + 75 mm) - (W + 55 mm), (-15.5 mm) - (-17 mm), (Hs + 8 mm) - (Hs - 8 mm)] at [((W + 55 mm) + (W + 75 mm))/2, ((-17 mm) + (-15.5 mm))/2, Hs - 8 mm]
+  }
+  piece tapa "Tapa guia de la pinza" {
+    color "#2f3b4a"
+    t = add box [(W + 50 mm) - (W + 47 mm), (25.5 mm) - (-25.5 mm), (Hs + 21 mm) - (Hs - 21 mm)] at [((W + 47 mm) + (W + 50 mm))/2, ((-25.5 mm) + (25.5 mm))/2, Hs - 21 mm]
+    ranura_a = cut box [(W + 51 mm) - (W + 46 mm), (23.5 mm) - (1.5 mm), (Hs + 13.5 mm) - (Hs + 10 mm)] at [((W + 46 mm) + (W + 51 mm))/2, ((1.5 mm) + (23.5 mm))/2, Hs + 10 mm]
+    ranura_b = cut box [(W + 51 mm) - (W + 46 mm), (-1.5 mm) - (-23.5 mm), (Hs - 10 mm) - (Hs - 13.5 mm)] at [((W + 46 mm) + (W + 51 mm))/2, ((-23.5 mm) + (-1.5 mm))/2, Hs - 13.5 mm]
+    centro = cut cylinder d 7 mm h 5 mm at [W + 46 mm, 0 mm, Hs] dir x
+    pasos = cut cylinder d 2.3 mm h 5 mm at [[W + 46 mm, 21 mm, Hs + 18.6 mm], [W + 46 mm, -21 mm, Hs + 18.6 mm], [W + 46 mm, 21 mm, Hs - 18.6 mm], [W + 46 mm, -21 mm, Hs - 18.6 mm]] dir x
+    suave = round 0.6 mm edges t.sides
+  }
+  piece m4x8 "Tornillo M4x8 (servo estandar)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 3.4 mm h 8 mm at [0, 0, 0]
+    cabeza = add cylinder d 6.8 mm h 2.2 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 2.5 mm h 1.5 mm at [0, 0, -2.2] mm
+  }
+  piece m2x6 "Tornillo M2x6 (servo micro muneca)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 1.7 mm h 6 mm at [0, 0, 0]
+    cabeza = add cylinder d 3.6 mm h 1.6 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 1.3 mm h 1.1 mm at [0, 0, -1.6] mm
+  }
+  piece m2x8 "Tornillo M2x8 (servo pinza y tapa)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 1.7 mm h 8 mm at [0, 0, 0]
+    cabeza = add cylinder d 3.6 mm h 1.6 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 1.3 mm h 1.1 mm at [0, 0, -1.6] mm
+  }
+  piece m2x6d "Tornillo M2x6 (disco micro)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 1.7 mm h 6 mm at [0, 0, 0]
+    cabeza = add cylinder d 3.8 mm h 1.6 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 1.3 mm h 1.1 mm at [0, 0, -1.6] mm
+  }
+  piece m3x8 "Tornillo M3x8 (disco base)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 2.5 mm h 8 mm at [0, 0, 0]
+    cabeza = add cylinder d 5.6 mm h 2.4 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 1.9 mm h 1.7 mm at [0, 0, -2.4] mm
+  }
+  piece m3x6 "Tornillo M3x6 (disco hombro y codo)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 2.5 mm h 6 mm at [0, 0, 0]
+    cabeza = add cylinder d 5.6 mm h 2.4 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 1.9 mm h 1.7 mm at [0, 0, -2.4] mm
+  }
+  piece m3x6c "Tornillo M3x6 central de eje" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 2.5 mm h 6 mm at [0, 0, 0]
+    cabeza = add cylinder d 5.6 mm h 2.4 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 1.9 mm h 1.7 mm at [0, 0, -2.4] mm
+  }
+  piece m3x10 "Tornillo M3x10 (travesanos)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 2.5 mm h 10 mm at [0, 0, 0]
+    cabeza = add cylinder d 5.6 mm h 2.4 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 1.9 mm h 1.7 mm at [0, 0, -2.4] mm
+  }
+  piece m5x25 "Tornillo M5x25 (pivote hombro y codo)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 5 mm h 23.5 mm at [0, 0, 0]
+    cabeza = add cylinder d 9 mm h 2.8 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 3.8 mm h 2.0 mm at [0, 0, -2.8] mm
+  }
+  piece m5x12 "Tornillo M5x12 (pivote muneca)" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    cana = add cylinder d 4.4 mm h 12 mm at [0, 0, 0]
+    cabeza = add cylinder d 9 mm h 2.8 mm at [0, 0, 0] dir -z
+    llave = cut prism sides 6 across 3.3 mm h 2.0 mm at [0, 0, -2.8] mm
+  }
+  piece tuerca "Tuerca autoblocante M5" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    c = add cylinder d 8 mm h 5 mm at [0, 0, 0]
+    a = cut cylinder d 5 mm h 5 mm at [0, 0, 0]
+  }
+  piece arandela "Arandela M5 estrecha" {
+    supply buy
+    color "#8a8f99"
+    material steel
+    c = add cylinder d 7 mm h 1 mm at [0, 0, 0]
+    a = cut cylinder d 5 mm h 1 mm at [0, 0, 0]
+  }
+  place base at [0, 0, 0]
+  place servo_base at [0, 0, 0]
+  place disco_base at [0, 0, 0]
+  place rod_base at [0, 0, 0]
+  place torreta at [0, 0, 0]
+  place servo_hombro at [0, 0, 0]
+  place disco_hombro at [0, 0, 0]
+  place brazo_a at [0, 0, 0]
+  place brazo_b at [0, 0, 0]
+  place barra_brazo at [0, 0, 0]
+  place rod_hombro at [0, 0, 0]
+  place servo_codo at [0, 0, 0]
+  place disco_codo at [0, 0, 0]
+  place ante_a at [0, 0, 0]
+  place ante_b at [0, 0, 0]
+  place barra_ante at [0, 0, 0]
+  place rod_codo at [0, 0, 0]
+  place servo_muneca at [0, 0, 0]
+  place disco_muneca at [0, 0, 0]
+  place rod_muneca at [0, 0, 0]
+  place muneca at [0, 0, 0]
+  place servo_pinza at [0, 0, 0]
+  place pinon at [0, 0, 0]
+  place dedo_a at [0, 0, 0]
+  place dedo_b at [0, 0, 0]
+  place goma_a at [0, 0, 0]
+  place goma_b at [0, 0, 0]
+  place tapa at [0, 0, 0]
+  place m4x8 as m4x8_0 at [-34.5 mm, -5 mm, 30 mm] dir z
+  place m4x8 as m4x8_1 at [-34.5 mm, 5 mm, 30 mm] dir z
+  place m4x8 as m4x8_2 at [14.5 mm, -5 mm, 30 mm] dir z
+  place m4x8 as m4x8_3 at [14.5 mm, 5 mm, 30 mm] dir z
+  place m4x8 as m4x8_4 at [-14.5 mm, 50.5 mm, Hs - 5 mm] dir -y
+  place m4x8 as m4x8_5 at [-14.5 mm, 50.5 mm, Hs + 5 mm] dir -y
+  place m4x8 as m4x8_6 at [34.5 mm, 50.5 mm, Hs - 5 mm] dir -y
+  place m4x8 as m4x8_7 at [34.5 mm, 50.5 mm, Hs + 5 mm] dir -y
+  place m4x8 as m4x8_8 at [E - 34.5 mm, 38 mm, Hs - 5 mm] dir -y
+  place m4x8 as m4x8_9 at [E - 34.5 mm, 38 mm, Hs + 5 mm] dir -y
+  place m4x8 as m4x8_10 at [E + 14.5 mm, 38 mm, Hs - 5 mm] dir -y
+  place m4x8 as m4x8_11 at [E + 14.5 mm, 38 mm, Hs + 5 mm] dir -y
+  place m3x8 as m3x8_0 at [7 mm, 0 mm, 49 mm] dir -z
+  place m3x6 as m3x6_0 at [7 mm, 33 mm, Hs + 0 mm] dir y
+  place m3x6 as m3x6_1 at [E + 7 mm, 20.5 mm, Hs + 0 mm] dir y
+  place m3x8 as m3x8_1 at [-7 mm, 0 mm, 49 mm] dir -z
+  place m3x6 as m3x6_2 at [-7 mm, 33 mm, Hs + 0 mm] dir y
+  place m3x6 as m3x6_3 at [E + -7 mm, 20.5 mm, Hs + 0 mm] dir y
+  place m3x8 as m3x8_2 at [0 mm, 7 mm, 49 mm] dir -z
+  place m3x6 as m3x6_4 at [0 mm, 33 mm, Hs + 7 mm] dir y
+  place m3x6 as m3x6_5 at [E + 0 mm, 20.5 mm, Hs + 7 mm] dir y
+  place m3x8 as m3x8_3 at [0 mm, -7 mm, 49 mm] dir -z
+  place m3x6 as m3x6_6 at [0 mm, 33 mm, Hs + -7 mm] dir y
+  place m3x6 as m3x6_7 at [E + 0 mm, 20.5 mm, Hs + -7 mm] dir y
+  place m3x6c as m3x6c_0 at [0 mm, 0 mm, 45 mm] dir -z
+  place m3x6c as m3x6c_1 at [0 mm, 35.5 mm, Hs] dir y
+  place m3x6c as m3x6c_2 at [E, 23 mm, Hs] dir y
+  place m3x10 as m3x10_0 at [34 mm, 35.5 mm, Hs + 10 mm] dir -y
+  place m3x10 as m3x10_1 at [34 mm, -35.5 mm, Hs + 10 mm] dir y
+  place m3x10 as m3x10_2 at [46 mm, 35.5 mm, Hs + 10 mm] dir -y
+  place m3x10 as m3x10_3 at [46 mm, -35.5 mm, Hs + 10 mm] dir y
+  place m3x10 as m3x10_4 at [E + 36 mm, 23 mm, Hs + 8 mm] dir -y
+  place m3x10 as m3x10_5 at [E + 36 mm, -23 mm, Hs + 8 mm] dir y
+  place m3x10 as m3x10_6 at [E + 52 mm, 23 mm, Hs + 8 mm] dir -y
+  place m3x10 as m3x10_7 at [E + 52 mm, -23 mm, Hs + 8 mm] dir y
+  place m5x25 as m5x25_0 at [0 mm, -48 mm, Hs] dir y
+  place tuerca as tuerca_0 at [0 mm, -30.5 mm, Hs] dir y
+  place m5x25 as m5x25_1 at [E, -35.5 mm, Hs] dir y
+  place tuerca as tuerca_1 at [E, -19 mm, Hs] dir y
+  place m5x12 as m5x12_0 at [W, -24 mm, Hs] dir y
+  place arandela as arandela_0 at [W, -24 mm, Hs] dir y
+  place m2x6 as m2x6_0 at [W - 19.4 mm, 25.5 mm, Hs] dir -y
+  place m2x6 as m2x6_1 at [W + 8.4 mm, 25.5 mm, Hs] dir -y
+  place m2x6d as m2x6d_0 at [W - 7 mm, 12.5 mm, Hs] dir y
+  place m2x6d as m2x6d_1 at [W + 7 mm, 12.5 mm, Hs] dir y
+  place m2x8 as m2x8_0 at [W + 36.5 mm, 0 mm, Hs + 8.4 mm] dir -x
+  place m2x8 as m2x8_1 at [W + 36.5 mm, 0 mm, Hs - 19.4 mm] dir -x
+  place m2x8 as m2x8_2 at [W + 50 mm, -21 mm, Hs + 18.6 mm] dir -x
+  place m2x8 as m2x8_3 at [W + 50 mm, -21 mm, Hs - 18.6 mm] dir -x
+  place m2x8 as m2x8_4 at [W + 50 mm, 21 mm, Hs + 18.6 mm] dir -x
+  place m2x8 as m2x8_5 at [W + 50 mm, 21 mm, Hs - 18.6 mm] dir -x
+  place m2x8 as m2x8_6 at [W + 45 mm, 0 mm, Hs] dir -x
+  joint giro_base = revolute base torreta axis z at [0, 0, 52] mm limits -90 deg to 90 deg motor torque 1.96 Nm speed 60 deg/s
+  joint hombro = revolute torreta brazo_a axis y at [0 mm, 0 mm, Hs] limits -90 deg to 10 deg motor torque 1.96 Nm speed 60 deg/s
+  joint codo = revolute brazo_a ante_a axis y at [E, 0 mm, Hs] limits -15 deg to 87 deg motor torque 1.96 Nm speed 60 deg/s
+  joint giro_muneca = revolute ante_a muneca axis y at [W, 0 mm, Hs] limits -75 deg to 75 deg motor torque 0.2 Nm speed 60 deg/s
+  joint giro_pinon = revolute muneca pinon axis x at [W + 41.2 mm, 0 mm, Hs] limits 0 deg to 125 deg motor torque 0.2 Nm speed 90 deg/s
+  joint cierre_a = slider muneca dedo_a axis -y at [W + 44 mm, 0 mm, Hs + 12 mm] limits 0 mm to 15.3 mm
+  joint cierre_b = slider muneca dedo_b axis y at [W + 44 mm, 0 mm, Hs - 12 mm] limits 0 mm to 15.3 mm
+  couple crem_a = screw giro_pinon cierre_a pitch 43.982 mm
+  couple crem_b = screw giro_pinon cierre_b pitch 43.982 mm
+  joint f_servo_base = fixed base servo_base
+  joint f_disco_base = fixed torreta disco_base
+  joint f_rod_base = fixed base rod_base
+  joint f_servo_hombro = fixed torreta servo_hombro
+  joint f_disco_hombro = fixed brazo_a disco_hombro
+  joint f_brazo_b = fixed brazo_a brazo_b
+  joint f_barra_brazo = fixed brazo_a barra_brazo
+  joint f_rod_hombro = fixed brazo_b rod_hombro
+  joint f_servo_codo = fixed brazo_a servo_codo
+  joint f_disco_codo = fixed ante_a disco_codo
+  joint f_ante_b = fixed ante_a ante_b
+  joint f_barra_ante = fixed ante_a barra_ante
+  joint f_rod_codo = fixed ante_b rod_codo
+  joint f_servo_muneca = fixed ante_a servo_muneca
+  joint f_disco_muneca = fixed muneca disco_muneca
+  joint f_rod_muneca = fixed ante_b rod_muneca
+  joint f_servo_pinza = fixed muneca servo_pinza
+  joint f_goma_a = fixed dedo_a goma_a
+  joint f_goma_b = fixed dedo_b goma_b
+  joint f_tapa = fixed muneca tapa
+  joint f_m4x8_0 = fixed base m4x8_0
+  joint f_m4x8_1 = fixed base m4x8_1
+  joint f_m4x8_2 = fixed base m4x8_2
+  joint f_m4x8_3 = fixed base m4x8_3
+  joint f_m4x8_4 = fixed torreta m4x8_4
+  joint f_m4x8_5 = fixed torreta m4x8_5
+  joint f_m4x8_6 = fixed torreta m4x8_6
+  joint f_m4x8_7 = fixed torreta m4x8_7
+  joint f_m4x8_8 = fixed brazo_a m4x8_8
+  joint f_m4x8_9 = fixed brazo_a m4x8_9
+  joint f_m4x8_10 = fixed brazo_a m4x8_10
+  joint f_m4x8_11 = fixed brazo_a m4x8_11
+  joint f_m3x8_0 = fixed torreta m3x8_0
+  joint f_m3x6_0 = fixed brazo_a m3x6_0
+  joint f_m3x6_1 = fixed ante_a m3x6_1
+  joint f_m3x8_1 = fixed torreta m3x8_1
+  joint f_m3x6_2 = fixed brazo_a m3x6_2
+  joint f_m3x6_3 = fixed ante_a m3x6_3
+  joint f_m3x8_2 = fixed torreta m3x8_2
+  joint f_m3x6_4 = fixed brazo_a m3x6_4
+  joint f_m3x6_5 = fixed ante_a m3x6_5
+  joint f_m3x8_3 = fixed torreta m3x8_3
+  joint f_m3x6_6 = fixed brazo_a m3x6_6
+  joint f_m3x6_7 = fixed ante_a m3x6_7
+  joint f_m3x6c_0 = fixed torreta m3x6c_0
+  joint f_m3x6c_1 = fixed brazo_a m3x6c_1
+  joint f_m3x6c_2 = fixed ante_a m3x6c_2
+  joint f_m3x10_0 = fixed brazo_a m3x10_0
+  joint f_m3x10_1 = fixed brazo_b m3x10_1
+  joint f_m3x10_2 = fixed brazo_a m3x10_2
+  joint f_m3x10_3 = fixed brazo_b m3x10_3
+  joint f_m3x10_4 = fixed ante_a m3x10_4
+  joint f_m3x10_5 = fixed ante_b m3x10_5
+  joint f_m3x10_6 = fixed ante_a m3x10_6
+  joint f_m3x10_7 = fixed ante_b m3x10_7
+  joint f_m5x25_0 = fixed torreta m5x25_0
+  joint f_tuerca_0 = fixed brazo_b tuerca_0
+  joint f_m5x25_1 = fixed brazo_b m5x25_1
+  joint f_tuerca_1 = fixed ante_a tuerca_1
+  joint f_m5x12_0 = fixed ante_b m5x12_0
+  joint f_arandela_0 = fixed ante_b arandela_0
+  joint f_m2x6_0 = fixed ante_a m2x6_0
+  joint f_m2x6_1 = fixed ante_a m2x6_1
+  joint f_m2x6d_0 = fixed muneca m2x6d_0
+  joint f_m2x6d_1 = fixed muneca m2x6d_1
+  joint f_m2x8_0 = fixed muneca m2x8_0
+  joint f_m2x8_1 = fixed muneca m2x8_1
+  joint f_m2x8_2 = fixed tapa m2x8_2
+  joint f_m2x8_3 = fixed tapa m2x8_3
+  joint f_m2x8_4 = fixed tapa m2x8_4
+  joint f_m2x8_5 = fixed tapa m2x8_5
+  joint f_m2x8_6 = fixed pinon m2x8_6
+  clear libre = time 90 s "el brazo se mueve sin chocar"
+}

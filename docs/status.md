@@ -1,5 +1,7 @@
 # Estado
 
+Lo que falta y lo futuro, todo junto y por orden: `docs/pendiente.md`.
+
 Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
 
 ## Interfaz sencilla (rama `interfaz-simple`, sin unir a `main`)

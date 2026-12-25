@@ -8,7 +8,7 @@
 3. Une la base al suelo: junta `fixed` sin `parent`, o `anchors` solo para esa simulación. Si no, se cae.
 4. `joints(do="set_value")` recorre el movimiento sin física: mira si es el que esperabas y vuelve con `joints(do="reset")`.
 5. `parts_edit(do="material")` en todo: sin masa no hay física que valga.
-6. `motion_simulate`. Con `draft: true` para probar y sin él para el dato que vas a contar. Mueve con `targets` (posición, velocidad o par). La primera vez tarda más porque calcula las formas de choque.
+6. `motion_simulate`. Con `draft: true` para probar y sin él para el dato que vas a contar. Mueve con `targets` (posición, velocidad o par). La primera vez tarda más porque calcula las formas de choque. Para elegir motores no hace falta simular: `joints(do="hold", loads=[…])` da el par que pide cada junta para sostenerse y su margen en la peor postura.
 7. `motion_results(do="series")` para una curva y `motion_results(do="playback")` para enseñársela al usuario.
 8. Simula hasta **los dos** límites: pueden estar mal puestos y que otra pieza, o la mesa, frene antes.
 

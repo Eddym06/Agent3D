@@ -14,6 +14,7 @@ ForgeDown es el lenguaje de Agent3D: la pieza es su texto y se rehace al cambiar
 
 ## Cambiarla
 - Una medida: `forge(do="edit", part, params: {"ancho": 50})`.
+- En un conjunto grande con `clear` o `reach`, ajusta con `travels: false` y pasa el último cambio sin él.
 - Una línea: `edits: [{"old": "round 2 mm", "new": "round 3 mm"}]`, con el trozo exacto de `forge(do="read")`.
 - Las juntas, notas y estudios que apuntaban a sus caras las siguen. Mira `suspect_joints` si aparece.
 - `design_drifted`: alguien la retocó por otro lado. Cuéntalo antes de usar `drift: "discard"`, que pierde ese cambio.

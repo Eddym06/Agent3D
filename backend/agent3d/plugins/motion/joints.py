@@ -428,12 +428,13 @@ def fix_hardware(ctx: Context, p: HardwareParams) -> dict[str, Any]:
 def list_(ctx: Context) -> dict[str, Any]:
     """Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta
     (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada. Como IA, las uniones fijas
-    sin problemas vienen aparte y resumidas, en `fixed`."""
+    sin problemas vienen aparte y resumidas, en `fixed`, y `count` dice cuántas hay en total."""
     mech = Mechanism.build(ctx.doc)
     used = {x for j in ctx.doc.joints.values() for x in (j.parent, j.child)}
     rows = [describe(mech, j) for j in ctx.doc.joints.values()]
     short = [r for r in rows if ctx.actor == "agent" and r["type"] == "fixed" and "detached" not in r]
     return {
+        "count": len(rows),
         "joints": [r for r in rows if r not in short],
         **({"fixed": [{k: r[k] for k in ("id", "name", "parent", "child")} for r in short]} if short else {}),
         **({"couplings": [c.model_dump() for c in ctx.doc.couplings.values()]} if ctx.doc.couplings else {}),

@@ -11,13 +11,13 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from ...core.bus import CommandSpec, registry
 from ...core.errors import A3DError
+from .shorten import START, shorten, weight
 from .toolset import ALIASES, GROUPS
 
 if TYPE_CHECKING:
     from ...core.runtime import Runtime
 
 Format = Literal["openai", "openai-responses", "anthropic", "gemini", "mcp"]
-MAX_CHARS = 60_000
 MAX_PNG = 600_000  # En base64 ocupa un tercio más
 _CONFIRM = {
     "type": "boolean",
@@ -361,9 +361,8 @@ def _batch(rt: Runtime, arguments: dict[str, Any], wait: float) -> dict[str, Any
         done.append(out["result"])
     if arguments.get("look") is True:
         images += _call(rt, "agent.look", {}, wait)["images"]
-    if len(json.dumps(done, ensure_ascii=False)) > MAX_CHARS:
-        done = [None] * (len(done) - 1) + [done[-1]]
-    return {"ok": True, "result": {"results": done}, "images": images}
+    out = _fitting({"results": done})
+    return {"ok": True, "images": images, **out}
 
 
 def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 45) -> dict[str, Any]:
@@ -435,9 +434,13 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
         path = image_path(rt, result["image"]["id"])
         if path.is_file():
             images.append(_picture(path))
-    size = len(json.dumps(result, ensure_ascii=False))
-    if size > MAX_CHARS:
-        return {"ok": False, "images": images, "error": {
-            "code": "result_too_large", "message": f"La respuesta ocupa {size} caracteres, demasiado para leerla entera.",
-            "hint": "La acción sí se realizó. Pide menos: limita `parts`, `include` o el número de muestras.", "details": None}}
-    return {"ok": True, "result": result, "images": images}
+    return {"ok": True, "images": images, **_fitting(result)}
+
+
+def _fitting(result: Any) -> dict[str, Any]:
+    """El resultado tal cual o, si es enorme, resumido y diciendo qué falta. La acción se hizo igual."""
+    if weight(result) <= START:
+        return {"result": result}
+    short, cut = shorten(result)
+    return {"result": short, "shortened": cut,
+            "note": "La acción se hizo. La respuesta era muy larga y va resumida: en `shortened` está lo que falta. Para verlo, pide menos cosas a la vez (`parts`, `include` o menos muestras)."}

@@ -520,6 +520,43 @@ def _smooth(shape: Shape, edges: list[Any]) -> list[bool]:
     return out
 
 
+def soften_fitting(shape: Shape, edges: list[Any], size: float, chamfer: bool) -> tuple[Shape, list[int]]:
+    """Redondea las aristas que lo admiten a la vez. Devuelve la pieza y las que se quedan vivas."""
+    soft = _smooth(shape, edges)
+
+    def attempt(some: list[int]) -> Shape | None:
+        try:
+            op = (BRepFilletAPI_MakeChamfer if chamfer else BRepFilletAPI_MakeFillet)(shape.wrapped)
+            for i in some:
+                op.Add(size, edges[i])
+            op.Build()
+            out = Shape.cast(op.Shape()) if op.IsDone() else None
+        except Exception:
+            return None
+        return out if _ok(out) and abs(volume(out) - volume(shape)) > 1e-9 else None  # type: ignore[arg-type]
+
+    good: list[int] = []
+    best: Shape | None = None
+
+    def add(some: list[int]) -> None:
+        """Mete el grupo entero si cabe con lo ya hecho; si no, lo parte."""
+        nonlocal good, best
+        if not some:
+            return
+        if (out := attempt(good + some)) is not None:
+            good, best = good + some, out
+        elif len(some) > 1:
+            add(some[: len(some) // 2])
+            add(some[len(some) // 2:])
+
+    live = [i for i, s in enumerate(soft) if not s]
+    add(live)
+    if best is None:
+        what = "chaflán" if chamfer else "radio"
+        raise _failed(f"Ese {what} no cabe en ninguna de esas aristas.", "Prueba con una medida menor.", largest=0)
+    return best, [i for i in live if i not in good]
+
+
 def soften(shape: Shape, edges: list[Any], size: float, chamfer: bool, names: list[str] | None = None) -> Shape:
     """Redondea o achaflana unas aristas (TopoDS_Edge). `names` son sus ids, para decir cuáles estorban."""
     soft = _smooth(shape, edges)

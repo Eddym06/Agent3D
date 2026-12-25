@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import itertools
 import math
+import threading
 import time
+from collections import OrderedDict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import fcl
@@ -508,6 +510,36 @@ class Mesh:
     error: float
 
 
+class Recent:
+    """Lo último que se calculó sobre unas formas, para no repetirlo si el diseño cambia en otra parte. Las formas se reconocen por ser el
+    mismo objeto (los pasos sin cambios lo devuelven): se guardan con el resultado para que su identidad no pueda pasar a otra."""
+
+    def __init__(self, size: int) -> None:
+        self.size, self.kept, self.lock = size, OrderedDict(), threading.Lock()
+
+    def get(self, key: Any) -> Any:
+        with self.lock:
+            if key not in self.kept:
+                return None
+            self.kept.move_to_end(key)
+            return self.kept[key][0]
+
+    def put(self, key: Any, value: Any, shapes: Sequence[Any]) -> Any:
+        with self.lock:
+            self.kept[key] = (value, tuple(shapes))
+            while len(self.kept) > self.size:
+                self.kept.popitem(last=False)
+        return value
+
+
+MESHES = Recent(300)
+CLEARS = Recent(6)
+
+
+def mesh_of(shape: Any) -> Mesh:
+    return MESHES.get(id(shape)) or MESHES.put(id(shape), _new_mesh(shape), [shape])
+
+
 def _weld(vertices: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     if len(vertices) == 0 or len(triangles) == 0:
         return vertices, triangles
@@ -526,7 +558,7 @@ def _tree(vertices: np.ndarray, triangles: np.ndarray) -> fcl.BVHModel:
     return model
 
 
-def mesh_of(shape: Any) -> Mesh:
+def _new_mesh(shape: Any) -> Mesh:
     box = shape.bounding_box(optimal=True)
     lo = np.array([box.min.X, box.min.Y, box.min.Z], float)
     hi = np.array([box.max.X, box.max.Y, box.max.Z], float)
@@ -566,6 +598,20 @@ def _box_gaps(los: np.ndarray, his: np.ndarray, first: np.ndarray, second: np.nd
     a_lo, a_hi, b_lo, b_hi = los[first], his[first], los[second], his[second]
     gaps = np.maximum(0.0, np.maximum(a_lo - b_hi, b_lo - a_hi))
     return np.linalg.norm(gaps, axis=1)
+
+
+def _apart(meshes: list[Mesh], worlds: np.ndarray, first: np.ndarray, second: np.ndarray) -> np.ndarray:
+    """De unas parejas cuyas cajas del mundo se cruzan, cuáles están separadas si se mira la caja de cada una en sus propios ejes."""
+    corners = np.stack([m.corners for m in meshes])
+    low, high = corners.min(axis=1), corners.max(axis=1)
+    out = np.zeros(len(first), bool)
+    for one, two in ((first, second), (second, first)):
+        turn = worlds[one, :3, :3]
+        # Las esquinas de la segunda, vistas desde los ejes de la primera
+        seen = np.einsum("nij,nkj->nki", worlds[two, :3, :3], corners[two]) + worlds[two, None, :3, 3] - worlds[one, None, :3, 3]
+        seen = np.einsum("nji,nkj->nki", turn, seen)
+        out |= ((seen.min(axis=1) > high[one] + 1e-6) | (seen.max(axis=1) < low[one] - 1e-6)).any(axis=1)
+    return out
 
 
 def placed_objects(meshes: list[Mesh], worlds: np.ndarray) -> list[fcl.CollisionObject]:
@@ -666,6 +712,9 @@ def _exact_distance_point(shape: Any, point: tuple[float, float, float]) -> tupl
 # --- Regla clear ----------------------------------------------------------------------------------
 
 
+REFINED = 6  # parejas alrededor de las que se busca con detalle
+
+
 def _note_for(positions: int, truncated: bool, seconds: float, error: float, extra: list[str]) -> str:
     said = [f"Aproximado: se miraron {positions} posiciones (mallas con error hasta {error:.3g} mm) y los choques se confirman con el sólido exacto.",
             "No encontrar un choque no demuestra que no exista en todo el movimiento."]
@@ -676,6 +725,26 @@ def _note_for(positions: int, truncated: bool, seconds: float, error: float, ext
 
 
 def clear_run(
+    name: str,
+    pieces: list[Any],
+    joints: list[Any],
+    fits: list[Any],
+    min_required: float | None,
+    time_limit: float,
+    label: str = "",
+    couplings: Sequence[Any] = (),
+) -> ClearOut:
+    """Como `_clear_run`, pero si nada de lo que se mueve ha cambiado devuelve lo que ya salió. Un resultado cortado por tiempo no se guarda."""
+    key = (min_required, repr(joints), repr(fits), repr(couplings), tuple((p.name, id(p.body.shape), np.round(p.matrix, 9).tobytes()) for p in pieces))
+    if (known := CLEARS.get(key)) is not None:
+        return replace(known, name=name, label=label, clashes=list(known.clashes))
+    out = _clear_run(name, pieces, joints, fits, min_required, time_limit, label, couplings)
+    if not out.truncated:
+        CLEARS.put(key, out, [p.body.shape for p in pieces])
+    return replace(out, clashes=list(out.clashes))
+
+
+def _clear_run(
     name: str,
     pieces: list[Any],
     joints: list[Any],
@@ -747,8 +816,27 @@ def clear_run(
     los0, his0 = _aabbs(meshes, worlds0)
     objs0 = placed_objects(meshes, worlds0)
     global_best_gap = math.inf
-    for i, j in all_pairs:
+
+    def reach_of_interest() -> float:
+        """Solo se afinan las REFINED parejas más cercanas a chocar: una holgura mayor que la última de ellas no cambia nada."""
+        scores = [state["min_score"] for state in info.values() if not state["permanent"]]
+        return math.inf if len(scores) < REFINED else float(np.partition(np.array(scores), REFINED - 1)[REFINED - 1])
+
+    ordered = np.array(all_pairs, int).reshape(-1, 2)
+    boxes0 = _box_gaps(los0, his0, ordered[:, 0], ordered[:, 1])
+    limit = math.inf
+    for n, p in enumerate(np.argsort(boxes0, kind="stable")):
+        i, j = int(ordered[p, 0]), int(ordered[p, 1])
         key = pair_key(i, j)
+        if n % 50 == 0:
+            limit = reach_of_interest()
+        if boxes0[p] > max(limit, global_best_gap, 2 * max_error, 0.01):
+            # Más lejos que todo lo que se va a mirar: basta con saber que está al menos a esa distancia.
+            state = ensure(i, j)
+            state["baseline_gap"] = state["min_score"] = state["nonclash_gap"] = float(boxes0[p])
+            state["best_config"], state["nonclash_config"] = mount_x.copy(), mount_x.copy()
+            state["best_point"] = (los0[i] + his0[i] + los0[j] + his0[j]) / 4
+            continue
         state = ensure(i, j)
         a, b = pieces[i].name, pieces[j].name
         collide, volume, depth, point = _mesh_overlap(meshes[i], meshes[j], worlds0[i], worlds0[j], (objs0[i], objs0[j]))
@@ -783,9 +871,12 @@ def clear_run(
             manifold_cache[key] = mesh.manifold.transform(np.hstack([world[:3, :3], world[:3, 3].reshape(3, 1)]))
         return manifold_cache[key]
 
-    def mesh_pair(k: int, other: int, worlds: np.ndarray, objs: list[fcl.CollisionObject], config_id: int) -> tuple[bool, float, float, np.ndarray | None]:
+    def mesh_pair(k: int, other: int, worlds: np.ndarray, objs: list[fcl.CollisionObject], config_id: int, far: bool = False) -> tuple[bool, float, float, np.ndarray | None] | None:
+        """Con `far`, None si no se tocan: cuánto les separa no hace falta."""
         oa, ob = objs[k], objs[other]
         hit = fcl.collide(oa, ob, fcl.CollisionRequest(), fcl.CollisionResult())
+        if not hit and far:
+            return None
         if not hit:
             gap, point = _mesh_gap((oa, ob))
             return False, gap, 0.0, point
@@ -808,6 +899,7 @@ def clear_run(
         center = (np.array(box[:3], float) + np.array(box[3:], float)) / 2
         return True, volume, 2 * volume / area, center
 
+    seen_rel: dict[tuple[int, int], tuple[bytes, bool]] = {}  # último sitio de cada pareja y si se miró sin distancia
     for config_id, x in enumerate(motion.base_samples()):
         if budget.expired():
             break
@@ -822,12 +914,25 @@ def clear_run(
         if len(moving_pairs):
             gaps = _box_gaps(los, his, pair_first, pair_second)
             need = np.flatnonzero((gaps == 0.0) | (gaps < global_best_gap + 1e-9))
+            limit = max(reach_of_interest(), global_best_gap)
+            if limit <= 1e-9 and len(need):  # Solo importa si chocan: fuera las que se ven separadas en sus propios ejes
+                need = need[~_apart(meshes, worlds, pair_first[need], pair_second[need])]
             for p in need:
                 if budget.expired():
                     break
                 i, j = int(pair_first[p]), int(pair_second[p])
                 state = info[pair_key(i, j)]
-                collide, gap_or_volume, depth, point = mesh_pair(i, j, worlds, objs, config_id)
+                far = limit <= 1e-9
+                # Cómo está una respecto a la otra: al mover una sola unión, casi todas las parejas siguen igual que antes.
+                here = np.round(worlds[i, :3, :3].T @ np.hstack([worlds[j, :3, :3], (worlds[j, :3, 3] - worlds[i, :3, 3])[:, None]]), 7).tobytes()
+                last = seen_rel.get((i, j))
+                if last is not None and last[0] == here and last[1] == far:
+                    continue  # Ya se miró así: no puede dar nada nuevo
+                found = mesh_pair(i, j, worlds, objs, config_id, far)
+                seen_rel[i, j] = (here, far)
+                if found is None:
+                    continue
+                collide, gap_or_volume, depth, point = found
                 if collide:
                     excess = max(depth - state["baseline_depth"], 0.0)
                     score = -excess
@@ -941,7 +1046,7 @@ def clear_run(
         ((state["min_score"], key) for key, state in info.items() if state["best_config"] is not None and (state["min_score"] < 0 or not state["permanent"])),
         key=lambda item: item[0],
     )
-    for _, (i, j) in ranked[:6]:
+    for _, (i, j) in ranked[:REFINED]:
         if budget.expired():
             break
         state = info[(i, j)]

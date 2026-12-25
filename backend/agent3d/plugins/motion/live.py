@@ -323,7 +323,7 @@ class Live:
                     del self.grips[who]
                     continue
                 self._tug(g)
-            mujoco.mj_step(m, d)
+            self.b.step()
             if m.neq:
                 self._slip()
             if d.ncon:
@@ -339,7 +339,9 @@ class Live:
         m, d = self.b.model, self.b.data
         for i, at in self.screws:
             row = np.flatnonzero((d.efc_type[:d.ne] == mujoco.mjtConstraint.mjCNSTR_EQUALITY) & (d.efc_id[:d.ne] == i))
-            if len(row) and abs(d.efc_force[row[0]]) > SCREW:
+            slide = m.jnt_type[m.eq_obj2id[i]] == mujoco.mjtJoint.mjJNT_SLIDE and m.jnt_type[m.eq_obj1id[i]] == mujoco.mjtJoint.mjJNT_HINGE
+            scale = abs(float(m.eq_data[i, 1])) if slide else 1.0  # par en el giro -> fuerza en la corredera
+            if len(row) and abs(d.efc_force[row[0]]) * scale > SCREW:
                 m.eq_data[i, 0] = d.qpos[at[0]] - m.qpos0[at[0]] - m.eq_data[i, 1] * (d.qpos[at[1]] - m.qpos0[at[1]])
 
     def _point(self, g: Grip) -> np.ndarray:
@@ -652,8 +654,13 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
     floor = min(0.0, _lowest(doc, store)) if p.floor else None
     if staging and staging.floor is not None:
         floor = staging.floor
-    built = build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors,
-                  extras=staging.extras if staging else (), couplings=staging.couplings if staging else ())
+    make = lambda: build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors,  # noqa: E731
+                         extras=staging.extras if staging else (), couplings=staging.couplings if staging else ())
+    built = make()
+    if p.draft and built.false_start:
+        # Las envolventes empiezan metidas una en otra donde las piezas no se tocan (unos dedos alrededor de un objeto): se calcula su forma.
+        hulls |= convex_parts(app.jobs, store, [doc.parts[x].geometry for x in sorted(built.false_start)], draft=False, job=job)
+        built = make()
     if built.model.nbody < 2 and not linked:
         raise A3DError("nothing_moves", "Todas las piezas están fijas: no hay nada que mover.",
                        hint="Quita algún anclaje o cambia una unión fija por otra junta.")

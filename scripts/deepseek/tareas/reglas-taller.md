@@ -5,6 +5,7 @@ Empieza leyendo `CLAUDE.md`, `docs/architecture.md` y el plugin que toca la tare
 Reglas:
 - Todo pasa por un comando del bus. La IA tiene que saber usarlo leyendo solo su descripción: parámetros con unidades, resultado y errores.
 - Identificadores del código en inglés; textos, comentarios y documentos en español. Líneas compactas, sin abreviar nombres.
+- Gmsh y CalculiX sí se pueden lanzar aquí, por las funciones que ya usa `fea` (nunca se importan). Compruébalo todo de verdad: no dejes un cálculo sin ejecutar.
 - Sin dependencias nuevas. Ya están build123d, OCP, lib3mf, ezdxf, trimesh, manifold3d, numpy y scipy.
 - Lo imposible se niega con `A3DError(código, qué pasa, status=422, hint=cómo salir)`. Nunca se arregla en silencio.
 - Un resultado aproximado lo dice en el propio resultado, con cuánto se aparta. Un resultado incompleto, también.
