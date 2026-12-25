@@ -641,9 +641,23 @@ def _heads(app: Any) -> list[tuple[str, dict[str, Any]]]:
     return out
 
 
-def _stale(doc: Document, head: dict[str, Any]) -> str | None:
+def _stale(doc: Document, head: dict[str, Any], app: Any = None) -> str | None:
     """Por qué ya no corresponde al diseño; None si sigue al día."""
-    study = studies(doc).get(head["summary"]["study"])
+    summary = head["summary"]
+    if summary.get("origin") == "motion" or head.get("motion_run"):
+        run_id = head.get("motion_run") or summary.get("motion_run")
+        if app is not None and run_id and f"motion/{run_id}" not in app.project.results:
+            return "La simulación se borró."
+        from ..motion.simulate import design_key as motion_design
+        if motion_design(doc) != head["design"]:
+            return "El diseño cambió desde la simulación."
+        part = doc.parts.get(summary.get("part"))
+        if part is None:
+            return "La pieza ya no existe."
+        if part.geometry != head.get("geometry"):
+            return "La forma de la pieza cambió."
+        return None
+    study = studies(doc).get(summary["study"])
     if study is None:
         return "El estudio se borró."
     if study.part not in doc.parts:
@@ -659,7 +673,7 @@ def listing(app: Any) -> list[dict[str, Any]]:
     doc = app.project.document
     out = []
     for _, h in _heads(app):
-        s, stale = h["summary"], _stale(doc, h)
+        s, stale = h["summary"], _stale(doc, h, app)
         out.append({"result": h["id"], "study": s["study"], "part": s["part"], "title": h["title"], "created": h["created"], "quality": s["quality"], "draft": s["draft"],
                     "model": s["model"], "material_name": s["material_name"], "max_von_mises": s["max_von_mises"]["value"], "max_displacement": s["max_displacement"]["value"],
                     "factor": s["factor"], "stale": stale is not None, "stale_reason": stale})
@@ -697,7 +711,7 @@ class ResultParams(Params):
 def get_result(ctx: Context, p: ResultParams) -> dict[str, Any]:
     """Resumen completo de un cálculo: el mismo que devolvió fea.solve, y si está desfasado respecto al diseño actual."""
     head = results.header(_raw(ctx.app, p.result))[0]
-    stale = _stale(ctx.doc, head)
+    stale = _stale(ctx.doc, head, ctx.app)
     return {"result": head["id"], "title": head["title"], "stale": stale is not None, "stale_reason": stale, **head["summary"],
             "fields": head["fields"]}
 

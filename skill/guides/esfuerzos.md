@@ -14,6 +14,15 @@
 
 Cuando ya sepas las caras, manda los pasos 3 a 7 juntos con `batch`; `"$1.id"` es el estudio recién creado.
 
+## Desde el movimiento
+Para una pieza que trabaja dentro de un mecanismo, no copies fuerzas a mano:
+1. Simula con `motion_simulate` (mira [simulación](simulacion.md)). La simulación debe ser de la versión actual: si es antigua, repítela.
+2. Calcula con `fea_results(do="from_motion", run="run_1a2b3c4d", quality="draft", instants=2)`. Sin `parts` se calculan las que reciben carga; `instants` elige los peores instantes por fuerza, par, contactos e inercia (no más de 8 por pieza).
+3. Lee `parts` ordenadas de peor a mejor: `factor`, `max_von_mises`, `max_displacement`, `time_s`, `instant`, `dominant_load` y `equilibrium_error_percent`. Cada resultado queda guardado: `fea_results(do="show", result="res_…")`.
+
+Ejemplo corto para un brazo con una carga en la punta: simula con `motion_simulate` y luego pide
+`fea_results(do="from_motion", quality="draft")`. El resultado usa las fuerzas y pares vectoriales de cada junta, los contactos con su punto, el peso y la inercia de cada punto. No inventa una sujeción: fija solo los seis grados de libertad sobrantes en puntos de reacción casi nula y da el desequilibrio. **Si `equilibrium_error_percent` pasa del 2 %, no hay factor fiable** y lo dice. Los avisos indican qué caras se usaron para cada junta o contacto, y si no se encontró una cara no se coloca la carga en cualquier sitio. Un pico de choque de un solo paso se distingue de una carga sostenida: si el peor instante es un pico, la cifra es orientativa.
+
 ## Cómo leerlo
 - `factor` 1 = empieza a deformarse para siempre (o a romper, si `basis` es `ultimate`). Un factor de cientos casi siempre delata una carga o una unidad equivocada.
 - `mesh_dependent: true`: el máximo está en una esquina viva o en el borde de una fijación y crece al afinar. Usa `max_away` y `factor_away`, y dilo.

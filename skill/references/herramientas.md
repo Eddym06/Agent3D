@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 246 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 247 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2068,6 +2068,19 @@ Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra
 - `study` (texto): Vacío = el estudio activo
 - `name` (texto; por defecto `""`): Vacío = el del original con un número
 
+
+### fea_results(do="from_motion")
+*Resistencia desde una simulación* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula la resistencia de una o varias piezas a partir de una simulación guardada: mueve el mecanismo con motion_simulate y aquí se usan sus fuerzas y pares vectoriales por junta (N, N·m), los contactos con su punto, el peso y la propia inercia de cada punto. No inventa una sujeción: fija los seis grados de libertad sobrantes en puntos de reacción casi nula y comprueba que la reacción sea pequeña; da el desequilibrio; si pasa del 2 %, no da un factor como bueno. Elige las caras reales de cada junta (agujero, eje o asiento) y dice cuáles; si no encuentra ninguna, lo avisa y no aplica esa carga en un sitio inventado. Distingue los instantes sostenidos de los picos de un choque de un solo paso y dice cuál usa. Devuelve las piezas ordenadas de peor a mejor, con factor de seguridad, tensión máxima de von Mises y su punto (MPa), deformación máxima (mm), instante (s), carga dominante y equilibrio; cada resultado queda guardado para fea_results(do="show"). Es una estimación de cuerpos rígidos llevada a una pieza elástica: orienta el diseño y no certifica nada. Se niega con run_old/run_stale si la simulación es anterior a los vectores o de otro diseño (hay que repetirla), con part_not_simulated si la pieza no estaba en ella, y con mesh_open/brep_missing/not_one_solid si la geometría no sirve.
+
+- `run` (texto): Id de la simulación guardada; vacío = la última
+- `parts` (lista de texto): Piezas a calcular; vacío = las que reciben carga en la simulación
+- `instants` (entero; de 1 a 8; por defecto `3`): Instantes por pieza que se calculan (los peores por carga real: fuerza, par, contactos e inercia)
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado; normal; fine = más elementos, puede tardar minutos y usar varios GB
+
+`fea_results({"do": "from_motion", "run": "run_1a2b3c4d", "quality": "draft", "instants": 2})`  
+`fea_results({"do": "from_motion", "parts": ["p_brazo"], "instants": 1})`  
 
 ### fea_results(do="get")
 *Leer resultado de resistencia* · consulta

@@ -2,12 +2,22 @@
 
 Resultado binario A3DS (little endian), en /api/x/motion/runs/{id}:
     4 bytes  «A3DS»
-    u32      versión (1)
+    u32      versión (1 o 2)
     u32      longitud de la cabecera JSON, rellena con espacios a múltiplo de 4
-    JSON     {id, times: n, parts: [id...], channels: [{joint, key, unit}...], summary: {...}, ...}
+    JSON     {id, times: n, parts: [id...], channels: [{joint, key, unit}...], summary: {...}, motion: {...}}
     f32[]    tiempos, s (n)
     f32[]    poses x y z qx qy qz qw en mm, por fotograma y pieza (n * piezas * 7)
     f32[]    canales por fotograma (n * canales)
+
+La versión 2 añade, tras los canales, lo que necesita la resistencia:
+    f32[]    par y fuerza de cada junta en su origen, mundo: 9 valores [px,py,pz mm, fx,fy,fz N, tx,ty,tz N*mm]
+             por fotograma y junta (n * juntas * 9), en el orden de motion.joints
+    f32[]    cinemática de cada cuerpo MuJoCo: 12 valores [com xyz mm mundo, a_com xyz m/s², alfa xyz rad/s², omega xyz rad/s]
+             por fotograma y cuerpo (n * cuerpos * 12); el cuerpo 0 (suelo) va a cero
+    u32[]    offset de los contactos de cada fotograma (n + 1)
+    f32[]    contactos agregados por pareja de piezas y fotograma: 11 valores
+             [pieza_a, pieza_b, punto xyz mm mundo, fuerza xyz N sobre b, momento xyz N*mm respecto al punto]
+             pieza_a = -1 es el suelo. El orden de las piezas es el de `parts`.
 """
 
 from __future__ import annotations
@@ -78,6 +88,11 @@ class Record:
     gap: float  # mm, apertura máxima de los lazos
     gained: float  # J ganados sin motores ni cargas
     touches: list[tuple[tuple[int, int], Any, Any]] = field(default_factory=list)  # poses en el pico de cada choque
+    wrenches: np.ndarray | None = None  # (n, juntas, 9) par y fuerza vectoriales en el origen de cada junta
+    kinematics: np.ndarray | None = None  # (n, cuerpos, 12) com, aceleración, alfa y omega de cada cuerpo
+    contact_frames: list[Any] | None = None  # por fotograma, matriz (parejas, 11) en mm y N
+    applied: list[dict[str, Any]] = field(default_factory=list)  # cargas externas de motion.simulate, en ejes de la pieza
+
 
 
 def _quat_mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -139,6 +154,80 @@ def _sample(b: Built, qpos: np.ndarray, qvel: np.ndarray, out: np.ndarray) -> No
     out[n] = d.energy[0] + d.energy[1]
 
 
+def _contact_frame(b: Built) -> list[list[float]]:
+    """Fuerza y momento de los contactos en un fotograma, agregados por pareja de piezas y su punto de aplicación."""
+    d, m = b.data, b.model
+    if not d.ncon:
+        return []
+    groups: dict[tuple[int, int], list[tuple[np.ndarray, np.ndarray]]] = {}
+    for i in range(d.ncon):
+        res = np.zeros(6)
+        mujoco.mj_contactForce(m, d, i, res)
+        local = res[:3]
+        if float(np.linalg.norm(local)) <= 1e-12:
+            continue
+        c = d.contact[i]
+        frame = c.frame.reshape(3, 3)
+        force = local @ frame  # las filas de frame son los ejes del contacto; +normal empuja a geom2
+        point = np.asarray(c.pos, float) / MM  # mm
+        p1, p2 = int(b.geom_part[int(c.geom1)]), int(b.geom_part[int(c.geom2)])
+        if p1 < 0 and p2 < 0:
+            continue
+        if p1 < 0:
+            key, on_high = (-1, p2), force.copy()
+        elif p2 < 0:
+            key, on_high = (-1, p1), -force
+        else:
+            low, high = (p1, p2) if p1 < p2 else (p2, p1)
+            key, on_high = (low, high), (force if p2 == high else -force)
+        groups.setdefault(key, []).append((point, on_high))
+    out: list[list[float]] = []
+    for (a, bb), items in sorted(groups.items()):
+        total_force = np.zeros(3)
+        mags = []
+        for _, f in items:
+            total_force += f
+            mags.append(float(np.linalg.norm(f)))
+        total = sum(mags)
+        if total <= 1e-12:
+            continue
+        point = sum((p * mag for (p, _), mag in zip(items, mags, strict=True)), np.zeros(3)) / total
+        moment = sum((np.cross(p - point, f) for p, f in items), np.zeros(3))
+        out.append([float(a), float(bb), *point.tolist(), *total_force.tolist(), *moment.tolist()])
+    return out
+
+
+def _frame_extra(b: Built, qvel: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[list[float]]]:
+    """Lo que hace falta para reconstruir las cargas de una pieza en este instante.
+
+    El estado de MuJoCo tras `mj_step` corresponde al instante t anterior a integrar: qacc, cvel y xpos son de t;
+    `qvel` es el que se copió antes de avanzar, para que la aceleración y el momento de inercia sean del mismo instante.
+    """
+    m, d = b.model, b.data
+    wrenches = np.zeros((len(b.joints), 9))
+    for k, jm in enumerate(b.joints):
+        c = d.cfrc_int[jm.body]
+        force = c[3:].copy()
+        point = d.xpos[jm.body] + d.xmat[jm.body].reshape(3, 3) @ jm.anchor
+        arm = d.subtree_com[m.body_rootid[jm.body]] - point
+        torque = c[:3] + np.cross(arm, force)
+        wrenches[k, :3] = point / MM
+        wrenches[k, 3:6] = force
+        wrenches[k, 6:9] = torque * 1000.0  # N*mm
+    kinematics = np.zeros((m.nbody, 12))
+    for body in range(1, m.nbody):
+        jp, jr = np.zeros((3, m.nv)), np.zeros((3, m.nv))
+        dp, dr = np.zeros((3, m.nv)), np.zeros((3, m.nv))
+        point = d.xipos[body].copy()
+        mujoco.mj_jacBodyCom(m, d, jp, jr, body)
+        mujoco.mj_jacDot(m, d, dp, dr, point, body)
+        kinematics[body, :3] = point / MM
+        kinematics[body, 3:6] = jp @ d.qacc + dp @ qvel
+        kinematics[body, 6:9] = jr @ d.qacc + dr @ qvel
+        kinematics[body, 9:12] = jr @ qvel
+    return wrenches, kinematics, _contact_frame(b)
+
+
 def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Record:
     m, d = b.model, b.data
     dt = float(m.opt.timestep)
@@ -150,6 +239,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
     now = np.zeros(len(channels))
     peak, peak_time = np.zeros(len(channels)), np.zeros(len(channels))
     times, poses, series = [], [], []
+    wrenches, kinematics, contact_frames = [], [], []
     pairs: dict[tuple[int, int], dict[str, float]] = {}
     signals = [(jm.actuator, *plan.signals[jm.joint.id]) for jm in b.joints if jm.joint.id in plan.signals]
     for jm in b.joints:
@@ -160,6 +250,19 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
     kinetic = 0.0
     mark = 0
     size = max(float(m.stat.extent), 0.01)
+    # Cálculo limpio en el instante t para guardar fuerzas y aceleraciones: tras mj_step, qvel ya es el del paso siguiente
+    # y rnePostConstraint daría un par algo desfasado. Se rehace el forward en el mismo MjData y se devuelve la integración a su sitio.
+    def snapshot(qpos_now: np.ndarray, qvel_now: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[list[float]], np.ndarray]:
+        post_qpos, post_qvel = d.qpos.copy(), d.qvel.copy()
+        warm = d.qacc_warmstart.copy()
+        d.qpos[:], d.qvel[:] = qpos_now, qvel_now
+        mujoco.mj_forward(m, d)
+        mujoco.mj_rnePostConstraint(m, d)
+        w, kin, contacts = _frame_extra(b, qvel_now)
+        pose_now = _poses(b)
+        d.qpos[:], d.qvel[:] = post_qpos, post_qvel
+        d.qacc_warmstart[:] = warm
+        return w, kin, contacts, pose_now
 
     for step in range(steps + 1):
         t = step * dt
@@ -202,11 +305,15 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
         if d.ncon:
             _contacts(b, pairs, t)
         if mark < frames and step >= marks[mark]:
+            nw, kin, cts, pose_now = snapshot(qpos, qvel)
             while mark < frames and step >= marks[mark]:
                 mark += 1
-            times.append(t)
-            poses.append(_poses(b))
-            series.append(now.copy())
+                times.append(t)
+                poses.append(pose_now)
+                series.append(now.copy())
+                wrenches.append(nw)
+                kinematics.append(kin)
+                contact_frames.append(cts)
             tick(step / steps, t)
         for s in plan.stops:
             v = now[column[s.joint or "", s.channel]]
@@ -216,16 +323,25 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
                 stopped = f"«{name}» ({s.channel}) {word} en t = {t:.3f} s"
         if stopped:
             if times[-1] != t:
+                nw, kin, cts, pose_now = snapshot(qpos, qvel)
                 times.append(t)
-                poses.append(_poses(b))
+                poses.append(pose_now)
                 series.append(now.copy())
+                wrenches.append(nw)
+                kinematics.append(kin)
+                contact_frames.append(cts)
             break
     if len(times) < 2:
         raise A3DError("simulation_diverged", f"La simulación falló nada más empezar: {reason or 'sin datos'}.",
                        hint="Revisa piezas solapadas, límites y ganancias de motores, o prueba en modo borrador.")
     return Record(np.array(times), np.array(poses), channels, np.array(series), peak, peak_time, _contact_list(b, pairs, dt),
                   stable, reason, stopped, gap, gained if passive and gained > 0.02 * kinetic + 1e-9 else 0.0,
-                  [(k, *c["pose"]) for k, c in pairs.items() if "pose" in c])
+                  [(k, *c["pose"]) for k, c in pairs.items() if "pose" in c],
+                  np.array(wrenches) if wrenches else np.zeros((0, len(b.joints), 9)),
+                  np.array(kinematics) if kinematics else np.zeros((0, b.model.nbody, 12)),
+                  contact_frames,
+                  [{"part": int(x.part), "force": x.force.tolist(), "torque": x.torque.tolist(),
+                    "at": x.at.tolist(), "start": float(x.start), "end": float(x.end)} for x in plan.loads])
 
 
 def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float) -> None:
@@ -375,13 +491,29 @@ def design_key(doc: Document) -> str:
 
 def encode(run_id: str, title: str, key: str, created: float, params: dict[str, Any], b: Built, rec: Record,
            summary: dict[str, Any]) -> bytes:
+    n = len(rec.times)
+    joints = [jm.joint.id for jm in b.joints]
+    nb = int(b.model.nbody)
+    wrenches = rec.wrenches if rec.wrenches is not None else np.zeros((n, len(joints), 9), "<f4")
+    kinematics = rec.kinematics if rec.kinematics is not None else np.zeros((n, nb, 12), "<f4")
+    offsets = np.zeros(n + 1, "<u4")
+    flat: list[list[float]] = []
+    for i, items in enumerate(rec.contact_frames or []):
+        flat.extend([list(map(float, row)) for row in items])
+        offsets[i + 1] = len(flat)
+    contacts = np.array(flat, "<f4").reshape(-1, 11) if flat else np.zeros((0, 11), "<f4")
     head = json.dumps({
-        "id": run_id, "title": title, "design": key, "created": created, "params": params, "times": len(rec.times),
+        "id": run_id, "title": title, "design": key, "created": created, "params": params, "times": n,
         "parts": b.parts, "channels": rec.channels, "summary": summary,
+        "motion": {"joints": joints, "part_body": [int(x) for x in b.part_body], "bodies": nb, "contacts": len(contacts),
+                   "applied": rec.applied,
+                   "units": {"joints": "mm,N,N*mm", "bodies": "mm,(m/s^2),(rad/s^2),(rad/s)", "contacts": "mm,N,N*mm"}},
     }, ensure_ascii=False, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
-    return b"".join([b"A3DS", struct.pack("<II", 1, len(head)), head, rec.times.astype("<f4").tobytes(),
-                     rec.poses.astype("<f4").tobytes(), rec.series.astype("<f4").tobytes()])
+    return b"".join([b"A3DS", struct.pack("<II", 2, len(head)), head, rec.times.astype("<f4").tobytes(),
+                     rec.poses.astype("<f4").tobytes(), rec.series.astype("<f4").tobytes(),
+                     np.asarray(wrenches, "<f4").tobytes(), np.asarray(kinematics, "<f4").tobytes(),
+                     offsets.tobytes(), contacts.tobytes()])
 
 
 @dataclass
@@ -390,6 +522,14 @@ class Run:
     times: np.ndarray
     poses: np.ndarray
     series: np.ndarray
+    version: int = 1
+    wrenches: np.ndarray | None = None  # (n, juntas, 9)
+    kinematics: np.ndarray | None = None  # (n, cuerpos, 12)
+    contact_frames: list[np.ndarray] | None = None  # por fotograma, (parejas, 11)
+    part_body: np.ndarray | None = None  # cuerpo de cada pieza de head["parts"]
+    joint_ids: list[str] | None = None
+    contact_durations: dict[tuple[int, int], float] | None = None
+    applied: list[dict[str, Any]] = field(default_factory=list)
 
 
 def header(raw: bytes) -> tuple[dict[str, Any], int]:
@@ -397,22 +537,54 @@ def header(raw: bytes) -> tuple[dict[str, Any], int]:
         if raw[:4] != b"A3DS":
             raise ValueError("firma")
         version, size = struct.unpack_from("<II", raw, 4)
-        if version != 1:
+        if version not in (1, 2):
             raise ValueError("versión")
         head = json.loads(raw[12: 12 + size])
         n, p, c = int(head["times"]), len(head["parts"]), len(head["channels"])
-        if len(raw) != 12 + size + 4 * n * (1 + 7 * p + c):
+        base = 12 + size + 4 * n * (1 + 7 * p + c)
+        if version == 1:
+            if len(raw) != base:
+                raise ValueError("tamaño")
+            return head, 12 + size
+        meta = head["motion"]
+        nj, nb = len(meta["joints"]), int(meta["bodies"])
+        at = base + 4 * n * (nj * 9 + nb * 12)
+        if len(raw) < at + 4 * (n + 1):
+            raise ValueError("tamaño")
+        offsets = np.frombuffer(raw, "<u4", n + 1, offset=at).astype(np.int64)
+        if int(offsets[0]) != 0 or (np.diff(offsets) < 0).any() or int(offsets[-1]) != int(meta.get("contacts", offsets[-1])):
+            raise ValueError("contactos")
+        if len(raw) != at + 4 * (n + 1) + 4 * 11 * int(offsets[-1]):
             raise ValueError("tamaño")
         return head, 12 + size
-    except (ValueError, KeyError, TypeError, struct.error) as exc:
+    except (ValueError, KeyError, TypeError, struct.error, IndexError) as exc:
         raise A3DError("run_invalid", "La simulación guardada está dañada.", hint="Vuelve a simular.", details=str(exc)) from exc
 
 
 def decode(raw: bytes) -> Run:
     head, at = header(raw)
     n, p, c = head["times"], len(head["parts"]), len(head["channels"])
+    base = at + 4 * n * (1 + 7 * p + c)
     data = np.frombuffer(raw, "<f4", offset=at)
-    return Run(head, data[:n], data[n: n + n * p * 7].reshape(n, p, 7), data[n + n * p * 7:].reshape(n, c))
+    times = data[:n]
+    poses = data[n: n + n * p * 7].reshape(n, p, 7)
+    series = data[n + n * p * 7: n + n * p * 7 + n * c].reshape(n, c)
+    version = struct.unpack_from("<I", raw, 4)[0]
+    if version == 1:
+        return Run(head, times, poses, series, version=1)
+    meta = head["motion"]
+    nj, nb = len(meta["joints"]), int(meta["bodies"])
+    wrenches = np.frombuffer(raw, "<f4", n * nj * 9, base).reshape(n, nj, 9)
+    at2 = base + 4 * n * nj * 9
+    kinematics = np.frombuffer(raw, "<f4", n * nb * 12, at2).reshape(n, nb, 12)
+    at3 = at2 + 4 * n * nb * 12
+    offsets = np.frombuffer(raw, "<u4", n + 1, offset=at3)
+    k = int(offsets[-1])
+    records = np.frombuffer(raw, "<f4", k * 11, at3 + 4 * (n + 1)).reshape(-1, 11)
+    frames = [records[int(offsets[i]): int(offsets[i + 1])] for i in range(n)]
+    return Run(head, times, poses, series, version=2, wrenches=wrenches, kinematics=kinematics, contact_frames=frames,
+               part_body=np.array(meta["part_body"], int), joint_ids=list(meta["joints"]),
+               applied=list(meta.get("applied", [])))
 
 
 def reduce_series(t: np.ndarray, v: np.ndarray, points: int) -> list[list[float]]:
