@@ -79,6 +79,8 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - En el ejemplo de la prensa, la palanca toca la mesa hacia los 46° y la cabeza del husillo hace tope a 24 mm, aunque su junta declara 32. Es del diseño del ejemplo.
 
 ## Ideas para después
+- **Simulador de deformaciones de impresión** (lo quiere el dueño, después de la robótica): plan en `docs/deformacion-impresion.md`.
+
 Motivo escrito en cada versión. Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.
 
 ## Plan acordado (23-12-2026)
