@@ -5,6 +5,8 @@
     ensayo    recorre todo el circuito con respuestas fingidas: no usa red ni gasta
     trabaja   hace una tarea de tareas/: trabaja 1-barridos --tope 1.0
 
+Con --por openrouter usa la clave de `openrouter.clave`: allí no hay hora cara y el tope lo pone la propia clave.
+
 Trabaja en una copia (`.worktrees/deepseek`, rama `forgedown-deepseek`), solo escribe en las carpetas de ForgeDown y
 confirma en esa rama lo que pasa las pruebas. Nunca sube nada.
 """
@@ -34,6 +36,8 @@ API = "https://api.deepseek.com"
 MODEL = "deepseek-flash"  # Lo sirve DeepSeek-V4.1-Flash-1214
 # $ por millón de tokens en hora barata: https://api-docs.deepseek.com/quick_start/pricing (24-12-2026). En hora cara, el doble.
 PRICE = {"hit": 0.003, "miss": 0.15, "out": 0.6}
+# El mismo modelo servido por OpenRouter, fijado a un proveedor para que no cambie a mitad de una tarea
+ROUTER = {"API": "https://openrouter.ai/api/v1", "MODEL": "deepseek/deepseek-v4.1-flash-1214", "KEYFILE": STATE / "openrouter.clave", "RESERVE": 0.05}
 WRITABLE = ["backend/agent3d/plugins/forge/", "backend/tests/forge/", "docs/forgedown/", "examples/forgedown/", "skill/guides/forgedown.md"]
 RESERVED = ["backend/agent3d/plugins/forge/__init__.py"]  # Lo cambia a la vez quien hace el editor
 SHOWN = 30_000  # caracteres por respuesta de herramienta
@@ -46,6 +50,22 @@ POSTS = {
         "WRITABLE": ["backend/agent3d/plugins/exports/", "backend/tests/exports/", "docs/exportar.md", "skill/guides/exportar.md", "backend/agent3d/plugins/agent/toolset.py"],
         "RESERVED": [], "TESTS": ["tests/exports", "tests/retouch", "tests/agent"],
     },
+    "14-alisar": {
+        "TREE": REPO / ".worktrees" / "esculpido", "BRANCH": "forgedown-esculpido", "TITLE": "Esculpir",
+        "WRITABLE": ["backend/agent3d/plugins/forge/clay/", "backend/agent3d/plugins/forge/ops/sculpt.py", "backend/tests/forge/test_sculpt.py", "docs/forgedown/", "examples/forgedown/"],
+        "TESTS": ["tests/forge/test_sculpt.py", "tests/agent/test_skill.py"],
+    },
+    "15-resistencia": {
+        "TREE": REPO / ".worktrees" / "deepseek-taller", "BRANCH": "taller-exportar", "TITLE": "Resistencia", "RULES": "reglas-taller.md",
+        "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/tests/fea/", "docs/fea.md", "skill/guides/"],
+        "RESERVED": [], "TESTS": ["tests/fea", "tests/agent/test_skill.py"],
+    },
+    **{task: {
+        "TREE": REPO / ".worktrees" / "contacto", "BRANCH": "movimiento-contacto", "TITLE": "Movimiento", "RULES": "reglas-taller.md",
+        "WRITABLE": ["backend/agent3d/plugins/motion/", "backend/tests/motion/", "docs/movimiento.md", "skill/guides/"],
+        "RESERVED": [], "TESTS": ["tests/motion", "tests/agent/test_skill.py"],
+    } for task in ("16-contacto", "17-alcanzar")},
+    "18-romper": {"TREE": REPO / ".worktrees" / "biblioteca", "BRANCH": "forgedown-biblioteca"},
 }
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".worktrees", "dist"}
 
@@ -79,7 +99,21 @@ def read_key() -> str:
     return _dpapi(KEYFILE.read_bytes(), "CryptUnprotectData").decode()
 
 
+def routed() -> bool:
+    return "openrouter" in API
+
+
+def left_of(key: str) -> float:
+    """Dólares que quedan."""
+    if routed():
+        data = request("GET", "/key", key)["data"]
+        return float("inf") if data["limit_remaining"] is None else float(data["limit_remaining"])
+    return sum(float(b["total_balance"]) for b in request("GET", "/user/balance", key)["balance_infos"] if b["currency"] == "USD")
+
+
 def balance(key: str) -> str:
+    if routed():
+        return f"{left_of(key):.2f} USD"
     data = request("GET", "/user/balance", key)
     return ", ".join(f"{b['total_balance']} {b['currency']}" for b in data["balance_infos"]) + ("" if data["is_available"] else " (no alcanza para usar la API)")
 
@@ -87,7 +121,7 @@ def balance(key: str) -> str:
 def check_reserve(key: str) -> None:
     """Para si el saldo de verdad baja de la reserva. Si no se puede consultar, sigue: el tope por tarea también limita."""
     try:
-        left = sum(float(b["total_balance"]) for b in request("GET", "/user/balance", key)["balance_infos"] if b["currency"] == "USD")
+        left = left_of(key)
     except (OSError, ValueError, KeyError):
         return
     if left <= RESERVE:
@@ -120,10 +154,12 @@ def request(method: str, path: str, key: str, body: dict | None = None) -> dict:
 def peak(now: datetime | None = None) -> bool:
     """Hora cara: 01-04 y 06-10 UTC de lunes a viernes. Los festivos chinos son baratos, pero aquí se cuentan como caros."""
     now = now or datetime.now(UTC)
-    return now.weekday() < 5 and (1 <= now.hour < 4 or 6 <= now.hour < 10)
+    return not routed() and now.weekday() < 5 and (1 <= now.hour < 4 or 6 <= now.hour < 10)
 
 
 def cost(usage: dict, dear: bool) -> float:
+    if usage.get("cost") is not None:  # OpenRouter dice lo que cobró
+        return float(usage["cost"])
     miss = usage.get("prompt_cache_miss_tokens", usage.get("prompt_tokens", 0))
     total = usage.get("prompt_cache_hit_tokens", 0) * PRICE["hit"] + miss * PRICE["miss"] + usage.get("completion_tokens", 0) * PRICE["out"]
     return total / 1e6 * (2 if dear else 1)
@@ -131,9 +167,15 @@ def cost(usage: dict, dear: bool) -> float:
 
 def ask(key: str, messages: list[dict]) -> dict:
     body = {"model": MODEL, "messages": messages, "tools": TOOLS, "thinking": {"type": "enabled"}, "reasoning_effort": "high"}
+    if routed():
+        body = {"model": MODEL, "messages": messages, "tools": TOOLS, "reasoning": {"enabled": True}, "usage": {"include": True},
+                "provider": {"only": ["alchemy/fp8"], "allow_fallbacks": False}}
     for attempt in range(5):
         try:
-            return request("POST", "/chat/completions", key, body)
+            answer = request("POST", "/chat/completions", key, body)
+            if answer.get("choices"):
+                return answer
+            print(f"  Respuesta sin contenido: {str(answer.get('error'))[:200]}; reintento", flush=True)  # OpenRouter cuenta algunos fallos con un 200
         except urllib.error.HTTPError as e:
             if e.code in (400, 401, 402, 422):
                 raise Stop(f"DeepSeek respondió {e.code}: {e.read()[:400].decode('utf-8', 'replace')}") from None
@@ -241,7 +283,11 @@ def probar(rutas: list[str] | None = None, filtro: str = "") -> str:
     paths = rutas or TESTS[:1]
     if any(not p.startswith("tests/") or ".." in p for p in paths):
         raise ValueError("Las rutas empiezan por tests/ y son relativas a backend")
-    return run("-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *(["-k", filtro] if filtro else []), *paths, timeout=400)[1]
+    return run("-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *OUTSIDE, *(["-k", filtro] if filtro else []), *paths, timeout=400)[1]
+
+
+# El guardia no deja abrir otro proceso: esta la pasa quien revisa
+OUTSIDE = ["--deselect", "tests/forge/test_sculpt.py::test_same_text_same_mesh_in_another_process"]
 
 
 def revisar() -> tuple[bool, str]:
@@ -250,7 +296,7 @@ def revisar() -> tuple[bool, str]:
     r = subprocess.run([str(PYTHON), "-m", "ruff", "check", "agent3d", "tests", "--no-cache"], check=False, cwd=TREE / "backend", capture_output=True, text=True, encoding="utf-8")
     report.append(f"ruff: {'bien' if r.returncode == 0 else r.stdout[-4000:]}")
     good &= r.returncode == 0
-    for title, args, limit in (("ayuda", ["-m", "agent3d.cli", "skill"], 120), ("pruebas", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *TESTS], 500)):
+    for title, args, limit in (("ayuda", ["-m", "agent3d.cli", "skill"], 120), ("pruebas", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *OUTSIDE, *TESTS], 900)):
         ok, out = run(*args, timeout=limit)
         report.append(f"{title}: {'bien' if ok else 'FALLA'}\n{out[-6000:]}")
         good &= ok
@@ -341,7 +387,7 @@ def work(task: str, limit: float, turns: int, dear_ok: bool, reply=None) -> None
             dear = peak()
             answer = (reply or (lambda m: ask(key, m)))(state["messages"])
             choice, usage = answer["choices"][0], answer.get("usage") or {}
-            message = {k: v for k, v in choice["message"].items() if k in ("role", "content", "reasoning_content", "tool_calls") and v is not None}
+            message = {k: v for k, v in choice["message"].items() if k in ("role", "content", "reasoning_content", "reasoning_details", "tool_calls") and v is not None}
             message.setdefault("content", "")
             state["messages"].append(message)  # Con el razonamiento: la API lo exige cuando hay herramientas
             state["turns"] += 1
@@ -455,7 +501,10 @@ def main() -> None:
     p.add_argument("--tope", type=float, default=1.0, help="dólares por tarea")
     p.add_argument("--turnos", type=int, default=250)
     p.add_argument("--hora-cara", action="store_true", help="seguir aunque cueste el doble")
+    p.add_argument("--por", choices=["deepseek", "openrouter"], default="deepseek", help="quién sirve el modelo")
     a = p.parse_args()
+    if a.por == "openrouter":
+        globals().update(ROUTER)
     if a.orden == "trabaja":
         if not a.tarea:
             p.error("di qué tarea")
