@@ -43,11 +43,12 @@ assembly "Pinza paralela" {
 
   piece cuerpo "Cuerpo" {
     suelo    = add box [largo, ancho, 4 mm] r 6 mm at [0, 0, 0]
-    pared_a  = add box [largo, 7 mm, 8.3 mm] at [0, y_torn - 0 mm, 4 mm]
+    pared_a  = add box [largo, 7 mm, 8.3 mm] at [0, y_torn, 4 mm]
     pared_b  = add box [largo, 7 mm, 8.3 mm] at [0, -y_torn, 4 mm]
     boss_a   = add cylinder d 8 mm h -z_orejas at [[-eje_desplazado - orejas_x/2, -orejas_y/2, z_orejas], [-eje_desplazado - orejas_x/2, orejas_y/2, z_orejas], [-eje_desplazado + orejas_x/2, -orejas_y/2, z_orejas], [-eje_desplazado + orejas_x/2, orejas_y/2, z_orejas]]
     rail_a   = add box [dentro, 3 mm, 1.8 mm] at [0, -ysr, 4 mm]
     rail_b   = add box [dentro, 3 mm, 1.8 mm] at [0, ysr, 4 mm]
+    contorno = keep box [largo, ancho, 14 mm - z_orejas] r 6 mm at [0, 0, z_orejas - 1 mm]
     alivio   = cut cylinder d modulo*(dientes + 2) + 1.5 mm h 2 mm at [0, 0, 3.4 mm]
     hueco    = cut box [cuerpo_largo + 0.8 mm, cuerpo_ancho + 0.8 mm, 6 mm - z_orejas] at [-eje_desplazado, 0, z_orejas - 1 mm]
     pilotos  = cut cylinder d 2.5 mm h 4 mm - z_orejas + 2 mm at [[-eje_desplazado - orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado - orejas_x/2, orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, orejas_y/2, z_orejas - 1 mm]]
