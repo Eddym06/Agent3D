@@ -1,6 +1,11 @@
 // Reduce una malla con el simplificador que trae three.js. Lo llama scripts/biblioteca.py: node biblioteca.mjs posiciones índices máximo salida
-import { readFileSync, writeFileSync } from "node:fs";
-import { MeshoptSimplifier } from "../frontend/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+// three está en la interfaz o, para quien solo hace modelos, en modelos/.
+const file = "node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js";
+const home = ["../frontend/", "../modelos/"].map((d) => new URL(d + file, import.meta.url)).find((u) => existsSync(u));
+if (!home) throw new Error("Falta three: ejecuta pnpm install en frontend/.");
+const { MeshoptSimplifier } = await import(home);
 
 const [at, tri, most, out] = process.argv.slice(2);
 const read = (path, Kind) => { const b = readFileSync(path); return new Kind(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
