@@ -1,8 +1,8 @@
 forgedown 1
 // @título: Reductora planetaria con carcasa-corona y portasatélites de dos platos
-// @imprime: Todo plano y sin soportes salvo el eje del sol (de pie, soporte bajo la rueda) y el portasatélites de salida (con los pivotes hacia arriba). PETG o PLA, ruedas al 100 %.
+// @imprime: Planos y sin soportes la carcasa, la tapa, los planetas y el plato trasero. El eje del sol, de pie con soporte bajo la rueda; el portasatélites de salida, con los pivotes hacia arriba y soporte bajo su plato. PETG o PLA, ruedas al 100 %.
 // @tornillos: Cuatro M3 autorroscantes (piloto 2,5) de la tapa a la carcasa; tres M2 autorroscantes (piloto 1,6) del plato trasero a la punta de los pivotes; cuatro M4 por las orejas.
-// @montaje: 1) Eje del sol en el apoyo de la carcasa. 2) Plato trasero con sus tres M2 puestos después: primero mete los planetas en los pivotes del portasatélites de salida, tapa con el plato trasero y atornilla. 3) El conjunto entra en la carcasa (el eje del sol pasa por el centro del plato trasero). 4) Tapa y sus cuatro M3. El sol sale por detrás y la salida por delante, las dos con plano.
+// @montaje: 1) Los tres planetas en los pivotes del portasatélites de salida. 2) El eje del sol entre ellos, con su punta en el agujero ciego del centro. 3) El plato trasero, pasando por la cola del sol, y sus tres M2 (el sol no puede entrar después). 4) El conjunto entra en la carcasa por delante, con la cola del sol en su apoyo. 5) Tapa y sus cuatro M3. El sol sale por detrás y la salida por delante, las dos con plano.
 // @caras: carcasa.fondo.bottom (lado del motor), sol.cola.side y portasalida.salida.side (ejes).
 // @nota: Relación 1 + 54/dientes_sol (con 18, 4 a 1). La corona es la propia carcasa y no gira. El eje del sol se apoya en la carcasa y, por delante, dentro del eje de salida; el portasatélites, en la tapa y sobre el eje del sol. Sin rodamientos ni cálculo de par.
 assembly "Reductora planetaria" {
@@ -21,7 +21,7 @@ assembly "Reductora planetaria" {
   let placa    = 5 mm
   let juego    = 0.4 mm
   let z_tras   = placa + juego
-  let g_tras   = 3 mm
+  let g_tras   = 4 mm
   let z_pl     = z_tras + g_tras + juego
   let z_del    = z_pl + ancho + juego
   let g_del    = 4 mm
@@ -67,15 +67,15 @@ assembly "Reductora planetaria" {
   piece portasalida "Portasatélites de salida" {
     plato   = add cylinder d 2*r_porta h g_del at [0, 0, 0]
     salida  = add cylinder d eje_sal h z_tapa + 6 mm - z_del - g_del + l_cola at [0, 0, g_del]
-    pivotes = add cylinder d pivote h z_del - z_tras - 1.6 mm at [[a, 0, -(z_del - z_tras - 1.6 mm)], [-a/2, a*0.8660254, -(z_del - z_tras - 1.6 mm)], [-a/2, -a*0.8660254, -(z_del - z_tras - 1.6 mm)]]
+    pivotes = add cylinder d pivote h z_del - z_tras - 2.3 mm at [[a, 0, -(z_del - z_tras - 2.3 mm)], [-a/2, a*0.8660254, -(z_del - z_tras - 2.3 mm)], [-a/2, -a*0.8660254, -(z_del - z_tras - 2.3 mm)]]
     centro  = cut cylinder d 6 mm + 2*holgura h juego + 3.4 mm at [0, 0, -0.4 mm]
-    pilotos = cut cylinder d 1.6 mm h 6 mm at [[a, 0, -(z_del - z_tras - 1.6 mm) - 0.5 mm], [-a/2, a*0.8660254, -(z_del - z_tras - 1.6 mm) - 0.5 mm], [-a/2, -a*0.8660254, -(z_del - z_tras - 1.6 mm) - 0.5 mm]]
+    pilotos = cut cylinder d 1.6 mm h 6 mm at [[a, 0, -(z_del - z_tras - 2.3 mm) - 0.5 mm], [-a/2, a*0.8660254, -(z_del - z_tras - 2.3 mm) - 0.5 mm], [-a/2, -a*0.8660254, -(z_del - z_tras - 2.3 mm) - 0.5 mm]]
     plano   = cut box [eje_sal, 1.6 mm, l_cola - 2 mm] at [0, eje_sal/2 - 0.4 mm, z_tapa + 6 mm - z_del + 2 mm]
   }
   piece portatras "Plato trasero del portasatélites" {
     plato   = add cylinder d 2*r_porta h g_tras at [0, 0, 0]
     centro  = cut cylinder d eje_sol + 2*holgura h g_tras + 2 mm at [0, 0, -1 mm]
-    alojos  = cut cylinder d pivote + 0.1 mm h g_tras - 1.4 mm at [[a, 0, 1.5 mm], [-a/2, a*0.8660254, 1.5 mm], [-a/2, -a*0.8660254, 1.5 mm]]
+    alojos  = cut cylinder d pivote + 0.1 mm h g_tras - 2.2 mm + 0.1 mm at [[a, 0, 2.2 mm], [-a/2, a*0.8660254, 2.2 mm], [-a/2, -a*0.8660254, 2.2 mm]]
     pasos   = cut cylinder d 2.3 mm h g_tras + 2 mm at [[a, 0, -1 mm], [-a/2, a*0.8660254, -1 mm], [-a/2, -a*0.8660254, -1 mm]]
     cabezas = cut cone d 4.6 mm d2 2.3 mm h 1.2 mm at [[a, 0, -0.01 mm], [-a/2, a*0.8660254, -0.01 mm], [-a/2, -a*0.8660254, -0.01 mm]]
   }
@@ -100,6 +100,9 @@ assembly "Reductora planetaria" {
   couple s1 = ratio g_porta g_p1 -z_cor / z_pla
   couple s2 = ratio g_porta g_p2 -z_cor / z_pla
   couple s3 = ratio g_porta g_p3 -z_cor / z_pla
+  fit a_p1   = portasalida.pivotes[0].side in p1.r.bore kind turn clearance holgura
+  fit a_p2   = portasalida.pivotes[1].side in p2.r.bore kind turn clearance holgura
+  fit a_p3   = portasalida.pivotes[2].side in p3.r.bore kind turn clearance holgura
   fit a_sol  = sol.cola.side in carcasa.apoyo_s.side kind turn clearance holgura
   fit a_sal  = portasalida.salida.side in tapa.apoyo.side kind turn clearance holgura
 }

@@ -1,7 +1,7 @@
 forgedown 1
 // @título: Bisagra de tres nudillos con tornillo M3 como pasador
 // @imprime: Las dos hojas planas, con el eje paralelo a la cama; los nudillos apoyan de canto, sin soportes. PETG.
-// @tornillos: Un M3 de cabeza cilíndrica (largo - 3 mm, p. ej. M3x35 para 40) y una tuerca M3, comprados; cuatro M4 avellanados para fijar las hojas.
+// @tornillos: Un M3 de cabeza cilíndrica de largo - 5 mm (M3 x 35 para 40 mm) y una tuerca M3, comprados; cuatro M4 avellanados para fijar las hojas.
 // @montaje: Junta los nudillos, pasa el tornillo desde el lado -X y enrosca la tuerca en su hueco por +X, sin apretar: la hoja móvil tiene que girar.
 // @caras: hoja_fija.placa.bottom, hoja_movil.placa.bottom (apoyos), taladros de cada hoja en anclajes.side.
 // @nota: Gira de 0 (abierta, plana) a 180 grados (cerrada). Solo el cierre tiene tope propio (las hojas se tocan cara con cara); el de 0 lo pone el mueble donde se monte.
@@ -26,7 +26,7 @@ assembly "Bisagra" {
     nudillo_a = add cylinder d 2*r h tercio - juego at [-largo/2, 0, grueso] dir x
     nudillo_b = add cylinder d 2*r h tercio - juego at [largo/2 - tercio + juego, 0, grueso] dir x
     pasador  = cut cylinder d 3.2 mm h largo + 2 mm at [-largo/2 - 1 mm, 0, grueso] dir x
-    cabeza   = cut cylinder d 6 mm h 3.4 mm at [-largo/2 - 0.1 mm, 0, grueso] dir x
+    cabeza   = cut cylinder d 6 mm h 5.1 mm at [-largo/2 - 0.1 mm, 0, grueso] dir x
     tuerca   = cut prism sides 6 across 5.7 mm h 2.8 mm at [largo/2 - 2.7 mm, 0, grueso] dir x
     anclajes = hole M4 on placa.end at [[-largo/2 + 8 mm, -y_torn + (ala + libre)/2], [largo/2 - 8 mm, -y_torn + (ala + libre)/2]] countersink
   }
@@ -40,13 +40,13 @@ assembly "Bisagra" {
   }
   piece tornillo "Tornillo M3" {
     cabeza = add cylinder d 5.5 mm h 3 mm at [0, 0, 0]
-    cana   = add cylinder d 3 mm h largo - 3.4 mm at [0, 0, 3 mm]
+    cana   = add cylinder d 3 mm h largo - 5 mm at [0, 0, 3 mm]
     supply buy
     material steel
   }
   place hoja_fija at [0, 0, 0]
   place hoja_movil at [0, 0, 0]
-  place tornillo at [-largo/2 + 0.3 mm, 0, grueso] dir x
+  place tornillo at [-largo/2 + 2 mm, 0, grueso] dir x
   joint pasador_fijo = fixed hoja_fija tornillo
   joint giro = revolute hoja_fija hoja_movil axis x at [0, 0, grueso] limits 0 deg to 180 deg
   fit eje = tornillo.cana.side in hoja_movil.pasador.side kind turn clearance holgura

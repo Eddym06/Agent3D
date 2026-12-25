@@ -1,6 +1,6 @@
 forgedown 1
 // @título: Pinza paralela de piñón y dos cremalleras
-// @imprime: Cuerpo y tapa planos (los raíles y bosses sin soportes; el cuerpo lleva los bosses del servo hacia la cama: imprimir boca abajo). Cremalleras y piñón planos; mordazas sobre su cara trasera. PETG.
+// @imprime: El cuerpo con los bosses del servo hacia abajo, con soportes bajo el suelo. Tapa, cremalleras y piñón planos; mordazas sobre su cara trasera. PETG.
 // @tornillos: Cuatro autorroscantes del servo por debajo (piloto 2,5 mm), dos M2 del piñón al disco del servo, cuatro M3 de la tapa (piloto 2,5) y dos M2 por mordaza (piloto 1,6) desde arriba.
 // @montaje: 1) Servo bajo el cuerpo, orejas contra los cuatro bosses. 2) Disco redondo en su eje, a media carrera. 3) Cremalleras sobre sus raíles a media carrera. 4) Piñón sobre el disco y sus dos M2. 5) Tapa (cuatro M3). 6) Mordazas en los pivotes que asoman. El eje del servo coincide con el origen; las orejas quedan con la cara superior en z = 7 mm - altura_disco.
 // @caras: cuerpo.suelo.bottom y cuerpo.boss_*.bottom (hacia el brazo), cuerpo.pilotos.side (orejas del servo), mordaza_der.punta.left y mordaza_izq (caras que agarran), tapa.tornillos.side.
@@ -117,6 +117,7 @@ assembly "Pinza paralela" {
   joint g_izq = slider cuerpo cremallera_izq axis -x at [0, 0, 0] limits -carrera to carrera
   joint fija_der = fixed cremallera_der mordaza_der
   joint fija_izq = fixed cremallera_izq mordaza_izq
+  fit apoyo_pinon = pinon.eje_.side in tapa.munon.side kind turn clearance 0.2 mm
   couple c_der = rack g_pinon pinon.rueda g_der cremallera_der.barra
   couple c_izq = rack g_pinon pinon.rueda g_izq cremallera_izq.barra
 }

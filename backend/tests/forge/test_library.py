@@ -406,3 +406,8 @@ def test_library_has_its_own_topic_and_the_overview_stays_short():
     text = helping.topic("biblioteca")
     assert all(f"biblioteca.{name}" in text for name in NAMES)
     assert len(helping.overview()) < 10_000 and "tema biblioteca" in helping.overview()
+
+
+def test_hinge_screw_reaches_its_nut():
+    r = built("bisagra")
+    assert world(r, "c.tornillo").bounding_box().max.X == pytest.approx(20, abs=0.05)  # la tuerca ocupa de 17,3 a 20
