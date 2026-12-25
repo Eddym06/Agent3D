@@ -26,7 +26,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | Archivo, Spline Sans Mono | OFL-1.1 | Tipografías |
 
 ## Imágenes y modelos de la demo en vivo
-Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; comprobado el 23-12-2026 en https://polyhaven.com/license). Van reducidos en `frontend/src/plugins/scenes/library/` (unos 4 MB en total; se descargan solo al abrir la demo y solo los que usa ese lugar). `scripts/biblioteca.py` prepara los nuevos a partir de sus originales. La ficha de cada objeto repite su licencia y su origen. La mano, la manga, los tablones, los listones y el resto de formas son propios.
+Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; comprobado el 23-12-2026 en https://polyhaven.com/license). Van reducidos en `frontend/src/plugins/scenes/library/` (unos 7 MB en total; se descargan solo al abrir la demo y solo los que usa ese lugar). `scripts/biblioteca.py` prepara los nuevos a partir de sus originales. La ficha de cada objeto repite su licencia y su origen. La mano, la manga, los tablones, los listones y el resto de formas son propios.
 
 | Recurso | Licencia | Uso |
 |---|---|---|
@@ -50,7 +50,24 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/pliers | CC0 1.0 | Alicates |
 | https://polyhaven.com/a/vintage_hand_drill | CC0 1.0 | Berbiquí |
 | https://polyhaven.com/a/rusted_hacksaw | CC0 1.0 | Sierra de arco |
+| https://polyhaven.com/a/oak_veneer_01 | CC0 1.0 | Tablero del escritorio |
+| https://polyhaven.com/a/painted_plaster_wall | CC0 1.0 | Pared del escritorio |
+| https://polyhaven.com/a/lythwood_room | CC0 1.0 | Luz HDR del escritorio, de día |
+| https://polyhaven.com/a/hotel_room | CC0 1.0 | Luz HDR del escritorio, de noche |
+| https://polyhaven.com/a/desk_lamp_arm_01 | CC0 1.0 | Flexo |
+| https://polyhaven.com/a/alarm_clock_01 | CC0 1.0 | Despertador |
+| https://polyhaven.com/a/binder_notebook | CC0 1.0 | Cuadernos |
+| https://polyhaven.com/a/book_encyclopedia_set_01 | CC0 1.0 | Libros |
+| https://polyhaven.com/a/stationery_supplies | CC0 1.0 | Portalápices, lápices, bolígrafos y goma |
+| https://polyhaven.com/a/office_notepads | CC0 1.0 | Notas adhesivas y bloc |
+| https://polyhaven.com/a/standing_picture_frame_01 | CC0 1.0 | Portarretratos |
+| https://polyhaven.com/a/clipboard | CC0 1.0 | Portapapeles |
+| https://polyhaven.com/a/hanging_picture_frame_01 | CC0 1.0 | Cuadro |
 | `modelos/objetos/laptop` | Propio (hecho con agy) | Portátil |
+| `modelos/objetos/mug` | Propio (hecho con agy) | Taza |
+| `modelos/objetos/mouse` | Propio (hecho con agy) | Ratón |
+| `modelos/objetos/keyboard` | Propio (hecho con agy) | Teclado |
+| `modelos/objetos/monitor` | Propio (hecho con agy) | Monitor |
 
 ## Jardín de la Demo
 

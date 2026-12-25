@@ -44,7 +44,7 @@ Lee antes: `CLAUDE.md`, `docs/entornos.md` (catálogo, capas, orden y fuentes), 
 | Demo: física, mano, puntero, interfaz | `frontend/src/plugins/scenes/demo/` y `backend/…/scenes/demo.py` |
 
 ### Añadir un objeto
-1. Escribe su receta en `scripts/biblioteca.json`: de dónde sale, giro, escala, textura, caras y la ficha (`card`). Vale un `.gltf` descargado o un `.glb` de `modelos/`.
+1. Escribe su receta en `scripts/biblioteca.json` o, si lo haces tú, en `modelos/objetos/ID/receta.json`: de dónde sale, giro, escala, textura, caras y la ficha (`card`). Vale un `.gltf` descargado o un `.glb` de `modelos/`.
 2. `backend/.venv/Scripts/python scripts/biblioteca.py CARPETA_DE_ORIGINALES ID`. Reduce, mide y escribe el `.glb` y la ficha.
 3. Mira el objeto en la Demo con `scenes.demo_edit` (`add`) y anota su fila en `docs/LICENSES.md`.
 
