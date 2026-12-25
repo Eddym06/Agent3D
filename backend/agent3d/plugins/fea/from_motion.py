@@ -33,6 +33,7 @@ from ..motion.run import _raw as motion_raw
 from ..motion.shapes import solid
 from ..motion.simulate import decode
 from ..print.check import rotation
+from . import drives as driving
 from . import mesh as msh
 from . import paths as load_paths
 from . import results, solver, tools
@@ -127,7 +128,7 @@ def _net_external(loads: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _frame_loads(doc: Document, run: Any, frame: int, info: dict[str, PartInfo], paths: load_paths.Paths,
-                 joint_meta: list[tuple[Any, str | None, str, int]]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, tuple[np.ndarray, np.ndarray]]]:
+                 joint_meta: list[tuple[Any, str | None, str, int]], drives: list[driving.Drive]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, tuple[np.ndarray, np.ndarray]]]:
     run_parts = run.head["parts"]
     poses: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     loads: dict[str, list[dict[str, Any]]] = {pid: [] for pid in run_parts if pid in doc.parts}
@@ -156,10 +157,23 @@ def _frame_loads(doc: Document, run: Any, frame: int, info: dict[str, PartInfo],
             a_com, moment = np.zeros(3), np.zeros(3)
         force = it.mass * (g - a_com)
         loads[pid].append(_load("body", "Peso e inercia", part_com, force, moment, body=True))
+    # Lo que se hacen dientes, correas y roscas, en su sitio; su junta deja de cargar con ello.
+    relief: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for d in drives:
+        turn, move = _since_home(poses, info, d.base) if d.base else (np.eye(3), np.zeros(3))
+        spot, end, force, twist = d.on_first(float(run.efforts[d.id][frame]))
+        axis, centers = turn @ d.axis, [turn @ x + move for x in d.centers]
+        for own, (pid, jid, side, at, sign) in enumerate(zip(d.parts, d.joints, d.signs, (spot, end), (1, -1), strict=True)):
+            at, f, m = turn @ at + move, sign * (turn @ force), sign * (turn @ twist)
+            loads[pid].append(_load("drive", f"{driving.WHAT[d.kind]} de «{d.name}»", at, f, m, drive=d, own=own, axis=axis, centers=centers))
+            was = relief.get(jid, (np.zeros(3), np.zeros(3)))
+            relief[jid] = was[0] - side * f, was[1] - side * (m + np.cross(at, f))
     # Juntas móviles: la simulación guarda la fuerza de la base sobre la pieza hija.
     for j, parent, child, jindex in joint_meta:
         row = run.wrenches[frame, jindex] if run.wrenches is not None else np.zeros(9)
         point, force, torque = np.asarray(row[:3], float), np.asarray(row[3:6], float), np.asarray(row[6:9], float)
+        if j.id in relief:
+            force, torque = force + relief[j.id][0], torque + relief[j.id][1] - np.cross(point, relief[j.id][0])
         if j.id in paths.joints:
             turn_c, turn_p = _since_home(poses, info, child)[0], None if parent is None else _since_home(poses, info, parent)[0]
             for bond, at, f, m in load_paths.split_joint(paths, j.id, turn_c.T @ force, turn_c.T @ torque):
@@ -526,7 +540,18 @@ def _assemble_loads(mesh: msh.TetMesh, info: PartInfo, loads: list[dict[str, Any
         force_l = R.T @ item["force"]
         torque_l = R.T @ item["torque"]  # N*mm respecto al punto
         moment_origin = torque_l + np.cross(point_l, force_l)
-        if item.get("bond") is not None:
+        if kind == "drive":
+            if tree_data is None:
+                tree_data = _contact_tree(mesh)
+            picked, where = driving.pick(item, tree_data[0], tree_data[1], R, pos, item["own"])
+            if not _apply_wrench(faces, mesh, [], force_l, moment_origin, picked):
+                warnings.append(f"No se pudo repartir en «{info.part.name}» lo que recibe por «{item['name']}».")
+                complete = False
+                continue
+            assumptions.append(driving.SAID[item["drive"].kind])
+            owners = sorted({int(x) for x in mesh.tri_face[picked] if x >= 0})
+            used.append({"source": item["name"], "kind": "acople", "faces": [geo.faces[i].id for i in owners][:12], "match": "contact", "detail": where})
+        elif item.get("bond") is not None:
             if tree_data is None:
                 tree_data = _contact_tree(mesh)
             picked = _patch_tris(mesh, info, item, tree_data)
@@ -602,6 +627,17 @@ def _assemble_loads(mesh: msh.TetMesh, info: PartInfo, loads: list[dict[str, Any
     if not complete:
         warnings.append(f"La pieza «{info.part.name}» está incompleta: falta alguna cara donde aplicar una carga.")
     return faces, used, volume, complete
+
+
+def _teeth_size(scenes: list[tuple[dict[str, list[dict[str, Any]]], dict[str, tuple[np.ndarray, np.ndarray]]]], pid: str, size: float) -> list[msh.Refine]:
+    """Malla más fina en los dientes que trabajan: con la de la pieza entera, un diente cabría en un elemento."""
+    out = []
+    for loads, poses in scenes:
+        R, pos = poses[pid]
+        for item in loads[pid]:
+            if item["kind"] == "drive" and _norm(item["force"]) > 1e-9 and (found := driving.refine_at(item)) and found[1] < size:
+                out.append(msh.Refine((found[0] - pos) @ R, found[1], found[2], True))
+    return out
 
 
 def _pick_constraints(mesh: msh.TetMesh, forces: np.ndarray) -> dict[int, np.ndarray]:
@@ -879,9 +915,8 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
     moving = [doc.joints[x] for x in run.joint_ids or [] if x in doc.joints]
     job.progress(0.0, "Buscando por dónde se tocan las piezas")
     paths = load_paths.build(doc, run_parts, run.part_body, info, moving, list((run.head.get("params") or {}).get("anchors") or []))
-    tied = {doc.joints[x].name for c in doc.couplings.values() for x in (c.first, c.second) if x in doc.joints}
-    if tied:
-        global_warnings.append(f"Hay juntas acopladas ({', '.join(sorted(tied)[:6])}): la fuerza que se hacen los dientes, la correa o la rosca se cuenta en su junta, no en el diente.")
+    drives, unplaced = driving.find(doc, run_parts, run.part_body, info, run.efforts)
+    global_warnings += unplaced
     if p.parts is not None:
         requested: list[str] = []
         for pid in p.parts:
@@ -924,7 +959,7 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
     for frame in range(n_frames):
         if frame % 20 == 0:
             job.check()
-        loads, poses = _frame_loads(doc, run, frame, info, paths, joint_meta)
+        loads, poses = _frame_loads(doc, run, frame, info, paths, joint_meta, drives)
         for pid, items in loads.items():
             pos = poses[pid][1]
             total, contact = _load_score(items, pos, info[pid].radius)
@@ -1008,21 +1043,22 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                 part_work = work / f"parte-{pi}"
                 part_work.mkdir(parents=True, exist_ok=True)
                 job.progress(progress_floor + 0.03 * progress_span, f"Mallando «{part.name}»")
+                scenes = [_frame_loads(doc, run, int(x["frame"]), info, paths, joint_meta, drives) for x in candidates]
+                refine = _teeth_size(scenes, pid, size) or None
                 try:
-                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, None, None)
+                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, refine, None)
                 except A3DError as exc:
                     if exc.code != "mesh_failed":
                         raise
                     size *= 0.5  # Una cara diminuta que con elementos grandes se cruza suele salir con otros más finos
-                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, None, None)
+                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, refine, None)
                 params = run.head.get("params") or {}
                 g = np.asarray(params.get("gravity", GRAVITY), float)
                 # Construir las cargas nodales de cada instante y elegir los puntos de reacción una sola vez.
                 built: list[dict[str, Any]] = []
                 mag_sum = np.zeros((len(mesh.nodes), 3))
-                for cand in candidates:
+                for cand, (loads, poses) in zip(candidates, scenes, strict=True):
                     job.check()
-                    loads, poses = _frame_loads(doc, run, int(cand["frame"]), info, paths, joint_meta)
                     pose = poses[pid]
                     body_idx = int(run.part_body[part_pos[pid]])
                     kin = run.kinematics[int(cand["frame"]), body_idx] if run.kinematics is not None else np.zeros(12)

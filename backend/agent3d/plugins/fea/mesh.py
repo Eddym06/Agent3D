@@ -100,6 +100,7 @@ class Refine:
     points: np.ndarray
     size: float
     radius: float
+    local: bool = False  # Solo ahí: las curvas del resto quedan como sin afinar. Un diente no tiene que afinar los otros 39
 
 
 def element_size(geo: Geometry, quality: str, limit: int | None = None) -> tuple[float, bool]:
@@ -110,6 +111,18 @@ def element_size(geo: Geometry, quality: str, limit: int | None = None) -> tuple
     size = min(diagonal / parts, wall / across)
     smallest = (geo.volume / (0.2 * min(limit or most, most))) ** (1 / 3)
     return (smallest, True) if size < smallest else (size, False)
+
+
+def _round_faces(store: GeometryStore, geo: Geometry, size: float, quality: str) -> list[Refine]:
+    """Agujeros y ejes con el tamaño que les daría su curvatura, para cuando Gmsh no la mira."""
+    _, _, turn, _, small = QUALITY[quality]
+    shown = store.mesh(geo.id)
+    radius = {f.id: f.radius for f in geo.faces if f.kind == "cylinder" and f.radius}
+    out = []
+    for fid, start, count in shown.faces:
+        if fid in radius and (want := max(2 * math.pi * radius[fid] / turn, size / small)) < size:
+            out.append(Refine(shown.positions[np.unique(shown.indices[start:start + count])].astype(float), want, 0.0, True))
+    return out
 
 
 def _size_field(geo: Geometry, size: float, refine: list[Refine], path: Path) -> None:
@@ -132,12 +145,12 @@ def _size_field(geo: Geometry, size: float, refine: list[Refine], path: Path) ->
         np.savetxt(f, want.reshape(-1, 1), "%.5g")
 
 
-def write_geo(path: Path, *, size: float, floor: float, quality: str, field: bool, order: int = 2, algorithm: int = 1, smooth: bool = False) -> None:
+def write_geo(path: Path, *, size: float, floor: float, quality: str, field: bool, order: int = 2, curves: bool = True, algorithm: int = 1, smooth: bool = False) -> None:
     turn = QUALITY[quality][2]
     lines = [
         'SetFactory("OpenCASCADE");', 'Geometry.OCCTargetUnit = "MM";', 'Merge "pieza.step";',
-        f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {floor:.9g};", f"Mesh.MeshSizeFromCurvature = {turn};",
-        "Mesh.MeshSizeExtendFromBoundary = 1;", f"Mesh.ElementOrder = {order};", f"Mesh.HighOrderOptimize = {2 if smooth else 0};", "Mesh.Optimize = 1;",
+        f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {floor:.9g};", f"Mesh.MeshSizeFromCurvature = {turn if curves else 0};",
+        f"Mesh.MeshSizeExtendFromBoundary = {int(curves)};", f"Mesh.ElementOrder = {order};", f"Mesh.HighOrderOptimize = {2 if smooth else 0};", "Mesh.Optimize = 1;",
         "Mesh.OptimizeThreshold = 0.35;", f"Mesh.Algorithm3D = {algorithm};", "Mesh.RandomSeed = 1;", "Mesh.MshFileVersion = 2.2;",
         "Mesh.Binary = 0;", "Mesh.SaveAll = 1;", "General.NumThreads = 2;",
     ]
@@ -683,12 +696,15 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
         body = Compound(wrapped) if wrapped.ShapeType().name == "TopAbs_COMPOUND" else Shape.cast(wrapped)
         if not export_step(body, str(work / "pieza.step")):
             raise A3DError("step_write_failed", "OpenCascade no pudo escribir la geometría.", status=500)
+    local = bool(refine) and all(r.local for r in refine)
+    if local:
+        refine = [*refine, *_round_faces(store, geo, size, quality)]
     if refine:
         _size_field(geo, size, refine, work / "tamanos.txt")
     out = work / "pieza.msh"
     log = ""
     limit = min(limit or QUALITY[quality][3], QUALITY[quality][3]) if not refine else QUALITY["fine"][3]
-    floor = min([size / QUALITY[quality][4], *(r.size * 0.5 for r in refine or [])])
+    floor = min([size / QUALITY[quality][4], *(r.size * (0.9 if local else 0.5) for r in refine or [])])
     wanted = floor
 
     def run(dimension: int) -> tuple[int, str]:
@@ -698,7 +714,7 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
 
     # Un redondeo diminuto puede pedir millones de elementos. La superficie se malla en un momento y avisa a tiempo.
     for _ in range(6):
-        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), order=1)
+        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), curves=not local, order=1)
         code, log = run(2)
         if code or not out.is_file():
             break
@@ -710,7 +726,7 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
     # Segundo orden con lados curvos; si algún tetraedro queda del revés, los lados se dejan rectos.
     # Optimizar los lados curvos es lo más lento de todo (20 s de 23 en una pieza mediana) y casi nunca hace falta: solo si sale mala.
     for algorithm, straight, smooth, least in ((1, False, False, 0.1), (1, False, True, 0.0), (1, True, True, 0.0), (10, True, True, 0.0)):
-        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), algorithm=algorithm, smooth=smooth)
+        write_geo(work / "pieza.geo", size=size, floor=floor, quality=quality, field=bool(refine), curves=not local, algorithm=algorithm, smooth=smooth)
         if straight:
             with (work / "pieza.geo").open("a", encoding="ascii") as f:
                 f.write("Mesh.SecondOrderLinear = 1;\n")

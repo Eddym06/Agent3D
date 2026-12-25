@@ -208,7 +208,7 @@ def _solve(ccx: Path, p: Problem, work: Path, job: JobContext, share: tuple[floa
         if re.search(r"singular|zero (?:diagonal|pivot)|negative", log, re.I) and "jacobian" not in log:
             raise A3DError("not_held", "La pieza no está bien sujeta: puede moverse sin que nada la frene.",
                            hint="Añade una fijación o bloquea más direcciones.", details={"log": log[-1200:]})
-        if code in NO_MEMORY or "allocat" in log or "memory" in log.lower():
+        if code in NO_MEMORY or "allocat" in log.lower() or "memory" in log.lower():
             raise A3DError("out_of_memory", "Al equipo le faltó memoria para este cálculo.",
                            hint="Prueba con `quality` = draft, o cierra otros programas y repite.", details={"code": code, "log": log[-1500:]})
         raise A3DError("solver_failed", "CalculiX no pudo resolver el caso.", hint="Revisa las cargas y las fijaciones, o prueba otra calidad.",
