@@ -1,0 +1,11 @@
+{
+  "name": {"es": "Romero", "en": "Rosemary"},
+  "category": "plants",
+  "size": [188, 188, 267],
+  "mass": 0.95,
+  "friction": 0.65,
+  "shapes": [{"kind": "cylinder", "radius": 56, "height": 103, "at": [0, 0, 51.5]}],
+  "source": "code",
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/made.ts"
+}

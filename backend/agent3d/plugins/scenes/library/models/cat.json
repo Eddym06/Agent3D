@@ -1,0 +1,12 @@
+{
+  "name": {"es": "Gato atigrado", "en": "Tabby cat"},
+  "category": "pets",
+  "size": [790, 160, 390],
+  "mass": 4.6,
+  "stands": "floor",
+  "friction": 0.65,
+  "source": "actor",
+  "space": 310,
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/actors"
+}

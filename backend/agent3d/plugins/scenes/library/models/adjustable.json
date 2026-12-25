@@ -1,0 +1,9 @@
+{
+  "name": {"es": "Llave ajustable", "en": "Adjustable wrench"},
+  "category": "tools",
+  "size": [68.3, 30.6, 254.1],
+  "mass": 0.35,
+  "stands": "wall",
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/adjustable_wrench"
+}

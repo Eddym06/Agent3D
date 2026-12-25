@@ -19,6 +19,19 @@ def vise(prensa, job, close):
     return job("scenes.demo")
 
 
+def test_old_place_and_unknown_place(vise, run):
+    from pydantic import ValidationError
+
+    from agent3d.plugins.scenes.demo import DemoData
+
+    data = run("scenes.demo_get")
+    for key in ("place", "id", "author", "changed"):
+        data.pop(key)
+    assert DemoData.model_validate(data).place == "workshop"
+    with pytest.raises(ValidationError):
+        DemoData.model_validate({**data, "props": [{**data["props"][0], "model": "missing"}]})
+
+
 def meters(run):
     return run("motion.live_read", seconds=0.4)["meters"]
 
@@ -123,3 +136,51 @@ def test_looking_at_the_demo_does_not_change_the_project(prensa, rt, close):
     assert info.status == "done", info.error
     assert (rt.project.history, rt.project.dirty) == before
     assert rt.project.document.ext["scenes"]["demos"]
+
+
+def test_garden_and_workshop_are_independent(vise, run, job):
+    garden = job("scenes.demo", place="garden")
+    assert garden["id"] != vise["id"]
+    data = run("scenes.demo_get", demo=garden["id"])
+    assert data["place"] == "garden" and "jardín" in data["title"]
+    assert run("scenes.demo_get", demo=vise["id"])["place"] == "workshop"
+    assert job("scenes.demo", place="workshop")["id"] == vise["id"]
+    assert job("scenes.demo", place="garden")["id"] == garden["id"]
+
+
+def test_garden_catalog_edits_undo_and_bad_models(vise, job, run, fail):
+    from agent3d.plugins.scenes.library import models
+
+    info = job("scenes.demo", place="garden")
+    did = info["id"]
+    before = run("scenes.demo_get", demo=did)
+    entries = run("scenes.demo_get", catalog=True)["catalog"]
+    loose = {k for k, m in models().items() if m.stands != "wall"}
+    assert {e["model"] for e in entries} == loose
+    assert all(all(v > 0 for v in e["size"]) and e["mass"] > 0 for e in entries)
+    assert fail("scenes.demo_edit", place="moon")["code"] == "place_not_found"
+    assert fail("scenes.demo_edit", add={"model": "wolf"})["code"] == "model_not_found"
+    assert fail("scenes.demo_edit", actors=[{**before["actors"][0], "model": "bird"}])["code"] == "params_invalid"
+    assert fail("scenes.demo_edit", add={"model": "cat", "id": "cat"})["code"] == "demo_ids"
+    pot = next(p for p in before["props"] if p["model"] == "pot")
+    assert fail("scenes.demo_edit", add={"model": "pot", "position": pot["position"]})["code"] == "place_full"
+    run("scenes.demo_edit", demo=did, add={"model": "cat", "near": pot["id"], "id": "miso"})
+    cat = run("scenes.demo_get")["actors"][-1]
+    assert cat["id"] == "miso" and cat["position"][2] == before["table_z"] - 750
+    run("scenes.demo_edit", move={"id": "miso", "behavior": "sit"})
+    assert run("scenes.demo_get")["actors"][-1]["behavior"] == "sit"
+    run("scenes.demo_edit", remove="miso")
+    assert run("scenes.demo_get")["actors"] == before["actors"]
+    run("project.undo")
+    assert run("scenes.demo_get")["actors"][-1]["id"] == "miso"
+    run("project.undo")
+    run("project.undo")
+    assert run("scenes.demo_get")["actors"] == before["actors"]
+    for model in sorted(k for k in loose if models()[k].source != "actor"):
+        run("scenes.demo_edit", add={"model": model})
+        obj = run("scenes.demo_get")["props"][-1]
+        assert obj["model"] == model
+        assert obj["position"] not in [other["position"] for other in before["props"]]
+        run("project.undo")
+    assert job("scenes.demo", demo=did)["id"] == did
+    assert not run("motion.live_read", seconds=0.3).get("broken")

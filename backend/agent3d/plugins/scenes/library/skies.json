@@ -1,0 +1,5 @@
+{
+  "workshop": {"file": "workshop", "indoor": true, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/artist_workshop"},
+  "clear_morning": {"colors": ["#3888d6", "#4989cc", "#b5dcff", "#d6d6a4", "#888464"], "cloud": "#ffffff44", "license": "Agent3D", "origin": "dibujado"},
+  "warm_dusk": {"colors": ["#313252", "#a07894", "#ffbf83", "#9f7059", "#51433c"], "cloud": "#ffd0a428", "license": "Agent3D", "origin": "dibujado"}
+}

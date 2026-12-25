@@ -51,7 +51,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "cnc": _group("Fresadora simulada", "cnc", "simulate machine"),
     "scenes": _group("Escenas de uso", "scenes", "list get create update delete put remove play example"),
     "demo": _group("Demo en vivo del conjunto", "scenes", "", open="scenes.demo", get="scenes.demo_get", edit="scenes.demo_edit",
-                   press="scenes.demo_press", delete="scenes.demo_delete"),
+                   press="scenes.demo_press", delete="scenes.demo_delete", places="scenes.places", save_place="scenes.place_save"),
     "shape_info": _group("Agujeros y lista de retoques", "shape", "holes changes"),
     "shape_edit": _group("Cambiar la forma de una pieza", "shape", "build edit_hole add_hole round_edges move_face split reapply"),
     "forge": _group("Diseñar piezas en texto con ForgeDown", "forge", "learn create read edit try adopt"),

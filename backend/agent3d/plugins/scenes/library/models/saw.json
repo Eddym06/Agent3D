@@ -1,0 +1,9 @@
+{
+  "name": {"es": "Serrucho", "en": "Handsaw"},
+  "category": "tools",
+  "size": [40.8, 633.0, 166.5],
+  "mass": 0.5,
+  "stands": "wall",
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/handsaw_wood"
+}

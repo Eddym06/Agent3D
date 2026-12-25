@@ -1,0 +1,11 @@
+{
+  "name": {"es": "Regadera", "en": "Watering can"},
+  "category": "garden",
+  "size": [263, 110, 157],
+  "mass": 0.48,
+  "friction": 0.65,
+  "shapes": [{"kind": "cylinder", "radius": 54, "height": 100, "at": [0, 0, 50]}, {"kind": "box", "size": [66, 13, 60], "at": [-70, 0, 53]}, {"kind": "box", "size": [106, 24, 44], "at": [93, 0, 73]}, {"kind": "box", "size": [80, 14, 50], "at": [0, 0, 125]}],
+  "source": "code",
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/made.ts"
+}

@@ -1,0 +1,12 @@
+{
+  "name": {"es": "Border collie", "en": "Border collie"},
+  "category": "pets",
+  "size": [1210, 240, 590],
+  "mass": 19,
+  "stands": "floor",
+  "friction": 0.65,
+  "source": "actor",
+  "space": 490,
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/actors"
+}
