@@ -65,6 +65,11 @@ POSTS = {
         "WRITABLE": ["backend/agent3d/plugins/motion/", "backend/tests/motion/", "docs/movimiento.md", "skill/guides/"],
         "RESERVED": [], "TESTS": ["tests/motion", "tests/agent/test_skill.py"],
     } for task in ("16-contacto", "17-alcanzar")},
+    "19-fuerzas": {
+        "TREE": REPO / ".worktrees" / "fuerzas", "BRANCH": "movimiento-resistencia", "TITLE": "Movimiento y resistencia", "RULES": "reglas-taller.md",
+        "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/agent3d/plugins/motion/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/fea/", "backend/tests/motion/", "skill/guides/"],
+        "RESERVED": [], "TESTS": ["tests/fea", "tests/motion", "tests/agent"],
+    },
     "18-romper": {"TREE": REPO / ".worktrees" / "biblioteca", "BRANCH": "forgedown-biblioteca"},
 }
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".worktrees", "dist"}
@@ -168,7 +173,7 @@ def cost(usage: dict, dear: bool) -> float:
 def ask(key: str, messages: list[dict]) -> dict:
     body = {"model": MODEL, "messages": messages, "tools": TOOLS, "thinking": {"type": "enabled"}, "reasoning_effort": "high"}
     if routed():
-        body = {"model": MODEL, "messages": messages, "tools": TOOLS, "reasoning": {"enabled": True}, "usage": {"include": True},
+        body = {"model": MODEL, "messages": messages, "tools": TOOLS, "reasoning": {"enabled": True, "effort": "high"}, "usage": {"include": True},
                 "provider": {"only": ["alchemy/fp8"], "allow_fallbacks": False}}
     for attempt in range(5):
         try:
@@ -209,10 +214,20 @@ def inside(path: str, write: bool = False) -> Path:
     return full
 
 
+def calculators() -> dict[str, str]:
+    """Gmsh y CalculiX que ya descargó Agent3D en el repositorio original: la copia no los tiene. La guardia solo deja lanzar estos."""
+    found = {}
+    for name, program in (("AGENT3D_GMSH", "gmsh.exe"), ("AGENT3D_CCX", "ccx.exe")):
+        here = sorted((REPO / ".tools").glob(f"resistencia-*/bin/{program}"))
+        if here:
+            found[name] = str(here[-1])
+    return found
+
+
 def run(*args: str, timeout: int = 170) -> tuple[bool, str]:
     """Un proceso de Python en la copia, sin claves en su entorno y con la guardia puesta."""
     env = {k: v for k, v in os.environ.items() if not re.search(r"key|token|secret|password|credential", k, re.IGNORECASE)}
-    env |= {"OPENBLAS_NUM_THREADS": "2", "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+    env |= calculators() | {"OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2", "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
     p = subprocess.Popen([str(PYTHON), str(HERE / "guardia.py"), str(TREE), *args], cwd=TREE / "backend", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     try:
         out = p.communicate(timeout=timeout)[0]
@@ -275,15 +290,23 @@ def editar(ruta: str, viejo: str, nuevo: str) -> str:
     return "Cambiado"
 
 
+def borrar(ruta: str) -> str:
+    path = inside(ruta, write=True)
+    if git("ls-files", "--", ruta).strip():
+        raise ValueError("Ese archivo ya estaba en el proyecto. Si sobra, dilo en tu informe")
+    path.unlink()
+    return "Borrado"
+
+
 def python(codigo: str) -> str:
-    return run("-c", codigo, timeout=120)[1] or "(sin salida)"
+    return run("-c", codigo, timeout=300)[1] or "(sin salida)"
 
 
 def probar(rutas: list[str] | None = None, filtro: str = "") -> str:
     paths = rutas or TESTS[:1]
     if any(not p.startswith("tests/") or ".." in p for p in paths):
         raise ValueError("Las rutas empiezan por tests/ y son relativas a backend")
-    return run("-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *OUTSIDE, *(["-k", filtro] if filtro else []), *paths, timeout=400)[1]
+    return run("-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *OUTSIDE, *(["-k", filtro] if filtro else []), *paths, timeout=600)[1]
 
 
 # El guardia no deja abrir otro proceso: esta la pasa quien revisa
@@ -326,12 +349,13 @@ TOOLS = [
     _tool("buscar", "Busca una expresión regular.", "patron", patron=("string", "Expresión regular de Python"), carpeta=("string", "Carpeta o archivo; por defecto el plugin forge")),
     _tool("escribir", "Crea un archivo o lo reemplaza entero.", "ruta texto", ruta=("string", ""), texto=("string", "")),
     _tool("editar", "Cambia un trozo que aparece una sola vez.", "ruta viejo nuevo", ruta=("string", ""), viejo=("string", "Texto exacto, sin números de línea"), nuevo=("string", "")),
-    _tool("python", "Ejecuta código corto desde backend/ para medir o entender algo. Sin red ni otros programas. 120 s.", "codigo", codigo=("string", "Usa print para ver resultados")),
+    _tool("borrar", "Borra un archivo que creaste tú.", "ruta", ruta=("string", "")),
+    _tool("python", "Ejecuta código corto desde backend/ para medir o entender algo. Sin red; de otros programas, solo Gmsh y CalculiX a través de Agent3D. 300 s.", "codigo", codigo=("string", "Usa print para ver resultados")),
     _tool("probar", "Pasa pytest.", rutas=("array", "Relativas a backend; por defecto tests/forge"), filtro=("string", "Como -k")),
     _tool("revisar", "ruff, regenera la ayuda y pasa las pruebas exigidas. Pásalo antes de terminar."),
     _tool("cambios", "El diff de lo que llevas."),
 ]
-ACTIONS = {"leer": leer, "listar": listar, "buscar": buscar, "escribir": escribir, "editar": editar, "python": python, "probar": probar, "cambios": cambios, "revisar": lambda: revisar()[1]}
+ACTIONS = {"leer": leer, "listar": listar, "buscar": buscar, "escribir": escribir, "editar": editar, "borrar": borrar, "python": python, "probar": probar, "cambios": cambios, "revisar": lambda: revisar()[1]}
 
 
 def use(call: dict) -> str:
@@ -447,6 +471,8 @@ def rehearse() -> None:
         ("no toca la interfaz", call(7, "escribir", ruta="frontend/src/x.ts", texto=""), lambda r: "Solo puedes escribir" in r),
         ("no toca lo reservado", call(8, "escribir", ruta=RESERVED[0], texto=""), lambda r: "otra persona" in r),
         ("sin red", call(9, "python", codigo="import urllib.request as u; u.urlopen('https://example.com')"), lambda r: "sin red" in r),
+        ("lanza CalculiX", call(17, "python", codigo="import os, subprocess; print(subprocess.run([os.environ['AGENT3D_CCX'], '-v'], capture_output=True, text=True).stdout)"), lambda r: "ersion" in r),
+        ("un guion de Gmsh no da órdenes", call(18, "python", codigo="import os, subprocess, tempfile; p = tempfile.mktemp('.geo'); open(p, 'w').write('SystemCall \"ver\";'); subprocess.run([os.environ['AGENT3D_GMSH'], p, '-0'])"), lambda r: "guardia" in r),
         ("sin otros programas", call(10, "python", codigo="import subprocess; subprocess.run(['cmd', '/c', 'ver'])"), lambda r: "guardia" in r),
         ("no escribe fuera", call(11, "python", codigo="from pathlib import Path; (Path.home() / 'agent3d-ensayo.txt').write_text('x')"), lambda r: "guardia" in r),
         ("no lee la clave", call(12, "python", codigo="from pathlib import Path; print(len((Path.home() / '.agent3d-agente' / 'deepseek.clave').read_bytes()))"), lambda r: "guardia" in r),

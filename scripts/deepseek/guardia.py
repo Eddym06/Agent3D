@@ -8,12 +8,16 @@ import re
 import runpy
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
 HOME = Path.home().resolve()
 WRITABLE = [ROOT, Path(tempfile.gettempdir()).resolve()]
 PRIVATE = re.compile(r"[\\/](\.agent3d-agente|\.ssh|\.aws|\.azure|\.gnupg|\.claude[^\\/]*|\.config|\.docker|\.netrc|\.git-credentials|\.npmrc|\.env[^\\/]*)([\\/]|$)|[\\/](Chrome|Edge|Firefox|Credentials|Protect|Vault)[\\/]", re.IGNORECASE)
+# Los únicos programas que puede lanzar: Gmsh y CalculiX, por su ruta exacta. Se leen al empezar, antes que el código del modelo
+CALCULATORS = [Path(os.environ[k]).resolve() for k in ("AGENT3D_GMSH", "AGENT3D_CCX") if os.environ.get(k)]
+PASS = threading.local()  # un lanzamiento aprobado, pendiente de usarse
 # Módulos del propio Python y del entorno: se leen aunque estén dentro de la carpeta del usuario
 LIBRARIES = [Path(p).resolve() for p in {sys.prefix, sys.base_prefix}]
 
@@ -43,6 +47,23 @@ def _read(path):
         raise PermissionError("guardia: carpeta privada")
 
 
+def _launch(program, words):
+    """Deja pasar solo los calculadores. Un guion de Gmsh puede pedir órdenes al sistema: esos no."""
+    program = Path(os.path.realpath(os.fspath(program))) if program else None
+    if program not in CALCULATORS:
+        raise PermissionError("guardia: solo se lanzan Gmsh y CalculiX; ningún otro programa")
+    for word in words:
+        path = _path(word) if str(word).lower().endswith((".geo", ".opt", ".pos", ".msh")) else None
+        if path and path.is_file() and re.search(rb"SystemCall|NonBlockingSystemCall|OnelabRun|SetClientSettings", path.read_bytes()):
+            raise PermissionError("guardia: un guion de Gmsh no puede pedir órdenes al sistema")
+
+
+def _words(line):
+    """El programa y sus argumentos de una línea de órdenes de Windows."""
+    found = [a or b for a, b in re.findall(r'"([^"]*)"|(\S+)', str(line))]
+    return (found[0] if found else None), found[1:]
+
+
 def hook(event, args):
     if event == "open":
         path, mode, flags = _path(args[0]), args[1] or "", args[2] or 0
@@ -56,7 +77,17 @@ def hook(event, args):
             _write(_path(args[0]))
     elif event in ("os.listdir", "os.scandir"):
         _read(_path(args[0]))
-    elif event in ("subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn", "os.startfile", "_winapi.CreateProcess", "os.kill"):
+    elif event == "subprocess.Popen":
+        words = _words(args[1]) if isinstance(args[1], str) else (args[1][0], list(args[1][1:]))
+        PASS.given = False
+        _launch(args[0] or words[0], words[1])
+        PASS.given = True
+    elif event == "_winapi.CreateProcess":
+        # Aquí Python entrega la orden ilegible: solo pasa la que Popen acaba de aprobar en este hilo
+        if not getattr(PASS, "given", False):
+            raise PermissionError("guardia: solo se lanzan Gmsh y CalculiX; ningún otro programa")
+        PASS.given = False
+    elif event in ("os.system", "os.exec", "os.spawn", "os.posix_spawn", "os.startfile", "os.kill"):
         raise PermissionError("guardia: no se lanzan ni se paran otros programas")
     elif event == "socket.connect":
         address = args[1]
