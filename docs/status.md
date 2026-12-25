@@ -82,7 +82,8 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 
 ## Simulación: lo siguiente, en este orden (aprobado por el dueño el 25-12-2026)
 No se empieza hasta que lo actual esté completo y en `main`.
-1. **Movimiento y resistencia:** hecho con `fea.from_motion`. Con el brazo de prueba y 100 g: 12 de 12 piezas propias calculadas en 109 s, en borrador; la más débil, la placa del servo del brazo (factor 7). La fuerza de dientes, correas y roscas se cuenta en su junta y no se cuenta el apriete de los tornillos. Sin probar en la aplicación abierta.
+1. **Movimiento y resistencia:** hecho con `fea.from_motion`. Con el brazo de prueba y 100 g: 12 de 12 piezas propias calculadas en 109 s, en borrador; la más débil, la placa del servo del brazo (factor 7). La fuerza de dientes, correas y roscas llega a donde se tocan las piezas (tangencial y separadora exactas frente a la cuenta a mano; la raíz de un diente, 11,3 MPa frente a 9,7 de la fórmula de Lewis). No se cuenta el apriete de los tornillos. Visto en la aplicación con el brazo de 80 piezas, en claro y oscuro, con el contacto en vivo (el antebrazo topa con la base con 22 a 30 N y los motores dicen que empujan al máximo) y `joints.reach`. Límite: un motor en modo posición cede si la carga es grande para la inercia del tren; el resultado lo avisa.
+   Velocidad en ese brazo: crearlo con `clear`, de 38 a 25 s; `forge.try`, de 4 combinaciones con 1 recorrida a 5 con las 5 recorridas, en unos 65 s.
 2. **Vibraciones, pandeo y calor** con CalculiX, que ya se usa.
 3. **Fatiga:** cuántos usos aguanta una pieza.
 4. **Deformación de impresión:** plan en `docs/deformacion-impresion.md`; se apoya en el cálculo de calor.

@@ -9,15 +9,13 @@ Nada ahora mismo. Lo siguiente en la simulación son las vibraciones, el pandeo 
 
 ## 2. Para cerrar esta etapa
 - [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
-- [ ] Acelerar más la primera construcción de un conjunto de 80 piezas con `clear`: de 92 a 38 s. Y `forge try`, que ahí solo prueba 4 combinaciones por llamada. *Orquestador.*
+- [ ] Acelerar aún más los conjuntos de 80 piezas: crear con `clear` tarda 25 s y `forge try` prueba 5 combinaciones por llamada. Lo que queda es casi todo el cálculo exacto de cada pieza. *Orquestador.*
 - [ ] Corregir el brazo: dos choques al plegarse, retención de la torreta y paredes finas. *Sonnet.*
-- [ ] Movimiento y resistencia: que la fuerza de los dientes, correas y roscas llegue al diente y no solo a su junta. *Orquestador.*
-- [ ] Ver en la aplicación el contacto real en vivo y `joints.reach`: hasta ahora solo tienen pruebas automáticas. *Orquestador.*
-- [ ] Calcular la resistencia de los componentes de robótica que cargan. *DeepSeek.*
+- [ ] Calcular la resistencia de los componentes de robótica que cargan. Encargo escrito: `scripts/deepseek/tareas/23-componentes-aguantan.md`. *DeepSeek, cuando lo diga el dueño.*
 - [ ] **Imprimir una pieza pequeña y medirla con un calibre.** *Dueño.* Hasta hoy no se ha impreso nada. Hace falta antes de la fatiga y de la deformación de impresión.
 
 ## 3. Simulación, en este orden (aprobado)
-1. Movimiento y resistencia: hecho (`fea.from_motion`). Falta la fuerza en los dientes, en el punto 2.
+1. Movimiento y resistencia: hecho (`fea.from_motion`), con la fuerza en dientes, correas y roscas.
 2. Vibraciones, pandeo y calor con CalculiX, en tres encargos. *DeepSeek.*
 3. Fatiga: cuántos usos aguanta. Los datos del plástico impreso dependen de cada impresora. *DeepSeek el cálculo; dueño las probetas.*
 4. Deformación de impresión, plan en `docs/deformacion-impresion.md`. **Aún no: lo hará Sonnet cuando lo diga el dueño.** Se apoya en el calor.
