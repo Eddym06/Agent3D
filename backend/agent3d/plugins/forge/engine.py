@@ -1016,6 +1016,39 @@ def _rack_gap_at_zero(teeth: int, module: float) -> float:
     return (math.floor(teeth / 2) - teeth / 2) * math.pi * module
 
 
+def _center_distance(gear_a: GearOut, gear_b: GearOut) -> tuple[bool, float]:
+    """Si una es corona interior, y a qué distancia van los ejes de dos ruedas para engranar."""
+    internal = gear_a.kind == "ring" or gear_b.kind == "ring"
+    if gear_a.kind == "ring" and gear_b.kind == "ring":
+        raise Wrong("dos coronas interiores no engranan entre sí.", "Una corona engrana con un piñón exterior.")
+    if internal:
+        if gear_a.kind == "ring":
+            crown, pinion = gear_a, gear_b
+        else:
+            crown, pinion = gear_b, gear_a
+        if crown.teeth <= pinion.teeth:
+            raise Wrong(f"la corona de {crown.teeth} dientes no puede engranar con una rueda de {pinion.teeth} dientes: la rueda no cabe dentro.",
+                        "Usa una corona con más dientes que el piñón.")
+        distance = crown.module * (crown.teeth - pinion.teeth) / 2
+        if abs(pinion.shift) > 1e-12:
+            from .ops import gears as gear_ops
+            alpha = math.radians(gear_a.pressure)
+            target = gear_ops._inv(alpha) - 2 * math.tan(alpha) * pinion.shift / (crown.teeth - pinion.teeth)
+            if target <= 0:
+                raise Wrong("con ese desplazamiento de perfil el piñón no encaja dentro de la corona: no hay ángulo de trabajo.",
+                            "Baja el `shift` del piñón.")
+            distance *= math.cos(alpha) / math.cos(gear_ops._angle_of_involute(target))
+    else:
+        from .ops import gears as gear_ops
+        alpha = math.radians(gear_a.pressure)
+        distance = gear_ops._distance(gear_a.module, gear_a.teeth, gear_b.teeth, alpha, gear_a.shift + gear_b.shift)
+        if distance is None:
+            raise Wrong("con esos desplazamientos no hay ángulo de trabajo: los dientes se atraviesan.", "Sube el desplazamiento o ponlo a 0.")
+        if (room := gear_ops._clear(gear_a.module, gear_a.teeth, gear_b.teeth, alpha, gear_a.shift, gear_b.shift)) <= 0:
+            raise Wrong(f"a {distance:.4g} mm la punta de una rueda toca el fondo de la otra: se cortan {-room:.3g} mm.", "Baja los desplazamientos de perfil.")
+    return internal, float(distance)
+
+
 def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float) -> tuple[np.ndarray, float, float]:
     """Coloca la pieza B para que `gear_b` engrane con el engranaje de `ref_a`. Devuelve la matriz, la distancia entre ejes y el giro relativo."""
     gear_a = ref_a.gear
@@ -1068,34 +1101,7 @@ def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float
         x_b = rot_b[:, 0]
         rel = math.degrees(math.atan2(float(x_b @ y_r), float(x_b @ x_r)))
         return g_b @ np.linalg.inv(f_b), float(radius), rel
-    internal = gear_a.kind == "ring" or gear_b.kind == "ring"
-    if gear_a.kind == "ring" and gear_b.kind == "ring":
-        raise Wrong("dos coronas interiores no engranan entre sí.", "Una corona engrana con un piñón exterior.")
-    if internal:
-        if gear_a.kind == "ring":
-            crown, pinion = gear_a, gear_b
-        else:
-            crown, pinion = gear_b, gear_a
-        if crown.teeth <= pinion.teeth:
-            raise Wrong(f"la corona de {crown.teeth} dientes no puede engranar con una rueda de {pinion.teeth} dientes: la rueda no cabe dentro.",
-                        "Usa una corona con más dientes que el piñón.")
-        distance = crown.module * (crown.teeth - pinion.teeth) / 2
-        if abs(pinion.shift) > 1e-12:
-            from .ops import gears as gear_ops
-            alpha = math.radians(gear_a.pressure)
-            target = gear_ops._inv(alpha) - 2 * math.tan(alpha) * pinion.shift / (crown.teeth - pinion.teeth)
-            if target <= 0:
-                raise Wrong("con ese desplazamiento de perfil el piñón no encaja dentro de la corona: no hay ángulo de trabajo.",
-                            "Baja el `shift` del piñón.")
-            distance *= math.cos(alpha) / math.cos(gear_ops._angle_of_involute(target))
-    else:
-        from .ops import gears as gear_ops
-        alpha = math.radians(gear_a.pressure)
-        distance = gear_ops._distance(gear_a.module, gear_a.teeth, gear_b.teeth, alpha, gear_a.shift + gear_b.shift)
-        if distance is None:
-            raise Wrong("con esos desplazamientos no hay ángulo de trabajo: los dientes se atraviesan.", "Sube el desplazamiento o ponlo a 0.")
-        if (room := gear_ops._clear(gear_a.module, gear_a.teeth, gear_b.teeth, alpha, gear_a.shift, gear_b.shift)) <= 0:
-            raise Wrong(f"a {distance:.4g} mm la punta de una rueda toca el fondo de la otra: se cortan {-room:.3g} mm.", "Baja los desplazamientos de perfil.")
+    internal, distance = _center_distance(gear_a, gear_b)
     origin_b = origin_a + distance * direction
     if internal:
         phi_a = turn if gear_a.kind == "ring" else turn + math.pi
@@ -1727,7 +1733,7 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
             if not isinstance(speed_q, Q) or speed_q.d != (1, 0, 0, -1):
                 raise Wrong(f"la velocidad tiene que ser lineal en mm/s, no {unit_kind(speed_q.d) if isinstance(speed_q, Q) else 'otra cosa'}.", "Escribe, por ejemplo, 30 mm/s.")
             speed = float(speed_q.v)
-        motor = Motor(kind="velocity", target=speed, max_force=effort)
+        motor = Motor(kind="velocity", target=speed, max_force=effort, enabled=False)  # Dice qué motor lleva; no lo pone en marcha
     if stmt.name in names:
         raise Wrong(f"la unión «{stmt.name}» ya existe.", "Pon otro nombre a la unión.")
     if (pair := frozenset((parent, child))) in pairs:
@@ -1775,6 +1781,43 @@ def _plain_ratio(node: Any, scope: Scope) -> float:
     if not math.isfinite(q.v) or abs(q.v) < 1e-12:
         raise Wrong("la relación no puede ser cero.", "Escribe una relación distinta de 0.")
     return float(q.v)
+
+
+def _wheel(joint: JointOut, gear: GearOut, states: dict[str, _PieceState], text: str) -> np.ndarray:
+    """El sitio de una rueda, tras comprobar que su unión la hace girar sobre su propio centro."""
+    m = states[joint.child].out.matrix @ _gear_frame(gear, text)
+    axis = np.array(joint.axis, float)
+    gap = m[:3, 3] - np.array(joint.origin, float)
+    off, tilt = float(np.linalg.norm(gap - axis * float(gap @ axis))), abs(float(axis @ m[:3, 2]))
+    if off > 0.01 or tilt < 1 - 1e-6:
+        raise Wrong(f"«{joint.name}» no gira sobre el centro de la rueda «{joint.child}.{gear.step}»" + (f": pasa a {off:.3g} mm." if off > 0.01 else ": está inclinada."),
+                    f"Pon el eje de la unión en la rueda, como on {joint.child}.{gear.step}.bore.")
+    return m
+
+
+def _same_level(m_a: np.ndarray, a: GearOut, m_b: np.ndarray, b_: GearOut) -> None:
+    along = m_a[:3, 2]
+    start, way = float((m_b[:3, 3] - m_a[:3, 3]) @ along), float(m_b[:3, 2] @ along)
+    low, high = sorted((start, start + way * b_.height))
+    if min(high, a.height) - max(low, 0.0) < 1e-6:
+        raise Wrong("esos dos engranajes no están a la misma altura: no se tocan.", "Ponlos en el mismo plano, o nombra los que engranan de verdad.")
+
+
+def _same_base(a: JointOut, b_: JointOut, joints: dict[str, JointOut]) -> None:
+    """La relación de los dientes vale si las dos uniones se miden desde lo mismo. Sobre un brazo que gira, no."""
+    root: dict[str, str] = {}
+
+    def top(x: str) -> str:
+        while root.get(x, x) != x:
+            x = root[x]
+        return x
+
+    for j in joints.values():
+        if j.type == "fixed":
+            root[top(j.child)] = top(j.parent)
+    if top(a.parent) != top(b_.parent):
+        raise Wrong(f"«{a.name}» se apoya en «{a.parent}» y «{b_.name}» en «{b_.parent}»: la relación solo vale si las dos uniones salen de la misma pieza.",
+                    "Pon las dos sobre la misma base. En un planetario con el brazo móvil, todas salen del brazo. Si las bases van unidas, dilo con una unión fixed.")
 
 
 def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, joints_by_name: dict[str, JointOut], names: set[str]) -> CouplingOut:
@@ -1827,6 +1870,13 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             dot = float(np.dot(ja.axis, jb.axis))
             if abs(dot) < 1 - 1e-6:
                 raise Wrong(f"los ejes de «{ja_name}» y «{jb_name}» no son paralelos.", "Dos ruedas que engranan giran sobre ejes paralelos.")
+            m_a, m_b = _wheel(ja, ga, states, ja_name), _wheel(jb, gb, states, jb_name)
+            _same_level(m_a, ga, m_b, gb)
+            gap = m_b[:3, 3] - m_a[:3, 3]
+            apart, wanted = float(np.linalg.norm(gap - m_a[:3, 2] * float(gap @ m_a[:3, 2]))), _center_distance(ga, gb)[1]
+            if abs(apart - wanted) > 0.3 * ga.module:
+                raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
+                            "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
             ratio = (1.0 if internal else -1.0) * (1.0 if dot > 0 else -1.0) * (ga.teeth / gb.teeth)
             coupling = CouplingOut(stmt.name, "gear", ja_name, jb_name, ratio)
         else:
@@ -1843,9 +1893,8 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
                 raise Wrong(f"la rueda y la cremallera tienen módulos distintos: {g_wheel.module:g} y {g_rack.module:g} mm.", "Usa el mismo módulo.")
             if abs(g_wheel.pressure - g_rack.pressure) > 1e-6:
                 raise Wrong("la rueda y la cremallera tienen ángulos de presión distintos.", "Usa el mismo ángulo de presión.")
-            f_w = _gear_frame(g_wheel, turn_name)
             f_r = _gear_frame(g_rack, slide_name)
-            g_w = states[j_turn.child].out.matrix @ f_w
+            g_w = _wheel(j_turn, g_wheel, states, turn_name)
             g_r = states[j_slide.child].out.matrix @ f_r
             x_r, y_r, z_r = g_r[:3, 0], g_r[:3, 1], g_r[:3, 2]
             h = float((g_w[:3, 3] - g_r[:3, 3]) @ y_r)
@@ -1859,6 +1908,10 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             if abs(across) < 1 - 1e-5:
                 raise Wrong("el eje de giro no es perpendicular al plano de la cremallera.", "Gira la rueda sobre la normal de la cremallera.")
             radius = g_wheel.module * g_wheel.teeth / 2
+            wanted = radius + g_wheel.module * g_wheel.shift
+            if abs(abs(h) - wanted) > 0.3 * g_wheel.module:
+                raise Wrong(f"la rueda y la cremallera no engranan: están a {abs(h):.4g} mm y deberían estar a {wanted:.4g} mm.", "Colócalas con «mesh».")
+            _same_level(g_w, g_wheel, g_r, g_rack)
             ratio = (1.0 if h > 0 else -1.0) * radius * across * along_slide * math.pi / 180
             coupling = CouplingOut(stmt.name, "rack", turn_name, slide_name, ratio)
     elif kind == "screw":
@@ -1931,9 +1984,12 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             dot = float(np.dot(ja.axis, jb.axis))
             if abs(dot) < 1 - 1e-6:
                 raise Wrong("los ejes de una correa tienen que ser paralelos.", "Usa uniones con ejes paralelos.")
+            _same_level(_wheel(ja, ga, states, ja_name), ga, _wheel(jb, gb, states, jb_name), gb)
             coupling = CouplingOut(stmt.name, "belt", ja_name, jb_name, (1.0 if dot > 0 else -1.0) * ga.teeth / gb.teeth)
     if not math.isfinite(coupling.ratio) or abs(coupling.ratio) < 1e-12:
         raise Wrong("la relación de ese acople es cero.", "Revisa los dientes, el paso o la relación.")
+    if kind != "ratio":
+        _same_base(lookup(coupling.first), lookup(coupling.second), joints_by_name)
     names.add(stmt.name)
     return coupling
 

@@ -249,8 +249,8 @@ def test_gear_couplings_signs_and_a_three_wheel_train():
   piece b "B" { r = add gear module 1 mm teeth 30 h 4 mm bore 3 mm at [0, 0, 0] }
   piece c "C" { r = add gear module 1 mm teeth 40 h 4 mm bore 3 mm at [0, 0, 0] }
   place a at [0, 0, 0]
-  place b at [50 mm, 0, 0]
-  place c at [120 mm, 0, 0]
+  mesh m1 = a.r b.r
+  mesh m2 = b.r c.r
   joint ja = revolute base a on a.r.bore
   joint jb = revolute base b on b.r.bore
   joint jc = revolute base c on c.r.bore
@@ -267,8 +267,8 @@ def test_a_triangle_of_three_gears_is_refused_as_a_contradiction():
   piece b "B" { r = add gear module 1 mm teeth 20 h 4 mm bore 3 mm at [0, 0, 0] }
   piece c "C" { r = add gear module 1 mm teeth 20 h 4 mm bore 3 mm at [0, 0, 0] }
   place a at [0, 0, 0]
-  place b at [40 mm, 0, 0]
-  place c at [20 mm, 30 mm, 0]
+  place b at [20 mm, 0, 0]
+  place c at [10 mm, 17.32 mm, 0]
   joint ja = revolute base a on a.r.bore
   joint jb = revolute base b on b.r.bore
   joint jc = revolute base c on c.r.bore
@@ -468,3 +468,47 @@ def test_the_coupled_help_topic_exists_and_is_named():
     text = helping.overview()
     assert "tema coupled" in text and len(text) < 10_000
     assert "motor torque" in helping.topic("coupled") and "couple" in helping.topic("coupled")
+
+
+PAIR = """
+  piece base "Base" { p = add box [200, 100, 3] mm at [0, 0, 0] }
+  piece brazo "Brazo" { p = add box [90, 8, 2] mm at [30, 0, 0] mm }
+  piece a "A" { r = add gear module 2 mm teeth 20 h 6 mm gap 0.1 mm bore 6 mm at [0, 0, 0] }
+  piece b "B" { r = add gear module 2 mm teeth 40 h 6 mm gap 0.1 mm bore 6 mm at [0, 0, 0] }
+  place base at [0, 0, -6] mm
+  place brazo at [0, 0, 8] mm
+  place a at [0, 0, 0]
+  @b@
+  joint jx = revolute base brazo axis z at [0, 0, 0]
+  joint ja = revolute @pa@ a @ea@
+  joint jb = revolute @pb@ b on b.r.bore
+  couple c = gear ja jb
+"""
+
+
+def paired(b="mesh m = a.r b.r", pa="base", pb="base", ea="on a.r.bore"):
+    return PAIR.replace("@b@", b).replace("@pa@", pa).replace("@pb@", pb).replace("@ea@", ea)
+
+
+def test_gears_that_do_not_really_mesh_are_not_coupled():
+    assert make(paired()).couplings[0].ratio == pytest.approx(-0.5)
+    assert "deberían estar a 60 mm" in fails(paired("place b at [100, 0, 0] mm")).message
+    assert "misma altura" in fails(paired("place b at [60, 0, 20] mm")).message
+    assert "no gira sobre el centro" in fails(paired(ea="axis z at [7, 0, 0] mm")).message
+
+
+def test_a_tooth_ratio_is_measured_from_one_same_piece():
+    """Con la rueda sobre un brazo que gira, el giro de la unión no es el de los dientes."""
+    assert "misma pieza" in fails(paired(pb="brazo")).message
+    assert make(paired(pa="brazo", pb="brazo")).couplings[0].ratio == pytest.approx(-0.5)
+
+
+def test_a_declared_motor_does_not_start_by_itself(rt, run):
+    run("project.new", name="Motor")
+    text = 'forgedown 1\nassembly "M" {' + paired().replace("on b.r.bore", "on b.r.bore motor torque 1 Nm speed 30 deg/s") + "}"
+    part = run("forge.create", source=text)["pieces"][0]["part"]
+    motor = lambda: next(j for j in rt.project.document.joints.values() if j.motor)  # noqa: E731
+    assert not motor().motor.enabled
+    run("joints.update", joint=motor().id, motor=motor().motor.model_dump() | {"enabled": True})
+    run("forge.edit", part=part, source=text.replace("speed 30", "speed 40"))
+    assert motor().motor.enabled and motor().motor.target == pytest.approx(40), "encenderlo es cosa del proyecto y se conserva"

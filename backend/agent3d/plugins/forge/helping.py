@@ -94,7 +94,7 @@ COUPLED = """UNIONES ACOPLADAS, ENGRANAJES Y MOTORES (tema coupled)
 UNIONES. fixed, revolute, slider, ball y cylindrical. ball lleva su punto (at o una cara) y topes en grados. cylindrical gira y avanza por el mismo eje: limits para el giro (grados) y slide para el avance (mm).
   joint r = ball base bola at [0, 0, 10] mm limits -30 deg to 30 deg
   joint c = cylindrical base eje on base.eje.side limits -90 deg to 90 deg slide 0 mm to 8 mm
-MOTOR. En una unión móvil: motor torque 2 Nm speed 60 deg/s (giros) o motor force 20 N speed 30 mm/s (avances). Es un dato; una rótula o una unión fija no lo admiten.
+MOTOR. En una unión móvil: motor torque 2 Nm speed 60 deg/s (giros) o motor force 20 N speed 30 mm/s (avances). Dice qué motor lleva, apagado: se enciende en la junta. Una rótula o una unión fija no lo admiten.
 ENGRANAR Y COLOCAR. Mesh coloca la pieza B engranada con A, con distancia entre ejes y giro inicial calculados (también corona interior y desplazamiento de perfil):
   mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
   place salida on gear intermedio.pinon with salida.rueda
@@ -104,7 +104,7 @@ ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la
   couple husillo = screw giro desliza pitch 2 mm
   couple correa = belt giro1 rueda1 giro2 rueda2   // o belt giro1 giro2 ratio 2, o ratio giro1 giro2 2
 Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. Los acoples se devuelven como datos en `couplings`; el proyecto todavía no los guarda.
-SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) y unos ejes que no son paralelos. Un tren de tres ruedas sí vale."""
+SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) unos ejes que no son paralelos, ruedas que no están a la distancia de engranar y uniones que no salen de la misma pieza (en un planetario con el brazo móvil, todas salen del brazo). Un tren de tres ruedas sí vale."""
 
 SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
 

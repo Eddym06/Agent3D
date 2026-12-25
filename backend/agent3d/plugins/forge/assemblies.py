@@ -52,6 +52,8 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
     if r.skipped:
         out["skipped"] = r.skipped
     warnings = list(r.notes)
+    if any(j.type == "ball" and j.limits for j in r.joints):
+        warnings.append("Los topes de una rótula se guardan, pero al moverla todavía no la frenan.")
     if r.couplings:
         warnings.append("Las relaciones entre uniones (couplings) se devuelven como datos: el proyecto aún no las guarda.")
     return out | {"warnings": warnings}
@@ -71,7 +73,7 @@ def _joint(j: engine.JointOut, jid: str, ids: dict[str, str], shift: np.ndarray,
             "limits": Limits(lower=j.limits[0], upper=j.limits[1]) if j.limits else None,
             "limits2": Limits(lower=j.limits2[0], upper=j.limits2[1]) if j.limits2 else None}
     if j.motor is not None:
-        said["motor"] = j.motor
+        said["motor"] = j.motor.model_copy(update={"enabled": bool(was and was.motor and was.motor.enabled)})
     kept = was.model_dump(exclude={*said, "id", "value"}) if was and was.type == j.type else {}
     return Joint(id=jid, **said, **kept)
 
