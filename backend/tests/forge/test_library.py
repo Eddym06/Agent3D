@@ -411,3 +411,18 @@ def test_library_has_its_own_topic_and_the_overview_stays_short():
 def test_hinge_screw_reaches_its_nut():
     r = built("bisagra")
     assert world(r, "c.tornillo").bounding_box().max.X == pytest.approx(20, abs=0.05)  # la tuerca ocupa de 17,3 a 20
+
+
+def test_a_library_design_reaches_the_project_with_its_joints(rt, run):
+    run("project.new", name="Brazo")
+    out = run("forge.create", source='''forgedown 1
+assembly "Hombro" {
+  use a = biblioteca.articulacion_giro
+  use e = biblioteca.eslabon_hueco largo 120 mm
+  place a at [0, 0, 0]
+  place e on a.rotor.plato.end
+  joint union = fixed a.rotor e.eslabon
+}''')
+    doc = rt.project.document
+    assert len(doc.parts) == len(out["pieces"]) == 5
+    assert {j.name for j in doc.joints.values()} >= {"a.giro", "union"}
