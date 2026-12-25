@@ -440,8 +440,8 @@ def design_key(doc: Document, study: Study) -> str:
 
 class SolveParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
-    quality: Quality = Field("normal", description="draft, normal o fine (más fino y lento)")
-    converge: bool = Field(False, description="Repite afinando para ver si el máximo se estabiliza; hasta 3 cálculos")
+    quality: Quality = Field("normal", description="draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB")
+    converge: bool = Field(False, description="Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos: puede tardar varios minutos")
     title: str | None = Field(None, max_length=120)
 
 
@@ -713,10 +713,7 @@ def listing(app: Any) -> list[dict[str, Any]]:
                "max_von_mises": _summary_value(s, "max_von_mises"), "max_displacement": _summary_value(s, "max_displacement"),
                "factor": s.get("factor"), "stale": stale is not None, "stale_reason": stale}
         if kind == "modes":
-            # Los consumidores de resistencia (safety, checks) buscan por part/study y toman el primero no desfasado:
-            # un modo no es una tensión, así que en el listado general no ocupa ese lugar. Los ids van aparte.
-            row.update({"part_id": s.get("part"), "study_id": s.get("study"), "part": None, "study": None,
-                        "first_mode_hz": s.get("first_mode_hz"), "mode_count": len(s.get("modes") or [])})
+            row.update({"first_mode_hz": s.get("first_mode_hz"), "mode_count": len(s.get("modes") or [])})
         out.append(row)
     return sorted(out, key=lambda r: -r["created"])
 
@@ -725,8 +722,7 @@ def listing(app: Any) -> list[dict[str, Any]]:
 def list_studies(ctx: Context) -> dict[str, Any]:
     """Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados."""
     done = listing(ctx.app)
-    return {"active": active_id(ctx), "studies": [{**describe(ctx.doc, s), "results": [r for r in done if r["study"] == s.id or r.get("study_id") == s.id]}
-                                                 for s in studies(ctx.doc).values()]}
+    return {"active": active_id(ctx), "studies": [{**describe(ctx.doc, s), "results": [r for r in done if r["study"] == s.id]} for s in studies(ctx.doc).values()]}
 
 
 @command("fea.list_results", "Listar resultados de resistencia")
@@ -747,7 +743,7 @@ def _raw(app: Any, rid: str | None) -> bytes:
 
 
 class ResultParams(Params):
-    result: str | None = Field(None, description="Id; vacío = el último")
+    result: str | None = Field(None, description="Id del resultado; vacío = el último")
 
 
 @command("fea.get_result", "Leer resultado de resistencia")
@@ -760,8 +756,8 @@ def get_result(ctx: Context, p: ResultParams) -> dict[str, Any]:
 
 
 class ProbeParams(ResultParams):
-    points: list[Vec3] = Field([], max_length=100, description="mm en el mundo (punto más cercano)")
-    faces: list[str] = Field([], description="Ids de cara: mín, media, máx")
+    points: list[Vec3] = Field([], max_length=100, description="mm, en el mundo con la pieza donde está ahora. Se usa el punto de la superficie más cercano")
+    faces: list[str] = Field([], description="Ids de cara: mínimo, media y máximo de cada una")
 
 
 @command("fea.probe", "Consultar un punto del resultado", examples=[{"faces": ["f_9c8b7a6d"]}, {"points": [[10, 0, 25]]}])
@@ -788,13 +784,13 @@ def probe(ctx: Context, p: ProbeParams) -> dict[str, Any]:
 
 
 class ShowParams(ResultParams):
-    result: str | None = Field(None, description="Id; vacío = el que se ve o el último")
-    study: str | None = Field(None, description="Cambiar de estudio")
-    field: Literal["von_mises", "displacement", "plastic", "layers"] | None = Field(None, description="Qué se pinta; plastic y layers solo si los tiene")
-    shape: int | None = Field(None, ge=1, description="Modo desde 1 (vibración)")
-    deform: float | None = Field(None, ge=0, le=1e6, description="Exageración; 1 = real")
-    animate: bool | None = Field(None, description="Balancear sin y con carga")
-    visible: bool | None = Field(None, description="false vuelve a la pieza normal")
+    result: str | None = Field(None, description="Id del resultado; vacío = el que se está viendo o el último")
+    study: str | None = Field(None, description="Cambiar de estudio; enseña su último resultado si lo tiene")
+    field: Literal["von_mises", "displacement", "plastic", "layers"] | None = Field(None, description="Qué se pinta. plastic y layers solo si el resultado los tiene")
+    shape: int | None = Field(None, ge=1, description="Qué forma, desde 1, en un resultado con varias (vibraciones)")
+    deform: float | None = Field(None, ge=0, le=1e6, description="Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar")
+    animate: bool | None = Field(None, description="Balancear entre sin carga y con carga")
+    visible: bool | None = Field(None, description="false vuelve a enseñar la pieza normal, para elegir caras")
 
 
 @command("fea.show", "Enseñar resultado de resistencia", kind="session", examples=[{"field": "von_mises"}, {"field": "displacement", "animate": True}, {"visible": False}, {"shape": 2}])

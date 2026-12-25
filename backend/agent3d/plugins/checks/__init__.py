@@ -189,7 +189,7 @@ def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
         return _answer("pass" if (over <= 1e-6).all() else "fail", f"Mide {' × '.join(_mm(float(v)) for v in size)} mm" + ("." if (over <= 1e-6).all() else f": se pasa {_mm(float(over.max()))} mm."),
                        value=[round(float(v), 3) for v in size], limit=list(rule.max_mm), unit="mm")
     study = studies(doc)[rule.study]
-    done = [r for r in listing(ctx.app) if r["study"] == study.id]
+    done = [r for r in listing(ctx.app) if r["study"] == study.id and r["kind"] == "stress"]
     good = next((r for r in done if not r["stale"] and not r["draft"]), None)
     if good is None:
         why = "Solo hay un borrador: calcula con calidad normal." if any(not r["stale"] for r in done) else "El último cálculo es de antes del cambio: vuelve a calcular." if done else "Todavía no se ha calculado."

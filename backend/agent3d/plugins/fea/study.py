@@ -179,11 +179,12 @@ def layer_normal(doc: Document, study: Study) -> tuple[np.ndarray, bool] | None:
 
 
 class CreateParams(Params):
-    part: str = Field(description="Pieza que se estudia")
+    part: str = Field(description="Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas")
     name: str | None = Field(None, max_length=120)
-    material: str | None = Field(None, description="Material; vacío = el suyo")
-    model: ModelKind | None = Field(None, description="linear; plastic; hyperelastic (caucho y TPU)")
-    gravity: bool = Field(False, description="Contar el peso propio, hacia abajo")
+    material: str | None = Field(None, description="Probar otro material sin cambiar la pieza; vacío = el suyo")
+    model: ModelKind | None = Field(None, description="linear = elástico, rápido; plastic = con deformación permanente a partir del límite elástico; "
+                                    "hyperelastic = caucho y TPU. Vacío = linear, o hyperelastic en caucho y TPU")
+    gravity: bool = Field(False, description="Contar el peso propio, hacia abajo en el mundo")
 
 
 @command("fea.create_study", "Crear estudio de resistencia", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
@@ -221,9 +222,9 @@ def _name(base: str, taken: list[str]) -> str:
 class UpdateParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
     name: str | None = Field(None, min_length=1, max_length=120)
-    material: str | None = Field(None, description="Material; «part» = suyo")
+    material: str | None = Field(None, description="Id de material; «part» vuelve al de la pieza")
     model: ModelKind | None = None
-    gravity: bool | None = Field(None, description="Contar el peso propio, hacia abajo")
+    gravity: bool | None = Field(None, description="Contar el peso propio, hacia abajo en el mundo tal como está ahora la pieza")
 
 
 @command("fea.update_study", "Editar estudio de resistencia", kind="edit", examples=[{"model": "plastic"}, {"material": "petg"}])
@@ -256,7 +257,7 @@ class StudyParams(Params):
 
 
 class DuplicateParams(StudyParams):
-    name: str = Field("", max_length=120, description="Vacío = con número")
+    name: str = Field("", max_length=120, description="Vacío = el del original con un número")
 
 
 @command("fea.duplicate_study", "Duplicar estudio de resistencia", kind="edit")
@@ -289,9 +290,10 @@ def delete(ctx: Context, p: DeleteParams) -> dict[str, Any]:
 
 class FixtureParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
-    fixture: str | None = Field(None, description="Id de fijación; vacío = añadir")
-    faces: list[str] | None = Field(None, description="Ids de cara (en malla, zonas)")
-    kind: Literal["fixed", "slide"] | None = Field(None, description="fixed = pegada; slide = apoyada")
+    fixture: str | None = Field(None, description="Id de una fijación que se quiere cambiar; vacío = añadir otra")
+    faces: list[str] | None = Field(None, description="Ids de cara de la pieza del estudio (en una malla, sus zonas). Obligatorio al añadir")
+    kind: Literal["fixed", "slide"] | None = Field(None, description="fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala "
+                                                   "(en un agujero, gira y desliza como sobre un eje)")
     name: str | None = Field(None, max_length=120)
 
 
@@ -330,12 +332,13 @@ def set_fixture(ctx: Context, p: FixtureParams) -> dict[str, Any]:
 
 class LoadParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
-    load: str | None = Field(None, description="Id de carga; vacío = añadir")
-    faces: list[str] | None = Field(None, description="Ids de cara")
-    kind: Literal["force", "pressure", "moment"] | None = Field(None, description="force = N; pressure = MPa; moment = N·m")
-    value: float | None = Field(None, description="N, MPa o N·m (1 kg son 9,81 N)")
+    load: str | None = Field(None, description="Id de una carga que se quiere cambiar; vacío = añadir otra")
+    faces: list[str] | None = Field(None, description="Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir")
+    kind: Literal["force", "pressure", "moment"] | None = Field(None, description="force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total")
+    value: float | None = Field(None, description="Magnitud en N, MPa o N·m. 1 kg colgado son 9,81 N")
     direction: Annotated[Way | Vec3 | None, BeforeValidator(lambda v: v.removeprefix("+") if isinstance(v, str) else v)] = Field(
-        None, description="Mundo: x, -x, y, -y, z, -z, vector, push/pull; en par, eje. Presión no lo usa")
+        None, description="Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. "
+        "En un par es el eje de giro, regla de la mano derecha. La presión no la usa")
     name: str | None = Field(None, max_length=120)
 
 
@@ -407,7 +410,7 @@ def _direction(ctx: Context, part: Part, faces: list[str], way: Any) -> tuple[Ve
 
 class RemoveParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
-    ids: list[str] = Field(min_length=1, description="Fijaciones y cargas a quitar")
+    ids: list[str] = Field(min_length=1, description="Fijaciones y cargas que se quitan")
 
 
 @command("fea.remove_condition", "Quitar fijación o carga", kind="edit")

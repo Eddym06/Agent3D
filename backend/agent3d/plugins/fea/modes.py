@@ -34,13 +34,10 @@ from .run import KEEP, Quality, _heads, _mesh, _sig, prepare
 from .study import Study, layer_normal, material_of, studies, to_part, to_world, usable
 
 NEAR_PERCENT = 20.0  # una fuente «cae cerca» de un modo si está a menos de este porcentaje
-ZERO_RATIO = 1e-9  # autovalores por debajo de esto respecto al mayor son movimientos de sólido rígido
 
 
 class MassParams(Params):
-    kg: float | None = Field(None, description="Masa en kg, mayor que cero")
-    mass: float | None = Field(None, description="Sinónimo de kg")
-    mass_kg: float | None = Field(None, description="Sinónimo de kg")
+    kg: float = Field(description="Masa en kg, mayor que cero")
     faces: list[str] = Field(description="Caras de la pieza donde va atornillada")
     name: str = Field("", max_length=120, description="Nombre: motor, pinza…")
     center: Vec3 | None = Field(None, description="Centro de masas opcional, mm en la pieza; si queda lejos, su giro no se cuenta")
@@ -49,11 +46,7 @@ class MassParams(Params):
 class SourceParams(Params):
     name: str = Field("", max_length=120, description="Nombre: motor, ventilador…")
     rpm: float | list[float] | None = Field(None, description="rpm, o [mínimo, máximo] al arrancar")
-    rpm_min: float | None = None
-    rpm_max: float | None = None
     hz: float | list[float] | None = Field(None, description="Hz, o [mínimo, máximo]; elige rpm o hz")
-    hz_min: float | None = None
-    hz_max: float | None = None
     orders: float | list[float] = Field([1, 2], description="Armónicos: 1 = giro, 5 = cinco aspas…")
 
 
@@ -97,26 +90,8 @@ def _mass_params(items: list[Any]) -> list[MassParams]:
         except ValidationError as exc:
             raise A3DError("mass_invalid", f"La masa {i} no se entiende: falta kg o faces, o sobra un campo.", status=422,
                            hint="Pasa cada masa como {kg, faces, name?}, con kg positivos.", details={"mass": raw}) from exc
-        kg = next((v for v in (item.kg, item.mass, item.mass_kg) if v is not None), None)
-        if kg is None:
-            raise A3DError("mass_invalid", f"La masa {i} no dice cuántos kg.", status=422,
-                           hint="Pasa cada masa como {kg, faces}, con kg positivos.", details={"mass": raw})
-        out.append(item.model_copy(update={"kg": kg}))
+        out.append(item)
     return out
-
-
-def _combined_range(item: SourceParams, key: str, name: str) -> tuple[float, float] | None:
-    value, low, high = getattr(item, key), getattr(item, f"{key}_min"), getattr(item, f"{key}_max")
-    if value is not None:
-        if low is not None or high is not None:
-            if isinstance(value, list) or low is not None:
-                raise A3DError("source_invalid", f"La fuente «{name}» da `{key}` de dos formas a la vez.", status=422,
-                               hint=f"Usa `{key}` con un número o [mínimo, máximo], o `{key}_max`.")
-            value = [value, high]
-        return _source_range(value, key, name)
-    if low is not None or high is not None:
-        return _source_range([low if low is not None else 0.0, high if high is not None else 0.0], key, name)
-    return None
 
 
 def _parse_sources(items: list[Any]) -> list[dict[str, Any]]:
@@ -128,7 +103,7 @@ def _parse_sources(items: list[Any]) -> list[dict[str, Any]]:
             raise A3DError("source_invalid", f"La fuente {i} no se entiende: falta la velocidad o sobra un campo.", status=422,
                            hint="Pasa cada fuente como {name, rpm o hz, orders?}.", details={"source": raw}) from exc
         name = item.name.strip() or f"Fuente {i}"
-        rpm, hz = _combined_range(item, "rpm", name), _combined_range(item, "hz", name)
+        rpm, hz = _source_range(item.rpm, "rpm", name), _source_range(item.hz, "hz", name)
         if rpm is None and hz is None:
             raise A3DError("source_invalid", f"La fuente «{name}» no tiene velocidad.",
                            status=422, hint="Dale `rpm` o `hz`, un número o [mínimo, máximo].")
@@ -148,7 +123,6 @@ def _parse_sources(items: list[Any]) -> list[dict[str, Any]]:
             raise A3DError("source_invalid", f"La fuente «{name}» no tiene ningún armónico.", status=422,
                            hint="Usa `orders`, por ejemplo [1, 2], o quita el campo para los de por defecto.")
         if rpm is not None:
-            assert rpm is not None
             # A Hz por segundo de giro; el rango se guarda en rpm para decir a qué vuelta cruza.
             out.append({"name": name, "kind": "rpm", "low": rpm[0], "high": rpm[1], "orders": orders, "origin": "input"})
         else:
@@ -316,16 +290,42 @@ def _direction_words(part: Part, vector: np.ndarray) -> tuple[np.ndarray, str]:
     return w, f"principalmente hacia {labels[0]} y {labels[1]} del mundo"
 
 
-def _effective_mass(mass_node: np.ndarray, shape: np.ndarray, part: Part) -> tuple[np.ndarray, float]:
-    """(masa arrastrada en kg por cada eje del mundo, masa total que se mueve en el modo en kg)."""
-    den = float(np.sum(mass_node * np.sum(shape * shape, axis=1)))
+# Matriz de masas de un tetraedro de diez nodos y volumen 1 (nodos: cuatro esquinas y los medios 12, 23, 31, 14, 24, 34)
+_ENDS = ((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3))
+_MASS = np.array([[6 if i == j else 1 for j in range(4)] + [-4 if i in e else -6 for e in _ENDS] for i in range(4)]
+                 + [[-4 if j in e else -6 for j in range(4)] + [32 if e == f else 16 if set(e) & set(f) else 8 for f in _ENDS] for e in _ENDS], float) / 420
+
+
+def _energy(mesh: msh.TetMesh, density_ton: float, attached: np.ndarray, shape: np.ndarray) -> float:
+    """∫ρ·u² más las masas colocadas, en toneladas. Con la masa repartida por nodos no vale: en estos elementos las esquinas salen negativas."""
+    x = mesh.nodes[mesh.tets[:, :4]]
+    volume = np.abs(np.einsum("ij,ij->i", np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]), x[:, 3] - x[:, 0])) / 6
+    u = shape[mesh.tets]
+    return float(density_ton * np.einsum("e,eia,ij,eja->", volume, u, _MASS, u, optimize=True) + (attached * (shape * shape).sum(axis=1)).sum())
+
+
+def _is_rigid(nodes: np.ndarray, shape: np.ndarray) -> bool:
+    """Si la forma es la pieza entera moviéndose sin deformarse: se le ajusta el mejor movimiento rígido y se mira lo que sobra."""
+    arm = nodes - nodes.mean(axis=0)
+    arm /= max(float(np.abs(arm).max()), 1e-30)
+    base = np.zeros((len(nodes), 3, 6))
+    base[:, :, :3] = np.eye(3)
+    for k in range(3):
+        base[:, :, 3 + k] = np.cross(np.eye(3)[k], arm)
+    flat, moves = shape.reshape(-1), base.reshape(-1, 6)
+    fit = moves @ np.linalg.lstsq(moves, flat, rcond=None)[0]
+    return float(np.linalg.norm(flat - fit)) < 0.01 * float(np.linalg.norm(flat))
+
+
+def _effective_mass(mass_node: np.ndarray, den: float, shape: np.ndarray, part: Part) -> np.ndarray:
+    """Masa arrastrada en kg por cada eje del mundo."""
     if den <= 1e-30:
-        return np.zeros(3), 0.0
+        return np.zeros(3)
     out = np.zeros(3)
     for axis in range(3):
         local = to_part(part, np.eye(3)[axis])
         out[axis] = float(np.sum(mass_node * (shape @ local))) ** 2 / den
-    return out * 1000.0, den * 1000.0  # toneladas → kg
+    return out * 1000.0  # toneladas → kg
 
 
 # --- Simulación guardada ------------------------------------------------------------------------
@@ -701,8 +701,8 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
                                                    f"Calculando {len(mesh.tets):,} elementos".replace(",", " "))
         job.check()
         max_eig = max((abs(v) for v in evals), default=0.0)
-        zero = [i for i, v in enumerate(evals) if max_eig <= 0 or abs(v) <= ZERO_RATIO * max_eig]
-        if max_eig > 0 and any(v < -ZERO_RATIO * max_eig and i not in zero for i, v in enumerate(evals)):
+        zero = [] if held else [i for i, u in enumerate(shapes) if _is_rigid(mesh.nodes, u)]
+        if any(v < -1e-6 * max_eig and i not in zero for i, v in enumerate(evals)):
             warnings.append("Hay un modo con autovalor negativo: la pieza o el modelo tienen una inestabilidad; las frecuencias no son de fiar.")
         chosen = [i for i in range(len(freqs)) if i not in zero]
         if len(chosen) > p.modes:
@@ -740,30 +740,22 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
             point = mesh.nodes[peak_surface]
             world_point = to_world(part, point) + np.asarray(part.pose.position, float)
             direction, words = _direction_words(part, u[peak_surface])
-            effective_kg, moving_kg = _effective_mass(nodal_mass, u, part)
+            effective_kg = _effective_mass(nodal_mass, _energy(mesh, density * 1e-12, attached_ton, u), u, part)
             effective_rows.append(effective_kg)
             mode_rows.append({
                 "mode": number, "frequency_hz": _sig(frequency, 6), "period_ms": _sig(1000.0 / frequency, 4) if frequency else None,
                 "description": f"Se mueve {words}; el punto que más se mueve está en {[round(float(v), 3) for v in world_point]} mm del mundo.",
                 "direction": [round(float(v), 4) + 0.0 for v in direction], "direction_text": words,
                 "point": [round(float(v), 4) + 0.0 for v in point], "world_point": [round(float(v), 3) + 0.0 for v in world_point],
-                "mass_kg": {"x": 0.0, "y": 0.0, "z": 0.0}, "effective_mass_kg": {"x": 0.0, "y": 0.0, "z": 0.0}, "mass_percent": {"x": 0.0, "y": 0.0, "z": 0.0},
-                "mass_moving_kg": _sig(moving_kg, 5), "shape_max": 1.0, "degenerate": False, "_hz": frequency,
+                "shape_max": 1.0, "degenerate": False, "_hz": frequency,
             })
             raw_freqs.append(frequency)
             shape_rows.append((f"Modo {number}", frequency, "Hz", u))
         if not mode_rows:
             raise A3DError("no_modes", "Las formas de modo salieron vacías.", status=500)
-        # La suma de masa arrastrada no puede pasar de la masa total (redondeos o modos no exactamente ortogonales).
-        totals = np.sum(effective_rows, axis=0)
-        for axis in range(3):
-            if totals[axis] > total_mass_kg > 0:
-                for row in effective_rows:
-                    row[axis] *= total_mass_kg / totals[axis]
         for row, effective_kg in zip(mode_rows, effective_rows, strict=True):
             masses_kg = {"x": _sig(float(effective_kg[0]), 5), "y": _sig(float(effective_kg[1]), 5), "z": _sig(float(effective_kg[2]), 5)}
             row["mass_kg"] = masses_kg
-            row["effective_mass_kg"] = dict(masses_kg)
             row["mass_percent"] = {k: _sig(100.0 * v / total_mass_kg, 4) if total_mass_kg else 0.0 for k, v in masses_kg.items()}
         # Pares degenerados: misma frecuencia dentro de un 0,5 %.
         for i, a in enumerate(mode_rows):
@@ -837,7 +829,7 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
             "free": bool(p.free), "density_kg_m3": _sig(density, 6), "density_ton_mm3": f"{density * 1e-12:.4g}",
             "total_mass_kg": _sig(total_mass_kg, 6), "volume_mm3": _sig(mesh_volume, 6),
             "rigid_modes": n_zero, "rigid_note": rigid_note,
-            "first_mode_hz": mode_rows[0]["frequency_hz"], "near_threshold_percent": NEAR_PERCENT, "near_percent": NEAR_PERCENT,
+            "first_mode_hz": mode_rows[0]["frequency_hz"], "near_percent": NEAR_PERCENT,
             "modes": [{k: v for k, v in row.items() if not k.startswith("_")} for row in mode_rows],
             "resonances": near, "crossings": crossings,
             "sources": [{"name": s["name"], "unit": s["unit"] if "unit" in s else ("rpm" if s["kind"] == "rpm" else "Hz"),

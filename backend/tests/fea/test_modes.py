@@ -79,7 +79,7 @@ def test_cantilever_three_bending_pairs_and_result(rt, run, add, job):
     first = got["modes"][0]
     assert first["shape_max"] == 1.0 and first["direction_text"] and "mm del mundo" in first["description"]
     assert len(first["world_point"]) == 3
-    assert got["near_threshold_percent"] == 20.0 and got["kind"] == "modes"
+    assert got["near_percent"] == 20.0 and got["kind"] == "modes"
     assert got["total_mass_kg"] == pytest.approx(length * b * h * 1e-9 * 7850, rel=0.01)
     assert got["modes"][0].get("degenerate") and got["modes"][1].get("degenerate")
     # Forma guardada normalizada y enseñanza de un modo
@@ -93,7 +93,7 @@ def test_cantilever_three_bending_pairs_and_result(rt, run, add, job):
     bad = rt.bus.execute("fea.show", {"result": got["result"], "shape": 99})
     assert not bad.ok and bad.error["code"] == "shape_not_found"
     listed = [x for x in run("fea.list_results") if x["result"] == got["result"]][0]
-    assert listed["kind"] == "modes" and listed["part_id"] == "p_viga" and listed["part"] is None
+    assert listed["kind"] == "modes" and listed["part"] == "p_viga" and listed["first_mode_hz"] == got["first_mode_hz"]
     assert run("fea.probe", result=got["result"])["points"] == []
 
 
