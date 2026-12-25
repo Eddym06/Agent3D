@@ -711,7 +711,13 @@ def _change_one(ctx: Context, data: DemoData, language: str, p: DemoEditParams) 
     angle = rotation if req.rotation is None else req.rotation
     if previous and not req.near and not req.position:
         req.position = previous.position
-    pos = _spot(ctx, data, model, req, angle)
+    try:
+        pos = _spot(ctx, data, model, req, angle)
+    except A3DError as exc:
+        if exc.code != "place_full" or req.position or req.rotation is not None:
+            raise
+        angle += 90  # Lo largo que no cabe de frente puede caber de lado.
+        pos = _spot(ctx, data, model, req, angle)
     if lib[model].source == "actor":
         behavior = req.behavior or (previous.behavior if isinstance(previous, DemoActor) else "wander")
         if not lib[model].sits and behavior == "sit":

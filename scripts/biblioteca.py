@@ -212,6 +212,9 @@ def model(src: Path, name: str, r: dict[str, Any], shapes: Path, cards: Path) ->
     """`from` y, si hace falta: `mm` (el original ya está en mm y Z arriba), `spin` grados XYZ, `scale`, `only` (nodos que se separan del conjunto),
     `side` de la textura, `faces` como mucho, `hulls` envolventes, `glass` (conservar cristales) y `card`, lo que no se puede medir
     (o lo que se sabe mejor: con `shapes` ahí, no se calculan envolventes)."""
+    old = cards / "models" / f"{name}.json"
+    if old.is_file() and json.loads(old.read_text(encoding="utf-8"))["origin"] != r["card"]["origin"]:
+        raise SystemExit(f"«{name}» ya es otro objeto de la biblioteca: usa otro nombre.")
     g, pack = Gltf(find(src, r["from"])), Pack()
     scale = np.array(r.get("scale", 1), float) * np.ones(3)
     turn = euler(r.get("spin", (0, 0, 0))) @ (np.eye(3) if r.get("mm") else np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float) * 1000) @ np.diag(scale)
