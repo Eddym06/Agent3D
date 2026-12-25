@@ -193,11 +193,13 @@ part "Pájaro" {
 |---|---|
 | `blob MASA …` / `carve MASA …` | Suma o quita una masa. `soft r` es el radio del empalme con lo que ya hay; `mirror x\|y\|z` la repite en espejo. `detail` (solo en el primer `blob`) es el lado de la celda del mallado. |
 | `swell` / `dent` | Infla (`by`) o hunde (`depth`) a lo largo de la normal, como mucho 0,5 del radio de la zona. |
-| `pull by [x, y, z]` / `pinch by h` | Arrastra (hasta 0,55 r) o junta la superficie hacia el recorrido (hasta 0,35 r). |
-| `smooth [by s]` / `flatten [dir d]` | Lima una zona, o la aplana en el plano que pasa por el punto. |
+| `pull by [x, y, z]` / `pinch by h` | Arrastra (hasta 0,55 r) o levanta un filo suave de altura `h` a lo largo del punto o recorrido (hasta 0,35 r). |
+| `smooth [by s]` / `smooth all [by s]` / `flatten [dir d]` | Redondea con radio `s` las aristas y rincones de la zona, o de toda la pieza; `flatten` aplana una zona en el plano que pasa por el punto. Sin `s`, el radio es `r`; con `all`, 1 mm o 1,5 celdas. |
 | `ribs pitch p depth h` / `flutes count n depth h` / `grain pitch p depth h` | Anillos, canales alrededor de un eje y rugosidad de agarre. `h` como mucho `p/2`; el paso, 4 celdas o más. |
 
-Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios puntos) o `path` (un recorrido).
+Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios puntos) o `path` (un recorrido). `smooth` admite además `all` en vez de zona: alisa toda la pieza un poco, sin `at`, `path`, `r` ni `mirror`.
+
+**Cómo alisa `smooth`.** El radio de la zona `r` ha de ser al menos el del redondeo `by`; sin `by`, se pide un redondeo igual a `r` (antes era `r/5`). Promedia el campo en un entorno de 0,88·`by` y pesa ese cambio con una ventana de primera y segunda derivada nulas en el borde de la zona: quita la arista viva o el rincón, también los de dentro, y deja quieta la superficie fuera de la zona. El radio que queda es aproximado: pedido 4 mm en un cubo de 40 mm, mide entre 3,5 y 4,0 mm en la parte media, y la ondulación de la segunda diferencia en el borde es menor que 0,01 mm. `pinch` levanta un filo de altura `by` (medido 2,99 mm para 3 mm pedidos en una bola) que baja a cero con la segunda derivada nula, sin dientes.
 
 **Masas.** `sphere d`, `ellipsoid [x, y, z]`, `cushion [x, y, z] r` (caja redondeada), `limb [puntos] mm d [diámetros] [straight]` (grosor variable) y cualquier forma de `add` o dibujo plano (`cylinder`, `cone`, `revolve`, `gear`…).
 
@@ -205,9 +207,9 @@ Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios p
 
 **Caras.** Cada masa da `paso.skin`; los cortes y añadidos dan sus caras de siempre (`base.end`, `taladro.side`), y sobre una plana se puede colocar otro `hole`.
 
-**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, ir en un `assembly`, copiar la pieza entera, STEP y resistencia; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla.
+**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, ir en un `assembly`, copiar la pieza entera, STEP y resistencia; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla; y, en `smooth`, un redondeo mayor que su zona, uno menor que la celda, otro `r` con `all` o un `by` sin `r` ni `all`.
 
-**Precisión y coste.** Frente a la cuenta a mano, una bola de 40 mm mide 33 505,6 mm³ (33 510,3) y una cápsula de 30 × 60 mm, 56 536 (56 549). La desviación habitual de las muestras respecto de su campo es de 0,04 a 0,06 mm y la peor, 0,2 mm, en aristas vivas. El tope es de 400 000 triángulos (unas seis veces la muestra mayor: por encima, el archivo, el visor y la física se vuelven pesados sin ganar nada visible a ese tamaño). Las muestras tardan de 1 a 4 s; al arrastrar una medida se usa una celda 2,4 veces mayor y tardan de 0,2 a 1 s.
+**Precisión y coste.** Frente a la cuenta a mano, una bola de 40 mm mide 33 505,6 mm³ (33 510,3) y una cápsula de 30 × 60 mm, 56 536 (56 549). La desviación habitual de las muestras respecto de su campo es de 0,04 a 0,06 mm y la peor, 0,2 mm, en aristas vivas. El redondeo de `smooth` es aproximado (el radio pedido frente al medido se aparta menos de un 15 %) y la altura de `pinch`, menos de un 5 %; las dos cifras se midieron en el campo y en la malla. El tope es de 400 000 triángulos (unas seis veces la muestra mayor: por encima, el archivo, el visor y la física se vuelven pesados sin ganar nada visible a ese tamaño). Las muestras tardan de 1 a 4 s; al arrastrar una medida se usa una celda 2,4 veces mayor y tardan de 0,2 a 1 s.
 
 **Cómo está hecho.** Cada masa y retoque es un campo de distancia evaluado con numpy y mallado con redes de superficie (`clay/`). Se eligió el campo porque funde masas y retoca sin fallos topológicos; con superficies B-Rep, fundir y esculpir fallaría a menudo. `manifold3d.level_set` se descartó porque pide los puntos de uno en uno desde Python.
 

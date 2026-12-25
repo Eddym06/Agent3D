@@ -1,0 +1,17 @@
+forgedown 1
+// Pomo de agarre: una barra con los lados largos redondeados y un filo suave por el centro
+part "Pomo con filo" {
+  material pla
+  param largo = 60 mm in 52..68 "Largo"
+  param ancho = 28 mm in 24..32 "Ancho"
+  param alto  = 18 mm in 15..21 "Alto"
+  param redondeo = 3.5 mm in 2.8..4.2 "Radio del redondeo de los cantos"
+  param realce = 2 mm in 1.4..2.6 "Altura del filo"
+  let margen = 2 * redondeo + 2 mm
+
+  cuerpo = blob box [largo, ancho, alto] mm at [0, 0, 0] detail 0.5 mm
+  cantos = smooth path [[-largo / 2 + margen, ancho / 2, alto], [largo / 2 - margen, ancho / 2, alto]] mm r 1.5 * redondeo by redondeo mirror y
+  cresta = pinch path [[-largo / 4, 0, alto], [largo / 4, 0, alto]] mm r 9 mm by realce
+
+  must mass < 120 g "que se pueda llevar en la mano"
+}

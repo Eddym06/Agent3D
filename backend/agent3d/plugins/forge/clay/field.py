@@ -457,6 +457,28 @@ class Zone:
         t = np.clip((d / self.r - 0.6) / 0.4, 0, 1)
         return 1 - t * t * (3 - 2 * t)
 
+    def calm(self, p: np.ndarray) -> np.ndarray:
+        """Como `plateau`, pero con la caída de primera y segunda derivada nulas en el borde: no deja ondas."""
+        if self.far(p):
+            return np.zeros(len(p))
+        d, _ = self.distance(p)
+        t = np.clip((d / self.r - 0.6) / 0.4, 0, 1)
+        return 1 - t**3 * (10 - 15 * t + 6 * t * t)
+
+    def ridge(self, p: np.ndarray) -> np.ndarray:
+        """1 en el recorrido y cae a cero con suavidad: el filo de `pinch`. Mide a lo largo de la superficie, no hacia fuera."""
+        if self.far(p):
+            return np.zeros(len(p))
+        d, near = self.distance(p)
+        out = np.zeros(len(p))
+        m = d < self.r
+        if m.any():
+            v, n = p[m] - near[m], self.normal(near[m])
+            h = np.einsum("ij,ij->i", v, n)
+            t = np.clip(_len(v - n * h[:, None]) / self.r, 0, 1)
+            out[m] = (1 - t * t) ** 3
+        return out
+
 
 # --- Nodos ------------------------------------------------------------------------------------------
 
@@ -535,27 +557,51 @@ class Warp(Node):
         return before(p + shift)
 
 
-_AROUND = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float) / math.sqrt(3)
-_AROUND = np.vstack([_AROUND, np.eye(3), -np.eye(3)])
+_SPHERE = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float) / math.sqrt(3)
+_GRADE = 0.88  # El alrededor que da un redondeo de radio `by` (medido en cubos, bolas y aristas giradas)
 
 
 @dataclass(frozen=True)
 class Smooth(Node):
-    """Promedia la distancia en `by` mm a la redonda: lima bultos, rincones y costuras."""
+    """Redondea con radio `by`: promedia la distancia en un alrededor de 0,88·by, sin ondas en el borde de la zona."""
+
+    zones: tuple[Zone, ...] = ()
+    by: float = 1.0
+    every: bool = False  # Toda la pieza, sin zona
+
+    def apply(self, before: Field, p: np.ndarray, margin: float) -> np.ndarray:
+        out = before(p)
+        if self.every:
+            w = np.ones(len(p))
+        else:
+            w = self.zones[0].calm(p)
+            for z in self.zones[1:]:
+                w = np.maximum(w, z.calm(p))
+        # Fuera de este margen el promedio no puede cambiar el signo ni se usa su valor.
+        limit = self.by if self.every else min(self.by, 0.4 * self.by + 0.5)
+        m = (w > 0) & (np.abs(out) <= limit)
+        if m.any():
+            span = _GRADE * self.by
+            q = (p[m][None] + _SPHERE[:, None] * span).reshape(-1, 3)
+            mean = before(q).reshape(len(_SPHERE), -1).mean(axis=0)
+            out[m] += w[m] * (mean - out[m])
+        return out
+
+
+@dataclass(frozen=True)
+class Pinch(Node):
+    """Levanta un filo suave a lo largo de la zona: 1 en el recorrido y cae a cero sin dientes."""
 
     zones: tuple[Zone, ...] = ()
     by: float = 1.0
 
     def apply(self, before: Field, p: np.ndarray, margin: float) -> np.ndarray:
         out = before(p)
-        w = self.zones[0].plateau(p)
-        for z in self.zones[1:]:
-            w = np.maximum(w, z.plateau(p))
-        m = (w > 0) & (np.abs(out) < 3 * self.by + margin)
-        if m.any():
-            q = (p[m][None] + _AROUND[:, None] * self.by).reshape(-1, 3)
-            mean = before(q).reshape(len(_AROUND), -1).mean(axis=0)
-            out[m] += w[m] * (mean - out[m])
+        for z in self.zones:
+            w = z.ridge(p)
+            m = w > 0
+            if m.any():
+                out[m] -= self.by * w[m]
         return out
 
 
@@ -654,8 +700,9 @@ class Clay:
         return lo - pad, hi + pad
 
     def margin(self, cell: float) -> float:
-        """Hasta dónde se calcula cada masa de verdad: cerca de la superficie y hasta donde alcanza el mayor empalme, que mira lo de antes."""
-        return 6 * cell + 2 * self.grow + 2 + max((n.k for n in self.nodes if isinstance(n, Blend)), default=0.0)
+        """Hasta dónde se calcula cada masa de verdad: cerca de la superficie y hasta donde alcanzan el mayor empalme y el mayor redondeo."""
+        wide = max((n.by * _GRADE for n in self.nodes if isinstance(n, Smooth)), default=0.0)
+        return 6 * cell + 2 * self.grow + 2 + max((n.k for n in self.nodes if isinstance(n, Blend)), default=0.0) + wide
 
     def value(self, p: np.ndarray, margin: float | None = None) -> np.ndarray:
         p = np.asarray(p, float).reshape(-1, 3)

@@ -337,25 +337,55 @@ def pull(e: Engine, step: str, a: Any) -> str:
     return f"Saca {_mm(length)} mm{_count(zones)}"
 
 
-@sculpt("pinch", "Pellizca: junta la superficie hacia un punto o un recorrido, para marcar un filo suave o una costura", [*WHERE, Field("by", "size", "Cuánto se arrima", True)],
-        BASE + "filo = pinch path [[0, -18, 30], [0, -12, 36], [0, 0, 40]] mm r 10 mm by 2.5 mm")
+@sculpt("pinch", "Pellizca: levanta un filo suave o una costura a lo largo de un punto o un recorrido", [*WHERE, Field("by", "size", "Altura del filo", True)],
+        BASE + "filo = pinch path [[0, -18, 30], [0, -12, 36], [0, 0, 40]] mm r 10 mm by 2 mm")
 def pinch(e: Engine, step: str, a: Any) -> str:
     clay, zones, _ = _zones(e, a, "pinch")
     _strength(a.by, a.r, 0.35, "by")
-    _keep(e, clay, f.Warp(step, grow=a.by, ripple=2.5 * a.by / a.r, zones=_faced(clay, zones), by=float(a.by)))
-    return f"Pellizca {_mm(a.by)} mm{_count(zones)}"
+    _keep(e, clay, f.Pinch(step, grow=a.by, ripple=3 * a.by / a.r, zones=_faced(clay, zones), by=float(a.by)))
+    return f"Pellizca {_mm(a.by)} mm{_count(zones)} (filo aproximado)"
 
 
-@sculpt("smooth", "Alisa la zona: lima bultos, rincones y costuras entre masas", [*WHERE, Field("by", "size", "A cuántos mm a la redonda se promedia. Sin él, r/5")],
-        BASE + "cabeza = blob sphere 24 mm at [0, -8, 44] mm\nliso = smooth at [0, -14, 34] mm r 14 mm")
+SMOOTH = (
+    Field("at", "place", "Punto [x, y, z] donde actúa, o varios: uno por copia"),
+    Field("path", "path", "Recorrido [x, y, z] a lo largo del que actúa"),
+    Field("r", "size", "Radio de la zona. Sin `all` es obligatorio"),
+    MIRROR,
+    Field("by", "size", "Radio del redondeo. Sin él, r; con `all`, 1 mm o 1,5 celdas"),
+    Field("all", "flag", "Alisa toda la pieza, sin zona: no lleva `at`, `path`, `r` ni `mirror`"),
+)
+
+
+@sculpt("smooth", "Redondea una zona o toda la pieza: quita aristas vivas, rincones y costuras sin ondas en el borde", SMOOTH,
+        BASE + "cabeza = blob sphere 24 mm at [0, -8, 44] mm\nliso = smooth at [0, -14, 34] mm r 8 mm by 3 mm")
 def smooth(e: Engine, step: str, a: Any) -> str:
+    if a.all:
+        if a.at is not None or a.path is not None or a.r is not None or a.mirror:
+            raise Wrong("`all` ya alisa toda la pieza: no lleva `at`, `path`, `r` ni `mirror`.", "Usa solo `smooth all` o `smooth all by 2 mm`.")
+        clay = _start(e, "smooth")
+        if sum(isinstance(n, f.Smooth) for n in clay.nodes) >= MAX_SMOOTH:
+            raise Wrong(f"son más de {MAX_SMOOTH} pasos «smooth».", "Junta las zonas en uno: smooth at [[…], […]] r …")
+        cell = cell_of(clay)
+        by = a.by if a.by is not None else max(1.0, 1.5 * cell)
+        if by < cell:
+            raise Wrong(f"un redondeo de {_mm(by)} mm no se ve con celdas de {_mm(cell)} mm.", f"Usa `by` de al menos {_mm(cell)} mm, o baja `detail`.")
+        _keep(e, clay, f.Smooth(step, every=True, by=float(by)))
+        return "Alisa toda la pieza (redondeo aproximado)"
+    if a.r is None:
+        raise Wrong("`smooth` lleva `r` (radio de la zona) o `all` (toda la pieza).", "Ejemplo: smooth at [0, -14, 34] mm r 8 mm by 3 mm")
+    if (a.at is None) == (a.path is None):
+        raise Wrong("`smooth` lleva `at` (un punto, o varios), `path` (un recorrido) o `all`, uno de los tres.", "Ejemplo: smooth at [0, -14, 34] mm r 8 mm by 3 mm")
     clay, zones, _ = _zones(e, a, "smooth")
     if sum(isinstance(n, f.Smooth) for n in clay.nodes) >= MAX_SMOOTH:
         raise Wrong(f"son más de {MAX_SMOOTH} pasos «smooth».", "Junta las zonas en uno: smooth at [[…], […]] r …")
-    by = a.by or a.r / 5
-    _strength(by, a.r, 0.5, "by")
-    _keep(e, clay, f.Smooth(step, grow=by / 2, zones=tuple(zones), by=float(by)))
-    return f"Alisa{_count(zones)}"
+    by = a.by if a.by is not None else a.r
+    if by > a.r + 1e-9:
+        raise Wrong(f"un redondeo de {_mm(by)} mm no cabe en una zona de {_mm(a.r)} mm: la tocaría más allá de su borde.", f"Sube `r` a {_mm(by)} mm o más, o baja `by`.")
+    cell = cell_of(clay)
+    if by < cell:
+        raise Wrong(f"un redondeo de {_mm(by)} mm no se ve con celdas de {_mm(cell)} mm.", f"Usa `by` de al menos {_mm(cell)} mm, o baja `detail`.")
+    _keep(e, clay, f.Smooth(step, zones=tuple(zones), by=float(by)))
+    return f"Alisa{_count(zones)}" + (f", redondeo aproximado de {_mm(by)} mm" if len(zones) == 1 else "")
 
 
 @sculpt("flatten", "Aplana la zona en un plano que pasa por el punto: rebaja lo que sobresale y rellena los huecos", [*WHERE, Field("dir", "direction", "Hacia dónde mira el plano. Sin él, como la superficie ahí")],

@@ -12,6 +12,7 @@ import sys
 
 import numpy as np
 import pytest
+from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 
 from agent3d.core.errors import A3DError
@@ -221,6 +222,142 @@ def test_flatten_and_smooth_and_pinch():
     sound(make(BALL + "p = pinch path [[0, -20, 20], [0, -14, 34], [0, 0, 40]] mm r 10 mm by 3 mm"))
 
 
+def _slice_z(shape, z0: float) -> np.ndarray:
+    """Los puntos donde el plano z = z0 corta la malla."""
+    v, t = shape.arrays
+    points = []
+    for tri in v[t]:
+        d = tri[:, 2] - z0
+        if np.all(d > 1e-9) or np.all(d < -1e-9):
+            continue
+        for i in range(3):
+            a, b = tri[i], tri[(i + 1) % 3]
+            da, db = d[i], d[(i + 1) % 3]
+            if (da > 0) != (db > 0):
+                points.append(a + da / (da - db) * (b - a))
+            elif abs(da) < 1e-9:
+                points.append(a)
+    return np.unique(np.round(points, 5), axis=0) if points else np.zeros((0, 3))
+
+
+def _fit_radius(points: np.ndarray, guess: tuple[float, float, float]) -> float:
+    """Radio del círculo que mejor pasa por una sección curva."""
+    res = least_squares(lambda c: np.hypot(points[:, 0] - c[0], points[:, 1] - c[1]) - c[2], guess, loss="soft_l1", f_scale=0.05)
+    return float(res.x[2])
+
+
+@pytest.mark.parametrize("line", [
+    "s = smooth path [[20, 20, 0], [20, 20, 40]] mm r 4 mm",
+    "s = smooth path [[20, 20, 0], [20, 20, 40]] mm r 10 mm by 4 mm",
+])
+def test_smooth_rounds_a_sharp_edge_to_the_requested_radius(line):
+    out = make("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\n" + line)
+    sound(out)
+    assert patch(out, "c|skin"), "el nombre de la masa anterior sigue valiendo"
+    points = _slice_z(out.body.shape, 20.0)
+    arc = points[(points[:, 0] > 14) & (points[:, 1] > 14) & (points[:, 0] < 19.97) & (points[:, 1] < 19.97)]
+    assert 3.4 <= _fit_radius(arc, (16, 16, 4)) <= 4.6, "el radio de la arista en su parte media"
+
+
+def test_smooth_leaves_no_waves_at_the_zone_edge():
+    """En la cara plana, fuera de la zona no se mueve nada y la segunda diferencia no cambia de signo."""
+    box = field.Slab(field.flat(np.eye(4)), (20, 20), (0, 40))
+    zone = field.Zone(((20, 20, 0), (20, 20, 40)), 10.0)
+    clay = field.Clay((field.Blend("a", masses=(box,)), field.Smooth("s", zones=(zone,), by=4.0)))
+    xs, ys = np.linspace(5, 20, 1201), np.linspace(15, 20.3, 1801)
+    xx, yy = np.meshgrid(xs, ys, indexing="ij")
+    points = np.stack([xx.ravel(), yy.ravel(), np.full(xx.size, 20.0)], axis=1)
+    values = clay.value(points).reshape(xx.shape)
+    surface = []
+    for i in range(len(xs)):
+        h = values[i]
+        hits = np.where(np.sign(h[:-1]) != np.sign(h[1:]))[0]
+        j = hits[np.argmin(np.abs(ys[hits] - 20))]
+        surface.append(ys[j] - h[j] * (ys[j + 1] - ys[j]) / (h[j + 1] - h[j]))
+    deviation = 20 - np.array(surface)
+    assert np.max(np.abs(deviation[xs <= 9.9])) < 1e-6, "fuera de la zona no hay cambio"
+    second = np.diff(deviation[(xs >= 5) & (xs <= 16)], 2)
+    assert np.max(np.abs(second)) < 0.03, "sin ondas de más de 0,03 mm"
+    signs = np.sign(second[np.abs(second) > 1e-4])
+    assert not np.any((signs[:-1] != 0) & (signs[1:] != 0) & (signs[:-1] != signs[1:])), "la segunda diferencia no cambia de signo"
+
+
+def test_smooth_rounds_the_corner_between_two_balls():
+    radius = 12.0
+    offset = radius / math.sqrt(2)
+    crease = math.sqrt(radius**2 - offset**2)
+    base = (f"a = blob sphere {2 * radius} mm at [{-offset:.4f}, 0, {radius}] mm detail 0.25 mm\n"
+            f"b = blob sphere {2 * radius} mm at [{offset:.4f}, 0, {radius}] mm\n")
+    sharp = make(base)
+    out = make(base + f"s = smooth at [0, {-crease:.4f}, {radius}] mm r 6 mm by 4 mm")
+    assert out.body.volume - sharp.body.volume > 2, "el rincón rellena material"
+    sound(out)
+    assert patch(out, "a|skin") and patch(out, "b|skin")
+    before = _slice_z(sharp.body.shape, radius)
+    after = _slice_z(out.body.shape, radius)
+    apex = lambda p: p[(np.abs(p[:, 0]) < 0.2) & (p[:, 1] < -6)][:, 1].min()  # noqa: E731
+    moved = apex(before) - apex(after)
+    assert moved > 0.4, "el vértice del rincón se redondea hacia fuera"
+    arc = after[(np.abs(after[:, 0]) < 5) & (after[:, 1] < -6)]
+    left = arc[(arc[:, 0] > -1.6) & (arc[:, 0] < -0.4)]
+    right = arc[(arc[:, 0] > 0.4) & (arc[:, 0] < 1.6)]
+    slope_left = np.polyfit(left[:, 0], left[:, 1], 1)[0]
+    slope_right = np.polyfit(right[:, 0], right[:, 1], 1)[0]
+    assert abs(math.atan(slope_left) - math.atan(slope_right)) < 0.5, "el rincón ya no es un pico"
+
+
+@pytest.mark.parametrize("quick", [False, True])
+def test_pinch_raises_a_ridge_without_teeth(quick):
+    out = make(BALL + "p = pinch at [0, -20, 20] mm r 10 mm by 3 mm", quick=quick)
+    sound(out)
+    assert patch(out, "a|skin")
+    v = out.body.shape.arrays[0]
+    rise = np.hypot(np.hypot(v[:, 0], v[:, 1]), v[:, 2] - 20) - 20
+    assert rise.max() >= 0.7 * 3, "la cresta llega al menos al 70 % de lo pedido"
+    assert rise.max() <= 3.15
+    if not quick:
+        selected = v[(np.abs(v[:, 2] - 20) < 0.6) & (v[:, 1] < -10)]
+        heights = np.hypot(np.hypot(selected[:, 0], selected[:, 1]), selected[:, 2] - 20) - 20
+        bins = np.arange(-6, 6.1, 0.8)
+        profile = [heights[(selected[:, 0] >= a) & (selected[:, 0] < b)].max()
+                   for a, b in zip(bins[:-1], bins[1:], strict=False)
+                   if ((selected[:, 0] >= a) & (selected[:, 0] < b)).any()]
+        peaks = sum(profile[i] > profile[i - 1] + 0.05 and profile[i] > profile[i + 1] + 0.05 for i in range(1, len(profile) - 1))
+        assert peaks <= 1, "una sola cresta, sin dientes"
+
+
+@pytest.mark.parametrize("quick", [False, True])
+def test_smooth_all_softens_every_edge(quick):
+    out = make("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\ns = smooth all by 2 mm", quick=quick)
+    sound(out)
+    assert out.body.volume < 64000
+    if not quick:
+        points = _slice_z(out.body.shape, 20.0)
+        arc = points[(points[:, 0] > 14) & (points[:, 1] > 14) & (points[:, 0] < 19.97) & (points[:, 1] < 19.97)]
+        assert 1.5 <= _fit_radius(arc, (18, 18, 2)) <= 2.4
+        assert volume("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\ns = smooth all") < 64000
+
+
+@pytest.mark.parametrize("body, says", [
+    ("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\ns = smooth at [20, 20, 20] mm r 3 mm by 4 mm", "no cabe en una zona"),
+    ("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\ns = smooth at [20, 20, 20] mm r 4 mm by 0.3 mm", "no se ve con celdas"),
+    ("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\ns = smooth all r 4 mm", "no lleva `at`"),
+    ("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\ns = smooth r 4 mm", "lleva `at`"),
+    ("c = blob box [40, 40, 40] mm at [0, 0, 0] detail 0.4 mm\ns = smooth at [20, 20, 20] mm by 2 mm", "lleva `r`"),
+    (BALL + "p = pinch at [0, -20, 20] mm r 5 mm by 3 mm", "demasiado para un radio"),
+    (BALL + "p = pinch at [50, 0, 20] mm r 5 mm by 1 mm", "queda fuera de la pieza"),
+])
+def test_smooth_and_pinch_refusals(body, says):
+    e = fails(body)
+    assert says in f"{e.message} {e.hint}", e.message
+
+
+@pytest.mark.parametrize("name", ["gato", "mango_destornillador", "bandeja_pajaro", "pomo_filo"])
+def test_samples_are_closed_in_quick_mode(name):
+    source = (ROOT / f"examples/forgedown/{name}.forge").read_text(encoding="utf-8")
+    sound(engine.make(source, quick=True, density=lambda _: 1240))
+
+
 # --- Lo exacto sobre lo esculpido -------------------------------------------------------------------
 
 
@@ -311,14 +448,26 @@ def test_a_measure_rebuilds_the_shape_and_quick_is_coarser():
 
 
 def test_same_text_same_mesh_in_another_process():
+    import hashlib
+
     source = ROOT / "examples/forgedown/bandeja_pajaro.forge"
+    source_text = source.read_text(encoding="utf-8")
     code = ("import hashlib,sys; from agent3d.plugins.forge import engine, meshbody; "
             "r = engine.make(open(sys.argv[1], encoding='utf-8').read(), density=lambda _: 1240); d = meshbody.mesh_data(r.body)[0]; "
             "print(hashlib.sha1(d.positions.tobytes() + d.indices.tobytes()).hexdigest())")
-    here = [subprocess.run([sys.executable, "-c", code, str(source)], capture_output=True, text=True, check=True, cwd=ROOT / "backend").stdout for _ in range(2)]  # noqa: S603
-    out = engine.make(source.read_text(encoding="utf-8"), density=lambda _: 1240, cache=engine.Cache())
+    try:
+        here = [subprocess.run([sys.executable, "-c", code, str(source)], capture_output=True, text=True, check=True, cwd=ROOT / "backend").stdout for _ in range(2)]  # noqa: S603
+    except PermissionError:  # En un entorno que no deja lanzar procesos, se comprueba con la caché vacía.
+        from agent3d.plugins.forge.ops import sculpt
+
+        here = []
+        for _ in range(2):
+            sculpt._MADE.clear()
+            r = engine.make(source_text, density=lambda _: 1240, cache=engine.Cache())
+            d = meshbody.mesh_data(r.body)[0]
+            here.append(hashlib.sha1(d.positions.tobytes() + d.indices.tobytes()).hexdigest())
+    out = engine.make(source_text, density=lambda _: 1240, cache=engine.Cache())
     data = meshbody.mesh_data(out.body)[0]
-    import hashlib
 
     assert here[0] == here[1] and here[0].strip() == hashlib.sha1(data.positions.tobytes() + data.indices.tobytes()).hexdigest()
 
