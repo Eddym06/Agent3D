@@ -187,6 +187,7 @@ class DemoData(Params):
     table_z: float = Field(description="Altura de la superficie, mm del mundo")
     center: tuple[float, float] = Field((0, 0), description="mm: dónde queda el conjunto en el banco")
     bench: tuple[float, float] = Field((1900, 800), description="mm: largo y fondo del banco")
+    hole: tuple[float, float, float, float] | None = Field(None, description="Hueco de la superficie: centro x, y, largo y ancho; ahí no se deja nada")
     block: DemoBlock | None = None
     anchors: list[str] = Field([], max_length=200, description="Piezas sujetas al banco")
     props: list[DemoProp] = Field([], max_length=24)
@@ -311,6 +312,9 @@ def staging(did: str, d: DemoData) -> Staging:
     (cx, cy), (w, t) = d.center, d.bench
     for i, (px, py, sx, sy) in enumerate(((cx - w / 2 - 20, cy, 40, t), (cx + w / 2 + 20, cy, 40, t), (cx, cy + t * 0.62 - 90, w, 40), (cx, cy - t * 0.38 + 6, w, 12))):
         extras.append(Extra(f"edge_{i}", "Borde del banco", [("box", (sx, sy, 400 if i < 3 else 8), (0, 0, 0))], (px, py, d.table_z), (0, 0, 0, 1)))
+    if d.hole:
+        x, y, a, b = d.hole
+        extras.append(Extra("hole", "Hueco de la superficie", [("box", (a, b, 400), (0, 0, 0))], (x, y, d.table_z), (0, 0, 0, 1)))
     return Staging(did, extras, [Coupling(c.slide, c.turn, c.pitch) for c in d.screws],
                    [Meter(r.id, r.kind, r.joint, r.scale, r.offset, frozenset(r.a), frozenset(r.b)) for r in d.readouts], d.table_z)
 
@@ -353,6 +357,8 @@ def _around(place: places.Place, language: str, center: tuple[float, float], spa
     left, right, front, back = _edges(center, bench)
     out: list[DemoProp] = []
     taken: list[tuple[float, float, float, float]] = [(*center, float(span[0]) / 2, float(span[1]) / 2)]
+    if hole := place.hole(center, bench):
+        taken.append((hole[0], hole[1], hole[2] / 2, hole[3] / 2))
     for x in place.loose:
         rx, ry = _extent(x.model, x.turn, x.size)
         at = [center[i] + x.at[i] + math.copysign(max(0.0, float(span[i]) / 2 - x.clear[i]), x.at[i]) for i in (0, 1)]
@@ -423,7 +429,7 @@ def propose(ctx: Context, language: str, where: str = "workshop") -> DemoData:
     title = (place.title.get(language) or next(iter(place.title.values()))).replace("{name}", doc.name)
     return DemoData(
         place=where, on=on, actors=[a for a in _cast(place, center, bench, place.floor(round(table, 2), on)) if a.id not in taken], title=title[:120], table_z=round(table, 2),
-        center=center, bench=bench, block=block, anchors=anchors, props=props, buttons=buttons, readouts=readouts, screws=screws, assumptions=assumptions)
+        center=center, bench=bench, hole=place.hole(center, bench) if on == "table" else None, block=block, anchors=anchors, props=props, buttons=buttons, readouts=readouts, screws=screws, assumptions=assumptions)
 
 
 def _clamp(doc: Document, mech: Mechanism, scene: SceneData, say: dict[str, str], language: str, props: list[DemoProp], buttons: list[DemoButton],
@@ -634,6 +640,8 @@ def _spot(ctx: Context, scene: DemoData, model: str, request: Addition | MoveIte
             u, v = _extent(q.model, q.turn[2])
             occupied.append((cx + x, q.at[1] + (cy + t * 0.62 if q.edge == "back" else cy), u * q.scale, v * q.scale))
     origin = (cx, cy)
+    if scene.hole and not floor:
+        occupied.append((scene.hole[0], scene.hole[1], scene.hole[2] / 2, scene.hole[3] / 2))
     if request.near:
         other = next((q for q in [*scene.props, *scene.actors] if q.id == request.near), None)
         if not other:

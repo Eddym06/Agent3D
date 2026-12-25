@@ -22,7 +22,7 @@ Vec = tuple[float, float, float]
 Pair = tuple[float, float]
 Text = dict[Literal["es", "en"], str]
 # Lo que la interfaz sabe construir a medida (places/builders).
-BUILDERS = ("window", "rails", "lawn", "paving", "fence", "planting")
+BUILDERS = ("window", "cabinets", "rails", "lawn", "paving", "fence", "planting")
 
 
 class Surface(Strict):
@@ -42,6 +42,7 @@ class Table(Surface):
     max: float | None = Field(None, gt=0)  # Un diseño mayor va al suelo
     thick: float = 46
     top: Literal["planks", "slab"] = "planks"  # De tablones o de una pieza, con los cantos redondeados
+    hole: tuple[float, float, float, float] | None = None  # Hueco para un fregadero: x, y desde el fondo, largo y ancho. Solo en `slab`
     legs: str | None = None
     dapple: bool = False  # Sombra moteada de hojas
 
@@ -203,6 +204,13 @@ class Place(Strict):
     def floor(self, table_z: float, on: str) -> float:
         """Altura del suelo en el mundo."""
         return table_z - (self.table.height or 0 if on == "table" and self.table else 0)
+
+    def hole(self, center: Pair, bench: Pair) -> tuple[float, float, float, float] | None:
+        """El hueco de la superficie en el mundo: se aparta con ella, como lo que hay encima."""
+        if not self.table or not self.table.hole:
+            return None
+        x, y, a, b = self.table.hole
+        return center[0] + x * max(1.0, bench[0] / self.table.size[0]), center[1] + bench[1] * 0.62 + y, a, b
 
     @property
     def walkable(self) -> bool:

@@ -74,6 +74,18 @@ export const builders: Record<string, (site: Site, params: Params) => void> = {
     frame.translateX(sx); frame.translateY(sy);
     site.group.add(frame);
   },
+  /** Muebles bajos bajo la superficie: puertas de `width` mm, con zócalo. `front`, material; `handle`, color del tirador. */
+  cabinets(site, p) {
+    const front = site.back - site.depth, thick = number(p, "thick", 40), foot = 110, h = site.top - thick - foot, face = site.material(text(p, "front", "sage"));
+    const many = Math.max(1, Math.round(site.width / number(p, "width", 600))), each = site.width / many, bar = site.own(new MeshStandardMaterial({ color: text(p, "handle", "#b08d57"), metalness: 1, roughness: 0.35 }));
+    const dark = site.own(new MeshStandardMaterial({ color: "#2b2d2b", roughness: 0.9 }));
+    slab(site, 0, front + site.depth / 2 + 45, 0, site.width - 8, site.depth - 90, site.top - thick - 2, dark);
+    for (let i = 0; i < many; i++) {
+      const x = (i + 0.5) * each - site.width / 2;
+      slab(site, x, front + 34, foot, each - 4, 20, h - 6, face);
+      slab(site, x + (i % 2 ? -1 : 1) * (each / 2 - 45), front + 8, foot + h - 230, 10, 10, 170, bar);
+    }
+  },
   /** Listones en la pared. `rows`: [altura del centro, alto]; `tint`; `shift` en X. */
   rails(site, p) {
     const wood = site.own(site.material("teak").clone()), width = Math.min(site.width * 0.8, 1500);

@@ -1,0 +1,74 @@
+{
+  "name": {
+    "es": "Cocina",
+    "en": "Kitchen"
+  },
+  "title": {
+    "es": "{name} en la cocina",
+    "en": "{name} in the kitchen"
+  },
+  "table": {
+    "size": [2400, 700],
+    "grow": [[2.4, 0], [2.2, 260]],
+    "material": "pale_stone",
+    "height": 900,
+    "thick": 40,
+    "top": "slab",
+    "hole": [-640, -300, 506, 386]
+  },
+  "ground": {
+    "size": [2400, 700],
+    "material": "laminate",
+    "half": 1500,
+    "side": 900,
+    "back": 470,
+    "behind": 40
+  },
+  "walls": [
+    {"material": "white_tiles", "size": [7000, 3000], "gap": 4, "center": 600}
+  ],
+  "wood": "cherry",
+  "light": {
+    "day": {"sky": "window_room", "intensity": 0.85, "exposure": 1.0, "key": {"toward": [-1, -0.45, 0.95], "color": "#fff4e2", "power": 3.0, "blur": 4}},
+    "night": {"sky": "evening_room", "intensity": 0.4, "exposure": 0.95, "key": {"toward": [0.35, -0.5, 1], "color": "#ffd3a3", "power": 1.3, "blur": 4}},
+    "lamps": [
+      {"at": [-300, -190, 520], "color": "#ffc98f", "day": 0, "night": 230000, "reach": 1500},
+      {"at": [500, -190, 520], "color": "#ffc98f", "day": 0, "night": 230000, "reach": 1500}
+    ]
+  },
+  "build": [
+    {"id": "window", "kind": "window", "params": {"panes": [2, 2], "pane": [560, 620], "bar": 46, "distance": 1500, "turn": 4, "shift": [-60, 320]}},
+    {"id": "cabinets", "kind": "cabinets", "params": {"front": "sage", "width": 600}}
+  ],
+  "decor": [
+    {"id": "kettle", "model": "kettle", "at": [440, -170, 0], "turn": [0, 0, 35]},
+    {"id": "jug", "model": "jug", "at": [-250, -140, 0], "turn": [0, 0, 205]},
+    {"id": "plant", "model": "plant", "at": [-1010, -140, 0], "scale": 0.8},
+    {"id": "bowl", "model": "bowl", "at": [150, -190, 0]},
+    {"id": "apple_a", "model": "apple", "on": "bowl", "at": [-52, -30, 4], "turn": [12, 8, 40]},
+    {"id": "apple_b", "model": "apple", "on": "bowl", "at": [48, -42, 4], "turn": [-10, 6, 160]},
+    {"id": "lime_a", "model": "lime", "on": "bowl", "at": [10, 50, 34], "turn": [80, 0, 30]}
+  ],
+  "loose": [
+    {"id": "cutting_board", "model": "cutting_board", "at": [390, -20], "clear": [60, 40], "turn": -14},
+    {"id": "mug", "model": "mug", "at": [-185, 115], "clear": [60, 40], "turn": 200},
+    {"id": "apple", "model": "apple", "at": [-265, -20], "clear": [60, 40], "turn": 20},
+    {"id": "lime", "model": "lime", "at": [-150, -100], "clear": [60, 40]},
+    {"id": "wooden_spoon", "model": "wooden_spoon", "at": [60, -160], "clear": [60, 40], "turn": -80},
+    {"id": "croissant", "model": "croissant", "at": [175, 160], "clear": [60, 40], "turn": 24}
+  ],
+  "view": {
+    "toward": [0.22, -1, 0.36],
+    "fov": 32,
+    "framing": "close",
+    "tilt": [0.25, 1.49],
+    "turn": [-1.1, 1.1],
+    "distance": [90, 1350],
+    "blur": [0.4, 0.45],
+    "drag": 0.36
+  },
+  "shade": {
+    "half": 620,
+    "height": 520
+  }
+}

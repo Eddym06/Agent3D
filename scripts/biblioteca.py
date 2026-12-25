@@ -25,7 +25,7 @@ from typing import Any
 
 import numpy as np
 import trimesh
-from PIL import Image
+from PIL import Image, ImageEnhance
 from scipy.spatial import ConvexHull
 
 REPO = Path(__file__).resolve().parents[1]
@@ -296,6 +296,8 @@ def surface(src: Path, name: str, r: dict[str, Any], shapes: Path) -> None:
             if ending == "nor":
                 x, y, z = im.split()
                 im = Image.merge("RGB", (y.point(lambda v: 255 - v), x, z))
+        if ending == "diff" and "color" in r:
+            im = ImageEnhance.Color(im).enhance(r["color"])
         if ending == "diff" and "gain" in r:  # Aclarar un color: el tinte de la ficha solo puede oscurecer.
             im = im.point(lambda v: min(255, round(v * r["gain"])))
         im.resize((size, size), Image.Resampling.LANCZOS).save(shapes / "materials" / f"{name}{out}.webp", "WEBP", quality=quality, method=6)

@@ -136,7 +136,7 @@ def apart(a, b):
     return False
 
 
-@pytest.mark.parametrize("pid", ["workshop", "garden", "desk"])
+@pytest.mark.parametrize("pid", sorted(places.shipped()))
 def test_loose_objects_start_clear_of_each_other(pid):
     """Dos objetos que empiezan tocándose se empujan solos: una taza acaba volcada sin que nadie la toque."""
     place, lib = places.get(pid), models()
@@ -153,7 +153,7 @@ def test_loose_objects_start_clear_of_each_other(pid):
 def test_every_object_stands_by_itself():
     """Sus formas de choque conservan los apoyos: suelto sobre la mesa, no cojea ni se vuelca."""
     for m in models().values():
-        if m.stands != "table" or m.source != "glb":
+        if m.stands != "table" or m.source != "glb" or max(m.size) < 1.4 * min(m.size) and m.category == "food":  # Una fruta redonda rueda.
             continue
         spec = mujoco.MjSpec()
         spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_PLANE, size=[2, 2, 0.1])

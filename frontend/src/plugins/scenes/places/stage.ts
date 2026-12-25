@@ -1,6 +1,6 @@
 /** El montador: levanta un lugar a partir de su hoja y su biblioteca. Aquí no se nombra ningún lugar ni ningún objeto; si uno necesita algo especial, le falta un constructor o un modelo. */
 import {
-  ACESFilmicToneMapping, AmbientLight, BackSide, Box3, CanvasTexture, CylinderGeometry, Euler, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, PointLight,
+  ACESFilmicToneMapping, AmbientLight, BackSide, Box3, CanvasTexture, CylinderGeometry, Euler, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, PMREMGenerator, PointLight, Shape,
   SphereGeometry, Vector3, type WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -37,7 +37,8 @@ export function build(kit: PlaceKit, lib: Library, d: DemoData, renderer: WebGLR
   };
 
   if (table) {
-    const one = table.top === "slab", shape = one ? grain(new RoundedBoxGeometry(w, t, table.thick, 4, Math.min(4, table.thick / 4)).translate(0, 0, -table.thick / 2), new Vector3(w, t, table.thick), 5, 1 / lib.tile(table.material ?? sheet.wood)) : planks(w, t, table.thick);
+    const { hole } = table, tile = lib.tile(table.material ?? sheet.wood);
+    const one = table.top === "slab", shape = one && hole ? own(pierced(w, t, table.thick, [hole[0] * s, t / 2 + hole[1], hole[2], hole[3]], tile)) : one ? grain(new RoundedBoxGeometry(w, t, table.thick, 4, Math.min(4, table.thick / 4)).translate(0, 0, -table.thick / 2), new Vector3(w, t, table.thick), 5, 1 / tile) : planks(w, t, table.thick);
     const slabTop = new Mesh(own(shape), lib.material(table.material ?? sheet.wood));
     slabTop.position.set(cx, front + t / 2, z);
     slabTop.receiveShadow = true;
@@ -96,6 +97,16 @@ export function build(kit: PlaceKit, lib: Library, d: DemoData, renderer: WebGLR
     },
     dispose() { trash.forEach((x) => x.dispose()); group.clear(); },
   };
+}
+
+/** Encimera de una pieza con un hueco y los cantos matados. Cara de arriba en Z = 0. */
+function pierced(w: number, t: number, thick: number, [x, y, a, b]: [number, number, number, number], tile: number) {
+  const r = 30, c = 3, u = a / 2 - c, v = b / 2 - c, out = new Shape().moveTo(c - w / 2, c - t / 2).lineTo(w / 2 - c, c - t / 2).lineTo(w / 2 - c, t / 2 - c).lineTo(c - w / 2, t / 2 - c).closePath();
+  const cut = new Path().moveTo(x - u + r, y - v).lineTo(x + u - r, y - v).absarc(x + u - r, y - v + r, r, -Math.PI / 2, 0, false).lineTo(x + u, y + v - r).absarc(x + u - r, y + v - r, r, 0, Math.PI / 2, false);
+  out.holes.push(cut.lineTo(x - u + r, y + v).absarc(x - u + r, y + v - r, r, Math.PI / 2, Math.PI, false).lineTo(x - u, y - v + r).absarc(x - u + r, y - v + r, r, Math.PI, Math.PI * 1.5, false));
+  const g = new ExtrudeGeometry(out, { depth: thick - 2 * c, bevelSize: c, bevelThickness: c, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, c - thick), at = g.getAttribute("position"), n = g.getAttribute("normal"), uv = g.getAttribute("uv");
+  for (let i = 0; i < at.count; i++) uv.setXY(i, (Math.abs(n.getX(i)) > 0.7 ? at.getY(i) : at.getX(i)) / tile, (Math.abs(n.getZ(i)) > 0.7 ? at.getY(i) : at.getZ(i)) / tile);
+  return g;
 }
 
 interface Spot { cx: number; cy: number; z: number; floor: number; back: number; wallY: number; s: number; wider: number }

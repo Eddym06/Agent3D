@@ -16,11 +16,24 @@
     "notepad": {"from": "m/office_notepads/office_notepads.gltf", "only": ["office_notepads_yellow_pad"], "side": 512, "card": {"name": {"es": "Bloc amarillo", "en": "Yellow pad"}, "category": "desk", "mass": 0.35, "stands": "table", "friction": 0.7, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/office_notepads"}},
     "photo_frame": {"from": "m/standing_picture_frame_01/standing_picture_frame_01.gltf", "side": 512, "card": {"name": {"es": "Portarretratos", "en": "Photo frame"}, "category": "desk", "mass": 0.4, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/standing_picture_frame_01"}},
     "clipboard": {"from": "m/clipboard/clipboard.gltf", "side": 512, "faces": 4000, "card": {"name": {"es": "Portapapeles", "en": "Clipboard"}, "category": "desk", "mass": 0.3, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/clipboard"}},
-    "wall_frame": {"from": "m/hanging_picture_frame_01/hanging_picture_frame_01.gltf", "side": 512, "card": {"name": {"es": "Cuadro", "en": "Picture"}, "category": "furniture", "mass": 0.8, "stands": "wall", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/hanging_picture_frame_01"}}
+    "wall_frame": {"from": "m/hanging_picture_frame_01/hanging_picture_frame_01.gltf", "side": 512, "card": {"name": {"es": "Cuadro", "en": "Picture"}, "category": "furniture", "mass": 0.8, "stands": "wall", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/hanging_picture_frame_01"}},
+    "bananas": {"from": "m/bananas/bananas.gltf", "only": ["bananas_bunch"], "side": 512, "faces": 6000, "card": {"name": {"es": "Plátanos", "en": "Bananas"}, "category": "food", "mass": 0.7, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/bananas"}},
+    "croissant": {"from": "m/croissant/croissant.gltf", "side": 512, "card": {"name": {"es": "Cruasán", "en": "Croissant"}, "category": "food", "mass": 0.07, "stands": "table", "friction": 0.7, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/croissant"}},
+    "apple": {"from": "m/food_apple_01/food_apple_01.gltf", "side": 512, "faces": 3000, "card": {"name": {"es": "Manzana", "en": "Apple"}, "category": "food", "mass": 0.18, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/food_apple_01"}},
+    "lime": {"from": "m/food_lime_01/food_lime_01.gltf", "spin": [90, 0, 0], "side": 384, "faces": 2500, "card": {"name": {"es": "Lima", "en": "Lime"}, "category": "food", "mass": 0.09, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/food_lime_01"}},
+    "brass_pan": {"from": "m/brass_pan_01/brass_pan_01.gltf", "side": 768, "hulls": 3, "card": {"name": {"es": "Sartén de latón", "en": "Brass pan"}, "category": "kitchen", "mass": 1.1, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/brass_pan_01"}},
+    "jug": {"from": "m/jug_01/jug_01.gltf", "side": 512, "hulls": 3, "card": {"name": {"es": "Jarra", "en": "Jug"}, "category": "kitchen", "mass": 0.9, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/jug_01"}},
+    "pot": {"from": "m/pot_enamel_01/pot_enamel_01.gltf", "side": 768, "faces": 7000, "hulls": 3, "card": {"name": {"es": "Olla", "en": "Pot"}, "category": "kitchen", "mass": 1.6, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/pot_enamel_01"}},
+    "kettle": {"from": "m/vintage_electric_kettle/vintage_electric_kettle.gltf", "side": 768, "faces": 8000, "hulls": 4, "card": {"name": {"es": "Hervidor", "en": "Kettle"}, "category": "kitchen", "mass": 1.2, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/vintage_electric_kettle"}},
+    "bowl": {"from": "m/wooden_bowl_01/wooden_bowl_01.gltf", "side": 512, "faces": 4000, "card": {"name": {"es": "Cuenco de madera", "en": "Wooden bowl"}, "category": "kitchen", "mass": 0.6, "stands": "table", "top": 22, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_bowl_01"}},
+    "cutting_board": {"from": "m/wooden_cutting_board/wooden_cutting_board.gltf", "side": 768, "card": {"name": {"es": "Tabla de cortar", "en": "Cutting board"}, "category": "kitchen", "mass": 1.5, "stands": "table", "top": 41, "friction": 0.7, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_cutting_board"}},
+    "wooden_spoon": {"from": "m/wooden_spoon/wooden_spoon.gltf", "side": 384, "faces": 2500, "hulls": 3, "card": {"name": {"es": "Cuchara de madera", "en": "Wooden spoon"}, "category": "kitchen", "mass": 0.05, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_spoon"}}
   },
   "materials": {
     "oak": {"from": "t/oak_veneer_01", "side": 1024, "turn": true},
-    "plaster": {"from": "t/painted_plaster_wall", "side": 1024, "gain": 1.3}
+    "plaster": {"from": "t/painted_plaster_wall", "side": 1024, "gain": 1.3},
+    "white_tiles": {"from": "t/long_white_tiles", "side": 1024, "turn": true, "color": 0.3, "gain": 1.22},
+    "laminate": {"from": "t/laminate_floor_02", "side": 1024}
   },
   "skies": {
     "window_room": {"from": "h/lythwood_room.hdr", "side": 512, "color": 0.3},
