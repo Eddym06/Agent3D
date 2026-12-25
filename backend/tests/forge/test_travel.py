@@ -248,3 +248,46 @@ def test_thirty_pieces_and_six_joints_finish_under_twenty_seconds():
     assert elapsed < 20.0 and c.seconds < 20.0
     assert not c.truncated and c.ok and not c.clashes and c.positions > 100
     assert "Aproximado" in c.note
+
+
+def _with(name: str, extra: str) -> str:
+    text = (ROOT / "examples" / "forgedown" / f"{name}.forge").read_text("utf-8").rstrip()
+    return f"{text[:text.rindex('}')]}{extra}\n}}\n"
+
+
+def test_coupled_joints_move_together_and_gears_do_not_clash():
+    """Cada unión por su cuenta metería unos dientes en otros. Acopladas giran como de verdad, y un estorbo real sí aparece."""
+    free = engine.make_assembly(_with("pinza_cremalleras", "  clear libre = time 15 s")).clears[0]
+    assert free.ok and not free.clashes and free.clearance == pytest.approx(2.0, abs=0.01), "la holgura es la de la base, no la de los dientes"
+    text = _with("pinza_cremalleras", "  place estorbo at [0, 0, 0]\n  joint quieto = fixed base estorbo\n  clear libre = time 15 s")
+    block = '  piece estorbo "Estorbo" {\n    a = add box [2, 60, 12] mm at [51, 0, 0] mm\n  }\n\n  place base'
+    blocked = engine.make_assembly(text.replace("  place base", block, 1)).clears[0]
+    hit = blocked.clashes[0]
+    assert not blocked.ok and "estorbo" in (hit.a, hit.b)
+    assert abs(hit.values["g_der"]) == pytest.approx(6, abs=0.1) and hit.values["g_der"] == pytest.approx(hit.values["g_izq"], abs=1e-3), "una posición posible del mecanismo"
+
+
+def test_a_thin_post_is_found_in_a_full_turn_even_next_to_a_closer_one():
+    """Dos postes en la misma pieza: uno casi roza al empezar y el otro, fino, se corta 160° más allá."""
+    out = engine.make_assembly("""forgedown 1
+assembly "Barra" {
+  piece base "Base" { a = add box [20, 20, 4] mm at [0, 0, -6] mm }
+  piece barra "Barra" { a = add box [50, 2, 4] mm at [25, 0, 0] mm }
+  piece postes "Postes" {
+    suelo = add box [90, 90, 2] mm at [0, 0, -12] mm
+    cerca = add cylinder d 2 mm h 9.7 mm at [30, 0, -10] mm
+    lejos = add cylinder d 2 mm h 16 mm at [40 * cos(163 deg), 40 * sin(163 deg), -10] mm
+  }
+  place base at [0, 0, 0]
+  place barra at [0, 0, 0]
+  place postes at [0, 0, 0]
+  joint g = revolute base barra axis z at [0, 0, 0]
+  joint f = fixed base postes
+  clear libre = time 15 s
+}""").clears[0]
+    assert out.clashes and out.clashes[0].values["g"] == pytest.approx(163, abs=6)
+
+
+def test_dragging_a_size_skips_the_search_and_says_so():
+    out = engine.make_assembly(_with("pinza_cremalleras", "  clear libre = time 15 s"), quick=True)
+    assert not out.clears and "clear libre" in out.skipped

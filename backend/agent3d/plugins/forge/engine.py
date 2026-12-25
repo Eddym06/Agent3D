@@ -2314,7 +2314,7 @@ def _check_for(st: s.Stmt, name: str, kind: str, outcome: Any, label: str) -> di
     return {"line": st.line, "rule": f"{kind} {name}", "ok": bool(outcome.ok), "value": detail, "kind": kind, "name": name, **extra, **({"why": label} if label else {})}
 
 
-def _apply_clear(stmt: s.Stmt, pieces: list[PieceOut], joints: list[JointOut], fits: list[FitOut], scope: Scope) -> tuple[travel.ClearOut, dict[str, Any]]:
+def _apply_clear(stmt: s.Stmt, pieces: list[PieceOut], joints: list[JointOut], fits: list[FitOut], couplings: list[CouplingOut], scope: Scope) -> tuple[travel.ClearOut, dict[str, Any]]:
     if stmt.when is not None:
         raise Wrong("«when» no vale en clear.", "Una regla clear se comprueba siempre o se quita.")
     terms = stmt.terms
@@ -2342,11 +2342,11 @@ def _apply_clear(stmt: s.Stmt, pieces: list[PieceOut], joints: list[JointOut], f
                 raise Wrong(f"la holgura mínima no puede ser negativa ({min_required:g} mm).", "Escribe una holgura mayor o igual que 0, o quita min.")
         else:
             time_limit = _seconds(value_)
-    outcome = travel.clear_run(stmt.name, pieces, joints, fits, min_required, time_limit, label)
+    outcome = travel.clear_run(stmt.name, pieces, joints, fits, min_required, time_limit, label, couplings)
     return outcome, _check_for(stmt, stmt.name, "clear", outcome, label)
 
 
-def _apply_reach(stmt: s.Stmt, states: dict[str, _PieceState], pieces: list[PieceOut], joints: list[JointOut], scope: Scope) -> tuple[travel.ReachOut, dict[str, Any]]:
+def _apply_reach(stmt: s.Stmt, states: dict[str, _PieceState], pieces: list[PieceOut], joints: list[JointOut], couplings: list[CouplingOut], scope: Scope) -> tuple[travel.ReachOut, dict[str, Any]]:
     if stmt.when is not None:
         raise Wrong("«when» no vale en reach.", "Una regla reach se comprueba siempre o se quita.")
     terms = stmt.terms
@@ -2394,7 +2394,7 @@ def _apply_reach(stmt: s.Stmt, states: dict[str, _PieceState], pieces: list[Piec
                 raise Wrong(f"la tolerancia no puede ser negativa ({tolerance:g} mm).", "Escribe una tolerancia mayor o igual que 0.")
         else:
             time_limit = _seconds(value_)
-    motion = travel.Motion(pieces, joints)
+    motion = travel.Motion(pieces, joints, couplings)
     outcome = travel.reach_run(stmt.name, states[ref.piece].out, face, ref.step, ref.text, motion, mode, samples, target, tolerance, time_limit, label)
     return outcome, _check_for(stmt, stmt.name, "reach", outcome, label)
 
@@ -2616,14 +2616,17 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
     for st in block.body:
         if st.kind not in ("clear", "reach"):
             continue
+        if quick:  # Al arrastrar una medida no hay segundos para recorrer el movimiento: se hace al soltarla
+            skipped.append(f"{st.kind} {st.name}")
+            continue
         if block.reusable:
             raise s.fail([s.Problem(st.line, f"«{st.kind}» no vale dentro del subconjunto «{block.name}»: sus copias cambian los nombres de las piezas.", "Escribe la regla en el conjunto principal, con las piezas ya colocadas.")], "forge_failed")
         try:
             if st.kind == "clear":
-                outcome, check = _apply_clear(st, pieces, joints, fits, common_scope)
+                outcome, check = _apply_clear(st, pieces, joints, fits, couplings, common_scope)
                 clears.append(outcome)
             else:
-                outcome, check = _apply_reach(st, states, pieces, joints, common_scope)
+                outcome, check = _apply_reach(st, states, pieces, joints, couplings, common_scope)
                 reaches.append(outcome)
             late_checks.append(check)
         except Wrong as w:

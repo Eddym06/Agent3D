@@ -115,12 +115,12 @@ MOTION = """CHOQUES EN TODO EL MOVIMIENTO Y ALCANCE (tema motion)
   reach punta = brazo.pie.end box at [80 mm, 0, 5 mm] tolerance 0.1 mm "llega al tope"
   reach barrido = brazo.pie.end cloud samples 300
 
-CLEAR. Recorre cada unión entre sus topes. Primero mueve cada una por separado y sus extremos; después combinaciones repartidas y repetibles (Halton) y afina alrededor de lo más cercano a chocar. Dice qué dos piezas chocan, los valores de cada unión en el primer contacto y cuánto se meten, más la holgura mínima y dónde ocurre. Descarta por cajas, busca con mallas de error conocido y confirma con el sólido exacto. Las piezas que siempre se tocan (un eje y su soporte) no son choque; las unidas por una unión se miran con la misma vara que en el montaje. `min` exige además una holgura mínima. `time` corta en segundos; si se corta, el resultado dice que está incompleto y `ok` es falso.
+CLEAR. Recorre cada unión entre sus topes. Las acopladas se mueven juntas. Primero mueve cada una por separado y sus extremos; después combinaciones repartidas y repetibles (Halton) y afina alrededor de lo más cercano a chocar. Dice qué dos piezas chocan, los valores de cada unión en el primer contacto y cuánto se meten, más la holgura mínima y dónde ocurre. Descarta por cajas, busca con mallas de error conocido y confirma con el sólido exacto. Las piezas que siempre se tocan (un eje y su soporte) no son choque; las unidas por una unión se miran con la misma vara que en el montaje. `min` exige además una holgura mínima. `time` corta en segundos; si se corta, el resultado dice que está incompleto y `ok` es falso.
 Siempre se devuelven `positions` (cuántas posiciones se miraron) y un aviso: no encontrar un choque no demuestra que no exista en todo el movimiento. Es aproximado. No se pueden recorrer uniones que formen un ciclo, ni escribir `clear` o `reach` dentro de un subconjunto reutilizable.
 
 REACH. `box` (por defecto) da la caja que barre la cara elegida; `cloud` da una nube de puntos (`samples` como máximo). Con `at [x, y, z]` dice si la cara llega al punto, con qué distancia y en qué valores de las uniones; `tolerance` (0.1 mm por defecto) decide qué es llegar. También es aproximado y dice cuántas posiciones miró.
 
-La ayuda de cada campo está en la referencia. Las medidas en directo del editor no cambian la regla: se recalcula al soltar."""
+La ayuda de cada campo está en la referencia. Al arrastrar una medida en el editor estas reglas se saltan y salen en `skipped`: se calculan al soltar."""
 
 SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import itertools
 import math
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,6 +29,7 @@ EXACT_VOLUME = 1e-4  # mm³: el mismo tope que el montaje (`_check_overlaps`)
 DEFAULT_TIME = 15.0  # segundos; deja margen al tope de 20 s de un conjunto grande
 HALTON_PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47)
 MAX_CLOUD = 2000
+SWEEP = 41  # Posiciones de cada unión por separado: en una vuelta entera, una cada 9°
 
 
 def _round(value: Any, digits: int = 4) -> Any:
@@ -241,7 +243,7 @@ class _Budget:
 class Motion:
     """Cinemática de un conjunto de ForgeDown: árbol de uniones y desplazamiento de cada pieza."""
 
-    def __init__(self, pieces: list[Any], joints: list[Any]) -> None:
+    def __init__(self, pieces: list[Any], joints: list[Any], couplings: Sequence[Any] = ()) -> None:
         self.pieces = {p.name: p for p in pieces}
         self.order = [p.name for p in pieces]
         self.index = {name: i for i, name in enumerate(self.order)}
@@ -290,6 +292,7 @@ class Motion:
             if dofs:
                 self.joint_dofs[j.name] = dofs
         self._check_tree()
+        self._tie(couplings)
         self.low = np.array([d.low for d in self.degrees], float)
         self.high = np.array([d.high for d in self.degrees], float)
         self.home = np.clip(np.zeros(len(self.degrees), float), self.low, self.high) if self.degrees else np.zeros(0)
@@ -297,6 +300,37 @@ class Motion:
         self.axes = {j.name: np.array(j.axis, float) for j in self.joints}
         self.origins = {j.name: np.array(j.origin, float) for j in self.joints}
         self.rigid = self._rigid_groups()
+
+    def _tie(self, couplings: Sequence[Any]) -> None:
+        """Las uniones acopladas se mueven juntas: solo cuenta como libre una de cada grupo, y su recorrido es el que admiten todas."""
+        size = len(self.degrees)
+        speed = np.eye(size)  # Cuánto se mueve cada grado por cada unidad de los libres
+        lead = list(range(size))
+        for c in couplings:
+            if c.first not in self.joint_dofs or c.second not in self.joint_dofs:
+                continue
+            a, z = self.joint_dofs[c.first][0][0], self.joint_dofs[c.second][0][0]
+            if lead[a] == lead[z]:
+                continue  # El lenguaje ya comprobó que el lazo cuadra
+            # Lo que seguía al grupo de la segunda pasa a seguir al de la primera
+            keep, drop = lead[a], lead[z]
+            k = speed[a, keep] * c.ratio / speed[z, drop]
+            for i in range(size):
+                if lead[i] == drop:
+                    speed[i, keep], speed[i, drop], lead[i] = speed[i, drop] * k, 0.0, keep
+        free = sorted(set(lead))
+        spans = self.degrees
+        self.degrees = []
+        for x in free:
+            low, high = -math.inf, math.inf
+            for i in range(size):
+                if lead[i] == x:
+                    ends = sorted((spans[i].low / speed[i, x], spans[i].high / speed[i, x]))
+                    low, high = max(low, ends[0]), min(high, ends[1])
+            if low > high:
+                raise Wrong(f"los topes de «{spans[x].joint}» y los de las uniones acopladas a ella no dejan ninguna posición en común.", "Revisa los topes o la relación.")
+            self.degrees.append(Degree(spans[x].joint, spans[x].kind, low, high, spans[x].unit))
+        self.speed = speed[:, free] if size else np.zeros((0, 0))
 
     def _check_tree(self) -> None:
         state: dict[str, int] = {}
@@ -341,7 +375,8 @@ class Motion:
         return out
 
     def _joint_values(self, x: np.ndarray) -> dict[str, list[float]]:
-        return {name: [float(x[i]) for i, _ in dofs] for name, dofs in self.joint_dofs.items()}
+        every = self.speed @ x
+        return {name: [float(every[i]) for i, _ in dofs] for name, dofs in self.joint_dofs.items()}
 
     def _joint_matrix(self, j: Any, values: list[float]) -> np.ndarray:
         r = np.eye(3)
@@ -439,7 +474,7 @@ class Motion:
                 values = [low]
             else:
                 values = [float(home[i]), low, high]
-                values += [float(v) for v in np.linspace(low, high, 9)[1:-1]]
+                values += [float(v) for v in np.linspace(low, high, SWEEP)[1:-1]]
             for value in dict.fromkeys(round(v, 9) for v in values):
                 x = home.copy()
                 x[i] = value
@@ -633,10 +668,11 @@ def clear_run(
     min_required: float | None,
     time_limit: float,
     label: str = "",
+    couplings: Sequence[Any] = (),
 ) -> ClearOut:
     started = time.monotonic()
     budget = _Budget(time_limit, started)
-    motion = Motion(pieces, joints)
+    motion = Motion(pieces, joints, couplings)
     notes = list(motion.notes)
     meshes_by_shape: dict[int, Mesh] = {}
     meshes = []
@@ -656,6 +692,8 @@ def clear_run(
     pair_first = np.array([a for a, _ in moving_pairs], int)
     pair_second = np.array([b for _, b in moving_pairs], int)
     touch_pairs = {frozenset((j.parent, j.child)) for j in joints} | {frozenset((f.shaft_piece, f.hole_piece)) for f in fits}
+    # Dos dientes que engranan están siempre a punto de tocarse: se miran, pero no son la holgura del conjunto
+    geared = {frozenset((motion.joint_by_name[c.first].child, motion.joint_by_name[c.second].child)) for c in couplings if c.kind in ("gear", "rack", "screw")}
     positions: set[tuple[float, ...]] = set()
 
     def mark(x: np.ndarray) -> None:
@@ -673,7 +711,7 @@ def clear_run(
                 "min_score": math.inf,
                 "best_config": None,
                 "best_point": None,
-                "deepest_score": math.inf,
+                "deepest_score": -math.inf,
                 "deepest_config": None,
                 "deepest_volume": 0.0,
                 "deepest_depth": 0.0,
@@ -707,7 +745,7 @@ def clear_run(
             if point is None:
                 point = (los0[i] + his0[i] + los0[j] + his0[j]) / 4
         state["baseline_gap"] = gap
-        state["permanent"] = frozenset((a, b)) in touch_pairs and gap <= max(0.01, meshes[i].error + meshes[j].error)
+        state["permanent"] = frozenset((a, b)) in geared or frozenset((a, b)) in touch_pairs and gap <= max(0.01, meshes[i].error + meshes[j].error)
         score = gap if not collide else -max(depth - state["baseline_depth"], 0.0)
         state["min_score"] = score
         state["best_config"] = mount_x.copy()
@@ -762,6 +800,7 @@ def clear_run(
         if key_x in positions:
             continue
         mark(x)
+        manifold_cache.clear()
         worlds = motion.world(motion.deltas(x))
         los, his = _aabbs(meshes, worlds)
         objs = _objects(meshes, worlds)
