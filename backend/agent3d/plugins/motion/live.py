@@ -504,7 +504,8 @@ class Live:
                            "lower": lim.lower if lim else None, "upper": lim.upper if lim else None})
         return {"live": self.id, "parts": self.b.parts, "joints": joints,
                 "fixed": [p for p, b in zip(self.b.parts, self.b.part_body, strict=True) if b == 0 or self.b.model.body_dofnum[b] == 0 and self.b.model.body_parentid[b] == 0],
-                "notes": self.notes, "scene": self.staging.scene or None if self.staging else None}
+                "notes": self.notes, "scene": self.staging.scene or None if self.staging else None,
+                "contact_error_mm": self.b.contact_error_mm, "approximate_contacts": self.b.approximate_contacts}
 
     # --- Órdenes ----------------------------------------------------------------------------
 

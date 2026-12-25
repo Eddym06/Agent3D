@@ -6,6 +6,7 @@ Unidades internas: mm.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -17,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from threading import Lock
+from threading import Lock, get_ident
 from typing import TYPE_CHECKING, Any
 
 import fcl
@@ -29,6 +30,7 @@ from nanocct.GProp import GProp_GProps
 
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
+from .prismatic import PRISM_ERROR, _prismatic
 
 if TYPE_CHECKING:
     from ...core.jobs import JobContext, JobManager
@@ -51,6 +53,7 @@ class Solid:
     inertia: np.ndarray  # (3, 3) mm⁵ con densidad 1, respecto al centro de masa
     closed: bool  # False: superficie abierta, masa estimada con su envolvente
     hulls: dict[str, list[np.ndarray]] = field(default_factory=dict)
+    hulls_error: dict[str, float] = field(default_factory=dict)  # mm: apartamiento máximo de la partición
     notes: list[str] = field(default_factory=list)
 
     @cached_property
@@ -95,6 +98,13 @@ class Solid:
 
 
 _cache: weakref.WeakKeyDictionary[GeometryStore, dict[tuple[str, str], Solid]] = weakref.WeakKeyDictionary()
+_cache_lock = Lock()  # crear la carpeta de caché a la vez desde varios hilos puede fallar en Windows
+_coacd_lock = Lock()  # si no se puede lanzar el proceso, CoACD se usa aquí mismo sin dos a la vez
+
+
+def _cache_folder(jobs: JobManager, key: str) -> Path:
+    with _cache_lock:
+        return jobs.cache_path("motion", key)
 
 # OpenBLAS reserva memoria por cada núcleo al arrancar: con 22 eran 1,4 GB por proceso, y seis a la vez agotaban la de Windows, que
 # entonces tumba el servidor con un «stack overflow» engañoso. CoACD no usa OpenBLAS: con un hilo tarda y da lo mismo con 0,06 GB.
@@ -182,10 +192,14 @@ def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *,
 def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) -> list[np.ndarray]:
     hull_volume = float(trimesh.convex.convex_hull(s.hull).volume)
     if s.closed and s.volume >= hull_volume * 0.985:
+        s.hulls_error["prism"] = 0.0
         return [s.hull]  # Ya es convexa salvo detalles menores.
+    prepared = _prismatic_cached(jobs, s, job)
+    if prepared is not None:
+        return prepared
     options = {**COACD_OPTIONS, "preprocess_mode": "off" if s.manifold is not None else "on",
                "preprocess_resolution": 30}
-    folder = jobs.cache_path("motion", jobs.cache_key("coacd", 2, s.digest, options))
+    folder = _cache_folder(jobs, jobs.cache_key("coacd", 2, s.digest, options))
     target = folder / "hulls.npz"
     if target.exists():
         return _load(target) or [s.hull]
@@ -197,7 +211,18 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
         try:
             if job is None:
                 raise A3DError("no_job", "La descomposición solo se calcula dentro de un trabajo.")
-            _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT, env=LEAN)
+            try:
+                _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT, env=LEAN)
+            except OSError as exc:
+                # Si el sistema no deja lanzar procesos, se descompone en este mismo proceso, de uno en uno.
+                log.warning("No se pudo lanzar CoACD para %s (%s): se descompone en este proceso.", name, exc)
+                from . import _coacd
+
+                with _coacd_lock:
+                    if job is not None:
+                        job.check()
+                    _coacd.decompose(str(source), str(partial), json.dumps(options))
+                text = ""
             if not partial.exists():
                 raise A3DError("coacd_failed", "La descomposición convexa falló.", details=text[-500:])
         except A3DError as exc:
@@ -218,9 +243,46 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
     return hulls or [s.hull]
 
 
+def _prismatic_cached(jobs: JobManager, s: Solid, job: JobContext | None) -> list[np.ndarray] | None:
+    """Partición convexa exacta de una pieza prismática, en la misma caché que CoACD. None si no lo es."""
+    if not s.closed or s.manifold is None:
+        return None
+    key = jobs.cache_key("prism", 1, s.digest, PRISM_ERROR)
+    target = jobs.cache_dir / "motion" / key / "hulls.npz"
+    if target.exists():
+        hulls = _load(target)
+        if hulls:
+            s.hulls_error["prism"] = _load_error(target)
+            return hulls
+    result = _prismatic(s, PRISM_ERROR, job=job)
+    if result is None:
+        return None
+    hulls, error = result
+    folder = _cache_folder(jobs, key)
+    target = folder / "hulls.npz"
+    tmp = folder / f"hulls.{get_ident()}.tmp.npz"
+    try:
+        np.savez(tmp, error=np.array([error]), **{f"h{i}": h for i, h in enumerate(hulls)})
+        if not target.exists():
+            tmp.replace(target)
+    except OSError:  # Otro trabajo la publicó a la vez y Windows no deja sustituirla mientras se lee.
+        if not target.exists():
+            raise
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+    s.hulls_error["prism"] = error
+    return hulls
+
+
 def _load(path: Path) -> list[np.ndarray]:
     with np.load(path) as data:
-        return [data[k] for k in data.files if k != "excess"]
+        return [data[k] for k in data.files if k not in ("excess", "error")]
+
+
+def _load_error(path: Path) -> float:
+    with np.load(path) as data:
+        return float(data["error"][0]) if "error" in data.files else PRISM_ERROR
 
 
 Placed = tuple[str, np.ndarray, np.ndarray]  # geometría, giro (3x3) y posición (mm)
@@ -251,7 +313,7 @@ def overlap(store: GeometryStore, a: Placed, b: Placed) -> tuple[float, float, n
 def _readable(path: Path) -> bool:
     try:
         with np.load(path) as data:
-            return any(k != "excess" and len(data[k]) for k in data.files)
+            return any(k not in ("excess", "error") and len(data[k]) for k in data.files)
     except Exception:
         return False
 

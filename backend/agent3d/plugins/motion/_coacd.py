@@ -1,20 +1,22 @@
 """Descomposición convexa en un proceso aparte: así se puede cancelar y un fallo nativo no tumba el servidor.
 
+Si el sistema no deja lanzar procesos, `shapes.py` llama a `decompose` aquí mismo, de uno en uno.
 Uso interno: python _coacd.py entrada.npz salida.npz '{"thresholds": [0.15, 0.05], ...}'
 """
 
 import json
 import sys
 
-import coacd
 import numpy as np
-from scipy.spatial import ConvexHull
 
 ENOUGH = 0.04
 
 
-def main() -> None:
-    source, target, options = sys.argv[1:4]
+def decompose(source: str, target: str, options: str) -> None:
+    """Descompone la malla de `source` y guarda las envolventes en `target`."""
+    import coacd
+    from scipy.spatial import ConvexHull
+
     data = np.load(source)
     coacd.set_log_level("error")
     opts = json.loads(options)
@@ -30,6 +32,10 @@ def main() -> None:
         # Un exceso grande significa agujeros o huecos tapados: esas formas chocarían donde la pieza no llega.
         if excess < ENOUGH:
             break
+
+
+def main() -> None:
+    decompose(*sys.argv[1:4])
 
 
 if __name__ == "__main__":

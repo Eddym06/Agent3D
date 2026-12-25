@@ -87,6 +87,8 @@ class Built:
     ignored: list[tuple[str, str]] = field(default_factory=list)
     extras: int = 0  # los últimos de `parts` son objetos de escena
     guided: list[tuple[str, str]] = field(default_factory=list)  # piezas en contacto unidas por una junta móvil
+    contact_error_mm: float | None = None  # apartamiento máximo de las formas de choque prismáticas
+    approximate_contacts: list[str] = field(default_factory=list)  # piezas que chocan con formas CoACD, sin cota
 
 
 def wxyz(q: tuple[float, ...]) -> list[float]:
@@ -164,6 +166,42 @@ def real_gap(store: GeometryStore, a: tuple[str, np.ndarray, np.ndarray], b: tup
     return max(0.0, float(fcl.distance(oa, ob, fcl.DistanceRequest(), fcl.DistanceResult())))
 
 
+def _swept_boxes(doc: Document, mech: Mechanism, poses: dict[str, np.ndarray], pids: list[str],
+                 hulls: dict[str, list[np.ndarray]]) -> dict[str, list[tuple[np.ndarray, np.ndarray]] | None]:
+    """Caja que barre cada envolvente si la pieza solo gira alrededor de un eje fijo, o None si puede ir a cualquier sitio."""
+    edges = {e.child: e for e in mech.tree}
+    out: dict[str, list[tuple[np.ndarray, np.ndarray]] | None] = {}
+    for pid in pids:
+        body = mech.body_of[pid]
+        motion: tuple[np.ndarray, np.ndarray] | None = None
+        if body == WORLD:
+            motion = (np.zeros(3), np.zeros(3))  # fija
+        elif (e := edges.get(body)) is not None and e.joint.type == "revolute" and WORLD in (
+                mech.body_of[e.joint.parent], mech.body_of[e.joint.child]):
+            axis = np.array(e.joint.axis, float)
+            axis /= np.linalg.norm(axis)
+            motion = (axis, np.array(e.joint.origin, float))
+        if motion is None:
+            out[pid] = None
+            continue
+        axis, origin = motion
+        boxes = []
+        rot, pos = poses[pid][:3, :3], poses[pid][:3, 3]
+        for hull in hulls[doc.parts[pid].geometry]:
+            points = hull @ rot.T + pos
+            if not axis.any():
+                boxes.append((points.min(axis=0), points.max(axis=0)))
+                continue
+            rel = points - origin
+            along = rel @ axis
+            radial = np.linalg.norm(rel - along[:, None] * axis, axis=1)
+            base = origin + along[:, None] * axis
+            spread = np.sqrt(np.maximum(0.0, 1.0 - axis * axis))
+            boxes.append(((base - radial[:, None] * spread).min(axis=0), (base + radial[:, None] * spread).max(axis=0)))
+        out[pid] = boxes
+    return out
+
+
 def _names(doc: Document, pids: list[str], limit: int = 6) -> str:
     text = ", ".join(f"«{doc.parts[p].name}»" for p in pids[:limit])
     return text + (f" y {len(pids) - limit} más" if len(pids) > limit else "")
@@ -219,6 +257,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     opt = spec.option
     opt.timestep, opt.gravity = dt, list(gravity)
     opt.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    # Con Newton, dos ruedas dentadas con muchas formas convexas en contacto hacen saltar el solver; PGS lo lleva bien.
     opt.solver, opt.cone, opt.impratio = mujoco.mjtSolver.mjSOL_NEWTON, mujoco.mjtCone.mjCONE_ELLIPTIC, 50
     opt.iterations, opt.tolerance = 100, 1e-10
     # Sin reinicio automático: si algo diverge hay que decirlo, no taparlo.
@@ -275,6 +314,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     for p in pids:
         v = solid(store, doc.parts[p].geometry).hull @ poses[p][:3, :3].T + poses[p][:3, 3]
         boxes[p] = v.min(axis=0), v.max(axis=0)
+    sweeps = _swept_boxes(doc, mech, poses, pids, hulls)
+    prism_error = {pid: solid(store, doc.parts[pid].geometry, "draft").hulls_error.get("prism") for pid in pids}
     for gid in dict.fromkeys(doc.parts[p].geometry for p in pids):
         for i, h in [*enumerate(hulls[gid]), ("hull", solid(store, gid).hull)]:
             mesh = spec.add_mesh(name=f"{gid}/{i}")
@@ -300,6 +341,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     meshed = {frozenset(mech.body_of[doc.joints[x].child] for x in (c.first, c.second)) for c in doc.couplings.values() if c.kind in ("gear", "rack", "screw")}
     hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}
     pairs = 0
+    paired: set[str] = set()
+    many_hulls = False
     for a, b in itertools.combinations(pids, 2):
         if mech.body_of[a] == mech.body_of[b] or (a, b) in skip:
             continue
@@ -314,19 +357,31 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             guided.append((a, b))
             continue
         if near and linked and _touching(doc, store, a, b, poses):
-            touching.add((a, b))
             if frozenset((mech.body_of[a], mech.body_of[b])) in hinged:
-                # Guía y carro, eje y agujero: la junta ya describe ese contacto. Se comprueba al final si se atraviesan.
+                # Guía y carro: la junta ya describe ese contacto. Se comprueba al final si se atraviesan.
+                touching.add((a, b))
                 guided.append((a, b))
                 continue
+            # Dos piezas que se tocan de lado (dientes, leva, trinquete) sí se empujan: no se anula su contacto.
         mu = math.sqrt(_friction(doc, a) * _friction(doc, b))
+        paired.update((a, b))
         for i, k in itertools.product(range(count[a]), range(count[b])):
+            if sweeps[a] is not None and sweeps[b] is not None:
+                lo_a, hi_a = sweeps[a][i]
+                lo_b, hi_b = sweeps[b][k]
+                if not ((lo_a - 1e-4 <= hi_b).all() and (lo_b - 1e-4 <= hi_a).all()):
+                    continue  # Sus cajas barridas no se cruzan nunca: no hace falta la pareja.
             pair = spec.add_pair(name=f"{a}|{b}|{i}|{k}", geomname1=f"{a}/{i}", geomname2=f"{b}/{k}", **contact)
             pair.friction = [mu, mu, 0.005, 0.0001, 0.0001]
             pairs += 1
+            if count[a] >= 4 and count[b] >= 4 and prism_error[a] is not None and prism_error[b] is not None:
+                many_hulls = True
         if pairs > MAX_PAIRS:
             raise A3DError("too_many_pairs", "Hay demasiadas piezas sueltas para calcular sus choques.",
                            hint="Une con juntas fijas las que no se mueven entre sí, o simula en modo borrador.")
+    if many_hulls:
+        # Con Newton, dos ruedas dentadas hechas de muchas formas convexas en contacto hacen saltar el solver; PGS lo lleva bien.
+        opt.solver = mujoco.mjtSolver.mjSOL_PGS
     if floor is not None:
         spec.worldbody.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[10, 10, 0.1],
                                 pos=[0, 0, floor * MM], contype=0, conaffinity=0)
@@ -396,6 +451,13 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         for n in range(len(x.shapes)):
             geom_part[model.geom(f"{x.id}/{n}").id] = len(pids) + k
         masses[x.id] = x.mass
+    errors, approximate = [], []
+    for pid in sorted(paired):
+        error = prism_error[pid]
+        if error is None:
+            approximate.append(doc.parts[pid].name)
+        else:
+            errors.append(error)
     # Los cuerpos de los objetos nacen en sus propios ejes; `body_ipos` dice dónde cae su centro de masa.
     built = Built(
         model, data, mech, [*pids, *(x.id for x in extras)],
@@ -403,7 +465,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         np.array([np.array(doc.parts[p].home.position) - com[mech.body_of[p]] for p in pids] + [(0, 0, 0)] * len(extras)).reshape(-1, 3),
         np.array([doc.parts[p].home.quat for p in pids] + [(0, 0, 0, 1)] * len(extras)).reshape(-1, 4),
         maps, [(model.body(f"b{b}").id, model.body(f"c{n}").id) for n, (_, _, b, _) in enumerate(closing)],
-        geom_part, masses, notes, guided=guided, extras=len(extras))
+        geom_part, masses, notes, guided=guided, extras=len(extras),
+        contact_error_mm=max(errors) if errors else None, approximate_contacts=sorted(set(approximate)))
     off = _nested_pairs(built, doc, touching)
     if off:
         for name in off:
@@ -514,6 +577,11 @@ def _nested_pairs(b: Built, doc: Document, touching: set[tuple[str, str]]) -> li
     if loose:
         b.notes.append("Estas piezas empiezan metidas una en otra, así que se ignora el contacto en esa zona: "
                        + "; ".join(f"«{doc.parts[x].name}» y «{doc.parts[y].name}»" for x, y in loose[:6]) + ".")
+    tight = [(x, y) for x, y in sorted(clash)
+             if (x, y) not in loose and (x, y) not in touching]
+    if tight:
+        b.notes.append("Estas piezas del mismo mecanismo empiezan metidas una en otra y no se empujarán por ahí: "
+                       + "; ".join(f"«{doc.parts[x].name}» y «{doc.parts[y].name}»" for x, y in tight[:6]) + ".")
     return [model.pair(i).name for i in sorted(off)]
 
 

@@ -359,6 +359,8 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
         "total_mass_kg": _r(sum(b.mass.values())), "joints": joints, "parts": final[:60], "parts_moved": len(final),
         "contacts": contacts, "contacts_total": len(rec.contacts), "warnings": warnings,
         "ignored_contacts": len(b.ignored),
+        "contact_error_mm": _r(b.contact_error_mm, 3) if b.contact_error_mm is not None else None,
+        "approximate_contacts": b.approximate_contacts,
     }
 
 
