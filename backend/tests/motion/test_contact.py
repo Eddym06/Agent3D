@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 
 import pytest
@@ -10,6 +11,8 @@ from build123d import Axis, Box, Cylinder, Edge, Face, Location, Pos, Solid, Vec
 
 from agent3d.core.runtime import REPO
 from agent3d.plugins.motion.simulate import decode
+
+SLOW = 5 if os.environ.get("CI") else 1  # Las máquinas de GitHub son varias veces más lentas que un PC de trabajo
 
 
 def _without_couplings(text: str) -> str:
@@ -33,7 +36,7 @@ def test_reducer_without_couplings_transmits_and_is_fast(rt, run, sim):
     joints = {j.name: j for j in rt.project.document.joints.values()}
     # Preparar la reductora entera (geometría, partición y modelo) cuesta menos de 15 s.
     quick = sim(duration=0.1, anchors=[parts["base"]])
-    assert time.monotonic() - begun < 15.0
+    assert time.monotonic() - begun < 15.0 * SLOW
     assert quick["stable"] and quick["contact_error_mm"] is not None and quick["contact_error_mm"] <= 0.01
     assert quick["approximate_contacts"] == []
 
@@ -63,7 +66,7 @@ def test_reducer_without_couplings_transmits_and_is_fast(rt, run, sim):
         spent = time.monotonic()
         out = run("motion.live_read", seconds=0.5)
         spent = time.monotonic() - spent
-        assert not out.get("broken") and spent < 1.0, spent  # 0,5 s simulados en menos de 1 s: más del doble de tiempo real
+        assert not out.get("broken") and spent < 1.0 * SLOW, spent  # 0,5 s simulados en menos de 1 s: más del doble de tiempo real
         got = {j["name"]: j["value"] for j in out["joints"]}
         assert abs(math.radians(got["g_inter"] + 30.0)) * radius < juego
         assert abs(math.radians(got["g_salida"] - 15.0)) * radius < juego

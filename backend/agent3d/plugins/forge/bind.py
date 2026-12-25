@@ -219,7 +219,11 @@ def direction(x: Any) -> tuple[float, ...]:
 def outline(x: Any) -> tuple[tuple[float, ...], ...]:
     if not isinstance(x, list) or not 3 <= len(x) <= 400:
         raise Wrong("un contorno lleva de 3 a 400 puntos.")
-    return tuple(tuple(length(v) for v in _list(p, (2, 3), "un contorno: [x, y] o [x, y, radio]")) for p in x)
+    out = [tuple(length(v) for v in _list(p, (2, 3), "un contorno: [x, y] o [x, y, radio]")) for p in x]
+    for i, p in enumerate(out):
+        if len(p) > 2 and p[2] < 0:
+            raise Wrong(f"el radio de la esquina {i + 1} no puede ser negativo.")
+    return tuple(out)
 
 
 def path(x: Any) -> tuple[tuple[float, ...], ...]:

@@ -146,3 +146,6 @@ Hoy un diseño de una versión más nueva se rechaza con un mensaje y su texto q
 - El centro de una cara con agujeros puede caer fuera de ella: usa `body._inner_point`.
 - En un vaciado, el historial puede dar la cara de dentro como si fuera la de fuera: `hollow` no lo usa.
 - Tras unir caras que siguen una en otra, una misma cara tiene varios nombres. No supongas que cada cara tiene uno.
+
+## Probar con diseños al azar
+Tras tocar el motor o añadir una operación, desde `backend`: `python tests/forge/fuzz.py --seed 1 --count 500` (con `PYTHONPATH=.`), y `--family chaos` para medidas sin sentido. Mide cada resultado por otro camino: volumen a mano y por la malla, que cierre y no se atraviese, nombres de las caras, mismo texto mismo resultado, y girada igual. Con la misma semilla salen los mismos diseños. Si añades una operación, añade su generador; si sale un fallo, redúcelo y déjalo en `test_fuzz.py`.
