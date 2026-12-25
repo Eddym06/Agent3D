@@ -1,0 +1,57 @@
+{
+  "componente": "monitor de sobremesa de 27 pulgadas, encendido, con su pie",
+  "unidades": "mm",
+  "origen": "centro de la huella, en la mesa (z=0). Z arriba. Quien lo usa está en -Y",
+  "medidas": {
+    "panel": [
+      613,
+      362
+    ],
+    "grosor_borde": 8,
+    "grosor_centro": 45,
+    "alto_total": 515,
+    "base": [
+      240,
+      200,
+      8
+    ],
+    "pantalla_visible": [
+      597,
+      336
+    ]
+  },
+  "limites": [
+    [
+      "x",
+      -308,
+      308
+    ],
+    [
+      "y",
+      -110,
+      110
+    ],
+    [
+      "z",
+      0,
+      520
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "luces": [
+    "pantalla"
+  ],
+  "maximos": {
+    "triangulos": 40000,
+    "mallas": 10,
+    "kB": 2500
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "side": 512,
+  "faces": 8000,
+  "hulls": 1,
+  "card": {
+    "name": {
+      "es": "Ratón",
+      "en": "Mouse"
+    },
+    "category": "desk",
+    "mass": 0.09,
+    "stands": "table",
+    "friction": 0.35,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/mouse"
+  }
+}

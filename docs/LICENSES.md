@@ -50,7 +50,7 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/pliers | CC0 1.0 | Alicates |
 | https://polyhaven.com/a/vintage_hand_drill | CC0 1.0 | Berbiquí |
 | https://polyhaven.com/a/rusted_hacksaw | CC0 1.0 | Sierra de arco |
-| `modelos/objetos/portatil` | Propio (hecho con agy) | Portátil |
+| `modelos/objetos/laptop` | Propio (hecho con agy) | Portátil |
 
 ## Jardín de la Demo
 

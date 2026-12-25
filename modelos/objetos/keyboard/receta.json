@@ -1,0 +1,17 @@
+{
+  "side": 1024,
+  "faces": 24000,
+  "hulls": 1,
+  "card": {
+    "name": {
+      "es": "Teclado",
+      "en": "Keyboard"
+    },
+    "category": "desk",
+    "mass": 0.85,
+    "stands": "table",
+    "friction": 0.7,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/keyboard"
+  }
+}
