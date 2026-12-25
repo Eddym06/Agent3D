@@ -105,7 +105,7 @@ ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la
   couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack
   couple husillo = screw giro desliza pitch 2 mm
   couple correa = belt giro1 rueda1 giro2 rueda2   // o belt giro1 giro2 ratio 2, o ratio giro1 giro2 2
-Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. Los acoples se devuelven como datos en `couplings`; el proyecto todavía no los guarda.
+Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. En el proyecto, mover una de esas juntas mueve la otra, también en la física.
 SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) unos ejes que no son paralelos, ruedas que no están a la distancia de engranar y uniones que no salen de la misma pieza (en un planetario con el brazo móvil, todas salen del brazo). Un tren de tres ruedas sí vale."""
 
 SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS

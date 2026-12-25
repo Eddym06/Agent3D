@@ -365,7 +365,7 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
 def design_key(doc: Document) -> str:
     """Huella de lo que afecta a una simulación: si cambia, el resultado guardado está desfasado."""
     parts = [(p.id, p.geometry, p.home.model_dump(), p.density, p.material) for p in doc.parts.values()]
-    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()]
+    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()] + [c.model_dump(exclude={"name"}) for c in doc.couplings.values()]
     used = {p.material for p in doc.parts.values()}
     materials = [(m.id, m.density, m.friction) for m in doc.materials.values() if m.id in used]
     return hashlib.sha256(json.dumps([parts, joints, materials], sort_keys=True).encode()).hexdigest()[:16]

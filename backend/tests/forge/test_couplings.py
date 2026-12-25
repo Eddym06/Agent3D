@@ -515,3 +515,19 @@ def test_a_declared_motor_does_not_start_by_itself(rt, run):
     run("joints.update", joint=motor().id, motor=motor().motor.model_dump() | {"enabled": True})
     run("forge.edit", part=part, source=text.replace("speed 30", "speed 40"))
     assert motor().motor.enabled and motor().motor.target == pytest.approx(40), "encenderlo es cosa del proyecto y se conserva"
+
+
+def test_in_the_project_one_joint_moves_the_other_and_the_text_rules(rt, run):
+    run("project.new", name="Pinza")
+    text = sample("pinza_cremalleras")
+    made = run("forge.create", source=text)
+    doc = lambda: rt.project.document  # noqa: E731
+    assert len(doc().couplings) == 2 and not any("couplings" in w for w in made["warnings"])
+    by = {j.name: j for j in doc().joints.values()}
+    out = run("joints.set_value", joint=by["g_pinon"].id, value=30)["other_joints"]
+    assert out[by["g_der"].id] == pytest.approx(out[by["g_izq"].id]) and abs(out[by["g_der"].id]) == pytest.approx(20 * 3.14159265 / 6, abs=1e-3)
+    ids = set(doc().couplings)
+    run("forge.edit", part=made["pieces"][0]["part"], params={"modulo": 1.5})
+    assert set(doc().couplings) == ids and abs(next(iter(doc().couplings.values())).ratio) == pytest.approx(15 * 3.14159265 / 180, abs=1e-6)
+    run("forge.edit", part=made["pieces"][0]["part"], source=text.replace("  couple c_izq = rack g_pinon pinon.r g_izq izquierda.r\n", ""))
+    assert len(doc().couplings) == 1

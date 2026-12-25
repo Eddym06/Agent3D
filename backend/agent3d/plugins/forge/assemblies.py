@@ -12,7 +12,7 @@ import numpy as np
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from ...core.models import Document, Geometry, Group, Joint, Limits, Part
+from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, Part
 from ...core.project import new_id
 from ..motion.joints import refresh_values
 from ..motion.kinematics import inverse, matrix_pose, pose_matrix
@@ -53,9 +53,7 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
         out["skipped"] = r.skipped
     warnings = list(r.notes)
     if any(j.type == "ball" and j.limits for j in r.joints):
-        warnings.append("Los topes de una rótula se guardan, pero al moverla todavía no la frenan.")
-    if r.couplings:
-        warnings.append("Las relaciones entre uniones (couplings) se devuelven como datos: el proyecto aún no las guarda.")
+        warnings.append("Los topes de una rótula solo frenan en la física, y como un cono: cuenta el de arriba.")
     return out | {"warnings": warnings}
 
 
@@ -88,6 +86,20 @@ def _links(doc: Document, r: engine.AssemblyResult, ids: dict[str, str], shifts:
     for name, jid in known.items():
         if name not in out:
             doc.joints.pop(jid, None)
+    doc.drop_loose_couplings()
+    return out
+
+
+def _ties(doc: Any, r: engine.AssemblyResult, joints: dict[str, str], known: dict[str, str]) -> dict[str, str]:
+    """Los acoples del diseño, entre las juntas del proyecto. Devuelve nombre en el texto → acople."""
+    out = {}
+    for c in r.couplings:
+        cid = known.get(c.name) or new_id("k")
+        doc.couplings[cid] = Coupling(id=cid, name=c.name, kind=c.kind, first=joints[c.first], second=joints[c.second], ratio=c.ratio)
+        out[c.name] = cid
+    for name, cid in known.items():
+        if name not in out:
+            doc.couplings.pop(cid, None)
     return out
 
 
@@ -99,7 +111,8 @@ def create(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str
     for p in r.pieces:
         mine |= _add(ctx, source, sid, gid, p, shapes[p.name], np.eye(4), dress)
     ids = members(mine, sid)
-    return mine, sid, {"group": gid, "joints": _links(doc, r, ids, {n: np.eye(4) for n in ids}, {})}
+    joints = _links(doc, r, ids, {n: np.eye(4) for n in ids}, {})
+    return mine, sid, {"group": gid, "joints": joints, "couplings": _ties(doc, r, joints, {})}
 
 
 def _add(ctx: Context, source: str, sid: str, gid: str | None, p: engine.PieceOut, g: Geometry, shift: np.ndarray, dress: Any) -> dict[str, dict[str, Any]]:
@@ -150,6 +163,9 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     ids = members(out, sid)
     joints = _links(doc, r, ids, shifts, kept.get("joints", {}))
     ours = set(joints.values())
+    ties = {k: doc.couplings[v].ratio for k, v in kept.get("couplings", {}).items() if v in doc.couplings}
+    couplings = _ties(doc, r, joints, kept.get("couplings", {}))
+    moved |= ties != {k: doc.couplings[v].ratio for k, v in couplings.items()}
     if moved or before != {name: doc.joints[jid].model_dump(exclude={"value"}) for name, jid in joints.items()}:
         for pid in ids.values():
             doc.parts[pid].pose = doc.parts[pid].home.model_copy()
@@ -158,7 +174,7 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     suspects = list({s["joint"]: s for s in suspects if s["joint"] in doc.joints and s["joint"] not in ours}.values())
     if suspects:
         warnings.append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
-    return out, {**kept, "joints": joints}, {"warnings": warnings, **({"suspect_joints": suspects} if suspects else {})}
+    return out, {**kept, "joints": joints, "couplings": couplings}, {"warnings": warnings, **({"suspect_joints": suspects} if suspects else {})}
 
 
 def _pose(at: dict[str, Any]) -> Any:

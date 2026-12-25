@@ -188,6 +188,18 @@ class Joint(Model):
         return tuple(c / n for c in a)  # type: ignore[return-value]
 
 
+class Coupling(Model):
+    """Dos juntas que se mueven juntas: ruedas dentadas, piñón y cremallera, tornillo, correa.
+    Con el grado principal de cada una, desde la posición de montaje: segunda = ratio · primera."""
+
+    id: str
+    name: str = ""
+    kind: Literal["gear", "rack", "screw", "belt", "ratio"] = "ratio"
+    first: str = Field(description="Junta")
+    second: str = Field(description="Junta que la sigue. Mover cualquiera de las dos mueve la otra")
+    ratio: float = Field(description="Cuánto avanza la segunda por cada grado o mm de la primera; negativo = al revés")
+
+
 Gesture = Literal["none", "pinch", "grip", "twist", "uncap", "press"]
 
 
@@ -305,12 +317,18 @@ class Document(Model):
     parts: dict[str, Part] = {}
     materials: dict[str, Material] = {}
     joints: dict[str, Joint] = {}
+    couplings: dict[str, Coupling] = {}
     steps: list[Step] = []
     annotations: dict[str, Annotation] = {}
     cables: dict[str, Cable] = {}
     ext: dict[str, dict[str, Any]] = Field(
         {}, description="Datos persistentes de cada plugin, bajo su propio id"
     )
+
+    def drop_loose_couplings(self) -> None:
+        """Quita los acoples de juntas que ya no están o que han dejado de moverse. Se llama al borrar o cambiar juntas."""
+        moving = {k for k, j in self.joints.items() if j.type not in ("fixed", "ball")}
+        self.couplings = {k: c for k, c in self.couplings.items() if c.first in moving and c.second in moving}
 
 
 class Manifest(Model):

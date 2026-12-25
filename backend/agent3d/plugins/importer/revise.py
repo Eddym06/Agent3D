@@ -324,6 +324,7 @@ def keep_choices(doc: Document, known: set[str]) -> Any:
         links = {(j.parent, j.child) for j in joints.values()}
         for jid in [k for k, j in doc.joints.items() if k not in joints and (j.parent, j.child) in links]:
             del doc.joints[jid]
+        doc.drop_loose_couplings()
         if steps:
             doc.steps = steps
         return len(doc.joints) - len(joints)

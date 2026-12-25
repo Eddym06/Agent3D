@@ -202,7 +202,9 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
         texts: dict[str, list[str]] = {}
         for action, field in uses:
             shape = {k: v for k, v in field.items() if k != "description"}
-            shapes.setdefault(json.dumps(shape, sort_keys=True), shape)
+            # «X» en una acción y «X o nada» en otra: se dejan las opciones sueltas, sin repetir ni anidar.
+            for one in shape["anyOf"] if set(shape) == {"anyOf"} else [shape]:
+                shapes.setdefault(json.dumps(one, sort_keys=True), one)
             if field.get("description"):
                 texts.setdefault(field["description"], []).append(action)
         # Si una explicación ya está dentro de otra (la regla de add y la de update), no se repite.
