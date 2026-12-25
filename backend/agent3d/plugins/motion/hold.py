@@ -21,14 +21,14 @@ PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29)
 
 
 class HeldMass(Params):
-    part: str = Field(description="Pieza que la lleva, por ejemplo un dedo de la pinza")
+    part: str = Field(description="Pieza que la lleva")
     mass: float = Field(gt=0, description="kg")
-    point: Vec3 | None = Field(None, description="Dónde está, mm del mundo con las piezas como están ahora. Vacío = el centro de masas de esa pieza")
+    point: Vec3 | None = Field(None, description="mm del mundo, en la postura actual; vacío = su centro de masas")
 
 
 class HoldParams(Params):
     loads: list[HeldMass] = Field([], max_length=20, description="Lo que lleva encima, además de su peso")
-    worst: bool = Field(True, description="Busca también la peor postura dentro de los topes")
+    worst: bool = Field(True, description="Busca también la peor postura")
 
 
 def _halton(n: int, base: int) -> float:

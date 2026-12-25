@@ -848,8 +848,8 @@ class FromMotionParams(Params):
 @command("fea.from_motion", "Resistencia desde una simulación", kind="control", job=True, targets=lambda p: p.parts or [], examples=[
     {"run": "run_1a2b3c4d", "quality": "draft", "instants": 2}, {"parts": ["p_brazo"], "instants": 1}])
 def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
-    """Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas de una simulación guardada de motion.simulate (juntas,
-    contactos, peso e inercia del mismo instante). No hace falta sujetar nada. Devuelve las piezas de peor a mejor con su factor, tensión
+    """Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas de una simulación de motion.simulate. Cuenta juntas,
+    contactos, peso e inercia del mismo instante. No hace falta sujetar nada. Devuelve las piezas de peor a mejor con su factor, tensión
     máxima (MPa) y dónde, cuánto se dobla (mm), el instante y las fuerzas que recibe; cada una queda guardada para fea.show.
     `equilibrium_error_percent` dice si las fuerzas cuadran: por encima del 2 % no hay factor. Lee `warnings`: qué no se pudo calcular y qué
     reparto es orientativo. Es una estimación con cuerpos rígidos, no certifica nada."""

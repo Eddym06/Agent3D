@@ -46,7 +46,7 @@ COLLISION_TOL_MM = 0.05
 
 class ReachPoint(Params):
     target: Vec3 = Field(description="Destino en el mundo, mm")
-    orientation: Quat | None = Field(None, description="Orientación de la pieza en el mundo, [x, y, z, w]")
+    orientation: Quat | None = Field(None, description="Orientación en el mundo, [x, y, z, w]")
 
     @model_validator(mode="before")
     @classmethod
@@ -62,13 +62,13 @@ class ReachParams(Params):
     point: Vec3 | None = Field(None, description="Punto a seguir, mm, en ejes de la pieza (como sus caras)")
     face: str | FaceRef | None = Field(None, description="Cara cuyo centro se sigue: id o {part, face}")
     target: Vec3 | None = Field(None, description="Destino en el mundo, mm; o usa `path`")
-    orientation: Quat | None = Field(None, description="Orientación de la pieza en el mundo, [x, y, z, w]")
+    orientation: Quat | None = Field(None, description="Orientación en el mundo, [x, y, z, w]")
     path: list[ReachPoint] | None = Field(None, min_length=1, max_length=200, description="Varios destinos seguidos, sin saltos")
-    tolerance_mm: float = Field(DEFAULT_TOL_MM, ge=0, le=1000, description="Error de posición admitido, mm")
-    tolerance_deg: float = Field(DEFAULT_TOL_DEG, ge=0, le=180, description="Error de orientación admitido, grados")
-    avoid: bool = Field(False, description="Comprobar choques en la solución y el camino; aproximado")
+    tolerance_mm: float = Field(DEFAULT_TOL_MM, ge=0, le=1000, description="Error admitido, mm")
+    tolerance_deg: float = Field(DEFAULT_TOL_DEG, ge=0, le=180, description="Error admitido, grados")
+    avoid: bool = Field(False, description="Mirar choques; aproximado")
     collision_tolerance_mm: float = Field(COLLISION_TOL_MM, ge=0, le=100, description="Solape que ya es choque, mm")
-    preview: bool = Field(False, description="true = no mueve nada; false = mueve como joints.set_value")
+    preview: bool = Field(False, description="true = no mueve nada")
 
 
 @dataclass
@@ -906,8 +906,8 @@ def _follow(problem: Problem, previous: Candidate, prev_target: np.ndarray, prev
     {"part": "p_brazo", "point": [120, 0, 0], "path": [[80, 0, 0], [40, 40, 0]], "avoid": True, "preview": True}
 ])
 def reach(ctx: Context, p: ReachParams) -> dict[str, Any]:
-    """Lleva un punto o el centro de una cara de una pieza a un destino del mundo, moviendo las juntas con la cinemática
-    de joints.set_value: respeta topes, acoples y lazos y prueba posiciones de partida deterministas. Devuelve `values`
+    """Lleva un punto o el centro de una cara de una pieza a un destino del mundo moviendo las juntas.
+    Respeta topes, acoples y lazos y prueba posiciones de partida deterministas. Devuelve `values`
     (valor principal por junta, grados o mm), `joints`, `error_mm`, `error_deg`, `solutions` y `chosen` (la más cercana
     a la actual). Si no llega, falla con `reach_unreachable` (422) y da el punto más cercano y el tope en `details`.
     Con `path` encadena destinos y dice en `jumps` dónde salta; con `avoid` mira choques en la solución y el camino

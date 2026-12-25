@@ -680,10 +680,10 @@ Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo g
 Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento.
 
 - `loads` (lista de objeto): Lo que lleva encima, además de su peso
-  - `part`* (texto): Pieza que la lleva, por ejemplo un dedo de la pinza
+  - `part`* (texto): Pieza que la lleva
   - `mass`* (número; mín. 0): kg
-  - `point` (3 × número): Dónde está, mm del mundo con las piezas como están ahora. Vacío = el centro de masas de esa pieza
-- `worst` (sí/no; por defecto `true`): Busca también la peor postura dentro de los topes
+  - `point` (3 × número): mm del mundo, en la postura actual; vacío = su centro de masas
+- `worst` (sí/no; por defecto `true`): Busca también la peor postura
 
 `joints({"do": "hold"})`  
 `joints({"do": "hold", "loads": [{"part": "p_dedo", "mass": 0.1}]})`  
@@ -713,7 +713,7 @@ Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza e
 ### joints(do="reach")
 *Llevar un punto a un sitio* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Lleva un punto o el centro de una cara de una pieza a un destino del mundo, moviendo las juntas con la cinemática de joints(do="set_value"): respeta topes, acoples y lazos y prueba posiciones de partida deterministas. Devuelve `values` (valor principal por junta, grados o mm), `joints`, `error_mm`, `error_deg`, `solutions` y `chosen` (la más cercana a la actual). Si no llega, falla con `reach_unreachable` (422) y da el punto más cercano y el tope en `details`. Con `path` encadena destinos y dice en `jumps` dónde salta; con `avoid` mira choques en la solución y el camino (aproximado sobre mallas: no encontrar uno no demuestra que no lo haya). `preview` no mueve nada; sin él queda como un paso deshacible.
+Lleva un punto o el centro de una cara de una pieza a un destino del mundo moviendo las juntas. Respeta topes, acoples y lazos y prueba posiciones de partida deterministas. Devuelve `values` (valor principal por junta, grados o mm), `joints`, `error_mm`, `error_deg`, `solutions` y `chosen` (la más cercana a la actual). Si no llega, falla con `reach_unreachable` (422) y da el punto más cercano y el tope en `details`. Con `path` encadena destinos y dice en `jumps` dónde salta; con `avoid` mira choques en la solución y el camino (aproximado sobre mallas: no encontrar uno no demuestra que no lo haya). `preview` no mueve nada; sin él queda como un paso deshacible.
 
 - `part` (texto): Pieza que se sigue; puede faltar si `face` trae su pieza
 - `point` (3 × número): Punto a seguir, mm, en ejes de la pieza (como sus caras)
@@ -721,15 +721,15 @@ Lleva un punto o el centro de una cara de una pieza a un destino del mundo, movi
   - `part`* (texto)
   - `face`* (texto)
 - `target` (3 × número): Destino en el mundo, mm; o usa `path`
-- `orientation` (4 × número): Orientación de la pieza en el mundo, [x, y, z, w]
+- `orientation` (4 × número): Orientación en el mundo, [x, y, z, w]
 - `path` (lista de objeto): Varios destinos seguidos, sin saltos
   - `target`* (3 × número): Destino en el mundo, mm
-  - `orientation` (4 × número): Orientación de la pieza en el mundo, [x, y, z, w]
-- `tolerance_mm` (número; de 0 a 1000; por defecto `0.05`): Error de posición admitido, mm
-- `tolerance_deg` (número; de 0 a 180; por defecto `0.05`): Error de orientación admitido, grados
-- `avoid` (sí/no; por defecto `false`): Comprobar choques en la solución y el camino; aproximado
+  - `orientation` (4 × número): Orientación en el mundo, [x, y, z, w]
+- `tolerance_mm` (número; de 0 a 1000; por defecto `0.05`): Error admitido, mm
+- `tolerance_deg` (número; de 0 a 180; por defecto `0.05`): Error admitido, grados
+- `avoid` (sí/no; por defecto `false`): Mirar choques; aproximado
 - `collision_tolerance_mm` (número; de 0 a 100; por defecto `0.05`): Solape que ya es choque, mm
-- `preview` (sí/no; por defecto `false`): true = no mueve nada; false = mueve como joints(do="set_value")
+- `preview` (sí/no; por defecto `false`): true = no mueve nada
 
 `joints({"do": "reach", "part": "p_brazo", "point": [120, 0, 0], "target": [80, 60, 0]})`  
 `joints({"do": "reach", "part": "p_brazo", "point": [120, 0, 0], "path": [[80, 0, 0], [40, 40, 0]], "avoid": true, "preview": true})`  
@@ -2088,7 +2088,7 @@ Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra
 ### fea_results(do="from_motion")
 *Resistencia desde una simulación* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas de una simulación guardada de motion_simulate (juntas, contactos, peso e inercia del mismo instante). No hace falta sujetar nada. Devuelve las piezas de peor a mejor con su factor, tensión máxima (MPa) y dónde, cuánto se dobla (mm), el instante y las fuerzas que recibe; cada una queda guardada para fea_results(do="show"). `equilibrium_error_percent` dice si las fuerzas cuadran: por encima del 2 % no hay factor. Lee `warnings`: qué no se pudo calcular y qué reparto es orientativo. Es una estimación con cuerpos rígidos, no certifica nada.
+Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas de una simulación de motion_simulate. Cuenta juntas, contactos, peso e inercia del mismo instante. No hace falta sujetar nada. Devuelve las piezas de peor a mejor con su factor, tensión máxima (MPa) y dónde, cuánto se dobla (mm), el instante y las fuerzas que recibe; cada una queda guardada para fea_results(do="show"). `equilibrium_error_percent` dice si las fuerzas cuadran: por encima del 2 % no hay factor. Lee `warnings`: qué no se pudo calcular y qué reparto es orientativo. Es una estimación con cuerpos rígidos, no certifica nada.
 
 - `run` (texto): Id de la simulación guardada; vacío = la última
 - `parts` (lista de texto): Vacío = las propias con más carga
