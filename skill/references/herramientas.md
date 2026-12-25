@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 248 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 249 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2117,7 +2117,7 @@ Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las dej
 ### fea_results(do="list")
 *Listar resultados de resistencia* · consulta
 
-Resultados guardados en el proyecto, el más reciente primero. `stale` indica que el diseño cambió después de calcular, y por qué.
+Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia y de frecuencias (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
 
 
 ### fea_study(do="list")
@@ -2125,6 +2125,23 @@ Resultados guardados en el proyecto, el más reciente primero. `stale` indica qu
 
 Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados.
 
+
+### fea_results(do="modes")
+*Frecuencias naturales y resonancias* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula frecuencias naturales (Hz) y avisos de resonancia de una pieza. Usa un estudio (sus cargas no cuentan) o free=true; admite masas encima y fuentes en rpm o Hz. Devuelve los modos (forma normalizada a 1), masa arrastrada por eje, avisos de cercanía (<20 %) y de arranque, y el resultado. Se niega sin material o densidad, malla abierta, cara inexistente, masa negativa, fuente sin velocidad o estudio sin sujeciones sin free.
+
+- `study` (texto): Estudio; vacío = el activo
+- `part` (texto): Pieza (con free=true)
+- `free` (sí/no; por defecto `false`): Pieza suelta sin sujeciones
+- `modes` (entero; de 1 a 20; por defecto `6`): Cuántos modos (6; máx. 20)
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+- `masses` (lista de objeto): Masas encima: [{kg, faces, name?}]
+- `sources` (lista de objeto): Fuentes: [{name, rpm|hz (o [mín,máx]), orders?=[1,2]}]
+- `run` (texto): Simulación guardada
+
+`fea_results({"do": "modes", "free": true, "part": "p_1a2b3c4d", "quality": "draft"})`  
+`fea_results({"do": "modes", "study": "st_1a2b3c4d", "sources": [{"name": "motor", "rpm": [0, 3000], "orders": [1, 2]}], "masses": [{"kg": 0.5, "faces": ["f_9c8b7a6d"]}]})`  
 
 ### fea_results(do="probe")
 *Consultar un punto del resultado* · consulta
@@ -2181,11 +2198,12 @@ Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N
 ### fea_results(do="show")
 *Enseñar resultado de resistencia* · cambia la vista; no entra en el historial
 
-Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla.
+Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración, `shape` elige el modo.
 
 - `result` (texto): Id del resultado; vacío = el que se está viendo o el último
 - `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
 - `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
+- `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones)
 - `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
 - `animate` (sí/no): Balancear entre sin carga y con carga
 - `visible` (sí/no): false vuelve a enseñar la pieza normal, para elegir caras
