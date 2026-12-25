@@ -2202,6 +2202,9 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 
 - `result` (texto): Id del resultado; vacío = el que se está viendo o el último
 - `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
+- `part` (texto): Enseñar solo esta pieza, del mismo cálculo si está en él
+- `all` (sí/no): true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada
+- `kind` (`stress` / `modes` / `buckling` / `thermal`): Tipo de simulación: enseña el último de ese tipo, o ninguno si falta
 - `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
 - `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones)
 - `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar

@@ -251,13 +251,18 @@ class System:
         self.down3 = self.up3.T.tocsr()
         a3 = (self.down3 @ (a2 @ self.up3)).toarray()
         a3[np.diag_indices_from(a3)] += 1e-12 * np.trace(a3) / len(a3)
-        self.coarse = sl.cho_factor(a3, lower=True, overwrite_a=True, check_finite=False)
+        # La inversa entera: se usa decenas de veces por carga y multiplicar cuesta mucho menos que sustituir.
+        factor = sl.cho_factor(np.asfortranarray(a3), lower=True, overwrite_a=True, check_finite=False)[0]
+        inverse, wrong = sl.lapack.dpotri(factor, lower=1, overwrite_c=1)
+        if wrong:
+            raise NotConverged("nivel grueso sin inversa")
+        self.coarse = np.tril(inverse) + np.tril(inverse, -1).T
 
     def _precondition(self, b: np.ndarray) -> np.ndarray:
         x = self.smooth(b)
         b2 = self.down @ (b - self.times(x))
         y = self.smooth2(b2)
-        y = y + self.up3 @ sl.cho_solve(self.coarse, self.down3 @ (b2 - self.times2(y)), check_finite=False)
+        y = y + self.up3 @ (self.coarse @ (self.down3 @ (b2 - self.times2(y))))
         y = self.smooth2(b2, y)
         return self.smooth(b, x + self.up @ y)
 

@@ -14,6 +14,7 @@ import shutil
 import tempfile
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,11 +39,11 @@ from . import mesh as msh
 from . import paths as load_paths
 from . import results, solver, tools
 from .run import (
-    KEEP,
     Quality,
     _mesh,
     _sig,
     peak,
+    prune,
     sharp_nodes,
     tensors,
     von_mises,
@@ -979,7 +980,47 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
     gmsh, ccx = tools.require(ctx.app.home)
     work = Path(tempfile.mkdtemp(prefix="a3d-fea-", dir=ctx.app.home / "cache"))
     entries: list[dict[str, Any]] = []
-    saved_results: list[str] = []
+    batch = new_id("lote")  # las piezas de este cálculo se guardan, se enseñan y se borran juntas
+
+    def prepared(pi: int, pid: str) -> tuple[Any, ...]:
+        """Los instantes de una pieza, sus cargas y su malla. No depende de las demás: se hacen varias a la vez."""
+        geo, pos = info[pid].geo, part_pos[pid]
+        draft_warnings: list[str] = []
+        draft_assumptions: list[str] = []
+        if geo.source == "mesh":
+            draft_warnings.append("La pieza es una malla de triángulos: la forma es aproximada, no viene de superficies exactas. Las tensiones altas "
+                                  "en cantos y uniones de la malla son orientativas y crecen al afinar. Toma el resultado como borrador, no como certificación.")
+            draft_assumptions.append("Geometría de malla triangular: las zonas son aproximadas y el contorno no es exacto como en un STEP.")
+            job.info.draft = True
+            surface = msh.mesh_surface(geo, ctx.geometry.mesh(geo.id, "fine"), job)
+            size, clipped = msh.mesh_element_size(surface, p.quality, None)
+            msh.check_mesh_thin(surface, size, p.quality, job)
+        else:
+            size, clipped = msh.element_size(geo, p.quality, None)
+        # Elegir los instantes de esta pieza por su carga real.
+        candidates, spike = _choose_instants(index_series[:, pos], contact_series[:, pos], run.times, run, p.instants)
+        folder = work / f"parte-{pi}"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        mesh, scenes = None, []
+        if candidates:
+            scenes = [_frame_loads(doc, run, int(x["frame"]), info, paths, joint_meta, drives) for x in candidates]
+            refine = _teeth_size(scenes, pid, size) or None
+            try:
+                mesh = _mesh(gmsh, ctx, geo, p.quality, folder, size, refine, None)
+            except A3DError as exc:
+                if exc.code != "mesh_failed":
+                    raise
+                size *= 0.5  # Una cara diminuta que con elementos grandes se cruza suele salir con otros más finos
+                mesh = _mesh(gmsh, ctx, geo, p.quality, folder, size, refine, None)
+        return size, clipped, candidates, spike, scenes, mesh, draft_warnings, draft_assumptions, folder
+
+    def ready(pid: str) -> bool:
+        m = doc.materials.get(doc.parts[pid].material or "")
+        return pid not in paths.clamped and m is not None and bool(m.young) and m.poisson is not None
+
+    pool = ThreadPoolExecutor(3, thread_name_prefix="mallas")
+    ahead = {pid: pool.submit(prepared, pi, pid) for pi, pid in enumerate(requested) if ready(pid)}
     try:
         total_parts = len(requested)
         for pi, pid in enumerate(requested):
@@ -1016,42 +1057,22 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                                          f"A «{material.name}» le falta el módulo de Young o el de Poisson: no se calcula su resistencia."]
                     entries.append(entry)
                     continue
-                is_mesh = geo.source == "mesh"
-                draft_warnings: list[str] = []
-                draft_assumptions: list[str] = []
-                if is_mesh:
-                    draft_warnings.append("La pieza es una malla de triángulos: la forma es aproximada, no viene de superficies exactas. Las tensiones altas "
-                                          "en cantos y uniones de la malla son orientativas y crecen al afinar. Toma el resultado como borrador, no como certificación.")
-                    draft_assumptions.append("Geometría de malla triangular: las zonas son aproximadas y el contorno no es exacto como en un STEP.")
-                    job.info.draft = True
-                    surface = msh.mesh_surface(geo, ctx.geometry.mesh(geo.id, "fine"), job)
-                    size, clipped = msh.mesh_element_size(surface, p.quality, None)
-                    msh.check_mesh_thin(surface, size, p.quality, job)
-                else:
-                    size, clipped = msh.element_size(geo, p.quality, None)
-                # Elegir los instantes de esta pieza por su carga real.
-                idx_p = index_series[:, part_pos[pid]]
-                candidates, detected_peak = _choose_instants(idx_p, contact_series[:, part_pos[pid]], run.times, run, p.instants)
+                job.progress(pi / max(total_parts, 1), f"Mallando «{part.name}»")
+                try:
+                    made = ahead[pid].result()
+                except A3DError as exc:
+                    if exc.code != "out_of_memory":
+                        raise
+                    made = prepared(pi, pid)  # Mallando varias a la vez puede faltar memoria: otra vez, a solas
+                size, clipped, candidates, detected_peak, scenes, mesh, draft_warnings, draft_assumptions, part_work = made
                 if detected_peak:
                     entry["detected_peak"] = detected_peak
-                if not candidates:
+                if mesh is None:
                     entry["warnings"] = [*base_warnings, f"No hay instantes que calcular para «{part.name}»."]
                     entries.append(entry)
                     continue
                 progress_floor = pi / max(total_parts, 1)
                 progress_span = 1.0 / max(total_parts, 1)
-                part_work = work / f"parte-{pi}"
-                part_work.mkdir(parents=True, exist_ok=True)
-                job.progress(progress_floor + 0.03 * progress_span, f"Mallando «{part.name}»")
-                scenes = [_frame_loads(doc, run, int(x["frame"]), info, paths, joint_meta, drives) for x in candidates]
-                refine = _teeth_size(scenes, pid, size) or None
-                try:
-                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, refine, None)
-                except A3DError as exc:
-                    if exc.code != "mesh_failed":
-                        raise
-                    size *= 0.5  # Una cara diminuta que con elementos grandes se cruza suele salir con otros más finos
-                    mesh = _mesh(gmsh, ctx, geo, p.quality, part_work, size, refine, None)
                 params = run.head.get("params") or {}
                 g = np.asarray(params.get("gravity", GRAVITY), float)
                 # Construir las cargas nodales de cada instante y elegir los puntos de reacción una sola vez.
@@ -1128,18 +1149,15 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                 head = {"id": rid, "title": summary["title"], "created": created, "design": design_tag,
                         "definition": {"origin": "motion", "part": pid, "run": run.head["id"], "time_s": summary["time_s"]},
                         "geometry": geo.id, "summary": summary, "worst": _worst_for(mesh_s, frame, clear),
-                        "motion_run": run.head["id"]}
+                        "motion_run": run.head["id"], "batch": batch}
                 raw_result = results.encode(head, mesh_s.nodes, frame.displacement, fields, mesh_s.tris, mesh_s.tri_face, [f.id for f in geo.faces])
                 with ctx.app.bus.lock:
                     if ctx.app.project is not project:
                         raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", hint="Vuelve a calcular.")
                     project.results[results.PREFIX + rid] = raw_result
-                    old = sorted((h["created"], k) for k, h in _result_heads(ctx.app))
-                    for _, k in old[:-KEEP]:
-                        del project.results[k]
+                    prune(ctx.app)
                     project.touch()
                 ctx.app.publish_project(ctx.actor)
-                saved_results.append(rid)
                 entry = {**entry, **{k: v for k, v in summary.items() if k not in ("_mesh", "_frame", "_vm", "_clear")},
                          "part": pid, "name": part.name, "result": rid, "complete": True}
                 entries.append(entry)
@@ -1151,6 +1169,7 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                                 "max_displacement": None, "time_s": None, "instant": None, "dominant_load": None, "equilibrium_error_percent": None,
                                 "warnings": [f"No se pudo calcular: {exc.message}", *([exc.hint] if exc.hint else [])], "assumptions": []})
     finally:
+        pool.shutdown(wait=True, cancel_futures=True)
         shutil.rmtree(work, ignore_errors=True)
     # Ordenar de peor a mejor: menor factor primero; sin factor o incompletas, al final.
     def order_key(e: dict[str, Any]) -> tuple[int, float]:
@@ -1163,7 +1182,15 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
 
     entries.sort(key=order_key)
     solvers = sorted({e.get("solver") for e in entries if e.get("solver")})
-    ctx.emit("fea.finished", {"result": entries[0].get("result") if entries else None})
+    best = entries[0].get("result") if entries else None
+    if best:
+        with ctx.app.bus.lock:
+            session = project.session.model_copy(deep=True)
+            several = sum(1 for e in entries if e.get("result")) > 1
+            session.ext["fea"] = {**session.ext.get("fea", {}), "result": best, "kind": "stress", "all": several, "field": "von_mises", "visible": True}
+            if ctx.app.project is project:
+                ctx.app.set_session(session, ctx.actor)
+    ctx.emit("fea.finished", {"result": best})
     return {
         "run": run.head["id"], "title": run.head.get("title", ""), "quality": p.quality,
         "draft": p.quality == "draft" or any(e.get("draft") for e in entries),
@@ -1179,17 +1206,6 @@ def _worst_for(mesh: msh.TetMesh, frame: solver.Frame, clear: np.ndarray) -> lis
     main = np.linalg.eigvalsh(tensors(stress))[:, 2]
     top = np.argsort(-main)[: max(1, len(main) // 50)]
     return [[float(f"{v:.4g}") for v in row] for row in stress[top[:: max(1, len(top) // 24)]]]
-
-
-def _result_heads(app: Any) -> list[tuple[str, dict[str, Any]]]:
-    out = []
-    for name, raw in app.project.results.items():
-        if name.startswith(results.PREFIX):
-            try:
-                out.append((name, results.header(raw)[0]))
-            except A3DError:
-                continue
-    return out
 
 
 __all__ = ["from_motion"]

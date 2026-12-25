@@ -12,6 +12,7 @@ import re
 import struct
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import numpy as np
@@ -30,6 +31,7 @@ from ..importer.mesh_check import MAX_CROSS, crossings, edges_of, groups
 # El límite es por memoria: con 47 000 elementos CalculiX usa 2,6 GB.
 QUALITY = {"draft": (14, 0.6, 10, 12_000, 5), "normal": (22, 1.1, 16, 40_000, 9), "fine": (34, 1.8, 24, 75_000, 14)}
 _COLUMNS = {15: 1, 1: 2, 2: 3, 4: 4, 8: 3, 9: 6, 11: 10}
+_writing = Lock()  # OpenCascade guarda en variables globales cómo se escribe un STEP
 TETS_PER_TRIANGLE = 2.2  # Tetraedros que salen por cada triángulo de la superficie; medido con las muestras esculpidas
 _EDGES = np.array([(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)])  # Nodos 4 a 9, orden de CalculiX
 
@@ -228,6 +230,8 @@ def match_faces(geo: Geometry, reference: MeshData, nodes: np.ndarray, entity: n
 
 def _failed(geo: Geometry, log: str) -> A3DError:
     errors = [m.strip() for m in re.findall(r"Error\s*:\s*(.+)", log)]
+    if re.search(r"bad.?alloc|out of memory|not enough memory|could not allocate", log, re.IGNORECASE):
+        return A3DError("out_of_memory", "Al equipo le faltó memoria para mallar la pieza.", hint="Cierra otros programas y repite, o usa `quality` = draft.")
     return A3DError("mesh_failed", "Gmsh no pudo mallar la pieza.", details={"geometry": geo.id, "log": errors[-5:] or log[-800:]},
                     hint="Suele deberse a caras diminutas, solapadas o abiertas. Prueba otra calidad o repara la pieza en el CAD.")
 
@@ -694,7 +698,9 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
     if not (work / "pieza.step").is_file():
         wrapped = shape.wrapped
         body = Compound(wrapped) if wrapped.ShapeType().name == "TopAbs_COMPOUND" else Shape.cast(wrapped)
-        if not export_step(body, str(work / "pieza.step")):
+        with _writing:
+            written = export_step(body, str(work / "pieza.step"))
+        if not written:
             raise A3DError("step_write_failed", "OpenCascade no pudo escribir la geometría.", status=500)
     local = bool(refine) and all(r.local for r in refine)
     if local:
@@ -741,6 +747,9 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
         tets = tets[:, [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]]
         if straight or min_jacobian(nodes, tets) > least:
             break
+        if not smooth and (better := _straighten(nodes, tets, least)) is not None:
+            nodes = better
+            break
     else:
         raise _failed(geo, log)
     entity, tris = blocks[9]
@@ -786,14 +795,34 @@ def shape_gradients(r: float, s: float, t: float) -> np.ndarray:
 
 def min_jacobian(nodes: np.ndarray, tets: np.ndarray) -> float:
     """El menor volumen relativo en los puntos de cálculo; negativo si un tetraedro está del revés."""
-    worst = math.inf
+    return float(_jacobians(nodes, tets).min())
+
+
+def _jacobians(nodes: np.ndarray, tets: np.ndarray) -> np.ndarray:
+    """El menor de cada tetraedro."""
+    worst = np.full(len(tets), math.inf)
     x = nodes[tets]
     straight = np.einsum("ij,ij->i", np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]), x[:, 3] - x[:, 0])
     big, small = _G
     for p in ((small, small, small), (big, small, small), (small, big, small), (small, small, big)):
         jac = np.linalg.det(np.einsum("na,mnb->mab", shape_gradients(*p), x))
-        worst = min(worst, float((jac / np.maximum(np.abs(straight), 1e-30)).min()))
+        worst = np.minimum(worst, jac / np.maximum(np.abs(straight), 1e-30))
     return worst
+
+
+def _straighten(nodes: np.ndarray, tets: np.ndarray, least: float) -> np.ndarray | None:
+    """Endereza los lados solo de los tetraedros que el lado curvo dejó torcidos, y de los vecinos que eso tuerza. Alisar la pieza entera
+    con Gmsh por un puñado de ellos tarda minutos. None si no basta o son demasiados."""
+    nodes = nodes.copy()
+    for _ in range(8):
+        bad = _jacobians(nodes, tets) <= least
+        if not bad.any():
+            return nodes
+        if bad.mean() > 0.05:
+            return None
+        ends = tets[bad][:, _EDGES]
+        nodes[tets[bad][:, 4:]] = (nodes[ends[:, :, 0]] + nodes[ends[:, :, 1]]) / 2
+    return None
 
 
 def surface_quadrature(nodes: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

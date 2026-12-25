@@ -30,7 +30,7 @@ from ..motion.simulate import design_key as motion_design_key
 from ..motion.simulate import header as run_header
 from . import fast, results, solver, tools
 from . import mesh as msh
-from .run import KEEP, Quality, _heads, _mesh, _sig, prepare
+from .run import Quality, _mesh, _sig, prepare, prune
 from .study import Study, layer_normal, material_of, studies, to_part, to_world, usable
 
 NEAR_PERCENT = 20.0  # una fuente «cae cerca» de un modo si está a menos de este porcentaje
@@ -861,9 +861,7 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
             if ctx.app.project is not project:
                 raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", hint="Vuelve a calcular.")
             project.results[results.PREFIX + rid] = raw
-            old = sorted((h["created"], k) for k, h in _heads(ctx.app))
-            for _, k in old[:-KEEP]:
-                del project.results[k]
+            prune(ctx.app)
             project.touch()
             session = project.session.model_copy(deep=True)
             if not study or session.ext.get("fea", {}).get("study", study.id) == study.id:

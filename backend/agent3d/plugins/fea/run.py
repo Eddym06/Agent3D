@@ -38,7 +38,7 @@ from .study import (
     usable,
 )
 
-KEEP = 8  # resultados que viajan con el proyecto
+KEEP, MOST = 8, 24  # cálculos que viajan con el proyecto, y piezas entre todos: uno desde un movimiento guarda varias
 NONLINEAR_LIMIT = 25_000  # elementos: cada incremento es un cálculo entero
 Quality = Literal["draft", "normal", "fine"]
 router = APIRouter()
@@ -542,13 +542,11 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", hint="Vuelve a calcular.")
         project.results[results.PREFIX + rid] = raw
-        old = sorted((h["created"], k) for k, h in _heads(ctx.app))
-        for _, k in old[:-KEEP]:
-            del project.results[k]
+        prune(ctx.app)
         project.touch()
         session = project.session.model_copy(deep=True)
         if session.ext.get("fea", {}).get("study", study.id) == study.id:
-            session.ext["fea"] = {**session.ext.get("fea", {}), "study": study.id, "result": rid}
+            session.ext["fea"] = {**session.ext.get("fea", {}), "study": study.id, "result": rid, "kind": "stress", "all": False}
             ctx.app.set_session(session, ctx.actor)
     ctx.app.publish_project(ctx.actor)
     ctx.emit("fea.finished", {"result": rid, "study": study.id})
@@ -641,6 +639,24 @@ def _heads(app: Any) -> list[tuple[str, dict[str, Any]]]:
     return out
 
 
+def weakest(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """La pieza con menos margen; sin factor, la de más tensión."""
+    return min(rows, key=lambda r: (r["factor"] is None, r["factor"] if r["factor"] is not None else -(r["max_von_mises"] or 0)))
+
+
+def prune(app: Any) -> None:
+    """Suelta los cálculos más viejos. Las piezas de un mismo movimiento cuentan como uno y se van juntas."""
+    groups: dict[str, list[tuple[float, str]]] = {}
+    for key, h in _heads(app):
+        groups.setdefault(h.get("batch") or key, []).append((h["created"], key))
+    kept = 0
+    for i, group in enumerate(sorted(groups.values(), key=max, reverse=True)):
+        kept += len(group)
+        if i and (i >= KEEP or kept > MOST):
+            for _, key in group:
+                del app.project.results[key]
+
+
 def _stale(doc: Document, head: dict[str, Any], app: Any = None) -> str | None:
     """Por qué ya no corresponde al diseño; None si sigue al día."""
     summary = head["summary"]
@@ -712,6 +728,8 @@ def listing(app: Any) -> list[dict[str, Any]]:
                "kind": kind, "model": s.get("model"), "material_name": s.get("material_name"),
                "max_von_mises": _summary_value(s, "max_von_mises"), "max_displacement": _summary_value(s, "max_displacement"),
                "factor": s.get("factor"), "stale": stale is not None, "stale_reason": stale}
+        if h.get("batch"):
+            row["batch"] = h["batch"]
         if kind == "modes":
             row.update({"first_mode_hz": s.get("first_mode_hz"), "mode_count": len(s.get("modes") or [])})
         out.append(row)
@@ -786,6 +804,9 @@ def probe(ctx: Context, p: ProbeParams) -> dict[str, Any]:
 class ShowParams(ResultParams):
     result: str | None = Field(None, description="Id del resultado; vacío = el que se está viendo o el último")
     study: str | None = Field(None, description="Cambiar de estudio; enseña su último resultado si lo tiene")
+    part: str | None = Field(None, description="Enseñar solo esta pieza, del mismo cálculo si está en él")
+    all: bool | None = Field(None, description="true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada")
+    kind: Literal["stress", "modes", "buckling", "thermal"] | None = Field(None, description="Tipo de simulación: enseña el último de ese tipo, o ninguno si falta")
     field: Literal["von_mises", "displacement", "plastic", "layers"] | None = Field(None, description="Qué se pinta. plastic y layers solo si el resultado los tiene")
     shape: int | None = Field(None, ge=1, description="Qué forma, desde 1, en un resultado con varias (vibraciones)")
     deform: float | None = Field(None, ge=0, le=1e6, description="Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar")
@@ -793,7 +814,7 @@ class ShowParams(ResultParams):
     visible: bool | None = Field(None, description="false vuelve a enseñar la pieza normal, para elegir caras")
 
 
-@command("fea.show", "Enseñar resultado de resistencia", kind="session", examples=[{"field": "von_mises"}, {"field": "displacement", "animate": True}, {"visible": False}, {"shape": 2}])
+@command("fea.show", "Enseñar resultado de resistencia", kind="session", examples=[{"field": "von_mises"}, {"field": "displacement", "animate": True}, {"visible": False}, {"shape": 2}, {"all": True}])
 def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
     """Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia.
     La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración, `shape` elige el modo."""
@@ -802,12 +823,38 @@ def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
     if p.study:
         get_study(ctx, p.study)
         now["study"], now["result"] = p.study, next((r["result"] for r in done if r["study"] == p.study), None)
+        now["all"] = False
+    row = next((r for r in done if r["result"] == now.get("result")), None)
+    if p.kind:
+        now["kind"] = p.kind
+        if row is None or row["kind"] != p.kind:
+            # La misma pieza si ya tiene ese cálculo; si no, la última que lo tenga.
+            of = [r for r in done if r["kind"] == p.kind]
+            row = next((r for r in of if row and r["part"] == row["part"]), of[0] if of else None)
+            now.update(result=row and row["result"], all=False)
+    if p.part:
+        ctx.part(p.part)
+        of = [r for r in done if r["part"] == p.part]
+        row = next((r for r in of if row and row.get("batch") and r.get("batch") == row["batch"]), None) or next(
+            (r for r in of if row and r["kind"] == row["kind"]), of[0] if of else None)
+        if row is None:
+            raise A3DError("result_not_found", f"«{ctx.doc.parts[p.part].name}» no tiene ningún cálculo guardado.", status=404,
+                           hint="Calcúlala con fea.solve, o con fea.from_motion y `parts`.", details={"with_results": sorted({r["part"] for r in done if r["part"]})})
+        now.update(result=row["result"], all=False)
+    if p.all is not None:
+        now["all"] = p.all
+        if p.all:
+            batch = (row or {}).get("batch") or next((r["batch"] for r in done if r.get("batch")), None)
+            if batch is None:
+                raise A3DError("result_not_found", "No hay un cálculo de varias piezas a la vez.", status=404, hint="Hazlo con fea.from_motion sobre una simulación.")
+            now["result"] = weakest([r for r in done if r.get("batch") == batch])["result"]
     if p.result:
+        now["all"] = False
         head = results.header(_raw(ctx.app, p.result))[0]
         now["result"] = p.result
         if head["summary"].get("study") in studies(ctx.doc):
             now["study"] = head["summary"]["study"]
-    elif not now.get("result") and not p.study and done:
+    elif not now.get("result") and not p.study and not p.kind and done:
         now["result"] = done[0]["result"]
     head = results.header(_raw(ctx.app, now["result"]))[0] if now.get("result") else None
     if p.field and head is not None:
@@ -830,7 +877,9 @@ def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
     for key in ("field", "deform", "animate", "visible"):
         if getattr(p, key) is not None:
             now[key] = getattr(p, key)
-    if p.visible is None and (p.result or p.study or p.field or p.shape):
+    if head is not None:
+        now["kind"] = head["summary"].get("kind", "stress")
+    if p.visible is None and (p.result or p.study or p.field or p.shape or p.part or p.all is not None or p.kind):
         now["visible"] = True
     ctx.session.ext = {**ctx.session.ext, "fea": now}
     ctx.session.mode = "strength"

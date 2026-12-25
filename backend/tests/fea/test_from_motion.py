@@ -187,6 +187,10 @@ def test_three_parts_and_the_weak_one_comes_first(rt, run, add, job):
     out = job("fea.from_motion", run=sim["run"], instants=1, quality="draft")
     assert out["parts"][0]["part"] == "p_debil"
     assert out["parts"][0]["factor"] < out["parts"][1]["factor"] < out["parts"][2]["factor"]
+    # Quedan puestas las tres a la vez, con la más débil delante.
+    now = rt.project.session.ext["fea"]
+    assert now["all"] is True and now["result"] == out["parts"][0]["result"]
+    assert len({r["batch"] for r in run("fea.list_results")}) == 1
 
 
 def _grid_box(x0, x1, y0, y1, z0, z1, cell):
