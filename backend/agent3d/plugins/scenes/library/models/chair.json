@@ -1,0 +1,13 @@
+{
+  "name": {"es": "Silla", "en": "Chair"},
+  "category": "furniture",
+  "size": [470, 560, 865],
+  "mass": 7,
+  "loose": false,
+  "stands": "floor",
+  "top": 450,
+  "friction": 0.65,
+  "source": "code",
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/made.ts"
+}

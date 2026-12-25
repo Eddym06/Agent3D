@@ -1,0 +1,68 @@
+{
+  "name": {
+    "es": "Jardín",
+    "en": "Garden"
+  },
+  "title": {
+    "es": "{name} en el jardín",
+    "en": "{name} in the garden"
+  },
+  "table": {
+    "size": [1600, 840],
+    "material": "grey_teak",
+    "height": 750,
+    "max": 600,
+    "thick": 38,
+    "legs": "cedar",
+    "dapple": true
+  },
+  "ground": {
+    "size": [3200, 3000],
+    "grow": [[1, 1600], [1.5, 1400]],
+    "half": 3050,
+    "side": 1500,
+    "back": 2140,
+    "behind": 800
+  },
+  "wood": "raw_teak",
+  "light": {
+    "day": {"sky": "clear_morning", "intensity": 1.24, "exposure": 1.05, "key": {"toward": [-0.85, -0.58, 1], "color": "#fff1db", "power": 3.8, "blur": 3.1}},
+    "night": {"sky": "warm_dusk", "intensity": 1.35, "exposure": 1.18, "key": {"toward": [-0.85, -0.58, 0.43], "color": "#ffb673", "power": 3.45, "blur": 3.1}},
+    "backdrop": true
+  },
+  "build": [
+    {"id": "lawn", "kind": "lawn", "params": {"tint": "#7d9246"}},
+    {"id": "paving", "kind": "paving", "params": {"tint": "#bbb5a5", "row": 545}},
+    {"id": "fence", "kind": "fence", "params": {"material": "weathered_teak", "rail": "dark_cedar", "behind": 3100, "half": 6500, "height": 997}},
+    {"id": "planting", "kind": "planting", "params": {"behind": 3100, "bark": "#64503c"}}
+  ],
+  "loose": [
+    {"id": "rosemary", "model": "rosemary", "at": [-291, 151]},
+    {"id": "garden_ball", "model": "garden_ball", "at": [199, 123]},
+    {"id": "trowel", "model": "trowel", "at": [-256, -58], "turn": 14},
+    {"id": "gloves", "model": "gloves", "at": [398, 70]},
+    {"id": "watering_can", "model": "watering_can", "at": [-567, 214], "turn": 55},
+    {"id": "pot", "model": "pot", "at": [630, 150]}
+  ],
+  "cast": [
+    {"id": "cat", "model": "cat", "at": [-438, 530], "turn": -43},
+    {"id": "dog", "model": "dog", "at": [525, 664], "turn": -116},
+    {"id": "gardener", "model": "gardener", "at": [-1400, 860], "turn": -62}
+  ],
+  "view": {
+    "toward": [0.29, -1, 0.17],
+    "fov": 36,
+    "framing": "low",
+    "tilt": [0.09, 1.4],
+    "turn": [-1.25, 1.25],
+    "distance": [90, 6400],
+    "blur": [0.21, 0.21],
+    "far": 24000,
+    "drag": 0.48,
+    "wide": {"position": [-130, -4550, 1490], "target": [0, 270, 842], "fov": 39}
+  },
+  "shade": {
+    "height": 1120,
+    "points": [[0, -420, 0], [-2450, 1300, 1270], [2050, -400, 0]]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": {"es": "Maceta de barro", "en": "Clay pot"},
+  "category": "garden",
+  "size": [116, 116, 103],
+  "mass": 0.58,
+  "friction": 0.65,
+  "shapes": [{"kind": "cylinder", "radius": 56, "height": 103, "at": [0, 0, 51.5]}],
+  "source": "code",
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/made.ts"
+}

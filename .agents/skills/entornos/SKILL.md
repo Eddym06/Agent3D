@@ -22,7 +22,7 @@ Lee antes: `CLAUDE.md`, `docs/entornos.md` (catálogo, capas, orden y fuentes), 
 
 | Fase | Qué queda en la rama |
 |---|---|
-| 1. Registro | El taller funciona igual que antes, pero elegido por `place` (solo en el primer entorno) |
+| 1. Hoja | Su hoja con superficie, pared, luz y cámara, partiendo de la más parecida |
 | 2. Bloques | Suelo, límites, luz y volúmenes simples a escala. Captura para juzgar la composición antes de gastar en detalle |
 | 3. Materiales y objetos | Texturas, modelos, vegetación y objetos que se cogen |
 | 4. Personajes | Personas y animales con su movimiento |
@@ -31,20 +31,33 @@ Lee antes: `CLAUDE.md`, `docs/entornos.md` (catálogo, capas, orden y fuentes), 
 
 ## Cómo está hecho hoy
 
-Todo vive en dos sitios, y ahí debes quedarte:
+**Un lugar es un archivo de datos y sus objetos salen de una biblioteca.** Un lugar nuevo no lleva código propio: si hace falta, lo que falta es un objeto o un constructor.
 
-- `frontend/src/plugins/scenes/demo/`: `workshop.ts` (el taller: recursos, decorado, luces, límites de cámara), `show.ts` (física, mano, puntero, calidad automática), `pipeline.ts` (sombra ambiental, profundidad de campo, halo y revelado), `Demo.tsx` (interfaz), `state.ts`, `types.ts`, `assets/build.py` (prepara los modelos).
-- `backend/agent3d/plugins/scenes/`: `demo.py` (datos `DemoData`, comandos `scenes.demo*`, paso a la física) y `models.json` (tamaño, masa y formas de choque).
+| Qué | Dónde |
+|---|---|
+| Hojas de lugar | `backend/agent3d/plugins/scenes/places/ID.json`; cada campo se explica en `places.py`, que también las comprueba |
+| Ficha de objeto o personaje | `backend/agent3d/plugins/scenes/library/models/ID.json` (`library.py`): nombre, medidas, masa, apoyo, formas de choque y licencia |
+| Materiales y cielos | `library/materials.json` y `skies.json` |
+| Formas, texturas y cielos | `frontend/src/plugins/scenes/library/`: `models/ID.glb`, `materials/`, `skies/`; `made.ts`, objetos con código; `actors/`, personajes |
+| Montador | `frontend/src/plugins/scenes/places/stage.ts`. No nombra ningún lugar ni objeto |
+| Constructores (césped, losas, valla, plantas, listones) | `places/builders/`; uno nuevo se apunta también en `BUILDERS` de `places.py` |
+| Demo: física, mano, puntero, interfaz | `frontend/src/plugins/scenes/demo/` y `backend/…/scenes/demo.py` |
 
-Hechos que te ahorran tiempo:
+### Añadir un objeto
+1. Escribe su receta en `scripts/biblioteca.json`: de dónde sale, giro, escala, textura, caras y la ficha (`card`). Vale un `.gltf` descargado o un `.glb` de `modelos/`.
+2. `backend/.venv/Scripts/python scripts/biblioteca.py CARPETA_DE_ORIGINALES ID`. Reduce, mide y escribe el `.glb` y la ficha.
+3. Mira el objeto en la Demo con `scenes.demo_edit` (`add`) y anota su fila en `docs/LICENSES.md`.
 
-- Unidades en **mm, Z arriba**. El conjunto apoya en `table_z`. Si el diseño lleva calzo, se levanta con `block`.
-- `show.ts` y `Demo.tsx` importan el taller directamente y `DemoData.place` solo admite `"workshop"`. La fase 1 lo cambia por un registro: `demo/places/<id>/index.ts`, con `load()` y `build(...)` que devuelven lo mismo que `buildWorkshop` (`group`, `props`, `still`, `block`, `studio`, `dispose`). Lo común va a un módulo compartido. **Las demos ya guardadas deben seguir abriéndose.**
-- La luz con sombras cubre solo `studio.region`. Fuera hace falta otra región, otro alcance de cámara (`studio.reach`) y otra apertura: los del taller son para una mesa.
-- `staging()` pone bordes invisibles con las medidas de `bench`, y `show.ts` limita con ellas hasta dónde se arrastra. Dales el sentido de cada entorno.
-- La física tiene sus propios objetos (`Extra`), con cajas, cilindros, esferas y envolventes. `mass` 0 es clavado. Lo decorativo no necesita forma de choque salvo que algo pueda tocarlo.
-- Los recursos se descargan solo al abrir la Demo. Cada entorno carga los suyos y nada más, y al salir los libera (`dispose`).
-- Los textos visibles van con `t()` en `messages.ts`, en español y en inglés. «Preparando el taller» y `demo.illustrated` hablan del taller: hazlos valer para cualquier lugar.
+### Añadir un lugar
+Copia la hoja más parecida o parte de ella con `like`. Prueba antes con `scenes.place_save`, sin tocar archivos; cuando esté aprobada, guárdala en `places/ID.json`.
+
+### Hechos que te ahorran tiempo
+- **mm, Z arriba, desde el centro del diseño.** En `decor`, la Y se mide desde el borde del fondo (`edge`). `loose` se aparta solo de un diseño grande.
+- `decor` no choca con nada; `loose` sí, y se coge. Lo que se añade esquiva los dos.
+- La luz con sombras cubre solo `shade`: cuanto más justa, más nítida.
+- `staging()` pone bordes invisibles con las medidas de la superficie, y `show.ts` limita con ellas hasta dónde se arrastra.
+- Los recursos se descargan solo al abrir la Demo y solo los que usa ese lugar.
+- Los textos visibles van con `t()` en `messages.ts`, en español y en inglés; el nombre y el título de un lugar, en su hoja. **Las demos ya guardadas deben seguir abriéndose.**
 
 ## Calidad exigida
 
@@ -98,7 +111,7 @@ Primero para la IA y después para la persona, por el mismo comando:
 
 ## Recursos, peso y fluidez
 
-- Originales fuera del repositorio. `build.py` los reduce (modelos cuantizados, texturas `webp`) y cualquiera debe poder rehacerlos: anota la dirección exacta de cada uno.
+- Originales fuera del repositorio. `scripts/biblioteca.py` los reduce (modelos cuantizados, texturas `webp`) y cualquiera debe poder rehacerlos: anota la dirección exacta de cada uno.
 - Tope en el repositorio: **6 MB por entorno** y 2 MB por personaje, compartido entre entornos. Los tamaños se comprueban antes de cada commit. Si necesitas más, pregunta.
 - Cada archivo nuevo tiene su fila en `docs/LICENSES.md` (dirección, licencia, uso y fecha en que la comprobaste).
 - Sin dependencias nuevas. Si crees que hace falta una, pregunta antes.

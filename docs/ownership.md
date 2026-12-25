@@ -12,7 +12,7 @@ Nadie edita carpetas ajenas. Si necesitas un cambio fuera de lo tuyo, pídelo en
 | Plugins `importer`, `view`, `assembly`, `hands`, `measure`, `notes`, `scenes` en backend; `viewer`, `tree`, `assembly`, `hands`, `measure`, `notes`, `scenes` en frontend; sus pruebas | A |
 | Plugins `motion`, `steps`, `fea`, `verify`, `checks`, `fits`, `guide`, `making`, `cables` (backend, frontend y pruebas); `backend/agent3d/core/materials.py` | B |
 | Plugins `electronics` y `firmware` (backend, frontend y pruebas); `examples/electronica-*`; `modelos/componentes/`; `skill/guides/electronica.md`, `firmware.md`, `soldadura.md`; `docs/reports/E-*.md` | Duet, según `docs/duet.md` |
-| Entornos y personajes de la Demo: `frontend/src/plugins/scenes/demo/`, `backend/agent3d/plugins/scenes/demo.py`, `models.json`, `backend/tests/scenes/test_demo.py`, los textos `demo.*`, sus filas de `docs/LICENSES.md` y `docs/reports/entornos/` | Codex, según la skill `entornos` |
+| Entornos y personajes de la Demo: `frontend/src/plugins/scenes/{demo,library,places}/`, `backend/agent3d/plugins/scenes/{demo,library,places}.py` y sus carpetas, `scripts/biblioteca.*`, `backend/tests/scenes/test_{demo,places}.py`, los textos `demo.*`, sus filas de `docs/LICENSES.md` y `docs/reports/entornos/` | Codex, según la skill `entornos` |
 | `docs/reports/A-*.md` / `docs/reports/B-*.md` | A / B |
 | `examples/<nombre>/` | Quien lo crea; `examples/build_samples.py` y `prensa` son del orquestador |
 

@@ -1,0 +1,9 @@
+{
+  "name": {"es": "Taladro de mano", "en": "Hand drill"},
+  "category": "tools",
+  "size": [105.0, 100.1, 388.5],
+  "mass": 1.0,
+  "stands": "wall",
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/vintage_hand_drill"
+}

@@ -155,11 +155,16 @@ def _variants(field: dict[str, Any]) -> list[str]:
 
 
 def _lean(node: Any) -> Any:
-    """Quita de los objetos anidados lo que no dice nada nuevo: un `null` por defecto donde ya se admite null, y que no caben campos de más (el servidor los rechaza igual)."""
+    """Quita de los objetos anidados lo que no dice nada nuevo: que se pueda dejar en nada, un `null` por defecto donde ya se admite null, y que no caben campos de más (el servidor los rechaza igual)."""
     if isinstance(node, list):
         return [_lean(x) for x in node]
     if not isinstance(node, dict):
         return node
+    # «O nada» sobra en un dato opcional: basta con no enviarlo. Se deja donde su explicación le da un sentido propio.
+    some = [o for o in node.get("anyOf", []) if o != {"type": "null"}] if isinstance(node.get("anyOf"), list) else []
+    if some and len(some) < len(node["anyOf"]) and "null" not in str(node.get("description", "")):
+        rest = {k: v for k, v in node.items() if k != "anyOf"}
+        node = {**some[0], **rest} if len(some) == 1 else {**rest, "anyOf": some}
     return {k: _lean(v) for k, v in node.items() if not (k == "additionalProperties" and v is False) and not (k == "default" and v in (None, "") and not isinstance(v, dict))}
 
 

@@ -1,0 +1,10 @@
+{
+  "componente": "portátil moderno de 14 pulgadas, abierto y encendido",
+  "unidades": "mm",
+  "origen": "centro de la huella de la base, en la mesa (z=0). Z arriba. Quien lo usa está en -Y; la bisagra queda en +Y",
+  "medidas": { "base": [312, 221, 11], "cerrado": 15.5, "pantalla_visible": [302, 189], "apertura_grados": 112 },
+  "limites": [["x", -156.5, 156.5], ["y", -111, 200], ["z", 0, 235]],
+  "nodos": { "body": { "en": [0, 0, 0] } },
+  "luces": ["pantalla"],
+  "maximos": { "triangulos": 60000, "mallas": 12, "kB": 2500 }
+}

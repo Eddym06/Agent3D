@@ -1,0 +1,87 @@
+/** Lo que un lugar construye con código en vez de con modelos. Uno nuevo se añade aquí y en `BUILDERS` de places.py; en la hoja se pide por su nombre con `build`.
+ * Todos trabajan en mm desde el centro del diseño, con Z = 0 en el suelo (o en la superficie, si no hay suelo). */
+import { CanvasTexture, type Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { seed } from "../../library/seed";
+import { grain } from "../../library/wood";
+import { planting } from "./planting";
+
+export interface Site {
+  group: Group;
+  /** Largo y fondo de la superficie, y Y de su borde del fondo. */ width: number; depth: number; back: number;
+  /** Altura de la superficie. */ top: number;
+  /** Y de la cara de la pared. */ wall: number;
+  /** Espacio libre a cada lado y hacia el fondo, si hay suelo. */ room: { half: number; back: number };
+  material(id: string): MeshStandardMaterial;
+  own<T extends { dispose(): void }>(x: T): T;
+  trash: { dispose(): void }[];
+}
+type Params = Record<string, unknown>;
+const number = (p: Params, key: string, or: number) => (typeof p[key] === "number" ? (p[key] as number) : or);
+const text = (p: Params, key: string, or: string) => (typeof p[key] === "string" ? (p[key] as string) : or);
+
+export function slab(site: Site, x: number, y: number, bottom: number, a: number, b: number, h: number, m: MeshStandardMaterial) {
+  const mesh: Mesh = new Mesh(site.own(new RoundedBoxGeometry(a, b, h, 1, Math.min(5, b / 4))), m);
+  mesh.position.set(x, y, bottom + h / 2);
+  mesh.castShadow = mesh.receiveShadow = true;
+  site.group.add(mesh);
+  return mesh;
+}
+
+/** Color con manchas, para piedra y tierra. */
+function mottled(site: Site, tint: string, scale: number, strength: number, start: number) {
+  const canvas = document.createElement("canvas"), random = seed(start);
+  canvas.width = canvas.height = 512;
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#f9f9f9";
+  c.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 18000; i++) {
+    const r = 0.45 + random() ** 6 * 14;
+    c.fillStyle = "rgba(30,26,10," + (0.32 * random() / Math.sqrt(r)) + ")";
+    c.beginPath();
+    c.arc(random() * 512, random() * 512, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  const map = site.own(new CanvasTexture(canvas));
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.set(scale, scale);
+  map.colorSpace = SRGBColorSpace;
+  return site.own(new MeshStandardMaterial({ color: tint, map, bumpMap: map, bumpScale: strength, roughnessMap: map }));
+}
+
+export const builders: Record<string, (site: Site, params: Params) => void> = {
+  /** Listones en la pared. `rows`: [altura del centro, alto]; `tint`; `shift` en X. */
+  rails(site, p) {
+    const wood = site.own(site.material("teak").clone()), width = Math.min(site.width * 0.8, 1500);
+    wood.color.set(text(p, "tint", "#8f7a68"));
+    (p.rows as [number, number][] | undefined ?? [[352, 74]]).forEach(([h, tall], i) => {
+      const size = new Vector3(width, 20, tall), o = new Mesh(site.own(grain(new RoundedBoxGeometry(size.x, size.y, size.z, 2, 2), size, 90 + i, 1 / 1000)), wood);
+      o.position.set(number(p, "shift", 0), site.wall - 11, site.top + h);
+      o.receiveShadow = true;
+      site.group.add(o);
+    });
+  },
+  /** Terreno hasta el horizonte, un poco más bajo que las losas. `tint`. */
+  lawn(site, p) { slab(site, 0, 0, -120, 34000, 34000, 106, mottled(site, text(p, "tint", "#7d9246"), 17, 9, 654)); },
+  /** Losas de lado a lado del espacio libre. `tint`; `row`, su fondo. */
+  paving(site, p) {
+    const stone = mottled(site, text(p, "tint", "#bbb5a5"), 0.85, 2, 655), random = seed(656), row = number(p, "row", 545), width = site.room.half / 4;
+    for (let i = -4; i < 4; i++) {
+      for (let j = 0; j < 7; j++) slab(site, (i + 0.5) * width, site.room.back - (j + 0.5) * row, -90, width - 2, row - 2, 90, stone).rotation.z = random() < 0.5 ? Math.PI : 0;
+    }
+  },
+  /** Valla de tablas. `behind`, distancia tras el espacio libre; `half`, medio largo; `height`; `material` y `rail`. */
+  fence(site, p) {
+    const boards = site.material(text(p, "material", "weathered_teak")), rail = site.material(text(p, "rail", "dark_cedar")), random = seed(657), y = site.room.back + number(p, "behind", 3100), half = number(p, "half", 6500), height = number(p, "height", 997);
+    for (let x = -half; x <= half; x += 145) {
+      const h = height + random() * 30, plank = slab(site, x, y, -14, 139, 40, h, boards);
+      plank.geometry = site.own(grain(plank.geometry, new Vector3(139, 40, h), Math.floor(random() * 5000)));
+      plank.rotation.y = (random() - 0.5) * 0.006;
+    }
+    for (const h of [0.226, 0.833]) slab(site, 0, y - 40, h * height, half * 2 + 200, 60, 80, rail);
+  },
+  /** Árbol, arbustos, hiedra, flores y hierba entre el espacio libre y la valla. `behind`, como en fence; `bark`. */
+  planting(site, p) {
+    planting(site.group, site.room.back, site.room.back + number(p, "behind", 3100), site.own(new MeshStandardMaterial({ color: text(p, "bark", "#64503c") })), site.trash);
+  },
+};

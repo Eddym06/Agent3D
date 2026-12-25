@@ -40,15 +40,13 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] Buscar fallos con diseños al azar también en retoques y movimiento. *DeepSeek.*
 - [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; los dientes acoplados no tienen holgura ni rozamiento.
 
-## 5. Entornos, objetos y personajes (en pausa)
-Notas en `docs/entornos.md`. **Acordado:** primero la biblioteca y después los lugares. **Propuesto el 25-12-2026, sin confirmar:** suelo, paredes y muebles grandes fijos; herramientas y objetos pequeños, libres; los cambios se piden a la IA, sin editor.
-1. Decidir qué se aprovecha del jardín (gato, perro, jardinera, catálogo). Está en dos borradores sin revisar: Eddym06/Agent3D#6 y Eddym06/Agent3D#7. *Dueño y orquestador.*
-2. Ficha común de cada objeto: medidas, material, peso, apoyo, agarre y licencia. *DeepSeek los datos.*
-3. Pasar a la biblioteca los objetos del taller y del jardín. *Sonnet.*
-4. Lugares como archivos de datos, con «este lugar, pero sin la lámpara». *Orquestador el formato; Sonnet los lugares.*
-5. Lugares: jardín, escritorio, cocina, sala, parque y calle. Hoy solo está el taller.
-6. Órdenes comunes para personajes: ir, sentarse, mirar, saludar, coger. *Sonnet.*
-7. Más personajes: persona adulta, pájaro, conejo, gallina, pato y caballo.
+## 5. Entornos, objetos y personajes
+Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho el 25-12-2026: fichas, preparador, hojas de lugar, montador, colocar y añadir en cualquier lugar, y el taller y el jardín pasados a ese sistema.
+1. Objetos del escritorio. *agy; el portátil está hecho.* Los originales descargados están fuera del repositorio.
+2. Lugares: escritorio, cocina, sala, parque y calle. *agy los objetos, orquestador el montaje; el dueño aprueba cada uno.*
+3. Órdenes comunes para personajes: ir, sentarse, mirar, saludar, coger.
+4. Más personajes: persona adulta (a partir de Microsoft Rocketbox), pájaro, conejo, gallina, pato y caballo.
+5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez (plan sin aprobar)
 Un orquestador reparte; cada IA modifica solo su módulo; los cambios se unen con un control. Falta diseñar cómo se reserva una pieza, qué pasa si dos cambios chocan y cómo lo ve la persona. *Orquestador.*
@@ -80,7 +78,7 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 La lista completa, con sus motivos, está en «Sin comprobar» y «Límites conocidos» de `docs/status.md`.
 
 ## 11. Decisiones del dueño
-1. Confirmar cómo serán los lugares (punto 5).
-2. Qué se aprovecha del jardín.
+1. Dar el visto bueno a cada lugar nuevo (punto 5).
+2. Importar una PCB de KiCad y que funcione en la simulación: se comentó el 25-12-2026 y no se ha pedido.
 3. Aprobar o cambiar el plan de varias IA a la vez.
 4. Cuándo empieza Sonnet con la deformación de impresión.
