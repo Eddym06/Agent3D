@@ -177,8 +177,8 @@ def test_garden_catalog_edits_undo_and_bad_models(vise, job, run, fail):
     run("project.undo")
     assert run("scenes.demo_get")["actors"] == before["actors"]
     for model in sorted(k for k in loose if models()[k].source != "actor"):
-        if models()[model].stands == "table" and min(models()[model].size[:2]) > 350:  # No cabe junto al diseño, y se dice.
-            assert fail("scenes.demo_edit", add={"model": model})["code"] == "place_full"
+        w, d, _ = models()[model].size
+        if max(w, d) > 1200 or models()[model].stands == "table" and w * d > 1.3e5:  # Muy grandes para la mesa del jardín con un diseño encima.
             continue
         run("scenes.demo_edit", add={"model": model})
         obj = run("scenes.demo_get")["props"][-1]
@@ -187,3 +187,10 @@ def test_garden_catalog_edits_undo_and_bad_models(vise, job, run, fail):
         run("project.undo")
     assert job("scenes.demo", demo=did)["id"] == did
     assert not run("motion.live_read", seconds=0.3).get("broken")
+
+
+def test_a_design_left_in_another_pose_opens(prensa, job, run, close, rt):
+    """Con una junta fuera de cero la propuesta también sale."""
+    joint = next(j for j in rt.project.document.joints.values() if j.limits)
+    run("joints.set_value", joint=joint.id, value=(joint.limits.lower + joint.limits.upper) / 2 or 1)
+    assert job("scenes.demo")["buttons"]

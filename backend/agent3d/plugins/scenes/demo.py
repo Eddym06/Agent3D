@@ -475,7 +475,7 @@ def _joints(doc: Document, mech: Mechanism, say: dict[str, str], buttons: list[D
         spins, lim = DOFS[j.type][0] == "r", limits_of(j)[0]
         effort = (j.motor.max_force if j.motor else None) or EFFORT["r" if spins else "t"]
         if lim:
-            far = lim.upper if abs(lim.upper - j.value[0] if j.value else lim.upper) >= abs(lim.lower - (j.value[0] if j.value else 0)) else lim.lower
+            far = lim.upper if abs(lim.upper - j.value) >= abs(lim.lower - j.value) else lim.lower
             home = min(max(0.0, lim.lower), lim.upper)
             steps, back = [DemoStep(do="drive", joint=j.id, value=far, max_force=effort, seconds=1.6)], [DemoStep(do="drive", joint=j.id, value=home, max_force=effort, seconds=1.6)]
             text, other = say["turn" if spins else "push"], say["back"]

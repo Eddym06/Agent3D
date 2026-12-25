@@ -42,13 +42,18 @@
     {"id": "view", "kind": "outdoors", "params": {"at": [-2150, 1500], "size": [1330, 1430]}}
   ],
   "decor": [
+    {"id": "rug", "model": "rug", "on": "floor", "edge": "center", "at": [0, 150, -13.5]},
     {"id": "sofa", "model": "sofa", "on": "floor", "at": [-200, 1180, 0], "turn": [0, 0, 0]},
     {"id": "cushion", "model": "cushion", "on": "sofa", "at": [-560, 20, 0], "turn": [-18, 0, 12]},
     {"id": "square_cushion", "model": "square_cushion", "on": "sofa", "at": [520, 30, 0], "turn": [-20, 0, -14]},
+    {"id": "floor_lamp", "model": "floor_lamp", "on": "floor", "at": [930, 1330, 0], "turn": [0, 0, 0]},
     {"id": "sideboard", "model": "sideboard", "on": "floor", "at": [2420, 1460, 0], "turn": [0, 0, 0]},
+    {"id": "tv", "model": "tv", "on": "sideboard", "at": [-250, 20, 0]},
     {"id": "vase", "model": "vase", "on": "sideboard", "at": [-980, 0, 0]},
     {"id": "armchair", "model": "armchair", "on": "floor", "at": [-1650, 420, 0], "turn": [0, 0, 52]},
     {"id": "house_plant", "model": "house_plant", "on": "floor", "at": [-1400, 1420, 0], "turn": [0, 0, 30]},
+    {"id": "window", "model": "window", "on": "wall", "at": [-2150, 1880, -22]},
+    {"id": "curtains", "model": "curtains", "on": "wall", "at": [-2150, 2080, -22]},
     {"id": "painting", "model": "painting", "on": "wall", "at": [-200, 1400, -14], "scale": 1.6}
   ],
   "loose": [
