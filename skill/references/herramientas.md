@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 244 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 245 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -609,6 +609,18 @@ Pone en el menú «+» de la persona hasta cuatro cosas concretas que valdría l
 
 ## Juntas
 
+### joints(do="couple")
+*Acoplar juntas* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Liga dos juntas: mover una mueve la otra, también en la física. Ruedas de 20 y 40 dientes: -0.5; husillo de paso 2 mm: 2/360.
+
+- `first`* (texto)
+- `second`* (texto)
+- `ratio` (número): Avance de second por cada grado o mm de first; negativo = al revés. null las suelta
+- `kind` (`gear` / `rack` / `screw` / `belt` / `ratio`; por defecto `"ratio"`)
+
+`joints({"do": "couple", "first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"})`  
+
 ### joints(do="create")
 *Crear junta* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -655,7 +667,7 @@ Borra juntas. Las piezas se quedan donde están y quedan sueltas entre sí.
 ### joints(do="fix_hardware")
 *Fijar la tornillería* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Convierte en uniones fijas las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más: es lo que llega de muchos CAD. El mecanismo se mueve igual, y la lista y los cálculos se aligeran. No toca juntas con motor, límites o que use algo del proyecto. `doubtful` = piezas pequeñas que también giran sueltas y no lo dicen en su nombre: míralas y, si son tornillería, repite con `parts`.
+Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más, como las que llegan de muchos CAD. El mecanismo se mueve igual. No toca juntas con motor, límites o en uso. `doubtful` = piezas pequeñas que también giran sueltas: míralas y, si son tornillería, repite con `parts`.
 
 - `parts` (lista de texto): Qué piezas son tornillería. Vacío = las que lo dicen en su nombre
 
@@ -704,7 +716,7 @@ Coloca una junta en un valor y mueve con ella todas las piezas que dependen, tam
 ### joints(do="suggest")
 *Proponer ejes* · consulta
 
-Busca dónde podría ir una junta entre dos piezas mirando su geometría: cilindros con el mismo eje (un perno en su agujero) y caras planas apoyadas. Devuelve hasta 8 opciones, la más probable primero, con el `origin` (mm, mundo) y el `axis` listos para joints(do="create"). Es una propuesta geométrica: no sabe qué movimiento quieres.
+Busca en la geometría dónde podría ir una junta entre dos piezas: cilindros con el mismo eje y caras planas apoyadas. Hasta 8 opciones, la más probable primero, con `origin` y `axis` listos para joints(do="create").
 
 - `child`* (texto): Pieza que se movería
 - `parent` (texto): Pieza base; null = suelo

@@ -187,6 +187,7 @@ def drop(doc: Document, gone: set[str]) -> dict[str, Any]:
     joints = [j.id for j in doc.joints.values() if j.child in gone or j.parent in gone]
     for jid in joints:
         del doc.joints[jid]
+    doc.drop_loose_couplings()
     notes = [a.id for a in doc.annotations.values() if a.anchor.part in gone]
     for aid in notes:
         del doc.annotations[aid]

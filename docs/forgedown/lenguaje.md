@@ -359,7 +359,25 @@ assembly pinza "Pinza" {
 ```
 se usa dentro de otro como un bloque con `use nombre = conjunto [medida valor …]`. Cada `use` es una copia del subconjunto; puede dar otras medidas, y las que no da toman su valor por defecto. Se coloca entero con `place nombre …` (en una cara, en un eje o con `at`), conserva sus uniones y encajes con el nombre prefijado (`pinza_izq.dedo_fijo`) y sus piezas se llaman `pinza_izq.cuerpo`, `pinza_izq.dedo`; sus caras, `pinza_izq.dedo.c.top`. Hasta tres niveles de subconjuntos. Se niega un subconjunto que se contenga a sí mismo, directa o indirectamente, y dos copias con el mismo nombre. `make_assembly` devuelve las piezas, uniones y encajes ya aplanados y en `shared` los grupos de piezas que comparten forma.
 
-**Uniones.** `joint nombre = fixed|revolute|slider padre hijo [on cara | axis d at [x, y, z]] [limits a to b]`. `fixed` es fija; `revolute` gira; `slider` desliza. El padre es la pieza base y el hijo la que se mueve. Dos piezas llevan una sola unión. El eje y el origen salen de una cara (`on`): el eje de un cilindro, la normal de un plano, o de `axis` con un punto `at`. La cara tiene que ser del padre o del hijo. Los topes van con `limits`: grados en `revolute` y milímetros en `slider`, con el de abajo primero; sin `limits`, gira o desliza libre. Una unión fija no lleva topes.
+**Uniones.** `joint nombre = fixed|revolute|slider|ball|cylindrical padre hijo [on cara | axis d at [x, y, z]] [limits a to b] [slide a to b] [motor …]`. `fixed` es fija; `revolute` gira; `slider` desliza; `ball` es una rótula que gira en todas direcciones y `cylindrical` gira y avanza por el mismo eje. El padre es la pieza base y el hijo la que se mueve. Dos piezas llevan una sola unión. El eje y el origen salen de una cara (`on`): el eje de un cilindro o de una esfera, la normal de un plano, o de `axis` con un punto `at`. La cara tiene que ser del padre o del hijo. Los topes van con `limits`: grados en `revolute`, `ball` y en el giro de `cylindrical`, y milímetros en `slider`; en `cylindrical`, `slide` da los topes de su avance en milímetros. El de abajo va primero; sin `limits`, gira o desliza libre. Una unión fija no lleva topes ni motor.
+
+**Motor.** Una unión móvil puede llevar un motor como dato: `motor torque 2 Nm speed 60 deg/s` en un giro o una `cylindrical`, y `motor force 20 N speed 30 mm/s` en un `slider`. El par (N·m) o la fuerza (N) es el máximo y la velocidad lleva su unidad. Una rótula no admite motor. Se guarda en la junta del proyecto y en `JointOut.motor`.
+
+**Acoplar uniones, colocar engranes ya engranados.**
+```
+mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
+place salida on gear intermedio.pinon with salida.rueda
+couple etapa = gear g_entrada entrada.rueda g_inter intermedio.grande
+couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack
+couple husillo = screw giro desliza pitch 2 mm
+couple correa = belt giro1 rueda1 giro2 rueda2
+couple manual = ratio giro1 giro2 2
+```
+Las dos uniones de un acople por dientes, correa o tornillo salen de la misma pieza (o de piezas fijas entre sí): sobre un brazo que también gira, la relación de los dientes no es la de las uniones. En un planetario con el brazo móvil, todas salen del brazo. También se comprueba que cada unión pasa por el centro de su rueda y que las ruedas están a la distancia de engranar.
+
+`mesh` coloca la pieza del segundo engranaje respecto de la primera: calcula la distancia entre ejes (con corona interior y desplazamiento de perfil) y el giro inicial para que un diente entre en un hueco; `turn` elige la dirección alrededor del eje de la primera. `place … on gear` hace lo mismo desde `place` y `with` nombra el engranaje de la pieza colocada si tiene más de uno. `couple` declara la relación entre dos uniones: el valor de la segunda es la relación por el de la primera. `gear` saca la relación de los dientes (sentido contrario en dos ruedas exteriores y el mismo en una corona interior), `rack` de la rueda y la cremallera, `screw` del paso (mm por vuelta), `belt` de los dientes girando hacia el mismo lado o de un `ratio` escrito a mano, y `ratio` es la relación sin unidad entre dos uniones del mismo tipo. Si una pieza tiene varios engranajes, se nombran `pieza.paso`. En el proyecto cada acople liga sus dos juntas (`Document.couplings`): mover una mueve la otra, al colocarlas y en la física.
+
+Se niega un lazo en el que las relaciones no vuelvan al mismo valor: un tren de tres ruedas sí vale, tres ruedas engranadas entre sí en triángulo no. También se niegan ejes no paralelos, módulos o ángulos de presión distintos, dos coronas, dos cremalleras, una corona con cremallera y una relación nula.
 
 **Encajes.** `fit nombre = cara_eje in cara_agujero kind press|snap|turn|slide clearance longitud`. Las dos caras son cilíndricas, de piezas distintas, tienen que estar en el mismo eje y solaparse a lo largo de él. La holgura es **por lado** (radio del agujero menos radio del eje), no puede ser negativa y tiene que ser la que mide de verdad: si el agujero no es el del eje más dos veces la holgura, el encaje se niega. `kind` es el mismo ajuste que usa el proyecto: `press`, `snap`, `turn` o `slide`.
 
@@ -416,9 +434,11 @@ uso        = "use" nombre "=" nombre { fórmula }
 bloque     = "{" { orden } "}"
 orden      = común | paso
 común      = param | let | must | ajuste
-orden-conjunto = colocar | unir | encajar
+orden-conjunto = colocar | engranar | unir | acoplar | encajar
 colocar    = "place" nombre { fórmula }
-unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" ) fórmula fórmula { fórmula }
+unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" | "ball" | "cylindrical" ) fórmula fórmula { fórmula }
+acoplar    = ( "couple" | "coupling" ) nombre "=" nombre { fórmula }
+engranar   = "mesh" nombre "=" fórmula fórmula { fórmula }
 encajar    = "fit" nombre "=" fórmula "in" fórmula "kind" nombre "clearance" fórmula
 param      = "param" nombre "=" fórmula [ "in" fórmula ".." fórmula | "of" lista ] [ texto ]
 let        = "let" nombre "=" comparación

@@ -140,6 +140,21 @@ def _error(j: Joint, d: np.ndarray, q: list[float] | None = None) -> np.ndarray:
     return np.concatenate([e[:3, :3] @ o + e[:3, 3] - o, rotvec(e[:3, :3])])
 
 
+def chain(doc: Document, joint: str) -> dict[str, float]:
+    """Juntas que se mueven con esta por los acoples, y cuánto avanza cada una (grados o mm) por cada grado o mm suyo."""
+    out, queue = {joint: 1.0}, [joint]
+    while queue:
+        here = queue.pop()
+        for c in doc.couplings.values():
+            if here in (c.first, c.second):
+                other, k = (c.second, c.ratio) if here == c.first else (c.first, 1 / c.ratio)
+                if other not in out:
+                    out[other] = out[here] * k
+                    queue.append(other)
+    del out[joint]
+    return out
+
+
 @dataclass
 class Edge:
     joint: Joint
@@ -200,7 +215,8 @@ class Mechanism:
         locked = [j for j in moving if body_of[j.parent] == body_of[j.child]]
         moving = [j for j in moving if body_of[j.parent] != body_of[j.child]]
         # Se corta por las bisagras sin motor ni límites: es lo que mejor se resuelve después.
-        rank = {j.id: -1 if j.id == prefer else 0 if j.motor or j.limits else 1 if j.type != "revolute" else 2 for j in moving}
+        tied = {x for c in doc.couplings.values() for x in (c.first, c.second)}
+        rank = {j.id: -1 if j.id == prefer else 0 if j.motor or j.limits or j.id in tied else 1 if j.type != "revolute" else 2 for j in moving}
         comp = list(range(len(bodies)))
 
         def top(i: int) -> int:
@@ -301,29 +317,68 @@ class Mechanism:
         return t
 
     def solve(self, joint: Joint, target: list[float]) -> tuple[dict[int, np.ndarray], dict[str, list[float]]]:
-        """Lleva una junta a `target` y arrastra todo lo demás, cerrando los lazos. Requiere build(prefer=joint.id)."""
-        c = self.component[self.body_of[joint.child]]
+        """Lleva una junta a `target` y arrastra todo lo demás: cierra los lazos y mueve las juntas acopladas, también en otros
+        mecanismos. Requiere build(prefer=joint.id)."""
+        first = self.component[self.body_of[joint.child]]
+        goals: dict[int, dict[str, list[float]]] = {first: {joint.id: list(target)}}
+        t: dict[int, np.ndarray] = {}
+        q: dict[str, list[float]] = {}
+        self._follow({joint.id: list(target)}, goals, set())
+        done: set[int] = set()
+        while waiting := [c for c in goals if c not in done]:
+            c = waiting[0]
+            done.add(c)
+            more, values = self._solve(c, goals[c], joint)
+            t |= more
+            q |= values
+            self._follow(values, goals, done)
+        return t, q
+
+    def _follow(self, known: dict[str, list[float]], goals: dict[int, dict[str, list[float]]], done: set[int]) -> None:
+        """Apunta en `goals` a dónde llevan los acoples a las demás juntas, partiendo de las que ya tienen valor."""
+        joints = self.doc.joints
+        locked = {j.id for j in self.locked}
+        queue = [(k, v[0]) for k, v in known.items()]
+        seen = set(known)
+        while queue:
+            here, value = queue.pop()
+            for c in self.doc.couplings.values():
+                if here not in (c.first, c.second):
+                    continue
+                other = c.second if here == c.first else c.first
+                if other in seen or other not in joints or other in locked:
+                    continue
+                seen.add(other)
+                there = c.ratio * value if here == c.first else value / c.ratio
+                queue.append((other, there))
+                comp = self.component[self.body_of[joints[other].child]]
+                if comp not in done:
+                    goals.setdefault(comp, {}).setdefault(other, [there, *self.values(joints[other])[1:]])
+
+    def _solve(self, c: int, goals: dict[str, list[float]], lead: Joint) -> tuple[dict[int, np.ndarray], dict[str, list[float]]]:
+        """Un solo mecanismo, con todas las juntas de `goals` en su sitio."""
         edges = [e for e in self.tree if self.component[e.child] == c]
         cuts = [k for k in self.cuts if self.component[self.body_of[k.child]] == c]
         q = {e.joint.id: self.values(e.joint) for e in edges}
-        start = q[joint.id]
+        start = {k: q[k] if k in q else self.values(self.doc.joints[k]) for k in goals}
         if not cuts:
-            q[joint.id] = list(target)
+            q |= {k: list(v) for k, v in goals.items()}
             return self.forward(c, q), q
         # Con lazos se avanza poco a poco para no saltar a la otra forma de montar el mecanismo.
-        span = max(abs(b - a) / (4.0 if k == "r" else 4.0) for a, b, k in zip(start, target, DOFS[joint.type], strict=True))
+        between = lambda x: {k: [a + (b - a) * x for a, b in zip(start[k], v, strict=True)] for k, v in goals.items()}  # noqa: E731
+        span = max((abs(b - a) / 4.0 for k, v in goals.items() for a, b in zip(start[k], v, strict=True)), default=0.0)
         steps = max(1, min(90, math.ceil(span)))
         for i in range(1, steps + 1):
             good = {k: list(v) for k, v in q.items()}
-            q[joint.id] = [a + (b - a) * i / steps for a, b in zip(start, target, strict=True)]
-            if not self._close(c, q, cuts, frozen=joint.id):
+            if not self._close(c, q, cuts, between(i / steps)):
                 low, high = (i - 1) / steps, i / steps  # Se acota hasta dónde llega de verdad
                 for _ in range(7):
                     middle = (low + high) / 2
                     q = {k: list(v) for k, v in good.items()}
-                    q[joint.id] = [a + (b - a) * middle for a, b in zip(start, target, strict=True)]
-                    low, high, good = (middle, high, q) if self._close(c, q, cuts, frozen=joint.id) else (low, middle, good)
-                reached = start[0] + (target[0] - start[0]) * low
+                    low, high, good = (middle, high, q) if self._close(c, q, cuts, between(middle)) else (low, middle, good)
+                if lead.id not in goals:
+                    raise A3DError("joint_unreachable", f"El mecanismo que sigue a «{lead.name}» no llega a ese valor.", hint="Prueba un valor intermedio.", details={"joint": lead.id})
+                joint, reached = lead, between(low)[lead.id][0]
                 raise A3DError(
                     "joint_unreachable", f"El mecanismo no llega a ese valor de «{joint.name}».",
                     hint=f"Llega al menos hasta {reached:.4g} {'°' if DOFS[joint.type][0] == 'r' else 'mm'}. Prueba un valor intermedio.",
@@ -333,12 +388,18 @@ class Mechanism:
             q[k.id] = measure(k, self.relative(k, t), k.value)
         return t, q
 
-    def _close(self, c: int, q: dict[str, list[float]], cuts: list[Joint], frozen: str) -> bool:
-        """Gauss-Newton amortiguado sobre las juntas libres hasta que los lazos cierran."""
+    def _close(self, c: int, q: dict[str, list[float]], cuts: list[Joint], goals: dict[str, list[float]]) -> bool:
+        """Gauss-Newton amortiguado sobre las juntas libres hasta que los lazos cierran y los acoples se cumplen. `goals` son las
+        juntas con valor pedido."""
+        loose = {k.id: k for k in cuts}
+        frozen = goals.keys() - loose.keys()
+        pins = {k: v[0] for k, v in goals.items() if k in loose}
+        q |= {k: list(goals[k]) for k in frozen}
+        ties = [x for x in self.doc.couplings.values() if x.first in q.keys() | loose.keys() and x.second in q.keys() | loose.keys() and not {x.first, x.second} <= goals.keys()]
         # Un tornillo que solo cuelga del mecanismo no ayuda a cerrarlo: fuera de la cuenta.
-        useful = set().union(*(self._loop(k) for k in cuts))
+        useful = set().union(*(self._loop(k) for k in cuts), *({x.first, x.second} for x in ties))
         needed = set().union(*(self._path(self.body_of[x]) for k in cuts for x in (k.parent, k.child)))
-        free = [(e.joint.id, i) for e in self.tree if e.joint.id in useful and e.joint.id != frozen
+        free = [(e.joint.id, i) for e in self.tree if e.joint.id in useful and e.joint.id in q and e.joint.id not in frozen
                 for i in range(len(DOFS[e.joint.type]))]
         kinds = {e.joint.id: DOFS[e.joint.type] for e in self.tree}
         arm = max((float(np.linalg.norm(np.array(k.origin) - np.array(e.joint.origin))) for k in cuts for e in self.tree
@@ -347,7 +408,11 @@ class Mechanism:
         def residual() -> np.ndarray:
             t = self.forward(c, q, needed)
             out = [_error(k, self.relative(k, t)) for k in cuts]
-            return np.concatenate([np.concatenate([e[:3], e[3:] * arm]) for e in out])
+            loops = [np.concatenate([e[:3], e[3:] * arm]) for e in out]
+            main = lambda x: measure(loose[x], self.relative(loose[x], t), loose[x].value)[0] if x in loose else q[x][0]  # noqa: E731
+            tied = [(main(x.second) - x.ratio * main(x.first)) * (1.0 if DOFS[self.doc.joints[x.second].type][0] == "t" else math.radians(1) * arm) for x in ties]
+            tied += [(main(k) - v) * (1.0 if DOFS[loose[k].type][0] == "t" else math.radians(1) * arm) for k, v in pins.items()]
+            return np.concatenate([*loops, np.array(tied)])
 
         r, damp = residual(), 1e-6
         for _ in range(40):

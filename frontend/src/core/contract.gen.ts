@@ -9,6 +9,7 @@ export interface Wire {
   Camera?: Camera;
   CommandRequest?: CommandRequest;
   CommandResponse?: CommandResponse;
+  Coupling?: Coupling;
   Document?: Document;
   EntityRef?: EntityRef;
   Event?: Event;
@@ -160,6 +161,9 @@ export interface Document {
   cables: {
     [k: string]: Cable;
   };
+  couplings: {
+    [k: string]: Coupling;
+  };
   /**
    * Datos persistentes de cada plugin, bajo su propio id
    */
@@ -227,6 +231,27 @@ export interface CablePoint {
    */
   clamp: boolean;
   name: string;
+}
+/**
+ * Dos juntas que se mueven juntas: ruedas dentadas, piñón y cremallera, tornillo, correa.
+ * Con el grado principal de cada una, desde la posición de montaje: segunda = ratio · primera.
+ */
+export interface Coupling {
+  /**
+   * Junta
+   */
+  first: string;
+  id: string;
+  kind: "gear" | "rack" | "screw" | "belt" | "ratio";
+  name: string;
+  /**
+   * Cuánto avanza la segunda por cada grado o mm de la primera; negativo = al revés
+   */
+  ratio: number;
+  /**
+   * Junta que la sigue. Mover cualquiera de las dos mueve la otra
+   */
+  second: string;
 }
 /**
  * Forma inmutable compartida por una o más piezas. La B-Rep vive en geometria.step.

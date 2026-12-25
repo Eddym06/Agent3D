@@ -176,6 +176,7 @@ def compare_docs(old: Document, new: Document) -> dict[str, Any]:
         "joints": _section(old.joints, new.joints, lambda v: v.name), "materials": _section(old.materials, new.materials, lambda v: v.name),
         "steps": _section({s.id: s for s in old.steps}, {s.id: s for s in new.steps}, lambda v: v.title),
         "annotations": _section(old.annotations, new.annotations, lambda v: v.text[:80]), "cables": _section(old.cables, new.cables, lambda v: v.name),
+        "couplings": _section(old.couplings, new.couplings, lambda v: v.name),
     }
     order = [s.id for s in old.steps if s.id in {x.id for x in new.steps}] != [s.id for s in new.steps if s.id in {x.id for x in old.steps}]
     others = {k: v for k, v in others.items() if any(v.values())}

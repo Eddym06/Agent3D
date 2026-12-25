@@ -24,7 +24,7 @@ import numpy as np
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.models import Document, Joint, Motor
-from .kinematics import DOFS, WORLD, Mechanism, axes, limits_of, measure, pose_matrix
+from .kinematics import DOFS, WORLD, Mechanism, axes, chain, limits_of, measure, pose_matrix
 from .shapes import quat, solid
 
 MM = 1e-3
@@ -296,10 +296,15 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     contact = {"condim": 3, "solref": [8 * dt, 1.0], "solreffriction": [0.05, 1.0], "solimp": [0.95, 0.9998, 1e-4, 0.5, 2]}
     touching: set[tuple[str, str]] = set()
     guided: list[tuple[str, str]] = []
+    # Dos ruedas que engranan: sus dientes hechos de formas convexas se atascarían. Lo que las liga es el acople.
+    meshed = {frozenset(mech.body_of[doc.joints[x].child] for x in (c.first, c.second)) for c in doc.couplings.values() if c.kind in ("gear", "rack", "screw")}
     hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}
     pairs = 0
     for a, b in itertools.combinations(pids, 2):
         if mech.body_of[a] == mech.body_of[b] or (a, b) in skip:
+            continue
+        if frozenset((mech.body_of[a], mech.body_of[b])) in meshed:
+            guided.append((a, b))
             continue
         linked = mech.component[mech.body_of[a]] == mech.component[mech.body_of[b]]
         near = (boxes[a][0] - TOUCH <= boxes[b][1]).all() and (boxes[b][0] - TOUCH <= boxes[a][1]).all()
@@ -333,6 +338,14 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             pair.friction = [mu, mu, 0.005, 0.0001, 0.0001]
 
     _add_extras(spec, doc, extras, count, [p for p in pids if mech.body_of[p] == WORLD], floor is not None, contact)
+    dead = {j.id for j in mech.locked}
+    for tie in doc.couplings.values():
+        if tie.first in dead or tie.second in dead:
+            continue
+        lead, led = (math.radians(1) if DOFS[doc.joints[x].type][0] == "r" else MM for x in (tie.first, tie.second))
+        eq = spec.add_equality(name=f"couple/{tie.id}", type=mujoco.mjtEq.mjEQ_JOINT, name1=f"{tie.second}/0", name2=f"{tie.first}/0")
+        eq.data = [0, tie.ratio * led / lead, *[0] * 10]
+        eq.solref, eq.solimp = [2 * dt, 1], [0.9999, 0.9999, 1e-4, 0.5, 2]
     for c in couplings:
         eq = spec.add_equality(name=f"screw/{c.turn}", type=mujoco.mjtEq.mjEQ_JOINT, name1=f"{c.slide}/0", name2=f"{c.turn}/0")
         eq.data = [0, c.pitch * MM / (2 * math.pi), *[0] * 10]
@@ -504,17 +517,26 @@ def _nested_pairs(b: Built, doc: Document, touching: set[tuple[str, str]]) -> li
     return [model.pair(i).name for i in sorted(off)]
 
 
+def moved_inertia(b: Built, full: np.ndarray) -> dict[str, float]:
+    """Inercia (o masa) que ve el motor de cada junta en su grado principal, con lo que arrastra por los acoples."""
+    at = {jm.joint.id: jm for jm in b.joints}
+    own = {k: max(float(full[jm.dof[0], jm.dof[0]]), 1e-9) for k, jm in at.items()}
+    unit = lambda k: math.radians(1) if DOFS[at[k].joint.type][0] == "r" else MM  # noqa: E731
+    return {k: own[k] + sum(own[o] * (r * unit(o) / unit(k)) ** 2 for o, r in chain(b.mech.doc, k).items() if o in own) for k in own}
+
+
 def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
     """Ganancias. Si no se dan, salen de la inercia que ve cada junta, para que el motor sea rígido pero estable."""
     model, data = b.model, b.data
     full = np.zeros((model.nv, model.nv))
     mujoco.mj_fullM(model, data, full)
     omega = min(300.0, 0.15 / dt)
+    seen = moved_inertia(b, full)
     for jm in b.joints:
         if jm.actuator < 0:
             continue
         motor, a = motors[jm.joint.id], jm.actuator
-        inertia = max(float(full[jm.dof[0], jm.dof[0]]), 1e-9)
+        inertia = seen[jm.joint.id]
         model.actuator_gaintype[a] = mujoco.mjtGain.mjGAIN_FIXED
         model.actuator_biastype[a] = mujoco.mjtBias.mjBIAS_AFFINE
         kp = kv = 0.0

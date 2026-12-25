@@ -17,11 +17,13 @@ UNITS: dict[str, tuple[float, Dims]] = {
     "mm3": (1, (3, 0, 0, 0)), "cm3": (1000, (3, 0, 0, 0)), "m3": (1e9, (3, 0, 0, 0)), "ml": (1000, (3, 0, 0, 0)),
     "deg": (1, ANGLE), "rad": (57.29577951308232, ANGLE), "rev": (360, ANGLE),
     "g": (1, MASS), "kg": (1000, MASS), "lb": (453.59237, MASS), "oz": (28.349523125, MASS),
-    "s": (1, (0, 0, 0, 1)), "N": (1e6, (1, 0, 1, -2)), "kN": (1e9, (1, 0, 1, -2)), "Pa": (1, (-1, 0, 1, -2)), "MPa": (1e6, (-1, 0, 1, -2)), "GPa": (1e9, (-1, 0, 1, -2)),
+    "s": (1, (0, 0, 0, 1)), "N": (1e6, (1, 0, 1, -2)), "kN": (1e9, (1, 0, 1, -2)), "Nm": (1e9, (2, 0, 1, -2)), "Nmm": (1e6, (2, 0, 1, -2)),
+    "Pa": (1, (-1, 0, 1, -2)), "MPa": (1e6, (-1, 0, 1, -2)), "GPa": (1e9, (-1, 0, 1, -2)),
 }
 KINDS: dict[Dims, tuple[str, str]] = {
     NONE: ("un número sin unidad", ""), LENGTH: ("una longitud", "mm"), ANGLE: ("un ángulo", "deg"), MASS: ("una masa", "g"), (2, 0, 0, 0): ("un área", "mm2"),
-    (3, 0, 0, 0): ("un volumen", "mm3"), (1, 0, 1, -2): ("una fuerza", "N"), (-1, 0, 1, -2): ("una tensión", "MPa"), (-3, 0, 1, 0): ("una densidad", "g/cm3"),
+    (3, 0, 0, 0): ("un volumen", "mm3"), (1, 0, 1, -2): ("una fuerza", "N"), (2, 0, 1, -2): ("un par", "Nm"), (0, 1, 0, -1): ("una velocidad angular", "deg/s"),
+    (1, 0, 0, -1): ("una velocidad", "mm/s"), (-1, 0, 1, -2): ("una tensión", "MPa"), (-3, 0, 1, 0): ("una densidad", "g/cm3"),
 }
 
 

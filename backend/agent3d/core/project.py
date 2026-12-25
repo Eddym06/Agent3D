@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 import re
 import tempfile
@@ -23,7 +24,7 @@ from .geometry import GeometryStore, MeshData
 from .materials import default_materials
 from .models import SCHEMA_VERSION, Document, Geometry, HistoryInfo, Manifest, Model, Session
 
-DICT_SECTIONS = ("geometries", "groups", "parts", "materials", "joints", "annotations", "cables", "ext")
+DICT_SECTIONS = ("geometries", "groups", "parts", "materials", "joints", "couplings", "annotations", "cables", "ext")
 MAX_ENTRY = 1_500_000_000
 MAX_TOTAL = 3_000_000_000
 MAX_ENTRIES = 20_000
@@ -39,7 +40,7 @@ def new_id(prefix: str) -> str:
 def clone_document(doc: Document) -> Document:
     """Copia de trabajo. Las geometrías son inmutables, así que solo se copia su diccionario."""
     copy = doc.model_copy()
-    for section in ("groups", "parts", "materials", "joints", "annotations", "cables"):
+    for section in ("groups", "parts", "materials", "joints", "couplings", "annotations", "cables"):
         setattr(copy, section, {k: v.model_copy(deep=True) for k, v in getattr(doc, section).items()})
     copy.geometries = dict(doc.geometries)
     copy.steps = [s.model_copy(deep=True) for s in doc.steps]
@@ -74,7 +75,7 @@ def check_document(doc: Document) -> None:
         return A3DError("document_invalid", what, details=details,
                         hint="El cambio se descartó; el documento no se modificó.")
 
-    for section in ("geometries", "groups", "parts", "materials", "joints", "annotations", "cables"):
+    for section in ("geometries", "groups", "parts", "materials", "joints", "couplings", "annotations", "cables"):
         for key, value in getattr(doc, section).items():
             if key != value.id:
                 raise bad(f"El identificador «{key}» no coincide con su contenido.", section=section)
@@ -100,6 +101,11 @@ def check_document(doc: Document) -> None:
                 raise bad(f"La junta «{j.name}» une una pieza que no existe.", joint=j.id, part=ref)
         if j.parent == j.child:
             raise bad(f"La junta «{j.name}» une una pieza consigo misma.", joint=j.id)
+    for c in doc.couplings.values():
+        if c.first == c.second or c.first not in doc.joints or c.second not in doc.joints:
+            raise bad(f"El acople «{c.name}» apunta a una junta que no existe.", coupling=c.id)
+        if not math.isfinite(c.ratio) or c.ratio == 0:
+            raise bad(f"El acople «{c.name}» no tiene una relación válida.", coupling=c.id)
     ids = [s.id for s in doc.steps]
     if len(ids) != len(set(ids)):
         raise bad("Hay pasos de armado con el mismo identificador.")

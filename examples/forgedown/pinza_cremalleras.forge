@@ -1,0 +1,44 @@
+forgedown 1
+// Pinza de un piñón y dos cremalleras: al girar el piñón, las dos cremalleras
+// avanzan en sentidos opuestos y abren o cierran las dos mordazas a la vez.
+assembly "Pinza de piñón y dos cremalleras" {
+  material pla
+  param modulo  = 2 mm in 1.5..2 "Módulo"
+
+  let d_pinon      = 20
+  let d_cremallera = 14
+  let ancho        = 6 mm
+  let mordaza      = 22 mm
+  let holgura      = 0.1 mm
+  let radio  = modulo * d_pinon / 2
+  let sobre  = 4 mm
+  let largo  = radio + sobre + 2 * modulo
+  let centro = (radio + sobre - 2 * modulo) / 2
+  must mordaza > 14 mm "que las mordazas no se pisen"
+
+  piece base "Base" {
+    p = add box [180, 100, 3] mm at [0, 0, 0]
+  }
+  piece pinon "Piñón" {
+    r = add gear module modulo teeth d_pinon h ancho gap holgura bore 5 mm at [0, 0, 0]
+  }
+  piece derecha "Cremallera derecha" {
+    r = add gear module modulo teeth d_cremallera h ancho gap holgura rack at [0, 0, 0]
+    m = add box [6, largo, 5] mm at [mordaza, centro, ancho]
+  }
+  piece izquierda "Cremallera izquierda" {
+    r = add gear module modulo teeth d_cremallera h ancho gap holgura rack at [0, 0, 0]
+    m = add box [6, largo, 5] mm at [mordaza, centro, ancho]
+  }
+
+  place base at [0, 0, -5 mm]
+  place pinon at [0, 0, 0]
+  mesh malla1 = pinon.r derecha.r turn 90 deg
+  mesh malla2 = pinon.r izquierda.r turn 270 deg
+
+  joint g_pinon = revolute base pinon on pinon.r.bore limits -30 deg to 30 deg motor torque 0.5 Nm speed 60 deg/s
+  joint g_der   = slider base derecha axis -x at [0, 0, 0] limits -15 mm to 15 mm
+  joint g_izq   = slider base izquierda axis x at [0, 0, 0] limits -15 mm to 15 mm
+  couple c_der = rack g_pinon pinon.r g_der derecha.r
+  couple c_izq = rack g_pinon pinon.r g_izq izquierda.r
+}

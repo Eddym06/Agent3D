@@ -15,7 +15,8 @@ from agent3d.core.runtime import REPO
 FILE = REPO / "frontend" / "src" / "plugins" / "motion" / "parity.json"
 CASES = {"biela": [("j_crank", 37, []), ("j_crank", -140, []), ("j_piston", 15, []), ("j_small", -9, [])],
          "prensa": [("slider", -12.5, []), ("revolute", 77, [])],
-         "varios": [("j_cyl", 40, [12]), ("j_slot", -25, [6]), ("j_flat", 9, [-4, 30]), ("j_ball", 20, [15, -10])]}
+         "varios": [("j_cyl", 40, [12]), ("j_slot", -25, [6]), ("j_flat", 9, [-4, 30]), ("j_ball", 20, [15, -10])],
+         "acoples": [("j_crank", 37, []), ("j_needle", 30, []), ("j_slide", -4, []), ("j_piston", 0, [])]}
 
 
 def various(rt, run):
@@ -40,18 +41,43 @@ def various(rt, run):
     return names
 
 
+def coupled(rt, run):
+    """La biela mueve por su pistón una aguja aparte, y la aguja, un carro."""
+    from build123d import Box
+
+    from agent3d.core.models import Part, Pose
+
+    run("project.open", path=str(REPO / "examples" / "biela" / "biela.a3d"))
+    g = rt.project.geometry.add(Box(2, 20, 2), "barra")
+
+    def edit(doc):
+        doc.geometries[g.id] = g
+        for i, name in enumerate(("p_needle", "p_slide")):
+            pose = Pose(position=(0, 300 + 100 * i, 0))
+            doc.parts[name] = Part(id=name, name=name, geometry=g.id, pose=pose, home=pose.model_copy())
+
+    rt.edit("prueba", edit)
+    needle = run("joints.create", type="revolute", child="p_needle", origin=[0, 300, 0], axis=[0, 0, 1])["joint"]["id"]
+    slide = run("joints.create", type="slider", child="p_slide", origin=[0, 400, 0], axis=[1, 0, 0])["joint"]["id"]
+    one = run("joints.couple", first="j_piston", second=needle, ratio=3)["coupling"]["id"]
+    two = run("joints.couple", first=slide, second=needle, ratio=-5)["coupling"]["id"]
+    return {"j_needle": needle, "j_slide": slide, "k_one": one, "k_two": two}
+
+
 @pytest.mark.parametrize("name", CASES)
 def test_parity_with_the_interface(rt, run, name):
     alias = {}
     if name == "varios":
         alias = various(rt, run)
+    elif name == "acoples":
+        alias = coupled(rt, run)
     else:
         run("project.open", path=str(REPO / "examples" / name / f"{name}.a3d"))
         alias = {j.type: j.id for j in rt.project.document.joints.values()} if name == "prensa" else {}
     doc = rt.project.document
     start = {"parts": {k: {"id": k, "geometry": p.geometry, "pose": p.pose.model_dump(), "home": p.home.model_dump()} for k, p in doc.parts.items()},
              "geometries": {k: {"volume": g.volume} for k, g in doc.geometries.items()},
-             "joints": {k: j.model_dump() for k, j in doc.joints.items()}}
+             "joints": {k: j.model_dump() for k, j in doc.joints.items()}, "couplings": {k: c.model_dump() for k, c in doc.couplings.items()}}
     cases = []
     for joint, value, others in CASES[name]:
         jid = alias.get(joint, joint)
