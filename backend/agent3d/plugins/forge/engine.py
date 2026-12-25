@@ -22,6 +22,7 @@ from ..retouch import build as old
 from ..retouch import solid
 from . import bind as b
 from . import syntax as s
+from . import travel
 from .body import Body, Root, combine, moved, renamed
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
@@ -235,6 +236,8 @@ class AssemblyResult:
     shared: list[list[str]] = field(default_factory=list)  # Grupos de piezas que comparten la misma forma
     couplings: list[CouplingOut] = field(default_factory=list)  # Relaciones entre uniones
     meshes: list[MeshOut] = field(default_factory=list)  # Engranes colocados con distancia y giro calculados
+    clears: list[travel.ClearOut] = field(default_factory=list)  # Reglas clear: choques en todo el movimiento
+    reaches: list[travel.ReachOut] = field(default_factory=list)  # Reglas reach: alcance de una cara
 
     @property
     def steps(self) -> list[dict[str, Any]]:
@@ -2283,6 +2286,119 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     return sub, scope
 
 
+def _seconds(q: Any) -> float:
+    """Un tiempo en segundos: 15 s o un número suelto, que se toma en segundos."""
+    if not isinstance(q, Q):
+        raise Wrong("aquí va un tiempo, como 15 s.")
+    if q.d == NONE:
+        value_ = float(q.v)
+    elif q.d == (0, 0, 0, 1):
+        value_ = float(q.v)
+    else:
+        raise Wrong(f"aquí va un tiempo en segundos, no {unit_kind(q.d)}.", "Escribe, por ejemplo, time 15 s.")
+    if not math.isfinite(value_) or value_ <= 0:
+        raise Wrong("el tiempo tiene que ser mayor que 0.", "Escribe un tiempo en segundos, como 15 s.")
+    return value_
+
+
+def _check_for(st: s.Stmt, name: str, kind: str, outcome: Any, label: str) -> dict[str, Any]:
+    """La regla que se cuenta en `checks`, con lo que hace falta para leerla."""
+    if kind == "clear":
+        detail = f"{len(outcome.clashes)} choques, {outcome.positions} posiciones"
+        extra: dict[str, Any] = {"clashes": len(outcome.clashes), "positions": outcome.positions, "truncated": outcome.truncated, "note": outcome.note}
+        if outcome.clearance is not None:
+            extra["clearance_mm"] = round(float(outcome.clearance), 4)
+    else:
+        detail = ("sí llega" if outcome.reaches else "no llega") if outcome.reaches is not None else f"caja de {outcome.positions} posiciones"
+        extra = {"positions": outcome.positions, "truncated": outcome.truncated, "note": outcome.note, **({"reaches": outcome.reaches} if outcome.reaches is not None else {})}
+    return {"line": st.line, "rule": f"{kind} {name}", "ok": bool(outcome.ok), "value": detail, "kind": kind, "name": name, **extra, **({"why": label} if label else {})}
+
+
+def _apply_clear(stmt: s.Stmt, pieces: list[PieceOut], joints: list[JointOut], fits: list[FitOut], scope: Scope) -> tuple[travel.ClearOut, dict[str, Any]]:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en clear.", "Una regla clear se comprueba siempre o se quita.")
+    terms = stmt.terms
+    min_required: float | None = None
+    time_limit = travel.DEFAULT_TIME
+    label = ""
+    i = 0
+    while i < len(terms):
+        term = terms[i]
+        i += 1
+        if isinstance(term, s.Text):
+            if label:
+                raise Wrong("«clear» lleva una sola etiqueta.", "Quita uno de los textos.")
+            label = term.value
+            continue
+        if not isinstance(term, s.Name) or term.id not in ("min", "time"):
+            raise Wrong(f"«clear» no sabe qué hacer con «{s.show(term)}».", "Campos: min longitud y time segundos, opcionalmente una etiqueta.")
+        if i >= len(terms):
+            raise Wrong(f"falta el valor de «{term.id}».", "Ejemplo: clear libre = min 0.5 mm time 15 s")
+        value_ = value(terms[i], scope)
+        i += 1
+        if term.id == "min":
+            min_required = b.length(value_)
+            if min_required < 0:
+                raise Wrong(f"la holgura mínima no puede ser negativa ({min_required:g} mm).", "Escribe una holgura mayor o igual que 0, o quita min.")
+        else:
+            time_limit = _seconds(value_)
+    outcome = travel.clear_run(stmt.name, pieces, joints, fits, min_required, time_limit, label)
+    return outcome, _check_for(stmt, stmt.name, "clear", outcome, label)
+
+
+def _apply_reach(stmt: s.Stmt, states: dict[str, _PieceState], pieces: list[PieceOut], joints: list[JointOut], scope: Scope) -> tuple[travel.ReachOut, dict[str, Any]]:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en reach.", "Una regla reach se comprueba siempre o se quita.")
+    terms = stmt.terms
+    if not terms:
+        raise Wrong("«reach» necesita una cara.", "Ejemplo: reach punta = brazo.pie.end cloud at [80 mm, 0, 0]")
+    face_node = terms[0]
+    ref = _resolve_ref(face_node, states, scope)
+    face = _one_face(ref)
+    mode = "box"
+    seen_mode = False
+    samples = 256
+    target: tuple[float, float, float] | None = None
+    tolerance = 0.1
+    time_limit = travel.DEFAULT_TIME
+    label = ""
+    i = 1
+    while i < len(terms):
+        term = terms[i]
+        i += 1
+        if isinstance(term, s.Text):
+            if label:
+                raise Wrong("«reach» lleva una sola etiqueta.", "Quita uno de los textos.")
+            label = term.value
+            continue
+        if isinstance(term, s.Name) and term.id in ("box", "cloud"):
+            if seen_mode:
+                raise Wrong("«reach» elige box o cloud, una sola vez.", "Quita uno de los dos.")
+            mode, seen_mode = term.id, True
+            continue
+        if not isinstance(term, s.Name) or term.id not in ("samples", "at", "tolerance", "time"):
+            raise Wrong(f"«reach» no sabe qué hacer con «{s.show(term)}».", "Campos: box|cloud, samples, at [x, y, z], tolerance y time.")
+        if i >= len(terms):
+            raise Wrong(f"falta el valor de «{term.id}».", "Ejemplo: reach punta = brazo.pie.end cloud samples 200 at [80 mm, 0, 0]")
+        value_ = value(terms[i], scope)
+        i += 1
+        if term.id == "samples":
+            samples = b.count(value_)
+            if samples > travel.MAX_CLOUD:
+                raise Wrong(f"la nube pasa de {travel.MAX_CLOUD} puntos.", "Pide menos puntos.")
+        elif term.id == "at":
+            target = b.point(value_)
+        elif term.id == "tolerance":
+            tolerance = b.length(value_)
+            if tolerance < 0:
+                raise Wrong(f"la tolerancia no puede ser negativa ({tolerance:g} mm).", "Escribe una tolerancia mayor o igual que 0.")
+        else:
+            time_limit = _seconds(value_)
+    motion = travel.Motion(pieces, joints)
+    outcome = travel.reach_run(stmt.name, states[ref.piece].out, face, ref.step, ref.text, motion, mode, samples, target, tolerance, time_limit, label)
+    return outcome, _check_for(stmt, stmt.name, "reach", outcome, label)
+
+
 def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, density: Callable[[str], float] | None) -> None:
     if not rules:
         return
@@ -2494,12 +2610,31 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
         _check_couplings(couplings, joints_by_name)
     except Wrong as w:
         raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+    clears: list[travel.ClearOut] = []
+    reaches: list[travel.ReachOut] = []
+    late_checks: list[dict[str, Any]] = []
+    for st in block.body:
+        if st.kind not in ("clear", "reach"):
+            continue
+        if block.reusable:
+            raise s.fail([s.Problem(st.line, f"«{st.kind}» no vale dentro del subconjunto «{block.name}»: sus copias cambian los nombres de las piezas.", "Escribe la regla en el conjunto principal, con las piezas ya colocadas.")], "forge_failed")
+        try:
+            if st.kind == "clear":
+                outcome, check = _apply_clear(st, pieces, joints, fits, common_scope)
+                clears.append(outcome)
+            else:
+                outcome, check = _apply_reach(st, states, pieces, joints, common_scope)
+                reaches.append(outcome)
+            late_checks.append(check)
+        except Wrong as w:
+            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for p in pieces:
         notes += p.notes
     shared = _shared_groups(pieces)
     result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
-                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes)
+                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches)
     _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
+    result.checks.extend(late_checks)
     return _BuiltAssembly(result, ordered)
 
 
@@ -2542,4 +2677,5 @@ def make(source: str, params: dict[str, Any] | None = None, original: Any = None
     return out
 
 
-__all__ = ["AssemblyResult", "CouplingOut", "Drawn", "Engine", "FitOut", "GearOut", "JointOut", "MeshOut", "PieceOut", "Result", "Shape", "make", "make_assembly"]
+__all__ = ["AssemblyResult", "CouplingOut", "Drawn", "Engine", "FitOut", "GearOut", "JointOut", "MeshOut", "PieceOut", "Result", "Shape", "make", "make_assembly",
+           "travel"]

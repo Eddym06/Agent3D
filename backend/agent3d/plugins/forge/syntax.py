@@ -328,7 +328,7 @@ class Parser:
             start = self.i
             try:
                 st = self.statement()
-                if st.kind in ("place", "joint", "fit", "couple", "coupling", "mesh", "use"):
+                if st.kind in ("place", "joint", "fit", "couple", "coupling", "mesh", "use", "clear", "reach"):
                     raise Problem(st.line, f"«{st.kind}» solo vale dentro de un bloque assembly.")
                 out.body.append(st)
                 if self.now.kind not in ("nl", "end") and not self.sees("}"):
@@ -371,12 +371,12 @@ class Parser:
                         if seen_piece:
                             raise Problem(st.line, "las medidas comunes van arriba, antes de las piezas.")
                         out.body.append(st)
-                    elif st.kind in ("place", "joint", "fit", "couple", "coupling", "mesh"):
+                    elif st.kind in ("place", "joint", "fit", "couple", "coupling", "mesh", "clear", "reach"):
                         if not seen_piece:
                             raise Problem(st.line, f"«{st.kind}» va después de las piezas.")
                         out.body.append(st)
                     else:
-                        raise Problem(st.line, f"dentro de un conjunto no va «{st.kind}»: usa param, let, must, material, piece, use, place, joint, fit, couple o mesh.")
+                        raise Problem(st.line, f"dentro de un conjunto no va «{st.kind}»: usa param, let, must, material, piece, use, place, joint, fit, couple, mesh, clear o reach.")
                 if self.now.kind not in ("nl", "end") and not self.sees("}"):
                     raise Problem(self.now.line, f"sobra «{self._shown()}».", "Cada línea lleva una sola orden.")
             except Problem as p:
@@ -448,7 +448,7 @@ class Parser:
             return s
         if t.text in SETTINGS:
             return Stmt("set", t.line, word=t.text, value=self.expr())
-        if t.text in ("place", "joint", "fit", "couple", "coupling", "mesh") and self._action(t):
+        if t.text in ("place", "joint", "fit", "couple", "coupling", "mesh", "clear", "reach") and self._action(t):
             return self.action(t)
         if t.text == "use" and self.now.kind == "id" and self.i + 1 < len(self.t) and self.t[self.i + 1].text == "=":
             return self.use_block()

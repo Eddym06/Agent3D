@@ -49,9 +49,19 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
                           "distance": round(m.distance, 4), "rotation_deg": round(m.rotation_deg, 4)} for m in r.meshes]
     if checks := rules(r):
         out |= {"checks": checks, "checks_ok": all(c["ok"] for c in checks)}
+    if r.clears:
+        out["clears"] = [c.to_dict() for c in r.clears]
+    if r.reaches:
+        out["reaches"] = [x.to_dict() for x in r.reaches]
     if r.skipped:
         out["skipped"] = r.skipped
     warnings = list(r.notes)
+    for c in r.clears:
+        if c.note not in warnings:
+            warnings.append(c.note)
+    for x in r.reaches:
+        if x.note not in warnings:
+            warnings.append(x.note)
     if any(j.type == "ball" and j.limits for j in r.joints):
         warnings.append("Los topes de una rótula solo frenan en la física, y como un cono: cuenta el de arriba.")
     return out | {"warnings": warnings}
