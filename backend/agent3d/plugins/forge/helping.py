@@ -199,7 +199,7 @@ MASAS: blob suma y carve quita. blob|carve MASA campos… soft r (radio del empa
   y cualquier forma de add: box, cylinder, cone, revolve, profile, gear, un dibujo plano… Van con at, dir, turn y lift; no con on.
   El centro de sphere, ellipsoid y cushion está en `at`; box, cylinder, cone tienen ahí su base, como en add.
 RETOQUES: llevan r (radio de la zona, con caída suave), y at (un punto, o varios) o path (un recorrido), y mirror.
-  swell by h (infla) · dent depth h (hunde) · pull by [x, y, z] (arrastra) · pinch by h (junta hacia la línea) · smooth [by s] · flatten [dir d]
+  swell by h (infla) · dent depth h (hunde) · pull by [x, y, z] (arrastra) · pinch by h (levanta un filo) · smooth [by s] (redondea con radio s; sin él r/3; `smooth all [by s]`, toda la pieza) · flatten [dir d]
   Tope de fuerza: swell y dent 0,5·r, pull 0,55·r, pinch 0,35·r. El punto va sobre la superficie; si queda fuera, el error dice a cuánto y dónde está.
 TEXTURAS (hunden, en la zona): ribs pitch p depth h [dir d] (anillos) · flutes count n depth h [dir d] (canales alrededor de un eje que pasa por la zona) · grain pitch p depth h (rugosidad). h como mucho p/2.
 DETALLE: `detail` (solo en el primer blob) es el lado de la celda. Sin él sale del tamaño. Lo más fino que se ve: masas de 2 celdas, texturas con paso de 4.
