@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 245 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 246 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -695,6 +695,30 @@ Añade al ensamble abierto las juntas de un URDF (metros y radianes; se conviert
 
 Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada. Como IA, las uniones fijas sin problemas vienen aparte y resumidas, en `fixed`.
 
+
+### joints(do="reach")
+*Llevar un punto a un sitio* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Lleva un punto o el centro de una cara de una pieza a un destino del mundo, moviendo las juntas con la cinemática de joints(do="set_value"): respeta topes, acoples y lazos y prueba posiciones de partida deterministas. Devuelve `values` (valor principal por junta, grados o mm), `joints`, `error_mm`, `error_deg`, `solutions` y `chosen` (la más cercana a la actual). Si no llega, falla con `reach_unreachable` (422) y da el punto más cercano y el tope en `details`. Con `path` encadena destinos y dice en `jumps` dónde salta; con `avoid` mira choques en la solución y el camino (aproximado sobre mallas: no encontrar uno no demuestra que no lo haya). `preview` no mueve nada; sin él queda como un paso deshacible.
+
+- `part` (texto): Pieza que se sigue; puede faltar si `face` trae su pieza
+- `point` (3 × número): Punto a seguir, mm, en ejes de la pieza (como sus caras)
+- `face` (texto o objeto): Cara cuyo centro se sigue: id o {part, face}
+  - `part`* (texto)
+  - `face`* (texto)
+- `target` (3 × número): Destino en el mundo, mm; o usa `path`
+- `orientation` (4 × número): Orientación de la pieza en el mundo, [x, y, z, w]
+- `path` (lista de objeto): Varios destinos seguidos, sin saltos
+  - `target`* (3 × número): Destino en el mundo, mm
+  - `orientation` (4 × número): Orientación de la pieza en el mundo, [x, y, z, w]
+- `tolerance_mm` (número; de 0 a 1000; por defecto `0.05`): Error de posición admitido, mm
+- `tolerance_deg` (número; de 0 a 180; por defecto `0.05`): Error de orientación admitido, grados
+- `avoid` (sí/no; por defecto `false`): Comprobar choques en la solución y el camino; aproximado
+- `collision_tolerance_mm` (número; de 0 a 100; por defecto `0.05`): Solape que ya es choque, mm
+- `preview` (sí/no; por defecto `false`): true = no mueve nada; false = mueve como joints(do="set_value")
+
+`joints({"do": "reach", "part": "p_brazo", "point": [120, 0, 0], "target": [80, 60, 0]})`  
+`joints({"do": "reach", "part": "p_brazo", "point": [120, 0, 0], "path": [[80, 0, 0], [40, 40, 0]], "avoid": true, "preview": true})`  
 
 ### joints(do="reset")
 *Volver a la posición de montaje* · modifica el proyecto; se deshace con project_history(do="undo")
