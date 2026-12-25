@@ -526,7 +526,7 @@ def _tree(vertices: np.ndarray, triangles: np.ndarray) -> fcl.BVHModel:
     return model
 
 
-def _mesh_of(shape: Any) -> Mesh:
+def mesh_of(shape: Any) -> Mesh:
     box = shape.bounding_box(optimal=True)
     lo = np.array([box.min.X, box.min.Y, box.min.Z], float)
     hi = np.array([box.max.X, box.max.Y, box.max.Z], float)
@@ -568,7 +568,7 @@ def _box_gaps(los: np.ndarray, his: np.ndarray, first: np.ndarray, second: np.nd
     return np.linalg.norm(gaps, axis=1)
 
 
-def _objects(meshes: list[Mesh], worlds: np.ndarray) -> list[fcl.CollisionObject]:
+def placed_objects(meshes: list[Mesh], worlds: np.ndarray) -> list[fcl.CollisionObject]:
     return [fcl.CollisionObject(mesh.bvh, fcl.Transform(world[:3, :3], world[:3, 3])) for mesh, world in zip(meshes, worlds, strict=True)]
 
 
@@ -606,6 +606,10 @@ def _mesh_gap(objects: tuple[Any, Any]) -> tuple[float, np.ndarray | None]:
         points = [np.array(p, float) for p in result.nearest_points]
         point = (points[0] + points[1]) / 2 if len(points) >= 2 else points[0]
     return max(gap, 0.0), point
+
+
+def mesh_gap(objects: Sequence[Any]) -> float:
+    return _mesh_gap((objects[0], objects[1]))[0]
 
 
 def _exact_intersection(shape_a: Any, shape_b: Any) -> tuple[float, float, list[float]] | None:
@@ -690,7 +694,7 @@ def clear_run(
     for piece in pieces:
         key = id(piece.body.shape)
         if key not in meshes_by_shape:
-            meshes_by_shape[key] = _mesh_of(piece.body.shape)
+            meshes_by_shape[key] = mesh_of(piece.body.shape)
         meshes.append(meshes_by_shape[key])
     max_error = max((m.error for m in meshes), default=0.0)
     moving_pairs = [
@@ -741,7 +745,7 @@ def clear_run(
     mark(mount_x)
     worlds0 = motion.world(motion.deltas(mount_x))
     los0, his0 = _aabbs(meshes, worlds0)
-    objs0 = _objects(meshes, worlds0)
+    objs0 = placed_objects(meshes, worlds0)
     global_best_gap = math.inf
     for i, j in all_pairs:
         key = pair_key(i, j)
@@ -814,7 +818,7 @@ def clear_run(
         manifold_cache.clear()
         worlds = motion.world(motion.deltas(x))
         los, his = _aabbs(meshes, worlds)
-        objs = _objects(meshes, worlds)
+        objs = placed_objects(meshes, worlds)
         if len(moving_pairs):
             gaps = _box_gaps(los, his, pair_first, pair_second)
             need = np.flatnonzero((gaps == 0.0) | (gaps < global_best_gap + 1e-9))
@@ -863,7 +867,7 @@ def clear_run(
         worlds_ij = np.array([wi, wj], float)
         config_id = -len(positions) - 1
         manifold_cache.clear()
-        objs = _objects(meshes_ij, worlds_ij)
+        objs = placed_objects(meshes_ij, worlds_ij)
         state = info[pair_key(i, j)]
         collide, volume, depth, point = mesh_pair(0, 1, worlds_ij, objs, config_id)
         if collide:

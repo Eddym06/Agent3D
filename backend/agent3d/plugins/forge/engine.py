@@ -7,7 +7,7 @@ import math
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 from typing import Any
@@ -2156,8 +2156,30 @@ def _unmatched_patterns(sources: dict[str, _PieceSource], copies: dict[str, list
     return out
 
 
-def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
-    """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar."""
+def _apart(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bool:
+    """Si es seguro que no se cortan, mirando solo sus mallas: las superficies están más lejos que el error de las dos y ninguna está dentro de la otra."""
+    if a.manifold is None or b.manifold is None:
+        return False
+    if travel.mesh_gap(travel.placed_objects([a, b], np.array([ma, mb]))) <= 2 * (a.error + b.error):
+        return False
+    into = np.linalg.inv(mb) @ ma
+    back = np.linalg.inv(into)
+    p, q = into[:3, :3] @ a.vertices[0] + into[:3, 3], back[:3, :3] @ b.vertices[0] + back[:3, 3]
+    return b.manifold.winding_number(p.reshape(1, 3))[0] == 0 and a.manifold.winding_number(q.reshape(1, 3))[0] == 0
+
+
+def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) -> list[str]:
+    """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar.
+    Las piezas de una misma copia de `checked` ya se comprobaron al construir su subconjunto."""
+    group = {name: k for k, names in enumerate(checked) for name in names}
+    meshed: dict[int, travel.Mesh] = {}
+
+    def mesh_of(i: int) -> travel.Mesh:
+        key = id(pieces[i].body.shape)
+        if key not in meshed:
+            meshed[key] = travel.mesh_of(pieces[i].body.shape)
+        return meshed[key]
+
     notes: list[str] = []
     boxes, shapes, local = [], {}, {}
 
@@ -2180,6 +2202,8 @@ def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
         for j in range(i + 1, len(pieces)):
             bj = boxes[j]
             if ai[3] - bj[0] <= 1e-9 or bj[3] - ai[0] <= 1e-9 or ai[4] - bj[1] <= 1e-9 or bj[4] - ai[1] <= 1e-9 or ai[5] - bj[2] <= 1e-9 or bj[5] - ai[2] <= 1e-9:
+                continue
+            if group.get(pieces[i].name, -1) == group.get(pieces[j].name, -2) or _apart(mesh_of(i), mesh_of(j), pieces[i].matrix, pieces[j].matrix):
                 continue
             got = combine("keep", Body(world_shape(i)), Body(world_shape(j)))
             if got is None:
@@ -2622,7 +2646,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     pieces = [state.out for state in ordered]
     notes += _unmatched_patterns(piece_sources, copies_by_source)
     try:
-        notes += _check_overlaps(pieces)
+        notes += _check_overlaps(pieces, [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]])
     except Wrong as w:
         raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
     for st in block.body:
