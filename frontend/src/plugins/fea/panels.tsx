@@ -11,7 +11,7 @@ import {
   activeStudy, change, type Fixture, type FixtureKind, infoOf, install, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, type Quality, type ResultInfo, show, solve, type Study,
   together, useFea, useShared,
 } from "./state";
-import { type ShapeInfo, type ShapesSummary, shapesOf, type Spot } from "./result";
+import { bucklingOf, type BucklingSummary, type ShapeInfo, type ShapesSummary, shapesOf, type Spot } from "./result";
 import "./fea.css";
 
 const LOAD_ICON: Record<LoadKind, IconType> = { force: ArrowsDownUp, pressure: ArrowsIn, moment: ArrowClockwise };
@@ -305,9 +305,41 @@ function Figures({ children }: { children: ReactNode }) {
   return useStore((s) => s.ui.advanced) ? <>{children}</> : <Fold title={t("shell.details")}>{children}</Fold>;
 }
 
+/** Las formas de un resultado, para verlas una a una en la escena. */
+function ShapeList({ infos, words, marked }: { infos: ShapeInfo[]; words: { direction_text: string }[]; marked?: Set<number> }) {
+  const shared = useShared(), chosen = shared.visible === false ? 0 : Math.min(shared.shape ?? 1, infos.length);
+  return (
+    <ol className="fea-items" aria-label={t("fea.shape")}>
+      {infos.map((x, i) => (
+        <li key={x.title} data-open={chosen === i + 1 || undefined}>
+          <button type="button" className="fea-item" aria-pressed={chosen === i + 1} onClick={() => show({ shape: i + 1, visible: true })}>
+            {marked?.has(i + 1) && <span><Warning size={14} weight="fill" aria-label={t("fea.shaken")} /></span>}
+            <span className="fea-item-name">{i + 1} · {words[i]?.direction_text ?? x.title}</span><span className="mono">{x.unit === "×" ? `× ${sig(x.value)}` : `${sig(x.value)} ${x.unit}`}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Pandeo: con cuántas veces la carga se dobla, y si antes cede el material. */
+function Buckling({ s, infos }: { s: BucklingSummary; infos: ShapeInfo[] }) {
+  if (s.load_factor === null) return <div className="fea-verdict"><div><strong>{t("fea.noBend")}</strong><small>{t("fea.noBendNote")}</small></div></div>;
+  const first = Math.min(s.load_factor, s.material_factor ?? Infinity), bends = s.governs === "buckling";
+  return (
+    <>
+      <div className="fea-verdict" data-level={first < 1 ? "bad" : undefined}>
+        <b className="mono">× {sig(s.load_factor)}</b>
+        <div><strong>{t(first < 1 ? (bends ? "fea.bends" : "fea.yieldsFirst") : bends ? "fea.bendsFirst" : "fea.yieldsFirst")}</strong><small>{t("fea.bendsAt", { n: sig(s.load_n ?? 0) })}</small></div>
+      </div>
+      {s.material_factor !== null && <dl className="fea-figures"><Figure label={t("fea.materialFactor")} value={`× ${sig(s.material_factor)}`} unit="" /></dl>}
+      <ShapeList infos={infos} words={s.modes} />
+    </>
+  );
+}
+
 /** Vibraciones: la primera arriba, y la lista para verlas una a una en la escena. */
 function Shapes({ s, infos }: { s: ShapesSummary; infos: ShapeInfo[] }) {
-  const shared = useShared(), chosen = shared.visible === false ? 0 : Math.min(shared.shape ?? 1, infos.length);
   const hit = new Set([...s.crossings, ...s.resonances].map((x) => x.mode));
   return (
     <>
@@ -315,16 +347,7 @@ function Shapes({ s, infos }: { s: ShapesSummary; infos: ShapeInfo[] }) {
         <b className="mono">{sig(s.first_mode_hz)}<small> Hz</small></b>
         <div><strong>{t(hit.size ? "fea.shaken" : "fea.firstMode")}</strong><small>{t(hit.size ? "fea.shakenNote" : s.free ? "fea.freeNote" : "fea.firstModeNote")}</small></div>
       </div>
-      <ol className="fea-items" aria-label={t("fea.shape")}>
-        {infos.map((x, i) => (
-          <li key={x.title} data-open={chosen === i + 1 || undefined}>
-            <button type="button" className="fea-item" aria-pressed={chosen === i + 1} onClick={() => show({ shape: i + 1, visible: true })}>
-              {hit.has(i + 1) && <span><Warning size={14} weight="fill" aria-label={t("fea.shaken")} /></span>}
-              <span className="fea-item-name">{i + 1} · {s.modes[i]?.direction_text ?? x.title}</span><span className="mono">{sig(x.value)} {x.unit}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
+      <ShapeList infos={infos} words={s.modes} marked={hit} />
     </>
   );
 }
@@ -370,9 +393,9 @@ function Single() {
     if (box && side) side.scrollBy({ top: box.getBoundingClientRect().top - side.getBoundingClientRect().top, behavior: reducedMotion() ? "auto" : "smooth" });
   }, [r, awaited]);
   if (!r) return null;
-  const s = r.summary, shapes = shapesOf(r), info = results.find((x) => x.result === r.id), list = results.filter((x) => x.part === info?.part && x.kind === info.kind);
-  const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${x.first_mode_hz ? `${sig(x.first_mode_hz)} Hz` : `${sig(x.max_von_mises ?? 0)} MPa`}${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
-  const strength = shapes ? null : s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
+  const s = r.summary, shapes = shapesOf(r), bends = bucklingOf(r), info = results.find((x) => x.result === r.id), list = results.filter((x) => x.part === info?.part && x.kind === info.kind);
+  const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${x.kind === "buckling" ? (x.load_factor ? `× ${sig(x.load_factor)}` : t("fea.noBend")) : x.first_mode_hz ? `${sig(x.first_mode_hz)} Hz` : `${sig(x.max_von_mises ?? 0)} MPa`}${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
+  const strength = shapes || bends ? null : s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
   return (
     <>
       {info && (
@@ -383,7 +406,7 @@ function Single() {
         </div>
       )}
       {info?.stale && <p className="fea-warn"><Warning size={14} weight="fill" aria-hidden />{t("fea.stale", { why: info.stale_reason ?? "" })}</p>}
-      {shapes ? <Shapes s={shapes} infos={r.shapes!} /> : <><Verdict />
+      {shapes ? <Shapes s={shapes} infos={r.shapes ?? []} /> : bends ? <Buckling s={bends} infos={r.shapes ?? []} /> : <><Verdict />
       <Figures>
       <dl className="fea-figures">
         {s.max_away ? (
@@ -403,7 +426,7 @@ function Single() {
       {s.warnings.length > 0 && <ul className="fea-warnings" aria-label={t("fea.warnings")}>{s.warnings.map((w) => <li key={w}><Warning size={14} weight="fill" aria-hidden /><span>{w}</span></li>)}</ul>}
       {s.convergence?.settled && <p className="muted">{s.convergence.message}</p>}
       <Fold title={t("fea.test")}><p>{s.physical_test}</p></Fold>
-      {!shapes && <Fold title={t("fea.reactions")}>
+      {!shapes && !bends && <Fold title={t("fea.reactions")}>
         <dl className="fea-figures">{s.reactions.map((x, i) => <Figure key={x.fixture ?? i} label={x.name} value={sig(x.magnitude)} unit="N" />)}</dl>
         {s.equilibrium_error_percent !== null && <p>{t("fea.balance", { n: num(s.equilibrium_error_percent, 2) })}</p>}
       </Fold>}

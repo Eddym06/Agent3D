@@ -21,6 +21,10 @@ export interface ShapesSummary {
   resonances: { mode: number }[]; crossings: { mode: number }[];
   mesh: Summary["mesh"]; warnings: string[]; assumptions: string[]; physical_test: string; seconds: number;
 }
+/** Con cuánta carga se dobla de golpe. Sin formas si nada la comprime. */
+export interface BucklingSummary extends Pick<ShapesSummary, "mesh" | "warnings" | "assumptions" | "physical_test" | "seconds" | "part" | "draft"> {
+  kind: "buckling"; load_factor: number | null; load_n: number | null; material_factor: number | null; governs: "buckling" | "material" | null; modes: { direction_text: string }[];
+}
 export interface ShapeInfo { title: string; value: number; unit: string }
 export interface FieldInfo { key: FieldKey; unit: string; min: number; max: number }
 export interface Result {
@@ -30,7 +34,11 @@ export interface Result {
   shapes?: ShapeInfo[]; forms?: Float32Array[];
 }
 
-export const shapesOf = (r: Result | null): ShapesSummary | null => (r?.forms ? (r.summary as unknown as ShapesSummary) : null);
+const kindIn = (r: Result) => (r.summary as unknown as { kind?: string }).kind;
+export const shapesOf = (r: Result | null): ShapesSummary | null => (r && kindIn(r) === "modes" ? (r.summary as unknown as ShapesSummary) : null);
+export const bucklingOf = (r: Result | null): BucklingSummary | null => (r && kindIn(r) === "buckling" ? (r.summary as unknown as BucklingSummary) : null);
+/** ¿Hay algo que pintar? Una pieza que nada comprime no tiene forma de pandear. */
+export const drawable = (r: Result) => !!r.forms || r.fields.length > 0;
 
 export function decodeResult(buffer: ArrayBuffer): Result {
   const view = new DataView(buffer);

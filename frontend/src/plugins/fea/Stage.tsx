@@ -12,7 +12,7 @@ import { themed, useSettledTheme } from "../motion/theme";
 import { decodeMesh, type PartMesh } from "../viewer/mesh";
 import { keepView, useViewer } from "../viewer/state";
 import { sig } from "./panels";
-import { againstLimit, autoScale, buildGeometry, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, topOfAll, withShape } from "./result";
+import { againstLimit, autoScale, buildGeometry, bucklingOf, drawable, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, topOfAll, withShape } from "./result";
 import { activeStudy, enter, infoOf, leave, load, look, show, type Study, together, useFea, useShared } from "./state";
 import "./fea.css";
 
@@ -257,7 +257,7 @@ function Legend({ results, field, scale, auto }: { results: Result[]; field: Fie
           <select name="shape" className="ui-input" aria-label={t("fea.shape")} value={chosen} onChange={(e) => show({ shape: Number(e.target.value) })}>
             {result.shapes.map((x, i) => <option key={x.title} value={i + 1}>{t("fea.shapeOf", { n: i + 1, v: `${sig(x.value)} ${x.unit}` })}</option>)}
           </select>
-          <p className="fea-over"><span>{t("fea.shapeNote")}</span></p>
+          <p className="fea-over"><span>{t(bucklingOf(result) ? "fea.bendNote" : "fea.shapeNote")}</span></p>
         </>
       ) : <select name="field" className="ui-input" aria-label={t("fea.field")} value={field} onChange={(e) => show({ field: e.target.value as FieldKey })}>
         {result.fields.filter((f) => results.every((r) => r.values[f.key])).map((f) => <option key={f.key} value={f.key}>{t(f.unit === "%" && many ? "fea.field.limit" : `fea.field.${f.key}`)}</option>)}
@@ -271,7 +271,7 @@ function Legend({ results, field, scale, auto }: { results: Result[]; field: Fie
       <div className="fea-deform">
         <span>{t("fea.deform")}</span>
         <output className="mono">{result.shapes ? "" : scale === 1 ? t("fea.deformReal") : t("fea.deformTimes", { n: num(scale, scale < 10 ? 1 : 0) })}</output>
-        <IconButton icon={shared.animate ? Pause : Play} pressed={shared.animate ?? false} label={t(shared.animate ? "fea.pause" : result.shapes ? "fea.playShape" : "fea.play")} onClick={() => show({ animate: !shared.animate })} />
+        <IconButton icon={shared.animate ? Pause : Play} pressed={shared.animate ?? false} label={t(shared.animate ? "fea.pause" : bucklingOf(result) ? "fea.playBend" : result.shapes ? "fea.playShape" : "fea.play")} onClick={() => show({ animate: !shared.animate })} />
         <Slider label={t("fea.deform")} min={0} max={Math.max(auto * 2.5, 2)} step={auto > 20 ? 1 : 0.1} value={Math.min(scale, Math.max(auto * 2.5, 2))} format={() => ""}
           onChange={(drag) => useFea.setState({ drag })} onCommit={(deform) => { show({ deform }); useFea.setState({ drag: null }); }} />
       </div>
@@ -300,7 +300,7 @@ export function Stage() {
   useEffect(keepView, []);
   // La primera es la que manda: la más débil si se ven todas.
   const seen = useMemo(() => {
-    if (!result || result.id !== wanted) return [];
+    if (!result || result.id !== wanted || !drawable(result)) return [];
     if (!mates || group.length < 2) return [withShape(result, shared.shape ?? 1)];
     return againstLimit(group) ?? group;
   }, [result, group, wanted, mates, shared.shape]);
@@ -311,7 +311,7 @@ export function Stage() {
   const field: FieldKey = current?.forms ? "shape" : current && shared.field && seen.every((r) => r.values[shared.field!]) ? shared.field : "von_mises";
   const auto = useMemo(() => Math.min(...seen.map(autoScale)), [seen]);
   const scale = current ? drag ?? shared.deform ?? auto : 0;
-  const swings = !!current?.forms;
+  const swings = !!current?.forms && !bucklingOf(current);
   const top = current ? (many ? topOfAll(seen, field) : topOf(current, field)).top : 0;
   useMap(seen, field, top, on);
   useSymbols(study, !on);

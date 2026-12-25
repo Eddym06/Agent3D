@@ -8,8 +8,6 @@ nodos, sin rigidez ni inercia de giro. CalculiX se ejecuta como proceso externo,
 from __future__ import annotations
 
 import math
-import os
-import re
 import shutil
 import tempfile
 import time
@@ -24,14 +22,13 @@ from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.materials import ELASTOMERS, family
 from ...core.models import Document, Geometry, Material, Part, Vec3
-from ...core.project import new_id
 from ..motion.simulate import decode as decode_run
 from ..motion.simulate import design_key as motion_design_key
 from ..motion.simulate import header as run_header
-from . import fast, results, solver, tools
+from . import fast, modal, solver, tools
 from . import mesh as msh
-from .run import Quality, _mesh, _sig, prepare, prune
-from .study import Study, layer_normal, material_of, studies, to_part, to_world, usable
+from .run import Quality, _mesh, _sig, prepare
+from .study import Study, layer_normal, material_of, studies, to_part, usable
 
 NEAR_PERCENT = 20.0  # una fuente «cae cerca» de un modo si está a menos de este porcentaje
 
@@ -228,44 +225,18 @@ def _parse_dat(path: Path) -> tuple[list[float], list[float]]:
     return evals, freqs
 
 
-_DISP = re.compile(rb"\n -4  DISP\s")
-
-
-def _read_shapes(path: Path, nodes: int) -> list[np.ndarray]:
-    raw = path.read_bytes().replace(b"\r\n", b"\n")
-    shapes = []
-    for found in _DISP.finditer(raw):
-        at = found.end()
-        while raw[at - 1 : at + 3] != b"\n -1":
-            at = raw.index(b"\n", at) + 1
-        shapes.append(solver._columns(raw, at, nodes, 3))
-    return shapes
-
-
 def _solve_frequency(ccx: Path, mesh: msh.TetMesh, constraints: dict[int, np.ndarray], young: float, poisson: float,
                      density_ton: float, nodal_mass_ton: np.ndarray, wanted: int, work: Path, job: Any,
                      share: tuple[float, float], label: str) -> tuple[list[float], list[float], list[np.ndarray], bool]:
     _write_inp(work / "modos.inp", mesh, constraints, young, poisson, density_ton, nodal_mass_ton, wanted)
-    threads = str(max(1, min(8, (os.cpu_count() or 2) // 2)))
-    low, high = share
-    job.progress(low, label)
-    for old in ("modos.frd", "modos.dat", "modos.sta", "modos.cvg", "modos.12d"):
-        (work / old).unlink(missing_ok=True)
-    code, log = job.run_process([str(ccx), "-i", "modos"], cwd=work, timeout=7200, on_line=lambda _: job.check(),
-                                env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
-    errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]
-    done = "Job finished" in log and not errors and code == 0
-    if not done:
-        if code in solver.NO_MEMORY or "allocat" in log or "memory" in log.lower():
-            raise A3DError("out_of_memory", "Al equipo le faltó memoria para este cálculo.",
-                           hint="Prueba con `quality` = draft, o cierra otros programas y repite.", details={"code": code, "log": log[-1500:]})
-        raise A3DError("solver_failed", "CalculiX no pudo calcular las frecuencias naturales.",
-                       hint="Revisa la pieza y las fijaciones, o prueba otra calidad.",
-                       details={"code": code, "errors": errors[:5], "log": log[-1500:]})
+    _, log, done = modal.run_calculix(ccx, "modos", work, job, share, label,
+                                      failure="CalculiX no pudo calcular las frecuencias naturales.",
+                                      hint="Revisa la pieza y las fijaciones, o prueba otra calidad.")
     if not (work / "modos.dat").is_file():
         raise A3DError("solver_failed", "CalculiX terminó sin escribir las frecuencias.", details={"log": log[-1500:]})
     evals, freqs = _parse_dat(work / "modos.dat")
-    shapes = _read_shapes(work / "modos.frd", len(mesh.nodes)) if (work / "modos.frd").is_file() else []
+    blocks = modal.read_shape_blocks(work / "modos.frd", len(mesh.nodes)) if (work / "modos.frd").is_file() else []
+    shapes = [u for _, u in blocks]
     if not evals or not freqs or not shapes:
         raise A3DError("solver_failed", "CalculiX terminó sin modos utilizables.", details={"log": log[-1500:]})
     count = min(len(freqs), len(shapes))
@@ -275,19 +246,7 @@ def _solve_frequency(ccx: Path, mesh: msh.TetMesh, constraints: dict[int, np.nda
 # --- Masa, forma y descripción -----------------------------------------------------------------
 
 
-def _direction_words(part: Part, vector: np.ndarray) -> tuple[np.ndarray, str]:
-    w = to_world(part, np.asarray(vector, float))
-    size = float(np.linalg.norm(w))
-    if size <= 1e-15:
-        return np.zeros(3), "casi sin moverse en ese punto"
-    w = w / size
-    order = np.argsort(-np.abs(w))
-    labels = [("+" if w[k] >= 0 else "-") + "XYZ"[k] for k in order if abs(w[k]) > 0.18]
-    if not labels:
-        return w, "en una dirección inclinada"
-    if len(labels) == 1 or abs(w[order[0]]) > 0.9:
-        return w, f"hacia {labels[0]} del mundo"
-    return w, f"principalmente hacia {labels[0]} y {labels[1]} del mundo"
+_direction_words = modal.direction_words  # se conserva el nombre para quien lo use dentro del plugin
 
 
 # Matriz de masas de un tetraedro de diez nodos y volumen 1 (nodos: cuatro esquinas y los medios 12, 23, 31, 14, 24, 34)
@@ -722,24 +681,10 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
         for number, mode_index in enumerate(chosen, 1):
             job.check()
             frequency = abs(float(freqs[mode_index]))
-            u = np.asarray(shapes[mode_index], float).copy()
-            if not np.isfinite(u).all():
-                raise A3DError("solver_failed", "CalculiX devolvió una forma de modo con valores no válidos.", status=500)
-            norms = np.linalg.norm(u[surface], axis=1)
-            scale = float(norms.max(initial=0.0))
-            if scale <= 1e-30:
+            figure = modal.shape_figure(part, mesh, shapes[mode_index], surface)
+            if figure is None:
                 continue
-            peak_surface = int(surface[int(np.argmax(norms))])
-            # Signo estable: el eje local dominante del punto que más se mueve, positivo.
-            dominant = int(np.argmax(np.abs(u[peak_surface])))
-            if u[peak_surface, dominant] < 0:
-                u = -u
-            # Normalizada en la superficie que se guarda: máximo exactamente 1.
-            surface_scale = float(np.linalg.norm(u[surface], axis=1).max(initial=0.0))
-            u = u / surface_scale
-            point = mesh.nodes[peak_surface]
-            world_point = to_world(part, point) + np.asarray(part.pose.position, float)
-            direction, words = _direction_words(part, u[peak_surface])
+            u, _, point, world_point, direction, words = figure
             effective_kg = _effective_mass(nodal_mass, _energy(mesh, density * 1e-12, attached_ton, u), u, part)
             effective_rows.append(effective_kg)
             mode_rows.append({
@@ -851,24 +796,10 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
         design = _design_key(doc, part, study, p.free, definition["masses"], density, material)
         job.check()
         job.progress(0.94, "Guardando el resultado")
-        rid, created = new_id("res"), time.time()
-        head = {"id": rid, "title": summary["title"], "created": created, "design": design, "definition": definition,
-                "geometry": geo.id, "summary": summary,
+        head = {"title": summary["title"], "design": design, "definition": definition, "summary": summary,
                 **({"motion_run": p.run} if p.run else {})}
-        raw = results.encode(head, mesh.nodes, np.zeros_like(mesh.nodes), [], mesh.tris, mesh.tri_face, [f.id for f in geo.faces],
-                             shapes=shape_rows)
-        with ctx.app.bus.lock:
-            if ctx.app.project is not project:
-                raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", hint="Vuelve a calcular.")
-            project.results[results.PREFIX + rid] = raw
-            prune(ctx.app)
-            project.touch()
-            session = project.session.model_copy(deep=True)
-            if not study or session.ext.get("fea", {}).get("study", study.id) == study.id:
-                session.ext["fea"] = {**session.ext.get("fea", {}), **({"study": study.id} if study else {}), "result": rid}
-                ctx.app.set_session(session, ctx.actor)
-        ctx.app.publish_project(ctx.actor)
-        ctx.emit("fea.finished", {"result": rid, "study": study.id if study else None})
+        rid = modal.store_result(ctx, project, geo=geo, mesh=mesh, head=head, fields=[], shapes=shape_rows,
+                                 study_id=study.id if study else None)
         job.progress(1.0, "Frecuencias calculadas")
         return {"result": rid, **summary}
     finally:

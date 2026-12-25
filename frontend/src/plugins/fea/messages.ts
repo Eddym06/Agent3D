@@ -2,6 +2,8 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
+    "fea.bends": "Se dobla de golpe con esta carga", "fea.bendsFirst": "Antes de ceder, se dobla", "fea.yieldsFirst": "El material cede antes de doblarse", "fea.bendsAt": "La carga que la doblaría: {n} N, si la pieza fuera perfecta",
+    "fea.materialFactor": "El material cede con", "fea.noBend": "No pandea", "fea.noBendNote": "Con esta carga nada la comprime lo bastante para doblarla.", "fea.bendNote": "Hacia dónde se dobla, de 0 a 1. No son milímetros.", "fea.playBend": "Ver cómo se dobla",
     "fea.view": "Qué se ve", "fea.kind": "Simulación", "fea.kind.stress": "Resistencia", "fea.kind.modes": "Vibraciones", "fea.kind.buckling": "Pandeo", "fea.kind.thermal": "Calor", "fea.kindNone": "sin calcular",
     "fea.allParts": "Todas las piezas", "fea.clickPart": "Pulsa una pieza en la vista para verla sola.", "fea.notYet": "Todavía no se ha calculado. Pulsa «Calcular» más abajo.",
     "fea.askStudy": "Todavía no se ha calculado. Pídeselo a la IA o crea un estudio de una pieza.", "fea.askHeat": "Pídeselo a la IA: dile qué se calienta y a cuántos grados.",
@@ -40,11 +42,13 @@ export const messages: Record<Locale, Messages> = {
     "fea.field.von_mises": "Tensión (von Mises)", "fea.field.displacement": "Desplazamiento", "fea.field.plastic": "Deformación plástica", "fea.field.layers": "Tracción entre capas", "fea.field": "Qué se pinta",
     "fea.deform": "Deformación", "fea.deformReal": "real", "fea.deformTimes": "× {n}", "fea.play": "Mover entre sin carga y con carga", "fea.pause": "Parar", "fea.hide": "Ver la pieza", "fea.showMap": "Ver el resultado",
     "fea.max": "máx.", "fea.overScale": "Más, solo en el borde: {v}", "fea.legend": "Escala de color", "fea.lostResult": "Ese cálculo ya no está disponible.",
-    "fea.shape": "Formas de vibrar", "fea.shapeOf": "Forma {n} · {v}", "fea.shapeNote": "Cuánto se mueve cada zona, de 0 a 1. No son milímetros.", "fea.field.shape": "Movimiento relativo", "fea.playShape": "Ver cómo vibra",
+    "fea.shape": "Formas", "fea.shapeOf": "Forma {n} · {v}", "fea.shapeNote": "Cuánto se mueve cada zona, de 0 a 1. No son milímetros.", "fea.field.shape": "Movimiento relativo", "fea.playShape": "Ver cómo vibra",
     "fea.firstMode": "Primera vibración", "fea.firstModeNote": "El ritmo más bajo al que vibra. Con sujeciones reales baja algo.", "fea.freeNote": "Con la pieza suelta en el aire. Sujeta, cambia.",
     "fea.shaken": "Algo la hará vibrar", "fea.shakenNote": "Una fuente cae en una vibración o cerca. Mira los avisos.",
   },
   en: {
+    "fea.bends": "It buckles under this load", "fea.bendsFirst": "It buckles before it yields", "fea.yieldsFirst": "The material yields before it buckles", "fea.bendsAt": "The load that would buckle it: {n} N, if the part were perfect",
+    "fea.materialFactor": "The material yields at", "fea.noBend": "Does not buckle", "fea.noBendNote": "Nothing compresses it enough under this load.", "fea.bendNote": "Where it bends to, from 0 to 1. Not millimetres.", "fea.playBend": "See it buckle",
     "fea.view": "What is shown", "fea.kind": "Simulation", "fea.kind.stress": "Strength", "fea.kind.modes": "Vibration", "fea.kind.buckling": "Buckling", "fea.kind.thermal": "Heat", "fea.kindNone": "not computed",
     "fea.allParts": "All parts", "fea.clickPart": "Click a part in the view to see it alone.", "fea.notYet": "Not computed yet. Press “Solve” below.",
     "fea.askStudy": "Not computed yet. Ask the AI or create a study of a part.", "fea.askHeat": "Ask the AI: say what gets hot and how many degrees.",
@@ -83,7 +87,7 @@ export const messages: Record<Locale, Messages> = {
     "fea.field.von_mises": "Stress (von Mises)", "fea.field.displacement": "Displacement", "fea.field.plastic": "Plastic strain", "fea.field.layers": "Tension between layers", "fea.field": "What is painted",
     "fea.deform": "Deformation", "fea.deformReal": "real", "fea.deformTimes": "× {n}", "fea.play": "Swing between unloaded and loaded", "fea.pause": "Stop", "fea.hide": "Show the part", "fea.showMap": "Show the result",
     "fea.max": "max.", "fea.overScale": "Higher, only at the edge: {v}", "fea.legend": "Colour scale", "fea.lostResult": "That result is no longer available.",
-    "fea.shape": "Ways it vibrates", "fea.shapeOf": "Shape {n} · {v}", "fea.shapeNote": "How much each zone moves, from 0 to 1. Not millimetres.", "fea.field.shape": "Relative motion", "fea.playShape": "See it vibrate",
+    "fea.shape": "Shapes", "fea.shapeOf": "Shape {n} · {v}", "fea.shapeNote": "How much each zone moves, from 0 to 1. Not millimetres.", "fea.field.shape": "Relative motion", "fea.playShape": "See it vibrate",
     "fea.firstMode": "First vibration", "fea.firstModeNote": "The lowest rate it vibrates at. Real supports lower it a little.", "fea.freeNote": "With the part loose in the air. Held, it changes.",
     "fea.shaken": "Something will make it vibrate", "fea.shakenNote": "A source falls on a vibration or near it. See the warnings.",
   },

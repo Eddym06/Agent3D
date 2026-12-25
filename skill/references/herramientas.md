@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 249 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 250 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2048,6 +2048,19 @@ Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fal
 
 ## Resistencia
 
+### fea_results(do="buckling")
+*Pandeo: con cuánta carga se dobla* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula con cuánta carga pandea la pieza (factor que multiplica todas las cargas del estudio) y si antes cede el material. Usa CalculiX con *BUCKLE, las mismas sujeciones y cargas que fea_solve; admite peso propio. Devuelve las formas normalizadas a 1, hacia dónde se apartan y el punto que más se mueve en el mundo. Los factores negativos van aparte: pandean con la carga al revés. Se niega sin estudio, cargas o sujeciones, con pieza que puede moverse entera, sin material, malla abierta o caucho y TPU.
+
+- `study` (texto): Estudio; vacío = el activo
+- `modes` (entero; de 1 a 10; por defecto `3`): Cuántas formas de pandeo (3; máx. 10)
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+
+`fea_results({"do": "buckling"})`  
+`fea_results({"do": "buckling", "quality": "draft"})`  
+`fea_results({"do": "buckling", "study": "st_1a2b3c4d", "modes": 5})`  
+
 ### fea_study(do="create")
 *Crear estudio de resistencia* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -2117,7 +2130,7 @@ Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las dej
 ### fea_results(do="list")
 *Listar resultados de resistencia* · consulta
 
-Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia y de frecuencias (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
+Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias y de pandeo (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
 
 
 ### fea_study(do="list")
@@ -2198,7 +2211,7 @@ Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N
 ### fea_results(do="show")
 *Enseñar resultado de resistencia* · cambia la vista; no entra en el historial
 
-Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración, `shape` elige el modo.
+Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración o pandeo, `shape` elige la forma.
 
 - `result` (texto): Id del resultado; vacío = el que se está viendo o el último
 - `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
@@ -2206,7 +2219,7 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 - `all` (sí/no): true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada
 - `kind` (`stress` / `modes` / `buckling` / `thermal`): Tipo de simulación: enseña el último de ese tipo, o ninguno si falta
 - `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
-- `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones)
+- `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)
 - `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
 - `animate` (sí/no): Balancear entre sin carga y con carga
 - `visible` (sí/no): false vuelve a enseñar la pieza normal, para elegir caras
