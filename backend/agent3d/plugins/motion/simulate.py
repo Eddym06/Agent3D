@@ -176,7 +176,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None]) -> Reco
                     d.xfrc_applied[body, 3:] += load.torque + np.cross(point - d.xipos[body], load.force)
         qpos, qvel = d.qpos.copy(), d.qvel.copy()
         if step < steps:
-            mujoco.mj_step(m, d)
+            b.step()
         else:
             mujoco.mj_forward(m, d)
         # Tras mj_step, posiciones de cuerpos, contactos y fuerzas corresponden al instante t, antes de integrar.
@@ -259,13 +259,13 @@ def _pose(b: Built, i: int) -> tuple[np.ndarray, np.ndarray]:
     return r @ rot(b.part_quat[i]), b.data.xpos[b.part_body[i]] / MM + r @ b.part_offset[i]
 
 
-def phantoms(doc: Document, store: GeometryStore, b: Built, rec: Record) -> list[tuple[str, str, float]]:
+def phantoms(doc: Document, store: GeometryStore, b: Built, rec: Record, least: float = PHANTOM) -> list[tuple[str, str, float]]:
     """Choques que solo existen entre las formas simplificadas: en su peor momento, las piezas reales no se tocan."""
     out = []
     for (x, y), pa, pb in rec.touches:
         a, c = b.parts[x], b.parts[y]
         gap = real_gap(store, (doc.parts[a].geometry, *pa), (doc.parts[c].geometry, *pb))
-        if gap > PHANTOM:
+        if gap > least:
             out.append((a, c, gap))
     return out
 

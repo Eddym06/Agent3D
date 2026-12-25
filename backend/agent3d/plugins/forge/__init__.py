@@ -129,14 +129,27 @@ def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
     return {p.name: _store(ctx, p.body, p.label) for p in r.pieces}
 
 
-def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str]) -> None:
+def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str], was: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
+    """Nombre, material, color y suministro que dice el diseño. Si alguien cambió uno a mano y el diseño sigue diciendo lo mismo
+    que antes (`was`), manda lo puesto a mano. Devuelve lo que dice el diseño, para la próxima vez, y qué se respetó."""
     part.name = name[:120]
-    if "material" in settings:
-        part.material = _material(ctx.doc, settings["material"])
-    if "color" in settings:
-        part.color = settings["color"].lower()
-    if "supply" in settings:
-        part.supply = settings["supply"]  # type: ignore[assignment]
+    said = {k: _material(ctx.doc, v) if k == "material" else v.lower() if k == "color" else v for k, v in settings.items() if k in ("material", "color", "supply")}
+    kept = []
+    for k, v in said.items():
+        if was is not None and was.get(k) == v and getattr(part, k) not in (v, None):
+            kept.append({"material": "material", "color": "color", "supply": "cómo se consigue"}[k])
+        else:
+            setattr(part, k, v)
+    return said, kept
+
+
+def _respected(kept: dict[str, list[str]]) -> list[str]:
+    """Un aviso por cada cosa puesta a mano que se conservó."""
+    out = []
+    for what in dict.fromkeys(k for v in kept.values() for k in v):
+        names = [n for n, v in kept.items() if what in v]
+        out.append(f"Se conserva lo que se puso a mano ({what}) en {', '.join(f'«{n}»' for n in names[:5])}{f' y {len(names) - 5} más' if len(names) > 5 else ''}. Para que mande el diseño, escríbelo en su texto.")
+    return out
 
 
 def with_params(source: str, given: dict[str, float | str]) -> str:
@@ -205,8 +218,8 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     pid = new_id("p")
     ctx.doc.geometries[g.id] = g
     ctx.doc.parts[pid] = Part(id=pid, name=r.name, geometry=g.id)
-    _dress(ctx, ctx.doc.parts[pid], r.name, r.settings)
-    _keep(ctx.doc, {**designs(ctx.doc), pid: {"source": p.source, "geometry": g.id, "original": None}})
+    said, _ = _dress(ctx, ctx.doc.parts[pid], r.name, r.settings)
+    _keep(ctx.doc, {**designs(ctx.doc), pid: {"source": p.source, "geometry": g.id, "original": None, "said": said}})
     ctx.session.selection.parts, ctx.session.selection.faces = [pid], []
     ctx.label = f"Diseñar «{r.name}»"[:80]
     return {"part": pid, **out}
@@ -334,7 +347,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         _keep(ctx.doc, {**{k: v for k, v in all_.items() if v.get("set") != sid}, **fresh}, {sid: kept})
         ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
         out = plan | assemblies.told(r, shapes, assemblies.members(fresh, sid)) | {"joint_ids": kept["joints"]}
-        out["warnings"] += done.pop("warnings")
+        out["warnings"] += done.pop("warnings") + _respected(done.pop("by_hand"))
         return out | done
     was, g = ctx.geometry.meta(part.geometry), _store(ctx, r.body, r.name)
     out = {"part": p.part, "name": r.name, "preview": p.preview, "volume_before_mm3": round(was.volume, 2), "steps_reused": r.reused, **_told(r, g)}
@@ -349,8 +362,9 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
             out["warnings"].append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
     if p.drift != "stop":
         record.keep(ctx.doc, {k: v for k, v in record.notes(ctx.doc).items() if k != p.part})
-    _dress(ctx, ctx.doc.parts[p.part], r.name, r.settings)
-    _keep(ctx.doc, {**designs(ctx.doc), p.part: {"source": source, "geometry": g.id, "original": original}})
+    said, by_hand = _dress(ctx, ctx.doc.parts[p.part], r.name, r.settings, mine.get("said"))
+    out["warnings"] += _respected({r.name: by_hand})
+    _keep(ctx.doc, {**designs(ctx.doc), p.part: {"source": source, "geometry": g.id, "original": original, "said": said}})
     ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
     return out
 

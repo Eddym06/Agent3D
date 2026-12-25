@@ -19,7 +19,7 @@ Siempre responde 200 con:
 - **Imágenes:** llegan en PNG, o en JPEG si pesan mucho (mira `mime`); entrégalas al modelo como contenido de imagen. Si tu API no las admite en el resultado de herramienta, ponlas en un mensaje de usuario justo después.
 - **Permisos:** quita `confirmed` de los argumentos que produzca el modelo. Ante `confirmation_required`, pregunta a la persona y repite tú con `confirmed: true`.
 - **Orden:** ejecuta en serie las herramientas que modifican; las consultas pueden ir en paralelo.
-- **Resultados grandes:** `result_too_large` significa que la acción se hizo pero la respuesta no cabe. Pide menos.
+- **Resultados grandes:** una respuesta enorme llega resumida, con `ok: true` y en `shortened` lo que se quitó («pieces: sin steps»). La acción se hizo: no la repitas. Si necesitas lo que falta, pide menos cosas a la vez.
 
 Ejemplo completo sin dependencias: `examples/api/agente_minimo.py`. Le da al modelo esta skill como instrucciones y una herramienta para leer las guías.
 

@@ -16,10 +16,11 @@ from ...core.errors import A3DError
 from ...core.models import Document, Motor, Pose, Vec3
 from ...core.project import new_id
 from .joints import get_joint, refresh_values
-from .kinematics import DOFS, Mechanism, pose_matrix
+from .kinematics import DOFS, Mechanism, limits_of, pose_matrix
 from .mjc import MM, build
 from .shapes import convex_parts, solid
 from .simulate import (
+    PHANTOM,
     Load,
     Plan,
     Stop,
@@ -35,6 +36,7 @@ from .simulate import (
     summarize,
 )
 
+CLOSE = 0.2  # mm: en borrador, un choque a más distancia que esta entre piezas reales pide su forma de verdad
 KEEP = 5  # simulaciones que viajan con el proyecto
 router = APIRouter()
 
@@ -206,6 +208,20 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     job.progress(None, "Montando el modelo físico")
     make = lambda skip: build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip)  # noqa: E731
     built = make(frozenset())
+    fine: set[str] = set()  # geometrías que en borrador se calcularon con su forma de verdad
+
+    def refine(pids: set[str]) -> bool:
+        """En borrador, da su forma de verdad a las piezas cuya envolvente choca donde la pieza no llega. False si ya la tenían."""
+        more = {doc.parts[x].geometry for x in pids} - fine if p.draft else set()
+        if not more:
+            return False
+        job.progress(None, "Afinando la forma de unas piezas")
+        hulls.update(convex_parts(ctx.app.jobs, store, sorted(more), draft=False, job=job, names={x.geometry: x.name for x in reversed(doc.parts.values())}))
+        fine.update(more)
+        return True
+
+    while built.false_start and refine(built.false_start):
+        built = make(frozenset())
     moving = [i for i in range(1, built.model.nbody)]
     if not moving:
         raise A3DError("nothing_moves", "Todas las piezas están fijas: no hay nada que simular.",
@@ -229,7 +245,10 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     skip: frozenset[tuple[str, str]] = frozenset()
     for attempt in range(4):
         rec = simulate(built, plan, lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")))
-        fake = phantoms(doc, store, built, rec)
+        fake = phantoms(doc, store, built, rec, CLOSE if p.draft else PHANTOM)
+        if fake and attempt < 3 and refine({x for a, b, _ in fake for x in (a, b)}):
+            built = make(skip)
+            continue
         # Entre piezas del mismo mecanismo se puede prescindir de un choque falso; una pieza suelta se caería.
         linked = {(a, b) for a, b, _ in fake if built.mech.component[built.mech.body_of[a]] == built.mech.component[built.mech.body_of[b]]}
         if not linked or attempt == 3:
@@ -392,6 +411,16 @@ def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
             ctx.doc.parts[pid].pose = Pose(position=tuple(q[:3].tolist()), quat=tuple(q[3:].tolist()))
             moved += 1
     refresh_values(ctx.doc)
+    # La física deja pasar un tope unas décimas: guardada así, la posición no valdría para empezar otra simulación.
+    for j in ctx.doc.joints.values():
+        if not DOFS[j.type] or (lim := limits_of(j)[0]) is None:
+            continue
+        if 1e-3 < max(lim.lower - j.value, j.value - lim.upper) <= max(0.03 * (lim.upper - lim.lower), 0.05):
+            mech = Mechanism.build(ctx.doc, prefer=j.id)
+            target = mech.values(j)
+            target[0] = min(max(j.value, lim.lower), lim.upper)
+            mech.apply(mech.solve(j, target)[0])
+            refresh_values(ctx.doc)
     return {"time": float(run.times[i]), "parts": moved}
 
 

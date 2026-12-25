@@ -11,7 +11,6 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `params_invalid` | Falta un parámetro o tiene mal tipo o rango | El mensaje dice cuál. Mira [herramientas.md](../references/herramientas.md) |
 | `confirmation_required` | La acción necesita permiso | Enseña `message` al usuario. Repite con `confirmed: true` solo si acepta |
 | `not_for_agents` | Esa acción es solo de la persona | Pídesela al usuario |
-| `result_too_large` | Se hizo, pero la respuesta no cabe | **No la repitas.** Consulta una parte más pequeña |
 | `nothing_to_undo`, `nothing_to_redo` | No hay más cambios en esa dirección | No insistas |
 | `process_timeout` | Tardó demasiado | Repite con `draft: true` o con menos piezas |
 | `offline` | Agent3D no está abierto | Pide al usuario que lo abra |

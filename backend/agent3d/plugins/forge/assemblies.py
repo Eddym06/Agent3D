@@ -50,9 +50,10 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
     if checks := rules(r):
         out |= {"checks": checks, "checks_ok": all(c["ok"] for c in checks)}
     if r.clears:
-        out["clears"] = [c.to_dict() for c in r.clears]
+        still = {j.name for j in r.joints if j.type == "fixed"}  # su valor es siempre cero: con cien tornillos taparían lo demás
+        out["clears"] = [_without(c.to_dict(), still) for c in r.clears]
     if r.reaches:
-        out["reaches"] = [x.to_dict() for x in r.reaches]
+        out["reaches"] = [_without(x.to_dict(), {j.name for j in r.joints if j.type == "fixed"}) for x in r.reaches]
     if r.skipped:
         out["skipped"] = r.skipped
     warnings = list(r.notes)
@@ -65,6 +66,15 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
     if any(j.type == "ball" and j.limits for j in r.joints):
         warnings.append("Los topes de una rótula solo frenan en la física, y como un cono: cuenta el de arriba.")
     return out | {"warnings": warnings}
+
+
+def _without(told: dict[str, Any], names: set[str]) -> dict[str, Any]:
+    """Quita de las posiciones (`values`, `at`…) las uniones que no se mueven."""
+    def clean(k: str, v: Any) -> Any:
+        if isinstance(v, dict) and (k in ("values", "at") or k.endswith("_values")):
+            return {n: x for n, x in v.items() if n not in names}
+        return [_without(x, names) if isinstance(x, dict) else x for x in v] if isinstance(v, list) else v
+    return {k: clean(k, v) for k, v in told.items()}
 
 
 def rules(r: engine.Result | engine.AssemblyResult) -> list[dict[str, Any]]:
@@ -129,8 +139,8 @@ def _add(ctx: Context, source: str, sid: str, gid: str | None, p: engine.PieceOu
     pid, home = new_id("p"), matrix_pose(shift @ p.matrix)
     ctx.doc.geometries[g.id] = g
     ctx.doc.parts[pid] = Part(id=pid, name=p.label[:120], geometry=g.id, parent=gid if gid in ctx.doc.groups else None, home=home, pose=home.model_copy())
-    dress(ctx, ctx.doc.parts[pid], p.label, p.settings)
-    return {pid: {"source": source, "geometry": g.id, "original": None, "set": sid, "piece": p.name, "at": matrix_pose(p.matrix).model_dump(mode="json")}}
+    said, _ = dress(ctx, ctx.doc.parts[pid], p.label, p.settings)
+    return {pid: {"said": said, "source": source, "geometry": g.id, "original": None, "set": sid, "piece": p.name, "at": matrix_pose(p.matrix).model_dump(mode="json")}}
 
 
 def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, Geometry], mine: dict[str, dict[str, Any]], sid: str, kept: dict[str, Any], dress: Any,
@@ -150,6 +160,7 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     common = next(iter(shifts.values()), np.eye(4))
     out: dict[str, dict[str, Any]] = {}
     moved = False
+    by_hand: dict[str, list[str]] = {}
     for p in r.pieces:
         g = shapes[p.name]
         if p.name not in shifts:
@@ -167,8 +178,8 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
             if done["references_lost"]:
                 warnings.append(f"En «{p.label}», alguna medida, nota o estudio apuntaba a una cara que ya no está.")
             suspects += done["suspect_joints"]
-        dress(ctx, doc.parts[pid], p.label, p.settings)
-        out[pid] = {**mine[pid], "source": source, "geometry": g.id, "at": matrix_pose(p.matrix).model_dump(mode="json")}
+        said, by_hand[p.label] = dress(ctx, doc.parts[pid], p.label, p.settings, mine[pid].get("said"))
+        out[pid] = {**mine[pid], "said": said, "source": source, "geometry": g.id, "at": matrix_pose(p.matrix).model_dump(mode="json")}
     before = {name: doc.joints[jid].model_dump(exclude={"value"}) for name, jid in kept.get("joints", {}).items() if jid in doc.joints}
     ids = members(out, sid)
     joints = _links(doc, r, ids, shifts, kept.get("joints", {}))
@@ -184,7 +195,7 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     suspects = list({s["joint"]: s for s in suspects if s["joint"] in doc.joints and s["joint"] not in ours}.values())
     if suspects:
         warnings.append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
-    return out, {**kept, "joints": joints, "couplings": couplings}, {"warnings": warnings, **({"suspect_joints": suspects} if suspects else {})}
+    return out, {**kept, "joints": joints, "couplings": couplings}, {"warnings": warnings, "by_hand": by_hand, **({"suspect_joints": suspects} if suspects else {})}
 
 
 def _pose(at: dict[str, Any]) -> Any:

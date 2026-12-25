@@ -11,6 +11,7 @@ from nanocct.BRepOffsetAPI import BRepOffsetAPI_DraftAngle, BRepOffsetAPI_MakeTh
 from nanocct.gp import gp_Dir, gp_Pln, gp_Pnt
 from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 
+from ....core.errors import A3DError
 from ...retouch import solid
 from .. import bind as b
 from ..body import Body, Root, adopt, center, volume
@@ -20,7 +21,7 @@ from ..registry import Field, op
 
 BLOCK = "pie = add box [40, 30, 10] mm at [0, 0, 0]\n"
 EDGES = [Field("size", "size", "Radio, o lado del chaflán", True, bare=True), Field("edges", "edges", "a.top & b.front (entre dos caras), a.top (todas las suyas) o all", True, bare=True),
-         Field("convex", "flag", "Solo las que sobresalen"), Field("concave", "flag", "Solo los rincones")]
+         Field("convex", "flag", "Solo las que sobresalen"), Field("concave", "flag", "Solo los rincones"), Field("fitting", "flag", "Donde quepa: deja vivas las aristas que no lo admiten y dice cuáles")]
 
 
 def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
@@ -39,9 +40,40 @@ def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
     if not solid._ok(shape) or abs(volume(shape) - e.body.volume) < 1e-9:  # type: ignore[arg-type]
         if e.quick:
             raise Wrong("esa medida no cabe en esas aristas.")
-        shape, job = solid.soften(e.body.shape, [x.wrapped for x in edges], a.size, word == "chamfer"), None  # Vuelve a intentarlo y, si no cabe, dice el mayor que sale
+        names, job = _edge_names(e, edges), None
+        if a.fitting:
+            shape, left = solid.soften_fitting(e.body.shape, [x.wrapped for x in edges], a.size, word == "chamfer")
+            if left:
+                e.notes.append(f"{step}: quedan vivas {len(left)} de {len(edges)} aristas, donde no cabe: {'; '.join(names[i] for i in left[:6])}{'…' if len(left) > 6 else ''}.")
+                edges = [x for i, x in enumerate(edges) if i not in left]
+        else:
+            try:  # Vuelve a intentarlo y, si no cabe, dice el mayor que sale y en qué aristas
+                shape = solid.soften(e.body.shape, [x.wrapped for x in edges], a.size, word == "chamfer", names)
+            except A3DError as error:
+                if error.code == "retouch_failed" and len(edges) > 1:
+                    raise A3DError(error.code, error.message, status=error.status, details=error.details, hint=f"{error.hint or ''} Con «fitting» al final de la línea se hacen las que lo admiten.".strip()) from None
+                raise
     e.body = adopt(e.body, shape, step, *([job] if job else []))
     return f"{'Chaflán' if word == 'chamfer' else 'Redondeo'} de {a.size:g} mm en {len(edges)} {'arista' if len(edges) == 1 else 'aristas'}".replace(".", ",")
+
+
+def _edge_names(e: Engine, edges: list[Any]) -> list[str]:
+    """Cada arista como se escribiría en el texto: las dos caras entre las que está, y por dónde cae."""
+    named: dict[Any, str] = {}
+    for root in e.body.roots:
+        good = sorted((n.replace("|", ".") for n in root.names if "|f_" not in n and not n.endswith("|new")), key=lambda n: (n.count("["), len(n)))
+        for f in root.faces:
+            if good:
+                named.setdefault(f, good[0])
+    around: dict[Any, list[str]] = {}
+    for f in e.body.shape.faces():
+        for x in f.edges():
+            around.setdefault(x, []).append(named.get(f, "?"))
+    out = []
+    for x in edges:
+        p = x.position_at(0.5)
+        out.append(f"{' & '.join(dict.fromkeys(around.get(x, ['?'])))} en [{', '.join(f'{v:.4g}' for v in (p.X, p.Y, p.Z))}]")
+    return out
 
 
 def _unfolded(shape: Any, hint: str) -> None:
