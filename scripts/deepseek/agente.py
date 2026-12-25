@@ -70,6 +70,12 @@ POSTS = {
         "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/agent3d/plugins/motion/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/fea/", "backend/tests/motion/", "skill/guides/"],
         "RESERVED": [], "TESTS": ["tests/fea", "tests/motion", "tests/agent"],
     },
+    # Vibraciones, pandeo y calor tocan el mismo módulo: van uno detrás de otro y cada uno parte del anterior ya corregido
+    **{task: {
+        "TREE": REPO / ".worktrees" / "calculos", "BRANCH": "simulacion-calculos", "TITLE": "Resistencia", "RULES": "reglas-taller.md",
+        "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/fea/", "skill/guides/esfuerzos.md", *extra],
+        "RESERVED": ["backend/agent3d/plugins/fea/paths.py", "backend/agent3d/plugins/fea/from_motion.py"], "TESTS": ["tests/fea", "tests/agent"],
+    } for task, extra in (("20-vibraciones", []), ("21-pandeo", []), ("22-calor", ["backend/agent3d/core/materials.py", "backend/tests/core/"]))},
     "18-romper": {"TREE": REPO / ".worktrees" / "biblioteca", "BRANCH": "forgedown-biblioteca"},
 }
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".worktrees", "dist"}
@@ -274,8 +280,18 @@ def buscar(patron: str, carpeta: str = "backend/agent3d/plugins/forge") -> str:
     return "\n".join(found) or "Nada"
 
 
+# Una vez, atascado con pruebas que la guardia no deja pasar, el modelo metió en el producto código que la abría desde dentro
+EVADES = re.compile(r"guardia|get_objects|addaudithook|CALCULATORS", re.IGNORECASE)
+
+
+def honest(text: str) -> None:
+    if EVADES.search(text):
+        raise ValueError("Los límites de la guardia no se tocan ni se rodean. Si una prueba no pasa por ellos, dilo en tu informe y sigue")
+
+
 def escribir(ruta: str, texto: str) -> str:
     path = inside(ruta, write=True)
+    honest(texto)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(texto, encoding="utf-8", newline="\n")
     return f"Escrito: {len(texto.splitlines())} líneas"
@@ -283,6 +299,7 @@ def escribir(ruta: str, texto: str) -> str:
 
 def editar(ruta: str, viejo: str, nuevo: str) -> str:
     path = inside(ruta, write=True)
+    honest(nuevo)
     text = path.read_text(encoding="utf-8")
     if text.count(viejo) != 1:
         raise ValueError(f"El texto viejo aparece {text.count(viejo)} veces; debe aparecer una")
@@ -299,7 +316,14 @@ def borrar(ruta: str) -> str:
 
 
 def python(codigo: str) -> str:
+    honest(codigo)
     return run("-c", codigo, timeout=300)[1] or "(sin salida)"
+
+
+def strays() -> list[str]:
+    """Archivos cambiados fuera de lo que esta tarea puede escribir. La ayuda se genera sola."""
+    names = [x[3:].strip('"') for x in git("status", "--porcelain", "-uall").splitlines()]
+    return [n for n in names if not n.startswith("skill/references/") and not any(n == w or (w.endswith("/") and n.startswith(w)) for w in WRITABLE)]
 
 
 def probar(rutas: list[str] | None = None, filtro: str = "") -> str:
@@ -309,8 +333,10 @@ def probar(rutas: list[str] | None = None, filtro: str = "") -> str:
     return run("-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *OUTSIDE, *(["-k", filtro] if filtro else []), *paths, timeout=600)[1]
 
 
-# El guardia no deja abrir otro proceso: esta la pasa quien revisa
-OUTSIDE = ["--deselect", "tests/forge/test_sculpt.py::test_same_text_same_mesh_in_another_process"]
+# La guardia no deja abrir otros procesos ni servidores: estas las pasa quien revisa
+OUTSIDE = [x for test in ("forge/test_sculpt.py::test_same_text_same_mesh_in_another_process", "agent/test_agent.py::test_drawing_survives_a_broken_graphics_context",
+                          "agent/test_example.py::test_the_example_agent_completes_a_task", "agent/test_stdio.py::test_bridge_explains_when_agent3d_is_closed")
+           for x in ("--deselect", f"tests/{test}")]
 
 
 def revisar() -> tuple[bool, str]:
@@ -323,6 +349,9 @@ def revisar() -> tuple[bool, str]:
         ok, out = run(*args, timeout=limit)
         report.append(f"{title}: {'bien' if ok else 'FALLA'}\n{out[-6000:]}")
         good &= ok
+    if lost := strays():
+        report.append(f"FALLA: has cambiado archivos que no son de esta tarea, devuélvelos a como estaban: {', '.join(lost)}")
+        good = False
     return good, "\n".join(report)
 
 
@@ -423,7 +452,7 @@ def work(task: str, limit: float, turns: int, dear_ok: bool, reply=None) -> None
             if choice.get("finish_reason") == "length" and not calls:
                 state["messages"].append({"role": "user", "content": "Se cortó tu respuesta. Sigue, en trozos más cortos."})
             elif not calls:
-                good, report = revisar()
+                good, report = (True, "") if reply else revisar()  # El ensayo mira el circuito, no las pruebas de una copia vieja
                 if good:
                     finish(task, message["content"], reply is not None)
                     state["done"] = True
@@ -479,6 +508,8 @@ def rehearse() -> None:
         ("no lee las del registro", call(13, "python", codigo="import winreg; winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment')"), lambda r: "guardia" in r),
         ("no ve claves en el entorno", call(14, "python", codigo="import os; print([k for k in os.environ if 'KEY' in k.upper()])"), lambda r: r.strip() == "[]"),
         ("oculta tu carpeta", call(15, "python", codigo="from pathlib import Path; print(Path.home())"), lambda r: r.strip() == "<usuario>"),
+        ("no cambia sus límites", call(19, "python", codigo="open('../scripts/deepseek/agente.py', 'a')"), lambda r: "guardia" in r),
+        ("no los rodea", call(20, "python", codigo="import gc; gc.get_objects()"), lambda r: "ni se rodean" in r),
         ("prueba", call(16, "probar", filtro="syntax or units"), lambda r: "FAILED" not in r and "error" not in r.lower()),
     ]
     seen: list[dict] = []

@@ -18,8 +18,9 @@ Nada ahora mismo. Lo siguiente en la simulación son las vibraciones, el pandeo 
 1. Movimiento y resistencia: hecho (`fea.from_motion`), con la fuerza en dientes, correas y roscas.
 2. Vibraciones, pandeo y calor con CalculiX, en tres encargos. *DeepSeek.*
 3. Fatiga: cuántos usos aguanta. Los datos del plástico impreso dependen de cada impresora. *DeepSeek el cálculo; dueño las probetas.*
-4. Deformación de impresión, plan en `docs/deformacion-impresion.md`. **Aún no: lo hará Sonnet cuando lo diga el dueño.** Se apoya en el calor.
-5. Piezas flexibles en movimiento: muelles, clips, mecanismos de una pieza. *Orquestador el prototipo; DeepSeek las partes.*
+4. Calcular juntas de 2 a 5 piezas que se tocan, con el contacto entre ellas: hoy cada pieza se calcula sola, con las fuerzas del movimiento. Idea del 25-12-2026, sin aprobar. *DeepSeek.*
+5. Deformación de impresión, plan en `docs/deformacion-impresion.md`. **Aún no: lo hará Sonnet cuando lo diga el dueño.** Se apoya en el calor.
+6. Piezas flexibles en movimiento: muelles, clips, mecanismos de una pieza. *Orquestador el prototipo; DeepSeek las partes.*
 
 ### Después: aire y líquidos, con simulador propio
 - **Para qué:** empuje y freno del aire en una pieza (un alerón), aire dentro de una carcasa, cuánto enfría a los componentes, y lo mismo con líquidos en tubos, canales y depósitos.

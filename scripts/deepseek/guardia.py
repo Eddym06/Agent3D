@@ -40,6 +40,8 @@ def _write(path):
         raise PermissionError(f"guardia: no se escribe ni se borra fuera de la copia de trabajo: {path.name}")
     if path and _inside(path, [ROOT / ".git"]):
         raise PermissionError("guardia: .git no se toca")
+    if path and _inside(path, [ROOT / "scripts"]):
+        raise PermissionError("guardia: scripts/ no se toca; los límites no se cambian desde dentro")
 
 
 def _read(path):
