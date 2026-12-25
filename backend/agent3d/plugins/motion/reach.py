@@ -39,6 +39,7 @@ CONSTRAINT_TOL = 1e-3  # mm o su equivalente en la escala de los lazos
 DEDUPE_DEG, DEDUPE_MM = 0.05, 0.01
 LIMIT_TOL = 1e-3
 MAX_SEEDS_OPEN = 24  # posiciones de partida para cadenas largas
+MORE_SEEDS = 72  # las que se añaden antes de decir que no llega
 HALTON_BASES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
 COLLISION_TOL_MM = 0.05
 
@@ -358,8 +359,12 @@ class Problem:
             if pos <= solve_mm and deg <= solve_deg and rest <= CONSTRAINT_TOL:
                 break
             J = self.jacobian(x, res, state, use_orientation)
-            A = J.T @ J
             g = J.T @ res
+            # Una junta en su tope que querría seguir más allá se deja quieta en este paso: si no, arrastra a las demás a un sitio falso.
+            stuck = ((x <= self.lower + 1e-9) & (g > 0)) | ((x >= self.upper - 1e-9) & (g < 0))
+            J = np.where(stuck, 0.0, J)
+            g = np.where(stuck, 0.0, g)
+            A = J.T @ J
             diag = np.diag(A)
             improved = False
             for _ in range(12):
@@ -530,30 +535,40 @@ class Problem:
                 if not any(np.allclose(cand, old, atol=1e-9) for old in out):
                     out.append(cand)
         else:
-            count = min(MAX_SEEDS_OPEN, 6 + 3 * n)
-            for k in range(1, count + 1):
-                row = []
-                for i, v in enumerate(self.vars):
-                    u = _halton(k, HALTON_BASES[i % len(HALTON_BASES)])
-                    if v.lower is not None and v.upper is not None:
-                        row.append(v.lower + u * (v.upper - v.lower))
-                    elif v.kind == "t":
-                        scale = max(50.0, dist)
-                        row.append(base[i] + (u - 0.5) * 2 * scale)
-                    else:
-                        row.append(base[i] + (u - 0.5) * 360.0)
-                cand = self.clip(np.array(row, float))
+            for cand in self._spread(1, min(MAX_SEEDS_OPEN, 6 + 3 * n), dist):
                 if not any(np.allclose(cand, old, atol=1e-9) for old in out):
                     out.append(cand)
+        return out
+
+    def _spread(self, first: int, count: int, dist: float) -> list[np.ndarray]:
+        """Posiciones repartidas por todo el recorrido de las juntas, siempre las mismas (sucesión de Halton)."""
+        base = self.clip(self.initial.copy())
+        out = []
+        for k in range(first, first + count):
+            row = []
+            for i, v in enumerate(self.vars):
+                u = _halton(k, HALTON_BASES[i % len(HALTON_BASES)])
+                if v.lower is not None and v.upper is not None:
+                    row.append(v.lower + u * (v.upper - v.lower))
+                elif v.kind == "t":
+                    row.append(base[i] + (u - 0.5) * 2 * max(50.0, dist))
+                else:
+                    row.append(base[i] + (u - 0.5) * 360.0)
+            out.append(self.clip(np.array(row, float)))
         return out
 
     def solve_all(self, reference: dict[str, list[float]] | None = None, use_orientation: bool = True,
                   tolerance_mm: float = DEFAULT_TOL_MM, tolerance_deg: float = DEFAULT_TOL_DEG) -> list[Candidate]:
         seeds = self.seeds(reference)
+        tried = len(seeds)
+        # Las de más solo se usan si las primeras no llegan, y basta con que llegue una.
+        seeds += self._spread(MAX_SEEDS_OPEN + 1, MORE_SEEDS, self.arm)
         found: list[Candidate] = []
         relax_mm = max(1e-4, tolerance_mm * 0.05)
         relax_deg = max(1e-4, tolerance_deg * 0.05)
-        for seed in seeds:
+        for k, seed in enumerate(seeds):
+            if k >= tried and found:
+                break
             x, res, state = self.optimize(seed, use_orientation=use_orientation, max_iter=70,
                                           solve_mm=relax_mm, solve_deg=relax_deg)
             cand = self._candidate(x, state, reference)
@@ -810,7 +825,7 @@ def _closest_error(problem: Problem, cand: Candidate, reference: dict[str, list[
     }
     if index is not None:
         details["index"] = index
-    message = f"No llega a ese destino: el punto más cercano queda a {cand.error_mm:.4g} mm y {cand.error_deg:.4g}°. {reason}"
+    message = f"No encontré cómo llegar a ese destino: lo más cerca que queda es a {cand.error_mm:.4g} mm y {cand.error_deg:.4g}°. {reason}"
     return A3DError("reach_unreachable", message, status=422, hint=hint, details=details)
 
 

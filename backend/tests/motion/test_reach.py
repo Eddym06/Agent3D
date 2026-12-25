@@ -9,6 +9,8 @@ import numpy as np
 import pytest
 from build123d import Box
 
+from agent3d.plugins.motion.kinematics import pose_matrix
+
 
 def arm2(rt, run, add):
     """Brazo plano de dos eslabones de 100 mm, ejes en Z. Devuelve ids de juntas."""
@@ -217,7 +219,7 @@ def test_path_without_preview_leaves_the_last_point(rt, run, add):
     out = run("joints.reach", part="p_link2", point=[50, 0, 0], path=[[100, 100, 0], [100, -100, 0]])
     assert out["preview"] is False and out["moved_parts"]
     # El estado final es exactamente el último destino.
-    from agent3d.plugins.motion.kinematics import pose_matrix
+
     part = rt.project.document.parts["p_link2"]
     p = (pose_matrix(part.pose) @ np.array([50.0, 0, 0, 1.0]))[:3]
     assert p == pytest.approx([100, -100, 0], abs=0.05)
@@ -265,7 +267,7 @@ def test_six_axis_arm_is_fast(rt, run, add):
     # Un destino conocido: se mueve a una configuración y se pide volver al punto desde cero.
     for j, value in zip(joints, [15, -25, 35, -20, 10, 40], strict=True):
         run("joints.set_value", joint=j, value=value)
-    from agent3d.plugins.motion.kinematics import pose_matrix
+
     doc = rt.project.document
     part = doc.parts["p_l5"]
     m = pose_matrix(part.pose)
@@ -285,3 +287,37 @@ def test_bad_inputs_are_explained(rt, run, add, fail):
     assert fail("joints.reach", part="p_link2", point=[0, 0, 0], target=[0, 0, 0], path=[[1, 0, 0]])["code"] == "params_invalid"
     assert fail("joints.reach", part="p_link2", point=[0, 0, 0], target=[0, 0, 0], orientation=[0, 0, 0, 0])["code"] == "params_invalid"
     assert fail("joints.reach", part="p_base", point=[0, 0, 0], target=[1, 0, 0])["code"] in ("reach_fixed", "params_invalid")
+
+
+def test_random_arms_go_back_where_they_were(add, run, rt):
+    """Brazos de 2 a 7 juntas al azar: se mueven, se apunta dónde quedó un punto, vuelven a cero y tienen que saber regresar.
+    El resultado se mide en la pose de la pieza, no con lo que dice el buscador."""
+    rng = np.random.default_rng(5)
+    local = np.array([30.0, 5.0, -7.0])
+    for arm in range(8):
+        if arm:
+            run("project.new", discard=True)
+        last, at = add(f"base{arm}", Box(10, 10, 10)), np.zeros(3)
+        run("joints.create", type="fixed", child=last)
+        for i in range(int(rng.integers(2, 8))):
+            at = at + rng.uniform(-60, 60, 3)
+            part = add(f"a{arm}_{i}", Box(8, 8, 8), pos=tuple(at))
+            slide, axis = rng.random() < 0.25, rng.normal(size=3)
+            reach = 60 if slide else 150
+            run("joints.create", type="slider" if slide else "revolute", parent=last, child=part, origin=at.tolist(),
+                axis=(axis / np.linalg.norm(axis)).tolist(), limits={"lower": -reach, "upper": reach})
+            last = part
+        joints = [j for j in rt.project.document.joints.values() if j.type != "fixed"]
+        for oriented in (False, True):
+            for j in joints:
+                run("joints.set_value", joint=j.id, value=float(rng.uniform(j.limits.lower, j.limits.upper)))
+            goal = pose_matrix(rt.project.document.parts[last].pose)
+            target = goal[:3, :3] @ local + goal[:3, 3]
+            quat = list(rt.project.document.parts[last].pose.quat)
+            run("joints.reset")
+            run("joints.reach", part=last, point=local.tolist(), target=target.tolist(), **({"orientation": quat} if oriented else {}))
+            got = pose_matrix(rt.project.document.parts[last].pose)
+            assert np.linalg.norm(got[:3, :3] @ local + got[:3, 3] - target) < 0.06, (arm, oriented)
+            assert not oriented or np.abs(got[:3, :3] - goal[:3, :3]).max() < 2e-3, arm
+            assert all(j.limits.lower - 1e-6 <= rt.project.document.joints[j.id].value <= j.limits.upper + 1e-6 for j in joints)
+            run("joints.reset")
