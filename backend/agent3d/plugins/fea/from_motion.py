@@ -840,9 +840,9 @@ def _solve_candidate(ccx: Path, mesh: msh.TetMesh, geo: Geometry, material: Any,
 
 class FromMotionParams(Params):
     run: str | None = Field(None, description="Id de la simulación guardada; vacío = la última")
-    parts: list[str] | None = Field(None, description="Piezas a calcular; vacío = las que reciben carga en la simulación")
-    instants: int = Field(3, ge=1, le=8, description="Instantes por pieza que se calculan (los peores por carga real: fuerza, par, contactos e inercia)")
-    quality: Quality = Field("normal", description="draft = rápido y aproximado; normal; fine = más elementos, puede tardar minutos y usar varios GB")
+    parts: list[str] | None = Field(None, description="Vacío = las propias con más carga")
+    instants: int = Field(3, ge=1, le=8, description="Cuántos de los peores instantes de cada pieza")
+    quality: Quality = Field("normal", description="draft = rápido y aproximado; fine puede tardar minutos")
 
 
 @command("fea.from_motion", "Resistencia desde una simulación", kind="control", job=True, targets=lambda p: p.parts or [], examples=[

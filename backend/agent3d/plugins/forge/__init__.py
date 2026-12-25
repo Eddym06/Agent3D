@@ -191,7 +191,7 @@ def learn(ctx: Context, p: LearnParams) -> dict[str, Any]:
 class CreateParams(Params):
     source: str = Field(min_length=10, max_length=syntax.MAX_SOURCE, description=SOURCE)
     preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
-    travels: bool = Field(True, description="En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true")
+    travels: bool = Field(True, description="false se salta clear y reach, lo lento de un conjunto, mientras ajustas. El último cambio, con true")
 
 
 @command("forge.create", "Crear piezas con ForgeDown", kind="edit", examples=[{"source": 'forgedown 1\npart "Separador" {\n  material pla\n  param alto = 8 mm in 4..20 "Alto"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}'}])
@@ -299,7 +299,7 @@ class EditParams(PartParams):
     source: str | None = Field(None, max_length=syntax.MAX_SOURCE, description="El texto entero")
     refresh: bool = Field(False, description="Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió")
     preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
-    travels: bool = Field(True, description="En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true")
+    travels: bool = Field(True, description="false se salta clear y reach, lo lento de un conjunto, mientras ajustas. El último cambio, con true")
     drift: Literal["stop", "discard", "rebase"] = Field("stop", description="Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva")
 
 
@@ -401,8 +401,7 @@ class TryParams(Params):
 @command("forge.try", "Probar los márgenes de un diseño", blocking=True, targets=lambda p: [p.part] if p.part else [], examples=[{"part": "p_1a2b3c4d"}])
 def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
     """Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno.
-    En un conjunto con reglas clear o reach, primero mira que todas las medidas se puedan construir y luego, con el tiempo que quede, recorre el
-    movimiento de las que se puedan: `travels_checked` dice cuántas."""
+    `travels_checked` dice en cuántas dio tiempo a recorrer clear y reach."""
     if (p.part is None) == (p.source is None):
         raise A3DError("one_design", "Da `part` o `source`, uno de los dos.", status=422)
     mine = _mine(ctx, p.part)[1] if p.part else {"source": p.source}

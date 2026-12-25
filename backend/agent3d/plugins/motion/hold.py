@@ -124,9 +124,8 @@ class _Statics:
 @command("joints.hold", "Esfuerzo para sostenerse", examples=[{}, {"loads": [{"part": "p_dedo", "mass": 0.1}]}])
 def hold(ctx: Context, p: HoldParams) -> dict[str, Any]:
     """Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de
-    `loads`. Sirve para elegir motores sin simular. `now` es como están las piezas; `worst`, la peor postura encontrada entre los
-    topes, y `worst_at`, cuál es. Si la junta tiene motor con tope, `margin` es cuántas veces le sobra en el peor caso. No cuenta
-    aceleraciones ni rozamiento: para mover hace falta margen."""
+    `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y
+    `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento."""
     if not ctx.doc.parts:
         raise A3DError("nothing_to_simulate", "No hay piezas.", hint="Importa o diseña algo primero.")
     s = _Statics(ctx, p.loads)

@@ -677,7 +677,7 @@ Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo g
 ### joints(do="hold")
 *Esfuerzo para sostenerse* · consulta
 
-Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es como están las piezas; `worst`, la peor postura encontrada entre los topes, y `worst_at`, cuál es. Si la junta tiene motor con tope, `margin` es cuántas veces le sobra en el peor caso. No cuenta aceleraciones ni rozamiento: para mover hace falta margen.
+Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento.
 
 - `loads` (lista de objeto): Lo que lleva encima, además de su peso
   - `part`* (texto): Pieza que la lleva, por ejemplo un dedo de la pinza
@@ -1991,7 +1991,7 @@ Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee ant
 
 - `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }, o un assembly con varias piezas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
-- `travels` (sí/no; por defecto `true`): En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true
+- `travels` (sí/no; por defecto `true`): false se salta clear y reach, lo lento de un conjunto, mientras ajustas. El último cambio, con true
 
 `forge({"do": "create", "source": "forgedown 1\npart \"Separador\" {\n  material pla\n  param alto = 8 mm in 4..20 \"Alto\"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}"})`  
 
@@ -2008,7 +2008,7 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
 - `source` (texto): El texto entero
 - `refresh` (sí/no; por defecto `false`): Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
-- `travels` (sí/no; por defecto `true`): En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true
+- `travels` (sí/no; por defecto `true`): false se salta clear y reach, lo lento de un conjunto, mientras ajustas. El último cambio, con true
 - `drift` (`stop` / `discard` / `rebase`; por defecto `"stop"`): Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva
 
 `forge({"do": "edit", "part": "p_1a2b3c4d", "params": {"ancho": 50}})`  
@@ -2037,7 +2037,7 @@ El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso s
 ### forge(do="try")
 *Probar los márgenes de un diseño* · consulta
 
-Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno. En un conjunto con reglas clear o reach, primero mira que todas las medidas se puedan construir y luego, con el tiempo que quede, recorre el movimiento de las que se puedan: `travels_checked` dice cuántas.
+Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno. `travels_checked` dice en cuántas dio tiempo a recorrer clear y reach.
 
 - `part` (texto): Una pieza con diseño
 - `source` (texto): O un texto, sin crear la pieza
@@ -2091,9 +2091,9 @@ Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra
 Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas de una simulación guardada de motion_simulate (juntas, contactos, peso e inercia del mismo instante). No hace falta sujetar nada. Devuelve las piezas de peor a mejor con su factor, tensión máxima (MPa) y dónde, cuánto se dobla (mm), el instante y las fuerzas que recibe; cada una queda guardada para fea_results(do="show"). `equilibrium_error_percent` dice si las fuerzas cuadran: por encima del 2 % no hay factor. Lee `warnings`: qué no se pudo calcular y qué reparto es orientativo. Es una estimación con cuerpos rígidos, no certifica nada.
 
 - `run` (texto): Id de la simulación guardada; vacío = la última
-- `parts` (lista de texto): Piezas a calcular; vacío = las que reciben carga en la simulación
-- `instants` (entero; de 1 a 8; por defecto `3`): Instantes por pieza que se calculan (los peores por carga real: fuerza, par, contactos e inercia)
-- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado; normal; fine = más elementos, puede tardar minutos y usar varios GB
+- `parts` (lista de texto): Vacío = las propias con más carga
+- `instants` (entero; de 1 a 8; por defecto `3`): Cuántos de los peores instantes de cada pieza
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado; fine puede tardar minutos
 
 `fea_results({"do": "from_motion", "run": "run_1a2b3c4d", "quality": "draft", "instants": 2})`  
 `fea_results({"do": "from_motion", "parts": ["p_brazo"], "instants": 1})`  
