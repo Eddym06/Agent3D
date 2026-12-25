@@ -177,7 +177,7 @@ def test_garden_catalog_edits_undo_and_bad_models(vise, job, run, fail):
     run("project.undo")
     assert run("scenes.demo_get")["actors"] == before["actors"]
     for model in sorted(k for k in loose if models()[k].source != "actor"):
-        if models()[model].stands == "table" and min(models()[model].size[:2]) > 400:  # No cabe junto al diseño, y se dice.
+        if models()[model].stands == "table" and min(models()[model].size[:2]) > 350:  # No cabe junto al diseño, y se dice.
             assert fail("scenes.demo_edit", add={"model": model})["code"] == "place_full"
             continue
         run("scenes.demo_edit", add={"model": model})
