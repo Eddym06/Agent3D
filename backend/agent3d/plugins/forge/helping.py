@@ -83,11 +83,28 @@ place, una vez por pieza; la de referencia, antes:
   place p at [x, y, z] dir x turn 30 deg         su origen en ese punto y su Z hacia dir
   place p on otra.paso.top at [x, y] lift 2 mm   apoyada en una cara plana, desde su centro
   place p on axis otra.paso.side lift 5 mm flip  su Z en el eje de un cilindro o agujero, desde donde empieza; flip le da la vuelta
-joint nombre = fixed | revolute | slider base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b. Una por pareja de piezas.
+joint nombre = fixed | revolute | slider | ball | cylindrical base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b (y slide a to b en cylindrical). Un motor se declara en la unión (tema coupled). Una por pareja de piezas.
 fit nombre = eje in agujero kind press | snap | turn | slide clearance holgura. Es por lado y se comprueba: el agujero mide eje + 2*holgura.
 SE NIEGA si dos piezas se cortan al montarlas. No mira los choques al mover: para eso, motion.
 CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto.
 COPIAS Y SUBCONJUNTOS: tema subassemblies (place con varios puntos, fila o círculo; assembly con nombre y medidas de entrada)."""
+
+COUPLED = """UNIONES ACOPLADAS, ENGRANAJES Y MOTORES (tema coupled)
+
+UNIONES. fixed, revolute, slider, ball y cylindrical. ball lleva su punto (at o una cara) y topes en grados. cylindrical gira y avanza por el mismo eje: limits para el giro (grados) y slide para el avance (mm).
+  joint r = ball base bola at [0, 0, 10] mm limits -30 deg to 30 deg
+  joint c = cylindrical base eje on base.eje.side limits -90 deg to 90 deg slide 0 mm to 8 mm
+MOTOR. En una unión móvil: motor torque 2 Nm speed 60 deg/s (giros) o motor force 20 N speed 30 mm/s (avances). Es un dato; una rótula o una unión fija no lo admiten.
+ENGRANAR Y COLOCAR. Mesh coloca la pieza B engranada con A, con distancia entre ejes y giro inicial calculados (también corona interior y desplazamiento de perfil):
+  mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
+  place salida on gear intermedio.pinon with salida.rueda
+ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la primera:
+  couple etapa = gear giro1 entrada.rueda giro2 intermedio.grande   // dientes; exterior gira al revés, corona al mismo lado
+  couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack
+  couple husillo = screw giro desliza pitch 2 mm
+  couple correa = belt giro1 rueda1 giro2 rueda2   // o belt giro1 giro2 ratio 2, o ratio giro1 giro2 2
+Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. Los acoples se devuelven como datos en `couplings`; el proyecto todavía no los guarda.
+SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) y unos ejes que no son paralelos. Un tren de tres ruedas sí vale."""
 
 SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
 
@@ -174,9 +191,10 @@ def _line(e: Entry) -> str:
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
-                      "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values()),
+                      "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
                       "SUPERFICIES: tema surfaces", "COMPRADAS: tema bought",
+                      "UNIONES ACOPLADAS Y MOTORES: tema coupled",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -194,6 +212,8 @@ def topic(name: str) -> str:
     table = {**OPS, **ASSEMBLY_OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
     if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
         return ASSEMBLY
+    if name in ("coupled", "couplings", "couple", "coupling", "acoples", "acople", "motor", "motores", "ball", "cylindrical", "mesh", "engranar"):
+        return COUPLED
     if name in ("subassemblies", "subassembly", "subconjunto", "subconjuntos", "copias", "repetir"):
         return SUBASSEMBLIES
     if name in ("surfaces", "superficies", "surface", "superficie"):

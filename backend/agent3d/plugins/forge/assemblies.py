@@ -34,15 +34,27 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
                "size": [round(b - a, 3) for a, b in zip(shapes[p.name].bbox_min, shapes[p.name].bbox_max, strict=True)], "volume_mm3": round(p.body.volume, 2), "steps": p.steps,
                **({"params": p.params} if p.params else {})} for p in r.pieces]
     box = r.body.shape.bounding_box()
+    said = [{k: v for k, v in {"name": j.name, "type": j.type, "parent": j.parent, "child": j.child,
+                                "limits": list(j.limits) if j.limits else None, "limits2": list(j.limits2) if j.limits2 else None,
+                                "motor": j.motor.model_dump(exclude_none=True) if j.motor else None}.items() if v is not None} for j in r.joints]
     out: dict[str, Any] = {"size": [round(v, 3) for v in (box.max - box.min)], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
-                           "joints": [{"name": j.name, "type": j.type, "parent": j.parent, "child": j.child, **({"limits": list(j.limits)} if j.limits else {})} for j in r.joints]}
+                           "joints": said}
     if r.fits:
         out["fits"] = [{"name": f.name, "kind": f.kind, "shaft": f.shaft_piece, "hole": f.hole_piece, "clearance": round(f.clearance, 4), "diameter": round(2 * f.shaft_radius, 4)} for f in r.fits]
+    if r.couplings:
+        out["couplings"] = [{k: v for k, v in {"name": c.name, "kind": c.kind, "first": c.first, "second": c.second, "ratio": round(c.ratio, 9),
+                                                   "pitch": round(c.pitch, 4) if c.pitch is not None else None}.items() if v is not None} for c in r.couplings]
+    if r.meshes:
+        out["meshes"] = [{"name": m.name, "first": f"{m.first_piece}.{m.first_gear}", "second": f"{m.second_piece}.{m.second_gear}",
+                          "distance": round(m.distance, 4), "rotation_deg": round(m.rotation_deg, 4)} for m in r.meshes]
     if checks := rules(r):
         out |= {"checks": checks, "checks_ok": all(c["ok"] for c in checks)}
     if r.skipped:
         out["skipped"] = r.skipped
-    return out | {"warnings": list(r.notes)}
+    warnings = list(r.notes)
+    if r.couplings:
+        warnings.append("Las relaciones entre uniones (couplings) se devuelven como datos: el proyecto aún no las guarda.")
+    return out | {"warnings": warnings}
 
 
 def rules(r: engine.Result | engine.AssemblyResult) -> list[dict[str, Any]]:
@@ -56,7 +68,10 @@ def _joint(j: engine.JointOut, jid: str, ids: dict[str, str], shift: np.ndarray,
     """La junta de una unión. Lo que el diseño no dice (motor, rozamiento) se conserva."""
     spot, axis = shift[:3, :3] @ np.array(j.origin) + shift[:3, 3], shift[:3, :3] @ np.array(j.axis)
     said = {"name": j.name, "type": j.type, "parent": ids[j.parent], "child": ids[j.child], "origin": tuple(float(x) for x in spot), "axis": tuple(float(x) for x in axis),
-            "limits": Limits(lower=j.limits[0], upper=j.limits[1]) if j.limits else None}
+            "limits": Limits(lower=j.limits[0], upper=j.limits[1]) if j.limits else None,
+            "limits2": Limits(lower=j.limits2[0], upper=j.limits2[1]) if j.limits2 else None}
+    if j.motor is not None:
+        said["motor"] = j.motor
     kept = was.model_dump(exclude={*said, "id", "value"}) if was and was.type == j.type else {}
     return Joint(id=jid, **said, **kept)
 
