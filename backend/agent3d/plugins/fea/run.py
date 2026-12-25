@@ -640,8 +640,11 @@ def _heads(app: Any) -> list[tuple[str, dict[str, Any]]]:
 
 
 def weakest(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """La pieza con menos margen; sin factor, la de más tensión."""
-    return min(rows, key=lambda r: (r["factor"] is None, r["factor"] if r["factor"] is not None else -(r["max_von_mises"] or 0)))
+    """La pieza con menos margen, sin contar el pico de un borde o una esquina viva; sin factor, la de más tensión."""
+    def order(r: dict[str, Any]) -> tuple[bool, float]:
+        factor = r.get("factor_away") or r["factor"]
+        return factor is None, factor if factor is not None else -(r["max_von_mises"] or 0)
+    return min(rows, key=order)
 
 
 def prune(app: Any) -> None:
@@ -728,6 +731,8 @@ def listing(app: Any) -> list[dict[str, Any]]:
                "kind": kind, "model": s.get("model"), "material_name": s.get("material_name"),
                "max_von_mises": _summary_value(s, "max_von_mises"), "max_displacement": _summary_value(s, "max_displacement"),
                "factor": s.get("factor"), "stale": stale is not None, "stale_reason": stale}
+        if s.get("factor_away"):
+            row["factor_away"] = s["factor_away"]
         if h.get("batch"):
             row["batch"] = h["batch"]
         if kind == "modes":
@@ -830,8 +835,11 @@ def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
         if row is None or row["kind"] != p.kind:
             # La misma pieza si ya tiene ese cálculo; si no, la última que lo tenga.
             of = [r for r in done if r["kind"] == p.kind]
-            row = next((r for r in of if row and r["part"] == row["part"]), of[0] if of else None)
+            same = next((r for r in of if row and r["part"] == row["part"]), None)
+            row = same or (of[0] if of else None)
             now.update(result=row and row["result"], all=False)
+            if row and not same and row.get("batch"):
+                now.update(result=weakest([r for r in of if r.get("batch") == row["batch"]])["result"], all=True)
     if p.part:
         ctx.part(p.part)
         of = [r for r in done if r["part"] == p.part]

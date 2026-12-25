@@ -32,6 +32,8 @@ def test_all_the_parts_of_a_motion_one_of_them_or_another_kind(rt, run, save):
     save("res_b", "p_b", 2, factor=0.5, batch="lote_1")
     save("res_c", "p_c", 3, factor=9.0, batch="lote_1")
     save("res_m", "p_a", 4, kind="modes")
+    run("fea.show", result="res_m")
+    assert run("fea.show", kind="stress")["result"] == "res_a"  # la misma pieza
     save("res_s", "p_a", 5, factor=2.0)
     every = run("fea.show", all=True)
     assert (every["result"], every["all"], every["kind"], every["visible"]) == ("res_b", True, "stress", True)

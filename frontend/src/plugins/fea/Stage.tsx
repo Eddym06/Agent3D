@@ -10,10 +10,10 @@ import { type Doc, useStore } from "../../core/store";
 import { IconButton, Slider } from "../../ui";
 import { themed, useSettledTheme } from "../motion/theme";
 import { decodeMesh, type PartMesh } from "../viewer/mesh";
-import { keepView } from "../viewer/state";
+import { keepView, useViewer } from "../viewer/state";
 import { sig } from "./panels";
-import { autoScale, buildGeometry, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, withShape } from "./result";
-import { activeStudy, enter, leave, load, scaleOf, show, type Study, useFea, useShared } from "./state";
+import { againstLimit, autoScale, buildGeometry, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, topOfAll, withShape } from "./result";
+import { activeStudy, enter, infoOf, leave, load, look, show, type Study, together, useFea, useShared } from "./state";
 import "./fea.css";
 
 const HOLD = "--fea-hold", LOAD = "--fea-load";
@@ -167,18 +167,26 @@ function useSymbols(study: Study | null, films: boolean) {
 
 // --- Mapa de colores --------------------------------------------------------------------------
 
-function useMap(result: Result | null, field: FieldKey, shown: boolean) {
+function useMap(results: Result[], field: FieldKey, top: number, shown: boolean) {
   const theme = useSettledTheme();
-  const part = result?.summary.part, exists = useStore((s) => !!s.document?.parts[part ?? ""] && s.document.parts[part!]!.geometry === result?.geometry);
+  // Una pieza que se borró o cambió de forma después de calcular no se pinta.
+  const alive = useStore((s) => results.filter((r) => s.document?.parts[r.summary.part]?.geometry === r.geometry).map((r) => r.id).join());
   useEffect(() => {
-    if (!result || !shown || !exists || !part) return;
+    if (!shown) return;
+    const ids = alive.split(","), off = results.filter((r) => ids.includes(r.id)).map((r) => paint(r, field, top));
+    return () => off.forEach((x) => x());
+  }, [results, field, top, shown, alive, theme]);
+}
+
+function paint(result: Result, field: FieldKey, top: number) {
+    const part = result.summary.part;
     return withScene((scene) => {
-      const built = buildGeometry(result, field), material = resultMaterial(topOf(result, field).top);
+      const built = buildGeometry(result, field), material = resultMaterial(top);
       const dark = edgeMaterial([12, 16, 20], 0.55, false), still = edgeMaterial(themed("--text-muted"), 0.6, true);
       const group = new Group(), moved = new LineSegments(built.edges, dark), rest = new LineSegments(built.edges, still);
       moved.frustumCulled = rest.frustumCulled = false;
       group.add(rest, moved);
-      const remove = scene.addLayer("fea.edges", group);
+      const remove = scene.addLayer(`fea.edges.${part}`, group);
       let on = false;
       const stop = every(() => {
         const node = scene.partObject(part);
@@ -193,26 +201,26 @@ function useMap(result: Result | null, field: FieldKey, shown: boolean) {
         built.surface.dispose(); built.edges.dispose(); material.dispose(); dark.dispose(); still.dispose();
       };
     });
-  }, [result, field, shown, exists, theme]);
 }
 
 /** Las demás piezas se quitan de en medio para elegir caras; con el resultado puesto quedan como contexto. */
-function useSurroundings(part: string | undefined, how: "hidden" | "ghost" | null) {
+function useSurroundings(kept: string, how: "hidden" | "ghost" | null) {
   const parts = useStore((s) => s.document?.parts);
   useEffect(() => {
-    if (!part || !how || !parts?.[part]) return;
-    const others = Object.keys(parts).filter((id) => id !== part);
+    const keep = kept.split(",");
+    if (!how || !parts || !keep.some((id) => parts[id])) return;
+    const others = Object.keys(parts).filter((id) => !keep.includes(id));
     return withScene((scene) => {
       others.forEach((id) => scene.setTransientVisibility(id, how));
       return () => others.forEach((id) => scene.setTransientVisibility(id, null));
     });
-  }, [part, how, parts]);
+  }, [kept, how, parts]);
 }
 
 const format = (v: number) => (v === 0 ? "0" : sig(v));
 
 /** Marca del máximo: sigue al punto deformado. */
-function Peak({ result, field }: { result: Result; field: FieldKey }) {
+function Peak({ result, field, weakest }: { result: Result; field: FieldKey; weakest?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const { top, over } = topOf(result, field);
   const values = result.values[field]!, index = useMemo(() => {
@@ -228,16 +236,18 @@ function Peak({ result, field }: { result: Result; field: FieldKey }) {
     if (scene && node?.visible) {
       const k = uniforms.uScale.value, at = [0, 1, 2].map((c) => result.positions[index * 3 + c]! + result.displacement[index * 3 + c]! * k);
       const s = scene.project(new Vector3(...(at as [number, number, number])).applyMatrix4(new Matrix4().copy(node.matrixWorld)).toArray());
+      // A la derecha está el panel: la etiqueta se escribe hacia el otro lado.
+      box.toggleAttribute("data-left", s.x > box.parentElement!.clientWidth * 0.55);
       if (s.visible) next = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)`;
     }
     if (box.dataset.at !== next) { box.dataset.at = next; box.style.transform = next; box.style.visibility = next ? "visible" : "hidden"; }
   }), [result, index]);
-  return <div className="fea-peak" ref={el} aria-hidden><i /><span>{t("fea.max")} <b className="mono">{format(top)}</b> {unit}</span></div>;
+  return <div className="fea-peak" ref={el} aria-hidden><i /><span>{weakest ? `${t("fea.weakest")}: ${weakest} ·` : t("fea.max")} <b className="mono">{format(top)}</b> {unit}</span></div>;
 }
 
-function Legend({ result, field, scale }: { result: Result; field: FieldKey; scale: number }) {
-  const shared = useShared(), { top, over } = topOf(result, field), unit = result.fields.find((f) => f.key === field)!.unit, marks = ticks(top);
-  const auto = useMemo(() => autoScale(result), [result]), limit = field === "von_mises" ? result.summary.strength.yield : null;
+function Legend({ results, field, scale, auto }: { results: Result[]; field: FieldKey; scale: number; auto: number }) {
+  const result = results[0]!, many = results.length > 1, one = topOf(result, field), all = topOfAll(results, field), unit = all.unit;
+  const shared = useShared(), { top, over } = many ? all : one, marks = ticks(top), limit = field === "von_mises" && !many ? result.summary.strength.yield : null;
   const chosen = Math.min(shared.shape ?? 1, result.shapes?.length ?? 1);
   const place = (v: number) => `${(100 * v) / (top || 1)}%`;
   return (
@@ -250,9 +260,9 @@ function Legend({ result, field, scale }: { result: Result; field: FieldKey; sca
           <p className="fea-over"><span>{t("fea.shapeNote")}</span></p>
         </>
       ) : <select name="field" className="ui-input" aria-label={t("fea.field")} value={field} onChange={(e) => show({ field: e.target.value as FieldKey })}>
-        {result.fields.map((f) => <option key={f.key} value={f.key}>{t(`fea.field.${f.key}`)}</option>)}
+        {result.fields.filter((f) => results.every((r) => r.values[f.key])).map((f) => <option key={f.key} value={f.key}>{t(f.unit === "%" && many ? "fea.field.limit" : `fea.field.${f.key}`)}</option>)}
       </select>}
-      {over !== null && <p className="fea-over"><i style={{ background: OVER }} /><span>{t("fea.overScale", { v: `${format(over)} ${unit}` })}</span></p>}
+      {over !== null && <p className="fea-over"><i style={{ background: OVER }} /><span>{t(many ? "fea.overLimit" : "fea.overScale", { v: `${format(over)} ${unit}` })}</span></p>}
       <div className="fea-bar">
         <i style={{ background: `linear-gradient(to top, ${SCALE.join()})` }} />
         <ol>{marks.map((v, i) => <li key={v} style={{ bottom: place(v) }}><span className="mono">{format(v)}</span>{i === marks.length - 1 && <small> {unit}</small>}</li>)}</ol>
@@ -269,21 +279,44 @@ function Legend({ result, field, scale }: { result: Result; field: FieldKey; sca
   );
 }
 
+/** Con el mapa puesto, el clic elige pieza: enseña su cálculo si lo tiene. Sin mapa, elige caras para sujetar y cargar. */
+function usePartClicks(on: boolean, shown: string | null) {
+  const results = useFea((s) => s.results), picked = useStore((s) => { const x = s.session?.selection; return x?.parts.length === 1 && !x.faces.length ? x.parts[0]! : null; });
+  const last = useRef(picked);
+  useEffect(() => { useViewer.setState({ pick: on ? "part" : "face" }); }, [on]);
+  useEffect(() => {
+    const again = picked === last.current;
+    last.current = picked;
+    if (on && !again && picked && picked !== shown && results.some((r) => r.part === picked)) void look({ part: picked });
+  }, [on, picked, shown, results]);
+}
+
 export function Stage() {
-  const { studies, result, drag, busy, alone } = useFea();
-  const shared = useShared(), study = activeStudy(studies, shared), wanted = shared.result !== undefined ? shared.result : study?.results[0]?.result;
+  const { studies, results, result, group, drag, busy, alone } = useFea();
+  const shared = useShared(), study = activeStudy(studies, shared), wanted = infoOf(results, shared)?.result;
+  const mates = useMemo(() => (shared.all ? together(results, shared).map((r) => r.result).join() : ""), [results, shared]);
   useEffect(() => { enter(); return leave; }, []);
-  useEffect(() => { void load(wanted); }, [wanted]);
+  useEffect(() => { void load(wanted, mates ? mates.split(",") : []); }, [wanted, mates]);
   useEffect(keepView, []);
-  const current = useMemo(() => (result && result.id === wanted ? withShape(result, shared.shape ?? 1) : null), [result, wanted, shared.shape]), on = !!current && shared.visible !== false && !busy;
-  // El mapa es de una sola pieza: se mira de cerca, no perdida entre las demás.
-  useEffect(() => (on ? withScene((s) => void s.fit([current!.summary.part])) : undefined), [on, current?.summary.part]);
-  const field: FieldKey = current?.forms ? "shape" : current && shared.field && current.values[shared.field] ? shared.field : "von_mises";
-  const scale = current ? scaleOf(current, shared, drag) : 0;
+  // La primera es la que manda: la más débil si se ven todas.
+  const seen = useMemo(() => {
+    if (!result || result.id !== wanted) return [];
+    if (!mates || group.length < 2) return [withShape(result, shared.shape ?? 1)];
+    return againstLimit(group) ?? group;
+  }, [result, group, wanted, mates, shared.shape]);
+  const current = seen[0], many = seen.length > 1, on = !!current && shared.visible !== false && !busy;
+  const kept = seen.map((r) => r.summary.part).join();
+  // Una sola pieza se mira de cerca, no perdida entre las demás.
+  useEffect(() => (on ? withScene((s) => void s.fit(kept.split(","))) : undefined), [on, kept]);
+  const field: FieldKey = current?.forms ? "shape" : current && shared.field && seen.every((r) => r.values[shared.field!]) ? shared.field : "von_mises";
+  const auto = useMemo(() => Math.min(...seen.map(autoScale)), [seen]);
+  const scale = current ? drag ?? shared.deform ?? auto : 0;
   const swings = !!current?.forms;
-  useMap(current, field, on);
+  const top = current ? (many ? topOfAll(seen, field) : topOf(current, field)).top : 0;
+  useMap(seen, field, top, on);
   useSymbols(study, !on);
-  useSurroundings(on ? current!.summary.part : study?.part, on ? "ghost" : alone ? "hidden" : null);
+  useSurroundings(on ? kept : study?.part ?? "", on ? "ghost" : alone ? "hidden" : null);
+  usePartClicks(on, many ? null : current?.summary.part ?? null);
   useEffect(() => {
     const scene = getScene();
     if (!on || !shared.animate) { uniforms.uScale.value = on ? scale : 0; scene?.invalidate(); return; }
@@ -295,5 +328,5 @@ export function Stage() {
   // El panel de resultado aparece y se va con él.
   useEffect(() => { useStore.setState({}); }, [current]);
   if (!on) return null;
-  return <><Peak result={current} field={field} /><Legend result={current} field={field} scale={scale} /></>;
+  return <><Peak result={current} field={field} weakest={many ? current.summary.part_name : undefined} /><Legend results={seen} field={field} scale={scale} auto={auto} /></>;
 }

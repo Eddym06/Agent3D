@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoScale, buildGeometry, colorAt, decodeResult, ticks, topOf, withShape } from "./result";
+import { againstLimit, autoScale, buildGeometry, colorAt, decodeResult, ticks, topOf, topOfAll, withShape } from "./result";
 
 /** Dos triángulos de caras distintas que comparten la arista 1-2. */
 function sample(summary: object = {}, shapes: number[][] = []): ArrayBuffer {
@@ -59,6 +59,17 @@ describe("resultado de resistencia", () => {
     const away = decodeResult(sample({ max_away: { value: 12 } }));
     expect(topOf(away, "von_mises")).toEqual({ top: 12, over: 30 });
     expect(topOf(away, "displacement").over).toBeNull();
+  });
+
+  it("varias piezas comparten una escala de lo cerca que está cada una de su límite", () => {
+    const steel = decodeResult(sample({ strength: { basis: "yield", yield: 300 } })), pla = decodeResult(sample({ strength: { basis: "yield", yield: 20 }, max_away: { value: 24 } }));
+    const all = againstLimit([steel, pla])!;
+    expect(all[0]!.values.von_mises![3]).toBeCloseTo(10);
+    expect(topOfAll(all, "von_mises")).toEqual({ top: 100, over: 120, unit: "%" });
+    expect(topOfAll(all, "displacement").top).toBeCloseTo(0.1);
+    expect(topOfAll([all[0]!], "von_mises")).toEqual({ top: 10, over: null, unit: "%" });
+    expect(steel.values.von_mises![3]).toBe(30);
+    expect(againstLimit([steel, decodeResult(sample({ strength: { basis: null, yield: null } }))])).toBeNull();
   });
 
   it("las marcas son redondas y acaban en el máximo", () => {

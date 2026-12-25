@@ -8,7 +8,8 @@ import { type Doc, useStore } from "../../core/store";
 import { Button, Dialog, Draft, Empty, Field, IconButton, type IconType, NumberInput, Segmented, Switch } from "../../ui";
 import { select } from "../viewer/state";
 import {
-  activeStudy, change, type Fixture, type FixtureKind, install, type Load, type LoadKind, type ModelKind, type Quality, show, solve, type Study, useFea, useShared,
+  activeStudy, change, type Fixture, type FixtureKind, infoOf, install, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, type Quality, type ResultInfo, show, solve, type Study,
+  together, useFea, useShared,
 } from "./state";
 import { type ShapeInfo, type ShapesSummary, shapesOf, type Spot } from "./result";
 import "./fea.css";
@@ -213,18 +214,44 @@ function ToolsMissing() {
   );
 }
 
+/** Qué simulación y qué pieza se ven. Lo mismo que hace la IA con fea.show. */
+export function ViewPanel() {
+  const results = useFea((s) => s.results), shared = useShared(), names = useStore((s) => s.document?.parts), study = useStudy();
+  const kind = kindOf(results, shared), info = infoOf(results, shared), of = results.filter((r) => r.kind === kind);
+  const parts = [...new Set(of.map((r) => r.part))], many = of.some((r) => r.batch), all = !!shared.all && !!info?.batch;
+  return (
+    <>
+      <Field label={t("fea.kind")} wide>{(id) => (
+        <select id={id} name="kind" className="ui-input" value={kind} onChange={(e) => void look({ kind: e.target.value as Kind })}>
+          {KINDS.map((k) => <option key={k} value={k}>{t(`fea.kind.${k}`)}{results.some((r) => r.kind === k) ? "" : ` · ${t("fea.kindNone")}`}</option>)}
+        </select>
+      )}</Field>
+      {info && parts.length > 0 && <Field label={t("fea.part")} wide>{(id) => (
+        <select id={id} name="part" className="ui-input" value={all ? "" : info.part} onChange={(e) => { select([]); void look(e.target.value ? { part: e.target.value } : { all: true }); }}>
+          {many && <option value="">{t("fea.allParts")}</option>}
+          {parts.map((p) => <option key={p} value={p}>{names?.[p]?.name ?? p}</option>)}
+        </select>
+      )}</Field>}
+      {info ? parts.length > 1 && <p className="muted">{t("fea.clickPart")}</p> : <p className="muted">{t(kind === "thermal" ? "fea.askHeat" : study ? "fea.notYet" : "fea.askStudy")}</p>}
+    </>
+  );
+}
+
 export function SolvePanel() {
-  const { tools, busy, quality, converge } = useFea();
-  const study = useStudy();
+  const { tools, busy, quality, converge, results } = useFea();
+  const study = useStudy(), kind = kindOf(results, useShared()), done = results.some((r) => r.kind === kind && r.study === study?.id);
   if (!tools || !study) return null;
   if (!tools.available) return <ToolsMissing />;
+  if (kind === "thermal") return <p className="muted">{t("fea.askHeat")}</p>;
+  // Una pieza vibra sin que nadie la empuje: ahí sobran las cargas.
+  const missing = kind === "modes" ? study.missing.filter((m) => m !== "Falta una carga.") : study.missing;
   return (
     <>
       <div className="fea-quality"><span className="ui-field-label">{t("fea.quality")}</span><Segmented<Quality> label={t("fea.quality")} value={quality} onChange={(q) => useFea.setState({ quality: q })}
         options={(["draft", "normal", "fine"] as const).map((q) => ({ value: q, label: t(`fea.${q}`) }))} /></div>
-      <Field label={t("fea.converge")} hint={t("fea.convergeHint")}>{(id) => <Switch id={id} checked={converge} onChange={(c) => useFea.setState({ converge: c })} />}</Field>
-      {study.missing.length > 0 && <div className="fea-missing"><p>{t("fea.missing")}</p><ul>{study.missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
-      <Button variant="primary" icon={Play} busy={busy} disabled={study.missing.length > 0} onClick={() => void solve(study.id)}>{t(busy ? "fea.solving" : study.results.length ? "fea.solveAgain" : "fea.solve")}</Button>
+      {kind === "stress" && <Field label={t("fea.converge")} hint={t("fea.convergeHint")}>{(id) => <Switch id={id} checked={converge} onChange={(c) => useFea.setState({ converge: c })} />}</Field>}
+      {missing.length > 0 && <div className="fea-missing"><p>{t("fea.missing")}</p><ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
+      <Button variant="primary" icon={Play} busy={busy} disabled={missing.length > 0} onClick={() => void solve(study.id, kind)}>{t(busy ? "fea.solving" : done ? "fea.solveAgain" : "fea.solve")}</Button>
     </>
   );
 }
@@ -302,8 +329,38 @@ function Shapes({ s, infos }: { s: ShapesSummary; infos: ShapeInfo[] }) {
   );
 }
 
+/** Todas las piezas de un movimiento, de la más débil a la que va más sobrada. */
+function Every({ rows }: { rows: ResultInfo[] }) {
+  const names = useStore((s) => s.document?.parts), past = rows.filter((r) => (margin(r) ?? 1) < 1).length;
+  return (
+    <>
+      <div className="fea-verdict" data-level={past ? "bad" : undefined}>
+        <b className="mono">{past || sig(margin(rows[0]!) ?? 0)}</b>
+        <div><strong>{t(past ? "fea.pastLimit" : "fea.below", { n: past })}</strong><small>{t(past ? "fea.pastOf" : "fea.lowest", { n: rows.length })}</small></div>
+      </div>
+      <ol className="fea-items" aria-label={t("fea.allParts")}>
+        {rows.map((r) => (
+          <li key={r.result}>
+            <button type="button" className="fea-item" onClick={() => { select([]); void look({ part: r.part }); }}>
+              {(margin(r) ?? 1) < 1 && <span><Warning size={14} weight="fill" aria-label={t("fea.over")} /></span>}
+              <span className="fea-item-name">{names?.[r.part]?.name ?? r.part}</span><span className="mono">{margin(r) === null ? "—" : sig(margin(r)!)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="muted">{t("fea.factorMeans")}</p>
+      <p className="muted">{t("fea.estimate")}</p>
+    </>
+  );
+}
+
 export function ResultPanel() {
-  const r = useFea((s) => s.result), awaited = useFea((s) => s.awaited), study = useStudy(), foot = useRef<HTMLParagraphElement>(null);
+  const shared = useShared(), results = useFea((s) => s.results), rows = together(results, shared);
+  return shared.all && rows.length > 1 ? <Every rows={rows} /> : <Single />;
+}
+
+function Single() {
+  const r = useFea((s) => s.result), awaited = useFea((s) => s.awaited), results = useFea((s) => s.results), foot = useRef<HTMLParagraphElement>(null);
   // El botón de calcular queda encima: al terminar, lo que se quería ver estaría fuera de la vista.
   useEffect(() => {
     if (!r || awaited !== r.id) return;
@@ -313,7 +370,7 @@ export function ResultPanel() {
     if (box && side) side.scrollBy({ top: box.getBoundingClientRect().top - side.getBoundingClientRect().top, behavior: reducedMotion() ? "auto" : "smooth" });
   }, [r, awaited]);
   if (!r) return null;
-  const s = r.summary, shapes = shapesOf(r), info = study?.results.find((x) => x.result === r.id), list = study?.results ?? [];
+  const s = r.summary, shapes = shapesOf(r), info = results.find((x) => x.result === r.id), list = results.filter((x) => x.part === info?.part && x.kind === info.kind);
   const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${x.first_mode_hz ? `${sig(x.first_mode_hz)} Hz` : `${sig(x.max_von_mises ?? 0)} MPa`}${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
   const strength = shapes ? null : s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
   return (

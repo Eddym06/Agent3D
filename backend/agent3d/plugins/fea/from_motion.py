@@ -1174,7 +1174,7 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
     # Ordenar de peor a mejor: menor factor primero; sin factor o incompletas, al final.
     def order_key(e: dict[str, Any]) -> tuple[int, float]:
         if e.get("complete") and e.get("factor") is not None:
-            return (0, float(e["factor"]))
+            return (0, float(e.get("factor_away") or e["factor"]))  # el pico de un borde depende de la malla: no ordena
         stress = (e.get("max_von_mises") or {}).get("value") if isinstance(e.get("max_von_mises"), dict) else None
         if e.get("complete") and stress is not None:
             return (1, -float(stress))

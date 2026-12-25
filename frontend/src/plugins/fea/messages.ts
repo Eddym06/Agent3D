@@ -2,6 +2,11 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
+    "fea.view": "Qué se ve", "fea.kind": "Simulación", "fea.kind.stress": "Resistencia", "fea.kind.modes": "Vibraciones", "fea.kind.buckling": "Pandeo", "fea.kind.thermal": "Calor", "fea.kindNone": "sin calcular",
+    "fea.allParts": "Todas las piezas", "fea.clickPart": "Pulsa una pieza en la vista para verla sola.", "fea.notYet": "Todavía no se ha calculado. Pulsa «Calcular» más abajo.",
+    "fea.askStudy": "Todavía no se ha calculado. Pídeselo a la IA o crea un estudio de una pieza.", "fea.askHeat": "Pídeselo a la IA: dile qué se calienta y a cuántos grados.",
+    "fea.weakest": "más débil", "fea.field.limit": "Tensión frente a su límite", "fea.overLimit": "Pasa de su límite: hasta {v}", "fea.pastLimit": "piezas pasan de su límite", "fea.pastLimit.one": "pieza pasa de su límite",
+    "fea.pastOf": "De {n} calculadas con las fuerzas del movimiento", "fea.lowest": "El factor más bajo de {n} piezas calculadas", "fea.factorMeans": "Factor: cuántas veces aguanta la carga. Por debajo de 1, cede.",
     "fea.mode": "Resistencia", "fea.study": "Estudio", "fea.conditions": "Fijaciones y cargas", "fea.solvePanel": "Cálculo", "fea.result": "Resultado",
     "fea.none": "Sin estudios", "fea.noneHint": "Un estudio calcula cuánto se deforma una pieza y qué tensión aparece en ella con la carga que le pongas. Elige una en la vista para empezar.",
     "fea.new": "Nuevo estudio", "fea.newOf": "Estudiar «{what}»", "fea.duplicate": "Duplicar estudio", "fea.delete": "Borrar estudio", "fea.which": "Estudio que se ve",
@@ -40,6 +45,11 @@ export const messages: Record<Locale, Messages> = {
     "fea.shaken": "Algo la hará vibrar", "fea.shakenNote": "Una fuente cae en una vibración o cerca. Mira los avisos.",
   },
   en: {
+    "fea.view": "What is shown", "fea.kind": "Simulation", "fea.kind.stress": "Strength", "fea.kind.modes": "Vibration", "fea.kind.buckling": "Buckling", "fea.kind.thermal": "Heat", "fea.kindNone": "not computed",
+    "fea.allParts": "All parts", "fea.clickPart": "Click a part in the view to see it alone.", "fea.notYet": "Not computed yet. Press “Solve” below.",
+    "fea.askStudy": "Not computed yet. Ask the AI or create a study of a part.", "fea.askHeat": "Ask the AI: say what gets hot and how many degrees.",
+    "fea.weakest": "weakest", "fea.field.limit": "Stress against its limit", "fea.overLimit": "Past its limit: up to {v}", "fea.pastLimit": "parts are past their limit", "fea.pastLimit.one": "part is past its limit",
+    "fea.pastOf": "Out of {n} computed with the forces of the motion", "fea.lowest": "The lowest factor of {n} computed parts", "fea.factorMeans": "Factor: how many times it carries the load. Below 1, it yields.",
     "fea.mode": "Strength", "fea.study": "Study", "fea.conditions": "Supports and loads", "fea.solvePanel": "Computation", "fea.result": "Result",
     "fea.none": "No studies", "fea.noneHint": "A study computes how much a part deforms and what stress appears in it under the load you set. Pick one in the view to start.",
     "fea.new": "New study", "fea.newOf": "Study “{what}”", "fea.duplicate": "Duplicate study", "fea.delete": "Delete study", "fea.which": "Study shown",

@@ -77,6 +77,24 @@ export function topOf(r: Result, key: FieldKey): { top: number; over: number | n
   return { top: max, over: null };
 }
 
+/** La tensión como parte del límite de la propia pieza: así se comparan materiales distintos. Null si alguna no tiene límite elástico. */
+export function againstLimit(all: Result[]): Result[] | null {
+  if (!all.every((r) => r.summary.strength?.basis === "yield" && r.summary.strength.yield && r.values.von_mises)) return null;
+  return all.map((r) => {
+    const k = 100 / r.summary.strength.yield!, away = r.summary.max_away;
+    return {
+      ...r, values: { ...r.values, von_mises: r.values.von_mises!.map((v) => v * k) }, fields: r.fields.map((f) => (f.key === "von_mises" ? { ...f, unit: "%", min: f.min * k, max: f.max * k } : f)),
+      summary: { ...r.summary, max_away: away && { ...away, value: away.value * k } },
+    };
+  });
+}
+
+/** Una sola escala para varias piezas. En porcentaje no pasa de 100: lo que lo supera se ve aparte, y las demás no quedan a oscuras. */
+export function topOfAll(all: Result[], key: FieldKey): { top: number; over: number | null; unit: string } {
+  const unit = all[0]?.fields.find((f) => f.key === key)?.unit ?? "", top = Math.max(...all.map((r) => topOf(r, key).top), 0);
+  return unit === "%" && top > 100 ? { top: 100, over: top, unit } : { top, over: null, unit };
+}
+
 /** Marcas de la leyenda: el máximo siempre y, por debajo, números redondos. */
 export function ticks(top: number, count = 5): number[] {
   if (!(top > 0)) return [0];
