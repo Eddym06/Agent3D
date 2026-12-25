@@ -26,6 +26,9 @@ El camino de una línea: `syntax` la separa en términos → `bind` los reparte 
 2. ¿Es una forma (se suma y se resta) o una operación (cambia la pieza)?
 3. Escribe cómo quedaría la línea. Si hay que explicarla, cámbiala.
 
+## Añadir un componente a la biblioteca
+Un archivo `.forge` en `biblioteca/` con su `assembly` y, arriba, `// @título`, `@imprime`, `@tornillos`, `@montaje`, `@caras` y `@nota`. Se pide por el nombre del archivo y sale solo en el tema `biblioteca`. Añádelo a `tests/forge/test_library.py` con su valor normal y sus extremos, y míralo dibujado, también desde abajo y en corte.
+
 ## Añadir una forma
 La base va en z=0, centrada, y crece hacia `k·z` (`k` vale −1 cuando un corte entra en una cara).
 

@@ -1,0 +1,45 @@
+forgedown 1
+// @título: Eslabón hueco con paso de cables y brida en cada extremo
+// @imprime: De pie, con la brida cuadrada (la de arriba) en la cama. La brida redonda necesita soportes solo bajo su vuelo. PETG, 4 perímetros.
+// @tornillos: Cuatro M3 x 8 de cabeza cilíndrica en la brida redonda (cabeza embutida; van a las tuercas del rotor de articulacion_giro). La brida cuadrada lleva cuatro tuercas M4 encajadas y recibe los M4 x 12 de la carcasa de la siguiente articulación.
+// @montaje: Atornilla primero la brida redonda: la llave Allen de 2,5 pasa por los cuatro taladros de la brida cuadrada. Después mete las tuercas M4 y atornilla lo que vaya arriba. El cable entra por el centro, sale o vuelve a entrar por las ventanas laterales.
+// @caras: eslabon.brida_inf.start (contra el rotor), eslabon.brida_sup.end (contra la carcasa siguiente), eslabon.tornillos.side (brida redonda), eslabon.anclajes.side (brida cuadrada).
+// @nota: Con los valores de partida la redonda casa con el rotor de articulacion_giro y la cuadrada con su carcasa (mismo rodamiento_D). No se ha calculado la carga que aguanta: usa fea.
+assembly "Eslabón hueco" {
+  material petg
+  param largo        = 80 mm in 50..180 "De cara a cara de las bridas"
+  param rodamiento_D = 22 mm in 19..28 "El mismo que la articulación: fija los taladros de las dos bridas"
+  param pared        = 2.4 mm in 2..3 "Pared del tubo"
+
+  let r_torn  = rodamiento_D/2 + 3 mm
+  let r_inf   = r_torn + 5.5 mm
+  let r_tubo  = r_torn - 4 mm
+  let lado    = rodamiento_D + 30 mm
+  let ancla   = lado/2 - 5.5 mm
+  let paso    = 2*(r_tubo - pared)
+  let z_sup   = largo - 6 mm
+  let r_nerv  = r_inf - 1 mm
+  let alto_nerv = 14 mm
+
+  must r_tubo - pared >= 4 mm "que quepan los cables"
+  must r_torn - r_tubo >= 3.5 mm "que las cabezas no toquen el tubo"
+
+  piece eslabon "Eslabón" {
+    brida_inf = add cylinder d 2*r_inf h 5 mm at [0, 0, 0]
+    brida_sup = add box [lado, lado, 6 mm] r 8 mm at [0, 0, z_sup]
+    tubo      = add cylinder d 2*r_tubo h largo at [0, 0, 0]
+    nervio_a  = add profile [[r_tubo - 0.5 mm, 4.5 mm], [r_nerv, 4.5 mm], [r_tubo - 0.5 mm, 5 mm + alto_nerv]] h 3 mm on xz center
+    nervio_b  = add profile [[-r_tubo + 0.5 mm, 4.5 mm], [-r_nerv, 4.5 mm], [-r_tubo + 0.5 mm, 5 mm + alto_nerv]] h 3 mm on xz center
+    nervio_c  = add profile [[r_tubo - 0.5 mm, z_sup + 0.5 mm], [r_nerv + 4 mm, z_sup + 0.5 mm], [r_tubo - 0.5 mm, z_sup - alto_nerv]] h 3 mm on xz center
+    nervio_d  = add profile [[-r_tubo + 0.5 mm, z_sup + 0.5 mm], [-r_nerv - 4 mm, z_sup + 0.5 mm], [-r_tubo + 0.5 mm, z_sup - alto_nerv]] h 3 mm on xz center
+    hueco     = cut cylinder d paso h largo + 2 mm at [0, 0, -1 mm]
+    ventanas  = cut slot length paso + 8 mm width paso - 2 mm h r_tubo - 1 mm at [[0, 3 mm, 24 mm], [0, 3 mm, largo - 24 mm]] dir y turn 90 deg
+    tornillos = hole M3 on brida_inf.end at ring(r_torn, 4, 45 deg) counterbore
+    pasa      = cut cylinder d 3.6 mm h 8 mm at [[r_torn*0.7071068, r_torn*0.7071068, z_sup - 1 mm], [-r_torn*0.7071068, r_torn*0.7071068, z_sup - 1 mm], [-r_torn*0.7071068, -r_torn*0.7071068, z_sup - 1 mm], [r_torn*0.7071068, -r_torn*0.7071068, z_sup - 1 mm]]
+    anclajes  = cut cylinder d 4.5 mm h 8 mm at [[-ancla, -ancla, z_sup - 1 mm], [ancla, -ancla, z_sup - 1 mm], [-ancla, ancla, z_sup - 1 mm], [ancla, ancla, z_sup - 1 mm]]
+    tuercas   = cut prism sides 6 across 7.2 mm h 3.4 mm at [[-ancla, -ancla, z_sup - 0.01 mm], [ancla, -ancla, z_sup - 0.01 mm], [-ancla, ancla, z_sup - 0.01 mm], [ancla, ancla, z_sup - 0.01 mm]]
+    raiz      = round 2 mm edges brida_inf.end & tubo.side + brida_sup.start & tubo.side
+    borde     = chamfer 0.8 mm edges brida_inf.start & brida_inf.side
+  }
+  place eslabon at [0, 0, 0]
+}

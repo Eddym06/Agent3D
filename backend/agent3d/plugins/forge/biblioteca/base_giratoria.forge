@@ -1,0 +1,66 @@
+forgedown 1
+// @título: Base giratoria con brida, sobre un rodamiento ancho
+// @imprime: Base con la brida abajo; anillo plano; plataforma boca abajo (cara de arriba en la cama). Arandela plana. Sin soportes. PETG.
+// @tornillos: Cuatro M4 en la brida (accesibles fuera de la plataforma), tres M3 avellanados del anillo (piloto 2,5), un M4 autorroscante de 12 mm por debajo (arandela) y cuatro M4 con tuerca encajada en la plataforma.
+// @montaje: 1) Rodamiento en la base hasta el hombro. 2) Anillo y sus tres M3. 3) Cuatro tuercas M4 bajo la plataforma. 4) La espiga de la plataforma entra en el aro interior. 5) Por debajo, arandela y tornillo. El rodamiento tiene su base en z = 8 mm.
+// @caras: base.brida.bottom (apoyo), base.anclajes.side, plataforma.plato.end (lo que gira), plataforma.tornillos.side.
+// @nota: El aro exterior queda entre el hombro y el anillo; el interior, entre el resalte de la plataforma y la arandela: la plataforma no puede salirse ni hacia arriba ni hacia abajo. Sin motor ni tope: el giro es libre. Un solo rodamiento aguanta poco momento de vuelco; para un brazo largo usa articulacion_giro.
+assembly "Base giratoria" {
+  material petg
+  param rodamiento_d    = 20 mm in 15..22 "Agujero del rodamiento"
+  param rodamiento_D    = 37 mm in 34..47 "Diámetro exterior del rodamiento"
+  param rodamiento_alto = 7 mm in 5..10 "Alto del rodamiento"
+  param hombro          = 2 mm in 1.5..2.5 "Cuánto tapan hombro y anillo del aro exterior"
+  param holgura         = 0.05 mm in 0..0.15 "Holgura por lado del rodamiento en su asiento"
+
+  let bajo    = 8 mm
+  let alto    = bajo + rodamiento_alto
+  let radio   = rodamiento_D/2 + 10 mm
+  let lado    = rodamiento_D + 44 mm
+  let ancla   = lado/2 - 5.5 mm
+  let r_anillo = rodamiento_D/2 + 5 mm
+  let r_plato = rodamiento_D/2 + 12 mm
+  let r_torn  = r_plato - 6 mm
+  let espiga  = rodamiento_d - 0.2 mm
+  let resalte = rodamiento_d + 3 mm
+
+  must (rodamiento_D - rodamiento_d)/2 >= 2*hombro + 3 mm "que el anillo y el resalte no se toquen"
+
+  piece base "Base" {
+    brida    = add box [lado, lado, 6 mm] r 10 mm at [0, 0, 0]
+    cuerpo   = add cylinder d 2*radio h alto at [0, 0, 0]
+    paso     = cut cylinder d rodamiento_D - 2*hombro h bajo + 1 mm at [0, 0, -1 mm]
+    asiento  = cut cylinder d rodamiento_D + 2*holgura h rodamiento_alto + 1 mm at [0, 0, bajo]
+    pilotos  = cut cylinder d 2.5 mm h 9 mm at [[r_anillo, 0, alto - 8 mm], [-r_anillo/2, r_anillo*0.8660254, alto - 8 mm], [-r_anillo/2, -r_anillo*0.8660254, alto - 8 mm]]
+    anclajes = hole M4 on brida.end at [[-ancla, -ancla], [ancla, -ancla], [-ancla, ancla], [ancla, ancla]]
+    raiz     = round 2.5 mm edges brida.end & cuerpo.side
+    borde    = chamfer 0.8 mm edges brida.bottom & brida.sides
+  }
+  piece anillo "Anillo de retención" {
+    aro       = add cylinder d 2*radio h 3 mm at [0, 0, 0]
+    boca      = cut cylinder d rodamiento_D - 2*hombro h 5 mm at [0, 0, -1 mm]
+    canto     = chamfer 0.8 mm edges aro.end & aro.side
+    tornillos = hole M3 on aro.end at [[r_anillo, 0], [-r_anillo/2, r_anillo*0.8660254], [-r_anillo/2, -r_anillo*0.8660254]] countersink
+  }
+  piece plataforma "Plataforma giratoria" {
+    plato     = add cylinder d 2*r_plato h 6 mm at [0, 0, 0]
+    cuello    = add cylinder d resalte h 4 mm at [0, 0, -4 mm]
+    eje       = add cylinder d espiga h rodamiento_alto - 0.3 mm at [0, 0, -4 mm - rodamiento_alto + 0.3 mm]
+    piloto    = cut cylinder d 3.3 mm h rodamiento_alto + 3 mm at [0, 0, -4 mm - rodamiento_alto - 0.5 mm]
+    tornillos = hole M4 on plato.end at ring(r_torn, 4, 45 deg)
+    tuercas   = cut prism sides 6 across 7.2 mm h 3.4 mm at [[r_torn*0.7071068, r_torn*0.7071068, -0.01 mm], [-r_torn*0.7071068, r_torn*0.7071068, -0.01 mm], [-r_torn*0.7071068, -r_torn*0.7071068, -0.01 mm], [r_torn*0.7071068, -r_torn*0.7071068, -0.01 mm]]
+    canto     = chamfer 1 mm edges plato.end & plato.side
+  }
+  piece arandela "Arandela" {
+    disco  = add cylinder d rodamiento_d + 5 mm h 3 mm at [0, 0, 0]
+    paso_t = cut cylinder d 4.5 mm h 5 mm at [0, 0, -1 mm]
+    bisel  = chamfer 0.6 mm edges disco.bottom & disco.side
+  }
+  place base at [0, 0, 0]
+  place anillo at [0, 0, alto]
+  place plataforma at [0, 0, alto + 4 mm]
+  place arandela at [0, 0, bajo - 3 mm]
+  joint anillo_fijo = fixed base anillo
+  joint giro = revolute base plataforma on plataforma.eje.side limits -180 deg to 180 deg
+  joint arandela_fija = fixed plataforma arandela
+}

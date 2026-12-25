@@ -1,0 +1,123 @@
+forgedown 1
+// @título: Pinza paralela de piñón y dos cremalleras
+// @imprime: El cuerpo con los bosses del servo hacia abajo, con soportes bajo el suelo. Tapa, cremalleras y piñón planos; mordazas sobre su cara trasera. PETG.
+// @tornillos: Cuatro autorroscantes del servo por debajo (piloto 2,5 mm), dos M2 del piñón al disco del servo, cuatro M3 de la tapa (piloto 2,5) y dos M2 por mordaza (piloto 1,6) desde arriba.
+// @montaje: 1) Servo bajo el cuerpo, orejas contra los cuatro bosses. 2) Disco redondo en su eje, a media carrera. 3) Cremalleras sobre sus raíles a media carrera. 4) Piñón sobre el disco y sus dos M2. 5) Tapa (cuatro M3). 6) Mordazas en los pivotes que asoman. El eje del servo coincide con el origen; las orejas quedan con la cara superior en z = 7 mm - altura_disco.
+// @caras: cuerpo.suelo.bottom y cuerpo.boss_*.bottom (hacia el brazo), cuerpo.pilotos.side (orejas del servo), mordaza_der.punta.left y mordaza_izq (caras que agarran), tapa.tornillos.side.
+// @nota: La cremallera solo puede deslizar: el raíl la guía a lo ancho y la tapa no la deja levantarse; las ranuras de la tapa limitan la carrera. El giro del servo es ± carrera/13,5 mm en radianes. Las medidas del servo y de su disco son entradas. No se ha probado el agarre ni la fuerza.
+assembly "Pinza paralela" {
+  material petg
+  param carrera         = 12 mm in 8..14 "Carrera de cada mordaza desde el centro"
+  param alto_dedo       = 24 mm in 16..34 "Alto de los dedos"
+  param cuerpo_largo    = 40 mm in 38..42 "Largo del cuerpo del servo"
+  param cuerpo_ancho    = 20 mm in 18..21 "Ancho del cuerpo del servo"
+  param orejas_x        = 47 mm in 46..50 "Entre los taladros de las dos orejas"
+  param orejas_y        = 10 mm in 10..12 "Entre los dos taladros de una oreja"
+  param eje_desplazado  = 10 mm in 6..10 "Del centro del cuerpo del servo a su eje"
+  param sobre_orejas    = 6.5 mm in 4..7.5 "Cuerpo que sobresale por encima de las orejas"
+  param altura_disco    = 12 mm in 11.5..16 "De la cara superior de las orejas a la cara superior del disco"
+  param disco_d         = 16 mm in 14..17 "Diámetro del disco del servo"
+
+  let modulo  = 1.5 mm
+  let dientes = 18
+  let radio   = modulo * dientes / 2
+  let ang     = carrera / radio * 57.29578 * 1 deg
+  let espalda = 7 mm
+  let yc      = 1.25*modulo + espalda/2
+  let z_orejas = 7 mm - altura_disco
+  let xj      = carrera + 0.25 mm + 5 mm
+  let largo_r = 14 * 3.141593 * modulo
+  let dentro  = largo_r + 2*carrera + 2 mm
+  let largo   = dentro + 8 mm
+  let medio   = radio + yc + espalda/2 + 0.3 mm
+  let ancho   = 2*medio + 14 mm
+  let y_torn  = medio + 3.5 mm
+  let x_torn  = largo/2 - 6 mm
+  let ysr     = radio + yc
+  let xp      = xj - 3.141593 * modulo / 2
+
+  must z_orejas + sobre_orejas <= 4 mm "que el servo no suba hasta las cremalleras"
+  must z_orejas < 0 mm "que quede sitio para los bosses"
+  must largo_r/2 >= carrera + radio "que el piñón no se salga de la cremallera"
+  must (medio - 0.3 mm) - (radio - modulo) > 5 mm "que la cremallera tenga cuerpo"
+
+  piece cuerpo "Cuerpo" {
+    suelo    = add box [largo, ancho, 4 mm] r 6 mm at [0, 0, 0]
+    pared_a  = add box [largo, 7 mm, 8.3 mm] at [0, y_torn - 0 mm, 4 mm]
+    pared_b  = add box [largo, 7 mm, 8.3 mm] at [0, -y_torn, 4 mm]
+    boss_a   = add cylinder d 8 mm h -z_orejas at [[-eje_desplazado - orejas_x/2, -orejas_y/2, z_orejas], [-eje_desplazado - orejas_x/2, orejas_y/2, z_orejas], [-eje_desplazado + orejas_x/2, -orejas_y/2, z_orejas], [-eje_desplazado + orejas_x/2, orejas_y/2, z_orejas]]
+    rail_a   = add box [dentro, 3 mm, 1.8 mm] at [0, -ysr, 4 mm]
+    rail_b   = add box [dentro, 3 mm, 1.8 mm] at [0, ysr, 4 mm]
+    alivio   = cut cylinder d modulo*(dientes + 2) + 1.5 mm h 2 mm at [0, 0, 3.4 mm]
+    hueco    = cut box [cuerpo_largo + 0.8 mm, cuerpo_ancho + 0.8 mm, 6 mm - z_orejas] at [-eje_desplazado, 0, z_orejas - 1 mm]
+    pilotos  = cut cylinder d 2.5 mm h 4 mm - z_orejas + 2 mm at [[-eje_desplazado - orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado - orejas_x/2, orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, orejas_y/2, z_orejas - 1 mm]]
+    tapa_p   = cut cylinder d 2.5 mm h 9 mm at [[-x_torn, -y_torn, 3.4 mm], [x_torn, -y_torn, 3.4 mm], [-x_torn, y_torn, 3.4 mm], [x_torn, y_torn, 3.4 mm]]
+    cantos   = chamfer 0.8 mm edges suelo.bottom & suelo.sides
+  }
+  piece tapa "Tapa" {
+    placa    = add box [largo, ancho, 4 mm] r 6 mm at [0, 0, 0]
+    canto    = chamfer 0.8 mm edges placa.end & placa.sides
+    ranura_a = cut slot length 2*carrera + 17 mm width 6.4 mm h 6 mm at [xj, -ysr, -1 mm]
+    ranura_b = cut slot length 2*carrera + 17 mm width 6.4 mm h 6 mm at [-xj, ysr, -1 mm]
+    munon    = cut cylinder d 5.4 mm h 6 mm at [0, 0, -1 mm]
+    tornillos = hole M3 on placa.end at [[-x_torn, -y_torn], [x_torn, -y_torn], [-x_torn, y_torn], [x_torn, y_torn]] countersink
+  }
+  piece pinon "Piñón" {
+    rueda    = add gear module modulo teeth dientes h 8 mm gap 0.15 mm at [0, 0, 0]
+    eje_     = add cylinder d 5 mm h 4 mm at [0, 0, 8 mm]
+    disco    = cut cylinder d disco_d + 0.4 mm h 3 mm at [0, 0, -0.2 mm]
+    centro   = cut cylinder d 7 mm h 5.5 mm at [0, 0, -0.2 mm]
+    fijacion = cut cylinder d 2.2 mm h 10 mm at [[-5 mm, 0, -1 mm], [5 mm, 0, -1 mm]]
+    cabezas  = cut cylinder d 4.3 mm h 2.5 mm at [[-5 mm, 0, 5.8 mm], [5 mm, 0, 5.8 mm]]
+  }
+  piece cremallera_der "Cremallera derecha" {
+    barra    = add gear module modulo teeth 14 h 8 mm gap 0.1 mm rack back espalda at [0, 0, 0]
+    pivote   = add box [10 mm, 6 mm, 6.2 mm] at [xp, -yc, 8 mm]
+    ranura   = cut box [largo_r + 2 mm, 3.4 mm, 2.1 mm] at [0, -yc, -0.1 mm]
+    pilotos  = cut cylinder d 1.6 mm h 9 mm at [[xp - 2.8 mm, -yc, 6 mm], [xp + 2.8 mm, -yc, 6 mm]]
+  }
+  piece cremallera_izq "Cremallera izquierda" {
+    barra    = add gear module modulo teeth 14 h 8 mm gap 0.1 mm rack back espalda at [0, 0, 0]
+    pivote   = add box [10 mm, 6 mm, 6.2 mm] at [xp, -yc, 8 mm]
+    ranura   = cut box [largo_r + 2 mm, 3.4 mm, 2.1 mm] at [0, -yc, -0.1 mm]
+    pilotos  = cut cylinder d 1.6 mm h 9 mm at [[xp - 2.8 mm, -yc, 6 mm], [xp + 2.8 mm, -yc, 6 mm]]
+  }
+  piece mordaza_der "Mordaza derecha" {
+    placa    = add box [10 mm, ysr + 10 mm, 5 mm] r 2 mm at [0, -ysr/2 + 1 mm, 0]
+    dedo     = add box [6 mm, 14 mm, alto_dedo] r 1.5 mm at [-2 mm, 0, 5 mm]
+    nervio   = add profile [[1, 5], [5, 5], [1, 5 mm + alto_dedo*0.55]] mm h 4 mm on xz center
+    encaje   = cut box [10.3 mm, 6.3 mm, 1.5 mm] at [0, -ysr, 0]
+    pasos    = cut cylinder d 2.4 mm h 8 mm at [[-2.8 mm, -ysr, -1 mm], [2.8 mm, -ysr, -1 mm]]
+    cabezas  = cut cylinder d 4.3 mm h 2.5 mm at [[-2.8 mm, -ysr, 2.8 mm], [2.8 mm, -ysr, 2.8 mm]]
+    estrias  = cut box [1.2 mm, 16 mm, 1 mm] at [[-5 mm, 0, 5 mm + alto_dedo - 4 mm], [-5 mm, 0, 5 mm + alto_dedo - 7 mm], [-5 mm, 0, 5 mm + alto_dedo - 10 mm]]
+    raiz     = round 1.5 mm edges placa.end & dedo.sides
+  }
+  piece mordaza_izq "Mordaza izquierda" {
+    placa    = add box [10 mm, ysr + 10 mm, 5 mm] r 2 mm at [0, -ysr/2 + 1 mm, 0]
+    dedo     = add box [6 mm, 14 mm, alto_dedo] r 1.5 mm at [-2 mm, 0, 5 mm]
+    nervio   = add profile [[1, 5], [5, 5], [1, 5 mm + alto_dedo*0.55]] mm h 4 mm on xz center
+    encaje   = cut box [10.3 mm, 6.3 mm, 1.5 mm] at [0, -ysr, 0]
+    pasos    = cut cylinder d 2.4 mm h 8 mm at [[-2.8 mm, -ysr, -1 mm], [2.8 mm, -ysr, -1 mm]]
+    cabezas  = cut cylinder d 4.3 mm h 2.5 mm at [[-2.8 mm, -ysr, 2.8 mm], [2.8 mm, -ysr, 2.8 mm]]
+    estrias  = cut box [1.2 mm, 16 mm, 1 mm] at [[-5 mm, 0, 5 mm + alto_dedo - 4 mm], [-5 mm, 0, 5 mm + alto_dedo - 7 mm], [-5 mm, 0, 5 mm + alto_dedo - 10 mm]]
+    raiz     = round 1.5 mm edges placa.end & dedo.sides
+  }
+
+  place cuerpo at [0, 0, 0]
+  place pinon at [0, 0, 4 mm]
+  mesh malla_der = pinon.rueda cremallera_der.barra turn 270 deg
+  mesh malla_izq = pinon.rueda cremallera_izq.barra turn 90 deg
+  place tapa at [0, 0, 12.3 mm]
+  place mordaza_der at [xj, 0, 16.7 mm]
+  place mordaza_izq at [-xj, 0, 16.7 mm] turn 180 deg
+
+  joint tapa_fija = fixed cuerpo tapa
+  joint g_pinon = revolute cuerpo pinon axis z at [0, 0, 0] limits -ang to ang motor torque 0.5 Nm speed 90 deg/s
+  joint g_der = slider cuerpo cremallera_der axis x at [0, 0, 0] limits -carrera to carrera
+  joint g_izq = slider cuerpo cremallera_izq axis -x at [0, 0, 0] limits -carrera to carrera
+  joint fija_der = fixed cremallera_der mordaza_der
+  joint fija_izq = fixed cremallera_izq mordaza_izq
+  fit apoyo_pinon = pinon.eje_.side in tapa.munon.side kind turn clearance 0.2 mm
+  couple c_der = rack g_pinon pinon.rueda g_der cremallera_der.barra
+  couple c_izq = rack g_pinon pinon.rueda g_izq cremallera_izq.barra
+}

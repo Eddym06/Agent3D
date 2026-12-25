@@ -1,0 +1,41 @@
+forgedown 1
+// @título: Asiento de rodamiento con brida y anillo de retención
+// @imprime: Soporte con la brida abajo, sin soportes; anillo plano. PETG, 4 perímetros.
+// @tornillos: Tres M3 avellanados autorroscantes (piloto 2,5) en el anillo; cuatro M4 en la brida.
+// @montaje: Mete el rodamiento por arriba hasta el hombro (base del rodamiento en z = 7 mm) y atornilla el anillo. El hombro lo retiene por abajo y el anillo por arriba; los dos tocan solo el aro exterior.
+// @caras: soporte.brida.bottom (apoyo), soporte.anclajes.side, soporte.asiento.side (ajuste del rodamiento), soporte.asiento.end (hombro), anillo.aro.start (contra el soporte y el rodamiento).
+// @nota: El rodamiento entra con la holgura_exterior a mano; no es a presión. No lo aprietan los tornillos: el anillo asienta sobre el soporte.
+assembly "Asiento de rodamiento" {
+  material petg
+  param rodamiento_D     = 22 mm in 19..32 "Diámetro exterior del rodamiento"
+  param rodamiento_alto  = 7 mm in 5..10 "Alto del rodamiento"
+  param hombro           = 2 mm in 1.5..2.5 "Cuánto tapan el hombro y el anillo del aro exterior"
+  param holgura_exterior = 0.05 mm in 0..0.15 "Holgura por lado en el asiento"
+
+  let bajo   = 7 mm
+  let alto   = bajo + rodamiento_alto
+  let radio  = rodamiento_D/2 + 9 mm
+  let ancho_b = rodamiento_D + 30 mm
+  let ancla  = ancho_b/2 - 5.5 mm
+  let r_torn = rodamiento_D/2 + 3.5 mm
+
+  piece soporte "Soporte" {
+    brida    = add box [ancho_b, ancho_b, 5 mm] r 8 mm at [0, 0, 0]
+    cuerpo   = add cylinder d 2*radio h alto at [0, 0, 0]
+    paso     = cut cylinder d rodamiento_D - 2*hombro h bajo + 1 mm at [0, 0, -1 mm]
+    asiento  = cut cylinder d rodamiento_D + 2*holgura_exterior h rodamiento_alto + 1 mm at [0, 0, bajo]
+    pilotos  = cut cylinder d 2.5 mm h 9 mm at [[r_torn, 0, alto - 8 mm], [-r_torn/2, r_torn*0.8660254, alto - 8 mm], [-r_torn/2, -r_torn*0.8660254, alto - 8 mm]]
+    anclajes = hole M4 on brida.end at [[-ancla, -ancla], [ancla, -ancla], [-ancla, ancla], [ancla, ancla]]
+    raiz     = round 2.5 mm edges brida.end & cuerpo.side
+    borde    = chamfer 0.8 mm edges brida.bottom & brida.sides
+  }
+  piece anillo "Anillo de retención" {
+    aro       = add cylinder d 2*radio h 3 mm at [0, 0, 0]
+    boca      = cut cylinder d rodamiento_D - 2*hombro h 5 mm at [0, 0, -1 mm]
+    canto     = chamfer 1 mm edges aro.end & aro.side
+    tornillos = hole M3 on aro.end at [[r_torn, 0], [-r_torn/2, r_torn*0.8660254], [-r_torn/2, -r_torn*0.8660254]] countersink
+  }
+  place soporte at [0, 0, 0]
+  place anillo at [0, 0, alto]
+  joint fijo = fixed soporte anillo
+}

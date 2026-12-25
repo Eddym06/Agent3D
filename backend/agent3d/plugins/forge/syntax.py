@@ -88,6 +88,7 @@ class Stmt:
     label: str = ""
     when: Any = None
     span: tuple[int, int] = (0, 0)  # Dónde está `value` en el texto: así un deslizador cambia solo ese trozo
+    library: bool = False  # El `use` toma un subconjunto de la biblioteca por su nombre
 
 
 @dataclass
@@ -100,6 +101,7 @@ class Block:
     pieces: list[Block] = field(default_factory=list)  # Solo en assembly
     label: str = ""  # Texto visible de una pieza o un conjunto
     reusable: bool = False  # Un assembly con nombre, fuera del principal
+    library: str = ""  # Nombre con el que se pide esta entrada de la biblioteca
 
 
 @dataclass
@@ -109,6 +111,7 @@ class Program:
     components: dict[str, Block]
     assembly: Block | None = None
     subassemblies: dict[str, Block] = field(default_factory=dict)
+    library: dict[str, Block] = field(default_factory=dict)  # Subconjuntos pedidos a la biblioteca, por su nombre
 
 
 # --- Piezas del texto -------------------------------------------------------------------------------
@@ -401,12 +404,20 @@ class Parser:
         return out
 
     def use_block(self) -> Stmt:
-        """`use copia = conjunto medida valor …`: una copia de un subconjunto dentro de otro."""
+        """`use copia = conjunto medida valor …`: una copia de un subconjunto dentro de otro.
+        `use copia = biblioteca.nombre …` toma un componente de la biblioteca por su nombre."""
         head = self.take()
         name = self.fresh(self.ident("el nombre de la copia"))
         self.need("=", " y el conjunto que se usa")
-        sub = self.ident("el nombre del subconjunto").text
-        out = Stmt("use", head.line, name=name, word=sub)
+        sub = self.ident("el nombre del subconjunto")
+        if self.sees("."):
+            self.take()
+            if sub.text != "biblioteca":
+                raise Problem(head.line, f"«{sub.text}.» no vale en un uso: la biblioteca se escribe «biblioteca.nombre».", "Ejemplo: use copia = biblioteca.soporte_servo_l")
+            component = self.ident("el nombre del componente de la biblioteca")
+            out = Stmt("use", head.line, name=name, word=component.text, library=True)
+        else:
+            out = Stmt("use", head.line, name=name, word=sub.text)
         self.terms(out)
         return out
 

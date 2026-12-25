@@ -1,0 +1,108 @@
+forgedown 1
+// @título: Reductora planetaria con carcasa-corona y portasatélites de dos platos
+// @imprime: Planos y sin soportes la carcasa, la tapa, los planetas y el plato trasero. El eje del sol, de pie con soporte bajo la rueda; el portasatélites de salida, con los pivotes hacia arriba y soporte bajo su plato. PETG o PLA, ruedas al 100 %.
+// @tornillos: Cuatro M3 autorroscantes (piloto 2,5) de la tapa a la carcasa; tres M2 autorroscantes (piloto 1,6) del plato trasero a la punta de los pivotes; cuatro M4 por las orejas.
+// @montaje: 1) Los tres planetas en los pivotes del portasatélites de salida. 2) El eje del sol entre ellos, con su punta en el agujero ciego del centro. 3) El plato trasero, pasando por la cola del sol, y sus tres M2 (el sol no puede entrar después). 4) El conjunto entra en la carcasa por delante, con la cola del sol en su apoyo. 5) Tapa y sus cuatro M3. El sol sale por detrás y la salida por delante, las dos con plano.
+// @caras: carcasa.fondo.bottom (lado del motor), sol.cola.side y portasalida.salida.side (ejes).
+// @nota: Relación 1 + 54/dientes_sol (con 18, 4 a 1). La corona es la propia carcasa y no gira. El eje del sol se apoya en la carcasa y, por delante, dentro del eje de salida; el portasatélites, en la tapa y sobre el eje del sol. Sin rodamientos ni cálculo de par.
+assembly "Reductora planetaria" {
+  material petg
+  param tercios_sol = 6 of [6, 7] "Dientes del sol, en múltiplos de 3"
+  param ancho       = 8 mm in 6..10 "Ancho de las ruedas"
+  param holgura     = 0.2 mm in 0.15..0.35 "Holgura por lado en los apoyos"
+
+  let modulo   = 1.25 mm
+  let z_sol    = 3 * tercios_sol
+  let z_pla    = 18
+  let z_cor    = z_sol + 2 * z_pla
+  let a        = modulo * (z_sol + z_pla) / 2
+  let r_cor    = modulo * z_cor / 2
+  let fuera    = 2 * r_cor + 16 mm
+  let placa    = 5 mm
+  let juego    = 0.4 mm
+  let z_tras   = placa + juego
+  let g_tras   = 4 mm
+  let z_pl     = z_tras + g_tras + juego
+  let z_del    = z_pl + ancho + juego
+  let g_del    = 4 mm
+  let z_tapa   = z_del + g_del + juego
+  let eje_sol  = 8 mm
+  let eje_sal  = 14 mm
+  let pivote   = 5 mm
+  let r_porta  = a + 5 mm
+  let r_torn   = r_cor + 4.5 mm
+  let l_cola   = 14 mm
+
+  piece carcasa "Carcasa corona" {
+    fondo    = add cylinder d fuera h z_tapa at [0, 0, 0]
+    oreja_a  = add box [20 mm, 16 mm, placa] r 4 mm at [-fuera/2 - 4 mm, 0, 0]
+    oreja_b  = add box [20 mm, 16 mm, placa] r 4 mm at [fuera/2 + 4 mm, 0, 0]
+    interior = cut cylinder d 2*r_cor + 4 mm h z_tapa at [0, 0, placa]
+    corona   = add gear module modulo teeth z_cor h ancho gap 0.15 mm internal outer 2*r_cor + 6 mm at [0, 0, z_pl]
+    apoyo_s  = cut cylinder d eje_sol + 2*holgura h placa + 2 mm at [0, 0, -1 mm]
+    pilotos  = cut cylinder d 2.5 mm h 10 mm at [[r_torn*0.7071068, r_torn*0.7071068, z_tapa - 9 mm], [-r_torn*0.7071068, r_torn*0.7071068, z_tapa - 9 mm], [-r_torn*0.7071068, -r_torn*0.7071068, z_tapa - 9 mm], [r_torn*0.7071068, -r_torn*0.7071068, z_tapa - 9 mm]]
+    anclajes = cut cylinder d 4.5 mm h placa + 2 mm at [[-fuera/2 - 8 mm, 0, -1 mm], [fuera/2 + 8 mm, 0, -1 mm]]
+  }
+  piece tapa "Tapa" {
+    disco     = add cylinder d fuera h 6 mm at [0, 0, 0]
+    canto     = chamfer 1 mm edges disco.end & disco.side
+    apoyo     = cut cylinder d eje_sal + 2*holgura h 8 mm at [0, 0, -1 mm]
+    tornillos = hole M3 on disco.end at ring(r_torn, 4, 45 deg) counterbore
+  }
+  piece sol "Eje del sol" {
+    rueda = add gear module modulo teeth z_sol h ancho gap 0.15 mm at [0, 0, 0]
+    cola  = add cylinder d eje_sol h z_pl + l_cola at [0, 0, -(z_pl + l_cola)]
+    punta = add cylinder d 6 mm h juego + 3 mm at [0, 0, ancho]
+    plano = cut box [eje_sol, 1.2 mm, l_cola - 2 mm] at [0, eje_sol/2 - 0.4 mm, -(z_pl + l_cola)]
+  }
+  piece p1 "Planeta 1" {
+    r = add gear module modulo teeth z_pla h ancho gap 0.15 mm bore pivote + 2*holgura at [0, 0, 0]
+  }
+  piece p2 "Planeta 2" {
+    r = add gear module modulo teeth z_pla h ancho gap 0.15 mm bore pivote + 2*holgura at [0, 0, 0]
+  }
+  piece p3 "Planeta 3" {
+    r = add gear module modulo teeth z_pla h ancho gap 0.15 mm bore pivote + 2*holgura at [0, 0, 0]
+  }
+  piece portasalida "Portasatélites de salida" {
+    plato   = add cylinder d 2*r_porta h g_del at [0, 0, 0]
+    salida  = add cylinder d eje_sal h z_tapa + 6 mm - z_del - g_del + l_cola at [0, 0, g_del]
+    pivotes = add cylinder d pivote h z_del - z_tras - 2.3 mm at [[a, 0, -(z_del - z_tras - 2.3 mm)], [-a/2, a*0.8660254, -(z_del - z_tras - 2.3 mm)], [-a/2, -a*0.8660254, -(z_del - z_tras - 2.3 mm)]]
+    centro  = cut cylinder d 6 mm + 2*holgura h juego + 3.4 mm at [0, 0, -0.4 mm]
+    pilotos = cut cylinder d 1.6 mm h 6 mm at [[a, 0, -(z_del - z_tras - 2.3 mm) - 0.5 mm], [-a/2, a*0.8660254, -(z_del - z_tras - 2.3 mm) - 0.5 mm], [-a/2, -a*0.8660254, -(z_del - z_tras - 2.3 mm) - 0.5 mm]]
+    plano   = cut box [eje_sal, 1.6 mm, l_cola - 2 mm] at [0, eje_sal/2 - 0.4 mm, z_tapa + 6 mm - z_del + 2 mm]
+  }
+  piece portatras "Plato trasero del portasatélites" {
+    plato   = add cylinder d 2*r_porta h g_tras at [0, 0, 0]
+    centro  = cut cylinder d eje_sol + 2*holgura h g_tras + 2 mm at [0, 0, -1 mm]
+    alojos  = cut cylinder d pivote + 0.1 mm h g_tras - 2.2 mm + 0.1 mm at [[a, 0, 2.2 mm], [-a/2, a*0.8660254, 2.2 mm], [-a/2, -a*0.8660254, 2.2 mm]]
+    pasos   = cut cylinder d 2.3 mm h g_tras + 2 mm at [[a, 0, -1 mm], [-a/2, a*0.8660254, -1 mm], [-a/2, -a*0.8660254, -1 mm]]
+    cabezas = cut cone d 4.6 mm d2 2.3 mm h 1.2 mm at [[a, 0, -0.01 mm], [-a/2, a*0.8660254, -0.01 mm], [-a/2, -a*0.8660254, -0.01 mm]]
+  }
+
+  place carcasa at [0, 0, 0]
+  place tapa at [0, 0, z_tapa]
+  place sol at [0, 0, z_pl]
+  mesh malla1 = sol.rueda p1.r turn 0 deg
+  mesh malla2 = sol.rueda p2.r turn 120 deg
+  mesh malla3 = sol.rueda p3.r turn 240 deg
+  place portasalida at [0, 0, z_del]
+  place portatras at [0, 0, z_tras]
+
+  joint tapa_fija = fixed carcasa tapa
+  joint g_sol     = revolute carcasa sol on sol.cola.side limits -180 deg to 180 deg motor torque 0.5 Nm speed 240 deg/s
+  joint g_porta   = revolute carcasa portasalida on portasalida.salida.side limits -90 deg to 90 deg
+  joint porta_fijo = fixed portasalida portatras
+  joint g_p1      = revolute portasalida p1 on p1.r.bore
+  joint g_p2      = revolute portasalida p2 on p2.r.bore
+  joint g_p3      = revolute portasalida p3 on p3.r.bore
+  couple reduce = ratio g_sol g_porta z_sol / (z_sol + z_cor)
+  couple s1 = ratio g_porta g_p1 -z_cor / z_pla
+  couple s2 = ratio g_porta g_p2 -z_cor / z_pla
+  couple s3 = ratio g_porta g_p3 -z_cor / z_pla
+  fit a_p1   = portasalida.pivotes[0].side in p1.r.bore kind turn clearance holgura
+  fit a_p2   = portasalida.pivotes[1].side in p2.r.bore kind turn clearance holgura
+  fit a_p3   = portasalida.pivotes[2].side in p3.r.bore kind turn clearance holgura
+  fit a_sol  = sol.cola.side in carcasa.apoyo_s.side kind turn clearance holgura
+  fit a_sal  = portasalida.salida.side in tapa.apoyo.side kind turn clearance holgura
+}
