@@ -196,7 +196,7 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
     if shown:
         lines.append(f"Ejemplo: {json.dumps({'do': shown[0], **shown[1]}, ensure_ascii=False)}")
     properties: dict[str, Any] = {"do": {"type": "string", "enum": [*actions, "help"], "description": "Qué hacer."},
-                                  "of": {"type": "string", "enum": list(actions), "description": "Con do=help: la opción que quieres ver entera, con sus parámetros."}}
+                                  "of": {"type": "string", "description": "Con do=help: qué opción ver entera, con sus parámetros."}}
     for name, uses in fields.items():
         shapes: dict[str, dict[str, Any]] = {}
         texts: dict[str, list[str]] = {}
@@ -286,6 +286,8 @@ def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) ->
         if action == "help":
             wanted = args.get("of")
             chosen = {a: c for a, c in actions.items() if wanted in (None, a)}
+            if not chosen:
+                return _fail("params_invalid", f"{name} no tiene la opción «{wanted}».", "Elige una de details.do.", do=list(actions))
             texts = {a: describe(registry.get(c)) for a, c in chosen.items()}
             if wanted:
                 texts = {a: {"text": t, "params": tool_schema(registry.get(chosen[a]))["properties"]} for a, t in texts.items()}
