@@ -6,6 +6,7 @@ De ida, el .geo y el STL (o el STEP); de vuelta, el .msh.
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
 import struct
@@ -29,9 +30,8 @@ from ..importer.mesh_check import MAX_CROSS, crossings, edges_of, groups
 # El límite es por memoria: con 47 000 elementos CalculiX usa 2,6 GB.
 QUALITY = {"draft": (14, 0.6, 10, 12_000, 5), "normal": (22, 1.1, 16, 40_000, 9), "fine": (34, 1.8, 24, 75_000, 14)}
 _COLUMNS = {15: 1, 1: 2, 2: 3, 4: 4, 8: 3, 9: 6, 11: 10}
+TETS_PER_TRIANGLE = 1.5  # Tetraedros que salen, como poco, por cada triángulo de la superficie
 _EDGES = np.array([(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)])  # Nodos 4 a 9, orden de CalculiX
-SIMPLIFY_ABOVE = 25_000  # Triángulos de superficie a partir de los que compensa simplificar antes de pasar por Gmsh
-
 
 
 @dataclass
@@ -69,6 +69,9 @@ class MeshSurface:
     origin: np.ndarray  # (3,) mínimo de la caja, para redondear sin perder precisión
     simplified_from: int = 0  # Triángulos originales si se simplificó; 0 si no
     checked: bool = False  # Ya se comprobó que cierra y que no se corta
+    thinnest: float | None = None  # Paredes finas, mm (`thinnest_wall`); None si no hay
+    measured: bool = False
+    edge: float = 0.0  # Lado máximo de triángulo con que se preparó, mm
 
     @property
     def area(self) -> float:
@@ -88,7 +91,6 @@ class MeshSurface:
 
 
 _SURFACES: dict[tuple[Any, ...], MeshSurface] = {}
-
 
 
 @dataclass(frozen=True)
@@ -348,19 +350,29 @@ def mesh_element_size(surface: MeshSurface, quality: str, limit: int | None = No
     return (smallest, True) if size < smallest else (size, False)
 
 
-def check_mesh_thin(surface: MeshSurface, size: float, job: JobContext | None = None) -> None:
-    """Rechaza una pieza con paredes más finas que el elemento pedido, antes de lanzar Gmsh."""
-    from ..verify.walls import thin_walls
+def thinnest_wall(surface: MeshSurface, job: JobContext | None = None) -> float | None:
+    """Espesor, mm, que no alcanza un 3 % de la superficie. No es el mínimo: junto a cualquier canto afilado el mínimo es casi cero y no
+    dice nada de las paredes. Se mide una sola vez."""
+    from ..print.check import Solid, thickness
 
-    if job:
-        job.check()
-    _walls, thinnest = thin_walls(surface.oriented_mesh, size)
-    if job:
-        job.check()
-    if thinnest is not None and thinnest < size * (1 - 1e-6):
-        raise _mesh_error("mesh_thin", f"La malla tiene una pared de {thinnest:.3g} mm y el elemento mide {size:.3g} mm: no cabe.",
-                          'Usa una calidad más fina (quality="fine"), una malla con más detalle en esa pared o engrosa la pared; si no, impórtala en STEP.',
-                          thinnest_wall_mm=round(float(thinnest), 4), element_mm=round(float(size), 4))
+    if not surface.measured:
+        if job:
+            job.check()
+        found = np.sort(thickness(Solid(surface.oriented_mesh))[1])
+        wall = float(found[int(0.03 * len(found))]) if len(found) else math.inf
+        surface.thinnest, surface.measured = wall if math.isfinite(wall) else None, True
+        if job:
+            job.check()
+    return surface.thinnest
+
+
+def check_mesh_thin(surface: MeshSurface, size: float, quality: str, job: JobContext | None = None) -> None:
+    """Rechaza, antes de lanzar Gmsh, una pared más fina que el elemento más pequeño que cabe con esa calidad."""
+    thinnest, least = thinnest_wall(surface, job), size / QUALITY[quality][4]
+    if thinnest is not None and thinnest < least * (1 - 1e-6):
+        raise _mesh_error("mesh_thin", f"La malla tiene una pared de {thinnest:.3g} mm y el elemento más pequeño mide {least:.3g} mm: no cabe.",
+                          'Usa una calidad más fina (quality="fine"), engrosa la pared o, si es un defecto de la malla, repárala en tu programa de origen.',
+                          thinnest_wall_mm=round(float(thinnest), 4), element_mm=round(float(least), 4))
 
 
 def write_surface_stl(path: Path, surface: MeshSurface, *, nodes: np.ndarray | None = None, tris: np.ndarray | None = None) -> None:
@@ -492,52 +504,54 @@ def map_zones(surface: MeshSurface, nodes: np.ndarray, corners: np.ndarray) -> n
     return zones
 
 
-def simplify_surface(surface: MeshSurface, max_edge: float | None = None) -> MeshSurface | None:
-    """Simplifica la superficie con Manifold si conserva todas las zonas, el volumen y detalle suficiente; si no, None."""
+def fit_surface(surface: MeshSurface, edge: float, most: int) -> MeshSurface | None:
+    """La misma superficie con triángulos del tamaño del cálculo: Gmsh los toma tal como llegan, así que los de un STL sencillo son demasiado
+    largos (una viga de 12 triángulos sale un 28 % más rígida) y los de una figura esculpida, demasiados. Primero quita los que sobran, sin
+    apartarse más de lo justo, y luego parte los lados que pasan de `edge`. Cada zona conserva los suyos.
+    None si no cabe en `most` elementos."""
     from manifold3d import Manifold, Mesh64
 
-    corners = surface.nodes[surface.tris]
-    sides = np.linalg.norm(corners - corners[:, [1, 2, 0]], axis=2)
-    tolerance = max(surface.span * 1e-3, float(np.median(sides)) * 0.4)
-    try:
-        solid = Manifold(Mesh64(vert_properties=np.ascontiguousarray(surface.nodes, np.float64),
-                                tri_verts=np.ascontiguousarray(surface.tris, np.uint64)))
-        if solid.is_empty() or solid.volume() <= 0:
-            return None
-        simple = solid.simplify(tolerance)
-        if simple.is_empty() or simple.volume() <= 0:
-            return None
-        mesh = simple.to_mesh64()
-    except Exception:
+    count = surface.zone_count
+    order = np.argsort(surface.tri_zone, kind="stable")
+    ends = np.concatenate([[0], np.cumsum(np.bincount(surface.tri_zone, minlength=count))]) * 3
+    base = Manifold.reserve_ids(count)
+    solid = Manifold(Mesh64(vert_properties=np.ascontiguousarray(surface.nodes, np.float64), tri_verts=np.ascontiguousarray(surface.tris[order], np.uint64),
+                            run_index=ends.astype(np.uint64), run_original_id=np.arange(base, base + count, dtype=np.uint32)))
+    if solid.is_empty() or solid.volume() <= 0:
         return None
-    nodes = np.asarray(mesh.vert_properties, float)
-    if nodes.shape[1] > 3:
-        nodes = nodes[:, :3]
-    nodes = nodes.astype(np.float32).astype(np.float64)
-    tris = np.asarray(mesh.tri_verts, np.int64)
-    if len(tris) < 4 or len(tris) >= len(surface.tris) * 0.9:
-        return None
-    if abs(simple.volume() - surface.volume) > 0.02 * surface.volume:
-        return None
-    zones = _match_by_geometry(surface, nodes, tris)
-    area = _tri_measure(nodes, tris)[0]
-    mine = np.bincount(zones, weights=area, minlength=surface.zone_count)
     want = surface.zone_areas
-    if (mine <= 0).any() or (np.abs(mine - want) > 0.03 * np.maximum(want, 1e-12)).any():
-        return None
-    if max_edge is not None:
-        new_corners = nodes[tris]
-        new_sides = np.linalg.norm(new_corners - new_corners[:, [1, 2, 0]], axis=2)
-        if float(np.percentile(new_sides, 90)) > max_edge:
-            return None  # Ha quedado demasiado gruesa para calcular bien: mejor la original
-    volume = _signed_volume(nodes, tris)
-    if volume < 0:
-        tris = tris[:, [0, 2, 1]]
-        volume = -volume
-    span = max(float(np.ptp(nodes, axis=0).max()), 1e-9)
-    origin = nodes.min(axis=0)
-    return MeshSurface(nodes, tris, zones, list(surface.face_ids), surface.zone_count, volume, span,
-                       max(span * 1e-6, 1e-7), origin, simplified_from=len(surface.tris), checked=True)
+    for part, steps in itertools.product((1e-4, 3e-4, 1e-3, 1.25e-3, 1.5e-3, 1.75e-3, 2e-3, 2.5e-3, 3e-3, 4e-3, 6e-3), (1, 4)):
+        slack = surface.span * part
+        if surface.thinnest is not None and slack > surface.thinnest / 8:
+            return None
+        made = solid
+        for k in range(1, steps + 1):
+            made = made.simplify(slack * k / steps)
+        made = made.refine_to_length(edge)
+        if made.num_tri() * TETS_PER_TRIANGLE > most:
+            continue
+        mesh = made.to_mesh64()
+        nodes = np.asarray(mesh.vert_properties, float)[:, :3].astype(np.float32).astype(np.float64)
+        tris = np.asarray(mesh.tri_verts, np.int64)
+        starts = np.asarray(mesh.run_index, np.int64) // 3
+        zones = np.repeat(np.asarray(mesh.run_original_id, np.int64) - base, np.diff(starts))
+        if len(mesh.merge_from_vert):  # Un vértice entre dos zonas puede venir dos veces
+            same = np.arange(len(nodes))
+            same[np.asarray(mesh.merge_from_vert, np.int64)] = np.asarray(mesh.merge_to_vert, np.int64)
+            tris = same[tris]
+        used, tris = np.unique(tris, return_inverse=True)
+        nodes, tris = nodes[used], tris.reshape(-1, 3)
+        got = np.bincount(zones, weights=_tri_measure(nodes, tris)[0], minlength=count)
+        volume = _signed_volume(nodes, tris)
+        if (got <= 0).any() or (np.abs(got - want) > 0.03 * want + 6 * slack * np.sqrt(want)).any() or abs(volume - surface.volume) > 0.02 * surface.volume:
+            continue
+        if crossings(nodes, tris, lambda: None)[0]:
+            continue  # Al quitar triángulos dos se han cruzado: pasa a veces, y con otro margen no
+        span = max(float(np.ptp(nodes, axis=0).max()), 1e-9)
+        fewer = part > 1e-4 and len(surface.tris) > len(tris)
+        return MeshSurface(nodes, tris, zones, list(surface.face_ids), count, volume, span, max(span * 1e-6, 1e-7), nodes.min(axis=0),
+                           simplified_from=len(surface.tris) if fewer else 0, checked=True, edge=edge)
+    return None
 
 
 def elevate_linear(nodes: np.ndarray, tets: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -579,86 +593,78 @@ def tetrahedralize_mesh(gmsh: Path, store: GeometryStore, geo: Geometry, quality
     surface = mesh_surface(geo, data, job, validate=True)
     if size is None:
         size = mesh_element_size(surface, quality, limit)[0]
-    if refine:
-        size = min([size, *(r.size for r in refine)])
-    written = surface
-    if len(surface.tris) > SIMPLIFY_ABOVE:
-        simple = simplify_surface(surface, max(2 * size, surface.span / 60))
-        if simple is not None:
-            written = simple
+    most = limit or QUALITY["fine" if refine else quality][3]
+    edge = max(size / 2, min(r.size for r in refine)) if refine else size
+    wall = thinnest_wall(surface, job)
+    if wall is not None:
+        edge = min(edge, 1.5 * wall)
     floor = size / QUALITY[quality][4]
     out = work / "pieza.msh"
-    models = [written] + ([surface] if written is not surface else [])
-    attempts = 0
-    last_log = ""
-    best_bad: int | None = None
-    best_worst: float | None = None
-    best_volume = 0.0
-    write_surface_stl(work / "pieza.stl", models[0])
-    for index, model in enumerate(models):
-        if index:
-            write_surface_stl(work / "pieza.stl", model)
-        for factor in (1.0, 0.7):
-            for algorithm in (1, 10):
-                attempts += 1
-                job.check()
-                job.progress(0.1, f"Mallando la malla (intento {attempts})")
-                out.unlink(missing_ok=True)
-                write_mesh_geo(work / "pieza.geo", size=size * factor, floor=floor * factor, algorithm=algorithm)
-                code, last_log = job.run_process([str(gmsh), "pieza.geo", "-3", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"],
-                                                 cwd=work, env={"GMSH_HOME": str(work)}, timeout=900)
-                if code or not out.is_file():
-                    continue
-                try:
-                    nodes, blocks = read_msh(out)
-                    if 11 in blocks and 9 in blocks:
-                        tets = blocks[11][1][:, [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]]
-                        tris = blocks[9][1]
-                    elif 4 in blocks and 2 in blocks:
-                        nodes, tets, tris = elevate_linear(nodes, blocks[4][1], blocks[2][1])
-                    else:
-                        continue
-                    if not len(tets) or not len(tris):
-                        continue
-                    corners = tris[:, :3]
-                    zones = map_zones(model, nodes, corners)
-                    if (zones < 0).any() or (np.bincount(zones, minlength=model.zone_count) == 0).any():
-                        continue
-                    got = zone_areas(model, nodes, corners, zones)
-                    want = model.zone_areas
-                    if (np.abs(got - want) > 0.03 * np.maximum(want, 1e-12)).any():
-                        continue
-                    straight, worst = tet_jacobians(nodes, tets)
-                    bad = int(((straight <= 0) | (worst <= 0)).sum())
-                    finite = bool(np.isfinite(nodes).all() and np.isfinite(worst).all())
-                    volume = float(straight.sum() / 6)
-                    volume_error = abs(volume - model.volume) / max(model.volume, 1e-12)
-                    if not finite or volume <= 0:
-                        bad = max(bad, 1)
-                    if best_bad is None or bad < best_bad or (bad == best_bad and volume_error < best_volume):
-                        best_bad, best_worst, best_volume = bad, float(worst.min()) if len(worst) else 0.0, volume_error
-                    if bad or volume_error > 0.02 or (len(worst) and float(worst.min()) <= 1e-4):
-                        continue
-                except (ValueError, IndexError, KeyError, OSError):
-                    continue
-                used = np.unique(tets)
-                mapping = np.full(len(nodes), -1, np.int64)
-                mapping[used] = np.arange(len(used))
-                mesh = TetMesh(nodes[used], mapping[tets], mapping[tris], zones, size * factor, floor * factor,
-                               False, bad_tets=bad, worst_jacobian=float(worst.min()), attempts=attempts,
-                               algorithm=algorithm, simplified=model.simplified_from > 0, surface_triangles=len(model.tris))
-                _outward(mesh)
-                return mesh
-    if best_bad is not None:
-        if best_bad:
-            message = f"La malla de tetraedros de «{geo.name or geo.id}» salió con {best_bad} tetraedros con jacobiano negativo o nulo tras {attempts} intentos."
-        else:
-            message = f"La malla de tetraedros de «{geo.name or geo.id}» no reproduce el volumen de la superficie ({100 * best_volume:.1f} % de diferencia) tras {attempts} intentos."
-        raise _mesh_error("mesh_quality", message,
-                          "Prueba otra calidad, repara o simplifica la malla en tu programa de origen, o impórtala en STEP.",
-                          bad_tets=best_bad, worst_jacobian=round(best_worst or 0.0, 6), volume_error_percent=round(100 * best_volume, 2), attempts=attempts)
+    attempts, last_log, fitted, too_many = 0, "", False, False
+    failed: tuple[int, float, float] | None = None  # (tetraedros malos, peor jacobiano, error de volumen) del mejor intento
+    for factor in (1.0, 0.8, 1.4, 2.0, 2.8):
+        if factor == 0.8 and (too_many or not fitted):
+            continue  # No cabía: más fino tampoco cabe
+        if factor > 1 and fitted and not too_many:
+            break
+        job.check()
+        model = fit_surface(surface, edge * factor, most)
+        if model is None:
+            continue
+        fitted, too_many = True, False
+        write_surface_stl(work / "pieza.stl", model)
+        for algorithm in (1, 10):
+            attempts += 1
+            job.check()
+            job.progress(0.1, f"Rellenando la malla (intento {attempts})")
+            out.unlink(missing_ok=True)
+            write_mesh_geo(work / "pieza.geo", size=max(size, edge * factor), floor=min(floor, edge * factor), algorithm=algorithm)
+            code, last_log = job.run_process([str(gmsh), "pieza.geo", "-3", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"],
+                                             cwd=work, env={"GMSH_HOME": str(work)}, timeout=900)
+            if code or not out.is_file():
+                continue
+            nodes, blocks = read_msh(out)
+            if 11 in blocks and 9 in blocks:
+                tets, tris = blocks[11][1][:, [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]], blocks[9][1]
+            elif 4 in blocks and 2 in blocks:
+                nodes, tets, tris = elevate_linear(nodes, blocks[4][1], blocks[2][1])
+            else:
+                continue
+            if len(tets) > 1.3 * most:  # CalculiX no cabría en memoria
+                too_many = True
+                break
+            corners = tris[:, :3]
+            zones = map_zones(model, nodes, corners)
+            want = model.zone_areas
+            if (np.abs(zone_areas(model, nodes, corners, zones) - want) > 0.01 * want).any():
+                continue
+            straight, worst = tet_jacobians(nodes, tets)
+            bad = int(((straight <= 0) | (worst <= 1e-4)).sum()) if np.isfinite(worst).all() else len(tets)
+            off = abs(float(straight.sum() / 6) - model.volume) / model.volume
+            if bad or off > 0.02:
+                here = (bad, float(np.nan_to_num(worst).min()), off)
+                failed = here if failed is None else min(failed, here, key=lambda x: (x[0], x[2]))
+                continue
+            used = np.unique(tets)
+            mapping = np.full(len(nodes), -1, np.int64)
+            mapping[used] = np.arange(len(used))
+            mesh = TetMesh(nodes[used], mapping[tets], mapping[tris], zones, edge * factor, floor, factor > 1, bad_tets=0,
+                           worst_jacobian=float(worst.min()), attempts=attempts, algorithm=algorithm, simplified=model.simplified_from > 0,
+                           surface_triangles=len(model.tris))
+            _outward(mesh)
+            return mesh
+    if failed is not None:
+        bad, least, off = failed
+        name = geo.name or geo.id
+        message = (f"El relleno de «{name}» salió con {bad} tetraedros deformes tras {attempts} intentos." if bad
+                   else f"El relleno de «{name}» no reproduce su volumen ({100 * off:.1f} % de diferencia) tras {attempts} intentos.")
+        raise _mesh_error("mesh_quality", message, "Prueba otra calidad, o repara o simplifica la malla en tu programa de origen.",
+                          bad_tets=bad, worst_jacobian=round(least, 6), volume_error_percent=round(100 * off, 2), attempts=attempts)
+    if not fitted or too_many:
+        narrow = f" Su pared más fina mide {wall:.3g} mm y obliga a elementos muy pequeños." if wall is not None and 1.5 * wall < size else ""
+        raise _mesh_error("mesh_too_big", f"«{geo.name or geo.id}» necesita más elementos de los {most} que caben con esta calidad.{narrow}",
+                          'Prueba con quality="fine", engrosa lo fino o quítale detalle a la pieza.', limit=most)
     raise _failed_mesh(geo, last_log)
-
 
 
 def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str, work: Path, job: JobContext, *,

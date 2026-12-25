@@ -8,6 +8,7 @@ from build123d import Box
 
 from agent3d.core.geometry import MeshData
 from agent3d.core.models import Face, Part, Pose
+from agent3d.core.runtime import REPO
 
 pytestmark = pytest.mark.usefixtures("_tools")
 
@@ -104,3 +105,31 @@ def test_mesh_cantilever_matches_the_beam(rt, run, add, face, job):
     assert got["equilibrium_error_percent"] < 0.1
     assert sum(reaction["force"][2] for reaction in got["reactions"]) == pytest.approx(100.0, abs=0.5)
     assert exact["draft"] is False and "draft_reason" not in exact
+
+
+@pytest.mark.parametrize("cell", [1000, 1.0])
+def test_the_result_does_not_depend_on_the_triangles_that_arrive(rt, run, face, job, cell):
+    """Un STL de caja trae 12 triángulos y uno denso, miles: la flecha es la misma."""
+    mesh, faces = _grid_box(0, 100, -5, 5, -5, 5, cell)
+    geo = _add_mesh_part(rt, mesh, faces)
+    run("fea.create_study", part="p_malla")
+    run("fea.set_fixture", faces=[face(geo, 0, -1)])
+    run("fea.set_load", faces=[face(geo, 0, 1)], kind="force", value=100, direction="-z")
+    got = job("fea.solve", quality="normal")
+    assert got["max_displacement"]["value"] == pytest.approx(100 * 100**3 / (3 * 210_000 * 10**4 / 12), rel=0.02)
+
+
+@pytest.mark.parametrize("name", ["gato", "mango_destornillador", "bandeja_pajaro"])
+def test_the_sculpted_samples_can_be_solved(rt, run, job, name):
+    """Las tres muestras esculpidas de ForgeDown, de más de 40 000 triángulos: con su apoyo abajo y 20 N encima, en equilibrio."""
+    out = run("forge.create", source=(REPO / "examples" / "forgedown" / f"{name}.forge").read_text("utf-8"))
+    pid = (out.get("parts") or [out.get("part")])[0]
+    run("parts.set_material", parts=[pid], material="pla")
+    doc = rt.project.document
+    zones = sorted(doc.geometries[doc.parts[pid].geometry].faces, key=lambda f: f.center[2])
+    run("fea.create_study", part=pid)
+    run("fea.set_fixture", faces=[zones[0].id])
+    run("fea.set_load", faces=[zones[-1].id], kind="force", value=20, direction="-z")
+    got = job("fea.solve", quality="draft")
+    assert got["mesh"]["elements"] < 16_000 and got["mesh"]["bad_tets"] == 0 and got["draft"] is True
+    assert got["equilibrium_error_percent"] < 0.1 and 0 < got["max_displacement"]["value"] < 1

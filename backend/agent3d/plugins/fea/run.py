@@ -395,7 +395,7 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
                         "uniones de la malla son orientativas y crecen al afinar. Toma el resultado como borrador, no como certificación.")
         assumptions.append("Geometría de malla triangular: las zonas son aproximadas y el contorno no es exacto como en un STEP.")
         if p.mesh.simplified:
-            warnings.append("La superficie se simplificó antes de mallar para que cupiera: la forma es aún más aproximada.")
+            warnings.append("A la superficie se le quitó detalle para que el cálculo quepa: la forma es algo más aproximada.")
     return {
         "study": study.id, "title": study.name, "part": study.part, "part_name": part.name, "material": m.id, "material_name": m.name, "model": study.model,
         "quality": quality, "draft": quality == "draft" or is_mesh, **({"draft_reason": draft_reason} if is_mesh else {}),
@@ -490,7 +490,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
         job.info.draft = True
         surface = msh.mesh_surface(geo, ctx.geometry.mesh(geo.id, "fine"), job)
         size, clipped = msh.mesh_element_size(surface, p.quality, NONLINEAR_LIMIT if nonlinear else None)
-        msh.check_mesh_thin(surface, size, job)
+        msh.check_mesh_thin(surface, size, p.quality, job)
     else:
         size, clipped = msh.element_size(geo, p.quality, NONLINEAR_LIMIT if nonlinear else None)
     gmsh, ccx = tools.require(ctx.app.home)
@@ -508,7 +508,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
             try:
                 mesh = _mesh(gmsh, ctx, geo, p.quality, work, size, refine, NONLINEAR_LIMIT if nonlinear else None)
             except A3DError as exc:
-                if k and exc.code == "mesh_failed":
+                if k and exc.code in ("mesh_failed", "mesh_quality", "mesh_too_big"):
                     break  # La malla más fina no salió: lo ya calculado sigue valiendo.
                 raise
             if k and len(mesh.tets) > (NONLINEAR_LIMIT if nonlinear else msh.QUALITY["fine"][3]) * 1.3:

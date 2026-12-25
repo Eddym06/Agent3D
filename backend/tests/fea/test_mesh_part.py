@@ -176,7 +176,7 @@ def test_too_thin_wall_is_refused_before_running_gmsh(rt, run, face):
     run("fea.set_load", faces=[face(geo, 0, 1)], kind="force", value=10, direction="-z")
     info = rt.jobs.wait(run("fea.solve", quality="draft").id, 30)
     assert info.status == "failed" and info.error["code"] == "mesh_thin"
-    assert "pared" in info.error["message"] and "fine" in info.error["hint"] and "STEP" in info.error["hint"]
+    assert "pared" in info.error["message"] and "fine" in info.error["hint"]
 
 
 def test_mesh_part_rotated_and_same_names(rt, run, face):
@@ -251,7 +251,7 @@ def test_gmsh_output_is_read_and_bad_tets_are_retried(tmp_path):
     assert result.worst_jacobian == pytest.approx(1.0, abs=1e-4)
     assert len(result.tets) == 1 and len(result.tris) == 4 and set(result.tri_face) == {0, 1, 2, 3}
     assert msh.summary(result)["bad_tets"] == 0
-    assert (work / "pieza.stl").stat().st_size == 84 + 50 * len(surface.tris)
+    assert (work / "pieza.stl").stat().st_size == 84 + 50 * result.surface_triangles
     assert 'Merge "pieza.stl";' in (work / "pieza.geo").read_text("ascii")
 
 
@@ -264,5 +264,16 @@ def test_bad_tets_that_never_fix_are_refused(tmp_path):
     with pytest.raises(A3DError) as caught:
         msh.tetrahedralize_mesh(tmp_path / "gmsh", store, geo, "draft", work, fake)
     assert caught.value.code == "mesh_quality" and caught.value.status == 422
-    assert caught.value.details["bad_tets"] == 1 and "STEP" in (caught.value.hint or "")
+    assert caught.value.details["bad_tets"] == 1 and "repara" in (caught.value.hint or "")
 
+
+
+def test_surface_is_fitted_to_the_element_size_keeping_its_zones():
+    """Los triángulos largos se parten y los que sobran se quitan; cada zona conserva su área exacta."""
+    mesh, faces = _box(100.0, 10.0, 10.0)
+    surface = msh.mesh_surface(GeometryStore().add_mesh(mesh, "viga", faces=faces, closed=True), mesh)
+    fitted = msh.fit_surface(surface, 4.0, 12_000)
+    corners = fitted.nodes[fitted.tris]
+    assert np.linalg.norm(corners - corners[:, [1, 2, 0]], axis=2).max() <= 1.5 * 4.0
+    assert fitted.zone_areas == pytest.approx(surface.zone_areas, rel=1e-5) and fitted.volume == pytest.approx(10_000, rel=1e-5)
+    assert msh.fit_surface(surface, 0.2, 12_000) is None, "no cabe: se dice, no se recorta en silencio"
