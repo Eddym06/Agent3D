@@ -30,6 +30,8 @@
 
 **Hecho (24-12-2026):** biblioteca de robótica: 14 componentes en `.forge` que se usan con `use copia = biblioteca.nombre medida valor` y se listan en `forge.learn` (tema biblioteca). Cada uno se prueba desde un conjunto principal con su valor normal y en sus extremos, sin piezas sueltas; con `clear` los que se mueven; el tope de la articulación toca en su ángulo, su rotor no puede salirse y los pilotos de los soportes coinciden con las orejas de un servo de prueba. No se ha impreso ni cargado ninguno.
 
+**Hecho (25-12-2026):** búsqueda de fallos con diseños al azar (`tests/forge/fuzz.py`). Las últimas 2800, sin fallos; antes salieron cuatro, corregidos: radio de esquina negativo aceptado, `draft` que pasaba de la punta, `hollow` con paredes cruzadas y una pared esculpida fina que se doblaba al aligerar la malla.
+
 ## Lo siguiente, en orden
 | | Qué | Se da por bueno si |
 |---|---|---|

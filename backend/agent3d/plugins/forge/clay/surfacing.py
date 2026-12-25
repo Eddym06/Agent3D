@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 from manifold3d import Error, Manifold, Mesh64
 
+from ...importer.mesh_check import crossings
 from ..evaluate import Wrong
 from .field import Clay
 
@@ -172,8 +173,14 @@ def solid_of(vertices: np.ndarray, triangles: np.ndarray) -> Manifold | None:
     return m if m.status() == Error.NoError and m.volume() > 0 else None
 
 
-def surface(clay: Clay, cell: float, rounds: int = 2) -> Manifold:
-    """El sólido de malla de la forma, cerrado."""
+def folded(m: Manifold) -> bool:
+    """¿Se atraviesa la malla a sí misma?"""
+    mesh = m.to_mesh64()
+    return bool(crossings(np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64))[0])
+
+
+def surface(clay: Clay, cell: float, rounds: int = 2, check: bool = True) -> Manifold:
+    """El sólido de malla de la forma, cerrado. `check` mira además que no se atraviese; el borrador del arrastre se lo salta."""
     for factor in (1.0, 0.93, 1.09, 0.87):  # Una celda que cae mal puede dejar una arista de cuatro caras: se prueba con otra
         h = cell * factor
         values, first = sample(clay, h)
@@ -183,5 +190,9 @@ def surface(clay: Clay, cell: float, rounds: int = 2) -> Manifold:
         vertices = settle(clay, vertices, triangles, h, rounds)
         out = solid_of(vertices, triangles)
         if out is not None:
+            crumbs = all(x.volume() < (2 * cell) ** 3 for x in out.decompose())  # No queda pieza: lo dice mejor quien llama
+            if check and not crumbs and folded(out):
+                continue  # Manifold puede soldar aristas y dejar la malla doblada sobre sí misma: se prueba otra celda.
             return out
-    raise Wrong("la forma no da una malla cerrada: hay paredes más finas que el detalle o que se tocan por un punto.", "Baja `detail` o engrosa esa zona.")
+    raise Wrong("la forma no da una malla cerrada y sin cruces: hay paredes más finas que el detalle o que se tocan por un punto.",
+                "Baja `detail` o engrosa esa zona.")
