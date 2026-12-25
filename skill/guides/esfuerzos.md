@@ -23,6 +23,19 @@ Para una pieza que trabaja dentro de un mecanismo, no copies fuerzas a mano:
 Ejemplo corto para un brazo con una carga en la punta: simula con `motion_simulate` y luego pide
 `fea_results(do="from_motion", quality="draft")`. El resultado usa las fuerzas y pares vectoriales de cada junta, los contactos con su punto, el peso y la inercia de cada punto. No inventa una sujeción: fija solo los seis grados de libertad sobrantes en puntos de reacción casi nula y da el desequilibrio. **Si `equilibrium_error_percent` pasa del 2 %, no hay factor fiable** y lo dice. Los avisos indican qué caras se usaron para cada junta o contacto, y si no se encontró una cara no se coloca la carga en cualquier sitio. Entre piezas unidas, la fuerza pasa por donde se tocan (menos de 0,3 mm), no por la junta dibujada; si tiene varios caminos se reparte por área, sin contar el apriete de los tornillos, y lo avisa. La fuerza de dientes, correas y roscas se cuenta en su junta: para el diente en sí no vale. Un pico de choque de un solo paso se distingue de una carga sostenida: si el peor instante es un pico, la cifra es orientativa.
 
+## Vibraciones
+`fea_results(do="modes")` calcula las frecuencias naturales (Hz) de una pieza y avisa si algo la hará vibrar:
+- Usa un estudio con sus fijaciones (`study`, sus cargas no cuentan) o `free: true` con `part` para la pieza suelta.
+- `masses`: lo que lleva encima y no está dibujado, en kg y caras donde va atornillado. Se reparte como masa sin rigidez ni giro.
+- `sources`: nombre y `rpm` o `hz` (un número o [mínimo, máximo] si arranca), con `orders` (por defecto [1, 2]; un ventilador de 5 aspas usa 5). Avisa de fuentes a menos del 20 % de un modo y, aparte, de un arranque que lo cruza.
+- `run`: una simulación guardada; saca de ella giros constantes y picos periódicos sostenidos de juntas de la pieza, y dice hasta qué frecuencia puede ver (mitad del muestreo).
+Devuelve cada modo con su frecuencia, hacia dónde se mueve y el punto que más se mueve en el mundo, y la masa arrastrada por eje. La forma se guarda normalizada (máximo 1): no es un desplazamiento en mm ni da tensiones. `fea_results(do="show", shape=2)` enseña un modo.
+
+Ejemplo: un soporte de motor de 1,5 kg a 2400 rpm con dos armónicos y el motor de 0,8 kg atornillado a una cara:
+`fea_results(do="modes", study="st_…", masses=[{"name": "motor", "kg": 0.8, "faces": ["f_…"]}], sources=[{"name": "motor", "rpm": [0, 3000], "orders": [1, 2]}], quality="draft")`.
+
+Leer: `warnings` arriba trae primero los cruces de arranque y las cercanías, con la distancia en % y qué hacer (más rigidez o menos masa suben el modo; menos rigidez o más masa lo bajan; u otra velocidad). Dos modos con la misma frecuencia (viga cuadrada, placa redonda) son dos y su dirección es arbitraria dentro del par. Los modos de 0 Hz de una pieza suelta o a medio sujetar no son vibración. No se conoce el amortiguamiento: se avisa de la resonancia, no de cuánto se moverá. Un plástico impreso tiene otra rigidez según la dirección y la sujeción real cede: la frecuencia real suele salir más baja.
+
 ## Cómo leerlo
 - `factor` 1 = empieza a deformarse para siempre (o a romper, si `basis` es `ultimate`). Un factor de cientos casi siempre delata una carga o una unidad equivocada.
 - `mesh_dependent: true`: el máximo está en una esquina viva o en el borde de una fijación y crece al afinar. Usa `max_away` y `factor_away`, y dilo.

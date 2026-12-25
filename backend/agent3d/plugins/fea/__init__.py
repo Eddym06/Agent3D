@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...core.bus import Context, command
-from . import from_motion, study, tools
+from . import from_motion, modes, study, tools
 from .run import router
 
 
@@ -35,4 +35,4 @@ def install(ctx: Context) -> dict[str, Any]:
     return {"gmsh": {"path": str(gmsh.path), "version": gmsh.version}, "calculix": {"path": str(ccx.path), "version": ccx.version}}
 
 
-__all__ = ["from_motion", "router", "study"]
+__all__ = ["from_motion", "modes", "router", "study"]

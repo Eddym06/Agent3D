@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 248 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 249 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2052,11 +2052,11 @@ Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fal
 
 Empieza un estudio de resistencia de una pieza. Después sujétala con fea_study(do="set_fixture"), cárgala con fea_study(do="set_load") y calcula con fea_solve. Necesita una pieza de un solo sólido, con superficies exactas (STEP) o con una malla cerrada que tenga zonas de caras (STL, 3MF o ForgeDown), y un material con módulo de Young. En una pieza de malla el resultado sale marcado como borrador, porque la forma es aproximada.
 
-- `part`* (texto): Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas
+- `part`* (texto): Pieza que se estudia
 - `name` (texto)
-- `material` (texto): Probar otro material sin cambiar la pieza; vacío = el suyo
-- `model` (`linear` / `plastic` / `hyperelastic`): linear = elástico, rápido; plastic = con deformación permanente a partir del límite elástico; hyperelastic = caucho y TPU. Vacío = linear, o hyperelastic en caucho y TPU
-- `gravity` (sí/no; por defecto `false`): Contar el peso propio, hacia abajo en el mundo
+- `material` (texto): Material; vacío = el suyo
+- `model` (`linear` / `plastic` / `hyperelastic`): linear; plastic; hyperelastic (caucho y TPU)
+- `gravity` (sí/no; por defecto `false`): Contar el peso propio, hacia abajo
 
 `fea_study({"do": "create", "part": "p_1a2b3c4d"})`  
 
@@ -2082,7 +2082,7 @@ Borra un estudio con sus fijaciones y cargas. Se puede deshacer; sus resultados 
 Copia un estudio con sus fijaciones y cargas, para comparar otro material u otra carga.
 
 - `study` (texto): Vacío = el estudio activo
-- `name` (texto; por defecto `""`): Vacío = el del original con un número
+- `name` (texto; por defecto `""`): Vacío = con número
 
 
 ### fea_results(do="from_motion")
@@ -2103,7 +2103,7 @@ Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas d
 
 Resumen completo de un cálculo: el mismo que devolvió fea_solve, y si está desfasado respecto al diseño actual.
 
-- `result` (texto): Id del resultado; vacío = el último
+- `result` (texto): Id; vacío = el último
 
 
 ### fea_install(do="install")
@@ -2116,7 +2116,7 @@ Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las dej
 ### fea_results(do="list")
 *Listar resultados de resistencia* · consulta
 
-Resultados guardados en el proyecto, el más reciente primero. `stale` indica que el diseño cambió después de calcular, y por qué.
+Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia y de frecuencias (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
 
 
 ### fea_study(do="list")
@@ -2125,14 +2125,31 @@ Resultados guardados en el proyecto, el más reciente primero. `stale` indica qu
 Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados.
 
 
+### fea_results(do="modes")
+*Frecuencias naturales y resonancias* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula frecuencias naturales (Hz) y avisos de resonancia de una pieza. Usa un estudio (sus cargas no cuentan) o free=true; admite masas encima y fuentes en rpm o Hz. Devuelve los modos (forma normalizada a 1), masa arrastrada por eje, avisos de cercanía (<20 %) y de arranque, y el resultado. Se niega sin material o densidad, malla abierta, cara inexistente, masa negativa, fuente sin velocidad o estudio sin sujeciones sin free.
+
+- `study` (texto): Estudio; vacío = el activo
+- `part` (texto): Pieza (con free=true)
+- `free` (sí/no; por defecto `false`): Pieza suelta sin sujeciones
+- `modes` (entero; de 1 a 20; por defecto `6`): Cuántos modos (6; máx. 20)
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+- `masses` (lista de objeto): Masas encima: [{kg, faces, name?}]
+- `sources` (lista de objeto): Fuentes: [{name, rpm|hz (o [mín,máx]), orders?=[1,2]}]
+- `run` (texto): Simulación guardada
+
+`fea_results({"do": "modes", "free": true, "part": "p_1a2b3c4d", "quality": "draft"})`  
+`fea_results({"do": "modes", "study": "st_1a2b3c4d", "sources": [{"name": "motor", "rpm": [0, 3000], "orders": [1, 2]}], "masses": [{"kg": 0.5, "faces": ["f_9c8b7a6d"]}]})`  
+
 ### fea_results(do="probe")
 *Consultar un punto del resultado* · consulta
 
 Valores del resultado en puntos o caras de la superficie: tensión de von Mises (MPa), desplazamiento (mm) y los demás campos.
 
-- `result` (texto): Id del resultado; vacío = el último
-- `points` (lista de 3 × número): mm, en el mundo con la pieza donde está ahora. Se usa el punto de la superficie más cercano
-- `faces` (lista de texto): Ids de cara: mínimo, media y máximo de cada una
+- `result` (texto): Id; vacío = el último
+- `points` (lista de 3 × número): mm en el mundo (punto más cercano)
+- `faces` (lista de texto): Ids de cara: mín, media, máx
 
 `fea_results({"do": "probe", "faces": ["f_9c8b7a6d"]})`  
 `fea_results({"do": "probe", "points": [[10, 0, 25]]})`  
@@ -2143,7 +2160,7 @@ Valores del resultado en puntos o caras de la superficie: tensión de von Mises 
 Quita fijaciones o cargas de un estudio.
 
 - `study` (texto): Vacío = el estudio activo
-- `ids`* (lista de texto): Fijaciones y cargas que se quitan
+- `ids`* (lista de texto): Fijaciones y cargas a quitar
 
 
 ### fea_study(do="set_fixture")
@@ -2152,9 +2169,9 @@ Quita fijaciones o cargas de un estudio.
 Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando. En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces). Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde.
 
 - `study` (texto): Vacío = el estudio activo
-- `fixture` (texto): Id de una fijación que se quiere cambiar; vacío = añadir otra
-- `faces` (lista de texto): Ids de cara de la pieza del estudio (en una malla, sus zonas). Obligatorio al añadir
-- `kind` (`fixed` / `slide`): fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala (en un agujero, gira y desliza como sobre un eje)
+- `fixture` (texto): Id de fijación; vacío = añadir
+- `faces` (lista de texto): Ids de cara (en malla, zonas)
+- `kind` (`fixed` / `slide`): fixed = pegada; slide = apoyada
 - `name` (texto)
 
 `fea_study({"do": "set_fixture", "faces": ["f_9c8b7a6d"]})`  
@@ -2166,11 +2183,11 @@ Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesit
 Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área: en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo. En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces).
 
 - `study` (texto): Vacío = el estudio activo
-- `load` (texto): Id de una carga que se quiere cambiar; vacío = añadir otra
-- `faces` (lista de texto): Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir
-- `kind` (`force` / `pressure` / `moment`): force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total
-- `value` (número): Magnitud en N, MPa o N·m. 1 kg colgado son 9,81 N
-- `direction` (`x` / `-x` / `y` / `-y` / `z` / `-z` / `push` / `pull` o 3 × número): Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. En un par es el eje de giro, regla de la mano derecha. La presión no la usa
+- `load` (texto): Id de carga; vacío = añadir
+- `faces` (lista de texto): Ids de cara
+- `kind` (`force` / `pressure` / `moment`): force = N; pressure = MPa; moment = N·m
+- `value` (número): N, MPa o N·m (1 kg son 9,81 N)
+- `direction` (`x` / `-x` / `y` / `-y` / `z` / `-z` / `push` / `pull` o 3 × número): Mundo: x, -x, y, -y, z, -z, vector, push/pull; en par, eje. Presión no lo usa
 - `name` (texto)
 
 `fea_study({"do": "set_load", "kind": "force", "faces": ["f_9c8b7a6d"], "value": 50, "direction": "-z"})`  
@@ -2180,14 +2197,15 @@ Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N
 ### fea_results(do="show")
 *Enseñar resultado de resistencia* · cambia la vista; no entra en el historial
 
-Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla.
+Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración, `shape` elige el modo.
 
-- `result` (texto): Id del resultado; vacío = el que se está viendo o el último
-- `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
-- `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
-- `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
-- `animate` (sí/no): Balancear entre sin carga y con carga
-- `visible` (sí/no): false vuelve a enseñar la pieza normal, para elegir caras
+- `result` (texto): Id; vacío = el que se ve o el último
+- `study` (texto): Cambiar de estudio
+- `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta; plastic y layers solo si los tiene
+- `shape` (entero; mín. 1): Modo desde 1 (vibración)
+- `deform` (número; de 0 a 1000000.0): Exageración; 1 = real
+- `animate` (sí/no): Balancear sin y con carga
+- `visible` (sí/no): false vuelve a la pieza normal
 
 `fea_results({"do": "show", "field": "von_mises"})`  
 `fea_results({"do": "show", "field": "displacement", "animate": true})`  
@@ -2199,8 +2217,8 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX. Los dos programas deben estar instalados (mira fea_install(do="status")). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos. Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. En una pieza de malla (STL, 3MF o esculpida) Gmsh rellena de tetraedros su superficie cerrada y el resultado sale marcado como borrador: la forma es aproximada y las tensiones en cantos y uniones de la malla son orientativas. Se niega con malla abierta, que se cruza, con paredes más finas que el elemento o si la malla de tetraedros sale deforme. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
 
 - `study` (texto): Vacío = el estudio activo
-- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB
-- `converge` (sí/no; por defecto `false`): Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos: puede tardar varios minutos
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft, normal o fine (más fino y lento)
+- `converge` (sí/no; por defecto `false`): Repite afinando para ver si el máximo se estabiliza; hasta 3 cálculos
 - `title` (texto)
 
 `fea_solve({})`  
@@ -2220,9 +2238,9 @@ Cambia nombre, material de prueba, modelo o peso propio. Los resultados anterior
 
 - `study` (texto): Vacío = el estudio activo
 - `name` (texto)
-- `material` (texto): Id de material; «part» vuelve al de la pieza
+- `material` (texto): Material; «part» = suyo
 - `model` (`linear` / `plastic` / `hyperelastic`)
-- `gravity` (sí/no): Contar el peso propio, hacia abajo en el mundo tal como está ahora la pieza
+- `gravity` (sí/no): Contar el peso propio, hacia abajo
 
 `fea_study({"do": "update", "model": "plastic"})`  
 `fea_study({"do": "update", "material": "petg"})`  
