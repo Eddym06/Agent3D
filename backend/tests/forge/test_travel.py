@@ -298,3 +298,35 @@ def test_unchanged_travel_is_remembered_and_a_new_size_is_not():
     assert [c.to_dict() for c in first.clears] == [c.to_dict() for c in again.clears] and again.clears is not first.clears
     moved = make(ARM.replace("at [-52 mm, 30 mm, 0]", "at [-52 mm, 300 mm, 0]"))
     assert not first.clears[0].ok and moved.clears[0].ok, "con el poste lejos ya no choca: no se da el resultado viejo"
+
+
+def test_resting_is_not_a_clash_but_a_hair_more_than_the_tolerance_is():
+    """Apoyarse, o meterse menos que lo que se mide, se descarta sin calcular; un poco más, no."""
+    import numpy as np
+    from build123d import Box, Cylinder
+
+    from agent3d.plugins.forge import travel
+
+    box, pin = travel.mesh_of(Box(10, 10, 10)), travel.mesh_of(Cylinder(3, 10))
+    for inside, only in ((0.0, True), (0.005, True), (0.05, False), (2.0, False)):
+        worlds = np.array([np.eye(4), np.eye(4)])
+        worlds[1, 2, 3] = 10 - inside
+        for pair in ((box, box), (box, pin)):
+            a, b = travel.placed_objects(list(pair), worlds)
+            assert travel.only_touching(*pair, a, b) is only, (inside, pair is None)
+
+
+def test_one_clash_is_enough_when_only_the_answer_matters():
+    """Al probar márgenes se para en el primer choque confirmado: la misma respuesta, sin acotarlo. Lo breve no se confunde con lo completo."""
+    from agent3d.plugins.forge import travel
+
+    token = travel.ONE_CLASH.set(True)
+    try:
+        brief = make(ARM).clears[0]
+        free = make(ARM.replace("[-52 mm, 30 mm, 0]", "[-52 mm, 230 mm, 0]")).clears[0]
+    finally:
+        travel.ONE_CLASH.reset(token)
+    whole = make(ARM).clears[0]
+    assert not brief.ok and len(brief.clashes) == 1 and brief.positions < whole.positions
+    assert not whole.ok and whole.clashes[0].volume_mm3 > 1e-4
+    assert free.ok and free.ok == make(ARM.replace("[-52 mm, 30 mm, 0]", "[-52 mm, 230 mm, 0]")).clears[0].ok

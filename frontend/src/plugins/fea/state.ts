@@ -13,14 +13,14 @@ export type ModelKind = "linear" | "plastic" | "hyperelastic";
 export type Quality = "draft" | "normal" | "fine";
 export interface Fixture { id: string; name: string; kind: FixtureKind; faces: string[] }
 export interface Load { id: string; name: string; kind: LoadKind; faces: string[]; value: number; unit: string; direction: Vec3 | null; world_direction: Vec3 | null; way: string | null }
-export interface ResultInfo { result: string; study: string; title: string; created: number; quality: Quality; draft: boolean; model: ModelKind; material_name: string; max_von_mises: number; factor: number | null; stale: boolean; stale_reason: string | null }
+export interface ResultInfo { result: string; study: string; title: string; created: number; quality: Quality; draft: boolean; model: ModelKind; material_name: string; max_von_mises: number | null; first_mode_hz?: number; factor: number | null; stale: boolean; stale_reason: string | null }
 export interface Study {
   id: string; name: string; part: string; part_name: string | null; material: string | null; model: ModelKind; gravity: Vec3 | null;
   fixtures: Fixture[]; loads: Load[]; lost_faces: string[]; missing: string[]; results: ResultInfo[];
 }
 export interface ToolInfo { path: string; version: string; source: string }
 export interface Tools { available: boolean; gmsh: ToolInfo | null; ccx: ToolInfo | null; download: { bytes: number; unpacked: number; gmsh: string; calculix: string } | null }
-export interface Shared { study?: string | null; result?: string | null; field?: FieldKey; deform?: number; animate?: boolean; visible?: boolean }
+export interface Shared { study?: string | null; result?: string | null; field?: FieldKey; shape?: number; deform?: number; animate?: boolean; visible?: boolean }
 
 export const useFea = create<{
   studies: Study[];

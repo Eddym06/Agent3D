@@ -10,13 +10,15 @@ import { activeStudy, benchOpen, onFeaEvent, sharedOf, show, solve, useFea } fro
 
 const modes = ["strength"];
 const hasStudy = (s: Store) => ((s.document?.ext?.fea?.studies as unknown[] | undefined)?.length ?? 0) > 0;
+/** Una pieza suelta se calcula sin estudio: su resultado también abre el banco. */
+const hasWork = (s: Store) => hasStudy(s) || !!sharedOf(s).result;
 const current = () => activeStudy(useFea.getState().studies, sharedOf());
 
 export default definePlugin({
   id: "fea",
   messages,
   onEvent: onFeaEvent,
-  modes: () => [{ id: "strength", label: t("fea.mode"), icon: Barbell, order: 40, when: hasStudy }],
+  modes: () => [{ id: "strength", label: t("fea.mode"), icon: Barbell, order: 40, when: hasWork }],
   panels: () => [
     { id: "fea.stage", slot: "overlay", title: t("fea.mode"), order: 10, component: Stage, modes },
     { id: "fea.study", slot: "right", simple: "fold", title: t("fea.study"), order: 1, component: StudyPanel, actions: StudyActions, modes },

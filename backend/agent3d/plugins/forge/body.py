@@ -177,13 +177,13 @@ def tidy(body: Body) -> Body:
         return body
 
 
-def combine(op: str, a: Body, b: Body) -> Body | None:
-    """Suma, resta o parte común. Se calcula por dos caminos: si los volúmenes no cuadran, se repite con más tolerancia o no sale nada."""
+def combine(op: str, a: Body, b: Body, sizes: tuple[float, float] | None = None) -> Body | None:
+    """Suma, resta o parte común; `sizes`, los volúmenes si ya se saben. Se calcula por dos caminos: si los volúmenes no cuadran, se repite con más tolerancia o no sale nada."""
     if a.mesh or b.mesh:
         from .clay import meshbody
 
         return meshbody.combine(op, a, b)
-    had, extra, close = a.volume, b.volume, 1e-4
+    (had, extra), close = sizes or (a.volume, b.volume), 1e-4
     for fuzzy in (0.0, 1e-4, 1e-3):
         try:
             args, tools = ShapeList(), ShapeList()
@@ -216,6 +216,14 @@ def combine(op: str, a: Body, b: Body) -> Body | None:
     return None
 
 
+def nothing_shared(a: Any, b: Any) -> bool:
+    """Si el sólido exacto dice que dos formas no comparten volumen. Es un solo cálculo: hace falta otra prueba al lado, como sus mallas."""
+    if hasattr(a, "manifold") or hasattr(b, "manifold"):
+        return False
+    got = build._boolean("keep", a, [b], 0.0)
+    return got is not None and not got.solids()
+
+
 def moved(body: Body, t: Any) -> Body:
     """Copia trasladada, girada o reflejada, con los mismos nombres."""
     job = BRepBuilderAPI_Transform(body.shape.wrapped, t, True)
@@ -236,4 +244,4 @@ def renamed(body: Body, change: Callable[[str], Iterable[str]]) -> Body:
     return Body(body.shape, tuple(replace(r, names=frozenset(x for n in r.names for x in change(n))) for r in body.roots), body.sheet)
 
 
-__all__ = ["Body", "Face", "Root", "adopt", "center", "combine", "follow", "moved", "named", "renamed", "tidy", "volume"]
+__all__ = ["Body", "Face", "Root", "adopt", "center", "combine", "follow", "moved", "named", "nothing_shared", "renamed", "tidy", "volume"]

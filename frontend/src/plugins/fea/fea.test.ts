@@ -1,23 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { autoScale, buildGeometry, colorAt, decodeResult, ticks, topOf } from "./result";
+import { autoScale, buildGeometry, colorAt, decodeResult, ticks, topOf, withShape } from "./result";
 
 /** Dos triángulos de caras distintas que comparten la arista 1-2. */
-function sample(summary: object = {}): ArrayBuffer {
+function sample(summary: object = {}, shapes: number[][] = []): ArrayBuffer {
   const head = {
     id: "res_1", title: "Prueba", geometry: "g", vertices: 4, triangles: 2, faces: ["f_a", "f_b"],
     fields: [{ key: "von_mises", unit: "MPa", min: 0, max: 30 }, { key: "displacement", unit: "mm", min: 0, max: 0.1 }],
     summary: { max_away: null, max_displacement: { value: 0.1 }, max_von_mises: { value: 30 }, ...summary },
+    ...(shapes.length ? { shapes: shapes.map((_, i) => ({ title: `Modo ${i + 1}`, value: 10 * (i + 1), unit: "Hz" })) } : {}),
   };
   let text = new TextEncoder().encode(JSON.stringify(head));
   text = Uint8Array.from([...text, ...new Array((4 - (text.length % 4)) % 4).fill(32)]);
   const positions = [0, 0, 0, 10, 0, 0, 0, 10, 0, 10, 10, 5], move = [0, 0, 0, 0, 0, 0.05, 0, 0, 0.05, 0, 0, 0.1], values = [0, 10, 20, 30, 0, 0.05, 0.05, 0.1];
-  const out = new ArrayBuffer(12 + text.length + 4 * 4 * 8 + 2 * 16), view = new DataView(out);
+  const out = new ArrayBuffer(12 + text.length + 4 * 4 * 8 + 2 * 16 + shapes.length * 48), view = new DataView(out);
   new Uint8Array(out).set(new TextEncoder().encode("A3DR"));
   view.setUint32(4, 1, true); view.setUint32(8, text.length, true);
   new Uint8Array(out).set(text, 12);
   let at = 12 + text.length;
   for (const v of [...positions, ...move, ...values]) { view.setFloat32(at, v, true); at += 4; }
   for (const v of [0, 1, 2, 1, 3, 2, 0, 1]) { view.setUint32(at, v, true); at += 4; }
+  for (const v of shapes.flat()) { view.setFloat32(at, v, true); at += 4; }
   return out;
 }
 
@@ -29,6 +31,20 @@ describe("resultado de resistencia", () => {
     expect(r.values.displacement![3]).toBeCloseTo(0.1);
     expect(() => decodeResult(sample().slice(0, -4))).toThrow();
     expect(() => decodeResult(new ArrayBuffer(16))).toThrow();
+  });
+
+  it("enseña una forma de vibrar sin confundirla con milímetros, y lo de siempre queda igual", () => {
+    const up = [0, 0, 0, 0, 0, 0.5, 0, 0, 0.5, 0, 0, 1], side = [0, 0, 0, 0.6, 0.8, 0, 0, 0, 0, 0, 0, 0];
+    const r = decodeResult(sample({ kind: "modes", max_displacement: null }, [up, side]));
+    const second = withShape(r, 2);
+    expect(second.fields).toEqual([{ key: "shape", unit: "", min: 0, max: 1 }]);
+    expect(second.values.shape![1]).toBeCloseTo(1);
+    expect(second.values.von_mises).toBeUndefined();
+    expect([...withShape(r, 99).displacement]).toEqual([...second.displacement]);
+    expect(autoScale(second)).toBe(1);
+    const plain = decodeResult(sample());
+    expect(withShape(plain, 2)).toBe(plain);
+    expect(() => decodeResult(sample({}, [up]).slice(0, -4))).toThrow();
   });
 
   it("separa los nodos entre caras para que la arista quede viva, y dibuja solo esa arista", () => {

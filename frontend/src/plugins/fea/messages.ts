@@ -35,6 +35,9 @@ export const messages: Record<Locale, Messages> = {
     "fea.field.von_mises": "Tensión (von Mises)", "fea.field.displacement": "Desplazamiento", "fea.field.plastic": "Deformación plástica", "fea.field.layers": "Tracción entre capas", "fea.field": "Qué se pinta",
     "fea.deform": "Deformación", "fea.deformReal": "real", "fea.deformTimes": "× {n}", "fea.play": "Mover entre sin carga y con carga", "fea.pause": "Parar", "fea.hide": "Ver la pieza", "fea.showMap": "Ver el resultado",
     "fea.max": "máx.", "fea.overScale": "Más, solo en el borde: {v}", "fea.legend": "Escala de color", "fea.lostResult": "Ese cálculo ya no está disponible.",
+    "fea.shape": "Formas de vibrar", "fea.shapeOf": "Forma {n} · {v}", "fea.shapeNote": "Cuánto se mueve cada zona, de 0 a 1. No son milímetros.", "fea.field.shape": "Movimiento relativo", "fea.playShape": "Ver cómo vibra",
+    "fea.firstMode": "Primera vibración", "fea.firstModeNote": "El ritmo más bajo al que vibra. Con sujeciones reales baja algo.", "fea.freeNote": "Con la pieza suelta en el aire. Sujeta, cambia.",
+    "fea.shaken": "Algo la hará vibrar", "fea.shakenNote": "Una fuente cae en una vibración o cerca. Mira los avisos.",
   },
   en: {
     "fea.mode": "Strength", "fea.study": "Study", "fea.conditions": "Supports and loads", "fea.solvePanel": "Computation", "fea.result": "Result",
@@ -70,5 +73,8 @@ export const messages: Record<Locale, Messages> = {
     "fea.field.von_mises": "Stress (von Mises)", "fea.field.displacement": "Displacement", "fea.field.plastic": "Plastic strain", "fea.field.layers": "Tension between layers", "fea.field": "What is painted",
     "fea.deform": "Deformation", "fea.deformReal": "real", "fea.deformTimes": "× {n}", "fea.play": "Swing between unloaded and loaded", "fea.pause": "Stop", "fea.hide": "Show the part", "fea.showMap": "Show the result",
     "fea.max": "max.", "fea.overScale": "Higher, only at the edge: {v}", "fea.legend": "Colour scale", "fea.lostResult": "That result is no longer available.",
+    "fea.shape": "Ways it vibrates", "fea.shapeOf": "Shape {n} · {v}", "fea.shapeNote": "How much each zone moves, from 0 to 1. Not millimetres.", "fea.field.shape": "Relative motion", "fea.playShape": "See it vibrate",
+    "fea.firstMode": "First vibration", "fea.firstModeNote": "The lowest rate it vibrates at. Real supports lower it a little.", "fea.freeNote": "With the part loose in the air. Held, it changes.",
+    "fea.shaken": "Something will make it vibrate", "fea.shakenNote": "A source falls on a vibration or near it. See the warnings.",
   },
 };
