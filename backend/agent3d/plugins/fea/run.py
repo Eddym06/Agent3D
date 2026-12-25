@@ -644,6 +644,20 @@ def _heads(app: Any) -> list[tuple[str, dict[str, Any]]]:
 def _stale(doc: Document, head: dict[str, Any], app: Any = None) -> str | None:
     """Por qué ya no corresponde al diseño; None si sigue al día."""
     summary = head["summary"]
+    if summary.get("kind") == "thermal":
+        from .thermal import design_key_for
+        definition = head.get("definition") or {}
+        part = doc.parts.get(definition.get("part") or "")
+        if part is None:
+            return "La pieza ya no existe."
+        if part.geometry != head.get("geometry"):
+            return "La forma de la pieza cambió."
+        if definition.get("study") and studies(doc).get(definition["study"]) is None:
+            return "El estudio se borró."
+        current = design_key_for(doc, definition)
+        if current is None:
+            return "Falta la pieza, el estudio, el material o sus propiedades térmicas."
+        return None if current == head.get("design") else "Cambiaron el material, las condiciones de calor, las fijaciones o las cargas."
     if summary.get("kind") == "modes":
         from ..motion.simulate import design_key as motion_design
         from ..motion.simulate import header as run_header
@@ -717,6 +731,10 @@ def listing(app: Any) -> list[dict[str, Any]]:
         elif kind == "buckling":
             row.update({"load_factor": s.get("load_factor"), "material_factor": s.get("material_factor"),
                         "governs": s.get("governs"), "mode_count": len(s.get("modes") or [])})
+        elif kind == "thermal":
+            row.update({"max_temperature": _summary_value(s, "max_temperature"), "min_temperature": _summary_value(s, "min_temperature"),
+                        "softening_exceeded": (s.get("softening") or {}).get("exceeded"),
+                        "heat_balance_error_percent": (s.get("heat_balance") or {}).get("error_percent")})
         out.append(row)
     return sorted(out, key=lambda r: -r["created"])
 
@@ -730,7 +748,7 @@ def list_studies(ctx: Context) -> dict[str, Any]:
 
 @command("fea.list_results", "Listar resultados de resistencia")
 def list_results(ctx: Context) -> list[dict[str, Any]]:
-    """Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias y de pandeo (`kind`).
+    """Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias, de pandeo y de calor (`kind`).
     `stale` indica que el diseño cambió después de calcular, y por qué."""
     return listing(ctx.app)
 
@@ -741,7 +759,7 @@ def _raw(app: Any, rid: str | None) -> bytes:
         rid = max(known, key=lambda k: known[k]["created"])
     if rid is None or rid not in known:
         raise A3DError("result_not_found", "Ese resultado no existe." if rid else "Todavía no hay resultados de resistencia.", status=404,
-                       hint="Calcula con fea.solve, fea.modes o fea.buckling, o mira fea.list_results.", details={"known": list(known)})
+                       hint="Calcula con fea.solve, fea.modes, fea.buckling o fea.thermal, o mira fea.list_results.", details={"known": list(known)})
     return app.project.results[results.PREFIX + rid]
 
 
@@ -789,7 +807,7 @@ def probe(ctx: Context, p: ProbeParams) -> dict[str, Any]:
 class ShowParams(ResultParams):
     result: str | None = Field(None, description="Id del resultado; vacío = el que se está viendo o el último")
     study: str | None = Field(None, description="Cambiar de estudio; enseña su último resultado si lo tiene")
-    field: Literal["von_mises", "displacement", "plastic", "layers"] | None = Field(None, description="Qué se pinta. plastic y layers solo si el resultado los tiene")
+    field: Literal["von_mises", "displacement", "plastic", "layers", "temperature"] | None = Field(None, description="Qué se pinta. plastic, layers y temperature solo si el resultado los tiene")
     shape: int | None = Field(None, ge=1, description="Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)")
     deform: float | None = Field(None, ge=0, le=1e6, description="Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar")
     animate: bool | None = Field(None, description="Balancear entre sin carga y con carga")

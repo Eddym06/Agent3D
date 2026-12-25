@@ -99,13 +99,14 @@ def shape_figure(part: Any, mesh: msh.TetMesh, shape: np.ndarray, surface: np.nd
 
 def store_result(ctx: Any, project: Any, *, geo: Any, mesh: msh.TetMesh, head: dict[str, Any],
                  fields: list[tuple[str, str, np.ndarray]], shapes: list[tuple[str, float, str, np.ndarray]],
-                 study_id: str | None) -> str:
+                 study_id: str | None, displacement: np.ndarray | None = None) -> str:
     """Guarda el resultado A3DR, poda los viejos y deja el proyecto y la sesión apuntando a él."""
     from .run import KEEP, _heads
 
     rid, created = new_id("res"), time.time()
     full = {"id": rid, "created": created, **head, "geometry": geo.id}
-    raw = results.encode(full, mesh.nodes, np.zeros_like(mesh.nodes), fields, mesh.tris, mesh.tri_face, [f.id for f in geo.faces], shapes=shapes)
+    move = np.zeros_like(mesh.nodes) if displacement is None else displacement
+    raw = results.encode(full, mesh.nodes, move, fields, mesh.tris, mesh.tri_face, [f.id for f in geo.faces], shapes=shapes)
     with ctx.app.bus.lock:
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", hint="Vuelve a calcular.")
