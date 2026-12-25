@@ -3,7 +3,7 @@
     backend/.venv/Scripts/python scripts/biblioteca.py CARPETA [id …]     # sin id, todos los de la receta
     … --salida OTRA                                                       # a otra carpeta, para probar sin tocar nada
 
-Lee `scripts/biblioteca.json`, la receta: de dónde sale cada cosa y qué hacerle. `from` se busca en CARPETA (originales descargados,
+Lee `scripts/biblioteca.json` y `modelos/objetos/ID/receta.json`, las recetas: de dónde sale cada cosa y qué hacerle. `from` se busca en CARPETA (originales descargados,
 fuera del repositorio) y, si no está, en el repositorio (`modelos/…`, hechos aquí). Vale un .gltf o .glb de cualquier sitio.
 
 Un modelo sale igual venga de donde venga: en mm, Z arriba, apoyado y con la base centrada en el origen, con sus caras y texturas reducidas
@@ -343,7 +343,9 @@ def main() -> None:
     shapes, cards = (a.salida, a.salida / "fichas") if a.salida else (SHAPES, CARDS)
     for d in (shapes / "models", shapes / "materials", shapes / "skies", cards / "models"):
         d.mkdir(parents=True, exist_ok=True)
-    recipe = json.loads(a.receta.read_text(encoding="utf-8"))
+    recipe = {"models": {}, **json.loads(a.receta.read_text(encoding="utf-8"))}
+    for own in sorted((REPO / "modelos/objetos").glob("*/receta.json")):  # Lo hecho aquí lleva su receta al lado.
+        recipe["models"][own.parent.name] = {"from": f"modelos/objetos/{own.parent.name}/modelo.glb", "mm": True, **json.loads(own.read_text(encoding="utf-8"))}
     known = {k for part in recipe.values() for k in part}
     if missing := set(a.ids) - known:
         raise SystemExit(f"No están en la receta: {', '.join(sorted(missing))}")

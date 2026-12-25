@@ -1,0 +1,17 @@
+{
+  "side": 1024,
+  "faces": 14000,
+  "hulls": 3,
+  "card": {
+    "name": {
+      "es": "Monitor",
+      "en": "Monitor"
+    },
+    "category": "desk",
+    "mass": 5.2,
+    "stands": "table",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/monitor"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "componente": "taza de cerámica con café",
+  "unidades": "mm",
+  "origen": "centro de la huella, en la mesa (z=0). Z arriba. Quien lo usa está en -Y",
+  "medidas": {
+    "diametro": 84,
+    "alto": 95,
+    "pared": 4,
+    "ancho_con_asa": 118,
+    "nivel_cafe": 78
+  },
+  "limites": [
+    [
+      "x",
+      -60,
+      80
+    ],
+    [
+      "y",
+      -45,
+      45
+    ],
+    [
+      "z",
+      0,
+      97
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 16000,
+    "mallas": 10,
+    "kB": 1200
+  }
+}

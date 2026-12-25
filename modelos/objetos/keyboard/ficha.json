@@ -1,0 +1,45 @@
+{
+  "componente": "teclado mecánico compacto sin bloque numérico, distribución española",
+  "unidades": "mm",
+  "origen": "centro de la huella, en la mesa (z=0). Z arriba. Quien lo usa está en -Y",
+  "medidas": {
+    "cuerpo": [
+      358,
+      132
+    ],
+    "alto_delante": 17,
+    "alto_detras": 34,
+    "paso_teclas": 19.05
+  },
+  "limites": [
+    [
+      "x",
+      -181,
+      181
+    ],
+    [
+      "y",
+      -68,
+      68
+    ],
+    [
+      "z",
+      0,
+      40
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 60000,
+    "mallas": 10,
+    "kB": 2500
+  }
+}

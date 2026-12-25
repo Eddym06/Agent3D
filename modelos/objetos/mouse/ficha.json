@@ -1,0 +1,43 @@
+{
+  "componente": "ratón inalámbrico para mano derecha",
+  "unidades": "mm",
+  "origen": "centro de la huella, en la mesa (z=0). Z arriba. Quien lo usa está en -Y",
+  "medidas": {
+    "cuerpo": [
+      66,
+      116,
+      41
+    ]
+  },
+  "limites": [
+    [
+      "x",
+      -36,
+      36
+    ],
+    [
+      "y",
+      -60,
+      60
+    ],
+    [
+      "z",
+      0,
+      43
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 16000,
+    "mallas": 10,
+    "kB": 1200
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "side": 512,
+  "faces": 8000,
+  "hulls": 2,
+  "card": {
+    "name": {
+      "es": "Taza",
+      "en": "Mug"
+    },
+    "category": "desk",
+    "mass": 0.62,
+    "stands": "table",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/mug"
+  }
+}
