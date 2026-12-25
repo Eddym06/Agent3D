@@ -26,7 +26,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | Archivo, Spline Sans Mono | OFL-1.1 | Tipografías |
 
 ## Imágenes y modelos de la demo en vivo
-Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; comprobado el 23-12-2026 en https://polyhaven.com/license). Van reducidos en `frontend/src/plugins/scenes/library/` (unos 7 MB en total; se descargan solo al abrir la demo y solo los que usa ese lugar). `scripts/biblioteca.py` prepara los nuevos a partir de sus originales. La ficha de cada objeto repite su licencia y su origen. La mano, la manga, los tablones, los listones y el resto de formas son propios.
+Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; comprobado el 23-12-2026 en https://polyhaven.com/license). Van reducidos en `frontend/src/plugins/scenes/library/` (unos 9 MB en total; se descargan solo al abrir la demo y solo los que usa ese lugar). `scripts/biblioteca.py` prepara los nuevos a partir de sus originales. La ficha de cada objeto repite su licencia y su origen. La mano, la manga, los tablones, los listones y el resto de formas son propios.
 
 | Recurso | Licencia | Uso |
 |---|---|---|
@@ -51,7 +51,7 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/vintage_hand_drill | CC0 1.0 | Berbiquí |
 | https://polyhaven.com/a/rusted_hacksaw | CC0 1.0 | Sierra de arco |
 | https://polyhaven.com/a/oak_veneer_01 | CC0 1.0 | Tablero del escritorio |
-| https://polyhaven.com/a/painted_plaster_wall | CC0 1.0 | Pared del escritorio |
+| https://polyhaven.com/a/painted_plaster_wall | CC0 1.0 | Pared del escritorio y encimera de la cocina |
 | https://polyhaven.com/a/lythwood_room | CC0 1.0 | Luz HDR del escritorio, de día |
 | https://polyhaven.com/a/hotel_room | CC0 1.0 | Luz HDR del escritorio, de noche |
 | https://polyhaven.com/a/desk_lamp_arm_01 | CC0 1.0 | Flexo |
@@ -63,7 +63,25 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/standing_picture_frame_01 | CC0 1.0 | Portarretratos |
 | https://polyhaven.com/a/clipboard | CC0 1.0 | Portapapeles |
 | https://polyhaven.com/a/hanging_picture_frame_01 | CC0 1.0 | Cuadro |
+| https://polyhaven.com/a/long_white_tiles | CC0 1.0 | Azulejo de la cocina |
+| https://polyhaven.com/a/laminate_floor_02 | CC0 1.0 | Suelo de la cocina |
+| https://polyhaven.com/a/bananas | CC0 1.0 | Plátanos |
+| https://polyhaven.com/a/croissant | CC0 1.0 | Cruasán |
+| https://polyhaven.com/a/food_apple_01 | CC0 1.0 | Manzana |
+| https://polyhaven.com/a/food_lime_01 | CC0 1.0 | Lima |
+| https://polyhaven.com/a/brass_pan_01 | CC0 1.0 | Sartén |
+| https://polyhaven.com/a/jug_01 | CC0 1.0 | Jarra |
+| https://polyhaven.com/a/pot_enamel_01 | CC0 1.0 | Olla |
+| https://polyhaven.com/a/vintage_electric_kettle | CC0 1.0 | Hervidor |
+| https://polyhaven.com/a/wooden_bowl_01 | CC0 1.0 | Cuenco |
+| https://polyhaven.com/a/wooden_cutting_board | CC0 1.0 | Tabla de cortar |
+| https://polyhaven.com/a/wooden_spoon | CC0 1.0 | Cuchara de madera |
 | `modelos/objetos/laptop` | Propio (hecho con agy) | Portátil |
+| `modelos/objetos/faucet` | Propio (hecho con agy) | Grifo |
+| `modelos/objetos/sink` | Propio (hecho con agy) | Fregadero |
+| `modelos/objetos/microwave` | Propio (hecho con agy) | Microondas |
+| `modelos/objetos/wall_cabinet` | Propio (hecho con agy) | Armario de pared |
+| `modelos/objetos/fridge` | Propio (hecho con agy) | Nevera |
 | `modelos/objetos/mug` | Propio (hecho con agy) | Taza |
 | `modelos/objetos/mouse` | Propio (hecho con agy) | Ratón |
 | `modelos/objetos/keyboard` | Propio (hecho con agy) | Teclado |

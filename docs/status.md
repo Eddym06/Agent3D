@@ -7,7 +7,8 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 ## Entornos
 
 - Biblioteca con una ficha por objeto, preparador de modelos, hojas de lugar y un solo montador. El taller y el jardín son ya hojas de datos; se ven igual que antes. Detalle y medidas: `docs/reports/entornos/base.md`.
-- Escritorio (rama `escritorio`, sin unir a `main`): tercer lugar, de día y de noche, con monitor, teclado, ratón y taza propios. `docs/reports/entornos/escritorio.md`.
+- Escritorio: tercer lugar, de día y de noche, con monitor, teclado, ratón y taza propios. `docs/reports/entornos/escritorio.md`.
+- Cocina (rama `cocina`, sin unir a `main`): cuarto lugar, con grifo, fregadero, microondas, armarios y nevera propios. `docs/reports/entornos/cocina.md`.
 
 ## Interfaz sencilla (rama `interfaz-simple`, sin unir a `main`)
 

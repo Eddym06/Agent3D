@@ -14,7 +14,7 @@
     "height": 900,
     "thick": 40,
     "top": "slab",
-    "hole": [-640, -300, 506, 386]
+    "hole": [-640, -300, 528, 408]
   },
   "ground": {
     "size": [2400, 700],
@@ -30,10 +30,10 @@
   "wood": "cherry",
   "light": {
     "day": {"sky": "window_room", "intensity": 0.85, "exposure": 1.0, "key": {"toward": [-1, -0.45, 0.95], "color": "#fff4e2", "power": 3.0, "blur": 4}},
-    "night": {"sky": "evening_room", "intensity": 0.4, "exposure": 0.95, "key": {"toward": [0.35, -0.5, 1], "color": "#ffd3a3", "power": 1.3, "blur": 4}},
+    "night": {"sky": "evening_room", "intensity": 0.4, "exposure": 0.95, "key": {"toward": [0.35, -0.8, 0.8], "color": "#ffd3a3", "power": 0.55, "blur": 4}},
     "lamps": [
-      {"at": [-300, -190, 520], "color": "#ffc98f", "day": 0, "night": 230000, "reach": 1500},
-      {"at": [500, -190, 520], "color": "#ffc98f", "day": 0, "night": 230000, "reach": 1500}
+      {"at": [-300, -190, 520], "color": "#ffc98f", "day": 0, "night": 330000, "reach": 1700},
+      {"at": [500, -190, 520], "color": "#ffc98f", "day": 0, "night": 330000, "reach": 1700}
     ]
   },
   "build": [
@@ -41,16 +41,24 @@
     {"id": "cabinets", "kind": "cabinets", "params": {"front": "sage", "width": 600}}
   ],
   "decor": [
-    {"id": "kettle", "model": "kettle", "at": [440, -170, 0], "turn": [0, 0, 35]},
+    {"id": "sink", "model": "sink", "at": [-640, -300, -202.0]},
+    {"id": "faucet", "model": "faucet", "at": [-620, -170, 0]},
+    {"id": "microwave", "model": "microwave", "at": [860, -235, 0], "turn": [0, 0, -10]},
+    {"id": "kettle", "model": "kettle", "at": [470, -135, 0], "turn": [0, 0, 10]},
     {"id": "jug", "model": "jug", "at": [-250, -140, 0], "turn": [0, 0, 205]},
     {"id": "plant", "model": "plant", "at": [-1010, -140, 0], "scale": 0.8},
     {"id": "bowl", "model": "bowl", "at": [140, -162, 0]},
     {"id": "apple_a", "model": "apple", "on": "bowl", "at": [-52, -30, 4], "turn": [12, 8, 40]},
     {"id": "apple_b", "model": "apple", "on": "bowl", "at": [48, -42, 4], "turn": [-10, 6, 160]},
-    {"id": "lime_a", "model": "lime", "on": "bowl", "at": [10, 50, 34], "turn": [80, 0, 30]}
+    {"id": "lime_a", "model": "lime", "on": "bowl", "at": [10, 50, 34], "turn": [80, 0, 30]},
+    {"id": "cabinet_1", "model": "wall_cabinet", "on": "wall", "at": [-1200, 1260, -22]},
+    {"id": "cabinet_2", "model": "wall_cabinet", "on": "wall", "at": [-400, 1260, -22]},
+    {"id": "cabinet_3", "model": "wall_cabinet", "on": "wall", "at": [400, 1260, -22]},
+    {"id": "cabinet_4", "model": "wall_cabinet", "on": "wall", "at": [1200, 1260, -22]},
+    {"id": "fridge", "model": "fridge", "on": "floor", "at": [1540, -335, 0]}
   ],
   "loose": [
-    {"id": "cutting_board", "model": "cutting_board", "at": [500, -55], "clear": [60, 40], "turn": -12},
+    {"id": "cutting_board", "model": "cutting_board", "at": [500, -75], "clear": [60, 40], "turn": -10},
     {"id": "mug", "model": "mug", "at": [-185, 115], "clear": [60, 40], "turn": 200},
     {"id": "apple", "model": "apple", "at": [-265, -20], "clear": [60, 40], "turn": 20},
     {"id": "lime", "model": "lime", "at": [-150, -100], "clear": [60, 40]},

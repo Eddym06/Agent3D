@@ -48,7 +48,7 @@ def test_every_card_has_its_shape_and_its_source():
 
 
 def test_shipped_places_are_whole():
-    assert {"workshop", "garden"} <= set(places.shipped())
+    assert {"workshop", "garden", "desk", "kitchen"} <= set(places.shipped())
     for k in places.shipped():
         assert {"es", "en"} <= set(places.get(k).name), k
     garden, shop = places.get("garden"), places.get("workshop")
@@ -143,6 +143,8 @@ def test_loose_objects_start_clear_of_each_other(pid):
     back = place.table.size[1] * 0.62 if place.table else 0
     spots = {x.id: outline(x.at, (x.size or lib[x.model].size)[:2], x.turn) for x in place.loose}
     fixed = {d.id: outline((d.at[0], back + d.at[1]), lib[d.model].size[:2], d.turn[2]) for d in place.decor if d.on == "table" and d.edge == "back" and d.scale == 1 and lib[d.model].stands == "table"}
+    if hole := place.hole((0, 0), place.table.size) if place.table else None:
+        fixed["hole"] = outline(hole[:2], hole[2:], 0)
     for a, b in combinations(spots, 2):
         assert apart(spots[a], spots[b]), (a, b)
     for a in spots:

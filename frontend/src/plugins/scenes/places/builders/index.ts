@@ -79,7 +79,9 @@ export const builders: Record<string, (site: Site, params: Params) => void> = {
     const front = site.back - site.depth, thick = number(p, "thick", 40), foot = 110, h = site.top - thick - foot, face = site.material(text(p, "front", "sage"));
     const many = Math.max(1, Math.round(site.width / number(p, "width", 600))), each = site.width / many, bar = site.own(new MeshStandardMaterial({ color: text(p, "handle", "#b08d57"), metalness: 1, roughness: 0.35 }));
     const dark = site.own(new MeshStandardMaterial({ color: "#2b2d2b", roughness: 0.9 }));
-    slab(site, 0, front + site.depth / 2 + 45, 0, site.width - 8, site.depth - 90, site.top - thick - 2, dark);
+    // Un fondo oscuro tras las puertas, bajo y sin tapa: arriba tiene que caber un fregadero.
+    slab(site, 0, front + 60, 0, site.width - 8, 30, site.top - thick - 2, dark);
+    for (const s of [-1, 1]) slab(site, s * (site.width / 2 - 12), front + site.depth / 2 + 30, 0, 20, site.depth - 60, site.top - thick - 2, face);
     for (let i = 0; i < many; i++) {
       const x = (i + 0.5) * each - site.width / 2;
       slab(site, x, front + 34, foot, each - 4, 20, h - 6, face);

@@ -41,11 +41,11 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; los dientes acoplados no tienen holgura ni rozamiento.
 
 ## 5. Entornos, objetos y personajes
-Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho el 25-12-2026: fichas, preparador, hojas de lugar, montador, colocar y añadir en cualquier lugar, y el taller y el jardín pasados a ese sistema. También el escritorio.
+Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho el 25-12-2026: fichas, preparador, hojas de lugar, montador, colocar y añadir en cualquier lugar, y el taller y el jardín pasados a ese sistema. También el escritorio y la cocina.
 
 Visto al probarlo, sin arreglar: `project.list_files` recorre entera cada carpeta de `AGENT3D_ROOTS` con el bus ocupado; si se le da una enorme, el servidor deja de responder mientras tanto.
-1. Objetos del escritorio. *agy; el portátil está hecho.* Los originales descargados están fuera del repositorio.
-2. Lugares: escritorio, cocina, sala, parque y calle. *agy los objetos, orquestador el montaje; el dueño aprueba cada uno.*
+1. Que los muebles fijos choquen: hoy un objeto que se lleva con la mano atraviesa el monitor o el microondas.
+2. Lugares: sala, parque y calle. Los originales descargados están fuera del repositorio. *agy los objetos, orquestador el montaje; el dueño aprueba cada uno.*
 3. Órdenes comunes para personajes: ir, sentarse, mirar, saludar, coger.
 4. Más personajes: persona adulta (a partir de Microsoft Rocketbox), pájaro, conejo, gallina, pato y caballo.
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.

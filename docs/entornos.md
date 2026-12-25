@@ -2,7 +2,7 @@
 
 Notas para recrear en Agent3D los entornos de 3D Builds (24-12-2026). Cómo se hace uno, con qué calidad y cómo se entrega está en la skill [`entornos`](../.agents/skills/entornos/SKILL.md).
 
-Los nombres salen del apartado de entornos de su ayuda. **Aquí ya están hechos la base (biblioteca, hojas de lugar y montador) y tres lugares, el taller, el jardín y el escritorio, hechos solo con datos** (25-12-2026; `docs/reports/entornos/base.md` y `escritorio.md`).
+Los nombres salen del apartado de entornos de su ayuda. **Aquí ya están hechos la base (biblioteca, hojas de lugar y montador) y cuatro lugares, el taller, el jardín, el escritorio y la cocina, hechos solo con datos** (25-12-2026; `docs/reports/entornos/base.md` `escritorio.md` y `cocina.md`).
 
 ## Entornos ya amueblados (38)
 
