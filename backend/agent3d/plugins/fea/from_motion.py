@@ -848,16 +848,11 @@ class FromMotionParams(Params):
 @command("fea.from_motion", "Resistencia desde una simulación", kind="control", job=True, targets=lambda p: p.parts or [], examples=[
     {"run": "run_1a2b3c4d", "quality": "draft", "instants": 2}, {"parts": ["p_brazo"], "instants": 1}])
 def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
-    """Calcula la resistencia de una o varias piezas a partir de una simulación guardada: mueve el mecanismo con motion.simulate y aquí
-    se usan sus fuerzas y pares vectoriales por junta (N, N·m), los contactos con su punto, el peso y la propia inercia de cada punto.
-    No inventa una sujeción: fija los seis grados de libertad sobrantes en puntos de reacción casi nula y comprueba que la reacción sea
-    pequeña; da el desequilibrio; si pasa del 2 %, no da un factor como bueno. Elige las caras reales de cada junta (agujero, eje o
-    asiento) y dice cuáles; si no encuentra ninguna, lo avisa y no aplica esa carga en un sitio inventado. Distingue los instantes
-    sostenidos de los picos de un choque de un solo paso y dice cuál usa. Devuelve las piezas ordenadas de peor a mejor, con factor de
-    seguridad, tensión máxima de von Mises y su punto (MPa), deformación máxima (mm), instante (s), carga dominante y equilibrio; cada
-    resultado queda guardado para fea.show. Es una estimación de cuerpos rígidos llevada a una pieza elástica: orienta el diseño y no
-    certifica nada. Se niega con run_old/run_stale si la simulación es anterior a los vectores o de otro diseño (hay que repetirla),
-    con part_not_simulated si la pieza no estaba en ella, y con mesh_open/brep_missing/not_one_solid si la geometría no sirve."""
+    """Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas de una simulación guardada de motion.simulate (juntas,
+    contactos, peso e inercia del mismo instante). No hace falta sujetar nada. Devuelve las piezas de peor a mejor con su factor, tensión
+    máxima (MPa) y dónde, cuánto se dobla (mm), el instante y las fuerzas que recibe; cada una queda guardada para fea.show.
+    `equilibrium_error_percent` dice si las fuerzas cuadran: por encima del 2 % no hay factor. Lee `warnings`: qué no se pudo calcular y qué
+    reparto es orientativo. Es una estimación con cuerpos rígidos, no certifica nada."""
     doc, job, project = ctx.doc, ctx.job, ctx.app.project
     started = time.monotonic()
     raw = motion_raw(ctx.app, p.run)
