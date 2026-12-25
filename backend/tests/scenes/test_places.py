@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import math
+from itertools import combinations
 from pathlib import Path
 
+import mujoco
+import numpy as np
 import pytest
 
 from agent3d.core.errors import A3DError
@@ -111,3 +115,59 @@ def test_adding_avoids_what_is_fixed(prensa, run, job, close):
                     dx, dy = abs(p["position"][0] - data["center"][0] - q.at[0]), abs(p["position"][1] - back - q.at[1])
                     w, t, _ = models()[q.model].size
                     assert dx > 84 + w / 3 or dy > 92 + t / 3, q.id
+
+
+def outline(center, size, turn):
+    """Contorno de la huella: un rectángulo girado o, si es redonda, un polígono de doce lados."""
+    if size[0] == size[1]:
+        a = np.arange(12) * np.pi / 6
+        return np.array(center) + size[0] / 2 * np.stack([np.cos(a), np.sin(a)], 1)
+    c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+    return np.array(center) + np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * np.array(size) / 2 @ np.array([[c, s], [-s, c]])
+
+
+def apart(a, b):
+    """Si dos contornos convexos no se tocan: hay una recta entre ellos."""
+    for p in (a, b):
+        for e in np.roll(p, -1, 0) - p:
+            n = np.array([-e[1], e[0]])
+            if (a @ n).max() < (b @ n).min() or (b @ n).max() < (a @ n).min():
+                return True
+    return False
+
+
+@pytest.mark.parametrize("pid", ["workshop", "garden", "desk"])
+def test_loose_objects_start_clear_of_each_other(pid):
+    """Dos objetos que empiezan tocándose se empujan solos: una taza acaba volcada sin que nadie la toque."""
+    place, lib = places.get(pid), models()
+    back = place.table.size[1] * 0.62 if place.table else 0
+    spots = {x.id: outline(x.at, (x.size or lib[x.model].size)[:2], x.turn) for x in place.loose}
+    fixed = {d.id: outline((d.at[0], back + d.at[1]), lib[d.model].size[:2], d.turn[2]) for d in place.decor if d.on == "table" and d.edge == "back" and d.scale == 1 and lib[d.model].stands == "table"}
+    for a, b in combinations(spots, 2):
+        assert apart(spots[a], spots[b]), (a, b)
+    for a in spots:
+        for b in fixed:
+            assert apart(spots[a], fixed[b]), (a, b)
+
+
+def test_every_object_stands_by_itself():
+    """Sus formas de choque conservan los apoyos: suelto sobre la mesa, no cojea ni se vuelca."""
+    for m in models().values():
+        if m.stands != "table" or m.source != "glb":
+            continue
+        spec = mujoco.MjSpec()
+        spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_PLANE, size=[2, 2, 0.1])
+        body = spec.worldbody.add_body(pos=[0, 0, 0.0005])
+        body.add_freejoint()
+        for i, (kind, data, at) in enumerate(m.solids()):
+            if kind == "hull":
+                spec.add_mesh(name=f"h{i}", uservert=(np.array(data) / 1000).ravel())
+                body.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname=f"h{i}")
+            elif kind == "box":
+                body.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=np.array(data) / 2000, pos=np.array(at) / 1000)
+        if not body.geoms:
+            continue
+        model = spec.compile()
+        data = mujoco.MjData(model)
+        mujoco.mj_step(model, data, 750)
+        assert data.xmat[1][8] > math.cos(math.radians(14)), m.id

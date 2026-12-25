@@ -189,7 +189,16 @@ def hulls(points: np.ndarray, faces: np.ndarray, pieces: int) -> list[list[list[
         parts += [p[p[:, axis] < at], p[p[:, axis] >= at]]
     spread = trimesh.creation.icosphere(subdivisions=1).vertices  # Bastan los puntos más salientes en 42 direcciones.
     thin = [trimesh.PointCloud(p[np.unique(np.argmax(p @ spread.T, axis=0))]).convex_hull.vertices for p in parts]
-    return [np.round(h, 1).tolist() for h in thin]
+    # Lo que toca la mesa se guarda aparte: sin sus apoyos, el objeto cojea o se vuelca.
+    ring = np.array([[math.cos(a), math.sin(a)] for a in np.arange(16) * math.pi / 8])
+    out = []
+    for p, h in zip(parts, thin, strict=True):
+        foot = p[p[:, 2] < cloud[:, 2].min() + 0.6]
+        if len(foot):
+            keep = foot[np.unique(np.argmax(foot[:, :2] @ ring.T, axis=0))]
+            h = np.vstack([h, np.column_stack([keep[:, :2], np.full(len(keep), cloud[:, 2].min())])])
+        out.append(np.round(h, 1).tolist())
+    return out
 
 
 def find(src: Path, what: str) -> Path:
