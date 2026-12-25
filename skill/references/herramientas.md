@@ -1998,7 +1998,7 @@ Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fal
 ### fea_study(do="create")
 *Crear estudio de resistencia* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Empieza un estudio de resistencia de una pieza. Después sujétala con fea_study(do="set_fixture"), cárgala con fea_study(do="set_load") y calcula con fea_solve. Necesita una pieza con superficies exactas (STEP) y un solo sólido, y un material con módulo de Young.
+Empieza un estudio de resistencia de una pieza. Después sujétala con fea_study(do="set_fixture"), cárgala con fea_study(do="set_load") y calcula con fea_solve. Necesita una pieza de un solo sólido, con superficies exactas (STEP) o con una malla cerrada que tenga zonas de caras (STL, 3MF o ForgeDown), y un material con módulo de Young. En una pieza de malla el resultado sale marcado como borrador, porque la forma es aproximada.
 
 - `part`* (texto): Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas
 - `name` (texto)
@@ -2084,11 +2084,11 @@ Quita fijaciones o cargas de un estudio.
 ### fea_study(do="set_fixture")
 *Sujetar la pieza* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando. Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde.
+Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando. En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces). Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde.
 
 - `study` (texto): Vacío = el estudio activo
 - `fixture` (texto): Id de una fijación que se quiere cambiar; vacío = añadir otra
-- `faces` (lista de texto): Ids de cara de la pieza del estudio. Obligatorio al añadir
+- `faces` (lista de texto): Ids de cara de la pieza del estudio (en una malla, sus zonas). Obligatorio al añadir
 - `kind` (`fixed` / `slide`): fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala (en un agujero, gira y desliza como sobre un eje)
 - `name` (texto)
 
@@ -2098,7 +2098,7 @@ Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesit
 ### fea_study(do="set_load")
 *Cargar la pieza* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área: en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo.
+Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área: en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo. En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces).
 
 - `study` (texto): Vacío = el estudio activo
 - `load` (texto): Id de una carga que se quiere cambiar; vacío = añadir otra
@@ -2131,7 +2131,7 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 ### fea_solve
 *Calcular resistencia* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX. Los dos programas deben estar instalados (mira fea_install(do="status")). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos. Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
+Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX. Los dos programas deben estar instalados (mira fea_install(do="status")). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos. Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. En una pieza de malla (STL, 3MF o esculpida) Gmsh rellena de tetraedros su superficie cerrada y el resultado sale marcado como borrador: la forma es aproximada y las tensiones en cantos y uniones de la malla son orientativas. Se niega con malla abierta, que se cruza, con paredes más finas que el elemento o si la malla de tetraedros sale deforme. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
 
 - `study` (texto): Vacío = el estudio activo
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB

@@ -387,9 +387,18 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         warnings.append("La malla se ha limitado para que quepa en memoria: los detalles pequeños quedan peor resueltos.")
     if study.model == "plastic":
         assumptions.append(curve_of(m)[1])
+    is_mesh = geo.source == "mesh"
+    draft_reason = None
+    if is_mesh:
+        draft_reason = "Pieza de malla triangular: la forma es aproximada y las tensiones en sus cantos y uniones dependen de la malla."
+        warnings.append("La pieza es una malla de triángulos: la forma es aproximada, no viene de superficies exactas. Las tensiones altas en cantos y "
+                        "uniones de la malla son orientativas y crecen al afinar. Toma el resultado como borrador, no como certificación.")
+        assumptions.append("Geometría de malla triangular: las zonas son aproximadas y el contorno no es exacto como en un STEP.")
+        if p.mesh.simplified:
+            warnings.append("La superficie se simplificó antes de mallar para que cupiera: la forma es aún más aproximada.")
     return {
         "study": study.id, "title": study.name, "part": study.part, "part_name": part.name, "material": m.id, "material_name": m.name, "model": study.model,
-        "quality": quality, "draft": quality == "draft",
+        "quality": quality, "draft": quality == "draft" or is_mesh, **({"draft_reason": draft_reason} if is_mesh else {}),
         "max_von_mises": {**spot(top, "MPa"), "mesh_dependent": reason is not None, "why": reason},
         "max_away": spot(away, "MPa") if away and reason else None,
         "max_displacement": spot(move, "mm"),
@@ -461,11 +470,14 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
     Los dos programas deben estar instalados (mira fea.tools). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos.
     Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto
     al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico.
+    En una pieza de malla (STL, 3MF o esculpida) Gmsh rellena de tetraedros su superficie cerrada y el resultado sale marcado como borrador:
+    la forma es aproximada y las tensiones en cantos y uniones de la malla son orientativas. Se niega con malla abierta, que se cruza,
+    con paredes más finas que el elemento o si la malla de tetraedros sale deforme.
     Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría."""
     doc, job, project = ctx.doc, ctx.job, ctx.app.project
     study = get_study(ctx, p.study)
     part = ctx.part(study.part)
-    usable(doc, part)
+    usable(doc, part, ctx.geometry)
     if missing := describe(doc, study)["missing"]:
         raise A3DError("study_incomplete", " ".join(missing), hint="Complétalo con fea.set_fixture, fea.set_load o parts.set_material.", details={"study": study.id})
     m, geo = material_of(doc, study), doc.geometries[part.geometry]
@@ -473,10 +485,16 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
         raise A3DError("material_incomplete", f"A «{m.name}» le falta el módulo de Young o el de Poisson.", hint="Elige un material del catálogo.")
     if study.model == "plastic" and not m.yield_strength:
         raise A3DError("material_incomplete", f"«{m.name}» no tiene límite elástico: no se puede calcular con el modelo plástico.", hint="Usa el lineal, o el hiperelástico si es caucho o TPU.")
+    nonlinear = study.model != "linear"
+    if geo.source == "mesh":
+        job.info.draft = True
+        surface = msh.mesh_surface(geo, ctx.geometry.mesh(geo.id, "fine"), job)
+        size, clipped = msh.mesh_element_size(surface, p.quality, NONLINEAR_LIMIT if nonlinear else None)
+        msh.check_mesh_thin(surface, size, job)
+    else:
+        size, clipped = msh.element_size(geo, p.quality, NONLINEAR_LIMIT if nonlinear else None)
     gmsh, ccx = tools.require(ctx.app.home)
     started = time.monotonic()
-    nonlinear = study.model != "linear"
-    size, clipped = msh.element_size(geo, p.quality, NONLINEAR_LIMIT if nonlinear else None)
     problem = {"young": m.young, "poisson": m.poisson, "model": study.model, "curve": curve_of(m)[0] if study.model == "plastic" else [],
                "large": study.model == "hyperelastic", "unload": study.model == "plastic"}
     work = Path(tempfile.mkdtemp(prefix="a3d-fea-", dir=ctx.app.home / "cache"))
