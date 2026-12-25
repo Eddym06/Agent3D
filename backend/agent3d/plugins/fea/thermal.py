@@ -45,15 +45,14 @@ class HeatCondition(Params):
 
 class ThermalParams(Params):
     study: str | None = Field(None, description="Estudio (sujeciones y cargas); o usa part")
-    part: str | None = Field(None, description="Pieza suelta: solo temperatura y dilatación libre")
+    part: str | None = Field(None, description="Pieza suelta: sin tensión")
     heat: list[dict[str, Any]] = Field([], description="Condiciones: [{faces, temperature} °C | {faces, power_w} W total, negativo si sale | "
                                                      "{faces, air_temperature, h} °C y W/m²·K]")
     ambient: float = Field(20.0, description="Temperatura sin tensión, °C")
     quality: Quality = Field("normal", description="Como en fea.solve")
-    conductivity: float | None = Field(None, description="W/m·K; si el material no está en la tabla")
-    expansion: float | None = Field(None, description="1/K; si el material no está en la tabla")
-    specific_heat: float | None = Field(None, description="J/kg·K; no se usa en régimen estacionario")
-    softening: float | None = Field(None, description="°C; temperatura a la que se ablanda")
+    conductivity: float | None = Field(None, description="W/m·K, si no es la de tabla")
+    expansion: float | None = Field(None, description="1/K, si no es la de tabla")
+    softening: float | None = Field(None, description="°C a los que se ablanda")
 
 
 def _temperature(value: float, what: str) -> float:
@@ -136,7 +135,7 @@ def _properties(material: Material, p: ThermalParams) -> dict[str, Any]:
     source = base.pop("source", None) if base else None
     props = dict(base or {})
     overridden = []
-    for key in ("conductivity", "expansion", "specific_heat", "softening"):
+    for key in ("conductivity", "expansion", "softening"):
         value = getattr(p, key)
         if value is not None:
             number = _temperature(value, "temperatura de ablandamiento") if key == "softening" else float(value)
@@ -147,14 +146,12 @@ def _properties(material: Material, p: ThermalParams) -> dict[str, Any]:
     if "conductivity" in props and props["conductivity"] <= 0:
         raise A3DError("thermal_condition_invalid", "La conductividad debe ser mayor que cero (W/m·K).", status=422,
                        hint="Pasa `conductivity` positiva o elige un material del catálogo.", details={"conductivity": props.get("conductivity")})
-    if "specific_heat" in props and props["specific_heat"] <= 0:
-        raise A3DError("thermal_condition_invalid", "El calor específico debe ser mayor que cero (J/kg·K).", status=422)
     required = [k for k in ("conductivity", "expansion", "softening") if k not in props]
     if required:
         names = {"conductivity": "conductividad (W/m·K)", "expansion": "dilatación (1/K)", "softening": "temperatura de ablandamiento (°C)"}
         raise A3DError("thermal_properties_missing",
                        f"A «{material.name}» le faltan propiedades térmicas: {', '.join(names[k] for k in required)}.", status=422,
-                       hint="Pásalas en la llamada: `conductivity` (W/m·K), `expansion` (1/K), `softening` (°C); `specific_heat` (J/kg·K) es opcional aquí, o elige un material del catálogo.",
+                       hint="Pásalas en la llamada: `conductivity` (W/m·K), `expansion` (1/K), `softening` (°C); o elige un material del catálogo.",
                        details={"material": material.id, "missing": required})
     if overridden:
         props["source"] = (f"Dada en la llamada ({', '.join(overridden)}); tabla: {source}" if source else "Dada en la llamada")
@@ -372,8 +369,8 @@ def design_key_for(doc: Document, definition: dict[str, Any]) -> str | None:
     if material is None:
         return None
     base = thermal_of(material.id, material.name) or {}
-    props = {k: base.get(k) for k in ("conductivity", "expansion", "specific_heat", "softening")}
-    for key in ("conductivity", "expansion", "specific_heat", "softening"):
+    props = {k: base.get(k) for k in ("conductivity", "expansion", "softening")}
+    for key in ("conductivity", "expansion", "softening"):
         if definition.get(key) is not None:
             props[key] = definition[key]
     heat = [(c.get("kind"), tuple(c.get("faces") or []), c.get("temperature"), c.get("power_w"), c.get("air_temperature"), c.get("h"))
@@ -390,10 +387,9 @@ def design_key_for(doc: Document, definition: dict[str, Any]) -> str | None:
          examples=[{"study": "st_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "temperature": 70}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]},
                    {"part": "p_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "power_w": 5}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]}])
 def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
-    """Calcula la temperatura final (régimen estacionario) de una pieza con condiciones de calor y, con estudio o sujeciones, la tensión y dilatación que produce, sumando las cargas.
-    Calor: temperatura fija, potencia (W, negativa si sale) o aire (temperatura °C y h en W/m²·K); sin salida no hay equilibrio.
-    Devuelve temperaturas máxima y mínima y dónde, volumen que se ablanda, dilatación, tensión total separada en calor y cargas, factor, calor por condición y balance.
-    Se niega sin condiciones de calor, sin salida, con dos temperaturas en la misma cara, cara inexistente, bajo cero absoluto, h negativo, material sin datos térmicos o malla abierta."""
+    """Calcula la temperatura final de una pieza (no cuánto tarda) y, si el estudio la sujeta, la tensión por dilatación más la de sus cargas.
+    Calor en cada cara: temperatura fija, potencia o aire; sin temperatura fija ni aire no hay equilibrio y se niega.
+    Devuelve lo más caliente y lo más frío, el volumen que se ablanda, cuánto crece, tensión y factor, y el calor que entra y sale. Es de una pieza, sin radiación."""
     doc, job, project = ctx.doc, ctx.job, ctx.app.project
     started = time.monotonic()
     if p.part and p.study:
@@ -646,8 +642,7 @@ def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
         summary["tools"] = {"gmsh": gmsh.version, "calculix": ccx.version}
         definition = {"origin": "thermal", "study": study.id if study is not None else None, "part": part.id, "ambient": p.ambient,
                       "heat": [{k: v for k, v in cond.items() if not k.startswith("_")} for cond in conditions],
-                      "conductivity": p.conductivity, "expansion": p.expansion, "specific_heat": p.specific_heat,
-                      "softening": p.softening, "quality": p.quality}
+                      "conductivity": p.conductivity, "expansion": p.expansion, "softening": p.softening, "quality": p.quality}
         design = design_key_for(doc, definition)
         job.check()
         job.progress(0.94, "Guardando el resultado")

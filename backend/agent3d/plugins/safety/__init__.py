@@ -81,7 +81,7 @@ def review(ctx: Context) -> dict[str, Any]:
     job.progress(0.9, "Mirando materiales y cálculos")
     known = {s.name for s in registry.all()}
     done = ctx.app.bus.execute("fea.list_results", {}, actor=ctx.actor).result if "fea.list_results" in known else []
-    found += rules.strength(doc, c, [r for r in done or [] if r["kind"] == "stress"]) + rules.surroundings(doc, c) + rules.loose(doc)
+    found += rules.strength(doc, c, [r for r in done or [] if r.get("kind", "stress") == "stress"]) + rules.surroundings(doc, c) + rules.loose(doc)
     found.sort(key=lambda r: rules.ORDER[r["level"]])
     report = {"created": time.time(), "design": design_key(project), "context": c, "risks": found, "not_checked": gaps, "note": NOTE}
     with ctx.app.bus.lock:

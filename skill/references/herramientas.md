@@ -2051,7 +2051,7 @@ Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fal
 ### fea_results(do="buckling")
 *Pandeo: con cuánta carga se dobla* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Calcula con cuánta carga pandea la pieza (factor que multiplica todas las cargas del estudio) y si antes cede el material. Usa CalculiX con *BUCKLE, las mismas sujeciones y cargas que fea_solve; admite peso propio. Devuelve las formas normalizadas a 1, hacia dónde se apartan y el punto que más se mueve en el mundo. Los factores negativos van aparte: pandean con la carga al revés. Se niega sin estudio, cargas o sujeciones, con pieza que puede moverse entera, sin material, malla abierta o caucho y TPU.
+Calcula con cuánta carga pandea la pieza (factor sobre todas las cargas del estudio) y si antes cede el material. Usa las sujeciones y cargas de fea_solve. Da cada forma, hacia dónde se aparta y dónde; los factores negativos, aparte: pandean con la carga al revés. Es optimista: una pieza real pandea antes. No vale para caucho ni TPU.
 
 - `study` (texto): Estudio; vacío = el activo
 - `modes` (entero; de 1 a 10; por defecto `3`): Cuántas formas de pandeo (3; máx. 10)
@@ -2245,17 +2245,16 @@ Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal 
 ### fea_results(do="thermal")
 *Calor: temperatura y tensión por dilatación* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Calcula la temperatura final (régimen estacionario) de una pieza con condiciones de calor y, con estudio o sujeciones, la tensión y dilatación que produce, sumando las cargas. Calor: temperatura fija, potencia (W, negativa si sale) o aire (temperatura °C y h en W/m²·K); sin salida no hay equilibrio. Devuelve temperaturas máxima y mínima y dónde, volumen que se ablanda, dilatación, tensión total separada en calor y cargas, factor, calor por condición y balance. Se niega sin condiciones de calor, sin salida, con dos temperaturas en la misma cara, cara inexistente, bajo cero absoluto, h negativo, material sin datos térmicos o malla abierta.
+Calcula la temperatura final de una pieza (no cuánto tarda) y, si el estudio la sujeta, la tensión por dilatación más la de sus cargas. Calor en cada cara: temperatura fija, potencia o aire; sin temperatura fija ni aire no hay equilibrio y se niega. Devuelve lo más caliente y lo más frío, el volumen que se ablanda, cuánto crece, tensión y factor, y el calor que entra y sale. Es de una pieza, sin radiación.
 
 - `study` (texto): Estudio (sujeciones y cargas); o usa part
-- `part` (texto): Pieza suelta: solo temperatura y dilatación libre
+- `part` (texto): Pieza suelta: sin tensión
 - `heat` (lista de objeto): Condiciones: [{faces, temperature} °C | {faces, power_w} W total, negativo si sale | {faces, air_temperature, h} °C y W/m²·K]
 - `ambient` (número; por defecto `20.0`): Temperatura sin tensión, °C
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
-- `conductivity` (número): W/m·K; si el material no está en la tabla
-- `expansion` (número): 1/K; si el material no está en la tabla
-- `specific_heat` (número): J/kg·K; no se usa en régimen estacionario
-- `softening` (número): °C; temperatura a la que se ablanda
+- `conductivity` (número): W/m·K, si no es la de tabla
+- `expansion` (número): 1/K, si no es la de tabla
+- `softening` (número): °C a los que se ablanda
 
 `fea_results({"do": "thermal", "study": "st_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "temperature": 70}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]})`  
 `fea_results({"do": "thermal", "part": "p_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "power_w": 5}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]})`  

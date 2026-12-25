@@ -170,10 +170,9 @@ def _thickness_mm(geo: Geometry, surface: Any, job: Any) -> float | None:
 @command("fea.buckling", "Pandeo: con cuánta carga se dobla", kind="control", job=True,
          examples=[{}, {"quality": "draft"}, {"study": "st_1a2b3c4d", "modes": 5}])
 def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
-    """Calcula con cuánta carga pandea la pieza (factor que multiplica todas las cargas del estudio) y si antes cede el material.
-    Usa CalculiX con *BUCKLE, las mismas sujeciones y cargas que fea.solve; admite peso propio. Devuelve las formas normalizadas a 1,
-    hacia dónde se apartan y el punto que más se mueve en el mundo. Los factores negativos van aparte: pandean con la carga al revés.
-    Se niega sin estudio, cargas o sujeciones, con pieza que puede moverse entera, sin material, malla abierta o caucho y TPU."""
+    """Calcula con cuánta carga pandea la pieza (factor sobre todas las cargas del estudio) y si antes cede el material.
+    Usa las sujeciones y cargas de fea.solve. Da cada forma, hacia dónde se aparta y dónde; los factores negativos, aparte: pandean con la carga al revés.
+    Es optimista: una pieza real pandea antes. No vale para caucho ni TPU."""
     doc, job, project = ctx.doc, ctx.job, ctx.app.project
     started = time.monotonic()
     study = get_study(ctx, p.study)

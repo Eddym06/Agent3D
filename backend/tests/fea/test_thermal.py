@@ -245,7 +245,7 @@ def test_impossible_cases_open_mesh_and_cancel(rt, run, add):
     missing = _error(rt, part="p_barra", heat=[{"faces": [f0], "temperature": 100}, {"faces": [f1], "temperature": 0}], quality="draft")
     assert missing["code"] == "thermal_properties_missing" and "conductividad" in missing["message"]
     given = _thermal(rt, part="p_barra", heat=[{"faces": [f0], "temperature": 100}, {"faces": [f1], "temperature": 0}],
-                     conductivity=0.2, expansion=70e-6, specific_heat=1500, softening=70, quality="draft")
+                     conductivity=0.2, expansion=70e-6, softening=70, quality="draft")
     assert given["max_temperature"]["value"] == pytest.approx(100.0, abs=0.1)
 
     # Malla abierta.
