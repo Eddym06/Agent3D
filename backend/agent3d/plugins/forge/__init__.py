@@ -259,9 +259,9 @@ class ReadParams(PartParams):
 @command("forge.read", "Leer un diseño", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
 def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     """El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado.
-    Si es de un conjunto, da también las demás piezas y sus uniones."""
+    Si es de un conjunto, da también las demás piezas y sus uniones; clear y reach no se recorren al leer, solo al crear, editar o probar."""
     part, mine = _mine(ctx, p.part)
-    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine))
+    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False)
     out: dict[str, Any] = {"part": p.part, "name": part.name, "source": mine["source"], "in_sync": part.geometry == mine["geometry"]}
     if isinstance(r, engine.AssemblyResult):
         # Las cifras y los pasos son los de esta pieza; las medidas y las reglas, las del conjunto.
@@ -270,7 +270,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
         body, me = one.body, next(x for x in whole["pieces"] if x["piece"] == one.name)
         rest = {k: v for k, v in whole.items() if k not in ("size", "volume_mm3", "pieces", "skipped")}
         out |= {"assembly": r.name, "piece": one.name, "size": me["size"], "volume_mm3": me["volume_mm3"], "steps": me["steps"], **rest,
-                "pieces": [{k: v for k, v in x.items() if k != "steps"} for x in whole["pieces"]], **({"skipped": one.skipped} if one.skipped else {})}
+                "pieces": [{k: v for k, v in x.items() if k != "steps"} for x in whole["pieces"]], **({"skipped": [*one.skipped, *r.skipped]} if one.skipped or r.skipped else {})}
         out["in_sync"] = not _drifted(ctx, mine)
     else:
         body = r.body

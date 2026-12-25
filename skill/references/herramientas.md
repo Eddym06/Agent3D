@@ -2027,7 +2027,7 @@ El lenguaje ForgeDown en una página, o una operación con sus campos, caras y e
 ### forge(do="read")
 *Leer un diseño* · consulta
 
-El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado. Si es de un conjunto, da también las demás piezas y sus uniones.
+El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado. Si es de un conjunto, da también las demás piezas y sus uniones; clear y reach no se recorren al leer, solo al crear, editar o probar.
 
 - `part`* (texto)
 - `faces` (sí/no; por defecto `false`): Da también el id de cada cara, para medir o anotar

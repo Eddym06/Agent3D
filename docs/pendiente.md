@@ -10,7 +10,8 @@ Actualizado el 25-12-2026. Es la única lista completa de lo que falta. Los deta
 | Unir movimiento y resistencia: «mueve el brazo con 500 g y dime qué pieza se rompe» | DeepSeek, rama `movimiento-resistencia` | Cuadra con las cuentas a mano de `scripts/deepseek/tareas/19-fuerzas.md` |
 
 ## 2. Para cerrar esta etapa
-- [ ] Arreglar lo que descubrió la prueba del brazo (hecha y revisada el 25-12-2026): nueve puntos por gravedad en `docs/reports/prueba-brazo/README.md`. Los tres primeros, antes de cerrar. *Orquestador.*
+- [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
+- [ ] Acelerar más la primera construcción de un conjunto de 80 piezas con `clear`: de 92 a 38 s. Y `forge try`, que ahí solo prueba 4 combinaciones por llamada. *Orquestador.*
 - [ ] Corregir el brazo: dos choques al plegarse, retención de la torreta y paredes finas. *Sonnet.*
 - [ ] Revisar, corregir y unir movimiento y resistencia. *Orquestador; subir a `main` lo aprueba el dueño.*
 - [ ] Ver en la aplicación el contacto real en vivo y `joints.reach`: hasta ahora solo tienen pruebas automáticas. *Orquestador.*

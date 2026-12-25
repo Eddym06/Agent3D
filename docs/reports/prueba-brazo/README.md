@@ -19,13 +19,22 @@
 
 Falta en el diseño: la torreta solo la sujeta hacia arriba el tornillo del servo; hay paredes de 0,42 mm en la muñeca y 0,6 mm en los dedos; no se comprobó el armado. No está listo para imprimir.
 
-## Qué arreglar en Agent3D, por gravedad
-1. **La física en calidad normal no arranca** con 80 piezas aunque solo haya 7 juntas: `too_many_pairs`. Comprobado, también en vivo.
-2. **Respuestas demasiado grandes:** `forge` y hasta `project_get_state` devuelven `result_too_large` con `ok: false` aunque el cambio sí se hizo. Comprobado. Resumen por defecto y detalle a petición.
-3. **Choques falsos en borrador:** dedos que atraviesan el cubo, muñeca que se frena con unos tornillos.
-4. `forge edit` borra sin avisar los materiales puestos con `parts_edit`.
-5. Los redondeos no dicen qué arista falla ni cuánto cabe.
-6. Lento: unos 90 s por construir el conjunto con `clear` (comprobado); `try`, más de 5 minutos.
-7. `joints.reach` a un punto demasiado lejano culpa a los topes de la pinza en vez de decir que el brazo no da más (comprobado).
-8. Falta: par estático por eje, tornillos de biblioteca, y explicar mejor cómo usar un STEP comprado dentro de un conjunto.
-9. La cremallera no se acopla sin un paso `gear … rack`; la guía no lo explica. `joints list` separa las fijas y despista al sumar masas.
+## Por qué tardó 65 minutos
+Medido en su registro: unos 12 minutos fueron del modelo y unos 53 esperando a Agent3D. Lo que más: 50-90 s por cada cambio del conjunto (la regla `clear` se recorría entera), reconstrucciones a varias medidas de hasta 180 s, `forge try` de más de 5 minutos, y rodeos por respuestas que llegaban como fallo sin serlo.
+
+## Qué falló en Agent3D y cómo quedó (arreglado el 25-12-2026)
+| | Fallo | Ahora | Medido con el brazo |
+|---|---|---|---|
+| 1 | La física en calidad normal no arrancaba (`too_many_pairs`) | Con muchas parejas de formas solo vigila las cercanas | Simula; las juntas llegan a −29,97 / 40,05 / −29,87° |
+| 2 | Respuestas grandes llegaban como fallo | Llegan bien, resumidas, y `shortened` dice qué falta | `project_get_state` y `forge edit`: `ok: true` |
+| 3 | Choques falsos en borrador | Da su forma de verdad a las piezas que chocan sin tocarse | Coge, sube 80 mm y suelta el cubo de 100 g |
+| 4 | `forge edit` borraba materiales puestos a mano | Se respetan si el texto no dice nada nuevo, y se avisa | Prueba automática |
+| 5 | Los redondeos no decían qué arista fallaba | La nombran; `fitting` redondea las que quepan y lista el resto | 14 de 20 |
+| 6 | Lento | Recorrido más rápido y recordado; `travels: false` lo aplaza | Construir: 92 → 38 s; repetir sin cambios, 1,5 s; cambiar una medida sin recorrido, 8-14 s; `try`, 84 s |
+| 7 | `joints.reach` culpaba a los topes de la pinza | Dice que al mecanismo le falta largo | Comprobado con [400, 0, 60] |
+| 8 | Faltaban par por eje, tornillos y ayuda para comprados | `joints(do="hold")`; `add screw`, `nut`, `washer`; ayuda ampliada | Hombro 0,669 N·m frente a 0,678 a mano, con la carga 1 cm más cerca |
+| 9 | Cremallera solo con dientes `gear` | `couple c = rack giro avance radius 7 mm`; `joints list` da el total | Prueba automática |
+
+Al arreglarlos apareció otro que nadie había visto: **un acople con un piñón ligero cedía como una goma**: el piñón giraba 84° y los dedos se movían 0,6 mm. Corregido; la pinza aprieta 2,86 N, lo que da la cuenta par / (2 · radio).
+
+Sigue lento: la primera construcción con `clear` y `forge try`, que en 84 s prueba 4 combinaciones y recorre el movimiento en una.
