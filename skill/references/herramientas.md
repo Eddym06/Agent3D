@@ -618,6 +618,7 @@ Liga dos juntas: mover una mueve la otra, también en la física. Ruedas de 20 y
 - `second`* (texto)
 - `ratio` (número): Avance de second por cada grado o mm de first; negativo = al revés. null las suelta
 - `kind` (`gear` / `rack` / `screw` / `belt` / `ratio`; por defecto `"ratio"`)
+- `radius` (número; mín. 0): mm, polea de first; solo belt
 
 `joints({"do": "couple", "first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"})`  
 

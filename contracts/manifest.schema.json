@@ -352,6 +352,35 @@
      "title": "Name",
      "type": "string"
     },
+    "pressure": {
+     "anyOf": [
+      {
+       "exclusiveMaximum": 45,
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "grados: ángulo de presión de los dientes; null = 20",
+     "title": "Pressure"
+    },
+    "radius": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "mm: radio primitivo de la polea de `first`, en una correa",
+     "title": "Radius"
+    },
     "ratio": {
      "description": "Cuánto avanza la segunda por cada grado o mm de la primera; negativo = al revés",
      "title": "Ratio",

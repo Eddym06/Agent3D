@@ -337,6 +337,7 @@ class CoupleParams(Params):
     second: str
     ratio: float | None = Field(None, description="Avance de second por cada grado o mm de first; negativo = al revés. null las suelta")
     kind: Literal["gear", "rack", "screw", "belt", "ratio"] = "ratio"
+    radius: float | None = Field(None, gt=0, description="mm, polea de first; solo belt")
 
 
 @command("joints.couple", "Acoplar juntas", kind="edit", examples=[{"first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"}])
@@ -356,7 +357,8 @@ def couple(ctx: Context, p: CoupleParams) -> dict[str, Any]:
             raise A3DError("couple_type", f"«{j.name}» no tiene un giro o un avance que acoplar.", hint="Usa una junta de giro, de avance o cilíndrica.")
     if not np.isfinite(p.ratio) or abs(p.ratio) < 1e-9:
         raise A3DError("couple_ratio", "La relación no puede ser cero.", hint="Para soltarlas, repite sin ratio.")
-    link = Coupling(id=old.id if old else new_id("k"), name=old.name if old else f"{a.name} y {b.name}", kind=p.kind, first=a.id, second=b.id, ratio=p.ratio)
+    link = Coupling(id=old.id if old else new_id("k"), name=old.name if old else f"{a.name} y {b.name}", kind=p.kind, first=a.id, second=b.id, ratio=p.ratio,
+                    radius=p.radius, pressure=old.pressure if old else None)
     doc.couplings[link.id] = link
     if clash := contradiction(doc):
         raise A3DError("couple_loop", f"Ese acople contradice a «{clash.name}»: las juntas tendrían que moverse a dos velocidades a la vez.",

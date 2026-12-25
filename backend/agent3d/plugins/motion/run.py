@@ -244,7 +244,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                 {i.joint: i.velocity * unit_of[i.joint] for i in p.initial})
     skip: frozenset[tuple[str, str]] = frozenset()
     for attempt in range(4):
-        rec = simulate(built, plan, lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")))
+        rec = simulate(built, plan, lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")), doc)
         fake = phantoms(doc, store, built, rec, CLOSE if p.draft else PHANTOM)
         if fake and attempt < 3 and refine({x for a, b, _ in fake for x in (a, b)}):
             built = make(skip)
