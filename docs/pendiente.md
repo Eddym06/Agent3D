@@ -5,9 +5,7 @@ Actualizado el 25-12-2026. Es la única lista completa de lo que falta. Los deta
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
-| Qué | Quién | Se da por bueno si |
-|---|---|---|
-| Unir movimiento y resistencia: hecho y revisado, falta subirlo a `main` | Rama `movimiento-resistencia` | Lo aprueba el dueño |
+Nada ahora mismo. Lo siguiente en la simulación son las vibraciones, el pandeo y el calor (punto 3).
 
 ## 2. Para cerrar esta etapa
 - [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
@@ -19,7 +17,7 @@ Actualizado el 25-12-2026. Es la única lista completa de lo que falta. Los deta
 - [ ] **Imprimir una pieza pequeña y medirla con un calibre.** *Dueño.* Hasta hoy no se ha impreso nada. Hace falta antes de la fatiga y de la deformación de impresión.
 
 ## 3. Simulación, en este orden (aprobado)
-1. Movimiento y resistencia (en marcha).
+1. Movimiento y resistencia: hecho (`fea.from_motion`). Falta la fuerza en los dientes, en el punto 2.
 2. Vibraciones, pandeo y calor con CalculiX, en tres encargos. *DeepSeek.*
 3. Fatiga: cuántos usos aguanta. Los datos del plástico impreso dependen de cada impresora. *DeepSeek el cálculo; dueño las probetas.*
 4. Deformación de impresión, plan en `docs/deformacion-impresion.md`. **Aún no: lo hará Sonnet cuando lo diga el dueño.** Se apoya en el calor.

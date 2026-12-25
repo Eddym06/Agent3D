@@ -82,7 +82,7 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 
 ## Simulación: lo siguiente, en este orden (aprobado por el dueño el 25-12-2026)
 No se empieza hasta que lo actual esté completo y en `main`.
-1. **Unir movimiento y resistencia:** las fuerzas que recibe cada pieza en la simulación pasan solas al cálculo («mueve el brazo con 500 g y dime qué pieza se rompe»). Hoy se copian a mano.
+1. **Movimiento y resistencia:** hecho con `fea.from_motion`. Con el brazo de prueba y 100 g: 12 de 12 piezas propias calculadas en 109 s, en borrador; la más débil, la placa del servo del brazo (factor 7). La fuerza de dientes, correas y roscas se cuenta en su junta y no se cuenta el apriete de los tornillos. Sin probar en la aplicación abierta.
 2. **Vibraciones, pandeo y calor** con CalculiX, que ya se usa.
 3. **Fatiga:** cuántos usos aguanta una pieza.
 4. **Deformación de impresión:** plan en `docs/deformacion-impresion.md`; se apoya en el cálculo de calor.
