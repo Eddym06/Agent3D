@@ -44,18 +44,18 @@
     {"id": "kettle", "model": "kettle", "at": [440, -170, 0], "turn": [0, 0, 35]},
     {"id": "jug", "model": "jug", "at": [-250, -140, 0], "turn": [0, 0, 205]},
     {"id": "plant", "model": "plant", "at": [-1010, -140, 0], "scale": 0.8},
-    {"id": "bowl", "model": "bowl", "at": [150, -190, 0]},
+    {"id": "bowl", "model": "bowl", "at": [140, -162, 0]},
     {"id": "apple_a", "model": "apple", "on": "bowl", "at": [-52, -30, 4], "turn": [12, 8, 40]},
     {"id": "apple_b", "model": "apple", "on": "bowl", "at": [48, -42, 4], "turn": [-10, 6, 160]},
     {"id": "lime_a", "model": "lime", "on": "bowl", "at": [10, 50, 34], "turn": [80, 0, 30]}
   ],
   "loose": [
-    {"id": "cutting_board", "model": "cutting_board", "at": [390, -20], "clear": [60, 40], "turn": -14},
+    {"id": "cutting_board", "model": "cutting_board", "at": [500, -55], "clear": [60, 40], "turn": -12},
     {"id": "mug", "model": "mug", "at": [-185, 115], "clear": [60, 40], "turn": 200},
     {"id": "apple", "model": "apple", "at": [-265, -20], "clear": [60, 40], "turn": 20},
     {"id": "lime", "model": "lime", "at": [-150, -100], "clear": [60, 40]},
-    {"id": "wooden_spoon", "model": "wooden_spoon", "at": [60, -160], "clear": [60, 40], "turn": -80},
-    {"id": "croissant", "model": "croissant", "at": [175, 160], "clear": [60, 40], "turn": 24}
+    {"id": "wooden_spoon", "model": "wooden_spoon", "at": [-60, -190], "clear": [60, 40], "turn": -88},
+    {"id": "croissant", "model": "croissant", "at": [170, -40], "clear": [60, 40], "turn": 62}
   ],
   "view": {
     "toward": [0.22, -1, 0.36],
