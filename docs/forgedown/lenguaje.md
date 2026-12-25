@@ -383,6 +383,10 @@ Se niega un lazo en el que las relaciones no vuelvan al mismo valor: un tren de 
 
 Los `must` comunes se miden sobre el conjunto entero: `volume`, `area`, `size` y, si todas las piezas tienen material, `mass`.
 
+**Choques en todo el movimiento.** `clear nombre = [min longitud] [time segundos] ["etiqueta"]` recorre las uniones entre sus topes y busca choques. Primero mueve cada unión por separado y sus extremos; después prueba combinaciones repartidas y repetibles (secuencia de Halton) y afina alrededor de lo más cercano a chocar. Devuelve `clashes` con las dos piezas, los valores de cada unión en el primer contacto (`values`), cuánto se meten (`depth_mm`, lo máximo confirmado, y `onset_depth_mm` en el contacto), el volumen y el punto; también la `clearance` mínima y dónde ocurre (`clearance_pair`, `clearance_point`, `clearance_values`) y `positions`, el número de posiciones miradas. `min` exige además una holgura mínima. Descarta por cajas, busca con mallas de error conocido (`mesh_error_mm`) y confirma cada choque con el sólido exacto; las piezas que siempre se tocan, como un eje y su soporte, no cuentan como choque, y las unidas por una unión se miran con la misma vara que en el montaje. `time` (15 s por defecto) corta la búsqueda: `truncated` es verdadero, `ok` es falso y el texto dice que está incompleto. Si las uniones forman un ciclo, se niega. **No encontrar un choque no demuestra que no exista en todo el movimiento**: el resultado es aproximado y lo dice en `note`.
+
+**Alcance.** `reach nombre = cara [box|cloud] [samples n] [at [x, y, z]] [tolerance longitud] [time segundos] ["etiqueta"]` sigue una cara elegida en todo el movimiento de las uniones. Con `box` (por defecto) da la caja que barre (`box_min`, `box_max`); con `cloud` da hasta `samples` puntos (`points`, 256 por defecto). Con `at` dice si llega a ese punto (`reaches`), la distancia mínima (`distance_mm`), el punto más cercano de la cara y los valores de las uniones donde ocurre; `tolerance` (0,1 mm por defecto) decide qué es llegar. También dice `positions`, avisa de que es aproximado y de que no llegar en las posiciones miradas no demuestra que no llegue en todo el movimiento. Se niega un ciclo de uniones, una cara que no sea una sola y `clear` o `reach` dentro de un subconjunto reutilizable (se escriben en el conjunto principal).
+
 ## Piezas importadas
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
 
@@ -434,12 +438,13 @@ uso        = "use" nombre "=" nombre { fórmula }
 bloque     = "{" { orden } "}"
 orden      = común | paso
 común      = param | let | must | ajuste
-orden-conjunto = colocar | engranar | unir | acoplar | encajar
+orden-conjunto = colocar | engranar | unir | acoplar | encajar | comprobar
 colocar    = "place" nombre { fórmula }
 unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" | "ball" | "cylindrical" ) fórmula fórmula { fórmula }
 acoplar    = ( "couple" | "coupling" ) nombre "=" nombre { fórmula }
 engranar   = "mesh" nombre "=" fórmula fórmula { fórmula }
 encajar    = "fit" nombre "=" fórmula "in" fórmula "kind" nombre "clearance" fórmula
+comprobar  = "clear" nombre "=" { fórmula } | "reach" nombre "=" fórmula { fórmula }
 param      = "param" nombre "=" fórmula [ "in" fórmula ".." fórmula | "of" lista ] [ texto ]
 let        = "let" nombre "=" comparación
 must       = "must" comparación [ texto ]

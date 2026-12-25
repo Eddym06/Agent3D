@@ -108,6 +108,20 @@ ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la
 Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. Los acoples se devuelven como datos en `couplings`; el proyecto todavía no los guarda.
 SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) unos ejes que no son paralelos, ruedas que no están a la distancia de engranar y uniones que no salen de la misma pieza (en un planetario con el brazo móvil, todas salen del brazo). Un tren de tres ruedas sí vale."""
 
+MOTION = """CHOQUES EN TODO EL MOVIMIENTO Y ALCANCE (tema motion)
+
+`clear` recorre las uniones entre sus topes y busca choques; `reach` da la caja o la nube de puntos a la que llega una cara y si llega a un punto. Son reglas del conjunto: se escriben después de las piezas, con nombre.
+  clear libre = min 0.5 mm time 15 s "el brazo gira sin chocar"
+  reach punta = brazo.pie.end box at [80 mm, 0, 5 mm] tolerance 0.1 mm "llega al tope"
+  reach barrido = brazo.pie.end cloud samples 300
+
+CLEAR. Recorre cada unión entre sus topes. Primero mueve cada una por separado y sus extremos; después combinaciones repartidas y repetibles (Halton) y afina alrededor de lo más cercano a chocar. Dice qué dos piezas chocan, los valores de cada unión en el primer contacto y cuánto se meten, más la holgura mínima y dónde ocurre. Descarta por cajas, busca con mallas de error conocido y confirma con el sólido exacto. Las piezas que siempre se tocan (un eje y su soporte) no son choque; las unidas por una unión se miran con la misma vara que en el montaje. `min` exige además una holgura mínima. `time` corta en segundos; si se corta, el resultado dice que está incompleto y `ok` es falso.
+Siempre se devuelven `positions` (cuántas posiciones se miraron) y un aviso: no encontrar un choque no demuestra que no exista en todo el movimiento. Es aproximado. No se pueden recorrer uniones que formen un ciclo, ni escribir `clear` o `reach` dentro de un subconjunto reutilizable.
+
+REACH. `box` (por defecto) da la caja que barre la cara elegida; `cloud` da una nube de puntos (`samples` como máximo). Con `at [x, y, z]` dice si la cara llega al punto, con qué distancia y en qué valores de las uniones; `tolerance` (0.1 mm por defecto) decide qué es llegar. También es aproximado y dice cuántas posiciones miró.
+
+La ayuda de cada campo está en la referencia. Las medidas en directo del editor no cambian la regla: se recalcula al soltar."""
+
 SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
 
 COPIAS DE UNA PIEZA. Se declara una vez y se coloca varias. La geometría se calcula una vez y se comparte.
@@ -222,7 +236,7 @@ def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
     return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values()),
                       "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
-                      "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR (mangos, figuras): tema sculpt",
+                      "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR (mangos, figuras): tema sculpt. CHOQUES Y ALCANCE: tema motion",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -244,6 +258,8 @@ def topic(name: str) -> str:
         return COUPLED
     if name in ("subassemblies", "subassembly", "subconjunto", "subconjuntos", "copias", "repetir"):
         return SUBASSEMBLIES
+    if name in ("motion", "movimiento", "clear", "reach", "alcance", "choques", "colisiones"):
+        return MOTION
     if name in ("surfaces", "superficies", "surface", "superficie"):
         return SURFACES
     if name in ("bought", "purchased", "compradas", "comprada", "montajes", "mounts"):
