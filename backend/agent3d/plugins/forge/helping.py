@@ -276,6 +276,10 @@ def topic(name: str) -> str:
         from . import library
 
         return library.help_text()
+    from . import library
+
+    if entry := library.entries().get(name.removeprefix("biblioteca.")):
+        return entry.source
     if name in MASSES or name in SCULPTS:
         e = MASSES.get(name) or SCULPTS[name]
         return describe(e) + "\n\nCómo se combina con lo demás: tema sculpt."

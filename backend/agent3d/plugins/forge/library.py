@@ -143,7 +143,7 @@ def help_text() -> str:
     lines = ["BIBLIOTECA DE ROBÓTICA: subconjuntos de ForgeDown listos para usar por su nombre.",
              "Se usan dentro de un assembly con: use copia = biblioteca.nombre medida valor …",
              "Solo cuentan las medidas que se dan; las demás toman su valor. Las reglas clear y reach van en el conjunto principal.",
-             "Cada entrada se puede leer o copiar entera en backend/agent3d/plugins/forge/biblioteca/<nombre>.forge.", ""]
+             "El texto entero de una entrada, para ver sus caras o copiarla y cambiarla: forge.learn con su nombre como tema.", ""]
     if not table:
         return "\n".join(lines + ["(No hay entradas en la biblioteca.)"])
     for name, entry in table.items():

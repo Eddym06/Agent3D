@@ -2765,7 +2765,8 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
         block.body = [x for x in block.body if x not in late]
     built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought)
     built.result.skipped += [f"{x.kind} {x.name}" for x in late]
-    if len(built.result.pieces) < 2:
+    # Un componente de la biblioteca de una sola pieza (un soporte) se puede usar solo, como dice su ficha.
+    if len(built.result.pieces) < 2 and not any(x.kind == "use" and x.library for x in block.body):
         raise s.fail([s.Problem(block.line, "un assembly lleva al menos dos piezas.", "Declara cada pieza con piece nombre \"Etiqueta\" { … } o usa un subconjunto con piezas.")], "forge_failed")
     return built.result
 

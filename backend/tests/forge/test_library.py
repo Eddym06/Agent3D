@@ -426,3 +426,13 @@ assembly "Hombro" {
     doc = rt.project.document
     assert len(doc.parts) == len(out["pieces"]) == 5
     assert {j.name for j in doc.joints.values()} >= {"a.giro", "union"}
+
+
+def test_una_entrada_de_una_sola_pieza_se_usa_sola_y_su_texto_se_puede_leer():
+    """Visto al diseñar un brazo: `use soporte_servo_l` como único contenido se negaba, y el texto de una entrada no se podía leer."""
+    from agent3d.plugins.forge import engine, helping
+
+    built = engine.make_assembly('forgedown 1\nassembly "x" {\n  use s = biblioteca.soporte_servo_l\n  place s at [0, 0, 0]\n}')
+    assert [p.name for p in built.pieces] == ["s.soporte"]
+    text = helping.topic("soporte_servo_l")
+    assert text == helping.topic("biblioteca.soporte_servo_l") and "assembly" in text and "forgedown 1" in text
