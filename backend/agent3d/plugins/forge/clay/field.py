@@ -557,13 +557,24 @@ class Warp(Node):
         return before(p + shift)
 
 
-_SPHERE = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float) / math.sqrt(3)
-_GRADE = 0.88  # El alrededor que da un redondeo de radio `by` (medido en cubos, bolas y aristas giradas)
+def _around(pairs: int) -> np.ndarray:
+    """Puntos repartidos por una bola de radio 1, en parejas opuestas: así una cara plana no se mueve. A distintas distancias del centro,
+    para que una arista viva no deje anillos."""
+    k = np.arange(pairs) + 0.5
+    z, turn = 1 - k / pairs, k * math.pi * (3 - math.sqrt(5)) * 2
+    far = 0.55 + 0.65 * ((np.arange(pairs) * 0.618034) % 1.0)
+    flat = np.sqrt(1 - z * z)
+    half = np.stack([flat * np.cos(turn), flat * np.sin(turn), z], axis=1) * far[:, None]
+    return np.vstack([half, -half])
+
+
+_SPHERE = _around(20)
+_GRADE = 1.0  # Radio de la bola del promedio por cada mm de redondeo (medido: pedir 4 mm en un cubo deja 4,0)
 
 
 @dataclass(frozen=True)
 class Smooth(Node):
-    """Redondea con radio `by`: promedia la distancia en un alrededor de 0,88·by, sin ondas en el borde de la zona."""
+    """Redondea con radio `by`: promedia la distancia alrededor, sin ondas en el borde de la zona."""
 
     zones: tuple[Zone, ...] = ()
     by: float = 1.0
@@ -577,9 +588,9 @@ class Smooth(Node):
             w = self.zones[0].calm(p)
             for z in self.zones[1:]:
                 w = np.maximum(w, z.calm(p))
-        # Fuera de este margen el promedio no puede cambiar el signo ni se usa su valor.
-        limit = self.by if self.every else min(self.by, 0.4 * self.by + 0.5)
-        m = (w > 0) & (np.abs(out) <= limit)
+        # Una arista o un rincón se mueven como mucho un tercio del radio: más lejos no hace falta. Se apaga poco a poco para no dejar un escalón.
+        w = w * np.clip((0.8 - np.abs(out) / self.by) / 0.25, 0, 1)
+        m = w > 0
         if m.any():
             span = _GRADE * self.by
             q = (p[m][None] + _SPHERE[:, None] * span).reshape(-1, 3)

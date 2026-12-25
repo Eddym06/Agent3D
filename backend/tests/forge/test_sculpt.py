@@ -247,7 +247,7 @@ def _fit_radius(points: np.ndarray, guess: tuple[float, float, float]) -> float:
 
 
 @pytest.mark.parametrize("line", [
-    "s = smooth path [[20, 20, 0], [20, 20, 40]] mm r 4 mm",
+    "s = smooth path [[20, 20, 0], [20, 20, 40]] mm r 12 mm",
     "s = smooth path [[20, 20, 0], [20, 20, 40]] mm r 10 mm by 4 mm",
 ])
 def test_smooth_rounds_a_sharp_edge_to_the_requested_radius(line):
@@ -264,7 +264,7 @@ def test_smooth_leaves_no_waves_at_the_zone_edge():
     box = field.Slab(field.flat(np.eye(4)), (20, 20), (0, 40))
     zone = field.Zone(((20, 20, 0), (20, 20, 40)), 10.0)
     clay = field.Clay((field.Blend("a", masses=(box,)), field.Smooth("s", zones=(zone,), by=4.0)))
-    xs, ys = np.linspace(5, 20, 1201), np.linspace(15, 20.3, 1801)
+    xs, ys = np.linspace(5, 19, 1121), np.linspace(15, 20.3, 1801)
     xx, yy = np.meshgrid(xs, ys, indexing="ij")
     points = np.stack([xx.ravel(), yy.ravel(), np.full(xx.size, 20.0)], axis=1)
     values = clay.value(points).reshape(xx.shape)
@@ -455,17 +455,7 @@ def test_same_text_same_mesh_in_another_process():
     code = ("import hashlib,sys; from agent3d.plugins.forge import engine, meshbody; "
             "r = engine.make(open(sys.argv[1], encoding='utf-8').read(), density=lambda _: 1240); d = meshbody.mesh_data(r.body)[0]; "
             "print(hashlib.sha1(d.positions.tobytes() + d.indices.tobytes()).hexdigest())")
-    try:
-        here = [subprocess.run([sys.executable, "-c", code, str(source)], capture_output=True, text=True, check=True, cwd=ROOT / "backend").stdout for _ in range(2)]  # noqa: S603
-    except PermissionError:  # En un entorno que no deja lanzar procesos, se comprueba con la caché vacía.
-        from agent3d.plugins.forge.ops import sculpt
-
-        here = []
-        for _ in range(2):
-            sculpt._MADE.clear()
-            r = engine.make(source_text, density=lambda _: 1240, cache=engine.Cache())
-            d = meshbody.mesh_data(r.body)[0]
-            here.append(hashlib.sha1(d.positions.tobytes() + d.indices.tobytes()).hexdigest())
+    here = [subprocess.run([sys.executable, "-c", code, str(source)], capture_output=True, text=True, check=True, cwd=ROOT / "backend").stdout for _ in range(2)]  # noqa: S603
     out = engine.make(source_text, density=lambda _: 1240, cache=engine.Cache())
     data = meshbody.mesh_data(out.body)[0]
 

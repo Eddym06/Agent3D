@@ -1036,7 +1036,7 @@ Redondea una zona o toda la pieza: quita aristas vivas, rincones y costuras sin 
 | `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
 | `r` | Radio de la zona. Sin `all` es obligatorio. Longitud mayor que 0 |  |
 | `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
-| `by` | Radio del redondeo. Sin él, r; con `all`, 1 mm o 1,5 celdas. Longitud mayor que 0 |  |
+| `by` | Radio del redondeo. Sin él, r/3; con `all`, 1 mm o 1,5 celdas. Longitud mayor que 0 |  |
 | `all` | Alisa toda la pieza, sin zona: no lleva `at`, `path`, `r` ni `mirror`. Palabra suelta, sin valor |  |
 
 ```

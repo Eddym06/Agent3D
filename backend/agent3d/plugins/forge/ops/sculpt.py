@@ -351,7 +351,7 @@ SMOOTH = (
     Field("path", "path", "Recorrido [x, y, z] a lo largo del que actúa"),
     Field("r", "size", "Radio de la zona. Sin `all` es obligatorio"),
     MIRROR,
-    Field("by", "size", "Radio del redondeo. Sin él, r; con `all`, 1 mm o 1,5 celdas"),
+    Field("by", "size", "Radio del redondeo. Sin él, r/3; con `all`, 1 mm o 1,5 celdas"),
     Field("all", "flag", "Alisa toda la pieza, sin zona: no lleva `at`, `path`, `r` ni `mirror`"),
 )
 
@@ -378,7 +378,7 @@ def smooth(e: Engine, step: str, a: Any) -> str:
     clay, zones, _ = _zones(e, a, "smooth")
     if sum(isinstance(n, f.Smooth) for n in clay.nodes) >= MAX_SMOOTH:
         raise Wrong(f"son más de {MAX_SMOOTH} pasos «smooth».", "Junta las zonas en uno: smooth at [[…], […]] r …")
-    by = a.by if a.by is not None else a.r
+    by = a.by if a.by is not None else max(a.r / 3, min(a.r, cell_of(clay)))
     if by > a.r + 1e-9:
         raise Wrong(f"un redondeo de {_mm(by)} mm no cabe en una zona de {_mm(a.r)} mm: la tocaría más allá de su borde.", f"Sube `r` a {_mm(by)} mm o más, o baja `by`.")
     cell = cell_of(clay)
