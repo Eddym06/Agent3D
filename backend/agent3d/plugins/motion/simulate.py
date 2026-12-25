@@ -211,9 +211,10 @@ def _frame_extra(b: Built, qvel: np.ndarray) -> tuple[np.ndarray, np.ndarray, li
         point = d.xpos[jm.body] + d.xmat[jm.body].reshape(3, 3) @ jm.anchor
         arm = d.subtree_com[m.body_rootid[jm.body]] - point
         torque = c[:3] + np.cross(arm, force)
+        side = -1.0 if jm.flip else 1.0  # al revés, el cuerpo es la base: se guarda siempre lo que recibe la hija
         wrenches[k, :3] = point / MM
-        wrenches[k, 3:6] = force
-        wrenches[k, 6:9] = torque * 1000.0  # N*mm
+        wrenches[k, 3:6] = side * force
+        wrenches[k, 6:9] = side * torque * 1000.0  # N*mm
     kinematics = np.zeros((m.nbody, 12))
     for body in range(1, m.nbody):
         jp, jr = np.zeros((3, m.nv)), np.zeros((3, m.nv))

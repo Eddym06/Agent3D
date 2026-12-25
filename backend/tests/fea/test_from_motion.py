@@ -353,3 +353,73 @@ def test_six_piece_arm_in_draft_under_a_minute(rt, run, job):
     assert elapsed < 60.0, f"Tardó {elapsed:.1f} s"
     assert len(out["parts"]) == 6 and all(e["complete"] for e in out["parts"])
     print(f"\nBrazo de seis piezas en borrador: {elapsed:.2f} s")
+
+
+def _force(entry, words):
+    return next(x["magnitude_N"] for x in entry["loads"] if words in x["name"])
+
+
+def test_a_joint_declared_backwards_gives_the_same_forces(run, add, job):
+    """La pieza fija es la «hija»: la fuerza de la junta no puede salir con el signo cambiado."""
+    add(Box(20, 20, 20), pid="p_pie", material="steel", name="Pie")
+    add(Pos(100, 0, 0) * Box(180, 20, 10), pid="p_bar", material="steel", name="Barra")
+    run("joints.create", type="fixed", child="p_pie")
+    run("joints.create", type="revolute", parent="p_bar", child="p_pie", origin=[10, 0, 0], axis=[0, 1, 0], motor={"kind": "position", "target": 0})
+    sim = job("motion.simulate", duration=1.0, floor=False, loads=[{"part": "p_bar", "force": [0, 0, -4.905], "point": [190, 0, 0]}])
+    e = job("fea.from_motion", run=sim["run"], parts=["p_bar"], instants=1, quality="draft")["parts"][0]
+    assert e["complete"] and e["factor"] and e["equilibrium_error_percent"] < 0.1
+
+
+def test_a_closed_loop_shares_the_load_between_its_sides(run, add, job):
+    add(Pos(0, 0, 50) * Box(8, 8, 100), pid="p_izq", material="steel", name="Izquierda")
+    add(Pos(50, 8, 100) * Box(108, 8, 8), pid="p_viga", material="steel", name="Viga")
+    add(Pos(100, 0, 50) * Box(8, 8, 100), pid="p_der", material="steel", name="Derecha")
+    run("joints.create", type="revolute", child="p_izq", origin=[0, 0, 0], axis=[0, 1, 0], motor={"kind": "position", "target": 0})
+    run("joints.create", type="revolute", parent="p_izq", child="p_viga", origin=[0, 4, 100], axis=[0, 1, 0], name="A")
+    run("joints.create", type="revolute", parent="p_viga", child="p_der", origin=[100, 4, 100], axis=[0, 1, 0], name="B")
+    run("joints.create", type="revolute", child="p_der", origin=[100, 0, 0], axis=[0, 1, 0])
+    sim = job("motion.simulate", duration=0.8, floor=False, loads=[{"part": "p_viga", "force": [0, 0, -20], "point": [50, 8, 104]}])
+    e = job("fea.from_motion", run=sim["run"], parts=["p_viga"], instants=1, quality="draft")["parts"][0]
+    assert e["complete"] and e["equilibrium_error_percent"] < 0.1
+    assert _force(e, "A") == pytest.approx(10.27, rel=0.03) and _force(e, "B") == pytest.approx(10.27, rel=0.03)
+
+
+def test_the_force_goes_through_what_touches_not_through_the_drawn_joint(run, add, job):
+    """Dos placas unidas en el dibujo por una junta fija, pero que solo se tocan a través de dos barras: la carga pasa por las barras, a partes iguales."""
+    add(Pos(0, 0, 0) * Box(100, 20, 6), pid="p_abajo", material="steel", name="Placa de abajo")
+    add(Pos(0, 0, 46) * Box(100, 20, 6), pid="p_arriba", material="steel", name="Placa de arriba")
+    for x, name in ((-40, "uno"), (40, "dos")):
+        add(Pos(x, 0, 23) * Box(10, 10, 40), pid=f"p_{name}", material="steel", name=f"Barra {name}")
+    run("joints.create", type="revolute", child="p_abajo", origin=[0, 0, -3], axis=[0, 0, 1])
+    for child in ("p_arriba", "p_uno", "p_dos"):
+        run("joints.create", type="fixed", parent="p_abajo", child=child, origin=[0, 0, 0])
+    sim = job("motion.simulate", duration=0.4, floor=False, loads=[{"part": "p_arriba", "force": [0, 0, -100], "point": [0, 0, 49]}])
+    out = {e["part"]: e for e in job("fea.from_motion", run=sim["run"], instants=1, quality="draft")["parts"]}
+    top = 100 + 100 * 20 * 6 * 1e-9 * 7850 * 9.81
+    assert all(e["complete"] and e["equilibrium_error_percent"] < 0.1 for e in out.values())
+    assert _force(out["p_arriba"], "Barra uno") == pytest.approx(top / 2, rel=0.03) and _force(out["p_arriba"], "Barra dos") == pytest.approx(top / 2, rel=0.03)
+    assert not any("Placa" in x["name"] for x in out["p_arriba"]["loads"])
+    assert any("varios caminos" in w for w in out["p_arriba"]["warnings"])
+
+
+def test_one_piece_that_cannot_be_meshed_does_not_stop_the_rest(run, add, job, monkeypatch):
+    from agent3d.core.errors import A3DError
+    from agent3d.plugins.fea import from_motion as module
+
+    add(Pos(40, 0, 0) * Box(80, 20, 10), pid="p_a", material="steel", name="A")
+    add(Pos(120, 0, 0) * Box(80, 21, 10), pid="p_b", material="steel", name="B")
+    run("joints.create", type="revolute", child="p_a", origin=[0, 0, 0], axis=[0, 1, 0], motor={"kind": "position", "target": 0})
+    run("joints.create", type="fixed", parent="p_a", child="p_b", origin=[80, 0, 0])
+    sim = job("motion.simulate", duration=0.5, floor=False)
+    mesh, bad = module._mesh, []
+
+    def picky(gmsh, ctx, geo, *rest):
+        if geo.id == ctx.doc.parts["p_b"].geometry:
+            bad.append(rest[2])
+            raise A3DError("mesh_failed", "Gmsh no pudo mallar la pieza.")
+        return mesh(gmsh, ctx, geo, *rest)
+
+    monkeypatch.setattr(module, "_mesh", picky)
+    out = {e["part"]: e for e in job("fea.from_motion", run=sim["run"], instants=1, quality="draft")["parts"]}
+    assert out["p_a"]["complete"] and not out["p_b"]["complete"] and "Gmsh" in out["p_b"]["warnings"][0]
+    assert len(bad) == 2 and bad[1] < bad[0], "antes de rendirse prueba con elementos más finos"
