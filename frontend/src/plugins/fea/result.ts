@@ -2,23 +2,35 @@
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, ShaderMaterial, SRGBColorSpace } from "three";
 import type { Vec3 } from "../../core/scene";
 
-export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers";
+export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers" | "shape";
 export interface Spot { value: number; unit: string; point: Vec3; world_point: Vec3; face: string | null }
 export interface Summary {
   study: string; title: string; part: string; part_name: string; material: string; material_name: string; model: "linear" | "plastic" | "hyperelastic";
   quality: "draft" | "normal" | "fine"; draft: boolean; max_von_mises: Spot & { mesh_dependent: boolean; why: "fixture" | "corner" | null }; max_away: Spot | null; max_displacement: Spot;
   strength: { yield: number | null; ultimate: number | null; basis: "yield" | "ultimate" | null }; factor: number | null; factor_away: number | null; max_stretch_percent: number | null;
-  applied: Vec3; weight: number; reactions: { fixture: string; name: string; force: Vec3; magnitude: number }[]; equilibrium_error_percent: number | null;
+  applied: Vec3; weight: number; reactions: { fixture?: string; name: string; force: Vec3; magnitude: number }[]; equilibrium_error_percent: number | null;
   plastic: { max_strain_percent: number; load_reached_percent: number; collapse_percent: number | null; gives_way_percent: number | null; permanent_mm: number | null } | null;
   layers: { normal: Vec3; max_tension: Spot; orientation_chosen: boolean; factor_if_half?: number } | null;
   convergence: { levels: { elements: number; max_von_mises: number; max_away: number; max_displacement: number }[]; settled: boolean; message: string } | null;
   mesh: { nodes: number; elements: number; size_mm: number }; warnings: string[]; assumptions: string[]; physical_test: string; seconds: number;
 }
+/** Un resultado de formas: vibraciones. No lleva tensiones ni milímetros. */
+export interface Mode { mode: number; direction_text: string; world_point: Vec3; mass_percent: { x: number; y: number; z: number } }
+export interface ShapesSummary {
+  kind: "modes"; study: string | null; title: string; part: string; draft: boolean; free: boolean; first_mode_hz: number; modes: Mode[];
+  resonances: { mode: number }[]; crossings: { mode: number }[];
+  mesh: Summary["mesh"]; warnings: string[]; assumptions: string[]; physical_test: string; seconds: number;
+}
+export interface ShapeInfo { title: string; value: number; unit: string }
 export interface FieldInfo { key: FieldKey; unit: string; min: number; max: number }
 export interface Result {
   id: string; title: string; geometry: string; design: string; created: number; summary: Summary; fields: FieldInfo[]; faces: string[];
   positions: Float32Array; displacement: Float32Array; values: Partial<Record<FieldKey, Float32Array>>; triangles: Uint32Array; owner: Uint32Array;
+  /** Un resultado de formas: qué es cada una y sus desplazamientos, sin tamaño (máximo 1). */
+  shapes?: ShapeInfo[]; forms?: Float32Array[];
 }
+
+export const shapesOf = (r: Result | null): ShapesSummary | null => (r?.forms ? (r.summary as unknown as ShapesSummary) : null);
 
 export function decodeResult(buffer: ArrayBuffer): Result {
   const view = new DataView(buffer);
@@ -26,13 +38,23 @@ export function decodeResult(buffer: ArrayBuffer): Result {
   const size = view.getUint32(8, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 12, size))) as Omit<Result, "triangles"> & { vertices: number; triangles: number };
   const n = head.vertices, m = head.triangles;
-  if (buffer.byteLength !== 12 + size + n * 4 * (6 + head.fields.length) + m * 16) throw new Error("A3DR");
+  const forms = head.shapes?.length ?? 0;
+  if (buffer.byteLength !== 12 + size + n * 4 * (6 + head.fields.length + 3 * forms) + m * 16) throw new Error("A3DR");
   let at = 12 + size;
   const floats = (k: number) => { const a = new Float32Array(buffer, at, k); at += k * 4; return a; };
   const positions = floats(n * 3), displacement = floats(n * 3), values: Result["values"] = {};
   for (const f of head.fields) values[f.key] = floats(n);
-  const triangles = new Uint32Array(buffer, at, m * 3);
-  return { ...head, positions, displacement, values, triangles, owner: new Uint32Array(buffer, at + m * 12, m) };
+  const triangles = new Uint32Array(buffer, at, m * 3), owner = new Uint32Array(buffer, at + m * 12, m);
+  at += m * 16;
+  return { ...head, positions, displacement, values, triangles, owner, ...(forms ? { forms: head.shapes!.map(() => floats(n * 3)) } : {}) };
+}
+
+/** Un resultado con varias formas, enseñando una: se dibuja como un desplazamiento sin tamaño, que llega a 1. Los demás quedan igual. */
+export function withShape(r: Result, shape: number): Result {
+  const move = r.forms?.[Math.min(Math.max(shape, 1), r.forms.length) - 1];
+  if (!move) return r;
+  const size = Float32Array.from({ length: move.length / 3 }, (_, i) => Math.hypot(move[i * 3]!, move[i * 3 + 1]!, move[i * 3 + 2]!));
+  return { ...r, displacement: move, values: { shape: size }, fields: [{ key: "shape", unit: "", min: 0, max: 1 }] };
 }
 
 // --- Colores ----------------------------------------------------------------------------------
@@ -72,7 +94,7 @@ export function autoScale(r: Result): number {
     for (let i = c; i < r.positions.length; i += 3) { const v = r.positions[i]!; if (v < lo) lo = v; if (v > hi) hi = v; }
     diagonal += (hi - lo) ** 2;
   }
-  const want = (0.08 * Math.sqrt(diagonal)) / Math.max(r.summary.max_displacement.value, 1e-12);
+  const want = (0.08 * Math.sqrt(diagonal)) / Math.max(r.forms ? 1 : r.summary.max_displacement.value, 1e-12);
   if (want <= 1.5) return 1;
   const p = 10 ** Math.floor(Math.log10(want));
   return [5, 2, 1].map((k) => k * p).find((s) => s <= want)!;

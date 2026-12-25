@@ -12,7 +12,7 @@ import { themed, useSettledTheme } from "../motion/theme";
 import { decodeMesh, type PartMesh } from "../viewer/mesh";
 import { keepView } from "../viewer/state";
 import { sig } from "./panels";
-import { autoScale, buildGeometry, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf } from "./result";
+import { autoScale, buildGeometry, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, withShape } from "./result";
 import { activeStudy, enter, leave, load, scaleOf, show, type Study, useFea, useShared } from "./state";
 import "./fea.css";
 
@@ -185,7 +185,7 @@ function useMap(result: Result | null, field: FieldKey, shown: boolean) {
         if (node && !on) { scene.setPartOverlay(part, { geometry: built.surface, material }); on = true; }
         if (follow(scene, part, group)) scene.invalidate();
         dark.clippingPlanes = still.clippingPlanes = material.clippingPlanes;
-        rest.visible = uniforms.uScale.value > 0;
+        rest.visible = uniforms.uScale.value !== 0;
       });
       return () => {
         stop(); remove();
@@ -238,12 +238,20 @@ function Peak({ result, field }: { result: Result; field: FieldKey }) {
 function Legend({ result, field, scale }: { result: Result; field: FieldKey; scale: number }) {
   const shared = useShared(), { top, over } = topOf(result, field), unit = result.fields.find((f) => f.key === field)!.unit, marks = ticks(top);
   const auto = useMemo(() => autoScale(result), [result]), limit = field === "von_mises" ? result.summary.strength.yield : null;
+  const chosen = Math.min(shared.shape ?? 1, result.shapes?.length ?? 1);
   const place = (v: number) => `${(100 * v) / (top || 1)}%`;
   return (
     <section className="fea-legend" aria-label={t("fea.legend")}>
-      <select name="field" className="ui-input" aria-label={t("fea.field")} value={field} onChange={(e) => show({ field: e.target.value as FieldKey })}>
+      {result.shapes ? (
+        <>
+          <select name="shape" className="ui-input" aria-label={t("fea.shape")} value={chosen} onChange={(e) => show({ shape: Number(e.target.value) })}>
+            {result.shapes.map((x, i) => <option key={x.title} value={i + 1}>{t("fea.shapeOf", { n: i + 1, v: `${sig(x.value)} ${x.unit}` })}</option>)}
+          </select>
+          <p className="fea-over"><span>{t("fea.shapeNote")}</span></p>
+        </>
+      ) : <select name="field" className="ui-input" aria-label={t("fea.field")} value={field} onChange={(e) => show({ field: e.target.value as FieldKey })}>
         {result.fields.map((f) => <option key={f.key} value={f.key}>{t(`fea.field.${f.key}`)}</option>)}
-      </select>
+      </select>}
       {over !== null && <p className="fea-over"><i style={{ background: OVER }} /><span>{t("fea.overScale", { v: `${format(over)} ${unit}` })}</span></p>}
       <div className="fea-bar">
         <i style={{ background: `linear-gradient(to top, ${SCALE.join()})` }} />
@@ -252,8 +260,8 @@ function Legend({ result, field, scale }: { result: Result; field: FieldKey; sca
       </div>
       <div className="fea-deform">
         <span>{t("fea.deform")}</span>
-        <output className="mono">{scale === 1 ? t("fea.deformReal") : t("fea.deformTimes", { n: num(scale, scale < 10 ? 1 : 0) })}</output>
-        <IconButton icon={shared.animate ? Pause : Play} pressed={shared.animate ?? false} label={t(shared.animate ? "fea.pause" : "fea.play")} onClick={() => show({ animate: !shared.animate })} />
+        <output className="mono">{result.shapes ? "" : scale === 1 ? t("fea.deformReal") : t("fea.deformTimes", { n: num(scale, scale < 10 ? 1 : 0) })}</output>
+        <IconButton icon={shared.animate ? Pause : Play} pressed={shared.animate ?? false} label={t(shared.animate ? "fea.pause" : result.shapes ? "fea.playShape" : "fea.play")} onClick={() => show({ animate: !shared.animate })} />
         <Slider label={t("fea.deform")} min={0} max={Math.max(auto * 2.5, 2)} step={auto > 20 ? 1 : 0.1} value={Math.min(scale, Math.max(auto * 2.5, 2))} format={() => ""}
           onChange={(drag) => useFea.setState({ drag })} onCommit={(deform) => { show({ deform }); useFea.setState({ drag: null }); }} />
       </div>
@@ -263,24 +271,27 @@ function Legend({ result, field, scale }: { result: Result; field: FieldKey; sca
 
 export function Stage() {
   const { studies, result, drag, busy, alone } = useFea();
-  const shared = useShared(), study = activeStudy(studies, shared), wanted = study && shared.result !== undefined ? shared.result : study?.results[0]?.result;
+  const shared = useShared(), study = activeStudy(studies, shared), wanted = shared.result !== undefined ? shared.result : study?.results[0]?.result;
   useEffect(() => { enter(); return leave; }, []);
   useEffect(() => { void load(wanted); }, [wanted]);
   useEffect(keepView, []);
-  const current = result && result.id === wanted ? result : null, on = !!current && shared.visible !== false && !busy;
+  const current = useMemo(() => (result && result.id === wanted ? withShape(result, shared.shape ?? 1) : null), [result, wanted, shared.shape]), on = !!current && shared.visible !== false && !busy;
   // El mapa es de una sola pieza: se mira de cerca, no perdida entre las demás.
   useEffect(() => (on ? withScene((s) => void s.fit([current!.summary.part])) : undefined), [on, current?.summary.part]);
-  const field: FieldKey = current && shared.field && current.values[shared.field] ? shared.field : "von_mises";
+  const field: FieldKey = current?.forms ? "shape" : current && shared.field && current.values[shared.field] ? shared.field : "von_mises";
   const scale = current ? scaleOf(current, shared, drag) : 0;
+  const swings = !!current?.forms;
   useMap(current, field, on);
   useSymbols(study, !on);
-  useSurroundings(study?.part, on ? "ghost" : alone ? "hidden" : null);
+  useSurroundings(on ? current!.summary.part : study?.part, on ? "ghost" : alone ? "hidden" : null);
   useEffect(() => {
     const scene = getScene();
     if (!on || !shared.animate) { uniforms.uScale.value = on ? scale : 0; scene?.invalidate(); return; }
     let time = 0;
-    return withScene((s) => s.onFrame((dt) => { time += dt; uniforms.uScale.value = scale * (0.5 - 0.5 * Math.cos((time * Math.PI * 2) / 2.4)); }));
-  }, [on, scale, shared.animate]);
+    return withScene((s) => s.onFrame((dt) => { time += dt; const turn = (time * Math.PI * 2) / 2.4;
+      // Una vibración va a los dos lados; una carga, de cero a su valor.
+      uniforms.uScale.value = scale * (swings ? Math.sin(turn) : 0.5 - 0.5 * Math.cos(turn)); }));
+  }, [on, scale, shared.animate, swings]);
   // El panel de resultado aparece y se va con él.
   useEffect(() => { useStore.setState({}); }, [current]);
   if (!on) return null;

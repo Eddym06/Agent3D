@@ -1085,7 +1085,6 @@ def from_motion(ctx: Context, p: FromMotionParams) -> dict[str, Any]:
                         item["pose"], cand, part_work, job, (frac0, frac1), label, p.quality, clipped,
                         draft_warnings, item["warnings"], item["assumptions"], run,
                         it.mass * float(np.linalg.norm(g)), g, item["volume"])
-                    summary["_candidate"] = cand
                     evaluated.append({"instant": cand, "complete": True, "summary": summary, "warnings": summary["warnings"]})
                 # El peor instante sostenido manda; un pico de un solo paso se informa aparte.
                 sustained = [x for x in evaluated if x["complete"] and x["instant"]["kind"] == "sostenido"]

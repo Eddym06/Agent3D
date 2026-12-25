@@ -620,6 +620,9 @@ class StartParams(Params):
     draft: bool = Field(False, description="Formas de choque simplificadas: más fluido y menos exacto")
 
 
+LIVE_BENCHES = ("motion", "electronics", "demo")  # pantallas que enseñan la física en vivo
+
+
 @command("motion.live_start", "Probar en vivo", kind="control", job=True, targets=lambda p: p.anchors, examples=[{}, {"anchors": ["p_base"]}])
 def live_start(ctx: Context, p: StartParams) -> dict[str, Any]:
     """Arranca la física en vivo desde la posición actual: el conjunto queda «encendido» y se le puede tirar de las piezas
@@ -672,6 +675,11 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
         if old:
             old.end("replaced")
         live = _open[app] = Live(app, doc, built, notes, active, staging)
+        if not staging and app.project.session.mode not in LIVE_BENCHES:
+            # Quien la empieza suele ser la IA: quien mira tiene que verla.
+            session = app.project.session.model_copy(deep=True)
+            session.mode = "motion"
+            app.set_session(session, ctx.actor)
     ctx.emit("motion.live", {"live": live.id})
     return {**live.start_info(), "seconds_per_step": STEP}
 
