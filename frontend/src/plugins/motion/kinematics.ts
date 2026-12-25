@@ -2,14 +2,14 @@
  * cada cuerpo tiene un desplazamiento T (pose = T · home) y cada junta fija el relativo del hijo respecto a la base.
  * parity.json comprueba que ambos coinciden; si cambias uno, cambia el otro. */
 import { Matrix4, Quaternion, Vector3 } from "three";
-import type { Joint, Limits, Pose } from "../../core/contract.gen";
+import type { Coupling, Joint, Limits, Pose } from "../../core/contract.gen";
 import type { Doc } from "../../core/store";
 
 /** r = giro (grados), t = avance (mm). */
 export type JointType = Joint["type"];
 export const DOFS: Record<JointType, string> = { fixed: "", revolute: "r", slider: "t", cylindrical: "rt", pin_slot: "rt", planar: "ttr", ball: "rrr" };
 const RAD = Math.PI / 180;
-export type MiniDoc = Pick<Doc, "parts" | "joints" | "geometries">;
+export type MiniDoc = Pick<Doc, "parts" | "joints" | "geometries"> & Partial<Pick<Doc, "couplings">>;
 
 const vec = (v: readonly number[] | null | undefined) => new Vector3(v![0], v![1], v![2]);
 
@@ -95,6 +95,7 @@ export class Mechanism {
   private bodyOf = new Map<string | null, number>([[null, 0]]);
   private component: number[] = [];
   private roots = new Map<number, number>();
+  private couplings: Coupling[] = [];
 
   constructor(private doc: MiniDoc, prefer?: string) {
     const joints = Object.values(doc.joints), group = new Map<string | null, string | null>([[null, null]]);
@@ -114,7 +115,9 @@ export class Mechanism {
     }
     const ends = (j: Joint) => [this.body(j.parent), this.body(j.child)] as const;
     const moving = joints.filter((j) => j.type !== "fixed" && ends(j)[0] !== ends(j)[1]);
-    const rank = (j: Joint) => (j.id === prefer ? -1 : j.motor || j.limits ? 0 : j.type !== "revolute" ? 1 : 2);
+    this.couplings = Object.values(doc.couplings ?? {});
+    const tied = new Set(this.couplings.flatMap((k) => [k.first, k.second]));
+    const rank = (j: Joint) => (j.id === prefer ? -1 : j.motor || j.limits || tied.has(j.id) ? 0 : j.type !== "revolute" ? 1 : 2);
     const comp = this.bodies.map((_, i) => i);
     const top = (i: number) => { while (comp[i] !== i) i = comp[i]!; return i; };
     const links = new Map<number, Joint[]>();
@@ -171,17 +174,52 @@ export class Mechanism {
     return t;
   }
 
-  /** Poses de las piezas con la junta en `target`, partiendo de `from` (la última solución) o del documento.
-   * Devuelve null si el mecanismo no llega. Requiere construirlo con `prefer`. */
+  /** Poses de las piezas con la junta en `target`, partiendo de `from` (la última solución) o del documento. Mueve también
+   * las juntas acopladas, estén o no en el mismo mecanismo. Devuelve null si alguno no llega. Requiere construirlo con `prefer`. */
   solve(joint: Joint, target: number[], from?: Values): { poses: Record<string, Pose>; q: Values } | null {
-    const c = this.component[this.body(joint.child)]!;
+    const goals = new Map<number, Values>([[this.component[this.body(joint.child)]!, { [joint.id]: [...target] }]]), done = new Set<number>();
+    const poses: Record<string, Pose> = {}, q: Values = {};
+    this.follow({ [joint.id]: target }, goals, done, from);
+    for (;;) {
+      const c = [...goals.keys()].find((x) => !done.has(x));
+      if (c === undefined) return { poses, q };
+      done.add(c);
+      const out = this.solveOne(c, goals.get(c)!, from);
+      if (!out) return null;
+      Object.assign(poses, out.poses);
+      Object.assign(q, out.q);
+      this.follow(out.q, goals, done, from);
+    }
+  }
+
+  /** Apunta en `goals` a dónde llevan los acoples a las demás juntas, partiendo de las que ya tienen valor. */
+  private follow(known: Values, goals: Map<number, Values>, done: Set<number>, from?: Values) {
+    const queue = Object.entries(known).map(([k, v]) => [k, v[0]!] as [string, number]), seen = new Set(Object.keys(known));
+    while (queue.length) {
+      const [here, value] = queue.pop()!;
+      for (const k of this.couplings) {
+        if (here !== k.first && here !== k.second) continue;
+        const other = here === k.first ? k.second : k.first, j = this.doc.joints[other];
+        if (!j || seen.has(other) || !this.free(j)) continue;
+        seen.add(other);
+        const there = here === k.first ? k.ratio * value : value / k.ratio, c = this.component[this.body(j.child)]!;
+        queue.push([other, there]);
+        if (done.has(c)) continue;
+        if (!goals.has(c)) goals.set(c, {});
+        goals.get(c)![other] ??= [there, ...(from?.[other] ?? this.values(j)).slice(1)];
+      }
+    }
+  }
+
+  private solveOne(c: number, goals: Values, from?: Values): { poses: Record<string, Pose>; q: Values } | null {
     const edges = this.tree.filter((e) => this.component[e.child] === c), cuts = this.cuts.filter((k) => this.component[this.body(k.child)] === c);
     const q: Values = Object.fromEntries(edges.map((e) => [e.joint.id, [...(from?.[e.joint.id] ?? this.values(e.joint))]]));
-    const start = [...q[joint.id]!];
-    const steps = cuts.length ? Math.max(1, Math.min(90, Math.ceil(Math.max(...start.map((a, i) => Math.abs(target[i]! - a) / 4))))) : 1;
+    const start: Values = Object.fromEntries(Object.keys(goals).map((k) => [k, [...(q[k] ?? from?.[k] ?? this.values(this.doc.joints[k]!))]]));
+    const steps = cuts.length ? Math.max(1, Math.min(90, Math.ceil(Math.max(...Object.entries(goals).flatMap(([k, v]) => v.map((b, i) => Math.abs(b - start[k]![i]!) / 4)))))) : 1;
     for (let s = 1; s <= steps; s++) {
-      q[joint.id] = start.map((a, i) => (s === steps ? target[i]! : a + ((target[i]! - a) * s) / steps));
-      if (cuts.length && !this.close(c, q, edges, cuts, joint.id)) return null;
+      const now: Values = Object.fromEntries(Object.entries(goals).map(([k, v]) => [k, v.map((b, i) => (s === steps ? b : start[k]![i]! + ((b - start[k]![i]!) * s) / steps))]));
+      if (!cuts.length) Object.assign(q, now);
+      else if (!this.close(c, q, edges, cuts, now)) return null;
     }
     const t = this.forward(c, q), poses: Record<string, Pose> = {};
     for (const [body, m] of t) for (const p of this.bodies[body]!) poses[p] = matrixPose(m.clone().multiply(poseMatrix(this.doc.parts[p]!.home!)));
@@ -189,13 +227,21 @@ export class Mechanism {
     return { poses, q };
   }
 
-  /** Gauss-Newton amortiguado hasta que los lazos cierran. */
-  private close(c: number, q: Values, edges: Edge[], cuts: Joint[], frozen: string): boolean {
-    const free = edges.filter((e) => e.joint.id !== frozen).flatMap((e) => [...DOFS[e.joint.type]].map((kind, i) => ({ id: e.joint.id, i, kind })));
+  /** Gauss-Newton amortiguado hasta que los lazos cierran y los acoples se cumplen. `goals` son las juntas con valor pedido. */
+  private close(c: number, q: Values, edges: Edge[], cuts: Joint[], goals: Values): boolean {
+    const loose = new Map(cuts.map((k) => [k.id, k])), known = (id: string) => id in q || loose.has(id);
+    for (const [k, v] of Object.entries(goals)) if (!loose.has(k)) q[k] = [...v];
+    const pins = Object.entries(goals).filter(([k]) => loose.has(k));
+    const ties = this.couplings.filter((k) => known(k.first) && known(k.second) && !(k.first in goals && k.second in goals));
+    const free = edges.filter((e) => !(e.joint.id in goals)).flatMap((e) => [...DOFS[e.joint.type]].map((kind, i) => ({ id: e.joint.id, i, kind })));
     const arm = Math.max(...cuts.flatMap((k) => edges.map((e) => vec(k.origin).distanceTo(vec(e.joint.origin))))) || 50;
     const residual = () => {
       const t = this.forward(c, q);
-      return cuts.flatMap((k) => mismatch(k, t.get(this.body(k.parent))!.clone().invert().multiply(t.get(this.body(k.child))!), arm));
+      const across = (k: Joint) => t.get(this.body(k.parent))!.clone().invert().multiply(t.get(this.body(k.child))!);
+      const main = (id: string) => { const k = loose.get(id); return k ? measure(k, across(k), k.value ?? 0)[0]! : q[id]![0]!; };
+      const size = (id: string) => (DOFS[this.doc.joints[id]!.type][0] === "t" ? 1 : RAD * arm);
+      return [...cuts.flatMap((k) => mismatch(k, across(k), arm)), ...ties.map((k) => (main(k.second) - k.ratio * main(k.first)) * size(k.second)),
+        ...pins.map(([k, v]) => (main(k) - v[0]!) * size(k))];
     };
     const worst = (r: number[]) => Math.max(...r.map(Math.abs)), norm = (r: number[]) => r.reduce((s, x) => s + x * x, 0);
     let r = residual(), damp = 1e-6;

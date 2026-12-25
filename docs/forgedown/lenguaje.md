@@ -193,11 +193,13 @@ part "Pájaro" {
 |---|---|
 | `blob MASA …` / `carve MASA …` | Suma o quita una masa. `soft r` es el radio del empalme con lo que ya hay; `mirror x\|y\|z` la repite en espejo. `detail` (solo en el primer `blob`) es el lado de la celda del mallado. |
 | `swell` / `dent` | Infla (`by`) o hunde (`depth`) a lo largo de la normal, como mucho 0,5 del radio de la zona. |
-| `pull by [x, y, z]` / `pinch by h` | Arrastra (hasta 0,55 r) o junta la superficie hacia el recorrido (hasta 0,35 r). |
-| `smooth [by s]` / `flatten [dir d]` | Lima una zona, o la aplana en el plano que pasa por el punto. |
+| `pull by [x, y, z]` / `pinch by h` | Arrastra (hasta 0,55 r) o levanta un filo suave de altura `h` a lo largo del punto o recorrido (hasta 0,35 r). |
+| `smooth [by s]` / `smooth all [by s]` / `flatten [dir d]` | Redondea con radio `s` las aristas y rincones de la zona, o de toda la pieza; `flatten` aplana una zona en el plano que pasa por el punto. Sin `s`, el radio es `r/3`; con `all`, 1 mm o 1,5 celdas. |
 | `ribs pitch p depth h` / `flutes count n depth h` / `grain pitch p depth h` | Anillos, canales alrededor de un eje y rugosidad de agarre. `h` como mucho `p/2`; el paso, 4 celdas o más. |
 
-Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios puntos) o `path` (un recorrido).
+Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios puntos) o `path` (un recorrido). `smooth` admite además `all` en vez de zona: alisa toda la pieza un poco, sin `at`, `path`, `r` ni `mirror`.
+
+**Cómo alisa `smooth`.** El radio de la zona `r` ha de ser al menos el del redondeo `by`; sin `by`, es `r/3` (antes era `r/5` y apenas se notaba). Promedia el campo en cuarenta puntos repartidos por una bola alrededor de cada sitio, en parejas opuestas, y pesa ese cambio con una ventana de primera y segunda derivada nulas en el borde de la zona: quita la arista viva o el rincón, también los de dentro, y deja quieta la superficie fuera de la zona. El radio que queda es aproximado: pedidos 2, 4 y 6 mm en un cubo de 40 mm, miden 1,94, 4,03 y 6,04, y la ondulación de la segunda diferencia en el borde es menor que 0,01 mm. `pinch` levanta un filo de altura `by` (medido 2,99 mm para 3 mm pedidos en una bola) que baja a cero con la segunda derivada nula, sin dientes.
 
 **Masas.** `sphere d`, `ellipsoid [x, y, z]`, `cushion [x, y, z] r` (caja redondeada), `limb [puntos] mm d [diámetros] [straight]` (grosor variable) y cualquier forma de `add` o dibujo plano (`cylinder`, `cone`, `revolve`, `gear`…).
 
@@ -205,9 +207,11 @@ Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios p
 
 **Caras.** Cada masa da `paso.skin`; los cortes y añadidos dan sus caras de siempre (`base.end`, `taladro.side`), y sobre una plana se puede colocar otro `hole`.
 
-**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, ir en un `assembly`, copiar la pieza entera, STEP y resistencia; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla.
+**En un `assembly`** va como cualquier otra: se coloca, encaja y gira por sus caras exactas. Dale un corte plano donde apoya y un taladro donde gira, y usa esas caras en `place`, `joint` y `fit`; la piel esculpida no sirve de referencia. Dos caras que solo se tocan no cuentan como choque aunque sus mallas se crucen unas milésimas (hasta 0,006 mm). Muestra: `pinza_organica.forge`.
 
-**Precisión y coste.** Frente a la cuenta a mano, una bola de 40 mm mide 33 505,6 mm³ (33 510,3) y una cápsula de 30 × 60 mm, 56 536 (56 549). La desviación habitual de las muestras respecto de su campo es de 0,04 a 0,06 mm y la peor, 0,2 mm, en aristas vivas. El tope es de 400 000 triángulos (unas seis veces la muestra mayor: por encima, el archivo, el visor y la física se vuelven pesados sin ganar nada visible a ese tamaño). Las muestras tardan de 1 a 4 s; al arrastrar una medida se usa una celda 2,4 veces mayor y tardan de 0,2 a 1 s.
+**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, copiar la pieza entera, ser la pieza de un `pocket` y STEP; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla; y, en `smooth`, un redondeo mayor que su zona, uno menor que la celda, otro `r` con `all` o un `by` sin `r` ni `all`.
+
+**Precisión y coste.** Frente a la cuenta a mano, una bola de 40 mm mide 33 505,6 mm³ (33 510,3) y una cápsula de 30 × 60 mm, 56 536 (56 549). La desviación habitual de las muestras respecto de su campo es de 0,04 a 0,06 mm y la peor, 0,2 mm, en aristas vivas. El redondeo de `smooth` es aproximado (el radio pedido frente al medido se aparta alrededor de un 3 % en ángulos rectos) y la altura de `pinch`, menos de un 5 %; las dos cifras se midieron en el campo y en la malla. El tope es de 400 000 triángulos (unas seis veces la muestra mayor: por encima, el archivo, el visor y la física se vuelven pesados sin ganar nada visible a ese tamaño). Las muestras tardan de 1 a 4 s; al arrastrar una medida se usa una celda 2,4 veces mayor y tardan de 0,2 a 1 s.
 
 **Cómo está hecho.** Cada masa y retoque es un campo de distancia evaluado con numpy y mallado con redes de superficie (`clay/`). Se eligió el campo porque funde masas y retoca sin fallos topológicos; con superficies B-Rep, fundir y esculpir fallaría a menudo. `manifold3d.level_set` se descartó porque pide los puntos de uno en uno desde Python.
 
@@ -359,11 +363,61 @@ assembly pinza "Pinza" {
 ```
 se usa dentro de otro como un bloque con `use nombre = conjunto [medida valor …]`. Cada `use` es una copia del subconjunto; puede dar otras medidas, y las que no da toman su valor por defecto. Se coloca entero con `place nombre …` (en una cara, en un eje o con `at`), conserva sus uniones y encajes con el nombre prefijado (`pinza_izq.dedo_fijo`) y sus piezas se llaman `pinza_izq.cuerpo`, `pinza_izq.dedo`; sus caras, `pinza_izq.dedo.c.top`. Hasta tres niveles de subconjuntos. Se niega un subconjunto que se contenga a sí mismo, directa o indirectamente, y dos copias con el mismo nombre. `make_assembly` devuelve las piezas, uniones y encajes ya aplanados y en `shared` los grupos de piezas que comparten forma.
 
-**Uniones.** `joint nombre = fixed|revolute|slider padre hijo [on cara | axis d at [x, y, z]] [limits a to b]`. `fixed` es fija; `revolute` gira; `slider` desliza. El padre es la pieza base y el hijo la que se mueve. Dos piezas llevan una sola unión. El eje y el origen salen de una cara (`on`): el eje de un cilindro, la normal de un plano, o de `axis` con un punto `at`. La cara tiene que ser del padre o del hijo. Los topes van con `limits`: grados en `revolute` y milímetros en `slider`, con el de abajo primero; sin `limits`, gira o desliza libre. Una unión fija no lleva topes.
+**Uniones.** `joint nombre = fixed|revolute|slider|ball|cylindrical padre hijo [on cara | axis d at [x, y, z]] [limits a to b] [slide a to b] [motor …]`. `fixed` es fija; `revolute` gira; `slider` desliza; `ball` es una rótula que gira en todas direcciones y `cylindrical` gira y avanza por el mismo eje. El padre es la pieza base y el hijo la que se mueve. Dos piezas llevan una sola unión. El eje y el origen salen de una cara (`on`): el eje de un cilindro o de una esfera, la normal de un plano, o de `axis` con un punto `at`. La cara tiene que ser del padre o del hijo. Los topes van con `limits`: grados en `revolute`, `ball` y en el giro de `cylindrical`, y milímetros en `slider`; en `cylindrical`, `slide` da los topes de su avance en milímetros. El de abajo va primero; sin `limits`, gira o desliza libre. Una unión fija no lleva topes ni motor.
+
+**Motor.** Una unión móvil puede llevar un motor como dato: `motor torque 2 Nm speed 60 deg/s` en un giro o una `cylindrical`, y `motor force 20 N speed 30 mm/s` en un `slider`. El par (N·m) o la fuerza (N) es el máximo y la velocidad lleva su unidad. Una rótula no admite motor. Se guarda en la junta del proyecto y en `JointOut.motor`.
+
+**Acoplar uniones, colocar engranes ya engranados.**
+```
+mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
+place salida on gear intermedio.pinon with salida.rueda
+couple etapa = gear g_entrada entrada.rueda g_inter intermedio.grande
+couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack
+couple husillo = screw giro desliza pitch 2 mm
+couple correa = belt giro1 rueda1 giro2 rueda2
+couple manual = ratio giro1 giro2 2
+```
+Las dos uniones de un acople por dientes, correa o tornillo salen de la misma pieza (o de piezas fijas entre sí): sobre un brazo que también gira, la relación de los dientes no es la de las uniones. En un planetario con el brazo móvil, todas salen del brazo. También se comprueba que cada unión pasa por el centro de su rueda y que las ruedas están a la distancia de engranar.
+
+`mesh` coloca la pieza del segundo engranaje respecto de la primera: calcula la distancia entre ejes (con corona interior y desplazamiento de perfil) y el giro inicial para que un diente entre en un hueco; `turn` elige la dirección alrededor del eje de la primera. `place … on gear` hace lo mismo desde `place` y `with` nombra el engranaje de la pieza colocada si tiene más de uno. `couple` declara la relación entre dos uniones: el valor de la segunda es la relación por el de la primera. `gear` saca la relación de los dientes (sentido contrario en dos ruedas exteriores y el mismo en una corona interior), `rack` de la rueda y la cremallera, `screw` del paso (mm por vuelta), `belt` de los dientes girando hacia el mismo lado o de un `ratio` escrito a mano, y `ratio` es la relación sin unidad entre dos uniones del mismo tipo. Si una pieza tiene varios engranajes, se nombran `pieza.paso`. En el proyecto cada acople liga sus dos juntas (`Document.couplings`): mover una mueve la otra, al colocarlas y en la física.
+
+Se niega un lazo en el que las relaciones no vuelvan al mismo valor: un tren de tres ruedas sí vale, tres ruedas engranadas entre sí en triángulo no. También se niegan ejes no paralelos, módulos o ángulos de presión distintos, dos coronas, dos cremalleras, una corona con cremallera y una relación nula.
 
 **Encajes.** `fit nombre = cara_eje in cara_agujero kind press|snap|turn|slide clearance longitud`. Las dos caras son cilíndricas, de piezas distintas, tienen que estar en el mismo eje y solaparse a lo largo de él. La holgura es **por lado** (radio del agujero menos radio del eje), no puede ser negativa y tiene que ser la que mide de verdad: si el agujero no es el del eje más dos veces la holgura, el encaje se niega. `kind` es el mismo ajuste que usa el proyecto: `press`, `snap`, `turn` o `slide`.
 
 Los `must` comunes se miden sobre el conjunto entero: `volume`, `area`, `size` y, si todas las piezas tienen material, `mass`.
+
+**Choques en todo el movimiento.** `clear nombre = [min longitud] [time segundos] ["etiqueta"]` recorre las uniones entre sus topes y busca choques. Las uniones acopladas se mueven juntas, y dos dientes que engranan no cuentan como holgura. Primero mueve cada unión por separado (41 posiciones) y sus extremos; después prueba combinaciones repartidas y repetibles (secuencia de Halton) y afina alrededor de lo más cercano a chocar. Devuelve `clashes` con las dos piezas, los valores de cada unión en el primer contacto (`values`), cuánto se meten (`depth_mm`, lo máximo confirmado, y `onset_depth_mm` en el contacto), el volumen y el punto; también la `clearance` mínima y dónde ocurre (`clearance_pair`, `clearance_point`, `clearance_values`) y `positions`, el número de posiciones miradas. `min` exige además una holgura mínima. Descarta por cajas, busca con mallas de error conocido (`mesh_error_mm`) y confirma cada choque con el sólido exacto; las piezas que siempre se tocan, como un eje y su soporte, no cuentan como choque, y las unidas por una unión se miran con la misma vara que en el montaje. `time` (15 s por defecto) corta la búsqueda: `truncated` es verdadero, `ok` es falso y el texto dice que está incompleto. Si las uniones forman un ciclo, se niega. **No encontrar un choque no demuestra que no exista en todo el movimiento**: el resultado es aproximado y lo dice en `note`.
+
+**Alcance.** `reach nombre = cara [box|cloud] [samples n] [at [x, y, z]] [tolerance longitud] [time segundos] ["etiqueta"]` sigue una cara elegida en todo el movimiento de las uniones. Con `box` (por defecto) da la caja que barre (`box_min`, `box_max`); con `cloud` da hasta `samples` puntos (`points`, 256 por defecto). Con `at` dice si llega a ese punto (`reaches`), la distancia mínima (`distance_mm`), el punto más cercano de la cara y los valores de las uniones donde ocurre; `tolerance` (0,1 mm por defecto) decide qué es llegar. También dice `positions`, avisa de que es aproximado y de que no llegar en las posiciones miradas no demuestra que no llegue en todo el movimiento. Se niega un ciclo de uniones, una cara que no sea una sola y `clear` o `reach` dentro de un subconjunto reutilizable (se escriben en el conjunto principal).
+
+## Biblioteca
+Componentes de robótica listos, escritos en ForgeDown (`backend/agent3d/plugins/forge/biblioteca/*.forge`). Se piden por su nombre dentro de un `assembly`, sin copiar su texto:
+
+```
+use hombro = biblioteca.articulacion_giro recorrido 60 deg
+use brazo  = biblioteca.eslabon_hueco largo 120 mm
+place hombro at [0, 0, 0]
+place brazo on hombro.rotor.plato.end
+joint union = fixed hombro.rotor brazo.eslabon
+```
+
+Se comportan como un subconjunto: se dan las medidas que cambian, sus piezas se llaman `copia.pieza`, y las reglas `clear` y `reach` van en el conjunto principal. Sus rodamientos, servos y tornillos se compran: el componente deja los asientos y taladros, y dice en su encabezado dónde va cada cosa. `forge.learn` con el tema `biblioteca` lista cada uno con sus medidas, impresión, tornillos, montaje y caras.
+
+| Nombre | Qué es |
+|---|---|
+| `soporte_servo_l`, `soporte_servo_u` | El servo cuelga de sus dos orejas, con pilotos en sus agujeros y ventana para el cuerpo |
+| `articulacion_giro` | Dos rodamientos con hombros, rotor retenido en los dos sentidos y tope mecánico |
+| `pinza_paralela` | Piñón y dos cremalleras sobre raíles, con tapa y servo debajo |
+| `eslabon_hueco` | Tubo con paso de cables y brida en cada extremo, a juego con `articulacion_giro` |
+| `asiento_rodamiento` | Rodamiento entre un hombro y un anillo atornillado |
+| `reductora_una_etapa`, `reductora_dos_etapas`, `reductora_planetaria` | Carcasa y ejes apoyados en los dos extremos |
+| `base_giratoria` | Plataforma sobre un rodamiento ancho, con brida |
+| `rueda` | Buje en D con prisionero y neumático de TPU |
+| `caja_electronica` | Caja, tapa y separadores para una placa |
+| `bisagra`, `cierre_presion` | Tres nudillos con un M3 de pasador; pestaña elástica y marco |
+
+Son geometría para prototipos: no se ha calculado carga, par ni desgaste, ni se han impreso. Un nombre que no existe se niega y dice cuáles hay; un fallo dentro de un componente empieza por `En la biblioteca «nombre»`.
 
 ## Piezas importadas
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
@@ -412,14 +466,17 @@ parte      = "part" texto bloque
 conjunto   = "assembly" texto conjunto-cuerpo
 conjunto-cuerpo = "{" { común } { pieza | uso } { orden-conjunto } "}"
 pieza      = "piece" nombre [ texto ] bloque
-uso        = "use" nombre "=" nombre { fórmula }
+uso        = "use" nombre "=" [ "biblioteca" "." ] nombre { fórmula }
 bloque     = "{" { orden } "}"
 orden      = común | paso
 común      = param | let | must | ajuste
-orden-conjunto = colocar | unir | encajar
+orden-conjunto = colocar | engranar | unir | acoplar | encajar | comprobar
 colocar    = "place" nombre { fórmula }
-unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" ) fórmula fórmula { fórmula }
+unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" | "ball" | "cylindrical" ) fórmula fórmula { fórmula }
+acoplar    = ( "couple" | "coupling" ) nombre "=" nombre { fórmula }
+engranar   = "mesh" nombre "=" fórmula fórmula { fórmula }
 encajar    = "fit" nombre "=" fórmula "in" fórmula "kind" nombre "clearance" fórmula
+comprobar  = "clear" nombre "=" { fórmula } | "reach" nombre "=" fórmula { fórmula }
 param      = "param" nombre "=" fórmula [ "in" fórmula ".." fórmula | "of" lista ] [ texto ]
 let        = "let" nombre "=" comparación
 must       = "must" comparación [ texto ]

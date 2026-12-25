@@ -505,6 +505,58 @@
    "title": "CommandResponse",
    "type": "object"
   },
+  "Coupling": {
+   "additionalProperties": false,
+   "description": "Dos juntas que se mueven juntas: ruedas dentadas, piñón y cremallera, tornillo, correa.\nCon el grado principal de cada una, desde la posición de montaje: segunda = ratio · primera.",
+   "properties": {
+    "first": {
+     "description": "Junta",
+     "title": "First",
+     "type": "string"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "default": "ratio",
+     "enum": [
+      "gear",
+      "rack",
+      "screw",
+      "belt",
+      "ratio"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "name": {
+     "default": "",
+     "title": "Name",
+     "type": "string"
+    },
+    "ratio": {
+     "description": "Cuánto avanza la segunda por cada grado o mm de la primera; negativo = al revés",
+     "title": "Ratio",
+     "type": "number"
+    },
+    "second": {
+     "description": "Junta que la sigue. Mover cualquiera de las dos mueve la otra",
+     "title": "Second",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "kind",
+    "first",
+    "second",
+    "ratio"
+   ],
+   "title": "Coupling",
+   "type": "object"
+  },
   "Document": {
    "additionalProperties": false,
    "description": "Lo que se guarda y se puede deshacer.",
@@ -523,6 +575,14 @@
      },
      "default": {},
      "title": "Cables",
+     "type": "object"
+    },
+    "couplings": {
+     "additionalProperties": {
+      "$ref": "#/$defs/Coupling"
+     },
+     "default": {},
+     "title": "Couplings",
      "type": "object"
     },
     "ext": {
@@ -604,6 +664,7 @@
     "parts",
     "materials",
     "joints",
+    "couplings",
     "steps",
     "annotations",
     "cables",

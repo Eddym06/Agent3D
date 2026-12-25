@@ -1,0 +1,39 @@
+forgedown 1
+// Pinza de dos dedos esculpidos. Lo que se agarra es orgánico; lo que se une es exacto: cada dedo tiene
+// dos caras planas y un taladro, y por ahí se monta y gira. Los dos dedos se abren a la vez.
+assembly "Pinza orgánica" {
+  material petg
+  param largo   = 70 mm in 60..85 "Largo de los dedos"
+  param grueso  = 12 mm in 11..14 "Grueso de los dedos"
+  param eje     = 6 mm in 5..7 "Diámetro de los ejes"
+  param holgura = 0.2 mm in 0.1..0.4 "Holgura por lado en los ejes"
+  let paso = 17 mm
+
+  piece base "Base" {
+    placa  = add slot length 62 mm width 26 mm h 6 mm at [0, 0, -7 mm]
+    ejes   = add cylinder d eje h 9 mm on placa.top at [[-paso, 0], [paso, 0]]
+    brida  = hole M4 on placa.top at [[0, 8], [0, -8]] mm
+  }
+
+  piece dedo "Dedo" {
+    hueso  = blob limb [[0, 0, 4], [7, 0.3 * largo, 4], [6, 0.65 * largo, 4], [-6, largo, 4]] mm d [1.7 * grueso, 1.15 * grueso, grueso, 0.7 * grueso] detail 0.6 mm
+    yema   = blob ellipsoid [0.8 * grueso, 0.35 * largo, 0.9 * grueso] at [-1 mm, 0.8 * largo, 4 mm] soft 4 mm
+    agarre = grain path [[-5, 0.68 * largo, 4], [-9, 0.92 * largo, 4]] mm r 6 mm pitch 2.4 mm depth 0.5 mm
+    // Lo exacto: caras planas donde apoya y taladro del eje
+    abajo   = cut box [80, 240, 40] mm at [0, 0, -40 mm]
+    arriba  = cut box [80, 240, 40] mm at [0, 0, 8 mm]
+    taladro = cut cylinder d eje + 2 * holgura h 20 mm at [0, 0, -5 mm]
+  }
+
+  place base at [0, 0, 0]
+  place dedo as derecho at [paso, 0, 0]
+  place dedo as izquierdo at [-paso, 0, 8 mm] dir -z turn 180 deg
+
+  joint giro_der = revolute base derecho on derecho.taladro.side limits -25 deg to 0 deg motor torque 0.4 Nm speed 60 deg/s
+  joint giro_izq = revolute base izquierdo on izquierdo.taladro.side limits -25 deg to 0 deg
+  couple juntos = ratio giro_der giro_izq 1
+  fit eje_der = base.ejes[1].side in derecho.taladro.side kind turn clearance holgura
+  fit eje_izq = base.ejes[0].side in izquierdo.taladro.side kind turn clearance holgura
+
+  clear libre = time 12 s "los dedos se abren sin chocar"
+}

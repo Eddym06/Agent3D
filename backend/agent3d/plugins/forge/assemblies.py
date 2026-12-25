@@ -12,7 +12,7 @@ import numpy as np
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from ...core.models import Document, Geometry, Group, Joint, Limits, Part
+from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, Part
 from ...core.project import new_id
 from ..motion.joints import refresh_values
 from ..motion.kinematics import inverse, matrix_pose, pose_matrix
@@ -32,17 +32,39 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
     """Lo que se cuenta de un conjunto, con cada pieza por su nombre."""
     pieces = [{"piece": p.name, "name": p.label, **({"part": ids[p.name]} if ids and p.name in ids else {}), "position": [round(float(x), 3) for x in p.matrix[:3, 3]],
                "size": [round(b - a, 3) for a, b in zip(shapes[p.name].bbox_min, shapes[p.name].bbox_max, strict=True)], "volume_mm3": round(p.body.volume, 2), "steps": p.steps,
-               **({"params": p.params} if p.params else {})} for p in r.pieces]
+               **({"mesh": dict(p.body.shape.info)} if p.body.mesh else {}), **({"params": p.params} if p.params else {})} for p in r.pieces]
     box = r.body.shape.bounding_box()
+    said = [{k: v for k, v in {"name": j.name, "type": j.type, "parent": j.parent, "child": j.child,
+                                "limits": list(j.limits) if j.limits else None, "limits2": list(j.limits2) if j.limits2 else None,
+                                "motor": j.motor.model_dump(exclude_none=True) if j.motor else None}.items() if v is not None} for j in r.joints]
     out: dict[str, Any] = {"size": [round(v, 3) for v in (box.max - box.min)], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
-                           "joints": [{"name": j.name, "type": j.type, "parent": j.parent, "child": j.child, **({"limits": list(j.limits)} if j.limits else {})} for j in r.joints]}
+                           "joints": said}
     if r.fits:
         out["fits"] = [{"name": f.name, "kind": f.kind, "shaft": f.shaft_piece, "hole": f.hole_piece, "clearance": round(f.clearance, 4), "diameter": round(2 * f.shaft_radius, 4)} for f in r.fits]
+    if r.couplings:
+        out["couplings"] = [{k: v for k, v in {"name": c.name, "kind": c.kind, "first": c.first, "second": c.second, "ratio": round(c.ratio, 9),
+                                                   "pitch": round(c.pitch, 4) if c.pitch is not None else None}.items() if v is not None} for c in r.couplings]
+    if r.meshes:
+        out["meshes"] = [{"name": m.name, "first": f"{m.first_piece}.{m.first_gear}", "second": f"{m.second_piece}.{m.second_gear}",
+                          "distance": round(m.distance, 4), "rotation_deg": round(m.rotation_deg, 4)} for m in r.meshes]
     if checks := rules(r):
         out |= {"checks": checks, "checks_ok": all(c["ok"] for c in checks)}
+    if r.clears:
+        out["clears"] = [c.to_dict() for c in r.clears]
+    if r.reaches:
+        out["reaches"] = [x.to_dict() for x in r.reaches]
     if r.skipped:
         out["skipped"] = r.skipped
-    return out | {"warnings": list(r.notes)}
+    warnings = list(r.notes)
+    for c in r.clears:
+        if c.note not in warnings:
+            warnings.append(c.note)
+    for x in r.reaches:
+        if x.note not in warnings:
+            warnings.append(x.note)
+    if any(j.type == "ball" and j.limits for j in r.joints):
+        warnings.append("Los topes de una rótula solo frenan en la física, y como un cono: cuenta el de arriba.")
+    return out | {"warnings": warnings}
 
 
 def rules(r: engine.Result | engine.AssemblyResult) -> list[dict[str, Any]]:
@@ -56,7 +78,10 @@ def _joint(j: engine.JointOut, jid: str, ids: dict[str, str], shift: np.ndarray,
     """La junta de una unión. Lo que el diseño no dice (motor, rozamiento) se conserva."""
     spot, axis = shift[:3, :3] @ np.array(j.origin) + shift[:3, 3], shift[:3, :3] @ np.array(j.axis)
     said = {"name": j.name, "type": j.type, "parent": ids[j.parent], "child": ids[j.child], "origin": tuple(float(x) for x in spot), "axis": tuple(float(x) for x in axis),
-            "limits": Limits(lower=j.limits[0], upper=j.limits[1]) if j.limits else None}
+            "limits": Limits(lower=j.limits[0], upper=j.limits[1]) if j.limits else None,
+            "limits2": Limits(lower=j.limits2[0], upper=j.limits2[1]) if j.limits2 else None}
+    if j.motor is not None:
+        said["motor"] = j.motor.model_copy(update={"enabled": bool(was and was.motor and was.motor.enabled)})
     kept = was.model_dump(exclude={*said, "id", "value"}) if was and was.type == j.type else {}
     return Joint(id=jid, **said, **kept)
 
@@ -71,6 +96,20 @@ def _links(doc: Document, r: engine.AssemblyResult, ids: dict[str, str], shifts:
     for name, jid in known.items():
         if name not in out:
             doc.joints.pop(jid, None)
+    doc.drop_loose_couplings()
+    return out
+
+
+def _ties(doc: Any, r: engine.AssemblyResult, joints: dict[str, str], known: dict[str, str]) -> dict[str, str]:
+    """Los acoples del diseño, entre las juntas del proyecto. Devuelve nombre en el texto → acople."""
+    out = {}
+    for c in r.couplings:
+        cid = known.get(c.name) or new_id("k")
+        doc.couplings[cid] = Coupling(id=cid, name=c.name, kind=c.kind, first=joints[c.first], second=joints[c.second], ratio=c.ratio)
+        out[c.name] = cid
+    for name, cid in known.items():
+        if name not in out:
+            doc.couplings.pop(cid, None)
     return out
 
 
@@ -82,7 +121,8 @@ def create(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str
     for p in r.pieces:
         mine |= _add(ctx, source, sid, gid, p, shapes[p.name], np.eye(4), dress)
     ids = members(mine, sid)
-    return mine, sid, {"group": gid, "joints": _links(doc, r, ids, {n: np.eye(4) for n in ids}, {})}
+    joints = _links(doc, r, ids, {n: np.eye(4) for n in ids}, {})
+    return mine, sid, {"group": gid, "joints": joints, "couplings": _ties(doc, r, joints, {})}
 
 
 def _add(ctx: Context, source: str, sid: str, gid: str | None, p: engine.PieceOut, g: Geometry, shift: np.ndarray, dress: Any) -> dict[str, dict[str, Any]]:
@@ -133,6 +173,9 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     ids = members(out, sid)
     joints = _links(doc, r, ids, shifts, kept.get("joints", {}))
     ours = set(joints.values())
+    ties = {k: doc.couplings[v].ratio for k, v in kept.get("couplings", {}).items() if v in doc.couplings}
+    couplings = _ties(doc, r, joints, kept.get("couplings", {}))
+    moved |= ties != {k: doc.couplings[v].ratio for k, v in couplings.items()}
     if moved or before != {name: doc.joints[jid].model_dump(exclude={"value"}) for name, jid in joints.items()}:
         for pid in ids.values():
             doc.parts[pid].pose = doc.parts[pid].home.model_copy()
@@ -141,7 +184,7 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     suspects = list({s["joint"]: s for s in suspects if s["joint"] in doc.joints and s["joint"] not in ours}.values())
     if suspects:
         warnings.append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
-    return out, {**kept, "joints": joints}, {"warnings": warnings, **({"suspect_joints": suspects} if suspects else {})}
+    return out, {**kept, "joints": joints, "couplings": couplings}, {"warnings": warnings, **({"suspect_joints": suspects} if suspects else {})}
 
 
 def _pose(at: dict[str, Any]) -> Any:

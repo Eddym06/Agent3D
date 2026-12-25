@@ -1,0 +1,45 @@
+forgedown 1
+// @título: Rueda con buje para eje en D, con prisionero, y neumático de TPU
+// @imprime: Rueda plana, con el buje hacia arriba, sin soportes (PETG). Neumático plano en TPU, sin soportes.
+// @tornillos: Un prisionero M3 (o tornillo M3) con su tuerca M3, que entra por la ranura de arriba del buje.
+// @montaje: Mete la tuerca en la ranura del buje, pon el neumático estirándolo sobre la llanta y encaja la rueda en el eje con el plano hacia el prisionero (+X).
+// @caras: rueda.buje.end (frente del buje), rueda.eje.side (agujero del eje), rueda.prisionero.side.
+// @nota: El neumático se sujeta en la garganta de la llanta por estiramiento (no va pegado). No se ha probado su agarre.
+assembly "Rueda con buje" {
+  material petg
+  param diametro = 65 mm in 45..120 "Diámetro total con neumático"
+  param ancho    = 20 mm in 14..30 "Ancho de la llanta"
+  param d_eje    = 6 mm in 4..8 "Diámetro del eje"
+  param plano    = 0.5 mm in 0.4..1 "Cuánto se lleva el plano del eje"
+  param holgura  = 0.1 mm in 0.05..0.25 "Holgura por lado del eje"
+
+  let r_llanta = diametro/2 - 5 mm
+  let r_in     = r_llanta - 5 mm
+  let r_buje   = d_eje/2 + 7 mm
+  let r_radios = (r_buje + r_in)/2
+  let d_radios = pick(r_in - r_buje - 3 mm < 1.17*r_radios - 4 mm, r_in - r_buje - 3 mm, 1.17*r_radios - 4 mm)
+  let z_pris   = ancho + 4 mm
+  let x_tuerca = d_eje/2 + 3 mm
+
+
+  piece rueda "Rueda" {
+    llanta    = add revolve [[r_in, 0], [r_llanta, 0], [r_llanta, 2 mm], [r_llanta - 2 mm, 3 mm], [r_llanta - 2 mm, ancho - 3 mm], [r_llanta, ancho - 2 mm], [r_llanta, ancho], [r_in, ancho]] at [0, 0, 0]
+    alma      = add cylinder d 2*r_in + 1 mm h 4 mm at [0, 0, 0]
+    buje      = add cylinder d 2*r_buje h ancho + 8 mm at [0, 0, 0]
+    aligerado = cut cylinder d d_radios h 10 mm at ring(r_radios, 5, 36 deg) center when d_radios >= 3 mm
+    eje       = cut cylinder d d_eje + 2*holgura h ancho + 12 mm at [0, 0, -2 mm]
+    chaveta   = add box [plano + holgura, d_eje + 2*holgura - 0.4 mm, ancho + 8 mm] at [d_eje/2 - (plano + holgura)/2 + holgura, 0, 0]
+    prisionero = cut cylinder d 3.4 mm h r_buje + 1 mm at [d_eje/2 - plano - 0.5 mm, 0, z_pris] dir x
+    tuerca    = cut box [2.7 mm, 5.7 mm, 8 mm] at [x_tuerca, 0, z_pris - 3.2 mm]
+    raiz      = round 1 mm edges buje.side & alma.end
+  }
+  piece neumatico "Neumático" {
+    goma    = add revolve [[r_llanta - 2 mm, 3 mm], [r_llanta, 2 mm], [r_llanta, 0], [diametro/2 - 1.5 mm, 0], [diametro/2, 1.5 mm], [diametro/2, ancho - 1.5 mm], [diametro/2 - 1.5 mm, ancho], [r_llanta, ancho], [r_llanta, ancho - 2 mm], [r_llanta - 2 mm, ancho - 3 mm]] at [0, 0, 0]
+    dibujo  = cut cylinder d 3 mm h ancho + 2 mm at ring(diametro/2 + 0.4 mm, 30)
+    material tpu
+    color "#333333"
+  }
+  place rueda at [0, 0, 0]
+  place neumatico at [0, 0, 0]
+  joint goma_fija = fixed rueda neumatico
+}

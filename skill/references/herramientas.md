@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 244 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 246 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -609,6 +609,18 @@ Pone en el menú «+» de la persona hasta cuatro cosas concretas que valdría l
 
 ## Juntas
 
+### joints(do="couple")
+*Acoplar juntas* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Liga dos juntas: mover una mueve la otra, también en la física. Ruedas de 20 y 40 dientes: -0.5; husillo de paso 2 mm: 2/360.
+
+- `first`* (texto)
+- `second`* (texto)
+- `ratio` (número): Avance de second por cada grado o mm de first; negativo = al revés. null las suelta
+- `kind` (`gear` / `rack` / `screw` / `belt` / `ratio`; por defecto `"ratio"`)
+
+`joints({"do": "couple", "first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"})`  
+
 ### joints(do="create")
 *Crear junta* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -655,7 +667,7 @@ Borra juntas. Las piezas se quedan donde están y quedan sueltas entre sí.
 ### joints(do="fix_hardware")
 *Fijar la tornillería* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Convierte en uniones fijas las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más: es lo que llega de muchos CAD. El mecanismo se mueve igual, y la lista y los cálculos se aligeran. No toca juntas con motor, límites o que use algo del proyecto. `doubtful` = piezas pequeñas que también giran sueltas y no lo dicen en su nombre: míralas y, si son tornillería, repite con `parts`.
+Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más, como las que llegan de muchos CAD. El mecanismo se mueve igual. No toca juntas con motor, límites o en uso. `doubtful` = piezas pequeñas que también giran sueltas: míralas y, si son tornillería, repite con `parts`.
 
 - `parts` (lista de texto): Qué piezas son tornillería. Vacío = las que lo dicen en su nombre
 
@@ -684,6 +696,30 @@ Añade al ensamble abierto las juntas de un URDF (metros y radianes; se conviert
 Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada. Como IA, las uniones fijas sin problemas vienen aparte y resumidas, en `fixed`.
 
 
+### joints(do="reach")
+*Llevar un punto a un sitio* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Lleva un punto o el centro de una cara de una pieza a un destino del mundo, moviendo las juntas con la cinemática de joints(do="set_value"): respeta topes, acoples y lazos y prueba posiciones de partida deterministas. Devuelve `values` (valor principal por junta, grados o mm), `joints`, `error_mm`, `error_deg`, `solutions` y `chosen` (la más cercana a la actual). Si no llega, falla con `reach_unreachable` (422) y da el punto más cercano y el tope en `details`. Con `path` encadena destinos y dice en `jumps` dónde salta; con `avoid` mira choques en la solución y el camino (aproximado sobre mallas: no encontrar uno no demuestra que no lo haya). `preview` no mueve nada; sin él queda como un paso deshacible.
+
+- `part` (texto): Pieza que se sigue; puede faltar si `face` trae su pieza
+- `point` (3 × número): Punto a seguir, mm, en ejes de la pieza (como sus caras)
+- `face` (texto o objeto): Cara cuyo centro se sigue: id o {part, face}
+  - `part`* (texto)
+  - `face`* (texto)
+- `target` (3 × número): Destino en el mundo, mm; o usa `path`
+- `orientation` (4 × número): Orientación de la pieza en el mundo, [x, y, z, w]
+- `path` (lista de objeto): Varios destinos seguidos, sin saltos
+  - `target`* (3 × número): Destino en el mundo, mm
+  - `orientation` (4 × número): Orientación de la pieza en el mundo, [x, y, z, w]
+- `tolerance_mm` (número; de 0 a 1000; por defecto `0.05`): Error de posición admitido, mm
+- `tolerance_deg` (número; de 0 a 180; por defecto `0.05`): Error de orientación admitido, grados
+- `avoid` (sí/no; por defecto `false`): Comprobar choques en la solución y el camino; aproximado
+- `collision_tolerance_mm` (número; de 0 a 100; por defecto `0.05`): Solape que ya es choque, mm
+- `preview` (sí/no; por defecto `false`): true = no mueve nada; false = mueve como joints(do="set_value")
+
+`joints({"do": "reach", "part": "p_brazo", "point": [120, 0, 0], "target": [80, 60, 0]})`  
+`joints({"do": "reach", "part": "p_brazo", "point": [120, 0, 0], "path": [[80, 0, 0], [40, 40, 0]], "avoid": true, "preview": true})`  
+
 ### joints(do="reset")
 *Volver a la posición de montaje* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -704,7 +740,7 @@ Coloca una junta en un valor y mueve con ella todas las piezas que dependen, tam
 ### joints(do="suggest")
 *Proponer ejes* · consulta
 
-Busca dónde podría ir una junta entre dos piezas mirando su geometría: cilindros con el mismo eje (un perno en su agujero) y caras planas apoyadas. Devuelve hasta 8 opciones, la más probable primero, con el `origin` (mm, mundo) y el `axis` listos para joints(do="create"). Es una propuesta geométrica: no sabe qué movimiento quieres.
+Busca en la geometría dónde podría ir una junta entre dos piezas: cilindros con el mismo eje y caras planas apoyadas. Hasta 8 opciones, la más probable primero, con `origin` y `axis` listos para joints(do="create").
 
 - `child`* (texto): Pieza que se movería
 - `parent` (texto): Pieza base; null = suelo
@@ -892,7 +928,7 @@ Enseña una simulación al usuario en el visor: reproducir, pausar o ir a un ins
 ### motion_simulate
 *Simular movimiento* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia: para dejar las piezas donde acabaron usa motion_results(do="apply"). Para ver cómo evoluciona un dato, motion_results(do="series"). `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
+Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia: para dejar las piezas donde acabaron usa motion_results(do="apply"). Para ver cómo evoluciona un dato, motion_results(do="series"). `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. `contact_error_mm` es lo que se apartan como mucho las formas de choque prismáticas (mm) y `approximate_contacts` nombra las piezas que siguen con CoACD, sin esa cota. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
 
 - `duration` (número; de 0 a 120; por defecto `3.0`): s de tiempo simulado
 - `gravity` (3 × número; por defecto `[0.0, 0.0, -9.81]`): m/s² en el mundo; Z apunta hacia arriba
@@ -1998,7 +2034,7 @@ Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fal
 ### fea_study(do="create")
 *Crear estudio de resistencia* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Empieza un estudio de resistencia de una pieza. Después sujétala con fea_study(do="set_fixture"), cárgala con fea_study(do="set_load") y calcula con fea_solve. Necesita una pieza con superficies exactas (STEP) y un solo sólido, y un material con módulo de Young.
+Empieza un estudio de resistencia de una pieza. Después sujétala con fea_study(do="set_fixture"), cárgala con fea_study(do="set_load") y calcula con fea_solve. Necesita una pieza de un solo sólido, con superficies exactas (STEP) o con una malla cerrada que tenga zonas de caras (STL, 3MF o ForgeDown), y un material con módulo de Young. En una pieza de malla el resultado sale marcado como borrador, porque la forma es aproximada.
 
 - `part`* (texto): Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas
 - `name` (texto)
@@ -2084,11 +2120,11 @@ Quita fijaciones o cargas de un estudio.
 ### fea_study(do="set_fixture")
 *Sujetar la pieza* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando. Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde.
+Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando. En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces). Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde.
 
 - `study` (texto): Vacío = el estudio activo
 - `fixture` (texto): Id de una fijación que se quiere cambiar; vacío = añadir otra
-- `faces` (lista de texto): Ids de cara de la pieza del estudio. Obligatorio al añadir
+- `faces` (lista de texto): Ids de cara de la pieza del estudio (en una malla, sus zonas). Obligatorio al añadir
 - `kind` (`fixed` / `slide`): fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala (en un agujero, gira y desliza como sobre un eje)
 - `name` (texto)
 
@@ -2098,7 +2134,7 @@ Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesit
 ### fea_study(do="set_load")
 *Cargar la pieza* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área: en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo.
+Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área: en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo. En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces).
 
 - `study` (texto): Vacío = el estudio activo
 - `load` (texto): Id de una carga que se quiere cambiar; vacío = añadir otra
@@ -2131,7 +2167,7 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 ### fea_solve
 *Calcular resistencia* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX. Los dos programas deben estar instalados (mira fea_install(do="status")). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos. Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
+Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX. Los dos programas deben estar instalados (mira fea_install(do="status")). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos. Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. En una pieza de malla (STL, 3MF o esculpida) Gmsh rellena de tetraedros su superficie cerrada y el resultado sale marcado como borrador: la forma es aproximada y las tensiones en cantos y uniones de la malla son orientativas. Se niega con malla abierta, que se cruza, con paredes más finas que el elemento o si la malla de tetraedros sale deforme. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
 
 - `study` (texto): Vacío = el estudio activo
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB

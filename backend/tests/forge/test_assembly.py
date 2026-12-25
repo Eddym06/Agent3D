@@ -376,3 +376,26 @@ def test_two_pieces_take_one_joint():
     with pytest.raises(A3DError) as e:
         engine.make_assembly(HOLED % ("", "joint a = fixed placa eje\n  joint b = revolute eje placa on eje.c.side"))
     assert "ya están unidas por «a»" in e.value.message
+
+
+def test_a_piece_buried_in_another_is_a_clash_even_if_their_skins_are_far():
+    """Las mallas se usan para descartar parejas separadas: enterrada del todo, ninguna superficie se toca y aun así se cortan."""
+    def nest(cavity: str) -> str:
+        return f'''forgedown 1
+assembly "x" {{
+  piece bola "Bola" {{ c = add sphere d 10 mm at [0, 0, 0] }}
+  piece caja "Caja" {{
+    c = add box [60, 60, 60] mm at [0, 0, -30] mm
+    {cavity}
+  }}
+  place bola at [0, 0, 0]
+  place caja at [0, 0, 0]
+}}'''
+    assert "se cortan" in caught(nest(""))
+    assert engine.make_assembly(nest("h = cut sphere d 30 mm at [0, 0, 0]")).pieces, "dentro de un hueco, sin tocarlo, no se cortan"
+
+
+def caught(source: str) -> str:
+    with pytest.raises(A3DError) as error:
+        engine.make_assembly(source)
+    return error.value.message

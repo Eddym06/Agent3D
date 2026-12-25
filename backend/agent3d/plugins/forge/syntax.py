@@ -88,6 +88,7 @@ class Stmt:
     label: str = ""
     when: Any = None
     span: tuple[int, int] = (0, 0)  # Dónde está `value` en el texto: así un deslizador cambia solo ese trozo
+    library: bool = False  # El `use` toma un subconjunto de la biblioteca por su nombre
 
 
 @dataclass
@@ -100,6 +101,7 @@ class Block:
     pieces: list[Block] = field(default_factory=list)  # Solo en assembly
     label: str = ""  # Texto visible de una pieza o un conjunto
     reusable: bool = False  # Un assembly con nombre, fuera del principal
+    library: str = ""  # Nombre con el que se pide esta entrada de la biblioteca
 
 
 @dataclass
@@ -109,6 +111,7 @@ class Program:
     components: dict[str, Block]
     assembly: Block | None = None
     subassemblies: dict[str, Block] = field(default_factory=dict)
+    library: dict[str, Block] = field(default_factory=dict)  # Subconjuntos pedidos a la biblioteca, por su nombre
 
 
 # --- Piezas del texto -------------------------------------------------------------------------------
@@ -193,7 +196,8 @@ def tokens(source: str) -> list[Token]:
 
 SETTINGS = ("material", "color", "supply")
 RESERVED = {"forgedown", "part", "component", "assembly", "param", "let", "must", "when", "in", "of", "true", "false", "all", *SETTINGS}
-ASSEMBLY_WORDS = {"piece", "place", "joint", "fit", "fixed", "revolute", "slider", "on", "at", "dir", "turn", "lift", "flip", "axis", "limits", "to", "in", "kind", "clearance"}
+ASSEMBLY_WORDS = {"piece", "place", "joint", "fit", "fixed", "revolute", "slider", "ball", "cylindrical", "on", "at", "dir", "turn", "lift", "flip", "axis", "limits",
+                  "slide", "motor", "torque", "force", "speed", "to", "in", "kind", "clearance", "couple", "coupling", "mesh", "with"}
 
 
 class Parser:
@@ -327,7 +331,7 @@ class Parser:
             start = self.i
             try:
                 st = self.statement()
-                if st.kind in ("place", "joint", "fit", "use"):
+                if st.kind in ("place", "joint", "fit", "couple", "coupling", "mesh", "use", "clear", "reach"):
                     raise Problem(st.line, f"«{st.kind}» solo vale dentro de un bloque assembly.")
                 out.body.append(st)
                 if self.now.kind not in ("nl", "end") and not self.sees("}"):
@@ -370,12 +374,12 @@ class Parser:
                         if seen_piece:
                             raise Problem(st.line, "las medidas comunes van arriba, antes de las piezas.")
                         out.body.append(st)
-                    elif st.kind in ("place", "joint", "fit"):
+                    elif st.kind in ("place", "joint", "fit", "couple", "coupling", "mesh", "clear", "reach"):
                         if not seen_piece:
                             raise Problem(st.line, f"«{st.kind}» va después de las piezas.")
                         out.body.append(st)
                     else:
-                        raise Problem(st.line, f"dentro de un conjunto no va «{st.kind}»: usa param, let, must, material, piece, use, place, joint o fit.")
+                        raise Problem(st.line, f"dentro de un conjunto no va «{st.kind}»: usa param, let, must, material, piece, use, place, joint, fit, couple, mesh, clear o reach.")
                 if self.now.kind not in ("nl", "end") and not self.sees("}"):
                     raise Problem(self.now.line, f"sobra «{self._shown()}».", "Cada línea lleva una sola orden.")
             except Problem as p:
@@ -400,12 +404,20 @@ class Parser:
         return out
 
     def use_block(self) -> Stmt:
-        """`use copia = conjunto medida valor …`: una copia de un subconjunto dentro de otro."""
+        """`use copia = conjunto medida valor …`: una copia de un subconjunto dentro de otro.
+        `use copia = biblioteca.nombre …` toma un componente de la biblioteca por su nombre."""
         head = self.take()
         name = self.fresh(self.ident("el nombre de la copia"))
         self.need("=", " y el conjunto que se usa")
-        sub = self.ident("el nombre del subconjunto").text
-        out = Stmt("use", head.line, name=name, word=sub)
+        sub = self.ident("el nombre del subconjunto")
+        if self.sees("."):
+            self.take()
+            if sub.text != "biblioteca":
+                raise Problem(head.line, f"«{sub.text}.» no vale en un uso: la biblioteca se escribe «biblioteca.nombre».", "Ejemplo: use copia = biblioteca.soporte_servo_l")
+            component = self.ident("el nombre del componente de la biblioteca")
+            out = Stmt("use", head.line, name=name, word=component.text, library=True)
+        else:
+            out = Stmt("use", head.line, name=name, word=sub.text)
         self.terms(out)
         return out
 
@@ -447,7 +459,7 @@ class Parser:
             return s
         if t.text in SETTINGS:
             return Stmt("set", t.line, word=t.text, value=self.expr())
-        if t.text in ("place", "joint", "fit") and self._action(t):
+        if t.text in ("place", "joint", "fit", "couple", "coupling", "mesh", "clear", "reach") and self._action(t):
             return self.action(t)
         if t.text == "use" and self.now.kind == "id" and self.i + 1 < len(self.t) and self.t[self.i + 1].text == "=":
             return self.use_block()
@@ -460,7 +472,7 @@ class Parser:
         return s
 
     def _action(self, t: Token) -> bool:
-        """Distingue una orden de conjunto de un paso que se llame place, joint o fit."""
+        """Distingue una orden de conjunto de un paso que se llame place, joint, fit, couple o mesh."""
         if t.text == "place":
             return not self.sees("=")
         return self.now.kind == "id" and self.i + 1 < len(self.t) and self.t[self.i + 1].text == "="

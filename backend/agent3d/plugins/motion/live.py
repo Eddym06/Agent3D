@@ -35,8 +35,8 @@ from ...core.errors import A3DError
 from ...core.models import Actor, Document, Motor, Pose, Vec3
 from ...core.project import new_id
 from .joints import get_joint, refresh_values
-from .kinematics import DOFS, UNIT, Mechanism, limits_of
-from .mjc import MM, Built, Coupling, Extra, build, real_gap
+from .kinematics import DOFS, UNIT, Mechanism, chain, limits_of
+from .mjc import MM, Built, Coupling, Extra, build, moved_inertia, real_gap
 from .shapes import convex_parts, overlap, solid, touching
 from .simulate import PHANTOM, _contacts, _pose, _poses, _r, _sample, channels_of
 
@@ -178,11 +178,7 @@ class Live:
         full = np.zeros((m.nv, m.nv))
         mujoco.mj_fullM(m, d, full)
         omega = min(150.0, 0.15 / STEP)
-        out = {}
-        for jid, jm in self.jm.items():
-            inertia = max(float(full[jm.dof[0], jm.dof[0]]), 1e-9)
-            out[jid] = inertia * omega**2, 2 * inertia * omega
-        return out
+        return {jid: (inertia * omega**2, 2 * inertia * omega) for jid, inertia in moved_inertia(self.b, full).items() if jid in self.jm}
 
     def _unit(self, jid: str) -> float:
         return math.radians(1) if DOFS[self.jm[jid].joint.type][0] == "r" else MM
@@ -508,7 +504,8 @@ class Live:
                            "lower": lim.lower if lim else None, "upper": lim.upper if lim else None})
         return {"live": self.id, "parts": self.b.parts, "joints": joints,
                 "fixed": [p for p, b in zip(self.b.parts, self.b.part_body, strict=True) if b == 0 or self.b.model.body_dofnum[b] == 0 and self.b.model.body_parentid[b] == 0],
-                "notes": self.notes, "scene": self.staging.scene or None if self.staging else None}
+                "notes": self.notes, "scene": self.staging.scene or None if self.staging else None,
+                "contact_error_mm": self.b.contact_error_mm, "approximate_contacts": self.b.approximate_contacts}
 
     # --- Órdenes ----------------------------------------------------------------------------
 
@@ -732,13 +729,17 @@ def live_drive(ctx: Context, p: DriveParams) -> dict[str, Any]:
     j = get_joint(live.doc, p.joint)
     if p.joint not in live.jm or live.jm[p.joint].actuator < 0:
         raise A3DError("joint_motor", f"«{j.name}» no se puede accionar.", hint="Usa una junta de giro o de avance que se mueva.")
-    if p.joint in live.led:
-        raise A3DError("joint_led", f"«{j.name}» la mueve ahora «{live.led[p.joint]}».", hint="Tira de la pieza con motion.live_pull.")
+    tied = [k for k in chain(live.doc, p.joint) if k in live.jm]
+    if led := next((live.led[k] for k in (p.joint, *tied) if k in live.led), None):
+        raise A3DError("joint_led", f"«{j.name}» la mueve ahora «{led}».", hint="Tira de la pieza con motion.live_pull.")
     lim = limits_of(j)[0]
     if p.value is not None and lim and not lim.lower - 1e-6 <= p.value <= lim.upper + 1e-6:
         raise A3DError("joint_limit", f"«{j.name}» solo va de {lim.lower:g} a {lim.upper:g}.", details={"min": lim.lower, "max": lim.upper})
 
     def act() -> None:
+        for k in tied:  # Las acopladas la siguen: si además las sujetara un motor, se pelearían
+            if k in live.drives:
+                live._mute(k)
         if p.value is None:
             live._mute(p.joint)
             return

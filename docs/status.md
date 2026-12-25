@@ -78,7 +78,17 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - Al revisar un STEP las piezas se emparejan por nombre: si el CAD los cambia, salen como nuevas y como ausentes.
 - En el ejemplo de la prensa, la palanca toca la mesa hacia los 46° y la cabeza del husillo hace tope a 24 mm, aunque su junta declara 32. Es del diseño del ejemplo.
 
+## Simulación: lo siguiente, en este orden (aprobado por el dueño el 25-12-2026)
+No se empieza hasta que lo actual esté completo y en `main`.
+1. **Unir movimiento y resistencia:** las fuerzas que recibe cada pieza en la simulación pasan solas al cálculo («mueve el brazo con 500 g y dime qué pieza se rompe»). Hoy se copian a mano.
+2. **Vibraciones, pandeo y calor** con CalculiX, que ya se usa.
+3. **Fatiga:** cuántos usos aguanta una pieza.
+4. **Deformación de impresión:** plan en `docs/deformacion-impresion.md`; se apoya en el cálculo de calor.
+5. **Piezas flexibles en movimiento:** muelles, clips y mecanismos de una sola pieza.
+
 ## Ideas para después
+- **Simulador de deformaciones de impresión** (lo quiere el dueño, después de la robótica): plan en `docs/deformacion-impresion.md`.
+
 Motivo escrito en cada versión. Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.
 
 ## Plan acordado (23-12-2026)

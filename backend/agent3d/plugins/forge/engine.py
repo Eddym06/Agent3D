@@ -7,7 +7,7 @@ import math
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 from typing import Any
@@ -17,15 +17,19 @@ from build123d import Compound, Location, Shape
 from nanocct.gp import gp_Trsf
 
 from ...core.errors import A3DError
+from ...core.models import Motor
 from ..retouch import build as old
 from ..retouch import solid
 from . import bind as b
 from . import syntax as s
+from . import travel
 from .body import Body, Root, combine, moved, renamed
+from .clay import meshbody
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
 from .registry import ASSEMBLY_OPS, DRAWS, OPS, PLACE, SCULPTS, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
-from .units import LENGTH, MASS, NONE, Q, kind, parse
+from .units import LENGTH, MASS, NONE, Q, parse
+from .units import kind as unit_kind
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
 MAX_SUB_LEVELS = 3
@@ -87,6 +91,48 @@ class Cache:
 CACHE = Cache()
 
 
+@dataclass(frozen=True)
+class GearOut:
+    """Un engranaje recto, corona o cremallera de un paso: sus medidas y dónde nace en su pieza."""
+
+    step: str
+    kind: str  # wheel | ring | rack
+    module: float
+    teeth: int
+    pressure: float
+    gap: float
+    shift: float
+    height: float
+    outer: float | None
+    back: float | None
+    frames: tuple[tuple[float, ...], ...]  # Matrices 4×4 (fila a fila) de sus copias, en ejes de la pieza
+
+
+@dataclass(frozen=True)
+class CouplingOut:
+    """Una relación entre dos uniones: el valor de `second` es `ratio` por el de `first`."""
+
+    name: str
+    kind: str  # gear | rack | screw | belt | ratio
+    first: str
+    second: str
+    ratio: float  # q_segundo = ratio · q_primero (grados, mm o mm/grado según el par)
+    pitch: float | None = None  # Avance por vuelta, en mm, en un tornillo
+
+
+@dataclass(frozen=True)
+class MeshOut:
+    """Un engrane colocado con `mesh` o con `place … on gear`: distancia y giro inicial calculados."""
+
+    name: str
+    first_piece: str
+    first_gear: str
+    second_piece: str
+    second_gear: str
+    distance: float
+    rotation_deg: float
+
+
 @dataclass
 class Result:
     name: str
@@ -102,6 +148,7 @@ class Result:
     bought: str | None = None  # Identificador de la pieza comprada, si el diseño la trae
     mounts: dict[str, MountOut] = field(default_factory=dict)  # Puntos de montaje, por paso
     copied: list[tuple[str, str, str]] = field(default_factory=list)  # (paso, pieza, punto) de cada patrón tomado de otra
+    gears: list[GearOut] = field(default_factory=list)  # Engranajes rectos, coronas y cremalleras de sus pasos
 
 
 @dataclass
@@ -134,6 +181,7 @@ class PieceOut:
     bought: str | None = None  # Identificador de la forma comprada, si la pieza lo es
     mounts: dict[str, MountOut] = field(default_factory=dict)
     copied: list[tuple[str, str, str]] = field(default_factory=list)
+    gears: list[GearOut] = field(default_factory=list)
 
 
 @dataclass
@@ -141,12 +189,14 @@ class JointOut:
     """Una unión del conjunto, con su origen y su eje en coordenadas del conjunto."""
 
     name: str
-    type: str  # fixed, revolute o slider
+    type: str  # fixed, revolute, slider, cylindrical o ball
     parent: str
     child: str
     origin: tuple[float, float, float]
     axis: tuple[float, float, float]
-    limits: tuple[float, float] | None = None  # grados o mm, según el tipo
+    limits: tuple[float, float] | None = None  # grados o mm, según el grado de libertad
+    limits2: tuple[float, float] | None = None  # mm en cylindrical (su avance)
+    motor: Motor | None = None  # Motor con velocidad y esfuerzo máximo, como datos
 
 
 @dataclass
@@ -185,14 +235,25 @@ class AssemblyResult:
     reused: int = 0
     body: Body = field(default_factory=lambda: Body(None))  # Vistas juntas, para leer y para las pruebas
     shared: list[list[str]] = field(default_factory=list)  # Grupos de piezas que comparten la misma forma
+    couplings: list[CouplingOut] = field(default_factory=list)  # Relaciones entre uniones
+    meshes: list[MeshOut] = field(default_factory=list)  # Engranes colocados con distancia y giro calculados
+    clears: list[travel.ClearOut] = field(default_factory=list)  # Reglas clear: choques en todo el movimiento
+    reaches: list[travel.ReachOut] = field(default_factory=list)  # Reglas reach: alcance de una cara
 
     @property
     def steps(self) -> list[dict[str, Any]]:
         return [{"name": f"{p.name}.{x['name']}", **{k: v for k, v in x.items() if k != "name"}} for p in self.pieces for x in p.steps]
 
 
+def _sculpted_note(body: Body, piece: str = "") -> str:
+    off = f"{max(body.shape.info['deviation_mm'], 0.01):.2f}".replace(".", ",")
+    return f"Pieza esculpida{f' («{piece}»)' if piece else ''}: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos; su resistencia se calcula como borrador."
+
+
 def _shape_key(shape: Any) -> str:
     """Huella estable de una forma comprada, para que un STEP nuevo invalide lo guardado."""
+    if hasattr(shape, "manifold"):
+        return hashlib.sha1(b"".join(x.tobytes() for x in shape.arrays)).hexdigest()
     box = shape.bounding_box(optimal=False)
     # El sitio de cada cara también cuenta: una pieza y su espejo tienen las mismas áreas, el mismo volumen y la misma caja.
     faces = sorted((f.geom_type.name, round(float(f.area), 4), round(float(getattr(f, "radius", 0.0) or 0.0), 6), tuple(round(float(x), 4) for x in f.center())) for f in shape.faces())
@@ -497,9 +558,7 @@ class Engine:
         if (n := len(self.body.shape.solids())) > 1:
             raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if self.body.mesh else "") + " No se ha cambiado nada.")
         if self.body.mesh:
-            said = self.body.shape.info
-            off = f"{max(said['deviation_mm'], 0.01):.2f}".replace(".", ",")
-            self.notes.append(f"Pieza esculpida: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos ni cálculo de resistencia.")
+            self.notes.append(_sculpted_note(self.body))
         self.out.body, self.out.notes = self.body, list(dict.fromkeys(self.notes))
         self.checks(scope)
         return self.out
@@ -557,7 +616,7 @@ class Engine:
         if x.name in given:
             new = given[x.name]
             if isinstance(new, Q) and isinstance(v, Q) and new.d != v.d and not (new.v == 0 and new.d == NONE):
-                raise Wrong(f"en «{x.name}» va {kind(v.d)}, no {kind(new.d)} ({new}).")
+                raise Wrong(f"en «{x.name}» va {unit_kind(v.d)}, no {unit_kind(new.d)} ({new}).")
             if isinstance(new, str) != isinstance(v, str):
                 raise Wrong(f"en «{x.name}» va un valor como {v}.")
             v = new if isinstance(new, (Q, str)) else self._as(Q(float(new)), v, written)
@@ -581,7 +640,7 @@ class Engine:
                 unit = written or KINDS.get(like.d, ("", ""))[1]
                 return Q(q.v * (parse(unit)[0] if unit else 1), like.d)
             if q.d != like.d:
-                raise Wrong(f"{q} no es {kind(like.d)}.")
+                raise Wrong(f"{q} no es {unit_kind(like.d)}.")
         return q
 
     def step(self, x: s.Stmt, scope: Scope, prefix: str, deep: int) -> None:
@@ -613,6 +672,7 @@ class Engine:
                 raise Wrong(f"«{x.word}» necesita superficies exactas y esta pieza es de malla, porque se ha esculpido.",
                             f"En una pieza esculpida valen {', '.join(ON_MESH)}. Un redondeo se hace con `soft` al fundir, o con smooth antes de lo exacto.")
         a = b.bind(x.word, terms, fields, scope, entry.example)
+        gear = self._record_gear(full, x.word, entry.name, a)
         extra: Any = ""
         if entry.name == "import" and getattr(a, "what", None) == "bought" and a.id:
             extra = _shape_key(self.bought_shape(a.id))
@@ -655,6 +715,8 @@ class Engine:
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
             self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
                                            scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full)))
+        if gear is not None:
+            self.out.gears.append(gear)
         if self.data is not None:
             self.out.flat[full] = self.data
         if entry.group not in ("draw", "surface"):
@@ -665,6 +727,26 @@ class Engine:
         if self.data is not None:
             record["flat"] = self.data
         self.out.steps.append(record)
+
+    def _record_gear(self, full: str, word: str, entry_name: str, a: Any) -> GearOut | None:
+        """Guarda las medidas y el sitio de un engranaje recto, corona o cremallera para poder engranarlo después."""
+        if word != "add" or entry_name != "gear":
+            return None
+        where, _ = self.seat(a)
+        high = getattr(a, "h", None)
+        frames = []
+        for m in where:
+            m = m.copy()
+            m[:3, 3] += m[:3, 2] * float(a.lift)
+            if getattr(a, "center", False) and high is not None:
+                m[:3, 3] -= m[:3, 2] * float(high) / 2
+            frames.append(tuple(float(v) for v in m.reshape(-1)))
+        kind = "rack" if getattr(a, "rack", False) else "ring" if getattr(a, "internal", False) else "wheel"
+        def maybe(name: str) -> float | None:
+            raw = getattr(a, name, None)
+            return None if raw is None else float(raw)
+        return GearOut(full, kind, float(a.module), int(a.teeth), float(a.pressure), float(a.gap), float(a.shift),
+                       float(high) if high is not None else 0.0, maybe("outer"), maybe("back"), tuple(frames))
 
     def _draw(self, entry: Entry, name: str, prefix: str, full: str, scope: Scope, a: Any) -> str:
         """Un dibujo plano no cambia la pieza: se guarda con su nombre para los pasos que lo usan."""
@@ -758,7 +840,7 @@ class Engine:
                 if type(was) is not type(new):
                     raise Wrong(f"en «{t.id}» va algo como {was}.")
                 if isinstance(new, Q) and new.d != was.d and not (new.v == 0 and new.d == NONE):
-                    raise Wrong(f"en «{t.id}» va {kind(was.d)}, no {kind(new.d)} ({new}).")
+                    raise Wrong(f"en «{t.id}» va {unit_kind(was.d)}, no {unit_kind(new.d)} ({new}).")
                 inner.values[t.id] = new
             else:
                 placed += [t, x.terms[i + 1]]
@@ -875,6 +957,14 @@ class _Axis:
     radius: float | None = None
 
 
+@dataclass(frozen=True)
+class _GearRef:
+    piece: str
+    state: _PieceState
+    gear: GearOut
+    text: str
+
+
 def _world(m: np.ndarray, q: Any) -> np.ndarray:
     return m[:3, :3] @ np.asarray(q, float) + m[:3, 3]
 
@@ -889,6 +979,198 @@ def _direction(node: Any, scope: Scope) -> tuple[float, ...]:
     if isinstance(node, s.Name) and node.id in b.WAYS and node.id not in scope.values:
         return b.WAYS[node.id]
     return b.direction(value(node, scope))
+
+
+def _gear_frame(gear: GearOut, text: str) -> np.ndarray:
+    if len(gear.frames) != 1:
+        raise Wrong(f"el engranaje «{text}» está repetido en {len(gear.frames)} copias y no sé cuál engranar.",
+                    "Usa una copia o un paso de engranaje sin repetir.")
+    return np.array(gear.frames[0], float).reshape(4, 4)
+
+
+def _resolve_gear(node: Any, states: dict[str, _PieceState], scope: Scope, declared: set[str] | None = None, placing: str | None = None) -> _GearRef:
+    """`pieza.paso` de un engranaje ya colocado, o de una pieza declarada."""
+    base, trail, text = _split_ref(node, scope)
+    found: list[tuple[int, str, int]] = []
+    candidate = base
+    if candidate in states:
+        found.append((len(candidate), candidate, 0))
+    for j, token in enumerate(trail):
+        candidate += token if token.startswith("[") else f".{token}"
+        if candidate in states:
+            found.append((len(candidate), candidate, j + 1))
+    if not found:
+        if placing is not None and base == placing:
+            raise Wrong("una pieza se coloca respecto de otra, no de sí misma.", "Usa un engranaje de otra pieza ya colocada.")
+        if declared and base in declared:
+            raise Wrong(f"coloca antes la pieza «{base}».", "La pieza que sirve de referencia va primero.")
+        have = [*states, *(declared or ())]
+        raise Wrong(f"no existe la pieza «{base}».{close(base, have)}", f"Piezas: {', '.join(states) or 'ninguna'}.")
+    _, piece_id, used = max(found, key=lambda x: (x[0], x[2]))
+    state = states[piece_id]
+    rest = trail[used:]
+    if not rest:
+        raise Wrong(f"«{text}» nombra la pieza entera: falta el paso de su engranaje.", "Escribe pieza.paso, como piñon.rueda.")
+    if any(t.startswith("[") for t in rest):
+        raise Wrong(f"«{text}» indexa una copia de engranaje; aquí va un paso de engranaje.", "Escribe pieza.paso, como piñon.rueda.")
+    step = ".".join(rest)
+    gear = next((g for g in state.out.gears if g.step == step), None)
+    if gear is None:
+        have = [g.step for g in state.out.gears]
+        raise Wrong(f"en «{piece_id}» no hay ningún engranaje «{step}».{close(step, have)}", f"Engranajes: {', '.join(have) or 'ninguno'}.")
+    _gear_frame(gear, text)
+    return _GearRef(piece_id, state, gear, text)
+
+
+def _gear_on(state: _PieceState, explicit: Any | None, scope: Scope, text: str) -> GearOut:
+    """El engranaje de una pieza, si es el único, o el que se nombra con `pieza.paso`."""
+    if explicit is not None:
+        ref = _resolve_gear(explicit, {state.out.name: state}, scope)
+        if ref.piece != state.out.name:
+            raise Wrong(f"«{ref.text}» no es un engranaje de «{state.out.name}».", "Nombra el engranaje de la pieza que se mueve.")
+        return ref.gear
+    gears = state.out.gears
+    if not gears:
+        raise Wrong(f"«{state.out.name}» no tiene ningún engranaje.", "Crea uno con «add gear» antes de engranarlo.")
+    if len(gears) > 1:
+        steps = ", ".join(g.step for g in gears)
+        raise Wrong(f"«{state.out.name}» tiene {len(gears)} engranajes ({steps}) y no sé cuál engranar.",
+                    f"Nómbralo en la orden: {state.out.name}.{gears[0].step}.")
+    _gear_frame(gears[0], f"{state.out.name}.{gears[0].step}")
+    return gears[0]
+
+
+def _rz(angle: float) -> np.ndarray:
+    c, s = math.cos(angle), math.sin(angle)
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]], float)
+
+
+def _rigid(rotation: np.ndarray, origin: np.ndarray) -> np.ndarray:
+    m = np.eye(4)
+    m[:3, :3], m[:3, 3] = rotation, origin
+    return m
+
+
+def _tooth_phase(teeth: int, target: float) -> float:
+    """Giro de una rueda para que el centro de un diente caiga en `target`."""
+    step = 2 * math.pi / teeth
+    return target - math.floor(target / step + 1e-9) * step
+
+
+def _gap_phase(teeth: int, target: float) -> float:
+    """Giro de una rueda para que el centro de un hueco entre dientes caiga en `target`."""
+    step = 2 * math.pi / teeth
+    m = math.ceil(target / step - 1e-9) - 1
+    return target - (m + 0.5) * step
+
+
+def _rack_gap_at_zero(teeth: int, module: float) -> float:
+    """Dónde cae el hueco entre dientes más cercano a x=0 de una cremallera centrada."""
+    return (math.floor(teeth / 2) - teeth / 2) * math.pi * module
+
+
+def _center_distance(gear_a: GearOut, gear_b: GearOut) -> tuple[bool, float]:
+    """Si una es corona interior, y a qué distancia van los ejes de dos ruedas para engranar."""
+    internal = gear_a.kind == "ring" or gear_b.kind == "ring"
+    if gear_a.kind == "ring" and gear_b.kind == "ring":
+        raise Wrong("dos coronas interiores no engranan entre sí.", "Una corona engrana con un piñón exterior.")
+    if internal:
+        if gear_a.kind == "ring":
+            crown, pinion = gear_a, gear_b
+        else:
+            crown, pinion = gear_b, gear_a
+        if crown.teeth <= pinion.teeth:
+            raise Wrong(f"la corona de {crown.teeth} dientes no puede engranar con una rueda de {pinion.teeth} dientes: la rueda no cabe dentro.",
+                        "Usa una corona con más dientes que el piñón.")
+        distance = crown.module * (crown.teeth - pinion.teeth) / 2
+        if abs(pinion.shift) > 1e-12:
+            from .ops import gears as gear_ops
+            alpha = math.radians(gear_a.pressure)
+            target = gear_ops._inv(alpha) - 2 * math.tan(alpha) * pinion.shift / (crown.teeth - pinion.teeth)
+            if target <= 0:
+                raise Wrong("con ese desplazamiento de perfil el piñón no encaja dentro de la corona: no hay ángulo de trabajo.",
+                            "Baja el `shift` del piñón.")
+            distance *= math.cos(alpha) / math.cos(gear_ops._angle_of_involute(target))
+    else:
+        from .ops import gears as gear_ops
+        alpha = math.radians(gear_a.pressure)
+        distance = gear_ops._distance(gear_a.module, gear_a.teeth, gear_b.teeth, alpha, gear_a.shift + gear_b.shift)
+        if distance is None:
+            raise Wrong("con esos desplazamientos no hay ángulo de trabajo: los dientes se atraviesan.", "Sube el desplazamiento o ponlo a 0.")
+        if (room := gear_ops._clear(gear_a.module, gear_a.teeth, gear_b.teeth, alpha, gear_a.shift, gear_b.shift)) <= 0:
+            raise Wrong(f"a {distance:.4g} mm la punta de una rueda toca el fondo de la otra: se cortan {-room:.3g} mm.", "Baja los desplazamientos de perfil.")
+    return internal, float(distance)
+
+
+def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float) -> tuple[np.ndarray, float, float]:
+    """Coloca la pieza B para que `gear_b` engrane con el engranaje de `ref_a`. Devuelve la matriz, la distancia entre ejes y el giro relativo."""
+    gear_a = ref_a.gear
+    if abs(gear_a.module - gear_b.module) > 1e-9:
+        raise Wrong(f"los engranajes tienen módulos distintos: {gear_a.module:g} y {gear_b.module:g} mm.", "Engrana ruedas del mismo módulo.")
+    if abs(gear_a.pressure - gear_b.pressure) > 1e-6:
+        raise Wrong(f"los engranajes tienen ángulos de presión distintos: {gear_a.pressure:g}° y {gear_b.pressure:g}°.", "Engrana ruedas con el mismo ángulo de presión.")
+    f_a, f_b = _gear_frame(gear_a, ref_a.text), _gear_frame(gear_b, f"{piece_b}.{gear_b.step}")
+    g_a = ref_a.state.out.matrix @ f_a
+    origin_a, rot_a = g_a[:3, 3], g_a[:3, :3]
+    turn = math.radians(turn_deg)
+    x_a, y_a, z_a = rot_a[:, 0], rot_a[:, 1], rot_a[:, 2]
+    direction = x_a * math.cos(turn) + y_a * math.sin(turn)
+    rack_a, rack_b = gear_a.kind == "rack", gear_b.kind == "rack"
+    if rack_a and rack_b:
+        raise Wrong("dos cremalleras no engranan entre sí.", "Engrana una cremallera con una rueda.")
+    if (rack_a or rack_b) and (gear_a.kind == "ring" or gear_b.kind == "ring"):
+        raise Wrong("una corona interior no engrana con una cremallera.", "La corona engrana con un piñón y la cremallera con una rueda.")
+    if rack_a or rack_b:
+        if rack_b:
+            if gear_a.kind != "wheel":
+                raise Wrong("una cremallera solo engrana con una rueda.", "Usa una rueda recta.")
+            radius = gear_b.module * (gear_a.teeth / 2 + gear_a.shift)
+            contact = origin_a + radius * direction
+            y_b = -direction
+            z_b = z_a
+            x_b = np.cross(y_b, z_b)
+            x_b = x_b / np.linalg.norm(x_b)
+            step_a = 2 * math.pi / gear_a.teeth
+            u_a = turn - math.floor(turn / step_a + 1e-9) * step_a
+            offset = -_rack_gap_at_zero(gear_b.teeth, gear_b.module) + gear_b.module * gear_a.teeth / 2 * u_a
+            origin_b = contact + offset * x_b
+            rot_b = np.column_stack((x_b, y_b, z_b))
+            g_b = _rigid(rot_b, origin_b)
+            rel = math.degrees(math.atan2(float(x_b @ y_a), float(x_b @ x_a)))
+            return g_b @ np.linalg.inv(f_b), float(radius), rel
+        if abs(turn_deg) > 1e-9:
+            raise Wrong("con una cremallera como base, «turn» no tiene sentido.", "Da la vuelta a la cremallera antes de colocarla, o engrana desde la rueda.")
+        if gear_b.kind != "wheel":
+            raise Wrong("una cremallera solo engrana con una rueda.", "Usa una rueda recta.")
+        radius = gear_b.module * (gear_b.teeth / 2 + gear_b.shift)
+        x_r, y_r = rot_a[:, 0], rot_a[:, 1]
+        contact = origin_a
+        origin_b = contact + radius * y_r
+        rack_tooth = gear_a.teeth % 2 == 1
+        phi = -math.pi / 2
+        psi = _gap_phase(gear_b.teeth, phi) if rack_tooth else _tooth_phase(gear_b.teeth, phi)
+        rot_b = rot_a @ _rz(psi)
+        g_b = _rigid(rot_b, origin_b)
+        x_b = rot_b[:, 0]
+        rel = math.degrees(math.atan2(float(x_b @ y_r), float(x_b @ x_r)))
+        return g_b @ np.linalg.inv(f_b), float(radius), rel
+    internal, distance = _center_distance(gear_a, gear_b)
+    origin_b = origin_a + distance * direction
+    if internal:
+        phi_a = turn if gear_a.kind == "ring" else turn + math.pi
+        phi_b = phi_a
+        sign = 1.0
+    else:
+        phi_a, phi_b = turn, turn + math.pi
+        sign = -1.0
+    step_a = 2 * math.pi / gear_a.teeth
+    k_a = math.floor(phi_a / step_a + 0.5)
+    u_a = phi_a - k_a * step_a
+    u_b = sign * (gear_a.teeth / gear_b.teeth) * u_a
+    psi = _gap_phase(gear_b.teeth, phi_b - u_b)
+    rot_b = rot_a @ _rz(psi)
+    g_b = _rigid(rot_b, origin_b)
+    return g_b @ np.linalg.inv(f_b), float(distance), math.degrees(psi)
 
 
 def _split_ref(node: Any, scope: Scope) -> tuple[str, list[str], str]:
@@ -971,23 +1253,23 @@ def _face_axis(state: _PieceState, face: Any, ref: _FaceRef | None = None) -> _A
     m, kind = state.out.matrix, face.geom_type.name
     if ref is not None and ref.label is None and (mount := state.out.mounts.get(ref.step)) is not None and mount.kind == "axis":
         return _Axis(_world(m, mount.origin), _world_dir(m, mount.direction), True, mount.radius)
-    if kind in ("CYLINDER", "CONE", "TORUS"):
+    if kind in ("CYLINDER", "CONE", "TORUS", "SPHERE"):
         axis = face.axis_of_rotation
-        return _Axis(_world(m, tuple(axis.position)), _world_dir(m, tuple(axis.direction)), True, float(face.radius) if kind == "CYLINDER" else None)
+        return _Axis(_world(m, tuple(axis.position)), _world_dir(m, tuple(axis.direction)), True, float(face.radius) if kind in ("CYLINDER", "SPHERE") else None)
     if kind == "PLANE":
         return _Axis(_world(m, tuple(face.position_at(0.5, 0.5))), _world_dir(m, tuple(face.normal_at())), False)
     raise Wrong(f"esa cara ({kind.lower()}) no tiene eje.", "Usa una cara plana, un cilindro, un cono o un toro.")
 
 
 def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
-    vals: dict[str, Any] = {"on": None, "on_axis": None, "at": None, "dir": None, "turn": 0.0, "lift": 0.0, "flip": False, "as": None, "many": False}
+    vals: dict[str, Any] = {"on": None, "on_axis": None, "on_gear": None, "with_gear": None, "at": None, "dir": None, "turn": 0.0, "lift": 0.0, "flip": False, "as": None, "many": False}
     seen: set[str] = set()
     terms, i = stmt.terms, 0
     while i < len(terms):
         t = terms[i]
         i += 1
         if not isinstance(t, s.Name):
-            raise Wrong(f"«place» no sabe qué hacer con «{s.show(t)}».", "Campos: on, on axis, at, dir, turn, lift, flip, as.")
+            raise Wrong(f"«place» no sabe qué hacer con «{s.show(t)}».", "Campos: on, on axis, on gear, at, dir, turn, lift, flip, as.")
         key = t.id
         if key == "flip":
             if key in seen:
@@ -1004,13 +1286,22 @@ def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
             vals["as"] = terms[i].id
             i += 1
             continue
+        if key == "with":
+            if key in seen:
+                raise Wrong("«with» está dos veces.", "Pon el engranaje de la pieza una sola vez.")
+            seen.add(key)
+            if i >= len(terms):
+                raise Wrong("«with» lleva el engranaje de la pieza: with pieza.paso.", "Ejemplo: place piñon on gear rueda.grande with piñon.chico.")
+            vals["with_gear"] = terms[i]
+            i += 1
+            continue
         if key not in ("on", "at", "dir", "turn", "lift"):
-            raise Wrong(f"«place» no sabe qué hacer con «{key}».", "Campos: on, on axis, at, dir, turn, lift, flip, as.")
+            raise Wrong(f"«place» no sabe qué hacer con «{key}».", "Campos: on, on axis, on gear, at, dir, turn, lift, flip, as.")
         if key in seen:
             raise Wrong(f"«{key}» está dos veces.", "Da cada campo una sola vez.")
         seen.add(key)
         if i >= len(terms):
-            raise Wrong(f"falta el valor de «{key}».", "Cada campo lleva su valor: on, on axis, at, dir, turn, lift o as.")
+            raise Wrong(f"falta el valor de «{key}».", "Cada campo lleva su valor: on, on axis, on gear, at, dir, turn, lift o as.")
         v = terms[i]
         i += 1
         if key == "on":
@@ -1018,6 +1309,11 @@ def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
                 if i >= len(terms):
                     raise Wrong("falta la cara del eje: on axis pieza.paso.side.", "Escribe on axis pieza.paso.cara, como on axis hoja.rulo.side.")
                 vals["on_axis"] = terms[i]
+                i += 1
+            elif isinstance(v, s.Name) and v.id == "gear":
+                if i >= len(terms):
+                    raise Wrong("falta el engranaje: on gear pieza.paso.", "Escribe on gear pieza.paso, como on gear rueda.rueda.")
+                vals["on_gear"] = terms[i]
                 i += 1
             else:
                 vals["on"] = v
@@ -1104,20 +1400,22 @@ def _transformed(m: np.ndarray, q: Any, direction: bool = False) -> tuple[float,
 
 
 def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dict[str, _PieceState], joints: list[JointOut], fits: list[FitOut],
-                     joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str]) -> list[_PieceState]:
-    """Copia todo un subconjunto en el sitio `m`, con sus piezas, uniones y encajes ya prefijados."""
+                     joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str], couplings: list[CouplingOut],
+                     coupling_names: set[str], meshes: list[MeshOut]) -> list[_PieceState]:
+    """Copia todo un subconjunto en el sitio `m`, con sus piezas, uniones, acoples y encajes ya prefijados."""
     group: list[_PieceState] = []
     for tp in source.template.pieces:
         name = f"{prefix}.{tp.out.name}"
         if name in states:
             raise Wrong(f"dos copias con el mismo nombre «{name}».", "Cada copia lleva un nombre distinto.")
         out = replace(tp.out, name=name, label=f"{tp.out.label} ({prefix})", matrix=m @ tp.out.matrix, settings=dict(tp.out.settings), params=list(tp.out.params), steps=list(tp.out.steps),
-                      checks=list(tp.out.checks), notes=list(tp.out.notes), skipped=list(tp.out.skipped), flat=dict(tp.out.flat), mounts=dict(tp.out.mounts))
+                      checks=list(tp.out.checks), notes=list(tp.out.notes), skipped=list(tp.out.skipped), flat=dict(tp.out.flat), mounts=dict(tp.out.mounts), gears=list(tp.out.gears))
         state = _PieceState(out, tp.scope, True)
         states[name] = state
         group.append(state)
     for tj in source.template.result.joints:
-        j = JointOut(f"{prefix}.{tj.name}", tj.type, f"{prefix}.{tj.parent}", f"{prefix}.{tj.child}", _transformed(m, tj.origin), _transformed(m, tj.axis, True), tj.limits)
+        j = JointOut(f"{prefix}.{tj.name}", tj.type, f"{prefix}.{tj.parent}", f"{prefix}.{tj.child}", _transformed(m, tj.origin), _transformed(m, tj.axis, True), tj.limits,
+                     tj.limits2, tj.motor)
         pair = frozenset((j.parent, j.child))
         if j.name in joint_names:
             raise Wrong(f"la unión «{j.name}» ya existe.", "Pon otro nombre a la unión.")
@@ -1133,12 +1431,86 @@ def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dic
             raise Wrong(f"el encaje «{f.name}» ya existe.", "Pon otro nombre al encaje.")
         fit_names.add(f.name)
         fits.append(f)
+    for tc in source.template.result.couplings:
+        c = CouplingOut(f"{prefix}.{tc.name}", tc.kind, f"{prefix}.{tc.first}", f"{prefix}.{tc.second}", tc.ratio, tc.pitch)
+        if c.name in coupling_names:
+            raise Wrong(f"el acople «{c.name}» ya existe.", "Pon otro nombre al acople.")
+        coupling_names.add(c.name)
+        couplings.append(c)
+    for tm in source.template.result.meshes:
+        meshes.append(MeshOut(f"{prefix}.{tm.name}", f"{prefix}.{tm.first_piece}", tm.first_gear, f"{prefix}.{tm.second_piece}", tm.second_gear, tm.distance, tm.rotation_deg))
     return group
+
+
+def _target_gear(node: Any, piece_sources: dict[str, _PieceSource], use_sources: dict[str, _UseSource], declared: set[str], scope: Scope) -> tuple[str, GearOut]:
+    """Pieza y engranaje que nombra `pieza.paso` antes de colocar la pieza."""
+    base, trail, text = _split_ref(node, scope)
+    found: list[tuple[int, str, int]] = []
+    candidate = base
+    if candidate in piece_sources or candidate in use_sources:
+        found.append((len(candidate), candidate, 0))
+    for j, token in enumerate(trail):
+        candidate += token if token.startswith("[") else f".{token}"
+        if candidate in piece_sources or candidate in use_sources:
+            found.append((len(candidate), candidate, j + 1))
+    if not found:
+        raise Wrong(f"no existe la pieza «{base}».{close(base, declared)}", f"Piezas: {', '.join(sorted(declared)) or 'ninguna'}.")
+    _, piece_id, used = max(found, key=lambda x: (x[0], x[2]))
+    if piece_id in use_sources:
+        raise Wrong(f"«{piece_id}» es un subconjunto y mesh no coloca piezas de dentro de un subconjunto.", "Engrana esa pieza dentro de su propio assembly o coloca el subconjunto entero.")
+    rest = trail[used:]
+    if not rest or any(t.startswith("[") for t in rest):
+        raise Wrong(f"«{text}» nombra la pieza entera: falta el paso de su engranaje.", "Escribe pieza.paso, como salida.rueda.")
+    step = ".".join(rest)
+    proto = piece_sources[piece_id].out
+    gear = next((g for g in proto.gears if g.step == step), None)
+    if gear is None:
+        have = [g.step for g in proto.gears]
+        raise Wrong(f"en «{piece_id}» no hay ningún engranaje «{step}».{close(step, have)}", f"Engranajes: {', '.join(have) or 'ninguno'}.")
+    _gear_frame(gear, text)
+    return piece_id, gear
+
+
+def _piece_state_with_gear(piece_id: str, proto: _PieceSource, matrix: np.ndarray) -> _PieceState:
+    out = replace(proto.out, matrix=matrix, settings=dict(proto.out.settings), params=list(proto.out.params), steps=list(proto.out.steps),
+                  checks=list(proto.out.checks), notes=list(proto.out.notes), skipped=list(proto.out.skipped), flat=dict(proto.out.flat),
+                  mounts=dict(proto.out.mounts), gears=list(proto.out.gears))
+    return _PieceState(out, proto.scope, True)
+
+
+def _apply_mesh(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, piece_sources: dict[str, _PieceSource], use_sources: dict[str, _UseSource],
+                declared: set[str], copies_by_source: dict[str, list[list[_PieceState]]], used_names: set[str], meshes: list[MeshOut]) -> None:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en mesh.", "Coloca el engrane siempre o quita la condición.")
+    terms = stmt.terms
+    if len(terms) < 2:
+        raise Wrong(f"a «mesh {stmt.name}» le faltan los dos engranajes.", "Ejemplo: mesh malla = entrada.rueda salida.rueda turn 0 deg")
+    ref_a = _resolve_gear(terms[0], states, scope, declared=declared)
+    target, gear_b = _target_gear(terms[1], piece_sources, use_sources, declared, scope)
+    turn_deg, i = 0.0, 2
+    while i < len(terms):
+        kw = terms[i]
+        if not (isinstance(kw, s.Name) and kw.id == "turn"):
+            raise Wrong(f"«mesh» no sabe qué hacer con «{s.show(kw)}».", "Campos: los dos engranajes y, si hace falta, turn ángulo.")
+        if i + 1 >= len(terms):
+            raise Wrong("falta el valor de «turn».", "Ejemplo: turn 90 deg.")
+        turn_deg = b.angle(value(terms[i + 1], scope))
+        i += 2
+    if target in states or target in copies_by_source or target in used_names:
+        raise Wrong(f"la pieza «{target}» ya está colocada.", "Cada pieza se coloca una sola vez; engrana la que falta.")
+    matrix, distance, phase = _mesh_matrix(ref_a, gear_b, target, turn_deg)
+    proto = piece_sources[target]
+    state = _piece_state_with_gear(target, proto, matrix)
+    states[target] = state
+    copies_by_source.setdefault(target, []).append([state])
+    used_names.add(target)
+    meshes.append(MeshOut(stmt.name, ref_a.piece, f"{ref_a.piece}.{ref_a.gear.step}", target, f"{target}.{gear_b.step}", distance, phase))
 
 
 def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, piece_sources: dict[str, _PieceSource], use_sources: dict[str, _UseSource],
                  declared: set[str], copies_by_source: dict[str, list[list[_PieceState]]], used_names: set[str], joints: list[JointOut], fits: list[FitOut],
-                 joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str], groups: dict[str, int]) -> None:
+                 joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str], groups: dict[str, int], couplings: list[CouplingOut],
+                 coupling_names: set[str], meshes: list[MeshOut]) -> None:
     if stmt.when is not None:
         raise Wrong("«when» no vale en place.", "Coloca la pieza siempre o quita la condición.")
     target = stmt.name
@@ -1150,7 +1522,26 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
         raise Wrong(f"la pieza «{target}» ya está colocada.", "Cada pieza va en un solo sitio. Para más copias usa «as nombre» o una lista de puntos en at.")
     lift = float(vals["lift"])
     mats: list[np.ndarray] = []
-    if vals["on"] is not None:
+    if vals["on_gear"] is not None:
+        if any(vals[k] is not None for k in ("on", "on_axis", "at", "dir")):
+            raise Wrong("«on gear» no va con on, on axis, at ni dir.", "Solo lleva on gear pieza.paso, with si hace falta, y turn.")
+        if vals["flip"] or abs(lift) > 1e-12:
+            raise Wrong("«on gear» no lleva flip ni lift.", "Quita flip o lift; el engrane ya fija el sitio y el giro.")
+        if isinstance(vals["turn"], tuple):
+            raise Wrong("«on gear» lleva un solo giro.", "Da un ángulo, no una lista.")
+        if target in use_sources:
+            raise Wrong(f"«{target}» es un subconjunto y on gear coloca una pieza.", "Engrana una pieza del subconjunto.")
+        ref_a = _resolve_gear(vals["on_gear"], states, scope, declared=declared, placing=target)
+        proto = piece_sources[target]
+        temp = _PieceState(proto.out, proto.scope, False)
+        gear_b = _gear_on(temp, vals["with_gear"], scope, target)
+        matrix, distance, phase = _mesh_matrix(ref_a, gear_b, target, float(vals["turn"]))
+        mats.append(matrix)
+        meshes.append(MeshOut(stmt.name, ref_a.piece, f"{ref_a.piece}.{ref_a.gear.step}", target, f"{target}.{gear_b.step}", distance, phase))
+        vals["many"] = False
+    elif vals["with_gear"] is not None:
+        raise Wrong("«with» solo vale con on gear.", "Escribe place pieza on gear otra.paso with pieza.paso.")
+    elif vals["on"] is not None:
         if vals["dir"] is not None:
             raise Wrong("lleva «on» y «dir»: da solo uno.", "Elige una cara con on o una dirección con dir, no las dos.")
         node = vals["on"]
@@ -1222,12 +1613,12 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
             proto = piece_sources[target]
             label = proto.out.label if len(names) == 1 and alias is None and name == target else f"{proto.out.label} ({name})"
             out = replace(proto.out, name=name, label=label, matrix=m, settings=dict(proto.out.settings), params=list(proto.out.params), steps=list(proto.out.steps),
-                          checks=list(proto.out.checks), notes=list(proto.out.notes), skipped=list(proto.out.skipped), flat=dict(proto.out.flat), mounts=dict(proto.out.mounts))
+                          checks=list(proto.out.checks), notes=list(proto.out.notes), skipped=list(proto.out.skipped), flat=dict(proto.out.flat), mounts=dict(proto.out.mounts), gears=list(proto.out.gears))
             state = _PieceState(out, proto.scope, True)
             states[name] = state
             copies_by_source.setdefault(target, []).append([state])
         else:
-            group = _instantiate_use(use_sources[target], name, m, states, joints, fits, joint_names, fit_names, pairs)
+            group = _instantiate_use(use_sources[target], name, m, states, joints, fits, joint_names, fit_names, pairs, couplings, coupling_names, meshes)
             copies_by_source.setdefault(target, []).append(group)
     used_names.update(names)
 
@@ -1239,8 +1630,9 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
     if len(terms) < 3:
         raise Wrong(f"a la unión «{stmt.name}» le faltan piezas.", "Ejemplo: joint giro = revolute base tapa on base.eje.side limits -90 deg to 90 deg")
     kind_term, parent_term, child_term = terms[0], terms[1], terms[2]
-    if not isinstance(kind_term, s.Name) or kind_term.id not in ("fixed", "revolute", "slider"):
-        raise Wrong(f"el tipo de unión «{s.show(kind_term)}» no vale.", "Usa fixed, revolute o slider.")
+    joint_kinds = ("fixed", "revolute", "slider", "ball", "cylindrical")
+    if not isinstance(kind_term, s.Name) or kind_term.id not in joint_kinds:
+        raise Wrong(f"el tipo de unión «{s.show(kind_term)}» no vale.", "Usa fixed, revolute, slider, ball o cylindrical.")
     kind = kind_term.id
     try:
         parent, parent_text = _piece_key(parent_term, scope)
@@ -1256,27 +1648,42 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
         raise Wrong(f"no existe la pieza «{child_text}».{close(child_text, states)}", f"Piezas: {', '.join(states)}.")
     if parent == child:
         raise Wrong("una unión necesita dos piezas distintas.", "Elige otra pieza para la base o para la que se mueve.")
-    vals: dict[str, Any] = {"on": None, "axis": None, "at": None, "limits": None}
+    vals: dict[str, Any] = {"on": None, "axis": None, "at": None, "limits": None, "limits2": None, "motor": None}
     seen: set[str] = set()
     i = 3
     while i < len(terms):
         kw = terms[i]
         i += 1
-        if not isinstance(kw, s.Name) or kw.id not in vals:
-            raise Wrong(f"«joint» no sabe qué hacer con «{s.show(kw)}».", "Campos: on, axis, at, limits a to b.")
-        if kw.id in seen:
+        if not isinstance(kw, s.Name) or kw.id not in ("on", "axis", "at", "limits", "slide", "limits2", "motor"):
+            raise Wrong(f"«joint» no sabe qué hacer con «{s.show(kw)}».", "Campos: on, axis, at, limits a to b, slide a to b y motor torque|force … speed ….")
+        key = "limits2" if kw.id in ("slide", "limits2") else kw.id
+        if key in seen:
             raise Wrong(f"«{kw.id}» está dos veces.", "Da cada campo una sola vez.")
-        seen.add(kw.id)
-        if kw.id == "limits":
+        seen.add(key)
+        if kw.id in ("limits", "slide", "limits2"):
             if i + 2 >= len(terms):
-                raise Wrong("«limits» va de un tope a otro: limits -90 deg to 90 deg.", "Indica los dos topes con su unidad: grados en revolute y mm en slider.")
+                raise Wrong(f"«{kw.id}» va de un tope a otro: {kw.id} -90 deg to 90 deg.", "Indica los dos topes con su unidad: grados en giros y mm en avances.")
             low_node = terms[i]
             i += 1
             if not (isinstance(terms[i], s.Name) and terms[i].id == "to"):
-                raise Wrong("«limits» va de un tope a otro: limits -90 deg to 90 deg.", "Indica los dos topes con su unidad: grados en revolute y mm en slider.")
+                raise Wrong(f"«{kw.id}» va de un tope a otro: {kw.id} -90 deg to 90 deg.", "Indica los dos topes con su unidad: grados en giros y mm en avances.")
             i += 1
-            vals["limits"] = (low_node, terms[i])
+            vals[key] = (low_node, terms[i])
             i += 1
+        elif kw.id == "motor":
+            parts: dict[str, Any] = {}
+            while i < len(terms) and isinstance(terms[i], s.Name) and terms[i].id in ("torque", "force", "speed"):
+                sub = terms[i].id
+                i += 1
+                if i >= len(terms):
+                    raise Wrong(f"falta el valor de «{sub}» en el motor.", "Ejemplo: motor torque 2 Nm speed 60 deg/s")
+                if sub in parts:
+                    raise Wrong(f"«{sub}» está dos veces en el motor.", "Da cada valor una sola vez.")
+                parts[sub] = terms[i]
+                i += 1
+            if not parts:
+                raise Wrong("«motor» lleva su par o fuerza máxima y su velocidad.", "Ejemplo: motor torque 2 Nm speed 60 deg/s")
+            vals["motor"] = parts
         else:
             if i >= len(terms):
                 raise Wrong(f"falta el valor de «{kw.id}».", "Cada campo lleva su valor después de su nombre.")
@@ -1308,7 +1715,7 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
         axis_vec = solid._u(np.array(vals["axis"], float))
         if vals["at"] is not None:
             origin = np.array(vals["at"], float)
-        elif kind == "fixed":
+        elif kind in ("fixed", "ball"):
             origin = states[child].out.matrix[:3, 3].copy()
         else:
             raise Wrong("un eje pasa por un punto: falta «at».", "Añade at [x, y, z] mm con un punto del eje.")
@@ -1316,18 +1723,70 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
         if kind == "fixed":
             origin = states[child].out.matrix[:3, 3].copy()
             axis_vec = np.array((0.0, 0.0, 1.0), float)
+        elif kind == "ball":
+            if vals["at"] is None:
+                raise Wrong("una rótula necesita su punto: usa at [x, y, z] o una cara con on.", "Ejemplo: joint r = ball base bola at [0, 0, 10] mm.")
+            origin, axis_vec = np.array(vals["at"], float), np.array((0.0, 0.0, 1.0), float)
         else:
             raise Wrong(f"una unión {kind} necesita su eje: usa «on <cara>» o «axis <dirección> at [...]».", "El eje puede salir de un cilindro, de un agujero o de una dirección.")
+
+    def _pair_limits(nodes: tuple[Any, Any], conv: Callable[[Any], float]) -> tuple[float, float]:
+        low, high = float(conv(value(nodes[0], scope))), float(conv(value(nodes[1], scope)))
+        if low > high + 1e-9:
+            raise Wrong(f"el tope de abajo ({low:g}) es mayor que el de arriba ({high:g}).", "Escribe primero el tope menor y después el mayor.")
+        return low, high
+
     limits = None
     if vals["limits"] is not None:
         if kind == "fixed":
             raise Wrong("una unión fija no se mueve: no admite topes.", "Quita limits o usa revolute o slider.")
-        low_node, high_node = vals["limits"]
-        conv = b.angle if kind == "revolute" else b.length
-        low, high = float(conv(value(low_node, scope))), float(conv(value(high_node, scope)))
-        if low > high + 1e-9:
-            raise Wrong(f"el tope de abajo ({low:g}) es mayor que el de arriba ({high:g}).", "Escribe primero el tope menor y después el mayor.")
-        limits = (low, high)
+        conv = b.angle if kind in ("revolute", "cylindrical", "ball") else b.length
+        limits = _pair_limits(vals["limits"], conv)
+    limits2 = None
+    if vals["limits2"] is not None:
+        if kind != "cylindrical":
+            raise Wrong("solo una unión cylindrical lleva «slide» para su avance.", "Quita slide, o usa cylindrical.")
+        limits2 = _pair_limits(vals["limits2"], b.length)
+    motor = None
+    if vals["motor"] is not None:
+        parts = vals["motor"]
+        if kind == "fixed":
+            raise Wrong("una unión fija no se mueve: no lleva motor.", "Quita motor o usa una unión móvil.")
+        if kind == "ball":
+            raise Wrong("una rótula no admite motor: gira en tres direcciones.", "Usa una bisagra si el giro es en un solo eje.")
+        if kind in ("revolute", "cylindrical"):
+            if "force" in parts:
+                raise Wrong(f"una unión {kind} lleva par: usa torque, no force.", "Cambia force por torque, en Nm.")
+            if "torque" not in parts:
+                raise Wrong("al motor le falta su par máximo.", "Añade torque 2 Nm.")
+            if "speed" not in parts:
+                raise Wrong("al motor le falta su velocidad.", "Añade speed 60 deg/s.")
+            effort_q, speed_q = value(parts["torque"], scope), value(parts["speed"], scope)
+            if not isinstance(effort_q, Q) or effort_q.d != (2, 0, 1, -2):
+                raise Wrong(f"el par tiene que ser un par en Nm, no {unit_kind(effort_q.d) if isinstance(effort_q, Q) else 'otra cosa'}.", "Escribe, por ejemplo, 2 Nm.")
+            effort = float(effort_q.v / parse("Nm")[0])
+            if effort <= 0:
+                raise Wrong("el par máximo tiene que ser mayor que 0.", "Usa un par positivo en Nm.")
+            if not isinstance(speed_q, Q) or speed_q.d != (0, 1, 0, -1):
+                raise Wrong(f"la velocidad tiene que ser angular en deg/s, no {unit_kind(speed_q.d) if isinstance(speed_q, Q) else 'otra cosa'}.", "Escribe, por ejemplo, 60 deg/s.")
+            speed = float(speed_q.v)
+        else:
+            if "torque" in parts:
+                raise Wrong("una unión slider lleva fuerza: usa force, no torque.", "Cambia torque por force, en N.")
+            if "force" not in parts:
+                raise Wrong("al motor le falta su fuerza máxima.", "Añade force 20 N.")
+            if "speed" not in parts:
+                raise Wrong("al motor le falta su velocidad.", "Añade speed 30 mm/s.")
+            effort_q, speed_q = value(parts["force"], scope), value(parts["speed"], scope)
+            if not isinstance(effort_q, Q) or effort_q.d != (1, 0, 1, -2):
+                raise Wrong(f"la fuerza tiene que ser una fuerza en N, no {unit_kind(effort_q.d) if isinstance(effort_q, Q) else 'otra cosa'}.", "Escribe, por ejemplo, 20 N.")
+            effort = float(effort_q.v / parse("N")[0])
+            if effort <= 0:
+                raise Wrong("la fuerza máxima tiene que ser mayor que 0.", "Usa una fuerza positiva en N.")
+            if not isinstance(speed_q, Q) or speed_q.d != (1, 0, 0, -1):
+                raise Wrong(f"la velocidad tiene que ser lineal en mm/s, no {unit_kind(speed_q.d) if isinstance(speed_q, Q) else 'otra cosa'}.", "Escribe, por ejemplo, 30 mm/s.")
+            speed = float(speed_q.v)
+        motor = Motor(kind="velocity", target=speed, max_force=effort, enabled=False)  # Dice qué motor lleva; no lo pone en marcha
     if stmt.name in names:
         raise Wrong(f"la unión «{stmt.name}» ya existe.", "Pon otro nombre a la unión.")
     if (pair := frozenset((parent, child))) in pairs:
@@ -1335,7 +1794,291 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
     names.add(stmt.name)
     pairs[pair] = stmt.name
     assert origin is not None and axis_vec is not None
-    return JointOut(stmt.name, kind, parent, child, tuple(float(round(x, 9)) for x in origin), tuple(float(round(x, 9)) for x in solid._u(axis_vec)), limits)
+    return JointOut(stmt.name, kind, parent, child, tuple(float(round(x, 9)) for x in origin), tuple(float(round(x, 9)) for x in solid._u(axis_vec)), limits, limits2, motor)
+
+
+def _joint_text(node: Any, scope: Scope) -> str:
+    if isinstance(node, s.Name):
+        return node.id
+    try:
+        return _piece_key(node, scope)[0]
+    except Wrong:
+        raise Wrong(f"«{s.show(node)}» no es el nombre de una unión.", "Escribe el nombre de una unión, como giro o engrane[0].") from None
+
+
+def _joint_gear(joint_name: str, joint: JointOut, node: Any | None, states: dict[str, _PieceState], scope: Scope) -> GearOut:
+    child = states.get(joint.child)
+    if child is None:
+        raise Wrong(f"la unión «{joint_name}» apunta a una pieza que no está en el conjunto.", "Revisa las piezas de la unión.")
+    if node is not None:
+        ref = _resolve_gear(node, states, scope)
+        if ref.piece != joint.child:
+            raise Wrong(f"«{ref.text}» no es un engranaje de «{joint.child}», la pieza que mueve la unión «{joint_name}».",
+                        "El acople usa el engranaje de la pieza que gira con esa unión.")
+        return ref.gear
+    return _gear_on(child, None, scope, joint_name)
+
+
+def _joint_role(joint: JointOut, name: str) -> str:
+    if joint.type in ("revolute", "cylindrical"):
+        return "turn"
+    if joint.type == "slider":
+        return "slide"
+    raise Wrong(f"la unión «{name}» es {joint.type} y no puede acoplarse a un movimiento de giro o avance.", "Usa revolute, slider o cylindrical.")
+
+
+def _plain_ratio(node: Any, scope: Scope) -> float:
+    q = value(node, scope)
+    if not isinstance(q, Q) or q.d != NONE:
+        raise Wrong("una relación escrita a mano es un número sin unidad.", "Escribe, por ejemplo, ratio 2.")
+    if not math.isfinite(q.v) or abs(q.v) < 1e-12:
+        raise Wrong("la relación no puede ser cero.", "Escribe una relación distinta de 0.")
+    return float(q.v)
+
+
+def _wheel(joint: JointOut, gear: GearOut, states: dict[str, _PieceState], text: str) -> np.ndarray:
+    """El sitio de una rueda, tras comprobar que su unión la hace girar sobre su propio centro."""
+    m = states[joint.child].out.matrix @ _gear_frame(gear, text)
+    axis = np.array(joint.axis, float)
+    gap = m[:3, 3] - np.array(joint.origin, float)
+    off, tilt = float(np.linalg.norm(gap - axis * float(gap @ axis))), abs(float(axis @ m[:3, 2]))
+    if off > 0.01 or tilt < 1 - 1e-6:
+        raise Wrong(f"«{joint.name}» no gira sobre el centro de la rueda «{joint.child}.{gear.step}»" + (f": pasa a {off:.3g} mm." if off > 0.01 else ": está inclinada."),
+                    f"Pon el eje de la unión en la rueda, como on {joint.child}.{gear.step}.bore.")
+    return m
+
+
+def _same_level(m_a: np.ndarray, a: GearOut, m_b: np.ndarray, b_: GearOut) -> None:
+    along = m_a[:3, 2]
+    start, way = float((m_b[:3, 3] - m_a[:3, 3]) @ along), float(m_b[:3, 2] @ along)
+    low, high = sorted((start, start + way * b_.height))
+    if min(high, a.height) - max(low, 0.0) < 1e-6:
+        raise Wrong("esos dos engranajes no están a la misma altura: no se tocan.", "Ponlos en el mismo plano, o nombra los que engranan de verdad.")
+
+
+def _same_base(a: JointOut, b_: JointOut, joints: dict[str, JointOut]) -> None:
+    """La relación de los dientes vale si las dos uniones se miden desde lo mismo. Sobre un brazo que gira, no."""
+    root: dict[str, str] = {}
+
+    def top(x: str) -> str:
+        while root.get(x, x) != x:
+            x = root[x]
+        return x
+
+    for j in joints.values():
+        if j.type == "fixed":
+            root[top(j.child)] = top(j.parent)
+    if top(a.parent) != top(b_.parent):
+        raise Wrong(f"«{a.name}» se apoya en «{a.parent}» y «{b_.name}» en «{b_.parent}»: la relación solo vale si las dos uniones salen de la misma pieza.",
+                    "Pon las dos sobre la misma base. En un planetario con el brazo móvil, todas salen del brazo. Si las bases van unidas, dilo con una unión fixed.")
+
+
+def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, joints_by_name: dict[str, JointOut], names: set[str]) -> CouplingOut:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en couple.", "Declara el acople siempre o quita la condición.")
+    terms = stmt.terms
+    if not terms or not isinstance(terms[0], s.Name):
+        raise Wrong(f"a «couple {stmt.name}» le falta el tipo de relación.", "Tipos: gear, rack, screw, belt o ratio.")
+    kind, rest = terms[0].id, terms[1:]
+    kind = {"gears": "gear", "manual": "ratio"}.get(kind, kind)
+    if kind not in ("gear", "rack", "screw", "belt", "ratio"):
+        raise Wrong(f"el tipo de acople «{terms[0].id}» no vale.", "Usa gear, rack, screw, belt o ratio.")
+    if stmt.name in names:
+        raise Wrong(f"el acople «{stmt.name}» ya existe.", "Pon otro nombre al acople.")
+
+    def pairs(parts: list[Any]) -> list[tuple[str, Any | None]]:
+        if len(parts) == 2:
+            return [(_joint_text(parts[0], scope), None), (_joint_text(parts[1], scope), None)]
+        if len(parts) == 4:
+            return [(_joint_text(parts[0], scope), parts[1]), (_joint_text(parts[2], scope), parts[3])]
+        raise Wrong(f"«{kind}» va entre dos uniones, con sus engranajes si hace falta.", "Ejemplo: couple c = gear giro1 rueda1 giro2 rueda2")
+
+    def lookup(name: str) -> JointOut:
+        if name not in joints_by_name:
+            raise Wrong(f"no existe la unión «{name}».{close(name, joints_by_name)}", f"Uniones: {', '.join(joints_by_name) or 'ninguna'}.")
+        return joints_by_name[name]
+
+    pitch: float | None = None
+    if kind in ("gear", "rack"):
+        ps = pairs(rest)
+        pair_a, pair_b = ps[0], ps[1]
+        ja_name, jb_name = pair_a[0], pair_b[0]
+        ja, jb = lookup(ja_name), lookup(jb_name)
+        if ja_name == jb_name:
+            raise Wrong("una unión no se acopla consigo misma.", "Elige dos uniones distintas.")
+        ra, rb = _joint_role(ja, ja_name), _joint_role(jb, jb_name)
+        if kind == "gear":
+            if ra != "turn" or rb != "turn":
+                raise Wrong("dos ruedas dentadas se acoplan entre dos uniones de giro.", "Usa dos uniones revolute o cylindrical.")
+            ga, gb = _joint_gear(ja_name, ja, pair_a[1], states, scope), _joint_gear(jb_name, jb, pair_b[1], states, scope)
+            if ga.kind == "rack" or gb.kind == "rack":
+                raise Wrong("una cremallera no se acopla con «gear»: usa «rack».", "Cambia el tipo de acople a rack.")
+            if abs(ga.module - gb.module) > 1e-9:
+                raise Wrong(f"las ruedas tienen módulos distintos: {ga.module:g} y {gb.module:g} mm.", "Usa ruedas del mismo módulo.")
+            if abs(ga.pressure - gb.pressure) > 1e-6:
+                raise Wrong(f"las ruedas tienen ángulos de presión distintos: {ga.pressure:g}° y {gb.pressure:g}°.", "Usa ruedas con el mismo ángulo de presión.")
+            if ga.kind == "ring" and gb.kind == "ring":
+                raise Wrong("dos coronas interiores no engranan entre sí.", "Una corona engrana con un piñón exterior.")
+            internal = ga.kind == "ring" or gb.kind == "ring"
+            dot = float(np.dot(ja.axis, jb.axis))
+            if abs(dot) < 1 - 1e-6:
+                raise Wrong(f"los ejes de «{ja_name}» y «{jb_name}» no son paralelos.", "Dos ruedas que engranan giran sobre ejes paralelos.")
+            m_a, m_b = _wheel(ja, ga, states, ja_name), _wheel(jb, gb, states, jb_name)
+            _same_level(m_a, ga, m_b, gb)
+            gap = m_b[:3, 3] - m_a[:3, 3]
+            apart, wanted = float(np.linalg.norm(gap - m_a[:3, 2] * float(gap @ m_a[:3, 2]))), _center_distance(ga, gb)[1]
+            if abs(apart - wanted) > 0.3 * ga.module:
+                raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
+                            "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
+            ratio = (1.0 if internal else -1.0) * (1.0 if dot > 0 else -1.0) * (ga.teeth / gb.teeth)
+            coupling = CouplingOut(stmt.name, "gear", ja_name, jb_name, ratio)
+        else:
+            if {ra, rb} != {"turn", "slide"}:
+                raise Wrong("una cremallera se acopla entre una unión de giro y una de avance.", "Usa una revolute y una slider.")
+            turn_pair, slide_pair = (pair_a, pair_b) if ra == "turn" else (pair_b, pair_a)
+            turn_name, slide_name = turn_pair[0], slide_pair[0]
+            j_turn, j_slide = lookup(turn_name), lookup(slide_name)
+            g_wheel = _joint_gear(turn_name, j_turn, turn_pair[1], states, scope)
+            g_rack = _joint_gear(slide_name, j_slide, slide_pair[1], states, scope)
+            if g_wheel.kind != "wheel" or g_rack.kind != "rack":
+                raise Wrong("el acople «rack» necesita una rueda y una cremallera.", "Nombra sus engranajes o usa «gear» para dos ruedas.")
+            if abs(g_wheel.module - g_rack.module) > 1e-9:
+                raise Wrong(f"la rueda y la cremallera tienen módulos distintos: {g_wheel.module:g} y {g_rack.module:g} mm.", "Usa el mismo módulo.")
+            if abs(g_wheel.pressure - g_rack.pressure) > 1e-6:
+                raise Wrong("la rueda y la cremallera tienen ángulos de presión distintos.", "Usa el mismo ángulo de presión.")
+            f_r = _gear_frame(g_rack, slide_name)
+            g_w = _wheel(j_turn, g_wheel, states, turn_name)
+            g_r = states[j_slide.child].out.matrix @ f_r
+            x_r, y_r, z_r = g_r[:3, 0], g_r[:3, 1], g_r[:3, 2]
+            h = float((g_w[:3, 3] - g_r[:3, 3]) @ y_r)
+            if abs(h) < 1e-9:
+                raise Wrong("la rueda y la cremallera están sobre la misma línea de paso: no engranan.", "Colócalas con «mesh» o «on gear».")
+            a_turn, a_slide = np.array(j_turn.axis, float), np.array(j_slide.axis, float)
+            along_slide = float(a_slide @ x_r)
+            if abs(along_slide) < 1 - 1e-5:
+                raise Wrong("el eje de la unión de avance no sigue la cremallera.", "El avance de una cremallera va por su eje X.")
+            across = float(a_turn @ z_r)
+            if abs(across) < 1 - 1e-5:
+                raise Wrong("el eje de giro no es perpendicular al plano de la cremallera.", "Gira la rueda sobre la normal de la cremallera.")
+            radius = g_wheel.module * g_wheel.teeth / 2
+            wanted = radius + g_wheel.module * g_wheel.shift
+            if abs(abs(h) - wanted) > 0.3 * g_wheel.module:
+                raise Wrong(f"la rueda y la cremallera no engranan: están a {abs(h):.4g} mm y deberían estar a {wanted:.4g} mm.", "Colócalas con «mesh».")
+            _same_level(g_w, g_wheel, g_r, g_rack)
+            ratio = (1.0 if h > 0 else -1.0) * radius * across * along_slide * math.pi / 180
+            coupling = CouplingOut(stmt.name, "rack", turn_name, slide_name, ratio)
+    elif kind == "screw":
+        pitch_pos = next((i for i, t in enumerate(rest) if isinstance(t, s.Name) and t.id == "pitch"), None)
+        if pitch_pos is None or pitch_pos + 1 >= len(rest):
+            raise Wrong("un tornillo necesita su paso: pitch 2 mm.", "Ejemplo: couple rosca = screw giro desliza pitch 2 mm")
+        pitch = b.length(value(rest[pitch_pos + 1], scope))
+        if abs(pitch) < 1e-12:
+            raise Wrong("el paso del tornillo no puede ser cero.", "Escribe un paso distinto de 0, como 2 mm.")
+        parts = rest[:pitch_pos] + rest[pitch_pos + 2:]
+        if len(parts) != 2:
+            raise Wrong("un tornillo acopla dos uniones: la de giro y la de avance.", "Ejemplo: screw giro desliza pitch 2 mm")
+        j1, j2 = lookup(_joint_text(parts[0], scope)), lookup(_joint_text(parts[1], scope))
+        n1, n2 = _joint_text(parts[0], scope), _joint_text(parts[1], scope)
+        if n1 == n2:
+            raise Wrong("una unión no se acopla consigo misma.", "Elige una unión de giro y otra de avance.")
+        r1, r2 = _joint_role(j1, n1), _joint_role(j2, n2)
+        if {r1, r2} != {"turn", "slide"}:
+            raise Wrong("un tornillo acopla una unión de giro y otra de avance.", "Usa una revolute y una slider.")
+        turn_name, slide_name = (n1, n2) if r1 == "turn" else (n2, n1)
+        coupling = CouplingOut(stmt.name, "screw", turn_name, slide_name, pitch / 360.0, pitch)
+    else:  # belt o ratio
+        manual: float | None = None
+        ratio_terms = [i for i, t in enumerate(rest) if isinstance(t, s.Name) and t.id == "ratio"]
+        if ratio_terms:
+            pos = ratio_terms[0]
+            if pos + 1 >= len(rest):
+                raise Wrong("«ratio» lleva su valor después.", "Ejemplo: belt giro1 giro2 ratio 2")
+            manual = _plain_ratio(rest[pos + 1], scope)
+            rest = rest[:pos] + rest[pos + 2:]
+        elif kind == "belt" and len(rest) == 3 and not isinstance(rest[2], (s.Name, s.Attr, s.Index)):
+            manual = _plain_ratio(rest[2], scope)
+            rest = rest[:2]
+        elif kind == "ratio":
+            if len(rest) != 3:
+                raise Wrong("una relación escrita a mano es ratio unión1 unión2 número.", "Ejemplo: couple c = ratio giro1 giro2 2")
+            manual = _plain_ratio(rest[2], scope)
+            rest = rest[:2]
+        if manual is not None:
+            if len(rest) != 2:
+                raise Wrong(f"«{kind}» va entre dos uniones.", "Ejemplo: couple c = ratio giro1 giro2 2")
+            ja_name, jb_name = _joint_text(rest[0], scope), _joint_text(rest[1], scope)
+            ja, jb = lookup(ja_name), lookup(jb_name)
+            if ja_name == jb_name:
+                raise Wrong("una unión no se acopla consigo misma.", "Elige dos uniones distintas.")
+            if ja.type in ("revolute", "cylindrical") and jb.type in ("revolute", "cylindrical"):
+                pass
+            elif ja.type == "slider" and jb.type == "slider":
+                pass
+            else:
+                raise Wrong("una relación sin unidad une dos uniones del mismo tipo de movimiento.", "Usa dos de giro o dos de avance.")
+            coupling = CouplingOut(stmt.name, kind, ja_name, jb_name, manual)
+        else:
+            if kind != "belt":
+                raise Wrong("una relación escrita a mano necesita su número.", "Ejemplo: couple c = ratio giro1 giro2 2")
+            ps = pairs(rest)
+            if len(ps) != 2:
+                raise Wrong("una correa necesita dos uniones de giro y sus ruedas.", "Ejemplo: couple c = belt giro1 rueda1 giro2 rueda2")
+            ja_name, jb_name = ps[0][0], ps[1][0]
+            ja, jb = lookup(ja_name), lookup(jb_name)
+            if ja_name == jb_name:
+                raise Wrong("una unión no se acopla consigo misma.", "Elige dos uniones distintas.")
+            if _joint_role(ja, ja_name) != "turn" or _joint_role(jb, jb_name) != "turn":
+                raise Wrong("una correa une dos uniones de giro.", "Usa dos revolute o cylindrical.")
+            ga, gb = _joint_gear(ja_name, ja, ps[0][1], states, scope), _joint_gear(jb_name, jb, ps[1][1], states, scope)
+            if ga.kind != "wheel" or gb.kind != "wheel":
+                raise Wrong("una correa une dos ruedas exteriores.", "Usa ruedas rectas, no coronas ni cremalleras.")
+            if abs(ga.module - gb.module) > 1e-9:
+                raise Wrong("las ruedas de la correa tienen módulos distintos.", "Usa el mismo módulo.")
+            dot = float(np.dot(ja.axis, jb.axis))
+            if abs(dot) < 1 - 1e-6:
+                raise Wrong("los ejes de una correa tienen que ser paralelos.", "Usa uniones con ejes paralelos.")
+            _same_level(_wheel(ja, ga, states, ja_name), ga, _wheel(jb, gb, states, jb_name), gb)
+            coupling = CouplingOut(stmt.name, "belt", ja_name, jb_name, (1.0 if dot > 0 else -1.0) * ga.teeth / gb.teeth)
+    if not math.isfinite(coupling.ratio) or abs(coupling.ratio) < 1e-12:
+        raise Wrong("la relación de ese acople es cero.", "Revisa los dientes, el paso o la relación.")
+    if kind != "ratio":
+        _same_base(lookup(coupling.first), lookup(coupling.second), joints_by_name)
+    names.add(stmt.name)
+    return coupling
+
+
+def _check_couplings(couplings: list[CouplingOut], joints_by_name: dict[str, JointOut]) -> None:
+    """En un lazo, el producto de las relaciones tiene que ser 1: un tren sí, un triángulo de ruedas que se engranan no."""
+    graph: dict[str, list[tuple[str, float, str]]] = {}
+    for c in couplings:
+        if c.first not in joints_by_name or c.second not in joints_by_name:
+            raise Wrong(f"el acople «{c.name}» apunta a una unión que no existe.", "Revisa los nombres de las uniones.")
+        graph.setdefault(c.first, []).append((c.second, c.ratio, c.name))
+        graph.setdefault(c.second, []).append((c.first, 1.0 / c.ratio, c.name))
+    known: dict[str, tuple[float, str | None, str | None]] = {}
+    for start in graph:
+        if start in known:
+            continue
+        known[start] = (1.0, None, None)
+        stack = [start]
+        while stack:
+            u = stack.pop()
+            cu = known[u][0]
+            for v, factor, cname in graph.get(u, []):
+                cv = cu * factor
+                if v not in known:
+                    known[v] = (cv, u, cname)
+                    stack.append(v)
+                else:
+                    old = known[v][0]
+                    if abs(cv - old) > 1e-7 * max(1.0, abs(cv), abs(old)):
+                        chain = [cname]
+                        node = u
+                        while known[node][2] is not None and len(chain) < 12:
+                            chain.append(str(known[node][2]))
+                            node = str(known[node][1])
+                        raise Wrong(f"las relaciones entre uniones se contradicen en un lazo ({', '.join(reversed(chain))}): el producto no da 1.",
+                                    "Revisa el sentido de giro o la relación de cada acople; en un lazo cerrado tiene que volver al mismo valor.")
 
 
 def _axial_span(state: _PieceState, face: Any, direction: np.ndarray) -> tuple[float, float]:
@@ -1413,8 +2156,30 @@ def _unmatched_patterns(sources: dict[str, _PieceSource], copies: dict[str, list
     return out
 
 
-def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
-    """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar."""
+def _apart(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bool:
+    """Si es seguro que no se cortan, mirando solo sus mallas: las superficies están más lejos que el error de las dos y ninguna está dentro de la otra."""
+    if a.manifold is None or b.manifold is None:
+        return False
+    if travel.mesh_gap(travel.placed_objects([a, b], np.array([ma, mb]))) <= 2 * (a.error + b.error):
+        return False
+    into = np.linalg.inv(mb) @ ma
+    back = np.linalg.inv(into)
+    p, q = into[:3, :3] @ a.vertices[0] + into[:3, 3], back[:3, :3] @ b.vertices[0] + back[:3, 3]
+    return b.manifold.winding_number(p.reshape(1, 3))[0] == 0 and a.manifold.winding_number(q.reshape(1, 3))[0] == 0
+
+
+def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) -> list[str]:
+    """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar.
+    Las piezas de una misma copia de `checked` ya se comprobaron al construir su subconjunto."""
+    group = {name: k for k, names in enumerate(checked) for name in names}
+    meshed: dict[int, travel.Mesh] = {}
+
+    def mesh_of(i: int) -> travel.Mesh:
+        key = id(pieces[i].body.shape)
+        if key not in meshed:
+            meshed[key] = travel.mesh_of(pieces[i].body.shape)
+        return meshed[key]
+
     notes: list[str] = []
     boxes, shapes, local = [], {}, {}
 
@@ -1438,12 +2203,14 @@ def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
             bj = boxes[j]
             if ai[3] - bj[0] <= 1e-9 or bj[3] - ai[0] <= 1e-9 or ai[4] - bj[1] <= 1e-9 or bj[4] - ai[1] <= 1e-9 or ai[5] - bj[2] <= 1e-9 or bj[5] - ai[2] <= 1e-9:
                 continue
+            if group.get(pieces[i].name, -1) == group.get(pieces[j].name, -2) or _apart(mesh_of(i), mesh_of(j), pieces[i].matrix, pieces[j].matrix):
+                continue
             got = combine("keep", Body(world_shape(i)), Body(world_shape(j)))
             if got is None:
                 notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
                 continue
             if got.shape is not None:
-                shared = got.volume
+                shared = sum(x.volume() for x in meshbody.shared(got)) if got.mesh else got.volume
                 if shared > 1e-4:
                     raise Wrong(f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³.", "Muévelas con place o deja una holgura entre ellas.")
     return notes
@@ -1498,7 +2265,7 @@ class _LazyRoots(tuple):
 
 def _combined_body(pieces: list[PieceOut]) -> Body:
     world = [_placed_shape(p.body, p.matrix) for p in pieces]
-    shape = world[0] if len(world) == 1 else Compound(children=world)
+    shape = world[0] if len(world) == 1 else meshbody.Gathered(world) if any(p.body.mesh for p in pieces) else Compound(children=world)
 
     def build() -> list[Root]:
         roots, index = [], {}
@@ -1530,14 +2297,19 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
     scope = Scope(values=dict(common.values))
     sub.block(block, scope, "", {}, 0)
-    if sub.body.clay is not None or sub.body.mesh:
-        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» está esculpida y una pieza de malla aún no va en un assembly.", "Créala aparte con su `part` y móntala con las juntas del proyecto.")], "forge_failed")
     if sub.problems:
         raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
+    if sub.body.clay is not None:
+        try:
+            sub._solidify()
+        except Wrong as w:
+            raise s.fail([s.Problem(block.line, f"En «{block.label or block.name}»: {w.message}", w.hint)], "forge_failed") from None
+    if sub.body.mesh:
+        sub.notes.append(_sculpted_note(sub.body, block.label or block.name))
     if sub.body.shape is None:
         raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» no crea ninguna pieza.", "Añade al menos un paso «cuerpo = add …».")], "forge_failed")
     if (n := len(sub.body.shape.solids())) > 1:
-        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza.")], "forge_failed")
+        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if sub.body.mesh else ""))], "forge_failed")
     if sub.out.bought is not None and not any(x.kind == "set" and x.word == "supply" for x in block.body):
         sub.out.settings["supply"] = "buy"
     material = sub.out.settings.get("material")
@@ -1547,6 +2319,119 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     sub.out.settings.pop("density", None)
     sub.out.body = sub.body
     return sub, scope
+
+
+def _seconds(q: Any) -> float:
+    """Un tiempo en segundos: 15 s o un número suelto, que se toma en segundos."""
+    if not isinstance(q, Q):
+        raise Wrong("aquí va un tiempo, como 15 s.")
+    if q.d == NONE:
+        value_ = float(q.v)
+    elif q.d == (0, 0, 0, 1):
+        value_ = float(q.v)
+    else:
+        raise Wrong(f"aquí va un tiempo en segundos, no {unit_kind(q.d)}.", "Escribe, por ejemplo, time 15 s.")
+    if not math.isfinite(value_) or value_ <= 0:
+        raise Wrong("el tiempo tiene que ser mayor que 0.", "Escribe un tiempo en segundos, como 15 s.")
+    return value_
+
+
+def _check_for(st: s.Stmt, name: str, kind: str, outcome: Any, label: str) -> dict[str, Any]:
+    """La regla que se cuenta en `checks`, con lo que hace falta para leerla."""
+    if kind == "clear":
+        detail = f"{len(outcome.clashes)} choques, {outcome.positions} posiciones"
+        extra: dict[str, Any] = {"clashes": len(outcome.clashes), "positions": outcome.positions, "truncated": outcome.truncated, "note": outcome.note}
+        if outcome.clearance is not None:
+            extra["clearance_mm"] = round(float(outcome.clearance), 4)
+    else:
+        detail = ("sí llega" if outcome.reaches else "no llega") if outcome.reaches is not None else f"caja de {outcome.positions} posiciones"
+        extra = {"positions": outcome.positions, "truncated": outcome.truncated, "note": outcome.note, **({"reaches": outcome.reaches} if outcome.reaches is not None else {})}
+    return {"line": st.line, "rule": f"{kind} {name}", "ok": bool(outcome.ok), "value": detail, "kind": kind, "name": name, **extra, **({"why": label} if label else {})}
+
+
+def _apply_clear(stmt: s.Stmt, pieces: list[PieceOut], joints: list[JointOut], fits: list[FitOut], couplings: list[CouplingOut], scope: Scope) -> tuple[travel.ClearOut, dict[str, Any]]:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en clear.", "Una regla clear se comprueba siempre o se quita.")
+    terms = stmt.terms
+    min_required: float | None = None
+    time_limit = travel.DEFAULT_TIME
+    label = ""
+    i = 0
+    while i < len(terms):
+        term = terms[i]
+        i += 1
+        if isinstance(term, s.Text):
+            if label:
+                raise Wrong("«clear» lleva una sola etiqueta.", "Quita uno de los textos.")
+            label = term.value
+            continue
+        if not isinstance(term, s.Name) or term.id not in ("min", "time"):
+            raise Wrong(f"«clear» no sabe qué hacer con «{s.show(term)}».", "Campos: min longitud y time segundos, opcionalmente una etiqueta.")
+        if i >= len(terms):
+            raise Wrong(f"falta el valor de «{term.id}».", "Ejemplo: clear libre = min 0.5 mm time 15 s")
+        value_ = value(terms[i], scope)
+        i += 1
+        if term.id == "min":
+            min_required = b.length(value_)
+            if min_required < 0:
+                raise Wrong(f"la holgura mínima no puede ser negativa ({min_required:g} mm).", "Escribe una holgura mayor o igual que 0, o quita min.")
+        else:
+            time_limit = _seconds(value_)
+    outcome = travel.clear_run(stmt.name, pieces, joints, fits, min_required, time_limit, label, couplings)
+    return outcome, _check_for(stmt, stmt.name, "clear", outcome, label)
+
+
+def _apply_reach(stmt: s.Stmt, states: dict[str, _PieceState], pieces: list[PieceOut], joints: list[JointOut], couplings: list[CouplingOut], scope: Scope) -> tuple[travel.ReachOut, dict[str, Any]]:
+    if stmt.when is not None:
+        raise Wrong("«when» no vale en reach.", "Una regla reach se comprueba siempre o se quita.")
+    terms = stmt.terms
+    if not terms:
+        raise Wrong("«reach» necesita una cara.", "Ejemplo: reach punta = brazo.pie.end cloud at [80 mm, 0, 0]")
+    face_node = terms[0]
+    ref = _resolve_ref(face_node, states, scope)
+    face = _one_face(ref)
+    mode = "box"
+    seen_mode = False
+    samples = 256
+    target: tuple[float, float, float] | None = None
+    tolerance = 0.1
+    time_limit = travel.DEFAULT_TIME
+    label = ""
+    i = 1
+    while i < len(terms):
+        term = terms[i]
+        i += 1
+        if isinstance(term, s.Text):
+            if label:
+                raise Wrong("«reach» lleva una sola etiqueta.", "Quita uno de los textos.")
+            label = term.value
+            continue
+        if isinstance(term, s.Name) and term.id in ("box", "cloud"):
+            if seen_mode:
+                raise Wrong("«reach» elige box o cloud, una sola vez.", "Quita uno de los dos.")
+            mode, seen_mode = term.id, True
+            continue
+        if not isinstance(term, s.Name) or term.id not in ("samples", "at", "tolerance", "time"):
+            raise Wrong(f"«reach» no sabe qué hacer con «{s.show(term)}».", "Campos: box|cloud, samples, at [x, y, z], tolerance y time.")
+        if i >= len(terms):
+            raise Wrong(f"falta el valor de «{term.id}».", "Ejemplo: reach punta = brazo.pie.end cloud samples 200 at [80 mm, 0, 0]")
+        value_ = value(terms[i], scope)
+        i += 1
+        if term.id == "samples":
+            samples = b.count(value_)
+            if samples > travel.MAX_CLOUD:
+                raise Wrong(f"la nube pasa de {travel.MAX_CLOUD} puntos.", "Pide menos puntos.")
+        elif term.id == "at":
+            target = b.point(value_)
+        elif term.id == "tolerance":
+            tolerance = b.length(value_)
+            if tolerance < 0:
+                raise Wrong(f"la tolerancia no puede ser negativa ({tolerance:g} mm).", "Escribe una tolerancia mayor o igual que 0.")
+        else:
+            time_limit = _seconds(value_)
+    motion = travel.Motion(pieces, joints, couplings)
+    outcome = travel.reach_run(stmt.name, states[ref.piece].out, face, ref.step, ref.text, motion, mode, samples, target, tolerance, time_limit, label)
+    return outcome, _check_for(stmt, stmt.name, "reach", outcome, label)
 
 
 def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, density: Callable[[str], float] | None) -> None:
@@ -1604,44 +2489,53 @@ def _shared_groups(pieces: list[PieceOut]) -> list[list[str]]:
 
 def _check_subassemblies(program: s.Program) -> None:
     """Ningún conjunto se contiene a sí mismo, ni directo ni a través de otro."""
-    subs, state = program.subassemblies, {}
+    nodes = {("usuario", name): block for name, block in program.subassemblies.items()}
+    nodes |= {("biblioteca", name): block for name, block in program.library.items()}
+    state: dict[tuple[str, str], int] = {}
 
-    def visit(name: str, path: list[str]) -> None:
-        state[name] = 1
-        for st in subs[name].body:
+    def key_of(st: s.Stmt) -> tuple[str, str]:
+        return ("biblioteca" if st.library else "usuario", st.word)
+
+    def visit(node: tuple[str, str], path: list[tuple[str, str]]) -> None:
+        state[node] = 1
+        for st in nodes[node].body:
             if st.kind != "use":
                 continue
-            sub = st.word
-            if sub not in subs:
-                raise s.fail([s.Problem(st.line, f"no existe el conjunto «{sub}».", f"Conjuntos declarados: {', '.join(subs) or 'ninguno'}.")], "forge_failed")
-            if state.get(sub) == 1:
-                at = path.index(sub) if sub in path else 0
-                loop = " -> ".join([*path[at:], sub])
-                raise s.fail([s.Problem(st.line, f"el conjunto «{sub}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
-            if not state.get(sub):
-                visit(sub, [*path, sub])
-        state[name] = 2
+            child = key_of(st)
+            if child not in nodes:
+                where = "la biblioteca" if st.library else "el conjunto"
+                have = program.library if st.library else program.subassemblies
+                raise s.fail([s.Problem(st.line, f"no existe {where} «{st.word}».{close(st.word, have)}", f"{'Entradas de la biblioteca' if st.library else 'Conjuntos declarados'}: {', '.join(have) or 'ninguno'}.")], "forge_failed")
+            if state.get(child) == 1:
+                at = path.index(child) if child in path else 0
+                loop = " -> ".join(x[1] for x in [*path[at:], child])
+                raise s.fail([s.Problem(st.line, f"el conjunto «{st.word}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
+            if not state.get(child):
+                visit(child, [*path, child])
+        state[node] = 2
 
-    for name in subs:
-        if not state.get(name):
-            visit(name, [name])
+    for node in nodes:
+        if not state.get(node):
+            visit(node, [node])
 
 
 def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, Any]:
     """Las medidas que el uso da al subconjunto: pares «medida valor»."""
     known = {x.name for x in sub_block.body if x.kind == "param"}
+    origin = f"la biblioteca «{stmt.word}»" if stmt.library else f"el conjunto «{stmt.word}»"
+    example = f"biblioteca.{stmt.word}" if stmt.library else stmt.word
     out: dict[str, Any] = {}
     terms, i = stmt.terms, 0
     while i < len(terms):
         key = terms[i]
         if not isinstance(key, s.Name):
-            raise Wrong(f"en el uso de «{stmt.word}» se escribe «medida valor»: sobra «{s.show(key)}».", f"Ejemplo: use copia = {stmt.word} largo 40 mm")
+            raise Wrong(f"en el uso de {origin} se escribe «medida valor»: sobra «{s.show(key)}».", f"Ejemplo: use copia = {example} largo 40 mm")
         if key.id not in known:
-            raise Wrong(f"el conjunto «{stmt.word}» no tiene la medida «{key.id}».{close(key.id, known)}", f"Medidas: {', '.join(sorted(known)) or 'ninguna'}.")
+            raise Wrong(f"{origin[0].upper() + origin[1:]} no tiene la medida «{key.id}».{close(key.id, known)}", f"Medidas: {', '.join(sorted(known)) or 'ninguna'}.")
         if key.id in out:
-            raise Wrong(f"en el uso de «{stmt.word}», «{key.id}» está dos veces.", "Da cada medida una sola vez.")
+            raise Wrong(f"en el uso de {origin}, «{key.id}» está dos veces.", "Da cada medida una sola vez.")
         if i + 1 >= len(terms):
-            raise Wrong(f"falta el valor de «{key.id}» en el uso de «{stmt.word}».", f"Ejemplo: use copia = {stmt.word} {key.id} 40 mm")
+            raise Wrong(f"falta el valor de «{key.id}» en el uso de {origin}.", f"Ejemplo: use copia = {example} {key.id} 40 mm")
         out[key.id] = value(terms[i + 1], scope, words=True)
         i += 2
     return out
@@ -1650,6 +2544,21 @@ def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, 
 def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                         density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
                         bought: Callable[[str], Any] | None = None) -> _BuiltAssembly:
+    """Ejecuta un conjunto; si viene de la biblioteca, un fallo dice de qué componente es."""
+    try:
+        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought)
+    except A3DError as error:
+        if not block.library:
+            raise
+        prefix = f"En la biblioteca «{block.library}»"
+        if error.message.startswith(prefix):
+            raise
+        raise A3DError(error.code, f"{prefix}: {error.message}", status=error.status, hint=error.hint, details=error.details) from None
+
+
+def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
+                              density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
+                              bought: Callable[[str], Any] | None = None) -> _BuiltAssembly:
     """Ejecuta un conjunto en sus propios ejes: piezas, copias, subconjuntos, uniones y encajes."""
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
     common_engine = Engine(program, original, cache, quick, bought=bought)
@@ -1673,29 +2582,32 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
             sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
             out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
                            list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
-                           bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied))
+                           bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears))
             piece_sources[item.name] = _PieceSource(line, out, scope)
             skipped += out.skipped
             reused += out.reused
             continue
         st: s.Stmt = item
-        if st.word not in program.subassemblies:
-            raise s.fail([s.Problem(line, f"«{st.name}»: no existe el conjunto «{st.word}».{close(st.word, program.subassemblies)}",
-                                    f"Conjuntos declarados: {', '.join(program.subassemblies) or 'ninguno'}.")], "forge_failed")
-        if st.word in stack:
-            at = stack.index(st.word)
-            loop = " -> ".join([*stack[at:], st.word])
+        declared_subs = program.library if st.library else program.subassemblies
+        if st.word not in declared_subs:
+            where = "en la biblioteca" if st.library else "el conjunto"
+            have = f"{'Entradas de la biblioteca' if st.library else 'Conjuntos declarados'}: {', '.join(declared_subs) or 'ninguno'}."
+            raise s.fail([s.Problem(line, f"«{st.name}»: no existe {where} «{st.word}».{close(st.word, declared_subs)}", have)], "forge_failed")
+        node = f"biblioteca.{st.word}" if st.library else st.word
+        if node in stack:
+            at = stack.index(node)
+            loop = " -> ".join([*stack[at:], node])
             raise s.fail([s.Problem(line, f"el conjunto «{st.word}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
         if depth + 1 > MAX_SUB_LEVELS:
             raise s.fail([s.Problem(line, f"un conjunto lleva más de {MAX_SUB_LEVELS} niveles de subconjuntos.", "Quita un nivel o declara ese trozo como una pieza.")], "forge_failed")
         try:
-            overrides = _use_overrides(st, program.subassemblies[st.word], common_scope)
+            overrides = _use_overrides(st, declared_subs[st.word], common_scope)
         except Wrong as w:
             raise s.fail([s.Problem(line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
-        key = (st.word, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
+        key = (node, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
         template = templates.get(key)
         if template is None:
-            template = _run_assembly_block(program, program.subassemblies[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, st.word), templates, bought)
+            template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought)
             templates[key] = template
             reused += template.result.reused
         extra_checks += template.result.checks
@@ -1711,10 +2623,17 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
     pairs: dict[frozenset[str], str] = {}
     fit_names: set[str] = set()
     groups: dict[str, int] = {}
-    places = [x for x in block.body if x.kind == "place"]
+    couplings: list[CouplingOut] = []
+    coupling_names: set[str] = set()
+    meshes: list[MeshOut] = []
+    places = [x for x in block.body if x.kind in ("place", "mesh")]
     for st in places:
         try:
-            _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs, groups)
+            if st.kind == "mesh":
+                _apply_mesh(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, meshes)
+            else:
+                _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs, groups,
+                             couplings, coupling_names, meshes)
         except Wrong as w:
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for name, source in piece_sources.items():
@@ -1727,7 +2646,7 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
     pieces = [state.out for state in ordered]
     notes += _unmatched_patterns(piece_sources, copies_by_source)
     try:
-        notes += _check_overlaps(pieces)
+        notes += _check_overlaps(pieces, [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]])
     except Wrong as w:
         raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
     for st in block.body:
@@ -1741,12 +2660,46 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
                     fits.append(_apply_fit(one, states, common_scope, fit_names))
         except Wrong as w:
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+    joints_by_name = {j.name: j for j in joints}
+    for st in block.body:
+        if st.kind not in ("couple", "coupling"):
+            continue
+        try:
+            couplings.append(_apply_coupling(st, states, common_scope, joints_by_name, coupling_names))
+        except Wrong as w:
+            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+    try:
+        _check_couplings(couplings, joints_by_name)
+    except Wrong as w:
+        raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+    clears: list[travel.ClearOut] = []
+    reaches: list[travel.ReachOut] = []
+    late_checks: list[dict[str, Any]] = []
+    for st in block.body:
+        if st.kind not in ("clear", "reach"):
+            continue
+        if quick:  # Al arrastrar una medida no hay segundos para recorrer el movimiento: se hace al soltarla
+            skipped.append(f"{st.kind} {st.name}")
+            continue
+        if block.reusable:
+            raise s.fail([s.Problem(st.line, f"«{st.kind}» no vale dentro del subconjunto «{block.name}»: sus copias cambian los nombres de las piezas.", "Escribe la regla en el conjunto principal, con las piezas ya colocadas.")], "forge_failed")
+        try:
+            if st.kind == "clear":
+                outcome, check = _apply_clear(st, pieces, joints, fits, couplings, common_scope)
+                clears.append(outcome)
+            else:
+                outcome, check = _apply_reach(st, states, pieces, joints, couplings, common_scope)
+                reaches.append(outcome)
+            late_checks.append(check)
+        except Wrong as w:
+            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for p in pieces:
         notes += p.notes
     shared = _shared_groups(pieces)
     result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
-                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared)
+                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches)
     _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
+    result.checks.extend(late_checks)
     return _BuiltAssembly(result, ordered)
 
 
@@ -1760,6 +2713,9 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     block = program.assembly
     if block is None:
         raise A3DError("not_assembly", "ese diseño es una pieza, no un conjunto.", status=422, hint="Para una pieza usa engine.make.")
+    from . import library
+
+    library.attach(program)
     _check_subassemblies(program)
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
     known = {x.name for x in common_stmts if x.kind == "param"}
@@ -1789,4 +2745,5 @@ def make(source: str, params: dict[str, Any] | None = None, original: Any = None
     return out
 
 
-__all__ = ["AssemblyResult", "Drawn", "Engine", "FitOut", "JointOut", "PieceOut", "Result", "Shape", "make", "make_assembly"]
+__all__ = ["AssemblyResult", "CouplingOut", "Drawn", "Engine", "FitOut", "GearOut", "JointOut", "MeshOut", "PieceOut", "Result", "Shape", "make", "make_assembly",
+           "travel"]

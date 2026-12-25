@@ -60,7 +60,7 @@ def set_context(ctx: Context, p: ContextParams) -> dict[str, Any]:
 def design_key(project: Project) -> str:
     doc = project.document
     parts = [(p.id, p.geometry, p.material, p.density, p.supply, p.visible, [round(v, 3) for v in (*p.home.position, *p.home.quat)]) for p in doc.parts.values()]
-    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()]
+    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()] + [c.model_dump(exclude={"name"}) for c in doc.couplings.values()]
     return hashlib.sha256(json.dumps([parts, joints, context(doc), sorted(k for k in project.results if k.startswith("fea/"))], sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 

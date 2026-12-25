@@ -85,11 +85,42 @@ place, una vez por pieza; la de referencia, antes:
   place p at [x, y, z] dir x turn 30 deg         su origen en ese punto y su Z hacia dir
   place p on otra.paso.top at [x, y] lift 2 mm   apoyada en una cara plana, desde su centro
   place p on axis otra.paso.side lift 5 mm flip  su Z en el eje de un cilindro o agujero, desde donde empieza; flip le da la vuelta
-joint nombre = fixed | revolute | slider base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b. Una por pareja de piezas.
+joint nombre = fixed | revolute | slider | ball | cylindrical base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b (y slide a to b en cylindrical). Un motor se declara en la unión (tema coupled). Una por pareja de piezas.
 fit nombre = eje in agujero kind press | snap | turn | slide clearance holgura. Es por lado y se comprueba: el agujero mide eje + 2*holgura.
 SE NIEGA si dos piezas se cortan al montarlas. No mira los choques al mover: para eso, motion.
 CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto.
 COPIAS Y SUBCONJUNTOS: tema subassemblies (place con varios puntos, fila o círculo; assembly con nombre y medidas de entrada)."""
+
+COUPLED = """UNIONES ACOPLADAS, ENGRANAJES Y MOTORES (tema coupled)
+
+UNIONES. fixed, revolute, slider, ball y cylindrical. ball lleva su punto (at o una cara) y topes en grados. cylindrical gira y avanza por el mismo eje: limits para el giro (grados) y slide para el avance (mm).
+  joint r = ball base bola at [0, 0, 10] mm limits -30 deg to 30 deg
+  joint c = cylindrical base eje on base.eje.side limits -90 deg to 90 deg slide 0 mm to 8 mm
+MOTOR. En una unión móvil: motor torque 2 Nm speed 60 deg/s (giros) o motor force 20 N speed 30 mm/s (avances). Dice qué motor lleva, apagado: se enciende en la junta. Una rótula o una unión fija no lo admiten.
+ENGRANAR Y COLOCAR. Mesh coloca la pieza B engranada con A, con distancia entre ejes y giro inicial calculados (también corona interior y desplazamiento de perfil):
+  mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
+  place salida on gear intermedio.pinon with salida.rueda
+ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la primera:
+  couple etapa = gear giro1 entrada.rueda giro2 intermedio.grande   // dientes; exterior gira al revés, corona al mismo lado
+  couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack
+  couple husillo = screw giro desliza pitch 2 mm
+  couple correa = belt giro1 rueda1 giro2 rueda2   // o belt giro1 giro2 ratio 2, o ratio giro1 giro2 2
+Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. En el proyecto, mover una de esas juntas mueve la otra, también en la física.
+SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) unos ejes que no son paralelos, ruedas que no están a la distancia de engranar y uniones que no salen de la misma pieza (en un planetario con el brazo móvil, todas salen del brazo). Un tren de tres ruedas sí vale."""
+
+MOTION = """CHOQUES EN TODO EL MOVIMIENTO Y ALCANCE (tema motion)
+
+`clear` recorre las uniones entre sus topes y busca choques; `reach` da la caja o la nube de puntos a la que llega una cara y si llega a un punto. Son reglas del conjunto: se escriben después de las piezas, con nombre.
+  clear libre = min 0.5 mm time 15 s "el brazo gira sin chocar"
+  reach punta = brazo.pie.end box at [80 mm, 0, 5 mm] tolerance 0.1 mm "llega al tope"
+  reach barrido = brazo.pie.end cloud samples 300
+
+CLEAR. Recorre cada unión entre sus topes. Las acopladas se mueven juntas. Primero mueve cada una por separado y sus extremos; después combinaciones repartidas y repetibles (Halton) y afina alrededor de lo más cercano a chocar. Dice qué dos piezas chocan, los valores de cada unión en el primer contacto y cuánto se meten, más la holgura mínima y dónde ocurre. Descarta por cajas, busca con mallas de error conocido y confirma con el sólido exacto. Las piezas que siempre se tocan (un eje y su soporte) no son choque; las unidas por una unión se miran con la misma vara que en el montaje. `min` exige además una holgura mínima. `time` corta en segundos; si se corta, el resultado dice que está incompleto y `ok` es falso.
+Siempre se devuelven `positions` (cuántas posiciones se miraron) y un aviso: no encontrar un choque no demuestra que no exista en todo el movimiento. Es aproximado. No se pueden recorrer uniones que formen un ciclo, ni escribir `clear` o `reach` dentro de un subconjunto reutilizable.
+
+REACH. `box` (por defecto) da la caja que barre la cara elegida; `cloud` da una nube de puntos (`samples` como máximo). Con `at [x, y, z]` dice si la cara llega al punto, con qué distancia y en qué valores de las uniones; `tolerance` (0.1 mm por defecto) decide qué es llegar. También es aproximado y dice cuántas posiciones miró.
+
+La ayuda de cada campo está en la referencia. Al arrastrar una medida en el editor estas reglas se saltan y salen en `skipped`: se calculan al soltar."""
 
 SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
 
@@ -182,13 +213,14 @@ MASAS: blob suma y carve quita. blob|carve MASA campos… soft r (radio del empa
   y cualquier forma de add: box, cylinder, cone, revolve, profile, gear, un dibujo plano… Van con at, dir, turn y lift; no con on.
   El centro de sphere, ellipsoid y cushion está en `at`; box, cylinder, cone tienen ahí su base, como en add.
 RETOQUES: llevan r (radio de la zona, con caída suave), y at (un punto, o varios) o path (un recorrido), y mirror.
-  swell by h (infla) · dent depth h (hunde) · pull by [x, y, z] (arrastra) · pinch by h (junta hacia la línea) · smooth [by s] · flatten [dir d]
+  swell by h (infla) · dent depth h (hunde) · pull by [x, y, z] (arrastra) · pinch by h (levanta un filo) · smooth [by s] (redondea con radio s; sin él r/3; `smooth all [by s]`, toda la pieza) · flatten [dir d]
   Tope de fuerza: swell y dent 0,5·r, pull 0,55·r, pinch 0,35·r. El punto va sobre la superficie; si queda fuera, el error dice a cuánto y dónde está.
 TEXTURAS (hunden, en la zona): ribs pitch p depth h [dir d] (anillos) · flutes count n depth h [dir d] (canales alrededor de un eje que pasa por la zona) · grain pitch p depth h (rugosidad). h como mucho p/2.
 DETALLE: `detail` (solo en el primer blob) es el lado de la celda. Sin él sale del tamaño. Lo más fino que se ve: masas de 2 celdas, texturas con paso de 4.
 LO EXACTO va después de esculpir: add, cut, keep y hole (repeat, spin, mirror de esos pasos). Un hole de 8 mm mide 8 mm (±0,003) y un corte plano es plano. Se colocan con at y dir, o con on sobre la cara plana que dejó un corte: hole 8 mm on base.end.
 CARAS: cada masa da paso.skin (la piel que le toca); un corte exacto da sus caras de siempre (base.end, agujero.side).
-NO SE PUEDE: round, chamfer, hollow, push, sheet, assembly, STEP ni resistencia: es una malla. Redondea con soft o con smooth. Para vaciar, carve.
+EN UN ASSEMBLY va como cualquier pieza, por sus caras exactas: corte plano donde apoya, taladro donde gira (place, joint, fit). La piel no sirve de referencia.
+NO SE PUEDE: round, chamfer, hollow, push, sheet, alojarla con pocket ni STEP: es una malla. La resistencia sí se calcula (`fea`), como borrador. Redondea con soft o con smooth. Para vaciar, carve.
 PARA ACERTAR: construye de grande a pequeño; que cada masa se meta bien en la anterior; soft menor que la masa; mira la imagen desde varios ángulos y corrige."""
 
 
@@ -203,9 +235,9 @@ def _line(e: Entry) -> str:
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej.: {last(x)}" for x in SHAPES.values()),
-                      "", "OPERACIONES", *(f"{_line(x)}  Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
-                      "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ESCULPIR (mangos, figuras): tema sculpt",
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values()),
+                      "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
+                      "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR (mangos, figuras): tema sculpt. CHOQUES Y ALCANCE: tema motion. BIBLIOTECA de robótica: tema biblioteca",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -223,14 +255,22 @@ def topic(name: str) -> str:
     table = {**OPS, **ASSEMBLY_OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
     if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
         return ASSEMBLY
+    if name in ("coupled", "couplings", "couple", "coupling", "acoples", "acople", "motor", "motores", "ball", "cylindrical", "mesh", "engranar"):
+        return COUPLED
     if name in ("subassemblies", "subassembly", "subconjunto", "subconjuntos", "copias", "repetir"):
         return SUBASSEMBLIES
+    if name in ("motion", "movimiento", "clear", "reach", "alcance", "choques", "colisiones"):
+        return MOTION
     if name in ("surfaces", "superficies", "surface", "superficie"):
         return SURFACES
     if name in ("bought", "purchased", "compradas", "comprada", "montajes", "mounts"):
         return BOUGHT
     if name in ("sculpt", "esculpir", "esculpido", "organico", "orgánico"):
         return SCULPT
+    if name in ("biblioteca", "bibliotecas", "library", "libreria", "librería"):
+        from . import library
+
+        return library.help_text()
     if name in MASSES or name in SCULPTS:
         e = MASSES.get(name) or SCULPTS[name]
         return describe(e) + "\n\nCómo se combina con lo demás: tema sculpt."

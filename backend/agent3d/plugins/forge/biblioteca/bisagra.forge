@@ -1,0 +1,53 @@
+forgedown 1
+// @título: Bisagra de tres nudillos con tornillo M3 como pasador
+// @imprime: Las dos hojas planas, con el eje paralelo a la cama; los nudillos apoyan de canto, sin soportes. PETG.
+// @tornillos: Un M3 de cabeza cilíndrica de largo - 5 mm (M3 x 35 para 40 mm) y una tuerca M3, comprados; cuatro M4 avellanados para fijar las hojas.
+// @montaje: Junta los nudillos, pasa el tornillo desde el lado -X y enrosca la tuerca en su hueco por +X, sin apretar: la hoja móvil tiene que girar.
+// @caras: hoja_fija.placa.bottom, hoja_movil.placa.bottom (apoyos), taladros de cada hoja en anclajes.side.
+// @nota: Gira de 0 (abierta, plana) a 180 grados (cerrada). Solo el cierre tiene tope propio (las hojas se tocan cara con cara); el de 0 lo pone el mueble donde se monte.
+assembly "Bisagra" {
+  material petg
+  param largo   = 40 mm in 30..80 "Largo de la bisagra"
+  param ala     = 22 mm in 18..40 "Ancho de cada hoja"
+  param grueso  = 4.6 mm in 4.5..6 "Grosor de las hojas (y radio de los nudillos)"
+  param holgura = 0.2 mm in 0.15..0.35 "Holgura por lado en el giro"
+
+  let r     = grueso
+  let tercio = largo/3
+  let juego = 0.3 mm
+  let libre = r + 0.6 mm
+  let y_torn = ala - 6 mm
+
+  piece hoja_fija "Hoja fija" {
+    placa    = add box [largo, ala - libre, grueso] at [0, -(ala + libre)/2, 0]
+    canto    = round 3 mm edges placa.left & placa.front + placa.right & placa.front
+    puente_a = add box [tercio - juego, libre, grueso] at [-largo/2 + (tercio - juego)/2, -libre/2, 0]
+    puente_b = add box [tercio - juego, libre, grueso] at [largo/2 - (tercio - juego)/2, -libre/2, 0]
+    nudillo_a = add cylinder d 2*r h tercio - juego at [-largo/2, 0, grueso] dir x
+    nudillo_b = add cylinder d 2*r h tercio - juego at [largo/2 - tercio + juego, 0, grueso] dir x
+    pasador  = cut cylinder d 3.2 mm h largo + 2 mm at [-largo/2 - 1 mm, 0, grueso] dir x
+    cabeza   = cut cylinder d 6 mm h 5.1 mm at [-largo/2 - 0.1 mm, 0, grueso] dir x
+    tuerca   = cut prism sides 6 across 5.7 mm h 2.8 mm at [largo/2 - 2.7 mm, 0, grueso] dir x
+    anclajes = hole M4 on placa.end at [[-largo/2 + 8 mm, -y_torn + (ala + libre)/2], [largo/2 - 8 mm, -y_torn + (ala + libre)/2]] countersink
+  }
+  piece hoja_movil "Hoja móvil" {
+    placa    = add box [largo, ala - libre, grueso] at [0, (ala + libre)/2, 0]
+    canto    = round 3 mm edges placa.left & placa.back + placa.right & placa.back
+    puente   = add box [tercio - juego, libre, grueso] at [0, libre/2, 0]
+    nudillo  = add cylinder d 2*r h tercio - juego at [-(tercio - juego)/2, 0, grueso] dir x
+    pasador  = cut cylinder d 3 mm + 2*holgura h largo + 2 mm at [-largo/2 - 1 mm, 0, grueso] dir x
+    anclajes = hole M4 on placa.end at [[-largo/2 + 8 mm, y_torn - (ala + libre)/2], [largo/2 - 8 mm, y_torn - (ala + libre)/2]] countersink
+  }
+  piece tornillo "Tornillo M3" {
+    cabeza = add cylinder d 5.5 mm h 3 mm at [0, 0, 0]
+    cana   = add cylinder d 3 mm h largo - 5 mm at [0, 0, 3 mm]
+    supply buy
+    material steel
+  }
+  place hoja_fija at [0, 0, 0]
+  place hoja_movil at [0, 0, 0]
+  place tornillo at [-largo/2 + 2 mm, 0, grueso] dir x
+  joint pasador_fijo = fixed hoja_fija tornillo
+  joint giro = revolute hoja_fija hoja_movil axis x at [0, 0, grueso] limits 0 deg to 180 deg
+  fit eje = tornillo.cana.side in hoja_movil.pasador.side kind turn clearance holgura
+}

@@ -1,0 +1,57 @@
+forgedown 1
+// Planetario simple con el portasatélites fijo: sol, tres planetas y corona.
+// Los dientes salen de múltiplos para que los planetas a 120° encajen también
+// en la corona con cualquier valor de las medidas de entrada.
+assembly "Planetario" {
+  material pla
+  param tercios_sol = 6 in 6..7 "Dientes del sol, en múltiplos de 3"
+
+  let modulo    = 1 mm
+  let d_sol     = 3 * tercios_sol
+  let d_planeta = 18
+  let d_corona  = d_sol + 2 * d_planeta
+  let ancho     = 4 mm
+  let eje       = 5 mm
+  let holgura   = 0.02 mm
+  let rueda     = modulo * d_corona / 2
+  must d_corona > d_sol + 4 "que la corona deje sitio a los planetas"
+
+  piece base "Base" {
+    p = add box [200, 200, 3] mm at [0, 0, 0]
+  }
+  piece sol "Sol" {
+    r = add gear module modulo teeth d_sol h ancho gap holgura bore eje at [0, 0, 0]
+  }
+  piece corona "Corona" {
+    r = add gear module modulo teeth d_corona h ancho gap holgura internal outer 2 * rueda + 8 * modulo at [0, 0, 0]
+  }
+  piece p1 "Planeta 1" {
+    r = add gear module modulo teeth d_planeta h ancho gap holgura bore 4 mm at [0, 0, 0]
+  }
+  piece p2 "Planeta 2" {
+    r = add gear module modulo teeth d_planeta h ancho gap holgura bore 4 mm at [0, 0, 0]
+  }
+  piece p3 "Planeta 3" {
+    r = add gear module modulo teeth d_planeta h ancho gap holgura bore 4 mm at [0, 0, 0]
+  }
+
+  place base at [0, 0, -5 mm]
+  place sol at [0, 0, 0]
+  place corona at [0, 0, 0]
+  mesh malla1 = sol.r p1.r turn 0 deg
+  mesh malla2 = sol.r p2.r turn 120 deg
+  mesh malla3 = sol.r p3.r turn 240 deg
+
+  joint g_sol    = revolute base sol on sol.r.bore limits -180 deg to 180 deg motor torque 1 Nm speed 120 deg/s
+  joint g_corona = revolute base corona on corona.r.outer limits -180 deg to 180 deg
+  joint g_p1     = revolute base p1 on p1.r.bore limits -180 deg to 180 deg
+  joint g_p2     = revolute base p2 on p2.r.bore limits -180 deg to 180 deg
+  joint g_p3     = revolute base p3 on p3.r.bore limits -180 deg to 180 deg
+
+  couple c1 = gear g_sol sol.r g_p1 p1.r
+  couple c2 = gear g_p1 p1.r g_corona corona.r
+  couple d1 = gear g_sol sol.r g_p2 p2.r
+  couple d2 = gear g_p2 p2.r g_corona corona.r
+  couple e1 = gear g_sol sol.r g_p3 p3.r
+  couple e2 = gear g_p3 p3.r g_corona corona.r
+}

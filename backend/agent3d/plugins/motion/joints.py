@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
-from ...core.models import Document, FaceRef, Joint, JointType, Limits, Motor, Vec3
+from ...core.models import Coupling, Document, FaceRef, Joint, JointType, Limits, Motor, Vec3
 from ...core.project import new_id
 from .hardware import Link, idle_leaves, is_hardware, settle
 from .kinematics import DOFS, UNIT, WORLD, Mechanism, inverse, limits_of, matrix_pose, pose_matrix
@@ -118,9 +118,8 @@ class SuggestParams(Params):
 @command("joints.suggest", "Proponer ejes", targets=lambda p: [x for x in (p.parent, p.child) if x],
          examples=[{"child": "p_puerta", "parent": "p_marco"}])
 def suggest(ctx: Context, p: SuggestParams) -> dict[str, Any]:
-    """Busca dónde podría ir una junta entre dos piezas mirando su geometría: cilindros con el mismo eje (un perno en su
-    agujero) y caras planas apoyadas. Devuelve hasta 8 opciones, la más probable primero, con el `origin` (mm, mundo) y el
-    `axis` listos para joints.create. Es una propuesta geométrica: no sabe qué movimiento quieres."""
+    """Busca en la geometría dónde podría ir una junta entre dos piezas: cilindros con el mismo eje y caras planas apoyadas.
+    Hasta 8 opciones, la más probable primero, con `origin` y `axis` listos para joints.create."""
     child = ctx.part(p.child)
     cyl, flat = _features(ctx.doc, child)
     options: list[dict[str, Any]] = []
@@ -307,6 +306,9 @@ def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
     new = Joint.model_validate(data)
     ctx.doc.joints[j.id] = new
     notes = validate(ctx.doc, new)
+    if DOFS[new.type][:1] != DOFS[j.type][:1] and any(j.id in (c.first, c.second) for c in ctx.doc.couplings.values()):
+        ctx.doc.couplings = {k: c for k, c in ctx.doc.couplings.items() if j.id not in (c.first, c.second)}
+        notes.append("Al cambiar el tipo se quitó su acople con otras juntas.")
     refresh_values(ctx.doc)
     mech = Mechanism.build(ctx.doc)
     lim = limits_of(new)[0] if new.type != "fixed" else None
@@ -326,7 +328,67 @@ def delete(ctx: Context, p: DeleteParams) -> dict[str, Any]:
         get_joint(ctx.doc, jid)
     for jid in set(p.joints):
         del ctx.doc.joints[jid]
+    ctx.doc.drop_loose_couplings()
     return {"deleted": len(set(p.joints))}
+
+
+class CoupleParams(Params):
+    first: str
+    second: str
+    ratio: float | None = Field(None, description="Avance de second por cada grado o mm de first; negativo = al revés. null las suelta")
+    kind: Literal["gear", "rack", "screw", "belt", "ratio"] = "ratio"
+
+
+@command("joints.couple", "Acoplar juntas", kind="edit", examples=[{"first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"}])
+def couple(ctx: Context, p: CoupleParams) -> dict[str, Any]:
+    """Liga dos juntas: mover una mueve la otra, también en la física. Ruedas de 20 y 40 dientes: -0.5; husillo de paso 2 mm: 2/360."""
+    doc, a, b = ctx.doc, get_joint(ctx.doc, p.first), get_joint(ctx.doc, p.second)
+    if a.id == b.id:
+        raise A3DError("couple_same", "Una junta no se acopla consigo misma.", hint="Elige dos juntas.")
+    old = next((c for c in doc.couplings.values() if {c.first, c.second} == {a.id, b.id}), None)
+    if p.ratio is None:
+        if old is None:
+            raise A3DError("couple_none", f"«{a.name}» y «{b.name}» no están acopladas.", hint="Los acoples están en joints.list.")
+        del doc.couplings[old.id]
+        return {"coupling": None}
+    for j in (a, b):
+        if j.type in ("fixed", "ball"):
+            raise A3DError("couple_type", f"«{j.name}» no tiene un giro o un avance que acoplar.", hint="Usa una junta de giro, de avance o cilíndrica.")
+    if not np.isfinite(p.ratio) or abs(p.ratio) < 1e-9:
+        raise A3DError("couple_ratio", "La relación no puede ser cero.", hint="Para soltarlas, repite sin ratio.")
+    link = Coupling(id=old.id if old else new_id("k"), name=old.name if old else f"{a.name} y {b.name}", kind=p.kind, first=a.id, second=b.id, ratio=p.ratio)
+    doc.couplings[link.id] = link
+    if clash := contradiction(doc):
+        raise A3DError("couple_loop", f"Ese acople contradice a «{clash.name}»: las juntas tendrían que moverse a dos velocidades a la vez.",
+                       hint="Revisa el signo y la relación. No se ha cambiado nada.")
+    mech = Mechanism.build(doc, prefer=a.id)
+    if a.value or b.value:  # Se mide desde el montaje: la segunda va adonde le toca
+        t, q = mech.solve(a, mech.values(a))
+        mech.apply(t)
+        for jid, v in q.items():
+            doc.joints[jid].value = round(v[0], 6) + 0.0
+    return {"coupling": link.model_dump()}
+
+
+def contradiction(doc: Document) -> Coupling | None:
+    """El acople que no cuadra con los demás, si lo hay: en un lazo, la relación tiene que volver a ser la misma."""
+    speed: dict[str, float] = {}
+    for start in doc.couplings.values():
+        if start.first in speed:
+            continue
+        speed[start.first] = 1.0
+        queue = [start.first]
+        while queue:
+            here = queue.pop()
+            for c in doc.couplings.values():
+                if here in (c.first, c.second):
+                    other, v = (c.second, speed[here] * c.ratio) if here == c.first else (c.first, speed[here] / c.ratio)
+                    if other not in speed:
+                        speed[other] = v
+                        queue.append(other)
+                    elif abs(speed[other] - v) > 1e-6 * abs(v):
+                        return c
+    return None
 
 
 class HardwareParams(Params):
@@ -335,9 +397,8 @@ class HardwareParams(Params):
 
 @command("joints.fix_hardware", "Fijar la tornillería", kind="edit", examples=[{}, {"parts": ["p_1a2b3c4d"]}])
 def fix_hardware(ctx: Context, p: HardwareParams) -> dict[str, Any]:
-    """Convierte en uniones fijas las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más: es lo que llega de muchos CAD. El mecanismo
-    se mueve igual, y la lista y los cálculos se aligeran. No toca juntas con motor, límites o que use algo del proyecto. `doubtful` = piezas pequeñas que también giran sueltas y
-    no lo dicen en su nombre: míralas y, si son tornillería, repite con `parts`."""
+    """Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo giro no mueve nada más, como las que llegan de muchos CAD. El mecanismo se mueve igual.
+    No toca juntas con motor, límites o en uso. `doubtful` = piezas pequeñas que también giran sueltas: míralas y, si son tornillería, repite con `parts`."""
     doc = ctx.doc
     for x in p.parts:
         ctx.part(x)
@@ -375,6 +436,7 @@ def list_(ctx: Context) -> dict[str, Any]:
     return {
         "joints": [r for r in rows if r not in short],
         **({"fixed": [{k: r[k] for k in ("id", "name", "parent", "child")} for r in short]} if short else {}),
+        **({"couplings": [c.model_dump() for c in ctx.doc.couplings.values()]} if ctx.doc.couplings else {}),
         "rigid_groups": [ids for ids in mech.bodies if len(ids) > 1],
         "loose_parts": [pid for pid in ctx.doc.parts if pid not in used],
         "grounded": any(j.parent is None for j in ctx.doc.joints.values()),

@@ -1012,7 +1012,7 @@ punta = pull at [0, 0, 40] mm r 12 mm by [0, -3, 5] mm
 ```
 
 ### `pinch`
-Pellizca: junta la superficie hacia un punto o un recorrido, para marcar un filo suave o una costura.
+Pellizca: levanta un filo suave o una costura a lo largo de un punto o un recorrido.
 
 | Campo | Qué es | |
 |---|---|---|
@@ -1020,28 +1020,29 @@ Pellizca: junta la superficie hacia un punto o un recorrido, para marcar un filo
 | `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
 | `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
 | `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
-| `by` | Cuánto se arrima. Longitud mayor que 0 | obligatorio |
+| `by` | Altura del filo. Longitud mayor que 0 | obligatorio |
 
 ```
 cuerpo = blob sphere 40 mm at [0, 0, 20] mm
-filo = pinch path [[0, -18, 30], [0, -12, 36], [0, 0, 40]] mm r 10 mm by 2.5 mm
+filo = pinch path [[0, -18, 30], [0, -12, 36], [0, 0, 40]] mm r 10 mm by 2 mm
 ```
 
 ### `smooth`
-Alisa la zona: lima bultos, rincones y costuras entre masas.
+Redondea una zona o toda la pieza: quita aristas vivas, rincones y costuras sin ondas en el borde.
 
 | Campo | Qué es | |
 |---|---|---|
 | `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
 | `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
-| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `r` | Radio de la zona. Sin `all` es obligatorio. Longitud mayor que 0 |  |
 | `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
-| `by` | A cuántos mm a la redonda se promedia. Sin él, r/5. Longitud mayor que 0 |  |
+| `by` | Radio del redondeo. Sin él, r/3; con `all`, 1 mm o 1,5 celdas. Longitud mayor que 0 |  |
+| `all` | Alisa toda la pieza, sin zona: no lleva `at`, `path`, `r` ni `mirror`. Palabra suelta, sin valor |  |
 
 ```
 cuerpo = blob sphere 40 mm at [0, 0, 20] mm
 cabeza = blob sphere 24 mm at [0, -8, 44] mm
-liso = smooth at [0, -14, 34] mm r 14 mm
+liso = smooth at [0, -14, 34] mm r 8 mm by 3 mm
 ```
 
 ### `flatten`

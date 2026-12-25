@@ -31,7 +31,7 @@ def mm(v: float) -> str:
 
 def _key(doc: Document, cable: Cable) -> str:
     rows = [(p.id, p.name, p.geometry, p.visible, p.pose.position, p.pose.quat, p.home.position, p.home.quat) for p in doc.parts.values()]
-    joints = [j.model_dump_json(exclude={"motor", "damping", "friction"}) for j in doc.joints.values()]
+    joints = [j.model_dump_json(exclude={"motor", "damping", "friction"}) for j in doc.joints.values()] + [c.model_dump_json() for c in doc.couplings.values()]
     return hashlib.sha1(repr((cable.model_dump_json(exclude={"color", "spec"}), rows, joints)).encode()).hexdigest()
 
 

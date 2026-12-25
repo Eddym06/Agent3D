@@ -10,6 +10,7 @@ from pydantic import BeforeValidator, Field, ValidationError
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
+from ...core.geometry import GeometryStore
 from ...core.materials import ELASTOMERS, PRINTED, family
 from ...core.models import Document, Face, Model, Part, Vec3
 from ...core.project import new_id
@@ -113,13 +114,24 @@ def to_world(part: Part, v: Vec3 | np.ndarray) -> np.ndarray:
     return rotation(part.pose.quat) @ np.asarray(v, float)
 
 
-def usable(doc: Document, part: Part) -> None:
-    """Explica por qué una pieza no se puede calcular, antes de que nadie pierda tiempo definiendo cargas."""
+def usable(doc: Document, part: Part, store: GeometryStore | None = None) -> None:
+    """Explica por qué una pieza no se puede calcular, antes de que nadie pierda tiempo definiendo cargas.
+
+    Las piezas de malla (STL, 3MF o esculpidas) se calculan rellenando su superficie cerrada de tetraedros; sus caras son zonas."""
     geo = doc.geometries[part.geometry]
     if geo.source == "mesh":
-        raise A3DError("brep_missing", f"«{part.name}» viene de una malla (STL o 3MF) y no se puede calcular su resistencia.",
-                       hint="El cálculo necesita las superficies exactas: importa la pieza en STEP. Con la malla sí puedes medirla, "
-                            "buscar choques y paredes delgadas, y laminarla.", details={"part": part.id})
+        if not geo.faces:
+            raise A3DError("brep_missing", f"«{part.name}» viene de una malla sin zonas de caras y no se puede calcular su resistencia.",
+                           hint="El cálculo necesita las superficies exactas: importa la pieza en STEP. Con la malla sí puedes medirla, "
+                                "buscar choques y paredes delgadas, y laminarla.", details={"part": part.id})
+        if not geo.closed:
+            raise A3DError("mesh_open", f"«{part.name}» no es una malla cerrada y no tiene un volumen fiable.",
+                           status=422, hint="Ciérrala o repárala en tu programa de origen, o importa la pieza en STEP.", details={"part": part.id})
+        if store is not None:
+            from .mesh import mesh_surface
+
+            mesh_surface(geo, store.mesh(geo.id, "fine"), validate=True)
+        return
     if geo.solids != 1 or geo.volume <= 0:
         raise A3DError("not_one_solid", f"«{part.name}» no es un único sólido cerrado (contiene {geo.solids}).",
                        hint="Une sus cuerpos en el CAD o sepáralos en piezas distintas.", details={"solids": geo.solids})
@@ -178,9 +190,10 @@ class CreateParams(Params):
 @command("fea.create_study", "Crear estudio de resistencia", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
 def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     """Empieza un estudio de resistencia de una pieza. Después sujétala con fea.set_fixture, cárgala con fea.set_load y calcula con fea.solve.
-    Necesita una pieza con superficies exactas (STEP) y un solo sólido, y un material con módulo de Young."""
+    Necesita una pieza de un solo sólido, con superficies exactas (STEP) o con una malla cerrada que tenga zonas de caras (STL, 3MF o ForgeDown),
+    y un material con módulo de Young. En una pieza de malla el resultado sale marcado como borrador, porque la forma es aproximada."""
     part = ctx.part(p.part)
-    usable(ctx.doc, part)
+    usable(ctx.doc, part, ctx.geometry)
     if p.material and p.material not in ctx.doc.materials:
         raise NotFound("material", p.material, list(ctx.doc.materials))
     every = studies(ctx.doc)
@@ -278,7 +291,7 @@ def delete(ctx: Context, p: DeleteParams) -> dict[str, Any]:
 class FixtureParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
     fixture: str | None = Field(None, description="Id de una fijación que se quiere cambiar; vacío = añadir otra")
-    faces: list[str] | None = Field(None, description="Ids de cara de la pieza del estudio. Obligatorio al añadir")
+    faces: list[str] | None = Field(None, description="Ids de cara de la pieza del estudio (en una malla, sus zonas). Obligatorio al añadir")
     kind: Literal["fixed", "slide"] | None = Field(None, description="fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala "
                                                    "(en un agujero, gira y desliza como sobre un eje)")
     name: str | None = Field(None, max_length=120)
@@ -297,6 +310,7 @@ def _faces(ctx: Context, study: Study, faces: list[str] | None) -> list[str]:
          examples=[{"faces": ["f_9c8b7a6d"]}, {"faces": ["f_9c8b7a6d"], "kind": "slide"}])
 def set_fixture(ctx: Context, p: FixtureParams) -> dict[str, Any]:
     """Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesita las suficientes para no salir volando.
+    En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces).
     Fijar del todo una cara es más rígido que la realidad y crea picos de tensión falsos en su borde."""
     study = get_study(ctx, p.study)
     if p.fixture:
@@ -333,7 +347,8 @@ class LoadParams(Params):
     {"load": "ld_1a2b3c4d", "value": 80}])
 def set_load(ctx: Context, p: LoadParams) -> dict[str, Any]:
     """Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N·m). La fuerza se reparte por igual en el área:
-    en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo."""
+    en un agujero con un tornillo o un eje la real aprieta solo un lado, así que cerca de él el resultado es orientativo.
+    En una pieza de malla, las caras son sus zonas (los ids de Geometry.faces)."""
     study = get_study(ctx, p.study)
     part = ctx.part(study.part)
     if p.load:

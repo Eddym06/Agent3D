@@ -1,0 +1,96 @@
+forgedown 1
+// @título: Reductora recta de dos etapas con carcasa, los tres ejes apoyados en los dos extremos
+// @imprime: Carcasa y tapa planas, sin soportes. Los ejes, de pie, con soportes bajo las ruedas. PETG o PLA, 4 perímetros, ruedas al 100 %.
+// @tornillos: Cuatro M3 autorroscantes (piloto 2,5) de la tapa a la carcasa; la carcasa se fija con cuatro M4 por sus orejas.
+// @montaje: Mete a la vez los tres ejes en los apoyos de la carcasa, con las ruedas ya engranadas, pon la tapa y sus cuatro M3. La entrada sale por detrás y la salida por delante, las dos con plano.
+// @caras: carcasa.fondo.bottom (lado del motor), carcasa.anclajes.side, entrada.cola.side y salida.punta.side (ejes).
+// @nota: Relación = (rueda_1 / 18) * (rueda_2 / 18). Sin rodamientos: los ejes giran en el plástico (engrasar). No se ha calculado par ni desgaste.
+assembly "Reductora de dos etapas" {
+  material petg
+  param rueda_1 = 36 of [30, 32, 36, 40] "Dientes de la rueda grande de la primera etapa"
+  param rueda_2 = 36 of [36, 40, 44, 48] "Dientes de la rueda de salida"
+  param ancho   = 8 mm in 6..10 "Ancho de las ruedas"
+  param eje     = 8 mm in 6..8 "Diámetro de los muñones"
+  param holgura = 0.2 mm in 0.15..0.35 "Holgura por lado en los apoyos"
+
+  let modulo  = 1.25 mm
+  let a1      = modulo * (18 + rueda_1) / 2
+  let a2      = modulo * (18 + rueda_2) / 2
+  let tip_1   = modulo * (rueda_1 + 2) / 2
+  let tip_2   = modulo * (rueda_2 + 2) / 2
+  let placa   = 5 mm
+  let juego   = 0.4 mm
+  let dentro  = 2*ancho + 3*juego
+  let z_1     = placa + juego
+  let z_2     = z_1 + ancho + juego
+  let z_tapa  = placa + dentro
+  let semi_y  = pick(tip_1 > tip_2, tip_1, tip_2) + 8 mm
+  let x0      = -(modulo*10 + 8 mm)
+  let x1      = a1 + a2 + tip_2 + 8 mm
+  let largo   = x1 - x0
+  let medio   = (x0 + x1) / 2
+  let l_cola  = 14 mm
+
+  must a2 > tip_1 + eje/2 + 1 mm "que la rueda intermedia no roce el eje de salida"
+
+  piece carcasa "Carcasa" {
+    fondo    = add box [largo, 2*semi_y, z_tapa] r 8 mm at [medio, 0, 0]
+    hueco    = cut box [largo - 12 mm, 2*semi_y - 12 mm, dentro + 1 mm] r 5 mm at [medio, 0, placa]
+    esquinas = add cylinder d 10 mm h z_tapa - placa at [[x0 + 6 mm, -semi_y + 6 mm, placa], [x1 - 6 mm, -semi_y + 6 mm, placa], [x0 + 6 mm, semi_y - 6 mm, placa], [x1 - 6 mm, semi_y - 6 mm, placa]]
+    oreja_a  = add box [14 mm, 20 mm, placa] r 4 mm at [x0 - 5 mm, 0, 0]
+    oreja_b  = add box [14 mm, 20 mm, placa] r 4 mm at [x1 + 5 mm, 0, 0]
+    apoyo_in = cut cylinder d eje + 2*holgura h placa + 2 mm at [0, 0, -1 mm]
+    apoyo_me = cut cylinder d eje + 2*holgura h placa + 2 mm at [a1, 0, -1 mm]
+    apoyo_sa = cut cylinder d eje + 2*holgura h placa + 2 mm at [a1 + a2, 0, -1 mm]
+    pilotos  = cut cylinder d 2.5 mm h 10 mm at [[x0 + 6 mm, -semi_y + 6 mm, z_tapa - 9 mm], [x1 - 6 mm, -semi_y + 6 mm, z_tapa - 9 mm], [x0 + 6 mm, semi_y - 6 mm, z_tapa - 9 mm], [x1 - 6 mm, semi_y - 6 mm, z_tapa - 9 mm]]
+    anclajes = cut cylinder d 4.5 mm h placa + 2 mm at [[x0 - 7 mm, 0, -1 mm], [x1 + 7 mm, 0, -1 mm]]
+    borde    = chamfer 0.8 mm edges fondo.bottom & fondo.sides
+  }
+  piece tapa "Tapa" {
+    placa_t   = add box [largo, 2*semi_y, placa] r 8 mm at [medio, 0, 0]
+    canto     = chamfer 0.8 mm edges placa_t.end & placa_t.sides
+    apoyo_in  = cut cylinder d eje + 2*holgura h placa + 2 mm at [0, 0, -1 mm]
+    apoyo_me  = cut cylinder d eje + 2*holgura h placa + 2 mm at [a1, 0, -1 mm]
+    apoyo_sa  = cut cylinder d eje + 2*holgura h placa + 2 mm at [a1 + a2, 0, -1 mm]
+    tornillos = hole M3 on placa_t.end at [[x0 + 6 mm - medio, -semi_y + 6 mm], [x1 - 6 mm - medio, -semi_y + 6 mm], [x0 + 6 mm - medio, semi_y - 6 mm], [x1 - 6 mm - medio, semi_y - 6 mm]] counterbore
+  }
+  piece entrada "Eje de entrada" {
+    rueda  = add gear module modulo teeth 18 h ancho gap 0.15 mm at [0, 0, 0]
+    cola   = add cylinder d eje h z_1 + l_cola at [0, 0, -(z_1 + l_cola)]
+    punta  = add cylinder d eje h z_tapa + placa - z_1 - ancho at [0, 0, ancho]
+    plano  = cut box [eje, 1.2 mm, l_cola - 2 mm] at [0, eje/2 - 0.4 mm, -(z_1 + l_cola)]
+  }
+  piece intermedio "Eje intermedio" {
+    grande = add gear module modulo teeth rueda_1 h ancho gap 0.15 mm at [0, 0, 0]
+    cola   = add cylinder d eje h z_1 at [0, 0, -z_1]
+    cuello = add cylinder d eje + 3 mm h juego at [0, 0, ancho]
+    pinon  = add gear module modulo teeth 18 h ancho gap 0.15 mm at [0, 0, ancho + juego]
+    punta  = add cylinder d eje h z_tapa + placa - z_1 - 2*ancho - juego at [0, 0, 2*ancho + juego]
+  }
+  piece salida "Eje de salida" {
+    rueda  = add gear module modulo teeth rueda_2 h ancho gap 0.15 mm at [0, 0, 0]
+    cola   = add cylinder d eje h z_2 at [0, 0, -z_2]
+    punta  = add cylinder d eje h z_tapa + placa - z_2 - ancho + l_cola at [0, 0, ancho]
+    plano  = cut box [eje, 1.2 mm, l_cola - 2 mm] at [0, eje/2 - 0.4 mm, z_tapa + placa - z_2 + 2 mm]
+  }
+
+  place carcasa at [0, 0, 0]
+  place tapa at [0, 0, z_tapa]
+  place entrada at [0, 0, z_1]
+  mesh malla1 = entrada.rueda intermedio.grande turn 0 deg
+  // Las ruedas tienen dientes pares: la fase de la salida compensa el giro que mesh le da al intermedio.
+  place salida at [a1 + a2, 0, z_2] turn (180 deg - 18 * (180 deg / rueda_1)) / rueda_2
+
+  joint tapa_fija = fixed carcasa tapa
+  joint g_entrada = revolute carcasa entrada on entrada.cola.side limits -180 deg to 180 deg motor torque 0.5 Nm speed 180 deg/s
+  joint g_inter   = revolute carcasa intermedio on intermedio.cola.side limits -180 deg to 180 deg
+  joint g_salida  = revolute carcasa salida on salida.punta.side limits -180 deg to 180 deg
+  couple etapa1 = gear g_entrada entrada.rueda g_inter intermedio.grande
+  couple etapa2 = gear g_inter intermedio.pinon g_salida salida.rueda
+  fit a1_ = entrada.cola.side in carcasa.apoyo_in.side kind turn clearance holgura
+  fit a2_ = entrada.punta.side in tapa.apoyo_in.side kind turn clearance holgura
+  fit a3_ = intermedio.cola.side in carcasa.apoyo_me.side kind turn clearance holgura
+  fit a4_ = intermedio.punta.side in tapa.apoyo_me.side kind turn clearance holgura
+  fit a5_ = salida.cola.side in carcasa.apoyo_sa.side kind turn clearance holgura
+  fit a6_ = salida.punta.side in tapa.apoyo_sa.side kind turn clearance holgura
+}

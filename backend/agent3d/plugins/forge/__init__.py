@@ -126,7 +126,7 @@ def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
 
 
 def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
-    return {p.name: ctx.geometry.add(p.body.shape, p.label) for p in r.pieces}
+    return {p.name: _store(ctx, p.body, p.label) for p in r.pieces}
 
 
 def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str]) -> None:

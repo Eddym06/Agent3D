@@ -1,0 +1,44 @@
+forgedown 1
+// Reductora de dos etapas: entrada, intermedio con dos ruedas y salida.
+// El engrane coloca cada pieza a la distancia entre ejes y con el giro inicial
+// que dictan sus dientes; dos acoples encadenan el giro con su sentido.
+assembly "Reductora de dos etapas" {
+  material pla
+  param d_ent  = 20 in 18..24 "Dientes de entrada"
+  param d_sal  = 40 in 30..40 "Dientes de salida"
+
+  let modulo   = 2 mm
+  let d_grande = 40
+  let d_pinon  = 20
+  let ancho    = 6 mm
+  let eje      = 6 mm
+  let holgura  = 0.1 mm
+  let reduccion = (d_grande * d_sal) / (d_ent * d_pinon)
+  must reduccion > 1 "que reduzca"
+  must reduccion < 10 "que no sea disparatada"
+
+  piece base "Base" {
+    p = add box [480, 180, 3] mm at [0, 0, 0]
+  }
+  piece entrada "Entrada" {
+    r = add gear module modulo teeth d_ent h ancho gap holgura bore eje at [0, 0, 0]
+  }
+  piece intermedio "Intermedio" {
+    grande = add gear module modulo teeth d_grande h ancho gap holgura bore eje at [0, 0, 0]
+    pinon  = add gear module modulo teeth d_pinon h ancho gap holgura bore eje at [0, 0, ancho]
+  }
+  piece salida "Salida" {
+    r = add gear module modulo teeth d_sal h ancho gap holgura bore eje at [0, 0, 0]
+  }
+
+  place base at [0, 0, -5 mm]
+  place entrada at [0, 0, 0]
+  mesh malla1 = entrada.r intermedio.grande
+  mesh malla2 = intermedio.pinon salida.r
+
+  joint g_entrada  = revolute base entrada on entrada.r.bore limits -180 deg to 180 deg motor torque 1 Nm speed 120 deg/s
+  joint g_inter    = revolute base intermedio on intermedio.grande.bore limits -180 deg to 180 deg
+  joint g_salida   = revolute base salida on salida.r.bore limits -180 deg to 180 deg
+  couple etapa1 = gear g_entrada entrada.r g_inter intermedio.grande
+  couple etapa2 = gear g_inter intermedio.pinon g_salida salida.r
+}

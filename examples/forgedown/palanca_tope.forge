@@ -1,0 +1,37 @@
+forgedown 1
+// Palanca que gira entre sus topes sin tocar el tope fijo. La cara del extremo barre la zona
+// de trabajo y llega a la marca; cambiar el largo o el giro máximo mueve las dos cosas.
+assembly "Palanca con tope" {
+  material pla
+  param largo     = 80 mm in 70..90 "Largo de la palanca"
+  param ancho     = 10 mm in 8..12 "Ancho de la palanca"
+  param alto      = 6 mm in 4..8 "Alto de la palanca"
+  param radio     = 5 mm in 4..7 "Radio del tope fijo"
+  param giro_max  = 75 deg in 60..80 "Giro máximo"
+  param distancia = 62 mm in 52..72 "Distancia del tope al eje"
+
+  let angulo_tope = giro_max + 25 deg
+  let x_tope = distancia * cos(angulo_tope)
+  let y_tope = distancia * sin(angulo_tope)
+
+  piece base "Base" {
+    placa = add box [50, 50, 4] mm at [0, 0, -5 mm]
+  }
+  piece palanca "Palanca" {
+    cuerpo = add box [largo, ancho, alto] at [largo / 2, 0, 0]
+  }
+  piece tope "Tope fijo" {
+    poste = add cylinder d 2 * radio h alto at [x_tope, y_tope, 0]
+  }
+
+  place base at [0, 0, 0]
+  place palanca at [0, 0, 0]
+  place tope at [0, 0, 0]
+
+  joint giro = revolute base palanca axis z at [0, 0, 0] limits 0 deg to giro_max
+  joint fijo = fixed base tope
+
+  clear libre = min 0.5 mm time 10 s "la palanca gira sin tocar el tope"
+  reach punta = palanca.cuerpo.right box at [largo * cos(giro_max), largo * sin(giro_max), alto / 2] tolerance 0.5 mm "la punta llega a la marca"
+  reach barrido = palanca.cuerpo.right cloud samples 200
+}

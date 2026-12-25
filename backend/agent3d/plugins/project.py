@@ -162,6 +162,8 @@ def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
     for key in ("groups", "joints", "materials", "annotations", "cables"):
         if key in p.include:
             out[key] = [v.model_dump() for v in getattr(d, key).values()]
+    if "joints" in p.include and d.couplings:
+        out["couplings"] = [c.model_dump() for c in d.couplings.values()]
     if "steps" in p.include:
         out["steps"] = [s.model_dump() for s in d.steps]
     if "session" in p.include:

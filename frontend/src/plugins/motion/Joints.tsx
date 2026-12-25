@@ -274,6 +274,10 @@ export function JointEditor() {
       <dl className="motion-ends">
         <div><dt>{t("motion.moves")}</dt><dd>{name(doc, joint.child)}</dd></div>
         <div><dt>{t("motion.on")}</dt><dd>{name(doc, joint.parent)}</dd></div>
+        {Object.values(doc.couplings ?? {}).filter((c) => c.first === joint.id || c.second === joint.id).map((c) => {
+          const other = doc.joints[c.first === joint.id ? c.second : c.first];
+          return other && <div key={c.id}><dt>{t("motion.follows")}</dt><dd><button type="button" className="motion-link" onClick={() => useMotion.setState({ joint: other.id })}>{other.name}</button></dd></div>;
+        })}
       </dl>
       {joint.type !== "ball" && [...kinds].slice(0, 2).map((k, i) => (
         <LimitRow key={`${joint.id}${i}`} label={kinds.length > 1 ? t(k === "r" ? "motion.limitTurn" : "motion.limitTravel") : t("motion.limits")} kind={k} limits={lim[i] ?? null}
