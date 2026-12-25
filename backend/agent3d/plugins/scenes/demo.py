@@ -31,7 +31,8 @@ from .props import euler, unit
 from .schema import ID, Place, SceneData
 
 MODELS: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "models.json").read_text(encoding="utf-8"))
-Model = Literal["box", "cylinder", "sphere", "screwdriver", "tape_measure", "tape_roll", "wrench", "hammer"]
+Model = Literal["box", "cylinder", "sphere", "screwdriver", "tape_measure", "tape_roll", "wrench", "hammer",
+                "pot", "watering_can", "garden_ball", "gloves", "trowel", "rosemary", "aloe", "bench", "chair"]
 Look = Literal["wood", "steel", "brass", "rubber", "plastic"]
 # Densidad (kg/m³) y rozamiento de cada acabado, para los objetos de forma sencilla.
 LOOKS: dict[str, tuple[float, float]] = {"wood": (650, 0.45), "steel": (7850, 0.35), "brass": (8500, 0.35), "rubber": (1100, 0.9), "plastic": (1150, 0.4)}
@@ -41,14 +42,14 @@ MAX_DEMOS = 20
 
 TEXT = {
     "es": {
-        "title": "{name} en el taller", "work": "Taco de madera", "tighten": "Aprieta", "loosen": "Afloja", "pull": "Tira del taco", "force": "Apriete", "gap": "Apertura",
+        "garden": "{name} en el jardín", "title": "{name} en el taller", "work": "Taco de madera", "tighten": "Aprieta", "loosen": "Afloja", "pull": "Tira del taco", "force": "Apriete", "gap": "Apertura",
         "tug": "Tirón", "start": "Ponlo en marcha", "stop": "Páralo", "turn": "Gira", "push": "Empuja", "open": "Mueve", "back": "Vuelve", "speed": "Giro", "stroke": "Carrera", "position": "Posición", "angle": "Ángulo",
         "ball": "Bola de acero", "block": "Taco suelto", "screwdriver": "Destornillador", "wrench": "Llave combinada", "tape_roll": "Rollo de cinta", "tape_measure": "Cinta métrica", "hammer": "Martillo de peña",
         "a_grip": "Se supone que la mano aprieta hasta {n} N; el diseño no lo dice.", "a_pitch": "Se supone que el husillo avanza {n} mm por vuelta y que la rosca patina por encima de 1500 N: el diseño no lo dice.",
         "a_work": "El taco de {n} mm es de pino (650 kg/m³) y no forma parte del diseño.", "a_anchor": "«{part}» está sujeta al banco.", "a_effort": "Las juntas sin motor se accionan con un esfuerzo corriente: 5 N·m o 300 N.",
     },
     "en": {
-        "title": "{name} in the workshop", "work": "Wooden block", "tighten": "Tighten", "loosen": "Loosen", "pull": "Pull the block", "force": "Clamping", "gap": "Opening",
+        "garden": "{name} in the garden", "title": "{name} in the workshop", "work": "Wooden block", "tighten": "Tighten", "loosen": "Loosen", "pull": "Pull the block", "force": "Clamping", "gap": "Opening",
         "tug": "Pull", "start": "Start it", "stop": "Stop it", "turn": "Turn", "push": "Push", "open": "Move", "back": "Back", "speed": "Speed", "stroke": "Stroke", "position": "Position", "angle": "Angle",
         "ball": "Steel ball", "block": "Loose block", "screwdriver": "Screwdriver", "wrench": "Combination wrench", "tape_roll": "Tape roll", "tape_measure": "Tape measure", "hammer": "Cross-peen hammer",
         "a_grip": "The hand is assumed to clamp with up to {n} N; the design does not say.", "a_pitch": "The screw is assumed to advance {n} mm per turn and to slip above 1500 N: the design does not say.",
@@ -147,9 +148,61 @@ class DemoBlock(Params):
     size: Vec3
 
 
+# El tamaño incluye asas y hojas. La base de choque de cada planta es la maceta.
+# id, categoría, español, inglés, volumen envolvente en mm, kg, se puede coger.
+CATALOG = {
+    "pot": ("garden", "Maceta de barro", "Clay pot", (116, 116, 103), 0.58, True),
+    "watering_can": ("garden", "Regadera", "Watering can", (263, 110, 157), 0.48, True),
+    "gloves": ("garden", "Guantes", "Gloves", (156, 174, 34), 0.14, True),
+    "trowel": ("tools", "Pala de jardín", "Garden trowel", (232, 62, 30), 0.21, True),
+    "garden_ball": ("toys", "Pelota", "Ball", (104, 104, 104), 0.22, True),
+    "rosemary": ("plants", "Romero", "Rosemary", (188, 188, 267), 0.95, True),
+    "aloe": ("plants", "Sábila", "Aloe", (250, 250, 267), 1.1, True),
+    "bench": ("furniture", "Banco", "Bench", (1360, 560, 865), 32, False),
+    "chair": ("furniture", "Silla", "Chair", (470, 560, 865), 7, False),
+}
+
+
+def garden_prop(model: Model, position: Vec3, language: str, did: str, angle: float = 0) -> DemoProp:
+    _, es, en, size, mass, loose = CATALOG[model]
+    return DemoProp(id=did, name=es if language == "es" else en, model=model, size=size, position=position,
+                    rotation=(0, 0, angle), fixed=not loose, mass=mass)
+
+
+DemoPlace = Literal["workshop", "garden"]
+
+
+class DemoActor(Params):
+    """Movimiento ilustrado. La zona se da como centro, semiejes X e Y en milímetros."""
+    id: str = Field(pattern=ID, min_length=1)
+    model: Literal["cat", "dog", "gardener"]
+    position: Vec3
+    rotation: float = Field(-90, ge=-360, le=360, description="Grados alrededor de Z")
+    behavior: Literal["wander", "stay", "sit"] = "wander"
+    zone: tuple[float, float, float, float] = Field(description="x, y, semiancho y semifondo en mm")
+
+    @model_validator(mode="after")
+    def inside(self) -> DemoActor:
+        x, y, w, h = self.zone
+        if not (0 < w <= 20000 and 0 < h <= 20000 and abs(self.position[0] - x) <= w and abs(self.position[1] - y) <= h):
+            raise ValueError("Pon al personaje dentro de su zona.")
+        return self
+
+
+def cast(center: tuple[float, float], z: float, bench: tuple[float, float]) -> list[DemoActor]:
+    x, y = center
+    half = bench[0] / 2
+    result = []
+    for model, dx, dy, turn in [("cat", -half - 438, 530, -43), ("dog", half + 525, 664, -116), ("gardener", -half - 1400, 860, -62)]:
+        result.append(DemoActor(id=model, model=model, position=(x + dx, y + dy, z), rotation=turn,
+                                zone=(x + dx, y + dy, 188, 304)))
+    return result
+
+
 class DemoData(Params):
+    actors: list[DemoActor] = Field([], max_length=8)
     title: str = Field(min_length=1, max_length=120)
-    place: Literal["workshop"] = "workshop"
+    place: DemoPlace = "workshop"
     table_z: float = Field(description="Altura del banco, mm del mundo")
     center: tuple[float, float] = Field((0, 0), description="mm: dónde queda el conjunto en el banco")
     bench: tuple[float, float] = Field((1900, 800), description="mm: largo y fondo del banco")
@@ -183,10 +236,19 @@ def _get(doc: Document, did: str | None) -> dict[str, Any]:
 
 def check(doc: Document, d: DemoData) -> None:
     """Todo lo que se nombra existe y se puede accionar."""
-    ids = [x.id for x in d.props]
+    if d.actors and d.place != "garden":
+        raise A3DError("actor_place", "Los personajes necesitan el jardín.", hint="Elige place=garden.")
+    for actor in d.actors:
+        if actor.model == "gardener" and actor.behavior == "sit":
+            raise A3DError("actor_pose", "La jardinera necesita estar de pie.", hint="Usa stay o wander.")
+        if not all(math.isfinite(v) for v in [*actor.position, *actor.zone]):
+            raise A3DError("actor_zone", "La zona necesita coordenadas finitas.")
+    if d.place != "garden" and any(p.model in CATALOG for p in d.props):
+        raise A3DError("garden_needed", "Estos modelos son del jardín.", hint="Abre place=garden.")
+    ids = [x.id for x in [*d.props, *d.actors]]
     if len({*ids}) != len(ids) or set(ids) & set(doc.parts) or "block" in ids:
         raise A3DError("demo_ids", "Hay objetos con el mismo identificador o con el de una pieza.", hint="Usa un `id` distinto para cada objeto.")
-    known = {*doc.parts, *ids}
+    known = {*doc.parts, *(p.id for p in d.props)}
 
     def need(what: str) -> None:
         if what not in known:
@@ -233,7 +295,7 @@ def _save(ctx: Context, did: str, data: DemoData, author: str, auto: bool, langu
 
 def summary(item: dict[str, Any], doc: Document) -> dict[str, Any]:
     d = item["data"]
-    return {"id": item["id"], "title": d["title"], "author": item["author"], "changed": item["design"] != design_key(doc),
+    return {"actors": d.get("actors", []), "id": item["id"], "place": d.get("place", "workshop"), "title": d["title"], "author": item["author"], "changed": item["design"] != design_key(doc),
             "buttons": [{"id": b["id"], "text": b["text"], "on": b["on"]} for b in d["buttons"]], "readouts": [r["id"] for r in d["readouts"]],
             "props": [{"id": p["id"], "name": p["name"]} for p in d["props"]], "assumptions": d["assumptions"]}
 
@@ -248,7 +310,20 @@ def _hulls() -> dict[str, list[tuple[str, Any, tuple[float, float, float]]]]:
 
 def _extra(p: DemoProp) -> Extra:
     x, y, z = p.size
-    if p.model in MODELS:
+    if p.model in CATALOG:
+        _, _, _, (x, y, z), mass, _ = CATALOG[p.model]
+        mu = 0.65
+        shapes: list[tuple[str, Any, tuple[float, float, float]]]
+        if p.model == "garden_ball":
+            shapes = [("sphere", 52, (0, 0, 52))]
+        elif p.model in ("pot", "rosemary", "aloe"):
+            shapes = [("cylinder", (56, 103), (0, 0, 51.5))]
+        elif p.model == "watering_can":
+            shapes = [("cylinder", (54, 100), (0, 0, 50)), ("box", (66, 13, 60), (-70, 0, 53)),
+                      ("box", (106, 24, 44), (93, 0, 73)), ("box", (80, 14, 50), (0, 0, 125))]
+        else:
+            shapes = [("box", (x, y, z), (0, 0, z / 2))]
+    elif p.model in MODELS:
         shapes, mass, mu = _hulls()[p.model], MODELS[p.model]["mass"], 0.45
     else:
         density, mu = LOOKS[p.look]
@@ -278,7 +353,15 @@ def staging(did: str, d: DemoData) -> Staging:
 # --- Proponer una demo --------------------------------------------------------------------------
 
 
-def propose(ctx: Context, language: str) -> DemoData:
+def surface(place: DemoPlace, span: np.ndarray) -> tuple[float, float]:
+    if place == "garden":
+        if max(span) > 600:
+            return max(3200, float(span[0]) + 1600), max(3000, float(span[1]) * 1.5 + 1400)
+        return 1600, 840
+    return float(max(1900, span[0] * 2.4)), float(max(800, span[1] * 2.6 + 260))
+
+
+def propose(ctx: Context, language: str, place: DemoPlace = "workshop") -> DemoData:
     doc, say = ctx.doc, TEXT[language]
     baker = Baker(doc, ctx.geometry, SceneData(title="x", place=Place(kind="none")), {})
     lo, hi = baker.bounds(baker.home)
@@ -317,10 +400,20 @@ def propose(ctx: Context, language: str) -> DemoData:
         block = DemoBlock(position=(*((base_lo + base_hi) / 2).round(1).tolist(), round(table, 2)), size=(*size.round(1).tolist(), round(rise, 2)))
     center = ((lo + hi) / 2)[:2].round(1)
     span = (hi - lo)[:2]
-    props += _around(say, center, span, table, int(design_key(doc)[:4], 16) if design_key(doc)[:4].isalnum() else 0)
+    if place == "workshop":
+        props += _around(say, center, span, table, int(design_key(doc)[:4], 16) if design_key(doc)[:4].isalnum() else 0)
+    else:
+        for model, x, y in [("rosemary", -291, 151), ("garden_ball", 199, 123), ("trowel", -256, -58),
+                            ("gloves", 398, 70), ("watering_can", -567, 214), ("pot", 630, 150)]:
+            direction = -1 if x < 0 else 1
+            at = (float(center[0]) + x + direction * max(0.0, float(span[0]) / 2 - 123),
+                  float(center[1]) + y + max(0.0, float(span[1]) / 2 - 70), round(table + 0.3, 2))
+            props.append(garden_prop(model, at, language, model, {"trowel": 14, "watering_can": 55}.get(model, 0)))
+    bench = surface(place, span)
+    actors = cast(tuple(center.tolist()), round(table, 2) - (750 if bench[0] == 1600 else 0), bench) if place == "garden" else []
     return DemoData(
-        title=say["title"].format(name=doc.name)[:120], table_z=round(table, 2), center=tuple(center.tolist()),
-        bench=(float(max(1900, span[0] * 2.4)), float(max(800, span[1] * 2.6 + 260))), block=block, anchors=anchors,
+        place=place, actors=actors, title=say["title" if place == "workshop" else "garden"].format(name=doc.name)[:120], table_z=round(table, 2), center=tuple(center.tolist()),
+        bench=bench, block=block, anchors=anchors,
         props=props, buttons=buttons, readouts=readouts, screws=screws, assumptions=assumptions)
 
 
@@ -445,6 +538,8 @@ def _around(say: dict[str, str], center: np.ndarray, span: np.ndarray, z: float,
 
 
 class DemoParams(Params):
+    actors: list[DemoActor] | None = Field(None, max_length=8)
+    place: DemoPlace | None = None
     demo: str | None = Field(None, description="Abrir esta; si falta, la última del proyecto o, si no hay ninguna, una nueva")
     fresh: bool = Field(False, description="Proponer otra vez la demo con el diseño de ahora, en lugar de la guardada")
     language: Literal["es", "en"] | None = Field(None, description="Idioma de los botones y cifras que se proponen; si falta, el que ya tenía o español")
@@ -452,25 +547,31 @@ class DemoParams(Params):
 
 @command("scenes.demo", "Abrir la demo en vivo", kind="control", job=True, examples=[{}, {"fresh": True}])
 def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
-    """Pone el conjunto abierto en un taller, a su escala y funcionando con física de verdad: objetos sueltos que se cogen, botones que accionan sus juntas con
+    """Pone el conjunto abierto en su entorno, a su escala y funcionando con física de verdad: objetos sueltos que se cogen, botones que accionan sus juntas con
     esfuerzo limitado y cifras en vivo. Sirve para cualquier conjunto: si no hay demo guardada, la propone a partir de las juntas, la guarda (se deshace) y la abre.
     Lo que no sale del diseño queda en `assumptions`. Después: scenes.demo_press para pulsar un botón, motion.live_pull para coger algo (`part` admite el id
-    de un objeto), motion.live_read para leer y agent.look para verla. Para cambiarla, scenes.demo_edit. El movimiento es simulado con cuerpos rígidos; el taller y las manos, dibujados."""
+    de un objeto), motion.live_read para leer y agent.look para verla. Para cambiarla, scenes.demo_edit. El movimiento es simulado con cuerpos rígidos; el entorno y las manos, dibujados."""
     if not ctx.doc.parts:
         raise A3DError("nothing_visible", "No hay piezas que enseñar.", hint="Importa un STEP primero.")
     items, holder = demos(ctx.doc), {}
     item = None if p.fresh or (not items and p.demo is None) else _get(ctx.doc, p.demo)
+    place = p.place or (item or {}).get("data", {}).get("place", "workshop")
+    if item and item["data"].get("place", "workshop") != place:
+        item = next((v for v in reversed(items.values()) if v["data"].get("place", "workshop") == place), None)
     language = p.language or (item or {}).get("language", "es")
     # Una propuesta automática se rehace sola si el diseño o el idioma cambian; la que alguien retocó se respeta.
-    if item is None or (item["auto"] and (item["design"] != design_key(ctx.doc) or item["language"] != language)):
-        ctx.job.progress(None, "Preparando el taller")
-        project, data = ctx.app.project, propose(ctx, language)
-        did = item["id"] if item else next((k for k, v in items.items() if v["auto"]), None) or new_id("dm")
+    if item is None or p.actors is not None or (item["auto"] and (item["design"] != design_key(ctx.doc) or item["language"] != language)):
+        ctx.job.progress(None, "Preparando la demo")
+        project = ctx.app.project
+        data = DemoData.model_validate(item["data"]) if item and p.actors is not None else propose(ctx, language, place)
+        if p.actors is not None:
+            data.actors = p.actors
+        did = item["id"] if item else next((k for k, v in items.items() if v["auto"] and v["data"].get("place", "workshop") == place), None) or new_id("dm")
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se preparaba la demo.")
-        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", True, language),
+        ctx.commit(lambda doc: _save(Context(ctx.app, ctx.spec, ctx.actor, doc, ctx.session), did, data, "agent" if ctx.actor == "agent" else "human", p.actors is None, language),
                    # Que la persona mire la demo no cambia su proyecto; lo que pide la IA o rehacerla a propósito, sí.
-                   history=ctx.actor == "agent" or p.fresh)
+                   history=ctx.actor == "agent" or p.fresh or p.place is not None or p.actors is not None)
         item = demos(ctx.app.project.document)[did]
     else:
         check(ctx.doc, DemoData.model_validate(item["data"]))
@@ -485,7 +586,155 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
     return {**holder, "live": info["live"], "notes": info["notes"], "basis": "simulated"}
 
 
+PETS = {
+    "cat": ("pets", "Gato atigrado", "Tabby cat", (790, 160, 390), 4.6, False),
+    "dog": ("pets", "Border collie", "Border collie", (1210, 240, 590), 19, False),
+    "gardener": ("people", "Jardinera", "Gardener", (430, 590, 1675), 67, False),
+}
+ACTOR_SPACE = {"cat": 310, "dog": 490, "gardener": 346}
+
+
+def catalog(language: str) -> list[dict[str, Any]]:
+    return [{"model": k, "category": category, "name": es if language == "es" else en, "size": list(size),
+             "mass": mass, "grabbable": loose, "actor": k in PETS}
+            for k, (category, es, en, size, mass, loose) in (CATALOG | PETS).items()]
+
+
+class Addition(Params):
+    model: str = Field(max_length=52, description="Id de catálogo de scenes.demo_get(catalog=true)")
+    id: str | None = Field(None, pattern=ID, min_length=1)
+    near: str | None = Field(None, description="Id junto al que se busca espacio")
+    position: Vec3 | None = Field(None, description="Centro de la base en mm. Se ajusta Z al apoyo")
+    rotation: float | None = Field(None, ge=-360, le=360)
+    behavior: Literal["wander", "stay", "sit"] | None = None
+
+
+class MoveItem(Params):
+    id: str = Field(pattern=ID, min_length=1)
+    near: str | None = None
+    position: Vec3 | None = None
+    rotation: float | None = Field(None, ge=-360, le=360)
+    behavior: Literal["wander", "stay", "sit"] | None = None
+
+
+def _extent(model: str, heading: float) -> tuple[float, float]:
+    if model in PETS:
+        return ACTOR_SPACE[model], ACTOR_SPACE[model]
+    w, t, _ = CATALOG[model][3]
+    if w == t:
+        return w / 2, t / 2
+    a = math.radians(heading)
+    u, v = abs(math.cos(a)), abs(math.sin(a))
+    return (w * u + t * v) / 2, (w * v + t * u) / 2
+
+
+def _spot(ctx: Context, scene: DemoData, model: str, request: Addition | MoveItem, angle: float) -> Vec3:
+    """No mover el diseño para hacer sitio. Primero la franja visible y luego anillos de huecos."""
+    cx, cy = scene.center
+    w, t = scene.bench
+    floor = model in PETS or model in ("chair", "bench")
+    table = w == 1600
+    rx, ry = _extent(model, angle)
+    z = scene.table_z - (750 if floor and table else 0)
+    if floor:
+        left, right = cx - max(3050, w / 2 + 1500), cx + max(3050, w / 2 + 1500)
+        front, back = cy + 160, cy + max(2140, t * 0.62 + 800)
+    else:
+        left, right, front, back = cx - w / 2, cx + w / 2, cy - t * 0.38 + 14, cy + t * 0.62 - 116
+    baker = Baker(ctx.doc, ctx.geometry, SceneData(title="x", place=Place(kind="none")), {})
+    lo, hi = baker.bounds(baker.home)
+    occupied = [(cx, cy, w / 2, 524)] if floor and table else [(cx, cy, float(hi[0] - lo[0]) / 2, float(hi[1] - lo[1]) / 2)]
+    origin = (cx, cy)
+    if request.near:
+        other = next((q for q in [*scene.props, *scene.actors] if q.id == request.near), None)
+        if not other:
+            raise NotFound("object", request.near, [q.id for q in [*scene.props, *scene.actors]])
+        origin = other.position[:2]
+    for obj in scene.props:
+        if abs(z - obj.position[2]) > 400:
+            continue
+        a, b = _extent(obj.model, obj.rotation[2]) if obj.model in CATALOG else (obj.size[0] / 2, obj.size[1] / 2)
+        occupied.append((*obj.position[:2], a, b))
+    if floor:
+        for actor in scene.actors:
+            r = ACTOR_SPACE[actor.model]
+            x, y, dx, dy = actor.zone
+            occupied.append((x, y, r + dx, r + dy))
+
+    def available(x: float, y: float) -> bool:
+        if not (left + rx <= x <= right - rx and front + ry <= y <= back - ry):
+            return False
+        return all(abs(x - a) >= rx + u + 9 or abs(y - b) >= ry + v + 9 for a, b, u, v in occupied)
+
+    if request.position:
+        choices = [request.position[:2]]
+    else:
+        step = 70 if floor else 24
+        ox, oy = origin
+        points = [(x, y) for y in range(math.ceil(front + ry), int(back - ry) + 1, step)
+                  for x in range(math.ceil(left + rx), int(right - rx) + 1, step)]
+        # A igual distancia, el lado orientado a la cámara.
+        choices = sorted(points, key=lambda p: (math.hypot(p[0] - ox, p[1] - oy), p[1]))
+    for x, y in choices:
+        if available(x, y):
+            return float(x), float(y), round(z + (0.2 if not floor else 0), 2)
+    raise A3DError("garden_full", "No hay sitio libre en ese punto.", hint="Omite position para buscar automáticamente o quita un objeto.")
+
+
+def _change_one(ctx: Context, data: DemoData, language: str, p: DemoEditParams) -> str:
+    if data.place != "garden":
+        raise A3DError("garden_needed", "Abre el jardín para usar el catálogo.", hint="Usa place=garden.")
+    entries = {v.id: v for v in [*data.actors, *data.props]}
+    used = {*entries, *ctx.doc.parts, "block", *(f"edge_{i}" for i in range(4))}
+    if p.add:
+        req: Addition | MoveItem = p.add
+        model = p.add.model
+        if model not in CATALOG and model not in PETS:
+            raise NotFound("model", model, [*CATALOG, *PETS])
+        did = p.add.id or next(f"{model}_{i}" for i in range(1, 1000) if f"{model}_{i}" not in used)
+        if did in used:
+            raise A3DError("demo_ids", "Ese identificador ya existe.", hint="Omite id para generar uno disponible.")
+        previous = None
+    else:
+        did = p.remove or (p.move.id if p.move else "")
+        if did not in entries:
+            raise NotFound("object", did, list(entries))
+        previous = entries[did]
+        if previous.model not in CATALOG and previous.model not in PETS:
+            raise A3DError("design_prop", "Este objeto pertenece al mecanismo.", hint="Edita sus pasos y objetos juntos.")
+        model = previous.model
+        data.actors = [a for a in data.actors if a.id != did]
+        data.props = [q for q in data.props if q.id != did]
+        if p.remove:
+            return did
+        assert p.move is not None
+        req = p.move
+    if req.near and req.position:
+        raise A3DError("placement", "Elige near o position.", hint="Para colocación automática basta near.")
+    rotation = previous.rotation if isinstance(previous, DemoActor) else previous.rotation[2] if previous else -90 if model in PETS else 0
+    angle = rotation if req.rotation is None else req.rotation
+    if previous and not req.near and not req.position:
+        req.position = previous.position
+    pos = _spot(ctx, data, model, req, angle)
+    if model in PETS:
+        behavior = req.behavior or (previous.behavior if isinstance(previous, DemoActor) else "wander")
+        if model == "gardener" and behavior == "sit":
+            raise A3DError("actor_pose", "La jardinera necesita estar de pie.", hint="Usa stay o wander.")
+        data.actors.append(DemoActor(id=did, model=model, position=pos, rotation=angle, behavior=behavior,
+                                     zone=(pos[0], pos[1], 160, 235)))
+    else:
+        if req.behavior:
+            raise A3DError("actor_only", "Solo los personajes tienen comportamiento.", hint="Quita behavior.")
+        data.props.append(garden_prop(model, pos, language, did, angle))
+    return did
+
+
 class DemoEditParams(Params):
+    add: Addition | None = None
+    move: MoveItem | None = None
+    remove: str | None = Field(None, pattern=ID, min_length=1)
+    actors: list[DemoActor] | None = Field(None, max_length=8)
+    place: DemoPlace | None = None
     demo: str | None = Field(None, description="Si falta, la última")
     title: str | None = Field(None, min_length=1, max_length=120)
     props: list[DemoProp] | None = Field(None, max_length=24, description="Sustituye todos los objetos")
@@ -503,12 +752,28 @@ class DemoEditParams(Params):
                  "back": [{"do": "drive", "joint": "j_jaw", "value": 5}]}],
     "readouts": [{"id": "force", "text": "Apriete", "kind": "contact", "a": ["work"], "b": ["p_plate_f"], "unit": "N"}]}])
 def demo_edit(ctx: Context, p: DemoEditParams) -> dict[str, Any]:
-    """Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituyen enteras y lo demás no cambia. Son datos, no código: cada botón es una
+    """En el jardín, add={model,near?}, move={id,position?} o remove=id. Lee modelos con scenes.demo_get(catalog=true).
+    Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituyen enteras y lo demás no cambia. Son datos, no código: cada botón es una
     lista de pasos (drive, spin, free, pull) con esfuerzo limitado. Con scenes.demo_get lees la actual. Vuelve a abrirla con scenes.demo para que la física lo recoja."""
     item = _get(ctx.doc, p.demo)
-    given = {k: v for k, v in p.model_dump(exclude={"demo"}).items() if v is not None}
-    _save(ctx, item["id"], DemoData.model_validate({**item["data"], **given}), item["author"], False, item["language"])
-    return summary(demos(ctx.doc)[item["id"]], ctx.doc)
+    given = {k: v for k, v in p.model_dump(exclude={"demo", "add", "remove", "move"}).items() if v is not None}
+    base = item["data"]
+    if p.place and p.place != base.get("place", "workshop"):
+        base = propose(ctx, item["language"], p.place).model_dump(mode="json")
+    data = DemoData.model_validate({**base, **given})
+    count = sum(v is not None for v in (p.add, p.move, p.remove))
+    if count > 1 or (count and (p.props is not None or p.actors is not None)):
+        raise A3DError("demo_operation", "Elige una sola edición.", hint="Usa add, move o remove en llamadas sucesivas.")
+    affected = _change_one(ctx, data, item["language"], p) if count else None
+    _save(ctx, item["id"], DemoData.model_validate(data.model_dump()), item["author"], False, item["language"])
+    info = summary(demos(ctx.doc)[item["id"]], ctx.doc)
+    return {**info, "affected": affected}
+
+
+class CatalogRef(Params):
+    demo: str | None = None
+    catalog: bool = Field(False, description="Lista de modelos, categorías, tamaño mm, masa kg y agarre")
+    language: Literal["es", "en"] = "es"
 
 
 class DemoRef(Params):
@@ -516,8 +781,10 @@ class DemoRef(Params):
 
 
 @command("scenes.demo_get", "Leer la demo", blocking=True)
-def demo_get(ctx: Context, p: DemoRef) -> dict[str, Any]:
-    """La demo entera, con todos sus datos: objetos, botones, cifras, calzo, banco y lo que se ha supuesto."""
+def demo_get(ctx: Context, p: CatalogRef) -> dict[str, Any]:
+    """Con catalog=true lees el catálogo para add y move. La demo entera, con todos sus datos: objetos, botones, cifras, calzo, banco y lo que se ha supuesto."""
+    if p.catalog:
+        return {"catalog": catalog(p.language)}
     item = _get(ctx.doc, p.demo)
     return {"id": item["id"], "author": item["author"], "changed": item["design"] != design_key(ctx.doc), **item["data"]}
 

@@ -51,6 +51,24 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/vintage_hand_drill | CC0 1.0 | Berbiquí |
 | https://polyhaven.com/a/rusted_hacksaw | CC0 1.0 | Sierra de arco |
 
+## Jardín de la Demo
+
+Comprobado el 24-12-2026. El jardín reutiliza la teca ya procesada del taller. No requiere originales adicionales.
+
+| Archivo o recurso | Licencia | Uso |
+|---|---|---|
+| [madera.webp](https://polyhaven.com/a/teak_veneer) | CC0 1.0 | Tablones y listones |
+| [madera_nor.webp](https://polyhaven.com/a/teak_veneer) | CC0 1.0 | Relieve de la veta |
+| [clara.webp](https://polyhaven.com/a/cherry_veneer) | CC0 1.0 | Calzo del diseño |
+| [index.ts](../frontend/src/plugins/scenes/demo/places/garden/index.ts) | MIT, obra original | Cielo, luz, piedra, madera y distribución |
+| [planting.ts](../frontend/src/plugins/scenes/demo/places/garden/planting.ts) | MIT, obra original | Árbol, hiedra, césped y flores generados al abrir |
+| [pets.ts](../frontend/src/plugins/scenes/demo/places/garden/pets.ts) | MIT, obra original | Piel, esqueleto y poses del atigrado y del collie |
+| [gardener.ts](../frontend/src/plugins/scenes/demo/places/garden/gardener.ts) | MIT, obra original | Costura por secciones, huesos y movimiento de la jardinera |
+| [cast.ts](../frontend/src/plugins/scenes/demo/places/garden/cast.ts) | MIT, obra original | Recorridos y comportamiento |
+| [preview.ts](../frontend/src/plugins/scenes/demo/places/garden/preview.ts) | MIT, obra original | Miniaturas generadas con las mallas del catálogo |
+| [Catalog.tsx](../frontend/src/plugins/scenes/demo/Catalog.tsx) | MIT, obra original | Selección y colocación |
+| [objects.ts](../frontend/src/plugins/scenes/demo/places/garden/objects.ts) | MIT, obra original | Modelos generados en milímetros |
+
 ## Modelos que se descargan con permiso (no van en el repo)
 | Modelo | Licencia | Cómo se usa |
 |---|---|---|

@@ -7,23 +7,23 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Studio } from "../../viewer/stage";
-import paleUrl from "./assets/clara.webp?url";
-import woodUrl from "./assets/madera.webp?url";
-import woodNormalUrl from "./assets/madera_nor.webp?url";
-import woodRoughUrl from "./assets/madera_rug.webp?url";
-import wallUrl from "./assets/pared.webp?url";
-import wallArmUrl from "./assets/pared_arm.webp?url";
-import wallNormalUrl from "./assets/pared_nor.webp?url";
-import modelsUrl from "./assets/taller.glb?url";
-import lightUrl from "./assets/taller.hdr?url";
-import type { DemoData, DemoProp } from "./types";
+import type { Studio } from "../../../../viewer/stage";
+import paleUrl from "../../assets/clara.webp?url";
+import woodUrl from "../../assets/madera.webp?url";
+import woodNormalUrl from "../../assets/madera_nor.webp?url";
+import woodRoughUrl from "../../assets/madera_rug.webp?url";
+import wallUrl from "../../assets/pared.webp?url";
+import wallArmUrl from "../../assets/pared_arm.webp?url";
+import wallNormalUrl from "../../assets/pared_nor.webp?url";
+import modelsUrl from "../../assets/taller.glb?url";
+import lightUrl from "../../assets/taller.hdr?url";
+import type { DemoData, DemoProp } from "../../types";
 
-interface Assets { models: Map<string, Mesh>; wood: MeshStandardMaterial; pale: MeshStandardMaterial; wall: MeshStandardMaterial; hdr: Texture }
+export interface Assets { models: Map<string, Mesh>; wood: MeshStandardMaterial; pale: MeshStandardMaterial; wall: MeshStandardMaterial; hdr: Texture }
 let loading: Promise<Assets> | null = null;
 
 /** Se descargan una vez y se conservan mientras viva la ventana. */
-export function loadAssets(): Promise<Assets> {
+export function load(): Promise<Assets> {
   loading ??= (async () => {
     const loader = new TextureLoader(), texture = async (url: string, color = false) => {
       const t = await loader.loadAsync(url);
@@ -70,7 +70,7 @@ export function loadAssets(): Promise<Assets> {
 const random = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 /** Textura de madera sobre una caja: la veta sigue el lado largo y las testas la enseñan apretada. */
-function grain(g: BufferGeometry, size: Vector3, seed: number, scale = 1 / 520): BufferGeometry {
+export function grain(g: BufferGeometry, size: Vector3, seed: number, scale = 1 / 520): BufferGeometry {
   const flat = g.index ? g.toNonIndexed() : g, p = flat.getAttribute("position"), n = flat.getAttribute("normal"), uv = new Float32Array(p.count * 2), color = new Float32Array(p.count * 3), next = random(seed);
   const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2, [a, b] = [0, 1, 2].filter((i) => i !== long) as [number, number], u0 = next(), v0 = next(), axis = new Vector3();
   // Las tres esquinas de un triángulo comparten cara: si no, la textura se estira en los cantos redondeados.
@@ -91,7 +91,7 @@ function grain(g: BufferGeometry, size: Vector3, seed: number, scale = 1 / 520):
 }
 
 /** Tablones con los cantos matados y cada uno con su trozo de veta. */
-function planks(length: number, depth: number, thick: number): BufferGeometry {
+export function planks(length: number, depth: number, thick: number): BufferGeometry {
   const next = random(41), rows: BufferGeometry[] = [], wide = 132, count = Math.round(depth / wide), w = depth / count, r = 1.3;
   for (let i = 0; i < count; i++) {
     const y0 = -depth / 2 + i * w + 0.35, y1 = y0 + w - 0.7, at: number[] = [], nor: number[] = [], uv: number[] = [], color: number[] = [], u = next(), v = next(), tone = 0.86 + next() * 0.2, warm = next() * 0.07;
@@ -122,9 +122,9 @@ const LOOKS: Record<string, () => MeshStandardMaterial> = {
 };
 
 export interface Placed { prop: DemoProp; mesh: Mesh }
-export interface Workshop { group: Group; props: Map<string, Placed>; still: Mesh[]; /** Calzo bajo el conjunto. */ block: Mesh | null; studio: Omit<Studio, "render" | "outline" | "scale">; dispose(): void }
+export interface Workshop { update?(dt: number, target?: Vector3): void; group: Group; props: Map<string, Placed>; still: Mesh[]; /** Calzo bajo el conjunto. */ block: Mesh | null; studio: Omit<Studio, "render" | "outline" | "scale">; dispose(): void }
 
-export function buildWorkshop(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boolean): Workshop {
+export function build(a: Assets, d: DemoData, renderer: WebGLRenderer, dark: boolean): Workshop {
   const group = new Group(), trash: { dispose(): void }[] = [], still: Mesh[] = [], z = d.table_z, [cx, cy] = d.center, [long, deep] = d.bench, front = cy - deep * 0.38, back = front + deep;
   const add = (g: BufferGeometry, m: MeshStandardMaterial, x: number, y: number, h: number, shadow = true) => {
     const o = new Mesh(g, m);
@@ -189,35 +189,7 @@ export function buildWorkshop(a: Assets, d: DemoData, renderer: WebGLRenderer, d
     place("oil_tin", cx + 560 * s, y + 30, z, [0, 0, 24 * RAD]), place("oil_can", cx + 700 * s, y - 60, z, [0, 0, 200 * RAD]), place("plant", cx + 790 * s, y + 66, z),
   ].filter((o): o is Mesh => o !== null));
 
-  let block: Mesh | null = null;
-  if (d.block) {
-    const [w, t, h] = d.block.size, size = new Vector3(w, t, h), oak = own(a.pale.clone());
-    oak.color.set("#8f8b82"); oak.vertexColors = true; oak.roughness = 0.62;
-    block = add(grain(new RoundedBoxGeometry(w, t, h, 3, Math.min(2.4, h * 0.1)), size, 7), oak, d.block.position[0], d.block.position[1], d.block.position[2] + h / 2);
-  }
-
-  const props = new Map<string, Placed>(), light = own(a.pale.clone());
-  light.vertexColors = true;
-  light.color.set("#f3dcba");
-  d.props.forEach((p, i) => {
-    const source = a.models.get(p.model), [x, w, h] = p.size;
-    let mesh: Mesh;
-    if (source) {
-      let m = source.material as MeshStandardMaterial;
-      if (p.model === "tape_roll") { m = own(m.clone()); m.color.set("#efe6d2"); }
-      mesh = new Mesh(source.geometry, m);
-    } else {
-      const shape = p.model === "box" ? new RoundedBoxGeometry(x, w, h, 4, Math.min(1.6, Math.min(x, w, h) * 0.08)).translate(0, 0, h / 2)
-        : p.model === "sphere" ? new SphereGeometry(x / 2, 48, 32).translate(0, 0, x / 2) : new CylinderGeometry(x / 2, x / 2, h, 56).rotateX(Math.PI / 2).translate(0, 0, h / 2);
-      mesh = new Mesh(own(p.look === "wood" ? grain(shape, new Vector3(x, w, h), 11 + i * 7, 1 / 330) : shape), p.look === "wood" ? light : own((LOOKS[p.look] ?? LOOKS.steel)!()));
-    }
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.position.set(...p.position);
-    mesh.quaternion.setFromEuler(new Euler(...(p.rotation.map((v) => v * RAD) as [number, number, number]), "ZYX"));
-    mesh.userData.prop = p.id;
-    group.add(mesh);
-    props.set(p.id, { prop: p, mesh });
-  });
+  const { props, block } = furnish(a, d, group, trash);
 
   // La bombilla del flexo, cálida, y un relleno mínimo para que la sombra no sea negra.
   const bulb = new PointLight("#ffb468", dark ? 340000 : 190000, 1500 * s, 2);
@@ -237,4 +209,48 @@ export function buildWorkshop(a: Assets, d: DemoData, renderer: WebGLRenderer, d
     },
     dispose() { trash.forEach((x) => x.dispose()); group.clear(); },
   };
+}
+
+export function furnish(a: Pick<Assets, "models" | "pale">, d: DemoData, group: Group, trash: { dispose(): void }[], custom?: (model: string) => Mesh | null) {
+  const own = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x; };
+  const RAD = Math.PI / 180;
+  let block: Mesh | null = null;
+  if (d.block) {
+    const [w, t, h] = d.block.size, size = new Vector3(w, t, h), oak = own(a.pale.clone());
+    oak.color.set("#8f8b82"); oak.vertexColors = true; oak.roughness = 0.62;
+    block = new Mesh(own(grain(new RoundedBoxGeometry(w, t, h, 3, Math.min(2.4, h * 0.1)), size, 7)), oak);
+    block.position.set(...d.block.position);
+    block.position.z += h / 2;
+    block.castShadow = block.receiveShadow = true;
+    group.add(block);
+  }
+
+  const props = new Map<string, Placed>(), light = own(a.pale.clone());
+  light.vertexColors = true;
+  light.color.set("#f3dcba");
+  d.props.forEach((p, i) => {
+    const source = a.models.get(p.model), [x, w, h] = p.size;
+    let mesh: Mesh;
+    const made = custom?.(p.model);
+    if (made) {
+      mesh = made;
+      trash.push(mesh.geometry, ...(Array.isArray(mesh.material) ? mesh.material : [mesh.material]));
+    } else if (source) {
+      let m = source.material as MeshStandardMaterial;
+      if (p.model === "tape_roll") { m = own(m.clone()); m.color.set("#efe6d2"); }
+      mesh = new Mesh(source.geometry, m);
+    } else {
+      const shape = p.model === "box" ? new RoundedBoxGeometry(x, w, h, 4, Math.min(1.6, Math.min(x, w, h) * 0.08)).translate(0, 0, h / 2)
+        : p.model === "sphere" ? new SphereGeometry(x / 2, 48, 32).translate(0, 0, x / 2) : new CylinderGeometry(x / 2, x / 2, h, 56).rotateX(Math.PI / 2).translate(0, 0, h / 2);
+      mesh = new Mesh(own(p.look === "wood" ? grain(shape, new Vector3(x, w, h), 11 + i * 7, 1 / 330) : shape), p.look === "wood" ? light : own((LOOKS[p.look] ?? LOOKS.steel)!()));
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.set(...p.position);
+    mesh.quaternion.setFromEuler(new Euler(...(p.rotation.map((v) => v * RAD) as [number, number, number]), "ZYX"));
+    mesh.userData.prop = p.id;
+    group.add(mesh);
+    props.set(p.id, { prop: p, mesh });
+  });
+
+  return { props, block };
 }

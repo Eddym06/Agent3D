@@ -4,7 +4,7 @@ import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Box3, Vector3 } from "three";
 import type { Camera } from "../../../core/contract.gen";
 import { num, t } from "../../../core/i18n";
-import { type SceneApi, withScene } from "../../../core/scene";
+import { getScene, type SceneApi, withScene } from "../../../core/scene";
 import { useStore } from "../../../core/store";
 import { Button, IconButton } from "../../../ui";
 import { useLive } from "../../motion/live";
@@ -14,6 +14,7 @@ import type { Show } from "./show";
 import { ChangeButton } from "../../notes/panels";
 import { demoItem, enterDemo, exitDemo, leaveDemo, openDemo, press, resetDemo, useDemo } from "./state";
 import type { DemoData } from "./types";
+import { Catalog } from "./Catalog";
 import "./demo.css";
 
 /** Coloca cada botón encima de su pieza sin que se pisen, y su línea. Se escribe en el DOM, sin pasar por React. */
@@ -87,6 +88,7 @@ function About({ data }: { data: DemoData }) {
 export function Demo() {
   const doc = useStore((s) => s.document), { id, busy, failed, dragged, holding } = useDemo(), live = useLive((s) => s.id), scene = useLive((s) => s.scene), broken = useLive((s) => s.state?.broken), theme = useSettledTheme();
   // `doc` cambia con cada edición: la demo solo se vuelve a montar si cambian sus datos o la física empieza de nuevo.
+  const focus = useRef<Camera | null>(null), [wide, setWide] = useState(false);
   const data = doc && id ? demoItem(id)?.data ?? null : null, [ready, setReady] = useState(false), area = useRef<HTMLDivElement>(null), before = useRef<Camera | null>(null), empty = Object.keys(doc?.parts ?? {}).length === 0;
 
   useEffect(() => {
@@ -102,11 +104,13 @@ export function Demo() {
     if (!data || !live || scene !== id) return;
     let stop = false, show: Show | null = null, unfollow = () => {};
     const off = withScene((view) => {
-      void Promise.all([import("./show"), import("./workshop").then((m) => m.loadAssets())]).then(([{ mountDemo, enterCamera }, assets]) => {
+      void Promise.all([import("./show"), import("./places").then((m) => m.prepare(data.place))]).then(([{ mountDemo, enterCamera, frameOf }, assets]) => {
         if (stop) return;
         show = mountDemo(view, data, assets);
         const box = new Box3(), one = new Box3(), all = useStore.getState().document!;
         for (const p of Object.values(all.parts)) { const g = all.geometries[p.geometry]; if (g) box.union(one.set(new Vector3(...g.bbox_min), new Vector3(...g.bbox_max)).translate(new Vector3(...p.pose.position))); }
+        focus.current = frameOf(data, box);
+        setWide(false);
         enterCamera(view, data, box);
         if (area.current) unfollow = follow(view, area.current, show);
         // Los sombreadores se compilan en el primer dibujo: se descubre cuando ya se ha visto.
@@ -141,6 +145,16 @@ export function Demo() {
         <div className="demo-what"><h2>{data.title}</h2><Badge basis="simulated" /></div>
         {broken ? <p className="demo-hint" role="alert">{t("demo.broken")}</p> : <Readouts data={data} />}
         <div className="demo-tools">
+          <Button disabled={busy} onClick={() => void openDemo(false, data.place === "garden" ? "workshop" : "garden")}>
+            {data.place === "garden" ? t("demo.workshop") : t("demo.garden")}
+          </Button>
+          {data.place === "garden" && <Button onClick={() => {
+            const [x, y] = data.center, k = Math.max(1, data.bench[0] / 3600), ground = data.table_z - (data.bench[0] === 1600 ? 750 : 0);
+            if (wide && focus.current) void getScene()?.flyTo(focus.current, 580);
+            else void getScene()?.flyTo({ position: [x - 130 * k, y - 4550 * k, ground + 1490 * k], target: [x, y + 270, ground + 842 * k], fov: 39, projection: "perspective", up: [0, 0, 1] }, 580);
+            setWide(!wide);
+          }}>{wide ? t("demo.focus") : t("demo.wide")}</Button>}
+          {data.place === "garden" && id && <Catalog data={data} did={id} />}
           <About data={data} />
           <ChangeButton />
           <Button icon={ArrowClockwise} onClick={() => void resetDemo()} aria-keyshortcuts="R">{t("demo.reset")}</Button>
