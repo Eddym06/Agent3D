@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 250 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 251 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2130,7 +2130,7 @@ Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las dej
 ### fea_results(do="list")
 *Listar resultados de resistencia* · consulta
 
-Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias y de pandeo (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
+Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias, de pandeo y de calor (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
 
 
 ### fea_study(do="list")
@@ -2218,7 +2218,7 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 - `part` (texto): Enseñar solo esta pieza, del mismo cálculo si está en él
 - `all` (sí/no): true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada
 - `kind` (`stress` / `modes` / `buckling` / `thermal`): Tipo de simulación: enseña el último de ese tipo, o ninguno si falta
-- `field` (`von_mises` / `displacement` / `plastic` / `layers`): Qué se pinta. plastic y layers solo si el resultado los tiene
+- `field` (`von_mises` / `displacement` / `plastic` / `layers` / `temperature`): Qué se pinta. plastic, layers y temperature solo si el resultado los tiene
 - `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)
 - `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
 - `animate` (sí/no): Balancear entre sin carga y con carga
@@ -2241,6 +2241,24 @@ Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal 
 `fea_solve({})`  
 `fea_solve({"quality": "draft"})`  
 `fea_solve({"quality": "normal", "converge": true})`  
+
+### fea_results(do="thermal")
+*Calor: temperatura y tensión por dilatación* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Calcula la temperatura final (régimen estacionario) de una pieza con condiciones de calor y, con estudio o sujeciones, la tensión y dilatación que produce, sumando las cargas. Calor: temperatura fija, potencia (W, negativa si sale) o aire (temperatura °C y h en W/m²·K); sin salida no hay equilibrio. Devuelve temperaturas máxima y mínima y dónde, volumen que se ablanda, dilatación, tensión total separada en calor y cargas, factor, calor por condición y balance. Se niega sin condiciones de calor, sin salida, con dos temperaturas en la misma cara, cara inexistente, bajo cero absoluto, h negativo, material sin datos térmicos o malla abierta.
+
+- `study` (texto): Estudio (sujeciones y cargas); o usa part
+- `part` (texto): Pieza suelta: solo temperatura y dilatación libre
+- `heat` (lista de objeto): Condiciones: [{faces, temperature} °C | {faces, power_w} W total, negativo si sale | {faces, air_temperature, h} °C y W/m²·K]
+- `ambient` (número; por defecto `20.0`): Temperatura sin tensión, °C
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+- `conductivity` (número): W/m·K; si el material no está en la tabla
+- `expansion` (número): 1/K; si el material no está en la tabla
+- `specific_heat` (número): J/kg·K; no se usa en régimen estacionario
+- `softening` (número): °C; temperatura a la que se ablanda
+
+`fea_results({"do": "thermal", "study": "st_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "temperature": 70}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]})`  
+`fea_results({"do": "thermal", "part": "p_1a2b3c4d", "heat": [{"faces": ["f_9c8b7a6d"], "power_w": 5}, {"faces": ["f_1a2b3c4d"], "air_temperature": 20, "h": 10}]})`  
 
 ### fea_install(do="status")
 *Estado de Gmsh y CalculiX* · consulta

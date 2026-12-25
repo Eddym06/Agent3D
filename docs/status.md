@@ -84,7 +84,12 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 No se empieza hasta que lo actual esté completo y en `main`.
 1. **Movimiento y resistencia:** hecho con `fea.from_motion`. Con el brazo de prueba y 100 g: 12 de 12 piezas propias calculadas en 109 s, en borrador; tras acelerarlo, las mismas 12 en unos 35 s con un movimiento más corto (a veces no acababa: por unos pocos elementos torcidos se alisaba la malla entera durante minutos, y ahora solo se enderezan esos); la más débil, la placa del servo del brazo (factor 7). La fuerza de dientes, correas y roscas llega a donde se tocan las piezas (tangencial y separadora exactas frente a la cuenta a mano; la raíz de un diente, 11,3 MPa frente a 9,7 de la fórmula de Lewis). No se cuenta el apriete de los tornillos. Visto en la aplicación con el brazo de 80 piezas, en claro y oscuro, con el contacto en vivo (el antebrazo topa con la base con 22 a 30 N y los motores dicen que empujan al máximo) y `joints.reach`. Límite: un motor en modo posición cede si la carga es grande para la inercia del tren; el resultado lo avisa.
    Velocidad en ese brazo: crearlo con `clear`, de 38 a 25 s; `forge.try`, de 4 combinaciones con 1 recorrida a 5 con las 5 recorridas, en unos 65 s.
-2. **Vibraciones, pandeo y calor** con CalculiX, que ya se usa.
+2. **Vibraciones, pandeo y calor:** hechos (`fea.modes`, `fea.buckling`, `fea.thermal`), por DeepSeek en tres encargos y revisados con piezas difíciles. Frente a la cuenta a mano:
+   - Vibraciones: vigas y un disco, de 0,1 a 2,8 %.
+   - Pandeo: vigas, columna cuadrada, tubo y un puntal flojo entre otros estirados, de 0,2 a 3 %; placa con los cuatro bordes empotrados, 5 % en borrador. Una articulación hecha con una lengüeta estrecha da un 4 % de más.
+   - Calor: barra, pared con aire, tubo y aleta, menos de 0,1 %; tensión de una barra entre topes, exacta, y de un tubo grueso caliente por dentro, 0,7 %. Un soporte de motor en L tarda de 1 a 4 s.
+   Límites: pandeo lineal (una pieza real pandea antes); calor solo en su estado final, de una pieza, sin radiación, con el enfriamiento del aire como dato y propiedades a temperatura ambiente. Las propiedades térmicas son valores típicos de tabla. Nada se ha comparado con una pieza de verdad.
+   En pantalla se elige el tipo de simulación y se ven todas las piezas de un movimiento con una sola escala, o una pulsándola. Visto en claro y oscuro con el brazo de 80 piezas y la consola limpia.
 3. **Fatiga:** cuántos usos aguanta una pieza.
 4. **Deformación de impresión:** plan en `docs/deformacion-impresion.md`; se apoya en el cálculo de calor.
 5. **Piezas flexibles en movimiento:** muelles, clips y mecanismos de una sola pieza.

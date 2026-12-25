@@ -12,7 +12,7 @@ import { themed, useSettledTheme } from "../motion/theme";
 import { decodeMesh, type PartMesh } from "../viewer/mesh";
 import { keepView, useViewer } from "../viewer/state";
 import { sig } from "./panels";
-import { againstLimit, autoScale, buildGeometry, bucklingOf, drawable, edgeMaterial, type FieldKey, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, topOfAll, withShape } from "./result";
+import { againstLimit, autoScale, buildGeometry, bucklingOf, drawable, edgeMaterial, type FieldKey, lowOf, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, topOfAll, withShape } from "./result";
 import { activeStudy, enter, infoOf, leave, load, look, show, type Study, together, useFea, useShared } from "./state";
 import "./fea.css";
 
@@ -181,7 +181,7 @@ function useMap(results: Result[], field: FieldKey, top: number, shown: boolean)
 function paint(result: Result, field: FieldKey, top: number) {
     const part = result.summary.part;
     return withScene((scene) => {
-      const built = buildGeometry(result, field), material = resultMaterial(top);
+      const built = buildGeometry(result, field), material = resultMaterial(top, lowOf(result, field));
       const dark = edgeMaterial([12, 16, 20], 0.55, false), still = edgeMaterial(themed("--text-muted"), 0.6, true);
       const group = new Group(), moved = new LineSegments(built.edges, dark), rest = new LineSegments(built.edges, still);
       moved.frustumCulled = rest.frustumCulled = false;
@@ -224,7 +224,7 @@ function Peak({ result, field, weakest }: { result: Result; field: FieldKey; wea
   const el = useRef<HTMLDivElement>(null);
   const { top, over } = topOf(result, field);
   const values = result.values[field]!, index = useMemo(() => {
-    let best = -1, at = 0;
+    let best = -Infinity, at = 0;
     for (let i = 0; i < values.length; i++) { const v = values[i]!; if (v > best && (over === null || v <= top * 1.0005)) { best = v; at = i; } }
     return at;
   }, [values, top, over]);
@@ -247,9 +247,9 @@ function Peak({ result, field, weakest }: { result: Result; field: FieldKey; wea
 
 function Legend({ results, field, scale, auto }: { results: Result[]; field: FieldKey; scale: number; auto: number }) {
   const result = results[0]!, many = results.length > 1, one = topOf(result, field), all = topOfAll(results, field), unit = all.unit;
-  const shared = useShared(), { top, over } = many ? all : one, marks = ticks(top), limit = field === "von_mises" && !many ? result.summary.strength.yield : null;
+  const shared = useShared(), { top, over } = many ? all : one, low = many ? 0 : lowOf(result, field), marks = ticks(top, 5, low), limit = field === "von_mises" && !many ? result.summary.strength?.yield ?? null : null;
   const chosen = Math.min(shared.shape ?? 1, result.shapes?.length ?? 1);
-  const place = (v: number) => `${(100 * v) / (top || 1)}%`;
+  const place = (v: number) => `${(100 * (v - low)) / (top - low || 1)}%`;
   return (
     <section className="fea-legend" aria-label={t("fea.legend")}>
       {result.shapes ? (
@@ -308,7 +308,7 @@ export function Stage() {
   const kept = seen.map((r) => r.summary.part).join();
   // Una sola pieza se mira de cerca, no perdida entre las demás.
   useEffect(() => (on ? withScene((s) => void s.fit(kept.split(","))) : undefined), [on, kept]);
-  const field: FieldKey = current?.forms ? "shape" : current && shared.field && seen.every((r) => r.values[shared.field!]) ? shared.field : "von_mises";
+  const field: FieldKey = current?.forms ? "shape" : current && shared.field && seen.every((r) => r.values[shared.field!]) ? shared.field : current?.values.temperature ? "temperature" : "von_mises";
   const auto = useMemo(() => Math.min(...seen.map(autoScale)), [seen]);
   const scale = current ? drag ?? shared.deform ?? auto : 0;
   const swings = !!current?.forms && !bucklingOf(current);

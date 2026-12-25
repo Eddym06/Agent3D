@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, ShaderMaterial, SRGBColorSpace } from "three";
 import type { Vec3 } from "../../core/scene";
 
-export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers" | "shape";
+export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers" | "shape" | "temperature";
 export interface Spot { value: number; unit: string; point: Vec3; world_point: Vec3; face: string | null }
 export interface Summary {
   study: string; title: string; part: string; part_name: string; material: string; material_name: string; model: "linear" | "plastic" | "hyperelastic";
@@ -25,6 +25,12 @@ export interface ShapesSummary {
 export interface BucklingSummary extends Pick<ShapesSummary, "mesh" | "warnings" | "assumptions" | "physical_test" | "seconds" | "part" | "draft"> {
   kind: "buckling"; load_factor: number | null; load_n: number | null; material_factor: number | null; governs: "buckling" | "material" | null; modes: { direction_text: string }[];
 }
+/** Temperatura final. Tensión y factor solo si el estudio sujeta la pieza. */
+export interface ThermalSummary {
+  kind: "thermal"; part: string; draft: boolean; max_temperature: Spot; min_temperature: Spot; softening: { temperature: number; exceeded: boolean; volume_percent: number };
+  expansion: Spot | null; max_von_mises: Spot | null; max_away: Spot | null; factor: number | null; factor_away: number | null;
+  heat: { index: number; kind: "temperature" | "power" | "air"; heat_w: number }[];
+}
 export interface ShapeInfo { title: string; value: number; unit: string }
 export interface FieldInfo { key: FieldKey; unit: string; min: number; max: number }
 export interface Result {
@@ -37,6 +43,7 @@ export interface Result {
 const kindIn = (r: Result) => (r.summary as unknown as { kind?: string }).kind;
 export const shapesOf = (r: Result | null): ShapesSummary | null => (r && kindIn(r) === "modes" ? (r.summary as unknown as ShapesSummary) : null);
 export const bucklingOf = (r: Result | null): BucklingSummary | null => (r && kindIn(r) === "buckling" ? (r.summary as unknown as BucklingSummary) : null);
+export const thermalOf = (r: Result | null): ThermalSummary | null => (r && kindIn(r) === "thermal" ? (r.summary as unknown as ThermalSummary) : null);
 /** ¿Hay algo que pintar? Una pieza que nada comprime no tiene forma de pandear. */
 export const drawable = (r: Result) => !!r.forms || r.fields.length > 0;
 
@@ -103,12 +110,18 @@ export function topOfAll(all: Result[], key: FieldKey): { top: number; over: num
   return unit === "%" && top > 100 ? { top: 100, over: top, unit } : { top, over: null, unit };
 }
 
-/** Marcas de la leyenda: el máximo siempre y, por debajo, números redondos. */
-export function ticks(top: number, count = 5): number[] {
-  if (!(top > 0)) return [0];
-  const raw = top / count, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw)!;
-  const out = [];
-  for (let v = 0; v < top - step * 0.45; v += step) out.push(+v.toPrecision(6));
+/** Dónde empieza la escala. Una temperatura no parte de cero: entre 60 y 70 °C todo saldría del mismo color. */
+export function lowOf(r: Result, key: FieldKey): number {
+  const f = key === "temperature" ? r.fields.find((x) => x.key === key) : undefined;
+  return f && f.max - f.min > 1e-3 ? f.min : 0;
+}
+
+/** Marcas de la leyenda: los extremos siempre y, entre ellos, números redondos. */
+export function ticks(top: number, count = 5, low = 0): number[] {
+  if (!(top > low)) return [top > 0 ? top : 0];
+  const raw = (top - low) / count, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw)!;
+  const out = [low];
+  for (let v = (Math.floor(low / step) + 1) * step; v < top - step * 0.45; v += step) if (v > low + step * 0.45) out.push(+v.toPrecision(6));
   return [...out, top];
 }
 
@@ -120,8 +133,8 @@ export function autoScale(r: Result): number {
     for (let i = c; i < r.positions.length; i += 3) { const v = r.positions[i]!; if (v < lo) lo = v; if (v > hi) hi = v; }
     diagonal += (hi - lo) ** 2;
   }
-  const want = (0.08 * Math.sqrt(diagonal)) / Math.max(r.forms ? 1 : r.summary.max_displacement.value, 1e-12);
-  if (want <= 1.5) return 1;
+  const want = (0.08 * Math.sqrt(diagonal)) / Math.max(r.forms ? 1 : r.summary.max_displacement?.value ?? 0, 1e-12);
+  if (want <= 1.5 || (!r.forms && !r.summary.max_displacement?.value)) return 1;
   const p = 10 ** Math.floor(Math.log10(want));
   return [5, 2, 1].map((k) => k * p).find((s) => s <= want)!;
 }
@@ -172,10 +185,10 @@ export const shared = { uScale: { value: 0 } };
 const over = rgb(OVER).map((v) => (v / 255) ** 2.2);
 
 /** El color dice el valor; la luz solo lo modela un poco, para que se pueda comparar con la leyenda. */
-export function resultMaterial(top: number): ShaderMaterial {
+export function resultMaterial(top: number, low = 0): ShaderMaterial {
   const map = ramp();
   const m = new ShaderMaterial({
-    uniforms: { ...shared, uTop: { value: Math.max(top, 1e-30) }, uMap: { value: map }, uOver: { value: over } },
+    uniforms: { ...shared, uLow: { value: low }, uTop: { value: Math.max(top - low, 1e-30) }, uMap: { value: map }, uOver: { value: over } },
     clipping: true, side: 2, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     vertexShader: `
 #include <clipping_planes_pars_vertex>
@@ -188,12 +201,12 @@ void main() {
 }`,
     fragmentShader: `
 #include <clipping_planes_pars_fragment>
-uniform float uTop; uniform sampler2D uMap; uniform vec3 uOver; varying float vValue; varying vec3 vN; varying vec3 vP;
+uniform float uTop; uniform float uLow; uniform sampler2D uMap; uniform vec3 uOver; varying float vValue; varying vec3 vN; varying vec3 vP;
 void main() {
   #include <clipping_planes_fragment>
   if (!gl_FrontFacing) { gl_FragColor = vec4(vec3(0.30), 1.0); }
   else {
-    float k = vValue / uTop;
+    float k = (vValue - uLow) / uTop;
     vec3 c = k > 1.02 ? uOver : texture2D(uMap, vec2(clamp(k, 0.0, 1.0) * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).rgb;
     vec3 n = normalize(vN), l = normalize(vec3(0.35, 0.65, 0.7));
     float shade = 0.74 + 0.16 * max(dot(n, l), 0.0) + 0.12 * abs(dot(n, normalize(vP)));

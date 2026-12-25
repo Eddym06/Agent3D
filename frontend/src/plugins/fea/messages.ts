@@ -2,6 +2,9 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
+    "fea.field.temperature": "Temperatura", "fea.softens": "Una parte se ablanda", "fea.softensNote": "El {p} % pasa de {n} °C. Ahí deja de sujetar.", "fea.belowSoft": "No llega a ablandarse", "fea.softAt": "Este material se ablanda hacia {n} °C.",
+    "fea.hottest": "Lo más caliente", "fea.coldest": "Lo más frío", "fea.goHot": "Ir al punto más caliente", "fea.goCold": "Ir al punto más frío", "fea.grows": "Crece como mucho",
+    "fea.heat.temperature": "Zona a temperatura fija", "fea.heat.power": "Potencia", "fea.heat.air": "Aire", "fea.heatIn": "entra", "fea.heatOut": "sale",
     "fea.bends": "Se dobla de golpe con esta carga", "fea.bendsFirst": "Antes de ceder, se dobla", "fea.yieldsFirst": "El material cede antes de doblarse", "fea.bendsAt": "La carga que la doblaría: {n} N, si la pieza fuera perfecta",
     "fea.materialFactor": "El material cede con", "fea.noBend": "No pandea", "fea.noBendNote": "Con esta carga nada la comprime lo bastante para doblarla.", "fea.bendNote": "Hacia dónde se dobla, de 0 a 1. No son milímetros.", "fea.playBend": "Ver cómo se dobla",
     "fea.view": "Qué se ve", "fea.kind": "Simulación", "fea.kind.stress": "Resistencia", "fea.kind.modes": "Vibraciones", "fea.kind.buckling": "Pandeo", "fea.kind.thermal": "Calor", "fea.kindNone": "sin calcular",
@@ -47,6 +50,9 @@ export const messages: Record<Locale, Messages> = {
     "fea.shaken": "Algo la hará vibrar", "fea.shakenNote": "Una fuente cae en una vibración o cerca. Mira los avisos.",
   },
   en: {
+    "fea.field.temperature": "Temperature", "fea.softens": "Part of it softens", "fea.softensNote": "{p} % is past {n} °C. It stops holding there.", "fea.belowSoft": "Does not get soft", "fea.softAt": "This material softens around {n} °C.",
+    "fea.hottest": "Hottest", "fea.coldest": "Coldest", "fea.goHot": "Go to the hottest point", "fea.goCold": "Go to the coldest point", "fea.grows": "Grows at most",
+    "fea.heat.temperature": "Zone at a fixed temperature", "fea.heat.power": "Power", "fea.heat.air": "Air", "fea.heatIn": "in", "fea.heatOut": "out",
     "fea.bends": "It buckles under this load", "fea.bendsFirst": "It buckles before it yields", "fea.yieldsFirst": "The material yields before it buckles", "fea.bendsAt": "The load that would buckle it: {n} N, if the part were perfect",
     "fea.materialFactor": "The material yields at", "fea.noBend": "Does not buckle", "fea.noBendNote": "Nothing compresses it enough under this load.", "fea.bendNote": "Where it bends to, from 0 to 1. Not millimetres.", "fea.playBend": "See it buckle",
     "fea.view": "What is shown", "fea.kind": "Simulation", "fea.kind.stress": "Strength", "fea.kind.modes": "Vibration", "fea.kind.buckling": "Buckling", "fea.kind.thermal": "Heat", "fea.kindNone": "not computed",

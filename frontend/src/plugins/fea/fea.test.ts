@@ -76,6 +76,8 @@ describe("resultado de resistencia", () => {
     expect(ticks(4.88)).toEqual([0, 1, 2, 3, 4, 4.88]);
     expect(ticks(78.7)).toEqual([0, 20, 40, 60, 78.7]);
     expect(ticks(0)).toEqual([0]);
+    expect(ticks(70, 5, 25.2)).toEqual([25.2, 30, 40, 50, 60, 70]);
+    expect(ticks(-5, 5, -30)).toEqual([-30, -25, -20, -15, -10, -5]);
   });
 
   it("exagera con un número redondo, y nunca encoge lo que ya se ve", () => {
