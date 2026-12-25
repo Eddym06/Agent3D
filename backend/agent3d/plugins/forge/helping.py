@@ -5,7 +5,21 @@ from __future__ import annotations
 from ...core.errors import A3DError
 from . import ops  # noqa: F401
 from .evaluate import close
-from .registry import DRAWS, FUNCS, KINDS, OPS, PLACE, SHAPES, Entry, Field
+from .registry import (
+    ASSEMBLY_OPS,
+    DRAWS,
+    FUNCS,
+    KINDS,
+    MASSES,
+    OPS,
+    PLACE,
+    SCULPTS,
+    SHAPES,
+    SURFACE_SHAPES,
+    SURFS,
+    Entry,
+    Field,
+)
 
 EXAMPLE = '''forgedown 1
 part "Escuadra" {
@@ -41,7 +55,7 @@ CARAS. Se nombran paso.cara, y siguen siendo esa cara aunque cambien las medidas
 ARISTAS. a.top & b.front = donde se tocan; varias parejas: a & b + c & d; a.top = todas las suyas; all. Con convex o concave se filtran.
 ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Con «round … all convex», taladra después, o redondeará también las bocas de los agujeros.
 COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end.
-CHAPA. sheet hace la base, bend dobla una pestaña en un canto (largo ≥ radio + 2*grosor), relief alivia una esquina antes de doblar y unfold da el desplegado, un borrador."""
+CHAPA. sheet, luego relief en la esquina, bend en cada canto (largo ≥ radio + 2*grosor) y unfold al final."""
 
 ASSEMBLY = """CONJUNTOS: varias piezas con medidas comunes. Cada `piece` sale como una pieza del proyecto, colocada y con sus juntas.
 
@@ -74,7 +88,57 @@ place, una vez por pieza; la de referencia, antes:
 joint nombre = fixed | revolute | slider base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b. Una por pareja de piezas.
 fit nombre = eje in agujero kind press | snap | turn | slide clearance holgura. Es por lado y se comprueba: el agujero mide eje + 2*holgura.
 SE NIEGA si dos piezas se cortan al montarlas. No mira los choques al mover: para eso, motion.
-CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto."""
+CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto.
+COPIAS Y SUBCONJUNTOS: tema subassemblies (place con varios puntos, fila o círculo; assembly con nombre y medidas de entrada)."""
+
+SUBASSEMBLIES = """REPETIR PIEZAS Y SUBCONJUNTOS
+
+COPIAS DE UNA PIEZA. Se declara una vez y se coloca varias. La geometría se calcula una vez y se comparte.
+  place pata at ring(radio, 6)                         seis copias en círculo: pata[0] … pata[5]
+  place pata at row([x0, y0, z0], [x1, y1, z1], 4)    en fila (también [ [x, y, z], [x, y, z], … ])
+  place pata at ring(radio, 6) turn giros              turn puede ser un ángulo o una lista con uno por copia
+  place pata as pata_izq at [0, 0, 0]                  nombre propio para una copia
+  place pata as pata_der at [20 mm, 0, 0]
+Las copias se numeran desde 0, como las de un taladro repetido, también si solo hay una, y añadir una al final no cambia el nombre de las demás.
+Una unión o un encaje con el nombre del grupo vale para todas: joint fija = fixed base pata da fija[0], fija[1]… Con pata[0] es solo esa. Así el número de copias puede ser una medida.
+Se niegan dos copias con el mismo nombre y las copias que se cortan entre sí.
+
+SUBCONJUNTOS. Un assembly con nombre y medidas de entrada se declara fuera del principal y se usa como un bloque:
+  assembly pinza "Pinza" {
+    param largo = 24 mm in 16..30
+    param alto  = 8 mm in 6..12
+    piece cuerpo "Cuerpo" { c = add box [largo, 8 mm, alto] at [0, 0, 0] }
+    piece dedo "Dedo" { c = add box [largo/2, 6 mm, alto] at [0, 0, 0] }
+    place cuerpo at [0, 0, 0]
+    place dedo on cuerpo.c.top at [0, 0]
+    joint giro = fixed cuerpo dedo
+  }
+  assembly "Brazo" {
+    piece brazo "Brazo" { c = add box [100 mm, 12 mm, 6 mm] at [0, 0, 0] }
+    use pinza_izq = pinza largo 20 mm            // las que no se dan toman su valor por defecto
+    use pinza_der = pinza largo 28 mm alto 9 mm
+    place brazo at [0, 0, 0]
+    place pinza_izq on brazo.c.top at [-30, 0]
+    place pinza_der on brazo.c.top at [30, 0]
+    joint izq = fixed brazo pinza_izq.cuerpo
+  }
+Cada uso es una copia entera: se coloca con place como un bloque y conserva sus uniones y encajes, con los nombres prefijados (pinza_izq.giro). Sus caras se nombran pinza_izq.dedo.c.top. Hasta tres niveles de subconjuntos.
+Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos copias con el mismo nombre y las copias que se cortan. make_assembly devuelve todo ya aplanado y dice en shared qué piezas comparten forma."""
+
+BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
+
+Dentro de un assembly, una pieza puede venir de una forma ya importada en el proyecto. El texto la nombra por su nombre o su id en el proyecto: impórtala antes con import.step. El diseño recuerda su forma, así que la pieza suelta de partida se puede borrar; con un STEP nuevo, forge.edit con refresh la toma otra vez.
+  piece servo "Servo" {
+    cuerpo = import bought "servo35"        // primer paso; la pieza es intocable y lleva supply buy por defecto
+    salida = mount axis d 6 mm at [8, 0, 40] mm dir z
+    apoyo  = mount face dir -z at [0, 0, 0] mm
+    tornillos = mount pattern d 3.2 mm dir z
+  }
+Sobre una pieza comprada solo valen puntos de montaje (mount); cualquier operación que cambie su forma se niega. mount busca caras por tipo (`type`), diámetro (`d`), punto (`at`) y normal o eje (`dir`), nunca por el orden del STEP. Si no encuentra ninguna o, para un axis o face, hay dos candidatas, se niega y dice por qué; un pattern admite varias caras cilíndricas paralelas.
+  place tapa on servo.apoyo at [10, 0] mm     // una cara de apoyo con nombre
+  place eje on axis servo.salida              // el eje de salida
+  joint giro = revolute servo eje on servo.salida limits -90 deg to 90 deg
+En otra pieza anterior del conjunto, `hueco = pocket servo clearance 0.25 mm` sustituye a la forma por su dilatada y deja el hueco con esa holgura por lado. `taladros = pattern servo.tornillos d M3` taladra en la pieza los mismos ejes del patrón con el diámetro de paso dado (M3 = de paso, o un diámetro). Las dos trabajan en los ejes locales de la pieza de origen: coloca el soporte y la comprada en el mismo sitio para que coincidan. El patrón se niega si el punto no existe o no es un pattern."""
 
 ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidades", "units"}  # Se explican juntas
 
@@ -83,6 +147,49 @@ DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x
 Combinar: join a b · minus a b · common a b · fillet dibujo r [concave] · offset dibujo by 2 mm
 Restringir: constrain dibujo [horizontal(side[0]), distance(a, 40 mm), angle(a, b, 90 deg), radius(corner[0], 6 mm), …]; origin, x e y; solución más cercana a lo escrito, dice grados libres y falla a 0,001 mm. Tema: constrain.
 Se usan con add, cut y keep (con h; sin él atraviesan), revolve (x es el radio) y sweep. Cada tramo del borde da una cara: paso.side[i], o corner[i] en los arcos. Ej.: base = rect [80, 50] mm r 4 mm · placa = add base h 5 mm at [0, 0, 0] · forma = join cuerpo oreja"""
+
+
+SURFACES = """SUPERFICIES (tema surfaces). No son dibujos planos: son superficies en 3D o sólidos que nacen de alturas.
+
+  piel = skin [contornos…] h alto [levels [alturas…]] [guides [caminos…]]
+      Contornos: puntos [x, y] o dibujos planos (rect, circle…), el primero abajo. `levels` da la altura de cada contorno después del primero; la última es h. Sin `levels`, se reparten a igual distancia.
+      Con guías, cada guía es un camino [[x, y, z], …] que pasa por todos los contornos y cada tramo entre dos guías de un contorno tiene que ser una sola recta o arco: pon las guías en los vértices.
+
+  cuerpo = add heightmap [[z…], …] mm size [ancho, fondo] mm at [x, y, z]
+      Sólido entre la base plana z=0 y la superficie que pasa por la rejilla de alturas (filas en y, columnas en x). Todas las alturas son de 0 en adelante. Caras: surface, bottom, sides, side[0]…3.
+
+  pieza = add thicken piel by 2 mm at [x, y, z]
+      Da grosor a una superficie hecha con skin: positivo hacia su normal, negativo al otro lado. La superficie tiene que ser anterior (piel = skin …). Caras: skin (la original), offset (la desplazada) y rim (los cantos).
+
+Se niegan: guías que se cruzan o no siguen el mismo orden, superficies que se atraviesan, una rejilla que se dobla o baja de la base, un grosor mayor que el radio de curvatura y un sólido que no cierra.
+Ejemplo: base = rect [40, 30] mm r 4 mm · boca = circle d 20 mm · piel = skin [base, boca] h 20 mm · plato = add thicken piel by 2 mm at [0, 0, 0]"""
+
+
+SCULPT = """ESCULPIR: formas orgánicas (mangos, figuras) con masas que se funden y retoques. El resultado es una pieza de MALLA, no exacta.
+
+forgedown 1
+part "Pájaro" {
+  cuerpo = blob ellipsoid [30, 42, 30] mm at [0, 0, 15] mm detail 0.6 mm    // primero, una masa
+  cabeza = blob sphere 22 mm at [0, -16, 34] mm soft 5 mm                  // se funde con un empalme de 5 mm
+  cola   = blob limb [[0, 16, 14], [0, 30, 24], [0, 36, 34]] mm d [14, 9, 4] mm soft 4 mm
+  pico   = pull at [0, -27, 34] mm r 8 mm by [0, -4, -1] mm                // retoque local
+  ojos   = carve sphere 4 mm at [8, -23.5, 38] mm soft 0.6 mm mirror x     // simétrico respecto de x = 0
+  base   = cut box [80, 80, 20] mm at [0, 0, -18] mm                       // lo exacto, al final: apoyo plano
+}
+
+MASAS: blob suma y carve quita. blob|carve MASA campos… soft r (radio del empalme) mirror x|y|z.
+  sphere d · ellipsoid [x, y, z] · cushion [x, y, z] r (caja toda redondeada) · limb [[x, y, z]…] d [d1, d2…] [straight] (el grosor varía a lo largo)
+  y cualquier forma de add: box, cylinder, cone, revolve, profile, gear, un dibujo plano… Van con at, dir, turn y lift; no con on.
+  El centro de sphere, ellipsoid y cushion está en `at`; box, cylinder, cone tienen ahí su base, como en add.
+RETOQUES: llevan r (radio de la zona, con caída suave), y at (un punto, o varios) o path (un recorrido), y mirror.
+  swell by h (infla) · dent depth h (hunde) · pull by [x, y, z] (arrastra) · pinch by h (junta hacia la línea) · smooth [by s] · flatten [dir d]
+  Tope de fuerza: swell y dent 0,5·r, pull 0,55·r, pinch 0,35·r. El punto va sobre la superficie; si queda fuera, el error dice a cuánto y dónde está.
+TEXTURAS (hunden, en la zona): ribs pitch p depth h [dir d] (anillos) · flutes count n depth h [dir d] (canales alrededor de un eje que pasa por la zona) · grain pitch p depth h (rugosidad). h como mucho p/2.
+DETALLE: `detail` (solo en el primer blob) es el lado de la celda. Sin él sale del tamaño. Lo más fino que se ve: masas de 2 celdas, texturas con paso de 4.
+LO EXACTO va después de esculpir: add, cut, keep y hole (repeat, spin, mirror de esos pasos). Un hole de 8 mm mide 8 mm (±0,003) y un corte plano es plano. Se colocan con at y dir, o con on sobre la cara plana que dejó un corte: hole 8 mm on base.end.
+CARAS: cada masa da paso.skin (la piel que le toca); un corte exacto da sus caras de siempre (base.end, agujero.side).
+NO SE PUEDE: round, chamfer, hollow, push, sheet, assembly, STEP ni resistencia: es una malla. Redondea con soft o con smooth. Para vaciar, carve.
+PARA ACERTAR: construye de grande a pequeño; que cada masa se meta bien en la anterior; soft menor que la masa; mira la imagen desde varios ángulos y corrige."""
 
 
 def _field(f: Field) -> str:
@@ -96,8 +203,9 @@ def _line(e: Entry) -> str:
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}   Ej.: {last(x)}" for x in SHAPES.values()),
-                      "", "OPERACIONES", *(f"{_line(x)}   Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej.: {last(x)}" for x in SHAPES.values()),
+                      "", "OPERACIONES", *(f"{_line(x)}  Ej.: {last(x)}" for x in OPS.values()), "", DRAWN,
+                      "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ESCULPIR (mangos, figuras): tema sculpt",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -112,9 +220,20 @@ def describe(e: Entry) -> str:
 
 
 def topic(name: str) -> str:
-    table = {**OPS, **SHAPES, **DRAWS, **FUNCS}
+    table = {**OPS, **ASSEMBLY_OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
     if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
         return ASSEMBLY
+    if name in ("subassemblies", "subassembly", "subconjunto", "subconjuntos", "copias", "repetir"):
+        return SUBASSEMBLIES
+    if name in ("surfaces", "superficies", "surface", "superficie"):
+        return SURFACES
+    if name in ("bought", "purchased", "compradas", "comprada", "montajes", "mounts"):
+        return BOUGHT
+    if name in ("sculpt", "esculpir", "esculpido", "organico", "orgánico"):
+        return SCULPT
+    if name in MASSES or name in SCULPTS:
+        e = MASSES.get(name) or SCULPTS[name]
+        return describe(e) + "\n\nCómo se combina con lo demás: tema sculpt."
     if name in ORDERS:
         return RULES.split("SITIO.")[0].split("\n\n", 1)[1].rstrip()
     if name in {f.name for f in PLACE}:
@@ -122,14 +241,14 @@ def topic(name: str) -> str:
     if name == "all":
         return "\n\n".join(describe(e) for e in table.values())
     if name not in table:
-        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Funciones: {', '.join(FUNCS)}.")
+        raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Montajes: {', '.join(ASSEMBLY_OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Superficies: {', '.join([*SURFS, *SURFACE_SHAPES])}. Funciones: {', '.join(FUNCS)}.")
     return describe(table[name])
 
 
 def reference() -> str:
     """`docs/forgedown/referencia.md`, entera."""
     out = ["# Referencia de ForgeDown 1", "", "La escribe `python -m agent3d.cli skill` a partir del registro (`backend/agent3d/plugins/forge/`). No la edites a mano.", ""]
-    for title, table in (("Operaciones", OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Funciones", FUNCS)):
+    for title, table in (("Operaciones", OPS), ("Piezas compradas y montajes", ASSEMBLY_OPS), ("Formas", SHAPES), ("Dibujos", DRAWS), ("Superficies", {**SURFS, **SURFACE_SHAPES}), ("Esculpir", SCULPTS), ("Masas propias de blob y carve", MASSES), ("Funciones", FUNCS)):
         out += [f"## {title}", ""]
         for e in table.values():
             out += [f"### `{e.name}`", f"{e.doc}.", ""]

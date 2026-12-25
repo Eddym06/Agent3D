@@ -10,11 +10,16 @@ component poste(alto: 20 mm) {    // opcional: trozos que se reutilizan
   cuerpo = add cylinder d 8 mm h alto at [0, 0, 0]
 }
 
+assembly pinza "Pinza" {          // opcional: subconjunto con medidas de entrada
+  param largo = 24 mm
+  …
+}
+
 part "Caja" {                     // una pieza, o un assembly de varias
   …
 }
 ```
-Un diseño lleva **una `part` o un `assembly`**, no las dos cosas. Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse. Un texto va entre comillas dobles; dentro valen `\n`, `\"` y `\\` (y un texto puede ocupar varias líneas).
+Un diseño lleva **una `part` o un `assembly` principal**, no las dos cosas. Puede declarar además componentes y subconjuntos con nombre antes, fuera del principal. Una orden por línea; dentro de paréntesis o corchetes puede seguir en la siguiente. `//` empieza un comentario. Los nombres admiten tildes y no se repiten. Todo se define antes de usarse. Un texto va entre comillas dobles; dentro valen `\n`, `\"` y `\\` (y un texto puede ocupar varias líneas).
 
 ## Órdenes
 | Orden | Qué hace |
@@ -53,7 +58,7 @@ Ejes de la pieza: X a la derecha, Y hacia atrás, Z arriba.
 | `at [x, y, z]` | El centro de la base está ahí y la forma crece hacia `dir` (por defecto, arriba) |
 | `on pie.top at [x, y]` | Apoyada en esa cara. Se cuenta desde el centro **con el que nació** la cara: un corte a un lado no lo mueve |
 | `on xy`, `on xz`, `on yz` | Apoyada en ese plano, que mira a +Z, −Y y +X |
-| `at [[…], […]]`, `row`, `grid`, `ring` | Se repite en cada punto |
+| `at [[…], […]]`, `row`, `grid`, `ring` | Se repite en cada punto (también en una pieza colocada con `place`) |
 
 De frente a la cara, `x` va a la derecha e `y` hacia arriba. En una cara horizontal, `x` es la X de la pieza. `add` sale de la cara; `cut` y `hole` entran.
 
@@ -101,7 +106,7 @@ Sigue siendo `nombre = operación términos`.
 | `offset a by 2 mm` | Aparta el borde: positivo hacia fuera (redondea las esquinas de fuera con arcos del radio), negativo hacia dentro |
 | `constrain a [relaciones…]` | Fija relaciones entre sus tramos y puntos; resuelve y da el dibujo |
 
-Todas llevan `at [x, y]` y `turn`. Si `at` es una lista de puntos, se repiten y se unen; entonces sus nombres llevan el número de copia, como `agujeros[1].side[0]`. En `svg` y `dxf`, un contorno dentro de otro es su hueco; dos contornos que se tocan o se superponen se niegan.
+Todas llevan `at [x, y]` y `turn`. Si `at` es una lista de puntos, se repiten y se unen; entonces sus nombres llevan el número de copia, desde 0, como `agujeros[1].side[0]`, el segundo. En `svg` y `dxf`, un contorno dentro de otro es su hueco; dos contornos que se tocan o se superponen se niegan.
 El dibujo se coloca después donde se use: en `add`, `cut` y `keep` con `h` (sin `h`, un corte o un `keep` atraviesan de lado a lado), en `revolve` como el contorno que gira (`x` es el radio e `y` el alto) y en `sweep` como la sección que sigue el recorrido.
 
 **Nombres del borde.** Cada tramo del borde lleva nombre desde que nace: `base.side[0]`, `base.corner[0]` en los arcos. Al combinar, un tramo que sigue por el mismo sitio conserva el nombre (aunque se parta en dos o se una a otro); si hay duda, lo pierde y toma uno nuevo del paso que lo crea. Al levantar el dibujo, **cada tramo da una cara** con ese nombre: `placa.base.side[0]`, `placa.cuerpo.corner[1]`, `placa.taladro.side[0]`; además tiene las seis direcciones (`top`, `bottom`, `left`…) y `sides`.
@@ -143,6 +148,68 @@ base = constrain torcida [
 **Cómo se resuelve.** Es un ajuste por mínimos cuadrados con `scipy`: el mismo texto da siempre lo mismo. El punto de partida es el dibujo tal como se escribió y la solución es la más cercana que cumple todas las relaciones. Se avanza poco a poco desde lo escrito, así que una medida muy distinta no salta a la figura en espejo; si las relaciones obligan a darle la vuelta, se niega. Si faltan relaciones, el dibujo sale igualmente con esa solución más cercana y se dice en el aviso (y en el texto del paso) cuántos grados de libertad quedan y qué puntos o radios pueden moverse. Si las relaciones se contradicen, o alguna queda sin cumplir a 0,001 mm, es un error que dice cuáles fallan y cuánto (las relaciones de ángulo se miden como desvío en mm a lo largo de sus rectas). Nunca se da por bueno un resultado aproximado.
 
 Solo se pueden restringir dibujos de rectas y arcos circulares (no elipses, splines ni otros contornos de `svg` o `dxf`). El resultado tiene que seguir siendo un contorno válido: se niegan un tramo de longitud cero, un arco sin recorrido o despegado de sus extremos, un contorno que se cruza o se toca consigo mismo y un hueco que sale de su contorno o lo toca.
+
+## Superficies
+
+Formas suaves sin esculpido libre: una transición entre varios contornos, una rejilla de alturas y el grosor de una superficie. `skin` no cambia la pieza: deja una **superficie abierta** que después se engrosa con `thicken`.
+
+```
+piel = skin [base, media, boca] h 30 mm levels [10 mm, 30 mm] guides [[[0, -20, 0], [0, -12, 10], [0, -8, 30]], …]
+cuenco = add thicken piel by 3 mm at [0, 0, 0]
+colina = add heightmap [[1, 2, 1], [2, 4, 2], [1, 2, 1]] mm size [60, 40] mm at [0, 0, 0]
+tolva = add loft points base to [media, boca] levels [10 mm, 30 mm] h 30 mm guides [[[x, y, z], …], …] at [0, 0, 0]
+```
+
+| Operación | Qué hace |
+|---|---|
+| `loft points … to … h … [levels …] [guides …]` | Transición cerrada entre dos o más contornos. Con un solo `to`, dos contornos, es la transición recta de siempre; con varios contornos o guías, la superficie pasa por todos ellos. `to` puede ser una lista de contornos o dibujos planos. `levels` da la altura de cada contorno de `to` (la última es `h`); sin él se reparten a igual distancia. |
+| `skin [contornos…] h … [levels …] [guides …]` | La misma transición, pero **abierta** (sin las tapas), lista para darle grosor. El primer contorno puede ser un solo punto `[x, y]`. |
+| `thicken superficie by 3 mm` | Forma para `add`, `cut` o `keep`: da grosor a una superficie hecha con `skin` y la cierra en un sólido. Positivo hacia la normal de la superficie y negativo al otro lado. |
+| `heightmap [[alturas…], …] size [ancho, fondo]` | Sólido entre una base plana en `z=0` y la superficie que **pasa por** la rejilla de alturas: cada fila es una `y` y cada columna una `x`, en mm. Todas las alturas son de 0 en adelante. Se coloca con `at`, `turn`, etc., como las demás formas. |
+
+**Caras.** `heightmap` nombra `surface` (la cara de arriba), `bottom` (la base), `sides` y `side[0]`…`side[3]` (delante, derecha, detrás e izquierda). `thicken` nombra `skin` (la superficie original), `offset` (la desplazada) y `rim` (los cantos que cierran el grosor); además tiene las seis direcciones cuando son planas. `loft` conserva `start`, `end`, `sides` y las seis direcciones.
+
+**Guías.** Cada guía es un camino `[[x, y, z], …]` de abajo arriba que pasa por todos los contornos y no se cruza con otra. Con guías, cada tramo de un contorno entre dos guías tiene que ser una sola recta o arco: pon las guías en los vértices (o quita `guides` y deja que la superficie pase por los contornos sin guías).
+
+Se niegan: guías que no tocan un contorno, se cruzan o siguen otro orden; un contorno que se cruza; superficies que se atraviesan a sí mismas; una rejilla que se dobla o se hunde por debajo de la base, una con alturas negativas o todas cero; un grosor de cero o **mayor que el radio de curvatura** de la superficie; y un sólido que no cierra. La comprobación de que una superficie no se atraviesa se hace sobre su malla, con la tolerancia de la pieza; un cruce más pequeño que esa tolerancia puede pasar. El radio de curvatura se mide por muestreo denso de la superficie.
+
+## Esculpir
+
+Formas orgánicas (un mango, una figura, un guijarro) descritas con texto: **masas** que se funden y **retoques** encima. El resultado es una pieza de **malla, no exacta**.
+
+```
+forgedown 1
+part "Pájaro" {
+  cuerpo = blob ellipsoid [30, 42, 30] mm at [0, 0, 15] mm detail 0.6 mm
+  cabeza = blob sphere 22 mm at [0, -16, 34] mm soft 5 mm
+  cola   = blob limb [[0, 16, 14], [0, 30, 24], [0, 36, 34]] mm d [14, 9, 4] mm soft 4 mm
+  pico   = pull at [0, -27, 34] mm r 8 mm by [0, -4, -1] mm
+  ojos   = carve sphere 4 mm at [8, -23.5, 38] mm soft 0.6 mm mirror x
+  base   = cut box [80, 80, 20] mm at [0, 0, -18] mm
+}
+```
+
+| Paso | Qué hace |
+|---|---|
+| `blob MASA …` / `carve MASA …` | Suma o quita una masa. `soft r` es el radio del empalme con lo que ya hay; `mirror x\|y\|z` la repite en espejo. `detail` (solo en el primer `blob`) es el lado de la celda del mallado. |
+| `swell` / `dent` | Infla (`by`) o hunde (`depth`) a lo largo de la normal, como mucho 0,5 del radio de la zona. |
+| `pull by [x, y, z]` / `pinch by h` | Arrastra (hasta 0,55 r) o junta la superficie hacia el recorrido (hasta 0,35 r). |
+| `smooth [by s]` / `flatten [dir d]` | Lima una zona, o la aplana en el plano que pasa por el punto. |
+| `ribs pitch p depth h` / `flutes count n depth h` / `grain pitch p depth h` | Anillos, canales alrededor de un eje y rugosidad de agarre. `h` como mucho `p/2`; el paso, 4 celdas o más. |
+
+Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios puntos) o `path` (un recorrido).
+
+**Masas.** `sphere d`, `ellipsoid [x, y, z]`, `cushion [x, y, z] r` (caja redondeada), `limb [puntos] mm d [diámetros] [straight]` (grosor variable) y cualquier forma de `add` o dibujo plano (`cylinder`, `cone`, `revolve`, `gear`…).
+
+**Lo exacto, después.** Sobre lo esculpido valen `add`, `cut`, `keep`, `hole` y `repeat`, `spin`, `mirror` de esos pasos. Se hacen como operaciones booleanas de malla con las herramientas exactas teseladas a 0,002 mm: un `hole 8 mm` mide 8 mm de diámetro (la pared queda entre 3,998 y 4,001 mm de radio, medido) y un corte plano es plano. Ningún paso de esculpir puede ir después.
+
+**Caras.** Cada masa da `paso.skin`; los cortes y añadidos dan sus caras de siempre (`base.end`, `taladro.side`), y sobre una plana se puede colocar otro `hole`.
+
+**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, ir en un `assembly`, copiar la pieza entera, STEP y resistencia; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla.
+
+**Precisión y coste.** Frente a la cuenta a mano, una bola de 40 mm mide 33 505,6 mm³ (33 510,3) y una cápsula de 30 × 60 mm, 56 536 (56 549). La desviación habitual de las muestras respecto de su campo es de 0,04 a 0,06 mm y la peor, 0,2 mm, en aristas vivas. El tope es de 400 000 triángulos (unas seis veces la muestra mayor: por encima, el archivo, el visor y la física se vuelven pesados sin ganar nada visible a ese tamaño). Las muestras tardan de 1 a 4 s; al arrastrar una medida se usa una celda 2,4 veces mayor y tardan de 0,2 a 1 s.
+
+**Cómo está hecho.** Cada masa y retoque es un campo de distancia evaluado con numpy y mallado con redes de superficie (`clay/`). Se eligió el campo porque funde masas y retoca sin fallos topológicos; con superficies B-Rep, fundir y esculpir fallaría a menudo. `manifold3d.level_set` se descartó porque pide los puntos de uno en uno desde Python.
 
 ## Chapa
 
@@ -219,7 +286,7 @@ Todo paso que crea caras les pone nombre: `paso.cara`.
 - `start` es la base, `end` el otro extremo, `sides` las de alrededor, `side[0]` cada una.
 - `top bottom left right front back` según hacia dónde miraban **al crearse**, en los ejes de su bloque.
 - En un corte son las de lo que se quita: el fondo de un hueco vertical es `bottom`.
-- Las copias se numeran: `mas[2].top`. Sin número, todas.
+- Lo que se repite se numera desde 0 en el orden de sus puntos: `taladro[2].side` es el tercero. Sin número, todas. En `repeat` y `spin` el 0 es el original, que no se rehace: su primera copia es `mas[1]`.
 - Lo de dentro de un componente: `caja.poste.top`.
 - El nombre del paso solo vale por todas sus caras.
 
@@ -267,14 +334,30 @@ assembly "Bisagra" {
 
 Las **medidas comunes** (`param`, `let`, `must`, `material`, `color`, `supply`) van arriba, antes de las piezas. Cada `piece nombre "Etiqueta" { … }` tiene sus propios pasos y sus propias caras, que se nombran `pieza.paso.cara`, como `hoja.rulo.side[0]`. Ve las medidas comunes y puede añadir las suyas; no puede repetir un nombre común. Un conjunto lleva al menos dos piezas y cada pieza tiene que ser un solo cuerpo. El material y el color comunes valen en todas las piezas salvo que la pieza ponga los suyos.
 
-**Colocar.** Cada pieza se coloca una vez con `place`, en orden: la pieza que sirve de referencia ya tiene que estar colocada. La orientación local de una pieza es su Z hacia arriba, como la de una forma.
+**Colocar.** Cada pieza se coloca con `place`, en orden: la pieza que sirve de referencia ya tiene que estar colocada. La orientación local de una pieza es su Z hacia arriba, como la de una forma.
 | Se escribe | Significa |
 |---|---|
-| `place p at [x, y, z] [dir d] [turn a] [lift l]` | Su origen va en ese punto del conjunto, con su Z hacia `d` (por defecto Z). |
-| `place p on otra.cara at [x, y] [turn a] [lift l]` | Apoyada en una cara plana de otra pieza. `at [x, y]` cuenta desde el centro de esa cara en los ejes del conjunto; `at [x, y, z]` es un punto del conjunto que se lleva al plano. |
+| `place p at [x, y, z] [dir d] [turn a] [lift l] [as nombre]` | Su origen va en ese punto del conjunto, con su Z hacia `d` (por defecto Z). |
+| `place p on otra.cara at [x, y] [turn a] [lift l] [as nombre]` | Apoyada en una cara plana de otra pieza. `at [x, y]` cuenta desde el centro de esa cara en los ejes del conjunto; `at [x, y, z]` es un punto del conjunto que se lleva al plano. |
 | `place p on axis otra.cara at [x, y, z] [turn a] [lift l] [flip]` | Empieza donde empieza esa cara y su Z se alinea con el eje de una cara cilíndrica, cónica o toroidal de otra pieza. `at [x, y, z]` elige un punto del conjunto sobre ese eje; `lift` la desliza por él y `flip` la pone al revés. |
 
 Si dos piezas se meten una en otra, el conjunto se niega: dice cuáles y cuánto se solapan. Tocar una cara no es cortarse.
+
+**Repetir una pieza.** Una pieza declarada una vez se coloca varias veces: `at` admite una lista de puntos o `row`, `grid` o `ring`. Las copias se numeran desde 0, como las de un taladro repetido y también si solo hay una, y se llaman `pata[0]`, `pata[1]`…; con `as nombre` se les da un nombre propio (con varios puntos, `nombre[0]`…). `turn` puede ser un ángulo para todas o una lista con uno por copia. La geometría se calcula una sola vez y todas las copias la comparten. Cada copia tiene su sitio, sus caras y sus uniones: `joint fija = fixed base pata[0]`, `fit encaje = pata[0].cuerpo.side in …`. Con el nombre del grupo vale para todas: `joint fija = fixed base pata` da `fija[0]`, `fija[1]`…, así que el número de copias puede ser una medida; dos grupos se unen por parejas y tienen que tener las mismas copias. Añadir una copia al final no cambia el nombre de las demás. Se niegan dos copias con el mismo nombre y las copias que se cortan.
+
+**Subconjuntos.** Un `assembly` con nombre y etiqueta, declarado fuera:
+```
+assembly pinza "Pinza" {
+  param largo = 24 mm in 16..30 "Largo"
+  param alto = 8 mm in 6..12 "Alto"
+  piece cuerpo "Cuerpo" { c = add box [largo, 8 mm, alto] at [0, 0, 0] }
+  piece dedo "Dedo" { c = add box [largo / 2, 6 mm, alto] at [0, 0, 0] }
+  place cuerpo at [0, 0, 0]
+  place dedo on cuerpo.c.top at [0, 0]
+  joint dedo_fijo = fixed cuerpo dedo
+}
+```
+se usa dentro de otro como un bloque con `use nombre = conjunto [medida valor …]`. Cada `use` es una copia del subconjunto; puede dar otras medidas, y las que no da toman su valor por defecto. Se coloca entero con `place nombre …` (en una cara, en un eje o con `at`), conserva sus uniones y encajes con el nombre prefijado (`pinza_izq.dedo_fijo`) y sus piezas se llaman `pinza_izq.cuerpo`, `pinza_izq.dedo`; sus caras, `pinza_izq.dedo.c.top`. Hasta tres niveles de subconjuntos. Se niega un subconjunto que se contenga a sí mismo, directa o indirectamente, y dos copias con el mismo nombre. `make_assembly` devuelve las piezas, uniones y encajes ya aplanados y en `shared` los grupos de piezas que comparten forma.
 
 **Uniones.** `joint nombre = fixed|revolute|slider padre hijo [on cara | axis d at [x, y, z]] [limits a to b]`. `fixed` es fija; `revolute` gira; `slider` desliza. El padre es la pieza base y el hijo la que se mueve. Dos piezas llevan una sola unión. El eje y el origen salen de una cara (`on`): el eje de un cilindro, la normal de un plano, o de `axis` con un punto `at`. La cara tiene que ser del padre o del hijo. Los topes van con `limits`: grados en `revolute` y milímetros en `slider`, con el de abajo primero; sin `limits`, gira o desliza libre. Una unión fija no lleva topes.
 
@@ -285,22 +368,57 @@ Los `must` comunes se miden sobre el conjunto entero: `volume`, `area`, `size` y
 ## Piezas importadas
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
 
+## Piezas compradas
+Dentro de un `assembly`, una pieza puede usar la forma de otra ya importada en el proyecto. El texto solo la nombra con un identificador; no abre archivos ni conoce rutas. En el proyecto, ese identificador es el nombre o el id de una pieza venida de un STEP: impórtala antes. El diseño recuerda la forma que tomó, así que la pieza de partida se puede borrar; si luego llega un STEP nuevo, `forge.edit` con `refresh` la toma otra vez. Quien ejecuta el diseño entrega la forma con una función `bought(identificador) -> Shape` que recibe `make_assembly` (o `make`).
+
+```
+piece servo "Servo" {
+  cuerpo    = import bought "servo35"
+  salida    = mount axis d 6 mm at [8 mm, 0 mm, 40 mm] dir z
+  apoyo     = mount face dir -z at [0, 0, 0] mm
+  tornillos = mount pattern d 3.2 mm dir z
+}
+piece soporte "Soporte" {
+  bloque = add box [70, 48, 26] mm at [0, 0, -8 mm]
+  hueco  = pocket servo clearance 0.25 mm
+  taladros = pattern servo.tornillos d M3
+}
+```
+
+`import bought "id"` va el primero de su pieza. La pieza comprada es **intocable**: después solo valen puntos de montaje (`mount`); cualquier operación que cambie su forma se niega. Lleva `supply buy` por defecto, salvo que la pieza diga otro `supply`. Si la forma no está, no es un sólido sano o tiene más de un sólido, se niega y lo explica.
+
+**Puntos de montaje.** `nombre = mount axis|face|pattern …` añade un nombre a las caras que cumplen lo que son, nunca por su orden en el STEP:
+- `axis`: una cara cilíndrica, cónica o toroidal; guarda su eje, dirección y radio.
+- `face`: una cara plana; guarda su normal y un punto.
+- `pattern`: una o varias caras cilíndricas con ejes paralelos; guarda una línea de eje por agujero.
+
+Los criterios opcionales son `type` (`plane`, `cylinder`, `cone`, `sphere`, `torus`), `d` (diámetro de una cara redonda), `at` (un punto de la cara o del eje; en un `pattern`, un punto del eje de su centro) y `dir` (normal de la cara plana o dirección del eje). La tolerancia de cota es 0,001 mm y las direcciones han de coincidir. Si no queda ninguna candidata, o para `axis`/`face` queda más de una, se niega diciendo qué buscaba y qué hay. Los nombres anteriores de la pieza siguen valiendo. Los puntos se usan en el resto del conjunto: `place tapa on servo.apoyo`, `place eje on axis servo.salida`, `joint giro = revolute servo eje on servo.salida`, `fit …`.
+
+**Hueco y patrón.** En otra pieza anterior del mismo conjunto:
+- `hueco = pocket pieza clearance c` resta la forma de esa pieza dilatada `c` mm por lado (una holgura declarada; no puede ser negativa). El hueco queda en los ejes locales de la pieza alojada; `at` y `turn` lo desplazan o giran si hace falta.
+- `agujeros = pattern pieza.punto d M3` taladra en esta pieza los ejes del patrón de la otra, con el diámetro de paso que se dé: una rosca (`M3` = de paso) o un diámetro. Atraviesa la pieza a lo largo de cada eje.
+
+Las dos operaciones miran a piezas ya declaradas antes en el mismo `assembly`; el patrón tiene que ser de tipo `pattern`. El hueco y los taladros se construyen en los ejes locales de la pieza de origen, así que coloca el soporte y la comprada en el mismo sitio para que coincidan. Si los agujeros de `pattern` no quedan frente a los de la otra pieza, se avisa. Si la pieza comprada cambia de forma o de tamaño, las operaciones que la usan se rehacen con la nueva; si un punto de montaje ya no se encuentra o ahora es ambiguo, el diseño se niega y dice cuál falta. El hueco es la forma dilatada con las aristas exteriores redondeadas del radio de la holgura; con una holgura que no cabe se niega.
+
 ## Compatibilidad
 Un diseño dice su versión y siempre se lee con las reglas de esa versión. Qué se puede cambiar dentro de la 1 y qué obliga a una 2 está en [ampliar.md](ampliar.md#versiones).
 
 ## Gramática
 ```
-diseño     = "forgedown" entero { componente } ( parte | conjunto ) { componente }
+diseño     = "forgedown" entero { componente | subconjunto } ( parte | conjunto ) { componente | subconjunto }
 componente = "component" nombre "(" [ nombre ":" fórmula { "," … } ] ")" bloque
+subconjunto = "assembly" nombre [ texto ] conjunto-cuerpo
 parte      = "part" texto bloque
-conjunto   = "assembly" texto "{" { común } { pieza } { orden-conjunto } "}"
+conjunto   = "assembly" texto conjunto-cuerpo
+conjunto-cuerpo = "{" { común } { pieza | uso } { orden-conjunto } "}"
 pieza      = "piece" nombre [ texto ] bloque
+uso        = "use" nombre "=" nombre { fórmula }
 bloque     = "{" { orden } "}"
 orden      = común | paso
 común      = param | let | must | ajuste
 orden-conjunto = colocar | unir | encajar
 colocar    = "place" nombre { fórmula }
-unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" ) nombre nombre { fórmula }
+unir       = "joint" nombre "=" ( "fixed" | "revolute" | "slider" ) fórmula fórmula { fórmula }
 encajar    = "fit" nombre "=" fórmula "in" fórmula "kind" nombre "clearance" fórmula
 param      = "param" nombre "=" fórmula [ "in" fórmula ".." fórmula | "of" lista ] [ texto ]
 let        = "let" nombre "=" comparación

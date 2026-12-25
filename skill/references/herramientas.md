@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 50 herramientas para 242 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 244 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -137,7 +137,7 @@ Importa un ensamble STEP conservando jerarquía, nombres, colores, posiciones e 
 ### parts_check_collisions
 *Buscar choques* · consulta; cálculo largo (trabajo)
 
-Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar; `also`, las demás juntas que llevan al mismo choque). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
+Busca piezas que se meten unas en otras en su posición actual. Sin `parts` revisa todas las visibles entre sí. Para saber si algo abre, cierra o gira sin chocar usa `travel` = true: no pruebes posiciones una a una. Cada par de `pairs`, del más grave al más leve, trae `kind`: overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`. `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape. contact = se tocan o casi (`gap`, mm): lo normal entre piezas apoyadas. touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto. `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo). Se calcula sobre mallas: es aproximado, con `accuracy` mm de error posible, y no certifica nada. Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth`, lo que se mete ahí; `also`, otras juntas que llevan al mismo choque). Las juntas se mueven una a una, en 17 posiciones, y nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer. Devuelve un trabajo: espera a que termine para leer el resultado.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -1937,7 +1937,7 @@ Empieza un diseño a partir de la forma actual de una pieza STEP. Sus medidas or
 ### forge(do="create")
 *Crear piezas con ForgeDown* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas.
+Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Para formas orgánicas (mangos, figuras), tema sculpt: salen como malla.
 
 - `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }, o un assembly con varias piezas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
@@ -1955,6 +1955,7 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
   - `old`* (texto): Trozo exacto del texto, que salga una sola vez
   - `new`* (texto)
 - `source` (texto): El texto entero
+- `refresh` (sí/no; por defecto `false`): Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
 - `drift` (`stop` / `discard` / `rebase`; por defecto `"stop"`): Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva
 
@@ -2850,6 +2851,38 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 
 `cnc({"do": "simulate", "file": "base.nc", "part": "p_1a2b3c4d"})`  
 `cnc({"do": "simulate", "file": "base.nc", "part": "p_1a2b3c4d", "stock": [160, 80, 30], "zero": "top_corner", "tools": [{"number": 1, "diameter": 10, "flutes": 3}]})`  
+
+## export
+
+### export(do="model")
+*Exportar STL o 3MF* · acción sobre archivos o el historial
+
+Exporta piezas a STL o 3MF en mm, sin pisar archivos. 3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Una malla abierta se avisa y se escribe igual. Mira `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
+
+- `format` (`stl` / `3mf`; por defecto `"3mf"`): En mm
+- `parts` (lista de texto): Piezas
+- `in_place` (sí/no; por defecto `true`): montaje (true) o ejes propios (false)
+- `merge` (sí/no; por defecto `false`): STL: juntas (true) o una por archivo (false)
+- `name` (texto): Nombre del archivo
+- `tolerance_mm` (número; de 0 a 5; por defecto `0.05`): 0,05 para imprimir
+
+`export({"do": "model", "format": "3mf"})`  
+`export({"do": "model", "format": "stl", "parts": ["p_1a2b3c4d"], "merge": true})`  
+`export({"do": "model", "format": "stl", "in_place": false})`  
+
+### export(do="outline")
+*Exportar contorno DXF o SVG* · acción sobre archivos o el historial
+
+Exporta una cara o desplegado a DXF o SVG en mm. Visto desde fuera de la pieza, sin espejo, en capas `corte`, `plegado` y `grabado`. Rectas y arcos exactos; otra curva se aproxima y lo dice. Una chapa de ForgeDown sin `face` da su desplegado con sus pliegues, como borrador.
+
+- `part`* (texto): Pieza
+- `face` (texto): Cara plana por id; vacío = la mayor
+- `format` (`dxf` / `svg`; por defecto `"dxf"`): En mm
+- `name` (texto): Nombre del archivo
+- `curve_tolerance_mm` (número; de 0 a 1; por defecto `0.02`): Para curvas que no son arcos
+
+`export({"do": "outline", "part": "p_1a2b3c4d"})`  
+`export({"do": "outline", "part": "p_1a2b3c4d", "format": "svg", "face": "f_9c8b7a6d"})`  
 
 ## gestures
 

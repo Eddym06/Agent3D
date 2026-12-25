@@ -103,10 +103,23 @@ def _turned(drawing: Drawing, angle: float, k: int) -> Drawn:
     return Drawn(out)
 
 
-@shape("loft", "Transición recta entre un contorno abajo y otro arriba", [Field("points", "outline", "Contorno de la base", True), Field("to", "outline", "Contorno del otro extremo", True), H],
-       "tolva = add loft points [[-20, -20], [20, -20], [20, 20], [-20, 20]] mm to [[-8, -8], [8, -8], [8, 8], [-8, 8]] mm h 30 mm at [0, 0, 0]", SIDES)
+@shape("loft", "Transición de varios contornos, con guías", [
+    Field("points", "contours", "Contorno de la base", True),
+    Field("to", "contours", "Contorno o contornos del otro extremo", True),
+    Field("levels", "levels", "Altura de cada contorno de `to`; la última es h"),
+    Field("guides", "guides", "Caminos [x, y, z] de guía, de abajo arriba"),
+    H,
+], "tolva = add loft points [[-20, -20], [20, -20], [20, 20], [-20, 20]] mm to [[-8, -8], [8, -8], [8, 8], [-8, 8]] mm h 30 mm at [0, 0, 0]", SIDES)
 def loft(a: Any, h: float, k: int) -> Drawn:
-    return Drawn(_old("loft", h, k, points=list(a.points), points2=list(a.to)))
+    base, corners = a.points, a.to
+    if len(base) != 1:
+        raise Wrong("`points` es un solo contorno, el de la base.")
+    if (len(corners) == 1 and a.levels is None and a.guides is None and not isinstance(base[0], Drawing) and not isinstance(corners[0], Drawing)
+            and len(base[0]) >= 3 and len(corners[0]) >= 3):
+        return Drawn(_old("loft", h, k, points=list(base[0]), points2=list(corners[0])))
+    from .surfaces import loft_solid
+
+    return Drawn(loft_solid([base[0], *corners], h, a.levels, a.guides, k))
 
 
 @shape("text", "Letras en relieve, o grabadas con cut", [Field("say", "text", "Lo que dice", True, bare=True), Field("size", "size", "Alto de las mayúsculas", True), Field("font", "text", "Tipo de letra", default="Arial"), H],

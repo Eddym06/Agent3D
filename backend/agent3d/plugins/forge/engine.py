@@ -8,12 +8,12 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
-from build123d import Compound, Plane, Shape
+from build123d import Compound, Location, Shape
 from nanocct.gp import gp_Trsf
 
 from ...core.errors import A3DError
@@ -24,10 +24,12 @@ from . import syntax as s
 from .body import Body, Root, combine, moved, renamed
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
-from .registry import DRAWS, OPS, PLACE, SHAPES, Entry, Field
+from .registry import ASSEMBLY_OPS, DRAWS, OPS, PLACE, SCULPTS, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
 from .units import LENGTH, MASS, NONE, Q, kind, parse
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
+MAX_SUB_LEVELS = 3
+ON_MESH = ("add", "cut", "keep", "hole", "repeat", "spin", "mirror")  # Lo que vale en una pieza de malla, además de esculpir
 SIDES = {"top": (0, 0, 1), "bottom": (0, 0, -1), "right": (1, 0, 0), "left": (-1, 0, 0), "back": (0, 1, 0), "front": (0, -1, 0)}
 
 
@@ -57,6 +59,10 @@ class State:
     notes: tuple[str, ...] = ()
     drawing: Any = None  # El dibujo plano que deja un paso de dibujo, para no rehacerlo
     data: Any = None  # Lo que un paso deja como dato, como el desplegado de una chapa
+    surface: Any = None  # La superficie abierta que deja un paso de superficie
+    bought: str | None = None  # Identificador de la pieza comprada, si este paso la trae
+    mounts: tuple[tuple[str, Any], ...] = ()  # Puntos de montaje que deja este paso
+    copied: tuple[tuple[str, str, str], ...] = ()  # Patrones de agujeros que este paso tomó de otra pieza
 
 
 class Cache:
@@ -93,6 +99,20 @@ class Result:
     skipped: list[str] = field(default_factory=list)
     reused: int = 0
     flat: dict[str, Any] = field(default_factory=dict)  # Desplegados, por paso
+    bought: str | None = None  # Identificador de la pieza comprada, si el diseño la trae
+    mounts: dict[str, MountOut] = field(default_factory=dict)  # Puntos de montaje, por paso
+    copied: list[tuple[str, str, str]] = field(default_factory=list)  # (paso, pieza, punto) de cada patrón tomado de otra
+
+
+@dataclass
+class MountOut:
+    """Punto de montaje con nombre: un eje, una cara de apoyo o un patrón de agujeros, en ejes de su pieza."""
+
+    kind: str  # axis | face | pattern
+    origin: tuple[float, float, float]
+    direction: tuple[float, float, float]
+    radius: float | None = None
+    centers: tuple[tuple[float, float, float], ...] = ()  # Una línea de eje por agujero, en un patrón
 
 
 @dataclass
@@ -111,6 +131,9 @@ class PieceOut:
     skipped: list[str] = field(default_factory=list)
     reused: int = 0
     flat: dict[str, Any] = field(default_factory=dict)
+    bought: str | None = None  # Identificador de la forma comprada, si la pieza lo es
+    mounts: dict[str, MountOut] = field(default_factory=dict)
+    copied: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -161,10 +184,21 @@ class AssemblyResult:
     skipped: list[str] = field(default_factory=list)
     reused: int = 0
     body: Body = field(default_factory=lambda: Body(None))  # Vistas juntas, para leer y para las pruebas
+    shared: list[list[str]] = field(default_factory=list)  # Grupos de piezas que comparten la misma forma
 
     @property
     def steps(self) -> list[dict[str, Any]]:
         return [{"name": f"{p.name}.{x['name']}", **{k: v for k, v in x.items() if k != "name"}} for p in self.pieces for x in p.steps]
+
+
+def _shape_key(shape: Any) -> str:
+    """Huella estable de una forma comprada, para que un STEP nuevo invalide lo guardado."""
+    box = shape.bounding_box(optimal=False)
+    # El sitio de cada cara también cuenta: una pieza y su espejo tienen las mismas áreas, el mismo volumen y la misma caja.
+    faces = sorted((f.geom_type.name, round(float(f.area), 4), round(float(getattr(f, "radius", 0.0) or 0.0), 6), tuple(round(float(x), 4) for x in f.center())) for f in shape.faces())
+    data = (len(shape.solids()), round(float(solid.volume(shape)), 4), round(float(shape.area), 4),
+            tuple(round(float(x), 6) for x in (*box.min, *box.max)), faces)
+    return hashlib.sha1(repr(data).encode()).hexdigest()
 
 
 def frame(at: np.ndarray, n: np.ndarray, local: np.ndarray, turn: float) -> np.ndarray:
@@ -183,17 +217,56 @@ def frame(at: np.ndarray, n: np.ndarray, local: np.ndarray, turn: float) -> np.n
 class Engine:
     """Lo que usa una operación. `body` es la pieza hasta ahora; `local` lleva de los ejes del bloque (la pieza, o un componente colocado) a los de la pieza."""
 
-    def __init__(self, program: s.Program, original: Any = None, cache: Cache | None = None, quick: bool = False) -> None:
+    def __init__(self, program: s.Program, original: Any = None, cache: Cache | None = None, quick: bool = False,
+                 bought: Callable[[str], Any] | None = None, known: dict[str, PieceOut] | None = None) -> None:
         self.program, self.original, self.cache = program, original, cache or CACHE
         self.quick = quick  # Al fallar, no busca cuál es la mayor medida que sí cabe
         self.body, self.local = Body(None), np.eye(4)
         self.tools: dict[str, tuple[Tool, ...]] = {}
         self.data: Any = None
+        self.surface: Any = None
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
         self.out = Result(program.part.name, self.body)
+        # Las piezas compradas se piden a quien ejecuta el diseño, por su identificador.
+        self.bought_resolver: Callable[[str], Any] | None = bought
+        self.known: dict[str, PieceOut] = known or {}  # Piezas anteriores del mismo conjunto
+        self.assembly, self.locked = False, False  # locked: la pieza es comprada y no se puede cambiar
+        self.shapes: dict[str, Any] = {}  # Formas compradas ya pedidas en esta ejecución
         # La forma de partida entra en la clave: con otra versión del STEP no vale nada de lo guardado.
         self.key, self.count, self.start = f"forge {repr(original[1]) if original else ''}", 0, time.monotonic()
+
+    def bought_shape(self, identifier: str) -> Any:
+        """La forma de una pieza comprada, pedida a la función que la entrega. Se guarda para no pedirla dos veces."""
+        if identifier in self.shapes:
+            return self.shapes[identifier]
+        if self.bought_resolver is None:
+            raise Wrong(f"la pieza comprada «{identifier}» necesita que alguien le dé su forma.",
+                        "Quien ejecuta el diseño pasa a make_assembly una función `bought` que devuelva cada forma por su identificador.")
+        try:
+            shape = self.bought_resolver(identifier)
+        except Wrong:
+            raise
+        except A3DError:
+            raise
+        except Exception as exc:
+            raise Wrong(f"no se pudo conseguir la forma de «{identifier}»: {exc}",
+                        "Revisa la función `bought` que recibe make_assembly.") from None
+        if shape is None:
+            raise Wrong(f"no hay ninguna forma para la pieza comprada «{identifier}».",
+                        "La función `bought` tiene que devolver una forma para cada identificador que nombre el diseño.")
+        if not hasattr(shape, "faces"):
+            raise Wrong(f"lo que entrega la función `bought` para «{identifier}» no es una forma.",
+                        "Devuelve un Shape de build123d, como el de una pieza del proyecto.")
+        if not solid._ok(shape):
+            raise Wrong(f"la forma de la pieza comprada «{identifier}» no es un sólido cerrado y sano.",
+                        "Revisa la forma que entrega la función `bought` (o su STEP).")
+        solids = shape.solids()
+        if len(solids) != 1:
+            raise Wrong(f"la forma de la pieza comprada «{identifier}» tiene {len(solids)} sólidos y una pieza es uno.",
+                        "Separa el STEP en una pieza por forma, o entrega solo la que uses.")
+        self.shapes[identifier] = shape
+        return shape
 
     # --- Para las operaciones -----------------------------------------------------------------------
 
@@ -414,13 +487,27 @@ class Engine:
         self.block(self.program.part, scope, "", params or {}, 0)
         if self.problems:
             raise s.fail(self.problems, "forge_failed")
+        if self.body.clay is not None:
+            try:
+                self._solidify()
+            except Wrong as w:
+                raise s.fail([s.Problem(self.program.part.line, w.message, w.hint)], "forge_failed") from None
         if self.body.shape is None:
             raise s.fail([s.Problem(self.program.part.line, "el diseño no crea ninguna pieza.", "Añade al menos un paso «cuerpo = add …».")], "forge_failed")
         if (n := len(self.body.shape.solids())) > 1:
-            raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno. No se ha cambiado nada.")
+            raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if self.body.mesh else "") + " No se ha cambiado nada.")
+        if self.body.mesh:
+            said = self.body.shape.info
+            off = f"{max(said['deviation_mm'], 0.01):.2f}".replace(".", ",")
+            self.notes.append(f"Pieza esculpida: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos ni cálculo de resistencia.")
         self.out.body, self.out.notes = self.body, list(dict.fromkeys(self.notes))
         self.checks(scope)
         return self.out
+
+    def _solidify(self) -> None:
+        from .ops.sculpt import solidify
+
+        solidify(self)
 
     def block(self, block: s.Block, scope: Scope, prefix: str, params: dict[str, Any], deep: int) -> None:
         for x in block.body:
@@ -449,7 +536,7 @@ class Engine:
                 return
 
     def fresh(self, name: str, scope: Scope) -> None:
-        if name in scope.values or name in scope.steps or name in scope.skipped or name in scope.drawings:
+        if name in scope.values or name in scope.steps or name in scope.skipped or name in scope.drawings or name in scope.surfaces:
             raise Wrong("ese nombre ya está usado.", "Cada medida, valor y paso lleva un nombre distinto.")
 
     def param(self, x: s.Stmt, scope: Scope, given: dict[str, Any], prefix: str) -> None:
@@ -469,6 +556,10 @@ class Engine:
         options = value(x.options, scope, words=True) if x.options is not None else None
         if x.name in given:
             new = given[x.name]
+            if isinstance(new, Q) and isinstance(v, Q) and new.d != v.d and not (new.v == 0 and new.d == NONE):
+                raise Wrong(f"en «{x.name}» va {kind(v.d)}, no {kind(new.d)} ({new}).")
+            if isinstance(new, str) != isinstance(v, str):
+                raise Wrong(f"en «{x.name}» va un valor como {v}.")
             v = new if isinstance(new, (Q, str)) else self._as(Q(float(new)), v, written)
         if low is not None and not low.v - 1e-9 <= v.v <= high.v + 1e-9:  # type: ignore[union-attr]
             raise Wrong(f"{v} se sale de su margen, de {low} a {high}.", "Cambia el valor o el margen.")
@@ -512,9 +603,28 @@ class Engine:
         if x.word in self.program.components:
             return self.component(x, scope, full, deep)
         entry, terms, fields = self._entry(x, scope)
+        if self.locked and entry.name != "mount":
+            raise Wrong(f"«{self.out.name}» es una pieza comprada y no se puede cambiar: «{x.word}» cambiaría su forma.",
+                        "Sobre una pieza comprada solo valen puntos de montaje: nombre = mount …")
+        if entry.group not in ("draw", "surface", "sculpt", "mass") and x.word not in SCULPTS:
+            if self.body.clay is not None:
+                self._solidify()
+            if self.body.mesh and x.word not in ON_MESH:
+                raise Wrong(f"«{x.word}» necesita superficies exactas y esta pieza es de malla, porque se ha esculpido.",
+                            f"En una pieza esculpida valen {', '.join(ON_MESH)}. Un redondeo se hace con `soft` al fundir, o con smooth antes de lo exacto.")
         a = b.bind(x.word, terms, fields, scope, entry.example)
+        extra: Any = ""
+        if entry.name == "import" and getattr(a, "what", None) == "bought" and a.id:
+            extra = _shape_key(self.bought_shape(a.id))
+        elif entry.name == "pocket":
+            target = self.known.get(a.piece)
+            extra = _shape_key(target.body.shape) if target is not None and target.body.shape is not None else "missing"
+        elif entry.name == "pattern":
+            target = self.known.get(a.of[0])
+            point = target.mounts.get(a.of[1]) if target is not None else None
+            extra = repr(None if point is None else (point.kind, point.origin, point.direction, point.radius, point.centers))
         # La clave lleva los valores ya calculados: una medida que este paso no usa no lo invalida.
-        self.key = hashlib.sha1(repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist())).encode()).hexdigest()
+        self.key = hashlib.sha1(repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist(), extra)).encode()).hexdigest()
         before = self.body.volume
         self.data = None
         if (hit := self.cache.get(self.key)) is not None:
@@ -522,22 +632,36 @@ class Engine:
             self.notes += hit.notes
             said = hit.said
             self.data = hit.data
+            self.surface = hit.surface
+            if hit.bought is not None:
+                self.out.bought, self.locked = hit.bought, True
+            if hit.mounts:
+                self.out.mounts.update(hit.mounts)
+            self.out.copied.extend(hit.copied)
             if entry.group == "draw":
                 scope.drawings[x.name] = hit.drawing
+            if entry.group == "surface":
+                scope.surfaces[x.name] = hit.surface
             self.out.reused += 1
         else:
             had = len(self.notes)
             if entry.group == "draw":
                 said = self._draw(entry, x.name, prefix, full, scope, a)
+            elif entry.group == "surface":
+                said = self._surface(entry, x.name, prefix, full, scope, a)
             else:
-                run: Callable[..., str] = OPS[x.word].run
-                said = run(self, full, a, entry) if entry.group == "shape" else run(self, full, a)
-            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data))
+                run: Callable[..., str] = (SCULPTS.get(x.word) or OPS.get(x.word) or ASSEMBLY_OPS[x.word]).run
+                said = run(self, full, a, entry) if entry.group in ("shape", "mass") else run(self, full, a)
+            mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
+            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
+                                           scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full)))
         if self.data is not None:
             self.out.flat[full] = self.data
-        if entry.group != "draw":
+        if entry.group not in ("draw", "surface"):
             scope.steps[x.name] = full
         record: dict[str, Any] = {"name": full, "op": x.word, "line": x.line, "text": said, "volume_change_mm3": round(self.body.volume - before, 2)}
+        if self.body.clay is not None and entry.group != "draw":
+            del record["volume_change_mm3"]  # Aún no hay malla que medir
         if self.data is not None:
             record["flat"] = self.data
         self.out.steps.append(record)
@@ -550,31 +674,69 @@ class Engine:
         scope.drawings[name] = drawing
         return said
 
+    def _surface(self, entry: Entry, name: str, prefix: str, full: str, scope: Scope, a: Any) -> str:
+        """Una superficie abierta no cambia la pieza: se guarda con su nombre para darle grosor."""
+        from .ops.surfaces import SkinSurface
+
+        surface, said = entry.run(self, full, a)
+        if not isinstance(surface, SkinSurface):
+            raise Wrong("esa operación de superficie no ha dado una superficie.")
+        scope.surfaces[name] = surface
+        return said
+
     def _entry(self, x: s.Stmt, scope: Scope) -> tuple[Entry, list[Any], tuple[Field, ...]]:
         """La operación y sus campos. add, cut y keep toman además los de la forma que sigue."""
+        if (tool := SCULPTS.get(x.word)) is not None:
+            return self._sculpt(tool, x, scope)
         if (draw := DRAWS.get(x.word)) is not None:
             return draw, x.terms, draw.fields
-        op = OPS.get(x.word)
+        if (surf := SURFS.get(x.word)) is not None:
+            return surf, x.terms, surf.fields
+        op = OPS.get(x.word) or ASSEMBLY_OPS.get(x.word)
         if op is None:
-            if x.word in SHAPES:
-                raise Wrong(f"«{x.word}» es una forma: di si se suma o se quita.", f"Ejemplo: {SHAPES[x.word].example}")
-            raise Wrong(f"no existe la operación «{x.word}».{close(x.word, [*OPS, *self.program.components])}", f"Hay: {', '.join(OPS)}." + (f" Componentes: {', '.join(self.program.components)}." if self.program.components else ""))
+            if x.word in SHAPES or x.word in SURFACE_SHAPES:
+                shape_ = SHAPES.get(x.word) or SURFACE_SHAPES[x.word]
+                raise Wrong(f"«{x.word}» es una forma: di si se suma o se quita.", f"Ejemplo: {shape_.example}")
+            names = [*OPS, *ASSEMBLY_OPS]
+            raise Wrong(f"no existe la operación «{x.word}».{close(x.word, [*names, *self.program.components])}", f"Hay: {', '.join(names)}." + (f" Componentes: {', '.join(self.program.components)}." if self.program.components else ""))
         if x.word not in ("add", "cut", "keep"):
             return op, x.terms, op.fields
         first = x.terms[0] if x.terms else None
         if isinstance(first, s.Name) and first.id in scope.skipped:
             raise Wrong(f"«{first.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
-        shape = SHAPES.get(first.id) if isinstance(first, s.Name) else None
+        shape = (SHAPES.get(first.id) or SURFACE_SHAPES.get(first.id)) if isinstance(first, s.Name) else None
         if shape is None and isinstance(first, s.Name) and first.id in scope.drawings:
             from .ops.draw import entry_for
 
             shape = entry_for(first.id)
             return shape, x.terms, shape.fields + op.fields
+        if shape is None and isinstance(first, s.Name) and first.id in scope.surfaces:
+            raise Wrong(f"«{first.id}» es una superficie: dale grosor antes de sumarla.", f"Ejemplo: {x.word} thicken {first.id} by 2 mm at [0, 0, 0]")
         if shape is None:
             said = s.show(first) if first is not None else "nada"
             drawings = f" Dibujos: {', '.join(scope.drawings)}." if scope.drawings else ""
-            raise Wrong(f"tras «{x.word}» va una forma, no «{said}».{close(said, SHAPES)}", f"Hay: {', '.join(SHAPES)}.{drawings}")
+            shapes = [*SHAPES, *SURFACE_SHAPES]
+            raise Wrong(f"tras «{x.word}» va una forma, no «{said}».{close(said, shapes)}", f"Hay: {', '.join(shapes)}.{drawings}")
         return shape, x.terms[1:], shape.fields + op.fields
+
+    def _sculpt(self, tool: Entry, x: s.Stmt, scope: Scope) -> tuple[Entry, list[Any], tuple[Field, ...]]:
+        """Un paso de esculpido. blob y carve toman además los campos de la masa que sigue."""
+        if x.word not in ("blob", "carve"):
+            return tool, x.terms, tool.fields
+        from .ops.sculpt import entry_for
+
+        first = x.terms[0] if x.terms else None
+        shape = entry_for(first.id) if isinstance(first, s.Name) else None
+        terms = x.terms[1:]
+        if shape is None and isinstance(first, s.Name) and first.id in scope.drawings:
+            from .ops.draw import entry_for as drawn
+
+            shape, terms = drawn(first.id), x.terms
+        if shape is None:
+            said = s.show(first) if first is not None else "nada"
+            raise Wrong(f"tras «{x.word}» va una masa, no «{said}».", f"Hay: sphere, ellipsoid, cushion, limb y las formas de add ({', '.join(SHAPES)}).")
+        fields = shape.fields + tuple(f for f in tool.fields if shape.get(f.name) is None)
+        return replace(shape, group="mass"), terms, fields
 
     def component(self, x: s.Stmt, scope: Scope, full: str, deep: int) -> None:
         """Un componente es un trozo de diseño con sus medidas. Se coloca como una forma y sus pasos se nombran con punto: tapa.cuerpo.top."""
@@ -652,7 +814,14 @@ class _Legacy(old.Run):
 
 
 def transform(m: np.ndarray) -> gp_Trsf:
-    return Plane(origin=tuple(m[:3, 3]), x_dir=tuple(m[:3, 0]), z_dir=tuple(m[:3, 2])).location.wrapped.Transformation()
+    t = gp_Trsf()
+    t.SetValues(*[float(m[i, j]) for i in range(3) for j in range(4)])
+    return t
+
+
+def _placed_shape(body: Body, m: np.ndarray) -> Any:
+    """La forma en su sitio, sin copiar caras ni raíces: para medir choques y componer."""
+    return body.shape.moved(Location(transform(m)))
 
 
 # --- Conjuntos --------------------------------------------------------------------------------------
@@ -664,7 +833,27 @@ FIT_KINDS = ("press", "snap", "turn", "slide")
 class _PieceState:
     out: PieceOut
     scope: Scope
-    placed: bool = False
+    placed: bool = True
+
+
+@dataclass
+class _PieceSource:
+    line: int
+    out: PieceOut
+    scope: Scope
+
+
+@dataclass
+class _UseSource:
+    line: int
+    sub: str
+    template: _BuiltAssembly
+
+
+@dataclass
+class _BuiltAssembly:
+    result: AssemblyResult
+    pieces: list[_PieceState]
 
 
 @dataclass
@@ -702,8 +891,8 @@ def _direction(node: Any, scope: Scope) -> tuple[float, ...]:
     return b.direction(value(node, scope))
 
 
-def _resolve_ref(node: Any, states: dict[str, _PieceState], scope: Scope) -> _FaceRef:
-    """`piece.paso.cara` o `piece.paso.side[0]` dentro del conjunto."""
+def _split_ref(node: Any, scope: Scope) -> tuple[str, list[str], str]:
+    """Separa `pinza.dedo.cuerpo.side[0]` en su nombre base y sus tramos, sin perder índices."""
     text, trail = s.show(node), []
     while isinstance(node, (s.Attr, s.Index)):
         if isinstance(node, s.Attr):
@@ -716,13 +905,41 @@ def _resolve_ref(node: Any, states: dict[str, _PieceState], scope: Scope) -> _Fa
         node = node.of
     if not isinstance(node, s.Name):
         raise Wrong(f"«{text}» no es una cara ni un eje.", "Se escriben pieza.paso.cara, como hoja.cuerpo.top.")
-    piece_id = node.id
-    if piece_id not in states:
-        raise Wrong(f"no existe la pieza «{piece_id}».{close(piece_id, states)}", f"Piezas: {', '.join(states) or 'ninguna'}.")
+    trail.reverse()
+    return node.id, trail, text
+
+
+def _piece_key(node: Any, scope: Scope) -> tuple[str, str]:
+    """El nombre de una pieza, también con copias (`pata[2]`) y subconjuntos (`pinza.dedo`)."""
+    if not isinstance(node, (s.Name, s.Attr, s.Index)):
+        raise Wrong(f"«{s.show(node)}» no es una pieza.", "Se escribe el nombre de una pieza, como base o pata[1].")
+    base, trail, text = _split_ref(node, scope)
+    return base + "".join(t if t.startswith("[") else f".{t}" for t in trail), text
+
+
+def _resolve_ref(node: Any, states: dict[str, _PieceState], scope: Scope, declared: set[str] | None = None, placing: str | None = None) -> _FaceRef:
+    """`piece.paso.cara`, `pata[2].paso.cara` o `pinza.dedo.paso.cara` dentro del conjunto."""
+    base, trail, text = _split_ref(node, scope)
+    found: list[tuple[int, str, int]] = []
+    candidate = base
+    if candidate in states:
+        found.append((len(candidate), candidate, 0))
+    for j, token in enumerate(trail):
+        candidate += token if token.startswith("[") else f".{token}"
+        if candidate in states:
+            found.append((len(candidate), candidate, j + 1))
+    if not found:
+        if placing is not None and base == placing:
+            raise Wrong("una pieza se coloca respecto de otra, no de sí misma.", "Usa una cara o un eje de otra pieza ya colocada.")
+        if declared and base in declared:
+            raise Wrong(f"coloca antes la pieza «{base}».", "La pieza que sirve de referencia va primero.")
+        have = [*states, *(declared or ())]
+        raise Wrong(f"no existe la pieza «{base}».{close(base, have)}", f"Piezas: {', '.join(states) or 'ninguna'}.")
+    _, piece_id, used = max(found, key=lambda x: (x[0], x[2]))
     state = states[piece_id]
+    trail = trail[used:]
     if not trail:
         raise Wrong(f"«{text}» nombra la pieza entera: falta el paso y la cara.", "Escribe pieza.paso.cara, como hoja.cuerpo.top.")
-    trail.reverse()
     first = trail[0]
     if first not in state.scope.steps:
         raise Wrong(f"en «{piece_id}» no hay ningún paso «{first}».{close(first, state.scope.steps)}", f"Pasos: {', '.join(state.scope.steps) or 'ninguno'}.")
@@ -750,8 +967,10 @@ def _one_face(ref: _FaceRef) -> Any:
     return ref.faces[0]
 
 
-def _face_axis(state: _PieceState, face: Any) -> _Axis:
+def _face_axis(state: _PieceState, face: Any, ref: _FaceRef | None = None) -> _Axis:
     m, kind = state.out.matrix, face.geom_type.name
+    if ref is not None and ref.label is None and (mount := state.out.mounts.get(ref.step)) is not None and mount.kind == "axis":
+        return _Axis(_world(m, mount.origin), _world_dir(m, mount.direction), True, mount.radius)
     if kind in ("CYLINDER", "CONE", "TORUS"):
         axis = face.axis_of_rotation
         return _Axis(_world(m, tuple(axis.position)), _world_dir(m, tuple(axis.direction)), True, float(face.radius) if kind == "CYLINDER" else None)
@@ -761,14 +980,14 @@ def _face_axis(state: _PieceState, face: Any) -> _Axis:
 
 
 def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
-    vals: dict[str, Any] = {"on": None, "on_axis": None, "at": None, "dir": None, "turn": 0.0, "lift": 0.0, "flip": False}
+    vals: dict[str, Any] = {"on": None, "on_axis": None, "at": None, "dir": None, "turn": 0.0, "lift": 0.0, "flip": False, "as": None, "many": False}
     seen: set[str] = set()
     terms, i = stmt.terms, 0
     while i < len(terms):
         t = terms[i]
         i += 1
         if not isinstance(t, s.Name):
-            raise Wrong(f"«place» no sabe qué hacer con «{s.show(t)}».", "Campos: on, on axis, at, dir, turn, lift, flip.")
+            raise Wrong(f"«place» no sabe qué hacer con «{s.show(t)}».", "Campos: on, on axis, at, dir, turn, lift, flip, as.")
         key = t.id
         if key == "flip":
             if key in seen:
@@ -776,13 +995,22 @@ def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
             seen.add(key)
             vals["flip"] = True
             continue
+        if key == "as":
+            if key in seen:
+                raise Wrong("«as» está dos veces.", "Pon el nombre de la copia una sola vez.")
+            seen.add(key)
+            if i >= len(terms) or not isinstance(terms[i], s.Name):
+                raise Wrong("«as» lleva el nombre de la copia.", "Ejemplo: place pata as pata_izquierda at [0, 0, 0].")
+            vals["as"] = terms[i].id
+            i += 1
+            continue
         if key not in ("on", "at", "dir", "turn", "lift"):
-            raise Wrong(f"«place» no sabe qué hacer con «{key}».", "Campos: on, on axis, at, dir, turn, lift, flip.")
+            raise Wrong(f"«place» no sabe qué hacer con «{key}».", "Campos: on, on axis, at, dir, turn, lift, flip, as.")
         if key in seen:
             raise Wrong(f"«{key}» está dos veces.", "Da cada campo una sola vez.")
         seen.add(key)
         if i >= len(terms):
-            raise Wrong(f"falta el valor de «{key}».", "Cada campo lleva su valor: on, on axis, at, dir, turn o lift.")
+            raise Wrong(f"falta el valor de «{key}».", "Cada campo lleva su valor: on, on axis, at, dir, turn, lift o as.")
         v = terms[i]
         i += 1
         if key == "on":
@@ -794,27 +1022,134 @@ def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
             else:
                 vals["on"] = v
         elif key == "at":
-            vals["at"] = b.place(value(v, scope))
+            spots = value(v, scope)
+            vals["at"], vals["many"] = b.place(spots), bool(isinstance(spots, list) and spots and isinstance(spots[0], list))
         elif key == "dir":
             vals["dir"] = _direction(v, scope)
         elif key == "turn":
-            vals["turn"] = b.angle(value(v, scope))
+            raw = value(v, scope)
+            vals["turn"] = tuple(b.angle(x) for x in raw) if isinstance(raw, list) else b.angle(raw)
         elif key == "lift":
             vals["lift"] = b.length(value(v, scope))
     return vals
 
 
-def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope) -> None:
+def _copy_turns(turn: Any, count: int) -> list[float]:
+    if isinstance(turn, tuple):
+        if len(turn) != count:
+            raise Wrong(f"«turn» da {len(turn)} giros y hay {count} copias.", "Da un giro por cada punto de at, o uno solo para todas.")
+        return list(turn)
+    return [float(turn)] * count
+
+
+def _orientations(n: np.ndarray, turns: list[float]) -> list[np.ndarray]:
+    """Una matriz de orientación por giro; se calcula una vez aunque haya muchas copias."""
+    zero, seen = np.zeros(3), {}
+    out = []
+    for turn in turns:
+        if turn not in seen:
+            seen[turn] = frame(zero, n, np.eye(3), turn)
+        out.append(seen[turn])
+    return out
+
+
+def _place_at(orientation: np.ndarray, spot: np.ndarray) -> np.ndarray:
+    m = orientation.copy()
+    m[:3, 3] = spot
+    return m
+
+
+def _copy_names(name: str, many: bool, count: int) -> list[str]:
+    """Una lista de puntos numera siempre y desde 0, como todo en el lenguaje, también si es de uno: así pasar de una copia a dos no cambia el nombre de la primera."""
+    return [f"{name}[{k}]" for k in range(count)] if many else [name]
+
+
+def _groups_in(node: Any, groups: dict[str, int]) -> set[str]:
+    """Los grupos de copias que un término nombra enteros: `pata`, `pata.poste.side`; no `pata[2]`."""
+    if isinstance(node, s.Name):
+        return {node.id} & set(groups)
+    if isinstance(node, s.Attr) or (isinstance(node, s.Index) and not isinstance(node.of, s.Name)):
+        return _groups_in(node.of, groups)
+    return set()
+
+
+def _of_copy(node: Any, groups: set[str], k: int) -> Any:
+    if isinstance(node, s.Name):
+        return s.Index(node, s.Num(float(k))) if node.id in groups else node
+    if isinstance(node, s.Attr) or (isinstance(node, s.Index) and not isinstance(node.of, s.Name)):
+        return replace(node, of=_of_copy(node.of, groups, k))
+    return node
+
+
+def _per_copy(stmt: s.Stmt, groups: dict[str, int], spots: tuple[int, ...]) -> list[s.Stmt]:
+    """Una unión o un encaje que nombra un grupo entero es uno por copia: `fija[0]`, `fija[1]`… Con dos grupos, van por parejas.
+    `spots` son los términos donde va una pieza o una cara; en los demás, una palabra igual es otra cosa."""
+    where = {i for i in spots if i < len(stmt.terms)} | {i + 1 for i, t in enumerate(stmt.terms[:-1]) if i > 2 and isinstance(t, s.Name) and t.id == "on"}
+    named = set().union(*(_groups_in(stmt.terms[i], groups) for i in where)) if where else set()
+    if not named:
+        return [stmt]
+    if len({groups[n] for n in named}) > 1:
+        raise Wrong(f"no hay las mismas copias de cada: {', '.join(f'{groups[n]} de «{n}»' for n in sorted(named))}.", "Con dos grupos se unen por parejas. Di cuál con su número, como pata[1].")
+    count = groups[next(iter(named))]
+    return [replace(stmt, name=f"{stmt.name}[{k}]", terms=[_of_copy(t, named, k) if i in where else t for i, t in enumerate(stmt.terms)]) for k in range(count)]
+
+
+def _transformed(m: np.ndarray, q: Any, direction: bool = False) -> tuple[float, float, float]:
+    v = m[:3, :3] @ np.asarray(q, float)
+    if direction:
+        v = solid._u(v)
+    else:
+        v = v + m[:3, 3]
+    return tuple(float(round(x, 9)) for x in v)  # type: ignore[return-value]
+
+
+def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dict[str, _PieceState], joints: list[JointOut], fits: list[FitOut],
+                     joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str]) -> list[_PieceState]:
+    """Copia todo un subconjunto en el sitio `m`, con sus piezas, uniones y encajes ya prefijados."""
+    group: list[_PieceState] = []
+    for tp in source.template.pieces:
+        name = f"{prefix}.{tp.out.name}"
+        if name in states:
+            raise Wrong(f"dos copias con el mismo nombre «{name}».", "Cada copia lleva un nombre distinto.")
+        out = replace(tp.out, name=name, label=f"{tp.out.label} ({prefix})", matrix=m @ tp.out.matrix, settings=dict(tp.out.settings), params=list(tp.out.params), steps=list(tp.out.steps),
+                      checks=list(tp.out.checks), notes=list(tp.out.notes), skipped=list(tp.out.skipped), flat=dict(tp.out.flat), mounts=dict(tp.out.mounts))
+        state = _PieceState(out, tp.scope, True)
+        states[name] = state
+        group.append(state)
+    for tj in source.template.result.joints:
+        j = JointOut(f"{prefix}.{tj.name}", tj.type, f"{prefix}.{tj.parent}", f"{prefix}.{tj.child}", _transformed(m, tj.origin), _transformed(m, tj.axis, True), tj.limits)
+        pair = frozenset((j.parent, j.child))
+        if j.name in joint_names:
+            raise Wrong(f"la unión «{j.name}» ya existe.", "Pon otro nombre a la unión.")
+        if pair in pairs:
+            raise Wrong(f"«{j.parent}» y «{j.child}» ya están unidas por «{pairs[pair]}».", "Dos piezas llevan una sola unión.")
+        joint_names.add(j.name)
+        pairs[pair] = j.name
+        joints.append(j)
+    for tf in source.template.result.fits:
+        f = FitOut(f"{prefix}.{tf.name}", tf.kind, tf.clearance, f"{prefix}.{tf.shaft_piece}", tf.shaft_step, tf.shaft_face, f"{prefix}.{tf.hole_piece}", tf.hole_step, tf.hole_face,
+                   tf.shaft_radius, tf.hole_radius, tf.actual_clearance, _transformed(m, tf.origin), _transformed(m, tf.axis, True))
+        if f.name in fit_names:
+            raise Wrong(f"el encaje «{f.name}» ya existe.", "Pon otro nombre al encaje.")
+        fit_names.add(f.name)
+        fits.append(f)
+    return group
+
+
+def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, piece_sources: dict[str, _PieceSource], use_sources: dict[str, _UseSource],
+                 declared: set[str], copies_by_source: dict[str, list[list[_PieceState]]], used_names: set[str], joints: list[JointOut], fits: list[FitOut],
+                 joint_names: set[str], fit_names: set[str], pairs: dict[frozenset[str], str], groups: dict[str, int]) -> None:
     if stmt.when is not None:
         raise Wrong("«when» no vale en place.", "Coloca la pieza siempre o quita la condición.")
     target = stmt.name
-    if target not in states:
-        raise Wrong(f"no existe la pieza «{target}».{close(target, states)}", f"Piezas: {', '.join(states)}.")
-    state = states[target]
-    if state.placed:
-        raise Wrong(f"la pieza «{target}» ya está colocada.", "Cada pieza va en un solo sitio.")
+    if target not in piece_sources and target not in use_sources:
+        raise Wrong(f"no existe la pieza «{target}».{close(target, declared)}", f"Piezas: {', '.join(sorted(declared)) or 'ninguna'}.")
     vals = _place_fields(stmt, scope)
-    turn, lift = float(vals["turn"]), float(vals["lift"])
+    alias = vals["as"]
+    if alias is None and target in copies_by_source:
+        raise Wrong(f"la pieza «{target}» ya está colocada.", "Cada pieza va en un solo sitio. Para más copias usa «as nombre» o una lista de puntos en at.")
+    lift = float(vals["lift"])
+    mats: list[np.ndarray] = []
     if vals["on"] is not None:
         if vals["dir"] is not None:
             raise Wrong("lleva «on» y «dir»: da solo uno.", "Elige una cara con on o una dirección con dir, no las dos.")
@@ -822,11 +1157,7 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope) -> 
         if isinstance(node, s.Name) and node.id in b.PLANES:
             n, center = np.array(b.PLANES[node.id], float), np.zeros(3)
         else:
-            ref = _resolve_ref(node, states, scope)
-            if ref.piece == target:
-                raise Wrong("una pieza se coloca respecto de otra, no de sí misma.", "Usa una cara o un eje de otra pieza ya colocada.")
-            if not states[ref.piece].placed:
-                raise Wrong(f"coloca antes la pieza «{ref.piece}».", "La pieza que sirve de referencia va primero.")
+            ref = _resolve_ref(node, states, scope, declared=declared, placing=target)
             if any(f.geom_type.name != "PLANE" for f in ref.faces):
                 if len(ref.faces) == 1 and ref.faces[0].geom_type.name in ("CYLINDER", "CONE", "TORUS"):
                     raise Wrong(f"«{ref.text}» es un eje, no una cara plana.", "Para alinear ejes usa «on axis …»; para apoyar, una cara plana.")
@@ -838,53 +1169,67 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope) -> 
                 raise Wrong(f"«{ref.text}» son varias caras en planos distintos.", "Elige una, como side[0].")
             center = _world(pm, tuple(ref.roots[0].center))
             center = center - n * float((center - p0) @ n)
-        base = frame(np.zeros(3), n, np.eye(3), 0.0)
         pts = vals["at"] or ((0.0, 0.0),)
-        if len(pts) != 1:
-            raise Wrong("una pieza va en un solo sitio.", "Quita los puntos de más.")
-        q = pts[0]
-        if len(q) == 2:
-            spot = center + base[:3, 0] * float(q[0]) + base[:3, 1] * float(q[1])
-        else:
-            spot = np.array(q, float)
-            spot = spot - n * float((spot - center) @ n)
-        m = frame(spot + n * lift, n, np.eye(3), turn)
+        turns = _copy_turns(vals["turn"], len(pts))
+        orientations = _orientations(n, turns)
+        base = frame(np.zeros(3), n, np.eye(3), 0.0)
+        for k, q in enumerate(pts):
+            if len(q) == 2:
+                spot = center + base[:3, 0] * float(q[0]) + base[:3, 1] * float(q[1])
+            else:
+                spot = np.array(q, float)
+                spot = spot - n * float((spot - center) @ n)
+            mats.append(_place_at(orientations[k], spot + n * lift))
     elif vals["on_axis"] is not None:
         if vals["dir"] is not None:
             raise Wrong("lleva «on» y «dir»: da solo uno.", "Elige un eje con on axis o una dirección con dir, no las dos.")
-        ref = _resolve_ref(vals["on_axis"], states, scope)
-        if ref.piece == target:
-            raise Wrong("una pieza se coloca respecto de otra, no de sí misma.", "Usa una cara o un eje de otra pieza ya colocada.")
-        if not states[ref.piece].placed:
-            raise Wrong(f"coloca antes la pieza «{ref.piece}».", "La pieza que sirve de referencia va primero.")
+        ref = _resolve_ref(vals["on_axis"], states, scope, declared=declared, placing=target)
         face = _one_face(ref)
-        ax = _face_axis(states[ref.piece], face)
+        ax = _face_axis(states[ref.piece], face, ref)
         if not ax.axial:
             raise Wrong(f"«{ref.text}» no es un eje: es una cara plana.", "Usa «on» para apoyar en una cara plana.")
         n = -ax.direction if vals["flip"] else ax.direction
         # Desde donde la cara empieza de verdad: el cilindro de un corte suele asomar por fuera.
-        origin = ax.origin + n * (_axial_span(states[ref.piece], face, n)[0] - float(ax.origin @ n))
-        if vals["at"] is not None:
-            pts = vals["at"]
-            if len(pts) != 1:
-                raise Wrong("una pieza va en un solo sitio.", "Quita los puntos de más.")
-            q = pts[0]
-            if len(q) != 3:
-                raise Wrong("sobre un eje, at es un punto [x, y, z].", "Usa lift para deslizarlo por el eje.")
-            at = np.array(q, float)
-            origin = ax.origin + ax.direction * float((at - ax.origin) @ ax.direction)
-        origin = origin + n * lift
-        m = frame(origin, n, np.eye(3), turn)
+        start = ax.origin + n * (_axial_span(states[ref.piece], face, n)[0] - float(ax.origin @ n))
+        pts = vals["at"] if vals["at"] is not None else (None,)
+        turns = _copy_turns(vals["turn"], len(pts))
+        orientations = _orientations(n, turns)
+        for k, q in enumerate(pts):
+            origin = start
+            if q is not None:
+                if len(q) != 3:
+                    raise Wrong("sobre un eje, at es un punto [x, y, z].", "Usa lift para deslizarlo por el eje.")
+                at = np.array(q, float)
+                origin = ax.origin + ax.direction * float((at - ax.origin) @ ax.direction)
+            mats.append(_place_at(orientations[k], origin + n * lift))
     else:
         n = solid._u(np.array(vals["dir"], float)) if vals["dir"] is not None else np.array((0.0, 0.0, 1.0), float)
         pts = vals["at"] or ((0.0, 0.0, 0.0),)
-        if len(pts) != 1:
-            raise Wrong("una pieza va en un solo sitio.", "Quita los puntos de más.")
-        q = pts[0]
-        spot = np.array((float(q[0]), float(q[1]), 0.0)) if len(q) == 2 else np.array(q, float)
-        m = frame(spot + n * lift, n, np.eye(3), turn)
-    state.out.matrix = m
-    state.placed = True
+        turns = _copy_turns(vals["turn"], len(pts))
+        orientations = _orientations(n, turns)
+        for k, q in enumerate(pts):
+            spot = np.array((float(q[0]), float(q[1]), 0.0)) if len(q) == 2 else np.array(q, float)
+            mats.append(_place_at(orientations[k], spot + n * lift))
+    names = _copy_names(alias or target, vals["many"], len(mats))
+    if vals["many"]:
+        groups[alias or target] = len(mats)
+    for name in names:
+        allowed = name == target and name not in used_names and name not in states
+        if name in used_names or name in states or (name in declared and not allowed):
+            raise Wrong(f"dos copias con el mismo nombre «{name}».", "Cada copia lleva un nombre distinto.")
+    for name, m in zip(names, mats, strict=True):
+        if target in piece_sources:
+            proto = piece_sources[target]
+            label = proto.out.label if len(names) == 1 and alias is None and name == target else f"{proto.out.label} ({name})"
+            out = replace(proto.out, name=name, label=label, matrix=m, settings=dict(proto.out.settings), params=list(proto.out.params), steps=list(proto.out.steps),
+                          checks=list(proto.out.checks), notes=list(proto.out.notes), skipped=list(proto.out.skipped), flat=dict(proto.out.flat), mounts=dict(proto.out.mounts))
+            state = _PieceState(out, proto.scope, True)
+            states[name] = state
+            copies_by_source.setdefault(target, []).append([state])
+        else:
+            group = _instantiate_use(use_sources[target], name, m, states, joints, fits, joint_names, fit_names, pairs)
+            copies_by_source.setdefault(target, []).append(group)
+    used_names.update(names)
 
 
 def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names: set[str], pairs: dict[frozenset[str], str]) -> JointOut:
@@ -897,11 +1242,18 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
     if not isinstance(kind_term, s.Name) or kind_term.id not in ("fixed", "revolute", "slider"):
         raise Wrong(f"el tipo de unión «{s.show(kind_term)}» no vale.", "Usa fixed, revolute o slider.")
     kind = kind_term.id
-    if not isinstance(parent_term, s.Name) or parent_term.id not in states:
-        raise Wrong(f"no existe la pieza «{s.show(parent_term)}».{close(s.show(parent_term), states)}", f"Piezas: {', '.join(states)}.")
-    if not isinstance(child_term, s.Name) or child_term.id not in states:
-        raise Wrong(f"no existe la pieza «{s.show(child_term)}».{close(s.show(child_term), states)}", f"Piezas: {', '.join(states)}.")
-    parent, child = parent_term.id, child_term.id
+    try:
+        parent, parent_text = _piece_key(parent_term, scope)
+    except Wrong as w:
+        raise Wrong(f"no existe la pieza «{s.show(parent_term)}».", w.hint) from None
+    if parent not in states:
+        raise Wrong(f"no existe la pieza «{parent_text}».{close(parent_text, states)}", f"Piezas: {', '.join(states)}.")
+    try:
+        child, child_text = _piece_key(child_term, scope)
+    except Wrong as w:
+        raise Wrong(f"no existe la pieza «{s.show(child_term)}».", w.hint) from None
+    if child not in states:
+        raise Wrong(f"no existe la pieza «{child_text}».{close(child_text, states)}", f"Piezas: {', '.join(states)}.")
     if parent == child:
         raise Wrong("una unión necesita dos piezas distintas.", "Elige otra pieza para la base o para la que se mueve.")
     vals: dict[str, Any] = {"on": None, "axis": None, "at": None, "limits": None}
@@ -944,7 +1296,7 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
         ref = _resolve_ref(vals["on"], states, scope)
         if ref.piece not in (parent, child):
             raise Wrong(f"la cara «{ref.text}» no es de «{parent}» ni de «{child}».", "El eje de la unión sale de una de las dos piezas.")
-        ax = _face_axis(states[ref.piece], _one_face(ref))
+        ax = _face_axis(states[ref.piece], _one_face(ref), ref)
         origin, axis_vec = ax.origin.copy(), ax.direction.copy()
         if vals["at"] is not None:
             p = np.array(vals["at"], float)
@@ -1016,7 +1368,7 @@ def _apply_fit(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names
     if shaft_face.geom_type.name != "CYLINDER" or hole_face.geom_type.name != "CYLINDER":
         raise Wrong("un encaje va entre dos caras cilíndricas: el eje y su agujero.", "Usa la pared de un cilindro o de un agujero.")
     shaft_radius, hole_radius = float(shaft_face.radius), float(hole_face.radius)
-    shaft_axis, hole_axis = _face_axis(states[shaft_ref.piece], shaft_face), _face_axis(states[hole_ref.piece], hole_face)
+    shaft_axis, hole_axis = _face_axis(states[shaft_ref.piece], shaft_face, shaft_ref), _face_axis(states[hole_ref.piece], hole_face, hole_ref)
     if abs(float(shaft_axis.direction @ hole_axis.direction)) < 1 - 1e-6:
         raise Wrong("el eje y el agujero no están alineados.", "Coloca una pieza con «on axis» usando la cara del eje o del agujero.")
     gap = hole_axis.origin - shaft_axis.origin
@@ -1037,20 +1389,56 @@ def _apply_fit(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names
                   tuple(float(round(x, 9)) for x in shaft_axis.origin), tuple(float(round(x, 9)) for x in shaft_axis.direction))
 
 
+def _unmatched_patterns(sources: dict[str, _PieceSource], copies: dict[str, list[list[_PieceState]]]) -> list[str]:
+    """Los agujeros tomados de otra pieza se hacen en los ejes de cada una: si luego se colocan distinto, no casan. Puede ser a propósito, así que se avisa."""
+    def lines(state: _PieceState, point: MountOut) -> tuple[np.ndarray, np.ndarray]:
+        return np.array([_world(state.out.matrix, c) for c in point.centers]), _world_dir(state.out.matrix, point.direction)
+
+    def fits(mine: _PieceState, other: _PieceState, point: MountOut) -> bool:
+        (a, way), (b_, their) = lines(mine, point), lines(other, point)
+        if abs(float(way @ their)) < 1 - 1e-6:
+            return False
+        gaps = a[:, None, :] - b_[None, :, :]
+        off = np.linalg.norm(gaps - (gaps @ way)[..., None] * way, axis=2)
+        return bool((off.min(axis=1) < 0.01).all())
+
+    out = []
+    for name, source in sources.items():
+        for step, target, mount in source.out.copied:
+            point = sources[target].out.mounts[mount]
+            others = [state for group in copies.get(target, []) for state in group]
+            for state in (x for group in copies.get(name, []) for x in group):
+                if not any(fits(state, other, point) for other in others):
+                    out.append(f"Los agujeros «{state.out.name}.{step}» no quedan frente a los de «{target}.{mount}»: colócalas con el mismo place, o gira y mueve las dos igual.")
+    return out
+
+
 def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
     """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar."""
     notes: list[str] = []
-    world = [moved(p.body, transform(p.matrix)) for p in pieces]
-    boxes = []
-    for w in world:
-        bb = w.shape.bounding_box(optimal=False)
-        boxes.append((np.array(tuple(bb.min)), np.array(tuple(bb.max))))
+    boxes, shapes, local = [], {}, {}
+
+    def world_shape(i: int) -> Any:
+        if i not in shapes:
+            shapes[i] = _placed_shape(pieces[i].body, pieces[i].matrix)
+        return shapes[i]
+
+    for p in pieces:
+        key = id(p.body.shape)
+        if key not in local:
+            bb = p.body.shape.bounding_box(optimal=True)
+            local[key] = np.array([(x, y, z) for x in (bb.min.X, bb.max.X) for y in (bb.min.Y, bb.max.Y) for z in (bb.min.Z, bb.max.Z)], float)
+        corners = local[key]
+        spot = corners @ p.matrix[:3, :3].T + p.matrix[:3, 3]
+        lo, hi = spot.min(axis=0), spot.max(axis=0)
+        boxes.append((float(lo[0]), float(lo[1]), float(lo[2]), float(hi[0]), float(hi[1]), float(hi[2])))
     for i in range(len(pieces)):
+        ai = boxes[i]
         for j in range(i + 1, len(pieces)):
-            lo, hi = np.maximum(boxes[i][0], boxes[j][0]), np.minimum(boxes[i][1], boxes[j][1])
-            if np.any(hi - lo <= 1e-9):
+            bj = boxes[j]
+            if ai[3] - bj[0] <= 1e-9 or bj[3] - ai[0] <= 1e-9 or ai[4] - bj[1] <= 1e-9 or bj[4] - ai[1] <= 1e-9 or ai[5] - bj[2] <= 1e-9 or bj[5] - ai[2] <= 1e-9:
                 continue
-            got = combine("keep", Body(world[i].shape), Body(world[j].shape))
+            got = combine("keep", Body(world_shape(i)), Body(world_shape(j)))
             if got is None:
                 notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
                 continue
@@ -1061,27 +1449,97 @@ def _check_overlaps(pieces: list[PieceOut]) -> list[str]:
     return notes
 
 
+class _LazyRoots(tuple):
+    """Las raíces de la vista juntas se arman cuando alguien las mira, no en cada edición."""
+
+    def __new__(cls, build: Callable[[], list[Root]]) -> Any:
+        obj = super().__new__(cls)
+        obj._build, obj._values = build, None
+        return obj
+
+    def _all(self) -> tuple[Root, ...]:
+        if self._values is None:
+            self._values = tuple(self._build())
+        return self._values
+
+    def __iter__(self) -> Any:
+        return iter(self._all())
+
+    def __len__(self) -> int:
+        return len(self._all())
+
+    def __getitem__(self, i: Any) -> Any:
+        return self._all()[i]
+
+    def __bool__(self) -> bool:
+        return bool(self._all())
+
+    def __contains__(self, x: Any) -> bool:
+        return x in self._all()
+
+    def __add__(self, other: Any) -> Any:
+        return self._all() + other
+
+    def __radd__(self, other: Any) -> Any:
+        return other + self._all()
+
+    def __eq__(self, other: Any) -> Any:
+        return self._all() == other
+
+    def __ne__(self, other: Any) -> Any:
+        return self._all() != other
+
+    def __repr__(self) -> str:
+        return repr(self._all())
+
+    def __hash__(self) -> int:
+        return hash(self._all())
+
+
 def _combined_body(pieces: list[PieceOut]) -> Body:
-    world = [moved(p.body, transform(p.matrix)) for p in pieces]
-    shapes = [w.shape for w in world]
-    shape = shapes[0] if len(shapes) == 1 else Compound(children=shapes)
-    roots = tuple(Root(frozenset(f"{p.name}|{n}" for n in r.names), r.center, r.faces) for p, w in zip(pieces, world, strict=True) for r in w.roots)
-    return Body(shape, roots)
+    world = [_placed_shape(p.body, p.matrix) for p in pieces]
+    shape = world[0] if len(world) == 1 else Compound(children=world)
+
+    def build() -> list[Root]:
+        roots, index = [], {}
+        for p in pieces:
+            key = id(p.body.shape)
+            if key not in index:
+                order = {f: i for i, f in enumerate(p.body.shape.faces())}
+                index[key] = ([tuple(r.names) for r in p.body.roots], [np.array(r.center, float) for r in p.body.roots],
+                              [tuple(order[f] for f in r.faces) for r in p.body.roots])
+            names, centers, face_ids = index[key]
+            if not names:
+                continue
+            matrix = p.matrix
+            local = p.body.shape.moved(Location(transform(matrix))).faces()
+            spots = np.array(centers) @ matrix[:3, :3].T + matrix[:3, 3]
+            for r_names, center, ids in zip(names, spots, face_ids, strict=True):
+                roots.append(Root(frozenset(f"{p.name}|{n}" for n in r_names), tuple(float(x) for x in center), tuple(local[i] for i in ids)))
+        return roots
+
+    return Body(shape, _LazyRoots(build))
 
 
-def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None) -> tuple[Engine, Scope]:
-    sub = Engine(program, original, cache, quick)
+def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
+                 known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
+    sub = Engine(program, original, cache, quick, bought=bought, known=known)
+    sub.assembly = True
     sub.out = Result(block.label or block.name, sub.body)
     sub.out.settings = dict(common_settings)
     sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
     scope = Scope(values=dict(common.values))
     sub.block(block, scope, "", {}, 0)
+    if sub.body.clay is not None or sub.body.mesh:
+        raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» está esculpida y una pieza de malla aún no va en un assembly.", "Créala aparte con su `part` y móntala con las juntas del proyecto.")], "forge_failed")
     if sub.problems:
         raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
     if sub.body.shape is None:
         raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» no crea ninguna pieza.", "Añade al menos un paso «cuerpo = add …».")], "forge_failed")
     if (n := len(sub.body.shape.solids())) > 1:
         raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza.")], "forge_failed")
+    if sub.out.bought is not None and not any(x.kind == "set" and x.word == "supply" for x in block.body):
+        sub.out.settings["supply"] = "buy"
     material = sub.out.settings.get("material")
     if material is not None and density is not None:
         sub.out.settings["density"] = str(density(str(material)))
@@ -1122,78 +1580,207 @@ def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, 
             raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None
 
 
-def make_assembly(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False) -> AssemblyResult:
-    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples."""
+def _freeze(value_: Any) -> Any:
+    """Un valor de medida comparable y estable para la clave de la plantilla."""
+    if isinstance(value_, Q):
+        return ("Q", round(float(value_.v), 12), value_.d)
+    if isinstance(value_, list):
+        return tuple(_freeze(x) for x in value_)
+    return value_
+
+
+def _shared_groups(pieces: list[PieceOut]) -> list[list[str]]:
+    """Qué piezas comparten la misma forma, en orden de primera aparición."""
+    groups: dict[int, list[str]] = {}
+    order: list[int] = []
+    for p in pieces:
+        key = id(p.body.shape)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(p.name)
+    return [groups[k] for k in order if len(groups[k]) > 1]
+
+
+def _check_subassemblies(program: s.Program) -> None:
+    """Ningún conjunto se contiene a sí mismo, ni directo ni a través de otro."""
+    subs, state = program.subassemblies, {}
+
+    def visit(name: str, path: list[str]) -> None:
+        state[name] = 1
+        for st in subs[name].body:
+            if st.kind != "use":
+                continue
+            sub = st.word
+            if sub not in subs:
+                raise s.fail([s.Problem(st.line, f"no existe el conjunto «{sub}».", f"Conjuntos declarados: {', '.join(subs) or 'ninguno'}.")], "forge_failed")
+            if state.get(sub) == 1:
+                at = path.index(sub) if sub in path else 0
+                loop = " -> ".join([*path[at:], sub])
+                raise s.fail([s.Problem(st.line, f"el conjunto «{sub}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
+            if not state.get(sub):
+                visit(sub, [*path, sub])
+        state[name] = 2
+
+    for name in subs:
+        if not state.get(name):
+            visit(name, [name])
+
+
+def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, Any]:
+    """Las medidas que el uso da al subconjunto: pares «medida valor»."""
+    known = {x.name for x in sub_block.body if x.kind == "param"}
+    out: dict[str, Any] = {}
+    terms, i = stmt.terms, 0
+    while i < len(terms):
+        key = terms[i]
+        if not isinstance(key, s.Name):
+            raise Wrong(f"en el uso de «{stmt.word}» se escribe «medida valor»: sobra «{s.show(key)}».", f"Ejemplo: use copia = {stmt.word} largo 40 mm")
+        if key.id not in known:
+            raise Wrong(f"el conjunto «{stmt.word}» no tiene la medida «{key.id}».{close(key.id, known)}", f"Medidas: {', '.join(sorted(known)) or 'ninguna'}.")
+        if key.id in out:
+            raise Wrong(f"en el uso de «{stmt.word}», «{key.id}» está dos veces.", "Da cada medida una sola vez.")
+        if i + 1 >= len(terms):
+            raise Wrong(f"falta el valor de «{key.id}» en el uso de «{stmt.word}».", f"Ejemplo: use copia = {stmt.word} {key.id} 40 mm")
+        out[key.id] = value(terms[i + 1], scope, words=True)
+        i += 2
+    return out
+
+
+def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
+                        density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
+                        bought: Callable[[str], Any] | None = None) -> _BuiltAssembly:
+    """Ejecuta un conjunto en sus propios ejes: piezas, copias, subconjuntos, uniones y encajes."""
+    common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
+    common_engine = Engine(program, original, cache, quick, bought=bought)
+    common_engine.assembly = True
+    common_engine.out.settings = dict(inherited_settings)
+    common_scope = Scope()
+    common_engine.block(s.Block("assembly", block.name, block.line, body=common_stmts), common_scope, "", given, 0)
+    if common_engine.problems:
+        raise s.fail(common_engine.problems, "forge_failed")
+    common_settings = dict(common_engine.out.settings)
+    piece_sources: dict[str, _PieceSource] = {}
+    use_sources: dict[str, _UseSource] = {}
+    notes, skipped, reused = list(common_engine.notes), list(common_engine.out.skipped), common_engine.out.reused
+    extra_checks: list[dict[str, Any]] = []
+    declarations: list[tuple[int, str, Any]] = [(pb.line, "piece", pb) for pb in block.pieces]
+    declarations += [(st.line, "use", st) for st in block.body if st.kind == "use"]
+    declarations.sort(key=lambda x: x[0])
+    for line, decl_kind, item in declarations:
+        if decl_kind == "piece":
+            earlier = {name: source.out for name, source in piece_sources.items()}
+            sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
+            out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
+                           list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
+                           bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied))
+            piece_sources[item.name] = _PieceSource(line, out, scope)
+            skipped += out.skipped
+            reused += out.reused
+            continue
+        st: s.Stmt = item
+        if st.word not in program.subassemblies:
+            raise s.fail([s.Problem(line, f"«{st.name}»: no existe el conjunto «{st.word}».{close(st.word, program.subassemblies)}",
+                                    f"Conjuntos declarados: {', '.join(program.subassemblies) or 'ninguno'}.")], "forge_failed")
+        if st.word in stack:
+            at = stack.index(st.word)
+            loop = " -> ".join([*stack[at:], st.word])
+            raise s.fail([s.Problem(line, f"el conjunto «{st.word}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
+        if depth + 1 > MAX_SUB_LEVELS:
+            raise s.fail([s.Problem(line, f"un conjunto lleva más de {MAX_SUB_LEVELS} niveles de subconjuntos.", "Quita un nivel o declara ese trozo como una pieza.")], "forge_failed")
+        try:
+            overrides = _use_overrides(st, program.subassemblies[st.word], common_scope)
+        except Wrong as w:
+            raise s.fail([s.Problem(line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+        key = (st.word, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
+        template = templates.get(key)
+        if template is None:
+            template = _run_assembly_block(program, program.subassemblies[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, st.word), templates, bought)
+            templates[key] = template
+            reused += template.result.reused
+        extra_checks += template.result.checks
+        use_sources[st.name] = _UseSource(line, st.word, template)
+
+    declared = set(piece_sources) | set(use_sources)
+    states: dict[str, _PieceState] = {}
+    copies_by_source: dict[str, list[list[_PieceState]]] = {}
+    used_names: set[str] = set()
+    joints: list[JointOut] = []
+    fits: list[FitOut] = []
+    joint_names: set[str] = set()
+    pairs: dict[frozenset[str], str] = {}
+    fit_names: set[str] = set()
+    groups: dict[str, int] = {}
+    places = [x for x in block.body if x.kind == "place"]
+    for st in places:
+        try:
+            _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs, groups)
+        except Wrong as w:
+            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+    for name, source in piece_sources.items():
+        if name not in copies_by_source:
+            raise s.fail([s.Problem(source.line, f"a la pieza «{name}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
+    for name, source in use_sources.items():
+        if name not in copies_by_source:
+            raise s.fail([s.Problem(source.line, f"al conjunto «{name}» le falta su place.", "Cada copia se coloca con place, respecto de otra o en at [x, y, z].")], "forge_failed")
+    ordered = [state for _, what, item in declarations for group in copies_by_source.get(item.name, []) for state in group]
+    pieces = [state.out for state in ordered]
+    notes += _unmatched_patterns(piece_sources, copies_by_source)
+    try:
+        notes += _check_overlaps(pieces)
+    except Wrong as w:
+        raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+    for st in block.body:
+        if st.kind not in ("joint", "fit"):
+            continue
+        try:
+            for one in _per_copy(st, groups, (1, 2) if st.kind == "joint" else (0, 2)):
+                if st.kind == "joint":
+                    joints.append(_apply_joint(one, states, common_scope, joint_names, pairs))
+                else:
+                    fits.append(_apply_fit(one, states, common_scope, fit_names))
+        except Wrong as w:
+            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+    for p in pieces:
+        notes += p.notes
+    shared = _shared_groups(pieces)
+    result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
+                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared)
+    _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
+    return _BuiltAssembly(result, ordered)
+
+
+def make_assembly(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
+                  bought: Callable[[str], Any] | None = None) -> AssemblyResult:
+    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples.
+    `bought` busca la forma de cada pieza comprada por su identificador: recibe el nombre y devuelve un Shape."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
     program = s.parse(source)
     block = program.assembly
     if block is None:
         raise A3DError("not_assembly", "ese diseño es una pieza, no un conjunto.", status=422, hint="Para una pieza usa engine.make.")
-    if len(block.pieces) < 2:
-        raise s.fail([s.Problem(block.line, "un assembly lleva al menos dos piezas.", "Declara cada pieza con piece nombre \"Etiqueta\" { … }.")], "forge_failed")
+    _check_subassemblies(program)
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
-    actions = [x for x in block.body if x.kind in ("place", "joint", "fit")]
     known = {x.name for x in common_stmts if x.kind == "param"}
     if extra := set(params or {}) - known:
         raise A3DError("param_unknown", f"El diseño no tiene la medida {', '.join(sorted(extra))}.", status=422, hint=f"Tiene: {', '.join(sorted(known)) or 'ninguna'}.")
-    common_engine = Engine(program, original, cache, quick)
-    common_scope = Scope()
-    common_engine.block(s.Block("assembly", block.name, block.line, body=common_stmts), common_scope, "", params or {}, 0)
-    if common_engine.problems:
-        raise s.fail(common_engine.problems, "forge_failed")
-    common_settings = dict(common_engine.out.settings)
-    states: dict[str, _PieceState] = {}
-    pieces: list[PieceOut] = []
-    notes, skipped, reused = list(common_engine.notes), list(common_engine.out.skipped), common_engine.out.reused
-    for piece_block in block.pieces:
-        sub, scope = _build_piece(program, piece_block, common_scope, common_settings, original, cache, quick, density)
-        out = PieceOut(piece_block.name, piece_block.label or piece_block.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks), list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat))
-        states[piece_block.name] = _PieceState(out, scope)
-        pieces.append(out)
-        notes += out.notes
-        skipped += out.skipped
-        reused += out.reused
-    for st in actions:
-        if st.kind == "place":
-            try:
-                _apply_place(st, states, common_scope)
-            except Wrong as w:
-                raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
-    for state in states.values():
-        if not state.placed:
-            line = next(pb.line for pb in block.pieces if pb.name == state.out.name)
-            raise s.fail([s.Problem(line, f"a la pieza «{state.out.name}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
-    try:
-        notes += _check_overlaps(pieces)
-    except Wrong as w:
-        raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
-    joints: list[JointOut] = []
-    fits: list[FitOut] = []
-    joint_names: set[str] = set()
-    pairs: dict[frozenset[str], str] = {}
-    fit_names: set[str] = set()
-    for st in actions:
-        try:
-            if st.kind == "joint":
-                joints.append(_apply_joint(st, states, common_scope, joint_names, pairs))
-            elif st.kind == "fit":
-                fits.append(_apply_fit(st, states, common_scope, fit_names))
-        except Wrong as w:
-            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
-    result = AssemblyResult(block.name, pieces, joints, fits, list(common_engine.out.params), [], dict(common_settings), list(dict.fromkeys(notes)), skipped, reused, _combined_body(pieces))
-    _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
-    return result
+    built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought)
+    if len(built.result.pieces) < 2:
+        raise s.fail([s.Problem(block.line, "un assembly lleva al menos dos piezas.", "Declara cada pieza con piece nombre \"Etiqueta\" { … } o usa un subconjunto con piezas.")], "forge_failed")
+    return built.result
 
 
-def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False) -> Result | AssemblyResult:
-    """Texto → pieza (o conjunto, con make_assembly). `density` da los kg/m³ de un material, para los `must` de masa. `original` es la forma de un STEP para `import original`."""
+def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
+         bought: Callable[[str], Any] | None = None) -> Result | AssemblyResult:
+    """Texto → pieza (o conjunto, con make_assembly). `density` da los kg/m³ de un material, para los `must` de masa.
+    `original` es la forma de un STEP para `import original`; `bought` da la forma de cada pieza comprada por su identificador."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
     program = s.parse(source)
     if program.assembly is not None:
-        return make_assembly(source, params, original, density, cache, quick)
-    e = Engine(program, original, cache, quick)
+        return make_assembly(source, params, original, density, cache, quick, bought)
+    e = Engine(program, original, cache, quick, bought=bought)
     material = next((x for x in program.part.body if x.kind == "set" and x.word == "material"), None)
     if material is not None and density is not None:
         e.out.settings["density"] = str(density(str(getattr(material.value, "id", getattr(material.value, "value", "")))))

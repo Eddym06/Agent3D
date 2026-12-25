@@ -115,13 +115,14 @@ rosca = thread vastago.side screw M8 gap 0.2 mm
 ```
 
 ### `import`
-Parte de la forma original de una pieza importada. Va la primera.
+Parte de una forma original o comprada.
 
 | Campo | Qué es | |
 |---|---|---|
-| `what` | La forma con la que llegó. `original` | obligatorio; sin nombre |
+| `what` | original o bought. `original` o `bought` | obligatorio; sin nombre |
+| `id` | Identificador de la comprada. Texto entre comillas | sin nombre |
 
-Caras: `f_…`, cada cara por el id que da measure.entities; `top`, la plana más alta, y lo mismo bottom, left, right, front y back.
+Caras: `f_…`, cada cara por su id o su número; en una comprada, f_0, f_1…; `top`, la plana más alta, y lo mismo bottom, left, right, front y back.
 
 ```
 base = import original
@@ -363,6 +364,76 @@ oreja = add cylinder d 10 mm h 12 mm on pie.top at [20, 0] mm
 otra = mirror oreja across yz
 ```
 
+## Piezas compradas y montajes
+
+### `mount`
+Punto de montaje con nombre sobre las caras de la pieza: axis (eje), face (cara de apoyo) o pattern (patrón de agujeros).
+
+| Campo | Qué es | |
+|---|---|---|
+| `kind` | Qué punto es: axis, face o pattern. `axis` o `face` o `pattern` | obligatorio; sin nombre |
+| `type` | Tipo de cara a buscar. `plane` o `cylinder` o `cone` o `sphere` o `torus` |  |
+| `d` | Diámetro de una cara redonda. Longitud mayor que 0 |  |
+| `at` | Un punto de la cara, del eje o del centro del patrón. [x, y, z] |  |
+| `dir` | Normal de la cara plana o dirección del eje. X, y, z, -x… o [x, y, z] |  |
+
+Caras: `axis`, la cara redonda del eje; `face`, la cara plana de apoyo; `pattern`, las caras de los agujeros del patrón.
+
+```
+pie = add box [40, 30, 10] mm at [0, 0, 0]
+taladro = hole 5 mm on pie.top at [10, 0] mm
+salida = mount axis d 5 mm dir -z
+apoyo = mount face dir -z at [0, 0, 0] mm
+```
+
+### `pocket`
+Hueco para alojar otra pieza anterior del conjunto, con la holgura declarada por lado.
+
+| Campo | Qué es | |
+|---|---|---|
+| `piece` | Pieza anterior que se aloja. Nombre de otra pieza anterior del conjunto | obligatorio; sin nombre |
+| `clearance` | Holgura por lado. Longitud | obligatorio |
+| `at` | Dónde se lleva el origen de la pieza alojada. [x, y, z] |  |
+| `turn` | Giro del hueco alrededor de Z. Ángulo | por defecto 0.0 |
+
+Caras: `wall`, las caras del hueco.
+
+```
+assembly "Prueba" {
+  piece pin "Pin" { c = add cylinder d 10 mm h 20 mm at [0, 0, 0] }
+  piece base "Base" { b = add box [40, 40, 30] mm at [0, 0, 0]
+    h = pocket pin clearance 1 mm }
+  place pin at [0, 0, 0]
+  place base at [0, 0, 0]
+}
+```
+
+### `pattern`
+Taladra en esta pieza el patrón de agujeros de un punto de montaje de otra pieza anterior, con el diámetro de paso que se dé.
+
+| Campo | Qué es | |
+|---|---|---|
+| `of` | Pieza.punto, un punto de montaje de tipo pattern. Pieza.punto, un punto de montaje de otra pieza anterior | obligatorio; sin nombre |
+| `d` | Diámetro de paso (M3 = de paso, o un diámetro). Rosca M2…M12 o diámetro | obligatorio |
+
+Caras: `side`, la pared de cada agujero; `mouth`, las bocas.
+
+```
+assembly "Prueba" {
+  piece servo "Servo" {
+    c = add box [40, 20, 30] mm at [0, 0, 0]
+    agujeros = cut cylinder d 3.2 mm h 40 mm at [[-10, -5, 0], [10, -5, 0], [-10, 5, 0], [10, 5, 0]] mm
+    tornillos = mount pattern d 3.2 mm dir z
+  }
+  piece soporte "Soporte" {
+    placa = add box [60, 40, 8] mm at [0, 0, -8 mm]
+    taladros = pattern servo.tornillos d M3
+  }
+  place servo at [0, 0, 0]
+  place soporte at [0, 0, 0]
+}
+```
+
 ## Formas
 
 ### `box`
@@ -481,12 +552,14 @@ pomo = add revolve [[0, 0], [12, 0], [15, 10, 3], [0, 20]] mm at [0, 0, 0]
 ```
 
 ### `loft`
-Transición recta entre un contorno abajo y otro arriba.
+Transición de varios contornos, con guías.
 
 | Campo | Qué es | |
 |---|---|---|
-| `points` | Contorno de la base. Lista de [x, y] o [x, y, radio] | obligatorio |
-| `to` | Contorno del otro extremo. Lista de [x, y] o [x, y, radio] | obligatorio |
+| `points` | Contorno de la base. Uno o varios contornos [x, y], o dibujos planos | obligatorio |
+| `to` | Contorno o contornos del otro extremo. Uno o varios contornos [x, y], o dibujos planos | obligatorio |
+| `levels` | Altura de cada contorno de `to`; la última es h. Lista de alturas, de menor a mayor |  |
+| `guides` | Caminos [x, y, z] de guía, de abajo arriba. Lista de caminos [x, y, z] de guía |  |
 | `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
 
 Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor.
@@ -513,7 +586,7 @@ rotulo = add text "AGENT" size 6 mm h 1 mm on placa.top
 ```
 
 ### `gear`
-Engranaje de evolvente para prototipos: el flanco se aparta de la evolvente menos de 0,002 mm y el diámetro de paso es `module` por `teeth`. Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado.
+Engranaje de evolvente para prototipos (flanco a menos de 0,002 mm); diámetro de paso = `module` por `teeth`. Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado.
 
 | Campo | Qué es | |
 |---|---|---|
@@ -798,6 +871,284 @@ Tramos: `side[0]`, cada tramo del borde, contando desde 0; `corner[0]`, cada esq
 ```
 raw  = trace [[0, 0], [51, 2], [49, 31], [-2, 28]] mm
 base = constrain raw [horizontal(side[0]), vertical(side[1]), horizontal(side[2]), vertical(side[3]), coincident(side[0].start, origin), distance(side[0], 50 mm), distance(side[1], 30 mm)]
+```
+
+## Superficies
+
+### `skin`
+Superficie abierta que une varios contornos, con guías opcionales.
+
+| Campo | Qué es | |
+|---|---|---|
+| `contours` | Los contornos, el primero abajo: puntos [x, y] o dibujos planos. Uno o varios contornos [x, y], o dibujos planos | obligatorio; sin nombre |
+| `h` | Alto total. Longitud mayor que 0 | obligatorio |
+| `levels` | Altura de cada contorno después del primero; la última es h. Lista de alturas, de menor a mayor |  |
+| `guides` | Caminos [x, y, z] de guía, de abajo arriba. Lista de caminos [x, y, z] de guía |  |
+
+```
+base = rect [40, 30] mm r 4 mm
+boca = circle d 20 mm
+piel = skin [base, boca] h 20 mm
+plato = add thicken piel by 2 mm at [0, 0, 0]
+```
+
+### `heightmap`
+Sólido que pasa por una rejilla de alturas, con base plana en z=0.
+
+| Campo | Qué es | |
+|---|---|---|
+| `heights` | Alturas por filas (y) y columnas (x). Rejilla de alturas: una lista de filas | obligatorio; sin nombre |
+| `size` | [ancho, fondo] en planta. [x, y] | obligatorio |
+
+Caras: `surface`, la cara de arriba; `bottom`, la base plana; `sides`, las cuatro paredes; `side[0]`, delante, derecha, detrás e izquierda, de 0 a 3.
+
+```
+colina = add heightmap [[1, 2, 1], [2, 3, 2], [1, 2, 1]] mm size [40, 30] mm at [0, 0, 0]
+```
+
+### `thicken`
+Da grosor a una superficie y la cierra en un sólido.
+
+| Campo | Qué es | |
+|---|---|---|
+| `surface` | La superficie a engrosar. Una superficie anterior, por su nombre | obligatorio; sin nombre |
+| `by` | Grosor; positivo hacia su normal, negativo al otro lado. Longitud | obligatorio |
+
+Caras: `skin`, la superficie original; `offset`, la desplazada; `rim`, los cantos que cierran el grosor.
+
+```
+base = rect [40, 30] mm r 4 mm
+boca = circle d 20 mm
+piel = skin [base, boca] h 20 mm
+placa = add thicken piel by 2 mm at [0, 0, 0]
+```
+
+## Esculpir
+
+### `blob`
+Funde una masa: una bola, un elipsoide, un recorrido o cualquier forma de `add`.
+
+| Campo | Qué es | |
+|---|---|---|
+| `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+| `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
+| `soft` | Radio del empalme con lo que ya hay. 0 deja la arista viva. Longitud | por defecto 0.0 |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `detail` | Lado de la celda de la malla, en mm. Solo en el primer `blob`; sin él sale del tamaño. Longitud mayor que 0 |  |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+cabeza = blob sphere 24 mm at [0, -8, 44] mm soft 6 mm
+```
+
+### `carve`
+Quita una masa, con el borde redondeado si lleva `soft`.
+
+| Campo | Qué es | |
+|---|---|---|
+| `on` | Cara plana o plano donde se apoya. add sale de la cara; cut y hole entran. Una cara plana, xy, xz o yz |  |
+| `at` | Centro de la base. Con `on`, [x, y] desde el centro de esa cara; sin él, [x, y, z] del diseño, o [x, y] con z = 0. Una lista de puntos la repite. [x, y], [x, y, z] o una lista de puntos |  |
+| `dir` | Hacia dónde crece, si no hay `on`. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+| `turn` | Giro sobre su base. Ángulo | por defecto 0.0 |
+| `lift` | Separa la base de su sitio, hacia donde crece; negativo la hunde. Longitud | por defecto 0.0 |
+| `soft` | Radio del empalme con lo que ya hay. 0 deja la arista viva. Longitud | por defecto 0.0 |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `detail` | Lado de la celda de la malla, en mm. Solo en el primer `blob`; sin él sale del tamaño. Longitud mayor que 0 |  |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+cuenca = carve sphere 14 mm at [0, -20, 26] mm soft 3 mm
+```
+
+### `swell`
+Infla: saca la superficie a lo largo de su normal, con caída suave.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `by` | Cuánto sale en el centro. Longitud mayor que 0 | obligatorio |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+bulto = swell at [0, -20, 20] mm r 10 mm by 3 mm
+```
+
+### `dent`
+Hunde: mete la superficie a lo largo de su normal. Un apoyo para un dedo.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `depth` | Hondura en el centro. Longitud mayor que 0 | obligatorio |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+apoyo = dent at [0, -20, 20] mm r 10 mm depth 2 mm
+```
+
+### `pull`
+Saca la superficie arrastrándola en una dirección: una punta, un pico, una oreja.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `by` | Hacia dónde y cuánto, [x, y, z]. [x, y, z] con longitud | obligatorio |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+punta = pull at [0, 0, 40] mm r 12 mm by [0, -3, 5] mm
+```
+
+### `pinch`
+Pellizca: junta la superficie hacia un punto o un recorrido, para marcar un filo suave o una costura.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `by` | Cuánto se arrima. Longitud mayor que 0 | obligatorio |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+filo = pinch path [[0, -18, 30], [0, -12, 36], [0, 0, 40]] mm r 10 mm by 2.5 mm
+```
+
+### `smooth`
+Alisa la zona: lima bultos, rincones y costuras entre masas.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `by` | A cuántos mm a la redonda se promedia. Sin él, r/5. Longitud mayor que 0 |  |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+cabeza = blob sphere 24 mm at [0, -8, 44] mm
+liso = smooth at [0, -14, 34] mm r 14 mm
+```
+
+### `flatten`
+Aplana la zona en un plano que pasa por el punto: rebaja lo que sobresale y rellena los huecos.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `dir` | Hacia dónde mira el plano. Sin él, como la superficie ahí. X, y, z, -x… o [x, y, z] |  |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+llano = flatten at [0, -18, 20] mm r 12 mm
+```
+
+### `ribs`
+Anillos hundidos, uno cada `pitch` a lo largo de `dir`, dentro de la zona.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `pitch` | De una estría a la siguiente. Longitud mayor que 0 | obligatorio |
+| `depth` | Hondura. Longitud mayor que 0 | obligatorio |
+| `dir` | Eje de la textura. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+agarre = ribs at [0, 0, 20] mm r 30 mm pitch 4 mm depth 0.8 mm dir z
+```
+
+### `flutes`
+Canales a lo largo de un eje, repartidos alrededor. El eje pasa por el primer punto de la zona.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `count` | Cuántos canales. Número entero | obligatorio |
+| `depth` | Hondura. Longitud mayor que 0 | obligatorio |
+| `dir` | Eje de la textura. Por defecto z. X, y, z, -x… o [x, y, z] |  |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+canales = flutes path [[0, 0, 5], [0, 0, 35]] mm r 30 mm count 18 depth 0.8 mm
+```
+
+### `grain`
+Rugosidad de agarre: hoyos redondos repartidos sin orden, siempre los mismos.
+
+| Campo | Qué es | |
+|---|---|---|
+| `at` | Punto [x, y, z] donde actúa, o varios: uno por copia. [x, y], [x, y, z] o una lista de puntos |  |
+| `path` | Recorrido [x, y, z] a lo largo del que actúa. Lista de [x, y, z] |  |
+| `r` | Radio de la zona. Longitud mayor que 0 | obligatorio |
+| `mirror` | Repite también al otro lado del plano x = 0, y = 0 o z = 0. `x` o `y` o `z` |  |
+| `pitch` | Separación media entre hoyos. Longitud mayor que 0 | obligatorio |
+| `depth` | Hondura. Longitud mayor que 0 | obligatorio |
+
+```
+cuerpo = blob sphere 40 mm at [0, 0, 20] mm
+aspero = grain at [0, -20, 20] mm r 14 mm pitch 3 mm depth 0.6 mm
+```
+
+## Masas propias de blob y carve
+
+### `ellipsoid`
+Elipsoide, con el centro en su sitio.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | Sus tres diámetros [x, y, z]. [x, y, z] | obligatorio; sin nombre |
+
+```
+cuerpo = blob ellipsoid [30, 40, 50] mm at [0, 0, 25] mm
+```
+
+### `cushion`
+Caja con todas las aristas redondeadas, con el centro en su sitio.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | [x, y, z]. [x, y, z] | obligatorio; sin nombre |
+| `r` | Radio de las aristas. Sin él, un cuarto del lado menor. Longitud mayor que 0 |  |
+
+```
+cuerpo = blob cushion [40, 24, 14] mm r 6 mm at [0, 0, 7] mm
+```
+
+### `limb`
+Recorrido de grosor variable (una cápsula, con dos puntos): cuello, cola, pata, mango.
+
+| Campo | Qué es | |
+|---|---|---|
+| `points` | Por dónde pasa [x, y, z], contados desde `at`. Lista de [x, y, z] | obligatorio; sin nombre |
+| `d` | Diámetro: uno, dos (del principio al final) o uno por punto. Un diámetro o una lista de diámetros | obligatorio |
+| `straight` | Tramos rectos en vez de curva suave. Palabra suelta, sin valor |  |
+
+```
+cuello = blob limb [[0, 0, 0], [0, -4, 20], [0, -10, 34]] mm d [18, 12] mm
 ```
 
 ## Funciones

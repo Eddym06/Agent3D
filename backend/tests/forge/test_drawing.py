@@ -188,8 +188,8 @@ p = add c h 3 mm at [0, 0, 0]"""
     out = make(body)
     assert out.body.volume == pytest.approx((80 * 50 - 2 * PI * 16) * 3)
     labels = {name for root in out.body.roots for name in root.names}
-    assert {"p|h[1].side[0]", "p|h[2].side[0]"} <= labels
-    assert named(out, "p", "h[2].side[0]")[0].faces[0].bounding_box().center().X == pytest.approx(20)
+    assert {"p|h[0].side[0]", "p|h[1].side[0]"} <= labels
+    assert named(out, "p", "h[1].side[0]")[0].faces[0].bounding_box().center().X == pytest.approx(20)
     turned = make("a = rect [40, 10] mm turn 90 deg\np = add a h 4 mm at [0, 0, 0]")
     box = turned.body.shape.bounding_box()
     assert box.max.X - box.min.X == pytest.approx(10) and box.max.Y - box.min.Y == pytest.approx(40)

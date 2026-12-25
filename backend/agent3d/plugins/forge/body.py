@@ -34,6 +34,8 @@ SMOOTH = {"PLANE", "CYLINDER", "CONE", "SPHERE", "TORUS"}
 
 def volume(shape: Any) -> float:
     """El volumen de una forma. Con caras de spline recortadas el cálculo rápido se va hasta un 3 %: ahí se usa el preciso, más lento."""
+    if hasattr(shape, "manifold"):  # Una pieza de malla: `clay.meshbody.MeshShape`
+        return shape.volume
     if all(f.geom_type.name in SMOOTH for f in shape.faces()):
         return solid.volume(shape)
     total = 0.0
@@ -49,6 +51,11 @@ class Body:
     shape: Any  # Shape, o None si aún no hay nada
     roots: tuple[Root, ...] = ()
     sheet: Any = None  # La chapa de la que sale la pieza, si es de chapa: ops/sheet.py la define
+    clay: Any = None  # El barro que se está esculpiendo, aún sin triangular (con `shape` None): clay/field.py
+
+    @property
+    def mesh(self) -> bool:
+        return hasattr(self.shape, "manifold")
 
     @property
     def volume(self) -> float:
@@ -57,7 +64,14 @@ class Body:
     def find(self, step: str, label: str | None) -> list[Root]:
         if label is None:
             return [r for r in self.roots if any(n.startswith((step + "|", step + ".")) for n in r.names)]
-        return [r for r in self.roots if f"{step}|{label}" in r.names]
+        full = f"{step}|{label}"
+        out = [r for r in self.roots if full in r.names]
+        if not out and "[0]." in full:
+            # Con una sola copia no se numera: `taladro[0].side` es `taladro.side`, para que valga lo mismo con una que con seis.
+            head, rest = full.split("[0].", 1)
+            if not any(n.startswith(head + "[") for r in self.roots for n in r.names):
+                out = [r for r in self.roots if head + ("" if head.endswith("|") else ".") + rest in r.names]
+        return out
 
     def labels(self, step: str, alive: bool = True) -> list[str]:
         return sorted({n.split("|", 1)[1] for r in self.roots if r.faces or not alive for n in r.names if n.startswith(step + "|")})
@@ -165,6 +179,10 @@ def tidy(body: Body) -> Body:
 
 def combine(op: str, a: Body, b: Body) -> Body | None:
     """Suma, resta o parte común. Se calcula por dos caminos: si los volúmenes no cuadran, se repite con más tolerancia o no sale nada."""
+    if a.mesh or b.mesh:
+        from .clay import meshbody
+
+        return meshbody.combine(op, a, b)
     had, extra, close = a.volume, b.volume, 1e-4
     for fuzzy in (0.0, 1e-4, 1e-3):
         try:

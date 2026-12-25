@@ -1,0 +1,44 @@
+forgedown 1
+// Brazo con dos pinzas del mismo diseño. La pinza es un subconjunto con medidas de entrada:
+// la de la izquierda usa el alto por defecto y la de la derecha da su propio alto.
+// Cambiar «largo_pinza» rehace las dos; las copias no se cortan ni con el brazo ni entre ellas.
+assembly pinza "Pinza" {
+  param largo = 24 mm in 16..30 "Largo de la pinza"
+  param ancho = 8 mm in 6..10 "Ancho de la pinza"
+  param alto  = 8 mm in 6..12 "Alto de cada pieza"
+
+  piece cuerpo "Cuerpo" {
+    bloque = add box [largo, ancho, alto] at [0, 0, 0]
+  }
+  piece dedo "Dedo" {
+    bloque = add box [largo / 2, ancho / 2, alto] at [0, 0, 0]
+  }
+
+  place cuerpo at [0, 0, 0]
+  place dedo on cuerpo.bloque.top at [0, 0]
+  joint dedo_fijo = fixed cuerpo dedo
+}
+
+assembly "Brazo con dos pinzas" {
+  material pla
+  param largo_brazo = 100 mm in 80..140 "Largo del brazo"
+  param fondo_brazo = 18 mm in 12..24 "Fondo del brazo"
+  param alto_brazo  = 6 mm in 4..10 "Alto del brazo"
+  param largo_pinza = 24 mm in 16..30 "Largo de las dos pinzas"
+  param alto_pinza  = 9 mm in 6..12 "Alto de la pinza derecha"
+
+  piece brazo "Brazo" {
+    barra = add box [largo_brazo, fondo_brazo, alto_brazo] at [0, 0, 0]
+  }
+
+  // Cada uso es una copia del subconjunto. Las medidas que no se dan toman su valor por defecto.
+  use pinza_izq = pinza largo largo_pinza
+  use pinza_der = pinza largo largo_pinza alto alto_pinza
+
+  place brazo at [0, 0, 0]
+  place pinza_izq on brazo.barra.top at [-(largo_brazo / 2 - largo_pinza / 2 - 2 mm), 0]
+  place pinza_der on brazo.barra.top at [largo_brazo / 2 - largo_pinza / 2 - 2 mm, 0]
+
+  joint brazo_izq = fixed brazo pinza_izq.cuerpo
+  joint brazo_der = fixed brazo pinza_der.cuerpo
+}

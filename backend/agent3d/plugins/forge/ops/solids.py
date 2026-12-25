@@ -55,7 +55,7 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
         bodies.append(e.named(step, drawn, k * long if has_h else 0.0, m))
     tool = e.merge(e.many(step, bodies))
     change = e.apply(step, mode, tool)
-    if mode == "cut" and high is not None and -change < 0.25 * tool.volume:  # Que un corte asome por fuera es normal; que casi no toque, un error
+    if mode == "cut" and high is not None and not e.body.mesh and -change < 0.25 * tool.volume:  # Que un corte asome por fuera es normal; que casi no toque, un error
         e.notes.append(f"«{step}»: solo el {math.floor(-100 * change / tool.volume)} % de lo que se quita cae dentro de la pieza.")
     return f"{ {'add': 'Suma', 'cut': 'Quita', 'keep': 'Deja solo'}[mode]}: {NAMES.get(shape.name, shape.name)}" + (TIMES.format(len(bodies)) if len(bodies) > 1 else "")
 
@@ -64,7 +64,7 @@ MORE = [*PLACE, Field("center", "flag", "La mitad a cada lado de su base")]
 
 
 # Cómo se le cuenta cada forma a la persona. Una que no esté sale con el nombre del lenguaje.
-NAMES = {"box": "caja", "cylinder": "cilindro", "cone": "cono", "sphere": "esfera", "prism": "prisma", "slot": "ranura", "profile": "contorno", "revolve": "torneado", "loft": "transición", "text": "texto", "tube": "tubo", "sweep": "barrido", "coil": "muelle", "gear": "engranaje"}
+NAMES = {"box": "caja", "cylinder": "cilindro", "cone": "cono", "sphere": "esfera", "prism": "prisma", "slot": "ranura", "profile": "contorno", "revolve": "torneado", "loft": "transición", "text": "texto", "tube": "tubo", "sweep": "barrido", "coil": "muelle", "gear": "engranaje", "heightmap": "mapa de alturas", "thicken": "superficie con grosor"}
 
 
 @op("add", "Suma una forma. La primera línea de una pieza es un add", MORE, "pie = add box [40, 60, 5] mm at [0, 0, 0]")
@@ -119,11 +119,12 @@ def hole(e: Engine, step: str, a: Any) -> str:
     bodies = []
     for m in where:
         at, into = m[:3, 3], -m[:3, 2] if on_face else m[:3, 2]
-        marks = solid.crossings(e.body.shape, at, into)
+        marks = e.body.shape.crossings(at, into) if e.body.mesh else solid.crossings(e.body.shape, at, into)
         if a.all and marks:
             marks = [*[t for t in marks if t < -1e-2], max(marks)]
         try:
-            tools, _, out = solid.drill(marks, solid.inside(e.body.shape, at + into * 1e-2), at, into, size, depth, seat)
+            inside = e.body.shape.inside if e.body.mesh else lambda p: solid.inside(e.body.shape, p)
+            tools, _, out = solid.drill(marks, inside(at + into * 1e-2), at, into, size, depth, seat)
         except old.A3DError as exc:
             if exc.code == "not_on_surface":
                 raise Wrong(f"en {[round(float(x), 2) + 0.0 for x in np.linalg.inv(e.local)[:3] @ [*at, 1]]} no hay material que taladrar.", "`at` con `on` se cuenta desde el centro de esa cara, no desde el origen.") from None
@@ -152,6 +153,8 @@ def hole(e: Engine, step: str, a: Any) -> str:
 def _copies(e: Engine, step: str, which: tuple[str, ...] | None, moves: list[Any], verb: str) -> str:
     """Repite lo que hicieron esos pasos. La copia 1 es la primera nueva; el original no se vuelve a hacer."""
     if which is None:
+        if e.body.mesh:
+            raise Wrong("una pieza esculpida no se copia entera.", "Para la simetría usa `mirror x` al esculpir.")
         whole = renamed(Body(e.body.shape, e.body.roots), lambda n: (f"{step}|" + n.split("|", 1)[1],))
         sets = [("add", whole)]
     else:

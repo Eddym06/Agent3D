@@ -19,6 +19,10 @@ KINDS = {
     "edges": "aristas: a.top & b.front, a.top o all", "steps": "pasos anteriores, unidos con +, o all",
     "drawing": "un dibujo plano anterior", "spot": "[x, y] o una lista de [x, y]", "contour": "lista de [x, y] o un dibujo plano",
     "relations": "lista de relaciones entre tramos y puntos: [horizontal(side[0]), distance(side[0], 40 mm)]",
+    "surface": "una superficie anterior, por su nombre", "contours": "uno o varios contornos [x, y], o dibujos planos",
+    "guides": "lista de caminos [x, y, z] de guía", "levels": "lista de alturas, de menor a mayor", "heights": "rejilla de alturas: una lista de filas",
+    "piece": "nombre de otra pieza anterior del conjunto", "mount": "pieza.punto, un punto de montaje de otra pieza anterior",
+    "widths": "un diámetro o una lista de diámetros",
 }
 
 
@@ -52,13 +56,18 @@ class Entry:
 
 
 OPS: dict[str, Entry] = {}
+ASSEMBLY_OPS: dict[str, Entry] = {}  # Operaciones de pieza dentro de un conjunto: montajes, hueco y patrón
 SHAPES: dict[str, Entry] = {}
 DRAWS: dict[str, Entry] = {}
+SURFS: dict[str, Entry] = {}
+SURFACE_SHAPES: dict[str, Entry] = {}
 FUNCS: dict[str, Entry] = {}
+SCULPTS: dict[str, Entry] = {}  # Esculpir: se explican en su propio tema, `sculpt`
+MASSES: dict[str, Entry] = {}  # Masas que solo valen en blob y carve
 
 
 def _register(table: dict[str, Entry], entry: Entry) -> None:
-    if entry.name in OPS or entry.name in SHAPES or entry.name in DRAWS or entry.name in FUNCS:
+    if entry.name in OPS or entry.name in ASSEMBLY_OPS or entry.name in SHAPES or entry.name in DRAWS or entry.name in SURFS or entry.name in SURFACE_SHAPES or entry.name in FUNCS or entry.name in SCULPTS or entry.name in MASSES:
         raise ValueError(f"«{entry.name}» ya existe en ForgeDown")
     table[entry.name] = entry
 
@@ -67,6 +76,14 @@ def op(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, 
     """Operación: `fn(engine, name, a) -> str`. Cambia `engine.body` y devuelve qué hizo, en español. `a` trae los campos ya convertidos (mm, grados)."""
     def wrap(fn: Any) -> Any:
         _register(OPS, Entry(name, "op", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def assembly_op(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Operación de conjunto o de pieza con puntos de montaje. Se usa igual que una operación, pero vive en su propio tema (`bought`)."""
+    def wrap(fn: Any) -> Any:
+        _register(ASSEMBLY_OPS, Entry(name, "op", doc, tuple(fields), example, faces or {}, fn))
         return fn
     return wrap
 
@@ -87,10 +104,42 @@ def draw(name: str, doc: str, fields: list[Field], example: str, faces: dict[str
     return wrap
 
 
+def surface(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Superficie abierta: `fn(engine, name, a) -> (SkinSurface, qué hizo)`. No cambia la pieza: se usa en `thicken`."""
+    def wrap(fn: Any) -> Any:
+        _register(SURFS, Entry(name, "surface", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
+def surface_shape(name: str, doc: str, fields: list[Field], example: str, faces: dict[str, str] | None = None) -> Callable[[Any], Any]:
+    """Forma que usa superficies o una rejilla de alturas: `fn(a, h, k) -> Drawn`, como las formas de add, cut y keep."""
+    def wrap(fn: Any) -> Any:
+        _register(SURFACE_SHAPES, Entry(name, "shape", doc, tuple(fields), example, faces or {}, fn))
+        return fn
+    return wrap
+
+
 def func(name: str, doc: str, example: str) -> Callable[[Any], Any]:
     """Función para fórmulas: recibe y devuelve cantidades (`Q`), puntos o listas."""
     def wrap(fn: Any) -> Any:
         _register(FUNCS, Entry(name, "func", doc, (), example, {}, fn))
+        return fn
+    return wrap
+
+
+def sculpt(name: str, doc: str, fields: list[Field], example: str) -> Callable[[Any], Any]:
+    """Paso de esculpido: `fn(engine, name, a) -> str` (blob y carve reciben además la masa). Cambia el barro, `engine.body.clay`."""
+    def wrap(fn: Any) -> Any:
+        _register(SCULPTS, Entry(name, "sculpt", doc, tuple(fields), example, {}, fn))
+        return fn
+    return wrap
+
+
+def mass(name: str, doc: str, fields: list[Field], example: str) -> Callable[[Any], Any]:
+    """Masa propia de blob y carve: `fn(a, matriz) -> clay.field.Mass`."""
+    def wrap(fn: Any) -> Any:
+        _register(MASSES, Entry(name, "mass", doc, tuple(fields), example, {}, fn))
         return fn
     return wrap
 

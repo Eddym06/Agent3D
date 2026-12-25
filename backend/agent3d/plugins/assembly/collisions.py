@@ -216,11 +216,11 @@ def check_collisions(ctx: Context, p: CheckParams) -> dict[str, Any]:
     Cada par de `pairs`, del más grave al más leve, trae `kind`:
     overlap = choque: comparten `volume` (mm³) y se meten `depth` (mm), más que `tolerance`.
     `depth` es lo que habría que separarlas en línea recta; si una encaja dentro de otra, como un eje en su anillo, el grosor del solape.
-    contact = se tocan o casi: separación `gap` (mm) o solape dentro de la tolerancia. Es lo normal entre piezas apoyadas.
+    contact = se tocan o casi (`gap`, mm): lo normal entre piezas apoyadas.
     touching_surface = se cruzan, pero una no es un sólido cerrado y no se puede medir cuánto.
     `joined` indica que las une una junta; un solape ahí suele ser un ajuste o una rosca simplificada. `point` es dónde mirar (mm, mundo).
-    Se calcula sobre mallas: `accuracy` es el error posible en mm. Es una comprobación geométrica aproximada, no una certificación.
-    Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth` es lo que se mete justo ahí, al empezar; `also`, las demás juntas que llevan al mismo choque). Las juntas se mueven una a una, en 17 posiciones, y
+    Se calcula sobre mallas: es aproximado, con `accuracy` mm de error posible, y no certifica nada.
+    Con `travel`, `travel.clashes` dice qué choca, con qué junta y desde qué valor (`at`; `depth`, lo que se mete ahí; `also`, otras juntas que llevan al mismo choque). Las juntas se mueven una a una, en 17 posiciones, y
     nada queda movido ni guardado. `travel.ranges` = hasta dónde llegó cada una. `travel.clear` = null si algo no se pudo recorrer.
     Devuelve un trabajo: espera a que termine para leer el resultado.
     """

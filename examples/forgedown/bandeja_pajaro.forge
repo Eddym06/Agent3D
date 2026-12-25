@@ -1,0 +1,32 @@
+forgedown 1
+// Objeto útil: una bandeja con forma de guijarro para llaves o clips, con un pájaro posado en el borde
+part "Bandeja guijarro" {
+  material pla
+  param ancho = 110 mm in 90..140 "Ancho"
+  param fondo = 80 mm in 70..100 "Fondo"
+  param pared = 7 mm in 5..10 "Pared"
+
+  // Un guijarro ancho y bajo, con la cuenca vaciada
+  guijarro = blob ellipsoid [ancho, fondo, 34 mm] at [0, 0, 10 mm] detail 0.7 mm
+  cuenca   = carve ellipsoid [ancho - 2 * pared, fondo - 2 * pared, 30 mm] at [0, 0, 24 mm] soft 4 mm
+  apoyo    = dent at [0, -fondo / 2 + 2 mm, 18 mm] r 16 mm depth 4 mm
+
+  // El pájaro, posado en el borde de atrás a la derecha. (px, py) es su sitio
+  let px = ancho / 4
+  let py = 0.38 * fondo
+  peana  = blob ellipsoid [14, 17, 12] mm at [px, py - 1 mm, 17 mm] soft 5 mm
+  pecho  = blob ellipsoid [17, 23, 17] mm at [px, py, 24 mm] dir [0, -0.35, 1] soft 4 mm
+  cabeza = blob sphere 13.5 mm at [px, py - 8 mm, 34 mm] soft 3 mm
+  pico   = blob limb [[0, -5, 0], [0, -11, -1.5]] mm d [4.8, 1.6] mm at [px, py - 8 mm, 34 mm] soft 0.8 mm
+  cola   = blob limb [[0, 6, -2], [0, 16, 2], [0, 22, 5]] mm d [9, 6, 3.2] mm at [px, py, 24 mm] soft 3 mm
+  alaDer = blob ellipsoid [5.4, 18, 10] mm at [px + 7.4 mm, py + 2 mm, 26 mm] dir [0, -0.3, 1] soft 1.2 mm
+  alaIzq = blob ellipsoid [5.4, 18, 10] mm at [px - 7.4 mm, py + 2 mm, 26 mm] dir [0, -0.3, 1] soft 1.2 mm
+  ojos   = carve sphere 2.6 mm at [[px + 5.6 mm, py - 12 mm, 36 mm], [px - 5.6 mm, py - 12 mm, 36 mm]] soft 0.5 mm
+
+  // Ondas en la cuenca para que las cosas pequeñas se cojan bien
+  ondas  = ribs at [0, 0, 9 mm] r 26 mm pitch 6 mm depth 0.8 mm dir x
+
+  base = cut box [200, 200, 20] mm at [0, 0, -20 mm]
+
+  must mass < 200 g "que no gaste de más"
+}

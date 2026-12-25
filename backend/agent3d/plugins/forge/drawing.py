@@ -414,7 +414,7 @@ def place_drawing(drawing: Drawing, spots: tuple[tuple[float, float], ...], turn
     if len(spots) == 1 and abs(spots[0][0]) < 1e-12 and abs(spots[0][1]) < 1e-12 and abs(turn) < 1e-12:
         return drawing
     out: Drawing | None = None
-    for k, (x, y) in enumerate(spots, 1):
+    for k, (x, y) in enumerate(spots):
         corner = Location((0, 0, 0), (0, 0, 1), float(turn)) if abs(turn) > 1e-12 else Location((0, 0, 0))
         local = _moved(drawing, Location((float(x), float(y), 0)) * corner)
         if len(spots) > 1:

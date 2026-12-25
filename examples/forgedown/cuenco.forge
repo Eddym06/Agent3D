@@ -1,0 +1,20 @@
+forgedown 1
+part "Cuenco" {
+  material pla
+  param boca  = 68 mm in 52..84 "Boca"
+  param fondo = 24 mm in 18..30 "Fondo"
+  param alto  = 38 mm in 30..48 "Alto"
+  param pared = 3 mm in 2.4..3.6 "Pared"
+  param suelo = 4 mm in 3..5 "Suelo"
+
+  let cuello = alto * 0.22
+  let medio  = fondo * 0.4 + boca * 0.6
+  base  = circle d fondo
+  borde = circle d boca
+  otro  = circle d medio
+
+  // La piel sube recta en el primer tramo y se abre como un cuenco.
+  piel    = skin [base, base, otro, borde] h alto levels [cuello, alto * 0.55, alto]
+  vasija  = add thicken piel by pared at [0, 0, 0]
+  relleno = add cylinder d fondo + 0.2 mm h suelo at [0, 0, 0]
+}

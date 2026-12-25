@@ -1,0 +1,26 @@
+export const messages = {
+  es: {
+    "exports.open": "Descargar piezas…", "exports.title": "Descargar piezas", "exports.what": "¿Para qué lo quieres?", "exports.go": "Descargar",
+    "exports.3mf": "Imprimir en 3D", "exports.3mfHint": "Guarda los nombres, los colores y el tamaño.",
+    "exports.stl": "Imprimir con un programa antiguo", "exports.stlHint": "Todo en una sola pieza, sin colores. Al abrirlo, elige milímetros.",
+    "exports.step": "Seguir en otro CAD", "exports.stepHint": "Las formas exactas, para cambiarlas.",
+    "exports.dxf": "Cortar con láser o agua", "exports.dxfHint": "El contorno de una cara a tamaño real, o la chapa desplegada.",
+    "exports.svg": "Dibujar o cortar papel y vinilo", "exports.svgHint": "El mismo contorno, para programas de dibujo.",
+    "exports.which": "Qué piezas", "exports.many": "Las {n} elegidas", "exports.all": "Todas ({n})",
+    "exports.pickOne": "Un contorno sale de una sola pieza. Cierra esto, elige una y vuelve.",
+    "exports.thisFace": "Sale el contorno de la cara elegida.", "exports.bigFace": "Sale el contorno de su cara plana más grande. Una chapa sale desplegada.",
+    "exports.done": "Descargado: {name}", "exports.doneBut": "Descargado «{name}». Ten en cuenta:",
+  },
+  en: {
+    "exports.open": "Download parts…", "exports.title": "Download parts", "exports.what": "What is it for?", "exports.go": "Download",
+    "exports.3mf": "3D print", "exports.3mfHint": "Keeps names, colors and size.",
+    "exports.stl": "3D print with an older program", "exports.stlHint": "Everything as one piece, no colors. Choose millimeters when you open it.",
+    "exports.step": "Continue in another CAD", "exports.stepHint": "The exact shapes, ready to change.",
+    "exports.dxf": "Laser or waterjet cut", "exports.dxfHint": "The outline of one face at real size, or the unfolded sheet.",
+    "exports.svg": "Draw, or cut paper and vinyl", "exports.svgHint": "The same outline, for drawing programs.",
+    "exports.which": "Which parts", "exports.many": "The {n} selected", "exports.all": "All ({n})",
+    "exports.pickOne": "An outline comes from a single part. Close this, select one and come back.",
+    "exports.thisFace": "You get the outline of the selected face.", "exports.bigFace": "You get the outline of its largest flat face. A sheet comes unfolded.",
+    "exports.done": "Downloaded: {name}", "exports.doneBut": "Downloaded “{name}”. Keep in mind:",
+  },
+};
