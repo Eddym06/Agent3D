@@ -6,7 +6,7 @@ import math
 import time
 
 import pytest
-from build123d import Box, Cylinder, Edge, Face, Location, Pos, Solid, Vector, Wire
+from build123d import Axis, Box, Cylinder, Edge, Face, Location, Pos, Solid, Vector, Wire, chamfer
 
 from agent3d.core.runtime import REPO
 from agent3d.plugins.motion.simulate import decode
@@ -176,4 +176,63 @@ def test_overlapping_parts_are_warned_not_silent(add, run, sim):
     for pid in ("p_a", "p_b"):
         run("joints.create", type="revolute", child=pid, origin=[0, 0, 0], axis=[0, 0, 1])
     s = sim(duration=0.2, floor=False)
-    assert any("empiezan metidas" in w for w in s["warnings"]) or not s["stable"]
+    assert s["stable"] and any("empiezan metidas" in w for w in s["warnings"]), s["warnings"]
+
+
+def _cam_travel(add, run, sim, cam_shape) -> tuple[dict, float]:
+    cam = add("p_cam", cam_shape)
+    follow = add("p_fol", Box(10, 20, 6), pos=(21, 0, 0))
+    run("joints.create", type="revolute", child=cam, origin=[0, 0, 0], axis=[0, 0, 1], name="giro")
+    run("joints.create", type="slider", child=follow, origin=[0, 0, 0], axis=[1, 0, 0], name="avance")
+    joints = {j["name"]: j["id"] for j in run("joints.list")["joints"]}
+    s = sim(duration=2.0, floor=False, gravity=(-9.81, 0, 0), targets=[{"joint": joints["giro"], "kind": "position", "value": 180, "max_force": 2.0}])
+    return s, {j["name"]: j["end"] for j in s["joints"]}["avance"]
+
+
+def test_a_cam_with_broken_edges_still_pushes(add, run, sim):
+    """Con cantos matados y agujero la leva ya no es un prisma: su forma es aproximada y se dice, pero toca por un solo lado y sigue empujando."""
+    body = Cylinder(12, 6) - Pos(-4, 0, 0) * Cylinder(2.5, 8)
+    s, travel = _cam_travel(add, run, sim, Pos(4, 0, 0) * chamfer(body.edges().filter_by(lambda e: e.geom_type.name == "CIRCLE"), 1))
+    assert s["stable"] and s["approximate_contacts"], s
+    assert travel == pytest.approx(-8, abs=0.4)
+
+
+def test_a_pin_in_an_approximate_slot_is_not_jammed(add, run, sim):
+    """Un pivote con 0,2 mm por lado en la ranura de una tapa achaflanada corre libre, y se avisa de que no se empujan."""
+    lid = Box(80, 40, 4) - Box(50, 6.4, 6)
+    add("p_lid", chamfer(lid.edges().filter_by(Axis.Z).group_by(lambda e: abs(e.center().X))[-1] + lid.faces().sort_by(Axis.Z)[-1].outer_wire().edges(), 0.8))
+    add("p_bed", Box(80, 40, 4), pos=(0, 0, -12))
+    run("joints.create", type="fixed", parent="p_bed", child="p_lid")
+    slide = add("p_pin", Box(10, 6, 12))
+    run("joints.create", type="slider", parent="p_bed", child=slide, origin=[0, 0, 0], axis=[1, 0, 0], limits={"lower": -18, "upper": 18}, name="carro")
+    joint = run("joints.list")["joints"][-1]["id"]
+    s = sim(duration=1.5, anchors=["p_bed"], targets=[{"joint": joint, "kind": "position", "value": 15, "max_force": 0.5}])
+    assert s["stable"] and {j["name"]: j["end"] for j in s["joints"]}["carro"] == pytest.approx(15, abs=0.2)
+    assert any("encajadas con holgura" in w for w in s["warnings"]), s["warnings"]
+
+
+def test_a_shaft_flush_with_the_floor_turns_freely(add, run, sim):
+    """El suelo se pone bajo la pieza más baja: si es un eje que ya sujeta su base, rozarlo a ras no lo frena."""
+    add("p_base", Box(40, 40, 10) - Cylinder(5.5, 12), pos=(0, 0, 12))
+    shaft = add("p_shaft", Cylinder(5, 30), pos=(0, 0, 15))
+    run("joints.create", type="revolute", parent="p_base", child=shaft, origin=[0, 0, 0], axis=[0, 0, 1], name="eje")
+    joint = run("joints.list")["joints"][0]["id"]
+    s = sim(duration=1.0, anchors=["p_base"], targets=[{"joint": joint, "kind": "position", "value": 90, "max_force": 0.0005}])
+    assert s["stable"] and s["joints"][0]["end"] > 80, s["joints"]
+
+
+@pytest.mark.parametrize(("couple", "teeth"), [(True, "acoplada"), (False, "por sus dientes")])
+def test_the_library_gripper_opens_and_closes_evenly(rt, run, couple, teeth):
+    source = (REPO / "backend/agent3d/plugins/forge/biblioteca/pinza_paralela.forge").read_text(encoding="utf-8")
+    made = run("forge.create", source=source if couple else _without_couplings(source))
+    pinion = next(j for j in rt.project.document.joints.values() if j.name == "g_pinon")
+    info = rt.jobs.wait(run("motion.live_start", anchors=[made["pieces"][0]["part"]]).id, 120)
+    assert info.status == "done", info.error
+    try:
+        for angle in (20, -10):
+            run("motion.live_drive", joint=pinion.id, value=angle, seconds=1.5)
+            got = {j["name"]: j["value"] for j in run("motion.live_read")["joints"]}
+            for name in ("g_der", "g_izq"):
+                assert got[name] == pytest.approx(math.radians(angle) * 13.5, abs=0.15), (teeth, got)
+    finally:
+        run("motion.live_control", action="stop")

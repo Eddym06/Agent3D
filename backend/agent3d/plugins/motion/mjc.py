@@ -31,6 +31,7 @@ MM = 1e-3
 DEFAULT_DENSITY = 1000.0
 DEFAULT_FRICTION = 0.5
 TOUCH = 0.15  # mm: más cerca que esto, dos piezas del mismo mecanismo se consideran en contacto
+CAPTURE = 0.5  # mm: holgura por lado con la que una pieza todavía va guiada por otra
 NEAR = 0.6  # mm: holgura bajo la que se anulan dos formas de piezas en contacto; cubre el error de la descomposición
 MAX_PAIRS = 60_000
 OUTER = {"cylindrical": (1, 0), "pin_slot": (1, 0), "planar": (0, 1, 2)}  # del más externo al más interno
@@ -158,6 +159,26 @@ def _touching(doc: Document, store: GeometryStore, a: str, b: str, pose: dict[st
     return fcl.distance(oa, ob, fcl.DistanceRequest(), fcl.DistanceResult()) < TOUCH
 
 
+def _captured(doc: Document, store: GeometryStore, a: str, b: str, pose: dict[str, np.ndarray]) -> bool:
+    """¿Va una encajada en la otra, con pared a los dos lados a menos de CAPTURE mm? (Un pivote en su ranura, un diente en su hueco.)
+    Lo que solo toca por un lado, como una leva y su seguidor, no lo está: puede apartarse."""
+    ga, gb = (solid(store, doc.parts[p].geometry).bvh for p in (a, b))
+    fixed = fcl.CollisionObject(gb, fcl.Transform(pose[b][:3, :3], pose[b][:3, 3]))
+    rot, at = pose[a][:3, :3], pose[a][:3, 3]
+
+    def hits(offset: np.ndarray) -> bool:
+        return bool(fcl.collide(fcl.CollisionObject(ga, fcl.Transform(rot, at + offset)), fixed, fcl.CollisionRequest(), fcl.CollisionResult()))
+
+    # Si se tocan justo, se separan una pizca antes de mirar: deslizar a ras de una cara no es tener pared delante.
+    start = np.zeros(3)
+    if hits(start):
+        ways = (np.array(v, float) for v in itertools.product((-1, 0, 1), repeat=3) if any(v))
+        start = next((o for v in ways if not hits(o := rot @ (v / np.linalg.norm(v)) * TOUCH)), None)
+        if start is None:
+            return True
+    return any(hits(start + rot[:, k] * CAPTURE) and hits(start - rot[:, k] * CAPTURE) for k in range(3))
+
+
 def real_gap(store: GeometryStore, a: tuple[str, np.ndarray, np.ndarray], b: tuple[str, np.ndarray, np.ndarray]) -> float:
     """Distancia (mm) entre las superficies reales de dos geometrías (id, giro, posición); 0 si se cortan."""
     oa, ob = (fcl.CollisionObject(solid(store, g).bvh, fcl.Transform(r, p)) for g, r, p in (a, b))
@@ -168,7 +189,7 @@ def real_gap(store: GeometryStore, a: tuple[str, np.ndarray, np.ndarray], b: tup
 
 def _swept_boxes(doc: Document, mech: Mechanism, poses: dict[str, np.ndarray], pids: list[str],
                  hulls: dict[str, list[np.ndarray]]) -> dict[str, list[tuple[np.ndarray, np.ndarray]] | None]:
-    """Caja que barre cada envolvente si la pieza solo gira alrededor de un eje fijo, o None si puede ir a cualquier sitio."""
+    """Caja que barre cada envolvente si la pieza solo gira alrededor de un eje fijo o corre entre topes, o None si puede ir a cualquier sitio."""
     edges = {e.child: e for e in mech.tree}
     out: dict[str, list[tuple[np.ndarray, np.ndarray]] | None] = {}
     for pid in pids:
@@ -176,11 +197,18 @@ def _swept_boxes(doc: Document, mech: Mechanism, poses: dict[str, np.ndarray], p
         motion: tuple[np.ndarray, np.ndarray] | None = None
         if body == WORLD:
             motion = (np.zeros(3), np.zeros(3))  # fija
-        elif (e := edges.get(body)) is not None and e.joint.type == "revolute" and WORLD in (
-                mech.body_of[e.joint.parent], mech.body_of[e.joint.child]):
-            axis = np.array(e.joint.axis, float)
-            axis /= np.linalg.norm(axis)
-            motion = (axis, np.array(e.joint.origin, float))
+        elif (e := edges.get(body)) is not None and WORLD in (mech.body_of[e.joint.parent], mech.body_of[e.joint.child]):
+            if e.joint.type == "revolute":
+                axis = np.array(e.joint.axis, float)
+                axis /= np.linalg.norm(axis)
+                motion = (axis, np.array(e.joint.origin, float))
+            elif e.joint.type == "slider" and e.joint.limits is not None:
+                # Corredera con topes: la caja se alarga la carrera entera hacia los dos lados, esté donde esté ahora.
+                reach = np.abs(np.array(e.joint.axis, float) / np.linalg.norm(e.joint.axis)) * (e.joint.limits.upper - e.joint.limits.lower + 1.0)
+                rot, pos = poses[pid][:3, :3], poses[pid][:3, 3]
+                moved = [hull @ rot.T + pos for hull in hulls[doc.parts[pid].geometry]]
+                out[pid] = [(p.min(axis=0) - reach, p.max(axis=0) + reach) for p in moved]
+                continue
         if motion is None:
             out[pid] = None
             continue
@@ -337,6 +365,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     contact = {"condim": 3, "solref": [8 * dt, 1.0], "solreffriction": [0.05, 1.0], "solimp": [0.95, 0.9998, 1e-4, 0.5, 2]}
     touching: set[tuple[str, str]] = set()
     guided: list[tuple[str, str]] = []
+    loose_fit: list[tuple[str, str]] = []
     # Dos ruedas que engranan: sus dientes hechos de formas convexas se atascarían. Lo que las liga es el acople.
     meshed = {frozenset(mech.body_of[doc.joints[x].child] for x in (c.first, c.second)) for c in doc.couplings.values() if c.kind in ("gear", "rack", "screw")}
     hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}
@@ -350,7 +379,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             guided.append((a, b))
             continue
         linked = mech.component[mech.body_of[a]] == mech.component[mech.body_of[b]]
-        near = (boxes[a][0] - TOUCH <= boxes[b][1]).all() and (boxes[b][0] - TOUCH <= boxes[a][1]).all()
+        near = (boxes[a][0] - CAPTURE <= boxes[b][1]).all() and (boxes[b][0] - CAPTURE <= boxes[a][1]).all()
         if near and linked and _sleeved(doc, a, b, poses):
             # Un eje que atraviesa su agujero sin junta directa (el husillo en su soporte): las formas aproximadas nunca dejan
             # el agujero del todo limpio y lo atascarían. También se comprueba al final con la geometría real.
@@ -363,6 +392,12 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
                 guided.append((a, b))
                 continue
             # Dos piezas que se tocan de lado (dientes, leva, trinquete) sí se empujan: no se anula su contacto.
+        if near and linked and (prism_error[a] is None or prism_error[b] is None) and _captured(doc, store, a, b, poses):
+            # Con formas aproximadas la holgura se cierra y la pieza se atasca contra una pared que no existe: la guía su junta.
+            # También se comprueba al final con la geometría real.
+            guided.append((a, b))
+            loose_fit.append((a, b))
+            continue
         mu = math.sqrt(_friction(doc, a) * _friction(doc, b))
         paired.update((a, b))
         for i, k in itertools.product(range(count[a]), range(count[b])):
@@ -379,6 +414,11 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         if pairs > MAX_PAIRS:
             raise A3DError("too_many_pairs", "Hay demasiadas piezas sueltas para calcular sus choques.",
                            hint="Une con juntas fijas las que no se mueven entre sí, o simula en modo borrador.")
+    if loose_fit:
+        notes.append("Estas piezas van encajadas con holgura y su forma de choque es aproximada, así que se mueven por sus juntas sin empujarse entre sí: "
+                     + "; ".join(f"«{doc.parts[x].name}» y «{doc.parts[y].name}»" for x, y in loose_fit[:6])
+                     + (f" y {len(loose_fit) - 6} parejas más" if len(loose_fit) > 6 else "")
+                     + ". Si una debe mover a la otra (dos ruedas que engranan), declara su acople.")
     if many_hulls:
         # Con Newton, dos ruedas dentadas hechas de muchas formas convexas en contacto hacen saltar el solver; PGS lo lleva bien.
         opt.solver = mujoco.mjtSolver.mjSOL_PGS
@@ -388,6 +428,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         for pid in pids:
             if mech.body_of[pid] == WORLD:
                 continue
+            if (swept := sweeps[pid]) is not None and min(float(low[2]) for low, _ in swept) >= floor - 0.01:
+                continue  # Va sobre un eje fijo y nunca baja del suelo: no apoya su peso en él, y rozarlo a ras la frenaría sin motivo.
             mu = _friction(doc, pid)
             pair = spec.add_pair(name=f"floor|{pid}", geomname1="floor", geomname2=f"{pid}/floor", **contact)
             pair.friction = [mu, mu, 0.005, 0.0001, 0.0001]
