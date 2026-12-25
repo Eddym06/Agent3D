@@ -4,7 +4,7 @@ forgedown 1
 // @tornillos: Un M3 de cabeza cilíndrica (largo - 3 mm, p. ej. M3x35 para 40) y una tuerca M3, comprados; cuatro M4 avellanados para fijar las hojas.
 // @montaje: Junta los nudillos, pasa el tornillo desde el lado -X y enrosca la tuerca en su hueco por +X, sin apretar: la hoja móvil tiene que girar.
 // @caras: hoja_fija.placa.bottom, hoja_movil.placa.bottom (apoyos), taladros de cada hoja en anclajes.side.
-// @nota: Gira de 0 (abierta, plana) a 180 grados (cerrada): al cerrar, las dos hojas se tocan cara con cara.
+// @nota: Gira de 0 (abierta, plana) a 180 grados (cerrada). Solo el cierre tiene tope propio (las hojas se tocan cara con cara); el de 0 lo pone el mueble donde se monte.
 assembly "Bisagra" {
   material petg
   param largo   = 40 mm in 30..80 "Largo de la bisagra"

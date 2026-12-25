@@ -10,14 +10,14 @@ assembly "Soporte de servo en L" {
   param cuerpo_largo = 40 mm in 36..44 "Largo del cuerpo del servo"
   param cuerpo_ancho = 20 mm in 18..22 "Ancho del cuerpo del servo"
   param oreja_altura = 27 mm in 24..32 "De la base del cuerpo a la cara inferior de las orejas"
-  param oreja_largo  = 54 mm in 50..60 "Largo total con las dos orejas"
-  param orejas_x     = 47 mm in 46..52 "Entre los taladros de las dos orejas"
+  param oreja_largo  = 54 mm in 50..62 "Largo total con las dos orejas"
+  param orejas_x     = 47 mm in 44..54 "Entre los taladros de las dos orejas"
   param orejas_y     = 10 mm in 10..12 "Entre los dos taladros de una oreja"
   param piloto       = 2.5 mm in 2..2.6 "Piloto para el autorroscante del servo"
   param cable_alto   = 6 mm in 4..8 "Altura del cable sobre la base del cuerpo"
   param cable_ancho  = 4.8 mm in 3.5..5 "Ancho de la muesca del cable"
   param pared        = 5 mm in 4..6 "Grosor de la pared y del pie"
-  param fondo        = 26 mm in 22..34 "Fondo del pie"
+  param fondo        = 26 mm in 22..30 "Fondo del pie"
   param holgura      = 0.4 mm in 0.2..0.6 "Holgura de la ventana por lado"
 
   let ancho  = oreja_largo + 6 mm

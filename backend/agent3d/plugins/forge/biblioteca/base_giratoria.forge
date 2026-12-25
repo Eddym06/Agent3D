@@ -7,8 +7,8 @@ forgedown 1
 // @nota: El aro exterior queda entre el hombro y el anillo; el interior, entre el resalte de la plataforma y la arandela: la plataforma no puede salirse ni hacia arriba ni hacia abajo. Sin motor ni tope: el giro es libre. Un solo rodamiento aguanta poco momento de vuelco; para un brazo largo usa articulacion_giro.
 assembly "Base giratoria" {
   material petg
-  param rodamiento_d    = 20 mm in 15..30 "Agujero del rodamiento"
-  param rodamiento_D    = 37 mm in 32..47 "Diámetro exterior del rodamiento"
+  param rodamiento_d    = 20 mm in 15..22 "Agujero del rodamiento"
+  param rodamiento_D    = 37 mm in 34..47 "Diámetro exterior del rodamiento"
   param rodamiento_alto = 7 mm in 5..10 "Alto del rodamiento"
   param hombro          = 2 mm in 1.5..2.5 "Cuánto tapan hombro y anillo del aro exterior"
   param holgura         = 0.05 mm in 0..0.15 "Holgura por lado del rodamiento en su asiento"

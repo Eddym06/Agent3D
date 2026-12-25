@@ -9,15 +9,14 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from ...core.errors import A3DError
 from . import syntax as s
 from .evaluate import close
 
 ROOT = Path(__file__).with_name("biblioteca")
-META_KEYS = ("título", "imprime", "tornillos", "caras", "nota")
-_CACHE: dict[tuple[str, int], "LibraryEntry"] = {}
+META_KEYS = ("título", "imprime", "tornillos", "montaje", "caras", "nota")
+_CACHE: dict[tuple[str, int], LibraryEntry] = {}
 
 
 @dataclass
@@ -155,7 +154,7 @@ def help_text() -> str:
         pieces = [f"{p.name} ({p.label})" for p in entry.block.pieces]
         if pieces:
             lines.append("  Piezas: " + ", ".join(pieces))
-        for key, label in (("imprime", "Impresión"), ("tornillos", "Tornillos"), ("caras", "Caras de montaje"), ("nota", "Nota")):
+        for key, label in (("imprime", "Impresión"), ("tornillos", "Tornillos"), ("montaje", "Montaje"), ("caras", "Caras de montaje"), ("nota", "Nota")):
             if entry.meta.get(key):
                 lines.append(f"  {label}: {entry.meta[key]}")
         lines.append(f"  Uso: use copia = biblioteca.{name}")

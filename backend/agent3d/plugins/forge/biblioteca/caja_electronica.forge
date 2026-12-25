@@ -4,17 +4,19 @@ forgedown 1
 // @tornillos: Cuatro M3 avellanados autorroscantes de la tapa (piloto 2,5); cuatro M2,5 para la placa (piloto 2,1); dos M4 por las orejas.
 // @montaje: Atornilla la placa a los separadores, saca los cables por la abertura del lado +X y cierra la tapa: su pestaña entra en la caja.
 // @caras: caja.cuerpo.bottom (apoyo), caja.separadores.side (tornillos de la placa), tapa.placa.start (contra la caja).
-// @nota: Las medidas de la placa (largo, ancho y entre taladros) son entradas: mídelas en la tuya. No es estanca.
+// @nota: Las medidas de la placa (largo, ancho y margen de sus taladros) son entradas: mídelas en la tuya. No es estanca.
 assembly "Caja para electrónica" {
   material petg
   param placa_x    = 70 mm in 40..120 "Largo de la placa"
   param placa_y    = 50 mm in 30..90 "Ancho de la placa"
-  param taladros_x = 62 mm in 32..112 "Entre taladros de la placa, a lo largo"
-  param taladros_y = 42 mm in 22..82 "Entre taladros de la placa, a lo ancho"
+  param margen_x   = 4 mm in 2.5..8 "Del borde de la placa a sus taladros, a lo largo"
+  param margen_y   = 4 mm in 2.5..8 "Del borde de la placa a sus taladros, a lo ancho"
   param separador  = 5 mm in 3..10 "Alto de los separadores"
   param alto       = 24 mm in 16..50 "Alto libre por dentro"
   param pared      = 2.4 mm in 2..3 "Pared"
 
+  let taladros_x = placa_x - 2*margen_x
+  let taladros_y = placa_y - 2*margen_y
   let dentro_x = placa_x + 18 mm
   let dentro_y = placa_y + 4 mm
   let fuera_x  = dentro_x + 2*pared
@@ -23,8 +25,6 @@ assembly "Caja para electrónica" {
   let tx       = dentro_x/2 - 3.6 mm
   let ty       = dentro_y/2 - 3.6 mm
 
-  must taladros_x <= placa_x - 5 mm "que los taladros caigan dentro de la placa"
-  must taladros_y <= placa_y - 5 mm "que los taladros caigan dentro de la placa"
   must tx - 4 mm >= placa_x/2 + 1 mm "que las columnas de la tapa no toquen la placa"
   must alto >= separador + 8 mm "que quede sitio sobre la placa"
 

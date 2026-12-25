@@ -391,6 +391,34 @@ Los `must` comunes se miden sobre el conjunto entero: `volume`, `area`, `size` y
 
 **Alcance.** `reach nombre = cara [box|cloud] [samples n] [at [x, y, z]] [tolerance longitud] [time segundos] ["etiqueta"]` sigue una cara elegida en todo el movimiento de las uniones. Con `box` (por defecto) da la caja que barre (`box_min`, `box_max`); con `cloud` da hasta `samples` puntos (`points`, 256 por defecto). Con `at` dice si llega a ese punto (`reaches`), la distancia mínima (`distance_mm`), el punto más cercano de la cara y los valores de las uniones donde ocurre; `tolerance` (0,1 mm por defecto) decide qué es llegar. También dice `positions`, avisa de que es aproximado y de que no llegar en las posiciones miradas no demuestra que no llegue en todo el movimiento. Se niega un ciclo de uniones, una cara que no sea una sola y `clear` o `reach` dentro de un subconjunto reutilizable (se escriben en el conjunto principal).
 
+## Biblioteca
+Componentes de robótica listos, escritos en ForgeDown (`backend/agent3d/plugins/forge/biblioteca/*.forge`). Se piden por su nombre dentro de un `assembly`, sin copiar su texto:
+
+```
+use hombro = biblioteca.articulacion_giro recorrido 60 deg
+use brazo  = biblioteca.eslabon_hueco largo 120 mm
+place hombro at [0, 0, 0]
+place brazo on hombro.rotor.plato.end
+joint union = fixed hombro.rotor brazo.eslabon
+```
+
+Se comportan como un subconjunto: se dan las medidas que cambian, sus piezas se llaman `copia.pieza`, y las reglas `clear` y `reach` van en el conjunto principal. Sus rodamientos, servos y tornillos se compran: el componente deja los asientos y taladros, y dice en su encabezado dónde va cada cosa. `forge.learn` con el tema `biblioteca` lista cada uno con sus medidas, impresión, tornillos, montaje y caras.
+
+| Nombre | Qué es |
+|---|---|
+| `soporte_servo_l`, `soporte_servo_u` | El servo cuelga de sus dos orejas, con pilotos en sus agujeros y ventana para el cuerpo |
+| `articulacion_giro` | Dos rodamientos con hombros, rotor retenido en los dos sentidos y tope mecánico |
+| `pinza_paralela` | Piñón y dos cremalleras sobre raíles, con tapa y servo debajo |
+| `eslabon_hueco` | Tubo con paso de cables y brida en cada extremo, a juego con `articulacion_giro` |
+| `asiento_rodamiento` | Rodamiento entre un hombro y un anillo atornillado |
+| `reductora_una_etapa`, `reductora_dos_etapas`, `reductora_planetaria` | Carcasa y ejes apoyados en los dos extremos |
+| `base_giratoria` | Plataforma sobre un rodamiento ancho, con brida |
+| `rueda` | Buje en D con prisionero y neumático de TPU |
+| `caja_electronica` | Caja, tapa y separadores para una placa |
+| `bisagra`, `cierre_presion` | Tres nudillos con un M3 de pasador; pestaña elástica y marco |
+
+Son geometría para prototipos: no se ha calculado carga, par ni desgaste, ni se han impreso. Un nombre que no existe se niega y dice cuáles hay; un fallo dentro de un componente empieza por `En la biblioteca «nombre»`.
+
 ## Piezas importadas
 `base = import original` parte de la forma con la que llegó un STEP. Sus caras son `base.top` y las otras cinco direcciones (la más saliente), o `base.f_…` con el id de `measure.entities`. `apoyo = face near [0, 0, 12] mm` pone nombre a la que pasa por un punto. Las medidas originales no se recuperan.
 
@@ -438,7 +466,7 @@ parte      = "part" texto bloque
 conjunto   = "assembly" texto conjunto-cuerpo
 conjunto-cuerpo = "{" { común } { pieza | uso } { orden-conjunto } "}"
 pieza      = "piece" nombre [ texto ] bloque
-uso        = "use" nombre "=" nombre { fórmula }
+uso        = "use" nombre "=" [ "biblioteca" "." ] nombre { fórmula }
 bloque     = "{" { orden } "}"
 orden      = común | paso
 común      = param | let | must | ajuste

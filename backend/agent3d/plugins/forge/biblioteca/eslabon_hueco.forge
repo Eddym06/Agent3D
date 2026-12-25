@@ -33,7 +33,7 @@ assembly "Eslabón hueco" {
     nervio_c  = add profile [[r_tubo - 0.5 mm, z_sup + 0.5 mm], [r_nerv + 4 mm, z_sup + 0.5 mm], [r_tubo - 0.5 mm, z_sup - alto_nerv]] h 3 mm on xz center
     nervio_d  = add profile [[-r_tubo + 0.5 mm, z_sup + 0.5 mm], [-r_nerv - 4 mm, z_sup + 0.5 mm], [-r_tubo + 0.5 mm, z_sup - alto_nerv]] h 3 mm on xz center
     hueco     = cut cylinder d paso h largo + 2 mm at [0, 0, -1 mm]
-    ventanas  = cut slot length 18 mm width paso - 2 mm h r_tubo - 1 mm at [[0, 3 mm, 24 mm], [0, 3 mm, largo - 24 mm]] dir y turn 90 deg
+    ventanas  = cut slot length paso + 8 mm width paso - 2 mm h r_tubo - 1 mm at [[0, 3 mm, 24 mm], [0, 3 mm, largo - 24 mm]] dir y turn 90 deg
     tornillos = hole M3 on brida_inf.end at ring(r_torn, 4, 45 deg) counterbore
     pasa      = cut cylinder d 3.6 mm h 8 mm at [[r_torn*0.7071068, r_torn*0.7071068, z_sup - 1 mm], [-r_torn*0.7071068, r_torn*0.7071068, z_sup - 1 mm], [-r_torn*0.7071068, -r_torn*0.7071068, z_sup - 1 mm], [r_torn*0.7071068, -r_torn*0.7071068, z_sup - 1 mm]]
     anclajes  = cut cylinder d 4.5 mm h 8 mm at [[-ancla, -ancla, z_sup - 1 mm], [ancla, -ancla, z_sup - 1 mm], [-ancla, ancla, z_sup - 1 mm], [ancla, ancla, z_sup - 1 mm]]

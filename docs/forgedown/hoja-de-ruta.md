@@ -28,11 +28,13 @@
 
 **Hecho (24-12-2026):** choques en todo el movimiento y alcance de una cara en los conjuntos: `clear` (recorre las uniones entre sus topes, primero cada una y sus extremos, después combinaciones repetibles de Halton y afina alrededor de lo más cercano a chocar; devuelve las piezas, los valores de cada unión en el primer contacto, cuánto se meten, la holgura mínima y dónde, y cuántas posiciones miró; `min` exige holgura; `time` corta y lo dice; confirma con el sólido exacto y avisa de que es aproximado). `reach` (caja o nube de puntos de una cara y si llega a un punto, con distancia y valores). Se niega un ciclo de uniones y las caras que no son una. Un brazo de tres giros encuentra el choque entre el eslabón y el poste que solo ocurre con j1 y j2 a la vez: el ángulo de j1 en el contacto sale a 0,03° del despeje a mano (5 + 8 = 13 mm de la recta del eslabón al centro del poste), no aparece al mover j1 o j2 solos y el mismo brazo sin poste no inventa choques. Treinta piezas y seis uniones tardan 0,44 s con holgura medida. Muestra nueva: `palanca_tope.forge` (palanca, tope fijo y marca de alcance; todas sus medidas al mínimo y al máximo chocan 0 y la punta llega).
 
+**Hecho (24-12-2026):** biblioteca de robótica: 14 componentes en `.forge` que se usan con `use copia = biblioteca.nombre medida valor` y se listan en `forge.learn` (tema biblioteca). Cada uno se prueba desde un conjunto principal con su valor normal y en sus extremos, sin piezas sueltas; con `clear` los que se mueven; el tope de la articulación toca en su ángulo, su rotor no puede salirse y los pilotos de los soportes coinciden con las orejas de un servo de prueba. No se ha impreso ni cargado ninguno.
+
 ## Lo siguiente, en orden
 | | Qué | Se da por bueno si |
 |---|---|---|
 | 2 | Recorridos que no son una línea: curvas de Bézier o por puntos de paso (las transiciones entre varios contornos ya están) | Un codo que se estrecha y un asa de sección variable |
-| 3 | **Biblioteca** de componentes: bisagras, cajas, soportes de motor, encajes a presión | Se usan sin copiarlos en cada diseño |
+| 3 | Biblioteca: imprimir y medir los componentes, y calcular con `fea` los que cargan | Montados de verdad, con sus holguras ajustadas |
 | 4 | Más reglas `must`: pared mínima y resistencia, con los cálculos que Agent3D ya tiene | Un borrador se dice borrador |
 | 5 | Engranaje helicoidal | Las pide una pieza real |
 | 6 | **Datos de fuera**: pasar el texto de un SVG o DXF al diseño por `forge.create`/`forge.edit` sin que quede pegado en su texto | Un DXF grande se cambia sin tocar el diseño |
@@ -41,6 +43,7 @@
 Las superficies son las mínimas: transiciones, rejillas de altura, grosor y esculpido por masas. **Hoy ForgeDown es más corto.** Lo que tiene de más es estar unido a la física, la resistencia y la fabricación de Agent3D, y probar sus propios márgenes.
 
 ## Dudas abiertas
+- Biblioteca: las dependencias entre medidas (orejas, cuerpo y taladros del servo; dientes de las dos etapas) se avisan con `must`, que no impide crear la pieza. La planetaria tarda unos 18 s en construirse.
 - Esculpir: la pieza es una malla; no sale a STEP, y su resistencia se calcula solo como borrador. El radio que deja `smooth` es aproximado y donde acaba una zona a mitad de una arista viva la transición se ve: para una pieza de aristas, mejor `smooth all`. Los diseños antiguos con `smooth` sin `by` salen algo más redondeados. Una pared más fina que la celda se rompe y se niega como trozos sueltos.
 - Superficies: con guías, cada tramo entre dos guías de un contorno tiene que ser una sola recta o arco; un quiebro dentro de un tramo se niega en vez de redondearse en silencio. Solo se engrosa una superficie de `skin`; un sólido de `heightmap` no lleva `thicken` (se le quita material con otro `heightmap` o con `cut`). La comprobación de que una superficie no se atraviesa usa la malla y puede dejar pasar un cruce más pequeño que la tolerancia de esa malla; el radio de curvatura se muestrea, no se calcula de forma exacta. Un `heightmap` es una función de (x, y): no hay paredes que vuelvan sobre sí mismas. Vaciar un sólido de `heightmap` con `hollow` no es fiable (el núcleo no consigue desplazar esa superficie); el ejemplo de la carcasa quita el hueco con un segundo `heightmap`.
 - Piezas grandes: lo probado llega a unas decenas de pasos.

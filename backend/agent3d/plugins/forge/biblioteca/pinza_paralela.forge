@@ -48,17 +48,17 @@ assembly "Pinza paralela" {
     boss_a   = add cylinder d 8 mm h -z_orejas at [[-eje_desplazado - orejas_x/2, -orejas_y/2, z_orejas], [-eje_desplazado - orejas_x/2, orejas_y/2, z_orejas], [-eje_desplazado + orejas_x/2, -orejas_y/2, z_orejas], [-eje_desplazado + orejas_x/2, orejas_y/2, z_orejas]]
     rail_a   = add box [dentro, 3 mm, 1.8 mm] at [0, -ysr, 4 mm]
     rail_b   = add box [dentro, 3 mm, 1.8 mm] at [0, ysr, 4 mm]
-    hueco    = cut box [cuerpo_largo + 0.8 mm, cuerpo_ancho + 0.8 mm, 12 mm] at [-eje_desplazado, 0, z_orejas - 1 mm]
-    pilotos  = cut cylinder d 2.5 mm h 4 mm - z_orejas + 2 mm at [[-eje_desplazado - orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado - orejas_x/2, orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, orejas_y/2, z_orejas - 1 mm]]
     alivio   = cut cylinder d modulo*(dientes + 2) + 1.5 mm h 2 mm at [0, 0, 3.4 mm]
+    hueco    = cut box [cuerpo_largo + 0.8 mm, cuerpo_ancho + 0.8 mm, 6 mm - z_orejas] at [-eje_desplazado, 0, z_orejas - 1 mm]
+    pilotos  = cut cylinder d 2.5 mm h 4 mm - z_orejas + 2 mm at [[-eje_desplazado - orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado - orejas_x/2, orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, -orejas_y/2, z_orejas - 1 mm], [-eje_desplazado + orejas_x/2, orejas_y/2, z_orejas - 1 mm]]
     tapa_p   = cut cylinder d 2.5 mm h 9 mm at [[-x_torn, -y_torn, 3.4 mm], [x_torn, -y_torn, 3.4 mm], [-x_torn, y_torn, 3.4 mm], [x_torn, y_torn, 3.4 mm]]
     cantos   = chamfer 0.8 mm edges suelo.bottom & suelo.sides
   }
   piece tapa "Tapa" {
     placa    = add box [largo, ancho, 4 mm] r 6 mm at [0, 0, 0]
     canto    = chamfer 0.8 mm edges placa.end & placa.sides
-    ranura_a = cut slot length 2*carrera + 10.6 mm width 6.4 mm h 6 mm at [xj, -ysr, -1 mm]
-    ranura_b = cut slot length 2*carrera + 10.6 mm width 6.4 mm h 6 mm at [-xj, ysr, -1 mm]
+    ranura_a = cut slot length 2*carrera + 17 mm width 6.4 mm h 6 mm at [xj, -ysr, -1 mm]
+    ranura_b = cut slot length 2*carrera + 17 mm width 6.4 mm h 6 mm at [-xj, ysr, -1 mm]
     munon    = cut cylinder d 5.4 mm h 6 mm at [0, 0, -1 mm]
     tornillos = hole M3 on placa.end at [[-x_torn, -y_torn], [x_torn, -y_torn], [-x_torn, y_torn], [x_torn, y_torn]] countersink
   }

@@ -8,7 +8,7 @@ forgedown 1
 assembly "Cierre a presión" {
   material petg
   param largo  = 18 mm in 14..30 "Largo de la pestaña"
-  param grueso = 1.6 mm in 1.2..2.4 "Grosor de la pestaña"
+  param grueso = 1.6 mm in 1.2..2.2 "Grosor de la pestaña"
   param diente = 1.2 mm in 0.8..1.6 "Cuánto sobresale el diente"
   param ancho  = 10 mm in 6..16 "Ancho de la pestaña"
 
