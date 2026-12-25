@@ -715,8 +715,8 @@ Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza e
 
 Lleva un punto o el centro de una cara de una pieza a un destino del mundo moviendo las juntas. Respeta topes, acoples y lazos y prueba posiciones de partida deterministas. Devuelve `values` (valor principal por junta, grados o mm), `joints`, `error_mm`, `error_deg`, `solutions` y `chosen` (la más cercana a la actual). Si no llega, falla con `reach_unreachable` (422) y da el punto más cercano y el tope en `details`. Con `path` encadena destinos y dice en `jumps` dónde salta; con `avoid` mira choques en la solución y el camino (aproximado sobre mallas: no encontrar uno no demuestra que no lo haya). `preview` no mueve nada; sin él queda como un paso deshacible.
 
-- `part` (texto): Pieza que se sigue; puede faltar si `face` trae su pieza
-- `point` (3 × número): Punto a seguir, mm, en ejes de la pieza (como sus caras)
+- `part` (texto): Pieza que se sigue
+- `point` (3 × número): Punto a seguir, mm, en ejes de la pieza
 - `face` (texto o objeto): Cara cuyo centro se sigue: id o {part, face}
   - `part`* (texto)
   - `face`* (texto)
@@ -728,7 +728,7 @@ Lleva un punto o el centro de una cara de una pieza a un destino del mundo movie
 - `tolerance_mm` (número; de 0 a 1000; por defecto `0.05`): Error admitido, mm
 - `tolerance_deg` (número; de 0 a 180; por defecto `0.05`): Error admitido, grados
 - `avoid` (sí/no; por defecto `false`): Mirar choques; aproximado
-- `collision_tolerance_mm` (número; de 0 a 100; por defecto `0.05`): Solape que ya es choque, mm
+- `collision_tolerance_mm` (número; de 0 a 100; por defecto `0.05`): Solape admitido, mm
 - `preview` (sí/no; por defecto `false`): true = no mueve nada
 
 `joints({"do": "reach", "part": "p_brazo", "point": [120, 0, 0], "target": [80, 60, 0]})`  

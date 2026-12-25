@@ -58,8 +58,8 @@ class ReachPoint(Params):
 
 
 class ReachParams(Params):
-    part: str | None = Field(None, description="Pieza que se sigue; puede faltar si `face` trae su pieza")
-    point: Vec3 | None = Field(None, description="Punto a seguir, mm, en ejes de la pieza (como sus caras)")
+    part: str | None = Field(None, description="Pieza que se sigue")
+    point: Vec3 | None = Field(None, description="Punto a seguir, mm, en ejes de la pieza")
     face: str | FaceRef | None = Field(None, description="Cara cuyo centro se sigue: id o {part, face}")
     target: Vec3 | None = Field(None, description="Destino en el mundo, mm; o usa `path`")
     orientation: Quat | None = Field(None, description="Orientación en el mundo, [x, y, z, w]")
@@ -67,7 +67,7 @@ class ReachParams(Params):
     tolerance_mm: float = Field(DEFAULT_TOL_MM, ge=0, le=1000, description="Error admitido, mm")
     tolerance_deg: float = Field(DEFAULT_TOL_DEG, ge=0, le=180, description="Error admitido, grados")
     avoid: bool = Field(False, description="Mirar choques; aproximado")
-    collision_tolerance_mm: float = Field(COLLISION_TOL_MM, ge=0, le=100, description="Solape que ya es choque, mm")
+    collision_tolerance_mm: float = Field(COLLISION_TOL_MM, ge=0, le=100, description="Solape admitido, mm")
     preview: bool = Field(False, description="true = no mueve nada")
 
 
