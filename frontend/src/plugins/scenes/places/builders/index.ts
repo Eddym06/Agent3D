@@ -10,7 +10,7 @@ export interface Site {
   group: Group;
   /** Largo y fondo de la superficie, y Y de su borde del fondo. */ width: number; depth: number; back: number;
   /** Altura de la superficie. */ top: number;
-  /** Y de la cara de la pared. */ wall: number;
+  /** Y de la cara de la pared. */ wall: number; /** Cuánto se abre el decorado con un diseño grande. */ spread: number;
   /** Hacia dónde está la luz principal. */ sun: Vector3; dark: boolean;
   /** Espacio libre a cada lado y hacia el fondo, si hay suelo. */ room: { half: number; back: number };
   material(id: string): MeshStandardMaterial;
@@ -22,7 +22,9 @@ const number = (p: Params, key: string, or: number) => (typeof p[key] === "numbe
 const text = (p: Params, key: string, or: string) => (typeof p[key] === "string" ? (p[key] as string) : or);
 
 export function slab(site: Site, x: number, y: number, bottom: number, a: number, b: number, h: number, m: MeshStandardMaterial) {
-  const mesh: Mesh = new Mesh(site.own(new RoundedBoxGeometry(a, b, h, 1, Math.min(5, b / 4))), m);
+  const box = new RoundedBoxGeometry(a, b, h, 1, Math.min(5, b / 4));
+  // La madera lleva su tono en los vértices: sin él saldría negra.
+  const mesh: Mesh = new Mesh(site.own(m.vertexColors ? grain(box, new Vector3(a, b, h), 5) : box), m);
   mesh.position.set(x, y, bottom + h / 2);
   mesh.castShadow = mesh.receiveShadow = true;
   site.group.add(mesh);
@@ -73,6 +75,28 @@ export const builders: Record<string, (site: Site, params: Params) => void> = {
     frame.rotateZ(number(p, "turn", 0) * Math.PI / 180);
     frame.translateX(sx); frame.translateY(sy);
     site.group.add(frame);
+  },
+  /** Lo que se ve por una ventana: un plano desenfocado pegado a la pared. `at` [x, altura del centro desde el suelo], `size`. De noche, luces lejanas. */
+  outdoors(site, p) {
+    const [x, h] = (p.at as [number, number] | undefined) ?? [0, 1500], [w, t] = (p.size as [number, number] | undefined) ?? [1300, 1400];
+    const canvas = document.createElement("canvas"), random = seed(77), c = (canvas.width = 256, canvas.height = 256, canvas.getContext("2d")!);
+    const sky = c.createLinearGradient(0, 0, 0, 256);
+    for (const [at, tint] of site.dark ? [[0, "#0c1426"], [0.6, "#1b2740"], [1, "#0d1219"]] as const : [[0, "#cfe3f3"], [0.55, "#f1f3ea"], [1, "#a9bd8e"]] as const) sky.addColorStop(at, tint);
+    c.fillStyle = sky;
+    c.fillRect(0, 0, 256, 256);
+    c.filter = "blur(7px)";
+    for (let i = 0; i < (site.dark ? 26 : 60); i++) {
+      c.fillStyle = site.dark ? `rgba(255,${180 + random() * 50},${100 + random() * 60},${0.35 + random() * 0.5})` : `rgba(${135 + random() * 50},${155 + random() * 40},${115 + random() * 35},0.45)`;
+      c.beginPath();
+      c.arc(random() * 256, 140 + random() * 116, site.dark ? 3 + random() * 5 : 10 + random() * 26, 0, Math.PI * 2);
+      c.fill();
+    }
+    const map = site.own(new CanvasTexture(canvas));
+    map.colorSpace = SRGBColorSpace;
+    const o = new Mesh(site.own(new PlaneGeometry(w, t)), site.own(new MeshBasicMaterial({ map })));
+    o.rotation.x = Math.PI / 2;
+    o.position.set(x * site.spread, site.wall - 6, h);
+    site.group.add(o);
   },
   /** Muebles bajos bajo la superficie: puertas de `width` mm, con zócalo. `front`, material; `handle`, color del tirador. */
   cabinets(site, p) {

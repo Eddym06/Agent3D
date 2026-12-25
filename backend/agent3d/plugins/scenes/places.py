@@ -22,7 +22,7 @@ Vec = tuple[float, float, float]
 Pair = tuple[float, float]
 Text = dict[Literal["es", "en"], str]
 # Lo que la interfaz sabe construir a medida (places/builders).
-BUILDERS = ("window", "cabinets", "rails", "lawn", "paving", "fence", "planting")
+BUILDERS = ("window", "outdoors", "cabinets", "rails", "lawn", "paving", "fence", "planting")
 
 
 class Surface(Strict):

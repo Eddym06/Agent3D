@@ -1,0 +1,75 @@
+{
+  "name": {
+    "es": "Sala",
+    "en": "Living room"
+  },
+  "title": {
+    "es": "{name} en la sala",
+    "en": "{name} in the living room"
+  },
+  "table": {
+    "size": [1300, 700],
+    "grow": [[1.6, 300], [1.6, 240]],
+    "material": "oak",
+    "height": 400,
+    "thick": 34,
+    "top": "slab",
+    "legs": "oak",
+    "max": 620
+  },
+  "ground": {
+    "size": [2300, 1600],
+    "grow": [[1, 1400], [1.2, 900]],
+    "material": "herringbone",
+    "half": 2300,
+    "side": 1300,
+    "back": 1500,
+    "behind": 600
+  },
+  "walls": [
+    {"material": "warm_plaster", "size": [14000, 3000], "gap": 1750, "center": 1100}
+  ],
+  "wood": "cherry",
+  "light": {
+    "day": {"sky": "window_room", "intensity": 0.8, "exposure": 1.0, "key": {"toward": [-1, -0.35, 0.85], "color": "#fff1dc", "power": 3.0, "blur": 4}},
+    "night": {"sky": "evening_room", "intensity": 0.38, "exposure": 1.0, "key": {"toward": [0.7, -0.2, 1], "color": "#ffcf9c", "power": 0.8, "blur": 4}},
+    "lamps": [
+      {"at": [930, 1330, 960], "color": "#ffc387", "day": 0, "night": 900000, "reach": 4200}
+    ]
+  },
+  "build": [
+    {"id": "sun", "kind": "window", "params": {"panes": [2, 2], "pane": [620, 700], "bar": 60, "distance": 2200, "turn": 3, "shift": [-60, 320]}},
+    {"id": "view", "kind": "outdoors", "params": {"at": [-2150, 1500], "size": [1330, 1430]}}
+  ],
+  "decor": [
+    {"id": "sofa", "model": "sofa", "on": "floor", "at": [-200, 1180, 0], "turn": [0, 0, 0]},
+    {"id": "cushion", "model": "cushion", "on": "sofa", "at": [-560, 20, 0], "turn": [-18, 0, 12]},
+    {"id": "square_cushion", "model": "square_cushion", "on": "sofa", "at": [520, 30, 0], "turn": [-20, 0, -14]},
+    {"id": "sideboard", "model": "sideboard", "on": "floor", "at": [2420, 1460, 0], "turn": [0, 0, 0]},
+    {"id": "vase", "model": "vase", "on": "sideboard", "at": [-980, 0, 0]},
+    {"id": "armchair", "model": "armchair", "on": "floor", "at": [-1650, 420, 0], "turn": [0, 0, 52]},
+    {"id": "house_plant", "model": "house_plant", "on": "floor", "at": [-1400, 1420, 0], "turn": [0, 0, 30]},
+    {"id": "painting", "model": "painting", "on": "wall", "at": [-200, 1400, -14], "scale": 1.6}
+  ],
+  "loose": [
+    {"id": "book", "model": "book", "at": [250, 60], "clear": [60, 40], "turn": -18},
+    {"id": "mug", "model": "mug", "at": [-185, 130], "clear": [60, 40], "turn": 200},
+    {"id": "apple", "model": "apple", "at": [-150, -95], "clear": [60, 40], "turn": 20},
+    {"id": "open_notebook", "model": "open_notebook", "at": [-440, -60], "clear": [60, 40], "turn": 14},
+    {"id": "fine_pen", "model": "fine_pen", "at": [190, -120], "clear": [60, 40], "turn": -24}
+  ],
+  "view": {
+    "toward": [0.2, -1, 0.36],
+    "fov": 34,
+    "framing": "close",
+    "tilt": [0.25, 1.49],
+    "turn": [-1.1, 1.1],
+    "distance": [90, 2600],
+    "blur": [0.4, 0.45],
+    "drag": 0.36
+  },
+  "shade": {
+    "half": 1500,
+    "height": 1300
+  }
+}

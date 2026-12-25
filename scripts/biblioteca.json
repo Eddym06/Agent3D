@@ -27,13 +27,25 @@
     "kettle": {"from": "m/vintage_electric_kettle/vintage_electric_kettle.gltf", "side": 768, "faces": 8000, "hulls": 4, "card": {"name": {"es": "Hervidor", "en": "Kettle"}, "category": "kitchen", "mass": 1.2, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/vintage_electric_kettle"}},
     "bowl": {"from": "m/wooden_bowl_01/wooden_bowl_01.gltf", "side": 512, "faces": 4000, "card": {"name": {"es": "Cuenco de madera", "en": "Wooden bowl"}, "category": "kitchen", "mass": 0.6, "stands": "table", "top": 22, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_bowl_01"}},
     "cutting_board": {"from": "m/wooden_cutting_board/wooden_cutting_board.gltf", "side": 768, "card": {"name": {"es": "Tabla de cortar", "en": "Cutting board"}, "category": "kitchen", "mass": 1.5, "stands": "table", "top": 41, "friction": 0.7, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_cutting_board"}},
-    "wooden_spoon": {"from": "m/wooden_spoon/wooden_spoon.gltf", "side": 384, "faces": 2500, "hulls": 3, "card": {"name": {"es": "Cuchara de madera", "en": "Wooden spoon"}, "category": "kitchen", "mass": 0.05, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_spoon"}}
+    "wooden_spoon": {"from": "m/wooden_spoon/wooden_spoon.gltf", "side": 384, "faces": 2500, "hulls": 3, "card": {"name": {"es": "Cuchara de madera", "en": "Wooden spoon"}, "category": "kitchen", "mass": 0.05, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_spoon"}},
+    "sofa": {"from": "m/sofa_02/sofa_02.gltf", "side": 1024, "hulls": 5, "card": {"name": {"es": "Sofá", "en": "Sofa"}, "category": "furniture", "mass": 48, "stands": "floor", "top": 405, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/sofa_02"}},
+    "armchair": {"from": "m/modern_arm_chair_01/modern_arm_chair_01.gltf", "side": 1024, "faces": 7000, "hulls": 5, "card": {"name": {"es": "Sillón", "en": "Armchair"}, "category": "furniture", "mass": 22, "stands": "floor", "top": 420, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/modern_arm_chair_01"}},
+    "sideboard": {"from": "m/modern_wooden_cabinet/modern_wooden_cabinet.gltf", "side": 1024, "faces": 26000, "hulls": 1, "card": {"name": {"es": "Aparador", "en": "Sideboard"}, "category": "furniture", "mass": 60, "stands": "floor", "top": 680, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/modern_wooden_cabinet"}},
+    "bookshelf": {"from": "m/wooden_bookshelf_worn/wooden_bookshelf_worn.gltf", "side": 1024, "faces": 7000, "hulls": 1, "card": {"name": {"es": "Estantería", "en": "Bookshelf"}, "category": "furniture", "mass": 45, "stands": "floor", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/wooden_bookshelf_worn"}},
+    "cushion": {"from": "m/throw_pillows_01/throw_pillows_01.gltf", "only": ["throw_pillows_01_pillow01"], "side": 768, "faces": 2500, "card": {"name": {"es": "Cojín", "en": "Cushion"}, "category": "furniture", "mass": 0.6, "stands": "table", "friction": 0.8, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/throw_pillows_01"}},
+    "square_cushion": {"from": "m/throw_pillows_01/throw_pillows_01.gltf", "only": ["throw_pillows_01_pillow02"], "side": 768, "faces": 2500, "card": {"name": {"es": "Cojín cuadrado", "en": "Square cushion"}, "category": "furniture", "mass": 0.5, "stands": "table", "friction": 0.8, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/throw_pillows_01"}},
+    "side_table": {"from": "m/side_table_01/side_table_01.gltf", "side": 768, "hulls": 4, "card": {"name": {"es": "Mesita", "en": "Side table"}, "category": "furniture", "mass": 7, "stands": "floor", "top": 550, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/side_table_01"}},
+    "ottoman": {"from": "m/Ottoman_01/Ottoman_01.gltf", "side": 768, "hulls": 2, "card": {"name": {"es": "Puf", "en": "Ottoman"}, "category": "furniture", "mass": 11, "stands": "floor", "top": 440, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/Ottoman_01"}},
+    "house_plant": {"from": "m/potted_plant_01/potted_plant_01.gltf", "side": 1024, "faces": 26000, "hulls": 2, "card": {"name": {"es": "Planta de interior", "en": "House plant"}, "category": "plants", "mass": 14, "stands": "floor", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/potted_plant_01"}},
+    "painting": {"from": "m/fancy_picture_frame_01/fancy_picture_frame_01.gltf", "side": 768, "card": {"name": {"es": "Cuadro clásico", "en": "Painting"}, "category": "furniture", "mass": 3, "stands": "wall", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/fancy_picture_frame_01"}},
+    "vase": {"from": "m/ceramic_vase_01/ceramic_vase_01.gltf", "side": 768, "faces": 5000, "hulls": 2, "card": {"name": {"es": "Jarrón", "en": "Vase"}, "category": "desk", "mass": 1.8, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/ceramic_vase_01"}}
   },
   "materials": {
     "oak": {"from": "t/oak_veneer_01", "side": 1024, "turn": true},
     "plaster": {"from": "t/painted_plaster_wall", "side": 1024, "gain": 1.3},
     "white_tiles": {"from": "t/long_white_tiles", "side": 1024, "turn": true, "color": 0.3, "gain": 1.22},
-    "laminate": {"from": "t/laminate_floor_02", "side": 1024}
+    "laminate": {"from": "t/laminate_floor_02", "side": 1024},
+    "herringbone": {"from": "t/herringbone_parquet", "side": 1024}
   },
   "skies": {
     "window_room": {"from": "h/lythwood_room.hdr", "side": 512, "color": 0.3},

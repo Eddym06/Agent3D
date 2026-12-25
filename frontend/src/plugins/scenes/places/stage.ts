@@ -25,6 +25,8 @@ export function build(kit: PlaceKit, lib: Library, d: DemoData, renderer: WebGLR
   const own = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x; };
   const [cx, cy] = d.center, [w, t] = d.bench, z = d.table_z, front = cy - t * 0.38, back = front + t, top = table?.height ?? 0, floor = z - top;
   // Lo que crece la superficie con un diseño grande: el decorado se abre con ella.
+  // Lo de la pared no baja cuando el diseño va al suelo.
+  const eye = floor + (sheet.table?.height ?? 0);
   const s = Math.max(w / surface.size[0], 1), wallY = back + (sheet.walls[0]?.gap ?? 0);
 
   const glow = dark ? sheet.light.night : sheet.light.day;
@@ -32,7 +34,7 @@ export function build(kit: PlaceKit, lib: Library, d: DemoData, renderer: WebGLR
   yard.position.set(cx, cy, floor);
   group.add(yard);
   const site: Site = {
-    group: yard, width: w, depth: t, back: back - cy, top, wall: wallY - cy, own, trash, dark, sun: new Vector3(...glow.key.toward).normalize(), material: (id) => lib.material(id),
+    group: yard, width: w, depth: t, back: back - cy, top, wall: wallY - cy, spread: s, own, trash, dark, sun: new Vector3(...glow.key.toward).normalize(), material: (id) => lib.material(id),
     room: { half: Math.max(sheet.ground?.half ?? 0, w / 2 + (sheet.ground?.side ?? 0)), back: Math.max(sheet.ground?.back ?? 0, t * 0.62 + (sheet.ground?.behind ?? 0)) },
   };
 
@@ -62,10 +64,10 @@ export function build(kit: PlaceKit, lib: Library, d: DemoData, renderer: WebGLR
   for (const x of sheet.walls) {
     const o = plane(x.material, x.size[0], x.size[1]);
     o.geometry.rotateX(Math.PI / 2);
-    o.position.set(cx, back + x.gap, z + x.center);
+    o.position.set(cx, back + x.gap, eye + x.center);
   }
   for (const b of sheet.build) builders[b.kind]?.(site, b.params);
-  decorate(kit, lib, group, own, { cx, cy, z, floor, back, wallY, s, wider: Math.max(0, (w - surface.size[0]) / 2) });
+  decorate(kit, lib, group, own, { cx, cy, z, eye, floor, back, wallY, s, wider: Math.max(0, (w - surface.size[0]) / 2) });
 
   const { props, block } = furnish(lib, sheet.wood, d, group, trash);
 
@@ -109,7 +111,7 @@ function pierced(w: number, t: number, thick: number, [x, y, a, b]: [number, num
   return g;
 }
 
-interface Spot { cx: number; cy: number; z: number; floor: number; back: number; wallY: number; s: number; wider: number }
+interface Spot { cx: number; cy: number; z: number; eye: number; floor: number; back: number; wallY: number; s: number; wider: number }
 
 /** Muebles y objetos fijos: en la mesa, en el suelo, colgados o encima de otro. */
 function decorate(kit: PlaceKit, lib: Library, group: Group, own: <T extends { dispose(): void }>(x: T) => T, at: Spot) {
@@ -131,10 +133,10 @@ function decorate(kit: PlaceKit, lib: Library, group: Group, own: <T extends { d
       // Colgada del borde de arriba y casi rozando el listón, cada una de su clavija.
       o.updateMatrixWorld(true);
       const b = new Box3().setFromObject(o), c = b.getCenter(new Vector3()), px = at.cx + x * at.s;
-      o.position.set(px - c.x, at.wallY - 22 - h - b.max.y, at.z + y - b.max.z);
+      o.position.set(px - c.x, at.wallY - 22 - h - b.max.y, at.eye + y - b.max.z);
       peg ??= own(new MeshStandardMaterial({ color: "#3b2c22", roughness: 0.6 }));
       const stick = new Mesh(own(new CylinderGeometry(3.6, 3.6, 34, 14)), peg);
-      stick.position.set(px, at.wallY - 34, at.z + y - 4);
+      stick.position.set(px, at.wallY - 34, at.eye + y - 4);
       stick.castShadow = stick.receiveShadow = true;
       group.add(stick);
     } else {

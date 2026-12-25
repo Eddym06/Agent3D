@@ -10,6 +10,8 @@
   "white_tiles": {"color": "white_tiles", "normal": "white_tiles_nor", "arm": "white_tiles_arm", "tint": "#f2f3f4", "relief": 0.6, "tile": 900, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/long_white_tiles"},
   "laminate": {"color": "laminate", "normal": "laminate_nor", "arm": "laminate_arm", "tile": 1500, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/laminate_floor_02"},
   "pale_stone": {"color": "plaster", "roughness": 0.32, "tint": "#efece6", "tile": 1100, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/painted_plaster_wall"},
+  "herringbone": {"color": "herringbone", "normal": "herringbone_nor", "arm": "herringbone_arm", "tile": 1400, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/herringbone_parquet"},
+  "warm_plaster": {"color": "plaster", "normal": "plaster_nor", "arm": "plaster_arm", "tint": "#ece3d6", "relief": 0.3, "tile": 2600, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/painted_plaster_wall"},
   "sage": {"tint": "#8f9c86", "roughness": 0.6, "license": "Agent3D", "origin": "propio"},
   "cedar": {"tint": "#9c8369", "license": "Agent3D", "origin": "color"},
   "dark_cedar": {"tint": "#776352", "license": "Agent3D", "origin": "color"}
