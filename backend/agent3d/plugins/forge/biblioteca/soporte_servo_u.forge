@@ -1,0 +1,53 @@
+forgedown 1
+// @título: Soporte de servo en U (eje vertical, puente sobre dos patas)
+// @imprime: Tumbado sobre su cara delantera (-Y), la que lleva los nervios: el perfil entero está en la cama y no hacen falta soportes; los taladros salen horizontales.
+// @tornillos: Cuatro autorroscantes (los del servo, piloto 2,5 mm) desde arriba, a través de las orejas. Al chasis, cuatro M3 desde arriba por las alas, fuera del puente.
+// @montaje: El eje del servo mira hacia arriba. El origen del servo (centro de la base de su cuerpo) va en [0, 0, 2] mm: place servo at [0, 0, 2] mm. Las orejas apoyan en la cara de arriba del puente (z = 2 mm + oreja_altura).
+// @caras: soporte.pata_izq.bottom y soporte.pata_der.bottom (apoyo), soporte.puente.top (apoyo de las orejas), soporte.pilotos.side (taladros de las orejas), soporte.anclajes_izq.side y soporte.anclajes_der.side (tornillos al chasis).
+// @nota: El cable sale por el extremo -X del cuerpo y queda libre por los lados abiertos de la U. Pasa primero el conector por la ventana y baja después el servo desde arriba; el cable va por la muesca. Mide tu servo: las medidas son entradas.
+assembly "Soporte de servo en U" {
+  material petg
+  param cuerpo_largo = 40 mm in 36..44 "Largo del cuerpo del servo"
+  param cuerpo_ancho = 20 mm in 18..22 "Ancho del cuerpo del servo"
+  param oreja_altura = 27 mm in 24..32 "De la base del cuerpo a la cara inferior de las orejas"
+  param oreja_largo  = 54 mm in 50..60 "Largo total con las dos orejas"
+  param orejas_x     = 47 mm in 46..52 "Entre los taladros de las dos orejas"
+  param orejas_y     = 10 mm in 10..12 "Entre los dos taladros de una oreja"
+  param piloto       = 2.5 mm in 2..2.6 "Piloto para el autorroscante del servo"
+  param cable_ancho  = 4.8 mm in 3.5..5 "Ancho de la muesca del cable"
+  param puente       = 5 mm in 4..6 "Grosor del puente"
+  param pata         = 4 mm in 3..5 "Grosor de las patas y las alas"
+  param holgura      = 0.4 mm in 0.2..0.6 "Holgura de la ventana por lado"
+
+  let bajo    = 2 mm
+  let techo   = bajo + oreja_altura
+  let ancho   = oreja_largo + 6 mm
+  let fondo   = cuerpo_ancho + 8 mm
+  let ala     = 12 mm
+  let ventana_x = cuerpo_largo + 2*holgura
+  let ventana_y = cuerpo_ancho + 2*holgura
+  let dentro  = ancho/2 - pata
+
+  must orejas_x/2 - ventana_x/2 - piloto/2 >= 1.2 mm "que quede material entre la ventana y los pilotos"
+  must orejas_y/2 - piloto/2 - cable_ancho/2 >= 1.2 mm "que la muesca del cable no se junte con los pilotos"
+  must dentro >= cuerpo_largo/2 + 2 mm "que el cuerpo baje entre las patas"
+  must oreja_largo/2 >= orejas_x/2 + piloto/2 + 1 mm "que los pilotos caigan bajo las orejas"
+
+  piece soporte "Soporte en U" {
+    puente_   = add box [ancho, fondo, puente] r 4 mm at [0, 0, techo - puente]
+    pata_izq  = add box [pata, fondo, techo] at [-(ancho/2 - pata/2), 0, 0]
+    pata_der  = add box [pata, fondo, techo] at [ancho/2 - pata/2, 0, 0]
+    ala_izq   = add box [ala + pata, fondo, pata] r 3 mm at [-(ancho/2 + ala/2 - pata/2), 0, 0]
+    ala_der   = add box [ala + pata, fondo, pata] r 3 mm at [ancho/2 + ala/2 - pata/2, 0, 0]
+    nervio_der = add profile [[ancho/2, pata], [ancho/2 + ala - 1 mm, pata], [ancho/2, techo/2]] h 3 mm on xz lift fondo/2 - 3 mm
+    nervio_izq = add profile [[-ancho/2, pata], [-ancho/2 - ala + 1 mm, pata], [-ancho/2, techo/2]] h 3 mm on xz lift fondo/2 - 3 mm
+    ventana   = cut box [ventana_x, ventana_y, puente + 2 mm] at [0, 0, techo - puente - 1 mm]
+    muesca    = cut box [3 mm, cable_ancho, puente + 2 mm] at [-(ventana_x/2 + 1 mm), 0, techo - puente - 1 mm]
+    pilotos   = cut cylinder d piloto h puente + 2 mm at [[-orejas_x/2, -orejas_y/2, techo - puente - 1 mm], [-orejas_x/2, orejas_y/2, techo - puente - 1 mm], [orejas_x/2, -orejas_y/2, techo - puente - 1 mm], [orejas_x/2, orejas_y/2, techo - puente - 1 mm]]
+    anclajes_izq = hole M3 on ala_izq.top at [[-pata/2, -fondo/2 + 8 mm], [-pata/2, fondo/2 - 4.5 mm]]
+    anclajes_der = hole M3 on ala_der.top at [[pata/2, -fondo/2 + 8 mm], [pata/2, fondo/2 - 4.5 mm]]
+    rincones  = round 2 mm edges puente_.bottom & pata_izq.right + puente_.bottom & pata_der.left
+    raiz      = round 2 mm edges ala_izq.top & pata_izq.left + ala_der.top & pata_der.right
+  }
+  place soporte at [0, 0, 0]
+}

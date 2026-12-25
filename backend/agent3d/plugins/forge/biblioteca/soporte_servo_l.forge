@@ -1,0 +1,52 @@
+forgedown 1
+// @título: Soporte de servo en L (eje horizontal)
+// @imprime: De pie, tal como se diseña (el pie en la cama). La ventana imprime un puente de unos 41 mm arriba: con PLA o PETG sale sin soportes; si cuelga, imprime con soportes solo en la ventana.
+// @tornillos: Cuatro autorroscantes (los que trae el servo, piloto 2,5 mm) desde delante, a través de las orejas. Al chasis, cuatro M4 desde arriba por las alas del pie, fuera de la pared.
+// @montaje: El eje del servo mira al frente (-Y). El origen del servo (centro de la base de su cuerpo, Z hacia el eje) va en [0, oreja_altura, alto del eje] con dir -y, siendo alto del eje = pie + 3 mm + cuerpo_ancho/2; con las medidas de partida, place servo at [0, 27, 18] mm dir -y. Las orejas apoyan en la cara delantera de la pared (y = 0).
+// @caras: soporte.pie.bottom (apoyo), soporte.pared.front (apoyo de las orejas), soporte.pilotos.side (taladros de las orejas), soporte.anclajes.side (tornillos al chasis).
+// @nota: El cable sale por el extremo -X del cuerpo (el opuesto al eje de salida). Pasa primero el conector por la ventana y mete después el servo desde delante; el cable va por la muesca. Las medidas del servo son entradas: mídelas en el tuyo.
+assembly "Soporte de servo en L" {
+  material petg
+  param cuerpo_largo = 40 mm in 36..44 "Largo del cuerpo del servo"
+  param cuerpo_ancho = 20 mm in 18..22 "Ancho del cuerpo del servo"
+  param oreja_altura = 27 mm in 24..32 "De la base del cuerpo a la cara inferior de las orejas"
+  param oreja_largo  = 54 mm in 50..60 "Largo total con las dos orejas"
+  param orejas_x     = 47 mm in 46..52 "Entre los taladros de las dos orejas"
+  param orejas_y     = 10 mm in 10..12 "Entre los dos taladros de una oreja"
+  param piloto       = 2.5 mm in 2..2.6 "Piloto para el autorroscante del servo"
+  param cable_alto   = 6 mm in 4..8 "Altura del cable sobre la base del cuerpo"
+  param cable_ancho  = 4.8 mm in 3.5..5 "Ancho de la muesca del cable"
+  param pared        = 5 mm in 4..6 "Grosor de la pared y del pie"
+  param fondo        = 26 mm in 22..34 "Fondo del pie"
+  param holgura      = 0.4 mm in 0.2..0.6 "Holgura de la ventana por lado"
+
+  let ancho  = oreja_largo + 6 mm
+  let eje    = pared + 3 mm + cuerpo_ancho/2
+  let alto   = eje + cuerpo_ancho/2 + 5 mm
+  let pata   = 11 mm
+  let nervio = 4 mm
+  let zn     = alto - 4 mm
+  let ventana_x = cuerpo_largo + 2*holgura
+  let ventana_z = cuerpo_ancho + 2*holgura
+
+  must orejas_x/2 - ventana_x/2 - piloto/2 >= 1.2 mm "que quede pared entre la ventana y los pilotos"
+  must orejas_y/2 - piloto/2 - cable_ancho/2 >= 1.2 mm "que la muesca del cable no se junte con los pilotos"
+  must ancho/2 - nervio >= ventana_x/2 + 1 mm "que los nervios queden fuera del cuerpo del servo"
+  must oreja_largo/2 >= orejas_x/2 + piloto/2 + 1 mm "que los pilotos caigan bajo las orejas"
+  must pared + (zn - pared) * (fondo - (oreja_altura - cable_alto)) / (fondo - pared) <= eje - cable_ancho/2 "que el nervio deje salir el cable"
+
+  piece soporte "Soporte en L" {
+    pie      = add box [ancho + 2*pata, fondo, pared] r 4 mm at [0, fondo/2, 0]
+    placa    = add box [ancho, pared, alto] at [0, pared/2, 0]
+    nervio_der = add profile [[pared, pared], [fondo, pared], [pared, zn]] h nervio on yz lift ancho/2 - nervio
+    nervio_izq = add profile [[pared, pared], [fondo, pared], [pared, zn]] h nervio on yz lift -ancho/2
+    ventana  = cut box [ventana_x, ventana_z, pared + 2 mm] at [0, -1 mm, eje] dir y
+    muesca   = cut box [3 mm, cable_ancho, pared + 2 mm] at [-(ventana_x/2 + 1 mm), -1 mm, eje] dir y
+    pilotos  = cut cylinder d piloto h pared + 2 mm at [[-orejas_x/2, -1 mm, eje - orejas_y/2], [-orejas_x/2, -1 mm, eje + orejas_y/2], [orejas_x/2, -1 mm, eje - orejas_y/2], [orejas_x/2, -1 mm, eje + orejas_y/2]] dir y
+    anclajes = hole M4 on pie.top at [[-(ancho/2 + pata/2), -fondo/2 + 6 mm], [-(ancho/2 + pata/2), fondo/2 - 6 mm], [ancho/2 + pata/2, -fondo/2 + 6 mm], [ancho/2 + pata/2, fondo/2 - 6 mm]]
+    esquinas = round 4 mm edges placa.left & placa.top + placa.right & placa.top
+    raiz     = round 2 mm edges pie.top & placa.back + pie.top & placa.front
+    cantos   = round 0.8 mm edges pie.top & pie.sides
+  }
+  place soporte at [0, 0, 0]
+}

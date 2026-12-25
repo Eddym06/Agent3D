@@ -238,6 +238,7 @@ def overview() -> str:
     return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values()),
                       "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
                       "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR (mangos, figuras): tema sculpt. CHOQUES Y ALCANCE: tema motion",
+                      "BIBLIOTECA de robótica (soportes, articulaciones, reductoras, pinzas, eslabones, ruedas, bases, bisagras, cierres y cajas): tema biblioteca",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 
@@ -267,6 +268,10 @@ def topic(name: str) -> str:
         return BOUGHT
     if name in ("sculpt", "esculpir", "esculpido", "organico", "orgánico"):
         return SCULPT
+    if name in ("biblioteca", "bibliotecas", "library", "libreria", "librería"):
+        from . import library
+
+        return library.help_text()
     if name in MASSES or name in SCULPTS:
         e = MASSES.get(name) or SCULPTS[name]
         return describe(e) + "\n\nCómo se combina con lo demás: tema sculpt."

@@ -2465,44 +2465,53 @@ def _shared_groups(pieces: list[PieceOut]) -> list[list[str]]:
 
 def _check_subassemblies(program: s.Program) -> None:
     """Ningún conjunto se contiene a sí mismo, ni directo ni a través de otro."""
-    subs, state = program.subassemblies, {}
+    nodes = {("usuario", name): block for name, block in program.subassemblies.items()}
+    nodes |= {("biblioteca", name): block for name, block in program.library.items()}
+    state: dict[tuple[str, str], int] = {}
 
-    def visit(name: str, path: list[str]) -> None:
-        state[name] = 1
-        for st in subs[name].body:
+    def key_of(st: s.Stmt) -> tuple[str, str]:
+        return ("biblioteca" if st.library else "usuario", st.word)
+
+    def visit(node: tuple[str, str], path: list[tuple[str, str]]) -> None:
+        state[node] = 1
+        for st in nodes[node].body:
             if st.kind != "use":
                 continue
-            sub = st.word
-            if sub not in subs:
-                raise s.fail([s.Problem(st.line, f"no existe el conjunto «{sub}».", f"Conjuntos declarados: {', '.join(subs) or 'ninguno'}.")], "forge_failed")
-            if state.get(sub) == 1:
-                at = path.index(sub) if sub in path else 0
-                loop = " -> ".join([*path[at:], sub])
-                raise s.fail([s.Problem(st.line, f"el conjunto «{sub}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
-            if not state.get(sub):
-                visit(sub, [*path, sub])
-        state[name] = 2
+            child = key_of(st)
+            if child not in nodes:
+                where = "la biblioteca" if st.library else "el conjunto"
+                have = program.library if st.library else program.subassemblies
+                raise s.fail([s.Problem(st.line, f"no existe {where} «{st.word}».{close(st.word, have)}", f"{'Entradas de la biblioteca' if st.library else 'Conjuntos declarados'}: {', '.join(have) or 'ninguno'}.")], "forge_failed")
+            if state.get(child) == 1:
+                at = path.index(child) if child in path else 0
+                loop = " -> ".join(x[1] for x in [*path[at:], child])
+                raise s.fail([s.Problem(st.line, f"el conjunto «{st.word}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
+            if not state.get(child):
+                visit(child, [*path, child])
+        state[node] = 2
 
-    for name in subs:
-        if not state.get(name):
-            visit(name, [name])
+    for node in nodes:
+        if not state.get(node):
+            visit(node, [node])
 
 
 def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, Any]:
     """Las medidas que el uso da al subconjunto: pares «medida valor»."""
     known = {x.name for x in sub_block.body if x.kind == "param"}
+    origin = f"la biblioteca «{stmt.word}»" if stmt.library else f"el conjunto «{stmt.word}»"
+    example = f"biblioteca.{stmt.word}" if stmt.library else stmt.word
     out: dict[str, Any] = {}
     terms, i = stmt.terms, 0
     while i < len(terms):
         key = terms[i]
         if not isinstance(key, s.Name):
-            raise Wrong(f"en el uso de «{stmt.word}» se escribe «medida valor»: sobra «{s.show(key)}».", f"Ejemplo: use copia = {stmt.word} largo 40 mm")
+            raise Wrong(f"en el uso de {origin} se escribe «medida valor»: sobra «{s.show(key)}».", f"Ejemplo: use copia = {example} largo 40 mm")
         if key.id not in known:
-            raise Wrong(f"el conjunto «{stmt.word}» no tiene la medida «{key.id}».{close(key.id, known)}", f"Medidas: {', '.join(sorted(known)) or 'ninguna'}.")
+            raise Wrong(f"{origin[0].upper() + origin[1:]} no tiene la medida «{key.id}».{close(key.id, known)}", f"Medidas: {', '.join(sorted(known)) or 'ninguna'}.")
         if key.id in out:
-            raise Wrong(f"en el uso de «{stmt.word}», «{key.id}» está dos veces.", "Da cada medida una sola vez.")
+            raise Wrong(f"en el uso de {origin}, «{key.id}» está dos veces.", "Da cada medida una sola vez.")
         if i + 1 >= len(terms):
-            raise Wrong(f"falta el valor de «{key.id}» en el uso de «{stmt.word}».", f"Ejemplo: use copia = {stmt.word} {key.id} 40 mm")
+            raise Wrong(f"falta el valor de «{key.id}» en el uso de {origin}.", f"Ejemplo: use copia = {example} {key.id} 40 mm")
         out[key.id] = value(terms[i + 1], scope, words=True)
         i += 2
     return out
@@ -2511,6 +2520,21 @@ def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, 
 def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                         density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
                         bought: Callable[[str], Any] | None = None) -> _BuiltAssembly:
+    """Ejecuta un conjunto; si viene de la biblioteca, un fallo dice de qué componente es."""
+    try:
+        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought)
+    except A3DError as error:
+        if not block.library:
+            raise
+        prefix = f"En la biblioteca «{block.library}»"
+        if error.message.startswith(prefix):
+            raise
+        raise A3DError(error.code, f"{prefix}: {error.message}", status=error.status, hint=error.hint, details=error.details) from None
+
+
+def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
+                              density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
+                              bought: Callable[[str], Any] | None = None) -> _BuiltAssembly:
     """Ejecuta un conjunto en sus propios ejes: piezas, copias, subconjuntos, uniones y encajes."""
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
     common_engine = Engine(program, original, cache, quick, bought=bought)
@@ -2540,23 +2564,26 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
             reused += out.reused
             continue
         st: s.Stmt = item
-        if st.word not in program.subassemblies:
-            raise s.fail([s.Problem(line, f"«{st.name}»: no existe el conjunto «{st.word}».{close(st.word, program.subassemblies)}",
-                                    f"Conjuntos declarados: {', '.join(program.subassemblies) or 'ninguno'}.")], "forge_failed")
-        if st.word in stack:
-            at = stack.index(st.word)
-            loop = " -> ".join([*stack[at:], st.word])
+        declared_subs = program.library if st.library else program.subassemblies
+        if st.word not in declared_subs:
+            where = "en la biblioteca" if st.library else "el conjunto"
+            have = f"{'Entradas de la biblioteca' if st.library else 'Conjuntos declarados'}: {', '.join(declared_subs) or 'ninguno'}."
+            raise s.fail([s.Problem(line, f"«{st.name}»: no existe {where} «{st.word}».{close(st.word, declared_subs)}", have)], "forge_failed")
+        node = f"biblioteca.{st.word}" if st.library else st.word
+        if node in stack:
+            at = stack.index(node)
+            loop = " -> ".join([*stack[at:], node])
             raise s.fail([s.Problem(line, f"el conjunto «{st.word}» se contiene a sí mismo: {loop}.", "Un conjunto no puede usarse dentro de sí mismo, ni directo ni a través de otro.")], "forge_failed")
         if depth + 1 > MAX_SUB_LEVELS:
             raise s.fail([s.Problem(line, f"un conjunto lleva más de {MAX_SUB_LEVELS} niveles de subconjuntos.", "Quita un nivel o declara ese trozo como una pieza.")], "forge_failed")
         try:
-            overrides = _use_overrides(st, program.subassemblies[st.word], common_scope)
+            overrides = _use_overrides(st, declared_subs[st.word], common_scope)
         except Wrong as w:
             raise s.fail([s.Problem(line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
-        key = (st.word, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
+        key = (node, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
         template = templates.get(key)
         if template is None:
-            template = _run_assembly_block(program, program.subassemblies[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, st.word), templates, bought)
+            template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought)
             templates[key] = template
             reused += template.result.reused
         extra_checks += template.result.checks
@@ -2662,6 +2689,9 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     block = program.assembly
     if block is None:
         raise A3DError("not_assembly", "ese diseño es una pieza, no un conjunto.", status=422, hint="Para una pieza usa engine.make.")
+    from . import library
+
+    library.attach(program)
     _check_subassemblies(program)
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
     known = {x.name for x in common_stmts if x.kind == "param"}

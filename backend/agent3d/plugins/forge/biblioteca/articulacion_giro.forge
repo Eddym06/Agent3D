@@ -1,0 +1,79 @@
+forgedown 1
+// @título: Articulación de giro con dos rodamientos y tope mecánico
+// @imprime: Carcasa de pie (brida abajo); rotor boca abajo (cara de arriba de la brida en la cama, sin soportes); separador y arandela planos. PETG, 4 perímetros.
+// @tornillos: Un M3 autorroscante de 10 mm en la punta del eje, por debajo, a través de la arandela. Cuatro M3 en el rotor con tuerca encajada por abajo (para la pieza que se mueve) y cuatro M4 en la brida de la carcasa.
+// @montaje: 1) Tuercas en el rotor. 2) Un rodamiento en cada boca de la carcasa hasta el hombro. 3) El separador en el eje del rotor y el rotor por arriba. 4) Por debajo, arandela y tornillo: aprietan los aros interiores contra el separador. Los rodamientos se compran; el superior va con la base en z = 7 mm + rodamiento_alto + separacion y el inferior con la base en z = 7 mm.
+// @caras: carcasa.brida.bottom (apoyo fijo), carcasa.anclajes.side (tornillos al chasis), rotor.plato.end (donde se atornilla lo que gira), rotor.tornillos.side.
+// @nota: Los rodamientos entran con la holgura_exterior a mano (ajuste deslizante, no a presión): quien los retiene es el hombro, por dentro, y los aros interiores sujetos entre plato, separador y arandela. El rotor no puede salirse: hacia abajo lo para el rodamiento superior en su hombro y hacia arriba el inferior. El tope es la lengüeta del plato en la ranura de la carcasa y toca justo en ± recorrido.
+assembly "Articulación de giro con dos rodamientos" {
+  material petg
+  param rodamiento_d    = 8 mm in 8..12 "Agujero del rodamiento"
+  param rodamiento_D    = 22 mm in 19..28 "Diámetro exterior del rodamiento"
+  param rodamiento_alto = 7 mm in 5..9 "Alto del rodamiento"
+  param separacion      = 6 mm in 4..12 "Separación entre los dos rodamientos"
+  param hombro          = 2 mm in 1.5..2.5 "Cuánto tapa el hombro del aro exterior"
+  param recorrido       = 90 deg in 30..130 "Giro a cada lado hasta el tope"
+  param holgura_eje      = 0.1 mm in 0.05..0.2 "Holgura por lado entre eje y piezas"
+  param holgura_exterior = 0.05 mm in 0..0.15 "Holgura por lado del rodamiento en su asiento"
+
+  let bajo     = 7 mm
+  let alto     = bajo + 2*rodamiento_alto + separacion
+  let radio    = rodamiento_D/2 + 7 mm
+  let ancho_b  = rodamiento_D + 30 mm
+  let ancla    = ancho_b/2 - 5.5 mm
+  let r_plato  = rodamiento_D/2 + 8 mm
+  let r_torn   = rodamiento_D/2 + 3 mm
+  let ran_in   = rodamiento_D/2 + 2 mm
+  let ran_out  = rodamiento_D/2 + 5 mm
+  let lengua   = 20 deg
+  let d_eje    = rodamiento_d - 2*holgura_eje
+  let paso_sep = rodamiento_d + 3 mm
+  let z_sup    = bajo + rodamiento_alto + separacion
+
+  must (rodamiento_D - rodamiento_d)/4 >= hombro "que el hombro solo toque el aro exterior"
+  must rodamiento_D - 2*hombro >= paso_sep + 1 mm "que el separador pase por el hombro"
+  must r_torn - 3.3 mm >= paso_sep/2 + 1 mm "que las tuercas no lleguen al resalte del eje"
+  must r_plato - r_torn >= 4 mm "que quede pared fuera de los tornillos del plato"
+
+  piece carcasa "Carcasa" {
+    brida    = add box [ancho_b, ancho_b, 5 mm] r 8 mm at [0, 0, 0]
+    cuerpo   = add cylinder d 2*radio h alto at [0, 0, 0]
+    ranura   = cut revolve [[ran_in, 0], [ran_out, 0], [ran_out, 5 mm], [ran_in, 5 mm]] angle 2*recorrido + lengua at [0, 0, alto - 4 mm] turn -(recorrido + lengua/2)
+    abajo    = cut cylinder d rodamiento_D + 2*holgura_exterior h bajo + rodamiento_alto + 1 mm at [0, 0, -1 mm]
+    arriba   = cut cylinder d rodamiento_D + 2*holgura_exterior h rodamiento_alto + 1 mm at [0, 0, z_sup]
+    paso     = cut cylinder d rodamiento_D - 2*hombro h separacion at [0, 0, bajo + rodamiento_alto]
+    anclajes = hole M4 on brida.end at [[-ancla, -ancla], [ancla, -ancla], [-ancla, ancla], [ancla, ancla]]
+    raiz     = round 2.5 mm edges brida.end & cuerpo.side
+    canto    = round 1 mm edges cuerpo.end & cuerpo.side
+    borde    = chamfer 0.8 mm edges brida.bottom & brida.sides
+  }
+  piece separador "Separador" {
+    aro   = add cylinder d paso_sep h separacion at [0, 0, 0]
+    hueco = cut cylinder d d_eje + 2*holgura_eje h separacion + 2 mm at [0, 0, -1 mm]
+  }
+  piece arandela "Arandela" {
+    disco  = add cylinder d rodamiento_d + 4 mm h 2.5 mm at [0, 0, 0]
+    paso_t = cut cylinder d 3.4 mm h 5 mm at [0, 0, -1 mm]
+    bisel  = chamfer 0.6 mm edges disco.bottom & disco.side
+  }
+  piece rotor "Rotor" {
+    plato    = add cylinder d 2*r_plato h 6 mm at [0, 0, 0]
+    resalte  = add cylinder d paso_sep h 1 mm at [0, 0, -1 mm]
+    eje      = add cylinder d d_eje h alto - bajo - 0.3 mm at [0, 0, -(alto - bajo - 0.3 mm) - 1 mm]
+    lengua_  = add revolve [[ran_in + 0.2 mm, 0], [ran_out - 0.2 mm, 0], [ran_out - 0.2 mm, 4 mm], [ran_in + 0.2 mm, 4 mm]] angle lengua at [0, 0, -4 mm] turn -lengua/2
+    piloto   = cut cylinder d 2.5 mm h 11 mm at [0, 0, -(alto - bajo - 0.3 mm) - 1.5 mm]
+    tornillos = hole M3 on plato.end at ring(r_torn, 4, 45 deg)
+    tuercas  = cut prism sides 6 across 5.8 mm h 2.8 mm at [[r_torn*0.7071068, r_torn*0.7071068, -0.01 mm], [-r_torn*0.7071068, r_torn*0.7071068, -0.01 mm], [-r_torn*0.7071068, -r_torn*0.7071068, -0.01 mm], [r_torn*0.7071068, -r_torn*0.7071068, -0.01 mm]]
+    canto    = chamfer 1 mm edges plato.end & plato.side
+  }
+
+  place carcasa at [0, 0, 0]
+  place rotor at [0, 0, alto + 1 mm]
+  place separador at [0, 0, bajo + rodamiento_alto]
+  place arandela at [0, 0, bajo - 2.5 mm]
+
+  joint giro = revolute carcasa rotor on rotor.eje.side limits -recorrido to recorrido
+  joint sep_fijo = fixed rotor separador
+  joint ara_fija = fixed rotor arandela
+  fit sep_eje = rotor.eje.side in separador.hueco.side kind slide clearance holgura_eje
+}
