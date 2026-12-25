@@ -22,7 +22,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "view": _group("Lo que la persona ve: encuadre, corte, selección y aspecto", "view", "look section select set"),
     "measure": _group("Medir y listar caras y aristas", "measure", "take entities add list update delete"),
     "annotations": _group("Notas sobre las piezas", "annotations", "add draw edit delete show list read"),
-    "joints": _group("Juntas: crear, cambiar y posicionar", "joints", "create update delete list suggest import set_value reach reset fix_hardware couple"),
+    "joints": _group("Juntas: crear, cambiar y posicionar", "joints", "create update delete list suggest import set_value reach hold reset fix_hardware couple"),
     "motion_results": _group("Simulaciones guardadas", "motion", "playback apply", list="motion.list_runs", get="motion.get_result",
                              series="motion.get_series", poses="motion.get_poses", delete="motion.delete_run"),
     "motion_live": _group("Física en vivo", "motion", "", start="motion.live_start", control="motion.live_control", drive="motion.live_drive",

@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 246 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 247 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -674,6 +674,20 @@ Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo g
 `joints({"do": "fix_hardware"})`  
 `joints({"do": "fix_hardware", "parts": ["p_1a2b3c4d"]})`  
 
+### joints(do="hold")
+*Esfuerzo para sostenerse* · consulta
+
+Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es como están las piezas; `worst`, la peor postura encontrada entre los topes, y `worst_at`, cuál es. Si la junta tiene motor con tope, `margin` es cuántas veces le sobra en el peor caso. No cuenta aceleraciones ni rozamiento: para mover hace falta margen.
+
+- `loads` (lista de objeto): Lo que lleva encima, además de su peso
+  - `part`* (texto): Pieza que la lleva, por ejemplo un dedo de la pinza
+  - `mass`* (número; mín. 0): kg
+  - `point` (3 × número): Dónde está, mm del mundo con las piezas como están ahora. Vacío = el centro de masas de esa pieza
+- `worst` (sí/no; por defecto `true`): Busca también la peor postura dentro de los topes
+
+`joints({"do": "hold"})`  
+`joints({"do": "hold", "loads": [{"part": "p_dedo", "mass": 0.1}]})`  
+
 ### joints(do="import")
 *Importar juntas* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -693,7 +707,7 @@ Añade al ensamble abierto las juntas de un URDF (metros y radianes; se conviert
 ### joints(do="list")
 *Listar juntas* · consulta
 
-Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada. Como IA, las uniones fijas sin problemas vienen aparte y resumidas, en `fixed`.
+Juntas con sus valores actuales (grados o mm, según `units`), si alguna pieza está separada de su junta (`detached`), si forma parte de un lazo cerrado y qué piezas no están unidas a nada. Como IA, las uniones fijas sin problemas vienen aparte y resumidas, en `fixed`, y `count` dice cuántas hay en total.
 
 
 ### joints(do="reach")
@@ -1977,6 +1991,7 @@ Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee ant
 
 - `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }, o un assembly con varias piezas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `travels` (sí/no; por defecto `true`): En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true
 
 `forge({"do": "create", "source": "forgedown 1\npart \"Separador\" {\n  material pla\n  param alto = 8 mm in 4..20 \"Alto\"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}"})`  
 
@@ -1993,6 +2008,7 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
 - `source` (texto): El texto entero
 - `refresh` (sí/no; por defecto `false`): Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
+- `travels` (sí/no; por defecto `true`): En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true
 - `drift` (`stop` / `discard` / `rebase`; por defecto `"stop"`): Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva
 
 `forge({"do": "edit", "part": "p_1a2b3c4d", "params": {"ancho": 50}})`  
@@ -2021,7 +2037,7 @@ El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso s
 ### forge(do="try")
 *Probar los márgenes de un diseño* · consulta
 
-Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno.
+Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno. En un conjunto con reglas clear o reach, primero mira que todas las medidas se puedan construir y luego, con el tiempo que quede, recorre el movimiento de las que se puedan: `travels_checked` dice cuántas.
 
 - `part` (texto): Una pieza con diseño
 - `source` (texto): O un texto, sin crear la pieza

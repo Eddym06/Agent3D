@@ -95,9 +95,9 @@ def _shop(ctx: Context, table: dict[str, str], used: dict[str, str], name: str) 
 
 
 def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any] | None = None, quick: bool = False, bought: dict[str, str] | None = None,
-          used: dict[str, str] | None = None) -> engine.Result | engine.AssemblyResult:
+          used: dict[str, str] | None = None, travels: bool = True) -> engine.Result | engine.AssemblyResult:
     table, seen = bought or {}, used if used is not None else {}
-    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name))
+    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name), travels=travels)
     for said in (out.settings, *(x.settings for x in getattr(out, "pieces", []))):
         if (how := said.get("supply")) and how not in SUPPLY:
             raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
@@ -191,6 +191,7 @@ def learn(ctx: Context, p: LearnParams) -> dict[str, Any]:
 class CreateParams(Params):
     source: str = Field(min_length=10, max_length=syntax.MAX_SOURCE, description=SOURCE)
     preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
+    travels: bool = Field(True, description="En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true")
 
 
 @command("forge.create", "Crear piezas con ForgeDown", kind="edit", examples=[{"source": 'forgedown 1\npart "Separador" {\n  material pla\n  param alto = 8 mm in 4..20 "Alto"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}'}])
@@ -200,7 +201,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Para formas orgánicas (mangos, figuras),
     tema sculpt: salen como malla."""
     used: dict[str, str] = {}
-    r = _make(ctx, p.source, None, used=used)
+    r = _make(ctx, p.source, None, used=used, travels=p.travels)
     if isinstance(r, engine.AssemblyResult):
         shapes = _shapes(ctx, r)
         if p.preview:
@@ -298,6 +299,7 @@ class EditParams(PartParams):
     source: str | None = Field(None, max_length=syntax.MAX_SOURCE, description="El texto entero")
     refresh: bool = Field(False, description="Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió")
     preview: bool = Field(False, description="Solo calcula y dice cómo quedaría; no cambia nada")
+    travels: bool = Field(True, description="En un conjunto, false se salta las reglas clear y reach (lo lento) y las deja en `skipped`. Úsalo mientras ajustas y pasa el último cambio con true")
     drift: Literal["stop", "discard", "rebase"] = Field("stop", description="Si la pieza cambió por otro lado: parar, perder ese cambio o partir de la forma nueva")
 
 
@@ -332,7 +334,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     if p.params:
         source = with_params(source, p.params)
     used: dict[str, str] = {}
-    r = _make(ctx, source, original, bought=None if p.refresh else _bought(ctx, mine), used=used)
+    r = _make(ctx, source, original, bought=None if p.refresh else _bought(ctx, mine), used=used, travels=p.travels)
     assemblies.same_kind(bool(mine.get("set")), isinstance(r, engine.AssemblyResult))
     if isinstance(r, engine.AssemblyResult):
         sid, shapes, all_ = mine["set"], _shapes(ctx, r), designs(ctx.doc)
@@ -398,12 +400,15 @@ class TryParams(Params):
 
 @command("forge.try", "Probar los márgenes de un diseño", blocking=True, targets=lambda p: [p.part] if p.part else [], examples=[{"part": "p_1a2b3c4d"}])
 def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
-    """Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno."""
+    """Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno.
+    En un conjunto con reglas clear o reach, primero mira que todas las medidas se puedan construir y luego, con el tiempo que quede, recorre el
+    movimiento de las que se puedan: `travels_checked` dice cuántas."""
     if (p.part is None) == (p.source is None):
         raise A3DError("one_design", "Da `part` o `source`, uno de los dos.", status=422)
     mine = _mine(ctx, p.part)[1] if p.part else {"source": p.source}
     shelf = _bought(ctx, mine)
-    first = _make(ctx, str(mine["source"]), mine.get("original"), bought=shelf)
+    first = _make(ctx, str(mine["source"]), mine.get("original"), bought=shelf, travels=False)
+    late = bool(getattr(first, "skipped", None)) and isinstance(first, engine.AssemblyResult)
     free = [x for x in first.params if "min" in x or "options" in x]
     if not free:
         raise A3DError("no_ranges", "Ninguna medida tiene margen.", status=422, hint="Dales uno: param ancho = 40 mm in 20..80.")
@@ -416,20 +421,36 @@ def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
     rng.shuffle(cases)
     while len(cases) < p.count:
         cases.append({x["name"]: rng.choice(x["options"]) if "options" in x else rng.randint(int(x["min"]), int(x["max"])) if x["name"] in whole else round(rng.uniform(x["min"], x["max"]), 2) for x in free})
-    failed, broken, done, start = [], [], 0, time.monotonic()
+    failed, broken, sound, done, start = [], [], [], 0, time.monotonic()
     units = {x["name"]: x["unit"] for x in free}
     for case in cases[: p.count]:
-        if time.monotonic() - start > 40:
+        if time.monotonic() - start > (30 if late else 40):
             break
         done += 1
         given = {k: v if isinstance(v, str) or not units[k] else Q(v * syntax_unit(units[k])[0], syntax_unit(units[k])[1]) for k, v in case.items()}
         try:
-            r = _make(ctx, str(mine["source"]), mine.get("original"), given, quick=len(failed) >= 2, bought=shelf)
+            r = _make(ctx, str(mine["source"]), mine.get("original"), given, quick=len(failed) >= 2, bought=shelf, travels=False)
             if bad := [c["rule"] for c in assemblies.rules(r) if not c["ok"]]:
                 broken.append({"params": case, "rules": bad})
+            else:
+                sound.append((case, given))
         except A3DError as e:
             failed.append({"params": case, "error": e.message, "hint": e.hint})
+    seen, last = 0, 0.0
+    # Primero las que más cambian de golpe: ahí es donde una pieza alcanza a otra.
+    for case, given in sorted(sound, key=lambda x: -len(x[0])) if late else []:
+        began = time.monotonic()
+        if began - start + last > 55:
+            break
+        r = _make(ctx, str(mine["source"]), mine.get("original"), given, bought=shelf)
+        seen, last = seen + 1, time.monotonic() - began
+        if bad := [c["rule"] for c in assemblies.rules(r) if not c["ok"]]:
+            broken.append({"params": case, "rules": bad})
     out: dict[str, Any] = {"tried": done, "built": done - len(failed), "failed": failed[:8], "rules_broken": broken[:8], "ok": not failed}
+    if late:
+        out["travels_checked"] = seen
+        if seen < len(sound):
+            out["travels_note"] = f"El movimiento (clear, reach) solo se recorrió en {seen} de {len(sound)}. Mira las que te importen con forge.edit, params y preview."
     if done < min(p.count, len(cases)):
         out["note"] = f"Solo dio tiempo a {done}."
     return out

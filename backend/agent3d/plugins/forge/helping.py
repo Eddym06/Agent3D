@@ -102,7 +102,7 @@ ENGRANAR Y COLOCAR. Mesh coloca la pieza B engranada con A, con distancia entre 
   place salida on gear intermedio.pinon with salida.rueda
 ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la primera:
   couple etapa = gear giro1 entrada.rueda giro2 intermedio.grande   // dientes; exterior gira al revés, corona al mismo lado
-  couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack
+  couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack   // o, si los dientes no son de `gear`: rack giro desliza radius 7 mm (radio de paso; negativo si va al revés)
   couple husillo = screw giro desliza pitch 2 mm
   couple correa = belt giro1 rueda1 giro2 rueda2   // o belt giro1 giro2 ratio 2, o ratio giro1 giro2 2
 Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. En el proyecto, mover una de esas juntas mueve la otra, también en la física.
@@ -158,7 +158,12 @@ Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos c
 
 BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
 
-Dentro de un assembly, una pieza puede venir de una forma ya importada en el proyecto. El texto la nombra por su nombre o su id en el proyecto: impórtala antes con import.step. El diseño recuerda su forma, así que la pieza suelta de partida se puede borrar; con un STEP nuevo, forge.edit con refresh la toma otra vez.
+TORNILLERÍA. Tornillos, tuercas y arandelas no hace falta importarlos: `add screw M4 length 12 mm head button`, `add nut M4 lock`, `add washer M4`. Salen comprados y de acero.
+  piece m4 "Tornillo M4x12" { t = add screw M4 length 12 mm at [0, 0, 0] }   // el origen es donde apoya la cabeza y la caña va hacia -z
+  place m4 as m4_a on base.taladro.start …   // o at [x, y, z] con dir hacia donde queda la cabeza; `as` para cada copia
+En un agujero roscado o piloto, más estrecho que la rosca, usa `tapped`: si no, cuenta como choque.
+
+Dentro de un assembly, una pieza puede venir de una forma ya importada en el proyecto. El texto la nombra por su nombre o su id en el proyecto: impórtala antes con import.step y escribe `import bought "su nombre"` como primer paso de una piece. El diseño recuerda su forma, así que la pieza suelta de partida se puede borrar; con un STEP nuevo, forge.edit con refresh la toma otra vez.
   piece servo "Servo" {
     cuerpo = import bought "servo35"        // primer paso; la pieza es intocable y lleva supply buy por defecto
     salida = mount axis d 6 mm at [8, 0, 40] mm dir z
@@ -235,9 +240,9 @@ def _line(e: Entry) -> str:
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values()),
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values() if x.name not in ("screw", "nut", "washer")),
                       "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
-                      "SUPERFICIES: tema surfaces. COMPRADAS (servos, motores): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR (mangos, figuras): tema sculpt. CHOQUES Y ALCANCE: tema motion. BIBLIOTECA de robótica: tema biblioteca",
+                      "SUPERFICIES: tema surfaces. COMPRADAS, TORNILLOS (screw, nut, washer): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR: tema sculpt. CHOQUES Y ALCANCE: tema motion. BIBLIOTECA: tema biblioteca",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 

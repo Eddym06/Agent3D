@@ -16,7 +16,7 @@ from ...core.errors import A3DError
 from ...core.models import Document, Motor, Pose, Vec3
 from ...core.project import new_id
 from .joints import get_joint, refresh_values
-from .kinematics import DOFS, Mechanism, limits_of, pose_matrix
+from .kinematics import DOFS, Mechanism, chain, limits_of, pose_matrix
 from .mjc import MM, build
 from .shapes import convex_parts, solid
 from .simulate import (
@@ -269,6 +269,10 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
             notes.append("Se comprobó con la geometría real que no se tocan, y se descartó su choque aproximado: "
                          + "; ".join(label(a, b) for a, b in clear) + ".")
     notes += missed(doc, motors, signals, rec, unit_of)
+    if motors:
+        driven = set(motors).union(*(chain(doc, k) for k in motors))
+        if idle := [jm.joint.name for jm in built.joints if jm.joint.id not in driven]:
+            notes.append(f"Sin motor ni objetivo, estas juntas se mueven libres por su peso: {', '.join(idle[:8])}{'…' if len(idle) > 8 else ''}. Para que aguanten, dales un objetivo con su valor actual.")
     summary = summarize(doc, built, rec, draft=p.draft, notes=notes)
     summary["passed_through"] = [{"a": a, "b": b, "names": [doc.parts[a].name, doc.parts[b].name], "first_s": round(t, 3)} for a, b, t in crossed]
     for item in [*summary["contacts"], *summary["passed_through"]]:

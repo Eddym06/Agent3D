@@ -162,7 +162,7 @@ def test_reach_box_cloud_and_point_against_hand_counts():
 
 
 def test_clear_cuts_by_time_and_refuses_impossible_cases():
-    out = make(ARM + "\n  clear corto = time 0.000001 s")
+    out = make(ARM + "\n  clear corto = min 0.01 mm time 0.000001 s")
     c = out.clears[-1]
     assert c.truncated and not c.ok and "Se cortó por tiempo" in c.note
     assert next(x for x in out.checks if x["name"] == "corto")["ok"] is False
@@ -291,3 +291,10 @@ assembly "Barra" {
 def test_dragging_a_size_skips_the_search_and_says_so():
     out = engine.make_assembly(_with("pinza_cremalleras", "  clear libre = time 15 s"), quick=True)
     assert not out.clears and "clear libre" in out.skipped
+
+
+def test_unchanged_travel_is_remembered_and_a_new_size_is_not():
+    first, again = make(ARM), make(ARM)
+    assert [c.to_dict() for c in first.clears] == [c.to_dict() for c in again.clears] and again.clears is not first.clears
+    moved = make(ARM.replace("at [-52 mm, 30 mm, 0]", "at [-52 mm, 300 mm, 0]"))
+    assert not first.clears[0].ok and moved.clears[0].ok, "con el poste lejos ya no choca: no se da el resultado viejo"

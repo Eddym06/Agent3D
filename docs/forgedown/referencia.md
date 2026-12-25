@@ -13,6 +13,7 @@ Redondea aristas. Hazlo al final: no se puede copiar.
 | `edges` | a.top & b.front (entre dos caras), a.top (todas las suyas) o all. Aristas: a.top & b.front, a.top o all | obligatorio; sin nombre |
 | `convex` | Solo las que sobresalen. Palabra suelta, sin valor |  |
 | `concave` | Solo los rincones. Palabra suelta, sin valor |  |
+| `fitting` | Donde quepa: deja vivas las aristas que no lo admiten y dice cuáles. Palabra suelta, sin valor |  |
 
 Caras: `new`, las caras redondeadas.
 
@@ -30,6 +31,7 @@ Achaflana aristas a 45°.
 | `edges` | a.top & b.front (entre dos caras), a.top (todas las suyas) o all. Aristas: a.top & b.front, a.top o all | obligatorio; sin nombre |
 | `convex` | Solo las que sobresalen. Palabra suelta, sin valor |  |
 | `concave` | Solo los rincones. Palabra suelta, sin valor |  |
+| `fitting` | Donde quepa: deja vivas las aristas que no lo admiten y dice cuáles. Palabra suelta, sin valor |  |
 
 Caras: `new`, los chaflanes.
 
@@ -583,6 +585,49 @@ Caras: `sides`, los bordes de las letras; `end`, su cara de arriba.
 ```
 placa = add box [50, 20, 3] mm at [0, 0, 0]
 rotulo = add text "AGENT" size 6 mm h 1 mm on placa.top
+```
+
+### `screw`
+Tornillo métrico comprado, rosca lisa. Su sitio es donde apoya la cabeza; la caña entra hacia abajo (flat y none: a ras).
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | Rosca. Rosca M2…M12 | obligatorio; sin nombre |
+| `length` | Largo bajo la cabeza; en flat y none, el total. Longitud mayor que 0 | obligatorio |
+| `head` | Cabeza: Allen cilíndrica, abombada, avellanada, hexagonal o sin cabeza. `socket` o `button` o `flat` o `hex` o `none` | por defecto socket |
+| `tapped` | Caña con el diámetro del agujero de roscar, para que quepa en un agujero roscado o piloto sin contar como choque. Palabra suelta, sin valor |  |
+
+Caras: `seat`, donde apoya la cabeza; `top`, arriba de la cabeza; `head`, el contorno de la cabeza; `side`, la caña; `end`, la punta; `drive`, el fondo de la llave.
+
+```
+tornillo = add screw M4 length 12 mm at [0, 0, 0]
+```
+
+### `nut`
+Tuerca hexagonal comprada, con el agujero liso al diámetro de la rosca.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | Rosca. Rosca M2…M12 | obligatorio; sin nombre |
+| `lock` | Autoblocante, más alta. Palabra suelta, sin valor |  |
+
+Caras: `start`, la base; `end`, la de arriba; `sides`, las de la llave; `bore`, el agujero.
+
+```
+tuerca = add nut M4 at [0, 0, 0]
+```
+
+### `washer`
+Arandela plana comprada.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | Rosca. Rosca M2…M12 | obligatorio; sin nombre |
+
+Caras: `start`, la base; `end`, la de arriba; `sides`, el canto; `bore`, el agujero.
+
+```
+arandela = add washer M4 at [0, 0, 0]
 ```
 
 ### `gear`

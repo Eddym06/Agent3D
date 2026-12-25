@@ -1899,7 +1899,20 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
         return joints_by_name[name]
 
     pitch: float | None = None
-    if kind in ("gear", "rack"):
+    by_radius = next((i for i, t in enumerate(rest) if kind == "rack" and isinstance(t, s.Name) and t.id == "radius"), None)
+    if by_radius is not None:
+        if by_radius + 1 >= len(rest):
+            raise Wrong("falta el valor de «radius».", "Ejemplo: couple c = rack giro avance radius 7 mm")
+        radius = b.length(value(rest[by_radius + 1], scope))
+        parts = rest[:by_radius] + rest[by_radius + 2:]
+        if len(parts) != 2:
+            raise Wrong("con «radius» solo van las dos uniones, sin engranajes.", "Ejemplo: couple c = rack giro avance radius 7 mm")
+        n1, n2 = _joint_text(parts[0], scope), _joint_text(parts[1], scope)
+        if {_joint_role(lookup(n1), n1), _joint_role(lookup(n2), n2)} != {"turn", "slide"}:
+            raise Wrong("una cremallera se acopla entre una unión de giro y una de avance.", "Usa una revolute y una slider.")
+        turn_name, slide_name = (n1, n2) if _joint_role(lookup(n1), n1) == "turn" else (n2, n1)
+        coupling = CouplingOut(stmt.name, "rack", turn_name, slide_name, radius * math.pi / 180)
+    elif kind in ("gear", "rack"):
         ps = pairs(rest)
         pair_a, pair_b = ps[0], ps[1]
         ja_name, jb_name = pair_a[0], pair_b[0]
@@ -2015,7 +2028,7 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             elif ja.type == "slider" and jb.type == "slider":
                 pass
             else:
-                raise Wrong("una relación sin unidad une dos uniones del mismo tipo de movimiento.", "Usa dos de giro o dos de avance.")
+                raise Wrong("una relación sin unidad une dos uniones del mismo tipo de movimiento.", "Para unir un giro con un avance: rack giro avance radius 7 mm, o screw giro avance pitch 2 mm.")
             coupling = CouplingOut(stmt.name, kind, ja_name, jb_name, manual)
         else:
             if kind != "belt":
@@ -2168,6 +2181,9 @@ def _apart(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bo
     return b.manifold.winding_number(p.reshape(1, 3))[0] == 0 and a.manifold.winding_number(q.reshape(1, 3))[0] == 0
 
 
+FREE = travel.Recent(4000)  # parejas de formas que ya se vio que no se cortan en ese sitio
+
+
 def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) -> list[str]:
     """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar.
     Las piezas de una misma copia de `checked` ya se comprobaron al construir su subconjunto."""
@@ -2205,6 +2221,9 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
                 continue
             if group.get(pieces[i].name, -1) == group.get(pieces[j].name, -2) or _apart(mesh_of(i), mesh_of(j), pieces[i].matrix, pieces[j].matrix):
                 continue
+            pair = (id(pieces[i].body.shape), id(pieces[j].body.shape), np.round(np.linalg.inv(pieces[i].matrix) @ pieces[j].matrix, 9).tobytes())
+            if FREE.get(pair):
+                continue
             got = combine("keep", Body(world_shape(i)), Body(world_shape(j)))
             if got is None:
                 notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
@@ -2213,6 +2232,7 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
                 shared = sum(x.volume() for x in meshbody.shared(got)) if got.mesh else got.volume
                 if shared > 1e-4:
                     raise Wrong(f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³.", "Muévelas con place o deja una holgura entre ellas.")
+            FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
     return notes
 
 
@@ -2312,6 +2332,10 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
         raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if sub.body.mesh else ""))], "forge_failed")
     if sub.out.bought is not None and not any(x.kind == "set" and x.word == "supply" for x in block.body):
         sub.out.settings["supply"] = "buy"
+    if any(x.word == "add" and x.terms and getattr(x.terms[0], "id", None) in ("screw", "nut", "washer") for x in block.body):
+        # Tornillería: comprada y de acero, aunque el conjunto diga otra cosa, si la pieza no lo cambia.
+        own = {x.word for x in block.body if x.kind == "set"}
+        sub.out.settings |= {k: v for k, v in (("supply", "buy"), ("material", "steel")) if k not in own}
     material = sub.out.settings.get("material")
     if material is not None and density is not None:
         sub.out.settings["density"] = str(density(str(material)))
@@ -2704,8 +2728,8 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
 
 
 def make_assembly(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
-                  bought: Callable[[str], Any] | None = None) -> AssemblyResult:
-    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples.
+                  bought: Callable[[str], Any] | None = None, travels: bool = True) -> AssemblyResult:
+    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples. Sin `travels`, las reglas clear y reach se saltan.
     `bought` busca la forma de cada pieza comprada por su identificador: recibe el nombre y devuelve un Shape."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
@@ -2721,21 +2745,25 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     known = {x.name for x in common_stmts if x.kind == "param"}
     if extra := set(params or {}) - known:
         raise A3DError("param_unknown", f"El diseño no tiene la medida {', '.join(sorted(extra))}.", status=422, hint=f"Tiene: {', '.join(sorted(known)) or 'ninguna'}.")
+    late = [x for x in block.body if x.kind in ("clear", "reach")] if not travels else []
+    if late:
+        block.body = [x for x in block.body if x not in late]
     built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought)
+    built.result.skipped += [f"{x.kind} {x.name}" for x in late]
     if len(built.result.pieces) < 2:
         raise s.fail([s.Problem(block.line, "un assembly lleva al menos dos piezas.", "Declara cada pieza con piece nombre \"Etiqueta\" { … } o usa un subconjunto con piezas.")], "forge_failed")
     return built.result
 
 
 def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
-         bought: Callable[[str], Any] | None = None) -> Result | AssemblyResult:
+         bought: Callable[[str], Any] | None = None, travels: bool = True) -> Result | AssemblyResult:
     """Texto → pieza (o conjunto, con make_assembly). `density` da los kg/m³ de un material, para los `must` de masa.
     `original` es la forma de un STEP para `import original`; `bought` da la forma de cada pieza comprada por su identificador."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
     program = s.parse(source)
     if program.assembly is not None:
-        return make_assembly(source, params, original, density, cache, quick, bought)
+        return make_assembly(source, params, original, density, cache, quick, bought, travels)
     e = Engine(program, original, cache, quick, bought=bought)
     material = next((x for x in program.part.body if x.kind == "set" and x.word == "material"), None)
     if material is not None and density is not None:

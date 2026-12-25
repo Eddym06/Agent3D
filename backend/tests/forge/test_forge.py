@@ -57,7 +57,8 @@ def test_every_function_example_runs(name):
 def test_help_and_reference_cover_everything():
     text, page = helping.overview(), helping.reference()
     for e in [*OPS.values(), *SHAPES.values()]:
-        assert f"  {e.name}: " in text and f"### `{e.name}`" in page and e.name in helping.topic(e.name)
+        named = f"{e.name}" in text and f"add {e.name} " in helping.topic("bought") if e.name in ("screw", "nut", "washer") else f"  {e.name}: " in text
+        assert named and f"### `{e.name}`" in page and e.name in helping.topic(e.name)
         assert all(f.kind in KINDS and f.doc for f in e.fields)
     assert len(text) < 10_000, "la ayuda tiene que caber en una lectura"
     assert (ROOT / "docs/forgedown/referencia.md").read_text(encoding="utf-8") == page, "pasa «python -m agent3d.cli skill»"
@@ -441,3 +442,17 @@ def test_a_side_hole_can_be_threaded_and_listed():
     assert "tallar esa rosca" in fails(knob + "rosca = thread lado.side screw M3").message, "llega al otro agujero: se niega con un mensaje, no con un fallo interno"
     plain = "b = add box [20, 20, 12] mm at [0, 0, 0]\nlado = cut cylinder d 2.5 mm h 8 mm at [11, 0, 6] mm dir [-1, 0, 0]\n"
     assert volume(plain + "rosca = thread lado.side screw M3") < volume(plain)
+
+
+def test_a_round_that_does_not_fit_names_the_edge_and_fitting_does_the_rest():
+    text = """forgedown 1
+part "T" {
+  base = add box [40, 40, 10] mm at [0, 0, 0]
+  labio = add box [40, 40, 0.6] mm at [0, 0, 10] mm
+  poste = add cylinder d 10 mm h 20 mm at [0, 0, 5] mm
+  suave = round 3 mm edges poste.end & poste.side + poste.side & labio.top @@
+}"""
+    with pytest.raises(A3DError) as e:
+        engine.make(text.replace("3 mm edges", "6 mm edges").replace("@@", ""))
+    assert "poste" in e.value.message + str(e.value.hint) and "fitting" in str(e.value.hint) + e.value.message
+    assert engine.make(text.replace("@@", "fitting")).body.shape.is_valid

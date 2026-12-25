@@ -213,7 +213,9 @@ def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
                        limit=p.overhang_angle, bed=p.bed)
         out[pid] = {"name": part.name, "material": material, "material_assumed": p.material is None and family(part.material) not in WARP, **result}
     levels = [w["level"] for r in out.values() for w in r["warnings"]]
-    return {"parts": out, "high": levels.count("high"), "medium": levels.count("medium"), "note": _NOTE, **_doubtful(ctx, chosen)}
+    return {"parts": out, "high": levels.count("high"), "medium": levels.count("medium"), "bed": p.bed,
+            **({} if "bed" in p.model_fields_set else {"bed_note": "Cama supuesta de 256 × 256 × 256 mm. Da `bed` con la tuya: print.profiles la dice por el nombre de la impresora."}),
+            "note": _NOTE, **_doubtful(ctx, chosen)}
 
 
 @command("print.slicer", "Estado del laminador")

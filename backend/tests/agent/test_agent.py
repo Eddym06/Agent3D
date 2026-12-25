@@ -326,3 +326,11 @@ def test_arguments_wrapped_in_args_are_understood(prensa):
     """Un modelo real copió la forma de `batch` en una llamada suelta."""
     assert call_tool(prensa, "view", {"args": {"do": "select", "parts": ["p_rod"]}})["ok"]
     assert prensa.project.session.selection.parts == ["p_rod"]
+
+
+def test_the_first_look_at_something_new_is_never_an_empty_grid(rt, run):
+    """Una pieza de 4 mm lejos de donde mira la cámara: se encuadra sola y se dice."""
+    run("forge.create", source='forgedown 1\npart "Chica" {\n  c = add box [4, 4, 4] mm at [4900, 0, 0] mm\n}')
+    out = call_tool(rt, "agent_look", {"width": 200, "height": 160})
+    skip_without_gl(out)
+    assert "reframed" in json.dumps(out["result"], ensure_ascii=False), out
