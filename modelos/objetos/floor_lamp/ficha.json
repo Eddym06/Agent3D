@@ -1,0 +1,48 @@
+{
+  "componente": "lámpara de pie de tres patas de roble con pantalla de lino",
+  "unidades": "mm",
+  "origen": "centro de la huella, en el suelo (z=0). Z arriba. De frente a -Y",
+  "medidas": {
+    "alto": 1520,
+    "pantalla_diametro": [
+      380,
+      460
+    ],
+    "pantalla_alto": 300,
+    "apertura_de_patas": 560
+  },
+  "limites": [
+    [
+      "x",
+      -300,
+      300
+    ],
+    [
+      "y",
+      -300,
+      300
+    ],
+    [
+      "z",
+      0,
+      1525
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "luces": [
+    "pantalla"
+  ],
+  "maximos": {
+    "triangulos": 20000,
+    "mallas": 10,
+    "kB": 1200
+  }
+}

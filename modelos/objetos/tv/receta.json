@@ -1,0 +1,17 @@
+{
+  "side": 512,
+  "faces": 6000,
+  "hulls": 2,
+  "card": {
+    "name": {
+      "es": "Televisor",
+      "en": "TV"
+    },
+    "category": "furniture",
+    "mass": 15,
+    "stands": "table",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/tv"
+  }
+}

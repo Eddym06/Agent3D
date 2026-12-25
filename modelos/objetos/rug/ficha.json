@@ -1,0 +1,43 @@
+{
+  "componente": "alfombra de lana tejida",
+  "unidades": "mm",
+  "origen": "centro de la huella, en el suelo (z=0). Z arriba. De frente a -Y",
+  "medidas": {
+    "tamaño": [
+      2300,
+      1600
+    ],
+    "grosor": 14
+  },
+  "limites": [
+    [
+      "x",
+      -1185,
+      1185
+    ],
+    [
+      "y",
+      -805,
+      805
+    ],
+    [
+      "z",
+      0,
+      24
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 14000,
+    "mallas": 10,
+    "kB": 1500
+  }
+}

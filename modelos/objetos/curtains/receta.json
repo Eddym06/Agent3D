@@ -1,0 +1,17 @@
+{
+  "side": 1024,
+  "faces": 14000,
+  "hulls": 2,
+  "card": {
+    "name": {
+      "es": "Cortinas",
+      "en": "Curtains"
+    },
+    "category": "furniture",
+    "mass": 6,
+    "stands": "wall",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/curtains"
+  }
+}

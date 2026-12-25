@@ -1,0 +1,18 @@
+{
+  "side": 1024,
+  "faces": 6000,
+  "hulls": 1,
+  "card": {
+    "name": {
+      "es": "Alfombra",
+      "en": "Rug"
+    },
+    "category": "furniture",
+    "mass": 9,
+    "stands": "floor",
+    "friction": 0.5,
+    "top": 14,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/rug"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "componente": "par de cortinas de lino abiertas, con su barra",
+  "unidades": "mm",
+  "origen": "centro de la cara trasera, que toca la pared (y=0). Z arriba, z=0 a media altura. Mira a -Y",
+  "medidas": {
+    "barra": [
+      2500,
+      28
+    ],
+    "cada_cortina": [
+      480,
+      2350
+    ],
+    "hueco_central": 1450
+  },
+  "limites": [
+    [
+      "x",
+      -1290,
+      1290
+    ],
+    [
+      "y",
+      -190,
+      1
+    ],
+    [
+      "z",
+      -1200,
+      1200
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 36000,
+    "mallas": 10,
+    "kB": 2000
+  }
+}

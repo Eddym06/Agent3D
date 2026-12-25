@@ -1,0 +1,17 @@
+{
+  "side": 512,
+  "faces": 8000,
+  "hulls": 3,
+  "card": {
+    "name": {
+      "es": "Lámpara de pie",
+      "en": "Floor lamp"
+    },
+    "category": "furniture",
+    "mass": 4.5,
+    "stands": "floor",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/floor_lamp"
+  }
+}

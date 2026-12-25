@@ -1,0 +1,18 @@
+{
+  "side": 512,
+  "faces": 7000,
+  "hulls": 1,
+  "glass": true,
+  "card": {
+    "name": {
+      "es": "Ventana",
+      "en": "Window"
+    },
+    "category": "furniture",
+    "mass": 35,
+    "stands": "wall",
+    "friction": 0.5,
+    "license": "Agent3D",
+    "origin": "modelos/objetos/window"
+  }
+}

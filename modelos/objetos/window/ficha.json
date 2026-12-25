@@ -1,0 +1,49 @@
+{
+  "componente": "ventana de dos hojas, cerrada, con marco y alféizar",
+  "unidades": "mm",
+  "origen": "centro de la cara trasera, que toca la pared (y=0). Z arriba, z=0 a media altura. Mira a -Y",
+  "medidas": {
+    "hueco": [
+      1400,
+      1500
+    ],
+    "marco": 60,
+    "fondo": 90,
+    "alfeizar": [
+      1560,
+      140,
+      30
+    ]
+  },
+  "limites": [
+    [
+      "x",
+      -785,
+      785
+    ],
+    [
+      "y",
+      -150,
+      1
+    ],
+    [
+      "z",
+      -790,
+      790
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 14000,
+    "mallas": 10,
+    "kB": 1000
+  }
+}

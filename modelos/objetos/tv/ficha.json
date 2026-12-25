@@ -1,0 +1,45 @@
+{
+  "componente": "televisor plano de 55 pulgadas, apagado, sobre dos patas",
+  "unidades": "mm",
+  "origen": "centro de la huella, en el mueble (z=0). Z arriba. De frente a -Y",
+  "medidas": {
+    "panel": [
+      1230,
+      710,
+      28
+    ],
+    "altura_hasta_el_panel": 65,
+    "fondo_de_patas": 250
+  },
+  "limites": [
+    [
+      "x",
+      -617,
+      617
+    ],
+    [
+      "y",
+      -130,
+      130
+    ],
+    [
+      "z",
+      0,
+      780
+    ]
+  ],
+  "nodos": {
+    "body": {
+      "en": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "maximos": {
+    "triangulos": 16000,
+    "mallas": 10,
+    "kB": 1000
+  }
+}
