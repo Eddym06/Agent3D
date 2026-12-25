@@ -1,0 +1,8 @@
+{
+  "name": {"es": "Caja de herramientas", "en": "Toolbox"},
+  "category": "tools",
+  "size": [400.0, 270.5, 304.7],
+  "mass": 4.2,
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/metal_toolbox"
+}

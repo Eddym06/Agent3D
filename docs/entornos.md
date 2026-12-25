@@ -2,7 +2,7 @@
 
 Notas para recrear en Agent3D los entornos de 3D Builds (24-12-2026). Cómo se hace uno, con qué calidad y cómo se entrega está en la skill [`entornos`](../.agents/skills/entornos/SKILL.md).
 
-Los nombres salen del apartado de entornos de su ayuda; todavía no hay nada de esto hecho aquí. Hoy la Demo tiene un solo taller.
+Los nombres salen del apartado de entornos de su ayuda. **Aquí ya están hechos la base (biblioteca, hojas de lugar y montador) y dos lugares, el taller y el jardín, hechos solo con datos** (25-12-2026; `docs/reports/entornos/base.md`).
 
 ## Entornos ya amueblados (38)
 
@@ -72,7 +72,7 @@ Primero la biblioteca y después los lugares: objetos y personajes reutilizables
 3. Un lugar nuevo es un archivo de datos. Si hace falta código, falta una pieza en la biblioteca.
 4. Partir de otro lugar y quitar o cambiar objetos.
 
-En pausa desde el 24-12-2026 por decisión de la persona, hasta terminar la robótica.
+Hecho el 25-12-2026: los puntos 1, 3 y 4. Falta el 2, las órdenes comunes para personajes.
 
 ## Personajes
 

@@ -18,6 +18,11 @@ La forma más rápida de enseñar que algo funciona: un taller de aspecto real, 
 4. Para cambiar objetos, botones o cifras: `demo(do="get")`, `demo(do="edit")` con las listas enteras y otra vez `demo(do="open")`. Son datos: cada botón es una lista de pasos `drive`, `spin`, `free` o `pull`, siempre con fuerza limitada.
 5. Lo que se supone (fuerza de la mano, paso de rosca) está en `assumptions`: dilo al enseñarla. El movimiento es simulado con cuerpos rígidos; el taller y la mano son dibujo.
 
+### Dónde se pone
+- `demo(do="places")` da los lugares; `demo(do="open", place="garden")` lo abre ahí. Un diseño pequeño va a la mesa y uno grande, al suelo si lo hay.
+- Añadir algo: `demo(do="get", catalog=true)` y `demo(do="edit", add={"model": "laptop", "near": "work"})`. Busca hueco solo; no calcules coordenadas.
+- Un lugar propio parte de otro y dice solo lo que cambia: `demo(do="save_place", id="limpio", sheet={"like": "workshop", "without": ["lamp"], "name": {"es": "Taller limpio"}})`. Mira antes una hoja entera con `demo(do="places", place="workshop")`: `loose` son los objetos sueltos, con física; `decor`, lo fijo, que no choca.
+
 ## Errores comunes
 - **Fiarse de una captura con `source: "server"`:** sin navegador abierto no salen los objetos, las manos ni la escena en pausa. Compruébala con `scenes(do="get")` y `time`.
 - **Decir que «funciona» por una acción ilustrada.** Solo lo que tiene `basis: "simulated"` sale de la física.

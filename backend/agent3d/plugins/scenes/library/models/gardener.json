@@ -1,0 +1,13 @@
+{
+  "name": {"es": "Jardinera", "en": "Gardener"},
+  "category": "people",
+  "size": [430, 590, 1675],
+  "mass": 67,
+  "stands": "floor",
+  "friction": 0.65,
+  "source": "actor",
+  "sits": false,
+  "space": 346,
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/actors"
+}

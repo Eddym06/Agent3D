@@ -1,0 +1,9 @@
+{
+  "name": {"es": "Alicates", "en": "Pliers"},
+  "category": "tools",
+  "size": [55.3, 18.0, 179.8],
+  "mass": 0.2,
+  "stands": "wall",
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/pliers"
+}

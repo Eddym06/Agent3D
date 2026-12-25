@@ -1,0 +1,11 @@
+{
+  "name": {"es": "Pelota", "en": "Ball"},
+  "category": "toys",
+  "size": [104, 104, 104],
+  "mass": 0.22,
+  "friction": 0.65,
+  "shapes": [{"kind": "sphere", "radius": 52, "at": [0, 0, 52]}],
+  "source": "code",
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/made.ts"
+}

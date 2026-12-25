@@ -53,7 +53,7 @@
   background: transparent; border: 0; border-radius: var(--r-sm); color: inherit; font: inherit; cursor: pointer; font-size: 13px; padding: 7px;
 }
 .demo-catalog button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
-.demo-catalog input, .demo-catalog select {
+.demo-catalog input, .demo-catalog select, .demo-place {
   font: inherit; font-size: 13px; color: inherit; padding: 8px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--border);
 }
 .demo-catalog select { width: 100%; }

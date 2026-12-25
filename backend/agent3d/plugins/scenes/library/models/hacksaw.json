@@ -1,0 +1,9 @@
+{
+  "name": {"es": "Sierra de arco", "en": "Hacksaw"},
+  "category": "tools",
+  "size": [446.7, 29.5, 98.4],
+  "mass": 0.5,
+  "stands": "wall",
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/rusted_hacksaw"
+}

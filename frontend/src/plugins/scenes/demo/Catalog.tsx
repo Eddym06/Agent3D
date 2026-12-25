@@ -9,7 +9,7 @@ import { getLocale } from "../locale";
 import { useDemo } from "./state";
 import type { DemoActor, DemoData } from "./types";
 
-interface Item { model: string; category: string; name: string; actor: boolean; size: number[] }
+interface Item { model: string; category: string; name: string; actor: boolean; sits: boolean; size: number[] }
 type Change = { add: { model: string } } | { remove: string } | { move: { id: string; position?: number[]; behavior?: string; rotation?: number } };
 type Selection = { id: string; model: string; position: number[]; behavior?: DemoActor["behavior"] };
 const clean = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -37,15 +37,15 @@ export function Catalog({ data, did }: { data: DemoData; did: string }) {
   useEffect(() => {
     if (!opened) return;
     let left = false;
-    void run<{ catalog: Item[] }>("scenes.demo_get", { catalog: true, language }).then(async (r) => {
+    void run<{ catalog: Item[] }>("scenes.demo_get", { catalog: true, demo: did, language }).then(async (r) => {
       if (left || !r) return;
       setItems(r.catalog);
-      const { previews } = await import("./places/garden/preview");
-      const pics = await previews(r.catalog.map((v) => v.model));
+      const { previews } = await import("../library/preview");
+      const pics = await previews(r.catalog, (some) => { if (!left) setImages(some); });
       if (!left) setImages(pics);
     }).catch(() => { if (!left) setError(t("demo.previewError")); });
     return () => { left = true; };
-  }, [opened, language]);
+  }, [opened, language, did]);
 
   async function edit(change: Change) {
     if (busy || saving) return;
@@ -113,7 +113,7 @@ export function Catalog({ data, did }: { data: DemoData; did: string }) {
       }}>
       <div className="demo-catalog-top">
         <button type="button" aria-pressed={tab === "add"} onClick={() => { setTab("add"); setMoving(false); }}>{t("demo.add")}</button>
-        <button type="button" aria-pressed={tab === "edit"} onClick={() => setTab("edit")}>{t("demo.inGarden")} ({picked.length})</button>
+        <button type="button" aria-pressed={tab === "edit"} onClick={() => setTab("edit")}>{t("demo.inPlace")} ({picked.length})</button>
         <IconButton icon={X} label={t("demo.exit")} onClick={() => panel.current?.hidePopover()} />
       </div>
       {tab === "add" ? <>
@@ -148,7 +148,7 @@ export function Catalog({ data, did }: { data: DemoData; did: string }) {
           <Button disabled={busy || saving} icon={ArrowRight} aria-pressed={moving} onClick={() => setMoving(!moving)}>{t("demo.move")}</Button>
           <IconButton disabled={busy || saving} icon={Trash} label={t("demo.remove")} onClick={() => void edit({ remove: current.id })} />
           {model.actor && <select value={current.behavior} aria-label={t("demo.behavior")} onChange={(e) => void edit({ move: { id: current.id, behavior: e.target.value } })}>
-            {["wander", "stay", ...(model.model === "gardener" ? [] : ["sit"])].map((v) => <option value={v} key={v}>{t("demo." + v)}</option>)}
+            {["wander", "stay", ...(model.sits ? ["sit"] : [])].map((v) => <option value={v} key={v}>{t("demo." + v)}</option>)}
           </select>}
           {moving && <p role="status">{t("demo.point")}</p>}
         </div>}

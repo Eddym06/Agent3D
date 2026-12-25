@@ -1,0 +1,10 @@
+{
+  "name": {"es": "Guantes", "en": "Gloves"},
+  "category": "garden",
+  "size": [156, 174, 34],
+  "mass": 0.14,
+  "friction": 0.65,
+  "source": "code",
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/made.ts"
+}

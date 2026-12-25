@@ -1,0 +1,13 @@
+{
+  "name": {"es": "Banco", "en": "Bench"},
+  "category": "furniture",
+  "size": [1360, 560, 865],
+  "mass": 32,
+  "loose": false,
+  "stands": "floor",
+  "top": 450,
+  "friction": 0.65,
+  "source": "code",
+  "license": "Agent3D",
+  "origin": "frontend/src/plugins/scenes/library/made.ts"
+}

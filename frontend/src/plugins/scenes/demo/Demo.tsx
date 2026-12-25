@@ -2,6 +2,7 @@
 import { ArrowClockwise, HandGrabbing, Info, X } from "@phosphor-icons/react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Box3, Vector3 } from "three";
+import { run } from "../../../core/api";
 import type { Camera } from "../../../core/contract.gen";
 import { num, t } from "../../../core/i18n";
 import { getScene, type SceneApi, withScene } from "../../../core/scene";
@@ -14,6 +15,8 @@ import type { Show } from "./show";
 import { ChangeButton } from "../../notes/panels";
 import { demoItem, enterDemo, exitDemo, leaveDemo, openDemo, press, resetDemo, useDemo } from "./state";
 import type { DemoData } from "./types";
+import type { PlaceKit } from "../places/types";
+import { getLocale } from "../locale";
 import { Catalog } from "./Catalog";
 import "./demo.css";
 
@@ -85,10 +88,19 @@ function About({ data }: { data: DemoData }) {
   </>;
 }
 
+/** Dónde está la demo. La lista la da el servidor: un lugar propio aparece solo. */
+function PlacePicker({ place, busy }: { place: string; busy: boolean }) {
+  const [all, setAll] = useState<{ id: string; name: Record<string, string> }[]>([]), language = getLocale();
+  useEffect(() => { void run<{ places: typeof all }>("scenes.places", {}, { quiet: true }).then((r) => { if (r) setAll(r.places); }); }, [place]);
+  return <select className="demo-place" aria-label={t("demo.place")} disabled={busy} value={place} onChange={(e) => void openDemo(false, e.target.value)}>
+    {(all.length ? all : [{ id: place, name: {} as Record<string, string> }]).map((p) => <option key={p.id} value={p.id}>{p.name[language] ?? Object.values(p.name)[0] ?? p.id}</option>)}
+  </select>;
+}
+
 export function Demo() {
   const doc = useStore((s) => s.document), { id, busy, failed, dragged, holding } = useDemo(), live = useLive((s) => s.id), scene = useLive((s) => s.scene), broken = useLive((s) => s.state?.broken), theme = useSettledTheme();
   // `doc` cambia con cada edición: la demo solo se vuelve a montar si cambian sus datos o la física empieza de nuevo.
-  const focus = useRef<Camera | null>(null), [wide, setWide] = useState(false);
+  const focus = useRef<Camera | null>(null), [wide, setWide] = useState(false), [kit, setKit] = useState<PlaceKit | null>(null), wideView = kit?.sheet.view.wide;
   const data = doc && id ? demoItem(id)?.data ?? null : null, [ready, setReady] = useState(false), area = useRef<HTMLDivElement>(null), before = useRef<Camera | null>(null), empty = Object.keys(doc?.parts ?? {}).length === 0;
 
   useEffect(() => {
@@ -101,17 +113,19 @@ export function Demo() {
   useEffect(() => withScene((s) => () => { if (before.current) void s.flyTo(before.current, 0); }), []);
 
   useEffect(() => {
-    if (!data || !live || scene !== id) return;
+    if (!data || !id || !live || scene !== id) return;
     let stop = false, show: Show | null = null, unfollow = () => {};
     const off = withScene((view) => {
-      void Promise.all([import("./show"), import("./places").then((m) => m.prepare(data.place))]).then(([{ mountDemo, enterCamera, frameOf }, assets]) => {
+      void Promise.all([import("./show"), import("../places").then((m) => m.prepare(id))]).then(([{ mountDemo, enterCamera, frameOf }, place]) => {
         if (stop) return;
-        show = mountDemo(view, data, assets);
+        setKit(place.kit);
+        const look = place.kit.sheet.view;
+        show = mountDemo(view, data, place);
         const box = new Box3(), one = new Box3(), all = useStore.getState().document!;
         for (const p of Object.values(all.parts)) { const g = all.geometries[p.geometry]; if (g) box.union(one.set(new Vector3(...g.bbox_min), new Vector3(...g.bbox_max)).translate(new Vector3(...p.pose.position))); }
-        focus.current = frameOf(data, box);
+        focus.current = frameOf(data, box, look);
         setWide(false);
-        enterCamera(view, data, box);
+        enterCamera(view, data, box, look);
         if (area.current) unfollow = follow(view, area.current, show);
         // Los sombreadores se compilan en el primer dibujo: se descubre cuando ya se ha visto.
         requestAnimationFrame(() => requestAnimationFrame(() => { if (!stop) setReady(true); }));
@@ -145,16 +159,15 @@ export function Demo() {
         <div className="demo-what"><h2>{data.title}</h2><Badge basis="simulated" /></div>
         {broken ? <p className="demo-hint" role="alert">{t("demo.broken")}</p> : <Readouts data={data} />}
         <div className="demo-tools">
-          <Button disabled={busy} onClick={() => void openDemo(false, data.place === "garden" ? "workshop" : "garden")}>
-            {data.place === "garden" ? t("demo.workshop") : t("demo.garden")}
-          </Button>
-          {data.place === "garden" && <Button onClick={() => {
-            const [x, y] = data.center, k = Math.max(1, data.bench[0] / 3600), ground = data.table_z - (data.bench[0] === 1600 ? 750 : 0);
+          <PlacePicker place={data.place} busy={busy} />
+          {wideView && <Button onClick={() => {
+            const [x, y] = data.center, k = Math.max(1, data.bench[0] / 3600), ground = data.table_z - (kit?.on === "table" ? kit.sheet.table?.height ?? 0 : 0);
+            const at = (v: [number, number, number]): [number, number, number] => [x + v[0] * k, y + v[1] * k, ground + v[2] * k];
             if (wide && focus.current) void getScene()?.flyTo(focus.current, 580);
-            else void getScene()?.flyTo({ position: [x - 130 * k, y - 4550 * k, ground + 1490 * k], target: [x, y + 270, ground + 842 * k], fov: 39, projection: "perspective", up: [0, 0, 1] }, 580);
+            else void getScene()?.flyTo({ position: at(wideView.position), target: at(wideView.target), fov: wideView.fov, projection: "perspective", up: [0, 0, 1] }, 580);
             setWide(!wide);
           }}>{wide ? t("demo.focus") : t("demo.wide")}</Button>}
-          {data.place === "garden" && id && <Catalog data={data} did={id} />}
+          {id && <Catalog data={data} did={id} />}
           <About data={data} />
           <ChangeButton />
           <Button icon={ArrowClockwise} onClick={() => void resetDemo()} aria-keyshortcuts="R">{t("demo.reset")}</Button>

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { LIMITS } from "../../hands/anatomy";
 import { graspAt } from "./grasp";
 import { frameOf } from "./show";
+import type { View } from "../places/types";
 import type { DemoData } from "./types";
 
 const look = new Vector3(-0.28, 0.9, -0.36).normalize(), up = new Vector3(0, 0, 1);
@@ -40,7 +41,7 @@ describe("agarre sobre la geometría", () => {
 
 it("la cámara de salida mira al conjunto desde delante y por encima", async () => {
   const { Box3 } = await import("three"), d = { camera: null, table_z: 0, center: [0, 0], bench: [1900, 800] } as unknown as DemoData;
-  const c = frameOf(d, new Box3(new Vector3(-80, -45, 0), new Vector3(80, 45, 60)));
+  const c = frameOf(d, new Box3(new Vector3(-80, -45, 0), new Vector3(80, 45, 60)), { toward: [0.3, -1, 0.4], fov: 31, framing: "close" } as View);
   expect(c.position[1]).toBeLessThan(-250);
   expect(c.position[2]).toBeGreaterThan(100);
 });

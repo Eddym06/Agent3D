@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 251 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 253 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1611,8 +1611,16 @@ Borra una escena. No toca las piezas ni las simulaciones. Se puede deshacer.
 ### demo(do="open")
 *Abrir la demo en vivo* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Pone el conjunto abierto en un taller, a su escala y funcionando con física de verdad: objetos sueltos que se cogen, botones que accionan sus juntas con esfuerzo limitado y cifras en vivo. Sirve para cualquier conjunto: si no hay demo guardada, la propone a partir de las juntas, la guarda (se deshace) y la abre. Lo que no sale del diseño queda en `assumptions`. Después: demo(do="press") para pulsar un botón, motion_live(do="pull") para coger algo (`part` admite el id de un objeto), motion_live(do="read") para leer y agent_look para verla. Para cambiarla, demo(do="edit"). El movimiento es simulado con cuerpos rígidos; el taller y las manos, dibujados.
+Pone el conjunto abierto en su entorno, a su escala y funcionando con física de verdad: objetos sueltos que se cogen, botones que accionan sus juntas con esfuerzo limitado y cifras en vivo. Sirve para cualquier conjunto: si no hay demo guardada, la propone a partir de las juntas, la guarda (se deshace) y la abre. Lo que no sale del diseño queda en `assumptions`. Después: demo(do="press") para pulsar un botón, motion_live(do="pull") para coger algo (`part` admite el id de un objeto), motion_live(do="read") para leer y agent_look para verla. Para cambiarla, demo(do="edit"). El movimiento es simulado con cuerpos rígidos; el entorno y las manos, dibujados.
 
+- `actors` (lista de objeto)
+  - `id`* (texto)
+  - `model`* (texto): Personaje de demo(do="get")(catalog=true)
+  - `position`* (3 × número)
+  - `rotation` (número; de -360 a 360): Grados alrededor de Z
+  - `behavior` (`wander` / `stay` / `sit`)
+  - `zone`* (4 × número): x, y, semiancho y semifondo en mm
+- `place` (texto): Dónde: id de demo(do="places")
 - `demo` (texto): Abrir esta; si falta, la última del proyecto o, si no hay ninguna, una nueva
 - `fresh` (sí/no; por defecto `false`): Proponer otra vez la demo con el diseño de ahora, en lugar de la guardada
 - `language` (`es` / `en`): Idioma de los botones y cifras que se proponen; si falta, el que ya tenía o español
@@ -1631,14 +1639,36 @@ Borra una demo guardada. No toca las piezas. Se puede deshacer.
 ### demo(do="edit")
 *Cambiar la demo* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituyen enteras y lo demás no cambia. Son datos, no código: cada botón es una lista de pasos (drive, spin, free, pull) con esfuerzo limitado. Con demo(do="get") lees la actual. Vuelve a abrirla con demo(do="open") para que la física lo recoja.
+add={model,near?}, move={id,position?} o remove=id: se coloca solo donde haya hueco. Lee modelos con demo(do="get")(catalog=true). Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituyen enteras y lo demás no cambia. Son datos, no código: cada botón es una lista de pasos (drive, spin, free, pull) con esfuerzo limitado. Con demo(do="get") lees la actual. Vuelve a abrirla con demo(do="open") para que la física lo recoja.
 
+- `add` (objeto)
+  - `model`* (texto): Id de catálogo de demo(do="get")(catalog=true)
+  - `id` (texto)
+  - `near` (texto): Id junto al que se busca espacio
+  - `position` (3 × número): Centro de la base en mm. Se ajusta Z al apoyo
+  - `rotation` (número; de -360 a 360)
+  - `behavior` (`wander` / `stay` / `sit`)
+- `move` (objeto)
+  - `id`* (texto)
+  - `near` (texto)
+  - `position` (3 × número)
+  - `rotation` (número; de -360 a 360)
+  - `behavior` (`wander` / `stay` / `sit`)
+- `remove` (texto)
+- `actors` (lista de objeto)
+  - `id`* (texto)
+  - `model`* (texto): Personaje de demo(do="get")(catalog=true)
+  - `position`* (3 × número)
+  - `rotation` (número; de -360 a 360): Grados alrededor de Z
+  - `behavior` (`wander` / `stay` / `sit`)
+  - `zone`* (4 × número): x, y, semiancho y semifondo en mm
+- `place` (texto): Cambia de lugar y vuelve a proponer
 - `demo` (texto): Si falta, la última
 - `title` (texto)
 - `props` (lista de objeto): Sustituye todos los objetos
   - `id`* (texto)
   - `name`* (texto)
-  - `model` (`box` / `cylinder` / `sphere` / `screwdriver` / `tape_measure` / `tape_roll` / `wrench` / `hammer`): box, cylinder (eje Z) y sphere usan `size` y `look`; los demás son modelos con su tamaño y su masa reales
+  - `model` (texto): box, cylinder (eje Z) y sphere usan `size` y `look`; los demás, de demo(do="get")(catalog=true), traen tamaño y masa reales
   - `size` (3 × número): mm. En cylinder [diámetro, diámetro, alto]; en sphere manda el primero. Los modelos no lo usan
   - `look` (`wood` / `steel` / `brass` / `rubber` / `plastic`): Acabado y densidad de box, cylinder y sphere
   - `position`* (3 × número): mm del mundo: centro de su base
@@ -1700,9 +1730,11 @@ Cambia los objetos, botones o cifras de la demo guardada; las listas se sustituy
 ### demo(do="get")
 *Leer la demo* · consulta
 
-La demo entera, con todos sus datos: objetos, botones, cifras, calzo, banco y lo que se ha supuesto.
+Con catalog=true lees el catálogo para add y move. La demo entera, con todos sus datos: objetos, botones, cifras, calzo, banco y lo que se ha supuesto.
 
-- `demo` (texto): Si falta, la última
+- `demo` (texto)
+- `catalog` (sí/no; por defecto `false`): Lista de modelos que caben en ese lugar: categoría, tamaño mm, masa kg y agarre
+- `language` (`es` / `en`; por defecto `"es"`)
 
 
 ### demo(do="press")
@@ -1740,6 +1772,27 @@ Una escena completa. Cada acción lleva `basis` (simulated o illustrated) y, si 
 
 Escenas de uso y demos en vivo (`demos`, se abren con demo(do="open")) del proyecto, con lo que se mueve en cada una, si es simulado o ilustrado y qué no cuadra (`warnings`).
 
+
+### demo(do="save_place")
+*Guardar un lugar propio* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Guarda en el proyecto un lugar hecho con datos: `like` dice de cuál parte, `without` qué ids quita y lo demás cambia o añade por id. mm desde el centro del diseño; en `decor`, Y desde el borde del fondo. Mira una hoja con demo(do="places")(place=id).
+
+- `id`* (texto)
+- `sheet`* (objeto): Hoja con lo que cambia respecto a `like`. null = borrar el lugar
+
+`demo({"do": "save_place", "id": "clean_shop", "sheet": {"like": "workshop", "without": ["lamp", "oil_can"], "name": {"es": "Taller despejado", "en": "Clean workshop"}, "decor": [{"id": "laptop", "model": "laptop", "at": [-270, -190, 0], "turn": [0, 0, 20]}]}})`  
+
+### demo(do="places")
+*Lugares para la demo* · consulta
+
+Lugares donde poner la demo, con lo que hay en cada uno. Se elige con demo(do="open")(place=id); con demo(do="save_place") haces uno a partir de otro.
+
+- `place` (texto): Da su hoja entera, para copiarla o partir de ella
+- `demo` (texto): Da todo lo que hace falta para dibujar esa demo
+
+`demo({"do": "places"})`  
+`demo({"do": "places", "place": "workshop"})`  
 
 ### scenes(do="play")
 *Reproducir escena* · cambia la vista; no entra en el historial

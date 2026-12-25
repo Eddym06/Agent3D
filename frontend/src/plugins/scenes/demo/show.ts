@@ -1,4 +1,4 @@
-/** Pone la demo en el visor: el taller, los objetos que mueve la física, la mano y el arrastre con el puntero. */
+/** Pone la demo en el visor: el lugar, los objetos que mueve la física, la mano y el arrastre con el puntero. */
 import { Box3, Color, type Mesh, Matrix4, Quaternion, Raycaster, Vector2, Vector3 } from "three";
 import { run } from "../../../core/api";
 import type { Camera, Pose } from "../../../core/contract.gen";
@@ -16,38 +16,40 @@ import { graspAt, type Hold } from "./grasp";
 import { Pipeline } from "./pipeline";
 import { useDemo } from "./state";
 import type { DemoData } from "./types";
-import type { Build } from "./places";
+import type { Prepared } from "../places";
+import type { View } from "../places/types";
 
 const ONE = new Vector3(1, 1, 1), STRENGTH = 150;
 const SCALES = [1, 0.86, 0.74, 0.62, 0.5];
 
 /** Encuadre de salida: el conjunto en el centro y sitio arriba para los botones. */
-export function frameOf(d: DemoData, box: Box3): Camera {
+export function frameOf(d: DemoData, box: Box3, view: View): Camera {
   if (d.camera) return d.camera;
-  if (d.place === "garden") {
-    const target = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
-    const radius = Math.max(125, size.x * 0.57 + size.y * 0.26, (box.max.z - d.table_z) * 1.24);
-    target.z += radius * 0.1;
-    const position = target.clone().addScaledVector(new Vector3(0.29, -1, 0.17).normalize(), radius / Math.tan(Math.PI / 10));
-    return { position: position.toArray(), target: target.toArray(), up: [0, 0, 1], fov: 36, projection: "perspective" };
+  const c = box.getCenter(new Vector3()), s = box.getSize(new Vector3()), dir = new Vector3(...view.toward).normalize(), target = c.clone();
+  let reach: number;
+  if (view.framing === "low") { // Cámara baja, con el lugar detrás.
+    reach = Math.max(125, s.x * 0.57 + s.y * 0.26, (box.max.z - d.table_z) * 1.24);
+    target.z += reach * 0.1;
+  } else {
+    reach = Math.max(Math.hypot(s.x, s.y) * 0.5 + 62, s.z * 0.9 + 30, 95);
+    target.z = d.table_z + (c.z - d.table_z) * 0.9 + reach * 0.06;
   }
-  const c = box.getCenter(new Vector3()), s = box.getSize(new Vector3()), reach = Math.max(Math.hypot(s.x, s.y) * 0.5 + 62, s.z * 0.9 + 30, 95), dir = new Vector3(0.3, -1, 0.4).normalize();
-  const target = new Vector3(c.x, c.y, d.table_z + (c.z - d.table_z) * 0.9 + reach * 0.06);
-  return { position: target.clone().addScaledVector(dir, reach / Math.tan((15.5 * Math.PI) / 180)).toArray(), target: target.toArray(), up: [0, 0, 1], fov: 31, projection: "perspective" };
+  return { position: target.clone().addScaledVector(dir, reach / Math.tan((view.fov * Math.PI) / 360)).toArray(), target: target.toArray(), up: [0, 0, 1], fov: view.fov, projection: "perspective" };
 }
 
 export interface Show { /** Punto del que cuelga un botón, en el mundo. */ anchor(id: string): Vec3 | null; dispose(): void }
 
-export function mountDemo(scene: SceneApi, d: DemoData, build: Build): Show {
-  const dark = themed("--bg").reduce((a, b) => a + b, 0) < 380, shop = build(d, scene.three.renderer, dark), pipeline = new Pipeline(), offs: (() => void)[] = [];
+export function mountDemo(scene: SceneApi, d: DemoData, place: Prepared): Show {
+  const { view } = place.kit.sheet;
+  const dark = themed("--bg").reduce((a, b) => a + b, 0) < 380, shop = place.build(d, scene.three.renderer, dark), pipeline = new Pipeline(), offs: (() => void)[] = [];
   const density = Math.min(devicePixelRatio, 2);
   let level = density > 1.6 ? 3 : density > 1.1 ? 1 : 0;
-  const aperture = d.place === "garden" ? 0.21 : dark ? 0.62 : 0.55;
+  const aperture = view.blur[dark ? 1 : 0];
   const studio: Studio = { ...shop.studio, outline: null, scale: SCALES[level]!, render(r, s, c, focus) {
-    if (d.place !== "garden") return pipeline.render(r, s, c, focus, aperture);
+    if (view.far === null) return pipeline.render(r, s, c, focus, aperture);
     // El recorte automático del visor se ajusta a la pieza. Sólo el decorado necesita ver hasta el cielo.
     const far = c.far;
-    c.far = Math.max(24000, far);
+    c.far = Math.max(view.far, far);
     c.updateProjectionMatrix();
     try {
       pipeline.render(r, s, c, focus, aperture);
@@ -149,7 +151,7 @@ export function mountDemo(scene: SceneApi, d: DemoData, build: Build): Show {
     if (!to) return;
     to.z = Math.max(to.z, held.low);
     const [cx, cy] = d.center, [w, t] = d.bench;
-    to.x = Math.min(Math.max(to.x, cx - w * (d.place === "garden" ? 0.48 : 0.36)), cx + w * (d.place === "garden" ? 0.48 : 0.36));
+    to.x = Math.min(Math.max(to.x, cx - w * view.drag), cx + w * view.drag);
     to.y = Math.min(Math.max(to.y, cy - t * 0.33), cy + t * 0.4);
     held.aim.copy(to);
     void send({ part: held.id, to: to.toArray(), seconds: 0, hold: true, strength: STRENGTH, steady: true });
@@ -246,8 +248,8 @@ export function mountDemo(scene: SceneApi, d: DemoData, build: Build): Show {
 }
 
 /** Lleva la cámara a la demo con un acercamiento corto. */
-export function enterCamera(scene: SceneApi, d: DemoData, box: Box3) {
-  const end = frameOf(d, box);
+export function enterCamera(scene: SceneApi, d: DemoData, box: Box3, view: View) {
+  const end = frameOf(d, box, view);
   if (!motionScale()) { void scene.flyTo(end, 0); return; }
   const t = new Vector3(...end.target), from = new Vector3(...end.position).sub(t).multiplyScalar(1.32).applyAxisAngle(new Vector3(0, 0, 1), -0.16).add(t);
   void scene.flyTo({ ...end, position: from.toArray() }, 0).then(() => scene.flyTo(end, 1500));

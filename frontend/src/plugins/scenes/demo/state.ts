@@ -15,7 +15,7 @@ export const demoItem = (id: string | null): DemoItem | null => (id ? (useStore.
 let from = "assemble";
 useStore.subscribe((s, p) => { const old = p.session?.mode; if (s.session?.mode === "demo" && old && old !== "demo") from = old; });
 
-export async function openDemo(fresh = false, place?: DemoItem["data"]["place"]) {
+export async function openDemo(fresh = false, place?: string) {
   if (get().busy) return;
   set({ busy: true, failed: false });
   try {
