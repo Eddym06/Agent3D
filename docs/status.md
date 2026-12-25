@@ -86,6 +86,10 @@ No se empieza hasta que lo actual esté completo y en `main`.
 4. **Deformación de impresión:** plan en `docs/deformacion-impresion.md`; se apoya en el cálculo de calor.
 5. **Piezas flexibles en movimiento:** muelles, clips y mecanismos de una sola pieza.
 
+Reparto propuesto: DeepSeek, 1, 2, 3 y 5 por partes pequeñas, cada una revisada contra cuentas a mano; el 4 lo hará Claude Sonnet, cuando el dueño lo diga.
+
+**Aire y líquidos (idea del dueño, para después):** simulador propio, acelerado y pensado para lo práctico: cuánto empuja y frena el aire a una pieza (un alerón), cómo entra y se mueve por una carcasa y cuánto calor retira de los componentes; con líquidos, lo mismo en tubos, canales y depósitos. Su precisión se mide contra casos publicados y contra un programa de referencia, y se dice en cada resultado.
+
 ## Ideas para después
 - **Simulador de deformaciones de impresión** (lo quiere el dueño, después de la robótica): plan en `docs/deformacion-impresion.md`.
 
