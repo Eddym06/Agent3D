@@ -45,6 +45,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "safety": _group("Revisión de riesgos", "safety", "set_context review note", report="safety.get_report"),
     "fits": _group("Ajustes y probetas", "fits", "recommend check create_coupon remove_coupon record forget list"),
     "print_prepare": _group("Preparar la impresión", "print", "setup include parts profiles orient layout programs slicer install_slicer"),
+    "export": _group("Exportar", "export", "model outline"),
     "print_make": _group("Revisar, buscar la mejor opción y laminar", "print", "check explore options choose slice"),
     "print_simulator": _group("Simular la impresora y abrir en otro programa", "print", "simulate machine open"),
     "cnc": _group("Fresadora simulada", "cnc", "simulate machine"),

@@ -262,20 +262,23 @@ def test_gear_couplings_signs_and_a_three_wheel_train():
     assert out.couplings[0].ratio * out.couplings[1].ratio == pytest.approx(20 / 40)
 
 
-def test_a_triangle_of_three_gears_is_refused_as_a_contradiction():
+def test_a_loop_whose_ratios_do_not_close_is_refused():
+    # Dos engranes devuelven el sentido de giro; una correa cruzada entre la primera y la última pide lo contrario.
     body = BASE + '''  piece a "A" { r = add gear module 1 mm teeth 20 h 4 mm bore 3 mm at [0, 0, 0] }
   piece b "B" { r = add gear module 1 mm teeth 20 h 4 mm bore 3 mm at [0, 0, 0] }
   piece c "C" { r = add gear module 1 mm teeth 20 h 4 mm bore 3 mm at [0, 0, 0] }
   place a at [0, 0, 0]
-  place b at [20 mm, 0, 0]
-  place c at [10 mm, 17.32 mm, 0]
+  mesh m1 = a.r b.r
+  mesh m2 = b.r c.r
   joint ja = revolute base a on a.r.bore
   joint jb = revolute base b on b.r.bore
   joint jc = revolute base c on c.r.bore
   couple c1 = gear ja a.r jb b.r
   couple c2 = gear jb b.r jc c.r
-  couple c3 = gear jc c.r ja a.r
+  couple c3 = belt jc ja ratio @r@
 '''
+    assert len(make(body.replace("@r@", "1")).couplings) == 3
+    body = body.replace("@r@", "-1")
     error = fails(body)
     assert "se contradicen en un lazo" in error.message and "producto" in error.message
 

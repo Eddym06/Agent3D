@@ -200,6 +200,13 @@ def place(x: Any) -> tuple[tuple[float, ...], ...]:
     return (tuple(length(v) for v in _list(x, (2, 3), "[x, y] o [x, y, z]")),)
 
 
+def widths(x: Any) -> tuple[float, ...]:
+    rows = x if isinstance(x, list) else [x]
+    if not 1 <= len(rows) <= 100:
+        raise Wrong("aquí va un diámetro o de 2 a 100 en una lista.")
+    return tuple(size(v) for v in rows)
+
+
 def direction(x: Any) -> tuple[float, ...]:
     if isinstance(x, str) and x in WAYS:
         return WAYS[x]
@@ -359,7 +366,7 @@ def content(x: Any) -> str:
 CONVERT: dict[str, Callable[[Any], Any]] = {
     "length": length, "size": size, "angle": angle, "number": number, "count": count, "text": text, "content": content, "screw": screw, "bore": bore, "point": point, "vector": point, "place": place,
     "direction": direction, "outline": outline, "path": path, "spot": spot, "contour": contour,
-    "guides": guides, "levels": levels, "heights": heights,
+    "guides": guides, "levels": levels, "heights": heights, "widths": widths,
     "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
 }
 SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours,

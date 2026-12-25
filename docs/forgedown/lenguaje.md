@@ -173,6 +173,44 @@ tolva = add loft points base to [media, boca] levels [10 mm, 30 mm] h 30 mm guid
 
 Se niegan: guías que no tocan un contorno, se cruzan o siguen otro orden; un contorno que se cruza; superficies que se atraviesan a sí mismas; una rejilla que se dobla o se hunde por debajo de la base, una con alturas negativas o todas cero; un grosor de cero o **mayor que el radio de curvatura** de la superficie; y un sólido que no cierra. La comprobación de que una superficie no se atraviesa se hace sobre su malla, con la tolerancia de la pieza; un cruce más pequeño que esa tolerancia puede pasar. El radio de curvatura se mide por muestreo denso de la superficie.
 
+## Esculpir
+
+Formas orgánicas (un mango, una figura, un guijarro) descritas con texto: **masas** que se funden y **retoques** encima. El resultado es una pieza de **malla, no exacta**.
+
+```
+forgedown 1
+part "Pájaro" {
+  cuerpo = blob ellipsoid [30, 42, 30] mm at [0, 0, 15] mm detail 0.6 mm
+  cabeza = blob sphere 22 mm at [0, -16, 34] mm soft 5 mm
+  cola   = blob limb [[0, 16, 14], [0, 30, 24], [0, 36, 34]] mm d [14, 9, 4] mm soft 4 mm
+  pico   = pull at [0, -27, 34] mm r 8 mm by [0, -4, -1] mm
+  ojos   = carve sphere 4 mm at [8, -23.5, 38] mm soft 0.6 mm mirror x
+  base   = cut box [80, 80, 20] mm at [0, 0, -18] mm
+}
+```
+
+| Paso | Qué hace |
+|---|---|
+| `blob MASA …` / `carve MASA …` | Suma o quita una masa. `soft r` es el radio del empalme con lo que ya hay; `mirror x\|y\|z` la repite en espejo. `detail` (solo en el primer `blob`) es el lado de la celda del mallado. |
+| `swell` / `dent` | Infla (`by`) o hunde (`depth`) a lo largo de la normal, como mucho 0,5 del radio de la zona. |
+| `pull by [x, y, z]` / `pinch by h` | Arrastra (hasta 0,55 r) o junta la superficie hacia el recorrido (hasta 0,35 r). |
+| `smooth [by s]` / `flatten [dir d]` | Lima una zona, o la aplana en el plano que pasa por el punto. |
+| `ribs pitch p depth h` / `flutes count n depth h` / `grain pitch p depth h` | Anillos, canales alrededor de un eje y rugosidad de agarre. `h` como mucho `p/2`; el paso, 4 celdas o más. |
+
+Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios puntos) o `path` (un recorrido).
+
+**Masas.** `sphere d`, `ellipsoid [x, y, z]`, `cushion [x, y, z] r` (caja redondeada), `limb [puntos] mm d [diámetros] [straight]` (grosor variable) y cualquier forma de `add` o dibujo plano (`cylinder`, `cone`, `revolve`, `gear`…).
+
+**Lo exacto, después.** Sobre lo esculpido valen `add`, `cut`, `keep`, `hole` y `repeat`, `spin`, `mirror` de esos pasos. Se hacen como operaciones booleanas de malla con las herramientas exactas teseladas a 0,002 mm: un `hole 8 mm` mide 8 mm de diámetro (la pared queda entre 3,998 y 4,001 mm de radio, medido) y un corte plano es plano. Ningún paso de esculpir puede ir después.
+
+**Caras.** Cada masa da `paso.skin`; los cortes y añadidos dan sus caras de siempre (`base.end`, `taladro.side`), y sobre una plana se puede colocar otro `hole`.
+
+**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, ir en un `assembly`, copiar la pieza entera, STEP y resistencia; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla.
+
+**Precisión y coste.** Frente a la cuenta a mano, una bola de 40 mm mide 33 505,6 mm³ (33 510,3) y una cápsula de 30 × 60 mm, 56 536 (56 549). La desviación habitual de las muestras respecto de su campo es de 0,04 a 0,06 mm y la peor, 0,2 mm, en aristas vivas. El tope es de 400 000 triángulos (unas seis veces la muestra mayor: por encima, el archivo, el visor y la física se vuelven pesados sin ganar nada visible a ese tamaño). Las muestras tardan de 1 a 4 s; al arrastrar una medida se usa una celda 2,4 veces mayor y tardan de 0,2 a 1 s.
+
+**Cómo está hecho.** Cada masa y retoque es un campo de distancia evaluado con numpy y mallado con redes de superficie (`clay/`). Se eligió el campo porque funde masas y retoca sin fallos topológicos; con superficies B-Rep, fundir y esculpir fallaría a menudo. `manifold3d.level_set` se descartó porque pide los puntos de uno en uno desde Python.
+
 ## Chapa
 
 Piezas de grosor constante: una base plana, pestañas dobladas en sus cantos y su desplegado.

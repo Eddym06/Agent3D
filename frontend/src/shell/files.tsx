@@ -88,6 +88,7 @@ export const fileMenu = (): (MenuItem | null)[] => [
   ...registry.actions.filter((a) => a.id === "cad.open").map((a) => ({ label: a.label, icon: a.icon, run: a.run })),
   null,
   { label: t("files.save"), icon: FloppyDisk, keys: "Ctrl S", run: () => void save() },
+  ...registry.actions.filter((a) => a.id === "exports.open").map((a) => ({ label: a.label, icon: a.icon, disabled: !a.when!(useStore.getState()), run: a.run })),
 ];
 
 export function FilePickers() {

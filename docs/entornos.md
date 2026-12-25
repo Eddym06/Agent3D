@@ -51,6 +51,29 @@ Lo hace Codex en la rama `entorno/jardin`.
 - **Personajes:** un gato y un perro, y después una persona. Cada uno, bien hecho antes de empezar el siguiente.
 - **Añadir:** el catálogo empieza con esos personajes, los objetos de arriba, dos plantas, una silla y un banco.
 
+## Cómo lo hace 3D Builds por dentro
+
+Leído el 24-12-2026 en la ayuda de su programa (temas `try`, `try-2`, `place` y `skeletons`), en una copia de unas versiones atrás. Se toman las ideas, no sus textos, modelos ni formato.
+
+- **Su ventaja es la biblioteca, no cada escena.** Un lugar es un nombre: la IA elige uno de los 38 y se coloca solo detrás del diseño, con el borde de la mesa o la pared donde haga falta.
+- **Un lugar propio parte de otro** («como el escritorio, sin la lámpara») o se compone con las capas de arriba y más de 200 modelos.
+- **Cada modelo ya trae** medidas reales, material, peso, altura a la que se apoyan cosas y por dónde se agarra. Si pesa, está suelto. Un modelo cuesta una línea.
+- **Personajes (20):** once personas de distinta edad y complexión, y nueve animales: gato, gatito, tres perros, conejo, gallina, gorrión y caballo.
+- **Se dirigen con órdenes, no con animaciones:** ve a este punto, siéntate, saluda, mira aquello, coge esto con la mano derecha. El programa calcula pasos, giros y alcance. Su peso carga sobre lo que pisan.
+- **Otros animales** se describen con un esqueleto de bolas unidas y salen con aspecto de juguete.
+- **Su límite:** las personas son figuras pálidas, sin cara, y su ropa y su color no se cambian. Ahí se le puede superar.
+
+### Lo que decidimos
+
+Primero la biblioteca y después los lugares: objetos y personajes reutilizables, y cada entorno una composición de datos. Lo que se haga para el jardín (gato, perro, jardinera, macetas) sale de su carpeta y sirve en cualquier sitio.
+
+1. Ficha común de cada modelo: nombre, medidas en mm, material, peso, apoyo, agarre y licencia.
+2. Órdenes comunes para personajes: ir, sentarse, mirar, saludar, dormir, coger. Las mismas para todos los que puedan hacerlas.
+3. Un lugar nuevo es un archivo de datos. Si hace falta código, falta una pieza en la biblioteca.
+4. Partir de otro lugar y quitar o cambiar objetos.
+
+En pausa desde el 24-12-2026 por decisión de la persona, hasta terminar la robótica.
+
 ## Personajes
 
 3D Builds tiene personajes y deja añadir cosas al entorno; aquí también se quiere. Se empieza por gato y perro. Después: persona adulta, pájaro, conejo, gallina, pato y caballo, según el lugar.

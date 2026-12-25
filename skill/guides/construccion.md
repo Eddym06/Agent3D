@@ -10,6 +10,13 @@
 5. `guide(do="illustrate")` crea las imágenes. Espera con `jobs(do="wait")`.
 6. `guide(do="read")` para repasarla entera y `guide(do="show")` para abrirla. La persona la imprime desde ahí. Durante el montaje, `guide(do="mark")` marca lo hecho cuando el usuario lo diga.
 
+## Archivos para el taller
+- **Imprimir en 3D:** `export(do="model")` da 3MF o STL de las piezas elegidas.
+- **Láser, chorro de agua o papel:** `export(do="outline")` da DXF o SVG a tamaño real de una cara plana. De una chapa de ForgeDown sale el desplegado con sus pliegues.
+- **Otro CAD:** `shape_export` da STEP exacto.
+
+Cuenta al usuario los `warnings` y `skipped` del resultado.
+
 ## Errores comunes
 - **Inventar una norma, una tienda o un precio.** Si no consta, déjalo vacío: sale en `missing`.
 - **Creer que `missing` lo sabe todo:** no detecta que falte un adhesivo, una rosca sin dibujar o una herramienta mal elegida. Repásalo.

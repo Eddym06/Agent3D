@@ -37,6 +37,16 @@ PRICE = {"hit": 0.003, "miss": 0.15, "out": 0.6}
 WRITABLE = ["backend/agent3d/plugins/forge/", "backend/tests/forge/", "docs/forgedown/", "examples/forgedown/", "skill/guides/forgedown.md"]
 RESERVED = ["backend/agent3d/plugins/forge/__init__.py"]  # Lo cambia a la vez quien hace el editor
 SHOWN = 30_000  # caracteres por respuesta de herramienta
+TESTS = ["tests/forge", "tests/agent/test_skill.py"]  # Lo que se exige para dar una tarea por hecha
+RULES, TITLE = "reglas.md", "ForgeDown"
+# Tareas que no son del lenguaje: cada puesto tiene su copia, su rama y sus carpetas, así dos agentes trabajan a la vez sin pisarse
+POSTS = {
+    "13-exportar": {
+        "TREE": REPO / ".worktrees" / "deepseek-taller", "BRANCH": "taller-exportar", "TITLE": "Taller", "RULES": "reglas-taller.md",
+        "WRITABLE": ["backend/agent3d/plugins/exports/", "backend/tests/exports/", "docs/exportar.md", "skill/guides/exportar.md", "backend/agent3d/plugins/agent/toolset.py"],
+        "RESERVED": [], "TESTS": ["tests/exports", "tests/retouch", "tests/agent"],
+    },
+}
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".worktrees", "dist"}
 
 
@@ -228,7 +238,7 @@ def python(codigo: str) -> str:
 
 
 def probar(rutas: list[str] | None = None, filtro: str = "") -> str:
-    paths = rutas or ["tests/forge"]
+    paths = rutas or TESTS[:1]
     if any(not p.startswith("tests/") or ".." in p for p in paths):
         raise ValueError("Las rutas empiezan por tests/ y son relativas a backend")
     return run("-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *(["-k", filtro] if filtro else []), *paths, timeout=400)[1]
@@ -240,15 +250,15 @@ def revisar() -> tuple[bool, str]:
     r = subprocess.run([str(PYTHON), "-m", "ruff", "check", "agent3d", "tests", "--no-cache"], check=False, cwd=TREE / "backend", capture_output=True, text=True, encoding="utf-8")
     report.append(f"ruff: {'bien' if r.returncode == 0 else r.stdout[-4000:]}")
     good &= r.returncode == 0
-    for title, args, limit in (("ayuda", ["-m", "agent3d.cli", "skill"], 120), ("pruebas", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", "tests/forge", "tests/agent/test_skill.py"], 500)):
+    for title, args, limit in (("ayuda", ["-m", "agent3d.cli", "skill"], 120), ("pruebas", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *TESTS], 500)):
         ok, out = run(*args, timeout=limit)
         report.append(f"{title}: {'bien' if ok else 'FALLA'}\n{out[-6000:]}")
         good &= ok
     return good, "\n".join(report)
 
 
-def git(*args: str, where: Path = TREE) -> str:
-    r = subprocess.run(["git", *args], check=False, cwd=where, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def git(*args: str, where: Path | None = None) -> str:
+    r = subprocess.run(["git", *args], check=False, cwd=where or TREE, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         raise RuntimeError(f"git {args[0]}: {r.stderr[-600:]}")
     return r.stdout
@@ -303,6 +313,7 @@ def work(task: str, limit: float, turns: int, dear_ok: bool, reply=None) -> None
     if not path.is_file():
         sys.exit(f"No existe esa tarea. Hay: {', '.join(p.stem for p in sorted(path.parent.glob('[0-9]*.md')))}")
     key = "" if reply else read_key()
+    globals().update(POSTS.get(task, {}))
     prepare()
     STATE.mkdir(exist_ok=True)
     saved = STATE / f"{task}.json"
@@ -314,7 +325,7 @@ def work(task: str, limit: float, turns: int, dear_ok: bool, reply=None) -> None
     else:
         if git("status", "--porcelain").strip():
             sys.exit("La copia de trabajo tiene cambios de otra tarea sin confirmar. Revísalos antes.")
-        rules = (HERE / "tareas" / "reglas.md").read_text(encoding="utf-8") + f"\nHoy es {datetime.now():%d-%m-%Y}.\n"
+        rules = (HERE / "tareas" / RULES).read_text(encoding="utf-8") + f"\nHoy es {datetime.now():%d-%m-%Y}.\n"
         state = {"messages": [{"role": "system", "content": rules}, {"role": "user", "content": path.read_text(encoding="utf-8")}], "turns": 0, "cost": 0.0, "failed": 0, "done": False}
     began = state["turns"]
     try:
@@ -369,7 +380,7 @@ def finish(task: str, report: str, rehearsal: bool) -> None:
     if not git("status", "--porcelain").strip():
         return print("Terminó sin cambiar nada")
     git("add", "-A")
-    git("commit", "-q", "-m", f"ForgeDown, {task.split('-', 1)[1].replace('-', ' ')}: hecho por el agente de DeepSeek, sin revisar")
+    git("commit", "-q", "-m", f"{TITLE}, {task.split('-', 1)[1].replace('-', ' ')}: hecho por el agente de DeepSeek, sin revisar")
     print(f"Confirmado en la rama {BRANCH}, sin subir. Informe: {folder / f'{task}.md'}")
 
 

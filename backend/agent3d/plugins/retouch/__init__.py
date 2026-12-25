@@ -618,7 +618,7 @@ def export(ctx: Context, p: ExportParams) -> dict[str, Any]:
     chosen = [ctx.doc.parts[x] for x in dict.fromkeys(p.parts)] or list(ctx.doc.parts.values())
     ready = [x for x in chosen if ctx.doc.geometries[x.geometry].source == "brep"]
     if not ready:
-        raise A3DError("nothing_to_export", "Ninguna de esas piezas viene de un STEP.", status=422)
+        raise A3DError("nothing_to_export", "Ninguna de esas piezas viene de un STEP.", status=422, hint="Una pieza de malla (esculpida o importada como malla) no tiene superficies exactas: no puede salir como STEP.")
     children = []
     for x in ready:
         wrapped = ctx.geometry.shape(x.geometry).wrapped
