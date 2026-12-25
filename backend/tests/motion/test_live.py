@@ -27,6 +27,17 @@ def live(rt, run):
         _open[rt].end("prueba")
 
 
+def test_starting_shows_it_to_whoever_is_watching(rt, add, run, live):
+    """La empieza la IA y la persona mira otra cosa: la aplicación pasa a la pantalla que la enseña. Si ya está en una que vale, no se mueve."""
+    add("p_a", Box(10, 10, 10), pos=(0, 0, 5))
+    run("view.set", mode="strength")
+    live()
+    assert rt.project.session.mode == "motion"
+    run("view.set", mode="electronics")
+    live()
+    assert rt.project.session.mode == "electronics"
+
+
 def test_push_with_known_force(add, run, live):
     """Bloque sobre el suelo con mu = 0,5: 20 N lo aceleran a F/m - mu·g y 5 N no lo mueven."""
     add("p_a", Box(100, 100, 50), pos=(0, 0, 25), density=4000)  # 2 kg
