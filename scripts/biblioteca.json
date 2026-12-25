@@ -1,3 +1,29 @@
 {
-  "models": {}
+  "models": {
+    "desk_lamp": {"from": "m/desk_lamp_arm_01/desk_lamp_arm_01.gltf", "side": 768, "faces": 12000, "hulls": 4, "card": {"name": {"es": "Flexo", "en": "Desk lamp"}, "category": "lighting", "mass": 2.4, "stands": "clamp", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/desk_lamp_arm_01"}},
+    "alarm_clock": {"from": "m/alarm_clock_01/alarm_clock_01.gltf", "side": 512, "faces": 6000, "card": {"name": {"es": "Despertador", "en": "Alarm clock"}, "category": "desk", "mass": 0.35, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/alarm_clock_01"}},
+    "notebook": {"from": "m/binder_notebook/binder_notebook.gltf", "only": ["binder_notebook_closed"], "side": 512, "faces": 4000, "card": {"name": {"es": "Cuaderno", "en": "Notebook"}, "category": "desk", "mass": 0.4, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/binder_notebook"}},
+    "open_notebook": {"from": "m/binder_notebook/binder_notebook.gltf", "only": ["binder_notebook"], "side": 768, "faces": 6000, "card": {"name": {"es": "Cuaderno abierto", "en": "Open notebook"}, "category": "desk", "mass": 0.4, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/binder_notebook"}},
+    "books": {"from": "m/book_encyclopedia_set_01/book_encyclopedia_set_01.gltf", "only": ["book_encyclopedia_set_01_book01", "book_encyclopedia_set_01_book02", "book_encyclopedia_set_01_book03", "book_encyclopedia_set_01_book04", "book_encyclopedia_set_01_book05", "book_encyclopedia_set_01_book06"], "side": 768, "faces": 9000, "card": {"name": {"es": "Libros", "en": "Books"}, "category": "desk", "mass": 4.2, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/book_encyclopedia_set_01"}},
+    "book": {"from": "m/book_encyclopedia_set_01/book_encyclopedia_set_01.gltf", "only": ["book_encyclopedia_set_01_book01"], "side": 768, "faces": 2500, "spin": [0, -90, 0], "card": {"name": {"es": "Libro", "en": "Book"}, "category": "desk", "mass": 0.9, "stands": "table", "top": 39, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/book_encyclopedia_set_01"}},
+    "pencil_cup": {"from": "m/stationery_supplies/stationery_supplies.gltf", "only": ["stationery_supplies_pencilcup"], "side": 384, "card": {"name": {"es": "Portalápices", "en": "Pencil cup"}, "category": "desk", "mass": 0.16, "stands": "table", "top": 5, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/stationery_supplies"}},
+    "pencil": {"from": "m/stationery_supplies/stationery_supplies.gltf", "only": ["stationery_supplies_pencil_new_a"], "side": 384, "card": {"name": {"es": "Lápiz", "en": "Pencil"}, "category": "desk", "mass": 0.006, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/stationery_supplies"}},
+    "short_pencil": {"from": "m/stationery_supplies/stationery_supplies.gltf", "only": ["stationery_supplies_pencil_used"], "side": 384, "card": {"name": {"es": "Lápiz usado", "en": "Used pencil"}, "category": "desk", "mass": 0.004, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/stationery_supplies"}},
+    "pen": {"from": "m/stationery_supplies/stationery_supplies.gltf", "only": ["stationery_supplies_pen_blue"], "side": 384, "card": {"name": {"es": "Bolígrafo azul", "en": "Blue pen"}, "category": "desk", "mass": 0.01, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/stationery_supplies"}},
+    "fine_pen": {"from": "m/stationery_supplies/stationery_supplies.gltf", "only": ["stationery_supplies_pen_fancy"], "side": 384, "card": {"name": {"es": "Pluma", "en": "Fountain pen"}, "category": "desk", "mass": 0.025, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/stationery_supplies"}},
+    "eraser": {"from": "m/stationery_supplies/stationery_supplies.gltf", "only": ["stationery_supplies_eraser"], "side": 384, "card": {"name": {"es": "Goma de borrar", "en": "Eraser"}, "category": "desk", "mass": 0.015, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/stationery_supplies"}},
+    "sticky_notes": {"from": "m/office_notepads/office_notepads.gltf", "only": ["office_notepads_sticky_stack"], "side": 256, "card": {"name": {"es": "Notas adhesivas", "en": "Sticky notes"}, "category": "desk", "mass": 0.05, "stands": "table", "friction": 0.7, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/office_notepads"}},
+    "notepad": {"from": "m/office_notepads/office_notepads.gltf", "only": ["office_notepads_yellow_pad"], "side": 512, "card": {"name": {"es": "Bloc amarillo", "en": "Yellow pad"}, "category": "desk", "mass": 0.35, "stands": "table", "friction": 0.7, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/office_notepads"}},
+    "photo_frame": {"from": "m/standing_picture_frame_01/standing_picture_frame_01.gltf", "side": 512, "card": {"name": {"es": "Portarretratos", "en": "Photo frame"}, "category": "desk", "mass": 0.4, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/standing_picture_frame_01"}},
+    "clipboard": {"from": "m/clipboard/clipboard.gltf", "side": 512, "faces": 4000, "card": {"name": {"es": "Portapapeles", "en": "Clipboard"}, "category": "desk", "mass": 0.3, "stands": "table", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/clipboard"}},
+    "wall_frame": {"from": "m/hanging_picture_frame_01/hanging_picture_frame_01.gltf", "side": 512, "card": {"name": {"es": "Cuadro", "en": "Picture"}, "category": "furniture", "mass": 0.8, "stands": "wall", "license": "CC0 1.0", "origin": "https://polyhaven.com/a/hanging_picture_frame_01"}}
+  },
+  "materials": {
+    "oak": {"from": "t/oak_veneer_01", "side": 1024, "turn": true},
+    "plaster": {"from": "t/painted_plaster_wall", "side": 1024, "gain": 1.3}
+  },
+  "skies": {
+    "window_room": {"from": "h/lythwood_room.hdr", "side": 512, "color": 0.3},
+    "evening_room": {"from": "h/hotel_room.hdr", "side": 512, "color": 0.6}
+  }
 }

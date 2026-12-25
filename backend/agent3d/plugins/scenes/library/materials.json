@@ -5,6 +5,8 @@
   "raw_teak": {"color": "teak", "normal": "teak_nor", "roughness": 0.78, "wood": true, "tile": 1000, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/teak_veneer"},
   "cherry": {"color": "cherry", "normal": "teak_nor", "roughness": 0.74, "wood": true, "tile": 1000, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/cherry_veneer"},
   "painted_brick": {"color": "brick", "normal": "brick_nor", "arm": "brick_arm", "tint": "#d9b39a", "tile": 1500, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/painted_brick"},
+  "oak": {"color": "oak", "normal": "oak_nor", "arm": "oak_arm", "tint": "#e6e4e4", "wood": true, "tile": 1000, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/oak_veneer_01"},
+  "sage_plaster": {"color": "plaster", "normal": "plaster_nor", "arm": "plaster_arm", "tint": "#eef1ea", "relief": 0.35, "tile": 2200, "license": "CC0 1.0", "origin": "https://polyhaven.com/a/painted_plaster_wall"},
   "cedar": {"tint": "#9c8369", "license": "Agent3D", "origin": "color"},
   "dark_cedar": {"tint": "#776352", "license": "Agent3D", "origin": "color"}
 }

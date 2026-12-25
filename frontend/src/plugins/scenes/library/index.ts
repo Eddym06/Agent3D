@@ -1,7 +1,7 @@
 /** La biblioteca en pantalla: descarga lo que pide un lugar, una sola vez, y lo da listo para colocar. Un objeto nuevo es un .glb en `models/` y su ficha en el servidor. */
 import {
   type BufferAttribute, BufferGeometry, Color, EquirectangularReflectionMapping, Float32BufferAttribute, LinearSRGBColorSpace, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace,
-  type Texture, TextureLoader, Vector3,
+  type Texture, TextureLoader, Vector2, Vector3,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
@@ -41,7 +41,7 @@ const texture = (name: string, color: boolean) => once(`t:${name}`, async () => 
 
 async function material(m: MaterialCard): Promise<MeshStandardMaterial> {
   const [map, normalMap, rough, arm] = await Promise.all([m.color ? texture(m.color, true) : null, m.normal ? texture(m.normal, false) : null, m.rough ? texture(m.rough, false) : null, m.arm ? texture(m.arm, false) : null]);
-  return new MeshStandardMaterial({ map, normalMap, roughnessMap: rough ?? arm, aoMap: arm, metalnessMap: m.metal ? arm : null, metalness: m.metal ? 1 : 0, roughness: m.roughness ?? 1, color: m.tint ?? "#ffffff", vertexColors: m.wood ?? false });
+  return new MeshStandardMaterial({ map, normalMap, normalScale: new Vector2(m.relief ?? 1, m.relief ?? 1), roughnessMap: rough ?? arm, aoMap: arm, metalnessMap: m.metal ? arm : null, metalness: m.metal ? 1 : 0, roughness: m.roughness ?? 1, color: m.tint ?? "#ffffff", vertexColors: m.wood ?? false });
 }
 
 /** Una sola malla en mm y coma flotante, con un grupo por material: así el puntero, las manos y la sombra trabajan todos en las mismas unidades. */

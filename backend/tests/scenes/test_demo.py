@@ -155,7 +155,7 @@ def test_garden_catalog_edits_undo_and_bad_models(vise, job, run, fail):
     did = info["id"]
     before = run("scenes.demo_get", demo=did)
     entries = run("scenes.demo_get", catalog=True)["catalog"]
-    loose = {k for k, m in models().items() if m.stands != "wall"}
+    loose = {k for k, m in models().items() if m.stands in ("table", "floor")}
     assert {e["model"] for e in entries} == loose
     assert all(all(v > 0 for v in e["size"]) and e["mass"] > 0 for e in entries)
     assert fail("scenes.demo_edit", place="moon")["code"] == "place_not_found"

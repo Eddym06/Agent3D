@@ -1,6 +1,6 @@
 /** Lo que un lugar construye con código en vez de con modelos. Uno nuevo se añade aquí y en `BUILDERS` de places.py; en la hoja se pide por su nombre con `build`.
  * Todos trabajan en mm desde el centro del diseño, con Z = 0 en el suelo (o en la superficie, si no hay suelo). */
-import { CanvasTexture, type Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from "three";
+import { CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { seed } from "../../library/seed";
 import { grain } from "../../library/wood";
@@ -11,6 +11,7 @@ export interface Site {
   /** Largo y fondo de la superficie, y Y de su borde del fondo. */ width: number; depth: number; back: number;
   /** Altura de la superficie. */ top: number;
   /** Y de la cara de la pared. */ wall: number;
+  /** Hacia dónde está la luz principal. */ sun: Vector3; dark: boolean;
   /** Espacio libre a cada lado y hacia el fondo, si hay suelo. */ room: { half: number; back: number };
   material(id: string): MeshStandardMaterial;
   own<T extends { dispose(): void }>(x: T): T;
@@ -50,6 +51,29 @@ function mottled(site: Site, tint: string, scale: number, strength: number, star
 }
 
 export const builders: Record<string, (site: Site, params: Params) => void> = {
+  /** Ventana fuera de la vista: solo se ve la sombra de sus travesaños. `panes` [a lo ancho, a lo alto]; `pane`, mm de cada cristal; `bar`; `turn`, giro en grados; `shift` [ancho, alto]. De noche no entra sol. */
+  window(site, p) {
+    if (site.dark) return;
+    const [across, high] = (p.panes as [number, number] | undefined) ?? [3, 2], [w, h] = (p.pane as [number, number] | undefined) ?? [380, 480], bar = number(p, "bar", 40), [sx, sy] = (p.shift as [number, number] | undefined) ?? [0, 0];
+    const frame = new Group(), hidden = site.own(new MeshBasicMaterial({ colorWrite: false, depthWrite: false })), W = across * w, H = high * h;
+    const strip = (x: number, y: number, a: number, b: number) => {
+      const o = new Mesh(site.own(new PlaneGeometry(a, b)), hidden);
+      o.position.set(x, y, 0);
+      o.castShadow = true;
+      frame.add(o);
+    };
+    hidden.side = DoubleSide;
+    for (let i = 0; i <= across; i++) strip(i * w - W / 2, 0, bar, H);
+    for (let i = 0; i <= high; i++) strip(0, i * h - H / 2, W, bar);
+    // La pared de alrededor: por ahí no entra sol.
+    for (const s of [-1, 1]) { strip(s * (W / 2 + 1000), 0, 2000, H + 4000); strip(0, s * (H / 2 + 1000), W, 2000); }
+    frame.position.copy(site.sun).multiplyScalar(number(p, "distance", 1500));
+    frame.position.z += site.top;
+    frame.lookAt(frame.position.clone().add(site.sun));
+    frame.rotateZ(number(p, "turn", 0) * Math.PI / 180);
+    frame.translateX(sx); frame.translateY(sy);
+    site.group.add(frame);
+  },
   /** Listones en la pared. `rows`: [altura del centro, alto]; `tint`; `shift` en X. */
   rails(site, p) {
     const wood = site.own(site.material("teak").clone()), width = Math.min(site.width * 0.8, 1500);

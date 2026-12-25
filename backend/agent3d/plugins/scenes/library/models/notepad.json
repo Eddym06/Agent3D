@@ -1,0 +1,11 @@
+{
+  "name": {"es": "Bloc amarillo", "en": "Yellow pad"},
+  "category": "desk",
+  "mass": 0.35,
+  "stands": "table",
+  "friction": 0.7,
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/office_notepads",
+  "size": [223.3, 307.3, 10.0],
+  "shapes": [{"kind": "hull", "points": [[-111.7, -153.7, 10.0], [111.7, -153.7, 10.0], [-111.7, 153.7, 10.0], [111.7, 153.7, 10.0], [-111.7, -153.7, 0.0], [111.7, -153.7, 0.0], [-111.7, 153.7, 0.0], [111.7, 153.7, 0.0]]}]
+}

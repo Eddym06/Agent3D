@@ -589,7 +589,7 @@ def usable(model: str, place: places.Place) -> bool:
 def catalog(language: str, place: places.Place | None = None) -> list[dict[str, Any]]:
     return [{"model": k, "category": m.category, "name": m.name["es" if language == "es" else "en"], "size": list(m.size),
              "mass": m.mass, "grabbable": m.loose and m.source != "actor", "actor": m.source == "actor", "sits": m.source == "actor" and m.sits}
-            for k, m in models().items() if m.stands != "wall" and (place is None or usable(k, place))]
+            for k, m in models().items() if m.stands in ("table", "floor") and (place is None or usable(k, place))]
 
 
 class Addition(Params):
@@ -688,7 +688,7 @@ def _change_one(ctx: Context, data: DemoData, language: str, p: DemoEditParams) 
         if did not in entries:
             raise NotFound("object", did, list(entries))
         previous = entries[did]
-        if previous.model in BASIC or lib[previous.model].stands == "wall":
+        if previous.model in BASIC or lib[previous.model].stands not in ("table", "floor"):
             raise A3DError("design_prop", "Este objeto pertenece al mecanismo.", hint="Edita sus pasos y objetos juntos.")
         model = previous.model
         data.actors = [a for a in data.actors if a.id != did]

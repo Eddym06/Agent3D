@@ -42,7 +42,7 @@ class Model(Strict):
     size: Vec  # mm: volumen que ocupa
     mass: float = Field(gt=0)  # kg
     loose: bool = True  # Se puede coger. Si no, queda fijo
-    stands: Literal["table", "floor", "wall"] = "table"
+    stands: Literal["table", "floor", "wall", "clamp"] = "table"  # wall y clamp (pinza al borde) solo los coloca una hoja
     top: float | None = None  # mm: altura a la que se apoyan otras cosas encima
     friction: float = Field(0.45, ge=0, le=2)
     shapes: list[Shape] = []  # Vacío = su caja entera

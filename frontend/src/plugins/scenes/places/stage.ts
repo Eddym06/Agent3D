@@ -3,12 +3,13 @@ import {
   ACESFilmicToneMapping, AmbientLight, BackSide, Box3, CanvasTexture, CylinderGeometry, Euler, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, PointLight,
   SphereGeometry, Vector3, type WebGLRenderer,
 } from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Studio } from "../../viewer/stage";
 import type { DemoData } from "../demo/types";
 import { cast } from "../library/actors/cast";
 import type { Library } from "../library";
 import { seed } from "../library/seed";
-import { planks } from "../library/wood";
+import { grain, planks } from "../library/wood";
 import { builders, type Site, slab } from "./builders";
 import { furnish, type Placed } from "./props";
 import type { PlaceKit } from "./types";
@@ -26,16 +27,18 @@ export function build(kit: PlaceKit, lib: Library, d: DemoData, renderer: WebGLR
   // Lo que crece la superficie con un diseño grande: el decorado se abre con ella.
   const s = Math.max(w / surface.size[0], 1), wallY = back + (sheet.walls[0]?.gap ?? 0);
 
+  const glow = dark ? sheet.light.night : sheet.light.day;
   const yard = new Group();
   yard.position.set(cx, cy, floor);
   group.add(yard);
   const site: Site = {
-    group: yard, width: w, depth: t, back: back - cy, top, wall: wallY - cy, own, trash, material: (id) => lib.material(id),
+    group: yard, width: w, depth: t, back: back - cy, top, wall: wallY - cy, own, trash, dark, sun: new Vector3(...glow.key.toward).normalize(), material: (id) => lib.material(id),
     room: { half: Math.max(sheet.ground?.half ?? 0, w / 2 + (sheet.ground?.side ?? 0)), back: Math.max(sheet.ground?.back ?? 0, t * 0.62 + (sheet.ground?.behind ?? 0)) },
   };
 
   if (table) {
-    const slabTop = new Mesh(own(planks(w, t, table.thick)), lib.material(table.material ?? sheet.wood));
+    const one = table.top === "slab", shape = one ? grain(new RoundedBoxGeometry(w, t, table.thick, 4, Math.min(4, table.thick / 4)).translate(0, 0, -table.thick / 2), new Vector3(w, t, table.thick), 5, 1 / lib.tile(table.material ?? sheet.wood)) : planks(w, t, table.thick);
+    const slabTop = new Mesh(own(shape), lib.material(table.material ?? sheet.wood));
     slabTop.position.set(cx, front + t / 2, z);
     slabTop.receiveShadow = true;
     slabTop.castShadow = table.height !== null;
@@ -65,7 +68,6 @@ export function build(kit: PlaceKit, lib: Library, d: DemoData, renderer: WebGLR
 
   const { props, block } = furnish(lib, sheet.wood, d, group, trash);
 
-  const glow = dark ? sheet.light.night : sheet.light.day;
   if (sheet.light.fill) group.add(new AmbientLight(...sheet.light.fill));
   for (const l of sheet.light.lamps) {
     const bulb = new PointLight(l.color, dark ? l.night : l.day, l.reach * s, 2);

@@ -11,7 +11,7 @@ export interface View {
 }
 export interface Sheet {
   id: string; name: Record<string, string>;
-  table: { size: Pair; material: string | null; height: number | null; thick: number; legs: string | null; dapple: boolean } | null;
+  table: { size: Pair; material: string | null; height: number | null; thick: number; top: "planks" | "slab"; legs: string | null; dapple: boolean } | null;
   ground: { size: Pair; material: string | null; half: number; side: number; back: number; behind: number } | null;
   walls: { material: string; size: Pair; gap: number; center: number }[];
   light: { day: Glow; night: Glow; backdrop: boolean; fill: [string, number] | null; lamps: { at: Vec3; color: string; day: number; night: number; reach: number }[] };

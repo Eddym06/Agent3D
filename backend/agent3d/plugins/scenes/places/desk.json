@@ -1,0 +1,61 @@
+{
+  "name": {
+    "es": "Escritorio",
+    "en": "Desk"
+  },
+  "title": {
+    "es": "{name} en el escritorio",
+    "en": "{name} on the desk"
+  },
+  "table": {
+    "size": [1800, 760],
+    "grow": [[2.4, 0], [2.6, 260]],
+    "material": "oak",
+    "thick": 30,
+    "top": "slab"
+  },
+  "walls": [
+    {"material": "sage_plaster", "size": [4200, 2600], "gap": 40, "center": 700}
+  ],
+  "wood": "cherry",
+  "light": {
+    "day": {"sky": "window_room", "intensity": 0.9, "exposure": 1.0, "key": {"toward": [-1, -0.35, 1.0], "color": "#fff4e2", "power": 3.2, "blur": 4}},
+    "night": {"sky": "evening_room", "intensity": 0.42, "exposure": 0.95, "key": {"toward": [0.75, 0.1, 1], "color": "#ffcf9a", "power": 1.5, "blur": 6}},
+    "lamps": [
+      {"at": [330, -250, 420], "color": "#ffc07a", "day": 0, "night": 420000, "reach": 1500}
+    ]
+  },
+  "build": [
+    {"id": "window", "kind": "window", "params": {"panes": [3, 2], "pane": [420, 560], "bar": 44, "distance": 1300, "turn": 6, "shift": [-30, 290]}}
+  ],
+  "decor": [
+    {"id": "desk_lamp", "model": "desk_lamp", "at": [470, -40, -88], "turn": [0, 0, 0]},
+    {"id": "books", "model": "books", "at": [330, -130, 0], "turn": [0, 0, 0]},
+    {"id": "plant", "model": "plant", "at": [-560, -150, 0]},
+    {"id": "photo_frame", "model": "photo_frame", "at": [530, -170, 0], "turn": [0, 0, -112]},
+    {"id": "pencil_cup", "model": "pencil_cup", "at": [190, -190, 0]},
+    {"id": "cup_pencil", "model": "pencil", "on": "pencil_cup", "at": [6, 4, 92], "turn": [0, -78, 20]},
+    {"id": "cup_pen", "model": "pen", "on": "pencil_cup", "at": [-8, -6, 76], "turn": [0, -80, 200]},
+    {"id": "cup_short", "model": "short_pencil", "on": "pencil_cup", "at": [2, -12, 56], "turn": [0, -76, 100]},
+    {"id": "picture", "model": "wall_frame", "on": "wall", "at": [330, 900, 0], "scale": 0.6}
+  ],
+  "loose": [
+    {"id": "open_notebook", "model": "open_notebook", "at": [330, 30], "clear": [60, 40], "turn": -12},
+    {"id": "eraser", "model": "eraser", "at": [128, -92], "clear": [60, 40], "turn": 32},
+    {"id": "pencil", "model": "pencil", "at": [235, -105], "clear": [60, 40], "turn": -28}
+  ],
+  "view": {
+    "toward": [0.26, -1, 0.34],
+    "fov": 32,
+    "framing": "close",
+    "tilt": [0.25, 1.49],
+    "turn": [-1.15, 1.15],
+    "distance": [90, 1250],
+    "blur": [0.4, 0.45],
+    "drag": 0.36
+  },
+  "shade": {
+    "half": 620,
+    "height": 520
+  }
+}

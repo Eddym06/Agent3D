@@ -1,0 +1,11 @@
+{
+  "name": {"es": "Notas adhesivas", "en": "Sticky notes"},
+  "category": "desk",
+  "mass": 0.05,
+  "stands": "table",
+  "friction": 0.7,
+  "license": "CC0 1.0",
+  "origin": "https://polyhaven.com/a/office_notepads",
+  "size": [71.8, 71.8, 22.0],
+  "shapes": [{"kind": "hull", "points": [[-35.9, -35.9, 0.0], [-35.9, -35.9, 22.0], [-35.9, 35.9, 0.0], [-35.9, 35.9, 22.0], [35.9, -35.9, 0.0], [35.9, -35.9, 22.0], [35.9, 35.9, 0.0], [35.9, 35.9, 22.0]]}]
+}

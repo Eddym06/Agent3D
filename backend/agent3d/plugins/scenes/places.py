@@ -22,7 +22,7 @@ Vec = tuple[float, float, float]
 Pair = tuple[float, float]
 Text = dict[Literal["es", "en"], str]
 # Lo que la interfaz sabe construir a medida (places/builders).
-BUILDERS = ("rails", "lawn", "paving", "fence", "planting")
+BUILDERS = ("window", "rails", "lawn", "paving", "fence", "planting")
 
 
 class Surface(Strict):
@@ -41,6 +41,7 @@ class Table(Surface):
     height: float | None = Field(None, gt=0)  # Hasta el suelo. Vacío = no se ve suelo debajo
     max: float | None = Field(None, gt=0)  # Un diseño mayor va al suelo
     thick: float = 46
+    top: Literal["planks", "slab"] = "planks"  # De tablones o de una pieza, con los cantos redondeados
     legs: str | None = None
     dapple: bool = False  # Sombra moteada de hojas
 

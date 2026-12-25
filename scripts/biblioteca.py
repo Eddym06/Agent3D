@@ -282,6 +282,13 @@ def surface(src: Path, name: str, r: dict[str, Any], shapes: Path) -> None:
     side = r.get("side", 1024)
     for ending, out, size, quality in (("diff", "", side, 72), ("nor", "_nor", side, 70), ("arm", "_arm", side // 2, 65)):
         im = Image.open(find(src, f"{r['from']}_{ending}.jpg")).convert("RGB")
+        if r.get("turn"):  # La veta tiene que ir a lo largo de la imagen; el relieve gira con ella.
+            im = im.transpose(Image.Transpose.ROTATE_90)
+            if ending == "nor":
+                x, y, z = im.split()
+                im = Image.merge("RGB", (y.point(lambda v: 255 - v), x, z))
+        if ending == "diff" and "gain" in r:  # Aclarar un color: el tinte de la ficha solo puede oscurecer.
+            im = im.point(lambda v: min(255, round(v * r["gain"])))
         im.resize((size, size), Image.Resampling.LANCZOS).save(shapes / "materials" / f"{name}{out}.webp", "WEBP", quality=quality, method=6)
     print(f"{name:20} {sum(f.stat().st_size for f in (shapes / 'materials').glob(name + '*.webp')) / 1000:.0f} kB")
 
@@ -309,6 +316,8 @@ def light(src: Path, name: str, r: dict[str, Any], shapes: Path) -> None:
     k = max(1, w // r.get("side", 512))
     h, w = h // k, w // k
     rgb = rgb[:h * k, :w * k].reshape(h, k, w, k, 3).mean(axis=(1, 3))
+    grey = (rgb @ [0.2126, 0.7152, 0.0722])[..., None]  # `color` por debajo de 1 quita dominantes: una habitación cálida lo tiñe todo.
+    rgb = np.maximum(grey + (rgb - grey) * r.get("color", 1), 0)
     m, e = np.frexp(rgb.max(axis=2))
     k = np.where(m > 0, m * 256 / np.maximum(rgb.max(axis=2), 1e-12), 0)
     px = np.dstack([np.clip(rgb * k[..., None], 0, 255), np.where(m > 0, e + 128, 0)]).astype("u1")
