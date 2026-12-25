@@ -205,7 +205,7 @@ Los retoques y las texturas llevan `r` (radio de la zona) y `at` (uno o varios p
 
 **Caras.** Cada masa da `paso.skin`; los cortes y añadidos dan sus caras de siempre (`base.end`, `taladro.side`), y sobre una plana se puede colocar otro `hole`.
 
-**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, ir en un `assembly`, copiar la pieza entera, STEP y resistencia; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla.
+**Se niega**, diciendo por qué: `round`, `chamfer`, `hollow`, `push`, `sheet`, ir en un `assembly`, copiar la pieza entera y STEP; también un `soft` mayor que la masa, una masa que no cambia nada, un retoque que no toca la superficie, fuerzas que romperían la forma, detalles más finos que la celda, trozos sueltos y piezas que no caben en la rejilla.
 
 **Precisión y coste.** Frente a la cuenta a mano, una bola de 40 mm mide 33 505,6 mm³ (33 510,3) y una cápsula de 30 × 60 mm, 56 536 (56 549). La desviación habitual de las muestras respecto de su campo es de 0,04 a 0,06 mm y la peor, 0,2 mm, en aristas vivas. El tope es de 400 000 triángulos (unas seis veces la muestra mayor: por encima, el archivo, el visor y la física se vuelven pesados sin ganar nada visible a ese tamaño). Las muestras tardan de 1 a 4 s; al arrastrar una medida se usa una celda 2,4 veces mayor y tardan de 0,2 a 1 s.
 

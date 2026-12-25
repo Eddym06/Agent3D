@@ -549,7 +549,7 @@ class Engine:
         if self.body.mesh:
             said = self.body.shape.info
             off = f"{max(said['deviation_mm'], 0.01):.2f}".replace(".", ",")
-            self.notes.append(f"Pieza esculpida: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos ni cálculo de resistencia.")
+            self.notes.append(f"Pieza esculpida: es una malla, no una forma exacta (se aparta unos {off} mm). No sale a STEP ni admite redondeos; su resistencia se calcula como borrador.")
         self.out.body, self.out.notes = self.body, list(dict.fromkeys(self.notes))
         self.checks(scope)
         return self.out

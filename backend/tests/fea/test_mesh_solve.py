@@ -132,4 +132,7 @@ def test_the_sculpted_samples_can_be_solved(rt, run, job, name):
     run("fea.set_load", faces=[zones[-1].id], kind="force", value=20, direction="-z")
     got = job("fea.solve", quality="draft")
     assert got["mesh"]["elements"] < 16_000 and got["mesh"]["bad_tets"] == 0 and got["draft"] is True
+    if name == "gato":  # Con más elementos sale lo mismo
+        fine = job("fea.solve", quality="normal")
+        assert fine["max_displacement"]["value"] == pytest.approx(got["max_displacement"]["value"], rel=0.03) and fine["mesh"]["elements"] > 20_000
     assert got["equilibrium_error_percent"] < 0.1 and 0 < got["max_displacement"]["value"] < 1

@@ -30,7 +30,7 @@ from ..importer.mesh_check import MAX_CROSS, crossings, edges_of, groups
 # El límite es por memoria: con 47 000 elementos CalculiX usa 2,6 GB.
 QUALITY = {"draft": (14, 0.6, 10, 12_000, 5), "normal": (22, 1.1, 16, 40_000, 9), "fine": (34, 1.8, 24, 75_000, 14)}
 _COLUMNS = {15: 1, 1: 2, 2: 3, 4: 4, 8: 3, 9: 6, 11: 10}
-TETS_PER_TRIANGLE = 1.5  # Tetraedros que salen, como poco, por cada triángulo de la superficie
+TETS_PER_TRIANGLE = 2.2  # Tetraedros que salen por cada triángulo de la superficie; medido con las muestras esculpidas
 _EDGES = np.array([(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)])  # Nodos 4 a 9, orden de CalculiX
 
 
@@ -504,7 +504,7 @@ def map_zones(surface: MeshSurface, nodes: np.ndarray, corners: np.ndarray) -> n
     return zones
 
 
-def fit_surface(surface: MeshSurface, edge: float, most: int) -> MeshSurface | None:
+def fit_surface(surface: MeshSurface, edge: float, most: float) -> MeshSurface | None:
     """La misma superficie con triángulos del tamaño del cálculo: Gmsh los toma tal como llegan, así que los de un STL sencillo son demasiado
     largos (una viga de 12 triángulos sale un 28 % más rígida) y los de una figura esculpida, demasiados. Primero quita los que sobran, sin
     apartarse más de lo justo, y luego parte los lados que pasan de `edge`. Cada zona conserva los suyos.
@@ -599,7 +599,7 @@ def tetrahedralize_mesh(gmsh: Path, store: GeometryStore, geo: Geometry, quality
     if wall is not None:
         edge = min(edge, 1.5 * wall)
     floor = size / QUALITY[quality][4]
-    out = work / "pieza.msh"
+    out, room = work / "pieza.msh", float(most)
     attempts, last_log, fitted, too_many = 0, "", False, False
     failed: tuple[int, float, float] | None = None  # (tetraedros malos, peor jacobiano, error de volumen) del mejor intento
     for factor in (1.0, 0.8, 1.4, 2.0, 2.8):
@@ -608,7 +608,7 @@ def tetrahedralize_mesh(gmsh: Path, store: GeometryStore, geo: Geometry, quality
         if factor > 1 and fitted and not too_many:
             break
         job.check()
-        model = fit_surface(surface, edge * factor, most)
+        model = fit_surface(surface, edge * factor, room)
         if model is None:
             continue
         fitted, too_many = True, False
@@ -631,7 +631,7 @@ def tetrahedralize_mesh(gmsh: Path, store: GeometryStore, geo: Geometry, quality
             else:
                 continue
             if len(tets) > 1.3 * most:  # CalculiX no cabría en memoria
-                too_many = True
+                too_many, room = True, room * 0.9 * most / len(tets)
                 break
             corners = tris[:, :3]
             zones = map_zones(model, nodes, corners)
