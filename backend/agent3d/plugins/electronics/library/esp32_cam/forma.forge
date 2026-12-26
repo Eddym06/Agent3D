@@ -12,8 +12,8 @@ assembly "ESP32-CAM" {
     placa   = add box [40.5, 27.0, 1.6] mm at [0, 0, 0] mm
     sd      = add box [14.5, 14.5, 2.0] mm at [-12.5, 0, 1.6] mm
     camara  = add box [8.6, 8.6, 5.2] mm at [3.5, 0, 1.6] mm
-    pines_l = add box [20.3, 2.5, 8.5] mm at [0, 11.43, -8.5] mm
-    pines_r = add box [20.3, 2.5, 8.5] mm at [0, -11.43, -8.5] mm
+    pines_l = add box [20.3, 2.5, 8.5] mm at [-7.86, 11.43, -8.5] mm
+    pines_r = add box [20.3, 2.5, 8.5] mm at [-7.86, -11.43, -8.5] mm
   }
   place cuerpo at [0, 0, 0]
 }

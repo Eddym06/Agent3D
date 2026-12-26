@@ -46,8 +46,9 @@ def main():
     img = Image.new("RGBA", (CW, CH), bg)
     d = ImageDraw.Draw(img)
 
+    pin_x0 = -16.75
     for i in range(8):
-        px = -8.89 + i * 2.54
+        px = pin_x0 + i * 2.54
         d.line([mm_to_px(px, 11.43), mm_to_px(px, 8.5)], fill=trace, width=4)
         d.line([mm_to_px(px, -11.43), mm_to_px(px, -8.5)], fill=trace, width=4)
 
@@ -56,13 +57,13 @@ def main():
     top_l = ["5V", "GND", "IO12", "IO13", "IO15", "IO14", "IO2", "IO4"]
     bot_l = ["3V3", "IO16", "IO0", "GND", "VCC", "U0R", "U0T", "GND"]
     for i, lbl in enumerate(top_l):
-        draw_rotated_text(img, -8.89 + i * 2.54, 9.25, lbl, f_pin, silk, 90)
+        draw_rotated_text(img, pin_x0 + i * 2.54, 9.25, lbl, f_pin, silk, 90)
     for i, lbl in enumerate(bot_l):
-        draw_rotated_text(img, -8.89 + i * 2.54, -9.25, lbl, f_pin, silk, 90)
+        draw_rotated_text(img, pin_x0 + i * 2.54, -9.25, lbl, f_pin, silk, 90)
 
-    draw_rotated_text(img, 11.4, 9.0, "FLASH", f_sm, silk, 0)
+    draw_rotated_text(img, 11.4, -9.2, "FLASH", f_sm, silk, 0)
     draw_rotated_text(img, 3.6, 6.0, "OV2640", f_sm, (205, 210, 218, 255), 0)
-    draw_rotated_text(img, -12.5, -8.8, "TF", f_sm, (205, 210, 218, 255), 0)
+    draw_rotated_text(img, -19.0, -9.2, "TF", f_sm, (205, 210, 218, 255), 90)
 
     out = img.resize((W, H), Image.Resampling.LANCZOS)
     (OUT_DIR / "pcb_top.rgba").write_bytes(out.tobytes())

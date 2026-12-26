@@ -52,7 +52,7 @@ def main():
 
     f_pin = font("arialbd.ttf", 0.88)
     f_sm = font("arialbd.ttf", 0.78)
-    top_l = ["5V", "G", "3.3", "0", "1", "2", "3", "4"]
+    top_l = ["5V", "G", "3.3", "4", "3", "2", "1", "0"]
     bot_l = ["5", "6", "7", "8", "9", "10", "20", "21"]
     for i, lbl in enumerate(top_l):
         draw_rotated_text(img, -8.89 + i * 2.54, 5.85, lbl, f_pin, silk, 90)

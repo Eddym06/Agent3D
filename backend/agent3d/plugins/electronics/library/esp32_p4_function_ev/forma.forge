@@ -1,23 +1,24 @@
 forgedown 1
-// @título: ESP32-P4-Function-EV-Board (comprado)
-// @tornillos: Cuatro M3 en las esquinas: puntos cuerpo.tornillo_a a cuerpo.tornillo_d.
-// @montaje: Origen en el centro de la placa, cara inferior (z = 0); los conectores miran a +Z. El RJ45 y USB-A salen por -X y los USB-C por -Y. Deja 30 mm libres en -X y -Y para cables.
+// @título: ESP32-P4-Function-EV-Board v1.5.2 (comprado)
+// @tornillos: Cuatro M3: puntos cuerpo.tornillo_a a cuerpo.tornillo_d.
+// @montaje: Origen en el centro de la placa, cara inferior (z = 0); los conectores miran a +Z. J1 queda arriba a la izquierda (+Y, -X), el ESP32-C6 arriba a la derecha (+X, +Y), y USB-A, tres USB-C y RJ45 salen por -Y. Deja 30 mm libres en -Y para cables.
 // @caras: cuerpo.placa.bottom (apoyo sobre separadores).
-// @nota: Placa de 88,0 × 74,0 mm; agujeros de Ø 3,2 mm en ±40,5 × ±33,5 mm (aproximados, comprobar antes de imprimir).
+// @nota: Placa de 88,0 × 74,0 mm; agujeros Ø 3,2 mm aproximados (comprobar antes de imprimir).
 assembly "ESP32-P4-Function-EV-Board" {
   piece cuerpo "ESP32-P4-Function-EV-Board" {
     supply buy
     material abs
     weighs 48 g
     placa = add box [88.0, 74.0, 1.6] mm at [0, 0, 0] mm
-    rj45  = add box [21.0, 16.0, 13.5] mm at [-34.5, -18.0, 1.6] mm
-    usba  = add box [14.0, 14.2, 6.8] mm at [-38.0, 6.0, 1.6] mm
-    j1    = add box [51.0, 5.1, 8.5] mm at [0, 30.27, 1.6] mm
-    pasos = cut cylinder d 3.2 mm h 16 mm at [[-40.5, -33.5, -1], [40.5, -33.5, -1], [-40.5, 33.5, -1], [40.5, 33.5, -1]] mm
-    tornillo_a = mount axis d 3.2 mm at [-40.5, -33.5, 0] mm dir z
-    tornillo_b = mount axis d 3.2 mm at [40.5, -33.5, 0] mm dir z
-    tornillo_c = mount axis d 3.2 mm at [-40.5, 33.5, 0] mm dir z
-    tornillo_d = mount axis d 3.2 mm at [40.5, 33.5, 0] mm dir z
+    j1    = add box [51.0, 5.1, 8.5] mm at [-11.5, 33.5, 1.6] mm
+    c6    = add box [16.6, 13.2, 2.7] mm at [36.5, 26.8, 1.6] mm
+    usba  = add box [14.2, 14.0, 6.8] mm at [-32.0, -30.5, 1.6] mm
+    rj45  = add box [16.0, 21.0, 13.5] mm at [32.0, -28.0, 1.6] mm
+    pasos = cut cylinder d 3.2 mm h 16 mm at [[-40.5, 33.5, -1], [16.8, 33.5, -1], [-40.5, -13.5, -1], [18.5, -14.5, -1]] mm
+    tornillo_a = mount axis d 3.2 mm at [-40.5, 33.5, 0] mm dir z
+    tornillo_b = mount axis d 3.2 mm at [16.8, 33.5, 0] mm dir z
+    tornillo_c = mount axis d 3.2 mm at [-40.5, -13.5, 0] mm dir z
+    tornillo_d = mount axis d 3.2 mm at [18.5, -14.5, 0] mm dir z
   }
   place cuerpo at [0, 0, 0]
 }
