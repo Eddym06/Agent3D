@@ -4,7 +4,7 @@ import {
   TubeGeometry, Vector3,
 } from "three";
 import { drawLcd } from "./lcd";
-import type { BoardState, LcdState, ServoState, TypeSpec } from "./types";
+import type { LcdState, ServoState, TypeSpec } from "./types";
 
 export interface Model { group: Group; update: (state: unknown) => boolean; dispose: () => void }
 
@@ -47,63 +47,6 @@ class Kit {
     return { mesh, map, canvas };
   }
   done(update: Model["update"] = () => false): Model { return { group: this.group, update, dispose: () => this.trash.forEach((x) => x.dispose()) }; }
-}
-
-function uno(spec: TypeSpec): Model {
-  const k = new Kit(), [w, h] = spec.size, black = mat("#17191b", 0.7), metal = mat("#c4c8cb", 0.32, 0.9), top = 1.6;
-  k.plate(mat("#1f5a52", 0.55), w, h, 2, top, 0, [[-20.3, -24.1, 1.6], [-19.1, 24.1, 1.6], [31.8, -19, 1.6], [31.8, 8.9, 1.6]]);
-  k.box(metal, [16, 12, 10.8], [-33, 11.4, top + 5.4]);
-  k.box(mat("#eceae4"), [0.4, 8, 7.6], [-41.1, 11.4, top + 5.4]);
-  k.box(black, [13.5, 9, 10.8], [-29.5, -19, top + 5.4]);
-  k.box(black, [35.6, 7.6, 3.6], [12.5, -11, top + 2.6]);
-  for (let i = 0; i < 14; i++) for (const side of [-1, 1]) k.box(metal, [0.9, 0.5, 3], [12.5 - 16.5 + i * 2.54, -11 + side * 4, top + 1.4]);
-  k.box(metal, [10.6, 4, 3.2], [-12, 2, top + 1.6]);
-  k.box(mat("#d9dcde", 0.4), [6, 6, 2.4], [-28, 22, top + 1.2]);
-  k.rod(mat("#a63a2c", 0.5), 1.6, 1.4, [-28, 22, top + 3]);
-  // Las tiras de pines, cada una con sus agujeros.
-  const hole = mat("#050607", 0.9), rows = new Map<number, [number, number][]>();
-  for (const p of Object.values(spec.pins)) rows.set(p.at[1], [...(rows.get(p.at[1]) ?? []), [p.at[0], p.at[2]]]);
-  for (const [y, pins] of rows) {
-    const xs = pins.map((p) => p[0]).sort((a, b) => a - b);
-    let from = xs[0]!;
-    xs.forEach((x, i) => {
-      k.box(hole, [1.1, 1.1, 0.2], [x, y, pins[0]![1]]);
-      if (i + 1 < xs.length && xs[i + 1]! - x < 3) return;
-      k.box(black, [x - from + 2.5, 2.5, 8.5], [(x + from) / 2, y, pins[0]![1] - 4.25]);
-      from = xs[i + 1] ?? x;
-    });
-  }
-  k.decal(w, h, [0, 0, top + 0.03], 16, (c) => {
-    c.fillStyle = "#e9efe9";
-    c.font = "600 2.1px 'Archivo Variable', sans-serif";
-    c.textBaseline = "middle";
-    for (const [name, p] of Object.entries(spec.pins)) {
-      c.save();
-      c.translate(w / 2 + p.at[0], h / 2 - p.at[1]);
-      c.rotate(-Math.PI / 2);
-      c.textAlign = p.at[1] > 0 ? "right" : "left";
-      c.fillText(name.startsWith("GND") ? "GND" : name.replace(/^D/, ""), p.at[1] > 0 ? -2.2 : 2.2, 0);
-      c.restore();
-    }
-    c.font = "600 3px 'Archivo Variable', sans-serif";
-    c.textAlign = "left";
-    c.fillText("ATmega328P", w / 2 - 4, h / 2 + 4);
-    c.font = "600 2px 'Archivo Variable', sans-serif";
-    c.fillText("ON", w / 2 + 22.5, h / 2 - 6);
-    c.fillText("L", w / 2 - 3.4, h / 2 - 12.5);
-  });
-  const on = mat("#35563c", 0.4), blink = mat("#6d5a2a", 0.4);
-  k.box(on, [2, 1.2, 0.8], [20.5, 6, top + 0.4]);
-  k.box(blink, [2, 1.2, 0.8], [-6, 12.5, top + 0.4]);
-  let last = "";
-  return k.done((state) => {
-    const s = state as BoardState | null, now = `${s?.powered ?? false}${s?.pins.D13 === "high"}`;
-    if (now === last) return false;
-    last = now;
-    on.emissive.set(s?.powered ? "#3ddc6a" : "#000000");
-    blink.emissive.set(s?.powered && s.pins.D13 === "high" ? "#ffb52e" : "#000000");
-    return true;
-  });
 }
 
 function servo(): Model {
@@ -168,7 +111,7 @@ function plain(spec: TypeSpec): Model {
 }
 
 export function build(type: string, spec: TypeSpec): Model {
-  return spec.kind === "board" ? uno(spec) : type === "servo_sg90" ? servo() : spec.kind === "lcd" ? lcd(spec) : plain(spec);
+  return type === "servo_sg90" ? servo() : spec.kind === "lcd" ? lcd(spec) : plain(spec);
 }
 
 // --- Cables -----------------------------------------------------------------------------------
