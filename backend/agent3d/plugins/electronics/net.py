@@ -8,7 +8,7 @@ from typing import Any
 
 from ...core.models import Document
 from .parts import layout
-from .schema import Electronics, prop, props
+from .schema import SILENT_KINDS, Electronics, Wire, prop, props
 
 LEVELS = ("error", "warning")
 _FEED = {"5V": "5 V", "3V3": "3,3 V"}
@@ -219,7 +219,7 @@ def _driver(c: Circuit, cid: str, name: str, supply: float | None, say: Say) -> 
         say("unused", "warning", f"«{name}» no tiene ningún motor.", cid, fix="Une OUT1 y OUT2 a los dos lados del motor.")
 
 
-def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
+def _review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
     """Avisos de montaje, el más grave primero. Que no haya ninguno no quiere decir que el montaje real sea seguro."""
     circuit, known = Circuit(data), data.known
     out: list[dict[str, Any]] = []
@@ -295,4 +295,57 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
             _sensor(circuit, cid, name(cid), seen, say)
         if spec["kind"] == "lcd":
             _i2c(circuit, cid, name(cid), int(prop(data, c, "address")), seen, say)
+    return sorted(out, key=lambda w: LEVELS.index(w["level"]))
+
+
+def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
+    """Avisos de montaje sin tropezar con conectores ni piezas sin simular: sus cables se juntan para revisar lo demás."""
+    known = data.known
+    silent = set()
+    for cid, comp in data.components.items():
+        kind = known.get(comp.type, {}).get("kind", "")
+        if kind in SILENT_KINDS or kind not in ("board", "battery", "motor", "sensor", "driver", "lcd", "servo"):
+            silent.add(cid)
+    if not silent:
+        return _review(data, doc)
+    parent: dict[str, str] = {}
+
+    def find(item: str) -> str:
+        parent.setdefault(item, item)
+        while parent[item] != item:
+            parent[item] = parent[parent[item]]
+            item = parent[item]
+        return item
+
+    def union(a: str, b: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    endpoints: set[str] = set()
+    for wire in data.wires.values():
+        union(wire.a, wire.b)
+        endpoints.add(wire.a)
+        endpoints.add(wire.b)
+    groups: dict[str, set[str]] = {}
+    for end in endpoints:
+        if end.partition(".")[0] in silent:
+            continue
+        groups.setdefault(find(end), set()).add(end)
+    wires: dict[str, Wire] = {}
+    for i, group in enumerate(groups.values()):
+        ends = sorted(group)
+        for j in range(1, len(ends)):
+            wires[f"r_{i}_{j}"] = Wire(a=ends[0], b=ends[j])
+    components = {cid: c for cid, c in data.components.items() if cid not in silent}
+    programs = {cid: p for cid, p in data.programs.items() if cid in components}
+    filtered = data.model_copy(update={"components": components, "wires": wires, "programs": programs})
+    out = _review(filtered, doc)
+    for cid in sorted(silent):
+        spec = known.get(data.components[cid].type, {})
+        if spec.get("kind") == "unmodeled":
+            name = data.components[cid].name or cid
+            out.append({"code": "unmodeled", "level": "warning", "at": [cid],
+                        "text": f"«{name}» está sin simular: no se reconoce como ningún componente con ficha.",
+                        "fix": "Añade la propiedad Agent3D a su símbolo en KiCad o crea su ficha."})
     return sorted(out, key=lambda w: LEVELS.index(w["level"]))

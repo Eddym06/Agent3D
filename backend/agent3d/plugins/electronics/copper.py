@@ -1592,22 +1592,20 @@ def run_ngspice(netlist: str, library: str | None = None) -> str:
 # --- Comando ---------------------------------------------------------------------------------------
 
 class BoardCheckParams(Params):
-    copper_oz: float = Field(1.0, gt=0, le=20, description="Cobre en onzas (1 oz = 35 µm)")
-    temperature_C: float = Field(20.0, ge=-40, le=200, description="Temperatura del cobre, °C")
-    supply_V: float = Field(5.0, gt=0, le=1000, description="Tensión de alimentación para el 3 %, V")
-    max_rise_C: float = Field(20.0, gt=0, le=200, description="Subida máxima admitida en pista y vía, °C")
-    currents: dict[str, float] = Field({}, description="A por pin (componente.PIN) o red de KiCad; si falta, usa los picos de la simulación")
-    mesh_mm: float | None = Field(None, gt=0, le=20, description="Lado de la celda cuadrada de las zonas, mm")
-    refine: bool = Field(True, description="Repetir con la malla a la mitad para medir cuánto cambia")
+    copper_oz: float = Field(1.0, gt=0, le=20, description="Cobre, onzas")
+    temperature_C: float = Field(20.0, ge=-40, le=200, description="Cobre, °C")
+    supply_V: float = Field(5.0, gt=0, le=1000, description="Alimentación, V")
+    max_rise_C: float = Field(20.0, gt=0, le=200, description="Subida admitida, °C")
+    currents: dict[str, float] = Field({}, description="A por componente.PIN o red. Vacío = picos de la simulación en marcha")
+    mesh_mm: float | None = Field(None, gt=0, le=20, description="Celda de las zonas, mm")
+    refine: bool = Field(True, description="Repite con media celda y dice cuánto cambia")
 
 
 @command("electronics.board_check", "Comprobar pistas y cobre", kind="query", job=True,
-         examples=[{}, {"supply_V": 5.0, "currents": {"VCC": 1.0}}, {"mesh_mm": 0.5}])
+         examples=[{"currents": {"VCC": 1.0}}])
 def board_check(ctx: Context, p: BoardCheckParams) -> dict[str, Any]:
-    """Revisa la placa importada: resistencia entre pads de cada red, caída de tensión entre los que llevan corriente, calor
-    de cada pista por IPC-2221 (por fuera y por dentro), corriente de las vías y malla cuadrada de las zonas con su cambio al
-    afinar. Da avisos con red, sitio y ancho necesario. Es un borrador: no mira antenas, interferencias, impedancia ni señales
-    rápidas. Sin `currents`, toma los picos de la simulación en marcha; si no, no calcula caídas ni calor."""
+    """Resistencia, caída de tensión y calor de las pistas, vías y zonas de la placa importada, con avisos: red, sitio y ancho necesario.
+    Borrador: IPC-2221, sin antenas, interferencias ni señales rápidas. Sin corrientes no calcula caídas ni calor."""
     ctx.job.info.draft = True
     data = load(ctx.doc)
     copper = data.board.get("copper") if isinstance(data.board, dict) else None
@@ -1634,8 +1632,8 @@ def board_check(ctx: Context, p: BoardCheckParams) -> dict[str, Any]:
     result["currents"]["by_entry"] = {k: round(v, 6) for k, v in currents.items()}
     result["currents"]["source"] = source
     try:
-        from .kicad import safe_review
-        assembly = safe_review(data, ctx.doc)
+        from .net import review
+        assembly = review(data, ctx.doc)
     except Exception:
         assembly = []
     result["assembly_warnings"] = assembly

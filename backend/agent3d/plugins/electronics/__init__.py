@@ -21,10 +21,11 @@ from ..firmware import arduino, build
 from ..motion.kinematics import pose_matrix
 from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
+from . import copper, kicad  # noqa: F401 - registran sus comandos
 from . import devices as piezas
 from .kinds import checked
 from .link import NAME, Bench, programs
-from .net import RUNS
+from .net import RUNS, review
 from .schema import (
     Component,
     Drives,
@@ -275,18 +276,16 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
 
 class SpiceParams(Params):
     netlist: str = Field(min_length=10, max_length=200_000,
-                         description="Circuito SPICE: título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib")
-    probes: list[str] = Field([], max_length=24, description="Nudos o corrientes: v(out), i(v1), @r1[i]. Vacío = todos los nudos y corrientes de fuente")
+                         description="Título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib")
+    probes: list[str] = Field([], max_length=24, description="v(out), i(v1), @r1[i]. Vacío = todo")
     timeout: float = Field(20, gt=0, le=120, description="Tiempo máximo de cálculo, s")
 
 
 @command("electronics.spice", "Simular un circuito con ngspice", job=True,
          examples=[{"netlist": "divisor\nV1 in 0 DC 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end", "probes": ["v(out)", "i(v1)"]}])
 def spice_(ctx: Context, p: SpiceParams) -> dict[str, Any]:
-    """Simula un circuito en texto SPICE con ngspice y devuelve las curvas pedidas con sus unidades: op da valores, tran tiempo en s,
-    dc el barrido y ac magnitud y fase respecto a la frecuencia. Cada curva trae `x`, `y`, `unit`, `x_unit`, `points`, `kept`,
-    `reduced` y, si se redujo, `max_error`. No certifica el montaje real: depende de los modelos y del paso. Hace falta KiCad o
-    AGENT3D_NGSPICE."""
+    """Curvas de un circuito SPICE calculadas con ngspice, con sus unidades: valores (op), tiempo (tran), barrido (dc) o magnitud y fase
+    (ac). Necesita KiCad instalado. No certifica el montaje real."""
     from . import spice
 
     ctx.job.progress(None, "Simulando con ngspice")
@@ -309,31 +308,17 @@ _TRANSIENT_EXAMPLE = {
 
 
 class TransientParams(Params):
-    circuit: dict[str, Any] = Field(description="elements con id, kind, pins y props; options con duration (s), dt_max, reltol... Nudo 0 es masa")
-    probes: list[str] = Field([], max_length=24, description="Nudos o i:ID de pieza o fuente. Vacío = todos los nudos")
+    circuit: dict[str, Any] = Field(description="`elements` (id, kind, pins, props) y `options` (duration en s, dt_max). El nudo 0 es masa")
+    probes: list[str] = Field([], max_length=24, description="Nudos o i:ID. Vacío = todos los nudos")
 
 
 @command("electronics.transient", "Simular piezas sueltas", job=True, examples=[_TRANSIENT_EXAMPLE])
 def transient_(ctx: Context, p: TransientParams) -> dict[str, Any]:
-    """Calcula en el tiempo un circuito de piezas sueltas (electronics.catalog trae `devices`): resistencias, condensadores,
-    bobinas, diodos, transistores, MOSFET, tiristor, triac, optoacoplador, relé, fusible, operacional, regulador, comparador y
-    puertas, con umbrales, retardos, temperatura y rotura si `breaks`. Fuentes vsource e isource: dc, pulse, sine o pwl.
-    Devuelve las curvas `time` y `signals`, el estado y avisos de cada pieza, pasos y veces el tiempo real. Backward Euler con
-    paso adaptativo: aproximado, mira `docs/reports/electronica/piezas.md`; no es una certificación."""
+    """Referencia lenta: calcula en el tiempo un circuito de piezas sueltas (`devices` de electronics.catalog, con sus pines y cifras) y
+    fuentes vsource e isource (dc, pulse, sine o pwl). Devuelve curvas, estado y avisos de cada pieza. Aproximado."""
     from . import transient as motor
 
     ctx.job.progress(None, "Simulando piezas sueltas")
     out = motor.simulate(p.circuit, p.probes or None)
     ctx.job.progress(1.0, "Simulación terminada")
     return out
-
-
-# El importador de KiCad conoce los tipos sin simular y los conectores; se revisa lo demás sin tropezar con ellos.
-from . import copper as _copper  # noqa: E402,F401
-from . import kicad as _kicad  # noqa: E402,F401
-from . import link as _link  # noqa: E402
-from . import net as _net  # noqa: E402
-
-_net.review = _kicad.safe_review
-_link.review = _kicad.safe_review
-review = _kicad.safe_review

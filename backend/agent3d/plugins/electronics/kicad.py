@@ -18,10 +18,9 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.models import Document, Part, Pose
-from .net import LEVELS
-from .net import review as _net_review
-from .schema import SILENT_KINDS, Component, Electronics, Wire, catalog, check, load, store
+from ...core.models import Part, Pose
+from .net import review
+from .schema import SILENT_KINDS, Component, Wire, catalog, check, load, store
 
 MAX_BYTES = 128 * 1024 * 1024
 MAX_DEPTH = 160
@@ -1047,59 +1046,6 @@ def _quat(rotation_deg: float, side: str) -> tuple[float, float, float, float]:
     return (w, z, -y, x)
 
 
-def safe_review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
-    """Avisos de montaje sin tropezar con conectores ni piezas sin simular: sus cables se juntan para revisar lo demás."""
-    known = data.known
-    silent = set()
-    for cid, comp in data.components.items():
-        kind = known.get(comp.type, {}).get("kind", "")
-        if kind in SILENT_KINDS or kind not in ("board", "battery", "motor", "sensor", "driver", "lcd", "servo"):
-            silent.add(cid)
-    if not silent:
-        return _net_review(data, doc)
-    parent: dict[str, str] = {}
-
-    def find(item: str) -> str:
-        parent.setdefault(item, item)
-        while parent[item] != item:
-            parent[item] = parent[parent[item]]
-            item = parent[item]
-        return item
-
-    def union(a: str, b: str) -> None:
-        ra, rb = find(a), find(b)
-        if ra != rb:
-            parent[max(ra, rb)] = min(ra, rb)
-
-    endpoints: set[str] = set()
-    for wire in data.wires.values():
-        union(wire.a, wire.b)
-        endpoints.add(wire.a)
-        endpoints.add(wire.b)
-    groups: dict[str, set[str]] = {}
-    for end in endpoints:
-        if end.partition(".")[0] in silent:
-            continue
-        groups.setdefault(find(end), set()).add(end)
-    wires: dict[str, Wire] = {}
-    for i, group in enumerate(groups.values()):
-        ends = sorted(group)
-        for j in range(1, len(ends)):
-            wires[f"r_{i}_{j}"] = Wire(a=ends[0], b=ends[j])
-    components = {cid: c for cid, c in data.components.items() if cid not in silent}
-    programs = {cid: p for cid, p in data.programs.items() if cid in components}
-    filtered = data.model_copy(update={"components": components, "wires": wires, "programs": programs})
-    out = _net_review(filtered, doc)
-    for cid in sorted(silent):
-        spec = known.get(data.components[cid].type, {})
-        if spec.get("kind") == "unmodeled":
-            name = data.components[cid].name or cid
-            out.append({"code": "unmodeled", "level": "warning", "at": [cid],
-                        "text": f"«{name}» está sin simular: no se reconoce como ningún componente con ficha.",
-                        "fix": "Añade la propiedad Agent3D a su símbolo en KiCad o crea su ficha."})
-    return sorted(out, key=lambda w: LEVELS.index(w["level"]))
-
-
 def _shape_from_board(board: dict[str, Any]) -> Any:
     from build123d import Cylinder, Polyline, Pos, extrude, make_face
 
@@ -1139,7 +1085,7 @@ def _resolve_file(ctx: Context, raw: str, suffix: str) -> Path:
 
 class ImportBoardParams(Params):
     path: str = Field(description="Archivo .kicad_pcb de KiCad")
-    schematic: str | None = Field(None, description="Esquema .kicad_sch si no tiene el mismo nombre al lado")
+    schematic: str | None = Field(None, description="Esquema, si no está al lado con el mismo nombre")
 
 
 def _safe_id(text: str, fallback: str) -> str:
@@ -1573,15 +1519,14 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
              "simulated": new_components_meta.get(k, {}).get("simulated", False),
              "status": "sin simular" if match_for_key[k].get("kind") == "unmodeled" else "conector" if match_for_key[k].get("kind") == "connector" else "reconocido"}
             for k, p in piece_for_key.items()],
-        "unmodeled": unmodeled, "changes": changes, "warnings": safe_review(data, ctx.doc),
+        "unmodeled": unmodeled, "changes": changes, "warnings": review(data, ctx.doc),
     }
 
 
 @command("electronics.import_board", "Importar placa de KiCad", kind="edit",
          targets=lambda p: [p.path], examples=[{"path": "placa.kicad_pcb"}])
 def import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
-    """Lee una placa .kicad_pcb y, si está al lado, su .kicad_sch. Mete su contorno, grosor y agujeros como pieza, y sus piezas,
-    pines, redes y pistas en el circuito; los conectores quedan para cablear. Repetirlo con la placa cambiada actualiza sin perder
-    programas ni añadidos. Lo que no se reconoce entra conectado y en `unmodeled`, sin simular."""
+    """Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; componentes, redes y pistas al circuito.
+    Repetirlo actualiza sin perder programas ni añadidos. Lo que no reconoce entra conectado y sale en `unmodeled`."""
     return _import_board(ctx, p)
 

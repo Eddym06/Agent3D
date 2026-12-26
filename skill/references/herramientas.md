@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 262 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 266 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1449,10 +1449,25 @@ Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en u
 `electronics({"do": "apply", "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}, "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}}})`  
 `electronics({"do": "apply", "remove": ["w3"]})`  
 
+### electronics(do="board_check")
+*Comprobar pistas y cobre* · consulta; cálculo largo (trabajo)
+
+Resistencia, caída de tensión y calor de las pistas, vías y zonas de la placa importada, con avisos: red, sitio y ancho necesario. Borrador: IPC-2221, sin antenas, interferencias ni señales rápidas. Sin corrientes no calcula caídas ni calor.
+
+- `copper_oz` (número; de 0 a 20; por defecto `1.0`): Cobre, onzas
+- `temperature_C` (número; de -40 a 200; por defecto `20.0`): Cobre, °C
+- `supply_V` (número; de 0 a 1000; por defecto `5.0`): Alimentación, V
+- `max_rise_C` (número; de 0 a 200; por defecto `20.0`): Subida admitida, °C
+- `currents` (objeto): A por componente.PIN o red. Vacío = picos de la simulación en marcha
+- `mesh_mm` (número; de 0 a 20): Celda de las zonas, mm
+- `refine` (sí/no; por defecto `true`): Repite con media celda y dice cuánto cambia
+
+`electronics({"do": "board_check", "currents": {"VCC": 1.0}})`  
+
 ### electronics(do="catalog")
 *Catálogo de componentes* · consulta
 
-Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN.
+Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN. `devices` es la lista de piezas sueltas (resistencia, diodo, transistor, puerta...) con sus cifras para electronics(do="transient").
 
 
 ### electronics(do="get")
@@ -1460,6 +1475,16 @@ Los componentes que se pueden simular, con sus pines (nombre impreso y función)
 
 El circuito entero: componentes, conexiones, programas, avisos de montaje y cómo quedó la última compilación de cada placa.
 
+
+### electronics(do="import_board")
+*Importar placa de KiCad* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; componentes, redes y pistas al circuito. Repetirlo actualiza sin perder programas ni añadidos. Lo que no reconoce entra conectado y sale en `unmodeled`.
+
+- `path`* (texto): Archivo .kicad_pcb de KiCad
+- `schematic` (texto): Esquema, si no está al lado con el mismo nombre
+
+`electronics({"do": "import_board", "path": "placa.kicad_pcb"})`  
 
 ### electronics(do="read")
 *Leer el montaje encendido* · consulta
@@ -1469,6 +1494,17 @@ Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pul
 - `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
 
 `electronics({"do": "read", "seconds": 3})`  
+
+### electronics(do="spice")
+*Simular un circuito con ngspice* · consulta; cálculo largo (trabajo)
+
+Curvas de un circuito SPICE calculadas con ngspice, con sus unidades: valores (op), tiempo (tran), barrido (dc) o magnitud y fase (ac). Necesita KiCad instalado. No certifica el montaje real.
+
+- `netlist`* (texto): Título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib
+- `probes` (lista de texto): v(out), i(v1), @r1[i]. Vacío = todo
+- `timeout` (número; de 0 a 120; por defecto `20`): Tiempo máximo de cálculo, s
+
+`electronics({"do": "spice", "netlist": "divisor\nV1 in 0 DC 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end", "probes": ["v(out)", "i(v1)"]})`  
 
 ### electronics(do="start")
 *Encender* · acción sobre archivos o el historial; cálculo largo (trabajo)
@@ -1483,6 +1519,16 @@ Enciende el montaje: compila lo que falte, arranca el programa en la placa emula
 
 `electronics({"do": "start"})`  
 `electronics({"do": "start", "anchors": ["p_base"]})`  
+
+### electronics(do="transient")
+*Simular piezas sueltas* · consulta; cálculo largo (trabajo)
+
+Referencia lenta: calcula en el tiempo un circuito de piezas sueltas (`devices` de electronics(do="catalog"), con sus pines y cifras) y fuentes vsource e isource (dc, pulse, sine o pwl). Devuelve curvas, estado y avisos de cada pieza. Aproximado.
+
+- `circuit`* (objeto): `elements` (id, kind, pins, props) y `options` (duration en s, dt_max). El nudo 0 es masa
+- `probes` (lista de texto): Nudos o i:ID. Vacío = todos los nudos
+
+`electronics({"do": "transient", "circuit": {"elements": [{"id": "v1", "kind": "vsource", "pins": {"+": "in", "-": "0"}, "props": {"dc": 10}}, {"id": "r1", "kind": "resistor", "pins": {"1": "in", "2": "out"}, "props": {"ohms": 1000}}, {"id": "c1", "kind": "capacitor", "pins": {"1": "out", "2": "0"}, "props": {"farads": 1e-06}}], "options": {"duration": 0.005}}, "probes": ["out"]})`  
 
 ## Programas de las placas
 

@@ -267,7 +267,7 @@ def test_ngspice_is_optional_judge(monkeypatch):
 
 
 def test_kicad_demos_if_available():
-    root = Path(os.environ.get("AGENT3D_KICAD_DEMOS", ""))
+    root = Path(os.environ.get("AGENT3D_KICAD_DEMOS") or "sin ejemplos")
     if not root.is_dir():
         pytest.skip("sin AGENT3D_KICAD_DEMOS no hay demos de KiCad que pasar por el cobre")
     checked = 0

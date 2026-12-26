@@ -312,7 +312,7 @@ def test_sim_device_maps_a_passive_without_guessing_pins(tmp_path, run, rt):
 
 def test_demos_counts_without_copying_them():
     """Si están los ejemplos de KiCad instalados, se leen todos y se cuentan de dos formas."""
-    root = Path(os.environ.get("AGENT3D_KICAD_DEMOS", ""))
+    root = Path(os.environ.get("AGENT3D_KICAD_DEMOS") or "sin ejemplos")
     if not root.is_dir():
         pytest.skip("no está la variable AGENT3D_KICAD_DEMOS con los ejemplos de KiCad")
     checked = 0
