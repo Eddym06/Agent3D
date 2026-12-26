@@ -29,7 +29,7 @@ Pon `"as": "tu nombre"` en **todas** las llamadas, también en `batch`.
 
 Mira `team` en las respuestas: dice si tienes mensajes, si estás en pausa o si alguien cambió algo tuyo.
 
-## Errores
+## Errores comunes
 | Código | Qué hacer |
 |---|---|
 | `changed_meanwhile` | Otro cambió eso después de tu lectura. Lee otra vez y aplica tu cambio sobre lo nuevo; no repitas el texto viejo |
