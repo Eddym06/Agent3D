@@ -1,0 +1,27 @@
+{
+ "name": "Portapilas de 1 pila AA",
+ "kind": "battery",
+ "about": "Con sus pilas puestas. Origen en el centro de la base; las pilas van a lo largo de X y los cables salen por -X.",
+ "size": [58.5, 17, 15],
+ "rest": 0,
+ "exit": [-1, 0, 0],
+ "props": {
+  "cell": {"default": "alcalina", "options": ["alcalina", "nimh"], "text": "Clase de pila AA"},
+  "charge": {"default": 100, "min": 0, "max": 100, "unit": "%", "text": "Carga con la que empiezan"},
+  "reversed": {"default": 0, "min": 0, "max": 1, "unit": "", "text": "Cuántas pilas están puestas al revés"}
+ },
+ "joined": [],
+ "pins": {
+  "POS": {"role": "source", "at": [-33, 2, 4]},
+  "NEG": {"role": "ground", "at": [-33, -2, 4]}
+ },
+ "battery": {"count": 1, "configs": {"unica": [1, 1]}, "cells": {"alcalina": {"volts": 1.5, "curve": [[0, 0.8], [0.1, 1.05], [0.3, 1.2], [0.6, 1.32], [0.9, 1.5], [1, 1.58]], "ohms": [0.6, 0.2], "mAh": 2850}, "nimh": {"volts": 1.2, "curve": [[0, 1.0], [0.1, 1.18], [0.5, 1.26], [0.9, 1.32], [1, 1.4]], "ohms": [0.08, 0.03], "mAh": 2000}}},
+ "figures": [
+  {"what": "Pila AA", "value": "14,5 × 50,5 mm como máximo", "source": "https://www.farnell.com/datasheets/1968873.pdf"},
+  {"what": "Resistencia interna, alcalina nueva", "value": "de 0,15 a 0,3 ohmios; se usa 0,2", "source": "https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf"},
+  {"what": "Capacidad, alcalina", "value": "2900 mAh a 25 mA; se usa 2850. Con mucha corriente da bastante menos y eso no se simula", "source": "https://assets.rs-online.com/v1698850132/Datasheets/e0e1ff2c2f142732124e4f596b28b11a.pdf"},
+  {"what": "Cómo baja la tensión al gastarse", "value": "curva aproximada: 1,58 V nueva y 0,8 V agotada; la resistencia sube hasta 0,6 ohmios", "assumed": true},
+  {"what": "Pila NiMH", "value": "1,2 V, 2000 mAh y 0,03 ohmios", "assumed": true},
+  {"what": "Medidas del portapilas", "value": "las habituales", "assumed": true}
+ ]
+}

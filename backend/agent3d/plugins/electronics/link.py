@@ -12,13 +12,15 @@ from typing import TYPE_CHECKING, Any
 from ...core.errors import A3DError
 from ..firmware.runner import Runner, RunnerError
 from .net import Circuit, review
-from .parts import Lcd, Servo
-from .schema import KEY, Electronics, boards, catalog, load, prop
+from .parts import Battery, Bridge, Lcd, Motor, Servo
+from .power import PIN_MA, USB_MA, Grid, mixes
+from .schema import KEY, Component, Electronics, boards, catalog, load, prop, props
 
 if TYPE_CHECKING:
     from ..motion.live import Live
 
 NAME = "electronics"
+Part = Servo | Lcd | Battery | Motor | Bridge
 TAIL = 6000  # caracteres del monitor serie que se guardan
 
 
@@ -42,16 +44,21 @@ class Bench:
     def __init__(self, data: Electronics, firmware: dict[str, tuple[bytes, str]]) -> None:
         self.boards: dict[str, Board] = {}
         self.fault: str | None = None
-        self.parts: dict[str, Servo | Lcd] = {}
+        self.parts: dict[str, Part] = {}
         self.data, self.circuit = data, Circuit(data)
         self.known: Any = None  # El documento ya leído
         self.stale: set[str] = set()
         self.warnings: list[dict[str, Any]] = []
         self.led: dict[str, tuple[Any, float]] = {}  # Última orden dada a cada junta: modo y valor
+        self.made: dict[str, Component] = {}  # Con qué tipo y ajustes se hizo cada uno
+        self.given: dict[str, float] = {}  # Par con el que se dio la última orden: cambia con la tensión
         self.told: set[str] = set()  # Placas que ya saben qué pines vigilar
         self.drivers: dict[str, str | None] = {}
         self.screens: dict[tuple[str | None, int], str] = {}
         self.on: dict[str, bool] = {}
+        self.grid = Grid(self.circuit, {})
+        self.levels: dict[str, int | None] = {}  # Cómo están los pines que mandan en un puente o alimentan algo
+        self.strain: dict[str, float] = {}  # Lo más que se le ha pedido a cada pin y a cada placa, mA
         try:
             for cid, (program, source) in firmware.items():
                 self.boards[cid] = Board(Runner(program), source)
@@ -75,8 +82,13 @@ class Bench:
         known, before = catalog(), self.parts
         self.parts = {}
         for cid, c in self.data.components.items():
-            kind = known[c.type]["kind"]
-            if kind == "servo":
+            kind, was = known[c.type]["kind"], self.made.get(cid)
+            self.made[cid] = c
+            same = was is not None and was.type == c.type and was.props == c.props
+            if kind in ("battery", "motor", "driver"):
+                old = before.get(cid)
+                self.parts[cid] = old if same and old else _power_part(known[c.type], props(c))
+            elif kind == "servo":
                 old = before.get(cid)
                 servo = Servo(known[c.type]["servo"], prop(c, "pulse_min"), prop(c, "pulse_max"), old.angle if isinstance(old, Servo) else 90.0)
                 if isinstance(old, Servo):
@@ -90,6 +102,13 @@ class Bench:
                         for cid, p in reversed(self.parts.items()) if isinstance(p, Lcd) and self.circuit.powered(cid)}
         self.on = {cid: self.circuit.powered(cid) for cid in [*self.parts, *self.boards] if cid in self.data.components}
         self.told = set()
+        self.grid = Grid(self.circuit, self.parts)
+        self.levels = {end: self._pin(end) for end in self.grid.watched}
+
+    def _pin(self, end: str) -> int | None:
+        """Cómo quedó un pin de una placa: 1, 0 o suelto."""
+        cid, _, pin = end.partition(".")
+        return {"high": 1, "low": 0}.get(self.boards[cid].pins.get(pin, "")) if cid in self.boards else None
 
     def _joint(self, live: Live, cid: str) -> str | None:
         """La junta que mueve un servo. Si dos quieren la misma, manda el primero, como dice el aviso."""
@@ -111,8 +130,17 @@ class Bench:
         edges: dict[str, list[tuple[int, float]]] = {}
         for cid, b in self.boards.items():
             self._collect(cid, b, edges)
+        self._feed(edges, now - seconds, now)
         for cid, part in self.parts.items():
             powered = self.on.get(cid, False)
+            if isinstance(part, Battery | Bridge):
+                continue
+            if isinstance(part, Motor):
+                self._turn(live, cid, part, seconds)
+                continue
+            if isinstance(part, Servo):
+                low = self.circuit.info(f"{cid}.VCC")["min"]
+                powered = powered and (part.volts or 0.0) >= (0.85 if part.powered else 0.95) * low  # Con la batería floja se reinicia, como los de verdad
             if isinstance(part, Lcd):
                 part.power(powered)
                 part.step(now * 1e6)
@@ -121,6 +149,54 @@ class Bench:
             self._move(live, cid, part, now, seconds, powered)
         for cid, b in self.boards.items():
             self._send(cid, b, now, until)
+
+    def _feed(self, edges: dict[str, list[tuple[int, float]]], begin: float, end: float) -> None:
+        """Tensiones y corrientes del tramo que acaba de correr la placa."""
+        if not any(isinstance(p, Servo | Battery | Motor | Bridge) for p in self.parts.values()):
+            return
+        shares, self.levels = mixes(self.levels, {k: v for k, v in edges.items() if k in self.levels}, begin * 1e6, end * 1e6)
+        for pin in self.levels:  # El estado que dice la placa manda: un pin puede soltarse sin flanco
+            self.levels[pin] = self._pin(pin)
+        self.grid.step(end - begin, {cid: self.on.get(cid, False) for cid in self.boards}, shares)
+        for tag, amps in self.grid.peaks.items():
+            cid, _, pin = tag.partition(".")
+            if cid in self.boards:
+                self.strain[tag] = max(self.strain.get(tag, 0.0), amps * 1000)
+
+    def _over(self) -> list[dict[str, Any]]:
+        """Lo que en la realidad habría dañado algo o apagado la placa."""
+        out = []
+        for tag, mA in self.strain.items():
+            cid, _, pin = tag.partition(".")
+            if pin != "feed" and mA > PIN_MA:
+                out.append({"code": "pin_overload", "level": "error", "text": f"Al pin {tag} se le han pedido {mA:.0f} mA y aguanta {PIN_MA:.0f}.", "fix": "Pon un controlador en medio.", "at": [cid]})
+            elif pin == "feed" and mA > USB_MA:
+                out.append({"code": "usb_overload", "level": "warning", "text": f"A «{cid}» se le han pedido {mA:.0f} mA por el USB, que da unos {USB_MA:.0f}: puede reiniciarse.",
+                            "fix": "Alimenta motores y servos con pilas, con la masa unida a la de la placa.", "at": [cid]})
+        for cid, part in self.parts.items():
+            if isinstance(part, Bridge) and part.top * 1000 > part.spec["max_mA"]:
+                out.append({"code": "driver_overload", "level": "error", "text": f"A «{cid}» se le han pedido {part.top * 1000:.0f} mA y aguanta {part.spec['max_mA']}.", "fix": "Usa un motor más pequeño o un controlador mayor.", "at": [cid]})
+        return out
+
+    def _turn(self, live: Live, cid: str, motor: Motor, seconds: float) -> None:
+        """Un motor empuja su junta como los de verdad: mucho par parado, ninguno a su velocidad máxima."""
+        jid = self._joint(live, cid)
+        if jid is None:
+            motor.step(seconds)
+            return
+        d = self.data.components[cid].drives
+        assert d
+        turn = live.jm[jid].joint.type == "revolute"
+        ratio = abs(d.scale) * (1.0 if turn else 180 / 3.141592653589793 / 1000)  # rad o m de la junta por cada rad del eje
+        way = 1 if d.scale > 0 else -1
+        speed = live.pace(jid) / ratio * way
+        motor.speed = speed
+        push, slope = motor.push(), max(motor.slope, motor.inertia / 0.05)
+        if push == 0.0:
+            live.spin(jid, 0.0, motor.drag / ratio)
+        else:
+            live.spin(jid, (speed + push / slope) * ratio * way, 1e9, slope / ratio**2)
+        motor.moved(seconds)
 
     def _collect(self, cid: str, b: Board, edges: dict[str, list[tuple[int, float]]]) -> None:
         try:
@@ -158,7 +234,7 @@ class Bench:
             changes: dict[str, Any] = {}
             if cid not in self.told:
                 self.told.add(cid)
-                changes = {"watch": [d.partition(".")[2] for d in self.drivers.values() if d and d.partition(".")[0] == cid],
+                changes = {"watch": [d.partition(".")[2] for d in {*self.drivers.values(), *self.grid.watched} if d and d.partition(".")[0] == cid],
                            "i2c": [address for host, address in self.screens if host == cid]}
             if b.typed:
                 changes["serial"], b.typed = b.typed, ""
@@ -176,11 +252,11 @@ class Bench:
         assert d
         unit = 1.0 if live.jm[jid].joint.type == "revolute" else 180 / 3.141592653589793 / 1000  # mm por grado → m por rad
         value, effort = live.feel(jid)
-        torque = spec["torque_Nm"] / (abs(d.scale) * unit)  # El par del servo, visto desde la junta
+        torque = servo.torque / (abs(d.scale) * unit)  # El par del servo, visto desde la junta
         servo.angle = (value - d.offset) / d.scale
         servo.effort = effort / torque
         servo.step(now * 1e6, seconds, powered, joined=True)
-        old, speed = self.led.get(cid), spec["deg_per_s"] * abs(d.scale)
+        old, speed = self.led.get(cid), servo.rate * abs(d.scale)
         if servo.goal is None:
             # Sin señal o sin corriente afloja: lo frenan sus engranajes, que ceden si se les fuerza y no vuelven solos.
             slips = abs(servo.effort) > 0.97 * spec["loose"] and old is not None and abs(value - old[1]) > abs(d.scale)
@@ -189,14 +265,15 @@ class Bench:
                 live.lead(self, jid, value, speed, torque * spec["loose"])
             return
         goal = servo.goal * d.scale + d.offset
-        if old is None or old[0] != (jid, d.scale) or abs(goal - old[1]) > 0.01 * abs(d.scale):
-            self.led[cid] = ((jid, d.scale), goal)
+        if old is None or old[0] != (jid, d.scale) or abs(goal - old[1]) > 0.01 * abs(d.scale) or abs(torque / self.given.get(cid, 1e-9) - 1) > 0.02:
+            self.led[cid], self.given[cid] = ((jid, d.scale), goal), torque
             live.lead(self, jid, goal, speed, torque)
 
     # --- Lo demás que pide la física -----------------------------------------------------------
 
     def reset(self, live: Live) -> None:
         self.fault, self.known, self.parts, self.led = None, None, {}, {}
+        self.made, self.strain, self.given = {}, {}, {}
         for b in self.boards.values():
             try:
                 b.runner.reset()
@@ -218,7 +295,7 @@ class Bench:
             if cid in self.data.components:
                 parts[cid] = {"powered": self.on.get(cid, False) and not self.fault, "time_s": round(b.t / 1e6, 3), "pins": b.pins,
                               "serial": b.serial, "serial_total": b.total, "stale": cid in self.stale}
-        out: dict[str, Any] = {"components": parts, "warnings": self.warnings}
+        out: dict[str, Any] = {"components": parts, "warnings": [*self.warnings, *self._over()]}
         if self.fault:
             out["fault"] = self.fault
         if any(b.lost for b in self.boards.values()):
@@ -233,6 +310,12 @@ class Bench:
             out[cid] = {"serial": b.serial[-fresh:] if fresh else "", "cut": fresh > len(b.serial)}
             b.marked = b.total
         return out
+
+
+def _power_part(spec: dict[str, Any], how: dict[str, Any]) -> Battery | Motor | Bridge:
+    if spec["kind"] == "battery":
+        return Battery(spec["battery"], how)
+    return Motor(spec["motor"]) if spec["kind"] == "motor" else Bridge(spec["driver"], bool(how["regulator"]))
 
 
 def programs(data: Electronics) -> list[str]:

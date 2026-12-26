@@ -36,7 +36,7 @@ from .schema import (
     store,
 )
 
-NOTE = "Es una estimación: comprueba conexiones y tensiones nominales, no calcula corrientes ni calor. No demuestra que el montaje real sea seguro."
+NOTE = "Es una estimación: calcula tensiones y corrientes con cifras de hoja o supuestas, y no calcula calor ni picos. No demuestra que el montaje real sea seguro."
 _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
 
 
@@ -54,8 +54,8 @@ class ComponentIn(Params):
     name: str | None = None
     part: str | None = Field(None, description="Pieza a la que va unido. Sin `pose`, esa pieza ya es su forma y no se dibuja otra")
     pose: Pose | None = Field(None, description="Dónde va su modelo, mm: en los ejes de `part` si la hay; si no, en el mundo. Si faltan los dos, se coloca delante del conjunto")
-    props: dict[str, float] | None = None
-    drives: Drives | None = Field(None, description="Junta que mueve un servo: valor de la junta = scale × ángulo + offset")
+    props: dict[str, float | str] | None = None
+    drives: Drives | None = Field(None, description="Junta que mueve un servo o un motor: valor de la junta = scale × ángulo + offset. Con un motor, scale es 1 ÷ reducción")
 
 
 class ProgramIn(Params):
@@ -147,7 +147,7 @@ def _place(ctx: Context, data: Electronics, ids: list[str]) -> None:
     for cid in ids:
         kind, size = known[data.components[cid].type]["kind"], known[data.components[cid].type]["size"]
         tilt = math.radians(30) if kind == "lcd" else 0.0  # De pie, para que se lea
-        up = {"lcd": 24.0, "servo": 23.0}.get(kind, 3.0)
+        up = float(known[data.components[cid].type]["rest"])
         data.components[cid].pose = Pose(position=(round(x + size[0] / 2, 1), round(float(low[1]) - 60, 1), round(min(float(low[2]), 0.0) + up, 1)),
                                          quat=(math.sin(tilt), 0, 0, math.cos(tilt)))
         x += size[0] + 20

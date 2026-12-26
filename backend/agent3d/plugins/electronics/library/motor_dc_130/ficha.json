@@ -1,0 +1,22 @@
+{
+ "name": "Motor de continua tipo 130",
+ "kind": "motor",
+ "about": "El motor clásico de juguete, de 3 a 6 V. Gira más con más tensión y se frena con la carga; cambiando los cables gira al revés. Origen en la cara por donde sale el eje, que mira a +Z.",
+ "size": [20.1, 15.1, 38],
+ "rest": 30,
+ "exit": [0, 0, -1],
+ "props": {},
+ "joined": [],
+ "pins": {
+  "M1": {"role": "motor", "at": [-7, 0, -28.5]},
+  "M2": {"role": "motor", "at": [7, 0, -28.5]}
+ },
+ "motor": {"volts": 6.0, "rpm": 11500, "idle_mA": 70, "stall_mA": 800, "min_V": 1.0, "max_V": 6.0, "inertia_gcm2": 1.0},
+ "figures": [
+  {"what": "Velocidad y corriente bloqueado", "value": "11 500 vueltas por minuto sin carga y 800 mA bloqueado, a 6 V", "source": "https://www.pololu.com/catalog/product/1117"},
+  {"what": "Corriente sin carga", "value": "70 mA", "assumed": true},
+  {"what": "Par bloqueado", "value": "unos 3,3 mN·m, deducido de las cifras anteriores", "assumed": true},
+  {"what": "Inercia de su eje", "value": "1 g·cm²", "assumed": true},
+  {"what": "Medidas", "value": "las del tamaño 130", "assumed": true}
+ ]
+}

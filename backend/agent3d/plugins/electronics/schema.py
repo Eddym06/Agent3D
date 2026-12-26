@@ -1,4 +1,4 @@
-"""Datos de `doc.ext["electronics"]`: componentes, conexiones y programas. Los tipos de componente salen de `catalog.json`."""
+"""Datos de `doc.ext["electronics"]`: componentes, conexiones y programas. Los tipos de componente salen de `library/ID/ficha.json`."""
 
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ _ID = r"^[A-Za-z][\w-]{0,40}$"
 
 @lru_cache(maxsize=1)
 def catalog() -> dict[str, dict[str, Any]]:
-    raw = json.loads(Path(__file__).with_name("catalog.json").read_text("utf-8"))
-    return {k: v for k, v in raw.items() if not k.startswith("_")}
+    """Una carpeta por tipo en `library/`: añadir uno no toca ningún archivo común. Lo que lleva `assumed` no sale de una hoja leída."""
+    return {f.parent.name: json.loads(f.read_text("utf-8")) for f in sorted(Path(__file__).with_name("library").glob("*/ficha.json"))}
 
 
 class Drives(Model):
-    """La junta que mueve un actuador: valor de la junta = scale × ángulo del servo + offset."""
+    """La junta que mueve un actuador: valor de la junta = scale × ángulo del servo o del eje del motor + offset."""
 
     joint: str
     scale: float = 1.0
@@ -45,7 +45,7 @@ class Component(Model):
     name: str = Field("", max_length=80)
     part: str | None = Field(None, description="Pieza a la que va unido. Sin `pose`, esa pieza ya es su forma y no se dibuja otra")
     pose: Pose | None = Field(None, description="Dónde se dibuja su modelo, mm. En los ejes de `part` si la hay; si no, en el mundo")
-    props: dict[str, float] = {}
+    props: dict[str, float | str] = {}
     drives: Drives | None = Field(None, description="Junta que mueve, si es un actuador")
 
 
@@ -121,8 +121,12 @@ def component(data: Electronics, cid: str) -> Component:
     return data.components[cid]
 
 
-def prop(c: Component, key: str) -> float:
+def prop(c: Component, key: str) -> Any:
     return c.props.get(key, catalog()[c.type]["props"][key]["default"])
+
+
+def props(c: Component) -> dict[str, Any]:
+    return {key: prop(c, key) for key in catalog()[c.type]["props"]}
 
 
 def boards(data: Electronics) -> list[str]:
@@ -145,17 +149,23 @@ def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
         for key, value in c.props.items():
             if key not in spec:
                 raise A3DError("params_invalid", f"«{cid}» no tiene la propiedad «{key}».", details={"known": sorted(spec)}, status=422)
+            if "options" in spec[key]:
+                if value not in spec[key]["options"]:
+                    raise A3DError("params_invalid", f"{spec[key]['text']}: «{value}» no vale.", details={"known": spec[key]["options"]}, status=422)
+                continue
+            if isinstance(value, str):
+                raise A3DError("params_invalid", f"{spec[key]['text']}: tiene que ser un número.", status=422)
             if not spec[key]["min"] <= value <= spec[key]["max"]:
                 raise A3DError("params_invalid", f"{spec[key]['text']}: de {spec[key]['min']} a {spec[key]['max']} {spec[key]['unit']}.".replace(" .", "."), status=422)
         if cid in fresh and c.part and c.part not in doc.parts:
             raise NotFound("part", c.part, list(doc.parts))
         if c.drives and cid in fresh:
-            if known[c.type]["kind"] != "servo":
+            if known[c.type]["kind"] not in ("servo", "motor"):
                 raise A3DError("params_invalid", f"«{cid}» no mueve nada: `drives` es para actuadores.", status=422)
             if c.drives.joint not in doc.joints:
                 raise NotFound("joint", c.drives.joint, list(doc.joints))
             if doc.joints[c.drives.joint].type not in ("revolute", "slider"):
-                raise A3DError("joint_motor", f"Un servo no puede mover «{doc.joints[c.drives.joint].name}».", hint="Usa una junta de giro o de avance.")
+                raise A3DError("joint_motor", f"Un motor no puede mover «{doc.joints[c.drives.joint].name}».", hint="Usa una junta de giro o de avance.")
     for wid, w in data.wires.items():
         for end in (w.a, w.b):
             cid, _, pin = end.partition(".")

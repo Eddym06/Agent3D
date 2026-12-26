@@ -1,0 +1,29 @@
+{
+ "name": "Servo MG90S",
+ "kind": "servo",
+ "about": "Servo pequeño de 180° con engranajes de metal: más par que el SG90 en el mismo tamaño. Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X.",
+ "size": [22.8, 12.2, 28.5],
+ "mass_g": 13.4,
+ "rest": 23,
+ "exit": [-1, 0, 0],
+ "props": {
+  "pulse_min": {"default": 500, "min": 300, "max": 1400, "unit": "µs", "text": "Pulso que lo lleva a 0°"},
+  "pulse_max": {"default": 2500, "min": 1600, "max": 3000, "unit": "µs", "text": "Pulso que lo lleva a 180°"}
+ },
+ "joined": [],
+ "pins": {
+  "GND": {"role": "ground", "at": [-7.5, -1.3, -19]},
+  "VCC": {"role": "power", "min": 4.8, "max": 6.0, "at": [-7.5, 0, -19]},
+  "SIG": {"role": "signal", "at": [-7.5, 1.3, -19]}
+ },
+ "servo": {"travel_deg": 180, "volts": [4.8, 6.0], "torque_Nm": [0.1765, 0.2157], "deg_per_s": [600, 750], "dead_us": 5, "idle_mA": 10, "stall_mA": 700, "silence_ms": 100, "loose": 0.2},
+ "figures": [
+  {"what": "Medidas y peso", "value": "22,8 × 12,2 × 28,5 mm, 13,4 g", "source": "https://www.smart-prototyping.com/MG90S-9g-metal-gear-digital-servo.html"},
+  {"what": "Par máximo", "value": "1,8 kgf·cm a 4,8 V y 2,2 a 6 V", "source": "https://www.smart-prototyping.com/MG90S-9g-metal-gear-digital-servo.html"},
+  {"what": "Velocidad sin carga", "value": "0,1 s cada 60° a 4,8 V y 0,08 s a 6 V", "source": "https://www.smart-prototyping.com/MG90S-9g-metal-gear-digital-servo.html"},
+  {"what": "Tensión admitida", "value": "de 4,8 a 6 V, lo que dan casi todas las tiendas", "assumed": true},
+  {"what": "Pulsos en los extremos", "value": "500 y 2500 µs; cada servo varía", "assumed": true},
+  {"what": "Corriente", "value": "10 mA quieto y 700 mA bloqueado a 6 V, proporcional al par", "assumed": true},
+  {"what": "Banda muerta y qué hace sin señal", "value": "5 µs; a los 100 ms afloja y conserva un 20 % del par", "assumed": true}
+ ]
+}

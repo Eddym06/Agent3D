@@ -1,4 +1,4 @@
-"""Cómo se comporta cada componente: un servo y una pantalla de caracteres. Los tiempos van en µs desde que arrancó la placa."""
+"""Cómo se comporta cada clase de componente: servo, pantalla de caracteres, pilas, motor y puente. Los tiempos van en µs desde que arrancó la placa."""
 
 from __future__ import annotations
 
@@ -16,8 +16,26 @@ class Servo:
         self.rose: float | None = None
         self.heard = float("-inf")
         self.stuck = 0.0  # s seguidos empujando sin llegar
+        self.volts: float | None = None  # Lo que le llega de verdad. None: sin calcular, vale la primera cifra de la ficha
         self.powered = False
         self.track = [angle, angle]
+
+    def _at_volts(self, key: str) -> float:
+        """Una cifra de la ficha que cambia con la tensión: en línea recta por sus dos puntos."""
+        value = self.spec[key]
+        if not isinstance(value, list):
+            return value
+        (v0, v1), (y0, y1) = self.spec["volts"], value
+        volts = min(max(v0 if self.volts is None else self.volts, 0.8 * v0), 1.1 * v1)
+        return y0 + (y1 - y0) * (volts - v0) / (v1 - v0)
+
+    @property
+    def torque(self) -> float:
+        return self._at_volts("torque_Nm")
+
+    @property
+    def rate(self) -> float:
+        return self._at_volts("deg_per_s")
 
     def listen(self, edges: list[tuple[int, float]]) -> None:
         for level, at in edges:
@@ -44,14 +62,15 @@ class Servo:
         if not joined:
             self.effort = 0.0
             if self.goal is not None:
-                top = self.spec["deg_per_s"] * seconds
+                top = self.rate * seconds
                 self.angle += min(max(self.goal - self.angle, -top), top)
         held = self.goal is not None and abs(self.goal - self.angle) > 2 and abs(self.effort) > 0.97
         self.stuck = self.stuck + seconds if held else 0.0
         self.track = [min(self.track[0], self.angle), max(self.track[1], self.angle)]
 
     @property
-    def current(self) -> float:
+    def wants(self) -> float:
+        """Lo que pide ahora, mA. Es también lo que toma si la alimentación se lo puede dar."""
         if not self.powered:
             return 0.0
         idle, stall = self.spec["idle_mA"], self.spec["stall_mA"]
@@ -60,7 +79,8 @@ class Servo:
     def state(self) -> dict[str, Any]:
         return {"powered": self.powered, "signal": self.goal is not None, "pulse_us": None if self.pulse is None else round(self.pulse, 1),
                 "goal_deg": None if self.goal is None else round(self.goal, 1), "angle_deg": round(self.angle, 1),
-                "current_mA": round(self.current), "stalled": self.stuck > 0.25}
+                "current_mA": round(self.wants), "stalled": self.stuck > 0.25,
+                **({} if self.volts is None else {"volts": round(self.volts, 2)})}
 
     def since(self) -> dict[str, Any]:
         out = {"angle_min": round(self.track[0], 1), "angle_max": round(self.track[1], 1)}
@@ -176,4 +196,128 @@ class Lcd:
 
     def since(self) -> dict[str, Any]:
         out, self.seen = {"screens": self.seen}, []
+        return out
+
+
+def along(curve: list[list[float]], x: float) -> float:
+    """Valor de una curva dada por puntos, en línea recta entre ellos."""
+    for (x0, y0), (x1, y1) in zip(curve, curve[1:], strict=False):
+        if x <= x1:
+            return y0 + (y1 - y0) * max(x - x0, 0.0) / (x1 - x0)
+    return curve[-1][1]
+
+
+def layout(spec: dict[str, Any], props: dict[str, Any]) -> tuple[int, int, float, dict[str, Any]]:
+    """De un portapilas: cuántas en serie, cuántas en paralelo, qué parte de la tensión queda si hay pilas al revés, y su clase."""
+    series, side = spec["configs"][props.get("config") or next(iter(spec["configs"]))]
+    return series, side, 1 - 2 * int(props["reversed"]) / spec["count"], spec["cells"][props["cell"]]
+
+
+class Battery:
+    """Pilas unidas en serie, en paralelo o en las dos cosas. Baja de tensión al pedirle corriente y al gastarse."""
+
+    def __init__(self, spec: dict[str, Any], props: dict[str, Any]) -> None:
+        self.props = props
+        self.series, self.side, self.share, self.cell = layout(spec, props)
+        self.charge = float(props["charge"]) / 100
+        self.amps, self.volts = 0.0, self.emf
+        self.low, self.top = self.volts, 0.0
+
+    @property
+    def emf(self) -> float:
+        return along(self.cell["curve"], self.charge) * self.series * self.share
+
+    @property
+    def ohms(self) -> float:
+        empty, full = self.cell["ohms"]
+        return (empty + (full - empty) * self.charge) * self.series / self.side
+
+    def drain(self, amps: float, volts: float, seconds: float) -> None:
+        self.amps, self.volts = amps, volts
+        self.low, self.top = min(self.low, volts), max(self.top, amps)
+        self.charge = min(max(self.charge - amps * seconds / 3.6 / (self.cell["mAh"] * self.side), 0.0), 1.0)
+
+    def state(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"volts": round(self.volts, 2), "current_mA": round(self.amps * 1000), "charge_pct": round(self.charge * 100, 2)}
+        if self.amps > 0.005:
+            out["hours_left"] = round(self.charge * self.cell["mAh"] * self.side / (self.amps * 1000), 1)
+        return out
+
+    def since(self) -> dict[str, Any]:
+        out = {"volts_min": round(self.low, 2), "current_max_mA": round(self.top * 1000)}
+        self.low, self.top = self.volts, self.amps
+        return out
+
+
+class Motor:
+    """Motor de continua con escobillas. Al girar genera una tensión que se opone: por eso frenado pide mucha más corriente."""
+
+    def __init__(self, spec: dict[str, Any], turned: float = 0.0) -> None:
+        self.spec = spec
+        self.ohms = spec["volts"] / (spec["stall_mA"] / 1000)
+        self.k = (spec["volts"] - spec["idle_mA"] / 1000 * self.ohms) / (spec["rpm"] * 0.10471975511965977)  # V·s = N·m/A
+        self.drag = self.k * spec["idle_mA"] / 1000  # N·m que se come él solo
+        self.inertia = spec["inertia_gcm2"] * 1e-7
+        self.speed, self.amps, self.volts, self.tied = 0.0, 0.0, 0.0, 0.0  # rad/s, A, V y parte del tramo con el circuito cerrado
+        self.turned, self.top, self.stuck = turned, 0.0, 0.0  # vueltas, A y s
+
+    def feel(self, amps: float, volts: float, tied: float) -> None:
+        self.amps, self.volts, self.tied = amps, volts, tied
+        self.top = max(self.top, abs(amps))
+
+    @property
+    def slope(self) -> float:
+        """Cuánto par pierde por cada rad/s, N·m·s."""
+        return self.k**2 * self.tied / self.ohms
+
+    def push(self) -> float:
+        """Par en el eje, N·m, descontado su rozamiento. Este nunca lo hace girar: solo lo frena."""
+        torque = self.k * self.amps
+        if abs(self.speed) < 0.5 and abs(torque) <= self.drag:
+            return 0.0
+        way = self.speed if abs(self.speed) >= 0.5 else torque
+        return torque - self.drag * (1 if way > 0 else -1)
+
+    def step(self, seconds: float) -> None:
+        """Sin nada en el eje. Implícito: aguanta tramos más largos que lo que tarda en acelerar."""
+        push, before = self.push(), self.speed
+        if push == 0.0 and abs(before) < 0.5:
+            self.speed = 0.0
+        else:
+            self.speed += push * seconds / (self.inertia + self.slope * seconds)
+            if before * self.speed < 0 and abs(self.k * self.amps) <= self.drag:
+                self.speed = 0.0
+        self.moved(seconds)
+
+    def moved(self, seconds: float) -> None:
+        self.turned += self.speed * seconds / 6.283185307179586
+        self.stuck = self.stuck + seconds if abs(self.amps) > 0.6 * abs(self.volts) / self.ohms and abs(self.amps) * self.k > self.drag and abs(self.speed) < 20 else 0.0
+
+    def state(self) -> dict[str, Any]:
+        return {"powered": abs(self.volts) > 0.05, "volts": round(self.volts, 2), "rpm": round(self.speed / 0.10471975511965977), "turns": round(self.turned, 2),
+                "current_mA": round(self.amps * 1000), "torque_mNm": round(self.push() * 1000, 2), "stalled": self.stuck > 0.25}
+
+    def since(self) -> dict[str, Any]:
+        out, self.top = {"current_max_mA": round(self.top * 1000)}, abs(self.amps)
+        return out
+
+
+class Bridge:
+    """Puente doble para dos motores. Solo sabe de sí mismo si tiene tensión; qué manda en cada salida lo mira `power.Grid`."""
+
+    def __init__(self, spec: dict[str, Any], regulator: bool) -> None:
+        self.spec, self.regulator = spec, regulator
+        self.outs = {out: (enable, entry) for enable, *sides in spec["bridges"] for entry, out in sides}
+        self.volts, self.logic, self.amps, self.peak, self.top = 0.0, 0.0, dict.fromkeys(self.outs, 0.0), 0.0, 0.0
+
+    @property
+    def works(self) -> bool:
+        return self.logic >= self.spec["works_V"]
+
+    def state(self) -> dict[str, Any]:
+        self.top = max(self.top, self.peak)
+        return {"powered": self.works, "volts": round(self.volts, 2), "logic_volts": round(self.logic, 2), "outputs_mA": {k: round(v * 1000) for k, v in self.amps.items()}}
+
+    def since(self) -> dict[str, Any]:
+        out, self.top = {"current_max_mA": round(max(self.top, self.peak) * 1000)}, 0.0
         return out

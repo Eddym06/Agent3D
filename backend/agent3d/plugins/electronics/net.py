@@ -1,12 +1,14 @@
-"""Qué está unido con qué: redes, alimentación y masa común. No calcula corrientes: es continuidad, no SPICE."""
+"""Qué está unido con qué: redes, alimentación y masa común, con tensiones nominales. Las corrientes las calcula `power`."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from ...core.models import Document
-from .schema import Electronics, catalog, prop
+from .parts import layout
+from .schema import Electronics, catalog, prop, props
 
 LEVELS = ("error", "warning")
 _FEED = {"5V": "5 V", "3V3": "3,3 V"}
@@ -20,17 +22,18 @@ def volts(v: float) -> str:
 class Circuit:
     data: Electronics
     _up: dict[str, str] = field(default_factory=dict)
+    _pins: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        for cid, c in self.data.components.items():
-            for group in catalog()[c.type]["joined"]:
+        for cid in self.data.components:
+            for group in self.spec(cid)["joined"]:
                 for pin in group[1:]:
                     self._join(f"{cid}.{group[0]}", f"{cid}.{pin}")
         for w in self.data.wires.values():
             self._join(w.a, w.b)
         self.nets: dict[str, list[str]] = {}
-        for cid, c in self.data.components.items():
-            for pin in catalog()[c.type]["pins"]:
+        for cid in self.data.components:
+            for pin in self.spec(cid)["pins"]:
                 self.nets.setdefault(self.net(f"{cid}.{pin}"), []).append(f"{cid}.{pin}")
         self.shorted = {cid for net in self.nets.values() for cid in self._short(net)}
 
@@ -44,39 +47,55 @@ class Circuit:
         if a != b:
             self._up[max(a, b)] = min(a, b)
 
+    def spec(self, cid: str) -> dict[str, Any]:
+        return catalog()[self.data.components[cid].type]
+
+    def pins(self, cid: str) -> dict[str, dict[str, Any]]:
+        """Los pines de un componente tal como está puesto: la tensión de unas pilas depende de cómo se unen."""
+        if cid not in self._pins:
+            c, spec = self.data.components[cid], self.spec(cid)
+            pins = dict(spec["pins"])
+            if spec["kind"] == "battery":
+                series, _, share, cell = layout(spec["battery"], props(c))
+                pins["POS"] = {**pins["POS"], "volts": round(series * share * cell["volts"], 2)}
+            elif spec["kind"] == "driver" and prop(c, "regulator"):
+                pins[spec["driver"]["logic"]] = {**pins[spec["driver"]["logic"]], "role": "source", "volts": 5}
+            self._pins[cid] = pins
+        return self._pins[cid]
+
     def info(self, end: str) -> dict[str, Any]:
         cid, _, pin = end.partition(".")
-        return catalog()[self.data.components[cid].type]["pins"][pin]
+        return self.pins(cid)[pin]
 
     def with_role(self, cid: str, role: str) -> list[str]:
-        return [f"{cid}.{pin}" for pin, x in catalog()[self.data.components[cid].type]["pins"].items() if x["role"] == role]
+        return [f"{cid}.{pin}" for pin, x in self.pins(cid).items() if x["role"] == role]
 
     def _short(self, net: list[str]) -> set[str]:
-        """Placas con una salida de tensión unida a su masa o a otra tensión distinta."""
+        """Quién tiene una salida de tensión unida a su propia masa, o a otra tensión distinta con la que comparte masa."""
         out = [(e.partition(".")[0], self.info(e)) for e in net]
         feeds = {(cid, x["volts"]) for cid, x in out if x["role"] == "source"}
-        grounded = any(x["role"] == "ground" for _, x in out)
-        return {cid for cid, _ in feeds} if feeds and (grounded or len({v for _, v in feeds}) > 1) else set()
+        own = {cid for cid, x in out if x["role"] == "ground"}
+        return {a for a, v in feeds if a in own or any(v != w and self.common(a, b) for b, w in feeds)}
 
-    def feed(self, cid: str) -> tuple[str, float] | None:
-        """Quién alimenta a un componente y con cuántos voltios: hace falta la ida y la vuelta por masa. None si no hay circuito."""
-        spec = catalog()[self.data.components[cid].type]
+    def feed(self, cid: str, pin: str | None = None) -> tuple[str, float] | None:
+        """Quién alimenta a un componente y con cuántos voltios: hace falta la ida y la vuelta por masa. None si no hay circuito.
+        Con `pin`, solo por esa entrada."""
+        spec = self.spec(cid)
         if spec["kind"] == "board":
             return None if cid in self.shorted else ("USB", 5.0)
         ground = {self.net(e) for e in self.with_role(cid, "ground")}
-        for end in self.with_role(cid, "power"):
+        for end in [pin] if pin else self.with_role(cid, "power"):
             for other in self.nets[self.net(end)]:
                 source, x = other.partition(".")[0], self.info(other)
-                if x["role"] == "source" and source not in self.shorted and ground & {self.net(e) for e in self.with_role(source, "ground")}:
+                if x["role"] == "source" and source != cid and source not in self.shorted and ground & {self.net(e) for e in self.with_role(source, "ground")}:
                     return other, float(x["volts"])
         return None
 
     def powered(self, cid: str) -> bool:
-        spec, feed = catalog()[self.data.components[cid].type], self.feed(cid)
-        if feed is None:
-            return False
-        need = next((x for x in spec["pins"].values() if x["role"] == "power"), None)
-        return need is None or need["min"] <= feed[1] <= need["max"]
+        needs = [(end, self.info(end)) for end in self.with_role(cid, "power")]
+        if not needs:
+            return self.feed(cid) is not None
+        return all((feed := self.feed(cid, end)) is not None and need["min"] <= feed[1] <= need["max"] for end, need in needs)
 
     def common(self, a: str, b: str) -> bool:
         """Dos componentes comparten masa. Sin ella, una señal no significa nada para el que la recibe."""
@@ -96,6 +115,66 @@ class Circuit:
         return next((b for b in sorted(found[0] & found[1]) if self.common(cid, b)), None)
 
 
+Say = Callable[..., None]
+
+
+def _battery(c: Circuit, cid: str, name: str, say: Say) -> None:
+    how = props(c.data.components[cid])
+    _, side, share, _ = layout(c.spec(cid)["battery"], how)
+    if how["reversed"]:
+        text = f"En «{name}» hay pilas puestas al revés"
+        if side > 1:
+            say("battery_reversed", "error", f"{text}: las otras se descargan en ellas y se calientan.", cid, fix="Dales la vuelta antes de seguir (`reversed` = 0).")
+        else:
+            say("battery_reversed", "error", f"{text}: se restan y solo quedan {volts(c.pins(cid)['POS']['volts'])}.", cid, fix="Dales la vuelta (`reversed` = 0).")
+    if share > 0 and all(len(c.nets[c.net(f"{cid}.{p}")]) == 1 for p in ("POS", "NEG")):
+        say("unused", "warning", f"«{name}» no está unido a nada.", cid, fix="Une POS y NEG a lo que tenga que alimentar.")
+
+
+def _motor(c: Circuit, cid: str, name: str, say: Say) -> None:
+    spec = c.spec(cid)["motor"]
+    sides = [[e for e in c.nets[c.net(f"{cid}.{p}")] if not e.startswith(f"{cid}.")] for p in ("M1", "M2")]
+    if not all(sides):
+        say("no_power", "warning", f"A «{name}» le falta un cable: los dos lados tienen que ir a algo.", cid, fix="Une M1 y M2 a las dos salidas de un controlador, o a unas pilas.")
+        return
+    if c.net(f"{cid}.M1") == c.net(f"{cid}.M2"):
+        say("no_power", "warning", f"Los dos lados de «{name}» están unidos entre sí: no gira.", cid, fix="Llévalos a dos sitios distintos.")
+        return
+    for end in (e for side in sides for e in side if c.info(e)["role"] == "gpio"):
+        say("pin_overload", "error", f"«{name}» está unido al pin {end}: pide hasta {spec['stall_mA']} mA y un pin aguanta 40. Dañaría la placa.", cid,
+            fix="Pon un controlador (driver_l298n) entre la placa y el motor.")
+    feeds = [(e, c.info(e)["volts"]) for side in sides for e in side if c.info(e)["role"] == "source"]
+    for end, v in feeds:
+        if v > spec["max_V"]:
+            say("voltage", "warning", f"«{name}» recibe {volts(v)} de {end} y es para {volts(spec['max_V'])} como mucho.", cid, fix="Usa menos pilas o un controlador con PWM.")
+
+
+def _driver(c: Circuit, cid: str, name: str, supply: float | None, say: Say) -> None:
+    spec, used = c.spec(cid)["driver"], False
+    if supply is not None and supply - spec["dropout_V"] < 4.5:
+        say("low_logic", "warning", f"Con {volts(supply)}, el regulador de «{name}» no llega a los 4,5 V que pide su chip. Suele funcionar, sin garantía.", cid,
+            fix="Dale 7 V o más, o quita el puente (`regulator` = 0) y une su pin 5V al de la placa.")
+    for enable, *sides in spec["bridges"]:
+        loaded = [out for _, out in sides if len(c.nets[c.net(f"{cid}.{out}")]) > 1]
+        if not loaded:
+            continue
+        used = True
+        for entry in (entry for entry, _ in sides):
+            mates = c.nets[c.net(f"{cid}.{entry}")]
+            if c.driver(f"{cid}.{entry}") is None and not any(c.info(o)["role"] in ("source", "ground") for o in mates):
+                far = any(c.info(o)["role"] == "gpio" for o in mates)
+                say("no_ground" if far else "no_signal", "error" if far else "warning",
+                    f"La masa de «{name}» no está unida a la de la placa: no entiende sus señales." if far else f"A la entrada {entry} de «{name}» no le llega señal: cuenta como 0.", cid,
+                    fix=f"Une {cid}.GND con el GND de la placa." if far else "Únela al pin que usa el programa.")
+                if far:
+                    return
+        enabled = c.nets[c.net(f"{cid}.{enable}")]
+        if len(enabled) > 1 and c.driver(f"{cid}.{enable}") is None and not any(c.info(o)["role"] == "source" for o in enabled):
+            say("no_signal", "warning", f"El pin {enable} de «{name}» tiene cable y no le llega señal.", cid, fix="Únelo a un pin con PWM (~), o déjalo sin cable y va siempre a tope.")
+    if not used:
+        say("unused", "warning", f"«{name}» no tiene ningún motor.", cid, fix="Une OUT1 y OUT2 a los dos lados del motor.")
+
+
 def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
     """Avisos de montaje, el más grave primero. Que no haya ninguno no quiere decir que el montaje real sea seguro."""
     circuit, known = Circuit(data), catalog()
@@ -107,7 +186,7 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
     name = lambda cid: data.components[cid].name or known[data.components[cid].type]["name"]  # noqa: E731
     for cid in sorted(circuit.shorted):
         say("short", "error", f"Cortocircuito: una salida de tensión de «{name(cid)}» está unida a masa o a otra tensión.", cid,
-            fix="Quita ese cable. Hasta entonces la placa no arranca.")
+            fix="Quita ese cable. Unas pilas en corto se calientan mucho." if known[data.components[cid].type]["kind"] == "battery" else "Quita ese cable. Hasta entonces la placa no arranca.")
     seen: dict[tuple[str, int], str] = {}
     led: dict[str, str] = {}
     for cid, c in data.components.items():
@@ -125,8 +204,20 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
             if not data.programs.get(cid) or not data.programs[cid].files:
                 say("no_program", "warning", f"«{name(cid)}» no tiene programa.", cid, fix="Escríbelo con firmware.set_program.")
             continue
-        power, ground = circuit.with_role(cid, "power")[0], circuit.with_role(cid, "ground")[0]
-        need, feed = circuit.info(power), circuit.feed(cid)
+        if spec["kind"] == "battery":
+            _battery(circuit, cid, name(cid), say)
+            continue
+        if spec["kind"] == "motor":
+            _motor(circuit, cid, name(cid), say)
+            continue
+        if spec["kind"] == "driver" and prop(c, "regulator"):
+            logic = f"{cid}.{spec['driver']['logic']}"
+            if other := next((o for o in circuit.nets[circuit.net(logic)] if o != logic and circuit.info(o)["role"] == "source"), None):
+                say("two_sources", "error", f"El pin 5V de «{name(cid)}» ya saca 5 V y está unido a {other}, que también los da.", cid,
+                    fix="Quita ese cable, o quita el puente con `regulator` = 0.")
+        bad = next((e for e in circuit.with_role(cid, "power") if (f := circuit.feed(cid, e)) is None or not circuit.info(e)["min"] <= f[1] <= circuit.info(e)["max"]), None)
+        power, ground = bad or circuit.with_role(cid, "power")[0], circuit.with_role(cid, "ground")[0]
+        need, feed = circuit.info(power), circuit.feed(cid, power)
         others = [e for e in circuit.nets[circuit.net(power)] if e != power]
         if feed is None:
             if not others:
@@ -141,7 +232,10 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
             continue
         if not circuit.powered(cid):
             say("voltage", "error", f"«{name(cid)}» recibe {volts(feed[1])} y necesita de {volts(need['min'])} a {volts(need['max'])}.", cid,
-                fix=f"Cámbialo a {'5V' if feed[1] < need['min'] else 'una salida más baja'}.")
+                fix=f"Únelo a algo que dé de {volts(need['min'])} a {volts(need['max'])}.")
+            continue
+        if spec["kind"] == "driver":
+            _driver(circuit, cid, name(cid), feed[1] if len(circuit.with_role(cid, "power")) == 1 else None, say)
             continue
         for end in circuit.with_role(cid, "signal"):
             if circuit.driver(end) is None:

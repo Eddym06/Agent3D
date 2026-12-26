@@ -1,0 +1,36 @@
+{
+ "name": "Controlador de motores L298N",
+ "kind": "driver",
+ "about": "Mueve dos motores en los dos sentidos: IN1 e IN2 mandan en OUT1 y OUT2; IN3 e IN4, en OUT3 y OUT4; PWM en ENA y ENB para la velocidad. Se queda con 1,5 a 4 V por el camino: con 3 V de pilas no mueve nada. Une su GND con el de la placa. Origen en el centro, cara inferior.",
+ "size": [43.5, 43.2, 27],
+ "rest": 3,
+ "exit": [0, -1, 0],
+ "props": {
+  "regulator": {"default": 1, "min": 0, "max": 1, "unit": "", "text": "Puente de 5 V: 1, él mismo saca 5 V de los motores; 0, hay que darle 5 V por su pin 5V"}
+ },
+ "joined": [],
+ "pins": {
+  "12V": {"role": "power", "min": 4.8, "max": 35, "at": [-14, -20, 4.6]},
+  "GND": {"role": "ground", "at": [-9, -20, 4.6]},
+  "5V": {"role": "power", "min": 4.5, "max": 5.5, "at": [-4, -20, 4.6]},
+  "OUT1": {"role": "output", "at": [-20, 2.5, 4.6]},
+  "OUT2": {"role": "output", "at": [-20, -2.5, 4.6]},
+  "OUT3": {"role": "output", "at": [20, -2.5, 4.6]},
+  "OUT4": {"role": "output", "at": [20, 2.5, 4.6]},
+  "ENA": {"role": "signal", "at": [2.5, -19, 10]},
+  "IN1": {"role": "signal", "at": [5.04, -19, 10]},
+  "IN2": {"role": "signal", "at": [7.58, -19, 10]},
+  "IN3": {"role": "signal", "at": [10.12, -19, 10]},
+  "IN4": {"role": "signal", "at": [12.66, -19, 10]},
+  "ENB": {"role": "signal", "at": [15.2, -19, 10]}
+ },
+ "driver": {"supply": "12V", "logic": "5V", "bridges": [["ENA", ["IN1", "OUT1"], ["IN2", "OUT2"]], ["ENB", ["IN3", "OUT3"], ["IN4", "OUT4"]]], "drop_V": 0.7, "high_ohms": 0.65, "low_ohms": 0.5, "flyback_V": 0.8, "flyback_ohms": 0.1, "max_mA": 2000, "idle_mA": 24, "dropout_V": 2.0, "works_V": 4.0},
+ "figures": [
+  {"what": "Placa", "value": "43 × 43 mm; cada vendedor da una medida", "source": "https://www.mouser.com/datasheet/2/1398/Soldered_101279_dc_motor_driver_dual_h_bridge_l298-3532476.pdf"},
+  {"what": "Regulador de 5 V y su puente", "value": "78M05", "source": "https://docs.sunfounder.com/projects/sf-components/en/latest/component_l298n_module.html"},
+  {"what": "Tensión que se pierde dentro", "value": "1,4 V más 1,15 ohmios: unos 2,5 V a 1 A y 3,7 V a 2 A. Son las típicas de la hoja del L298, sin leerla ahora", "assumed": true},
+  {"what": "Límites", "value": "2 A por motor y de 4,8 a 35 V", "assumed": true},
+  {"what": "Lógica", "value": "necesita 4,5 V; aquí funciona, con aviso, desde 4 V", "assumed": true},
+  {"what": "Puentes de ENA y ENB", "value": "puestos si no hay cable en ese pin", "assumed": true}
+ ]
+}

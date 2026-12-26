@@ -214,9 +214,14 @@ class Live:
         jm = self.jm[jid]
         return float(self.b.data.qpos[jm.qpos[0]]) / self._unit(jid), float(self.b.data.actuator_force[jm.actuator])
 
-    def spin(self, jid: str, speed: float, effort: float) -> None:
-        """Gira o avanza sin parar a una velocidad (unidades internas por segundo), con el esfuerzo limitado."""
-        m, a, kv = self.b.model, self.jm[jid].actuator, self.gains[jid][1]
+    def pace(self, jid: str) -> float:
+        """A qué velocidad va una junta, en unidades internas por segundo."""
+        return float(self.b.data.qvel[self.jm[jid].dof[0]])
+
+    def spin(self, jid: str, speed: float, effort: float, slope: float | None = None) -> None:
+        """Gira o avanza sin parar a una velocidad (unidades internas por segundo), con el esfuerzo limitado. `slope`: cuánto
+        esfuerzo pierde por cada unidad de velocidad; sin él, el que mejor la mantiene."""
+        m, a, kv = self.b.model, self.jm[jid].actuator, self.gains[jid][1] if slope is None else slope
         self._mute(jid)
         m.actuator_gaintype[a], m.actuator_biastype[a] = mujoco.mjtGain.mjGAIN_FIXED, mujoco.mjtBias.mjBIAS_AFFINE
         m.actuator_gainprm[a, 0] = kv
