@@ -26,6 +26,7 @@ def end(circuit):
     return s["out"][-1], s["in"][-1], -s["i:v"][-1], max(s["out"])
 
 
+@pytest.mark.usefixtures("emulator")
 @pytest.mark.parametrize(("circuit", "volts", "load", "eff"), [(buck(5), 5.03, 5, 0.8), (buck(1e4), 5.03, 1e4, None), (buck(5, vin=24), 5.03, 5, 0.8), (boost(10), 5.0, 10, 0.9)])
 def test_regulates_and_takes_the_power_it_gives(circuit, volts, load, eff):
     out, vin, amps, top = end(circuit)
@@ -35,6 +36,7 @@ def test_regulates_and_takes_the_power_it_gives(circuit, volts, load, eff):
         assert vin * amps == pytest.approx(out**2 / load / eff, rel=0.04)
 
 
+@pytest.mark.usefixtures("emulator")
 def test_protects_itself():
     assert end(buck(0.5))[0] == pytest.approx(3 * 0.5, rel=0.03)  # corta en 3 A
     assert end(boost(1))[2] == pytest.approx(4, rel=0.03)  # y el elevador, en 4 A de entrada
@@ -42,6 +44,7 @@ def test_protects_itself():
     assert end(buck(5, en_low=1))[0] < 0.01  # apagado por su pata
 
 
+@pytest.mark.usefixtures("emulator")
 def test_ripple_formula_against_the_real_pulses():
     """La misma bobina y el mismo condensador, con los pulsos de verdad."""
     f, d = 1.5e5, 0.42
@@ -91,11 +94,13 @@ def test_how_many_kicad_symbols_it_understands():
     assert good / seen > 0.4
 
 
+@pytest.mark.usefixtures("emulator")
 def test_the_coil_carries_what_the_load_takes():
     out = fast.trace(buck(5), ["i:l", "out"], 0.02, 1e-4, 0.05)["signals"]
     assert abs(out["i:l"][-1]) == pytest.approx(out["out"][-1] / 5, rel=0.02)
 
 
+@pytest.mark.usefixtures("emulator")
 def test_an_enable_that_only_goes_to_gates_counts_as_on():
     """El chip que lo manda no está en la placa: un transistor que lo escucha no lo pone a cero."""
     from test_fast import R as res

@@ -1,6 +1,9 @@
 # Emuladores de Arduino y ESP32 en Windows, que es donde se usan. Aparte de `ci.yml` para no gastar minutos en cada cambio.
 name: Emuladores
 on:
+  push:
+    branches: [main]
+    paths: ["backend/agent3d/plugins/firmware/**", "backend/agent3d/plugins/electronics/**", "backend/agent3d/plugins/motion/live.py", "backend/tests/firmware/**", "backend/tests/electronics/**", "examples/electronica-*/**", "frontend/pnpm-lock.yaml", ".github/workflows/emuladores.yml"]
   pull_request:
     paths: ["backend/agent3d/plugins/firmware/**", "backend/agent3d/plugins/electronics/**", "backend/agent3d/plugins/motion/live.py", "backend/tests/firmware/**", "backend/tests/electronics/**", "examples/electronica-*/**", "frontend/pnpm-lock.yaml", ".github/workflows/emuladores.yml"]
 permissions: { contents: read }
