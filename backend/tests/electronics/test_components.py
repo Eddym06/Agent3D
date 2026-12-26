@@ -19,8 +19,8 @@ def test_builds_and_weighs_what_it_says(name):
     grams = sum(float(p.settings["weighs"]) * p.body.shape.volume * 1e-6 for p in r.pieces)
     assert grams == pytest.approx(spec["mass_g"], rel=0.01) and all(p.settings["supply"] == "buy" for p in r.pieces)
     box = r.pieces[0].body.shape.bounding_box()
-    for pin, x in spec["pins"].items():  # Los pines quedan en la pieza o a un par de milímetros: por ahí salen los cables
-        assert all(lo - 5 <= v <= hi + 5 for v, lo, hi in zip(x["at"], tuple(box.min), tuple(box.max), strict=True)), pin
+    for pin, x in spec["pins"].items():  # La forma no dibuja las patas, que asoman hasta 9 mm
+        assert all(lo - 9 <= v <= hi + 9 for v, lo, hi in zip(x["at"], tuple(box.min), tuple(box.max), strict=True)), pin
 
 
 ARM = '''forgedown 1
