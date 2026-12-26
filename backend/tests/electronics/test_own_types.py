@@ -16,7 +16,7 @@ from agent3d.plugins.electronics.schema import catalog, load
 
 ROOT = Path(__file__).resolve().parents[3]
 BOUGHT = [k for k, v in catalog().items() if v["kind"] in SPECS]
-WITH_MODEL = [k for k in [*BOUGHT, "arduino_uno"] if (ROOT / f"frontend/src/plugins/electronics/library/{k}/modelo.glb").is_file()]
+WITH_MODEL = [k for k in catalog() if k != "lcd1602_i2c" and (ROOT / f"frontend/src/plugins/electronics/library/{k}/modelo.glb").is_file()]
 
 
 def big() -> dict:

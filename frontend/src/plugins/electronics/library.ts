@@ -3,7 +3,7 @@ import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CASTER_LAYER } from "../viewer/ground";
 import type { Model } from "./models";
-import type { BatteryState, BoardState, Component, DriverState, MotorState, ServoState, TypeSpec } from "./types";
+import type { BatteryState, BoardState, Component, DriverState, MotorState, SensorState, ServoState, TypeSpec } from "./types";
 
 const FILES = import.meta.glob<string>("./library/*/modelo.glb", { query: "?url", import: "default", eager: true });
 const url = (type: string) => FILES[`./library/${type}/modelo.glb`];
@@ -85,6 +85,14 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     show("puente_enb", !wired.has("ENB"));
     const led = lamp("led_encendido", "#ff3b30");
     return watch((s) => Boolean((s as DriverState | null)?.powered), led);
+  }
+  if (spec.kind === "sensor") {
+    const { device } = spec.sensor!, read = (s: unknown) => s as SensorState | null, press = node("palanca"), rest = press?.rotation.y ?? 0;
+    const works = [watch((s) => Boolean(read(s)?.powered), lamp("led_on", "#3dff6a")), watch((s) => { const x = read(s); return Boolean(x?.powered && (x.detected ?? x.dark)); }, lamp("led_out", "#3dff6a"))];
+    if (press) works.push(watch((s) => Boolean(read(s)?.pressed), (down) => { press.rotation.y = rest + (down ? (6 * Math.PI) / 180 : 0); }));
+    // Da diez vueltas por segundo: la escena la dibuja más lenta para que se vea girar.
+    if (device === "lidar") works.push(watch((s) => read(s)?.turns ?? 0, (turns) => turn(["cabeza"], (-turns * Math.PI) / 9)));
+    return (s) => works.map((f) => f(s)).some(Boolean);
   }
   return () => false;
 }

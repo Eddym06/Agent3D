@@ -1,27 +1,29 @@
 {
  "name": "LiDAR D500 (STL-19P)",
  "kind": "sensor",
- "about": "Un láser que da 10 vueltas por segundo y mide todo lo que le rodea en su plano. Manda sus tramas por serie a 230400 baudios sin que se las pidan. Necesita un puerto serie de verdad. Origen en el eje de giro, cara de abajo; el cero mira a +X, el ángulo crece a la derecha visto desde arriba, y el cable sale por -X.",
- "size": [54, 46.3, 35],
+ "about": "Un láser que da 10 vueltas por segundo y mide todo lo que le rodea en su plano. Manda sus tramas por serie a 230400 baudios sin que se las pidan. Necesita un puerto serie de verdad. Origen en el eje de giro, cara de abajo; el cero, la flecha de la tapa, mira a +X; el ángulo crece a la derecha visto desde arriba, y el cable sale por -Y. Se atornilla por tres orejas.",
+ "size": [54, 46.29, 34.8],
  "mass_g": 45,
  "rest": 0,
- "exit": [-1, 0, 0],
+ "exit": [0, -1, 0],
  "props": {
   "noise": {"default": 1, "min": 0, "max": 3, "unit": "", "text": "Ruido de las medidas: 1 el normal, 0 ninguno"}
  },
  "pins": {
-  "TX": {"role": "data", "at": [-29, -3, 6]},
-  "PWM": {"role": "none", "at": [-29, -1, 6]},
-  "GND": {"role": "ground", "at": [-29, 1, 6]},
-  "VCC": {"role": "power", "at": [-29, 3, 6], "min": 4.5, "max": 5.5}
+  "TX": {"role": "data", "at": [-2.25, -20.5, 5.3]},
+  "PWM": {"role": "none", "at": [-0.75, -20.5, 5.3]},
+  "GND": {"role": "ground", "at": [0.75, -20.5, 5.3]},
+  "VCC": {"role": "power", "at": [2.25, -20.5, 5.3], "min": 4.5, "max": 5.5}
  },
  "sensor": {"device": "lidar", "eye": {"at": [0, 0, 28], "way": [1, 0, 0]}, "idle_mA": 290, "reach_mm": 12000, "near_mm": 30, "dark_reach_mm": 8000, "points_s": 5000, "turns_s": 10, "noise_mm": 10, "baud": 230400},
  "figures": [
   {"what": "Alcance", "value": "de 0,03 a 12 m con algo claro (80 %) y hasta 8 m con algo negro (4 %)", "source": "https://files.waveshare.com/wiki/D500-LiDAR-Kit/LDROBOT_STL-19P_Datasheet_EN_v1.0(1).pdf"},
   {"what": "Vueltas y serie", "value": "10 por segundo; 230400 baudios, 8 bits, sin paridad, y empieza a mandar solo", "source": "https://files.waveshare.com/wiki/D500-LiDAR-Kit/LDROBOT_STL-19P_Datasheet_EN_v1.0(1).pdf"},
-  {"what": "Medidas y peso", "value": "54 × 46,3 × 35 mm y 45 g; otra tienda da 38,6 × 38,6 × 34,8", "source": "https://openelab.io/products/ldrobot-d500-dtof-lidar-kit"},
+  {"what": "Medidas", "value": "cuerpo de 38,59 × 38,59 mm y 34,8 de alto; con sus tres orejas, 54 × 46,29", "source": "https://www.waveshare.com/wiki/D500_LiDAR_Kit"},
+  {"what": "Consumo, medidas por segundo y orden de los pines", "value": "290 mA; 5000; TX, PWM, GND y 5 V", "source": "https://www.waveshare.com/wiki/D500_LiDAR_Kit"},
+  {"what": "Peso", "value": "45 g", "source": "https://openelab.io/products/ldrobot-d500-dtof-lidar-kit"},
   {"what": "Trama", "value": "la de los LD06 y LD19: 47 bytes con 12 puntos", "assumed": true},
-  {"what": "Medidas por segundo, ruido y consumo", "value": "5000, 10 mm y 290 mA", "assumed": true},
+  {"what": "Ruido", "value": "10 mm siempre; el fabricante da 10 mm cerca y hasta 30 a partir de 2 m", "source": "https://www.waveshare.com/wiki/D500_LiDAR_Kit"},
   {"what": "Altura del láser y sitio de los pines", "value": "28 mm sobre la base", "assumed": true}
  ],
  "joined": []
