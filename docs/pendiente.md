@@ -35,7 +35,7 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Engranajes helicoidales. *DeepSeek.*
 - [ ] SVG y DXF grandes sin pegarlos en el texto del diseño. *DeepSeek.*
-- [ ] **Rehacer la biblioteca con lo que se compra** (decisión del dueño, 25-12-2026): servos, motores, rodamientos, tornillería y electrónica, con medidas reales, puntos de montaje, eje, par y peso. Las piezas impresas las diseña la IA; las que hay ahora (pinza, soportes, eslabones) dejan de ser el centro. Lo confirma la segunda prueba del brazo: rama `prueba-brazo-2`.
+- [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): cada uno con forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Primera tanda hecha en la rama `componentes`: MG90S, portapilas AA, motor 130 y L298N. Falta crear tipos desde la IA y ver el modelo detallado dentro del ensamble (`docs/componentes.md`). Las piezas impresas las diseña la IA; las que hay ahora (pinza, soportes, eslabones) dejan de ser el centro. Lo confirma la segunda prueba del brazo: rama `prueba-brazo-2`.
 - [ ] Buscar fallos con diseños al azar también en retoques y movimiento. *DeepSeek.*
 - [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; los dientes acoplados no tienen holgura ni rozamiento.
 

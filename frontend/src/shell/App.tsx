@@ -30,7 +30,8 @@ function usePanels(slot: Panel["slot"]): Panel[] {
   return key ? key.split("|").map((id) => registry.panels.find((p) => p.id === id)!) : [];
 }
 
-const hasParts = (s: { document: { parts?: object } | null }) => Object.keys(s.document?.parts ?? {}).length > 0;
+/** Hay algo que enseñar: piezas, o un circuito sin piezas en su banco. */
+const hasParts = (s: { document: { parts?: object } | null; session?: { mode?: string } | null }) => Object.keys(s.document?.parts ?? {}).length > 0 || s.session?.mode === "electronics";
 
 function goTo(m: string) {
   useStore.getState().patchSession({ mode: m });
@@ -143,7 +144,7 @@ function Card({ side }: { side: "left" | "right" }) {
 function Side({ side }: { side: "left" | "right" }) {
   const panels = usePanels(side);
   // Sin piezas no hay detalles que enseñar: la bienvenida se queda sola.
-  const empty = useStore((s) => side === "right" && s.document !== null && Object.keys(s.document.parts).length === 0);
+  const empty = useStore((s) => side === "right" && s.document !== null && !hasParts(s));
   const open = useStore((s) => s.ui[side]) && panels.length > 0 && !empty;
   return (
     <aside className="side" data-side={side} aria-label={t(side === "left" ? "shell.left" : "shell.right")} hidden={!open}>
@@ -200,7 +201,7 @@ function Jobs() {
 
 function View() {
   const status = useStore((s) => s.status);
-  const empty = useStore((s) => s.document !== null && Object.keys(s.document.parts).length === 0);
+  const empty = useStore((s) => s.document !== null && !hasParts(s));
   const overlays = usePanels("overlay");
   const [dropping, setDropping] = useState(false);
   const depth = useRef(0);
@@ -223,7 +224,7 @@ function View() {
 
 function Bottom() {
   const [panel] = usePanels("bottom");
-  const empty = useStore((s) => !s.document || Object.keys(s.document.parts).length === 0);
+  const empty = useStore((s) => !s.document || !hasParts(s));
   // Con la franja abierta, en pantallas estrechas los paneles laterales terminan donde ella empieza.
   const ref = useRef<HTMLElement>(null);
   const shown = Boolean(panel) && !empty;

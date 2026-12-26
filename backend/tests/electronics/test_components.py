@@ -7,7 +7,6 @@ import pytest
 from agent3d.plugins.electronics.schema import catalog
 from agent3d.plugins.forge import engine
 from agent3d.plugins.motion.mjc import part_mass
-from agent3d.plugins.motion.shapes import solid
 
 SHAPED = ["servo_mg90s", "motor_dc_130", "driver_l298n", "battery_aa_1", "battery_aa_2", "battery_aa_4"]
 
@@ -47,10 +46,10 @@ def test_the_servo_goes_into_a_design_and_moves_it(run, job, rt, emulator):
     """Lo que faltó en el segundo brazo: usar el servo por su nombre, atornillarlo y moverlo con el programa."""
     from tests.electronics.test_power import CODE, HERE
 
-    out = job("forge.create", source=ARM)
+    out = run("forge.create", source=ARM)
     doc = rt.project.document
     body = next(p for p in doc.parts.values() if p.name.startswith("Servo MG90S"))
-    assert part_mass(body, solid(rt.project.geometry, body.geometry, "draft").volume, doc.materials) * 1000 == pytest.approx(12.6, rel=0.05)
+    assert part_mass(doc, rt.project.geometry, body.id)[0] * 1000 == pytest.approx(12.6, rel=0.05)
     turn = next(j for j in doc.joints.values() if j.name == "s.giro")
     kit = {"uno": {"type": "arduino_uno"}, "b": {"type": "battery_aa_4"}, "s": {"type": "servo_mg90s", "part": body.id, "drives": {"joint": turn.id, "offset": -90}}}
     wires = {"p": {"from": "b.POS", "to": "s.VCC"}, "n": {"from": "b.NEG", "to": "s.GND"}, "g": {"from": "b.NEG", "to": "uno.GND"}, "x": {"from": "uno.D9", "to": "s.SIG"}}
@@ -61,7 +60,7 @@ def test_the_servo_goes_into_a_design_and_moves_it(run, job, rt, emulator):
     from agent3d.plugins.electronics.schema import load
     from agent3d.plugins.firmware import build
 
-    report = {"source": build.source_of(load(doc).programs["uno"]), "ok": True, "errors": [], "warnings": [], "size": {}, "hex": base64.b64encode((HERE / "motores.uno.hex").read_bytes()).decode()}
+    report = {"source": build.source_of(load(rt.project.document).programs["uno"]), "ok": True, "errors": [], "warnings": [], "size": {}, "hex": base64.b64encode((HERE / "motores.uno.hex").read_bytes()).decode()}
     rt.project.results[build.key("uno")] = json.dumps(report).encode()
     base = next(p.id for p in doc.parts.values() if p.name == "Base")
     job("electronics.start", anchors=[base])

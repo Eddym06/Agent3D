@@ -87,6 +87,7 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/potted_plant_01 | CC0 1.0 | Planta de interior |
 | https://polyhaven.com/a/fancy_picture_frame_01 | CC0 1.0 | Cuadro clásico |
 | https://polyhaven.com/a/ceramic_vase_01 | CC0 1.0 | Jarrón |
+| `modelos/componentes/{mg90s,pila-aa,portapilas-1,portapilas-2,portapilas-4,motor-130,l298n}` | Propio (hecho con agy) | Componentes electrónicos |
 | `modelos/objetos/laptop` | Propio (hecho con agy) | Portátil |
 | `modelos/objetos/rug` | Propio (hecho con agy) | Alfombra |
 | `modelos/objetos/window` | Propio (hecho con agy) | Ventana |

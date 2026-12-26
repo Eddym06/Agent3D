@@ -1,6 +1,6 @@
 # Electrónica del conjunto
 
-**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hoy hay Arduino Uno, servo SG90 y pantalla LCD 1602 por I2C. Es **continuidad y comportamiento**, no SPICE: no calcula corrientes de cada cable, caídas de tensión ni calor.
+**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hay Arduino Uno, servos SG90 y MG90S, pantalla LCD 1602, portapilas de 1, 2 y 4 AA, motor 130 y controlador L298N. Calcula tensiones y corrientes en continua; no calor, picos ni ruido.
 
 ## Pasos
 1. `electronics(do="catalog")` da los tipos, sus pines con el nombre impreso y de dónde sale cada cifra. No inventes pines.
@@ -13,6 +13,12 @@
 
 **Alimentación:** cada componente necesita su tensión **y** la masa unida a la de la placa. Sin masa común, la señal no llega. En un Uno el I2C son A4 (SDA) y A5 (SCL).
 
+**Pilas:** `props: {"config": "serie" | "paralelo" | "mixto"}` en `battery_aa_2` y `battery_aa_4`. Serie suma volts; paralelo suma duración; mixto (4) da 3 V y dura el doble. `charge` empieza con las pilas gastadas: prueba con 20 para ver si el montaje aguanta. Une NEG con el GND de la placa.
+
+**Motores:** nunca de un pin a un motor. Con `driver_l298n`: OUT1 y OUT2 al motor, IN1 e IN2 mandan el sentido y PWM en ENA la velocidad. Pierde de 1,5 a 4 V: con 3 V no mueve nada. Con 4 pilas pon `regulator: 0` y une su pin 5V al 5V de la placa. `drives` de un motor lleva `scale` = 1 / reducción.
+
+**Dentro del diseño:** el servo, el motor, los portapilas y el L298N existen en ForgeDown con su peso, sus agujeros y su eje: `use s = biblioteca.servo_mg90s`. Diseña el soporte a su medida, une lo que mueve a `s.brazo`, y en `apply` da `part` (la pieza del cuerpo) y `drives` a la junta `s.giro` con `offset` -90. `forge(do="learn", topic="servo_mg90s")` enseña sus puntos de montaje.
+
 **Dónde se dibuja:** sin `part` ni `pose`, delante del conjunto. Con `part` y `pose`, pegado a esa pieza y en sus ejes. Solo con `part`, la pieza del STEP ya es su forma. El origen de cada modelo lo explica `about` en el catálogo.
 
 ## Probar fallos
@@ -24,6 +30,7 @@ Con el montaje encendido:
 - **Leer una sola vez al final:** con `seconds: 5` un servo que va y vuelve puede acabar donde empezó. Mira `during`.
 - **`servo.write(90)` no da 90° exactos:** la biblioteca Servo usa pulsos de 544 a 2400 µs y este servo de 500 a 2500. Usa `servo.attach(9, 500, 2500)`, o ajusta `pulse_min` y `pulse_max` al servo real.
 - **Dar la corriente como medida:** sale del par en la física y de dos valores supuestos. Sirve para ver que sube, no para elegir una fuente.
+- **Servos y motores a 5V de la placa:** el USB da unos 500 mA. `usb_overload` avisa si se pasó. Usa pilas.
 - **Varios cables al mismo pin:** aquí se puede; en una placa real no caben. Avisa de que hará falta una protoboard o una regleta.
 - **Cambiar el programa y no volver a encender:** `stale: true` dice que sigue corriendo el anterior.
 

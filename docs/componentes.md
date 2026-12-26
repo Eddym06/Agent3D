@@ -2,6 +2,10 @@
 
 Pedido del usuario, 23-12-2026: cada componente lleva dentro su ficha, su lógica, su física y su animación, y el motor solo presta servicios comunes. **Uno por tipo, bien hecho**: no diez modelos de cada uno. Es la base de la E-2 de `docs/duet.md`.
 
+**Hecho el 25-12-2026** (rama `componentes`): cada tipo tiene su carpeta en `electronics/library/ID/` con `ficha.json` (pines, cifras y su origen) y, si se atornilla, `forma.forge` (su forma en ForgeDown, con peso, puntos de montaje y eje). El modelo va en `frontend/src/plugins/electronics/library/ID/modelo.glb`. La lógica son clases comunes en `parts.py` (servo, pantalla, pilas, motor y puente) y las corrientes las calcula `power.py` junto a la física. Lo de abajo sigue siendo el plan para lo que contesta en microsegundos.
+
+**Falta:** que la IA cree un tipo nuevo dentro de un proyecto, con esas clases y sin código libre; y que en el ensamble se vea el modelo detallado en vez de la forma sencilla.
+
 ## Una carpeta por componente
 ```
 backend/agent3d/plugins/electronics/library/hc_sr04/
