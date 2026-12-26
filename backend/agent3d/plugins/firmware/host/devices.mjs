@@ -155,6 +155,8 @@ export class Devices {
     this.start();
   }
   start() { for (const [, d] of this.all) d.start(); }
+  /** Antes de cada tramo, para los que dependen de cómo tiene el programa sus pines. */
+  step() { for (const [, d] of this.all) d.apply?.(); }
   sense(data) { for (const [id, x] of Object.entries(data)) this.all.get(id)?.sense(x); }
   pin(pin, level, at) { for (const [, d] of this.all) d.pin?.(pin, level, at); }
   report() {

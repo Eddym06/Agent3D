@@ -49,6 +49,7 @@ const orders = {
     }
     if (order.devices) devices.connect(order.devices);
     if (order.sense) devices.sense(order.sense);
+    devices.step();
     if (order.serial) board.sendSerial(order.serial);
     board.runUntil(order.until);
     const pins = board.pins();

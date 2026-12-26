@@ -196,11 +196,19 @@ class Ultrasonic(Ranged):
         top = self.spec["reach_mm"]
         # El umbral: una pared lisa de frente se oye justo hasta el alcance de la ficha.
         path = top / self.ways[:, 2]
-        self.floor = self._heard(path, angle, np.ones(len(angle)), self.beam).sum() * 0.98
+        self.floor = self._bursts(2 * path, self._heard(path, angle, np.ones(len(angle)), self.beam))[1].max() * 0.99
+
+    @staticmethod
+    def _bursts(path: np.ndarray, power: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Orden de llegada, fuerza y comienzo: lo que llega en la misma ráfaga (8 ciclos, 68 mm de sonido) se suma."""
+        order = np.argsort(path)
+        total = np.cumsum(power[order])
+        begin = np.searchsorted(path[order], path[order] - 68.0)
+        return order, total - np.where(begin > 0, total[begin - 1], 0.0), begin
 
     def _heard(self, r: np.ndarray, tilt: np.ndarray, soft: np.ndarray, beam: np.ndarray) -> np.ndarray:
         """Fuerza del eco de cada rayo. Una pared lisa refleja como un espejo; un canto devuelve muy poco a todos lados."""
-        mirror = np.exp(-((tilt / 7.0) ** 2)) + 0.004
+        mirror = np.exp(-((tilt / 7.0) ** 2)) + 0.0004
         return beam * mirror * soft / np.maximum(r, 20.0) ** 2 * 10 ** (-0.13 * 2 * r * MM)
 
     def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
@@ -215,11 +223,7 @@ class Ultrasonic(Ranged):
             power = self._heard(r, tilt, scene.soft[who[hit]], self.beam[hit])
             ear = frame[:3, :3] @ self.ear + frame[:3, 3]
             path = r + np.linalg.norm(at + w * r[:, None] - ear, axis=1)
-            order = np.argsort(path)
-            # Lo que llega en la misma ráfaga (8 ciclos, 68 mm de sonido) se suma.
-            total = np.cumsum(power[order])
-            begin = np.searchsorted(path[order], path[order] - 68.0)
-            loud = total - np.where(begin > 0, total[begin - 1], 0.0)
+            order, loud, begin = self._bursts(path, power)
             if (first := np.flatnonzero(loud >= self.floor)).size:
                 j = order[begin[first[0]] : first[0] + 1]
                 k = j[np.argmax(power[j])]
