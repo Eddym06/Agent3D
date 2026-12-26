@@ -68,7 +68,7 @@ def parse(text: str, home: float, progress: Callable[[float], None] | None = Non
     found: dict[str, dict[str, Any]] = {}
     unit, absolute, centre_abs, plane, motion = 1.0, True, False, 17, None
     feed = spin = 0.0
-    speed, tool, ready = 0.0, 0, 0
+    speed, tool, ready, turning_way = 0.0, 0, 0, 0  # turning_way: 1 = M3, -1 = M4, 0 = M5
     back_r, cycle, hole = False, {}, home  # G99, datos del ciclo y altura inicial
     offset, changes, stops = None, 0, []
 
@@ -149,11 +149,10 @@ def parse(text: str, home: float, progress: Callable[[float], None] | None = Non
                 changes += 1
             tool = ready
         if 3 in ms or 4 in ms:
-            spin = speed if 3 in ms else -speed
-        elif spin and "S" in w:
-            spin = math.copysign(speed, spin)
+            turning_way = 1 if 3 in ms else -1
         if 5 in ms:
-            spin = 0.0
+            turning_way = 0
+        spin = turning_way * speed  # Con S0 no gira, pero un S posterior lo vuelve a poner en marcha.
         if 0 in ms or 1 in ms:
             stops.append(n)
         if 98 in ms or 97 in ms:

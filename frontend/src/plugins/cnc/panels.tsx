@@ -16,21 +16,27 @@ const clock = (s: number) => { const v = Math.floor(s); return [Math.floor(v / 3
 
 export function MachinePanel() {
   const machine = useCnc((s) => s.machine);
-  return <Segmented label={t("cnc.machine")} value={machine} onChange={choose} options={[{ value: "print", label: t("cnc.print") }, { value: "mill", label: t("cnc.mill") }]} />;
+  return <Segmented label={t("cnc.machine")} value={machine} onChange={choose} options={[{ value: "print", label: t("cnc.print") }, { value: "mill", label: t("cnc.mill") }, { value: "laser", label: t("cnc.laser") }]} />;
 }
 
 export function ProgramPanel() {
-  const { setup, busy, report } = useCnc(), file = useRef<HTMLInputElement>(null), all = useStore((s) => s.document?.parts), selected = useStore((s) => s.session?.selection.parts[0]);
+  const { setup, busy, report, machine } = useCnc(), laser = machine === "laser", file = useRef<HTMLInputElement>(null), all = useStore((s) => s.document?.parts), selected = useStore((s) => s.session?.selection.parts[0]);
   const parts = Object.values(all ?? {}), part = chosenPart(setup, parts.map((p) => p.id), selected);
   return (
     <>
       {setup.file ? <p className="cnc-file"><FileCode size={16} aria-hidden /><span>{setup.fileName}</span><Button variant="ghost" onClick={() => file.current?.click()}>{t("cnc.change")}</Button></p>
-        : <><p className="muted">{t("cnc.hint")}</p><Button icon={FileCode} onClick={() => file.current?.click()}>{t("cnc.pick")}</Button></>}
+        : <><p className="muted">{t(laser ? "cnc.hintLaser" : "cnc.hint")}</p><Button icon={FileCode} onClick={() => file.current?.click()}>{t("cnc.pick")}</Button></>}
       <input ref={file} type="file" name="program" hidden accept={EXTENSIONS} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void quiet(load(f)); }} />
       {setup.file && (
         <>
           <Field label={t("cnc.part")}>{(id) => <select id={id} className="ui-input" value={part} onChange={(e) => setSetup({ part: e.target.value })}>{parts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>
-          <Field label={t("cnc.zero")}>{(id) => (
+          {laser ? (
+            <>
+              <Field label={t("cnc.kerf")}>{(id) => <NumberInput id={id} value={setup.kerf} min={0} max={5} unit="mm" empty={t("cnc.unknown")} onCommit={(x) => setSetup({ kerf: x || null })} />}</Field>
+              <Field label={t("cnc.power")}>{(id) => <NumberInput id={id} value={setup.power} min={0} max={100} unit="%" empty={t("cnc.unknown")} onCommit={(x) => setSetup({ power: x || null })} />}</Field>
+              <Field label={t("cnc.pace")}>{(id) => <NumberInput id={id} value={setup.pace} min={0} max={100000} unit="mm/min" empty={t("cnc.unknown")} onCommit={(x) => setSetup({ pace: x || null })} />}</Field>
+            </>
+          ) : <><Field label={t("cnc.zero")}>{(id) => (
             <select id={id} className="ui-input" value={setup.zero} onChange={(e) => setSetup({ zero: e.target.value as Zero | "" })}>
               <option value="">{t("cnc.zeroAuto")}</option>
               {ZEROS.map((z) => <option key={z} value={z}>{t(`cnc.z.${z}`)}</option>)}
@@ -39,8 +45,8 @@ export function ProgramPanel() {
           <div className="cnc-stock" role="group" aria-label={t("cnc.stock")}>
             <span>{t("cnc.stock")}</span>
             {setup.stock.map((v, i) => <NumberInput key={i} aria-label={t("cnc.axis", { a: "XYZ"[i]! })} value={v} min={0} max={2000} empty={t("cnc.auto")} onCommit={(x) => setSetup({ stock: setup.stock.map((o, j) => (j === i ? x || null : o)) as typeof setup.stock })} />)}
-          </div>
-          <Button variant={report ? "default" : "primary"} busy={busy} disabled={!part} onClick={() => void simulate(part)}>{t(report ? "cnc.again" : "cnc.run")}</Button>
+          </div></>}
+          <Button variant={report ? "default" : "primary"} busy={busy} disabled={!part} onClick={() => void simulate(part)}>{t(report ? "cnc.again" : laser ? "cnc.runLaser" : "cnc.run")}</Button>
         </>
       )}
     </>
@@ -50,7 +56,7 @@ export function ProgramPanel() {
 export function ResultPanel() {
   const { report, compare } = useCnc();
   if (!report) return null;
-  const { match } = report, assumed = [...report.assumed, ...(report.shapes.some((s) => s.assumed.length) ? ["tools"] : [])];
+  const { match } = report, laser = report.kind === "laser", worst = laser ? Math.max(0, ...report.released.map((x) => Math.max(x.smaller_max_mm, x.bigger_max_mm))) : 0, assumed = [...report.assumed, ...(report.shapes.some((s) => s.assumed.length) ? ["tools"] : [])];
   const show = (w: CutWarning) => {
     useCnc.setState({ compare: false });
     seek(w.time_s);
@@ -60,18 +66,24 @@ export function ResultPanel() {
   };
   return (
     <>
-      {report.warnings.length === 0 ? <p className="print-ok"><CheckCircle size={16} weight="fill" aria-hidden />{t("cnc.clean")}</p>
+      {report.warnings.length === 0 ? <p className="print-ok"><CheckCircle size={16} weight="fill" aria-hidden />{t(laser ? "cnc.cleanLaser" : "cnc.clean")}</p>
         : <ul className="print-warnings">{report.warnings.map((w) => (
           <li key={w.code + w.message}><button type="button" data-level={w.level} onClick={() => show(w)}><WarnIcon size={16} weight="fill" aria-hidden /><span><strong>{w.message}</strong>{w.fix}<small>{t("cnc.where", { n: w.line, time: clock(w.time_s) })}</small></span><CaretRight size={14} aria-hidden /></button></li>
         ))}</ul>}
       <dl className="print-result">
         <div><dt>{t("cnc.time")}</dt><dd>{clock(report.time_s)}</dd></div>
         <div><dt>{t("cnc.cutting")}</dt><dd>{num((100 * report.cutting_s) / report.time_s, 0)} %</dd></div>
+        {laser ? <>
+          <div><dt>{t("cnc.released")}</dt><dd>{report.released.length || t("cnc.none")}</dd></div>
+          <div><dt>{t("cnc.off")}</dt><dd>{report.released.length ? `${num(worst, 2)} mm` : "–"}</dd></div>
+          <div><dt>{t("cnc.cutLength")}</dt><dd>{num(report.cut_mm / 1000, 2)} m</dd></div>
+          {report.marked_mm > 0 && <div><dt>{t("cnc.marked")}</dt><dd>{num(report.marked_mm / 1000, 2)} m</dd></div>}
+        </> : <>
         <div><dt>{t("cnc.removed")}</dt><dd>{num(report.removed_mm3 / 1000, 1)} cm³</dd></div>
         <div><dt>{t("cnc.gouge")}</dt><dd>{match.gouge_max_mm ? `${num(match.gouge_max_mm, 2)} mm` : t("cnc.none")}</dd></div>
-        <div><dt>{t("cnc.left")}</dt><dd>{match.left_max_mm ? `${num(match.left_max_mm, 2)} mm` : t("cnc.none")}</dd></div>
+        <div><dt>{t("cnc.left")}</dt><dd>{match.left_max_mm ? `${num(match.left_max_mm, 2)} mm` : t("cnc.none")}</dd></div></>}
       </dl>
-      <div className="cnc-compare"><span>{t("cnc.compare")}</span><Switch label={t("cnc.compare")} checked={compare} onChange={(v) => useCnc.setState({ compare: v, playing: false })} /></div>
+      {!laser && <div className="cnc-compare"><span>{t("cnc.compare")}</span><Switch label={t("cnc.compare")} checked={compare} onChange={(v) => useCnc.setState({ compare: v, playing: false })} /></div>}
       {compare && <p className="muted">{t("cnc.legend")} {match.left_mm3 > 0 && t("cnc.legendLeft")}</p>}
       <p className="muted">{assumed.length > 0 && `${t("cnc.assumed", { what: assumed.map((a) => t(`cnc.a.${a}`)).join(", ") })} `}<span className="print-tip" tabIndex={0} data-tip={report.note}>{t("cnc.note")}</span></p>
     </>
@@ -80,7 +92,7 @@ export function ResultPanel() {
 
 export function ToolsPanel() {
   const { report, setup } = useCnc();
-  if (!report) return null;
+  if (!report?.shapes.length) return null;
   return (
     <>
       <ul className="cnc-tools">{report.shapes.map((s) => {
@@ -97,17 +109,17 @@ export function ToolsPanel() {
 }
 
 export function CutBar() {
-  const { cut, code, time, playing, speed } = useCnc(), [read, setRead] = useState(0);
+  const { cut, code, time, playing, speed, report } = useCnc(), [read, setRead] = useState(0);
   // La línea cambia ocho veces por segundo: más deprisa no se lee.
   useEffect(() => { if (!playing) return; const timer = setInterval(() => setRead(useCnc.getState().time), 125); return () => clearInterval(timer); }, [playing]);
   if (!cut) return null;
-  const total = cut.total, now = cut.sample(playing ? read : time);
+  const total = cut.total, laser = report?.kind === "laser", now = cut.sample(playing ? read : time);
   return (
     <div className="print-bar cnc-bar">
       <IconButton icon={playing ? Pause : Play} label={t(playing ? "cnc.pause" : "cnc.play")} onClick={() => { useCnc.setState({ compare: false }); seek(!playing && time >= total ? 0 : time, !playing); }} />
       <Slider label={t("cnc.time")} min={0} max={total} step={0.1} value={Math.min(time, total)} onChange={(v) => { useCnc.setState({ compare: false }); seek(v); }} format={(v) => `${clock(v)} / ${clock(total)}`} />
       <Segmented label={t("cnc.speed")} value={String(speed)} onChange={(v) => useCnc.setState({ speed: Number(v) })} options={[...new Set([...SPEEDS, speed])].sort((a, b) => a - b).map((s) => ({ value: String(s), label: `${num(s, 1)}×` }))} />
-      <p className="cnc-now" aria-label={t("cnc.line")}><span className="mono">{now.line}</span><code>{code[now.line - 1]?.trim()}</code><span className="mono">T{now.tool} · {now.kind === "cut" ? t("cnc.cut", { v: num(now.feed, 0) }) : t(`cnc.${now.kind}`)}</span></p>
+      <p className="cnc-now" aria-label={t("cnc.line")}><span className="mono">{now.line}</span><code>{code[now.line - 1]?.trim()}</code><span className="mono">{laser ? t("cnc.beam", { p: num(now.kind === "cut" ? (100 * Math.abs(now.spin)) / (report?.machine.max_s ?? 1000) : 0, 0) }) : `T${now.tool}`} · {now.kind === "cut" ? t("cnc.cut", { v: num(now.feed, 0) }) : t(`cnc.${now.kind}`)}</span></p>
       <IconButton icon={X} label={t("cnc.close")} onClick={close} />
     </div>
   );

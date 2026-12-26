@@ -308,7 +308,7 @@ export function Stage() {
   const kept = seen.map((r) => r.summary.part).join();
   // Una sola pieza se mira de cerca, no perdida entre las demás.
   useEffect(() => (on ? withScene((s) => void s.fit(kept.split(","))) : undefined), [on, kept]);
-  const field: FieldKey = current?.forms ? "shape" : current && shared.field && seen.every((r) => r.values[shared.field!]) ? shared.field : current?.values.temperature ? "temperature" : "von_mises";
+  const field: FieldKey = current?.forms ? "shape" : current && shared.field && seen.every((r) => r.values[shared.field!]) ? shared.field : current?.values.temperature ? "temperature" : current?.values.lift ? "lift" : "von_mises";
   const auto = useMemo(() => Math.min(...seen.map(autoScale)), [seen]);
   const scale = current ? drag ?? shared.deform ?? auto : 0;
   const swings = !!current?.forms && !bucklingOf(current);

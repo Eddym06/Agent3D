@@ -74,3 +74,9 @@ Lee primero `max_temperature`, `softening`, `max_von_mises`, `factor` y `warning
 
 ## Comprobar
 Las reacciones suman la carga, la deformada tiene la forma que esperas y el máximo cambia poco al afinar. Cuenta: carga, apoyos, material, malla, factor, avisos y el ensayo físico que propone.
+
+## Deformación al imprimir
+`fea_results(do="warp")` dice cuánto se curva la pieza al soltarla de la cama, en la postura de `print_prepare(do="orient")`. Da `material`, `air` (el aire junto a la pieza) y `printer`.
+- `basis: "estimated"`: compara posturas, materiales o temperaturas. **No des los milímetros como ciertos.** `measured`: corregido con piezas de esa impresora; di también `blind_error_percent`.
+- Para bajarla: menos largo apoyado, aire más caliente, otro material, otra postura o partir la pieza.
+- Si la persona trae medidas, crea cada barra, calcúlala con sus datos y anótala con `fea_results(do="warp_measure")`. Solo medidas reales. Cómo se hacen: `docs/medir-deformacion.md`.

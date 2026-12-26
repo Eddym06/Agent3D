@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, ShaderMaterial, SRGBColorSpace } from "three";
 import type { Vec3 } from "../../core/scene";
 
-export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers" | "shape" | "temperature";
+export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers" | "shape" | "temperature" | "lift";
 export interface Spot { value: number; unit: string; point: Vec3; world_point: Vec3; face: string | null }
 export interface Summary {
   study: string; title: string; part: string; part_name: string; material: string; material_name: string; model: "linear" | "plastic" | "hyperelastic";
@@ -31,6 +31,11 @@ export interface ThermalSummary {
   expansion: Spot | null; max_von_mises: Spot | null; max_away: Spot | null; factor: number | null; factor_away: number | null;
   heat: { index: number; kind: "temperature" | "power" | "air"; heat_w: number }[];
 }
+/** Cuánto se curva al soltarla de la cama. `basis` dice si se comprobó con piezas de verdad. */
+export interface WarpSummary {
+  kind: "warp"; part: string; warp_mm: number; basis: "measured" | "reference" | "estimated"; worst: Spot; bed_pull: Spot; material_name: string; air: number;
+  calibration: { factor: number; pieces: number; blind_error_percent?: number };
+}
 export interface ShapeInfo { title: string; value: number; unit: string }
 export interface FieldInfo { key: FieldKey; unit: string; min: number; max: number }
 export interface Result {
@@ -44,6 +49,7 @@ const kindIn = (r: Result) => (r.summary as unknown as { kind?: string }).kind;
 export const shapesOf = (r: Result | null): ShapesSummary | null => (r && kindIn(r) === "modes" ? (r.summary as unknown as ShapesSummary) : null);
 export const bucklingOf = (r: Result | null): BucklingSummary | null => (r && kindIn(r) === "buckling" ? (r.summary as unknown as BucklingSummary) : null);
 export const thermalOf = (r: Result | null): ThermalSummary | null => (r && kindIn(r) === "thermal" ? (r.summary as unknown as ThermalSummary) : null);
+export const warpOf = (r: Result | null): WarpSummary | null => (r && kindIn(r) === "warp" ? (r.summary as unknown as WarpSummary) : null);
 /** ¿Hay algo que pintar? Una pieza que nada comprime no tiene forma de pandear. */
 export const drawable = (r: Result) => !!r.forms || r.fields.length > 0;
 

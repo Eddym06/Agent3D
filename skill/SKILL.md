@@ -72,6 +72,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Diseñar una pieza desde cero, o una con medidas que se puedan cambiar | [forgedown](guides/forgedown.md) |
 | Añadir o quitar material, ejes, roscas, texto o copias en una pieza que ya existe | [recetas](guides/recetas.md) |
 | Comprobar un programa G-code de fresadora | [fresadora](guides/fresadora.md) |
+| Cortar una plancha con láser o comprobar su programa | [laser](guides/laser.md) |
 | Cotas, notas y dibujos del usuario | [medir-y-notas](guides/medir-y-notas.md) |
 | Cámara, corte, explosión, capturas | [vista](guides/vista.md) |
 | Dar al usuario controles propios | [paneles](guides/paneles.md) |
