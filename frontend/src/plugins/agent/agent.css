@@ -1,9 +1,14 @@
 .agent-area { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .agent-cursor { position: absolute; top: 0; left: 0; opacity: 0; transition: opacity 260ms; will-change: transform; }
 .agent-cursor:not([data-state="off"]) { opacity: 1; }
-.agent-cursor svg { display: block; fill: var(--agent); stroke: var(--surface); stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 2px 4px #0005); transform-origin: 2px 2px; }
-.agent-label { position: absolute; top: 20px; left: 14px; padding: 3px 9px; border-radius: 3px 10px 10px 10px; background: var(--agent); color: light-dark(#fff, #2a1006); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.agent-ring { position: absolute; left: -18px; top: -18px; width: 40px; height: 40px; border: 2px solid var(--agent); border-radius: 50%; opacity: 0; }
+.agent-cursor svg { display: block; fill: var(--ai, var(--agent)); stroke: var(--surface); stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 2px 4px #0005); transform-origin: 2px 2px; }
+.agent-label { position: absolute; top: 20px; left: 14px; padding: 3px 9px; border-radius: 3px 10px 10px 10px; background: var(--ai, var(--agent)); color: light-dark(#fff, #14181b); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* En equipo: el nombre manda y lo que hace va detrás. En reposo se queda solo el nombre, sin tapar la pieza. */
+.agent-cursor[data-named] .agent-label { display: flex; gap: 6px; font-weight: 400; }
+.agent-cursor[data-named] .agent-label b { font-weight: 600; }
+.agent-cursor[data-state="rest"] { opacity: 0.8; }
+.agent-cursor[data-state="rest"] .agent-label { padding: 1px 7px; font-size: 11px; }
+.agent-ring { position: absolute; left: -18px; top: -18px; width: 40px; height: 40px; border: 2px solid var(--ai, var(--agent)); border-radius: 50%; opacity: 0; }
 .agent-cursor[data-state="there"] .agent-ring { animation: agent-ring 520ms var(--ease-out); }
 .agent-cursor[data-state="there"] svg { animation: agent-press 260ms var(--ease-out); }
 @keyframes agent-ring { from { opacity: 0.9; transform: scale(0.2); } to { opacity: 0; transform: scale(1.25); } }

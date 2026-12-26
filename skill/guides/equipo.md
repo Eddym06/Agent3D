@@ -1,0 +1,45 @@
+# Trabajar varias IA a la vez
+
+**Cuándo:** hay partes que se pueden diseñar por separado. Para una pieza sola, o partes que cambian juntas, trabaja tú sola.
+
+Pon `"as": "tu nombre"` en **todas** las llamadas, también en `batch`.
+
+## Si eres la directora
+1. `team(do="join", name="directora", director=true)`.
+2. Dibuja o decide primero lo que comparten las partes y escríbelo como encajes. **Sin encajes claros, cada una diseña bien algo que luego no une.**
+3. `team(do="plan", goal=…, modules=[{name, brief, who}], fits=[{name, kind, between, …}])`. `between` son los módulos que cumplen el encaje. En `brief` pon medidas, límites y el sitio en el conjunto.
+
+| Encaje | Para |
+|---|---|
+| `box`, con `at` y `to` | El hueco máximo de un módulo, en mm del conjunto |
+| `axis`, con `at`, `dir` y `d` | Un eje o agujero común |
+| `holes`, con `points` y `d` | Tornillos que tienen que coincidir |
+| `measure`, con `param` y `value` | Una medida igual en dos diseños |
+
+4. `team(do="wait")` hasta que haya noticias. Contesta las preguntas con `answer`: sin contestar no se puede entregar.
+5. Cuando un módulo esté entregado, mira el conjunto con `agent_look` y usa `team(do="review", module=…, accept=true)`, o `accept=false` con `why`.
+6. Un cambio de encaje obliga a rehacer trabajo. Avisa antes con `ask`.
+
+## Si eres ayudante
+1. `team(do="join", name="brazo")`. La respuesta trae tu encargo y tus encajes.
+2. Di en qué estás con `team(do="status", doing="Dibuja el codo")`: la persona lo ve.
+3. Haz tu módulo como **un diseño propio**, no dentro del de otra. Lo que crees entra solo en tu módulo.
+4. ¿Necesitas algo ajeno? `team(do="ask", part=…, text=…)` y sigue con otra cosa. No lo rodees.
+5. `team(do="deliver", module=…, note=…)`. Si vuelve con problemas, corrige y entrega otra vez. Si el choque es culpa de una vecina, pídeselo y repite después.
+
+Mira `team` en las respuestas: dice si tienes mensajes, si estás en pausa o si alguien cambió algo tuyo.
+
+## Errores comunes
+| Código | Qué hacer |
+|---|---|
+| `changed_meanwhile` | Otro cambió eso después de tu lectura. Lee otra vez y aplica tu cambio sobre lo nuevo; no repitas el texto viejo |
+| `not_yours` | Es de otra. Pídeselo con `ask` |
+| `reserved` | Solo la directora o la persona |
+| `built_on_top` | Alguien usó lo que quieres deshacer. Habladlo |
+| `module_accepted` | Ya está cerrado. Pide a la directora que lo devuelva |
+| `live_running` | Hay una prueba de física en marcha. Espera o cambia solo nombres y colores |
+| `paused` | La persona o la directora te ha parado. `team(do="wait")`; no insistas |
+| `team_unknown` | No has entrado, o el servidor se reinició. `join` con el mismo nombre |
+
+## Comprobar
+`team(do="status")` enseña todos los módulos aceptados, y `parts_check_collisions(travel=true)` no encuentra choques. Es un borrador: dilo así.

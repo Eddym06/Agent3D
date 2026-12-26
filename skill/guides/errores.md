@@ -141,3 +141,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `node_missing`, `emulator_missing` | Falta Node.js o las dependencias de la interfaz. Lo instala el usuario |
 | `board_failed` | La placa no pudo arrancar. Vuelve a compilar; si sigue, informa |
 | `joint_led` | Esa junta la mueve ahora un servo. Tira de la pieza con `motion_live(do="pull")` |
+
+## Varias IA
+
+`changed_meanwhile`, `not_yours`, `reserved`, `built_on_top`, `module_accepted`, `live_running`, `paused`, `team_unknown`: en [equipo](equipo.md).

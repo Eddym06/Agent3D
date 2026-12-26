@@ -14,6 +14,12 @@
 - **.a3d:** ZIP con `manifest.json`, `geometria.step`, `mallas/<geometría>.a3dm`, `anotaciones/`, `resultados/`. Al abrir se valida todo y nunca se ejecuta contenido del proyecto.
 - **Entrada de CAD:** STEP + JSON según `contracts/input.schema.json`. Ejemplo en `examples/prensa/`.
 
+## Varias IA a la vez
+- Quien llama va en `by` y viaja con cada cambio, evento y trabajo. Sin equipo está vacío.
+- Un comando `edit` calcula sobre una copia **sin bloquear** y se guarda después; si el proyecto cambió, se junta o se repite. Por eso no debe tener efectos fuera de `ctx.doc`: puede ejecutarse más de una vez. Sus `ctx.emit` salen solo si se guarda.
+- Un comando que no edita pero tarda lleva `blocking=True`: tampoco bloquea.
+- `Runtime.save` es el único sitio donde cambia el documento. Un plugin añade una comprobación en `app.guards`; el equipo (`plugins/team`) es una de ellas.
+
 ## Añadir una función
 
 Backend, `agent3d/plugins/<id>/__init__.py`:

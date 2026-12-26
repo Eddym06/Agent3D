@@ -18,6 +18,7 @@ INSTRUCTIONS = """Agent3D: visor, ensamblador y simulador 3D compartido en vivo 
 Empieza por project_get_state. Unidades: mm, grados, kg, N, N·m, MPa; Z hacia arriba.
 Tras cada cambio importante usa agent_look y comprueba el resultado. Todo cambio del proyecto se deshace con project_history(do="undo").
 Cuando ya sepas los pasos, mándalos juntos con batch; `look: true` devuelve la imagen en la misma llamada.
+Si trabajáis varias IA a la vez, entra con team(do="join") y pon tu nombre en `as` en cada llamada. Si trabajas sola, no uses ninguno de los dos.
 Los resultados con draft=true son aproximados: dilo. Ninguna simulación certifica que una pieza sea segura."""
 
 Lister = Callable[[], Awaitable[list[dict[str, Any]]]]

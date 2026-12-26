@@ -439,6 +439,7 @@ class JobInfo(Model):
     draft: bool = Field(False, description="Resultado aproximado")
     cached: bool = False
     actor: Actor = "human"
+    by: str | None = Field(None, description="Nombre de la IA que lo lanzó, si trabaja en equipo")
     created: float
     finished: float | None = None
     result: Any = None
@@ -450,12 +451,14 @@ class Event(Model):
     type: str
     time: float
     actor: Actor = "system"
+    by: str | None = Field(None, description="Nombre de la IA, si trabaja en equipo")
     data: dict[str, Any] = {}
 
 
 class CommandRequest(Model):
     params: dict[str, Any] = {}
     actor: Actor = "human"
+    by: str | None = Field(None, description="Nombre de la IA que llama, si entró con team.join")
     client: str | None = Field(None, description="Id del cliente que originó el comando")
     confirmed: bool = Field(False, description="El usuario ya aprobó un comando que exige confirmación")
 

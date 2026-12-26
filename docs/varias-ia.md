@@ -1,85 +1,72 @@
 # Varias IA trabajando a la vez
 
-Propuesta del 25-12-2026. **No hay nada programado.** Desarrolla las tres líneas que había en `docs/pendiente.md`: un orquestador reparte, cada IA modifica solo su módulo y los cambios se unen con un control.
+Hecho el 26-12-2026 en la rama `varias-ia`, etapas V-1 a V-5. **Probado con IA simuladas, no con modelos reales.** Medidas en `docs/reports/varias-ia.md`; cómo la usa una IA, en `skill/guides/equipo.md`.
 
 ## La idea
-Se parece a un taller. La IA con la que habla la persona es la **directora**: divide el diseño en módulos, fija dónde encajan y reparte. Cada **ayudante** diseña el suyo. Al terminar lo entrega, Agent3D lo comprueba y la directora lo acepta o lo devuelve. La persona lo ve crecer en la misma ventana y puede parar a cualquiera.
+Se parece a un taller. La IA con la que habla la persona es la **directora**: divide el diseño en módulos, fija dónde encajan y reparte. Cada **ayudante** diseña el suyo. Al terminar lo entrega, Agent3D lo revisa y la directora o la persona lo acepta o lo devuelve. Todo crece en la misma ventana y la persona puede parar a cualquiera.
 
-## Qué pasa hoy
-Dos IA ya se pueden conectar al mismo proyecto. Lo he probado con el código actual, y se estorban:
+## Lo que fallaba y cómo quedó
 
-| Prueba | Resultado |
+| Antes | Ahora |
 |---|---|
-| A deshace su último cambio | Se borra la pieza **de B** |
-| B pone el ancho a 77 mm; A manda después su texto, leído antes | El cambio de B desaparece **sin aviso** |
-| B cambia un nombre mientras A calcula un conjunto grande | B espera **13 s**. Leer sí puede |
-| B abre un proyecto nuevo descartando lo no guardado | Se cierra el trabajo de todos |
-| B crea una pieza | Cambia la selección para todos |
-| Saber quién hizo algo | Imposible: todas firman «IA» |
+| A deshace y se borra la pieza de B | Cada una deshace lo suyo, y solo si nadie construyó encima |
+| Un texto viejo de A borra el ancho nuevo de B sin aviso | Se rechaza, se dice quién lo cambió y se conserva |
+| B espera 13 s mientras A calcula | 6 ms de media, 326 ms como mucho |
+| B puede cerrar el trabajo de todos | Solo la directora y la persona |
+| B crea una pieza y cambia la selección de todos | Cada IA tiene la suya |
+| Todas firman «IA» | Cada cambio lleva su nombre |
 
-La espera de 13 s también la sufre hoy la persona con una sola IA.
+La espera de 13 s también la sufría la persona con una sola IA: ya no.
 
-## Cómo funcionaría
-### 1. Cada IA tiene nombre
-Entra con `team.join` y recibe un nombre corto, que añade a sus llamadas (`as: "brazo"`). No basta con distinguir conexiones: varios ayudantes de un mismo programa pueden compartir una. Sin nombre, todo funciona como ahora.
+## Cómo funciona
 
-### 2. El reparto es un plano, no un mensaje
-La directora escribe en el proyecto:
-- **Módulos:** nombre, encargo, quién lo hace y qué piezas son suyas.
-- **Encajes:** lo que comparten dos módulos. Un hueco máximo, un eje, unos tornillos, una medida común.
+### Nombre
+`team(do="join", name="brazo")`, y después `"as": "brazo"` en cada llamada. Sin nombre todo sigue como antes. El nombre se cree, no se comprueba: ordena el trabajo, no es seguridad. Máximo, cinco IA.
 
-Los encajes se fijan **antes** de empezar y solo los cambia la directora. Es lo más importante del sistema: si no están claros, cada uno diseña bien algo que luego no une.
+### Guardar sin pisar
+- El cálculo largo se hace sobre una copia, fuera del bloqueo. Al guardar se compara con lo que hay: si los dos cambios tocan cosas distintas se juntan, también dentro del mismo `ext`; si no, se calcula otra vez, hasta tres.
+- Agent3D apunta qué leyó cada IA con nombre. Si va a cambiar algo que otro tocó después, contesta `changed_meanwhile`.
+- Las llamadas de una misma IA van en orden. Las de distintas no se esperan.
 
-### 3. Una pieza, un dueño
-Cada ayudante solo cambia lo de su módulo; lo demás lo ve, pero no lo toca. Si necesita un cambio ajeno, lo pide y le llega al dueño. La persona puede tocarlo todo siempre.
+### Módulos y dueños
+- El plano vive en el proyecto (`ext.team`) y se guarda con él. Los `.a3d` antiguos se abren igual. Queda fuera del historial: ni deshacer ni restaurar una versión lo cambian.
+- Un encaje es una caja máxima, un eje, unos agujeros o una medida común.
+- El permiso se comprueba al guardar, mirando qué cambió de verdad. Mover una junta propia puede arrastrar piezas ajenas: solo cambia su postura.
+- Una pieza nueva entra en el módulo de quien la crea.
 
-Lo comprueba el bus, comparando qué cambió de verdad, así que vale para todos los comandos sin tocarlos uno a uno.
+| Quién | Puede cambiar |
+|---|---|
+| Persona | Todo |
+| Directora | Todo, y el plano |
+| Ayudante | Lo de sus módulos, mientras no estén aceptados |
+| IA sin nombre, con equipo trabajando | Solo piezas sin dueño |
 
-### 4. Nadie pisa a nadie
-- El cálculo largo se hace sobre una copia y solo se bloquea un instante al guardar.
-- Si lo que ibas a cambiar cambió mientras tanto, se rechaza y se dice qué cambió. Nunca se pierde en silencio.
-- Deshacer, para una IA, es deshacer **lo suyo**, y solo si nadie ha construido encima.
-- Abrir, cerrar, restaurar versiones y encender la física quedan para la directora y la persona.
-- Cada IA tiene su propia selección.
+### Entregar
+`team.deliver` revisa los encajes, los choques con los vecinos (también al mover, hasta 60 piezas), las juntas, las normas del diseño, lo que pidió la persona y las preguntas sin contestar. Si falla, vuelve con el motivo. Es un borrador, nunca una certificación. Cambiar la forma de algo entregado o aceptado lo pone otra vez en marcha; cambiar su nombre o color, no.
 
-### 5. Entregar tiene un control
-`team.deliver` comprueba solo: los encajes, los choques con los vecinos, las juntas y los avisos pendientes. Si falla, vuelve al ayudante con el motivo. Si pasa, la directora mira el conjunto y acepta. El resultado sigue siendo un borrador, no una certificación.
+### Física en vivo
+Hay una sola para todo el proyecto. Mientras corre, una ayudante puede leer, anotar y cambiar nombres y colores, pero no la forma, las juntas ni el sitio (`live_running`): cerraría la prueba de las demás. La directora y la persona sí pueden, y se cierra como siempre.
 
-### 6. Lo que ve la persona
-Un panel «Equipo»: quién hay, su módulo, si diseña, espera o entregó, y su último cambio. Cada cursor lleva su nombre; el naranja sigue siendo «IA». Al tocar un módulo se resalta en el modelo. Botones para pausar a uno, darle una indicación o pararlos a todos.
+### Lo que ve la persona
+- Un cursor por IA, con su color y su nombre. Se queda junto a lo último que tocó.
+- Un destello de ese color en la pieza que acaba de cambiar. No sale en las imágenes que ve la IA.
+- Una **isla** pequeña: cerrada, quién trabaja y en qué, con una barra por módulo. Abierta: cada IA, su módulo, su último cambio, las entregas y sus motivos, y botones para deshacer lo suyo, darle una indicación, pausarla o pararlas a todas. Pulsar una IA lleva la vista a su módulo. Sin equipo no aparece.
 
-## Reservar piezas o trabajar en copias
-| | Reservar, sobre el mismo modelo | Una copia por IA y unir al final |
-|---|---|---|
-| Lo que ve la persona | Todo creciendo a la vez | Nada junto hasta el final |
-| Descubrir que algo no encaja | Enseguida | Tarde |
-| Dos cambios sobre lo mismo | No puede pasar | Hay que resolverlo, y en 3D es difícil |
-| Probar dos ideas distintas | No sirve | Sirve |
-
-**Propongo reservar.** Onshape permite editar a la vez, pero [aconseja no hacerlo dos personas sobre el mismo estudio de piezas](https://www.onshape.com/en/resource-center/tech-tips/tech-tip-why-onshapes-live-collaboration-is-nothing-to-fear). Para comparar ideas ya están las versiones.
+Los colores están en `docs/design.md`.
 
 ## Quién pone las IA
-Agent3D **no las lanza ni las paga**: las coordina. Hoy todas entran por MCP, así que sirven Claude, agy, DeepSeek o cualquier otra, mezcladas. La directora puede crear ayudantes si su programa lo permite, o la persona abre otra y le dice qué módulo coger. Lanzarlas desde Agent3D obligaría a guardar claves y controlar gasto: lo dejaría para más adelante.
+Agent3D no las lanza ni las paga: las coordina. Todas entran por MCP o por `/api/x/agent/call`, y se pueden mezclar.
 
 ## Cuándo compensa
-- **Sí:** un robot con base, brazo, pinza y electrónica; una casa por habitaciones; diseñar mientras otra revisa resistencia o escribe el programa.
-- **No:** una pieza sola, o partes que cambian juntas todo el rato. Una sola IA va mejor.
+- **Sí:** un robot con base, brazo, pinza y electrónica; diseñar mientras otra revisa.
+- **No:** una pieza sola, o partes que cambian juntas todo el rato.
 
-Cuesta más. Anthropic midió que sus sistemas de varios agentes gastan [unas 15 veces lo que una conversación normal](https://www.anthropic.com/engineering/multi-agent-research-system), y uno solo, unas 4. Empezaría con un máximo de cuatro.
+Cuesta más. Anthropic midió que sus sistemas de varios agentes gastan [unas 15 veces lo que una conversación normal](https://www.anthropic.com/engineering/multi-agent-research-system), y uno solo, unas 4.
 
-## Pasos
-| Paso | Qué se consigue |
-|---|---|
-| **V-1. Compartir sin pisarse** | Nombre de cada IA, aviso de cambio pisado, deshacer lo propio, cálculo sin bloquear a los demás. Sirve ya, también con una sola IA |
-| **V-2. Módulos y encajes** | El plano, los dueños y el buzón de peticiones |
-| **V-3. Entrega con control** | Comprobación automática y aceptar o devolver |
-| **V-4. Panel Equipo** | Verlo, pausar y dar indicaciones |
-| **V-5. Prueba de verdad** | El mismo diseño con una IA y con tres: tiempo, gasto, fallos y calidad |
-
-V-5 decide si sigue creciendo. Si tres no ganan a una, el sistema se queda en lo hecho y no se le añade más.
-
-## Riesgos
-- **La lista de herramientas de la IA está casi llena:** 175 839 letras de 180 000. El nombre en cada llamada y una sola herramienta `team` tienen que caber; si no, habrá que recortar textos.
-- **Sacar el cálculo del bloqueo** toca el corazón de Agent3D. Es la parte más delicada: va primero, con sus pruebas y sola.
-- **Un conjunto escrito en un solo texto se rehace entero.** Cada módulo tiene que ser su propio diseño, y falta comprobar cómo se comparten medidas entre dos diseños.
-- **La física en vivo es una sola** para todo el proyecto. Mientras corre, los demás no deberían cambiar piezas.
+## Límites conocidos
+- **No se ha probado con modelos reales.** No se sabe si reparten bien, cuánto gastan ni si el resultado es mejor. Eso decide si el sistema sigue creciendo.
+- El cálculo de geometría no va más deprisa con varias IA: el núcleo hace una cuenta cada vez. Se gana mientras las demás piensan.
+- Una directora y un ayudante pueden tocar la misma pieza: el aviso de cambio pisado evita la pérdida, pero uno de los dos repite el trabajo.
+- Un choque lo ve quien entrega, aunque lo tenga que arreglar la vecina. Se le pide y se entrega otra vez.
+- El equipo vive mientras el servidor está encendido. Al reiniciar, el plano sigue y cada IA vuelve a entrar con su nombre.
+- Los avisos del servidor salen en español, como el resto.

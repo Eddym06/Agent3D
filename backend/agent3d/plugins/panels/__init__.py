@@ -346,7 +346,7 @@ class SetParams(PanelParams):
     value: Annotated[Scalar | None, Field(description="Valor nuevo; no hace falta en un botón")] = None
 
 
-@command("panels.set", "Usar un control", kind="control", examples=[{"panel": "panel_1a2b3c4d", "item": 0, "value": 12.5}])
+@command("panels.set", "Usar un control", kind="control", blocking=True, examples=[{"panel": "panel_1a2b3c4d", "item": 0, "value": 12.5}])
 def set_(ctx: Context, p: SetParams) -> dict[str, Any]:
     """Mueve un control de un panel o pulsa un botón: ejecuta su comando con ese valor. Es lo mismo que hace la persona con el ratón.
     El cambio queda en el historial con el nombre del comando y se puede deshacer."""

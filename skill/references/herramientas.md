@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 253 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 262 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -85,7 +85,9 @@ Guarda el proyecto en un archivo .a3d. Sin `path` usa el suyo; un ejemplo de Age
 ### project_history(do="undo")
 *Deshacer* · acción sobre archivos o el historial
 
-Deshace el último cambio del documento.
+Deshace el último cambio del documento. Con varias IA a la vez, solo el último tuyo.
+
+- `of` (texto): Con un equipo de IA: deshacer lo último de esa IA
 
 
 ## Importar
@@ -3359,4 +3361,108 @@ Corta una pieza en dos con un plano, por ejemplo para que quepa en la impresora,
 - `clearance` (número; de 0 a 2; por defecto `0.2`): Holgura del agujero, mm en el diámetro
 
 `shape_edit({"do": "split", "part": "p_1a2b3c4d", "normal": [1, 0, 0]})`  
-`shape_edit({"do": "split", "part": "p_1a2b3c4d", "normal": [0, 0, 1], "at": [0, 0, 40], "pins": 0})`
+`shape_edit({"do": "split", "part": "p_1a2b3c4d", "normal": [0, 0, 1], "at": [0, 0, 40], "pins": 0})`  
+
+## team
+
+### team(do="answer")
+*Contestar* · acción sobre archivos o el historial
+
+Contesta a una petición y la cierra.
+
+- `message`* (texto): Id del mensaje
+- `text`* (texto): Qué hiciste, o por qué no
+
+
+### team(do="ask")
+*Pedir algo a otra IA* · acción sobre archivos o el historial
+
+Pide un cambio en lo que no es tuyo. Le llega al dueño; su respuesta te avisa.
+
+- `to` (texto): IA, módulo, «directora», «persona» o, al indicar, «todas». Vacío = dueño de `part`
+- `text`* (texto)
+- `part` (texto)
+
+`team({"do": "ask", "part": "p_1a2b3c4d", "text": "Baja el taladro 2 mm"})`  
+
+### team(do="deliver")
+*Entregar un módulo* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Entrega tu módulo. Se revisa solo: encajes, choques con los vecinos, juntas y avisos pendientes. Si falla, vuelve con el motivo. Es un borrador, no una certificación.
+
+- `module` (texto): Vacío = el tuyo
+- `note` (texto; por defecto `""`): Qué has hecho y qué falta por saber
+
+`team({"do": "deliver", "note": "Codo con tope a 120°"})`  
+
+### team(do="join")
+*Entrar en el equipo* · acción sobre archivos o el historial
+
+Entra con un nombre, que luego va en `as` en cada llamada. Úsalo solo si trabajáis varias IA a la vez. Devuelve tu encargo y sus encajes.
+
+- `name`* (texto): Nombre corto: brazo, base…
+- `director` (sí/no; por defecto `false`): Reparte y acepta. Solo una
+- `module` (texto): Módulo libre que coges
+- `back` (sí/no; por defecto `false`): Ya estabas y se cortó la conexión
+
+`team({"do": "join", "name": "brazo", "module": "brazo"})`  
+
+### team(do="leave")
+*Salir del equipo* · acción sobre archivos o el historial
+
+Sales. Tu módulo y sus piezas se quedan.
+
+
+### team(do="plan")
+*Repartir el trabajo* · acción sobre archivos o el historial
+
+Directora: divide en módulos, fija los encajes y di quién hace cada uno. Cada módulo, su propio diseño.
+
+- `goal` (texto): Qué se construye
+- `modules` (lista de objeto): Se añaden o cambian por su nombre
+  - `name`* (texto)
+  - `brief` (texto): El encargo: qué hace y qué límites tiene
+  - `who` (texto): Nombre de la IA; vacío = libre
+  - `parts` (lista de texto): Piezas que ya existen y pasan a ser suyas
+- `fits` (lista de objeto): Encajes, antes de empezar y en mm del mundo: name, between, kind y box{at,to} | axis{at,dir,d} | holes{points,dir,d} | measure{param,value}.
+  - `name`* (texto)
+  - `kind`* (`box` / `axis` / `holes` / `measure`): box: no salirse de la caja `at`-`to`; axis: cilindro de Ø`d` en el eje `at`+`dir`; holes: taladro en cada punto; measure: la medida `param` de su diseño vale `value`
+  - `between`* (lista de texto): Módulos que lo cumplen
+  - `at` (3 × número)
+  - `to` (3 × número)
+  - `dir` (3 × número)
+  - `d` (número; mín. 0)
+  - `points` (lista de 3 × número)
+  - `param` (texto)
+  - `value` (número)
+  - `tol` (número; de 0 a 10): mm
+  - `note` (texto)
+- `remove` (lista de texto): Módulos o encajes que sobran, por su nombre
+
+`team({"do": "plan", "modules": [{"name": "brazo", "brief": "Dos eslabones con codo", "who": "brazo"}], "fits": [{"name": "hombro", "kind": "axis", "between": ["base", "brazo"], "at": [0, 0, 60], "d": 20}]})`  
+
+### team(do="review")
+*Aceptar o devolver* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Directora: acepta un módulo entregado o devuélvelo con el motivo. Mira antes el conjunto con agent_look. Al aceptar se revisa otra vez.
+
+- `module`* (texto)
+- `accept`* (sí/no): false = devolver, con `why`
+- `why` (texto; por defecto `""`)
+
+
+### team(do="status")
+*Ver el equipo* · consulta
+
+Quién está, módulos con su estado, encajes y tus mensajes nuevos.
+
+- `doing` (texto): Lo que estás haciendo, para que la persona lo lea
+- `module` (texto): En cuál trabajas, si llevas varios
+
+
+### team(do="wait")
+*Esperar noticias* · consulta
+
+Espera mensajes, un cambio en los módulos o el fin de una pausa. Repite si vuelve vacío.
+
+- `seconds` (número; de 0 a 40; por defecto `30`)

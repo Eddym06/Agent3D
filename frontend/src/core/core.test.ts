@@ -8,7 +8,7 @@ import main from "../main.tsx?raw";
 import { matchKeys } from "./plugins";
 import { type Doc, patchDocument, useStore } from "./store";
 
-const event = (type: string, data: object): Event => ({ seq: 1, type, time: 0, actor: "human", data: data as Event["data"] });
+const event = (type: string, data: object): Event => ({ seq: 1, type, time: 0, actor: "human", by: null, data: data as Event["data"] });
 
 describe("parches del documento", () => {
   const doc = { name: "a", parts: { p1: { id: "p1" }, p2: { id: "p2" } }, steps: [] } as unknown as Doc;

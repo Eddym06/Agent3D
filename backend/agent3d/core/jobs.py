@@ -18,6 +18,7 @@ from typing import Any
 from .errors import A3DError, Cancelled, NotFound
 from .events import EventHub
 from .models import Actor, JobInfo
+from .sharing import WHO
 
 log = logging.getLogger("agent3d.jobs")
 
@@ -102,15 +103,16 @@ class JobManager:
         self._lock = threading.Lock()
 
     def announce(self, info: JobInfo) -> None:
-        self.hub.publish("job.updated", {"job": info.model_dump()}, info.actor)
+        self.hub.publish("job.updated", {"job": info.model_dump()}, info.actor, info.by)
 
     def start(self, command: str, title: str, fn: Callable[[JobContext], Any], *,
-              actor: Actor = "human", draft: bool = False) -> JobInfo:
+              actor: Actor = "human", by: str | None = None, draft: bool = False) -> JobInfo:
         info = JobInfo(id="job_" + uuid.uuid4().hex[:10], command=command, title=title, status="queued",
-                       actor=actor, draft=draft, created=time.time())
+                       actor=actor, by=by, draft=draft, created=time.time())
         ctx = JobContext(self, info)
 
         def run() -> None:
+            WHO.set(by)  # Los hilos se reutilizan: cada trabajo dice siempre de quién es.
             try:
                 ctx.check()
                 info.status = "running"

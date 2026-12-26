@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .models import Actor, Event
+from .sharing import WHO
 
 
 class EventHub:
@@ -29,10 +30,12 @@ class EventHub:
     def clients(self) -> int:
         return len(self._queues)
 
-    def publish(self, type_: str, data: dict[str, Any] | None = None, actor: Actor = "system") -> Event:
+    def publish(self, type_: str, data: dict[str, Any] | None = None, actor: Actor = "system",
+                by: str | None = None) -> Event:
+        by = by or (WHO.get() if actor == "agent" else None)
         with self._lock:
             self._seq += 1
-            event = Event(seq=self._seq, type=type_, time=time.time(), actor=actor, data=data or {})
+            event = Event(seq=self._seq, type=type_, time=time.time(), actor=actor, by=by, data=data or {})
             self._ring.append(event)
             for loop, queue in self._queues.values():
                 loop.call_soon_threadsafe(self._offer, queue, event)

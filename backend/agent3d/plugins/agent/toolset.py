@@ -55,6 +55,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "shape_info": _group("Agujeros y lista de retoques", "shape", "holes changes"),
     "shape_edit": _group("Cambiar la forma de una pieza", "shape", "build edit_hole add_hole round_edges move_face split reapply"),
     "forge": _group("Diseñar piezas en texto con ForgeDown", "forge", "learn create read edit try adopt"),
+    "team": _group("Varias IA a la vez: quién hace qué, encajes, peticiones y entregas", "team", "join leave status plan ask answer deliver review wait"),
     "versions": _group("Versiones del diseño", "versions", "save list compare show restore edit delete"),
     "panels": _group("Paneles propios", "panels", "create update delete list read set"),
     "jobs": _group("Cálculos en segundo plano", "jobs", "wait get list cancel"),

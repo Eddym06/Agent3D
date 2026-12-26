@@ -22,7 +22,8 @@ from .. import __version__
 from .errors import A3DError
 from .geometry import GeometryStore, MeshData
 from .materials import default_materials
-from .models import SCHEMA_VERSION, Document, Geometry, HistoryInfo, Manifest, Model, Session
+from .models import SCHEMA_VERSION, Actor, Document, Geometry, HistoryInfo, Manifest, Model, Session
+from .sharing import WHO, Key, Leaves, Touch, apply, clashes, head, leaves, name_of
 
 DICT_SECTIONS = ("geometries", "groups", "parts", "materials", "joints", "couplings", "annotations", "cables", "ext")
 MAX_ENTRY = 1_500_000_000
@@ -134,6 +135,27 @@ class _Change:
     label: str
     before: Document
     after: Document
+    actor: Actor = "system"
+    by: str | None = None
+    id: str = ""
+    reverts: str | None = None  # Deshace (o rehace) ese otro cambio
+    known: Leaves | None = None
+
+    def changes(self) -> Leaves:
+        if self.known is None:
+            self.known = leaves(self.before, self.after)
+        return self.known
+
+
+def keep_plan(target: Document, current: Document) -> Document:
+    """El reparto del trabajo entre varias IA no es diseño: volver atrás no lo cambia."""
+    if target.ext.get("team") == current.ext.get("team"):
+        return target
+    out = target.model_copy()
+    out.ext = {k: v for k, v in target.ext.items() if k != "team"}
+    if "team" in current.ext:
+        out.ext["team"] = current.ext["team"]
+    return out
 
 
 class Project:
@@ -148,6 +170,8 @@ class Project:
         self.checkpoints: dict[str, Document] = {}
         self.versions: dict[str, Version] = {}  # De la más antigua a la más reciente
         self._touched = False
+        self.shared = False  # Con varias IA a la vez, cada cual deshace lo suyo
+        self.touched: dict[Key, dict[Key, Touch]] = {}  # Quién tocó por última vez cada hoja
         self._undo: list[_Change] = []
         self._redo: list[_Change] = []
         self._step: tuple[tuple[str, ...], bytes] | None = None
@@ -162,6 +186,9 @@ class Project:
 
     @property
     def history(self) -> HistoryInfo:
+        if self.shared:
+            last, again = self._own("human", None), self._own_undone("human", None)
+            return HistoryInfo(can_undo=last is not None, can_redo=again is not None, undo_label=last.label if last else None, redo_label=again.label if again else None)
         return HistoryInfo(
             can_undo=bool(self._undo),
             can_redo=bool(self._redo),
@@ -169,21 +196,28 @@ class Project:
             redo_label=self._redo[-1].label if self._redo else None,
         )
 
-    def commit(self, label: str, after: Document, *, merge: bool = False) -> dict[str, Any]:
-        """Sustituye el documento. `merge` une el cambio con el anterior si tiene la misma etiqueta."""
+    def commit(self, label: str, after: Document, *, merge: bool = False, actor: Actor = "system", reverts: str | None = None) -> dict[str, Any]:
+        """Sustituye el documento. `merge` une el cambio con el anterior si tiene la misma etiqueta y el mismo autor."""
         check_document(after)
         patch = diff_document(self.document, after)
         if not patch:
             return patch
-        if merge and self._undo and self._undo[-1].label == label:
-            self._undo[-1].after = after
+        by, last = WHO.get() if actor == "agent" else None, self._undo[-1] if self._undo else None
+        if merge and last and (last.label, last.actor, last.by, last.reverts) == (label, actor, by, None) and last.after is self.document:
+            last.after, last.known = after, None
         else:
-            self._undo.append(_Change(label, self.document, after))
+            self._undo.append(_Change(label, self.document, after, actor, by, new_id("u"), reverts))
             del self._undo[:-200]
         self._redo.clear()
-        self.document = after
-        self.revision += 1
+        self._replace(after, label, actor, by)
         return patch
+
+    def _replace(self, after: Document, label: str, actor: Actor, by: str | None) -> None:
+        before, self.document = self.document, after
+        self.revision += 1
+        touch = Touch(self.revision, actor, by, label, time.time())
+        for key in leaves(before, after):
+            self.touched.setdefault(head(key), {})[key] = touch
 
     def cache(self, after: Document) -> dict[str, Any]:
         """Sustituye el documento con datos que se pueden rehacer solos: no entra en el historial ni deja el proyecto sin guardar."""
@@ -192,8 +226,7 @@ class Project:
         if not patch:
             return patch
         clean = self.revision == self.saved_revision
-        self.document = after
-        self.revision += 1
+        self._replace(after, "", "system", None)
         if clean:
             self.saved_revision = self.revision
         return patch
@@ -213,10 +246,66 @@ class Project:
         return change.label, self._swap(change.after)
 
     def _swap(self, target: Document) -> dict[str, Any]:
+        target = keep_plan(target, self.document)
         patch = diff_document(self.document, target)
-        self.document = target
-        self.revision += 1
+        self._replace(target, "Deshacer", "human", None)
         return patch
+
+    # --- Deshacer lo propio -----------------------------------------------------------------
+
+    def _live(self) -> set[str]:
+        """Cambios que siguen puestos: nadie los ha deshecho, o se deshicieron y se rehicieron."""
+        out: set[str] = set()
+        dead: set[str] = set()
+        for c in reversed(self._undo):
+            if c.id not in dead:
+                out.add(c.id)
+                if c.reverts:
+                    dead.add(c.reverts)
+        return out
+
+    def _own(self, actor: Actor, by: str | None) -> _Change | None:
+        live = self._live()
+        return next((c for c in reversed(self._undo) if (c.actor, c.by) == (actor, by) and c.reverts is None and c.id in live), None)
+
+    def _own_undone(self, actor: Actor, by: str | None) -> _Change | None:
+        """El que se deshizo el último, si después no se hizo otra cosa."""
+        live, table = self._live(), {c.id: c for c in self._undo}
+        for c in reversed(self._undo):
+            if (c.actor, c.by) != (actor, by) or c.id not in live:
+                continue
+            if c.reverts is None:
+                return None
+            if (first := table.get(c.reverts)) and first.reverts is None:
+                return c
+        return None
+
+    def undo_own(self, actor: Actor, by: str | None, *, redo: bool = False) -> tuple[_Change, Document]:
+        """El documento sin el último cambio de ese autor (con `redo`, con el último que deshizo). No lo aplica.
+        Falla si alguien cambió después lo mismo o se apoyó en ello."""
+        change = self._own_undone(actor, by) if redo else self._own(actor, by)
+        if change is None:
+            raise A3DError("nothing_to_redo" if redo else "nothing_to_undo", "No hay nada tuyo que rehacer." if redo else "No hay nada tuyo que deshacer.", status=409,
+                           hint="Con varias IA a la vez, cada una deshace solo lo suyo.")
+        mine, live = {k: (after, before) for k, (before, after) in change.changes().items()}, self._live()
+        later = self._undo[self._undo.index(change) + 1:]
+        now = leaves(change.after, self.document)
+        for c in reversed(later):
+            if (c.actor, c.by) == (actor, by) or c.id not in live or not (found := clashes(mine, c.changes())):
+                continue
+            if all(k in mine and k not in now for k in found):
+                continue  # Lo tocaron, pero ahora está como quedó entonces
+            who = f"«{c.by}»" if c.by else "la persona" if c.actor == "human" else "otra IA"
+            raise A3DError("built_on_top", f"No se deshace «{change.label}»: después, {who} cambió {name_of(found[0], self.document, c.after)} («{c.label}»).", status=409,
+                           hint="No se ha cambiado nada. Pide a quien lo hizo que lo quite antes, o cambia lo tuyo hacia delante.", details={"by": c.by or c.actor, "label": c.label})
+        out = clone_document(self.document)
+        out.geometries.update({k: v for d in (change.before, change.after) for k, v in d.geometries.items() if k not in out.geometries})
+        apply(out, mine)
+        try:
+            check_document(out)
+        except A3DError as exc:
+            raise A3DError("built_on_top", f"No se deshace «{change.label}»: hay algo que depende de ello. {exc.message}", status=409, hint="No se ha cambiado nada.") from exc
+        return change, keep_plan(out, self.document)
 
     # --- .a3d -------------------------------------------------------------------------------
 

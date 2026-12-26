@@ -1,0 +1,61 @@
+/* Isla del equipo. Cada IA trae su color en --ai; el azul queda para lo que es de la persona. */
+.ai-name { color: var(--ai, var(--agent)); font-weight: 600; }
+
+.team-island {
+  position: fixed; left: 12px; top: 98px; z-index: 20; display: grid; max-width: min(376px, calc(100vw - 24px)); max-height: calc(100dvh - 190px);
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); overflow: hidden;
+}
+/* Con las columnas fijas a los lados, o en estrecho, el sitio libre es el centro. */
+.team-island[data-advanced] { left: 50%; top: 58px; translate: -50% 0; }
+@media (max-width: 860px) { .team-island { left: 50%; translate: -50% 0; } }
+.team-island[data-open] { width: min(376px, calc(100vw - 24px)); grid-template-rows: auto minmax(0, 1fr); }
+.team-pill { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 10px 0 8px; border: 0; background: none; text-align: left; cursor: pointer; transition: background var(--dur-tap); }
+.team-pill:hover { background: var(--surface-2); }
+.team-pill:focus-visible { outline-offset: -2px; border-radius: var(--r-lg); }
+.team-pill > svg:last-of-type { flex: none; color: var(--text-muted); transition: transform var(--dur-panel) var(--ease-out); }
+.team-island[data-open] .team-pill > svg { transform: rotate(180deg); }
+.team-arrows { display: flex; flex: none; }
+.team-arrow { flex: none; fill: var(--ai); stroke: var(--surface); stroke-width: 1.5; stroke-linejoin: round; transition: opacity var(--dur-panel); }
+.team-arrow + .team-arrow { margin-left: -5px; }
+.team-arrow[data-still] { opacity: 0.4; }
+.team-now { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: team-in var(--dur-panel) var(--ease-out); }
+.team-asked { flex: none; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; text-align: center; }
+
+/* Un tramo por módulo, en el borde de abajo: hueco, a medias, lleno. */
+.team-strip { position: absolute; inset: auto 8px 0; display: flex; gap: 3px; height: 3px; }
+.team-strip i { position: relative; flex: 1; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--ai) 24%, transparent); overflow: hidden; }
+.team-strip i[data-free] { background: var(--border-strong); }
+.team-strip i::after { content: ""; position: absolute; inset: 0; background: var(--ai); transform: scaleX(0); transform-origin: 0 0; transition: transform var(--dur-panel) var(--ease-out); }
+.team-strip i[data-status="working"]::after, .team-strip i[data-status="returned"]::after { transform: scaleX(0.4); }
+.team-strip i[data-status="delivered"]::after { transform: scaleX(0.8); }
+.team-strip i[data-status="accepted"]::after { transform: none; }
+
+.team-body { display: grid; grid-template-rows: auto minmax(0, 1fr); border-top: 1px solid var(--border); overflow: hidden auto; overscroll-behavior: contain; animation: team-drop var(--dur-panel) var(--ease-out); }
+.team-goal { padding: 10px 12px 0; color: var(--text-muted); font-size: 12px; text-wrap: pretty; }
+.team-body ul { display: grid; gap: 14px; margin: 0; padding: 12px; list-style: none; }
+.team-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; }
+.team-who { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 0; border: 0; border-radius: var(--r-sm); background: none; text-align: left; white-space: nowrap; cursor: pointer; transition: background var(--dur-tap); }
+.team-who:hover:not(:disabled) { background: var(--surface-2); }
+.team-who:disabled { cursor: default; }
+.team-who small { color: var(--text-muted); font-size: 11px; }
+.team-doing { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.team-acts { display: flex; }
+.team-last { grid-column: 1 / -1; padding-left: 22px; color: var(--text-muted); font-size: 12px; }
+.team-last time { white-space: nowrap; } .team-last time::before { content: "· "; }
+.team-module { grid-column: 1 / -1; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 0 6px; padding: 2px 0 0 22px; font-size: 12px; }
+.team-module > svg { color: var(--ai); }
+.team-module > small { color: var(--text-muted); font-size: 12px; }
+.team-module[data-status="accepted"] > svg { color: var(--ok); }
+.team-module[data-status="returned"] > svg { color: var(--warn); }
+.team-judge { grid-column: 2 / -1; display: flex; gap: 6px; padding: 4px 0; }
+.team-module .team-say { padding: 2px 0 4px; grid-column: 2 / -1; }
+.team-module p { grid-column: 2 / -1; color: var(--warn); text-wrap: pretty; }
+.team-module p small { color: var(--text-muted); font-size: 12px; }
+.team-say { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 6px 0 0 22px; }
+.team-ask .team-say { padding-left: 0; }
+.team-body footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 8px 0 12px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; }
+
+:root[data-demo] .team-island { display: none; }
+@keyframes team-in { from { opacity: 0; } }
+@keyframes team-drop { from { opacity: 0; transform: translateY(-6px); } }
+@media (pointer: coarse) { .team-pill { height: 44px; } .team-who { height: 44px; } }
