@@ -4,9 +4,7 @@ Aprendizajes reales acumulados al modelar y verificar `HC-SR04`, `MG90S`, `pila-
 
 ## 1. Errores técnicos reales y cómo evitarlos
 
-1. **`GLTFLoader` borra los puntos (`.`) de los nombres de pin**:
-   - *Qué pasó*: en `arduino-uno`, `modelo.glb` contiene literalmente `pin_GND.2` y `pin_GND.3` en su JSON, pero `ver-componente.mjs` falla diciendo `Falta el nodo vacío pin_GND.2` porque `GLTFLoader` de Three.js ejecuta `PropertyBinding.sanitizeNodeName()` y los renombra a `pin_GND2` y `pin_GND3`.
-   - *Qué hacer*: no renombres los pines por tu cuenta si `ficha.json` ya tiene puntos. Exporta el nombre exacto de `ficha.json` y documéntalo en `NOTAS.md`. Para componentes nuevos, evita puntos en los nombres de pin (usa `GND2` o `GND_B`).
+1. **Three.js borra los puntos de los nombres al cargar**: `pin_GND.2` pasa a llamarse `pin_GND2`. `ver-componente.mjs` ya lo tiene en cuenta. En componentes nuevos usa `GND2`.
 
 2. **Textura `DataTexture` invertida verticalmente (`ATMEGA328P` al revés)**:
    - *Qué pasó*: Pillow guarda la fila `0` arriba y Three.js con `flipY = false` coloca la fila `0` en `v = 0`. Al usar `PlaneGeometry` por defecto (`v = 1` arriba), el texto salió reflejado en vertical.

@@ -5,16 +5,14 @@
 - Usa **exactamente el mismo origen y los mismos ejes** que `ficha.json` y `modelo.glb`.
 - Cada pieza comprada lleva `supply buy`, su `material` y su peso real `weighs ... g`.
 - Declara agujeros con `cut`, puntos de atornillado/apoyo con `mount` y partes móviles con `joint`.
-- Los comentarios de cabecera (`@título`, `@tornillos`, `@montaje`, `@caras`, `@nota`) aparecen en `forge(do="learn", topic="TIPO")`.
+- Los comentarios de cabecera (`@título`, `@tornillos`, `@montaje`, `@caras`, `@nota`) aparecen en `forge(do="learn", topic="TIPO")`. **Cada uno en una sola línea**: si lo partes, se pierde el resto.
 
 ## Ejemplo comentado: `servo_mg90s/forma.forge`
 ```forge
 forgedown 1
 // @título: Servo MG90S (comprado), con su eje articulado
 // @tornillos: Dos M2 por las ranuras de las orejas, a 27,8 mm: puntos cuerpo.oreja_a y cuerpo.oreja_b.
-// @montaje: Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X.
-//           La cara inferior de las orejas queda en z = -6,5 mm: apoya ahí el soporte.
-//           El cable sale por -X en z = -19 mm: deja 8 mm libres.
+// @montaje: Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X. La cara inferior de las orejas queda en z = -6,5 mm: apoya ahí el soporte. El cable sale por -X en z = -19 mm: deja 8 mm libres.
 // @caras: cuerpo.orejas.bottom (orejas por debajo), cuerpo.salida (eje), brazo.encima (cara del brazo).
 // @nota: La junta giro va de -90° a 90°. En electronics.apply une `drives` a esa junta con offset -90.
 

@@ -3,7 +3,7 @@ import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CASTER_LAYER } from "../viewer/ground";
 import type { Model } from "./models";
-import type { BatteryState, Component, DriverState, MotorState, ServoState, TypeSpec } from "./types";
+import type { BatteryState, BoardState, Component, DriverState, MotorState, ServoState, TypeSpec } from "./types";
 
 const FILES = import.meta.glob<string>("./library/*/modelo.glb", { query: "?url", import: "default", eager: true });
 const url = (type: string) => FILES[`./library/${type}/modelo.glb`];
@@ -47,6 +47,21 @@ const watch = <T,>(read: (state: unknown) => T, set: (value: T) => void): Update
 async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component, wired: Set<string>, own: (m: MeshStandardMaterial) => void): Promise<Update> {
   const node = (name: string) => root.getObjectByName(name), prop = (key: string) => c.props[key] ?? spec.props[key]?.default;
   const turn = (names: string[], angle: number) => { for (const n of names) { const o = node(n); if (o) o.rotation.z = angle; } };
+  /** Una luz es un material con nombre. Se copia: las demás copias del modelo no se encienden con ella. */
+  const lamp = (name: string, color: string) => {
+    let led: MeshStandardMaterial | null = null;
+    root.traverse((o) => {
+      if (o instanceof Mesh && (o.material as MeshStandardMaterial).name === name) { led ??= (o.material as MeshStandardMaterial).clone(); o.material = led; }
+    });
+    if (led) own(led);
+    return (on: boolean) => { if (led) { led.emissive.set(on ? color : "#000000"); led.emissiveIntensity = on ? 2 : 0; } };
+  };
+  if (spec.kind === "board") {
+    const on = lamp("led_on", "#3dff6a"), l = lamp("led_l", "#ffab2e"), read = [watch((s) => Boolean((s as BoardState | null)?.powered), on), watch((s) => (s as BoardState | null)?.pins.D13 === "high", l)];
+    lamp("led_tx", "#ffab2e")(false);
+    lamp("led_rx", "#ffab2e")(false);
+    return (s) => read.map((f) => f(s)).some(Boolean);
+  }
   if (spec.kind === "servo") return watch((s) => (s as ServoState | null)?.angle_deg ?? 90, (deg) => turn(["eje", "brazo"], (deg * Math.PI) / 180));
   if (spec.kind === "motor") return watch((s) => (s as MotorState | null)?.turns ?? 0, (turns) => turn(["eje"], (turns % 1) * 2 * Math.PI));
   if (spec.kind === "battery") {
@@ -68,11 +83,8 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     show("puente_5v", Number(prop("regulator")) > 0);
     show("puente_ena", !wired.has("ENA"));
     show("puente_enb", !wired.has("ENB"));
-    let led: MeshStandardMaterial | null = null;
-    root.traverse((o) => {
-      if (o instanceof Mesh && (o.material as MeshStandardMaterial).name === "led_encendido") { led = (o.material as MeshStandardMaterial).clone(); own(led); o.material = led; }
-    });
-    return watch((s) => Boolean((s as DriverState | null)?.powered), (on) => { led?.emissive.set(on ? "#ff3b30" : "#000000"); if (led) led.emissiveIntensity = on ? 2 : 0; });
+    const led = lamp("led_encendido", "#ff3b30");
+    return watch((s) => Boolean((s as DriverState | null)?.powered), led);
   }
   return () => false;
 }

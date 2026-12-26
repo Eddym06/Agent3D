@@ -195,7 +195,7 @@ def generate_pcb_top():
     draw_rotated_text(img, -3.2, 11.4, "L", f_led, silk, angle_deg=0, anchor="lm")
     draw_rotated_text(img, -3.2, 8.2, "TX", f_led, silk, angle_deg=0, anchor="lm")
     draw_rotated_text(img, -3.2, 5.0, "RX", f_led, silk, angle_deg=0, anchor="lm")
-    draw_rotated_text(img, 21.6, 11.0, "ON", font("segoeuib.ttf", 1.75), silk, angle_deg=0, anchor="rm")
+    draw_rotated_text(img, 24.9, 11.0, "ON", font("segoeuib.ttf", 1.75), silk, angle_deg=0, anchor="lm")
 
     # 6. Rótulos ICSP junto a los dos conectores 2x3
     draw_rotated_text(img, -12.6, 11.2, "ICSP", f_icsp, silk, angle_deg=0, anchor="mm")

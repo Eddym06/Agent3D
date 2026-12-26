@@ -89,4 +89,6 @@ Objeto `"lcd": { ... }`:
 - Convierte unidades con cuidado: `1 kgf·cm = 0.0980665 N·m`, `s/60° → 60 / s` °/s, `mΩ → Ω`.
 - **`source`**: ponlo solo cuando hayas leído la cifra real en esa URL concreta.
 - **`assumed: true`**: obligatorio para cualquier valor típico, aproximado o tomado de memoria (p. ej. corriente bloqueado si no aparece en la hoja, banda muerta, resistencia interna de NiMH, peso estimado).
+- **Los números de `plantillas/` son de ejemplo**, no valores por defecto: cámbialos todos o márcalos `assumed` porque los has pensado para esta pieza.
+- **`size`** es el cuerpo como lo da la hoja, sin orejas ni cables. **`mass_g`** es lo que pesa entero.
 - **Prohibido** inventar cifras o URLs para rellenar `figures`.

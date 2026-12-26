@@ -37,7 +37,7 @@ async function inspect(C) {
     info.caja = [box.min.toArray(), box.max.toArray()].map((q) => q.map((x) => +x.toFixed(2)));
     const near = (spot) => { let d = Infinity; for (const m of meshes) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) d = Math.min(d, p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).distanceTo(spot)); } return d; };
     for (const [name, x] of Object.entries(C.pines ?? {})) {
-      const o = g.getObjectByName("pin_" + name);
+      const o = g.getObjectByName(T.PropertyBinding.sanitizeNodeName("pin_" + name)); // Three.js quita los puntos al cargar
       if (!o) { bad.push("Falta el nodo vacío pin_" + name); continue; }
       if (at(o).distanceTo(V(x.en)) > 0.02) bad.push("pin_" + name + " debe estar en " + x.en);
       const d = near(V(x.en));

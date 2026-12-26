@@ -25,6 +25,7 @@ Nota de nombres: en `modelos/componentes/` suele usarse guion (`arduino-uno`, `m
 6. **Cero evidencia = no hecho.** Mira `vistas.jpg` y `detalle.jpg` en cada vuelta (mínimo 3 vueltas; 4 en piezas protagonistas como una placa principal).
 
 ## Orden de trabajo (de cero a montado)
+Las órdenes se ejecutan desde la raíz del repositorio.
 1. **Reúne la hoja de datos real** (dimensiones, peso, tensiones, par/RPM/capacidad, orden de pines). Anota qué viene de fuente y qué es supuesto.
 2. **Elige `kind` y fija el contrato geométrico**: decide origen, ejes, dirección `exit` de cables, lista exacta de pines y agujeros de montaje.
 3. **Crea `library/TIPO/ficha.json`** usando la plantilla de `plantillas/ficha-<kind>.json`. Lee [references/electronica.md](references/electronica.md).
@@ -36,12 +37,16 @@ Nota de nombres: en `modelos/componentes/` suele usarse guion (`arduino-uno`, `m
    node modelos/ver-componente.mjs modelos/componentes/ID/modelo.glb
    ```
    Abre `vistas.jpg` y `detalle.jpg` en cada vuelta y pasa las 12 preguntas de [references/errores-y-critica.md](references/errores-y-critica.md).
-7. **Comprueba el contrato completo** con:
+7. **Empaqueta el modelo** (lo deja en la mitad de peso) y mételo en la aplicación:
+   ```powershell
+   node modelos/empaquetar.mjs modelos/componentes/ID/modelo.glb frontend/src/plugins/electronics/library/TIPO/modelo.glb
+   ```
+   `library.ts` encuentra solo cada `library/*/modelo.glb` y anima `servo` (`eje`, `brazo`), `motor` (`eje`), `battery` (`celda_N`, `contactos_CONFIG`), `driver` (`puente_5v`, `puente_ena`, `puente_enb`, `led_encendido`) y `board` (materiales `led_on`, `led_l`). Una malla con parte móvil va en su nodo; no gires ni escales nodos con malla.
+8. **Comprueba el componente entero.** Mira la ficha, hace funcionar la lógica con tus cifras, y compara modelo, pines, peso y `forma.forge`:
    ```powershell
    backend/.venv/Scripts/python scripts/componente.py TIPO
    ```
-   (Valida el encaje entre ficha, GLB y `forma.forge`; dice `CUMPLE` o enumera qué falla.)
-8. **Empaqueta el modelo** a `frontend/src/plugins/electronics/library/TIPO/modelo.glb` con `empaquetar.mjs` cuando exista en el flujo del repo. `frontend/src/plugins/electronics/library.ts` descubre automáticamente cada `./library/*/modelo.glb` y anima `servo` (`eje`, `brazo`), `motor` (`eje`), `battery` (`celda_N`, `contactos_*`) y `driver` (`puente_5v`, `puente_ena`, `puente_enb`, `led_encendido`).
+   Dice `CUMPLE` o qué falla. Las cifras que imprime (par, rpm, voltios) tienen que parecerse a las de la hoja.
 9. **Documenta en `modelos/componentes/ID/NOTAS.md`**: resultado de verificación, triángulos/mallas/kB, medidas oficiales vs estimadas, serigrafía incluida y qué quedó más flojo.
 
 ## Referencias de la skill
@@ -53,9 +58,10 @@ Nota de nombres: en `modelos/componentes/` suele usarse guion (`arduino-uno`, `m
 - `scripts/kit-electronica.mjs` — piezas reutilizables (PCB, pistas, vías, serigrafía, tiras rectas/acodadas/hembra, SOIC, QFN, SOT-223, SMD, HC-49, borna de tornillo, electrolítico SMD, DIP con zócalo, oreja de servo, tornillo Phillips, muelle, disipador, etiqueta con textura).
 
 ## Lista final antes de entregar
-- [ ] `node modelos/ver-componente.mjs modelos/componentes/ID/modelo.glb` dice `CUMPLE` (o documenta en `NOTAS.md` limitaciones de `GLTFLoader` como los puntos en nombres de pin).
+- [ ] `node modelos/ver-componente.mjs modelos/componentes/ID/modelo.glb` dice `CUMPLE`.
 - [ ] `backend/.venv/Scripts/python scripts/componente.py TIPO` dice `CUMPLE`.
 - [ ] Miraste `vistas.jpg` y `detalle.jpg` en la última vuelta (fondo claro, oscuro, cenital y dorso).
 - [ ] Sin solapes, piezas flotando, caras invertidas ni Z-fighting.
-- [ ] Cero marcas, logotipos ni URLs o cifras inventadas.
+- [ ] Cero marcas, logotipos ni URLs o cifras inventadas. Ninguna cifra copiada de la plantilla sin comprobar.
+- [ ] Ningún rótulo tapado por otra pieza: míralo en la vista desde arriba.
 - [ ] `NOTAS.md` honesto y corto.
