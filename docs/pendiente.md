@@ -52,13 +52,14 @@ Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 438 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 917 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 
 ## 7. Fabricación
 - [ ] Reparar STL: lo que queda además de cortar y agujerear.
-- [ ] Torno y láser con simulador del archivo final, como la fresadora.
+- [ ] Torno con simulador del archivo final, como la fresadora y el láser.
+- [ ] Láser: probar un archivo en una máquina de verdad (*dueño*), y varias piezas en una plancha.
 - [ ] Comparar dos resultados de resistencia lado a lado.
 - La búsqueda en catálogos de piezas compradas (McMaster y similares) se comentó, pero **no se ha pedido**.
 
