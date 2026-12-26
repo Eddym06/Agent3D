@@ -1473,7 +1473,7 @@ Los componentes que se pueden simular, con sus pines (nombre impreso y función)
 ### electronics(do="figures")
 *Cifras de las piezas* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Lista las cifras supuestas o guarda las leídas en la hoja. Sin parámetros, qué falta y dónde. Con `part`, `figures`, `url` y `page`: solo lo leído, nunca de memoria; va a todas las iguales, se deshace y se recuerda para otras placas. rth_ja aún no cambia los grados en vivo de una placa importada.
+Sin parámetros, lista las cifras supuestas y su hoja. Con `part`, `figures`, `url` y `page`: solo lo leído, nunca de memoria; vale para las iguales y se recuerda para otras placas.
 
 - `part` (texto)
 - `figures` (objeto): Cifra → valor sin prefijos (V, A, F)
@@ -1537,11 +1537,13 @@ Enciende el montaje: compila lo que falte, arranca el programa en la placa emula
 ### electronics(do="thermal")
 *Cámara térmica* · cambia la vista; no entra en el historial
 
-Pinta cada pieza suelta por su temperatura. Con el montaje encendido, `hottest` da las más calientes, en °C. Tardan segundos en calentarse.
+Pinta piezas y placa por su temperatura. `hottest`: °C ahora; `settled`: a cuánto acabarán.
 
 - `on` (sí/no; por defecto `true`)
+- `speed` (número; de 1 a 100): Acelera solo el calor
 
 `electronics({"do": "thermal"})`  
+`electronics({"do": "thermal", "speed": 20})`  
 `electronics({"do": "thermal", "on": false})`  
 
 ### electronics(do="transient")

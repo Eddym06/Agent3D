@@ -156,13 +156,19 @@ class Mesh:
         board = self.circuit.data.board or {}
         copper, here = board.get("copper") or {}, set(self.warms)
         spots: dict[str, tuple[Package, tuple[float, float], list[tuple[float, float, float]]]] = {
-            m["id"]: (self.packages[m["id"]], (m["x"], m["y"]), []) for m in (board.get("components") or {}).values() if m["id"] in here and m["id"] in self.packages}
+            m["id"]: (self._package(m["id"]), (m["x"], m["y"]), []) for m in (board.get("components") or {}).values() if m["id"] in here and m["id"] in self.packages}
         if not spots or not copper.get("pads"):
             return None
         for p in copper["pads"]:
             if p.get("cid") in spots:
                 spots[p["cid"]][2].append((p["x"], p["y"], p["size"][0] * p["size"][1]))
         return Warmth(copper, float(copper.get("thickness_mm") or board.get("thickness") or 1.6), spots, board.get("outline"))
+
+    def _package(self, cid: str) -> Package:
+        """El encapsulado de una pieza, con su resistencia térmica de hoja si se sabe. Reparte igual, entre aire y placa, lo que cambie."""
+        kind = self.packages[cid]
+        rth = self.circuit.data.components[cid].props.get("rth_ja")
+        return kind.scaled(float(rth)) if rth else kind
 
     # --- Del proyecto al motor --------------------------------------------------------------------
 
@@ -430,7 +436,7 @@ class Mesh:
         top = self.top.setdefault(cid, {"voltage": 0.0, "current": 0.0, "power": 0.0})
         top["voltage"] = max(top["voltage"], vin)
         on = out > 0.5 * c["tell"]["volts"] and vin > 0.9 * c["start"]
-        return {"volts": round(out, 3), "current_mA": round(amps * 1000, 1), "power_mW": round(lost * 1000, 1), "temp_C": round(self.hot[cid], 1), "input_V": round(vin, 3), "goal_V": round(c["tell"]["volts"], 3),
+        return {"volts": round(out, 3), "current_mA": round(max(-amps, 0.0) * 1000, 1), "power_mW": round(lost * 1000, 1), "temp_C": round(self.hot[cid], 1), "input_V": round(vin, 3), "goal_V": round(c["tell"]["volts"], 3),
                 "ripple_mV": round(1000 * c["tell"]["ripple"](vin), 2) if on else 0.0, "regulates": on and out > 0.97 * c["tell"]["volts"]}
 
     @staticmethod
@@ -453,6 +459,9 @@ class Mesh:
                         "fix": "Necesita su bobina entre SW y la salida (reductor) o entre la entrada y SW con un diodo (elevador). O pon una fuente en su salida."})
         for cid, c in self.converters.items():
             seen = self.seen.get(cid, {})
+            coil = c["tell"]["coil"]
+            if coil in self.kinds and abs(seen.get("current_mA", 0)) > 1050 * (most := self.kinds[coil][1].get("imax", 1e9)):
+                out.append({"code": "device_current", "level": "error", "at": [coil], "text": f"«{coil}», la bobina de «{cid}», lleva {abs(seen['current_mA']) / 1000:.3g} A y admite {most:.3g}.", "fix": "Pon una bobina de más corriente."})
             if c["tell"]["guessed"]:
                 out.append({"code": "converter_guess", "level": "info", "at": [cid], "text": f"A «{cid}» no se le sabe la tensión de referencia: se supone que saca {c['tell']['volts']:.3g} V.", "fix": "Pon `vref` con la cifra de su hoja."})
             if seen.get("current_mA", 0) > 50 and not seen["regulates"] and seen["volts"] < 0.9 * seen["goal_V"] and seen["input_V"] > c["start"]:

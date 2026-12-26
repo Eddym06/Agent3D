@@ -20,8 +20,8 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from . import devices
-from .rig import PACKAGES
 from .schema import catalog, load, store
+from .warmth import package_of
 
 SHEET, CATALOG, KICAD, GUESSED, BY_HAND = "hoja de datos", "catálogo", "descripción de KiCad", "supuesta", "puesta a mano"
 STORE = "cifras_piezas.json"
@@ -34,6 +34,7 @@ _MOS = ("vgs_th", "rds_on", "vgs_rds_on", "id_rds_on", "id_max", "vds_max", "pma
 _DIODE = ("vf", "if_vf", "if_max", "vrrm", "rth_ja")
 _OPAMP, _COMPARATOR = ("gbw", "slew", "offset", "iq", "rth_ja"), ("tpd", "offset", "rth_ja")
 IMPORTANT: dict[str, tuple[str, ...]] = {
+    "converter": ("vref", "vin_min", "vin_max", "amps", "efficiency", "freq"),
     "regulator": ("vout", "dropout", "imax", "iq", "rth_ja"), "nmos": _MOS, "pmos": _MOS, "npn": _BJT, "pnp": _BJT,
     "schottky": _DIODE, "diode": _DIODE, "zener": ("vz", "rz", "pmax_w", "rth_ja"), "optocoupler": ("ctr", "vf", "ic_max", "vceo", "rth_ja"),
     "opamp": _OPAMP, "opamp_dual": _OPAMP, "opamp_quad": _OPAMP, "comparator": _COMPARATOR, "comparator_dual": _COMPARATOR, "comparator_quad": _COMPARATOR,
@@ -48,6 +49,7 @@ _RANGES: dict[str, tuple[float, float]] = {
     "vrrm": (1, 20000), "vz": (1, 20000), "iz": (1e-7, 10), "ir": (0, 0.1), "vr_ir": (0.1, 20000), "trr": (0, 1e-3), "rth_ja": (1, 2000),
     "vout": (0.5, 100), "dropout": (0, 10), "imax": (1e-3, 100), "iq": (1e-9, 0.1), "vmax_in": (1, 200), "rout": (1e-3, 1000),
     "gain": (10, 1e8), "gbw": (1e3, 1e10), "slew": (1e3, 1e11), "offset": (0, 0.1), "ibias": (0, 1e-4), "vmax": (1, 200), "ilim": (1e-4, 10),
+    "vref": (0.1, 60), "vin_min": (0.3, 100), "vin_max": (1, 200), "amps": (0.01, 200), "efficiency": (0.3, 0.99), "freq": (1e3, 1e8), "soft_ms": (0.01, 1000),
     "tpd": (1e-10, 1e-3), "vol_margin": (0, 3), "voh_drop": (0, 5), "ctr": (0.01, 50), "vce_sat": (0.01, 3), "ton_us": (0, 1e4), "toff_us": (0, 1e4),
 }
 _ROLE = {"npn": "bjt", "pnp": "bjt", "nmos": "mos", "pmos": "mos", "diode": "diode", "schottky": "diode"}
@@ -224,8 +226,8 @@ def _assumed(data: Any, cid: str, m: dict[str, Any]) -> dict[str, Any]:
             continue
         value = comp.props.get(name, spec[name]["default"])
         if name == "rth_ja":  # La que se usa hoy es la del encapsulado
-            foot = str(m.get("footprint") or "").split(":")[-1]
-            value = next((rth for how, rth, _ in PACKAGES if how.search(foot)), value)
+            kind = package_of(str(m.get("footprint") or ""))
+            value = kind.ja if kind else value
         out[name] = value
     return out
 
@@ -255,6 +257,8 @@ def _check(data: Any, cid: str, figs: dict[str, float]) -> None:
     comp = data.components[cid]
     spec = data.known[comp.type]
     merged = {k: v["default"] for k, v in spec["props"].items()} | comp.props | figs
+    if spec["device"] == "converter":
+        return
     for kind in {u["device"] for u in spec["units"]} if "units" in spec else {spec["device"]}:
         raw = devices.spec(kind)["figures"]
         devices.parameters(kind, {k: v for k, v in merged.items() if k in raw})
@@ -318,16 +322,14 @@ def _write(ctx: Context, data: Any, p: FiguresParams) -> dict[str, Any]:
     ctx.emit("electronics.changed", {})
     out = {"part": number, "type": tid, "applied_to": [str(pieces[c].get("reference") or c) for c in same][:40], "count": len(same),
            "still_assumed": _assumed(data, same[0], pieces[same[0]])}
-    if "rth_ja" in p.figures:
-        out["note"] = "rth_ja queda guardada, pero la temperatura en vivo de una placa importada usa aún la típica del encapsulado."
     return out
 
 
 @command("electronics.figures", "Cifras de las piezas", kind="edit",
          examples=[{}, {"part": "BC547C", "figures": {"hfe": 520}, "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf", "page": "p. 2"}])
 def figures_(ctx: Context, p: FiguresParams) -> dict[str, Any]:
-    """Lista las cifras supuestas o guarda las leídas en la hoja. Sin parámetros, qué falta y dónde. Con `part`, `figures`, `url` y
-    `page`: solo lo leído, nunca de memoria; va a todas las iguales, se deshace y se recuerda para otras placas. rth_ja aún no cambia los grados en vivo de una placa importada."""
+    """Sin parámetros, lista las cifras supuestas y su hoja. Con `part`, `figures`, `url` y
+    `page`: solo lo leído, nunca de memoria; vale para las iguales y se recuerda para otras placas."""
     data = load(ctx.doc)
     if p.part is None and p.figures is None and p.url is None and p.page is None:
         return _listing(data)

@@ -278,12 +278,12 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
 
 class ThermalParams(Params):
     on: bool = True
-    speed: float | None = Field(None, ge=1, le=100, description="Veces más deprisa que va solo el calor")
+    speed: float | None = Field(None, ge=1, le=100, description="Acelera solo el calor")
 
 
 @command("electronics.thermal", "Cámara térmica", kind="session", examples=[{}, {"speed": 20}, {"on": False}])
 def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
-    """Pinta las piezas y la placa por su temperatura. Con el montaje encendido: `hottest`, las más calientes ahora, y `settled`, a cuánto acabarán, en °C."""
+    """Pinta piezas y placa por su temperatura. `hottest`: °C ahora; `settled`: a cuánto acabarán."""
     ctx.session.ext = {**ctx.session.ext, "electronics": {**ctx.session.ext.get("electronics", {}), "thermal": p.on}}
     bench = (_bench(ctx.app) or (None, None))[1]
     mesh = bench.grid if bench and isinstance(bench.grid, Mesh) else None

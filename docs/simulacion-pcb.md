@@ -141,7 +141,7 @@ El número de parte se toma del campo del fabricante (`MPN`) y, si no lo hay, de
 
 Cuando la hoja solo garantiza un máximo o un mínimo se usa ese y va anotado en `figures.json` (`notes`).
 
-**Aún no:** la `rth_ja` de la hoja se guarda en la pieza, pero la temperatura en vivo de una placa importada sigue usando la típica del encapsulado cuando su huella está en `rig.PACKAGES`.
+La `rth_ja` de la hoja cambia los grados en vivo, repartida entre el aire y la placa. Nunca cuenta menos de la mitad de la típica: algunas hojas miden sobre una placa llena de cobre.
 
 ## Límites que no se van a quitar
 Es una estimación: no certifica una placa. No se simulan antenas, interferencias, impedancia ni señales de alta velocidad. Un chip sin modelo se ve, está conectado y sale marcado «sin simular».

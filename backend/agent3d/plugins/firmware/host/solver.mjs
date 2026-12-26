@@ -747,7 +747,7 @@ export class Engine {
     this.#split(spec.rails ?? []);
     for (const l of this.logic) this.#think(l, 0, true);
     for (const e of this.parts) if (e.pulse) this.#pulse(e);
-    for (const c of spec.converters ?? []) { const mine = { ...c, x: 0, draw: 0, on: false, ramp: 0, step: SOON, at: 0 }; this.plan(1, (t) => this.#convert(mine, t)); }
+    for (const c of spec.converters ?? []) { const mine = { ...c, x: 0, sum: 0, pull: 0, draw: 0, on: false, ramp: 0, step: SOON, at: 0 }; this.plan(1, (t) => this.#convert(mine, t)); }
   }
 
   #pulse(e) {
@@ -763,23 +763,26 @@ export class Engine {
     c.at = t;
     c.on = awake && vin > c.start * (c.on ? 0.9 : 1);
     let x = 0, draw = 0, calm = !c.on;
+    this.setMode(c.id, +c.on, t);
     if (c.on) {
       const was = c.ramp, given = Math.max((c.x - out) / c.r, 0);
-      if (!was && !c.x) c.x = Math.max(out, 0); // Arranca desde donde esté la salida
+      if (!was && !c.sum) c.sum = Math.max(out, 0); // Arranca desde donde esté la salida
       c.ramp = Math.min(was + dt / c.soft, 1);
       const miss = c.vref * c.ramp - (v(c.fb) - low);
       const most = c.boost ? (c.amps * vin * c.eff) / Math.max(out, vin) : c.amps;
-      x = c.x + c.ratio * (Math.min(dt / c.tau, 0.4) * miss + c.vref * (c.ramp - was));
+      x = c.sum + c.ratio * (Math.min(dt / c.tau, 0.4) * miss + c.vref * (c.ramp - was));
       x = Math.max(0, Math.min(x, out + c.r * most, c.boost ? Infinity : 0.98 * vin));
       const power = given * Math.max(out, 0);
-      draw = c.draw + 0.5 * (power / (c.eff * vin) - c.draw);
+      draw = c.pull + 0.5 * (power / (c.eff * vin) - c.pull);
       const e = this.byId.get(c.id);
       e.joules = (e.joules ?? 0) + power * (1 / c.eff - 1) * dt; // Lo que se queda en él, en calor
-      calm = c.ramp === 1 && (Math.abs(miss) < 2e-3 * c.vref || Math.abs(x - c.x) < 1e-3 * (0.01 + x)) && Math.abs(draw - c.draw) < 5e-3 * Math.max(draw, 1e-3);
+      calm = c.ramp === 1 && (Math.abs(miss) < 2e-3 * c.vref || Math.abs(x - c.sum) < 1e-5 * (0.01 + x)) && Math.abs(draw - c.pull) < 1e-2 * Math.max(draw, 0.2);
     } else c.ramp = 0;
     c.step = calm ? Math.min(c.step * 2, LATE) : SOON;
-    if (Math.abs(x - c.x) > 1e-5 * (1 + x)) this.setInput(`${c.id}:s`, (c.x = x), t);
-    if (Math.abs(draw - c.draw) > 1e-6) this.setInput(`${c.id}:i`, (c.draw = draw), t);
+    c.pull = draw;
+    c.sum = x; // Lo acumulado no se redondea: si no, los pasos pequeños no llegarían nunca
+    if (Math.abs(x - c.x) > 1e-4 * (0.1 + x)) this.setInput(`${c.id}:s`, (c.x = x), t);
+    if (Math.abs(draw - c.draw) > 1e-3 + 5e-3 * draw) this.setInput(`${c.id}:i`, (c.draw = draw), t);
     this.plan(t + c.step, (u) => this.#convert(c, u));
   }
 

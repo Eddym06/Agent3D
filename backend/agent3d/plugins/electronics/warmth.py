@@ -34,6 +34,11 @@ class Package(NamedTuple):
     board: float
     heat: float
 
+    def scaled(self, ja: float) -> Package:
+        """Con otra cifra de hoja. Nunca menos de la mitad: las hojas miden a veces sobre una placa llena de cobre."""
+        times = min(max(ja / self.ja, 0.5), 3.0)
+        return self._replace(ja=self.ja * times, air=self.air * times, board=self.board * times)
+
 
 # Encapsulado de KiCad → cifras típicas, no las de cada pieza
 PACKAGES = [(re.compile(p, re.IGNORECASE), Package(*x)) for p, x in (

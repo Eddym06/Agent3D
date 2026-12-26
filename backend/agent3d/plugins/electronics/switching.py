@@ -92,16 +92,16 @@ def assemble(b: Any, eid: str, pins: dict[str, str], p: dict[str, float]) -> dic
     boost = bool(feeds)
     if boost:
         out = next((e["n"][1] for e in touching(sw, "D") if e["n"][0] == sw and e["n"][1] not in (vin, gnd)), at.get("VOUT"))
-        drive = out
     elif coils:
-        out, drive = beyond(coils[0], sw), sw
+        out = beyond(coils[0], sw)
         if out == gnd:
             return None  # Saca una tensión negativa
     else:
-        out = drive = at.get("VOUT")  # Un módulo con la bobina dentro
+        out = at.get("VOUT")  # Un módulo con la bobina dentro
     if out is None:
         return None
-    farads = sum(e["c"] for e in touching(out, "C") if beyond(e, out) == gnd) or 1e-5
+    near = _near(b, out)  # La corriente entra directa en la salida: de media, la bobina no hace nada que no haga `r`
+    farads = sum(e["c"] for e in b.parts if e["k"] == "C" and (e["n"][0] in near and e["n"][1] == gnd or e["n"][1] in near and e["n"][0] == gnd)) or 1e-5
     henries = coils[0]["l"] if coils else 4.7e-6
     fb = at.get("FB", out)
     gs = lambda other: sum(1 / e["r"] for e in touching(fb, "R") if beyond(e, fb) == other)  # noqa: E731
@@ -113,22 +113,32 @@ def assemble(b: Any, eid: str, pins: dict[str, str], p: dict[str, float]) -> dic
         vref = guess / ratio if guess else 0.8
     elif ratio > 1 and vref >= 3 and p.get("fixed", 0):
         ratio = 1.0
-    r = min(max(0.7 * math.sqrt(henries / farads), 5e-3), 0.5)
+    r = min(max(0.7 * math.sqrt(henries / farads), 0.02 * vref * ratio / min(p["amps"], 3.0)), 0.5)  # Más floja de lo que toca, y su control la corrige
     tau = min(max(4 * r * farads + 2 * henries / r, 2e-5), 5e-3)
     en = at.get("EN", -1)
     if en >= 0 and not _driven(b, en, gnd):
         en = -1  # Lo manda un chip que no se simula: se supone encendido
     source = f"{eid}#s"
-    b.put(f"{eid}:s", "V", source, pins["GND"], r=1e-3, x=0.0)
-    b.parts.append({"id": eid, "k": "D", "n": [b.node(source), drive], "v": [-1000.0, 0.0, 1.0], "i": [0.0, 0.0, 1 / r]})  # Da corriente, no la recoge
+    b.put(f"{eid}:s", "V", source, pins["GND"], r=1e-3, x=0.0, soft=True)
+    b.parts.append({"id": eid, "k": "P", "n": [out, b.node(source), gnd], "modes": [[1e-9], [1 / r]], "m": 0})  # Encendido da y recoge, como uno síncrono: sin tramos que saltar
     b.put(f"{eid}:i", "I", pins["VIN"], pins["GND"], x=0.0)
     b.put(f"{eid}:q", "P", pins["VIN"], pins["GND"], pins["GND"], modes=[[p["iq"] / 12]])
-    if coils:  # Un camino para la bobina cuando el regulador deja de dar
-        b.parts.append({"id": f"{eid}:z", "k": "R", "n": [sw, gnd], "r": 2e3})
     volts = vref * ratio
     ripple = lambda v_in: _ripple(boost, v_in, volts, henries, farads, p["freq"])  # noqa: E731
-    return {"id": eid, "vin": vin, "gnd": gnd, "drive": drive, "out": out, "fb": fb, "en": en, "en_low": bool(p["en_low"]), "boost": boost, "vref": vref, "ratio": ratio, "r": r, "tau": tau,
-            "start": p["vin_min"], "amps": p["amps"], "eff": p["efficiency"], "soft": max(p["soft_ms"], 0.05) * 1e-3, "tell": {"volts": volts, "ripple": ripple, "guessed": guess is not None or p["vref"] <= 0, "freq": p["freq"]}}
+    return {"id": eid, "vin": vin, "gnd": gnd, "drive": out, "out": out, "fb": fb, "en": en, "en_low": bool(p["en_low"]), "boost": boost, "vref": vref, "ratio": ratio, "r": r, "tau": tau,
+            "start": p["vin_min"], "amps": p["amps"], "eff": p["efficiency"], "soft": max(p["soft_ms"], 0.05) * 1e-3, "tell": {"volts": volts, "ripple": ripple, "guessed": guess is not None or p["vref"] <= 0, "freq": p["freq"], "coil": coils[0]["id"] if coils else None}}
+
+
+def _near(b: Any, node: int) -> set[int]:
+    """Los nudos unidos a ese por casi nada: puentes, medidores de corriente."""
+    seen, queue = {node}, [node]
+    while queue:
+        here = queue.pop()
+        for e in b.parts:
+            if e["k"] == "R" and here in e["n"] and e["r"] <= 0.1:
+                queue += [n for n in e["n"] if n not in seen]
+                seen.update(e["n"])
+    return seen
 
 
 def _driven(b: Any, node: int, gnd: int) -> bool:
@@ -138,7 +148,7 @@ def _driven(b: Any, node: int, gnd: int) -> bool:
         here = queue.pop()
         for e in b.parts:
             if here in e["n"]:
-                if e["k"] not in "RC":
+                if e["k"] not in ("R", "C") and not (e["k"] == "M" and e["n"][0] == here):  # Una puerta escucha, no manda
                     return True
                 if e["k"] == "R":
                     queue += [n for n in e["n"] if n not in seen]
