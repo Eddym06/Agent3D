@@ -13,8 +13,10 @@ from pathlib import Path
 import pytest
 from build123d import Box, Pos
 
+from agent3d.core.errors import A3DError
 from agent3d.core.models import Joint, Limits, Part, Pose
 from agent3d.core.runtime import REPO
+from agent3d.plugins.electronics import spice
 from agent3d.plugins.electronics.schema import load
 from agent3d.plugins.firmware import build, runner
 from agent3d.plugins.motion.live import _open
@@ -71,6 +73,14 @@ def emulator():
         if os.environ.get("AGENT3D_NEED_EMULATORS"):
             raise
         pytest.skip(str(exc))
+
+
+@pytest.fixture
+def ngspice():
+    try:
+        return spice.find()
+    except A3DError as exc:
+        pytest.skip(exc.message)
 
 
 @pytest.fixture

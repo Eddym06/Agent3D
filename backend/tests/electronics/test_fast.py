@@ -51,8 +51,6 @@ CASES = {
 
 def judge(elements, probe, seconds, extra=""):
     """La misma señal en los dos: tiempos, motor rápido y ngspice."""
-    if not spice.find():
-        pytest.skip("ngspice no está instalado con KiCad")
     step = seconds / 400
     mine = fast.trace(elements, [probe], seconds, step)
     used: dict[str, str] = {}
@@ -68,6 +66,7 @@ def judge(elements, probe, seconds, extra=""):
     return t, np.array(mine["signals"][probe]), np.interp(t, curve["x"], curve["y"])
 
 
+@pytest.mark.usefixtures("emulator", "ngspice")
 @pytest.mark.parametrize("name", CASES)
 def test_same_as_ngspice(name):
     elements, probe, seconds, most = CASES[name]
@@ -77,6 +76,7 @@ def test_same_as_ngspice(name):
     assert error < most
 
 
+@pytest.mark.usefixtures("emulator")
 def test_fast_gate_does_not_bounce():
     """Un MOSFET pequeño vacía la puerta de otro grande en mucho menos de un ciclo: tiene que asentarse, no rebotar."""
     circuit = [V("v", "v", dc=5), V("s", "s", **PWM), X("q", "nmos", {"rds_on": 0.3, "vgs_th": 1, "vgs_rds_on": 4.5, "id_rds_on": 0.3}, G="s", D="g", S="0"), R("r", "v", "g", 1e4),
@@ -86,6 +86,7 @@ def test_fast_gate_does_not_bounce():
     assert volts.max() == pytest.approx(5, abs=0.05) and abs(volts.min()) < 0.05 and out["per_second"]["jumps"] < 3e6
 
 
+@pytest.mark.usefixtures("emulator", "ngspice")
 def test_half_bridge_with_push_pull_keeps_up():
     """La puerta de un MOSFET empujada por dos bipolares: antes se quedaba buscando tramos sin fin. Igual que ngspice y sin atascos."""
     circuit = [V("v", "v", dc=12), V("s", "s", **PWM), R("rs", "s", "b", 70), X("up", "npn", B="b", C="v", E="g"), X("dn", "pnp", B="b", C="0", E="g"),
@@ -96,6 +97,7 @@ def test_half_bridge_with_push_pull_keeps_up():
     assert np.abs(mine - good).mean() < 0.15 and out["per_second"]["jumps"] < 1e6
 
 
+@pytest.mark.usefixtures("emulator", "ngspice")
 def test_a_gate_at_five_volts_opens_less():
     """Un MOSFET pensado para 10 V, encendido con 5: cae más tensión en él y por eso se calienta más."""
     volts = {}
@@ -107,6 +109,7 @@ def test_a_gate_at_five_volts_opens_less():
     assert volts[5] > 2.5 * volts[10]
 
 
+@pytest.mark.usefixtures("emulator")
 def test_a_mosfet_that_is_off_does_not_leak():
     """Con 100 kΩ a la alimentación, unos pocos microamperios de más ya se verían."""
     nmos = [V("v", "v", dc=3.3), R("r", "v", "d", 1e5), X("q", "nmos", G="0", D="d", S="0")]
@@ -115,6 +118,7 @@ def test_a_mosfet_that_is_off_does_not_leak():
     assert fast.trace(pmos, ["d"], 0.01, 1e-3)["signals"]["d"][-1] == pytest.approx(0, abs=0.005)
 
 
+@pytest.mark.usefixtures("emulator")
 def test_triac_fires_both_ways():
     """Con la puerta a la red por una resistencia se dispara en los dos semiciclos y se apaga al pasar por cero."""
     t = devices.parameters("triac")
@@ -124,6 +128,7 @@ def test_triac_fires_both_ways():
     assert amps[50] == pytest.approx(top, rel=0.01) and amps[150] == pytest.approx(-top, rel=0.01) and abs(amps[5]) < 1e-3 and abs(amps[100]) < 0.02
 
 
+@pytest.mark.usefixtures("emulator")
 def test_555_runs_at_its_formula():
     """Astable: f = 1,44 / ((R1 + 2·R2)·C), y alto (R1 + R2) / (R1 + 2·R2) del tiempo."""
     r1, r2, c = 10e3, 47e3, 1e-7
@@ -139,10 +144,9 @@ def test_555_runs_at_its_formula():
     assert volts.min() == pytest.approx(5 / 3, abs=0.05) and volts.max() == pytest.approx(10 / 3, abs=0.05)
 
 
+@pytest.mark.usefixtures("emulator", "ngspice")
 def test_555_same_as_ngspice():
     """En ngspice, el 555 es un interruptor que se cierra a dos tercios y se abre a un tercio de la alimentación."""
-    if not spice.find():
-        pytest.skip("ngspice no está instalado con KiCad")
     circuit = [V("v", "v", dc=5), R("r1", "v", "d", 1e4), R("r2", "d", "c", 4.7e4), C("c", "c", "0", 1e-7), X("u", "timer555", GND="0", VCC="v", RESET="v", TRIG="c", THR="c", DIS="d", OUT="o")]
     mine = fast.trace(circuit, ["c"], 0.03, 5e-5)
     text = "555\nV1 v 0 DC 5\nR1 v d 10k\nR2 d c 47k\nC1 c 0 100n IC=0\nS1 d 0 c 0 baja OFF\n.model baja SW(VT=2.5 VH=0.83333 RON=15 ROFF=1e9)\n.tran 1e-5 0.03 0 5e-6 uic\n.end"
@@ -154,6 +158,7 @@ def test_555_same_as_ngspice():
     assert error.mean() < 0.05
 
 
+@pytest.mark.usefixtures("emulator")
 @pytest.mark.parametrize(("kind", "rows"), [("nand", "1110"), ("and", "0001"), ("or", "0111"), ("nor", "1000"), ("xor", "0110")])
 def test_truth_tables(kind, rows):
     for k, wanted in enumerate(rows):
