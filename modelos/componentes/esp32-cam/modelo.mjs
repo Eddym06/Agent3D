@@ -103,11 +103,13 @@ const topCapG = new THREE.ShapeGeometry(pcbShape, 8);
 topCapG.translate(0, 0, Z_TOP + 0.008);
 colBody.add(mats.pcbTopTex, topCapG);
 
-// 2. Dos tiras macho 1×8 hacia -Z (punta exacta en z = -8.5)
+// 2. Dos tiras macho 1×8 hacia -Z (punta exacta en z = -8.5), empezando junto a la SD (x = -16.75)
+const PIN_X0 = -16.75;
+const PIN_CENTER_X = PIN_X0 + 3.5 * 2.54; // -7.86
 for (const yRow of [11.43, -11.43]) {
-  addBox(colBody, mats.darkPlastic, 7 * 2.54 + 2.42, 2.38, 2.5, 0, yRow, Z_BACK - 1.25, 0.12, 1);
+  addBox(colBody, mats.darkPlastic, 7 * 2.54 + 2.42, 2.38, 2.5, PIN_CENTER_X, yRow, Z_BACK - 1.25, 0.12, 1);
   for (let i = 0; i < 8; i++) {
-    const px = -8.89 + i * 2.54;
+    const px = PIN_X0 + i * 2.54;
     const topPad = new THREE.RingGeometry(0.42, 0.78, 10);
     topPad.translate(px, yRow, Z_TOP + 0.02);
     colBody.add(mats.solderSilver, topPad);
@@ -188,18 +190,18 @@ for (const yRow of [11.43, -11.43]) {
   colBody.add(mats.lensGlass, lens);
 }
 
-// 5. Flash LED blanco de alta potencia (GPIO4, led_l) y antena PCB + u.FL en +X
+// 5. Flash LED blanco de alta potencia (GPIO4, led_l) en esquina +X, -Y y antena PCB + u.FL en +X
 {
-  addBox(colBody, mats.silkWhite, 3.4, 3.4, 1.1, 11.4, 6.2, Z_TOP + 0.55, 0.15, 1);
+  addBox(colBody, mats.silkWhite, 3.4, 3.4, 1.1, 11.4, -6.2, Z_TOP + 0.55, 0.15, 1);
   const flashLens = new THREE.CircleGeometry(1.25, 20);
-  flashLens.translate(11.4, 6.2, Z_TOP + 1.12);
+  flashLens.translate(11.4, -6.2, Z_TOP + 1.12);
   colBody.add(mats.led_l, flashLens);
 
-  // Conector coaxial u.FL/IPEX
-  addBox(colBody, mats.silkWhite, 2.6, 2.6, 0.7, 11.2, -5.8, Z_TOP + 0.35);
+  // Conector coaxial u.FL/IPEX en +X, +Y
+  addBox(colBody, mats.silkWhite, 2.6, 2.6, 0.7, 11.2, 5.8, Z_TOP + 0.35);
   const ufl = new THREE.CylinderGeometry(0.9, 0.9, 0.5, 16);
   ufl.rotateX(Math.PI / 2);
-  ufl.translate(11.2, -5.8, Z_TOP + 0.9);
+  ufl.translate(11.2, 5.8, Z_TOP + 0.9);
   colBody.add(mats.brass, ufl);
 
   // Antena de pista meander en +X (15.0..19.6)
@@ -255,7 +257,7 @@ for (const [cx, cy] of [[11.2, 0.0], [8.8, 4.0], [8.8, -4.0]]) {
 
 // Pistas y vías en la cara trasera
 for (let i = 0; i < 8; i += 2) {
-  const px = -8.89 + i * 2.54;
+  const px = PIN_X0 + i * 2.54;
   addPista(colBody, mats.pcbTrace, [[px, 11.43], [px, 8.2]], { z: Z_BACK, width: 0.24, face: "bot" });
   addPista(colBody, mats.pcbTrace, [[px, -11.43], [px, -8.2]], { z: Z_BACK, width: 0.24, face: "bot" });
   addVia(colBody, mats, { x: px, y: 7.4, zBack: Z_BACK, zFront: Z_TOP, rOuter: 0.34, rHole: 0.16 });

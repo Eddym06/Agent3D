@@ -92,12 +92,12 @@ def build_pcb_top() -> None:
     font_led = load_font(22, bold=True)
 
     top_labels = [
-        "VIN", "GND", "RST", "5V", "A7", "A6", "A5", "A4",
-        "A3", "A2", "A1", "A0", "REF", "3V3", "D13",
+        "D12", "D11", "D10", "D9", "D8", "D7", "D6", "D5",
+        "D4", "D3", "D2", "GND", "RST", "RX0", "TX1",
     ]
     bot_labels = [
-        "TX1", "RX0", "RST", "GND", "D2", "D3", "D4", "D5",
-        "D6", "D7", "D8", "D9", "D10", "D11", "D12",
+        "D13", "3V3", "REF", "A0", "A1", "A2", "A3", "A4",
+        "A5", "A6", "A7", "5V", "RST", "GND", "VIN",
     ]
 
     def draw_rotated_text(text: str, cx: float, cy: float, angle: int, font) -> None:

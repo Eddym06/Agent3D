@@ -1,15 +1,15 @@
-"""Genera texturas para ESP32-P4-WIFI6:
-- pcb_top.rgba (1024x675): máscara azul profundo y serigrafía blanca.
+"""Genera texturas para Waveshare ESP32-P4-WIFI6 (71.05 x 21.0 mm, negra):
+- pcb_top.rgba (1024x303): máscara negra mate, pistas oscuras y serigrafía blanca.
 - shield.rgba (512x512): grabado láser sobre el módulo ESP32-C6-MINI-1.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 OUT_DIR = Path(__file__).parent
-BOARD_W = 85.0
-BOARD_H = 56.0
+BOARD_W = 71.05
+BOARD_H = 21.0
 W = 1024
-H = int(round(W * BOARD_H / BOARD_W))  # 675
+H = int(round(W * BOARD_H / BOARD_W))  # 303
 PX_PER_MM = W / BOARD_W
 SS = 2
 CW, CH = W * SS, H * SS
@@ -40,49 +40,88 @@ def draw_rotated_text(base_img, x_mm, y_mm, text, fnt, color, angle_deg=0):
 
 
 def main():
-    bg = (12, 62, 115, 255)  # azul profundo mate
-    silk = (232, 236, 240, 255)
-    trace = (28, 92, 156, 255)
+    bg = (22, 24, 28, 255)      # negro mate real
+    silk = (232, 235, 238, 255)
+    trace = (40, 44, 52, 255)
+    gold = (198, 160, 74, 255)
     img = Image.new("RGBA", (CW, CH), bg)
     d = ImageDraw.Draw(img)
 
-    for off in [-6, -3, 0, 3, 6]:
-        d.line([mm_to_px(-8 + off, 0), mm_to_px(-8 + off, 18)], fill=trace, width=4)
-        d.line([mm_to_px(0, off), mm_to_px(16, off)], fill=trace, width=4)
-        d.line([mm_to_px(-8 + off, -8), mm_to_px(-8 + off, -20)], fill=trace, width=4)
+    # Pistas finas decorativas bajo máscara
+    for i in range(20):
+        px = -31.005 + i * 2.54
+        d.line([mm_to_px(px, 8.89), mm_to_px(px, 6.4)], fill=trace, width=3)
+        d.line([mm_to_px(px, -8.89), mm_to_px(px, -6.4)], fill=trace, width=3)
 
-    f_lbl = font("arialbd.ttf", 1.7)
-    f_pin = font("arialbd.ttf", 1.05)
+    # Rótulos de los 40 pines en ambas orillas (legibles al mirar desde arriba)
+    f_pin = font("arialbd.ttf", 0.72)
+    f_sm = font("arialbd.ttf", 0.90)
+    f_lbl = font("arialbd.ttf", 1.10)
 
-    draw_rotated_text(img, 0.0, 17.5, "40-PIN GPIO", f_lbl, silk, 0)
-    draw_rotated_text(img, -24.13, 26.6, "1", f_pin, silk, 0)
-    draw_rotated_text(img, 24.13, 26.6, "40", f_pin, silk, 0)
+    top_l = [
+        "VBUS", "VSYS", "GND", "EN", "3V3", "20", "21", "GND", "22", "23",
+        "RUN", "26", "GND", "27", "32", "33", "46", "GND", "47", "48",
+    ]
+    bot_l = [
+        "52", "51", "GND", "31", "30", "29", "28", "GND", "50", "49",
+        "5", "4", "GND", "3", "2", "SCL", "SDA", "GND", "24", "25",
+    ]
+    for i, lbl in enumerate(top_l):
+        px = -31.005 + i * 2.54
+        draw_rotated_text(img, px, 7.15, lbl, f_pin, silk, 90)
+    for i, lbl in enumerate(bot_l):
+        px = -31.005 + i * 2.54
+        draw_rotated_text(img, px, -7.15, lbl, f_pin, silk, 90)
 
-    draw_rotated_text(img, -8.0, -9.2, "ESP32-P4", font("arialbd.ttf", 2.0), (222, 226, 232, 255), 0)
-    draw_rotated_text(img, 18.0, 13.0, "WIFI 6 / BT 5", f_pin, silk, 0)
-    draw_rotated_text(img, 35.5, 7.6, "SPK", f_pin, silk, 0)
-    draw_rotated_text(img, -16.0, -17.5, "UART", f_pin, silk, 0)
-    draw_rotated_text(img, 2.0, -17.5, "OTG", f_pin, silk, 0)
-    draw_rotated_text(img, -30.5, -14.5, "MIPI-DSI", f_pin, silk, 0)
-    draw_rotated_text(img, 28.5, -14.5, "MIPI-CSI", f_pin, silk, 0)
-    draw_rotated_text(img, -31.5, 11.5, "TF", f_pin, silk, 0)
-    draw_rotated_text(img, 12.0, -13.0, "RST", f_pin, silk, 0)
-    draw_rotated_text(img, 19.0, -13.0, "BOOT", f_pin, silk, 0)
+    # PWR, MIC, BOOT, RESET
+    draw_rotated_text(img, -32.2, 5.2, "PWR", f_pin, silk, 0)
+    draw_rotated_text(img, -28.0, -5.2, "MIC", f_sm, silk, 0)
+    draw_rotated_text(img, -22.2, -3.5, "BOOT", f_pin, silk, 90)
+    draw_rotated_text(img, -22.2, 3.5, "RESET", f_pin, silk, 90)
+
+    # DISPLAY / CAMERA alrededor de los dos conectores FPC y la memoria
+    draw_rotated_text(img, -9.0, 0.0, "DISPLAY", f_sm, silk, 90)
+    draw_rotated_text(img, -1.2, 0.0, "CAMERA", f_sm, silk, 90)
+
+    # Marco blanco de los 4 agujeros UART C6 (IO9 / GND / RXD / TXD)
+    x0, y0 = mm_to_px(6.8, 5.2)
+    x1, y1 = mm_to_px(10.8, -5.2)
+    d.rectangle([x0, y0, x1, y1], outline=silk, width=3)
+    for lbl, y_pos in [("IO9", -3.81), ("GND", -1.27), ("RXD", 1.27), ("TXD", 3.81)]:
+        draw_rotated_text(img, 11.7, y_pos, lbl, f_pin, silk, 90)
+        # Anillo dorado alrededor del pad
+        cx, cy = mm_to_px(8.8, y_pos)
+        rr = 0.72 * PX_PER_MM * SS
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=gold)
+
+    # Etiquetas del conector blanco USB de 4 pines
+    for lbl, y_pos in [("V", -2.4), ("D-", -0.8), ("D+", 0.8), ("G", 2.4)]:
+        draw_rotated_text(img, 13.0, y_pos, lbl, f_pin, silk, 90)
+    draw_rotated_text(img, 18.2, 0.0, "USB", f_lbl, silk, 90)
 
     out = img.resize((W, H), Image.Resampling.LANCZOS)
     (OUT_DIR / "pcb_top.rgba").write_bytes(out.tobytes())
 
+    # Etiqueta superior de la bobina 4R7 (128x128)
+    iw, ih = 128, 128
+    iimg = Image.new("RGBA", (iw, ih), (62, 65, 70, 255))
+    idraw = ImageDraw.Draw(iimg)
+    idraw.rectangle([4, 4, iw - 4, ih - 4], outline=(48, 50, 56, 255), width=3)
+    idraw.text((iw / 2, ih / 2), "4R7", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 44), fill=(215, 218, 222, 255), anchor="mm")
+    (OUT_DIR / "inductor.rgba").write_bytes(iimg.tobytes())
+
+    # Blindaje ESP32-C6-MINI-1
     sw, sh = 512, 512
-    simg = Image.new("RGBA", (sw, sh), (196, 201, 208, 255))
+    simg = Image.new("RGBA", (sw, sh), (196, 200, 206, 255))
     sd = ImageDraw.Draw(simg)
-    sd.rectangle([16, 16, sw - 16, sh - 16], outline=(168, 174, 182, 255), width=4)
-    laser = (62, 68, 76, 255)
-    sd.text((sw / 2, 155), "ESP32-C6", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 56), fill=laser, anchor="mm")
-    sd.text((sw / 2, 225), "MINI-1", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 44), fill=laser, anchor="mm")
-    sd.line([(72, 270), (sw - 72, 270)], fill=laser, width=3)
-    sd.text((sw / 2, 335), "Wi-Fi 6  •  BT5", font=ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 32), fill=laser, anchor="mm")
+    sd.rectangle([16, 16, sw - 16, sh - 16], outline=(165, 170, 178, 255), width=4)
+    laser = (68, 72, 78, 255)
+    sd.text((sw / 2, 160), "ESP32-C6", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 56), fill=laser, anchor="mm")
+    sd.text((sw / 2, 230), "MINI-1", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 44), fill=laser, anchor="mm")
+    sd.line([(72, 275), (sw - 72, 275)], fill=laser, width=3)
+    sd.text((sw / 2, 340), "Wi-Fi 6  •  BT 5", font=ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 32), fill=laser, anchor="mm")
     (OUT_DIR / "shield.rgba").write_bytes(simg.tobytes())
-    print("OK textures:", W, H, "shield:", sw, sh)
+    print("OK textures:", W, H, "shield:", sw, sh, "inductor: 128 128")
 
 
 if __name__ == "__main__":

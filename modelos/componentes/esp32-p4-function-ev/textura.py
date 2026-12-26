@@ -1,6 +1,6 @@
-"""Genera texturas para ESP32-P4-Function-EV-Board:
-- pcb_top.rgba (1024x861): máscara carbón mate y serigrafía de J1 y conectores.
-- shield.rgba (512x512): grabado láser sobre el módulo auxiliar ESP32-C6-MINI-1.
+"""Genera texturas para ESP32-P4-Function-EV-Board v1.5.2:
+- pcb_top.rgba (1024x861): máscara negra mate y serigrafía de J1, DSI, CSI, RST, BOOT, ON/OFF, USB y ETH.
+- shield.rgba (512x512): grabado láser sobre el módulo ESP32-C6-MINI-1.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -40,49 +40,70 @@ def draw_rotated_text(base_img, x_mm, y_mm, text, fnt, color, angle_deg=0):
 
 
 def main():
-    bg = (32, 36, 44, 255)
+    bg = (22, 24, 28, 255)      # negra mate
     silk = (232, 235, 238, 255)
-    trace = (52, 60, 74, 255)
+    trace = (38, 42, 50, 255)
     img = Image.new("RGBA", (CW, CH), bg)
     d = ImageDraw.Draw(img)
 
-    # Pistas decorativas del bus desde el P4 hacia J1, C6 y MIPI
-    for off in [-6, -3, 0, 3, 6]:
-        d.line([mm_to_px(-4 + off, 2), mm_to_px(-4 + off, 25)], fill=trace, width=4)
-        d.line([mm_to_px(6, off), mm_to_px(24, off)], fill=trace, width=4)
-        d.line([mm_to_px(-4 + off, -8), mm_to_px(-4 + off, -26)], fill=trace, width=4)
+    # Pistas decorativas desde el P4 (centro-izquierda) hacia J1, C6, DSI/CSI y USB
+    for off in [-5, -2.5, 0, 2.5, 5]:
+        d.line([mm_to_px(-20.5 + off, 5.0), mm_to_px(-15.0 + off, 29.0)], fill=trace, width=4)
+        d.line([mm_to_px(-13.0, 5.0 + off), mm_to_px(24.0, 5.0 + off)], fill=trace, width=4)
+        d.line([mm_to_px(-20.5 + off, -2.0), mm_to_px(-15.0 + off, -26.0)], fill=trace, width=4)
 
     f_lbl = font("arialbd.ttf", 1.8)
     f_pin = font("arialbd.ttf", 1.1)
+    f_sm = font("arialbd.ttf", 1.0)
 
-    draw_rotated_text(img, 0.0, 25.0, "J1  (40-PIN GPIO)", f_lbl, silk, 0)
-    draw_rotated_text(img, -24.13, 34.4, "1", f_pin, silk, 0)
-    draw_rotated_text(img, 24.13, 34.4, "40", f_pin, silk, 0)
+    # J1 arriba a la izquierda + marco
+    jx0, jy0 = mm_to_px(-36.9, 36.1)
+    jx1, jy1 = mm_to_px(13.9, 30.9)
+    d.rectangle([jx0, jy0, jx1, jy1], outline=silk, width=3)
+    draw_rotated_text(img, -11.5, 28.8, "J1", f_lbl, silk, 0)
+    draw_rotated_text(img, -35.63, 29.2, "1", f_pin, silk, 0)
+    draw_rotated_text(img, 12.63, 29.2, "40", f_pin, silk, 0)
 
-    draw_rotated_text(img, -3.5, -9.8, "ESP32-P4", font("arialbd.ttf", 2.2), (218, 222, 228, 255), 0)
-    draw_rotated_text(img, -20.5, -18.0, "ETH", f_lbl, silk, 90)
-    draw_rotated_text(img, -27.5, 6.0, "USB", f_lbl, silk, 90)
-    draw_rotated_text(img, -12.0, -24.5, "UART", f_pin, silk, 0)
-    draw_rotated_text(img, 4.0, -24.5, "OTG", f_pin, silk, 0)
-    draw_rotated_text(img, 20.0, -23.2, "MIPI-DSI", f_pin, silk, 0)
-    draw_rotated_text(img, 32.0, -10.0, "CSI", f_pin, silk, 90)
-    draw_rotated_text(img, 33.5, -20.5, "AUDIO", f_pin, silk, 0)
-    draw_rotated_text(img, -25.0, 19.5, "TF", f_pin, silk, 0)
-    draw_rotated_text(img, 14.0, -14.0, "RST", f_pin, silk, 0)
-    draw_rotated_text(img, 22.0, -14.0, "BOOT", f_pin, silk, 0)
+    # Izquierda: MIPI-DSI y MIPI-CSI en vertical
+    draw_rotated_text(img, -33.2, 14.5, "DISPLAY", f_pin, silk, 90)
+    draw_rotated_text(img, -33.2, -2.5, "CAMERA", f_pin, silk, 90)
+
+    # Centro-izquierda: ESP32-P4 y versión de placa
+    draw_rotated_text(img, -20.5, -3.5, "ESP32-P4", font("arialbd.ttf", 1.7), (218, 222, 228, 255), 0)
+    draw_rotated_text(img, 8.0, -8.5, "V1.5.2", f_sm, (185, 190, 198, 255), 0)
+
+    # Centro: RST y BOOT en columna + texto de placa
+    draw_rotated_text(img, 1.0, 22.0, "RST", f_pin, silk, 0)
+    draw_rotated_text(img, 1.0, -2.5, "BOOT", f_pin, silk, 0)
+    draw_rotated_text(img, 7.0, 24.5, "MIC", f_sm, silk, 0)
+
+    # Derecha: SPK y PROG_C6
+    draw_rotated_text(img, 39.2, 13.8, "SPK", f_pin, silk, 0)
+    draw_rotated_text(img, 22.8, 22.5, "PROG_C6", f_sm, silk, 0)
+
+    # Interruptor ON/OFF
+    draw_rotated_text(img, -15.0, -14.8, "OFF", f_pin, silk, 0)
+    draw_rotated_text(img, -9.0, -14.8, "ON", f_pin, silk, 0)
+
+    # Etiquetas de los 5 puertos inferiores (de izquierda a derecha)
+    draw_rotated_text(img, -32.0, -21.0, "HOST", f_sm, silk, 0)
+    draw_rotated_text(img, -17.0, -28.0, "USB HS", f_sm, silk, 0)
+    draw_rotated_text(img, -2.5, -28.0, "JTAG", f_sm, silk, 0)
+    draw_rotated_text(img, 12.0, -28.0, "USB FS", f_sm, silk, 0)
+    draw_rotated_text(img, 32.0, -15.8, "ETH", f_lbl, silk, 0)
 
     out = img.resize((W, H), Image.Resampling.LANCZOS)
     (OUT_DIR / "pcb_top.rgba").write_bytes(out.tobytes())
 
     sw, sh = 512, 512
-    simg = Image.new("RGBA", (sw, sh), (196, 201, 208, 255))
+    simg = Image.new("RGBA", (sw, sh), (196, 200, 206, 255))
     sd = ImageDraw.Draw(simg)
-    sd.rectangle([16, 16, sw - 16, sh - 16], outline=(168, 174, 182, 255), width=4)
-    laser = (62, 68, 76, 255)
-    sd.text((sw / 2, 155), "ESP32-C6", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 56), fill=laser, anchor="mm")
-    sd.text((sw / 2, 225), "MINI-1", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 44), fill=laser, anchor="mm")
-    sd.line([(72, 270), (sw - 72, 270)], fill=laser, width=3)
-    sd.text((sw / 2, 335), "Wi-Fi 6  •  BT5", font=ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 32), fill=laser, anchor="mm")
+    sd.rectangle([16, 16, sw - 16, sh - 16], outline=(165, 170, 178, 255), width=4)
+    laser = (68, 72, 78, 255)
+    sd.text((sw / 2, 160), "ESP32-C6", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 56), fill=laser, anchor="mm")
+    sd.text((sw / 2, 230), "MINI-1", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 44), fill=laser, anchor="mm")
+    sd.line([(72, 275), (sw - 72, 275)], fill=laser, width=3)
+    sd.text((sw / 2, 340), "Wi-Fi 6  •  BT 5", font=ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 32), fill=laser, anchor="mm")
     (OUT_DIR / "shield.rgba").write_bytes(simg.tobytes())
     print("OK textures:", W, H, "shield:", sw, sh)
 
