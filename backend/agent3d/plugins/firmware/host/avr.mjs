@@ -1,5 +1,8 @@
-// Arduino Uno sobre avr8js: el núcleo y los periféricos son suyos; aquí se les pone reloj, pines, I2C y serie.
+// Arduino Uno, Nano y Mega sobre avr8js: el núcleo y los periféricos del 328P son suyos; la Mega tiene los suyos en mega.mjs.
 import { createRequire } from "node:module";
+import { MegaChip } from "./mega.mjs";
+
+export { MEGA_PINS } from "./mega.mjs";
 
 // Es dependencia de `frontend/`, que ya hay que instalar: así no hace falta otra carpeta de paquetes.
 const {
@@ -11,24 +14,35 @@ const {
 const HZ = 16_000_000;
 const PER_US = HZ / 1e6;
 const FLASH_BYTES = 32 * 1024;
+const MEGA_FLASH_BYTES = 256 * 1024;
 const STATES = { [PinState.Low]: "low", [PinState.High]: "high", [PinState.Input]: "input", [PinState.InputPullUp]: "pullup" };
 
+const boardKind = (board = "uno") => {
+  const name = String(board).toLowerCase();
+  if (name.includes("mega")) return "mega";
+  if (name.includes("nano")) return "nano";
+  return "uno";
+};
+
 /** Intel HEX a memoria de programa. Rechaza líneas con la suma mal y direcciones fuera del chip. */
-export function parseHex(text) {
-  const flash = new Uint8Array(FLASH_BYTES).fill(0xff);
+export function parseHex(text, bytes = FLASH_BYTES, board = "uno") {
+  if (typeof bytes === "string") { board = bytes; bytes = boardKind(board) === "mega" ? MEGA_FLASH_BYTES : FLASH_BYTES; }
+  const flash = new Uint8Array(bytes).fill(0xff);
+  const kind = boardKind(board);
+  const max = kind === "mega" ? "Mega 2560" : kind === "nano" ? "Nano" : "Uno";
   let base = 0;
   for (const line of text.split(/\r?\n/)) {
     if (!line) continue;
-    const bytes = line[0] === ":" ? Uint8Array.from(line.slice(1).match(/../g) ?? [], (h) => parseInt(h, 16)) : [];
-    if (bytes.length < 5 || bytes.length !== bytes[0] + 5 || bytes.reduce((a, b) => a + b, 0) & 0xff) throw new Error("El archivo HEX está dañado.");
-    const [size, high, low, type] = bytes;
-    const data = bytes.subarray(4, 4 + size);
+    const dataBytes = line[0] === ":" ? Uint8Array.from(line.slice(1).match(/../g) ?? [], (h) => parseInt(h, 16)) : [];
+    if (dataBytes.length < 5 || dataBytes.length !== dataBytes[0] + 5 || dataBytes.reduce((a, b) => a + b, 0) & 0xff) throw new Error("El archivo HEX está dañado.");
+    const [size, high, low, type] = dataBytes;
+    const data = dataBytes.subarray(4, 4 + size);
     if (type === 1) return flash;
     if (type === 2) base = ((data[0] << 8) | data[1]) << 4;
     else if (type === 4) base = ((data[0] << 8) | data[1]) << 16;
     else if (type === 0) {
       const at = base + ((high << 8) | low);
-      if (at + size > FLASH_BYTES) throw new Error("El programa no cabe en un Arduino Uno.");
+      if (at + size > bytes) throw new Error(`El programa no cabe en un Arduino ${max}.`);
       flash.set(data, at);
     }
   }
@@ -37,20 +51,35 @@ export function parseHex(text) {
 
 /** Interfaz común de placa. Los tiempos van en microsegundos desde el arranque y los pines con el nombre impreso. */
 export class AvrBoard {
-  /** @param {{onPin, onSerial, i2c: Map<number, {write(byte): boolean, read(): number, stop?(): void}>}} hooks */
-  constructor({ onPin = () => {}, onSerial = () => {}, i2c = new Map() } = {}) {
-    Object.assign(this, { onPin, onSerial, i2c });
+  /** @param {{onPin, onSerial, i2c: Map<number, {write(byte): boolean, read(): number, stop?(): void}>, board?: string}} hooks */
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, i2c = new Map(), board = "uno" } = {}) {
+    Object.assign(this, { onPin, onSerial, onUart, i2c, boardKind: boardKind(board), requestedBoard: board });
     this.inputs = new Map();
     this.volts = new Map();
     this.eeprom = new EEPROMMemoryBackend(1024);
   }
 
-  load(hex) {
-    this.flash = parseHex(hex.toString("latin1"));
+  load(hex, board = this.requestedBoard) {
+    this.boardKind = boardKind(board);
+    this.requestedBoard = board;
+    this.flash = parseHex(hex.toString("latin1"), this.boardKind === "mega" ? MEGA_FLASH_BYTES : FLASH_BYTES, board);
     this.reset();
   }
 
   reset() {
+    if (this.boardKind === "mega") {
+      this.mega = new MegaChip({
+        onPin: (pin, level, at) => this.onPin(pin, level, at),
+        onSerial: (chunk, at) => this.onSerial(chunk, at),
+        onUart: (port, chunk, at) => this.onUart(port, chunk, at),
+        i2c: this.i2c,
+      });
+      this.mega.load(this.flash);
+      this.cpu = this.mega.cpu;
+      for (const [pin, level] of this.inputs) this.mega.setPin(pin, level);
+      for (const [pin, mv] of this.volts) this.mega.setAnalog(pin, mv);
+      return;
+    }
     const cpu = (this.cpu = new CPU(new Uint16Array(this.flash.buffer.slice(0))));
     this.ports = { B: new AVRIOPort(cpu, portBConfig), C: new AVRIOPort(cpu, portCConfig), D: new AVRIOPort(cpu, portDConfig) };
     for (const config of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, config);
@@ -81,6 +110,7 @@ export class AvrBoard {
 
   /** Corre hasta ese instante. Puede pasarse lo que dure la última instrucción, y el siguiente tramo lo descuenta. */
   runUntil(us) {
+    if (this.boardKind === "mega") return this.mega.runUntil(us);
     const { cpu } = this;
     this.#feed(); // Lo escrito antes de que el programa abriera el puerto espera aquí.
     const end = us * PER_US;
@@ -92,28 +122,33 @@ export class AvrBoard {
 
   setPin(pin, level) {
     this.inputs.set(pin, level);
+    if (this.boardKind === "mega") return this.mega.setPin(pin, level);
     const [port, bit] = this.#at(pin);
     port.setPin(bit, Boolean(level));
   }
 
   setAnalog(pin, millivolts) {
     this.volts.set(pin, millivolts);
+    if (this.boardKind === "mega") return this.mega.setAnalog(pin, millivolts);
     this.adc.channelValues[Number(pin.slice(1))] = millivolts / 1000;
   }
 
   /** Hace algo dentro de unos microsegundos, con la precisión de una instrucción. */
   after(us, done) {
+    if (this.boardKind === "mega") return this.mega.after(us, done);
     this.cpu.addClockEvent(done, Math.max(1, Math.round(us * PER_US)));
   }
 
   /** Cómo tiene el programa un pin: high, low, pullup o input. */
   mode(pin) {
+    if (this.boardKind === "mega") return this.mega.mode(pin);
     const [port, bit] = this.#at(pin);
     return STATES[port.pinState(bit)];
   }
 
   /** Un byte que otro aparato manda por el puerto serie. False si nadie escucha ahí o la velocidad no casa. */
   hear(pin, byte, baud) {
+    if (this.boardKind === "mega") return this.mega.hear(pin, byte, baud);
     if (pin !== "D0" || !this.usart.rxEnable) return false;
     const fits = Math.abs(this.usart.baudRate / baud - 1) < 0.045; // Un ATmega a 230400 va un 3,5 % lento y aun así entiende
     this.usart.writeByte(fits ? byte : (byte * 37 + 11) & 255, true);
@@ -122,6 +157,7 @@ export class AvrBoard {
 
   /** Texto que llega por serie, al ritmo de la velocidad que haya puesto el programa. */
   sendSerial(text) {
+    if (this.boardKind === "mega") return this.mega.sendSerial(text);
     this.typed.push(...Buffer.from(text, "latin1"));
     this.#feed();
   }
@@ -132,13 +168,14 @@ export class AvrBoard {
 
   /** Cómo está cada pin: high, low, pullup o input. */
   pins() {
+    if (this.boardKind === "mega") return this.mega.pins();
     const out = {};
     for (const [letter, count] of [["D", 8], ["B", 6], ["C", 6]])
       for (let bit = 0; bit < count; bit++) out[pinName(letter, bit)] = STATES[this.ports[letter].pinState(bit)];
     return out;
   }
 
-  close() {}
+  close() { if (this.boardKind === "mega") this.mega?.close(); }
 
   #at(pin) {
     const n = Number(pin.slice(1));

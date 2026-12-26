@@ -115,7 +115,9 @@ class Circuit:
         return next((b for b in sorted(found[0] & found[1]) if self.common(cid, b)), None)
 
 
-RUNS = {"arduino:avr:uno", "arduino:avr:nano"}  # Placas con un ATmega328P, que es lo que se emula
+RUNS = {"arduino:avr:uno", "arduino:avr:nano", "arduino:avr:mega"}  # ATmega328P y ATmega2560, que es lo que se emula
+# Pines que escuchan por cada puerto serie, del más antiguo al más nuevo. La Mega lleva cuatro.
+SERIAL_RX = {"arduino:avr:mega": ("D0", "D19", "D17", "D15")}
 Say = Callable[..., None]
 
 
@@ -138,10 +140,11 @@ def _sensor(c: Circuit, cid: str, name: str, seen: dict[tuple[str, int], str], s
             fix=f"Une {cid}.GND con el GND de la placa." if far else f"Une {outs[0]} a un pin de la placa.")
     elif spec["device"] == "lidar":
         pin = c.driver(f"{cid}.TX") or ""
-        rx = c.spec(pin.partition(".")[0]).get("rx", ["D0"])
+        board = c.spec(pin.partition(".")[0])
+        rx = SERIAL_RX.get(board.get("board", ""), board.get("rx", ("D0",)))
         if pin.partition(".")[2] not in rx:
             say("needs_uart", "error", f"«{name}» manda {spec['baud']} bits por segundo: solo los entiende un puerto serie de verdad, y {pin} no lo es.", cid,
-                fix=f"Une TX a {' o '.join(rx)}, y usa Serial con esa velocidad.")
+                fix=f"Une TX a {' o '.join(rx)}, y usa el Serial que corresponde con esa velocidad.")
 
 
 def address_of(c: Circuit, cid: str) -> int:
@@ -244,7 +247,7 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
         if spec["kind"] == "board":
             if data.programs.get(cid) and data.programs[cid].files and spec["board"] not in RUNS:
                 say("cannot_run", "error", f"«{name(cid)}» se puede montar y cablear, pero Agent3D todavía no ejecuta sus programas.", cid,
-                    fix="Para probar el programa, usa un arduino_uno o un arduino_nano.")
+                    fix="Para probar el programa, usa un arduino_uno, un arduino_nano o un arduino_mega.")
             if not data.programs.get(cid) or not data.programs[cid].files:
                 say("no_program", "warning", f"«{name(cid)}» no tiene programa.", cid, fix="Escríbelo con firmware.set_program.")
             continue

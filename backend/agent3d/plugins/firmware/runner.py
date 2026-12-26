@@ -55,7 +55,7 @@ class RunnerError(Exception):
 
 
 class Runner:
-    def __init__(self, program: bytes) -> None:
+    def __init__(self, program: bytes, board: str = "arduino:avr:uno") -> None:
         exe = node()
         modules = FRONTEND / "node_modules"
         # pnpm enlaza los paquetes: hay que permitir también la carpeta real a la que apuntan.
@@ -72,7 +72,7 @@ class Runner:
         self._waiting = False
         try:
             self._answer(20)
-            self._ask({"op": "load", "program": base64.b64encode(program).decode()})
+            self._ask({"op": "load", "program": base64.b64encode(program).decode(), "board": board})
             self._answer(10)
         except RunnerError as exc:
             self.close()

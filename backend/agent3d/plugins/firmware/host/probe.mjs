@@ -1,5 +1,5 @@
 // Prueba E-0: corre un programa por tramos, fecha los cambios de pin y mide la velocidad. Escribe un JSON.
-//   node probe.mjs --board uno|esp32|esp32s3|esp32c3 --program archivo [--emulator carpeta] [--seconds 2] [--slice-ms 5] [--pause-ms 0]
+//   node probe.mjs --board uno|nano|mega|esp32|esp32s3|esp32c3 --program archivo [--emulator carpeta] [--seconds 2] [--slice-ms 5] [--pause-ms 0]
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { parseArgs } from "node:util";
@@ -15,12 +15,16 @@ const { values: args } = parseArgs({
   },
 });
 
+const rawBoard = args.board ?? "uno";
+const boardKey = rawBoard.includes("mega") ? "mega" : rawBoard.includes("nano") ? "nano" : rawBoard;
 const PINS = {
   uno: { servo: "D9", button: "D2", knob: "A0" },
+  nano: { servo: "D9", button: "D2", knob: "A0" },
+  mega: { servo: "D9", button: "D2", knob: "A0" },
   esp32: { servo: "GPIO18", button: "GPIO4", knob: "GPIO34", sda: "GPIO21", scl: "GPIO22" },
   esp32s3: { servo: "GPIO18", button: "GPIO4", knob: "GPIO5", sda: "GPIO8", scl: "GPIO9" },
   esp32c3: { servo: "GPIO7", button: "GPIO6", knob: "GPIO1", sda: "GPIO8", scl: "GPIO9" },
-}[args.board];
+}[boardKey];
 
 const screen = [];
 const temperature = [0x19, 0x80]; // 25,5 °C en un LM75
@@ -32,24 +36,27 @@ const i2c = new Map([
 
 const edges = [];
 let serial = "";
+const uarts = ["", "", ""]; // Serial1 a Serial3 de la Mega
 const marks = {};
 const hooks = {
   i2c,
   onPin: (pin, level, at) => pin === PINS.servo && edges.push([at, level]),
   onSerial: (chunk) => (serial += chunk),
+  onUart: (port, chunk) => (uarts[port - 1] += chunk),
 };
 
 const started = performance.now();
 let board;
-if (args.board === "uno") {
+if (["uno", "nano", "mega"].includes(boardKey)) {
   const { AvrBoard } = await import("./avr.mjs");
   board = new AvrBoard(hooks);
+  board.load(fs.readFileSync(args.program), boardKey);
 } else {
   const { EspBoard, loadEspEmu } = await import("./esp.mjs");
   const { servo, button, knob, sda, scl } = PINS;
   board = new EspBoard(await loadEspEmu(args.emulator), args.board, { watch: [servo], drive: [button], analog: [knob], sda, scl }, hooks);
+  board.load(fs.readFileSync(args.program));
 }
-board.load(fs.readFileSync(args.program));
 board.setPin(PINS.button, 0);
 board.setAnalog(PINS.knob, 1650);
 const loadMs = performance.now() - started;
@@ -90,7 +97,7 @@ const result = {
   speed: speed(walls), speed_busy: marks["cuentas"] ? speed(walls.slice(marks["cuentas"], (marks["fin "] ?? walls.length + 1) - 1)) : null,
   slice_wall_ms: { p50: sorted[sorted.length >> 1], p95: sorted[Math.floor(sorted.length * 0.95)], max: sorted.at(-1) },
   pulses, period_us: rises.length > 2 ? (rises.at(-1) - rises[1]) / (rises.length - 2) : null,
-  screen: String.fromCharCode(...screen), serial,
+  screen: String.fromCharCode(...screen), serial, uarts,
   // Huella de cada flanco con su hora, del bus y del texto: igual huella, misma ejecución.
   fingerprint: createHash("sha256").update(JSON.stringify([edges, screen, serial])).digest("hex"),
 };

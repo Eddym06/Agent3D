@@ -6,7 +6,7 @@ Pedido del usuario, 23-12-2026: cada componente lleva dentro su ficha, su lógic
 
 **Sensores, el mismo día:** diez, con la forma del plan pero sin código por carpeta. La ficha elige un `device` de una lista cerrada; lo que ve en la escena está en `senses.py`, lo que contesta en microsegundos en `firmware/host/devices.mjs` y lo que se dibuja en `sense.ts`. Así la IA puede crear un sensor parecido dentro de un proyecto sin escribir lógica.
 
-**Placas:** once. Ejecutan programa la Uno y la Nano, que llevan el mismo chip. La Mega necesitaría sus temporizadores en el emulador; las ESP32, conectar `esp.mjs` a los tramos de la física.
+**Placas:** once. Ejecutan programa la Uno y la Nano, que llevan el mismo chip, y la Mega, con sus cuatro puertos serie. Lo que sale por Serial1, Serial2 y Serial3 no llega al monitor USB. A las ESP32 les falta conectar `esp.mjs` a los tramos de la física.
 
 **Lección:** dos placas salieron con otra forma, y dos con pines cambiados, aunque el comprobador decía CUMPLE. El comprobador solo mira que modelo y ficha casen entre sí. Antes de aceptar un componente, compáralo con la foto, el plano y la tabla de pines del fabricante.
 
