@@ -15,7 +15,7 @@ Las piezas se ven **a un palmo** junto a la placa principal y, a veces, con dece
 ## 2. Materiales PBR calibrados (para fondo claro y oscuro)
 | Material | Color hex típico | `roughness` | `metalness` | Nota |
 |---|---|---|---|---|
-| Máscara PCB azul verdosa (placas) | `0x0a5866` | `0.34` | `0.08` | Profunda, nunca verde chillón |
+| Máscara PCB azul verdosa (placas) | `0x0a5866` | `0.55` | `0.08` | Profunda, nunca verde chillón. Con menos de 0,5 una placa grande se ve blanca de lado |
 | Pistas bajo máscara | `0x167485` | `0.28` | `0.22` | Ligeramente más clara y satinada |
 | Canto FR-4 (fibra de vidrio) | `0x9b8f64` | `0.78` | `0.02` | Siempre visible en sándwich |
 | Serigrafía blanca | `0xe6e8eb` | `0.58` | `0.02` | Blanco roto; no se quema en claro |
@@ -43,7 +43,7 @@ Las piezas se ven **a un palmo** junto a la placa principal y, a veces, con dece
 - **Referencia de presupuesto**: módulos pequeños/medios `≤ 30 000` tris y `≤ 12` mallas; una placa protagonista como el Uno queda cómoda en `~29 000` tris y `19` mallas (muy por debajo de su tope `70 000 / 24`).
 
 ## 5. Caso real: por qué el Arduino antiguo se veía mediocre
-La función `uno()` en `frontend/src/plugins/electronics/models.ts` tiene estos fallos concretos:
+La función `uno()` (estaba en `models.ts`, ya quitada) tenía estos fallos concretos:
 1. **Placa rectangular genérica (`#1f5a52`)**: no tiene el contorno recortado en `+X`, ni el canto FR-4 visible, ni pistas, ni vías, ni soldaduras en la cara inferior.
 2. **Conectores macizos**: el USB es una caja gris con una tapa plana blanca delante; el jack DC es un cubo negro sin agujero ni pin central; las tiras hembra son un bloque negro con cuadritos `#050607` planos pegados encima (sin boca hueca ni contacto metálico).
 3. **ATmega328P simplificado**: un bloque negro sin zócalo, sin muesca de pin 1, con barras sueltas por los lados en vez de 28 patas dobladas entrando en el zócalo.

@@ -84,7 +84,7 @@ const mats = {
   pcbTopTex: new THREE.MeshStandardMaterial({
     name: "pcbTopTex",
     map: pcbTopTex,
-    roughness: 0.34,
+    roughness: 0.55,
     metalness: 0.08,
   }),
   chipTex: new THREE.MeshStandardMaterial({
