@@ -80,6 +80,6 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 
 ## 11. Decisiones del dueño
 1. Dar el visto bueno a cada lugar nuevo (punto 5).
-2. Importar una PCB de KiCad y que funcione en la simulación: se comentó el 25-12-2026 y no se ha pedido.
+2. KiCad y Agent3D como un solo diseño: propuesta escrita en `docs/kicad.md`, por decidir. Los componentes básicos (LED, resistencia, botón) esperan a eso.
 3. Aprobar o cambiar el plan de varias IA a la vez.
 4. Cuándo empieza Sonnet con la deformación de impresión.
