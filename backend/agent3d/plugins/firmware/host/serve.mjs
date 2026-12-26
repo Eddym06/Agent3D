@@ -1,6 +1,6 @@
 // Una placa emulada al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
 //   load  {program}                        programa en base64; arranca la placa desde cero
-//   run   {until, watch, i2c, serial}      corre hasta ese instante (µs) y cuenta lo que pasó
+//   run   {until, watch, i2c, serial, devices, sense}   corre hasta ese instante (µs) y cuenta lo que pasó
 //   reset                                  botón de reinicio
 // Se cierra cuando se cierra la entrada: si Agent3D desaparece, esto también.
 import readline from "node:readline";
@@ -25,26 +25,35 @@ const expander = (address) => {
 };
 
 const { AvrBoard } = await import("./avr.mjs");
+const { Devices } = await import("./devices.mjs");
 const board = new AvrBoard({
   i2c,
-  onPin: (pin, level, at) => watch.has(pin) && note(out.edges, [pin, level, at]),
+  onPin: (pin, level, at) => {
+    if (watch.has(pin)) note(out.edges, [pin, level, at]);
+    devices.pin(pin, level, at);
+  },
   onSerial: (chunk) => (out.serial += chunk),
 });
 
+const screens = new Set(); // direcciones de `i2c` que son pantallas: las demás las pone cada componente
+const devices = new Devices(board, i2c);
+
 const orders = {
   load: ({ program }) => (board.load(Buffer.from(program, "base64")), {}),
-  reset: () => (board.reset(), fresh(), (lastPins = ""), {}),
+  reset: () => (board.reset(), devices.start(), fresh(), (lastPins = ""), {}),
   run: (order) => {
     if (order.watch) watch = new Set(order.watch);
     if (order.i2c) {
-      for (const old of [...i2c.keys()]) if (!order.i2c.includes(old)) i2c.delete(old);
-      for (const address of order.i2c) if (!i2c.has(address)) i2c.set(address, expander(address));
+      for (const old of screens) if (!order.i2c.includes(old)) (screens.delete(old), i2c.delete(old));
+      for (const address of order.i2c) if (!screens.has(address)) (screens.add(address), i2c.set(address, expander(address)));
     }
+    if (order.devices) devices.connect(order.devices);
+    if (order.sense) devices.sense(order.sense);
     if (order.serial) board.sendSerial(order.serial);
     board.runUntil(order.until);
     const pins = board.pins();
     const text = JSON.stringify(pins);
-    const reply = { t: board.now(), ...out };
+    const reply = { t: board.now(), ...out, devices: devices.report() };
     if (text !== lastPins) reply.pins = pins;
     lastPins = text;
     fresh();

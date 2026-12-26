@@ -1,0 +1,26 @@
+{
+ "name": "Sensor de distancia HC-SR04",
+ "kind": "sensor",
+ "about": "Mide distancia con ultrasonidos. Origen en el centro de la placa, en su cara trasera; las dos cápsulas miran a +Z y los pines salen hacia -Y.",
+ "size": [45, 20, 15],
+ "mass_g": 9,
+ "rest": 5,
+ "exit": [0, -1, 0],
+ "props": {
+  "temp": {"default": 20, "min": -20, "max": 60, "unit": "°C", "text": "Temperatura del aire: cambia la velocidad del sonido"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-3.81, -16, -1.27], "min": 4.5, "max": 5.5},
+  "TRIG": {"role": "signal", "at": [-1.27, -16, -1.27]},
+  "ECHO": {"role": "data", "at": [1.27, -16, -1.27]},
+  "GND": {"role": "ground", "at": [3.81, -16, -1.27]}
+ },
+ "sensor": {"device": "ultrasonic", "eye": {"at": [-13, 0, 13.6], "way": [0, 0, 1]}, "ear": [13, 0, 13.6], "idle_mA": 15, "reach_mm": 4000, "half_deg": 15, "trigger_us": 10, "wait_us": 450, "timeout_us": 38000},
+ "figures": [
+  {"what": "Alcance y precisión", "value": "de 2 a 400 cm, 3 mm", "source": "https://www-users.cs.york.ac.uk/~mjf/roach/Datasheets/HCSR04_Manual.pdf"},
+  {"what": "Ángulo, corriente y medidas", "value": "15°, 15 mA y 45 × 20 × 15 mm: hoja de ElecFreaks, vista en copias", "assumed": true},
+  {"what": "Espera hasta subir ECHO y tiempo sin eco", "value": "450 µs y 38 ms; cambian según el fabricante", "assumed": true},
+  {"what": "Cuánto devuelve cada superficie", "value": "ajustado para que una pared lisa de frente se oiga justo a 4 m", "assumed": true}
+ ],
+ "joined": []
+}

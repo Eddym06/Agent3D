@@ -1,0 +1,25 @@
+{
+ "name": "Sensor de línea TCRT5000",
+ "kind": "sensor",
+ "about": "Mira la superficie que tiene debajo y distingue una línea negra de un suelo claro. AO sube y DO se pone alto en lo oscuro. Origen en el centro de la placa, cara de abajo; el sensor cuelga hacia -Z en el lado +X y los pines salen hacia -X. Ponlo a unos 3 mm del suelo.",
+ "size": [31, 14, 12],
+ "mass_g": 3,
+ "rest": 9.5,
+ "exit": [-1, 0, 0],
+ "props": {
+  "threshold": {"default": 2.5, "min": 0, "max": 5, "unit": "V", "text": "Tensión de AO a partir de la que DO dice «oscuro»: es el tornillo del módulo"}
+ },
+ "pins": {
+  "AO": {"role": "data", "at": [-21.5, -3.81, 2.8]},
+  "DO": {"role": "data", "at": [-21.5, -1.27, 2.8]},
+  "GND": {"role": "ground", "at": [-21.5, 1.27, 2.8]},
+  "VCC": {"role": "power", "at": [-21.5, 3.81, 2.8], "min": 3.3, "max": 5.5}
+ },
+ "sensor": {"device": "reflect", "eye": {"at": [11, 0, -7], "way": [0, 0, -1]}, "idle_mA": 25, "analog": "AO", "digital": "DO", "half_deg": 16, "curve": [[0, 0], [0.2, 0.2], [1, 0.75], [2.5, 1], [5, 0.6], [10, 0.3], [15, 0.2], [25, 0.05]]},
+ "figures": [
+  {"what": "Distancia de trabajo", "value": "de 1 a 25 mm, la mejor hacia 2,5", "source": "https://abra-electronics.com/sensors/sensors-infrared-en/sens-tcrt5000-tcrt5000-infrared-obstacle-detection-proximity-sensor-module.html"},
+  {"what": "Medidas", "value": "31 × 14 mm; hay módulos de otros tamaños", "assumed": true},
+  {"what": "Señal según la distancia, consumo y peso", "value": "curva aproximada, 25 mA y 3 g", "assumed": true}
+ ],
+ "joined": []
+}

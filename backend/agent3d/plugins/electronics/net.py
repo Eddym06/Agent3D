@@ -118,6 +118,46 @@ class Circuit:
 Say = Callable[..., None]
 
 
+def _sensor(c: Circuit, cid: str, name: str, seen: dict[tuple[str, int], str], say: Say) -> None:
+    spec = c.spec(cid)["sensor"]
+    outs = [e for e in c.with_role(cid, "data") if e != f"{cid}.COM"]
+    for end in outs:
+        if (pin := c.driver(end)) and end == f"{cid}.{spec.get('analog')}" and not pin.partition(".")[2].startswith("A"):
+            say("not_analog", "warning", f"La salida analógica de «{name}» va a {pin}, que solo lee 0 o 1.", cid, fix="Únela a un pin A0 a A5.")
+    if spec["device"] == "imu":
+        _i2c(c, cid, name, address_of(c, cid), seen, say)
+    elif spec["device"] == "contact":
+        if not any(c.info(o)["role"] == "gpio" for end in outs for o in c.nets[c.net(end)]):
+            say("unused", "warning", f"«{name}» no va a ningún pin de la placa.", cid, fix="Une NO a un pin con INPUT_PULLUP, y COM a GND.")
+        elif len(c.nets[c.net(f"{cid}.COM")]) == 1:
+            say("no_ground", "error", f"El pin COM de «{name}» está suelto: al apretarlo no pasa nada.", cid, fix="Une COM a GND.")
+    elif not any(c.driver(end) for end in outs):
+        far = any(c.info(o)["role"] == "gpio" for end in outs for o in c.nets[c.net(end)])
+        say("no_ground" if far else "unused", "error" if far else "warning", f"La masa de «{name}» no está unida a la de la placa." if far else f"Lo que mide «{name}» no llega a ninguna placa.", cid,
+            fix=f"Une {cid}.GND con el GND de la placa." if far else f"Une {outs[0]} a un pin de la placa.")
+    elif spec["device"] == "lidar":
+        pin = c.driver(f"{cid}.TX") or ""
+        rx = c.spec(pin.partition(".")[0]).get("rx", ["D0"])
+        if pin.partition(".")[2] not in rx:
+            say("needs_uart", "error", f"«{name}» manda {spec['baud']} bits por segundo: solo los entiende un puerto serie de verdad, y {pin} no lo es.", cid,
+                fix=f"Une TX a {' o '.join(rx)}, y usa Serial con esa velocidad.")
+
+
+def address_of(c: Circuit, cid: str) -> int:
+    how = props(c.data, c.data.components[cid])
+    return int(how.get("address", c.spec(cid).get("sensor", {}).get("address") or 0))
+
+
+def _i2c(c: Circuit, cid: str, name: str, address: int, seen: dict[tuple[str, int], str], say: Say) -> None:
+    host = c.bus(cid)
+    if host is None:
+        say("no_bus", "warning", f"«{name}» no está bien unida al I2C: SDA con SDA y SCL con SCL.", cid, fix="En un Uno, SDA es A4 y SCL es A5.")
+    elif (host, address) in seen:
+        say("same_address", "warning", f"«{name}» y «{seen[host, address]}» tienen la misma dirección I2C.", cid, seen[host, address], fix="Cambia `address` en una.")
+    else:
+        seen[host, address] = cid
+
+
 def _battery(c: Circuit, cid: str, name: str, say: Say) -> None:
     how = props(c.data, c.data.components[cid])
     _, side, share, _ = layout(c.spec(cid)["battery"], how)
@@ -210,6 +250,9 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
         if spec["kind"] == "motor":
             _motor(circuit, cid, name(cid), say)
             continue
+        if spec["kind"] == "sensor" and not circuit.with_role(cid, "power"):
+            _sensor(circuit, cid, name(cid), seen, say)
+            continue
         if spec["kind"] == "driver" and prop(data, c, "regulator"):
             logic = f"{cid}.{spec['driver']['logic']}"
             if other := next((o for o in circuit.nets[circuit.net(logic)] if o != logic and circuit.info(o)["role"] == "source"), None):
@@ -241,14 +284,8 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
             if circuit.driver(end) is None:
                 say("no_signal", "warning", f"A «{name(cid)}» no le llega señal: su pin {end.partition('.')[2]} no va a ningún pin de la placa.", cid,
                     fix="Únelo al pin que usa el programa.")
+        if spec["kind"] == "sensor":
+            _sensor(circuit, cid, name(cid), seen, say)
         if spec["kind"] == "lcd":
-            host, address = circuit.bus(cid), int(prop(data, c, "address"))
-            if host is None:
-                say("no_bus", "warning", f"«{name(cid)}» no está bien unida al I2C: SDA con SDA y SCL con SCL.", cid,
-                    fix="En un Uno, SDA es A4 y SCL es A5.")
-            elif (host, address) in seen:
-                say("same_address", "warning", f"«{name(cid)}» y «{name(seen[host, address])}» tienen la misma dirección I2C.", cid, seen[host, address],
-                    fix="Cambia `address` en una.")
-            else:
-                seen[host, address] = cid
+            _i2c(circuit, cid, name(cid), int(prop(data, c, "address")), seen, say)
     return sorted(out, key=lambda w: LEVELS.index(w["level"]))

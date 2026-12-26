@@ -1,0 +1,26 @@
+{
+ "name": "Detector de movimiento HC-SR501",
+ "kind": "sensor",
+ "about": "Sube su salida cuando algo caliente cruza por delante. En la simulación, cualquier pieza que se mueva cuenta como caliente. Origen en el centro de la placa, cara de abajo; la cúpula mira a +Z y los pines salen hacia -Z.",
+ "size": [32, 24, 25],
+ "mass_g": 6,
+ "rest": 12,
+ "exit": [0, 0, -1],
+ "props": {
+  "hold": {"default": 5, "min": 5, "max": 300, "unit": "s", "text": "Tiempo que sigue alta tras el último movimiento"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-2.54, -10, -9], "min": 4.5, "max": 20},
+  "OUT": {"role": "data", "at": [0, -10, -9]},
+  "GND": {"role": "ground", "at": [2.54, -10, -9]}
+ },
+ "sensor": {"device": "motion_ir", "eye": {"at": [0, 0, 20], "way": [0, 0, 1]}, "idle_mA": 0.05, "digital": "OUT", "reach_mm": 7000, "half_deg": 55},
+ "figures": [
+  {"what": "Placa, tensión y consumo", "value": "32 × 24 mm, 4,5 a 20 V y 50 µA", "source": "https://courses.ece.cornell.edu/ece5990/ECE5725_Spring2020_Projects/May_15_Demo/Smart%20Lock/W_pp445_yl656/datasheet/31227sc.pdf"},
+  {"what": "Alcance y ángulo", "value": "hasta 7 m y 110°", "source": "https://courses.ece.cornell.edu/ece5990/ECE5725_Spring2020_Projects/May_15_Demo/Smart%20Lock/W_pp445_yl656/datasheet/31227sc.pdf"},
+  {"what": "Tiempo encendido", "value": "de 5 a 300 s; otra copia de la hoja dice de 0,3 s a 5 min", "assumed": true},
+  {"what": "Arranque", "value": "el de verdad da falsos avisos el primer minuto; aquí no", "assumed": true},
+  {"what": "Movimiento mínimo, peso y sitio de los pines", "value": "0,03 rad/s vistos desde el sensor y 6 g", "assumed": true}
+ ],
+ "joined": []
+}

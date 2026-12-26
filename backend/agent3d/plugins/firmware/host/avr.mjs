@@ -101,6 +101,25 @@ export class AvrBoard {
     this.adc.channelValues[Number(pin.slice(1))] = millivolts / 1000;
   }
 
+  /** Hace algo dentro de unos microsegundos, con la precisión de una instrucción. */
+  after(us, done) {
+    this.cpu.addClockEvent(done, Math.max(1, Math.round(us * PER_US)));
+  }
+
+  /** Cómo tiene el programa un pin: high, low, pullup o input. */
+  mode(pin) {
+    const [port, bit] = this.#at(pin);
+    return STATES[port.pinState(bit)];
+  }
+
+  /** Un byte que otro aparato manda por el puerto serie. False si nadie escucha ahí o la velocidad no casa. */
+  hear(pin, byte, baud) {
+    if (pin !== "D0" || !this.usart.rxEnable) return false;
+    const fits = Math.abs(this.usart.baudRate / baud - 1) < 0.045; // Un ATmega a 230400 va un 3,5 % lento y aun así entiende
+    this.usart.writeByte(fits ? byte : (byte * 37 + 11) & 255, true);
+    return fits;
+  }
+
   /** Texto que llega por serie, al ritmo de la velocidad que haya puesto el programa. */
   sendSerial(text) {
     this.typed.push(...Buffer.from(text, "latin1"));
