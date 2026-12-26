@@ -18,6 +18,12 @@
   --on-accent: light-dark(#ffffff, #0b1a2a);
   --agent: light-dark(#b8400b, #ff9159);
   --agent-soft: light-dark(#f8e0d4, #3d2418);
+  /* Varias IA a la vez: la directora sigue en naranja y cada ayudante, en uno de estos. Se distinguen entre sí, del azul y del naranja
+     también con daltonismo, y el nombre va siempre al lado. */
+  --ai-1: light-dark(#7c47d9, #b57bfb);
+  --ai-2: light-dark(#0b7643, #4fe0c8);
+  --ai-3: light-dark(#770a4d, #f2609f);
+  --ai-4: light-dark(#3d4900, #cfe85a);
   --ok: light-dark(#23703f, #74c78f);
   --warn: light-dark(#875a00, #e5b454);
   --danger: light-dark(#b3261e, #ff8a80);
