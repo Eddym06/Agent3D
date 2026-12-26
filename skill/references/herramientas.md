@@ -1479,7 +1479,7 @@ El circuito entero: componentes, conexiones, programas, avisos de montaje y cóm
 ### electronics(do="import_board")
 *Importar placa de KiCad* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; componentes, redes y pistas al circuito. Repetirlo actualiza sin perder programas ni añadidos. Lo que no reconoce entra conectado y sale en `unmodeled`.
+Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; componentes, redes y pistas al circuito. Repetirlo actualiza sin perder programas ni añadidos. `unmodeled`: lo que entra conectado pero no se simula; `assumed`: lo supuesto. Para encenderla sin Arduino, une una fuente (`supply`) a sus redes y usa electronics(do="start").
 
 - `path`* (texto): Archivo .kicad_pcb de KiCad
 - `schematic` (texto): Esquema, si no está al lado con el mismo nombre

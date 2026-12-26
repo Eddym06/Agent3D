@@ -11,6 +11,12 @@ Actualizado: 26-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - Cocina: cuarto lugar, con grifo, fregadero, microondas, armarios y nevera propios. `docs/reports/entornos/cocina.md`.
 - Sala : quinto lugar; un diseño grande va al suelo, sobre la alfombra. `docs/reports/entornos/sala.md`.
 
+## Placas de KiCad encendidas en tiempo real (26-12-2026, rama `placa-viva`)
+- Se importa una placa `.kicad_pcb`, se alimenta y se enciende junto al Arduino emulado, los motores y la física. Motor propio, comprobado con ngspice. Medidas, errores y límites: `docs/simulacion-pcb.md`.
+- Tres placas: una sencilla de 35 piezas, un puente H con motor y una de 1125 piezas. Las tres van a tiempo real en el navegador, la última sin Arduino; con él moviendo 12 transistores solo se midió sin pantalla ni física, y tarda 0,42 s por segundo.
+- Visto en Chrome: los LED brillan según su corriente, los botones hacen girar el motor en los dos sentidos y los avisos salen de lo más forzado a lo menos.
+- No se simulan reguladores conmutados, procesadores ni señales de alta velocidad. Ninguna placa se ha comparado con la de verdad.
+
 ## Componentes sincronizados con `kicad-ai-components` (26-12-2026)
 - **Al arrancar** se busca esa carpeta en el equipo, se baja su última versión y se trae lo nuevo que cumple. Nunca pisa, borra ni ejecuta nada de allí. Con la carpeta real: 28 piezas iguales y dos por mandar (SG90 y LCD); el arranque se alarga unos 5 s con el equipo cargado.
 - **Publicar** es una orden aparte que abre un pull request (`scripts/sincronizar.py --publicar`). Ensayado contra un repositorio local: rama propia, y la segunda vez no repite. **Sin probar contra GitHub.**

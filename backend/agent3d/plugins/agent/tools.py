@@ -24,7 +24,7 @@ _CONFIRM = {
     "type": "boolean",
     "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
 }
-_LOOK = {"type": "boolean", "description": "true = la imagen del resultado en la misma respuesta, sin llamar a agent_look."}
+_LOOK = {"type": "boolean", "description": "true = trae también la imagen del resultado"}
 _AS = {"type": "string"}  # Quién llama, si trabajan varias IA. Se explica una vez, en `team`: aquí se repetiría en cada herramienta
 _KIND = {"query": "consulta", "edit": "cambia el proyecto", "session": "cambia la vista", "control": "acción"}
 MAX_STEPS = 20
@@ -203,7 +203,7 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
     if shown:
         lines.append(f"Ejemplo: {json.dumps({'do': shown[0], **shown[1]}, ensure_ascii=False)}")
     properties: dict[str, Any] = {"do": {"type": "string", "enum": [*actions, "help"], "description": "Qué hacer."},
-                                  "of": {"type": "string", "description": "Con do=help: qué opción ver entera."}}
+                                  "of": {"type": "string", "description": "Con help: qué opción"}}
     for name, uses in fields.items():
         shapes: dict[str, dict[str, Any]] = {}
         texts: dict[str, list[str]] = {}

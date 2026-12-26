@@ -2,6 +2,40 @@
 
 Plan del 26-12-2026. La idea del dueño: KiCad diseña y Agent3D ejecuta. Aquí está cómo, qué se midió y en qué orden. Cómo se reparten los datos KiCad y Agent3D está en `docs/kicad.md`.
 
+## Cómo está hoy
+**Funciona.** Se importa la placa, se le pone una fuente (`supply`) o una placa Arduino y se enciende con `electronics.start`: el circuito, el programa emulado, los motores y la física van con el mismo reloj. Los botones y potenciómetros se mueven en marcha.
+
+Medido el 26-12-2026 en el equipo del dueño, con otros programas abiertos. «Cálculo» es lo que tarda el motor en hacer un segundo de placa; el error es contra ngspice con las mismas piezas:
+
+| Placa | Piezas simuladas | Cálculo por segundo | Error contra ngspice |
+|---|---|---|---|
+| Luna, un corazón de LED (sencilla) | 33 de 35 | 5 ms | 0,010 V como mucho (0,17 %) |
+| Puente H con motor (control de motores) | 26 de 28 | 2 a 4 ms | 0,003 V como mucho donde pasa corriente |
+| Jetson AGX Thor, ejemplo de KiCad (1125 piezas) | unas 790; 113 no se montan (DNP), el resto son conectores y chips sin modelo | 84 ms | 173 de 182 nudos a menos de 0,010 V |
+| La misma, con un Arduino Uno moviendo 12 MOSFET por PWM | igual | 326 ms; 0,42 s contando el emulador y los mensajes | sin comparar con el PWM en marcha |
+
+En el navegador, la Jetson sin Arduino va a 1,01 veces el tiempo real y 44 imágenes por segundo. Tarda unos 13 s en importarse y 2,7 s en encender.
+
+**Qué hay que saber de esas cifras:**
+- En la Jetson, los reguladores conmutados no se simulan: se pusieron diez fuentes en sus salidas. Los procesadores, el USB y los demás chips de alta velocidad tampoco.
+- El primer tramo de 5 ms cuesta más (unos 110 ms): se preparan las combinaciones. Se nota como un tirón al encender.
+- De los nueve nudos con más error, cinco quedan entre un LED y un transistor apagados: no pasa corriente y su tensión no dice nada. Llegan a 1,1 V de diferencia.
+- En la Luna, ocho resistencias y el fusible no traen valor en KiCad: se suponen 1 kΩ y 1 A, y se dice. En el puente H, el tiristor se cambió por un diodo en los dos lados para poder comparar.
+- El arranque de un motor con MOSFET tiene 1,2 % de error medio; en los flancos, un instante puede separarse mucho más.
+
+Circuitos sueltos, en `tests/electronics/test_fast.py`: RC 0,014 %, RLC 0,07 %, puente de diodos 0,012 %, zener 0,07 %, amplificador 0,09 %, inversor 0,008 %, regulador lineal 0,012 %. El 555 se separa 8 mV de media, y el triac se compara con su recta (codo y resistencia), porque ngspice no trae uno.
+
+### Cómo está hecho
+- `firmware/host/solver.mjs`: el motor. `rig.mjs`: el proceso que lleva el circuito y todas las placas emuladas. `electronics/fast.py`: de las piezas al motor, y de las piezas a ngspice para comprobar. `electronics/rig.py`: lo une al montaje en vivo.
+- Sin piezas sueltas en el montaje se sigue usando el cálculo sencillo de antes.
+- `electronics/recognize.py` decide qué pieza es cada huella de KiCad. Un transistor solo se reconoce si KiCad dice qué es cada pata.
+
+### Límites
+- Transistores sin efecto Early ni capacidad puerta-drenador; las uniones no guardan carga.
+- Los sensores hablan con el programa, pero no mueven el circuito analógico.
+- La corriente de un pin es la media del tramo de 5 ms. Con varias placas, una puede ir unos microsegundos por delante.
+- La bobina de los motores es supuesta. Se avisa de una pieza forzada, pero sigue funcionando: solo el fusible se funde.
+
 ## La idea
 1. **KiCad no simula nada para nosotros.** Leemos su archivo: piezas, conexiones y pistas. No se espera a ngspice ni se exporta un modelo reducido desde KiCad.
 2. **Al abrir la placa se prepara el cálculo una vez.** Las conexiones no cambian mientras funciona, así que el orden de las cuentas se decide una sola vez y se genera código a la medida de esa placa.
@@ -63,13 +97,13 @@ La tarjeta gráfica no ayuda en una sola placa: mandar y recoger el trabajo cues
 ## Orden
 | Paso | Estado |
 |---|---|
-| 1. Puente con ngspice | Hecho por DeepSeek en `pcb-viva`; probado, falta unirlo |
-| 2. Fórmulas de cada pieza, comparadas con ngspice | En marcha, DeepSeek |
-| 3. Unirlas al montaje en vivo, por trozos | En cola, DeepSeek |
-| 4. Leer la placa de KiCad | En marcha, DeepSeek, en `pcb-placa` |
-| 5. Pistas: caída de voltaje y calor | En cola, DeepSeek |
-| 6. **Motor rápido:** reducir, saltar de suceso en suceso y código generado, en el mismo proceso que emula el Arduino | Por aprobar. Los pasos 2 y 3 quedan como referencia para comprobarlo |
-| 7. Reguladores promediados y combinaciones preparadas | Por aprobar, después del 6 |
+| 1. Puente con ngspice | Hecho |
+| 2. Fórmulas de cada pieza, comparadas con ngspice | Hecho; `transient` queda de referencia lenta |
+| 3. Unirlas al montaje en vivo | Hecho con el motor rápido |
+| 4. Leer la placa de KiCad | Hecho |
+| 5. Pistas: caída de voltaje y calor | Hecho (`electronics.board_check`) |
+| 6. **Motor rápido** | Hecho |
+| 7. Reguladores conmutados promediados | Sin empezar; hoy se pone una fuente en su salida |
 | 8. Osciloscopio y avisos en la placa 3D | Por aprobar |
 
 El 6 va en el proceso del emulador por dos razones: cada cambio de un pin entra en el circuito en su instante exacto, sin mandar mensajes entre programas, y Node ya convierte ese código en código máquina, así que no hace falta añadir un compilador.

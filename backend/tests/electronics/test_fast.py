@@ -86,6 +86,14 @@ def test_fast_gate_does_not_bounce():
     assert volts.max() == pytest.approx(5, abs=0.05) and abs(volts.min()) < 0.05 and out["per_second"]["jumps"] < 3e6
 
 
+def test_a_mosfet_that_is_off_does_not_leak():
+    """Con 100 kΩ a la alimentación, unos pocos microamperios de más ya se verían."""
+    nmos = [V("v", "v", dc=3.3), R("r", "v", "d", 1e5), X("q", "nmos", G="0", D="d", S="0")]
+    pmos = [V("v", "v", dc=3.3), R("r", "d", "0", 1e5), X("q", "pmos", G="v", D="d", S="v")]
+    assert fast.trace(nmos, ["d"], 0.01, 1e-3)["signals"]["d"][-1] == pytest.approx(3.3, abs=0.005)
+    assert fast.trace(pmos, ["d"], 0.01, 1e-3)["signals"]["d"][-1] == pytest.approx(0, abs=0.005)
+
+
 def test_triac_fires_both_ways():
     """Con la puerta a la red por una resistencia se dispara en los dos semiciclos y se apaga al pasar por cero."""
     t = devices.parameters("triac")

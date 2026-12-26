@@ -37,11 +37,11 @@ def junction(isat: float, n: float, vt: float, top: float, low: float = 1e-6) ->
     if volts[0] <= 0.02:  # Una fuga grande ya conduce a tensiones muy bajas
         keep = [k for k, v in enumerate(volts) if v > 0.02]
         volts, amps = [volts[k] for k in keep], [amps[k] for k in keep]
-    return [0.0, *volts], [0.0, *amps]
+    return [-1000.0, 0.0, *volts], [0.0, 0.0, *amps]  # En inversa no conduce
 
 
 def diode(p: dict[str, Any]) -> dict[str, Any]:
-    v, i = junction(p["isat"], p["n"], p["vt"], 10 * p["imax"])
+    v, i = (x[1:] for x in junction(p["isat"], p["n"], p["vt"], 10 * p["imax"]))
     w = p["n_bv"] * p["vt"]
     back = [p["ibv"] * FINE**k for k in range(-9, 9)]
     volts = [-(p["bv"] + w * (math.log(a / p["ibv"]) + _miss(FINE))) for a in back]

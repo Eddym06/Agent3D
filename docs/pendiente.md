@@ -5,10 +5,8 @@ Actualizado el 26-12-2026. Es la única lista completa de lo que falta. Los deta
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
-**La placa de KiCad funcionando en tiempo real** (plan, medidas y orden en `docs/simulacion-pcb.md`). *DeepSeek*, en dos filas; el orquestador revisa y une:
-- [ ] Rama `pcb-viva`: puente con ngspice (terminado, sin unir), fórmulas de las piezas sueltas y su unión al montaje en vivo. Encargos 25, 26 y 27.
-- [ ] Rama `pcb-placa`: leer una placa de KiCad y lo que aguantan sus pistas. Encargos 28 y 29.
-- [ ] Rama `pcb-mega`: que la Arduino Mega ejecute su programa. Encargo 30. DeepSeek no puede compilar ni lanzar Node: lo prueba el orquestador.
+**La placa de KiCad funcionando en tiempo real:** hecho en la rama `placa-viva`, con las medidas en `docs/simulacion-pcb.md`. *Dueño, dar el visto bueno para unirla.*
+- [ ] Modelos 3D de ocho piezas básicas (resistencia, condensador, LED, diodo, transistor, MOSFET, botón y potenciómetro), en la rama `componentes-basicos`. *Dueño, mirar las láminas; después, el orquestador las une.*
 
 En la simulación mecánica, lo siguiente es la fatiga (punto 3).
 
@@ -47,7 +45,6 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 ## 5. Entornos, objetos y personajes
 Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho el 25-12-2026: fichas, preparador, hojas de lugar, montador, colocar y añadir en cualquier lugar, y el taller y el jardín pasados a ese sistema. También el escritorio, la cocina y la sala.
 
-Visto al probarlo, sin arreglar: `project.list_files` recorre entera cada carpeta de `AGENT3D_ROOTS` con el bus ocupado; si se le da una enorme, el servidor deja de responder mientras tanto.
 1. Que los muebles fijos choquen: hoy un objeto que se lleva con la mano atraviesa el monitor o el microondas.
 2. Lugares: parque y calle. Los originales descargados están fuera del repositorio. *agy los objetos, orquestador el montaje; el dueño aprueba cada uno.*
 3. Órdenes comunes para personajes: ir, sentarse, mirar, saludar, coger.
@@ -55,7 +52,7 @@ Visto al probarlo, sin arreglar: `project.list_files` recorre entera cada carpet
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 178 729 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 438 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 
@@ -67,11 +64,14 @@ Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas
 
 ## 8. Electrónica
 Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulados. También los componentes (E-2) y la energía en continua (E-4). Falta:
-- [ ] **Motor rápido** para placas grandes: reducir la red, saltar de suceso en suceso y generar código, junto al emulador (ensayo: de 46 a 127 veces más rápido con menos del 1 % de error; paso 6 de `docs/simulacion-pcb.md`). *Orquestador; sin aprobar.*
-- [ ] Reguladores conmutados promediados, osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
+- [ ] Reguladores conmutados promediados: hoy hay que poner una fuente en su salida. *Orquestador.*
+- [ ] Osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
+- [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
+- [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
+- [ ] Quitar `firmware/host/circuit.mjs`: borrador anterior que nadie usa. *Orquestador.*
 - [ ] Que las ESP32 ejecuten programas (E-3). *Orquestador la base; DeepSeek por partes.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
-- [ ] Más componentes: BJT, diodos, tiristores, MOSFET, compuertas. *El compañero, con su agy y la skill; falta escribirle el encargo.*
+- [ ] Modelos 3D de más piezas: tiristores, compuertas y encapsulados de chip. Su simulación ya está. *El compañero, con su agy y la skill; falta escribirle el encargo.*
 - [ ] Mandar el SG90 y la LCD a `kicad-ai-components`: `scripts/sincronizar.py --publicar`. *Dueño, dar el visto bueno.*
 - [ ] Las piezas que solo traen su simulación (DRV8144 y DRV8145) esperan a que el montaje en vivo sepa usarla.
 - [ ] Montaje y soldadura (E-5) y cierre (E-6).
@@ -95,6 +95,6 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 
 ## 11. Decisiones del dueño
 1. Dar el visto bueno a cada lugar nuevo (punto 5).
-2. Quién manda en las conexiones cuando hay placa (`docs/kicad.md`): se propone KiCad. Y si se hace el motor rápido de `docs/simulacion-pcb.md`.
+2. Quién manda en las conexiones cuando hay placa (`docs/kicad.md`): se propone KiCad.
 3. Elegir con qué modelos se prueba el trabajo de varias IA a la vez.
 4. Cuándo empieza Sonnet con la deformación de impresión.
