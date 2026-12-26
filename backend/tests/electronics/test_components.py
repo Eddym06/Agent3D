@@ -8,7 +8,7 @@ from agent3d.plugins.electronics.schema import catalog
 from agent3d.plugins.forge import engine
 from agent3d.plugins.motion.mjc import part_mass
 
-SHAPED = ["servo_mg90s", "motor_dc_130", "driver_l298n", "battery_aa_1", "battery_aa_2", "battery_aa_4"]
+SHAPED = ["servo_mg90s", "servo_mg996r", "motor_dc_130", "driver_l298n", "battery_aa_1", "battery_aa_2", "battery_aa_4"]
 
 
 @pytest.mark.parametrize("name", SHAPED)

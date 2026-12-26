@@ -1,0 +1,20 @@
+{
+ "componente": "servo estándar MG996R de engranajes metálicos, con disco de aluminio 25T y cable de tres hilos",
+ "unidades": "mm",
+ "origen": "en el eje de salida, a la altura de la cubierta del cuerpo; el eje mira a +Z y el cuerpo sigue hacia +X; el cable sale por -X",
+ "medidas": {"cuerpo": [40.7, 19.7, 36.6], "cuerpo_x": [-10.2, 30.5], "alto_hasta_estriado": 42.9, "orejas_largo": 53.6, "orejas_z": [-10.0, -7.45], "tornillos_oreja": [49.5, 10.0], "estriado_diametro": 5.9, "estriado_dientes": 25, "estriado_z": [2.1, 6.3], "disco_diametro": 20, "disco_espesor": 2.5, "cubo_diametro": 9, "disco_taladros_circulo": 14, "disco_z": [4.6, 9.1]},
+ "limites": [["x", -21.6, 37.0], ["y", -14.0, 10.3], ["z", -36.65, 10.7]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "eje": {"en": [0, 0, 0]}, "brazo": {"en": [0, 0, 0]}, "orejas": {"en": [0, 0, 0]}, "cable": {"en": [0, 0, 0]}},
+ "pines": {"GND": {"en": [-21.5, -12.54, -32], "sale": [-1, 0, 0]}, "VCC": {"en": [-21.5, -10, -32], "sale": [-1, 0, 0]}, "SIG": {"en": [-21.5, -7.46, -32], "sale": [-1, 0, 0]}},
+ "marcas": {"tornillo_1": {"en": [-14.6, -5, -7.45], "mira": [0, 0, 1]}, "tornillo_2": {"en": [34.9, -5, -7.45], "mira": [0, 0, 1]}, "tornillo_3": {"en": [-14.6, 5, -7.45], "mira": [0, 0, 1]}, "tornillo_4": {"en": [34.9, 5, -7.45], "mira": [0, 0, 1]}, "salida": {"en": [0, 0, 9.1], "mira": [0, 0, 1]}},
+ "mueve": [{"nodo": "eje", "gira": [0, 0, 1], "de": -60, "a": 60}, {"nodo": "brazo", "gira": [0, 0, 1], "de": -60, "a": 60}],
+ "luces": [],
+ "maximos": {"triangulos": 30000, "mallas": 20, "kB": 700},
+ "fuentes": {
+  "cotas del cuerpo, orejas y altura de las orejas": "https://courses.ece.cornell.edu/ece5990/ECE5725_Spring2020_Projects/May_15_Demo/Smart%20Lock/W_pp445_yl656/datasheet/MG996R_Tower-Pro.pdf",
+  "medidas generales": "https://towerpro.com.tw/product/mg996r/",
+  "taladros de las orejas": "https://docs.mint.gg/guides/3d-printing-robotics-parts-servo-horns-nema-17-mounts-and-timing-pulleys-guide",
+  "disco de aluminio": "https://evelta.com/25t-round-servo-disc-horn-20-mm-for-robot-car-robotic-arm-and-rc-boat/"
+ },
+ "estimado": ["sitio del eje (medido sobre el dibujo)", "torreta, diámetro del estriado, juntas y rampa de la tapa", "altura a la que queda el disco", "salida y recorrido del cable, conector", "rótulo"]
+}

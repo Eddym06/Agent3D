@@ -1,0 +1,43 @@
+forgedown 1
+// @título: Servo estándar MG996R (comprado), con su eje articulado y disco de aluminio
+// @tornillos: Cuatro M3 (o M4 sin goma) por las ranuras de las orejas, a 49,5 x 10 mm: puntos cuerpo.oreja_a, oreja_b, oreja_c y oreja_d. La pieza a mover va al disco con M3 en disco.m3_a a m3_d (círculo de 14 mm).
+// @montaje: Origen en el eje de salida, a la altura de la cubierta; el eje mira a +Z y el cuerpo sigue hacia +X (de x = -10,2 a 30,5). Las orejas apoyan por abajo en z = -10. El cable sale por -X a z = -32: deja 8 mm. El hueco para el cuerpo es de 41,4 x 20,6 mm.
+// @caras: cuerpo.salida (eje), cuerpo.oreja_a a oreja_d (tornillos), brazo.encima (cara del disco, donde apoya lo que mueve).
+// @nota: La junta giro va de -60 a 60 grados (120 en total, cifra prudente). En electronics.apply une `drives` a esa junta con offset -60. El tornillo central del disco sobresale 1,45 mm: a la pieza conducida hazle un hueco de 6,5 x 2 mm en el eje.
+assembly "Servo MG996R" {
+  piece cuerpo "Servo MG996R" {
+    supply buy
+    material abs
+    weighs 55 g
+    caja    = add box [40.7, 19.7, 36.6] mm at [10.15, 0, -36.6] mm
+    orejas  = add box [53.6, 19, 2.55] mm at [10.15, 0, -10] mm
+    torreta = add cylinder d 14.8 mm h 2.4 mm at [0, 0, 0] mm
+    estria  = add cylinder d 5.9 mm h 3.9 mm at [0, 0, 2.4] mm
+    goma    = add box [0.7, 7, 4.2] mm at [-10.55, 0, -34.1] mm
+    bocas   = cut box [2.1, 4.5, 2.6] mm at [[-15.65, -5, -10.02], [-15.65, 5, -10.02], [35.95, -5, -10.02], [35.95, 5, -10.02]] mm
+    ranuras = cut cylinder d 4.5 mm h 2.6 mm at [[-14.6, -5, -10.02], [-14.6, 5, -10.02], [34.9, -5, -10.02], [34.9, 5, -10.02]] mm
+    salida  = mount axis d 14.8 mm at [0, 0, 0] mm dir z
+    oreja_a = mount axis d 4.5 mm at [-14.6, -5, -7.45] mm dir z
+    oreja_b = mount axis d 4.5 mm at [34.9, -5, -7.45] mm dir z
+    oreja_c = mount axis d 4.5 mm at [-14.6, 5, -7.45] mm dir z
+    oreja_d = mount axis d 4.5 mm at [34.9, 5, -7.45] mm dir z
+  }
+  piece brazo "Disco de aluminio 25T" {
+    supply buy
+    material aluminum
+    weighs 2.5 g
+    cubo     = add cylinder d 9 mm h 2 mm at [0, 0, 4.6] mm
+    plato    = add cylinder d 20 mm h 2.5 mm at [0, 0, 6.6] mm
+    cabeza   = add cylinder d 5.5 mm h 1.45 mm at [0, 0, 9.1] mm
+    estria   = cut cylinder d 6.4 mm h 2.1 mm at [0, 0, 4.4] mm
+    agujeros = cut cylinder d 3 mm h 6 mm at [[7, 0, 4], [-7, 0, 4], [0, 7, 4], [0, -7, 4]] mm
+    encima   = mount face dir z at [0, 0, 9.1] mm
+    m3_a     = mount axis d 3 mm at [7, 0, 9.1] mm dir z
+    m3_b     = mount axis d 3 mm at [0, 7, 9.1] mm dir z
+    m3_c     = mount axis d 3 mm at [-7, 0, 9.1] mm dir z
+    m3_d     = mount axis d 3 mm at [0, -7, 9.1] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place brazo at [0, 0, 0]
+  joint giro = revolute cuerpo brazo at [0, 0, 0] axis z limits -60 deg to 60 deg
+}

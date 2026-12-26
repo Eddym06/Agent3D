@@ -1,0 +1,38 @@
+{
+ "name": "Servo MG996R",
+ "kind": "servo",
+ "about": "Servo estándar de 40 × 20 mm con engranajes de metal, eje estriado de 25 dientes y disco de aluminio: el de las articulaciones de un brazo que cargan peso. Pide una alimentación propia de hasta 2,5 A. Las hojas no coinciden y aquí va la cifra prudente: recorrido 120° (se venden como 180° y muchos llegan con pulsos de 500 a 2500 µs: mide el tuyo). Origen en el eje de salida, a la altura de la cubierta; el eje mira a +Z y el cuerpo sigue hacia +X.",
+ "size": [40.7, 19.7, 42.9],
+ "mass_g": 57.5,
+ "rest": 37,
+ "exit": [-1, 0, 0],
+ "props": {
+  "pulse_min": {"default": 1000, "min": 300, "max": 1400, "unit": "µs", "text": "Pulso que lo lleva a 0°"},
+  "pulse_max": {"default": 2000, "min": 1600, "max": 3000, "unit": "µs", "text": "Pulso que lo lleva al final del recorrido (120°)"}
+ },
+ "joined": [],
+ "pins": {
+  "GND": {"role": "ground", "at": [-21.5, -12.54, -32]},
+  "VCC": {"role": "power", "min": 4.8, "max": 6.6, "at": [-21.5, -10, -32]},
+  "SIG": {"role": "signal", "at": [-21.5, -7.46, -32]}
+ },
+ "servo": {"travel_deg": 120, "volts": [4.8, 6.0], "torque_Nm": [0.9218, 1.0787], "deg_per_s": [316, 400], "dead_us": 5, "idle_mA": 10, "stall_mA": 2500, "silence_ms": 100, "loose": 0.2},
+ "figures": [
+  {"what": "Medidas y peso sin accesorios", "value": "40,7 × 19,7 × 42,9 mm y 55 g", "source": "https://towerpro.com.tw/product/mg996r/"},
+  {"what": "Cotas del dibujo", "value": "40,3 × 20 mm de cuerpo, 53,6 entre puntas de oreja, 36,6 de alto de carcasa y 26,6 hasta las orejas. No cuadra del todo con 40,7 × 19,7: deja holgura en el soporte", "source": "https://courses.ece.cornell.edu/ece5990/ECE5725_Spring2020_Projects/May_15_Demo/Smart%20Lock/W_pp445_yl656/datasheet/MG996R_Tower-Pro.pdf"},
+  {"what": "Par máximo", "value": "9,4 kgf·cm a 4,8 V y 11 a 6 V", "source": "https://towerpro.com.tw/product/mg996r/"},
+  {"what": "Velocidad sin carga", "value": "0,19 s cada 60° a 4,8 V y 0,15 a 6 V (otra hoja dice 0,17 y 0,14: va la lenta)", "source": "https://towerpro.com.tw/product/mg996r/"},
+  {"what": "Tensión admitida", "value": "de 4,8 a 6,6 V (otra hoja llega a 7,2: va la baja)", "source": "https://towerpro.com.tw/product/mg996r/"},
+  {"what": "Corriente bloqueado", "value": "2,5 A a 6 V (el fabricante publica 1,4 A: para dimensionar la fuente va la alta)", "source": "https://courses.ece.cornell.edu/ece5990/ECE5725_Spring2020_Projects/May_15_Demo/Smart%20Lock/W_pp445_yl656/datasheet/MG996R_Tower-Pro.pdf"},
+  {"what": "Corriente quieto", "value": "10 mA. Moviéndose sin carga toma de 170 a 900 mA según la hoja, que la lógica no distingue", "source": "https://towerpro.com.tw/product/mg996r/"},
+  {"what": "Banda muerta", "value": "5 µs (el fabricante publica 1 µs: va la ancha)", "source": "https://courses.ece.cornell.edu/ece5990/ECE5725_Spring2020_Projects/May_15_Demo/Smart%20Lock/W_pp445_yl656/datasheet/MG996R_Tower-Pro.pdf"},
+  {"what": "Recorrido", "value": "unos 120°, 60 a cada lado", "source": "https://courses.ece.cornell.edu/ece5990/ECE5725_Spring2020_Projects/May_15_Demo/Smart%20Lock/W_pp445_yl656/datasheet/MG996R_Tower-Pro.pdf"},
+  {"what": "Pulsos en los extremos", "value": "1 ms a 0° y 2 ms al final", "source": "https://www.espboards.dev/sensors/mg996r/"},
+  {"what": "Estriado", "value": "25 dientes", "source": "https://www.studiopieters.nl/mg996r-servo/"},
+  {"what": "Tornillos de las orejas", "value": "cuatro, a 49,5 × 10 mm (una tienda da 47,8 × 10,2: las ranuras abiertas admiten las dos)", "source": "https://docs.mint.gg/guides/3d-printing-robotics-parts-servo-horns-nema-17-mounts-and-timing-pulleys-guide"},
+  {"what": "Disco de aluminio", "value": "Ø20 × 2,5 mm, cubo Ø9 × 2, cuatro taladros de 3 mm separados 14 mm", "source": "https://evelta.com/25t-round-servo-disc-horn-20-mm-for-robot-car-robotic-arm-and-rc-boat/"},
+  {"what": "Peso del disco y altura a la que queda", "value": "2,5 g; cara de arriba a 9,1 mm de la cubierta", "assumed": true},
+  {"what": "Sitio del eje, diámetro del estriado y salida del cable", "value": "eje a 10,2 mm del extremo del cable (medido sobre el dibujo), Ø5,9, cable a 4,6 mm del fondo", "assumed": true},
+  {"what": "Qué hace sin señal", "value": "a los 100 ms afloja y conserva un 20 % del par", "assumed": true}
+ ]
+}

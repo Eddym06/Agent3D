@@ -1,0 +1,28 @@
+forgedown 1
+// Prueba del componente servo_mg996r: el servo atornillado por las orejas a un soporte, moviendo una palanca con su disco.
+assembly "Servo MG996R en su soporte" {
+  material petg
+  use s = biblioteca.servo_mg996r
+
+  piece soporte "Soporte del servo" {
+    placa   = add box [68, 34, 4] mm at [10.15, 0, -40.8] mm
+    torres  = add box [62, 28, 26.8] mm at [10.15, 0, -36.8] mm
+    hueco   = cut box [41.4, 20.6, 30] mm at [10.15, 0, -36.8] mm
+    cable   = cut box [16, 24, 10] mm at [-16, -8, -36.8] mm
+    pilotos = cut cylinder d 2.5 mm h 12 mm at [[-14.6, -5, -22], [-14.6, 5, -22], [34.9, -5, -22], [34.9, 5, -22]] mm
+    fijar   = cut cylinder d 4.5 mm h 8 mm at [[-20.5, -13, -42], [-20.5, 13, -42], [40.8, -13, -42], [40.8, 13, -42]] mm
+  }
+
+  piece palanca "Palanca" {
+    brazo   = add slot length 75 mm width 22 mm h 4 mm at [26.5, 0, 9.1] mm
+    tornillo = cut cylinder d 6.5 mm h 2 mm at [0, 0, 9.1] mm
+    m3      = cut cylinder d 3.4 mm h 8 mm at [[7, 0, 7], [-7, 0, 7], [0, 7, 7], [0, -7, 7]] mm
+    punta   = cut cylinder d 4 mm h 8 mm at [55, 0, 7] mm
+  }
+
+  place soporte at [0, 0, 0]
+  place s at [0, 0, 0]
+  place palanca at [0, 0, 0]
+  joint sujeta = fixed soporte s.cuerpo
+  joint pega   = fixed s.brazo palanca
+}
