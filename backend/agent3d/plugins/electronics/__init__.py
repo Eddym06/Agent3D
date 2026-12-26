@@ -24,7 +24,7 @@ from ..motion.shapes import solid
 from . import devices as piezas
 from .kinds import checked
 from .link import NAME, Bench, programs
-from .net import RUNS, review
+from .net import RUNS
 from .schema import (
     Component,
     Drives,
@@ -326,3 +326,14 @@ def transient_(ctx: Context, p: TransientParams) -> dict[str, Any]:
     out = motor.simulate(p.circuit, p.probes or None)
     ctx.job.progress(1.0, "Simulación terminada")
     return out
+
+
+# El importador de KiCad conoce los tipos sin simular y los conectores; se revisa lo demás sin tropezar con ellos.
+from . import copper as _copper  # noqa: E402,F401
+from . import kicad as _kicad  # noqa: E402,F401
+from . import link as _link  # noqa: E402
+from . import net as _net  # noqa: E402
+
+_net.review = _kicad.safe_review
+_link.review = _kicad.safe_review
+review = _kicad.safe_review
