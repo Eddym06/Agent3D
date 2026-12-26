@@ -66,7 +66,8 @@ class Bench:
         self.strain: dict[str, float] = {}  # Lo más que se le ha pedido a cada pin y a cada placa, mA
         try:
             for cid, (program, source) in firmware.items():
-                self.boards[cid] = Board(Runner(program), source)
+                board = data.programs[cid].board if cid in data.programs else "arduino:avr:uno"
+                self.boards[cid] = Board(Runner(program, board), source)
         except BaseException:
             self.close()
             raise

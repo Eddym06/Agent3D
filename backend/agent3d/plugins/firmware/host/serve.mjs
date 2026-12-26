@@ -1,5 +1,5 @@
 // Una placa emulada al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
-//   load  {program}                        programa en base64; arranca la placa desde cero
+//   load  {program, board}                 programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero
 //   run   {until, watch, i2c, serial, devices, sense}   corre hasta ese instante (µs) y cuenta lo que pasó
 //   reset                                  botón de reinicio
 // Se cierra cuando se cierra la entrada: si Agent3D desaparece, esto también.
@@ -39,7 +39,7 @@ const screens = new Set(); // direcciones de `i2c` que son pantallas: las demás
 const devices = new Devices(board, i2c);
 
 const orders = {
-  load: ({ program }) => (board.load(Buffer.from(program, "base64")), {}),
+  load: ({ program, board: kind }) => (board.load(Buffer.from(program, "base64"), kind), {}),
   reset: () => (board.reset(), devices.start(), fresh(), (lastPins = ""), {}),
   run: (order) => {
     if (order.watch) watch = new Set(order.watch);

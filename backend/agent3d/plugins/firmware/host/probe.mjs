@@ -1,5 +1,5 @@
 // Prueba E-0: corre un programa por tramos, fecha los cambios de pin y mide la velocidad. Escribe un JSON.
-//   node probe.mjs --board uno|esp32|esp32s3|esp32c3 --program archivo [--emulator carpeta] [--seconds 2] [--slice-ms 5] [--pause-ms 0]
+//   node probe.mjs --board uno|nano|mega|esp32|esp32s3|esp32c3 --program archivo [--emulator carpeta] [--seconds 2] [--slice-ms 5] [--pause-ms 0]
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { parseArgs } from "node:util";
@@ -15,12 +15,16 @@ const { values: args } = parseArgs({
   },
 });
 
+const rawBoard = args.board ?? "uno";
+const boardKey = rawBoard.includes("mega") ? "mega" : rawBoard.includes("nano") ? "nano" : rawBoard;
 const PINS = {
   uno: { servo: "D9", button: "D2", knob: "A0" },
+  nano: { servo: "D9", button: "D2", knob: "A0" },
+  mega: { servo: "D9", button: "D2", knob: "A0" },
   esp32: { servo: "GPIO18", button: "GPIO4", knob: "GPIO34", sda: "GPIO21", scl: "GPIO22" },
   esp32s3: { servo: "GPIO18", button: "GPIO4", knob: "GPIO5", sda: "GPIO8", scl: "GPIO9" },
   esp32c3: { servo: "GPIO7", button: "GPIO6", knob: "GPIO1", sda: "GPIO8", scl: "GPIO9" },
-}[args.board];
+}[boardKey];
 
 const screen = [];
 const temperature = [0x19, 0x80]; // 25,5 °C en un LM75
@@ -41,15 +45,16 @@ const hooks = {
 
 const started = performance.now();
 let board;
-if (args.board === "uno") {
+if (["uno", "nano", "mega"].includes(boardKey)) {
   const { AvrBoard } = await import("./avr.mjs");
   board = new AvrBoard(hooks);
+  board.load(fs.readFileSync(args.program), boardKey);
 } else {
   const { EspBoard, loadEspEmu } = await import("./esp.mjs");
   const { servo, button, knob, sda, scl } = PINS;
   board = new EspBoard(await loadEspEmu(args.emulator), args.board, { watch: [servo], drive: [button], analog: [knob], sda, scl }, hooks);
+  board.load(fs.readFileSync(args.program));
 }
-board.load(fs.readFileSync(args.program));
 board.setPin(PINS.button, 0);
 board.setAnalog(PINS.knob, 1650);
 const loadMs = performance.now() - started;
