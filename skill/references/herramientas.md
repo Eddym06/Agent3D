@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 254 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 255 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1446,6 +1446,23 @@ Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en u
 
 `electronics({"do": "apply", "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}, "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}}})`  
 `electronics({"do": "apply", "remove": ["w3"]})`  
+
+### electronics(do="board_check")
+*Comprobar pistas y cobre* · consulta; cálculo largo (trabajo)
+
+Revisa la placa importada: resistencia entre pads de cada red, caída de tensión entre los que llevan corriente, calor de cada pista por IPC-2221 (por fuera y por dentro), corriente de las vías y malla cuadrada de las zonas con su cambio al afinar. Da avisos con red, sitio y ancho necesario. Es un borrador: no mira antenas, interferencias, impedancia ni señales rápidas. Sin `currents`, toma los picos de la simulación en marcha; si no, no calcula caídas ni calor.
+
+- `copper_oz` (número; de 0 a 20; por defecto `1.0`): Cobre en onzas (1 oz = 35 µm)
+- `temperature_C` (número; de -40 a 200; por defecto `20.0`): Temperatura del cobre, °C
+- `supply_V` (número; de 0 a 1000; por defecto `5.0`): Tensión de alimentación para el 3 %, V
+- `max_rise_C` (número; de 0 a 200; por defecto `20.0`): Subida máxima admitida en pista y vía, °C
+- `currents` (objeto): A por pin (componente.PIN) o red de KiCad; si falta, usa los picos de la simulación
+- `mesh_mm` (número; de 0 a 20): Lado de la celda cuadrada de las zonas, mm
+- `refine` (sí/no; por defecto `true`): Repetir con la malla a la mitad para medir cuánto cambia
+
+`electronics({"do": "board_check"})`  
+`electronics({"do": "board_check", "supply_V": 5.0, "currents": {"VCC": 1.0}})`  
+`electronics({"do": "board_check", "mesh_mm": 0.5})`  
 
 ### electronics(do="catalog")
 *Catálogo de componentes* · consulta

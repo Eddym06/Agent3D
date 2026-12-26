@@ -272,6 +272,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
 
 
 # El importador de KiCad conoce los tipos sin simular y los conectores; se revisa lo demás sin tropezar con ellos.
+from . import copper as _copper  # noqa: E402,F401
 from . import kicad as _kicad  # noqa: E402,F401
 from . import link as _link  # noqa: E402
 from . import net as _net  # noqa: E402

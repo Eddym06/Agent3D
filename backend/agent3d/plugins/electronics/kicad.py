@@ -35,7 +35,7 @@ _TOKEN = re.compile(r'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+)|([^\s]))',
 _OPEN, _CLOSE = object(), object()
 _SKIP = {
     "fp_line", "fp_poly", "fp_arc", "fp_circle", "fp_rect", "fp_curve", "fp_text_box", "fp_dimension",
-    "filled_polygon", "gr_text", "gr_text_box", "dimension", "model", "embedded_fonts", "effects",
+    "gr_text", "gr_text_box", "dimension", "model", "embedded_fonts", "effects",
     "stroke", "fill", "font", "polyline", "rectangle", "bezier", "circle", "text", "text_box",
 }
 _PART_NUMBERS = {
@@ -229,6 +229,7 @@ def _read_text(path: Path, root: str, versions: set[int]) -> tuple[str, int]:
         raise _fail("kicad_invalid", f"«{path.name}» está vacío.", "Vuelve a guardarlo desde KiCad.")
     try:
         text = path.read_text("utf-8-sig")
+        text = text.replace(")filter_ratio", ")(filter_ratio")  # Una versión de KiCad lo escribe así en las gotas de los pads y lo abre sin quejarse
     except (OSError, UnicodeDecodeError) as exc:
         raise _fail("kicad_invalid", f"«{path.name}» no es texto UTF-8 de KiCad.", "Vuelve a guardarlo desde KiCad.") from exc
     if "\x00" in text:
@@ -545,6 +546,7 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
     zones: list[dict[str, Any]] = []
     edge_exprs: list[dict[str, Any]] = []
     thickness = 1.6
+    copper_layers: list[tuple[float, str]] = []
     try:
         for item in _items(text, "kicad_pcb"):
             tag = item[0]
@@ -552,6 +554,15 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
                 t = _child(item, "thickness")
                 if t is not None and len(t) > 1:
                     thickness = _num(t[1], "grosor")
+            elif tag == "layers":
+                for child in item[1:]:
+                    if isinstance(child, list) and len(child) >= 2 and isinstance(child[1], str) and child[1].endswith(".Cu") and child[1] != "*.Cu":
+                        try:
+                            number = float(child[0])
+                        except (TypeError, ValueError):
+                            number = len(copper_layers)
+                        if child[1] not in {name for _, name in copper_layers}:
+                            copper_layers.append((number, child[1]))
             elif tag == "net":
                 if len(item) >= 3:
                     try:
@@ -592,10 +603,11 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
                 layers = _child(item, "layers")
                 net = _net_ref(_child(item, "net"), netmap)
                 polys = [_pts(p) for p in _children(item, "polygon")]
-                filled = any(isinstance(x, list) and x and x[0] == "filled_polygon" for x in item[1:])
+                fills = [_pts(fp) for fp in _children(item, "filled_polygon")]
+                fills = [p for p in fills if len(p) >= 3]
                 zones.append({
                     "net": net, "layer": layer, "layers": [str(x) for x in layers[1:]] if layers else ([layer] if layer else []),
-                    "polygons": [p for p in polys if len(p) >= 3], "filled": filled,
+                    "polygons": [p for p in polys if len(p) >= 3], "filled_polygons": fills, "filled": bool(fills),
                     "priority": int(_child(item, "priority")[1]) if _child(item, "priority") else 0,
                     "name": _text(item, "name", ""), "keepout": _child(item, "keepout") is not None,
                 })
@@ -657,6 +669,7 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
         arc["mid"] = _conv(*arc["mid"], center)
         arc["end"] = _conv(*arc["end"], center)
         pts = _arc_points(arc["start"], arc["mid"], arc["end"])
+        arc["points"] = [[round(x, 6), round(y, 6)] for x, y in pts]
         arc["length"] = round(sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:], strict=False)), 6)
         arc["type"] = "arc"
     for via in vias:
@@ -670,6 +683,9 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
             conv = [_conv(x, y, center) for x, y in poly]
             pts_all.append(conv)
             area += _area(conv)
+        fills = [[_conv(x, y, center) for x, y in poly] for poly in zone.get("filled_polygons", [])]
+        zone["filled_polygons"] = fills
+        zone["filled_area"] = round(sum(_area(p) for p in fills), 4)
         zone["points"] = pts_all[0] if pts_all else []
         zone["polygons"] = pts_all
         zone["area"] = round(area, 4)
@@ -692,6 +708,7 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
     }
     bounds = outline["bounds"]
     size = [round(bounds[2] - bounds[0], 4), round(bounds[3] - bounds[1], 4)] if bounds else None
+    copper_layers = [name for _, name in sorted(copper_layers, key=lambda x: x[0])] or ["F.Cu", "B.Cu"]
     return {
         "file": path.name, "version": version, "thickness": round(thickness, 4), "size": size,
         "center_kicad": [round(center[0], 4), round(center[1], 4)],
@@ -701,6 +718,7 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
         "nets": nets,
         "tracks": segments + arcs,
         "segments": segments, "arcs": arcs, "vias": vias, "zones": zones,
+        "copper_layers": copper_layers,
         "counts": {"pieces": len(pieces), "nets": len(nets), "pads": pads_total,
                    "tracks": len(segments) + len(arcs), "segments": len(segments), "arcs": len(arcs),
                    "vias": len(vias), "zones": len(zones)},
@@ -1183,6 +1201,85 @@ def _wire_id(net: str, a: str, b: str) -> str:
     return "pcb_w_" + hashlib.sha1(f"{net}|{a}|{b}".encode()).hexdigest()[:12]
 
 
+def _pad_copper_layers(pad: dict[str, Any], piece: dict[str, Any], copper_layers: list[str]) -> list[str]:
+    raw = [str(x) for x in pad.get("layers", [])]
+    if any(x.startswith("*.Cu") for x in raw):
+        return list(copper_layers)
+    found = [x for x in raw if x != "*.Cu" and x.endswith(".Cu")]
+    if not found and pad.get("type") == "smd":
+        found = ["F.Cu" if piece.get("side") == "top" else "B.Cu"]
+    if not found and pad.get("type") == "thru_hole":
+        found = list(copper_layers)
+    ordered = [x for x in copper_layers if x in found]
+    return ordered or found
+
+
+def _copper_snapshot(board: dict[str, Any], piece_for_key: dict[str, dict[str, Any]], cid_for_key: dict[str, str],
+                     pinmap_for_key: dict[str, dict[str, str]]) -> dict[str, Any]:
+    """Geometría de cobre compacta para `electronics.board_check`, en los ejes de Agent3D y sin rutas del equipo."""
+    layers = list(board.get("copper_layers") or ["F.Cu", "B.Cu"])
+    pads = []
+    for key, piece in piece_for_key.items():
+        cid = cid_for_key.get(key, "")
+        pinmap = pinmap_for_key.get(key, {})
+        reference = str(piece.get("reference") or "")
+        for pad in piece.get("pads", []):
+            if pad.get("type") == "np_thru_hole" or not str(pad.get("number") or ""):
+                continue
+            number = str(pad.get("number"))
+            pad_layers = _pad_copper_layers(pad, piece, layers)
+            if not pad_layers:
+                continue
+            pin = pinmap.get(number)
+            x, y = pad.get("x", pad.get("at", [0, 0])[0]), pad.get("y", pad.get("at", [0, 0])[1])
+            pads.append({
+                "id": f"{cid}.{pin}" if cid and pin else f"{reference or cid}.{number}", "cid": cid, "pin": pin,
+                "reference": reference, "number": number, "net": str(pad.get("net") or ""),
+                "x": round(float(x), 6), "y": round(float(y), 6),
+                "size": [round(float(v), 6) for v in pad.get("size", [0.0, 0.0])],
+                "shape": str(pad.get("shape") or "rect"), "angle": round(float(pad.get("angle") or 0.0), 4),
+                "layers": pad_layers, "drill": None if pad.get("drill") is None else round(float(pad["drill"]), 6),
+                "type": str(pad.get("type") or "smd"),
+            })
+    tracks = []
+    for seg in board.get("segments", []):
+        tracks.append({
+            "kind": "segment", "net": str(seg.get("net") or ""), "layer": str(seg.get("layer") or ""),
+            "width": round(float(seg.get("width") or 0.0), 6),
+            "start": [round(float(seg["start"][0]), 6), round(float(seg["start"][1]), 6)],
+            "end": [round(float(seg["end"][0]), 6), round(float(seg["end"][1]), 6)],
+            "length": round(float(seg.get("length") or 0.0), 6),
+        })
+    for arc in board.get("arcs", []):
+        tracks.append({
+            "kind": "arc", "net": str(arc.get("net") or ""), "layer": str(arc.get("layer") or ""),
+            "width": round(float(arc.get("width") or 0.0), 6),
+            "start": [round(float(arc["start"][0]), 6), round(float(arc["start"][1]), 6)],
+            "mid": [round(float(arc["mid"][0]), 6), round(float(arc["mid"][1]), 6)],
+            "end": [round(float(arc["end"][0]), 6), round(float(arc["end"][1]), 6)],
+            "points": [[round(float(x), 6), round(float(y), 6)] for x, y in arc.get("points", [arc["start"], arc["end"]])],
+            "length": round(float(arc.get("length") or 0.0), 6),
+        })
+    vias = [{
+        "net": str(v.get("net") or ""), "x": round(float(v["at"][0]), 6), "y": round(float(v["at"][1]), 6),
+        "size": round(float(v.get("size") or 0.0), 6), "drill": round(float(v.get("drill") or 0.0), 6),
+        "layers": [str(x) for x in v.get("layers", [])],
+    } for v in board.get("vias", [])]
+    zones = []
+    for z in board.get("zones", []):
+        if z.get("keepout"):
+            continue
+        zl = [str(x) for x in z.get("layers", [])] or ([str(z.get("layer"))] if z.get("layer") else [])
+        zones.append({
+            "net": str(z.get("net") or ""), "layers": zl, "name": str(z.get("name") or ""), "priority": int(z.get("priority") or 0),
+            "area": round(float(z.get("area") or 0.0), 4), "filled": bool(z.get("filled_polygons")),
+            "polygons": [[[round(float(x), 6), round(float(y), 6)] for x, y in p] for p in z.get("polygons", [])],
+            "filled_polygons": [[[round(float(x), 6), round(float(y), 6)] for x, y in p] for p in z.get("filled_polygons", [])],
+        })
+    return {"layers": layers, "thickness_mm": round(float(board.get("thickness") or 1.6), 4), "pads": pads, "tracks": tracks,
+            "vias": vias, "zones": zones}
+
+
 def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
     path = _resolve_file(ctx, p.path, ".kicad_pcb")
     scheme_path = _resolve_file(ctx, p.schematic, ".kicad_sch") if p.schematic else None
@@ -1425,7 +1522,8 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
         if cid not in data.components or {**data.types, **catalog()}[data.components[cid].type].get("kind") != "board":
             data.programs.pop(cid, None)
     data.board = new_board | {"piece": piece_id, "geometry": geometry.id, "components": new_components_meta,
-                              "wire_ids": sorted(new_wires), "type_ids": sorted(new_type_set)}
+                              "wire_ids": sorted(new_wires), "type_ids": sorted(new_type_set),
+                              "copper": _copper_snapshot(board, piece_for_key, cid_for_key, pinmap_for_key)}
     data.source = "pcb"
     check(data, ctx.doc, set())
     store(ctx.doc, data)

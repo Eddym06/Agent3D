@@ -5,7 +5,7 @@
 ## Pasos
 1. `electronics(do="catalog")` da los tipos, sus pines con el nombre impreso y de dónde sale cada cifra. No inventes pines.
    Si la placa ya está en KiCad: `electronics(do="import_board", path="placa.kicad_pcb")`. Lee la placa y su esquema si está al lado, mete la pieza con su contorno y grosor y las conexiones; `unmodeled` lista lo que no sabe simular (un transistor no se adivina). Repítelo con la placa cambiada: conserva el programa y los cables de fuera y dice qué cambió. Los resistores, condensadores, bobinas, diodos y LED se reconocen con su valor pero todavía no se simulan.
-2. `electronics(do="apply")` monta todo **de una vez**: `components`, `wires` (`{"from": "uno.D9", "to": "servo.SIG"}`) y `programs`. Lee `warnings` y arréglalos antes de seguir.
+2. `electronics(do="apply")` monta todo **de una vez**: `components`, `wires` (`{"from": "uno.D9", "to": "servo.SIG"}`) y `programs`. Lee `warnings` y arréglalos antes de seguir. Si ya hay placa importada, `electronics(do="board_check")` es un borrador de lo que aguantan pistas, vías y zonas: resistencia, caída, calor y avisos; no mira antenas, interferencias, impedancia ni señales rápidas.
 3. Un servo mueve una junta con `drives`: valor de la junta = `scale` × ángulo del servo + `offset`. La junta tiene que existir (`joints(do="list")`) y tener bien puestos sus límites.
 4. `firmware(do="compile")` y corrige lo que diga ([firmware](firmware.md)).
 5. `electronics(do="start")` enciende: el programa corre en un emulador, a la par que la física. Sujeta la base con `anchors` si ninguna junta la une al suelo.

@@ -330,12 +330,7 @@ def test_demos_counts_without_copying_them():
                 name = found.group(2) if found.group(2) is not None else netmap.get(int(found.group(1)), "")
                 if name:
                     nets.add(name)
-        try:
-            board = read_board(path)
-        except Exception as exc:
-            # El ejemplo RoyalBlue54L-Feather viene con paréntesis de más; se dice, no se arregla en silencio.
-            assert path.name == "RoyalBlue54L-Feather.kicad_pcb" and getattr(exc, "code", "") == "kicad_invalid"
-            continue
+        board = read_board(path)
         assert board["counts"]["pieces"] == alt_pieces, path.name
         assert board["counts"]["pads"] == alt_pads, path.name
         assert board["counts"]["nets"] == len(nets), path.name
