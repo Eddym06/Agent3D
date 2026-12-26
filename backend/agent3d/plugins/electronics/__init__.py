@@ -69,7 +69,7 @@ class ApplyParams(Params):
     components: dict[str, ComponentIn] = Field({}, description="Identificador → componente. Los que ya existen se cambian")
     wires: dict[str, Wire] = Field({}, description="Identificador → {from, to}. Cada extremo es componente.PIN")
     programs: dict[str, ProgramIn] = Field({}, description="Identificador de la placa → programa")
-    types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery o driver")
+    types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor")
     remove: list[str] = Field([], description="Componentes, cables o tipos propios que se quitan. Con un componente se van sus cables y su programa")
     replace: bool = Field(False, description="Empezar de cero en vez de añadir a lo que hay")
 

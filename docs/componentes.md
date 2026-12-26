@@ -4,7 +4,15 @@ Pedido del usuario, 23-12-2026: cada componente lleva dentro su ficha, su lógic
 
 **Hecho el 25-12-2026** (rama `componentes`): cada tipo tiene su carpeta en `electronics/library/ID/` con `ficha.json` (pines, cifras y su origen) y, si se atornilla, `forma.forge` (su forma en ForgeDown, con peso, puntos de montaje y eje). El modelo va en `frontend/src/plugins/electronics/library/ID/modelo.glb`. La lógica son clases comunes en `parts.py` (servo, pantalla, pilas, motor y puente) y las corrientes las calcula `power.py` junto a la física. Lo de abajo sigue siendo el plan para lo que contesta en microsegundos.
 
-**Falta:** que la IA cree un tipo nuevo dentro de un proyecto, con esas clases y sin código libre; y que en el ensamble se vea el modelo detallado en vez de la forma sencilla.
+**Sensores, el mismo día:** diez, con la forma del plan pero sin código por carpeta. La ficha elige un `device` de una lista cerrada; lo que ve en la escena está en `senses.py`, lo que contesta en microsegundos en `firmware/host/devices.mjs` y lo que se dibuja en `sense.ts`. Así la IA puede crear un sensor parecido dentro de un proyecto sin escribir lógica.
+
+**Placas:** once. Ejecutan programa la Uno y la Nano, que llevan el mismo chip. La Mega necesitaría sus temporizadores en el emulador; las ESP32, conectar `esp.mjs` a los tramos de la física.
+
+**Lección:** dos placas salieron con otra forma, y dos con pines cambiados, aunque el comprobador decía CUMPLE. El comprobador solo mira que modelo y ficha casen entre sí. Antes de aceptar un componente, compáralo con la foto, el plano y la tabla de pines del fabricante.
+
+**Lo que no hacen los sensores:** rebotes dobles del sonido, calor de verdad en el PIR, ruido (salvo el LiDAR) ni tiempo de calentamiento. Los rayos chocan con las formas de la física, que parten lo curvo en trozos.
+
+**Falta:** que en el ensamble se vea el modelo detallado en vez de la forma sencilla.
 
 ## Una carpeta por componente
 ```

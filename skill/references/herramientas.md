@@ -1440,7 +1440,7 @@ Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en u
 - `components` (objeto): Identificador → componente. Los que ya existen se cambian
 - `wires` (objeto): Identificador → {from, to}. Cada extremo es componente.PIN
 - `programs` (objeto): Identificador de la placa → programa
-- `types` (objeto): Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery o driver
+- `types` (objeto): Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor
 - `remove` (lista de texto): Componentes, cables o tipos propios que se quitan. Con un componente se van sus cables y su programa
 - `replace` (sí/no; por defecto `false`): Empezar de cero en vez de añadir a lo que hay
 
@@ -1462,7 +1462,7 @@ El circuito entero: componentes, conexiones, programas, avisos de montaje y cóm
 ### electronics(do="read")
 *Leer el montaje encendido* · consulta
 
-Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, juntas y avisos. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos que se pudieron leer en cada pantalla y lo que salió por serie. Úsala para comprobar que el programa hace lo que debe.
+Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, lo que ve cada sensor, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos que se pudieron leer en cada pantalla y lo que salió por serie. Úsala para comprobar que el programa hace lo que debe.
 
 - `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
 

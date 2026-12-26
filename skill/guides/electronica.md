@@ -1,6 +1,6 @@
 # Electrónica del conjunto
 
-**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hay Arduino Uno, servos SG90 y MG90S, pantalla LCD 1602, portapilas de 1, 2 y 4 AA, motor 130 y controlador L298N. Calcula tensiones y corrientes en continua; no calor, picos ni ruido.
+**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hay placas Arduino y ESP32, servos, pantalla LCD 1602, portapilas, motor 130, controlador L298N y diez sensores, con un LiDAR. Calcula tensiones y corrientes en continua; no calor, picos ni ruido.
 
 ## Pasos
 1. `electronics(do="catalog")` da los tipos, sus pines con el nombre impreso y de dónde sale cada cifra. No inventes pines.
@@ -13,13 +13,27 @@
 
 **Alimentación:** cada componente necesita su tensión **y** la masa unida a la de la placa. Sin masa común, la señal no llega. En un Uno el I2C son A4 (SDA) y A5 (SCL).
 
+**Placas:** solo `arduino_uno` y `arduino_nano` ejecutan su programa. Las demás (Mega, Leonardo, Uno R4 y las ESP32) se montan y se cablean, pero dan el aviso `cannot_run`. Prueba la lógica en una de las dos y dilo.
+
+**Sensores:** ven las piezas del conjunto, y el programa los lee como a los de verdad. Colócalos con `pose` o `part`: `sensor.eye` dice por dónde miran. En `read`, cada uno cuenta qué ve; compáralo con lo que leyó el programa.
+| Tipo | Se lee con | Ojo |
+|---|---|---|
+| `hc_sr04` | TRIG y ECHO, `pulseIn` | No ve lo girado ni lo blando; haz de unos 30° |
+| `sharp_gp2y0a21` | `analogRead` | De 10 a 80 cm; más cerca engaña |
+| `ir_obstacle_fc51`, `line_tcrt5000` | digital | Dependen del color de la pieza |
+| `pir_hc_sr501` | digital | Aquí salta con cualquier pieza que se mueva |
+| `dht22`, `light_ldr` | un hilo; analógica | Lo que miden se pone en `props` |
+| `imu_mpu6050` | I2C 0x68 | Nace dormido: escribe 0 en 0x6B. Pégalo a la pieza con `part` |
+| `limit_switch` | `INPUT_PULLUP` | COM a GND, NO al pin; apretado se lee 0 |
+| `lidar_d500` | serie, 230400 | Solo por D0; tramas de 47 bytes |
+
 **Pilas:** `props: {"config": "serie" | "paralelo" | "mixto"}` en `battery_aa_2` y `battery_aa_4`. Serie suma volts; paralelo suma duración; mixto (4) da 3 V y dura el doble. `charge` empieza con las pilas gastadas: prueba con 20 para ver si el montaje aguanta. Une NEG con el GND de la placa.
 
 **Motores:** nunca de un pin a un motor. Con `driver_l298n`: OUT1 y OUT2 al motor, IN1 e IN2 mandan el sentido y PWM en ENA la velocidad. Pierde de 1,5 a 4 V: con 3 V no mueve nada. Con 4 pilas pon `regulator: 0` y une su pin 5V al 5V de la placa. `drives` de un motor lleva `scale` = 1 / reducción.
 
 **Dentro del diseño:** el servo, el motor, los portapilas y el L298N existen en ForgeDown con su peso, sus agujeros y su eje: `use s = biblioteca.servo_mg90s`. Diseña el soporte a su medida, une lo que mueve a `s.brazo`, y en `apply` da `part` (la pieza del cuerpo) y `drives` a la junta `s.giro` con `offset` -90. `forge(do="learn", topic="servo_mg90s")` enseña sus puntos de montaje.
 
-**Falta un componente:** créalo tú. En `apply`, `types: {"servo_mg996r": {ficha}}`, copiando la ficha de uno parecido del catálogo y cambiando nombre, medidas, pines y cifras. `kind` elige la lógica (servo, motor, battery o driver): no se escribe código. Cada cifra lleva `source` con la dirección de la hoja, o `assumed`. Vive en el proyecto y se dibuja como una caja con sus medidas. Si ninguna `kind` sirve, dilo y para.
+**Falta un componente:** créalo tú. En `apply`, `types: {"servo_mg996r": {ficha}}`, copiando la ficha de uno parecido del catálogo y cambiando nombre, medidas, pines y cifras. `kind` elige la lógica (servo, motor, battery, driver o sensor; en un sensor, `device` elige qué siente): no se escribe código. Cada cifra lleva `source` con la dirección de la hoja, o `assumed`. Vive en el proyecto y se dibuja como una caja con sus medidas. Si ninguna `kind` sirve, dilo y para.
 
 **Dónde se dibuja:** sin `part` ni `pose`, delante del conjunto. Con `part` y `pose`, pegado a esa pieza y en sus ejes. Solo con `part`, la pieza del STEP ya es su forma. El origen de cada modelo lo explica `about` en el catálogo.
 

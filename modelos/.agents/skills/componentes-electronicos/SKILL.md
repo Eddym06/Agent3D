@@ -58,6 +58,9 @@ Las órdenes se ejecutan desde la raíz del repositorio.
 - `scripts/kit-electronica.mjs` — piezas reutilizables (PCB, pistas, vías, serigrafía, tiras rectas/acodadas/hembra, SOIC, QFN, SOT-223, SMD, HC-49, borna de tornillo, electrolítico SMD, DIP con zócalo, oreja de servo, tornillo Phillips, muelle, disipador, etiqueta con textura).
 
 ## Lista final antes de entregar
+- [ ] He puesto mi lámina al lado de la foto y del plano **del fabricante de esa placa exacta**, y cada elemento está en su sitio. CUMPLE solo dice que modelo y ficha casan entre sí, no que se parezcan al de verdad.
+- [ ] El orden de los pines sale de la tabla del fabricante, contado desde el conector USB, y no de una placa parecida. Si no la encuentro, lo digo y no la doy por hecha.
+- [ ] `size` incluye las orejas y salientes; el cuerpo lleva su propia medida.
 - [ ] `node modelos/ver-componente.mjs modelos/componentes/ID/modelo.glb` dice `CUMPLE`.
 - [ ] `backend/.venv/Scripts/python scripts/componente.py TIPO` dice `CUMPLE`.
 - [ ] Miraste `vistas.jpg` y `detalle.jpg` en la última vuelta (fondo claro, oscuro, cenital y dorso).
