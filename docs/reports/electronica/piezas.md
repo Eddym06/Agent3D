@@ -29,7 +29,7 @@ Es una referencia de laboratorio, no una certificación. Todo es aproximado y se
 | NMOS, PMOS | curva de salida vs Level 1 de ngspice | menos de 1e-8 % |
 | Optoacoplador | LED + fototransistor vs ngspice | 0,0035 % en Vce |
 | SCR | conducción vs equivalente de codo de ngspice | 1,03 % |
-| Triac | disparo con fuente sinusoidal | **no comprobada**: el disparo en el tiempo se quedó atascado |
+| Triac | disparo con fuente sinusoidal | comprobado en los dos semiciclos contra su codo y su resistencia (26-12-2026); ngspice no trae uno |
 | Relé | bobina RL y conmutación por tiempo | bobina comprobada a mano; contacto con retardo a mano |
 | Operacional | inversor vs fuente E de ngspice | 0,937 % de la amplitud |
 | Comparador | umbral alto/bajo a mano | correcto; sin ngspice |
@@ -64,7 +64,6 @@ sugerencia), dos fuentes enfrentadas a través de 1 Ω (aviso de potencia), nudo
 con `breaks: true`.
 
 ## No comprobado o con límites
-- Triac: no comprobado en el tiempo por un atasco del disparo; se rechaza en la prueba.
 - Oscilador: comparado con la fórmula del 555, no con ngspice.
 - Biestable D y 74HC595: lógica comprobada, no contra ngspice.
 - Relé: contacto y retardo comprobados a mano, no contra un modelo de ngspice.

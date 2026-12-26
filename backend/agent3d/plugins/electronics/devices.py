@@ -1520,6 +1520,7 @@ class Scr(Device):
             i, _ = self._on_current(vak)
             if i < self.ih and vak < self.von + 0.2:
                 self.on = False
+                self.changed = True  # El paso siguiente empieza de nuevo: la tensión salta
         else:
             i = vak * 1e-9
         ig, _ = _smooth_current(vgk, self.vgt, 50.0, 0.05)
@@ -1588,6 +1589,7 @@ class Triac(Device):
             i, _ = self._symmetric(v12)
             if abs(i) < self.ih and abs(v12) < self.von + 0.2:
                 self.on = False
+                self.changed = True  # El paso siguiente empieza de nuevo: la tensión salta
         else:
             i = v12 * 1e-9
         vg1 = self.v(voltages, "G") - self.v(voltages, "MT1")

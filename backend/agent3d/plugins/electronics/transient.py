@@ -741,7 +741,7 @@ class Network:
                 predicted = x[free] + prev_deriv[free] * step
                 scale = self.vntol + self.reltol * np.maximum(np.abs(x_new[free]), np.abs(x[free]))
                 err = float(np.max(np.abs(x_new[free] - predicted) / scale))
-            if err > 1.0:
+            if err > 1.0 and step > 2 * self.dt_min:  # Con el paso mínimo se acepta: es un salto, y encoger más no acaba nunca
                 rejected += 1
                 factor = max(0.15, min(0.8, 0.9 / math.sqrt(err)))
                 dt = max(self.dt_min, step * factor)
@@ -990,7 +990,7 @@ class Network:
                 predicted = self.x + prev_deriv * step
                 scale = self.vntol + self.reltol * np.maximum(np.abs(x_new[: self.nodes]), np.abs(self.x[: self.nodes]))
                 err = float(np.max(np.abs(x_new[: self.nodes] - predicted[: self.nodes]) / scale))
-            if err > 1.0:
+            if err > 1.0 and step > 2 * self.dt_min:  # Con el paso mínimo se acepta: es un salto, y encoger más no acaba nunca
                 rejected += 1
                 factor = max(0.15, min(0.8, 0.9 / math.sqrt(err)))
                 dt = max(self.dt_min, step * factor)
