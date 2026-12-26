@@ -401,6 +401,10 @@ class Mesh:
         watts: dict[str, float] = {}
         for cid, w in zip(self.warms, look["watts"], strict=True):
             watts[cid] = watts.get(cid, 0.0) + abs(w)
+        for cid, (kind, limits, pins) in self.kinds.items():
+            if kind == "regulator" and cid in watts:  # Lo que gasta él mismo va a masa, también cuando no da nada. El motor ya cuenta su paso de IN a OUT si conduce
+                own, given = limits.get("iq", 0.0), dict(zip(self.flow, look["amps"], strict=True)).get(cid, 0.0)
+                watts[cid] += own * max(volts.get(pins["OUT" if given > own / 2 else "IN"], 0.0) - volts.get(pins["GND"], 0.0), 0.0)
         # Media de verdad desde la última mirada: con pulsos, un instante no dice nada
         every = LOOK_EVERY * 0.005 * self.hurry
         on_plate = self.plate.step(watts, every) if self.plate else {}

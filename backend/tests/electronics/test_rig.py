@@ -164,3 +164,11 @@ def test_supply_fuse_and_servo_without_board(montar):
     print(warnings, out["components"], out["warnings"])
     assert out["components"]["s"]["powered"] and out["components"]["fu"]["blown"] and out["components"]["r"]["current_mA"] < 1
     assert "fuse_blown" in [w["code"] for w in out["warnings"]]
+
+
+def test_a_regulator_heats_with_what_it_uses_itself(montar):
+    """12 V a 5 V con 100 Ω: 50 mA por 7 V, más su propio consumo por 12 V."""
+    _, out = montar({"s": {"type": "supply", "props": {"volts": 12}}, "u": {"type": "regulator", "props": {"iq": 0.01}}, "r": {"type": "resistor", "props": {"resistance": 100}}},
+                    [("s.POS", "u.IN"), ("s.NEG", "u.GND"), ("u.OUT", "r.1"), ("r.2", "s.NEG")], code=False)
+    u = out["components"]["u"]
+    assert u["power_mW"] == pytest.approx(7 * 50 + 12 * 10, rel=0.02)

@@ -19,7 +19,7 @@ from ...core.errors import A3DError
 C0 = 299_792_458.0
 FR4, TAND = 4.3, 0.02  # Lo que se supone si la placa no dice su aislante
 CELL = 0.1  # mm: finura con la que se mira si hay cobre debajo
-NOTE = "Borrador: líneas sin vías ni diafonía, barniz sin contar y chips ideales. Compara con la calculadora del fabricante de la placa antes de pedirla."
+NOTE = "Borrador: líneas sin vías ni diafonía, rebote sin contar pérdidas (sale algo peor de lo que es), barniz sin contar y chips ideales. Compara con la calculadora del fabricante de la placa antes de pedirla."
 PAIRS = ((r"\+$", "-"), (r"_P$", "_N"), (r"(?<=[A-Z\d])P$", "N"), (r"DP$", "DM"), (r"_P(?=[_.\d])", "_N"))
 
 
