@@ -1,9 +1,9 @@
 /** Modelos propios de reserva y geometría de cables. Sin marcas ni piezas de terceros. */
 import {
-  BoxGeometry, type BufferGeometry, CatmullRomCurve3, Group, type Material, Mesh, MeshStandardMaterial,
+  BoxGeometry, type BufferGeometry, CatmullRomCurve3, Group, type Material, Mesh, MeshStandardMaterial, SphereGeometry,
   TubeGeometry, Vector3,
 } from "three";
-import type { TypeSpec } from "./types";
+import type { Component, DeviceState, TypeSpec } from "./types";
 
 export interface Model { group: Group; update: (state: unknown) => boolean; dispose: () => void }
 
@@ -32,8 +32,28 @@ function plain(spec: TypeSpec): Model {
   return k.done();
 }
 
-export function build(_type: string, spec: TypeSpec): Model {
-  return plain(spec);
+export const LED_COLORS: Record<string, string> = { red: "#ff3b30", green: "#3dff6a", blue: "#3f7bff", white: "#f4f7ff", yellow: "#ffd23b" };
+export const ledColor = (c: Component, spec: TypeSpec) => LED_COLORS[String(c.props.color ?? spec.props.color?.default)] ?? LED_COLORS.red!;
+
+/** Un LED: su bombilla brilla según la corriente. */
+function led(spec: TypeSpec, color: string): Model {
+  const k = new Kit(), glow = mat(color, 0.35), r = Math.min(spec.size[0], spec.size[1]) / 2;
+  k.add(new SphereGeometry(r, 20, 12), glow, 0, 0, r);
+  glow.emissive.set(color);
+  glow.emissiveIntensity = 0;
+  let last = 0;
+  return k.done((state) => {
+    // El ojo no ve la corriente en línea recta: con un décimo aún se ve bien encendido
+    const light = Math.round(Math.sqrt((state as DeviceState | null)?.light ?? 0) * 20) / 20;
+    if (light === last) return false;
+    last = light;
+    glow.emissiveIntensity = light * 2.5;
+    return true;
+  });
+}
+
+export function build(_type: string, spec: TypeSpec, c: Component): Model {
+  return spec.device === "led" ? led(spec, ledColor(c, spec)) : plain(spec);
 }
 
 // --- Cables -----------------------------------------------------------------------------------

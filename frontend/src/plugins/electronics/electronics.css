@@ -56,6 +56,13 @@
 .elec-live > time { flex: 1; margin-left: 4px; }
 .elec-live > strong { margin-left: 4px; }
 .elec-stale { display: grid; gap: 6px; }
+.elec-loose { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.elec-loose li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.elec-loose b { flex: 0 1 auto; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.elec-loose .ui-slider { flex: 1 1 80px; min-width: 0; }
+.elec-loose li > span:last-child { margin-left: auto; color: var(--text-muted); font: 500 12px var(--font-mono); white-space: nowrap; }
+.elec-loose li > [data-warn] { color: var(--warn); }
+.elec-led { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .elec-states { gap: 12px; }
 .elec-states li { display: grid; gap: 4px; }
 .elec-states li > div { display: flex; justify-content: space-between; gap: 8px; }

@@ -4,7 +4,7 @@ import type { Vec3 } from "../../core/scene";
 export interface PinSpec { role: "source" | "ground" | "gpio" | "power" | "signal" | "bus" | "motor" | "output" | "data" | "none"; bus?: "sda" | "scl"; volts?: number; at: Vec3; out?: Vec3 }
 export interface PropSpec { default: number | string; min?: number; max?: number; unit?: string; text: string; options?: string[] }
 export interface TypeSpec {
-  name: string; kind: "board" | "servo" | "lcd" | "battery" | "motor" | "driver" | "sensor"; about: string; size: Vec3; exit: Vec3; props: Record<string, PropSpec>; pins: Record<string, PinSpec>;
+  name: string; kind: "board" | "servo" | "lcd" | "battery" | "motor" | "driver" | "sensor" | "device" | "connector" | "unfitted" | "unmodeled"; /** Pieza suelta: qué es. */ device?: string; about: string; size: Vec3; exit: Vec3; props: Record<string, PropSpec>; pins: Record<string, PinSpec>;
   figures: { what: string; value: string; source?: string; assumed?: boolean }[]; lcd?: LcdSpec; battery?: { count: number }; sensor?: SensorSpec;
 }
 export interface SensorSpec {
@@ -32,6 +32,8 @@ export interface SensorState {
   powered: boolean; distance_mm?: number | null; hit?: Vec3 | null; out_V?: number; detected?: boolean; dark?: boolean; times?: number; temp_C?: number; humidity_pct?: number;
   lux?: number; accel_g?: Vec3; gyro_dps?: Vec3; pressed?: boolean; nearest_mm?: number | null; nearest_deg?: number; turns?: number; reaches_program?: boolean; scan?: number[];
 }
-export type PartState = SensorState | BoardState | ServoState | LcdState | BatteryState | MotorState | DriverState;
+/** Pieza suelta. `light`: brillo del LED, 1 el de su corriente nominal. */
+export interface DeviceState { volts?: number; current_mA?: number; power_mW?: number; light?: number; blown?: boolean; pins_V?: Record<string, number> }
+export type PartState = DeviceState | SensorState | BoardState | ServoState | LcdState | BatteryState | MotorState | DriverState;
 export interface LcdState { powered: boolean; lines: string[]; backlight: boolean; on: boolean; cells: number[][] | null; glyphs: number[] | null }
 export interface BenchState { components: Record<string, PartState>; warnings: Warn[]; fault?: string; lost?: boolean }

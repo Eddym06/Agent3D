@@ -3,12 +3,12 @@ import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Trash, Warn
 import { useEffect, useRef, useState } from "react";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
-import { Button, Empty, Field, IconButton, MenuButton } from "../../ui";
+import { Button, Empty, Field, IconButton, MenuButton, Slider, Switch } from "../../ui";
 import { controlLive, useLive } from "../motion/live";
 import { drawLcd } from "./lcd";
-import { wireColor } from "./models";
+import { ledColor, wireColor } from "./models";
 import { addComponent, apply, freeId, start, useBench, useCircuit, useElectronics } from "./state";
-import type { BatteryState, BoardState, Catalog, Circuit, DriverState, LcdState, MotorState, PartState, SensorState, ServoState, TypeSpec, Warn } from "./types";
+import type { BatteryState, BoardState, Catalog, Circuit, DeviceState, DriverState, LcdState, MotorState, PartState, SensorState, ServoState, TypeSpec, Warn } from "./types";
 import "./electronics.css";
 
 const nameOf = (c: Circuit, catalog: Catalog | null, id: string) => c.components[id]?.name || catalog?.[c.components[id]?.type ?? ""]?.name || id;
@@ -27,6 +27,39 @@ function Figures({ name, bad = "", rows }: { name: string; bad?: string; rows: [
       <div><b>{name}</b><span data-warn={bad ? true : undefined}>{bad}</span></div>
       <dl>{rows.map(([label, value, unit]) => <div key={label}><dt>{t(label)}</dt><dd>{value} <small>{unit}</small></dd></div>)}</dl>
     </li>
+  );
+}
+
+const FEW = 12;
+const flows = (mA: number) => (Math.abs(mA) >= 1000 ? `${num(mA / 1000, 2)} A` : `${num(mA, Math.abs(mA) < 10 ? 2 : 0)} mA`);
+
+/** Las piezas sueltas, en una línea cada una: puede haber cientos. Los botones y potenciómetros se mueven desde aquí. */
+function Loose({ ids, bench, circuit, catalog }: { ids: string[]; bench: Record<string, PartState>; circuit: Circuit; catalog: Catalog }) {
+  const [all, setAll] = useState(false);
+  if (!ids.length) return null;
+  const value = (id: string, key: string) => Number(circuit.components[id]!.props[key] ?? catalog[circuit.components[id]!.type]!.props[key]?.default ?? 0);
+  const give = (id: string, key: string, v: number) => void apply({ components: { [id]: { props: { [key]: v } } } });
+  const rank = (id: string) => { const d = catalog[circuit.components[id]!.type]!.device; return d === "switch" || d === "potentiometer" ? 0 : d === "supply" ? 1 : d === "led" ? 2 : 3; };
+  const sorted = [...ids].sort((a, b) => rank(a) - rank(b));
+  return (
+    <>
+      <h3 className="elec-title">{t("elec.loose")}</h3>
+      <ul className="elec-loose">
+        {(all ? sorted : sorted.slice(0, FEW)).map((id) => {
+          const s = bench[id] as DeviceState, c = circuit.components[id]!, spec = catalog[c.type]!, name = nameOf(circuit, catalog, id);
+          return (
+            <li key={id}>
+              <b>{name}</b>
+              {spec.device === "led" && <i className="elec-led" style={{ background: ledColor(c, spec), opacity: 0.15 + 0.85 * Math.min(Math.sqrt(s.light ?? 0), 1) }} aria-hidden />}
+              {spec.device === "switch" && <Switch label={t("elec.closed", { name })} checked={value(id, "closed") > 0.5} onChange={(on) => give(id, "closed", on ? 1 : 0)} />}
+              {spec.device === "potentiometer" && <Slider label={name} value={value(id, "position")} min={0} max={1} format={(v) => `${num(v * 100, 0)} %`} onCommit={(v) => give(id, "position", v)} />}
+              <span data-warn={s.blown || undefined}>{s.blown ? t("elec.blown") : s.volts !== undefined ? `${num(s.volts, 2)} V · ${flows(s.current_mA ?? 0)}` : ""}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {ids.length > FEW && <Button variant="ghost" onClick={() => setAll(!all)}>{all ? t("elec.less") : t("elec.more", { n: ids.length - FEW })}</Button>}
+    </>
   );
 }
 
@@ -114,9 +147,10 @@ export function RunPanel() {
       <ul className="elec-states">
         {Object.entries(bench.components).map(([id, s]) => {
           const spec = catalog?.[circuit.components[id]?.type ?? ""];
-          return spec && <Row key={id} id={id} state={s} spec={spec} name={nameOf(circuit, catalog, id)} />;
+          return spec && spec.kind !== "device" && <Row key={id} id={id} state={s} spec={spec} name={nameOf(circuit, catalog, id)} />;
         })}
       </ul>
+      {catalog && <Loose ids={Object.keys(bench.components).filter((id) => catalog[circuit.components[id]?.type ?? ""]?.kind === "device")} bench={bench.components} circuit={circuit} catalog={catalog} />}
       <p className="muted">{t("elec.estimate")}</p>
     </>
   );
