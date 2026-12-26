@@ -17,7 +17,8 @@ Actualizado: 26-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - Visto en Chrome: los LED brillan según su corriente, los botones hacen girar el motor en los dos sentidos y los avisos salen de lo más forzado a lo menos.
 - La placa se ve con los modelos 3D del KiCad instalado. Visto en Chrome con las dos placas pequeñas.
 - Cámara térmica: cada pieza se pinta por sus grados estimados, con botón y para la IA. Vista con un puente H de internet moviendo un motor con un Uno.
-- No se simulan reguladores conmutados, procesadores ni señales de alta velocidad. Ninguna placa se ha comparado con la de verdad.
+- En la rama `calor-placa`, sin unir: el calor pasa por la placa y cambia cómo conduce cada pieza; reguladores conmutados promediados; el ATmega328P y el ATmega2560 sueltos ejecutan su programa; señales rápidas en `electronics.board_check`; cifras leídas de 25 hojas de datos y `electronics.figures` para que la IA traiga las demás.
+- Los demás procesadores no se simulan. Ninguna placa se ha comparado con la de verdad.
 
 ## Componentes sincronizados con `kicad-ai-components` (26-12-2026)
 - **Al arrancar** se busca esa carpeta en el equipo, se baja su última versión y se trae lo nuevo que cumple. Nunca pisa, borra ni ejecuta nada de allí. Con la carpeta real: 28 piezas iguales y dos por mandar (SG90 y LCD); el arranque se alarga unos 5 s con el equipo cargado.

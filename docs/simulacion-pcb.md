@@ -12,13 +12,14 @@ Medido el 26-12-2026 en el equipo del dueño, con otros programas abiertos. «C�
 | Luna, un corazón de LED (sencilla) | 33 de 35 | 5 ms | 0,010 V como mucho (0,17 %) |
 | Puente H con motor (control de motores) | 26 de 28 | 2 a 4 ms | 0,003 V como mucho donde pasa corriente |
 | Jetson AGX Thor, ejemplo de KiCad (1125 piezas) | unas 790; 113 no se montan (DNP), el resto son conectores y chips sin modelo | 0,13 a 0,16 s, midiendo el calor (antes 84 ms) | 173 de 182 nudos a menos de 0,010 V |
+| La misma, encendida con una sola fuente de 20 V y sus 8 reguladores conmutados | igual | 0,19 a 0,21 s ya encendida; el primer medio segundo, casi 3 s | sin comparar |
 | La misma, con un Arduino Uno moviendo 12 MOSFET por PWM | igual | 0,43 a 0,47 s con el emulador y los mensajes, midiendo el calor de cada pieza | sin comparar con el PWM en marcha |
 | Kamocat, puente H de internet (github.com/kamocat/hbridge) con Uno, fuente y motor | 30 piezas: 4 MOSFET, bipolares, 74HC00 y regulador de 5 V | 0,53 a 0,65 s con el emulador y los mensajes, con PWM de 490 Hz | salida 0,05 V de media con 1 A; calor de un MOSFET, 3 % |
 
 En el navegador, la Jetson sin Arduino va a 1,01 veces el tiempo real y 44 imágenes por segundo. Tarda unos 13 s en importarse y 2,7 s en encender.
 
 **Qué hay que saber de esas cifras:**
-- En la Jetson, los reguladores conmutados no se simulan: se pusieron diez fuentes en sus salidas. Los procesadores, el USB y los demás chips de alta velocidad tampoco.
+- En la Jetson, las filas primera y tercera ponen diez fuentes en las salidas de los reguladores. Su procesador, el USB y los demás chips grandes no se simulan: no consumen nada, y los reguladores van casi en vacío.
 - El primer tramo de 5 ms cuesta más (unos 110 ms): se preparan las combinaciones. Se nota como un tirón al encender.
 - De los nueve nudos con más error, cinco quedan entre un LED y un transistor apagados: no pasa corriente y su tensión no dice nada. Llegan a 1,1 V de diferencia.
 - En la Luna, ocho resistencias y el fusible no traen valor en KiCad: se suponen 1 kΩ y 1 A, y se dice. En el puente H, el tiristor se cambió por un diodo en los dos lados para poder comparar.
@@ -33,10 +34,29 @@ La placa importada se dibuja con **los modelos 3D del KiCad instalado**: `electr
 - Si se mueve una pieza en Agent3D, el dibujo no la sigue: manda el sitio que tiene en KiCad.
 
 ### Cámara térmica
-El termómetro del panel Montaje, o `electronics.thermal`, pinta cada pieza por sus grados, con leyenda y las cinco más calientes. Lo que no tiene datos de calor (la placa, chips, conectores, Arduino y motor) sale gris.
+El termómetro del panel Montaje, o `electronics.thermal`, pinta cada pieza por sus grados, con leyenda y las cinco más calientes. La placa también se pinta. Lo que no tiene datos de calor (chips, conectores, Arduino y motor) sale gris.
 - El motor suma los vatios de cada pieza en cada salto, no en un instante: con PWM es lo que cuenta. Un MOSFET suma los de su diodo interno.
-- Los grados salen de esos vatios y de cifras típicas de su encapsulado (K/W y segundos, `PACKAGES` en `rig.py`). Sin disipador y con el aire a 25 °C.
+- Los grados salen de esos vatios y de cifras típicas de su encapsulado (`PACKAGES` en `warmth.py`) o de la `rth_ja` de su hoja. Sin disipador y con el aire a 25 °C.
+- El calor pasa por la placa de una pieza a otra: una rejilla de unas 1600 celdas con el cobre de cada sitio (`electronics/warmth.py`). Menos del 5 % de error frente a la solución exacta de un punto caliente en una lámina; 0,16 ms por paso con 800 piezas.
+- **El calor cambia cómo conduce cada pieza** (diodos, transistores, MOSFET, LED y reguladores), con las leyes de SPICE: un MOSFET caliente resiste más y se calienta más. Uniones a menos de 3 mV de ngspice a 25 y 100 °C.
+- El calor tarda minutos. `electronics.thermal` con `speed` (hasta 100) acelera solo el calor, y `settled` dice a cuántos grados acabará cada pieza.
 - Visto en Chrome con Kamocat y el motor frenado a 1,2 A: `Q8` disipa 0,33 W y sube a 41 °C en 90 s; el regulador, a 32 °C. 10 s simulados tardan 9,8 s de reloj con la página abierta. Frente a ngspice solo se han comparado los vatios; los grados, con nada real.
+
+### Reguladores conmutados
+`electronics/switching.py` pone la media de cada regulador, sin sus pulsos: tensión de salida según su divisor, corriente de entrada según su rendimiento, límite de corriente, tensión mínima, pata de encendido, arranque suave y calor. Reconoce 179 de los 350 reguladores conmutados de KiCad con bobina fuera o dentro.
+- Medido: 5,03 V con 1 A, corta a 3 A en corto, no arranca con 4 V. Un regulador suelto se calcula a más de 200 veces el tiempo real. En la Jetson, seis de ocho dan su tensión; `U65` se queda en 19,6 V porque pide 20,4 con 20 V de entrada, y `U11` y `U75` siguen apagados porque los manda un chip que no se simula o su divisor de encendido no llega al umbral.
+- Límites: solo reductores y elevadores. El rizado sale de una fórmula. La respuesta a un golpe de carga no se ha comparado. Las cifras de la tabla son de catálogo y no se han leído en su hoja, salvo la referencia del SiC431.
+- La pata de encendido que solo va a chips sin simular se da por encendida.
+
+### Procesadores
+Un ATmega328P o un ATmega2560 suelto en una placa de KiCad ejecuta su programa con el mismo emulador que el Uno y el Mega (`electronics/processors.py`). Vive de su pata VCC: a 3,3 V sus pines dan 3,3 V, y sin tensión no hace nada. Se le pone el programa con `electronics.apply`, como a un Arduino, y los pines llevan el nombre de Arduino.
+- Límites: siempre a 16 MHz aunque lleve otro cristal, y consumo supuesto de 12 mA a 5 V. Los demás procesadores (ESP32, STM32, el módulo Jetson) no ejecutan nada ni consumen.
+
+### Señales rápidas
+`electronics.board_check` con `rise_ns` (lo que tarda el flanco) mira las pistas como líneas (`electronics/signals.py`): impedancia, retardo, pérdida, rebote al final, y en los pares su impedancia y su desajuste. Avisa de lo que rebota, de los pares descuadrados y de las pistas sin plano debajo.
+- La sección de cada pista se resuelve como campo eléctrico, con las capas y aislantes del archivo de KiCad. Frente a las soluciones conocidas: menos de 1,5 % sobre un plano y menos de 3,5 % entre dos. El rebote, a menos del 1 % de ngspice.
+- En la Jetson encuentra 107 pares, de 79 a 105 Ω; lo normal en pares de ese tipo es de 85 a 100. Toda la placa, 9 s.
+- Límites: es un cálculo aparte, no entra en la simulación en vivo. Sin vías, sin interferencia entre señales y sin lo que hay dentro de los chips. Una red con ramas se calcula como una línea seguida.
 
 ### Cómo está hecho
 - `firmware/host/solver.mjs`: el motor. `rig.mjs`: el proceso que lleva el circuito y todas las placas emuladas. `electronics/fast.py`: de las piezas al motor, y de las piezas a ngspice para comprobar. `electronics/rig.py`: lo une al montaje en vivo.
@@ -49,7 +69,7 @@ El termómetro del panel Montaje, o `electronics.thermal`, pinta cada pieza por 
 - Transistores sin efecto Early ni capacidad puerta-drenador; las uniones no guardan carga.
 - Los sensores hablan con el programa, pero no mueven el circuito analógico.
 - La corriente de un pin es la media del tramo de 5 ms. Con varias placas, una puede ir unos microsegundos por delante.
-- Los grados de cada pieza son una estimación: al aire, sin disipador y sin que una caliente a la de al lado. El calor aún no cambia cómo conduce. KiCad no da ningún dato de calor.
+- Los grados son una estimación: aire quieto, sin disipador y con cifras típicas si no hay hoja. KiCad no da ningún dato de calor. No se ha comparado con ninguna placa real.
 - La bobina de los motores es supuesta. Se avisa de una pieza forzada, pero sigue funcionando: solo el fusible se funde.
 
 ## La idea
@@ -119,7 +139,9 @@ La tarjeta gráfica no ayuda en una sola placa: mandar y recoger el trabajo cues
 | 4. Leer la placa de KiCad | Hecho |
 | 5. Pistas: caída de voltaje y calor | Hecho (`electronics.board_check`) |
 | 6. **Motor rápido** | Hecho |
-| 7. Reguladores conmutados promediados | Sin empezar; hoy se pone una fuente en su salida |
+| 7. Reguladores conmutados promediados | Hecho: reductores y elevadores |
+| 7b. Procesadores | ATmega328P y ATmega2560 |
+| 7c. Señales rápidas | Primera versión, en la comprobación de la placa |
 | 8. Osciloscopio y avisos en la placa 3D | Por aprobar |
 
 El 6 va en el proceso del emulador por dos razones: cada cambio de un pin entra en el circuito en su instante exacto, sin mandar mensajes entre programas, y Node ya convierte ese código en código máquina, así que no hace falta añadir un compilador.
@@ -144,4 +166,4 @@ Cuando la hoja solo garantiza un máximo o un mínimo se usa ese y va anotado en
 La `rth_ja` de la hoja cambia los grados en vivo, repartida entre el aire y la placa. Nunca cuenta menos de la mitad de la típica: algunas hojas miden sobre una placa llena de cobre.
 
 ## Límites que no se van a quitar
-Es una estimación: no certifica una placa. No se simulan antenas, interferencias, impedancia ni señales de alta velocidad. Un chip sin modelo se ve, está conectado y sale marcado «sin simular».
+Es una estimación: no certifica una placa. No se simulan antenas ni interferencias; las señales rápidas se calculan aparte y son un borrador. Un chip sin modelo se ve, está conectado y sale marcado «sin simular».

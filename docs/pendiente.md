@@ -5,7 +5,7 @@ Actualizado el 26-12-2026. Es la única lista completa de lo que falta. Los deta
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
-**La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. La cámara térmica está en la rama `camara-termica`. *Dueño, dar el visto bueno para unirla.*
+**La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. El calor por la placa, los reguladores conmutados, los procesadores ATmega y las señales rápidas están en la rama `calor-placa`. *Dueño, dar el visto bueno para unirla.*
 - [ ] Modelos 3D de ocho piezas básicas (resistencia, condensador, LED, diodo, transistor, MOSFET, botón y potenciómetro), en la rama `componentes-basicos`. *Dueño, mirar las láminas; después, el orquestador las une.*
 
 En la simulación mecánica, lo siguiente es la fatiga (punto 3).
@@ -64,10 +64,11 @@ Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas
 
 ## 8. Electrónica
 Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulados. También los componentes (E-2) y la energía en continua (E-4). Falta:
-- [ ] Reguladores conmutados promediados: hoy hay que poner una fuente en su salida. *Orquestador.*
 - [ ] Osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
-- [ ] Calor de la placa entera: que pase de una pieza a otra y cambie cómo conducen; después, el aire que la enfría. *Sin aprobar.*
-- [ ] Reguladores conmutados promediados y cifras leídas de las hojas de datos. *Sin aprobar.*
+- [ ] El aire que enfría la placa: `Warmth(air=…)` es donde se unirá el simulador de aire. *Orquestador.*
+- [ ] Reguladores conmutados: comparar un golpe de carga con ngspice, los que invierten o aíslan, y leer sus cifras en las hojas. *Orquestador.*
+- [ ] Procesadores: ESP32 y STM32, y que los chips sin simular gasten su corriente. *Orquestador.*
+- [ ] Señales rápidas: vías, interferencia entre pistas vecinas y redes con ramas. *Orquestador.*
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
 - [ ] Quitar `firmware/host/circuit.mjs`: borrador anterior que nadie usa. *Orquestador.*
