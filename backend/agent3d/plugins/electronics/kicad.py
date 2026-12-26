@@ -32,6 +32,7 @@ SCH_VERSIONS = {
     20211123, 20230121, 20230819, 20231120, 20240108, 20241229, 20250114, 20250610, 20250901, 20260101,
 }
 _TOKEN = re.compile(r'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+)|([^\s]))', re.S)
+_PAREN = re.compile(r'"(?:[^"\\]|\\.)*"|[()]', re.S)
 _OPEN, _CLOSE = object(), object()
 _SKIP = {
     "fp_line", "fp_poly", "fp_arc", "fp_circle", "fp_rect", "fp_curve", "fp_text_box", "fp_dimension",
@@ -90,40 +91,34 @@ def _unescape(text: str) -> str:
     return "".join(out)
 
 
-def _tokens(text: str) -> Iterator[Any]:
-    pos = 0
-    for m in _TOKEN.finditer(text):
-        pos = m.end()
-        a, b, quoted, atom, odd = m.groups()
-        if a:
-            yield _OPEN
-        elif b:
-            yield _CLOSE
-        elif quoted is not None:
-            yield _unescape(quoted)
-        elif atom is not None:
-            yield atom
-        elif odd is not None:
-            raise _fail("kicad_invalid", "El archivo de KiCad tiene un carácter que no se puede leer.", "Vuelve a guardarlo desde KiCad.")
-        if pos >= len(text):
-            break
-    if pos < len(text) and text[pos:].strip():
-        raise _fail("kicad_invalid", "Sobran datos después del final del archivo de KiCad.", "Vuelve a guardarlo desde KiCad.")
-
-
 class _Reader:
+    """Va leyendo el archivo de arriba abajo. Lo que no se usa se salta sin trocearlo: en una placa grande es casi todo."""
+
     def __init__(self, text: str, root: str) -> None:
-        self.it = _tokens(text)
+        self.text = text
+        self.pos = 0
         self.root = root
         self.look: Any = None
-        self.end = False
+
+    def _next(self) -> Any:
+        m = _TOKEN.match(self.text, self.pos)
+        if m is None:
+            return None
+        self.pos = m.end()
+        kind = m.lastindex
+        if kind == 1:
+            return _OPEN
+        if kind == 2:
+            return _CLOSE
+        if kind == 3:
+            return _unescape(m[3])
+        if kind == 4:
+            return m[4]
+        raise _fail("kicad_invalid", "El archivo de KiCad tiene un carácter que no se puede leer.", "Vuelve a guardarlo desde KiCad.")
 
     def peek(self) -> Any:
-        if self.look is None and not self.end:
-            try:
-                self.look = next(self.it)
-            except StopIteration:
-                self.end = True
+        if self.look is None:
+            self.look = self._next()
         return self.look
 
     def take(self) -> Any:
@@ -180,14 +175,16 @@ class _Reader:
 
     def _skip(self) -> None:
         depth = 1
-        while depth:
-            token = self.take()
-            if token is None:
-                raise _fail("kicad_invalid", "Falta cerrar una lista en el archivo de KiCad.", "El archivo está cortado o dañado.")
-            if token is _OPEN:
+        for m in _PAREN.finditer(self.text, self.pos):
+            c = m[0]
+            if c == "(":
                 depth += 1
-            elif token is _CLOSE:
+            elif c == ")":
                 depth -= 1
+                if not depth:
+                    self.pos = m.end()
+                    return
+        raise _fail("kicad_invalid", "Falta cerrar una lista en el archivo de KiCad.", "El archivo está cortado o dañado.")
 
 
 def _items(text: str, root: str) -> Iterator[list[Any]]:

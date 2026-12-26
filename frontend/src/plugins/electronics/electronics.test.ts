@@ -4,7 +4,7 @@ import { cellWays, hasModel } from "./library";
 import { lines, tokens } from "./highlight";
 import { glyph } from "./lcd";
 import { messages } from "./messages";
-import { wireCurve } from "./models";
+import { rooms, wireCurve } from "./models";
 import { freeId } from "./state";
 
 it("colorea sin perder ni un carácter", () => {
@@ -52,4 +52,12 @@ it("no repite identificadores y los textos están en los dos idiomas", () => {
   expect(freeId("servo", {})).toBe("servo");
   expect(freeId("servo", { servo: 1, servo2: 1 })).toBe("servo3");
   expect(Object.keys(messages.en).sort()).toEqual(Object.keys(messages.es).sort());
+});
+
+it("una pieza de placa ocupa lo que abarcan sus pads, aunque esté girada", () => {
+  const s = Math.SQRT1_2, pad = (x: number, y: number) => ({ cid: "R1", x, y, size: [1, 1] as [number, number] });
+  const room = rooms({ components: { R1: { type: "resistor", name: "", part: "pcb", pose: { position: [10, 5, 1.6], quat: [0, 0, s, s] }, props: {}, drives: null } }, wires: {}, programs: {}, board: { piece: "pcb", copper: { pads: [pad(10, 3), pad(10, 7)] } } }).get("R1")!;
+  expect(room.center.map((v) => Math.round(v * 100) / 100 + 0)).toEqual([0, 0]);
+  expect(room.size[0]).toBeCloseTo(5);
+  expect(room.size[1]).toBeCloseTo(1);
 });

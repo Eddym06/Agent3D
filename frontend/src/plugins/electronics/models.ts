@@ -1,9 +1,10 @@
 /** Modelos propios de reserva y geometría de cables. Sin marcas ni piezas de terceros. */
 import {
-  BoxGeometry, type BufferGeometry, CatmullRomCurve3, Group, type Material, Mesh, MeshStandardMaterial, SphereGeometry,
+  BoxGeometry, type BufferGeometry, CatmullRomCurve3, Group, type Material, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry,
   TubeGeometry, Vector3,
 } from "three";
-import type { Component, DeviceState, TypeSpec } from "./types";
+import type { Vec3 } from "../../core/scene";
+import type { Circuit, Component, DeviceState, TypeSpec } from "./types";
 
 export interface Model { group: Group; update: (state: unknown) => boolean; dispose: () => void }
 
@@ -24,11 +25,29 @@ class Kit {
   done(update: Model["update"] = () => false): Model { return { group: this.group, update, dispose: () => this.trash.forEach((x) => x.dispose()) }; }
 }
 
+export interface Room { center: [number, number]; size: Vec3 }
+/** Lo que ocupa cada pieza de una placa, visto desde ella: la caja que abarca sus pads, y un alto que le pega. */
+export function rooms(circuit: Circuit): Map<string, Room> {
+  const boxes = new Map<string, [number, number, number, number]>(), out = new Map<string, Room>();
+  for (const { cid, x, y, size } of circuit.board?.copper?.pads ?? []) {
+    const c = cid ? circuit.components[cid] : undefined;
+    if (!c?.pose || c.part !== circuit.board!.piece) continue;
+    const at = new Vector3(x - c.pose.position![0], y - c.pose.position![1], 0).applyQuaternion(new Quaternion(...c.pose.quat!).invert()), r = Math.min(...size) / 2;
+    const b = boxes.get(cid!) ?? [Infinity, Infinity, -Infinity, -Infinity];
+    boxes.set(cid!, [Math.min(b[0], at.x - r), Math.min(b[1], at.y - r), Math.max(b[2], at.x + r), Math.max(b[3], at.y + r)]);
+  }
+  for (const [cid, [x0, y0, x1, y1]] of boxes) {
+    const w = x1 - x0, h = y1 - y0;
+    out.set(cid, { center: [(x0 + x1) / 2, (y0 + y1) / 2], size: [w, h, Math.min(0.3 + 0.5 * Math.min(w, h), 6)] });
+  }
+  return out;
+}
+
 /** Sin modelo propio: una caja con sus medidas, para que al menos se vea dónde está. */
-function plain(spec: TypeSpec): Model {
-  const k = new Kit(), [w, h, d] = spec.size;
+function plain(spec: TypeSpec, room?: Room): Model {
+  const k = new Kit(), [w, h, d] = room?.size ?? spec.size, [x, y] = room?.center ?? [0, 0];
   // Sin modelo propio, una caja con sus medidas: sobre el origen, o bajo el eje si es lo que gira
-  k.box(mat("#5b6268", 0.7), [w, h, d], [0, 0, spec.kind === "servo" || spec.kind === "motor" ? -d / 2 : d / 2]);
+  k.box(mat("#5b6268", 0.7), [w, h, d], [x, y, spec.kind === "servo" || spec.kind === "motor" ? -d / 2 : d / 2]);
   return k.done();
 }
 
@@ -36,9 +55,10 @@ export const LED_COLORS: Record<string, string> = { red: "#ff3b30", green: "#3df
 export const ledColor = (c: Component, spec: TypeSpec) => LED_COLORS[String(c.props.color ?? spec.props.color?.default)] ?? LED_COLORS.red!;
 
 /** Un LED: su bombilla brilla según la corriente. */
-function led(spec: TypeSpec, color: string): Model {
-  const k = new Kit(), glow = mat(color, 0.35), r = Math.min(spec.size[0], spec.size[1]) / 2;
-  k.add(new SphereGeometry(r, 20, 12), glow, 0, 0, r);
+function led(spec: TypeSpec, color: string, room?: Room): Model {
+  const k = new Kit(), glow = mat(color, 0.35), [w, h] = room?.size ?? spec.size, [x, y] = room?.center ?? [0, 0], r = Math.min(Math.max(w, h) / 2, 2.5);
+  k.add(new SphereGeometry(r, 20, 12), glow, x, y, r / 2);
+  glow.color.multiplyScalar(0.25); // Apagado se ve oscuro
   glow.emissive.set(color);
   glow.emissiveIntensity = 0;
   let last = 0;
@@ -52,8 +72,8 @@ function led(spec: TypeSpec, color: string): Model {
   });
 }
 
-export function build(_type: string, spec: TypeSpec, c: Component): Model {
-  return spec.device === "led" ? led(spec, ledColor(c, spec)) : plain(spec);
+export function build(spec: TypeSpec, c: Component, room?: Room): Model {
+  return spec.device === "led" ? led(spec, ledColor(c, spec), room) : plain(spec, room);
 }
 
 // --- Cables -----------------------------------------------------------------------------------

@@ -194,7 +194,7 @@ def _plausible(f: Path) -> bool:
     return bool(head) and (sign is None or sign in head)
 
 
-@command("project.list_files", "Listar archivos")
+@command("project.list_files", "Listar archivos", blocking=True)
 def list_files(ctx: Context) -> list[dict[str, Any]]:
     """Lista los proyectos .a3d, los STEP y las mallas STL y 3MF que se pueden abrir, los más recientes primero.
 

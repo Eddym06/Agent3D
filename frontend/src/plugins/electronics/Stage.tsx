@@ -7,16 +7,16 @@ import { closeLive, mountHand, useLive } from "../motion/live";
 import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
 import { hasModel, libraryModel } from "./library";
-import { build, type Model, wireColor, wireCurve, wireGeometry } from "./models";
+import { build, type Model, rooms, wireColor, wireCurve, wireGeometry } from "./models";
 import { type Sight, sight } from "./sense";
-import { benchOf, circuitOf, enterBench, saveDraft, useElectronics } from "./state";
+import { benchOf, circuitOf, enterBench, saveDraft, TRACK, useElectronics } from "./state";
 import type { Catalog, Circuit, SensorState } from "./types";
 
 const ONE = new Vector3(1, 1, 1);
 
 /** Todo lo que se ve del circuito. `place` lo pega a sus piezas; `show` pone el estado de lo encendido. */
 function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
-  const root = new Group(), models = new Map<string, Model>(), sights = new Map<string, Sight>();
+  const root = new Group(), models = new Map<string, Model>(), sights = new Map<string, Sight>(), space = rooms(circuit);
   for (const [id, c] of Object.entries(circuit.components)) {
     const spec = catalog[c.type];
     if (!spec) continue;
@@ -24,7 +24,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
     if (seen) { sights.set(id, seen); root.add(seen.group); }
     if (c.pose) {
       const wired = new Set(Object.values(circuit.wires).flatMap((w) => [w.from, w.to]).filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)));
-      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(c.type, spec, c);
+      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(spec, c, space.get(id));
       models.set(id, m);
       root.add(m.group);
     }
@@ -39,7 +39,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
     if (c.pose) out.multiply(new Matrix4().compose(new Vector3(...c.pose.position!), new Quaternion(...c.pose.quat!), ONE));
     return out;
   };
-  const wires = Object.values(circuit.wires).map((w, i) => {
+  const wires = Object.values(circuit.wires).filter((w) => w.kind !== TRACK).map((w, i) => {
     const mesh = new Mesh(undefined, new MeshStandardMaterial({ color: wireColor(w.color), roughness: 0.55 }));
     mesh.castShadow = true;
     mesh.frustumCulled = false;
@@ -98,7 +98,7 @@ export function Stage() {
   useEffect(() => { void enterBench(); return () => { void saveDraft(); closeLive(); }; }, []);
   useEffect(() => (physics ? withScene((scene) => mountHand(scene)) : undefined), [physics, theme]);
   // El programa cambia con cada tecla guardada; el dibujo solo depende de componentes y cables.
-  const shape = JSON.stringify([circuit.components, circuit.wires]);
+  const shape = JSON.stringify([circuit.components, circuit.wires, circuit.board?.copper?.pads.length]);
   useEffect(() => {
     if (!catalog) return;
     return withScene((scene) => {

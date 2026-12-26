@@ -9,6 +9,8 @@ import type { BenchState, Build, Catalog, Circuit, Warn } from "./types";
 
 const EMPTY: Circuit = { components: {}, wires: {}, programs: {} };
 export const circuitOf = (s = useStore.getState()): Circuit => (s.document?.ext?.electronics as unknown as Circuit | undefined) ?? EMPTY;
+/** Uniones que son pistas de una placa de KiCad: ni se dibujan como cables ni se sueltan a mano. */
+export const TRACK = "kicad";
 export const useCircuit = () => useStore(circuitOf);
 export const benchOf = (s = useLive.getState()): BenchState | null => (s.state?.links?.electronics as BenchState | undefined) ?? null;
 export const useBench = () => useLive(benchOf);

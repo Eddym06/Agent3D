@@ -350,8 +350,8 @@ class Mesh:
             self.seen[cid] = state
 
     def over(self) -> list[dict[str, Any]]:
-        """Piezas a las que se les ha pedido más de lo que aguantan."""
-        out = []
+        """Piezas a las que se les ha pedido más de lo que aguantan, de la más forzada a la menos."""
+        out, burnt = [], []
         for cid in sorted(self.blown):
             out.append({"code": "fuse_blown", "level": "error", "at": [cid], "text": f"El fusible «{cid}» se ha fundido.", "fix": "Busca qué pide tanta corriente y reinicia la simulación."})
         for cid, top in self.top.items():
@@ -362,9 +362,12 @@ class Mesh:
                 most = limits.get(key)
                 if most and top[what] > 1.05 * most:
                     word = {"current": "por él pasan", "power": "disipa", "voltage": "recibe"}[what]
-                    out.append({"code": f"device_{what}", "level": "error", "at": [cid], "text": f"«{cid}» no aguanta: {word} {top[what] * scale:.3g} {unit} y admite {most * scale:.3g}.",
-                                "fix": "Sube la resistencia que lo limita o usa una pieza mayor." if what != "voltage" else "Usa una pieza de más tensión."})
-        return out
+                    if scale > 1 and top[what] >= 1:
+                        unit, scale = unit[1:], 1
+                    given, most = (f"{x * scale:.3g}".replace(".", ",") for x in (top[what], most))
+                    burnt.append((top[what] / limits[key], {"code": f"device_{what}", "level": "error", "at": [cid], "text": f"«{cid}» no aguanta: {word} {given} {unit} y admite {most}.",
+                                  "fix": "Sube la resistencia que lo limita o usa una pieza mayor." if what != "voltage" else "Usa una pieza de más tensión."}))
+        return out + [w for _, w in sorted(burnt, key=lambda x: -x[0])]
 
     def states(self, every: bool = False) -> dict[str, Any]:
         if every or len(self.kinds) <= FULL:

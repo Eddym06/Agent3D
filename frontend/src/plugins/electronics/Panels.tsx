@@ -7,7 +7,7 @@ import { Button, Empty, Field, IconButton, MenuButton, Slider, Switch } from "..
 import { controlLive, useLive } from "../motion/live";
 import { drawLcd } from "./lcd";
 import { ledColor, wireColor } from "./models";
-import { addComponent, apply, freeId, start, useBench, useCircuit, useElectronics } from "./state";
+import { addComponent, apply, freeId, start, TRACK, useBench, useCircuit, useElectronics } from "./state";
 import type { BatteryState, BoardState, Catalog, Circuit, DeviceState, DriverState, LcdState, MotorState, PartState, SensorState, ServoState, TypeSpec, Warn } from "./types";
 import "./electronics.css";
 
@@ -111,11 +111,17 @@ function Row({ id, state, spec, name }: { id: string; state: PartState; spec: Ty
   return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div></li>;
 }
 
-const Warnings = ({ items }: { items: Warn[] }) => (
-  <ul className="elec-warnings">{items.map((w, i) => (
+function Warnings({ items }: { items: Warn[] }) {
+  const [all, setAll] = useState(false), few = 3;
+  return (
+  <>
+  <ul className="elec-warnings">{(all ? items : items.slice(0, few)).map((w, i) => (
     <li key={i} data-level={w.level}>{w.level === "error" ? <WarningCircle size={14} aria-hidden /> : <Warning size={14} aria-hidden />}<span>{w.text} <em>{w.fix}</em></span></li>
   ))}</ul>
-);
+  {items.length > few && <Button variant="ghost" onClick={() => setAll(!all)}>{all ? t("elec.less") : t("elec.more", { n: items.length - few })}</Button>}
+  </>
+  );
+}
 
 export function RunPanel() {
   const circuit = useCircuit(), { catalog, warnings, starting } = useElectronics(), bench = useBench();
@@ -176,13 +182,14 @@ function Pins({ id, label, value, onChange, circuit, catalog }: { id: string; la
 }
 
 function ComponentRow({ id, circuit, catalog }: { id: string; circuit: Circuit; catalog: Catalog }) {
-  const c = circuit.components[id]!, spec = catalog[c.type], joints = useStore((s) => s.document?.joints) ?? {};
+  const c = circuit.components[id]!, spec = catalog[c.type], joints = useStore((s) => s.document?.joints) ?? {}, [open, setOpen] = useState(false);
   if (!spec) return null;
   const movable = Object.values(joints).filter((j) => j.type === "revolute" || j.type === "slider"), d = c.drives;
   return (
     <li>
-      <details>
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary><b>{nameOf(circuit, catalog, id)}</b><code>{id}</code></summary>
+        {open && <>
         {(spec.kind === "servo" || spec.kind === "motor") && (
           <Field label={t("elec.moves")}>{(fid) => (
             <select id={fid} className="ui-input" value={d?.joint ?? ""} onChange={(e) => void apply({ components: { [id]: { drives: e.target.value ? { joint: e.target.value, scale: d?.scale ?? 1, offset: d?.offset ?? 0 } : null } } })}>
@@ -200,6 +207,7 @@ function ComponentRow({ id, circuit, catalog }: { id: string; circuit: Circuit; 
         <h4>{t("elec.figures")}</h4>
         <ul className="elec-figures">{spec.figures.map((f) => <li key={f.what}>{f.what}: {f.value}. {f.source ? <a href={f.source} target="_blank" rel="noreferrer">{t("elec.source")}</a> : <em>{t("elec.assumed")}</em>}</li>)}</ul>
         <Button variant="ghost" icon={Trash} onClick={() => void apply({ remove: [id] })}>{t("elec.remove")}</Button>
+        </>}
       </details>
     </li>
   );
@@ -208,15 +216,17 @@ function ComponentRow({ id, circuit, catalog }: { id: string; circuit: Circuit; 
 export function CircuitPanel() {
   const circuit = useCircuit(), catalog = useElectronics((s) => s.catalog), [from, setFrom] = useState(""), [to, setTo] = useState("");
   if (!catalog) return <p className="muted">{t("shell.working")}</p>;
+  const tracks = Object.values(circuit.wires).filter((w) => w.kind === TRACK).length;
   const join = () => { void apply({ wires: { [freeId("w1", circuit.wires)]: { from, to } } }).then(() => { setFrom(""); setTo(""); }); };
   return (
     <>
       <ul className="elec-parts">{Object.keys(circuit.components).map((id) => <ComponentRow key={id} id={id} circuit={circuit} catalog={catalog} />)}</ul>
       <h3 className="elec-title">{t("elec.wires")}</h3>
-      <ul className="elec-wires">{Object.entries(circuit.wires).map(([id, w]) => (
+      <ul className="elec-wires">{Object.entries(circuit.wires).filter(([, w]) => w.kind !== TRACK).map(([id, w]) => (
         <li key={id}><i style={{ background: wireColor(w.color) }} aria-hidden /><code>{w.from}</code><code>{w.to}</code>
           <IconButton icon={Trash} size={14} label={t("elec.unplug", { a: w.from, b: w.to })} onClick={() => void apply({ remove: [id] })} /></li>
       ))}</ul>
+      {tracks > 0 && <p className="muted">{t("elec.tracks", { n: tracks })}</p>}
       <div className="elec-join">
         <Pins id="elec-from" label={t("elec.from")} value={from} onChange={setFrom} circuit={circuit} catalog={catalog} />
         <Pins id="elec-to" label={t("elec.to")} value={to} onChange={setTo} circuit={circuit} catalog={catalog} />
