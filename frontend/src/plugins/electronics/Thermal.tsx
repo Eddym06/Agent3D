@@ -15,7 +15,9 @@ export type Spot = (id: string) => Vector3 | null;
 export function Thermal({ spot, top }: { spot: { current: Spot | null }; top: number }) {
   const bench = useBench(), circuit = useCircuit(), list = hottest(bench), named = list.filter((h) => h.temp >= ROOM + 5).slice(0, NAMED);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => withScene((scene) => scene.onFrame(() => {
+  const some = named.length > 0;
+  // Seguir la escena cuesta dibujar sin parar: solo si hay algo que nombrar
+  useEffect(() => (some ? withScene((scene) => scene.onFrame(() => {
     const taken: { x: number; y: number }[] = [];
     for (const el of box.current?.querySelectorAll<HTMLElement>("[data-id]") ?? []) {
       const at = spot.current?.(el.dataset.id!), s = at && scene.project([at.x, at.y, at.z]);
@@ -26,7 +28,7 @@ export function Thermal({ spot, top }: { spot: { current: Spot | null }; top: nu
       taken.push({ x: s.x, y });
       el.style.transform = `translate(${s.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
-  })), [spot]);
+  })) : undefined), [spot, some]);
   const marks = [ROOM, (ROOM + top) / 2, top];
   return (
     <>

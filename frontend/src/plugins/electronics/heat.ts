@@ -6,6 +6,8 @@ export const ROOM = 25;
 /** De frío a caliente, cada vez más claro: se entiende también sin distinguir colores. */
 export const HEAT = ["#2a1a5e", "#5a167e", "#942c80", "#cf4070", "#f76f5c", "#feae76", "#fcf3b0"] as const;
 export const NO_DATA = "#666c71";
+/** Los cables: están, pero no distraen. */
+export const QUIET = "#33383d";
 const TOPS = [50, 80, 120, 180, 300];
 
 export const tempOf = (s: unknown): number | null => (s as DeviceState | null | undefined)?.temp_C ?? null;

@@ -66,8 +66,13 @@ class Bipolar {
  *  Bornes: puerta, drenador, surtidor. Su diodo va aparte. */
 const BITS = [[0, 1], [0.5, 0.25], [1, 0], [0.5, -0.25], [0, -1]]; // [partes de la conductancia, partes de la corriente tope]
 class Mosfet {
-  constructor({ v, i, s = 1, gon }) { Object.assign(this, { curve: new Curve(v, i), s, gon }); this.mode = 5 * this.curve.find(0) + 2; }
-  plane(m) { const [a, b] = BITS[m % 5], [y, j] = this.curve.seg[Math.floor(m / 5)], g = a * this.gon; return [b * y, g, -g - b * y, b * j]; }
+  /** `kp`: A/V². La conductancia, abierto, depende de cuánto pasa la puerta del umbral `v[1]`: una por tramo. */
+  constructor({ v, i, s = 1, kp }) {
+    Object.assign(this, { curve: new Curve(v, i), s });
+    this.gon = this.curve.seg.map((_, j) => kp * Math.max((j < 2 ? v[1] : j < v.length ? (v[j - 1] + v[j]) / 2 : v[j - 1]) - v[1], 0.01));
+    this.mode = 5 * this.curve.find(0) + 2;
+  }
+  plane(m) { const [a, b] = BITS[m % 5], [y, j] = this.curve.seg[Math.floor(m / 5)], g = a * this.gon[Math.floor(m / 5)]; return [b * y, g, -g - b * y, b * j]; }
   lin(m) { const d = this.plane(m); d[3] *= this.s; return [[0, 0, 0, 0], d, d.map((x) => -x)]; }
   rules(m) {
     const { s, curve } = this, k = Math.floor(m / 5), r = m % 5, mine = this.plane(m), out = [];
@@ -79,7 +84,7 @@ class Mosfet {
     return out;
   }
   next(m, v) {
-    const vg = this.s * (v[0] - v[2]), k = this.curve.find(vg), most = this.curve.seg[k][0] * vg + this.curve.seg[k][1], i = this.gon * this.s * (v[1] - v[2]), a = Math.abs(i);
+    const vg = this.s * (v[0] - v[2]), k = this.curve.find(vg), most = this.curve.seg[k][0] * vg + this.curve.seg[k][1], i = this.gon[k] * this.s * (v[1] - v[2]), a = Math.abs(i);
     const r = a <= most / 2 ? 0 : a <= 1.5 * most ? 1 : 2;
     return 5 * k + (i >= 0 ? 2 - r : 2 + r);
   }
@@ -210,11 +215,18 @@ function jumper(n) {
 // --- Zona ------------------------------------------------------------------------------------------
 
 class Zone {
-  constructor(engine, id) { Object.assign(this, { engine, id, nodes: [], stat: [], caps: [], coils: [], waves: [], inputs: [], devs: [], watches: [], rails: [], taps: [], out: new Map(), flips: 0, unsettled: 0 }); }
+  // Todos sus campos, desde el principio: si se añaden sobre la marcha, JavaScript los guarda de otra forma y cada acceso cuesta el doble
+  nodes = []; stat = []; caps = []; coils = []; waves = []; inputs = []; devs = []; watches = []; rails = []; taps = []; means = []; powers = []; out = new Map(); flips = 0;
+  unsettled = 0; quiet = false; rough = 0; echo = false; echoes = 0; olderAt = 0; t = 0; k = 0; cross = Infinity; h = 0; n = 0; p = 0; m = 0; w = 0; all = null; at = null;
+  base = null; draw = null; f = null; fixed = null; g = null; given = null; gone = null; idle = null; jump = null; known = null; left = null; levels = null; lines = null;
+  modes = null; older = null; pins = null; push = null; rate = null; saved = null; steady = null; still = null; still0 = null; sum = null; sure = null; top = null; twins = null;
+  u = null; uAt = null; volt = null; wrong = null; x = null; y = null; amps = null; calm = null;
+  constructor(engine, id) { this.engine = engine; this.id = id; }
 
   /** Cierra la zona: elimina los nudos que solo tienen resistencias y prepara los vectores. */
   close() {
     this.all = this.nodes;
+    this.echoes = 0;
     this.rough = 0; // cuánto lleva cambiando de tramo casi a cada ciclo
     const { rails } = this.engine, use = new Set([...this.caps, ...this.coils, ...this.inputs, ...this.devs].flatMap((e) => e.n));
     const over = []; // entre dos raíles, al eliminar el nudo que los unía
@@ -452,7 +464,7 @@ class Zone {
     for (let r = 0; r < rows; r++) { let t = 0; for (let c = 0, q = r * w + n; c < m; c++) t += top.R[q + c] * u[c]; this.base[r] = t; }
     this.k = 0;
     this.quiet = n === 0;
-    this.rate = this.idle = null;
+    this.rate = this.idle = this.steady = null;
   }
 
   settle() {
@@ -607,6 +619,9 @@ class Zone {
   /** Energía de cada pieza en el tramo: tensión por corriente al empezar, a la mitad y al acabar (Simpson). */
   warm(T, x0, f0, x1, f1) {
     const { n, w, u, m, top, powers } = this, base = this.taps.length;
+    const calm = f0 === f1; // Nada se mueve: la potencia es la misma hasta que algo cambie
+    if (calm && this.steady) { for (let i = 0; i < powers.length; i++) this.sum[base + i] += T * this.steady[i]; return; }
+    if (calm) this.steady = new Float64Array(powers.length);
     const P = (top.P ??= (() => {
       const M = new Float64Array(2 * powers.length * w);
       powers.forEach((e, i) => { const l = M.subarray(2 * i * w, (2 * i + 1) * w); this.row(top, e.heat[0], 1, l); this.row(top, e.heat[1], -1, l); this.meter(top, e, M.subarray((2 * i + 1) * w, (2 * i + 2) * w)); });
@@ -622,7 +637,9 @@ class Zone {
         const xm = (x0[c] + x1[c]) / 2 + (T * (f0[c] - f1[c])) / 8;
         v0 += k * x0[c]; v1 += k * x1[c]; vm += k * xm; a0 += j * x0[c]; a1 += j * x1[c]; am += j * xm;
       }
-      this.sum[base + i] += (T * (v0 * a0 + 4 * vm * am + v1 * a1)) / 6;
+      const mean = (v0 * a0 + 4 * vm * am + v1 * a1) / 6;
+      this.sum[base + i] += T * mean;
+      if (calm) this.steady[i] = mean;
     }
   }
 
@@ -648,7 +665,7 @@ class Zone {
     this.devs.forEach((d, i) => { if (d instanceof Drive || this.loyal(d)) t.modes[i] = this.modes[i]; });
     for (const e of this.waves) { const a = 2 * Math.PI * e.hz * t.h, s = x[e.state], c = x[e.state + 1]; t.x[e.state] = s * Math.cos(a) + c * Math.sin(a); t.x[e.state + 1] = c * Math.cos(a) - s * Math.sin(a); }
     t.settle();
-    t.rate = t.idle = null;
+    t.rate = t.idle = t.steady = null;
     t.tally(t.h, t.x, t.calm, t.x, t.calm);
     for (let i = 0; i < t.sum.length; i++) this.sum[i] += t.sum[i];
     t.sum.fill(0);
@@ -694,8 +711,8 @@ class Zone {
       if (code & 1 && !k) this.rough++;
       else if (k > 1) this.rough = 0;
       if (code & 1 && (this.echo || this.leaps())) { // k = 0
+        this.soak(this.echo ? Math.min(this.echoes, 6, 31 - Math.clz32(end - this.t)) : 0);
         this.echo = false;
-        this.soak(0);
         this.flips++;
         hunting = false;
         this.k = 0;
@@ -711,7 +728,7 @@ class Zone {
         this.flips++;
         const were = this.top;
         // Una bobina que se queda sin corriente entre diodos se para en cero; pasarse por un ciclo la haría ir y volver sin fin
-        if (code & 1) { for (const { state: s } of this.coils) if (this.x[s] * this.y[s] < 0) this.x[s] = 0; this.refresh(); if (!this.quiet) this.k = Math.max(0, pace - 3); this.echo = this.top === this.older && this.t - this.olderAt < 256; this.older = were; this.olderAt = this.t; } // El estado no salta: se sigue casi al mismo paso. Si vuelve al tramo que acaba de dejar, el punto bueno está justo en medio: a la próxima, paso implícito
+        if (code & 1) { for (const { state: s } of this.coils) if (this.x[s] * this.y[s] < 0) this.x[s] = 0; this.refresh(); if (!this.quiet) this.k = Math.max(0, pace - 3); this.echo = this.top === this.older && this.t - this.olderAt < 256; if (this.echo) this.echoes++; else if (this.t - this.olderAt > 1024) this.echoes = 0; this.older = were; this.olderAt = this.t; } // El estado no salta: se sigue casi al mismo paso. Si vuelve al tramo que acaba de dejar, el punto bueno está justo en medio: a la próxima, paso implícito, y más largo cuanto más insista
         if (this.watches.length && this.check(this.x) >= 2) { this.cross = this.t; return; }
         continue;
       }

@@ -96,6 +96,17 @@ def test_half_bridge_with_push_pull_keeps_up():
     assert np.abs(mine - good).mean() < 0.15 and out["per_second"]["jumps"] < 1e6
 
 
+def test_a_gate_at_five_volts_opens_less():
+    """Un MOSFET pensado para 10 V, encendido con 5: cae más tensión en él y por eso se calienta más."""
+    volts = {}
+    for gate in (5, 10):
+        circuit = [V("v", "v", dc=12), V("g", "g", dc=gate), R("r", "v", "d", 10), X("q", "nmos", {"rds_on": 0.06, "vgs_th": 3, "vgs_rds_on": 10, "id_rds_on": 10, "id_max": 20}, G="g", D="d", S="0")]
+        _, mine, good = judge(circuit, "d", 1e-3)
+        volts[gate] = mine[-1]
+        assert mine[-1] == pytest.approx(good[-1], rel=0.08)
+    assert volts[5] > 2.5 * volts[10]
+
+
 def test_a_mosfet_that_is_off_does_not_leak():
     """Con 100 kΩ a la alimentación, unos pocos microamperios de más ya se verían."""
     nmos = [V("v", "v", dc=3.3), R("r", "v", "d", 1e5), X("q", "nmos", G="0", D="d", S="0")]

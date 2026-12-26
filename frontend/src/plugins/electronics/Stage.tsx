@@ -8,7 +8,7 @@ import { closeLive, mountHand, useLive } from "../motion/live";
 import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
 import { boardLook, drawnNodes, dressBoard, freeLook, hasModel, libraryModel } from "./library";
-import { heatColor, hottest, NO_DATA, Paint, ROOM, tempOf, topFor } from "./heat";
+import { heatColor, hottest, NO_DATA, Paint, QUIET, ROOM, tempOf, topFor } from "./heat";
 import { build, type Model, rooms, wireColor, wireCurve, wireGeometry } from "./models";
 import { type Sight, sight } from "./sense";
 import { benchOf, circuitOf, enterBench, saveDraft, TRACK, useBench, useElectronics, useThermal } from "./state";
@@ -31,7 +31,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
     if (ready) models.set(id, ready);
     else if (c.pose) {
       const wired = new Set(Object.values(circuit.wires).flatMap((w) => [w.from, w.to]).filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)));
-      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(spec, c, space.get(id));
+      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); arrived(id); scene.invalidate(); }) : build(spec, c, space.get(id));
       models.set(id, m);
       root.add(m.group);
     }
@@ -85,14 +85,19 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
   };
   // Cámara térmica: cada pieza de su color, la placa del aire y lo que no tiene datos, en gris
   const paint = new Paint(), nodes = look ? drawnNodes(look, circuit) : new Map<string, never>(), tints = new Map<string, (c: Color) => void>(), last = new Map<string, string>();
-  let warm = false;
+  let warm = false, scaled = 50;
+  /** Un modelo llega después que la cámara: se pinta al llegar. */
+  function arrived(id: string) { if (warm) { tints.set(id, paint.cover(models.get(id)!.group)); last.delete(id); heat(true, scaled); } }
   const heat = (on: boolean, top: number) => {
     if (warm && !on) { paint.restore(); tints.clear(); last.clear(); }
+    const was = warm;
     warm = on;
-    if (!on) return true;
+    scaled = top;
+    if (!on) return was;
     if (!tints.size) {
       nodes.forEach((o, id) => tints.set(id, paint.cover(o)));
       models.forEach((m, id) => { if (!nodes.has(id)) tints.set(id, paint.cover(m.group)); });
+      wires.forEach(({ mesh }) => paint.cover(mesh)(new Color(QUIET)));
       if (look) paint.cover(look, new Set(nodes.values()))(heatColor(ROOM, top));
     }
     const bench = benchOf(), known = new Set(hottest(bench).map((h) => h.id));

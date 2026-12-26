@@ -56,8 +56,6 @@ class Builder:
         self.names: dict[str, int] = {}
         self.parts: list[dict[str, Any]] = []
         self.logic: list[dict[str, Any]] = []
-        self.gates: list[tuple[dict[str, Any], dict[str, Any], str]] = []
-        self.top = 0.0  # la tensión más alta que da una fuente
 
     def node(self, name: str) -> int:
         return 0 if name in GROUND else self.names.setdefault(name, len(self.names) + 1)
@@ -140,15 +138,13 @@ class Builder:
         elif wave != "dc":
             raise A3DError("source_wave", f"El motor rápido no sabe hacer la forma «{wave}».", status=422, hint="Usa dc, pulse o sine.")
         if kind == "vsource":
-            self.top = max(self.top, abs(dc), abs(float(p.get("v2", 0.0))))
             self.put(eid, "V", pins["+"], pins["-"], r=float(p.get("ohms", 1e-2)), **more)
         else:
             self.put(eid, "I", pins["+"], pins["-"], **more)
 
     def _mosfet(self, eid: str, pin: dict[str, str], p: dict[str, Any], s: int, mean: dict[str, Any]) -> None:
         over = [0.02 * SQUARE**k for k in range(30)]
-        part = self.put(eid, "M", pin["G"], pin["D"], pin["S"], v=[-1000.0, p["vth"], *(p["vth"] + x for x in over)], i=[0.0, 0.0, *(0.5 * p["k"] * x * x * 0.994 for x in over)], s=s, **mean)
-        self.gates.append((part, p, pin["G"]))
+        self.put(eid, "M", pin["G"], pin["D"], pin["S"], v=[-1000.0, p["vth"], *(p["vth"] + x for x in over)], i=[0.0, 0.0, *(0.5 * p["k"] * x * x * 0.994 for x in over)], s=s, kp=p["k"], **mean)
         v, i = junction(p["body_isat"], p["body_n"], p["vt"], 5 * p["imax"])
         self.put(f"{eid}:d", "D", *((pin["S"], pin["D"]) if s > 0 else (pin["D"], pin["S"])), v=v, i=i)
         self.put(f"{eid}:c", "C", pin["G"], pin["S"], c=max(p["cgs"] + p["cgd"], 1e-15), esr=1.0)
@@ -204,28 +200,11 @@ class Builder:
         self.logic.append({"id": f"{eid}:u", "kind": "timer555", "in": [half, whole, reset], "out": [f"{eid}:o", f"{eid}:d"], "tpd": 1e-7})
 
     def spec(self) -> dict[str, Any]:
-        for part, p, gate in self.gates:
-            part["gon"] = p["k"] * max(self._drive(gate, p) - p["vth"], 0.1)
         for unit in self.logic:  # Colector abierto: arriba, suelta
             if unit.pop("loose", False):
                 out = next(x for x in self.parts if x["id"] == unit["out"][0])
                 out["modes"][1] = [1e-9, 0]
         return {"nodes": len(self.names) + 1, "parts": self.parts, "logic": self.logic}
-
-    def _drive(self, gate: str, p: dict[str, Any]) -> float:
-        """Con cuánta tensión se enciende una puerta: la de quien la mueve a través de sus resistencias, o la más alta que haya."""
-        seen, found, queue = {self.node(gate)}, 0.0, [self.node(gate)]
-        while queue:
-            n = queue.pop()
-            for e in self.parts:
-                if e["n"][0] == n and e["k"] == "P" and "supply" in e:
-                    found = max(found, e["supply"])
-                if n in e["n"] and e["k"] == "V" and "pulse" in e:
-                    found = max(found, *map(abs, e["pulse"][:2]))
-                if n in e["n"] and e["k"] == "R":
-                    queue += [o for o in e["n"] if o and o not in seen]
-                    seen.update(e["n"])
-        return min(found or self.top or p["vgs_on"], p["vgs_max"])
 
 
 def wiper(ohms: float, position: float, least: float = 1e-3) -> list[float]:

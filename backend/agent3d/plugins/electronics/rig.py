@@ -141,12 +141,13 @@ class Mesh:
         ends, by = {}, {e["id"]: e for e in spec["parts"]}
         for cid in [*self.flow, *self.glow]:
             pins, (a, c1) = list(self.kinds[cid][2].values()), ACROSS.get(self.kinds[cid][0], (0, 1))
-            if part := by.get(self._through(cid)):
-                part["heat"], ends[cid] = [b.names.get(pins[a], 0), b.names.get(pins[c1], 0)], part["id"]
-        self.warms = list(ends)
+            for key in (self._through(cid), f"{cid}:d"):  # El diodo que un MOSFET lleva dentro también lo calienta
+                if self.kinds[cid][0] != "capacitor" and (part := by.get(key)):
+                    part["heat"], ends[key] = [b.names.get(pins[a], 0), b.names.get(pins[c1], 0)], cid
+        self.warms = list(ends.values())
         self.order = {"spec": spec, "pins": self.pads,
                       "ask": {"volts": [b.names[n] for n in self.needed], "mean": self.means, "amps": [],
-                              "look": {"volts": [b.names[n] for n in nets], "mean": self.glow, "amps": [self._through(cid) for cid in self.flow], "watts": list(ends.values())}}}
+                              "look": {"volts": [b.names[n] for n in nets], "mean": self.glow, "amps": [self._through(cid) for cid in self.flow], "watts": list(ends)}}}
 
     # --- Del proyecto al motor --------------------------------------------------------------------
 
@@ -165,7 +166,6 @@ class Mesh:
     def _device(self, b: Builder, cid: str, spec: dict[str, Any], how: dict[str, Any], name: Any) -> None:
         kind, pins = spec["device"], {inner: name(f"{cid}.{outer}") for inner, outer in spec["maps"].items()}
         if kind == "supply":
-            b.top = max(b.top, float(how["volts"]))
             b.put(cid, "V", pins["POS"], pins["NEG"], r=max(float(how["ohms"]), 1e-3), x=float(how["volts"]))
             self.kinds[cid] = (kind, {"imax": float(how["amps"])}, pins)
             return
@@ -210,7 +210,6 @@ class Mesh:
         pin = lambda x: name(f"{cid}.{x}")  # noqa: E731
         if isinstance(part, Battery):
             self.ohms[cid] = max(part.ohms, 1e-3)
-            b.top = max(b.top, part.emf)
             b.put(cid, "V", pin("POS"), pin("NEG"), r=self.ohms[cid], x=part.emf, mean=True)
             self.means.append(cid)
         elif isinstance(part, Motor):
@@ -345,7 +344,10 @@ class Mesh:
 
     def _look(self, look: dict[str, list[float]]) -> None:
         volts = {"0": 0.0, **dict(zip(self.nets, look["volts"], strict=True))}
-        watts = dict(zip(self.warms, look["watts"], strict=True))  # Media de verdad desde la última mirada: con pulsos, un instante no dice nada
+        watts: dict[str, float] = {}
+        for cid, w in zip(self.warms, look["watts"], strict=True):
+            watts[cid] = watts.get(cid, 0.0) + abs(w)
+        # Media de verdad desde la última mirada: con pulsos, un instante no dice nada
         amps = {**dict(zip(self.flow, look["amps"], strict=True)), **dict(zip(self.glow, look["mean"], strict=True))}
         for cid, (kind, limits, pins) in self.kinds.items():
             if kind == "chip":
@@ -356,7 +358,7 @@ class Mesh:
             across = volts.get(ends[a], 0.0) - volts.get(ends[b], 0.0)
             i = amps.get(cid, 0.0)
             top = self.top.setdefault(cid, {"voltage": 0.0, "current": 0.0, "power": 0.0})
-            power = abs(watts.get(cid, across * i))
+            power = 0.0 if kind == "capacitor" else watts.get(cid, abs(across * i))
             self.warm[cid] = warm = self.warm.get(cid, 0.0) + WARM * (power - self.warm.get(cid, 0.0))
             self.hot[cid] = heat = self._heat(kind, limits, power, self.hot.get(cid, ROOM))
             now = {"voltage": abs(across), "current": abs(i), "power": warm}
