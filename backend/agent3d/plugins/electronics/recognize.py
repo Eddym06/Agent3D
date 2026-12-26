@@ -97,9 +97,7 @@ def recognize(piece: dict[str, Any], read: Callable[[str], float | None], sim: s
         """Pads → patas según la función que da KiCad. None si falta alguna, o si sobra una que hace algo."""
         out = {}
         for pad, fn in pads.items():
-            fn = re.sub(r"[{}~/_\s]" + ("" if role == "opamp" else r"|[^\w]"), "", fn).upper()
-            if role != "opamp" and re.fullmatch(r"\w+?_?\d+", fn) and fn not in _ROLES[role]:
-                fn = fn.rstrip("0123456789")
+            fn = re.sub(r"[{}~/_\s]" + ("" if role == "opamp" else r"|[^\w]"), "", re.sub(r"_\d+$", "", fn)).upper()  # S1 y S2 son de dos transistores: no valen
             if fn in _ROLES[role]:
                 out[pad] = _ROLES[role][fn]
             elif fn not in ("NC", "", "PAD", "EP") or fn == "":

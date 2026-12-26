@@ -13,6 +13,7 @@ const EPS = 1e-6; // V o A que se perdonan antes de cambiar de tramo
 const TOP = 14; // el salto más largo son 2^14 ciclos, 1 ms
 const STILL = 1e-7; // V o A por ms: por debajo, la zona está quieta
 const TELL = 1e-3; // V que tiene que moverse un raíl para avisar a sus zonas
+const LEAP = 0.3; // V que puede cambiar un condensador en el ciclo en que algo cambia de tramo
 const MAX_TOPOLOGIES = 3000;
 const HARD = 2; // Ω: una fuente con menos resistencia que esto hace de su nudo un raíl
 
@@ -175,15 +176,16 @@ const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) r
 const times = (A, B, n) => { const C = new Float64Array(n * n); for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) { const a = A[i * n + k]; if (a) for (let j = 0; j < n; j++) C[i * n + j] += a * B[k * n + j]; } return C; };
 
 /** Cuánto cambia el estado en un ciclo: E = e^(A·h) − 1 y S = ∫e^(A·s)ds. Se guarda la diferencia con 1 para no perder lo lento junto a lo rápido. */
-function first(A, n) {
+function first(A, n, finer = null) {
   let norm = 0;
   for (let r = 0; r < n; r++) { let t = 0; for (let c = 0; c < n; c++) t += Math.abs(A[r * n + c]); norm = Math.max(norm, t * TICK); }
-  const cuts = Math.max(0, Math.ceil(Math.log2(norm || 1e-300)) + 4), h = TICK / 2 ** cuts, S = new Float64Array(n * n);
+  const cuts = Math.max(0, Math.ceil(Math.log2(norm || 1e-300)) + (finer ? 7 : 4)), h = TICK / 2 ** cuts, S = new Float64Array(n * n);
   let term = new Float64Array(n * n);
   for (let i = 0; i < n; i++) S[i * n + i] = term[i * n + i] = h;
   for (let k = 2; k <= 7; k++) { term = times(term, A, n); for (let i = 0; i < term.length; i++) S[i] += term[i] *= h / k; }
   let level = { E: times(A, S, n), S };
-  for (let k = 0; k < cuts; k++) level = twice(level, n);
+  finer?.unshift(level);
+  for (let k = 0; k < cuts; k++) { level = twice(level, n); finer?.unshift(level); }
   return level;
 }
 function twice({ E, S }, n) {
@@ -407,6 +409,32 @@ class Zone {
     return levels[k];
   }
 
+  /** Un solo ciclo en trozos: cuando algo cambia de tramo y su condensador se movería voltios de golpe, hay que ver dónde se para. */
+  inch() {
+    let left = 1, j = 0;
+    for (let tries = 0; left > 0 && tries < 600; tries++) {
+      const { top } = this, fine = (top.fine ??= (() => { const list = []; first(top.A, this.n, list); return list; })()), last = fine.length - 1;
+      j = Math.max(Math.min(j, last), 0);
+      while (2 ** -j > left) j++;
+      let code;
+      for (; ; j++) {
+        const { E, S } = fine[Math.min(j, last)];
+        this.jump(E, S, this.x, this.f, this.y, this.g);
+        code = this.check(this.y) & 1;
+        if (!code || j >= last) break;
+      }
+      const part = j > last ? left : 2 ** -j;
+      this.tally(part * TICK, this.x, this.f, this.y, this.g);
+      [this.x, this.y, this.f, this.g] = [this.y, this.x, this.g, this.f];
+      left -= part;
+      this.engine.stats.jumps++;
+      if (code) this.refresh(); else j = Math.max(j - 1, 0);
+    }
+  }
+
+  /** ¿Se movería algún condensador más de lo que se puede dar por bueno en un ciclo? */
+  leaps() { for (const { state: s } of this.caps) if (Math.abs(this.y[s] - this.x[s]) > LEAP) return true; return false; }
+
   // --- Estado ---
 
   dot(M, r, x) { const { n, w, u, m } = this; let t = 0, q = r * w; for (let c = 0; c < n; c++) t += M[q + c] * x[c]; q += n; for (let c = 0; c < m; c++) t += M[q + c] * u[c]; return t; }
@@ -517,6 +545,15 @@ class Zone {
         if (!code || !k) break;
         if (!hunting) pace = k;
         hunting = true;
+      }
+      if (code & 1 && this.leaps()) { // k = 0
+        this.inch();
+        this.t++;
+        this.flips++;
+        hunting = false;
+        this.k = 0;
+        if (this.watches.length && this.check(this.x) >= 2) { this.cross = this.t; return; }
+        continue;
       }
       const T = 2 ** k * TICK;
       this.tally(T, this.x, this.f, this.y, this.g);

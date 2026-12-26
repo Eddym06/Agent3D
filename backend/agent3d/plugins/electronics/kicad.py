@@ -38,6 +38,7 @@ _SKIP = {
     "gr_text", "gr_text_box", "dimension", "model", "embedded_fonts", "effects",
     "stroke", "fill", "font", "polyline", "rectangle", "bezier", "circle", "text", "text_box",
 }
+_STATUS = {"connector": "conector", "unfitted": "sin montar", "unmodeled": "sin simular"}
 MARGIN = 3.0  # mm de más alrededor de las piezas cuando la placa no tiene contorno
 _PART_NUMBERS = {
     "arduino_uno": ["Arduino Uno", "Arduino Uno R3", "A000066", "UNO R3"],
@@ -386,7 +387,7 @@ def _parse_footprint(expr: list[Any], netmap: dict[int, str]) -> dict[str, Any]:
         "reference": props.get("Reference", ""), "value": props.get("Value", ""),
         "properties": props, "uuid": _text(expr, "uuid", ""), "path": path,
         "sheetfile": _text(expr, "sheetfile", ""), "pads": pads,
-        "attr": _text(expr, "attr", ""),
+        "attr": _text(expr, "attr", ""), "dnp": "dnp" in (_child(expr, "attr") or []),
     }
 
 
@@ -892,6 +893,8 @@ def _match_catalog(piece: dict[str, Any]) -> dict[str, Any]:
     ref = str(piece.get("reference") or "")
     props = _props(piece)
     value = str(piece.get("value") or "")
+    if piece.get("dnp"):
+        return {"type": None, "kind": "unfitted", "reason": "no se monta: KiCad la marca así (DNP)", "value": value}
     sim_value = _value_from_sim(props)
     if parse_value(value) is None and sim_value:
         value = sim_value
@@ -935,7 +938,7 @@ def _annotate_board(board: dict[str, Any]) -> dict[str, Any]:
         piece["type"] = match.get("type")
         piece["kind"] = match.get("kind", "")
         piece["simulated"] = bool(match.get("type") and catalog()[match["type"]].get("kind") not in SILENT_KINDS)
-        piece["status"] = "reconocido" if match.get("type") else "conector" if match.get("kind") == "connector" else "sin simular"
+        piece["status"] = "reconocido" if match.get("type") else _STATUS.get(match.get("kind", ""), "sin simular")
         piece["match_reason"] = match.get("reason", "")
         if match.get("parsed") is not None:
             piece["value_parsed"] = match["parsed"]
@@ -1007,7 +1010,9 @@ def _dynamic_type(kind: str, pins: list[str], footprint: str, reference: str) ->
     tid = f"{kind}_{hashlib.sha1(signature.encode()).hexdigest()[:8]}"
     about = ("Sin simular: se ha importado de KiCad y sus conexiones se conservan; todavía no hay ficha que lo simule."
              if kind != "connector" else "Conector importado de KiCad: sus pines se pueden cablear por comandos.")
-    name = "Sin simular" if kind != "connector" else "Conector"
+    name = {"connector": "Conector", "unfitted": "Sin montar"}.get(kind, "Sin simular")
+    if kind == "unfitted":
+        about = "La placa tiene su sitio, pero KiCad dice que no se monta (DNP): no conduce."
     spec = {
         "name": name, "kind": kind, "about": about, "size": [10.0, 10.0, 5.0], "mass_g": 1.0, "rest": 0.0,
         "exit": [-1.0, 0.0, 0.0], "props": {}, "joined": [], "part_numbers": [],
@@ -1292,7 +1297,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
             match_for_key[key] = match
             pinmap_for_key[key] = {}
             continue
-        kind = "connector" if match.get("kind") == "connector" else "unmodeled"
+        kind = match["kind"] if match.get("kind") in ("connector", "unfitted") else "unmodeled"
         raw_pins = _pad_names(piece)
         dyn_id, dyn_spec = _dynamic_type(kind, raw_pins, str(piece.get("footprint") or ""), str(piece.get("reference") or ""))
         new_types[dyn_id] = dyn_spec
@@ -1495,7 +1500,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
              "side": p.get("side", ""), "type": None if match_for_key[k].get("dynamic") else match_for_key[k].get("type"),
              "defined_type": match_for_key[k].get("type") if match_for_key[k].get("dynamic") else None,
              "simulated": new_components_meta.get(k, {}).get("simulated", False),
-             "status": "sin simular" if match_for_key[k].get("kind") == "unmodeled" else "conector" if match_for_key[k].get("kind") == "connector" else "reconocido"}
+             "status": _STATUS.get(match_for_key[k].get("kind", ""), "reconocido")}
             for k, p in piece_for_key.items()],
         "unmodeled": unmodeled, "assumed": assumed, "changes": changes, "warnings": review(data, ctx.doc),
     }

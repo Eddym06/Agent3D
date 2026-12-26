@@ -17,8 +17,9 @@ from .kinds import checked
 KEY = "electronics"
 FILE = re.compile(r"[A-Za-z][\w-]{0,40}\.(ino|h|hpp|c|cpp)")
 MAX_CODE = 200_000
+MAX_PINS = 4000  # una pieza sin simular de una placa: hay conectores y procesadores de miles de patas
 _ID = r"^[A-Za-z][\w-]{0,40}$"
-SILENT_KINDS = {"connector", "unmodeled", "transistor", "ic"}
+SILENT_KINDS = {"connector", "unfitted", "unmodeled", "transistor", "ic"}
 _PIN = re.compile(r"^[A-Za-z0-9][\w.~+-]{0,15}$")
 
 
@@ -102,8 +103,8 @@ def _silent_type(name: str, raw: dict[str, Any]) -> dict[str, Any]:
     if not re.fullmatch(r"[a-z][a-z0-9_]{2,40}", name):
         raise ValueError(f"«{name}» no vale como identificador de tipo")
     pins = raw.get("pins")
-    if not isinstance(pins, dict) or not 1 <= len(pins) <= 80:
-        raise ValueError(f"«{name}» necesita de 1 a 80 pines")
+    if not isinstance(pins, dict) or not 1 <= len(pins) <= MAX_PINS:
+        raise ValueError(f"«{name}» necesita de 1 a {MAX_PINS} pines")
     for pin, info in pins.items():
         if not isinstance(pin, str) or not _PIN.fullmatch(pin):
             raise ValueError(f"el pin «{pin}» de «{name}» no vale")

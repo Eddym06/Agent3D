@@ -1557,6 +1557,12 @@ class Triac(Device):
         i2, g2 = _smooth_current(-v, self.von, self.ron, 0.05)
         return i1 - i2, g1 + g2
 
+    def _gate(self, v: float) -> tuple[float, float]:
+        """La puerta conduce hacia MT1 en los dos sentidos."""
+        i1, g1 = _smooth_current(v, self.vgt, 50.0, 0.05)
+        i2, g2 = _smooth_current(-v, self.vgt, 50.0, 0.05)
+        return i1 - i2, g1 + g2
+
     def stamp(self, sys: Any, voltages: np.ndarray, dt: float, time: float) -> None:
         if self.broken:
             if self.failure == "short":
@@ -1565,10 +1571,7 @@ class Triac(Device):
         m1, m2, g = self.n("MT1"), self.n("MT2"), self.n("G")
         v12 = self.v(voltages, "MT2") - self.v(voltages, "MT1")
         vg1 = self.v(voltages, "G") - self.v(voltages, "MT1")
-        vg2 = self.v(voltages, "G") - self.v(voltages, "MT2")
-        i1, g1 = _smooth_current(vg1, self.vgt, 50.0, 0.05)
-        i2, g2 = _smooth_current(vg2, self.vgt, 50.0, 0.05)
-        ig, gg = i1 + i2, g1 + g2
+        ig, gg = self._gate(vg1)
         sys.add_terms([g, m1], [ig, -ig], [[gg, -gg], [-gg, gg]], [vg1, 0.0])
         if self.on:
             i, gc = self._symmetric(v12)
@@ -1588,7 +1591,7 @@ class Triac(Device):
         else:
             i = v12 * 1e-9
         vg1 = self.v(voltages, "G") - self.v(voltages, "MT1")
-        ig, _ = _smooth_current(vg1, self.vgt, 50.0, 0.05)
+        ig, _ = self._gate(vg1)
         if not self.on and self._next_event_at is None and abs(vg1) > self.vgt and abs(ig) > self.igt and abs(v12) > 0.5:
             self._next_event_at = time + self.ton
         self._record(voltages, {"MT1": -i, "MT2": i, "G": ig}, dt, {"current_A": round(i, 6), "voltage_V": round(v12, 6), "on": self.on})

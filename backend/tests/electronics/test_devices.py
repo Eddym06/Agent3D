@@ -246,7 +246,15 @@ def test_tiristor_triac_opto_rele_regulador_y_fusible(ngspice):
            res("rg", "gin", "g", 1000)]
     o = sim(els, ["a", "i:s"], duration=50e-6, dt_max=1e-6)
     assert abs(o["signals"]["a"][-1] - c["v(a)"]) < 0.05 and abs(o["signals"]["i:s"][-1] + c["i(vcc)"]) < 0.05 * abs(c["i(vcc)"])
-    # Triac: no comprobada: el disparo en el tiempo se quedó atascado; se dice en el informe.
+    # Triac con la puerta a la red por una resistencia: se dispara en los dos semiciclos, y ya encendido es su codo y su resistencia.
+    t = devices.parameters("triac")
+    els = [src("v", "a", "0", waveform="sine", amplitude=34, freq=50), res("rl", "a", "t", 50), res("rg", "a", "g", 1000),
+           {"id": "t", "kind": "triac", "pins": {"MT1": "0", "MT2": "t", "G": "g"}}]
+    o = sim(els, ["t", "i:t"], duration=20e-3, dt_max=5e-5)
+    for sign, at in ((1, 5e-3), (-1, 15e-3)):
+        now = int(np.argmin(np.abs(np.array(o["time"]) - at)))
+        amps = (34 - t["von"]) / (50 + t["ron"])
+        assert o["signals"]["i:t"][now] == pytest.approx(sign * amps, rel=0.03) and o["signals"]["t"][now] == pytest.approx(sign * (t["von"] + amps * t["ron"]), abs=0.1)
     # Optoacoplador: CTR y saturación frente a un transistor de ngspice.
     po = devices.parameters("optocoupler")
     els = [src("v1", "in", "0", dc=5), res("r1", "in", "a", 1000),
