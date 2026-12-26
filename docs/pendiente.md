@@ -67,7 +67,7 @@ Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas
 
 ## 8. Electrónica
 Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulados. También los componentes (E-2) y la energía en continua (E-4). Falta:
-- [ ] **Motor rápido** para placas grandes: código generado para cada circuito, junto al emulador (paso 6 de `docs/simulacion-pcb.md`). *Orquestador; sin aprobar.*
+- [ ] **Motor rápido** para placas grandes: reducir la red, saltar de suceso en suceso y generar código, junto al emulador (ensayo: de 46 a 127 veces más rápido con menos del 1 % de error; paso 6 de `docs/simulacion-pcb.md`). *Orquestador; sin aprobar.*
 - [ ] Reguladores conmutados promediados, osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
 - [ ] Que las ESP32 ejecuten programas (E-3). *Orquestador la base; DeepSeek por partes.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
