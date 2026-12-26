@@ -69,6 +69,12 @@ def test_ultrasonic_misses_what_a_real_one_misses(bench, add, shape, pos, why):
     assert int(us) > 35000 or int(us) == 0, why
 
 
+def test_ultrasonic_near_the_floor_sees_past_it(bench, add):
+    add("p_floor", Box(1500, 600, 4), pos=(600, 0, 173))
+    add("p_wall", Box(10, 600, 300), pos=(13.6 + 400 + 5, 0, 325))
+    assert int(bench("hc_sr04", quat=FRONT, anchors=["p_floor", "p_wall"])("u")[0][1]) == pytest.approx(400 * 5.82, rel=0.02)
+
+
 def test_ultrasonic_details(bench, add):
     """Con frío el sonido va más lento, el primero que se oye es el que vale, y 5 µs de TRIG no bastan."""
     add("p_wall", Box(10, 3000, 3000), pos=(1018.6, 0, 200))

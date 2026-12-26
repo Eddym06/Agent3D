@@ -207,8 +207,8 @@ class Ultrasonic(Ranged):
         return order, total - np.where(begin > 0, total[begin - 1], 0.0), begin
 
     def _heard(self, r: np.ndarray, tilt: np.ndarray, soft: np.ndarray, beam: np.ndarray) -> np.ndarray:
-        """Fuerza del eco de cada rayo. Una pared lisa refleja como un espejo; un canto devuelve muy poco a todos lados."""
-        mirror = np.exp(-((tilt / 7.0) ** 2)) + 0.0004
+        """Fuerza del eco de cada rayo. Una pared lisa refleja como un espejo; la rugosidad devuelve muy poco, y casi nada de lado."""
+        mirror = np.exp(-((tilt / 7.0) ** 2)) + 1e-4 * np.cos(np.radians(tilt)) ** 4
         return beam * mirror * soft / np.maximum(r, 20.0) ** 2 * 10 ** (-0.13 * 2 * r * MM)
 
     def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
@@ -227,7 +227,7 @@ class Ultrasonic(Ranged):
             if (first := np.flatnonzero(loud >= self.floor)).size:
                 j = order[begin[first[0]] : first[0] + 1]
                 k = j[np.argmax(power[j])]
-                near = path[j].min()
+                near = path[j][power[j] >= 0.1 * power[k]].min()  # Un eco flojo que llega antes no levanta la señal
                 best, spot = float(near), (at + w[k] * r[k]).tolist()
         speed = 331.3 + 0.606 * self.how["temp"]
         mm = None if best is None else max(best / 2, 20.0)
