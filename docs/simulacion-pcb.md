@@ -11,7 +11,7 @@ Medido el 26-12-2026 en el equipo del dueño, con otros programas abiertos. «C�
 |---|---|---|---|
 | Luna, un corazón de LED (sencilla) | 33 de 35 | 5 ms | 0,010 V como mucho (0,17 %) |
 | Puente H con motor (control de motores) | 26 de 28 | 2 a 4 ms | 0,003 V como mucho donde pasa corriente |
-| Jetson AGX Thor, ejemplo de KiCad (1125 piezas) | unas 790; 113 no se montan (DNP), el resto son conectores y chips sin modelo | 84 ms | 173 de 182 nudos a menos de 0,010 V |
+| Jetson AGX Thor, ejemplo de KiCad (1125 piezas) | unas 790; 113 no se montan (DNP), el resto son conectores y chips sin modelo | 0,13 a 0,16 s, midiendo el calor (antes 84 ms) | 173 de 182 nudos a menos de 0,010 V |
 | La misma, con un Arduino Uno moviendo 12 MOSFET por PWM | igual | 0,43 a 0,47 s con el emulador y los mensajes, midiendo el calor de cada pieza | sin comparar con el PWM en marcha |
 | Kamocat, puente H de internet (github.com/kamocat/hbridge) con Uno, fuente y motor | 30 piezas: 4 MOSFET, bipolares, 74HC00 y regulador de 5 V | 0,53 a 0,65 s con el emulador y los mensajes, con PWM de 490 Hz | salida 0,05 V de media con 1 A; calor de un MOSFET, 3 % |
 
