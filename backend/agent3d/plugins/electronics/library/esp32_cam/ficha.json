@@ -1,0 +1,36 @@
+{
+ "name": "ESP32-CAM",
+ "kind": "board",
+ "board": "esp32:esp32:esp32cam",
+ "about": "ESP32-S con cámara OV2640, ranura microSD, flash LED blanco (GPIO4) y antena PCB/u.FL. Sin USB integrado: se programa por UART (U0R/U0T). Origen en el centro de la placa, cara inferior; microSD en -X, antena/flash en +X, cámara en +Z y pines hacia -Z.",
+ "size": [40.5, 27.0, 15.2],
+ "mass_g": 10.0,
+ "exit": [0, 0, -1],
+ "props": {},
+ "joined": [["GND", "GND2", "GND3"]],
+ "pins": {
+  "5V":     {"role": "source", "volts": 5, "at": [-8.89,  11.43, -8.5], "out": [0, 0, -1], "text": "Entrada de alimentación de 5 V recomendada."},
+  "GND":    {"role": "ground", "at": [-6.35,  11.43, -8.5], "out": [0, 0, -1]},
+  "GPIO12": {"role": "gpio",   "at": [-3.81,  11.43, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping) y microSD DAT2."},
+  "GPIO13": {"role": "gpio",   "at": [-1.27,  11.43, -8.5], "out": [0, 0, -1], "text": "microSD DAT3 / CS."},
+  "GPIO15": {"role": "gpio",   "at": [ 1.27,  11.43, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping) y microSD CMD."},
+  "GPIO14": {"role": "gpio",   "at": [ 3.81,  11.43, -8.5], "out": [0, 0, -1], "text": "microSD CLK."},
+  "GPIO2":  {"role": "gpio",   "at": [ 6.35,  11.43, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping) y microSD DAT0."},
+  "GPIO4":  {"role": "gpio",   "at": [ 8.89,  11.43, -8.5], "out": [0, 0, -1], "text": "LED flash blanco de alta potencia y microSD DAT1."},
+
+  "3V3":    {"role": "source", "volts": 3.3, "at": [-8.89, -11.43, -8.5], "out": [0, 0, -1], "text": "Salida regulada de 3,3 V."},
+  "GPIO16": {"role": "gpio",   "at": [-6.35, -11.43, -8.5], "out": [0, 0, -1], "text": "UART2 RX / libre si no se usa PSRAM."},
+  "GPIO0":  {"role": "gpio",   "at": [-3.81, -11.43, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (unir a GND para grabar firmware)."},
+  "GND2":   {"role": "ground", "at": [-1.27, -11.43, -8.5], "out": [0, 0, -1]},
+  "VCC":    {"role": "source", "volts": 3.3, "at": [ 1.27, -11.43, -8.5], "out": [0, 0, -1], "text": "Salida de 3,3 V (configurable a 5 V por puente SMD en la placa real)."},
+  "GPIO3":  {"role": "gpio",   "at": [ 3.81, -11.43, -8.5], "out": [0, 0, -1], "text": "Impreso U0R (UART0 RX, programación)."},
+  "GPIO1":  {"role": "gpio",   "at": [ 6.35, -11.43, -8.5], "out": [0, 0, -1], "text": "Impreso U0T (UART0 TX, programación)."},
+  "GND3":   {"role": "ground", "at": [ 8.89, -11.43, -8.5], "out": [0, 0, -1]}
+ },
+ "figures": [
+  {"what": "Dimensiones de la placa", "value": "40,5 × 27,0 mm, 2 × 8 pines a 2,54 mm", "assumed": true},
+  {"what": "Peso con cámara OV2640", "value": "10,0 g", "assumed": true},
+  {"what": "Tensión de salidas 3V3 y 5V", "value": "3,3 V y 5 V exactos, sin caída por consumo", "assumed": true}
+ ],
+ "rest": 8.5
+}

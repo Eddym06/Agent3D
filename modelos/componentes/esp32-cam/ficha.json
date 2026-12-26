@@ -1,0 +1,35 @@
+{
+ "componente": "placa ESP32-CAM con cámara OV2640 y ranura microSD",
+ "unidades": "mm",
+ "origen": "centro de la placa, cara inferior; cámara y microSD en +Z, blindaje ESP32-S y pines en -Z",
+ "medidas": {
+  "placa": [40.5, 27.0, 1.6],
+  "tira_de_pines": "macho 2 × 8 hacia abajo, paso 2,54 mm, separación 22,86 mm, punta en z = -8,5"
+ },
+ "limites": [["x", -21.0, 20.6], ["y", -13.8, 13.8], ["z", -8.8, 7.6]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "boton_rst": {"en": [0, 0, 0]}},
+ "pines": {
+  "5V":     {"en": [-8.89,  11.43, -8.5], "sale": [0, 0, -1]},
+  "GND":    {"en": [-6.35,  11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO12": {"en": [-3.81,  11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO13": {"en": [-1.27,  11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO15": {"en": [ 1.27,  11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO14": {"en": [ 3.81,  11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO2":  {"en": [ 6.35,  11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO4":  {"en": [ 8.89,  11.43, -8.5], "sale": [0, 0, -1]},
+
+  "3V3":    {"en": [-8.89, -11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO16": {"en": [-6.35, -11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO0":  {"en": [-3.81, -11.43, -8.5], "sale": [0, 0, -1]},
+  "GND2":   {"en": [-1.27, -11.43, -8.5], "sale": [0, 0, -1]},
+  "VCC":    {"en": [ 1.27, -11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO3":  {"en": [ 3.81, -11.43, -8.5], "sale": [0, 0, -1]},
+  "GPIO1":  {"en": [ 6.35, -11.43, -8.5], "sale": [0, 0, -1]},
+  "GND3":   {"en": [ 8.89, -11.43, -8.5], "sale": [0, 0, -1]}
+ },
+ "mueve": [{"nodo": "boton_rst", "corre": [0, 0, -1], "de": 0, "a": 0.25}],
+ "luces": ["led_on", "led_l"],
+ "maximos": {"triangulos": 70000, "mallas": 24, "kB": 3000},
+ "fuentes": {},
+ "estimado": ["medidas, orden de pines, posición de cámara, microSD y SMD"]
+}

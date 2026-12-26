@@ -1,0 +1,19 @@
+forgedown 1
+// @título: ESP32-S3-DevKitC-1 de 44 pines (comprado)
+// @tornillos: No trae agujeros de montaje; se pincha en protoboard o tiras hembra de 2,54 mm separadas 22,86 mm.
+// @montaje: Origen en el centro de la placa, cara inferior (z = 0); los dos USB-C miran a -X y la antena PCB a +X. Las tiras macho asoman 8,5 mm por debajo (-Z). Deja libre -X para los cables USB-C (30 mm) y no pongas metal cerca de la antena (+X).
+// @caras: cuerpo.placa.bottom (cara de apoyo inferior).
+// @nota: Cuerpo de 62,74 × 25,40 mm; si haces un soporte lateral deja 0,4 mm de holgura por lado.
+assembly "ESP32-S3-DevKitC-1" {
+  piece cuerpo "ESP32-S3-DevKitC-1" {
+    supply buy
+    material abs
+    weighs 11 g
+    placa   = add box [62.74, 25.4, 1.6] mm at [0, 0, 0] mm
+    modulo  = add box [25.5, 18.0, 2.8] mm at [18.62, 0, 1.6] mm
+    usbs    = add box [7.3, 19.4, 3.2] mm at [-29.0, 0, 1.6] mm
+    pines_l = add box [55.9, 2.5, 8.5] mm at [-2.54, 11.43, -8.5] mm
+    pines_r = add box [55.9, 2.5, 8.5] mm at [-2.54, -11.43, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

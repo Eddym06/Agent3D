@@ -1,0 +1,18 @@
+forgedown 1
+// @título: ESP32-C3 SuperMini de 16 pines (comprado)
+// @tornillos: No trae agujeros de montaje; se suelda en superficie (pads almenados) o se pincha en protoboard con dos tiras de 8 pines separadas 15,24 mm.
+// @montaje: Origen en el centro de la placa, cara inferior (z = 0); el USB-C mira a -X y la antena cerámica a +X. Las tiras macho asoman 8,5 mm por debajo (-Z). Deja libre -X para el cable USB-C.
+// @caras: cuerpo.placa.bottom (cara de apoyo inferior).
+// @nota: Cuerpo de 22,52 × 18,0 mm; si diseñas una carcasa añade 0,4 mm de holgura por lado.
+assembly "ESP32-C3 SuperMini" {
+  piece cuerpo "ESP32-C3 SuperMini" {
+    supply buy
+    material abs
+    weighs 2.4 g
+    placa   = add box [22.52, 18.0, 1.6] mm at [0, 0, 0] mm
+    usbc    = add box [7.3, 8.9, 3.2] mm at [-9.1, 0, 1.6] mm
+    pines_l = add box [20.3, 2.5, 8.5] mm at [0, 7.62, -8.5] mm
+    pines_r = add box [20.3, 2.5, 8.5] mm at [0, -7.62, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

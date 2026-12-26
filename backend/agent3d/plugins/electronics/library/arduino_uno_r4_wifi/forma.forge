@@ -1,0 +1,25 @@
+forgedown 1
+// @título: Arduino Uno R4 WiFi (comprado)
+// @tornillos: Cuatro M3 en los puntos cuerpo.tornillo_a a cuerpo.tornillo_d (huella Uno R3 asimétrica).
+// @montaje: Origen en el centro de la placa, cara inferior; las tiras hembra y la matriz 12×8 miran a +Z y el puerto USB-C sale por -X. Apóyala sobre separadores de 3 mm o más para librar las soldaduras. Deja libre -X para el cable USB-C y no cubras la antena del ESP32-S3 con metal.
+// @caras: cuerpo.placa.bottom (cara de apoyo de los separadores).
+// @nota: La placa mide 68,6 × 53,3 mm. Deja espacio sobre la matriz de LEDs si vas a mostrar dibujos o texto.
+assembly "Arduino Uno R4 WiFi" {
+  piece cuerpo "Arduino Uno R4 WiFi" {
+    supply buy
+    material abs
+    weighs 25 g
+    placa     = add box [68.6, 53.3, 1.6] mm at [0, 0, 0] mm
+    usb       = add box [7.5, 9.0, 3.2] mm at [-32.0, 11.4, 1.6] mm
+    jack      = add box [13.5, 9.0, 10.9] mm at [-29.4, -19.0, 1.6] mm
+    esp32     = add box [15.4, 13.5, 2.5] mm at [-14.0, 7.5, 1.6] mm
+    digitales = add box [48.5, 2.5, 8.5] mm at [9.1, 24.1, 1.6] mm
+    analogos  = add box [38.4, 2.5, 8.5] mm at [13.9, -24.1, 1.6] mm
+    pasos     = cut cylinder d 3.2 mm h 14 mm at [[-20.3, -24.1, -1], [-19.1, 24.1, -1], [31.8, -19.0, -1], [31.8, 8.9, -1]] mm
+    tornillo_a = mount axis d 3.2 mm at [-20.3, -24.1, 0] mm dir z
+    tornillo_b = mount axis d 3.2 mm at [-19.1, 24.1, 0] mm dir z
+    tornillo_c = mount axis d 3.2 mm at [31.8, -19.0, 0] mm dir z
+    tornillo_d = mount axis d 3.2 mm at [31.8, 8.9, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+}

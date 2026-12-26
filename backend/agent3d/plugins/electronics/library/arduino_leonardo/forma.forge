@@ -1,0 +1,25 @@
+forgedown 1
+// @título: Arduino Leonardo (comprado)
+// @tornillos: Cuatro M3 en los puntos cuerpo.tornillo_a a cuerpo.tornillo_d (misma disposición asimétrica que el Uno R3).
+// @montaje: Origen en el centro de la placa, cara inferior; las tiras hembra miran a +Z y el puerto Micro-USB sale por -X. Apóyala sobre separadores de 3 mm o más para librar las soldaduras inferiores. Deja 30 mm libres en -X para el cable Micro-USB.
+// @caras: cuerpo.placa.bottom (cara de apoyo de los separadores).
+// @nota: La placa mide 68,6 × 53,3 mm. El ATmega32U4 va soldado directamente (perfil más bajo que el Uno DIP).
+assembly "Arduino Leonardo" {
+  piece cuerpo "Arduino Leonardo" {
+    supply buy
+    material abs
+    weighs 20 g
+    placa     = add box [68.6, 53.3, 1.6] mm at [0, 0, 0] mm
+    usb       = add box [7.5, 8.0, 3.0] mm at [-32.0, 11.4, 1.6] mm
+    jack      = add box [13.5, 9.0, 10.9] mm at [-29.4, -19.0, 1.6] mm
+    chip      = add box [10.0, 10.0, 1.2] mm at [7.5, -1.5, 1.6] mm
+    digitales = add box [48.5, 2.5, 8.5] mm at [9.1, 24.1, 1.6] mm
+    analogos  = add box [38.4, 2.5, 8.5] mm at [13.9, -24.1, 1.6] mm
+    pasos     = cut cylinder d 3.2 mm h 14 mm at [[-20.3, -24.1, -1], [-19.1, 24.1, -1], [31.8, -19.0, -1], [31.8, 8.9, -1]] mm
+    tornillo_a = mount axis d 3.2 mm at [-20.3, -24.1, 0] mm dir z
+    tornillo_b = mount axis d 3.2 mm at [-19.1, 24.1, 0] mm dir z
+    tornillo_c = mount axis d 3.2 mm at [31.8, -19.0, 0] mm dir z
+    tornillo_d = mount axis d 3.2 mm at [31.8, 8.9, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+}

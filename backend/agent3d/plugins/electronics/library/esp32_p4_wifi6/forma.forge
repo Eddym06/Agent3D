@@ -1,0 +1,22 @@
+forgedown 1
+// @título: ESP32-P4-WIFI6 con módulo ESP32-C6-MINI-1 (comprado)
+// @tornillos: Cuatro M2.5 en las esquinas: puntos cuerpo.tornillo_a a cuerpo.tornillo_d.
+// @montaje: Origen en el centro de la placa, cara inferior (z = 0); los conectores miran a +Z. Los dos USB-C salen por -Y. Deja 30 mm libres en -Y para cables y no pongas metal cerca de la antena del ESP32-C6 (+X).
+// @caras: cuerpo.placa.bottom (apoyo sobre separadores).
+// @nota: Placa de 85,0 × 56,0 mm; agujeros Ø 2,75 mm en ±39,0 × ±24,5 mm (aproximados, comprobar antes de imprimir).
+assembly "ESP32-P4-WIFI6" {
+  piece cuerpo "ESP32-P4-WIFI6" {
+    supply buy
+    material abs
+    weighs 28 g
+    placa = add box [85.0, 56.0, 1.6] mm at [0, 0, 0] mm
+    c6    = add box [16.6, 13.2, 2.7] mm at [18.0, 2.0, 1.6] mm
+    hdr   = add box [51.2, 5.1, 8.5] mm at [0, 22.77, 1.6] mm
+    pasos = cut cylinder d 2.75 mm h 12 mm at [[-39.0, -24.5, -1], [39.0, -24.5, -1], [-39.0, 24.5, -1], [39.0, 24.5, -1]] mm
+    tornillo_a = mount axis d 2.75 mm at [-39.0, -24.5, 0] mm dir z
+    tornillo_b = mount axis d 2.75 mm at [39.0, -24.5, 0] mm dir z
+    tornillo_c = mount axis d 2.75 mm at [-39.0, 24.5, 0] mm dir z
+    tornillo_d = mount axis d 2.75 mm at [39.0, 24.5, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+}

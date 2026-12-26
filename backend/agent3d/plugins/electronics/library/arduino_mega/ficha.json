@@ -1,0 +1,778 @@
+{
+ "name": "Arduino Mega 2560 R3",
+ "kind": "board",
+ "board": "arduino:avr:mega",
+ "about": "ATmega2560 a 16 MHz con 54 pines digitales, 16 analógicos y 4 UART. Origen en el centro de la placa, cara inferior; el USB tipo B mira a -X.",
+ "size": [
+  101.52,
+  53.3,
+  14.0
+ ],
+ "mass_g": 37,
+ "exit": [
+  0,
+  0,
+  1
+ ],
+ "props": {},
+ "joined": [
+  [
+   "GND",
+   "GND2",
+   "GND3",
+   "GND4",
+   "GND5"
+  ],
+  [
+   "5V",
+   "5V2",
+   "5V3"
+  ],
+  [
+   "SDA",
+   "D20"
+  ],
+  [
+   "SCL",
+   "D21"
+  ]
+ ],
+ "pins": {
+  "SCL": {
+   "role": "gpio",
+   "bus": "scl",
+   "at": [
+    -31.96,
+    24.13,
+    10.1
+   ]
+  },
+  "SDA": {
+   "role": "gpio",
+   "bus": "sda",
+   "at": [
+    -29.42,
+    24.13,
+    10.1
+   ]
+  },
+  "AREF": {
+   "role": "none",
+   "text": "Referencia externa del conversor analógico",
+   "at": [
+    -26.88,
+    24.13,
+    10.1
+   ]
+  },
+  "GND3": {
+   "role": "ground",
+   "at": [
+    -24.34,
+    24.13,
+    10.1
+   ]
+  },
+  "D13": {
+   "role": "gpio",
+   "text": "LED integrado L",
+   "at": [
+    -21.8,
+    24.13,
+    10.1
+   ]
+  },
+  "D12": {
+   "role": "gpio",
+   "at": [
+    -19.26,
+    24.13,
+    10.1
+   ]
+  },
+  "D11": {
+   "role": "gpio",
+   "at": [
+    -16.72,
+    24.13,
+    10.1
+   ]
+  },
+  "D10": {
+   "role": "gpio",
+   "at": [
+    -14.18,
+    24.13,
+    10.1
+   ]
+  },
+  "D9": {
+   "role": "gpio",
+   "at": [
+    -11.64,
+    24.13,
+    10.1
+   ]
+  },
+  "D8": {
+   "role": "gpio",
+   "at": [
+    -9.1,
+    24.13,
+    10.1
+   ]
+  },
+  "D7": {
+   "role": "gpio",
+   "at": [
+    -5.04,
+    24.13,
+    10.1
+   ]
+  },
+  "D6": {
+   "role": "gpio",
+   "at": [
+    -2.5,
+    24.13,
+    10.1
+   ]
+  },
+  "D5": {
+   "role": "gpio",
+   "at": [
+    0.04,
+    24.13,
+    10.1
+   ]
+  },
+  "D4": {
+   "role": "gpio",
+   "at": [
+    2.58,
+    24.13,
+    10.1
+   ]
+  },
+  "D3": {
+   "role": "gpio",
+   "at": [
+    5.12,
+    24.13,
+    10.1
+   ]
+  },
+  "D2": {
+   "role": "gpio",
+   "at": [
+    7.66,
+    24.13,
+    10.1
+   ]
+  },
+  "D1": {
+   "role": "gpio",
+   "text": "TX0 del puerto serie USB",
+   "at": [
+    10.2,
+    24.13,
+    10.1
+   ]
+  },
+  "D0": {
+   "role": "gpio",
+   "text": "RX0 del puerto serie USB",
+   "at": [
+    12.74,
+    24.13,
+    10.1
+   ]
+  },
+  "D14": {
+   "role": "gpio",
+   "text": "TX3 (Serial3)",
+   "at": [
+    17.82,
+    24.13,
+    10.1
+   ]
+  },
+  "D15": {
+   "role": "gpio",
+   "text": "RX3 (Serial3)",
+   "at": [
+    20.36,
+    24.13,
+    10.1
+   ]
+  },
+  "D16": {
+   "role": "gpio",
+   "text": "TX2 (Serial2)",
+   "at": [
+    22.9,
+    24.13,
+    10.1
+   ]
+  },
+  "D17": {
+   "role": "gpio",
+   "text": "RX2 (Serial2)",
+   "at": [
+    25.44,
+    24.13,
+    10.1
+   ]
+  },
+  "D18": {
+   "role": "gpio",
+   "text": "TX1 (Serial1)",
+   "at": [
+    27.98,
+    24.13,
+    10.1
+   ]
+  },
+  "D19": {
+   "role": "gpio",
+   "text": "RX1 (Serial1)",
+   "at": [
+    30.52,
+    24.13,
+    10.1
+   ]
+  },
+  "D20": {
+   "role": "gpio",
+   "bus": "sda",
+   "text": "I2C SDA (unido a SDA)",
+   "at": [
+    33.06,
+    24.13,
+    10.1
+   ]
+  },
+  "D21": {
+   "role": "gpio",
+   "bus": "scl",
+   "text": "I2C SCL (unido a SCL)",
+   "at": [
+    35.6,
+    24.13,
+    10.1
+   ]
+  },
+  "IOREF": {
+   "role": "source",
+   "volts": 5,
+   "at": [
+    -20.26,
+    -24.13,
+    10.1
+   ]
+  },
+  "RESET": {
+   "role": "none",
+   "text": "Reset activo a nivel bajo",
+   "at": [
+    -17.72,
+    -24.13,
+    10.1
+   ]
+  },
+  "3V3": {
+   "role": "source",
+   "volts": 3.3,
+   "text": "Salida de 3,3 V (máx. 50 mA)",
+   "at": [
+    -15.18,
+    -24.13,
+    10.1
+   ]
+  },
+  "5V": {
+   "role": "source",
+   "volts": 5,
+   "at": [
+    -12.64,
+    -24.13,
+    10.1
+   ]
+  },
+  "GND": {
+   "role": "ground",
+   "at": [
+    -10.1,
+    -24.13,
+    10.1
+   ]
+  },
+  "GND2": {
+   "role": "ground",
+   "at": [
+    -7.56,
+    -24.13,
+    10.1
+   ]
+  },
+  "VIN": {
+   "role": "none",
+   "text": "Entrada sin regular (7 a 12 V recomendados)",
+   "at": [
+    -5.02,
+    -24.13,
+    10.1
+   ]
+  },
+  "A0": {
+   "role": "gpio",
+   "at": [
+    0.06,
+    -24.13,
+    10.1
+   ]
+  },
+  "A1": {
+   "role": "gpio",
+   "at": [
+    2.6,
+    -24.13,
+    10.1
+   ]
+  },
+  "A2": {
+   "role": "gpio",
+   "at": [
+    5.14,
+    -24.13,
+    10.1
+   ]
+  },
+  "A3": {
+   "role": "gpio",
+   "at": [
+    7.68,
+    -24.13,
+    10.1
+   ]
+  },
+  "A4": {
+   "role": "gpio",
+   "at": [
+    10.22,
+    -24.13,
+    10.1
+   ]
+  },
+  "A5": {
+   "role": "gpio",
+   "at": [
+    12.76,
+    -24.13,
+    10.1
+   ]
+  },
+  "A6": {
+   "role": "gpio",
+   "at": [
+    15.3,
+    -24.13,
+    10.1
+   ]
+  },
+  "A7": {
+   "role": "gpio",
+   "at": [
+    17.84,
+    -24.13,
+    10.1
+   ]
+  },
+  "A8": {
+   "role": "gpio",
+   "at": [
+    22.92,
+    -24.13,
+    10.1
+   ]
+  },
+  "A9": {
+   "role": "gpio",
+   "at": [
+    25.46,
+    -24.13,
+    10.1
+   ]
+  },
+  "A10": {
+   "role": "gpio",
+   "at": [
+    28.0,
+    -24.13,
+    10.1
+   ]
+  },
+  "A11": {
+   "role": "gpio",
+   "at": [
+    30.54,
+    -24.13,
+    10.1
+   ]
+  },
+  "A12": {
+   "role": "gpio",
+   "at": [
+    33.08,
+    -24.13,
+    10.1
+   ]
+  },
+  "A13": {
+   "role": "gpio",
+   "at": [
+    35.62,
+    -24.13,
+    10.1
+   ]
+  },
+  "A14": {
+   "role": "gpio",
+   "at": [
+    38.16,
+    -24.13,
+    10.1
+   ]
+  },
+  "A15": {
+   "role": "gpio",
+   "at": [
+    40.7,
+    -24.13,
+    10.1
+   ]
+  },
+  "5V2": {
+   "role": "source",
+   "volts": 5,
+   "at": [
+    45.72,
+    21.59,
+    10.1
+   ]
+  },
+  "5V3": {
+   "role": "source",
+   "volts": 5,
+   "at": [
+    48.26,
+    21.59,
+    10.1
+   ]
+  },
+  "D22": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    19.05,
+    10.1
+   ]
+  },
+  "D23": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    19.05,
+    10.1
+   ]
+  },
+  "D24": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    16.51,
+    10.1
+   ]
+  },
+  "D25": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    16.51,
+    10.1
+   ]
+  },
+  "D26": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    13.97,
+    10.1
+   ]
+  },
+  "D27": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    13.97,
+    10.1
+   ]
+  },
+  "D28": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    11.43,
+    10.1
+   ]
+  },
+  "D29": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    11.43,
+    10.1
+   ]
+  },
+  "D30": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    8.89,
+    10.1
+   ]
+  },
+  "D31": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    8.89,
+    10.1
+   ]
+  },
+  "D32": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    6.35,
+    10.1
+   ]
+  },
+  "D33": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    6.35,
+    10.1
+   ]
+  },
+  "D34": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    3.81,
+    10.1
+   ]
+  },
+  "D35": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    3.81,
+    10.1
+   ]
+  },
+  "D36": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    1.27,
+    10.1
+   ]
+  },
+  "D37": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    1.27,
+    10.1
+   ]
+  },
+  "D38": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    -1.27,
+    10.1
+   ]
+  },
+  "D39": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    -1.27,
+    10.1
+   ]
+  },
+  "D40": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    -3.81,
+    10.1
+   ]
+  },
+  "D41": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    -3.81,
+    10.1
+   ]
+  },
+  "D42": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    -6.35,
+    10.1
+   ]
+  },
+  "D43": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    -6.35,
+    10.1
+   ]
+  },
+  "D44": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    -8.89,
+    10.1
+   ]
+  },
+  "D45": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    -8.89,
+    10.1
+   ]
+  },
+  "D46": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    -11.43,
+    10.1
+   ]
+  },
+  "D47": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    -11.43,
+    10.1
+   ]
+  },
+  "D48": {
+   "role": "gpio",
+   "at": [
+    45.72,
+    -13.97,
+    10.1
+   ]
+  },
+  "D49": {
+   "role": "gpio",
+   "at": [
+    48.26,
+    -13.97,
+    10.1
+   ]
+  },
+  "D50": {
+   "role": "gpio",
+   "text": "SPI MISO",
+   "at": [
+    45.72,
+    -16.51,
+    10.1
+   ]
+  },
+  "D51": {
+   "role": "gpio",
+   "text": "SPI MOSI",
+   "at": [
+    48.26,
+    -16.51,
+    10.1
+   ]
+  },
+  "D52": {
+   "role": "gpio",
+   "text": "SPI SCK",
+   "at": [
+    45.72,
+    -19.05,
+    10.1
+   ]
+  },
+  "D53": {
+   "role": "gpio",
+   "text": "SPI SS",
+   "at": [
+    48.26,
+    -19.05,
+    10.1
+   ]
+  },
+  "GND4": {
+   "role": "ground",
+   "at": [
+    45.72,
+    -21.59,
+    10.1
+   ]
+  },
+  "GND5": {
+   "role": "ground",
+   "at": [
+    48.26,
+    -21.59,
+    10.1
+   ]
+  }
+ },
+ "figures": [
+  {
+   "what": "Medidas y peso",
+   "value": "101,52 × 53,3 mm, 37 g",
+   "source": "https://docs.arduino.cc/hardware/mega-2560-rev3/"
+  },
+  {
+   "what": "Microcontrolador y memoria",
+   "value": "ATmega2560 a 16 MHz, 5 V, 54 digitales, 16 analógicos",
+   "source": "https://docs.arduino.cc/hardware/mega-2560-rev3/"
+  },
+  {
+   "what": "Agujeros de montaje",
+   "value": "4 agujeros M3 (Ø 3,2 mm) en esquinas asimétricas",
+   "assumed": true
+  },
+  {
+   "what": "Posición exacta de conectores y SMD",
+   "value": "paso de 2,54 mm basado en plano Mega R3",
+   "assumed": true
+  },
+  {
+   "what": "Tensión de los pines",
+   "value": "5 V y 3,3 V exactos, sin caída por consumo",
+   "assumed": true
+  }
+ ],
+ "rest": 3
+}

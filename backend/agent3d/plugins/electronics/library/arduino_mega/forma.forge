@@ -1,0 +1,26 @@
+forgedown 1
+// @título: Arduino Mega 2560 R3 (comprado)
+// @tornillos: Cuatro M3 en los puntos cuerpo.tornillo_a a cuerpo.tornillo_d. No forman un rectángulo simétrico: usa los puntos directamente.
+// @montaje: Origen en el centro de la placa, cara inferior; los conectores miran a +Z y el USB tipo B sale por -X. Apóyala sobre separadores de 3 mm o más porque las soldaduras asoman 2,2 mm por debajo. Deja libres unos 40 mm en -X para el cable USB y 20 mm encima para cables.
+// @caras: cuerpo.placa.bottom (cara de apoyo de los separadores).
+// @nota: La placa mide 101,52 × 53,3 mm. Verifica la posición de los agujeros con tu placa física antes de imprimir una caja cerrada.
+assembly "Arduino Mega 2560 R3" {
+  piece cuerpo "Arduino Mega 2560 R3" {
+    supply buy
+    material abs
+    weighs 37 g
+    placa     = add box [101.52, 53.3, 1.6] mm at [0, 0, 0] mm
+    usb       = add box [16, 12, 10.9] mm at [-48.8, 11.4, 1.6] mm
+    jack      = add box [13.5, 9, 10.9] mm at [-45.6, -19, 1.6] mm
+    chip      = add box [14, 14, 1.4] mm at [6.5, 2.0, 1.6] mm
+    digitales = add box [70.0, 2.5, 8.5] mm at [1.8, 24.13, 1.6] mm
+    analogos  = add box [66.0, 2.5, 8.5] mm at [9.0, -24.13, 1.6] mm
+    doble     = add box [5.1, 45.7, 8.5] mm at [47.0, 0, 1.6] mm
+    pasos     = cut cylinder d 3.2 mm h 14 mm at [[-35.52, -24.11, -1], [-35.52, 24.15, -1], [39.41, 24.15, -1], [45.76, -24.11, -1]] mm
+    tornillo_a = mount axis d 3.2 mm at [-35.52, -24.11, 0] mm dir z
+    tornillo_b = mount axis d 3.2 mm at [-35.52, 24.15, 0] mm dir z
+    tornillo_c = mount axis d 3.2 mm at [39.41, 24.15, 0] mm dir z
+    tornillo_d = mount axis d 3.2 mm at [45.76, -24.11, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+}
