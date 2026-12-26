@@ -12,7 +12,8 @@ Medido el 26-12-2026 en el equipo del dueño, con otros programas abiertos. «C�
 | Luna, un corazón de LED (sencilla) | 33 de 35 | 5 ms | 0,010 V como mucho (0,17 %) |
 | Puente H con motor (control de motores) | 26 de 28 | 2 a 4 ms | 0,003 V como mucho donde pasa corriente |
 | Jetson AGX Thor, ejemplo de KiCad (1125 piezas) | unas 790; 113 no se montan (DNP), el resto son conectores y chips sin modelo | 84 ms | 173 de 182 nudos a menos de 0,010 V |
-| La misma, con un Arduino Uno moviendo 12 MOSFET por PWM | igual | 326 ms; 0,42 s contando el emulador y los mensajes | sin comparar con el PWM en marcha |
+| La misma, con un Arduino Uno moviendo 12 MOSFET por PWM | igual | 0,43 a 0,47 s con el emulador y los mensajes, midiendo el calor de cada pieza | sin comparar con el PWM en marcha |
+| Kamocat, puente H de internet (github.com/kamocat/hbridge) con Uno, fuente y motor | 30 piezas: 4 MOSFET, bipolares, 74HC00 y regulador de 5 V | 0,53 a 0,65 s con el emulador y los mensajes, con PWM de 490 Hz | salida 0,05 V de media con 1 A; calor de un MOSFET, 3 % |
 
 En el navegador, la Jetson sin Arduino va a 1,01 veces el tiempo real y 44 imágenes por segundo. Tarda unos 13 s en importarse y 2,7 s en encender.
 
@@ -31,12 +32,20 @@ La placa importada se dibuja con **los modelos 3D del KiCad instalado**: `electr
 - Con más de 1500 tramos de pista no se dibujan las pistas: en la Jetson pesaban 134 MB y tardaban un minuto.
 - Si se mueve una pieza en Agent3D, el dibujo no la sigue: manda el sitio que tiene en KiCad.
 
+### Cámara térmica
+El termómetro del panel Montaje, o `electronics.thermal`, pinta cada pieza por sus grados, con leyenda y las cinco más calientes. Lo que no tiene datos de calor (la placa, chips, conectores, Arduino y motor) sale gris.
+- El motor suma los vatios de cada pieza en cada salto, no en un instante: con PWM es lo que cuenta. Un MOSFET suma los de su diodo interno.
+- Los grados salen de esos vatios y de cifras típicas de su encapsulado (K/W y segundos, `PACKAGES` en `rig.py`). Sin disipador y con el aire a 25 °C.
+- Visto en Chrome con Kamocat y el motor frenado a 1,2 A: `Q8` disipa 0,33 W y sube a 41 °C en 90 s; el regulador, a 32 °C. 10 s simulados tardan 9,8 s de reloj con la página abierta. Frente a ngspice solo se han comparado los vatios; los grados, con nada real.
+
 ### Cómo está hecho
 - `firmware/host/solver.mjs`: el motor. `rig.mjs`: el proceso que lleva el circuito y todas las placas emuladas. `electronics/fast.py`: de las piezas al motor, y de las piezas a ngspice para comprobar. `electronics/rig.py`: lo une al montaje en vivo.
 - Sin piezas sueltas en el montaje se sigue usando el cálculo sencillo de antes.
 - `electronics/recognize.py` decide qué pieza es cada huella de KiCad. Un transistor solo se reconoce si KiCad dice qué es cada pata.
 
 ### Límites
+- Los puentes H con bipolares y PWM son lo que más cuesta: 30 piezas gastan más que las 1125 de la Jetson. Con dos o tres así en una placa, no llegará a tiempo real.
+- En Kamocat, si el condensador de arranque (`C13`) está vacío, `Q17` queda a medio abrir. Ahí los vatios se separan mucho de los de ngspice; el programa de prueba lo carga antes.
 - Transistores sin efecto Early ni capacidad puerta-drenador; las uniones no guardan carga.
 - Los sensores hablan con el programa, pero no mueven el circuito analógico.
 - La corriente de un pin es la media del tramo de 5 ms. Con varias placas, una puede ir unos microsegundos por delante.

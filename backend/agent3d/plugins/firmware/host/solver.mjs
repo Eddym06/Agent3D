@@ -425,29 +425,6 @@ class Zone {
     return levels[k];
   }
 
-  /** Un solo ciclo en trozos: cuando algo cambia de tramo y su condensador se movería voltios de golpe, hay que ver dónde se para. */
-  inch() {
-    let left = 1, j = 0;
-    for (let tries = 0; left > 0 && tries < 600; tries++) {
-      const { top } = this, fine = (top.fine ??= (() => { const list = []; first(top.A, this.n, list); return list; })()), last = fine.length - 1;
-      j = Math.max(Math.min(j, last), 0);
-      while (2 ** -j > left) j++;
-      let code;
-      for (; ; j++) {
-        const { E, S } = fine[Math.min(j, last)];
-        this.jump(E, S, this.x, this.f, this.y, this.g);
-        code = this.check(this.y) & 1;
-        if (!code || j >= last) break;
-      }
-      const part = j > last ? left : 2 ** -j;
-      this.tally(part * TICK, this.x, this.f, this.y, this.g);
-      [this.x, this.y, this.f, this.g] = [this.y, this.x, this.g, this.f];
-      left -= part;
-      this.engine.stats.jumps++;
-      if (code) this.refresh(); else j = Math.max(j - 1, 0);
-    }
-  }
-
   /** ¿Se movería algún condensador más de lo que se puede dar por bueno en un ciclo? */
   leaps() { for (const { state: s } of this.caps) if (Math.abs(this.y[s] - this.x[s]) > LEAP) return true; return false; }
 
