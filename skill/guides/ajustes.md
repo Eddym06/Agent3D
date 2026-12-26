@@ -18,3 +18,7 @@
 
 ## Comprobar
 `fits(do="recommend")` devuelve `measured`, y tras reimportar el CAD `fits(do="check")` sale sin diferencias.
+
+## Con la deformación
+`fits(do="check", warp=true)` da en `printed` el hueco más justo en el CAD y con las piezas ya curvadas. `verdict: "jams"` = se atasca: más holgura, eje más corto, otra postura o compensar la pieza con `fea_results(do="warp", compensate=…)`. Es un borrador y no sustituye a la probeta.
+Si se imprimen ya montadas, añade `in_place=true`: `welded` son los huecos en vertical menores que una capa, que salen pegados.

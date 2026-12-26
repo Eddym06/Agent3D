@@ -12,12 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 import trimesh
 from pydantic import BaseModel, Field
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from . import gcode, orca
+from . import gcode, orca, straight
 from .check import rotation
 
 Plate = Literal["Textured PEI Plate", "High Temp Plate", "Cool Plate", "Engineering Plate", "Supertack Plate"]
@@ -144,12 +145,17 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
     (home / "cache").mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="a3d-print-", dir=home / "cache"))
     try:
-        stls, big, (bx, by, bz) = [], [], setup.bed
+        stls, big, bent, (bx, by, bz) = [], [], [], setup.bed
         for i, pid in enumerate(parts):
             name = ctx.part(pid).name
             progress(0.1 * i / len(parts), f"Preparando {name}")
-            mesh = ctx.geometry.mesh(ctx.part(pid).geometry, "fine")
-            tm = trimesh.Trimesh(mesh.positions @ rotation(quats[pid]).T, mesh.triangles, process=True)
+            made = straight.load(ctx.doc, ctx.app.project.results, pid, quats[pid])
+            if made:  # La doblada al revés, para que salga recta
+                bent.append(pid)
+                tm = trimesh.Trimesh(made[2].reshape(-1, 3), np.arange(3 * len(made[2])).reshape(-1, 3), process=True)
+            else:
+                mesh = ctx.geometry.mesh(ctx.part(pid).geometry, "fine")
+                tm = trimesh.Trimesh(mesh.positions @ rotation(quats[pid]).T, mesh.triangles, process=True)
             tm.apply_translation([0, 0, -tm.bounds[0][2]])
             x, y, z = tm.extents
             if z > bz or min(x, y) > min(bx, by) or max(x, y) > max(bx, by):
@@ -174,7 +180,7 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
             name = key if i == 0 else f"{key}_{i + 1}"
             (folder(home) / f"{name}.a3dg").write_bytes(path.encode())
             plates.append({"toolpath": name, "layers": len(path.layers), "time_s": path.info["time_s"], "filament_g": path.info["filament_g"],
-                           "filament_m": round((path.info["filament_mm"] or 0) / 1000, 2), "share": path.info["share"]})
+                           "filament_m": round((path.info["filament_mm"] or 0) / 1000, 2), "share": path.info["share"], "strings": path.info["strings"]})
         stem = re.sub(r"[^\w\- ]+", "", ctx.doc.name).strip() or "impresion"
         out = home / "exportes" / f"{stem}-{key}.gcode.3mf"
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -189,7 +195,8 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
     result = {"id": key, "file": str(out), "url": f"/api/files/{out.name}", "plates": plates, "time_s": total("time_s"),
             "filament_g": total("filament_g"), "filament_m": total("filament_m"),
             "has_supports": any("support" in plate["share"] for plate in plates), "bed": setup.bed,
-            "printer": recipe.printer, "process": recipe.process, "filament": recipe.filament, "plate": recipe.plate, "bed_temperature": setup.heat, "parts": parts}
+            "printer": recipe.printer, "process": recipe.process, "filament": recipe.filament, "plate": recipe.plate, "bed_temperature": setup.heat, "parts": parts,
+            **({"compensated": bent} if bent else {})}
     (folder(home) / f"{key}.json").write_text(json.dumps(result, ensure_ascii=False), "utf-8")
     return result
 

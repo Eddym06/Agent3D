@@ -1,6 +1,6 @@
 # Deformación al imprimir
 
-**Estado (26-12-2026):** calcula los milímetros y aprende de medidas propias. Falta medir en una impresora de la casa, compensar la pieza y meterlo en `print.explore`. Cómo medir: [medir-deformacion.md](medir-deformacion.md).
+**Estado (26-12-2026):** calcula los milímetros y aprende de medidas propias. Compensa la pieza y cuenta la deformación en los ajustes. Falta medir en una impresora de la casa y meterlo en `print.explore`. Cómo medir: [medir-deformacion.md](medir-deformacion.md).
 
 ## Cómo calcula
 `fea.warp` (`plugins/fea/warp.py` y `layers.py`):
@@ -22,9 +22,47 @@ De 33 combinaciones de tamaño y capa, dos piezas de cada una, impresas en ABS e
 | T, L y placa con agujero al afinar la rejilla | cambian menos del 15 % |
 
 ## Otros plásticos
-Se escala por lo que dilata y por los grados que se enfría ya rígido. **No está comprobado**: sale como `estimated` y solo vale para comparar. PLA, PETG y ABS; el nailon y el TPU se rechazan porque no hay datos.
+`plastics.py`: el tirón es lo que dilata en el plano de la capa por los grados que baja ya rígido. En el nailon, desde que cristaliza.
 
-Se buscaron más medidas publicadas y no se pudieron usar: el [estudio de 2025 con PLA](https://www.mdpi.com/1996-1944/18/19/4537) y el [de ABS de 2021](https://www.mdpi.com/2073-4360/13/21/3849) no dan en el texto lo necesario para repetirlos. No se encontró ninguna tabla abierta de PLA o PETG con medidas de la pieza y deformación.
+| Plástico | Dilatación, 10⁻⁶/K | Rígido a | De dónde sale | Piezas medidas |
+|---|---|---|---|---|
+| ABS | 90 | 105 °C | hoja típica | 33 tamaños, con ellos se ajustó |
+| PLA | 68 | 60 °C | hoja típica | ocho barras, no usadas para ajustar |
+| Nailon (PA12) | 118 | 151 °C | dilatación medida; la temperatura se ajustó a una pared | una pared |
+| PETG | 65 | 78 °C | medida | ninguna |
+| ASA, PC | 85 y 62 | 108 y 149 °C | hoja del fabricante; medida | ninguna |
+| Nailon con fibra | 36 | 151 °C | medida a ±45° (Onyx) | ninguna igual; el PA12 con otras fibras bajó a entre el 10 y el 65 % |
+| ABS y PETG con fibra | 29 y 23 | 107 y 76 °C | medida, con cordón muy grueso | ninguna |
+| PLA con fibra | 23 | 60 °C | **supuesto**: un tercio del PLA | ninguna |
+
+En ABS, PETG y nailon la fibra deja la dilatación entre el 31 y el 35 %. De ahí sale la suposición del PLA.
+
+Comprobado con piezas que no se usaron para ajustar:
+
+| Pieza | Calcula | Medido |
+|---|---|---|
+| PLA 140 × 40 × 3,5 | 0,60 mm | 0,57 y 0,64 |
+| PLA 170 × 40 × 3,5 | 0,87 | 0,87 y 0,99 |
+| PLA 140 × 40 × 15 | 0,57 | 0,33 y 0,47 |
+| PLA 170 × 40 × 15 | 0,78 | 0,29 y 0,51 |
+| Pared de ABS 100 × 2 × 50 | 1,6 a 1,8 según la rejilla | 1,5 |
+
+**En piezas altas da de más.** Aquellas de 15 mm no eran macizas. Los valores de PLA se leyeron en una gráfica y no se sabe el aire que había: se supusieron 25 °C (con 30 °C da un 14 % menos).
+
+Fuentes: [barras de PLA, 2020](https://escholarship.org/uc/item/4hz237sk); [pared de ABS, nailon y fibras, patente US 11718732](https://patents.google.com/patent/US11718732B2/en), tablas 3 y 4; dilatación de [ABS, PETG y PC con fibra](https://www.mdpi.com/1996-1944/15/8/2764), [nailon](https://www.mdpi.com/1996-1944/17/18/4668) y [Onyx](https://www.mdpi.com/2073-4360/13/21/3637); [ASA](https://prod.stratasys.com/contentassets/6da978b5d061469987285d6d62171061/mds_fdm_asa_0824a.pdf). No se encontró ninguna tabla abierta con piezas de PETG medidas.
+
+## Compensar
+`fea.warp` con `compensate` busca la forma que, al soltarse, acaba siendo la del CAD: imprime, mira cuánto se aparta, lo resta y repite tres veces. `print.slice` lamina esa forma mientras la pieza y su postura no cambien. El CAD no se toca y se guarda un STL.
+- `supported`: toda la pieza sale recta, base incluida. Hay que laminar con soportes, porque la base deja de ser plana.
+- `flat`: base plana en la cama, sin soportes. Salen rectos la cara de arriba y lo demás; la base, curva.
+
+Una barra de ABS de 140 × 20 × 4 pasa de 1,72 a 0,006 mm, comprobado con otra rejilla; una L, de 0,76 a 0,13. **Eso supone que el cálculo acierta.** Por eso da también `likely_mm`: lo que quedaría si falla lo mismo que en piezas que no conocía (21 %). Laminado con OrcaSlicer de verdad; sin imprimir.
+
+## Ajustes entre piezas
+`fits.check` con `warp`: deforma las dos piezas, las coloca lo mejor posible y da el hueco más justo que queda. Si una gira, prueba ocho posiciones. Con `in_place` (bisagra impresa de una vez) avisa de los huecos en vertical más bajos que una capa, que salen soldados. Que los agujeros salgan pequeños no lo calcula: eso lo mide la probeta.
+
+## Hilos
+`print.slice` cuenta por placa (`strings`) los viajes por el aire de una pared a otra y cuántos van sin recoger el plástico. Dice dónde pueden nacer hilos, no cuánto plástico queda: no se encontraron medidas para eso.
 
 ## Límites que se dicen siempre
 - Pieza maciza. No ve el relleno, el ventilador, la velocidad, la temperatura de la cama ni una esquina que se despega.
@@ -32,7 +70,7 @@ Se buscaron más medidas publicadas y no se pudieron usar: el [estudio de 2025 c
 - Todo sale como borrador.
 
 ## Lo que falta
-1. **Medidas propias**, y con ellas saber el error de verdad.
-2. **Compensar:** deformar la pieza al revés y volver a calcular. Las caras de unión y los agujeros no se tocan sin decirlo.
-3. **`print.explore`** con este límite: orientación, material y capa.
+1. **Medidas propias**, y con ellas saber el error de verdad. Lo primero, PETG.
+2. **`print.explore`** con este límite: orientación, material y capa.
+3. Piezas altas con relleno: hoy da de más.
 4. El tiempo entre capas desde el G-code, y el agarre a la cama con su fallo.

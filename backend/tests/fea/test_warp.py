@@ -8,7 +8,8 @@ from build123d import Box, Cylinder, Pos
 
 from agent3d.core.errors import A3DError
 from agent3d.core.models import Pose
-from agent3d.plugins.fea import layers, results, warp
+from agent3d.plugins.fea import bent, layers, plastics, results, warp
+from agent3d.plugins.print import straight
 
 # Armillotta, Bellotti y Cavallaro (2018), tablas 2 y 5: largo, ancho, alto y capa en mm → error de planitud medio de dos piezas de ABS, mm.
 REAL = {(60, 20, 1.5, .254): .375, (60, 20, 3.5, .254): .445, (60, 20, 5.5, .254): .415, (60, 60, 1.5, .254): .385, (60, 60, 3.5, .254): .515, (60, 60, 5.5, .254): .45,
@@ -83,8 +84,9 @@ def test_command_keeps_the_result_and_says_what_it_is(rt, run, job, add):
     cold, warm = job("fea.warp", part="p_pieza", quality="draft"), job("fea.warp", part="p_pieza", quality="draft", air=50)
     pla = job("fea.warp", part="p_pieza", quality="draft", material="pla")
     assert cold["warp_mm"] > warm["warp_mm"] > 0 and cold["warp_mm"] > 2 * pla["warp_mm"]
-    assert cold["basis"] == "estimated" and cold["draft"] and "Sin comprobar" in cold["warnings"][0]
-    assert job("fea.warp", part="p_pieza", quality="draft", air=75)["basis"] == "reference"
+    assert cold["basis"] == pla["basis"] == "reference" and cold["draft"] and cold["data"] != pla["data"]
+    petg = job("fea.warp", part="p_pieza", quality="draft", material="petg_cf")
+    assert petg["basis"] == "estimated" and "Sin comprobar" in petg["warnings"][0] and petg["material_name"] == "PETG con fibra"
     assert abs(cold["worst"]["point"][0]) == pytest.approx(50)  # Lo que más sube es una punta
     kept = results.decode(rt.project.results["fea/" + cold["result"]])
     assert list(kept.fields) == ["lift"] and abs(kept.fields["lift"].min()) < 0.05 and cold["worst"]["value"] == pytest.approx(cold["warp_mm"], rel=0.05)
@@ -130,6 +132,64 @@ def test_says_no_when_it_does_not_know(rt, run, add):
         assert info.status == "failed"
         return info.error["code"]
 
-    assert why() == "warp_material" and why(material="pla", air=59) == "warp_air"
+    assert why(material="tpu") == "warp_material" and why(material="pla", air=59) == "warp_air"
     with pytest.raises((A3DError, AssertionError)):
         run("fea.warp_measure", measured_mm=1)
+
+
+def test_pla_bars_it_never_saw():
+    """Budinoff y otros (2020), figura 9: barras de PLA de 40 mm de ancho y 3,5 de alto, capa de 0,2, al aire. Dos de cada una. Nada de aquí se usó para ajustar."""
+    for length, real in ((140, (0.64, 0.565)), (170, (0.985, 0.87))):
+        mine = bend(Box(length, 40, 3.5), lambda z: warp.profile(z, 0.2, warp.drive("pla", 25)))[0]
+        print(f"\nPLA {length}: calcula {mine:.2f}, medido {real}")
+        assert mine == pytest.approx(np.mean(real), rel=0.2)
+
+
+def test_wall_of_the_patent():
+    """Patente US 11718732, tablas 3 y 4: pared de 100 × 2 × 50 mm, capa de 0,5. ABS 1,5 mm; nailon PA12 3,1; con fibras, de 0,3 a 2,0. Se mira la base: no dice cuál midió."""
+    abs_, nylon, filled = (bend(Box(100, 2, 50), lambda z, m=m: warp.profile(z, 0.5, warp.drive(m, 25)), top=False)[0] for m in ("abs", "nylon", "nylon_cf"))
+    print(f"\nABS {abs_:.2f} (1,5), nailon {nylon:.2f} (3,1), con fibra {filled:.2f}")
+    assert abs_ == pytest.approx(1.5, rel=0.3) and nylon / abs_ == pytest.approx(3.1 / 1.5, rel=0.05) and 0.3 < filled < 2.0
+
+
+def test_plastics_by_name():
+    assert plastics.guess("nylon", "PA6-CF20") == "nylon_cf" and plastics.guess("petg", "PETG negro") == "petg" and plastics.guess("pla", "PLA fibra de carbono") == "pla_cf"
+    assert plastics.guess("steel", "x") is None and plastics.guess(None, "PLA") is None
+    for plain in ("pla", "petg", "abs", "nylon"):
+        assert plastics.pull(f"{plain}_cf", 25) < 0.5 * plastics.pull(plain, 25)
+
+
+@pytest.mark.parametrize(("shape", "flat"), [(Box(140, 20, 4), False), (Box(140, 20, 4), True), (Pos(0, 0, 2) * Box(100, 30, 4) + Pos(-48, 0, 12) * Box(4, 30, 20), False)])
+def test_bent_backwards_comes_out_straight(shape, flat):
+    """La forma se busca con una rejilla y se comprueba con otra más fina."""
+    def shrink(z):
+        return warp.profile(z, 0.2, warp.drive("abs", 25))
+
+    made = bent.straighten(triangles(shape), shrink, 1.0, flat=flat, quality="draft")
+    corner, first = np.unique(np.round(made.drawn.reshape(-1, 3), 5), axis=0, return_index=True)
+    spot = made.printed.reshape(-1, 3)[first]
+    high = corner[:, 2] - corner[:, 2].min()
+    base, seen = high < 1e-3, high > 2 - 1e-3
+    off = bent.settle(corner, spot + bent.bend(made.printed, shrink, 1.0, "normal").at(spot) - corner, np.where(seen, 1.0, 1e-9) if flat else np.ones(len(high)))
+    left = bent._spread(corner, off, seen if flat else base)
+    print(f"\nantes {made.before:.3f}, queda {made.left:.3f}, con otra rejilla {left:.3f}, movida {made.moved:.3f}")
+    assert left < 0.25 * made.before
+    import trimesh
+
+    solid = trimesh.Trimesh(made.printed.reshape(-1, 3), np.arange(3 * len(made.printed)).reshape(-1, 3), process=True)
+    assert solid.is_watertight and solid.volume == pytest.approx(shape.volume, rel=0.05)
+    if flat:
+        assert np.ptp(spot[base][:, 2]) < 1e-6
+
+
+def test_command_compensates_and_the_slicer_uses_it(rt, job, add, run):
+    add(Box(100, 20, 4), material="abs", name="Barra")
+    out = job("fea.warp", part="p_pieza", quality="draft", compensate="supported")
+    c = out["compensation"]
+    assert c["left_mm"] < 0.25 * c["before_mm"] < c["likely_mm"] * 1.3 and c["supports"] and c["file"].endswith(".stl")
+    quat = list(rt.project.document.parts["p_pieza"].pose.quat)
+    assert straight.load(rt.project.document, rt.project.results, "p_pieza", quat) and not straight.load(rt.project.document, rt.project.results, "p_pieza", [1, 0, 0, 0])
+    with pytest.raises(AssertionError, match="compensada"):
+        run("fea.warp_measure", result=out["result"], measured_mm=0.1, printer="X")
+    job("fea.warp", part="p_pieza", compensate="off")
+    assert straight.load(rt.project.document, rt.project.results, "p_pieza", quat) is None

@@ -2261,7 +2261,7 @@ Descarga las versiones fijadas de Gmsh y CalculiX, comprueba su sha256 y las dej
 ### fea_results(do="list")
 *Listar resultados de resistencia* · consulta
 
-Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias, de pandeo y de calor (`kind`). `stale` indica que el diseño cambió después de calcular, y por qué.
+Cálculos guardados en el proyecto, el más reciente primero. `stale` indica que el diseño cambió después de calcular, y por qué.
 
 
 ### fea_study(do="list")
@@ -2413,21 +2413,22 @@ Cambia nombre, material de prueba, modelo o peso propio. Los resultados anterior
 ### fea_results(do="warp")
 *Deformación al imprimir* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Cuánto se curva la pieza al soltarla de la cama. `warp_mm` = hueco máximo bajo la base en un cristal. `basis`: measured = corregido con piezas de esa impresora (fea_results(do="warp_measure")); reference = ABS en cámara a 75 °C, como los datos; estimated = sin comprobar, vale para comparar posturas y materiales, no como mm. No ve si se despega de la cama; `bed_pull` dice dónde tira más.
+Cuánto se curva la pieza al soltarla de la cama. `warp_mm` = hueco máximo bajo la base. `basis`: measured = corregido con fea_results(do="warp_measure"); reference = como piezas medidas por otros; estimated = solo para comparar. No ve si se despega; `bed_pull` = dónde tira más. Con `compensate`, print_make(do="slice") usa la forma doblada; el CAD no cambia.
 
 - `part`* (texto): Pieza, en la postura de print_prepare(do="orient")
-- `material` (texto): pla, petg o abs. Vacío = el de la pieza
+- `material` (texto): pla, petg, abs, asa, pc, nylon, pla_cf, petg_cf, abs_cf, nylon_cf (_cf = con fibra). Vacío = el de la pieza
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): mm
-- `air` (número; de 0 a 100; por defecto `25`): °C del aire junto a la pieza: 25 al aire, 40-60 en una cerrada
+- `air` (número; de 0 a 120; por defecto `25`): °C del aire junto a la pieza: 25 abierta, 40-60 cerrada
 - `printer` (texto; por defecto `""`): Para usar sus mediciones
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft, normal o fine
+- `compensate` (`supported` / `flat` / `off`): Doblarla al revés para que salga recta: supported = con soportes bajo la base; flat = la base sale curva. off = quitarlo
 
 `fea_results({"do": "warp", "part": "p_1a2b3c4d", "material": "abs", "air": 45, "printer": "Bambu Lab P1S"})`  
 
 ### fea_results(do="warp_measure")
 *Anotar una deformación medida* · acción sobre archivos o el historial
 
-Guarda lo que se curvó de verdad una pieza impresa y corrige con ello los siguientes fea_results(do="warp") de esa impresora, plástico y capa. Solo medidas reales que dé la persona. Sin datos, lista las guardadas. Con tres o más da `blind_error_percent`: cuánto falla en una pieza que no conoce.
+Guarda lo que se curvó una pieza impresa y corrige los siguientes fea_results(do="warp") de esa impresora, plástico y capa. Solo medidas reales que dé la persona. Sin datos, lista las guardadas. Con tres o más da `blind_error_percent`: cuánto falla en una pieza que no conoce.
 
 - `result` (texto): Resultado de fea_results(do="warp") de la pieza que se imprimió
 - `measured_mm` (número; de 0 a 100): Hueco máximo medido, mm
@@ -2571,13 +2572,16 @@ Guarda cómo se usará el objeto: es lo que decide qué riesgos importan. Solo c
 ### fits(do="check")
 *Comparar ajustes con las piezas* · consulta; cálculo largo (trabajo)
 
-Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa impresora. Cada elemento de `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = quedará más justo de lo recomendado, matches, loose = más suelto) y `change`: a qué medida llevar el agujero o el eje en el CAD. `not_printed` son las piezas de la pareja que no se imprimen. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven.
+Holgura de hoy entre dos piezas frente a la recomendada. `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = más justo, matches, loose = más suelto) y `change`: a qué medida llevar el agujero o el eje. No cambia la geometría ni sirve para `not_printed`. Con `warp`, `printed` da el hueco más justo en el CAD (`gap_before`) y ya deformadas (`gap_after`, borrador). Con `in_place`, `welded` = huecos que se sueldan.
 
 - `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_prepare(do="profiles"). Vacío = sin especificar
 - `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
-- `parts` (lista de texto): Dos piezas que encajan. Vacío = todas las parejas unidas por una junta que gira o desliza
+- `parts` (lista de texto): Vacío = todas las juntas que giran o deslizan
 - `kind` (`press` / `snap` / `turn` / `slide`): Ajuste que se quiere. Vacío = según la junta que las une, o giro
+- `warp` (sí/no; por defecto `false`): Contar lo que se curva cada pieza al imprimirla
+- `air` (número; de 0 a 120; por defecto `25`): °C, para `warp`
+- `in_place` (sí/no; por defecto `false`): Se imprimen ya montadas, como una bisagra, en la postura de la primera
 
 `fits({"do": "check", "parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"})`  
 `fits({"do": "check"})`  
@@ -2585,7 +2589,7 @@ Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa
 ### fits(do="create_coupon")
 *Crear probeta de ajuste* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Añade al proyecto dos piezas para imprimir: una placa con huecos de holgura creciente y lo que se prueba en ellos. El hueco 1 lleva un punto y está junto a la esquina cortada; el 2 lleva dos puntos, y así sucesivamente. Lamínalas con print_make(do="slice") pasando `parts`, con los mismos ajustes que usarás en las piezas reales. Pregunta al usuario qué hueco funcionó y anótalo con fits(do="record"). Los huecos van en vertical: si en tus piezas el agujero se imprime tumbado, el resultado no vale tal cual.
+Añade dos piezas para imprimir: una placa con huecos de holgura creciente y lo que se prueba en ellos. El hueco 1 lleva un punto y está junto a la esquina cortada; el 2 lleva dos puntos, y así sucesivamente. Lamínalas con print_make(do="slice") pasando `parts`, con los mismos ajustes que usarás en las piezas reales. Pregunta al usuario qué hueco funcionó y anótalo con fits(do="record"). Los huecos van en vertical: si en tus piezas el agujero se imprime tumbado, el resultado no vale tal cual.
 
 - `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_prepare(do="profiles"). Vacío = sin especificar
 - `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
@@ -2601,7 +2605,7 @@ Añade al proyecto dos piezas para imprimir: una placa con huecos de holgura cre
 ### fits(do="forget")
 *Olvidar una medida* · acción sobre archivos o el historial
 
-Borra una medida anotada, de este equipo y del proyecto; vuelve a mandar la sugerencia.
+Borra una medida anotada. Se quita de este equipo y del proyecto, y vuelve a mandar la sugerencia.
 
 - `measure`* (texto)
 
@@ -2609,13 +2613,13 @@ Borra una medida anotada, de este equipo y del proyecto; vuelve a mandar la suge
 ### fits(do="list")
 *Listar probetas y medidas* · consulta
 
-Probetas del proyecto, con la holgura de cada hueco y cuál funcionó, y todas las medidas anotadas en este equipo.
+Probetas del proyecto y medidas anotadas en este equipo.
 
 
 ### fits(do="recommend")
 *Holgura recomendada* · consulta
 
-Qué holgura dejar entre dos piezas impresas, en mm POR LADO (en un agujero, el diámetro crece el doble; negativo = el eje es mayor). `basis` dice de dónde sale: measured = medida con una probeta en esa impresora, material y altura de capa; measured_other_layer = medida a otra altura de capa; suggested = valor general publicado, con su fuente. Di siempre cuál es: una sugerencia no está comprobada en su impresora.
+Qué holgura dejar entre dos piezas impresas, en mm POR LADO (en un agujero, el diámetro crece el doble). `basis` dice de dónde sale: measured = medida con una probeta en esa impresora, material y altura de capa; measured_other_layer = medida a otra altura de capa; suggested = valor general publicado, con su fuente. Di siempre cuál es: una sugerencia no está comprobada en su impresora.
 
 - `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_prepare(do="profiles"). Vacío = sin especificar
 - `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
@@ -2654,7 +2658,7 @@ Quita del proyecto las piezas de una probeta. Lo que se anotó con ella se conse
 ### print_make(do="check")
 *Revisar para imprimir* · consulta; cálculo largo (trabajo)
 
-Busca problemas antes de laminar, sin necesidad de OrcaSlicer: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y riesgo de que se despeguen las esquinas (warping). Cada aviso trae las caras afectadas y cómo arreglarlo.
+Busca problemas antes de laminar: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo.
 
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
 - `material` (texto): Uno de pla, petg, abs, nylon, tpu. Vacío = el de cada pieza, o PLA
@@ -2679,7 +2683,7 @@ Aplica una opción de print_make(do="explore"): guarda su postura y sus ajustes 
 ### print_make(do="explore")
 *Buscar la mejor impresión* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Encuentra cómo imprimir: lamina de verdad varias combinaciones de postura, soportes, altura de capa, paredes y relleno, y devuelve las tres mejores, distintas entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos. `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`. `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que constan de un material que no se imprime: pregunta antes de darlas por impresas. `shape_ideas` son cambios de forma para proponer: aquí no se toca la pieza. No cambia el proyecto: aplica una con print_make(do="choose"). No imprime nada.
+Encuentra cómo imprimir: lamina de verdad varias posturas y ajustes y devuelve las tres mejores, distintas entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos. `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`. `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que constan de un material que no se imprime: pregunta antes de darlas por impresas. `shape_ideas` son cambios de forma para proponer: aquí no se toca la pieza. No cambia el proyecto: aplica una con print_make(do="choose"). No imprime nada.
 
 - `goal` (`balanced` / `fast` / `light` / `strong` / `fine`; por defecto `"balanced"`): Qué pesa más al recomendar: balanced, fast = tiempo, light = material, strong = resistencia, fine = acabado
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
@@ -2770,7 +2774,7 @@ Elige cómo se apoya cada pieza en la cama. Sin `face` ni `quat` busca la mejor:
 ### print_prepare(do="parts")
 *Qué se imprime* · consulta
 
-Piezas visibles y cuáles se van a imprimir: son las que usan print_prepare(do="layout"), print_make(do="check") y print_make(do="slice") cuando no les dices `parts`. De entrada quedan fuera lo comprado (supply = buy), los tornillos y lo que es de metal u otro material que no se imprime. `chosen` = true si alguien lo decidió a mano. Se cambia con print_prepare(do="include").
+Piezas visibles y cuáles se van a imprimir. Son las que usan print_prepare(do="layout"), print_make(do="check") y print_make(do="slice") cuando no les dices `parts`. De entrada quedan fuera lo comprado (supply = buy), los tornillos y lo que es de metal u otro material que no se imprime. `chosen` = true si alguien lo decidió a mano. Se cambia con print_prepare(do="include").
 
 
 ### print_prepare(do="profiles")
@@ -2825,7 +2829,7 @@ Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo compr
 ### print_make(do="slice")
 *Laminar* · consulta; cálculo largo (trabajo)
 
-Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo, gramos y el archivo listo para la impresora, con el detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material son la estimación del laminador. `plate` es la cama para la que se laminó y `bed_temperature` sus °C: tiene que ser la que hay puesta. Si `printer_remembered` es true, nadie dijo la impresora en este proyecto y se usó la última de este PC: confírmala. No envía nada a la impresora.
+Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo y gramos estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico). `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella.
 
 - `printer` (texto): Nombre exacto de print_prepare(do="profiles"). Vacío = la del proyecto o la última usada en este PC
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora

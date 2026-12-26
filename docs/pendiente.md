@@ -22,7 +22,7 @@ En la simulación mecánica, lo siguiente es la fatiga (punto 3).
 2. Vibraciones, pandeo y calor: hechos. Falta el calor con el tiempo (cuánto tarda en calentarse) y poder poner las zonas calientes desde la pantalla; hoy se le pide a la IA.
 3. Fatiga: cuántos usos aguanta. Los datos del plástico impreso dependen de cada impresora. *DeepSeek el cálculo; dueño las probetas.*
 4. Calcular juntas de 2 a 5 piezas que se tocan, con el contacto entre ellas: hoy cada pieza se calcula sola, con las fuerzas del movimiento. Idea del 25-12-2026, sin aprobar. *DeepSeek.*
-5. Deformación de impresión: calcula milímetros y aprende de medidas propias (`docs/deformacion-impresion.md`). Falta que el dueño mida unas barras (`docs/medir-deformacion.md`), compensar la pieza y usarlo en `print.explore`.
+5. Deformación de impresión: calcula milímetros y aprende de medidas propias (`docs/deformacion-impresion.md`). Tiene diez plásticos, compensa la pieza y cuenta la deformación en los ajustes. Falta que el dueño mida unas barras (`docs/medir-deformacion.md`) y usarlo en `print.explore`.
 6. Piezas flexibles en movimiento: muelles, clips, mecanismos de una pieza. *Orquestador el prototipo; DeepSeek las partes.*
 
 ### Después: aire y líquidos, con simulador propio
@@ -52,7 +52,7 @@ Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 917 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 966 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 
@@ -68,7 +68,7 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
 - [ ] El aire que enfría la placa: `Warmth(air=…)` es donde se unirá el simulador de aire. *Orquestador.*
 - [ ] Reguladores conmutados: comparar un golpe de carga con ngspice, los que invierten o aíslan, y leer sus cifras en las hojas. *Orquestador.*
-- [ ] Procesadores: ESP32 y STM32, y que los chips sin simular gasten su corriente. *Orquestador.*
+- [ ] Procesadores: ESP32 y STM32, y que los chips sin simular gasten su corriente. *Orquestador.* Descargas para compilar, miradas el 26-12-2026: ESP32 clásico unos 580 MB y ESP32-C3 (RISC-V) unos 1,2 GB, si se instala solo su parte (sin probar; entero, 2,4 GB); STM32, unos 410 MB, con el emulador [STM32F1](https://github.com/danish9661/STM32-Bluepill-emu) (MIT, versión 0.1, sin probar). Sin compilador: MicroPython ya hecho para ESP32, 1,8 MB, sin probar en `esp-emu`. *Falta permiso para descargar.*
 - [ ] Señales rápidas: vías, interferencia entre pistas vecinas y redes con ramas. *Orquestador.*
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
