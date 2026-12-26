@@ -19,6 +19,7 @@ STEP = 4.0  # entre un punto de la curva de un diodo y el siguiente, la corrient
 FINE = 1.6  # y esto en la avalancha de un Zener, que reparte más tensión
 SQUARE = 1.25  # lo mismo en la tensión de puerta de un MOSFET
 OPAMP_F = 1e-9  # condensador interno del operacional
+TIMER_PINS = ("GND", "TRIG", "OUT", "RESET", "CV", "THR", "DIS", "VCC")
 GATES = {"not": ("A",), "and": ("A", "B"), "or": ("A", "B"), "nand": ("A", "B"), "nor": ("A", "B"), "xor": ("A", "B")}
 SOURCES = ("vsource", "isource")
 
@@ -75,6 +76,9 @@ class Builder:
         eid, kind, props = e["id"], e["kind"], dict(e.get("props") or {})
         if kind in SOURCES:
             self._source(eid, kind, e["pins"], props)
+            return
+        if kind == "timer555":
+            self._timer(eid, e["pins"], props)
             return
         kind = devices.kind_of(kind)
         spec = devices.spec(kind)
@@ -184,6 +188,20 @@ class Builder:
         out = lambda name: self.output(f"{eid}:{name}", pin[name], pin["VCC"], pin["GND"], p["rout"], p["vdrop_high"], p["vdrop_low"])  # noqa: E731
         ins, outs = {"dff": (("D", "CLK"), ("Q", "QN")), "hc595": (("SER", "SRCLK", "RCLK", "OE", "MR"), ("QA", "QB", "QC", "QD", "QE", "QF", "QG", "QH", "Q7S"))}.get(kind, (GATES.get(kind), ("Y",)))
         self.logic.append({"id": f"{eid}:u", "kind": kind, "in": [read(x) for x in ins], "out": [out(x) for x in outs], "tpd": p["tpd"]})
+
+    def _timer(self, eid: str, pin: dict[str, str], p: dict[str, Any]) -> None:
+        """Un 555 bipolar: divisor de tres resistencias de 5 kΩ, dos comparadores, un biestable y el transistor de descarga."""
+        pin = {x: pin.get(x, f"{eid}.{x}") for x in TIMER_PINS}
+        vcc, ground, cv = (self.node(pin[x]) for x in ("VCC", "GND", "CV"))
+        self.put(f"{eid}:a", "R", pin["VCC"], pin["CV"], r=5e3)
+        self.put(f"{eid}:b", "R", pin["CV"], pin["GND"], r=1e4)
+        self.put(f"{eid}:q", "R", pin["VCC"], pin["GND"], r=3e3)
+        self.output(f"{eid}:o", pin["OUT"], pin["VCC"], pin["GND"], 10.0, 1.4, 0.1)
+        self.put(f"{eid}:d", "P", pin["DIS"], pin["GND"], pin["GND"], modes=[[1e-9], [1 / 15]], m=1)
+        half = {"terms": [[self.node(pin["TRIG"]), 1], [cv, -0.5], [ground, -0.5]], "high": 1e-3, "low": -1e-3}
+        whole = {"terms": [[self.node(pin["THR"]), 1], [cv, -1]], "high": 1e-3, "low": -1e-3}
+        reset = {"terms": [[self.node(pin["RESET"]), 1], [ground, -1]], "high": 0.75, "low": 0.65}
+        self.logic.append({"id": f"{eid}:u", "kind": "timer555", "in": [half, whole, reset], "out": [f"{eid}:o", f"{eid}:d"], "tpd": 1e-7})
 
     def spec(self) -> dict[str, Any]:
         for part, p, gate in self.gates:

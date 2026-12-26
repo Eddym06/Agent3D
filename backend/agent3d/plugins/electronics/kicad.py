@@ -20,6 +20,7 @@ from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Part, Pose
 from .net import review
+from .recognize import recognize
 from .schema import SILENT_KINDS, Component, Wire, catalog, check, load, store
 
 MAX_BYTES = 128 * 1024 * 1024
@@ -37,6 +38,7 @@ _SKIP = {
     "gr_text", "gr_text_box", "dimension", "model", "embedded_fonts", "effects",
     "stroke", "fill", "font", "polyline", "rectangle", "bezier", "circle", "text", "text_box",
 }
+MARGIN = 3.0  # mm de más alrededor de las piezas cuando la placa no tiene contorno
 _PART_NUMBERS = {
     "arduino_uno": ["Arduino Uno", "Arduino Uno R3", "A000066", "UNO R3"],
     "arduino_nano": ["Arduino Nano", "A000005", "NANO R3"],
@@ -57,7 +59,7 @@ _PART_NUMBERS = {
     "limit_switch": ["Limit Switch"],
     "line_tcrt5000": ["TCRT5000"],
     "lidar_d500": ["D500", "STL-19P"],
-    "motor_dc_130": ["DC 130", "130"],
+    "motor_dc_130": ["DC 130"],
     "pir_hc_sr501": ["HC-SR501", "HCSR501"],
     "servo_sg90": ["SG90", "SG-90"],
     "servo_mg90s": ["MG90S"],
@@ -624,6 +626,11 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
         loops = sorted(loops, key=_area, reverse=True)
         outer = loops[0]
         inner_loops = [loop for loop in loops[1:] if _inside(loop[0], outer)]
+    drawn = bool(outer) and open_paths == 0
+    spots = [(pad["kicad_x"], pad["kicad_y"]) for piece in pieces for pad in piece["pads"]]
+    if not drawn and spots:  # Una placa a medio dibujar: un rectángulo que las abarca, y se avisa
+        (x0, y0), (x1, y1) = (tuple(f(s[k] for s in spots) + d for k in (0, 1)) for f, d in ((min, -MARGIN), (max, MARGIN)))
+        outer, inner_loops = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], []
     center = _center(outer) if outer else (0.0, 0.0)
     holes: list[dict[str, Any]] = []
     for loop in inner_loops:
@@ -703,7 +710,7 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
         "outer": [_conv(x, y, center) for x, y in outer],
         "holes": [[_conv(x, y, center) for x, y in loop] for loop in inner_loops],
         "bounds": [min(x for x, _ in outer), min(y for _, y in outer), max(x for x, _ in outer), max(y for _, y in outer)] if outer else None,
-        "closed": bool(outer) and open_paths == 0,
+        "closed": drawn, "guessed": bool(outer) and not drawn,
     }
     bounds = outline["bounds"]
     size = [round(bounds[2] - bounds[0], 4), round(bounds[3] - bounds[1], 4)] if bounds else None
@@ -904,38 +911,18 @@ def _match_catalog(piece: dict[str, Any]) -> dict[str, Any]:
     for k, v in props.items():
         if k.lower().startswith("sim.") and v:
             candidates.append(str(v))
-    def with_value(tid: str, reason: str) -> dict[str, Any]:
-        out = {"type": tid, "kind": known[tid].get("kind", ""), "reason": reason, "value": value}
-        if tid in ("resistor", "capacitor", "inductor"):
-            parsed = parse_value(value)
-            if parsed is not None:
-                out["parsed"] = parsed
-        return out
-
     for tid, spec in known.items():
-        if _matches(candidates, _aliases(tid, spec)):
-            return with_value(tid, "número de parte")
+        if spec["kind"] != "device" and _matches(candidates, _aliases(tid, spec)):
+            return {"type": tid, "kind": spec["kind"], "reason": "número de parte", "value": value}
     device = _sim_device(props).upper().replace("_", "").replace(" ", "")
-    simple = {"R": "resistor", "RESISTOR": "resistor", "RES": "resistor", "C": "capacitor", "CAPACITOR": "capacitor", "CAP": "capacitor",
-              "L": "inductor", "INDUCTOR": "inductor", "IND": "inductor", "D": "diode", "DIODE": "diode", "LED": "led"}
-    if device in simple:
-        return with_value(simple[device], "Sim.Device")
-    if device in ("Q", "NPN", "PNP", "NMOS", "PMOS", "MOSFET", "BJT", "TRANSISTOR"):
-        return {"type": None, "kind": "unmodeled", "reason": "no se adivina un transistor", "value": value}
-    prefix = re.match(r"([A-Za-z]+)", ref)
-    letters = prefix.group(1).upper() if prefix else ""
-    if letters in ("R", "C", "L"):
-        tid = {"R": "resistor", "C": "capacitor", "L": "inductor"}[letters]
-        parsed = parse_value(value)
-        if parsed is not None:
-            return {"type": tid, "kind": known[tid]["kind"], "reason": "prefijo y valor", "value": value, "parsed": parsed}
+    if (found := recognize(piece, parse_value, device)) is not None:
+        return {"kind": known[found["type"]]["kind"], "value": value, **found}
+    letters = (re.match(r"[A-Za-z]+", ref) or [""])[0].upper()
+    if letters in ("Q", "T") or device in ("Q", "NPN", "PNP", "NMOS", "PMOS", "MOSFET", "BJT", "TRANSISTOR"):
+        return {"type": None, "kind": "unmodeled", "reason": "no se adivina un transistor: KiCad no dice qué hace cada pata, o no se sabe si es N o P", "value": value}
+    if letters in ("R", "C", "L") and parse_value(value) is None:
         return {"type": None, "kind": "unmodeled", "reason": f"«{ref}» tiene un valor que no se entiende: «{value}»", "value": value}
-    if letters == "LED" or letters == "D":
-        tid = "led" if letters == "LED" or "LED" in value.upper() else "diode"
-        return {"type": tid, "kind": known[tid]["kind"], "reason": "prefijo", "value": value}
-    if letters in ("Q", "T"):
-        return {"type": None, "kind": "unmodeled", "reason": "no se adivina un transistor", "value": value}
-    if letters in ("J", "P", "CN", "CON", "CONN", "H", "TP") and any(pad.get("number") for pad in piece.get("pads", [])):
+    if letters in ("J", "P", "CN", "CON", "CONN", "H", "TP", "X", "K") and any(pad.get("number") for pad in piece.get("pads", [])):
         return {"type": None, "kind": "connector", "reason": "conector", "value": value}
     return {"type": None, "kind": "unmodeled", "reason": "no se reconoce por prefijo, valor ni número de parte", "value": value}
 
@@ -1001,12 +988,6 @@ def _pin_for_pad(pad: dict[str, Any], spec: dict[str, Any], sym: dict[str, Any] 
         for pin in pins:
             if _norm_pin(pin) == _norm_pin(fn):
                 return pin
-    up = number.upper()
-    if tid in ("diode", "led"):
-        if up in ("A", "ANODE", "ÁNODO"):
-            return "1" if "1" in pins else None
-        if up in ("K", "C", "CATHODE", "CÁTODO"):
-            return "2" if "2" in pins else None
     return None
 
 
@@ -1230,7 +1211,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
     path = _resolve_file(ctx, p.path, ".kicad_pcb")
     scheme_path = _resolve_file(ctx, p.schematic, ".kicad_sch") if p.schematic else None
     board = read_board(path, scheme_path)
-    if not board["outline"]["outer"] or not board["outline"]["closed"]:
+    if not board["outline"]["outer"]:
         raise _fail("kicad_outline", f"«{path.name}» no tiene un contorno cerrado en Edge.Cuts.",
                     "Dibuja el perímetro de la placa en Edge.Cuts y vuelve a guardarla.")
     data = load(ctx.doc)
@@ -1296,7 +1277,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
         tid = match.get("type")
         spec = catalog().get(tid) if tid else None
         if tid and spec:
-            mapping, missing = _component_pin_map(piece, tid, spec)
+            mapping, missing = (match["pads"], []) if match.get("pads") else _component_pin_map(piece, tid, spec)
             if missing and has_pins:
                 # Si los pines de la huella no encajan con la ficha, no se adivinan: entra sin simular.
                 match = {"type": None, "kind": "unmodeled", "reason": f"los pines {', '.join(missing[:4])} no coinciden con la ficha {tid}", "value": match.get("value", "")}
@@ -1375,13 +1356,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
                                         "side": piece.get("side", ""), "x": piece.get("at", [0, 0])[0], "y": piece.get("at", [0, 0])[1],
                                         "rotation": piece.get("rotation", 0.0), "uuid": piece.get("uuid", ""), "pins": {}}
             continue
-        props = {}
-        if match.get("parsed") is not None:
-            prop_key = {"resistor": "resistance", "capacitor": "capacitance", "inductor": "inductance"}.get(str(tid))
-            if prop_key is None:
-                prop_key = next((k for k in spec.get("props", {}) if k in ("resistance", "capacitance", "inductance")), None)
-            if prop_key and prop_key in spec.get("props", {}):
-                props[prop_key] = float(match["parsed"])
+        props = {k: v for k, v in (match.get("props") or {}).items() if k in spec.get("props", {})}
         old_comp = data.components.get(cid)
         old_name = old_comp.name if old_comp else ""
         old_ref = old_components.get(key, {}).get("reference", "") if key in old_components else ""
@@ -1502,6 +1477,9 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
                   "holes": [old_board.get("holes"), len(board["holes"])] if old_board and old_board.get("holes") != len(board["holes"]) else None},
         "counts": {"before": old_count, "after": new_count},
     }
+    assumed = [f"{piece.get('reference')}: {match_for_key[key]['reason']}" for key, piece in piece_for_key.items() if "supone" in match_for_key[key].get("reason", "") or "supuesta" in match_for_key[key].get("reason", "")]
+    if board["outline"]["guessed"]:
+        assumed.insert(0, "Contorno: no está cerrado en Edge.Cuts, y se usa un rectángulo alrededor de las piezas")
     unmodeled = []
     for key, piece in piece_for_key.items():
         match = match_for_key[key]
@@ -1519,7 +1497,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
              "simulated": new_components_meta.get(k, {}).get("simulated", False),
              "status": "sin simular" if match_for_key[k].get("kind") == "unmodeled" else "conector" if match_for_key[k].get("kind") == "connector" else "reconocido"}
             for k, p in piece_for_key.items()],
-        "unmodeled": unmodeled, "changes": changes, "warnings": review(data, ctx.doc),
+        "unmodeled": unmodeled, "assumed": assumed, "changes": changes, "warnings": review(data, ctx.doc),
     }
 
 
@@ -1527,6 +1505,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
          targets=lambda p: [p.path], examples=[{"path": "placa.kicad_pcb"}])
 def import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
     """Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; componentes, redes y pistas al circuito.
-    Repetirlo actualiza sin perder programas ni añadidos. Lo que no reconoce entra conectado y sale en `unmodeled`."""
+    Repetirlo actualiza sin perder programas ni añadidos. `unmodeled`: lo que entra conectado pero no se simula; `assumed`: lo supuesto.
+    Para encenderla sin Arduino, une una fuente (`supply`) a sus redes y usa electronics.start."""
     return _import_board(ctx, p)
 

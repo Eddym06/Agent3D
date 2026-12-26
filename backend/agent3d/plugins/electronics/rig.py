@@ -121,7 +121,7 @@ class Mesh:
         self.needed = list(b.names) if len(b.names) < 40 else self._needed()
         nets = [n for n in b.names if "#" not in n]
         self.nets = nets
-        self.flow = [cid for cid, (kind, *_x) in self.kinds.items() if kind != "led"]
+        self.flow = [cid for cid, (kind, *_x) in self.kinds.items() if kind not in ("led", "chip")]
         self.glow = [cid for cid, (kind, *_x) in self.kinds.items() if kind == "led"]
         self.order = {"spec": spec, "pins": self.pads,
                       "ask": {"volts": [b.names[n] for n in self.needed], "mean": self.means, "amps": [],
@@ -147,6 +147,11 @@ class Mesh:
             b.top = max(b.top, float(how["volts"]))
             b.put(cid, "V", pins["POS"], pins["NEG"], r=max(float(how["ohms"]), 1e-3), x=float(how["volts"]))
             self.kinds[cid] = (kind, {"imax": float(how["amps"])}, pins)
+            return
+        if kind == "chip":
+            for k, unit in enumerate(spec["units"]):
+                b.add({"id": f"{cid}:{k + 1}", "kind": unit["device"], "pins": {inner: pins[outer] for inner, outer in unit["maps"].items()}, "props": {**how, **({"open_collector": 1} if unit["device"] == "comparator" else {})}})
+            self.kinds[cid] = (kind, {}, pins)
             return
         figs = {spec["renames"].get(k, k): v for k, v in how.items()}
         b.add({"id": cid, "kind": kind, "pins": pins, "props": figs, "mean": kind == "led"})
@@ -321,6 +326,9 @@ class Mesh:
         volts = {"0": 0.0, **dict(zip(self.nets, look["volts"], strict=True))}
         amps = {**dict(zip(self.flow, look["amps"], strict=True)), **dict(zip(self.glow, look["mean"], strict=True))}
         for cid, (kind, limits, pins) in self.kinds.items():
+            if kind == "chip":
+                self.seen[cid] = {"pins_V": {pin: round(volts.get(net, 0.0), 3) for pin, net in pins.items()}}
+                continue
             ends = list(pins.values())
             a, b = {"npn": (1, 2), "pnp": (1, 2), "nmos": (1, 2), "pmos": (1, 2), "regulator": (0, 1), "opamp": (4, 3), "comparator": (4, 3), "potentiometer": (0, 2)}.get(kind, (0, 1))
             across = volts.get(ends[a], 0.0) - volts.get(ends[b], 0.0)

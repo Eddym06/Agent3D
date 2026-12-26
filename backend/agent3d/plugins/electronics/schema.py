@@ -24,6 +24,23 @@ _PIN = re.compile(r"^[A-Za-z0-9][\w.~+-]{0,15}$")
 
 # Nombre que tiene cada valor en el catálogo, cuando no es el de `devices.py`
 RENAMES = {"resistor": {"resistance": "ohms"}, "capacitor": {"capacitance": "farads"}, "inductor": {"inductance": "henries"}}
+_GATES = "1A 1B 1Y 2A 2B 2Y GND 3Y 3A 3B 4Y 4A 4B VCC"
+_PAIR = "1OUT 1IN- 1IN+ V- 2IN+ 2IN- 2OUT V+"
+_amps = lambda count: [f"IN+={k}IN+ IN-={k}IN- OUT={k}OUT V+=V+ V-=V-" for k in range(1, count + 1)]  # noqa: E731
+_gates = lambda *ins: [f"{' '.join(f'{x}={k}{x}' for x in ins)} Y={k}Y VCC=VCC GND=GND" for k in range(1, 5 if len(ins) == 2 else 7)]  # noqa: E731
+CHIPS = {
+    "opamp_dual": ("Operacional doble", "opamp", "Dos operacionales en 8 patas, como el LM358 o el TL072.", _PAIR, _amps(2)),
+    "opamp_quad": ("Operacional cuádruple", "opamp", "Cuatro operacionales en 14 patas, como el LM324.", "1OUT 1IN- 1IN+ V+ 2IN+ 2IN- 2OUT 3OUT 3IN- 3IN+ V- 4IN+ 4IN- 4OUT", _amps(4)),
+    "comparator_dual": ("Comparador doble", "comparator", "Dos comparadores de colector abierto en 8 patas, como el LM393: la salida necesita una resistencia a positivo.", _PAIR, _amps(2)),
+    "comparator_quad": ("Comparador cuádruple", "comparator", "Cuatro comparadores de colector abierto en 14 patas, como el LM339.", "2OUT 1OUT V+ 1IN- 1IN+ 2IN- 2IN+ 3IN- 3IN+ 4IN- 4IN+ V- 4OUT 3OUT", _amps(4)),
+    **{f"gates_{k}": (f"Cuatro puertas {k.upper()}", k, f"Cuatro puertas {k.upper()} de dos entradas en 14 patas, como el 74HC{n}.", _GATES, _gates("A", "B")) for k, n in (("nand", "00"), ("and", "08"), ("or", "32"), ("xor", "86"))},
+    "gates_nor": ("Cuatro puertas NOR", "nor", "Cuatro puertas NOR de dos entradas en 14 patas, como el 74HC02.", "1Y 1A 1B 2Y 2A 2B GND 3A 3B 3Y 4A 4B 4Y VCC", _gates("A", "B")),
+    "gates_not": ("Seis inversores", "not", "Seis inversores en 14 patas, como el 74HC04 o el 74HC14.", "1A 1Y 2A 2Y 3A 3Y GND 4Y 4A 5Y 5A 6Y 6A VCC", _gates("A")),
+    "shift_595": ("Registro 74HC595", "hc595", "Registro de desplazamiento de 8 bits con salida retenida, en 16 patas.", "QB QC QD QE QF QG QH GND Q7S MR SRCLK RCLK OE SER QA VCC",
+                  [" ".join(f"{p}={p}" for p in "VCC GND SER SRCLK RCLK OE MR QA QB QC QD QE QF QG QH Q7S".split())]),
+    "timer_555": ("Temporizador 555", "timer555", "Temporizador clásico: oscila o da pulsos según las resistencias y el condensador que lleve.", "GND TRIG OUT RESET CV THR DIS VCC",
+                  ["GND=GND TRIG=TRIG OUT=OUT RESET=RESET CV=CV THR=THR DIS=DIS VCC=VCC"]),
+}
 _INNER = {"polarity", "rth_ja", "tau_s", "tmax_c"}  # cifras que no se ofrecen como ajuste
 
 
@@ -52,7 +69,16 @@ def _generic() -> dict[str, dict[str, Any]]:
                       "ohms": {"default": 0.02, "min": 0.001, "max": 100, "unit": "Ω", "text": "Resistencia interna"}}, {}, [{"what": "Cifras", "value": "una fuente ideal con su resistencia", "assumed": True}])
     supply["pins"]["POS"] |= {"role": "source", "volts": 12.0}
     supply["pins"]["NEG"] |= {"role": "ground"}
+    out |= {tid: _chip(out, tid, *raw) for tid, raw in CHIPS.items()}
     return {**out, "button": {**button, "joined": [["1", "2"], ["3", "4"]]}, "supply": supply}
+
+
+def _chip(known: dict[str, dict[str, Any]], tid: str, name: str, device: str, about: str, pads: str, units: list[str]) -> dict[str, Any]:
+    """Un chip con varias unidades iguales. `pads`: patas en orden. `units`: de cada una, qué pata del chip es cada pata de la pieza."""
+    inner = known.get(device, {})
+    names = pads.split()
+    chip = _device(name, "chip", about, {p: p for p in names if p != "NC"}, inner.get("props", {}), {}, inner.get("figures", [{"what": "Umbrales", "value": "un tercio y dos tercios de la alimentación, los de su hoja", "assumed": True}]))
+    return {**chip, "pads": {str(k + 1): p for k, p in enumerate(names) if p != "NC"}, "units": [{"device": device, "maps": dict(pair.split("=") for pair in unit.split())} for unit in units]}
 
 
 def _device(name: str, device: str, about: str, maps: dict[str, str], given: dict[str, Any], renames: dict[str, str], figures: list[dict[str, Any]]) -> dict[str, Any]:
