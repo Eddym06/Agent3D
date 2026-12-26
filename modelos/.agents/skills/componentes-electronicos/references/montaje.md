@@ -52,6 +52,9 @@ assembly "Servo MG90S" {
 ```
 
 ## Reglas prácticas
+- **Pines cerca**: cada pin de `ficha.json` queda a menos de 5 mm de la caja de la primera `piece`. Si el conector cuelga de un cable largo, dibuja solo un latiguillo corto.
+- **`mount axis d N`** necesita una cara cilíndrica de ese mismo diámetro: la del agujero o la del eje.
+- **Materiales**: los de la aplicación (`abs`, `nylon`, `petg`, `pla`, `aluminum`, `steel`…). `componente.py` rechaza los que no existen.
 - **Coherencia con `ficha.json`**: la suma de `weighs` de todas las `piece` debe igualar `mass_g` de `ficha.json` (`12.6 + 0.8 = 13.4 g`).
 - **Holgura del soporte**: anota en `@nota` el tamaño del hueco recomendado (p. ej. `0,4 mm` extra: cuerpo de `22,8 × 12,2` → hueco de `23,2 × 12,6`).
 - **Cables y accesos**: si hay cable o USB/jack saliendo por un lado, indícalo en `@montaje` con el margen libre necesario.

@@ -36,6 +36,8 @@ Las piezas se ven **a un palmo** junto a la placa principal y, a veces, con dece
 - **Orientación de chips**: muesca física semicircular en el extremo de pin 1 (`DIP`, `zócalo`) o punto blanco/hendidura (`SOIC`, `QFN`).
 - **Texto**: para etiquetas cortas en PCB sencillas basta `addSerigrafia` por trazos. En placas protagonistas con decenas de rótulos pequeños (como el Arduino Uno), genera una textura con `textura.py` (Python + Pillow al `2×` con Lanczos) y aplícala con `DataTexture` (`flipY = false`, `SRGBColorSpace`).
 
+- **Cantos redondos**: el borde curvo de una `ExtrudeGeometry` queda a facetas. Discos, torretas y cubos van con `revolucionZ` o `cilindro`.
+
 ## 4. Dónde gastar triángulos y dónde no
 - **Sí**: siluetas curvas que se ven en primer plano (contorno real de PCB, revoluciones de condensadores/electrolíticos, orejas de servo con ranura, muelles, carcasa de USB/jack, taladros metalizados).
 - **No**: biseles en resistencias/condensadores `0603`/`0805` (usa `BoxGeometry`), tapas cilíndricas en cada vértice de letra, ni cajas sólidas ocultas bajo la placa.

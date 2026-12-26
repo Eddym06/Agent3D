@@ -19,18 +19,18 @@ Nota de nombres: en `modelos/componentes/` suele usarse guion (`arduino-uno`, `m
 ## Reglas que no se negocian
 1. **Nunca inventes una cifra ni una dirección web.** Si un dato sale de una hoja de datos real, usa `source` con su URL exacta. Si es típico o estimado, márcalo con `"assumed": true`.
 2. **No se escribe código libre en la ficha ni se crea un motor aparte.** Elige uno de los seis `kind` existentes (`servo`, `motor`, `battery`, `driver`, `lcd`, `board`). Si ninguno sirve para el componente pedido, **dilo y para**.
-3. **Unidades en milímetros, `+Z` arriba**, sin nada descargado, sin marcas, sin logotipos ni nombres comerciales (sí va la serigrafía funcional: pines, polaridades, `~`, `TX`/`RX`, `ON`, `L`, `ICSP`).
+3. **Unidades en milímetros, `+Z` arriba**, sin nada descargado, sin marcas, sin logotipos ni nombres comerciales, tampoco el modelo exacto en el rótulo de un servo o una placa (en un chip sí: `L298N`, `ATMEGA328P`) (sí va la serigrafía funcional: pines, polaridades, `~`, `TX`/`RX`, `ON`, `L`, `ICSP`).
 4. **Origen, ejes y nombres de pin idénticos** entre `modelos/componentes/ID/ficha.json`, `modelo.mjs`, `library/TIPO/ficha.json` y `library/TIPO/forma.forge`.
 5. **Reutiliza `scripts/kit-electronica.mjs`.** No copies `exportarGLB` ni `crearColector` (vienen de `modelos-impresoras/scripts/kit-impresora.mjs`).
 6. **Cero evidencia = no hecho.** Mira `vistas.jpg` y `detalle.jpg` en cada vuelta (mínimo 3 vueltas; 4 en piezas protagonistas como una placa principal).
 
 ## Orden de trabajo (de cero a montado)
 Las órdenes se ejecutan desde la raíz del repositorio.
-1. **Reúne la hoja de datos real** (dimensiones, peso, tensiones, par/RPM/capacidad, orden de pines). Anota qué viene de fuente y qué es supuesto.
+1. **Mira la pieza de verdad antes que nada: varias fotos y un plano acotado** (a menudo están dentro del PDF de la hoja). El parecido sale de ahí, no de la imaginación. Luego reúne la hoja de datos (dimensiones, peso, tensiones, par/RPM/capacidad, orden de pines). Si dos hojas no coinciden, usa la cifra prudente (menos par y velocidad, más consumo, menos recorrido) y escribe la otra en `figures`. Anota qué viene de fuente y qué es supuesto.
 2. **Elige `kind` y fija el contrato geométrico**: decide origen, ejes, dirección `exit` de cables, lista exacta de pines y agujeros de montaje.
 3. **Crea `library/TIPO/ficha.json`** usando la plantilla de `plantillas/ficha-<kind>.json`. Lee [references/electronica.md](references/electronica.md).
 4. **Crea `library/TIPO/forma.forge`** (si el componente se atornilla o se aloja en un soporte) partiendo de `plantillas/forma.forge`. Lee [references/montaje.md](references/montaje.md).
-5. **Crea `modelos/componentes/ID/ficha.json`** desde `plantillas/ficha-modelo.json` y construye `modelo.mjs` usando `scripts/kit-electronica.mjs`. Sigue los criterios numéricos de [references/estetica.md](references/estetica.md).
+5. **Empieza por copiar el componente que más se parezca** (`mg90s` y `mg996r` para servos, `motor-130`, `l298n` y `arduino-uno` para placas): enseña más que la plantilla. **Crea `modelos/componentes/ID/ficha.json`** desde `plantillas/ficha-modelo.json` y construye `modelo.mjs` usando `scripts/kit-electronica.mjs`. Sigue los criterios numéricos de [references/estetica.md](references/estetica.md).
 6. **Genera y verifica el GLB** (mínimo 3 vueltas):
    ```powershell
    node modelos/componentes/ID/modelo.mjs
@@ -64,4 +64,6 @@ Las órdenes se ejecutan desde la raíz del repositorio.
 - [ ] Sin solapes, piezas flotando, caras invertidas ni Z-fighting.
 - [ ] Cero marcas, logotipos ni URLs o cifras inventadas. Ninguna cifra copiada de la plantilla sin comprobar.
 - [ ] Ningún rótulo tapado por otra pieza: míralo en la vista desde arriba.
+- [ ] Añadido a `BOUGHT` en `backend/tests/forge/test_library.py`, a `SHAPED` en `backend/tests/electronics/test_components.py` y a `docs/LICENSES.md`, y esas pruebas pasan.
+- [ ] Si usas `textura.py`, el `.rgba` no se sube: `NOTAS.md` dice que hay que ejecutarlo antes de `modelo.mjs`.
 - [ ] `NOTAS.md` honesto y corto.

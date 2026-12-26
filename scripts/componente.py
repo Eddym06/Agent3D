@@ -11,11 +11,13 @@ import json
 import math
 import struct
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 from agent3d.core.errors import A3DError  # noqa: E402
+from agent3d.core.runtime import Runtime  # noqa: E402
 from agent3d.plugins.electronics.kinds import SPECS, checked  # noqa: E402
 from agent3d.plugins.electronics.parts import Battery, Motor, Servo  # noqa: E402
 from agent3d.plugins.forge import engine  # noqa: E402
@@ -140,11 +142,17 @@ def mounting(r: Report, name: str, spec: dict, body: tuple[list[float], list[flo
     head = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("// @")]
     lacking = [k for k in ("título", "montaje", "caras") if not any(line.startswith(f"// @{k}:") for line in head)]
     r.check(not lacking, "montaje: cabecera completa", f"a la cabecera de forma.forge le falta {', '.join(lacking)}")
+    source = f'forgedown 1\nassembly "x" {{\n  use c = biblioteca.{name}\n  place c at [0, 0, 0]\n}}'
     try:
-        built = engine.make_assembly(f'forgedown 1\nassembly "x" {{\n  use c = biblioteca.{name}\n  place c at [0, 0, 0]\n}}')
+        built = engine.make_assembly(source)
     except A3DError as exc:
         r.check(False, "", f"forma.forge no se construye: {exc}")
         return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:  # Por la misma puerta que la IA: materiales, colores y juntas de verdad
+        app = Runtime(Path(home))
+        out = app.bus.execute("forge.create", {"source": source})
+        app.close()
+    r.check(out.ok, "montaje: la aplicación lo crea", f"la aplicación no lo crea: {(out.error or {}).get('message')} {(out.error or {}).get('hint') or ''}")
     loose = [p.name for p in built.pieces if p.settings.get("supply") != "buy" or "weighs" not in p.settings]
     if r.check(not loose, "montaje: piezas compradas y con peso", f"sin `supply buy` o sin `weighs`: {', '.join(loose)}"):
         grams = sum(float(p.settings["weighs"]) * p.body.shape.volume * 1e-6 for p in built.pieces)

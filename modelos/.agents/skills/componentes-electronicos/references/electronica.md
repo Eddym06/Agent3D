@@ -90,5 +90,5 @@ Objeto `"lcd": { ... }`:
 - **`source`**: ponlo solo cuando hayas leído la cifra real en esa URL concreta.
 - **`assumed: true`**: obligatorio para cualquier valor típico, aproximado o tomado de memoria (p. ej. corriente bloqueado si no aparece en la hoja, banda muerta, resistencia interna de NiMH, peso estimado).
 - **Los números de `plantillas/` son de ejemplo**, no valores por defecto: cámbialos todos o márcalos `assumed` porque los has pensado para esta pieza.
-- **`size`** es el cuerpo como lo da la hoja, sin orejas ni cables. **`mass_g`** es lo que pesa entero.
+- **`size`** es el cuerpo como lo da la hoja, sin orejas ni cables. El comprobador lo compara con el nodo `body` del modelo: pon orejas y cable en nodos aparte. **`mass_g`** es lo que pesa entero.
 - **Prohibido** inventar cifras o URLs para rellenar `figures`.
