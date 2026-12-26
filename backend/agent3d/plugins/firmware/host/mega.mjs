@@ -86,8 +86,8 @@ for (let i = 0; i < 8; i++) adcChannels[i] = { type: ADCMuxInputType.SingleEnded
 for (let i = 0; i < 8; i++) adcChannels[0x20 + i] = { type: ADCMuxInputType.SingleEnded, channel: 8 + i };
 
 export class MegaChip {
-  constructor({ onPin = () => {}, onSerial = () => {}, i2c = new Map() } = {}) {
-    Object.assign(this, { onPin, onSerial, i2c, typed: [] });
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, i2c = new Map() } = {}) {
+    Object.assign(this, { onPin, onSerial, onUart, i2c, typed: [] });
     this.pinInfo = {};
     this.portPins = {};
     for (const letter of Object.keys(PORT_CONFIGS)) this.portPins[letter] = new Array(8).fill(null);
@@ -115,8 +115,9 @@ export class MegaChip {
     }
     this.timers = TIMER_CONFIGS.map((config) => this.#addTimer(cpu, config));
     this.usarts = USART_CONFIGS.map((config) => new AVRUSART(cpu, config, HZ));
-    for (const usart of this.usarts) {
-      usart.onByteTransmit = (byte) => this.onSerial(String.fromCharCode(byte), this.now());
+    for (const [port, usart] of this.usarts.entries()) {
+      // Solo el 0 llega al USB; los demás salen por sus pines
+      usart.onByteTransmit = (byte) => (port ? this.onUart(port, String.fromCharCode(byte), this.now()) : this.onSerial(String.fromCharCode(byte), this.now()));
       usart.onRxComplete = () => this.#feed();
     }
     this.adc = new AVRADC(cpu, {

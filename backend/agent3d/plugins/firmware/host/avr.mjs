@@ -52,8 +52,8 @@ export function parseHex(text, bytes = FLASH_BYTES, board = "uno") {
 /** Interfaz común de placa. Los tiempos van en microsegundos desde el arranque y los pines con el nombre impreso. */
 export class AvrBoard {
   /** @param {{onPin, onSerial, i2c: Map<number, {write(byte): boolean, read(): number, stop?(): void}>, board?: string}} hooks */
-  constructor({ onPin = () => {}, onSerial = () => {}, i2c = new Map(), board = "uno" } = {}) {
-    Object.assign(this, { onPin, onSerial, i2c, boardKind: boardKind(board), requestedBoard: board });
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, i2c = new Map(), board = "uno" } = {}) {
+    Object.assign(this, { onPin, onSerial, onUart, i2c, boardKind: boardKind(board), requestedBoard: board });
     this.inputs = new Map();
     this.volts = new Map();
     this.eeprom = new EEPROMMemoryBackend(1024);
@@ -71,6 +71,7 @@ export class AvrBoard {
       this.mega = new MegaChip({
         onPin: (pin, level, at) => this.onPin(pin, level, at),
         onSerial: (chunk, at) => this.onSerial(chunk, at),
+        onUart: (port, chunk, at) => this.onUart(port, chunk, at),
         i2c: this.i2c,
       });
       this.mega.load(this.flash);

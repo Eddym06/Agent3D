@@ -36,11 +36,13 @@ const i2c = new Map([
 
 const edges = [];
 let serial = "";
+const uarts = ["", "", ""]; // Serial1 a Serial3 de la Mega
 const marks = {};
 const hooks = {
   i2c,
   onPin: (pin, level, at) => pin === PINS.servo && edges.push([at, level]),
   onSerial: (chunk) => (serial += chunk),
+  onUart: (port, chunk) => (uarts[port - 1] += chunk),
 };
 
 const started = performance.now();
@@ -95,7 +97,7 @@ const result = {
   speed: speed(walls), speed_busy: marks["cuentas"] ? speed(walls.slice(marks["cuentas"], (marks["fin "] ?? walls.length + 1) - 1)) : null,
   slice_wall_ms: { p50: sorted[sorted.length >> 1], p95: sorted[Math.floor(sorted.length * 0.95)], max: sorted.at(-1) },
   pulses, period_us: rises.length > 2 ? (rises.at(-1) - rises[1]) / (rises.length - 2) : null,
-  screen: String.fromCharCode(...screen), serial,
+  screen: String.fromCharCode(...screen), serial, uarts,
   // Huella de cada flanco con su hora, del bus y del texto: igual huella, misma ejecución.
   fingerprint: createHash("sha256").update(JSON.stringify([edges, screen, serial])).digest("hex"),
 };

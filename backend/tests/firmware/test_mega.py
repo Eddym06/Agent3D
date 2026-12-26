@@ -163,8 +163,8 @@ def test_mega_serie_sketch_runs(compiler, rt, run, tmp_path):
     program = load(rt.project.document).programs["mega"]
     report = build.stored(rt.project.results, "mega", program)
     result = node_probe(tmp_path, base64.b64decode(report["hex"]), seconds=0.3)
-    for text in ("serie0", "serie1", "serie2", "serie3", "listo"):
-        assert text in result["serial"], result["serial"]
+    assert result["serial"] == "serie0\r\nlisto\r\n"  # Al monitor USB solo llega Serial
+    assert result["uarts"] == ["serie1\r\n", "serie2\r\n", "serie3\r\n"]
 
 
 def test_mega_timers_sketch_runs(compiler, rt, run, tmp_path):
@@ -172,7 +172,7 @@ def test_mega_timers_sketch_runs(compiler, rt, run, tmp_path):
     assert out["ok"], out["errors"]
     program = load(rt.project.document).programs["mega"]
     report = build.stored(rt.project.results, "mega", program)
-    result = node_probe(tmp_path, base64.b64decode(report["hex"]), seconds=1.6)
+    result = node_probe(tmp_path, base64.b64decode(report["hex"]), seconds=2)
     widths = [(float(w), n) for w, n in result["pulses"].items()]
     for nominal in (1000, 1500, 2000):
         assert sum(n for w, n in widths if abs(w - nominal) < US_PER_DEGREE / 2) >= 5, f"faltan pulsos de {nominal} µs"

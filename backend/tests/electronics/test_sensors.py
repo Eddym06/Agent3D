@@ -33,7 +33,7 @@ def bench(rt, run, job, emulator):
         wires |= {"g": {"from": "uno.GND", "to": "s.COM"}} if kind == "limit_switch" else {"v": {"from": "uno.5V", "to": "s.VCC"}, "g": {"from": "uno.GND", "to": "s.GND"}}
         out = run("electronics.apply", components=kit, wires=wires, programs={"uno": {"files": {"main.ino": (HERE / f"{program}.ino").read_text("utf-8")}}})
         source = build.source_of(load(rt.project.document).programs["uno"])
-        report = {"source": source, "ok": True, "errors": [], "warnings": [], "size": {}, "hex": base64.b64encode((HERE / f"{program}.uno.hex").read_bytes()).decode()}
+        report = {"source": source, "ok": True, "errors": [], "warnings": [], "size": {}, "hex": base64.b64encode((HERE / f"{program}.{'mega' if board == 'arduino_mega' else 'uno'}.hex").read_bytes()).decode()}
         rt.project.results[build.key("uno")] = json.dumps(report).encode()
         job("electronics.start", anchors=list(anchors), gravity=False)
         run("electronics.read", seconds=0.1)
@@ -171,6 +171,16 @@ def test_lidar_finds_the_nearest_thing_and_where_it_is(bench, add):
     s = read["components"]["s"]
     assert s["turns"] >= 15 and s["nearest_mm"] == near and s["reaches_program"]
     assert s["sectors_mm"][2] == near and s["sectors_mm"][6] is None and "scan" not in s
+
+
+def test_a_mega_hears_the_lidar_by_its_second_port(bench, add):
+    """Lo que una Uno no puede: el LiDAR por Serial1 y el resultado por el USB, a la vez."""
+    add("p_box", Box(100, 100, 400), pos=(0, -750, 200))
+    ask = bench("lidar_d500", program="lidar_serial1", board="arduino_mega", pins={"TX": "D19"}, anchors=["p_box"], noise=0)
+    out, read = ask("", 1.6)
+    near, angle, good, bad = map(int, out[-4:])
+    assert ask.warnings == [] and near == pytest.approx(700, abs=2) and angle == pytest.approx(90, abs=4) and good > 300 and bad <= 2
+    assert read["components"]["s"]["reaches_program"]
 
 
 def test_lidar_needs_a_real_serial_port(bench):
