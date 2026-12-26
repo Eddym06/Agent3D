@@ -8,7 +8,7 @@ Diseña con código, en este orden: **faucet**, **sink**, **microwave**, **wall_
 Solo dentro de `modelos/objetos/{faucet,sink,microwave,wall_cabinet,fridge}/`. No cambies `ficha.json` ni otras carpetas o programas. No instales ni descargues nada. No hagas commit. No uses subagentes. Cierra solo lo que abras.
 
 ## Con qué
-- Ejemplos hechos con el kit: `objetos/monitor/modelo.mjs` y `objetos/keyboard/modelo.mjs` (letras con `textura.py`, Pillow y fuente de verdad, dibujadas al doble y reducidas; Python: `C:/Users/eddym/Downloads/Agent3D/backend/.venv/Scripts/python`).
+- Ejemplos hechos con el kit: `objetos/monitor/modelo.mjs` y `objetos/keyboard/modelo.mjs` (letras con `textura.py`, Pillow y fuente de verdad, dibujadas al doble y reducidas; Python: `backend/.venv/Scripts/python`).
 - Medidas, **origen** y límites: la `ficha.json` de cada uno. Milímetros, Z arriba, todo bajo el nodo `body`. Lee bien el origen: no es igual en todos.
 
 ## Cada objeto
@@ -26,7 +26,7 @@ Partes que flotan o se atraviesan, caras invertidas, superficies en el mismo pla
 ## Entrega de cada uno, lista para la app
 1. Desde `modelos/`: `node objetos/ID/modelo.mjs` y `node ver-componente.mjs objetos/ID/modelo.glb`. Debe decir **CUMPLE**.
 2. **Abre y mira** `vistas.jpg` y `detalle.jpg`, anota los tres peores defectos y corrígelos. Repite.
-3. Desde `modelos/`: `C:/Users/eddym/Downloads/Agent3D/backend/.venv/Scripts/python ../scripts/biblioteca.py . ID`. No debe decir PESA DEMASIADO; mejor por debajo de 400 kB. Si al reducir se estropea, ajusta `faces` o `side` en `receta.json`. En `sink`, no toques sus `shapes`.
+3. Desde `modelos/`: `backend/.venv/Scripts/python ../scripts/biblioteca.py . ID`. No debe decir PESA DEMASIADO; mejor por debajo de 400 kB. Si al reducir se estropea, ajusta `faces` o `side` en `receta.json`. En `sink`, no toques sus `shapes`.
 4. `NOTAS.md`, media página: medidas, vueltas, hora de inicio y de fin, y qué quedó flojo.
 
 Al acabar, di en una línea por objeto cuánto tardaste, el peso final en kB y lo peor que le queda.

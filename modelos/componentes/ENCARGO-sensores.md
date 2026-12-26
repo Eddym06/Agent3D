@@ -20,6 +20,6 @@ Sigue `modelos/.agents/skills/componentes-electronicos/SKILL.md`. La **ficha ele
 - Luces con material propio: `led_on`, y `led_out` si el módulo tiene un segundo LED que indica la salida.
 - `forma.forge` de todos, con agujeros, puntos de montaje y peso. En el LiDAR, la cabeza no necesita junta: una sola pieza.
 - Hasta 30 000 triángulos, 12 mallas y 500 kB ya empaquetado (el LiDAR, 45 000 y 700). Tres vueltas como mínimo por sensor.
-- Cada uno acaba con `ver-componente.mjs` y `scripts/componente.py TIPO` en **CUMPLE**, y el GLB empaquetado en `frontend/`. Python: `C:/Users/eddym/Downloads/Agent3D/backend/.venv/Scripts/python.exe`, desde la raíz de esta copia. Termina uno antes de empezar el siguiente, y empieza por el LiDAR.
+- Cada uno acaba con `ver-componente.mjs` y `scripts/componente.py TIPO` en **CUMPLE**, y el GLB empaquetado en `frontend/`. Python: `backend/.venv/Scripts/python.exe`, desde la raíz de esta copia. Termina uno antes de empezar el siguiente, y empieza por el LiDAR.
 
 Otros dos agy hacen placas a la vez en esta misma copia: no toques sus carpetas (`arduino-*`, `esp32-*`), ni el kit, ni la skill, ni archivos comunes (pruebas, `docs/`, `library.ts`), ni ninguna ficha electrónica. No hagas commit. No uses subagentes. No preguntes nada. Cierra solo lo que abras. Al acabar, di por cada sensor: si cumple, cuánto pesa, qué medida de la ficha no cuadra con la real y lo peor que le queda.

@@ -2,7 +2,7 @@
 
 ## Resultado de verificación
 - `node modelos/ver-componente.mjs modelos/componentes/lidar-d500/modelo.glb`: **CUMPLE** (3 vueltas).
-- `C:/Users/eddym/Downloads/Agent3D/backend/.venv/Scripts/python.exe scripts/componente.py lidar_d500 --modelo modelos/componentes/lidar-d500/modelo.glb`: **CUMPLE**.
+- `backend/.venv/Scripts/python.exe scripts/componente.py lidar_d500 --modelo modelos/componentes/lidar-d500/modelo.glb`: **CUMPLE**.
 - Triángulos: `5 992` (tope 45 000).
 - Mallas: `8` (tope 12).
 - Peso: `249 kB` sin empaquetar (tope 700 kB).

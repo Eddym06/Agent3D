@@ -10,4 +10,4 @@ La ficha `backend/agent3d/plugins/electronics/library/lidar_d500/ficha.json` ya 
 - Conector blanco crudo de 4, hundido en la cara -Y, centrado a z 5,3, paso 1,5 mm.
 - Nada de discos plateados, luces ni rótulos: el de verdad no los tiene. Todo negro; el cuerpo, satinado, y la cabeza, brillante.
 
-Tres vueltas, comparando cada vez con la foto. **CUMPLE** en `ver-componente.mjs` y `scripts/componente.py lidar_d500` (Python: `C:/Users/eddym/Downloads/Agent3D/backend/.venv/Scripts/python.exe`). Otro agy corrige placas en esta copia: no toques nada más. Sin commit, sin subagentes, sin preguntas.
+Tres vueltas, comparando cada vez con la foto. **CUMPLE** en `ver-componente.mjs` y `scripts/componente.py lidar_d500` (Python: `backend/.venv/Scripts/python.exe`). Otro agy corrige placas en esta copia: no toques nada más. Sin commit, sin subagentes, sin preguntas.

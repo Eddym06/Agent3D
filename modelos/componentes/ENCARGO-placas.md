@@ -37,6 +37,6 @@ Trabaja solo en el grupo que te digan. Otro agy hace el otro grupo a la vez: no 
 - Hasta 70 000 triángulos, 24 mallas y 900 kB ya empaquetado. 3 vueltas como mínimo por placa.
 
 ## Al terminar cada placa
-`ver-componente.mjs` y `scripts/componente.py TIPO` dicen **CUMPLE**, con el modelo ya empaquetado en `frontend/`. Python: `C:/Users/eddym/Downloads/Agent3D/backend/.venv/Scripts/python.exe`, desde la raíz de esta copia. Termina una antes de empezar la siguiente.
+`ver-componente.mjs` y `scripts/componente.py TIPO` dicen **CUMPLE**, con el modelo ya empaquetado en `frontend/`. Python: `backend/.venv/Scripts/python.exe`, desde la raíz de esta copia. Termina una antes de empezar la siguiente.
 
 No hagas commit. No uses subagentes. No preguntes nada. Cierra solo lo que abras. Al acabar, di por cada placa: si cumple, cuánto pesa, en qué pines tienes dudas y lo peor que le queda.

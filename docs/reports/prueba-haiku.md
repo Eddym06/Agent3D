@@ -4,7 +4,7 @@ Informe en curso. Se completa después de cada encargo.
 
 ## Preparación
 
-- Skill leída: `C:\Users\eddym\Downloads\Agent3D\skill\SKILL.md`.
+- Skill leída: `skill\SKILL.md`.
 - Cliente: `ag.py` en la carpeta de scratchpad `haiku`. `list` devuelve 49 herramientas.
 - Pendiente: el resto de la skill (guías de `guides/`) se consulta solo cuando haga falta.
 

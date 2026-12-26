@@ -10,7 +10,7 @@
 ## Regenerar texturas
 Antes de ejecutar `modelo.mjs`, genera `pcb_top.rgba` y `shield.rgba` con:
 ```powershell
-C:/Users/eddym/Downloads/Agent3D/backend/.venv/Scripts/python.exe modelos/componentes/esp32-s3-devkitc/textura.py
+backend/.venv/Scripts/python.exe modelos/componentes/esp32-s3-devkitc/textura.py
 ```
 
 ## Medidas oficiales vs estimadas

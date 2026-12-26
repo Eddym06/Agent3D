@@ -49,8 +49,8 @@ Visto al probarlo, sin arreglar: `project.list_files` recorre entera cada carpet
 4. Más personajes: persona adulta (a partir de Microsoft Rocketbox), pájaro, conejo, gallina, pato y caballo.
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
-## 6. Varias IA a la vez (plan sin aprobar)
-Un orquestador reparte; cada IA modifica solo su módulo; los cambios se unen con un control. Falta diseñar cómo se reserva una pieza, qué pasa si dos cambios chocan y cómo lo ve la persona. *Orquestador.*
+## 6. Varias IA a la vez (propuesta sin aprobar)
+Propuesta completa en `docs/varias-ia.md`: una directora reparte módulos, cada pieza tiene un dueño y la entrega pasa un control. Probado: hoy dos IA se pisan sin aviso y se frenan 13 s. Primer paso, V-1: compartir sin pisarse. *Orquestador.*
 
 ## 7. Fabricación
 - [ ] Reparar STL: lo que queda además de cortar y agujerear.
