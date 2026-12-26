@@ -85,7 +85,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
     async def run(name: str, body: CommandRequest) -> CommandResponse:
         # Siempre 200 con ok=false en errores esperados: el cliente y la IA leen `error`, no el código HTTP.
         return await run_in_threadpool(rt.bus.execute, name, body.params, actor=body.actor,
-                                       confirmed=body.confirmed, client=body.client)
+                                       confirmed=body.confirmed, client=body.client, by=body.by)
 
     @app.get("/api/geometry/{gid}/mesh")
     def mesh(gid: str, quality: str = "normal") -> Response:

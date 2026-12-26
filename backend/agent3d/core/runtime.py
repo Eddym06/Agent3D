@@ -7,6 +7,7 @@ import logging
 import os
 import pkgutil
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -16,9 +17,24 @@ from .events import EventHub
 from .jobs import JobManager
 from .models import Actor, AppState, Document, Session
 from .project import Project, check_document, clone_document
+from .sharing import WHO, Leaves, leaves
 
 log = logging.getLogger("agent3d")
 REPO = Path(__file__).resolve().parents[3]
+
+
+@dataclass
+class Change:
+    """Un cambio a punto de guardarse. `after` es una copia que un guardián puede completar."""
+
+    before: Document
+    after: Document
+    leaves: Leaves
+    actor: Actor
+    by: str | None
+    label: str
+    history: bool = True
+    undoing: bool = False
 
 
 class Runtime:
@@ -32,6 +48,10 @@ class Runtime:
         self.jobs = JobManager(self.hub, self.home / "cache")
         self.project = Project()
         self.bus = Bus(self)
+        self.guards: list[Callable[[Change], None]] = []  # Miran cada cambio antes de guardarlo y pueden rechazarlo con A3DError
+        self.replacing: list[Callable[[Actor, str | None], None]] = []  # Lo mismo antes de abrir otro proyecto
+        self.private: Callable[[str | None], set[str] | None] = lambda by: None  # Qué parte de la vista es solo de esa IA; None = nada
+        self.views: dict[str, dict[str, Any]] = {}  # Lo que cada IA ve distinto de la vista compartida
         self.routers: dict[str, Any] = {}
         self.mounts: dict[str, Any] = {}  # Aplicaciones ASGI de los plugins, por ruta
         self.lifespans: list[Callable[[], Any]] = []  # Contextos asíncronos que viven con el servidor
@@ -77,29 +97,70 @@ class Runtime:
     def publish_project(self, actor: Actor) -> None:
         self.hub.publish("project.info", self._project_info(), actor)
 
-    def set_session(self, session: Session, actor: Actor) -> None:
-        old = self.project.session.model_dump()
-        patch = {k: v for k, v in session.model_dump().items() if v != old[k]}
-        if patch:
-            self.project.session = session
-            self.hub.publish("session.patch", {"patch": patch}, actor)
+    def session_of(self, by: str | None) -> Session:
+        """La vista tal como la tiene esa IA: la compartida, con lo que es solo suyo."""
+        shared = self.project.session
+        if not by or not (own := self.views.get(by)):
+            return shared
+        view = shared.model_copy(update=own)
+        parts = self.project.document.parts
+        if any(x not in parts for x in [*view.selection.parts, *(f.part for f in view.selection.faces)]):
+            view.selection = view.selection.model_copy(update={"parts": [x for x in view.selection.parts if x in parts], "faces": [f for f in view.selection.faces if f.part in parts]})
+        return view
+
+    def set_session(self, session: Session, actor: Actor, base: Session | None = None) -> None:
+        """Guarda lo que cambió respecto a `base` (por defecto, la vista compartida). Lo privado de una IA no lo ven los demás."""
+        with self.bus.lock:
+            old = (base or self.project.session).model_dump()
+            patch = {k: v for k, v in session.model_dump().items() if v != old[k]}
+            by = WHO.get() if actor == "agent" else None
+            if by and (mine := self.private(by)) is not None and (own := {k for k in patch if k in mine}):
+                self.views[by] = {**self.views.get(by, {}), **{k: getattr(session, k) for k in own}}
+                patch = {k: v for k, v in patch.items() if k not in own}
+            if patch:
+                self.project.session = self.project.session.model_copy(update={k: getattr(session, k) for k in patch})
+                self.hub.publish("session.patch", {"patch": patch}, actor)
 
     def edit(self, label: str, fn: Callable[[Document], Any], actor: Actor = "system", history: bool = True) -> Any:
         with self.bus.lock:
             work = clone_document(self.project.document)
             result = fn(work)
-            patch = self.project.commit(label, work) if history else self.project.cache(work)
-            self.publish_document(patch, actor)
+            self.save(label, work, actor, history=history)
             return result
 
+    def save(self, label: str, after: Document, actor: Actor, *, merge: bool = False, history: bool = True, reverts: str | None = None) -> dict[str, Any]:
+        """El único sitio por el que el documento cambia. Con el candado puesto."""
+        before = self.project.document
+        if self.guards and history:
+            check_document(after)
+            change = Change(before, after, leaves(before, after), actor, WHO.get() if actor == "agent" else None, label, history, reverts is not None)
+            if change.leaves:
+                for guard in self.guards:
+                    guard(change)
+        patch = self.project.commit(label, after, merge=merge, actor=actor, reverts=reverts) if history else self.project.cache(after)
+        self.publish_document(patch, actor)
+        return patch
+
+    def rewind(self, actor: Actor, by: str | None = None, *, redo: bool = False) -> str:
+        """Deshace o rehace solo lo de un autor. Es un cambio más, firmado por quien lo pide."""
+        with self.bus.lock:
+            whose: Actor = "agent" if by else actor
+            change, after = self.project.undo_own(whose, by, redo=redo)
+            self.save(change.label, after, actor, reverts=change.id)
+            return change.label
+
     def replace_project(self, project: Project, actor: Actor) -> None:
+        for check in self.replacing:
+            check(actor, WHO.get() if actor == "agent" else None)
         check_document(project.document)
         with self.bus.lock:
             for job in self.jobs.list():
                 if not job.finished:
                     self.jobs.cancel(job.id)
             project.revision = project.saved_revision = self.project.revision + 1
+            project.shared = self.project.shared
             self.project = project
+            self.views.clear()
         self.hub.publish("project.opened", {"state": self.state().model_dump()}, actor)
 
     # --- Rutas ------------------------------------------------------------------------------

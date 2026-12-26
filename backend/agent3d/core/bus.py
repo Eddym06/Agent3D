@@ -13,8 +13,9 @@ Un comando es una función decorada:
 kind:
     query    solo lee                              ctx.doc y ctx.session son de lectura
     session  cambia la vista, no se deshace         modifica ctx.session
-    edit     cambia el documento, se puede deshacer modifica ctx.doc
+    edit     cambia el documento, se puede deshacer modifica ctx.doc, que es una copia: se calcula sin candado y se junta al guardar
     control  administra proyecto o historial        usa ctx.app
+Un `edit` lento no frena a nadie, y por eso puede ejecutarse dos veces: fuera de ctx.doc y ctx.session no debe dejar rastro.
 Con blocking=True se ejecuta fuera del candado: para esperar algo (una captura, un trabajo) sin frenar a los demás.
 Con job=True se ejecuta en segundo plano sobre una copia; usa ctx.job y, para aplicar, ctx.commit().
 """
@@ -24,6 +25,7 @@ from __future__ import annotations
 import inspect
 import logging
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
@@ -34,12 +36,15 @@ from .errors import A3DError, NotFound
 from .jobs import JobContext
 from .models import Actor, CommandResponse, Document, Session
 from .project import clone_document
+from .sharing import WHO, merge, name_of
 
 if TYPE_CHECKING:
     from .runtime import Runtime
 
 log = logging.getLogger("agent3d.bus")
 Kind = Literal["query", "session", "edit", "control"]
+QUICK = 0.3  # s. Un cambio más rápido que esto se repite con el candado puesto si alguien se adelantó
+TRIES = 3
 
 
 class Params(BaseModel):
@@ -135,10 +140,12 @@ class Context:
         self.app = app
         self.spec = spec
         self.actor = actor
+        self.by = WHO.get() if actor == "agent" else None  # Nombre de la IA, si trabaja en equipo
         self.doc = doc
         self.session = session
         self.label = spec.title
         self._job: JobContext | None = None
+        self.held: list[tuple[str, dict[str, Any] | None]] | None = None
 
     @property
     def job(self) -> JobContext:
@@ -161,7 +168,10 @@ class Context:
         return self.app.edit(label or self.label, fn, self.actor, history)
 
     def emit(self, type_: str, data: dict[str, Any] | None = None) -> None:
-        self.app.hub.publish(type_, data, self.actor)
+        if self.held is not None:
+            self.held.append((type_, data))  # Un cambio que aún puede rechazarse no se anuncia
+        else:
+            self.app.hub.publish(type_, data, self.actor)
 
     def run(self, name: str, **params: Any) -> Any:
         """Lógica de otro comando sobre la misma copia de trabajo, dentro del mismo paso de deshacer."""
@@ -187,13 +197,35 @@ class Bus:
         self.lock = threading.RLock()
         # Se llaman antes de ejecutar, fuera del candado: (spec, params, actor). Sirven para el cursor del agente.
         self.before: list[Callable[[CommandSpec, Params, Actor], None]] = []
+        # Lo mismo, pero pueden impedir el comando con A3DError.
+        self.gates: list[Callable[[CommandSpec, Params, Actor, str | None], None]] = []
+        # Tras un comando que salió bien: (spec, params, resultado, autor, nombre, revisión que leyó).
+        self.after: list[Callable[[CommandSpec, Params, Any, Actor, str | None, int], None]] = []
+        self._turns: dict[tuple[str, str | None], threading.RLock] = {}
+        self._turns_lock = threading.Lock()
+
+    def _turn(self, actor: Actor) -> threading.RLock:
+        """Los cambios de un mismo autor van uno detrás de otro. Se toma siempre antes que el candado, nunca al revés."""
+        with self._turns_lock:
+            return self._turns.setdefault((actor, WHO.get() if actor == "agent" else None), threading.RLock())
 
     def execute(self, name: str, raw: dict[str, Any] | None = None, *, actor: Actor = "human",
-                confirmed: bool = False, client: str | None = None) -> CommandResponse:
+                confirmed: bool = False, client: str | None = None, by: str | None = None) -> CommandResponse:
+        """`by` es el nombre de la IA. Sin él vale el de la llamada en curso, si este comando lo lanza otro."""
+        token = WHO.set((by or WHO.get()) if actor == "agent" else WHO.get())
+        try:
+            return self._execute(name, raw, actor, confirmed, client)
+        finally:
+            WHO.reset(token)
+
+    def _execute(self, name: str, raw: dict[str, Any] | None, actor: Actor, confirmed: bool, client: str | None) -> CommandResponse:
         app = self.app
+        by = WHO.get() if actor == "agent" else None
         try:
             spec = registry.get(name)
             params = _validate(spec, raw or {})
+            for gate in self.gates:
+                gate(spec, params, actor, by)
             if spec.confirm and actor == "agent" and not confirmed:
                 raise A3DError("confirmation_required", spec.confirm, status=409,
                                hint="Pregunta al usuario y repite la llamada con confirmed=true si acepta.")
@@ -203,19 +235,27 @@ class Bus:
                 except Exception:
                     log.exception("Falló un aviso previo a %s", name)
             job = result = None
+            seen = app.project.revision  # Lo que se lea es, como poco, de esta revisión
             if spec.job:
                 with self.lock:
                     ctx = Context(app, spec, actor, clone_document(app.project.document),
-                                  app.project.session.model_copy(deep=True))
+                                  app.session_of(by).model_copy(deep=True))
 
                 def run(jc: JobContext) -> Any:
                     ctx._job = jc
-                    return _plain(spec.fn(ctx, params))
+                    out = _plain(spec.fn(ctx, params))
+                    self._told(spec, params, out, actor, by, seen)
+                    return out
 
-                job = app.jobs.start(spec.name, spec.title, run, actor=actor,
+                job = app.jobs.start(spec.name, spec.title, run, actor=actor, by=by,
                                      draft=bool(getattr(params, "draft", False)))
             elif spec.blocking:
                 result = self._run(spec, params, actor)
+            elif spec.kind == "edit":
+                result = self._edit(spec, params, actor)
+            elif spec.kind == "control":
+                with self._turn(actor), self.lock:
+                    result = self._run(spec, params, actor)
             else:
                 with self.lock:
                     result = self._run(spec, params, actor)
@@ -228,29 +268,77 @@ class Bus:
                            status=500, details=f"{type(exc).__name__}: {exc}").to_dict()
             app.hub.publish("command.failed", {"command": name, "error": err, "client": client}, actor)
             return CommandResponse(ok=False, command=name, revision=app.project.revision, error=err)
+        if job is None:
+            self._told(spec, params, result, actor, by, seen)
         if spec.kind != "query":
             targets = spec.targets(params) if spec.targets else []
             app.hub.publish("command.done", {"command": spec.name, "title": spec.title, "targets": targets,
                                              "client": client}, actor)
         return CommandResponse(ok=True, command=spec.name, revision=app.project.revision, result=result, job=job)
 
+    def _told(self, spec: CommandSpec, params: Params, result: Any, actor: Actor, by: str | None, seen: int) -> None:
+        for hook in self.after:
+            try:
+                hook(spec, params, result, actor, by, seen)
+            except Exception:
+                log.exception("Falló un aviso posterior a %s", spec.name)
+
+    def _edit(self, spec: CommandSpec, params: Params, actor: Actor) -> Any:
+        """Calcula sobre una copia, sin candado, y lo pone solo para guardar.
+
+        Si mientras tanto alguien cambió el proyecto: un cambio rápido se repite con el candado puesto, como si hubiera llegado después;
+        uno lento se junta con el ajeno si tocan cosas distintas, y si no, se vuelve a calcular. Tras varios intentos se rechaza."""
+        app = self.app
+        if self.lock._is_owned():  # type: ignore[attr-defined]  # Dentro de otro comando: ya es su turno
+            return self._edit_now(spec, params, actor)
+        found: list[Any] = []
+        with self._turn(actor):
+            for _ in range(TRIES):
+                with self.lock:
+                    project, base, view = app.project, app.project.document, app.session_of(WHO.get() if actor == "agent" else None)
+                began = time.perf_counter()
+                ctx, result = self._try(spec, params, actor, base, view)
+                took = time.perf_counter() - began
+                with self.lock:
+                    if app.project is not project:
+                        raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", status=409, hint="No se ha cambiado nada. Lee el proyecto de nuevo.")
+                    if project.document is base:
+                        return self._keep(spec, ctx, result, actor, ctx.doc, view)
+                    if took < QUICK:
+                        return self._edit_now(spec, params, actor)
+                    joined, found = merge(base, ctx.doc, project.document, clone_document)
+                    if joined is not None:
+                        return self._keep(spec, ctx, result, actor, joined, view)
+                    now = project.document
+            raise A3DError("changed_meanwhile", f"Mientras se calculaba, alguien cambió {name_of(found[0], now)}.", status=409,
+                           hint="No se ha cambiado nada. Léelo otra vez y repite.", details={"changed": [name_of(k, now) for k in found[:8]]})
+
+    def _edit_now(self, spec: CommandSpec, params: Params, actor: Actor) -> Any:
+        view = self.app.session_of(WHO.get() if actor == "agent" else None)
+        ctx, result = self._try(spec, params, actor, self.app.project.document, view)
+        return self._keep(spec, ctx, result, actor, ctx.doc, view)
+
+    def _try(self, spec: CommandSpec, params: Params, actor: Actor, base: Document, view: Session) -> tuple[Context, Any]:
+        ctx = Context(self.app, spec, actor, clone_document(base), view.model_copy(deep=True))
+        ctx.held = []
+        return ctx, _plain(spec.fn(ctx, params))
+
+    def _keep(self, spec: CommandSpec, ctx: Context, result: Any, actor: Actor, after: Document, view: Session) -> Any:
+        self.app.save(ctx.label, after, actor, merge=spec.merge)
+        for type_, data in ctx.held or []:
+            self.app.hub.publish(type_, data, actor)
+        self.app.set_session(ctx.session, actor, view)
+        return result
+
     def _run(self, spec: CommandSpec, params: Params, actor: Actor) -> Any:
         project = self.app.project
-        if spec.kind == "edit":
-            work = clone_document(project.document)
-            session = project.session.model_copy(deep=True)
-            ctx = Context(self.app, spec, actor, work, session)
-            result = _plain(spec.fn(ctx, params))
-            patch = project.commit(ctx.label, work, merge=spec.merge)
-            self.app.publish_document(patch, actor)
-            self.app.set_session(session, actor)
-            return result
+        view = self.app.session_of(WHO.get() if actor == "agent" else None)
         if spec.kind == "session":
-            session = project.session.model_copy(deep=True)
+            session = view.model_copy(deep=True)
             result = _plain(spec.fn(Context(self.app, spec, actor, project.document, session), params))
-            self.app.set_session(session, actor)
+            self.app.set_session(session, actor, view)
             return result
-        return _plain(spec.fn(Context(self.app, spec, actor, project.document, project.session), params))
+        return _plain(spec.fn(Context(self.app, spec, actor, project.document, view), params))
 
 
 def _plain(value: Any) -> Any:

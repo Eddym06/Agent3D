@@ -262,7 +262,7 @@ class ReadParams(PartParams):
     faces: bool = Field(False, description="Da también el id de cada cara, para medir o anotar")
 
 
-@command("forge.read", "Leer un diseño", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
+@command("forge.read", "Leer un diseño", blocking=True, targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d"}])
 def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     """El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado.
     Si es de un conjunto, da también las demás piezas y sus uniones; clear y reach no se recorren al leer, solo al crear, editar o probar."""
@@ -381,7 +381,7 @@ class GlimpseParams(PartParams):
     params: dict[str, float | str] = Field(description="Medidas que se prueban, en su unidad")
 
 
-@command("forge.glimpse", "Ver una medida mientras se mueve", agent=False, targets=lambda p: [p.part])
+@command("forge.glimpse", "Ver una medida mientras se mueve", agent=False, blocking=True, targets=lambda p: [p.part])
 def glimpse(ctx: Context, p: GlimpseParams) -> dict[str, Any]:
     """Cómo quedaría la pieza con otras medidas, con su malla (A3DM en base64) para dibujarla ya. No cambia nada ni guarda la forma.
     La IA tiene lo mismo, en cifras, con forge.edit y preview."""

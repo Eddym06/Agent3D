@@ -415,6 +415,19 @@
      "title": "Actor",
      "type": "string"
     },
+    "by": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Nombre de la IA que llama, si entró con team.join",
+     "title": "By"
+    },
     "client": {
      "anyOf": [
       {
@@ -444,6 +457,7 @@
    "required": [
     "params",
     "actor",
+    "by",
     "client",
     "confirmed"
    ],
@@ -797,6 +811,19 @@
      "title": "Actor",
      "type": "string"
     },
+    "by": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Nombre de la IA, si trabaja en equipo",
+     "title": "By"
+    },
     "data": {
      "additionalProperties": true,
      "default": {},
@@ -821,6 +848,7 @@
     "type",
     "time",
     "actor",
+    "by",
     "data"
    ],
    "title": "Event",
@@ -1654,6 +1682,19 @@
      "title": "Actor",
      "type": "string"
     },
+    "by": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Nombre de la IA que lo lanzó, si trabaja en equipo",
+     "title": "By"
+    },
     "cached": {
      "default": false,
      "title": "Cached",
@@ -1752,6 +1793,7 @@
     "draft",
     "cached",
     "actor",
+    "by",
     "created",
     "finished",
     "result",

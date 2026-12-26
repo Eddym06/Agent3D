@@ -573,6 +573,10 @@ export interface HistoryInfo {
 }
 export interface JobInfo {
   actor: "human" | "agent" | "system";
+  /**
+   * Nombre de la IA que lo lanzó, si trabaja en equipo
+   */
+  by: string | null;
   cached: boolean;
   command: string;
   created: number;
@@ -627,6 +631,10 @@ export interface FaceRef {
 export interface CommandRequest {
   actor: "human" | "agent" | "system";
   /**
+   * Nombre de la IA que llama, si entró con team.join
+   */
+  by: string | null;
+  /**
    * Id del cliente que originó el comando
    */
   client: string | null;
@@ -668,6 +676,10 @@ export interface EntityRef {
 }
 export interface Event {
   actor: "human" | "agent" | "system";
+  /**
+   * Nombre de la IA, si trabaja en equipo
+   */
+  by: string | null;
   data: {
     [k: string]: unknown;
   };

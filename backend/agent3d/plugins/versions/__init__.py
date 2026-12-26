@@ -11,7 +11,7 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
 from ...core.models import Document, Part
-from ...core.project import Version, clone_document, new_id
+from ...core.project import Version, clone_document, keep_plan, new_id
 
 CURRENT = "actual"
 MAX_AUTO, MAX_NAMED = 20, 100
@@ -96,7 +96,7 @@ def restore(ctx: Context, p: VersionParams) -> dict[str, Any]:
     v = _get(ctx, p.version)
     ctx.label = f"Restaurar «{v.name}»"
     out = compare_docs(ctx.doc, v.document)
-    copy = clone_document(v.document)
+    copy = keep_plan(clone_document(v.document), ctx.doc)
     for field in type(copy).model_fields:
         if field != "id":
             setattr(ctx.doc, field, getattr(copy, field))

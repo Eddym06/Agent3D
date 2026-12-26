@@ -10,7 +10,7 @@ from pydantic import Field
 
 from ..core.bus import Context, Params, command
 from ..core.errors import A3DError
-from ..core.project import Project, clone_document
+from ..core.project import Project, clone_document, keep_plan
 
 
 class NewParams(Params):
@@ -87,9 +87,15 @@ def rename(ctx: Context, p: RenameParams) -> None:
     ctx.doc.name = p.name.strip() or ctx.doc.name
 
 
+class UndoParams(Params):
+    of: str | None = Field(None, description="Con un equipo de IA: deshacer lo último de esa IA")
+
+
 @command("project.undo", "Deshacer", kind="control")
-def undo(ctx: Context) -> dict[str, Any]:
-    """Deshace el último cambio del documento."""
+def undo(ctx: Context, p: UndoParams) -> dict[str, Any]:
+    """Deshace el último cambio del documento. Con varias IA a la vez, solo el último tuyo."""
+    if ctx.app.project.shared:
+        return {"undone": ctx.app.rewind(ctx.actor, p.of or ctx.by)}
     label, patch = ctx.app.project.undo()
     ctx.app.publish_document(patch, ctx.actor)
     return {"undone": label}
@@ -98,6 +104,8 @@ def undo(ctx: Context) -> dict[str, Any]:
 @command("project.redo", "Rehacer", kind="control")
 def redo(ctx: Context) -> dict[str, Any]:
     """Rehace el último cambio deshecho."""
+    if ctx.app.project.shared and not ctx.app.project._redo:
+        return {"redone": ctx.app.rewind(ctx.actor, ctx.by, redo=True)}
     label, patch = ctx.app.project.redo()
     ctx.app.publish_document(patch, ctx.actor)
     return {"redone": label}
@@ -125,8 +133,7 @@ def restore(ctx: Context, p: CheckpointParams) -> dict[str, Any]:
     if p.name not in project.checkpoints:
         raise A3DError("checkpoint_not_found", f"No hay un punto de control «{p.name}».", status=404,
                        details={"known": list(project.checkpoints)})
-    patch = project.commit(f"Volver a «{p.name}»", clone_document(project.checkpoints[p.name]))
-    ctx.app.publish_document(patch, ctx.actor)
+    patch = ctx.app.save(f"Volver a «{p.name}»", keep_plan(clone_document(project.checkpoints[p.name]), project.document), ctx.actor)
     return {"changed": sorted(patch)}
 
 
