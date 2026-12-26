@@ -15,6 +15,7 @@ from . import syntax as s
 from .evaluate import close
 
 ROOT = Path(__file__).with_name("biblioteca")
+BOUGHT = Path(__file__).parent.parent / "electronics" / "library"  # Componentes comprados: la forma de cada uno, junto a su electrónica
 META_KEYS = ("título", "imprime", "tornillos", "montaje", "caras", "nota")
 _CACHE: dict[tuple[str, int], LibraryEntry] = {}
 
@@ -63,7 +64,7 @@ def _load_file(path: Path) -> LibraryEntry:
         raise A3DError("forge_library", f"La entrada «{path.stem}» declara componentes o subconjuntos dentro del archivo; deja solo su assembly principal.", status=422)
     meta = _meta(source)
     title = meta.get("título") or program.assembly.label or path.stem
-    entry = LibraryEntry(path.stem, title, path, source, program.assembly, meta)
+    entry = LibraryEntry(path.parent.name if path.parent.parent == BOUGHT else path.stem, title, path, source, program.assembly, meta)
     _CACHE[(str(path), stat.st_mtime_ns)] = entry
     return entry
 
@@ -72,7 +73,8 @@ def entries() -> dict[str, LibraryEntry]:
     """Todas las entradas de la biblioteca, por su nombre de archivo."""
     if not ROOT.is_dir():
         return {}
-    return {path.stem: _load_file(path) for path in sorted(ROOT.glob("*.forge"))}
+    table = {path.stem: _load_file(path) for path in sorted(ROOT.glob("*.forge"))}
+    return table | {path.parent.name: _load_file(path) for path in sorted(BOUGHT.glob("*/forma.forge"))}
 
 
 def _blocks(program: s.Program) -> list[s.Block]:

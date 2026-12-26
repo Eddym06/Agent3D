@@ -194,7 +194,7 @@ def tokens(source: str) -> list[Token]:
 
 # --- Lector -----------------------------------------------------------------------------------------
 
-SETTINGS = ("material", "color", "supply")
+SETTINGS = ("material", "color", "supply", "weighs")
 RESERVED = {"forgedown", "part", "component", "assembly", "param", "let", "must", "when", "in", "of", "true", "false", "all", *SETTINGS}
 ASSEMBLY_WORDS = {"piece", "place", "joint", "fit", "fixed", "revolute", "slider", "ball", "cylindrical", "on", "at", "dir", "turn", "lift", "flip", "axis", "limits",
                   "slide", "motor", "torque", "force", "speed", "to", "in", "kind", "clearance", "couple", "coupling", "mesh", "with"}

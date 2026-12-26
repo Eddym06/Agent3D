@@ -1,0 +1,33 @@
+forgedown 1
+// @título: Servo MG90S (comprado), con su eje articulado
+// @tornillos: Dos M2 por las ranuras de las orejas, a 27,8 mm: puntos cuerpo.oreja_a y cuerpo.oreja_b. La pieza a mover va al brazo con dos tornillos finos en sus agujeros.
+// @montaje: Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X. La cara de abajo de las orejas queda en z = -6,5: es la que apoya en el soporte. El cable sale por -X, a z = -19: deja 8 mm.
+// @caras: cuerpo.orejas.bottom (orejas por debajo), cuerpo.salida (eje), brazo.encima (donde se atornilla lo que mueve).
+// @nota: La junta giro es su eje: de -90 a 90 grados. En electronics.apply une `drives` a esa junta con offset -90. El hueco para el cuerpo es de 23,2 × 12,6 mm.
+assembly "Servo MG90S" {
+  piece cuerpo "Servo MG90S" {
+    supply buy
+    material abs
+    weighs 12.6 g
+    caja    = add box [22.8, 12.2, 22.5] mm at [5.4, 0, -22.5] mm
+    orejas  = add box [32.5, 12.2, 2.5] mm at [5.4, 0, -6.5] mm
+    torreta = add cylinder d 11.8 mm h 4 mm at [0, 0, 0] mm
+    vecino  = add cylinder d 5.8 mm h 3 mm at [5.9, 0, 0] mm
+    pasos   = cut cylinder d 2 mm h 6 mm at [[-8.5, 0, -8], [19.3, 0, -8]] mm
+    salida  = mount axis d 11.8 mm at [0, 0, 0] mm dir z
+    oreja_a = mount axis d 2 mm at [-8.5, 0, -5] mm dir z
+    oreja_b = mount axis d 2 mm at [19.3, 0, -5] mm dir z
+  }
+  piece brazo "Brazo del servo" {
+    supply buy
+    material nylon
+    weighs 0.8 g
+    cubo     = add cylinder d 7 mm h 4 mm at [0, 0, 4.2] mm
+    pala     = add slot length 21 mm width 4 mm h 1.6 mm at [8.5, 0, 6.6] mm
+    agujeros = cut cylinder d 1 mm h 4 mm at [[8, 0, 5], [10, 0, 5], [12, 0, 5], [14, 0, 5], [16, 0, 5]] mm
+    encima   = mount face dir z at [0, 0, 8.2] mm
+  }
+  place cuerpo at [0, 0, 0]
+  place brazo at [0, 0, 0]
+  joint giro = revolute cuerpo brazo at [0, 0, 0] axis z limits -90 deg to 90 deg
+}

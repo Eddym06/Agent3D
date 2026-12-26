@@ -1,0 +1,22 @@
+forgedown 1
+// @título: Controlador de motores L298N (comprado)
+// @tornillos: Cuatro M3 en las esquinas, a 37 mm entre centros, con separadores de 5 mm o más debajo.
+// @montaje: Origen en el centro de la placa, cara inferior. Deja 3 mm por debajo para las soldaduras, 12 mm libres delante de las bornas (-Y y los dos lados) para los cables, y aire alrededor del disipador (+Y).
+// @caras: placa.apoyo (cara inferior), placa.tornillos (los cuatro agujeros).
+assembly "Controlador L298N" {
+  piece placa "Controlador L298N" {
+    supply buy
+    material aluminum
+    weighs 26 g
+    pcb       = add box [43.5, 43.2, 1.6] mm at [0, 0, 0] mm
+    disipador = add box [23, 16, 25.4] mm at [0, 12, 1.6] mm
+    borna_f   = add box [15, 7.6, 10] mm at [-9, -17, 1.6] mm
+    borna_i   = add box [7.6, 10, 10] mm at [-17, 0, 1.6] mm
+    borna_d   = add box [7.6, 10, 10] mm at [17, 0, 1.6] mm
+    pines     = add box [15.2, 5, 8.4] mm at [8.85, -17.7, 1.6] mm
+    agujeros  = cut cylinder d 3.2 mm h 6 mm at [[-18.5, -18.5, -1], [18.5, -18.5, -1], [-18.5, 18.5, -1], [18.5, 18.5, -1]] mm
+    apoyo     = mount face dir -z at [0, 0, 0] mm
+    tornillos = mount pattern d 3.2 mm dir z
+  }
+  place placa at [0, 0, 0]
+}

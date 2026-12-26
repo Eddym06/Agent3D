@@ -581,6 +581,13 @@ class Engine:
                     scope.values[x.name] = value(x.value, scope)
                 elif x.kind == "set" and not prefix:
                     got = value(x.value, Scope(), words=True)
+                    if x.word == "weighs":
+                        if block.kind == "assembly":
+                            raise Wrong("«weighs» es de cada pieza, no del conjunto.", "Escríbelo dentro de su piece.")
+                        if not isinstance(got, Q) or got.d != MASS or got.v <= 0:
+                            raise Wrong("«weighs» lleva un peso, como weighs 13 g.")
+                        self.out.settings[x.word] = repr(got.v)
+                        continue
                     if not isinstance(got, str):
                         raise Wrong(f"«{x.word}» lleva una palabra o un texto.")
                     self.out.settings[x.word] = got
@@ -2354,8 +2361,12 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     material = sub.out.settings.get("material")
     if material is not None and density is not None:
         sub.out.settings["density"] = str(density(str(material)))
+    if "weighs" in sub.out.settings and sub.body.volume > 0:  # Su peso de verdad manda sobre el del material: una pila no es plástico macizo
+        sub.out.settings["density"] = repr(float(sub.out.settings["weighs"]) / sub.body.volume * 1e6)
     sub.checks(scope, block)
-    sub.out.settings.pop("density", None)
+    own = sub.out.settings.pop("density", None)
+    if "weighs" in sub.out.settings and own:
+        sub.out.settings["weighs"] = own
     sub.out.body = sub.body
     return sub, scope
 

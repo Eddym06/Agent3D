@@ -1,0 +1,17 @@
+forgedown 1
+// @título: Portapilas de 4 AA (comprado), con sus pilas
+// @tornillos: Dos M3 avellanados por dentro, antes de poner las pilas.
+// @montaje: Origen en el centro de la base; las pilas van a lo largo de X y los cables salen por -X: deja 10 mm. Las pilas se sacan hacia arriba: deja 20 mm libres.
+// @caras: portapilas.apoyo (base), portapilas.tornillos (los dos agujeros).
+assembly "Portapilas de 4 AA" {
+  piece portapilas "Portapilas de 4 AA" {
+    supply buy
+    material abs
+    weighs 110 g
+    cuerpo    = add box [58.5, 63, 15] mm at [0, 0, 0] mm
+    agujeros  = cut cylinder d 3.2 mm h 5 mm at [[-15, -15.5, -1], [15, 15.5, -1]] mm
+    apoyo     = mount face dir -z at [0, 0, 0] mm
+    tornillos = mount pattern d 3.2 mm dir z
+  }
+  place portapilas at [0, 0, 0]
+}

@@ -135,7 +135,13 @@ def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str], was: d
     part.name = name[:120]
     said = {k: _material(ctx.doc, v) if k == "material" else v.lower() if k == "color" else v for k, v in settings.items() if k in ("material", "color", "supply")}
     kept = []
+    if "weighs" in settings:  # Ya llega como densidad, kg/m³
+        said["weighs"], part.density = settings["weighs"], round(float(settings["weighs"]), 3)
+    elif was and "weighs" in was:
+        part.density = None
     for k, v in said.items():
+        if k == "weighs":
+            continue
         if was is not None and was.get(k) == v and getattr(part, k) not in (v, None):
             kept.append({"material": "material", "color": "color", "supply": "cómo se consigue"}[k])
         else:

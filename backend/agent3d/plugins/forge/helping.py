@@ -45,7 +45,7 @@ RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly
   let nombre = fórmula o lista                valor calculado
   nombre = operación valores campo valor …    un paso. Al final puede llevar «when alto > 50 mm»
   must mass < 60 g "motivo"                   se comprueba: volume, area, mass (con material), size.x, size.y, size.z o tus medidas
-  material pla · color "#3366cc" · supply print|buy|cut|make
+  material pla · color "#3366cc" · supply print|buy|cut|make · weighs 13 g (peso real de una pieza comprada: manda sobre el del material)
   // comentario
 
 UNIDADES. Toda longitud y ángulo las lleva: 5 mm, 30 deg. En una lista pueden ir al final: [0, 10, 5] mm. Un número suelto es una cantidad o proporción: 2*grueso vale; grueso + 2 no.
@@ -176,7 +176,7 @@ Sobre una pieza comprada solo valen puntos de montaje (mount); cualquier operaci
   joint giro = revolute servo eje on servo.salida limits -90 deg to 90 deg
 En otra pieza anterior del conjunto, `hueco = pocket servo clearance 0.25 mm` sustituye a la forma por su dilatada y deja el hueco con esa holgura por lado. `taladros = pattern servo.tornillos d M3` taladra en la pieza los mismos ejes del patrón con el diámetro de paso dado (M3 = de paso, o un diámetro). Las dos trabajan en los ejes locales de la pieza de origen: coloca el soporte y la comprada en el mismo sitio para que coincidan. El patrón se niega si el punto no existe o no es un pattern."""
 
-ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "unidades", "units"}  # Se explican juntas
+ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "weighs", "unidades", "units"}  # Se explican juntas
 
 DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
   rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (un tercer valor redondea la esquina) · svg "M …" · dxf texto

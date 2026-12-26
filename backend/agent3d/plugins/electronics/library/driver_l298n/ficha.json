@@ -3,6 +3,7 @@
  "kind": "driver",
  "about": "Mueve dos motores en los dos sentidos: IN1 e IN2 mandan en OUT1 y OUT2; IN3 e IN4, en OUT3 y OUT4; PWM en ENA y ENB para la velocidad. Se queda con 1,5 a 4 V por el camino: con 3 V de pilas no mueve nada. Une su GND con el de la placa. Origen en el centro, cara inferior.",
  "size": [43.5, 43.2, 27],
+ "mass_g": 26,
  "rest": 3,
  "exit": [0, -1, 0],
  "props": {
@@ -31,6 +32,7 @@
   {"what": "Tensión que se pierde dentro", "value": "1,4 V más 1,15 ohmios: unos 2,5 V a 1 A y 3,7 V a 2 A. Son las típicas de la hoja del L298, sin leerla ahora", "assumed": true},
   {"what": "Límites", "value": "2 A por motor y de 4,8 a 35 V", "assumed": true},
   {"what": "Lógica", "value": "necesita 4,5 V; aquí funciona, con aviso, desde 4 V", "assumed": true},
-  {"what": "Puentes de ENA y ENB", "value": "puestos si no hay cable en ese pin", "assumed": true}
+  {"what": "Puentes de ENA y ENB", "value": "puestos si no hay cable en ese pin", "assumed": true},
+  {"what": "Peso", "value": "26 g", "assumed": true}
  ]
 }

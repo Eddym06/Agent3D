@@ -3,6 +3,7 @@
  "kind": "motor",
  "about": "El motor clásico de juguete, de 3 a 6 V. Gira más con más tensión y se frena con la carga; cambiando los cables gira al revés. Origen en la cara por donde sale el eje, que mira a +Z.",
  "size": [20.1, 15.1, 38],
+ "mass_g": 17.5,
  "rest": 30,
  "exit": [0, 0, -1],
  "props": {},
@@ -17,6 +18,7 @@
   {"what": "Corriente sin carga", "value": "70 mA", "assumed": true},
   {"what": "Par bloqueado", "value": "unos 3,3 mN·m, deducido de las cifras anteriores", "assumed": true},
   {"what": "Inercia de su eje", "value": "1 g·cm²", "assumed": true},
-  {"what": "Medidas", "value": "las del tamaño 130", "assumed": true}
+  {"what": "Medidas", "value": "las del tamaño 130", "assumed": true},
+  {"what": "Peso", "value": "17,5 g", "assumed": true}
  ]
 }

@@ -1,0 +1,27 @@
+forgedown 1
+// @título: Motor de continua tipo 130 (comprado), con su eje articulado
+// @montaje: Origen en la cara por donde sale el eje, que mira a +Z. No trae tornillos: se sujeta con una abrazadera por sus dos lados planos (15,1 mm). El hueco va de 20,5 × 15,5 mm. Deja 5 mm detrás para los cables.
+// @caras: cuerpo.frente (cara del eje), cuerpo.resalte (centrador de 6,1 mm), eje.salida (eje de 2 mm, a presión).
+// @nota: La junta giro es su eje, sin topes. Gira a miles de vueltas: ponle una reducción y une `drives` a la junta final con scale = 1 / reducción.
+assembly "Motor 130" {
+  piece cuerpo "Motor 130" {
+    supply buy
+    material steel
+    weighs 16.5 g
+    lata    = add cylinder d 20.1 mm h 25 mm at [0, 0, -25] mm
+    planos  = keep box [22, 15.1, 40] mm at [0, 0, -30] mm
+    resalte = add cylinder d 6.1 mm h 1.6 mm at [0, 0, 0] mm
+    paso    = cut cylinder d 2.4 mm h 40 mm at [0, 0, -30] mm
+    frente  = mount face dir z at [0, 0, 0] mm
+  }
+  piece eje "Eje del motor" {
+    supply buy
+    material steel
+    weighs 1 g
+    barra   = add cylinder d 2 mm h 37.5 mm at [0, 0, -27.5] mm
+    salida  = mount axis d 2 mm at [0, 0, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 0, 0] axis z
+}
