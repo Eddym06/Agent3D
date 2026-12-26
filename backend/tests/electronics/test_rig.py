@@ -1,0 +1,125 @@
+"""El montaje en vivo con piezas sueltas: el programa real mueve el circuito y el circuito mueve al programa."""
+
+from __future__ import annotations
+
+import base64
+import json
+from pathlib import Path
+
+import pytest
+
+from agent3d.plugins.electronics.schema import load
+from agent3d.plugins.firmware import build
+
+HERE = Path(__file__).parent
+CODE = {"main.ino": (HERE / "piezas.ino").read_text("utf-8")}
+
+
+@pytest.fixture
+def montar(emulator, add, run, job, rt):
+    """Pone un circuito con el programa de estas pruebas, lo enciende y deja pasar medio segundo."""
+    from build123d import Box
+
+    def _mount(components, wires, code=True, seconds=0.5):
+        add("p_base", Box(50, 50, 5))
+        uno = {"uno": {"type": "arduino_uno"}} if code else {}
+        out = run("electronics.apply", components={**uno, **components}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(wires)}, programs={"uno": {"files": CODE}} if code else {})
+        if code:
+            p = load(rt.project.document).programs["uno"]
+            report = {"source": build.source_of(p), "ok": True, "errors": [], "warnings": [], "size": {}, "hex": base64.b64encode((HERE / "piezas.uno.hex").read_bytes()).decode()}
+            rt.project.results[build.key("uno")] = json.dumps(report).encode()
+        job("electronics.start", anchors=["p_base"])
+        return out["warnings"], run("electronics.read", seconds=seconds)
+
+    return _mount
+
+
+@pytest.fixture
+def ask(run):
+    """Manda una orden por serie y devuelve la montura entera al cabo de un rato."""
+
+    def _ask(text, seconds=0.2):
+        run("electronics.read")
+        run("firmware.send", component="uno", text=text)
+        out = run("electronics.read", seconds=seconds)
+        assert "fault" not in out, out["fault"]
+        return out
+
+    return _ask
+
+
+LED = ({"r": {"type": "resistor", "props": {"resistance": 220}}, "led": {"type": "led"}}, [("uno.D4", "r.1"), ("r.2", "led.A"), ("led.K", "uno.GND")])
+
+
+def test_led_lights_with_its_resistor(montar, ask):
+    """(5 − 2) / (220 + 25) ≈ 12 mA."""
+    warnings, out = montar(*LED)
+    assert warnings == [] and out["components"]["led"]["light"] == 0
+    out = ask("l1")
+    print(out["components"], out["warnings"])
+    assert 10 < out["components"]["led"]["current_mA"] < 14 and out["components"]["led"]["light"] > 0.5 and out["warnings"] == []
+    assert ask("l0")["components"]["led"]["light"] == 0
+
+
+def test_led_without_resistor_warns(montar, ask):
+    montar({"led": {"type": "led"}}, [("uno.D4", "led.A"), ("led.K", "uno.GND")])
+    codes = {w["code"] for w in ask("l1")["warnings"]}
+    assert codes & {"pin_overload", "device_current"}, codes
+
+
+def test_potentiometer_through_a_filter_and_a_button(montar, ask, run):
+    """La placa lee el divisor; el condensador no cambia el valor en continua. El botón se aprieta sin volver a encender."""
+    parts = {"p": {"type": "potentiometer", "props": {"position": 0.25}}, "r": {"type": "resistor", "props": {"resistance": 1000}}, "c": {"type": "capacitor", "props": {"capacitance": 1e-6}}, "b": {"type": "button"}}
+    montar(parts, [("p.1", "uno.GND"), ("p.3", "uno.5V"), ("p.2", "r.1"), ("r.2", "uno.A0"), ("c.1", "uno.A0"), ("c.2", "uno.GND"), ("p.2", "uno.A1"), ("b.1", "uno.D2"), ("b.3", "uno.GND")])
+    read = lambda out: out["during"]["uno"]["serial"].strip()  # noqa: E731
+    a, b = map(int, read(ask("a")).split())
+    assert a == pytest.approx(256, abs=4) and b == pytest.approx(256, abs=4), (a, b)
+    assert read(ask("b")) == "suelto"
+    before = ask("b")["components"]["uno"]["time_s"]
+    run("electronics.apply", components={"p": {"props": {"position": 0.75}}, "b": {"props": {"closed": 1}}})
+    out = ask("b")
+    assert read(out) == "apretado" and out["components"]["uno"]["time_s"] > before, out
+    assert int(read(ask("a")).split()[0]) == pytest.approx(767, abs=5)
+
+
+BIG = {"vgs_th": 2, "rds_on": 0.05, "vgs_rds_on": 5, "id_rds_on": 10, "id_max": 30, "pmax_w": 50, "body_if": 10}  # de lógica, como un IRLZ44N
+
+
+def test_mosfet_motor_and_batteries(montar, ask):
+    """El PWM de la placa abre un MOSFET que mueve un motor de pilas con su diodo: a medias gira menos, y la pila lo nota."""
+    parts = {"b": {"type": "battery_aa_4"}, "m": {"type": "motor_dc_130"}, "q": {"type": "nmos", "props": BIG}, "rg": {"type": "resistor", "props": {"resistance": 100}}, "d": {"type": "schottky"}}
+    montar(parts, [("b.POS", "m.M1"), ("m.M2", "q.D"), ("q.S", "b.NEG"), ("b.NEG", "uno.GND"), ("uno.D5", "rg.1"), ("rg.2", "q.G"), ("d.A", "q.D"), ("d.K", "b.POS")])
+    full = ask("v255", 2)["components"]
+    print(full)
+    assert full["m"]["rpm"] > 9000 and full["b"]["current_mA"] == pytest.approx(full["m"]["current_mA"], abs=5) and full["m"]["current_mA"] > 40
+    half = ask("v128", 2)["components"]
+    print(half)
+    assert 0.3 * full["m"]["rpm"] < half["m"]["rpm"] < 0.95 * full["m"]["rpm"]
+    assert ask("v0", 2)["components"]["m"]["rpm"] < 200
+
+
+def test_bridge_gives_the_same_as_the_simple_grid(montar, ask, run):
+    """Con una resistencia que no pinta nada, el puente L298N pasa al motor rápido y da lo mismo que antes."""
+    parts = {"b": {"type": "battery_aa_4"}, "d": {"type": "driver_l298n"}, "m": {"type": "motor_dc_130"}}
+    wires = [("b.POS", "d.12V"), ("b.NEG", "d.GND"), ("d.GND", "uno.GND"), ("d.OUT1", "m.M1"), ("d.OUT2", "m.M2"), ("d.ENA", "uno.D5"), ("d.IN1", "uno.D4"), ("d.IN2", "uno.GND")]
+    montar(parts, wires)
+    ask("l1")
+    plain = ask("v255", 1.5)["components"]
+    run("electronics.apply", components={"r": {"type": "resistor"}}, wires={"x": {"from": "r.1", "to": "uno.GND.2"}})
+    ask("l1", 0.5)
+    ask("l1")
+    fast = ask("v255", 1.5)["components"]
+    print(plain, fast, sep="\n")
+    assert "volts" in fast["r"] and fast["uno"]["time_s"] < plain["uno"]["time_s"] + 3
+    assert fast["m"]["rpm"] == pytest.approx(plain["m"]["rpm"], rel=0.03) and fast["b"]["volts"] == pytest.approx(plain["b"]["volts"], abs=0.05)
+    half = ask("v128", 1.5)["components"]["m"]["rpm"]  # Entre pulso y pulso la bobina devuelve corriente a las pilas: frena más que en la cuenta simple
+    assert 0.5 * fast["m"]["rpm"] < half < 0.9 * fast["m"]["rpm"]
+
+
+def test_supply_fuse_and_servo_without_board(montar):
+    """Una fuente, un fusible y un servo, sin placa: el servo recibe corriente. Con el motor bloqueado, un fusible pequeño se funde."""
+    parts = {"f": {"type": "supply", "props": {"volts": 5}}, "fu": {"type": "fuse", "props": {"rated_a": 0.1, "i2t": 0.01}}, "s": {"type": "servo_sg90"}, "r": {"type": "resistor", "props": {"resistance": 10}}}
+    warnings, out = montar(parts, [("f.POS", "s.VCC"), ("f.NEG", "s.GND"), ("f.POS", "fu.1"), ("fu.2", "r.1"), ("r.2", "f.NEG")], code=False)
+    print(warnings, out["components"], out["warnings"])
+    assert out["components"]["s"]["powered"] and out["components"]["fu"]["blown"] and out["components"]["r"]["current_mA"] < 1
+    assert "fuse_blown" in [w["code"] for w in out["warnings"]]

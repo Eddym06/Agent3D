@@ -14,6 +14,7 @@ from ..firmware.runner import Runner, RunnerError
 from .net import Circuit, address_of, review
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import PIN_MA, USB_MA, Grid, mixes
+from .rig import Mesh, Plant, Seat, loose
 from .schema import KEY, Component, Electronics, boards, load, prop, props
 from .senses import SENSORS, Scene, Sensor
 
@@ -27,7 +28,7 @@ TAIL = 6000  # caracteres del monitor serie que se guardan
 
 @dataclass
 class Board:
-    runner: Runner
+    runner: Runner | Seat
     source: str  # huella del programa que lleva grabado
     serial: str = ""
     total: int = 0
@@ -57,7 +58,8 @@ class Bench:
         self.drivers: dict[str, str | None] = {}
         self.screens: dict[tuple[str | None, int], str] = {}
         self.on: dict[str, bool] = {}
-        self.grid = Grid(self.circuit, {})
+        self.grid: Grid | Mesh = Grid(self.circuit, {})
+        self.firmware, self.plant, self.clock = firmware, None, 0.0  # `plant`: el motor rápido, si hay piezas sueltas
         self.scene: Scene | None = None  # Con qué miran los sensores
         self.senses: dict[str, dict[str, Any]] = {}  # placa → lo nuevo que han visto sus sensores
         self.plans: dict[str, dict[str, Any]] = {}
@@ -65,12 +67,20 @@ class Bench:
         self.levels: dict[str, int | None] = {}  # Cómo están los pines que mandan en un puente o alimentan algo
         self.strain: dict[str, float] = {}  # Lo más que se le ha pedido a cada pin y a cada placa, mA
         try:
-            for cid, (program, source) in firmware.items():
-                board = data.programs[cid].board if cid in data.programs else "arduino:avr:uno"
-                self.boards[cid] = Board(Runner(program, board), source)
+            self._boot()
         except BaseException:
             self.close()
             raise
+
+    def _boot(self) -> None:
+        """Arranca las placas: cada una en su proceso o, si hay piezas sueltas, todas en el del circuito."""
+        kinds = {cid: self.data.programs[cid].board if cid in self.data.programs else "arduino:avr:uno" for cid in self.firmware}
+        if loose(self.data):
+            self.plant = Plant({cid: (program, kinds[cid]) for cid, (program, _) in self.firmware.items()})
+        for cid, (program, source) in self.firmware.items():
+            if cid in self.boards:
+                self.boards[cid].runner.close()
+            self.boards[cid] = Board(Seat(self.plant, cid) if self.plant else Runner(program, kinds[cid]), source)
 
     # --- El circuito, que se puede cambiar en marcha -------------------------------------------
 
@@ -83,6 +93,8 @@ class Bench:
         if same:
             return
         self.data = load(doc)
+        if self.plant is None and loose(self.data):  # La primera pieza suelta: las placas pasan al proceso del circuito y empiezan de nuevo
+            self._boot()
         self.circuit, self.warnings = Circuit(self.data), review(self.data, doc)
         self.stale = {cid for cid, b in self.boards.items() if cid not in self.data.programs or source_of(self.data.programs[cid]) != b.source}
         known, before = self.data.known, self.parts
@@ -106,14 +118,28 @@ class Bench:
             elif kind == "lcd":
                 old = before.get(cid)
                 self.parts[cid] = old if isinstance(old, Lcd) else Lcd()
-        self.drivers = {cid: self.circuit.driver(f"{cid}.SIG") if self.circuit.powered(cid) else None for cid, p in self.parts.items() if isinstance(p, Servo)}
+        self.drivers = {cid: self.circuit.driver(f"{cid}.SIG") if self.plant or self.circuit.powered(cid) else None for cid, p in self.parts.items() if isinstance(p, Servo)}
         self.screens = {(self.circuit.bus(cid), int(prop(self.data, self.data.components[cid], "address"))): cid
-                        for cid, p in reversed(self.parts.items()) if isinstance(p, Lcd) and self.circuit.powered(cid)}
+                        for cid, p in reversed(self.parts.items()) if isinstance(p, Lcd) and (self.plant or self.circuit.powered(cid))}
         self.on = {cid: self.circuit.powered(cid) for cid in [*self.parts, *self.boards] if cid in self.data.components}
         self._wire(live)
         self.told = set()
-        self.grid = Grid(self.circuit, self.parts)
+        self._solve()
         self.levels = {end: self._pin(end) for end in self.grid.watched}
+
+    def _solve(self) -> None:
+        """Con qué se calculan las tensiones. Apretar un botón o girar un potenciómetro no rehace el circuito."""
+        if self.plant is None:
+            self.grid = Grid(self.circuit, self.parts)
+            return
+        mesh = Mesh(self.circuit, self.parts, set(self.boards), {f"{c}.{pin}" for s, plan in self.plans.items() for c in [self.hosts[s]] for pin in plan["pins"].values()},
+                    self.grid.blown if isinstance(self.grid, Mesh) else set())
+        changes = self.grid.patch(mesh) if isinstance(self.grid, Mesh) else None
+        if changes is None:
+            self.plant.wire(mesh, self.clock * 1e6, keep=isinstance(self.grid, Mesh))
+        else:
+            self.plant.changes += changes
+        self.grid = mesh
 
     def _wire(self, live: Live) -> None:
         """A qué placa contesta cada sensor, y por qué pines."""
@@ -159,12 +185,17 @@ class Bench:
     # --- Cada tramo ----------------------------------------------------------------------------
 
     def tick(self, live: Live, now: float, until: float) -> None:
+        seconds, self.clock = until - now, now
+        if self.plant and not self.fault:
+            try:
+                self.plant.collect()
+            except RunnerError as exc:
+                self.fault = str(exc)
         if live.known is not self.known:
             try:
                 self._read(live)
-            except A3DError as exc:
-                self.known, self.fault = live.known, exc.message
-        seconds = until - now
+            except (A3DError, RunnerError) as exc:
+                self.known, self.fault = live.known, str(exc)
         edges: dict[str, list[tuple[int, float]]] = {}
         for cid, b in self.boards.items():
             self._collect(cid, b, edges)
@@ -188,8 +219,15 @@ class Bench:
                 continue
             part.listen(edges.get(self.drivers.get(cid) or "", []))
             self._move(live, cid, part, now, seconds, powered)
+        if self.plant:
+            self.plant.until = until * 1e6
         for cid, b in self.boards.items():
             self._send(cid, b, now, until)
+        if self.plant and isinstance(self.grid, Mesh) and not self.fault:
+            try:
+                self.plant.flush(self.grid.changes())
+            except RunnerError as exc:
+                self.fault = str(exc)
 
     def _sense(self, cid: str, part: Sensor, now: float, seconds: float, powered: bool) -> None:
         c = self.data.components[cid]
@@ -204,12 +242,20 @@ class Bench:
 
     def _feed(self, edges: dict[str, list[tuple[int, float]]], begin: float, end: float) -> None:
         """Tensiones y corrientes del tramo que acaba de correr la placa."""
+        if self.plant and isinstance(self.grid, Mesh):
+            self.grid.step(end - begin, self.plant.reply)
+            self.on = {cid: self.circuit.powered(cid) or cid not in self.boards and self.grid.fed(cid) for cid in self.on}
+            self._strain()
+            return
         if not any(isinstance(p, Servo | Battery | Motor | Bridge | Sensor) for p in self.parts.values()):
             return
         shares, self.levels = mixes(self.levels, {k: v for k, v in edges.items() if k in self.levels}, begin * 1e6, end * 1e6)
         for pin in self.levels:  # El estado que dice la placa manda: un pin puede soltarse sin flanco
             self.levels[pin] = self._pin(pin)
         self.grid.step(end - begin, {cid: self.on.get(cid, False) for cid in self.boards}, shares)
+        self._strain()
+
+    def _strain(self) -> None:
         for tag, amps in self.grid.peaks.items():
             cid, _, pin = tag.partition(".")
             if cid in self.boards:
@@ -225,6 +271,8 @@ class Bench:
             elif pin == "feed" and mA > USB_MA:
                 out.append({"code": "usb_overload", "level": "warning", "text": f"A «{cid}» se le han pedido {mA:.0f} mA por el USB, que da unos {USB_MA:.0f}: puede reiniciarse.",
                             "fix": "Alimenta motores y servos con pilas, con la masa unida a la de la placa.", "at": [cid]})
+        if isinstance(self.grid, Mesh):
+            out += [*self.grid.over(), *self.grid.hungry()]
         for cid, part in self.parts.items():
             if isinstance(part, Bridge) and part.top * 1000 > part.spec["max_mA"]:
                 out.append({"code": "driver_overload", "level": "error", "text": f"A «{cid}» se le han pedido {part.top * 1000:.0f} mA y aguanta {part.spec['max_mA']}.", "fix": "Usa un motor más pequeño o un controlador mayor.", "at": [cid]})
@@ -338,9 +386,12 @@ class Bench:
             except RunnerError as exc:
                 self.fault = str(exc)
             b.serial, b.total, b.marked, b.pins, b.zero, b.t, b.lost = "", 0, 0, {}, None, 0.0, False
+        self.clock, self.grid = 0.0, Grid(self.circuit, {})
         self._read(live)
 
     def close(self) -> None:
+        if self.plant:
+            self.plant.close()
         for b in self.boards.values():
             b.runner.close()
 
@@ -353,6 +404,8 @@ class Bench:
             if cid in self.data.components:
                 parts[cid] = {"powered": self.on.get(cid, False) and not self.fault, "time_s": round(b.t / 1e6, 3), "pins": b.pins,
                               "serial": b.serial, "serial_total": b.total, "stale": cid in self.stale}
+        if isinstance(self.grid, Mesh):
+            parts |= self.grid.states()
         out: dict[str, Any] = {"components": parts, "warnings": [*self.warnings, *self._over()]}
         if self.fault:
             out["fault"] = self.fault

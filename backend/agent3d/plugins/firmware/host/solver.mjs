@@ -135,7 +135,24 @@ class Latch {
   next(m, v, to) { return to; }
 }
 
-const KINDS = { D: Diode, Q: Bipolar, M: Mosfet, P: Drive, G: Gain, V7: Regulator, T: Latch };
+/** Media rama de un puente para motores: cada transistor conduce en un solo sentido y se queda unos voltios. `mode` = orden (abajo, arriba,
+ *  suelta) × 2 + 1 si conduce. Bornes: salida, alto, bajo. Los diodos de rueda libre van aparte. */
+class Half {
+  constructor({ high, low, dh, dl }) { Object.assign(this, { high, low, dh, dl, mode: 5 }); }
+  lin(m) {
+    const { high: h, low: l, dh, dl } = this, zero = [0, 0, 0, 0];
+    if (m === 1) return [[l, 0, -l, -l * dl], zero, [-l, 0, l, l * dl]];
+    if (m === 3) return [[h, -h, 0, h * dh], [-h, h, 0, -h * dh], zero];
+    return [zero, zero, zero];
+  }
+  rules(m) {
+    const down = { c: [1, 0, -1], c0: -this.dl }, up = { c: [-1, 1, 0], c0: -this.dh }, no = ({ c, c0 }) => ({ c: c.map((x) => -x), c0: -c0 });
+    return m === 1 ? [{ ...down, to: 0 }] : m === 0 ? [{ ...no(down), to: 1 }] : m === 3 ? [{ ...up, to: 2 }] : m === 2 ? [{ ...no(up), to: 3 }] : [];
+  }
+  next(m, v, to) { return to; }
+}
+
+const KINDS = { H: Half, D: Diode, Q: Bipolar, M: Mosfet, P: Drive, G: Gain, V7: Regulator, T: Latch };
 
 // --- Álgebra ---------------------------------------------------------------------------------------
 
@@ -212,7 +229,7 @@ class Zone {
     }
     this.nodes = [...G.keys()];
     this.at = new Map(this.nodes.map((n, i) => [n, i]));
-    this.rails = [...rails].filter((r) => r && (use.has(r) || this.stat.some((e) => e.n.includes(r))));
+    this.rails = [...rails].filter((r) => r && (use.has(r) || this.stat.some((e) => e.n.includes(r)) || this.watches.some((q) => q.terms.some(([n]) => n === r))));
     this.uAt = new Map(this.rails.map((r, i) => [r, i]));
     this.inputs.forEach((e, i) => { e.zone = this; e.slot = this.rails.length + i; });
     this.p = this.nodes.length;
@@ -328,9 +345,9 @@ class Zone {
     return top;
   }
 
-  /** Corriente por una pieza, del primer borne al segundo. */
+  /** Corriente por una pieza, del primer borne al segundo; en un transistor, la que entra por el drenador o el colector. */
   meter(top, e, l) {
-    if (e.dev !== undefined) return this.into(top, e.dev, e.pin ?? 0, 1, l);
+    if (e.dev !== undefined) return this.into(top, e.dev, { M: 1, Q: 2 }[e.k] ?? 0, 1, l);
     if (e.k === "L") { l[e.state] += 1; return l; }
     if (e.k === "I") { l[this.n + e.slot] += 1; return l; }
     const g = 1 / (e.k === "C" ? e.esr : e.r);
@@ -508,7 +525,8 @@ class Zone {
       if (code) {
         hunting = false;
         this.flips++;
-        if (code & 1) { this.refresh(); if (!this.quiet) this.k = Math.max(0, pace - 3); } // El estado no salta: se sigue casi al mismo paso
+        // Una bobina que se queda sin corriente entre diodos se para en cero; pasarse por un ciclo la haría ir y volver sin fin
+        if (code & 1) { for (const { state: s } of this.coils) if (this.x[s] * this.y[s] < 0) this.x[s] = 0; this.refresh(); if (!this.quiet) this.k = Math.max(0, pace - 3); } // El estado no salta: se sigue casi al mismo paso
         if (this.watches.length && this.check(this.x) >= 2) { this.cross = this.t; return; }
         continue;
       }
@@ -563,7 +581,7 @@ export class Engine {
       again = false;
       const mark = (n) => { if (!rails.has(n)) { rails.add(n); again = true; } };
       for (const e of parts) {
-        if (e.k === "V" && !e.hz && e.r <= HARD && (rails.has(e.n[0]) || rails.has(e.n[1]))) e.n.forEach(mark);
+        if (e.k === "V" && !e.hz && !e.soft && e.r <= HARD && (rails.has(e.n[0]) || rails.has(e.n[1]))) e.n.forEach(mark);
         if (e.k === "V7" && rails.has(e.n[2])) { mark(e.n[0]); mark(e.n[1]); }
       }
       for (let n = 1; n < this.count; n++) if (!rails.has(n) && seen[n].length >= 5 && !seen[n].some((e) => e.hz) && seen[n].reduce((t, e) => t + (e.k === "C" && e.n.some((o) => rails.has(o)) ? e.c : 0), 0) >= 1e-6) mark(n);
@@ -636,6 +654,7 @@ export class Engine {
   /** Cambia el tramo de un pin, un contacto o una salida digital. */
   setMode(id, mode, t = this.now) {
     const e = this.byId.get(id), z = e.zone;
+    if (e.k === "H") { if (z.modes[e.dev] >> 1 === mode) return; mode = 2 * mode + 1; }
     if (z.modes[e.dev] === mode) return;
     this.#change(z, t, () => { z.modes[e.dev] = mode; });
   }
@@ -708,6 +727,7 @@ export class Engine {
     const M = (this.M ??= new Float64Array(r * r)), b = (this.b ??= new Float64Array(r));
     const at = (n) => slot.get(n), link = (n, o, g, e = 0) => { const i = at(n), j = at(o); if (i !== undefined) { M[i * r + i] += g; b[i] += g * e; if (j !== undefined) M[i * r + j] -= g; } if (j !== undefined) { M[j * r + j] += g; b[j] -= g * e; if (i !== undefined) M[j * r + i] -= g; } };
     for (const z of this.zones) this.#collect(z, dt);
+    const home = v.slice();
     for (let tries = 0; ; tries++) {
       M.fill(0); b.fill(0);
       for (let i = 0; i < r; i++) M[i * r + i] = LEAK;
@@ -720,6 +740,9 @@ export class Engine {
       }
       const V = solve(M, b, r);
       let turned = false, most = 0;
+      // Si al llegar cada pieza pide otro tramo y vuelta a empezar, se avanza a pasos cada vez más cortos: así acaban de acuerdo
+      if (tries === 2) { V.set(home); turned = true; }
+      if (tries > 2) { const far = 20 * 0.8 ** (tries - 3); for (let i = 0; i < r; i++) if (Math.abs(V[i] - v[i]) > far) { V[i] = v[i] + Math.sign(V[i] - v[i]) * far; if (far > TELL) turned = true; } }
       for (let i = 0; i < r; i++) { most = Math.max(most, Math.abs(V[i] - v[i])); }
       if (!tries) this.swing = most;
       for (const z of this.zones) {
@@ -734,9 +757,10 @@ export class Engine {
         for (let i = 0; i < z.rails.length; i++) z.amps[i] = z.dot(z.top.T, i, z.x);
       }
       v.set(V);
-      if (!turned || tries > 30) { if (tries > 30) this.stats.unsettled++; break; }
+      if (!turned || tries > 50) { if (tries > 50) this.stats.unsettled++; break; }
     }
     for (const e of this.bulk) { const d = (at(e.n[0]) === undefined ? 0 : v[at(e.n[0])]) - (at(e.n[1]) === undefined ? 0 : v[at(e.n[1])]); e.i = (d - e.x) / (e.esr + dt / e.c); e.x += (dt * e.i) / e.c; }
+    for (const e of this.feeds) if (e.mean) e.total = (e.total ?? 0) + dt * this.amps(e.id);
     for (const z of this.zones) z.save();
     // Al ritmo de los raíles: si se mueven, más a menudo.
     if (this.swing > 20e-3) this.gap = Math.max(32, this.gap / 2);
@@ -754,6 +778,17 @@ export class Engine {
 
   volts(node) { if (!node) return 0; if (this.rails.has(node)) return this.v[this.slot.get(node)]; const z = this.where(node); return z?.top ? z.volts(node) : 0; }
 
+  /** Tensión de un nudo en un instante que cae dentro del tramo en marcha. */
+  peek(node, t) {
+    if (!node || this.rails.has(node)) return this.volts(node);
+    const z = this.where(node);
+    if (!z?.top) return 0;
+    this.#at(z, t);
+    const v = z.volts(node);
+    this.#look(z);
+    return v;
+  }
+
   /** Corriente de ahora por una pieza, del primer borne al segundo. */
   amps(id) {
     const e = this.byId.get(id);
@@ -763,7 +798,7 @@ export class Engine {
   }
 
   /** Corriente media desde la última vez que se preguntó, para las piezas con `mean`. */
-  mean(id, seconds) { const e = this.byId.get(id); if (!e.zone) return this.amps(id); const tap = e.zone.taps[e.tap], out = (tap.total ?? 0) / seconds; tap.total = 0; return out; }
+  mean(id, seconds) { const e = this.byId.get(id), tap = e.zone ? e.zone.taps[e.tap] : e, out = (tap.total ?? 0) / seconds; tap.total = 0; return out; }
 }
 
 function solve(M, b, n) {
@@ -782,6 +817,7 @@ function solve(M, b, n) {
 
 const rise = (l, i) => { const was = l.was?.[i] ?? 0; (l.was ??= [])[i] = l.bits[i]; return l.bits[i] && !was; };
 const LOGIC = {
+  bridge: ({ bits: [on, up, fed] }) => [fed && on ? up : 2],
   buf: ({ bits }) => [bits[0]],
   not: ({ bits }) => [bits[0] ^ 1],
   and: ({ bits }) => [+bits.every(Boolean)],

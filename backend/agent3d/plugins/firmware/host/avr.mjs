@@ -52,8 +52,8 @@ export function parseHex(text, bytes = FLASH_BYTES, board = "uno") {
 /** Interfaz común de placa. Los tiempos van en microsegundos desde el arranque y los pines con el nombre impreso. */
 export class AvrBoard {
   /** @param {{onPin, onSerial, i2c: Map<number, {write(byte): boolean, read(): number, stop?(): void}>, board?: string}} hooks */
-  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, i2c = new Map(), board = "uno" } = {}) {
-    Object.assign(this, { onPin, onSerial, onUart, i2c, boardKind: boardKind(board), requestedBoard: board });
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, i2c = new Map(), board = "uno" } = {}) {
+    Object.assign(this, { onPin, onSerial, onUart, onPort, analog: null, halt: false, i2c, boardKind: boardKind(board), requestedBoard: board });
     this.inputs = new Map();
     this.volts = new Map();
     this.eeprom = new EEPROMMemoryBackend(1024);
@@ -72,10 +72,12 @@ export class AvrBoard {
         onPin: (pin, level, at) => this.onPin(pin, level, at),
         onSerial: (chunk, at) => this.onSerial(chunk, at),
         onUart: (port, chunk, at) => this.onUart(port, chunk, at),
+        onPort: () => this.onPort(),
         i2c: this.i2c,
       });
       this.mega.load(this.flash);
       this.cpu = this.mega.cpu;
+      this.#probe(this.mega.adc);
       for (const [pin, level] of this.inputs) this.mega.setPin(pin, level);
       for (const [pin, mv] of this.volts) this.mega.setAnalog(pin, mv);
       return;
@@ -88,6 +90,7 @@ export class AvrBoard {
     new AVREEPROM(cpu, this.eeprom, eepromConfig);
     new AVRSPI(cpu, spiConfig, HZ);
     this.adc = new AVRADC(cpu, adcConfig);
+    this.#probe(this.adc);
     this.usart = new AVRUSART(cpu, usart0Config, HZ);
     this.usart.onByteTransmit = (byte) => this.onSerial(String.fromCharCode(byte), this.now());
     this.usart.onRxComplete = () => this.#feed();
@@ -98,6 +101,7 @@ export class AvrBoard {
       port.addListener((value, before) => {
         for (let changed = value ^ before, bit = 0; changed; changed >>= 1, bit++)
           if (changed & 1) this.onPin(pinName(letter, bit), (value >> bit) & 1, this.now());
+        this.onPort();
       });
     }
     for (const [pin, level] of this.inputs) this.setPin(pin, level);
@@ -118,6 +122,27 @@ export class AvrBoard {
       avrInstruction(cpu);
       cpu.tick();
     }
+  }
+
+  /** Corre hasta ese ciclo o hasta que alguien pida parar (`halt`). Devuelve el ciclo en que se quedó. */
+  step(end) {
+    const { cpu } = this;
+    this.halt = false;
+    while (cpu.cycles < end && !this.halt) {
+      avrInstruction(cpu);
+      cpu.tick();
+    }
+    return cpu.cycles;
+  }
+
+  /** Con un circuito alrededor, cada lectura analógica mira la tensión de ese instante (`analog`, en voltios). */
+  #probe(adc) {
+    const read = adc.onADCRead;
+    adc.onADCRead = (input) => {
+      const volts = input.channel === undefined ? undefined : this.analog?.(`A${input.channel}`);
+      if (volts !== undefined) adc.channelValues[input.channel] = Math.max(0, volts);
+      read(input);
+    };
   }
 
   setPin(pin, level) {

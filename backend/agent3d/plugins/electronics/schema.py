@@ -18,32 +18,48 @@ KEY = "electronics"
 FILE = re.compile(r"[A-Za-z][\w-]{0,40}\.(ino|h|hpp|c|cpp)")
 MAX_CODE = 200_000
 _ID = r"^[A-Za-z][\w-]{0,40}$"
-SILENT_KINDS = {"passive", "connector", "unmodeled", "transistor", "ic"}
+SILENT_KINDS = {"connector", "unmodeled", "transistor", "ic"}
 _PIN = re.compile(r"^[A-Za-z0-9][\w.~+-]{0,15}$")
 
 
+# Nombre que tiene cada valor en el catálogo, cuando no es el de `devices.py`
+RENAMES = {"resistor": {"resistance": "ohms"}, "capacitor": {"capacitance": "farads"}, "inductor": {"inductance": "henries"}}
+_INNER = {"polarity", "rth_ja", "tau_s", "tmax_c"}  # cifras que no se ofrecen como ajuste
+
+
 def _generic() -> dict[str, dict[str, Any]]:
-    """Tipos básicos que no están como ficha en `library/` porque todavía no tienen lógica propia."""
-    def two(name: str, about: str, props: dict[str, Any], figure: str) -> dict[str, Any]:
-        return {"name": name, "kind": "passive", "about": about, "size": [6.3, 2.5, 2.5], "mass_g": 0.2, "rest": 1.0,
-                "exit": [0, 1, 0], "props": props, "joined": [],
-                "pins": {"1": {"role": "none", "at": [-1.27, 0, 0]}, "2": {"role": "none", "at": [1.27, 0, 0]}},
-                "figures": [{"what": "Origen del valor", "value": figure, "assumed": True}]}
-    return {
-        "resistor": two("Resistencia", "Resistencia de dos patas. Su valor se lee de KiCad; todavía no se simula.",
-                        {"resistance": {"default": 1000.0, "min": 0.0, "max": 1e12, "unit": "Ω", "text": "Resistencia entre sus dos patas"}},
-                        "Se lee del esquema o de la huella (4k7 = 4700 Ω)"),
-        "capacitor": two("Condensador", "Condensador de dos patas. Su valor se lee de KiCad; todavía no se simula.",
-                         {"capacitance": {"default": 1e-7, "min": 0.0, "max": 1e3, "unit": "F", "text": "Capacidad entre sus dos patas"}},
-                         "Se lee del esquema o de la huella (100n = 100 nF)"),
-        "inductor": two("Bobina", "Bobina de dos patas. Su valor se lee de KiCad; todavía no se simula.",
-                        {"inductance": {"default": 1e-3, "min": 0.0, "max": 1e6, "unit": "H", "text": "Inductancia entre sus dos patas"}},
-                        "Se lee del esquema o de la huella (10uH = 10 µH)"),
-        "diode": two("Diodo", "Diodo de dos patas: 1 es el ánodo y 2 el cátodo. Sin modelo de simulación todavía.",
-                     {}, "Se reconoce por el prefijo D o por Sim.Device"),
-        "led": two("LED", "Diodo que emite luz: 1 es el ánodo y 2 el cátodo. Sin modelo de simulación todavía.",
-                   {}, "Se reconoce por el prefijo LED o por Sim.Device LED"),
-    }
+    """Las piezas sueltas de `devices.py` como tipos del catálogo, para ponerlas y cablearlas como cualquier componente."""
+    from . import devices
+
+    out: dict[str, dict[str, Any]] = {}
+    for name, raw in devices.DEVICES.items():
+        renames = RENAMES.get(name, {})
+        shown = {v: k for k, v in renames.items()}
+        given: dict[str, Any] = {}
+        for key, f in raw["figures"].items():
+            if key in _INNER:
+                continue
+            if isinstance(f["value"], str):
+                given[key] = {"default": f["value"], "options": list(devices.LED_COLORS), "text": f["what"]}
+            else:
+                given[shown.get(key, key)] = {"default": f["value"], "min": 0, "max": 1 if key in ("position", "closed", "open_collector") else 1e12, "unit": f.get("unit", ""), "text": f["what"]}
+        out[name] = _device(raw["name"], name, raw["about"], {p: p for p in raw["pins"]}, given, renames,
+                            [{"what": f["what"], "value": f"{f['value']} {f.get('unit', '')}".strip(), **({"source": f["source"]} if "source" in f else {"assumed": True})} for f in raw["figures"].values()])
+    button = _device("Pulsador", "switch", "Cuatro patas: 1 y 2 van unidas por dentro, y 3 y 4 también. Con `closed` = 1 está apretado.", {"1": "1", "2": "3"}, out["switch"]["props"], {}, out["switch"]["figures"])
+    button["pins"] = {p: {"role": "none", "at": [x, y, -3.0]} for p, x, y in (("1", -3.25, 2.25), ("2", 3.25, 2.25), ("3", -3.25, -2.25), ("4", 3.25, -2.25))}
+    supply = _device("Fuente de laboratorio", "supply", "Da la tensión que se le ponga, para encender una placa. Avisa si se le pide más corriente que `amps`.", {"POS": "POS", "NEG": "NEG"},
+                     {"volts": {"default": 12.0, "min": 0, "max": 60, "unit": "V", "text": "Tensión"}, "amps": {"default": 3.0, "min": 0.001, "max": 100, "unit": "A", "text": "Corriente a partir de la que avisa"},
+                      "ohms": {"default": 0.02, "min": 0.001, "max": 100, "unit": "Ω", "text": "Resistencia interna"}}, {}, [{"what": "Cifras", "value": "una fuente ideal con su resistencia", "assumed": True}])
+    supply["pins"]["POS"] |= {"role": "source", "volts": 12.0}
+    supply["pins"]["NEG"] |= {"role": "ground"}
+    return {**out, "button": {**button, "joined": [["1", "2"], ["3", "4"]]}, "supply": supply}
+
+
+def _device(name: str, device: str, about: str, maps: dict[str, str], given: dict[str, Any], renames: dict[str, str], figures: list[dict[str, Any]]) -> dict[str, Any]:
+    """`maps`: pata de `devices.py` → pata del componente."""
+    wide = 2.54 * (len(maps) - 1)
+    return {"name": name, "kind": "device", "device": device, "about": about, "size": [max(wide, 5.0), 3.0, 4.0], "mass_g": 0.3, "rest": 3.0, "exit": [0, 0, -1], "props": given, "joined": [],
+            "maps": maps, "renames": renames, "pins": {p: {"role": "none", "at": [round(2.54 * k - wide / 2, 2), 0, -3.0]} for k, p in enumerate(maps.values())}, "figures": figures}
 
 
 @lru_cache(maxsize=1)
@@ -149,11 +165,19 @@ def load(doc: Document) -> Electronics:
     try:
         data = Electronics.model_validate(raw or {})
         data.types = {k: (_silent_type(k, v) if isinstance(v, dict) and v.get("kind") in SILENT_KINDS else checked(k, v)) for k, v in data.types.items()}
+        _turn_old_diodes(data)
         check(data, doc, set())
         return data
     except (ValueError, A3DError) as exc:
         raise A3DError("electronics_invalid", "La electrónica de este proyecto no se puede leer.", details=str(exc),
                        hint="Puede ser de una versión más nueva de Agent3D o estar dañada.") from exc
+
+
+def _turn_old_diodes(data: Electronics) -> None:
+    """Antes las patas de un diodo eran 1 y 2, como en KiCad, donde la 1 es el cátodo."""
+    old = {f"{cid}.{n}": f"{cid}.{pin}" for cid, c in data.components.items() if c.type in ("diode", "led") for n, pin in (("1", "K"), ("2", "A"))}
+    for w in data.wires.values() if old else ():
+        w.a, w.b = old.get(w.a, w.a), old.get(w.b, w.b)
 
 
 def store(doc: Document, data: Electronics) -> None:

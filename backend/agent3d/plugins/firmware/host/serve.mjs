@@ -1,7 +1,10 @@
-// Una placa emulada al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
-//   load  {program, board}                 programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero
-//   run   {until, watch, i2c, serial, devices, sense}   corre hasta ese instante (µs) y cuenta lo que pasó
+// Las placas emuladas al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
+//   load     {program, board, id}          programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero
+//   run      {until, watch, i2c, serial, devices, sense}   corre hasta ese instante (µs) y cuenta lo que pasó
 //   reset                                  botón de reinicio
+// Con un circuito, varias placas comparten reloj con él y se le habla así:
+//   circuit  {spec, pins, ask, keep}       lo que calcula `solver.mjs`, qué pines van a él y qué hay que contar en cada tramo
+//   run      {until, boards: {id: {…}}, set, look}   `until` es el tiempo de la simulación; `set`, cambios antes de empezar
 // Se cierra cuando se cierra la entrada: si Agent3D desaparece, esto también.
 import readline from "node:readline";
 
@@ -10,55 +13,74 @@ const answer = (data) => process.stdout.write(JSON.stringify(data) + "\n");
 console.log = console.error;
 
 const MAX_EVENTS = 5000; // por tramo: un programa que mueva pines sin parar no puede llenar la memoria
-let watch = new Set();
-let out;
-let lastPins = "";
-const fresh = () => (out = { edges: [], i2c: [], serial: "", lost: false });
-const note = (list, item) => (list.length < MAX_EVENTS ? list.push(item) : (out.lost = true));
-fresh();
-
-const i2c = new Map();
-/** Un PCF8574 siempre contesta y, al leerlo, devuelve lo último que se le escribió. Qué significa lo decide Agent3D. */
-const expander = (address) => {
-  let last = 0xff;
-  return { write: (byte) => (note(out.i2c, [address, board.now(), (last = byte)]), true), read: () => last };
-};
-
 const { AvrBoard } = await import("./avr.mjs");
 const { Devices } = await import("./devices.mjs");
-const board = new AvrBoard({
-  i2c,
-  onPin: (pin, level, at) => {
-    if (watch.has(pin)) note(out.edges, [pin, level, at]);
-    devices.pin(pin, level, at);
-  },
-  onSerial: (chunk) => (out.serial += chunk),
-});
+const { Rig } = await import("./rig.mjs");
 
-const screens = new Set(); // direcciones de `i2c` que son pantallas: las demás las pone cada componente
-const devices = new Devices(board, i2c);
+/** Una placa con lo que tiene al lado y lo que ha pasado en ella desde la última respuesta. */
+class Seat {
+  constructor() {
+    this.watch = new Set();
+    this.i2c = new Map();
+    this.screens = new Set(); // direcciones de `i2c` que son pantallas: las demás las pone cada componente
+    this.lastPins = "";
+    this.fresh();
+    this.board = new AvrBoard({
+      i2c: this.i2c,
+      onPin: (pin, level, at) => { if (this.watch.has(pin)) this.note(this.out.edges, [pin, level, at]); this.devices.pin(pin, level, at); },
+      onSerial: (chunk) => (this.out.serial += chunk),
+      onPort: () => this.onPort?.(),
+    });
+    this.devices = new Devices(this.board, this.i2c);
+  }
 
-const orders = {
-  load: ({ program, board: kind }) => (board.load(Buffer.from(program, "base64"), kind), {}),
-  reset: () => (board.reset(), devices.start(), fresh(), (lastPins = ""), {}),
-  run: (order) => {
-    if (order.watch) watch = new Set(order.watch);
+  fresh() { this.out = { edges: [], i2c: [], serial: "", lost: false }; }
+  note(list, item) { if (list.length < MAX_EVENTS) list.push(item); else this.out.lost = true; }
+
+  /** Un PCF8574 siempre contesta y, al leerlo, devuelve lo último que se le escribió. Qué significa lo decide Agent3D. */
+  expander(address) {
+    let last = 0xff;
+    return { write: (byte) => (this.note(this.out.i2c, [address, this.board.now(), (last = byte)]), true), read: () => last };
+  }
+
+  reset() { this.board.reset(); this.devices.start(); this.fresh(); this.lastPins = ""; }
+
+  prepare(order) {
+    const { screens, i2c, devices } = this;
+    if (order.watch) this.watch = new Set(order.watch);
     if (order.i2c) {
       for (const old of screens) if (!order.i2c.includes(old)) (screens.delete(old), i2c.delete(old));
-      for (const address of order.i2c) if (!screens.has(address)) (screens.add(address), i2c.set(address, expander(address)));
+      for (const address of order.i2c) if (!screens.has(address)) (screens.add(address), i2c.set(address, this.expander(address)));
     }
     if (order.devices) devices.connect(order.devices);
     if (order.sense) devices.sense(order.sense);
     devices.step();
-    if (order.serial) board.sendSerial(order.serial);
-    board.runUntil(order.until);
-    const pins = board.pins();
-    const text = JSON.stringify(pins);
-    const reply = { t: board.now(), ...out, devices: devices.report() };
-    if (text !== lastPins) reply.pins = pins;
-    lastPins = text;
-    fresh();
+    if (order.serial) this.board.sendSerial(order.serial);
+  }
+
+  report() {
+    const pins = this.board.pins(), text = JSON.stringify(pins), reply = { t: this.board.now(), ...this.out, devices: this.devices.report() };
+    if (text !== this.lastPins) reply.pins = pins;
+    this.lastPins = text;
+    this.fresh();
     return reply;
+  }
+}
+
+const seats = new Map();
+const seat = (id = "") => seats.get(id) ?? seats.set(id, new Seat()).get(id);
+let rig = null;
+
+const orders = {
+  load: ({ program, board, id }) => (seat(id).board.load(Buffer.from(program, "base64"), board), {}),
+  reset: ({ id }) => { if (rig && id === undefined) { for (const s of seats.values()) s.reset(); rig.restart(); } else seat(id).reset(); return {}; },
+  circuit: (order) => { rig = new Rig(seats, order, order.keep ? rig : null); return { sizes: rig.engine.sizes }; },
+  run: (order) => {
+    if (rig) return rig.run(order);
+    const s = seat();
+    s.prepare(order);
+    s.board.runUntil(order.until);
+    return s.report();
   },
 };
 

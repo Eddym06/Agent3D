@@ -26,6 +26,7 @@ from . import devices as piezas
 from .kinds import checked
 from .link import NAME, Bench, programs
 from .net import RUNS, review
+from .rig import loose
 from .schema import (
     Component,
     Drives,
@@ -206,7 +207,7 @@ def start(ctx: Context, p: StartParams) -> dict[str, Any]:
     ready = programs(data)
     if not data.components:
         raise A3DError("electronics_empty", "No hay ningún circuito.", hint="Móntalo con electronics.apply.")
-    if not ready:
+    if not ready and not loose(data):
         raise A3DError("no_program", "Ninguna placa tiene programa.", hint="Escríbelo con firmware.set_program.")
     if other := next((cid for cid in ready if data.programs[cid].board not in RUNS), None):
         raise A3DError("cannot_run", f"Agent3D todavía no ejecuta programas de «{data.components[other].type}».", hint="Prueba el montaje con un arduino_uno o un arduino_nano.")

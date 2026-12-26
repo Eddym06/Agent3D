@@ -86,8 +86,8 @@ for (let i = 0; i < 8; i++) adcChannels[i] = { type: ADCMuxInputType.SingleEnded
 for (let i = 0; i < 8; i++) adcChannels[0x20 + i] = { type: ADCMuxInputType.SingleEnded, channel: 8 + i };
 
 export class MegaChip {
-  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, i2c = new Map() } = {}) {
-    Object.assign(this, { onPin, onSerial, onUart, i2c, typed: [] });
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, i2c = new Map() } = {}) {
+    Object.assign(this, { onPin, onSerial, onUart, onPort, i2c, typed: [] });
     this.pinInfo = {};
     this.portPins = {};
     for (const letter of Object.keys(PORT_CONFIGS)) this.portPins[letter] = new Array(8).fill(null);
@@ -111,6 +111,7 @@ export class MegaChip {
             const name = this.portPins[letter][bit];
             if (name) this.onPin(name, (value >> bit) & 1, this.now());
           }
+        this.onPort();
       });
     }
     this.timers = TIMER_CONFIGS.map((config) => this.#addTimer(cpu, config));

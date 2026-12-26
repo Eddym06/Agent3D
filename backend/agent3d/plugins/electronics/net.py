@@ -11,6 +11,8 @@ from .parts import layout
 from .schema import SILENT_KINDS, Electronics, Wire, prop, props
 
 LEVELS = ("error", "warning")
+SERIES = 10_000.0  # Ω: hasta aquí, una resistencia en serie deja pasar una señal digital
+GUESSED = {"no_power", "no_ground", "voltage", "no_signal", "unused", "low_logic", "pin_overload"}  # avisos que solo miran cables
 _FEED = {"5V": "5 V", "3V3": "3,3 V"}
 
 
@@ -60,6 +62,8 @@ class Circuit:
                 pins["POS"] = {**pins["POS"], "volts": round(series * share * cell["volts"], 2)}
             elif spec["kind"] == "driver" and prop(self.data, c, "regulator"):
                 pins[spec["driver"]["logic"]] = {**pins[spec["driver"]["logic"]], "role": "source", "volts": 5}
+            elif spec.get("device") == "supply":
+                pins["POS"] = {**pins["POS"], "volts": float(prop(self.data, c, "volts"))}
             self._pins[cid] = pins
         return self._pins[cid]
 
@@ -104,7 +108,23 @@ class Circuit:
     def driver(self, end: str) -> str | None:
         """El pin de placa que manda en una entrada, si hay masa común."""
         cid = end.partition(".")[0]
-        return next((o for o in self.nets[self.net(end)] if self.info(o)["role"] == "gpio" and self.common(cid, o.partition(".")[0])), None)
+        return next((o for net in self._near(end) for o in self.nets[net] if self.info(o)["role"] == "gpio" and self.common(cid, o.partition(".")[0])), None)
+
+    def _near(self, end: str) -> list[str]:
+        """La red de un pin y las que tiene al otro lado de una resistencia pequeña, que deja pasar la señal. Las de tensión fija no cuentan."""
+        out = [self.net(end)]
+        for net in out:
+            for other in self.nets[net]:
+                cid, _, pin = other.partition(".")
+                if self.spec(cid).get("device") == "resistor" and prop(self.data, self.data.components[cid], "resistance") <= SERIES:
+                    far = self.net(f"{cid}.{'2' if pin == '1' else '1'}")
+                    if far not in out and not any(self.info(o)["role"] in ("source", "ground", "power") for o in self.nets[far]):
+                        out.append(far)
+        return out
+
+    def beside(self, cid: str) -> bool:
+        """¿Toca este componente alguna pieza suelta? Entonces lo que le llega hay que medirlo."""
+        return any(self.spec(o.partition(".")[0])["kind"] == "device" for pin in self.pins(cid) for o in self.nets[self.net(f"{cid}.{pin}")])
 
     def bus(self, cid: str) -> str | None:
         """La placa que habla por I2C con un componente: SDA con SDA, SCL con SCL y masa común."""
@@ -340,7 +360,10 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
     components = {cid: c for cid, c in data.components.items() if cid not in silent}
     programs = {cid: p for cid, p in data.programs.items() if cid in components}
     filtered = data.model_copy(update={"components": components, "wires": wires, "programs": programs})
-    out = _review(filtered, doc)
+    whole = Circuit(data)
+    out = [w for w in _review(filtered, doc) if w["code"] not in GUESSED or not whole.beside(w["at"][0])]
+    out += [{"code": "short", "level": "error", "text": f"Cortocircuito: «{data.components[cid].name or cid}» tiene sus dos bornes unidos o choca con otra tensión.", "at": [cid], "fix": "Quita ese cable."}
+            for cid in sorted(whole.shorted) if whole.spec(cid)["kind"] == "device"]
     for cid in sorted(silent):
         spec = known.get(data.components[cid].type, {})
         if spec.get("kind") == "unmodeled":

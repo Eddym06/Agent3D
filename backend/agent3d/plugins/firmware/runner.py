@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import threading
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -54,15 +55,17 @@ class RunnerError(Exception):
     """El proceso no contesta o contestó que algo iba mal. El texto se puede enseñar."""
 
 
-class Runner:
-    def __init__(self, program: bytes, board: str = "arduino:avr:uno") -> None:
+class Host:
+    """El proceso de Node: arranca, contesta orden por orden y se cierra."""
+
+    def __init__(self, memory: int = MEMORY_MB) -> None:
         exe = node()
         modules = FRONTEND / "node_modules"
         # pnpm enlaza los paquetes: hay que permitir también la carpeta real a la que apuntan.
         reads = {HOST, FRONTEND / "package.json", modules, (modules / "avr8js").resolve()}
         keep = ("SYSTEMROOT", "SystemRoot", "TEMP", "TMP", "PATH")
         self._proc = subprocess.Popen(  # noqa: S603 - lista de argumentos, sin shell
-            [exe, "--permission", *(f"--allow-fs-read={p}" for p in sorted(map(str, reads))), f"--max-old-space-size={MEMORY_MB}", str(HOST / "serve.mjs")],
+            [exe, "--permission", *(f"--allow-fs-read={p}" for p in sorted(map(str, reads))), f"--max-old-space-size={memory}", str(HOST / "serve.mjs")],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=HOST,
             env={k: os.environ[k] for k in keep if k in os.environ}, creationflags=_quiet())
         self._replies: queue.Queue[bytes | None] = queue.Queue()
@@ -70,13 +73,19 @@ class Runner:
         for work in (self._listen, self._grumble):
             threading.Thread(target=work, name="agent3d-placa", daemon=True).start()
         self._waiting = False
+        self._first(lambda: self._answer(20))
+
+    def _first(self, work: Callable[[], Any]) -> Any:
         try:
-            self._answer(20)
-            self._ask({"op": "load", "program": base64.b64encode(program).decode(), "board": board})
-            self._answer(10)
+            return work()
         except RunnerError as exc:
             self.close()
             raise A3DError("board_failed", "La placa no pudo arrancar.", details=str(exc), hint="Vuelve a compilar el programa.") from exc
+
+    def call(self, order: dict[str, Any], timeout: float) -> dict[str, Any]:
+        """Una orden suelta, esperando su respuesta."""
+        self._ask(order)
+        return self._answer(timeout)
 
     def _listen(self) -> None:
         assert self._proc.stdout
@@ -124,8 +133,7 @@ class Runner:
 
     def reset(self) -> None:
         self.finish()
-        self._ask({"op": "reset"})
-        self._answer(5)
+        self.call({"op": "reset"}, 5)
 
     def close(self) -> None:
         self._waiting = False
@@ -133,3 +141,11 @@ class Runner:
             self._proc.kill()
             with contextlib.suppress(subprocess.TimeoutExpired):
                 self._proc.wait(2)
+
+
+class Runner(Host):
+    """Una placa sola en su proceso."""
+
+    def __init__(self, program: bytes, board: str = "arduino:avr:uno") -> None:
+        super().__init__()
+        self._first(lambda: self.call({"op": "load", "program": base64.b64encode(program).decode(), "board": board}, 10))
