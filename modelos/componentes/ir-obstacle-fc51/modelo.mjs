@@ -21,7 +21,7 @@ const dir = dirname(fileURLToPath(import.meta.url));
 const W = 31.0;
 const H = 14.0;
 const T = 1.6;
-const HOLE_X = 1.0;
+const HOLE_X = -8.5; // ~7 mm desde el borde de los pines (-15.5)
 const HOLE_R = 1.55;
 
 const PINS = [
@@ -146,32 +146,32 @@ function buildPCB() {
 }
 
 function buildComponents() {
-  // 1. Potenciómetro azul 3296W/3362P (en x = -5.6, y = 0)
-  const px = -5.6;
-  body.add(mPotBlue, cajaRedondeada(6.8, 6.8, 4.6, 0.28, 1).translate(px, 0, T + 2.3));
-  // Dial blanco/plata con ranura de cruz Phillips
-  body.add(mSilk, cilindro(2.15, 2.15, 0.45, "z", 20).translate(px, 0, T + 4.72));
-  body.add(mPlastic, new THREE.BoxGeometry(2.6, 0.62, 0.35).translate(px, 0, T + 4.9));
-  body.add(mPlastic, new THREE.BoxGeometry(0.62, 2.6, 0.35).translate(px, 0, T + 4.9));
+  // 1. Potenciómetro azul 3362P (en x = 1.0, mitad superior y = +3.3)
+  const px = 1.0;
+  const pyPot = 3.3;
+  body.add(mPotBlue, cajaRedondeada(6.0, 6.0, 4.9, 0.28, 1).translate(px, pyPot, T + 2.45));
+  body.add(mSilk, cilindro(2.0, 2.0, 0.45, "z", 20).translate(px, pyPot, T + 5.02));
+  body.add(mPlastic, new THREE.BoxGeometry(2.4, 0.58, 0.35).translate(px, pyPot, T + 5.2));
+  body.add(mPlastic, new THREE.BoxGeometry(0.58, 2.4, 0.35).translate(px, pyPot, T + 5.2));
 
-  // 2. Comparador LM393 en SOIC-8 (en x = 7.4, y = 0)
-  const ix = 7.4;
-  body.add(mIc, cajaRedondeada(4.9, 3.9, 1.4, 0.16, 1).translate(ix, 0, T + 0.72));
-  body.add(mSilk, cilindro(0.32, 0.32, 0.05, "z", 10).translate(ix - 1.75, -1.25, T + 1.44));
+  // 2. Comparador LM393 en SOIC-8 (en x = 1.0, mitad inferior y = -3.3, junto al potenciómetro)
+  const ix = 1.0;
+  const iyIc = -3.3;
+  body.add(mIc, cajaRedondeada(4.9, 3.6, 1.4, 0.16, 1).translate(ix, iyIc, T + 0.72));
+  body.add(mSilk, cilindro(0.32, 0.32, 0.05, "z", 10).translate(ix - 1.75, iyIc - 1.15, T + 1.44));
   for (let i = 0; i < 4; i++) {
     const lx = ix - 1.905 + i * 1.27;
     for (const s of [-1, 1]) {
-      // Pad SMD y pata SOIC
-      body.add(mSolder, new THREE.BoxGeometry(0.62, 1.2, 0.05).translate(lx, s * 2.55, T + 0.025));
-      body.add(mSolder, new THREE.BoxGeometry(0.42, 0.95, 0.22).translate(lx, s * 2.25, T + 0.38));
-      body.add(mSolder, new THREE.BoxGeometry(0.42, 0.52, 0.16).translate(lx, s * 2.65, T + 0.1));
+      body.add(mSolder, new THREE.BoxGeometry(0.62, 1.1, 0.05).translate(lx, iyIc + s * 2.35, T + 0.025));
+      body.add(mSolder, new THREE.BoxGeometry(0.42, 0.85, 0.22).translate(lx, iyIc + s * 2.1, T + 0.38));
+      body.add(mSolder, new THREE.BoxGeometry(0.42, 0.48, 0.16).translate(lx, iyIc + s * 2.45, T + 0.1));
     }
   }
 
-  // 3. LED de encendido (led_on) y LED de salida (led_out)
+  // 3. Un LED a cada lado del agujero (x = -8.5, y = ±4.6)
   for (const [lx, ly, mat] of [
-    [-11.2, 4.4, mLedOn],
-    [-11.2, -4.4, mLedOut],
+    [HOLE_X, 4.6, mLedOn],
+    [HOLE_X, -4.6, mLedOut],
   ]) {
     body.add(mSolder, new THREE.BoxGeometry(0.7, 0.85, 0.06).translate(lx - 0.8, ly, T + 0.03));
     body.add(mSolder, new THREE.BoxGeometry(0.7, 0.85, 0.06).translate(lx + 0.8, ly, T + 0.03));
@@ -181,12 +181,12 @@ function buildComponents() {
 
   // 4. Resistencias SMD discretas alrededor del LM393 y LED
   for (const [rx, ry, rot] of [
-    [-2.0, 4.8, 0],
-    [-2.0, -4.8, 0],
-    [11.8, 4.8, Math.PI / 2],
-    [11.8, -4.8, Math.PI / 2],
-    [7.4, 4.8, 0],
-    [7.4, -4.8, 0],
+    [-4.2, 4.6, Math.PI / 2],
+    [-4.2, -4.6, Math.PI / 2],
+    [7.4, 4.2, Math.PI / 2],
+    [7.4, -4.2, Math.PI / 2],
+    [7.4, 0.0, 0],
+    [10.2, 0.0, 0],
   ]) {
     const rBody = new THREE.BoxGeometry(1.1, 0.8, 0.42);
     const rCapL = new THREE.BoxGeometry(0.32, 0.82, 0.44);
@@ -218,15 +218,15 @@ function buildComponents() {
   }
 
   // Serigrafía funcional (rótulos de pines en cara inferior + marcas despejadas arriba)
-  addSerigrafia(body, mSilk, "O", { x: -10.3, y: -2.54, z: T + 0.02, height: 0.8, stroke: 0.1, align: "center", face: "top" });
-  addSerigrafia(body, mSilk, "G", { x: -10.3, y: 0.0, z: T + 0.02, height: 0.8, stroke: 0.1, align: "center", face: "top" });
-  addSerigrafia(body, mSilk, "V", { x: -10.3, y: 2.54, z: T + 0.02, height: 0.8, stroke: 0.1, align: "center", face: "top" });
+  addSerigrafia(body, mSilk, "O", { x: -10.8, y: -2.54, z: T + 0.02, height: 0.7, stroke: 0.09, align: "center", face: "top" });
+  addSerigrafia(body, mSilk, "G", { x: -10.8, y: 0.0, z: T + 0.02, height: 0.7, stroke: 0.09, align: "center", face: "top" });
+  addSerigrafia(body, mSilk, "V", { x: -10.8, y: 2.54, z: T + 0.02, height: 0.7, stroke: 0.09, align: "center", face: "top" });
   addSerigrafia(body, mSilk, "OUT", { x: -9.5, y: -2.54, z: -0.02, height: 0.9, stroke: 0.11, align: "center", face: "bot" });
   addSerigrafia(body, mSilk, "GND", { x: -9.5, y: 0.0, z: -0.02, height: 0.9, stroke: 0.11, align: "center", face: "bot" });
   addSerigrafia(body, mSilk, "VCC", { x: -9.5, y: 2.54, z: -0.02, height: 0.9, stroke: 0.11, align: "center", face: "bot" });
-  addSerigrafia(body, mSilk, "PWR", { x: -11.2, y: 5.9, z: T + 0.02, height: 0.85, stroke: 0.11, align: "center", face: "top" });
-  addSerigrafia(body, mSilk, "OUT", { x: -11.2, y: -5.9, z: T + 0.02, height: 0.85, stroke: 0.11, align: "center", face: "top" });
-  addSerigrafia(body, mSilk, "LM393", { x: 7.4, y: 0.0, z: T + 1.44, height: 0.8, stroke: 0.1, align: "center", face: "top" });
+  addSerigrafia(body, mSilk, "PWR", { x: HOLE_X, y: 6.0, z: T + 0.02, height: 0.72, stroke: 0.09, align: "center", face: "top" });
+  addSerigrafia(body, mSilk, "OUT", { x: HOLE_X, y: -6.0, z: T + 0.02, height: 0.72, stroke: 0.09, align: "center", face: "top" });
+  addSerigrafia(body, mSilk, "LM393", { x: ix, y: iyIc, z: T + 1.44, height: 0.8, stroke: 0.1, align: "center", face: "top" });
 }
 
 function buildOpticsAndPins() {
@@ -286,5 +286,10 @@ const eyeNode = new THREE.Object3D();
 eyeNode.name = "ojo";
 eyeNode.position.set(21.0, 0, 5.0);
 scene.add(eyeNode);
+
+const holeNode = new THREE.Object3D();
+holeNode.name = "tornillo_1";
+holeNode.position.set(HOLE_X, 0, T);
+scene.add(holeNode);
 
 await exportarGLB(scene, join(dir, "modelo.glb"));

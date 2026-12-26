@@ -59,6 +59,7 @@ const mats = {
   smdCapTan: baseMats.smdCapTan,
   silkWhite: baseMats.silkWhite,
   brass: new THREE.MeshStandardMaterial({ name: "brass", color: 0xc59a45, roughness: 0.28, metalness: 0.88 }),
+  goldPad: new THREE.MeshStandardMaterial({ name: "goldPad", color: 0xd4a948, roughness: 0.24, metalness: 0.9 }),
   ceramicAnt: new THREE.MeshStandardMaterial({ name: "ceramicAnt", color: 0x9c2c2c, roughness: 0.34, metalness: 0.08 }),
   led_on: new THREE.MeshStandardMaterial({ name: "led_on", color: 0xd93838, emissive: 0x2b0505, roughness: 0.24, metalness: 0.06 }),
   led_l: new THREE.MeshStandardMaterial({ name: "led_l", color: 0x2980f2, emissive: 0x031733, roughness: 0.24, metalness: 0.06 }),
@@ -133,14 +134,25 @@ for (let i = 0; i < 8; i += 2) {
   addVia(colBody, mats, { x: px, y: 3.2, zBack: Z_BACK, zFront: Z_TOP, rOuter: 0.3, rHole: 0.14 });
 }
 
-// Dos tiras macho 1×8 hacia -Z (punta exacta en z = -8.5)
+// Dos tiras macho 1×8 hacia -Z (punta exacta en z = -8.5) + medias lunas doradas en el canto
 for (const yRow of [7.62, -7.62]) {
+  const edgeY = yRow > 0 ? PCB_H / 2 : -PCB_H / 2;
   addBox(colBody, mats.darkPlastic, 7 * 2.54 + 2.42, 2.34, 2.5, 0, yRow, Z_BACK - 1.25, 0.12, 1);
   for (let i = 0; i < 8; i++) {
     const px = -8.89 + i * 2.54;
     const topPad = new THREE.RingGeometry(0.4, 0.76, 10);
     topPad.translate(px, yRow, Z_TOP + 0.02);
     colBody.add(mats.solderSilver, topPad);
+    // Media luna dorada (castellation) al ras del canto exterior del PCB (sin salirse de y = ±9.0)
+    const castShape = new THREE.Shape();
+    const sgn = yRow > 0 ? -1 : 1;
+    castShape.absarc(0, 0, 0.72, yRow > 0 ? Math.PI : 0, yRow > 0 ? Math.PI * 2 : Math.PI, false);
+    castShape.closePath();
+    const castHole = new THREE.Path();
+    castHole.absarc(0, sgn * 0.04, 0.36, 0, Math.PI * 2, true);
+    const castGeo = new THREE.ExtrudeGeometry(castShape, { depth: PCB_T + 0.04, bevelEnabled: false, curveSegments: 10 });
+    castGeo.translate(px, edgeY - (yRow > 0 ? 0.02 : -0.02), -0.02);
+    colBody.add(mats.goldPad, castGeo);
     addSoldadura(colBody, mats.solderSilver, { x: px, y: yRow, z: Z_TOP, rBase: 0.7, rTop: 0.32, height: 0.6, face: "top", segs: 10 });
     addBox(colBody, mats.solderSilver, 0.64, 0.64, 10.15, px, yRow, -3.075);
     const tip = new THREE.ConeGeometry(0.45, 0.35, 4);
@@ -154,31 +166,33 @@ for (const yRow of [7.62, -7.62]) {
 // USB-C en -X
 addUSBC(colBody, -12.7, 0.0, Z_TOP);
 
-// Chip principal ESP32-C3 QFN-32 expuesto (5 × 5 mm)
-addQFN(colBody, mats, { x: 1.6, y: 0.0, z: Z_TOP, size: 5.0, h: 0.85, perSide: 8, pitch: 0.5 });
+// Chip principal ESP32-C3 QFN-32 expuesto (5 × 5 mm), girado 45° a ~16 mm del borde USB (-11.26 + 16 = 4.74)
+addQFN(colBody, mats, { x: 4.5, y: 0.0, z: Z_TOP, size: 5.0, h: 0.85, perSide: 8, pitch: 0.5, rotZ: Math.PI / 4 });
 
-// Cristal metálico SMD 40 MHz
-addBox(colBody, mats.aluminumCap, 2.5, 3.2, 0.7, -2.5, -0.2, Z_TOP + 0.35, 0.1, 1);
+// Cristal dorado SMD 40 MHz junto al chip, por el lado del pin 21 (-Y), despejando el rótulo 10
+addBox(colBody, mats.goldPad, 2.5, 1.9, 0.78, 5.15, -4.45, Z_TOP + 0.39, 0.1, 1);
+addBox(colBody, mats.solderSilver, 0.5, 1.96, 0.22, 4.05, -4.45, Z_TOP + 0.11);
+addBox(colBody, mats.solderSilver, 0.5, 1.96, 0.22, 6.25, -4.45, Z_TOP + 0.11);
 
-// Antena cerámica roja en +X
-addBox(colBody, mats.ceramicAnt, 1.8, 7.6, 1.25, 9.6, 0.0, Z_TOP + 0.625, 0.12, 1);
-addBox(colBody, mats.solderSilver, 1.85, 0.9, 1.3, 9.6, 3.6, Z_TOP + 0.625);
-addBox(colBody, mats.solderSilver, 1.85, 0.9, 1.3, 9.6, -3.6, Z_TOP + 0.625);
+// Antena cerámica roja centrada en el extremo (+X)
+addBox(colBody, mats.ceramicAnt, 2.0, 7.8, 1.35, 9.75, 0.0, Z_TOP + 0.675, 0.12, 1);
+addBox(colBody, mats.solderSilver, 2.05, 0.9, 1.4, 9.75, 3.65, Z_TOP + 0.675);
+addBox(colBody, mats.solderSilver, 2.05, 0.9, 1.4, 9.75, -3.65, Z_TOP + 0.675);
 
-// Pulsadores RST (móvil) y BOOT
+// Pulsadores RST (móvil) y BOOT a ~9 mm del borde USB (-11.26 + 9 = -2.26), uno a cada lado
 const colBotonRst = crearColector();
-addPulsadorSMD(colBody, mats, { x: -3.2, y: 4.1, z: Z_TOP, w: 2.2, d: 1.6, h: 0.95, r: 0.45, colBoton: colBotonRst, zBoton: 0.35 });
-addPulsadorSMD(colBody, mats, { x: -3.2, y: -4.1, z: Z_TOP, w: 2.2, d: 1.6, h: 0.95, r: 0.45, zBoton: 0.35 });
+addPulsadorSMD(colBody, mats, { x: -2.26, y: 4.2, z: Z_TOP, w: 2.2, d: 1.6, h: 0.95, r: 0.45, colBoton: colBotonRst, zBoton: 0.35 });
+addPulsadorSMD(colBody, mats, { x: -2.26, y: -4.2, z: Z_TOP, w: 2.2, d: 1.6, h: 0.95, r: 0.45, zBoton: 0.35 });
 
 // LED PWR (rojo) y LED usuario GPIO8 (azul)
-addLedSMD(colBody, mats, { x: 6.2, y: 3.8, z: Z_TOP, size: "0603", matLens: mats.led_on, face: "top" });
-addLedSMD(colBody, mats, { x: 6.2, y: -3.8, z: Z_TOP, size: "0603", matLens: mats.led_l, face: "top" });
+addLedSMD(colBody, mats, { x: -2.26, y: 1.6, z: Z_TOP, size: "0603", matLens: mats.led_on, face: "top" });
+addLedSMD(colBody, mats, { x: -2.26, y: -1.6, z: Z_TOP, size: "0603", matLens: mats.led_l, face: "top" });
 
 // Resistencias y MLCC
-for (const [rx, ry, rot] of [[1.6, 3.8, 0], [3.6, 3.8, 0], [1.6, -3.8, 0], [3.6, -3.8, 0]]) {
+for (const [rx, ry, rot] of [[0.6, 4.2, 0], [2.6, 4.2, 0], [0.6, -4.2, 0], [2.6, -4.2, 0]]) {
   addResistorSMD(colBody, mats, { x: rx, y: ry, z: Z_TOP, size: "0603", face: "top", rotZ: rot });
 }
-for (const [cx, cy, rot] of [[6.2, 1.6, Math.PI / 2], [6.2, -1.6, Math.PI / 2], [-0.4, 3.8, 0], [-0.4, -3.8, 0]]) {
+for (const [cx, cy, rot] of [[7.6, 3.6, Math.PI / 2], [7.6, -3.6, Math.PI / 2], [-0.4, 2.6, 0], [-0.4, -2.6, 0]]) {
   addCapacitorSMD(colBody, mats, { x: cx, y: cy, z: Z_TOP, size: "0603", face: "top", rotZ: rot });
 }
 

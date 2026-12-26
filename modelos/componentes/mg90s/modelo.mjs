@@ -60,12 +60,12 @@ const PINS = [
 // ----------------------------------------------------------------------------
 const mats = {
   bodyBlue: new THREE.MeshStandardMaterial({
-    name: "bodyBlue",
-    color: 0x102e5e,
+    name: "bodyBlack",
+    color: 0x1a1c20,
     roughness: 0.22,
-    metalness: 0.06,
+    metalness: 0.08,
     transparent: true,
-    opacity: 0.8,
+    opacity: 0.78,
   }),
   internalDark: new THREE.MeshStandardMaterial({
     name: "internalDark",

@@ -66,6 +66,8 @@ const mats = {
   silkWhite: baseMats.silkWhite,
   brass: new THREE.MeshStandardMaterial({ name: "brass", color: 0xc59a45, roughness: 0.28, metalness: 0.88 }),
   modPcb: new THREE.MeshStandardMaterial({ name: "modPcb", color: 0x14171c, roughness: 0.62, metalness: 0.05 }),
+  antKeepout: new THREE.MeshStandardMaterial({ name: "antKeepout", color: 0x262b33, roughness: 0.68, metalness: 0.08 }),
+  antennaDark: new THREE.MeshStandardMaterial({ name: "antennaDark", color: 0x111317, roughness: 0.36, metalness: 0.35 }),
   led_on: new THREE.MeshStandardMaterial({ name: "led_on", color: 0xd93838, emissive: 0x2b0505, roughness: 0.24, metalness: 0.06 }),
   led_l: new THREE.MeshStandardMaterial({ name: "led_l", color: 0x29c76f, emissive: 0x032612, roughness: 0.24, metalness: 0.06 }),
 };
@@ -207,20 +209,25 @@ shCap.rotateZ(-Math.PI / 2);
 shCap.translate(SH_X, 0, SH_Z + SH_T + 0.015);
 colBody.add(mats.shieldTex, shCap);
 
-// Antena PCB meander en +X (24.8..30.6)
-const antZ = MOD_Z + MOD_T + 0.03;
+// Antena PCB oscura en zigzag sobre la zona despejada del módulo (+X = 24.4..30.6)
+const antZ = MOD_Z + MOD_T + 0.04;
+addBox(colBody, mats.antKeepout, 6.2, 16.0, 0.03, 27.4, 0.0, MOD_Z + MOD_T + 0.015);
 for (const [dx, dy, x, y] of [
-  [0.55, 12.6, 25.1, 0.0],
-  [3.6, 0.55, 26.9, 6.0],
-  [0.55, 5.2, 28.7, 3.67],
-  [2.2, 0.55, 27.85, 1.3],
-  [0.55, 4.0, 27.0, -0.45],
-  [2.2, 0.55, 27.85, -2.2],
-  [0.55, 4.2, 28.7, -4.05],
-  [3.4, 0.55, 27.05, -5.9],
-  [1.6, 0.55, 24.4, -5.9],
+  [0.6, 13.0, 24.9, 0.0],
+  [5.0, 0.6, 27.1, 6.2],
+  [0.6, 3.0, 29.3, 4.9],
+  [3.0, 0.6, 28.1, 3.4],
+  [0.6, 2.8, 26.9, 2.2],
+  [3.0, 0.6, 28.1, 0.8],
+  [0.6, 2.8, 29.3, -0.4],
+  [3.0, 0.6, 28.1, -1.8],
+  [0.6, 2.8, 26.9, -3.0],
+  [3.0, 0.6, 28.1, -4.4],
+  [0.6, 2.2, 29.3, -5.4],
+  [5.0, 0.6, 27.1, -6.2],
+  [1.4, 0.6, 24.2, -6.2],
 ]) {
-  addBox(colBody, mats.brass, dx, dy, 0.06, x, y, antZ);
+  addBox(colBody, mats.antennaDark, dx, dy, 0.08, x, y, antZ);
 }
 
 // 4. Doble conector USB-C hueco en -X

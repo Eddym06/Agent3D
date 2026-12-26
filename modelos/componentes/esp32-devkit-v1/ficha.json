@@ -6,7 +6,9 @@
   "placa": [51.5, 28.0, 1.6],
   "modulo": [25.5, 18.0, 2.8],
   "usb": "micro-USB 5,5 × 7,6 × 2,8 sobresale 1,5 mm por -X",
-  "tira_de_pines": "macho 2 × 15 hacia abajo, paso 2,54 mm, separación 25,4 mm, punta en z = -8,5"
+  "tira_de_pines": "macho 2 × 15 hacia abajo, paso 2,54 mm, separación 25,4 mm, punta en z = -8,5",
+  "agujeros": [[-23.6, -11.6], [-23.6, 11.6], [23.4, -11.6], [23.4, 11.6]],
+  "agujero_diametro": 2.0
  },
  "limites": [["x", -27.6, 26.2], ["y", -14.2, 14.2], ["z", -8.8, 5.2]],
  "nodos": {"body": {"en": [0, 0, 0]}, "boton_en": {"en": [0, 0, 0]}},
@@ -42,6 +44,12 @@
   "GPIO15": {"en": [-15.70, -12.7, -8.5], "sale": [0, 0, -1]},
   "GND2":   {"en": [-18.24, -12.7, -8.5], "sale": [0, 0, -1]},
   "3V3":    {"en": [-20.78, -12.7, -8.5], "sale": [0, 0, -1]}
+ },
+ "marcas": {
+  "tornillo_1": {"en": [-23.6, -11.6, 1.6], "mira": [0, 0, 1]},
+  "tornillo_2": {"en": [-23.6,  11.6, 1.6], "mira": [0, 0, 1]},
+  "tornillo_3": {"en": [ 23.4, -11.6, 1.6], "mira": [0, 0, 1]},
+  "tornillo_4": {"en": [ 23.4,  11.6, 1.6], "mira": [0, 0, 1]}
  },
  "mueve": [{"nodo": "boton_en", "corre": [0, 0, -1], "de": 0, "a": 0.25}],
  "luces": ["led_on", "led_l"],

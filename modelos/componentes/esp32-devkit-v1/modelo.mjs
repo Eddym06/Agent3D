@@ -97,6 +97,18 @@ const mats = {
     roughness: 0.62,
     metalness: 0.05,
   }),
+  antKeepout: new THREE.MeshStandardMaterial({
+    name: "antKeepout",
+    color: 0x262b33,
+    roughness: 0.68,
+    metalness: 0.08,
+  }),
+  antennaDark: new THREE.MeshStandardMaterial({
+    name: "antennaDark",
+    color: 0x111317,
+    roughness: 0.36,
+    metalness: 0.35,
+  }),
   led_on: new THREE.MeshStandardMaterial({
     name: "led_on",
     color: 0xd93838,
@@ -122,9 +134,20 @@ function addBox(col, mat, dx, dy, dz, x, y, z, r = 0, segs = 1) {
 const colBody = crearColector();
 
 // ============================================================================
-// 1. PCB principal (sándwich FR-4 + máscara negra mate + textura superior)
+// 1. PCB principal (sándwich FR-4 + máscara negra mate + textura superior + 4 agujeros)
 // ============================================================================
+const HOLES = (FICHA.medidas.agujeros ?? []).map(([x, y]) => ({
+  x,
+  y,
+  r: (FICHA.medidas.agujero_diametro ?? 2.0) / 2,
+  padR: (FICHA.medidas.agujero_diametro ?? 2.0) / 2 + 0.55,
+}));
 const pcbShape = rectRedondeado(PCB_W, PCB_H, 1.2);
+for (const h of HOLES) {
+  const hole = new THREE.Path();
+  hole.absarc(h.x, h.y, h.r, 0, Math.PI * 2, true);
+  pcbShape.holes.push(hole);
+}
 const maskT = 0.05;
 
 const coreG = new THREE.ExtrudeGeometry(pcbShape, { depth: PCB_T - 2 * maskT, bevelEnabled: false, curveSegments: 8 });
@@ -150,6 +173,22 @@ const topCapG = new THREE.ShapeGeometry(pcbShape, 8);
 }
 topCapG.translate(0, 0, Z_TOP + 0.008);
 colBody.add(mats.pcbTopTex, topCapG);
+
+for (const h of HOLES) {
+  const padTop = new THREE.RingGeometry(h.r, h.padR, 18);
+  padTop.translate(h.x, h.y, Z_TOP + 0.02);
+  colBody.add(mats.solderSilver, padTop);
+  const padBot = new THREE.RingGeometry(h.r, h.padR, 18);
+  padBot.rotateX(Math.PI);
+  padBot.translate(h.x, h.y, Z_BACK - 0.02);
+  colBody.add(mats.solderSilver, padBot);
+  const wall = new THREE.CylinderGeometry(h.r, h.r, PCB_T, 18, 1, true);
+  wall.rotateX(Math.PI / 2);
+  wall.setIndex(Array.from(wall.index.array).reverse());
+  wall.computeVertexNormals();
+  wall.translate(h.x, h.y, PCB_T / 2);
+  colBody.add(mats.pcbEdge, wall);
+}
 
 // Pistas y vías en la cara inferior
 for (let i = 0; i < 15; i++) {
@@ -245,23 +284,28 @@ shCap.rotateZ(-Math.PI / 2);
 shCap.translate(SH_X, 0, SH_Z + SH_T + 0.015);
 colBody.add(mats.shieldTex, shCap);
 
-// Antena de pista meander en cobre/oro en la zona libre (+X = 19.2..24.8)
-const antZ = MOD_Z + MOD_T + 0.03;
-const antBars = [
-  [0.55, 12.6, 19.5, 0.0],
-  [3.6, 0.55, 21.3, 6.0],
-  [0.55, 5.2, 23.1, 3.67],
-  [2.2, 0.55, 22.25, 1.3],
-  [0.55, 4.0, 21.4, -0.45],
-  [2.2, 0.55, 22.25, -2.2],
-  [0.55, 4.2, 23.1, -4.05],
-  [3.4, 0.55, 21.45, -5.9],
+// Antena PCB oscura en zigzag sobre la zona despejada del módulo (+X = 18.6..25.0)
+const antZ = MOD_Z + MOD_T + 0.04;
+addBox(colBody, mats.antKeepout, 6.2, 16.0, 0.03, 21.8, 0.0, MOD_Z + MOD_T + 0.015);
+const antZig = [
+  [0.6, 13.0, 19.3, 0.0],
+  [5.0, 0.6, 21.5, 6.2],
+  [0.6, 3.0, 23.7, 4.9],
+  [3.0, 0.6, 22.5, 3.4],
+  [0.6, 2.8, 21.3, 2.2],
+  [3.0, 0.6, 22.5, 0.8],
+  [0.6, 2.8, 23.7, -0.4],
+  [3.0, 0.6, 22.5, -1.8],
+  [0.6, 2.8, 21.3, -3.0],
+  [3.0, 0.6, 22.5, -4.4],
+  [0.6, 2.2, 23.7, -5.4],
+  [5.0, 0.6, 21.5, -6.2],
 ];
-for (const [dx, dy, x, y] of antBars) {
-  addBox(colBody, mats.brass, dx, dy, 0.06, x, y, antZ);
+for (const [dx, dy, x, y] of antZig) {
+  addBox(colBody, mats.antennaDark, dx, dy, 0.08, x, y, antZ);
 }
-// Pequeña línea de alimentación entre blindaje y antena
-addBox(colBody, mats.brass, 1.6, 0.55, 0.06, 18.8, -5.9, antZ);
+// Línea de alimentación corta entre blindaje y antena
+addBox(colBody, mats.antennaDark, 1.4, 0.6, 0.08, 18.6, -6.2, antZ);
 
 // ============================================================================
 // 4. Puerto micro-USB hueco en -X (del kit, boca trapezoidal real)
@@ -329,6 +373,12 @@ for (const [name, info] of Object.entries(FICHA.pines)) {
   n.name = "pin_" + name;
   n.position.set(...info.en);
   scene.add(n);
+}
+for (const [name, info] of Object.entries(FICHA.marcas ?? {})) {
+  const m = new THREE.Object3D();
+  m.name = name;
+  m.position.set(...info.en);
+  scene.add(m);
 }
 
 const outPath = join(dir, "modelo.glb");

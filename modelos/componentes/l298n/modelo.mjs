@@ -332,28 +332,28 @@ addBorna(colBody, { count: 2, cx: -16.2, cy: 0.0, orientation: "negX" });
 // OUT3 (20, -2.5), OUT4 (20, 2.5) en x = 20 (boca mira a +X)
 addBorna(colBody, { count: 2, cx: 16.2, cy: 0.0, orientation: "posX" });
 
-// Dos condensadores electrolíticos (220uF) dejando libre la zona de serigrafía 12V/GND/5V
-addCapElectrolitico(colBody, { x: -16.8, y: -8.6, r: 2.9, h: 7.4 });
-addCapElectrolitico(colBody, { x: -14.8, y: 10.6, r: 3.1, h: 7.4 });
+// Dos condensadores electrolíticos grandes (Ø8.4 mm, h=10.5 mm) entre el chip y las bornas
+addCapElectrolitico(colBody, { x: -10.4, y: -6.4, r: 4.2, h: 10.5 });
+addCapElectrolitico(colBody, { x: -0.6, y: -6.4, r: 4.2, h: 10.5 });
 
 // Regulador de tensión 5V (SOT-223 / 78M05)
-addSOT223(colBody, mats, { x: -6.2, y: -7.8, z: Z_TOP, face: "top", rotZ: 0, h: 1.6 });
+addSOT223(colBody, mats, { x: 8.6, y: -6.8, z: Z_TOP, face: "top", rotZ: 0, h: 1.6 });
 
-// Ocho diodos de rueda libre (dos columnas de 4 bajo/junto al puente H)
+// Ocho diodos de rueda libre: cuatro a cada lado del chip/disipador L298N
 for (let i = 0; i < 4; i++) {
-  const dx = -8.6 + i * 2.9;
-  addDiodoSMD(colBody, { x: dx, y: -3.2, rotZ: Math.PI / 2 });
+  const dy = 6.6 + i * 2.8;
+  addDiodoSMD(colBody, { x: -15.4, y: dy, rotZ: 0 });
 }
 for (let i = 0; i < 4; i++) {
-  const dx = 3.2 + i * 2.9;
-  addDiodoSMD(colBody, { x: dx, y: -3.2, rotZ: Math.PI / 2 });
+  const dy = 6.6 + i * 2.8;
+  addDiodoSMD(colBody, { x: 15.4, y: dy, rotZ: 0 });
 }
 
 // Resistencias y condensadores SMD auxiliares + LED de encendido (led_encendido)
-addResistorSMD(colBody, mats, { x: 13.8, y: -8.2, z: Z_TOP, face: "top", size: "0805" });
-addResistorSMD(colBody, mats, { x: 13.8, y: -10.2, z: Z_TOP, face: "top", size: "0805" });
-addCapacitorSMD(colBody, mats, { x: 9.8, y: -8.2, z: Z_TOP, face: "top", size: "0805" });
-addCapacitorSMD(colBody, mats, { x: 10.8, y: -10.2, z: Z_TOP, face: "top", size: "0805" });
+addResistorSMD(colBody, mats, { x: 15.2, y: -7.2, z: Z_TOP, face: "top", size: "0805" });
+addResistorSMD(colBody, mats, { x: 15.2, y: -9.4, z: Z_TOP, face: "top", size: "0805" });
+addCapacitorSMD(colBody, mats, { x: 13.0, y: -7.2, z: Z_TOP, face: "top", size: "0805" });
+addCapacitorSMD(colBody, mats, { x: 13.0, y: -9.4, z: Z_TOP, face: "top", size: "0805" });
 addLedSMD(colBody, mats, { x: 18.2, y: -12.6, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_encendido });
 
 // Tira de pines de control en -Y (ENA, IN1, IN2, IN3, IN4, ENB) apuntando a +Z hasta z = 10.0
@@ -426,11 +426,11 @@ silk("12V", -13.0, -11.8, { h: 0.9, stroke: 0.12 });
 silk("GND", -9.0, -11.8, { h: 0.9, stroke: 0.12 });
 silk("5V", -4.8, -11.8, { h: 0.9, stroke: 0.12 });
 
-// Bornas de motor (rotadas para leerse junto a cada borna sin pisar los diodos ni el L298N)
-silk("OUT1", -11.6, 3.0, { h: 0.95, stroke: 0.12, rotZ: Math.PI / 2 });
-silk("OUT2", -11.6, -2.5, { h: 0.95, stroke: 0.12, rotZ: Math.PI / 2 });
-silk("OUT3", 11.6, -2.5, { h: 0.95, stroke: 0.12, rotZ: -Math.PI / 2 });
-silk("OUT4", 11.6, 3.0, { h: 0.95, stroke: 0.12, rotZ: -Math.PI / 2 });
+// Bornas de motor (centradas en el canal rojo libre entre la borna azul y el L298N, sin quedar tapadas por el disipador ni el condensador)
+silk("OUT1", -11.3, 2.05, { h: 0.64, stroke: 0.085, rotZ: Math.PI / 2 });
+silk("OUT2", -11.3, -1.45, { h: 0.64, stroke: 0.085, rotZ: Math.PI / 2 });
+silk("OUT3", 11.3, -1.45, { h: 0.64, stroke: 0.085, rotZ: -Math.PI / 2 });
+silk("OUT4", 11.3, 2.05, { h: 0.64, stroke: 0.085, rotZ: -Math.PI / 2 });
 
 // Pines de control (legibles de frente entre los pines y los SMD)
 silk("ENA", 2.5, -13.2, { h: 0.95, stroke: 0.13, rotZ: Math.PI / 2 });

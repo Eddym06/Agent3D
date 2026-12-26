@@ -144,11 +144,28 @@ function boxAt(col, mat, w, d, h, x, y, zCenter) {
   col.add(mat, g);
 }
 
+// Contorno Arduino Mega 2560 R3 con escalón en el borde derecho (+X)
+function megaShape() {
+  const hw = PCB_W / 2; // 50.76
+  const hh = PCB_H / 2; // 26.65
+  const s = new THREE.Shape();
+  s.moveTo(-hw, -hh);
+  s.lineTo(hw - 2.5, -hh);
+  s.lineTo(hw, -hh + 2.5);
+  s.lineTo(hw, 21.8);
+  s.lineTo(hw - 1.6, 23.4);
+  s.lineTo(hw - 1.6, hh - 1.5);
+  s.lineTo(hw - 3.1, hh);
+  s.lineTo(-hw, hh);
+  s.closePath();
+  return s;
+}
+
 // ============================================================================
-// 1. PCB sándwich con 4 taladros metalizados
+// 1. PCB sándwich con 6 taladros metalizados (4 exteriores + 2 interiores)
 // ============================================================================
 function buildPcb() {
-  const shape = rectRedondeado(PCB_W, PCB_H, 1.5);
+  const shape = megaShape();
   for (const h of HOLES) {
     const hole = new THREE.Path();
     hole.absarc(h.x, h.y, h.r, 0, Math.PI * 2, true);

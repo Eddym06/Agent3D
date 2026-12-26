@@ -105,7 +105,7 @@ def build_pcb_top() -> None:
         draw_rot(f"A{8+i}", px(22.92 + i * 2.54), py(-20.0), 90, f_pin)
 
     d.text((px(-12.6), py(-16.0)), "POWER", font=f_grp, fill=silk_col, anchor="mm")
-    d.text((px(19.5), py(-16.0)), "ANALOG IN", font=f_grp, fill=silk_col, anchor="mm")
+    d.text((px(24.5), py(-15.0)), "ANALOG IN", font=f_grp, fill=silk_col, anchor="mm")
 
     # Rótulos de la doble fila 2x18 en +X (dejando margen al agujero M3 inferior)
     d.text((px(43.2), py(21.59)), "5V", font=f_led, fill=silk_col, anchor="rm")

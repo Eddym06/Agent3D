@@ -119,19 +119,19 @@ def build_pcb_top() -> None:
         x = (i - 7) * 2.54
         draw_rotated_text(lbl, px(x), py(-5.32), 90, font_pin)
 
-    # Rótulos de los 4 LEDs cerca del extremo derecho/izquierdo del pulsador RESET
-    d.text((px(-12.7), py(1.35)), "TX", font=font_led, fill=silk_col, anchor="mm")
-    d.text((px(-12.7), py(-0.25)), "RX", font=font_led, fill=silk_col, anchor="mm")
-    d.text((px(-12.7), py(-1.85)), "PWR", font=font_led, fill=silk_col, anchor="mm")
-    d.text((px(-9.0), py(1.35)), "L", font=font_led, fill=silk_col, anchor="mm")
+    # Rótulos de los 4 LEDs en columna entre el botón RESET y el ICSP
+    d.text((px(12.9), py(2.55)), "TX", font=font_led, fill=silk_col, anchor="mm")
+    d.text((px(12.9), py(0.85)), "RX", font=font_led, fill=silk_col, anchor="mm")
+    d.text((px(12.9), py(-0.85)), "PWR", font=font_led, fill=silk_col, anchor="mm")
+    d.text((px(12.9), py(-2.55)), "L", font=font_led, fill=silk_col, anchor="mm")
 
     # Rótulo ICSP (junto a cabecera 2x3 en +X)
-    draw_rotated_text("ICSP", px(15.8), py(0.0), 90, font_sm)
+    draw_rotated_text("ICSP", px(16.6), py(0.0), 90, font_sm)
 
     # Pequeño punto pin 1 de ICSP y ATmega328P
     d.ellipse((px(17.1) - 5, py(-2.7) - 5, px(17.1) + 5, py(-2.7) + 5), fill=silk_col)
     # Rótulo RESET bajo el pulsador
-    d.text((px(10.7), py(-2.75)), "RST", font=font_led, fill=silk_col, anchor="mm")
+    d.text((px(9.2), py(-2.75)), "RST", font=font_led, fill=silk_col, anchor="mm")
 
     out_img = img.resize((1024, 410), Image.Resampling.LANCZOS)
     (OUT / "pcb_top.rgba").write_bytes(out_img.tobytes())

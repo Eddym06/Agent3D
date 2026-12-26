@@ -3,9 +3,9 @@
 ## Verificación
 - `node modelos/ver-componente.mjs modelos/componentes/esp32-devkit-v1/modelo.glb`: **CUMPLE**
 - `backend/.venv/Scripts/python scripts/componente.py esp32_devkit_v1`: **CUMPLE**
-- Triángulos: `14 762` (tope `70 000`)
-- Mallas: `17` (tope `24`)
-- Peso GLB: `764 kB` sin empaquetar / `401 kB` empaquetado (tope `900 kB`)
+- Triángulos: `16 142` (tope `70 000`)
+- Mallas: `18` (tope `24`)
+- Peso GLB: `828 kB` sin empaquetar / `432 kB` empaquetado (tope `900 kB`)
 
 ## Regenerar texturas
 Antes de ejecutar `modelo.mjs`, genera `pcb_top.rgba` y `shield.rgba` con:
@@ -19,5 +19,6 @@ backend/.venv/Scripts/python.exe modelos/componentes/esp32-devkit-v1/textura.py
 
 ## Qué quedó más flojo
 - La cara inferior solo lleva pistas sutiles y vías sin serigrafía blanca.
-- El `GLTFExporter` en Node avisa por el tamaño de `pcb_top.rgba` (`1024 × 557`), aunque empaquetado queda en `401 kB`.
-- Sin agujeros de montaje físicos (la placa DOIT de 30 pines no los trae).
+- El `GLTFExporter` en Node avisa por el tamaño de `pcb_top.rgba` (`1024 × 557`), aunque empaquetado queda en `432 kB`.
+- Unas versiones/clones de la DevKit V1 traen cuatro agujeros de montaje en las esquinas y otras no; se han añadido cuatro (`Ø 2,0 mm`) en `[-23,6, -11,6]`, `[-23,6, 11,6]`, `[23,4, -11,6]` y `[23,4, 11,6]` (`tornillo_a` a `tornillo_d` en `forma.forge`), y su sitio es estimado.
+- La antena PCB se cambió a pista oscura sobre zona de despeje gris oscuro (contraste sutil sobre fondo oscuro).

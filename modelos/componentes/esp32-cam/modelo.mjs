@@ -190,43 +190,35 @@ for (const yRow of [11.43, -11.43]) {
   colBody.add(mats.lensGlass, lens);
 }
 
-// 5. Flash LED blanco de alta potencia (GPIO4, led_l) en esquina +X, -Y y antena PCB + u.FL en +X
+// 5. Flash LED blanco de alta potencia (GPIO4, led_l) en esquina (+X, -Y) y conector u.FL en +X
+// Sin antena en la cara delantera: la antena dorada pertenece al módulo del dorso (-Z)
 {
-  addBox(colBody, mats.silkWhite, 3.4, 3.4, 1.1, 11.4, -6.2, Z_TOP + 0.55, 0.15, 1);
+  addBox(colBody, mats.silkWhite, 3.4, 3.4, 1.1, 15.8, -9.2, Z_TOP + 0.55, 0.15, 1);
   const flashLens = new THREE.CircleGeometry(1.25, 20);
-  flashLens.translate(11.4, -6.2, Z_TOP + 1.12);
+  flashLens.translate(15.8, -9.2, Z_TOP + 1.12);
   colBody.add(mats.led_l, flashLens);
 
   // Conector coaxial u.FL/IPEX en +X, +Y
-  addBox(colBody, mats.silkWhite, 2.6, 2.6, 0.7, 11.2, 5.8, Z_TOP + 0.35);
+  addBox(colBody, mats.silkWhite, 2.6, 2.6, 0.7, 13.8, 8.2, Z_TOP + 0.35);
   const ufl = new THREE.CylinderGeometry(0.9, 0.9, 0.5, 16);
   ufl.rotateX(Math.PI / 2);
-  ufl.translate(11.2, 5.8, Z_TOP + 0.9);
+  ufl.translate(13.8, 8.2, Z_TOP + 0.9);
   colBody.add(mats.brass, ufl);
-
-  // Antena de pista meander en +X (15.0..19.6)
-  const antZ = Z_TOP + 0.035;
-  for (const [dx, dy, x, y] of [
-    [0.55, 12.6, 15.2, 0.0],
-    [3.4, 0.55, 16.9, 6.0],
-    [0.55, 5.2, 18.6, 3.67],
-    [2.0, 0.55, 17.8, 1.3],
-    [0.55, 4.0, 17.0, -0.45],
-    [2.0, 0.55, 17.8, -2.2],
-    [0.55, 4.2, 18.6, -4.05],
-    [3.4, 0.55, 16.9, -5.9],
-  ]) {
-    addBox(colBody, mats.brass, dx, dy, 0.06, x, y, antZ);
-  }
 }
 
-// 6. Cara trasera (-Z): blindaje metálico ESP32-S, pulsador RST móvil y LED rojo (led_on)
+// 6. Cara trasera (-Z): módulo ESP32-S en el extremo contrario a la SD (+X) con su antena dorada
 const colBotonRst = crearColector();
 {
-  const SH_W = 16.2;
+  const MOD_W = 20.5;
+  const MOD_H = 16.0;
+  const MOD_X = 9.4; // extremo +X, contrario a la SD (-X)
+  addBox(colBody, mats.icBlack, MOD_W, MOD_H, 0.65, MOD_X, 0, Z_BACK - 0.325);
+
+  const SH_W = 13.6;
   const SH_H = 14.2;
   const SH_T = 2.4;
-  addBox(colBody, mats.aluminumCap, SH_W, SH_H, SH_T, 2.5, 0, Z_BACK - SH_T / 2, 0.25, 1);
+  const SH_X = MOD_X - 2.6; // blindaje hacia el interior
+  addBox(colBody, mats.aluminumCap, SH_W, SH_H, SH_T, SH_X, 0, Z_BACK - 0.65 - SH_T / 2, 0.25, 1);
 
   // Grabado láser shield.rgba mirando a -Z (con inversión V para Pillow -> Three.js)
   const shCap = new THREE.PlaneGeometry(SH_W - 0.8, SH_H - 0.8);
@@ -237,8 +229,23 @@ const colBotonRst = crearColector();
   }
   shCap.rotateX(Math.PI);
   shCap.rotateZ(Math.PI / 2);
-  shCap.translate(2.5, 0, Z_BACK - SH_T - 0.015);
+  shCap.translate(SH_X, 0, Z_BACK - 0.65 - SH_T - 0.015);
   colBody.add(mats.shieldTex, shCap);
+
+  // Antena dorada PCB del módulo en el borde +X del dorso (-Z)
+  const antZ = Z_BACK - 0.68;
+  for (const [dx, dy, x, y] of [
+    [0.52, 11.6, 14.8, 0.0],
+    [3.6, 0.52, 16.6, 5.5],
+    [0.52, 4.8, 18.4, 3.35],
+    [2.1, 0.52, 17.5, 1.2],
+    [0.52, 3.6, 16.7, -0.35],
+    [2.1, 0.52, 17.5, -1.9],
+    [0.52, 3.8, 18.4, -3.55],
+    [3.6, 0.52, 16.6, -5.2],
+  ]) {
+    addBox(colBody, mats.brass, dx, dy, 0.06, x, y, antZ);
+  }
 
   // Botón RST trasero (móvil en +Z/-Z)
   addPulsadorSMD(colBody, mats, { x: -12.0, y: 0.0, z: Z_BACK, face: "bot", w: 3.2, d: 2.6, h: 1.2, r: 0.65, colBoton: colBotonRst, zBoton: 0.45 });

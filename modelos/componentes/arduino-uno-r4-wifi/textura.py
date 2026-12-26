@@ -52,13 +52,13 @@ def build_pcb_top() -> None:
     d.line([(px(-7.8), py(-22.2)), (px(12.8), py(-22.2))], fill=silk_col, width=3)
     d.line([(px(15.1), py(-22.2)), (px(30.6), py(-22.2))], fill=silk_col, width=3)
 
-    # Marco sutil alrededor de la matriz 12x8 LED (centro x=11.0, y=2.8)
-    mx0, my0 = px(-1.7), py(10.8)
-    mx1, my1 = px(23.7), py(-5.2)
+    # Marco sutil alrededor de la matriz 12x8 LED (centro x=12.7, y=-7.65, ~28x18)
+    mx0, my0 = px(-1.3), py(1.35)
+    mx1, my1 = px(26.7), py(-16.65)
     d.rectangle((mx0, my0, mx1, my1), outline=silk_col, width=3)
 
-    f_pin = load_font(26, bold=True)
-    f_grp = load_font(26, bold=True)
+    f_pin = load_font(22, bold=True)
+    f_grp = load_font(22, bold=True)
     f_led = load_font(22, bold=True)
 
     def draw_rot(text: str, cx: float, cy: float, angle: int, font) -> None:
@@ -86,20 +86,20 @@ def build_pcb_top() -> None:
         ("A0", 16.5), ("A1", 19.0), ("A2", 21.6), ("A3", 24.1), ("A4", 26.7), ("A5", 29.2),
     ]
     for lbl, x in bot_labels:
-        draw_rot(lbl, px(x), py(-19.4), 90, f_pin)
+        draw_rot(lbl, px(x), py(-20.2), 90, f_pin)
 
     d.text((px(8.0), py(15.6)), "DIGITAL (PWM ~)", font=f_grp, fill=silk_col, anchor="mm")
-    d.text((px(3.8), py(-16.1)), "POWER", font=f_grp, fill=silk_col, anchor="mm")
-    d.text((px(22.8), py(-16.1)), "ANALOG IN", font=f_grp, fill=silk_col, anchor="mm")
+    d.text((px(3.8), py(-17.55)), "POWER", font=f_grp, fill=silk_col, anchor="mm")
+    d.text((px(22.8), py(-17.55)), "ANALOG IN", font=f_grp, fill=silk_col, anchor="mm")
 
-    d.text((px(11.0), py(12.2)), "12 x 8 LED MATRIX", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-24.6), py(21.8)), "RESET", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(29.0), py(-15.4)), "QWIIC", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(29.0), py(7.4)), "ICSP", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-12.5), py(-3.8)), "L", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-12.5), py(-6.6)), "TX", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-12.5), py(-9.4)), "RX", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-12.5), py(-12.2)), "ON", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(12.7), py(2.8)), "12 x 8 LED MATRIX", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-23.2), py(23.3)), "RESET", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(30.4), py(-7.6)), "QWIIC", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(25.2), py(1.35)), "ICSP", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-7.2), py(12.2)), "L", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-7.2), py(9.2)), "TX", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-7.2), py(6.2)), "RX", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-7.2), py(3.2)), "ON", font=f_led, fill=silk_col, anchor="mm")
 
     out_img = img.resize((896, 696), Image.Resampling.LANCZOS)
     (OUT / "pcb_top.rgba").write_bytes(out_img.tobytes())

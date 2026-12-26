@@ -4,7 +4,7 @@
 - **Estado**: `CUMPLE` (con `ver-componente.mjs`).
 - **Triángulos**: 8 600 (máximo: 30 000).
 - **Mallas**: 14 (máximo: 16).
-- **Peso**: ~439 kB (máximo: 1 500 kB).
+- **Peso**: 439 kB en bruto / 204 kB empaquetado (tope 900 kB).
 - **Caja**: `[-10.85, -6.24, -22.60]` a `[21.65, 6.24, 8.25]` mm.
 - **Movimiento**: `eje` y `brazo` giran de `-90°` a `+90°` en Z sin colisiones.
 
@@ -20,8 +20,8 @@
 - Separación entre los tres tramos de carcasa (`z = -4,0` y `-18,2`).
 - Cartelas triangulares bajo las orejas y costillas laterales de refuerzo.
 - Posición de los 4 tornillos inferiores y salida de goma del cable.
-- Geometría interna (motor cilíndrico y engranajes de latón) bajo el plástico azul translúcido.
+- Geometría interna (motor cilíndrico y engranajes de latón) bajo la carcasa negro/humo translúcido (`bodyBlack`, opacidad `0,78`).
 
 ## Qué quedó flojo
-- La sombra proyectada del cuerpo azul translúcido sale algo pálida/recortada a la silueta del bloque interno porque `ver-componente.mjs` desactiva `castShadow` en materiales transparentes.
+- La sombra proyectada del cuerpo negro/humo translúcido sale algo pálida/recortada a la silueta del bloque interno porque `ver-componente.mjs` desactiva `castShadow` en materiales transparentes.
 - El estriado de latón se ve bien en lateral pero queda muy oculto bajo el cubo del brazo en la vista cenital.

@@ -3,9 +3,9 @@
 ## Verificación
 - `node modelos/ver-componente.mjs modelos/componentes/esp32-s3-devkitc/modelo.glb`: **CUMPLE**
 - `backend/.venv/Scripts/python scripts/componente.py esp32_s3_devkitc`: **CUMPLE**
-- Triángulos: `16 926` (tope `70 000`)
-- Mallas: `17` (tope `24`)
-- Peso GLB: `867 kB` sin empaquetar / `431 kB` empaquetado (tope `900 kB`)
+- Triángulos: `16 986` (tope `70 000`)
+- Mallas: `19` (tope `24`)
+- Peso GLB: `872 kB` sin empaquetar / `435 kB` empaquetado (tope `900 kB`)
 
 ## Regenerar texturas
 Antes de ejecutar `modelo.mjs`, genera `pcb_top.rgba` y `shield.rgba` con:
@@ -20,5 +20,6 @@ backend/.venv/Scripts/python.exe modelos/componentes/esp32-s3-devkitc/textura.py
 
 ## Qué quedó más flojo
 - La cara inferior solo lleva pistas y vías sin serigrafía blanca.
-- El `GLTFExporter` en Node avisa por `pcb_top.rgba` (`1024 × 415`), aunque empaquetado queda en `431 kB`.
+- El `GLTFExporter` en Node avisa por `pcb_top.rgba` (`1024 × 415`), aunque empaquetado queda en `435 kB`.
+- La antena PCB se cambió a pista oscura sobre zona de despeje gris oscuro (contraste sutil sobre fondo oscuro).
 - Los dos USB-C se acercaron ligeramente al centro (`y = ±4,75 mm`, ancho `8,4 mm`) para no tapar los rótulos `5V/GND/19/20`.

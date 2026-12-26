@@ -227,14 +227,14 @@ function buildDcJack() {
   }
 }
 
-// ATMEGA32U4-AU TQFP-44 rotado 45°
+// ATMEGA32U4-AU TQFP-44 recto (0°) en x=47, y=17 sobre foto -> (12.7, -9.65)
 function buildATmega32U4() {
-  const cx = 7.5;
-  const cy = -1.5;
+  const cx = 12.7;
+  const cy = -9.65;
   const body = 9.8;
   const h = 1.08;
   const pitch = 0.8;
-  const angle = Math.PI / 4;
+  const angle = 0;
 
   const bGeo = cajaRedondeada(body, body, h, 0.14, 1);
   bGeo.rotateZ(angle);
@@ -371,43 +371,51 @@ function buildResetButton() {
 }
 
 function buildDiscreteAndBottom() {
-  addLedSMD(colBody, mats, { x: -8.6, y: 11.6, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_l });
-  addLedSMD(colBody, mats, { x: -8.6, y: 8.0, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_tx });
-  addLedSMD(colBody, mats, { x: -8.6, y: 4.4, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_rx });
-  addLedSMD(colBody, mats, { x: -8.6, y: -3.8, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_on });
+  // Cuatro LED en columna, x=9 (cx=-25.3), y de 17 a 29 (-9.65 a +2.35)
+  addLedSMD(colBody, mats, { x: -25.3, y: 2.35, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_l });
+  addLedSMD(colBody, mats, { x: -25.3, y: -1.65, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_tx });
+  addLedSMD(colBody, mats, { x: -25.3, y: -5.65, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_rx });
+  addLedSMD(colBody, mats, { x: -25.3, y: -9.65, z: Z_TOP, face: "top", size: "0805", matLens: mats.led_on });
 
-  buildElectrolytic(-15.5, -15.8);
-  buildElectrolytic(-7.5, -15.8);
+  // Un solo condensador redondo en x=24, y=9 (-10.3, -17.65)
+  buildElectrolytic(-10.3, -17.65);
 
-  addSOT223(colBody, mats, { x: -16.8, y: -5.5, z: Z_TOP, face: "top", rotZ: Math.PI / 2 });
-  boxAt(colBody, mats.fuseGreen, 4.6, 3.2, 0.9, -21.2, 18.0, Z_TOP + 0.45);
-  boxAt(colBody, mats.solderSilver, 0.65, 3.2, 0.92, -23.5, 18.0, Z_TOP + 0.45);
-  boxAt(colBody, mats.solderSilver, 0.65, 3.2, 0.92, -18.9, 18.0, Z_TOP + 0.45);
+  // Regulador en x=16, y=17 (-18.3, -9.65)
+  addSOT223(colBody, mats, { x: -18.3, y: -9.65, z: Z_TOP, face: "top", rotZ: Math.PI / 2 });
+  boxAt(colBody, mats.fuseGreen, 4.6, 3.2, 0.9, -22.2, 18.0, Z_TOP + 0.45);
+  boxAt(colBody, mats.solderSilver, 0.65, 3.2, 0.92, -24.5, 18.0, Z_TOP + 0.45);
+  boxAt(colBody, mats.solderSilver, 0.65, 3.2, 0.92, -19.9, 18.0, Z_TOP + 0.45);
 
-  addCristalHC49(colBody, mats, { x: -19.5, y: 3.5, z: Z_TOP, zBack: Z_BACK, rotZ: 0 });
-  addSOIC(colBody, mats, { pins: 8, x: -15.8, y: 10.6, z: Z_TOP, face: "top", rotZ: Math.PI / 2 });
+  // Cristal pequeño SMD en x=48, y=28 (13.7, 1.35) — sin cristal HC-49 grande
+  boxAt(colBody, mats.aluminumCap, 3.6, 2.0, 0.95, 13.7, 1.35, Z_TOP + 0.475);
+  boxAt(colBody, mats.solderSilver, 0.6, 2.08, 0.28, 11.9, 1.35, Z_TOP + 0.14);
+  boxAt(colBody, mats.solderSilver, 0.6, 2.08, 0.28, 15.5, 1.35, Z_TOP + 0.14);
 
-  boxAt(colBody, mats.icBlack, 4.4, 2.6, 1.6, -15.5, -22.5, Z_TOP + 0.8);
-  boxAt(colBody, mats.silkWhite, 0.45, 2.55, 0.08, -17.1, -22.5, Z_TOP + 1.62);
+  // Chip pequeño (SOIC-8) en x=21, y=34 (-13.3, 7.35)
+  addSOIC(colBody, mats, { pins: 8, x: -13.3, y: 7.35, z: Z_TOP, face: "top", rotZ: Math.PI / 2 });
 
-  buildICSP(29.0, 0.0);
+  boxAt(colBody, mats.icBlack, 4.4, 2.6, 1.6, -18.5, -22.5, Z_TOP + 0.8);
+  boxAt(colBody, mats.silkWhite, 0.45, 2.55, 0.08, -20.1, -22.5, Z_TOP + 1.62);
+
+  // ICSP 2x3 vertical en x=65, y=28 (30.7, 1.35)
+  buildICSP(30.7, 1.35);
   // Punto pin 1 junto al ICSP
   const dot1 = new THREE.CircleGeometry(0.45, 10);
-  dot1.translate(25.3, -2.54, Z_TOP + 0.032);
+  dot1.translate(27.0, -1.19, Z_TOP + 0.032);
   colBody.add(mats.silkWhite, dot1);
   // Punto de orientación en la esquina pin 1 del ATMEGA32U4
   const dotMcu = new THREE.CircleGeometry(0.35, 10);
-  dotMcu.translate(7.5 - 6.8, -1.5, Z_TOP + 0.032);
+  dotMcu.translate(12.7 - 5.9, -9.65 + 5.9, Z_TOP + 0.032);
   colBody.add(mats.silkWhite, dotMcu);
 
   for (const [sx, sy, r] of [
-    [-2.5, 10.0, 0], [-2.5, 6.0, 0], [-2.5, -6.0, 0],
-    [16.0, 10.0, 0], [16.0, -9.0, 0], [20.5, 5.5, Math.PI / 2], [20.5, -5.5, Math.PI / 2],
+    [-2.5, 10.0, 0], [-2.5, 6.0, 0], [3.5, -6.0, 0],
+    [16.0, 10.0, 0], [21.5, -9.0, 0], [21.5, 5.5, Math.PI / 2], [21.5, -4.5, Math.PI / 2],
   ]) {
     addCapacitorSMD(colBody, mats, { x: sx, y: sy, z: Z_TOP, face: "top", rotZ: r, size: "0805" });
   }
   for (const [sx, sy, r] of [
-    [-5.5, 11.6, 0], [-5.5, 8.0, 0], [-5.5, 4.4, 0], [-5.5, -3.8, 0],
+    [-22.2, 2.35, 0], [-22.2, -1.65, 0], [-22.2, -5.65, 0], [-22.2, -9.65, 0],
   ]) {
     addResistorSMD(colBody, mats, { x: sx, y: sy, z: Z_TOP, face: "top", rotZ: r, size: "0805" });
   }

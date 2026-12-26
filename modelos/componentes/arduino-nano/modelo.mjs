@@ -231,8 +231,9 @@ function buildMiniUSB() {
 // ============================================================================
 // 5. ATMEGA328P TQFP-32 rotado 45° + pads + patas gull-wing
 // ============================================================================
+// ATMEGA328P TQFP-32 rotado 45°, más cerca del Mini-USB
 function buildATmega328P() {
-  const cx = 1.8;
+  const cx = -2.2;
   const cy = 0.0;
   const body = 6.0;
   const bodyH = 1.05;
@@ -361,7 +362,7 @@ function buildICSP() {
 // 8. Pulsador RESET (base fija + chapa con hueco + nodo móvil boton_reset)
 // ============================================================================
 function buildResetButton() {
-  const cx = 10.7;
+  const cx = 9.2;
   const cy = 0.0;
   boxAt(colBody, mats.darkPlastic, 3.9, 2.9, 1.15, cx, cy, Z_TOP + 0.575);
   // Chapa superior con agujero circular real para el botón
@@ -387,24 +388,25 @@ function buildResetButton() {
 // 9. LEDs, resonador y SMD en cara superior (+Z)
 // ============================================================================
 function buildTopComponents() {
-  addLedSMD(colBody, mats, { x: -10.8, y: 1.35, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_tx });
-  addLedSMD(colBody, mats, { x: -10.8, y: -0.25, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_rx });
-  addLedSMD(colBody, mats, { x: -10.8, y: -1.85, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_on });
-  addLedSMD(colBody, mats, { x: -7.8, y: 1.35, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_l });
+  // Cuatro LED en columna ENTRE el botón RESET (9.2) y el ICSP (19.8)
+  addLedSMD(colBody, mats, { x: 14.8, y: 2.55, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_tx });
+  addLedSMD(colBody, mats, { x: 14.8, y: 0.85, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_rx });
+  addLedSMD(colBody, mats, { x: 14.8, y: -0.85, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_on });
+  addLedSMD(colBody, mats, { x: 14.8, y: -2.55, z: Z_TOP, face: "top", size: "0603", matLens: mats.led_l });
 
-  // Resonador cerámico junto al ATmega328P
-  boxAt(colBody, mats.aluminumCap, 3.2, 1.3, 0.85, -6.2, -1.6, Z_TOP + 0.425);
+  // Resonador cerámico junto al ATmega328P (entre chip y botón)
+  boxAt(colBody, mats.aluminumCap, 3.2, 1.3, 0.85, 4.4, -1.6, Z_TOP + 0.425);
   for (const dx of [-1.05, 0, 1.05]) {
-    boxAt(colBody, mats.solderSilver, 0.45, 1.36, 0.18, -6.2 + dx, -1.6, Z_TOP + 0.09);
+    boxAt(colBody, mats.solderSilver, 0.45, 1.36, 0.18, 4.4 + dx, -1.6, Z_TOP + 0.09);
   }
 
-  addCapacitorSMD(colBody, mats, { x: -7.2, y: 2.75, z: Z_TOP, face: "top", size: "0603" });
-  addResistorSMD(colBody, mats, { x: -8.8, y: 2.75, z: Z_TOP, face: "top", size: "0603" });
-  addResistorSMD(colBody, mats, { x: -8.8, y: -2.9, z: Z_TOP, face: "top", size: "0603" });
-  addCapacitorSMD(colBody, mats, { x: 14.3, y: 2.2, z: Z_TOP, face: "top", rotZ: Math.PI / 2, size: "0603" });
-  addResistorSMD(colBody, mats, { x: 14.3, y: -2.1, z: Z_TOP, face: "top", rotZ: Math.PI / 2, size: "0603" });
-  addCapacitorSMD(colBody, mats, { x: 8.2, y: -3.1, z: Z_TOP, face: "top", size: "0603" });
-  addResistorSMD(colBody, mats, { x: 7.6, y: 3.0, z: Z_TOP, face: "top", size: "0603" });
+  addCapacitorSMD(colBody, mats, { x: -9.8, y: 2.4, z: Z_TOP, face: "top", size: "0603" });
+  addResistorSMD(colBody, mats, { x: -11.4, y: 2.4, z: Z_TOP, face: "top", size: "0603" });
+  addResistorSMD(colBody, mats, { x: -11.4, y: -2.4, z: Z_TOP, face: "top", size: "0603" });
+  addCapacitorSMD(colBody, mats, { x: 12.6, y: 2.2, z: Z_TOP, face: "top", rotZ: Math.PI / 2, size: "0603" });
+  addResistorSMD(colBody, mats, { x: 12.6, y: -2.1, z: Z_TOP, face: "top", rotZ: Math.PI / 2, size: "0603" });
+  addCapacitorSMD(colBody, mats, { x: 5.2, y: 2.2, z: Z_TOP, face: "top", size: "0603" });
+  addResistorSMD(colBody, mats, { x: 4.8, y: -3.2, z: Z_TOP, face: "top", size: "0603" });
 
   // Tántalo / diodo visible junto a los LEDs (fuera de la carcasa Mini-USB)
   boxAt(colBody, mats.tantalumYellow, 2.8, 1.45, 1.05, -10.5, -3.35, Z_TOP + 0.525);

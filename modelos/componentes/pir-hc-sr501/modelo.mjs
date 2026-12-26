@@ -189,9 +189,16 @@ function buildBottom() {
   addSerigrafia(body, mSilk, "H", { x: jx - 3.0, y: jy + 2.4, z: -0.02, height: 1.0, stroke: 0.13, align: "center", face: "bot" });
   addSerigrafia(body, mSilk, "L", { x: jx - 3.0, y: jy - 2.4, z: -0.02, height: 1.0, stroke: 0.13, align: "center", face: "bot" });
 
-  // 5. Condensador electrolítico SMD de aluminio y regulador pequeño en -X
-  body.add(mPlastic, cajaRedondeada(4.6, 4.6, 0.4, 0.14, 1).translate(-10.8, -6.5, -0.2));
-  body.add(mCapMetal, cilindro(2.0, 2.0, 4.8, "z", 18).translate(-10.8, -6.5, -2.8));
+  // 5. Cuatro condensadores en las esquinas del dorso (-Z)
+  for (const [cx, cy] of [
+    [-12.2, 8.6],
+    [12.2, 8.6],
+    [-11.8, -7.8],
+    [13.4, -7.2],
+  ]) {
+    body.add(mPlastic, cajaRedondeada(3.6, 3.6, 0.35, 0.14, 1).translate(cx, cy, -0.175));
+    body.add(mCapMetal, cilindro(1.55, 1.55, 4.2, "z", 16).translate(cx, cy, -2.4));
+  }
 
   // Condensadores MLCC y resistencias SMD discretas
   for (const [cx, cy] of [

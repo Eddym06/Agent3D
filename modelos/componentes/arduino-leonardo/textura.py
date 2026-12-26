@@ -87,12 +87,12 @@ def build_pcb_top() -> None:
     d.text((px(3.8), py(-15.4)), "POWER", font=f_grp, fill=silk_col, anchor="mm")
     d.text((px(22.8), py(-15.4)), "ANALOG IN", font=f_grp, fill=silk_col, anchor="mm")
 
-    d.text((px(-11.5), py(11.6)), "L", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-11.5), py(8.0)), "TX", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-11.5), py(4.4)), "RX", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(-11.5), py(-3.8)), "ON", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-28.4), py(2.35)), "L", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-28.4), py(-1.65)), "TX", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-28.4), py(-5.65)), "RX", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(-28.4), py(-9.65)), "ON", font=f_led, fill=silk_col, anchor="mm")
     d.text((px(-24.8), py(21.8)), "RESET", font=f_led, fill=silk_col, anchor="mm")
-    d.text((px(23.2), py(0.0)), "ICSP", font=f_led, fill=silk_col, anchor="mm")
+    d.text((px(25.0), py(1.35)), "ICSP", font=f_led, fill=silk_col, anchor="mm")
 
     out_img = img.resize((896, 696), Image.Resampling.LANCZOS)
     (OUT / "pcb_top.rgba").write_bytes(out_img.tobytes())

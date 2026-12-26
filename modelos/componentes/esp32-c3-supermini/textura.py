@@ -57,7 +57,9 @@ def main():
     for i, lbl in enumerate(top_l):
         draw_rotated_text(img, -8.89 + i * 2.54, 5.85, lbl, f_pin, silk, 90)
     for i, lbl in enumerate(bot_l):
-        draw_rotated_text(img, -8.89 + i * 2.54, -5.85, lbl, f_pin, silk, 90)
+        y_lbl = -6.28 if lbl == "10" else -5.85
+        f_use = font("arialbd.ttf", 0.72) if lbl == "10" else f_pin
+        draw_rotated_text(img, -8.89 + i * 2.54, y_lbl, lbl, f_use, silk, 90)
 
     draw_rotated_text(img, -3.2, 2.3, "R", f_sm, silk, 0)
     draw_rotated_text(img, -3.2, -2.3, "B", f_sm, silk, 0)
