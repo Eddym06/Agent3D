@@ -8,7 +8,7 @@ import { controlLive, useLive } from "../motion/live";
 import { drawLcd } from "./lcd";
 import { wireColor } from "./models";
 import { addComponent, apply, freeId, start, useBench, useCircuit, useElectronics } from "./state";
-import type { BatteryState, BoardState, Catalog, Circuit, DriverState, LcdState, MotorState, PartState, ServoState, TypeSpec, Warn } from "./types";
+import type { BatteryState, BoardState, Catalog, Circuit, DriverState, LcdState, MotorState, PartState, SensorState, ServoState, TypeSpec, Warn } from "./types";
 import "./electronics.css";
 
 const nameOf = (c: Circuit, catalog: Catalog | null, id: string) => c.components[id]?.name || catalog?.[c.components[id]?.type ?? ""]?.name || id;
@@ -59,6 +59,20 @@ function Row({ id, state, spec, name }: { id: string; state: PartState; spec: Ty
   if (spec.kind === "driver") {
     const s = state as DriverState, used = Math.max(0, ...Object.values(s.outputs_mA).map(Math.abs));
     return <Figures key={id} name={name} bad={s.powered ? "" : t("elec.noPower")} rows={[["elec.volts", num(s.volts, 1), "V"], ["elec.logic", num(s.logic_volts, 1), "V"], ["elec.current", num(used, 0), "mA"]]} />;
+  }
+  if (spec.kind === "sensor") {
+    const s = state as SensorState, yes = (v: boolean) => t(v ? "elec.yes" : "elec.no"), xyz = (v: number[]) => v.map((x) => num(x, 1)).join(" · ");
+    const rows: [string, string, string][] = [];
+    if (s.distance_mm !== undefined) rows.push(["elec.distance", s.distance_mm === null ? t("elec.nothing") : num(s.distance_mm / 10, 1), s.distance_mm === null ? "" : "cm"]);
+    if (s.nearest_mm !== undefined) rows.push(["elec.nearest", s.nearest_mm === null ? t("elec.nothing") : num(s.nearest_mm / 10, 1), s.nearest_mm === null ? "" : `cm, ${num(s.nearest_deg ?? 0, 0)}°`]);
+    if (s.detected !== undefined) rows.push(["elec.detected", yes(s.detected), ""]);
+    if (s.pressed !== undefined) rows.push(["elec.pressed", yes(s.pressed), ""]);
+    if (s.temp_C !== undefined) rows.push(["elec.temp", num(s.temp_C, 1), "°C"], ["elec.humidity", num(s.humidity_pct ?? 0, 0), "%"]);
+    if (s.lux !== undefined) rows.push(["elec.light", num(s.lux, 0), "lx"]);
+    if (s.dark !== undefined) rows.push(["elec.dark", yes(s.dark), ""]);
+    if (s.out_V !== undefined) rows.push(["elec.reads", num(s.out_V, 2), "V"]);
+    if (s.accel_g) rows.push(["elec.accel", xyz(s.accel_g), "g"], ["elec.gyro", xyz(s.gyro_dps ?? []), "°/s"]);
+    return <Figures key={id} name={name} bad={!s.powered ? t("elec.noPower") : s.reaches_program === false ? t("elec.unheard") : ""} rows={s.powered ? rows : []} />;
   }
   const s = state as BoardState;
   return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div></li>;

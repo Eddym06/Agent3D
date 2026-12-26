@@ -112,11 +112,16 @@ def store(doc: Document, data: Electronics) -> None:
         doc.ext.pop(KEY, None)
 
 
-def program(files: dict[str, str]) -> Program:
+def program(files: dict[str, str], board: str) -> Program:
     try:
-        return Program(files={k: v.replace("\r\n", "\n") for k, v in files.items()})
+        return Program(board=board, files={k: v.replace("\r\n", "\n") for k, v in files.items()})
     except ValidationError as exc:
         raise A3DError("params_invalid", exc.errors()[0]["msg"].removeprefix("Value error, "), status=422) from exc
+
+
+def board_of(data: Electronics, cid: str) -> str:
+    """Para qué placa se compila. Lo que no es una placa lo rechaza `check` con su explicación."""
+    return str(data.known[component(data, cid).type].get("board", "arduino:avr:uno"))
 
 
 def absent(ident: str, known: list[str], what: str = "el componente") -> A3DError:

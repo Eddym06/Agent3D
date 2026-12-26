@@ -8,17 +8,20 @@ import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
 import { hasModel, libraryModel } from "./library";
 import { build, type Model, wireColor, wireCurve, wireGeometry } from "./models";
+import { type Sight, sight } from "./sense";
 import { benchOf, circuitOf, enterBench, saveDraft, useElectronics } from "./state";
-import type { Catalog, Circuit } from "./types";
+import type { Catalog, Circuit, SensorState } from "./types";
 
 const ONE = new Vector3(1, 1, 1);
 
 /** Todo lo que se ve del circuito. `place` lo pega a sus piezas; `show` pone el estado de lo encendido. */
 function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
-  const root = new Group(), models = new Map<string, Model>();
+  const root = new Group(), models = new Map<string, Model>(), sights = new Map<string, Sight>();
   for (const [id, c] of Object.entries(circuit.components)) {
     const spec = catalog[c.type];
     if (!spec) continue;
+    const seen = spec.sensor && sight(spec.sensor);
+    if (seen) { sights.set(id, seen); root.add(seen.group); }
     if (c.pose) {
       const wired = new Set(Object.values(circuit.wires).flatMap((w) => [w.from, w.to]).filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)));
       const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(c.type, spec);
@@ -71,15 +74,19 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
   const off = scene.addLayer("electronics", root);
   return {
     place,
+    /** Lo que se mueve solo mientras algo está encendido. */
+    tick: (now: number) => { let busy = false; for (const s of sights.values()) busy = s.tick(now) || busy; return busy; },
     show: () => {
       const bench = benchOf();
       let changed = false;
       for (const [id, m] of models) changed = m.update(bench?.components[id] ?? null) || changed;
+      for (const [id, s] of sights) changed = s.update((bench?.components[id] as SensorState | undefined) ?? null, frame(id)) || changed;
       return changed;
     },
     dispose: () => {
       off();
       models.forEach((m) => m.dispose());
+      sights.forEach((s) => s.dispose());
       wires.forEach(({ mesh }) => { mesh.geometry.dispose(); mesh.material.dispose(); });
     },
   };
@@ -100,7 +107,7 @@ export function Stage() {
       draw();
       scene.invalidate();
       const offs = [useLive.subscribe(draw)];
-      if (physics) offs.push(scene.onFrame(() => void view.place()));
+      if (physics) offs.push(scene.onFrame(() => { view.place(); if (view.tick(performance.now())) scene.invalidate(); }));
       return () => { offs.forEach((f) => f()); view.dispose(); scene.invalidate(); };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

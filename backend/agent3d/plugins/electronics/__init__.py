@@ -23,7 +23,7 @@ from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
 from .kinds import checked
 from .link import NAME, Bench, programs
-from .net import review
+from .net import RUNS, review
 from .schema import (
     Component,
     Drives,
@@ -31,6 +31,7 @@ from .schema import (
     Program,
     Wire,
     absent,
+    board_of,
     catalog,
     check,
     load,
@@ -121,7 +122,7 @@ def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
             placed.append(cid)
     data.wires |= p.wires
     for cid, x in p.programs.items():
-        data.programs[cid] = program(x.files)
+        data.programs[cid] = program(x.files, board_of(data, cid))
     check(data, ctx.doc, {*p.components, *p.wires})
     _place(ctx, data, placed)
     for wid in p.wires:
@@ -204,6 +205,8 @@ def start(ctx: Context, p: StartParams) -> dict[str, Any]:
         raise A3DError("electronics_empty", "No hay ningún circuito.", hint="Móntalo con electronics.apply.")
     if not ready:
         raise A3DError("no_program", "Ninguna placa tiene programa.", hint="Escríbelo con firmware.set_program.")
+    if other := next((cid for cid in ready if data.programs[cid].board not in RUNS), None):
+        raise A3DError("cannot_run", f"Agent3D todavía no ejecuta programas de «{data.components[other].type}».", hint="Prueba el montaje con un arduino_uno o un arduino_nano.")
     firmware = {}
     for cid in ready:
         report = build.stored(ctx.app.project.results, cid, data.programs[cid]) or compile_and_store(ctx, cid, data.programs[cid])
@@ -239,9 +242,15 @@ class ReadParams(Params):
     seconds: float = Field(0, ge=0, le=20, description="Deja pasar antes este tiempo simulado, s")
 
 
+def sectors(scan: list[int]) -> list[int | None]:
+    n = len(scan)
+    return [min((mm for mm in scan[i * n // 12 : (i + 1) * n // 12] if mm > 0), default=None) for i in range(12)]
+
+
 @command("electronics.read", "Leer el montaje encendido", blocking=True, examples=[{"seconds": 3}])
 def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
-    """Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, juntas y avisos.
+    """Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, lo que
+    ve cada sensor, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha.
     Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los
     textos que se pudieron leer en cada pantalla y lo que salió por serie. Úsala para comprobar que el programa hace lo que debe."""
     live, bench = running(ctx.app)
@@ -253,6 +262,8 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     for state in links.get("components", {}).values():
         for heavy in ("cells", "glyphs", "serial_total"):
             state.pop(heavy, None)
+        if "scan" in state:
+            state["sectors_mm"] = sectors(state.pop("scan"))
         if "serial" in state:
             state["serial"] = state["serial"][-1500:]
     joints = [{k: j[k] for k in ("id", "name", "value", "unit", "goal", "saturated") if k in j} for j in out["joints"]]

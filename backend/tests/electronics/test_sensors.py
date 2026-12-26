@@ -27,8 +27,8 @@ PINS = {"hc_sr04": {"TRIG": "D7", "ECHO": "D8"}, "dht22": {"DATA": "D4"}, "ir_ob
 def bench(rt, run, job, emulator):
     """Enciende un sensor con su programa. Devuelve cómo preguntar: una letra, y lo que contesta."""
 
-    def _bench(kind, position=(0, 0, 200), quat=FLAT, part=None, program="sensores", pins=None, anchors=(), **props):
-        kit = {"uno": {"type": "arduino_uno"}, "s": {"type": kind, "props": props, **({"pose": {"position": position, "quat": quat}} if position else {}), **({"part": part} if part else {})}}
+    def _bench(kind, position=(0, 0, 200), quat=FLAT, part=None, program="sensores", pins=None, anchors=(), board="arduino_uno", **props):
+        kit = {"uno": {"type": board}, "s": {"type": kind, "props": props, **({"pose": {"position": position, "quat": quat}} if position else {}), **({"part": part} if part else {})}}
         wires = {f"w{i}": {"from": f"uno.{a}", "to": f"s.{b}"} for i, (b, a) in enumerate((pins or PINS[kind]).items())}
         wires |= {"g": {"from": "uno.GND", "to": "s.COM"}} if kind == "limit_switch" else {"v": {"from": "uno.5V", "to": "s.VCC"}, "g": {"from": "uno.GND", "to": "s.GND"}}
         out = run("electronics.apply", components=kit, wires=wires, programs={"uno": {"files": {"main.ino": (HERE / f"{program}.ino").read_text("utf-8")}}})
@@ -164,6 +164,7 @@ def test_lidar_finds_the_nearest_thing_and_where_it_is(bench, add):
     assert near == pytest.approx(700, abs=2) and angle == pytest.approx(90, abs=4) and good > 300 and bad <= 2
     s = read["components"]["s"]
     assert s["turns"] >= 15 and s["nearest_mm"] == near and s["reaches_program"]
+    assert s["sectors_mm"][2] == near and s["sectors_mm"][6] is None and "scan" not in s
 
 
 def test_lidar_needs_a_real_serial_port(bench):
@@ -173,3 +174,8 @@ def test_lidar_needs_a_real_serial_port(bench):
 
 def test_light_colours():
     assert lightness("#ffffff") == 1 and lightness("#000000") == 0.02 and Material(id="x", name="x", density=1).color
+
+
+def test_a_nano_runs_programs_too(bench, add):
+    add("p_wall", Box(10, 3000, 3000), pos=(313.6 + 5, 0, 200))
+    assert int(bench("hc_sr04", quat=FRONT, anchors=["p_wall"], board="arduino_nano")("u")[0][1]) == pytest.approx(300 * 5.82, rel=0.02)

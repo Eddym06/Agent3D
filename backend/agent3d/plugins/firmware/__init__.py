@@ -12,7 +12,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ..electronics.schema import check, component, load, program, store
+from ..electronics.schema import board_of, check, component, load, program, store
 from . import arduino, build
 
 
@@ -33,7 +33,7 @@ def set_program(ctx: Context, p: ProgramParams) -> dict[str, Any]:
             files.pop(name, None)
         else:
             files[name] = text
-    data.programs[p.component] = program(files)
+    data.programs[p.component] = program(files, board_of(data, p.component))
     check(data, ctx.doc, set())
     store(ctx.doc, data)
     return {"files": {k: len(v.splitlines()) for k, v in files.items()}}

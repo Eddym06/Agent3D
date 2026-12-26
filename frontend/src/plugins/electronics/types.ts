@@ -1,11 +1,15 @@
 import type { Pose } from "../../core/contract.gen";
 import type { Vec3 } from "../../core/scene";
 
-export interface PinSpec { role: "source" | "ground" | "gpio" | "power" | "signal" | "bus" | "motor" | "output" | "none"; bus?: "sda" | "scl"; volts?: number; at: Vec3; out?: Vec3 }
+export interface PinSpec { role: "source" | "ground" | "gpio" | "power" | "signal" | "bus" | "motor" | "output" | "data" | "none"; bus?: "sda" | "scl"; volts?: number; at: Vec3; out?: Vec3 }
 export interface PropSpec { default: number | string; min?: number; max?: number; unit?: string; text: string; options?: string[] }
 export interface TypeSpec {
-  name: string; kind: "board" | "servo" | "lcd" | "battery" | "motor" | "driver"; about: string; size: Vec3; exit: Vec3; props: Record<string, PropSpec>; pins: Record<string, PinSpec>;
-  figures: { what: string; value: string; source?: string; assumed?: boolean }[]; lcd?: LcdSpec; battery?: { count: number };
+  name: string; kind: "board" | "servo" | "lcd" | "battery" | "motor" | "driver" | "sensor"; about: string; size: Vec3; exit: Vec3; props: Record<string, PropSpec>; pins: Record<string, PinSpec>;
+  figures: { what: string; value: string; source?: string; assumed?: boolean }[]; lcd?: LcdSpec; battery?: { count: number }; sensor?: SensorSpec;
+}
+export interface SensorSpec {
+  device: "ultrasonic" | "distance_analog" | "distance_switch" | "reflect" | "motion_ir" | "climate" | "light" | "imu" | "contact" | "lidar";
+  eye: { at: Vec3; way: Vec3 }; half_deg?: number;
 }
 export interface LcdSpec { columns: number; rows: number; view: [number, number]; dot: [number, number]; dot_pitch: [number, number]; pitch: [number, number] }
 export type Catalog = Record<string, TypeSpec>;
@@ -23,6 +27,11 @@ export interface ServoState { powered: boolean; signal: boolean; pulse_us: numbe
 export interface BatteryState { volts: number; current_mA: number; charge_pct: number; hours_left?: number }
 export interface MotorState { powered: boolean; volts: number; rpm: number; turns: number; current_mA: number; torque_mNm: number; stalled: boolean }
 export interface DriverState { powered: boolean; volts: number; logic_volts: number; outputs_mA: Record<string, number> }
-export type PartState = BoardState | ServoState | LcdState | BatteryState | MotorState | DriverState;
+/** Cada sensor manda solo lo suyo. `hit` es el punto que ve, en el mundo; `scan`, una vuelta del LiDAR en mm. */
+export interface SensorState {
+  powered: boolean; distance_mm?: number | null; hit?: Vec3 | null; out_V?: number; detected?: boolean; dark?: boolean; times?: number; temp_C?: number; humidity_pct?: number;
+  lux?: number; accel_g?: Vec3; gyro_dps?: Vec3; pressed?: boolean; nearest_mm?: number | null; nearest_deg?: number; turns?: number; reaches_program?: boolean; scan?: number[];
+}
+export type PartState = SensorState | BoardState | ServoState | LcdState | BatteryState | MotorState | DriverState;
 export interface LcdState { powered: boolean; lines: string[]; backlight: boolean; on: boolean; cells: number[][] | null; glyphs: number[] | null }
 export interface BenchState { components: Record<string, PartState>; warnings: Warn[]; fault?: string; lost?: boolean }

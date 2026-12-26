@@ -115,6 +115,7 @@ class Circuit:
         return next((b for b in sorted(found[0] & found[1]) if self.common(cid, b)), None)
 
 
+RUNS = {"arduino:avr:uno", "arduino:avr:nano"}  # Placas con un ATmega328P, que es lo que se emula
 Say = Callable[..., None]
 
 
@@ -241,6 +242,9 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
                     fix="Deja solo uno.")
             led.setdefault(c.drives.joint, cid)
         if spec["kind"] == "board":
+            if data.programs.get(cid) and data.programs[cid].files and spec["board"] not in RUNS:
+                say("cannot_run", "error", f"«{name(cid)}» se puede montar y cablear, pero Agent3D todavía no ejecuta sus programas.", cid,
+                    fix="Para probar el programa, usa un arduino_uno o un arduino_nano.")
             if not data.programs.get(cid) or not data.programs[cid].files:
                 say("no_program", "warning", f"«{name(cid)}» no tiene programa.", cid, fix="Escríbelo con firmware.set_program.")
             continue
