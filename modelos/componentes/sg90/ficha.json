@@ -1,0 +1,15 @@
+{
+ "componente": "microservo SG90 de engranajes de plástico, 180°",
+ "unidades": "mm",
+ "origen": "en el eje de salida, a la altura de la tapa del cuerpo; el eje mira a +Z y el cuerpo sigue hacia +X",
+ "medidas": {"cuerpo": [23.0, 12.2, 22.5], "alto_total_sin_brazo": 29.0, "orejas_largo": 32.5, "orejas_z": [-6.5, -4.0], "agujeros_oreja": [[-8.5, 0], [19.3, 0]], "agujero_diametro": 2.0, "torreta_z": [0, 4.0], "estriado_diametro": 4.8, "estriado_z": [4.06, 6.5], "brazo_largo": 19.0, "brazo_z": [4.7, 8.7]},
+ "limites": [["x", -20.0, 22.0], ["y", -20.0, 20.0], ["z", -22.8, 9.2]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "eje": {"en": [0, 0, 0]}, "brazo": {"en": [0, 0, 0]}},
+ "pines": {"GND": {"en": [-7.5, -1.3, -19], "sale": [-1, 0, 0]}, "VCC": {"en": [-7.5, 0, -19], "sale": [-1, 0, 0]}, "SIG": {"en": [-7.5, 1.3, -19], "sale": [-1, 0, 0]}},
+ "marcas": {"tornillo_1": {"en": [-8.5, 0, -4], "mira": [0, 0, 1]}, "tornillo_2": {"en": [19.3, 0, -4], "mira": [0, 0, 1]}, "salida": {"en": [0, 0, 6.5], "mira": [0, 0, 1]}},
+ "mueve": [{"nodo": "eje", "gira": [0, 0, 1], "de": -90, "a": 90}, {"nodo": "brazo", "gira": [0, 0, 1], "de": -90, "a": 90}],
+ "luces": [],
+ "maximos": {"triangulos": 30000, "mallas": 16, "kB": 1500},
+ "fuentes": {"cuerpo (23 × 12,2) y alto_total (29)": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
+ "estimado": ["sitio del eje en el cuerpo", "orejas y separación de agujeros (27,8 mm)", "torreta, estriado y brazo", "sitio de los pines", "disposición interna de motor, PCB y engranajes blancos"]
+}

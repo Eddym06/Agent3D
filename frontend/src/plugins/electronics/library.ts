@@ -1,9 +1,10 @@
 /** Componentes con modelo propio: `library/TIPO/modelo.glb`, uno por carpeta. Añadir uno no toca este archivo; solo lo que se mueve o se enciende. */
-import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { CanvasTexture, Group, type Material, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, SRGBColorSpace } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CASTER_LAYER } from "../viewer/ground";
+import { drawLcd } from "./lcd";
 import type { Model } from "./models";
-import type { BatteryState, BoardState, Component, DriverState, MotorState, SensorState, ServoState, TypeSpec } from "./types";
+import type { BatteryState, BoardState, Component, DriverState, LcdState, MotorState, SensorState, ServoState, TypeSpec } from "./types";
 
 const FILES = import.meta.glob<string>("./library/*/modelo.glb", { query: "?url", import: "default", eager: true });
 const url = (type: string) => FILES[`./library/${type}/modelo.glb`];
@@ -44,7 +45,7 @@ const watch = <T,>(read: (state: unknown) => T, set: (value: T) => void): Update
   return (state) => { const now = read(state); if (now === last) return false; last = now; set(now); return true; };
 };
 
-async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component, wired: Set<string>, own: (m: MeshStandardMaterial) => void): Promise<Update> {
+async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component, wired: Set<string>, own: (m: { dispose(): void }) => void): Promise<Update> {
   const node = (name: string) => root.getObjectByName(name), prop = (key: string) => c.props[key] ?? spec.props[key]?.default;
   const turn = (names: string[], angle: number) => { for (const n of names) { const o = node(n); if (o) o.rotation.z = angle; } };
   /** Una luz es un material con nombre. Se copia: las demás copias del modelo no se encienden con ella. */
@@ -92,12 +93,40 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     if (press) works.push(watch((s) => Boolean(read(s)?.pressed), (down) => { press.rotation.y = rest + (down ? (6 * Math.PI) / 180 : 0); }));
     return (s) => works.map((f) => f(s)).some(Boolean);
   }
+  if (spec.kind === "lcd" && spec.lcd) {
+    const lcdSpec = spec.lcd, scale = 14, screen = node("pantalla");
+    let mesh: Mesh | null = null;
+    screen?.traverse((o) => { if (!mesh && o instanceof Mesh) mesh = o; });
+    if (!mesh) return () => false;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(lcdSpec.view[0] * scale);
+    canvas.height = Math.round(lcdSpec.view[1] * scale);
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+    const material = new MeshBasicMaterial({ map, toneMapped: false });
+    own(map);
+    own(material);
+    drawLcd(canvas, null, lcdSpec, scale);
+    (mesh as Mesh).material = material as Material;
+    (mesh as Mesh).castShadow = false;
+    let last = "";
+    return (state) => {
+      const s = state as LcdState | null;
+      const now = JSON.stringify([s?.cells, s?.glyphs, s?.backlight]);
+      if (now === last) return false;
+      last = now;
+      drawLcd(canvas, s, lcdSpec, scale);
+      map.needsUpdate = true;
+      return true;
+    };
+  }
   return () => false;
 }
 
 /** El modelo llega un momento después: `ready` avisa para volver a dibujar. */
 export function libraryModel(type: string, spec: TypeSpec, c: Component, wired: Set<string>, ready: () => void): Model {
-  const group = new Group(), trash: MeshStandardMaterial[] = [];
+  const group = new Group(), trash: { dispose(): void }[] = [];
   let gone = false, update: Update | null = null;
   void load(type).then(async (scene) => {
     const root = scene.clone();

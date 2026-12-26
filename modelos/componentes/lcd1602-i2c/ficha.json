@@ -1,0 +1,25 @@
+{
+ "componente": "pantalla LCD 1602 (16×2 caracteres) con adaptador I2C PCF8574",
+ "unidades": "mm",
+ "origen": "en el centro de la placa principal, cara trasera (z = 0); la pantalla mira a +Z y el texto sube hacia +Y",
+ "medidas": {"pcb": [80.0, 36.0, 1.6], "marco": [71.3, 26.4, 7.0], "ventana": [64.5, 16.4], "taladros_entre_centros": [75.0, 31.0], "taladro_diametro": 3.2, "adaptador_i2c": [41.5, 19.0, 1.6]},
+ "limites": [["x", -41.5, 40.5], ["y", -18.5, 18.5], ["z", -11.5, 9.2]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "adaptador": {"en": [0, 0, 0]}, "pantalla": {"en": [0, 0, 0]}},
+ "pines": {
+  "GND": {"en": [-41, 12.5, -5], "sale": [-1, 0, 0]},
+  "VCC": {"en": [-41, 10, -5], "sale": [-1, 0, 0]},
+  "SDA": {"en": [-41, 7.5, -5], "sale": [-1, 0, 0]},
+  "SCL": {"en": [-41, 5, -5], "sale": [-1, 0, 0]}
+ },
+ "marcas": {
+  "taladro_1": {"en": [-37.5, -15.5, 1.6], "mira": [0, 0, 1]},
+  "taladro_2": {"en": [37.5, -15.5, 1.6], "mira": [0, 0, 1]},
+  "taladro_3": {"en": [-37.5, 15.5, 1.6], "mira": [0, 0, 1]},
+  "taladro_4": {"en": [37.5, 15.5, 1.6], "mira": [0, 0, 1]}
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": {"triangulos": 40000, "mallas": 20, "kB": 1500},
+ "fuentes": {"medidas (80 × 36 mm) y ventana (64,5 × 16,4 mm)": "https://datasheet.sic-components.com/acm1602kc.pdf"},
+ "estimado": ["posición exacta del adaptador I2C, potenciómetro, puente de luz y chip PCF8574", "pestañas metálicas del marco negro", "gotas epoxi traseras (COB)", "sitio de los 4 pines acodados"]
+}

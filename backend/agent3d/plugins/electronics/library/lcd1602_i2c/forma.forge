@@ -1,0 +1,23 @@
+forgedown 1
+// @título: Pantalla LCD 1602 por I2C (comprada), con cuatro taladros de montaje
+// @tornillos: Cuatro M2.5 o M3 en las esquinas, a 75 × 31 mm: puntos placa.taladro_1 a placa.taladro_4.
+// @montaje: Origen en el centro de la placa, cara trasera (z = 0); la pantalla mira a +Z y el texto sube hacia +Y. El adaptador I2C sobresale hasta z = -10,5 mm por detrás y los 4 pines acodados salen por -X en z = -5 mm: deja al menos 12 mm libres atrás y 10 mm a la izquierda.
+// @caras: placa.pcb.bottom (apoyo trasero), placa.pcb.top (frente de la PCB), placa.marco.top (cara frontal del marco metálico).
+// @nota: La ventana visible es de 64,5 × 16,4 mm y el marco metálico mide 71,3 × 26,4 mm. Deja un hueco frontal de 72 × 27 mm si empotras la pantalla.
+assembly "Pantalla LCD 1602 por I2C" {
+  piece placa "Pantalla LCD 1602 I2C" {
+    supply buy
+    material abs
+    weighs 36 g
+    pcb       = add box [80, 36, 1.6] mm at [0, 0, 0] mm
+    marco     = add box [71.3, 26.4, 7.0] mm at [0, 0, 1.6] mm
+    tira      = add box [39.0, 2.5, 4.4] mm at [-12.75, 15.5, -4.3] mm
+    adaptador = add box [41.5, 19.0, 1.6] mm at [-16.5, 6.5, -5.8] mm
+    taladros  = cut cylinder d 3.2 mm h 4 mm at [[-37.5, -15.5, -1], [37.5, -15.5, -1], [-37.5, 15.5, -1], [37.5, 15.5, -1]] mm
+    taladro_1 = mount axis d 3.2 mm at [-37.5, -15.5, 0] mm dir z
+    taladro_2 = mount axis d 3.2 mm at [37.5, -15.5, 0] mm dir z
+    taladro_3 = mount axis d 3.2 mm at [-37.5, 15.5, 0] mm dir z
+    taladro_4 = mount axis d 3.2 mm at [37.5, 15.5, 0] mm dir z
+  }
+  place placa at [0, 0, 0]
+}

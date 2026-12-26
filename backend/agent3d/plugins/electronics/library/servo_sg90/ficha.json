@@ -15,13 +15,24 @@
   "VCC": {"role": "power", "min": 4.0, "max": 6.0, "at": [-7.5, 0, -19]},
   "SIG": {"role": "signal", "at": [-7.5, 1.3, -19]}
  },
- "servo": {"travel_deg": 180, "deg_per_s": 600, "torque_Nm": 0.1765, "dead_us": 10, "idle_mA": 10, "stall_mA": 650, "silence_ms": 100, "loose": 0.2},
+ "servo": {
+  "travel_deg": 180,
+  "volts": [4.8, 6.0],
+  "torque_Nm": [0.1765, 0.1765],
+  "deg_per_s": [600, 600],
+  "dead_us": 10,
+  "idle_mA": 10,
+  "stall_mA": 650,
+  "silence_ms": 100,
+  "loose": 0.2
+ },
  "figures": [
   {"what": "Medidas", "value": "23 × 12,2 × 29 mm, 9 g", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
   {"what": "Par máximo a 4,8 V", "value": "1,8 kgf·cm (0,1765 N·m)", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
   {"what": "Velocidad sin carga a 4,8 V", "value": "0,1 s cada 60° (600 °/s)", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
   {"what": "Banda muerta", "value": "10 µs", "source": "https://static.rapidonline.com/pdf/37-1330t.pdf"},
   {"what": "Centro", "value": "1500 µs", "source": "https://bit.nkust.edu.tw/~csshieh/teach/111A/mc/datasheet/SG90.pdf"},
+  {"what": "Par y velocidad a 6 V", "value": "se repiten las cifras de 4,8 V (0,1765 N·m y 600 °/s) como supuesto prudente porque la hoja solo da datos a 4,8 V", "assumed": true},
   {"what": "Pulsos en los extremos", "value": "500 y 2500 µs; las hojas no coinciden (500 a 2400, o 1000 a 2000) y cada servo varía", "assumed": true},
   {"what": "Tensión admitida", "value": "de 4 a 6 V; la hoja solo da 4,8 V", "assumed": true},
   {"what": "Corriente", "value": "10 mA quieto y 650 mA bloqueado, proporcional al par", "assumed": true},

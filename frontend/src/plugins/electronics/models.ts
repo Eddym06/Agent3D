@@ -1,10 +1,9 @@
-/** Modelos propios de los componentes, hechos con formas simples y medidas del catálogo. Sin marcas ni piezas de terceros. */
+/** Modelos propios de reserva y geometría de cables. Sin marcas ni piezas de terceros. */
 import {
-  BoxGeometry, type BufferGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, SRGBColorSpace,
+  BoxGeometry, type BufferGeometry, CatmullRomCurve3, Group, type Material, Mesh, MeshStandardMaterial,
   TubeGeometry, Vector3,
 } from "three";
-import { drawLcd } from "./lcd";
-import type { LcdState, ServoState, TypeSpec } from "./types";
+import type { TypeSpec } from "./types";
 
 export interface Model { group: Group; update: (state: unknown) => boolean; dispose: () => void }
 
@@ -22,87 +21,10 @@ class Kit {
     return mesh;
   }
   box(m: Material, size: [number, number, number], at: [number, number, number], parent?: Group) { return this.add(new BoxGeometry(...size), m, ...at, parent); }
-  rod(m: Material, r: number, h: number, at: [number, number, number], parent?: Group) { const x = this.add(new CylinderGeometry(r, r, h, 28), m, ...at, parent); x.rotation.x = Math.PI / 2; return x; }
-  /** Placa con las esquinas redondeadas y sus agujeros de montaje. La cara de abajo queda en z. */
-  plate(m: Material, w: number, h: number, r: number, thick: number, z: number, holes: [number, number, number][] = []) {
-    const s = new Shape(), x = w / 2, y = h / 2;
-    s.moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false).lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false)
-      .lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false).lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
-    for (const [hx, hy, hr] of holes) s.holes.push(new Path().absarc(hx, hy, hr, 0, Math.PI * 2, true));
-    return this.add(new ExtrudeGeometry(s, { depth: thick, bevelEnabled: false, curveSegments: 12 }), m, 0, 0, z);
-  }
-  /** Dibujo pegado a una cara que mira a +Z. */
-  decal(w: number, h: number, at: [number, number, number], scale: number, paint: (c: CanvasRenderingContext2D) => void, lit = false) {
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    const c = canvas.getContext("2d");
-    if (c) { c.setTransform(scale, 0, 0, scale, 0, 0); paint(c); }
-    const map = this.own(new CanvasTexture(canvas));
-    map.colorSpace = SRGBColorSpace;
-    map.anisotropy = 8;
-    const m = lit ? new MeshBasicMaterial({ map, toneMapped: false }) : new MeshStandardMaterial({ map, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
-    const mesh = this.add(new PlaneGeometry(w, h), m, ...at);
-    mesh.castShadow = false;
-    return { mesh, map, canvas };
-  }
   done(update: Model["update"] = () => false): Model { return { group: this.group, update, dispose: () => this.trash.forEach((x) => x.dispose()) }; }
 }
 
-function servo(): Model {
-  const k = new Kit(), body = mat("#3f6f9f", 0.38), white = mat("#eceae4", 0.45), dark = mat("#1c1e20", 0.7);
-  // Eje en el origen y tapa en z = 0. El cuerpo sigue hacia +X.
-  k.box(body, [23, 12.2, 22.5], [5.6, 0, -11.25]);
-  k.box(body, [32.4, 12.2, 2.4], [5.6, 0, -5.6]);
-  k.rod(body, 5.9, 4, [0, 0, 2]);
-  k.rod(body, 2.9, 4, [6.2, 0, 2]);
-  for (const x of [-8.3, 19.5]) k.rod(dark, 1.05, 2.6, [x, 0, -5.6]);
-  k.box(dark, [2.4, 4.4, 1.6], [-6.6, 0, -19]);
-  const horn = new Group();
-  k.group.add(horn);
-  k.rod(white, 3.4, 3.4, [0, 0, 5.4], horn);
-  k.box(white, [14, 4, 1.5], [8, 0, 6.3], horn);
-  k.rod(white, 2, 1.5, [15, 0, 6.3], horn);
-  k.rod(mat("#8b9094", 0.3, 0.9), 1.4, 0.5, [0, 0, 7.3], horn);
-  let last = NaN;
-  horn.rotation.z = Math.PI / 2;
-  return k.done((state) => {
-    const angle = (state as ServoState | null)?.angle_deg ?? 90;
-    if (angle === last) return false;
-    last = angle;
-    horn.rotation.z = (angle * Math.PI) / 180;
-    return true;
-  });
-}
-
-function lcd(spec: TypeSpec): Model {
-  const k = new Kit(), [w, h] = spec.size, s = spec.lcd!, frame = mat("#1d2022", 0.45, 0.4), scale = 14;
-  k.plate(mat("#2c5e34", 0.55), w, h, 1.5, 1.6, 0, [-1, 1].flatMap((x) => [-1, 1].map((y) => [x * 37.5, y * 15.5, 1.6] as [number, number, number])));
-  const [vw, vh] = s.view;
-  k.box(frame, [71.3, (26.4 - vh) / 2, 7], [0, vh / 2 + (26.4 - vh) / 4, 5.1]);
-  k.box(frame, [71.3, (26.4 - vh) / 2, 7], [0, -vh / 2 - (26.4 - vh) / 4, 5.1]);
-  k.box(frame, [(71.3 - vw) / 2, 26.4, 7], [vw / 2 + (71.3 - vw) / 4, 0, 5.1]);
-  k.box(frame, [(71.3 - vw) / 2, 26.4, 7], [-vw / 2 - (71.3 - vw) / 4, 0, 5.1]);
-  const glass = k.decal(vw, vh, [0, 0, 7.6], scale, () => {}, true);
-  drawLcd(glass.canvas, null, s, scale);
-  // Adaptador I2C en la espalda, con sus cuatro pines a la izquierda.
-  k.box(mat("#23262a", 0.6), [41.5, 19, 1.6], [-17, 6.5, -5]);
-  k.box(mat("#121416"), [10, 7.6, 2.4], [-18, 5, -7]);
-  k.box(mat("#2f62a8", 0.5), [6.6, 6.6, 4.6], [-4, 5, -8]);
-  k.box(mat("#121416"), [2.5, 10.4, 2.5], [-37, 8.75, -5]);
-  for (const p of Object.values(spec.pins)) k.box(mat("#d6b866", 0.3, 0.9), [5, 0.64, 0.64], [p.at[0] + 1.4, p.at[1], p.at[2]]);
-  let last = "";
-  return k.done((state) => {
-    const now = JSON.stringify([(state as LcdState | null)?.cells, (state as LcdState | null)?.glyphs, (state as LcdState | null)?.backlight]);
-    if (now === last) return false;
-    last = now;
-    drawLcd(glass.canvas, state as LcdState | null, s, scale);
-    glass.map.needsUpdate = true;
-    return true;
-  });
-}
-
-/** Sin modelo propio ni dibujo: una caja con sus medidas, para que al menos se vea dónde está. */
+/** Sin modelo propio: una caja con sus medidas, para que al menos se vea dónde está. */
 function plain(spec: TypeSpec): Model {
   const k = new Kit(), [w, h, d] = spec.size;
   // Sin modelo propio, una caja con sus medidas: sobre el origen, o bajo el eje si es lo que gira
@@ -110,8 +32,8 @@ function plain(spec: TypeSpec): Model {
   return k.done();
 }
 
-export function build(type: string, spec: TypeSpec): Model {
-  return type === "servo_sg90" ? servo() : spec.kind === "lcd" ? lcd(spec) : plain(spec);
+export function build(_type: string, spec: TypeSpec): Model {
+  return plain(spec);
 }
 
 // --- Cables -----------------------------------------------------------------------------------
