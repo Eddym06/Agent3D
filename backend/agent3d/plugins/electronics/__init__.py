@@ -21,6 +21,7 @@ from ..firmware import arduino, build
 from ..motion.kinematics import pose_matrix
 from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
+from . import devices as piezas
 from .kinds import checked
 from .link import NAME, Bench, programs
 from .net import RUNS, review
@@ -46,8 +47,9 @@ _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
 @command("electronics.catalog", "Catálogo de componentes")
 def catalog_(ctx: Context) -> dict[str, Any]:
     """Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada
-    cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN."""
-    return {"types": load(ctx.doc).known, "note": NOTE}
+    cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN. `devices` es la
+    lista de piezas sueltas (resistencia, diodo, transistor, puerta...) con sus cifras para electronics.transient."""
+    return {"types": load(ctx.doc).known, "devices": piezas.catalog(), "note": NOTE}
 
 
 class ComponentIn(Params):
@@ -269,3 +271,58 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     joints = [{k: j[k] for k in ("id", "name", "value", "unit", "goal", "saturated") if k in j} for j in out["joints"]]
     return {"time_s": out["time_s"], "paused": out["paused"], **links, "during": during, "joints": joints, "contacts": out["contacts"], "note": NOTE,
             **({"broken": out["broken"]} if "broken" in out else {})}
+
+
+class SpiceParams(Params):
+    netlist: str = Field(min_length=10, max_length=200_000,
+                         description="Circuito SPICE: título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib")
+    probes: list[str] = Field([], max_length=24, description="Nudos o corrientes: v(out), i(v1), @r1[i]. Vacío = todos los nudos y corrientes de fuente")
+    timeout: float = Field(20, gt=0, le=120, description="Tiempo máximo de cálculo, s")
+
+
+@command("electronics.spice", "Simular un circuito con ngspice", job=True,
+         examples=[{"netlist": "divisor\nV1 in 0 DC 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end", "probes": ["v(out)", "i(v1)"]}])
+def spice_(ctx: Context, p: SpiceParams) -> dict[str, Any]:
+    """Simula un circuito en texto SPICE con ngspice y devuelve las curvas pedidas con sus unidades: op da valores, tran tiempo en s,
+    dc el barrido y ac magnitud y fase respecto a la frecuencia. Cada curva trae `x`, `y`, `unit`, `x_unit`, `points`, `kept`,
+    `reduced` y, si se redujo, `max_error`. No certifica el montaje real: depende de los modelos y del paso. Hace falta KiCad o
+    AGENT3D_NGSPICE."""
+    from . import spice
+
+    ctx.job.progress(None, "Simulando con ngspice")
+    out = spice.run_isolated(p.netlist, p.probes, p.timeout)
+    ctx.job.progress(1.0, "Simulación terminada")
+    return out
+
+
+_TRANSIENT_EXAMPLE = {
+    "circuit": {
+        "elements": [
+            {"id": "v1", "kind": "vsource", "pins": {"+": "in", "-": "0"}, "props": {"dc": 10}},
+            {"id": "r1", "kind": "resistor", "pins": {"1": "in", "2": "out"}, "props": {"ohms": 1000}},
+            {"id": "c1", "kind": "capacitor", "pins": {"1": "out", "2": "0"}, "props": {"farads": 1e-6}},
+        ],
+        "options": {"duration": 5e-3},
+    },
+    "probes": ["out"],
+}
+
+
+class TransientParams(Params):
+    circuit: dict[str, Any] = Field(description="elements con id, kind, pins y props; options con duration (s), dt_max, reltol... Nudo 0 es masa")
+    probes: list[str] = Field([], max_length=24, description="Nudos o i:ID de pieza o fuente. Vacío = todos los nudos")
+
+
+@command("electronics.transient", "Simular piezas sueltas", job=True, examples=[_TRANSIENT_EXAMPLE])
+def transient_(ctx: Context, p: TransientParams) -> dict[str, Any]:
+    """Calcula en el tiempo un circuito de piezas sueltas (electronics.catalog trae `devices`): resistencias, condensadores,
+    bobinas, diodos, transistores, MOSFET, tiristor, triac, optoacoplador, relé, fusible, operacional, regulador, comparador y
+    puertas, con umbrales, retardos, temperatura y rotura si `breaks`. Fuentes vsource e isource: dc, pulse, sine o pwl.
+    Devuelve las curvas `time` y `signals`, el estado y avisos de cada pieza, pasos y veces el tiempo real. Backward Euler con
+    paso adaptativo: aproximado, mira `docs/reports/electronica/piezas.md`; no es una certificación."""
+    from . import transient as motor
+
+    ctx.job.progress(None, "Simulando piezas sueltas")
+    out = motor.simulate(p.circuit, p.probes or None)
+    ctx.job.progress(1.0, "Simulación terminada")
+    return out

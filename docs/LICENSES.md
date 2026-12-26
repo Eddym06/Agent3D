@@ -130,6 +130,7 @@ Comprobado el 24-12-2026. El jardín reutiliza la teca ya procesada del taller. 
 ## Programas externos (nunca se importan ni se incluyen en el repo)
 | Programa | Licencia | Cómo se usa |
 |---|---|---|
+| ngspice 46 (biblioteca compartida que trae KiCad 10.0.4) | Sin confirmar: hay que comprobar la licencia que declara su distribución antes de redistribuirla | programa externo, no incluido; se carga con ctypes y se ejecuta en un proceso aparte |
 | Gmsh 4.15.0 | GPL-2.0-or-later (conda-forge) | Proceso aparte, intercambio por archivos |
 | CalculiX 2.24 | GPL-2.0-or-later (conda-forge) | Proceso aparte, intercambio por archivos |
 | zstd 1.5.2 | BSD-3-Clause (conda-forge) | Proceso aparte; solo descomprime los paquetes anteriores |
