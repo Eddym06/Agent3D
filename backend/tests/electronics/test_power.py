@@ -170,7 +170,7 @@ def burn(rt, emulator):
 
 def build_program():
     from agent3d.plugins.electronics.schema import program
-    return program(CODE)
+    return program(CODE, "arduino:avr:uno")
 
 
 def test_real_pwm_moves_the_motor(burn, run, job):
