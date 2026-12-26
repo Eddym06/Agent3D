@@ -67,6 +67,6 @@ Las órdenes se ejecutan desde la raíz del repositorio.
 - [ ] Sin solapes, piezas flotando, caras invertidas ni Z-fighting.
 - [ ] Cero marcas, logotipos ni URLs o cifras inventadas. Ninguna cifra copiada de la plantilla sin comprobar.
 - [ ] Ningún rótulo tapado por otra pieza: míralo en la vista desde arriba.
-- [ ] Añadido a `BOUGHT` en `backend/tests/forge/test_library.py`, a `SHAPED` en `backend/tests/electronics/test_components.py` y a `docs/LICENSES.md`, y esas pruebas pasan.
+- [ ] Añadido a `docs/LICENSES.md`, y pasan `tests/electronics/test_components.py`, `test_own_types.py` y `tests/forge/test_library.py` (encuentran el componente solas).
 - [ ] Si usas `textura.py`, el `.rgba` no se sube: `NOTAS.md` dice que hay que ejecutarlo antes de `modelo.mjs`.
 - [ ] `NOTAS.md` honesto y corto.
