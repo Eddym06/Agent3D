@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import struct
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -630,3 +631,42 @@ def test_at_start_brings_what_is_new_and_never_stops_the_app(world, monkeypatch)
     assert "sin sincronizar" in sync.at_start(ours)
     monkeypatch.setenv("AGENT3D_SYNC", "0")
     assert sync.at_start(ours) is None
+
+
+def test_at_start_pulls_only_a_clean_main(world, tmp_path, monkeypatch):
+    ours, theirs = world
+    _copy_ours(ours, "dht22")
+
+    def git(*args, where=theirs):
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@x", *args], cwd=where, check=True, capture_output=True)
+
+    (theirs / "componentes/.gitkeep").unlink(missing_ok=True)
+    piece = _copy_theirs(theirs, ours, "dht22")
+    git("init", "-q", "-b", "main")
+    git("add", "-A")
+    git("commit", "-q", "-m", "uno")
+    remote, other = tmp_path / "remoto.git", tmp_path / "otra"
+    git("clone", "-q", "--bare", str(theirs), str(remote))
+    git("remote", "add", "origin", str(remote))
+    git("fetch", "-q")
+    git("branch", "-q", "-u", "origin/main")
+    git("clone", "-q", str(remote), str(other))
+    _copy_ours(ours, "light_ldr")
+    _copy_theirs(other, ours, "light_ldr")  # El compañero sube una pieza nueva
+    for folder in (sync.LIBRARY / "light_ldr", sync.MODELS / "light_ldr", Path("modelos/componentes/light-ldr")):
+        shutil.rmtree(ours / folder)
+    git("add", "-A", where=other)
+    git("commit", "-q", "-m", "dos", where=other)
+    git("push", "-q", where=other)
+    monkeypatch.setenv("AGENT3D_KICAD_COMPONENTS", str(theirs))
+
+    (piece / "NOTAS.md").write_text("a medias\n", encoding="utf-8")
+    assert "cambios sin guardar" in sync.at_start(ours) and not (ours / sync.LIBRARY / "light_ldr").exists()
+    assert (piece / "NOTAS.md").read_text(encoding="utf-8") == "a medias\n"
+    git("checkout", "-q", "--", ".")
+    git("switch", "-q", "-c", "suya")
+    assert "no está en main" in sync.at_start(ours)
+    git("switch", "-q", "main")
+    assert "traídos light_ldr" in sync.at_start(ours)
+    git("remote", "set-url", "origin", str(tmp_path / "no-existe"))
+    assert "no se pudo bajar" in sync.at_start(ours)

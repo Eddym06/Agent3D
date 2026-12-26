@@ -2,22 +2,28 @@
 
 Lo que falta y lo futuro, todo junto y por orden: `docs/pendiente.md`.
 
-Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
+Actualizado: 26-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
 
 ## Entornos
 
 - Biblioteca con una ficha por objeto, preparador de modelos, hojas de lugar y un solo montador. El taller y el jardín son ya hojas de datos; se ven igual que antes. Detalle y medidas: `docs/reports/entornos/base.md`.
 - Escritorio: tercer lugar, de día y de noche, con monitor, teclado, ratón y taza propios. `docs/reports/entornos/escritorio.md`.
 - Cocina: cuarto lugar, con grifo, fregadero, microondas, armarios y nevera propios. `docs/reports/entornos/cocina.md`.
-- Sala (rama `sala`, sin unir a `main`): quinto lugar; un diseño grande va al suelo, sobre la alfombra. `docs/reports/entornos/sala.md`.
+- Sala : quinto lugar; un diseño grande va al suelo, sobre la alfombra. `docs/reports/entornos/sala.md`.
 
-## Varias IA a la vez (rama `varias-ia`, sin unir a `main`)
+## Componentes sincronizados con `kicad-ai-components` (26-12-2026)
+- **Al arrancar** se busca esa carpeta en el equipo, se baja su última versión y se trae lo nuevo que cumple. Nunca pisa, borra ni ejecuta nada de allí. Con la carpeta real: 28 piezas iguales y dos por mandar (SG90 y LCD); el arranque se alarga unos 5 s con el equipo cargado.
+- **Publicar** es una orden aparte que abre un pull request (`scripts/sincronizar.py --publicar`). Ensayado contra un repositorio local: rama propia, y la segunda vez no repite. **Sin probar contra GitHub.**
+- **SG90 y LCD 1602** con modelo propio (agy). La pantalla 3D salía sin letras porque el empaquetador borraba sus coordenadas de textura; corregido, y `scripts/componente.py` lo comprueba. Visto en Chrome con el ejemplo de la barrera.
+- **Varias IA**, segunda revisión: cuatro IA y una persona cambiando y deshaciendo al azar 25 s, 7230 llamadas, ningún bloqueo ni error, 0,25 s de espera máxima. Contestar, aceptar y devolver, pulsados en el navegador.
+
+## Varias IA a la vez
 
 - Nombre y color por IA, módulos con dueño, encajes, buzón, entrega con revisión e isla del equipo. `docs/varias-ia.md`.
 - Probado con IA simuladas por HTTP y MCP: ningún cambio perdido, y el mismo robot con una y con tres. `docs/reports/varias-ia.md`.
 - Sin probar: modelos reales, sesiones largas y lector de pantalla.
 
-## Interfaz sencilla (rama `interfaz-simple`, sin unir a `main`)
+## Interfaz sencilla 
 
 - Pieza a pantalla completa con pestañas, tarjeta flotante y vista avanzada (`Ctrl K`). «Cambiar» y «+» envían pedidos a la IA (`annotations.requests`, `annotations.suggest`). Resistencia enseña primero el veredicto; las versiones guardan su motivo.
 - Comprobado en el navegador sobre la prensa, haciendo de IA por la API: pedidos, sugerencias, un cálculo de resistencia real, una versión con motivo y «Cambiar» en la Demo.

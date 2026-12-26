@@ -1,0 +1,10 @@
+# Tarea 27: las piezas sueltas, en vivo dentro del montaje
+
+Conecta `transient.py` y `devices.py` con el montaje que ya funciona: programa del Arduino, pilas, motores, servos, sensores y física. **En tiempo real.**
+- Hoy `power.Grid` resuelve corriente continua por combinaciones de pines cada 5 ms. Divide el circuito en islas: la que no tiene piezas nuevas sigue exactamente igual; la que las tiene usa el cálculo en el tiempo, con los flancos de los pines **en su orden**. Los motores, pilas, servos, puentes y pines de la placa entran en las dos.
+- Ida y vuelta: un pin de la placa mueve la puerta de un MOSFET, este el motor, y el motor la física; la tensión de un nudo llega a `analogRead` y a `digitalRead` con los umbrales del ATmega; un pulsador o un potenciómetro se cambian mientras corre.
+- Si un PWM es demasiado rápido para seguirlo, promédialo en la carga y dilo en el estado. Si el cálculo no llega a tiempo, no congeles la física ni mientas con el reloj: muestra a qué velocidad va respecto al tiempo real.
+- Tipos nuevos en `library/`, solo con su ficha: `resistor`, `capacitor`, `inductor`, `led`, `diode`, `bjt_npn`, `bjt_pnp`, `mosfet_n`, `mosfet_p`, `scr`, `button`, `potentiometer` y una puerta `gate_nand`. Sus valores son `props`. Sin modelo 3D se dibujan con la caja sencilla que ya existe; pon medidas de un encapsulado corriente.
+- `electronics.read` dice tensiones de nudos, corrientes, potencia, temperatura, avisos y qué está roto. El LED dice su brillo.
+- Pequeña memoria de las últimas curvas de hasta 8 nudos elegidos, para dibujarlas como un osciloscopio.
+Pruebas con programas compilados que ya hay en `tests/electronics/*.hex` (no puedes compilar; si te falta uno, dilo): LED con su resistencia, MOSFET con motor 130 que mueve una junta, condensador leído por `analogRead`, pulsador con resistencia interna. Mide que un montaje con Uno, 60 piezas y física va a tiempo real y apunta la cifra. Todas las pruebas antiguas, igual que antes. Actualiza `skill/guides/electronica.md`.

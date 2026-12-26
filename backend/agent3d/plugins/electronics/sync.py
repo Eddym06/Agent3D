@@ -1,6 +1,6 @@
 """Mantiene iguales las dos bibliotecas de componentes electrónicos: la de Agent3D y la de `kicad-ai-components`.
 
-Solo archivos: no se ejecuta git, ni red, ni nada del otro repositorio. Todo lo que viene de allí es desconocido: se
+Comparar y copiar es solo con archivos; al arrancar, además, `git pull` en su carpeta. Nada del otro repositorio se ejecuta. Todo lo que viene de allí es desconocido: se
 rechazan enlaces simbólicos, nombres raros, archivos que no tocan, GLB grandes o falsos y JSON que no sean objetos.
 `fuente/` se copia como texto y nunca se lanza. Lo que se trae se revisa antes en una carpeta temporal con las mismas
 comprobaciones que `scripts/componente.py`; si no cumple, no se copia y se dice por qué."""
@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -861,8 +862,33 @@ def send(ours: Path, theirs: Path, names: Iterable[str] | str | None, author: st
     return out
 
 
+def refresh(theirs: Path, seconds: float = 8) -> str | None:
+    """Baja su última versión. Solo avanza: si la carpeta está en otra rama o tiene cambios sin guardar, no la toca y lo dice."""
+    if not (theirs / ".git").exists():
+        return None  # Copiada sin git: se usa como está
+
+    def git(*args: str) -> tuple[int, str]:
+        # La salida va a un archivo: con una tubería, un hijo de git colgado dejaría esperando para siempre
+        with tempfile.TemporaryFile() as out:
+            done = subprocess.run(["git", "-c", f"core.hooksPath={os.devnull}", *args], cwd=theirs, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL,
+                                  timeout=seconds, env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            out.seek(0)
+            return done.returncode, out.read().decode("utf-8", "replace").strip()
+
+    try:
+        if git("branch", "--show-current")[1] != "main":
+            return "su carpeta no está en main: se usa como está"
+        if git("status", "--porcelain", "--untracked-files=no")[1]:
+            return "su carpeta tiene cambios sin guardar: no se actualiza"
+        return "no se pudo bajar su última versión" if git("pull", "-q", "--ff-only")[0] else None
+    except subprocess.TimeoutExpired:
+        return "su última versión tarda demasiado en bajar: se usa la que hay"
+    except OSError:
+        return "no se encuentra git: se usa la versión que hay"
+
+
 def at_start(ours: Path) -> str | None:
-    """Al arrancar: si el otro repositorio está en este equipo, trae lo nuevo que cumpla y cuenta el resto en una frase.
+    """Al arrancar: si el otro repositorio está en este equipo, baja su última versión, trae lo que cumpla y cuenta el resto en una frase.
 
     Nunca impide arrancar ni publica nada. `AGENT3D_SYNC=0` lo apaga."""
     if os.environ.get("AGENT3D_SYNC") == "0" or not (Path(ours) / SOURCES).is_dir():
@@ -870,11 +896,13 @@ def at_start(ours: Path) -> str | None:
     try:
         if (theirs := find(ours)) is None:
             return None
+        old = refresh(theirs)
         got = bring(ours, theirs)
         counts = plan(ours, theirs)["counts"]
     except (A3DError, OSError) as exc:
         return f"Componentes sin sincronizar: {getattr(exc, 'message', exc)}"
-    said = [f"traídos {', '.join(got['brought'])}"] if got["brought"] else []
+    said = [old] if old else []
+    said += [f"traídos {', '.join(got['brought'])}"] if got["brought"] else []
     said += [f"{name} no se trajo: {why}" for name, why in got["rejected"].items()]
     said += [f"{counts[k]} {text}" for k, text in (("send", "por mandar"), ("clash", "cambiados en los dos lados")) if counts[k]]
     return f"Componentes de kicad-ai-components: {'; '.join(said)}. Detalle: scripts/sincronizar.py" if said else None

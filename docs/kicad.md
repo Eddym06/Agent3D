@@ -1,6 +1,6 @@
 # KiCad y Agent3D: un solo diseño
 
-Propuesta del 25-12-2026. **No hay nada programado.** Falta que el dueño decida lo del final.
+Propuesta del 25-12-2026. Desde el 26-12-2026 se programan K-1 (traer una placa) y K-2 (piezas sueltas); el resto espera. Cómo se simula deprisa: `docs/simulacion-pcb.md`. Falta que el dueño decida lo del final.
 
 ## La idea en una frase
 El circuito es uno solo. KiCad dibuja la placa; Agent3D pone los componentes en el mundo, ejecuta el programa y mueve las piezas. Los dos leen la misma ficha de cada componente.

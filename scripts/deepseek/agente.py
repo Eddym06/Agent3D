@@ -76,6 +76,27 @@ POSTS = {
         "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/fea/", "skill/guides/esfuerzos.md", *extra],
         "RESERVED": ["backend/agent3d/plugins/fea/paths.py", "backend/agent3d/plugins/fea/from_motion.py"], "TESTS": ["tests/fea", "tests/agent"],
     } for task, extra in (("20-vibraciones", []), ("21-pandeo", []), ("22-calor", ["backend/agent3d/core/materials.py", "backend/tests/core/"]))},
+    "24-sincronizar": {
+        "TREE": REPO / ".worktrees" / "sincronizar", "BRANCH": "sincronizar-kicad", "TITLE": "Componentes", "RULES": "reglas-taller.md",
+        "WRITABLE": ["backend/agent3d/plugins/electronics/sync.py", "backend/agent3d/plugins/electronics/checking.py", "backend/tests/electronics/test_sync.py", "scripts/sincronizar.py", "scripts/componente.py", "docs/componentes.md"],
+        "RESERVED": [], "TESTS": ["tests/electronics/test_sync.py", "tests/electronics/test_own_types.py"],
+    },
+    # La PCB que funciona. Dos puestos a la vez, cada uno con sus encargos en orden
+    **{task: {
+        "TREE": REPO / ".worktrees" / "pcb-viva", "BRANCH": "pcb-viva", "TITLE": "Electrónica", "RULES": "reglas-pcb.md",
+        "WRITABLE": ["backend/agent3d/plugins/electronics/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/electronics/", "docs/componentes.md", "docs/LICENSES.md", "docs/reports/electronica/", "skill/guides/electronica.md"],
+        "RESERVED": ["backend/agent3d/plugins/electronics/kicad.py", "backend/agent3d/plugins/electronics/copper.py"], "TESTS": ["tests/electronics", "tests/agent"],
+    } for task in ("25-ngspice", "26-piezas", "27-motor-vivo")},
+    **{task: {
+        "TREE": REPO / ".worktrees" / "pcb-placa", "BRANCH": "pcb-placa", "TITLE": "Placas de KiCad", "RULES": "reglas-pcb.md",
+        "WRITABLE": ["backend/agent3d/plugins/electronics/kicad.py", "backend/agent3d/plugins/electronics/copper.py", "backend/agent3d/plugins/electronics/__init__.py", "backend/agent3d/plugins/electronics/schema.py", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/electronics/", "docs/kicad.md", "skill/guides/electronica.md"],
+        "RESERVED": [], "TESTS": ["tests/electronics", "tests/agent"],
+    } for task in ("28-placas-kicad", "29-pistas")},
+    "30-mega": {
+        "TREE": REPO / ".worktrees" / "pcb-mega", "BRANCH": "pcb-mega", "TITLE": "Arduino Mega", "RULES": "reglas-pcb.md",
+        "WRITABLE": ["backend/agent3d/plugins/firmware/", "backend/agent3d/plugins/electronics/net.py", "backend/agent3d/plugins/electronics/link.py", "backend/tests/firmware/", "backend/tests/electronics/"],
+        "RESERVED": [], "TESTS": ["tests/firmware", "tests/electronics/test_boards.py"],
+    },
     "18-romper": {"TREE": REPO / ".worktrees" / "biblioteca", "BRANCH": "forgedown-biblioteca"},
 }
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".worktrees", "dist"}
@@ -335,7 +356,8 @@ def probar(rutas: list[str] | None = None, filtro: str = "") -> str:
 
 # La guardia no deja abrir otros procesos ni servidores: estas las pasa quien revisa
 OUTSIDE = [x for test in ("forge/test_sculpt.py::test_same_text_same_mesh_in_another_process", "agent/test_agent.py::test_drawing_survives_a_broken_graphics_context",
-                          "agent/test_example.py::test_the_example_agent_completes_a_task", "agent/test_stdio.py::test_bridge_explains_when_agent3d_is_closed")
+                          "agent/test_example.py::test_the_example_agent_completes_a_task", "agent/test_stdio.py::test_bridge_explains_when_agent3d_is_closed",
+                          "electronics/test_own_types.py::test_model_sheet_and_mounting_agree")
            for x in ("--deselect", f"tests/{test}")]
 
 

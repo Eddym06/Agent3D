@@ -1,0 +1,241 @@
+{
+ "piezas": {
+  "arduino_leonardo": {
+   "NOTAS.md": "ca00c40185b1935409bac405f17b7420318ce68314c1af7b9efc5b66da8c2fc1",
+   "ficha.json": "39d512ef093039822596db9d2f40edad0c8dd2c6df59a4b905bba9aa6ded8e28",
+   "forma.forge": "0ba477d34fb1ef8be409f6cdc9ea3831f9f656e4dbd8ab12c7ee5767cb84ea38",
+   "fuente/ficha.json": "20191804ec5880b1c9e7698b2d831d79e48376fcaca9ff9ef57e0b6efe6b66a8",
+   "fuente/modelo.mjs": "600e5f1d49033692419e40a7f36da07faf4cbb3c0adc02f8218dead58e79f331",
+   "fuente/textura.py": "c830372efd2368d1be76575701821bde77851a344bf6d0e8385d31c9ad92ec84",
+   "modelo.glb": "b883ca4682b21693b0772696937ff4800a506299abb82f06b274a4142cf414e8"
+  },
+  "arduino_mega": {
+   "NOTAS.md": "44d34386141fbc3c4993a5fefad11033df92376987eee49f0c6b3eb2d203d898",
+   "ficha.json": "bc8bd4086ef4c2322e8a18a3d3f4f00a5c6db3e0943a13b2af9287772f8c1dcc",
+   "forma.forge": "e10c7c85a8402fa64acf6a0802ca790b8f303c50a65a8aee9061d8e815cd96fb",
+   "fuente/ficha.json": "d526c9024e6aea67e487a5f7a861222463493fa554cf9151709c906d4149600c",
+   "fuente/modelo.mjs": "54ced4bb125524a3afa3afd45b409669286fa993263498c6ba4dfeba3b74da54",
+   "fuente/textura.py": "5afb43f0c22422365cdcf094939f33ad0a30b283b99da3ed968e31208bbd28e4",
+   "modelo.glb": "965b52038bed0ac58f029fcf94c573e24cfa8d6d477cf5a3670668cfa34eab2c"
+  },
+  "arduino_nano": {
+   "NOTAS.md": "a59c95e1ca2f09a3274342be5c92bf73375e043a503101404d3b1624af304179",
+   "ficha.json": "506937bca38905c47d3ab79afa631cee0fecb4f0b3907b8ec0204bb6aada5be6",
+   "forma.forge": "d4d32f3bd037f7657ff5afb24182a90dec026711187efbaa9dfb140103f7e0af",
+   "fuente/ficha.json": "5edaaeecfed9f96c2430008d93016a449a49234a6d5db414f1c802ab2a36af84",
+   "fuente/modelo.mjs": "69e18760d78191169529808676a1f6959b8f49c54eebab7e47b1de3966be6770",
+   "fuente/textura.py": "99ba79064146e5d7aa0a74c083713b745ae3ae6b4e8e87cc2b51b1c2defb60ed",
+   "modelo.glb": "f873ac17c6a051a19769b0f0ef5b59757fa7616e9eda4390b75237019b053be9"
+  },
+  "arduino_uno": {
+   "NOTAS.md": "899844923ec915e67eb5cbf1cae062caf03abe28c26c3983e67a1dff5ba4b1e1",
+   "ficha.json": "6118a44dfd83df00b6bc909760576b4d134ce4df850f6bc109394794e14be58a",
+   "forma.forge": "c6ee56e652506ce0dd39d7a8b8e5e07b97759f3a23afdf30da7d6e3852f71800",
+   "fuente/ficha.json": "62b35faa01ac42c15790a683281945e817efad47f0d0a5c1eaad8d7ebc886d15",
+   "fuente/modelo.mjs": "245ea3d30fc750a9f68e7b01673f200b16b108994173a7a2dabd6f87f5b6e802",
+   "fuente/textura.py": "8bad0eb8d41dbc6284abc882d0fdb9a3236d682d134a4c0972a1d4830780eb12",
+   "modelo.glb": "9c7d7a196b7f5734ded9b579b06a92437f49d74044f6cd9c9acc565b936ac241"
+  },
+  "arduino_uno_r4_wifi": {
+   "NOTAS.md": "3bcc7f88e92b915b9f54f99ede4727069a6927f5c969f8e249eb7ad6743b68d3",
+   "ficha.json": "697d0a7fb46a1b01faa55f4fa11829c98e61d37660227d7d8b170c437da7f61f",
+   "forma.forge": "7f04ca60e54b208d8c1a9b3fb91b6c81d3867cc6cfae1be7dc732512881666ce",
+   "fuente/ficha.json": "8af2f7ce4fc5417b14233f08d7c526192a6e8a9d42ccdc2186618b76af60108f",
+   "fuente/modelo.mjs": "ee771ed716dc523fe2763e11c6febf6d8bd15f1b4bbf406e88d7b62f11eb808b",
+   "fuente/textura.py": "69fffb08f017d3be22e6596c85b294b0c2f0e4e18e57f5c7930f0bc68c4f0972",
+   "modelo.glb": "bf3f6b7627f4c8100070c3f26165aaa26bfbfc8d1d2d42b6ead273f775d30188"
+  },
+  "battery_aa_1": {
+   "NOTAS.md": "4fe122b72865e6927455698e637205603d4d5cdb9a1da182f93d4b3cea0d6959",
+   "ficha.json": "5f766e0b2cfe78f85cece88da74733aa26d20c9bf7b10c9450934cd64494889c",
+   "forma.forge": "d66e0d177528e22c28636bf53d3040a31f7cecbd1fe45e197b1c0ecca9e26e49",
+   "fuente/ficha.json": "bfac818560802080c5a9250c72797540974095805c649d53d91f6c9106cec443",
+   "fuente/modelo.mjs": "27ae6435f5fae8e2331765db6a0a0c9870c2bcf459cd9718ecdabb453c4d455e",
+   "modelo.glb": "3f7059888d4d2f9374db5a7107f287ba15eafe4e9da80dcfa0a29818361d2ecd"
+  },
+  "battery_aa_2": {
+   "NOTAS.md": "0686a69f97d6ea8a774a7887fbfd80d8d67602e627b2cbe47e918660daa204db",
+   "ficha.json": "e8224434f312bbe6ec58687763f75be283c046574bfe49c792c2fc977b7c67ab",
+   "forma.forge": "8a26576bb56e57814e7472b51c0aba782a5a6cacdf40ce09d62df56b7afff4d4",
+   "fuente/ficha.json": "25136ac0cf1f1e15c4c7ede1e0852936bf2e5cbe1ce6610373e208aa70c72b12",
+   "fuente/modelo.mjs": "f700b125f40175f5203b60af321d26482fcf4b1ce0a3b33f92c5711d85b7db30",
+   "modelo.glb": "3f81941f42d9ba37670257ef063c2477e7f541b42217af27b356675d03e4fc8c"
+  },
+  "battery_aa_4": {
+   "NOTAS.md": "fa30a28ce041d1e8d6babf49b03b908e35c99fe1c35a993b7ddf52818d72d341",
+   "ficha.json": "5de5cc62274efd94a2e4a162693ae83e222dfe89ae446f97675c62d2f0527cbb",
+   "forma.forge": "d6685f1be9c3d5ed55ecba5c1450af060071834493012bea88eb9c6e315da5f9",
+   "fuente/ficha.json": "a72f6b7aa12756dc3fc087e832a0f754445c8a088ad78214fc11c9848c82b067",
+   "fuente/modelo.mjs": "fd90cf8cf53cab443935a9b62e2bbe2f4e7ebce31d1fec701f9b01830097589b",
+   "modelo.glb": "8896d3ce09fecb2c78b868a332cf70e927d3af8687743cab0412c29bae9fdfa7"
+  },
+  "dht22": {
+   "NOTAS.md": "973d467fa12201420fc7c3ad4a7644e52708c74034c34f7ea4979598fe384ad5",
+   "ficha.json": "1f7d9d50527cd32673bd3acb3921a2f65a6986e7bfc8451848bdfc553297e0d5",
+   "forma.forge": "5c9cd3750e169776977c03e3c5dcc8d7e7a6eca0b87d6f621d5b4e982d98b5c4",
+   "fuente/ficha.json": "9f2908410813ecba2969943111eb54523142de5ee5fd914565b977241ca2c954",
+   "fuente/modelo.mjs": "48463c095fa4e5447ba3f2b853ad6e13e672cd06a89afc2e5c001e87dbd9d95b",
+   "modelo.glb": "cfe41b1a988912c92cbb22640918cf02579913ba9e669b755a480c8e2b0d4eba"
+  },
+  "driver_l298n": {
+   "NOTAS.md": "2d4e32d7a8ae9548f642b73f234cb1fe5843bf1247c904685cef1dfeff376808",
+   "ficha.json": "32b8c21157e8f535e36506c95e2de405445736c6eb52095540ce07537eecad56",
+   "forma.forge": "d216abb0728c84cdf6e7c0260ceef85e0292063df2b20eb3f5cc10057e367e7b",
+   "fuente/ficha.json": "5dec5891a9c1b8330c2ed2ce91b92f90e9ee8ef3d3044ba23738e65db37fe7f4",
+   "fuente/modelo.mjs": "ccae093f20e80e7bf8765dd713c08d547d3fe0cba1d53aae7830351a299307b8",
+   "modelo.glb": "5282fb134f5be8da243e064528b08e64d723b09c96cc89c17f756cc835289c0c"
+  },
+  "esp32_c3_supermini": {
+   "NOTAS.md": "898968ba9a32eccb25de8f560c0c6d78f8f026e8c5e7458969468c0794e29fa4",
+   "ficha.json": "cce12a435d4d3b05a4e6f7bb0450aa53dfa5196e0fda484737654f823aa1b42f",
+   "forma.forge": "18a459520ce43d90183d36015a77c97fe7c9ea873496f848366111a84ff51a70",
+   "fuente/ficha.json": "a030ea72ca77f8e010bb2d947a53b1798cc6386e21d1e6a89149f33c477dd6ab",
+   "fuente/modelo.mjs": "b23a02e1c939db719887613fa308c812c025248e2f8db794bdad7f9272226d6a",
+   "fuente/textura.py": "c2cfae8a80f37dc587ad863b7ea00c07a85db0e50264965aaf9cad756498284f",
+   "modelo.glb": "58c2ac3c6f83afbb057d3eb58a320b21af2a66db551447f80a423b3113e28b74"
+  },
+  "esp32_cam": {
+   "NOTAS.md": "569c1d283ce8be6d295654f3a79d3dd9e360b00054fa8d730eb9f76678312d3a",
+   "ficha.json": "46b1edd19740a71c21f331ebbe29d99864701e3ba291b79c13946ed614b5fcf9",
+   "forma.forge": "1554a893f35d139e55f643ce7a37e4330be20bd0308077aeffae27f9c916024b",
+   "fuente/ficha.json": "e786de51d05e5f101a668d4190f816b4bd6767df496f037813cf37860d5095de",
+   "fuente/modelo.mjs": "2847e1bebaec0a27fa28f39d8745984e4344220817d8c5bfee16fb97d2199b06",
+   "fuente/textura.py": "5b774fe6353c9a11be52d07fc0f11135c8f873c15cabd685b717f989586a8817",
+   "modelo.glb": "8e249ccab660bf6cbb0196c11e9cf64a0383770c11f2e53ea5093b125188bd8b"
+  },
+  "esp32_devkit_v1": {
+   "NOTAS.md": "9e1297c6c38893121a9a94346a849abafbb91aabe6fb0c012fac81c26f44d15d",
+   "ficha.json": "f4afd73d4b60a18480da6cbc07c40cf6fd512e2f72d8cffa98fe52fa273a075a",
+   "forma.forge": "40fdc6d6de6ddaafb901eafbff9768202557beff41323d224cebb081bad995a8",
+   "fuente/ficha.json": "db4b6da6a8092c0a8c71437d47156edb8b804d485f7b901f8632a146ecfbe242",
+   "fuente/modelo.mjs": "20593255c54d840e1e5c27ab56e7f721cc9794658e56a3caa61f9de29c4728c7",
+   "fuente/textura.py": "c90293e41ac5c80798552e95ffed8cadf47cf12f1f5ed57f59902024584263d9",
+   "modelo.glb": "3ef235a5a22fdcc9591ea417060dd55c6d9c9713e4b41fac252e661ba4a6c65f"
+  },
+  "esp32_p4_function_ev": {
+   "NOTAS.md": "0626493e87a4d55b9c87a539a496bb3d8762e79725dd9ba0e945e1e10e474012",
+   "ficha.json": "e714647566037d6402a4367535d1d7dae179e8682d7dbdd0be5d6be05bf2b620",
+   "forma.forge": "9081f6d9f1b2576c5606a31cab912e725ef6483a11bbe53a6a8129108b6d0037",
+   "fuente/ficha.json": "19fb82c0c3bc3dd9eba2a5aa7191536668053f722db83b54e8967b1c622a23a3",
+   "fuente/modelo.mjs": "fae80c9a25189b4c2c2cda760692070652fae83bbf2b4bab76d209863ccba7b1",
+   "fuente/textura.py": "b32789b1aa97006d611c1b3062887de0741230679bd5f6ac6fba8d69a8103871",
+   "modelo.glb": "9f070f5feb69889a0f092ed71e8babafcf4c76c573168a05dd1c6eab24d6e96f"
+  },
+  "esp32_p4_wifi6": {
+   "NOTAS.md": "fafa37ec3faded2e53c62633ce1a74d4a79d1f19d951a8e91464e26db30050ec",
+   "ficha.json": "5f23e5ea3bf58a048f6f26f319784513506f4d1fda7d7c1f47845e996945a357",
+   "forma.forge": "411bd85c656cfd256522d8d92a80c8ccf99b643bbc5ba7cd97403282fbaa8095",
+   "fuente/ficha.json": "1b14bc02fc346096f4ab92897943fd05559f5e13b77b63660b6c1d458b895f2f",
+   "fuente/modelo.mjs": "7271e18c2d6ebd25e0a96154c072fb39b7cb91c939e14f87cc7ac8fd9ab2eeb8",
+   "fuente/textura.py": "e9ffa521e26465b6a00e9fb8a7730f6e294c9aebb7b66f904f54bcc562b1a0a0",
+   "modelo.glb": "ddc46ca26ffd069a43d976d9bc625f6d62131846157fd01870dca1c48a6d87b9"
+  },
+  "esp32_s3_devkitc": {
+   "NOTAS.md": "77f261b543638e2eaaf6599ca8f87ebbff2deb7db801f5f7af2e160d9dd39b89",
+   "ficha.json": "3831cd976d860aaffe462e1ee57830baaed80ba27ba953798e304c9cf7ff87cd",
+   "forma.forge": "848dcf9200aeaea8681018c697d50f1ce136f84c1c055337f4304d24f894ea49",
+   "fuente/ficha.json": "55f4c8bc97fcf6a66a761abf74d20f4c7ad85e1c984bae173aff6a546b347c41",
+   "fuente/modelo.mjs": "679fb0c503307e4401be530183b412d5e7600789539aa5747445920bd788b31d",
+   "fuente/textura.py": "3da6f310dacb5fe0d845ce5a1c9dc2aa9240838c40451407faeb60c60d2379bf",
+   "modelo.glb": "bd10e8ebf47c3c52495dcde7e811fa5bb51d942210436064504601e3fdb4d6ba"
+  },
+  "hc_sr04": {
+   "NOTAS.md": "28932accb8626ccb1aa3b65fd7164ce9623160f9220b8226281007beed5e77c9",
+   "ficha.json": "3adbd8e288a76d1ba0393d5b210d06680573b32dba712c4bf74eedf1402acc45",
+   "forma.forge": "a369cc67619739e02a37ac4852451aa352b16319c1cd46b4d8ee49f4ef28198d",
+   "fuente/ficha.json": "682a4cbbfa6095633ef73fef333fe3b4087a8f82108bb069059f222f92e50a18",
+   "fuente/modelo.mjs": "c95498aa6470feb89b9caa9812c26dfb15277c5f1d58c73d90b4570026ba90f4",
+   "modelo.glb": "4d7e8c0ae2b2cd46774ca2f0b5258d85a8dcfe143c3c285ff2e3a3a5cb6d331b"
+  },
+  "imu_mpu6050": {
+   "NOTAS.md": "f9cd8587726885a011944fb90cb73258cf7dc0fe3adbc5b937d968629defe0a5",
+   "ficha.json": "f58a902a50aa1d48a15499b9152ec585c7da828db4ee0215fedd9613d47bcedc",
+   "forma.forge": "6098e13e305c723069ca5da80e71a53a3659c1d8399980b3c638962e3b01f4a1",
+   "fuente/ficha.json": "01195e877991a938fa544756d77ce094aa85d632435f6673ecd7250b292b90d4",
+   "fuente/modelo.mjs": "dd3aa22188a76b57dfc4b974fe317953569ef48fcbfb8e6ed39b46004a47eb80",
+   "modelo.glb": "9257d1e32414cd36dad1cd937d65dc9a006cc1aed2f5cbb73171b1ad62d8eb4e"
+  },
+  "ir_obstacle_fc51": {
+   "NOTAS.md": "947a2ba4e3b17661027431b584659722844a1e5620ff910fe0244df7483a640f",
+   "ficha.json": "7b018432e574ea01be85d390ba47c1e82f5c44b631352a08dbc9353f21db98da",
+   "forma.forge": "af30cff0163f6f34277771bdc7becb0ef1f71a33acdea5dec9544a0fd26886d8",
+   "fuente/ficha.json": "c9ec7a10fe84f94ee13f2714412b85bc6f9247acddde2231e228481a48d921b9",
+   "fuente/modelo.mjs": "80ba18cf2a2dce46b621c237fd564fa1c98f9c49dfa8b3abc07b912536cb6760",
+   "modelo.glb": "84ac1e2e263a67e8843f82d6a5f8fba34e91294dc5f5be6df1b355fd110f634e"
+  },
+  "lidar_d500": {
+   "NOTAS.md": "ad59ccc8b711f25ad0e81ae77e9da6dfb2daf1d9236f2b25f52b6a1bc0ad6f03",
+   "ficha.json": "41f0e67b6340ade1ccf73e5d5fc359d8c09056adb6590c0abe57131027ad4299",
+   "forma.forge": "1723295d46c53a4616633dc28c5f20cff92524a817115b77affbdf2d98f0189b",
+   "fuente/ficha.json": "dec69c4baf53480d063737a7430d163cce78e430e9a865fccebd4daf0b1e85c7",
+   "fuente/modelo.mjs": "f945bb92f99ad05bcb1510a1920390cb4d600dab9d4c37fe06345421a54abe60",
+   "modelo.glb": "ac3a0180f7bdfe41038e2ba7ac0b778302c123d2ca2a630ac0182abcafd12840"
+  },
+  "light_ldr": {
+   "NOTAS.md": "8899f7d5618977b819c186443d2582931f862a492b9f53bf0d6f0ba2b2a42090",
+   "ficha.json": "da6967fa65e03bd6ca9de91d394393d240d541426e6892db435e9cb6ffaf2eba",
+   "forma.forge": "8b96d09a807e5c3a368684f8004ce0a73593b9c307aa98a54ae9c498b7566f15",
+   "fuente/ficha.json": "52881360365fdc1cde712c96cf71c2ea3f2d054118a6d4104c6eb294c4a17807",
+   "fuente/modelo.mjs": "67f3a45f5e360f9702580c12516c5a3cce061900f01997bb6d3228eb94017891",
+   "modelo.glb": "f03b62e31e4ff48cd093d80e87b3a931a38fd39290c37eddce9f0cf3f08b31bb"
+  },
+  "limit_switch": {
+   "NOTAS.md": "bf1fb94a257501d84717162a488b9f1bed258c8688e1084b399cf7d8b432b221",
+   "ficha.json": "0c650b1d68dacafd81ba5fc3faaf25f4cd03d6be7709765f7ec9311db1843d1a",
+   "forma.forge": "46a8aacea56dd134f908ec1cb7bdc2d6548f29328941971d1ce598d0c0f3e024",
+   "fuente/ficha.json": "89c6ef47bdfc709a434d83c9aa02176bc7545586e2662f546ec49b4087199715",
+   "fuente/modelo.mjs": "3bd1e57235feba85742af6a2db95a3d6c016a52a539f35e59148cfa91e27ae92",
+   "modelo.glb": "0a879f4cce611d5fad5b62ea9bcca978b4b38782a9064244bd2546e6bc82c36f"
+  },
+  "line_tcrt5000": {
+   "NOTAS.md": "ffadefb573960ca37b4b46df80028eab771e88b3aeb4d608e204c38e1f293010",
+   "ficha.json": "7ac6fabb600b31c63f859ef587797548024f4a5a1f8d146901ae11e97b4734fc",
+   "forma.forge": "c95967a0984f94ca7320502b47bd0d8cc658ba9d8f521aca94b3c1cb4478cc8d",
+   "fuente/ficha.json": "61177027dffde87a4cccde8d1123c807e5f0c0b2afc5bdb3c503d72ba7c84d71",
+   "fuente/modelo.mjs": "f22bfc3eedaca00e39a8996a48bf9ec2445a3f2b8e78ed2332ffff248dac395c",
+   "modelo.glb": "32fae404a04e49b1b8c7567042f1042b8572bf74d385903bd2a7aa4d62f420b1"
+  },
+  "motor_dc_130": {
+   "NOTAS.md": "ca5342fdaa6899a8c2d5861972451241242aebacfe02ab4b99e4a9a12ee93f80",
+   "ficha.json": "bbbb13ccd36185c25a83bbbf34ffb74bed571142c949daf4e87f30bf95e31080",
+   "forma.forge": "dd5623de0d4c4333cb7c4dbdd5ac5ef2dc86c4858dcb4f752cd2e4e973cb9142",
+   "fuente/ficha.json": "5cdfbc7e493b5db40b672248912dd1c1e34aca0c53ff057d943d320fecbcda0a",
+   "fuente/modelo.mjs": "7bd65587c9b05c4618e9ce0250a80367913a5d8dac9d801c936d428dbc7a5f1a",
+   "modelo.glb": "404e2daebfffb1c29444c8d5d61fdc2d7b4a21345d3ccc9587648c0eaafd00b3"
+  },
+  "pir_hc_sr501": {
+   "NOTAS.md": "97146f7a00b4e3a0674157d9c8b84cee6865366108ddc93ce8c8ff070042f167",
+   "ficha.json": "f764bee3c65645578f5c3cc15c15144963308dfdbeaa96eb733c8d0b70bf7981",
+   "forma.forge": "71646d9cf2ea75b1a75cc60df5ea3d11b644895b00c336d41387f34fe94f385e",
+   "fuente/ficha.json": "b3a43190dacec1a8b4d8f21b1561559c9b8ef480a857be7e5ac727a424295d75",
+   "fuente/modelo.mjs": "56cdfdd4f40c4870c613931dc5e34b53fd176fa3fae25a5d73229b3822502ed8",
+   "modelo.glb": "1a818e5384d1bd3ed36e1d6bdbfb9714fb446d3169a0592c013157450d78a15d"
+  },
+  "servo_mg90s": {
+   "NOTAS.md": "3758a4ecc138bef4cf90fdbe7f055e4aaa36c943af3305b5687ff2a8838144c1",
+   "ficha.json": "ba579995276d8538f3f10515b18e290b0b472c653fe92966c11f5a06d561ae74",
+   "forma.forge": "3af66e8d45b582c96c20ec786e6a8b1c6dc66e85c737e93dec36f5b51dae4375",
+   "fuente/ficha.json": "166a1e13ea27ee1cf37db2204268656145e17417c38dae42beb7e8798e6c1d37",
+   "fuente/modelo.mjs": "41516d574817b14a84c1bccc20e404a445218f3c3617374c5ebf92c3f1f90129",
+   "modelo.glb": "8b76e3150d0b503b514e0b70f22ad8bf04407ace819335e980078b892922797d"
+  },
+  "servo_mg996r": {
+   "NOTAS.md": "e1f140cc1f6390e12b8077424643e31653ea1c2c8d4f36a75f064572f100bc11",
+   "ficha.json": "b0795b8004bffe88c983dc7c30f307ef841e8e8b114f4a03717bbcef9554c520",
+   "forma.forge": "8193d9cb53a719802655f374cadfe949f20e55c624ee690c8bf35812cb58978e",
+   "fuente/ficha.json": "11d9b25133af8ba626939e48e8d67693eb1b411c2214438f1d5f4d05881eb3a1",
+   "fuente/modelo.mjs": "decd46e03fbe96e68ec325c4aaf725912807f05d711b99822fae94bc9b3fcc09",
+   "fuente/textura.py": "031c5f45f4c64794e9d0b7f82d4ceae259117519f12a842819f95094e3fd2582",
+   "modelo.glb": "341cb7a6466aba60a3ab16562b20cc5a2076d290278849836367a9f67a615de5"
+  },
+  "sharp_gp2y0a21": {
+   "NOTAS.md": "e7c3e62d8ad55c4ee8330832a0292d29a57763aec6c9ada2d9e2abe51c966340",
+   "ficha.json": "6f99e818f2fbc28df8d5fe56dab9215c3b1a8a7cc99fa60c88c1c340675a324b",
+   "forma.forge": "1935fbb40202f184625093eb0371a12a1621513110d9a409187983b4c7e2aaa3",
+   "fuente/ficha.json": "12f3f4424cd36723dcad74e3e6dd0ca84903df1e115453b40dbd05a1ab3cf5e0",
+   "fuente/modelo.mjs": "2fc4b4bf7f0526915720c217a59e0e7d068ade689ca73ff8625ddfede98bae27",
+   "modelo.glb": "ef8f1f185eb52c60486848b6c9e2fd8c182b7958f847b5a6c931c5e85e454f2f"
+  }
+ },
+ "version": 1
+}

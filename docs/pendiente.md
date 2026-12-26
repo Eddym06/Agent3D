@@ -1,11 +1,16 @@
 # Pendiente y futuro
 
-Actualizado el 25-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
+Actualizado el 26-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
 
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
-Nada ahora mismo. Lo siguiente en la simulación es la fatiga (punto 3).
+**La placa de KiCad funcionando en tiempo real** (plan, medidas y orden en `docs/simulacion-pcb.md`). *DeepSeek*, en dos filas; el orquestador revisa y une:
+- [ ] Rama `pcb-viva`: puente con ngspice (terminado, sin unir), fórmulas de las piezas sueltas y su unión al montaje en vivo. Encargos 25, 26 y 27.
+- [ ] Rama `pcb-placa`: leer una placa de KiCad y lo que aguantan sus pistas. Encargos 28 y 29.
+- [ ] Rama `pcb-mega`: que la Arduino Mega ejecute su programa. Encargo 30. DeepSeek no puede compilar ni lanzar Node: lo prueba el orquestador.
+
+En la simulación mecánica, lo siguiente es la fatiga (punto 3).
 
 ## 2. Para cerrar esta etapa
 - [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
@@ -35,7 +40,7 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Engranajes helicoidales. *DeepSeek.*
 - [ ] SVG y DXF grandes sin pegarlos en el texto del diseño. *DeepSeek.*
-- [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. En la rama `componentes`: once placas Arduino y ESP32, diez sensores con un LiDAR, dos MG, portapilas, motor 130 y L298N. Falta: que la Mega y las ESP32 ejecuten programas, el modelo detallado en el ensamble, y los básicos, que esperan a `docs/kicad.md`. *Orquestador; los modelos, agy.*
+- [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Hecho: once placas Arduino y ESP32, diez sensores con un LiDAR, SG90 y dos MG, pantalla LCD, portapilas, motor 130 y L298N, y la sincronización con `kicad-ai-components`. Falta: que las ESP32 ejecuten programas, el modelo detallado en el ensamble, y el modelo 3D de las piezas básicas. *Orquestador; los modelos, agy.*
 - [ ] Buscar fallos con diseños al azar también en retoques y movimiento. *DeepSeek.*
 - [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; los dientes acoplados no tienen holgura ni rozamiento.
 
@@ -50,7 +55,7 @@ Visto al probarlo, sin arreglar: `project.list_files` recorre entera cada carpet
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`, rama `varias-ia`).
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 178 729 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 
@@ -61,7 +66,15 @@ Hecho y probado con IA simuladas (`docs/varias-ia.md`, rama `varias-ia`).
 - La búsqueda en catálogos de piezas compradas (McMaster y similares) se comentó, pero **no se ha pedido**.
 
 ## 8. Electrónica
-Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulados. Quedan, en este orden: E-2 más componentes (`docs/componentes.md`; hay un borrador del circuito sin probar ni conectar), E-3 ESP32, E-4 energía, avisos y fallos, E-5 montaje y soldadura, y E-6 cierre. La PCB la lleva un colaborador.
+Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulados. También los componentes (E-2) y la energía en continua (E-4). Falta:
+- [ ] **Motor rápido** para placas grandes: código generado para cada circuito, junto al emulador (paso 6 de `docs/simulacion-pcb.md`). *Orquestador; sin aprobar.*
+- [ ] Reguladores conmutados promediados, osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
+- [ ] Que las ESP32 ejecuten programas (E-3). *Orquestador la base; DeepSeek por partes.*
+- [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
+- [ ] Más componentes: BJT, diodos, tiristores, MOSFET, compuertas. *El compañero, con su agy y la skill; falta escribirle el encargo.*
+- [ ] Mandar el SG90 y la LCD a `kicad-ai-components`: `scripts/sincronizar.py --publicar`. *Dueño, dar el visto bueno.*
+- [ ] Las piezas que solo traen su simulación (DRV8144 y DRV8145) esperan a que el montaje en vivo sepa usarla.
+- [ ] Montaje y soldadura (E-5) y cierre (E-6).
 
 ## 9. Interfaz y gestos
 - [ ] Traducir los avisos del servidor: hoy salen solo en español. *DeepSeek.*
@@ -82,6 +95,6 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 
 ## 11. Decisiones del dueño
 1. Dar el visto bueno a cada lugar nuevo (punto 5).
-2. KiCad y Agent3D como un solo diseño: propuesta escrita en `docs/kicad.md`, por decidir. Los componentes básicos (LED, resistencia, botón) esperan a eso.
+2. Quién manda en las conexiones cuando hay placa (`docs/kicad.md`): se propone KiCad. Y si se hace el motor rápido de `docs/simulacion-pcb.md`.
 3. Elegir con qué modelos se prueba el trabajo de varias IA a la vez.
 4. Cuándo empieza Sonnet con la deformación de impresión.
