@@ -1365,7 +1365,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
         old_name = old_comp.name if old_comp else ""
         old_ref = old_components.get(key, {}).get("reference", "") if key in old_components else ""
         drives = old_comp.drives if old_comp and spec.get("kind") in ("servo", "motor") else None
-        if old_comp:
+        if old_comp and old_comp.type == tid:  # Las cifras de otra clase de pieza no le valen
             props = {**{k: v for k, v in old_comp.props.items() if k in spec.get("props", {})}, **props}
         pose = Pose(position=(piece["position"][0], piece["position"][1], piece["position"][2]), quat=_quat(piece["rotation"], piece["side"]))
         name = old_name if old_name and old_name != old_ref else (piece.get("reference") or cid)

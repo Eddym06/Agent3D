@@ -61,3 +61,12 @@ def test_no_outline_is_guessed_and_said(board):
 def test_a_connector_with_hundreds_of_pins_opens_again(board):
     _, data = board(piece("J1", "Conn", {str(k): ("", f"n{k}") for k in range(1, 700)}, lib="Connector:X"))
     assert len(data.known[data.components["J1"].type]["pins"]) == 699
+
+
+def test_a_piece_that_changes_kind_forgets_its_old_figures(tmp_path):
+    rt, path = Runtime(tmp_path / "home"), tmp_path / "placa.kicad_pcb"
+    for value, lib in (("1N4007", "Diode:D"), ("LED", "LED_THT:LED_D5.0mm")):
+        path.write_text(HEAD + EDGE + piece("D1", value, {"1": ("K", "a"), "2": ("A", "b")}, lib=lib) + ")", encoding="utf-8")
+        assert rt.bus.execute("electronics.import_board", {"path": str(path)}).ok
+    led = load(rt.project.document).components["D1"]
+    assert led.type == "led" and "vf" not in led.props
