@@ -43,3 +43,14 @@ def test_without_kicad_there_is_no_drawing(tmp_path, monkeypatch):
     monkeypatch.setattr(looks, "cli", lambda: None)
     looks.remember(tmp_path, tmp_path / "x.kicad_pcb", "0" * 64, [0, 0], 1)
     assert looks.draw(tmp_path, "0" * 64) is None
+
+
+def test_old_boards_find_their_models(tmp_path):
+    """KiCad cambia el nombre de esa carpeta en cada versión, y las placas de internet traen el de la suya."""
+    program = tmp_path / "bin/kicad-cli"
+    (tmp_path / "share/kicad/3dmodels").mkdir(parents=True)
+    (tmp_path / "share/kicad/3dmodels/a,1.step").touch()
+    here = (tmp_path / "share/kicad/3dmodels").as_posix()
+    text = '(model "${KICAD6_3DMODEL_DIR}/a,1.wrl") (model ${KISYS3DMOD}/b.wrl) (model "${MIO}/c.step")'
+    assert looks._models(text, program) == f'(model "{here}/a,1.step") (model {here}/b.wrl) (model "${{MIO}}/c.step")'
+    assert looks._models(text, tmp_path / "otro/bin/kicad-cli") == text

@@ -8,7 +8,7 @@ import { closeLive, mountHand, useLive } from "../motion/live";
 import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
 import { boardLook, drawnNodes, dressBoard, freeLook, hasModel, libraryModel } from "./library";
-import { heatColor, hottest, NO_DATA, Paint, QUIET, ROOM, tempOf, topFor } from "./heat";
+import { BOARD, heatColor, hottest, NO_DATA, Paint, QUIET, ROOM, tempOf, topFor } from "./heat";
 import { build, type Model, rooms, wireColor, wireCurve, wireGeometry } from "./models";
 import { type Sight, sight } from "./sense";
 import { benchOf, circuitOf, enterBench, saveDraft, TRACK, useBench, useElectronics, useThermal } from "./state";
@@ -98,7 +98,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
       nodes.forEach((o, id) => tints.set(id, paint.cover(o)));
       models.forEach((m, id) => { if (!nodes.has(id)) tints.set(id, paint.cover(m.group)); });
       wires.forEach(({ mesh }) => paint.cover(mesh)(new Color(QUIET)));
-      if (look) paint.cover(look, new Set(nodes.values()))(heatColor(ROOM, top));
+      if (look) paint.cover(look, new Set(nodes.values()))(new Color(BOARD)); // Su calor no se calcula: no puede parecer medido
     }
     const bench = benchOf(), known = new Set(hottest(bench).map((h) => h.id));
     let changed = false;

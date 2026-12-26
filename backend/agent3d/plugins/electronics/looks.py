@@ -21,7 +21,7 @@ from . import spice
 
 log = logging.getLogger("agent3d.electronics")
 FOLDER = "exportes/placas-3d"
-VERSION = 2  # Cambia si cambian las opciones: lo guardado antes ya no vale
+VERSION = 4  # Cambia si cambian las opciones: lo guardado antes ya no vale
 MANY = 1500  # Con más tramos de pista, el dibujo de las pistas pesa más de 100 MB y tarda un minuto
 LIMIT = 180  # s
 _making: dict[str, threading.Lock] = {}
@@ -50,6 +50,20 @@ def _closed(text: str, box: list[float]) -> str:
     return f'{text[:-1]}(gr_rect (start {x0} {y0}) (end {x1} {y1}) (stroke (width 0.05) (type solid)) (fill no) (layer "Edge.Cuts"))\n)\n'
 
 
+def _models(text: str, program: Path) -> str:
+    """Las placas de otras versiones buscan los modelos con el nombre de entonces (KICAD6_3DMODEL_DIR, KISYS3DMOD) y en .wrl: aquí, los de este KiCad."""
+    folder = next((p for p in (program.parent.parent / "share/kicad/3dmodels", program.parent.parent / "SharedSupport/3dmodels") if p.is_dir()), None)
+    if folder is None:
+        return text
+
+    def here(found: re.Match[str]) -> str:
+        path = folder / found[1]
+        solid = path.with_suffix(".step")
+        return (solid if not path.is_file() and solid.is_file() else path).as_posix()
+
+    return re.sub(r"\$\{(?:KICAD\d*_3DMODEL_DIR|KISYS3DMOD)\}/((?:(?!\.wrl)[^\"\n])+\.\w+)", here, text)
+
+
 def draw(home: Path, sha: str) -> str | None:
     """La placa en GLB, con cada pieza en un nodo con su referencia. None si no se puede: sin KiCad, sin el archivo o si ya cambió."""
     folder = home / FOLDER
@@ -71,6 +85,7 @@ def draw(home: Path, sha: str) -> str | None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:  # KiCad deja sus preferencias junto a lo que abre: nunca en la carpeta del dueño
             copy, part = Path(work) / "placa.kicad_pcb", Path(work) / "placa.glb"
             text = source.read_text("utf-8").replace("${KIPRJMOD}", source.parent.as_posix())
+            text = _models(text, program)
             copy.write_text(_closed(text, how["outline"]) if how.get("outline") else text, encoding="utf-8")  # Sin contorno, KiCad se inventaría otro
             order = [str(program), "pcb", "export", "glb", "--force", "--subst-models", "--no-dnp", "--no-board-body", "--include-silkscreen", "--include-soldermask", *tracks,
                      f"--user-origin={x}x{y}mm", "-o", str(part), str(copy)]
