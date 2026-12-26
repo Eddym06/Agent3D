@@ -1,0 +1,35 @@
+{
+ "componente": "placa ESP32-C3 SuperMini de 16 pines con USB-C y antena cerámica",
+ "unidades": "mm",
+ "origen": "centro de la placa, cara inferior; componentes en +Z, USB-C en -X, antena en +X, pines hacia -Z",
+ "medidas": {
+  "placa": [22.52, 18.0, 1.6],
+  "tira_de_pines": "macho 2 × 8 hacia abajo, paso 2,54 mm, separación 15,24 mm, punta en z = -8,5"
+ },
+ "limites": [["x", -13.1, 11.6], ["y", -9.2, 9.2], ["z", -8.8, 5.2]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "boton_rst": {"en": [0, 0, 0]}},
+ "pines": {
+  "5V":     {"en": [-8.89,  7.62, -8.5], "sale": [0, 0, -1]},
+  "GND":    {"en": [-6.35,  7.62, -8.5], "sale": [0, 0, -1]},
+  "3V3":    {"en": [-3.81,  7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO0":  {"en": [-1.27,  7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO1":  {"en": [ 1.27,  7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO2":  {"en": [ 3.81,  7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO3":  {"en": [ 6.35,  7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO4":  {"en": [ 8.89,  7.62, -8.5], "sale": [0, 0, -1]},
+
+  "GPIO5":  {"en": [-8.89, -7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO6":  {"en": [-6.35, -7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO7":  {"en": [-3.81, -7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO8":  {"en": [-1.27, -7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO9":  {"en": [ 1.27, -7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO10": {"en": [ 3.81, -7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO20": {"en": [ 6.35, -7.62, -8.5], "sale": [0, 0, -1]},
+  "GPIO21": {"en": [ 8.89, -7.62, -8.5], "sale": [0, 0, -1]}
+ },
+ "mueve": [{"nodo": "boton_rst", "corre": [0, 0, -1], "de": 0, "a": 0.25}],
+ "luces": ["led_on", "led_l"],
+ "maximos": {"triangulos": 70000, "mallas": 24, "kB": 3000},
+ "fuentes": {},
+ "estimado": ["todas las medidas, orden de pines y posición de componentes SMD"]
+}

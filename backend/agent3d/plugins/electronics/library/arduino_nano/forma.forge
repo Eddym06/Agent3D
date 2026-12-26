@@ -1,0 +1,20 @@
+forgedown 1
+// @título: Arduino Nano clásico (comprado)
+// @tornillos: La Nano clásica no lleva agujeros de montaje; se sujeta insertando sus dos tiras macho de 15 pines (separadas 15,24 mm) en protoboard o tiras hembra.
+// @montaje: Origen en el centro de la placa, cara inferior (z = 0); los componentes miran a +Z, el conector Mini-USB sale por -X y las tiras macho bajan hacia -Z hasta z = -8,5 mm. Deja libre al menos 25 mm en -X para el cable Mini-USB y 10 mm bajo la placa.
+// @caras: cuerpo.placa.bottom (cara inferior de la placa).
+// @nota: La placa mide 45 × 18 mm. Sin tornillos propios; para caja cerrada haz un hueco de 45,6 × 18,6 mm con ranura para el Mini-USB en -X.
+assembly "Arduino Nano" {
+  piece cuerpo "Arduino Nano" {
+    supply buy
+    material abs
+    weighs 7 g
+    placa = add box [45.0, 18.0, 1.6] mm at [0, 0, 0] mm
+    usb   = add box [9.2, 7.6, 3.9] mm at [-19.4, 0, 1.6] mm
+    chip  = add box [7.0, 7.0, 1.2] mm at [2.0, 0, 1.6] mm
+    icsp  = add box [5.1, 7.6, 6.0] mm at [19.8, 0, 1.6] mm
+    tira_n = add box [38.1, 2.54, 8.5] mm at [0, 7.62, -8.5] mm
+    tira_s = add box [38.1, 2.54, 8.5] mm at [0, -7.62, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

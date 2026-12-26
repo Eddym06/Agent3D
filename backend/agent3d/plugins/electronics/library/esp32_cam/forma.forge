@@ -1,0 +1,19 @@
+forgedown 1
+// @título: ESP32-CAM con cámara OV2640 y microSD (comprado)
+// @tornillos: No trae agujeros de montaje; se sujeta por el contorno de la placa o en zócalos hembra de 2,54 mm separados 22,86 mm.
+// @montaje: Origen en el centro de la placa, cara inferior (z = 0); la ranura microSD sale por -X, la antena PCB está en +X y la cámara OV2640 mira a +Z. Los pines macho salen 8,5 mm hacia -Z. Deja libre -X para insertar la tarjeta microSD.
+// @caras: cuerpo.placa.bottom (cara inferior de la PCB).
+// @nota: Cuerpo de 40,5 × 27,0 mm; si diseñas una carcasa deja un orificio de Ø 8,5 mm frente a la lente de la cámara y 0,4 mm de holgura lateral.
+assembly "ESP32-CAM" {
+  piece cuerpo "ESP32-CAM" {
+    supply buy
+    material abs
+    weighs 10 g
+    placa   = add box [40.5, 27.0, 1.6] mm at [0, 0, 0] mm
+    sd      = add box [14.5, 14.5, 2.0] mm at [-12.5, 0, 1.6] mm
+    camara  = add box [8.6, 8.6, 5.2] mm at [3.5, 0, 1.6] mm
+    pines_l = add box [20.3, 2.5, 8.5] mm at [0, 11.43, -8.5] mm
+    pines_r = add box [20.3, 2.5, 8.5] mm at [0, -11.43, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}
