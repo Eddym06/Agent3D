@@ -9,28 +9,28 @@
  "props": {},
  "joined": [],
  "pins": {
-  "5V":     {"role": "source", "volts": 5, "at": [-8.89,  7.62, -8.5], "out": [0, 0, -1], "text": "Entrada/salida de 5 V conectada al USB-C."},
-  "GND":    {"role": "ground", "at": [-6.35,  7.62, -8.5], "out": [0, 0, -1]},
-  "3V3":    {"role": "source", "volts": 3.3, "at": [-3.81,  7.62, -8.5], "out": [0, 0, -1], "text": "Salida regulada de 3,3 V."},
-  "GPIO0":  {"role": "gpio",   "at": [-1.27,  7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH0 / PWM."},
-  "GPIO1":  {"role": "gpio",   "at": [ 1.27,  7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH1 / PWM."},
-  "GPIO2":  {"role": "gpio",   "at": [ 3.81,  7.62, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping) / ADC1_CH2."},
-  "GPIO3":  {"role": "gpio",   "at": [ 6.35,  7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH3 / PWM."},
-  "GPIO4":  {"role": "gpio",   "at": [ 8.89,  7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH4 / SPI SCK por defecto."},
-
-  "GPIO5":  {"role": "gpio",   "at": [-8.89, -7.62, -8.5], "out": [0, 0, -1], "text": "SPI MISO por defecto."},
-  "GPIO6":  {"role": "gpio",   "at": [-6.35, -7.62, -8.5], "out": [0, 0, -1], "text": "SPI MOSI por defecto."},
-  "GPIO7":  {"role": "gpio",   "at": [-3.81, -7.62, -8.5], "out": [0, 0, -1], "text": "SPI SS por defecto."},
-  "GPIO8":  {"role": "gpio",   "bus": "sda", "at": [-1.27, -7.62, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping), I2C SDA habitual y LED azul integrado (activo en bajo)."},
-  "GPIO9":  {"role": "gpio",   "bus": "scl", "at": [ 1.27, -7.62, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (BOOT) e I2C SCL habitual."},
-  "GPIO10": {"role": "gpio",   "at": [ 3.81, -7.62, -8.5], "out": [0, 0, -1]},
-  "GPIO20": {"role": "gpio",   "at": [ 6.35, -7.62, -8.5], "out": [0, 0, -1], "text": "UART0 RX."},
-  "GPIO21": {"role": "gpio",   "at": [ 8.89, -7.62, -8.5], "out": [0, 0, -1], "text": "UART0 TX."}
+  "5V": {"role": "source", "volts": 5, "at": [-8.89, 7.62, -8.5], "out": [0, 0, -1], "text": "Entrada/salida de 5 V conectada al USB-C."},
+  "GND": {"role": "ground", "at": [-6.35, 7.62, -8.5], "out": [0, 0, -1]},
+  "3V3": {"role": "source", "volts": 3.3, "at": [-3.81, 7.62, -8.5], "out": [0, 0, -1], "text": "Salida regulada de 3,3 V."},
+  "GPIO0": {"role": "gpio", "at": [8.89, 7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH0 / PWM."},
+  "GPIO1": {"role": "gpio", "at": [6.35, 7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH1 / PWM."},
+  "GPIO2": {"role": "gpio", "at": [3.81, 7.62, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping) / ADC1_CH2."},
+  "GPIO3": {"role": "gpio", "at": [1.27, 7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH3 / PWM."},
+  "GPIO4": {"role": "gpio", "at": [-1.27, 7.62, -8.5], "out": [0, 0, -1], "text": "ADC1_CH4 / SPI SCK por defecto."},
+  "GPIO5": {"role": "gpio", "at": [-8.89, -7.62, -8.5], "out": [0, 0, -1], "text": "SPI MISO por defecto."},
+  "GPIO6": {"role": "gpio", "at": [-6.35, -7.62, -8.5], "out": [0, 0, -1], "text": "SPI MOSI por defecto."},
+  "GPIO7": {"role": "gpio", "at": [-3.81, -7.62, -8.5], "out": [0, 0, -1], "text": "SPI SS por defecto."},
+  "GPIO8": {"role": "gpio", "bus": "sda", "at": [-1.27, -7.62, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping), I2C SDA habitual y LED azul integrado (activo en bajo)."},
+  "GPIO9": {"role": "gpio", "bus": "scl", "at": [1.27, -7.62, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (BOOT) e I2C SCL habitual."},
+  "GPIO10": {"role": "gpio", "at": [3.81, -7.62, -8.5], "out": [0, 0, -1]},
+  "GPIO20": {"role": "gpio", "at": [6.35, -7.62, -8.5], "out": [0, 0, -1], "text": "UART0 RX."},
+  "GPIO21": {"role": "gpio", "at": [8.89, -7.62, -8.5], "out": [0, 0, -1], "text": "UART0 TX."}
  },
  "figures": [
   {"what": "Dimensiones de la placa", "value": "22,52 × 18,0 mm, 2 × 8 pines a 2,54 mm", "assumed": true},
   {"what": "Peso", "value": "2,4 g", "assumed": true},
-  {"what": "Tensión de salidas 3V3 y 5V", "value": "3,3 V y 5 V exactos, sin caída por consumo", "assumed": true}
+  {"what": "Tensión de salidas 3V3 y 5V", "value": "3,3 V y 5 V exactos, sin caída por consumo", "assumed": true},
+  {"what": "Orden de los 16 pines", "value": "desde el USB: 5V, GND, 3V3, 4, 3, 2, 1, 0; y 5 a 10, 20, 21", "source": "https://lastminuteengineers.com/esp32-c3-super-mini-pinout-reference/"}
  ],
  "rest": 8.5
 }
