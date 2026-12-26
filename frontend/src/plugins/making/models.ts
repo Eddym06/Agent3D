@@ -1,9 +1,10 @@
 /** Máquinas con modelo propio, en milímetros. Se construyen en `modelos/` y se comprimen con `modelos/empaquetar.mjs`. Si un modelo no carga, se usa la dibujada en `machines.ts`. */
-import { type BufferGeometry, Group, Mesh, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
+import { type BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CASTER_LAYER } from "../viewer/ground";
-import { cutters, type Kit, type Rig, shade } from "./machines";
+import { cutters, glowing, type Kit, type Rig, shade } from "./machines";
 import mill from "./models/fresadora.glb?url";
+import laser from "./models/laser.glb?url";
 import lathe from "./models/torno.glb?url";
 
 /** Carga un modelo; lo que ocupa se libera con el kit. */
@@ -94,5 +95,31 @@ export async function millModel(k: Kit, s: number, grip: number, drilling: boole
     },
     // Con un bloque bajo, las mordazas se hunden para no estorbar a la fresa.
     hold(half) { const down = REST + Math.min(0, grip / f - JAW); jaw.position.set(0, half / f, down); other.position.set(0, -half / f, down); },
+  };
+}
+
+const SHEET = 100, TIP = 4;
+
+/** Escala de la cortadora láser para una plancha de `w` × `h` y grosor `thick`: la cama mide 400 × 400 mm y el cabezal sube 20. */
+export const laserFit = (w: number, h: number, thick: number): number => Math.max(Math.max(w, h) / 400, thick / 20, Math.min(1, Math.max(w, h) / 220));
+
+/** Cortadora láser: la plancha no se mueve. `at` es el punto de corte, en la cara de arriba de la plancha. */
+export async function laserModel(k: Kit, w: number, h: number, thick: number): Promise<Rig> {
+  const scene = await loadModel(k, laser), f = laserFit(w, h, thick), root = new Group(), bed = SHEET * f, part = (name: string) => scene.getObjectByName(name) as Object3D;
+  const gantry = part("gantry"), head = part("head"), spot = new Group(), glow = glowing(k, 26 * f);
+  const beam = new Mesh(k.keep(new CylinderGeometry(0.5 * f, 0.35 * f, (TIP + 1) * f, 10).rotateX(Math.PI / 2)), k.keep(new MeshBasicMaterial({ color: new Color(3, 1.1, 0.8), toneMapped: false })));
+  beam.position.z = ((TIP + 1) * f) / 2;
+  spot.add(beam, glow);
+  scene.scale.setScalar(f);
+  root.add(scene, spot, shade(k, 720 * f, 760 * f));
+  return {
+    root, bed, span: new Vector3(680 * f, 720 * f, 240 * f),
+    tool(at, _r, _spin, cut) {
+      const x = clamp(at.x / f, -200, 200), y = clamp(at.y / f, -200, 200);
+      gantry.position.y = y;
+      head.position.set(x, y, SHEET + thick / f);
+      spot.position.set(at.x, at.y, bed + thick);
+      spot.visible = cut;
+    },
   };
 }

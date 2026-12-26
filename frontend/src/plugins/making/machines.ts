@@ -227,7 +227,7 @@ export function laserRig(k: Kit, w: number, h: number): Rig {
   return { root, bed: bed * 0.96, span: new Vector3(w * 1.3, h * 1.2, bed + s * 0.35), tool(at, _r, _s, cut) { head.position.copy(at); bridge.position.y = at.y; bridge.position.z = at.z - 0.001; beam.visible = glow.visible = cut; } };
 }
 
-function glowing(k: Kit, size: number): Mesh {
+export function glowing(k: Kit, size: number): Mesh {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const p = c.getContext("2d")!, g = p.createRadialGradient(32, 32, 0, 32, 32, 32);

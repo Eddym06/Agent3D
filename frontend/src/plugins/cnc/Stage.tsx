@@ -41,7 +41,7 @@ export function Stage() {
     const kit = new Kit(), doc = useStore.getState().document, part = doc?.parts[report.part], m = part?.material ? doc!.materials[part.material] : undefined;
     const colour = new Color(part?.color ?? m?.color ?? "#9aa3ab"), metal = m?.metalness ?? 0, isMetal = metal > 0.3;
     const raw = colour.clone().lerp(new Color(isMetal ? "#4a4643" : "#6f6250"), 0.42).multiplyScalar(0.86), fresh = colour.clone().lerp(new Color("#e4e8ea"), isMetal ? 0.3 : 0.12);
-    const laser = report.kind === "laser", ready: Promise<ReturnType<typeof laserFor> | Awaited<ReturnType<typeof millFor>>> = laser ? Promise.resolve(laserFor(kit, report.stock)) : millFor(kit, report.stock, report.grip, report.shapes);
+    const laser = report.kind === "laser", ready: Promise<Awaited<ReturnType<typeof laserFor>> | Awaited<ReturnType<typeof millFor>>> = laser ? laserFor(kit, report.stock) : millFor(kit, report.stock, report.grip, report.shapes);
     const stop = withScene((scene) => {
       let gone = false, clean = () => {};
       for (const id of scene.partIds()) scene.setTransientVisibility(id, "hidden");
@@ -77,7 +77,7 @@ export function Stage() {
           stand.moved = true;
           scene.invalidate();
         });
-        const r = Math.max(Math.max(sx, sy, sz) * (laser ? 1.7 : 2.6), 200 * rig.scale), z = rig.bed + sz + 20 * rig.scale;
+        const r = Math.max(Math.max(sx, sy, sz) * (laser ? 1.5 : 2.6), (laser ? 330 : 200) * rig.scale), z = rig.bed + sz + 20 * rig.scale;
         void scene.flyTo({ target: [0, 0, z], position: [r * 0.55, -r * 1.05, z + r * 0.55] });
         clean = () => { frames(); unsubscribe(); off(); };
         scene.invalidate();
