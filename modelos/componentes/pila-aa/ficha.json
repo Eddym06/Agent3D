@@ -1,0 +1,15 @@
+{
+ "componente": "pila alcalina AA (LR6) de 1,5 V",
+ "unidades": "mm",
+ "origen": "centro de la pila; el positivo mira a +X",
+ "medidas": {"diametro": 14.2, "largo": 50.5, "boton_diametro": 5.3, "boton_alto": 1.2, "base_negativa_diametro": 9.5},
+ "limites": [["x", -25.3, 25.3], ["y", -7.25, 7.25], ["z", -7.25, 7.25]],
+ "nodos": {"body": {"en": [0, 0, 0]}},
+ "pines": {"POS": {"en": [25.25, 0, 0], "sale": [1, 0, 0]}, "NEG": {"en": [-25.25, 0, 0], "sale": [-1, 0, 0]}},
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": {"triangulos": 8000, "mallas": 6, "kB": 500},
+ "fuentes": {"diametro (13,5 a 14,5) y largo (49,5 a 50,5)": "https://www.farnell.com/datasheets/1968873.pdf"},
+ "estimado": ["botón y base"]
+}

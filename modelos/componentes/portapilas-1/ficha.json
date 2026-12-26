@@ -1,0 +1,16 @@
+{
+ "componente": "portapilas abierto para 1 pila AA",
+ "unidades": "mm",
+ "origen": "centro de la base, cara inferior; las pilas quedan arriba, tumbadas a lo largo de X, y los cables salen por -X",
+ "medidas": {"cuerpo": [58.5, 17.0, 15.0], "base_grosor": 1.5, "paso_entre_pilas": 15.5, "hueco_de_pila": {"largo_entre_contactos": 50.5, "diametro": 14.8}, "agujero_diametro": 3.2},
+ "limites": [["x", -34.0, 29.4], ["y", -8.6, 8.6], ["z", -0.05, 15.1]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "contactos_unica": {"en": [0, 0, 0]}},
+ "pines": {"POS": {"en": [-33, 2, 4], "sale": [-1, 0, 0]}, "NEG": {"en": [-33, -2, 4], "sale": [-1, 0, 0]}},
+ "marcas": {"celda_1": {"en": [0, 0.0, 8.3], "mira": [1, 0, 0]}, "tornillo_1": {"en": [-15, 0, 1.5], "mira": [0, 0, 1]}, "tornillo_2": {"en": [15, 0, 1.5], "mira": [0, 0, 1]}},
+ "variantes": {"contactos_unica": {"positivo_de_cada_celda": ["+X"]}},
+ "mueve": [],
+ "luces": [],
+ "maximos": {"triangulos": 30000, "mallas": 14, "kB": 1500},
+ "fuentes": {},
+ "estimado": ["todas las medidas: son las habituales de estos portapilas"]
+}

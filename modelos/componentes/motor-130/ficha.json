@@ -1,0 +1,15 @@
+{
+ "componente": "motor de corriente continua tipo 130, el clásico de juguete, 3 a 6 V",
+ "unidades": "mm",
+ "origen": "centro de la cara delantera de la carcasa, por donde sale el eje; el eje mira a +Z y el cuerpo sigue hacia -Z",
+ "medidas": {"cuerpo_diametro": 20.1, "cuerpo_entre_planos": 15.1, "cuerpo_largo": 25.0, "resalte_diametro": 6.1, "resalte_alto": 1.6, "eje_diametro": 2.0, "eje_z": [-27.5, 10.0]},
+ "limites": [["x", -10.2, 10.2], ["y", -7.7, 7.7], ["z", -30.0, 10.1]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "eje": {"en": [0, 0, 0]}},
+ "pines": {"M1": {"en": [-7, 0, -28.5], "sale": [0, 0, -1]}, "M2": {"en": [7, 0, -28.5], "sale": [0, 0, -1]}},
+ "marcas": {"salida": {"en": [0, 0, 10], "mira": [0, 0, 1]}},
+ "mueve": [{"nodo": "eje", "gira": [0, 0, 1], "de": 0, "a": 360}],
+ "luces": [],
+ "maximos": {"triangulos": 20000, "mallas": 10, "kB": 1000},
+ "fuentes": {"cuerpo (20,1 × 15,1)": "copia de la hoja de Mabuchi FA-130RA, https://forums.parallax.com/uploads/attachments/53807/56129.pdf"},
+ "estimado": ["largo del cuerpo", "resalte", "diámetro y largo del eje", "terminales"]
+}

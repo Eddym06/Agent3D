@@ -1,0 +1,15 @@
+{
+ "componente": "módulo controlador de dos motores con L298N y disipador",
+ "unidades": "mm",
+ "origen": "centro de la placa, cara inferior; los componentes miran a +Z, el disipador queda en +Y y los pines de control en -Y",
+ "medidas": {"placa": [43.5, 43.2, 1.6], "alto_total": 27.0, "agujeros": [[-18.5, -18.5], [18.5, -18.5], [-18.5, 18.5], [18.5, 18.5]], "agujero_diametro": 3.2, "borna_paso": 5.0, "borna_alto": 10.0, "disipador": [23, 16, 25], "paso_pines": 2.54},
+ "limites": [["x", -22.5, 22.5], ["y", -22.5, 22.5], ["z", -2.6, 27.1]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "puente_5v": {"en": [0, 0, 0]}, "puente_ena": {"en": [0, 0, 0]}, "puente_enb": {"en": [0, 0, 0]}},
+ "pines": {"12V": {"en": [-14, -20, 4.6], "sale": [0, -1, 0]}, "GND": {"en": [-9, -20, 4.6], "sale": [0, -1, 0]}, "5V": {"en": [-4, -20, 4.6], "sale": [0, -1, 0]}, "OUT1": {"en": [-20, 2.5, 4.6], "sale": [-1, 0, 0]}, "OUT2": {"en": [-20, -2.5, 4.6], "sale": [-1, 0, 0]}, "OUT3": {"en": [20, -2.5, 4.6], "sale": [1, 0, 0]}, "OUT4": {"en": [20, 2.5, 4.6], "sale": [1, 0, 0]}, "ENA": {"en": [2.5, -19, 10], "sale": [0, 0, 1]}, "IN1": {"en": [5.04, -19, 10], "sale": [0, 0, 1]}, "IN2": {"en": [7.58, -19, 10], "sale": [0, 0, 1]}, "IN3": {"en": [10.12, -19, 10], "sale": [0, 0, 1]}, "IN4": {"en": [12.66, -19, 10], "sale": [0, 0, 1]}, "ENB": {"en": [15.2, -19, 10], "sale": [0, 0, 1]}},
+ "marcas": {"tornillo_1": {"en": [-18.5, -18.5, 1.6], "mira": [0, 0, 1]}, "tornillo_2": {"en": [18.5, -18.5, 1.6], "mira": [0, 0, 1]}, "tornillo_3": {"en": [-18.5, 18.5, 1.6], "mira": [0, 0, 1]}, "tornillo_4": {"en": [18.5, 18.5, 1.6], "mira": [0, 0, 1]}},
+ "mueve": [],
+ "luces": ["led_encendido"],
+ "maximos": {"triangulos": 40000, "mallas": 20, "kB": 2000},
+ "fuentes": {"placa (43 × 43)": "https://www.mouser.com/datasheet/2/1398/Soldered_101279_dc_motor_driver_dual_h_bridge_l298-3532476.pdf"},
+ "estimado": ["alto total: cada vendedor da uno", "agujeros a 37 mm", "sitio de bornas, pines, disipador y puentes"]
+}
