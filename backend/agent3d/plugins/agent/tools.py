@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from ...core.bus import CommandSpec, registry
 from ...core.errors import A3DError
+from ...core.sharing import WHO
 from .shorten import START, shorten, weight
 from .toolset import ALIASES, GROUPS
 
@@ -23,7 +24,8 @@ _CONFIRM = {
     "type": "boolean",
     "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
 }
-_LOOK = {"type": "boolean", "description": "Pon true en el cambio que quieras comprobar: llega la imagen en la misma respuesta y te ahorras llamar a agent_look."}
+_LOOK = {"type": "boolean", "description": "true = la imagen del resultado en la misma respuesta, sin llamar a agent_look."}
+_AS = {"type": "string"}  # Quién llama, si trabajan varias IA. Se explica una vez, en `team`: aquí se repetiría en cada herramienta
 _KIND = {"query": "consulta", "edit": "cambia el proyecto", "session": "cambia la vista", "control": "acción"}
 MAX_STEPS = 20
 MAX_FIELD = 1200  # Una forma anidada más larga se resume; do="help" la da entera
@@ -201,7 +203,7 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
     if shown:
         lines.append(f"Ejemplo: {json.dumps({'do': shown[0], **shown[1]}, ensure_ascii=False)}")
     properties: dict[str, Any] = {"do": {"type": "string", "enum": [*actions, "help"], "description": "Qué hacer."},
-                                  "of": {"type": "string", "description": "Con do=help: qué opción ver entera, con sus parámetros."}}
+                                  "of": {"type": "string", "description": "Con do=help: qué opción ver entera."}}
     for name, uses in fields.items():
         shapes: dict[str, dict[str, Any]] = {}
         texts: dict[str, list[str]] = {}
@@ -228,7 +230,7 @@ def _batch_schema() -> dict[str, Any]:
     step = {"type": "object", "properties": {"tool": {"type": "string", "description": "Nombre de la herramienta."},
                                              "args": {"type": "object", "description": "Sus argumentos, con `do` si lo lleva."}},
             "required": ["tool"], "additionalProperties": False}
-    return {"type": "object", "properties": {"steps": {"type": "array", "items": step, "minItems": 1, "maxItems": MAX_STEPS}, "look": _LOOK},
+    return {"type": "object", "properties": {"steps": {"type": "array", "items": step, "minItems": 1, "maxItems": MAX_STEPS}, "look": _LOOK, "as": _AS},
             "required": ["steps"], "additionalProperties": False}
 
 
@@ -249,6 +251,8 @@ def toolset() -> list[dict[str, Any]]:
     for t in out:
         if any(s.kind in ("edit", "session") for s in t["specs"]):
             t["schema"]["properties"]["look"] = _LOOK
+    for t in out:
+        t["schema"]["properties"]["as"] = _AS
     out.append({"name": BATCH, "title": "Varios pasos en una llamada", "text": BATCH_TEXT, "schema": _batch_schema(), "specs": []})
     return sorted(out, key=lambda t: t["name"])
 
@@ -284,6 +288,7 @@ def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) ->
     args = dict(arguments)
     if len(args) == 1 and isinstance(args.get("args"), dict):  # Copiado de la forma de `batch`.
         args = arguments = dict(args["args"])
+    args.pop("as", None)  # Dentro de `batch` vale el de fuera
     look = args.pop("look", False) is True
     if name in GROUPS:
         actions = GROUPS[name][1]
@@ -373,17 +378,48 @@ def _batch(rt: Runtime, arguments: dict[str, Any], wait: float) -> dict[str, Any
 
 
 def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 45) -> dict[str, Any]:
-    """Ejecuta una herramienta como la IA. Devuelve {ok, result | error, job?, images}."""
+    """Ejecuta una herramienta como la IA. Devuelve {ok, result | error, job?, images}. `as` dice cuál, si trabajan varias."""
+    from ..team import team_of
+    from ..team.plan import slug
+
+    who = arguments.get("as")
+    if who is not None and (not isinstance(who, str) or not slug(who)):
+        return _fail("params_invalid", "`as` es el nombre corto con el que entraste.", "Entra con team.join o quítalo.")
+    token = WHO.set(slug(who) if who else None)
+    try:
+        out = _run_tool(rt, name, arguments, wait)
+        if who and (news := team_of(rt).aside(slug(who))):
+            out["team"] = news
+        return out
+    finally:
+        WHO.reset(token)
+
+
+def _run_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
     out = _batch(rt, arguments, wait) if name == BATCH else _dispatch(rt, name, arguments, wait)
     # La interfaz marca en el registro lo que no salió bien.
     if not out["ok"]:
         out["error"] = {**out["error"], **{k: tool_names(out["error"][k]) for k in ("message", "hint") if out["error"].get(k)}}
         rt.hub.publish("agent.failed", {"tool": name, "message": out["error"]["message"]}, "agent")
     # La IA se entera de que la persona pidió algo sin tener que preguntar.
-    waiting = sum(n.request and not n.resolved for n in rt.project.document.annotations.values())
+    waiting = _requests(rt)
     if waiting and not name.startswith("annotations"):
         out["pending_requests"] = waiting
     return out
+
+
+def _requests(rt: Runtime) -> int:
+    """Pedidos de la persona sin atender. A un ayudante solo le cuentan los de sus piezas; los demás los reparte la directora."""
+    from ..team import team_of
+    from ..team.plan import modules, owners
+
+    doc = rt.project.document
+    asked = [n for n in doc.annotations.values() if n.request and not n.resolved]
+    me = team_of(rt).members.get(WHO.get() or "")
+    if asked and me and not me.director:
+        owner, plan = owners(doc), modules(doc)
+        asked = [n for n in asked if (m := owner.get(n.anchor.part or "")) and plan[m]["who"] == me.name]
+    return len(asked)
 
 
 def _picture(path: Path) -> dict[str, str]:
