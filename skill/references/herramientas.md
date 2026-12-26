@@ -1440,7 +1440,8 @@ Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en u
 - `components` (objeto): Identificador → componente. Los que ya existen se cambian
 - `wires` (objeto): Identificador → {from, to}. Cada extremo es componente.PIN
 - `programs` (objeto): Identificador de la placa → programa
-- `remove` (lista de texto): Componentes o cables que se quitan. Con un componente se van sus cables y su programa
+- `types` (objeto): Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery o driver
+- `remove` (lista de texto): Componentes, cables o tipos propios que se quitan. Con un componente se van sus cables y su programa
 - `replace` (sí/no; por defecto `false`): Empezar de cero en vez de añadir a lo que hay
 
 `electronics({"do": "apply", "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}, "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}}})`  

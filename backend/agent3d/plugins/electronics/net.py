@@ -8,7 +8,7 @@ from typing import Any
 
 from ...core.models import Document
 from .parts import layout
-from .schema import Electronics, catalog, prop, props
+from .schema import Electronics, prop, props
 
 LEVELS = ("error", "warning")
 _FEED = {"5V": "5 V", "3V3": "3,3 V"}
@@ -48,7 +48,7 @@ class Circuit:
             self._up[max(a, b)] = min(a, b)
 
     def spec(self, cid: str) -> dict[str, Any]:
-        return catalog()[self.data.components[cid].type]
+        return self.data.known[self.data.components[cid].type]
 
     def pins(self, cid: str) -> dict[str, dict[str, Any]]:
         """Los pines de un componente tal como está puesto: la tensión de unas pilas depende de cómo se unen."""
@@ -56,9 +56,9 @@ class Circuit:
             c, spec = self.data.components[cid], self.spec(cid)
             pins = dict(spec["pins"])
             if spec["kind"] == "battery":
-                series, _, share, cell = layout(spec["battery"], props(c))
+                series, _, share, cell = layout(spec["battery"], props(self.data, c))
                 pins["POS"] = {**pins["POS"], "volts": round(series * share * cell["volts"], 2)}
-            elif spec["kind"] == "driver" and prop(c, "regulator"):
+            elif spec["kind"] == "driver" and prop(self.data, c, "regulator"):
                 pins[spec["driver"]["logic"]] = {**pins[spec["driver"]["logic"]], "role": "source", "volts": 5}
             self._pins[cid] = pins
         return self._pins[cid]
@@ -119,7 +119,7 @@ Say = Callable[..., None]
 
 
 def _battery(c: Circuit, cid: str, name: str, say: Say) -> None:
-    how = props(c.data.components[cid])
+    how = props(c.data, c.data.components[cid])
     _, side, share, _ = layout(c.spec(cid)["battery"], how)
     if how["reversed"]:
         text = f"En «{name}» hay pilas puestas al revés"
@@ -177,7 +177,7 @@ def _driver(c: Circuit, cid: str, name: str, supply: float | None, say: Say) -> 
 
 def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
     """Avisos de montaje, el más grave primero. Que no haya ninguno no quiere decir que el montaje real sea seguro."""
-    circuit, known = Circuit(data), catalog()
+    circuit, known = Circuit(data), data.known
     out: list[dict[str, Any]] = []
 
     def say(code: str, level: str, text: str, *at: str, fix: str = "") -> None:
@@ -210,7 +210,7 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
         if spec["kind"] == "motor":
             _motor(circuit, cid, name(cid), say)
             continue
-        if spec["kind"] == "driver" and prop(c, "regulator"):
+        if spec["kind"] == "driver" and prop(data, c, "regulator"):
             logic = f"{cid}.{spec['driver']['logic']}"
             if other := next((o for o in circuit.nets[circuit.net(logic)] if o != logic and circuit.info(o)["role"] == "source"), None):
                 say("two_sources", "error", f"El pin 5V de «{name(cid)}» ya saca 5 V y está unido a {other}, que también los da.", cid,
@@ -242,7 +242,7 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
                 say("no_signal", "warning", f"A «{name(cid)}» no le llega señal: su pin {end.partition('.')[2]} no va a ningún pin de la placa.", cid,
                     fix="Únelo al pin que usa el programa.")
         if spec["kind"] == "lcd":
-            host, address = circuit.bus(cid), int(prop(c, "address"))
+            host, address = circuit.bus(cid), int(prop(data, c, "address"))
             if host is None:
                 say("no_bus", "warning", f"«{name(cid)}» no está bien unida al I2C: SDA con SDA y SCL con SCL.", cid,
                     fix="En un Uno, SDA es A4 y SCL es A5.")

@@ -19,6 +19,8 @@
 
 **Dentro del diseño:** el servo, el motor, los portapilas y el L298N existen en ForgeDown con su peso, sus agujeros y su eje: `use s = biblioteca.servo_mg90s`. Diseña el soporte a su medida, une lo que mueve a `s.brazo`, y en `apply` da `part` (la pieza del cuerpo) y `drives` a la junta `s.giro` con `offset` -90. `forge(do="learn", topic="servo_mg90s")` enseña sus puntos de montaje.
 
+**Falta un componente:** créalo tú. En `apply`, `types: {"servo_mg996r": {ficha}}`, copiando la ficha de uno parecido del catálogo y cambiando nombre, medidas, pines y cifras. `kind` elige la lógica (servo, motor, battery o driver): no se escribe código. Cada cifra lleva `source` con la dirección de la hoja, o `assumed`. Vive en el proyecto y se dibuja como una caja con sus medidas. Si ninguna `kind` sirve, dilo y para.
+
 **Dónde se dibuja:** sin `part` ni `pose`, delante del conjunto. Con `part` y `pose`, pegado a esa pieza y en sus ejes. Solo con `part`, la pieza del STEP ya es su forma. El origen de cada modelo lo explica `about` en el catálogo.
 
 ## Probar fallos

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import Any
 
 import numpy as np
@@ -20,6 +21,7 @@ from ..firmware import arduino, build
 from ..motion.kinematics import pose_matrix
 from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
+from .kinds import checked
 from .link import NAME, Bench, programs
 from .net import review
 from .schema import (
@@ -44,7 +46,7 @@ _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
 def catalog_(ctx: Context) -> dict[str, Any]:
     """Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada
     cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN."""
-    return {"types": catalog(), "note": NOTE}
+    return {"types": load(ctx.doc).known, "note": NOTE}
 
 
 class ComponentIn(Params):
@@ -66,7 +68,8 @@ class ApplyParams(Params):
     components: dict[str, ComponentIn] = Field({}, description="Identificador → componente. Los que ya existen se cambian")
     wires: dict[str, Wire] = Field({}, description="Identificador → {from, to}. Cada extremo es componente.PIN")
     programs: dict[str, ProgramIn] = Field({}, description="Identificador de la placa → programa")
-    remove: list[str] = Field([], description="Componentes o cables que se quitan. Con un componente se van sus cables y su programa")
+    types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery o driver")
+    remove: list[str] = Field([], description="Componentes, cables o tipos propios que se quitan. Con un componente se van sus cables y su programa")
     replace: bool = Field(False, description="Empezar de cero en vez de añadir a lo que hay")
 
 
@@ -84,8 +87,16 @@ def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
     de montaje: arréglalos antes de encender. Vale también con la simulación en marcha: quitar un cable es soltarlo.
     Después: firmware.compile para ver errores, electronics.start para encender y electronics.read para comprobar qué hace."""
     data = Electronics() if p.replace else load(ctx.doc)
+    for tid, raw in p.types.items():
+        if tid in catalog() or not re.fullmatch(r"[a-z][a-z0-9_]{2,40}", tid):
+            raise A3DError("component_type", f"«{tid}» no vale como tipo propio: ya está en el catálogo o no es un identificador.", status=422, hint="Minúsculas, números y _, y un nombre que no exista.")
+        data.types[tid] = checked(tid, raw)
     for gone in p.remove:
-        if gone in data.wires:
+        if gone in data.types:
+            if used := next((cid for cid, c in data.components.items() if c.type == gone and cid not in p.remove), None):
+                raise A3DError("component_type", f"El tipo «{gone}» lo usa «{used}».", status=409, hint="Quita antes el componente.")
+            data.types.pop(gone)
+        elif gone in data.wires:
             del data.wires[gone]
         elif gone in data.components:
             del data.components[gone]
@@ -117,7 +128,7 @@ def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
         w = data.wires[wid]
         w.color = w.color or _color(data, w)
     store(ctx.doc, data)
-    ctx.label = "Montar el circuito" if p.components or p.wires else "Cambiar el programa" if p.programs else "Quitar del circuito"
+    ctx.label = "Montar el circuito" if p.components or p.wires else "Crear un componente" if p.types else "Cambiar el programa" if p.programs else "Quitar del circuito"
     return _summary(ctx, data)
 
 
@@ -127,7 +138,7 @@ def _raw(value: Any) -> Any:
 
 def _color(data: Electronics, w: Wire) -> str:
     """El color de costumbre: rojo la corriente, negro la masa."""
-    infos = [catalog()[data.components[e.partition(".")[0]].type]["pins"][e.partition(".")[2]] for e in (w.a, w.b)]
+    infos = [data.known[data.components[e.partition(".")[0]].type]["pins"][e.partition(".")[2]] for e in (w.a, w.b)]
     for x in infos:
         if x["role"] in ("source", "ground"):
             return _COLORS[x["role"]]
@@ -138,7 +149,7 @@ def _place(ctx: Context, data: Electronics, ids: list[str]) -> None:
     """En fila sobre el suelo, delante del conjunto, para que se vean sin pedir sitio."""
     if not ids:
         return
-    known = catalog()
+    known = data.known
     corners = [solid(ctx.geometry, x.geometry, "draft").hull @ pose_matrix(x.pose)[:3, :3].T + pose_matrix(x.pose)[:3, 3] for x in ctx.doc.parts.values()]
     low = np.min([c.min(axis=0) for c in corners], axis=0) if corners else np.zeros(3)
     high = np.max([c.max(axis=0) for c in corners], axis=0) if corners else np.zeros(3)

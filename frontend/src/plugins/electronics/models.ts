@@ -162,12 +162,13 @@ function lcd(spec: TypeSpec): Model {
 /** Sin modelo propio ni dibujo: una caja con sus medidas, para que al menos se vea dónde está. */
 function plain(spec: TypeSpec): Model {
   const k = new Kit(), [w, h, d] = spec.size;
-  k.box(mat("#5b6268", 0.7), [w, h, d], [0, 0, d / 2]);
+  // Sin modelo propio, una caja con sus medidas: sobre el origen, o bajo el eje si es lo que gira
+  k.box(mat("#5b6268", 0.7), [w, h, d], [0, 0, spec.kind === "servo" || spec.kind === "motor" ? -d / 2 : d / 2]);
   return k.done();
 }
 
-export function build(spec: TypeSpec): Model {
-  return spec.kind === "board" ? uno(spec) : spec.kind === "servo" ? servo() : spec.kind === "lcd" ? lcd(spec) : plain(spec);
+export function build(type: string, spec: TypeSpec): Model {
+  return spec.kind === "board" ? uno(spec) : type === "servo_sg90" ? servo() : spec.kind === "lcd" ? lcd(spec) : plain(spec);
 }
 
 // --- Cables -----------------------------------------------------------------------------------

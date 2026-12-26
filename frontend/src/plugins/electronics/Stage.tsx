@@ -21,7 +21,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
     if (!spec) continue;
     if (c.pose) {
       const wired = new Set(Object.values(circuit.wires).flatMap((w) => [w.from, w.to]).filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)));
-      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(spec);
+      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(c.type, spec);
       models.set(id, m);
       root.add(m.group);
     }

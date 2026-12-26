@@ -30,11 +30,11 @@ def grid(data):
     for cid, c in data.components.items():
         spec = catalog()[c.type]
         if spec["kind"] == "battery":
-            parts[cid] = Battery(spec["battery"], props(c))
+            parts[cid] = Battery(spec["battery"], props(data, c))
         elif spec["kind"] == "motor":
             parts[cid] = Motor(spec["motor"])
         elif spec["kind"] == "driver":
-            parts[cid] = Bridge(spec["driver"], bool(props(c)["regulator"]))
+            parts[cid] = Bridge(spec["driver"], bool(props(data, c)["regulator"]))
         elif spec["kind"] == "servo":
             parts[cid] = Servo(spec["servo"], 500, 2500)
     return Grid(Circuit(data), parts), parts

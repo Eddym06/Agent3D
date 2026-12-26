@@ -36,7 +36,6 @@ export function activeFile(board: string | null): string | null {
 }
 
 export async function loadCatalog() {
-  if (get().catalog) return;
   const r = await run<{ types: Catalog }>("electronics.catalog", {}, { quiet: true });
   if (r) { set({ catalog: r.types }); useStore.setState({}); }
 }
@@ -136,10 +135,12 @@ export function addComponent(type: string) {
 
 // --- Avisos del servidor ----------------------------------------------------------------------
 
-let seen: unknown = null;
+let seen: unknown = null, types = "{}";
 useStore.subscribe((s) => {
   const now = s.document?.ext?.electronics;
   if (now === seen) return;
+  const own = JSON.stringify((now as Circuit | undefined)?.types ?? {});
+  if (own !== types) { types = own; if (here()) void loadCatalog(); } // La IA creó o cambió un tipo de este proyecto
   seen = now;
   const d = get().draft, saved = d && circuitOf(s).programs[d.board]?.files[d.file];
   // Lo que guarda la IA u otra ventana manda sobre lo que quedó a medio escribir aquí.

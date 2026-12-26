@@ -14,7 +14,7 @@ from ..firmware.runner import Runner, RunnerError
 from .net import Circuit, review
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import PIN_MA, USB_MA, Grid, mixes
-from .schema import KEY, Component, Electronics, boards, catalog, load, prop, props
+from .schema import KEY, Component, Electronics, boards, load, prop, props
 
 if TYPE_CHECKING:
     from ..motion.live import Live
@@ -50,7 +50,7 @@ class Bench:
         self.stale: set[str] = set()
         self.warnings: list[dict[str, Any]] = []
         self.led: dict[str, tuple[Any, float]] = {}  # Última orden dada a cada junta: modo y valor
-        self.made: dict[str, Component] = {}  # Con qué tipo y ajustes se hizo cada uno
+        self.made: dict[str, tuple[Component, dict[str, Any]]] = {}  # Con qué tipo y ajustes se hizo cada uno
         self.given: dict[str, float] = {}  # Par con el que se dio la última orden: cambia con la tensión
         self.told: set[str] = set()  # Placas que ya saben qué pines vigilar
         self.drivers: dict[str, str | None] = {}
@@ -79,18 +79,18 @@ class Bench:
         self.data = load(doc)
         self.circuit, self.warnings = Circuit(self.data), review(self.data, doc)
         self.stale = {cid for cid, b in self.boards.items() if cid not in self.data.programs or source_of(self.data.programs[cid]) != b.source}
-        known, before = catalog(), self.parts
+        known, before = self.data.known, self.parts
         self.parts = {}
         for cid, c in self.data.components.items():
             kind, was = known[c.type]["kind"], self.made.get(cid)
-            self.made[cid] = c
-            same = was is not None and was.type == c.type and was.props == c.props
+            self.made[cid] = c, known[c.type]
+            same = was is not None and was[0].type == c.type and was[0].props == c.props and was[1] == known[c.type]
             if kind in ("battery", "motor", "driver"):
                 old = before.get(cid)
-                self.parts[cid] = old if same and old else _power_part(known[c.type], props(c))
+                self.parts[cid] = old if same and old else _power_part(known[c.type], props(self.data, c))
             elif kind == "servo":
                 old = before.get(cid)
-                servo = Servo(known[c.type]["servo"], prop(c, "pulse_min"), prop(c, "pulse_max"), old.angle if isinstance(old, Servo) else 90.0)
+                servo = Servo(known[c.type]["servo"], prop(self.data, c, "pulse_min"), prop(self.data, c, "pulse_max"), old.angle if isinstance(old, Servo) else 90.0)
                 if isinstance(old, Servo):
                     servo.pulse, servo.heard, servo.rose, servo.track = old.pulse, old.heard, old.rose, old.track
                 self.parts[cid] = servo
@@ -98,7 +98,7 @@ class Bench:
                 old = before.get(cid)
                 self.parts[cid] = old if isinstance(old, Lcd) else Lcd()
         self.drivers = {cid: self.circuit.driver(f"{cid}.SIG") if self.circuit.powered(cid) else None for cid, p in self.parts.items() if isinstance(p, Servo)}
-        self.screens = {(self.circuit.bus(cid), int(prop(self.data.components[cid], "address"))): cid
+        self.screens = {(self.circuit.bus(cid), int(prop(self.data, self.data.components[cid], "address"))): cid
                         for cid, p in reversed(self.parts.items()) if isinstance(p, Lcd) and self.circuit.powered(cid)}
         self.on = {cid: self.circuit.powered(cid) for cid in [*self.parts, *self.boards] if cid in self.data.components}
         self.told = set()

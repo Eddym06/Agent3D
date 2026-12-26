@@ -3,6 +3,7 @@
  "kind": "servo",
  "about": "Servo pequeño de 180°. Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X.",
  "size": [23, 12.2, 29],
+ "mass_g": 9,
  "exit": [-1, 0, 0],
  "props": {
   "pulse_min": {"default": 500, "min": 300, "max": 1400, "unit": "µs", "text": "Pulso que lo lleva a 0°"},

@@ -12,7 +12,7 @@ export type Catalog = Record<string, TypeSpec>;
 
 export interface Component { type: string; name: string; part: string | null; pose: Pose | null; props: Record<string, number | string>; drives: { joint: string; scale: number; offset: number } | null }
 export interface Wire { from: string; to: string; color: string; kind: string; cable: string | null }
-export interface Circuit { components: Record<string, Component>; wires: Record<string, Wire>; programs: Record<string, { files: Record<string, string> }> }
+export interface Circuit { components: Record<string, Component>; wires: Record<string, Wire>; programs: Record<string, { files: Record<string, string> }>; types?: Catalog }
 
 export interface Issue { file: string | null; where?: string; line: number | null; column: number | null; severity: string; message: string; hint: string }
 export interface Build { source: string; ok: boolean; errors: Issue[]; warnings: Issue[]; size: { flash?: number; flash_max?: number; ram?: number; ram_max?: number } }

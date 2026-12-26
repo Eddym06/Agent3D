@@ -12,6 +12,7 @@ from pydantic import ConfigDict, Field, ValidationError, field_validator
 
 from ...core.errors import A3DError, NotFound
 from ...core.models import Document, Model, Pose
+from .kinds import checked
 
 KEY = "electronics"
 FILE = re.compile(r"[A-Za-z][\w-]{0,40}\.(ino|h|hpp|c|cpp)")
@@ -83,6 +84,12 @@ class Electronics(Model):
     components: dict[str, Component] = {}
     wires: dict[str, Wire] = {}
     programs: dict[str, Program] = {}
+    types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios de este proyecto: ficha como las del catálogo")
+
+    @property
+    def known(self) -> dict[str, dict[str, Any]]:
+        """Los tipos que se pueden usar aquí: los de la biblioteca y los del proyecto."""
+        return {**self.types, **catalog()} if self.types else catalog()
 
 
 def load(doc: Document) -> Electronics:
@@ -90,6 +97,7 @@ def load(doc: Document) -> Electronics:
     raw = doc.ext.get(KEY)
     try:
         data = Electronics.model_validate(raw or {})
+        data.types = {k: checked(k, v) for k, v in data.types.items()}
         check(data, doc, set())
         return data
     except (ValueError, A3DError) as exc:
@@ -98,8 +106,8 @@ def load(doc: Document) -> Electronics:
 
 
 def store(doc: Document, data: Electronics) -> None:
-    if data.components or data.wires or data.programs:
-        doc.ext[KEY] = data.model_dump(by_alias=True)
+    if data.components or data.wires or data.programs or data.types:
+        doc.ext[KEY] = data.model_dump(by_alias=True, exclude=None if data.types else {"types"})
     else:
         doc.ext.pop(KEY, None)
 
@@ -121,16 +129,16 @@ def component(data: Electronics, cid: str) -> Component:
     return data.components[cid]
 
 
-def prop(c: Component, key: str) -> Any:
-    return c.props.get(key, catalog()[c.type]["props"][key]["default"])
+def prop(data: Electronics, c: Component, key: str) -> Any:
+    return c.props.get(key, data.known[c.type]["props"][key]["default"])
 
 
-def props(c: Component) -> dict[str, Any]:
-    return {key: prop(c, key) for key in catalog()[c.type]["props"]}
+def props(data: Electronics, c: Component) -> dict[str, Any]:
+    return {key: prop(data, c, key) for key in data.known[c.type]["props"]}
 
 
 def boards(data: Electronics) -> list[str]:
-    return [cid for cid, c in data.components.items() if catalog()[c.type]["kind"] == "board"]
+    return [cid for cid, c in data.components.items() if data.known[c.type]["kind"] == "board"]
 
 
 def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
@@ -138,7 +146,7 @@ def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
 
     Las referencias a piezas, juntas y cables solo se exigen a lo que se toca ahora (`fresh`): si después se borra una pieza,
     lo demás se puede seguir editando."""
-    known = catalog()
+    known = data.known
     for cid, c in data.components.items():
         if not re.match(_ID, cid):
             raise A3DError("params_invalid", f"«{cid}» no vale como identificador.", hint="Letras, números, - y _, empezando por letra.", status=422)
