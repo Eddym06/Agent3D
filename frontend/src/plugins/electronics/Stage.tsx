@@ -1,16 +1,18 @@
 /** Dibuja los componentes y sus cables en el visor, y conecta con lo que esté encendido. */
-import { useEffect, useState } from "react";
-import { Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { useEffect, useRef, useState } from "react";
+import { Box3, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 import { run } from "../../core/api";
 import { type SceneApi, withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { closeLive, mountHand, useLive } from "../motion/live";
 import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
-import { boardLook, dressBoard, freeLook, hasModel, libraryModel } from "./library";
+import { boardLook, drawnNodes, dressBoard, freeLook, hasModel, libraryModel } from "./library";
+import { heatColor, hottest, NO_DATA, Paint, ROOM, tempOf, topFor } from "./heat";
 import { build, type Model, rooms, wireColor, wireCurve, wireGeometry } from "./models";
 import { type Sight, sight } from "./sense";
-import { benchOf, circuitOf, enterBench, saveDraft, TRACK, useElectronics } from "./state";
+import { benchOf, circuitOf, enterBench, saveDraft, TRACK, useBench, useElectronics, useThermal } from "./state";
+import { type Spot, Thermal } from "./Thermal";
 import type { Catalog, Circuit, SensorState } from "./types";
 
 const ONE = new Vector3(1, 1, 1);
@@ -81,10 +83,36 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
     }
     return true;
   };
+  // Cámara térmica: cada pieza de su color, la placa del aire y lo que no tiene datos, en gris
+  const paint = new Paint(), nodes = look ? drawnNodes(look, circuit) : new Map<string, never>(), tints = new Map<string, (c: Color) => void>(), last = new Map<string, string>();
+  let warm = false;
+  const heat = (on: boolean, top: number) => {
+    if (warm && !on) { paint.restore(); tints.clear(); last.clear(); }
+    warm = on;
+    if (!on) return true;
+    if (!tints.size) {
+      nodes.forEach((o, id) => tints.set(id, paint.cover(o)));
+      models.forEach((m, id) => { if (!nodes.has(id)) tints.set(id, paint.cover(m.group)); });
+      if (look) paint.cover(look, new Set(nodes.values()))(heatColor(ROOM, top));
+    }
+    const bench = benchOf(), known = new Set(hottest(bench).map((h) => h.id));
+    let changed = false;
+    tints.forEach((tint, id) => {
+      const temp = known.has(id) ? tempOf(bench?.components[id]) : null, c = temp === null ? new Color(NO_DATA) : heatColor(temp, top), key = c.getHexString();
+      if (last.get(id) !== key) { last.set(id, key); tint(c); changed = true; }
+    });
+    return changed;
+  };
+  const spot: Spot = (id) => {
+    const o = nodes.get(id) ?? models.get(id)?.group;
+    if (!o) return null;
+    const b = new Box3().setFromObject(o);
+    return b.isEmpty() ? null : b.getCenter(new Vector3()).setZ(b.max.z);
+  };
   place();
   const off = scene.addLayer("electronics", root);
   return {
-    place,
+    place, heat, spot,
     /** Lo que se mueve solo mientras algo está encendido. */
     tick: (now: number) => { let busy = false; for (const s of sights.values()) busy = s.tick(now) || busy; return busy; },
     show: () => {
@@ -96,6 +124,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
     },
     dispose: () => {
       off();
+      paint.restore();
       models.forEach((m) => m.dispose());
       sights.forEach((s) => s.dispose());
       wires.forEach(({ mesh }) => { mesh.geometry.dispose(); mesh.material.dispose(); });
@@ -104,6 +133,8 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
 }
 
 export function Stage() {
+  const thermal = useThermal(), hot = hottest(useBench())[0]?.temp ?? ROOM, scale = useRef(50), spot = useRef<Spot | null>(null), camera = useRef({ on: false, draw: () => {} });
+  scale.current = topFor(hot, scale.current);
   const circuit = useStore(circuitOf), catalog = useElectronics((s) => s.catalog), parts = useStore((s) => s.document?.parts);
   const physics = useLive((s) => s.id), theme = useSettledTheme();
   useEffect(() => { void enterBench(); return () => { void saveDraft(); closeLive(); }; }, []);
@@ -125,14 +156,17 @@ export function Stage() {
     if (!catalog) return;
     return withScene((scene) => {
       const view = mount(scene, circuit, catalog, look);
-      const draw = () => { if (view.show()) scene.invalidate(); };
+      const draw = () => { const lit = view.show(); if (view.heat(camera.current.on, scale.current) || lit) scene.invalidate(); };
+      spot.current = view.spot;
+      camera.current.draw = draw;
       draw();
       scene.invalidate();
       const offs = [useLive.subscribe(draw)];
       if (physics) offs.push(scene.onFrame(() => { view.place(); if (view.tick(performance.now())) scene.invalidate(); }));
-      return () => { offs.forEach((f) => f()); view.dispose(); scene.invalidate(); };
+      return () => { offs.forEach((f) => f()); spot.current = null; camera.current.draw = () => {}; view.dispose(); scene.invalidate(); };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shape, catalog, parts, physics, look]);
-  return physics ? <LiveReadout /> : null;
+  useEffect(() => { camera.current.on = thermal; camera.current.draw(); }, [thermal]);
+  return <>{physics && <LiveReadout />}{thermal && <Thermal spot={spot} top={scale.current} />}</>;
 }

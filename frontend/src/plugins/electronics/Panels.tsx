@@ -1,5 +1,5 @@
 /** Paneles de la derecha: lo que hace el montaje encendido, sus avisos y qué está unido con qué. */
-import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Trash, Warning, WarningCircle } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Thermometer, Trash, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
@@ -7,7 +7,7 @@ import { Button, Empty, Field, IconButton, MenuButton, Slider, Switch } from "..
 import { controlLive, useLive } from "../motion/live";
 import { drawLcd } from "./lcd";
 import { ledColor, wireColor } from "./models";
-import { addComponent, apply, freeId, start, TRACK, useBench, useCircuit, useElectronics } from "./state";
+import { addComponent, apply, freeId, setThermal, start, TRACK, useBench, useCircuit, useElectronics, useThermal } from "./state";
 import type { BatteryState, BoardState, Catalog, Circuit, DeviceState, DriverState, LcdState, MotorState, PartState, SensorState, ServoState, TypeSpec, Warn } from "./types";
 import "./electronics.css";
 
@@ -125,7 +125,7 @@ function Warnings({ items }: { items: Warn[] }) {
 
 export function RunPanel() {
   const circuit = useCircuit(), { catalog, warnings, starting } = useElectronics(), bench = useBench();
-  const { state, paused, rate } = useLive();
+  const { state, paused, rate } = useLive(), thermal = useThermal();
   if (!Object.keys(circuit.components).length) {
     return <Empty title={t("elec.empty")}><p>{t("elec.emptyHint")}</p><Add label={t("elec.add")} /></Empty>;
   }
@@ -142,6 +142,7 @@ export function RunPanel() {
       <div className="motion-live elec-live" data-paused={paused || undefined}>
         <i aria-hidden /><strong role="status">{t(paused ? "motion.live.paused" : "elec.on")}</strong><time>{num(state?.time_s ?? 0, 1)} s</time>
         <IconButton icon={paused ? Play : Pause} label={t(paused ? "motion.live.resume" : "motion.live.pause")} keys={t("shell.keySpace")} onClick={() => void controlLive(paused ? "resume" : "pause")} />
+        {Object.values(bench.components).some((s) => "power_mW" in s) && <IconButton icon={Thermometer} label={t("elec.thermal")} pressed={thermal} onClick={() => setThermal(!thermal)} />}
         <IconButton icon={ArrowCounterClockwise} label={t("elec.reset")} onClick={() => void controlLive("reset")} />
         <IconButton icon={Power} label={t("elec.stop")} onClick={() => void controlLive("stop")} />
       </div>

@@ -96,3 +96,14 @@
   .elec-bottom { grid-template-columns: minmax(0, 1fr); grid-template-rows: 3fr 2fr; height: 52vh; }
   .elec-bottom > div + div { border: 0; border-top: 1px solid var(--border); }
 }
+
+/* Cámara térmica */
+.elec-heat { position: absolute; left: 14px; top: 14px; z-index: 3; display: grid; gap: 6px; width: 232px; padding: 8px 10px 10px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); font-size: 12px; }
+.elec-heat header { display: flex; align-items: center; justify-content: space-between; }
+.elec-heat > i { height: 12px; border-radius: 3px; }
+.elec-heat ol { display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; font: 500 11px var(--font-mono); }
+.elec-heat p { margin: 0; line-height: 1.35; }
+.elec-heat p:not([role]) { color: var(--text-muted); }
+.elec-heat p i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.elec-hots { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.elec-hots span { position: absolute; left: 8px; top: -26px; visibility: hidden; padding: 3px 7px; border-radius: var(--r-sm); background: light-dark(#14181b, #e7ebed); color: light-dark(#f6f7f8, #14181b); font-size: 12px; white-space: nowrap; }

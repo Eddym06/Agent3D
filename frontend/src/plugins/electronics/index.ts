@@ -1,5 +1,5 @@
 /** Banco Electrónica: el circuito, su programa y el montaje encendido, con el programa real de la placa moviendo el conjunto. */
-import { Circuitry, Hammer, Lightning, Play } from "@phosphor-icons/react";
+import { Circuitry, Hammer, Lightning, Play, Thermometer } from "@phosphor-icons/react";
 import { t } from "../../core/i18n";
 import { definePlugin } from "../../core/plugins";
 import { useStore } from "../../core/store";
@@ -8,7 +8,7 @@ import { Code } from "./Code";
 import { messages } from "./messages";
 import { CircuitActions, CircuitPanel, RunPanel } from "./Panels";
 import { Stage } from "./Stage";
-import { activeBoard, benchOf, circuitOf, compile, here, onElectronicsEvent, start, useElectronics } from "./state";
+import { activeBoard, benchOf, circuitOf, compile, here, onElectronicsEvent, setThermal, start, useElectronics } from "./state";
 
 const modes = ["electronics"];
 const on = () => benchOf() !== null;
@@ -28,6 +28,7 @@ export default definePlugin({
   actions: () => [
     { id: "electronics.start", label: t("elec.start"), icon: Lightning, keywords: "arduino emulador simular", when: () => some() && !on() && !useElectronics.getState().starting, run: () => void start() },
     { id: "electronics.compile", label: t("elec.compile"), icon: Hammer, keywords: "arduino programa codigo", when: () => some() && activeBoard() !== null && !useElectronics.getState().compiling, run: () => void compile() },
+    { id: "electronics.thermal", label: t("elec.thermal"), icon: Thermometer, keywords: "calor temperatura grados infrarrojo", when: some, run: () => setThermal(!(useStore.getState().session?.ext?.electronics as { thermal?: boolean } | undefined)?.thermal) },
     { id: "electronics.pause", label: t("motion.playPause"), icon: Play, keys: "space", when: () => here() && on(), run: () => void controlLive(useLive.getState().paused ? "resume" : "pause") },
   ],
 });

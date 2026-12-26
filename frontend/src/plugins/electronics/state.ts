@@ -16,6 +16,10 @@ export const benchOf = (s = useLive.getState()): BenchState | null => (s.state?.
 export const useBench = () => useLive(benchOf);
 export const here = () => useStore.getState().session?.mode === "electronics";
 
+/** La cámara térmica es parte de la vista compartida: la encienden igual la persona y la IA. */
+export const useThermal = () => useStore((s) => Boolean((s.session?.ext?.electronics as { thermal?: boolean } | undefined)?.thermal));
+export const setThermal = (on: boolean) => void run("electronics.thermal", { on }, { quiet: true });
+
 export interface Draft { board: string; file: string; base: string; text: string }
 interface Tools { available: boolean; download: { version: string; mb: number; disk_mb: number } | null }
 

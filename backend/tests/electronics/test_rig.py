@@ -111,6 +111,20 @@ def test_heat_follows_power_and_time():
     assert Mesh._heat("npn", {"rth_ja": 200.0, "tau": 0.01, "pmax": 2.0}, 2.0, 25) == pytest.approx(150)
 
 
+def test_watts_under_pwm_and_the_thermal_camera(montar, ask, run, rt):
+    """Una resistencia de 47 Ω a pulsos: los vatios son los de todo el pulso, no los de un instante. La cámara la señala."""
+    parts = {"f": {"type": "supply", "props": {"volts": 12}}, "r": {"type": "resistor", "props": {"resistance": 47}}, "q": {"type": "nmos", "props": {"vgs_th": 1.6, "rds_on": 0.03, "vgs_rds_on": 4.5}}}
+    montar(parts, [("f.POS", "r.1"), ("r.2", "q.D"), ("q.S", "f.NEG"), ("f.NEG", "uno.GND"), ("uno.D5", "q.G")])
+    ask("v64", 0.5)
+    seen = [run("electronics.read", seconds=0.05)["components"]["r"]["power_mW"] for _ in range(6)]
+    print(seen)
+    assert seen == pytest.approx([1000 * 12**2 / 47 * 65 / 256] * 6, rel=0.06)
+    out = run("electronics.thermal")
+    assert out["powered"] and next(iter(out["hottest"])) == "r" and out["hottest"]["r"] > 26
+    assert rt.project.session.ext["electronics"] == {"thermal": True}
+    assert run("electronics.thermal", on=False)["on"] is False
+
+
 def test_bridge_gives_the_same_as_the_simple_grid(montar, ask, run):
     """Con una resistencia que no pinta nada, el puente L298N pasa al motor rápido y da lo mismo que antes."""
     parts = {"b": {"type": "battery_aa_4"}, "d": {"type": "driver_l298n"}, "m": {"type": "motor_dc_130"}}

@@ -408,4 +408,4 @@ class Mesh:
     def states(self, every: bool = False) -> dict[str, Any]:
         if every or len(self.kinds) <= FULL:
             return dict(self.seen)
-        return {cid: s for cid, s in self.seen.items() if self.kinds[cid][0] in ("led", "switch", "potentiometer", "supply", "regulator", "relay")}
+        return {cid: s for cid, s in self.seen.items() if s.get("temp_C", 0) >= 30 or self.kinds[cid][0] in ("led", "switch", "potentiometer", "supply", "regulator", "relay")}

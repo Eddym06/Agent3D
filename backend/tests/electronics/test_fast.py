@@ -86,6 +86,16 @@ def test_fast_gate_does_not_bounce():
     assert volts.max() == pytest.approx(5, abs=0.05) and abs(volts.min()) < 0.05 and out["per_second"]["jumps"] < 3e6
 
 
+def test_half_bridge_with_push_pull_keeps_up():
+    """La puerta de un MOSFET empujada por dos bipolares: antes se quedaba buscando tramos sin fin. Igual que ngspice y sin atascos."""
+    circuit = [V("v", "v", dc=12), V("s", "s", **PWM), R("rs", "s", "b", 70), X("up", "npn", B="b", C="v", E="g"), X("dn", "pnp", B="b", C="0", E="g"),
+               X("q", "nmos", {"rds_on": 0.06, "vgs_th": 3, "vgs_rds_on": 10, "id_rds_on": 10, "id_max": 20, "ciss": 4e-10}, G="g", D="o", S="0"), R("rl", "v", "o", 50)]
+    speed, mine, good = judge(circuit, "o", 4e-3)
+    out = fast.trace(circuit, ["o"], 4e-3, 1e-5, 0.1)
+    print(np.abs(mine - good).mean(), out["per_second"])
+    assert np.abs(mine - good).mean() < 0.15 and out["per_second"]["jumps"] < 1e6
+
+
 def test_a_mosfet_that_is_off_does_not_leak():
     """Con 100 kΩ a la alimentación, unos pocos microamperios de más ya se verían."""
     nmos = [V("v", "v", dc=3.3), R("r", "v", "d", 1e5), X("q", "nmos", G="0", D="d", S="0")]

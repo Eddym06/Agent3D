@@ -26,7 +26,7 @@ from . import devices as piezas
 from .kinds import checked
 from .link import NAME, Bench, programs
 from .net import RUNS, review
-from .rig import loose
+from .rig import Mesh, loose
 from .schema import (
     Component,
     Drives,
@@ -42,7 +42,7 @@ from .schema import (
     store,
 )
 
-NOTE = "Es una estimación: calcula tensiones y corrientes con cifras de hoja o supuestas, y no calcula calor ni picos. No demuestra que el montaje real sea seguro."
+NOTE = "Es una estimación: calcula tensiones y corrientes con cifras de hoja o supuestas, y no calcula picos. Los grados son al aire, sin disipador y sin que una pieza caliente a otra. No demuestra que el montaje real sea seguro."
 _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
 
 
@@ -273,6 +273,19 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     joints = [{k: j[k] for k in ("id", "name", "value", "unit", "goal", "saturated") if k in j} for j in out["joints"]]
     return {"time_s": out["time_s"], "paused": out["paused"], **links, "during": during, "joints": joints, "contacts": out["contacts"], "note": NOTE,
             **({"broken": out["broken"]} if "broken" in out else {})}
+
+
+class ThermalParams(Params):
+    on: bool = True
+
+
+@command("electronics.thermal", "Cámara térmica", kind="session", examples=[{}, {"on": False}])
+def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
+    """Pinta cada pieza suelta por su temperatura. Con el montaje encendido, `hottest` da las más calientes, en °C. Tardan segundos en calentarse."""
+    ctx.session.ext = {**ctx.session.ext, "electronics": {**ctx.session.ext.get("electronics", {}), "thermal": p.on}}
+    bench = (_bench(ctx.app) or (None, None))[1]
+    hot = dict(bench.grid.hot) if bench and isinstance(bench.grid, Mesh) else {}
+    return {"on": p.on, "hottest": {cid: round(hot[cid], 1) for cid in sorted(hot, key=lambda x: -hot[x])[:8]}, "powered": bench is not None}
 
 
 class SpiceParams(Params):

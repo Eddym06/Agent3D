@@ -9,7 +9,7 @@
 3. Un servo mueve una junta con `drives`: valor de la junta = `scale` × ángulo del servo + `offset`. La junta tiene que existir (`joints(do="list")`) y tener bien puestos sus límites.
 4. `firmware(do="compile")` y corrige lo que diga ([firmware](firmware.md)).
 5. `electronics(do="start")` enciende: el programa corre en un emulador, a la par que la física. Sujeta la base con `anchors` si ninguna junta la une al suelo.
-6. `electronics(do="read")` con `seconds` deja pasar el tiempo y dice qué ocurrió. Compara `during` con lo que debía hacer el programa: `angle_min` y `angle_max` del servo, los textos de `screens` y lo que salió por `serial`.
+6. `electronics(do="read")` con `seconds` deja pasar el tiempo y dice qué ocurrió. Compara `during` con lo que debía hacer el programa: `angle_min` y `angle_max` del servo, los textos de `screens` y lo que salió por `serial`. Si te preguntan qué se calienta, `electronics(do="thermal")` pinta la escena como una cámara térmica y da las piezas más calientes: déjalo correr unos segundos antes con `read` y di que es una estimación al aire, sin disipador.
 7. `motion_live(do="control")` pausa, reinicia o apaga.
 
 **Alimentación:** cada componente necesita su tensión **y** la masa unida a la de la placa. Sin masa común, la señal no llega. En un Uno el I2C son A4 (SDA) y A5 (SCL).

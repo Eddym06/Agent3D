@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 266 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 267 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1519,6 +1519,16 @@ Enciende el montaje: compila lo que falte, arranca el programa en la placa emula
 
 `electronics({"do": "start"})`  
 `electronics({"do": "start", "anchors": ["p_base"]})`  
+
+### electronics(do="thermal")
+*Cámara térmica* · cambia la vista; no entra en el historial
+
+Pinta cada pieza suelta por su temperatura. Con el montaje encendido, `hottest` da las más calientes, en °C. Tardan segundos en calentarse.
+
+- `on` (sí/no; por defecto `true`)
+
+`electronics({"do": "thermal"})`  
+`electronics({"do": "thermal", "on": false})`  
 
 ### electronics(do="transient")
 *Simular piezas sueltas* · consulta; cálculo largo (trabajo)

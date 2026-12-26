@@ -47,6 +47,9 @@ export async function boardLook(file: string): Promise<Group> {
   });
   return scene;
 }
+/** El nodo del dibujo de KiCad que es cada componente. */
+export const drawnNodes = (look: Group, circuit: Circuit) => new Map(Object.values(circuit.board?.components ?? {}).flatMap(({ id, reference }) => { const o = look.getObjectByName(reference); return o ? [[id, o] as const] : []; }));
+
 export function freeLook(look: Group) {
   look.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as Material).dispose(); } });
 }
