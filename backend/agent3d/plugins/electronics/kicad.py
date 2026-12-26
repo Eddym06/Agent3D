@@ -207,6 +207,22 @@ def _text(expr: list[Any], name: str, default: str = "") -> str:
     return str(item[1]) if item is not None and len(item) > 1 else default
 
 
+def _stackup(setup: list[Any]) -> list[dict[str, Any]]:
+    """Las capas de cobre y de aislante de arriba abajo, con su grosor en mm. Un aislante de varias láminas se suma."""
+    out = []
+    for layer in _children(_child(setup, "stackup") or ["stackup"], "layer"):
+        kind = _text(layer, "type").lower()
+        if len(layer) < 2 or not (kind == "copper" or kind in ("core", "prepreg")):
+            continue
+        sheets = [_num(x[1], "grosor") for x in _children(layer, "thickness") if len(x) > 1]
+        entry: dict[str, Any] = {"name": str(layer[1]) if kind == "copper" else "", "mm": round(sum(sheets), 4)}
+        if kind != "copper":
+            ers = [_num(x[1], "aislante") for x in _children(layer, "epsilon_r") if len(x) > 1]
+            entry |= {"er": sum(ers) / len(ers) if ers else 4.3, "tand": _num(_text(layer, "loss_tangent", "0.02"), "pérdida")}
+        out.append(entry)
+    return out
+
+
 def _num(value: Any, what: str = "número") -> float:
     try:
         number = float(value)
@@ -547,6 +563,7 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
     edge_exprs: list[dict[str, Any]] = []
     thickness = 1.6
     copper_layers: list[tuple[float, str]] = []
+    stackup: list[dict[str, Any]] = []
     try:
         for item in _items(text, "kicad_pcb"):
             tag = item[0]
@@ -554,6 +571,8 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
                 t = _child(item, "thickness")
                 if t is not None and len(t) > 1:
                     thickness = _num(t[1], "grosor")
+            elif tag == "setup":
+                stackup = _stackup(item)
             elif tag == "layers":
                 for child in item[1:]:
                     if isinstance(child, list) and len(child) >= 2 and isinstance(child[1], str) and child[1].endswith(".Cu") and child[1] != "*.Cu":
@@ -723,7 +742,7 @@ def _read_board_raw(path: Path) -> dict[str, Any]:
         "nets": nets,
         "tracks": segments + arcs,
         "segments": segments, "arcs": arcs, "vias": vias, "zones": zones,
-        "copper_layers": copper_layers,
+        "copper_layers": copper_layers, "stackup": stackup,
         "counts": {"pieces": len(pieces), "nets": len(nets), "pads": pads_total,
                    "tracks": len(segments) + len(arcs), "segments": len(segments), "arcs": len(arcs),
                    "vias": len(vias), "zones": len(zones)},
@@ -1207,7 +1226,7 @@ def _copper_snapshot(board: dict[str, Any], piece_for_key: dict[str, dict[str, A
             "filled_polygons": [[[round(float(x), 6), round(float(y), 6)] for x, y in p] for p in z.get("filled_polygons", [])],
         })
     return {"layers": layers, "thickness_mm": round(float(board.get("thickness") or 1.6), 4), "pads": pads, "tracks": tracks,
-            "vias": vias, "zones": zones}
+            "vias": vias, "zones": zones, "stackup": board.get("stackup", [])}
 
 
 def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:

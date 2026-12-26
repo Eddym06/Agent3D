@@ -1596,22 +1596,29 @@ class BoardCheckParams(Params):
     temperature_C: float = Field(20.0, ge=-40, le=200, description="Cobre, °C")
     supply_V: float = Field(5.0, gt=0, le=1000, description="Alimentación, V")
     max_rise_C: float = Field(20.0, gt=0, le=200, description="Subida admitida, °C")
-    currents: dict[str, float] = Field({}, description="A por componente.PIN o red. Vacío = picos de la simulación en marcha")
+    currents: dict[str, float] = Field({}, description="A por componente.PIN o red. Vacío = los de la simulación")
     mesh_mm: float | None = Field(None, gt=0, le=20, description="Celda de las zonas, mm")
-    refine: bool = Field(True, description="Repite con media celda y dice cuánto cambia")
+    refine: bool = Field(True, description="Repite con media celda")
+    rise_ns: float | None = Field(None, ge=0.005, le=1000, description="Flanco, ns: mira solo señales rápidas")
+    nets: list[str] = Field([], max_length=200, description="Redes rápidas; vacío, todas")
+    driver_ohm: float = Field(25.0, gt=0, le=10_000, description="Resistencia de quien manda")
 
 
 @command("electronics.board_check", "Comprobar pistas y cobre", kind="query", job=True,
          examples=[{"currents": {"VCC": 1.0}}])
 def board_check(ctx: Context, p: BoardCheckParams) -> dict[str, Any]:
-    """Resistencia, caída de tensión y calor de las pistas, vías y zonas de la placa importada, con avisos: red, sitio y ancho necesario.
-    Borrador: IPC-2221, sin antenas, interferencias ni señales rápidas. Sin corrientes no calcula caídas ni calor."""
+    """Caída de tensión y calor del cobre de la placa importada, o sus señales rápidas (`rise_ns`), con avisos.
+    Los avisos dicen red, sitio y ancho necesario. Con `rise_ns`: impedancia, retardo, rebote y desajuste de pares. Borrador: IPC-2221, sin interferencias. Sin corrientes no hay caídas ni calor."""
     ctx.job.info.draft = True
     data = load(ctx.doc)
     copper = data.board.get("copper") if isinstance(data.board, dict) else None
     if not copper:
         raise A3DError("no_board", "Este proyecto no tiene una placa de KiCad con su cobre.", status=422,
                        hint="Impórtala con electronics.import_board.")
+    if p.rise_ns is not None:
+        from .signals import analyze as fast
+
+        return fast(copper, rise_ns=p.rise_ns, nets=p.nets, volts=p.supply_V, driver_ohm=p.driver_ohm, job=ctx.job)
     source = "parametros" if p.currents else "ninguna"
     currents = dict(p.currents)
     if not currents:

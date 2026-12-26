@@ -1437,13 +1437,13 @@ Cambia solo los campos enviados de un cable. Para tocar un punto suelto usa cabl
 ### electronics(do="apply")
 *Montar el circuito* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en un solo paso de deshacer. Devuelve los avisos de montaje: arréglalos antes de encender. Vale también con la simulación en marcha: quitar un cable es soltarlo. Después: firmware(do="compile") para ver errores, electronics(do="start") para encender y electronics(do="read") para comprobar qué hace.
+Pone, cambia o quita componentes, conexiones y programas en un solo paso de deshacer. Devuelve los avisos de montaje: arréglalos antes de encender. Vale también con la simulación en marcha: quitar un cable es soltarlo. Después: firmware(do="compile") para ver errores, electronics(do="start") para encender y electronics(do="read") para comprobar qué hace.
 
 - `components` (objeto): Identificador → componente. Los que ya existen se cambian
 - `wires` (objeto): Identificador → {from, to}. Cada extremo es componente.PIN
 - `programs` (objeto): Identificador de la placa → programa
 - `types` (objeto): Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor
-- `remove` (lista de texto): Componentes, cables o tipos propios que se quitan. Con un componente se van sus cables y su programa
+- `remove` (lista de texto): Componentes, cables o tipos propios que se quitan, con lo que llevan
 - `replace` (sí/no; por defecto `false`): Empezar de cero en vez de añadir a lo que hay
 
 `electronics({"do": "apply", "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}, "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}}})`  
@@ -1452,22 +1452,25 @@ Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en u
 ### electronics(do="board_check")
 *Comprobar pistas y cobre* · consulta; cálculo largo (trabajo)
 
-Resistencia, caída de tensión y calor de las pistas, vías y zonas de la placa importada, con avisos: red, sitio y ancho necesario. Borrador: IPC-2221, sin antenas, interferencias ni señales rápidas. Sin corrientes no calcula caídas ni calor.
+Caída de tensión y calor del cobre de la placa importada, o sus señales rápidas (`rise_ns`), con avisos. Los avisos dicen red, sitio y ancho necesario. Con `rise_ns`: impedancia, retardo, rebote y desajuste de pares. Borrador: IPC-2221, sin interferencias. Sin corrientes no hay caídas ni calor.
 
 - `copper_oz` (número; de 0 a 20; por defecto `1.0`): Cobre, onzas
 - `temperature_C` (número; de -40 a 200; por defecto `20.0`): Cobre, °C
 - `supply_V` (número; de 0 a 1000; por defecto `5.0`): Alimentación, V
 - `max_rise_C` (número; de 0 a 200; por defecto `20.0`): Subida admitida, °C
-- `currents` (objeto): A por componente.PIN o red. Vacío = picos de la simulación en marcha
+- `currents` (objeto): A por componente.PIN o red. Vacío = los de la simulación
 - `mesh_mm` (número; de 0 a 20): Celda de las zonas, mm
-- `refine` (sí/no; por defecto `true`): Repite con media celda y dice cuánto cambia
+- `refine` (sí/no; por defecto `true`): Repite con media celda
+- `rise_ns` (número; de 0.005 a 1000): Flanco, ns: mira solo señales rápidas
+- `nets` (lista de texto): Redes rápidas; vacío, todas
+- `driver_ohm` (número; de 0 a 10000; por defecto `25.0`): Resistencia de quien manda
 
 `electronics({"do": "board_check", "currents": {"VCC": 1.0}})`  
 
 ### electronics(do="catalog")
 *Catálogo de componentes* · consulta
 
-Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN. `devices` es la lista de piezas sueltas (resistencia, diodo, transistor, puerta...) con sus cifras para electronics(do="transient").
+Los componentes que se pueden simular, con sus pines, propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear. `devices`: las piezas sueltas (resistencia, diodo, transistor...) y sus cifras para electronics(do="transient").
 
 
 ### electronics(do="figures")
@@ -1487,7 +1490,7 @@ Sin parámetros, lista las cifras supuestas y su hoja. Con `part`, `figures`, `u
 ### electronics(do="get")
 *Ver el circuito* · consulta
 
-El circuito entero: componentes, conexiones, programas, avisos de montaje y cómo quedó la última compilación de cada placa.
+El circuito entero: componentes, conexiones, programas, avisos y última compilación.
 
 
 ### electronics(do="import_board")
@@ -1503,7 +1506,7 @@ Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; compo
 ### electronics(do="read")
 *Leer el montaje encendido* · consulta
 
-Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, lo que ve cada sensor, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos que se pudieron leer en cada pantalla y lo que salió por serie. Úsala para comprobar que el programa hace lo que debe.
+Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, lo que ve cada sensor, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa.
 
 - `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
 
@@ -1523,7 +1526,7 @@ Curvas de un circuito SPICE calculadas con ngspice, con sus unidades: valores (o
 ### electronics(do="start")
 *Encender* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Enciende el montaje: compila lo que falte, arranca el programa en la placa emulada y pone en marcha la física en vivo con el mismo reloj. Los servos mueven sus juntas y las pantallas muestran su texto. Sin nadie mirando, el tiempo solo avanza con electronics(do="read") o las órdenes de motion.live_*, que también valen aquí (motion_live(do="pull") para estorbar a un servo). Se pausa, reinicia y apaga con motion_live(do="control"). Si el programa cambia, vuelve a encender.
+Enciende el montaje: compila lo que falte y arranca el programa y la física en vivo. Sin nadie mirando, el tiempo solo avanza con electronics(do="read") o las órdenes de motion.live_*, que también valen aquí (motion_live(do="pull") para estorbar a un servo). Se pausa, reinicia y apaga con motion_live(do="control"). Si el programa cambia, vuelve a encender.
 
 - `gravity` (sí/no; por defecto `true`)
 - `floor` (sí/no; por defecto `true`): Suelo horizontal con fricción, bajo la pieza más baja o en 0

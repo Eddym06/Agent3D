@@ -48,9 +48,7 @@ _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
 
 @command("electronics.catalog", "Catálogo de componentes")
 def catalog_(ctx: Context) -> dict[str, Any]:
-    """Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada
-    cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN. `devices` es la
-    lista de piezas sueltas (resistencia, diodo, transistor, puerta...) con sus cifras para electronics.transient."""
+    """Los componentes que se pueden simular, con sus pines, propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear. `devices`: las piezas sueltas (resistencia, diodo, transistor...) y sus cifras para electronics.transient."""
     return {"types": load(ctx.doc).known, "devices": piezas.catalog(), "note": NOTE}
 
 
@@ -60,7 +58,7 @@ class ComponentIn(Params):
     type: str | None = Field(None, description="Tipo del catálogo. Obligatorio si es nuevo")
     name: str | None = None
     part: str | None = Field(None, description="Pieza a la que va unido. Sin `pose`, esa pieza ya es su forma y no se dibuja otra")
-    pose: Pose | None = Field(None, description="Dónde va su modelo, mm: en los ejes de `part` si la hay; si no, en el mundo. Si faltan los dos, se coloca delante del conjunto")
+    pose: Pose | None = Field(None, description="Dónde va su modelo, mm: en los ejes de `part` si la hay; si no, en el mundo. Sin ninguno, delante del conjunto")
     props: dict[str, float | str] | None = None
     drives: Drives | None = Field(None, description="Junta que mueve un servo o un motor: valor de la junta = scale × ángulo + offset. Con un motor, scale es 1 ÷ reducción")
 
@@ -74,7 +72,7 @@ class ApplyParams(Params):
     wires: dict[str, Wire] = Field({}, description="Identificador → {from, to}. Cada extremo es componente.PIN")
     programs: dict[str, ProgramIn] = Field({}, description="Identificador de la placa → programa")
     types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor")
-    remove: list[str] = Field([], description="Componentes, cables o tipos propios que se quitan. Con un componente se van sus cables y su programa")
+    remove: list[str] = Field([], description="Componentes, cables o tipos propios que se quitan, con lo que llevan")
     replace: bool = Field(False, description="Empezar de cero en vez de añadir a lo que hay")
 
 
@@ -88,7 +86,7 @@ _EXAMPLE = {
 @command("electronics.apply", "Montar el circuito", kind="edit", examples=[_EXAMPLE, {"remove": ["w3"]}],
          targets=lambda p: [c.part for c in p.components.values() if c.part])
 def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
-    """Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en un solo paso de deshacer. Devuelve los avisos
+    """Pone, cambia o quita componentes, conexiones y programas en un solo paso de deshacer. Devuelve los avisos
     de montaje: arréglalos antes de encender. Vale también con la simulación en marcha: quitar un cable es soltarlo.
     Después: firmware.compile para ver errores, electronics.start para encender y electronics.read para comprobar qué hace."""
     data = Electronics() if p.replace else load(ctx.doc)
@@ -177,7 +175,7 @@ def _summary(ctx: Context, data: Electronics) -> dict[str, Any]:
 
 @command("electronics.get", "Ver el circuito")
 def get(ctx: Context) -> dict[str, Any]:
-    """El circuito entero: componentes, conexiones, programas, avisos de montaje y cómo quedó la última compilación de cada placa."""
+    """El circuito entero: componentes, conexiones, programas, avisos y última compilación."""
     data = load(ctx.doc)
     return {**data.model_dump(by_alias=True), "warnings": review(data, ctx.doc), "running": _bench(ctx.app) is not None, "note": NOTE,
             "builds": {cid: build.public(build.stored(ctx.app.project.results, cid, data.programs.get(cid))) for cid in programs(data)}}
@@ -199,8 +197,8 @@ def running(app: Any) -> tuple[Live, Bench]:
 
 @command("electronics.start", "Encender", kind="control", job=True, examples=[{}, {"anchors": ["p_base"]}])
 def start(ctx: Context, p: StartParams) -> dict[str, Any]:
-    """Enciende el montaje: compila lo que falte, arranca el programa en la placa emulada y pone en marcha la física en vivo con el
-    mismo reloj. Los servos mueven sus juntas y las pantallas muestran su texto. Sin nadie mirando, el tiempo solo avanza con
+    """Enciende el montaje: compila lo que falte y arranca el programa y la física en vivo.
+    Sin nadie mirando, el tiempo solo avanza con
     electronics.read o las órdenes de motion.live_*, que también valen aquí (motion.live_pull para estorbar a un servo).
     Se pausa, reinicia y apaga con motion.live_control. Si el programa cambia, vuelve a encender."""
     data = load(ctx.doc)
@@ -256,7 +254,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     """Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, lo que
     ve cada sensor, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha.
     Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los
-    textos que se pudieron leer en cada pantalla y lo que salió por serie. Úsala para comprobar que el programa hace lo que debe."""
+    textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa."""
     live, bench = running(ctx.app)
     out = live.order(lambda: None, p.seconds) if p.seconds else None
     with live.cond:
