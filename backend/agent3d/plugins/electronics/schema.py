@@ -75,7 +75,9 @@ def _generic() -> dict[str, dict[str, Any]]:
 
     converter = _device("Regulador conmutado", "converter", "Reductor o elevador, promediado: mantiene su salida y no simula sus pulsos. Necesita su bobina, y su divisor en FB.", {p: p for p in PINS},
                         {k: {"default": v, "min": 0, "max": 1e12, "unit": unit, "text": text} for k, (v, unit, text) in FIGURES.items()}, {}, [{"what": text, "value": f"{v} {unit}".strip(), "assumed": True} for v, unit, text in FIGURES.values()])
-    return {**out, "converter": converter, "button": {**button, "joined": [["1", "2"], ["3", "4"]]}, "supply": supply}
+    from .processors import types
+
+    return {**out, **types(), "converter": converter, "button": {**button, "joined": [["1", "2"], ["3", "4"]]}, "supply": supply}
 
 
 def _chip(known: dict[str, dict[str, Any]], tid: str, name: str, device: str, about: str, pads: str, units: list[str]) -> dict[str, Any]:

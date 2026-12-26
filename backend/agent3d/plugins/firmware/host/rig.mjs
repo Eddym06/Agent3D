@@ -16,7 +16,7 @@ export class Rig {
   restart() { this.base = 0; this.start(null); }
 
   start(old) {
-    const { spec, pins } = this.order;
+    const { spec, pins, rails = {} } = this.order;
     const parts = spec.parts.map((e) => { const was = old?.byId.get(e.id); return was && was.k === e.k && (e.k === "C" || e.k === "L") ? { ...e, x0: charge(was) } : e; });
     const logic = spec.logic.map((l) => ({ ...l, out: l.out.map((o) => (typeof o === "string" && o[0] === "@" ? this.#ear(o.slice(1)) : o)) }));
     this.engine = new Engine({ ...spec, parts, logic });
@@ -27,7 +27,7 @@ export class Rig {
       const link = { id, seat, zero: null, dirty: false, pins: Object.entries(list).map(([pin, { part, node }]) => ({ pin, part, node, mode: 2 })) };
       const byName = new Map(link.pins.map((p) => [p.pin, p]));
       seat.onPort = () => { for (const p of link.pins) if (MODES[seat.board.mode(p.pin)] !== p.mode) { link.dirty = seat.board.halt = true; return; } };
-      seat.board.analog = (pin) => { const p = byName.get(pin); return p ? this.engine.peek(p.node, Math.max(this.engine.now, link.zero + seat.board.cpu.cycles)) : undefined; };
+      seat.board.analog = (pin) => { const p = byName.get(pin); if (!p) return undefined; const v = this.engine.peek(p.node, Math.max(this.engine.now, link.zero + seat.board.cpu.cycles)), rail = rails[id] ? this.engine.volts(rails[id]) : 5; return (v * 5) / Math.max(rail, 1); }; // El conversor compara con su propia alimentación
       this.links.push(link);
     }
     this.last = this.engine.now;

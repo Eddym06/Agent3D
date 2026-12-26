@@ -246,7 +246,7 @@ class Bench:
         """Tensiones y corrientes del tramo que acaba de correr la placa."""
         if self.plant and isinstance(self.grid, Mesh):
             self.grid.step(end - begin, self.plant.reply)
-            self.on = {cid: self.circuit.powered(cid) or cid not in self.boards and self.grid.fed(cid) for cid in self.on}
+            self.on = {cid: self.circuit.powered(cid) or (cid not in self.boards or self.circuit.spec(cid).get("chip", False)) and self.grid.fed(cid) for cid in self.on}
             self._strain()
             return
         if not any(isinstance(p, Servo | Battery | Motor | Bridge | Sensor) for p in self.parts.values()):

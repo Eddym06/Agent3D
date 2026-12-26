@@ -15,6 +15,7 @@ from .fast import Builder, at_temperature
 from .net import Circuit
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import FEED_OHMS, PIN_OHMS
+from .processors import AMPS
 from .schema import Electronics, props
 from .senses import Sensor
 from .warmth import HOTTEST, ROOM, Package, Warmth, package_of
@@ -108,6 +109,7 @@ class Mesh:
         self.blown = {cid for cid in blown if cid in circuit.data.components and circuit.spec(cid).get("device") == "fuse"}
         self.seen: dict[str, dict[str, Any]] = {}
         self.pads: dict[str, dict[str, dict[str, Any]]] = {}
+        self.rails: dict[str, int] = {}  # procesador suelto → el nudo que lo alimenta
         self.values: dict[str, float] = {}
         self.means: list[str] = []
         self.lost: list[str] = []  # reguladores conmutados con un circuito que no se sabe hacer
@@ -147,7 +149,7 @@ class Mesh:
         ends |= {cid: cid for cid in self.converters}  # Lo que pierde lo cuenta su control
         self.warms = list(ends.values())
         self.plate = self._plate()
-        self.order = {"spec": spec, "pins": self.pads,
+        self.order = {"spec": spec, "pins": self.pads, "rails": self.rails,
                       "ask": {"volts": [b.names[n] for n in self.needed], "mean": self.means, "amps": [],
                               "look": {"volts": [b.names[n] for n in nets], "mean": self.glow, "amps": [self._through(cid) for cid in self.flow], "watts": list(ends)}}}
 
@@ -222,8 +224,14 @@ class Mesh:
                 b.put(end, "V", name(end), ground, r=FEED_OHMS.get(volts, 0.5), x=volts, mean=True)
                 self.means.append(end)
                 high = high if high and high[1] >= volts else (name(end), volts)
-        if not runs or high is None:
+        chip = c.spec(cid).get("chip", False)
+        if chip:
+            high = (name(f"{cid}.VCC"), 5.0)
+            b.put(f"{cid}:q", "P", high[0], ground, ground, modes=[[AMPS / 5]])
+        if not runs or high is None or high[0] == ground:
             return
+        if chip:
+            self.rails[cid] = b.node(high[0])
         taken: set[str] = set()
         for end in c.with_role(cid, "gpio"):
             net, pin = name(end), end.partition(".")[2]
@@ -235,7 +243,9 @@ class Mesh:
             self.means.append(end)
             self.pads.setdefault(cid, {})[pin] = {"part": end, "node": b.node(net)}
             if end not in self.told:  # Un sensor pone su salida directamente en el pin
-                b.logic.append({"id": f"{end}:ear", "kind": "buf", "in": [{"terms": [[b.node(net), 1], [b.node(ground), -1]], "high": 0.6 * high[1], "low": 0.3 * high[1]}], "out": [f"@{end}"], "tpd": 0})
+                # Los umbrales de un chip suelto siguen a su alimentación
+                level = {"terms": [[b.node(net), 1], [b.node(high[0]), -0.45], [b.node(ground), -0.55]], "high": 0.4, "low": -0.4} if chip else {"terms": [[b.node(net), 1], [b.node(ground), -1]], "high": 0.6 * high[1], "low": 0.3 * high[1]}
+                b.logic.append({"id": f"{end}:ear", "kind": "buf", "in": [level], "out": [f"@{end}"], "tpd": 0})
 
     def _part(self, b: Builder, cid: str, part: Any, name: Any) -> None:
         pin = lambda x: name(f"{cid}.{x}")  # noqa: E731

@@ -85,7 +85,7 @@ class Circuit:
         """Quién alimenta a un componente y con cuántos voltios: hace falta la ida y la vuelta por masa. None si no hay circuito.
         Con `pin`, solo por esa entrada."""
         spec = self.spec(cid)
-        if spec["kind"] == "board":
+        if spec["kind"] == "board" and not spec.get("chip"):
             return None if cid in self.shorted else ("USB", 5.0)
         ground = {self.net(e) for e in self.with_role(cid, "ground")}
         for end in [pin] if pin else self.with_role(cid, "power"):

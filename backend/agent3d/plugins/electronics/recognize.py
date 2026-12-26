@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from . import switching
+from . import processors, switching
 
 Match = dict[str, Any]
 
@@ -131,6 +131,8 @@ def _recognize(piece: dict[str, Any], read: Callable[[str], float | None], sim: 
             own = _SINGLE if tid == "opamp" else catalog()[tid]["pads"]
             if len(pads) in (len(own), 8 if tid == "opamp" else 0) and set(own) <= set(pads):
                 return found(tid, figs, dict(own), "número de parte")
+    if hit := processors.recognize(upper, pads):
+        return found(hit[0], {}, hit[1], "procesador que se ejecuta")
     if prefix in ("U", "IC", "PS", "VR", "A", "M") and (hit := switching.recognize(upper, lib.partition(":")[0], pads)):
         return found("converter", hit[0], hit[1], "regulador conmutado")
     said = _SIM.get(sim)
