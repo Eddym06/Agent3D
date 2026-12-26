@@ -1,0 +1,23 @@
+forgedown 1
+// @título: Acelerómetro y giróscopo MPU-6050 / GY-521 (comprado)
+// @tornillos: Dos M3 (Ø3 mm) en las esquinas superiores, separados 15 mm: puntos cuerpo.m1 [-7.5, 5] y cuerpo.m2 [7.5, 5].
+// @montaje: Origen en el centro de la placa, cara inferior en z = 0; el chip QFN mira a +Z y la tira de 8 pines rectos sale hacia -Z en y = -6,5 mm hasta z = -8,5 mm (deja 11 mm libres debajo).
+// @caras: cuerpo.dorso (cara inferior), cuerpo.frente (placa superior en z = 1,6 mm).
+// @nota: Alinea los ejes X e Y serigrafiados con el sistema de coordenadas de tu pieza.
+
+assembly "IMU MPU6050 GY-521" {
+  piece cuerpo "IMU MPU6050" {
+    supply buy
+    material abs
+    weighs 2 g
+    placa  = add box [21, 16, 1.6] mm at [0, 0, 0] mm
+    chip   = add box [4, 4, 0.9] mm at [0, 0.8, 1.6] mm
+    pasos  = cut cylinder d 3 mm h 4 mm at [[-7.5, 5, -1], [7.5, 5, -1]] mm
+    dorso  = mount face dir -z at [0, 0, 0] mm
+    frente = mount face dir z at [0, 0, 1.6] mm
+    m1     = mount axis d 3 mm at [-7.5, 5, 0.8] mm dir z
+    m2     = mount axis d 3 mm at [7.5, 5, 0.8] mm dir z
+  }
+
+  place cuerpo at [0, 0, 0]
+}

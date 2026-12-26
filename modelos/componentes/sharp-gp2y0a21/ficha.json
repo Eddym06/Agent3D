@@ -1,0 +1,40 @@
+{
+ "componente": "Sensor de distancia infrarrojo Sharp GP2Y0A21YK0F con dos lentes, orejas de montaje y conector JST PH de 3 pines",
+ "unidades": "mm",
+ "origen": "Centro del cuerpo en su cara trasera (z = 0); las dos lentes miran a +Z (z = 13,5 mm) y el conector blanco JST de 3 pines sale hacia -Y.",
+ "medidas": {
+  "cuerpo": [29.5, 13, 13.5],
+  "entre_agujeros": 37.0,
+  "entre_lentes": 20.0,
+  "paso_pines": 2.0
+ },
+ "limites": [
+  ["x", -23, 23],
+  ["y", -11.5, 7],
+  ["z", -0.2, 13.8]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "orejas": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "VO": { "en": [-2, -8, 3], "sale": [0, -1, 0] },
+  "GND": { "en": [0, -8, 3], "sale": [0, -1, 0] },
+  "VCC": { "en": [2, -8, 3], "sale": [0, -1, 0] }
+ },
+ "marcas": {
+  "emisor": { "en": [-10, 0, 13.5], "mira": [0, 0, 1] },
+  "receptor": { "en": [10, 0, 13.5], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 500 },
+ "fuentes": {
+  "cuerpo, entre_agujeros y entre_lentes": "https://www.pololu.com/file/0J85/gp2y0a21yk0f.pdf"
+ },
+ "estimado": [
+  "alto y perfil exacto de las dos copas de lente y de la pestaña de montaje trasera",
+  "ubicación exacta del conector JST PH de 3 pines en y = -8 mm y z = 3 mm según la ficha",
+  "detalles de la tapa trasera metálica/PCB"
+ ]
+}

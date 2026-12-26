@@ -1,0 +1,43 @@
+{
+ "componente": "Módulo acelerómetro y giróscopo MPU-6050 (GY-521) con placa azul, chip QFN-24, cruz de ejes X/Y y 8 pines rotulados",
+ "unidades": "mm",
+ "origen": "Centro de la placa, cara inferior (z = 0); el chip QFN mira a +Z y los 8 pines rectos salen hacia -Z en y = -6,5 mm hasta z = -8,5 mm.",
+ "medidas": {
+  "placa": [21, 16, 1.6],
+  "entre_agujeros": 15.0,
+  "paso_pines": 2.54
+ },
+ "limites": [
+  ["x", -11.0, 11.0],
+  ["y", -8.5, 8.5],
+  ["z", -9.0, 3.5]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "pines": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "VCC": { "en": [-8.89, -6.5, -8.5], "sale": [0, 0, -1] },
+  "GND": { "en": [-6.35, -6.5, -8.5], "sale": [0, 0, -1] },
+  "SCL": { "en": [-3.81, -6.5, -8.5], "sale": [0, 0, -1] },
+  "SDA": { "en": [-1.27, -6.5, -8.5], "sale": [0, 0, -1] },
+  "XDA": { "en": [1.27, -6.5, -8.5], "sale": [0, 0, -1] },
+  "XCL": { "en": [3.81, -6.5, -8.5], "sale": [0, 0, -1] },
+  "AD0": { "en": [6.35, -6.5, -8.5], "sale": [0, 0, -1] },
+  "INT": { "en": [8.89, -6.5, -8.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {
+  "ojo": { "en": [0, 0, 2.2], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["led_on"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 500 },
+ "fuentes": {
+  "placa": "https://openelab.io/products/mpu6050-gy521-six-axis-sensor",
+  "pines": "https://esp32.co.uk/mpu6050-gy521-pinout-i2c-address-interrupt-esp32/"
+ },
+ "estimado": [
+  "posición exacta de los dos taladros superiores (±7,5 × +5,0 mm, Ø3,0 mm)",
+  "ubicación del LED de encendido y regulador SMD"
+ ]
+}

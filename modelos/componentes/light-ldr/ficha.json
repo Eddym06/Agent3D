@@ -1,0 +1,38 @@
+{
+ "componente": "Módulo sensor de luz con fotorresistencia GL5528 (serpentina CdS), comparador LM393 y potenciómetro azul",
+ "unidades": "mm",
+ "origen": "Centro de la placa, cara inferior (z = 0); la LDR mira a +Z en x = 12 mm (cara superior en z = 7 mm) y la tira de 4 pines sale hacia -X.",
+ "medidas": {
+  "placa": [31.1, 14.1, 1.6],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  ["x", -22.2, 16.0],
+  ["y", -7.5, 7.5],
+  ["z", -0.6, 8.0]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "pines": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "AO": { "en": [-21.5, -3.81, 2.8], "sale": [-1, 0, 0] },
+  "DO": { "en": [-21.5, -1.27, 2.8], "sale": [-1, 0, 0] },
+  "GND": { "en": [-21.5, 1.27, 2.8], "sale": [-1, 0, 0] },
+  "VCC": { "en": [-21.5, 3.81, 2.8], "sale": [-1, 0, 0] }
+ },
+ "marcas": {
+  "ojo": { "en": [12, 0, 7], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["led_on", "led_out"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 500 },
+ "fuentes": {
+  "placa y pines": "https://openkits-wiki.easyeda.com/en/coloreasyduino/module/sensor/photoresistance-sensor.html",
+  "LDR GL5528": "https://lcsc.com/product-detail/Photoresistors_GL5528_C125627.html"
+ },
+ "estimado": [
+  "altura y trazado de la serpentina CdS de la LDR con cara superior en z = 7 mm",
+  "disposición de potenciómetro, LM393 y agujero central Ø3,1 mm"
+ ]
+}

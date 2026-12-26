@@ -1,0 +1,38 @@
+{
+ "componente": "Módulo sensor de línea infrarrojo TCRT5000 con cápsula azul y negra colgando hacia -Z, LM393 y potenciómetro azul",
+ "unidades": "mm",
+ "origen": "Centro de la placa, cara inferior (z = 0); el sensor TCRT5000 cuelga hacia -Z en x = 11 mm hasta z = -7 mm y la tira de 4 pines sale hacia -X.",
+ "medidas": {
+  "placa": [31, 14, 1.6],
+  "tcrt": [5.8, 10.2, 7.0],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  ["x", -22.2, 16.0],
+  ["y", -7.4, 7.4],
+  ["z", -7.4, 7.5]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "pines": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "AO": { "en": [-21.5, -3.81, 2.8], "sale": [-1, 0, 0] },
+  "DO": { "en": [-21.5, -1.27, 2.8], "sale": [-1, 0, 0] },
+  "GND": { "en": [-21.5, 1.27, 2.8], "sale": [-1, 0, 0] },
+  "VCC": { "en": [-21.5, 3.81, 2.8], "sale": [-1, 0, 0] }
+ },
+ "marcas": {
+  "ojo": { "en": [11, 0, -7], "mira": [0, 0, -1] }
+ },
+ "mueve": [],
+ "luces": ["led_on", "led_out"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 500 },
+ "fuentes": {
+  "encapsulado TCRT5000": "https://www.vishay.com/docs/83760/tcrt5000.pdf"
+ },
+ "estimado": [
+  "placa de 31 × 14 × 1,6 mm, agujero central Ø3,1 mm y posición de pines en x = -21,5 mm",
+  "disposición de potenciómetro azul, LM393 y LED indicadores"
+ ]
+}
