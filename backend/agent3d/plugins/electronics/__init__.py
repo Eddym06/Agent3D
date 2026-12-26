@@ -64,7 +64,7 @@ class ComponentIn(Params):
 
 
 class ProgramIn(Params):
-    files: dict[str, str] = Field(description="Nombre → texto. El principal, main.ino")
+    files: dict[str, str] = Field(description="Nombre → texto, con main.ino")
 
 
 class ApplyParams(Params):
@@ -73,7 +73,7 @@ class ApplyParams(Params):
     programs: dict[str, ProgramIn] = Field({}, description="Identificador de la placa → programa")
     types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor")
     remove: list[str] = Field([], description="Componentes, cables o tipos propios que se quitan, con lo que llevan")
-    replace: bool = Field(False, description="Empezar de cero en vez de añadir a lo que hay")
+    replace: bool = Field(False, description="Empezar de cero")
 
 
 _EXAMPLE = {
@@ -251,8 +251,7 @@ def sectors(scan: list[int]) -> list[int | None]:
 
 @command("electronics.read", "Leer el montaje encendido", blocking=True, examples=[{"seconds": 3}])
 def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
-    """Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, lo que
-    ve cada sensor, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha.
+    """Qué hace el montaje: pines, monitor serie, pantallas, servos, sensores, tensiones, corrientes, °C, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha.
     Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los
     textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa."""
     live, bench = running(ctx.app)
@@ -293,16 +292,15 @@ def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
 
 class SpiceParams(Params):
     netlist: str = Field(min_length=10, max_length=200_000,
-                         description="Título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib")
+                         description="Título, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib")
     probes: list[str] = Field([], max_length=24, description="v(out), i(v1), @r1[i]. Vacío = todo")
-    timeout: float = Field(20, gt=0, le=120, description="Tiempo máximo de cálculo, s")
+    timeout: float = Field(20, gt=0, le=120, description="Tiempo máximo, s")
 
 
 @command("electronics.spice", "Simular un circuito con ngspice", job=True,
          examples=[{"netlist": "divisor\nV1 in 0 DC 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end", "probes": ["v(out)", "i(v1)"]}])
 def spice_(ctx: Context, p: SpiceParams) -> dict[str, Any]:
-    """Curvas de un circuito SPICE calculadas con ngspice, con sus unidades: valores (op), tiempo (tran), barrido (dc) o magnitud y fase
-    (ac). Necesita KiCad instalado. No certifica el montaje real."""
+    """Curvas de un circuito SPICE calculadas con ngspice: op, tran, dc o ac. Necesita KiCad instalado. No certifica el montaje real."""
     from . import spice
 
     ctx.job.progress(None, "Simulando con ngspice")
@@ -325,13 +323,13 @@ _TRANSIENT_EXAMPLE = {
 
 
 class TransientParams(Params):
-    circuit: dict[str, Any] = Field(description="`elements` (id, kind, pins, props) y `options` (duration en s, dt_max). El nudo 0 es masa")
-    probes: list[str] = Field([], max_length=24, description="Nudos o i:ID. Vacío = todos los nudos")
+    circuit: dict[str, Any] = Field(description="`elements` (id, kind, pins, props) y `options` (duration, dt_max). Nudo 0 = masa")
+    probes: list[str] = Field([], max_length=24, description="Nudos o i:ID. Vacío = todos")
 
 
 @command("electronics.transient", "Simular piezas sueltas", job=True, examples=[_TRANSIENT_EXAMPLE])
 def transient_(ctx: Context, p: TransientParams) -> dict[str, Any]:
-    """Referencia lenta: calcula en el tiempo un circuito de piezas sueltas (`devices` de electronics.catalog, con sus pines y cifras) y
+    """Referencia lenta: un circuito en el tiempo, de piezas sueltas (`devices` de electronics.catalog) y
     fuentes vsource e isource (dc, pulse, sine o pwl). Devuelve curvas, estado y avisos de cada pieza. Aproximado."""
     from . import transient as motor
 

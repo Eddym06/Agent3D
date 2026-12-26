@@ -1444,7 +1444,7 @@ Pone, cambia o quita componentes, conexiones y programas en un solo paso de desh
 - `programs` (objeto): Identificador de la placa → programa
 - `types` (objeto): Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor
 - `remove` (lista de texto): Componentes, cables o tipos propios que se quitan, con lo que llevan
-- `replace` (sí/no; por defecto `false`): Empezar de cero en vez de añadir a lo que hay
+- `replace` (sí/no; por defecto `false`): Empezar de cero
 
 `electronics({"do": "apply", "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}, "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}}})`  
 `electronics({"do": "apply", "remove": ["w3"]})`  
@@ -1506,7 +1506,7 @@ Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; compo
 ### electronics(do="read")
 *Leer el montaje encendido* · consulta
 
-Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pulso y corriente de los servos, lo que ve cada sensor, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa.
+Qué hace el montaje: pines, monitor serie, pantallas, servos, sensores, tensiones, corrientes, °C, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa.
 
 - `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
 
@@ -1515,11 +1515,11 @@ Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pul
 ### electronics(do="spice")
 *Simular un circuito con ngspice* · consulta; cálculo largo (trabajo)
 
-Curvas de un circuito SPICE calculadas con ngspice, con sus unidades: valores (op), tiempo (tran), barrido (dc) o magnitud y fase (ac). Necesita KiCad instalado. No certifica el montaje real.
+Curvas de un circuito SPICE calculadas con ngspice: op, tran, dc o ac. Necesita KiCad instalado. No certifica el montaje real.
 
-- `netlist`* (texto): Título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib
+- `netlist`* (texto): Título, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib
 - `probes` (lista de texto): v(out), i(v1), @r1[i]. Vacío = todo
-- `timeout` (número; de 0 a 120; por defecto `20`): Tiempo máximo de cálculo, s
+- `timeout` (número; de 0 a 120; por defecto `20`): Tiempo máximo, s
 
 `electronics({"do": "spice", "netlist": "divisor\nV1 in 0 DC 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end", "probes": ["v(out)", "i(v1)"]})`  
 
@@ -1552,10 +1552,10 @@ Pinta piezas y placa por su temperatura. `hottest`: °C ahora; `settled`: a cuá
 ### electronics(do="transient")
 *Simular piezas sueltas* · consulta; cálculo largo (trabajo)
 
-Referencia lenta: calcula en el tiempo un circuito de piezas sueltas (`devices` de electronics(do="catalog"), con sus pines y cifras) y fuentes vsource e isource (dc, pulse, sine o pwl). Devuelve curvas, estado y avisos de cada pieza. Aproximado.
+Referencia lenta: un circuito en el tiempo, de piezas sueltas (`devices` de electronics(do="catalog")) y fuentes vsource e isource (dc, pulse, sine o pwl). Devuelve curvas, estado y avisos de cada pieza. Aproximado.
 
-- `circuit`* (objeto): `elements` (id, kind, pins, props) y `options` (duration en s, dt_max). El nudo 0 es masa
-- `probes` (lista de texto): Nudos o i:ID. Vacío = todos los nudos
+- `circuit`* (objeto): `elements` (id, kind, pins, props) y `options` (duration, dt_max). Nudo 0 = masa
+- `probes` (lista de texto): Nudos o i:ID. Vacío = todos
 
 `electronics({"do": "transient", "circuit": {"elements": [{"id": "v1", "kind": "vsource", "pins": {"+": "in", "-": "0"}, "props": {"dc": 10}}, {"id": "r1", "kind": "resistor", "pins": {"1": "in", "2": "out"}, "props": {"ohms": 1000}}, {"id": "c1", "kind": "capacitor", "pins": {"1": "out", "2": "0"}, "props": {"farads": 1e-06}}], "options": {"duration": 0.005}}, "probes": ["out"]})`  
 
