@@ -25,6 +25,12 @@ En el navegador, la Jetson sin Arduino va a 1,01 veces el tiempo real y 44 imág
 
 Circuitos sueltos, en `tests/electronics/test_fast.py`: RC 0,014 %, RLC 0,07 %, puente de diodos 0,012 %, zener 0,07 %, amplificador 0,09 %, inversor 0,008 %, regulador lineal 0,012 %. El 555 se separa 8 mV de media, y el triac se compara con su recta (codo y resistencia), porque ngspice no trae uno.
 
+### Cómo se ve
+La placa importada se dibuja con **los modelos 3D del KiCad instalado**: `electronics/looks.py` se lo pide a `kicad-cli` sobre una copia temporal y guarda el resultado en `exportes/placas-3d` de este equipo. Los LED se encienden en esos modelos según su corriente. Luna y el puente H tardan unos 2 s la primera vez.
+- Sin KiCad, sin el archivo original o si ya cambió, cada pieza es una caja del tamaño de sus pads. También las que no traen modelo: la Jetson los guarda en una carpeta de su autor que no viene con el ejemplo.
+- Con más de 1500 tramos de pista no se dibujan las pistas: en la Jetson pesaban 134 MB y tardaban un minuto.
+- Si se mueve una pieza en Agent3D, el dibujo no la sigue: manda el sitio que tiene en KiCad.
+
 ### Cómo está hecho
 - `firmware/host/solver.mjs`: el motor. `rig.mjs`: el proceso que lleva el circuito y todas las placas emuladas. `electronics/fast.py`: de las piezas al motor, y de las piezas a ngspice para comprobar. `electronics/rig.py`: lo une al montaje en vivo.
 - Sin piezas sueltas en el montaje se sigue usando el cálculo sencillo de antes.
