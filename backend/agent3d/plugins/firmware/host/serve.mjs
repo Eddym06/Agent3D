@@ -1,5 +1,6 @@
 // Las placas emuladas al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
-//   load     {program, board, id}          programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero
+//   load     {program, board, id}          programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero.
+//                                          Un ESP32 necesita que el primer argumento sea la carpeta de su emulador
 //   run      {until, watch, i2c, serial, devices, sense}   corre hasta ese instante (µs) y cuenta lo que pasó
 //   reset                                  botón de reinicio
 // Con un circuito, varias placas comparten reloj con él y se le habla así:
@@ -14,6 +15,7 @@ console.log = console.error;
 
 const MAX_EVENTS = 5000; // por tramo: un programa que mueva pines sin parar no puede llenar la memoria
 const { AvrBoard } = await import("./avr.mjs");
+const { EspBoard, chipOf, loadEspEmu } = await import("./esp.mjs");
 const { Devices } = await import("./devices.mjs");
 const { Rig } = await import("./rig.mjs");
 
@@ -25,13 +27,20 @@ class Seat {
     this.screens = new Set(); // direcciones de `i2c` que son pantallas: las demás las pone cada componente
     this.lastPins = "";
     this.fresh();
-    this.board = new AvrBoard({
+    this.hooks = {
       i2c: this.i2c,
       onPin: (pin, level, at) => { if (this.watch.has(pin)) this.note(this.out.edges, [pin, level, at]); this.devices.pin(pin, level, at); },
       onSerial: (chunk) => (this.out.serial += chunk),
       onPort: () => this.onPort?.(),
-    });
-    this.devices = new Devices(this.board, this.i2c);
+    };
+    this.use(new AvrBoard(this.hooks));
+  }
+
+  use(board) { this.board = board; this.devices = new Devices(board, this.i2c); }
+
+  load(program, board) {
+    if (chipOf(board)) this.use(new EspBoard(espressif, this.hooks));
+    this.board.load(program, board);
   }
 
   fresh() { this.out = { edges: [], i2c: [], serial: "", lost: false }; }
@@ -67,12 +76,13 @@ class Seat {
   }
 }
 
+const espressif = process.argv[2] ? await loadEspEmu(process.argv[2]) : null;
 const seats = new Map();
 const seat = (id = "") => seats.get(id) ?? seats.set(id, new Seat()).get(id);
 let rig = null;
 
 const orders = {
-  load: ({ program, board, id }) => (seat(id).board.load(Buffer.from(program, "base64"), board), {}),
+  load: ({ program, board, id }) => (seat(id).load(Buffer.from(program, "base64"), board), {}),
   reset: ({ id }) => { if (rig && id === undefined) { for (const s of seats.values()) s.reset(); rig.restart(); } else seat(id).reset(); return {}; },
   circuit: (order) => { rig = new Rig(seats, order, order.keep ? rig : null); return { sizes: rig.engine.sizes }; },
   run: (order) => {

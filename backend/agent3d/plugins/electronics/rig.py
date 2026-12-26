@@ -12,7 +12,7 @@ from typing import Any
 from ..firmware.runner import Host
 from . import devices, switching
 from .fast import Builder, at_temperature
-from .net import Circuit
+from .net import Circuit, logic_volts
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import FEED_OHMS, PIN_OHMS
 from .processors import AMPS
@@ -42,7 +42,7 @@ class Plant(Host):
     """El proceso con el circuito y todas las placas. Cada placa lo ve como si fuera su propio proceso, a través de `Seat`."""
 
     def __init__(self, programs: dict[str, tuple[bytes, str]]) -> None:
-        super().__init__(memory=512)
+        super().__init__(memory=512, boards=[board for _, board in programs.values()])
         self.until = 0.0  # µs de simulación a los que hay que llegar
         self.pending: dict[str, dict[str, Any]] = {}
         self.reply: dict[str, Any] | None = None
@@ -217,13 +217,14 @@ class Mesh:
     def _board(self, b: Builder, cid: str, runs: bool, name: Any) -> None:
         c = self.circuit
         ground = name(c.with_role(cid, "ground")[0])
-        high = None
+        high, logic = None, logic_volts(c.spec(cid)["board"])
         for end in c.with_role(cid, "source"):
             volts = c.info(end)["volts"]
             if name(end) != ground:
                 b.put(end, "V", name(end), ground, r=FEED_OHMS.get(volts, 0.5), x=volts, mean=True)
                 self.means.append(end)
-                high = high if high and high[1] >= volts else (name(end), volts)
+                if high is None or volts == logic != high[1]:
+                    high = (name(end), volts)
         chip = c.spec(cid).get("chip", False)
         if chip:
             high = (name(f"{cid}.VCC"), 5.0)

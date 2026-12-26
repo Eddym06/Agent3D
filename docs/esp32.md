@@ -1,0 +1,37 @@
+# ESP32: programas en C++ dentro de Agent3D
+
+El programa de una ESP32 se compila con `arduino-cli`, corre en `esp-emu` (el emulador oficial de Espressif, en WebAssembly) y mueve los mismos componentes, circuito y física que un Arduino. Es un cálculo aproximado, no una certificación.
+
+## Qué ejecuta
+ESP32 clásico (DevKit V1 y CAM), S3 y C3. Hace falta el soporte `esp32` de Espressif en `arduino-cli` o Arduino IDE (probado con 3.3.11) y el emulador: `firmware.install_tools` con `esp32: true`, 6 MB con suma comprobada.
+
+## Cómo está hecho
+- `firmware/host/esp.mjs`: la placa, con la misma interfaz que `avr.mjs`. Cada cosa que se enchufa es un aparato en el bus del emulador y se puede quitar en marcha. `esp_chips.json` dice los pines de cada chip; lo usa también `net.py`.
+- **Con circuito**, el emulador corre trozos de 100 µs por delante. Cada cambio de pin lleva su hora y el circuito lo recibe entonces. Al revés, una tensión del circuito llega al conversor con 100 µs de retraso como mucho.
+- **Con sensores que contestan a un pulso**, los mismos 100 µs. El ancho del pulso es exacto; el retraso solo afecta a cuándo empieza.
+- Las resistencias internas y los puertos serie se leen de los registros del chip, porque el emulador no los cuenta.
+- La imagen (4 MB casi vacíos) se guarda comprimida: unos 200 kB por programa.
+
+## Velocidad, en este PC con Windows 11 (veces el tiempo real)
+| Caso | Velocidad |
+|---|---|
+| ESP32 a 80 MHz, programa con esperas, solo la placa | 28–34 |
+| ESP32 a 80 MHz, programa que no descansa nunca | 1,1–1,3 |
+| ESP32 a 240 MHz, programa que no descansa nunca | 0,37 |
+| S3, programa con esperas | 10 |
+| S3, programa que no descansa nunca | 0,35: a cámara lenta |
+| Con servo y física | 7,2 |
+| Con circuito y PWM de 1 kHz | 3,2 |
+
+Por eso se compila a 80 MHz. En el S3 el emulador sigue a 240 aunque el programa pida 80.
+
+## Comprobado (`tests/electronics/test_esp32.py`)
+Pulso del servo a ±5 µs y brazo donde toca; pantalla por I2C; ultrasonidos a 800 mm (±1,5 %); DHT22; MPU-6050; final de carrera con la resistencia interna; LiDAR a 230 400 baudios sin perder tramas; LED a 3,3 V; divisor de 1650 mV leído en 1649; PWM filtrado de 828 mV leído en 828; interrupciones; `ESP.restart()` y reinicio del montaje. De C++ a mover el brazo, en los tres chips. **Nada comparado con una placa real.**
+
+## Lo que no hace
+- **Serial2 no recibe**: `esp-emu` 1.6.0 pierde esos bytes en el ESP32 y en el S3. Aviso `deaf_serial`; con Serial1 y los mismos pines funciona, y en la placa real también.
+- Wi-Fi, Bluetooth, cámara, tarjeta y SPI: sin conectar.
+- La placa no gasta corriente propia, y un ESP32 real pide picos de cientos de mA.
+- El conversor es ideal: el de verdad se tuerce cerca de 0 y de 3,3 V.
+- ESP32-P4, S2, C6 y H2 no se ejecutan.
+- Dos pines de la misma placa unidos por un cable directo: el circuito solo atiende a uno. Con una resistencia en medio, a los dos. Pasa también en Arduino.

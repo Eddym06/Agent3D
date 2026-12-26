@@ -21,9 +21,9 @@ const PINS = {
   uno: { servo: "D9", button: "D2", knob: "A0" },
   nano: { servo: "D9", button: "D2", knob: "A0" },
   mega: { servo: "D9", button: "D2", knob: "A0" },
-  esp32: { servo: "GPIO18", button: "GPIO4", knob: "GPIO34", sda: "GPIO21", scl: "GPIO22" },
-  esp32s3: { servo: "GPIO18", button: "GPIO4", knob: "GPIO5", sda: "GPIO8", scl: "GPIO9" },
-  esp32c3: { servo: "GPIO7", button: "GPIO6", knob: "GPIO1", sda: "GPIO8", scl: "GPIO9" },
+  esp32: { servo: "GPIO18", button: "GPIO4", knob: "GPIO34" },
+  esp32s3: { servo: "GPIO18", button: "GPIO4", knob: "GPIO5" },
+  esp32c3: { servo: "GPIO7", button: "GPIO6", knob: "GPIO1" },
 }[boardKey];
 
 const screen = [];
@@ -53,9 +53,8 @@ if (["uno", "nano", "mega"].includes(boardKey)) {
   board.load(fs.readFileSync(args.program), boardKey);
 } else {
   const { EspBoard, loadEspEmu } = await import("./esp.mjs");
-  const { servo, button, knob, sda, scl } = PINS;
-  board = new EspBoard(await loadEspEmu(args.emulator), args.board, { watch: [servo], drive: [button], analog: [knob], sda, scl }, hooks);
-  board.load(fs.readFileSync(args.program));
+  board = new EspBoard(await loadEspEmu(args.emulator), hooks);
+  board.load(fs.readFileSync(args.program), args.board);
 }
 board.setPin(PINS.button, 0);
 board.setAnalog(PINS.knob, 1650);

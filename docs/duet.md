@@ -125,6 +125,8 @@ Un Arduino Uno, un servo SG90 y una LCD 1602 por I2C, en `examples/electronica-s
 LED, botón, potenciómetro, motor DC con driver, paso a paso con driver, relé, zumbador, OLED SSD1306, ultrasonidos, temperatura y final de carrera. Los sensores leen la escena: el ultrasonidos mide la distancia real a la pieza, el final de carrera se activa al tocarlo. Catálogo ampliable sin tocar código común.
 
 ### E-3. ESP32
+**Hecho el 26-12-2026, sin Wi-Fi: `docs/esp32.md`.** Lo de abajo es el encargo original.
+
 Antes de nada: medir el ESP32 a 80 MHz en Windows, y pedir permiso diciendo la cifra antes de descargar los 2,4 GB de su soporte en `arduino-cli`.
 
 El mismo caso de E-1 y dos más, en ESP32 y S3. Wi-Fi solo si sale sin abrir la red del usuario; por defecto, cerrado.

@@ -25,7 +25,7 @@ from . import copper, figures, kicad  # noqa: F401 - registran sus comandos
 from . import devices as piezas
 from .kinds import checked
 from .link import NAME, Bench, programs
-from .net import RUNS, review
+from .net import review, runs
 from .rig import Mesh, loose
 from .schema import (
     Component,
@@ -207,8 +207,8 @@ def start(ctx: Context, p: StartParams) -> dict[str, Any]:
         raise A3DError("electronics_empty", "No hay ningún circuito.", hint="Móntalo con electronics.apply.")
     if not ready and not loose(data):
         raise A3DError("no_program", "Ninguna placa tiene programa.", hint="Escríbelo con firmware.set_program.")
-    if other := next((cid for cid in ready if data.programs[cid].board not in RUNS), None):
-        raise A3DError("cannot_run", f"Agent3D todavía no ejecuta programas de «{data.components[other].type}».", hint="Prueba el montaje con un arduino_uno o un arduino_nano.")
+    if other := next((cid for cid in ready if not runs(data.programs[cid].board)), None):
+        raise A3DError("cannot_run", f"Agent3D todavía no ejecuta programas de «{data.components[other].type}».", hint="Prueba el montaje con un arduino_uno, un arduino_mega o un esp32_devkit_v1.")
     firmware = {}
     for cid in ready:
         report = build.stored(ctx.app.project.results, cid, data.programs[cid]) or compile_and_store(ctx, cid, data.programs[cid])
@@ -229,9 +229,10 @@ def start(ctx: Context, p: StartParams) -> dict[str, Any]:
 
 
 def compile_and_store(ctx: Context, cid: str, code: Program) -> dict[str, Any]:
-    chain = arduino.find(ctx.app.home)
+    core = arduino.core_of(code.board)
+    chain = arduino.find(ctx.app.home, core)
     if chain is None:
-        raise arduino.missing()
+        raise arduino.missing(core)
     project = ctx.app.project
     report = build.compile_(chain, code, ctx.job)
     project.results[build.key(cid)] = json.dumps(report, ensure_ascii=False).encode()

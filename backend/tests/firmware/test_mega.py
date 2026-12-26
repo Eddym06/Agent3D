@@ -144,7 +144,7 @@ def node_probe(tmp_path: Path, hex_bytes: bytes, **options: object) -> dict:
     args = ["--board", "mega", "--program", str(program)]
     for key, value in options.items():
         args += [f"--{key.replace('_', '-')}", str(value)]
-    allowed = [f"--allow-fs-read={p}" for p in (HOST, REPO / "frontend" / "package.json", MODULES, program)]
+    allowed = [f"--allow-fs-read={p}" for p in (HOST, REPO / "frontend" / "package.json", MODULES, MODULES.resolve(), program)]
     done = subprocess.run([exe, "--permission", *allowed, str(HOST / "probe.mjs"), *args], capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)

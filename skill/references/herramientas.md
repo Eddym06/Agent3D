@@ -1571,10 +1571,11 @@ Compila el programa de una placa. `ok: false` no es un fallo del comando: `error
 `firmware({"do": "compile", "component": "uno"})`  
 
 ### firmware(do="install")
-*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco).
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB).
 
-Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada.
+Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada. Con `esp32`, en su lugar, el emulador de ESP32.
 
+- `esp32` (sí/no; por defecto `false`)
 
 
 ### firmware(do="send")
@@ -1601,7 +1602,7 @@ Escribe el programa de una placa. El archivo principal es main.ino; se pueden a�
 ### firmware(do="status")
 *Estado del compilador* · consulta
 
-Dice si hay un compilador de Arduino listo, de quién es y, si no, qué se descargaría.
+Dice si hay compilador de Arduino, de quién es y, si no, qué se descargaría. `esp32`: su compilador y su emulador.
 
 
 ## Escenas de uso

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent3d.plugins.electronics.net import RUNS
+from agent3d.plugins.electronics.net import runs
 from agent3d.plugins.electronics.schema import catalog, load
 
 BLINK = {"files": {"main.ino": "void setup() {}\nvoid loop() {}\n"}}
@@ -16,7 +16,7 @@ def test_each_board_compiles_for_itself_and_says_if_it_cannot_run(run, fail, rt,
     out = run("electronics.apply", components={"b": {"type": kind}}, programs={"b": BLINK})
     board = load(rt.project.document).programs["b"].board
     assert board == catalog()[kind]["board"]
-    can = board in RUNS
+    can = runs(board)
     assert ("cannot_run" in [w["code"] for w in out["warnings"]]) is not can
     if not can:
         assert fail("electronics.start")["code"] == "cannot_run"

@@ -132,10 +132,10 @@ export function Code() {
           options={[{ value: "errors", label: errors ? t("elec.errorsN", { n: errors }) : t("elec.errors") }, { value: "serial", label: t("elec.serial") }]} /></header>
         <div className="elec-pane">{tab === "errors" ? <Issues build={build} stale={stale && Boolean(build)} onGoto={jump} /> : <Serial board={board} />}</div>
       </div>
-      <Dialog open={asking} onClose={() => useElectronics.setState({ asking: false })} title={t("elec.installTitle")} actions={<>
+      <Dialog open={!!asking} onClose={() => useElectronics.setState({ asking: false })} title={t(asking === "esp32" ? "elec.espTitle" : "elec.installTitle")} actions={<>
         <Button onClick={() => useElectronics.setState({ asking: false })}>{t("ui.cancel")}</Button>
         <Button variant="primary" onClick={() => void installTools()}>{t("elec.install")}</Button>
-      </>}><p className="muted">{t("elec.installBody", { v: tools?.download?.version ?? "", mb: tools?.download?.mb ?? 0, disk: tools?.download?.disk_mb ?? 0 })}</p></Dialog>
+      </>}><p className="muted">{asking === "esp32" ? t("elec.espBody") : t("elec.installBody", { v: tools?.download?.version ?? "", mb: tools?.download?.mb ?? 0, disk: tools?.download?.disk_mb ?? 0 })}</p></Dialog>
     </div>
   );
 }

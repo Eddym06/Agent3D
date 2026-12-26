@@ -28,6 +28,7 @@ class Contact {
   apply() {
     for (const [name, pin] of Object.entries(this.pins)) {
       if (this.closed[name] && this.tied !== null) this.board.setPin(pin, this.tied);
+      else if (this.board.free) this.board.free(pin);
       else if (this.board.mode(pin) === "pullup") this.board.setPin(pin, 1);
     }
   }
@@ -152,6 +153,7 @@ export class Devices {
     for (const [, d] of this.all) if (d.address !== undefined) this.i2c.delete(d.address);
     this.all = new Map(Object.entries(plan).map(([id, p]) => [id, new KINDS[p.kind](this.board, p)]));
     for (const [, d] of this.all) if (d.address !== undefined) this.i2c.set(d.address, d);
+    this.board.quick = [...this.all.values()].some((d) => d.pin); // Los que contestan a un pulso no pueden enterarse tarde
     this.start();
   }
   start() { for (const [, d] of this.all) d.start(); }

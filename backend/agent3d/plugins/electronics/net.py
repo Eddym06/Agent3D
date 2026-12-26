@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from ...core.models import Document
@@ -37,6 +40,12 @@ class Circuit:
         for cid in self.data.components:
             for pin in self.spec(cid)["pins"]:
                 self.nets.setdefault(self.net(f"{cid}.{pin}"), []).append(f"{cid}.{pin}")
+        for net in self.nets.values():  # Un pin de entrada y salida deja de dar tensión si otro se la da
+            sources = [e for e in net if self.info(e)["role"] == "source"]
+            for end in sources if len({e.partition(".")[0] for e in sources}) > 1 else ():
+                cid, _, pin = end.partition(".")
+                if self.info(end).get("input"):
+                    self._pins[cid] = {**self.pins(cid), pin: {**self.info(end), "role": "none"}}
         self.shorted = {cid for net in self.nets.values() for cid in self._short(net)}
 
     def net(self, end: str) -> str:
@@ -135,18 +144,45 @@ class Circuit:
         return next((b for b in sorted(found[0] & found[1]) if self.common(cid, b)), None)
 
 
-RUNS = {"arduino:avr:uno", "arduino:avr:nano", "arduino:avr:mega"}  # ATmega328P y ATmega2560, que es lo que se emula
+RUNS = {"arduino:avr:uno", "arduino:avr:nano", "arduino:avr:mega"}  # ATmega328P y ATmega2560. De los ESP32, los de `ESP`
+ESP: dict[str, dict[str, Any]] = json.loads((Path(__file__).parents[1] / "firmware/host/esp_chips.json").read_text("utf-8"))
 # Pines que escuchan por cada puerto serie, del más antiguo al más nuevo. La Mega lleva cuatro.
+FOLLOWS_SUPPLY = {"ultrasonic", "climate", "distance_switch", "reflect", "light"}  # sensores que contestan a la tensión con la que se alimentan
 SERIAL_RX = {"arduino:avr:mega": ("D0", "D19", "D17", "D15")}
 Say = Callable[..., None]
+
+
+def esp(board: str) -> dict[str, Any] | None:
+    """El ESP32 que lleva una placa, si es de los que se ejecutan: ESP32, S3 y C3. Los demás de la familia, no."""
+    if not board.startswith("esp32:") or re.match(r"esp32(?:s2|c2|c5|c6|h2|p4)", board.split(":")[2]):
+        return None
+    chip = re.match(r"esp32[sc]3", board.split(":")[2])
+    return ESP[chip[0] if chip else "esp32"]
+
+
+def runs(board: str) -> bool:
+    return board in RUNS or esp(board) is not None
+
+
+def logic_volts(board: str) -> float:
+    """A qué tensión habla cada placa."""
+    return 3.3 if board.startswith("esp32:") else 5.0
 
 
 def _sensor(c: Circuit, cid: str, name: str, seen: dict[tuple[str, int], str], say: Say) -> None:
     spec = c.spec(cid)["sensor"]
     outs = [e for e in c.with_role(cid, "data") if e != f"{cid}.COM"]
     for end in outs:
-        if (pin := c.driver(end)) and end == f"{cid}.{spec.get('analog')}" and not pin.partition(".")[2].startswith("A"):
-            say("not_analog", "warning", f"La salida analógica de «{name}» va a {pin}, que solo lee 0 o 1.", cid, fix="Únela a un pin A0 a A5.")
+        if not (pin := c.driver(end)):
+            continue
+        chip, number = esp(c.spec(pin.partition(".")[0])["board"]), pin.partition(".")[2]
+        measures = number.startswith("A") if chip is None else int(number[4:]) in chip["analog"]
+        if end == f"{cid}.{spec.get('analog')}" and not measures:
+            say("not_analog", "warning", f"La salida analógica de «{name}» va a {pin}, que solo lee 0 o 1.", cid,
+                fix="Únela a un pin A0 a A5." if chip is None else f"Únela a uno de estos: {', '.join(f'GPIO{n}' for n in sorted(chip['analog']))}.")
+        if chip and spec["device"] in FOLLOWS_SUPPLY and pin in c.nets[c.net(end)] and (feed := c.feed(cid, f"{cid}.VCC")) and feed[1] > 3.6:
+            say("over_voltage", "warning", f"«{name}» va a {volts(feed[1])} y su salida llega a {pin}, que aguanta 3,3 V: en la realidad puede dañar la placa.", cid,
+                fix="Pon dos resistencias que la bajen (1 kΩ en serie y 2 kΩ a masa)" + ("." if c.info(f"{cid}.VCC")["min"] > 3.3 else ", o aliméntalo a 3,3 V."))
     if spec["device"] == "imu":
         _i2c(c, cid, name, address_of(c, cid), seen, say)
     elif spec["device"] == "contact":
@@ -162,7 +198,14 @@ def _sensor(c: Circuit, cid: str, name: str, seen: dict[tuple[str, int], str], s
         pin = c.driver(f"{cid}.TX") or ""
         board = c.spec(pin.partition(".")[0])
         rx = SERIAL_RX.get(board.get("board", ""), board.get("rx", ("D0",)))
-        if pin.partition(".")[2] not in rx:
+        chip = esp(board.get("board", ""))  # Un ESP32 lleva sus puertos a cualquier pin, menos el del USB
+        if chip and pin == f"{pin.partition('.')[0]}.GPIO{chip['console']}":
+            say("needs_uart", "error", f"«{name}» está en {pin}, por donde le habla el USB a la placa.", cid, fix="Une TX a otro pin y ábrelo con Serial1.begin(velocidad, SERIAL_8N1, RX, TX).")
+        code = c.data.programs.get(pin.partition(".")[0])
+        if chip and code and any(re.search(r"\bSerial2\b", x) for x in code.files.values()):
+            say("deaf_serial", "warning", f"El emulador de ESP32 no entrega lo que llega por Serial2, y ahí parece escuchar a «{name}».", cid,
+                fix="Usa Serial1 con esos mismos pines: Serial1.begin(velocidad, SERIAL_8N1, RX, TX). En la placa real funciona igual.")
+        elif not chip and pin.partition(".")[2] not in rx:
             say("needs_uart", "error", f"«{name}» manda {spec['baud']} bits por segundo: solo los entiende un puerto serie de verdad, y {pin} no lo es.", cid,
                 fix=f"Une TX a {' o '.join(rx)}, y usa el Serial que corresponde con esa velocidad.")
 
@@ -175,7 +218,7 @@ def address_of(c: Circuit, cid: str) -> int:
 def _i2c(c: Circuit, cid: str, name: str, address: int, seen: dict[tuple[str, int], str], say: Say) -> None:
     host = c.bus(cid)
     if host is None:
-        say("no_bus", "warning", f"«{name}» no está bien unida al I2C: SDA con SDA y SCL con SCL.", cid, fix="En un Uno, SDA es A4 y SCL es A5.")
+        say("no_bus", "warning", f"«{name}» no está bien unida al I2C: SDA con SDA y SCL con SCL.", cid, fix="En un Uno, SDA es A4 y SCL es A5; en un ESP32, GPIO21 y GPIO22; en S3 y C3, GPIO8 y GPIO9.")
     elif (host, address) in seen:
         say("same_address", "warning", f"«{name}» y «{seen[host, address]}» tienen la misma dirección I2C.", cid, seen[host, address], fix="Cambia `address` en una.")
     else:
@@ -257,6 +300,10 @@ def _review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
         spec = known[c.type]
         if c.part and c.part not in doc.parts:
             say("part_missing", "warning", f"La pieza de «{name(cid)}» ya no existe.", cid, fix="Elige otra pieza o dale un sitio.")
+        for end in circuit.with_role(cid, "signal"):
+            board, _, pin = (circuit.driver(end) or "").partition(".")
+            if board and (chip := esp(known[data.components[board].type]["board"])) and int(pin[4:]) in chip["inputs"]:
+                say("input_only", "error", f"El pin {pin} de «{name(board)}» solo lee: no puede mandar a «{name(cid)}».", cid, board, fix="Usa otro pin, por ejemplo GPIO18.")
         if c.drives:
             if c.drives.joint not in doc.joints:
                 say("joint_missing", "warning", f"La junta que movía «{name(cid)}» ya no existe.", cid, fix="Elige otra junta en `drives`.")
@@ -265,9 +312,9 @@ def _review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
                     fix="Deja solo uno.")
             led.setdefault(c.drives.joint, cid)
         if spec["kind"] == "board":
-            if data.programs.get(cid) and data.programs[cid].files and spec["board"] not in RUNS:
+            if data.programs.get(cid) and data.programs[cid].files and not runs(spec["board"]):
                 say("cannot_run", "error", f"«{name(cid)}» se puede montar y cablear, pero Agent3D todavía no ejecuta sus programas.", cid,
-                    fix="Para probar el programa, usa un arduino_uno, un arduino_nano o un arduino_mega.")
+                    fix="Para probar el programa, usa un arduino_uno, arduino_nano, arduino_mega, esp32_devkit_v1, esp32_s3_devkitc o esp32_c3_supermini.")
             if not data.programs.get(cid) or not data.programs[cid].files:
                 say("no_program", "warning", f"«{name(cid)}» no tiene programa.", cid, fix="Escríbelo con firmware.set_program.")
             continue
