@@ -1,67 +1,60 @@
-# Errores reales encontrados y lista de crítica visual
+# Errores reales encontrados y 12 preguntas de crítica visual
 
-Aprendizajes reales obtenidos al modelar y verificar el `HC-SR04` con `ver-componente.mjs`.
+Aprendizajes reales acumulados al modelar y verificar `HC-SR04`, `MG90S`, `pila-aa`, `portapilas-1/2/4`, `motor-130`, `l298n` y `arduino-uno`.
 
 ## 1. Errores técnicos reales y cómo evitarlos
 
-1. **Disparar triángulos y peso por usar `RoundedBoxGeometry` en piezas SMD y tapas cilíndricas en serigrafía**:
-   - *Qué pasó*: la primera vuelta del HC-SR04 marcó **66 200 triángulos** y **3 035 kB** (más del doble del límite de 30 000 / 1 500 kB). `solderSilver` solo se comió 26 996 tris porque cada resistencia/condensador usaba 4 `RoundedBoxGeometry` (`~108 tris` cada una) y `silkWhite` sumó 10 108 tris por poner cilindros en cada vértice de cada letra.
-   - *Solución*: en piezas `< 1 mm` (cuerpos/terminaciones SMD, pads) usa `BoxGeometry` o `PlaneGeometry`. En pistas, vías, marcos, aros y trazos de serigrafía usa geometría plana orientada a la cara (`PlaneGeometry`, `RingGeometry`, `ShapeGeometry`), y solapa ligeramente los extremos de los segmentos en vez de añadir cilindros. Bajó el HC-SR04 de **66 200 → 17 684 tris** y de **3 035 → 815 kB** sin pérdida visual.
+1. **`GLTFLoader` borra los puntos (`.`) de los nombres de pin**:
+   - *Qué pasó*: en `arduino-uno`, `modelo.glb` contiene literalmente `pin_GND.2` y `pin_GND.3` en su JSON, pero `ver-componente.mjs` falla diciendo `Falta el nodo vacío pin_GND.2` porque `GLTFLoader` de Three.js ejecuta `PropertyBinding.sanitizeNodeName()` y los renombra a `pin_GND2` y `pin_GND3`.
+   - *Qué hacer*: no renombres los pines por tu cuenta si `ficha.json` ya tiene puntos. Exporta el nombre exacto de `ficha.json` y documéntalo en `NOTAS.md`. Para componentes nuevos, evita puntos en los nombres de pin (usa `GND2` o `GND_B`).
 
-2. **Normales invertidas en `LatheGeometry` / `revolucionZ` (se ve la PCB azul a través de las cápsulas)**:
-   - *Qué pasó*: al definir la cavidad oscura y el cono piezoeléctrico de dentro hacia fuera (`r = 0.02 → 6.1`), `LatheGeometry` apuntó sus normales hacia `-Z` (abajo). Con *back-face culling*, el cono y el fondo desaparecieron y a través de la rejilla se veía el azul de la placa.
-   - *Solución*: en `revolucionZ`, el recorrido **arriba → abajo** y **fuera → centro** genera normales hacia el eje interior y hacia `+Z`; **abajo → arriba** y **centro → fuera** genera paredes exteriores. Comprueba siempre `vistas.jpg` (cenital) y `detalle.jpg` tras cada cambio de perfil.
+2. **Textura `DataTexture` invertida verticalmente (`ATMEGA328P` al revés)**:
+   - *Qué pasó*: Pillow guarda la fila `0` arriba y Three.js con `flipY = false` coloca la fila `0` en `v = 0`. Al usar `PlaneGeometry` por defecto (`v = 1` arriba), el texto salió reflejado en vertical.
+   - *Solución*: invierte `v` en la geometría (`uv.setY(i, 1.0 - uv.getY(i))`) o usa `addEtiquetaTextura(..., { flipV: true })` del kit. En `ShapeGeometry` sobre la placa calcula `uv = ((x + W/2)/W, (H/2 - y)/H)`.
 
-3. **Doble inversión de normales en la pared interior de un taladro**:
-   - *Qué pasó*: aplicar a la vez `scale(-1, 1, 1)` e `index.array.reverse()` se cancela mutuamente y deja la pared interior invisible desde dentro del agujero.
-   - *Solución*: usa solo `index.array.reverse(); computeVertexNormals();` (sin escala negativa) sobre el `CylinderGeometry` abierto (`openEnded = true`).
+3. **Aviso `Image size is bigger than maxTextureSize` en `GLTFExporter` en Node**:
+   - *Qué pasó*: `pcb_top.rgba` a `1372 × 1068` (y también `1024 × 797`) disparó el aviso de `GLTFExporter` en Node y dejó `modelo.glb` en `~1,5 MB`.
+   - *Solución*: mantén texturas de etiqueta pequeñas (`512 × 128`) y, para placas grandes, revisa siempre el peso real del `.glb` frente a `maximos.kB`.
 
-4. **Patas de `SOT-23` inclinadas al revés (flotando)**:
-   - *Qué pasó*: rotar el tramo inclinado de una pata con `rotateX(s * 0.65)` sin calcular la dirección exacta entre `(y1, z1)` del cuerpo y `(y2, z2)` del pad dejó el extremo exterior levantado hacia arriba.
-   - *Solución*: calcula siempre la pendiente desde las coordenadas reales de ambos anclajes (`Math.atan2(z2 - z1, y2 - y1)`) y usa el punto medio exacto, igual que en `addSOIC` y `addTransistorSOT23` del kit.
+4. **`RoundedBoxGeometry` pellizca el sombreado en piezas muy finas**:
+   - *Qué pasó*: las pestañas laterales de la chapa del USB tipo B (`0,44 mm` de espesor con radio `0,14 mm`) mostraron una mancha negra en forma de rombo en vista 3/4 oscura.
+   - *Solución*: en pestañas, láminas y cuerpos con espesor `< 0,6 mm`, usa `BoxGeometry` limpia.
 
-5. **`bevelSize` expande la huella real en `ExtrudeGeometry`**:
-   - *Qué pasó*: al biselar el cuerpo y reborde del cristal HC-49 con `bevelSize = 0.25`, la pieza creció `0.5 mm` en X e Y y redujo la holgura frente a las cápsulas.
-   - *Solución*: resta `2 * bevelSize` al ancho y largo de la `Shape` antes de extruir (ya corregido en `addCristalHC49`).
+5. **Disparar triángulos por usar `RoundedBoxGeometry` en SMD o cilindros en cada vértice de letra**:
+   - *Qué pasó*: la primera vuelta del HC-SR04 llegó a `66 200` tris y `3 035 kB` (>2× del límite).
+   - *Solución*: `BoxGeometry`/`PlaneGeometry` en SMD `< 1 mm`, y trazos planos con ligero solape en `addSerigrafia`. Bajó a `17 684` tris y `815 kB`.
 
-6. **Serigrafía que pisa pistas, vías o pads**:
-   - *Qué pasó*: al mover `U2` encima del SOIC-8 (`y = 3.9`), el texto cruzó una pista del cristal y quedó pegado a una vía. Solo se detecta mirando `detalle.jpg` a alta resolución.
-   - *Solución*: mantén `0.4+ mm` de margen entre letras y vías/pads, y comprueba en código las cajas envolventes (AABB) de todas las huellas de cada cara antes de dar por bueno el diseño.
+6. **Normales invertidas en `LatheGeometry` / `revolucionZ` y doble inversión en taladros**:
+   - *Qué pasó*: perfiles definidos de dentro hacia fuera desaparecieron por *back-face culling*; en taladros, combinar `scale(-1, 1, 1)` e `index.array.reverse()` se canceló.
+   - *Solución*: abajo → arriba para exteriores; arriba → abajo y fuera → centro para cavidades interiores. En paredes de taladro usa solo `index.array.reverse(); computeVertexNormals();`.
 
-7. **Puntas de pines redondeadas / escalonadas**:
-   - *Qué pasó*: `CylinderGeometry` con 4 lados suaviza por defecto las normales entre las 4 caras piramidales y la punta del pin cuadrado parece blanda o mellada en primer plano.
-   - *Solución*: convierte la pirámide de la punta con `toNonIndexed(); computeVertexNormals();` para caras planas nítidas (ya incluido en `kit-electronica.mjs`).
+7. **Patas `SOT-23` flotando y puntas de pin al revés**:
+   - *Qué pasó*: rotar una pata con ángulo fijo la levantó del pad; en una tira recta la pirámide de la punta quedó invertida y separada `0,6 mm`.
+   - *Solución*: calcula siempre la pendiente desde `(y1, z1)` a `(y2, z2)` con `Math.atan2` y convierte la punta piramidal con `toNonIndexed(); computeVertexNormals();`.
 
-8. **Confundir orientación de texto en la cara trasera**:
-   - *Qué pasó*: al ver el dorso desde `-Z`, `+X` queda a la izquierda y `-X` a la derecha. Si se dibuja texto como en el frente, sale en espejo.
-   - *Solución*: usa `addSerigrafia(..., { face: "bot" })`, que espeja X automáticamente y coloca el texto leyendo en el sentido real al voltear la placa.
+8. **`bevelSize` infla la huella real en `ExtrudeGeometry`**:
+   - *Solución*: resta `2 * bevelSize` al ancho y largo de la `Shape` antes de extruir (ya hecho en `addCristalHC49`).
 
-9. **Reutilizar `exportarGLB` / `crearColector` copiando código**:
-   - *Regla*: impórtalos siempre desde `../../modelos-impresoras/scripts/kit-impresora.mjs` (o a través de `kit-electronica.mjs`). No dupliques shims de Node ni lógica de fusión.
+9. **Serigrafía en el dorso en espejo o pisando vías/pistas**:
+   - *Solución*: en la cara `-Z` usa `addSerigrafia(..., { face: "bot" })`. Deja `≥ 0,4 mm` de margen entre texto y vías/pads.
 
-## 2. Lista de crítica visual (director de arte + electrónico)
+10. **Textura plana vs. pieza física que se oculta**:
+    - *Qué pasó*: en la primera prueba de la media luna negra de los condensadores electrolíticos del Uno, usar `ShapeGeometry` casi coplanar la perdió visualmente desde vista isométrica.
+    - *Solución*: dale un espesor real mínimo (`ExtrudeGeometry` de `0,04–0,06 mm`) y compruébalo en `detalle.jpg`.
 
-Revisa **todas** las tomas de `vistas.jpg` (claro, oscuro, cenital, frontal, dorso) y `detalle.jpg` (primer plano claro, pines en oscuro, macro del dorso, vista lejana):
+## 2. Lista de 12 preguntas para criticar `vistas.jpg` y `detalle.jpg`
 
-- **Reconocibilidad al instante**: a tamaño real y en la vista lejana de `detalle.jpg`, ¿se identifica el componente en menos de un segundo?
-- **Materiales y calibración en claro/oscuro**:
-  - ¿El blanco de serigrafía es blanco roto (`~0xe6e8eb`) y no se quema en fondo claro?
-  - ¿La placa muestra el **canto FR-4** (`~0x9b8f64`) entre las dos capas finas de máscara?
-  - ¿Los metales (aluminio, estaño, rejilla) se distinguen entre sí sin parecer cromado cegador ni gris plástico plano?
-  - ¿La cerámica MLCC (`smdCapTan`) contrasta claramente frente a resistencias e integrados (`icBlack`)?
-- **Profundidad y detalle mecánico**:
-  - Cápsulas, lentes, pantallas o pulsadores tienen cavidad, reborde o forma real — nunca un cilindro/plano ciego.
-  - Los pines atraviesan la placa con pad/menisco cóncavo y el bloque plástico toca a ras sin rendijas.
-  - Las patas *gull-wing* de SOIC y SOT-23 nacen del cuerpo y mueren en su pad con filete de estaño.
-  - Los taladros de esquina son pasantes de verdad y están metalizados por dentro.
-- **Serigrafía funcional**:
-  - ¿Están los nombres exactos de los pines, polaridades (`+`/`-`) y referencias mínimas (`T`/`R`, `U1`...) sin pisar pistas, vías ni bordes?
-  - ¿En el dorso se leen al derecho (no en espejo) y corresponden al pin físico correcto?
-  - Cero logotipos, marcas ni nombres comerciales.
-- **Cero artefactos y presupuesto holgado**:
-  - Sin parpadeo (*Z-fighting*) en capas coplanares: separa máscara (`0`), pistas (`+0.016`), pads (`+0.022`), vías (`+0.026`), serigrafía (`+0.036`).
-  - Sin piezas flotando, sin solapes entre huellas y con margen cómodo bajo `maximos` (`~50–70 %` del presupuesto para que 30 copias en escena vayan fluidas).
+Contéstalas **mirando las imágenes**, nunca suponiendo que el código las cumple:
 
-## Corregido en la revisión
-- **Puntas de pin del revés**: la cara ancha de la pirámide quedaba hacia fuera y parecía una mariposa. En la tira recta, además, la punta flotaba a 0,6 mm del pin. Mira siempre las puntas en `detalle.jpg`: lo estrecho va hacia fuera y pegado al pin.
-- **Pieza del kit sin mirar**: que se genere sin errores no basta; la primera vez que uses una función del kit, obsérvala renderizada.
+1. **¿Se reconoce al instante?** En la vista lejana (`detalle.jpg`, abajo a la derecha), ¿parece la pieza real en menos de un segundo?
+2. **¿La silueta y los huecos son reales?** ¿Las bocas de USB, jack DC, bornas y tiras hembra tienen cavidad oscura y metal interior, no pegatinas negras?
+3. **¿El canto de la PCB enseña la fibra FR-4?** ¿Se distinguen las dos capas finas de máscara de soldadura del núcleo color ocre?
+4. **¿Todos los metales se diferencian entre sí?** ¿Se nota el contraste entre estaño (`solderSilver`), aluminio (`aluminumCap`), latón (`brass`) y plástico negro?
+5. **¿Los blancos y negros sobreviven en fondo claro y oscuro?** ¿La serigrafía no se quema en claro ni los epoxis se vuelven manchas negras en oscuro?
+6. **¿Cada pin y cada contacto está en su sitio?** ¿La cabeza del pin o la pinza hembra toca la coordenada exacta de `pin_NOMBRE`?
+7. **¿Las soldaduras del dorso se ven fabricadas?** ¿Hay meniscos cóncavos limpios, pistas, vías y taladros metalizados sin caras invisibles?
+8. **¿Las piezas móviles tienen holgura real?** En la pose `35 %` y en el recorrido `0..100 %`, ¿el botón, eje o brazo se mueve sin rozar?
+9. **¿Los LED distinguen encendido y apagado?** ¿Cada material de `luces` se ve bien tanto apagado (toma clara) como encendido (toma oscura)?
+10. **¿Toda la serigrafía está derecha y legible?** ¿No hay letras invertidas, cortadas bajo una tira de pines ni pisando vías o pads?
+11. **¿Hay cero marcas comerciales?** ¿Comprobaste que no aparece el nombre de la marca, logotipo ni eslogan comercial en ninguna cara?
+12. **¿Cero artefactos y presupuesto holgado?** ¿Sin parpadeo (*Z-fighting*), sin piezas flotando, sin sombreado pellizcado en pestañas finas y con margen bajo `maximos`?

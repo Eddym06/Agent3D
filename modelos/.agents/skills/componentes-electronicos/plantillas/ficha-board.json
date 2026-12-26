@@ -1,0 +1,23 @@
+{
+ "name": "Nombre de la placa",
+ "kind": "board",
+ "board": "arduino:avr:uno",
+ "about": "Descripción corta. Origen en el centro de la placa, cara inferior; componentes hacia +Z y USB hacia -X.",
+ "size": [0, 0, 0],
+ "exit": [0, 0, 1],
+ "rest": 3,
+ "props": {},
+ "joined": [],
+ "pins": {
+  "5V": { "role": "source", "volts": 5, "at": [0, 0, 10.1] },
+  "3V3": { "role": "source", "volts": 3.3, "at": [2.54, 0, 10.1] },
+  "GND": { "role": "ground", "at": [5.08, 0, 10.1] },
+  "D2": { "role": "gpio", "at": [0, 20, 10.1] },
+  "A4": { "role": "gpio", "bus": "sda", "at": [2.54, 20, 10.1] },
+  "A5": { "role": "gpio", "bus": "scl", "at": [5.08, 20, 10.1] }
+ },
+ "figures": [
+  { "what": "Orden de pines y reloj", "value": "rellenar desde hoja real", "source": "https://REEMPLAZAR" },
+  { "what": "Medidas y sitio de pines", "value": "rellenar", "assumed": true }
+ ]
+}

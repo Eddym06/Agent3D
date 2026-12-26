@@ -1,0 +1,32 @@
+{
+ "name": "Portapilas de N pilas",
+ "kind": "battery",
+ "about": "Descripción corta. Origen en el centro de la base; pilas a lo largo de X y cables por -X.",
+ "size": [0, 0, 0],
+ "mass_g": 0,
+ "rest": 0,
+ "exit": [-1, 0, 0],
+ "props": {
+  "config": { "default": "serie", "options": ["serie", "paralelo"], "text": "Cómo se unen las pilas" },
+  "cell": { "default": "alcalina", "options": ["alcalina", "nimh"], "text": "Clase de pila" },
+  "charge": { "default": 100, "min": 0, "max": 100, "unit": "%", "text": "Carga con la que empiezan" },
+  "reversed": { "default": 0, "min": 0, "max": 2, "unit": "", "text": "Cuántas pilas están puestas al revés" }
+ },
+ "joined": [],
+ "pins": {
+  "POS": { "role": "source", "at": [0, 2, 0] },
+  "NEG": { "role": "ground", "at": [0, -2, 0] }
+ },
+ "battery": {
+  "count": 2,
+  "configs": { "serie": [2, 1], "paralelo": [1, 2] },
+  "cells": {
+   "alcalina": { "volts": 1.5, "curve": [[0, 0.8], [0.5, 1.3], [1, 1.58]], "ohms": [0.6, 0.2], "mAh": 2850 },
+   "nimh": { "volts": 1.2, "curve": [[0, 1.0], [0.5, 1.25], [1, 1.4]], "ohms": [0.08, 0.03], "mAh": 2000 }
+  }
+ },
+ "figures": [
+  { "what": "Capacidad y resistencia", "value": "rellenar desde hoja real", "source": "https://REEMPLAZAR" },
+  { "what": "Curva de descarga", "value": "rellenar", "assumed": true }
+ ]
+}

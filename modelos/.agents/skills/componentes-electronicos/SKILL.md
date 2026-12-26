@@ -1,69 +1,61 @@
 ---
 name: componentes-electronicos
-description: Construye modelos 3D procedurales en GLB de componentes electrónicos para Agent3D (sensores, LED, botones, potenciómetros, relés, OLED, motores, drivers, zumbadores) con Node y Three.js, cumpliendo el contrato de ver-componente.mjs y un acabado fiel de producto real. Úsala cuando te pidan modelar o añadir un componente electrónico a partir de su hoja de datos o ficha.json.
+description: Añade o rehace un componente electrónico completo en Agent3D — modelo 3D procedural (GLB), ficha electrónica con fuentes, lógica por clase (`kind`) y `forma.forge` para atornillarlo en ForgeDown — compartiendo origen, ejes y nombres de pin. Úsala cuando te pidan crear, mejorar o integrar cualquier componente electrónico (placa, servo, motor, batería, driver, pantalla, sensor, módulo).
 ---
 
-# Modelos 3D de componentes electrónicos para Agent3D
+# Componentes electrónicos en Agent3D
 
-Los componentes se ven de cerca (a un palmo) junto a una placa Arduino, y a veces hay treinta a la vez en escena. Deben ser **reconocibles al instante, sobrios, elegantes y ligeros**.
+Un componente de calidad se reconoce a un palmo y se conecta sin sorpresas. Todo el sistema comparte **el mismo origen, los mismos ejes y los mismos nombres de pin** en cuatro archivos:
 
-## Entregables y límites
-Trabaja **solo** dentro de `componentes/<nombre>/` (no edites `ver-componente.mjs`, `ficha.json`, `package.json`, `modelos-impresoras` ni otras carpetas; no instales paquetes: `three` ya está instalado). Entrega tres archivos en `componentes/<nombre>/`:
-1. `modelo.mjs` — ejecutable con `node componentes/<nombre>/modelo.mjs`. Todo sale del código con medidas nombradas; **nada descargado**, **sin marcas, logotipos ni nombres comerciales**. Sí va la **serigrafía funcional** (pines, polaridad, `T`/`R`, `U1`, `+`/`-`, etc.).
-2. `modelo.glb` — resultado binario exportado con `exportarGLB`.
-3. `NOTAS.md` — una página: resultado de verificación, medidas reales usadas, medidas estimadas, serigrafía añadida y qué quedó flojo.
+| Qué | Dónde | Para qué |
+|---|---|---|
+| Modelo 3D | `modelos/componentes/ID/` (`ficha.json`, `modelo.mjs`, `NOTAS.md`, `modelo.glb`) → comprimido con `empaquetar.mjs` a `frontend/src/plugins/electronics/library/TIPO/modelo.glb` | Cómo se ve en el visor y al simular |
+| Electrónica | `backend/agent3d/plugins/electronics/library/TIPO/ficha.json` | Pines, tensiones, consumos, ajustes (`props`) y de dónde sale cada cifra |
+| Lógica | Campo `kind` en esa ficha (`servo`, `motor`, `battery`, `driver`, `lcd`, `board`), implementado en `backend/agent3d/plugins/electronics/parts.py` y `power.py` | Comportamiento físico y eléctrico común |
+| Forma de montaje | `backend/agent3d/plugins/electronics/library/TIPO/forma.forge` | Peso, agujeros, puntos de montaje y eje articulado para ForgeDown |
 
-## Contrato (`ver-componente.mjs`)
-- **Unidades y origen**: milímetros (`1 unidad = 1 mm`). Origen, orientación y ejes exactos de `ficha.json`.
-- **Nodo raíz `body`**: contiene las mallas fijas, sin rotar ni escalar, fusionadas por material.
-- **Pines**: un nodo vacío (`THREE.Object3D`) llamado `pin_NOMBRE` en las coordenadas exactas de `ficha.json`. Debe haber metal de verdad a `<= 0.6 mm` de esa punta (apunta a `0.0 mm`).
-- **Marcas**: un nodo vacío con el nombre exacto de cada clave en `marcas` (p. ej. `emisor`, `receptor`, `pantalla`). El simulador engancha ahí ondas, haces o etiquetas; **NO modeles ondas, conos de ultrasonido ni cables**.
-- **Límites de caja**: cada `[eje, min, max]` de `limites` se respeta con tolerancia `0.02 mm`.
-- **Presupuesto**: los `maximos` de la ficha (`triangulos`, `mallas`, `kB`). En módulos típicos como HC-SR04: `<= 30 000` triángulos, `<= 12` mallas (`1 material = 1 malla` dentro de `body`) y `<= 1 500 kB`.
+Nota de nombres: en `modelos/componentes/` suele usarse guion (`arduino-uno`, `motor-130`, `mg90s`, `l298n`); en `library/` se usa guion bajo con categoría (`arduino_uno`, `motor_dc_130`, `servo_mg90s`, `driver_l298n`).
 
-## Cómo escribir `ficha.json` para un componente nuevo
-Parte de la hoja de datos oficial o de una medición mecánica real y deja trazabilidad explícita:
-```json
-{
-  "componente": "descripción breve en español",
-  "unidades": "mm",
-  "origen": "posición del origen y hacia dónde miran frente y pines",
-  "medidas": { "placa": [W, H, T], "paso_pines": 2.54 },
-  "limites": [["x", -W/2-0.1, W/2+0.1], ["y", -Ymin, Ymax], ["z", -Zmin, Zmax]],
-  "nodos": { "body": { "en": [0, 0, 0] } },
-  "pines": { "VCC": { "en": [x, y, z], "sale": [dx, dy, dz] } },
-  "marcas": { "centro": { "en": [x, y, z], "mira": [dx, dy, dz] } },
-  "mueve": [],
-  "luces": [],
-  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 1500 },
-  "fuentes": { "placa, pines": "hoja de datos del fabricante (tabla de dimensiones)" },
-  "estimado": ["cotas que no aparezcan en la hoja de datos"]
-}
-```
-- **`fuentes`**: indica siempre qué cota sale de qué hoja de datos o soporte comercial.
-- **`estimado`**: enumera toda cota secundaria deducida o visual (nunca la presentes como medida oficial).
-- **Cuándo usar `mueve`**: solo si una pieza del componente se desplaza físicamente en la simulación (botón pulsable, eje de potenciómetro, brazo de servo, conmutador deslizante; un relé sellado no hace falta). Pon esa pieza en **su propio nodo raíz** declarado en `nodos` (p. ej. `"eje": {"en": [0, 0, z]}`) y declara en `mueve`:
-  `{"nodo": "eje", "gira": [0, 0, 1], "de": -135, "a": 135}` o `{"nodo": "boton", "corre": [0, 0, -1], "de": 0, "a": 0.6}`.
-  `ver-componente.mjs` recorre `0..100 %` buscando choques contra el resto del modelo.
-- **Cuándo usar `luces`**: solo si una parte emite luz controlada por el circuito (diodo LED, LED indicador de potencia/TX/RX en un módulo, retroiluminación). Pon los nombres de esos materiales en `"luces": ["led_estado"]` y dales un `MeshStandardMaterial({ name: "led_estado", ... })` propio; el verificador los enciende y apaga automáticamente en las capturas.
+## Reglas que no se negocian
+1. **Nunca inventes una cifra ni una dirección web.** Si un dato sale de una hoja de datos real, usa `source` con su URL exacta. Si es típico o estimado, márcalo con `"assumed": true`.
+2. **No se escribe código libre en la ficha ni se crea un motor aparte.** Elige uno de los seis `kind` existentes (`servo`, `motor`, `battery`, `driver`, `lcd`, `board`). Si ninguno sirve para el componente pedido, **dilo y para**.
+3. **Unidades en milímetros, `+Z` arriba**, sin nada descargado, sin marcas, sin logotipos ni nombres comerciales (sí va la serigrafía funcional: pines, polaridades, `~`, `TX`/`RX`, `ON`, `L`, `ICSP`).
+4. **Origen, ejes y nombres de pin idénticos** entre `modelos/componentes/ID/ficha.json`, `modelo.mjs`, `library/TIPO/ficha.json` y `library/TIPO/forma.forge`.
+5. **Reutiliza `scripts/kit-electronica.mjs`.** No copies `exportarGLB` ni `crearColector` (vienen de `modelos-impresoras/scripts/kit-impresora.mjs`).
+6. **Cero evidencia = no hecho.** Mira `vistas.jpg` y `detalle.jpg` en cada vuelta (mínimo 3 vueltas; 4 en piezas protagonistas como una placa principal).
 
-## Kit reutilizable (`scripts/kit-electronica.mjs`)
-Importa desde `../../.agents/skills/componentes-electronicos/scripts/kit-electronica.mjs` (el kit importa y reexporta `exportarGLB` y `crearColector` desde `modelos-impresoras`, sin copiarlos):
-- **Paleta calibrada (12 materiales)**: `crearMaterialesElectronica({ pcbColor, traceColor })` (`pcbMask`, `pcbTrace`, `pcbEdge` FR-4, `silkWhite`, `aluminumCap`, `grilleMetal`, `piezoCone`, `cavityDark`, `solderSilver`, `icBlack`, `darkPlastic`, `smdCapTan`). Si añades un material de `luces`, funde o elimina otro no usado para respetar `maximos.mallas`.
-- **Placa y trazado**: `addPlacaPCB` (sándwich FR-4 + máscara + taladros metalizados PTH), `addPista` (quad plano con codo solapado), `addVia`, `addPadPlano`, `addMarcoSerigrafia`, `addAroSerigrafia`.
-- **Serigrafía por trazos**: `addSerigrafia(col, mat, texto, { face: "top" | "bot", rotZ, align, height, stroke })` con alfabeto completo `A-Z`, `0-9`, `+`, `-`, `.`, `/`. En `face: "bot"` espeja X automáticamente para leerse derecha al voltear la placa.
-- **Conectores y soldaduras**: `addTiraPinesRecta`, `addTiraPinesAcodada` (codo 90°, bloques chaflanados, puntas piramidales de caras planas), `addSoldadura` (menisco cóncavo).
-- **Componentes estándar**: `addSOIC` (8, 14, 16... con patas *gull-wing* y marca pin 1), `addResistorSMD`, `addCapacitorSMD`, `addLedSMD` (`0603`, `0805`, `1206`), `addTransistorSOT23`, `addCristalHC49`, `addRejillaMetalica`.
+## Orden de trabajo (de cero a montado)
+1. **Reúne la hoja de datos real** (dimensiones, peso, tensiones, par/RPM/capacidad, orden de pines). Anota qué viene de fuente y qué es supuesto.
+2. **Elige `kind` y fija el contrato geométrico**: decide origen, ejes, dirección `exit` de cables, lista exacta de pines y agujeros de montaje.
+3. **Crea `library/TIPO/ficha.json`** usando la plantilla de `plantillas/ficha-<kind>.json`. Lee [references/electronica.md](references/electronica.md).
+4. **Crea `library/TIPO/forma.forge`** (si el componente se atornilla o se aloja en un soporte) partiendo de `plantillas/forma.forge`. Lee [references/montaje.md](references/montaje.md).
+5. **Crea `modelos/componentes/ID/ficha.json`** desde `plantillas/ficha-modelo.json` y construye `modelo.mjs` usando `scripts/kit-electronica.mjs`. Sigue los criterios numéricos de [references/estetica.md](references/estetica.md).
+6. **Genera y verifica el GLB** (mínimo 3 vueltas):
+   ```powershell
+   node modelos/componentes/ID/modelo.mjs
+   node modelos/ver-componente.mjs modelos/componentes/ID/modelo.glb
+   ```
+   Abre `vistas.jpg` y `detalle.jpg` en cada vuelta y pasa las 12 preguntas de [references/errores-y-critica.md](references/errores-y-critica.md).
+7. **Comprueba el contrato completo** con:
+   ```powershell
+   backend/.venv/Scripts/python scripts/componente.py TIPO
+   ```
+   (Valida el encaje entre ficha, GLB y `forma.forge`; dice `CUMPLE` o enumera qué falla.)
+8. **Empaqueta el modelo** a `frontend/src/plugins/electronics/library/TIPO/modelo.glb` con `empaquetar.mjs` cuando exista en el flujo del repo. `frontend/src/plugins/electronics/library.ts` descubre automáticamente cada `./library/*/modelo.glb` y anima `servo` (`eje`, `brazo`), `motor` (`eje`), `battery` (`celda_N`, `contactos_*`) y `driver` (`puente_5v`, `puente_ena`, `puente_enb`, `led_encendido`).
+9. **Documenta en `modelos/componentes/ID/NOTAS.md`**: resultado de verificación, triángulos/mallas/kB, medidas oficiales vs estimadas, serigrafía incluida y qué quedó más flojo.
 
-## Método obligatorio (mínimo 3 vueltas)
-1. Genera `modelo.glb` y valida con `node ver-componente.mjs componentes/<nombre>/modelo.glb`.
-2. **Abre y mira** `vistas.jpg` y `detalle.jpg` en cada vuelta.
-3. Critícalas como director de arte y como electrónico con [references/errores-y-critica.md](references/errores-y-critica.md).
-4. Mide tú que las piezas no se solapen ni floten, corrige y repite **al menos 3 vueltas** hasta leer `CUMPLE` y que convenza en fondo claro y oscuro.
+## Referencias de la skill
+- [references/estetica.md](references/estetica.md) — biseles por tamaño, materiales PBR, grosores, juntas, texto nítido y por qué el Arduino antiguo se veía mediocre.
+- [references/electronica.md](references/electronica.md) — cómo leer una hoja de datos, campos de cada `kind`, `props` con `options`, `source` vs `assumed`.
+- [references/montaje.md](references/montaje.md) — cómo escribir `forma.forge`, con el MG90S comentado.
+- [references/errores-y-critica.md](references/errores-y-critica.md) — fallos reales de las últimas tandas y lista de 12 preguntas para criticar tus renders.
+- `plantillas/` — `ficha-modelo.json`, una ficha electrónica por `kind` y `forma.forge`.
+- `scripts/kit-electronica.mjs` — piezas reutilizables (PCB, pistas, vías, serigrafía, tiras rectas/acodadas/hembra, SOIC, QFN, SOT-223, SMD, HC-49, borna de tornillo, electrolítico SMD, DIP con zócalo, oreja de servo, tornillo Phillips, muelle, disipador, etiqueta con textura).
 
-## Qué NO comprueba `ver-componente.mjs` (revísalo tú)
-- Solapes entre piezas estáticas dentro de `body` (p. ej. SMD pisando pads de cápsula o serigrafía cruzando pistas/vías).
-- Piezas flotantes (cristal despegado, patas *gull-wing* inclinadas al revés o sin tocar el pad).
-- Caras invertidas por orden de recorrido en `LatheGeometry` / `revolucionZ` o cilindros interiores.
-- Legibilidad, sentido correcto (espejo en el dorso) y ausencia de marcas comerciales en la serigrafía.
-- Z-fighting en capas coplanares (máscara, pistas, serigrafía, pads).
+## Lista final antes de entregar
+- [ ] `node modelos/ver-componente.mjs modelos/componentes/ID/modelo.glb` dice `CUMPLE` (o documenta en `NOTAS.md` limitaciones de `GLTFLoader` como los puntos en nombres de pin).
+- [ ] `backend/.venv/Scripts/python scripts/componente.py TIPO` dice `CUMPLE`.
+- [ ] Miraste `vistas.jpg` y `detalle.jpg` en la última vuelta (fondo claro, oscuro, cenital y dorso).
+- [ ] Sin solapes, piezas flotando, caras invertidas ni Z-fighting.
+- [ ] Cero marcas, logotipos ni URLs o cifras inventadas.
+- [ ] `NOTAS.md` honesto y corto.

@@ -1,0 +1,29 @@
+{
+ "componente": "descripción breve del componente en español",
+ "unidades": "mm",
+ "origen": "dónde está el origen, hacia dónde miran el frente/componentes y los pines o cables",
+ "medidas": {
+  "placa": [0, 0, 1.6],
+  "paso_pines": 2.54
+ },
+ "limites": [["x", null, null], ["y", null, null], ["z", null, null]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "VCC": { "en": [0, 0, 0], "sale": [0, 0, 1] },
+  "GND": { "en": [2.54, 0, 0], "sale": [0, 0, 1] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [0, 0, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 1500 },
+ "fuentes": {
+  "placa y pines": "URL o referencia real de la hoja de datos"
+ },
+ "estimado": [
+  "cotas secundarias no indicadas en la hoja de datos"
+ ]
+}
