@@ -1,0 +1,38 @@
+{
+ "componente": "Microinterruptor final de carrera (SS-5GL/KW12) negro con palanca metálica móvil en nodo palanca y 3 terminales",
+ "unidades": "mm",
+ "origen": "Centro de la cara inferior del cuerpo (z = 0); la palanca metálica queda arriba hacia +Z y las 3 patas planas salen hacia -Z hasta z = -3,9 mm.",
+ "medidas": {
+  "cuerpo": [19.8, 6.4, 10.2],
+  "entre_agujeros": 9.5,
+  "pines_x": [-8.8, 0, 8.8]
+ },
+ "limites": [
+  ["x", -10.5, 10.5],
+  ["y", -3.6, 3.6],
+  ["z", -4.4, 15.0]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "palanca": { "en": [-7.5, 0, 11.25] },
+  "pines": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "COM": { "en": [-8.8, 0, -3.9], "sale": [0, 0, -1] },
+  "NO": { "en": [0, 0, -3.9], "sale": [0, 0, -1] },
+  "NC": { "en": [8.8, 0, -3.9], "sale": [0, 0, -1] }
+ },
+ "marcas": {
+  "ojo": { "en": [7, 0, 10.4], "mira": [0, 0, 1] }
+ },
+ "mueve": [
+  { "nodo": "palanca", "gira": [0, 1, 0], "de": 0, "a": 6 }
+ ],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 500 },
+ "fuentes": {},
+ "estimado": [
+  "cuerpo de 19,8 × 6,4 × 10,2 mm y taladros de montaje separados 9,5 mm (estándar SS-5GL / KW12)",
+  "bisagra, recorrido de la palanca y terminales planos según la ficha"
+ ]
+}

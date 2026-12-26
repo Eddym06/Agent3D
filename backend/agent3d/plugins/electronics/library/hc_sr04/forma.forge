@@ -1,0 +1,26 @@
+forgedown 1
+// @título: Sensor de distancia ultrasónico HC-SR04 (comprado)
+// @tornillos: Cuatro M1.6 (agujeros Ø1,8 mm) en las esquinas de la placa: [-20.4, -7.9], [20.4, -7.9], [-20.4, 7.9] y [20.4, 7.9] mm.
+// @montaje: Origen en el centro de la placa, cara trasera en z = 0; las cápsulas miran a +Z (hasta z = 13,6 mm) y los 4 pines acodados salen hacia -Y hasta y = -16 mm en z = -1,27 mm.
+// @caras: cuerpo.dorso (cara trasera en z = 0), cuerpo.frente (placa frontal en z = 1,6 mm).
+// @nota: Para un soporte frontal, abre dos huecos Ø16,4 mm separados 26 mm (±13 mm, 0). Deja al menos 8 mm libres hacia -Y para los pines y cables.
+
+assembly "Sensor de distancia HC-SR04" {
+  piece cuerpo "HC-SR04" {
+    supply buy
+    material abs
+    weighs 9 g
+    placa    = add box [45, 20, 1.6] mm at [0, 0, 0] mm
+    emisor   = add cylinder d 16 mm h 12 mm at [-13, 0, 1.6] mm
+    receptor = add cylinder d 16 mm h 12 mm at [13, 0, 1.6] mm
+    pasos    = cut cylinder d 1.8 mm h 4 mm at [[-20.4, -7.9, -1], [20.4, -7.9, -1], [-20.4, 7.9, -1], [20.4, 7.9, -1]] mm
+    dorso    = mount face dir -z at [0, 0, 0] mm
+    frente   = mount face dir z at [0, 0, 1.6] mm
+    m1       = mount axis d 1.8 mm at [-20.4, -7.9, 0.8] mm dir z
+    m2       = mount axis d 1.8 mm at [20.4, -7.9, 0.8] mm dir z
+    m3       = mount axis d 1.8 mm at [-20.4, 7.9, 0.8] mm dir z
+    m4       = mount axis d 1.8 mm at [20.4, 7.9, 0.8] mm dir z
+  }
+
+  place cuerpo at [0, 0, 0]
+}

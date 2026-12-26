@@ -1,0 +1,37 @@
+{
+ "componente": "Sensor digital de temperatura y humedad DHT22 (AM2302) con carcasa blanca, rejilla real calada, PCB interior y 4 patas",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera (z = 0); la rejilla frontal mira a +Z (z = 7,7 mm), la pestaña con agujero está en +Y y las 4 patas salen hacia -Y hasta y = -20 mm.",
+ "medidas": {
+  "caja": [15.1, 25.1, 7.7],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  ["x", -8.0, 8.0],
+  ["y", -20.5, 13.0],
+  ["z", -0.2, 8.0]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "pines": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "VCC": { "en": [-3.81, -20, 1.5], "sale": [0, -1, 0] },
+  "DATA": { "en": [-1.27, -20, 1.5], "sale": [0, -1, 0] },
+  "NC": { "en": [1.27, -20, 1.5], "sale": [0, -1, 0] },
+  "GND": { "en": [3.81, -20, 1.5], "sale": [0, -1, 0] }
+ },
+ "marcas": {
+  "ojo": { "en": [0, 0, 7.7], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 500 },
+ "fuentes": {
+  "caja y pines": "https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf"
+ },
+ "estimado": [
+  "tamaño y número de ventanas de la rejilla frontal (4 × 6 huecos reales)",
+  "ubicación exacta del agujero superior Ø3 mm en y = 10,0 mm y longitud de patas hasta y = -20 mm"
+ ]
+}

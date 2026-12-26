@@ -1,0 +1,24 @@
+forgedown 1
+// @título: Detector de movimiento PIR HC-SR501 (comprado)
+// @tornillos: Dos M2 (Ø2,1 mm) en los extremos de la placa, separados 28 mm: puntos cuerpo.m1 [-14, 0] y cuerpo.m2 [14, 0].
+// @montaje: Origen en el centro de la placa, cara inferior en z = 0; la cúpula blanca de Fresnel mira a +Z (hasta z = 20 mm) y los 3 pines rectos salen hacia -Z en y = -10 mm hasta z = -9 mm (deja 12 mm libres bajo la placa).
+// @caras: cuerpo.dorso (cara inferior en z = 0), cuerpo.frente (placa superior en z = 1,6 mm).
+// @nota: Para un frontal, abre un hueco Ø23,4 mm centrado en [0, 0] para la cúpula de Fresnel.
+
+assembly "PIR HC-SR501" {
+  piece cuerpo "PIR HC-SR501" {
+    supply buy
+    material abs
+    weighs 6 g
+    placa  = add box [32, 24, 1.6] mm at [0, 0, 0] mm
+    cupula = add cylinder d 23 mm h 18.4 mm at [0, 0, 1.6] mm
+    pines  = add box [7.62, 2.54, 9] mm at [0, -10, -9] mm
+    pasos  = cut cylinder d 2.1 mm h 4 mm at [[-14, 0, -1], [14, 0, -1]] mm
+    dorso  = mount face dir -z at [0, 0, 0] mm
+    frente = mount face dir z at [0, 0, 1.6] mm
+    m1     = mount axis d 2.1 mm at [-14, 0, 0.8] mm dir z
+    m2     = mount axis d 2.1 mm at [14, 0, 0.8] mm dir z
+  }
+
+  place cuerpo at [0, 0, 0]
+}

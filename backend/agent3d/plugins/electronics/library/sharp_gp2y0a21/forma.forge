@@ -1,0 +1,24 @@
+forgedown 1
+// @título: Sensor de distancia infrarrojo Sharp GP2Y0A21 (comprado)
+// @tornillos: Dos M3 por las orejas laterales (Ø3,2 mm), separados 37 mm: puntos cuerpo.oreja_a [-18.5, 0] y cuerpo.oreja_b [18.5, 0].
+// @montaje: Origen en el centro del cuerpo, cara trasera en z = 0; las dos lentes miran a +Z (z = 13,5 mm) y el conector JST PH de 3 pines sale por -Y en z = 3 mm (deja 10 mm libres en -Y).
+// @caras: cuerpo.dorso (cara trasera), cuerpo.frente (cima de la carcasa).
+// @nota: Cuerpo sin orejas de 29,5 × 13 × 13,5 mm. Deja 0,4 mm de holgura por lado si se encaja en un soporte.
+
+assembly "Sharp GP2Y0A21" {
+  piece cuerpo "Sharp GP2Y0A21" {
+    supply buy
+    material abs
+    weighs 3.6 g
+    caja    = add box [29.5, 13, 13.5] mm at [0, 0, 0] mm
+    oreja_i = add box [8.4, 8, 1.95] mm at [-18.1, 0, 0] mm
+    oreja_d = add box [8.4, 8, 1.95] mm at [18.1, 0, 0] mm
+    pasos   = cut cylinder d 3.2 mm h 4 mm at [[-18.5, 0, -1], [18.5, 0, -1]] mm
+    dorso   = mount face dir -z at [0, 0, 0] mm
+    frente  = mount face dir z at [0, 0, 13.5] mm
+    oreja_a = mount axis d 3.2 mm at [-18.5, 0, 1] mm dir z
+    oreja_b = mount axis d 3.2 mm at [18.5, 0, 1] mm dir z
+  }
+
+  place cuerpo at [0, 0, 0]
+}

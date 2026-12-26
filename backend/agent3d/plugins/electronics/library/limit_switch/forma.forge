@@ -1,0 +1,22 @@
+forgedown 1
+// @título: Final de carrera / microinterruptor (comprado)
+// @tornillos: Dos M2 (Ø2,4 mm) a través del cuerpo por el eje Y, separados 9,5 mm: puntos cuerpo.m1 [-4.75, 0, 2.9] y cuerpo.m2 [4.75, 0, 2.9].
+// @montaje: Origen en el centro de la base del cuerpo (z = 0); la palanca metálica queda arriba (+Z) y los 3 terminales planos salen hacia -Z hasta z = -3,9 mm (deja 8 mm libres abajo).
+// @caras: cuerpo.base (cara inferior), cuerpo.lomo (cara superior en z = 10,2 mm).
+// @nota: La palanca activa el interruptor al bajar hacia z = 10,4 mm en x = 7 mm.
+
+assembly "Limit Switch" {
+  piece cuerpo "Limit Switch" {
+    supply buy
+    material abs
+    weighs 1.6 g
+    caja  = add box [19.8, 6.4, 10.2] mm at [0, 0, 0] mm
+    pasos = cut cylinder d 2.4 mm h 10 mm at [[-4.75, -5, 2.9], [4.75, -5, 2.9]] mm dir y
+    base  = mount face dir -z at [0, 0, 0] mm
+    lomo  = mount face dir z at [0, 0, 10.2] mm
+    m1    = mount axis d 2.4 mm at [-4.75, 0, 2.9] mm dir y
+    m2    = mount axis d 2.4 mm at [4.75, 0, 2.9] mm dir y
+  }
+
+  place cuerpo at [0, 0, 0]
+}

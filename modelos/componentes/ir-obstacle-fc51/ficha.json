@@ -1,0 +1,36 @@
+{
+ "componente": "Módulo detector de obstáculos infrarrojo FC-51 con comparador LM393, potenciómetro azul y dos LED IR",
+ "unidades": "mm",
+ "origen": "Centro de la placa, cara inferior (z = 0); los dos LED infrarrojos miran a +X y la tira de 3 pines acodados sale hacia -X.",
+ "medidas": {
+  "placa": [31, 14, 1.6],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  ["x", -22.2, 22.0],
+  ["y", -7.4, 7.4],
+  ["z", -0.6, 8.5]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "optica_y_pines": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "OUT": { "en": [-21.5, -2.54, 2.8], "sale": [-1, 0, 0] },
+  "GND": { "en": [-21.5, 0, 2.8], "sale": [-1, 0, 0] },
+  "VCC": { "en": [-21.5, 2.54, 2.8], "sale": [-1, 0, 0] }
+ },
+ "marcas": {
+  "ojo": { "en": [21, 0, 5], "mira": [1, 0, 0] }
+ },
+ "mueve": [],
+ "luces": ["led_on", "led_out"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 500 },
+ "fuentes": {
+  "alcance y salida": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/08-component_ir_obstacle.html"
+ },
+ "estimado": [
+  "placa de 31 × 14 × 1,6 mm, agujero central Ø3,1 mm y posición de pines en x = -21,5 mm",
+  "separación y altura exacta de los dos LED IR de 5 mm con punta en x = 21 mm, z = 5 mm"
+ ]
+}

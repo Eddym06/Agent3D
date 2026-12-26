@@ -1,0 +1,22 @@
+forgedown 1
+// @título: Sensor de temperatura y humedad DHT22 (comprado)
+// @tornillos: Un M3 por el agujero de la pestaña superior (Ø3 mm): punto cuerpo.m1 en [0, 10].
+// @montaje: Origen en el centro de la cara trasera (z = 0); la rejilla mira a +Z (z = 7,7 mm), la pestaña queda en +Y y las 4 patas salen hacia -Y hasta y = -20 mm en z = 1,5 mm.
+// @caras: cuerpo.dorso (cara trasera), cuerpo.frente (cara de la rejilla en z = 7,7 mm).
+// @nota: No tapes la rejilla frontal para que circule el aire. Deja 10 mm libres hacia -Y para conectar las patas.
+
+assembly "DHT22" {
+  piece cuerpo "DHT22" {
+    supply buy
+    material abs
+    weighs 2.4 g
+    caja    = add box [15.1, 20.1, 7.7] mm at [0, -2.5, 0] mm
+    pestana = add box [13.1, 5.55, 2.8] mm at [0, 9.775, 0] mm
+    paso    = cut cylinder d 3 mm h 4 mm at [0, 10, -0.5] mm
+    dorso   = mount face dir -z at [0, 0, 0] mm
+    frente  = mount face dir z at [0, -2.5, 7.7] mm
+    m1      = mount axis d 3 mm at [0, 10, 1.4] mm dir z
+  }
+
+  place cuerpo at [0, 0, 0]
+}

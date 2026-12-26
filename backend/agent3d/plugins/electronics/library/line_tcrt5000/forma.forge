@@ -1,0 +1,24 @@
+forgedown 1
+// @título: Sensor de línea infrarrojo TCRT5000 (comprado)
+// @tornillos: Un M3 por el agujero central de la placa (Ø3,1 mm): punto cuerpo.m1 en [0.6, 0].
+// @montaje: Origen en el centro de la placa, cara inferior en z = 0; el encapsulado TCRT5000 cuelga hacia -Z en x = 11 mm hasta z = -7 mm y los 4 pines acodados salen hacia -X hasta x = -21,5 mm en z = 2,8 mm.
+// @caras: cuerpo.dorso (cara inferior de la placa), cuerpo.frente (cara superior en z = 1,6 mm), cuerpo.ojo (cara inferior del TCRT5000 en z = -7 mm).
+// @nota: Coloca la cara inferior del TCRT5000 (z = -7 mm) a unos 2,5-3 mm de la superficie a leer. Deja 10 mm libres hacia -X para el conector.
+
+assembly "Line TCRT5000" {
+  piece cuerpo "Line TCRT5000" {
+    supply buy
+    material abs
+    weighs 3 g
+    placa = add box [31, 14, 1.6] mm at [0, 0, 0] mm
+    tcrt  = add box [5.8, 10.2, 7] mm at [11, 0, -7] mm
+    pot   = add box [6.8, 6.8, 4.8] mm at [-5.6, 0, 1.6] mm
+    paso  = cut cylinder d 3.1 mm h 4 mm at [0.6, 0, -1] mm
+    dorso = mount face dir -z at [0, 0, 0] mm
+    frente = mount face dir z at [0, 0, 1.6] mm
+    ojo   = mount face dir -z at [11, 0, -7] mm
+    m1    = mount axis d 3.1 mm at [0.6, 0, 0.8] mm dir z
+  }
+
+  place cuerpo at [0, 0, 0]
+}
