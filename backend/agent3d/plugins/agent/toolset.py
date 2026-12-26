@@ -34,7 +34,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "gestures": _group("Gestos grabados por la persona", "gestures",
                        "list get status plan tools open trim update assign delete import export export_dataset install_model"),
     "cables": _group("Cables", "cables", "create update delete list check show set_step add_point set_point remove_point"),
-    "electronics": _group("Circuito y componentes", "electronics", "catalog get apply start read spice"),
+    "electronics": _group("Circuito y componentes", "electronics", "catalog get apply start read spice transient"),
     "firmware": _group("Programas de las placas", "firmware", "set_program compile send", status="firmware.tools", install="firmware.install_tools"),
     "fea_study": _group("Estudio de resistencia: sujeciones y cargas", "fea", "set_fixture set_load remove_condition", create="fea.create_study",
                         update="fea.update_study", delete="fea.delete_study", duplicate="fea.duplicate_study", list="fea.list_studies"),

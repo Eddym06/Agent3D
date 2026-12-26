@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 254 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 255 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1450,7 +1450,7 @@ Pone, cambia o quita componentes, conexiones y programas, todo de una vez y en u
 ### electronics(do="catalog")
 *Catálogo de componentes* · consulta
 
-Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN.
+Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN. `devices` es la lista de piezas sueltas (resistencia, diodo, transistor, puerta...) con sus cifras para electronics(do="transient").
 
 
 ### electronics(do="get")
@@ -1492,6 +1492,16 @@ Enciende el montaje: compila lo que falte, arranca el programa en la placa emula
 
 `electronics({"do": "start"})`  
 `electronics({"do": "start", "anchors": ["p_base"]})`  
+
+### electronics(do="transient")
+*Simular piezas sueltas* · consulta; cálculo largo (trabajo)
+
+Calcula en el tiempo un circuito de piezas sueltas (electronics(do="catalog") trae `devices`): resistencias, condensadores, bobinas, diodos, transistores, MOSFET, tiristor, triac, optoacoplador, relé, fusible, operacional, regulador, comparador y puertas, con umbrales, retardos, temperatura y rotura si `breaks`. Fuentes vsource e isource: dc, pulse, sine o pwl. Devuelve las curvas `time` y `signals`, el estado y avisos de cada pieza, pasos y veces el tiempo real. Backward Euler con paso adaptativo: aproximado, mira `docs/reports/electronica/piezas.md`; no es una certificación.
+
+- `circuit`* (objeto): elements con id, kind, pins y props; options con duration (s), dt_max, reltol... Nudo 0 es masa
+- `probes` (lista de texto): Nudos o i:ID de pieza o fuente. Vacío = todos los nudos
+
+`electronics({"do": "transient", "circuit": {"elements": [{"id": "v1", "kind": "vsource", "pins": {"+": "in", "-": "0"}, "props": {"dc": 10}}, {"id": "r1", "kind": "resistor", "pins": {"1": "in", "2": "out"}, "props": {"ohms": 1000}}, {"id": "c1", "kind": "capacitor", "pins": {"1": "out", "2": "0"}, "props": {"farads": 1e-06}}], "options": {"duration": 0.005}}, "probes": ["out"]})`  
 
 ## Programas de las placas
 
