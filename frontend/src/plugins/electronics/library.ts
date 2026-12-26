@@ -1,0 +1,93 @@
+/** Componentes con modelo propio: `library/TIPO/modelo.glb`, uno por carpeta. Añadir uno no toca este archivo; solo lo que se mueve o se enciende. */
+import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { CASTER_LAYER } from "../viewer/ground";
+import type { Model } from "./models";
+import type { BatteryState, Component, DriverState, MotorState, ServoState, TypeSpec } from "./types";
+
+const FILES = import.meta.glob<string>("./library/*/modelo.glb", { query: "?url", import: "default", eager: true });
+const url = (type: string) => FILES[`./library/${type}/modelo.glb`];
+export const hasModel = (type: string) => Boolean(url(type));
+
+/** Cada archivo se lee una vez; las copias comparten su geometría, así que nadie la libera. */
+const loaded = new Map<string, Promise<Group>>();
+function load(type: string): Promise<Group> {
+  const old = loaded.get(type);
+  if (old) return old;
+  const now = new GLTFLoader().loadAsync(url(type)!).then(({ scene }) => {
+    scene.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const m = o.material as MeshStandardMaterial;
+      if (m.map) m.map.anisotropy = 8;
+      o.receiveShadow = true;
+      o.castShadow = !m.transparent;
+      if (!m.transparent) o.layers.enable(CASTER_LAYER);
+    });
+    return scene;
+  });
+  now.catch(() => loaded.delete(type));
+  loaded.set(type, now);
+  return now;
+}
+
+/** Hacia dónde mira el positivo de cada pila, de la primera a la última. Las primeras `reversed` están del revés. */
+export function cellWays(count: number, config: string, reversed: number): number[] {
+  return Array.from({ length: count }, (_, i) => {
+    const way = config === "serie" ? (i % 2 ? -1 : 1) : config === "mixto" ? (i < count / 2 ? 1 : -1) : 1;
+    return i < reversed ? -way : way;
+  });
+}
+
+type Update = (state: unknown) => boolean;
+const watch = <T,>(read: (state: unknown) => T, set: (value: T) => void): Update => {
+  let last: T | undefined;
+  return (state) => { const now = read(state); if (now === last) return false; last = now; set(now); return true; };
+};
+
+async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component, wired: Set<string>, own: (m: MeshStandardMaterial) => void): Promise<Update> {
+  const node = (name: string) => root.getObjectByName(name), prop = (key: string) => c.props[key] ?? spec.props[key]?.default;
+  const turn = (names: string[], angle: number) => { for (const n of names) { const o = node(n); if (o) o.rotation.z = angle; } };
+  if (spec.kind === "servo") return watch((s) => (s as ServoState | null)?.angle_deg ?? 90, (deg) => turn(["eje", "brazo"], (deg * Math.PI) / 180));
+  if (spec.kind === "motor") return watch((s) => (s as MotorState | null)?.turns ?? 0, (turns) => turn(["eje"], (turns % 1) * 2 * Math.PI));
+  if (spec.kind === "battery") {
+    const count = spec.battery!.count, config = String(prop("config") ?? "unica");
+    for (const o of root.children.flatMap((x) => [x, ...x.children])) if (o.name.startsWith("contactos_")) o.visible = o.name === `contactos_${config}`;
+    const cell = await load("cell_aa");
+    cellWays(count, config, Number(prop("reversed") ?? 0)).forEach((way, i) => {
+      const seat = node(`celda_${i + 1}`), one = cell.clone();
+      if (!seat) return;
+      seat.updateWorldMatrix(true, false);
+      one.position.setFromMatrixPosition(seat.matrixWorld);
+      one.rotation.set(0.5 + i * 0.9, 0, way > 0 ? 0 : Math.PI);
+      root.add(one);
+    });
+    return watch((s) => (s as BatteryState | null) === null, () => {});
+  }
+  if (spec.kind === "driver") {
+    const show = (name: string, on: boolean) => { const o = node(name); if (o) o.visible = on; };
+    show("puente_5v", Number(prop("regulator")) > 0);
+    show("puente_ena", !wired.has("ENA"));
+    show("puente_enb", !wired.has("ENB"));
+    let led: MeshStandardMaterial | null = null;
+    root.traverse((o) => {
+      if (o instanceof Mesh && (o.material as MeshStandardMaterial).name === "led_encendido") { led = (o.material as MeshStandardMaterial).clone(); own(led); o.material = led; }
+    });
+    return watch((s) => Boolean((s as DriverState | null)?.powered), (on) => { led?.emissive.set(on ? "#ff3b30" : "#000000"); if (led) led.emissiveIntensity = on ? 2 : 0; });
+  }
+  return () => false;
+}
+
+/** El modelo llega un momento después: `ready` avisa para volver a dibujar. */
+export function libraryModel(type: string, spec: TypeSpec, c: Component, wired: Set<string>, ready: () => void): Model {
+  const group = new Group(), trash: MeshStandardMaterial[] = [];
+  let gone = false, update: Update | null = null;
+  void load(type).then(async (scene) => {
+    const root = scene.clone();
+    const next = await dress(root, type, spec, c, wired, (m) => trash.push(m));
+    if (gone) return;
+    group.add(root);
+    update = next;
+    ready();
+  }).catch((e: unknown) => console.warn(`No se pudo cargar el modelo de ${type}`, e));
+  return { group, update: (state) => update?.(state) ?? false, dispose: () => { gone = true; trash.forEach((m) => m.dispose()); } };
+}

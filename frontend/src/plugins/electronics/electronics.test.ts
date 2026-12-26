@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { Vector3 } from "three";
+import { cellWays, hasModel } from "./library";
 import { lines, tokens } from "./highlight";
 import { glyph } from "./lcd";
 import { messages } from "./messages";
@@ -38,6 +39,13 @@ it("un cable empieza y acaba en sus pines", () => {
   expect(c.getPoint(0).distanceTo(a)).toBeLessThan(1e-6);
   expect(c.getPoint(1).distanceTo(b)).toBeLessThan(1e-6);
   expect(c.getPoint(0.04).z).toBeGreaterThan(10);
+});
+
+it("coloca las pilas según cómo se unen", () => {
+  expect(cellWays(4, "serie", 0)).toEqual([1, -1, 1, -1]);
+  expect(cellWays(4, "mixto", 0)).toEqual([1, 1, -1, -1]);
+  expect(cellWays(2, "paralelo", 1)).toEqual([-1, 1]);
+  expect(["servo_mg90s", "cell_aa", "battery_aa_1", "battery_aa_2", "battery_aa_4", "motor_dc_130", "driver_l298n"].filter((x) => !hasModel(x))).toEqual([]);
 });
 
 it("no repite identificadores y los textos están en los dos idiomas", () => {

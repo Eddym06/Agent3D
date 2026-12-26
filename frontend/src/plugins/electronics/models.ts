@@ -159,8 +159,15 @@ function lcd(spec: TypeSpec): Model {
   });
 }
 
+/** Sin modelo propio ni dibujo: una caja con sus medidas, para que al menos se vea dónde está. */
+function plain(spec: TypeSpec): Model {
+  const k = new Kit(), [w, h, d] = spec.size;
+  k.box(mat("#5b6268", 0.7), [w, h, d], [0, 0, d / 2]);
+  return k.done();
+}
+
 export function build(spec: TypeSpec): Model {
-  return spec.kind === "board" ? uno(spec) : spec.kind === "servo" ? servo() : lcd(spec);
+  return spec.kind === "board" ? uno(spec) : spec.kind === "servo" ? servo() : spec.kind === "lcd" ? lcd(spec) : plain(spec);
 }
 
 // --- Cables -----------------------------------------------------------------------------------

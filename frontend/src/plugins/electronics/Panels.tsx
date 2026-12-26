@@ -8,7 +8,7 @@ import { controlLive, useLive } from "../motion/live";
 import { drawLcd } from "./lcd";
 import { wireColor } from "./models";
 import { addComponent, apply, freeId, start, useBench, useCircuit, useElectronics } from "./state";
-import type { BoardState, Catalog, Circuit, LcdState, ServoState, TypeSpec, Warn } from "./types";
+import type { BatteryState, BoardState, Catalog, Circuit, DriverState, LcdState, MotorState, PartState, ServoState, TypeSpec, Warn } from "./types";
 import "./electronics.css";
 
 const nameOf = (c: Circuit, catalog: Catalog | null, id: string) => c.components[id]?.name || catalog?.[c.components[id]?.type ?? ""]?.name || id;
@@ -21,7 +21,16 @@ function Screen({ state, spec }: { state: LcdState; spec: TypeSpec }) {
   return <canvas ref={ref} className="elec-screen" width={lcd.view[0] * scale} height={lcd.view[1] * scale} role="img" aria-label={state.lines.filter(Boolean).join(" / ") || t("elec.blank")} />;
 }
 
-function Row({ id, state, spec, name }: { id: string; state: BoardState | ServoState | LcdState; spec: TypeSpec; name: string }) {
+function Figures({ name, bad = "", rows }: { name: string; bad?: string; rows: [string, string, string][] }) {
+  return (
+    <li>
+      <div><b>{name}</b><span data-warn={bad ? true : undefined}>{bad}</span></div>
+      <dl>{rows.map(([label, value, unit]) => <div key={label}><dt>{t(label)}</dt><dd>{value} <small>{unit}</small></dd></div>)}</dl>
+    </li>
+  );
+}
+
+function Row({ id, state, spec, name }: { id: string; state: PartState; spec: TypeSpec; name: string }) {
   if (spec.kind === "lcd") {
     const s = state as LcdState;
     return <li key={id}><div><b>{name}</b><span>{s.powered ? "" : t("elec.noPower")}</span></div><Screen state={s} spec={spec} /></li>;
@@ -38,6 +47,18 @@ function Row({ id, state, spec, name }: { id: string; state: BoardState | ServoS
         </dl>
       </li>
     );
+  }
+  if (spec.kind === "battery") {
+    const s = state as BatteryState;
+    return <Figures key={id} name={name} rows={[["elec.volts", num(s.volts, 2), "V"], ["elec.current", num(s.current_mA, 0), "mA"], ["elec.charge", num(s.charge_pct, 0), "%"]]} />;
+  }
+  if (spec.kind === "motor") {
+    const s = state as MotorState;
+    return <Figures key={id} name={name} bad={s.stalled ? t("elec.stalled") : !s.powered ? t("elec.noPower") : ""} rows={[["elec.speed", num(s.rpm, 0), t("elec.rpm")], ["elec.volts", num(s.volts, 1), "V"], ["elec.current", num(s.current_mA, 0), "mA"]]} />;
+  }
+  if (spec.kind === "driver") {
+    const s = state as DriverState, used = Math.max(0, ...Object.values(s.outputs_mA).map(Math.abs));
+    return <Figures key={id} name={name} bad={s.powered ? "" : t("elec.noPower")} rows={[["elec.volts", num(s.volts, 1), "V"], ["elec.logic", num(s.logic_volts, 1), "V"], ["elec.current", num(used, 0), "mA"]]} />;
   }
   const s = state as BoardState;
   return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div></li>;
@@ -114,13 +135,20 @@ function ComponentRow({ id, circuit, catalog }: { id: string; circuit: Circuit; 
     <li>
       <details>
         <summary><b>{nameOf(circuit, catalog, id)}</b><code>{id}</code></summary>
-        {spec.kind === "servo" && (
+        {(spec.kind === "servo" || spec.kind === "motor") && (
           <Field label={t("elec.moves")}>{(fid) => (
             <select id={fid} className="ui-input" value={d?.joint ?? ""} onChange={(e) => void apply({ components: { [id]: { drives: e.target.value ? { joint: e.target.value, scale: d?.scale ?? 1, offset: d?.offset ?? 0 } : null } } })}>
               <option value="">{t("elec.movesNothing")}</option>{movable.map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
             </select>
           )}</Field>
         )}
+        {Object.entries(spec.props).filter(([, p]) => p.options).map(([key, p]) => (
+          <Field key={key} label={p.text}>{(fid) => (
+            <select id={fid} className="ui-input" value={String(c.props[key] ?? p.default)} onChange={(e) => void apply({ components: { [id]: { props: { [key]: e.target.value } } } })}>
+              {p.options!.map((o) => <option key={o} value={o}>{t(`elec.option.${o}`)}</option>)}
+            </select>
+          )}</Field>
+        ))}
         <h4>{t("elec.figures")}</h4>
         <ul className="elec-figures">{spec.figures.map((f) => <li key={f.what}>{f.what}: {f.value}. {f.source ? <a href={f.source} target="_blank" rel="noreferrer">{t("elec.source")}</a> : <em>{t("elec.assumed")}</em>}</li>)}</ul>
         <Button variant="ghost" icon={Trash} onClick={() => void apply({ remove: [id] })}>{t("elec.remove")}</Button>

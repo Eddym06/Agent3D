@@ -6,6 +6,7 @@ import { useStore } from "../../core/store";
 import { closeLive, mountHand, useLive } from "../motion/live";
 import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
+import { hasModel, libraryModel } from "./library";
 import { build, type Model, wireColor, wireCurve, wireGeometry } from "./models";
 import { benchOf, circuitOf, enterBench, saveDraft, useElectronics } from "./state";
 import type { Catalog, Circuit } from "./types";
@@ -19,7 +20,8 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
     const spec = catalog[c.type];
     if (!spec) continue;
     if (c.pose) {
-      const m = build(spec);
+      const wired = new Set(Object.values(circuit.wires).flatMap((w) => [w.from, w.to]).filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)));
+      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(spec);
       models.set(id, m);
       root.add(m.group);
     }
@@ -57,7 +59,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
       if (!moved.has(a.id) && !moved.has(b.id)) continue;
       const ends = [a, b].map((e) => {
         const f = frames.get(e.id), pin = e.spec?.pins[e.pin];
-        return f && pin ? { at: new Vector3(...pin.at).applyMatrix4(f), out: new Vector3(...e.spec!.exit).transformDirection(f) } : null;
+        return f && pin ? { at: new Vector3(...pin.at).applyMatrix4(f), out: new Vector3(...(pin.out ?? e.spec!.exit)).transformDirection(f) } : null;
       });
       mesh.geometry.dispose();
       mesh.visible = Boolean(ends[0] && ends[1]);
