@@ -50,6 +50,7 @@ El termómetro del panel Montaje, o `electronics.thermal`, pinta cada pieza por 
 
 ### Procesadores
 Un ATmega328P o un ATmega2560 suelto en una placa de KiCad ejecuta su programa con el mismo emulador que el Uno y el Mega (`electronics/processors.py`). Vive de su pata VCC: a 3,3 V sus pines dan 3,3 V, y sin tensión no hace nada. Se le pone el programa con `electronics.apply`, como a un Arduino, y los pines llevan el nombre de Arduino.
+- Probado con una placa de internet que lleva un ATmega328P-A: se importa, se reconoce solo, y con 5 V en su red de alimentación el programa mueve sus pines.
 - Límites: siempre a 16 MHz aunque lleve otro cristal, y consumo supuesto de 12 mA a 5 V. Los demás procesadores (ESP32, STM32, el módulo Jetson) no ejecutan nada ni consumen.
 
 ### Señales rápidas
