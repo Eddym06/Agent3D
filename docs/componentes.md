@@ -94,3 +94,18 @@ Lo hace la skill `modelos/.agents/skills/componentes-electronicos/SKILL.md` (esc
 - Las ondas, los conos y la luz no van en el GLB: los dibuja `view.ts`.
 
 En Linux: `cd modelos && npm install`, y `CHROME=/ruta/al/chrome` si no lo encuentra. `modelos/componentes/` es también terreno de Duet.
+
+## Sincronizar con `kicad-ai-components`
+El compañero tiene el mismo contenido en `componentes/<clase>/<pieza>/` (`ficha.json`, `modelo.glb`, `forma.forge`, `NOTAS.md`, `vista.jpg`, `simulacion.json` y `fuente/{modelo.mjs,textura.py,ficha.json}`). Se reconoce su repositorio porque tiene `ORGANIZACION.md`, `tools/carpetas.py` y `componentes/`. `backend/agent3d/plugins/electronics/sync.py` solo compara y copia **archivos**: ni git, ni red, ni ejecuta nada suyo (`fuente/` se lee como texto). La tabla de los 30 nombres TIPO ↔ pieza ↔ ID está en `sync.py`; los nuevos cambian guion por guion bajo.
+
+- `find(inicio)` lo busca en `AGENT3D_KICAD_COMPONENTS` o junto a Agent3D y un nivel dentro de sus vecinas.
+- `plan(ours, theirs)` solo lee las dos bibliotecas y da por pieza `equal`, `bring` (nueva o cambiada solo allí), `send` (nueva o cambiada solo aquí), `clash` (cambió en los dos lados, difieren sin historia, o algo se borró) o `waiting` (`kind` que aquí no existe, o falta modelo o ficha). Las fichas se comparan por contenido (sin espacios ni orden de claves), los textos sin mirar CRLF, y los campos propios de su ficha (`manufacturer`, `mpn`, `aliases`, `license`, `author`, `kicad`, `contains`) no cuentan. La última huella de cada archivo queda en `library/sincronizado.json`, ordenado y legible en git; solo avanza lo que ya es igual.
+- `bring(ours, theirs, nombres)` revisa en una carpeta temporal con las mismas comprobaciones que `scripts/componente.py` y copia entera o nada; nunca borra. `send(..., autor)` escribe con su formato, conserva sus campos y `simulacion.json`, pone `"Genérico"` y el nombre si no hay fabricante o número de parte, y no manda nada sin `vistas.jpg` ni `NOTAS.md`. Un resultado incompleto o con valores puestos por defecto lo dice con avisos.
+- Todo lo de allí es desconocido: se rechazan enlaces simbólicos, nombres que no sean `[a-z0-9-]`, archivos fuera de la lista, `modelo.glb` de más de 900 kB o sin `glTF`, y JSON que no sea un objeto.
+
+```powershell
+backend/.venv/Scripts/python scripts/sincronizar.py [--con RUTA] [--traer] [--mandar CARPETA --autor NOMBRE] [--publicar --autor USUARIO] [--json]
+```
+**Al arrancar** Agent3D lo hace solo si encuentra ese repositorio en el equipo: trae lo que cumple y dice en el registro qué queda por mandar o en choque. Se apaga con `AGENT3D_SYNC=0`. Publicar no es automático: `--publicar` abre un pull request con lo nuestro, y lo mismo no se propone dos veces. Lo que se trae es CC-BY-SA-4.0: su autor se apunta en `docs/LICENSES.md`. La lámina `vistas.jpg` no cuenta como diferencia.
+
+Sin opciones solo cuenta el plan y sale con 1 si hay choques. `plan` no toca ninguna pieza; `bring` y `send` nunca borran archivos.

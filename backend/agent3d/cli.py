@@ -55,7 +55,10 @@ def main() -> None:
 
     from .api.app import create_app
     from .core.runtime import REPO, Runtime
+    from .plugins.electronics.sync import at_start
 
+    if news := at_start(REPO):  # Antes de leer la biblioteca, para que lo recién traído ya esté
+        logging.getLogger("agent3d").info(news)
     if warning := web_warning(REPO / "frontend"):
         logging.getLogger("agent3d").warning(warning)
 
