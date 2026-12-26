@@ -100,7 +100,7 @@ def assemble(b: Any, eid: str, pins: dict[str, str], p: dict[str, float]) -> dic
         out = at.get("VOUT")  # Un módulo con la bobina dentro
     if out is None:
         return None
-    near = _near(b, out)  # La corriente entra directa en la salida: de media, la bobina no hace nada que no haga `r`
+    near = _near(b, out)
     farads = sum(e["c"] for e in b.parts if e["k"] == "C" and (e["n"][0] in near and e["n"][1] == gnd or e["n"][1] in near and e["n"][0] == gnd)) or 1e-5
     henries = coils[0]["l"] if coils else 4.7e-6
     fb = at.get("FB", out)
@@ -118,14 +118,20 @@ def assemble(b: Any, eid: str, pins: dict[str, str], p: dict[str, float]) -> dic
     en = at.get("EN", -1)
     if en >= 0 and not _driven(b, en, gnd):
         en = -1  # Lo manda un chip que no se simula: se supone encendido
-    source = f"{eid}#s"
+    source, drive = f"{eid}#s", out
+    if coils:  # De media, una bobina es la resistencia de su hilo: por ella pasa la corriente de verdad y se calienta
+        coil = coils[0]
+        coil["r"] = max(coil.get("r") or 0.0, 1e-3)
+        coil["k"] = "R"
+        del coil["l"]
+        drive = out if boost else sw
     b.put(f"{eid}:s", "V", source, pins["GND"], r=1e-3, x=0.0, soft=True)
-    b.parts.append({"id": eid, "k": "P", "n": [out, b.node(source), gnd], "modes": [[1e-9], [1 / r]], "m": 0})  # Encendido da y recoge, como uno síncrono: sin tramos que saltar
-    b.put(f"{eid}:i", "I", pins["VIN"], pins["GND"], x=0.0)
+    b.parts.append({"id": eid, "k": "P", "n": [drive, b.node(source), gnd], "modes": [[1e-9], [1 / r]], "m": 0})  # Encendido da y recoge, como uno síncrono: sin tramos que saltar
+    b.put(f"{eid}:i", "I", pins["SW" if boost and coils else "VIN"], pins["GND"], x=0.0)
     b.put(f"{eid}:q", "P", pins["VIN"], pins["GND"], pins["GND"], modes=[[p["iq"] / 12]])
     volts = vref * ratio
     ripple = lambda v_in: _ripple(boost, v_in, volts, henries, farads, p["freq"])  # noqa: E731
-    return {"id": eid, "vin": vin, "gnd": gnd, "drive": out, "out": out, "fb": fb, "en": en, "en_low": bool(p["en_low"]), "boost": boost, "vref": vref, "ratio": ratio, "r": r, "tau": tau,
+    return {"id": eid, "vin": vin, "gnd": gnd, "drive": drive, "out": out, "fb": fb, "en": en, "en_low": bool(p["en_low"]), "boost": boost, "vref": vref, "ratio": ratio, "r": r, "tau": tau,
             "start": p["vin_min"], "amps": p["amps"], "eff": p["efficiency"], "soft": max(p["soft_ms"], 0.05) * 1e-3, "tell": {"volts": volts, "ripple": ripple, "guessed": guess is not None or p["vref"] <= 0, "freq": p["freq"], "coil": coils[0]["id"] if coils else None}}
 
 

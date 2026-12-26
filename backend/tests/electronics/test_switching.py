@@ -89,3 +89,17 @@ def test_how_many_kicad_symbols_it_understands():
         good += switching.recognize(f"{name} {about}".upper(), "Regulator_Switching", pins) is not None
     print(good, "de", seen)
     assert good / seen > 0.4
+
+
+def test_the_coil_carries_what_the_load_takes():
+    out = fast.trace(buck(5), ["i:l", "out"], 0.02, 1e-4, 0.05)["signals"]
+    assert abs(out["i:l"][-1]) == pytest.approx(out["out"][-1] / 5, rel=0.02)
+
+
+def test_an_enable_that_only_goes_to_gates_counts_as_on():
+    """El chip que lo manda no está en la placa: un transistor que lo escucha no lo pone a cero."""
+    from test_fast import R as res
+
+    loose = [e if e["id"] != "u" else {**e, "pins": {**e["pins"], "EN": "en"}} for e in buck(5)]
+    loose += [res("re", "en", "eng", 1000), X("q", "nmos", {}, G="eng", D="in", S="0")]
+    assert fast.trace(loose, ["out"], 0.02, 1e-4, 0.05)["signals"]["out"][-1] == pytest.approx(5.03, rel=0.01)

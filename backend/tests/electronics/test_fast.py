@@ -164,3 +164,10 @@ def test_truth_tables(kind, rows):
 def test_what_it_cannot_do_is_said():
     with pytest.raises(A3DError, match="no sabe hacer"):
         fast.compile_([V("v", "a", wave="pwl")])
+
+
+def test_a_coil_with_a_loose_end_makes_no_heat():
+    """Se quedaba con un golpe de corriente que no existe, y la cámara térmica la pintaba ardiendo."""
+    spec, _ = fast.compile_([V("v", "in", dc=12), R("r", "in", "0", 100), L("l", "in", "x", 1e-6, 0.1), L("m", "in", "y", 1e-3, 0.1), R("q", "y", "0", 100)])
+    kinds = {e["id"]: e["k"] for e in spec["parts"]}
+    assert (kinds["l"], kinds["m"]) == ("R", "L")

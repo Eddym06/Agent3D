@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import subprocess
+from collections import Counter
 from typing import Any
 
 from ...core.errors import A3DError
@@ -215,6 +216,11 @@ class Builder:
             if made := switching.assemble(self, eid, pins, figs):
                 self.converters.append(made)
         self.waiting = []
+        met = Counter(n for e in self.parts for n in set(e["n"]))
+        for e in self.parts:
+            if e["k"] == "L" and any(n and met[n] == 1 for n in e["n"]):  # Con un extremo suelto no lleva corriente, y como bobina daría vatios que no existen
+                e["k"], e["r"] = "R", 1e6
+                del e["l"]
         out = {"nodes": len(self.names) + 1, "parts": self.parts, "logic": self.logic}
         return out | ({"converters": [{k: v for k, v in c.items() if k != "tell"} for c in self.converters]} if self.converters else {})
 
