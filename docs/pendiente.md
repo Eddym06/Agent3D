@@ -49,8 +49,10 @@ Visto al probarlo, sin arreglar: `project.list_files` recorre entera cada carpet
 4. Más personajes: persona adulta (a partir de Microsoft Rocketbox), pájaro, conejo, gallina, pato y caballo.
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
-## 6. Varias IA a la vez (propuesta sin aprobar)
-Propuesta completa en `docs/varias-ia.md`: una directora reparte módulos, cada pieza tiene un dueño y la entrega pasa un control. Probado: hoy dos IA se pisan sin aviso y se frenan 13 s. Primer paso, V-1: compartir sin pisarse. *Orquestador.*
+## 6. Varias IA a la vez
+Hecho y probado con IA simuladas (`docs/varias-ia.md`, rama `varias-ia`).
+- [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
+- [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 
 ## 7. Fabricación
 - [ ] Reparar STL: lo que queda además de cortar y agujerear.
@@ -81,5 +83,5 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 ## 11. Decisiones del dueño
 1. Dar el visto bueno a cada lugar nuevo (punto 5).
 2. KiCad y Agent3D como un solo diseño: propuesta escrita en `docs/kicad.md`, por decidir. Los componentes básicos (LED, resistencia, botón) esperan a eso.
-3. Aprobar o cambiar el plan de varias IA a la vez.
+3. Elegir con qué modelos se prueba el trabajo de varias IA a la vez.
 4. Cuándo empieza Sonnet con la deformación de impresión.

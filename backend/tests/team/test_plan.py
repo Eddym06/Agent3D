@@ -65,7 +65,11 @@ def test_ask_answer_and_wait(rt, crew, box):
     message = got["result"]["messages"][0]
     assert (message["from"], message["text"], message["part"]) == ("berta", "Baja 2 mm", mine)
     assert crew("berta", "team", ok=False, do="answer", message=message["id"], text="yo")["code"] == "message_not_found"
+    # Leída y sin contestar sigue saliendo: es lo que impide entregar.
+    assert [m["id"] for m in crew("ana", "team", do="status")["messages"]] == [message["id"]]
+    assert message["id"] in crew("ana", "team", do="deliver")["problems"][-1]["text"]
     crew("ana", "team", do="answer", message=message["id"], text="Hecho")
+    assert not crew("ana", "team", do="status")["messages"]
     out = call_tool(rt, "project_get_state", {"as": "berta"})
     assert out["team"]["unread_messages"] == 1
     assert crew("berta", "team", do="status")["messages"][0]["reply"] == "Hecho"

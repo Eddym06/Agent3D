@@ -192,5 +192,5 @@ def inspect(ctx: Context, module: str) -> dict[str, Any]:
     who = plan[module]["who"]
     for m in sheet.read(doc)["messages"]:
         if m["kind"] == "ask" and not m["done"] and m["to"] == who:
-            problems.append({"kind": "pending", "text": f"Sin contestar a «{m['from']}»: {m['text'][:120]}"})
+            problems.append({"kind": "pending", "text": f"Sin contestar a «{m['from']}» (mensaje {m['id']}): {m['text'][:120]}"})
     return {"problems": problems, "warnings": list(dict.fromkeys(warnings)), "checked": {"parts": len(parts), "pairs": found["checked_pairs"], "travel": walk is not None}}

@@ -76,6 +76,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Cámara, corte, explosión, capturas | [vista](guides/vista.md) |
 | Dar al usuario controles propios | [paneles](guides/paneles.md) |
 | Guardar, comparar, volver atrás, mejorar | [versiones](guides/versiones.md) |
+| Repartir un diseño entre varias IA, o trabajar en uno repartido | [equipo](guides/equipo.md) |
 | Salir de un error | [errores](guides/errores.md) |
 
 Para consultar: parámetros en [herramientas](references/herramientas.md) (es larga: busca el nombre de la herramienta, no la leas entera), significado de un resultado en [limites](references/limites.md) y conexión del harness en [integracion](references/integracion.md).

@@ -149,7 +149,10 @@ class Team:
         return [x for x in sheet.read(self.rt.project.document)["messages"] if (x["to"] == name and x["id"] not in read) or (x["from"] == name and x["reply"] and "r" + x["id"] not in read)]
 
     def take(self, name: str) -> list[dict[str, Any]]:
+        """Lo nuevo, y otra vez las preguntas sin contestar: impiden entregar, así que no pueden perderse de vista."""
         out = self.inbox(name)
+        ids = {x["id"] for x in out}
+        out = [x for x in sheet.read(self.rt.project.document)["messages"] if x["to"] == name and x["kind"] == "ask" and not x["done"] and x["id"] not in ids] + out
         if m := self.members.get(name):
             m.read |= {("r" if x["from"] == name else "") + x["id"] for x in out}
         return out

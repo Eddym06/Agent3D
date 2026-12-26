@@ -2,10 +2,12 @@
 .ai-name { color: var(--ai, var(--agent)); font-weight: 600; }
 
 .team-island {
-  position: fixed; left: 50%; top: 98px; z-index: 20; display: grid; max-width: min(376px, calc(100vw - 24px)); max-height: calc(100dvh - 190px); translate: -50% 0;
+  position: fixed; left: 12px; top: 98px; z-index: 20; display: grid; max-width: min(376px, calc(100vw - 24px)); max-height: calc(100dvh - 190px);
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); overflow: hidden;
 }
-.team-island[data-advanced] { top: 58px; }
+/* Con las columnas fijas a los lados, o en estrecho, el sitio libre es el centro. */
+.team-island[data-advanced] { left: 50%; top: 58px; translate: -50% 0; }
+@media (max-width: 860px) { .team-island { left: 50%; translate: -50% 0; } }
 .team-island[data-open] { width: min(376px, calc(100vw - 24px)); grid-template-rows: auto minmax(0, 1fr); }
 .team-pill { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 10px 0 8px; border: 0; background: none; text-align: left; cursor: pointer; transition: background var(--dur-tap); }
 .team-pill:hover { background: var(--surface-2); }
@@ -45,6 +47,8 @@
 .team-module > small { color: var(--text-muted); font-size: 12px; }
 .team-module[data-status="accepted"] > svg { color: var(--ok); }
 .team-module[data-status="returned"] > svg { color: var(--warn); }
+.team-judge { grid-column: 2 / -1; display: flex; gap: 6px; padding: 4px 0; }
+.team-module .team-say { padding: 2px 0 4px; grid-column: 2 / -1; }
 .team-module p { grid-column: 2 / -1; color: var(--warn); text-wrap: pretty; }
 .team-module p small { color: var(--text-muted); font-size: 12px; }
 .team-say { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 6px 0 0 22px; }

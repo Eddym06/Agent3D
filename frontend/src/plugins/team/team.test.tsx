@@ -37,7 +37,7 @@ it("cerrada dice quién trabaja y en qué", () => {
   const pill = screen.getByRole("button");
   expect(pill.textContent).toContain("brazo");
   expect(pill.textContent).toContain("Dibuja el codo");
-  expect(pill.getAttribute("aria-label")).toBe("3 IA trabajando. 0 de 1 módulos aceptados. Ver el equipo");
+  expect(pill.getAttribute("aria-label")).toBe("brazo Dibuja el codo. 3 IA en el equipo. 0 de 1 módulos aceptados. Ver el equipo");
   expect(speaker(crew)?.name).toBe("brazo");
 });
 
@@ -68,6 +68,17 @@ it("pausar, guiar, deshacer y parar mandan su orden", async () => {
   expect(calls).toEqual([
     { name: "team.pause", params: { who: "brazo", on: true } }, { name: "project.undo", params: { of: "brazo" } },
     { name: "team.tell", params: { to: "brazo", text: "Más corto" } }, { name: "team.stop", params: { on: true } }]);
+});
+
+it("la persona también acepta o devuelve una entrega", async () => {
+  show(crew, [module("Brazo", "brazo", "delivered")]);
+  fireEvent.click(screen.getByRole("button"));
+  fireEvent.click(screen.getByText("Aceptar"));
+  fireEvent.click(screen.getByText("Devolver"));
+  const field = screen.getByLabelText("Qué hay que cambiar en Brazo");
+  fireEvent.change(field, { target: { value: "Más bajo" } });
+  fireEvent.submit(field);
+  await vi.waitFor(() => expect(calls.map((c) => c.params)).toEqual([{ module: "Brazo", accept: true }, { module: "Brazo", accept: false, why: "Más bajo" }]));
 });
 
 it("una pregunta para la persona se ve y se contesta", async () => {

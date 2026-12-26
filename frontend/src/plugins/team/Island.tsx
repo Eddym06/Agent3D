@@ -56,12 +56,20 @@ function Say({ label, action, onSend, onClose }: { label: string; action: string
 }
 
 function ModuleLine({ module: m }: { module: Module }) {
+  const [returning, setReturning] = useState(false);
   const Icon = ICONS[m.status];
   const [first, ...rest] = m.problems;
   return (
     <div className="team-module" data-status={m.status}>
       <Icon size={14} weight={m.status === "accepted" ? "fill" : "regular"} aria-hidden />
       <span>{m.name}</span><small>{t(`team.${m.status}`)}</small>
+      {m.status === "delivered" && (
+        <span className="team-judge">
+          <Button onClick={() => void run("team.review", { module: m.name, accept: true })}>{t("team.accept")}</Button>
+          <Button variant="ghost" aria-expanded={returning} onClick={() => setReturning(!returning)}>{t("team.return")}</Button>
+        </span>
+      )}
+      {m.status === "delivered" && returning && <Say label={t("team.returnField", { name: m.name })} action={t("team.return")} onSend={(why) => run("team.review", { module: m.name, accept: false, why })} onClose={() => setReturning(false)} />}
       {m.status === "returned" && first && <p data-tip={rest.map((x) => x.text).join("\n") || undefined}>{first.text}{rest.length > 0 && <small> {t("team.reasons", { n: rest.length })}</small>}</p>}
     </div>
   );
@@ -83,7 +91,7 @@ function Row({ member: m, modules, now, stopped }: { member: Member; modules: Mo
     <li className="team-row" style={paint(m.color)} data-still={m.paused || m.waiting || silent || undefined}>
       <button type="button" className="team-who" disabled={!mine.length} aria-label={t("team.goTo", { name: m.name })} onClick={() => goTo(mine, m.color)}>
         <Arrow color={m.color} still={m.paused || m.waiting || silent} />
-        <b className="ai-name">{m.name}</b>{m.director && <small>{t("team.director")}</small>}
+        <b className="ai-name">{m.name}</b>{m.director && m.name !== t("team.director") && <small>{t("team.director")}</small>}
         <span className="team-doing">{state}</span>
       </button>
       <span className="team-acts">
@@ -150,7 +158,7 @@ export function Island() {
     <section className="team-island" data-open={open || undefined} data-advanced={advanced || undefined} aria-label={t("team.title")}
       onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); toggle(); } }}>
       <button type="button" className="team-pill" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}
-        aria-label={`${t("team.count", { n: team.members.length })}. ${modules.length ? `${t("team.ready", { n: modules.filter((m) => m.status === "accepted").length, all: modules.length })}. ` : ""}${t(open ? "team.close" : "team.open")}`}>
+        aria-label={`${open ? "" : `${team.stopped ? "" : `${who.name} `}${text}. `}${t("team.count", { n: team.members.length })}. ${modules.length ? `${t("team.ready", { n: modules.filter((m) => m.status === "accepted").length, all: modules.length })}. ` : ""}${t(open ? "team.close" : "team.open")}`}>
         <span className="team-arrows">{team.members.map((m) => <Arrow key={m.name} color={m.color} still={m.paused || m.waiting} />)}</span>
         {open ? <b className="team-now">{t("team.title")}</b> : (
           <span className="team-now" key={`${who.name}${text}`}>{!team.stopped && <b className="ai-name" style={paint(who.color)}>{who.name}</b>} <span>{text}</span></span>

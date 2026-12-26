@@ -295,6 +295,8 @@ def judge(ai: Fake, modules: list[str]) -> None:
                 ai.think(0.5)
                 ai.do("team", do="answer", message=m["id"], text="No: el encaje dice 20. Cambia tu eje.")
         states = {m["name"]: m["status"] for m in now["modules"] if m["name"] in modules}
+        if not states:
+            raise RuntimeError("alguien abrió otro proyecto y ya no hay reparto")
         for name, status in states.items():
             if status == "delivered":
                 ai.doing(f"Revisa «{name}»")
@@ -307,7 +309,13 @@ def judge(ai: Fake, modules: list[str]) -> None:
         if all(s == "accepted" for s in states.values()):
             ai.doing("Todo aceptado")
             return
-        if any(s in ("delivered",) for s in states.values()):
+        # La suya pudo volver por un choque que arregló la vecina: la entrega otra vez cuando las demás ya están.
+        if ai.name == "directora" and states["Base"] == "returned" and all(s == "accepted" for n, s in states.items() if n != "Base"):
+            ai.doing("Entrega otra vez la base")
+            ai.think()
+            ai.deliver("Base", "La vecina ya no choca")
+            continue
+        if any(s == "delivered" for s in states.values()):
             continue
         ai.do("team", do="wait", seconds=5)
     raise RuntimeError("no se terminó a tiempo")
@@ -431,7 +439,7 @@ def server() -> tuple[str, Callable[[], None]]:
 
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     args = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     args.add_argument("do", choices=["demo", "medir"])
     args.add_argument("--url", default="http://127.0.0.1:8150")

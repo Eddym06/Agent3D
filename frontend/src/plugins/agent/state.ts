@@ -26,6 +26,8 @@ interface CaptureRequest { id: string; width: number; height: number; camera: Ca
 export function onAgentEvent(e: Event) {
   if (e.type === "agent.intent") {
     const intent = { ...(e.data as unknown as Omit<Intent, "at">), at: Date.now(), by: e.by ?? undefined };
+    // Hablar con el equipo no ocurre en ninguna pieza: el cursor se queda donde estaba.
+    if (intent.command.startsWith("team.")) { if (intent.wait) arrived(intent.id); return; }
     useAgent.setState((s) => ({ intents: { ...s.intents, [intent.by ?? ""]: intent }, log: intent.kind === "query" ? s.log : [intent, ...s.log].slice(0, 40) }));
     // Sin cursor en pantalla que vaya a llegar, no se la hace esperar.
     const shown = useAgent.getState().present && (!intent.by || useTeam.getState().team.members.some((m) => m.name === intent.by));

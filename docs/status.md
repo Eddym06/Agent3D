@@ -11,6 +11,12 @@ Actualizado: 23-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - Cocina: cuarto lugar, con grifo, fregadero, microondas, armarios y nevera propios. `docs/reports/entornos/cocina.md`.
 - Sala (rama `sala`, sin unir a `main`): quinto lugar; un diseño grande va al suelo, sobre la alfombra. `docs/reports/entornos/sala.md`.
 
+## Varias IA a la vez (rama `varias-ia`, sin unir a `main`)
+
+- Nombre y color por IA, módulos con dueño, encajes, buzón, entrega con revisión e isla del equipo. `docs/varias-ia.md`.
+- Probado con IA simuladas por HTTP y MCP: ningún cambio perdido, y el mismo robot con una y con tres. `docs/reports/varias-ia.md`.
+- Sin probar: modelos reales, sesiones largas y lector de pantalla.
+
 ## Interfaz sencilla (rama `interfaz-simple`, sin unir a `main`)
 
 - Pieza a pantalla completa con pestañas, tarjeta flotante y vista avanzada (`Ctrl K`). «Cambiar» y «+» envían pedidos a la IA (`annotations.requests`, `annotations.suggest`). Resistencia enseña primero el veredicto; las versiones guardan su motivo.
