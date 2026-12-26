@@ -21,7 +21,7 @@ from ..firmware import arduino, build
 from ..motion.kinematics import pose_matrix
 from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
-from . import copper, kicad  # noqa: F401 - registran sus comandos
+from . import copper, figures, kicad  # noqa: F401 - registran sus comandos
 from . import devices as piezas
 from .kinds import checked
 from .link import NAME, Bench, programs

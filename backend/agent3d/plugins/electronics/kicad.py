@@ -19,7 +19,7 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Part, Pose
-from . import looks
+from . import figures, looks
 from .net import review
 from .recognize import recognize
 from .schema import SILENT_KINDS, Component, Wire, catalog, check, load, store
@@ -887,7 +887,7 @@ def _value_from_sim(props: dict[str, str]) -> str:
     return ""
 
 
-def _match_catalog(piece: dict[str, Any]) -> dict[str, Any]:
+def _match_catalog(piece: dict[str, Any], sheets: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     ref = str(piece.get("reference") or "")
     props = _props(piece)
     value = str(piece.get("value") or "")
@@ -916,7 +916,7 @@ def _match_catalog(piece: dict[str, Any]) -> dict[str, Any]:
         if spec["kind"] != "device" and _matches(candidates, _aliases(tid, spec)):
             return {"type": tid, "kind": spec["kind"], "reason": "número de parte", "value": value}
     device = _sim_device(props).upper().replace("_", "").replace(" ", "")
-    if (found := recognize(piece, parse_value, device)) is not None:
+    if (found := recognize(piece, parse_value, device, sheets)) is not None:
         return {"kind": known[found["type"]]["kind"], "value": value, **found}
     letters = (re.match(r"[A-Za-z]+", ref) or [""])[0].upper()
     if letters in ("Q", "T") or device in ("Q", "NPN", "PNP", "NMOS", "PMOS", "MOSFET", "BJT", "TRANSISTOR"):
@@ -1275,8 +1275,9 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
         used_ids.add(cid)
         cid_for_key[key] = cid
     # Emparejar cada pieza y preparar su tipo y sus pines.
+    sheets = figures.entries(ctx.app.home)  # Las del programa y las que la IA guardó en este equipo
     for key, piece in piece_for_key.items():
-        match = _match_catalog(piece)
+        match = _match_catalog(piece, sheets)
         has_pins = bool(_pad_names(piece))
         tid = match.get("type")
         spec = catalog().get(tid) if tid else None
@@ -1366,7 +1367,8 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
         old_ref = old_components.get(key, {}).get("reference", "") if key in old_components else ""
         drives = old_comp.drives if old_comp and spec.get("kind") in ("servo", "motor") else None
         if old_comp and old_comp.type == tid:  # Las cifras de otra clase de pieza no le valen
-            props = {**{k: v for k, v in old_comp.props.items() if k in spec.get("props", {})}, **props}
+            kept_meta = old_components.get(key)  # Lo que puso la importación anterior se calcula de nuevo: la parte puede ser otra
+            props = {**{k: v for k, v in old_comp.props.items() if k in spec.get("props", {}) and not figures.from_import(kept_meta, k, v)}, **props}
         pose = Pose(position=(piece["position"][0], piece["position"][1], piece["position"][2]), quat=_quat(piece["rotation"], piece["side"]))
         name = old_name if old_name and old_name != old_ref else (piece.get("reference") or cid)
         try:
@@ -1378,6 +1380,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
             "footprint": piece.get("footprint", ""), "type": tid, "simulated": bool(match.get("simulated", spec.get("kind") not in SILENT_KINDS)),
             "side": piece.get("side", ""), "x": piece.get("at", [0, 0])[0], "y": piece.get("at", [0, 0])[1],
             "rotation": piece.get("rotation", 0.0), "uuid": piece.get("uuid", ""), "pins": pinmap_for_key.get(key, {}),
+            **figures.meta(piece, match),
         }
     # Cables de KiCad: una estrella por red con más de un pin. Los de fuera de la placa se quedan.
     new_pin_ends: dict[str, list[str]] = {}

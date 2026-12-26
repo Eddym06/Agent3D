@@ -124,5 +124,24 @@ La tarjeta gráfica no ayuda en una sola placa: mandar y recoger el trabajo cues
 
 El 6 va en el proceso del emulador por dos razones: cada cambio de un pin entra en el circuito en su instante exacto, sin mandar mensajes entre programas, y Node ya convierte ese código en código máquina, así que no hace falta añadir un compilador.
 
+## De dónde salen las cifras
+KiCad casi nunca trae cifras eléctricas ni térmicas. Cada cifra de una pieza importada tiene uno de estos orígenes, y la placa lo recuerda (`board.components.*.origins` en `electronics.get`):
+
+| Origen | Qué es |
+|---|---|
+| hoja de datos | Leída en la hoja del fabricante, con dirección y página. 25 partes comunes vienen en `plugins/electronics/figures.json`; las demás las trae la IA |
+| catálogo | La tabla corta por número de parte de `recognize.py`, redondeada |
+| descripción de KiCad | El valor de la pieza o lo que dice su descripción |
+| supuesta | La de la ficha genérica o una suposición |
+| puesta a mano | La cambió alguien con `electronics.apply`. Se conserva al reimportar; las demás se calculan de nuevo |
+
+El número de parte se toma del campo del fabricante (`MPN`) y, si no lo hay, del valor. Ha de ser el mismo: un 2N7002K no es un 2N7002, ni un BC547 un BC547B.
+
+`electronics.figures` sin parámetros lista las piezas con cifras supuestas y la hoja que traiga KiCad. Con `part`, `figures`, `url` y `page` guarda lo que la IA leyó: se aplica a las piezas iguales (se deshace) y queda en `cifras_piezas.json`, en la carpeta de datos del usuario, para otras placas. Deshacer no borra esa memoria; se corrige guardando otra vez. El programa no descarga hojas.
+
+Cuando la hoja solo garantiza un máximo o un mínimo se usa ese y va anotado en `figures.json` (`notes`).
+
+**Aún no:** la `rth_ja` de la hoja se guarda en la pieza, pero la temperatura en vivo de una placa importada sigue usando la típica del encapsulado cuando su huella está en `rig.PACKAGES`.
+
 ## Límites que no se van a quitar
 Es una estimación: no certifica una placa. No se simulan antenas, interferencias, impedancia ni señales de alta velocidad. Un chip sin modelo se ve, está conectado y sale marcado «sin simular».
