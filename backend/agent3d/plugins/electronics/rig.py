@@ -7,6 +7,7 @@ cada resistencia o transistor comparten circuito y reloj. Sin piezas sueltas sig
 from __future__ import annotations
 
 import base64
+import re
 from typing import Any
 
 from ..firmware.runner import Host
@@ -25,6 +26,13 @@ MOTOR_TAU = 0.3e-3  # s, bobina entre resistencia de un motor pequeño: supuesto
 FULL = 250  # con más piezas, en la pantalla solo se cuentan las que se ven o fallan
 ROOM, HOTTEST = 25.0, 300.0  # °C: el aire, y hasta dónde se cuenta (antes ya se habría quemado)
 WARM = 0.1  # cuánto pesa cada mirada en la potencia media: aguanta los picos de menos de medio segundo
+# Encapsulado de KiCad → grados por vatio al aire, sin disipador ni cobre de más, y segundos que tarda. Son cifras típicas, no las de cada pieza.
+PACKAGES = [(re.compile(p, re.IGNORECASE), rth, tau) for p, rth, tau in (
+    (r"TO-?(247|3P|264)", 40, 90), (r"TO-?(220|218)", 62, 60), (r"TO-?(263|252)|D2?PAK", 70, 30), (r"TO-?126", 100, 40), (r"TO-?92", 200, 20), (r"SOT-?223", 110, 15), (r"SOT-?89", 125, 10), (r"SOT-?[2-9]\d\d?|SC-?\d\d", 300, 5),
+    (r"SOIC|SO-8", 125, 10), (r"_0402_", 400, 2), (r"_0603_", 300, 3), (r"_0805_", 220, 4), (r"_1206_", 160, 6), (r"_(2010|2512)_", 80, 12), (r"R_Axial", 150, 30), (r"DO-?(41|201)|D_SMA|D_SMB|D_SMC", 90, 15), (r"DO-?35|SOD", 300, 6), (r"LED_D[358]", 250, 20),
+)]
+# Entre qué dos patas cae la tensión que calienta la pieza
+ACROSS = {"npn": (1, 2), "pnp": (1, 2), "nmos": (1, 2), "pmos": (1, 2), "regulator": (0, 1), "opamp": (4, 3), "comparator": (4, 3), "potentiometer": (0, 2)}
 LIMITS = {"imax": ("current", "mA", 1000), "pmax": ("power", "mW", 1000), "vmax": ("voltage", "V", 1)}
 
 
@@ -110,6 +118,11 @@ class Mesh:
         self.kinds: dict[str, tuple[str, dict[str, Any], dict[str, str]]] = {}
         self.volts: dict[str, float] = {}
         self.ohms: dict[str, float] = {}  # resistencia interna de cada pila al montar el circuito
+        self.packages: dict[str, dict[str, float]] = {}
+        for m in ((c.data.board or {}).get("components") or {}).values():
+            foot = str(m.get("footprint") or "").split(":")[-1]
+            if hit := next(((rth, tau) for how, rth, tau in PACKAGES if how.search(foot)), None):
+                self.packages[m["id"]] = {"rth_ja": hit[0], "tau": hit[1]}
         for cid, comp in c.data.components.items():
             spec = c.spec(cid)
             if spec["kind"] == "device":
@@ -125,9 +138,15 @@ class Mesh:
         self.nets = nets
         self.flow = [cid for cid, (kind, *_x) in self.kinds.items() if kind not in ("led", "chip")]
         self.glow = [cid for cid, (kind, *_x) in self.kinds.items() if kind == "led"]
+        ends, by = {}, {e["id"]: e for e in spec["parts"]}
+        for cid in [*self.flow, *self.glow]:
+            pins, (a, c1) = list(self.kinds[cid][2].values()), ACROSS.get(self.kinds[cid][0], (0, 1))
+            if part := by.get(self._through(cid)):
+                part["heat"], ends[cid] = [b.names.get(pins[a], 0), b.names.get(pins[c1], 0)], part["id"]
+        self.warms = list(ends)
         self.order = {"spec": spec, "pins": self.pads,
                       "ask": {"volts": [b.names[n] for n in self.needed], "mean": self.means, "amps": [],
-                              "look": {"volts": [b.names[n] for n in nets], "mean": self.glow, "amps": [self._through(cid) for cid in self.flow]}}}
+                              "look": {"volts": [b.names[n] for n in nets], "mean": self.glow, "amps": [self._through(cid) for cid in self.flow], "watts": list(ends.values())}}}
 
     # --- Del proyecto al motor --------------------------------------------------------------------
 
@@ -157,7 +176,7 @@ class Mesh:
             return
         figs = {spec["renames"].get(k, k): v for k, v in how.items()}
         b.add({"id": cid, "kind": kind, "pins": pins, "props": figs, "mean": kind == "led"})
-        self.kinds[cid] = (kind, devices.parameters(kind, figs), pins)
+        self.kinds[cid] = (kind, devices.parameters(kind, figs) | self.packages.get(cid, {}), pins)
         if kind == "fuse":
             self.means.append(cid)
             b.parts[-1]["m"] = int(cid in self.blown)
@@ -326,22 +345,24 @@ class Mesh:
 
     def _look(self, look: dict[str, list[float]]) -> None:
         volts = {"0": 0.0, **dict(zip(self.nets, look["volts"], strict=True))}
+        watts = dict(zip(self.warms, look["watts"], strict=True))  # Media de verdad desde la última mirada: con pulsos, un instante no dice nada
         amps = {**dict(zip(self.flow, look["amps"], strict=True)), **dict(zip(self.glow, look["mean"], strict=True))}
         for cid, (kind, limits, pins) in self.kinds.items():
             if kind == "chip":
                 self.seen[cid] = {"pins_V": {pin: round(volts.get(net, 0.0), 3) for pin, net in pins.items()}}
                 continue
             ends = list(pins.values())
-            a, b = {"npn": (1, 2), "pnp": (1, 2), "nmos": (1, 2), "pmos": (1, 2), "regulator": (0, 1), "opamp": (4, 3), "comparator": (4, 3), "potentiometer": (0, 2)}.get(kind, (0, 1))
+            a, b = ACROSS.get(kind, (0, 1))
             across = volts.get(ends[a], 0.0) - volts.get(ends[b], 0.0)
             i = amps.get(cid, 0.0)
             top = self.top.setdefault(cid, {"voltage": 0.0, "current": 0.0, "power": 0.0})
-            self.warm[cid] = warm = self.warm.get(cid, 0.0) + WARM * (abs(across * i) - self.warm.get(cid, 0.0))
-            self.hot[cid] = heat = self._heat(kind, limits, warm, self.hot.get(cid, ROOM))
+            power = abs(watts.get(cid, across * i))
+            self.warm[cid] = warm = self.warm.get(cid, 0.0) + WARM * (power - self.warm.get(cid, 0.0))
+            self.hot[cid] = heat = self._heat(kind, limits, power, self.hot.get(cid, ROOM))
             now = {"voltage": abs(across), "current": abs(i), "power": warm}
             for key, value in now.items():
                 top[key] = max(top[key], value)
-            state: dict[str, Any] = {"volts": round(across, 3), "current_mA": round(i * 1000, 3), "power_mW": round(abs(across * i) * 1000, 2)}
+            state: dict[str, Any] = {"volts": round(across, 3), "current_mA": round(i * 1000, 3), "power_mW": round(power * 1000, 2)}
             if kind not in ("supply", "switch"):
                 state["temp_C"] = round(heat, 1)
             if kind == "led":

@@ -6,7 +6,7 @@ const PER_US = 1e-6 / TICK;
 const MODES = { low: 0, high: 1, input: 2, pullup: 3 };
 
 export class Rig {
-  /** `pins`: placa → {pin: {part, node}}. `ask`: {volts: [nudos], mean: [piezas], amps: [piezas], look: {volts, amps, mean}}. `old`: de quién se conserva la carga de los condensadores. */
+  /** `pins`: placa → {pin: {part, node}}. `ask`: {volts: [nudos], mean: [piezas], amps: [piezas], look: {volts, amps, mean, watts}}. `old`: de quién se conserva la carga de los condensadores. */
   constructor(seats, order, old) {
     Object.assign(this, { seats, order, base: Math.round((order.at ?? 0) * PER_US) });
     for (const s of seats.values()) { s.onPort = null; s.board.analog = null; }
@@ -82,7 +82,7 @@ export class Rig {
     if (look) {
       const span = Math.max(engine.now - this.lastLook, 1) * TICK;
       this.lastLook = engine.now;
-      reply.look = { volts: ask.look.volts.map((n) => round(engine.volts(n))), mean: ask.look.mean.map((id) => round(engine.mean(id, span))), amps: ask.look.amps.map((id) => round(engine.amps(id))) };
+      reply.look = { volts: ask.look.volts.map((n) => round(engine.volts(n))), mean: ask.look.mean.map((id) => round(engine.mean(id, span))), amps: ask.look.amps.map((id) => round(engine.amps(id))), watts: ask.look.watts.map((id) => round(engine.watts(id, span))) };
     }
     return reply;
   }

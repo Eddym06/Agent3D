@@ -27,6 +27,7 @@ PARTS: list[tuple[str, str, dict[str, Any]]] = [
     (r"AO3400|SI2302|IRLML2502", "nmos", {"vds_max": 30, "id_max": 5, "vgs_th": 1.0, "rds_on": 0.03, "vgs_rds_on": 4.5, "id_rds_on": 5, "ciss": 8e-10, "pmax_w": 1.4}), (r"AO3401|SI2301|IRLML6402", "pmos", {}),
     (r"IRLZ44|IRL540|IRLB8721", "nmos", {"vds_max": 55, "id_max": 47, "vgs_th": 1.6, "rds_on": 0.025, "vgs_rds_on": 5, "id_rds_on": 25, "ciss": 1.7e-9, "pmax_w": 2}),
     (r"IRFZ44|IRF3205|IRF540|IRF520|IRF530", "nmos", {"vds_max": 55, "id_max": 49, "vgs_th": 3.0, "rds_on": 0.022, "vgs_rds_on": 10, "id_rds_on": 25, "ciss": 1.5e-9, "pmax_w": 2}),
+    (r"STP\d+NF06|FQP30N06|RFP30N06|STP55NF", "nmos", {"vds_max": 60, "id_max": 20, "vgs_th": 3.0, "rds_on": 0.06, "vgs_rds_on": 10, "id_rds_on": 10, "ciss": 4e-10, "pmax_w": 2}),
     (r"IRF9540|IRF4905|IRF9530", "pmos", {"vds_max": 55, "id_max": 23, "vgs_th": 3.0, "rds_on": 0.1, "vgs_rds_on": 10, "id_rds_on": 11, "ciss": 1.3e-9, "pmax_w": 2}),
     (r"1N400[1-7]|M7|S1M|US1M|RS1M", "diode", {"vf": 0.93, "if_vf": 1.0, "n": 1.8, "if_max": 1.0, "vrrm": 400, "vz": 500, "ir": 5e-6, "vr_ir": 400, "cj": 1.5e-11, "pmax_w": 1.2}),
     (r"1N540[0-8]", "diode", {"vf": 0.95, "if_vf": 3.0, "n": 1.8, "if_max": 3.0, "vrrm": 400, "vz": 500, "ir": 5e-6, "vr_ir": 400, "pmax_w": 3}),

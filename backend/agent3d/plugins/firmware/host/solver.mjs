@@ -13,6 +13,7 @@ const EPS = 1e-6; // V o A que se perdonan antes de cambiar de tramo
 const TOP = 14; // el salto más largo son 2^14 ciclos, 1 ms
 const STILL = 1e-7; // V o A por ms: por debajo, la zona está quieta
 const TELL = 1e-3; // V que tiene que moverse un raíl para avisar a sus zonas
+const ROUGH = 48; // cambios de tramo seguidos, casi uno por ciclo, a partir de los que se dan pasos implícitos
 const LEAP = 0.3; // V que puede cambiar un condensador en el ciclo en que algo cambia de tramo
 const MAX_TOPOLOGIES = 3000;
 const HARD = 2; // Ω: una fuente con menos resistencia que esto hace de su nudo un raíl
@@ -213,6 +214,8 @@ class Zone {
 
   /** Cierra la zona: elimina los nudos que solo tienen resistencias y prepara los vectores. */
   close() {
+    this.all = this.nodes;
+    this.rough = 0; // cuánto lleva cambiando de tramo casi a cada ciclo
     const { rails } = this.engine, use = new Set([...this.caps, ...this.coils, ...this.inputs, ...this.devs].flatMap((e) => e.n));
     const over = []; // entre dos raíles, al eliminar el nudo que los unía
     const G = new Map(this.nodes.map((n) => [n, new Map()])), add = (a, b, g) => { if (!G.has(a) && !G.has(b)) over.push([a, b, g]); G.get(a)?.set(b, (G.get(a).get(b) ?? 0) + g); G.get(b)?.set(a, (G.get(b).get(a) ?? 0) + g); };
@@ -257,7 +260,7 @@ class Zone {
     for (const [a, b, g] of over) if (a !== b) link(a, b, g);
     for (const e of this.caps) link(e.n[0], e.n[1], 1 / e.esr, e.state);
     const force = (a, b, col, k = 1) => { for (const [n, s] of [[a, -k], [b, k]]) { const i = this.at.get(n); if (i !== undefined) this.push.push([i, col, s]); else if (n) this.draw[this.uAt.get(n)].push([null, col, -s]); } };
-    for (const e of this.coils) force(e.n[0], e.n[1], e.state);
+    for (const e of this.coils) { force(e.n[0], e.n[1], e.state, e.keep ?? 1); if (e.pull) link(e.n[0], e.n[1], e.pull); }
     for (const e of this.inputs) {
       if (e.k === "I") force(e.n[0], e.n[1], this.n + e.slot);
       else { link(e.n[0], e.n[1], 1 / e.r, this.n + e.slot); if (e.hz) force(e.n[1], e.n[0], e.state, 1 / e.r); }
@@ -272,7 +275,8 @@ class Zone {
     for (const e of this.inputs) { this.u[e.slot] = e.x ?? 0; if (e.hz) { this.x[e.state] = e.amp * Math.sin(e.phase ?? 0); this.x[e.state + 1] = e.amp * Math.cos(e.phase ?? 0); } }
     this.modes = Int16Array.from(this.devs, (d) => d.mode);
     this.taps = [...this.rails.map((_, i) => ({ rail: i })), ...this.means ?? []];
-    this.sum = new Float64Array(this.taps.length); // ∫ de cada toma desde el último encuentro
+    this.powers ??= [];
+    this.sum = new Float64Array(this.taps.length + this.powers.length); // ∫ de cada toma desde el último encuentro, y energía de cada pieza que se calienta
     this.levels = Uint8Array.from(this.watches, () => 0);
     this.known = new Map();
     this.wrong = new Uint8Array(16);
@@ -285,7 +289,7 @@ class Zone {
     this.t = 0;
     this.k = 0;
     this.cross = Infinity;
-    this.saved = { x: new Float64Array(this.n), f: new Float64Array(this.n), modes: new Int16Array(this.devs.length), sum: new Float64Array(this.taps.length), t: 0, k: 0 };
+    this.saved = { x: new Float64Array(this.n), f: new Float64Array(this.n), modes: new Int16Array(this.devs.length), sum: new Float64Array(this.sum.length), t: 0, k: 0 };
   }
 
   // --- Combinaciones de tramos ---
@@ -448,7 +452,7 @@ class Zone {
     for (let r = 0; r < rows; r++) { let t = 0; for (let c = 0, q = r * w + n; c < m; c++) t += top.R[q + c] * u[c]; this.base[r] = t; }
     this.k = 0;
     this.quiet = n === 0;
-    this.rate = null;
+    this.rate = this.idle = null;
   }
 
   settle() {
@@ -460,9 +464,27 @@ class Zone {
       if (this.worst() < 0) { this.modes.set(this.top.modes); return; }
       this.top = top;
     }
+    // Con memoria propia solo vale lo de antes si se parte casi de lo mismo: es lo que pasa en cada pulso de un PWM
+    const past = this.sure ? null : from.past?.find((q) => this.like(q));
+    if (past) {
+      const { top } = this;
+      this.top = past.top;
+      if (this.worst() < 0) { this.modes.set(this.top.modes); return; }
+      this.top = top;
+    }
+    const learn = () => {
+      const { top } = this;
+      if (top === from) return;
+      from.then = top;
+      if (this.sure) return;
+      const list = (from.past ??= []);
+      if (past) past.top = top, past.x.set(this.x), past.u.set(this.u);
+      else { if (list.length > 7) list.shift(); list.push({ top, x: Float64Array.from(this.x), u: Float64Array.from(this.u) }); }
+    };
     for (let tries = 0; ; tries++) {
       const { top } = this, who = this.worst();
-      if (who < 0) { if (top !== from) from.then = top; return; }
+      if (who < 0) { learn(); return; }
+      if (tries === 4 && this.walk(from)) { learn(); return; }
       if (tries > 200) { this.unsettled++; stats.unsettled++; return; }
       stats.flips++;
       let moved = false;
@@ -478,6 +500,59 @@ class Zone {
       if (!moved) { this.modes.set(top.modes); this.modes[top.rules[who][0]] = top.rules[who][1]; }
       this.pick();
     }
+  }
+
+  /** Lo que sobra de corriente en cada nudo si estuvieran a las tensiones `V`: cero cuando son las buenas. Devuelve su tamaño. */
+  spare(V) {
+    const { p, still, devs, given } = this, F = (this.left ??= new Float64Array(p));
+    for (let i = 0, q = 0; i < p; i++) { let t = -given[i]; for (let j = 0; j < p; j++, q++) t += still[q] * V[j]; F[i] = t; }
+    for (let k = 0; k < devs.length; k++) {
+      const d = devs[k], pins = this.pins[k], v = this.near(k, V), mode = this.fixed[k] ? this.modes[k] : d.next(this.modes[k], v, this.modes[k]), lin = this.flat(k, mode), n = v.length;
+      for (let j = 0, q = 0; j < n; j++, q += n + 1) if (pins[j] >= 0) { let t = lin[q + n]; for (let c = 0; c < n; c++) t += lin[q + c] * v[c]; F[pins[j]] += t; }
+    }
+    let t = 0;
+    for (let i = 0; i < p; i++) t += F[i] * F[i];
+    return Math.sqrt(t);
+  }
+  /** Las rectas de una pieza en un tramo, seguidas, para no rehacerlas cada vez. */
+  flat(k, mode) { const own = (this.lines ??= this.devs.map(() => []))[k]; return (own[mode] ??= Float64Array.from(this.devs[k].lin(mode).flat())); }
+  near(k, V) { const pins = this.pins[k], v = this.volt[k]; for (let q = 0; q < pins.length; q++) { const a = pins[q]; v[q] = a >= 0 ? V[a] : a === -1 ? 0 : this.u[-2 - a]; } return v; }
+  loyal(d) { return d instanceof Latch || d instanceof Half; }
+
+  /** Cuando cambiar tramos da vueltas: parte de las tensiones de antes y avanza hacia las que piden, solo lo que mejora el balance de corrientes. */
+  walk(from) {
+    const { p, devs } = this, solved = (top) => Float64Array.from({ length: p }, (_, i) => this.dot(top.W, i, this.x));
+    const { n, x, u } = this, given = (this.given ??= new Float64Array(p));
+    given.fill(0);
+    for (const [i, col, a] of this.push) given[i] += a * (col < n ? x[col] : u[col - n]);
+    this.fixed ??= devs.map((d) => this.loyal(d));
+    this.modes.set(from.modes);
+    let V = solved(from), size = this.spare(V), last = null;
+    for (let tries = 0; tries < 150; tries++) {
+      devs.forEach((d, k) => { if (!this.loyal(d)) this.modes[k] = d.next(this.modes[k], this.near(k, V), this.modes[k]); });
+      this.pick();
+      this.engine.stats.flips++;
+      if (this.worst() < 0) return true;
+      const { top } = this;
+      if (top === last) for (let r = 0; r < top.nr; r++) if (this.wrong[r] && this.loyal(devs[top.rules[r][0]])) this.modes[top.rules[r][0]] = top.rules[r][1];
+      last = top;
+      const to = solved(top);
+      let best = null, less = Infinity;
+      for (let k = 1; k > 1e-4; k /= 2) {
+        const next = V.map((v, i) => v + k * (to[i] - v)), now = this.spare(next);
+        if (now < less) { less = now; best = next; }
+        if (now < size * (1 - k / 4) || now > 2 * less) break; // ya mejora bastante, o ya se ha pasado de lo mejor
+      }
+      V = best; size = less;
+    }
+    return false;
+  }
+
+  /** ¿Son estas tensiones y corrientes casi las de aquella vez? */
+  like({ x, u }) {
+    for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - this.x[i]) > (i < this.caps.length ? 0.05 : 0.02)) return false;
+    for (let i = 0; i < u.length; i++) if (Math.abs(u[i] - this.u[i]) > 0.05) return false;
+    return true;
   }
 
   /** La regla que peor se incumple, o -1. Deja marcadas en `wrong` todas las que fallan. */
@@ -521,11 +596,70 @@ class Zone {
   tally(T, x0, f0, x1, f1) {
     const { n, w, u, m, top } = this;
     if (!this.rate) { this.rate = new Float64Array(this.taps.length); for (let r = 0; r < this.rate.length; r++) { let t = 0; for (let c = 0, q = r * w + n; c < m; c++) t += top.T[q + c] * u[c]; this.rate[r] = t; } }
-    for (let r = 0; r < this.sum.length; r++) {
+    for (let r = 0; r < this.taps.length; r++) {
       let t = 0;
       if (x0) for (let c = 0, q = r * w; c < n; c++) { const k = top.T[q + c]; if (k) t += k * ((x0[c] + x1[c]) / 2 + (T * (f0[c] - f1[c])) / 12); }
       this.sum[r] += T * (this.rate[r] + t);
     }
+    if (this.powers.length) this.warm(T, x0, f0, x1, f1);
+  }
+
+  /** Energía de cada pieza en el tramo: tensión por corriente al empezar, a la mitad y al acabar (Simpson). */
+  warm(T, x0, f0, x1, f1) {
+    const { n, w, u, m, top, powers } = this, base = this.taps.length;
+    const P = (top.P ??= (() => {
+      const M = new Float64Array(2 * powers.length * w);
+      powers.forEach((e, i) => { const l = M.subarray(2 * i * w, (2 * i + 1) * w); this.row(top, e.heat[0], 1, l); this.row(top, e.heat[1], -1, l); this.meter(top, e, M.subarray((2 * i + 1) * w, (2 * i + 2) * w)); });
+      return M;
+    })());
+    if (!this.idle) { this.idle = new Float64Array(2 * powers.length); for (let r = 0; r < this.idle.length; r++) { let t = 0; for (let c = 0, q = r * w + n; c < m; c++) t += P[q + c] * u[c]; this.idle[r] = t; } }
+    for (let i = 0; i < powers.length; i++) {
+      const v = this.idle[2 * i], a = this.idle[2 * i + 1];
+      let v0 = v, v1 = v, vm = v, a0 = a, a1 = a, am = a;
+      if (x0) for (let c = 0, q = 2 * i * w; c < n; c++) {
+        const k = P[q + c], j = P[q + w + c];
+        if (!k && !j) continue;
+        const xm = (x0[c] + x1[c]) / 2 + (T * (f0[c] - f1[c])) / 8;
+        v0 += k * x0[c]; v1 += k * x1[c]; vm += k * xm; a0 += j * x0[c]; a1 += j * x1[c]; am += j * xm;
+      }
+      this.sum[base + i] += (T * (v0 * a0 + 4 * vm * am + v1 * a1)) / 6;
+    }
+  }
+
+  /** La misma zona para un paso implícito de `h` segundos: cada condensador y cada bobina, ya como estarán al acabar. */
+  twin(k) {
+    const old = (this.twins ??= [])[k];
+    if (old) return old;
+    const h = 2 ** k * TICK, t = (this.twins[k] = new Zone(this.engine, this.id));
+    Object.assign(t, { nodes: this.all, stat: this.stat, devs: this.devs, watches: this.watches, means: this.means, powers: this.powers, inputs: this.inputs.map((e) => ({ ...e })), h });
+    t.caps = this.caps.map((e) => ({ ...e, own: e.esr, esr: e.esr + h / e.c }));
+    t.coils = this.coils.map((e) => { const keep = 1 / (1 + (h * e.r) / e.l); return { ...e, keep, pull: (keep * h) / e.l }; });
+    t.close();
+    t.modes.set(this.modes);
+    t.calm = new Float64Array(t.n);
+    return t;
+  }
+
+  /** Un paso de 2^k ciclos por el método implícito. No ve lo que pasa dentro, pero no se pierde cuando dos piezas se pelean en nanosegundos. */
+  soak(k) {
+    const t = this.twin(k), { x, u } = this;
+    t.u = u;
+    t.x.set(x);
+    this.devs.forEach((d, i) => { if (d instanceof Drive || this.loyal(d)) t.modes[i] = this.modes[i]; });
+    for (const e of this.waves) { const a = 2 * Math.PI * e.hz * t.h, s = x[e.state], c = x[e.state + 1]; t.x[e.state] = s * Math.cos(a) + c * Math.sin(a); t.x[e.state + 1] = c * Math.cos(a) - s * Math.sin(a); }
+    t.settle();
+    t.rate = t.idle = null;
+    t.tally(t.h, t.x, t.calm, t.x, t.calm);
+    for (let i = 0; i < t.sum.length; i++) this.sum[i] += t.sum[i];
+    t.sum.fill(0);
+    const across = (e) => t.volts(e.n[0]) - t.volts(e.n[1]);
+    for (const e of t.caps) x[e.state] += ((t.h / e.c) * (across(e) - t.x[e.state])) / e.esr;
+    for (const e of t.coils) x[e.state] = e.keep * t.x[e.state] + e.pull * across(e);
+    for (const e of this.waves) { x[e.state] = t.x[e.state]; x[e.state + 1] = t.x[e.state + 1]; }
+    this.modes.set(t.modes);
+    this.t += 2 ** k;
+    this.engine.stats.soaks++;
+    this.refresh();
   }
 
   /** Avanza hasta `end`, o hasta que cambie una entrada digital (`cross`). */
@@ -536,6 +670,17 @@ class Zone {
     if (this.quiet) { if (end > this.t) { const s = this.n ? this.x : null; this.tally((end - this.t) * TICK, s, this.still0 ??= new Float64Array(this.n), s, this.still0); this.t = end; } return; }
     let hunting = false, pace = 0;
     while (this.t < end) {
+      if (this.rough > ROUGH) {
+        const k = Math.min(3, (this.rough - ROUGH) >> 4, 31 - Math.clz32(end - this.t));
+        this.soak(k);
+        const { E, S } = this.level(k);
+        this.jump(E, S, this.x, this.f, this.y, this.g);
+        stats.jumps++;
+        this.rough = this.check(this.y) & 1 ? Math.min(this.rough + 1, ROUGH + 63) : this.rough - 16; // ¿ya se deja seguir paso a paso?
+        this.k = k;
+        if (this.watches.length && this.check(this.x) >= 2) { this.cross = this.t; return; }
+        continue;
+      }
       let k = Math.min(this.k, 31 - Math.clz32(end - this.t)), code;
       for (; ; k--) {
         const { E, S } = this.level(k);
@@ -546,9 +691,11 @@ class Zone {
         if (!hunting) pace = k;
         hunting = true;
       }
-      if (code & 1 && this.leaps()) { // k = 0
-        this.inch();
-        this.t++;
+      if (code & 1 && !k) this.rough++;
+      else if (k > 1) this.rough = 0;
+      if (code & 1 && (this.echo || this.leaps())) { // k = 0
+        this.echo = false;
+        this.soak(0);
         this.flips++;
         hunting = false;
         this.k = 0;
@@ -562,8 +709,9 @@ class Zone {
       if (code) {
         hunting = false;
         this.flips++;
+        const were = this.top;
         // Una bobina que se queda sin corriente entre diodos se para en cero; pasarse por un ciclo la haría ir y volver sin fin
-        if (code & 1) { for (const { state: s } of this.coils) if (this.x[s] * this.y[s] < 0) this.x[s] = 0; this.refresh(); if (!this.quiet) this.k = Math.max(0, pace - 3); } // El estado no salta: se sigue casi al mismo paso
+        if (code & 1) { for (const { state: s } of this.coils) if (this.x[s] * this.y[s] < 0) this.x[s] = 0; this.refresh(); if (!this.quiet) this.k = Math.max(0, pace - 3); this.echo = this.top === this.older && this.t - this.olderAt < 256; this.older = were; this.olderAt = this.t; } // El estado no salta: se sigue casi al mismo paso. Si vuelve al tramo que acaba de dejar, el punto bueno está justo en medio: a la próxima, paso implícito
         if (this.watches.length && this.check(this.x) >= 2) { this.cross = this.t; return; }
         continue;
       }
@@ -590,9 +738,9 @@ class Zone {
 // --- La placa entera -------------------------------------------------------------------------------
 
 export class Engine {
-  /** `spec`: {nodes, parts: [{id, k, n: [nudos], …}], rails?, logic?}. El nudo 0 es la masa. `mean` pide la corriente media de una pieza. */
+  /** `spec`: {nodes, parts: [{id, k, n: [nudos], …}], rails?, logic?}. El nudo 0 es la masa. `mean` pide la corriente media de una pieza; `heat`: [a, b], su potencia con la tensión entre esos dos nudos. */
   constructor(spec) {
-    this.stats = { built: 0, touched: 0, flips: 0, jumps: 0, syncs: 0, unsettled: 0 };
+    this.stats = { built: 0, touched: 0, flips: 0, jumps: 0, syncs: 0, soaks: 0, unsettled: 0 };
     this.count = spec.nodes;
     this.parts = spec.parts.map((e) => ({ ...e, n: [...e.n] }));
     this.byId = new Map(this.parts.map((e) => [e.id, e]));
@@ -658,8 +806,9 @@ export class Engine {
       z.watches.push({ terms: q.terms, high: q.high, low: q.low, tell: (level, t) => { l.bits[i] = level; this.#think(l, t); } });
     });
     this.#thin();
-    for (const z of this.zones) { z.means = parts.filter((e) => e.mean && e.zone === z).map((e) => ({ e })); z.close(); z.refresh(); }
+    for (const z of this.zones) { z.means = parts.filter((e) => e.mean && e.zone === z).map((e) => ({ e })); z.powers = parts.filter((e) => e.heat && e.zone === z && !e.dropped); z.close(); z.refresh(); }
     for (const z of this.zones) z.means.forEach((tap, i) => { tap.e.tap = z.rails.length + i; });
+    this.direct = parts.filter((e) => e.heat && !e.zone && !e.dropped);
     this.talkers = this.zones.filter((z) => z.watches.length);
     this.sizes = { nodes: this.count - 1, rails: this.order.length, zones: this.zones.length, left: this.zones.reduce((t, z) => t + z.p, 0), states: this.zones.reduce((t, z) => t + z.n, 0), widest: this.zones.reduce((t, z) => Math.max(t, z.n), 0) };
     this.#rails(0);
@@ -708,7 +857,7 @@ export class Engine {
   /** Cambia las conductancias de una pieza `P` (un potenciómetro, un contacto). */
   setDrive(id, modes, t = this.now) {
     const e = this.byId.get(id), z = e.zone;
-    this.#change(z, t, () => { z.devs[e.dev].modes = modes; z.known.clear(); z.top = null; });
+    this.#change(z, t, () => { z.devs[e.dev].modes = modes; z.known.clear(); z.top = z.twins = z.lines = null; });
   }
 
   plan(t, fn) { const q = { t, fn }; let i = this.queue.length; this.queue.push(q); while (i > 0 && this.queue[i - 1].t > t) { this.queue[i] = this.queue[i - 1]; i--; } this.queue[i] = q; }
@@ -798,6 +947,7 @@ export class Engine {
     }
     for (const e of this.bulk) { const d = (at(e.n[0]) === undefined ? 0 : v[at(e.n[0])]) - (at(e.n[1]) === undefined ? 0 : v[at(e.n[1])]); e.i = (d - e.x) / (e.esr + dt / e.c); e.x += (dt * e.i) / e.c; }
     for (const e of this.feeds) if (e.mean) e.total = (e.total ?? 0) + dt * this.amps(e.id);
+    for (const e of this.direct) e.joules = (e.joules ?? 0) + dt * this.amps(e.id) * (this.volts(e.heat[0]) - this.volts(e.heat[1]));
     for (const z of this.zones) z.save();
     // Al ritmo de los raíles: si se mueven, más a menudo.
     if (this.swing > 20e-3) this.gap = Math.max(32, this.gap / 2);
@@ -808,6 +958,7 @@ export class Engine {
     z.amps ??= new Float64Array(z.rails.length);
     for (let i = 0; i < z.rails.length; i++) z.amps[i] = dt > 0 ? z.sum[i] / dt : z.dot(z.top.T, i, z.x);
     for (let i = z.rails.length; i < z.taps.length; i++) z.taps[i].total = (z.taps[i].total ?? 0) + z.sum[i];
+    z.powers.forEach((e, i) => { e.joules = (e.joules ?? 0) + z.sum[z.taps.length + i]; });
     z.sum.fill(0);
   }
 
@@ -833,6 +984,9 @@ export class Engine {
     if (!e.zone) { const d = this.volts(e.n[0]) - this.volts(e.n[1]); return e.k === "C" ? e.i ?? 0 : (d - (e.k === "V" ? e.x : 0)) / e.r; }
     return e.zone.apply(e.zone.meter(e.zone.top, e, new Float64Array(e.zone.w)));
   }
+
+  /** Potencia media de una pieza con `heat` desde la última vez que se preguntó. */
+  watts(id, seconds) { const e = this.byId.get(id), out = (e.joules ?? 0) / seconds; e.joules = 0; return out; }
 
   /** Corriente media desde la última vez que se preguntó, para las piezas con `mean`. */
   mean(id, seconds) { const e = this.byId.get(id), tap = e.zone ? e.zone.taps[e.tap] : e, out = (tap.total ?? 0) / seconds; tap.total = 0; return out; }
