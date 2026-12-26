@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from agent3d.plugins.electronics.rig import Mesh
 from agent3d.plugins.electronics.schema import load
 from agent3d.plugins.firmware import build
 
@@ -96,6 +97,18 @@ def test_mosfet_motor_and_batteries(montar, ask):
     print(half)
     assert 0.3 * full["m"]["rpm"] < half["m"]["rpm"] < 0.95 * full["m"]["rpm"]
     assert ask("v0", 2)["components"]["m"]["rpm"] < 200
+
+
+def test_heat_follows_power_and_time():
+    """Medio vatio en una resistencia de 125 °C/W: tiende a 87,5 °C, y al cabo de una constante de tiempo lleva el 63 %."""
+    how, now = {"rth_ja": 125.0, "tau": 30.0}, 25.0
+    for _ in range(600):  # 30 s
+        now = Mesh._heat("resistor", how, 0.5, now)
+    assert now == pytest.approx(25 + 62.5 * 0.632, abs=0.5)
+    for _ in range(6000):
+        now = Mesh._heat("resistor", how, 0.5, now)
+    assert now == pytest.approx(87.5, abs=0.1)
+    assert Mesh._heat("npn", {"rth_ja": 200.0, "tau": 0.01, "pmax": 2.0}, 2.0, 25) == pytest.approx(150)
 
 
 def test_bridge_gives_the_same_as_the_simple_grid(montar, ask, run):

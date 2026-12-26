@@ -23,6 +23,7 @@ LOOSE = 1e-9  # S de una entrada
 LOOK_EVERY = 10  # tramos de 5 ms entre dos miradas a todas las piezas
 MOTOR_TAU = 0.3e-3  # s, bobina entre resistencia de un motor pequeño: supuesto
 FULL = 250  # con más piezas, en la pantalla solo se cuentan las que se ven o fallan
+ROOM, HOTTEST = 25.0, 300.0  # °C: el aire, y hasta dónde se cuenta (antes ya se habría quemado)
 WARM = 0.1  # cuánto pesa cada mirada en la potencia media: aguanta los picos de menos de medio segundo
 LIMITS = {"imax": ("current", "mA", 1000), "pmax": ("power", "mW", 1000), "vmax": ("voltage", "V", 1)}
 
@@ -98,6 +99,7 @@ class Mesh:
         self.peaks: dict[str, float] = {}
         self.top: dict[str, dict[str, float]] = {}
         self.warm: dict[str, float] = {}
+        self.hot: dict[str, float] = {}  # °C de cada pieza
         self.heat: dict[str, float] = {}  # fusibles: A²s por encima de lo que aguantan siempre
         self.blown = {cid for cid in blown if cid in circuit.data.components and circuit.spec(cid).get("device") == "fuse"}
         self.seen: dict[str, dict[str, Any]] = {}
@@ -316,7 +318,7 @@ class Mesh:
                 return None
             elif y["id"] in self.kinds:
                 out.append(["setInput", y["id"], y["x"]])
-        for key in ("sent", "volts", "top", "seen", "warm", "heat"):
+        for key in ("sent", "volts", "top", "seen", "warm", "hot", "heat"):
             setattr(new, key, getattr(self, key))
         return out
 
@@ -335,10 +337,13 @@ class Mesh:
             i = amps.get(cid, 0.0)
             top = self.top.setdefault(cid, {"voltage": 0.0, "current": 0.0, "power": 0.0})
             self.warm[cid] = warm = self.warm.get(cid, 0.0) + WARM * (abs(across * i) - self.warm.get(cid, 0.0))
+            self.hot[cid] = heat = self._heat(kind, limits, warm, self.hot.get(cid, ROOM))
             now = {"voltage": abs(across), "current": abs(i), "power": warm}
             for key, value in now.items():
                 top[key] = max(top[key], value)
             state: dict[str, Any] = {"volts": round(across, 3), "current_mA": round(i * 1000, 3), "power_mW": round(abs(across * i) * 1000, 2)}
+            if kind not in ("supply", "switch"):
+                state["temp_C"] = round(heat, 1)
             if kind == "led":
                 state["light"] = round(min(max(i, 0.0) / limits["if_nominal"], 1.5), 3)
             elif kind == "supply":
@@ -348,6 +353,16 @@ class Mesh:
             elif len(pins) > 2:
                 state["pins_V"] = {pin: round(volts.get(net, 0.0), 3) for pin, net in pins.items()}
             self.seen[cid] = state
+
+    @staticmethod
+    def _heat(kind: str, limits: dict[str, Any], watts: float, now: float) -> float:
+        """Grados de una pieza al aire, sin disipador: sube `rth_ja` por vatio y tarda `tau`. No cambia cómo conduce."""
+        rth = limits.get("rth_ja")
+        if not rth:
+            return now
+        if kind in ("npn", "pnp", "nmos", "pmos") and limits.get("pmax"):
+            rth = min(rth, 125 / limits["pmax"])  # Su potencia máxima es la que la lleva de 25 a 150 °C
+        return min(now + (ROOM + rth * watts - now) * min(LOOK_EVERY * 0.005 / limits["tau"], 1), HOTTEST)
 
     def over(self) -> list[dict[str, Any]]:
         """Piezas a las que se les ha pedido más de lo que aguantan, de la más forzada a la menos."""

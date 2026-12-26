@@ -40,6 +40,7 @@ La placa importada se dibuja con **los modelos 3D del KiCad instalado**: `electr
 - Transistores sin efecto Early ni capacidad puerta-drenador; las uniones no guardan carga.
 - Los sensores hablan con el programa, pero no mueven el circuito analógico.
 - La corriente de un pin es la media del tramo de 5 ms. Con varias placas, una puede ir unos microsegundos por delante.
+- Los grados de cada pieza son una estimación: al aire, sin disipador y sin que una caliente a la de al lado. El calor aún no cambia cómo conduce. KiCad no da ningún dato de calor.
 - La bobina de los motores es supuesta. Se avisa de una pieza forzada, pero sigue funcionando: solo el fusible se funde.
 
 ## La idea

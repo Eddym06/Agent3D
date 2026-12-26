@@ -35,7 +35,7 @@ export interface SensorState {
   lux?: number; accel_g?: Vec3; gyro_dps?: Vec3; pressed?: boolean; nearest_mm?: number | null; nearest_deg?: number; turns?: number; reaches_program?: boolean; scan?: number[];
 }
 /** Pieza suelta. `light`: brillo del LED, 1 el de su corriente nominal. */
-export interface DeviceState { volts?: number; current_mA?: number; power_mW?: number; light?: number; blown?: boolean; pins_V?: Record<string, number> }
+export interface DeviceState { volts?: number; current_mA?: number; power_mW?: number; /** Al aire y sin disipador, estimada. */ temp_C?: number; light?: number; blown?: boolean; pins_V?: Record<string, number> }
 export type PartState = DeviceState | SensorState | BoardState | ServoState | LcdState | BatteryState | MotorState | DriverState;
 export interface LcdState { powered: boolean; lines: string[]; backlight: boolean; on: boolean; cells: number[][] | null; glyphs: number[] | null }
 export interface BenchState { components: Record<string, PartState>; warnings: Warn[]; fault?: string; lost?: boolean }

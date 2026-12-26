@@ -53,7 +53,7 @@ function Loose({ ids, bench, circuit, catalog }: { ids: string[]; bench: Record<
               {spec.device === "led" && <i className="elec-led" style={{ background: ledColor(c, spec), opacity: 0.15 + 0.85 * Math.min(Math.sqrt(s.light ?? 0), 1) }} aria-hidden />}
               {spec.device === "switch" && <Switch label={t("elec.closed", { name })} checked={value(id, "closed") > 0.5} onChange={(on) => give(id, "closed", on ? 1 : 0)} />}
               {spec.device === "potentiometer" && <Slider label={name} value={value(id, "position")} min={0} max={1} format={(v) => `${num(v * 100, 0)} %`} onCommit={(v) => give(id, "position", v)} />}
-              <span data-warn={s.blown || undefined}>{s.blown ? t("elec.blown") : s.volts !== undefined ? `${num(s.volts, 2)} V · ${flows(s.current_mA ?? 0)}` : ""}</span>
+              <span data-warn={s.blown || (s.temp_C ?? 0) > 100 || undefined}>{s.blown ? t("elec.blown") : s.volts !== undefined ? `${num(s.volts, 2)} V · ${flows(s.current_mA ?? 0)}${(s.temp_C ?? 0) >= 30 ? ` · ${num(s.temp_C!, 0)} °C` : ""}` : ""}</span>
             </li>
           );
         })}
