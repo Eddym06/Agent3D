@@ -5,7 +5,7 @@ Actualizado el 26-12-2026. Es la única lista completa de lo que falta. Los deta
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
-**La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. El calor por la placa, los reguladores conmutados, los procesadores ATmega y las señales rápidas están en la rama `calor-placa`. *Dueño, dar el visto bueno para unirla.*
+**La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. Incluye el calor por la placa, los reguladores conmutados, los ATmega sueltos y las señales rápidas.
 - [ ] Modelos 3D de ocho piezas básicas (resistencia, condensador, LED, diodo, transistor, MOSFET, botón y potenciómetro), en la rama `componentes-basicos`. *Dueño, mirar las láminas; después, el orquestador las une.*
 
 En la simulación mecánica, lo siguiente es la fatiga (punto 3).
