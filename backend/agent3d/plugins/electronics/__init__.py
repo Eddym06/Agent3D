@@ -269,3 +269,25 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     joints = [{k: j[k] for k in ("id", "name", "value", "unit", "goal", "saturated") if k in j} for j in out["joints"]]
     return {"time_s": out["time_s"], "paused": out["paused"], **links, "during": during, "joints": joints, "contacts": out["contacts"], "note": NOTE,
             **({"broken": out["broken"]} if "broken" in out else {})}
+
+
+class SpiceParams(Params):
+    netlist: str = Field(min_length=10, max_length=200_000,
+                         description="Circuito SPICE: título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib")
+    probes: list[str] = Field([], max_length=24, description="Nudos o corrientes: v(out), i(v1), @r1[i]. Vacío = todos los nudos y corrientes de fuente")
+    timeout: float = Field(20, gt=0, le=120, description="Tiempo máximo de cálculo, s")
+
+
+@command("electronics.spice", "Simular un circuito con ngspice", job=True,
+         examples=[{"netlist": "divisor\nV1 in 0 DC 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end", "probes": ["v(out)", "i(v1)"]}])
+def spice_(ctx: Context, p: SpiceParams) -> dict[str, Any]:
+    """Simula un circuito en texto SPICE con ngspice y devuelve las curvas pedidas con sus unidades: op da valores, tran tiempo en s,
+    dc el barrido y ac magnitud y fase respecto a la frecuencia. Cada curva trae `x`, `y`, `unit`, `x_unit`, `points`, `kept`,
+    `reduced` y, si se redujo, `max_error`. No certifica el montaje real: depende de los modelos y del paso. Hace falta KiCad o
+    AGENT3D_NGSPICE."""
+    from . import spice
+
+    ctx.job.progress(None, "Simulando con ngspice")
+    out = spice.run_isolated(p.netlist, p.probes, p.timeout)
+    ctx.job.progress(1.0, "Simulación terminada")
+    return out

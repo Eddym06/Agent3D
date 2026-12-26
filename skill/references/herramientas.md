@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 253 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 254 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1467,6 +1467,17 @@ Qué hace el montaje: pines, monitor serie, texto de las pantallas, ángulo, pul
 - `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
 
 `electronics({"do": "read", "seconds": 3})`  
+
+### electronics(do="spice")
+*Simular un circuito con ngspice* · consulta; cálculo largo (trabajo)
+
+Simula un circuito en texto SPICE con ngspice y devuelve las curvas pedidas con sus unidades: op da valores, tran tiempo en s, dc el barrido y ac magnitud y fase respecto a la frecuencia. Cada curva trae `x`, `y`, `unit`, `x_unit`, `points`, `kept`, `reduced` y, si se redujo, `max_error`. No certifica el montaje real: depende de los modelos y del paso. Hace falta KiCad o AGENT3D_NGSPICE.
+
+- `netlist`* (texto): Circuito SPICE: título en la primera línea, componentes y una orden .op, .tran, .dc o .ac. Sin .control, .include ni .lib
+- `probes` (lista de texto): Nudos o corrientes: v(out), i(v1), @r1[i]. Vacío = todos los nudos y corrientes de fuente
+- `timeout` (número; de 0 a 120; por defecto `20`): Tiempo máximo de cálculo, s
+
+`electronics({"do": "spice", "netlist": "divisor\nV1 in 0 DC 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end", "probes": ["v(out)", "i(v1)"]})`  
 
 ### electronics(do="start")
 *Encender* · acción sobre archivos o el historial; cálculo largo (trabajo)
