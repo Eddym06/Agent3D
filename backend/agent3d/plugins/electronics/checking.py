@@ -82,6 +82,13 @@ def glb_boxes(path: Path) -> tuple[dict[str, tuple[list[float], list[float]]], d
     return boxes, places, triangles
 
 
+def _drawable(path: Path) -> bool:
+    raw = path.read_bytes()
+    j = json.loads(raw[20 : 20 + struct.unpack_from("<I", raw, 12)[0]])
+    meshes = [n["mesh"] for n in j["nodes"] if n.get("name", "").startswith("pantalla") and "mesh" in n]
+    return bool(meshes) and all("TEXCOORD_0" in p["attributes"] for m in meshes for p in j["meshes"][m]["primitives"])
+
+
 def logic(r: Report, spec: dict) -> None:
     """La lógica con estas cifras, sin placa ni cables: que dé lo que promete la ficha."""
     kind = spec["kind"]
@@ -127,6 +134,9 @@ def model(r: Report, spec: dict, path: Path) -> tuple[list[float], list[float]] 
     if kind == "battery":
         need = [f"celda_{i + 1}" for i in range(spec["battery"]["count"])]
         need += [f"contactos_{c}" for c in spec["battery"]["configs"]] if len(spec["battery"]["configs"]) > 1 else []
+    if kind == "lcd":
+        need = ["pantalla"]
+        r.check(_drawable(path), "modelo: se puede dibujar en su pantalla", "la malla de `pantalla` no tiene coordenadas de textura: la aplicación no puede escribir en ella")
     missing = [n for n in need if n not in boxes]
     r.check(not missing, f"modelo: nodos {', '.join(need) or 'sin partes móviles'}", f"al modelo le faltan los nodos {', '.join(missing)}: lo que se mueve va en su nodo")
     lo, hi = boxes.get("body", boxes[""])

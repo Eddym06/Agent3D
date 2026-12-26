@@ -18,7 +18,7 @@ for (const n of j.nodes) {
     const pos = all[k], c = pos.length / 3, q = new Int16Array(c * 4), nor = read(p.attributes.NORMAL), m = new Int8Array(c * 4), at = { min: [1, 1, 1], max: [-1, -1, -1] };
     for (let i = 0; i < c; i++) for (let a = 0; a < 3; a++) { const v = Math.round(((pos[i * 3 + a] - mid[a]) / half) * 32767); q[i * 4 + a] = v; at.min[a] = Math.min(at.min[a], v / 32767); at.max[a] = Math.max(at.max[a], v / 32767); m[i * 4 + a] = Math.round(nor[i * 3 + a] * 127); }
     const attributes = { POSITION: acc(q, 5122, "VEC3", { normalized: true, ...at }, 8), NORMAL: acc(m, 5120, "VEC3", { normalized: true }, 4) };
-    const mat = j.materials[p.material], textured = mat.normalTexture || mat.occlusionTexture || mat.emissiveTexture || mat.pbrMetallicRoughness?.baseColorTexture || mat.pbrMetallicRoughness?.metallicRoughnessTexture;
+    const mat = j.materials[p.material], textured = n.name?.startsWith("pantalla") /* ahí dibuja la aplicación */ || mat.normalTexture || mat.occlusionTexture || mat.emissiveTexture || mat.pbrMetallicRoughness?.baseColorTexture || mat.pbrMetallicRoughness?.metallicRoughnessTexture;
     if (textured && p.attributes.TEXCOORD_0 !== undefined) attributes.TEXCOORD_0 = acc(read(p.attributes.TEXCOORD_0), 5126, "VEC2");
     if (p.attributes.COLOR_0 !== undefined) throw new Error("Color por vértice: sin soporte");
     const ix = p.indices === undefined ? Uint32Array.from({ length: c }, (_, i) => i) : read(p.indices);
