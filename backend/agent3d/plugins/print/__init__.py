@@ -84,7 +84,7 @@ def _doubtful(ctx: Context, chosen: list[str]) -> dict[str, Any]:
 
 @command("print.parts", "Qué se imprime")
 def parts_(ctx: Context) -> dict[str, Any]:
-    """Piezas visibles y cuáles se van a imprimir: son las que usan print.layout, print.check y print.slice cuando no les dices `parts`.
+    """Piezas visibles y cuáles se van a imprimir. Son las que usan print.layout, print.check y print.slice cuando no les dices `parts`.
     De entrada quedan fuera lo comprado (supply = buy), los tornillos y lo que es de metal u otro material que no se imprime. `chosen` = true si alguien lo decidió a mano. Se cambia con print.include."""
     picked = _settings(ctx).get("include", {})
     rows = [{"id": p.id, "name": p.name, "supply": p.supply, "material": p.material, "include": _included(ctx, p), "chosen": p.id in picked}
@@ -199,8 +199,7 @@ class CheckParams(Params):
 @command("print.check", "Revisar para imprimir", kind="query", job=True, targets=lambda p: p.parts,
          examples=[{}, {"parts": ["p_1a2b3c4d"], "material": "abs"}])
 def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
-    """Busca problemas antes de laminar, sin necesidad de OrcaSlicer: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y
-    riesgo de que se despeguen las esquinas (warping). Cada aviso trae las caras afectadas y cómo arreglarlo."""
+    """Busca problemas antes de laminar: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo."""
     if p.material and p.material not in WARP:
         raise A3DError("material_unknown", f"«{p.material}» no es un material de impresión conocido.", details={"known": list(WARP)})
     chosen = _parts(ctx, p.parts)
@@ -287,10 +286,9 @@ class SliceParams(Recipe, Params):
 @command("print.slice", "Laminar", kind="query", job=True, targets=lambda p: p.parts,
          examples=[{}, {"printer": "Bambu Lab A1 0.4 nozzle", "supports": True, "infill": 20}])
 def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
-    """Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print.setup o print.choose) y, si no hay, del perfil. Devuelve tiempo, gramos
-    y el archivo listo para la impresora, con el detalle de cada placa (`plates`): si las piezas no caben juntas, OrcaSlicer usa varias. El tiempo y el material
-    son la estimación del laminador. `plate` es la cama para la que se laminó y `bed_temperature` sus °C: tiene que ser la que hay puesta.
-    Si `printer_remembered` es true, nadie dijo la impresora en este proyecto y se usó la última de este PC: confírmala. No envía nada a la impresora."""
+    """Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print.setup o print.choose) y, si no hay, del perfil. Devuelve tiempo y gramos
+    estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico).
+    `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
     ready = slicing.prepare(ctx, Recipe(**p.model_dump(include=set(FIELDS))))
     chosen = _parts(ctx, p.parts)
     out = slicing.run(ctx, ready, chosen, {pid: _quat(ctx, pid) for pid in chosen}, ctx.job.progress)
@@ -326,8 +324,8 @@ class ExploreParams(Params):
 @command("print.explore", "Buscar la mejor impresión", kind="control", job=True, targets=lambda p: p.parts, examples=[
     {"printer": "Bambu Lab A1 0.4 nozzle"}, {"goal": "strong", "max_hours": 3, "pull": {"p_1a2b3c4d": [0, 0, 1]}}])
 def explore_(ctx: Context, p: ExploreParams) -> dict[str, Any]:
-    """Encuentra cómo imprimir: lamina de verdad varias combinaciones de postura, soportes, altura de capa, paredes y relleno, y devuelve las tres mejores, distintas entre
-    sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos.
+    """Encuentra cómo imprimir: lamina de verdad varias posturas y ajustes y devuelve las tres mejores, distintas
+    entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos.
     `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`.
     `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que
     constan de un material que no se imprime: pregunta antes de darlas por impresas. `shape_ideas` son cambios de forma para proponer: aquí no se toca la pieza.

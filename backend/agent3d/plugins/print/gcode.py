@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import re
@@ -78,6 +79,8 @@ def parse(text: str, progress: Callable[[float], None] | None = None, record: Re
     layers: list[tuple[float, int]] = []
     info: dict[str, Any] = {"time_s": None, "filament_g": None, "filament_mm": None}
     fil_e = 0.0
+    held = 0.0  # mm de hilo recogidos ahora mismo
+    hops: list[tuple[float, ...]] = []  # x, y, x, y, z, segmentos dibujados, recogido
     marked = False
     pending = False  # Llegó un cambio de capa; empieza de verdad con la siguiente extrusión
     lines = text.splitlines()
@@ -124,6 +127,9 @@ def parse(text: str, progress: Callable[[float], None] | None = None, record: Re
                 de = w["E"] - e if absolute_e else w["E"]
                 e = w["E"] if absolute_e else e + w["E"]
             fil_e += de
+            held = max(held - de, 0.0)
+            if de <= 0 and (nx != x or ny != y) and segs and math.hypot(nx - x, ny - y) > 1:
+                hops.append((x, y, nx, ny, nz, len(segs), held))
             if record and "F" in w:
                 record.feed = w["F"] / 60
             lays = de > 0 and (nx != x or ny != y)
@@ -150,6 +156,8 @@ def parse(text: str, progress: Callable[[float], None] | None = None, record: Re
             x, y, z = nx, ny, nz
         elif record and cmd in ("M204", "M205", "G4", "M400"):
             record.other(cmd, code, (x, y, z), len(segs))
+        elif cmd in ("G10", "G11"):
+            held = float(cmd == "G10")
         elif cmd == "G90":
             absolute = True
         elif cmd == "G91":
@@ -168,7 +176,44 @@ def parse(text: str, progress: Callable[[float], None] | None = None, record: Re
     total = float(length.sum()) or 1
     info["filament_mm"] = info["filament_mm"] or round(fil_e, 1)
     info["share"] = {TYPES[k]: round(float(length[kinds_np == k].sum()) / total, 4) for k in np.unique(kinds_np)}
+    info["strings"] = _strings(np.array(hops, float).reshape(-1, 7), segments, kinds_np, [s for _, s in layers], ends)
     return Toolpath(segments, kinds_np, [(z_, s, n - s) for (z_, s), n in zip(layers, ends, strict=True)], info)
+
+
+def _strings(hops: np.ndarray, segments: np.ndarray, kinds: np.ndarray, starts: list[int], ends: list[int]) -> dict[str, Any]:
+    """Viajes por el aire de una pared exterior a otra: ahí nacen los hilos. `loose` = sin recoger el plástico antes. Cuenta viajes, no predice cuánto hilo queda."""
+    out: list[tuple[float, bool, int]] = []
+    for first, last in zip(starts, ends, strict=True):
+        mine = np.flatnonzero((hops[:, 5] > first) & (hops[:, 5] <= last))
+        wall = segments[first:last][kinds[first:last] == 1]
+        if not len(mine) or not len(wall):
+            continue
+        a, b = wall[:, :2], wall[:, 3:5] - wall[:, :2]
+        for i in mine:
+            p, d = hops[i, :2], hops[i, 2:4] - hops[i, :2]
+            det = d[0] * b[:, 1] - d[1] * b[:, 0]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                t = ((a[:, 0] - p[0]) * b[:, 1] - (a[:, 1] - p[1]) * b[:, 0]) / det
+                u = ((a[:, 0] - p[0]) * d[1] - (a[:, 1] - p[1]) * d[0]) / det
+            hit = np.sort(t[(np.abs(det) > 1e-9) & (t > 1e-3) & (t < 1 - 1e-3) & (u >= 0) & (u < 1)]) * float(np.hypot(*d))
+            long = float(np.hypot(*d))
+            way, air = d / long, 0.0
+            def off(q: np.ndarray, a: np.ndarray = a, b: np.ndarray = b) -> float:  # mm hasta la pared más cercana
+                along = np.clip(np.einsum("ij,ij->i", q - a, b) / np.maximum(np.einsum("ij,ij->i", b, b), 1e-12), 0, 1)
+                return float(np.linalg.norm(a + b * along[:, None] - q, axis=1).min())
+
+            # Un hilo va de pared a pared: un extremo suelto (la limpieza, el borde de la cama) no cuenta, ni rozar la propia pared.
+            ends_on = [off(q) < 0.6 for q in (p, p + d)]
+            for near, far in itertools.pairwise([*([0.0] if ends_on[0] else []), *hit, *([long] if ends_on[1] else [])]):  # En el aire solo si el punto medio queda fuera de todas las paredes
+                q = p + way * (near + far) / 2
+                right = ((a[:, 1] > q[1]) != (a[:, 1] + b[:, 1] > q[1])) & (q[0] < a[:, 0] + b[:, 0] * (q[1] - a[:, 1]) / np.where(b[:, 1] == 0, 1e-12, b[:, 1]))
+                if far - near > air and not int(right.sum()) % 2 and off(q) > 0.45:
+                    air = float(far - near)
+            if air > 1:
+                out.append((air, bool(hops[i, 6] < 0.05), int(i)))
+    out.sort(reverse=True)
+    return {"count": len(out), "loose": sum(x[1] for x in out), "air_mm": round(sum(x[0] for x in out), 1),
+            "worst": [{"air_mm": round(x[0], 1), "from": [round(float(v), 1) for v in hops[x[2], [0, 1, 4]]], "to": [round(float(v), 1) for v in hops[x[2], [2, 3, 4]]], "loose": x[1]} for x in out[:3]]}
 
 
 def _number(text: str, default: float) -> float:

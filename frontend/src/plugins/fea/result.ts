@@ -33,7 +33,7 @@ export interface ThermalSummary {
 }
 /** Cuánto se curva al soltarla de la cama. `basis` dice si se comprobó con piezas de verdad. */
 export interface WarpSummary {
-  kind: "warp"; part: string; warp_mm: number; basis: "measured" | "reference" | "estimated"; worst: Spot; bed_pull: Spot; material_name: string; air: number;
+  kind: "warp"; part: string; warp_mm: number; basis: "measured" | "reference" | "estimated"; compensation?: { base: "supported" | "flat"; before_mm: number; left_mm: number; likely_mm: number } | null; worst: Spot; bed_pull: Spot; material_name: string; air: number;
   calibration: { factor: number; pieces: number; blind_error_percent?: number };
 }
 export interface ShapeInfo { title: string; value: number; unit: string }

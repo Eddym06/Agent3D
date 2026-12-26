@@ -364,14 +364,17 @@ function Heat({ s }: { s: ThermalSummary }) {
 
 /** Deformación al imprimir: cuánto se curva, y de dónde sale ese número. */
 function Warp({ s }: { s: WarpSummary }) {
-  const blind = s.calibration.blind_error_percent;
+  const blind = s.calibration.blind_error_percent, bent = s.compensation;
   return (
     <>
       <div className="fea-verdict">
-        <b className="mono">{sig(s.warp_mm)}<small> mm</small></b>
-        <div><strong>{t("fea.warps")}</strong><small>{t(`fea.warp.${s.basis}`, { n: s.calibration.pieces })}</small></div>
+        <b className="mono">{sig(bent ? bent.likely_mm : s.warp_mm)}<small> mm</small></b>
+        <div><strong>{t(!bent ? "fea.warps" : bent.base === "flat" ? "fea.warpLeftTop" : "fea.warpLeft")}</strong>
+          <small>{bent && `${t(bent.base === "flat" ? "fea.warpFlat" : "fea.warpSupports")} `}{t(`fea.warp.${s.basis}`, { n: s.calibration.pieces })}</small></div>
       </div>
       <dl className="fea-figures">
+        {bent && <Figure label={t("fea.warpBefore")} value={sig(bent.before_mm)} unit="mm" />}
+        {bent && <Figure label={t("fea.warpLikely")} value={sig(bent.left_mm)} unit="mm" />}
         <Figure label={t("fea.warpTop")} value={sig(s.worst.value)} unit="mm" tip={t("fea.goMove")} onClick={() => goTo(s.part, s.worst, "lift")} />
         <Figure label={t("fea.warpPull")} value="" unit="" tip={t("fea.goPull")} onClick={() => goTo(s.part, s.bed_pull, "lift")} />
         <Figure label={`${s.material_name}, ${t("fea.warpAir")}`} value={num(s.air, 0)} unit="°C" />

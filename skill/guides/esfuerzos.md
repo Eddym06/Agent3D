@@ -78,5 +78,8 @@ Las reacciones suman la carga, la deformada tiene la forma que esperas y el máx
 ## Deformación al imprimir
 `fea_results(do="warp")` dice cuánto se curva la pieza al soltarla de la cama, en la postura de `print_prepare(do="orient")`. Da `material`, `air` (el aire junto a la pieza) y `printer`.
 - `basis: "estimated"`: compara posturas, materiales o temperaturas. **No des los milímetros como ciertos.** `measured`: corregido con piezas de esa impresora; di también `blind_error_percent`.
+- `material`: también con fibra (`petg_cf`, `nylon_cf`…). `data` dice de dónde sale el dato de ese plástico: cuéntalo.
+- `reference`: piezas parecidas medidas por otros se quedaron cerca; aun así es un borrador. En piezas de más de 6 mm de alto da de más.
+- `compensate`: la dobla al revés para que salga recta. `supported` necesita `supports: true` al laminar; `flat` no, pero la base sale curva. Da siempre `likely_mm`, no solo `left_mm`.
 - Para bajarla: menos largo apoyado, aire más caliente, otro material, otra postura o partir la pieza.
 - Si la persona trae medidas, crea cada barra, calcúlala con sus datos y anótala con `fea_results(do="warp_measure")`. Solo medidas reales. Cómo se hacen: `docs/medir-deformacion.md`.

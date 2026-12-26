@@ -11,6 +11,7 @@ import pytest
 from build123d import Box, Cylinder, Pos
 
 from agent3d.core.geometry import GeometryStore
+from agent3d.core.models import Part
 from agent3d.plugins.print import explore, gcode, motion, opc, orca, programs
 from agent3d.plugins.print.check import Solid, best_orientations, check, rotation
 
@@ -481,3 +482,46 @@ def test_metal_and_screws_start_off_the_bed(prensa, run):
     run("parts.set_material", parts=["p_screw_1"], material=None)
     assert {r["id"] for r in run("print.parts")["parts"] if r["include"]} == {"p_moving", "p_base"}
     assert "p_screw_1" in run("print.include", parts=["p_screw_1"], how="add")["parts"], "la elección manda"
+
+
+def test_strings_only_where_the_nozzle_crosses_air():
+    """Dos torres de 10 mm a 20 una de otra: el viaje entre ellas cruza 10 mm de aire. Uno dentro de la misma torre no cuenta."""
+    def tower(x):
+        return f"G1 X{x} Y0 F3000\nG1 X{x + 10} Y0 E1\nG1 X{x + 10} Y10 E1\nG1 X{x} Y10 E1\nG1 X{x} Y0 E1\n"
+
+    head = "M83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z0.2\n"
+    loose = gcode.parse(head + tower(0) + "G1 X5 Y5\n" + tower(20) + "G1 X21 Y1\nG1 X29 Y9\n").info["strings"]
+    assert loose["count"] == loose["loose"] == 1 and loose["worst"][0]["air_mm"] == pytest.approx(10, abs=2.5)
+    pulled = gcode.parse(head + tower(0) + "G1 X5 Y5\nG1 E-0.8\nG1 X20 Y0\nG1 E0.8\n" + tower(20)).info["strings"]
+    assert pulled["count"] == 1 and pulled["loose"] == 0
+    away = gcode.parse(head + tower(0) + "G1 X-30 Y5\nG1 X5 Y5\n").info["strings"]  # A limpiarse y volver
+    assert away["count"] == 0
+
+
+@pytest.mark.skipif(sys.platform != "win32" or orca.find(Path.home() / "Agent3D") is None, reason="OrcaSlicer no está instalado")
+def test_real_orca_slices_the_bent_shape(prensa, monkeypatch):
+    """La barra doblada al revés se lamina de verdad: con soportes bajo la base, y con la base plana sin ellos."""
+    monkeypatch.setenv("AGENT3D_ORCA", str(orca.find(Path.home() / "Agent3D")))
+    geo = prensa.project.geometry.add(Box(100, 20, 4), "barra")
+
+    def put(doc):
+        doc.geometries[geo.id] = geo
+        doc.parts["p_barra"] = Part(id="p_barra", name="Barra", geometry=geo.id, material="abs")
+
+    prensa.edit("Barra", put)
+
+    def job(name, **params):
+        done = prensa.jobs.wait(prensa.bus.execute(name, params).job.id, 120)
+        assert done.status == "done", done.error
+        return done.result
+
+    plain = job("print.slice", printer="Bambu Lab A1 0.4 nozzle", parts=["p_barra"])
+    made = {}
+    for base in ("supported", "flat"):
+        moved = job("fea.warp", part="p_barra", quality="draft", compensate=base)["compensation"]["moved_mm"]
+        made[base] = job("print.slice", printer="Bambu Lab A1 0.4 nozzle", parts=["p_barra"], supports=base == "supported")
+        assert made[base]["compensated"] == ["p_barra"] and made[base]["plates"][0]["layers"] > plain["plates"][0]["layers"] and moved > 0.2
+        print(base, moved, made[base]["plates"], made[base]["has_supports"])
+    print(plain["plates"])
+    assert plain["plates"][0]["strings"]["count"] <= 5  # Una barra maciza no tiene por dónde hacer hilos
+    assert "compensated" not in plain and not made["flat"]["has_supports"]

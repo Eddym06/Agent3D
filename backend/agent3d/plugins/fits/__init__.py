@@ -18,7 +18,7 @@ from ...core.models import Document, Group, Model, Part, Pose
 from ...core.project import new_id
 from ..assembly.bounds import world_bounds
 from ..verify.gaps import Gap, Shapes, between, cylinder_gaps
-from . import coupon
+from . import coupon, printing
 
 Kind = Literal["press", "snap", "turn", "slide"]
 NAMES = {"press": "presión", "snap": "clic", "turn": "giro", "slide": "deslizamiento"}
@@ -113,7 +113,7 @@ class RecommendParams(Conditions):
 
 @command("fits.recommend", "Holgura recomendada", examples=[{"kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg", "layer_height": 0.2}])
 def recommend_(ctx: Context, p: RecommendParams) -> dict[str, Any]:
-    """Qué holgura dejar entre dos piezas impresas, en mm POR LADO (en un agujero, el diámetro crece el doble; negativo = el eje es mayor).
+    """Qué holgura dejar entre dos piezas impresas, en mm POR LADO (en un agujero, el diámetro crece el doble).
     `basis` dice de dónde sale: measured = medida con una probeta en esa impresora, material y altura de capa; measured_other_layer = medida a otra
     altura de capa; suggested = valor general publicado, con su fuente. Di siempre cuál es: una sugerencia no está comprobada en su impresora."""
     kinds = [p.kind] if p.kind else list(NAMES)
@@ -133,7 +133,7 @@ class CouponParams(Conditions):
 
 @command("fits.create_coupon", "Crear probeta de ajuste", kind="edit", examples=[{"kind": "turn", "size": 8, "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"}])
 def create_coupon(ctx: Context, p: CouponParams) -> dict[str, Any]:
-    """Añade al proyecto dos piezas para imprimir: una placa con huecos de holgura creciente y lo que se prueba en ellos.
+    """Añade dos piezas para imprimir: una placa con huecos de holgura creciente y lo que se prueba en ellos.
     El hueco 1 lleva un punto y está junto a la esquina cortada; el 2 lleva dos puntos, y así sucesivamente. Lamínalas con print.slice pasando `parts`,
     con los mismos ajustes que usarás en las piezas reales. Pregunta al usuario qué hueco funcionó y anótalo con fits.record.
     Los huecos van en vertical: si en tus piezas el agujero se imprime tumbado, el resultado no vale tal cual."""
@@ -252,7 +252,7 @@ class ForgetParams(Params):
 
 @command("fits.forget", "Olvidar una medida", kind="control")
 def forget(ctx: Context, p: ForgetParams) -> dict[str, Any]:
-    """Borra una medida anotada, de este equipo y del proyecto; vuelve a mandar la sugerencia."""
+    """Borra una medida anotada. Se quita de este equipo y del proyecto, y vuelve a mandar la sugerencia."""
     every = _library(ctx)
     if p.measure not in {m.id for m in every}:
         raise A3DError("measure_not_found", "Esa medida no existe.", status=404, details={"known": [m.id for m in every]})
@@ -264,7 +264,7 @@ def forget(ctx: Context, p: ForgetParams) -> dict[str, Any]:
 
 @command("fits.list", "Listar probetas y medidas")
 def list_(ctx: Context) -> dict[str, Any]:
-    """Probetas del proyecto, con la holgura de cada hueco y cuál funcionó, y todas las medidas anotadas en este equipo."""
+    """Probetas del proyecto y medidas anotadas en este equipo."""
     return {"coupons": [{**c, "how_to_test": HOW.get(c["kind"], ""), "lost": any(x not in ctx.doc.parts for x in c["parts"])} for c in _coupons(ctx.doc)],
             "measures": [m.model_dump() for m in _library(ctx)]}
 
@@ -275,16 +275,19 @@ JOINT_FIT: dict[str, str] = {"revolute": "turn", "slider": "slide", "cylindrical
 
 
 class CheckParams(Conditions):
-    parts: list[str] = Field([], description="Dos piezas que encajan. Vacío = todas las parejas unidas por una junta que gira o desliza")
+    parts: list[str] = Field([], description="Vacío = todas las juntas que giran o deslizan")
     kind: Kind | None = Field(None, description="Ajuste que se quiere. Vacío = según la junta que las une, o giro")
+    warp: bool = Field(False, description="Contar lo que se curva cada pieza al imprimirla")
+    air: float = Field(25, ge=0, le=120, description="°C, para `warp`")
+    in_place: bool = Field(False, description="Se imprimen ya montadas, como una bisagra, en la postura de la primera")
 
 
 @command("fits.check", "Comparar ajustes con las piezas", job=True, targets=lambda p: p.parts,
          examples=[{"parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"}, {}])
 def check(ctx: Context, p: CheckParams) -> dict[str, Any]:
-    """Mide qué holgura tienen hoy dos piezas y la compara con la recomendada para esa impresora. Cada elemento de `fits` trae
-    `today` y `recommended` (mm por lado), `verdict` (tight = quedará más justo de lo recomendado, matches, loose = más suelto) y `change`: a qué medida
-    llevar el agujero o el eje en el CAD. `not_printed` son las piezas de la pareja que no se imprimen. Agent3D no cambia la geometría. En piezas compradas o metálicas estas recomendaciones de impresión 3D no sirven."""
+    """Holgura de hoy entre dos piezas frente a la recomendada. `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = más justo, matches,
+    loose = más suelto) y `change`: a qué medida llevar el agujero o el eje. No cambia la geometría ni sirve para `not_printed`.
+    Con `warp`, `printed` da el hueco más justo en el CAD (`gap_before`) y ya deformadas (`gap_after`, borrador). Con `in_place`, `welded` = huecos que se sueldan."""
     doc = ctx.doc
     if p.parts and len(p.parts) != 2:
         raise A3DError("params_invalid", "Indica exactamente dos piezas, o ninguna para mirar todas las juntas.")
@@ -297,6 +300,8 @@ def check(ctx: Context, p: CheckParams) -> dict[str, Any]:
     else:
         pairs = [(j.parent, j.child, p.kind or JOINT_FIT[j.type]) for j in doc.joints.values() if j.parent and j.type in JOINT_FIT]
     shapes, rows, empty = Shapes(doc, ctx.geometry), [], []
+    printed: list[dict[str, Any]] = []
+    welded: list[dict[str, Any]] = []
     for n, (a, b, kind) in enumerate(pairs):
         ctx.job.progress(n / len(pairs), f"{doc.parts[a].name} y {doc.parts[b].name}")
         advice = recommend(ctx, kind, p)
@@ -307,7 +312,11 @@ def check(ctx: Context, p: CheckParams) -> dict[str, Any]:
         if not gaps:
             empty.append({"a": a, "b": b, "a_name": doc.parts[a].name, "b_name": doc.parts[b].name, "reason": f"No se ha encontrado un eje en un agujero ni caras enfrentadas a menos de {reach:g} mm."})
         rows += [_row(doc, g, advice) for g in gaps]
-    return {"fits": rows, "without_fit": empty, "note": "La holgura es la del diseño. La pieza impresa sale algo distinta: por eso manda la probeta."}
+        if p.warp and gaps:
+            printed.append(printing.after(ctx, shapes, a, b, gaps, p, turns=kind == "turn"))
+        if p.in_place and gaps:
+            welded += printing.welded(ctx, shapes, a, b, gaps, p.layer_height)
+    return {"fits": rows, "without_fit": empty, **({"printed": printed} if p.warp else {}), **({"welded": welded} if p.in_place else {}), "note": "La holgura es la del diseño. La pieza impresa sale algo distinta: por eso manda la probeta."}
 
 
 def _other(part: Part) -> bool:

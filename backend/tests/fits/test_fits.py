@@ -155,3 +155,27 @@ def test_coupon_passes_the_print_check(rt, run, job):
         c = run("fits.create_coupon", kind=kind, **HERE)
         r = job("print.check", parts=c["parts"])
         assert r["high"] == 0, r["parts"]
+
+
+def test_warped_parts_leave_less_room(add, job):
+    """Un eje largo tumbado se curva y roza en su agujero; uno corto apenas cambia. Una pieza comprada no se deforma."""
+    from build123d import Rot
+
+    def pair(length):
+        shaft = Rot(0, 90, 0) * Cylinder(5, length)
+        add(f"p_s{length}", shaft, material="abs")
+        add(f"p_h{length}", Box(length, 24, 24) - Rot(0, 90, 0) * Cylinder(5.3, 2 * length), material="steel")
+        return job("fits.check", parts=[f"p_s{length}", f"p_h{length}"], kind="turn", warp=True)["printed"][0]
+
+    long, short = pair(140), pair(20)
+    print(long, short)
+    assert long["gap_before"] == pytest.approx(0.3, abs=0.02) and list(long["taken_straight"]) == ["p_h140"]
+    assert long["gap_after"] < short["gap_after"] <= short["gap_before"] and short["lost"] < 0.05 and long["lost"] > 0.1
+
+
+def test_print_in_place_needs_a_layer(add, job):
+    add("p_a", Box(30, 30, 4))
+    add("p_b", Pos(0, 0, 4.15) * Box(20, 20, 4))
+    out = job("fits.check", parts=["p_a", "p_b"], kind="slide", in_place=True)
+    assert out["welded"][0]["gap"] == pytest.approx(0.15, abs=0.01)
+    assert not job("fits.check", parts=["p_a", "p_b"], kind="slide", in_place=True, layer_height=0.1)["welded"]

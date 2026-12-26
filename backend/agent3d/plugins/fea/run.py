@@ -778,7 +778,7 @@ def list_studies(ctx: Context) -> dict[str, Any]:
 
 @command("fea.list_results", "Listar resultados de resistencia")
 def list_results(ctx: Context) -> list[dict[str, Any]]:
-    """Resultados guardados en el proyecto, el más reciente primero: cálculos de resistencia, de frecuencias, de pandeo y de calor (`kind`).
+    """Cálculos guardados en el proyecto, el más reciente primero.
     `stale` indica que el diseño cambió después de calcular, y por qué."""
     return listing(ctx.app)
 
