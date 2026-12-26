@@ -1,7 +1,7 @@
 /** La fresadora con la herramienta de verdad: su diámetro, su punta y lo que sobresale del portaherramientas. */
 import { CylinderGeometry, Group, type Object3D, Vector3 } from "three";
-import { box, fluted, type Kit, shade, turned } from "../making/machines";
-import { JAW, loadModel, millFit, millUrl, REST } from "../making/models";
+import { box, fluted, type Kit, laserRig, shade, turned } from "../making/machines";
+import { JAW, laserFit, laserModel, loadModel, millFit, millUrl, REST } from "../making/models";
 import type { Shape } from "./state";
 
 /** Con la punta en el origen y el eje hacia arriba. */
@@ -50,4 +50,10 @@ export async function millFor(k: Kit, stock: [number, number, number], grip: num
       if (now) { now.model.position.copy(at); now.model.rotation.z = -spin; }
     },
   };
+}
+
+/** El láser, con el haz encendido solo donde lo enciende el programa. */
+export async function laserFor(k: Kit, stock: [number, number, number]) {
+  const rig = await laserModel(k, ...stock).catch(() => laserRig(k, stock[0], stock[1]));
+  return { root: rig.root, bed: rig.bed, scale: laserFit(...stock), span: rig.span, move(at: Vector3, _number: number, _spin: number, on: boolean) { rig.tool(at, 0, 0, on); } };
 }

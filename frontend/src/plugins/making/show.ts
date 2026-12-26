@@ -10,7 +10,7 @@ import { CASTER_LAYER } from "../viewer/ground";
 import type { Stand } from "../viewer/stage";
 import { type Basis, basisFor, box, cross, drill, type Field, type Hole, mill, Profile, silhouette, type Solid, toFrame, trace, type Way, wayVector } from "./field";
 import { benchRig, Chips, Kit, latheRig, laserRig, millRig, printRig, type Rig, sawRig } from "./machines";
-import { latheFit, latheModel, millFit, millModel } from "./models";
+import { laserModel, latheFit, latheModel, millFit, millModel } from "./models";
 
 export type Op = "mill" | "drill" | "turn" | "print" | "laser" | "saw" | "hand";
 export interface Operation { n: number; op: Op; from: Way; title: string; note: string; tool: string; holes?: (Hole & { face: string })[] }
@@ -215,7 +215,7 @@ export class Show {
         cur.low = [...low]; cur.high = [...high];
         first = false;
       } else if (op.op === "laser") {
-        const f = trace(tri, stock.low, stock.high), sheet = new Remains(k, f, colour.clone().multiplyScalar(0.92), fresh, 0.5, metal * 0.7), rig = laserRig(k, stock.size[0], stock.size[1]);
+        const f = trace(tri, stock.low, stock.high), sheet = new Remains(k, f, colour.clone().multiplyScalar(0.92), fresh, 0.5, metal * 0.7), rig = await laserModel(k, stock.size[0], stock.size[1], stock.size[2]).catch(() => laserRig(k, stock.size[0], stock.size[1]));
         const shift = new Vector3(-(stock.low[0] + stock.high[0]) / 2, -(stock.low[1] + stock.high[1]) / 2, rig.bed - stock.low[2]), fall = (f.seconds - 0.9) / f.seconds, home = sheet.mesh.matrix.clone();
         stop = {
           op, rig, layers: [sheet], shift, quat: rotation(f.basis), seconds: 8, focus: new Vector3(0, 0, rig.bed), radius: s * 0.72,

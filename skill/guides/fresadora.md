@@ -30,7 +30,7 @@
 - **Decir que el programa es seguro.** Sin avisos solo significa que no se encontró nada con estos datos. No mira vibraciones, flexión, calor, desgaste, bridas ni la máquina concreta.
 - **Dar por buenos los datos supuestos.** La máquina genérica tiene 300 × 220 × 150 mm de recorrido y 1500 W: si conoces la real, pásala en `machine`.
 - **Usarlo para la segunda cara como si siguiera de la primera.** Cada simulación parte de un bloque entero.
-- **Usarlo para el torno, el láser o cuatro y cinco ejes.** Solo tres ejes, desde un lado: no ve ranuras en T ni rebajes por debajo.
+- **Usarlo para el torno o cuatro y cinco ejes** (para el láser, [laser](laser.md)). Solo tres ejes, desde un lado: no ve ranuras en T ni rebajes por debajo.
 - **Pedir más finura de la que hay:** `resolution_mm` es el tamaño de celda; un detalle menor no se ve.
 - **Arrancar o mover una máquina real**, aunque otra herramienta lo permita, sin que la persona lo confirme en ese momento.
 

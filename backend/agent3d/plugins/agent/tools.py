@@ -157,7 +157,7 @@ def _variants(field: dict[str, Any]) -> list[str]:
 
 
 def _lean(node: Any) -> Any:
-    """Quita de los objetos anidados lo que no dice nada nuevo: que se pueda dejar en nada, un `null` por defecto donde ya se admite null, y que no caben campos de más (el servidor los rechaza igual)."""
+    """Quita de los objetos anidados lo que no dice nada nuevo: el largo máximo de un texto, que se pueda dejar en nada, un `null` por defecto donde ya se admite null, y que no caben campos de más (el servidor los rechaza igual)."""
     if isinstance(node, list):
         return [_lean(x) for x in node]
     if not isinstance(node, dict):
@@ -167,7 +167,7 @@ def _lean(node: Any) -> Any:
     if some and len(some) < len(node["anyOf"]) and "null" not in str(node.get("description", "")):
         rest = {k: v for k, v in node.items() if k != "anyOf"}
         node = {**some[0], **rest} if len(some) == 1 else {**rest, "anyOf": some}
-    return {k: _lean(v) for k, v in node.items() if not (k == "additionalProperties" and v is False) and not (k == "default" and v in (None, "") and not isinstance(v, dict))}
+    return {k: _lean(v) for k, v in node.items() if not (k == "maxLength" and isinstance(v, int)) and not (k == "additionalProperties" and v is False) and not (k == "default" and v in (None, "") and not isinstance(v, dict))}
 
 
 def _brief(field: dict[str, Any]) -> dict[str, Any]:
@@ -189,7 +189,7 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
     """Una herramienta para varios comandos: su texto, su esquema (la unión de los parámetros) y sus comandos."""
     title = GROUPS[tool][0]
     specs = [registry.get(c) for c in actions.values()]
-    lines, fields = [f"{title}. Elige `do` y llama directamente (* = obligatorio); do=\"help\" solo si falla."], {}
+    lines, fields = [f"{title}. Elige `do` (* = obligatorio); do=\"help\" solo si falla."], {}
     for action, spec in zip(actions, specs, strict=True):
         schema = tool_schema(spec)
         required = set(schema.get("required", []))
@@ -202,7 +202,7 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
     shown = next(((a, s.examples[0]) for a, s in zip(actions, specs, strict=True) if s.examples and s.examples[0]), None)
     if shown:
         lines.append(f"Ejemplo: {json.dumps({'do': shown[0], **shown[1]}, ensure_ascii=False)}")
-    properties: dict[str, Any] = {"do": {"type": "string", "enum": [*actions, "help"], "description": "Qué hacer."},
+    properties: dict[str, Any] = {"do": {"type": "string", "enum": [*actions, "help"]},
                                   "of": {"type": "string", "description": "Con help: qué opción"}}
     for name, uses in fields.items():
         shapes: dict[str, dict[str, Any]] = {}

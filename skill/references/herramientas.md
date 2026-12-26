@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 268 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 272 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2348,8 +2348,8 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 - `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
 - `part` (texto): Enseñar solo esta pieza, del mismo cálculo si está en él
 - `all` (sí/no): true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada
-- `kind` (`stress` / `modes` / `buckling` / `thermal`): Tipo de simulación: enseña el último de ese tipo, o ninguno si falta
-- `field` (`von_mises` / `displacement` / `plastic` / `layers` / `temperature`): Qué se pinta. plastic, layers y temperature solo si el resultado los tiene
+- `kind` (`stress` / `modes` / `buckling` / `thermal` / `warp`): Tipo de simulación: enseña el último de ese tipo, o ninguno si falta
+- `field` (`von_mises` / `displacement` / `plastic` / `layers` / `temperature` / `lift`): Qué se pinta. plastic, layers, temperature y lift solo si el resultado los tiene
 - `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)
 - `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
 - `animate` (sí/no): Balancear entre sin carga y con carga
@@ -2409,6 +2409,33 @@ Cambia nombre, material de prueba, modelo o peso propio. Los resultados anterior
 
 `fea_study({"do": "update", "model": "plastic"})`  
 `fea_study({"do": "update", "material": "petg"})`  
+
+### fea_results(do="warp")
+*Deformación al imprimir* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Cuánto se curva la pieza al soltarla de la cama. `warp_mm` = hueco máximo bajo la base en un cristal. `basis`: measured = corregido con piezas de esa impresora (fea_results(do="warp_measure")); reference = ABS en cámara a 75 °C, como los datos; estimated = sin comprobar, vale para comparar posturas y materiales, no como mm. No ve si se despega de la cama; `bed_pull` dice dónde tira más.
+
+- `part`* (texto): Pieza, en la postura de print_prepare(do="orient")
+- `material` (texto): pla, petg o abs. Vacío = el de la pieza
+- `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): mm
+- `air` (número; de 0 a 100; por defecto `25`): °C del aire junto a la pieza: 25 al aire, 40-60 en una cerrada
+- `printer` (texto; por defecto `""`): Para usar sus mediciones
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft, normal o fine
+
+`fea_results({"do": "warp", "part": "p_1a2b3c4d", "material": "abs", "air": 45, "printer": "Bambu Lab P1S"})`  
+
+### fea_results(do="warp_measure")
+*Anotar una deformación medida* · acción sobre archivos o el historial
+
+Guarda lo que se curvó de verdad una pieza impresa y corrige con ello los siguientes fea_results(do="warp") de esa impresora, plástico y capa. Solo medidas reales que dé la persona. Sin datos, lista las guardadas. Con tres o más da `blind_error_percent`: cuánto falla en una pieza que no conoce.
+
+- `result` (texto): Resultado de fea_results(do="warp") de la pieza que se imprimió
+- `measured_mm` (número; de 0 a 100): Hueco máximo medido, mm
+- `printer` (texto): Vacío = la del resultado
+- `forget` (texto): Id de una medida para borrarla
+
+`fea_results({"do": "warp_measure", "result": "res_1a2b3c4d", "measured_mm": 0.8})`  
+`fea_results({"do": "warp_measure"})`  
 
 ## Verificación geométrica
 
@@ -3049,6 +3076,43 @@ Si SolidWorks está en este PC y qué ensambles suyos se pueden abrir: los de la
 `import_file({"do": "find_cad", "query": "robot"})`  
 
 ## cnc
+
+### cnc(do="laser")
+*Simular el láser* · consulta; cálculo largo (trabajo)
+
+Sigue el programa real de un láser y recorta la plancha: qué se suelta y cuándo, y cuánto se aparta de la pieza. `released` = piezas que salen, con lo que les falta (`smaller_max_mm`) y les sobra (`bigger_max_mm`). `warnings` con línea, segundo y arreglo. `kerf`, `cut_power` y `cut_speed` los da la persona, de una prueba en su máquina; sin ellos salen en `assumed`. No sabe si el láser puede con el material. Se ve en Producir y se mueve con cnc(do="machine"). No arranca nada.
+
+- `file`* (texto): Programa: .nc, .gcode…
+- `part`* (texto): Pieza que tiene que salir
+- `kerf` (número; de 0 a 5): Ancho de corte medido, mm
+- `cut_power` (número; de 0 a 100): Potencia, %, con la que ese láser atraviesa esa plancha en una pasada a `cut_speed`
+- `cut_speed` (número; de 0 a 100000): mm/min
+- `sheet` (2 × número): Plancha, mm, con el cero en su esquina
+- `laser` (objeto): Datos de la máquina
+  - `name` (texto)
+  - `travel` (2 × número): X, Y, mm
+  - `rapid` (número; de 0 a 200000): mm/min
+  - `accel` (número; de 0 a 50000): mm/s²
+  - `max_s` (número; de 0 a 100000): S a plena potencia: $30 de GRBL
+
+`cnc({"do": "laser", "file": "placa.nc", "part": "p_1a2b3c4d", "kerf": 0.15, "cut_power": 90, "cut_speed": 300})`  
+
+### cnc(do="laser_program")
+*Hacer el programa del láser* · acción sobre archivos o el historial
+
+Escribe el G-code (GRBL) que corta una pieza de plancha: huecos primero, contorno al final y ancho de corte descontado. Potencia, velocidad y `kerf` los da la persona, de una prueba en su máquina: no los inventes. Compruébalo después con cnc(do="laser"). No graba ni manda nada a la máquina.
+
+- `part`* (texto): Pieza de plancha
+- `kerf`* (número; de 0 a 5): Ancho de corte medido, mm
+- `cut_power`* (número; de 0 a 100): Potencia, %
+- `cut_speed`* (número; de 0 a 100000): mm/min
+- `passes` (entero; de 1 a 50; por defecto `1`)
+- `mode` (`M3` / `M4`; por defecto `"M4"`): M4 baja la potencia al frenar; M3 la deja fija
+- `lead` (número; de 0 a 20; por defecto `2`): Entrada desde el recorte, mm
+- `max_s` (número; de 0 a 100000; por defecto `1000`): S a plena potencia: $30 de GRBL
+- `name` (texto)
+
+`cnc({"do": "laser_program", "part": "p_1a2b3c4d", "kerf": 0.15, "cut_power": 90, "cut_speed": 300})`  
 
 ### cnc(do="machine")
 *Mover la fresadora simulada* · acción sobre archivos o el historial

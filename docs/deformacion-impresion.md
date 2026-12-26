@@ -1,43 +1,38 @@
-# Simulador de deformaciones de impresión 3D
+# Deformación al imprimir
 
-**Estado: planeado, sin empezar (24-12-2026).** El dueño del proyecto lo quiere hacer; va después de la robótica. No hay código todavía.
+**Estado (26-12-2026):** calcula los milímetros y aprende de medidas propias. Falta medir en una impresora de la casa, compensar la pieza y meterlo en `print.explore`. Cómo medir: [medir-deformacion.md](medir-deformacion.md).
 
-## Para qué
-Saber antes de gastar plástico cuánto se deforma una pieza al imprimirla, dónde se despega y qué cambiar. Con eso se pueden imprimir formas difíciles y subir la velocidad hasta donde la pieza aguante. Quien lo usa es la IA: pide el cálculo, compara y propone; la persona mira y decide.
+## Cómo calcula
+`fea.warp` (`plugins/fea/warp.py` y `layers.py`):
+1. Gira la pieza a su postura de impresión y la parte en capas de cubos. Las caras horizontales grandes caen justo entre dos capas.
+2. Imprime de abajo arriba, pegada a la cama. Cada capa nace con los nudos de abajo donde ya se movieron y los de arriba en su sitio del archivo, que es donde pone el plástico la impresora. Bajo un voladizo supone un soporte.
+3. Cada capa encoge al enfriarse. Al final suelta la cama y la pieza se curva.
 
-## Qué pasa de verdad
-Cada capa entra caliente, se enfría y encoge, pero la de abajo, ya fría, no la deja. Esa tensión se acumula, dobla la pieza y levanta las esquinas. Al soltarla de la cama se deforma otro poco. Influyen el plástico, la temperatura de boquilla, cama y ambiente, el ventilador, el tiempo entre capas, la forma y el agarre a la cama.
+Lo que encoge una capa a la altura `z` es `A · (1 − e^(−z/25 mm))`, con `A = 7,83e-3 · (capa/0,254)^0,427`. Las de abajo siguen calientes y tiran menos. Solo es la parte que curva; el encogimiento general lo corrige el laminador.
 
-## Lo que ya hay
-- `plugins/print/gcode.py`: lee el G-code (cada cordón con su sitio, ancho, alto y tipo, por capas).
-- `plugins/print/motion.py`: planifica como el firmware y da cuándo pasa la boquilla por cada sitio.
-- `plugins/print/explore.py` (`print.explore`): lamina varias combinaciones y elige las tres mejores. Hoy no sabe de deformación.
-- `plugins/fea/`: malla con Gmsh, cálculo lineal propio en memoria y CalculiX para lo demás. Admite piezas esculpidas.
-- `plugins/fits/`: probetas y registro de qué salió bien con cada impresora. El mismo patrón sirve para calibrar.
+## De dónde sale
+De 33 combinaciones de tamaño y capa, dos piezas de cada una, impresas en ABS en una Dimension Elite con cámara a 75 °C y medidas con escáner: [Armillotta, Bellotti y Cavallaro, 2018](https://bura.brunel.ac.uk/bitstream/2438/25747/1/FullText.pdf) ([doi](https://doi.org/10.1016/j.rcim.2017.09.007)), tablas 2 y 5. El escáner daba 0,2 mm incluso en lo recto (textura y ruido): se resta como parte de la medida, no de la pieza.
 
-## Lo que falta
-- Datos térmicos de cada plástico en `core/materials.py`: dilatación, temperatura de reblandecimiento, conductividad, calor específico y rigidez según la temperatura. Con su fuente.
-- Añadir material al cálculo capa a capa.
-- Agarre a la cama y su fallo.
+| Comprobación | Resultado |
+|---|---|
+| Las 33, con el ajuste hecho | 10,5 % de error medio, 32 % el peor |
+| Dos piezas iguales entre sí | 6,9 % |
+| Tamaños no usados para ajustar | del 8 % (largo 140) al 21 % (alto 1,5; peor caso 48 %) |
+| Barra con encogimiento lineal contra la fórmula de la viga | a menos del 3 % |
+| T, L y placa con agujero al afinar la rejilla | cambian menos del 15 % |
 
-## Pasos
-1. **Mapa de riesgo, en segundos.** Tiempo por capa, superficie apoyada, esquinas, masas gruesas, voladizos y puentes. Solo ordena zonas por peligro; no da milímetros.
-2. **Deformación por capas, en milímetros.** Grupos de capas que se activan en orden, cada uno con su encogimiento (método de deformación inherente). Después, soltar la pieza de la cama. Objetivo: un resultado en minutos.
-3. **Calibración.** Una pieza de prueba que se imprime y se mide con un calibre; los datos se guardan por impresora, plástico y perfil.
-4. **Compensación.** Deformar la pieza al revés, volver a calcular y repetir hasta que quede dentro de la tolerancia. Las caras de unión y los agujeros no se tocan sin decirlo.
-5. **Optimización.** `print.explore` descarta lo que se deforma demasiado y busca velocidad, temperatura, ventilador, orientación y borde con ese límite.
+## Otros plásticos
+Se escala por lo que dilata y por los grados que se enfría ya rígido. **No está comprobado**: sale como `estimated` y solo vale para comparar. PLA, PETG y ABS; el nailon y el TPU se rechazan porque no hay datos.
 
-## Cómo se sabrá que vale
-- Contra cuentas a mano: una tira de dos capas con distinto encogimiento se curva según la fórmula de Timoshenko; una pieza sujeta por todas partes tiene la tensión `E·α·ΔT`.
-- El resultado apenas cambia al partir las capas más finas.
-- Contra piezas impresas y medidas, incluidas algunas que no se usaron para calibrar. **Sin esto no se presentan los milímetros como fiables.**
+Se buscaron más medidas publicadas y no se pudieron usar: el [estudio de 2025 con PLA](https://www.mdpi.com/1996-1944/18/19/4537) y el [de ABS de 2021](https://www.mdpi.com/2073-4360/13/21/3849) no dan en el texto lo necesario para repetirlos. No se encontró ninguna tabla abierta de PLA o PETG con medidas de la pieza y deformación.
 
 ## Límites que se dicen siempre
-- Sin calibrar sirve para comparar opciones, no para dar milímetros. Todo sale como borrador.
-- Cada bobina, humedad e impresora cambia el resultado.
-- No ve atascos, capas que no pegan ni fallos de la máquina.
+- Pieza maciza. No ve el relleno, el ventilador, la velocidad, la temperatura de la cama ni una esquina que se despega.
+- `bed_pull` dice dónde tira más de la cama, sin cifra: justo en el borde crece sin parar al afinar.
+- Todo sale como borrador.
 
-## Referencias
-- [Estudio de 2025 con PLA desde el G-code](https://mdpi.com/1996-1944/18/19/4537): activación en el tiempo, enfriado y despegue; alrededor de un 10,6 % de diferencia con lo medido. Usa programas comerciales.
-- [OpenAM-SimCCX](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12608665/): activación por capas con CalculiX, abierto, para sinterizado y no para FDM. Comprobar su licencia antes de mirar código.
-- Por decidir al empezar: si se activa material con CalculiX o con el cálculo propio en memoria.
+## Lo que falta
+1. **Medidas propias**, y con ellas saber el error de verdad.
+2. **Compensar:** deformar la pieza al revés y volver a calcular. Las caras de unión y los agujeros no se tocan sin decirlo.
+3. **`print.explore`** con este límite: orientación, material y capa.
+4. El tiempo entre capas desde el G-code, y el agarre a la cama con su fallo.

@@ -677,6 +677,11 @@ def _stale(doc: Document, head: dict[str, Any], app: Any = None) -> str | None:
         if current is None:
             return "Falta la pieza, el estudio, el material o sus propiedades térmicas."
         return None if current == head.get("design") else "Cambiaron el material, las condiciones de calor, las fijaciones o las cargas."
+    if summary.get("kind") == "warp":
+        from .warp import design_key_for
+
+        current = design_key_for(doc, head.get("definition") or {})
+        return "La pieza ya no existe." if current is None else None if current == head.get("design") else "Cambió la forma de la pieza o su postura al imprimir."
     if summary.get("kind") == "modes":
         from ..motion.simulate import design_key as motion_design
         from ..motion.simulate import header as run_header
@@ -758,6 +763,8 @@ def listing(app: Any) -> list[dict[str, Any]]:
             row.update({"max_temperature": _summary_value(s, "max_temperature"), "min_temperature": _summary_value(s, "min_temperature"),
                         "softening_exceeded": (s.get("softening") or {}).get("exceeded"),
                         "heat_balance_error_percent": (s.get("heat_balance") or {}).get("error_percent")})
+        elif kind == "warp":
+            row.update({"warp_mm": s.get("warp_mm"), "basis": s.get("basis")})
         out.append(row)
     return sorted(out, key=lambda r: -r["created"])
 
@@ -832,8 +839,8 @@ class ShowParams(ResultParams):
     study: str | None = Field(None, description="Cambiar de estudio; enseña su último resultado si lo tiene")
     part: str | None = Field(None, description="Enseñar solo esta pieza, del mismo cálculo si está en él")
     all: bool | None = Field(None, description="true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada")
-    kind: Literal["stress", "modes", "buckling", "thermal"] | None = Field(None, description="Tipo de simulación: enseña el último de ese tipo, o ninguno si falta")
-    field: Literal["von_mises", "displacement", "plastic", "layers", "temperature"] | None = Field(None, description="Qué se pinta. plastic, layers y temperature solo si el resultado los tiene")
+    kind: Literal["stress", "modes", "buckling", "thermal", "warp"] | None = Field(None, description="Tipo de simulación: enseña el último de ese tipo, o ninguno si falta")
+    field: Literal["von_mises", "displacement", "plastic", "layers", "temperature", "lift"] | None = Field(None, description="Qué se pinta. plastic, layers, temperature y lift solo si el resultado los tiene")
     shape: int | None = Field(None, ge=1, description="Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)")
     deform: float | None = Field(None, ge=0, le=1e6, description="Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar")
     animate: bool | None = Field(None, description="Balancear entre sin carga y con carga")

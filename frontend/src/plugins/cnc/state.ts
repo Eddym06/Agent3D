@@ -10,11 +10,13 @@ export type Zero = "top_center" | "top_corner" | "bottom_center" | "bottom_corne
 export interface Shape { number: number; diameter: number; type: "flat" | "ball" | "bull" | "face" | "drill" | "vee" | "tap"; corner: number; angle: number; flutes: number; cut_length: number; stickout: number; assumed: string[] }
 export interface CutWarning { code: string; level: "high" | "medium"; message: string; fix: string; line: number; count: number; time_s: number; at: Vec | null }
 export interface Zone { kind: "gouge" | "left"; area_mm2: number; max_mm: number; at: Vec }
+export interface Released { smaller_max_mm: number; bigger_max_mm: number; size: [number, number]; released_s: number }
 export interface Report {
+  /** Solo en el láser. */ kind?: "laser"; kerf: number; cut_mm: number; marked_mm: number; released: Released[]; scraps: number; cut_power: number | null; cut_speed: number | null;
   id: string; file: string; /** Dónde está el programa en el servidor. */ path: string; part: string; name: string; material: string | null; side: string; stock: Vec; zero: Zero; zero_at: Vec; grip: number; assumed: string[];
   time_s: number; cutting_s: number; rapid_s: number; tool_changes: number; removed_mm3: number; removed_percent: number; power_W: number | null; resolution_mm: number;
   match: { gouge_max_mm: number; gouge_mm3: number; left_max_mm: number; left_mm3: number; around_mm3: number; zones: Zone[] };
-  tools: { tool: number; time_s: number }[]; shapes: Shape[]; warnings: CutWarning[]; note: string; machine: { name: string };
+  tools: { tool: number; time_s: number }[]; shapes: Shape[]; warnings: CutWarning[]; note: string; machine: { name: string; max_s?: number };
 }
 
 /** El material que queda, celda a celda, y todos los movimientos con su hora. */
@@ -60,15 +62,23 @@ export class Cut implements Cells {
 }
 
 export const SPEEDS = [1, 10, 60];
-export interface Setup { file: string; fileName: string; part: string; stock: [number | null, number | null, number | null]; zero: Zero | ""; diameters: Record<number, number> }
-const blank: Setup = { file: "", fileName: "", part: "", stock: [null, null, null], zero: "", diameters: {} };
-export const useCnc = create<{ machine: "print" | "mill"; setup: Setup; report: Report | null; cut: Cut | null; code: string[]; time: number; playing: boolean; speed: number; compare: boolean; busy: boolean }>(
+export interface Setup { file: string; fileName: string; part: string; kerf: number | null; power: number | null; pace: number | null; stock: [number | null, number | null, number | null]; zero: Zero | ""; diameters: Record<number, number> }
+const blank: Setup = { file: "", fileName: "", part: "", kerf: null, power: null, pace: null, stock: [null, null, null], zero: "", diameters: {} };
+export type Machine = "print" | "mill" | "laser";
+export const useCnc = create<{ machine: Machine; setup: Setup; report: Report | null; cut: Cut | null; code: string[]; time: number; playing: boolean; speed: number; compare: boolean; busy: boolean }>(
   () => ({ machine: "print", setup: blank, report: null, cut: null, code: [], time: 0, playing: false, speed: 10, compare: false, busy: false }));
 
-export const isMill = () => useCnc.getState().machine === "mill";
+/** La fresadora o el láser: los dos siguen un archivo. */
+export const isMill = () => useCnc.getState().machine !== "print";
 /** Los paneles se deciden con el almacén principal: un toque hace que se vuelvan a mirar. */
 const touch = () => useStore.setState({});
-export const choose = (machine: "print" | "mill") => { useCnc.setState({ machine, playing: false }); touch(); };
+export const machineOf = (r: Report): Machine => (r.kind === "laser" ? "laser" : "mill");
+export const choose = (machine: Machine) => {
+  const { report } = useCnc.getState();
+  if (report && machine !== "print" && machineOf(report) !== machine) close();
+  useCnc.setState({ machine, playing: false });
+  touch();
+};
 export const setSetup = (p: Partial<Setup>) => useCnc.setState((s) => ({ setup: { ...s.setup, ...p } }));
 export const seek = (time: number, playing = false) => useCnc.setState({ time, playing });
 export function close() { useCnc.setState({ report: null, cut: null, code: [], playing: false, time: 0, compare: false }); touch(); }
@@ -78,23 +88,25 @@ export async function load(file: File) { setSetup({ file: await upload(file), fi
 
 /** El resultado llega con el evento, lo pida la persona o la IA. */
 export async function simulate(part: string) {
-  const { setup } = useCnc.getState(), stock = setup.stock.every((v) => v) ? setup.stock : null;
+  const { setup, machine } = useCnc.getState(), stock = setup.stock.every((v) => v) ? setup.stock : null;
   useCnc.setState({ busy: true });
   try {
-    await runJob("cnc.simulate", { file: setup.file, part, stock, zero: setup.zero || null, tools: Object.entries(setup.diameters).map(([number, diameter]) => ({ number: Number(number), diameter })) });
+    if (machine === "laser") await runJob("cnc.laser", { file: setup.file, part, kerf: setup.kerf, ...(setup.power && setup.pace ? { cut_power: setup.power, cut_speed: setup.pace } : {}) });
+    else await runJob("cnc.simulate", { file: setup.file, part, stock, zero: setup.zero || null, tools: Object.entries(setup.diameters).map(([number, diameter]) => ({ number: Number(number), diameter })) });
   } catch (e) { if (!(e instanceof CommandError)) throw e; } finally { useCnc.setState({ busy: false }); }
 }
 
 async function open(report: Report, then: { time: number; playing: boolean; speed: number }) {
   const now = useCnc.getState();
-  if (now.cut && now.report?.id === report.id) { useCnc.setState({ ...then, machine: "mill", compare: false }); touch(); return; }
+  if (now.cut && now.report?.id === report.id) { useCnc.setState({ ...then, machine: machineOf(report), compare: false }); touch(); return; }
   const [cut, code] = await Promise.all([fetch(`/api/x/cnc/cut/${report.id}`), fetch(`/api/x/cnc/program/${report.id}`)]);
   if (!cut.ok || !code.ok) throw new Error(String(cut.status));
   // Lo que pidió la IA queda en el panel, para que la persona pueda cambiarlo y repetir.
   const { setup } = now;
   if (setup.file !== report.path) setSetup({ file: report.path, fileName: report.file, part: report.part, diameters: {}, zero: report.assumed.includes("zero") ? "" : report.zero, stock: report.assumed.includes("stock") ? [null, null, null] : report.stock });
   else setSetup({ part: report.part });
-  useCnc.setState({ machine: "mill", report, cut: new Cut(await cut.arrayBuffer(), report.stock[2]), code: (await code.text()).split(/\r?\n/), compare: false, ...then });
+  if (report.kind === "laser") setSetup({ kerf: report.assumed.includes("kerf") ? null : report.kerf, power: report.cut_power, pace: report.cut_speed });
+  useCnc.setState({ machine: machineOf(report), report, cut: new Cut(await cut.arrayBuffer(), report.stock[2]), code: (await code.text()).split(/\r?\n/), compare: false, ...then });
   touch();
 }
 export function onCncEvent(e: Event) {

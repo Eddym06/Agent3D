@@ -22,7 +22,7 @@ En la simulación mecánica, lo siguiente es la fatiga (punto 3).
 2. Vibraciones, pandeo y calor: hechos. Falta el calor con el tiempo (cuánto tarda en calentarse) y poder poner las zonas calientes desde la pantalla; hoy se le pide a la IA.
 3. Fatiga: cuántos usos aguanta. Los datos del plástico impreso dependen de cada impresora. *DeepSeek el cálculo; dueño las probetas.*
 4. Calcular juntas de 2 a 5 piezas que se tocan, con el contacto entre ellas: hoy cada pieza se calcula sola, con las fuerzas del movimiento. Idea del 25-12-2026, sin aprobar. *DeepSeek.*
-5. Deformación de impresión, plan en `docs/deformacion-impresion.md`. **Aún no: lo hará Sonnet cuando lo diga el dueño.** Se apoya en el calor.
+5. Deformación de impresión: calcula milímetros y aprende de medidas propias (`docs/deformacion-impresion.md`). Falta que el dueño mida unas barras (`docs/medir-deformacion.md`), compensar la pieza y usarlo en `print.explore`.
 6. Piezas flexibles en movimiento: muelles, clips, mecanismos de una pieza. *Orquestador el prototipo; DeepSeek las partes.*
 
 ### Después: aire y líquidos, con simulador propio
@@ -52,13 +52,14 @@ Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 438 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 917 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 
 ## 7. Fabricación
 - [ ] Reparar STL: lo que queda además de cortar y agujerear.
-- [ ] Torno y láser con simulador del archivo final, como la fresadora.
+- [ ] Torno con simulador del archivo final, como la fresadora y el láser.
+- [ ] Láser: probar un archivo en una máquina de verdad (*dueño*), y varias piezas en una plancha.
 - [ ] Comparar dos resultados de resistencia lado a lado.
 - La búsqueda en catálogos de piezas compradas (McMaster y similares) se comentó, pero **no se ha pedido**.
 
@@ -75,7 +76,7 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Que las ESP32 ejecuten programas (E-3). *Orquestador la base; DeepSeek por partes.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
 - [ ] Modelos 3D de más piezas: tiristores, compuertas y encapsulados de chip. Su simulación ya está. *El compañero, con su agy y la skill; falta escribirle el encargo.*
-- [ ] Mandar el SG90 y la LCD a `kicad-ai-components`: `scripts/sincronizar.py --publicar`. *Dueño, dar el visto bueno.*
+- [ ] El SG90 y la LCD están propuestos en [kicad-ai-components, petición 14](https://github.com/Niko-Vanetti/kicad-ai-components/pull/14). *Falta que el compañero la acepte.*
 - [ ] Las piezas que solo traen su simulación (DRV8144 y DRV8145) esperan a que el montaje en vivo sepa usarla.
 - [ ] Montaje y soldadura (E-5) y cierre (E-6).
 
@@ -100,4 +101,4 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 1. Dar el visto bueno a cada lugar nuevo (punto 5).
 2. Quién manda en las conexiones cuando hay placa (`docs/kicad.md`): se propone KiCad.
 3. Elegir con qué modelos se prueba el trabajo de varias IA a la vez.
-4. Cuándo empieza Sonnet con la deformación de impresión.
+4. Cuándo se miden las barras de deformación, y con qué impresora y plástico.

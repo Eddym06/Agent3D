@@ -78,6 +78,8 @@ Actualizado: 26-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **ForgeDown, lenguaje de diseño propio (primera versión):** texto con medidas, caras con nombre y componentes; `docs/forgedown/`. 20 diseños en unas 1700 variantes, contrastadas con otro núcleo geométrico: ninguna salió mal sin avisar. DeepSeek acertó 24 de 24 piezas y diseñó un soporte completo en 17 turnos. Con editor de medidas en Modelo. Falta lo de su hoja de ruta.
 - **Tornillería de SolidWorks:** llega fija la que no mueve nada. En el pedal quedan 7 juntas móviles de 22, con el mismo movimiento; en otros cuatro ejemplos (rueda loca, cardán, procesador de alimentos y engranajes) sigue girando lo que debe.
 - **Un mecanismo real con una IA:** el pedal de batería de ejemplo (29 piezas, lazo de barras) se convirtió en 39 s y DeepSeek lo revisó, retocó y documentó por 0,11 $. Informe en `docs/reports/prueba-deepseek-pedal.md`.
+- **Láser simulado y programa propio** (`cnc.laser`, `cnc.laser_program`): recorta la plancha con el ancho del haz, dice qué se suelta y cuándo y mide la pieza. El programa que hace Agent3D sale a menos de 0,045 mm en tres formas, con una y tres pasadas. Sin probar en un láser de verdad.
+- **Deformación al imprimir** (`fea.warp`): 10,5 % de error medio contra 33 tamaños de ABS impresos y medidos por otros; del 8 al 21 % en tamaños no usados para ajustar. Sin comprobar en PLA y PETG.
 - **La fresadora con un CAM real:** FreeCAD 26.3 generó el G-code de una pieza del robot en linuxcnc, grbl y fanuc. En la fresadora simulada: 0 mm de más, 0 mm³ de menos y 38 828 mm³ quitados (38 838 calculados aparte). Detectó cuatro fallos puestos a propósito. No se fresó nada en una máquina real.
 
 ### Gestos
@@ -119,7 +121,7 @@ No se empieza hasta que lo actual esté completo y en `main`.
    Límites: pandeo lineal (una pieza real pandea antes); calor solo en su estado final, de una pieza, sin radiación, con el enfriamiento del aire como dato y propiedades a temperatura ambiente. Las propiedades térmicas son valores típicos de tabla. Nada se ha comparado con una pieza de verdad.
    En pantalla se elige el tipo de simulación y se ven todas las piezas de un movimiento con una sola escala, o una pulsándola. Visto en claro y oscuro con el brazo de 80 piezas y la consola limpia.
 3. **Fatiga:** cuántos usos aguanta una pieza.
-4. **Deformación de impresión:** plan en `docs/deformacion-impresion.md`; se apoya en el cálculo de calor.
+4. **Deformación de impresión:** hecha con datos publicados de ABS; faltan medidas propias y compensar la pieza (`docs/deformacion-impresion.md`).
 5. **Piezas flexibles en movimiento:** muelles, clips y mecanismos de una sola pieza.
 
 Reparto propuesto: DeepSeek, 1, 2, 3 y 5 por partes pequeñas, cada una revisada contra cuentas a mano; el 4 lo hará Claude Sonnet, cuando el dueño lo diga.
@@ -127,7 +129,7 @@ Reparto propuesto: DeepSeek, 1, 2, 3 y 5 por partes pequeñas, cada una revisada
 **Aire y líquidos (idea del dueño, para después):** simulador propio, acelerado y pensado para lo práctico: cuánto empuja y frena el aire a una pieza (un alerón), cómo entra y se mueve por una carcasa y cuánto calor retira de los componentes; con líquidos, lo mismo en tubos, canales y depósitos. Su precisión se mide contra casos publicados y contra un programa de referencia, y se dice en cada resultado.
 
 ## Ideas para después
-- **Simulador de deformaciones de impresión** (lo quiere el dueño, después de la robótica): plan en `docs/deformacion-impresion.md`.
+- **Compensar la deformación de impresión** (deformar la pieza al revés), cuando haya medidas propias.
 
 Motivo escrito en cada versión. Traducir los avisos del servidor y comparar dos resultados de resistencia lado a lado.
 

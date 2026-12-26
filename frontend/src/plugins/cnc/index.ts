@@ -1,4 +1,4 @@
-/** La fresadora de Producir: sigue el archivo final antes de llevarlo a la máquina de verdad. */
+/** La fresadora y el láser de Producir: siguen el archivo final antes de llevarlo a la máquina de verdad. */
 import { t } from "../../core/i18n";
 import { run } from "../../core/api";
 import { definePlugin } from "../../core/plugins";
@@ -8,8 +8,8 @@ import { CutBar, MachinePanel, ProgramPanel, ResultPanel, ToolsPanel } from "./p
 import { Stage } from "./Stage";
 import { choose, isMill, load, onCncEvent, setSetup, useCnc } from "./state";
 
-const modes = ["produce"], done = () => isMill() && useCnc.getState().cut !== null;
-const bench = async () => { useStore.getState().patchSession({ mode: "produce" }); await run("view.set", { mode: "produce" }); choose("mill"); };
+const modes = ["produce"], tools = () => done() && useCnc.getState().report?.kind !== "laser", done = () => isMill() && useCnc.getState().cut !== null;
+const bench = async () => { useStore.getState().patchSession({ mode: "produce" }); await run("view.set", { mode: "produce" }); if (!isMill()) choose("mill"); };
 
 export default definePlugin({
   id: "cnc",
@@ -25,7 +25,7 @@ export default definePlugin({
     { id: "cnc.stage", slot: "overlay", title: t("cnc.mill"), order: 10, component: Stage, modes, when: isMill },
     { id: "cnc.program", slot: "right", title: t("cnc.program"), order: 1, component: ProgramPanel, modes, when: isMill },
     { id: "cnc.result", slot: "right", title: t("cnc.result"), order: 2, component: ResultPanel, modes, when: done },
-    { id: "cnc.tools", slot: "right", simple: "fold", title: t("cnc.tools"), order: 3, component: ToolsPanel, modes, when: done },
+    { id: "cnc.tools", slot: "right", simple: "fold", title: t("cnc.tools"), order: 3, component: ToolsPanel, modes, when: tools },
     { id: "cnc.track", slot: "bottom", title: t("cnc.track"), order: 10, component: CutBar, modes, when: done },
   ],
 });

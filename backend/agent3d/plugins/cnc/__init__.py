@@ -296,6 +296,9 @@ def machine_(ctx: Context, p: MachineParams) -> dict[str, Any]:
     tools = np.frombuffer(raw, "<u2", n, tail - 2 * n - 2 * n % 4)
     now = {"time_s": round(t, 3), "total_s": out["time_s"], "line": int(line[i]), "code": text[int(line[i]) - 1].strip()[:200] if int(line[i]) <= len(text) else "", "position": [round(float(v), 3) for v in spot],
            "tool": int(tools[i]), "doing": KINDS[kind], "feed_mm_min": None if kind == RAPID else round(float(feed[i]), 1), "rpm": round(abs(float(spin[i])))}
+    if out.get("kind") == "laser":
+        now |= {"power_percent": round(100 * now.pop("rpm") / out["machine"]["max_s"], 1) if now["doing"] == "cut" else 0}
+        del now["tool"]
     ctx.emit("cnc.machine", {"simulation": out, "time_s": t, "play": p.play, "speed": p.speed})
     return now
 
@@ -314,3 +317,6 @@ def program_(key: str, request: Request) -> FileResponse:
     if not re.fullmatch(r"[0-9a-f]{12}", key) or not path.is_file():
         raise NotFound("simulation", key, [])
     return FileResponse(path, media_type="text/plain; charset=utf-8")
+
+
+from . import laser  # noqa: E402, F401  registra los comandos del láser

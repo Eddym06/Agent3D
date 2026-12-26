@@ -11,7 +11,7 @@ import {
   activeStudy, change, type Fixture, type FixtureKind, infoOf, install, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, type Quality, type ResultInfo, show, solve, type Study,
   together, useFea, useShared,
 } from "./state";
-import { bucklingOf, type BucklingSummary, type ShapeInfo, type ShapesSummary, shapesOf, type Spot, thermalOf, type ThermalSummary } from "./result";
+import { bucklingOf, type BucklingSummary, type ShapeInfo, type ShapesSummary, shapesOf, type Spot, thermalOf, type ThermalSummary, warpOf, type WarpSummary } from "./result";
 import "./fea.css";
 
 const LOAD_ICON: Record<LoadKind, IconType> = { force: ArrowsDownUp, pressure: ArrowsIn, moment: ArrowClockwise };
@@ -232,7 +232,7 @@ export function ViewPanel() {
           {parts.map((p) => <option key={p} value={p}>{names?.[p]?.name ?? p}</option>)}
         </select>
       )}</Field>}
-      {info ? parts.length > 1 && <p className="muted">{t("fea.clickPart")}</p> : <p className="muted">{t(kind === "thermal" ? "fea.askHeat" : study ? "fea.notYet" : "fea.askStudy")}</p>}
+      {info ? parts.length > 1 && <p className="muted">{t("fea.clickPart")}</p> : <p className="muted">{t(kind === "thermal" ? "fea.askHeat" : kind === "warp" ? "fea.askWarp" : study ? "fea.notYet" : "fea.askStudy")}</p>}
     </>
   );
 }
@@ -242,7 +242,7 @@ export function SolvePanel() {
   const study = useStudy(), kind = kindOf(results, useShared()), done = results.some((r) => r.kind === kind && r.study === study?.id);
   if (!tools || !study) return null;
   if (!tools.available) return <ToolsMissing />;
-  if (kind === "thermal") return <p className="muted">{t("fea.askHeat")}</p>;
+  if (kind === "thermal" || kind === "warp") return <p className="muted">{t(kind === "warp" ? "fea.askWarp" : "fea.askHeat")}</p>;
   // Una pieza vibra sin que nadie la empuje: ahí sobran las cargas.
   const missing = kind === "modes" ? study.missing.filter((m) => m !== "Falta una carga.") : study.missing;
   return (
@@ -266,7 +266,7 @@ export function ResultActions() {
 }
 
 /** Encuadra el punto y enseña el campo del que se habla. */
-function goTo(part: string, spot: Spot, field: "von_mises" | "displacement" | "layers" | "temperature") {
+function goTo(part: string, spot: Spot, field: "von_mises" | "displacement" | "layers" | "temperature" | "lift") {
   show({ field, visible: true });
   const scene = getScene(), object = scene?.partObject(part);
   if (!scene || !object) return;
@@ -362,6 +362,25 @@ function Heat({ s }: { s: ThermalSummary }) {
   );
 }
 
+/** Deformación al imprimir: cuánto se curva, y de dónde sale ese número. */
+function Warp({ s }: { s: WarpSummary }) {
+  const blind = s.calibration.blind_error_percent;
+  return (
+    <>
+      <div className="fea-verdict">
+        <b className="mono">{sig(s.warp_mm)}<small> mm</small></b>
+        <div><strong>{t("fea.warps")}</strong><small>{t(`fea.warp.${s.basis}`, { n: s.calibration.pieces })}</small></div>
+      </div>
+      <dl className="fea-figures">
+        <Figure label={t("fea.warpTop")} value={sig(s.worst.value)} unit="mm" tip={t("fea.goMove")} onClick={() => goTo(s.part, s.worst, "lift")} />
+        <Figure label={t("fea.warpPull")} value="" unit="" tip={t("fea.goPull")} onClick={() => goTo(s.part, s.bed_pull, "lift")} />
+        <Figure label={`${s.material_name}, ${t("fea.warpAir")}`} value={num(s.air, 0)} unit="°C" />
+        {blind !== undefined && <Figure label={t("fea.warpBlind")} value={num(blind, 0)} unit="%" />}
+      </dl>
+    </>
+  );
+}
+
 /** Vibraciones: la primera arriba, y la lista para verlas una a una en la escena. */
 function Shapes({ s, infos }: { s: ShapesSummary; infos: ShapeInfo[] }) {
   const hit = new Set([...s.crossings, ...s.resonances].map((x) => x.mode));
@@ -417,9 +436,9 @@ function Single() {
     if (box && side) side.scrollBy({ top: box.getBoundingClientRect().top - side.getBoundingClientRect().top, behavior: reducedMotion() ? "auto" : "smooth" });
   }, [r, awaited]);
   if (!r) return null;
-  const s = r.summary, shapes = shapesOf(r), bends = bucklingOf(r), hot = thermalOf(r), info = results.find((x) => x.result === r.id), list = results.filter((x) => x.part === info?.part && x.kind === info.kind);
-  const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${x.kind === "thermal" ? `${num(x.max_temperature ?? 0, 0)} °C` : x.kind === "buckling" ? (x.load_factor ? `× ${sig(x.load_factor)}` : t("fea.noBend")) : x.first_mode_hz ? `${sig(x.first_mode_hz)} Hz` : `${sig(x.max_von_mises ?? 0)} MPa`}${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
-  const strength = shapes || bends || hot ? null : s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
+  const s = r.summary, shapes = shapesOf(r), bends = bucklingOf(r), hot = thermalOf(r), bent = warpOf(r), info = results.find((x) => x.result === r.id), list = results.filter((x) => x.part === info?.part && x.kind === info.kind);
+  const label = (id: string) => { const x = list.find((y) => y.result === id)!; return `${new Date(x.created * 1000).toLocaleTimeString(document.documentElement.lang || "es", { hour: "2-digit", minute: "2-digit" })} · ${x.material_name} · ${x.kind === "warp" ? `${sig(x.warp_mm ?? 0)} mm` : x.kind === "thermal" ? `${num(x.max_temperature ?? 0, 0)} °C` : x.kind === "buckling" ? (x.load_factor ? `× ${sig(x.load_factor)}` : t("fea.noBend")) : x.first_mode_hz ? `${sig(x.first_mode_hz)} Hz` : `${sig(x.max_von_mises ?? 0)} MPa`}${x.stale ? ` · ${t("fea.staleShort")}` : ""}`; };
+  const strength = shapes || bends || hot || bent ? null : s.strength.basis === "yield" ? s.strength.yield : s.strength.basis === "ultimate" ? s.strength.ultimate : null;
   return (
     <>
       {info && (
@@ -430,7 +449,7 @@ function Single() {
         </div>
       )}
       {info?.stale && <p className="fea-warn"><Warning size={14} weight="fill" aria-hidden />{t("fea.stale", { why: info.stale_reason ?? "" })}</p>}
-      {shapes ? <Shapes s={shapes} infos={r.shapes ?? []} /> : bends ? <Buckling s={bends} infos={r.shapes ?? []} /> : hot ? <Heat s={hot} /> : <><Verdict />
+      {shapes ? <Shapes s={shapes} infos={r.shapes ?? []} /> : bends ? <Buckling s={bends} infos={r.shapes ?? []} /> : hot ? <Heat s={hot} /> : bent ? <Warp s={bent} /> : <><Verdict />
       <Figures>
       <dl className="fea-figures">
         {s.max_away ? (
@@ -450,7 +469,7 @@ function Single() {
       {s.warnings.length > 0 && <ul className="fea-warnings" aria-label={t("fea.warnings")}>{s.warnings.map((w) => <li key={w}><Warning size={14} weight="fill" aria-hidden /><span>{w}</span></li>)}</ul>}
       {s.convergence?.settled && <p className="muted">{s.convergence.message}</p>}
       <Fold title={t("fea.test")}><p>{s.physical_test}</p></Fold>
-      {!shapes && !bends && !hot && <Fold title={t("fea.reactions")}>
+      {!shapes && !bends && !hot && !bent && <Fold title={t("fea.reactions")}>
         <dl className="fea-figures">{s.reactions.map((x, i) => <Figure key={x.fixture ?? i} label={x.name} value={sig(x.magnitude)} unit="N" />)}</dl>
         {s.equilibrium_error_percent !== null && <p>{t("fea.balance", { n: num(s.equilibrium_error_percent, 2) })}</p>}
       </Fold>}

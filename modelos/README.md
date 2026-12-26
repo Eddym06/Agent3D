@@ -6,7 +6,7 @@ Código que construye las impresoras del simulador (banco Producir) y el torno y
 cd modelos; npm install
 node bambu-a1/modelo.mjs                        # construye modelo.glb
 node ver.mjs bambu-a1/modelo.glb                # impresoras: comprueba medidas y recorridos y saca vistas.jpg y detalle.jpg
-node ver-maquina.mjs torno/modelo.glb           # torno y fresadora: además, choques entre partes en cada pose de la ficha
+node ver-maquina.mjs torno/modelo.glb           # torno, fresadora y láser: además, choques entre partes en cada pose de la ficha
 node empaquetar.mjs bambu-a1/modelo.glb ../frontend/src/plugins/print/models/bambu-a1.glb
 ```
 

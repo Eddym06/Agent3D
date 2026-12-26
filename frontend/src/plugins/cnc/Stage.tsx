@@ -6,7 +6,7 @@ import { useStore } from "../../core/store";
 import { Chips, Kit } from "../making/machines";
 import { Remains } from "../making/show";
 import { keepView } from "../viewer/state";
-import { millFor } from "./rig";
+import { laserFor, millFor } from "./rig";
 import { type Cut, type Report, seek, useCnc } from "./state";
 
 /** Del bloque al mundo, para llevar la cámara a un punto del programa. */
@@ -41,13 +41,13 @@ export function Stage() {
     const kit = new Kit(), doc = useStore.getState().document, part = doc?.parts[report.part], m = part?.material ? doc!.materials[part.material] : undefined;
     const colour = new Color(part?.color ?? m?.color ?? "#9aa3ab"), metal = m?.metalness ?? 0, isMetal = metal > 0.3;
     const raw = colour.clone().lerp(new Color(isMetal ? "#4a4643" : "#6f6250"), 0.42).multiplyScalar(0.86), fresh = colour.clone().lerp(new Color("#e4e8ea"), isMetal ? 0.3 : 0.12);
-    const ready = millFor(kit, report.stock, report.grip, report.shapes);
+    const laser = report.kind === "laser", ready: Promise<Awaited<ReturnType<typeof laserFor>> | Awaited<ReturnType<typeof millFor>>> = laser ? laserFor(kit, report.stock) : millFor(kit, report.stock, report.grip, report.shapes);
     const stop = withScene((scene) => {
       let gone = false, clean = () => {};
       for (const id of scene.partIds()) scene.setTransientVisibility(id, "hidden");
       void ready.then((rig) => {
         if (gone) return;
-        const [sx, sy, sz] = report.stock, block = new Group(), left = new Remains<Cut>(kit, cut, raw, fresh, 0.72, metal * 0.45), chips = new Chips(kit, Math.max(sx, sy, sz) * 0.4, `#${fresh.getHexString()}`, isMetal, false), marks = difference(kit, cut);
+        const [sx, sy, sz] = report.stock, block = new Group(), left = new Remains<Cut>(kit, cut, raw, fresh, 0.72, metal * 0.45), chips = new Chips(kit, Math.max(sx, sy, sz) * 0.4, `#${fresh.getHexString()}`, isMetal, laser), marks = difference(kit, cut);
         const radius = new Map(report.shapes.map((t) => [t.number, t.diameter / 2]));
         place = new Vector3(-sx / 2, -sy / 2, rig.bed);
         block.position.copy(place);
@@ -65,19 +65,19 @@ export function Stage() {
             seek(next, next < cut.total);
             s = useCnc.getState();
           }
-          const now = cut.sample(s.time), at = new Vector3(...now.at).add(place), working = s.playing && now.kind === "cut" && now.at[2] < sz && now.spin !== 0;
-          const flying = chips.update(dt, working ? at : null, radius.get(now.tool) ?? 3);
+          const now = cut.sample(s.time), at = new Vector3(...now.at).add(place), working = s.playing && now.kind === "cut" && (laser || now.at[2] < sz) && now.spin !== 0;
+          const flying = chips.update(dt, working ? at : null, radius.get(now.tool) ?? (laser ? 0.5 : 3));
           if (!dirty && !flying) return;
           dirty = false;
           if (s.playing && now.spin) spin += dt * 22 * Math.sign(now.spin);
           left.seek(s.compare ? Infinity : s.time);
           marks.visible = s.compare;
           // Al comparar, la herramienta se aparta para no tapar la pieza.
-          rig.move(s.compare ? new Vector3(-sx * 0.2, sy / 2 + 60 * rig.scale, rig.bed + sz + 60 * rig.scale) : at, now.tool, spin);
+          rig.move(s.compare ? new Vector3(-sx * 0.2, sy / 2 + 60 * rig.scale, rig.bed + sz + 60 * rig.scale) : at, now.tool, spin, now.kind === "cut" && now.spin !== 0);
           stand.moved = true;
           scene.invalidate();
         });
-        const r = Math.max(Math.max(sx, sy, sz) * 2.6, 200 * rig.scale), z = rig.bed + sz + 20 * rig.scale;
+        const r = Math.max(Math.max(sx, sy, sz) * (laser ? 1.5 : 2.6), (laser ? 330 : 200) * rig.scale), z = rig.bed + sz + 20 * rig.scale;
         void scene.flyTo({ target: [0, 0, z], position: [r * 0.55, -r * 1.05, z + r * 0.55] });
         clean = () => { frames(); unsubscribe(); off(); };
         scene.invalidate();

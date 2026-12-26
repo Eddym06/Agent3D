@@ -13,9 +13,9 @@ export type ModelKind = "linear" | "plastic" | "hyperelastic";
 export type Quality = "draft" | "normal" | "fine";
 export interface Fixture { id: string; name: string; kind: FixtureKind; faces: string[] }
 export interface Load { id: string; name: string; kind: LoadKind; faces: string[]; value: number; unit: string; direction: Vec3 | null; world_direction: Vec3 | null; way: string | null }
-export type Kind = "stress" | "modes" | "buckling" | "thermal";
-export const KINDS: Kind[] = ["stress", "modes", "buckling", "thermal"];
-export interface ResultInfo { result: string; study: string | null; part: string; kind: Kind; batch?: string; title: string; created: number; quality: Quality; draft: boolean; model: ModelKind; material_name: string; max_von_mises: number | null; first_mode_hz?: number; load_factor?: number | null; max_temperature?: number; factor: number | null; factor_away?: number; stale: boolean; stale_reason: string | null }
+export type Kind = "stress" | "modes" | "buckling" | "thermal" | "warp";
+export const KINDS: Kind[] = ["stress", "modes", "buckling", "thermal", "warp"];
+export interface ResultInfo { result: string; study: string | null; part: string; kind: Kind; batch?: string; title: string; created: number; quality: Quality; draft: boolean; model: ModelKind; material_name: string; max_von_mises: number | null; first_mode_hz?: number; load_factor?: number | null; max_temperature?: number; warp_mm?: number; factor: number | null; factor_away?: number; stale: boolean; stale_reason: string | null }
 export interface Study {
   id: string; name: string; part: string; part_name: string | null; material: string | null; model: ModelKind; gravity: Vec3 | null;
   fixtures: Fixture[]; loads: Load[]; lost_faces: string[]; missing: string[]; results: ResultInfo[];
@@ -112,10 +112,10 @@ export async function install() {
   }
 }
 
-const COMMAND: Record<Exclude<Kind, "thermal">, string> = { stress: "fea.solve", modes: "fea.modes", buckling: "fea.buckling" };
+const COMMAND: Record<Exclude<Kind, "thermal" | "warp">, string> = { stress: "fea.solve", modes: "fea.modes", buckling: "fea.buckling" };
 export async function solve(study: string, kind: Kind = "stress") {
   const { quality, converge } = get();
-  if (kind === "thermal") return;
+  if (kind === "thermal" || kind === "warp") return;
   set({ busy: true });
   try {
     set({ awaited: (await runJob<{ result: string }>(COMMAND[kind], { study, quality, ...(kind === "stress" ? { converge } : {}) })).result });
