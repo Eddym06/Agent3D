@@ -54,6 +54,9 @@ function plain(spec: TypeSpec, room?: Room): Model {
 export const LED_COLORS: Record<string, string> = { red: "#ff3b30", green: "#3dff6a", blue: "#3f7bff", white: "#f4f7ff", yellow: "#ffd23b" };
 export const ledColor = (c: Component, spec: TypeSpec) => LED_COLORS[String(c.props.color ?? spec.props.color?.default)] ?? LED_COLORS.red!;
 
+/** Cuánto se ve brillar. El ojo no ve la corriente en línea recta: con un décimo aún parece bien encendido. */
+export const brightness = (s: DeviceState | null) => Math.round(Math.sqrt(s?.light ?? 0) * 20) / 20;
+
 /** Un LED: su bombilla brilla según la corriente. */
 function led(spec: TypeSpec, color: string, room?: Room): Model {
   const k = new Kit(), glow = mat(color, 0.35), [w, h] = room?.size ?? spec.size, [x, y] = room?.center ?? [0, 0], r = Math.min(Math.max(w, h) / 2, 2.5);
@@ -63,8 +66,7 @@ function led(spec: TypeSpec, color: string, room?: Room): Model {
   glow.emissiveIntensity = 0;
   let last = 0;
   return k.done((state) => {
-    // El ojo no ve la corriente en línea recta: con un décimo aún se ve bien encendido
-    const light = Math.round(Math.sqrt((state as DeviceState | null)?.light ?? 0) * 20) / 20;
+    const light = brightness(state as DeviceState | null);
     if (light === last) return false;
     last = light;
     glow.emissiveIntensity = light * 2.5;

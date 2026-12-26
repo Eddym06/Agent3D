@@ -1,10 +1,10 @@
 /** Componentes con modelo propio: `library/TIPO/modelo.glb`, uno por carpeta. Añadir uno no toca este archivo; solo lo que se mueve o se enciende. */
-import { CanvasTexture, Group, type Material, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, SRGBColorSpace } from "three";
+import { CanvasTexture, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, SRGBColorSpace } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CASTER_LAYER } from "../viewer/ground";
 import { drawLcd } from "./lcd";
-import type { Model } from "./models";
-import type { BatteryState, BoardState, Component, DriverState, LcdState, MotorState, SensorState, ServoState, TypeSpec } from "./types";
+import { brightness, ledColor, type Model } from "./models";
+import type { BatteryState, BoardState, Circuit, Component, DeviceState, DriverState, LcdState, MotorState, SensorState, ServoState, TypeSpec } from "./types";
 
 const FILES = import.meta.glob<string>("./library/*/modelo.glb", { query: "?url", import: "default", eager: true });
 const url = (type: string) => FILES[`./library/${type}/modelo.glb`];
@@ -29,6 +29,63 @@ function load(type: string): Promise<Group> {
   now.catch(() => loaded.delete(type));
   loaded.set(type, now);
   return now;
+}
+
+/** La placa tal como la dibuja KiCad: cada pieza es un nodo con su referencia. Viene en metros y con Y hacia arriba. */
+export async function boardLook(file: string): Promise<Group> {
+  const { scene } = await new GLTFLoader().loadAsync(file);
+  scene.userData.base = new Matrix4().makeRotationX(Math.PI / 2).multiply(new Matrix4().makeScale(1000, 1000, 1000));
+  scene.matrixAutoUpdate = false;
+  scene.matrix.copy(scene.userData.base as Matrix4);
+  scene.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const m = o.material as MeshStandardMaterial, see = !m.transparent, { r, g, b } = m.color;
+    if (!see && g > r && g > b) { m.color.multiplyScalar(0.45); m.opacity = 0.9; } // El barniz: sobre la placa clara quedaba pálido
+    o.receiveShadow = true;
+    o.castShadow = see;
+    if (see) o.layers.enable(CASTER_LAYER);
+  });
+  return scene;
+}
+export function freeLook(look: Group) {
+  look.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as Material).dispose(); } });
+}
+
+/** Piezas que ya salen en el dibujo de KiCad, y cómo se enciende cada LED. */
+export function dressBoard(look: Group, circuit: Circuit, catalog: Record<string, TypeSpec>): Map<string, Model> {
+  const out = new Map<string, Model>();
+  for (const { id, reference } of Object.values(circuit.board?.components ?? {})) {
+    const node = look.getObjectByName(reference), c = circuit.components[id], spec = c && catalog[c.type];
+    let drawn = false;
+    node?.traverse((o) => { if (o instanceof Mesh) drawn = true; });
+    if (!node || !drawn || !spec) continue;
+    let glow: MeshStandardMaterial[] = [];
+    if (spec.device === "led") {
+      // La lente es la malla de color más vivo; las patas son grises
+      const found: { o: Mesh; vivid: number }[] = [];
+      node.traverse((o) => { if (o instanceof Mesh) { const { r, g, b } = (o.material as MeshStandardMaterial).color; found.push({ o, vivid: Math.max(r, g, b) - Math.min(r, g, b) }); } });
+      const most = Math.max(...found.map((f) => f.vivid));
+      glow = found.filter((f) => f.vivid >= most * 0.95).map(({ o }) => {
+        const m = (o.material as MeshStandardMaterial).clone();
+        m.emissive.set(ledColor(c, spec));
+        m.emissiveIntensity = 0;
+        o.material = m;
+        return m;
+      });
+    }
+    let last = 0;
+    out.set(id, {
+      group: new Group(), dispose: () => glow.forEach((m) => m.dispose()),
+      update: (state) => {
+        const light = brightness(state as DeviceState | null);
+        if (light === last) return false;
+        last = light;
+        for (const m of glow) m.emissiveIntensity = light * 2.5;
+        return glow.length > 0;
+      },
+    });
+  }
+  return out;
 }
 
 /** Hacia dónde mira el positivo de cada pila, de la primera a la última. Las primeras `reversed` están del revés. */

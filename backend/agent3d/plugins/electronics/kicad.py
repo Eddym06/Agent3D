@@ -19,6 +19,7 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Part, Pose
+from . import looks
 from .net import review
 from .recognize import recognize
 from .schema import SILENT_KINDS, Component, Wire, catalog, check, load, store
@@ -1218,6 +1219,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
                     "Dibuja el perímetro de la placa en Edge.Cuts y vuelve a guardarla.")
     data = load(ctx.doc)
     old_board = json.loads(json.dumps(data.board)) if data.board else {}
+    looks.remember(ctx.app.home, path, _fingerprint(path), board["center_kicad"], len(board["tracks"]), board["outline"]["bounds"] if board["outline"]["guessed"] else None)
     old_components = old_board.get("components", {}) if old_board else {}
     old_ids = {v["id"] for v in old_components.values() if isinstance(v, dict) and v.get("id")}
     old_wire_ids = set(old_board.get("wire_ids", [])) if old_board else set()
@@ -1511,3 +1513,13 @@ def import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
     Para encenderla sin Arduino, une una fuente (`supply`) a sus redes y usa electronics.start."""
     return _import_board(ctx, p)
 
+
+class BoardLookParams(Params):
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$", description="Suma de la placa importada")
+
+
+@command("electronics.board_look", "Aspecto de la placa", agent=False, blocking=True)
+def board_look(ctx: Context, p: BoardLookParams) -> dict[str, Any]:
+    """La placa importada en 3D, dibujada por el KiCad instalado con los modelos que trae. `file` es null si no se puede."""
+    name = looks.draw(ctx.app.home, p.sha256)
+    return {"file": f"/api/files/placas-3d/{name}" if name else None}

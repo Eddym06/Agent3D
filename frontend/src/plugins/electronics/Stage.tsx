@@ -1,12 +1,13 @@
 /** Dibuja los componentes y sus cables en el visor, y conecta con lo que esté encendido. */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { run } from "../../core/api";
 import { type SceneApi, withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { closeLive, mountHand, useLive } from "../motion/live";
 import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
-import { hasModel, libraryModel } from "./library";
+import { boardLook, dressBoard, freeLook, hasModel, libraryModel } from "./library";
 import { build, type Model, rooms, wireColor, wireCurve, wireGeometry } from "./models";
 import { type Sight, sight } from "./sense";
 import { benchOf, circuitOf, enterBench, saveDraft, TRACK, useElectronics } from "./state";
@@ -15,14 +16,18 @@ import type { Catalog, Circuit, SensorState } from "./types";
 const ONE = new Vector3(1, 1, 1);
 
 /** Todo lo que se ve del circuito. `place` lo pega a sus piezas; `show` pone el estado de lo encendido. */
-function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
+function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group | null) {
   const root = new Group(), models = new Map<string, Model>(), sights = new Map<string, Sight>(), space = rooms(circuit);
+  const drawn = look ? dressBoard(look, circuit, catalog) : null, plate = circuit.board?.piece;
+  if (look) root.add(look);
   for (const [id, c] of Object.entries(circuit.components)) {
     const spec = catalog[c.type];
     if (!spec) continue;
     const seen = spec.sensor && sight(spec.sensor);
     if (seen) { sights.set(id, seen); root.add(seen.group); }
-    if (c.pose) {
+    const ready = c.part === plate && drawn?.get(id);
+    if (ready) models.set(id, ready);
+    else if (c.pose) {
       const wired = new Set(Object.values(circuit.wires).flatMap((w) => [w.from, w.to]).filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)));
       const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); scene.invalidate(); }) : build(spec, c, space.get(id));
       models.set(id, m);
@@ -46,7 +51,13 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog) {
     root.add(mesh);
     return { w, mesh, lane: i % 4 };
   });
+  let plateAt: Matrix4 | null = null;
   const place = (): boolean => {
+    const node = look && plate ? scene.partObject(plate) : undefined;
+    if (look && node) {
+      const now = new Matrix4().compose(node.position, node.quaternion, ONE);
+      if (!plateAt?.equals(now)) { plateAt = now; look.matrix.multiplyMatrices(now, look.userData.base as Matrix4); look.matrixWorldNeedsUpdate = true; }
+    }
     const moved = new Set<string>();
     for (const id of Object.keys(circuit.components)) {
       const now = frame(id), old = frames.get(id);
@@ -98,11 +109,22 @@ export function Stage() {
   useEffect(() => { void enterBench(); return () => { void saveDraft(); closeLive(); }; }, []);
   useEffect(() => (physics ? withScene((scene) => mountHand(scene)) : undefined), [physics, theme]);
   // El programa cambia con cada tecla guardada; el dibujo solo depende de componentes y cables.
+  const board = circuit.board?.sha256, [look, setLook] = useState<Group | null>(null);
+  useEffect(() => {
+    if (!board) return;
+    let gone = false, mine: Group | null = null;
+    void run<{ file: string | null }>("electronics.board_look", { sha256: board }, { quiet: true }).then(async (r) => {
+      if (!r?.file || gone) return;
+      mine = await boardLook(r.file);
+      if (gone) freeLook(mine); else setLook(mine);
+    }).catch((e: unknown) => console.warn("No se pudo dibujar la placa de KiCad", e));
+    return () => { gone = true; setLook(null); if (mine) freeLook(mine); };
+  }, [board]);
   const shape = JSON.stringify([circuit.components, circuit.wires, circuit.board?.copper?.pads.length]);
   useEffect(() => {
     if (!catalog) return;
     return withScene((scene) => {
-      const view = mount(scene, circuit, catalog);
+      const view = mount(scene, circuit, catalog, look);
       const draw = () => { if (view.show()) scene.invalidate(); };
       draw();
       scene.invalidate();
@@ -111,6 +133,6 @@ export function Stage() {
       return () => { offs.forEach((f) => f()); view.dispose(); scene.invalidate(); };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape, catalog, parts, physics]);
+  }, [shape, catalog, parts, physics, look]);
   return physics ? <LiveReadout /> : null;
 }
