@@ -16,7 +16,7 @@ NAMES = ["soporte_servo_l", "soporte_servo_u", "articulacion_giro", "pinza_paral
          "reductora_una_etapa", "reductora_dos_etapas", "reductora_planetaria", "base_giratoria", "rueda", "caja_electronica", "bisagra", "cierre_presion"]
 
 # Componentes con electrónica: su forma vive con ella y se prueba en tests/electronics/test_components.py
-BOUGHT = ["servo_mg90s", "motor_dc_130", "driver_l298n", "battery_aa_1", "battery_aa_2", "battery_aa_4"]
+BOUGHT = ["arduino_uno", "servo_mg90s", "motor_dc_130", "driver_l298n", "battery_aa_1", "battery_aa_2", "battery_aa_4"]
 
 
 # --- Piezas compradas de prueba, hechas con ForgeDown ------------------------------------------------

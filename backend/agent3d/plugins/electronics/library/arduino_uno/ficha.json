@@ -4,6 +4,7 @@
  "board": "arduino:avr:uno",
  "about": "ATmega328P a 16 MHz. Recibe corriente por USB. Origen en el centro de la placa, cara inferior; el USB mira a -X.",
  "size": [68.6, 53.4, 14],
+ "mass_g": 25,
  "exit": [0, 0, 1],
  "props": {},
  "joined": [["GND", "GND.2", "GND.3"], ["A4", "SDA"], ["A5", "SCL"]],
@@ -41,6 +42,7 @@
   "D0": {"role": "gpio", "at": [29.2, 24.1, 10.1]}
  },
  "figures": [
+  {"what": "Peso", "value": "25 g", "assumed": true},
   {"what": "Orden y nombre de los pines", "value": "conectores JANALOG y JDIGITAL", "source": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf"},
   {"what": "Reloj", "value": "16 MHz", "source": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf"},
   {"what": "Medidas de la placa y sitio de los pines", "value": "68,6 × 53,4 mm, paso de 2,54 mm", "assumed": true},

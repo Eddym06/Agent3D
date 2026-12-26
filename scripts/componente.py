@@ -22,7 +22,7 @@ from agent3d.plugins.forge import engine  # noqa: E402
 
 SPEC_DIR = ROOT / "backend/agent3d/plugins/electronics/library"
 MODEL_DIR = ROOT / "frontend/src/plugins/electronics/library"
-MAX_KB = 700
+MAX_KB = {"board": 900}  # Una placa lleva sus rótulos en una textura; lo demás, 700
 
 
 class Report:
@@ -109,7 +109,7 @@ def model(r: Report, spec: dict, path: Path) -> tuple[list[float], list[float]] 
     except (ValueError, KeyError, struct.error) as exc:
         r.check(False, "", f"el modelo no se puede leer: {exc}")
         return None
-    r.check(path.stat().st_size <= MAX_KB * 1024 and triangles <= 80_000, f"modelo: {triangles} triángulos", f"el modelo pesa demasiado: {path.stat().st_size // 1024} kB y {triangles} triángulos")
+    r.check(path.stat().st_size <= MAX_KB.get(spec["kind"], 700) * 1024 and triangles <= 80_000, f"modelo: {triangles} triángulos", f"el modelo pesa demasiado: {path.stat().st_size // 1024} kB y {triangles} triángulos")
     kind = spec["kind"]
     need = {"servo": ["eje", "brazo"], "motor": ["eje"]}.get(kind, [])
     if kind == "battery":

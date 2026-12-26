@@ -1,0 +1,25 @@
+forgedown 1
+// @título: Arduino Uno R3 (comprado)
+// @tornillos: Cuatro M3 en los puntos cuerpo.tornillo_a a cuerpo.tornillo_d. No forman un rectángulo: usa los puntos, no midas a ojo.
+// @montaje: Origen en el centro de la placa, cara de abajo; los conectores miran a +Z y el USB sale por -X. Ponla sobre separadores de 3 mm o más, porque las soldaduras asoman 2,2 mm por debajo. Deja libre el lado -X para el cable USB (unos 40 mm) y 20 mm por encima para los cables.
+// @caras: cuerpo.placa.bottom (cara de apoyo de los separadores).
+// @nota: El sitio de los agujeros es aproximado: comprueba con tu placa antes de imprimir. La placa mide 68,6 × 53,4 mm.
+assembly "Arduino Uno R3" {
+  piece cuerpo "Arduino Uno R3" {
+    supply buy
+    material abs
+    weighs 25 g
+    placa     = add box [68.6, 53.4, 1.6] mm at [0, 0, 0] mm
+    usb       = add box [16, 12, 10.9] mm at [-32.6, 11.4, 1.6] mm
+    jack      = add box [13.5, 9, 10.9] mm at [-29.4, -19, 1.6] mm
+    chip      = add box [35.6, 9, 7.5] mm at [14.5, -10, 1.6] mm
+    digitales = add box [48.5, 2.5, 8.5] mm at [9.1, 24.1, 1.6] mm
+    analogos  = add box [38.4, 2.5, 8.5] mm at [13.9, -24.1, 1.6] mm
+    pasos     = cut cylinder d 3.2 mm h 14 mm at [[-20.3, -24.1, -1], [-19.1, 24.1, -1], [31.8, -19, -1], [31.8, 8.9, -1]] mm
+    tornillo_a = mount axis d 3.2 mm at [-20.3, -24.1, 0] mm dir z
+    tornillo_b = mount axis d 3.2 mm at [-19.1, 24.1, 0] mm dir z
+    tornillo_c = mount axis d 3.2 mm at [31.8, -19, 0] mm dir z
+    tornillo_d = mount axis d 3.2 mm at [31.8, 8.9, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+}
