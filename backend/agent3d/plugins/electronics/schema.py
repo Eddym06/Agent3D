@@ -42,7 +42,7 @@ CHIPS = {
     "timer_555": ("Temporizador 555", "timer555", "Temporizador clásico: oscila o da pulsos según las resistencias y el condensador que lleve.", "GND TRIG OUT RESET CV THR DIS VCC",
                   ["GND=GND TRIG=TRIG OUT=OUT RESET=RESET CV=CV THR=THR DIS=DIS VCC=VCC"]),
 }
-_INNER = {"polarity", "rth_ja", "tau_s", "tmax_c"}  # cifras que no se ofrecen como ajuste
+_INNER = {"polarity", "tau_s", "tmax_c"}  # cifras que no se ofrecen como ajuste
 
 
 def _generic() -> dict[str, dict[str, Any]]:
@@ -209,7 +209,7 @@ def _turn_old_diodes(data: Electronics) -> None:
 
 def store(doc: Document, data: Electronics) -> None:
     if data.components or data.wires or data.programs or data.types or data.board:
-        raw = data.model_dump(by_alias=True, exclude=None if data.types else {"types"})
+        raw = data.model_dump(mode="json", by_alias=True, exclude=None if data.types else {"types"})
         if not data.board:
             raw.pop("board", None)
         doc.ext[KEY] = raw

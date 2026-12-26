@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 267 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 268 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1469,6 +1469,20 @@ Resistencia, caída de tensión y calor de las pistas, vías y zonas de la placa
 
 Los componentes que se pueden simular, con sus pines (nombre impreso y función), propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear: los extremos se escriben componente.PIN. `devices` es la lista de piezas sueltas (resistencia, diodo, transistor, puerta...) con sus cifras para electronics(do="transient").
 
+
+### electronics(do="figures")
+*Cifras de las piezas* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Lista las cifras supuestas o guarda las leídas en la hoja. Sin parámetros, qué falta y dónde. Con `part`, `figures`, `url` y `page`: solo lo leído, nunca de memoria; va a todas las iguales, se deshace y se recuerda para otras placas. rth_ja aún no cambia los grados en vivo de una placa importada.
+
+- `part` (texto)
+- `figures` (objeto): Cifra → valor sin prefijos (V, A, F)
+- `url` (texto)
+- `page` (texto)
+- `package` (texto; por defecto `""`)
+
+`electronics({"do": "figures"})`  
+`electronics({"do": "figures", "part": "BC547C", "figures": {"hfe": 520}, "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf", "page": "p. 2"})`  
 
 ### electronics(do="get")
 *Ver el circuito* · consulta

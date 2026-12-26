@@ -1,7 +1,8 @@
 """Qué pieza suelta es cada huella de una placa de KiCad, y qué pata es cada pad.
 
 Un transistor solo se reconoce si KiCad dice qué hace cada pata (B, C, E o G, D, S) y se sabe si es N o P: nunca se adivina.
-Las cifras salen del número de parte o de la descripción; las que no, son las de la ficha genérica, que es supuesta.
+Las cifras salen de la hoja de la parte (`figures`), del número de parte o de la descripción; las que no, son las de la ficha
+genérica, que es supuesta.
 """
 
 from __future__ import annotations
@@ -84,8 +85,17 @@ def _mosfet(text: str, kind: str) -> dict[str, Any]:
     return {"vds_max": v, "id_max": a, "rds_on": r, "vgs_th": 1.0 if low else 2.5, "vgs_rds_on": 4.5 if low else 10, "id_rds_on": round(min(a / 2, 0.2 / r), 4), "ciss": 1e-10 if a < 1 else 1e-9, "pmax_w": 0.3 if a < 1 else 2.0}
 
 
-def recognize(piece: dict[str, Any], read: Callable[[str], float | None], sim: str) -> Match | None:
-    """`{type, props, pads, reason}` o None. `read` lee un valor («4k7»); `sim` es su Sim.Device."""
+def recognize(piece: dict[str, Any], read: Callable[[str], float | None], sim: str, known: list[dict[str, Any]] | None = None) -> Match | None:
+    """`{type, props, pads, reason, origins}` o None. `read` lee un valor («4k7»); `sim` es su Sim.Device; `known`, las cifras
+    de hoja por parte (por defecto, las del programa)."""
+    from . import figures
+
+    known = figures.entries() if known is None else known
+    match = _recognize(piece, read, sim, figures.find(piece, known))
+    return match and figures.apply(match, piece, known)
+
+
+def _recognize(piece: dict[str, Any], read: Callable[[str], float | None], sim: str, sheet: dict[str, Any] | None) -> Match | None:
     props, sym = piece.get("properties") or {}, piece.get("schematic") or {}
     value, lib = str(piece.get("value") or ""), str(sym.get("lib_id") or "")
     about = " ".join(str(props.get(k) or "") for k in ("Description", "MPN", "Part Number", "Manufacturer_Part_Number"))
@@ -127,6 +137,11 @@ def recognize(piece: dict[str, Any], read: Callable[[str], float | None], sim: s
         letter = {"R": "red", "G": "green", "Y": "yellow", "B": "blue", "W": "white"}.get((re.search(r"LED_([RGYBW])(?![A-Z])", upper) or ["", ""])[1])
         color = next((c for word, c in _COLORS.items() if re.search(rf"(?<![A-Z]){word}(?![A-Z])", upper)), letter)
         return found("led", {} if color is None else {"color": color, "vf": {"blue": 3.2, "white": 3.2}.get(color, 2.0)}, diode(), "LED")
+    if sheet and (role := {"npn": "bjt", "pnp": "bjt", "nmos": "mos", "pmos": "mos", "diode": "diode", "schottky": "diode"}.get(sheet["type"])):
+        tid = sheet["type"]
+        figs = next((f for pattern, t, f in PARTS if t == tid and re.search(rf"(?<![A-Z\d])(?:{pattern})", upper)), {})
+        if at := diode() if role == "diode" else by_role(role):
+            return found(tid, figs, at, "número de parte")
     for pattern, tid, figs in PARTS:
         if re.search(rf"(?<![A-Z\d])(?:{pattern})", upper):
             role = {"npn": "bjt", "pnp": "bjt", "nmos": "mos", "pmos": "mos"}.get(tid)
