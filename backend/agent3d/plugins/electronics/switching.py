@@ -31,6 +31,7 @@ _BUCK: list[tuple[str, dict[str, float]]] = [
     (r"MP2359", {"vref": 0.81, "vin_max": 24, "amps": 1.2, "freq": 1.4e6}), (r"MP2315", {"vref": 0.791, "vin_max": 24, "amps": 3}), (r"TPS5430|TPS5431", {"vref": 1.221, "vin_min": 5.5, "vin_max": 36, "amps": 3}),
     (r"TPS5433[12]", {"vref": 0.8, "vin_min": 3.5, "vin_max": 28, "amps": 3, "freq": 5.7e5}), (r"TPS54302", {"vref": 0.596, "vin_max": 28, "amps": 3, "freq": 4e5}), (r"TPS56[23]20[0-9]", {"vref": 0.768, "vin_max": 17, "amps": 3, "freq": 6.5e5}),
     (r"TLV6256\d", {"vref": 0.6, "vin_min": 2.5, "vin_max": 5.5, "amps": 2, "efficiency": 0.92, "freq": 1.5e6}), (r"AP632\d\d", {"vref": 0.8, "vin_min": 3.8, "vin_max": 32, "amps": 2, "freq": 1.1e6}),
+    (r"TPS56424\d", {"vref": 0.6, "vin_min": 3, "vin_max": 17, "amps": 4, "freq": 1.2e6}), (r"SIC431", {"vref": 0.6, "vin_min": 4.5, "vin_max": 24, "amps": 24, "efficiency": 0.93, "freq": 1e6}),
 ]
 _BOOST: list[tuple[str, dict[str, float]]] = [
     (r"MT3608", {"vref": 0.6, "vin_min": 2, "vin_max": 24, "amps": 4, "freq": 1.2e6}), (r"XL6009", {"vref": 1.25, "vin_min": 5, "vin_max": 32, "amps": 4, "freq": 4e5}), (r"LM2577", {"vref": 1.23, "vin_min": 3.5, "vin_max": 40, "amps": 3, "efficiency": 0.8, "freq": 5.2e4}),
@@ -114,6 +115,9 @@ def assemble(b: Any, eid: str, pins: dict[str, str], p: dict[str, float]) -> dic
         ratio = 1.0
     r = min(max(0.7 * math.sqrt(henries / farads), 5e-3), 0.5)
     tau = min(max(4 * r * farads + 2 * henries / r, 2e-5), 5e-3)
+    en = at.get("EN", -1)
+    if en >= 0 and not _driven(b, en, gnd):
+        en = -1  # Lo manda un chip que no se simula: se supone encendido
     source = f"{eid}#s"
     b.put(f"{eid}:s", "V", source, pins["GND"], r=1e-3, x=0.0)
     b.parts.append({"id": eid, "k": "D", "n": [b.node(source), drive], "v": [-1000.0, 0.0, 1.0], "i": [0.0, 0.0, 1 / r]})  # Da corriente, no la recoge
@@ -123,8 +127,23 @@ def assemble(b: Any, eid: str, pins: dict[str, str], p: dict[str, float]) -> dic
         b.parts.append({"id": f"{eid}:z", "k": "R", "n": [sw, gnd], "r": 2e3})
     volts = vref * ratio
     ripple = lambda v_in: _ripple(boost, v_in, volts, henries, farads, p["freq"])  # noqa: E731
-    return {"id": eid, "vin": vin, "gnd": gnd, "drive": drive, "out": out, "fb": fb, "en": at.get("EN", -1), "en_low": bool(p["en_low"]), "boost": boost, "vref": vref, "ratio": ratio, "r": r, "tau": tau,
+    return {"id": eid, "vin": vin, "gnd": gnd, "drive": drive, "out": out, "fb": fb, "en": en, "en_low": bool(p["en_low"]), "boost": boost, "vref": vref, "ratio": ratio, "r": r, "tau": tau,
             "start": p["vin_min"], "amps": p["amps"], "eff": p["efficiency"], "soft": max(p["soft_ms"], 0.05) * 1e-3, "tell": {"volts": volts, "ripple": ripple, "guessed": guess is not None or p["vref"] <= 0, "freq": p["freq"]}}
+
+
+def _driven(b: Any, node: int, gnd: int) -> bool:
+    """¿Hay algo que pueda poner tensión en ese nudo, aunque sea a través de resistencias?"""
+    seen, queue = {gnd, node}, [node]
+    while queue:
+        here = queue.pop()
+        for e in b.parts:
+            if here in e["n"]:
+                if e["k"] not in "RC":
+                    return True
+                if e["k"] == "R":
+                    queue += [n for n in e["n"] if n not in seen]
+                    seen.update(e["n"])
+    return False
 
 
 def _ripple(boost: bool, vin: float, vout: float, henries: float, farads: float, freq: float) -> float:
