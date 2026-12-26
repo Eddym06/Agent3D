@@ -1,0 +1,15 @@
+{
+ "componente": "placa Arduino Uno R3 con ATmega328P en zócalo DIP",
+ "unidades": "mm",
+ "origen": "centro de la placa, cara inferior; los componentes miran a +Z y el USB mira a -X",
+ "medidas": {"placa": [68.6, 53.4, 1.6], "contorno": "el del Uno de verdad: esquinas recortadas en el lado +X, no un rectángulo", "usb": "tipo B de 12 × 16 × 10,9, sobresale 6,3 por -X, centrado en y = 11,4", "jack": "9 × 13,5 × 10,9, sobresale 1,8 por -X, centrado en y = -19", "tira_de_pines": "hembra, 2,54 de paso y 8,5 de alto; la boca queda en z = 10,1", "agujeros": [[-20.3, -24.1], [-19.1, 24.1], [31.8, -19.0], [31.8, 8.9]], "agujero_diametro": 3.2},
+ "limites": [["x", -41.5, 34.4], ["y", -26.8, 26.8], ["z", -2.6, 13.1]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "boton_reset": {"en": [0, 0, 0]}},
+ "pines": {"IOREF": {"en": [-3.8, -24.1, 10.1], "sale": [0, 0, 1]}, "RESET": {"en": [-1.3, -24.1, 10.1], "sale": [0, 0, 1]}, "3V3": {"en": [1.3, -24.1, 10.1], "sale": [0, 0, 1]}, "5V": {"en": [3.8, -24.1, 10.1], "sale": [0, 0, 1]}, "GND": {"en": [6.3, -24.1, 10.1], "sale": [0, 0, 1]}, "GND.2": {"en": [8.9, -24.1, 10.1], "sale": [0, 0, 1]}, "VIN": {"en": [11.4, -24.1, 10.1], "sale": [0, 0, 1]}, "A0": {"en": [16.5, -24.1, 10.1], "sale": [0, 0, 1]}, "A1": {"en": [19.0, -24.1, 10.1], "sale": [0, 0, 1]}, "A2": {"en": [21.6, -24.1, 10.1], "sale": [0, 0, 1]}, "A3": {"en": [24.1, -24.1, 10.1], "sale": [0, 0, 1]}, "A4": {"en": [26.7, -24.1, 10.1], "sale": [0, 0, 1]}, "A5": {"en": [29.2, -24.1, 10.1], "sale": [0, 0, 1]}, "SCL": {"en": [-15.5, 24.1, 10.1], "sale": [0, 0, 1]}, "SDA": {"en": [-13.0, 24.1, 10.1], "sale": [0, 0, 1]}, "AREF": {"en": [-10.4, 24.1, 10.1], "sale": [0, 0, 1]}, "GND.3": {"en": [-7.9, 24.1, 10.1], "sale": [0, 0, 1]}, "D13": {"en": [-5.3, 24.1, 10.1], "sale": [0, 0, 1]}, "D12": {"en": [-2.8, 24.1, 10.1], "sale": [0, 0, 1]}, "D11": {"en": [-0.3, 24.1, 10.1], "sale": [0, 0, 1]}, "D10": {"en": [2.3, 24.1, 10.1], "sale": [0, 0, 1]}, "D9": {"en": [4.8, 24.1, 10.1], "sale": [0, 0, 1]}, "D8": {"en": [7.4, 24.1, 10.1], "sale": [0, 0, 1]}, "D7": {"en": [11.4, 24.1, 10.1], "sale": [0, 0, 1]}, "D6": {"en": [14.0, 24.1, 10.1], "sale": [0, 0, 1]}, "D5": {"en": [16.5, 24.1, 10.1], "sale": [0, 0, 1]}, "D4": {"en": [19.0, 24.1, 10.1], "sale": [0, 0, 1]}, "D3": {"en": [21.6, 24.1, 10.1], "sale": [0, 0, 1]}, "D2": {"en": [24.1, 24.1, 10.1], "sale": [0, 0, 1]}, "D1": {"en": [26.7, 24.1, 10.1], "sale": [0, 0, 1]}, "D0": {"en": [29.2, 24.1, 10.1], "sale": [0, 0, 1]}},
+ "marcas": {"tornillo_1": {"en": [-20.3, -24.1, 1.6], "mira": [0, 0, 1]}, "tornillo_2": {"en": [-19.1, 24.1, 1.6], "mira": [0, 0, 1]}, "tornillo_3": {"en": [31.8, -19.0, 1.6], "mira": [0, 0, 1]}, "tornillo_4": {"en": [31.8, 8.9, 1.6], "mira": [0, 0, 1]}},
+ "mueve": [{"nodo": "boton_reset", "corre": [0, 0, -1], "de": 0, "a": 0.3}],
+ "luces": ["led_on", "led_l", "led_tx", "led_rx"],
+ "maximos": {"triangulos": 70000, "mallas": 24, "kB": 3000},
+ "fuentes": {"placa y orden de pines": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf"},
+ "estimado": ["sitio de agujeros, USB, jack y componentes pequeños"]
+}
