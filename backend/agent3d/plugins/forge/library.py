@@ -148,7 +148,11 @@ def help_text() -> str:
              "El texto entero de una entrada, para ver sus caras o copiarla y cambiarla: forge.learn con su nombre como tema.", ""]
     if not table:
         return "\n".join(lines + ["(No hay entradas en la biblioteca.)"])
-    for name, entry in table.items():
+    ready = [name for name, x in table.items() if x.path.parent.parent == BOUGHT]
+    lines += ["COMPONENTES COMPRADOS: empieza por ellos y diseña las piezas a su medida. Su electrónica y su lógica, en electronics.catalog con el mismo nombre.", ""]
+    for name, entry in [(n, table[n]) for n in ready] + [(n, x) for n, x in table.items() if n not in ready]:
+        if name not in ready and not any("PIEZAS IMPRESAS" in x for x in lines):
+            lines += ["", "PIEZAS IMPRESAS DE EJEMPLO: solo si encajan tal cual; si no, diseña la tuya.", ""]
         lines.append(f"• {name} — {entry.title}")
         params = [x for x in entry.block.body if x.kind == "param"]
         if params:

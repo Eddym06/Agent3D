@@ -15,6 +15,9 @@ from agent3d.plugins.forge import engine, helping, library
 NAMES = ["soporte_servo_l", "soporte_servo_u", "articulacion_giro", "pinza_paralela", "eslabon_hueco", "asiento_rodamiento",
          "reductora_una_etapa", "reductora_dos_etapas", "reductora_planetaria", "base_giratoria", "rueda", "caja_electronica", "bisagra", "cierre_presion"]
 
+# Componentes con electrónica: su forma vive con ella y se prueba en tests/electronics/test_components.py
+BOUGHT = ["servo_mg90s", "motor_dc_130", "driver_l298n", "battery_aa_1", "battery_aa_2", "battery_aa_4"]
+
 
 # --- Piezas compradas de prueba, hechas con ForgeDown ------------------------------------------------
 
@@ -234,9 +237,9 @@ def test_no_clash_while_moving(case):
 
 
 def test_every_component_is_covered_and_documented():
-    assert sorted(library.entries()) == sorted(NAMES)
+    assert sorted(library.entries()) == sorted([*NAMES, *BOUGHT])
     for name, entry in library.entries().items():
-        for key in ("título", "imprime", "tornillos", "montaje", "caras", "nota"):
+        for key in ("título", "montaje", "caras") if name in BOUGHT else ("título", "imprime", "tornillos", "montaje", "caras", "nota"):
             assert entry.meta.get(key), (name, key)
 
 
@@ -404,7 +407,8 @@ def test_unknown_measure_and_error_inside_say_which_component():
 
 def test_library_has_its_own_topic_and_the_overview_stays_short():
     text = helping.topic("biblioteca")
-    assert all(f"biblioteca.{name}" in text for name in NAMES)
+    assert all(f"biblioteca.{name}" in text for name in [*NAMES, *BOUGHT])
+    assert text.index("servo_mg90s") < text.index("PIEZAS IMPRESAS") < text.index("articulacion_giro")  # Lo comprado, primero
     assert len(helping.overview()) < 10_000 and "tema biblioteca" in helping.overview()
 
 

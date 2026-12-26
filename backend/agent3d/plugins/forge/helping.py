@@ -45,7 +45,7 @@ RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly
   let nombre = fórmula o lista                valor calculado
   nombre = operación valores campo valor …    un paso. Al final puede llevar «when alto > 50 mm»
   must mass < 60 g "motivo"                   se comprueba: volume, area, mass (con material), size.x, size.y, size.z o tus medidas
-  material pla · color "#3366cc" · supply print|buy|cut|make · weighs 13 g (peso real de una pieza comprada: manda sobre el del material)
+  material pla · color "#3366cc" · supply print|buy|cut|make
   // comentario
 
 UNIDADES. Toda longitud y ángulo las lleva: 5 mm, 30 deg. En una lista pueden ir al final: [0, 10, 5] mm. Un número suelto es una cantidad o proporción: 2*grueso vale; grueso + 2 no.
@@ -170,6 +170,7 @@ Dentro de un assembly, una pieza puede venir de una forma ya importada en el pro
     apoyo  = mount face dir -z at [0, 0, 0] mm
     tornillos = mount pattern d 3.2 mm dir z
   }
+`weighs 13 g` dentro de una piece dice su peso real, que manda sobre el del material. Servos, motores y pilas con su electrónica ya están en la biblioteca (tema biblioteca).
 Sobre una pieza comprada solo valen puntos de montaje (mount); cualquier operación que cambie su forma se niega. mount busca caras por tipo (`type`), diámetro (`d`), punto (`at`) y normal o eje (`dir`), nunca por el orden del STEP. Si no encuentra ninguna o, para un axis o face, hay dos candidatas, se niega y dice por qué; un pattern admite varias caras cilíndricas paralelas.
   place tapa on servo.apoyo at [10, 0] mm     // una cara de apoyo con nombre
   place eje on axis servo.salida              // el eje de salida
