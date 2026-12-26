@@ -82,6 +82,8 @@ class Builder:
         spec = devices.spec(kind)
         pin = {name: e["pins"].get(name, f"{eid}.{name}") for name in spec["pins"]}
         p = devices.parameters(kind, props)
+        if "temp" in e:
+            p = devices.warmed(kind, p, e["temp"])
         at = [pin[x] for x in spec["pins"]]
         mean = {"mean": True} if e.get("mean") else {}
         if kind == "resistor":
@@ -205,6 +207,13 @@ class Builder:
                 out = next(x for x in self.parts if x["id"] == unit["out"][0])
                 out["modes"][1] = [1e-9, 0]
         return {"nodes": len(self.names) + 1, "parts": self.parts, "logic": self.logic}
+
+
+def at_temperature(ident: str, kind: str, props: dict[str, Any], temp: float) -> list[list[Any]]:
+    """Lo que hay que decirle al motor para que una pieza conduzca como a esos grados."""
+    b = Builder()
+    b.add({"id": ident, "kind": kind, "pins": {}, "props": props, "temp": temp})
+    return [["setPart", x["id"], {k: v for k, v in x.items() if k not in ("id", "k", "n", "mean")}] for x in b.parts if x["k"] in ("D", "Q", "M", "V7")]
 
 
 def wiper(ohms: float, position: float, least: float = 1e-3) -> list[float]:

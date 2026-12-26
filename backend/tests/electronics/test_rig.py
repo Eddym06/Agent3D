@@ -103,12 +103,26 @@ def test_heat_follows_power_and_time():
     """Medio vatio en una resistencia de 125 °C/W: tiende a 87,5 °C, y al cabo de una constante de tiempo lleva el 63 %."""
     how, now = {"rth_ja": 125.0, "tau": 30.0}, 25.0
     for _ in range(600):  # 30 s
-        now = Mesh._heat("resistor", how, 0.5, now)
+        now = Mesh._heat("resistor", how, 0.5, now, 0.05)
     assert now == pytest.approx(25 + 62.5 * 0.632, abs=0.5)
     for _ in range(6000):
-        now = Mesh._heat("resistor", how, 0.5, now)
+        now = Mesh._heat("resistor", how, 0.5, now, 0.05)
     assert now == pytest.approx(87.5, abs=0.1)
-    assert Mesh._heat("npn", {"rth_ja": 200.0, "tau": 0.01, "pmax": 2.0}, 2.0, 25) == pytest.approx(150)
+    assert Mesh._heat("npn", {"rth_ja": 200.0, "tau": 0.01, "pmax": 2.0}, 2.0, 25, 0.05) == pytest.approx(150)
+
+
+def test_a_hot_mosfet_conducts_worse_and_the_heat_clock_can_run(montar, ask, run):
+    """Diez amperios por un MOSFET sin disipador: se calienta, su resistencia sube y por eso gasta más que en frío."""
+    parts = {"f": {"type": "supply", "props": {"volts": 12, "amps": 20}}, "r": {"type": "resistor", "props": {"resistance": 1.2}}, "q": {"type": "nmos", "props": BIG | {"rds_on": 0.02, "pmax_w": 2}}}
+    montar(parts, [("f.POS", "r.1"), ("r.2", "q.D"), ("q.S", "f.NEG"), ("f.NEG", "uno.GND"), ("uno.D5", "q.G")])
+    cold = ask("v255", 0.3)["components"]["q"]
+    out = run("electronics.thermal", speed=100)
+    print(cold, out)
+    assert out["speed"] == 100 and out["settled"]["q"] > cold["temp_C"] + 20
+    hot = run("electronics.read", seconds=4)["components"]["q"]
+    print(hot)
+    assert hot["temp_C"] > 60
+    assert hot["power_mW"] > 1.1 * cold["power_mW"]
 
 
 def test_watts_under_pwm_and_the_thermal_camera(montar, ask, run, rt):

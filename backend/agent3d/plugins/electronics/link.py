@@ -139,6 +139,8 @@ class Bench:
             self.plant.wire(mesh, self.clock * 1e6, keep=isinstance(self.grid, Mesh))
         else:
             self.plant.changes += changes
+        if isinstance(self.grid, Mesh):
+            mesh.keep_warm(self.grid)
         self.grid = mesh
 
     def _wire(self, live: Live) -> None:
@@ -407,6 +409,8 @@ class Bench:
         if isinstance(self.grid, Mesh):
             parts |= self.grid.states()
         out: dict[str, Any] = {"components": parts, "warnings": [*self.warnings, *self._over()]}
+        if isinstance(self.grid, Mesh) and self.grid.plate:
+            out["plate"] = self.grid.plate.picture()
         if self.fault:
             out["fault"] = self.fault
         if any(b.lost for b in self.boards.values()):

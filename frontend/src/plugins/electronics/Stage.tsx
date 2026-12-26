@@ -8,7 +8,7 @@ import { closeLive, mountHand, useLive } from "../motion/live";
 import { LiveReadout } from "../motion/LivePanel";
 import { useSettledTheme } from "../motion/theme";
 import { boardLook, drawnNodes, dressBoard, freeLook, hasModel, libraryModel } from "./library";
-import { BOARD, heatColor, hottest, NO_DATA, Paint, QUIET, ROOM, tempOf, topFor } from "./heat";
+import { BOARD, heatColor, hottest, NO_DATA, Paint, PlatePaint, QUIET, ROOM, tempOf, topFor } from "./heat";
 import { build, type Model, rooms, wireColor, wireCurve, wireGeometry } from "./models";
 import { type Sight, sight } from "./sense";
 import { benchOf, circuitOf, enterBench, saveDraft, TRACK, useBench, useElectronics, useThermal } from "./state";
@@ -85,7 +85,17 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
   };
   // Cámara térmica: cada pieza de su color, la placa del aire y lo que no tiene datos, en gris
   const paint = new Paint(), nodes = look ? drawnNodes(look, circuit) : new Map<string, never>(), tints = new Map<string, (c: Color) => void>(), last = new Map<string, string>();
-  let warm = false, scaled = 50;
+  let warm = false, scaled = 50, hotPlate: PlatePaint | null = null;
+  /** La placa de KiCad con su calor, donde esté la pieza. */
+  const heatPlate = (top: number): boolean => {
+    const p = warm ? benchOf()?.plate : undefined, node = plate ? scene.partObject(plate) : undefined;
+    if (hotPlate && (!p || !node || !hotPlate.fits(p))) { hotPlate.dispose(); hotPlate = null; if (!p || !node) return true; }
+    if (!p || !node) return false;
+    if (!hotPlate) root.add((hotPlate = new PlatePaint(p, circuit.board?.copper?.thickness_mm ?? 1.6)).mesh);
+    hotPlate.mesh.matrix.compose(node.position, node.quaternion, ONE);
+    hotPlate.mesh.matrixWorldNeedsUpdate = true;
+    return hotPlate.show(p, top);
+  };
   /** Un modelo llega después que la cámara: se pinta al llegar. */
   function arrived(id: string) { if (warm) { tints.set(id, paint.cover(models.get(id)!.group)); last.delete(id); heat(true, scaled); } }
   const heat = (on: boolean, top: number) => {
@@ -93,15 +103,16 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
     const was = warm;
     warm = on;
     scaled = top;
+    const plated = heatPlate(top);
     if (!on) return was;
     if (!tints.size) {
       nodes.forEach((o, id) => tints.set(id, paint.cover(o)));
       models.forEach((m, id) => { if (!nodes.has(id)) tints.set(id, paint.cover(m.group)); });
       wires.forEach(({ mesh }) => paint.cover(mesh)(new Color(QUIET)));
-      if (look) paint.cover(look, new Set(nodes.values()))(new Color(BOARD)); // Su calor no se calcula: no puede parecer medido
+      if (look) paint.cover(look, new Set(nodes.values()))(new Color(BOARD))
     }
     const bench = benchOf(), known = new Set(hottest(bench).map((h) => h.id));
-    let changed = false;
+    let changed = plated;
     tints.forEach((tint, id) => {
       const temp = known.has(id) ? tempOf(bench?.components[id]) : null, c = temp === null ? new Color(NO_DATA) : heatColor(temp, top), key = c.getHexString();
       if (last.get(id) !== key) { last.set(id, key); tint(c); changed = true; }
@@ -129,6 +140,7 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
     },
     dispose: () => {
       off();
+      hotPlate?.dispose();
       paint.restore();
       models.forEach((m) => m.dispose());
       sights.forEach((s) => s.dispose());

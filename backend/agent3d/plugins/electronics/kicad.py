@@ -1448,6 +1448,7 @@ def _import_board(ctx: Context, p: ImportBoardParams) -> dict[str, Any]:
             data.programs.pop(cid, None)
     data.board = new_board | {"piece": piece_id, "geometry": geometry.id, "components": new_components_meta,
                               "wire_ids": sorted(new_wires), "type_ids": sorted(new_type_set),
+                              "outline": [[round(x, 3), round(y, 3)] for x, y in board["outline"]["outer"]],
                               "copper": _copper_snapshot(board, piece_for_key, cid_for_key, pinmap_for_key)}
     data.source = "pcb"
     check(data, ctx.doc, set())

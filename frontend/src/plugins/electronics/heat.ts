@@ -1,6 +1,6 @@
 /** Los colores de la cámara térmica. Del aire a lo más caliente, con una escala que no cambia a cada momento. */
-import { Color, type Material, Mesh, MeshStandardMaterial, type Object3D } from "three";
-import type { BenchState, DeviceState } from "./types";
+import { Color, DataTexture, DoubleSide, LinearFilter, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, SRGBColorSpace } from "three";
+import type { BenchState, DeviceState, PlateHeat } from "./types";
 
 export const ROOM = 25;
 /** De frío a caliente, cada vez más claro: se entiende también sin distinguir colores. */
@@ -52,4 +52,40 @@ export class Paint {
     this.old.clear();
     this.made.length = 0;
   }
+}
+
+/** mm sobre el barniz y las letras. */
+const GAP = 0.12;
+
+/** El calor de la placa, pintado encima y debajo de ella. */
+export class PlatePaint {
+  readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  private readonly texture: DataTexture;
+  private last = "";
+  constructor(private readonly shape: PlateHeat, thickness: number) {
+    const { nx, ny, cell_mm: c, x, y } = shape;
+    this.texture = new DataTexture(new Uint8Array(4 * nx * ny), nx, ny);
+    this.texture.colorSpace = SRGBColorSpace;
+    this.texture.magFilter = this.texture.minFilter = LinearFilter;
+    const flat = new PlaneGeometry(nx * c, ny * c).translate(x + (nx * c) / 2, y + (ny * c) / 2, thickness + GAP);
+    this.mesh = new Mesh(flat, new MeshBasicMaterial({ map: this.texture, alphaTest: 0.5, toneMapped: false, side: DoubleSide }));
+    this.mesh.matrixAutoUpdate = false;
+    const under = new Mesh(flat, this.mesh.material);
+    under.position.z = -thickness - 2 * GAP;
+    this.mesh.add(under);
+    this.mesh.raycast = under.raycast = () => {}; // Se sigue pudiendo pulsar la placa
+  }
+  fits(p: PlateHeat) { return p.nx === this.shape.nx && p.ny === this.shape.ny && p.x === this.shape.x && p.y === this.shape.y; }
+  /** ¿Ha cambiado? */
+  show(p: PlateHeat, top: number): boolean {
+    const key = `${top} ${p.top_C} ${p.cells}`;
+    if (key === this.last) return false;
+    this.last = key;
+    const raw = atob(p.cells), out = this.texture.image.data as Uint8Array, c = new Color();
+    const table = Array.from({ length: 256 }, (_, i) => { heatColor(ROOM + (Math.max(i - 1, 0) / 254) * (p.top_C - ROOM), top, c).convertLinearToSRGB(); return [c.r * 255, c.g * 255, c.b * 255]; });
+    for (let i = 0; i < raw.length; i++) { const v = raw.charCodeAt(i); out.set(table[v]!, 4 * i); out[4 * i + 3] = v ? 255 : 0; }
+    this.texture.needsUpdate = true;
+    return true;
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.texture.dispose(); }
 }

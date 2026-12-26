@@ -42,7 +42,7 @@ from .schema import (
     store,
 )
 
-NOTE = "Es una estimación: calcula tensiones y corrientes con cifras de hoja o supuestas, y no calcula picos. Los grados son al aire, sin disipador y sin que una pieza caliente a otra. No demuestra que el montaje real sea seguro."
+NOTE = "Es una estimación: calcula tensiones y corrientes con cifras de hoja o supuestas, y no calcula picos. Los grados son con aire quieto, sin disipador y con cifras típicas de cada encapsulado. No demuestra que el montaje real sea seguro."
 _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
 
 
@@ -263,6 +263,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
         out = out or live.state()
         during = bench.since()
     links = out.pop("links", {}).get(NAME, {})
+    links.pop("plate", None)
     for state in links.get("components", {}).values():
         for heavy in ("cells", "glyphs", "serial_total"):
             state.pop(heavy, None)
@@ -277,15 +278,19 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
 
 class ThermalParams(Params):
     on: bool = True
+    speed: float | None = Field(None, ge=1, le=100, description="Veces más deprisa que va solo el calor")
 
 
-@command("electronics.thermal", "Cámara térmica", kind="session", examples=[{}, {"on": False}])
+@command("electronics.thermal", "Cámara térmica", kind="session", examples=[{}, {"speed": 20}, {"on": False}])
 def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
-    """Pinta cada pieza suelta por su temperatura. Con el montaje encendido, `hottest` da las más calientes, en °C. Tardan segundos en calentarse."""
+    """Pinta las piezas y la placa por su temperatura. Con el montaje encendido: `hottest`, las más calientes ahora, y `settled`, a cuánto acabarán, en °C."""
     ctx.session.ext = {**ctx.session.ext, "electronics": {**ctx.session.ext.get("electronics", {}), "thermal": p.on}}
     bench = (_bench(ctx.app) or (None, None))[1]
-    hot = dict(bench.grid.hot) if bench and isinstance(bench.grid, Mesh) else {}
-    return {"on": p.on, "hottest": {cid: round(hot[cid], 1) for cid in sorted(hot, key=lambda x: -hot[x])[:8]}, "powered": bench is not None}
+    mesh = bench.grid if bench and isinstance(bench.grid, Mesh) else None
+    if mesh and p.speed:
+        mesh.hurry = p.speed
+    first = lambda hot: {cid: round(hot[cid], 1) for cid in sorted(hot, key=lambda x: -hot[x])[:8]}  # noqa: E731
+    return {"on": p.on, "powered": bench is not None, **({"speed": mesh.hurry, "hottest": first(mesh.hot), "settled": first(mesh.settled())} if mesh else {"hottest": {}})}
 
 
 class SpiceParams(Params):

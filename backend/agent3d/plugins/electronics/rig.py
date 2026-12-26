@@ -7,30 +7,26 @@ cada resistencia o transistor comparten circuito y reloj. Sin piezas sueltas sig
 from __future__ import annotations
 
 import base64
-import re
 from typing import Any
 
 from ..firmware.runner import Host
 from . import devices
-from .fast import Builder
+from .fast import Builder, at_temperature
 from .net import Circuit
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import FEED_OHMS, PIN_OHMS
 from .schema import Electronics, props
 from .senses import Sensor
+from .warmth import HOTTEST, ROOM, Package, Warmth, package_of
 
 PULLUP_OHMS = 35_000.0
 LOOSE = 1e-9  # S de una entrada
 LOOK_EVERY = 10  # tramos de 5 ms entre dos miradas a todas las piezas
 MOTOR_TAU = 0.3e-3  # s, bobina entre resistencia de un motor pequeño: supuesto
 FULL = 250  # con más piezas, en la pantalla solo se cuentan las que se ven o fallan
-ROOM, HOTTEST = 25.0, 300.0  # °C: el aire, y hasta dónde se cuenta (antes ya se habría quemado)
+DRIFT = 4.0  # °C que tiene que cambiar una pieza para decírselo al motor
+FEELS = {"diode", "schottky", "zener", "led", "npn", "pnp", "nmos", "pmos", "regulator"}  # a las que el calor les cambia la conducción
 WARM = 0.1  # cuánto pesa cada mirada en la potencia media: aguanta los picos de menos de medio segundo
-# Encapsulado de KiCad → grados por vatio al aire, sin disipador ni cobre de más, y segundos que tarda. Son cifras típicas, no las de cada pieza.
-PACKAGES = [(re.compile(p, re.IGNORECASE), rth, tau) for p, rth, tau in (
-    (r"TO-?(247|3P|264)", 40, 90), (r"TO-?(220|218)", 62, 60), (r"TO-?(263|252)|D2?PAK", 70, 30), (r"TO-?126", 100, 40), (r"TO-?92", 200, 20), (r"SOT-?223", 110, 15), (r"SOT-?89", 125, 10), (r"SOT-?[2-9]\d\d?|SC-?\d\d", 300, 5),
-    (r"SOIC|SO-8", 125, 10), (r"_0402_", 400, 2), (r"_0603_", 300, 3), (r"_0805_", 220, 4), (r"_1206_", 160, 6), (r"_(2010|2512)_", 80, 12), (r"R_Axial", 150, 30), (r"DO-?(41|201)|D_SMA|D_SMB|D_SMC", 90, 15), (r"DO-?35|SOD", 300, 6), (r"LED_D[358]", 250, 20),
-)]
 # Entre qué dos patas cae la tensión que calienta la pieza
 ACROSS = {"npn": (1, 2), "pnp": (1, 2), "nmos": (1, 2), "pmos": (1, 2), "regulator": (0, 1), "opamp": (4, 3), "comparator": (4, 3), "potentiometer": (0, 2)}
 LIMITS = {"imax": ("current", "mA", 1000), "pmax": ("power", "mW", 1000), "vmax": ("voltage", "V", 1)}
@@ -118,11 +114,10 @@ class Mesh:
         self.kinds: dict[str, tuple[str, dict[str, Any], dict[str, str]]] = {}
         self.volts: dict[str, float] = {}
         self.ohms: dict[str, float] = {}  # resistencia interna de cada pila al montar el circuito
-        self.packages: dict[str, dict[str, float]] = {}
-        for m in ((c.data.board or {}).get("components") or {}).values():
-            foot = str(m.get("footprint") or "").split(":")[-1]
-            if hit := next(((rth, tau) for how, rth, tau in PACKAGES if how.search(foot)), None):
-                self.packages[m["id"]] = {"rth_ja": hit[0], "tau": hit[1]}
+        self.figures: dict[str, dict[str, Any]] = {}  # las cifras de cada pieza que cambia con el calor
+        self.felt: dict[str, float] = {}  # a cuántos grados cree el motor que está
+        self.hurry = 1.0  # cuántas veces más deprisa va el reloj del calor
+        self.packages = {m["id"]: p for m in ((c.data.board or {}).get("components") or {}).values() if (p := package_of(str(m.get("footprint") or "")))}
         for cid, comp in c.data.components.items():
             spec = c.spec(cid)
             if spec["kind"] == "device":
@@ -145,9 +140,23 @@ class Mesh:
                 if self.kinds[cid][0] != "capacitor" and (part := by.get(key)):
                     part["heat"], ends[key] = [b.names.get(pins[a], 0), b.names.get(pins[c1], 0)], cid
         self.warms = list(ends.values())
+        self.plate = self._plate()
         self.order = {"spec": spec, "pins": self.pads,
                       "ask": {"volts": [b.names[n] for n in self.needed], "mean": self.means, "amps": [],
                               "look": {"volts": [b.names[n] for n in nets], "mean": self.glow, "amps": [self._through(cid) for cid in self.flow], "watts": list(ends)}}}
+
+    def _plate(self) -> Warmth | None:
+        """La placa de KiCad, para repartir el calor de sus piezas."""
+        board = self.circuit.data.board or {}
+        copper, here = board.get("copper") or {}, set(self.warms)
+        spots: dict[str, tuple[Package, tuple[float, float], list[tuple[float, float, float]]]] = {
+            m["id"]: (self.packages[m["id"]], (m["x"], m["y"]), []) for m in (board.get("components") or {}).values() if m["id"] in here and m["id"] in self.packages}
+        if not spots or not copper.get("pads"):
+            return None
+        for p in copper["pads"]:
+            if p.get("cid") in spots:
+                spots[p["cid"]][2].append((p["x"], p["y"], p["size"][0] * p["size"][1]))
+        return Warmth(copper, float(copper.get("thickness_mm") or board.get("thickness") or 1.6), spots, board.get("outline"))
 
     # --- Del proyecto al motor --------------------------------------------------------------------
 
@@ -176,7 +185,9 @@ class Mesh:
             return
         figs = {spec["renames"].get(k, k): v for k, v in how.items()}
         b.add({"id": cid, "kind": kind, "pins": pins, "props": figs, "mean": kind == "led"})
-        self.kinds[cid] = (kind, devices.parameters(kind, figs) | self.packages.get(cid, {}), pins)
+        self.kinds[cid] = (kind, devices.parameters(kind, figs), pins)
+        if kind in FEELS:
+            self.figures[cid] = figs
         if kind == "fuse":
             self.means.append(cid)
             b.parts[-1]["m"] = int(cid in self.blown)
@@ -302,6 +313,12 @@ class Mesh:
     def changes(self) -> list[list[Any]]:
         """Lo que la física y las pilas cambian en el circuito antes del tramo siguiente."""
         out: list[list[Any]] = [["setMode", cid, 1] for cid in self.blown]
+        if self.figures:  # Lo que más se ha separado, y de pocas en pocas: cada una obliga a rehacer su zona
+            far = sorted(((abs(self.hot.get(cid, ROOM) - self.felt.get(cid, ROOM)), cid) for cid in self.figures), reverse=True)[:3]
+            for drift, cid in far:
+                if drift >= DRIFT:
+                    self.felt[cid] = self.hot[cid]
+                    out += at_temperature(cid, self.kinds[cid][0], self.figures[cid], self.hot[cid])
         for cid, part in self.parts.items():
             if cid in self.circuit.shorted:
                 continue
@@ -336,9 +353,16 @@ class Mesh:
                 return None
             elif y["id"] in self.kinds:
                 out.append(["setInput", y["id"], y["x"]])
-        for key in ("sent", "volts", "top", "seen", "warm", "hot", "heat"):
+        for key in ("sent", "volts", "top", "seen", "heat", "felt"):
             setattr(new, key, getattr(self, key))
         return out
+
+    def keep_warm(self, old: Mesh) -> None:
+        """Tocar el montaje no enfría las piezas."""
+        self.hurry = old.hurry
+        self.hot, self.warm = ({cid: x for cid, x in was.items() if cid in self.kinds} for was in (old.hot, old.warm))
+        if self.plate and old.plate:
+            self.plate.take(old.plate)
 
     # --- Lo que se enseña de cada pieza -------------------------------------------------------------
 
@@ -348,6 +372,8 @@ class Mesh:
         for cid, w in zip(self.warms, look["watts"], strict=True):
             watts[cid] = watts.get(cid, 0.0) + abs(w)
         # Media de verdad desde la última mirada: con pulsos, un instante no dice nada
+        every = LOOK_EVERY * 0.005 * self.hurry
+        on_plate = self.plate.step(watts, every) if self.plate else {}
         amps = {**dict(zip(self.flow, look["amps"], strict=True)), **dict(zip(self.glow, look["mean"], strict=True))}
         for cid, (kind, limits, pins) in self.kinds.items():
             if kind == "chip":
@@ -360,7 +386,7 @@ class Mesh:
             top = self.top.setdefault(cid, {"voltage": 0.0, "current": 0.0, "power": 0.0})
             power = 0.0 if kind == "capacitor" else watts.get(cid, abs(across * i))
             self.warm[cid] = warm = self.warm.get(cid, 0.0) + WARM * (power - self.warm.get(cid, 0.0))
-            self.hot[cid] = heat = self._heat(kind, limits, power, self.hot.get(cid, ROOM))
+            self.hot[cid] = heat = on_plate[cid] if cid in on_plate else self._heat(kind, limits, power, self.hot.get(cid, ROOM), every)
             now = {"voltage": abs(across), "current": abs(i), "power": warm}
             for key, value in now.items():
                 top[key] = max(top[key], value)
@@ -378,14 +404,16 @@ class Mesh:
             self.seen[cid] = state
 
     @staticmethod
-    def _heat(kind: str, limits: dict[str, Any], watts: float, now: float) -> float:
-        """Grados de una pieza al aire, sin disipador: sube `rth_ja` por vatio y tarda `tau`. No cambia cómo conduce."""
-        rth = limits.get("rth_ja")
-        if not rth:
-            return now
-        if kind in ("npn", "pnp", "nmos", "pmos") and limits.get("pmax"):
-            rth = min(rth, 125 / limits["pmax"])  # Su potencia máxima es la que la lleva de 25 a 150 °C
-        return min(now + (ROOM + rth * watts - now) * min(LOOK_EVERY * 0.005 / limits["tau"], 1), HOTTEST)
+    def _rth(kind: str, limits: dict[str, Any]) -> float:
+        """Grados por vatio de una pieza suelta. La potencia máxima de un transistor es la que lo lleva de 25 a 150 °C: si es grande, lleva disipador."""
+        rth = limits.get("rth_ja") or 0.0
+        return min(rth, 125 / limits["pmax"]) if kind in ("npn", "pnp", "nmos", "pmos") and limits.get("pmax") else rth
+
+    @staticmethod
+    def _heat(kind: str, limits: dict[str, Any], watts: float, now: float, seconds: float) -> float:
+        """Grados de una pieza suelta, fuera de una placa: sube `rth_ja` por vatio y tarda `tau`."""
+        rth = Mesh._rth(kind, limits)
+        return min(now + (ROOM + rth * watts - now) * min(seconds / limits["tau"], 1), HOTTEST) if rth else now
 
     def over(self) -> list[dict[str, Any]]:
         """Piezas a las que se les ha pedido más de lo que aguantan, de la más forzada a la menos."""
@@ -406,6 +434,11 @@ class Mesh:
                     burnt.append((top[what] / limits[key], {"code": f"device_{what}", "level": "error", "at": [cid], "text": f"«{cid}» no aguanta: {word} {given} {unit} y admite {most}.",
                                   "fix": "Sube la resistencia que lo limita o usa una pieza mayor." if what != "voltage" else "Usa una pieza de más tensión."}))
         return out + [w for _, w in sorted(burnt, key=lambda x: -x[0])]
+
+    def settled(self) -> dict[str, float]:
+        """A cuántos grados acabaría cada pieza si todo siguiera como ahora."""
+        out = {cid: min(ROOM + self._rth(kind, limits) * self.warm.get(cid, 0.0), HOTTEST) for cid, (kind, limits, _) in self.kinds.items() if cid in self.hot}
+        return out | (self.plate.settled(self.warm) if self.plate else {})
 
     def states(self, every: bool = False) -> dict[str, Any]:
         if every or len(self.kinds) <= FULL:

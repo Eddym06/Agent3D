@@ -533,3 +533,25 @@ def test_sesenta_piezas_cuarenta_nudos_pwm_no_empeora():
     factor = o["simulated_s"] / o["elapsed_s"]
     print(f"velocidad: {factor:.2f} veces el tiempo real, {o['steps']} pasos, {o['elapsed_s'] * 1e3:.1f} ms")
     assert factor > 3.5  # referencia: el cálculo es ahora la referencia exacta
+
+
+@pytest.mark.parametrize(("kind", "card", "least"), [
+    ("diode", "D1 a 0 m\n.model m D(IS={isat} N={n} EG=1.11 XTI=3)", 0.0015), ("npn", "Q1 a a 0 m\n.model m NPN(IS={isat} BF={bf} NF={n} EG=1.11 XTI=3 XTB=1.5)", 0.0015)])
+def test_a_warm_junction_drops_what_ngspice_says(kind, card, least, ngspice):
+    """La caída con 10 mA a 25 y a 100 °C, contra las leyes de temperatura del propio ngspice."""
+    p, drops = devices.parameters(kind, {}), {}
+    for temp in (25, 100):
+        w = devices.warmed(kind, p, temp)
+        both = w["isat"] * (1 + 1 / w["bf"]) if kind == "npn" else w["isat"]
+        mine = w["n"] * w["vt"] * math.log1p(0.01 / both)
+        got = spice.run_isolated("calor\nI1 0 a DC 10m\n" + card.format(**p) + f"\n.options tnom=25 temp={temp}\n.op\n.end", ["v(a)"])
+        drops[temp] = mine
+        assert mine == pytest.approx(got["analyses"][0]["curves"]["v(a)"]["value"], abs=3e-3)
+    assert (drops[25] - drops[100]) / 75 > least
+
+
+def test_a_mosfet_at_150_degrees_doubles_its_resistance():
+    """De catálogo, un MOSFET de potencia a 150 °C tiene entre 1,6 y 2,2 veces la resistencia que a 25."""
+    p = devices.parameters("nmos", {"vgs_th": 3, "rds_on": 0.06, "vgs_rds_on": 10, "id_rds_on": 10, "id_max": 20})
+    h = devices.warmed("nmos", p, 150)
+    assert 1.6 < p["k"] * (10 - p["vth"]) / (h["k"] * (10 - h["vth"])) < 2.2

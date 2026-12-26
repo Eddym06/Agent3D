@@ -854,6 +854,21 @@ export class Engine {
     this.#change(z, t, () => { z.devs[e.dev].modes = modes; z.known.clear(); z.top = z.twins = z.lines = null; });
   }
 
+  /** Cambia las cifras de un diodo, un transistor o un regulador: se ha calentado. Sigue en el tramo en que estaba. */
+  setPart(id, more, t = this.now) {
+    const e = this.byId.get(id), z = e.zone;
+    if (!z) return;
+    this.#change(z, t, () => {
+      const old = z.devs[e.dev], now = new KINDS[e.k](Object.assign(e, more)), wide = { D: 1, Q: 3, M: 5 }[e.k], mode = z.modes[e.dev];
+      now.n = old.n;
+      now.part = e;
+      z.devs[e.dev] = now;
+      if (wide) z.modes[e.dev] = Math.min(Math.floor(mode / wide), now.curve.v.length) * wide + (mode % wide);
+      z.known.clear();
+      z.top = z.twins = z.lines = null;
+    });
+  }
+
   plan(t, fn) { const q = { t, fn }; let i = this.queue.length; this.queue.push(q); while (i > 0 && this.queue[i - 1].t > t) { this.queue[i] = this.queue[i - 1]; i--; } this.queue[i] = q; }
 
   // --- Lógica ---

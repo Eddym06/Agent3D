@@ -784,6 +784,28 @@ def parameters(kind: str, props: dict[str, Any] | None = None, temp_c: float | N
     return out
 
 
+def warmed(kind: str, p: dict[str, Any], temp_c: float) -> dict[str, Any]:
+    """Los parámetros de `parameters` (a 25 °C) a otra temperatura, con las leyes de SPICE. Las uniones conducen antes y el MOSFET, abierto, peor."""
+    k, t0 = kind_of(kind), DEFAULT_AMBIENT + 273.15
+    ratio = (temp_c + 273.15) / t0
+
+    def junction(isat: float, n: float, gap: float, xti: float) -> float:
+        return isat * ratio ** (xti / n) * math.exp(gap / (n * vt(temp_c)) * (ratio - 1))
+
+    if k in ("diode", "zener", "schottky", "led", "optocoupler"):
+        drop = p["n"] * p["vt"] * math.log1p(p["if_nominal"] / p["isat"]) if k == "led" else 0.0
+        gap, xti = {"schottky": (0.69, 2.0), "led": (drop + 0.6, 0.0)}.get(k, (1.11, 3.0))  # Un LED cae unos 2 mV menos por grado, sea del color que sea
+        return {**p, "isat": junction(p["isat"], p["n"], gap, xti), "vt": vt(temp_c), "temp_c": temp_c}
+    if k in ("npn", "pnp"):
+        return {**p, "isat": junction(p["isat"], p["n"], 1.11, 3.0), "bf": p["bf"] * ratio**1.5, "vt": vt(temp_c), "temp_c": temp_c}
+    if k in ("nmos", "pmos"):
+        return {**p, "k": p["k"] * ratio**-2, "vth": p["vth"] * (1 - 0.0025 * (temp_c - DEFAULT_AMBIENT)),
+                "body_isat": junction(p["body_isat"], p["body_n"], 1.11, 3.0), "vt": vt(temp_c), "temp_c": temp_c}
+    if k == "regulator" and temp_c >= p["thermal_c"]:  # Se protege: deja de dar corriente
+        return {**p, "imax": p["imax"] * 1e-3, "temp_c": temp_c}
+    return {**p, "temp_c": temp_c}
+
+
 def provenance(kind: str, props: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """De dónde sale cada cifra y cada parámetro derivado; marca lo supuesto."""
     k = kind_of(kind)
