@@ -1,6 +1,14 @@
 # KiCad y Agent3D: un solo diseño
 
-Propuesta del 25-12-2026. **No hay nada programado.** Falta que el dueño decida lo del final.
+Propuesta del 25-12-2026. **K-1 está hecho** (26-12-2026): `electronics.import_board` lee `.kicad_pcb` y `.kicad_sch` sin KiCad, mete la placa como pieza y su circuito en el montaje. Falta que el dueño decida lo del final.
+
+## Leer una placa de KiCad (K-1)
+- `kicad.read_board` y `kicad.read_schematic` leen el texto de KiCad directamente, sin ejecutar nada. Comprueban tamaño, paréntesis y versión conocida; si algo no cuadra dan un error que dice qué pasa.
+- La placa entra en los ejes de Agent3D: X igual, Y cambiada de signo (KiCad tiene la Y hacia abajo) y Z arriba. Se leen contorno, grosor, agujeros, piezas, pads con su red, pistas (rectas y arcos), vías y zonas.
+- Cada pieza se empareja por `Agent3D`, por número de parte, por `Sim.Device` o por prefijo y valor (`R 4k7`, `C 100n`, `L`, `D`, `LED`). Un transistor no se adivina: entra conectado y sin simular. Lo no reconocido queda en la lista `unmodeled` y da el aviso `unmodeled`.
+- `electronics.import_board` crea la pieza de la placa con su contorno, grosor y agujeros, y el circuito del montaje con las redes de KiCad. Los conectores y sus pines quedan accesibles para cablear. Guarda solo el nombre del archivo y su huella SHA-256; repetirlo actualiza sin perder programas, cables de fuera ni piezas añadidas, y cuenta lo que cambió.
+- Los valores básicos (`resistor`, `capacitor`, `inductor`, `diode`, `led`) se reconocen pero **todavía no se simulan**; está marcado en su ficha y en `simulated: false`. No se simulan interferencias, ruido, calor ni alta velocidad.
+- `electronics.import_board` no usa `kicad-cli`. Un ejemplo instalado de KiCad (`RoyalBlue54L-Feather`) trae paréntesis de más y se rechaza con `kicad_invalid`, sin arreglarlo en silencio.
 
 ## La idea en una frase
 El circuito es uno solo. KiCad dibuja la placa; Agent3D pone los componentes en el mundo, ejecuta el programa y mueve las piezas. Los dos leen la misma ficha de cada componente.

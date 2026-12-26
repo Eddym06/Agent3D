@@ -18,12 +18,62 @@ KEY = "electronics"
 FILE = re.compile(r"[A-Za-z][\w-]{0,40}\.(ino|h|hpp|c|cpp)")
 MAX_CODE = 200_000
 _ID = r"^[A-Za-z][\w-]{0,40}$"
+SILENT_KINDS = {"passive", "connector", "unmodeled", "transistor", "ic"}
+_PIN = re.compile(r"^[A-Za-z0-9][\w.~+-]{0,15}$")
+
+
+def _generic() -> dict[str, dict[str, Any]]:
+    """Tipos básicos que no están como ficha en `library/` porque todavía no tienen lógica propia."""
+    def two(name: str, about: str, props: dict[str, Any], figure: str) -> dict[str, Any]:
+        return {"name": name, "kind": "passive", "about": about, "size": [6.3, 2.5, 2.5], "mass_g": 0.2, "rest": 1.0,
+                "exit": [0, 1, 0], "props": props, "joined": [],
+                "pins": {"1": {"role": "none", "at": [-1.27, 0, 0]}, "2": {"role": "none", "at": [1.27, 0, 0]}},
+                "figures": [{"what": "Origen del valor", "value": figure, "assumed": True}]}
+    return {
+        "resistor": two("Resistencia", "Resistencia de dos patas. Su valor se lee de KiCad; todavía no se simula.",
+                        {"resistance": {"default": 1000.0, "min": 0.0, "max": 1e12, "unit": "Ω", "text": "Resistencia entre sus dos patas"}},
+                        "Se lee del esquema o de la huella (4k7 = 4700 Ω)"),
+        "capacitor": two("Condensador", "Condensador de dos patas. Su valor se lee de KiCad; todavía no se simula.",
+                         {"capacitance": {"default": 1e-7, "min": 0.0, "max": 1e3, "unit": "F", "text": "Capacidad entre sus dos patas"}},
+                         "Se lee del esquema o de la huella (100n = 100 nF)"),
+        "inductor": two("Bobina", "Bobina de dos patas. Su valor se lee de KiCad; todavía no se simula.",
+                        {"inductance": {"default": 1e-3, "min": 0.0, "max": 1e6, "unit": "H", "text": "Inductancia entre sus dos patas"}},
+                        "Se lee del esquema o de la huella (10uH = 10 µH)"),
+        "diode": two("Diodo", "Diodo de dos patas: 1 es el ánodo y 2 el cátodo. Sin modelo de simulación todavía.",
+                     {}, "Se reconoce por el prefijo D o por Sim.Device"),
+        "led": two("LED", "Diodo que emite luz: 1 es el ánodo y 2 el cátodo. Sin modelo de simulación todavía.",
+                   {}, "Se reconoce por el prefijo LED o por Sim.Device LED"),
+    }
 
 
 @lru_cache(maxsize=1)
 def catalog() -> dict[str, dict[str, Any]]:
     """Una carpeta por tipo en `library/`: añadir uno no toca ningún archivo común. Lo que lleva `assumed` no sale de una hoja leída."""
-    return {f.parent.name: json.loads(f.read_text("utf-8")) for f in sorted(Path(__file__).with_name("library").glob("*/ficha.json"))}
+    found = {f.parent.name: json.loads(f.read_text("utf-8")) for f in sorted(Path(__file__).with_name("library").glob("*/ficha.json"))}
+    return {**_generic(), **found}
+
+
+def _silent_type(name: str, raw: dict[str, Any]) -> dict[str, Any]:
+    """Revisa un tipo sin simular que crea el importador de KiCad: solo necesita pines y datos de pantalla."""
+    if not isinstance(raw, dict) or raw.get("kind") not in SILENT_KINDS:
+        raise ValueError(f"«{name}» no es un tipo sin simular")
+    if not re.fullmatch(r"[a-z][a-z0-9_]{2,40}", name):
+        raise ValueError(f"«{name}» no vale como identificador de tipo")
+    pins = raw.get("pins")
+    if not isinstance(pins, dict) or not 1 <= len(pins) <= 80:
+        raise ValueError(f"«{name}» necesita de 1 a 80 pines")
+    for pin, info in pins.items():
+        if not isinstance(pin, str) or not _PIN.fullmatch(pin):
+            raise ValueError(f"el pin «{pin}» de «{name}» no vale")
+        if not isinstance(info, dict) or info.get("role") not in ("none", "signal", "data", "power", "ground", "gpio", "source", "bus", "motor", "output"):
+            raise ValueError(f"el pin «{pin}» de «{name}» no tiene un papel válido")
+        at = info.get("at")
+        if not isinstance(at, (list, tuple)) or len(at) != 3 or any(not isinstance(v, (int, float)) for v in at):
+            raise ValueError(f"el pin «{pin}» de «{name}» necesita `at` con tres números")
+    for key in ("name", "about"):
+        if not isinstance(raw.get(key), str) or not raw[key]:
+            raise ValueError(f"a «{name}» le falta `{key}`")
+    return {**raw, "props": raw.get("props", {}), "joined": raw.get("joined", []), "part_numbers": raw.get("part_numbers", [])}
 
 
 class Drives(Model):
@@ -80,11 +130,12 @@ class Program(Model):
 
 class Electronics(Model):
     version: Literal[1] = 1
-    source: Literal["manual"] = "manual"
+    source: Literal["manual", "pcb"] = "manual"
     components: dict[str, Component] = {}
     wires: dict[str, Wire] = {}
     programs: dict[str, Program] = {}
     types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios de este proyecto: ficha como las del catálogo")
+    board: dict[str, Any] = Field({}, description="De dónde salió la placa de KiCad y su huella, sin rutas del equipo")
 
     @property
     def known(self) -> dict[str, dict[str, Any]]:
@@ -97,7 +148,7 @@ def load(doc: Document) -> Electronics:
     raw = doc.ext.get(KEY)
     try:
         data = Electronics.model_validate(raw or {})
-        data.types = {k: checked(k, v) for k, v in data.types.items()}
+        data.types = {k: (_silent_type(k, v) if isinstance(v, dict) and v.get("kind") in SILENT_KINDS else checked(k, v)) for k, v in data.types.items()}
         check(data, doc, set())
         return data
     except (ValueError, A3DError) as exc:
@@ -106,8 +157,11 @@ def load(doc: Document) -> Electronics:
 
 
 def store(doc: Document, data: Electronics) -> None:
-    if data.components or data.wires or data.programs or data.types:
-        doc.ext[KEY] = data.model_dump(by_alias=True, exclude=None if data.types else {"types"})
+    if data.components or data.wires or data.programs or data.types or data.board:
+        raw = data.model_dump(by_alias=True, exclude=None if data.types else {"types"})
+        if not data.board:
+            raw.pop("board", None)
+        doc.ext[KEY] = raw
     else:
         doc.ext.pop(KEY, None)
 

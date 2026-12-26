@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 253 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 51 herramientas para 254 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1458,6 +1458,16 @@ Los componentes que se pueden simular, con sus pines (nombre impreso y función)
 
 El circuito entero: componentes, conexiones, programas, avisos de montaje y cómo quedó la última compilación de cada placa.
 
+
+### electronics(do="import_board")
+*Importar placa de KiCad* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Lee una placa .kicad_pcb y, si está al lado, su .kicad_sch. Mete su contorno, grosor y agujeros como pieza, y sus piezas, pines, redes y pistas en el circuito; los conectores quedan para cablear. Repetirlo con la placa cambiada actualiza sin perder programas ni añadidos. Lo que no se reconoce entra conectado y en `unmodeled`, sin simular.
+
+- `path`* (texto): Archivo .kicad_pcb de KiCad
+- `schematic` (texto): Esquema .kicad_sch si no tiene el mismo nombre al lado
+
+`electronics({"do": "import_board", "path": "placa.kicad_pcb"})`  
 
 ### electronics(do="read")
 *Leer el montaje encendido* · consulta

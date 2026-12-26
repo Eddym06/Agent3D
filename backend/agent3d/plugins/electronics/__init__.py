@@ -23,7 +23,7 @@ from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
 from .kinds import checked
 from .link import NAME, Bench, programs
-from .net import RUNS, review
+from .net import RUNS
 from .schema import (
     Component,
     Drives,
@@ -269,3 +269,13 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     joints = [{k: j[k] for k in ("id", "name", "value", "unit", "goal", "saturated") if k in j} for j in out["joints"]]
     return {"time_s": out["time_s"], "paused": out["paused"], **links, "during": during, "joints": joints, "contacts": out["contacts"], "note": NOTE,
             **({"broken": out["broken"]} if "broken" in out else {})}
+
+
+# El importador de KiCad conoce los tipos sin simular y los conectores; se revisa lo demás sin tropezar con ellos.
+from . import kicad as _kicad  # noqa: E402,F401
+from . import link as _link  # noqa: E402
+from . import net as _net  # noqa: E402
+
+_net.review = _kicad.safe_review
+_link.review = _kicad.safe_review
+review = _kicad.safe_review
