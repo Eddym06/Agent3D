@@ -1035,3 +1035,317 @@ export function addSOT223(col, mats, { h = 1.6, ...sitio } = {}) {
     const pad = new THREE.PlaneGeometry(w + 0.35, 1.6); pad.translate(lx, s * 3.0, 0.022); put(mats.solderSilver, pad);
   }
 }
+
+// ============================================================================
+// 13. Componentes reutilizables promovidos desde L298N, Arduino Uno, MG90S y portapilas
+//     (todas con nombres y valores por defecto claros; no alteran ninguna función previa)
+// ============================================================================
+
+// Borna azul de tornillo (2 o 3 polos) con boca cuadrada hueca, contacto metálico y tornillo superior.
+// orientation: "negY" | "negX" | "posX" | "posY"
+export function addBornaTornillo(
+  col,
+  mats,
+  {
+    count = 2,
+    pitch = 5.0,
+    depth = 7.6,
+    height = 10.0,
+    cx = 0,
+    cy = 0,
+    zTop = 1.6,
+    zBack = 0.0,
+    orientation = "negY",
+    matBody = mats.terminalBlue ?? mats.darkPlastic,
+  } = {}
+) {
+  const len = count * pitch;
+  const grpRot =
+    orientation === "negY"
+      ? 0
+      : orientation === "negX"
+        ? -Math.PI / 2
+        : orientation === "posX"
+          ? Math.PI / 2
+          : Math.PI;
+  const place = (g) => {
+    if (grpRot) g.rotateZ(grpRot);
+    g.translate(cx, cy, zTop);
+    return g;
+  };
+  const bodyCore = cajaRedondeada(len, depth - 2.0, height, 0.25, 1);
+  bodyCore.translate(0, 1.0, height / 2);
+  col.add(matBody, place(bodyCore));
+  col.add(matBody, place(caja(len, 2.2, 1.5, 0, -depth / 2 + 1.1, 0.75)));
+  col.add(matBody, place(caja(len, 2.2, 2.6, 0, -depth / 2 + 1.1, height - 1.3)));
+
+  for (let i = 0; i <= count; i++) {
+    const px = -len / 2 + i * pitch;
+    const wallW = i === 0 || i === count ? 0.65 : 0.9;
+    const wx = i === 0 ? px + wallW / 2 : i === count ? px - wallW / 2 : px;
+    col.add(matBody, place(caja(wallW, 2.2, height - 4.1, wx, -depth / 2 + 1.1, 1.5 + (height - 4.1) / 2)));
+  }
+
+  for (let i = 0; i < count; i++) {
+    const px = -((count - 1) * pitch) / 2 + i * pitch;
+    col.add(mats.cavityDark, place(caja(3.4, 0.5, 4.6, px, -depth / 2 + 2.2, 3.8)));
+    col.add(mats.solderSilver, place(caja(3.0, 2.0, 0.9, px, -depth / 2 + 1.1, 3.0)));
+    const recessRing = new THREE.RingGeometry(1.48, 1.92, 16);
+    recessRing.translate(px, 0.2, height + 0.02);
+    col.add(mats.cavityDark, place(recessRing));
+    const screw = cilindro(1.42, 1.42, 0.65, "z", 16);
+    screw.translate(px, 0.2, height - 0.3);
+    col.add(mats.solderSilver, place(screw));
+    col.add(mats.cavityDark, place(caja(2.35, 0.42, 0.12, px, 0.2, height + 0.04)));
+    col.add(mats.solderSilver, place(caja(1.0, 0.6, zTop - zBack + 1.0, px, 0, -(zTop - zBack) / 2)));
+
+    const worldPt = new THREE.Vector3(px, 0, 0);
+    if (grpRot) worldPt.applyAxisAngle(new THREE.Vector3(0, 0, 1), grpRot);
+    addSoldadura(col, mats.solderSilver, {
+      x: cx + worldPt.x,
+      y: cy + worldPt.y,
+      z: zBack,
+      rBase: 1.05,
+      rTop: 0.45,
+      height: 0.85,
+      face: "bot",
+      segs: 12,
+    });
+  }
+}
+
+// Tira hembra con boca cuadrada hueca, contacto metálico interior y patas soldadas por debajo.
+// pinsList: [[x, y, hasPin = true], ...]
+export function addTiraHembra(
+  col,
+  mats,
+  pinsList,
+  { zTop = 1.6, zBack = 0.0, height = 8.5, cellW = 2.5, mouthHole = 1.18, backSolder = true } = {}
+) {
+  const zMouth = zTop + height;
+  const mh = mouthHole / 2;
+  for (const [px, py, hasPin = true] of pinsList) {
+    const outer = rectRedondeado(cellW, cellW, 0.14);
+    const hole = new THREE.Path();
+    hole.moveTo(-mh, -mh);
+    hole.lineTo(mh, -mh);
+    hole.lineTo(mh, mh);
+    hole.lineTo(-mh, mh);
+    hole.closePath();
+    outer.holes.push(hole);
+
+    const shroud = new THREE.ExtrudeGeometry(outer, { depth: height - 2.4, bevelEnabled: false, curveSegments: 2 });
+    shroud.translate(px, py, zTop + 2.4);
+    col.add(mats.darkPlastic, shroud);
+    col.add(mats.darkPlastic, caja(cellW, cellW, 2.4, px, py, zTop + 1.2));
+    col.add(mats.cavityDark, caja(mouthHole - 0.08, mouthHole - 0.08, 0.4, px, py, zMouth - 4.2));
+
+    for (const sy of [-1, 1]) {
+      col.add(mats.solderSilver, caja(0.66, 0.18, 4.8, px, py + sy * 0.34, zMouth - 2.45));
+    }
+    col.add(mats.solderSilver, caja(0.56, 0.16, 0.18, px, py + 0.32, zMouth - 0.09));
+
+    if (hasPin && backSolder) {
+      col.add(mats.solderSilver, caja(0.64, 0.36, 3.8, px, py, zBack - 0.3));
+      addSoldadura(col, mats.solderSilver, { x: px, y: py, z: zBack, rBase: 0.9, rTop: 0.34, height: 0.78, face: "bot", segs: 10 });
+    }
+  }
+}
+
+// Condensador electrolítico SMD de aluminio sobre base plástica negra, con marca de polaridad y cruz de alivio.
+export function addElectroliticoSMD(col, mats, { x = 0, y = 0, zTop = 1.6, r = 2.8, h = 5.5, rotZ = 0 } = {}) {
+  const put = (mat, g) => {
+    if (rotZ) g.rotateZ(rotZ);
+    g.translate(x, y, zTop);
+    col.add(mat, g);
+  };
+  const bSize = r * 2 + 0.6;
+  const base = cajaRedondeada(bSize, bSize, 0.9, 0.35, 1);
+  base.translate(0, 0, 0.45);
+  put(mats.darkPlastic, base);
+  const can = revolucionZ(
+    [
+      [0.01, 0.9],
+      [r - 0.15, 0.9],
+      [r, 1.15],
+      [r, 2.0],
+      [r - 0.26, 2.3],
+      [r - 0.26, 2.6],
+      [r, 2.9],
+      [r, h - 0.25],
+      [r - 0.25, h],
+      [0.01, h],
+    ],
+    22
+  );
+  put(mats.aluminumCap, can);
+  const stripeShape = new THREE.Shape();
+  stripeShape.absarc(0, 0, r - 0.28, Math.PI * 0.62, Math.PI * 1.38, false);
+  stripeShape.closePath();
+  const stripeG = new THREE.ExtrudeGeometry(stripeShape, { depth: 0.04, bevelEnabled: false, curveSegments: 18 });
+  stripeG.translate(0, 0, h - 0.02);
+  put(mats.icBlack, stripeG);
+  put(mats.cavityDark, caja(r * 1.05, 0.12, 0.04, 0.34, 0, h + 0.012));
+  put(mats.cavityDark, caja(0.12, r * 1.05, 0.04, 0.34, 0, h + 0.012));
+  for (const sx of [-1, 1]) {
+    put(mats.solderSilver, caja(1.35, 1.5, 0.3, sx * (r + 0.35), 0, 0.18));
+  }
+}
+
+// Circuito integrado DIP sobre zócalo con muesca de pin 1, patas dobladas y soldaduras inferiores.
+export function addDIPConZocalo(
+  col,
+  mats,
+  { x = 0, y = 0, zTop = 1.6, zBack = 0.0, pins = 28, pitch = 2.54, rowSpan = 7.62, matTopLabel = null, backSolder = true } = {}
+) {
+  const perSide = pins / 2;
+  const sockL = (perSide - 1) * pitch + 2.58;
+  const sockW = rowSpan + 2.48;
+  const sockH = 4.6;
+  const rowY = rowSpan / 2;
+  for (const sy of [-1, 1]) {
+    col.add(mats.darkPlastic, caja(sockL, 2.35, sockH, x, y + sy * (sockW / 2 - 1.175), zTop + sockH / 2));
+  }
+  col.add(mats.darkPlastic, caja(1.8, sockW - 2.0, sockH, x - sockL / 2 + 0.9, y, zTop + sockH / 2));
+  col.add(mats.darkPlastic, caja(1.8, sockW - 2.0, sockH, x + sockL / 2 - 0.9, y, zTop + sockH / 2));
+  col.add(mats.cavityDark, caja(sockL - 3.6, sockW - 4.7, 1.0, x, y, zTop + 0.5));
+
+  const icL = sockL - 1.2;
+  const icW = rowSpan - 1.12;
+  const icH = 3.3;
+  const icZ0 = zTop + 3.4;
+  const body = cajaRedondeada(icL, icW, icH, 0.25, 1);
+  body.translate(x, y, icZ0 + icH / 2);
+  col.add(mats.icBlack, body);
+  const notch = cilindro(0.95, 0.95, 0.14, "z", 14);
+  notch.translate(x - icL / 2 + 0.45, y, icZ0 + icH + 0.005);
+  col.add(mats.cavityDark, notch);
+  if (matTopLabel) addEtiquetaTextura(col, matTopLabel, { x, y, z: icZ0 + icH + 0.015, w: icL - 0.6, h: icW - 0.5, flipV: true });
+
+  for (const sy of [-1, 1]) {
+    for (let i = 0; i < perSide; i++) {
+      const lx = x + (i - (perSide - 1) / 2) * pitch;
+      col.add(mats.solderSilver, caja(0.55, 1.0, 0.28, lx, y + sy * (icW / 2 + 0.35), icZ0 + 1.5));
+      col.add(mats.solderSilver, caja(0.55, 0.28, 2.2, lx, y + sy * rowY, icZ0 + 0.5));
+      col.add(mats.solderSilver, caja(0.72, 0.72, 0.14, lx, y + sy * rowY, zTop + sockH + 0.02));
+      if (backSolder) {
+        col.add(mats.solderSilver, caja(0.52, 0.32, 3.2, lx, y + sy * rowY, zBack - 0.25));
+        addSoldadura(col, mats.solderSilver, { x: lx, y: y + sy * rowY, z: zBack, rBase: 0.76, rTop: 0.3, height: 0.68, face: "bot", segs: 8 });
+      }
+    }
+  }
+}
+
+// Oreja de montaje de microservo con agujero redondo y ranura lateral abierta.
+export function addOrejaServo(
+  col,
+  mat,
+  { side = 1, bodyCx = 5.4, bodyL = 22.8, bodyW = 12.2, earL = 32.5, holeX = 19.3, holeR = 1.04, slotW = 1.24, z0 = -6.5, thick = 2.5 } = {}
+) {
+  const xBase = bodyCx + side * (bodyL / 2 - 0.6);
+  const xTip = bodyCx + side * (earL / 2);
+  const hw = bodyW / 2;
+  const rCorner = 1.6;
+  const slotHalf = slotW / 2;
+  const ang = Math.asin(Math.min(0.95, slotHalf / holeR));
+  const s = new THREE.Shape();
+  if (side > 0) {
+    s.moveTo(xBase, -hw);
+    s.lineTo(xTip - rCorner, -hw);
+    s.absarc(xTip - rCorner, -hw + rCorner, rCorner, -Math.PI / 2, 0, false);
+    s.lineTo(xTip, -slotHalf);
+    s.lineTo(holeX + holeR * Math.cos(ang), -slotHalf);
+    s.absarc(holeX, 0, holeR, -ang, -(Math.PI * 2 - ang), true);
+    s.lineTo(xTip, slotHalf);
+    s.lineTo(xTip, hw - rCorner);
+    s.absarc(xTip - rCorner, hw - rCorner, rCorner, 0, Math.PI / 2, false);
+    s.lineTo(xBase, hw);
+    s.closePath();
+  } else {
+    s.moveTo(xBase, hw);
+    s.lineTo(xTip + rCorner, hw);
+    s.absarc(xTip + rCorner, hw - rCorner, rCorner, Math.PI / 2, Math.PI, false);
+    s.lineTo(xTip, slotHalf);
+    s.lineTo(holeX - holeR * Math.cos(ang), slotHalf);
+    s.absarc(holeX, 0, holeR, Math.PI - ang, Math.PI + ang, true);
+    s.lineTo(xTip, -slotHalf);
+    s.lineTo(xTip, -hw + rCorner);
+    s.absarc(xTip + rCorner, -hw + rCorner, rCorner, Math.PI, Math.PI * 1.5, false);
+    s.lineTo(xBase, -hw);
+    s.closePath();
+  }
+  const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false, curveSegments: 14 });
+  g.translate(0, 0, z0);
+  col.add(mat, g);
+}
+
+// Tornillo cabeza alomada / cilíndrica Phillips.
+export function addTornilloPhillips(col, mats, { x = 0, y = 0, z = 0, r = 1.6, h = 0.85, axis = "z", dir = 1 } = {}) {
+  const head = cilindro(r, r, h, axis, 16);
+  const slotA = caja(r * 1.45, r * 0.28, r * 0.22);
+  const slotB = caja(r * 0.28, r * 1.45, r * 0.22);
+  const apply = (g, offsetZ) => {
+    g.translate(0, 0, offsetZ);
+    if (dir < 0) g.rotateX(Math.PI);
+    if (axis === "x") g.rotateY(Math.PI / 2);
+    else if (axis === "y") g.rotateX(-Math.PI / 2);
+    g.translate(x, y, z);
+    return g;
+  };
+  col.add(mats.solderSilver, apply(head, h / 2));
+  col.add(mats.cavityDark, apply(slotA, h - r * 0.05));
+  col.add(mats.cavityDark, apply(slotB, h - r * 0.05));
+}
+
+// Muelle cónico o cilíndrico helicoidal (ej. contacto negativo de portapilas).
+export function addMuelle(
+  col,
+  mat,
+  { x = 0, y = 0, z = 0, rStart = 4.2, rEnd = 2.0, length = 7.0, turns = 4.5, wireR = 0.34, axis = "x", dir = 1, segs = 40 } = {}
+) {
+  const pts = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const a = t * turns * Math.PI * 2;
+    const r = rStart + (rEnd - rStart) * t;
+    pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, t * length));
+  }
+  const g = tuboCurvo(pts, wireR, segs, 6);
+  if (dir < 0) g.rotateX(Math.PI);
+  if (axis === "x") g.rotateY(Math.PI / 2);
+  else if (axis === "y") g.rotateX(-Math.PI / 2);
+  g.translate(x, y, z);
+  col.add(mat, g);
+}
+
+// Disipador vertical de aletas de aluminio anodizado (ej. L298N, MOSFET TO-220).
+export function addDisipador(
+  col,
+  mat,
+  { x = 0, yFront = 4.4, z0 = 1.6, width = 23.0, depth = 16.0, height = 25.0, baseThick = 3.6, fins = 7, finThick = 1.6 } = {}
+) {
+  const base = cajaRedondeada(width, baseThick, height, 0.25, 1);
+  base.translate(x, yFront + baseThick / 2, z0 + height / 2);
+  col.add(mat, base);
+  const finDepth = Math.max(1.0, depth - baseThick + 0.4);
+  const span = width - finThick;
+  for (let i = 0; i < fins; i++) {
+    const fx = fins > 1 ? x - span / 2 + (i * span) / (fins - 1) : x;
+    const fin = cajaRedondeada(finThick, finDepth, height, 0.15, 1);
+    fin.translate(fx, yFront + baseThick - 0.2 + finDepth / 2, z0 + height / 2);
+    col.add(mat, fin);
+  }
+}
+
+// Plano con etiqueta o serigrafía por textura RGBA (flipV=true para DataTexture con flipY=false desde Pillow).
+export function addEtiquetaTextura(col, mat, { x = 0, y = 0, z = 0, w = 10, h = 4, rotZ = 0, flipV = true } = {}) {
+  const g = new THREE.PlaneGeometry(w, h);
+  if (flipV) {
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1.0 - uv.getY(i));
+    uv.needsUpdate = true;
+  }
+  if (rotZ) g.rotateZ(rotZ);
+  g.translate(x, y, z);
+  col.add(mat, g);
+}

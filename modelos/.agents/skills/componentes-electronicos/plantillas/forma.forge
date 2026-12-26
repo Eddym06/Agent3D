@@ -1,0 +1,22 @@
+forgedown 1
+// @título: Nombre del componente (comprado)
+// @tornillos: Tipo, cantidad, separación y nombres de sus puntos mount.
+// @montaje: Origen y ejes (idénticos a ficha.json y modelo.glb), cara de apoyo y espacio libre para cables.
+// @caras: Lista de caras y puntos útiles para diseñar el soporte.
+// @nota: Holgura recomendada del hueco y relación con `drives` si lleva junta.
+assembly "Nombre del componente" {
+  piece cuerpo "Nombre del componente" {
+    supply buy
+    material abs
+    weighs 0 g
+    base   = add box [20, 20, 5] mm at [0, 0, 0] mm
+    pasos  = cut cylinder d 3.2 mm h 7 mm at [[-7, -7, -1], [7, -7, -1], [-7, 7, -1], [7, 7, -1]] mm
+    apo_1  = mount axis d 3.2 mm at [-7, -7, 0] mm dir z
+    apo_2  = mount axis d 3.2 mm at [7, -7, 0] mm dir z
+    apo_3  = mount axis d 3.2 mm at [-7, 7, 0] mm dir z
+    apo_4  = mount axis d 3.2 mm at [7, 7, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  // Si tiene eje o brazo móvil, añade una segunda `piece` y descomenta:
+  // joint giro = revolute cuerpo movil at [0, 0, 0] axis z limits -90 deg to 90 deg
+}

@@ -1,0 +1,28 @@
+{
+ "name": "Nombre del motor DC",
+ "kind": "motor",
+ "about": "Descripción corta. Origen en la cara por donde sale el eje, que mira a +Z.",
+ "size": [0, 0, 0],
+ "mass_g": 0,
+ "rest": 0,
+ "exit": [0, 0, -1],
+ "props": {},
+ "joined": [],
+ "pins": {
+  "M1": { "role": "motor", "at": [0, 0, 0] },
+  "M2": { "role": "motor", "at": [0, 0, 0] }
+ },
+ "motor": {
+  "volts": 6.0,
+  "rpm": 0,
+  "idle_mA": 0,
+  "stall_mA": 0,
+  "min_V": 1.0,
+  "max_V": 6.0,
+  "inertia_gcm2": 1.0
+ },
+ "figures": [
+  { "what": "RPM y corriente bloqueado", "value": "rellenar desde hoja real", "source": "https://REEMPLAZAR" },
+  { "what": "Corriente sin carga e inercia", "value": "rellenar", "assumed": true }
+ ]
+}
