@@ -11,16 +11,17 @@ from typing import TYPE_CHECKING, Any
 
 from ...core.errors import A3DError
 from ..firmware.runner import Runner, RunnerError
-from .net import Circuit, review
+from .net import Circuit, address_of, review
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import PIN_MA, USB_MA, Grid, mixes
 from .schema import KEY, Component, Electronics, boards, load, prop, props
+from .senses import SENSORS, Scene, Sensor
 
 if TYPE_CHECKING:
     from ..motion.live import Live
 
 NAME = "electronics"
-Part = Servo | Lcd | Battery | Motor | Bridge
+Part = Servo | Lcd | Battery | Motor | Bridge | Sensor
 TAIL = 6000  # caracteres del monitor serie que se guardan
 
 
@@ -57,6 +58,10 @@ class Bench:
         self.screens: dict[tuple[str | None, int], str] = {}
         self.on: dict[str, bool] = {}
         self.grid = Grid(self.circuit, {})
+        self.scene: Scene | None = None  # Con qué miran los sensores
+        self.senses: dict[str, dict[str, Any]] = {}  # placa → lo nuevo que han visto sus sensores
+        self.plans: dict[str, dict[str, Any]] = {}
+        self.hosts: dict[str, str] = {}  # sensor → placa a la que contesta
         self.levels: dict[str, int | None] = {}  # Cómo están los pines que mandan en un puente o alimentan algo
         self.strain: dict[str, float] = {}  # Lo más que se le ha pedido a cada pin y a cada placa, mA
         try:
@@ -94,6 +99,9 @@ class Bench:
                 if isinstance(old, Servo):
                     servo.pulse, servo.heard, servo.rose, servo.track = old.pulse, old.heard, old.rose, old.track
                 self.parts[cid] = servo
+            elif kind == "sensor":
+                spec, old = known[c.type]["sensor"], before.get(cid)
+                self.parts[cid] = old if same and old else SENSORS[spec["device"]](spec, props(self.data, c))
             elif kind == "lcd":
                 old = before.get(cid)
                 self.parts[cid] = old if isinstance(old, Lcd) else Lcd()
@@ -101,9 +109,38 @@ class Bench:
         self.screens = {(self.circuit.bus(cid), int(prop(self.data, self.data.components[cid], "address"))): cid
                         for cid, p in reversed(self.parts.items()) if isinstance(p, Lcd) and self.circuit.powered(cid)}
         self.on = {cid: self.circuit.powered(cid) for cid in [*self.parts, *self.boards] if cid in self.data.components}
+        self._wire(live)
         self.told = set()
         self.grid = Grid(self.circuit, self.parts)
         self.levels = {end: self._pin(end) for end in self.grid.watched}
+
+    def _wire(self, live: Live) -> None:
+        """A qué placa contesta cada sensor, y por qué pines."""
+        sensors = {cid: p for cid, p in self.parts.items() if isinstance(p, Sensor)}
+        self.scene = Scene(live, {c.part for cid in sensors if (c := self.data.components[cid]).part and c.pose is None}) if sensors else None
+        self.hosts, self.plans = {}, {}
+        for cid, part in sensors.items():
+            device = part.spec["device"]
+            if device == "imu":
+                host, pins = self.circuit.bus(cid), {}
+            else:
+                ends = {e: self.circuit.driver(e) for e in [*self.circuit.with_role(cid, "data"), *self.circuit.with_role(cid, "signal")]}
+                if device == "contact":  # Sin masa propia: basta con el hilo
+                    ends = {e: next((o for o in self.circuit.nets[self.circuit.net(e)] if self.circuit.info(o)["role"] == "gpio"), None) for e in ends if not e.endswith(".COM")}
+                host = next((d.partition(".")[0] for d in ends.values() if d), None)
+                pins = {e.partition(".")[2]: d.partition(".")[2] for e, d in ends.items() if d and d.partition(".")[0] == host}
+            if host is None or host not in self.boards:
+                continue
+            plan: dict[str, Any] = {"kind": part.host, "pins": pins, "spec": part.spec}
+            if part.spec.get("analog"):
+                plan["analog"] = [part.spec["analog"]]
+            if device == "imu":
+                plan["address"] = address_of(self.circuit, cid)
+            if device == "contact":
+                roles = {self.circuit.info(o)["role"] for o in self.circuit.nets[self.circuit.net(f"{cid}.COM")]}
+                plan["tied"] = 0 if "ground" in roles else 1 if "source" in roles else None
+            self.hosts[cid], self.plans[cid] = host, plan
+            part.sent = {}  # La placa acaba de conocerlo: hay que contárselo todo
 
     def _pin(self, end: str) -> int | None:
         """Cómo quedó un pin de una placa: 1, 0 o suelto."""
@@ -141,6 +178,9 @@ class Bench:
             if isinstance(part, Servo):
                 low = self.circuit.info(f"{cid}.VCC")["min"]
                 powered = powered and (part.volts or 0.0) >= (0.85 if part.powered else 0.95) * low  # Con la batería floja se reinicia, como los de verdad
+            if isinstance(part, Sensor):
+                self._sense(cid, part, now, seconds, powered)
+                continue
             if isinstance(part, Lcd):
                 part.power(powered)
                 part.step(now * 1e6)
@@ -150,9 +190,20 @@ class Bench:
         for cid, b in self.boards.items():
             self._send(cid, b, now, until)
 
+    def _sense(self, cid: str, part: Sensor, now: float, seconds: float, powered: bool) -> None:
+        c = self.data.components[cid]
+        needs = self.circuit.with_role(cid, "power")
+        part.powered = not needs or powered and (part.volts is None or part.volts >= 0.9 * self.circuit.info(needs[0])["min"])
+        frame = self.scene.frame(c.part, c.pose) if self.scene else None
+        if self.scene is None or frame is None:
+            return
+        out = part.tick(self.scene, frame, now, seconds, c.part)
+        if out is not None and cid in self.hosts:
+            self.senses.setdefault(self.hosts[cid], {})[cid] = out
+
     def _feed(self, edges: dict[str, list[tuple[int, float]]], begin: float, end: float) -> None:
         """Tensiones y corrientes del tramo que acaba de correr la placa."""
-        if not any(isinstance(p, Servo | Battery | Motor | Bridge) for p in self.parts.values()):
+        if not any(isinstance(p, Servo | Battery | Motor | Bridge | Sensor) for p in self.parts.values()):
             return
         shares, self.levels = mixes(self.levels, {k: v for k, v in edges.items() if k in self.levels}, begin * 1e6, end * 1e6)
         for pin in self.levels:  # El estado que dice la placa manda: un pin puede soltarse sin flanco
@@ -215,6 +266,9 @@ class Bench:
             if isinstance(screen, Lcd):
                 screen.power(True)
                 screen.write(zero + at, byte)
+        for sid, told in reply.get("devices", {}).items():
+            if isinstance(part := self.parts.get(sid), Sensor):
+                part.report(told)
         b.t, b.lost = reply["t"], b.lost or reply["lost"]
         b.pins = reply.get("pins", b.pins)
         b.total += len(reply["serial"])
@@ -235,7 +289,10 @@ class Bench:
             if cid not in self.told:
                 self.told.add(cid)
                 changes = {"watch": [d.partition(".")[2] for d in {*self.drivers.values(), *self.grid.watched} if d and d.partition(".")[0] == cid],
-                           "i2c": [address for host, address in self.screens if host == cid]}
+                           "i2c": [address for host, address in self.screens if host == cid],
+                           "devices": {sid: plan for sid, plan in self.plans.items() if self.hosts[sid] == cid}}
+            if (seen := self.senses.pop(cid, None)) is not None:
+                changes["sense"] = seen
             if b.typed:
                 changes["serial"], b.typed = b.typed, ""
             b.runner.begin(until * 1e6 - b.zero, **changes)
@@ -273,7 +330,7 @@ class Bench:
 
     def reset(self, live: Live) -> None:
         self.fault, self.known, self.parts, self.led = None, None, {}, {}
-        self.made, self.strain, self.given = {}, {}, {}
+        self.made, self.strain, self.given, self.senses = {}, {}, {}, {}
         for b in self.boards.values():
             try:
                 b.runner.reset()

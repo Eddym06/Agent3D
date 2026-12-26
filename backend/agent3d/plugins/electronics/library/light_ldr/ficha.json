@@ -1,0 +1,27 @@
+{
+ "name": "Sensor de luz con LDR",
+ "kind": "sensor",
+ "about": "Una resistencia que baja con la luz. AO sube y DO se pone alto en lo oscuro. La luz del sitio se pone en `lux`; las piezas que tenga encima le quitan. Origen en el centro de la placa, cara de abajo; la LDR mira a +Z en el lado +X y los pines salen hacia -X.",
+ "size": [31.1, 14.1, 8],
+ "mass_g": 3,
+ "rest": 5,
+ "exit": [-1, 0, 0],
+ "props": {
+  "lux": {"default": 300, "min": 0, "max": 100000, "unit": "lx", "text": "Luz del sitio: 50 pasillo, 300 a 500 oficina, 10000 nublado, 100000 sol"},
+  "threshold": {"default": 2.5, "min": 0, "max": 5, "unit": "V", "text": "Tensión de AO a partir de la que DO dice «oscuro»"}
+ },
+ "pins": {
+  "AO": {"role": "data", "at": [-21.5, -3.81, 2.8]},
+  "DO": {"role": "data", "at": [-21.5, -1.27, 2.8]},
+  "GND": {"role": "ground", "at": [-21.5, 1.27, 2.8]},
+  "VCC": {"role": "power", "at": [-21.5, 3.81, 2.8], "min": 3.5, "max": 5.5}
+ },
+ "sensor": {"device": "light", "eye": {"at": [12, 0, 7], "way": [0, 0, 1]}, "idle_mA": 5, "analog": "AO", "digital": "DO", "ohms_10lux": 14000, "dark_ohms": 1000000, "series_ohms": 10000, "gamma": 0.7},
+ "figures": [
+  {"what": "Resistencia de la LDR GL5528", "value": "de 8 a 20 kΩ con luz y 1 MΩ a oscuras", "source": "https://lcsc.com/product-detail/Photoresistors_GL5528_C125627.html"},
+  {"what": "Placa y pines", "value": "31,1 × 14,1 mm; AO sale del divisor y DO del comparador", "source": "https://openkits-wiki.easyeda.com/en/coloreasyduino/module/sensor/photoresistance-sensor.html"},
+  {"what": "Cómo cambia con la luz", "value": "exponente 0,7 y resistencia fija de 10 kΩ", "assumed": true},
+  {"what": "Consumo y peso", "value": "5 mA y 3 g", "assumed": true}
+ ],
+ "joined": []
+}

@@ -1,0 +1,23 @@
+{
+ "name": "Final de carrera (microinterruptor)",
+ "kind": "sensor",
+ "about": "Un interruptor que aprieta la pieza que empuje su palanca. Une COM a GND y NO a un pin con INPUT_PULLUP: apretado se lee 0. Origen en el centro de la base; la palanca queda arriba, hacia +Z, y los pines salen hacia -Z.",
+ "size": [19.8, 6.4, 14],
+ "mass_g": 1.6,
+ "rest": 5,
+ "exit": [0, 0, -1],
+ "props": {},
+ "joined": [],
+ "pins": {
+  "COM": {"role": "data", "at": [-8.8, 0, -3.9]},
+  "NO": {"role": "data", "at": [0, 0, -3.9]},
+  "NC": {"role": "data", "at": [8.8, 0, -3.9]}
+ },
+ "sensor": {"device": "contact", "eye": {"at": [7, 0, 10.4], "way": [0, 0, 1]}, "travel_mm": 2},
+ "figures": [
+  {"what": "Medidas", "value": "19,8 × 6,4 mm de cuerpo y 10,2 de alto sin la palanca, como los SS-5GL", "assumed": true},
+  {"what": "Recorrido", "value": "salta cuando algo baja a 2 mm del cuerpo, sobre la punta de la palanca", "assumed": true},
+  {"what": "Fuerza y rebote", "value": "no empuja a la pieza ni rebota; el de verdad sí", "assumed": true},
+  {"what": "Peso", "value": "1,6 g", "assumed": true}
+ ]
+}

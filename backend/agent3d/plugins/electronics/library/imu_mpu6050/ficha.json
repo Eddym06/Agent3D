@@ -1,0 +1,32 @@
+{
+ "name": "Acelerómetro y giróscopo MPU-6050",
+ "kind": "sensor",
+ "about": "Mide aceleración y giro en tres ejes, por I2C. Quieto y plano da 1 g en Z. Pégalo a una pieza con `part` para que note cómo se mueve. Origen en el centro de la placa, cara de abajo; sus ejes X, Y y Z son los del componente y los pines salen hacia -Z.",
+ "size": [21, 16, 3.3],
+ "mass_g": 2,
+ "rest": 9,
+ "exit": [0, 0, -1],
+ "props": {
+  "address": {"default": 104, "min": 104, "max": 105, "unit": "", "text": "Dirección I2C: 104 (0x68), o 105 (0x69) con AD0 alto"},
+  "temp": {"default": 25, "min": -40, "max": 85, "unit": "°C", "text": "Temperatura del chip"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-8.89, -6.5, -8.5], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-6.35, -6.5, -8.5]},
+  "SCL": {"role": "bus", "at": [-3.81, -6.5, -8.5], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [-1.27, -6.5, -8.5], "bus": "sda"},
+  "XDA": {"role": "none", "at": [1.27, -6.5, -8.5]},
+  "XCL": {"role": "none", "at": [3.81, -6.5, -8.5]},
+  "AD0": {"role": "none", "at": [6.35, -6.5, -8.5]},
+  "INT": {"role": "none", "at": [8.89, -6.5, -8.5]}
+ },
+ "sensor": {"device": "imu", "eye": {"at": [0, 0, 2.2], "way": [0, 0, 1]}, "idle_mA": 3.9, "address": 104},
+ "figures": [
+  {"what": "Placa", "value": "unos 21 × 16 mm", "source": "https://openelab.io/products/mpu6050-gy521-six-axis-sensor"},
+  {"what": "Pines y dirección", "value": "VCC, GND, SCL, SDA, XDA, XCL, AD0, INT; 0x68, o 0x69 con AD0 alto", "source": "https://esp32.co.uk/mpu6050-gy521-pinout-i2c-address-interrupt-esp32/"},
+  {"what": "Registros", "value": "WHO_AM_I, PWR_MGMT_1, escalas y las 14 cifras; sin interrupciones, FIFO ni filtro", "assumed": true},
+  {"what": "Consumo y peso", "value": "3,9 mA y 2 g", "assumed": true},
+  {"what": "Ruido y deriva", "value": "no los tiene; el de verdad sí", "assumed": true}
+ ],
+ "joined": []
+}

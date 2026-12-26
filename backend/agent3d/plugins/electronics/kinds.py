@@ -19,7 +19,7 @@ PIN = r"^[A-Za-z0-9][\w.~+-]{0,15}$"
 
 
 class Pin(Model):
-    role: Literal["source", "ground", "gpio", "power", "signal", "bus", "motor", "output", "none"]
+    role: Literal["source", "ground", "gpio", "power", "signal", "bus", "motor", "output", "data", "none"]
     at: Place = Field(description="Punta del pin, mm, en los ejes del componente")
     out: Place | None = Field(None, description="Hacia dónde sale su cable; vacío = `exit`")
     volts: Zero | None = None
@@ -142,12 +142,77 @@ class DriverSpec(Model):
     works_V: Good
 
 
-SPECS: dict[str, type[Model]] = {"servo": ServoSpec, "motor": MotorSpec, "battery": BatterySpec, "driver": DriverSpec}
+class Eye(Model):
+    """Por dónde mira, en los ejes del componente."""
+
+    at: Place = (0, 0, 0)
+    way: Place = Field((0, 0, 1), description="Hacia dónde mira. En un LiDAR, su cero")
+
+
+Curve = Annotated[list[tuple[Zero, Zero]], Field(min_length=2, max_length=40)]
+
+
+class SensorSpec(Model):
+    """`device` elige qué siente y cómo contesta; las cifras que usa cada uno están en `DEVICES`."""
+
+    device: Literal["ultrasonic", "distance_analog", "distance_switch", "reflect", "motion_ir", "climate", "light", "imu", "contact", "lidar"]
+    eye: Eye = Eye()
+    ear: Place | None = Field(None, description="ultrasonic: la cápsula que escucha")
+    idle_mA: Zero = 0
+    analog: str | None = Field(None, description="Pin de salida analógica")
+    digital: str | None = Field(None, description="Pin de salida de sí o no")
+    active_high: bool = Field(False, description="distance_switch: la salida sube al detectar, en vez de bajar")
+    reach_mm: Good | None = None
+    near_mm: Zero | None = None
+    dark_reach_mm: Good | None = None
+    half_deg: Annotated[float, Field(gt=0, le=90)] | None = None
+    curve: Curve | None = Field(None, description="distance_analog: [mm, volts]. reflect: [mm, señal de 0 a 1]")
+    trigger_us: Good | None = None
+    wait_us: Good | None = None
+    timeout_us: Good | None = None
+    start_us: Good | None = None
+    every_ms: Good | None = None
+    address: Annotated[int, Field(ge=8, le=119)] | None = None
+    travel_mm: Good | None = None
+    ohms_10lux: Good | None = None
+    dark_ohms: Good | None = None
+    series_ohms: Good | None = None
+    gamma: Good | None = None
+    points_s: Annotated[int, Field(ge=1000, le=20000, multiple_of=200)] | None = None
+    turns_s: Annotated[int, Field(ge=1, le=20)] | None = None
+    noise_mm: Zero | None = None
+    baud: Annotated[int, Field(ge=1200, le=1_000_000)] | None = None
+
+    @model_validator(mode="after")
+    def _complete(self) -> SensorSpec:
+        if missing := [k for k in DEVICES[self.device][0] if getattr(self, k) is None]:
+            raise ValueError(f"un sensor «{self.device}» necesita `{missing[0]}`")
+        if self.curve and any(a[0] >= b[0] for a, b in zip(self.curve, self.curve[1:], strict=False)):
+            raise ValueError("los puntos de `curve` van de cerca a lejos")
+        return self
+
+
+# device → cifras que hacen falta, pines con su función, y ajustes que tiene que traer en `props`
+DEVICES: dict[str, tuple[tuple[str, ...], dict[str, str], tuple[str, ...]]] = {
+    "ultrasonic": (("ear", "reach_mm", "half_deg", "trigger_us", "wait_us", "timeout_us"), {"TRIG": "signal", "ECHO": "data"}, ("temp",)),
+    "distance_analog": (("analog", "curve", "reach_mm"), {}, ()),
+    "distance_switch": (("digital", "half_deg"), {}, ("range",)),
+    "reflect": (("analog", "digital", "curve", "half_deg"), {}, ("threshold",)),
+    "motion_ir": (("digital", "reach_mm", "half_deg"), {}, ("hold",)),
+    "climate": (("start_us", "every_ms"), {"DATA": "data"}, ("temp", "humidity")),
+    "light": (("analog", "digital", "ohms_10lux", "dark_ohms", "series_ohms", "gamma"), {}, ("lux", "threshold")),
+    "imu": (("address",), {"SDA": "bus", "SCL": "bus"}, ("temp",)),
+    "contact": (("travel_mm",), {"COM": "data", "NO": "data"}, ()),
+    "lidar": (("reach_mm", "near_mm", "dark_reach_mm", "points_s", "turns_s", "noise_mm", "baud"), {"TX": "data"}, ("noise",)),
+}
+
+SPECS: dict[str, type[Model]] = {"servo": ServoSpec, "motor": MotorSpec, "battery": BatterySpec, "driver": DriverSpec, "sensor": SensorSpec}
 NEEDS: dict[str, dict[str, str]] = {
     "servo": {"GND": "ground", "VCC": "power", "SIG": "signal"},
     "motor": {"M1": "motor", "M2": "motor"},
     "battery": {"POS": "source", "NEG": "ground"},
     "driver": {"GND": "ground"},
+    "sensor": {},
 }
 ADJUSTS = {"servo": ("pulse_min", "pulse_max"), "battery": ("cell", "charge", "reversed"), "driver": ("regulator",)}
 
@@ -156,7 +221,7 @@ class TypeSpec(Model):
     """La ficha de un tipo. `kind` elige su lógica entre las que ya hay."""
 
     name: str = Field(min_length=1, max_length=80)
-    kind: Literal["servo", "motor", "battery", "driver"]
+    kind: Literal["servo", "motor", "battery", "driver", "sensor"]
     about: str = Field(min_length=10, max_length=600, description="Qué es, dónde está el origen y hacia dónde miran los ejes")
     size: tuple[Good, Good, Good]
     mass_g: Good
@@ -169,6 +234,7 @@ class TypeSpec(Model):
     motor: MotorSpec | None = None
     battery: BatterySpec | None = None
     driver: DriverSpec | None = None
+    sensor: SensorSpec | None = None
     figures: list[Figure] = Field(min_length=1, max_length=40)
 
     @model_validator(mode="after")
@@ -186,10 +252,17 @@ class TypeSpec(Model):
                 need[enable] = "signal"
                 for entry, out in sides:
                     need |= {entry: "signal", out: "output"}
+        adjusts = ADJUSTS.get(self.kind, ())
+        if self.sensor:
+            s = self.sensor
+            need |= DEVICES[s.device][1] | {pin: "data" for pin in (s.analog, s.digital) if pin}
+            if s.device != "contact":
+                need |= {"VCC": "power", "GND": "ground"}
+            adjusts = DEVICES[s.device][2]
         for pin, role in need.items():
             if pin not in self.pins or self.pins[pin].role != role:
                 raise ValueError(f"un {self.kind} necesita el pin {pin} con role «{role}»")
-        if missing := [k for k in ADJUSTS.get(self.kind, ()) if k not in self.props]:
+        if missing := [k for k in adjusts if k not in self.props]:
             raise ValueError(f"un {self.kind} necesita el ajuste «{missing[0]}» en `props`")
         if self.battery:
             if set(self.props["cell"].options or []) != set(self.battery.cells):

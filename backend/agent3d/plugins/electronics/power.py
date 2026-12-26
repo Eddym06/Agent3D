@@ -14,6 +14,7 @@ import numpy as np
 
 from .net import Circuit
 from .parts import Battery, Bridge, Motor, Servo
+from .senses import Sensor
 
 LEAK = 1e-7  # S a la referencia: lo que queda suelto acaba en 0 V
 FEED_OHMS = {5: 0.1, 3.3: 0.5}  # salidas de una placa alimentada por USB
@@ -116,7 +117,7 @@ class Grid:
                 part.drain(flows.get((cid, ""), 0.0), self.between(f"{cid}.POS", f"{cid}.NEG"), seconds)
             elif isinstance(part, Motor):
                 part.feel(flows.get((cid, ""), 0.0), self.between(f"{cid}.M1", f"{cid}.M2"), sum(s for levels, s in mixes if self._closed(cid, levels)))
-            elif isinstance(part, Servo):
+            elif isinstance(part, Servo) or isinstance(part, Sensor) and "VCC" in self.circuit.spec(cid)["pins"]:
                 part.volts = self.between(f"{cid}.VCC", f"{cid}.GND")
             elif isinstance(part, Bridge):
                 part.volts, part.logic = self.between(f"{cid}.{part.spec['supply']}", f"{cid}.GND"), self.between(f"{cid}.{part.spec['logic']}", f"{cid}.GND")
@@ -166,7 +167,7 @@ class Grid:
                 x.append(Branch(pin("NEG"), pin("POS"), part.ohms, -part.emf, tag=(cid, "")))
             elif isinstance(part, Motor):
                 x.append(Branch(pin("M1"), pin("M2"), part.ohms, part.k * part.speed, tag=(cid, "")))
-            elif isinstance(part, Servo):
+            elif isinstance(part, Servo) or isinstance(part, Sensor) and part.wants:
                 lean.append((Branch(pin("VCC"), pin("GND"), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.VCC", f"{cid}.GND"))
             elif isinstance(part, Bridge):
                 s, ground, supply, logic = part.spec, pin("GND"), pin(part.spec["supply"]), pin(part.spec["logic"])

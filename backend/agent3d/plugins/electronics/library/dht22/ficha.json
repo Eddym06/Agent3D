@@ -1,0 +1,28 @@
+{
+ "name": "Sensor de temperatura y humedad DHT22",
+ "kind": "sensor",
+ "about": "Da la temperatura y la humedad por un solo hilo. Se ponen en sus ajustes. Origen en el centro de la cara trasera; la rejilla mira a +Z y los pines salen hacia -Y.",
+ "size": [15.1, 25.1, 7.7],
+ "mass_g": 2.4,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "props": {
+  "temp": {"default": 24, "min": -40, "max": 80, "unit": "°C", "text": "Temperatura del sitio"},
+  "humidity": {"default": 50, "min": 0, "max": 100, "unit": "%", "text": "Humedad del sitio"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-3.81, -20, 1.5], "min": 3.3, "max": 5.5},
+  "DATA": {"role": "data", "at": [-1.27, -20, 1.5]},
+  "NC": {"role": "none", "at": [1.27, -20, 1.5]},
+  "GND": {"role": "ground", "at": [3.81, -20, 1.5]}
+ },
+ "sensor": {"device": "climate", "eye": {"at": [0, 0, 7.7], "way": [0, 0, 1]}, "idle_mA": 1.5, "start_us": 800, "every_ms": 2000},
+ "figures": [
+  {"what": "Señal de inicio y respuesta", "value": "la placa baja el hilo 800 µs o más; contesta con 80 µs abajo y 80 arriba", "source": "https://www.electrodragon.com/w/AM2302"},
+  {"what": "Consumo y ritmo", "value": "1,5 mA al medir; una medida cada 2 s", "source": "https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf"},
+  {"what": "Duración de los bits", "value": "50 µs abajo y 26 o 70 arriba", "assumed": true},
+  {"what": "Medidas y peso", "value": "15,1 × 25,1 × 7,7 mm y 2,4 g; una hoja da otras", "assumed": true},
+  {"what": "Retraso", "value": "sigue al ajuste al instante; el de verdad tarda segundos", "assumed": true}
+ ],
+ "joined": []
+}

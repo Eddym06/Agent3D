@@ -1,0 +1,25 @@
+{
+ "name": "Sensor de distancia Sharp GP2Y0A21",
+ "kind": "sensor",
+ "about": "Mide distancia de 10 a 80 cm con infrarrojo y da una tensión que baja al alejarse. A menos de 6 cm vuelve a bajar y engaña. Origen en el centro del cuerpo, cara trasera; mira a +Z y el conector sale hacia -Y.",
+ "size": [29.5, 13, 13.5],
+ "mass_g": 3.6,
+ "rest": 7,
+ "exit": [0, -1, 0],
+ "props": {},
+ "pins": {
+  "VO": {"role": "data", "at": [-2, -8, 3]},
+  "GND": {"role": "ground", "at": [0, -8, 3]},
+  "VCC": {"role": "power", "at": [2, -8, 3], "min": 4.5, "max": 5.5}
+ },
+ "sensor": {"device": "distance_analog", "eye": {"at": [-10, 0, 13.5], "way": [0, 0, 1]}, "idle_mA": 30, "analog": "VO", "reach_mm": 800, "curve": [[0, 0.5], [30, 2.2], [60, 3.1], [80, 2.75], [100, 2.3], [150, 1.65], [200, 1.3], [250, 1.1], [300, 0.9], [400, 0.75], [500, 0.6], [600, 0.5], [700, 0.45], [800, 0.4], [1000, 0.35]]},
+ "figures": [
+  {"what": "Alcance y salida", "value": "de 10 a 80 cm, analógica", "source": "https://www.digikey.com/en/products/detail/sharp-socle-technology/GP2Y0A21YK0F/720159"},
+  {"what": "Tensión a 10 cm", "value": "2,3 V", "source": "https://saliterman.umn.edu/sites/saliterman.umn.edu/files/files/general/ir_distance_sensor_arduino_tutorial_sharp_gp2y0a21yk0f.pdf"},
+  {"what": "Alimentación y consumo", "value": "4,5 a 5,5 V y 30 mA", "source": "https://www.artekit.eu/products/components/gp2y0a21yk0f-distance-measuring-sensor/"},
+  {"what": "Medidas", "value": "29,5 × 13 × 13,5 mm, sin las orejas", "assumed": true},
+  {"what": "Resto de la curva", "value": "leída a ojo de la gráfica de Sharp", "assumed": true},
+  {"what": "Peso y sitio de los pines", "value": "3,6 g", "assumed": true}
+ ],
+ "joined": []
+}

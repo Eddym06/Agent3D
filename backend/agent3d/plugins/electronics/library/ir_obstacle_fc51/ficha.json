@@ -1,0 +1,26 @@
+{
+ "name": "Detector de obstáculos infrarrojo FC-51",
+ "kind": "sensor",
+ "about": "Dice si hay algo delante, a menos de la distancia que marca su tornillo. OUT baja al detectar. Origen en el centro de la placa, cara de abajo; los dos LED miran a +X y los pines salen hacia -X.",
+ "size": [31, 14, 8],
+ "mass_g": 3,
+ "rest": 5,
+ "exit": [-1, 0, 0],
+ "props": {
+  "range": {"default": 150, "min": 20, "max": 300, "unit": "mm", "text": "Distancia a la que salta con algo claro: es el tornillo del módulo"}
+ },
+ "pins": {
+  "OUT": {"role": "data", "at": [-21.5, -2.54, 2.8]},
+  "GND": {"role": "ground", "at": [-21.5, 0, 2.8]},
+  "VCC": {"role": "power", "at": [-21.5, 2.54, 2.8], "min": 3.3, "max": 5.5}
+ },
+ "sensor": {"device": "distance_switch", "eye": {"at": [21, 0, 5], "way": [1, 0, 0]}, "idle_mA": 20, "digital": "OUT", "active_high": false, "half_deg": 17.5},
+ "figures": [
+  {"what": "Alcance y ángulo", "value": "de 2 a 30 cm y 35°", "source": "https://www.flipkart.com/electrobot-ir-infrared-obstacle-avoidance-sensor-module-arduino-smart-car-robot-pack-2-electronic-components-hobby-kit/p/itm186bdfe800c30"},
+  {"what": "Consumo", "value": "20 mA típicos", "source": "https://docs.cirkitdesigner.com/component/23407e76-7369-41c1-9147-b1145305a14f/fc-51-ir-obstacle-sensor-detection-indicator-on"},
+  {"what": "Salida", "value": "baja al detectar", "source": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/08-component_ir_obstacle.html"},
+  {"what": "Medidas, peso y sitio de los pines", "value": "31 × 14 mm y 3 g", "assumed": true},
+  {"what": "Cuánto pierde con lo oscuro", "value": "el alcance baja con la raíz de la luz que devuelve su color", "assumed": true}
+ ],
+ "joined": []
+}
