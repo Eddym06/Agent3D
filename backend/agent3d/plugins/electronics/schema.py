@@ -71,7 +71,11 @@ def _generic() -> dict[str, dict[str, Any]]:
     supply["pins"]["POS"] |= {"role": "source", "volts": 12.0}
     supply["pins"]["NEG"] |= {"role": "ground"}
     out |= {tid: _chip(out, tid, *raw) for tid, raw in CHIPS.items()}
-    return {**out, "button": {**button, "joined": [["1", "2"], ["3", "4"]]}, "supply": supply}
+    from .switching import FIGURES, PINS
+
+    converter = _device("Regulador conmutado", "converter", "Reductor o elevador, promediado: mantiene su salida y no simula sus pulsos. Necesita su bobina, y su divisor en FB.", {p: p for p in PINS},
+                        {k: {"default": v, "min": 0, "max": 1e12, "unit": unit, "text": text} for k, (v, unit, text) in FIGURES.items()}, {}, [{"what": text, "value": f"{v} {unit}".strip(), "assumed": True} for v, unit, text in FIGURES.values()])
+    return {**out, "converter": converter, "button": {**button, "joined": [["1", "2"], ["3", "4"]]}, "supply": supply}
 
 
 def _chip(known: dict[str, dict[str, Any]], tid: str, name: str, device: str, about: str, pads: str, units: list[str]) -> dict[str, Any]:

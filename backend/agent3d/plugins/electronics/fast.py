@@ -12,7 +12,7 @@ import subprocess
 from typing import Any
 
 from ...core.errors import A3DError
-from . import devices
+from . import devices, switching
 
 GROUND = {"0", "gnd", "GND"}
 STEP = 4.0  # entre un punto de la curva de un diodo y el siguiente, la corriente se multiplica por esto
@@ -56,6 +56,8 @@ class Builder:
         self.names: dict[str, int] = {}
         self.parts: list[dict[str, Any]] = []
         self.logic: list[dict[str, Any]] = []
+        self.waiting: list[tuple[str, dict[str, str], dict[str, float]]] = []  # reguladores conmutados: dependen de lo que lleven alrededor
+        self.converters: list[dict[str, Any]] = []
 
     def node(self, name: str) -> int:
         return 0 if name in GROUND else self.names.setdefault(name, len(self.names) + 1)
@@ -77,6 +79,9 @@ class Builder:
             return
         if kind == "timer555":
             self._timer(eid, e["pins"], props)
+            return
+        if kind == "converter":
+            self.waiting.append((eid, e["pins"], switching.figures(props)))
             return
         kind = devices.kind_of(kind)
         spec = devices.spec(kind)
@@ -206,7 +211,12 @@ class Builder:
             if unit.pop("loose", False):
                 out = next(x for x in self.parts if x["id"] == unit["out"][0])
                 out["modes"][1] = [1e-9, 0]
-        return {"nodes": len(self.names) + 1, "parts": self.parts, "logic": self.logic}
+        for eid, pins, figs in self.waiting:
+            if made := switching.assemble(self, eid, pins, figs):
+                self.converters.append(made)
+        self.waiting = []
+        out = {"nodes": len(self.names) + 1, "parts": self.parts, "logic": self.logic}
+        return out | ({"converters": [{k: v for k, v in c.items() if k != "tell"} for c in self.converters]} if self.converters else {})
 
 
 def at_temperature(ident: str, kind: str, props: dict[str, Any], temp: float) -> list[list[Any]]:

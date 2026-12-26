@@ -10,6 +10,8 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from . import switching
+
 Match = dict[str, Any]
 
 # Número de parte (sin sufijos de encapsulado) → tipo y cifras de catálogo, redondeadas. Lo que falta es lo genérico.
@@ -119,6 +121,8 @@ def recognize(piece: dict[str, Any], read: Callable[[str], float | None], sim: s
             own = _SINGLE if tid == "opamp" else catalog()[tid]["pads"]
             if len(pads) in (len(own), 8 if tid == "opamp" else 0) and set(own) <= set(pads):
                 return found(tid, figs, dict(own), "número de parte")
+    if prefix in ("U", "IC", "PS", "VR", "A", "M") and (hit := switching.recognize(upper, lib.partition(":")[0], pads)):
+        return found("converter", hit[0], hit[1], "regulador conmutado")
     said = _SIM.get(sim)
     kind = (None if said == "diode" else said) or _LIBS.get(name.upper()) or said or _LETTERS.get(prefix)  # «D» no dice si es Zener: el símbolo sí
     lit = bool(re.search(r"(?<![A-Z])LED(?![A-Z])", upper)) or str(piece.get("footprint") or "").startswith("LED_")

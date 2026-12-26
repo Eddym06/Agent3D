@@ -731,6 +731,8 @@ class Zone {
 
 // --- La placa entera -------------------------------------------------------------------------------
 
+const SOON = 128, LATE = 8192; // ciclos entre dos miradas de un regulador conmutado: 8 µs, o medio milisegundo si nada cambia
+
 export class Engine {
   /** `spec`: {nodes, parts: [{id, k, n: [nudos], …}], rails?, logic?}. El nudo 0 es la masa. `mean` pide la corriente media de una pieza; `heat`: [a, b], su potencia con la tensión entre esos dos nudos. */
   constructor(spec) {
@@ -745,12 +747,40 @@ export class Engine {
     this.#split(spec.rails ?? []);
     for (const l of this.logic) this.#think(l, 0, true);
     for (const e of this.parts) if (e.pulse) this.#pulse(e);
+    for (const c of spec.converters ?? []) { const mine = { ...c, x: 0, draw: 0, on: false, ramp: 0, step: SOON, at: 0 }; this.plan(1, (t) => this.#convert(mine, t)); }
   }
 
   #pulse(e) {
     const [low, high, delay, width, period] = e.pulse, at = (s) => Math.max(1, Math.round(s / TICK));
     const up = (k) => this.plan(at(delay + k * period), (t) => { this.setInput(e.id, high, t); this.plan(at(delay + k * period + width), (u) => { this.setInput(e.id, low, u); if (period) up(k + 1); }); });
     up(0);
+  }
+
+  /** El control de un regulador conmutado, promediado. Mira la salida cada pocos µs y, cuando se calma, cada vez menos. */
+  #convert(c, t) {
+    const dt = (t - c.at) * TICK, v = (n) => this.peek(n, t), low = v(c.gnd), vin = v(c.vin) - low, out = v(c.drive) - low;
+    const awake = c.en < 0 || v(c.en) - low > 1.2 !== c.en_low;
+    c.at = t;
+    c.on = awake && vin > c.start * (c.on ? 0.9 : 1);
+    let x = 0, draw = 0, calm = !c.on;
+    if (c.on) {
+      const was = c.ramp, given = Math.max((c.x - out) / c.r, 0);
+      if (!was && !c.x) c.x = Math.max(out, 0); // Arranca desde donde esté la salida
+      c.ramp = Math.min(was + dt / c.soft, 1);
+      const miss = c.vref * c.ramp - (v(c.fb) - low);
+      const most = c.boost ? (c.amps * vin * c.eff) / Math.max(out, vin) : c.amps;
+      x = c.x + c.ratio * (Math.min(dt / c.tau, 0.4) * miss + c.vref * (c.ramp - was));
+      x = Math.max(0, Math.min(x, out + c.r * most, c.boost ? Infinity : 0.98 * vin));
+      const power = given * Math.max(out, 0);
+      draw = c.draw + 0.5 * (power / (c.eff * vin) - c.draw);
+      const e = this.byId.get(c.id);
+      e.joules = (e.joules ?? 0) + power * (1 / c.eff - 1) * dt; // Lo que se queda en él, en calor
+      calm = c.ramp === 1 && (Math.abs(miss) < 2e-3 * c.vref || Math.abs(x - c.x) < 1e-3 * (0.01 + x)) && Math.abs(draw - c.draw) < 5e-3 * Math.max(draw, 1e-3);
+    } else c.ramp = 0;
+    c.step = calm ? Math.min(c.step * 2, LATE) : SOON;
+    if (Math.abs(x - c.x) > 1e-5 * (1 + x)) this.setInput(`${c.id}:s`, (c.x = x), t);
+    if (Math.abs(draw - c.draw) > 1e-6) this.setInput(`${c.id}:i`, (c.draw = draw), t);
+    this.plan(t + c.step, (u) => this.#convert(c, u));
   }
 
   #split(asked) {

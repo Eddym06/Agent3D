@@ -10,7 +10,7 @@ import base64
 from typing import Any
 
 from ..firmware.runner import Host
-from . import devices
+from . import devices, switching
 from .fast import Builder, at_temperature
 from .net import Circuit
 from .parts import Battery, Bridge, Lcd, Motor, Servo
@@ -110,6 +110,7 @@ class Mesh:
         self.pads: dict[str, dict[str, dict[str, Any]]] = {}
         self.values: dict[str, float] = {}
         self.means: list[str] = []
+        self.lost: list[str] = []  # reguladores conmutados con un circuito que no se sabe hacer
         self.sent: dict[str, Any] = {}
         self.kinds: dict[str, tuple[str, dict[str, Any], dict[str, str]]] = {}
         self.volts: dict[str, float] = {}
@@ -128,6 +129,10 @@ class Mesh:
             if cid not in c.shorted:
                 self._part(b, cid, part, name)
         spec, self.names = b.spec(), b.names
+        self.converters = {x["id"]: x for x in b.converters}
+        for cid in [cid for cid, k in self.kinds.items() if k[0] == "converter" and cid not in self.converters]:
+            self.kinds[cid] = ("chip", {}, self.kinds[cid][2])  # No se entiende lo que lleva alrededor: se ve, pero no da nada
+            self.lost.append(cid)
         self.needed = list(b.names) if len(b.names) < 40 else self._needed()
         nets = [n for n in b.names if "#" not in n]
         self.nets = nets
@@ -139,6 +144,7 @@ class Mesh:
             for key in (self._through(cid), f"{cid}:d"):  # El diodo que un MOSFET lleva dentro también lo calienta
                 if self.kinds[cid][0] != "capacitor" and (part := by.get(key)):
                     part["heat"], ends[key] = [b.names.get(pins[a], 0), b.names.get(pins[c1], 0)], cid
+        ends |= {cid: cid for cid in self.converters}  # Lo que pierde lo cuenta su control
         self.warms = list(ends.values())
         self.plate = self._plate()
         self.order = {"spec": spec, "pins": self.pads,
@@ -178,6 +184,10 @@ class Mesh:
             b.put(cid, "V", pins["POS"], pins["NEG"], r=max(float(how["ohms"]), 1e-3), x=float(how["volts"]))
             self.kinds[cid] = (kind, {"imax": float(how["amps"])}, pins)
             return
+        if kind == "converter":
+            b.add({"id": cid, "kind": kind, "pins": {k: v for k, v in pins.items() if self._used(f"{cid}.{k}")}, "props": how})
+            self.kinds[cid] = (kind, {"vmax": float(how["vin_max"]), **switching.SAFE}, pins)
+            return
         if kind == "chip":
             for k, unit in enumerate(spec["units"]):
                 b.add({"id": f"{cid}:{k + 1}", "kind": unit["device"], "pins": {inner: pins[outer] for inner, outer in unit["maps"].items()}, "props": {**how, **({"open_collector": 1} if unit["device"] == "comparator" else {})}})
@@ -191,6 +201,10 @@ class Mesh:
         if kind == "fuse":
             self.means.append(cid)
             b.parts[-1]["m"] = int(cid in self.blown)
+
+    def _used(self, end: str) -> bool:
+        """¿Va esa pata a algún sitio?"""
+        return len(self.circuit.nets.get(self.circuit.net(end), ())) > 1
 
     def _board(self, b: Builder, cid: str, runs: bool, name: Any) -> None:
         c = self.circuit
@@ -341,7 +355,7 @@ class Mesh:
     def patch(self, new: Mesh) -> list[list[Any]] | None:
         """Lo que hay que mandar para pasar de este circuito a otro que solo cambia botones y potenciómetros. None: hay que rehacerlo."""
         a, b = self.order, new.order
-        if a["ask"] != b["ask"] or a["pins"] != b["pins"] or a["spec"]["logic"] != b["spec"]["logic"] or len(a["spec"]["parts"]) != len(b["spec"]["parts"]):
+        if a["ask"] != b["ask"] or a["pins"] != b["pins"] or a["spec"]["logic"] != b["spec"]["logic"] or a["spec"].get("converters") != b["spec"].get("converters") or len(a["spec"]["parts"]) != len(b["spec"]["parts"]):
             return None
         out = []
         for x, y in zip(a["spec"]["parts"], b["spec"]["parts"], strict=True):
@@ -379,6 +393,9 @@ class Mesh:
             if kind == "chip":
                 self.seen[cid] = {"pins_V": {pin: round(volts.get(net, 0.0), 3) for pin, net in pins.items()}}
                 continue
+            if kind == "converter":
+                self.seen[cid] = self._converter(cid, volts, amps.get(cid, 0.0), watts.get(cid, 0.0), on_plate.get(cid), every)
+                continue
             ends = list(pins.values())
             a, b = ACROSS.get(kind, (0, 1))
             across = volts.get(ends[a], 0.0) - volts.get(ends[b], 0.0)
@@ -403,6 +420,19 @@ class Mesh:
                 state["pins_V"] = {pin: round(volts.get(net, 0.0), 3) for pin, net in pins.items()}
             self.seen[cid] = state
 
+    def _converter(self, cid: str, volts: dict[str, float], amps: float, lost: float, temp: float | None, seconds: float) -> dict[str, Any]:
+        c, limits = self.converters[cid], self.kinds[cid][1]
+        back = {n: name for name, n in self.names.items()} | {0: "0"}
+        at = lambda k: volts.get(back[c[k]], 0.0) - volts.get(back[c["gnd"]], 0.0)  # noqa: E731
+        vin, out = at("vin"), at("out")
+        self.warm[cid] = self.warm.get(cid, 0.0) + WARM * (lost - self.warm.get(cid, 0.0))
+        self.hot[cid] = temp if temp is not None else self._heat("converter", limits, lost, self.hot.get(cid, ROOM), seconds)
+        top = self.top.setdefault(cid, {"voltage": 0.0, "current": 0.0, "power": 0.0})
+        top["voltage"] = max(top["voltage"], vin)
+        on = out > 0.5 * c["tell"]["volts"] and vin > 0.9 * c["start"]
+        return {"volts": round(out, 3), "current_mA": round(amps * 1000, 1), "power_mW": round(lost * 1000, 1), "temp_C": round(self.hot[cid], 1), "input_V": round(vin, 3), "goal_V": round(c["tell"]["volts"], 3),
+                "ripple_mV": round(1000 * c["tell"]["ripple"](vin), 2) if on else 0.0, "regulates": on and out > 0.97 * c["tell"]["volts"]}
+
     @staticmethod
     def _rth(kind: str, limits: dict[str, Any]) -> float:
         """Grados por vatio de una pieza suelta. La potencia máxima de un transistor es la que lo lleva de 25 a 150 °C: si es grande, lleva disipador."""
@@ -418,6 +448,15 @@ class Mesh:
     def over(self) -> list[dict[str, Any]]:
         """Piezas a las que se les ha pedido más de lo que aguantan, de la más forzada a la menos."""
         out, burnt = [], []
+        for cid in self.lost:
+            out.append({"code": "converter_unknown", "level": "warning", "at": [cid], "text": f"«{cid}» no da nada: no se entiende el circuito que lleva alrededor.",
+                        "fix": "Necesita su bobina entre SW y la salida (reductor) o entre la entrada y SW con un diodo (elevador). O pon una fuente en su salida."})
+        for cid, c in self.converters.items():
+            seen = self.seen.get(cid, {})
+            if c["tell"]["guessed"]:
+                out.append({"code": "converter_guess", "level": "info", "at": [cid], "text": f"A «{cid}» no se le sabe la tensión de referencia: se supone que saca {c['tell']['volts']:.3g} V.", "fix": "Pon `vref` con la cifra de su hoja."})
+            if seen.get("current_mA", 0) > 50 and not seen["regulates"] and seen["volts"] < 0.9 * seen["goal_V"] and seen["input_V"] > c["start"]:
+                out.append({"code": "converter_overload", "level": "error", "at": [cid], "text": f"«{cid}» no llega a {seen['goal_V']:.3g} V: se queda en {seen['volts']:.3g}. O arranca, o se le pide demasiado.", "fix": "Reduce lo que alimenta, dale más entrada o usa uno mayor."})
         for cid in sorted(self.blown):
             out.append({"code": "fuse_blown", "level": "error", "at": [cid], "text": f"El fusible «{cid}» se ha fundido.", "fix": "Busca qué pide tanta corriente y reinicia la simulación."})
         for cid, top in self.top.items():
@@ -443,4 +482,4 @@ class Mesh:
     def states(self, every: bool = False) -> dict[str, Any]:
         if every or len(self.kinds) <= FULL:
             return dict(self.seen)
-        return {cid: s for cid, s in self.seen.items() if s.get("temp_C", 0) >= 30 or self.kinds[cid][0] in ("led", "switch", "potentiometer", "supply", "regulator", "relay")}
+        return {cid: s for cid, s in self.seen.items() if s.get("temp_C", 0) >= 30 or self.kinds[cid][0] in ("led", "switch", "potentiometer", "supply", "regulator", "converter", "relay")}

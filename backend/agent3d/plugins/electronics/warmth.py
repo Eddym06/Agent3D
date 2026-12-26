@@ -90,16 +90,23 @@ class Warmth:
                  outline: list[list[float]] | None = None, air: float = STILL_AIR, cells: int = CELLS) -> None:
         ends = [p for t in copper.get("tracks") or [] for p in (t["start"], t["end"])] + [(p["x"], p["y"]) for p in copper.get("pads") or []]
         ends += [p for z in copper.get("zones") or [] for loop in z.get("polygons") or [] for p in loop]
-        around = np.array(outline or ends, float)
-        margin = 0.0 if outline else 1.0
-        low, high = around.min(axis=0) - margin, around.max(axis=0) + margin
+        edge = np.array(outline or ends, float)
+        low, high = edge.min(axis=0) - (0 if outline else 1), edge.max(axis=0) + (0 if outline else 1)
+        # Un archivo puede traer más de una placa: lo que cae fuera del contorno principal es otra
+        far = np.array([p for p in ends if not (low[0] - 0.5 <= p[0] <= high[0] + 0.5 and low[1] - 0.5 <= p[1] <= high[1] + 0.5)], float).reshape(-1, 2)
+        other = (far.min(axis=0) - 1, far.max(axis=0) + 1) if len(far) else None
+        if other:
+            low, high = np.minimum(low, other[0]), np.maximum(high, other[1])
         self.cell = cell = max(float(np.sqrt(np.prod(high - low) / cells)), 0.4)
         self.nx, self.ny = nx, ny = [max(int(np.ceil(round(x / cell, 6))), 1) for x in high - low]
         self.low = low
         inside = np.ones((ny, nx), bool)
         if outline:
             image = Image.new("1", (nx, ny))
-            ImageDraw.Draw(image).polygon([((x - low[0]) / cell - 0.5, (y - low[1]) / cell - 0.5) for x, y in outline], fill=1, outline=1)
+            put = lambda p: ((p[0] - low[0]) / cell - 0.5, (p[1] - low[1]) / cell - 0.5)  # noqa: E731
+            ImageDraw.Draw(image).polygon([put(p) for p in outline], fill=1, outline=1)
+            if other:
+                ImageDraw.Draw(image).rectangle([*put(other[0]), *put(other[1])], fill=1)
             inside = np.asarray(image).copy()
         self.inside = inside
         cover = _coverage(copper, low, cell, nx, ny)

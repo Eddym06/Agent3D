@@ -81,3 +81,11 @@ def test_a_step_is_cheap():
     each = (time.perf_counter() - start) / 50
     print("ms por paso", each * 1000)
     assert each < 0.01
+
+
+def test_two_boards_in_one_file_do_not_touch():
+    square = [[0, 0], [20, 0], [20, 20], [0, 20]]
+    track = {"start": [40, 5], "end": [50, 15], "width": 1, "layer": "F.Cu"}
+    w = Warmth({"layers": ["F.Cu"], "tracks": [track]}, 1.6, {"a": (PLAIN, (10, 10), []), "b": (PLAIN, (45, 10), [])}, outline=square)
+    out = w.settled({"b": 0.2})
+    assert out["b"] > ROOM + 20 and out["a"] == pytest.approx(ROOM)
