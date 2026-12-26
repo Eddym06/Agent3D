@@ -87,11 +87,9 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     return watch((s) => Boolean((s as DriverState | null)?.powered), led);
   }
   if (spec.kind === "sensor") {
-    const { device } = spec.sensor!, read = (s: unknown) => s as SensorState | null, press = node("palanca"), rest = press?.rotation.y ?? 0;
+    const read = (s: unknown) => s as SensorState | null, press = node("palanca"), rest = press?.rotation.y ?? 0;
     const works = [watch((s) => Boolean(read(s)?.powered), lamp("led_on", "#3dff6a")), watch((s) => { const x = read(s); return Boolean(x?.powered && (x.detected ?? x.dark)); }, lamp("led_out", "#3dff6a"))];
     if (press) works.push(watch((s) => Boolean(read(s)?.pressed), (down) => { press.rotation.y = rest + (down ? (6 * Math.PI) / 180 : 0); }));
-    // Da diez vueltas por segundo: la escena la dibuja más lenta para que se vea girar.
-    if (device === "lidar") works.push(watch((s) => read(s)?.turns ?? 0, (turns) => turn(["cabeza"], (-turns * Math.PI) / 9)));
     return (s) => works.map((f) => f(s)).some(Boolean);
   }
   return () => false;
