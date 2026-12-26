@@ -1,42 +1,47 @@
 {
- "componente": "LiDAR D500 (STL-19P) dToF 360° con base fija y cabeza giratoria sobre eje Z",
+ "componente": "LiDAR D500 (STL-19P) dToF 360° con cuerpo cuadrado, tres orejas bajas y cabeza giratoria sobre eje Z",
  "unidades": "mm",
- "origen": "Eje de giro en la cara inferior (z = 0); el cero óptico mira a +X, el ángulo crece hacia la derecha visto desde arriba (sentido horario) y el conector de 4 hilos sale por -X.",
+ "origen": "Eje de giro en la cara inferior (z = 0); la flecha grabada de la tapa mira a +X, el ángulo crece hacia la derecha visto desde arriba (sentido horario) y el conector blanco de 4 pines está hundido en la cara -Y.",
  "medidas": {
-  "envolvente": [54, 46.3, 35],
-  "diametro_cabeza": 38.6,
+  "envolvente": [54, 46.29, 34.8],
+  "cuerpo": [38.59, 38.59, 22.2],
+  "diametro_cabeza": 35.29,
+  "altura_cabeza": 12.6,
+  "altura_orejas": 3.5,
+  "agujero_oreja": 2.5,
   "altura_laser": 28,
-  "paso_pines": 2.0
+  "paso_pines": 1.5
  },
  "limites": [
-  ["x", -29.8, 27.5],
-  ["y", -23.5, 23.5],
-  ["z", 0, 35.2]
+  ["x", -27.1, 27.1],
+  ["y", -20.6, 27.1],
+  ["z", 0, 34.9]
  ],
  "nodos": {
   "body": { "en": [0, 0, 0] },
   "cabeza": { "en": [0, 0, 0] }
  },
  "pines": {
-  "TX": { "en": [-29, -3, 6], "sale": [-1, 0, 0] },
-  "PWM": { "en": [-29, -1, 6], "sale": [-1, 0, 0] },
-  "GND": { "en": [-29, 1, 6], "sale": [-1, 0, 0] },
-  "VCC": { "en": [-29, 3, 6], "sale": [-1, 0, 0] }
+  "TX": { "en": [-2.25, -20.5, 5.3], "sale": [0, -1, 0] },
+  "PWM": { "en": [-0.75, -20.5, 5.3], "sale": [0, -1, 0] },
+  "GND": { "en": [0.75, -20.5, 5.3], "sale": [0, -1, 0] },
+  "VCC": { "en": [2.25, -20.5, 5.3], "sale": [0, -1, 0] }
  },
  "marcas": {},
  "mueve": [
   { "nodo": "cabeza", "gira": [0, 0, 1], "de": 0, "a": 360 }
  ],
- "luces": ["led_on"],
+ "luces": [],
  "maximos": { "triangulos": 45000, "mallas": 12, "kB": 700 },
  "fuentes": {
-  "envolvente y peso": "https://openelab.io/products/ldrobot-d500-dtof-lidar-kit",
+  "plano mecánico": "https://www.waveshare.com/w/upload/f/f3/D500_LiDAR_Kit_Size00.png",
+  "foto": "https://www.waveshare.com/w/upload/1/1c/D500_LiDAR_Kit.png",
   "alcance y serie": "https://files.waveshare.com/wiki/D500-LiDAR-Kit/LDROBOT_STL-19P_Datasheet_EN_v1.0(1).pdf"
  },
  "estimado": [
-  "diámetro exterior de la torreta giratoria (38,6 mm, coherente con el módulo STL-19P interior)",
-  "posición de los cuatro taladros de montaje en la base (±22,0 × ±18,0 mm, Ø3 mm)",
-  "altura del láser (28 mm) y saliente del conector de 4 terminales en x = -29 mm según la ficha",
-  "ubicación del LED de estado en la cara frontal-izquierda de la base"
+  "altura de las orejas de montaje (3,5 mm) y radio exterior (3,6 mm para cerrar los 54 mm totales)",
+  "cota del escalón fino entre cuerpo satinado y collar superior brillante (19,0 mm)",
+  "posición de los 4 tornillos Phillips hundidos en las esquinas superiores (±14,05 mm)",
+  "dimensiones exactas del recorte y carcasa del conector ZH1.5-4P en la cara -Y"
  ]
 }

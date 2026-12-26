@@ -1,30 +1,32 @@
 forgedown 1
 // @título: LiDAR D500 (STL-19P), unidad comprada
-// @tornillos: Cuatro M2.5 o M3 por las esquinas de la base, en [-22, -18], [22, -18], [-22, 18] y [22, 18] mm (puntos cuerpo.m1 a cuerpo.m4).
-// @montaje: Origen en el eje de giro, cara inferior en z = 0; el cero óptico mira a +X y el conector de 4 hilos sale por -X a z = 6 mm (deja 12 mm libres en -X).
+// @tornillos: Tres M2 por las orejas bajas (agujero Ø2,5 mm), en [0, 23,4], [-23,4, -8,55] y [23,4, -8,55] mm (puntos cuerpo.m1 a cuerpo.m3).
+// @montaje: Origen en el eje de giro, cara inferior en z = 0; el cero óptico (flecha de la tapa) mira a +X y el conector blanco de 4 hilos (paso 1,5 mm) está hundido en la cara -Y a z = 5,3 mm (deja 12 mm libres en -Y).
 // @caras: cuerpo.apoyo (base inferior), cabeza.encima (corona superior).
-// @nota: La cabeza gira sobre Z a z = 17,5..35,0 mm; no tapes el plano óptico centrado en z = 28 mm (±5 mm). Deja 0,5 mm de holgura alrededor de la base (54,5 × 46,8 mm).
+// @nota: Cuerpo cuadrado de 38,59 × 38,59 mm hasta z = 22,2 mm; con sus tres orejas de 3,5 mm de alto ocupa 54 × 46,29 mm. La cabeza (Ø35,29 mm) gira sobre Z a z = 22,2..34,8 mm; no tapes el plano óptico centrado en z = 28 mm (±5 mm).
 
 assembly "LiDAR D500 (STL-19P)" {
   piece cuerpo "Base LiDAR D500" {
     supply buy
     material abs
     weighs 30 g
-    base  = add box [54, 46.3, 16.6] mm at [0, 0, 0] mm
-    pasos = cut cylinder d 3.1 mm h 19 mm at [[-22, -18, -1], [22, -18, -1], [-22, 18, -1], [22, 18, -1]] mm
-    apoyo = mount face dir -z at [0, 0, 0] mm
-    m1    = mount axis d 3.1 mm at [-22, -18, 8] mm dir z
-    m2    = mount axis d 3.1 mm at [22, -18, 8] mm dir z
-    m3    = mount axis d 3.1 mm at [-22, 18, 8] mm dir z
-    m4    = mount axis d 3.1 mm at [22, 18, 8] mm dir z
+    caja     = add box [38.59, 38.59, 22.2] mm at [0, 0, 0] mm
+    oreja_n  = add box [7.2, 8.0, 3.5] mm at [0, 23.0, 0] mm
+    oreja_o  = add box [8.0, 7.2, 3.5] mm at [-23.0, -8.55, 0] mm
+    oreja_e  = add box [8.0, 7.2, 3.5] mm at [23.0, -8.55, 0] mm
+    pasos    = cut cylinder d 2.5 mm h 6 mm at [[0, 23.4, -1], [-23.4, -8.55, -1], [23.4, -8.55, -1]] mm
+    apoyo    = mount face dir -z at [0, 0, 0] mm
+    m1       = mount axis d 2.5 mm at [0, 23.4, 1.75] mm dir z
+    m2       = mount axis d 2.5 mm at [-23.4, -8.55, 1.75] mm dir z
+    m3       = mount axis d 2.5 mm at [23.4, -8.55, 1.75] mm dir z
   }
 
-  piece cabeza "Torreta LiDAR D500" {
+  piece cabeza "Cabeza LiDAR D500" {
     supply buy
     material abs
     weighs 15 g
-    torreta = add cylinder d 38.6 mm h 17.5 mm at [0, 0, 17.5] mm
-    encima  = mount face dir z at [0, 0, 35] mm
+    torreta = add cylinder d 35.29 mm h 12.6 mm at [0, 0, 22.2] mm
+    encima  = mount face dir z at [0, 0, 34.8] mm
   }
 
   place cuerpo at [0, 0, 0]
