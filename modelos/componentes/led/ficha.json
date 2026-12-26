@@ -1,0 +1,38 @@
+{
+ "componente": "LED de 5 mm (T-1 3/4) rojo difuso: lente translúcida (material led_on) con pestaña y lado plano en el cátodo, yunque y poste visibles en el interior, y dos patas cuadradas con ánodo más largo",
+ "unidades": "mm",
+ "origen": "Centro de la base de la pestaña donde toca la placa (z = 0); el domo sube hacia +Z hasta z = 8,6 mm, el lado plano del cátodo mira a +X y las patas bajan hacia -Z en x = ±1,27 mm.",
+ "medidas": {
+  "cuerpo_diametro": 5.0,
+  "pestana_diametro": 5.9,
+  "alto": 8.6,
+  "pata_lado": 0.5,
+  "paso_pines": 2.54,
+  "pata_anodo_bajada": 5.0,
+  "pata_catodo_bajada": 3.5
+ },
+ "limites": [
+  ["x", -3.2, 3.2],
+  ["y", -3.2, 3.2],
+  ["z", -5.2, 8.8]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "A": { "en": [-1.27, 0, -5.0], "sale": [0, 0, -1] },
+  "K": { "en": [1.27, 0, -3.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": ["led_on"],
+ "maximos": { "triangulos": 4000, "mallas": 6, "kB": 80 },
+ "fuentes": {
+  "cuerpo_diametro, pestana_diametro, alto, paso_pines, pata_lado": "Encapsulado estándar LED 5 mm T-1 3/4 (RS Online / Kingbright / Vishay): cuerpo Ø5,0 mm, pestaña Ø5,9 mm con chaflán plano en cátodo, altura 8,6 mm, paso 2,54 mm (0,1\"), patas cuadradas 0,5 × 0,5 mm"
+ },
+ "estimado": [
+  "altura de la pestaña inferior (1,0 mm) y posición del plano del cátodo (x = 2,50 mm)",
+  "geometría interior del yunque (cátodo) y el poste (ánodo)",
+  "longitudes recortadas de las patas para visualización (A: 5,0 mm, K: 3,5 mm)"
+ ]
+}

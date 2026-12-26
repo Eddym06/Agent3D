@@ -1,0 +1,38 @@
+{
+ "componente": "Resistencia axial de 1/4 W (tipo CFR-25) de película de carbón, cuerpo beis con forma de hueso, 4 bandas de color (de serie 220 Ω ±5 %: rojo, rojo, marrón, dorado) y patas de alambre estañado dobladas para soldar",
+ "unidades": "mm",
+ "origen": "Centro de la base del cuerpo donde toca la placa (z = 0); el eje longitudinal del cuerpo corre por X (centrado en z = 1,2 mm) y las dos patas bajan hacia -Z en x = ±5,08 mm.",
+ "medidas": {
+  "cuerpo_largo": 6.3,
+  "cuerpo_diametro": 2.4,
+  "pata_diametro": 0.55,
+  "paso_pines": 10.16,
+  "pata_bajada": 3.2
+ },
+ "limites": [
+  ["x", -5.6, 5.6],
+  ["y", -1.4, 1.4],
+  ["z", -3.4, 2.6]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "1": { "en": [-5.08, 0, -3.2], "sale": [0, 0, -1] },
+  "2": { "en": [5.08, 0, -3.2], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 6000, "mallas": 8, "kB": 80 },
+ "fuentes": {
+  "cuerpo_largo, cuerpo_diametro, pata_diametro": "Hoja de datos Yageo CFR Series (CFR-25 normal 1/4 W): L = 6,3 ± 0,5 mm, D = 2,4 ± 0,2 mm, d = 0,55 ± 0,05 mm",
+  "paso_pines": "Montaje horizontal estándar THT en rejilla de 0,4\" (10,16 mm); Yageo CFR-25 M-type formado indica P = 10,0 ± 1,0 mm",
+  "codigo de colores 220 ohm 5%": "IEC 60062: rojo (2), rojo (2), marrón (×10), dorado (±5 %)"
+ },
+ "estimado": [
+  "estrechamiento de la cintura del cuerpo en forma de hueso (D_min ≈ 2,04 mm)",
+  "radio de doblado de las patas (0,8 mm) y longitud de punta bajo la placa (3,2 mm)",
+  "anchura y posición axial exacta de las 4 bandas de color"
+ ]
+}

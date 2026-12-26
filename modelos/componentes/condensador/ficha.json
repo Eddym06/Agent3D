@@ -1,0 +1,38 @@
+{
+ "componente": "Condensador electrolítico radial de 100 µF 25 V (Ø6,3 × 11 mm), funda oscura con franja clara de polaridad y signos «−», tapa de aluminio con marca de alivio y junta de goma inferior. Pin 1 positivo (pata más larga)",
+ "unidades": "mm",
+ "origen": "Centro de la base del cuerpo donde toca la placa (z = 0); el cilindro sube hacia +Z hasta z = 11 mm y las dos patas bajan hacia -Z en x = ±1,25 mm.",
+ "medidas": {
+  "diametro": 6.3,
+  "alto": 11.0,
+  "pata_diametro": 0.5,
+  "paso_pines": 2.5,
+  "pata_positiva_bajada": 4.2,
+  "pata_negativa_bajada": 3.0
+ },
+ "limites": [
+  ["x", -3.4, 3.4],
+  ["y", -3.4, 3.4],
+  ["z", -4.4, 11.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "1": { "en": [-1.25, 0, -4.2], "sale": [0, 0, -1] },
+  "2": { "en": [1.25, 0, -3.0], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 4000, "mallas": 6, "kB": 80 },
+ "fuentes": {
+  "diametro, alto, paso_pines, pata_diametro": "Medidas estándar de condensador electrolítico radial 100 µF 25 V Ø6,3 × 11 mm (Nichicon / Rubycon / Panasonic / Keltron): D = 6,3 ± 0,5 mm, L = 11,0 ± 1,0 mm, P = 2,5 ± 0,5 mm, d = 0,5 ± 0,05 mm"
+ },
+ "estimado": [
+  "reborde enrollado superior e inferior de la funda termoencogible",
+  "geometría de la marca de alivio en Y/K en la tapa de aluminio",
+  "espesor visible de la junta de goma inferior (0,4 mm)",
+  "longitudes de pata recortadas para visualización (positivo 4,2 mm, negativo 3,0 mm)"
+ ]
+}
