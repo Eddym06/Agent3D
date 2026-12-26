@@ -38,22 +38,22 @@ def build_pcb_top() -> None:
     def py(ymm: float) -> float:
         return (PCB_H / 2.0 - ymm) / PCB_H * H
 
-    # Pistas decorativas bajo máscara hacia el ATmega2560 (centro ~6.5, 2.0)
+    # Pistas decorativas bajo máscara hacia el ATmega2560 (centro ~0.24, 2.0)
     for i in range(10):
         x = -31.96 + i * 2.54
-        d.line([(px(x), py(22.5)), (px(x), py(16.0)), (px(min(x + 12, 5.0)), py(9.5))], fill=trace_col, width=4)
+        d.line([(px(x), py(22.5)), (px(x), py(16.0)), (px(min(x + 12, -1.2)), py(9.0))], fill=trace_col, width=4)
     for i in range(8):
         x = -5.04 + i * 2.54
-        d.line([(px(x), py(22.5)), (px(x), py(13.0)), (px(x * 0.5 + 4.5), py(9.5))], fill=trace_col, width=4)
+        d.line([(px(x), py(22.5)), (px(x), py(13.0)), (px(x * 0.45 + 0.2), py(9.0))], fill=trace_col, width=4)
     for i in range(8):
         x = 17.82 + i * 2.54
-        d.line([(px(x), py(22.5)), (px(x), py(15.0)), (px(min(x - 10, 14.0)), py(9.5))], fill=trace_col, width=4)
+        d.line([(px(x), py(22.5)), (px(x), py(15.0)), (px(min(max(x - 18, 1.5), 7.8)), py(9.0))], fill=trace_col, width=4)
     for i in range(16):
         x = (0.06 + i * 2.54) if i < 8 else (22.92 + (i - 8) * 2.54)
-        d.line([(px(x), py(-22.5)), (px(x), py(-13.0)), (px(min(max(x * 0.5 + 3.0, -2.0), 15.0)), py(-5.5))], fill=trace_col, width=4)
+        d.line([(px(x), py(-22.5)), (px(x), py(-13.0)), (px(min(max((x - 10) * 0.35 + 0.2, -5.8), 6.2)), py(-5.0))], fill=trace_col, width=4)
     for row in range(18):
         y = 21.59 - row * 2.54
-        d.line([(px(44.2), py(y)), (px(30.0), py(y)), (px(14.5), py(y * 0.35 + 2.0))], fill=trace_col, width=3)
+        d.line([(px(44.2), py(y)), (px(30.0), py(y)), (px(7.5), py(y * 0.28 + 2.0))], fill=trace_col, width=3)
 
     # Líneas blancas de agrupación de conectores
     d.line([(px(-33.4), py(22.3)), (px(-7.6), py(22.3))], fill=silk_col, width=3)

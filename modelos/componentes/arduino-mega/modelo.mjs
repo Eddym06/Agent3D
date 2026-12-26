@@ -307,7 +307,7 @@ function buildDcJack() {
 // 4. ATMEGA2560-16AU TQFP-100 con etiqueta láser
 // ============================================================================
 function buildATmega2560() {
-  const cx = 6.5;
+  const cx = 0.24; // 51.0 mm desde el borde del USB (-50.76)
   const cy = 2.0;
   const body = 13.8;
   const h = 1.15;
@@ -471,7 +471,7 @@ function buildDiscreteAndBottom() {
 
   // Comparador SOIC-8 y resonador cerámico cerca del ATmega2560
   addSOIC(colBody, mats, { pins: 8, x: -23.0, y: 0.5, z: Z_TOP, face: "top", rotZ: Math.PI / 2 });
-  boxAt(colBody, mats.aluminumCap, 3.2, 1.3, 0.85, -5.5, 2.0, Z_TOP + 0.425);
+  boxAt(colBody, mats.aluminumCap, 3.2, 1.3, 0.85, -11.8, 2.0, Z_TOP + 0.425);
 
   // Diodo SMA
   boxAt(colBody, mats.icBlack, 4.4, 2.6, 1.6, -32.2, -23.0, Z_TOP + 0.8);
@@ -484,7 +484,7 @@ function buildDiscreteAndBottom() {
   // SMD de desacoplo repartidos
   for (const [sx, sy, r] of [
     [-14.5, 9.0, 0], [-14.5, 5.5, 0], [-14.5, -5.5, 0],
-    [-4.0, 12.2, 0], [16.5, 11.2, Math.PI / 2], [16.5, -7.2, Math.PI / 2],
+    [-8.5, 12.2, 0], [10.2, 11.2, Math.PI / 2], [10.2, -7.2, Math.PI / 2],
     [29.0, -7.5, 0], [34.0, 9.5, 0], [34.0, -4.5, 0],
   ]) {
     addCapacitorSMD(colBody, mats, { x: sx, y: sy, z: Z_TOP, face: "top", rotZ: r, size: "0805" });
