@@ -1,0 +1,76 @@
+{
+ "name": "Sensor de N",
+ "kind": "sensor",
+ "about": "Qué mide. Origen en el centro de la placa, en su cara trasera; mira a +Z y los pines salen hacia -Y.",
+ "size": [
+  0,
+  0,
+  0
+ ],
+ "mass_g": 0,
+ "rest": 0,
+ "exit": [
+  0,
+  -1,
+  0
+ ],
+ "props": {},
+ "joined": [],
+ "pins": {
+  "VCC": {
+   "role": "power",
+   "min": 4.5,
+   "max": 5.5,
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  "OUT": {
+   "role": "data",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  "GND": {
+   "role": "ground",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "sensor": {
+  "device": "distance_switch",
+  "eye": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "way": [
+    0,
+    0,
+    1
+   ]
+  },
+  "idle_mA": 0,
+  "reach_mm": 0
+ },
+ "figures": [
+  {
+   "what": "Alcance y corriente",
+   "value": "",
+   "source": "https://"
+  },
+  {
+   "what": "Lo que se ha supuesto",
+   "value": "",
+   "assumed": true
+  }
+ ]
+}

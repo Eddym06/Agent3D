@@ -101,6 +101,8 @@ Perro, gato, persona, pájaro… Deben parecer vivos sin robar el foco.
 
 ## Añadir cosas al entorno
 
+Ya está hecho, para la IA y para la persona: `scenes.demo_edit` y el catálogo de la Demo. Lo que sigue es lo que tiene que seguir cumpliendo.
+
 Primero para la IA y después para la persona, por el mismo comando:
 
 - **Datos:** `DemoData` gana `actors` (personaje, posición, giro, comportamiento y zona), y `props` admite más modelos. Un catálogo único en el servidor (id, nombre, categoría, tamaño, masa, si se coge) del que salen la validación, la ayuda y la interfaz. No lo escribas dos veces.

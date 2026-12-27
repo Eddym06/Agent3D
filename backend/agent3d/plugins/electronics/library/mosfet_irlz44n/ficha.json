@@ -1,0 +1,23 @@
+{
+ "name": "MOSFET N IRLZ44N",
+ "kind": "device",
+ "base": "nmos",
+ "about": "Interruptor para cargas grandes: con 5 V en G conduce de D a S. Es de nivel lógico; con 3,3 V conduce peor. La lengüeta de metal está unida a D. Pon una resistencia de G a GND y, con motores, un diodo. Sin disipador aguanta unos pocos amperios. Origen en el centro de la base; el frente rotulado mira a -Y y las patas bajan hacia -Z.",
+ "size": [10.4, 4.5, 21],
+ "mass_g": 1.9,
+ "rest": 6.0,
+ "exit": [0, 0, -1],
+ "defaults": {"vds_max": 55, "vgs_max": 16, "id_max": 47, "vgs_th": 1.5, "rds_on": 0.025, "vgs_rds_on": 5, "id_rds_on": 25, "ciss": 1.7e-09, "body_vf": 1.3, "body_if": 25, "rth_ja": 62, "pmax_w": 2.4},
+ "pins": {
+  "G": {"role": "none", "at": [-2.54, 0, -6.0], "text": "puerta"},
+  "D": {"role": "none", "at": [0, 0, -6.0], "text": "drenador"},
+  "S": {"role": "none", "at": [2.54, 0, -6.0], "text": "fuente"}
+ },
+ "figures": [
+  {"what": "Tensión, corriente y resistencia", "value": "55 V, 47 A con el encapsulado a 25 °C y 25 mΩ como mucho a 5 V", "source": "https://www.infineon.com/dgdl/irlz44npbf.pdf?fileId=5546d462533600a40153567206892720"},
+  {"what": "Umbral", "value": "entre 1 y 2 V; se usa 1,5", "source": "https://www.infineon.com/dgdl/irlz44npbf.pdf?fileId=5546d462533600a40153567206892720"},
+  {"what": "Puerta, diodo interno y calor", "value": "1700 pF, ±16 V, 1,3 V a 25 A y 62 °C/W al aire", "source": "https://www.infineon.com/dgdl/irlz44npbf.pdf?fileId=5546d462533600a40153567206892720"},
+  {"what": "Potencia sin disipador", "value": "2,4 W, de 175 °C y 62 °C/W", "assumed": true},
+  {"what": "Peso", "value": "1,9 g", "assumed": true}
+ ]
+}

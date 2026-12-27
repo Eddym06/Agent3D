@@ -8,8 +8,8 @@ import { useViewer } from "../viewer/state";
 import { decodeResult, type FieldKey, type Result } from "./result";
 
 export type FixtureKind = "fixed" | "slide";
-export type LoadKind = "force" | "pressure" | "moment";
-export type ModelKind = "linear" | "plastic" | "hyperelastic";
+export type LoadKind = "force" | "pressure" | "moment" | "clamp" | "move";
+export type ModelKind = "linear" | "plastic" | "hyperelastic" | "large";
 export type Quality = "draft" | "normal" | "fine";
 export interface Fixture { id: string; name: string; kind: FixtureKind; faces: string[] }
 export interface Load { id: string; name: string; kind: LoadKind; faces: string[]; value: number; unit: string; direction: Vec3 | null; world_direction: Vec3 | null; way: string | null }
@@ -18,6 +18,8 @@ export const KINDS: Kind[] = ["stress", "modes", "buckling", "thermal", "warp"];
 export interface ResultInfo { result: string; study: string | null; part: string; kind: Kind; batch?: string; title: string; created: number; quality: Quality; draft: boolean; model: ModelKind; material_name: string; max_von_mises: number | null; first_mode_hz?: number; load_factor?: number | null; max_temperature?: number; warp_mm?: number; factor: number | null; factor_away?: number; stale: boolean; stale_reason: string | null }
 export interface Study {
   id: string; name: string; part: string; part_name: string | null; material: string | null; model: ModelKind; gravity: Vec3 | null;
+  /** Otras piezas que la tocan y se calculan con ella. */
+  joined: string[]; friction: number; joined_names?: Record<string, string>;
   fixtures: Fixture[]; loads: Load[]; lost_faces: string[]; missing: string[]; results: ResultInfo[];
 }
 export interface ToolInfo { path: string; version: string; source: string }
@@ -46,6 +48,11 @@ export const useFea = create<{
   /** Escala mientras se arrastra el deslizador. */
   drag: number | null;
 }>(() => ({ studies: [], results: [], loaded: false, tools: null, open: null, result: null, group: [], loading: false, busy: false, awaited: null, quality: "normal", converge: false, alone: true, drag: null }));
+
+/** Una cara de la pieza principal va sola; la de otra, «pieza:cara». */
+export const refOf = (study: Study, f: { part: string; face: string }) => (f.part === study.part ? f.face : `${f.part}:${f.face}`);
+export const faceOf = (study: Study, ref: string) => { const i = ref.lastIndexOf(":"); return i < 0 ? { part: study.part, face: ref } : { part: ref.slice(0, i), face: ref.slice(i + 1) }; };
+export const partsOf = (study: Study) => [study.part, ...study.joined];
 
 const set = useFea.setState, get = useFea.getState;
 export const benchOpen = () => useStore.getState().session?.mode === "strength";

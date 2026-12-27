@@ -8,6 +8,7 @@ import shutil
 import time
 import zipfile
 from typing import Any, Literal
+from weakref import WeakKeyDictionary
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
@@ -18,7 +19,7 @@ from ...core.errors import A3DError, NotFound
 from ...core.materials import CATALOG, family
 from ...core.models import Part
 from ..steps.propose import is_fastener
-from . import explore, motion, orca, programs, slicing
+from . import cabin, explore, motion, orca, programs, slicing
 from .check import WARP, Solid, best_orientations, check, quat_down, rotation
 from .slicing import FIELDS, Recipe
 
@@ -96,7 +97,7 @@ def parts_(ctx: Context) -> dict[str, Any]:
 class IncludeParams(Params):
     parts: list[str] = Field([], description="Vacío = todas las visibles")
     how: Literal["add", "remove", "only", "default"] = Field(
-        "add", description="add las incluye, remove las aparta, only imprime solo estas, default olvida lo elegido y vuelve a la regla de partida")
+        "add", description="only = solo estas; default = volver a la regla de partida")
 
 
 @command("print.include", "Elegir qué se imprime", kind="edit", targets=lambda p: p.parts, examples=[
@@ -189,7 +190,7 @@ def layout(ctx: Context, p: LayoutParams) -> dict[str, Any]:
 
 class CheckParams(Params):
     parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
-    material: str | None = Field(None, description=f"Uno de {', '.join(WARP)}. Vacío = el de cada pieza, o PLA")
+    material: str | None = Field(None, description="Id de plástico del catálogo (pla, asa, pa6_cf…). Vacío = el de cada pieza, o PLA")
     nozzle: float = Field(0.4, ge=0.1, le=1.2, description="Boquilla en mm")
     layer_height: float = Field(0.2, ge=0.04, le=0.8, description="Altura de capa en mm")
     overhang_angle: float = Field(45, ge=10, le=80, description="Grados desde la vertical")
@@ -199,7 +200,7 @@ class CheckParams(Params):
 @command("print.check", "Revisar para imprimir", kind="query", job=True, targets=lambda p: p.parts,
          examples=[{}, {"parts": ["p_1a2b3c4d"], "material": "abs"}])
 def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
-    """Busca problemas antes de laminar: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo."""
+    """Busca voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo."""
     if p.material and p.material not in WARP:
         raise A3DError("material_unknown", f"«{p.material}» no es un material de impresión conocido.", details={"known": list(WARP)})
     chosen = _parts(ctx, p.parts)
@@ -234,12 +235,12 @@ def install(ctx: Context) -> dict[str, Any]:
 
 class ProfilesParams(Params):
     search: str = Field("", description="Filtra impresoras por marca o modelo, por ejemplo «bambu a1 0.4»")
-    printer: str | None = Field(None, description="Nombre exacto: devuelve sus calidades y filamentos")
+    printer: str | None = Field(None, description="Nombre exacto")
 
 
 @command("print.profiles", "Perfiles de impresión", blocking=True, examples=[{"search": "ender 3"}, {"printer": "Bambu Lab A1 0.4 nozzle"}])
 def profiles(ctx: Context, p: ProfilesParams) -> dict[str, Any]:
-    """Lista impresoras o, para una impresora, sus calidades (process) y filamentos compatibles."""
+    """Lista impresoras o, para una impresora, sus calidades (process), filamentos compatibles y `enclosure` (heated = calienta la cabina, closed = solo cerrada, open)."""
     found_exe = orca.find(ctx.app.home)
     if found_exe is None:
         raise orca.missing()
@@ -251,7 +252,7 @@ def profiles(ctx: Context, p: ProfilesParams) -> dict[str, Any]:
     return {"printer": p.printer, "bed": orca.bed_of(machine), "nozzle": machine.get("nozzle_diameter"),
             "default_process": orca.default_profile(exe, "process", p.printer, machine.get("default_print_profile") or ""),
             "default_filament": [orca.default_profile(exe, "filament", p.printer, f) for f in machine.get("default_filament_profile") or []],
-            "plates": list(orca.BEDS), "default_plate": orca.default_plate(exe, p.printer, machine),
+            "enclosure": cabin.box_of(ctx.app.home, p.printer), "plates": list(orca.BEDS), "default_plate": orca.default_plate(exe, p.printer, machine),
             "processes": orca.compatible(exe, "process", p.printer), "filaments": orca.compatible(exe, "filament", p.printer)}
 
 
@@ -262,14 +263,15 @@ class SetupParams(Recipe, Params):
 @command("print.setup", "Ajustar la impresión", kind="edit", merge=True, examples=[
     {"printer": "Bambu Lab A1 0.4 nozzle"}, {"infill": 25, "walls": 4}, {"reset": True}])
 def setup_(ctx: Context, p: SetupParams) -> dict[str, Any]:
-    """Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes y borde. Solo cambia lo que envíes y es lo
+    """Guarda en el proyecto con qué se imprime, del filamento al ventilador. Solo cambia lo que envíes y es lo
     mismo que ve la persona. print.slice y print.explore lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa."""
     old = {k: v for k, v in slicing.saved(ctx).items() if not p.reset or k in ("printer", "filament", "plate")}
     if p.printer and p.printer != old.get("printer"):
-        old = {k: v for k, v in old.items() if k not in ("process", "filament", "plate", "layer_height")}
+        old = {k: v for k, v in old.items() if k not in ("process", "filament", "plate", "layer_height", "chamber")}
     if p.process and p.process != old.get("process"):
         old.pop("layer_height", None)  # Cada calidad trae su capa.
     recipe = {**old, **p.model_dump(include=set(FIELDS), exclude_none=True)}
+    recipe = {k: v for k, v in recipe.items() if v != -1}
     exe = orca.find(ctx.app.home)
     if exe and recipe.get("printer"):
         for kind, key in (("machine", "printer"), ("process", "process"), ("filament", "filament")):
@@ -288,11 +290,21 @@ class SliceParams(Recipe, Params):
 def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
     """Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print.setup o print.choose) y, si no hay, del perfil. Devuelve tiempo y gramos
     estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico).
-    `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
+    `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. `warnings` es lo grave de print.check: no entregues el archivo con un `overhang` ahí. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
     ready = slicing.prepare(ctx, Recipe(**p.model_dump(include=set(FIELDS))))
     chosen = _parts(ctx, p.parts)
     out = slicing.run(ctx, ready, chosen, {pid: _quat(ctx, pid) for pid in chosen}, ctx.job.progress)
     slicing.remember(ctx.app.home, ready.recipe)
+    warnings = []  # Lo grave de print.check, que el laminador calla
+    for pid in chosen:
+        name, layer = ctx.part(pid).name, ready.recipe.layer_height or 0.2
+        seen = check(_solid(ctx, pid), _quat(ctx, pid), material=cabin.plastic_of(ready.filament, str(ready.recipe.filament)) or "pla",
+                     nozzle=float((ready.machine.get("nozzle_diameter") or [0.4])[0]), layer=layer, limit=45, bed=tuple(ready.bed))  # type: ignore[arg-type]
+        warnings += [{"part": pid, "name": name, **w} for w in seen["warnings"] if w["level"] == "high" and not (out["has_supports"] and w["code"] in ("overhang", "unstable"))]
+    out["warnings"] = warnings
+    slicing.keep(ctx.app.home, out)
+    _last[ctx.app.project] = out["id"]
+    ctx.emit("print.sliced", {"slice": out})
     return {**out, "printer_remembered": ready.remembered}
 
 
@@ -307,12 +319,12 @@ def _design(ctx: Context, parts: list[str]) -> str:
 
 
 class ExploreParams(Params):
-    goal: explore.Goal = Field("balanced", description="Qué pesa más al recomendar: balanced, fast = tiempo, light = material, strong = resistencia, fine = acabado")
+    goal: explore.Goal = Field("balanced", description="Qué pesa más: balanced, fast, light = menos material, strong, fine = acabado")
     parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
     max_hours: float | None = Field(None, gt=0, le=1000, description="Tope de tiempo, si el usuario puso uno")
     max_grams: float | None = Field(None, gt=0, le=1e5, description="Tope de material")
     pull: dict[str, tuple[float, float, float]] = Field(
-        {}, description="Hacia dónde se tira de cada pieza al usarla, en ejes del mundo y con el conjunto como está: {pieza: [x, y, z]}. Vacío = se saca de su estudio de resistencia o de su forma")
+        {}, description="Hacia dónde se tira de cada pieza al usarla, ejes del mundo: {pieza: [x, y, z]}. Vacío = de su estudio o su forma")
     keep_orientation: bool = Field(False, description="No probar otras posturas")
     supports: bool | None = Field(None, description="false = ninguna opción lleva soportes. Vacío = solo donde hacen falta")
     printer: str | None = Recipe.model_fields["printer"]
@@ -388,6 +400,7 @@ def choose(ctx: Context, p: ChooseParams) -> dict[str, Any]:
     if item is None:
         raise NotFound("option", str(p.option), [o["id"] for o in found["options"]])
     settings = _settings(ctx)
+    _last.pop(ctx.app.project, None)  # Manda la opción recién elegida
     ctx.doc.ext["print"] = {**settings, "quat": {**settings.get("quat", {}), **item["quats"]}, "recipe": item["recipe"], "option": item["id"]}
     return {"option": item["id"], "title": item["title"], "recipe": item["recipe"], "file": item["slice"]["file"], "warnings": item["warnings"]}
 
@@ -395,8 +408,11 @@ def choose(ctx: Context, p: ChooseParams) -> dict[str, Any]:
 # --- La impresora siguiendo el archivo --------------------------------------------------------------
 
 
+_last: WeakKeyDictionary[Any, str] = WeakKeyDictionary()  # Lo último que se laminó a mano en cada proyecto abierto
+
+
 def _which(ctx: Context, key: str | None) -> tuple[str, Any]:
-    key = key or _settings(ctx).get("option")
+    key = key or _last.get(ctx.app.project) or _settings(ctx).get("option")
     source = slicing.exported(ctx.app.home, key) if key else None
     if not key or source is None:
         raise A3DError("slice_missing", "No hay ningún laminado que simular." if not key else "Ese laminado ya no está en el disco.", status=404,
@@ -408,7 +424,7 @@ def _simulated(ctx: Context, key: str, plate: int) -> tuple[dict[str, Any], moti
     """Del disco si ya se hizo; si no, se calcula ahora."""
     name = key if plate == 1 else f"{key}_{plate}"
     home = slicing.folder(ctx.app.home)
-    report, moves = home / f"{name}.sim.json", home / f"{name}.a3dm"
+    report, moves = home / f"{name}.sim2.json", home / f"{name}.a3dm"
     try:
         return json.loads(report.read_text("utf-8")), motion.Motion.decode(moves.read_bytes())
     except (OSError, ValueError):
@@ -438,9 +454,9 @@ class SimulateParams(Params):
 
 @command("print.simulate", "Simular la impresora", kind="query", job=True, examples=[{}, {"slice": "9f8e7d6c5b", "plate": 2}])
 def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
-    """Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, zonas reservadas, la boquilla, el cabezal o la barra contra
-    lo ya impreso, trozos que empiezan en el aire y más caudal del que admite el filamento. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo,
-    punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo.
+    """Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con
+    lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo,
+    punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador, los dos sin contar la preparación (el `time_s` de print.slice sí la cuenta): si difieren mucho, dilo.
     `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla;
     muévela con print.machine. No envía nada a la impresora."""
     key, _ = _which(ctx, p.slice)
@@ -495,7 +511,7 @@ def open_(ctx: Context, p: OpenParams) -> dict[str, Any]:
     if item is None:
         raise A3DError("program_missing", "Ese programa no está instalado en este PC.", status=404, details={"installed": [x["id"] for x in found]},
                        hint=f"Hay: {', '.join(x['name'] for x in found)}." if found else "Entrega el archivo para que lo abra a mano.")
-    key = p.slice or _settings(ctx).get("option")
+    key = p.slice or _last.get(ctx.app.project) or _settings(ctx).get("option")
     source = slicing.exported(ctx.app.home, key) if key else None
     if source is None:
         raise A3DError("slice_missing", "No hay ningún laminado que abrir." if not key else "Ese laminado ya no está en el disco.", status=404, hint="Usa print.explore o print.slice y vuelve a abrirlo.")

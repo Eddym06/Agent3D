@@ -6,11 +6,13 @@ anterior. Los dos llevan el mismo reloj; una orden del programa llega al motor c
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ...core.errors import A3DError
 from ..firmware.runner import Runner, RunnerError
+from ..firmware.web import WIFI, Web, port_of
 from .net import Circuit, address_of, review
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import PIN_MA, USB_MA, Grid, mixes
@@ -38,6 +40,7 @@ class Board:
     zero: float | None = None  # µs de simulación en que arrancó. None: sin corriente
     t: float = 0.0
     lost: bool = False
+    web: Web | None = None  # Solo las que tienen Wi-Fi emulado
 
 
 class Bench:
@@ -45,6 +48,7 @@ class Bench:
 
     def __init__(self, data: Electronics, firmware: dict[str, tuple[bytes, str]]) -> None:
         self.boards: dict[str, Board] = {}
+        self.live: Live | None = None
         self.fault: str | None = None
         self.parts: dict[str, Part] = {}
         self.data, self.circuit = data, Circuit(data)
@@ -79,8 +83,30 @@ class Bench:
             self.plant = Plant({cid: (program, kinds[cid]) for cid, (program, _) in self.firmware.items()})
         for cid, (program, source) in self.firmware.items():
             if cid in self.boards:
-                self.boards[cid].runner.close()
+                self._shut(self.boards[cid])
             self.boards[cid] = Board(Seat(self.plant, cid) if self.plant else Runner(program, kinds[cid]), source)
+            if kinds[cid].startswith("esp32"):
+                self.boards[cid].web = Web(port_of(self.data.programs[cid].files), self._drive)
+
+    @staticmethod
+    def _shut(b: Board) -> None:
+        b.runner.close()
+        if b.web:
+            b.web.close()
+
+    def _drive(self, seconds: float) -> bool:
+        """Quien habla con el programa necesita que pase el tiempo, aunque nadie mire. En pausa, espera."""
+        live = self.live
+        if live is None or self.fault:
+            return False
+        if live.paused:
+            time.sleep(seconds)
+            return True
+        try:
+            live.order(lambda: None, seconds)
+        except A3DError:
+            return False
+        return True
 
     # --- El circuito, que se puede cambiar en marcha -------------------------------------------
 
@@ -187,7 +213,7 @@ class Bench:
     # --- Cada tramo ----------------------------------------------------------------------------
 
     def tick(self, live: Live, now: float, until: float) -> None:
-        seconds, self.clock = until - now, now
+        seconds, self.clock, self.live = until - now, now, live
         if self.plant and not self.fault:
             try:
                 self.plant.collect()
@@ -320,6 +346,8 @@ class Bench:
         for sid, told in reply.get("devices", {}).items():
             if isinstance(part := self.parts.get(sid), Sensor):
                 part.report(told)
+        if b.web and "net" in reply:
+            b.web.give(reply["net"])
         b.t, b.lost = reply["t"], b.lost or reply["lost"]
         b.pins = reply.get("pins", b.pins)
         b.total += len(reply["serial"])
@@ -346,6 +374,8 @@ class Bench:
                 changes["sense"] = seen
             if b.typed:
                 changes["serial"], b.typed = b.typed, ""
+            if b.web and (net := b.web.take()):
+                changes["net"] = net
             b.runner.begin(until * 1e6 - b.zero, **changes)
         except RunnerError as exc:
             self.fault = str(exc)
@@ -395,7 +425,7 @@ class Bench:
         if self.plant:
             self.plant.close()
         for b in self.boards.values():
-            b.runner.close()
+            self._shut(b)
 
     def type(self, cid: str, text: str) -> None:
         self.boards[cid].typed += text
@@ -406,6 +436,10 @@ class Bench:
             if cid in self.data.components:
                 parts[cid] = {"powered": self.on.get(cid, False) and not self.fault, "time_s": round(b.t / 1e6, 3), "pins": b.pins,
                               "serial": b.serial, "serial_total": b.total, "stale": cid in self.stale}
+                if b.web and b.web.ble is not None:
+                    parts[cid]["bluetooth"] = b.web.ble
+                if b.web and (b.web.online or b.web.refused):
+                    parts[cid]["wifi"] = {"network": WIFI["ssid"] if b.web.online else None, "url": b.web.url, **({"refused": b.web.refused} if b.web.refused else {})}
         if isinstance(self.grid, Mesh):
             parts |= self.grid.states()
         out: dict[str, Any] = {"components": parts, "warnings": [*self.warnings, *self._over()]}

@@ -1,0 +1,40 @@
+{
+ "componente": "Transistor NPN en encapsulado TO-92 (tipo P2N2222A): cara plana frontal (-Y) con su rótulo, dorso curvo (+Y) y tres patas en orden C-B-E mirando la cara plana con las patas hacia abajo",
+ "unidades": "mm",
+ "origen": "Centro de la base del cuerpo donde toca la placa (z = 0); la cara plana mira a -Y, el dorso curvo a +Y y las tres patas bajan hacia -Z en paso de 1,27 mm (C en -1,27, B en 0, E en +1,27).",
+ "medidas": {
+  "ancho": 4.6,
+  "fondo": 3.6,
+  "alto": 4.6,
+  "pata_lado": 0.45,
+  "paso_pines": 1.27,
+  "pata_bajada": 4.0
+ },
+ "limites": [
+  ["x", -2.6, 2.6],
+  ["y", -2.1, 2.1],
+  ["z", -4.2, 4.8]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "C": { "en": [-1.27, 0, -4.0], "sale": [0, 0, -1] },
+  "B": { "en": [0, 0, -4.0], "sale": [0, 0, -1] },
+  "E": { "en": [1.27, 0, -4.0], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 4000, "mallas": 6, "kB": 80 },
+ "fuentes": {
+  "pinout C-B-E": "Hoja de datos onsemi P2N2222A (TO-92, Case 29-11, Style 17): mirando la cara plana con las patas hacia abajo, de izquierda a derecha: 1 = C (Colector), 2 = B (Base), 3 = E (Emisor)",
+  "ancho, fondo, alto, pata_lado": "JEDEC TO-226AA / onsemi Case 29-11 (TO-92): ancho 4,45–5,20 mm, alto 4,32–5,33 mm, fondo 3,18–4,19 mm, pata 0,40–0,54 mm",
+  "paso_pines": "Paso recto estándar de TO-92 de 1,27 mm (0,05\") entre patas contiguas (2,54 mm entre C y E)"
+ },
+ "estimado": [
+  "chaflán superior e inferior del cuerpo moldeado (0,16 mm)",
+  "tamaño y trazado de la referencia P2N2222A grabada en la cara plana",
+  "longitud recortada de las patas bajo la placa (4,0 mm)"
+ ]
+}

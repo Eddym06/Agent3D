@@ -92,3 +92,15 @@ Objeto `"lcd": { ... }`:
 - **Los números de `plantillas/` son de ejemplo**, no valores por defecto: cámbialos todos o márcalos `assumed` porque los has pensado para esta pieza.
 - **`size`** es el cuerpo como lo da la hoja, sin orejas ni cables. El comprobador lo compara con el nodo `body` del modelo: pon orejas y cable en nodos aparte. **`mass_g`** es lo que pesa entero.
 - **Prohibido** inventar cifras o URLs para rellenar `figures`.
+
+### `sensor` (clases de `senses.py`)
+Objeto `"sensor": { ... }`. `device` elige qué siente: `ultrasonic`, `distance_analog`, `distance_switch`, `reflect`, `motion_ir`, `climate`, `light`, `imu`, `contact` o `lidar`. Los demás campos dependen de él: copia los del sensor de `library/` con el mismo `device`.
+- `eye`: `{"at": [x, y, z], "way": [x, y, z]}`, desde dónde mira y hacia dónde, en los ejes del modelo. Tiene que caer en la cápsula o la lente del GLB. `ear`, si escucha por otro sitio.
+- `idle_mA`: consumo. `reach_mm`, `half_deg`: alcance y medio ángulo del haz.
+- `analog` y `digital`: qué pin da cada salida. `curve`: parejas [distancia, voltios o fracción] de la hoja.
+- Lo que el conjunto no puede dar (temperatura, luz) va en `props`.
+
+### `device` (piezas sueltas de `devices.py`)
+- `base`: la pieza de `devices.py` cuya lógica usa (`resistor`, `diode`, `led`, `npn`, `nmos`, `potentiometer`, `switch`…). Los pines llevan los mismos nombres que en ella.
+- `defaults`: las cifras que cambian respecto a esa base, con los nombres de sus `figures`. Míralos con `electronics.catalog` y `types: ["diode"]`.
+- Los pines van con `"role": "none"`, y `text` dice cuál es cada uno.

@@ -1,0 +1,20 @@
+{
+ "name": "Condensador electrolítico",
+ "kind": "device",
+ "base": "capacitor",
+ "about": "Tiene polaridad: la pata 1 es el positivo (la larga) y la 2 el negativo, el de la franja clara. Al revés, uno de verdad se estropea; aquí no se simula ese daño. Origen en el centro de la base; el cilindro sube hacia +Z y las patas bajan hacia -Z, a 2,5 mm.",
+ "size": [6.3, 6.3, 15.2],
+ "mass_g": 0.6,
+ "rest": 4.2,
+ "exit": [0, 0, -1],
+ "defaults": {"capacitance": 0.0001, "vmax": 25, "esr": 0.5},
+ "pins": {
+  "1": {"role": "none", "at": [-1.25, 0, -4.2], "text": "positivo"},
+  "2": {"role": "none", "at": [1.25, 0, -3.0], "text": "negativo"}
+ },
+ "figures": [
+  {"what": "Cuerpo y valor", "value": "Ø6,3 × 11 mm, 100 µF y 25 V", "assumed": true},
+  {"what": "Resistencia en serie", "value": "0,5 Ω; cambia mucho entre series", "assumed": true},
+  {"what": "Peso", "value": "0,6 g", "assumed": true}
+ ]
+}

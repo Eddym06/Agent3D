@@ -1,0 +1,44 @@
+{
+ "componente": "Potenciómetro rotativo de panel de 16 mm, 10 kΩ (tipo WH148): caja metálica con pestañas, rosca M7 con arandela y tuerca hexagonal, eje ranurado en su nodo eje (gira 300° sobre +Z) y 3 patas con paso de 5,0 mm (pin 2 = cursor)",
+ "unidades": "mm",
+ "origen": "Centro del eje a la altura del plano de montaje (cara superior de la caja, z = 0). La rosca y el eje suben hacia +Z hasta z = 15,0 mm; la caja baja hasta z = -9,3 mm y las 3 patas bajan en y = -10,8 mm hasta z = -13,5 mm.",
+ "medidas": {
+  "caja_diametro": 16.5,
+  "caja_fondo": 9.3,
+  "rosca_diametro": 7.0,
+  "rosca_alto": 6.5,
+  "eje_diametro": 6.0,
+  "eje_alto_total": 15.0,
+  "paso_pines": 5.0,
+  "giro_grados": 300
+ },
+ "limites": [
+  ["x", -9.5, 9.5],
+  ["y", -12.6, 9.5],
+  ["z", -13.7, 15.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "eje": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "1": { "en": [-5.0, -10.8, -13.5], "sale": [0, 0, -1] },
+  "2": { "en": [0.0, -10.8, -13.5], "sale": [0, 0, -1] },
+  "3": { "en": [5.0, -10.8, -13.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [
+  { "nodo": "eje", "gira": [0, 0, 1], "de": -150, "a": 150 }
+ ],
+ "luces": [],
+ "maximos": { "triangulos": 6000, "mallas": 8, "kB": 80 },
+ "fuentes": {
+  "caja_diametro, caja_fondo, rosca_diametro, rosca_alto, eje_diametro, eje_alto_total, paso_pines, giro_grados": "Hoja de datos WH148 16 mm rotary potentiometer (NZN Electronics / Handsontec / RHtec): cuerpo Ø16,0–16,9 mm × 9,3–9,5 mm, casquillo roscado M7×0,75 de 6,5–7,0 mm, eje Ø6,0 mm de 15 mm (estándar), paso de pines 5,0 mm, giro total 300° ±5°"
+ },
+ "estimado": [
+  "dimensiones de la tuerca hexagonal M7 (10 mm entre caras, espesor 2,0 mm) y arandela (Ø11,8 × 0,5 mm)",
+  "pestañas laterales de engarce y tetón antirrotación en el plano de montaje",
+  "ranura longitudinal y estriado simplificado del eje partido (por límite de 80 kB)",
+  "saliente de la placa fenólica y longitud recortada de las 3 patas hasta z = -13,5 mm"
+ ]
+}

@@ -475,6 +475,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     try:
         model = spec.compile()
     except ValueError as exc:
+        if "allocate" in str(exc):
+            raise A3DError("out_of_memory", "Al equipo le faltó memoria para esta simulación.", hint="Cierra otros programas y repite.", details=str(exc)[:200]) from exc
         raise A3DError("model_invalid", "MuJoCo no acepta este ensamble.", hint="Revisa piezas muy finas o sin volumen.",
                        details=str(exc)[:500]) from exc
 

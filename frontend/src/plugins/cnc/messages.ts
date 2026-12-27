@@ -15,6 +15,8 @@ export const messages: Record<Locale, Messages> = {
     "cnc.t.flat": "Recta", "cnc.t.ball": "Bola", "cnc.t.bull": "Tórica", "cnc.t.face": "Planear", "cnc.t.drill": "Broca", "cnc.t.vee": "Punta", "cnc.t.tap": "Macho",
     "cnc.play": "Reproducir", "cnc.pause": "Pausar", "cnc.speed": "Velocidad de la simulación", "cnc.close": "Cerrar la simulación", "cnc.line": "Línea",
     "cnc.rapid": "En vacío", "cnc.wait": "Espera", "cnc.cut": "{v} mm/min",
+    "cnc.swap": "Cambiando de herramienta", "cnc.flood": "refrigerante", "cnc.mist": "niebla", "cnc.model": "Tipo de fresadora", "cnc.m.auto": "Según el material", "cnc.m.vertical": "Vertical con cambiador (tipo Haas VF-2)", "cnc.m.gantry": "Pequeña, de pórtico",
+    "cnc.inside": "Ver por dentro", "cnc.follow": "Seguir el cambio de herramienta", "cnc.marks": "Grabados", "cnc.engraved": "Graba «{x}» en una zona lisa.",
   },
   en: {
     "cnc.machine": "Machine", "cnc.print": "Printer", "cnc.mill": "Mill", "cnc.laser": "Laser", "cnc.hintLaser": "Pick the G-code file your laser will use. It follows all of it, cuts the sheet and measures what comes loose.", "cnc.kerf": "Kerf", "cnc.unknown": "not given", "cnc.power": "Power that cuts through", "cnc.pace": "At what speed",
@@ -30,5 +32,7 @@ export const messages: Record<Locale, Messages> = {
     "cnc.t.flat": "Flat", "cnc.t.ball": "Ball", "cnc.t.bull": "Bull nose", "cnc.t.face": "Face mill", "cnc.t.drill": "Drill", "cnc.t.vee": "V-bit", "cnc.t.tap": "Tap",
     "cnc.play": "Play", "cnc.pause": "Pause", "cnc.speed": "Simulation speed", "cnc.close": "Close the simulation", "cnc.line": "Line",
     "cnc.rapid": "Rapid", "cnc.wait": "Dwell", "cnc.cut": "{v} mm/min",
+    "cnc.swap": "Changing tool", "cnc.flood": "coolant", "cnc.mist": "mist", "cnc.model": "Mill type", "cnc.m.auto": "From the material", "cnc.m.vertical": "Vertical with tool changer (Haas VF-2 style)", "cnc.m.gantry": "Small gantry",
+    "cnc.inside": "See inside", "cnc.follow": "Follow the tool change", "cnc.marks": "Engravings", "cnc.engraved": "Engraves “{x}” on a flat area.",
   },
 };

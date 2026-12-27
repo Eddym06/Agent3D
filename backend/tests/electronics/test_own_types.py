@@ -69,3 +69,27 @@ def test_an_own_type_cannot_replace_one_of_the_library(fail):
 def test_model_sheet_and_mounting_agree(name):
     out = subprocess.run([sys.executable, str(ROOT / "scripts/componente.py"), name], capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert out.returncode == 0, out.stdout + out.stderr
+
+
+def test_the_ai_can_read_the_whole_catalog(run, fail):
+    """La lista cabe entera en una respuesta y cada ficha se puede pedir."""
+    from agent3d.plugins.agent.shorten import START, weight
+
+    brief = run("electronics.catalog")
+    assert set(brief["types"]) == set(catalog()) and weight(brief) < START * 0.6
+    assert brief["types"]["servo_sg90"] == {"name": "Servo SG90", "kind": "servo", "pins": "GND VCC SIG"}
+    full = run("electronics.catalog", types=["hc_sr04", "resistor", "arduino_uno"])
+    assert set(full["types"]) == {"hc_sr04", "resistor", "arduino_uno"} and set(full["devices"]) == {"resistor"}
+    assert full["types"]["hc_sr04"] == catalog()["hc_sr04"] and weight(full) < START
+    heaviest = sorted(catalog(), key=lambda k: -weight(catalog()[k]))[:3]
+    assert weight(run("electronics.catalog", types=heaviest)) < START
+    error = fail("electronics.catalog", types=["servo_sg9"])
+    assert error["code"] == "component_type" and "servo_sg90" in error["hint"]
+
+
+def test_impossible_figures_are_said_when_wiring_and_zero_ohms_is_a_jumper(run, fail):
+    from agent3d.plugins.electronics.schema import figures_of
+
+    assert fail("electronics.apply", components={"c": {"type": "capacitor", "props": {"capacitance": 0}}})["code"] == "params_invalid"
+    run("electronics.apply", components={"r": {"type": "resistor", "props": {"resistance": 0}}})
+    assert figures_of(catalog()["resistor"], {"resistance": 0})["ohms"] == pytest.approx(1e-3)

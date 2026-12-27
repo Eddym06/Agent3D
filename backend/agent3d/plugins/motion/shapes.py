@@ -123,6 +123,8 @@ def solid(store: GeometryStore, gid: str, quality: str = "normal") -> Solid:
     known = _cache.setdefault(store, {})
     if (gid, quality) in known:
         return known[gid, quality]
+    for old in [k for k in known if not store.has(k[0])]:
+        known.pop(old, None)
     data = store.mesh(gid, quality)
     vertices, faces = weld(data.positions, data.triangles)
     meta = store.meta(gid)

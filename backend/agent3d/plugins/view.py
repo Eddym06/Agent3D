@@ -23,7 +23,7 @@ View = Literal["iso", "iso_back", "front", "back", "right", "left", "top", "bott
 
 
 class ViewParams(Params):
-    mode: str | None = Field(None, description="Banco: assemble, motion, making, steps, strength, review o produce (preparar los archivos para la máquina)")
+    mode: str | None = Field(None, description="Banco: assemble, motion, making, steps, strength, review, electronics, demo o produce (preparar los archivos para la máquina)")
     camera: Camera | None = None
     environment: Environment | None = Field(
         None, description="studio = fotografía neutra; granite = mesa de metrología; workshop = luz cálida de taller; "
@@ -36,9 +36,15 @@ class ViewParams(Params):
     section: SectionPlane | None = Field(None, description="Para cortar es más cómodo view.section")
 
 
+# Los de `modes` en los plugins de la interfaz.
+BENCHES = ("assemble", "review", "making", "motion", "steps", "electronics", "produce", "strength", "demo")
+
+
 @command("view.set", "Cambiar la vista", kind="session", examples=[{"explode": 0.6}, {"finish": "solid", "edges": True}])
 def set_view(ctx: Context, p: ViewParams) -> None:
     """Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados."""
+    if p.mode is not None and p.mode not in (*BENCHES, "print"):  # `print` es el nombre antiguo de `produce`
+        raise A3DError("params_invalid", f"No existe el banco «{p.mode[:40]}».", status=422, hint=f"Usa uno de estos: {', '.join(BENCHES)}.")
     for name in p.model_fields_set:
         value = getattr(p, name)
         if value is not None:

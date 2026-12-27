@@ -175,6 +175,8 @@ def edges(store: GeometryStore, gid: str) -> dict[str, Edge]:
     """Aristas de una geometría por id. Las geometrías no cambian, así que se calculan una vez."""
     known = _cache.setdefault(store, {})
     if gid not in known:
+        for old in [k for k in known if not store.has(k)]:
+            del known[old]
         g = store.meta(gid)
         scale = max((b - a for a, b in zip(g.bbox_min, g.bbox_max, strict=True)), default=1.0) or 1.0
         table: dict[str, Edge] = {}

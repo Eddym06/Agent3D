@@ -22,7 +22,7 @@ from ...core.materials import ELASTOMERS, PRINTED, family
 from ...core.models import Geometry, Material
 from . import mesh as msh
 from . import modal, solver, tools
-from .run import Quality, _mesh, _sig, analyse, check_held, design_key, prepare, tensors, von_mises
+from .run import Quality, _mesh, _sig, analyse, check_held, design_key, prepare, simple, tensors, von_mises
 from .study import get_study, layer_normal, material_of, usable
 
 BOUNCE = 12  # valores extra que se piden a CalculiX para que los negativos no escondan el primero positivo
@@ -30,7 +30,7 @@ BOUNCE = 12  # valores extra que se piden a CalculiX para que los negativos no e
 
 class BucklingParams(Params):
     study: str | None = Field(None, description="Estudio; vacío = el activo")
-    modes: int = Field(3, ge=1, le=10, description="Cuántas formas de pandeo (3; máx. 10)")
+    modes: int = Field(3, ge=1, le=10, description="Cuántas formas")
     quality: Quality = Field("normal", description="Como en fea.solve")
 
 
@@ -170,7 +170,7 @@ def _thickness_mm(geo: Geometry, surface: Any, job: Any) -> float | None:
 @command("fea.buckling", "Pandeo: con cuánta carga se dobla", kind="control", job=True,
          examples=[{}, {"quality": "draft"}, {"study": "st_1a2b3c4d", "modes": 5}])
 def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
-    """Calcula con cuánta carga pandea la pieza (factor sobre todas las cargas del estudio) y si antes cede el material.
+    """Con cuánta carga pandea la pieza (factor sobre las del estudio) y si antes cede el material.
     Usa las sujeciones y cargas de fea.solve. Da cada forma, hacia dónde se aparta y dónde; los factores negativos, aparte: pandean con la carga al revés.
     Es optimista: una pieza real pandea antes. No vale para caucho ni TPU."""
     doc, job, project = ctx.doc, ctx.job, ctx.app.project
@@ -179,6 +179,7 @@ def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
     part = ctx.part(study.part)
     usable(doc, part, ctx.geometry)
     geo = doc.geometries[part.geometry]
+    simple(study)
     lost = sorted({f for c in [*study.fixtures, *study.loads] for f in c.faces} - {f.id for f in geo.faces})
     if lost:
         raise A3DError("face_not_found", f"Una fijación o carga del estudio usa una cara que ya no existe: «{lost[0]}».", status=422,

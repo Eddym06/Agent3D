@@ -1,0 +1,18 @@
+{
+ "name": "LED 5 mm",
+ "kind": "device",
+ "base": "led",
+ "about": "La pata larga es el ánodo (A), al positivo; la corta, el cátodo (K), del lado plano. `color` elige rojo, verde, amarillo, azul o blanco, y el brillo sigue a la corriente. Pon siempre una resistencia en serie. Origen en el centro de la base; la lente mira a +Z y las patas bajan hacia -Z.",
+ "size": [5.9, 5.9, 13.6],
+ "mass_g": 0.3,
+ "rest": 5.0,
+ "exit": [0, 0, -1],
+ "pins": {
+  "A": {"role": "none", "at": [-1.27, 0, -5.0], "text": "ánodo, pata larga"},
+  "K": {"role": "none", "at": [1.27, 0, -3.5], "text": "cátodo, lado plano"}
+ },
+ "figures": [
+  {"what": "Cuerpo", "value": "Ø5 mm, pestaña de 5,9 y 8,6 mm de alto", "assumed": true},
+  {"what": "Peso", "value": "0,3 g", "assumed": true}
+ ]
+}

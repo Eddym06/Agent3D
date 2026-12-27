@@ -33,8 +33,19 @@ NOTE = ("Es una simulación de ngspice sobre el circuito escrito, no una certifi
         "del paso pedidos. Las curvas con más de 1000 puntos se reducen conservando sus picos; `max_error` dice cuánto se apartan "
         "del cálculo completo.")
 
-_FORBIDDEN = {".control", ".endc", ".include", ".inc", ".lib", ".exec", ".shell", ".load"}
-_SHELL = {"shell", "sh", "system", "sy", "exec", "source", "cd", "quit", "exit"}
+# Solo pasa lo que está en estas listas, y a ngspice le llega el circuito escrito de nuevo, sin comentarios ni continuaciones.
+_CARDS = {".op", ".tran", ".dc", ".ac", ".model", ".subckt", ".ends", ".param", ".func", ".global", ".ic", ".nodeset", ".temp",
+          ".options", ".option", ".opt", ".save", ".if", ".elseif", ".else", ".endif", ".end"}
+_IGNORED = {".print", ".plot", ".probe", ".title"}  # Lo que se dibuja se pide con `probes`
+_ELEMENTS = set("bcdefghijklmqrstuvwxz")
+_MODELS = {"r", "res", "c", "cap", "l", "ind", "sw", "csw", "d", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "nmf", "pmf", "vdmos",
+           "vdmosn", "vdmosp", "ltra", "urc"}
+_OPTIONS = {"reltol", "abstol", "vntol", "chgtol", "trtol", "pivtol", "pivrel", "gmin", "gminsteps", "srcsteps", "method", "maxord",
+            "temp", "tnom", "itl1", "itl2", "itl3", "itl4", "itl5", "itl6", "rshunt", "cshunt", "rseries", "savecurrents", "noopiter",
+            "minbreak", "defl", "defw", "defad", "defas", "scale", "klu", "sparse", "keepopinfo", "opts", "seed", "ramptime",
+            "bypass", "trytocompact", "autostop", "interp", "noacct", "acct", "numdgt", "nopage", "node", "list", "nomod", "warn"}
+_COMMANDS = {"shell", "sh", "system", "sy", "exec", "source", "cd", "quit", "exit"}
+_ODD = re.compile(r"[^\w\s.,+\-*/()={}\[\]<>&|!?:^%~@#']")
 _FATAL = ("error", "not a valid", "ignored!", "cannot recover", "not parsed", "failed", "no convergence", "did not converge",
           "timestep too small", "unable to find", "could not find", "unknown subckt", "no job")
 _BENIGN = ("can't find the initialization file spinit",)
@@ -423,47 +434,76 @@ def _point_count(card: str) -> int | None:
     return None
 
 
+def _refuse(what: str) -> A3DError:
+    return A3DError("spice_forbidden", f"No se permite «{what[:60]}» en el circuito.", status=422,
+                    hint="Escribe solo componentes, modelos (.model, .subckt) y análisis (.op, .tran, .dc o .ac). Los modelos van escritos aquí, "
+                         "no en otro archivo, y las curvas se piden con probes.")
+
+
+def _check_card(clean: str) -> None:
+    """Rechaza la línea que no sea un componente o una orden conocida."""
+    words = clean.lower().split()
+    first = words[0]
+    if (odd := _ODD.search(clean)) or re.search(r"\bfile\b", clean, re.I):
+        raise _refuse(odd[0] if odd else "file")
+    if first.startswith("."):
+        if first not in _CARDS:
+            raise _refuse(first)
+        if first == ".model":
+            kind = re.match(r"\.model\s+\S+\s+(?:ako:\s*\S+\s+)?([a-z_]\w*)", clean, re.I)
+            if not kind or kind[1].lower() not in _MODELS:
+                raise _refuse(f".model {kind[1] if kind else ''}".strip())
+        if first.startswith(".opt"):
+            for name in re.findall(r"([a-z_]\w*)(?:\s*=\s*[^\s=]+)?", clean.split(None, 1)[1] if len(words) > 1 else "", flags=re.I):
+                if name.lower() not in _OPTIONS:
+                    raise _refuse(f"{first} {name}")
+    elif first[0] not in _ELEMENTS or first in _COMMANDS:
+        raise _refuse(first)
+
+
 def _prepare(netlist: str) -> tuple[list[str], list[str], list[str]]:
-    """Comprueba lo prohibido y lo que no cabría, y devuelve las líneas, las clases de análisis y avisos."""
+    """Comprueba el circuito línea a línea y lo devuelve escrito de nuevo, con las clases de análisis y los avisos."""
     if not isinstance(netlist, str) or not netlist.strip():
         raise A3DError("params_invalid", "El circuito está vacío.", status=422,
                        hint="Escribe el circuito SPICE, con título y una orden .op, .tran, .dc o .ac.")
-    if "\x00" in netlist:
-        raise A3DError("spice_forbidden", "El circuito contiene un carácter nulo.", status=422,
-                       hint="Quítalo: es texto, no un archivo binario.")
-    text = netlist.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff")
-    if len(text) > MAX_NETLIST:
+    if len(netlist) > MAX_NETLIST:
         raise A3DError("spice_too_large", f"El circuito pasa de {MAX_NETLIST} caracteres.", status=422,
                        hint="Divídelo o usa subcircuitos más cortos.")
-    lines = text.split("\n")
-    if len(lines) > 5000:
+    text = netlist.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff")
+    if odd := re.search(r"[^\S \t\n]|[\x00-\x08\x0e-\x1f\x7f]", text):
+        raise A3DError("spice_forbidden", f"El circuito contiene un carácter de control ({odd[0]!r}).", status=422,
+                       hint="Quítalo: es texto, no un archivo binario.")
+    raws = text.split("\n")
+    if len(raws) > 5000:
         raise A3DError("spice_too_large", "El circuito tiene más de 5000 líneas.", status=422, hint="Divídelo o usa subcircuitos.")
     logical: list[str] = []
-    for line in lines:
-        if line.lstrip().startswith("+") and logical:
-            logical[-1] += " " + line.lstrip()[1:]
-        else:
-            logical.append(line)
-    cards: list[str] = []
-    elements = 0
-    for index, raw in enumerate(logical):
+    for raw in raws[1:]:  # La primera línea es el título, y ngspice no necesita leerlo
+        if raw.lstrip().startswith(("*#", "*ng_")):
+            raise _refuse(raw.strip())
         clean = _strip_comment(raw).strip()
-        if not clean:
-            continue
+        if clean.startswith("+") and logical:
+            logical[-1] += " " + clean[1:].strip()
+        elif clean:
+            logical.append(clean)
+    lines, cards, dropped = ["circuito"], [], []
+    elements, ended = 0, False
+    for clean in logical:
         first = clean.split()[0].lower()
-        if first in _FORBIDDEN or re.search(r"(?:^|\s)\.(control|endc|include|inc|lib|exec|shell|load)\b", clean, re.I):
-            raise A3DError("spice_forbidden", f"No se permite «{first}» en el circuito: ngspice solo puede leer el texto que le damos.",
-                           status=422, hint="Quita .control, .include, .lib y las órdenes shell; escribe el circuito entero aquí.")
-        if first in _SHELL or clean.startswith("!"):
-            raise A3DError("spice_forbidden", f"No se permiten órdenes como «{first}» dentro del circuito.", status=422,
-                           hint="Escribe solo componentes y análisis SPICE (.op, .tran, .dc o .ac).")
-        if index > 0 and not clean.startswith("."):
+        if first in _IGNORED:
+            dropped.append(first)
+            continue
+        _check_card(clean)
+        if first == ".end":
+            ended = True
+            break
+        lines.append(clean)
+        if not first.startswith("."):
             elements += 1
         if _ANALYSIS.match(clean):
             cards.append(clean)
             count = _point_count(clean)
             if count is not None and count > MAX_RAW_POINTS:
-                raise A3DError("spice_too_many", f"«{clean.split()[0]}» pide unos {count} puntos y el máximo es {MAX_RAW_POINTS}.", status=422,
+                raise A3DError("spice_too_many", f"«{first}» pide unos {count} puntos y el máximo es {MAX_RAW_POINTS}.", status=422,
                                hint="Pide menos tiempo o un paso mayor: las curvas se reducen después a 1000 puntos conservando los picos.")
     if not elements:
         raise A3DError("spice_empty", "El circuito no tiene ningún componente.", status=422,
@@ -471,11 +511,12 @@ def _prepare(netlist: str) -> tuple[list[str], list[str], list[str]]:
     if not cards:
         raise A3DError("spice_no_analysis", "El circuito no pide ningún análisis.", status=422,
                        hint="Añade una línea .op, .tran, .dc o .ac antes de .end.")
+    lines.append(".end")
     notes: list[str] = []
-    ended = any((_strip_comment(line).strip().lower().split() or [""])[0] == ".end" for line in logical)
     if not ended:
-        lines.append(".end")
         notes.append("El circuito no terminaba en .end; se añadió al final.")
+    if dropped:
+        notes.append(f"No se usan {', '.join(dict.fromkeys(dropped))}: las curvas se piden con probes.")
     return lines, [card.split()[0][1:].lower() for card in cards], notes
 
 

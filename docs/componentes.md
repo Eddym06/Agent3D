@@ -8,6 +8,8 @@ Pedido del usuario, 23-12-2026: cada componente lleva dentro su ficha, su lógic
 
 **Placas:** once. Ejecutan programa la Uno y la Nano, que llevan el mismo chip, y la Mega, con sus cuatro puertos serie. Lo que sale por Serial1, Serial2 y Serial3 no llega al monitor USB. Desde el 26-12-2026 también las ESP32, S3 y C3 (`docs/esp32.md`); las P4, la Leonardo y la Uno R4, no.
 
+**Piezas básicas (26-12-2026):** resistencia, condensador electrolítico, LED, 1N4007, 2N2222A, IRLZ44N, pulsador y potenciómetro. Su ficha es `kind: "device"`: `base` nombra la pieza de `devices.py` que la simula, y `defaults` cambia sus cifras si es un modelo concreto. Las bandas de la resistencia dicen su valor, el LED toma su color y brillo, la tecla baja y el eje gira. En una placa importada de KiCad manda su huella: no se dibuja el cuerpo de patas largas.
+
 **Lección:** dos placas salieron con otra forma, y dos con pines cambiados, aunque el comprobador decía CUMPLE. El comprobador solo mira que modelo y ficha casen entre sí. Antes de aceptar un componente, compáralo con la foto, el plano y la tabla de pines del fabricante.
 
 **Lo que no hacen los sensores:** rebotes dobles del sonido, calor de verdad en el PIR, ruido (salvo el LiDAR) ni tiempo de calentamiento. Los rayos chocan con las formas de la física, que parten lo curvo en trozos.

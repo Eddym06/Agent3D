@@ -380,7 +380,7 @@ class Engine:
     def face(self, ref: b.Faces) -> Any:
         got = self.faces(ref)
         if len(got) != 1:
-            raise Wrong(f"«{ref.text}» son {len(got)} caras y aquí va una.", "Elige una con su número, como side[0], o con un paso «face near […]».")
+            raise Wrong(f"«{ref.text}» son {len(got)} caras y aquí va una.", _pick_one(self.body, ref.of[0][0], ref.of[0][1]))
         return got[0]
 
     def index(self, face: Any) -> int:
@@ -436,7 +436,7 @@ class Engine:
             n = solid._u(tuple(flat[0].normal_at()))
             p = np.array(tuple(flat[0].position_at(0.5, 0.5)))
             if any(float(solid._u(tuple(f.normal_at())) @ n) < 1 - 1e-6 or abs(float((np.array(tuple(f.position_at(0.5, 0.5))) - p) @ n)) > 1e-3 for f in flat[1:]):
-                raise Wrong(f"«{a.on.text}» son varias caras en planos distintos.", "Elige una, como side[0].")
+                raise Wrong(f"«{a.on.text}» son varias caras en planos distintos.", "Elige una con un paso «cara = face near [x, y, z] mm» en su pieza, y usa ese nombre.")
             center = np.array(roots[0].center)
             center = center - n * float((center - p) @ n)
         elif isinstance(a.on, b.PlaneRef):
@@ -1252,9 +1252,24 @@ def _resolve_ref(node: Any, states: dict[str, _PieceState], scope: Scope, declar
     return _FaceRef(piece_id, state, full, label, text, roots, faces)
 
 
-def _one_face(ref: _FaceRef) -> Any:
+def _pick_one(body: Body, step: str, label: str | None) -> str:
+    """Cómo elegir una de varias caras, sin nombrar números que esa forma no tiene."""
+    singles = [x for x in body.labels(step) if "[" in x and label and x.split("[")[0].rstrip("s") == label.split(".")[-1].rstrip("s")]
+    first = f"Elige una con su número, como {step}.{singles[0]}, o" if singles else "Elige una"
+    return f"{first} con un paso «cara = face near [x, y, z] mm» en su pieza, y usa ese nombre."
+
+
+def _one_face(ref: _FaceRef, axis: bool = False) -> Any:
+    """`axis`: de ella solo importa el eje, y entonces valen varias paredes del mismo taladro, como las dos orejas de una horquilla."""
+    if axis and len(ref.faces) > 1 and all(f.geom_type.name == "CYLINDER" for f in ref.faces):
+        first = ref.faces[0]
+        at, way = np.array(tuple(first.axis_of_rotation.position)), np.array(tuple(first.axis_of_rotation.direction))
+        apart = (np.array(tuple(f.axis_of_rotation.position)) - at for f in ref.faces)
+        if all(abs(f.radius - first.radius) < 1e-4 and abs(abs(way @ np.array(tuple(f.axis_of_rotation.direction))) - 1) < 1e-8
+               and np.linalg.norm(d - way * (d @ way)) < 1e-4 for f, d in zip(ref.faces, apart, strict=True)):
+            return first
     if len(ref.faces) != 1:
-        raise Wrong(f"«{ref.text}» son {len(ref.faces)} caras y aquí va una.", "Elige una con su número, como side[0], o con un paso «face near […]».")
+        raise Wrong(f"«{ref.text}» son {len(ref.faces)} caras y aquí va una.", _pick_one(ref.state.out.body, ref.step, ref.label))
     return ref.faces[0]
 
 
@@ -1566,7 +1581,7 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
             n = solid._u(pm[:3, :3] @ np.array(tuple(ref.faces[0].normal_at()), float))
             p0 = _world(pm, tuple(ref.faces[0].position_at(0.5, 0.5)))
             if any(float(solid._u(pm[:3, :3] @ np.array(tuple(f.normal_at()), float)) @ n) < 1 - 1e-6 or abs(float((_world(pm, tuple(f.position_at(0.5, 0.5))) - p0) @ n)) > 1e-3 for f in ref.faces[1:]):
-                raise Wrong(f"«{ref.text}» son varias caras en planos distintos.", "Elige una, como side[0].")
+                raise Wrong(f"«{ref.text}» son varias caras en planos distintos.", "Elige una con un paso «cara = face near [x, y, z] mm» en su pieza, y usa ese nombre.")
             center = _world(pm, tuple(ref.roots[0].center))
             center = center - n * float((center - p0) @ n)
         pts = vals["at"] or ((0.0, 0.0),)
@@ -1584,13 +1599,13 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
         if vals["dir"] is not None:
             raise Wrong("lleva «on» y «dir»: da solo uno.", "Elige un eje con on axis o una dirección con dir, no las dos.")
         ref = _resolve_ref(vals["on_axis"], states, scope, declared=declared, placing=target)
-        face = _one_face(ref)
+        face = _one_face(ref, axis=True)
         ax = _face_axis(states[ref.piece], face, ref)
         if not ax.axial:
             raise Wrong(f"«{ref.text}» no es un eje: es una cara plana.", "Usa «on» para apoyar en una cara plana.")
         n = -ax.direction if vals["flip"] else ax.direction
         # Desde donde la cara empieza de verdad: el cilindro de un corte suele asomar por fuera.
-        start = ax.origin + n * (_axial_span(states[ref.piece], face, n)[0] - float(ax.origin @ n))
+        start = ax.origin + n * (_axial_span(states[ref.piece], ref.faces, n)[0] - float(ax.origin @ n))
         pts = vals["at"] if vals["at"] is not None else (None,)
         turns = _copy_turns(vals["turn"], len(pts))
         orientations = _orientations(n, turns)
@@ -1712,7 +1727,7 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
         ref = _resolve_ref(vals["on"], states, scope)
         if ref.piece not in (parent, child):
             raise Wrong(f"la cara «{ref.text}» no es de «{parent}» ni de «{child}».", "El eje de la unión sale de una de las dos piezas.")
-        ax = _face_axis(states[ref.piece], _one_face(ref), ref)
+        ax = _face_axis(states[ref.piece], _one_face(ref, axis=True), ref)
         origin, axis_vec = ax.origin.copy(), ax.direction.copy()
         if vals["at"] is not None:
             p = np.array(vals["at"], float)
@@ -2103,9 +2118,10 @@ def _check_couplings(couplings: list[CouplingOut], joints_by_name: dict[str, Joi
                                     "Revisa el sentido de giro o la relación de cada acople; en un lazo cerrado tiene que volver al mismo valor.")
 
 
-def _axial_span(state: _PieceState, face: Any, direction: np.ndarray) -> tuple[float, float]:
-    bb = face.bounding_box()
-    corners = np.array([(x, y, z) for x in (bb.min.X, bb.max.X) for y in (bb.min.Y, bb.max.Y) for z in (bb.min.Z, bb.max.Z)], float)
+def _axial_span(state: _PieceState, faces: tuple[Any, ...], direction: np.ndarray) -> tuple[float, float]:
+    """De dónde a dónde llegan a lo largo del eje."""
+    boxes = [f.bounding_box() for f in faces]
+    corners = np.array([(x, y, z) for bb in boxes for x in (bb.min.X, bb.max.X) for y in (bb.min.Y, bb.max.Y) for z in (bb.min.Z, bb.max.Z)], float)
     world = corners @ state.out.matrix[:3, :3].T + state.out.matrix[:3, 3]
     along = world @ direction
     return float(along.min()), float(along.max())
@@ -2129,7 +2145,7 @@ def _apply_fit(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names
     shaft_ref, hole_ref = _resolve_ref(terms[0], states, scope), _resolve_ref(terms[2], states, scope)
     if shaft_ref.piece == hole_ref.piece:
         raise Wrong("un encaje une dos piezas distintas.", "El eje y su agujero tienen que ser de piezas diferentes.")
-    shaft_face, hole_face = _one_face(shaft_ref), _one_face(hole_ref)
+    shaft_face, hole_face = _one_face(shaft_ref, axis=True), _one_face(hole_ref, axis=True)
     if shaft_face.geom_type.name != "CYLINDER" or hole_face.geom_type.name != "CYLINDER":
         raise Wrong("un encaje va entre dos caras cilíndricas: el eje y su agujero.", "Usa la pared de un cilindro o de un agujero.")
     shaft_radius, hole_radius = float(shaft_face.radius), float(hole_face.radius)
@@ -2140,8 +2156,8 @@ def _apply_fit(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names
     off_axis = float(np.linalg.norm(gap - shaft_axis.direction * float(gap @ shaft_axis.direction)))
     if off_axis > 1e-3:
         raise Wrong(f"el eje y el agujero no comparten eje: están a {off_axis:.3g} mm.", "Colócalos con «on axis» sobre la misma cara.")
-    lo1, hi1 = _axial_span(states[shaft_ref.piece], shaft_face, shaft_axis.direction)
-    lo2, hi2 = _axial_span(states[hole_ref.piece], hole_face, shaft_axis.direction)
+    lo1, hi1 = _axial_span(states[shaft_ref.piece], shaft_ref.faces, shaft_axis.direction)
+    lo2, hi2 = _axial_span(states[hole_ref.piece], hole_ref.faces, shaft_axis.direction)
     if min(hi1, hi2) - max(lo1, lo2) <= 1e-6:
         raise Wrong("el eje y el agujero no se solapan a lo largo del eje.", "Acerca la pieza con lift o con at.")
     actual = hole_radius - shaft_radius
@@ -2626,6 +2642,8 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations: list[tuple[int, str, Any]] = [(pb.line, "piece", pb) for pb in block.pieces]
     declarations += [(st.line, "use", st) for st in block.body if st.kind == "use"]
     declarations.sort(key=lambda x: x[0])
+    if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
+        travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
     for line, decl_kind, item in declarations:
         if decl_kind == "piece":
             earlier = {name: source.out for name, source in piece_sources.items()}

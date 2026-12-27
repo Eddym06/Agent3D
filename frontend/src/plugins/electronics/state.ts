@@ -1,7 +1,8 @@
 /** Lo que el banco Electrónica recuerda en esta ventana, y sus órdenes. El circuito y el programa viven en el documento. */
 import { create } from "zustand";
-import { CommandError, run, runJob } from "../../core/api";
+import { CommandError, run, runJob, upload } from "../../core/api";
 import type { Event } from "../../core/contract.gen";
+import { t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { findLive, onLiveEvent, useLive } from "../motion/live";
 import { useMotion } from "../motion/state";
@@ -25,7 +26,7 @@ interface Tools { available: boolean; download: { version: string; mb: number; d
 
 export const useElectronics = create<{
   catalog: Catalog | null; warnings: Warn[]; /** Última compilación de cada placa. */ builds: Record<string, Build>; /** Placas cuya compilación es la del programa actual. */ current: Record<string, boolean>;
-  board: string | null; file: string | null; tab: "errors" | "serial"; draft: Draft | null; compiling: boolean; starting: boolean; tools: Tools | null; installing: boolean; asking: false | "uno" | "esp32";
+  board: string | null; file: string | null; tab: "errors" | "serial"; draft: Draft | null; compiling: boolean; starting: boolean; tools: Tools | null; installing: boolean; asking: false | "uno" | "esp32" | "stm32";
 }>(() => ({ catalog: null, warnings: [], builds: {}, current: {}, board: null, file: null, tab: "errors", draft: null, compiling: false, starting: false, tools: null, installing: false, asking: false }));
 const set = useElectronics.setState, get = useElectronics.getState;
 
@@ -42,7 +43,7 @@ export function activeFile(board: string | null): string | null {
 }
 
 export async function loadCatalog() {
-  const r = await run<{ types: Catalog }>("electronics.catalog", {}, { quiet: true });
+  const r = await run<{ types: Catalog }>("electronics.catalog", { types: ["*"] }, { quiet: true });
   if (r) { set({ catalog: r.types }); useStore.setState({}); }
 }
 
@@ -89,10 +90,12 @@ async function job(name: string, params: object): Promise<boolean> {
       set({ tools: (await run<Tools>("firmware.tools", {}, { quiet: true })) ?? null, asking: "uno" });
     } else if (e.error.code === "esp32_emulator_missing") {
       set({ asking: "esp32" });
+    } else if (e.error.code === "stm32_missing") {
+      set({ asking: "stm32" });
     } else if (e.error.code === "compile_failed") {
       set({ tab: "errors" });
     }
-    if (!["compiler_missing", "esp32_emulator_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
+    if (!["compiler_missing", "esp32_emulator_missing", "stm32_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
     return false;
   }
 }
@@ -119,9 +122,9 @@ export async function start() {
 }
 
 export async function installTools() {
-  const esp32 = get().asking === "esp32";
+  const asking = get().asking;
   set({ asking: false, installing: true });
-  const ok = await runJob("firmware.install_tools", { esp32 }, { confirmed: true }).then(() => true, (e) => { if (!(e instanceof CommandError)) throw e; return false; });
+  const ok = await runJob("firmware.install_tools", { esp32: asking === "esp32", stm32: asking === "stm32" }, { confirmed: true }).then(() => true, (e) => { if (!(e instanceof CommandError)) throw e; return false; });
   set({ installing: false, tools: null });
   if (ok) await compile();
 }
@@ -164,4 +167,18 @@ export function onElectronicsEvent(e: Event) {
   } else if (e.type === "electronics.changed") {
     if (here()) void refresh();
   } else if (e.type === "motion.live" && here()) onLiveEvent(e.data as { live: string | null; reason?: string });
+}
+
+export async function importBoard(path: string, schematic?: string) {
+  if (!(await run("electronics.import_board", { path, ...(schematic ? { schematic } : {}) }))) return;
+  useStore.getState().patchSession({ mode: "electronics" });
+  await run("view.set", { mode: "electronics" });
+}
+
+/** La placa manda; el esquema, si viene, aporta los valores. */
+export async function openBoard(files: File[]) {
+  const find = (end: string) => files.find((f) => f.name.toLowerCase().endsWith(end)), board = find(".kicad_pcb"), scheme = find(".kicad_sch");
+  if (!board) return void useStore.getState().toast({ kind: "error", message: t("elec.boardOnly"), hint: t("elec.boardOnlyHint") });
+  const [path, schematic] = await Promise.all([upload(board), scheme ? upload(scheme) : undefined]);
+  await importBoard(path, schematic);
 }

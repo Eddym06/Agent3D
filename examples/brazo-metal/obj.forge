@@ -1,0 +1,7 @@
+forgedown 1
+part "Objeto cilindro 40" {
+  material pla
+  color "#2e8b57"
+  weighs 100 g
+  c = add cylinder d 40 mm h 50 mm at [170, 0, 0] mm
+}

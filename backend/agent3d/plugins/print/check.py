@@ -8,9 +8,13 @@ import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
 from ...core.geometry import MeshData
+from ...core.materials import CATALOG
 
 # Tendencia a despegarse por contracción, relativa a ABS.
-WARP = {"pla": 0.2, "petg": 0.35, "abs": 1.0, "nylon": 1.1, "tpu": 0.05}
+# Los de debajo salen de lo que dilata cada uno y desde qué temperatura (fea/plastics.py), al aire; los dos últimos, supuestos.
+WARP = {"pla": 0.2, "petg": 0.35, "abs": 1.0, "nylon": 1.1, "tpu": 0.05,
+        "asa": 1.0, "pc": 1.05, "pc_abs": 0.85, "pctg": 0.35, "pei": 0.95, "pla_cf": 0.1, "petg_cf": 0.15, "abs_cf": 0.35, "pa6_cf": 0.8, "pa6_gf": 0.8,
+        "pa12_cf": 0.65, "paht_cf": 0.6, "pet_cf": 0.35, "ppa_cf": 0.75, "pps_cf": 0.8, "pp": 1.1}
 
 
 def rotation(q: tuple[float, ...] | list[float]) -> np.ndarray:
@@ -179,7 +183,7 @@ def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: f
     warp = WARP.get(material, 0.3) * float(np.hypot(x, y)) / 100
     risk = "high" if warp > 1 else "medium" if warp > 0.45 else "low"
     if risk != "low":
-        warn("warping", risk, f"Con {material.upper()} y {np.hypot(x, y):.0f} mm de diagonal las esquinas pueden levantarse.",
+        warn("warping", risk, f"Con {CATALOG[material].name if material in CATALOG else material.upper()} y {np.hypot(x, y):.0f} mm de diagonal las esquinas pueden levantarse.",
              fix="Usa borde, cama caliente y cámara cerrada, o redondea las esquinas de la base.")
 
     return {

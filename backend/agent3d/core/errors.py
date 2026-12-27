@@ -51,6 +51,7 @@ class NotFound(A3DError):
             "panel": "el panel",
             "measure": "la medida",
             "study": "el estudio",
+            "recovery": "la copia",
             "command": "el comando",
         }
         super().__init__(

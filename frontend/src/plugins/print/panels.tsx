@@ -6,7 +6,7 @@ import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { Button, Empty, Field, NumberInput, Slider, Switch } from "../../ui";
 import { NeedSlicer, PrinterField } from "./Printer";
-import { checkKey, type Choice, duration, groupWarnings, include, included, isIncluded, isOdd, type PartCheck, quiet, setRecipe, setSetup, sliceNow, usePrint } from "./state";
+import { checkKey, type Choice, duration, groupWarnings, include, included, isIncluded, isOdd, type PartCheck, PLASTIC, quiet, setRecipe, setSetup, sliceNow, usePrint } from "./state";
 import "./print.css";
 
 export function PartsPanel() {
@@ -49,10 +49,8 @@ export function PartsPanel() {
   );
 }
 
-const MATERIALS = ["pla", "petg", "abs", "nylon", "tpu"];
-
 export function CheckPanel() {
-  const { check, setup } = usePrint();
+  const { check, setup } = usePrint(), names = useStore((s) => s.document?.materials);
   const now = useStore(checkKey);
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -72,7 +70,7 @@ export function CheckPanel() {
       <Field label={t("print.material")}>{(id) => (
         <select id={id} className="ui-input" value={setup.material} onChange={(e) => setSetup({ material: e.target.value })}>
           <option value="">{t("print.byPart")}</option>
-          {MATERIALS.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}
+          {PLASTIC.map((m) => <option key={m} value={m}>{names?.[m]?.name ?? m}</option>)}
         </select>
       )}</Field>
       {!check && <p className="muted">{t("print.checkHint")}</p>}
@@ -94,7 +92,7 @@ export function CheckPanel() {
   );
 }
 
-interface Profiles { bed: [number, number, number]; processes: string[]; filaments: string[]; default_process?: string; default_filament?: string[]; plates: string[]; default_plate: string }
+interface Profiles { bed: [number, number, number]; processes: string[]; filaments: string[]; default_process?: string; default_filament?: string[]; plates: string[]; default_plate: string; enclosure: "heated" | "closed" | "open" | null }
 
 export const SlicePanel = () => <NeedSlicer><SliceForm /></NeedSlicer>;
 
@@ -119,6 +117,15 @@ function SliceForm() {
       </select>
     )}</Field>
   );
+  const steps = (key: "fan" | "chamber", label: string, list: number[], unit: string) => {
+    const now = setup[key] ?? -1;
+    return <Field label={label}>{(id) => (
+      <select id={id} className="ui-input" value={now} onChange={(e) => void setRecipe({ [key]: Number(e.target.value) })}>
+        <option value={-1}>{t("print.byProfile")}</option>
+        {[...new Set([...list, now])].filter((x) => x >= 0).sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x === 0 && key === "fan" ? t("print.fanOff") : `${x} ${unit}`}</option>)}
+      </select>
+    )}</Field>;
+  };
   const layer = recipe?.recipe?.layer_height;
   return (
     <>
@@ -131,6 +138,8 @@ function SliceForm() {
         <Field label={t("print.supports")}>{(id) => <Switch id={id} checked={setup.supports} onChange={(supports) => void setRecipe({ supports })} />}</Field>
         <Field label={t("print.walls")}>{(id) => <NumberInput id={id} value={setup.walls} min={1} max={20} digits={0} onCommit={(walls) => void setRecipe({ walls })} />}</Field>
         <Field label={t("print.infill")}>{() => <Slider label={t("print.infill")} min={0} max={100} step={5} value={setup.infill} format={(v) => `${v} %`} onCommit={(infill) => void setRecipe({ infill })} />}</Field>
+        {steps("fan", t("print.fan"), [0, 10, 20, 30, 50, 70, 100], "%")}
+        {options.enclosure === "heated" && steps("chamber", t("print.chamber"), [40, 45, 50, 55, 60, 65], "°C")}
       </>}
       <Button busy={busy} disabled={!setup.printer || !options || !included().length}
         onClick={async () => { setBusy(true); await quiet(sliceNow()); setBusy(false); }}>{t("print.go")}</Button>
@@ -141,7 +150,12 @@ function SliceForm() {
           <div><dt>{t("print.count")}</dt><dd>{slice.plates.map((p) => p.layers).join(" + ")}</dd></div>
           {slice.bed_temperature ? <div><dt>{t("print.bed")}</dt><dd>{num(slice.bed_temperature, 0)} °C</dd></div> : null}
           <div><dt>{t("print.supportShare")}</dt><dd>{num(Math.max(...slice.plates.map((p) => p.share.support ?? 0)) * 100, 0)} %</dd></div>
+          {slice.cooling && <div><dt>{t("print.fan")}</dt><dd>{num(slice.cooling.fan_percent, 0)} %{slice.cooling.fan_bridges_percent !== slice.cooling.fan_percent && ` · ${t("print.fanBridges", { n: num(slice.cooling.fan_bridges_percent, 0) })}`}</dd></div>}
         </dl>
+        {slice.cooling?.warnings.map((w) => <p key={w} className="print-stale">{w}</p>)}
+        {!!slice.warnings?.length && <ul className="print-warnings">
+          {slice.warnings.map((w) => <li key={w.part + w.code}><button type="button" data-level={w.level} onClick={() => void run("view.select", w.faces.length ? { faces: w.faces.map((face) => ({ part: w.part, face })) } : { parts: [w.part] })}><WarnIcon size={16} weight="fill" aria-hidden /><span><strong>{w.name}</strong>{w.message} {w.fix}</span></button></li>)}
+        </ul>}
         <p className="muted">{t("print.estimate")}</p>
         <a className="ui-btn" href={slice.url} download><DownloadSimple size={16} aria-hidden />{t("print.save")}</a>
       </>}

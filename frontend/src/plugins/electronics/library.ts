@@ -1,6 +1,6 @@
 /** Componentes con modelo propio: `library/TIPO/modelo.glb`, uno por carpeta. Añadir uno no toca este archivo; solo lo que se mueve o se enciende. */
 import { CanvasTexture, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, SRGBColorSpace } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadGltf } from "../../core/gltf";
 import { CASTER_LAYER } from "../viewer/ground";
 import { drawLcd } from "./lcd";
 import { brightness, ledColor, type Model } from "./models";
@@ -15,7 +15,7 @@ const loaded = new Map<string, Promise<Group>>();
 function load(type: string): Promise<Group> {
   const old = loaded.get(type);
   if (old) return old;
-  const now = new GLTFLoader().loadAsync(url(type)!).then(({ scene }) => {
+  const now = loadGltf(url(type)!).then(({ scene }) => {
     scene.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       const m = o.material as MeshStandardMaterial;
@@ -33,7 +33,7 @@ function load(type: string): Promise<Group> {
 
 /** La placa tal como la dibuja KiCad: cada pieza es un nodo con su referencia. Viene en metros y con Y hacia arriba. */
 export async function boardLook(file: string): Promise<Group> {
-  const { scene } = await new GLTFLoader().loadAsync(file);
+  const { scene } = await loadGltf(file);
   scene.userData.base = new Matrix4().makeRotationX(Math.PI / 2).multiply(new Matrix4().makeScale(1000, 1000, 1000));
   scene.matrixAutoUpdate = false;
   scene.matrix.copy(scene.userData.base as Matrix4);
@@ -99,6 +99,16 @@ export function cellWays(count: number, config: string, reversed: number): numbe
   });
 }
 
+const RINGS = ["#17181a", "#6b3f22", "#c3281f", "#e0701a", "#e3bf22", "#2f8f46", "#2b5fb3", "#7a48a8", "#8b9094", "#eceeea"], GOLD = "#b8912f", SILVER = "#b9bec4";
+/** Las tres bandas del valor de una resistencia: dos cifras y cuántos ceros. Menos de 10 Ω usa oro y plata. */
+export function ringColors(ohms: number): [string, string, string] | null {
+  if (!(ohms >= 0.1)) return null;
+  let zeros = Math.floor(Math.log10(ohms) + 1e-9) - 1, digits = Math.round(ohms / 10 ** zeros);
+  if (digits >= 100) { digits = 10; zeros += 1; }
+  const last = zeros === -1 ? GOLD : zeros === -2 ? SILVER : RINGS[zeros];
+  return last ? [RINGS[Math.floor(digits / 10)]!, RINGS[digits % 10]!, last] : null;
+}
+
 type Update = (state: unknown) => boolean;
 const watch = <T,>(read: (state: unknown) => T, set: (value: T) => void): Update => {
   let last: T | undefined;
@@ -117,8 +127,31 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     if (led) own(led);
     return (on: boolean) => { if (led) { led.emissive.set(on ? color : "#000000"); led.emissiveIntensity = on ? 2 : 0; } };
   };
+  if (spec.kind === "device") {
+    /** Pinta un material con nombre solo en esta copia. */
+    const tint = (name: string, color: string) => {
+      let mine: MeshStandardMaterial | null = null;
+      root.traverse((o) => { if (o instanceof Mesh && (o.material as MeshStandardMaterial).name === name) { mine ??= (o.material as MeshStandardMaterial).clone(); o.material = mine; } });
+      const done = mine as MeshStandardMaterial | null;
+      if (done) { own(done); done.color.set(color); }
+      return done;
+    };
+    if (spec.device === "resistor") ringColors(Number(prop("resistance")))?.forEach((color, i) => tint(`banda_${i + 1}`, color));
+    if (spec.device === "switch") { const key = node("tecla"); if (key && Number(prop("closed")) > 0.5) key.position.z -= 0.25; }
+    if (spec.device === "potentiometer") turn(["eje"], ((150 - 300 * Number(prop("position"))) * Math.PI) / 180);
+    if (spec.device === "led") {
+      const color = ledColor(c, spec), lens = tint("led_on", color);
+      if (!lens) return () => false;
+      lens.color.multiplyScalar(0.55); // Apagado se ve teñido, no encendido
+      lens.emissive.set(color);
+      lens.emissiveIntensity = 0;
+      const clear = lens.opacity;
+      return watch((s) => brightness(s as DeviceState | null), (light) => { lens.emissiveIntensity = light * 2.5; lens.opacity = clear + (1 - clear) * 0.6 * light; });
+    }
+    return () => false;
+  }
   if (spec.kind === "board") {
-    const on = lamp("led_on", "#3dff6a"), l = lamp("led_l", "#ffab2e"), read = [watch((s) => Boolean((s as BoardState | null)?.powered), on), watch((s) => (s as BoardState | null)?.pins.D13 === "high", l)];
+    const on = lamp("led_on", "#3dff6a"), l = lamp("led_l", "#ffab2e"), read = [watch((s) => Boolean((s as BoardState | null)?.powered), on), watch((s) => { const b = s as BoardState | null; return b?.pins.D13 === "high" || Boolean(b?.powered && b.pins.PC13 === "low"); }, l)];
     lamp("led_tx", "#ffab2e")(false);
     lamp("led_rx", "#ffab2e")(false);
     return (s) => read.map((f) => f(s)).some(Boolean);

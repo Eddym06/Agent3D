@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from build123d import Box, Cylinder, Pos
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from agent3d.api.app import create_app
 from agent3d.contracts import write_contracts
@@ -221,9 +222,30 @@ def test_http_and_events(rt):
         up = c.post("/api/files", files={"file": ("../../a b.step", b"x")}).json()
         assert up["path"].startswith(str(rt.home)) and up["name"] == "a b.step"
         assert c.post("/api/files", files={"file": ("a.exe", b"x")}).status_code == 400
+        assert c.post("/api/files", files={"file": ("placa.kicad_pcb", b"x")}).json()["name"] == "placa.kicad_pcb"
         assert c.get("/api/files/../manifest.json").status_code == 404
         assert c.get("/api/state", headers={"origin": "https://malo.example"}).status_code == 403
         assert c.get("/api/state", headers={"host": "malo.example"}).status_code == 403
+        # Otra página de este mismo equipo tampoco manda: solo la que sirve Agent3D, en su puerto.
+        here = {"host": "127.0.0.1:8130"}
+        body = {"params": {"name": "Ajeno"}}
+        for origin in ("http://127.0.0.1:50123", "http://localhost:8130", "http://127.0.0.1", "null", "http://127.0.0.1:x"):
+            assert c.post("/api/commands/project.rename", json=body, headers={**here, "origin": origin}).status_code == 403, origin
+            for route in ("/api/events", "/api/x/motion/live"):
+                with pytest.raises(WebSocketDisconnect), c.websocket_connect(route, headers={**here, "origin": origin}) as ws:
+                    ws.receive_json()
+        assert c.post("/api/commands/project.rename", json=body, headers={**here, "origin": "http://127.0.0.1:8130"}).json()["ok"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="rutas de red de Windows")
+def test_network_folders_are_refused_without_asking_them(rt, tmp_path):
+    begun = time.monotonic()
+    for bad in ("\\\\203.0.113.7\\x\\a.a3d", "//203.0.113.7/x/a.a3d", "\\\\?\\UNC\\203.0.113.7\\x\\a.a3d", "\\\\203.0.113.7"):
+        assert rt.bus.execute("project.open", {"path": bad}).error["code"] == "path_forbidden", bad
+        assert rt.bus.execute("electronics.import_board", {"path": bad}).error["code"] == "path_forbidden", bad
+    assert time.monotonic() - begun < 2
+    rt.roots.append(Path("//equipo/compartida"))
+    assert not rt.remote(Path("//equipo/compartida/robot/a.a3d")) and rt.remote(Path("//equipo/compartida/../otra/a.a3d"))
 
 
 def test_broken_uploads_are_not_offered_as_recent(rt, run):

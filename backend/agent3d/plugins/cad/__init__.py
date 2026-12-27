@@ -91,7 +91,7 @@ def convert(ctx: Context, p: ConvertParams) -> dict[str, Any]:
     y posiciones con las del CAD. Necesita SolidWorks con licencia y cerrado; nunca guarda en el original. Repasa las juntas con joints.list antes de simular."""
     app = ctx.app
     source = Path(p.path)
-    if source.is_absolute() and source.resolve().is_relative_to(_samples()) and source.suffix.lower() in SUFFIXES and source.is_file():
+    if source.is_absolute() and not app.remote(source) and source.resolve().is_relative_to(_samples()) and source.suffix.lower() in SUFFIXES and source.is_file():
         source = source.resolve()
     else:
         source = app.resolve(p.path, suffixes=SUFFIXES, base="")

@@ -89,6 +89,7 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/ceramic_vase_01 | CC0 1.0 | Jarrón |
 | `modelos/componentes/{arduino-*,esp32-*,lidar-d500,hc-sr04,sharp-gp2y0a21,ir-obstacle-fc51,line-tcrt5000,pir-hc-sr501,dht22,light-ldr,imu-mpu6050,limit-switch,mg90s,mg996r,sg90,lcd1602-i2c,pila-aa,portapilas-1,portapilas-2,portapilas-4,motor-130,l298n}` | Propio (hecho con agy) | Componentes electrónicos |
 | `modelos/laser` | Propio (hecho con agy) | Cortadora láser |
+| `modelos/haas`, `modelos/componentes/stm32-bluepill` | Propio (hecho con agy) | Fresadora vertical inspirada en una Haas VF-2, sin su logotipo, y placa Blue Pill |
 | `modelos/objetos/laptop` | Propio (hecho con agy) | Portátil |
 | `modelos/objetos/rug` | Propio (hecho con agy) | Alfombra |
 | `modelos/objetos/window` | Propio (hecho con agy) | Ventana |
@@ -128,6 +129,9 @@ Comprobado el 24-12-2026. El jardín reutiliza la teca ya procesada del taller. 
 |---|---|---|
 | MediaPipe Hand Landmarker float16-1, 7,8 MB | Apache-2.0, según su ficha | `gestures.install_model` lo baja de Google una vez, con sha256 fijo en `plugins/gestures/model.lock.json`, a `~/Agent3D/herramientas` |
 
+## Lo que va dentro del instalador de Windows
+Además de las bibliotecas de arriba: Python (PSF-2.0) y Node.js (MIT, con avisos de terceros). Sus textos se copian en la carpeta de licencias al construirlo (`scripts/instalador/construir.py`).
+
 ## Programas externos (nunca se importan ni se incluyen en el repo)
 | Programa | Licencia | Cómo se usa |
 |---|---|---|
@@ -141,6 +145,8 @@ Comprobado el 24-12-2026. El jardín reutiliza la teca ya procesada del taller. 
 | esp-emu 1.6.0, versión WebAssembly | Apache-2.0: lo dicen el repositorio, el archivo LICENSE y el `package.json` que van dentro del paquete | Proceso aparte de Node; descarga oficial con sha256 fijo en `plugins/firmware/tools.lock.json` |
 | arduino-cli 1.6.1 | GPL-3.0 | Proceso aparte; se detecta el instalado antes de ofrecer descargarlo, con sha256 fijo en `plugins/firmware/arduino.lock.json` |
 | Núcleo `arduino:avr` 1.8.6, con avr-gcc | LGPL-2.1 el núcleo; GPL-3.0 con excepción de biblioteca el compilador | Los descarga arduino-cli de los servidores de Arduino, que comprueba sus sumas |
+| STM32-Bluepill-emu, commit `1ac029b` | MIT | Proceso aparte de Node; solo su núcleo en WebAssembly, con su `LICENSE` y sha256 fijo en `plugins/firmware/stm32.lock.json` |
+| Soporte de STM32 para Arduino (stm32duino) 3.1.0, con su compilador arm-none-eabi | Sin revisar pieza a pieza: el paquete reúne partes con licencias distintas (BSD, Apache-2.0, LGPL y GPL con excepción). Mirarlas antes de redistribuirlo | Lo descarga arduino-cli del índice oficial, unos 410 MB, con permiso; no se incluye |
 | Servo 1.3.0 | LGPL-2.1-or-later | Biblioteca de Arduino; la descarga arduino-cli |
 | LiquidCrystal I2C 1.1.2 | Sin licencia declarada en su paquete | La descarga arduino-cli para que compilen los programas que ya la usan. Ni su código ni un binario que la lleve se incluyen en el repositorio: el ejemplo usa `pantalla.h`, propia |
 

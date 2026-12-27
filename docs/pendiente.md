@@ -1,14 +1,23 @@
 # Pendiente y futuro
 
-Actualizado el 26-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
+Actualizado el 27-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
 
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
 **La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. Incluye el calor por la placa, los reguladores conmutados, los ATmega sueltos y las señales rápidas.
-- [ ] Modelos 3D de ocho piezas básicas (resistencia, condensador, LED, diodo, transistor, MOSFET, botón y potenciómetro), en la rama `componentes-basicos`. *Dueño, mirar las láminas; después, el orquestador las une.*
 
-En la simulación mecánica, lo siguiente es la fatiga (punto 3).
+La rama `haas` trae la fresadora nueva; la une el orquestador.
+
+## Cierre: lo que no depende del dueño ni de pruebas físicas
+Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
+1. Unir a `main` la rama `auditoria`, que ya lleva `fuerza`, `instalador`, `haas` y el brazo de metal.
+2. Hecho: los hallazgos de [la auditoría](reports/auditoria-2026-12.md), salvo los que allí se explica por qué no.
+3. Hecho: comparar pantalla y datos en los bancos principales. *Falta repetirlo en la fresadora nueva.*
+4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
+5. Traducir al inglés los avisos del servidor.
+6. Poner al día README, guía de uso y documentos; quitar lo que ya no se usa (`firmware/host/circuit.mjs`, `CONTINUAR.md` y ramas viejas, preguntando antes).
+7. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
 
 ## 2. Para cerrar esta etapa
 - [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
@@ -20,10 +29,10 @@ En la simulación mecánica, lo siguiente es la fatiga (punto 3).
 ## 3. Simulación, en este orden (aprobado)
 1. Movimiento y resistencia: hecho (`fea.from_motion`), con la fuerza en dientes, correas y roscas.
 2. Vibraciones, pandeo y calor: hechos. Falta el calor con el tiempo (cuánto tarda en calentarse) y poder poner las zonas calientes desde la pantalla; hoy se le pide a la IA.
-3. Fatiga: cuántos usos aguanta. Los datos del plástico impreso dependen de cada impresora. *DeepSeek el cálculo; dueño las probetas.*
-4. Calcular juntas de 2 a 5 piezas que se tocan, con el contacto entre ellas: hoy cada pieza se calcula sola, con las fuerzas del movimiento. Idea del 25-12-2026, sin aprobar. *DeepSeek.*
-5. Deformación de impresión: calcula milímetros y aprende de medidas propias (`docs/deformacion-impresion.md`). Tiene diez plásticos, compensa la pieza y cuenta la deformación en los ajustes. Falta que el dueño mida unas barras (`docs/medir-deformacion.md`) y usarlo en `print.explore`.
-6. Piezas flexibles en movimiento: muelles, clips, mecanismos de una pieza. *Orquestador el prototipo; DeepSeek las partes.*
+3. Fatiga: hecha como orden de magnitud, con curvas de otros. *Dueño, si quiere afinar: romper probetas de su impresora.*
+4. Juntas de 2 a 5 piezas que se tocan: hechas. Falta la rigidez del tornillo, que se afloje y arrastrar la unión a un movimiento.
+5. Deformación de impresión: calcula milímetros y aprende de medidas propias (`docs/deformacion-impresion.md`). Tiene veinte plásticos, compensa la pieza y cuenta la deformación en los ajustes. Falta que el dueño mida unas barras (`docs/medir-deformacion.md`) y usarlo en `print.explore`.
+6. Piezas flexibles: muelles y clips, hechos en estático. Falta que se doblen dentro de un mecanismo en marcha. *Orquestador el prototipo; DeepSeek las partes.*
 
 ### Después: aire y líquidos, con simulador propio
 - **Para qué:** empuje y freno del aire en una pieza (un alerón), aire dentro de una carcasa, cuánto enfría a los componentes, y lo mismo con líquidos en tubos, canales y depósitos.
@@ -38,7 +47,7 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Engranajes helicoidales. *DeepSeek.*
 - [ ] SVG y DXF grandes sin pegarlos en el texto del diseño. *DeepSeek.*
-- [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Hecho: once placas Arduino y ESP32, diez sensores con un LiDAR, SG90 y dos MG, pantalla LCD, portapilas, motor 130 y L298N, y la sincronización con `kicad-ai-components`. Falta: el modelo detallado en el ensamble, y el modelo 3D de las piezas básicas. *Orquestador; los modelos, agy.*
+- [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Hecho: once placas Arduino y ESP32, diez sensores con un LiDAR, SG90 y dos MG, pantalla LCD, portapilas, motor 130 y L298N, y la sincronización con `kicad-ai-components`. También las ocho piezas básicas. Falta el modelo detallado en el ensamble. *Orquestador; los modelos, agy.*
 - [ ] Buscar fallos con diseños al azar también en retoques y movimiento. *DeepSeek.*
 - [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; los dientes acoplados no tienen holgura ni rozamiento.
 
@@ -52,7 +61,7 @@ Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por 179 966 letras de 180 000: hay que acortar textos antes de añadir comandos. *Orquestador.*
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por unas 159 000 letras; la prueba avisa a las 165 000.
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 
@@ -68,12 +77,12 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
 - [ ] El aire que enfría la placa: `Warmth(air=…)` es donde se unirá el simulador de aire. *Orquestador.*
 - [ ] Reguladores conmutados: comparar un golpe de carga con ngspice, los que invierten o aíslan, y leer sus cifras en las hojas. *Orquestador.*
-- [ ] Procesadores: STM32 (compilador de unos 410 MB, con el emulador [STM32F1](https://github.com/danish9661/STM32-Bluepill-emu), MIT, versión 0.1, sin probar), el ESP32 suelto en una placa de KiCad, y que los chips sin simular gasten su corriente. *Orquestador.*
+- [ ] Procesadores: el ESP32 y el STM32 sueltos en una placa de KiCad, y que los chips sin simular gasten su corriente. *Orquestador.*
 - [ ] Señales rápidas: vías, interferencia entre pistas vecinas y redes con ramas. *Orquestador.*
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
 - [ ] Quitar `firmware/host/circuit.mjs`: borrador anterior que nadie usa. *Orquestador.*
-- [ ] ESP32: Wi-Fi y Bluetooth, consumo de la placa, SPI, y el ESP32-P4. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
+- [ ] ESP32: consumo de la placa, SPI y el ESP32-P4. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
 - [ ] Modelos 3D de más piezas: tiristores, compuertas y encapsulados de chip. Su simulación ya está. *El compañero, con su agy y la skill; falta escribirle el encargo.*
 - [ ] El SG90 y la LCD están propuestos en [kicad-ai-components, petición 14](https://github.com/Niko-Vanetti/kicad-ai-components/pull/14). *Falta que el compañero la acepte.*
@@ -82,6 +91,8 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 
 ## 9. Interfaz y gestos
 - [ ] Traducir los avisos del servidor: hoy salen solo en español. *DeepSeek.*
+- [ ] Traducir también los títulos de las órdenes, que salen en la actividad.
+- [ ] Preguntar a la persona si quiere borrar subidas viejas: hoy se quedan en `subidas/`.
 - [ ] Probar los gestos con una cámara real y grabar los primeros. *Dueño.* Después, manejar la demo con la mano, practicar gestos y gafas de realidad virtual.
 - [ ] Antes de eso: que un objeto llevado con la mano no se hunda en otro.
 - [ ] Arrastrar las cargas y las juntas sobre la pieza; hoy se usan botones y deslizadores.
@@ -102,3 +113,9 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 2. Quién manda en las conexiones cuando hay placa (`docs/kicad.md`): se propone KiCad.
 3. Elegir con qué modelos se prueba el trabajo de varias IA a la vez.
 4. Cuándo se miden las barras de deformación, y con qué impresora y plástico.
+
+## Fresadora, realidad virtual y brazo de metal
+- [ ] Probar la realidad virtual con unas gafas de verdad. *Dueño.*
+- [ ] Fresadora: segunda cara y agujeros de los cantos en un solo programa, largo de herramienta según la pieza y acabado de caras curvas.
+- [ ] Contrastar un programa hecho por Agent3D con una pieza cortada. *Dueño.*
+- [ ] Brazo de metal: repartir la fuerza entre los dedos (diferencial o muelles) para coger cajas, y topes que dependan de varias juntas a la vez.

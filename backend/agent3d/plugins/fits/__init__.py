@@ -87,7 +87,7 @@ def _same(a: str, b: str) -> bool:
 
 
 class Conditions(Params):
-    printer: str = Field("", max_length=120, description="Impresora con su boquilla, mejor el nombre exacto de print.profiles. Vacío = sin especificar")
+    printer: str = Field("", max_length=120, description="Impresora con su boquilla, como en print.profiles")
     material: str = Field("pla", max_length=60, description="pla, petg, abs, nylon, tpu…")
     layer_height: float = Field(0.2, ge=0.04, le=0.8, description="Altura de capa, mm")
 
@@ -125,7 +125,7 @@ def recommend_(ctx: Context, p: RecommendParams) -> dict[str, Any]:
 
 class CouponParams(Conditions):
     kind: Kind = Field(description="press, snap, turn o slide")
-    size: float = Field(8, ge=5, le=25, description="Medida del eje, la barra o la lengüeta, mm. Mejor la de tus piezas: el ajuste cambia algo con el tamaño")
+    size: float = Field(8, ge=5, le=25, description="Medida del eje, la barra o la lengüeta, mm: mejor la de tus piezas")
     count: int = Field(7, ge=3, le=8, description="Cuántos huecos")
     step: float = Field(STEP, ge=0.02, le=0.2, description="Diferencia de holgura entre un hueco y el siguiente, mm por lado")
     start: float | None = Field(None, ge=-0.3, le=1, description="Holgura del primer hueco, mm por lado. Vacío = centrada en la recomendada")
@@ -278,7 +278,7 @@ class CheckParams(Conditions):
     parts: list[str] = Field([], description="Vacío = todas las juntas que giran o deslizan")
     kind: Kind | None = Field(None, description="Ajuste que se quiere. Vacío = según la junta que las une, o giro")
     warp: bool = Field(False, description="Contar lo que se curva cada pieza al imprimirla")
-    air: float = Field(25, ge=0, le=120, description="°C, para `warp`")
+    air: float | None = Field(None, ge=0, le=120, description="°C de la cabina, para `warp`; vacío = según impresora y plástico")
     in_place: bool = Field(False, description="Se imprimen ya montadas, como una bisagra, en la postura de la primera")
 
 

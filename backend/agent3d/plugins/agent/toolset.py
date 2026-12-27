@@ -12,7 +12,7 @@ def _group(title: str, area: str, actions: str, **renamed: str) -> tuple[str, di
 
 
 GROUPS: dict[str, tuple[str, dict[str, str]]] = {
-    "project_file": _group("Abrir, guardar y nombrar proyectos", "project", "list_files open new save rename"),
+    "project_file": _group("Abrir, guardar y nombrar proyectos", "project", "list_files open new save rename recover"),
     "project_history": _group("Deshacer, rehacer y puntos de control", "project", "undo redo checkpoint restore"),
     "import_file": _group("Importar STEP, STL, 3MF o SolidWorks", "import", "step mesh mesh_info", find_cad="cad.find", solidworks="cad.convert"),
     "parts_edit": _group("Nombre, color, material y visibilidad de piezas", "parts", "rename isolate show_all",
@@ -48,7 +48,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "export": _group("Exportar", "export", "model outline"),
     "print_make": _group("Revisar, buscar la mejor opción y laminar", "print", "check explore options choose slice"),
     "print_simulator": _group("Simular la impresora y abrir en otro programa", "print", "simulate machine open"),
-    "cnc": _group("Fresadora y láser simulados", "cnc", "simulate laser laser_program machine"),
+    "cnc": _group("Fresadora y láser simulados", "cnc", "simulate mill_program laser laser_program engrave engrave_remove machine"),
     "scenes": _group("Escenas de uso", "scenes", "list get create update delete put remove play example"),
     "demo": _group("Demo en vivo del conjunto", "scenes", "", open="scenes.demo", get="scenes.demo_get", edit="scenes.demo_edit",
                    press="scenes.demo_press", delete="scenes.demo_delete", places="scenes.places", save_place="scenes.place_save"),
@@ -60,6 +60,9 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "panels": _group("Paneles propios", "panels", "create update delete list read set"),
     "jobs": _group("Cálculos en segundo plano", "jobs", "wait get list cancel"),
 }
+
+# Se usan en pocos encargos y sus campos son muchos: salen con sus nombres y tipos, y la explicación se pide con do="help".
+LIGHT = {"cables", "cnc", "demo", "fits", "gestures", "hands", "making", "panels", "scenes"}
 
 # Comando → (herramienta, do)
 ALIASES: dict[str, tuple[str, str]] = {command: (tool, action) for tool, (_, actions) in GROUPS.items() for action, command in actions.items()}

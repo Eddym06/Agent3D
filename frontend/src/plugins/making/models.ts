@@ -1,6 +1,6 @@
 /** Máquinas con modelo propio, en milímetros. Se construyen en `modelos/` y se comprimen con `modelos/empaquetar.mjs`. Si un modelo no carga, se usa la dibujada en `machines.ts`. */
 import { type BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadGltf } from "../../core/gltf";
 import { CASTER_LAYER } from "../viewer/ground";
 import { cutters, glowing, type Kit, type Rig, shade } from "./machines";
 import mill from "./models/fresadora.glb?url";
@@ -9,7 +9,7 @@ import lathe from "./models/torno.glb?url";
 
 /** Carga un modelo; lo que ocupa se libera con el kit. */
 export async function loadModel(k: Kit, url: string): Promise<Group> {
-  const { scene } = await new GLTFLoader().loadAsync(url);
+  const { scene } = await loadGltf(url);
   scene.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     const m = o.material as MeshStandardMaterial;

@@ -9,9 +9,11 @@ export interface PartCheck { name: string; material: string; material_assumed: b
 export interface PlateInfo { toolpath: string; layers: number; time_s: number | null; filament_g: number | null; filament_m: number; share: Record<string, number> }
 export interface Slice {
   id: string; url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string; plate?: string; bed_temperature?: number | null;
+  cooling?: { fan_percent: number; fan_bridges_percent: number; chamber: number | null; warnings: string[] };
+  warnings?: (Pointed & Warning)[];
 }
-export interface Setup { printer: string; process: string; filament: string; bed: string; supports: boolean; infill: number; walls: number; material: string; goal: string; hours: number }
-export interface Recipe { printer?: string; process?: string; filament?: string; plate?: string; supports?: boolean; infill?: number; walls?: number; layer_height?: number }
+export interface Setup { printer: string; process: string; filament: string; bed: string; supports: boolean; infill: number; walls: number; material: string; goal: string; hours: number; fan?: number; chamber?: number }
+export interface Recipe { printer?: string; process?: string; filament?: string; plate?: string; supports?: boolean; infill?: number; walls?: number; layer_height?: number; fan?: number; chamber?: number }
 export const GOALS = ["balanced", "fast", "light", "strong", "fine"];
 interface Pointed { part: string; name: string; faces: string[] }
 export interface Option {
@@ -43,7 +45,8 @@ export function setSetup(p: Partial<Setup>) {
 
 /** Qué se imprime vive en el proyecto (`ext.print.include`). Sin elegir nada quedan fuera lo comprado, los tornillos y el metal: la misma regla que el servidor. */
 const FASTENER = /\b(torn\w*|perno\w*|esp[aá]rrago\w*|tuerca\w*|screw\w*|bolt\w*|nut|nuts|prisionero\w*|M\d+([.,]\d+)?\s*[x×]\s*\d+)/i;
-const PLASTIC = ["pla", "petg", "abs", "nylon", "tpu"], ODD = ["steel", "steel_hard", "stainless", "aluminum", "brass", "cast_iron", "pom", "rubber", "plywood"];
+export const PLASTIC = ["pla", "petg", "abs", "asa", "pc", "pc_abs", "pctg", "pp", "nylon", "tpu", "pei", "pla_cf", "petg_cf", "abs_cf", "pa6_cf", "pa6_gf", "pa12_cf", "paht_cf", "pet_cf", "ppa_cf", "pps_cf"];
+const ODD = ["steel", "steel_hard", "stainless", "aluminum", "brass", "cast_iron", "pom", "rubber", "plywood"];
 const family = (p: Part) => p.material?.split("__", 1)[0] ?? "";
 export const isOdd = (p: Part) => ODD.includes(family(p));
 const loose = (p: Part) => FASTENER.test(p.name) && !PLASTIC.includes(family(p));
@@ -87,8 +90,8 @@ export async function openSlice(slice: Slice, plate = 0, option = usePrint.getSt
 
 export async function sliceNow() {
   const { setup } = usePrint.getState();
-  const { printer, process, filament, bed, supports, infill, walls } = setup;
-  await openSlice(await runJob<Slice>("print.slice", { printer, process: process || null, filament: filament || null, plate: bed || null, supports, infill, walls, parts: included() }), 0, null);
+  const { printer, process, filament, bed, supports, infill, walls, fan = -1, chamber = -1 } = setup;
+  await openSlice(await runJob<Slice>("print.slice", { printer, process: process || null, filament: filament || null, plate: bed || null, supports, infill, walls, fan, chamber, parts: included() }), 0, null);
 }
 
 export function duration(seconds: number): string {
@@ -104,7 +107,7 @@ const follow = (r: Recipe | undefined) => {
   if (!r) return;
   const { plate, layer_height: _, ...rest } = r, now = usePrint.getState().setup;
   // Al cambiar de impresora, lo que era de la anterior vuelve a su valor de partida.
-  setSetup({ ...(r.printer && r.printer !== now.printer ? { process: "", filament: "", bed: "" } : {}), ...rest, ...(plate ? { bed: plate } : {}) });
+  setSetup({ fan: undefined, chamber: undefined, ...(r.printer && r.printer !== now.printer ? { process: "", filament: "", bed: "" } : {}), ...rest, ...(plate ? { bed: plate } : {}) });
 };
 let last: unknown;
 useStore.subscribe((s) => {
@@ -131,5 +134,9 @@ export function explore() {
 }
 export function onPrintEvent(e: Event) {
   if (e.type === "project.opened") usePrint.setState({ found: null, option: null, slice: null, path: null });
-  else if (e.type === "print.explored") void loadOptions(useStore.getState().session?.mode === "produce");
+  else if (e.type === "print.sliced") {
+    // Lo que lamina la IA se ve igual que lo que lamina la persona.
+    const { slice } = e.data as unknown as { slice: Slice };
+    if (slice.id !== usePrint.getState().slice?.id) void openSlice(slice, 0, null).catch(() => {});
+  } else if (e.type === "print.explored") void loadOptions(useStore.getState().session?.mode === "produce");
 }

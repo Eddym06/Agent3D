@@ -1,0 +1,37 @@
+{
+ "componente": "Diodo rectificador axial DO-41 (DO-204AL, tipo 1N4007): cuerpo epoxi negro con banda plateada en el cátodo y patas gruesas estañadas dobladas para soldar",
+ "unidades": "mm",
+ "origen": "Centro de la base del cuerpo donde toca la placa (z = 0); el eje longitudinal del cuerpo corre por X (centrado en z = 1,3 mm), la banda del cátodo está hacia +X y las patas bajan hacia -Z en x = ±5,08 mm.",
+ "medidas": {
+  "cuerpo_largo": 4.7,
+  "cuerpo_diametro": 2.6,
+  "pata_diametro": 0.8,
+  "paso_pines": 10.16,
+  "pata_bajada": 3.2
+ },
+ "limites": [
+  ["x", -5.6, 5.6],
+  ["y", -1.5, 1.5],
+  ["z", -3.4, 2.8]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "A": { "en": [-5.08, 0, -3.2], "sale": [0, 0, -1] },
+  "K": { "en": [5.08, 0, -3.2], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 4000, "mallas": 6, "kB": 80 },
+ "fuentes": {
+  "cuerpo_largo, cuerpo_diametro, pata_diametro": "Hoja de datos JEDEC DO-204AL / DO-41 (Vishay / onsemi 1N4007): L = 4,10–5,21 mm, D = 2,00–2,70 mm, d = 0,71–0,86 mm",
+  "paso_pines": "Montaje horizontal estándar THT en rejilla de 0,4\" (10,16 mm)"
+ },
+ "estimado": [
+  "anchura y posición axial de la banda plateada del cátodo (0,7 mm cerca del extremo +X)",
+  "chaflán de extremos del cuerpo moldeado (0,15 mm)",
+  "radio de doblado de las patas (1,0 mm) y bajada bajo la placa (3,2 mm)"
+ ]
+}

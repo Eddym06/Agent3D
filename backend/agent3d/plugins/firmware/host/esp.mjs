@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { Radio } from "./radio.mjs";
 
 const HEARTBEAT_US = 1000;
 const SLICE_US = 100; // Lo más que corre de una vez con un circuito o un sensor que contesta: ese es el retraso como mucho
@@ -26,6 +27,13 @@ export function chipOf(board = "") {
   if (!board.startsWith("esp32")) return null;
   const last = board.split(":")[2] ?? board;
   return last.startsWith("esp32s3") ? "esp32s3" : last.startsWith("esp32c3") ? "esp32c3" : "esp32";
+}
+
+/** Con Bluetooth, detrás de la imagen va la lista de funciones (`firmware/symbols.py`). */
+function split(image) {
+  if (image.subarray(-8).toString("latin1") !== "A3DSYMS1") return { program: image };
+  const end = image.length - 12, start = end - image.readUInt32LE(end);
+  return { program: image.subarray(0, start), symbols: image.subarray(start, end) };
 }
 
 const gpio = (pin) => Number(pin.replace("GPIO", ""));
@@ -66,8 +74,11 @@ export class EspBoard {
     this.known = new Set(this.info.pins);
     const emu = (this.emu = new this.lib.WasmEmulator(this.chip));
     emu.load_default_rom();
-    emu.load_firmware(image);
+    const { program, symbols } = split(image);
+    emu.load_firmware(program);
+    if (symbols) emu.load_app_elf(symbols);
     emu.cosim_attach(HEARTBEAT_US);
+    this.radio = new Radio(emu);
     this.plugs = new Map(); // nombre del aparato → si el emulador lo aceptó
     this.sent = new Map();
     this.levels = 0xffffffffffffffffn;
@@ -79,6 +90,7 @@ export class EspBoard {
   /** Quitar y dar corriente: el reloj vuelve a cero y lo guardado en la memoria flash sigue ahí. */
   reset() {
     this.emu.restart();
+    this.radio.fresh();
     this.#fresh();
     this.#pump();
   }
@@ -151,11 +163,12 @@ export class EspBoard {
       if (out) this.onSerial(out, this.now());
       const answered = this.#pump();
       if (emu.faulted()) throw new Error(emu.fault_report());
-      if (emu.needs_restart()) { const was = this.now(); emu.restart(); this.before = was; this.#pump(); }
+      if (emu.needs_restart()) { const was = this.now(); emu.restart(); this.radio.fresh(); this.before = was; this.#pump(); }
       // Se para antes de tiempo cuando espera a un aparato del bus. Si nadie avanza ni contesta, es un fallo nuestro.
       stuck = end - this.now() < left || answered ? 0 : stuck + 1;
       if (stuck > 100) throw new Error(`El emulador no avanza: ${emu.cosim_awaited() || "sin motivo"}`);
     }
+    this.radio.step(emu.emulated_us());
     while (this.timers.length && this.timers[0].at <= this.now()) {
       const { at, done } = this.timers.shift();
       this.moment = at;
@@ -215,6 +228,9 @@ export class EspBoard {
     const b = this.emu.read_memory(address, 4);
     return (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0;
   }
+
+  /** Conexiones que abre, alimenta o cierra Agent3D con el programa: {open: [[id, puerto]], send: [[id, base64]], close: [id], ble: [orden]}. */
+  network(order) { this.radio.order(order); this.radio.ble.order(order.ble ?? []); }
 
   /** Texto que llega por el puerto serie del USB. */
   sendSerial(chars) { this.emu.uart_input(Buffer.from(chars, "latin1")); }

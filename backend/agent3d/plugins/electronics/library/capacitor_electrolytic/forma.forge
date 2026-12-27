@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Condensador electrolítico (comprado)
+// @montaje: Origen en el centro de la base; el cilindro sube hacia +Z y las patas bajan hacia -Z, a 2,5 mm.
+// @caras: cuerpo.base (cara de abajo, que apoya en la placa).
+assembly "Condensador electrolítico" {
+  piece cuerpo "Condensador electrolítico" {
+    supply buy
+    material aluminum
+    weighs 0.6 g
+    caja = add cylinder d 6.3 mm h 11 mm at [0, 0, 0] mm
+    base = mount face dir -z at [0, 0, 0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

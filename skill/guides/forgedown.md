@@ -37,12 +37,15 @@ Bisagras, ejes con soportes, cajas con tapa: un solo diseño con `assembly` en v
 
 ## Errores comunes
 - **`at` con `on` se cuenta desde el centro de esa cara**, no desde el origen.
+- **Un taladro que cruza dos orejas** es un solo eje: `place pasador on axis soporte.taladro.side` y `fit` lo aceptan tal cual.
 - **`hole M4` es de paso.** Para roscarle el tornillo, `tap`; en plástico, `insert` o `nut`.
 - **Redondear antes de copiar.** Lo redondeado no se copia: copia primero.
 - **`thread`** talla la rosca y es lento. Solo si se imprime.
 
 ## Límites
-Hace piezas mecánicas: placas, soportes, cajas, ruedas y ejes. También dibuja contornos planos (rect, círculo, polígono, ranura, trazado, SVG o DXF), los combina en 2D y los levanta, los tornea o los barre. Y engranajes rectos de perfil de evolvente (rueda con `gear`, corona interior con `internal` y cremallera con `rack`) con `axis_distance` para la distancia entre dos ruedas: son para prototipos y no comprueban ninguna norma ni la resistencia. Todavía no hay transiciones entre contornos, chapa ni superficies de estilo. Para eso, un CAD y su STEP. No diseñes armas, sus piezas ni réplicas.
+Hace piezas mecánicas: placas, soportes, cajas, ruedas y ejes. También dibuja contornos planos (rect, círculo, polígono, ranura, trazado, SVG o DXF), los combina en 2D y los levanta, los tornea o los barre. Y engranajes rectos de perfil de evolvente (rueda con `gear`, corona interior con `internal` y cremallera con `rack`) con `axis_distance` para la distancia entre dos ruedas: son para prototipos y no comprueban ninguna norma ni la resistencia.
+
+También tiene, cada cosa con su `topic` en `forge(do="learn")`: transiciones entre contornos (`loft`), chapa con dobleces y desplegado (`sheet`, `bend`), superficies de forma libre (`surfaces`) y formas orgánicas esculpidas (`sculpt`). Lo que sigue siendo de un CAD: carrocerías con continuidad exacta entre superficies y conjuntos de cientos de piezas. No diseñes armas, sus piezas ni réplicas.
 
 ## Comprobar
 `steps` suma lo esperado, `size` es el pedido, todo `checks` se cumple, `forge(do="try")` no falla y la imagen enseña lo que se pidió. Crear la pieza no demuestra que aguante ni que encaje: eso lo dicen [esfuerzos](esfuerzos.md), [ajustes](ajustes.md) y los choques.

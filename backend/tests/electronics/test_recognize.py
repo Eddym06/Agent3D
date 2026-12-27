@@ -20,7 +20,7 @@ def piece(ref, value, pads, x=100, attr="smd", lib="X:Y"):
 @pytest.fixture
 def board(tmp_path):
     def make(*pieces, edge=EDGE):
-        path = tmp_path / "placa.kicad_pcb"
+        path = tmp_path / "home" / "placa.kicad_pcb"
         path.write_text(HEAD + edge + "".join(pieces) + ")", encoding="utf-8")
         rt = Runtime(tmp_path / "home")
         done = rt.bus.execute("electronics.import_board", {"path": str(path)})
@@ -64,7 +64,7 @@ def test_a_connector_with_hundreds_of_pins_opens_again(board):
 
 
 def test_a_piece_that_changes_kind_forgets_its_old_figures(tmp_path):
-    rt, path = Runtime(tmp_path / "home"), tmp_path / "placa.kicad_pcb"
+    rt, path = Runtime(tmp_path / "home"), tmp_path / "home" / "placa.kicad_pcb"
     for value, lib in (("1N4007", "Diode:D"), ("LED", "LED_THT:LED_D5.0mm")):
         path.write_text(HEAD + EDGE + piece("D1", value, {"1": ("K", "a"), "2": ("A", "b")}, lib=lib) + ")", encoding="utf-8")
         assert rt.bus.execute("electronics.import_board", {"path": str(path)}).ok

@@ -1,0 +1,51 @@
+{
+ "name": "Pieza suelta N",
+ "kind": "device",
+ "base": "diode",
+ "about": "Para qué sirve y qué pata es cada una. Origen en el centro de la base; va a lo largo de X y las patas bajan hacia -Z.",
+ "size": [
+  0,
+  0,
+  0
+ ],
+ "mass_g": 0,
+ "rest": 0,
+ "exit": [
+  0,
+  0,
+  -1
+ ],
+ "defaults": {},
+ "pins": {
+  "A": {
+   "role": "none",
+   "at": [
+    -5.08,
+    0,
+    0
+   ],
+   "text": "ánodo"
+  },
+  "K": {
+   "role": "none",
+   "at": [
+    5.08,
+    0,
+    0
+   ],
+   "text": "cátodo"
+  }
+ },
+ "figures": [
+  {
+   "what": "Tensión y corriente máximas",
+   "value": "",
+   "source": "https://"
+  },
+  {
+   "what": "Lo que se ha supuesto",
+   "value": "",
+   "assumed": true
+  }
+ ]
+}

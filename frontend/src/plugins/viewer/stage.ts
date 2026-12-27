@@ -1,8 +1,7 @@
 /** Escena three.js. Implementa SceneApi; React solo la monta y le pasa el estado. */
 import {
   Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Euler, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
-  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, type Texture, type ToneMapping, Vector2, Vector3, WebGLRenderer,
-} from "three";
+  MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, type Texture, type ToneMapping, Vector2, Vector3, WebGLRenderer, PerspectiveCamera} from "three";
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
 import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
@@ -699,6 +698,39 @@ export class Stage implements SceneApi {
     this.onView?.(this.rig.active, step);
   }
 
+  private inXr = false;
+  worldBox = () => (this.stand()?.reach ?? this.bounds()).clone();
+  /** En las gafas no hay efectos de pantalla: se dibuja directo, sin adornos de selección y con la misma vida por fotograma. */
+  presentXr = async (session: XRSession, rig: Group, each: () => void) => {
+    const { xr } = this.renderer, camera = new PerspectiveCamera(70, 1, 0.03, 60), size = this.renderer.getSize(new Vector2()), ratio = this.renderer.getPixelRatio();
+    cancelAnimationFrame(this.raf); this.raf = 0; this.inXr = true;
+    const back = () => {
+      this.renderer.setAnimationLoop(null);
+      xr.enabled = false;
+      rig.removeFromParent();
+      this.renderer.setPixelRatio(ratio); this.renderer.setSize(size.x, size.y, false);
+      this.inXr = false; this.last = 0; this.stale.shadows = true; this.invalidate();
+    };
+    try {
+      xr.enabled = true;
+      xr.setReferenceSpaceType("local-floor");
+      await xr.setSession(session);
+    } catch (e) { back(); throw e; }
+    rig.add(camera);
+    this.scene.add(rig);
+    let last = 0;
+    this.renderer.setAnimationLoop((now: number) => {
+      const dt = Math.min((now - (last || now)) / 1000, 0.1);
+      last = now;
+      each();
+      for (const fn of [...this.frames]) fn(dt, now);
+      const stand = this.stand();
+      if (stand?.moved) { stand.moved = false; this.stale.shadows = true; }
+      if (this.stale.shadows) this.refreshShadows();
+      this.renderer.render(this.scene, camera);
+    });
+    return back;
+  };
   private tick = (now: number) => {
     this.raf = 0;
     const gap = now - (this.last || now);
@@ -746,7 +778,7 @@ export class Stage implements SceneApi {
   // --- SceneApi ---------------------------------------------------------------------------
   /** El resalte de una capa cambió. */
   touchOutline() { this.stale.outline = true; this.invalidate(); }
-  invalidate = () => { if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.tick); };
+  invalidate = () => { if (this.inXr) return; if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.tick); };
   partIds = () => [...this.nodes.keys()];
   partObject = (id: string) => this.nodes.get(id)?.group;
 

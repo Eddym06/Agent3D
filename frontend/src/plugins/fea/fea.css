@@ -50,7 +50,7 @@ li[data-open] .fea-item-name { font-weight: 500; }
 .fea-warnings li { display: flex; gap: 6px; }
 .fea-warnings svg { flex: none; margin-top: 2px; color: var(--warn); }
 .fea-fold { font-size: 12px; }
-.fea-fold summary { height: 26px; color: var(--text); font-size: 13px; line-height: 26px; cursor: pointer; }
+.fea-fold summary { min-height: 26px; padding: 4px 0; color: var(--text); font-size: 13px; line-height: 18px; cursor: pointer; }
 .fea-fold p, .fea-fold ul { margin: 2px 0 6px; padding-left: 14px; color: var(--text-muted); text-wrap: pretty; }
 .fea-fold li { margin-bottom: 4px; }
 .fea-fold .fea-figures { padding-left: 14px; }
@@ -77,3 +77,13 @@ li[data-open] .fea-item-name { font-weight: 500; }
 .fea-peak span { position: absolute; left: 12px; top: -26px; padding: 3px 7px; border-radius: var(--r-sm); background: light-dark(#14181b, #e7ebed); color: light-dark(#f6f7f8, #14181b); font-size: 12px; white-space: nowrap; }
 .fea-peak[data-left] span { left: auto; right: 12px; }
 .fea-peak b { font-weight: 600; }
+
+.fea-joined { cursor: default; }
+.fea-curve { display: grid; gap: 2px; margin: 4px 0; }
+.fea-curve svg { width: 100%; height: auto; border-bottom: 1px solid var(--border-strong); border-left: 1px solid var(--border-strong); }
+.fea-curve polyline { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.fea-curve rect { fill: color-mix(in oklab, var(--danger) 14%, transparent); }
+.fea-curve figcaption { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 12px; }
+.fea-fatigue { display: grid; gap: 6px; padding: 4px 0 6px 14px; }
+.fea-fatigue .ui-seg { display: flex; }
+.fea-fatigue p, .fea-fatigue ul { padding-left: 0; margin: 0; list-style: none; }

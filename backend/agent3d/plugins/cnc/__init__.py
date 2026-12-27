@@ -25,8 +25,11 @@ from .program import CUT, KINDS, RAPID, Program, parse
 router = APIRouter()
 SUFFIXES = (".nc", ".cnc", ".ngc", ".tap", ".gcode")
 MAX_BYTES = 80_000_000
-VERSION = 2  # Sube al cambiar el cálculo: lo guardado deja de valer.
-MACHINE = {"name": "Fresadora pequeña genérica", "travel": [300.0, 220.0, 150.0], "rapid": 5000.0, "accel": 500.0, "max_rpm": 12000.0, "power": 1500.0, "holder_diameter": 40.0, "jaw": 25.0, "jaw_width": 150.0}
+VERSION = 3  # Sube al cambiar el cálculo: lo guardado deja de valer.
+MACHINE = {"model": "gantry", "change_s": 0.0, "name": "Fresadora pequeña genérica", "travel": [300.0, 220.0, 150.0], "rapid": 5000.0, "accel": 500.0, "max_rpm": 12000.0, "power": 1500.0, "holder_diameter": 40.0, "jaw": 25.0, "jaw_width": 150.0}
+# Como una Haas VF-2: recorridos, avance en vacío, vueltas y potencia publicados; aceleración y segundos de cambio, aproximados.
+VERTICAL = {"model": "vertical", "change_s": 6.0, "name": "Centro vertical tipo Haas VF-2", "travel": [762.0, 406.0, 508.0], "rapid": 25400.0, "accel": 3000.0, "max_rpm": 8100.0, "power": 22400.0, "holder_diameter": 50.0, "jaw": 60.0, "jaw_width": 150.0}
+METALS = ("aluminum", "steel", "steel_hard", "stainless", "brass", "cast_iron")
 NOTE = ("Sigue el archivo real, movimiento a movimiento, en tres ejes y desde un lado, siempre sobre un bloque entero. No calcula vibraciones, flexión, calor ni desgaste, "
         "y no conoce tu máquina ni cómo has sujetado la pieza. No asegura que el programa sea seguro: la primera vez, prueba en vacío y con la mano en la parada.")
 Zero = Literal["top_center", "top_corner", "bottom_center", "bottom_corner"]
@@ -44,6 +47,8 @@ class ToolIn(Params):
 
 
 class MachineIn(Params):
+    model: Literal["vertical", "gantry"] | None = Field(None, description="vertical = tipo Haas VF-2, con cambiador; gantry = pequeña. Vacío = vertical para metal")
+    change_s: float | None = Field(None, ge=0, le=600, description="Cambio de herramienta, s")
     name: str | None = Field(None, max_length=80)
     travel: Vec3 | None = Field(None, description="Recorrido en X, Y, Z, mm")
     rapid: float | None = Field(None, gt=0, le=100_000, description="Velocidad en vacío, mm/min")
@@ -57,7 +62,7 @@ class SimulateParams(Params):
     file: str = Field(min_length=1, description="Ruta del programa: .nc, .cnc, .ngc, .tap o .gcode")
     part: str = Field(description="Pieza que tiene que salir")
     side: Literal["+x", "-x", "+y", "-y", "+z", "-z"] | None = Field(None, description="Cara que queda arriba, en los ejes de making.get (`from`). Vacío = la primera que se fresa")
-    turn: Literal[0, 90, 180, 270] = Field(0, description="Giro de la pieza en la mesa, grados. Con 0, el lado largo va en X")
+    turn: Literal[0, 90, 180, 270] | None = Field(None, description="Giro de la pieza en la mesa, grados. Con 0, el lado largo va en X. Vacío = 0, o 180 si así casa con el programa")
     stock: Vec3 | None = Field(None, description="Bloque de partida, mm en X, Y, Z de la máquina. Vacío = el de making.get")
     part_at: Vec3 | None = Field(None, description="Esquina baja de la pieza medida desde la del bloque, mm. Vacío = centrada")
     zero: Zero | None = Field(None, description="Dónde está el cero del programa en el bloque; corner = esquina de delante a la izquierda. Vacío = se deduce")
@@ -65,7 +70,7 @@ class SimulateParams(Params):
     axes: Literal["part", "block"] | None = Field(None, description="Cómo la orientó el CAM: part = con los ejes de su STEP, block = girada para gastar menos bloque, como making.get. Vacío = se prueban las dos si no coinciden")
     grip: float | None = Field(None, ge=0, le=200, description="mm de bloque dentro de la mordaza; 0 = sujeto de otra forma")
     tools: list[ToolIn] = Field([], max_length=60, description="Lo que el programa no diga de cada herramienta")
-    machine: MachineIn | None = Field(None, description="Datos de la máquina real. Vacío = una pequeña genérica")
+    machine: MachineIn | None = Field(None, description="Datos de la máquina real. Vacío = tipo Haas VF-2 para metal y una pequeña para lo demás")
 
 
 def _folder(home: Path) -> Path:
@@ -131,7 +136,7 @@ def _place(ctx: Context, p: SimulateParams, axes: str) -> dict[str, Any]:
     if tilted and axes == "part" and (frame.T @ along).sum() < 0:  # La X del programa va como la de la pieza, no a 180°.
         along = -along
     basis = np.array([along, np.cross(up, along), up])
-    c, s = round(np.cos(np.radians(p.turn))), round(np.sin(np.radians(p.turn)))
+    c, s = round(np.cos(np.radians(p.turn or 0))), round(np.sin(np.radians(p.turn or 0)))
     basis = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ basis
     tri = local @ basis.T
     low, high = tri.min(axis=0), tri.max(axis=0)
@@ -196,7 +201,7 @@ def _follow(ctx: Context, p: SimulateParams, program: Program, raw: bytes, path:
         (folder / f"{key}.nc").write_bytes(raw)
         assumed = [*place["assumed"], *(["axes"] if place["tilted"] and p.axes is None else []), *(["zero"] if p.zero is None else []), *(["grip"] if p.grip is None else []), *(["machine"] if p.machine is None else [])]
         out = {"id": key, "file": path.name, "part": p.part, "name": place["name"], "material": place["material"], "side": place["side"], "axes": place["axes"], "stock": [round(float(v), 3) for v in stock],
-               "part_at": [round(float(v), 3) for v in place["at"]], "zero": zero, "zero_at": [round(float(v), 3) for v in origin], "grip": grip, "assumed": assumed, **result.report,
+               "part_at": [round(float(v), 3) for v in place["at"]], "turn": p.turn or 0, "zero": zero, "zero_at": [round(float(v), 3) for v in origin], "grip": grip, "assumed": assumed, **result.report,
                "pose": {"quat": place["quat"], "shift": place["shift"]}, "shapes": [vars(t) for t in tools.values()], "machine": machine, "note": NOTE}
         report.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
     return key
@@ -214,7 +219,9 @@ def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     if path.stat().st_size > MAX_BYTES:
         raise A3DError("program_large", "Ese programa pasa de 80 MB.", status=413)
     raw = path.read_bytes()
-    machine = {**MACHINE, **(p.machine.model_dump(exclude_none=True) if p.machine else {})}
+    asked = p.machine.model_dump(exclude_none=True) if p.machine else {}
+    model = asked.get("model") or ("vertical" if family(ctx.part(p.part).material) in METALS else "gantry")
+    machine = {**(VERTICAL if model == "vertical" else MACHINE), **asked}
     machine["travel"] = [float(v) for v in machine["travel"]]
     text = raw.decode("utf-8", "replace")
     ctx.job.progress(0.02, "Leyendo el programa")
@@ -233,7 +240,7 @@ def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         raise small or A3DError("stock_small", "La pieza no cabe en ese bloque.", status=422)
     home = float(places[0]["stock"][2]) + 50
     try:
-        program = parse(text, home, lambda f: ctx.job.progress(0.02 + 0.08 * f, "Leyendo el programa"))
+        program = parse(text, home, lambda f: ctx.job.progress(0.02 + 0.08 * f, "Leyendo el programa"), machine["change_s"])
     except ValueError as exc:
         raise A3DError("program_unreadable", f"No se puede simular ese archivo: {exc}.", status=422, hint="Tiene que ser G-code de fresadora de tres ejes.") from exc
     folder = _folder(ctx.app.home)
@@ -247,6 +254,11 @@ def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         return m["gouge_mm3"] + m["left_mm3"]
 
     key = min(keys, key=off)
+    # Una pieza casi simétrica se puede poner al revés sin que nadie lo note, salvo el programa: si se la come, se prueba girada media vuelta.
+    if p.turn is None and json.loads((folder / f"{key}.json").read_text("utf-8"))["match"]["gouge_max_mm"] > 0.5:
+        other = p.model_copy(update={"turn": 180})
+        turned = [_follow(ctx, other, program, raw, path, machine, place, lambda f, text="": ctx.job.progress(0.98, "Probando la pieza girada")) for place in [_place(ctx, other, json.loads((folder / f"{key}.json").read_text("utf-8"))["axes"])]]
+        key = min([key, *turned], key=off)
     report = folder / f"{key}.json"
     out = json.loads(report.read_text("utf-8")) | {"path": str(path)}
     (folder / f"{re.sub(r'[^A-Za-z0-9_]', '_', ctx.doc.id)}.last").write_text(key, "utf-8")
@@ -292,10 +304,10 @@ def machine_(ctx: Context, p: MachineParams) -> dict[str, Any]:
     f = min(max((t - start) / max(float(end[i]) - start, 1e-9), 0), 1)
     spot = points[i] + (points[i + 1] - points[i]) * f - np.array(out["zero_at"])
     tail = len(raw) - json.loads(raw[12 : 12 + size])["shape"][0] * json.loads(raw[12 : 12 + size])["shape"][1] - n
-    kind = int(raw[tail + i])
+    kind, wet = int(raw[tail + i]) & 15, int(raw[tail + i]) >> 4
     tools = np.frombuffer(raw, "<u2", n, tail - 2 * n - 2 * n % 4)
     now = {"time_s": round(t, 3), "total_s": out["time_s"], "line": int(line[i]), "code": text[int(line[i]) - 1].strip()[:200] if int(line[i]) <= len(text) else "", "position": [round(float(v), 3) for v in spot],
-           "tool": int(tools[i]), "doing": KINDS[kind], "feed_mm_min": None if kind == RAPID else round(float(feed[i]), 1), "rpm": round(abs(float(spin[i])))}
+           "tool": int(tools[i]), "doing": KINDS[kind], "feed_mm_min": None if kind == RAPID else round(float(feed[i]), 1), "rpm": round(abs(float(spin[i]))), "coolant": ("off", "flood", "mist")[wet]}
     if out.get("kind") == "laser":
         now |= {"power_percent": round(100 * now.pop("rpm") / out["machine"]["max_s"], 1) if now["doing"] == "cut" else 0}
         del now["tool"]
@@ -319,4 +331,4 @@ def program_(key: str, request: Request) -> FileResponse:
     return FileResponse(path, media_type="text/plain; charset=utf-8")
 
 
-from . import laser  # noqa: E402, F401  registra los comandos del láser
+from . import engrave, laser, mill  # noqa: E402, F401  registra los comandos del láser

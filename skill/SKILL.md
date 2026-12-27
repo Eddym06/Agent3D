@@ -1,6 +1,6 @@
 ---
 name: agent3d
-description: Usar Agent3D para ver, ensamblar, medir, simular, analizar, documentar e imprimir piezas 3D junto al usuario. Actívala cuando haya un STEP, STL, 3MF, .a3d o un ensamble de SolidWorks, o se pida armar, mover, probar resistencia, revisar riesgos, hacer una guía de montaje o preparar una impresión 3D.
+description: Usar Agent3D para diseñar piezas y mecanismos 3D desde cero, y ver, ensamblar, medir, simular, analizar, documentar e imprimir junto al usuario. Actívala cuando haya un STEP, STL, 3MF, .a3d, un ensamble de SolidWorks o una placa de KiCad; cuando se pida diseñar una pieza, una caja o un soporte a medida; armar o mover un conjunto; probar resistencia, uniones, muelles, clips, fatiga, calor o vibraciones; montar y programar un Arduino, un ESP32 o un STM32 con servos y sensores; revisar riesgos; hacer una guía de montaje; o preparar impresión 3D, láser o fresadora.
 ---
 
 # Agent3D
@@ -21,7 +21,7 @@ Toda respuesta trae `ok`. Si es `false`, lee `error.message`, `error.hint` y `er
 
 Cada herramienta agrupa acciones parecidas y eliges con `do`: `parts_place(do="move", …)`. `do="help"` explica sus opciones, y con `of` una entera con sus parámetros.
 
-La descripción de cada herramienta ya trae sus opciones y campos: no pidas ayuda antes de llamar.
+La descripción de cada herramienta ya trae sus opciones y campos: no pidas ayuda antes de llamar. Las que se usan poco (cables, escenas, demo, manos, gestos, ajustes, fabricación, paneles, fresadora y láser) solo traen los nombres: pide antes `do="help"` con `of` y la opción.
 
 Para gastar menos llamadas: `batch` manda varios pasos juntos y deja usar lo que devolvió uno en el siguiente (`"$1.id"`); `look: true` devuelve la imagen junto con el cambio. Los cálculos ya esperan solos hasta 45 s.
 
@@ -34,7 +34,7 @@ Para gastar menos llamadas: `batch` manda varios pasos juntos y deja usar lo que
 
 ## Cómo trabajar
 
-1. **Mira antes de tocar.** `project_get_state` da piezas, juntas y pasos con sus ids; `agent_look` te da una imagen.
+1. **Mira antes de tocar.** `project_get_state` da piezas, juntas y pasos con sus ids; `agent_look` te da una imagen. Si trae `recoverable`, hay trabajo que no se guardó cuando Agent3D se cerró: pregunta al usuario si lo abres o lo descartas con `project_file(do="recover")`.
 2. **Usa ids, no nombres.** `p_…` pieza, `f_…` cara, `j_…` junta. Los ids de cara cambian si cambia la forma de la cara: vuelve a consultarlos tras importar.
 3. **Un cambio, una comprobación.** Tras cada paso importante, `agent_look` y el dato numérico que toque. La imagen y el número deben contar lo mismo. Si `source` es `server`, no hay navegador abierto y solo ves las piezas.
 4. **Guarda un punto de control** (`project_history(do="checkpoint")`) antes de probar variantes, y vuelve con `project_history(do="restore")`. `project_history(do="undo")` deshace cualquier edición.
@@ -61,18 +61,21 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Cómo se hace una pieza: fresar, tornear, cortar, imprimir | [fabricacion](guides/fabricacion.md) |
 | Hojas para fabricar y lista de compra | [construccion](guides/construccion.md) |
 | Recorrido y corte de cables y mangueras | [cableado](guides/cableado.md) |
-| Arduino, servos y pantallas: montar el circuito, encenderlo y comprobarlo | [electronica](guides/electronica.md) |
+| Arduino, ESP32, STM32, servos, sensores, piezas sueltas y placas de KiCad: montar el circuito, encenderlo y comprobarlo | [electronica](guides/electronica.md) |
 | Escribir y compilar el programa de la placa, monitor serie | [firmware](guides/firmware.md) |
 | Enseñar cómo se usa | [escenas](guides/escenas.md) |
-| Tensión, deformación, factor | [esfuerzos](guides/esfuerzos.md) |
+| Tensión, deformación y factor; piezas unidas con tornillos; muelles, clips y fatiga | [esfuerzos](guides/esfuerzos.md) |
+| Lo que aguanta cada pieza de un mecanismo en marcha | [esfuerzos-movimiento](guides/esfuerzos-movimiento.md) |
+| Vibraciones, resonancia y pandeo | [vibraciones](guides/vibraciones.md) |
+| Temperatura, dilatación, y cuánto se curva una pieza al imprimirla | [calor](guides/calor.md) |
 | Riesgos para las personas y errores de geometría | [seguridad](guides/seguridad.md) |
 | Holguras entre piezas impresas | [ajustes](guides/ajustes.md) |
 | Preparar una impresión 3D | [impresion](guides/impresion.md) |
 | Cambiar un agujero, un borde o el grosor, o partir una pieza | [retoques](guides/retoques.md) |
 | Diseñar una pieza desde cero, o una con medidas que se puedan cambiar | [forgedown](guides/forgedown.md) |
 | Añadir o quitar material, ejes, roscas, texto o copias en una pieza que ya existe | [recetas](guides/recetas.md) |
-| Comprobar un programa G-code de fresadora | [fresadora](guides/fresadora.md) |
-| Cortar una plancha con láser o comprobar su programa | [laser](guides/laser.md) |
+| Hacer o comprobar un programa G-code de fresadora | [fresadora](guides/fresadora.md) |
+| Cortar con láser, grabar nombres o comprobar su programa | [laser](guides/laser.md) |
 | Cotas, notas y dibujos del usuario | [medir-y-notas](guides/medir-y-notas.md) |
 | Cámara, corte, explosión, capturas | [vista](guides/vista.md) |
 | Dar al usuario controles propios | [paneles](guides/paneles.md) |

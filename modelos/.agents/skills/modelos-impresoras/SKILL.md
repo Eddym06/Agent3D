@@ -6,6 +6,8 @@ description: Construye modelos 3D procedurales en GLB de impresoras 3D (i3 y Cor
 # Modelos 3D de impresoras para Agent3D
 
 ## Entregables y límites
+Las órdenes se ejecutan desde `modelos/`, que es donde está `ver.mjs`.
+
 Trabaja **solo** dentro de `<carpeta>/` del modelo pedido (no edites `ver.mjs`, `ficha.json`, `package.json` ni otras carpetas; no instales paquetes: `three` ya está instalado). Entrega exactamente tres archivos en `<carpeta>/`:
 1. `modelo.mjs` — script Node ejecutable desde la raíz con `node <carpeta>/modelo.mjs`. Todo sale del código con medidas nombradas; **nada descargado** (ni mallas ni texturas), **sin marcas, logotipos ni letras**.
 2. `modelo.glb` — resultado binario exportado desde `modelo.mjs`.

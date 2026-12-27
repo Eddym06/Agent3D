@@ -34,7 +34,7 @@ class ModelParams(Params):
     in_place: bool = Field(True, description="montaje (true) o ejes propios (false)")
     merge: bool = Field(False, description="STL: juntas (true) o una por archivo (false)")
     name: str | None = Field(None, description="Nombre del archivo")
-    tolerance_mm: float = Field(DEFAULT_TOLERANCE, gt=0, le=5, description="0,05 para imprimir")
+    tolerance_mm: float = Field(DEFAULT_TOLERANCE, ge=0.001, le=5, description="0,05 para imprimir")
 
 
 @command("export.model", "Exportar STL o 3MF", kind="control", blocking=True, targets=lambda p: p.parts,

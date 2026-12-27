@@ -1,0 +1,15 @@
+forgedown 1
+// @título: LED de 5 mm (comprado)
+// @montaje: Origen en el centro de la base; la lente mira a +Z y las patas bajan hacia -Z.
+// @caras: cuerpo.base (cara de abajo). En un panel, taladro de 5,2 mm: la pestaña hace de tope.
+assembly "LED 5 mm" {
+  piece cuerpo "LED 5 mm" {
+    supply buy
+    material abs
+    weighs 0.3 g
+    caja = add cylinder d 5 mm h 8.6 mm at [0, 0, 0] mm
+    pestana = add cylinder d 5.9 mm h 1 mm at [0, 0, 0] mm
+    base = mount face dir -z at [0, 0, 0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

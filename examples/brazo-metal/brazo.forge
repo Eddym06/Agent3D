@@ -1,0 +1,550 @@
+forgedown 1
+// Brazo de escritorio en aluminio 6061, 5 ejes y garra de tres dedos. Borrador de diseño.
+// Cero de las juntas: brazo vertical, antebrazo hacia +X, garra hacia abajo.
+assembly dedo "Dedo de dos falanges" {
+  piece prox "Falange proximal" {
+    color "#c9ced6"
+    material aluminum
+    eje = add cylinder d 9 mm h 5 mm at [0, -5, 0] mm dir y
+    alma = add box [8, 5, 40] mm at [0, -2.5, -40] mm
+    codo = add cylinder d 9 mm h 5 mm at [0, -5, -40] mm dir y
+    cola = add box [8, 5, 5] mm at [-4, -2.5, -2.5] mm
+    vastago = add cylinder d 2 mm h 4.2 mm at [-7.9, -2.5, 0] mm dir -x
+    rotula = add sphere 4.5 mm at [-12, -2.5, 0] mm
+    pasador = cut cylinder d 3 mm h 7 mm at [0, -6, 0] mm dir y
+    paso = cut cylinder d 3 mm h 7 mm at [0, -6, -40] mm dir y
+  }
+  piece dist "Falange distal" {
+    color "#c9ced6"
+    material aluminum
+    codo = add cylinder d 9 mm h 5 mm at [0, 0.3, -40] mm dir y
+    alma = add box [7, 5, 35] mm at [0, 2.8, -75] mm
+    paso = cut cylinder d 3 mm h 7 mm at [0, -0.7, -40] mm dir y
+  }
+  piece yema "Yema blanda de TPU" {
+    color "#e07b39"
+    material tpu
+    almohada = add box [3.5, 9, 26] mm at [-5.25, 2.8, -74] mm
+  }
+  place prox at [0, 0, 0]
+  place dist at [0, 0, 0]
+  place yema at [0, 0, 0]
+  joint pegada = fixed dist yema
+  joint falange = revolute prox dist at [0, 0, -40] mm axis y limits -12.9 deg to 5.7 deg
+}
+assembly "Brazo metal" {
+  material aluminum
+  piece suelo "Base, placa inferior" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [200, 140, 5] mm r 10 mm at [0, 0, 0] mm
+    mesa = cut cylinder d 5.5 mm h 7 mm at [[-92, -62, -1], [-92, 62, -1], [92, -62, -1], [92, 62, -1]] mm dir z
+    columnas = cut cylinder d 4.3 mm h 7 mm at [[-30, -52, -1], [-30, 52, -1], [30, -52, -1], [30, 52, -1]] mm dir z
+    separadores = cut cylinder d 2.6 mm h 7 mm at [[-85.6, 26.4, -1], [-85.6, 49.6, -1], [-38.6, 26.4, -1], [-38.6, 49.6, -1]] mm dir z
+  }
+  piece columna0 "Columna M4 8 x 43" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    c = add cylinder d 9 mm h 43 mm at [-30, -52, 5] mm dir z
+    r = cut cylinder d 3.3 mm h 45 mm at [-30, -52, 4] mm dir z
+  }
+  piece columna1 "Columna M4 8 x 43" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    c = add cylinder d 9 mm h 43 mm at [-30, 52, 5] mm dir z
+    r = cut cylinder d 3.3 mm h 45 mm at [-30, 52, 4] mm dir z
+  }
+  piece columna2 "Columna M4 8 x 43" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    c = add cylinder d 9 mm h 43 mm at [30, -52, 5] mm dir z
+    r = cut cylinder d 3.3 mm h 45 mm at [30, -52, 4] mm dir z
+  }
+  piece columna3 "Columna M4 8 x 43" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    c = add cylinder d 9 mm h 43 mm at [30, 52, 5] mm dir z
+    r = cut cylinder d 3.3 mm h 45 mm at [30, 52, 4] mm dir z
+  }
+  piece techo "Base, placa del giro" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [100, 118, 6] mm r 10 mm at [2, 0, 48] mm
+    asiento = cut cylinder d 65.1 mm h 2.2 mm at [0, 0, 51.8] mm dir z
+    casquillos = add cylinder d 7 mm h 4.01 mm at [[-14.6, -5, 44], [-14.6, 5, 44], [34.9, -5, 44], [34.9, 5, 44]] mm dir z
+    servo = cut box [41.4, 20.6, 8] mm at [10.15, 0, 47] mm
+    tornillos = cut cylinder d 3.3 mm h 11 mm at [[-14.6, -5, 43], [-14.6, 5, 43], [34.9, -5, 43], [34.9, 5, 43]] mm dir z
+    columnas = cut cylinder d 4.3 mm h 8 mm at [[-30, -52, 47], [-30, 52, 47], [30, -52, 47], [30, 52, 47]] mm dir z
+    cables = cut cylinder d 12 mm h 8 mm at [[-38, 0, 47], [42, 25, 47]] mm dir z
+  }
+  piece servo_base "Servo DS3225 (base)" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 60 g
+    caja = add box [40.7, 19.7, 36.6] mm at [10.15, 0, 14.85] mm
+    orejas = add box [53.5, 19, 2.55] mm at [10.15, 0, 41.45] mm
+    torreta = add cylinder d 14.8 mm h 2.4 mm at [0, 0, 51.45] mm dir z
+    estria = add cylinder d 5.9 mm h 2.2 mm at [0, 0, 53.85] mm dir z
+    pasos = cut cylinder d 4.3 mm h 4 mm at [[-14.6, -5, 40.45], [-14.6, 5, 40.45], [34.9, -5, 40.45], [34.9, 5, 40.45]] mm dir z
+  }
+  piece rod_base "Rodamiento 6810-2RS 50x65x7" {
+    supply buy
+    color "#8d939c"
+    material steel
+    weighs 52 g
+    a = add cylinder d 65 mm h 7 mm at [0, 0, 52] mm dir z
+    i = cut cylinder d 50 mm h 9 mm at [0, 0, 51] mm dir z
+  }
+  piece esp32 "ESP32 DevKit V1" {
+    supply buy
+    color "#1f5f4a"
+    material abs
+    weighs 10.5 g
+    p = add box [51.5, 28, 1.6] mm at [-62, 38, 9] mm
+    c = add box [47.5, 24, 4.4] mm at [-62, 38, 10.6] mm
+    sep = add cylinder d 4 mm h 4 mm at [[-85.55, 26.2, 5], [-85.55, 49.8, 5], [-38.45, 26.2, 5], [-38.45, 49.8, 5]] mm dir z
+  }
+  piece buck6 "Reductor 6 V 15 A (Pololu D24V150F6)" {
+    supply buy
+    color "#1f5f4a"
+    material abs
+    weighs 19 g
+    p = add box [43.2, 31.8, 1.6] mm at [-62, -36, 9] mm
+    c = add box [39.2, 27.8, 9.4] mm at [-62, -36, 10.6] mm
+    sep = add cylinder d 4 mm h 4 mm at [[-81.4, -49.7, 5], [-81.4, -22.3, 5], [-42.6, -49.7, 5], [-42.6, -22.3, 5]] mm dir z
+  }
+  piece reg5 "Reductor 5 V 0,5 A (Pololu D24V5F5)" {
+    supply buy
+    color "#1f5f4a"
+    material abs
+    weighs 0.6 g
+    p = add box [12.7, 10.2, 1.6] mm at [-8, -38, 9] mm
+    c = add box [8.7, 6.2, 2.4] mm at [-8, -38, 10.6] mm
+    sep = add cylinder d 4 mm h 4 mm at [[-12.15, -40.9, 5], [-12.15, -35.1, 5], [-3.85, -40.9, 5], [-3.85, -35.1, 5]] mm dir z
+  }
+  piece condensador "Condensador 2200 uF 16 V" {
+    supply buy
+    color "#2b3a67"
+    material abs
+    weighs 5 g
+    c = add cylinder d 13 mm h 26 mm at [58, -30, 5] mm dir z
+  }
+  piece fusible "Portafusible con fusible de 10 A" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 12 g
+    p = add box [32, 12, 14] mm at [60, 30, 5] mm
+  }
+  piece jack "Entrada de 12 V (jack 5,5 x 2,1)" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 6 g
+    p = add box [14, 12, 12] mm at [-93, 0, 5] mm
+  }
+  piece torreta "Torreta, plato de giro" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [76, 112, 6] mm r 8 mm at [10, 0, 60.55] mm
+    espiga = add cylinder d 49.9 mm h 7.6 mm at [0, 0, 53] mm dir z
+    hueco = cut cylinder d 26 mm h 7.55 mm at [0, 0, 53] mm dir z
+    centro = cut cylinder d 7 mm h 8 mm at [0, 0, 60] mm dir z
+    disco = cut cylinder d 3.4 mm h 8 mm at [[7, 0, 59.5], [-7, 0, 59.5], [0, 7, 59.5], [0, -7, 59.5]] mm dir z
+    cabezas = cut cylinder d 6 mm h 3.5 mm at [[7, 0, 63.5], [-7, 0, 63.5], [0, 7, 63.5], [0, -7, 63.5]] mm dir z
+    lados = cut cylinder d 3.4 mm h 8 mm at [[-18, -49.55, 59.5], [-18, 49.55, 59.5], [38, -49.55, 59.5], [38, 49.55, 59.5]] mm dir z
+    cables = cut cylinder d 10 mm h 8 mm at [[24, 32, 59.5], [24, -32, 59.5]] mm dir z
+  }
+  piece disco_base "Disco 25T (base)" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    weighs 2.5 g
+    cubo = add cylinder d 9 mm h 2 mm at [0, 0, 56.05] mm dir z
+    plato = add cylinder d 20 mm h 2.5 mm at [0, 0, 58.05] mm dir z
+    estria = cut cylinder d 6 mm h 2.1 mm at [0, 0, 55.95] mm dir z
+    roscas = cut cylinder d 2.6 mm h 6 mm at [[7, 0, 55.45], [-7, 0, 55.45], [0, 7, 55.45], [0, -7, 55.45]] mm dir z
+  }
+  piece lado_a "Torreta, placa del servo" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [68, 5, 41.45] mm at [10, 49.55, 66.55] mm
+    servo = cut box [41.4, 7, 20.6] mm at [10.15, 49.5, 81.7] mm
+    tornillos = cut cylinder d 3.3 mm h 8 mm at [[-14.6, 46, 87], [-14.6, 46, 97], [34.9, 46, 87], [34.9, 46, 97]] mm dir y
+    pie = cut cylinder d 2.5 mm h 9 mm at [[-18, 49.55, 65.5], [38, 49.55, 65.5]] mm dir z
+  }
+  piece lado_b "Torreta, placa del apoyo" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [68, 5, 41.45] mm at [10, -49.55, 66.55] mm
+    boss = add cylinder d 9 mm h 11.55 mm at [0, -47.05, 92] mm dir y
+    espiga = add cylinder d 4.95 mm h 4.5 mm at [0, -35.5, 92] mm dir y
+    alivio = cut slot length 24 mm width 14 mm h 8 mm at [22, -53, 92] mm dir y
+    pie = cut cylinder d 2.5 mm h 9 mm at [[-18, -49.55, 65.5], [38, -49.55, 65.5]] mm dir z
+  }
+  piece servo_hombro "Servo DS3235 (hombro)" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 65 g
+    caja = add box [40.7, 36.6, 19.7] mm at [10.15, 62.9, 82.15] mm
+    orejas = add box [53.5, 2.55, 19] mm at [10.15, 53.325, 82.5] mm
+    torreta = add cylinder d 14.8 mm h 2.4 mm at [0, 44.6, 92] mm dir -y
+    estria = add cylinder d 5.9 mm h 2.2 mm at [0, 42.2, 92] mm dir -y
+    pasos = cut cylinder d 4.3 mm h 5 mm at [[-14.6, 50.6, 87], [-14.6, 50.6, 97], [34.9, 50.6, 87], [34.9, 50.6, 97]] mm dir y
+  }
+  piece disco_hombro "Disco 25T (hombro)" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    weighs 2.5 g
+    cubo = add cylinder d 9 mm h 2 mm at [0, 40, 92] mm dir -y
+    plato = add cylinder d 20 mm h 2.5 mm at [0, 38, 92] mm dir -y
+    estria = cut cylinder d 6 mm h 2.1 mm at [0, 40.1, 92] mm dir -y
+    roscas = cut cylinder d 2.6 mm h 6 mm at [[7, 40.6, 92], [-7, 40.6, 92], [0, 40.6, 99], [0, 40.6, 85]] mm dir -y
+  }
+  piece brazo_a "Brazo, placa A" {
+    color "#c9ced6"
+    material aluminum
+    alma = add box [36, 5, 110] mm at [0, 33, 92] mm
+    pie = add cylinder d 36 mm h 5 mm at [0, 30.5, 92] mm dir y
+    codo = add cylinder d 36 mm h 5 mm at [0, 30.5, 202] mm dir y
+    disco = cut cylinder d 3.4 mm h 7 mm at [[7, 29.5, 92], [-7, 29.5, 92], [0, 29.5, 99], [0, 29.5, 85]] mm dir y
+    cabezas = cut cylinder d 6 mm h 2.5 mm at [[7, 30.5, 92], [-7, 30.5, 92], [0, 30.5, 99], [0, 30.5, 85]] mm dir y
+    servo = cut box [20.6, 8, 41.4] mm at [0, 33, 171.15] mm
+    tornillos = cut cylinder d 3.3 mm h 7 mm at [[-5, 29.5, 216.6], [-5, 29.5, 167.1], [5, 29.5, 216.6], [5, 29.5, 167.1]] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[-11, 29.5, 127], [11, 29.5, 127]] mm dir y
+    alivio_int = cut slot length 18 mm width 7 mm h 2.5 mm at [13, 30.5, 150] mm dir y
+    alivio_int2 = cut slot length 18 mm width 7 mm h 2.5 mm at [-13, 30.5, 150] mm dir y
+  }
+  piece brazo_b "Brazo, placa B" {
+    color "#c9ced6"
+    material aluminum
+    alma = add box [36, 5, 110] mm at [0, -33, 92] mm
+    pie = add cylinder d 36 mm h 5 mm at [0, -35.5, 92] mm dir y
+    codo = add cylinder d 36 mm h 5 mm at [0, -35.5, 202] mm dir y
+    rodamiento = cut cylinder d 10.05 mm h 4 mm at [0, -34.5, 92] mm dir y
+    labio = cut cylinder d 7 mm h 2 mm at [0, -36, 92] mm dir y
+    boss = add cylinder d 9 mm h 11.55 mm at [0, -30.5, 202] mm dir y
+    espiga = add cylinder d 4.95 mm h 4.5 mm at [0, -18.95, 202] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[-11, -36.5, 127], [11, -36.5, 127]] mm dir y
+    alivio_int = cut slot length 24 mm width 12 mm h 2.5 mm at [0, -33, 187] mm dir y
+  }
+  piece barra_brazo "Travesaño del brazo" {
+    color "#c9ced6"
+    material aluminum
+    b = add box [30, 61, 10] mm at [0, 0, 122] mm
+    roscas_a = cut cylinder d 2.5 mm h 9 mm at [[-11, 22, 127], [11, 22, 127]] mm dir y
+    roscas_b = cut cylinder d 2.5 mm h 9 mm at [[-11, -31, 127], [11, -31, 127]] mm dir y
+    hueco = cut box [10, 40, 12] mm r 3 mm at [0, 0, 121] mm
+  }
+  piece rod_hombro "Rodamiento MR105ZZ (hombro)" {
+    supply buy
+    color "#8d939c"
+    material steel
+    weighs 1.3 g
+    a = add cylinder d 10 mm h 4 mm at [0, -34.5, 92] mm dir y
+    i = cut cylinder d 5 mm h 6 mm at [0, -35.5, 92] mm dir y
+  }
+  piece servo_codo "Servo DS3225 (codo)" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 60 g
+    caja = add box [19.7, 36.6, 40.7] mm at [0, 46.35, 171.5] mm
+    orejas = add box [19, 2.55, 53.5] mm at [0, 36.775, 165.1] mm
+    torreta = add cylinder d 14.8 mm h 2.4 mm at [0, 28.05, 202] mm dir -y
+    estria = add cylinder d 5.9 mm h 2.2 mm at [0, 25.65, 202] mm dir -y
+    pasos = cut cylinder d 4.3 mm h 5 mm at [[-5, 34.05, 216.6], [-5, 34.05, 167.1], [5, 34.05, 216.6], [5, 34.05, 167.1]] mm dir y
+  }
+  piece disco_codo "Disco 25T (codo)" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    weighs 2.5 g
+    cubo = add cylinder d 9 mm h 2 mm at [0, 23.45, 202] mm dir -y
+    plato = add cylinder d 20 mm h 2.5 mm at [0, 21.45, 202] mm dir -y
+    estria = cut cylinder d 6 mm h 2.1 mm at [0, 23.55, 202] mm dir -y
+    roscas = cut cylinder d 2.6 mm h 6 mm at [[7, 24.05, 202], [-7, 24.05, 202], [0, 24.05, 209], [0, 24.05, 195]] mm dir -y
+  }
+  piece antebrazo_a "Antebrazo, placa A" {
+    color "#c9ced6"
+    material aluminum
+    alma = add box [115, 5, 34] mm at [57.5, 16.45, 185] mm
+    pie = add cylinder d 34 mm h 5 mm at [0, 13.95, 202] mm dir y
+    punta = add cylinder d 34 mm h 5 mm at [115, 13.95, 202] mm dir y
+    disco = cut cylinder d 3.4 mm h 7 mm at [[7, 13, 202], [-7, 13, 202], [0, 13, 209], [0, 13, 195]] mm dir y
+    cabezas = cut cylinder d 6 mm h 2.5 mm at [[7, 13.95, 202], [-7, 13.95, 202], [0, 13.95, 209], [0, 13.95, 195]] mm dir y
+    servo = cut box [41.4, 8, 20.6] mm at [104.85, 16, 191.7] mm
+    tornillos = cut cylinder d 3.3 mm h 7 mm at [[80.1, 13, 197], [80.1, 13, 207], [129.6, 13, 197], [129.6, 13, 207]] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[44, 13, 212.5], [44, 13, 191.5]] mm dir y
+    alivio_int = cut slot length 40 mm width 7 mm h 2.5 mm at [50, 13.95, 213.5] mm dir y
+  }
+  piece antebrazo_b "Antebrazo, placa B" {
+    color "#c9ced6"
+    material aluminum
+    alma = add box [115, 5, 34] mm at [57.5, -16.45, 185] mm
+    pie = add cylinder d 34 mm h 5 mm at [0, -18.95, 202] mm dir y
+    punta = add cylinder d 34 mm h 5 mm at [115, -18.95, 202] mm dir y
+    rodamiento = cut cylinder d 10.05 mm h 4 mm at [0, -17.95, 202] mm dir y
+    labio = cut cylinder d 7 mm h 2 mm at [0, -19.5, 202] mm dir y
+    boss = add cylinder d 9 mm h 11.35 mm at [115, -13.95, 202] mm dir y
+    espiga = add cylinder d 4.95 mm h 3.9 mm at [115, -2.6, 202] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[44, -20, 212.5], [44, -20, 191.5]] mm dir y
+    alivio = cut slot length 44 mm width 14 mm h 7 mm at [52, -20, 202] mm dir y
+  }
+  piece barra_ante "Travesaño del antebrazo" {
+    color "#c9ced6"
+    material aluminum
+    b = add box [12, 27.9, 26] mm at [44, 0, 189] mm
+    roscas_a = cut cylinder d 2.5 mm h 8 mm at [[44, 6, 212.5], [44, 6, 191.5]] mm dir y
+    roscas_b = cut cylinder d 2.5 mm h 8 mm at [[44, -14, 212.5], [44, -14, 191.5]] mm dir y
+    paso = cut slot length 8 mm width 7 mm h 30 mm at [44, -15, 202] mm dir y
+  }
+  piece rod_codo "Rodamiento MR105ZZ (codo)" {
+    supply buy
+    color "#8d939c"
+    material steel
+    weighs 1.3 g
+    a = add cylinder d 10 mm h 4 mm at [0, -17.95, 202] mm dir y
+    i = cut cylinder d 5 mm h 6 mm at [0, -19, 202] mm dir y
+  }
+  piece servo_muneca "Servo DS3225 (muñeca)" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 60 g
+    caja = add box [40.7, 36.6, 19.7] mm at [104.85, 29.8, 192.15] mm
+    orejas = add box [53.5, 2.55, 19] mm at [104.85, 20.225, 192.5] mm
+    torreta = add cylinder d 14.8 mm h 2.4 mm at [115, 11.5, 202] mm dir -y
+    estria = add cylinder d 5.9 mm h 2.2 mm at [115, 9.1, 202] mm dir -y
+    pasos = cut cylinder d 4.3 mm h 5 mm at [[80.1, 17.5, 197], [80.1, 17.5, 207], [129.6, 17.5, 197], [129.6, 17.5, 207]] mm dir y
+  }
+  piece disco_muneca "Disco 25T (muñeca)" {
+    supply buy
+    color "#8d939c"
+    material aluminum
+    weighs 2.5 g
+    cubo = add cylinder d 9 mm h 2 mm at [115, 6.9, 202] mm dir -y
+    plato = add cylinder d 20 mm h 2.5 mm at [115, 4.9, 202] mm dir -y
+    estria = cut cylinder d 6 mm h 2.1 mm at [115, 7, 202] mm dir -y
+    roscas = cut cylinder d 2.6 mm h 6 mm at [[122, 7.5, 202], [108, 7.5, 202], [115, 7.5, 209], [115, 7.5, 195]] mm dir -y
+  }
+  piece muneca "Muñeca, horquilla" {
+    color "#c9ced6"
+    material aluminum
+    oreja = add box [24, 5, 14] mm at [115, -0.1, 188] mm
+    redondo = add cylinder d 24 mm h 5 mm at [115, -2.6, 202] mm dir y
+    techo = add box [43, 21, 4] mm at [120.5, 0, 186] mm
+    pared_a = add box [4.5, 21, 24] mm at [101.25, 0, 163] mm
+    pared_b = add box [4.5, 21, 24] mm at [139.75, 0, 163] mm
+    repisa = add box [35, 21, 4] mm at [120.5, 0, 163] mm
+    ventana = cut box [23.4, 12.8, 6] mm at [120.4, 0, 162] mm
+    tornillos = cut cylinder d 1.7 mm h 6 mm at [[106.5, 0, 162], [134.3, 0, 162]] mm dir z
+    rodamiento = cut cylinder d 10.05 mm h 4 mm at [115, -2.6, 202] mm dir y
+    disco = cut cylinder d 2.6 mm h 8 mm at [[122, -3, 202], [108, -3, 202], [115, -3, 209], [115, -3, 195]] mm dir y
+  }
+  piece rod_muneca "Rodamiento MR105ZZ (muñeca)" {
+    supply buy
+    color "#8d939c"
+    material steel
+    weighs 1.3 g
+    a = add cylinder d 10 mm h 4 mm at [115, -2.6, 202] mm dir y
+    i = cut cylinder d 5 mm h 6 mm at [115, -3.6, 202] mm dir y
+  }
+  piece servo_giro "Servo MG90S (giro de muñeca)" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 12.6 g
+    caja = add box [22.8, 12.2, 22.5] mm at [120.4, 0, 163] mm
+    orejas = add box [32.5, 12.2, 2.5] mm at [120.4, 0, 167] mm
+    torreta = add cylinder d 11.8 mm h 4 mm at [115, 0, 159] mm dir z
+    pasos = cut cylinder d 2 mm h 6 mm at [[106.5, 0, 165], [134.3, 0, 165]] mm dir z
+  }
+  piece brazo_giro "Brazo de servo (giro de muñeca)" {
+    supply buy
+    color "#e8e8e8"
+    material nylon
+    weighs 0.8 g
+    cubo = add cylinder d 7 mm h 4 mm at [115, 0, 154.8] mm dir z
+    pala = add box [22, 5, 1.6] mm at [116, 0, 154.8] mm
+  }
+  piece garra_techo "Garra, placa superior" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [38.5, 36, 4] mm r 4 mm at [113.75, 0, 150.8] mm
+    paredes = cut cylinder d 3.4 mm h 6 mm at [[96.5, -13, 149.8], [96.5, 13, 149.8], [131, -13, 149.8], [131, 13, 149.8]] mm dir z
+    pala = cut cylinder d 1.7 mm h 6 mm at [[123, 0, 149.8], [108, 0, 149.8]] mm dir z
+  }
+  piece garra_pared_a "Garra, pared del servo" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [4, 36, 39.8] mm at [96.5, 0, 111] mm
+    ventana = cut box [7, 12.8, 23.4] mm at [96.5, 0, 121.7] mm
+    tornillos = cut cylinder d 1.7 mm h 6 mm at [[93.5, 0, 119.5], [93.5, 0, 147.3]] mm dir x
+    roscas = cut cylinder d 2.5 mm h 7 mm at [[96.5, -13, 110], [96.5, -13, 144.8], [96.5, 13, 110], [96.5, 13, 144.8]] mm dir z
+  }
+  piece garra_pared_b "Garra, pared opuesta" {
+    color "#c9ced6"
+    material aluminum
+    p = add box [4, 36, 39.8] mm at [131, 0, 111] mm
+    alivio = cut box [6, 16, 23.8] mm at [131, 0, 119] mm
+    roscas = cut cylinder d 2.5 mm h 7 mm at [[131, -13, 110], [131, -13, 144.8], [131, 13, 110], [131, 13, 144.8]] mm dir z
+  }
+  piece palma "Garra, palma" {
+    color "#c9ced6"
+    material aluminum
+    p = add cylinder d 80 mm h 6 mm at [115, 0, 105] mm dir z
+    oreja00 = add box [9, 3, 16.5] mm turn 60 deg at [136.889, 24.313, 88.5] mm
+    oreja01 = add box [9, 3, 16.5] mm turn 60 deg at [129.441, 28.613, 88.5] mm
+    oreja10 = add box [9, 3, 16.5] mm turn 180 deg at [83, 6.8, 88.5] mm
+    oreja11 = add box [9, 3, 16.5] mm turn 180 deg at [83, -1.8, 88.5] mm
+    oreja20 = add box [9, 3, 16.5] mm turn 300 deg at [125.111, -31.113, 88.5] mm
+    oreja21 = add box [9, 3, 16.5] mm turn 300 deg at [132.559, -26.813, 88.5] mm
+    paso = cut cylinder d 6.6 mm h 8 mm at [115, 0, 104] mm dir z
+    paredes = cut cylinder d 3.4 mm h 8 mm at [[96.5, -13, 104], [96.5, 13, 104], [131, -13, 104], [131, 13, 104]] mm dir z
+    aligerado = cut cylinder d 14 mm h 8 mm at [[145, 0, 104], [100, 26, 104], [100, -26, 104]] mm dir z
+  }
+  piece servo_garra "Servo MG90S (garra)" {
+    supply buy
+    color "#23262b"
+    material abs
+    weighs 12.6 g
+    caja = add box [22.5, 12.2, 22.8] mm at [93.75, 0, 122] mm
+    orejas = add box [2.5, 12.2, 32.5] mm at [99.75, 0, 117.15] mm
+    torreta = add cylinder d 11.8 mm h 4 mm at [105, 0, 128] mm dir x
+    pasos = cut cylinder d 2 mm h 6 mm at [[97, 0, 119.5], [97, 0, 147.3]] mm dir x
+  }
+  piece manivela "Manivela de la garra" {
+    supply buy
+    color "#8d939c"
+    material steel
+    weighs 1 g
+    cubo = add cylinder d 7 mm h 4.2 mm at [109, 0, 128] mm dir x
+    pala = add box [1.6, 13.5, 5] mm at [112.4, 3.75, 125.5] mm
+    muñon = add cylinder d 2 mm h 3.6 mm at [113.2, 8, 128] mm dir x
+  }
+  piece embolo "Émbolo, plato superior y vástago" {
+    color "#c9ced6"
+    material aluminum
+    plato = add cylinder d 44 mm h 3 mm at [115, 0, 95.4] mm dir z
+    vastago = add cylinder d 6 mm h 23.61 mm at [115, 0, 98.4] mm dir z
+    corredera = add box [3.2, 15.5, 11] mm at [115, 4.75, 122] mm
+    ranura = cut box [6, 6.5, 3] mm at [115, 7.25, 126.5] mm
+    nucleo = add cylinder d 14 mm h 4.8 mm at [115, 0, 90.6] mm dir z
+  }
+  piece plato_bajo "Émbolo, plato inferior" {
+    color "#c9ced6"
+    material aluminum
+    plato = add cylinder d 44 mm h 3 mm at [115, 0, 87.6] mm dir z
+  }
+  use d0 = dedo
+  use d1 = dedo
+  use d2 = dedo
+  place suelo at [0, 0, 0]
+  place columna0 at [0, 0, 0]
+  place columna1 at [0, 0, 0]
+  place columna2 at [0, 0, 0]
+  place columna3 at [0, 0, 0]
+  place techo at [0, 0, 0]
+  place servo_base at [0, 0, 0]
+  place rod_base at [0, 0, 0]
+  place esp32 at [0, 0, 0]
+  place buck6 at [0, 0, 0]
+  place reg5 at [0, 0, 0]
+  place condensador at [0, 0, 0]
+  place fusible at [0, 0, 0]
+  place jack at [0, 0, 0]
+  place torreta at [0, 0, 0]
+  place disco_base at [0, 0, 0]
+  place lado_a at [0, 0, 0]
+  place lado_b at [0, 0, 0]
+  place servo_hombro at [0, 0, 0]
+  place disco_hombro at [0, 0, 0]
+  place brazo_a at [0, 0, 0]
+  place brazo_b at [0, 0, 0]
+  place barra_brazo at [0, 0, 0]
+  place rod_hombro at [0, 0, 0]
+  place servo_codo at [0, 0, 0]
+  place disco_codo at [0, 0, 0]
+  place antebrazo_a at [0, 0, 0]
+  place antebrazo_b at [0, 0, 0]
+  place barra_ante at [0, 0, 0]
+  place rod_codo at [0, 0, 0]
+  place servo_muneca at [0, 0, 0]
+  place disco_muneca at [0, 0, 0]
+  place muneca at [0, 0, 0]
+  place rod_muneca at [0, 0, 0]
+  place servo_giro at [0, 0, 0]
+  place brazo_giro at [0, 0, 0]
+  place garra_techo at [0, 0, 0]
+  place garra_pared_a at [0, 0, 0]
+  place garra_pared_b at [0, 0, 0]
+  place palma at [0, 0, 0]
+  place servo_garra at [0, 0, 0]
+  place manivela at [0, 0, 0]
+  place embolo at [0, 0, 0]
+  place plato_bajo at [0, 0, 0]
+  place d0 at [131, 27.713, 93] mm turn 60 deg
+  place d1 at [83, 0, 93] mm turn 180 deg
+  place d2 at [131, -27.713, 93] mm turn 300 deg
+  joint f_columna0 = fixed suelo columna0
+  joint f_columna1 = fixed suelo columna1
+  joint f_columna2 = fixed suelo columna2
+  joint f_columna3 = fixed suelo columna3
+  joint f_techo = fixed columna0 techo
+  joint f_servo_base = fixed techo servo_base
+  joint f_rod_base = fixed techo rod_base
+  joint f_esp32 = fixed suelo esp32
+  joint f_buck6 = fixed suelo buck6
+  joint f_reg5 = fixed suelo reg5
+  joint f_condensador = fixed suelo condensador
+  joint f_fusible = fixed suelo fusible
+  joint f_jack = fixed suelo jack
+  joint f_disco_base = fixed torreta disco_base
+  joint f_lado_a = fixed torreta lado_a
+  joint f_lado_b = fixed torreta lado_b
+  joint f_servo_hombro = fixed lado_a servo_hombro
+  joint f_disco_hombro = fixed brazo_a disco_hombro
+  joint f_barra_brazo = fixed brazo_a barra_brazo
+  joint f_rod_hombro = fixed brazo_b rod_hombro
+  joint f_servo_codo = fixed brazo_a servo_codo
+  joint f_disco_codo = fixed antebrazo_a disco_codo
+  joint f_barra_ante = fixed antebrazo_a barra_ante
+  joint f_rod_codo = fixed antebrazo_b rod_codo
+  joint f_servo_muneca = fixed antebrazo_a servo_muneca
+  joint f_disco_muneca = fixed muneca disco_muneca
+  joint f_rod_muneca = fixed muneca rod_muneca
+  joint f_servo_giro = fixed muneca servo_giro
+  joint f_brazo_giro = fixed garra_techo brazo_giro
+  joint f_garra_pared_a = fixed garra_techo garra_pared_a
+  joint f_garra_pared_b = fixed garra_techo garra_pared_b
+  joint f_palma = fixed garra_pared_a palma
+  joint f_servo_garra = fixed garra_pared_a servo_garra
+  joint f_plato_bajo = fixed embolo plato_bajo
+  joint base = revolute techo torreta at [0, 0, 56] mm axis z limits -90 deg to 90 deg
+  joint hombro = revolute torreta brazo_a at [0, 35.5, 92] mm axis y limits -30 deg to 75 deg
+  joint ab_hombro = fixed brazo_a brazo_b
+  joint codo = revolute brazo_a antebrazo_a at [0, 18.95, 202] mm axis y limits -60 deg to 70 deg
+  joint ab_ante = fixed antebrazo_a antebrazo_b
+  joint muneca = revolute antebrazo_a muneca at [115, 2.4, 202] mm axis y limits -90 deg to 40 deg
+  joint giro = revolute muneca garra_techo at [115, 0, 154.8] mm axis z limits -90 deg to 90 deg
+  joint manivela = revolute garra_pared_a manivela at [115, 0, 128] mm axis x limits -38.6 deg to 17.1 deg
+  joint embolo = slider palma embolo at [115, 0, 93] mm axis z limits -5.4 mm to 2.4 mm
+  joint dedo0 = revolute palma d0.prox on d0.prox.pasador.side limits -25.7 deg to 11.4 deg
+  joint dedo1 = revolute palma d1.prox on d1.prox.pasador.side limits -25.7 deg to 11.4 deg
+  joint dedo2 = revolute palma d2.prox on d2.prox.pasador.side limits -25.7 deg to 11.4 deg
+  couple c_manivela = rack manivela embolo radius 8 mm
+  couple c_dedo0 = rack dedo0 embolo radius 12 mm
+  couple c_falange0 = ratio dedo0 d0.falange 0.5
+  couple c_dedo1 = rack dedo1 embolo radius 12 mm
+  couple c_falange1 = ratio dedo1 d1.falange 0.5
+  couple c_dedo2 = rack dedo2 embolo radius 12 mm
+  couple c_falange2 = ratio dedo2 d2.falange 0.5
+}

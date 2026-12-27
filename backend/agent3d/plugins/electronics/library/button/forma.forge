@@ -1,0 +1,15 @@
+forgedown 1
+// @título: Pulsador de 6 × 6 mm (comprado)
+// @montaje: Origen en el centro de la base; la tecla mira a +Z y las patas bajan hacia -Z.
+// @caras: cuerpo.base (cara de abajo). Para que la tecla asome por una tapa, agujero de 4 mm.
+assembly "Pulsador" {
+  piece cuerpo "Pulsador" {
+    supply buy
+    material abs
+    weighs 0.3 g
+    caja = add box [6, 6, 3.4] mm at [0, 0, 0] mm
+    tecla = add cylinder d 3.4 mm h 4.3 mm at [0, 0, 0] mm
+    base = mount face dir -z at [0, 0, 0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

@@ -1,5 +1,5 @@
 /** Contrato entre el visor (plugin viewer) y los demás plugins. Nadie más toca three.js directamente sobre la escena. */
-import type { BufferGeometry, Camera as ThreeCamera, Material, Object3D, Scene, WebGLRenderer } from "three";
+import type { Box3, BufferGeometry, Camera as ThreeCamera, Group, Material, Object3D, Scene, WebGLRenderer } from "three";
 import type { Camera, Pose } from "./contract.gen";
 
 export type Vec3 = [number, number, number];
@@ -33,6 +33,10 @@ export interface SceneApi {
   anchor(part: string, face?: string | null): Vec3 | null;
   pick(clientX: number, clientY: number): PickHit | null;
   capture(opts: CaptureOptions): Promise<Blob>;
+  /** Lo que ocupa todo lo visible, mm. */
+  worldBox(): Box3;
+  /** Dibuja en unas gafas. `rig` lleva la cabeza y las manos (metros, Y arriba) a la escena; `each` se llama en cada fotograma. Devuelve cómo volver a la pantalla. */
+  presentXr(session: XRSession, rig: Group, each: () => void): Promise<() => void>;
 }
 
 type Ready = (scene: SceneApi) => void | (() => void);

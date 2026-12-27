@@ -1,7 +1,7 @@
 // Las placas emuladas al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
 //   load     {program, board, id}          programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero.
-//                                          Un ESP32 necesita que el primer argumento sea la carpeta de su emulador
-//   run      {until, watch, i2c, serial, devices, sense}   corre hasta ese instante (µs) y cuenta lo que pasó
+//                                          Un ESP32 y un STM32 necesitan la carpeta de su emulador: --esp=… y --stm=…
+//   run      {until, watch, i2c, serial, devices, sense, net}   corre hasta ese instante (µs) y cuenta lo que pasó
 //   reset                                  botón de reinicio
 // Con un circuito, varias placas comparten reloj con él y se le habla así:
 //   circuit  {spec, pins, ask, keep}       lo que calcula `solver.mjs`, qué pines van a él y qué hay que contar en cada tramo
@@ -16,6 +16,7 @@ console.log = console.error;
 const MAX_EVENTS = 5000; // por tramo: un programa que mueva pines sin parar no puede llenar la memoria
 const { AvrBoard } = await import("./avr.mjs");
 const { EspBoard, chipOf, loadEspEmu } = await import("./esp.mjs");
+const { StmBoard, isStm, loadStmEmu } = await import("./stm.mjs");
 const { Devices } = await import("./devices.mjs");
 const { Rig } = await import("./rig.mjs");
 
@@ -38,8 +39,9 @@ class Seat {
 
   use(board) { this.board = board; this.devices = new Devices(board, this.i2c); }
 
-  load(program, board) {
+  async load(program, board) {
     if (chipOf(board)) this.use(new EspBoard(espressif, this.hooks));
+    else if (isStm(board)) this.use(new StmBoard(await bluepill.fresh(), this.hooks));
     this.board.load(program, board);
   }
 
@@ -65,24 +67,29 @@ class Seat {
     if (order.sense) devices.sense(order.sense);
     devices.step();
     if (order.serial) this.board.sendSerial(order.serial);
+    if (order.net) this.board.network?.(order.net);
   }
 
   report() {
     const pins = this.board.pins(), text = JSON.stringify(pins), reply = { t: this.board.now(), ...this.out, devices: this.devices.report() };
     if (text !== this.lastPins) reply.pins = pins;
     this.lastPins = text;
+    const net = this.board.radio?.report();
+    if (net) reply.net = net;
     this.fresh();
     return reply;
   }
 }
 
-const espressif = process.argv[2] ? await loadEspEmu(process.argv[2]) : null;
+const folder = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const espressif = folder("esp") ? await loadEspEmu(folder("esp")) : null;
+const bluepill = folder("stm") ? await loadStmEmu(folder("stm")) : null;
 const seats = new Map();
 const seat = (id = "") => seats.get(id) ?? seats.set(id, new Seat()).get(id);
 let rig = null;
 
 const orders = {
-  load: ({ program, board, id }) => (seat(id).load(Buffer.from(program, "base64"), board), {}),
+  load: async ({ program, board, id }) => (await seat(id).load(Buffer.from(program, "base64"), board), {}),
   reset: ({ id }) => { if (rig && id === undefined) { for (const s of seats.values()) s.reset(); rig.restart(); } else seat(id).reset(); return {}; },
   circuit: (order) => { rig = new Rig(seats, order, order.keep ? rig : null); return { sizes: rig.engine.sizes }; },
   run: (order) => {
@@ -98,7 +105,7 @@ answer({ ready: true });
 for await (const line of readline.createInterface({ input: process.stdin })) {
   try {
     const order = JSON.parse(line);
-    answer(orders[order.op](order));
+    answer(await orders[order.op](order));
   } catch (error) {
     answer({ error: String(error?.message ?? error) });
   }

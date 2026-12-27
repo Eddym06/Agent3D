@@ -31,7 +31,8 @@ function mount(scene: SceneApi, circuit: Circuit, catalog: Catalog, look: Group 
     if (ready) models.set(id, ready);
     else if (c.pose) {
       const wired = new Set(Object.values(circuit.wires).flatMap((w) => [w.from, w.to]).filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)));
-      const m = hasModel(c.type) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); arrived(id); scene.invalidate(); }) : build(spec, c, space.get(id));
+      const flat = c.part === plate && space.get(id); // En una placa importada manda la huella de KiCad, no el cuerpo con patas largas
+      const m = hasModel(c.type) && !(spec.kind === "device" && flat) ? libraryModel(c.type, spec, c, wired, () => { m.update(benchOf()?.components[id] ?? null); arrived(id); scene.invalidate(); }) : build(spec, c, space.get(id));
       models.set(id, m);
       root.add(m.group);
     }

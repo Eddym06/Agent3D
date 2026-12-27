@@ -1,0 +1,42 @@
+{
+ "componente": "Pulsador táctil de 6 × 6 mm (tipo B3F-1000): base negra con 4 remaches de esquina, tapa metálica estampada, botón redondo negro móvil (nodo tecla, baja 0,25 mm) y 4 patas en gancho. 1–2 unidos y 3–4 unidos por dentro",
+ "unidades": "mm",
+ "origen": "Centro de la base del cuerpo donde toca la placa (z = 0); el pulsador sube hacia +Z hasta z = 4,3 mm y las 4 patas bajan hacia -Z en rejilla 6,5 × 4,5 mm.",
+ "medidas": {
+  "base": [6.0, 6.0],
+  "alto_total": 4.3,
+  "recorrido": 0.25,
+  "paso_x": 6.5,
+  "paso_y": 4.5,
+  "pata_bajada": 3.2
+ },
+ "limites": [
+  ["x", -4.1, 4.1],
+  ["y", -3.4, 3.4],
+  ["z", -3.4, 4.5]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "tecla": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "1": { "en": [3.25, -2.25, -3.2], "sale": [0, 0, -1] },
+  "2": { "en": [-3.25, -2.25, -3.2], "sale": [0, 0, -1] },
+  "3": { "en": [-3.25, 2.25, -3.2], "sale": [0, 0, -1] },
+  "4": { "en": [3.25, 2.25, -3.2], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [
+  { "nodo": "tecla", "corre": [0, 0, -1], "de": 0, "a": 0.25 }
+ ],
+ "luces": [],
+ "maximos": { "triangulos": 4000, "mallas": 6, "kB": 80 },
+ "fuentes": {
+  "base, alto_total, recorrido, paso_x, paso_y, conexion interna": "Hoja de datos Omron B3F-1000 (6 × 6 mm): base 6,0 × 6,0 mm, altura 4,3 ± 0,2 mm, recorrido (pretravel) 0,25 mm (+0,2/−0,1 mm), paso de pines 6,5 × 4,5 mm; terminales 1–2 unidos internamente y 3–4 unidos internamente (SPST-NO)"
+ },
+ "estimado": [
+  "altura de la tapa metálica estampada (z = 2,95..3,40 mm) y diámetro de los 4 remaches (Ø1,05 mm)",
+  "diámetro del botón redondo negro (Ø3,5 mm) con holgura radial de 0,20 mm en el cuello de la tapa",
+  "geometría del codo/gancho de retención de las 4 patas (sobresale hasta ±3,85 mm) y bajada de punta (3,2 mm)"
+ ]
+}

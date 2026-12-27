@@ -6,6 +6,7 @@ Abrir un proyecto no compila ni arranca nada: hace falta electronics.start.
 
 from __future__ import annotations
 
+import difflib
 import json
 import math
 import re
@@ -46,10 +47,26 @@ NOTE = "Es una estimación: calcula tensiones y corrientes con cifras de hoja o 
 _COLORS = {"source": "red", "ground": "black", "sda": "blue", "scl": "yellow"}
 
 
-@command("electronics.catalog", "Catálogo de componentes")
-def catalog_(ctx: Context) -> dict[str, Any]:
-    """Los componentes que se pueden simular, con sus pines, propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear. `devices`: las piezas sueltas (resistencia, diodo, transistor...) y sus cifras para electronics.transient."""
-    return {"types": load(ctx.doc).known, "devices": piezas.catalog(), "note": NOTE}
+class CatalogParams(Params):
+    types: list[str] = Field([], max_length=12, description="Fichas enteras de estos: pines, propiedades, medidas y fuentes. Vacío = la lista")
+
+
+@command("electronics.catalog", "Catálogo de componentes", examples=[{}, {"types": ["servo_sg90", "hc_sr04"]}])
+def catalog_(ctx: Context, p: CatalogParams) -> dict[str, Any]:
+    """Los componentes que se pueden simular. Sin `types`, la lista: nombre, clase y pines. Antes de cablear, pide la ficha de los que uses: dice qué es cada pin,
+    dónde está el origen, hacia dónde mira y qué cifras son supuestas (`assumed`). `devices` son las piezas sueltas de electronics.transient, con sus cifras."""
+    known, parts = load(ctx.doc).known, piezas.catalog()
+    if p.types == ["*"]:  # La pantalla los quiere todos
+        return {"types": known, "devices": parts, "note": NOTE}
+    if p.types:
+        if missing := [x for x in p.types if x not in known and x not in parts]:
+            near = [y for x in missing for y in difflib.get_close_matches(x, [*known, *parts], 4, 0.4)]
+            raise A3DError("component_type", f"No hay ningún componente «{missing[0]}» en el catálogo.", status=404, details={"similar": near},
+                           hint=f"¿Querías decir {', '.join(near)}?" if near else "Mira la lista con electronics.catalog sin `types`.")
+        return {"types": {x: known[x] for x in p.types if x in known}, "devices": {x: parts[x] for x in p.types if x in parts}, "note": NOTE}
+    return {"types": {k: {"name": v["name"], "kind": v["kind"], "pins": " ".join(v["pins"]) if len(v["pins"]) <= 20 else f"{len(v['pins'])} pines"} for k, v in known.items()},
+            "devices": {k: {"name": v["name"], "pins": " ".join(v["pins"])} for k, v in parts.items()},
+            "note": "Lista resumida: con `types` salen las fichas enteras, con qué es cada pin."}
 
 
 class ComponentIn(Params):
@@ -57,10 +74,10 @@ class ComponentIn(Params):
 
     type: str | None = Field(None, description="Tipo del catálogo. Obligatorio si es nuevo")
     name: str | None = None
-    part: str | None = Field(None, description="Pieza a la que va unido. Sin `pose`, esa pieza ya es su forma y no se dibuja otra")
-    pose: Pose | None = Field(None, description="Dónde va su modelo, mm: en los ejes de `part` si la hay; si no, en el mundo. Sin ninguno, delante del conjunto")
+    part: str | None = Field(None, description="Pieza a la que va unido. Sin `pose`, esa pieza ya es su forma")
+    pose: Pose | None = Field(None, description="Dónde va, mm: en los ejes de `part` si la hay; si no, en el mundo")
     props: dict[str, float | str] | None = None
-    drives: Drives | None = Field(None, description="Junta que mueve un servo o un motor: valor de la junta = scale × ángulo + offset. Con un motor, scale es 1 ÷ reducción")
+    drives: Drives | None = Field(None, description="Junta que mueve: valor = scale × ángulo + offset. Con un motor, scale es 1 ÷ reducción")
 
 
 class ProgramIn(Params):
@@ -71,15 +88,14 @@ class ApplyParams(Params):
     components: dict[str, ComponentIn] = Field({}, description="Identificador → componente. Los que ya existen se cambian")
     wires: dict[str, Wire] = Field({}, description="Identificador → {from, to}. Cada extremo es componente.PIN")
     programs: dict[str, ProgramIn] = Field({}, description="Identificador de la placa → programa")
-    types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor")
-    remove: list[str] = Field([], description="Componentes, cables o tipos propios que se quitan, con lo que llevan")
+    types: dict[str, dict[str, Any]] = Field({}, description="Tipos propios: identificador → ficha como las del catálogo. `kind`: servo, motor, battery, driver o sensor")
+    remove: list[str] = Field([], description="Componentes, cables o tipos que se quitan")
     replace: bool = Field(False, description="Empezar de cero")
 
 
 _EXAMPLE = {
     "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}},
     "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}},
-    "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}},
 }
 
 
@@ -252,7 +268,7 @@ def sectors(scan: list[int]) -> list[int | None]:
 
 @command("electronics.read", "Leer el montaje encendido", blocking=True, examples=[{"seconds": 3}])
 def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
-    """Qué hace el montaje: pines, monitor serie, pantallas, servos, sensores, tensiones, corrientes, °C, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha.
+    """Qué hace el montaje: pines, monitor serie, pantallas, servos, sensores, tensiones, corrientes, °C y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha.
     Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los
     textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa."""
     live, bench = running(ctx.app)

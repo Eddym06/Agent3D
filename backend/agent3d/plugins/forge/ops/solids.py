@@ -12,7 +12,7 @@ from nanocct.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 from ...retouch import SCREWS, solid
 from ...retouch import build as old
 from .. import bind as b
-from ..body import Body, moved, named, renamed
+from ..body import Body, moved, named, renamed, sound
 from ..engine import MAX_COPIES, Drawn, Engine
 from ..evaluate import Wrong
 from ..registry import PLACE, SHAPES, Entry, Field, op
@@ -50,7 +50,7 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
             raise Wrong("esa forma no da un sólido sano.", "Revisa las medidas y el orden de los puntos.") from exc
         if a.center and high is not None:
             m[:3, 3] -= m[:3, 2] * k * high / 2
-        if not solid._ok(drawn.shape):
+        if not sound(drawn.shape):
             raise Wrong("esa forma no da un sólido sano.", "Revisa las medidas y el orden de los puntos.")
         bodies.append(e.named(step, drawn, k * long if has_h else 0.0, m))
     tool = e.merge(e.many(step, bodies))

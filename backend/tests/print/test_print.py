@@ -12,7 +12,7 @@ from build123d import Box, Cylinder, Pos
 
 from agent3d.core.geometry import GeometryStore
 from agent3d.core.models import Part
-from agent3d.plugins.print import explore, gcode, motion, opc, orca, programs
+from agent3d.plugins.print import cabin, explore, gcode, motion, opc, orca, programs
 from agent3d.plugins.print.check import Solid, best_orientations, check, rotation
 
 ARGS = {"material": "pla", "nozzle": 0.4, "layer": 0.2, "limit": 45, "bed": (256, 256, 256)}
@@ -445,11 +445,35 @@ def test_sees_each_failure():
     assert fast["flow"]["level"] == "medium"
 
 
+def slab(x0: float, x1: float, y0: float, y1: float, z: float) -> str:
+    """Una capa maciza con su borde y líneas a lo ancho (eje Y)."""
+    out = [f";LAYER_CHANGE\n;Z:{z:.2f}\nG1 Z{z:.2f} F600\nG1 X{x0} Y{y0} F6000\n;TYPE:Outer wall"]
+    out += [f"G1 X{x} Y{y} E1 F3000" for x, y in ((x1, y0), (x1, y1), (x0, y1), (x0, y0))]
+    out.append(";TYPE:Internal solid infill")
+    for i in range(round((x1 - x0) / 0.4)):
+        out += [f"G1 X{x0 + 0.4 * i:.2f} Y{y0} F6000", f"G1 Y{y1} E.5 F3000"]
+    return "\n".join(out) + "\n"
+
+
+def test_sees_what_hangs_without_support():
+    foot = "".join(slab(80, 100, 60, 80, 0.2 * k) for k in range(1, 6))
+    arms = simulated(foot + slab(40, 140, 60, 80, 1.2))[3]
+    assert set(arms) == {"sagging"} and arms["sagging"]["level"] == "high" and arms["sagging"]["layer"] == 6
+    assert "hasta 40 mm" in arms["sagging"]["message"]
+    # Un puente de 30 mm entre dos muros lo hace cualquiera; uno de 60, no.
+    walls = lambda gap: "".join(slab(60, 80, 40, 50, 0.2 * k) + slab(60, 80, 50 + gap, 60 + gap, 0.2 * k) for k in range(1, 6))  # noqa: E731
+    assert set(simulated(walls(30) + slab(60, 80, 40, 90, 1.2))[3]) == set()
+    assert set(simulated(walls(60) + slab(60, 80, 40, 120, 1.2))[3]) == {"sagging"}
+    # Una pared inclinada 45° se apoya en la capa anterior.
+    assert set(simulated("".join(slab(60 + 0.2 * k, 80 + 0.2 * k, 60, 80, 0.2 * k) for k in range(1, 40)))[3]) == set()
+
+
 def test_simulate_and_machine(acme, run):
     assert acme.jobs.wait(acme.bus.execute("print.simulate", {}).job.id, 30).error["code"] == "slice_missing"
     out = _job(acme, "print.slice", printer="Acme One", parts=["p_rod"])
     assert run("print.machine", slice=out["id"])["time_s"] == 0, "sirve sin haber simulado antes"
-    sim = _job(acme, "print.simulate", slice=out["id"])
+    sim = _job(acme, "print.simulate")
+    assert sim["slice"] == out["id"], "sin decir cuál, el último que se laminó"
     assert sim["layers"] == 2 and "printer_structure" in sim["machine"]["assumed"] and "no asegura" in sim["note"]
     now = run("print.machine", slice=out["id"], layer=2)
     assert now["layer"] == 2 and 0 < now["time_s"] < sim["time_s"]
@@ -525,3 +549,38 @@ def test_real_orca_slices_the_bent_shape(prensa, monkeypatch):
     print(plain["plates"])
     assert plain["plates"][0]["strings"]["count"] <= 5  # Una barra maciza no tiene por dónde hacer hilos
     assert "compensated" not in plain and not made["flat"]["has_supports"]
+
+
+@pytest.mark.parametrize(("printer", "box"), [("Bambu Lab P1S", "closed"), ("Bambu Lab X1E 0.4 nozzle", "heated"), ("Bambu Lab H2D", "heated"), ("Bambu Lab X1 Carbon", "closed"),
+                                              ("Bambu Lab A1 0.4 nozzle", "open"), ("Prusa CORE One", "closed"), ("Creality Ender-3 V3 SE", "open"), ("Qidi Q1 Pro", "heated"), ("Bambu Lab P1P", "open")])
+def test_box_of_a_printer(tmp_path, printer, box):
+    assert cabin.box_of(tmp_path, printer) == box
+
+
+def test_cabin_air_says_where_it_comes_from(tmp_path):
+    air = lambda *a: (lambda v, w: (v, w["from"]))(*cabin.air_for(tmp_path, *a))  # noqa: E731
+    assert air("asa", None, "Bambu Lab X1E") == (60, "heated") and air("asa", None, "Bambu Lab P1S") == (55, "closed")
+    assert air("abs", 48, "Bambu Lab X1E") == (48, "given") and air("abs", None, "Bambu Lab A1") == (25, "open")
+    assert air("pla", None, "Bambu Lab X1E") == (25, "open") and air("abs", None, "") == (25, "unknown")
+
+
+def test_fan_in_a_file():
+    text = "M106 S255\n;LAYER_CHANGE\n;TYPE:Outer wall\nM106 S51\nG1 X1 E1\nM106 P2 S255\n;TYPE:Bridge\nM106 S204\nG1 X2 E1\n;TYPE:Inner wall\nM107\nG1 X3 E1\n"
+    assert cabin.fan_in(text) == {"normal": 20, "bridges": 80}
+    asa = {"filament_type": ["ASA"], "chamber_temperature": ["0"]}
+    seen = cabin.cooling(Path("."), "Bambu Lab P1S", "Generic ASA", asa, [text])
+    assert seen["fan_percent"] == 20 and "20 %" in seen["warnings"][0]
+    assert not cabin.cooling(Path("."), "Bambu Lab P1S", "Generic PLA", {"filament_type": ["PLA"]}, [text])["warnings"]
+
+
+@pytest.mark.skipif(sys.platform != "win32" or orca.find(Path.home() / "Agent3D") is None, reason="OrcaSlicer no está instalado")
+def test_real_orca_obeys_the_fan(prensa, monkeypatch):
+    monkeypatch.setenv("AGENT3D_ORCA", str(orca.find(Path.home() / "Agent3D")))
+    params = {"printer": "Bambu Lab P1S 0.4 nozzle", "parts": ["p_moving"], "filament": "Generic ASA"}
+    ask = lambda **more: prensa.jobs.wait(prensa.bus.execute("print.slice", {**params, **more}).job.id, 120)  # noqa: E731
+    before, off, some = ask(), ask(fan=0), ask(fan=30, fan_bridges=60)
+    assert before.status == off.status == some.status == "done", (before.error, off.error, some.error)
+    assert before.result["cooling"]["fan_percent"] > 0 and "ASA" in before.result["cooling"]["warnings"][0]
+    assert off.result["cooling"]["fan_percent"] == off.result["cooling"]["fan_bridges_percent"] == 0 and not off.result["cooling"]["warnings"]
+    assert some.result["cooling"]["fan_percent"] == 30
+    assert ask(chamber=60).error["code"] == "chamber_unsupported"
