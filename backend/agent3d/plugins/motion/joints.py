@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 import numpy as np
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
@@ -167,7 +167,14 @@ def _features(doc: Document, part: Any) -> tuple[list[Any], list[Any]]:
     return sorted(cyl, key=lambda x: -x[3])[:60], sorted(flat, key=lambda x: -x[2])[:60]
 
 
+def _ground(parent: Any) -> Any:
+    """Un texto vacío es el suelo, igual que null."""
+    return parent or None
+
+
 class CreateParams(Params):
+    _floor = field_validator("parent", mode="before")(_ground)
+
     type: JointType = Field(description="fixed une sin movimiento; revolute gira; slider avanza; cylindrical gira y avanza; "
                                         "ball gira en todas direcciones; planar se desliza sobre un plano; pin_slot gira y corre por una ranura")
     child: str = Field(description="Pieza que se mueve")
@@ -209,7 +216,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
             raise A3DError("joint_origin", "Falta el punto de la junta.", hint="Indica `origin` o una cara con `face`.")
     axis = np.array([0.0, 0.0, 1.0]) if axis is None else axis
     if np.linalg.norm(axis) < 1e-9:
-        raise A3DError("joint_axis", "El eje no puede ser cero.")
+        raise A3DError("joint_axis", "El eje no puede ser cero.", hint="Da una dirección, como [0, 0, 1].", status=422)
 
     base = pose_matrix(parent.pose) @ inverse(pose_matrix(parent.home)) if parent else np.eye(4)
     move = pose_matrix(child.pose) @ inverse(pose_matrix(child.home))
@@ -257,6 +264,8 @@ def _adopt(doc: Document, parent: str | None, child: str, rel: np.ndarray, base:
 
 
 class UpdateParams(Params):
+    _floor = field_validator("parent", mode="before")(_ground)
+
     joint: str
     name: str | None = Field(None, min_length=1, max_length=120)
     type: JointType | None = None
@@ -286,6 +295,8 @@ def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
         base = ctx.part(data["parent"]) if data["parent"] else None
         back = pose_matrix(base.home) @ inverse(pose_matrix(base.pose)) if base else np.eye(4)
         data["origin"], data["axis"] = (back[:3, :3] @ origin + back[:3, 3]).tolist(), (back[:3, :3] @ axis).tolist()
+    if any(v is not None and np.linalg.norm(v) < 1e-9 for v in (p.axis, p.axis2)):
+        raise A3DError("joint_axis", "El eje no puede ser cero.", hint="Da una dirección, como [0, 0, 1].", status=422)
     for name in p.model_fields_set - {"joint", "face"}:
         value = getattr(p, name)
         if value is not None or name in clearable:

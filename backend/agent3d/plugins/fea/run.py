@@ -604,7 +604,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
         job.progress(0.96, "Preparando el mapa de colores")
         summary = summarize(doc, study, geo, m, last, quality=p.quality, clipped=clipped or last.mesh.coarsened)
         if p.converge:
-            summary["convergence"] = _convergence(passes)
+            summary["convergence"] = _convergence(passes, summary["max_von_mises"]["why"] == "corner")
             if not summary["convergence"]["settled"]:
                 summary["warnings"].append(summary["convergence"]["message"])
     finally:
@@ -680,7 +680,7 @@ def _max_move(p: Pass) -> float:
     return float(np.linalg.norm(p.frame.displacement, axis=1).max())
 
 
-def _convergence(passes: list[Pass]) -> dict[str, Any]:
+def _convergence(passes: list[Pass], corner: bool = False) -> dict[str, Any]:
     levels = [{"elements": len(p.mesh.tets), "max_von_mises": _sig(float(p.vm.max())), "max_away": _sig(_value(p)), "max_displacement": _sig(_max_move(p))} for p in passes]
     if len(passes) < 2:
         return {"levels": levels, "settled": False, "peak_settled": False, "message": "No se pudo afinar la malla para comprobar si el valor se estabiliza."}
@@ -690,7 +690,10 @@ def _convergence(passes: list[Pass]) -> dict[str, Any]:
     message = (f"Al afinar la malla la tensión cambia un {change:.1f} %: el valor es estable." if settled
                else f"Al afinar la malla la tensión todavía cambia un {change:.0f} %: toma el valor como orientativo.")
     if grow > 0.08:
-        message += " El pico máximo sigue creciendo: es del modelo (borde fijo o esquina viva), no de la pieza."
+        if corner:
+            message += " El pico de la esquina viva sigue creciendo al afinar, así que su número no vale; la esquina sí concentra tensión de verdad. Ponle un radio y repite."
+        else:
+            message += " El pico máximo sigue creciendo: es del borde de la fijación, donde el modelo sujeta más de lo que sujetaría la pieza real."
     return {"levels": levels, "settled": settled, "peak_settled": grow <= 0.08, "change_percent": round(change, 2), "message": message}
 
 

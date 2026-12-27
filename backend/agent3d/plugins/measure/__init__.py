@@ -133,6 +133,14 @@ def delete(ctx: Context, p: DeleteParams) -> dict[str, Any]:
     return {"deleted": len(set(gone))}
 
 
+def _middle(f: Any) -> Any:
+    """En lo que tiene eje, el punto del eje: el que sirve para poner ahí un tornillo. La cara guarda uno de su pared."""
+    if f.kind in ("cylinder", "cone") and f.axis and f.axis_origin:
+        a, o = np.array(f.axis), np.array(f.axis_origin)
+        return o + a * float((np.array(f.center) - o) @ a)
+    return f.axis_origin if f.kind in ("sphere", "torus") and f.axis_origin else f.center
+
+
 class EntitiesParams(Params):
     part: str
     what: Literal["faces", "edges", "both"] = "both"
@@ -144,7 +152,7 @@ class EntitiesParams(Params):
 @command("measure.entities", "Listar caras y aristas", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d", "kinds": ["cylinder", "circle"]}])
 def entities(ctx: Context, p: EntitiesParams) -> dict[str, Any]:
     """Caras y aristas de una pieza que se pueden medir, con su id, tipo, tamaño y dónde están ahora en el mundo (mm). De mayor a menor, o por
-    cercanía si das `near`. Con estos ids se llama a measure.take, measure.add y a las notas."""
+    cercanía si das `near`. `center` de un agujero, un cilindro o un cono está en su eje. Con estos ids se llama a measure.take, measure.add y a las notas."""
     part = ctx.part(p.part)
     g, offset = ctx.doc.geometries[part.geometry], np.array(part.pose.position)
     at = lambda v: [round(float(x), 4) + 0.0 for x in rotate(part.pose.quat, np.array(v, float)) + offset]  # noqa: E731
@@ -152,7 +160,7 @@ def entities(ctx: Context, p: EntitiesParams) -> dict[str, Any]:
     out: list[tuple[float, dict[str, Any]]] = []
     if p.what != "edges":
         for f in g.faces:
-            row: dict[str, Any] = {"face": f.id, "kind": f.kind, "area_mm2": round(f.area, 4), "center": at(f.center)}
+            row: dict[str, Any] = {"face": f.id, "kind": f.kind, "area_mm2": round(f.area, 4), "center": at(_middle(f))}
             if f.kind == "plane" and f.normal:
                 row["normal"] = way(f.normal)
             if f.axis:

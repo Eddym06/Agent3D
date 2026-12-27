@@ -22,7 +22,7 @@ export default definePlugin({
   panels: () => [
     { id: "fea.stage", slot: "overlay", title: t("fea.mode"), order: 10, component: Stage, modes },
     { id: "fea.view", slot: "right", simpleOrder: -1, title: t("fea.view"), order: 0, component: ViewPanel, modes, when: hasWork },
-    { id: "fea.study", slot: "right", simple: "fold", title: t("fea.study"), order: 1, component: StudyPanel, actions: StudyActions, modes },
+    { id: "fea.study", slot: "right", simple: "fold", unfold: (s) => !hasStudy(s), title: t("fea.study"), order: 1, component: StudyPanel, actions: StudyActions, modes },
     { id: "fea.conditions", slot: "right", title: t("fea.conditions"), order: 2, component: ConditionsPanel, modes, when: hasStudy },
     { id: "fea.solve", slot: "right", title: t("fea.solvePanel"), order: 3, component: SolvePanel, modes, when: hasStudy },
     { id: "fea.result", slot: "right", simpleOrder: 0, title: t("fea.result"), order: 4, component: ResultPanel, actions: ResultActions, modes, when: () => useFea.getState().result !== null },

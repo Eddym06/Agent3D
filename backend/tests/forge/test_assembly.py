@@ -399,3 +399,28 @@ def caught(source: str) -> str:
     with pytest.raises(A3DError) as error:
         engine.make_assembly(source)
     return error.value.message
+
+
+FORK = '''piece horquilla "Horquilla" {{
+  base = add box [30, 20, 4] mm at [0, 0, 0] mm
+  a = add box [4, 20, 20] mm at [-10, 0, 4] mm
+  b = add box [4, 20, 20] mm at [10, 0, 4] mm
+  taladro = cut cylinder d 6 mm h 60 mm at [-30, 0, 14] mm dir x
+}}
+piece pasador "Pasador" {{
+  barra = add cylinder d {d} mm h 30 mm at [0, 0, 0] mm
+}}
+place horquilla at [0, 0, 0] mm
+place pasador on axis horquilla.taladro.side lift {lift}
+fit giro = pasador.barra.side in horquilla.taladro.side kind turn clearance {gap} mm'''
+
+
+def test_one_drill_through_two_ears_is_one_axis():
+    """Un taladro que cruza las dos orejas deja dos caras: para el eje y el encaje son la misma."""
+    out = make(FORK.format(d=5.8, lift="-3 mm", gap=0.1))
+    _, pin = out.pieces
+    lo = [(pin.matrix @ [0, 0, z, 1])[0] for z in (0, 30)]
+    assert min(lo) == pytest.approx(-15) and max(lo) == pytest.approx(15), "se mide desde donde empieza la primera oreja"
+    error = fails(FORK.format(d=5.8, lift="0 mm", gap=0.1).replace("on axis horquilla.taladro.side", "on horquilla.base.sides"))
+    text = str(error.details) + str(error.hint)
+    assert "side[0]" not in text and "face near" in text, "no aconseja una cara que no existe"
