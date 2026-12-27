@@ -1,10 +1,12 @@
-/** Página del móvil: girar el modelo en pantalla y verlo sobre la mesa con la cámara. Solo mira; no cambia el proyecto. */
-import { ACESFilmicToneMapping, CircleGeometry, DirectionalLight, Matrix4, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, ShadowMaterial, Vector3, WebGLRenderer } from "three";
+/** Página del móvil: girar el modelo, verlo sobre la mesa con la cámara, separarlo, armarlo paso a paso y seguir lo que hace la IA. Solo mira; no cambia el proyecto. */
+import { ACESFilmicToneMapping, CircleGeometry, DirectionalLight, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, RingGeometry, Scene, ShadowMaterial, Vector2, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { addMessages, num, setLocale, t } from "../core/i18n";
+import { apart, during, seconds } from "./build";
 import { facing, firstScale, pinch, type Spot } from "./hold";
 import { Model } from "./model";
+import { buildSheet, el, pieceSheet, processSheet } from "./sheets";
 import "./movil.css";
 import { words } from "./words";
 
@@ -26,14 +28,19 @@ const ring = new Mesh(new RingGeometry(0.045, 0.055, 48).rotateX(-Math.PI / 2), 
 ring.add(new Mesh(new CircleGeometry(0.008, 24).rotateX(-Math.PI / 2), ring.material));
 ring.visible = false;
 const model = new Model((what) => {
-  if (what === "model") arrived();
+  if (what === "model") { lit = null; chosen = null; arrived(); }
+  if (build.step >= (model.plan?.steps.length ?? 0)) build.step = -1;
   state = what === "lost" || what === "gone" ? what : "ok";
   paint();
 });
 model.root.add(floor, sun, sun.target);
 scene.add(model.root, ring);
 
+type Tab = "piece" | "build" | "process";
 let state: "wait" | "ok" | "lost" | "gone" = "wait", kind: "ios" | "ar" | "secure" | "none" | "desk" = "desk", failed = false;
+let tab: Tab = "piece", chosen: string | null = null, lit: { mesh: Mesh; was: MeshStandardMaterial } | null = null;
+/** Armar: `step` = -1 si no se está en ningún paso. `goal` y `open`: cuánto se quiere separar y cuánto lo está ya. */
+const build = { step: -1, phase: 1, playing: false, rest: 0, goal: 0, open: 0 };
 let session: XRSession | null = null, spot: Spot | null = null, last = 0, first = true;
 
 /** La luz, la sombra y la cámara se ajustan al tamaño de lo que llegó. */
@@ -46,21 +53,62 @@ function arrived() {
   if (!first || session) return;
   first = false;
   orbit.target.set(0, h / 2, 0); orbit.enableDamping = true;
-  camera.position.set(0.8, 0.6, 1).normalize().multiplyScalar(r * 4.2).add(orbit.target);
+  // Que quepa también a lo ancho, que en el móvil es el lado corto
+  const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.min(camera.aspect, 1));
+  camera.position.set(0.8, 0.6, 1).normalize().multiplyScalar((r * 1.08) / Math.sin(half)).add(orbit.target);
   camera.near = r / 100; camera.far = r * 40; camera.updateProjectionMatrix();
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "", act?: () => void) {
-  const e = document.createElement(tag);
-  e.className = cls; e.textContent = text;
-  if (act) e.addEventListener("click", act);
-  return e;
+function go(step: number, playing = false) {
+  Object.assign(build, { step: Math.min(Math.max(step, 0), model.plan!.steps.length - 1), phase: 0, rest: 0, playing, goal: 0, open: 0 });
+  paint();
 }
+function spread(goal: number) {
+  const was = build.step;
+  Object.assign(build, { step: -1, playing: false, goal });
+  if (was >= 0) paint();
+}
+
+/** Separa o arma según toque. Devuelve lo que se enseña, o nada si las piezas están donde en el ordenador. */
+function assemble(dt: number) {
+  const plan = model.plan;
+  if (!plan) return null;
+  if (build.step >= 0) {
+    build.phase = Math.min(build.phase + dt / seconds(plan.steps[build.step]!), 1);
+    if (build.playing && build.phase === 1 && (build.rest += dt) > 0.6) { if (build.step + 1 < plan.steps.length) go(build.step + 1, true); else { build.playing = false; paint(); } }
+    return during(plan, build.step, build.phase);
+  }
+  build.open += (build.goal - build.open) * (1 - Math.exp(-dt * 7));
+  if (Math.abs(build.goal - build.open) < 0.002) build.open = build.goal;
+  return build.open > 0 ? apart(plan, build.open) : null;
+}
+
+function choose(id: string | null) {
+  if (lit) { (lit.mesh.material as MeshStandardMaterial).dispose(); lit.mesh.material = lit.was; lit = null; }
+  chosen = id;
+  model.object(id ?? "")?.traverse((o) => {
+    if (lit || !(o instanceof Mesh)) return;
+    const was = o.material as MeshStandardMaterial, now = was.clone();
+    now.emissive.set("#2f6fd0"); now.emissiveIntensity = 0.55;
+    o.material = now; lit = { mesh: o, was };
+  });
+  paint();
+}
+let pressed = { x: 0, y: 0 };
+canvas.addEventListener("pointerdown", (e) => { pressed = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("pointerup", (e) => {
+  if (session || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 8) return;
+  const ray = new Raycaster();
+  ray.setFromCamera(new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+  const hit = ray.intersectObject(model.root, true).map((h) => model.partOf(h.object)).find((id) => id && !model.show?.hidden.has(id));
+  if (hit) tab = "piece";
+  choose(hit ?? null);
+});
 
 let drawn = "";
 /** Rehace los botones solo si cambia algo: durante la física en vivo esto se llama veinte veces por segundo. */
 function paint() {
-  const now = JSON.stringify([state, kind, failed, !!session, !!spot, spot?.scale, ring.visible, model.key, model.live, model.name]);
+  const now = JSON.stringify([state, kind, failed, !!session, !!spot, spot?.scale, ring.visible, model.key, model.live, model.name, tab, chosen, build.step, build.playing, build.goal > 0, !!model.plan, tab === "process" && !session ? [model.process.log, model.process.running, Math.floor(model.process.live_s ?? -1), Math.floor(model.process.now / 20)] : 0]);
   if (now === drawn) return;
   drawn = now;
   const top = el("header", "top"), foot = el("footer", "foot");
@@ -70,6 +118,14 @@ function paint() {
     else {
       const real = el("button", "quiet", spot.scale === 1 ? t("m.real") : t("m.scale", { n: num(spot.scale * 100, 0) }), () => { spot!.scale = 1; seat(); paint(); });
       real.setAttribute("aria-pressed", String(spot.scale === 1));
+      const plan = model.plan, step = plan?.steps[build.step];
+      if (step) foot.append(el("p", "note", `${t("m.step", { n: String(build.step + 1), of: plan!.steps.length })}: ${step.title}`));
+      if (plan && Object.keys(plan.parts).length > 1) {
+        const open = el("button", "quiet", t("m.apart"), () => { spread(build.goal ? 0 : 1); paint(); });
+        open.setAttribute("aria-pressed", String(build.goal > 0));
+        foot.append(open);
+        if (plan.steps.length) foot.append(el("button", "quiet", t(step ? "m.next" : "m.start"), () => go(build.step + 1 < plan.steps.length ? build.step + 1 : 0)));
+      }
       foot.append(el("button", "quiet", t("m.again"), () => { spot = null; model.root.visible = false; paint(); }), real);
     }
   } else {
@@ -77,6 +133,11 @@ function paint() {
     box.append(el("h1", "", model.name || "Agent3D"));
     if (model.key) box.append(el("p", "", t("m.size", { x: num(model.size.x * 1000, 0), y: num(model.size.z * 1000, 0), z: num(model.size.y * 1000, 0) })));
     top.append(box);
+    if (model.key && state !== "gone") {
+      if (tab === "piece") foot.append(pieceSheet(model, chosen));
+      else if (tab === "build") foot.append(buildSheet(model, build, { go, spread, play: () => { if (build.playing) { build.playing = false; paint(); } else go(build.step + 1 < model.plan!.steps.length && build.step >= 0 ? build.step : 0, true); } }));
+      else foot.append(processSheet(model.process));
+    }
     if (state === "gone") foot.append(el("p", "note", t("m.gone")));
     else if (!model.key) foot.append(el("p", "note", state === "lost" ? t("m.lost") : t("m.loading")));
     else if (kind === "ios") {
@@ -97,10 +158,24 @@ function paint() {
       foot.append(el("p", "note", t("m.noAr")), a);
     } else foot.append(el("p", "note", t("m.desk")));
     if (failed) foot.prepend(el("p", "note", t("m.failed")));
+    if (model.key && state !== "gone") {
+      const nav = el("nav", "tabs");
+      for (const id of ["piece", "build", "process"] as const) {
+        const b = el("button", "tab", t(`m.tab.${id}`), () => { tab = id; if (id !== "build") spread(0); paint(); });
+        b.setAttribute("aria-current", String(tab === id));
+        if (id === "process" && model.process.running.length) b.dataset.busy = "";
+        nav.append(b);
+      }
+      foot.append(nav);
+    }
   }
   if (model.live) top.append(el("span", "live", t("m.live")));
   if (state === "lost" && model.key) foot.prepend(el("p", "note", t("m.lost")));
+  const kept = ui.querySelector(".log")?.scrollTop ?? 0;
   ui.replaceChildren(top, foot);
+  const log = ui.querySelector(".log");
+  if (log) log.scrollTop = kept;
+  fit();
 }
 
 /** El texto del botón como imagen, para el enlace del iPhone. */
@@ -184,13 +259,17 @@ let each: ((frame?: XRFrame) => void) | null = null;
 
 function fit() {
   if (renderer.xr.isPresenting) return;
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 52 : 40; camera.updateProjectionMatrix();
+  const now = renderer.getSize(new Vector2());
+  if (now.x !== innerWidth || now.y !== innerHeight) renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 52 : 40;
+  // Los botones tapan la parte de abajo: el modelo se centra en lo que queda libre
+  camera.setViewOffset(innerWidth, innerHeight, 0, ((ui.querySelector(".foot")?.clientHeight ?? 0) - (ui.querySelector(".top")?.clientHeight ?? 0)) / 2, innerWidth, innerHeight);
 }
 addEventListener("resize", fit);
 renderer.setAnimationLoop((time: number, frame?: XRFrame) => {
   const dt = Math.min((time - (last || time)) / 1000, 0.1);
   last = time;
+  model.show = assemble(dt);
   model.step(dt);
   if (session) each?.(frame); else orbit.update();
   renderer.render(scene, camera);

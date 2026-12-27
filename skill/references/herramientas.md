@@ -3456,7 +3456,7 @@ Cierra el enlace de phone(do="open"). El código deja de valer.
 ### phone(do="open")
 *Ver en la mesa con el móvil* · acción sobre archivos o el historial
 
-Abre un enlace para ver el montaje con la cámara del móvil, a tamaño real y sobre una mesa. La persona ve un código QR en su pantalla y lo lee con el móvil, en la misma Wi-Fi. Solo enseña: desde el móvil no se cambia nada. Los cambios y la física en vivo le llegan solos en Android. Se cierra con phone(do="close") o a la media hora sin usarse.
+Abre un enlace para ver el montaje con la cámara del móvil, a tamaño real y sobre una mesa. La persona ve un código QR en su pantalla y lo lee con el móvil, en la misma Wi-Fi. También puede separar las piezas, ver los pasos de armado y seguir lo que haces. Solo enseña: desde el móvil no se cambia nada. Los cambios y la física en vivo le llegan solos en Android. Se cierra con phone(do="close") o a la media hora sin usarse.
 
 - `address` (texto): Dirección de este equipo en la red. Vacío = la de siempre
 

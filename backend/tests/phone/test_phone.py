@@ -80,6 +80,25 @@ def test_now_follows_the_parts(opened, run, prensa):
     assert second["poses"][pid][:3] == pytest.approx(prensa.project.document.parts[pid].pose.position)
 
 
+def test_plan_and_process_tell_the_whole_story(opened, run, prensa):
+    get, token, _ = opened
+    plan = json.loads(get(f"/{token}/plan")[1])
+    doc = prensa.project.document
+    assert [s["title"] for s in plan["steps"]] == [s.title for s in doc.steps] and len(plan["parts"]) == sum(p.visible for p in doc.parts.values())
+    one = plan["parts"]["p_base"]
+    assert one["mass_g"] == pytest.approx(run("parts.inspect", parts=["p_base"])["parts"][0]["mass"] * 1000, abs=0.1) and one["material"]
+    old = json.loads(get(f"/{token}/now")[1])
+    run("parts.set_color", actor="agent", parts=["p_base"], color="#112233")
+    run("parts.set_color", actor="agent", parts=["p_base"], color="#112244")
+    prensa.jobs.wait(run("parts.check_collisions").id, 60)
+    now = json.loads(get(f"/{token}/now")[1])
+    log = now["process"]["log"]
+    assert [(r["title"], r["actor"], r.get("times", 1)) for r in log[:2]] == [("Buscar choques", "human", 1), ("Cambiar color", "agent", 2)]
+    assert now["process"]["running"] == [] and now["process"]["live_s"] is None and now["plan"] == old["plan"]
+    run("parts.rename", part="p_base", name="Otra")
+    assert json.loads(get(f"/{token}/now")[1])["plan"] != old["plan"]
+
+
 def test_usdz_is_stored_and_aligned(opened):
     get, token, _ = opened
     status, body, kind = get(f"/{token}/model.usdz")

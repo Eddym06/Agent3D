@@ -120,4 +120,5 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 - [ ] Contrastar un programa hecho por Agent3D con una pieza cortada. *Dueño.*
 - [ ] Brazo de metal: repartir la fuerza entre los dedos (diferencial o muelles) para coger cajas, y topes que dependan de varias juntas a la vez.
 - [ ] Probar «Ver en mi mesa» en un Android y en un iPhone. *Dueño.*
-- [ ] En la mesa: medir con el móvil, enseñar el explosionado y los pasos de montaje, ocultar lo que quede detrás de objetos reales y sacar una foto.
+- [ ] En la mesa: medir con el móvil, ocultar lo que quede detrás de objetos reales y sacar una foto.
+- [ ] Móvil: ver la impresora, la fresadora y el láser trabajando, y los mapas de esfuerzos. *Pedir cosas a la IA desde el móvil necesita decidir antes cómo se protege.*
