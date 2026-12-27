@@ -30,7 +30,7 @@ Sobre `main` en `e77a23a`, el 26-12-2026, con un servidor propio y una carpeta d
 - **Qué pasa:** el proyecto vive solo en memoria. Si se cierra la consola, se reinicia Windows o falla el programa, desaparece. Al volver a arrancar sale un proyecto vacío, sin aviso.
 - **Repetirlo:** crear una pieza, no guardar, parar el servidor y arrancarlo. `project.get_state` da 0 piezas y `versions.list` está vacía. En esta auditoría pasó con un proyecto de varios cientos de cambios.
 - **Debería:** guardar solo una copia cada pocos minutos y ofrecerla al abrir. Importa más aquí que en un CAD normal, porque la IA trabaja mucho rato sola.
-- **Dónde:** `backend/agent3d/core/runtime.py:297` (`close`) y `core/project.py`. `versions.autosave` solo se llama desde `project.save` (`plugins/project.py:72`).
+- **Dónde:** `backend/agent3d/core/runtime.py:184` (`close`) y `core/project.py`. `versions.autosave` solo se llama desde `project.save` (`plugins/project.py:72`).
 - **Arreglo:** mediano. Copia en `cache/recuperar/` con la misma escritura segura de `Project.save`, unos segundos después del último cambio y fuera del candado; al arrancar, ofrecerla a la persona y a la IA. Se borra al guardar o descartar.
 
 ### 3. La IA solo recibe 5 de los 76 tipos del catálogo [A2]
@@ -55,7 +55,7 @@ Sobre `main` en `e77a23a`, el 26-12-2026, con un servidor propio y una carpeta d
 
 ### 6. La memoria crece con cada cambio de forma
 - **Medida:** una placa pequeña con 24 agujeros, cambiando una medida: de 469 a 790 MB en 120 cambios, unos 2,7 MB cada uno. Tras 210, 975 MB. Abrir un proyecto nuevo la dejó en 812 MB.
-- **Dónde:** `backend/agent3d/core/geometry.py:251` (`GeometryStore`). El historial se corta en 200 pasos (`core/project.py:210`), pero las formas y mallas de los pasos borrados no se sueltan nunca.
+- **Dónde:** `backend/agent3d/core/geometry.py:254` (`GeometryStore`). El historial se corta en 200 pasos (`core/project.py:210`), pero las formas y mallas de los pasos borrados no se sueltan nunca.
 - **Arreglo:** mediano. Al cortar el historial, soltar las que ya no use nadie: documento, deshacer, rehacer, puntos de control y versiones.
 
 ### 7. ForgeDown aconseja algo que no funciona [A1]
@@ -73,7 +73,7 @@ Sobre `main` en `e77a23a`, el 26-12-2026, con un servidor propio y una carpeta d
 
 ### 9. Un archivo en una ruta de red congela toda la aplicación
 - **Repetirlo:** `project.open` con `\\192.0.2.77\x\y.a3d`. Tarda 20,5 s en decir que la ruta no está permitida, y mientras tanto `project.get_state` tampoco contesta.
-- **Dónde:** `backend/agent3d/core/runtime.py:275` (`resolve`): consulta la red antes de comprobar si la carpeta está permitida, con el candado puesto.
+- **Dónde:** `backend/agent3d/core/runtime.py:168` (`resolve`): consulta la red antes de comprobar si la carpeta está permitida, con el candado puesto.
 - **Arreglo:** pequeño. Rechazar las rutas `\\` que no cuelguen de una carpeta permitida antes de `resolve()`.
 
 ### 10. «Todas las piezas se compran», cuando aún no lo sabe
@@ -103,7 +103,7 @@ Sobre `main` en `e77a23a`, el 26-12-2026, con un servidor propio y una carpeta d
 ## Skills
 
 ### La skill de uso (`skill/`)
-Ocupa unos 9 kB la portada, 95 kB las 27 guías y 222 kB la referencia de herramientas. La estructura es buena: portada corta y una guía por tarea. Las 52 herramientas y las acciones que nombran las guías existen y no hay enlaces rotos (comprobado con un programa).
+Ocupa 8 kB la portada, 92 kB las 27 guías y 222 kB la referencia de herramientas. La estructura es buena: portada corta y una guía por tarea. Las 52 herramientas y las acciones que nombran las guías existen y no hay enlaces rotos (comprobado con un programa).
 
 **Tres encargos seguidos al pie de la letra**
 
