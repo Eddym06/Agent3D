@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import shutil
 import tarfile
 from pathlib import Path
@@ -21,8 +22,15 @@ from ...core.runtime import REPO
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("tools.lock.json").read_text("utf-8"))
 
 
+def base() -> Path:
+    """`.tools/` del repositorio, que git ignora; con el instalador, la carpeta de datos, que no se borra al actualizar."""
+    if (REPO / "backend" / "pyproject.toml").is_file():
+        return REPO / ".tools"
+    return Path(os.environ.get("AGENT3D_HOME") or Path.home() / "Agent3D").resolve() / "herramientas"
+
+
 def folder() -> Path:
-    return REPO / ".tools" / f"esp-emu-{LOCK['version']}"
+    return base() / f"esp-emu-{LOCK['version']}"
 
 
 def installed(dest: Path | None = None) -> bool:
