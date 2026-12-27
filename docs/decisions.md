@@ -61,3 +61,4 @@
 59. **El instalador lleva la aplicación y no los programas de cálculo** (27-12-2026). Gmsh, CalculiX, OrcaSlicer y los compiladores se descargan con permiso y con su suma comprobada, y sus licencias siguen aparte.
 60. **Agent3D ya hace programas de fresadora sencillos, y siempre se simulan** (27-12-2026). Solo desde un lado y por niveles: así no puede cortar por debajo de un saliente. No los envía a ninguna máquina.
 61. **El grabado es una marca, no geometría** (27-12-2026). Hacerlo sólido multiplicaría las caras de la pieza por una décima de milímetro.
+62. **El móvil entra por otra puerta** (pedido del usuario, 27-12-2026). Agent3D sigue escuchando solo en este equipo. Para el móvil se abre un servidor aparte que solo enseña el modelo, en la red de casa, con un enlace secreto nuevo cada vez y cierre a la media hora sin uso. Usa http y un certificado propio en el mismo puerto: la cámara de Android exige https y el iPhone no acepta uno propio al bajar el archivo.

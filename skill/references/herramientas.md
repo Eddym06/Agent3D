@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 276 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 278 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -3443,6 +3443,24 @@ Cambia el nombre, la etiqueta, la descripción, la herramienta, la toma elegida 
   - `confidence` (número; de 0 a 1)
 
 `gestures({"do": "update", "gesture": "g_1a2b3c4d", "label": "tighten", "name": "Apretar M6 con Allen", "tool": "hex_key", "tool_size": "5"})`  
+
+## phone
+
+### phone(do="close")
+*Cerrar el enlace del móvil* · acción sobre archivos o el historial
+
+Cierra el enlace de phone(do="open"). El código deja de valer.
+
+`phone({"do": "close"})`  
+
+### phone(do="open")
+*Ver en la mesa con el móvil* · acción sobre archivos o el historial
+
+Abre un enlace para ver el montaje con la cámara del móvil, a tamaño real y sobre una mesa. La persona ve un código QR en su pantalla y lo lee con el móvil, en la misma Wi-Fi. Solo enseña: desde el móvil no se cambia nada. Los cambios y la física en vivo le llegan solos en Android. Se cierra con phone(do="close") o a la media hora sin usarse.
+
+- `address` (texto): Dirección de este equipo en la red. Vacío = la de siempre
+
+`phone({"do": "open"})`  
 
 ## shape
 

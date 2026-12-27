@@ -76,6 +76,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Añadir o quitar material, ejes, roscas, texto o copias en una pieza que ya existe | [recetas](guides/recetas.md) |
 | Hacer o comprobar un programa G-code de fresadora | [fresadora](guides/fresadora.md) |
 | Cortar con láser, grabar nombres o comprobar su programa | [laser](guides/laser.md) |
+| Ver el montaje en una mesa con la cámara del móvil | [movil](guides/movil.md) |
 | Cotas, notas y dibujos del usuario | [medir-y-notas](guides/medir-y-notas.md) |
 | Cámara, corte, explosión, capturas | [vista](guides/vista.md) |
 | Dar al usuario controles propios | [paneles](guides/paneles.md) |

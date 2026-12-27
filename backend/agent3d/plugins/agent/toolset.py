@@ -20,6 +20,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "parts_place": _group("Mover y encajar piezas", "parts", "move snap snap_preview set_home", drop="parts.drop_to_plane", reset="parts.reset_pose"),
     "groups": _group("Grupos de piezas", "groups", "create move rename dissolve"),
     "view": _group("Lo que la persona ve: encuadre, corte, selección y aspecto", "view", "look section select set"),
+    "phone": _group("Ver el montaje con la cámara del móvil, sobre una mesa", "phone", "open close"),
     "measure": _group("Medir y listar caras y aristas", "measure", "take entities add list update delete"),
     "annotations": _group("Notas sobre las piezas", "annotations", "add draw edit delete show list read"),
     "joints": _group("Juntas: crear, cambiar y posicionar", "joints", "create update delete list suggest import set_value reach hold reset fix_hardware couple"),

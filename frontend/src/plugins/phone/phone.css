@@ -1,0 +1,2 @@
+.phone-code { display: block; width: min(260px, 100%); margin: 16px auto 8px; border-radius: 8px; }
+.phone-link { text-align: center; font-family: var(--font-mono, monospace); font-size: 12px; user-select: all; overflow-wrap: anywhere; }

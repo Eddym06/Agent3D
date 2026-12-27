@@ -11,6 +11,7 @@ export default defineConfig({
     strictPort: true,
     proxy: { "/api": { target: api, ws: true } },
   },
-  build: { target: "es2024", chunkSizeWarningLimit: 1500 },
+  // movil.html es la página que abre el móvil: aparte y ligera.
+  build: { target: "es2024", chunkSizeWarningLimit: 1500, rolldownOptions: { input: ["index.html", "movil.html"] } },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });
