@@ -56,7 +56,7 @@ class Setup:
     forces: np.ndarray
     applied: np.ndarray  # N, coordenadas de la pieza
     weight: float
-    moves: list[tuple[np.ndarray, np.ndarray, float]] = field(default_factory=list)
+    moves: list[solver.Move] = field(default_factory=list)
 
 
 def curve_of(m: Material) -> tuple[list[tuple[float, float]], str]:
@@ -104,10 +104,13 @@ def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> S
         tris = np.vstack([mesh.face_tris(index[f]) for f in load.faces])
         if load.kind == "move":
             taken = {int(n) for m in moves for n in m[0]}
-            free = [n for n in np.unique(tris).tolist() if n not in rows and n not in taken]
+            # Se lleva la media de la cara, no cada punto: así puede girar al doblarse la pieza, como empujada por un dedo.
+            shape, _, _, area = msh.surface_quadrature(mesh.nodes, tris)
+            share = msh.nodal(shape, area[..., None] * np.ones(3) / area.sum(), tris, len(mesh.nodes))[:, 0]
+            free = [n for n in np.flatnonzero(share > 1e-6 * share.max()).tolist() if n not in rows and n not in taken]
             if not free:
                 raise A3DError("move_held", f"«{load.name}» mueve una cara que ya está sujeta.", status=422, hint="Sujeta otra cara o mueve otra.")
-            moves.append((np.array(free), np.array(load.direction, float), load.value))
+            moves.append((np.array(free), np.array(load.direction, float), load.value, share[free] / share[free].sum()))
             continue
         shape, points, normal, area = msh.surface_quadrature(mesh.nodes, tris)
         if load.kind == "pressure":
@@ -583,13 +586,13 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
                     body = contact.Body(part.id, part.name, mesh, mesh.nodes @ rotation(part.pose.quat).T + np.array(part.pose.position), m.young, m.poisson, {}, setup.forces, setup.forces)
                     setup.forces = setup.forces + contact.clamp_forces([body], clamps(doc, study, x), [(0, next(i for i, f in enumerate(geo.faces) if f.id == ref)) for ref in x.faces], x.value)[0] @ rotation(part.pose.quat)
             guided = dict(setup.constraints)
-            for nodes, way, _ in setup.moves:
-                guided |= {int(n): way[None] for n in nodes}
+            for nodes, way, _, _ in setup.moves:
+                guided[int(nodes[0])] = way[None]
             check_held(mesh, guided, doc, study)
             case = solver.Problem(mesh.nodes, mesh.tets, constraints=setup.constraints, forces=setup.forces, moves=setup.moves, **problem)
             found = solver.solve(ccx.path, case, work, job, share=(low + 0.25 * (high - low), high - 0.05 / rounds), label=f"Calculando {len(mesh.tets):,} elementos{note}".replace(",", " "))
             if setup.moves and (rf := found.frames[-1].force if len(found.frames) == 1 or not case.unload else next(f.force for f in reversed(found.frames) if f.step == 1)) is not None:
-                for nodes, _, _ in setup.moves:  # Lo que hay que empujar para llevarla ahí es una carga más
+                for nodes, *_ in setup.moves:  # Lo que hay que empujar para llevarla ahí es una carga más
                     setup.applied = setup.applied + rf[nodes].sum(0)
                     setup.forces[nodes] += rf[nodes] - setup.forces[nodes]
             passes.append(analyse(case, mesh, setup, found))

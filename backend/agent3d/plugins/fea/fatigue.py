@@ -66,7 +66,7 @@ def life(material: str, stress: float, cycle: Cycle) -> tuple[float, float]:
         s = _same(stress, cycle, c)
         if s >= c.strength:
             low = min(low, 1.0)
-            high = max(high, 10.0)
+            high = max(high, 9.0)
             continue
         if c.endures and s <= 0.8 * c.endures:
             low, high = min(low, c.most), math.inf
@@ -79,7 +79,7 @@ def life(material: str, stress: float, cycle: Cycle) -> tuple[float, float]:
     return max(low, 1.0), max(high, 1.0)
 
 
-_WORDS = ((10, "unos pocos"), (100, "decenas"), (1e3, "cientos"), (1e4, "miles"), (1e5, "decenas de miles"), (1e6, "cientos de miles"))
+_WORDS = ((10, "unas pocas"), (100, "decenas"), (1e3, "cientos"), (1e4, "miles"), (1e5, "decenas de miles"), (1e6, "cientos de miles"))
 
 
 def words(n: float) -> str:

@@ -15,6 +15,8 @@ from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from . import fast
 
+Move = tuple[np.ndarray, np.ndarray, float, np.ndarray]  # nodos, dirección unitaria, mm y cuánto cuenta cada nodo
+
 
 @dataclass
 class Problem:
@@ -27,7 +29,7 @@ class Problem:
     constraints: dict[int, np.ndarray] = field(default_factory=dict)  # nodo → filas unitarias bloqueadas
     forces: np.ndarray | None = None  # (n, 3) N
     large: bool = False  # Grandes desplazamientos
-    moves: list[tuple[np.ndarray, np.ndarray, float]] = field(default_factory=list)  # (nodos, dirección unitaria, mm): se los lleva ahí y se mide la fuerza
+    moves: list[Move] = field(default_factory=list)  # La media de unos nodos se lleva a un sitio y se mide la fuerza
     unload: bool = False  # Segundo paso sin cargas: lo que queda deformado
     expansion: float = 0.0  # Coeficiente de dilatación, 1/K
     temperature: np.ndarray | None = None  # (n,) °C por nodo; con expansión pasa por CalculiX
@@ -114,10 +116,11 @@ def write_inp(p: Problem, path: Path) -> None:
         out.append(equations)
     if fixed:
         out += ["*BOUNDARY", fixed]
-    # Los nodos movidos giran sus ejes para que el primero siga la dirección pedida.
-    for i, (nodes, way, _) in enumerate(p.moves):
-        side = np.cross(way, (0, 0, 1) if abs(way[2]) < 0.9 else (1, 0, 0))
-        out += [f"*NSET, NSET=MUEVE{i}", "\n".join(str(int(n) + 1) for n in nodes), f"*TRANSFORM, NSET=MUEVE{i}, TYPE=R", ",".join(_g(float(v)) for v in (*way, *side))]
+    # Un nodo aparte manda en la media de los de la cara; los demás movimientos quedan libres.
+    for i, (nodes, way, _, share) in enumerate(p.moves):
+        terms = sorted(((int(k) + 1, c + 1, float(w * way[c])) for k, w in zip(nodes, share, strict=True) for c in range(3) if abs(way[c]) > 1e-9), key=lambda t: -abs(t[2]))
+        lines = [f"{k},{c},{v:.9g}" for k, c, v in terms] + [f"{n + 1 + i},1,-1"]
+        out += ["*NODE", f"{n + 1 + i},0,0,0", "*EQUATION", str(len(lines)), *(",".join(lines[j : j + 4]) for j in range(0, len(lines), 4))]
     if p.temperature is not None:
         if len(p.temperature) != n:
             raise A3DError("solver_failed", "Las temperaturas por nodo no casan con la malla.", status=500)
@@ -131,8 +134,8 @@ def write_inp(p: Problem, path: Path) -> None:
         out += ["*STEP" if smooth else f"*STEP, INC=200{', NLGEOM' if p.large or p.model == 'hyperelastic' else ''}", "*STATIC"]
         if not smooth:
             out.append("0.1,1.,1e-3,0.15" if step == 0 else "0.5,1.,1e-3,1.")
-        for i, (_, _, mm) in enumerate(p.moves):
-            out += ["*BOUNDARY", f"MUEVE{i},1,1,{mm if step == 0 else 0.0:.9g}"]
+        for i, (_, _, mm, _) in enumerate(p.moves):
+            out += ["*BOUNDARY", f"{n + 1 + i},1,1,{mm if step == 0 else 0.0:.9g}"]
         if values:
             out += ["*CLOAD", *(line.format(v if step == 0 else 0.0) for line, v in zip(loads, values, strict=True))]
         if p.temperature is not None:

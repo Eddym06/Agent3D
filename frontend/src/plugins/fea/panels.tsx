@@ -432,7 +432,7 @@ function Pairs({ joined }: { joined: NonNullable<Summary["joined"]> }) {
   return (
     <>
       <div className="fea-verdict" data-level={bad ? "bad" : undefined}><div>
-        <strong>{t(joined.escapes.length ? "fea.escapes" : bad ? "fea.slips" : "fea.holds", { what: joined.escapes.join(", ") })}</strong>
+        <strong>{t(joined.escapes.length ? "fea.escapes" : bad ? "fea.slips" : joined.pairs.some((p) => p.state === "near") ? "fea.near" : "fea.holds", { what: joined.escapes.join(", ") })}</strong>
         <small>{t("fea.pairsNote", { n: num(joined.friction, 2) })}</small></div></div>
       {joined.pairs.map((p) => (
         <Fold key={p.a + p.b} title={`${p.names[0]} · ${p.names[1]}: ${t(`fea.pair.${p.state}`)}`}>

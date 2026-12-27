@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 import pytest
-from build123d import Box, Circle, Helix, Plane, sweep
+from build123d import Box, Circle, Cylinder, Helix, Plane, Pos, sweep
 
 pytestmark = pytest.mark.usefixtures("_tools")
 
@@ -41,18 +41,20 @@ def test_a_clip_says_how_hard_and_whether_it_gives(run, job, add, face):
     run("fea.set_load", load=load["id"], value=6)
     far = job("fea.solve", quality="draft")
     # Con 1,5·h·y/L² el PETG llega a 47 MPa hacia los 4 mm.
-    assert far["flex"]["limit_percent"] == pytest.approx(100 * 47 / 2050 / (1.5 * high * 6 / long**2), rel=0.2)
+    assert far["flex"]["limit_percent"] == pytest.approx(100 * 47 / 2050 / (1.5 * high * 6 / long**2), rel=0.15)
+    # Con giro grande bajar 0,3 L pide un 11 % más que en línea recta (P·L²/EI = 1,0 baja 0,3017 L; Bisshopp y Drucker).
+    assert far["flex"]["force_n"] == pytest.approx(1.11 * 10 * force, rel=0.05)
     assert "Pasa de su límite" in far["warnings"][0]
 
 
-def test_helical_spring(run, job, add):
-    """k = G·d⁴/(8·D³·n)."""
-    wire, coil, turns = 2.0, 20.0, 3
-    path = Helix(pitch=6, height=6 * turns, radius=coil / 2)
-    geo = add(sweep(Plane(origin=path @ 0, z_dir=path % 0) * Circle(wire / 2), path=path), material="steel")
-    ends = sorted((f for f in geo.faces if f.kind == "plane"), key=lambda f: f.center[2])
+def test_helical_spring(run, job, add, face):
+    """k = G·d⁴/(8·D³·n). Dos platos en los extremos, para que la fuerza vaya por el eje como en la fórmula."""
+    wire, coil, turns, tall = 2.0, 20.0, 3, 18
+    path = Helix(pitch=6, height=tall, radius=coil / 2)
+    plate = Cylinder(coil / 2 + 1, 3)
+    geo = add(sweep(Plane(origin=path @ 0, z_dir=path % 0) * Circle(wire / 2), path=path) + Pos(0, 0, -2) * plate + Pos(0, 0, tall + 2) * plate, material="steel")
     run("fea.create_study", part="p_pieza", model="large")
-    run("fea.set_fixture", faces=[ends[0].id])
-    run("fea.set_load", kind="move", faces=[ends[-1].id], value=1, direction="z")
+    run("fea.set_fixture", faces=[face(geo, 2, -1)])
+    run("fea.set_load", kind="move", faces=[face(geo, 2, 1)], value=1, direction="z")
     r = job("fea.solve", quality="draft")
     assert r["flex"]["stiffness_n_mm"] == pytest.approx(210000 / 2.6 * wire**4 / (8 * coil**3 * turns), rel=0.1)
