@@ -134,5 +134,9 @@ export function explore() {
 }
 export function onPrintEvent(e: Event) {
   if (e.type === "project.opened") usePrint.setState({ found: null, option: null, slice: null, path: null });
-  else if (e.type === "print.explored") void loadOptions(useStore.getState().session?.mode === "produce");
+  else if (e.type === "print.sliced") {
+    // Lo que lamina la IA se ve igual que lo que lamina la persona.
+    const { slice } = e.data as unknown as { slice: Slice };
+    if (slice.id !== usePrint.getState().slice?.id) void openSlice(slice, 0, null).catch(() => {});
+  } else if (e.type === "print.explored") void loadOptions(useStore.getState().session?.mode === "produce");
 }

@@ -472,7 +472,8 @@ def test_simulate_and_machine(acme, run):
     assert acme.jobs.wait(acme.bus.execute("print.simulate", {}).job.id, 30).error["code"] == "slice_missing"
     out = _job(acme, "print.slice", printer="Acme One", parts=["p_rod"])
     assert run("print.machine", slice=out["id"])["time_s"] == 0, "sirve sin haber simulado antes"
-    sim = _job(acme, "print.simulate", slice=out["id"])
+    sim = _job(acme, "print.simulate")
+    assert sim["slice"] == out["id"], "sin decir cuál, el último que se laminó"
     assert sim["layers"] == 2 and "printer_structure" in sim["machine"]["assumed"] and "no asegura" in sim["note"]
     now = run("print.machine", slice=out["id"], layer=2)
     assert now["layer"] == 2 and 0 < now["time_s"] < sim["time_s"]

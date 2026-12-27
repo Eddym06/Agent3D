@@ -8,6 +8,7 @@ import shutil
 import time
 import zipfile
 from typing import Any, Literal
+from weakref import WeakKeyDictionary
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
@@ -302,6 +303,8 @@ def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
         warnings += [{"part": pid, "name": name, **w} for w in seen["warnings"] if w["level"] == "high" and not (out["has_supports"] and w["code"] in ("overhang", "unstable"))]
     out["warnings"] = warnings
     slicing.keep(ctx.app.home, out)
+    _last[ctx.app.project] = out["id"]
+    ctx.emit("print.sliced", {"slice": out})
     return {**out, "printer_remembered": ready.remembered}
 
 
@@ -397,6 +400,7 @@ def choose(ctx: Context, p: ChooseParams) -> dict[str, Any]:
     if item is None:
         raise NotFound("option", str(p.option), [o["id"] for o in found["options"]])
     settings = _settings(ctx)
+    _last.pop(ctx.app.project, None)  # Manda la opción recién elegida
     ctx.doc.ext["print"] = {**settings, "quat": {**settings.get("quat", {}), **item["quats"]}, "recipe": item["recipe"], "option": item["id"]}
     return {"option": item["id"], "title": item["title"], "recipe": item["recipe"], "file": item["slice"]["file"], "warnings": item["warnings"]}
 
@@ -404,8 +408,11 @@ def choose(ctx: Context, p: ChooseParams) -> dict[str, Any]:
 # --- La impresora siguiendo el archivo --------------------------------------------------------------
 
 
+_last: WeakKeyDictionary[Any, str] = WeakKeyDictionary()  # Lo último que se laminó a mano en cada proyecto abierto
+
+
 def _which(ctx: Context, key: str | None) -> tuple[str, Any]:
-    key = key or _settings(ctx).get("option")
+    key = key or _last.get(ctx.app.project) or _settings(ctx).get("option")
     source = slicing.exported(ctx.app.home, key) if key else None
     if not key or source is None:
         raise A3DError("slice_missing", "No hay ningún laminado que simular." if not key else "Ese laminado ya no está en el disco.", status=404,
@@ -449,7 +456,7 @@ class SimulateParams(Params):
 def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     """Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con
     lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo,
-    punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo.
+    punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador, los dos sin contar la preparación (el `time_s` de print.slice sí la cuenta): si difieren mucho, dilo.
     `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla;
     muévela con print.machine. No envía nada a la impresora."""
     key, _ = _which(ctx, p.slice)
@@ -504,7 +511,7 @@ def open_(ctx: Context, p: OpenParams) -> dict[str, Any]:
     if item is None:
         raise A3DError("program_missing", "Ese programa no está instalado en este PC.", status=404, details={"installed": [x["id"] for x in found]},
                        hint=f"Hay: {', '.join(x['name'] for x in found)}." if found else "Entrega el archivo para que lo abra a mano.")
-    key = p.slice or _settings(ctx).get("option")
+    key = p.slice or _last.get(ctx.app.project) or _settings(ctx).get("option")
     source = slicing.exported(ctx.app.home, key) if key else None
     if source is None:
         raise A3DError("slice_missing", "No hay ningún laminado que abrir." if not key else "Ese laminado ya no está en el disco.", status=404, hint="Usa print.explore o print.slice y vuelve a abrirlo.")

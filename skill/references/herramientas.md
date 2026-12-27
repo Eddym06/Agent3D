@@ -2848,7 +2848,7 @@ Guarda en el proyecto con qué se imprime, del filamento al ventilador. Solo cam
 ### print_simulator(do="simulate")
 *Simular la impresora* · consulta; cálculo largo (trabajo)
 
-Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo, punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo. `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla; muévela con print_simulator(do="machine"). No envía nada a la impresora.
+Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo, punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador, los dos sin contar la preparación (el `time_s` de print_make(do="slice") sí la cuenta): si difieren mucho, dilo. `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla; muévela con print_simulator(do="machine"). No envía nada a la impresora.
 
 - `slice` (texto): `id` de un laminado o de una opción; vacío = la opción aplicada con print_make(do="choose")
 - `plate` (entero; de 1 a 100; por defecto `1`): Número de placa
