@@ -148,6 +148,6 @@ Las bibliotecas que acompañan a Gmsh y CalculiX, con su versión, licencia y sh
 
 El paquete de esp-emu lleva dentro la ROM de los chips y bibliotecas de terceros, y no trae una lista de avisos aparte. Para usarlo basta; antes de redistribuirlo con Agent3D habría que pedírsela a Espressif.
 
-`backend/tests/firmware/prueba_e0.*` son programas de prueba ya compilados a partir de `prueba_e0.ino`. Contienen el núcleo de Arduino y la biblioteca Servo (LGPL-2.1) y, el de ESP32, partes de ESP-IDF (Apache-2.0). Lo mismo vale para `backend/tests/electronics/banco.uno.hex` y para el programa ya compilado que va dentro de `examples/electronica-servo/electronica-servo.a3d`; su código está al lado.
+`backend/tests/firmware/prueba_e0.*` son programas de prueba ya compilados a partir de `prueba_e0.ino`. Contienen el núcleo de Arduino y la biblioteca Servo (LGPL-2.1) y, el de ESP32, partes de ESP-IDF (Apache-2.0). Lo mismo vale para `backend/tests/electronics/banco.uno.hex`, para `backend/tests/electronics/esp32.esp32.bin.gz` (núcleo de Arduino para ESP32, LGPL-2.1, y ESP-IDF, Apache-2.0) y para el programa ya compilado que va dentro de `examples/electronica-servo/electronica-servo.a3d`; su código está al lado.
 
 Mantenerlos como procesos separados reduce el alcance de sus licencias, pero esto no es asesoría legal: si Agent3D se distribuye o se ofrece como servicio, conviene que lo revise un profesional.

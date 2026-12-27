@@ -40,7 +40,7 @@ def node(script: Path, *args: str, read: list[Path]) -> subprocess.CompletedProc
     """Como correrá de verdad: sin escribir, sin lanzar procesos y leyendo solo lo que se nombra."""
     exe = shutil.which("node")
     need(exe is not None, "falta Node.js")
-    allowed = [f"--allow-fs-read={p}" for p in (HOST, REPO / "frontend" / "package.json", MODULES, *read)]
+    allowed = [f"--allow-fs-read={p}" for p in (HOST, REPO / "frontend" / "package.json", MODULES, MODULES.resolve(), *read)]
     return subprocess.run([exe, "--permission", *allowed, str(script), *args], capture_output=True, text=True, encoding="utf-8", timeout=120)
 
 

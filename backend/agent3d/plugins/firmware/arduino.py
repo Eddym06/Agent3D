@@ -22,6 +22,7 @@ from ...core.jobs import JobContext
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
 _EXE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
+AVR, ESPRESSIF = "arduino:avr", "esp32:esp32"
 _ready: dict[str, dict[str, str]] = {}  # Núcleos instalados según cada programa. Solo se recuerda si está el que hace falta
 
 
@@ -36,16 +37,16 @@ class Toolchain:
                               creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
         return read_json(done.stdout.decode("utf-8", "replace"))
 
-    def cores(self) -> dict[str, str]:
+    def cores(self, need: str = AVR) -> dict[str, str]:
         """Núcleos instalados: {"arduino:avr": "1.8.6"}."""
         key = str(self.exe)
-        if key not in _ready:
+        if need not in _ready.get(key, {}):
             try:
                 found = self.call("core", "list")
                 cores = {p["id"]: p.get("installed_version", "") for p in found.get("platforms") or []}
             except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError):
                 return {}
-            if "arduino:avr" not in cores:
+            if need not in cores:
                 return cores
             _ready[key] = cores
         return _ready[key]
@@ -84,11 +85,18 @@ def candidates(home: Path) -> list[Toolchain]:
     return [t for t in out if t.exe.is_file()]
 
 
-def find(home: Path) -> Toolchain | None:
-    return next((t for t in candidates(home) if "arduino:avr" in t.cores()), None)
+def core_of(board: str) -> str:
+    return ESPRESSIF if board.startswith("esp32:") else AVR
 
 
-def missing() -> A3DError:
+def find(home: Path, core: str = AVR) -> Toolchain | None:
+    return next((t for t in candidates(home) if core in t.cores(core)), None)
+
+
+def missing(core: str = AVR) -> A3DError:
+    if core == ESPRESSIF:
+        return A3DError("esp32_compiler_missing", "Falta el compilador de ESP32.", status=409,
+                        hint="La persona puede ponerlo desde Arduino IDE: Gestor de placas, «esp32» de Espressif Systems. Ocupa varios GB.")
     return A3DError("compiler_missing", "Falta el compilador de Arduino.", status=409,
                     hint="Instálalo desde el banco Electrónica o con firmware.install_tools, con permiso del usuario. "
                          "Si ya tienes arduino-cli, indica su ruta en AGENT3D_ARDUINO_CLI.")

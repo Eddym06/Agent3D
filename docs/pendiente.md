@@ -38,7 +38,7 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Engranajes helicoidales. *DeepSeek.*
 - [ ] SVG y DXF grandes sin pegarlos en el texto del diseño. *DeepSeek.*
-- [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Hecho: once placas Arduino y ESP32, diez sensores con un LiDAR, SG90 y dos MG, pantalla LCD, portapilas, motor 130 y L298N, y la sincronización con `kicad-ai-components`. Falta: que las ESP32 ejecuten programas, el modelo detallado en el ensamble, y el modelo 3D de las piezas básicas. *Orquestador; los modelos, agy.*
+- [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Hecho: once placas Arduino y ESP32, diez sensores con un LiDAR, SG90 y dos MG, pantalla LCD, portapilas, motor 130 y L298N, y la sincronización con `kicad-ai-components`. Falta: el modelo detallado en el ensamble, y el modelo 3D de las piezas básicas. *Orquestador; los modelos, agy.*
 - [ ] Buscar fallos con diseños al azar también en retoques y movimiento. *DeepSeek.*
 - [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; los dientes acoplados no tienen holgura ni rozamiento.
 
@@ -68,12 +68,12 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
 - [ ] El aire que enfría la placa: `Warmth(air=…)` es donde se unirá el simulador de aire. *Orquestador.*
 - [ ] Reguladores conmutados: comparar un golpe de carga con ngspice, los que invierten o aíslan, y leer sus cifras en las hojas. *Orquestador.*
-- [ ] Procesadores: ESP32 y STM32, y que los chips sin simular gasten su corriente. *Orquestador.* Descargas para compilar, miradas el 26-12-2026: ESP32 clásico unos 580 MB y ESP32-C3 (RISC-V) unos 1,2 GB, si se instala solo su parte (sin probar; entero, 2,4 GB); STM32, unos 410 MB, con el emulador [STM32F1](https://github.com/danish9661/STM32-Bluepill-emu) (MIT, versión 0.1, sin probar). Sin compilador: MicroPython ya hecho para ESP32, 1,8 MB, sin probar en `esp-emu`. *Falta permiso para descargar.*
+- [ ] Procesadores: STM32 (compilador de unos 410 MB, con el emulador [STM32F1](https://github.com/danish9661/STM32-Bluepill-emu), MIT, versión 0.1, sin probar), el ESP32 suelto en una placa de KiCad, y que los chips sin simular gasten su corriente. *Orquestador.*
 - [ ] Señales rápidas: vías, interferencia entre pistas vecinas y redes con ramas. *Orquestador.*
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
 - [ ] Quitar `firmware/host/circuit.mjs`: borrador anterior que nadie usa. *Orquestador.*
-- [ ] Que las ESP32 ejecuten programas (E-3). *Orquestador la base; DeepSeek por partes.*
+- [ ] ESP32: Wi-Fi y Bluetooth, consumo de la placa, SPI, y el ESP32-P4. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
 - [ ] Modelos 3D de más piezas: tiristores, compuertas y encapsulados de chip. Su simulación ya está. *El compañero, con su agy y la skill; falta escribirle el encargo.*
 - [ ] El SG90 y la LCD están propuestos en [kicad-ai-components, petición 14](https://github.com/Niko-Vanetti/kicad-ai-components/pull/14). *Falta que el compañero la acepte.*

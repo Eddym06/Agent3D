@@ -1,4 +1,4 @@
-// Une el circuito (`solver.mjs`) con las placas emuladas, en el mismo reloj: un ciclo de la placa es un instante del circuito.
+// Une el circuito (`solver.mjs`) con las placas emuladas, en el mismo reloj: un ciclo de un Uno es un instante del circuito.
 // La placa corre hasta el siguiente suceso del circuito; si antes cambia un pin que va a él, se para ahí y se atiende.
 import { Engine, TICK } from "./solver.mjs";
 

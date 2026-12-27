@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from .net import Circuit
+from .net import Circuit, logic_volts
 from .parts import Battery, Bridge, Motor, Servo
 from .senses import Sensor
 
@@ -159,7 +159,7 @@ class Grid:
         for end in self.loads:
             cid, level = end.partition(".")[0], levels.get(end)
             if level is not None and on.get(cid):
-                x.append(Branch(at[c.with_role(cid, "ground")[0]], at[end], PIN_OHMS, -5.0 * level, tag=(cid, end.partition(".")[2])))
+                x.append(Branch(at[c.with_role(cid, "ground")[0]], at[end], PIN_OHMS, -logic_volts(c.spec(cid)["board"]) * level, tag=(cid, end.partition(".")[2])))
         lean: list[tuple[Branch, float, str, str]] = []  # Lo que pide una corriente y no una resistencia
         for cid, part in self.parts.items():
             pin = lambda name, cid=cid: at[f"{cid}.{name}"]  # noqa: E731

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import json
 import re
@@ -29,6 +30,7 @@ _HINTS: list[tuple[str, str]] = [
     (r"too (few|many) arguments to function", "La función espera otra cantidad de parámetros."),
     (r"redefinition of ['‘](.+?)['’]", "«{0}» está definido dos veces."),
     (r"undefined reference to [`'‘](.+?)['’]", "Se usa «{0}» pero no está escrito en ningún sitio. Todo programa necesita setup() y loop()."),
+    (r"was declared ['‘]extern['’] and later ['‘]static['’]", "Arduino confunde el «static» que va en la misma línea que la función: pásalo a la línea siguiente."),
     (r"missing terminating (\S+) character", "Falta cerrar unas comillas."),
     (r"invalid conversion from ['‘](.+?)['’] to ['‘](.+?)['’]", "Se da un «{0}» donde hace falta un «{1}»."),
     (r"text section exceeds available space|region [`'‘]text['’] overflowed", "El programa no cabe en la placa."),
@@ -61,7 +63,8 @@ def stored(results: dict[str, bytes], cid: str, p: Program | None) -> dict[str, 
 
 
 def program_of(report: dict[str, Any]) -> bytes:
-    return base64.b64decode(report["hex"])
+    raw = base64.b64decode(report["hex"])
+    return gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
 
 
 def public(report: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -87,7 +90,9 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
             (sketch / name).write_text(text, "utf-8", newline="\n")
         out = work / "salida"
         job.progress(None, "Compilando")
-        code, log = job.run_process([str(chain.exe), "compile", "--fqbn", p.board, "--warnings", "default", "--output-dir", str(out), "--json", str(sketch)],
+        esp = p.board.startswith("esp32:")  # A 80 MHz el emulador va sobrado; a 240 puede ir a cámara lenta
+        code, log = job.run_process([str(chain.exe), "compile", "--fqbn", p.board, "--warnings", "default", "--output-dir", str(out),
+                                     *(["--build-property", "build.f_cpu=80000000L"] if esp else []), "--json", str(sketch)],
                                     cwd=work, env=chain.env, timeout=600)
         try:
             data = read_json(log)
@@ -99,7 +104,9 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
         report: dict[str, Any] = {"source": source_of(p), "ok": code == 0 and bool(data.get("success")), "errors": errors,
                                   "warnings": [d for d in found if d["severity"] == "warning"][:30], "size": _size(built), "hex": None}
         if report["ok"]:
-            report["hex"] = base64.b64encode((out / f"{first}.hex").read_bytes()).decode()
+            # La imagen de un ESP32 es su memoria entera, casi toda vacía: comprimida cabe en el proyecto
+            raw = gzip.compress((out / f"{first}.merged.bin").read_bytes(), mtime=0) if esp else (out / f"{first}.hex").read_bytes()
+            report["hex"] = base64.b64encode(raw).decode()
         elif not errors:  # Errores del enlazador y otros sin línea.
             text = str(data.get("compiler_err") or data.get("error") or "No se pudo compilar.").replace(str(work), "").strip()
             line = next((x for x in text.splitlines() if re.search(r"undefined reference|multiple definition|error|overflow|No such", x)), text[:300])

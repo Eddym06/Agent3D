@@ -15,7 +15,9 @@
 
 **Alimentación:** cada componente necesita su tensión **y** la masa unida a la de la placa. Sin masa común, la señal no llega. En un Uno el I2C son A4 (SDA) y A5 (SCL).
 
-**Placas:** solo `arduino_uno` y `arduino_nano` ejecutan su programa. Las demás (Mega, Leonardo, Uno R4 y las ESP32) se montan y se cablean, pero dan el aviso `cannot_run`. Prueba la lógica en una de las dos y dilo.
+**Placas:** ejecutan su programa `arduino_uno`, `arduino_nano`, `arduino_mega`, `esp32_devkit_v1`, `esp32_cam`, `esp32_s3_devkitc` y `esp32_c3_supermini`. Las demás (Leonardo, Uno R4 y las ESP32-P4) se montan y se cablean, pero dan el aviso `cannot_run`: prueba la lógica en una de las otras y dilo.
+
+**ESP32:** se programa en C++ de Arduino (`ledcAttach(pin, 50, 14)` y `ledcWrite` para un servo). Los pines se llaman GPIO18, como en la ficha. El I2C es GPIO21 (SDA) y GPIO22 (SCL), o GPIO8 y GPIO9 en S3 y C3. Trabaja a 3,3 V: `over_voltage` avisa de lo que le llega a 5. Para otro puerto serie usa `Serial1.begin(velocidad, SERIAL_8N1, RX, TX)`: el emulador no entrega lo que llega por Serial2. Tarda unos 0,4 s en arrancar. Sin Wi-Fi ni Bluetooth. Si falta el emulador, `firmware.install_tools` con `esp32: true` (6 MB, con permiso).
 
 **Sensores:** ven las piezas del conjunto, y el programa los lee como a los de verdad. Colócalos con `pose` o `part`: `sensor.eye` dice por dónde miran. En `read`, cada uno cuenta qué ve; compáralo con lo que leyó el programa.
 | Tipo | Se lee con | Ojo |

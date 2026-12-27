@@ -15,13 +15,14 @@ import re
 import shutil
 import subprocess
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from ...core.errors import A3DError
 from ...core.runtime import REPO
+from . import tools
 
 HOST = Path(__file__).with_name("host")
 FRONTEND = REPO / "frontend"
@@ -41,6 +42,16 @@ def _quiet() -> int:
     return subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
+def espressif(boards: Iterable[str]) -> Path | None:
+    """La carpeta del emulador de ESP32, si alguna placa lo necesita."""
+    if not any(b.startswith("esp32") for b in boards):
+        return None
+    if not tools.installed():
+        raise A3DError("esp32_emulator_missing", "Falta el emulador de ESP32.", status=409,
+                       hint=f"Descárgalo con firmware.install_tools y esp32=true ({tools.LOCK['size'] / 1e6:.0f} MB), con permiso del usuario.")
+    return tools.folder()
+
+
 def node() -> str:
     exe = shutil.which("node")
     if exe is None or _version(exe) < MIN_NODE:
@@ -58,14 +69,14 @@ class RunnerError(Exception):
 class Host:
     """El proceso de Node: arranca, contesta orden por orden y se cierra."""
 
-    def __init__(self, memory: int = MEMORY_MB) -> None:
-        exe = node()
+    def __init__(self, memory: int = MEMORY_MB, boards: Iterable[str] = ()) -> None:
+        exe, extra = node(), espressif(boards)
         modules = FRONTEND / "node_modules"
         # pnpm enlaza los paquetes: hay que permitir también la carpeta real a la que apuntan.
-        reads = {HOST, FRONTEND / "package.json", modules, (modules / "avr8js").resolve()}
+        reads = {HOST, FRONTEND / "package.json", modules, modules.resolve(), (modules / "avr8js").resolve(), *([extra] if extra else [])}
         keep = ("SYSTEMROOT", "SystemRoot", "TEMP", "TMP", "PATH")
         self._proc = subprocess.Popen(  # noqa: S603 - lista de argumentos, sin shell
-            [exe, "--permission", *(f"--allow-fs-read={p}" for p in sorted(map(str, reads))), f"--max-old-space-size={memory}", str(HOST / "serve.mjs")],
+            [exe, "--permission", *(f"--allow-fs-read={p}" for p in sorted(map(str, reads))), f"--max-old-space-size={memory}", str(HOST / "serve.mjs"), *([str(extra)] if extra else [])],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=HOST,
             env={k: os.environ[k] for k in keep if k in os.environ}, creationflags=_quiet())
         self._replies: queue.Queue[bytes | None] = queue.Queue()
@@ -147,5 +158,5 @@ class Runner(Host):
     """Una placa sola en su proceso."""
 
     def __init__(self, program: bytes, board: str = "arduino:avr:uno") -> None:
-        super().__init__()
+        super().__init__(boards=[board])
         self._first(lambda: self.call({"op": "load", "program": base64.b64encode(program).decode(), "board": board}, 10))

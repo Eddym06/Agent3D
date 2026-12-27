@@ -23,7 +23,7 @@
   "GPIO12": {"role": "gpio",   "at": [-13.16, 12.7, -8.5], "out": [0, 0, -1], "text": "Pin de arranque (strapping): si está en alto al encender, falla la flash."},
   "GPIO13": {"role": "gpio",   "at": [-15.70, 12.7, -8.5], "out": [0, 0, -1]},
   "GND":    {"role": "ground", "at": [-18.24, 12.7, -8.5], "out": [0, 0, -1]},
-  "VIN":    {"role": "none",   "at": [-20.78, 12.7, -8.5], "out": [0, 0, -1], "text": "Entrada de alimentación externa (5 V regulados)."},
+  "VIN":    {"role": "source", "volts": 5, "input": true, "at": [-20.78, 12.7, -8.5], "out": [0, 0, -1], "text": "Los 5 V del USB, algo menos por su diodo. También sirve de entrada: 5 V regulados."},
 
   "GPIO23": {"role": "gpio",   "at": [14.78, -12.7, -8.5], "out": [0, 0, -1]},
   "GPIO22": {"role": "gpio",   "bus": "scl", "at": [12.24, -12.7, -8.5], "out": [0, 0, -1], "text": "I2C SCL por defecto."},
@@ -46,7 +46,8 @@
   {"what": "Dimensiones de la placa", "value": "51,5 × 28,0 × 1,6 mm", "assumed": true},
   {"what": "Peso", "value": "10,5 g", "assumed": true},
   {"what": "Orden y función de los 30 pines", "value": "2 × 15 pines a 2,54 mm (separación 25,4 mm)", "assumed": true},
-  {"what": "Tensión de salida 3V3", "value": "3,3 V exactos, sin caída por consumo", "assumed": true}
+  {"what": "Tensión de salida 3V3", "value": "3,3 V exactos, sin caída por consumo", "assumed": true},
+  {"what": "Tensión de VIN con el USB puesto", "value": "5 V exactos; la real pierde unas décimas en su diodo", "assumed": true}
  ],
  "rest": 8.5
 }
