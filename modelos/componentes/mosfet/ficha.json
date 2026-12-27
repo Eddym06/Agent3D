@@ -1,0 +1,42 @@
+{
+ "componente": "MOSFET de canal N en encapsulado TO-220AB (tipo IRLZ44N): lengüeta metálica trasera con taladro Ø3,65 mm, cuerpo epoxi negro con muescas laterales y rótulo IRLZ44N, y tres patas que se estrechan en orden G-D-S",
+ "unidades": "mm",
+ "origen": "Centro de la base del cuerpo plástico donde se sienta (z = 0); el frente marcado mira a -Y, la lengüeta metálica sube por el dorso (+Y) hasta z = 15,0 mm y las tres patas bajan hacia -Z en paso de 2,54 mm (G en -2,54, D en 0, S en +2,54).",
+ "medidas": {
+  "ancho": 10.4,
+  "fondo": 4.5,
+  "alto_cuerpo": 9.0,
+  "alto_total": 15.0,
+  "lengueta_espesor": 1.3,
+  "agujero_diametro": 3.65,
+  "paso_pines": 2.54,
+  "pata_bajada": 6.0
+ },
+ "limites": [
+  ["x", -5.5, 5.5],
+  ["y", -2.5, 2.5],
+  ["z", -6.2, 15.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "G": { "en": [-2.54, 0, -6.0], "sale": [0, 0, -1] },
+  "D": { "en": [0, 0, -6.0], "sale": [0, 0, -1] },
+  "S": { "en": [2.54, 0, -6.0], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 4000, "mallas": 6, "kB": 80 },
+ "fuentes": {
+  "pinout G-D-S": "Hoja de datos Infineon (IR) IRLZ44N (TO-220AB): mirando el frente marcado con la lengüeta arriba y las patas abajo, 1 = G (Gate), 2 = D (Drain, unido a la lengüeta), 3 = S (Source)",
+  "ancho, fondo, alto_total, lengueta_espesor, agujero_diametro, paso_pines": "Hoja de datos TO-220AB Infineon IRLZ44N: ancho 10,29–10,54 mm, espesor cuerpo 4,20–4,69 mm, altura cuerpo+lengüeta 14,84–15,24 mm, lengüeta 1,14–1,40 mm, agujero Ø3,54–3,78 mm, paso 2,54 mm, hombros de pata 1,14–1,32 mm y punta 0,61–0,94 mm"
+ },
+ "estimado": [
+  "muescas laterales y rebaje frontal del molde epoxi TO-220",
+  "centro vertical del taladro de la lengüeta (z = 12,2 mm)",
+  "longitud recortada de las patas (hombro hasta -2,6 mm, punta hasta -6,0 mm)",
+  "tamaño y trazado del rótulo IRLZ44N"
+ ]
+}
