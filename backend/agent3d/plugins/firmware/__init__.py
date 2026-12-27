@@ -91,6 +91,7 @@ def tools_(ctx: Context) -> dict[str, Any]:
     return {"available": chain is not None, "origin": chain.origin if chain else None, "path": str(chain.exe) if chain else None,
             "cores": chain.cores() if chain else {},
             "esp32": {"compiler": arduino.find(ctx.app.home, arduino.ESPRESSIF) is not None, "emulator": tools.installed()},
+            "stm32": arduino.find(ctx.app.home, arduino.STM) is not None and tools.stm_installed(),
             "download": None if chain else {
                 "version": lock["version"], "license": lock["license"], "core": lock["core"], "libraries": lock["libraries"], "mb": MB, "disk_mb": DISK_MB}}
 
@@ -100,15 +101,19 @@ MB, DISK_MB = 90, 370  # El CI de Windows mide lo que ocupa de verdad: tests/fir
 
 class InstallParams(Params):
     esp32: bool = False
+    stm32: bool = False
 
 
 @command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True,
          confirm=f"Descarga arduino-cli {arduino.LOCK['version']} de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos "
-                 f"bibliotecas (unos {MB} MB en total, {DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB).")
+                 f"bibliotecas (unos {MB} MB en total, {DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
+                 f"Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos {tools.STM['core_mb']} MB, {tools.STM['core_disk_mb'] / 1000:.0f} GB en disco).")
 def install(ctx: Context, p: InstallParams) -> dict[str, Any]:
     """Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y
     los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada.
-    Con `esp32`, en su lugar, el emulador de ESP32."""
+    Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32, en su propia carpeta."""
+    if p.stm32:
+        return {"path": str(arduino.install_stm(ctx.app.home, ctx.job).exe)}
     if p.esp32:
         ctx.job.progress(None, "Descargando el emulador de ESP32")
         return {"path": str(tools.install())}

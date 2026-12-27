@@ -19,10 +19,11 @@ import httpx
 
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
+from . import tools
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
 _EXE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
-AVR, ESPRESSIF = "arduino:avr", "esp32:esp32"
+AVR, ESPRESSIF, STM = "arduino:avr", "esp32:esp32", "STMicroelectronics:stm32"
 _ready: dict[str, dict[str, str]] = {}  # Núcleos instalados según cada programa. Solo se recuerda si está el que hace falta
 
 
@@ -32,6 +33,13 @@ class Toolchain:
     origin: str  # agent3d, variable, path o ide
     env: dict[str, str] = field(default_factory=dict)
 
+    @property
+    def extra(self) -> list[str]:
+        """El compilador de STM32 busca una cabecera por una ruta que da rodeos y, en Windows, pasa de 260 letras: se le dice dónde está."""
+        root = Path(self.env.get("ARDUINO_DIRECTORIES_DATA", "")) / "packages/STMicroelectronics/tools/xpack-arm-none-eabi-gcc"
+        found = next(root.glob("*/arm-none-eabi/include/c++/*/arm-none-eabi/thumb/v7-m/nofp"), None) if self.origin == "stm32" else None
+        return ["--build-property", f"compiler.cpp.extra_flags=-isystem {found.as_posix()}"] if found else []
+
     def call(self, *args: str, timeout: float = 60) -> Any:
         done = subprocess.run([str(self.exe), *args, "--json"], capture_output=True, timeout=timeout, env={**os.environ, **self.env},  # noqa: S603
                               creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
@@ -39,7 +47,7 @@ class Toolchain:
 
     def cores(self, need: str = AVR) -> dict[str, str]:
         """Núcleos instalados: {"arduino:avr": "1.8.6"}."""
-        key = str(self.exe)
+        key = str(self.exe) + self.env.get("ARDUINO_DIRECTORIES_DATA", "")
         if need not in _ready.get(key, {}):
             try:
                 found = self.call("core", "list")
@@ -86,20 +94,57 @@ def candidates(home: Path) -> list[Toolchain]:
 
 
 def core_of(board: str) -> str:
+    if board.startswith(STM + ":"):
+        return STM
     return ESPRESSIF if board.startswith("esp32:") else AVR
 
 
 def find(home: Path, core: str = AVR) -> Toolchain | None:
-    return next((t for t in candidates(home) if core in t.cores(core)), None)
+    options = candidates(home)
+    if core == STM:  # Primero el que descargó Agent3D, con su carpeta aparte: no toca los núcleos de la persona
+        options = [_stm(t) for t in options[:1]] + options
+    return next((t for t in options if core in t.cores(core)), None)
+
+
+def _stm(base: Toolchain) -> Toolchain:
+    root = tools.base() / "stm32"
+    data = {"DIRECTORIES_DATA": root / "datos", "DIRECTORIES_DOWNLOADS": root / "descargas", "DIRECTORIES_USER": root / "usuario", "BOARD_MANAGER_ADDITIONAL_URLS": tools.STM["index"]}
+    return Toolchain(base.exe, "stm32", {f"ARDUINO_{k}": str(v) for k, v in data.items()} | {"ARDUINO_UPDATER_ENABLE_NOTIFICATION": "false"})
 
 
 def missing(core: str = AVR) -> A3DError:
     if core == ESPRESSIF:
         return A3DError("esp32_compiler_missing", "Falta el compilador de ESP32.", status=409,
                         hint="La persona puede ponerlo desde Arduino IDE: Gestor de placas, «esp32» de Espressif Systems. Ocupa varios GB.")
+    if core == STM:
+        return A3DError("stm32_missing", "Falta lo necesario para el STM32.", status=409,
+                        hint=f"Descárgalo con firmware.install_tools y stm32=true (unos {tools.STM['core_mb']} MB, {tools.STM['core_disk_mb'] / 1000:.0f} GB en disco), con permiso del usuario.")
     return A3DError("compiler_missing", "Falta el compilador de Arduino.", status=409,
                     hint="Instálalo desde el banco Electrónica o con firmware.install_tools, con permiso del usuario. "
                          "Si ya tienes arduino-cli, indica su ruta en AGENT3D_ARDUINO_CLI.")
+
+
+def install_stm(home: Path, job: JobContext) -> Toolchain:
+    """El soporte de STM32 para Arduino, del índice oficial de stm32duino, y su emulador."""
+    options = candidates(home) or [install(home, job)]
+    chain = _stm(options[0])
+    job.progress(None, "Descargando el emulador de STM32")
+    tools.install_stm()
+    if STM in chain.cores(STM):
+        return chain
+    root = tools.base() / "stm32"
+    if shutil.disk_usage(tools.base().parent).free < 5e9:
+        raise A3DError("disk_full", "No hay sitio: el soporte de STM32 ocupa 3 GB y hacen falta 5 libres para descargarlo.", status=409)
+    root.mkdir(parents=True, exist_ok=True)
+    for args, text in ((["core", "update-index"], "Leyendo el índice de STM32"), (["core", "install", tools.STM["core"], "--skip-post-install"], f"Descargando el compilador de STM32: unos {tools.STM['core_mb']} MB")):
+        job.progress(None, text)
+        code, log = job.run_process([str(chain.exe), *args, "--no-color"], cwd=root, env=chain.env, timeout=3600)
+        if code:
+            raise A3DError("download_failed", "Arduino no pudo descargar el soporte de STM32.", details=log[-1500:], hint="Comprueba la conexión y prueba otra vez: sigue por donde iba.")
+    shutil.rmtree(root / "descargas", ignore_errors=True)
+    if STM not in chain.cores(STM):
+        raise missing(STM)
+    return chain
 
 
 def _package() -> dict[str, Any]:

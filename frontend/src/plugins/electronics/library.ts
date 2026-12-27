@@ -151,7 +151,7 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     return () => false;
   }
   if (spec.kind === "board") {
-    const on = lamp("led_on", "#3dff6a"), l = lamp("led_l", "#ffab2e"), read = [watch((s) => Boolean((s as BoardState | null)?.powered), on), watch((s) => (s as BoardState | null)?.pins.D13 === "high", l)];
+    const on = lamp("led_on", "#3dff6a"), l = lamp("led_l", "#ffab2e"), read = [watch((s) => Boolean((s as BoardState | null)?.powered), on), watch((s) => { const b = s as BoardState | null; return b?.pins.D13 === "high" || Boolean(b?.powered && b.pins.PC13 === "low"); }, l)];
     lamp("led_tx", "#ffab2e")(false);
     lamp("led_rx", "#ffab2e")(false);
     return (s) => read.map((f) => f(s)).some(Boolean);

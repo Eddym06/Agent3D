@@ -1,0 +1,27 @@
+{
+ "_nota": "Emulador de STM32F103 en WebAssembly. Solo el núcleo y su enlace; ni su envoltorio ni sus programas de muestra.",
+ "version": "1ac029b",
+ "license": "MIT",
+ "url": "https://raw.githubusercontent.com/danish9661/STM32-Bluepill-emu/1ac029b74482a3dd74ccddd6b42fd2a18dc96741/",
+ "files": {
+  "stm32_bluepill_wasm.mjs": {
+   "from": "site/stm32_bluepill_wasm.js",
+   "size": 58442,
+   "sha256": "7c2ccbe3a67e0e94e10a321482f424c36c7ccccaa9fd0dd811250cf02a670361"
+  },
+  "stm32_bluepill_wasm_bg.wasm": {
+   "from": "pkg/stm32_bluepill_wasm_bg.wasm",
+   "size": 1455131,
+   "sha256": "8836bc25f20f04f53fbc9016c569dbaffcd98bad420bf0101869b991617d5c6c"
+  },
+  "LICENSE": {
+   "from": "LICENSE",
+   "size": 1086,
+   "sha256": "6ce23db36ff7f7909c104e8500993aedc94cd4a5e533bdc93300faef5c543907"
+  }
+ },
+ "core": "STMicroelectronics:stm32@3.1.0",
+ "index": "https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json",
+ "core_mb": 410,
+ "core_disk_mb": 3100
+}
