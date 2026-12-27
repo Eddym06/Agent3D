@@ -58,18 +58,25 @@ def compile_(ctx: Context, p: CompileParams) -> dict[str, Any]:
 
 class SendParams(Params):
     component: str = Field("uno", description="Placa")
-    text: str = Field(max_length=500)
+    text: str = Field("", max_length=500)
     newline: bool = Field(True, description="Añadir un salto de línea al final")
+    http: str | None = Field(None, max_length=2000, description="Con ESP32: pide esta página al programa, «GET /servo?a=90»")
 
 
 @command("firmware.send", "Escribir por serie", kind="control", blocking=True, examples=[{"component": "uno", "text": "abrir"}])
 def send(ctx: Context, p: SendParams) -> dict[str, Any]:
-    """Escribe en el puerto serie de una placa encendida, como desde el monitor serie. Lo que conteste sale en electronics.read."""
+    """Escribe en el puerto serie de una placa encendida, como desde el monitor serie. Lo que conteste sale en electronics.read.
+    Con `http` hace de navegador en su Wi-Fi emulado."""
     from ..electronics import running
 
     live, bench = running(ctx.app)
     if p.component not in bench.boards:
         raise A3DError("no_program", f"«{p.component}» no está en marcha.", hint="Enciende con electronics.start.")
+    if p.http:
+        web = bench.boards[p.component].web
+        if web is None:
+            raise A3DError("no_wifi", f"«{p.component}» no tiene Wi-Fi.", hint="Solo las ESP32.", status=409)
+        return web.request(p.http)
     with live.cond:
         bench.type(p.component, p.text + ("\n" if p.newline else ""))
     return {"sent": len(p.text) + p.newline}

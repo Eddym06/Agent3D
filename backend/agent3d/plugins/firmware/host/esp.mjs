@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { Radio } from "./radio.mjs";
 
 const HEARTBEAT_US = 1000;
 const SLICE_US = 100; // Lo más que corre de una vez con un circuito o un sensor que contesta: ese es el retraso como mucho
@@ -68,6 +69,7 @@ export class EspBoard {
     emu.load_default_rom();
     emu.load_firmware(image);
     emu.cosim_attach(HEARTBEAT_US);
+    this.radio = new Radio(emu);
     this.plugs = new Map(); // nombre del aparato → si el emulador lo aceptó
     this.sent = new Map();
     this.levels = 0xffffffffffffffffn;
@@ -79,6 +81,7 @@ export class EspBoard {
   /** Quitar y dar corriente: el reloj vuelve a cero y lo guardado en la memoria flash sigue ahí. */
   reset() {
     this.emu.restart();
+    this.radio.fresh();
     this.#fresh();
     this.#pump();
   }
@@ -151,11 +154,12 @@ export class EspBoard {
       if (out) this.onSerial(out, this.now());
       const answered = this.#pump();
       if (emu.faulted()) throw new Error(emu.fault_report());
-      if (emu.needs_restart()) { const was = this.now(); emu.restart(); this.before = was; this.#pump(); }
+      if (emu.needs_restart()) { const was = this.now(); emu.restart(); this.radio.fresh(); this.before = was; this.#pump(); }
       // Se para antes de tiempo cuando espera a un aparato del bus. Si nadie avanza ni contesta, es un fallo nuestro.
       stuck = end - this.now() < left || answered ? 0 : stuck + 1;
       if (stuck > 100) throw new Error(`El emulador no avanza: ${emu.cosim_awaited() || "sin motivo"}`);
     }
+    this.radio.step(emu.emulated_us());
     while (this.timers.length && this.timers[0].at <= this.now()) {
       const { at, done } = this.timers.shift();
       this.moment = at;
@@ -215,6 +219,9 @@ export class EspBoard {
     const b = this.emu.read_memory(address, 4);
     return (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0;
   }
+
+  /** Conexiones que abre, alimenta o cierra Agent3D con el programa: {open: [[id, puerto]], send: [[id, base64]], close: [id]}. */
+  network(order) { this.radio.order(order); }
 
   /** Texto que llega por el puerto serie del USB. */
   sendSerial(chars) { this.emu.uart_input(Buffer.from(chars, "latin1")); }

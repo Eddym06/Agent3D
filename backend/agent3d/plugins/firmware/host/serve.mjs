@@ -1,7 +1,7 @@
 // Las placas emuladas al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
 //   load     {program, board, id}          programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero.
 //                                          Un ESP32 necesita que el primer argumento sea la carpeta de su emulador
-//   run      {until, watch, i2c, serial, devices, sense}   corre hasta ese instante (µs) y cuenta lo que pasó
+//   run      {until, watch, i2c, serial, devices, sense, net}   corre hasta ese instante (µs) y cuenta lo que pasó
 //   reset                                  botón de reinicio
 // Con un circuito, varias placas comparten reloj con él y se le habla así:
 //   circuit  {spec, pins, ask, keep}       lo que calcula `solver.mjs`, qué pines van a él y qué hay que contar en cada tramo
@@ -65,12 +65,15 @@ class Seat {
     if (order.sense) devices.sense(order.sense);
     devices.step();
     if (order.serial) this.board.sendSerial(order.serial);
+    if (order.net) this.board.network?.(order.net);
   }
 
   report() {
     const pins = this.board.pins(), text = JSON.stringify(pins), reply = { t: this.board.now(), ...this.out, devices: this.devices.report() };
     if (text !== this.lastPins) reply.pins = pins;
     this.lastPins = text;
+    const net = this.board.radio?.report();
+    if (net) reply.net = net;
     this.fresh();
     return reply;
   }

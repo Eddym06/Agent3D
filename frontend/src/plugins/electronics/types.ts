@@ -24,7 +24,7 @@ export interface Issue { file: string | null; where?: string; line: number | nul
 export interface Build { source: string; ok: boolean; errors: Issue[]; warnings: Issue[]; size: { flash?: number; flash_max?: number; ram?: number; ram_max?: number } }
 export interface Warn { code: string; level: "error" | "warning"; text: string; fix: string; at: string[] }
 
-export interface BoardState { powered: boolean; time_s: number; pins: Record<string, string>; serial: string; serial_total: number; stale: boolean }
+export interface BoardState { powered: boolean; time_s: number; pins: Record<string, string>; serial: string; serial_total: number; stale: boolean; wifi?: { network: string | null; url: string | null; refused?: string[] } }
 export interface ServoState { powered: boolean; signal: boolean; pulse_us: number | null; goal_deg: number | null; angle_deg: number; current_mA: number; stalled: boolean; volts?: number }
 export interface BatteryState { volts: number; current_mA: number; charge_pct: number; hours_left?: number }
 export interface MotorState { powered: boolean; volts: number; rpm: number; turns: number; current_mA: number; torque_mNm: number; stalled: boolean }

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 
+import httpx
 import pytest
 from build123d import Box
 
@@ -30,10 +31,11 @@ def mount(emulator, run, job, rt):
             pytest.fail("falta esp-emu")
         pytest.skip("falta esp-emu: ejecuta `python -m agent3d.plugins.firmware.tools`")
 
-    def _mount(components, wires, anchors, seconds=0.8, **options):
-        out = run("electronics.apply", components={**BOARD, **components}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(wires)}, programs={"esp": {"files": CODE}})
+    def _mount(components, wires, anchors, seconds=0.8, sketch="esp32", **options):
+        code = CODE if sketch == "esp32" else {"main.ino": (HERE / f"{sketch}.ino").read_text("utf-8")}
+        out = run("electronics.apply", components={**BOARD, **components}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(wires)}, programs={"esp": {"files": code}})
         report = {"source": build.source_of(load(rt.project.document).programs["esp"]), "ok": True, "errors": [], "warnings": [], "size": {},
-                  "hex": base64.b64encode((HERE / "esp32.esp32.bin.gz").read_bytes()).decode()}
+                  "hex": base64.b64encode((HERE / f"{sketch}.esp32.bin.gz").read_bytes()).decode()}
         rt.project.results[build.key("esp")] = json.dumps(report).encode()
         job("electronics.start", anchors=anchors, **options)
         read = run("electronics.read", seconds=seconds)
@@ -136,6 +138,23 @@ def test_loose_parts_share_the_circuit(mount, ask, add):
     words, _ = ask("f", 0.1)
     print(words)
     assert int(words[0]) > 50  # 1000 Hz contados por interrupción, a través del circuito
+
+
+def test_wifi_page_moves_the_servo(mount, run, arm):
+    """El programa se une a la red inventada y sirve su página. Se le pide desde aquí y con un navegador, y no puede salir fuera."""
+    _, out = mount(SERVO, POWER, ["p_post"], 4, "esp32_web")
+    wifi = out["components"]["esp"]["wifi"]
+    assert "Conectada: 192.168.4." in out["components"]["esp"]["serial"] and wifi["network"] == "Agent3D" and wifi["url"].startswith("http://127.0.0.1:")
+    assert "Servo a 90 grados" in run("firmware.send", component="esp", http="/")["body"]
+    assert run("firmware.send", component="esp", http="GET /servo?a=30") == {"status": 303, "body": "", "location": "/"}
+    out = run("electronics.read", seconds=0.6)["components"]
+    assert out["servo"]["angle_deg"] == pytest.approx(30, abs=1.5)
+    page = httpx.get(wifi["url"] + "luz?on=1", follow_redirects=True, timeout=30)
+    assert page.status_code == 200 and "Servo a 30 grados" in page.text and "connect-src 'self'" in page.headers["content-security-policy"]
+    assert run("electronics.read")["components"]["esp"]["pins"]["GPIO2"] == "high"
+    assert httpx.get(wifi["url"], headers={"Host": "otra.example"}, timeout=10).status_code == 403
+    assert run("firmware.send", component="esp", http="/fuera")["body"] == "no sale"
+    assert run("electronics.read", seconds=0.1)["components"]["esp"]["wifi"]["refused"] == ["192.0.2.1:80"]
 
 
 def test_warnings_of_its_pins(run):

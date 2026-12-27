@@ -1,5 +1,5 @@
 /** Paneles de la derecha: lo que hace el montaje encendido, sus avisos y qué está unido con qué. */
-import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Thermometer, Trash, Warning, WarningCircle } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Thermometer, Trash, Warning, WarningCircle, WifiHigh } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
@@ -108,7 +108,10 @@ function Row({ id, state, spec, name }: { id: string; state: PartState; spec: Ty
     return <Figures key={id} name={name} bad={!s.powered ? t("elec.noPower") : s.reaches_program === false ? t("elec.unheard") : ""} rows={s.powered ? rows : []} />;
   }
   const s = state as BoardState;
-  return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div></li>;
+  return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div>
+    {s.wifi?.url && <a className="elec-web" href={s.wifi.url} target="_blank" rel="noreferrer noopener" title={t("elec.wifiTip", { net: s.wifi.network ?? "" })}><WifiHigh size={14} aria-hidden />{t("elec.openPage")}</a>}
+    {s.wifi?.refused && <small className="muted">{t("elec.refused", { where: s.wifi.refused.join(", ") })}</small>}
+  </li>;
 }
 
 function Warnings({ items }: { items: Warn[] }) {
