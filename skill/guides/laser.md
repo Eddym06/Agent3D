@@ -21,6 +21,9 @@
 | `over_power`, `travel`, `off_sheet` | S mayor que `$30`; no cabe en la máquina; fuera de la plancha |
 | `fumes` | Humo tóxico o fuego con ese plástico |
 
+## Grabar un nombre
+`cnc(do="engrave")` con `part`, `text`, `height` y `side` marca letras en una cara plana y escribe su G-code. La marca se ve en la pieza y se guarda con el proyecto; no cambia su forma. `at` la mueve desde el centro de la cara y `cnc(do="engrave_remove")` la quita. Metal: pide láser de fibra; potencia y velocidad son un punto de partida, prueba en un recorte.
+
 ## Errores comunes
 - **Decir que el láser puede con el material.** No lo sabe: solo la prueba de corte lo dice.
 - **Olvidar el modo láser.** Supone `$32=1`. Sin él, algunas máquinas queman también en los desplazamientos.

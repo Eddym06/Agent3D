@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 274 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 275 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -3177,6 +3177,22 @@ Lleva la fresadora simulada a un segundo o a una línea del programa, para ense�
 
 `cnc({"do": "machine", "line": 120})`  
 `cnc({"do": "machine", "at_s": 45, "play": true, "speed": 10})`  
+
+### cnc(do="mill_program")
+*Hacer el programa de la fresadora* · acción sobre archivos o el historial
+
+Escribe el G-code que saca una pieza de un bloque desde un lado: planear, vaciar por niveles, rincones y agujeros, con cambios de herramienta. Pasa `simulate` a cnc(do="simulate") para comprobarlo y verlo: siempre, antes de usarlo. Borrador: velocidades orientativas, caras curvas en escalones; lo de la otra cara pide otro programa con `side`.
+
+- `part`* (texto)
+- `side` (`+x` / `-x` / `+y` / `-y` / `+z` / `-z`): Cara que queda arriba. Vacío = la primera que se fresa
+- `turn` (`0` / `90` / `180` / `270`; por defecto `0`)
+- `mill` (número; de 1 a 25): Fresa principal, mm. Vacío = según la pieza
+- `fine` (número; de 0.5 a 25): Fresa de rincones, mm
+- `max_rpm` (número; de 0 a 60000; por defecto `8100`)
+- `margin` (número; de 1 a 30; por defecto `4`): mm de bloque alrededor
+- `name` (texto)
+
+`cnc({"do": "mill_program", "part": "p_1a2b3c4d"})`  
 
 ### cnc(do="simulate")
 *Simular la fresadora* · consulta; cálculo largo (trabajo)

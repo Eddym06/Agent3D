@@ -24,6 +24,9 @@ Abrir `brazo-metal.a3d`, encender el montaje con la placa inferior de la base co
 | Piezas | Brazo A: 9,0 MPa, factor 31; antebrazo A: 3,5 MPa, 79; torreta: 2,7 MPa, 102 | CalculiX, cargas supuestas en un plano, sin torsión ni golpes |
 | Cables | Entrada de 12 V sin avisos | `cables.check` |
 
+## Mecanizado y grabado
+Las placas A y B del brazo y la A del antebrazo tienen su programa en `fresadora/`, hecho y simulado por Agent3D: 0 mm³ comidos de la pieza y 0 mm³ de más por esa cara, en 4,3, 12,3 y 6,5 min estimados. Quedan los 6 mm de suela por quitar al darles la vuelta y los agujeros de los cantos. El de la placa B avisa de que la fresa entra recta en un hueco pequeño. Los nombres AGENT3D, BRAZO y ANTEBRAZO van grabados con láser (`-grabado.nc`). Velocidades orientativas: no se ha cortado nada de verdad.
+
 ## No cumple o no comprobado
 - **La caja de 45 mm no la coge bien:** solo la tocan dos dedos, se inclina y la arrastra. Los tres dedos van acoplados rígidos; haría falta un diferencial o dedos con muelle.
 - **Hay choques fuera de la rutina.** De 160 posturas combinadas de hombro, codo, muñeca y garra, 50 chocan consigo mismas (sobre todo travesaño con antebrazo con el codo en 70°, y garra con brazo con la muñeca en 40°) y 28 solo con la base o la mesa. Los topes de cada junta no bastan: el programa tiene que evitar esas combinaciones. No se hizo recorrido exhaustivo.
