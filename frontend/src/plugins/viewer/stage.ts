@@ -699,7 +699,7 @@ export class Stage implements SceneApi {
   }
 
   private inXr = false;
-  worldBox = () => this.bounds().clone();
+  worldBox = () => (this.stand()?.reach ?? this.bounds()).clone();
   /** En las gafas no hay efectos de pantalla: se dibuja directo, sin adornos de selección y con la misma vida por fotograma. */
   presentXr = async (session: XRSession, rig: Group, each: () => void) => {
     const { xr } = this.renderer, camera = new PerspectiveCamera(70, 1, 0.03, 60), size = this.renderer.getSize(new Vector2()), ratio = this.renderer.getPixelRatio();
