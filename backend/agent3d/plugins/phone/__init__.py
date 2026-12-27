@@ -87,7 +87,7 @@ def open_door(ctx: Context, p: OpenParams) -> dict[str, Any]:
         _doors[app] = door
     app.hub.publish("phone.opened", {"url": door.url})
     return {"url": door.url, "closes_after_idle_s": IDLE,
-            "next": "La persona lee el código QR de su pantalla con el móvil, en la misma Wi-Fi. Si Windows pregunta por la red, que lo permita solo en redes privadas."}
+            "next": "La persona lee el código QR de su pantalla con el móvil, en la misma Wi-Fi. Si Windows pregunta, que permita el tipo de red de su Wi-Fi: muchas de casa están como públicas."}
 
 
 def close(app: Any) -> bool:
