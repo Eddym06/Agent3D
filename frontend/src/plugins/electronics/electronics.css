@@ -53,7 +53,7 @@
 .elec-warnings em { color: var(--text-muted); font-style: normal; }
 .elec-live { gap: 4px; }
 .elec-live > * { margin-left: 0; }
-.elec-live > time { flex: 1; margin-left: 4px; }
+.elec-live > time { flex: 1; margin-left: 4px; white-space: nowrap; }
 .elec-live > strong { margin-left: 4px; }
 .elec-stale { display: grid; gap: 6px; }
 .elec-loose { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
