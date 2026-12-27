@@ -1,5 +1,7 @@
+import { Color, type MeshDepthMaterial, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
-import { bends } from "../making/show";
+import { Kit } from "../making/machines";
+import { bends, Remains } from "../making/show";
 import { Cut } from "./state";
 import { BARE, choreography, facing } from "./vertical";
 
@@ -43,6 +45,18 @@ describe("material que queda", () => {
     expect(bends(c.nudge!, 2, 0, 0) && bends(c.nudge!, 2, 1, 0)).toBe(true);
     expect(bends(new Float32Array(12), 2, 0, 0)).toBe(false);
     expect(new Cut(file(), 5).nudge).toBeNull();
+  });
+  it("proyecta sombra: el paso de sombras no usa la normal, que ahí no existe", () => {
+    const left = new Remains(new Kit(), new Cut(file(), 5), new Color(), new Color(), 0.5, 0.5);
+    const compile = (m: MeshDepthMaterial | typeof left.material, lib: { vertexShader: string; fragmentShader: string }) => {
+      const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+      m.onBeforeCompile(sh, null as unknown as WebGLRenderer);
+      return sh.vertexShader;
+    };
+    const dark = compile(left.mesh.customDepthMaterial as MeshDepthMaterial, ShaderLib.depth);
+    expect(dark).toContain("aSpan");
+    expect(dark).not.toContain("objectNormal");
+    expect(compile(left.material, ShaderLib.standard)).toContain("vObjNorm = objectNormal");
   });
   it("rechaza otro formato", () => { expect(() => new Cut(new ArrayBuffer(40), 5)).toThrow(); });
 });

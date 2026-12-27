@@ -28,8 +28,8 @@ const INTRO = 0.85; // s que tarda en colocarse la pieza entre operaciones
 const patch = (body: string, head: string, colour: boolean, bend = "") => (sh: WebGLProgramParametersWithUniforms) => {
   if (bend) sh.vertexShader = sh.vertexShader.replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${bend}`);
   sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", `#include <common>\n${head}\nvarying float vFresh;\nvarying vec3 vObjPos;\nvarying vec3 vObjNorm;`)
-    .replace("#include <begin_vertex>", `${body}\nvObjPos = transformed;\nvObjNorm = objectNormal;`);
+    .replace("#include <common>", `#include <common>\n${head}\nvarying float vFresh;${colour ? "\nvarying vec3 vObjPos;\nvarying vec3 vObjNorm;" : ""}`)
+    .replace("#include <begin_vertex>", colour ? `${body}\nvObjPos = transformed;\nvObjNorm = objectNormal;` : body /* Al calcular sombras no hay normal */);
   if (colour) sh.fragmentShader = sh.fragmentShader
     .replace("#include <common>", `#include <common>
 varying float vFresh;

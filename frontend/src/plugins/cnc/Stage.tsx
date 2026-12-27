@@ -99,7 +99,7 @@ export function Stage() {
           if (s.playing && now.spin) spin += dt * 22 * Math.sign(now.spin);
           const pouring = coolant && (s.playing || !now.coolant || s.compare) ? coolant.update(dt, s.compare ? 0 : now.coolant, rig.nozzles!, new Vector3(0, 0, at.z), r) : false;
           const wetU = left.material.userData.wet as { value: number } | undefined;
-          if (wetU) wetU.value = Math.min(Math.max(wetU.value + (now.coolant && !s.compare ? dt : -dt * 0.5) * 2.5, 0), 1);
+          if (wetU) wetU.value = s.playing ? Math.min(Math.max(wetU.value + (now.coolant && !s.compare ? dt : -dt * 0.5) * 2.5, 0), 1) : now.coolant && !s.compare ? 1 : 0; // En pausa no hay bucle que lo termine
           if (s.playing && s.follow && swap && !back && rig.changing) { back = scene.camera(); void scene.flyTo(rig.changing, 700); }
           else if (back && !swap) { void scene.flyTo({ target: back.target, position: back.position }, 700); back = null; }
           if (!dirty && !flying && !pouring) { if (!s.playing) rest(); return; }
