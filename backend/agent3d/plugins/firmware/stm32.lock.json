@@ -6,8 +6,8 @@
  "files": {
   "stm32_bluepill_wasm.mjs": {
    "from": "site/stm32_bluepill_wasm.js",
-   "size": 58442,
-   "sha256": "7c2ccbe3a67e0e94e10a321482f424c36c7ccccaa9fd0dd811250cf02a670361"
+   "size": 56645,
+   "sha256": "7af37cd66956816c1f00ef15fc6c6e647bc48acab9479fd1c14688ddda26b4f6"
   },
   "stm32_bluepill_wasm_bg.wasm": {
    "from": "pkg/stm32_bluepill_wasm_bg.wasm",
@@ -16,8 +16,8 @@
   },
   "LICENSE": {
    "from": "LICENSE",
-   "size": 1086,
-   "sha256": "6ce23db36ff7f7909c104e8500993aedc94cd4a5e533bdc93300faef5c543907"
+   "size": 1064,
+   "sha256": "c8083e4da584b3b47dcccee6f07af76bdcac9b355cf356190abb7c9654519397"
   }
  },
  "core": "STMicroelectronics:stm32@3.1.0",
