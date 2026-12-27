@@ -380,6 +380,7 @@ function Warp({ s }: { s: WarpSummary }) {
         <Figure label={`${s.material_name}, ${t("fea.warpAir")}`} value={num(s.air, 0)} unit="°C" />
         {blind !== undefined && <Figure label={t("fea.warpBlind")} value={num(blind, 0)} unit="%" />}
       </dl>
+      {s.air_from && s.air_from.from !== "given" && <p className="muted">{s.air_from.why}</p>}
     </>
   );
 }

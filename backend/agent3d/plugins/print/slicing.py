@@ -31,16 +31,16 @@ class Recipe(BaseModel):
     printer: str | None = Field(None, description="Nombre exacto de print.profiles. Vacío = la del proyecto o la última usada en este PC")
     process: str | None = Field(None, description="Calidad; vacío = la predeterminada de la impresora")
     filament: str | None = Field(None, description="Filamento; vacío = el predeterminado de la impresora")
-    plate: Plate | None = Field(None, description="Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso")
+    plate: Plate | None = Field(None, description="Cama puesta: fija su temperatura. Vacío = la de fábrica. High Temp Plate = PEI liso")
     supports: bool | None = Field(None, description="Vacío = lo que diga el perfil")
-    support_style: Literal["tree", "normal"] | None = Field(None, description="tree = de árbol, normal = rectos. Vacío = lo que diga el perfil")
+    support_style: Literal["tree", "normal"] | None = Field(None, description="tree = de árbol, normal = rectos")
     infill: int | None = Field(None, ge=0, le=100, description="Relleno en %")
     layer_height: float | None = Field(None, ge=0.04, le=0.8, description="mm")
     walls: int | None = Field(None, ge=1, le=20)
     brim: bool | None = None
-    fan: int | None = Field(None, ge=-1, le=100, description="Ventilador de capa, % fijo; 0 = apagado, lo normal en ABS y ASA; -1 = volver al del perfil")
-    fan_bridges: int | None = Field(None, ge=-1, le=100, description="El mismo, solo en puentes y voladizos; -1 = el del perfil")
-    chamber: int | None = Field(None, ge=-1, le=100, description="°C de la cabina, si la impresora la calienta; -1 = la del perfil")
+    fan: int | None = Field(None, ge=-1, le=100, description="Ventilador de capa, %; 0 en ABS y ASA; -1 = el del perfil")
+    fan_bridges: int | None = Field(None, ge=-1, le=100, description="El mismo en puentes y voladizos")
+    chamber: int | None = Field(None, ge=-1, le=100, description="°C de la cabina, si la calienta; -1 = la del perfil")
 
     def changes(self) -> dict[str, str]:
         raw = {"enable_support": None if self.supports is None else str(int(self.supports)),

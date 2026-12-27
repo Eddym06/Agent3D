@@ -122,9 +122,9 @@ def design_key_for(doc: Document, definition: dict[str, Any]) -> str | None:
 
 class WarpParams(Params):
     part: str = Field(description="Pieza, en la postura de print.orient")
-    material: str | None = Field(None, description=f"{', '.join(PLASTICS)} (_cf = con fibra). Vacío = el de la pieza")
+    material: str | None = Field(None, description="Id de plástico (abs, asa, petg_cf…). Vacío = el de la pieza")
     layer_height: float = Field(0.2, ge=0.04, le=0.8, description="mm")
-    air: float | None = Field(None, ge=0, le=120, description="°C que marca el sensor de la cabina. Vacío = según `printer` y el plástico; `air_from` dice cuál y por qué")
+    air: float | None = Field(None, ge=0, le=120, description="°C del sensor de la cabina. Vacío = según impresora y plástico: `air_from` dice por qué")
     printer: str = Field("", max_length=120, description="Vacío = la del proyecto. Decide la cabina y usa sus mediciones")
     quality: Quality = Field("normal", description="draft, normal o fine")
     compensate: Literal["supported", "flat", "off"] | None = Field(None, description="Doblarla al revés para que salga recta: supported = con soportes bajo la base; "

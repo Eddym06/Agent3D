@@ -189,7 +189,7 @@ def layout(ctx: Context, p: LayoutParams) -> dict[str, Any]:
 
 class CheckParams(Params):
     parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
-    material: str | None = Field(None, description=f"Uno de {', '.join(WARP)}. Vacío = el de cada pieza, o PLA")
+    material: str | None = Field(None, description="Id de plástico del catálogo (pla, asa, pa6_cf…). Vacío = el de cada pieza, o PLA")
     nozzle: float = Field(0.4, ge=0.1, le=1.2, description="Boquilla en mm")
     layer_height: float = Field(0.2, ge=0.04, le=0.8, description="Altura de capa en mm")
     overhang_angle: float = Field(45, ge=10, le=80, description="Grados desde la vertical")
@@ -313,7 +313,7 @@ class ExploreParams(Params):
     max_hours: float | None = Field(None, gt=0, le=1000, description="Tope de tiempo, si el usuario puso uno")
     max_grams: float | None = Field(None, gt=0, le=1e5, description="Tope de material")
     pull: dict[str, tuple[float, float, float]] = Field(
-        {}, description="Hacia dónde se tira de cada pieza al usarla, en ejes del mundo y con el conjunto como está: {pieza: [x, y, z]}. Vacío = se saca de su estudio de resistencia o de su forma")
+        {}, description="Hacia dónde se tira de cada pieza al usarla, ejes del mundo: {pieza: [x, y, z]}. Vacío = de su estudio o su forma")
     keep_orientation: bool = Field(False, description="No probar otras posturas")
     supports: bool | None = Field(None, description="false = ninguna opción lleva soportes. Vacío = solo donde hacen falta")
     printer: str | None = Recipe.model_fields["printer"]
