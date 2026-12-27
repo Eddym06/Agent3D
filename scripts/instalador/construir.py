@@ -96,7 +96,9 @@ def python(out: Path) -> None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
     shutil.rmtree(site / "threejs_materials/pbr_properties")
-    (site / "agent3d.pth").write_text("../../../app/backend\n", "utf-8")
+    # La segunda línea aparta los paquetes que tenga el Python de la persona: si no, se mezclan cuando lo arranca una IA sin -I
+    own = "import sys, site; sys.path[:] = [p for p in sys.path if not p.lower().startswith(site.getusersitepackages().lower())]"
+    (site / "agent3d.pth").write_text(f"../../../app/backend\n{own}\n", "utf-8")
 
 
 def app(out: Path) -> None:
