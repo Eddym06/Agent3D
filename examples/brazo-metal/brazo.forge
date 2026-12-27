@@ -282,7 +282,7 @@ assembly "Brazo metal" {
     cabezas = cut cylinder d 6 mm h 2.5 mm at [[7, 13.95, 202], [-7, 13.95, 202], [0, 13.95, 209], [0, 13.95, 195]] mm dir y
     servo = cut box [41.4, 8, 20.6] mm at [104.85, 16, 191.7] mm
     tornillos = cut cylinder d 3.3 mm h 7 mm at [[80.1, 13, 197], [80.1, 13, 207], [129.6, 13, 197], [129.6, 13, 207]] mm dir y
-    barra = cut cylinder d 3.4 mm h 7 mm at [[44, 13, 211], [44, 13, 193]] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[44, 13, 212.5], [44, 13, 191.5]] mm dir y
     alivio_int = cut slot length 40 mm width 7 mm h 2.5 mm at [50, 13.95, 213.5] mm dir y
   }
   piece antebrazo_b "Antebrazo, placa B" {
@@ -295,15 +295,15 @@ assembly "Brazo metal" {
     labio = cut cylinder d 7 mm h 2 mm at [0, -19.5, 202] mm dir y
     boss = add cylinder d 9 mm h 11.35 mm at [115, -13.95, 202] mm dir y
     espiga = add cylinder d 4.95 mm h 3.9 mm at [115, -2.6, 202] mm dir y
-    barra = cut cylinder d 3.4 mm h 7 mm at [[44, -20, 211], [44, -20, 193]] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[44, -20, 212.5], [44, -20, 191.5]] mm dir y
     alivio = cut slot length 44 mm width 14 mm h 7 mm at [52, -20, 202] mm dir y
   }
   piece barra_ante "Travesaño del antebrazo" {
     color "#c9ced6"
     material aluminum
     b = add box [12, 27.9, 26] mm at [44, 0, 189] mm
-    roscas_a = cut cylinder d 2.5 mm h 8 mm at [[44, 6, 211], [44, 6, 193]] mm dir y
-    roscas_b = cut cylinder d 2.5 mm h 8 mm at [[44, -14, 211], [44, -14, 193]] mm dir y
+    roscas_a = cut cylinder d 2.5 mm h 8 mm at [[44, 6, 212.5], [44, 6, 191.5]] mm dir y
+    roscas_b = cut cylinder d 2.5 mm h 8 mm at [[44, -14, 212.5], [44, -14, 191.5]] mm dir y
     paso = cut slot length 8 mm width 7 mm h 30 mm at [44, -15, 202] mm dir y
   }
   piece rod_codo "Rodamiento MR105ZZ (codo)" {

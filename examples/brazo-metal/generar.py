@@ -113,15 +113,15 @@ piece('antebrazo_a', 'Antebrazo, placa A', fore(13.95, [
     cyl('cabezas', 6, 2.5, [[7, 13.95, Hz], [-7, 13.95, Hz], [0, 13.95, Hz+7], [0, 13.95, Hz-7]], 'y', 'cut'),
     box('servo', W-30.85, W+10.55, 12, 20, Hz-10.3, Hz+10.3, op='cut'),
     cyl('tornillos', 3.3, 7, [[x, 13, Hz+k] for x in (W-34.9, W+14.6) for k in (-5, 5)], 'y', 'cut'),
-    cyl('barra', 3.4, 7, [[44, 13, Hz+9], [44, 13, Hz-9]], 'y', 'cut'),
+    cyl('barra', 3.4, 7, [[44, 13, Hz+10.5], [44, 13, Hz-10.5]], 'y', 'cut'),
     slot('alivio_int', 40, 7, 2.5, (50, 13.95, Hz+11.5), 'y')]))
 piece('antebrazo_b', 'Antebrazo, placa B', fore(-18.95, [
     cyl('rodamiento', 10.05, 4, (0, -17.95, Hz), 'y', 'cut'), cyl('labio', 7, 2, (0, -19.5, Hz), 'y', 'cut'),
     cyl('boss', 9, 11.35, (W, -13.95, Hz), 'y'), cyl('espiga', 4.95, 3.9, (W, -2.6, Hz), 'y'),
-    cyl('barra', 3.4, 7, [[44, -20, Hz+9], [44, -20, Hz-9]], 'y', 'cut'),
+    cyl('barra', 3.4, 7, [[44, -20, Hz+10.5], [44, -20, Hz-10.5]], 'y', 'cut'),
     slot('alivio', 44, 14, 7, (52, -20, Hz), 'y')]))
 piece('barra_ante', 'Travesaño del antebrazo', [box('b', 38, 50, -13.95, 13.95, Hz-13, Hz+13),
-    cyl('roscas_a', 2.5, 8, [[44, 6, Hz+9], [44, 6, Hz-9]], 'y', 'cut'), cyl('roscas_b', 2.5, 8, [[44, -14, Hz+9], [44, -14, Hz-9]], 'y', 'cut'),
+    cyl('roscas_a', 2.5, 8, [[44, 6, Hz+10.5], [44, 6, Hz-10.5]], 'y', 'cut'), cyl('roscas_b', 2.5, 8, [[44, -14, Hz+10.5], [44, -14, Hz-10.5]], 'y', 'cut'),
     slot('paso', 8, 7, 30, (44, -15, Hz), 'y')], 'antebrazo_a')
 piece('rod_codo', 'Rodamiento MR105ZZ (codo)', [cyl('a', 10, 4, (0, -17.95, Hz), 'y'), cyl('i', 5, 6, (0, -19, Hz), 'y', 'cut')], 'antebrazo_b', STL, 'steel', True, 1.3)
 # ---------------- muñeca ----------------
