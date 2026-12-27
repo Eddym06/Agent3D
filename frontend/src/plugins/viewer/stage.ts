@@ -643,7 +643,9 @@ export class Stage implements SceneApi {
   private refreshShadows() {
     this.stale.shadows = false;
     const on = (this.look.shadows || this.studio !== null) && this.nodes.size > 0;
-    this.contact.mesh.visible = on && !this.studio;
+    // Una máquina que no apoya en el suelo del visor no recibe esa sombra: calcularla sería dibujarla entera para nada.
+    const ground = this.stand()?.ground, touching = !ground || ground.max.x > ground.min.x;
+    this.contact.mesh.visible = on && !this.studio && touching;
     this.key.castShadow = on;
     const env = environment(this.look.environment), { center, radius } = this.lit();
     for (const [light, from] of [[this.key, this.studio?.key.from ?? env.key.from], [this.rim, env.rim.from]] as const) {
@@ -659,9 +661,10 @@ export class Stage implements SceneApi {
     this.key.shadow.normalBias = radius * 0.0022;
     this.key.shadow.bias = -0.0004;
     if (this.studio) { this.renderer.shadowMap.needsUpdate = true; return; }
-    const ground = this.stand()?.ground;
-    this.contact.limit(ground ? [ground.min.x, ground.min.y, ground.max.x, ground.max.y] : null);
-    this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
+    if (touching) {
+      this.contact.limit(ground ? [ground.min.x, ground.min.y, ground.max.x, ground.max.y] : null);
+      this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
+    }
     this.renderer.shadowMap.needsUpdate = true;
   }
 
@@ -749,11 +752,12 @@ export class Stage implements SceneApi {
     this.render();
     this.last = this.frames.size || this.interacting || this.raf ? now : 0;
     if (this.frames.size) this.invalidate();
+    else if (!this.interacting && this.scale < 1) { this.scale = 1; this.invalidate(); } // Quieto, a toda resolución
   };
 
-  /** Si el equipo no llega a 40 fps al orbitar, baja la resolución mientras dura el gesto. */
+  /** Si el equipo no llega a 40 fps al orbitar o con algo en marcha, baja la resolución mientras dura. */
   private adapt(gap: number) {
-    if (!this.interacting) { this.slow = 0; return; }
+    if (!this.interacting && !this.frames.size) { this.slow = 0; return; }
     if (gap <= 0) return;
     this.slow = gap > 25 ? this.slow + 1 : Math.max(this.slow - 1, 0);
     if (this.slow > 10 && this.scale > 0.5) { this.scale *= 0.75; this.slow = 0; this.applySize(); }

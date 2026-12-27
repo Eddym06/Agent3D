@@ -74,8 +74,10 @@ export function Stage() {
         let spin = 0, dirty = true, last = 0, gone3 = cut.removed, shadowClock = 0, back: ReturnType<typeof scene.camera> | null = null;
         const feed = new Vector3(), before = new Vector3();
         const off = scene.addLayer("cnc.machine", rig.root);
-        const unsubscribe = useCnc.subscribe(() => { dirty = true; });
-        const frames = scene.onFrame((dt) => {
+        // Solo hay bucle mientras algo se mueve: en pausa no se dibuja, y la gráfica descansa.
+        let loop: (() => void) | null = null;
+        const rest = () => { loop?.(); loop = null; }, wake = () => { dirty = true; loop ??= scene.onFrame(step); };
+        const step = (dt: number) => {
           let s = useCnc.getState();
           const swapping = cut.changing(s.time);
           if (s.playing) {
@@ -98,21 +100,23 @@ export function Stage() {
           const pouring = coolant && (s.playing || !now.coolant || s.compare) ? coolant.update(dt, s.compare ? 0 : now.coolant, rig.nozzles!, new Vector3(0, 0, at.z), r) : false;
           if (s.playing && s.follow && swap && !back && rig.changing) { back = scene.camera(); void scene.flyTo(rig.changing, 700); }
           else if (back && !swap) { void scene.flyTo({ target: back.target, position: back.position }, 700); back = null; }
-          if (!dirty && !flying && !pouring) return;
+          if (!dirty && !flying && !pouring) { if (!s.playing) rest(); return; }
           dirty = false;
           marks.visible = s.compare;
           rig.open?.(s.inside);
           rig.move(s.compare ? away : at, now.tool, spin, now.kind === "cut" && now.spin !== 0, swap);
           block.position.copy(place);
           if (rig.offset) block.position.add(rig.offset);
-          // Limita el refresco del mapa de sombras 2048² a ~12 Hz durante la reproducción continua
+          // Las sombras siguen a lo que se mueve: a menos de unas 50 por segundo se ven ir a saltos.
           shadowClock += dt;
-          if (!s.playing || shadowClock >= 0.08) { stand.moved = true; shadowClock = 0; }
+          if (!s.playing || shadowClock >= 0.016) { stand.moved = true; shadowClock = 0; }
           scene.invalidate();
-        });
+        };
+        const unsubscribe = useCnc.subscribe(wake);
+        wake();
         const r = Math.max(Math.max(sx, sy, sz) * (laser ? 1.5 : 2.6), (laser ? 330 : vertical ? 420 : 200) * rig.scale), z = rig.bed + sz + 20 * rig.scale;
         void scene.flyTo({ target: [0, 0, z], position: [r * 0.55, -r * 1.05, z + r * 0.55] });
-        clean = () => { frames(); unsubscribe(); off(); };
+        clean = () => { unsubscribe(); rest(); off(); };
         scene.invalidate();
       });
       return () => { gone = true; clean(); scene.clearTransientVisibility(); };
