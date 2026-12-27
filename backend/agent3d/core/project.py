@@ -55,7 +55,7 @@ _EXT: dict[str, dict[str, type]] = {
     "fea": {"studies": list}, "checks": {"items": dict}, "scenes": {"items": dict, "demos": dict, "places": dict},
     "print": {"include": dict, "quat": dict, "recipe": dict, "straight": dict}, "measure": {"items": dict}, "making": {"parts": dict},
     "retouch": {"parts": dict}, "forge": {"parts": dict, "sets": dict, "geometries": list}, "fits": {"coupons": list, "measures": list},
-    "verify": {"accepted": dict}, "panels": {"items": list}, "notes": {"then": dict, "suggestions": list}, "cables": {"assumed_radius": list},
+    "verify": {"accepted": dict}, "cnc": {"marks": list}, "panels": {"items": list}, "notes": {"then": dict, "suggestions": list}, "cables": {"assumed_radius": list},
     "importer": {"sources": dict, "up": dict}, "gestures": {"steps": dict, "library": dict},
 }
 

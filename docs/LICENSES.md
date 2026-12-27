@@ -89,6 +89,7 @@ Todos de Poly Haven, CC0 1.0 (dominio público, sin obligación de citar; compro
 | https://polyhaven.com/a/ceramic_vase_01 | CC0 1.0 | Jarrón |
 | `modelos/componentes/{arduino-*,esp32-*,lidar-d500,hc-sr04,sharp-gp2y0a21,ir-obstacle-fc51,line-tcrt5000,pir-hc-sr501,dht22,light-ldr,imu-mpu6050,limit-switch,mg90s,mg996r,sg90,lcd1602-i2c,pila-aa,portapilas-1,portapilas-2,portapilas-4,motor-130,l298n}` | Propio (hecho con agy) | Componentes electrónicos |
 | `modelos/laser` | Propio (hecho con agy) | Cortadora láser |
+| `modelos/haas`, `modelos/bluepill` | Propio (hecho con agy) | Fresadora vertical inspirada en una Haas VF-2, sin su logotipo, y placa Blue Pill |
 | `modelos/objetos/laptop` | Propio (hecho con agy) | Portátil |
 | `modelos/objetos/rug` | Propio (hecho con agy) | Alfombra |
 | `modelos/objetos/window` | Propio (hecho con agy) | Ventana |

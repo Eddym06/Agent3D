@@ -11,7 +11,7 @@ La rama `haas` trae la fresadora nueva; la une el orquestador.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. Unir a `main` la rama `auditoria`, que ya lleva `fuerza` e `instalador`, y la rama `haas`.
+1. Unir a `main` la rama `auditoria`, que ya lleva `fuerza`, `instalador`, `haas` y el brazo de metal.
 2. Hecho: los hallazgos de [la auditoría](reports/auditoria-2026-12.md), salvo los que allí se explica por qué no.
 3. Hecho: comparar pantalla y datos en los bancos principales. *Falta repetirlo en la fresadora nueva.*
 4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
@@ -113,3 +113,9 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 2. Quién manda en las conexiones cuando hay placa (`docs/kicad.md`): se propone KiCad.
 3. Elegir con qué modelos se prueba el trabajo de varias IA a la vez.
 4. Cuándo se miden las barras de deformación, y con qué impresora y plástico.
+
+## Fresadora, realidad virtual y brazo de metal
+- [ ] Probar la realidad virtual con unas gafas de verdad. *Dueño.*
+- [ ] Fresadora: segunda cara y agujeros de los cantos en un solo programa, largo de herramienta según la pieza y acabado de caras curvas.
+- [ ] Contrastar un programa hecho por Agent3D con una pieza cortada. *Dueño.*
+- [ ] Brazo de metal: repartir la fuerza entre los dedos (diferencial o muelles) para coger cajas, y topes que dependan de varias juntas a la vez.

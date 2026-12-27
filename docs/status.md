@@ -15,6 +15,11 @@ Actualizado: 27-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio. Al abrir tras un cierre inesperado se ofrece recuperarla o descartarla, a la persona y a la IA. No pisa nunca un archivo.
 - **Impresión:** el simulador ve lo que cuelga sin apoyo, y el laminado trae los avisos graves. Lo que lamina la IA se ve en Producir.
 - **Lista de herramientas de la IA:** de 179 992 a unas 159 000 letras. Lo poco usado sale sin explicaciones y se piden con `do="help"`.
+- **Fresadora vertical tipo Haas VF-2** (modelo de agy, solo para metal): cambio de herramienta con el brazo, husillo, refrigerante por movimiento y viruta que se acumula. El dibujo no imita la física de la viruta.
+- **Programa de fresadora desde la pieza** (`cnc.mill_program`): planear, vaciar por niveles, rincones y agujeros. Una cara, 2,5D. En las piezas de aluminio del brazo, simuladas: ninguna comida; algunas piezas altas avisan de que el portaherramientas roza.
+- **Nombres grabados con láser** (`cnc.engrave`): se ven en la pieza y se guardan con el proyecto. Es una marca, no cambia la forma.
+- **Realidad virtual** (WebXR): entrar, la pieza en una mesa y la máquina a su tamaño. Probada con gafas simuladas, no con unas reales. Las gafas sin cable necesitan https.
+- **Brazo de metal** (`examples/brazo-metal`): cinco ejes, garra de tres dedos, ESP32 en C++ y reductores. Coge, gira y deja un cilindro en la física. La caja no la coge bien y fuera de la rutina hay posturas que chocan.
 - **Pantalla frente a datos**, leyendo los textos y comparándolos con cada comando: Modelo, Mover, Armar, Producir, Fabricación, Electrónica, Resistencia, Revisar y Demo, en español; textos cortados, en inglés, claro y a 900 px. Coincide lo comparado. El detalle, en `docs/reports/auditoria-2026-12.md`.
 
 ## Entornos

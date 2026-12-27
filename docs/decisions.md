@@ -59,3 +59,5 @@
 57. **Las herramientas que la IA usa poco van sin explicar** (27-12-2026). Conservan nombre, opciones y campos; el detalle se pide. Mandarlo todo costaba en cada conversación. Completa la 39.
 58. **Agent3D no borra por su cuenta lo que la persona subió** (27-12-2026). Ocupa disco, pero podría ser su única copia.
 59. **El instalador lleva la aplicación y no los programas de cálculo** (27-12-2026). Gmsh, CalculiX, OrcaSlicer y los compiladores se descargan con permiso y con su suma comprobada, y sus licencias siguen aparte.
+60. **Agent3D ya hace programas de fresadora sencillos, y siempre se simulan** (27-12-2026). Solo desde un lado y por niveles: así no puede cortar por debajo de un saliente. No los envía a ninguna máquina.
+61. **El grabado es una marca, no geometría** (27-12-2026). Hacerlo sólido multiplicaría las caras de la pieza por una décima de milímetro.
