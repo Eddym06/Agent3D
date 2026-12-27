@@ -26,7 +26,7 @@ Cuando importa si una unión desliza, se abre o aprieta de más: `fea_study(do="
 Con `model: "large"` el cálculo sigue a la pieza mientras se dobla. Si sabes cuánto se mueve y no la fuerza, usa la carga `move`, en mm (un clip que se abre 1,5 mm): `flex` da `force_n`, `stiffness_n_mm`, la curva y `limit_percent`, a qué parte del recorrido pasa de su límite. Para que un clip no se quede doblado: más largo, más fino o de un plástico que ceda más. Impreso, mejor tumbado: que no se doble entre capas.
 
 ## Fatiga
-`fea_results(do="get", cycle="release")` (carga y suelta) o `"reverse"` (a los dos lados) añade `fatigue.text`: «miles», «entre decenas y cientos de miles». Solo en PLA, ABS, ASA, PC, PC-ABS y PA12, que tienen curvas publicadas de piezas impresas; en los demás se niega y hay que decirlo. **Es un orden de magnitud, no una vida útil:** nunca des un número de ciclos cerrado ni lo uses donde alguien pueda hacerse daño.
+`fea_results(do="get", cycle="release")` (carga y suelta) o `"reverse"` (a los dos lados) añade `fatigue.text`: «miles», «entre decenas y cientos de miles». Solo en PLA, PETG, ABS, ASA, PC, PC-ABS y PA12, que tienen curvas publicadas de piezas impresas; en los demás se niega y hay que decirlo. **Es un orden de magnitud, no una vida útil:** nunca des un número de ciclos cerrado ni lo uses donde alguien pueda hacerse daño.
 
 ## Desde el movimiento
 Para una pieza que trabaja dentro de un mecanismo, no copies fuerzas a mano:
