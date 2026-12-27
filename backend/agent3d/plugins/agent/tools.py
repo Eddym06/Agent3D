@@ -13,7 +13,7 @@ from ...core.bus import CommandSpec, registry
 from ...core.errors import A3DError
 from ...core.sharing import WHO
 from .shorten import START, shorten, weight
-from .toolset import ALIASES, GROUPS
+from .toolset import ALIASES, GROUPS, LIGHT
 
 if TYPE_CHECKING:
     from ...core.runtime import Runtime
@@ -185,11 +185,25 @@ def _brief(field: dict[str, Any]) -> dict[str, Any]:
     return short
 
 
+def _bare(shape: dict[str, Any]) -> dict[str, Any]:
+    """Solo de qué clase es un campo, para las herramientas que explican los suyos cuando se les pide."""
+    if "enum" in shape:
+        return {"type": "string", "enum": shape["enum"]} if all(isinstance(x, str) for x in shape["enum"]) else {"enum": shape["enum"]}
+    options = [o.get("type") for o in shape.get("anyOf", [shape])]
+    kinds = list(dict.fromkeys(k for k in options if isinstance(k, str) and k != "null"))
+    if "array" in kinds:
+        item = next((o.get("items") for o in shape.get("anyOf", [shape]) if o.get("type") == "array"), None) or {}
+        return {"type": "array", "items": {"type": item["type"]} if isinstance(item.get("type"), str) and item["type"] != "array" else {}} if len(kinds) == 1 else {}
+    return {"type": kinds[0]} if len(kinds) == 1 and len(kinds) == len(options) else {}
+
+
 def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], list[CommandSpec]]:
     """Una herramienta para varios comandos: su texto, su esquema (la unión de los parámetros) y sus comandos."""
     title = GROUPS[tool][0]
     specs = [registry.get(c) for c in actions.values()]
-    lines, fields = [f"{title}. Elige `do` (* = obligatorio); do=\"help\" solo si falla."], {}
+    light = tool in LIGHT
+    ask = 'antes de usar una opción por primera vez, do="help" con of="esa opción" explica sus campos.' if light else 'do="help" solo si falla.'
+    lines, fields = [f"{title}. Elige `do` (* = obligatorio); {ask}"], {}
     for action, spec in zip(actions, specs, strict=True):
         schema = tool_schema(spec)
         required = set(schema.get("required", []))
@@ -218,7 +232,9 @@ def _merged(tool: str, actions: dict[str, str]) -> tuple[str, dict[str, Any], li
         texts = {t: w for t, w in texts.items() if not any(t != o and o.endswith(t) for o in texts)}
         options = list(shapes.values())
         merged = dict(options[0]) if len(options) == 1 else {"anyOf": options}
-        if texts:
+        if light:
+            merged = _bare(merged)
+        elif texts:
             merged["description"] = next(iter(texts)) if len(texts) == 1 else " · ".join(f"{'/'.join(a)}: {t}" for t, a in texts.items())
         properties[name] = merged
     if any(s.confirm for s in specs):

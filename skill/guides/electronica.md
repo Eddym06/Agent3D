@@ -1,12 +1,24 @@
 # Electrónica del conjunto
 
-**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hay placas Arduino, ESP32 y STM32, servos, pantalla LCD 1602, portapilas, motor 130, controlador L298N y diez sensores, con un LiDAR. Calcula tensiones y corrientes en continua; no calor, picos ni ruido.
+**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hay placas Arduino, ESP32 y STM32, servos, pantalla LCD 1602, portapilas, motor 130, controlador L298N y diez sensores, con un LiDAR. Calcula tensiones, corrientes, potencia y temperatura estimada de cada pieza. No calcula ruido ni interferencias; para picos y transitorios, `transient`.
 
 ## Pasos
-1. `electronics(do="catalog")` da los tipos, sus pines con el nombre impreso y de dónde sale cada cifra. No inventes pines.
-   Si la placa ya está en KiCad: `electronics(do="import_board", path="placa.kicad_pcb")`. Lee la placa y su esquema si está al lado, mete la pieza con su contorno y grosor y las conexiones; `unmodeled` lista lo que no sabe simular (un transistor no se adivina). Repítelo con la placa cambiada: conserva el programa y los cables de fuera y dice qué cambió. Los resistores, condensadores, bobinas, diodos y LED se reconocen con su valor pero todavía no se simulan.
+1. `electronics(do="catalog")` da la lista entera, y con `types: ["servo_sg90", "hc_sr04"]`, la ficha de esos: qué es cada pin, su tensión, dónde está el origen y hacia dónde mira. No inventes pines.
+   Si la placa ya está en KiCad: `electronics(do="import_board", path="placa.kicad_pcb")`, con el archivo en una carpeta permitida; la persona puede soltar en la ventana el `.kicad_pcb` y el `.kicad_sch` juntos. Lee la placa y su esquema si está al lado, mete la pieza con su contorno y grosor y las conexiones; `unmodeled` lista lo que no sabe simular (un transistor no se adivina). Repítelo con la placa cambiada: conserva el programa y los cables de fuera y dice qué cambió. Los resistores, condensadores, bobinas, diodos y LED entran con su valor y se simulan, con su potencia y su temperatura.
    En una placa importada, `electronics(do="figures")` lista las cifras supuestas: léelas en la hoja de datos y guárdalas con `url` y `page`; nunca de memoria.
 2. `electronics(do="apply")` monta todo **de una vez**: `components`, `wires` (`{"from": "uno.D9", "to": "servo.SIG"}`) y `programs`. Lee `warnings` y arréglalos antes de seguir. Si ya hay placa importada, `electronics(do="board_check")` es un borrador de lo que aguantan pistas, vías y zonas: resistencia, caída, calor y avisos; no mira antenas, interferencias, impedancia ni señales rápidas.
+   ```json
+   {"do": "apply",
+    "components": {"uno": {"type": "arduino_uno"}, "pilas": {"type": "battery_aa_4"},
+                   "servo": {"type": "servo_sg90", "drives": {"joint": "j_1a2b3c4d", "scale": 1, "offset": -90}},
+                   "ojo": {"type": "hc_sr04", "pose": {"position": [0, 60, 40], "quat": [-0.7071, 0, 0, 0.7071]}}},
+    "wires": {"s": {"from": "uno.D9", "to": "servo.SIG"}, "v": {"from": "pilas.POS", "to": "servo.VCC"},
+              "g": {"from": "pilas.NEG", "to": "servo.GND"}, "masa": {"from": "pilas.NEG", "to": "uno.GND"},
+              "v2": {"from": "uno.5V", "to": "ojo.VCC"}, "g2": {"from": "uno.GND", "to": "ojo.GND"},
+              "t": {"from": "uno.D7", "to": "ojo.TRIG"}, "e": {"from": "uno.D8", "to": "ojo.ECHO"}},
+    "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nvoid setup(){}\nvoid loop(){}"}}}}
+   ```
+   `components` y `wires` son diccionarios: la clave es el nombre que tú elijas. Sin girar, un HC-SR04 mira hacia arriba (+Z); el giro del ejemplo, -90° en X, lo pone a mirar hacia +Y.
 3. Un servo mueve una junta con `drives`: valor de la junta = `scale` × ángulo del servo + `offset`. La junta tiene que existir (`joints(do="list")`) y tener bien puestos sus límites.
 4. `firmware(do="compile")` y corrige lo que diga ([firmware](firmware.md)).
 5. `electronics(do="start")` enciende: el programa corre en un emulador, a la par que la física. Sujeta la base con `anchors` si ninguna junta la une al suelo.
@@ -44,6 +56,10 @@
 **Falta un componente:** créalo tú. En `apply`, `types: {"servo_mg996r": {ficha}}`, copiando la ficha de uno parecido del catálogo y cambiando nombre, medidas, pines y cifras. `kind` elige la lógica (servo, motor, battery, driver o sensor; en un sensor, `device` elige qué siente): no se escribe código. Cada cifra lleva `source` con la dirección de la hoja, o `assumed`. Vive en el proyecto y se dibuja como una caja con sus medidas. Si ninguna `kind` sirve, dilo y para.
 
 **Dónde se dibuja:** sin `part` ni `pose`, delante del conjunto. Con `part` y `pose`, pegado a esa pieza y en sus ejes. Solo con `part`, la pieza del STEP ya es su forma. El origen de cada modelo lo explica `about` en el catálogo.
+
+## Un circuito sin placa
+- `electronics(do="transient")`: piezas sueltas en el tiempo (un RC, un MOSFET con su motor), con temperatura y rotura. Sus piezas son los `devices` del catálogo.
+- `electronics(do="spice")`: el circuito escrito en SPICE, con ngspice. Entero en `netlist`, con sus `.model`; no lee otros archivos. Úsalo para comprobar una cuenta, un filtro o una fuente conmutada.
 
 ## Probar fallos
 Con el montaje encendido:

@@ -11,14 +11,14 @@ Un componente de calidad se reconoce a un palmo y se conecta sin sorpresas. Todo
 |---|---|---|
 | Modelo 3D | `modelos/componentes/ID/` (`ficha.json`, `modelo.mjs`, `NOTAS.md`, `modelo.glb`) → comprimido con `empaquetar.mjs` a `frontend/src/plugins/electronics/library/TIPO/modelo.glb` | Cómo se ve en el visor y al simular |
 | Electrónica | `backend/agent3d/plugins/electronics/library/TIPO/ficha.json` | Pines, tensiones, consumos, ajustes (`props`) y de dónde sale cada cifra |
-| Lógica | Campo `kind` en esa ficha (`servo`, `motor`, `battery`, `driver`, `lcd`, `board`), implementado en `backend/agent3d/plugins/electronics/parts.py` y `power.py` | Comportamiento físico y eléctrico común |
+| Lógica | Campo `kind` en esa ficha (`servo`, `motor`, `battery`, `driver`, `lcd`, `board`, `sensor`, `device`), implementado en `backend/agent3d/plugins/electronics/`: `parts.py`, `power.py`, `senses.py` (sensores) y `devices.py` (piezas sueltas) | Comportamiento físico y eléctrico común |
 | Forma de montaje | `backend/agent3d/plugins/electronics/library/TIPO/forma.forge` | Peso, agujeros, puntos de montaje y eje articulado para ForgeDown |
 
 Nota de nombres: en `modelos/componentes/` suele usarse guion (`arduino-uno`, `motor-130`, `mg90s`, `l298n`); en `library/` se usa guion bajo con categoría (`arduino_uno`, `motor_dc_130`, `servo_mg90s`, `driver_l298n`).
 
 ## Reglas que no se negocian
 1. **Nunca inventes una cifra ni una dirección web.** Si un dato sale de una hoja de datos real, usa `source` con su URL exacta. Si es típico o estimado, márcalo con `"assumed": true`.
-2. **No se escribe código libre en la ficha ni se crea un motor aparte.** Elige uno de los seis `kind` existentes (`servo`, `motor`, `battery`, `driver`, `lcd`, `board`). Si ninguno sirve para el componente pedido, **dilo y para**.
+2. **No se escribe código libre en la ficha ni se crea un motor aparte.** Elige uno de los `kind` existentes: `servo`, `motor`, `battery`, `driver`, `lcd`, `board`, `sensor` (qué siente lo dice `sensor.device`) o `device` (una pieza suelta: resistencia, diodo, transistor…; `base` dice a cuál se parece). Si ninguno sirve para el componente pedido, **dilo y para**.
 3. **Unidades en milímetros, `+Z` arriba**, sin nada descargado, sin marcas, sin logotipos ni nombres comerciales, tampoco el modelo exacto en el rótulo de un servo o una placa (en un chip sí: `L298N`, `ATMEGA328P`) (sí va la serigrafía funcional: pines, polaridades, `~`, `TX`/`RX`, `ON`, `L`, `ICSP`).
 4. **Origen, ejes y nombres de pin idénticos** entre `modelos/componentes/ID/ficha.json`, `modelo.mjs`, `library/TIPO/ficha.json` y `library/TIPO/forma.forge`.
 5. **Reutiliza `scripts/kit-electronica.mjs`.** No copies `exportarGLB` ni `crearColector` (vienen de `modelos-impresoras/scripts/kit-impresora.mjs`).

@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 272 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 273 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -50,6 +50,18 @@ Abre un proyecto .a3d. Devuelve un resumen de lo que contiene.
 - `discard` (sí/no; por defecto `false`): Descartar los cambios sin guardar del proyecto abierto
 
 `project_file({"do": "open", "path": "prensa.a3d"})`  
+
+### project_file(do="recover")
+*Recuperar trabajo* · acción sobre archivos o el historial
+
+Lo que quedó sin guardar cuando Agent3D se cerró de golpe. Se abre como proyecto sin archivo: `original` es el suyo y no se toca; guárdalo con project_file(do="save").
+
+- `id` (texto): Qué copia. Vacío = solo ver las que hay
+- `drop` (sí/no; por defecto `false`): Borrarla en vez de abrirla. Pregunta antes al usuario
+- `discard` (sí/no; por defecto `false`): Descartar los cambios sin guardar del proyecto abierto
+
+`project_file({"do": "recover"})`  
+`project_file({"do": "recover", "id": "r_1a2b3c4d"})`  
 
 ### project_history(do="redo")
 *Rehacer* · acción sobre archivos o el historial
@@ -1470,8 +1482,12 @@ Caída de tensión y calor del cobre de la placa importada, o sus señales rápi
 ### electronics(do="catalog")
 *Catálogo de componentes* · consulta
 
-Los componentes que se pueden simular: pines, propiedades, medidas y fuentes. `assumed` marca las supuestas. Míralo antes de cablear. `devices`: las piezas sueltas (resistencia, diodo, transistor...) y sus cifras para electronics(do="transient").
+Los componentes que se pueden simular. Sin `types`, la lista: nombre, clase y pines. Antes de cablear, pide la ficha de los que uses: dice qué es cada pin, dónde está el origen, hacia dónde mira y qué cifras son supuestas (`assumed`). `devices` son las piezas sueltas de electronics(do="transient"), con sus cifras.
 
+- `types` (lista de texto): Fichas enteras de estos: pines, propiedades, medidas y fuentes. Vacío = la lista
+
+`electronics({"do": "catalog"})`  
+`electronics({"do": "catalog", "types": ["servo_sg90", "hc_sr04"]})`  
 
 ### electronics(do="figures")
 *Cifras de las piezas* · modifica el proyecto; se deshace con project_history(do="undo")
@@ -2066,7 +2082,7 @@ Borra medidas guardadas. Se puede deshacer.
 ### measure(do="entities")
 *Listar caras y aristas* · consulta
 
-Caras y aristas de una pieza que se pueden medir, con su id, tipo, tamaño y dónde están ahora en el mundo (mm). De mayor a menor, o por cercanía si das `near`. Con estos ids se llama a measure(do="take"), measure(do="add") y a las notas.
+Caras y aristas de una pieza que se pueden medir, con su id, tipo, tamaño y dónde están ahora en el mundo (mm). De mayor a menor, o por cercanía si das `near`. `center` de un agujero, un cilindro o un cono está en su eje. Con estos ids se llama a measure(do="take"), measure(do="add") y a las notas.
 
 - `part`* (texto)
 - `what` (`faces` / `edges` / `both`; por defecto `"both"`)
@@ -2843,7 +2859,7 @@ Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo compr
 ### print_make(do="slice")
 *Laminar* · consulta; cálculo largo (trabajo)
 
-Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo y gramos estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico). `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella.
+Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo y gramos estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico). `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. `warnings` es lo grave de print_make(do="check"): no entregues el archivo con un `overhang` ahí. Con `printer_remembered`, confirma la impresora. No envía nada a ella.
 
 - `printer` (texto): Nombre exacto. Vacío = la del proyecto o la última usada en este PC
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
@@ -3197,7 +3213,7 @@ Exporta piezas a STL o 3MF en mm, sin pisar archivos. 3MF guarda nombres, colore
 - `in_place` (sí/no; por defecto `true`): montaje (true) o ejes propios (false)
 - `merge` (sí/no; por defecto `false`): STL: juntas (true) o una por archivo (false)
 - `name` (texto): Nombre del archivo
-- `tolerance_mm` (número; de 0 a 5; por defecto `0.05`): 0,05 para imprimir
+- `tolerance_mm` (número; de 0.001 a 5; por defecto `0.05`): 0,05 para imprimir
 
 `export({"do": "model", "format": "3mf"})`  
 `export({"do": "model", "format": "stl", "parts": ["p_1a2b3c4d"], "merge": true})`  
