@@ -5,12 +5,14 @@ import type { Vec3 } from "../../core/scene";
 export type FieldKey = "von_mises" | "displacement" | "plastic" | "layers" | "shape" | "temperature" | "lift";
 export interface Spot { value: number; unit: string; point: Vec3; world_point: Vec3; face: string | null }
 export interface Summary {
-  study: string; title: string; part: string; part_name: string; material: string; material_name: string; model: "linear" | "plastic" | "hyperelastic";
+  study: string; title: string; part: string; part_name: string; material: string; material_name: string; model: "linear" | "plastic" | "hyperelastic" | "large";
   quality: "draft" | "normal" | "fine"; draft: boolean; max_von_mises: Spot & { mesh_dependent: boolean; why: "fixture" | "corner" | null }; max_away: Spot | null; max_displacement: Spot;
   strength: { yield: number | null; ultimate: number | null; basis: "yield" | "ultimate" | null }; factor: number | null; factor_away: number | null; max_stretch_percent: number | null;
   applied: Vec3; weight: number; reactions: { fixture?: string; name: string; force: Vec3; magnitude: number }[]; equilibrium_error_percent: number | null;
   plastic: { max_strain_percent: number; load_reached_percent: number; collapse_percent: number | null; gives_way_percent: number | null; permanent_mm: number | null } | null;
-  layers: { normal: Vec3; max_tension: Spot; orientation_chosen: boolean; factor_if_half?: number } | null;
+  layers: { normal: Vec3; max_tension: Spot; orientation_chosen: boolean; factor_if_half?: number; strength?: number; factor?: number } | null;
+  flex?: { curve: [number, number][]; reach_mm: number; force_n: number; stiffness_n_mm: number | null; limit_percent: number | null; max_strain_percent: number | null } | null;
+  joined?: { friction: number; escapes: string[]; pairs: { a: string; b: string; names: [string, string]; normal_n: number; shear_n: number; friction_used_percent: number | null; pressure_mpa: number; state: "holds" | "near" | "slips" | "apart" }[] };
   convergence: { levels: { elements: number; max_von_mises: number; max_away: number; max_displacement: number }[]; settled: boolean; message: string } | null;
   mesh: { nodes: number; elements: number; size_mm: number }; warnings: string[]; assumptions: string[]; physical_test: string; seconds: number;
 }

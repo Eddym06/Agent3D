@@ -1,20 +1,21 @@
-import { ArrowsDownUp, ArrowsIn, ArrowClockwise, Copy, Crosshair, Lock, Plus, Selection as SelectionIcon, Trash, Warning, WarningOctagon, DownloadSimple, HandPointing, Path, Eye, EyeSlash, Play } from "@phosphor-icons/react";
+import { ArrowRight, ArrowsDownUp, ArrowsIn, ArrowClockwise, Copy, Crosshair, Lock, Plus, Selection as SelectionIcon, Trash, Warning, WarningOctagon, DownloadSimple, HandPointing, Nut, Path, Eye, EyeSlash, Play } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { FaceRef } from "../../core/contract.gen";
 import { num, t } from "../../core/i18n";
 import { reducedMotion } from "../../core/motion";
 import { getScene, type Vec3 } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
+import { call } from "../../core/api";
 import { Button, Dialog, Draft, Empty, Field, IconButton, type IconType, NumberInput, Segmented, Switch } from "../../ui";
 import { select } from "../viewer/state";
 import {
-  activeStudy, change, type Fixture, type FixtureKind, infoOf, install, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, type Quality, type ResultInfo, show, solve, type Study,
+  activeStudy, change, faceOf, type Fixture, type FixtureKind, infoOf, install, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, partsOf, type Quality, refOf, type ResultInfo, show, solve, type Study,
   together, useFea, useShared,
 } from "./state";
-import { bucklingOf, type BucklingSummary, type ShapeInfo, type ShapesSummary, shapesOf, type Spot, thermalOf, type ThermalSummary, warpOf, type WarpSummary } from "./result";
+import { bucklingOf, type BucklingSummary, type ShapeInfo, type ShapesSummary, shapesOf, type Spot, type Summary, thermalOf, type ThermalSummary, warpOf, type WarpSummary } from "./result";
 import "./fea.css";
 
-const LOAD_ICON: Record<LoadKind, IconType> = { force: ArrowsDownUp, pressure: ArrowsIn, moment: ArrowClockwise };
+const LOAD_ICON: Record<LoadKind, IconType> = { force: ArrowsDownUp, pressure: ArrowsIn, moment: ArrowClockwise, clamp: Nut, move: ArrowRight };
 const FIX_ICON: Record<FixtureKind, IconType> = { fixed: Lock, slide: Path };
 
 /** 3 cifras significativas, sin notación científica: 0,00454 · 18,8 · 1.240 */
@@ -74,24 +75,44 @@ export function StudyPanel() {
       )}</Field>
       <Field label={t("fea.model")} hint={t("fea.modelHint")}>{(id) => (
         <select id={id} className="ui-input" value={study.model} onChange={(e) => update({ model: e.target.value as ModelKind })}>
-          {(["linear", "plastic", "hyperelastic"] as const).map((m) => <option key={m} value={m}>{t(`fea.model.${m}`)}</option>)}
+          {(study.joined.length ? ["linear"] as const : ["linear", "plastic", "hyperelastic", "large"] as const).map((m) => <option key={m} value={m}>{t(`fea.model.${m}`)}</option>)}
         </select>
       )}</Field>
       <Field label={t("fea.gravity")} hint={t("fea.gravityHint")}>{(id) => <Switch id={id} checked={study.gravity !== null} onChange={(gravity) => update({ gravity })} />}</Field>
+      <Joined study={study} doc={doc} picked={part} update={update} />
+    </>
+  );
+}
+
+/** Las piezas que la tocan y se calculan con ella. Se añade la que esté elegida en la vista. */
+function Joined({ study, doc, picked, update }: { study: Study; doc: Doc; picked: string | null; update: (patch: object) => void }) {
+  const more = picked && !partsOf(study).includes(picked) ? picked : null;
+  if (Object.keys(doc.parts).length < 2) return null;
+  return (
+    <>
+      {study.joined.length > 0 && <>
+        <ul className="fea-items" aria-label={t("fea.joined")}>
+          {study.joined.map((id) => <li key={id}><div className="fea-item fea-joined"><span className="fea-item-name">{doc.parts[id]?.name ?? id}</span>
+            <IconButton icon={Trash} label={t("fea.remove", { what: doc.parts[id]?.name ?? id })} onClick={() => update({ joined: study.joined.filter((x) => x !== id) })} /></div></li>)}
+        </ul>
+        <Field label={t("fea.friction")} hint={t("fea.frictionHint")}>{(id) => <NumberInput id={id} value={study.friction} min={0} max={1.5} digits={2} step={0.05} onCommit={(friction) => update({ friction })} />}</Field>
+      </>}
+      {study.joined.length < 4 && (more ? <Button icon={Plus} onClick={() => update({ joined: [...study.joined, more], model: "linear" })}>{t("fea.join", { what: doc.parts[more]!.name })}</Button>
+        : <p className="muted">{t("fea.joinHint")}</p>)}
     </>
   );
 }
 
 // --- Fijaciones y cargas ----------------------------------------------------------------------
 
-const UNIT = { force: "N", pressure: "MPa", moment: "N·m" } as const;
+const UNIT = { force: "N", pressure: "MPa", moment: "N·m", clamp: "N", move: "mm" } as const;
 const WAYS = ["push", "pull", "-z", "z", "x", "-x", "y", "-y"] as const, AXES = ["z", "-z", "x", "-x", "y", "-y"] as const;
 
 /** ¿Tienen todas las caras elegidas un «contra la cara» claro? Solo las planas. */
-const flat = (doc: Doc, part: string, faces: string[]) => {
-  const all = doc.geometries[doc.parts[part]?.geometry ?? ""]?.faces ?? [];
-  return faces.length > 0 && faces.every((id) => all.find((f) => f.id === id)?.kind === "plane");
-};
+const flat = (doc: Doc, study: Study, refs: string[]) => refs.length > 0 && refs.every((ref) => {
+  const { part, face } = faceOf(study, ref);
+  return doc.geometries[doc.parts[part]?.geometry ?? ""]?.faces?.find((f) => f.id === face)?.kind === "plane";
+});
 
 const loadText = (l: Load) => `${sig(l.value)} ${UNIT[l.kind]}`;
 const vector = (v: Vec3) => v.map((x) => num(x, 2)).join("; ");
@@ -109,7 +130,7 @@ function Item({ study, icon: Icon, item, tone, value, children }: { study: Study
   const open = useFea((s) => s.open === item.id);
   const mapped = useMapped();
   const lost = item.faces.some((f) => study.lost_faces.includes(f));
-  const picked = usePickedFaces().filter((f) => f.part === study.part).map((f) => f.face);
+  const picked = usePickedFaces().filter((f) => partsOf(study).includes(f.part)).map((f) => refOf(study, f));
   const isLoad = "value" in item;
   const other = picked.length > 0 && [...picked].sort().join() !== [...item.faces].sort().join();
   return (
@@ -117,7 +138,7 @@ function Item({ study, icon: Icon, item, tone, value, children }: { study: Study
       <button type="button" className="fea-item" aria-expanded={open} onClick={() => {
         useFea.setState({ open: open ? null : item.id });
         if (!open && mapped) show({ visible: false });
-        if (!open) select([], item.faces.filter((f) => !study.lost_faces.includes(f)).map((face) => ({ part: study.part, face })));
+        if (!open) select([], item.faces.filter((f) => !study.lost_faces.includes(f)).map((f) => faceOf(study, f)));
       }}>
         <span data-tone={tone}><Icon size={16} aria-hidden /></span><span className="fea-item-name" title={item.name}>{item.name}</span><span className="mono">{value}</span>
       </button>
@@ -148,14 +169,19 @@ function FixtureItem({ study, f }: { study: Study; f: Fixture }) {
 
 function LoadItem({ study, doc, l }: { study: Study; doc: Doc; l: Load }) {
   const edit = (patch: object) => void change("fea.set_load", { study: study.id, load: l.id, ...patch });
-  const plane = flat(doc, study.part, l.faces), ways = l.kind === "moment" ? AXES : WAYS.filter((w) => plane || (w !== "push" && w !== "pull"));
-  const kind = (next: LoadKind) => edit({ kind: next, value: next === "pressure" ? 0.1 : next === "moment" ? 1 : 10, ...(next === "force" ? { direction: plane ? "push" : "-z" } : next === "moment" ? { direction: "z" } : {}) });
+  const plane = flat(doc, study, l.faces), ways = l.kind === "moment" ? AXES : WAYS.filter((w) => plane || (w !== "push" && w !== "pull"));
+  const kind = (next: LoadKind) => edit({ kind: next, value: next === "pressure" ? 0.1 : next === "moment" || next === "move" ? 1 : next === "clamp" ? 1000 : 10, ...(next === "force" || next === "move" ? { direction: plane ? "push" : "-z" } : next === "moment" ? { direction: "z" } : {}) });
   return (
     <Item study={study} item={l} icon={LOAD_ICON[l.kind]} tone="load" value={loadText(l)}>
-      <Segmented label={t("fea.loadKind")} value={l.kind} onChange={kind} options={(["force", "pressure", "moment"] as const).map((k) => ({ value: k, label: t(`fea.${k}`) }))} />
-      <Field label={t("fea.value")}>{(id) => <NumberInput id={id} value={l.value} unit={UNIT[l.kind]} digits={4} step={l.kind === "force" ? 5 : 0.1} min={l.kind === "pressure" ? undefined : 1e-6} onCommit={(value) => value && edit({ value })} />}</Field>
+      <Field label={t("fea.loadKind")}>{(id) => (
+        <select id={id} className="ui-input" value={l.kind} onChange={(e) => kind(e.target.value as LoadKind)}>
+          {(["force", "pressure", "moment", "clamp", "move"] as const).filter((k) => k !== "move" || !study.joined.length).map((k) => <option key={k} value={k}>{t(`fea.${k}`)}</option>)}
+        </select>
+      )}</Field>
+      {(l.kind === "clamp" || l.kind === "move") && <small className="muted">{t(`fea.does.${l.kind}`)}</small>}
+      <Field label={t("fea.value")}>{(id) => <NumberInput id={id} value={l.value} unit={UNIT[l.kind]} digits={4} step={l.kind === "force" ? 5 : l.kind === "clamp" ? 100 : 0.1} min={l.kind === "pressure" ? undefined : 1e-6} onCommit={(value) => value && edit({ value })} />}</Field>
       <Extra load={l} />
-      {l.kind !== "pressure" && (
+      {l.kind !== "pressure" && l.kind !== "clamp" && (
         <Field label={t(l.kind === "moment" ? "fea.axis" : "fea.direction")}>{(id) => (
           <select id={id} className="ui-input" value={l.way ?? ""} onChange={(e) => edit({ direction: e.target.value })}>
             {l.way === null && <option value="" disabled>{t("fea.way.custom", { what: vector(l.world_direction ?? [0, 0, 0]) })}</option>}
@@ -170,7 +196,7 @@ function LoadItem({ study, doc, l }: { study: Study; doc: Doc; l: Load }) {
 export function ConditionsPanel() {
   const study = useStudy(), doc = useStore((s) => s.document), faces = usePickedFaces(), mapped = useMapped();
   if (!study || !doc) return null;
-  const mine = faces.filter((f) => f.part === study.part).map((f) => f.face), foreign = faces.length > 0 && !mine.length;
+  const mine = faces.filter((f) => partsOf(study).includes(f.part)).map((f) => refOf(study, f)), foreign = faces.length > 0 && !mine.length;
   const add = async (name: string, params: object, key: "fixture" | "load") => {
     const r = await change<Record<string, { id: string }>>(name, { study: study.id, faces: mine, ...params });
     if (r) useFea.setState({ open: r[key]!.id });
@@ -187,8 +213,9 @@ export function ConditionsPanel() {
         <>
           <div className="fea-add">
             <Button icon={Lock} disabled={!mine.length} onClick={() => void add("fea.set_fixture", { kind: "fixed" }, "fixture")}>{t("fea.hold")}</Button>
-            <Button icon={ArrowsDownUp} disabled={!mine.length} onClick={() => void add("fea.set_load", { kind: "force", value: 10, direction: flat(doc, study.part, mine) ? "push" : "-z" }, "load")}>{t("fea.load")}</Button>
+            <Button icon={ArrowsDownUp} disabled={!mine.length} onClick={() => void add("fea.set_load", { kind: "force", value: 10, direction: flat(doc, study, mine) ? "push" : "-z" }, "load")}>{t("fea.load")}</Button>
           </div>
+          {study.joined.length > 0 && mine.length > 0 && <Button icon={Nut} onClick={() => void add("fea.set_load", { kind: "clamp", value: 1000 }, "load")}>{t("fea.tighten")}</Button>}
           <p className="muted" role="status">{foreign ? t("fea.otherPart", { what: study.part_name ?? "" }) : mine.length ? t("fea.picked", { n: mine.length }) : t("fea.pickHint")}</p>
         </>
       )}
@@ -399,14 +426,84 @@ function Shapes({ s, infos }: { s: ShapesSummary; infos: ShapeInfo[] }) {
   );
 }
 
+/** Lo que pasa donde se tocan: si aguanta, desliza o se abre, y cuánto se aprieta. */
+function Pairs({ joined }: { joined: NonNullable<Summary["joined"]> }) {
+  const bad = joined.escapes.length > 0 || joined.pairs.some((p) => p.state === "slips");
+  return (
+    <>
+      <div className="fea-verdict" data-level={bad ? "bad" : undefined}><div>
+        <strong>{t(joined.escapes.length ? "fea.escapes" : bad ? "fea.slips" : "fea.holds", { what: joined.escapes.join(", ") })}</strong>
+        <small>{t("fea.pairsNote", { n: num(joined.friction, 2) })}</small></div></div>
+      {joined.pairs.map((p) => (
+        <Fold key={p.a + p.b} title={`${p.names[0]} · ${p.names[1]}: ${t(`fea.pair.${p.state}`)}`}>
+          <dl className="fea-figures">
+            <Figure label={t("fea.squeeze")} value={sig(p.normal_n)} unit="N" />
+            <Figure label={t("fea.sideways")} value={sig(p.shear_n)} unit="N" />
+            {p.friction_used_percent !== null && <Figure label={t("fea.used")} value={num(p.friction_used_percent, 0)} unit="%" />}
+            <Figure label={t("fea.contact")} value={sig(p.pressure_mpa)} unit="MPa" />
+          </dl>
+        </Fold>
+      ))}
+    </>
+  );
+}
+
+/** Cuánto se dobla y con qué fuerza. La línea es la curva calculada; el tramo rojo, pasado su límite. */
+function Flex({ flex }: { flex: NonNullable<Summary["flex"]> }) {
+  const w = 220, h = 84, top = Math.max(...flex.curve.map((p) => p[1]), 1e-9), far = Math.max(flex.reach_mm, 1e-9);
+  const line = flex.curve.map(([x, y]) => `${(x / far) * w},${h - (y / top) * (h - 6)}`).join(" "), limit = flex.limit_percent;
+  return (
+    <>
+      <figure className="fea-curve">
+        <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t("fea.curve", { mm: sig(flex.reach_mm), n: sig(flex.force_n) })}>
+          {limit !== null && <rect x={(limit / 100) * w} y={0} width={w - (limit / 100) * w} height={h} />}
+          <polyline points={line} />
+        </svg>
+        <figcaption><span>0</span><span>{sig(flex.reach_mm)} mm · {sig(flex.force_n)} N</span></figcaption>
+      </figure>
+      {limit !== null && <p className="fea-warn"><Warning size={14} weight="fill" aria-hidden />{t("fea.pastAt", { mm: sig((flex.reach_mm * limit) / 100) })}</p>}
+      <dl className="fea-figures">
+        {flex.stiffness_n_mm !== null && <Figure label={t("fea.stiffness")} value={sig(flex.stiffness_n_mm)} unit="N/mm" />}
+        {flex.max_strain_percent !== null && <Figure label={t("fea.stretch")} value={sig(flex.max_strain_percent)} unit="%" />}
+      </dl>
+    </>
+  );
+}
+
+interface FatigueOut { text: string; governs: "plane" | "layers"; stress_mpa: number; notes: string[]; warning: string; sources: string[] }
+/** Cuántas veces aguanta, a ojo. Sin curvas de ese plástico, lo dice. */
+function Fatigue({ result }: { result: string }) {
+  const [cycle, setCycle] = useState<"release" | "reverse">("release"), [open, setOpen] = useState(false), [out, setOut] = useState<FatigueOut | string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setOut(null);
+    call<{ fatigue: FatigueOut }>("fea.get_result", { result, cycle }, { quiet: true }).then((r) => { if (live) setOut(r.result.fatigue); }, (e: Error) => { if (live) setOut(e.message); });
+    return () => { live = false; };
+  }, [open, cycle, result]);
+  return (
+    <details className="fea-fold" onToggle={(e) => setOpen(e.currentTarget.open)}><summary>{t("fea.fatigue")}</summary>
+      <div className="fea-fatigue">
+        <Segmented label={t("fea.cycle")} value={cycle} onChange={setCycle} options={(["release", "reverse"] as const).map((k) => ({ value: k, label: t(`fea.cycle.${k}`) }))} />
+        {typeof out === "string" ? <p>{out}</p> : out && <>
+          <div className="fea-verdict"><div><strong>{t("fea.times", { n: out.text })}</strong><small>{t(out.governs === "layers" ? "fea.byLayers" : "fea.byPlane", { n: sig(out.stress_mpa) })}</small></div><Draft /></div>
+          <p>{out.warning}</p><ul>{out.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        </>}
+      </div>
+    </details>
+  );
+}
+
 /** Todas las piezas de un movimiento, de la más débil a la que va más sobrada. */
 function Every({ rows }: { rows: ResultInfo[] }) {
   const names = useStore((s) => s.document?.parts), past = rows.filter((r) => (margin(r) ?? 1) < 1).length;
+  const joined = useFea((s) => s.result)?.summary.joined;
   return (
     <>
+      {joined && <Pairs joined={joined} />}
       <div className="fea-verdict" data-level={past ? "bad" : undefined}>
         <b className="mono">{past || sig(margin(rows[0]!) ?? 0)}</b>
-        <div><strong>{t(past ? "fea.pastLimit" : "fea.below", { n: past })}</strong><small>{t(past ? "fea.pastOf" : "fea.lowest", { n: rows.length })}</small></div>
+        <div><strong>{t(past ? "fea.pastLimit" : "fea.below", { n: past })}</strong><small>{t(past ? (joined ? "fea.pastJoined" : "fea.pastOf") : "fea.lowest", { n: rows.length })}</small></div>
       </div>
       <ol className="fea-items" aria-label={t("fea.allParts")}>
         {rows.map((r) => (
@@ -454,6 +551,8 @@ function Single() {
       )}
       {info?.stale && <p className="fea-warn"><Warning size={14} weight="fill" aria-hidden />{t("fea.stale", { why: info.stale_reason ?? "" })}</p>}
       {shapes ? <Shapes s={shapes} infos={r.shapes ?? []} /> : bends ? <Buckling s={bends} infos={r.shapes ?? []} /> : hot ? <Heat s={hot} /> : bent ? <Warp s={bent} /> : <><Verdict />
+      {s.flex && <Flex flex={s.flex} />}
+      {s.joined && <Pairs joined={s.joined} />}
       <Figures>
       <dl className="fea-figures">
         {s.max_away ? (
@@ -463,7 +562,7 @@ function Single() {
           </>
         ) : <Figure label={t("fea.stress")} value={sig(s.max_von_mises.value)} unit="MPa" tip={t("fea.goMax")} onClick={() => goTo(s.part, s.max_von_mises, "von_mises")} />}
         {strength && <Figure label={t(s.strength.basis === "yield" ? "fea.yield" : "fea.ultimate")} value={sig(strength)} unit="MPa" />}
-        <Figure label={t("fea.move")} value={sig(s.max_displacement.value)} unit="mm" tip={t("fea.goMove")} onClick={() => goTo(s.part, s.max_displacement, "displacement")} />
+        <Figure label={t("fea.moves")} value={sig(s.max_displacement.value)} unit="mm" tip={t("fea.goMove")} onClick={() => goTo(s.part, s.max_displacement, "displacement")} />
         {s.max_stretch_percent !== null && <Figure label={t("fea.stretch")} value={sig(s.max_stretch_percent)} unit="%" />}
         {s.plastic && <Figure label={t("fea.plasticStrain")} value={sig(s.plastic.max_strain_percent)} unit="%" />}
         {s.plastic?.permanent_mm != null && <Figure label={t("fea.permanent")} value={sig(s.plastic.permanent_mm)} unit="mm" />}
@@ -472,6 +571,7 @@ function Single() {
       </Figures></>}
       {s.warnings.length > 0 && <ul className="fea-warnings" aria-label={t("fea.warnings")}>{s.warnings.map((w) => <li key={w}><Warning size={14} weight="fill" aria-hidden /><span>{w}</span></li>)}</ul>}
       {s.convergence?.settled && <p className="muted">{s.convergence.message}</p>}
+      {!shapes && !bends && !hot && !bent && <Fatigue key={r.id} result={r.id} />}
       <Fold title={t("fea.test")}><p>{s.physical_test}</p></Fold>
       {!shapes && !bends && !hot && !bent && <Fold title={t("fea.reactions")}>
         <dl className="fea-figures">{s.reactions.map((x, i) => <Figure key={x.fixture ?? i} label={x.name} value={sig(x.magnitude)} unit="N" />)}</dl>
