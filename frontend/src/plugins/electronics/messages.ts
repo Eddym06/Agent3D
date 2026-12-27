@@ -3,6 +3,7 @@ import type { Locale, Messages } from "../../core/i18n";
 export const messages: Record<Locale, Messages> = {
   es: {
     "elec.mode": "Electrónica", "elec.run": "Montaje", "elec.circuit": "Circuito", "elec.program": "Programa", "elec.output": "Resultado", "elec.board": "Placa", "elec.files": "Archivos del programa",
+    "elec.boardOnly": "Falta la placa.", "elec.boardOnlyHint": "Suelta el archivo .kicad_pcb, solo o junto con su .kicad_sch.",
     "elec.empty": "Sin electrónica", "elec.emptyHint": "Pide a la IA que monte el circuito y escriba el programa, o empieza añadiendo una placa.", "elec.add": "Añadir componente",
     "elec.start": "Encender", "elec.starting": "Encendiendo", "elec.startHint": "Corre el programa real de la placa en un emulador y mueve el conjunto con física. Tu placa de verdad no se toca.",
     "elec.on": "Encendido", "elec.stop": "Apagar", "elec.reset": "Reiniciar desde el principio", "elec.restart": "Encender con el nuevo", "elec.staleRun": "El programa cambió. Sigue corriendo el anterior.",
@@ -25,12 +26,13 @@ export const messages: Record<Locale, Messages> = {
     "elec.humidity": "Humedad", "elec.light": "Luz", "elec.dark": "Oscuro", "elec.reads": "Salida", "elec.accel": "Aceleración", "elec.gyro": "Giro", "elec.yes": "Sí", "elec.no": "No", "elec.unheard": "El programa no lo oye",
     "elec.volts": "Tensión", "elec.logic": "Lógica", "elec.charge": "Carga", "elec.speed": "Velocidad", "elec.rpm": "rpm",
     "elec.loose": "Piezas sueltas", "elec.closed": "{name}, apretado", "elec.blown": "Fundido", "elec.thermal": "Cámara térmica", "elec.thermalOff": "Quitar la cámara térmica", "elec.thermalPower": "Enciende el montaje para ver el calor.", "elec.thermalMost": "Lo más caliente: {name}, a {n} °C.", "elec.thermalNone": "Ninguna pieza tiene datos de calor.", "elec.thermalNoData": "Sin datos de calor",
-    "elec.thermalNote": "Estimado, con aire quieto, sin disipador y con cifras típicas de cada encapsulado.", "elec.tracks": "Además, {n} uniones por las pistas de la placa.", "elec.more": "Ver {n} más", "elec.less": "Ver menos",
+    "elec.thermalNote": "Estimado, con aire quieto, sin disipador y con cifras típicas de cada encapsulado.", "elec.tracks": "Además, {n} uniones por las pistas de la placa.", "elec.tracks.one": "Además, una unión por las pistas de la placa.", "elec.more": "Ver {n} más", "elec.less": "Ver menos",
     "elec.option.red": "Rojo", "elec.option.green": "Verde", "elec.option.blue": "Azul", "elec.option.white": "Blanco", "elec.option.yellow": "Amarillo",
     "elec.option.serie": "Serie", "elec.option.paralelo": "Paralelo", "elec.option.mixto": "Serie y paralelo", "elec.option.alcalina": "Alcalina", "elec.option.nimh": "Recargable NiMH",
   },
   en: {
     "elec.mode": "Electronics", "elec.run": "Bench", "elec.circuit": "Circuit", "elec.program": "Program", "elec.output": "Output", "elec.board": "Board", "elec.files": "Program files",
+    "elec.boardOnly": "The board is missing.", "elec.boardOnlyHint": "Drop the .kicad_pcb file, alone or with its .kicad_sch.",
     "elec.empty": "No electronics", "elec.emptyHint": "Ask the AI to build the circuit and write the program, or start by adding a board.", "elec.add": "Add component",
     "elec.start": "Power on", "elec.starting": "Powering on", "elec.startHint": "Runs the board's real program in an emulator and moves the assembly with physics. Your actual board is never touched.",
     "elec.on": "Powered on", "elec.stop": "Power off", "elec.reset": "Restart from the beginning", "elec.restart": "Run the new one", "elec.staleRun": "The program changed. The previous one is still running.",
@@ -53,7 +55,7 @@ export const messages: Record<Locale, Messages> = {
     "elec.humidity": "Humidity", "elec.light": "Light", "elec.dark": "Dark", "elec.reads": "Output", "elec.accel": "Acceleration", "elec.gyro": "Rotation", "elec.yes": "Yes", "elec.no": "No", "elec.unheard": "The program can't hear it",
     "elec.volts": "Voltage", "elec.logic": "Logic", "elec.charge": "Charge", "elec.speed": "Speed", "elec.rpm": "rpm",
     "elec.loose": "Loose parts", "elec.closed": "{name}, pressed", "elec.blown": "Blown", "elec.thermal": "Thermal camera", "elec.thermalOff": "Turn off the thermal camera", "elec.thermalPower": "Power on to see the heat.", "elec.thermalMost": "Hottest: {name}, at {n} °C.", "elec.thermalNone": "No part has heat data.", "elec.thermalNoData": "No heat data",
-    "elec.thermalNote": "Estimated: still air, no heatsink, typical figures for each package.", "elec.tracks": "Plus {n} connections through the board's tracks.", "elec.more": "Show {n} more", "elec.less": "Show less",
+    "elec.thermalNote": "Estimated: still air, no heatsink, typical figures for each package.", "elec.tracks": "Plus {n} connections through the board's tracks.", "elec.tracks.one": "Plus one connection through the board's tracks.", "elec.more": "Show {n} more", "elec.less": "Show less",
     "elec.option.red": "Red", "elec.option.green": "Green", "elec.option.blue": "Blue", "elec.option.white": "White", "elec.option.yellow": "Yellow",
     "elec.option.serie": "Series", "elec.option.paralelo": "Parallel", "elec.option.mixto": "Series and parallel", "elec.option.alcalina": "Alkaline", "elec.option.nimh": "Rechargeable NiMH",
   },

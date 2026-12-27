@@ -100,7 +100,7 @@ def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> S
     moves = []
     for load in study.loads:
         if load.kind == "clamp":
-            continue  # Lo pone clamp_forces, que mira dónde se apoya la cabeza
+            continue  # Lo pone contact.bolt, que mira dónde se apoya la cabeza
         tris = np.vstack([mesh.face_tris(index[f]) for f in load.faces])
         if load.kind == "move":
             taken = {int(n) for m in moves for n in m[0]}
@@ -394,6 +394,8 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         flex = bending(study, p, m)
         if not p.solution.converged:
             warnings.insert(0, f"El cálculo solo encontró equilibrio hasta el {100 * p.solution.reached:.0f} % de la carga: a partir de ahí la pieza se da la vuelta de golpe o el doblez es demasiado grande.")
+        if hidden := [x.name for x in study.loads if x.kind in ("force", "pressure") and any(set(x.faces) & set(y.faces) for y in study.loads if y.kind == "move")]:
+            warnings.insert(0, f"«{', '.join(hidden)}» empuja una cara que ya se mueve lo que tú dices: no cambia el resultado. Para saber cuánto cede con esa fuerza, quita el movimiento.")
         if flex.get("limit_percent"):
             warnings.insert(0, f"Pasa de su límite al {flex['limit_percent']:.0f} % del recorrido: a partir de ahí se queda doblada o se rompe.")
     else:
@@ -584,7 +586,8 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
             for x in study.loads:
                 if x.kind == "clamp":
                     body = contact.Body(part.id, part.name, mesh, mesh.nodes @ rotation(part.pose.quat).T + np.array(part.pose.position), m.young, m.poisson, {}, setup.forces, setup.forces)
-                    setup.forces = setup.forces + contact.clamp_forces([body], clamps(doc, study, x), [(0, next(i for i, f in enumerate(geo.faces) if f.id == ref)) for ref in x.faces], x.value)[0] @ rotation(part.pose.quat)
+                    contact.tighten([body], [contact.bolt([body], clamps(doc, study, x), [(0, next(i for i, f in enumerate(geo.faces) if f.id == ref)) for ref in x.faces], x.value)])
+                    setup.forces = setup.forces + body.clamp @ rotation(part.pose.quat)
             guided = dict(setup.constraints)
             for nodes, way, _, _ in setup.moves:
                 guided[int(nodes[0])] = way[None]
@@ -604,7 +607,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
         job.progress(0.96, "Preparando el mapa de colores")
         summary = summarize(doc, study, geo, m, last, quality=p.quality, clipped=clipped or last.mesh.coarsened)
         if p.converge:
-            summary["convergence"] = _convergence(passes)
+            summary["convergence"] = _convergence(passes, summary["max_von_mises"]["why"] == "corner")
             if not summary["convergence"]["settled"]:
                 summary["warnings"].append(summary["convergence"]["message"])
     finally:
@@ -680,7 +683,7 @@ def _max_move(p: Pass) -> float:
     return float(np.linalg.norm(p.frame.displacement, axis=1).max())
 
 
-def _convergence(passes: list[Pass]) -> dict[str, Any]:
+def _convergence(passes: list[Pass], corner: bool = False) -> dict[str, Any]:
     levels = [{"elements": len(p.mesh.tets), "max_von_mises": _sig(float(p.vm.max())), "max_away": _sig(_value(p)), "max_displacement": _sig(_max_move(p))} for p in passes]
     if len(passes) < 2:
         return {"levels": levels, "settled": False, "peak_settled": False, "message": "No se pudo afinar la malla para comprobar si el valor se estabiliza."}
@@ -690,7 +693,10 @@ def _convergence(passes: list[Pass]) -> dict[str, Any]:
     message = (f"Al afinar la malla la tensión cambia un {change:.1f} %: el valor es estable." if settled
                else f"Al afinar la malla la tensión todavía cambia un {change:.0f} %: toma el valor como orientativo.")
     if grow > 0.08:
-        message += " El pico máximo sigue creciendo: es del modelo (borde fijo o esquina viva), no de la pieza."
+        if corner:
+            message += " El pico de la esquina viva sigue creciendo al afinar, así que su número no vale; la esquina sí concentra tensión de verdad. Ponle un radio y repite."
+        else:
+            message += " El pico máximo sigue creciendo: es del borde de la fijación, donde el modelo sujeta más de lo que sujetaría la pieza real."
     return {"levels": levels, "settled": settled, "peak_settled": grow <= 0.08, "change_percent": round(change, 2), "message": message}
 
 

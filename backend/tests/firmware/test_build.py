@@ -6,6 +6,7 @@ import os
 
 import pytest
 
+from agent3d.core.errors import A3DError
 from agent3d.core.runtime import REPO
 from agent3d.plugins.firmware import arduino, build, tools
 
@@ -150,3 +151,12 @@ def test_locks_are_complete():
     for p in arduino.LOCK["platforms"].values():
         assert len(p["sha256"]) == 64 and p["size"] > 1e6
     assert tools.LOCK["version"]
+
+
+def test_the_only_board_needs_no_name():
+    from agent3d.plugins.firmware import _which
+
+    assert _which("", ["mcu"]) == "mcu" and _which("otra", ["mcu"]) == "otra" and _which("", []) == "uno"
+    with pytest.raises(A3DError) as e:
+        _which("", ["b", "a"])
+    assert "a, b" in e.value.hint

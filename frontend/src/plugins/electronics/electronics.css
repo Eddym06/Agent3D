@@ -1,5 +1,5 @@
 .elec-bottom { --code-word: light-dark(#6a3fb8, #b99cf2); --code-string: light-dark(#00695c, #55c4b1); --code-number: light-dark(#7d5600, #d6b05a); --code-directive: light-dark(#8a1a5a, #e58fbd);
-  display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); height: clamp(200px, 34vh, 340px); }
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1.7fr) minmax(0, 1fr); height: clamp(200px, 34vh, 340px); }
 .elec-bottom > div { display: grid; grid-template-rows: 40px minmax(0, 1fr); min-width: 0; }
 .elec-bottom > div + div { border-left: 1px solid var(--border); }
 .elec-bottom header { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; }
@@ -94,7 +94,7 @@
 .elec-join select { min-width: 0; }
 
 @media (max-width: 760px) {
-  .elec-bottom { grid-template-columns: minmax(0, 1fr); grid-template-rows: 3fr 2fr; height: 52vh; }
+  .elec-bottom { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); height: 52vh; }
   .elec-bottom > div + div { border: 0; border-top: 1px solid var(--border); }
 }
 

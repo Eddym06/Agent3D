@@ -40,7 +40,11 @@ De 33 combinaciones de tamaño y capa, dos piezas de cada una, impresas en ABS e
 | PA12-CF, PAHT-CF | 36 | 151 y 140 °C | igual | ninguna |
 | PET-CF, PCTG | 23 y 65 | 130 y 76 °C | **supuesto**: como PETG con fibra y PETG | ninguna |
 
-PP, PPS-CF, TPU: sin datos de dilatación con fuente, así que `fea.warp` se niega. HIPS, PEEK, PEKK y PC-CF no están: no se encontró una hoja abierta con resistencia en las dos direcciones.
+PP, PPS-CF, TPU: sin datos de dilatación con fuente, así que `fea.warp` se niega. 
+
+**HIPS** está solo para la deformación (`material: "hips"`), con la dilatación y la temperatura de [Syrlybayev y otros, 2021](https://doi.org/10.3390/polym13213849). Ese estudio midió ABS y mezclas de ABS con HIPS, ninguna pieza solo de HIPS. Sus errores de 1,4 y 9,5 % son de las dos mezclas; en las nueve de ABS fueron del 13 al 99 %, así que no sirve para prometer precisión.
+
+**PEEK, PEKK y PC-CF** siguen fuera. Hay estudios (por ejemplo [PEEK con carbono](https://iopscience.iop.org/article/10.1088/2053-1591/abeec8) y [PEEK con vidrio](https://www.mdpi.com/2504-4494/10/3/110)), pero en los que se pudieron leer la deformación solo sale en gráficas y falta la dilatación o la resistencia entre capas.
 
 En ABS, PETG y nailon la fibra deja la dilatación entre el 31 y el 35 %. De ahí sale la suposición del PLA.
 

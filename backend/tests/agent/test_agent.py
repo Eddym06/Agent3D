@@ -14,8 +14,16 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from agent3d.api.app import create_app
-from agent3d.plugins.agent.tools import BATCH_TEXT, _picture, agent_specs, call_tool, definitions, toolset
-from agent3d.plugins.agent.toolset import ALIASES
+from agent3d.plugins.agent.tools import (
+    BATCH_TEXT,
+    _picture,
+    agent_specs,
+    call_tool,
+    definitions,
+    tool_schema,
+    toolset,
+)
+from agent3d.plugins.agent.toolset import ALIASES, LIGHT
 
 
 def skip_without_gl(out):
@@ -237,7 +245,21 @@ def test_few_tools_cover_every_command(prensa):
     reachable = {s.name for t in toolset() for s in t["specs"]}
     assert reachable == {s.name for s in agent_specs()}
     assert not set(ALIASES) - reachable, "un grupo nombra un comando que no existe"
-    assert len(json.dumps(tools, ensure_ascii=False)) < 180_000
+    assert len(json.dumps(tools, ensure_ascii=False)) < 165_000, "con holgura bajo 180 000: se manda entera en cada conversación"
+
+
+def test_the_rare_tools_keep_every_field_and_explain_them_when_asked(prensa):
+    """Van sin explicaciones en la lista, pero no pierden ninguna opción ni ningún campo."""
+    listed = {t["name"]: t for t in toolset()}
+    for name in LIGHT:
+        shown, fields = listed[name]["schema"]["properties"], set()
+        for spec in listed[name]["specs"]:
+            fields |= set(tool_schema(spec)["properties"])
+        assert fields <= set(shown), name
+        assert not any("description" in v for k, v in shown.items() if k not in ("of", "look", "confirmed")), name
+        assert 'do="help"' in listed[name]["text"]
+    told = call_tool(prensa, "cnc", {"do": "help", "of": "laser"})["result"]["help"]["laser"]["params"]
+    assert all(v.get("description") for k, v in told.items() if k in ("file", "kerf"))
 
 
 def test_a_grouped_tool_runs_its_command(prensa):
@@ -246,6 +268,7 @@ def test_a_grouped_tool_runs_its_command(prensa):
     assert lost["error"]["code"] == "params_invalid" and "select" in lost["error"]["details"]["do"]
     wrong = call_tool(prensa, "view", {"do": "select", "volumen": 1})
     assert 'do="help", of="select"' in wrong["error"]["hint"]
+    assert "parts" in wrong["error"]["hint"] and "/api/" not in wrong["error"]["hint"], "dice los campos que hay, no una dirección que la IA no ve"
     explained = call_tool(prensa, "view", {"do": "help", "of": "set"})["result"]["help"]
     assert list(explained) == ["set"] and "explode" in explained["set"]["params"]
 

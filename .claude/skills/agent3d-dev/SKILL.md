@@ -13,6 +13,14 @@ description: Cómo añadir, probar y entregar una función en Agent3D (comando, 
 6. Verifica en el navegador: captura en claro y oscuro, consola limpia, teclado. Critica la captura antes de darla por buena.
 7. Pasa pytest, ruff, vitest y tsc. Escribe el informe en `docs/reports/`.
 
+## Al terminar
+- Un comando nuevo va en su grupo de `plugins/agent/toolset.py`. Mira antes si basta con ampliar uno.
+- La lista de herramientas se manda entera en cada conversación: hay un tope de letras en `tests/agent/test_agent.py`. Descripciones cortas; lo que se usa poco va en `LIGHT`.
+- Tras cambiar comandos, `python -m agent3d.cli skill`; tras cambiar `core/models.py`, `contracts` y `pnpm contract`. El CI lo exige.
+- Un arreglo lleva una prueba que fallaba antes.
+- `docs/status.md`, `docs/pendiente.md` y `docs/decisions.md` los pone al día quien une las ramas, no cada rama.
+- El repositorio es público: ni claves, ni rutas personales, ni cómo se explota un fallo.
+
 ## Trampas conocidas
 - MuJoCo: metros y cuaternión `[w,x,y,z]`. Agent3D: mm y `[x,y,z,w]`.
 - `import_step` devuelve la pieza suelta, sin envoltorio, cuando el archivo tiene una sola.

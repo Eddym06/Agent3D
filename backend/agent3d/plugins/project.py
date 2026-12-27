@@ -45,8 +45,9 @@ def open_(ctx: Context, p: OpenParams) -> dict[str, Any]:
     _guard_unsaved(ctx, p.discard)
     path = ctx.app.resolve(p.path, suffixes=(".a3d",))
     ctx.app.replace_project(Project.load(path), ctx.actor)
-    d = ctx.app.project.document
-    return {"name": d.name, "parts": len(d.parts), "joints": len(d.joints), "steps": len(d.steps)}
+    d, damaged = ctx.app.project.document, ctx.app.project.damaged
+    return {"name": d.name, "parts": len(d.parts), "joints": len(d.joints), "steps": len(d.steps),
+            **({"damaged": damaged, "note": "Estos datos venían dañados y no se han cargado; lo demás está entero. El archivo no se ha tocado."} if damaged else {})}
 
 
 class SaveParams(Params):
@@ -75,6 +76,32 @@ def save(ctx: Context, p: SaveParams) -> dict[str, Any]:
     project.save(path)
     ctx.app.publish_project(ctx.actor)
     return {"path": str(path), "bytes": path.stat().st_size}
+
+
+class RecoverParams(Params):
+    id: str | None = Field(None, description="Qué copia. Vacío = solo ver las que hay")
+    drop: bool = Field(False, description="Borrarla en vez de abrirla. Pregunta antes al usuario")
+    discard: bool = Field(False, description="Descartar los cambios sin guardar del proyecto abierto")
+
+
+@command("project.recover", "Recuperar trabajo", kind="control", blocking=True, examples=[{}, {"id": "r_1a2b3c4d"}])
+def recover(ctx: Context, p: RecoverParams) -> dict[str, Any]:
+    """Lo que quedó sin guardar cuando Agent3D se cerró de golpe. Se abre como proyecto sin archivo: `original` es el suyo y no se toca; guárdalo con project.save."""
+    rescue = ctx.app.rescue
+    if p.id is None:
+        return {"copies": rescue.list()}
+    if p.drop:
+        rescue.drop(p.id)
+    else:
+        _guard_unsaved(ctx, p.discard)
+        about = next((c for c in rescue.list() if c["id"] == p.id), None)
+        ctx.app.replace_project(rescue.load(p.id), ctx.actor)
+        rescue.copy()  # La copia vieja solo se borra cuando ya hay otra
+        rescue.drop(p.id)
+        ctx.emit("project.recovered")
+        return {**(about or {}), "copies": rescue.list()}
+    ctx.emit("project.recovered")
+    return {"copies": rescue.list()}
 
 
 class RenameParams(Params):
@@ -157,6 +184,8 @@ def get_state(ctx: Context, p: StateParams) -> dict[str, Any]:
                            "counts": {k: len(getattr(d, k)) for k in ("parts", "groups", "joints", "steps")}}
     chosen = [ctx.part(i) for i in p.parts] if p.parts is not None else list(d.parts.values())
     geos = {x.geometry for x in chosen}
+    if lost := ctx.app.rescue.list():
+        out["recoverable"] = {"copies": lost, "note": "Trabajo que no se guardó. Díselo al usuario y pregúntale si lo abre o lo descarta (project.recover)."}
     if "parts" in p.include:
         out["parts"] = [
             {**x.model_dump(exclude={"home"}), "at_home": x.pose == x.home,

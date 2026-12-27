@@ -63,6 +63,23 @@ def test_a_bolt_squeezes_two_plates_through_their_holes(rt, run, job, add):
     assert np.linalg.norm(r["reactions"][0]["force"]) < 40
 
 
+def test_the_bolt_turns_with_plates_that_bend(run, job, add):
+    """Dos pletinas de plástico solapadas, 1000 N de apriete y 150 N de tiro: el roce lleva los 150 N, no más."""
+    shape = Box(60, 20, 6)
+    low = add(shape - Pos(20, 0, 0) * Cylinder(2.5, 40), pid="p_a", name="Base", material="petg")
+    up = add(shape - Pos(-20, 0, 0) * Cylinder(2.5, 40), pid="p_b", name="Tapa", material="petg", pose=Pose(position=(40, 0, 6)))
+    bore = lambda g: next(f.id for f in g.faces if f.kind == "cylinder")  # noqa: E731
+    end = lambda g, s: next(f.id for f in g.faces if f.normal and f.normal[0] * s > 0.9)  # noqa: E731
+    study = run("fea.create_study", part="p_a", joined=["p_b"], friction=0.2)["id"]
+    run("fea.set_fixture", faces=[end(low, -1)])
+    run("fea.set_load", study=study, kind="force", faces=[f"p_b:{end(up, 1)}"], value=150, direction="x")
+    run("fea.set_load", study=study, kind="clamp", faces=[bore(low), f"p_b:{bore(up)}"], value=1000)
+    r = job("fea.solve", quality="draft")
+    pair = r["joined"]["pairs"][0]
+    assert pair["shear_n"] == pytest.approx(150, rel=0.06) and pair["normal_n"] == pytest.approx(1000, rel=0.03)
+    assert pair["state"] == "near" and r["joined"]["escapes"] == [] and r["parts"][0]["factor"]
+
+
 def test_it_says_when_nothing_touches_and_what_it_cannot_do(rt, run, add, face):
     low, up = _pair(add)
     study = run("fea.create_study", part="p_base", joined=["p_taco"])["id"]

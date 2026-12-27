@@ -216,8 +216,12 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
             "has_supports": any("support" in plate["share"] for plate in plates), "bed": setup.bed,
             "printer": recipe.printer, "process": recipe.process, "filament": recipe.filament, "plate": recipe.plate, "bed_temperature": setup.heat, "parts": parts,
             "cooling": cabin.cooling(home, recipe.printer or "", recipe.filament or "", setup.filament, texts), **({"compensated": bent} if bent else {})}
-    (folder(home) / f"{key}.json").write_text(json.dumps(result, ensure_ascii=False), "utf-8")
+    keep(home, result)
     return result
+
+
+def keep(home: Path, result: dict[str, Any]) -> None:
+    (folder(home) / f"{result['id']}.json").write_text(json.dumps(result, ensure_ascii=False), "utf-8")
 
 
 def recall(home: Path, key: str) -> dict[str, Any] | None:

@@ -264,11 +264,21 @@ def boards(data: Electronics) -> list[str]:
     return [cid for cid, c in data.components.items() if data.known[c.type]["kind"] == "board"]
 
 
+def figures_of(spec: dict[str, Any], how: dict[str, Any]) -> dict[str, Any]:
+    """Las propiedades de un componente con los nombres que usa el motor. Una resistencia de 0 Ω es un puente: existe, y casi no cae tensión en ella."""
+    figs = {spec["renames"].get(k, k): v for k, v in how.items()}
+    if spec["device"] == "resistor" and "ohms" in figs:
+        figs["ohms"] = max(float(figs["ohms"]), 1e-3)
+    return figs
+
+
 def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
     """Rechaza lo que no puede existir. Lo que está mal conectado no es un error: sale como aviso en `net.review`.
 
     Las referencias a piezas, juntas y cables solo se exigen a lo que se toca ahora (`fresh`): si después se borra una pieza,
     lo demás se puede seguir editando."""
+    from . import devices
+
     known = data.known
     for cid, c in data.components.items():
         if not re.match(_ID, cid):
@@ -279,7 +289,7 @@ def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
         spec = known[c.type]["props"]
         for key, value in c.props.items():
             if key not in spec:
-                raise A3DError("params_invalid", f"«{cid}» no tiene la propiedad «{key}».", details={"known": sorted(spec)}, status=422)
+                raise A3DError("params_invalid", f"«{cid}» no tiene la propiedad «{key}».", hint=f"Tiene: {', '.join(sorted(spec)) or 'ninguna'}.", details={"known": sorted(spec)}, status=422)
             if "options" in spec[key]:
                 if value not in spec[key]["options"]:
                     raise A3DError("params_invalid", f"{spec[key]['text']}: «{value}» no vale.", details={"known": spec[key]["options"]}, status=422)
@@ -288,6 +298,12 @@ def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
                 raise A3DError("params_invalid", f"{spec[key]['text']}: tiene que ser un número.", status=422)
             if not spec[key]["min"] <= value <= spec[key]["max"]:
                 raise A3DError("params_invalid", f"{spec[key]['text']}: de {spec[key]['min']} a {spec[key]['max']} {spec[key]['unit']}.".replace(" .", "."), status=422)
+        kind = known[c.type].get("device")
+        if cid in fresh and c.props and kind in devices.DEVICES and "units" not in known[c.type]:
+            try:  # Lo que la simulación no admitiría se dice ahora, no al encender
+                devices.parameters(kind, figures_of(known[c.type], c.props))
+            except A3DError as exc:
+                raise A3DError("params_invalid", f"«{cid}»: {exc.message}", hint=exc.hint, status=422) from exc
         if cid in fresh and c.part and c.part not in doc.parts:
             raise NotFound("part", c.part, list(doc.parts))
         if c.drives and cid in fresh:

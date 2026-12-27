@@ -219,7 +219,7 @@ def merge(base: Document, mine: Document, now: Document, clone: Any) -> tuple[Do
     if found := clashes(changes, leaves(base, now)):
         return None, found
     out = clone(now)
-    out.geometries.update({k: v for k, v in mine.geometries.items() if k not in base.geometries})
+    out.geometries.update({k: v for k, v in mine.geometries.items() if k not in out.geometries})
     apply(out, changes)
     return out, []
 

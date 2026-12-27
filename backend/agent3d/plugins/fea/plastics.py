@@ -16,6 +16,7 @@ FIBRE = "https://www.mdpi.com/1996-1944/15/8/2764"  # Dilatación de ABS, PETG y
 NYLON = "https://www.mdpi.com/1996-1944/17/18/4668"  # Dilatación de nailon, solo y con fibra
 ONYX = "https://www.mdpi.com/2073-4360/13/21/3637"  # Nailon con fibra de carbono a ±45°
 BAMBU = "https://www.additive-x.com/shop/mpattachments/file/viewonline/id/"  # Hojas de Bambu: temperatura a la que cristaliza cada uno
+HIPS = "https://doi.org/10.3390/polym13213849"  # Simulación y medida de probetas de ABS y de ABS con HIPS
 PC_ABS = "https://cdn.goengineer.com"  # Stratasys PC-ABS, hoja 0920a
 ABS_CF = "https://www.stratasys.com"  # Stratasys ABS-CF10
 ULTEM = "https://www.stratasys.com"  # Stratasys ULTEM 9085, hoja 0426a
@@ -51,6 +52,7 @@ PLASTICS: dict[str, Plastic] = {
     "pa12_cf": Plastic("Nailon PA12 con carbono", 36e-6, 151, "guess", ONYX, "Dilatación medida en Onyx, que es otro nailon con carbono."),
     "paht_cf": Plastic("PAHT-CF", 36e-6, 140, "guess", ONYX, "Dilatación medida en Onyx, que es otro nailon con carbono."),
     "pet_cf": Plastic("PET con carbono", 23e-6, 130, "guess", BAMBU + "593", "Sin medidas: se toma la dilatación del PETG con fibra; cristaliza a 130 °C según la hoja de Bambu."),
+    "hips": Plastic("HIPS", 67e-6, 100, "guess", HIPS, "Dilatación y temperatura que usó un estudio de piezas de ABS con HIPS; no hay ninguna pieza solo de HIPS medida."),
     "ppa_cf": Plastic("PPA con carbono", 36e-6, 178, "guess", BAMBU + "916", "Sin medidas: se toma la dilatación del nailon con carbono; cristaliza a 178 °C según la hoja de Bambu."),
 }
 _FIBRE = re.compile(r"\b(cf|gf)\d*\b|[- _](cf|gf)|fibra|fiber|fibre|carbon|onyx", re.IGNORECASE)

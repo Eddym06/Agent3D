@@ -1,7 +1,8 @@
 /** Lo que el banco Electrónica recuerda en esta ventana, y sus órdenes. El circuito y el programa viven en el documento. */
 import { create } from "zustand";
-import { CommandError, run, runJob } from "../../core/api";
+import { CommandError, run, runJob, upload } from "../../core/api";
 import type { Event } from "../../core/contract.gen";
+import { t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { findLive, onLiveEvent, useLive } from "../motion/live";
 import { useMotion } from "../motion/state";
@@ -42,7 +43,7 @@ export function activeFile(board: string | null): string | null {
 }
 
 export async function loadCatalog() {
-  const r = await run<{ types: Catalog }>("electronics.catalog", {}, { quiet: true });
+  const r = await run<{ types: Catalog }>("electronics.catalog", { types: ["*"] }, { quiet: true });
   if (r) { set({ catalog: r.types }); useStore.setState({}); }
 }
 
@@ -166,4 +167,18 @@ export function onElectronicsEvent(e: Event) {
   } else if (e.type === "electronics.changed") {
     if (here()) void refresh();
   } else if (e.type === "motion.live" && here()) onLiveEvent(e.data as { live: string | null; reason?: string });
+}
+
+export async function importBoard(path: string, schematic?: string) {
+  if (!(await run("electronics.import_board", { path, ...(schematic ? { schematic } : {}) }))) return;
+  useStore.getState().patchSession({ mode: "electronics" });
+  await run("view.set", { mode: "electronics" });
+}
+
+/** La placa manda; el esquema, si viene, aporta los valores. */
+export async function openBoard(files: File[]) {
+  const find = (end: string) => files.find((f) => f.name.toLowerCase().endsWith(end)), board = find(".kicad_pcb"), scheme = find(".kicad_sch");
+  if (!board) return void useStore.getState().toast({ kind: "error", message: t("elec.boardOnly"), hint: t("elec.boardOnlyHint") });
+  const [path, schematic] = await Promise.all([upload(board), scheme ? upload(scheme) : undefined]);
+  await importBoard(path, schematic);
 }

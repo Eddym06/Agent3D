@@ -10,6 +10,7 @@ export interface PlateInfo { toolpath: string; layers: number; time_s: number | 
 export interface Slice {
   id: string; url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string; plate?: string; bed_temperature?: number | null;
   cooling?: { fan_percent: number; fan_bridges_percent: number; chamber: number | null; warnings: string[] };
+  warnings?: (Pointed & Warning)[];
 }
 export interface Setup { printer: string; process: string; filament: string; bed: string; supports: boolean; infill: number; walls: number; material: string; goal: string; hours: number; fan?: number; chamber?: number }
 export interface Recipe { printer?: string; process?: string; filament?: string; plate?: string; supports?: boolean; infill?: number; walls?: number; layer_height?: number; fan?: number; chamber?: number }
@@ -133,5 +134,9 @@ export function explore() {
 }
 export function onPrintEvent(e: Event) {
   if (e.type === "project.opened") usePrint.setState({ found: null, option: null, slice: null, path: null });
-  else if (e.type === "print.explored") void loadOptions(useStore.getState().session?.mode === "produce");
+  else if (e.type === "print.sliced") {
+    // Lo que lamina la IA se ve igual que lo que lamina la persona.
+    const { slice } = e.data as unknown as { slice: Slice };
+    if (slice.id !== usePrint.getState().slice?.id) void openSlice(slice, 0, null).catch(() => {});
+  } else if (e.type === "print.explored") void loadOptions(useStore.getState().session?.mode === "produce");
 }

@@ -23,6 +23,8 @@ TRAVEL = len(gcode.TYPES)  # Tipo de los movimientos sin material.
 CELL = 0.4  # mm, cuadrícula para saber qué hay debajo
 COARSE = 10  # celdas por cada una de la cuadrícula gruesa, la del cabezal
 GAP = 0.4  # mm de hueco que se da por apoyado: entre el soporte y la pieza siempre se deja uno
+BRIDGE = 40.0  # mm que una línea recta cruza sujeta por las dos puntas
+HANG = 4.0  # mm que se puede alejar una línea de lo último que la sujeta
 # Sus perfiles no dicen la estructura, y la cama baja en vez de ir y venir.
 COREXY = ("Creality K1", "Creality K2", "Prusa CORE One", "Voron 2.4", "Voron Trident", "RatRig V-Core")
 _CONFIG = re.compile(r"^; (\w+) = (.*)$", re.MULTILINE)
@@ -230,6 +232,25 @@ def _samples(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return a[owner] + (b - a)[owner] * (step / np.maximum(count[owner] - 1, 1))[:, None], owner
 
 
+def _bridged(a: np.ndarray, b: np.ndarray, p: np.ndarray, owner: np.ndarray, free: np.ndarray) -> np.ndarray:
+    """De los puntos sin nada debajo, los que van en una línea recta con las dos puntas apoyadas y sin cruzar de más."""
+    way = (b - a)[:, :2]
+    long = np.linalg.norm(way, axis=1)
+    way = way / np.maximum(long, 1e-9)[:, None]
+    on = np.zeros(len(a), bool)  # La línea sigue recta desde la anterior
+    on[1:] = (np.linalg.norm((a[1:] - b[:-1])[:, :2], axis=1) < 0.05) & (((way[1:] * way[:-1]).sum(axis=1) > 0.98) | (long[1:] < 0.05))
+    line = np.cumsum(~on)[owner]
+    edge = np.flatnonzero((np.diff(line) != 0) | (np.diff(free) != 0)) + 1
+    start, stop = np.r_[0, edge], np.r_[edge, len(p)]
+    good = free[start] & (start > 0) & (stop < len(p))
+    s, e = start[good], stop[good]
+    held = (line[s - 1] == line[s]) & (line[e] == line[s]) & (np.linalg.norm(p[e, :2] - p[s - 1, :2], axis=1) <= BRIDGE)
+    out = np.zeros(len(p) + 1, int)
+    np.add.at(out, s[held], 1)
+    np.add.at(out, e[held], -1)
+    return np.cumsum(out)[:-1] > 0
+
+
 def inspect(m: Machine, motion: Motion, moves: np.ndarray, seconds: np.ndarray, path: gcode.Toolpath, begins: np.ndarray, progress: Callable[[float], None]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     a, b, prints = motion.points[:-1], motion.points[1:], motion.kinds != TRAVEL
@@ -258,7 +279,8 @@ def inspect(m: Machine, motion: Motion, moves: np.ndarray, seconds: np.ndarray, 
         return out  # Coordenadas disparatadas: ya se avisó de que se sale.
     height = np.full(tuple(size), -1.0, np.float32)
     top = 0.0
-    hits: dict[str, list[int]] = {"nozzle_hits": [], "head_hits": [], "rod_hits": [], "in_air": []}
+    hits: dict[str, list[int]] = {"nozzle_hits": [], "head_hits": [], "rod_hits": [], "in_air": [], "sagging": []}
+    hanging, furthest = 0.0, 0.0  # mm² y mm de lo que cuelga
     bounds = [0, *(int(x) for x in begins[1:]), len(moves)]
     reach = max(1, round(m.radius / (CELL * COARSE)))
     yy, xx = np.ogrid[-reach : reach + 1, -reach : reach + 1]
@@ -297,7 +319,19 @@ def inspect(m: Machine, motion: Motion, moves: np.ndarray, seconds: np.ndarray, 
             held = np.zeros(count + 1, bool)
             held[np.unique(names[below])] = True
             held |= np.bincount(names.ravel(), minlength=count + 1) < 4  # Una gota suelta no es una isla.
-            hits["in_air"] += np.unique(mine[owner[~held[names[c[:, 0] - c0[0], c[:, 1] - c0[1]]]]]).tolist()
+            g = c - c0
+            loose = ~held[names[g[:, 0], g[:, 1]]]
+            hits["in_air"] += np.unique(mine[owner[loose]]).tolist()
+            # Y lo que sí toca algo, pero se aleja demasiado de ello.
+            free = ~below[g[:, 0], g[:, 1]]
+            if (free & ~loose).any():
+                carried = _bridged(a[mine], b[mine], p, owner, free)
+                below[g[carried, 0], g[carried, 1]] = True
+                away = ndimage.distance_transform_edt(~below)[g[:, 0], g[:, 1]] * CELL
+                if (far_ := free & ~carried & ~loose & (away > HANG)).any():
+                    hits["sagging"] += np.unique(mine[owner[far_]]).tolist()
+                    hanging += len(np.unique(g[far_], axis=0)) * CELL**2
+                    furthest = max(furthest, float(away[far_].max()))
         np.maximum.at(height, (c[:, 0], c[:, 1]), p[:, 2].astype(np.float32))
         top = max(top, float(p[:, 2].max()))
     texts = {
@@ -306,6 +340,9 @@ def inspect(m: Machine, motion: Motion, moves: np.ndarray, seconds: np.ndarray, 
         "rod_hits": ("high", "La barra por la que corre el cabezal puede chocar con una pieza ya impresa.", "Imprime primero la más baja, o todas a la vez."),
         "in_air": ("high", "Empieza un trozo en el aire, sin nada debajo.", "Activa los soportes o cambia la postura."),
     }
+    if hanging > 10:  # Menos de eso es el borde de un detalle
+        texts["sagging"] = ("high", f"Imprime {hanging / 100:.1f} cm² en voladizo sin nada debajo, hasta {furthest:.0f} mm más allá de lo que lo sujeta: se caerá.".replace(".", ",", 1),
+                            "Activa los soportes, cambia la postura o ponle un chaflán de 45°.")
     for code, (level, message, fix) in texts.items():
         if hits[code]:
             warn(code, level, np.array(sorted(set(hits[code]))), message, fix)

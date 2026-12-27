@@ -1,26 +1,26 @@
 # Continuar Agent3D
 
-Traspaso del 23-12-2026 para el Claude que siga. Lee esto primero; después `CLAUDE.md`, `docs/architecture.md`, `docs/ownership.md`, `docs/design.md` y `docs/scope-2.md`.
+Traspaso para el Claude que siga, al día el 27-12-2026. Lee esto primero; después `CLAUDE.md`, `docs/architecture.md`, `docs/ownership.md`, `docs/design.md` y `docs/scope-2.md`.
 
 ## Qué pidió el usuario
-Agent3D: visor, ensamblador y simulador 3D que usan por igual una persona (interfaz) y una IA (herramientas), con calidad de producto premium. Se integrará en **su propio harness, que no es Claude Code** y llama a modelos por API. El diseño CAD lo hace otra herramienta: Agent3D recibe STEP + JSON y guarda `.a3d`.
+Agent3D: visor, ensamblador y simulador 3D que usan por igual una persona (interfaz) y una IA (herramientas), con calidad de producto premium. Se integrará en **su propio harness, que no es Claude Code** y llama a modelos por API. Recibe STEP + JSON de otro CAD, y también diseña piezas y conjuntos con ForgeDown. Guarda `.a3d`.
 
 - Repo: https://github.com/Eddym06/Agent3D.git, rama `main`. Commit y push de cada integración verificada.
 - Un orquestador y dos subagentes en paralelo (sonnet u opus; sonnet para lo sencillo), cada uno en su worktree y rama.
 - El usuario habla español. Textos y documentación, en español.
 - Autorizó las descargas que necesite el proyecto («descarga lo que necesites»). Preguntar antes de algo destructivo o de pago.
 
-**Reglas que puso:** nunca `push --force`; sin secretos, binarios pesados ni dependencias en el repo; sin líneas de atribución en los commits; no usar Playwright; `tgrep` para buscar en el repo, nunca `grep` ni `rg`; nada se marca como hecho sin evidencia y se dice lo que no se probó; no copiar código, assets ni marca de terceros; licencias en `docs/LICENSES.md`. Fuera de alcance: aerodinámica, termodinámica, exportar geometría, electrónica y circuitos.
+**Reglas que puso:** nunca `push --force`; sin secretos, binarios pesados ni dependencias en el repo; sin líneas de atribución en los commits; no usar Playwright; `tgrep` para buscar en el repo, nunca `grep` ni `rg`; nada se marca como hecho sin evidencia y se dice lo que no se probó; no copiar código, assets ni marca de terceros; licencias en `docs/LICENSES.md`. La electrónica, los circuitos y exportar geometría, que al principio quedaban fuera, ya están hechos. El simulador de aire es una idea para después.
 
 ## Dónde está cada cosa
 
-Todo está en `main`. Las ramas `pr1-integracion`, `pr2-alcance`, `agente-a` y `agente-b` ya están fusionadas y sirven de historial.
+Lo unido está en `main`. Del 27-12-2026 hay ramas por unir: `auditoria` (juntas, muelles, fatiga, cabina, instalador, piezas básicas, ESP32 y STM32, más los arreglos de la auditoría) y `haas` (fresadora nueva). Mira `git log main..auditoria`.
 
 ## Hecho
-Todo el encargo original y el alcance añadido. Qué se comprobó, qué no y los límites conocidos están en `docs/status.md`; el detalle de cada parte, en `docs/reports/`; las decisiones, en `docs/decisions.md`.
+El encargo original y el alcance añadido. Qué se comprobó, qué no y los límites conocidos están en `docs/status.md`; el detalle de cada parte, en `docs/reports/`; las decisiones, en `docs/decisions.md`.
 
 ## Siguiente paso
-Lo pedido está hecho y probado en el Windows de Eddy. Queda atender sus peticiones, lo de «Sin comprobar» en `docs/status.md` cuando haya con qué probarlo, y las «Ideas para después».
+La lista única de lo que falta es `docs/pendiente.md`, con el orden de cierre. Las ideas sin aprobar, en `docs/ideas.md`.
 
 ## Cómo probar
 ```powershell

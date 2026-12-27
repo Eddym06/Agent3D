@@ -18,6 +18,7 @@ import json
 import math
 import struct
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -268,6 +269,7 @@ class GeometryStore:
         self._meshes: dict[tuple[str, str], MeshData] = {}
         self._raw: dict[str, MeshData] = {}  # Geometrías que solo existen como malla
         self._lock = threading.RLock()
+        self._seen: dict[str, float] = {}  # Cuándo se usó cada una por última vez
 
     def add(self, shape: Shape, name: str = "", *, meta: Geometry | None = None) -> Geometry:
         """Registra una forma en sus coordenadas locales. `meta` conserva ids al reabrir."""
@@ -294,6 +296,7 @@ class GeometryStore:
                 key = repr([(f.id, round(f.area, 3)) for f in table]).encode()
                 gid = "g_" + hashlib.sha1(key).hexdigest()[:10]
                 if gid in self._meta:
+                    self._seen[gid] = time.monotonic()
                     return self._meta[gid]
             geometry = Geometry(
                 id=gid,
@@ -307,6 +310,7 @@ class GeometryStore:
                 faces=table,
             )
             self._shapes[gid] = shape
+            self._seen[gid] = time.monotonic()
             self._meta[gid] = geometry
             geometry.triangles = len(self.mesh(gid).triangles)
             return geometry
@@ -332,6 +336,7 @@ class GeometryStore:
             else:
                 gid = "g_" + hashlib.sha1(mesh.positions.astype("<f4").tobytes() + mesh.indices.astype("<u4").tobytes()).hexdigest()[:10]
                 if gid in self._meta:
+                    self._seen[gid] = time.monotonic()
                     return self._meta[gid]
                 if [f.id for f in faces or []] != [f[0] for f in mesh.faces]:
                     raise ValueError("`faces` y `mesh.faces` deben describir las mismas zonas")
@@ -348,6 +353,7 @@ class GeometryStore:
                                     solids=1 if volume > 0 else 0, triangles=len(tri), faces=faces or [], source="mesh", closed=closed,
                                     issues=issues or [])
             self._meta[geometry.id] = geometry
+            self._seen[geometry.id] = time.monotonic()
             self._raw[geometry.id] = mesh
             return geometry
 
@@ -357,11 +363,13 @@ class GeometryStore:
                            hint="Para esta operación importa la pieza en STEP.", details={"geometry": gid})
         if gid not in self._shapes:
             raise NotFound("geometry", gid)
+        self._seen[gid] = time.monotonic()
         return self._shapes[gid]
 
     def meta(self, gid: str) -> Geometry:
         if gid not in self._meta:
             raise NotFound("geometry", gid)
+        self._seen[gid] = time.monotonic()
         return self._meta[gid]
 
     def mesh(self, gid: str, quality: str = "normal") -> MeshData:
@@ -377,6 +385,21 @@ class GeometryStore:
 
     def put_mesh(self, gid: str, mesh: MeshData, quality: str = "normal") -> None:
         self._meshes[(gid, quality)] = mesh
+
+    def sweep(self, keep: set[str], idle: float = 600.0) -> int:
+        """Suelta las formas que ya no usa nadie. Las tocadas hace poco se quedan: puede haber un cálculo a medias con ellas."""
+        now = time.monotonic()
+        with self._lock:
+            gone = {g for g in self._meta if g not in keep and now - self._seen.get(g, 0.0) >= idle}
+            for table in (self._meta, self._shapes, self._raw, self._seen):
+                for g in gone:
+                    table.pop(g, None)  # type: ignore[attr-defined]
+            for key in [k for k in self._meshes if k[0] in gone]:
+                del self._meshes[key]
+        return len(gone)
+
+    def has(self, gid: str) -> bool:
+        return gid in self._meta
 
     def ids(self) -> list[str]:
         return [*self._shapes, *self._raw]

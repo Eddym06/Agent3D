@@ -460,7 +460,7 @@ def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
         seen, last = seen + 1, time.monotonic() - began
         if bad := [c["rule"] for c in assemblies.rules(r) if not c["ok"]]:
             broken.append({"params": case, "rules": bad})
-    out: dict[str, Any] = {"tried": done, "built": done - len(failed), "failed": failed[:8], "rules_broken": broken[:8], "ok": not failed}
+    out: dict[str, Any] = {"tried": done, "built": done - len(failed), "failed": failed[:8], "rules_broken": broken[:8], "ok": not failed and not broken}
     if late:
         out["travels_checked"] = seen
         if seen < len(sound):

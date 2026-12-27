@@ -582,8 +582,9 @@ def demo(ctx: Context, p: DemoParams) -> dict[str, Any]:
     holder |= summary(item, ctx.app.project.document)
     with ctx.app.bus.lock:
         session = ctx.app.project.session.model_copy(deep=True)
-        session.mode = "demo"
-        ctx.app.set_session(session, ctx.actor)
+        if session.mode == ctx.session.mode:  # Quien se fue a otro banco mientras se preparaba se queda en él
+            session.mode = "demo"
+            ctx.app.set_session(session, ctx.actor)
     ctx.emit("scenes.demo", {"demo": item["id"], "live": info["live"]})
     return {**holder, "live": info["live"], "notes": info["notes"], "basis": "simulated"}
 

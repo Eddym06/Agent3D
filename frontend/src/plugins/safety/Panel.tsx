@@ -80,7 +80,7 @@ function Item({ r }: { r: Risk }) {
 export function RisksPanel() {
   const { report, loaded, busy, context } = useSafety(), parts = useStore((s) => Object.keys(s.document?.parts ?? {}).length);
   if (!loaded || !parts) return null;
-  const missing = context ? ASK.filter((k) => context[k] === null).length : 0;
+  const missing = context ? [...ASK, "max_temp" as const].filter((k) => context[k] === null).length : 0;
   const open = report?.risks.filter((r) => !r.handled) ?? [], done = report?.risks.filter((r) => r.handled) ?? [];
   return (
     <>

@@ -153,6 +153,9 @@ function SliceForm() {
           {slice.cooling && <div><dt>{t("print.fan")}</dt><dd>{num(slice.cooling.fan_percent, 0)} %{slice.cooling.fan_bridges_percent !== slice.cooling.fan_percent && ` · ${t("print.fanBridges", { n: num(slice.cooling.fan_bridges_percent, 0) })}`}</dd></div>}
         </dl>
         {slice.cooling?.warnings.map((w) => <p key={w} className="print-stale">{w}</p>)}
+        {!!slice.warnings?.length && <ul className="print-warnings">
+          {slice.warnings.map((w) => <li key={w.part + w.code}><button type="button" data-level={w.level} onClick={() => void run("view.select", w.faces.length ? { faces: w.faces.map((face) => ({ part: w.part, face })) } : { parts: [w.part] })}><WarnIcon size={16} weight="fill" aria-hidden /><span><strong>{w.name}</strong>{w.message} {w.fix}</span></button></li>)}
+        </ul>}
         <p className="muted">{t("print.estimate")}</p>
         <a className="ui-btn" href={slice.url} download><DownloadSimple size={16} aria-hidden />{t("print.save")}</a>
       </>}

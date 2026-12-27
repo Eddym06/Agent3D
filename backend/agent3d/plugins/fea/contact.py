@@ -57,6 +57,7 @@ class Touch:
     tris_b: np.ndarray
     gap: float  # mm, el menor
     normal: float = 0.0  # N que las aprieta
+    push: np.ndarray = field(default_factory=lambda: np.zeros(3))  # lo mismo, con su dirección tras doblarse
     shear: float = 0.0  # N que las quiere deslizar
     area: float = 0.0  # mm² en contacto de verdad
     pressure: float = 0.0  # MPa, la mayor
@@ -225,6 +226,8 @@ def _measure(path: Path, touches: list[Touch], pressure: np.ndarray | None, firs
             kind = "normal" if "total normal" in block else "shear"
             numbers = [float(x) for x in re.findall(r"-?\d+\.\d+E[+-]\d+", block)]
             setattr(t, kind, float(np.linalg.norm(numbers[1:4])))  # Delante va el instante
+            if kind == "normal":
+                t.push = np.array(numbers[1:4])
             t.area = numbers[-3]
         if pressure is not None:
             # El valor de un nodo suelto salta mucho: cuenta la media de su alrededor.
@@ -235,15 +238,22 @@ def _measure(path: Path, touches: list[Touch], pressure: np.ndarray | None, firs
             t.pressure = float(each[around].mean(1).max(initial=0))
 
 
-def clamp_forces(bodies: list[Body], where: tuple[np.ndarray, np.ndarray, float] | None, faces: list[tuple[int, int]], value: float) -> list[np.ndarray]:
+@dataclass
+class Bolt:
+    ends: list[tuple[int, np.ndarray, np.ndarray]]  # pieza, triángulos donde apoya, hacia dónde empuja
+    value: float  # N
+    side: list[tuple[int, np.ndarray, np.ndarray]] = field(default_factory=list)  # lo que se inclina si las piezas se doblan, donde se tocan
+
+
+def bolt(bodies: list[Body], where: tuple[np.ndarray, np.ndarray, float] | None, faces: list[tuple[int, int]], value: float) -> Bolt:
     """Un apriete de `value` N, en el mundo: cabeza y tuerca empujan una contra otra. No cuenta la rigidez del tornillo.
     `faces` son (pieza, posición de la cara): los agujeros por los que pasa, o las dos caras planas que junta."""
-    out = [np.zeros_like(b.nodes) for b in bodies]
-    ends: list[tuple[int, np.ndarray, np.ndarray]] = []  # pieza, triángulos, hacia dónde empuja
+    ends: list[tuple[int, np.ndarray, np.ndarray]] = []
     if where is None:
         for k, f in faces:
             tris = np.flatnonzero(bodies[k].mesh.tri_face == f)
-            ends.append((k, tris, -bodies[k].normals[tris].mean(0)))
+            mean = bodies[k].normals[tris].mean(0)
+            ends.append((k, tris, -mean / np.linalg.norm(mean)))
     else:
         origin, axis, head = where
         reach = [(float(z.min()), float(z.max()), k) for k, f in faces if len(z := (bodies[k].nodes[np.unique(bodies[k].mesh.face_tris(f))] - origin) @ axis)]
@@ -257,8 +267,42 @@ def clamp_forces(bodies: list[Body], where: tuple[np.ndarray, np.ndarray, float]
                 raise A3DError("clamp_faces", f"El tornillo no tiene dónde apoyarse en «{b.name}»: junto a la boca del agujero no hay una cara plana.", status=422)
             ring = level[radial[level] < head]
             ends.append((k, ring if len(ring) >= 6 else level[np.argsort(radial[level])[:8]], way * axis))
-    for k, tris, way in ends:
+    return Bolt(ends, value)
+
+
+def tighten(bodies: list[Body], bolts: list[Bolt]) -> None:
+    """Pone en cada pieza lo que aprietan los tornillos."""
+    out = [np.zeros_like(b.nodes) for b in bodies]
+    for k, tris, way, value in ((*e, x.value) for x in bolts for e in [*x.ends, *x.side]):
         b = bodies[k]
         shape, _, _, area = msh.surface_quadrature(b.nodes, b.mesh.tris[tris])
-        out[k] += msh.nodal(shape, area[..., None] * (value * way / np.linalg.norm(way) / area.sum()), b.mesh.tris[tris], len(b.nodes))
-    return out
+        out[k] += msh.nodal(shape, area[..., None] * (value * way / area.sum()), b.mesh.tris[tris], len(b.nodes))
+    for b, clamp in zip(bodies, out, strict=True):
+        b.clamp = clamp
+
+
+def tilt(bodies: list[Body], bolts: list[Bolt], found: Found) -> float:
+    """Un tornillo gira con las piezas que aprieta. Si se doblan, su fuerza ya no va por el eje dibujado, y dejarla ahí las empujaría de lado.
+    La inclina como quedó el contacto y devuelve el giro mayor, en radianes. La parte de lado entra donde se tocan, no en la cabeza y la tuerca:
+    el cálculo no mueve los puntos de apoyo, y a esa distancia harían un par que el tornillo no hace."""
+    most = 0.0
+    for x in bolts:
+        x.side = []
+        for k, tris, way in x.ends:
+            b, mine = bodies[k], [t for t in found.touches if k in (t.a, t.b)]
+            near = np.unique(np.concatenate([t.tris_a if t.a == k else t.tris_b for t in mine] or [tris[:0]]))
+            squeeze = sum((t.push * np.sign(t.push @ way) for t in mine), np.zeros(3))
+            if not len(near) or not squeeze.any() or (np.abs(b.normals[near] @ way) < 0.99).any():
+                break  # Con apoyos en varias direcciones no se sabe qué parte es giro
+            turned = squeeze / np.linalg.norm(squeeze) - way
+            near = near[b.normals[near] @ way > 0]
+            off = b.centers[near] - b.centers[tris].mean(0)
+            away = np.linalg.norm(off - (off @ way)[:, None] * way, axis=1)
+            x.side.append((k, near[away <= np.sort(away)[:12][-1]], turned))
+        if len(x.side) != len(x.ends):
+            x.side = []
+            continue
+        lean = (x.side[0][2] - x.side[1][2]) / 2
+        most = max(most, float(np.linalg.norm(lean)))
+        x.side = [(k, near, lean * sign) for (k, near, _), sign in zip(x.side, (1, -1), strict=True)]
+    return most

@@ -121,6 +121,8 @@ function Tabs() {
   );
 }
 
+const folds = (p: Panel) => p.simple === "fold" && !p.unfold?.(useStore.getState());
+
 /** Vista sencilla: solo lo de esta pestaña, en una tarjeta que flota sobre la pieza. */
 function Card({ side }: { side: "left" | "right" }) {
   const all = usePanels(side);
@@ -132,7 +134,7 @@ function Card({ side }: { side: "left" | "right" }) {
     <aside className="card" data-side={side} aria-label={t(side === "left" ? "shell.left" : "shell.right")}>
       <div className="side-inner">
         {all.filter((p) => shown.includes(p.id)).sort((a, b) => (a.simpleOrder ?? a.order) - (b.simpleOrder ?? b.order)).map((p) => (
-          <Section key={p.id} id={p.simple === "fold" ? `simple:${p.id}` : p.id} title={p.title} folded={p.folded || p.simple === "fold"} actions={p.actions && <p.actions />}>
+          <Section key={p.id + folds(p)} id={folds(p) ? `simple:${p.id}` : p.id} title={p.title} folded={p.folded || folds(p)} actions={p.actions && <p.actions />}>
             <Guard name={p.id}><p.component /></Guard>
           </Section>
         ))}

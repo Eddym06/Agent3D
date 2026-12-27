@@ -11,7 +11,8 @@ const REST = 0.7;
 
 export const useMaking = create<{
   pieces: Piece[]; note: string; piece: string | null; index: number; phase: number; playing: "all" | "one" | null; rest: number; speed: number; seconds: number[]; building: boolean; failed: boolean;
-}>(() => ({ pieces: [], note: "", piece: null, index: 0, phase: 0, playing: null, rest: 0, speed: 1, seconds: [], building: false, failed: false }));
+  /** La lista de piezas: aún no ha llegado, no se pudo leer, o ya está. */ list: "loading" | "failed" | "ready";
+}>(() => ({ pieces: [], note: "", piece: null, index: 0, phase: 0, playing: null, rest: 0, speed: 1, seconds: [], building: false, failed: false, list: "loading" }));
 const set = useMaking.setState, get = useMaking.getState;
 
 export const benchOpen = () => useStore.getState().session?.mode === "making";
@@ -24,10 +25,11 @@ const signature = (p: Piece) => JSON.stringify([p.part, p.process, p.operations.
 
 export async function refresh() {
   const n = Object.keys((useStore.getState().document as Doc | null)?.parts ?? {}).length;
+  if (get().list === "failed") set({ list: "loading" });
   const r = n ? await run<{ pieces: Piece[]; note: string }>("making.get", {}, { quiet: true }) : { pieces: [], note: "" };
-  if (!r) return;
+  if (!r) { if (!get().pieces.length) set({ list: "failed" }); return; }
   const known = r.pieces.find((p) => p.part === get().piece || p.parts.includes(get().piece ?? ""));
-  set({ pieces: r.pieces, note: r.note, piece: known?.operations.length ? known.part : (made(r.pieces)[0]?.part ?? null) });
+  set({ list: "ready", pieces: r.pieces, note: r.note, piece: known?.operations.length ? known.part : (made(r.pieces)[0]?.part ?? null) });
   if (benchOpen()) void mount();
 }
 
@@ -122,7 +124,7 @@ export function tick(dt: number) {
 }
 
 export function onMakingEvent(e: Event) {
-  if (e.type === "project.opened") { drop(); set({ pieces: [], piece: null, index: 0, phase: 0 }); if (benchOpen()) void refresh(); }
+  if (e.type === "project.opened") { drop(); set({ pieces: [], piece: null, index: 0, phase: 0, list: "loading" }); if (benchOpen()) void refresh(); }
   else if (e.type === "making.show") {
     const { part, operation, play } = e.data as { part: string | null; operation: number; play: boolean };
     // El cambio de banco llega aparte: se espera a que el panel esté montado.

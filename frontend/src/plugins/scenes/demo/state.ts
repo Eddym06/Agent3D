@@ -20,7 +20,8 @@ export async function openDemo(fresh = false, place?: string) {
   set({ busy: true, failed: false });
   try {
     const r = await runJob<{ id: string }>("scenes.demo", { language: getLocale(), fresh, place });
-    set({ id: r.id });
+    if (demoHere()) set({ id: r.id });
+    else if (!useLive.getState().id) void run("motion.live_control", { action: "stop" }, { quiet: true }); // Se fue antes de que estuviera lista
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;
     set({ failed: true });

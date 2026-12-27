@@ -6,7 +6,7 @@ import { num, t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { Button, Empty, Field, IconButton } from "../../ui";
 import type { Piece } from "./show";
-import { choose, drop, goTo, made, useMaking } from "./state";
+import { choose, drop, goTo, made, refresh, useMaking } from "./state";
 import "./making.css";
 
 const ICONS: Record<string, Icon> = { print: Printer, mill: Cube, turn: Cylinder, laser: Scissors, saw: SquareSplitHorizontal, buy: ShoppingCart, hand: Hand };
@@ -14,8 +14,10 @@ const usePiece = () => useMaking((s) => s.pieces.find((p) => p.part === s.piece)
 export const title = (p: Piece) => (p.quantity > 1 ? p.name.replace(/\s*\(\d+\)$/, "") : p.name);
 
 export function ListPanel() {
-  const { pieces, piece } = useMaking(), list = made(pieces), ref = useRef<HTMLUListElement>(null);
+  const { pieces, piece, list: state } = useMaking(), list = made(pieces), ref = useRef<HTMLUListElement>(null);
   useEffect(() => { ref.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }); }, [piece]);
+  if (state === "loading") return <p className="muted" role="status">{t("making.reading")}</p>;
+  if (state === "failed") return <Empty title={t("making.unread")}><Button onClick={() => void refresh()}>{t("shell.retry")}</Button></Empty>;
   if (!list.length) return <Empty title={t("making.empty")}>{t("making.emptyHint")}</Empty>;
   return (
     <ul className="making-list" ref={ref}>

@@ -28,19 +28,25 @@ from ..core.project import new_id
 from ..core.runtime import REPO, Runtime
 
 log = logging.getLogger("agent3d.api")
-UPLOADS = {".step", ".stp", ".a3d", ".json", ".xml", ".urdf", ".csv", ".zip", ".stl", ".3mf", ".gcode", ".nc", ".cnc", ".ngc", ".tap"}
+UPLOADS = {".step", ".stp", ".a3d", ".json", ".xml", ".urdf", ".csv", ".zip", ".kicad_pcb", ".kicad_sch", ".stl", ".3mf", ".gcode", ".nc", ".cnc", ".ngc", ".tap"}
 MAX_UPLOAD = 600 * 1024 * 1024
 LOCAL = {"127.0.0.1", "localhost", "::1", "testserver"}
 
 
 def trusted(headers: Any) -> bool:
-    """El servidor es local: rechaza otras webs (Origin) y el DNS rebinding (Host)."""
+    """El servidor es local: solo admite órdenes de su propia página (Origin igual a Host) y con un nombre conocido (Host)."""
     allowed = LOCAL | {h for h in os.environ.get("AGENT3D_HOSTS", "").split(",") if h}
-    host = urlparse("//" + (headers.get("host") or "")).hostname
-    if host not in allowed:
+    try:
+        host = urlparse("//" + (headers.get("host") or ""))
+        origin = urlparse(headers.get("origin") or "")
+        if host.hostname not in allowed:
+            return False
+        if headers.get("origin") is None:
+            return True
+        usual = {"http": 80, "https": 443}.get(origin.scheme)  # Sin puerto escrito, el de siempre
+        return origin.hostname == host.hostname and (origin.port or usual) == (host.port or usual)
+    except ValueError:  # Un puerto que no es un número
         return False
-    origin = headers.get("origin")
-    return origin is None or urlparse(origin).hostname in allowed
 
 
 def create_app(runtime: Runtime | None = None) -> FastAPI:
@@ -48,6 +54,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        rt.rescue.start()
         async with contextlib.AsyncExitStack() as stack:
             for start in rt.lifespans:
                 await stack.enter_async_context(start())

@@ -2,6 +2,8 @@
 
 Una respuesta con `ok: false` trae `error.code` (estable), `message`, `hint` (qué probar) y a veces `details` (ids válidos, medidas, registro). Regla general: lee `details`, corrige **una** cosa y reintenta una vez. Si vuelve a fallar igual, cuéntaselo al usuario con el mensaje original; no pruebes valores al azar.
 
+Aquí están los que piden algo más que leer el mensaje. Hay muchos otros: cada uno trae su salida en `hint`.
+
 Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 ## Antes de reintentar
@@ -14,7 +16,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `nothing_to_undo`, `nothing_to_redo` | No hay más cambios en esa dirección | No insistas |
 | `process_timeout` | Tardó demasiado | Repite con `draft: true` o con menos piezas |
 | `offline` | Agent3D no está abierto | Pide al usuario que lo abra |
-| `internal` | Fallo del programa | Reintenta una vez; si sigue, informa |
+| `internal` | Fallo del programa | Mira en `details` qué dato lo causó y prueba con otro; repetirlo igual da lo mismo. Informa |
 
 ## Proyecto y archivos
 
@@ -39,7 +41,16 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `brep_missing` | Esa operación necesita superficies exactas: pide el STEP |
 | `file_type`, `file_too_large` | Solo STEP, STL, 3MF, JSON, URDF y .a3d, hasta 600 MB |
 | `manifest_invalid`, `json_invalid`, `urdf_invalid` | El archivo de datos está mal escrito. `message` dice dónde |
-| `project_changed` | Alguien abrió otro proyecto durante la importación. Comprueba cuál está abierto y repite |
+| `project_changed` | Alguien abrió otro proyecto mientras se calculaba. Comprueba cuál está abierto y repite |
+
+## Diseñar con ForgeDown
+
+| Código | Qué hacer |
+|---|---|
+| `forge_syntax` | El texto no se entiende. `details.lines` da la línea; mira esa operación con `forge(do="learn", topic=…)` |
+| `forge_failed` | Se entiende, pero esa pieza no se puede hacer. No se ha cambiado nada: corrige la línea de `details.lines` |
+| `topic_unknown` | `hint` lista los temas que hay |
+| `design_drifted` | Alguien la retocó por otro lado. Cuéntalo antes de usar `drift` |
 
 ## Vista
 
@@ -131,12 +142,13 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 | Código | Qué hacer |
 |---|---|
+| `spice_forbidden` | Una línea que no es componente, modelo ni análisis, o que lee un archivo. Escríbelo todo en `netlist` y pide las curvas con `probes` |
 | `component_not_found`, `component_type`, `pin_not_found` | Mira `details.known`. Un extremo es `componente.PIN`, con el nombre impreso en la placa |
 | `electronics_empty`, `no_program`, `program_empty` | Falta el circuito (`electronics(do="apply")`) o el programa (`firmware(do="set_program")`) |
 | `electronics_off` | Enciende con `electronics(do="start")` |
 | `electronics_invalid` | La electrónica del archivo es de una versión más nueva o está dañada. Dilo; no la sobrescribas |
 | `compile_failed` | El programa tiene errores: archivo, línea y mensaje van en `details.errors` |
-| `compiler_missing` | Falta arduino-cli. `firmware(do="install")`, con permiso |
+| `compiler_missing` | Falta arduino-cli. `firmware(do="install")`, con permiso. Para ESP32, `esp32: true`; para STM32, `stm32: true` |
 | `compiler_failed` | El compilador no arrancó. Enseña `details` al usuario |
 | `node_missing`, `emulator_missing` | Falta Node.js o las dependencias de la interfaz. Lo instala el usuario |
 | `board_failed` | La placa no pudo arrancar. Vuelve a compilar; si sigue, informa |

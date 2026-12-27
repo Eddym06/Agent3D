@@ -8,7 +8,7 @@ import { Code } from "./Code";
 import { messages } from "./messages";
 import { CircuitActions, CircuitPanel, RunPanel } from "./Panels";
 import { Stage } from "./Stage";
-import { activeBoard, benchOf, circuitOf, compile, here, onElectronicsEvent, setThermal, start, useElectronics } from "./state";
+import { activeBoard, benchOf, circuitOf, compile, here, importBoard, onElectronicsEvent, openBoard, setThermal, start, useElectronics } from "./state";
 
 const modes = ["electronics"];
 const on = () => benchOf() !== null;
@@ -18,6 +18,7 @@ export default definePlugin({
   id: "electronics",
   messages,
   onEvent: onElectronicsEvent,
+  files: () => [{ extensions: [".kicad_pcb", ".kicad_sch"], open: openBoard, openPath: (path) => importBoard(path) }],
   modes: () => [{ id: "electronics", label: t("elec.mode"), icon: Circuitry, order: 25, when: (s) => Object.keys((s.document?.ext?.electronics as { components?: object } | undefined)?.components ?? {}).length > 0 }],
   panels: () => [
     { id: "electronics.stage", slot: "overlay", title: t("elec.mode"), order: 10, component: Stage, modes },

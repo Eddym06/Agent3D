@@ -2,7 +2,20 @@
 
 Lo que falta y lo futuro, todo junto y por orden: `docs/pendiente.md`.
 
-Actualizado: 26-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
+Actualizado: 27-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
+
+## Rama `auditoria`, por unir (27-12-2026)
+- **Uniones de 2 a 5 piezas:** contacto, roce y apriete de tornillo. Comprobado con placas apiladas, roce, tornillo y Hertz. Al revisarlo salió un fallo: en plástico que se dobla, el apriete seguía en su dirección dibujada y daba por deslizada una unión que aguantaba (180 N de lado con 150 aplicados); ahora da 149.
+- **Muelles y clips** (`model: "large"`): viga de giro grande, clip y muelle de manual, dentro de un 2 a un 10 %.
+- **Fatiga:** orden de magnitud en siete plásticos con curvas publicadas. PETG, con dos ensayos.
+- **Cabina, ventilador y 16 plásticos más**, con fibra y técnicos. El efecto del ventilador en la deformación no se calcula: no hay medidas.
+- **Conjuntos grandes:** el recorrido se reparte entre procesos.
+- **Instalador de Windows** de un solo archivo, sin firmar. Falta probarlo en un equipo limpio.
+- **Ocho piezas básicas**, **ESP32 con Wi-Fi y Bluetooth simulados** y **STM32 Blue Pill**. Las dos placas, probadas otra vez desde cero: compilar, encender, botón, LED y consumo.
+- **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio. Al abrir tras un cierre inesperado se ofrece recuperarla o descartarla, a la persona y a la IA. No pisa nunca un archivo.
+- **Impresión:** el simulador ve lo que cuelga sin apoyo, y el laminado trae los avisos graves. Lo que lamina la IA se ve en Producir.
+- **Lista de herramientas de la IA:** de 179 992 a unas 159 000 letras. Lo poco usado sale sin explicaciones y se piden con `do="help"`.
+- **Pantalla frente a datos**, leyendo los textos y comparándolos con cada comando: Modelo, Mover, Armar, Producir, Fabricación, Electrónica, Resistencia, Revisar y Demo, en español; textos cortados, en inglés, claro y a 900 px. Coincide lo comparado. El detalle, en `docs/reports/auditoria-2026-12.md`.
 
 ## Entornos
 
@@ -18,7 +31,7 @@ Actualizado: 26-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - La placa se ve con los modelos 3D del KiCad instalado. Visto en Chrome con las dos placas pequeñas.
 - Cámara térmica: cada pieza se pinta por sus grados estimados, con botón y para la IA. Vista con un puente H de internet moviendo un motor con un Uno.
 - El calor pasa por la placa y cambia cómo conduce cada pieza; reguladores conmutados promediados; el ATmega328P y el ATmega2560 sueltos ejecutan su programa; señales rápidas en `electronics.board_check`; cifras leídas de 25 hojas de datos y `electronics.figures` para que la IA traiga las demás.
-- Los demás procesadores no se simulan. Ninguna placa se ha comparado con la de verdad.
+- De los procesadores sueltos en una placa de KiCad, solo esos dos se simulan. Ninguna placa se ha comparado con la de verdad.
 
 ## Componentes sincronizados con `kicad-ai-components` (26-12-2026)
 - **Al arrancar** se busca esa carpeta en el equipo, se baja su última versión y se trae lo nuevo que cumple. Nunca pisa, borra ni ejecuta nada de allí. Con la carpeta real: 28 piezas iguales y dos por mandar (SG90 y LCD); el arranque se alarga unos 5 s con el equipo cargado.

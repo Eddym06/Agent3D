@@ -6,6 +6,7 @@ acceso a otros archivos (`host/`). Nunca se graba una placa real.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from pydantic import Field
@@ -39,8 +40,18 @@ def set_program(ctx: Context, p: ProgramParams) -> dict[str, Any]:
     return {"files": {k: len(v.splitlines()) for k, v in files.items()}}
 
 
+def _which(cid: str, programmed: Iterable[str]) -> str:
+    """La placa que se nombra o, si no se nombra, la única que tiene programa."""
+    known = sorted(programmed)
+    if cid or not known:
+        return cid or "uno"
+    if len(known) > 1:
+        raise A3DError("params_invalid", "Hay varias placas con programa.", hint=f"Di cuál en `component`: {', '.join(known)}.")
+    return known[0]
+
+
 class CompileParams(Params):
-    component: str = Field("uno", description="Placa")
+    component: str = Field("", description="Placa; vacío = la única con programa")
 
 
 @command("firmware.compile", "Compilar", kind="control", job=True, examples=[{"component": "uno"}])
@@ -50,14 +61,15 @@ def compile_(ctx: Context, p: CompileParams) -> dict[str, Any]:
     from ..electronics import compile_and_store
 
     data = load(ctx.doc)
-    component(data, p.component)
-    if p.component not in data.programs:
-        raise A3DError("no_program", f"«{p.component}» no tiene programa.", hint="Escríbelo con firmware.set_program.")
-    return build.public(compile_and_store(ctx, p.component, data.programs[p.component])) or {}
+    cid = _which(p.component, data.programs)
+    component(data, cid)
+    if cid not in data.programs:
+        raise A3DError("no_program", f"«{cid}» no tiene programa.", hint="Escríbelo con firmware.set_program.")
+    return build.public(compile_and_store(ctx, cid, data.programs[cid])) or {}
 
 
 class SendParams(Params):
-    component: str = Field("uno", description="Placa")
+    component: str = Field("", description="Placa; vacío = la única en marcha")
     text: str = Field("", max_length=500)
     newline: bool = Field(True, description="Añadir un salto de línea al final")
     http: str | None = Field(None, max_length=2000, description="ESP32: pide su página, «GET /servo?a=90»")
@@ -70,15 +82,16 @@ def send(ctx: Context, p: SendParams) -> dict[str, Any]:
     from ..electronics import running
 
     live, bench = running(ctx.app)
-    if p.component not in bench.boards:
-        raise A3DError("no_program", f"«{p.component}» no está en marcha.", hint="Enciende con electronics.start.")
+    cid = _which(p.component, bench.boards)
+    if cid not in bench.boards:
+        raise A3DError("no_program", f"«{cid}» no está en marcha.", hint="Enciende con electronics.start.")
     if p.http or p.ble is not None:
-        web = bench.boards[p.component].web
+        web = bench.boards[cid].web
         if web is None:
-            raise A3DError("no_wifi", f"«{p.component}» no tiene Wi-Fi ni Bluetooth.", hint="Solo las ESP32.", status=409)
+            raise A3DError("no_wifi", f"«{cid}» no tiene Wi-Fi ni Bluetooth.", hint="Solo las ESP32.", status=409)
         return web.request(p.http) if p.http else web.bluetooth(p.ble or "")
     with live.cond:
-        bench.type(p.component, p.text + ("\n" if p.newline else ""))
+        bench.type(cid, p.text + ("\n" if p.newline else ""))
     return {"sent": len(p.text) + p.newline}
 
 
