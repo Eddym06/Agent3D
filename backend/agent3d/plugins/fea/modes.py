@@ -27,7 +27,7 @@ from ..motion.simulate import design_key as motion_design_key
 from ..motion.simulate import header as run_header
 from . import fast, modal, solver, tools
 from . import mesh as msh
-from .run import Quality, _mesh, _sig, prepare
+from .run import Quality, _mesh, _sig, prepare, simple
 from .study import Study, layer_normal, material_of, studies, to_part, usable
 
 NEAR_PERCENT = 20.0  # una fuente «cae cerca» de un modo si está a menos de este porcentaje
@@ -604,6 +604,7 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
     geo = doc.geometries[part.geometry]
     usable(doc, part, ctx.geometry)
     if study is not None:
+        simple(study)
         lost = sorted({f for c in study.fixtures for f in c.faces} - {f.id for f in geo.faces})
         if lost:
             raise A3DError("face_not_found", f"Una fijación del estudio usa una cara que ya no existe: «{lost[0]}».", status=422,

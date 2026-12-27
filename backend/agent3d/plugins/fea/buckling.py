@@ -22,7 +22,7 @@ from ...core.materials import ELASTOMERS, PRINTED, family
 from ...core.models import Geometry, Material
 from . import mesh as msh
 from . import modal, solver, tools
-from .run import Quality, _mesh, _sig, analyse, check_held, design_key, prepare, tensors, von_mises
+from .run import Quality, _mesh, _sig, analyse, check_held, design_key, prepare, simple, tensors, von_mises
 from .study import get_study, layer_normal, material_of, usable
 
 BOUNCE = 12  # valores extra que se piden a CalculiX para que los negativos no escondan el primero positivo
@@ -179,6 +179,7 @@ def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
     part = ctx.part(study.part)
     usable(doc, part, ctx.geometry)
     geo = doc.geometries[part.geometry]
+    simple(study)
     lost = sorted({f for c in [*study.fixtures, *study.loads] for f in c.faces} - {f.id for f in geo.faces})
     if lost:
         raise A3DError("face_not_found", f"Una fijación o carga del estudio usa una cara que ya no existe: «{lost[0]}».", status=422,

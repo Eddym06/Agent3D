@@ -7,7 +7,7 @@ import re
 import shutil
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -21,13 +21,15 @@ from ...core.errors import A3DError
 from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, across_of, family
 from ...core.models import Document, Face, Geometry, Material, Vec3
 from ...core.project import new_id
+from ..print.check import rotation
+from . import contact, joined, results, solver, tools
 from . import mesh as msh
-from . import results, solver, tools
 from .study import (
     GRAVITY,
     Study,
     activate,
     active_id,
+    clamps,
     describe,
     get_study,
     layer_normal,
@@ -54,6 +56,7 @@ class Setup:
     forces: np.ndarray
     applied: np.ndarray  # N, coordenadas de la pieza
     weight: float
+    moves: list[tuple[np.ndarray, np.ndarray, float]] = field(default_factory=list)
 
 
 def curve_of(m: Material) -> tuple[list[tuple[float, float]], str]:
@@ -66,6 +69,13 @@ def curve_of(m: Material) -> tuple[list[tuple[float, float]], str]:
         top = m.yield_strength * 1.001
     note = f"Endurecimiento supuesto: de {m.yield_strength:g} a {top:.0f} MPa reales con un {stretch * 100:g} % de alargamiento uniforme."
     return [(m.yield_strength, 0.0), (top, end), (top * 1.001, end + 1.0)], note
+
+
+def simple(study: Study) -> None:
+    """Vibraciones, pandeo y calor solo saben de una pieza con fuerzas."""
+    if study.joined or any(x.kind in ("clamp", "move") for x in study.loads):
+        raise A3DError("study_joined", "Este cálculo es de una sola pieza y con fuerzas: no admite juntas, aprietes ni caras movidas.", status=422,
+                       hint="Duplica el estudio, quita `joined` y esas cargas, y repite.")
 
 
 def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> Setup:
@@ -87,8 +97,18 @@ def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> S
         for n in nodes.tolist():
             owners.setdefault(n, []).append(fixture.id)
     forces, applied = np.zeros_like(mesh.nodes), np.zeros(3)
+    moves = []
     for load in study.loads:
+        if load.kind == "clamp":
+            continue  # Lo pone clamp_forces, que mira dónde se apoya la cabeza
         tris = np.vstack([mesh.face_tris(index[f]) for f in load.faces])
+        if load.kind == "move":
+            taken = {int(n) for m in moves for n in m[0]}
+            free = [n for n in np.unique(tris).tolist() if n not in rows and n not in taken]
+            if not free:
+                raise A3DError("move_held", f"«{load.name}» mueve una cara que ya está sujeta.", status=422, hint="Sujeta otra cara o mueve otra.")
+            moves.append((np.array(free), np.array(load.direction, float), load.value))
+            continue
         shape, points, normal, area = msh.surface_quadrature(mesh.nodes, tris)
         if load.kind == "pressure":
             density_ = -load.value * normal
@@ -109,7 +129,7 @@ def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> S
         weight = volume * density * 1e-9 * GRAVITY
         forces += part
         applied += part.sum(axis=0)
-    return Setup({n: np.array(v) for n, v in rows.items()}, owners, forces, applied, weight)
+    return Setup({n: np.array(v) for n, v in rows.items()}, owners, forces, applied, weight, moves)
 
 
 def _node_normals(nodes: np.ndarray, tris: np.ndarray, face: Face) -> dict[int, np.ndarray]:
@@ -256,7 +276,7 @@ def analyse(p: solver.Problem, mesh: msh.TetMesh, setup: Setup, solution: solver
     if frame.stress is None:
         raise A3DError("solver_failed", "CalculiX no llegó a equilibrar ni una parte de la carga.", hint="Reduce la carga o revisa las fijaciones.",
                        details={"log": solution.log[-1000:]})
-    held = np.fromiter(setup.constraints, np.int64, len(setup.constraints))
+    held = np.concatenate([np.fromiter(setup.constraints, np.int64, len(setup.constraints)), *(m[0] for m in setup.moves)])
     risky = np.union1d(held, sharp_nodes(mesh))
     far = cKDTree(mesh.nodes[risky]).query(mesh.nodes)[0] if len(risky) else np.full(len(mesh.nodes), np.inf)
     vm = von_mises(frame.stress)
@@ -276,6 +296,32 @@ def _round(v: Any, digits: int = 4) -> list[float]:
 
 def _sig(v: float, digits: int = 4) -> float:
     return float(f"{v:.{digits}g}")
+
+
+def bending(study: Study, p: Pass, m: Material) -> dict[str, Any]:
+    """Cuánto se dobla y con qué fuerza, y en qué parte del recorrido llega a su límite."""
+    limit = m.yield_strength or m.ultimate_strength
+    curve, passed = [(0.0, 0.0)], None
+    was = (0.0, 0.0)
+    way = p.setup.moves[0][1] if p.setup.moves else None
+    for f in (f for f in p.solution.frames if f.step == 1):
+        if way is not None:
+            if f.force is None:
+                continue
+            curve.append((_sig(abs(p.setup.moves[0][2]) * min(f.time, 1.0)), _sig(abs(float((f.force[p.setup.moves[0][0]] @ way).sum())))))
+        else:
+            curve.append((_sig(float(np.linalg.norm(f.displacement, axis=1).max())), _sig(float(np.linalg.norm(p.setup.applied)) * min(f.time, 1.0))))
+        if limit and f.stress is not None and passed is None and family(m.id) not in ELASTOMERS:
+            vm = von_mises(f.stress)
+            top = float(vm[p.clear].max() if p.clear.any() else vm.max())
+            if top > limit:
+                passed = 100 * (was[0] + (f.time - was[0]) * (limit - was[1]) / max(top - was[1], 1e-9))
+            was = (f.time, top)
+    strain = p.frame.strain
+    stretch = float(np.linalg.eigvalsh(tensors(strain))[p.clear if p.clear.any() else slice(None), 2].max()) if strain is not None else None
+    (_, _), (x1, f1), (xn, fn) = curve[0], curve[min(1, len(curve) - 1)], curve[-1]
+    return {"curve": curve, "reach_mm": xn, "force_n": fn, "stiffness_n_mm": _sig(f1 / x1, 3) if x1 else None, "limit_percent": round(passed, 1) if passed is not None else None,
+            "max_strain_percent": _sig(100 * stretch, 3) if stretch is not None else None}
 
 
 def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, *, quality: str, clipped: bool) -> dict[str, Any]:
@@ -341,8 +387,16 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         if balance > 1:
             warnings.append(f"Las reacciones no equilibran las cargas (falta un {balance:.1f} %): no te fíes de este resultado.")
     extent = math.dist(geo.bbox_min, geo.bbox_max)
+    if study.model == "large" or p.setup.moves:
+        flex = bending(study, p, m)
+        if not p.solution.converged:
+            warnings.insert(0, f"El cálculo solo encontró equilibrio hasta el {100 * p.solution.reached:.0f} % de la carga: a partir de ahí la pieza se da la vuelta de golpe o el doblez es demasiado grande.")
+        if flex.get("limit_percent"):
+            warnings.insert(0, f"Pasa de su límite al {flex['limit_percent']:.0f} % del recorrido: a partir de ahí se queda doblada o se rompe.")
+    else:
+        flex = None
     if study.model == "linear" and move.value > 0.05 * extent:
-        warnings.append("La pieza se mueve mucho para su tamaño: el cálculo lineal supone movimientos pequeños y aquí exagera o se queda corto.")
+        warnings.append("La pieza se mueve mucho para su tamaño: el cálculo lineal supone movimientos pequeños y aquí exagera o se queda corto. Usa el modelo de deformación grande (large).")
     strain = None
     if study.model == "hyperelastic" and p.frame.strain is not None:
         strain = float(np.linalg.eigvalsh(tensors(p.frame.strain))[:, 2].max())
@@ -408,7 +462,7 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         "factor": _sig(factor, 3) if factor else None, "factor_away": _sig(away_factor, 3) if away_factor and reason else None,
         "max_stretch_percent": _sig(strain * 100, 3) if strain is not None else None,
         "applied": _round(to_world(part, s.applied), 3), "weight": _sig(s.weight), "reactions": reactions, "equilibrium_error_percent": balance,
-        "plastic": plastic, "layers": layers, "convergence": None, "mesh": msh.summary(mesh), "mesh_error_percent": round(error, 1) if error is not None else None,
+        "plastic": plastic, "flex": flex, "layers": layers, "convergence": None, "mesh": msh.summary(mesh), "mesh_error_percent": round(error, 1) if error is not None else None,
         "warnings": warnings, "assumptions": assumptions, "physical_test": _test(doc, study, s, move),
     }
 
@@ -437,6 +491,13 @@ def design_key(doc: Document, study: Study) -> str:
     parts = [part.geometry if part else None, m.model_dump(include={"id", "young", "poisson", "yield_strength", "ultimate_strength", "density"}) if m else None,
              part.density if part and study.gravity else None, study.model, study.gravity, [(f.kind, sorted(f.faces)) for f in study.fixtures],
              [(x.kind, sorted(x.faces), x.value, x.direction) for x in study.loads], np.round(layer[0], 4).tolist() if layer else None]
+    if part and study.joined:
+        turn, at = rotation(part.pose.quat).T, np.array(part.pose.position)
+        for other in (doc.parts.get(x) for x in study.joined):
+            m2 = doc.materials.get(other.material or "") if other else None
+            parts.append(other and [other.geometry, m2 and (m2.id, m2.young, m2.yield_strength), np.round(turn @ (np.array(other.pose.position) - at), 4).tolist(),
+                                    np.round(turn @ rotation(other.pose.quat), 5).tolist()])
+        parts.append(study.friction)
     return sha256(repr(parts).encode()).hexdigest()[:16]
 
 
@@ -482,6 +543,8 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
     usable(doc, part, ctx.geometry)
     if missing := describe(doc, study)["missing"]:
         raise A3DError("study_incomplete", " ".join(missing), hint="Complétalo con fea.set_fixture, fea.set_load o parts.set_material.", details={"study": study.id})
+    if study.joined:
+        return joined.solve(ctx, study, p.quality, p.title)
     m, geo = material_of(doc, study), doc.geometries[part.geometry]
     if not m.young or m.poisson is None:
         raise A3DError("material_incomplete", f"A «{m.name}» le falta el módulo de Young o el de Poisson.", hint="Elige un material del catálogo.")
@@ -498,7 +561,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
     gmsh, ccx = tools.require(ctx.app.home)
     started = time.monotonic()
     problem = {"young": m.young, "poisson": m.poisson, "model": study.model, "curve": curve_of(m)[0] if study.model == "plastic" else [],
-               "large": study.model == "hyperelastic", "unload": study.model == "plastic"}
+               "large": study.model in ("hyperelastic", "large"), "unload": study.model == "plastic"}
     work = Path(tempfile.mkdtemp(prefix="a3d-fea-", dir=ctx.app.home / "cache"))
     passes: list[Pass] = []
     try:
@@ -516,9 +579,20 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
             if k and len(mesh.tets) > (NONLINEAR_LIMIT if nonlinear else msh.QUALITY["fine"][3]) * 1.3:
                 break  # No cabe otra vuelta: vale la anterior.
             setup = prepare(mesh, geo, study, part.density or m.density)
-            check_held(mesh, setup.constraints, doc, study)
-            case = solver.Problem(mesh.nodes, mesh.tets, constraints=setup.constraints, forces=setup.forces, **problem)
+            for x in study.loads:
+                if x.kind == "clamp":
+                    body = contact.Body(part.id, part.name, mesh, mesh.nodes @ rotation(part.pose.quat).T + np.array(part.pose.position), m.young, m.poisson, {}, setup.forces, setup.forces)
+                    setup.forces = setup.forces + contact.clamp_forces([body], clamps(doc, study, x), [(0, next(i for i, f in enumerate(geo.faces) if f.id == ref)) for ref in x.faces], x.value)[0] @ rotation(part.pose.quat)
+            guided = dict(setup.constraints)
+            for nodes, way, _ in setup.moves:
+                guided |= {int(n): way[None] for n in nodes}
+            check_held(mesh, guided, doc, study)
+            case = solver.Problem(mesh.nodes, mesh.tets, constraints=setup.constraints, forces=setup.forces, moves=setup.moves, **problem)
             found = solver.solve(ccx.path, case, work, job, share=(low + 0.25 * (high - low), high - 0.05 / rounds), label=f"Calculando {len(mesh.tets):,} elementos{note}".replace(",", " "))
+            if setup.moves and (rf := found.frames[-1].force if len(found.frames) == 1 or not case.unload else next(f.force for f in reversed(found.frames) if f.step == 1)) is not None:
+                for nodes, _, _ in setup.moves:  # Lo que hay que empujar para llevarla ahí es una carga más
+                    setup.applied = setup.applied + rf[nodes].sum(0)
+                    setup.forces[nodes] += rf[nodes] - setup.forces[nodes]
             passes.append(analyse(case, mesh, setup, found))
             if k and _settled(passes[-2], passes[-1]):
                 break
@@ -732,6 +806,8 @@ def _stale(doc: Document, head: dict[str, Any], app: Any = None) -> str | None:
         return "La pieza ya no existe."
     if design_key(doc, study) == head["design"]:
         return None
+    if study.joined:
+        return "Cambiaron las piezas, dónde están, el material, las fijaciones o las cargas."
     if doc.parts[study.part].geometry != head["geometry"]:
         return "La forma de la pieza cambió."
     return "Cambiaron el material, las fijaciones o las cargas."

@@ -29,7 +29,7 @@ from ...core.models import Document, Material
 from . import fast, modal, solver, tools
 from . import mesh as msh
 from .buckling import _material_factor
-from .run import Quality, Setup, _mesh, _sig, analyse, check_held, prepare, von_mises
+from .run import Quality, Setup, _mesh, _sig, analyse, check_held, prepare, simple, von_mises
 from .study import get_study, layer_normal, material_of, studies, to_world, usable
 
 ABSOLUTE_ZERO = -273.15
@@ -411,6 +411,7 @@ def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
     props = _properties(material, p)
     usable(doc, part, ctx.geometry)
     if study is not None:
+        simple(study)
         lost = sorted({f for c in [*study.fixtures, *study.loads] for f in c.faces} - {f.id for f in geo.faces})
         if lost:
             raise A3DError("face_not_found", f"Una fijación o carga del estudio usa una cara que ya no existe: «{lost[0]}».", status=422,

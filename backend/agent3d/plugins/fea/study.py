@@ -16,7 +16,9 @@ from ...core.models import Document, Face, Model, Part, Vec3
 from ...core.project import new_id
 from ..print.check import rotation
 
-ModelKind = Literal["linear", "plastic", "hyperelastic"]
+ModelKind = Literal["linear", "plastic", "hyperelastic", "large"]
+LoadKind = Literal["force", "pressure", "moment", "clamp", "move"]
+MOST_JOINED = 4  # Piezas que se suman a la principal
 GRAVITY = 9.81
 WAYS: dict[str, Vec3] = {"x": (1, 0, 0), "-x": (-1, 0, 0), "y": (0, 1, 0), "-y": (0, -1, 0), "z": (0, 0, 1), "-z": (0, 0, -1)}
 Way = Literal["x", "-x", "y", "-y", "z", "-z", "push", "pull"]
@@ -34,9 +36,9 @@ class Load(Model):
 
     id: str
     name: str
-    kind: Literal["force", "pressure", "moment"]
+    kind: LoadKind
     faces: list[str]
-    value: float = Field(description="N, MPa o N·m")
+    value: float = Field(description="N, MPa, N·m o mm")
     direction: Vec3 | None = Field(None, description="Unitario, coordenadas de la pieza. Sin dirección en la presión")
     way: str | None = Field(None, description="Cómo se pidió: x, -z, push…")
 
@@ -47,6 +49,8 @@ class Study(Model):
     part: str
     material: str | None = Field(None, description="Para probar otro material sin cambiar la pieza; null = el de la pieza")
     model: ModelKind = "linear"
+    joined: list[str] = Field([], description="Otras piezas que la tocan y se calculan con ella; sus caras se nombran «pieza:cara»")
+    friction: float = 0.2
     gravity: Vec3 | None = Field(None, description="Dirección del peso en coordenadas de la pieza; null = sin peso propio")
     fixtures: list[Fixture] = []
     loads: list[Load] = []
@@ -99,10 +103,24 @@ def face_of(doc: Document, part: Part, fid: str) -> Face:
     return face
 
 
+def split(study: Study, ref: str) -> tuple[str, str]:
+    """(pieza, cara) de una referencia del estudio: «f_1» es de la principal y «p_2:f_1», de otra."""
+    part, _, face = ref.rpartition(":")
+    return part or study.part, face
+
+
+def find_face(doc: Document, study: Study, ref: str) -> tuple[Part, Face]:
+    pid, fid = split(study, ref)
+    if pid not in (study.part, *study.joined) or pid not in doc.parts:
+        raise NotFound("part", pid, [study.part, *study.joined])
+    return doc.parts[pid], face_of(doc, doc.parts[pid], fid)
+
+
 def lost_faces(doc: Document, study: Study) -> list[str]:
     """Caras elegidas que ya no existen porque la pieza cambió."""
     part = doc.parts.get(study.part)
     known = {f.id for f in doc.geometries[part.geometry].faces} if part else set()
+    known |= {f"{pid}:{f.id}" for pid in study.joined if pid in doc.parts for f in doc.geometries[doc.parts[pid].geometry].faces}
     return sorted({f for c in [*study.fixtures, *study.loads] for f in c.faces} - known)
 
 
@@ -144,7 +162,7 @@ def describe(doc: Document, study: Study) -> dict[str, Any]:
     out["part_name"] = part.name if part else None
     out["lost_faces"] = lost_faces(doc, study)
     for load, raw in zip(study.loads, out["loads"], strict=True):
-        raw["unit"] = {"force": "N", "pressure": "MPa", "moment": "N*m"}[load.kind]
+        raw["unit"] = {"force": "N", "pressure": "MPa", "moment": "N*m", "clamp": "N", "move": "mm"}[load.kind]
         raw["world_direction"] = [round(float(v), 6) + 0.0 for v in to_world(part, load.direction)] if part and load.direction else None
     missing = []
     if not part:
@@ -157,6 +175,12 @@ def describe(doc: Document, study: Study) -> dict[str, Any]:
         missing.append("Falta una carga.")
     if out["lost_faces"]:
         missing.append("Hay caras elegidas que ya no existen: la pieza cambió.")
+    if lost := [x for x in study.joined if x not in doc.parts]:
+        missing.append(f"Ya no existe una de las piezas que la tocan ({', '.join(lost)}).")
+    if bare := [doc.parts[x].name for x in study.joined if x in doc.parts and not doc.parts[x].material]:
+        missing.append(f"Falta el material de {', '.join(bare)}.")
+    if study.joined:
+        out["joined_names"] = {x: doc.parts[x].name for x in study.joined if x in doc.parts}
     out["missing"] = missing
     return out
 
@@ -182,8 +206,10 @@ class CreateParams(Params):
     part: str = Field(description="Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas")
     name: str | None = Field(None, max_length=120)
     material: str | None = Field(None, description="Probar otro material sin cambiar la pieza; vacío = el suyo")
-    model: ModelKind | None = Field(None, description="linear = elástico, rápido; plastic = con deformación permanente a partir del límite elástico; "
-                                    "hyperelastic = caucho y TPU. Vacío = linear, o hyperelastic en caucho y TPU")
+    model: ModelKind | None = Field(None, description="linear = elástico, rápido; plastic = con deformación permanente; hyperelastic = caucho y TPU; "
+                                    "large = muelles, clips y láminas que se doblan mucho. Vacío = linear, o hyperelastic en caucho y TPU")
+    joined: list[str] = Field([], max_length=MOST_JOINED, description="Piezas que la tocan y se calculan juntas, con contacto y roce")
+    friction: float = Field(0.2, ge=0, le=1.5, description="Roce entre ellas")
     gravity: bool = Field(False, description="Contar el peso propio, hacia abajo en el mundo")
 
 
@@ -198,13 +224,23 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
         raise NotFound("material", p.material, list(ctx.doc.materials))
     every = studies(ctx.doc)
     material = p.material or part.material
+    _joined(ctx, part.id, p.joined, p.model)
     study = Study(id=new_id("st"), name=p.name or _name(part.name, [s.name for s in every.values()]), part=part.id, material=p.material,
                   model=p.model or ("hyperelastic" if family(material) in ELASTOMERS else "linear"),
-                  gravity=_down(part) if p.gravity else None)
+                  gravity=_down(part) if p.gravity else None, joined=p.joined, friction=p.friction)
     every[study.id] = study
     save(ctx.doc, every)
     activate(ctx, study.id, result=None)
     return describe(ctx.doc, study)
+
+
+def _joined(ctx: Context, main: str, joined: list[str], model: ModelKind | None) -> None:
+    if len({main, *joined}) != len(joined) + 1:
+        raise A3DError("params_invalid", "`joined` son otras piezas, sin repetir.")
+    for pid in joined:
+        usable(ctx.doc, ctx.part(pid), ctx.geometry)
+    if joined and model not in (None, "linear"):
+        raise A3DError("params_invalid", "Varias piezas juntas solo se calculan con el modelo lineal.", hint="Quita `joined` o pon model = linear.")
 
 
 def _down(part: Part) -> Vec3:
@@ -224,6 +260,8 @@ class UpdateParams(Params):
     name: str | None = Field(None, min_length=1, max_length=120)
     material: str | None = Field(None, description="Id de material; «part» vuelve al de la pieza")
     model: ModelKind | None = None
+    joined: list[str] | None = Field(None, max_length=MOST_JOINED, description="[] = calcularla sola")
+    friction: float | None = Field(None, ge=0, le=1.5)
     gravity: bool | None = Field(None, description="Contar el peso propio, hacia abajo en el mundo tal como está ahora la pieza")
 
 
@@ -239,6 +277,15 @@ def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
         study.name = p.name
     if p.model:
         study.model = p.model
+    if p.joined is not None:
+        study.joined = p.joined
+        gone = lambda f: ":" in f and split(study, f)[0] not in p.joined  # noqa: E731
+        for c in [*study.fixtures, *study.loads]:
+            c.faces = [f for f in c.faces if not gone(f)]
+        study.fixtures, study.loads = [c for c in study.fixtures if c.faces], [c for c in study.loads if c.faces]
+    if p.friction is not None:
+        study.friction = p.friction
+    _joined(ctx, study.part, study.joined, study.model)
     if p.gravity is not None:
         study.gravity = _down(ctx.part(study.part)) if p.gravity else None
     _store(ctx, study)
@@ -301,9 +348,17 @@ def _faces(ctx: Context, study: Study, faces: list[str] | None) -> list[str]:
     ids = list(dict.fromkeys(faces or []))
     if not ids:
         raise A3DError("no_faces", "Falta elegir al menos una cara.", hint="Los ids salen de project.get_state con faces=true, o de lo seleccionado en la vista.")
-    for f in ids:
-        face_of(ctx.doc, ctx.part(study.part), f)
-    return ids
+    own = {f.id for f in ctx.doc.geometries[ctx.part(study.part).geometry].faces}
+    out = []
+    for ref in ids:
+        if ":" not in ref and ref not in own:  # Sin decir la pieza vale si solo la tiene una de las otras
+            holders = [x for x in study.joined if any(f.id == ref for f in ctx.doc.geometries[ctx.part(x).geometry].faces)]
+            ref = f"{holders[0]}:{ref}" if len(holders) == 1 else ref
+        elif ref.startswith(f"{study.part}:"):
+            ref = split(study, ref)[1]
+        find_face(ctx.doc, study, ref)
+        out.append(ref)
+    return out
 
 
 @command("fea.set_fixture", "Sujetar la pieza", kind="edit",
@@ -334,8 +389,9 @@ class LoadParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
     load: str | None = Field(None, description="Id de una carga que se quiere cambiar; vacío = añadir otra")
     faces: list[str] | None = Field(None, description="Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir")
-    kind: Literal["force", "pressure", "moment"] | None = Field(None, description="force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total")
-    value: float | None = Field(None, description="Magnitud en N, MPa o N·m. 1 kg colgado son 9,81 N")
+    kind: LoadKind | None = Field(None, description="force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total; "
+                                  "clamp = N de apriete de un tornillo: da las caras de sus agujeros, o las dos caras que junta; move = mm que se la mueve, y se calcula con qué fuerza")
+    value: float | None = Field(None, description="Magnitud en N, MPa, N·m o mm. 1 kg colgado son 9,81 N")
     direction: Annotated[Way | Vec3 | None, BeforeValidator(lambda v: v.removeprefix("+") if isinstance(v, str) else v)] = Field(
         None, description="Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. "
         "En un par es el eje de giro, regla de la mano derecha. La presión no la usa")
@@ -362,10 +418,10 @@ def set_load(ctx: Context, p: LoadParams) -> dict[str, Any]:
         kind = p.kind or item.kind
     else:
         if p.value is None:
-            raise A3DError("params_invalid", "Falta la magnitud de la carga.", hint="Pasa `value` en N, MPa o N·m.")
+            raise A3DError("params_invalid", "Falta la magnitud de la carga.", hint="Pasa `value` en N, MPa, N·m o mm.")
         kind = p.kind or "force"
-        label = p.name or _name({"force": "Fuerza", "pressure": "Presión", "moment": "Par"}[kind], [x.name for x in study.loads])
-        item = Load(id=new_id("ld"), name=label, kind=kind, faces=_faces(ctx, study, p.faces), value=0, way="push" if kind == "force" else "z")
+        label = p.name or _name({"force": "Fuerza", "pressure": "Presión", "moment": "Par", "clamp": "Apriete", "move": "Movimiento"}[kind], [x.name for x in study.loads])
+        item = Load(id=new_id("ld"), name=label, kind=kind, faces=_faces(ctx, study, p.faces), value=0, way="push" if kind in ("force", "move") else "z")
         study.loads = [*study.loads, item]
     item.kind = kind
     if p.value is not None:
@@ -373,13 +429,18 @@ def set_load(ctx: Context, p: LoadParams) -> dict[str, Any]:
             raise A3DError("params_invalid", "Una carga de cero no hace nada.", hint="Bórrala con fea.remove_condition.")
         item.value = p.value
     item.name = p.name or item.name
-    if kind == "pressure":
+    if kind == "move" and study.joined:
+        raise A3DError("params_invalid", "Mover una cara solo se calcula con una pieza sola.", hint="Con varias, usa una fuerza.")
+    if kind == "clamp":
+        item.value = abs(item.value)
+        clamps(ctx.doc, study, item)
+    if kind in ("pressure", "clamp"):
         item.direction = item.way = None
     else:
-        way = p.direction or item.way or (tuple(item.direction) if item.direction else "push" if kind == "force" else "z")
+        way = p.direction or item.way or (tuple(item.direction) if item.direction else "push" if kind in ("force", "move") else "z")
         if p.direction is not None or p.faces is not None or item.direction is None or item.way in ("push", "pull"):
-            item.direction, item.way = _direction(ctx, part, item.faces, way)
-        if kind == "force" and item.value < 0:  # La magnitud siempre es positiva; el signo da la vuelta a la dirección.
+            item.direction, item.way = _direction(ctx, study, part, item.faces, way)
+        if kind in ("force", "move") and item.value < 0:  # La magnitud siempre es positiva; el signo da la vuelta a la dirección.
             item.value = -item.value
             item.direction = tuple(-c for c in item.direction or (0, 0, 1))
             item.way = {"push": "pull", "pull": "push"}.get(item.way or "") or (item.way[1:] if (item.way or "").startswith("-") else f"-{item.way}" if item.way else None)
@@ -388,13 +449,31 @@ def set_load(ctx: Context, p: LoadParams) -> dict[str, Any]:
     return {"load": next(x for x in describe(ctx.doc, study)["loads"] if x["id"] == item.id), "missing": describe(ctx.doc, study)["missing"]}
 
 
-def _direction(ctx: Context, part: Part, faces: list[str], way: Any) -> tuple[Vec3, str | None]:
+def clamps(doc: Document, study: Study, load: Load) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """Por dónde pasa el tornillo de un apriete: (punto, eje, radio bajo la cabeza) en el mundo. None = son dos caras planas enfrentadas."""
+    found = [find_face(doc, study, ref) for ref in load.faces]
+    if all(f.kind == "cylinder" and f.axis and f.axis_origin for _, f in found):
+        part, first = found[0]
+        axis, origin = to_world(part, first.axis), to_world(part, first.axis_origin) + np.array(part.pose.position)
+        for owner, f in found:
+            off = to_world(owner, f.axis_origin) + np.array(owner.pose.position) - origin
+            if abs(float(to_world(owner, f.axis) @ axis)) < 0.999 or float(np.linalg.norm(off - (off @ axis) * axis)) > 0.5 * (f.radius or 1):
+                raise A3DError("clamp_faces", "Esos agujeros no están en línea: un tornillo no los atraviesa todos.", status=422)
+        return origin, axis, 1.7 * max(f.radius or 1 for _, f in found)
+    if len(found) == 2 and all(f.kind == "plane" and f.normal for _, f in found):
+        a, b = (to_world(owner, f.normal) for owner, f in found)
+        if float(a @ b) < -0.99:
+            return None
+    raise A3DError("clamp_faces", "Un apriete necesita los agujeros por los que pasa el tornillo, o dos caras planas que miren hacia fuera, una por cada lado.", status=422)
+
+
+def _direction(ctx: Context, study: Study, part: Part, faces: list[str], way: Any) -> tuple[Vec3, str | None]:
     if way in ("push", "pull"):
         total = np.zeros(3)
         for f in faces:
-            face = face_of(ctx.doc, part, f)
+            owner, face = find_face(ctx.doc, study, f)
             if face.kind == "plane" and face.normal:
-                total += np.array(face.normal) * face.area
+                total += to_part(part, to_world(owner, face.normal)) * face.area
         size = float(np.linalg.norm(total))
         if size < 1e-6:
             raise A3DError("no_normal", "Esas caras no son planas o apuntan a lados opuestos: no hay un «contra la cara» único.",
