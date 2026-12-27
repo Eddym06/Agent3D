@@ -13,8 +13,8 @@ from typing import Any
 
 import numpy as np
 
-RAPID, CUT, WAIT = 0, 1, 2
-KINDS = ["rapid", "cut", "wait"]
+RAPID, CUT, WAIT, CHANGE = 0, 1, 2, 3
+KINDS = ["rapid", "cut", "wait", "change"]
 SAG = 0.004  # mm que se separa como mucho un arco de sus trozos rectos
 MAX_MOVES = 1_500_000
 _WORD = re.compile(r"([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))")
@@ -38,6 +38,7 @@ class Program:
     changes: int = 0
     stops: list[int] = field(default_factory=list)  # Líneas con M0 o M1
     lines: int = 0
+    coolant: np.ndarray = field(default_factory=lambda: np.zeros(0, np.uint8))  # Por movimiento: 0 cerrado, 1 chorro (M8), 2 niebla (M7)
 
 
 def describe(comment: str) -> tuple[int, dict[str, Any]] | None:
@@ -57,8 +58,8 @@ def describe(comment: str) -> tuple[int, dict[str, Any]] | None:
     return int(head[1]), out
 
 
-def parse(text: str, home: float, progress: Callable[[float], None] | None = None) -> Program:
-    """`home`: altura en mm, desde el cero del programa, a la que se supone que se retira la máquina con G28 o G53."""
+def parse(text: str, home: float, progress: Callable[[float], None] | None = None, change_s: float = 0.0) -> Program:
+    """`home`: altura en mm, desde el cero del programa, a la que se supone que se retira la máquina con G28 o G53. `change_s`: lo que tarda en cambiar de herramienta; 0 = no se cuenta."""
     at = [0.0, 0.0, home]
     start = (0.0, 0.0, home)
     moves: list[tuple[float, ...]] = []
@@ -71,6 +72,7 @@ def parse(text: str, home: float, progress: Callable[[float], None] | None = Non
     speed, tool, ready, turning_way = 0.0, 0, 0, 0  # turning_way: 1 = M3, -1 = M4, 0 = M5
     back_r, cycle, hole = False, {}, home  # G99, datos del ciclo y altura inicial
     offset, changes, stops = None, 0, []
+    wet, flow = 0, []  # Refrigerante abierto y el de cada movimiento
 
     def issue(code: str, level: str, line: int, message: str, fix: str) -> None:
         one = found.setdefault(code + message, {"code": code, "level": level, "message": message, "fix": fix, "line": line, "count": 0})
@@ -82,6 +84,7 @@ def parse(text: str, home: float, progress: Callable[[float], None] | None = Non
             raise ValueError(f"el programa pasa de {MAX_MOVES} movimientos")
         moves.append((*p, kind, feed, spin, tool, line, r))
         waits.append(0.0)
+        flow.append(wet)
         at = list(p)
         if tool not in used:
             used.append(tool)
@@ -90,6 +93,7 @@ def parse(text: str, home: float, progress: Callable[[float], None] | None = Non
         if s > 0:
             moves.append((*at, WAIT, feed, spin, tool, line, 0))
             waits.append(s)
+            flow.append(wet)
 
     rows = text.splitlines()
     done = False
@@ -145,13 +149,23 @@ def parse(text: str, home: float, progress: Callable[[float], None] | None = Non
         if "T" in w:
             ready = int(w["T"])
         if 6 in ms or ("T" in w and tool == 0 and not moves):
-            if ready != tool and tool:
-                changes += 1
+            swap = ready != tool and bool(tool)
             tool = ready
+            if swap:
+                changes += 1
+                if change_s > 0 and moves:  # La máquina para el husillo y cierra el refrigerante ella sola.
+                    turning_way, wet = 0, 0
+                    moves.append((*at, CHANGE, feed, 0.0, tool, n, 0))
+                    waits.append(change_s)
+                    flow.append(0)
         if 3 in ms or 4 in ms:
             turning_way = 1 if 3 in ms else -1
         if 5 in ms:
             turning_way = 0
+        if 7 in ms or 8 in ms:
+            wet = 1 if 8 in ms else 2
+        if 9 in ms:
+            wet = 0
         spin = turning_way * speed  # Con S0 no gira, pero un S posterior lo vuelve a poner en marcha.
         if 0 in ms or 1 in ms:
             stops.append(n)
@@ -210,7 +224,7 @@ def parse(text: str, home: float, progress: Callable[[float], None] | None = Non
                 issue("tapping", "medium", n, "Rosca con macho (G84): aquí solo se quita el material del agujero.", "Comprueba paso y giro en la máquina.")
     if not moves:
         raise ValueError("no tiene movimientos")
-    return Program(np.array(moves, float), np.array(waits), start, tools, used, sorted(found.values(), key=lambda i: (i["level"] != "high", i["line"])), changes, stops, len(rows))
+    return Program(np.array(moves, float), np.array(waits), start, tools, used, sorted(found.values(), key=lambda i: (i["level"] != "high", i["line"])), changes, stops, len(rows), np.array(flow, np.uint8))
 
 
 def _arc(a: list[float], b: list[float], w: dict[str, float], axes: tuple[int, int, int], clockwise: bool, unit: float, absolute: bool) -> tuple[list[list[float]], float, float]:

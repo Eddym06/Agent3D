@@ -89,14 +89,15 @@ class Result:
     verdict: np.ndarray  # por celda en pantalla: 0 bien, 1 sobra, 2 falta
     top: np.ndarray  # altura de la pieza por celda en pantalla
     report: dict[str, Any]
+    start: np.ndarray | None = None  # altura de partida por celda, si no es un bloque liso
 
     def encode(self) -> bytes:
         m, n = self.program.moves, len(self.end)
-        head = json.dumps({"moves": n, "events": len(self.when), "cell": self.cell, "shape": self.shape, "origin": self.origin}, separators=(",", ":")).encode()
+        head = json.dumps({"moves": n, "events": len(self.when), "cell": self.cell, "shape": self.shape, "origin": self.origin, "start": self.start is not None}, separators=(",", ":")).encode()
         head += b" " * (-(12 + len(head)) % 8)
         return b"".join([b"A3DC", struct.pack("<II", 1, len(head)), head, self.end.astype("<f8").tobytes(), self.points.astype("<f4").tobytes(), m[:, 4].astype("<f4").tobytes(),
-                         m[:, 5].astype("<f4").tobytes(), m[:, 7].astype("<u4").tobytes(), self.when.astype("<f4").tobytes(), self.where.astype("<u4").tobytes(), self.depth.astype("<f4").tobytes(),
-                         self.top.astype("<f4").tobytes(), m[:, 6].astype("<u2").tobytes() + b"\0" * (2 * n % 4), m[:, 3].astype("u1").tobytes(), self.verdict.astype("u1").tobytes()])
+                         m[:, 5].astype("<f4").tobytes(), m[:, 7].astype("<u4").tobytes(), self.when.astype("<f4").tobytes(), self.where.astype("<u4").tobytes(), self.depth.astype("<f4").tobytes(), b"" if self.start is None else self.start.astype("<f4").tobytes(),
+                         self.top.astype("<f4").tobytes(), m[:, 6].astype("<u2").tobytes() + b"\0" * (2 * n % 4), (m[:, 3].astype("u1") + 16 * self.program.coolant).tobytes(), self.verdict.astype("u1").tobytes()])
 
 
 def heights(tri: np.ndarray, u0: float, v0: float, c: float, nx: int, ny: int) -> np.ndarray:
@@ -150,7 +151,7 @@ def run(p: Program, s: Setup, progress: Callable[[float, str], None]) -> Result:
     wide = s.machine["holder_diameter"] / 2
     coarse = max(1, round(1.5 / c))
     jaw = s.grip
-    moving = np.flatnonzero(kinds != WAIT)
+    moving = np.flatnonzero(kinds < WAIT)
     delta = points[1:] - points[:-1]
     flat, tall = np.hypot(delta[:, 0], delta[:, 1]), np.abs(delta[:, 2])
 
@@ -183,7 +184,7 @@ def run(p: Program, s: Setup, progress: Callable[[float, str], None]) -> Result:
             if jaw > 0:  # La mordaza cierra por delante y por detrás del bloque.
                 side = (q[:, 2] < jaw - SKIN) & ((q[:, 1] - r < -SKIN) | (q[:, 1] + r > sy + SKIN)) & (q[:, 1] + r > -limit["jaw"]) & (q[:, 1] - r < sy + limit["jaw"]) & (np.abs(q[:, 0] - sx / 2) < limit["jaw_width"] / 2 + r)
                 jaws += np.unique(o[side]).tolist()
-            table += np.unique(o[(q[:, 2] < -SKIN) & (kinds[o] != WAIT)]).tolist()
+            table += np.unique(o[(q[:, 2] < -SKIN) & (kinds[o] < WAIT)]).tolist()
             if not len(low):
                 continue
             o, q, w = o[low], q[low], w[low]
