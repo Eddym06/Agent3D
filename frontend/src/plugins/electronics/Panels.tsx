@@ -175,7 +175,7 @@ function Pins({ id, label, value, onChange, circuit, catalog }: { id: string; la
       <option value="">{t("elec.pin")}</option>
       {Object.entries(circuit.components).map(([cid, c]) => (
         <optgroup key={cid} label={nameOf(circuit, catalog, cid)}>
-          {Object.entries(catalog[c.type]?.pins ?? {}).filter(([, p]) => p.role !== "none").map(([pin]) => <option key={pin} value={`${cid}.${pin}`}>{cid}.{pin}</option>)}
+          {Object.entries(catalog[c.type]?.pins ?? {}).filter(([, p]) => p.role !== "none" || catalog[c.type]?.kind === "device").map(([pin]) => <option key={pin} value={`${cid}.${pin}`}>{cid}.{pin}</option>)}
         </optgroup>
       ))}
     </select>

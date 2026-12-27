@@ -1,0 +1,19 @@
+{
+ "name": "Transistor NPN 2N2222A",
+ "kind": "device",
+ "base": "npn",
+ "about": "Una corriente pequeña en B deja pasar otra mayor de C a E. Pon una resistencia en la base. Patas C, B, E mirando la cara plana, como el P2N2222A de onsemi: otros 2N2222 las llevan al revés, míralo en su hoja. Origen en el centro de la base; la cara plana mira a -Y y las patas bajan hacia -Z.",
+ "size": [4.6, 3.6, 8.6],
+ "mass_g": 0.2,
+ "rest": 4.0,
+ "exit": [0, 0, -1],
+ "pins": {
+  "B": {"role": "none", "at": [0, 0, -4.0], "text": "base"},
+  "C": {"role": "none", "at": [-1.27, 0, -4.0], "text": "colector"},
+  "E": {"role": "none", "at": [1.27, 0, -4.0], "text": "emisor"}
+ },
+ "figures": [
+  {"what": "Orden de patas y medidas", "value": "C, B, E; TO-92 de 4,6 × 3,6 × 4,6 mm", "source": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf"},
+  {"what": "Peso", "value": "0,2 g", "assumed": true}
+ ]
+}

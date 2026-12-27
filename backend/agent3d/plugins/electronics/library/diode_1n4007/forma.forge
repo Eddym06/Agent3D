@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Diodo 1N4007 (comprado)
+// @montaje: Origen en el centro de la base; va a lo largo de X y las patas bajan hacia -Z, a 10,16 mm.
+// @caras: cuerpo.base (cara de abajo, que apoya en la placa).
+assembly "Diodo rectificador 1N4007" {
+  piece cuerpo "Diodo rectificador 1N4007" {
+    supply buy
+    material abs
+    weighs 0.35 g
+    caja = add box [4.7, 2.6, 2.6] mm at [0, 0, 0] mm
+    base = mount face dir -z at [0, 0, 0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

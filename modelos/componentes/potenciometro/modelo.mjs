@@ -61,13 +61,13 @@ const colEje = crearColector();
 
 // 1. Caja metálica cilíndrica (z = -H_BODY..0) con labio de cierre inferior y pestañas laterales
 {
-  const housing = new THREE.CylinderGeometry(R_BODY, R_BODY, H_BODY - 0.7, 24);
+  const housing = new THREE.CylinderGeometry(R_BODY, R_BODY, H_BODY - 0.7, 30);
   housing.rotateX(Math.PI / 2);
   housing.translate(0, 0, -(H_BODY - 0.7) / 2);
   colBody.add(mCaja, housing);
 
   // Pequeño reborde superior en el plano de montaje (z = -0.3..0)
-  const topRim = new THREE.CylinderGeometry(R_BODY + 0.25, R_BODY + 0.25, 0.45, 24);
+  const topRim = new THREE.CylinderGeometry(R_BODY + 0.25, R_BODY + 0.25, 0.45, 30);
   topRim.rotateX(Math.PI / 2);
   topRim.translate(0, 0, -0.225);
   colBody.add(mCaja, topRim);
@@ -175,7 +175,7 @@ for (const px of [-PIN_PITCH, 0, PIN_PITCH]) {
 {
   // Tronco cilíndrico base del eje (z = 6.58..10.2)
   const baseH = 3.62;
-  const shaftBase = new THREE.CylinderGeometry(R_SHAFT, R_SHAFT, baseH, 18);
+  const shaftBase = new THREE.CylinderGeometry(R_SHAFT, R_SHAFT, baseH, 26);
   shaftBase.rotateX(Math.PI / 2);
   shaftBase.translate(0, 0, H_BUSH + 0.08 + baseH / 2);
   colEje.add(mEje, shaftBase);
@@ -196,7 +196,7 @@ for (const px of [-PIN_PITCH, 0, PIN_PITCH]) {
     const half = new THREE.ExtrudeGeometry(halfShape, {
       depth: topH,
       bevelEnabled: false,
-      curveSegments: 10,
+      curveSegments: 13,
     });
     half.translate(0, 0, 10.2);
     colEje.add(mEje, half);

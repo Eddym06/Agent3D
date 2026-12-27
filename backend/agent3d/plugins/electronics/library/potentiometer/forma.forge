@@ -1,0 +1,24 @@
+forgedown 1
+// @título: Potenciómetro de panel (comprado)
+// @montaje: Origen en el eje, en el plano que apoya en el panel; el eje gira 300° y mira a +Z, y las patas bajan hacia -Z por el lado -Y.
+// @caras: cuerpo.base (plano que apoya por dentro en el panel, z = 0). Taladro del panel de 7,2 mm, y otro para el tetón a 7,5 mm del eje hacia -Y.
+assembly "Potenciómetro" {
+  piece cuerpo "Potenciómetro" {
+    supply buy
+    material steel
+    weighs 8 g
+    caja = add cylinder d 16.5 mm h 9.3 mm at [0, 0, -9.3] mm
+    rosca = add cylinder d 7 mm h 6.5 mm at [0, 0, 0] mm
+    base = mount face dir z at [0, 0, 0] mm
+  }
+  piece eje "Eje del potenciómetro" {
+    supply buy
+    material steel
+    weighs 1 g
+    varilla = add cylinder d 5.7 mm h 8.4 mm at [0, 0, 6.6] mm
+    punta = mount face dir z at [0, 0, 15] mm
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = fixed cuerpo eje
+}

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Vector3 } from "three";
-import { cellWays, hasModel } from "./library";
+import { cellWays, hasModel, ringColors } from "./library";
 import { lines, tokens } from "./highlight";
 import { glyph } from "./lcd";
 import { messages } from "./messages";
@@ -60,4 +60,14 @@ it("una pieza de placa ocupa lo que abarcan sus pads, aunque esté girada", () =
   expect(room.center.map((v) => Math.round(v * 100) / 100 + 0)).toEqual([0, 0]);
   expect(room.size[0]).toBeCloseTo(5);
   expect(room.size[1]).toBeCloseTo(1);
+});
+
+it("pinta las bandas de una resistencia según su valor", () => {
+  const [brown, black, red, orange] = [ringColors(100)![0], ringColors(100)![1], ringColors(220)![0], ringColors(10e3)![2]];
+  expect(ringColors(220)).toEqual([red, red, brown]);
+  expect(ringColors(1000)).toEqual([brown, black, red]);
+  expect(ringColors(10_000)).toEqual([brown, black, orange]);
+  expect(ringColors(999)).toEqual(ringColors(1000));
+  expect(ringColors(4.7)![2]).toBe("#b8912f"); // Oro: divide entre diez
+  expect(ringColors(0)).toBeNull();
 });

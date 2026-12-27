@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Transistor en TO-92 (comprado)
+// @montaje: Origen en el centro de la base; la cara plana mira a -Y y las patas bajan hacia -Z.
+// @caras: cuerpo.base (cara de abajo).
+assembly "Transistor NPN 2N2222A" {
+  piece cuerpo "Transistor NPN 2N2222A" {
+    supply buy
+    material abs
+    weighs 0.2 g
+    caja = add box [4.6, 3.6, 4.6] mm at [0, 0, 0] mm
+    base = mount face dir -z at [0, 0, 0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

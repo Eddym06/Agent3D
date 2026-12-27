@@ -97,7 +97,7 @@ const colTecla = crearColector();
   const lid = new THREE.ExtrudeGeometry(lidShape, {
     depth: T_LID,
     bevelEnabled: false,
-    curveSegments: 10,
+    curveSegments: 13,
   });
   lid.translate(0, 0, H_BASE);
   colBody.add(mTapa, lid);
@@ -118,7 +118,7 @@ const colTecla = crearColector();
   const collar = new THREE.ExtrudeGeometry(collarShape, {
     depth: 0.18,
     bevelEnabled: false,
-    curveSegments: 10,
+    curveSegments: 13,
   });
   collar.translate(0, 0, H_LID_TOP);
   colBody.add(mTapa, collar);
@@ -165,13 +165,13 @@ const colTecla = crearColector();
 {
   const btnBaseZ = H_BASE + 0.27; // 3.22 mm (al bajar 0.25 mm queda en 2.97 mm > 2.95 mm = CERO colisión)
   const btnH = H_TOT - btnBaseZ - 0.12;
-  const gBtn = new THREE.CylinderGeometry(BTN_R - 0.08, BTN_R, btnH, 18);
+  const gBtn = new THREE.CylinderGeometry(BTN_R - 0.08, BTN_R, btnH, 26);
   gBtn.rotateX(Math.PI / 2);
   gBtn.translate(0, 0, btnBaseZ + btnH / 2);
   colTecla.add(mTecla, gBtn);
 
   // Corona superior ligeramente abombada / achaflanada
-  const cap = new THREE.CylinderGeometry(BTN_R - 0.22, BTN_R - 0.08, 0.12, 18);
+  const cap = new THREE.CylinderGeometry(BTN_R - 0.22, BTN_R - 0.08, 0.12, 26);
   cap.rotateX(Math.PI / 2);
   cap.translate(0, 0, H_TOT - 0.06);
   colTecla.add(mTecla, cap);

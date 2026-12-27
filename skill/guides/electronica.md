@@ -13,6 +13,8 @@
 6. `electronics(do="read")` con `seconds` deja pasar el tiempo y dice qué ocurrió. Compara `during` con lo que debía hacer el programa: `angle_min` y `angle_max` del servo, los textos de `screens` y lo que salió por `serial`. Si te preguntan qué se calienta, `electronics(do="thermal")` pinta la escena como una cámara térmica y da las piezas más calientes: déjalo correr unos segundos antes con `read` y di que es una estimación al aire, sin disipador.
 7. `motion_live(do="control")` pausa, reinicia o apaga.
 
+**Piezas básicas:** `resistor`, `led`, `button`, `potentiometer`, `capacitor_electrolytic`, `diode_1n4007`, `npn` (2N2222A) y `mosfet_irlz44n` tienen cuerpo propio y se colocan con `pose` como los demás. Se manejan en marcha con `apply`: `closed` 1 aprieta el botón, `position` de 0 a 1 gira el potenciómetro. LED con su resistencia (220 Ω a 5 V); botón de un pin con `INPUT_PULLUP` a GND, y sus patas 1 y 2 son la misma: usa 1 y 3.
+
 **Alimentación:** cada componente necesita su tensión **y** la masa unida a la de la placa. Sin masa común, la señal no llega. En un Uno el I2C son A4 (SDA) y A5 (SCL).
 
 **Placas:** ejecutan su programa `arduino_uno`, `arduino_nano`, `arduino_mega`, `esp32_devkit_v1`, `esp32_cam`, `esp32_s3_devkitc` y `esp32_c3_supermini`. Las demás (Leonardo, Uno R4 y las ESP32-P4) se montan y se cablean, pero dan el aviso `cannot_run`: prueba la lógica en una de las otras y dilo.
