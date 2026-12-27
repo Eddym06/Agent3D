@@ -70,7 +70,8 @@ class State:
 
 
 class Cache:
-    def __init__(self, size: int = 240) -> None:
+    # Un conjunto de 80 piezas gasta unos 400 pasos: si no caben todos, cada cambio lo recalcula entero (0,9 s pasan a 7 s).
+    def __init__(self, size: int = 1600) -> None:
         self.size, self.data, self.lock, self.hits = size, OrderedDict(), threading.Lock(), 0  # type: ignore[var-annotated]
 
     def get(self, key: str) -> State | None:

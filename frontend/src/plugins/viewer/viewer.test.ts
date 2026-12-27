@@ -5,6 +5,7 @@ import type { Doc } from "../../core/store";
 import { applyCamera, blendCamera, CameraRig, fitBox, sameCamera, setDepth } from "./cameras";
 import { explodeOffsets, homeBox, stagger } from "./explode";
 import { gridScale } from "./ground";
+import { unusedMeshes } from "./mesh";
 import { en, es } from "./messages";
 import { firstHit } from "./pick";
 import { latest, mergeSelection } from "./state";
@@ -144,3 +145,11 @@ describe("selección", () => {
 });
 
 it("los dos idiomas tienen las mismas claves", () => expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort()));
+
+describe("mallas en memoria", () => {
+  it("la forma vieja no se suelta mientras siga en pantalla", () => {
+    const ready = ["vieja", "nueva", "suelta"], doc = { nueva: {} };
+    expect(unusedMeshes(ready, doc, [{ geometry: "vieja" }])).toEqual(["suelta"]);
+    expect(unusedMeshes(ready, doc, [{ geometry: "nueva" }])).toEqual(["vieja", "suelta"]);
+  });
+});

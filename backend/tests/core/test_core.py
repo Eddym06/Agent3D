@@ -255,3 +255,27 @@ def test_broken_uploads_are_not_offered_as_recent(rt, run):
         (folder / name).write_bytes(data)
     names = {f["name"] for f in run("project.list_files") if Path(f["path"]).parent == folder}
     assert names == {"bueno.step"}
+
+
+def test_opening_a_project_releases_what_the_plugins_kept(rt, run):
+    from agent3d.plugins.fea import fast, mesh
+    from agent3d.plugins.forge import engine
+
+    engine.CACHE.put("x", engine.State(body=None))
+    fast._last = ("x", None)
+    mesh._SURFACES[("x",)] = None
+    run("project.open", path=str(REPO / "examples" / "prensa" / "prensa.a3d"))
+    assert "x" not in engine.CACHE.data and fast._last is None and ("x",) not in mesh._SURFACES
+
+
+def test_old_meshes_leave_when_they_do_not_fit(monkeypatch):
+    store = GeometryStore()
+    ids = [store.add(Box(10 + i, 10, 10)).id for i in range(3)]
+    size = store._mesh_size(store.mesh(ids[0]))
+    monkeypatch.setattr(store, "_MESH_MAX_BYTES", int(size * 2.5))
+    store._meshes.clear()
+    store._mesh_bytes = 0
+    for g in (ids[0], ids[1], ids[0], ids[2]):  # La primera se vuelve a usar: sale la segunda
+        store.mesh(g)
+    assert [k[0] for k in store._meshes] == [ids[0], ids[2]]
+    assert len(store.mesh(ids[1]).positions) and store._mesh_bytes == sum(map(store._mesh_size, store._meshes.values()))

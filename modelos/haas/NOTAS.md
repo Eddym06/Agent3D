@@ -87,3 +87,10 @@ Rehecha la proporción, envolvente, alas, panel, torre del cabezal, carrusel, in
 - Tamaño GLB: **3.821 kB** (límite 6.000 kB)
 - `holder`: **1.984 tris** (límite 3.500)
 - Límites clave: `base` `z ∈ [0, 1948]`, `enclosure` `x ∈ [-1294.6, 1137], z ∈ [30, 1801]`, `front` `x ∈ [-1133, 1133], y ∈ [-1189.8, -560], z ∈ [2, 1822]`, `door_l/r` `y ∈ [-825.6, -746], z ∈ [775, 1758]`, `head` `x ∈ [-189, 189], z ∈ [0.6, 1136]`, `changer` `x ∈ [-1065, -256], z ∈ [1545, 1786.5]`, `shuttle` `x ∈ [-340, 90.4], z ∈ [-40, 349]`.
+
+## Tercera ronda: detalle y uso en la aplicación
+- Cubiertas telescópicas también en X e Y, boquillas con más tramos, bloque del refrigerante programable, faldón y placa del cabezal, aletas del motor y tambor de chapa fina con reborde.
+- `ver-maquina.mjs`: **`CUMPLE`**, **122.540** triángulos (límite 150.000) y **59** mallas (límite 60). El `vertical.glb` de la aplicación sale de este `modelo.glb` con `empaquetar.mjs`.
+- Solo parte de las mallas trae coordenadas de textura (`shellCharcoal`, ninguna). La aplicación las calcula al cargar (`boxUv` en `plugins/cnc/vertical.ts`); no hace falta añadirlas aquí.
+- El carrusel enseña las herramientas del programa. Algunos huecos libres llevan un portaherramientas vacío, nunca una herramienta que el programa no usa.
+- Vista en marcha en la aplicación: corte con refrigerante, viruta y cambio de herramienta.

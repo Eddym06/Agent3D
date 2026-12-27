@@ -1,5 +1,5 @@
 /** El centro vertical: la mesa lleva la pieza, el cabezal sube y baja, y el carrusel se acerca al husillo para cambiarle la herramienta. Los movimientos del cambio son los de la máquina; sus tiempos, aproximados. */
-import { CanvasTexture, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, RepeatWrapping, Vector3 } from "three";
+import { BufferAttribute, CanvasTexture, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, RepeatWrapping, Vector3 } from "three";
 import { type Kit, shade } from "../making/machines";
 import { loadModel } from "../making/models";
 import haas from "./models/vertical.glb?url";
@@ -32,6 +32,17 @@ export function choreography(u: number) {
 /** Desde y hasta cuándo no lleva herramienta el husillo. */
 export const BARE = [0.31, 0.69] as const;
 
+/** Coordenadas de textura para una malla que no las trae: cada vértice se proyecta por el eje al que más mira. `tile` son los mm de una unidad. */
+export function boxUv(mesh: Mesh, tile: number) {
+  const g = mesh.geometry, at = g.getAttribute("position"), n = g.getAttribute("normal"), uv = new Float32Array(at.count * 2), scale = mesh.getWorldScale(new Vector3());
+  for (let i = 0; i < at.count; i++) {
+    const x = (at.getX(i) * scale.x) / tile, y = (at.getY(i) * scale.y) / tile, z = (at.getZ(i) * scale.z) / tile, a = Math.abs(n.getX(i)), b = Math.abs(n.getY(i)), c = Math.abs(n.getZ(i));
+    uv[2 * i] = a >= b && a >= c ? y : x;
+    uv[2 * i + 1] = c > a && c > b ? y : z;
+  }
+  g.setAttribute("uv", new BufferAttribute(uv, 2));
+}
+
 /** Texturas PBR ligeras en memoria para dar grano de acero cepillado y fundición sin engordar el GLB. */
 function enhanceMaterials(k: Kit, root: Object3D) {
   if (typeof document === "undefined") return;
@@ -63,10 +74,18 @@ function enhanceMaterials(k: Kit, root: Object3D) {
   root.traverse((o) => {
     if (!(o instanceof Mesh) || !(o.material instanceof MeshStandardMaterial)) return;
     const n = o.material.name;
+    // Casi todo el modelo viene sin coordenadas de textura, y sin ellas el grano no se ve.
+    if (["groundSteel", "shellCharcoal", "castIron"].includes(n) && !o.geometry.hasAttribute("uv")) boxUv(o, 400);
     if (n === "groundSteel") { o.material.bumpMap = brushed; o.material.bumpScale = 0.35; o.material.roughness = 0.24; o.material.needsUpdate = true; }
     else if (n === "shellCharcoal" || n === "castIron") { o.material.bumpMap = grain; o.material.bumpScale = 0.45; o.material.needsUpdate = true; }
   });
 }
+
+/** Huecos libres que llevan un portaherramientas vacío, con `used` ocupados desde el primero. */
+export const spareSlots = (used: number) => [2, 4, 6, 8, 10, 12, 14, 16, 18].filter((s) => s >= used);
+
+/** El mismo giro por el camino corto: entre -π y π. */
+export const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Giro del carrusel que pone el hueco `i` mirando al husillo. Cada herramienta vuelve siempre a su hueco. */
 export const facing = (i: number) => (-i / SLOTS) * Math.PI * 2;
@@ -96,35 +115,15 @@ export async function verticalFor(k: Kit, stock: [number, number, number], grip:
     scene.add(set);
     sets.set(t.number, set);
   }
-  // Rellena huecos libres del carrusel con un surtido real de herramientas CNC (plato, planas, esférica, tórica, brocas, chaflán y macho)
-  const standby: Shape[] = [
-    { number: 91, type: "face", diameter: 48, flutes: 5, cut_length: 14, stickout: 38, corner: 0, angle: 0, assumed: [] },
-    { number: 92, type: "flat", diameter: 12, flutes: 4, cut_length: 30, stickout: 50, corner: 0, angle: 0, assumed: [] },
-    { number: 93, type: "ball", diameter: 8, flutes: 2, cut_length: 22, stickout: 46, corner: 4, angle: 0, assumed: [] },
-    { number: 94, type: "bull", diameter: 10, flutes: 4, cut_length: 26, stickout: 48, corner: 2, angle: 0, assumed: [] },
-    { number: 95, type: "drill", diameter: 8.5, flutes: 2, cut_length: 42, stickout: 62, corner: 0, angle: 118, assumed: [] },
-    { number: 96, type: "vee", diameter: 12, flutes: 3, cut_length: 16, stickout: 42, corner: 0, angle: 90, assumed: [] },
-    { number: 97, type: "tap", diameter: 8, flutes: 3, cut_length: 26, stickout: 52, corner: 0, angle: 0, assumed: [] },
-    { number: 98, type: "drill", diameter: 4.2, flutes: 2, cut_length: 30, stickout: 48, corner: 0, angle: 135, assumed: [] },
-    { number: 99, type: "flat", diameter: 6, flutes: 3, cut_length: 20, stickout: 40, corner: 0, angle: 0, assumed: [] },
-  ];
-  const usedSlots = new Set(slots.values());
-  const idleSlots = [2, 4, 6, 8, 10, 12, 14, 16, 18].filter((s) => !usedSlots.has(s));
-  idleSlots.forEach((slotIdx, idx) => {
-    const t = standby[idx % standby.length]!;
-    const set = new Group(), body = holder.clone(), tool = model(k, t);
-    body.position.set(0, 0, 0);
-    tool.scale.setScalar(1 / f);
-    tool.position.z = -GAUGE - t.stickout / f;
-    set.add(body, tool);
-    const a = -facing(slotIdx);
-    set.position.set(Math.cos(a) * RING, Math.sin(a) * RING, 0);
-    carousel.add(set);
-  });
+  // En algunos huecos libres, portaherramientas vacíos: una herramienta que el programa no lleva haría creer que está montada.
+  for (const slot of spareSlots(slots.size)) {
+    const body = holder.clone(), a = -facing(slot);
+    body.position.set(Math.cos(a) * RING, Math.sin(a) * RING, 0);
+    carousel.add(body);
+  }
   holder.visible = false;
 
-  const near = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
-
+  const near = (a: number, b: number) => a + shortest(b - a);
   const covers = ["front", "door_l", "door_r"].map(part), offset = new Vector3();
   return {
     root, bed: rest * f, scale: f, span: new Vector3(2300 * f, 2100 * f, 2300 * f), /** La pieza se mueve con la mesa: esto se suma a su sitio. */ offset, nozzles: NOZZLES.map(() => new Vector3()),
@@ -147,11 +146,8 @@ export async function verticalFor(k: Kit, stock: [number, number, number], grip:
       head.position.z = z;
       shuttle.position.x = carousel.position.x = PARK + TRAVEL * c.shuttle;
       carousel.rotation.z = turn;
-      // Orientación suave del husillo (M19) al inicio del cambio en vez de salto brusco
-      const orient = swap ? 1 - step(u, 0, 0.14) : 1;
-      const spinAngle = -((spin % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const aligned = spinAngle > Math.PI ? spinAngle - Math.PI * 2 : spinAngle;
-      const spindleRot = swap ? aligned * orient : -spin;
+      // El husillo se orienta (M19) antes de soltar y vuelve a su giro al bajar, sin saltos y por el camino corto.
+      const spindleRot = swap ? shortest(-spin) * (1 - step(u, 0, 0.14) + step(u, 0.86, 1)) : -spin;
       for (const [n, set] of sets) {
         if (n === inSpindle) set.matrix.makeTranslation(0, 0, z).multiply(new Matrix4().makeRotationZ(spindleRot));
         else set.matrix.makeTranslation(carousel.position.x, 0, SWAP).multiply(new Matrix4().makeRotationZ(turn - facing(slots.get(n)!))).multiply(new Matrix4().makeTranslation(RING, 0, 0));

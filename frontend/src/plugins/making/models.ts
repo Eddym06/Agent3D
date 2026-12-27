@@ -71,6 +71,9 @@ export function millFit(stock: number[], height: number): number {
   return Math.max(long / 200, mid / 138, height / 95, Math.min(1, long / 70));
 }
 
+/** La misma escala, pero que además deje sitio en el recorrido (220 mm en su ficha, menos 60 para apartarse) a la herramienta que más sobresale. */
+export const millScale = (stock: number[], reach: number): number => Math.max(millFit(stock, stock[2]!), (stock[2]! + reach) / 160);
+
 /** Fresadora de pórtico: el bloque no se mueve. `grip` es lo que muerden las mordazas y `s`, el tamaño del bloque. */
 export async function millModel(k: Kit, s: number, grip: number, drilling: boolean, height: number, f: number): Promise<Rig> {
   const scene = await loadModel(k, mill), root = new Group(), bed = REST * f, part = (name: string) => scene.getObjectByName(name) as Object3D;

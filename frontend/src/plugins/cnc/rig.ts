@@ -1,7 +1,7 @@
 /** La fresadora con la herramienta de verdad: su diámetro, su punta y lo que sobresale del portaherramientas. */
 import { BufferAttribute, type BufferGeometry, CylinderGeometry, Group, type Object3D, Vector3 } from "three";
 import { box, type Kit, laserRig, shade, turned } from "../making/machines";
-import { JAW, laserFit, laserModel, loadModel, millFit, millUrl, REST } from "../making/models";
+import { JAW, laserFit, laserModel, loadModel, millScale, millUrl, REST } from "../making/models";
 import type { Shape } from "./state";
 
 export interface CncRig {
@@ -64,7 +64,11 @@ export function toolModel(k: Kit, t: Shape): Group {
   const darkBody = k.paint("#272b30", 0.42, 0.78);
   const carbide = k.paint("#d4a438", 0.28, 0.86);
 
-  const edge = Math.min(Math.max(t.cut_length, r * 0.8), t.stickout);
+  const angle = t.angle > 10 && t.angle < 175 ? t.angle : t.type === "drill" ? 118 : 90;
+  const cone = (t.type === "drill" || t.type === "vee") ? r / Math.tan((angle * Math.PI) / 360) : 0;
+  const corner = t.type === "ball" ? r : t.type === "bull" ? Math.min(t.corner || r * 0.25, r * 0.85) : 0;
+  // El filo es el declarado; solo crece si no da ni para la punta.
+  const edge = Math.max(Math.min(Math.max(t.cut_length, cone, corner), t.stickout), 0.1);
   const rod = (radius: number, from: number, mat = shankMat) => {
     const h = Math.max(t.stickout - from, 0.1) + 2;
     return k.mesh(new CylinderGeometry(radius, radius, h, 32).rotateX(Math.PI / 2), mat, 0, 0, from + h / 2);
@@ -98,10 +102,6 @@ export function toolModel(k: Kit, t: Shape): Group {
 
   // 2. Broca helicoidal (twist drill), macho de roscar (tap), chaflán/V (vee), esférica (ball), tórica (bull) y plana (flat)
   const flutes = t.type === "drill" ? 2 : t.type === "tap" ? 3 : Math.max(2, Math.min(t.flutes || 4, 6));
-  const angle = t.angle > 10 && t.angle < 175 ? t.angle : t.type === "drill" ? 118 : 90;
-  const cone = (t.type === "drill" || t.type === "vee") ? r / Math.tan((angle * Math.PI) / 360) : 0;
-  const corner = t.type === "ball" ? r : t.type === "bull" ? Math.min(t.corner || r * 0.25, r * 0.85) : 0;
-
   let radiusAt: (z: number) => number;
   let core = 0.60;
   let turns = edge / (r * 6.8);
@@ -162,7 +162,7 @@ export function toolModel(k: Kit, t: Shape): Group {
 }
 
 export async function millFor(k: Kit, stock: [number, number, number], grip: number, shapes: Shape[]) {
-  const scene = await loadModel(k, millUrl), f = millFit(stock, stock[2]), bed = REST * f, root = new Group(), part = (name: string) => scene.getObjectByName(name) as Object3D;
+  const scene = await loadModel(k, millUrl), f = millScale(stock, Math.max(0, ...shapes.map((t) => t.stickout))), bed = REST * f, root = new Group(), part = (name: string) => scene.getObjectByName(name) as Object3D;
   const gantry = part("gantry"), saddle = part("saddle"), spindle = part("spindle"), holder = part("holder"), jaw = part("jaw"), other = jaw.clone();
   other.rotation.z = Math.PI;
   scene.add(other);
@@ -176,13 +176,13 @@ export async function millFor(k: Kit, stock: [number, number, number], grip: num
     root, bed, scale: f, span: new Vector3(840 * f, 740 * f, 640 * f),
     /** Punta en el mundo, herramienta puesta y giro acumulado. */
     move(at: Vector3, number: number, spin: number) {
-      const now = tools.get(number), y = at.y / f, reach = now?.reach ?? 40, up = Math.min((at.z + reach) / f, REST + 235);
+      const now = tools.get(number), y = at.y / f, reach = now?.reach ?? 40, up = (at.z + reach) / f;
       gantry.position.y = saddle.position.y = y;
       saddle.position.x = at.x / f;
       spindle.position.set(at.x / f, y, up); holder.position.copy(spindle.position);
       holder.rotation.z = -spin;
       for (const [n, t] of tools) t.model.visible = n === number;
-      if (now) { now.model.position.set(at.x, at.y, up * f - reach); now.model.rotation.z = -spin; }
+      if (now) { now.model.position.copy(at); now.model.rotation.z = -spin; }
     },
   };
 }

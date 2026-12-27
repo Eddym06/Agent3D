@@ -7,11 +7,11 @@ Actualizado el 27-12-2026. Es la única lista completa de lo que falta. Los deta
 ## 1. En marcha
 **La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. Incluye el calor por la placa, los reguladores conmutados, los ATmega sueltos y las señales rápidas.
 
-La rama `haas` trae la fresadora nueva; la une el orquestador.
+La rama `haas-cnc-y-rendimiento` trae la fresadora nueva, la página del móvil y las mejoras de memoria y fluidez; falta que el dueño diga si se une.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. Unir a `main` la rama `movil`: página del móvil y fresadora con el carrusel de verdad.
+1. Unir a `main` la rama `haas-cnc-y-rendimiento` (contiene `movil`): página del móvil y fresadora con el carrusel de verdad.
 2. Hecho: los hallazgos de [la auditoría](reports/auditoria-2026-12.md), salvo los que allí se explica por qué no.
 3. Hecho: comparar pantalla y datos en los bancos principales. *Falta repetirlo en la fresadora nueva.*
 4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.

@@ -25,6 +25,12 @@ export function decodeMesh(buffer: ArrayBuffer): PartMesh {
   return { surface, edges, faces: head.faces };
 }
 
+/** Mallas que se pueden soltar: ni están en el documento ni las enseña ninguna pieza. La forma vieja sigue en pantalla hasta que llega la nueva. */
+export function unusedMeshes(ready: Iterable<string>, geometries: Record<string, unknown>, shown: Iterable<{ geometry: string }>): string[] {
+  const used = new Set([...shown].map((n) => n.geometry));
+  return [...ready].filter((id) => !(id in geometries) && !used.has(id));
+}
+
 /** Cara a la que pertenece un triángulo (búsqueda binaria sobre los rangos). */
 export function faceAt(faces: FaceRange[], triangle: number): string | null {
   const i = triangle * 3;

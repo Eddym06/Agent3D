@@ -10,7 +10,7 @@ import { blendCamera, CameraRig, fitBox, setDepth, type ViewCamera, VIEWS, type 
 import { buildReflections, environment } from "./environments";
 import { explodeOffsets, type Offset, stagger } from "./explode";
 import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
-import { decodeMesh, faceAt, type PartMesh } from "./mesh";
+import { decodeMesh, faceAt, type PartMesh, unusedMeshes } from "./mesh";
 import { Outline, type OutlineItem } from "./outline";
 import { firstHit, warm } from "./pick";
 import { sharedUniforms, SurfaceMaterial } from "./surface";
@@ -339,10 +339,10 @@ export class Stage implements SceneApi {
     if (opening) void this.open(doc, start ?? null);
   }
 
-  /** Libera geometrías y cachés de caras que ya no existen en el documento para evitar fugas en VRAM. */
+  /** Libera las mallas y caras que ya no usa nadie. */
   private purgeGeometries(doc: Doc) {
-    for (const [id, mesh] of this.ready) {
-      if (doc.geometries[id]) continue;
+    for (const id of unusedMeshes(this.ready.keys(), doc.geometries, this.nodes.values())) {
+      const mesh = this.ready.get(id)!;
       mesh.surface.dispose(); mesh.edges.dispose();
       this.ready.delete(id); this.meshes.delete(id);
       for (const [key, geo] of this.faceCache) if (key.startsWith(`${id}/`)) { geo.dispose(); this.faceCache.delete(key); }
@@ -428,6 +428,7 @@ export class Stage implements SceneApi {
     this.root.add(group);
     const node: Node = { group, surface, edges, material, geometry: part.geometry, overlay: false };
     this.nodes.set(part.id, node);
+    this.purgeGeometries(this.doc); // La forma anterior ya no está en pantalla
     this.clip(node);
     this.paintPart(part.id, node);
     this.touch();
