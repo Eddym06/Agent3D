@@ -23,7 +23,7 @@ EDGE = '(gr_rect (start 100 90) (end 140 110) (stroke (width 0.05) (type solid))
 def test_kicad_draws_each_piece_where_it_is(tmp_path, edge):
     if looks.cli() is None:
         pytest.skip("KiCad no está instalado")
-    folder = tmp_path / "mia"
+    folder = tmp_path / "home" / "mia"
     folder.mkdir()
     path = folder / "placa.kicad_pcb"
     path.write_text(PCB % edge, encoding="utf-8")

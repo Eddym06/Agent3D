@@ -33,7 +33,7 @@ def rt(tmp_path):
 
 
 def bring(rt, tmp_path, *pieces, name="placa"):
-    path = tmp_path / f"{name}.kicad_pcb"
+    path = rt.home / f"{name}.kicad_pcb"
     path.write_text(HEAD + EDGE + "".join(pieces) + ")", encoding="utf-8")
     done = rt.bus.execute("electronics.import_board", {"path": str(path)})
     assert done.ok, done.error
