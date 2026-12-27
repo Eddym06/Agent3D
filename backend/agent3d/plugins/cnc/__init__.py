@@ -331,4 +331,4 @@ def program_(key: str, request: Request) -> FileResponse:
     return FileResponse(path, media_type="text/plain; charset=utf-8")
 
 
-from . import engrave, laser  # noqa: E402, F401  registra los comandos del láser
+from . import engrave, laser, mill  # noqa: E402, F401  registra los comandos del láser
