@@ -449,7 +449,7 @@ Selecciona piezas o caras. Sin argumentos, limpia la selección.
 
 Cambia cualquier aspecto de la vista. Solo se modifican los campos enviados.
 
-- `mode` (texto): Banco: assemble, motion, making, steps, strength, review o produce (preparar los archivos para la máquina)
+- `mode` (texto): Banco: assemble, motion, making, steps, strength, review, electronics, demo o produce (preparar los archivos para la máquina)
 - `camera` (objeto)
   - `position` (3 × número)
   - `target` (3 × número)
