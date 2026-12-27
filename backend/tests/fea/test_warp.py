@@ -98,6 +98,13 @@ def test_command_keeps_the_result_and_says_what_it_is(rt, run, job, add):
     assert all(r["stale"] for r in run("fea.list_results"))
 
 
+def test_says_which_air_it_used(job, add):
+    add(Box(100, 20, 4), material="asa", name="Barra")
+    open_, closed, told = (job("fea.warp", part="p_pieza", quality="draft", **more) for more in ({}, {"printer": "Bambu Lab P1S"}, {"printer": "Bambu Lab P1S", "air": 60}))
+    assert (open_["air"], closed["air"], told["air"]) == (25, 55, 60) and [r["air_from"]["from"] for r in (open_, closed, told)] == ["unknown", "closed", "given"]
+    assert told["warp_mm"] / open_["warp_mm"] == pytest.approx((108 - 60) / (108 - 25), rel=0.02)
+
+
 def test_result_follows_a_turned_part(job, add):
     """La misma barra dibujada de pie y tumbada al imprimir da lo mismo que la que ya estaba tumbada."""
     add(Box(100, 20, 4), pid="p_a", material="abs")

@@ -2417,10 +2417,10 @@ Cambia nombre, material de prueba, modelo o peso propio. Los resultados anterior
 Cuánto se curva la pieza al soltarla de la cama. `warp_mm` = hueco máximo bajo la base. `basis`: measured = corregido con fea_results(do="warp_measure"); reference = como piezas medidas por otros; estimated = solo para comparar. No ve si se despega; `bed_pull` = dónde tira más. Con `compensate`, print_make(do="slice") usa la forma doblada; el CAD no cambia.
 
 - `part`* (texto): Pieza, en la postura de print_prepare(do="orient")
-- `material` (texto): pla, petg, abs, asa, pc, nylon, pla_cf, petg_cf, abs_cf, nylon_cf (_cf = con fibra). Vacío = el de la pieza
+- `material` (texto): pla, petg, abs, asa, pc, nylon, pla_cf, petg_cf, abs_cf, nylon_cf, pc_abs, pctg, pei, pa6_cf, pa6_gf, pa12_cf, paht_cf, pet_cf, ppa_cf (_cf = con fibra). Vacío = el de la pieza
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): mm
-- `air` (número; de 0 a 120; por defecto `25`): °C del aire junto a la pieza: 25 abierta, 40-60 cerrada
-- `printer` (texto; por defecto `""`): Para usar sus mediciones
+- `air` (número; de 0 a 120): °C que marca el sensor de la cabina. Vacío = según `printer` y el plástico; `air_from` dice cuál y por qué
+- `printer` (texto; por defecto `""`): Vacío = la del proyecto. Decide la cabina y usa sus mediciones
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft, normal o fine
 - `compensate` (`supported` / `flat` / `off`): Doblarla al revés para que salga recta: supported = con soportes bajo la base; flat = la base sale curva. off = quitarlo
 
@@ -2581,7 +2581,7 @@ Holgura de hoy entre dos piezas frente a la recomendada. `fits` trae `today` y `
 - `parts` (lista de texto): Vacío = todas las juntas que giran o deslizan
 - `kind` (`press` / `snap` / `turn` / `slide`): Ajuste que se quiere. Vacío = según la junta que las une, o giro
 - `warp` (sí/no; por defecto `false`): Contar lo que se curva cada pieza al imprimirla
-- `air` (número; de 0 a 120; por defecto `25`): °C, para `warp`
+- `air` (número; de 0 a 120): °C de la cabina, para `warp`; vacío = según impresora y plástico
 - `in_place` (sí/no; por defecto `false`): Se imprimen ya montadas, como una bisagra, en la postura de la primera
 
 `fits({"do": "check", "parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"})`  
@@ -2662,7 +2662,7 @@ Quita del proyecto las piezas de una probeta. Lo que se anotó con ella se conse
 Busca problemas antes de laminar: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo.
 
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
-- `material` (texto): Uno de pla, petg, abs, nylon, tpu. Vacío = el de cada pieza, o PLA
+- `material` (texto): Uno de pla, petg, abs, nylon, tpu, asa, pc, pc_abs, pctg, pei, pla_cf, petg_cf, abs_cf, pa6_cf, pa6_gf, pa12_cf, paht_cf, pet_cf, ppa_cf, pps_cf, pp. Vacío = el de cada pieza, o PLA
 - `nozzle` (número; de 0.1 a 1.2; por defecto `0.4`): Boquilla en mm
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa en mm
 - `overhang_angle` (número; de 10 a 80; por defecto `45`): Grados desde la vertical
@@ -2781,7 +2781,7 @@ Piezas visibles y cuáles se van a imprimir. Son las que usan print_prepare(do="
 ### print_prepare(do="profiles")
 *Perfiles de impresión* · consulta
 
-Lista impresoras o, para una impresora, sus calidades (process) y filamentos compatibles.
+Lista impresoras o, para una impresora, sus calidades (process), filamentos compatibles y `enclosure` (heated = calienta la cabina, closed = solo cerrada, open).
 
 - `search` (texto; por defecto `""`): Filtra impresoras por marca o modelo, por ejemplo «bambu a1 0.4»
 - `printer` (texto): Nombre exacto: devuelve sus calidades y filamentos
@@ -2798,7 +2798,7 @@ Programas de impresión 3D que hay en este PC y se pueden abrir con print_simula
 ### print_prepare(do="setup")
 *Ajustar la impresión* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes y borde. Solo cambia lo que envíes y es lo mismo que ve la persona. print_make(do="slice") y print_make(do="explore") lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa.
+Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes, borde, ventilador y cabina. Solo cambia lo que envíes y es lo mismo que ve la persona. print_make(do="slice") y print_make(do="explore") lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa.
 
 - `printer` (texto): Nombre exacto de print_prepare(do="profiles"). Vacío = la del proyecto o la última usada en este PC
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
@@ -2810,6 +2810,9 @@ Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, 
 - `layer_height` (número; de 0.04 a 0.8): mm
 - `walls` (entero; de 1 a 20)
 - `brim` (sí/no)
+- `fan` (entero; de -1 a 100): Ventilador de capa, % fijo; 0 = apagado, lo normal en ABS y ASA; -1 = volver al del perfil
+- `fan_bridges` (entero; de -1 a 100): El mismo, solo en puentes y voladizos; -1 = el del perfil
+- `chamber` (entero; de -1 a 100): °C de la cabina, si la impresora la calienta; -1 = la del perfil
 - `reset` (sí/no; por defecto `false`): Olvida antes los ajustes guardados, salvo impresora, filamento y cama
 
 `print_prepare({"do": "setup", "printer": "Bambu Lab A1 0.4 nozzle"})`  
@@ -2830,7 +2833,7 @@ Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo compr
 ### print_make(do="slice")
 *Laminar* · consulta; cálculo largo (trabajo)
 
-Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo y gramos estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico). `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella.
+Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo y gramos estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico). `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella.
 
 - `printer` (texto): Nombre exacto de print_prepare(do="profiles"). Vacío = la del proyecto o la última usada en este PC
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
@@ -2842,6 +2845,9 @@ Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_pre
 - `layer_height` (número; de 0.04 a 0.8): mm
 - `walls` (entero; de 1 a 20)
 - `brim` (sí/no)
+- `fan` (entero; de -1 a 100): Ventilador de capa, % fijo; 0 = apagado, lo normal en ABS y ASA; -1 = volver al del perfil
+- `fan_bridges` (entero; de -1 a 100): El mismo, solo en puentes y voladizos; -1 = el del perfil
+- `chamber` (entero; de -1 a 100): °C de la cabina, si la impresora la calienta; -1 = la del perfil
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
 
 `print_make({"do": "slice"})`  

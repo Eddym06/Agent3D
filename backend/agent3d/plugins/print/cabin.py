@@ -78,8 +78,8 @@ _FAN = re.compile(r"^M10[67]\b([^;]*)")
 _TYPE = re.compile(r"^; ?(?:TYPE|FEATURE): ?(.+)")
 
 
-def fan_in(text: str) -> dict[str, float]:
-    """Lo más rápido que gira el ventilador de capa en el G-code, %, ya empezada la pieza: en puentes y voladizos, y en lo demás."""
+def fan_in(text: str, usual: float = 100) -> dict[str, float]:
+    """Lo más rápido que gira el ventilador de capa en el G-code, %, ya empezada la pieza: en puentes y voladizos (lo que pase de `usual`, el tope del filamento), y en lo demás."""
     start = re.search(r"^; ?(?:LAYER_CHANGE|CHANGE_LAYER)", text, re.MULTILINE)
     now, bridge, top = 0.0, False, {"normal": 0.0, "bridges": 0.0}
     for line in text[start.start() if start else 0:].splitlines():
@@ -92,14 +92,14 @@ def fan_in(text: str) -> dict[str, float]:
                 continue  # El auxiliar y el extractor van aparte
             now = 0.0 if line.startswith("M107") else 100 * float(words.get("S", 255)) / 255
         elif now and line.startswith("G1 ") and "E" in line:
-            key = "bridges" if bridge else "normal"
+            key = "bridges" if bridge or now > usual + 1 else "normal"
             top[key] = max(top[key], now)
     return {k: round(v) for k, v in top.items()}
 
 
 def cooling(home: Path, printer: str, name: str, filament: dict[str, Any], texts: list[str]) -> dict[str, Any]:
     """Lo que hará el ventilador en este laminado y lo que conviene avisar."""
-    material, seen = plastic_of(filament, name), [fan_in(t) for t in texts]
+    material, seen = plastic_of(filament, name), [fan_in(t, _number(filament, "fan_max_speed") or (0 if filament.get("fan_max_speed") else 100)) for t in texts]
     out: dict[str, Any] = {"material": material, "fan_percent": max((s["normal"] for s in seen), default=0), "fan_bridges_percent": max((s["bridges"] for s in seen), default=0),
                            "chamber": _number(filament, "chamber_temperature") or None, "box": box_of(home, printer)}
     warnings = []
