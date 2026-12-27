@@ -32,7 +32,7 @@ def _outer(r: engine.AssemblyResult) -> np.ndarray:
     """Medidas del conjunto. La caja justa de una forma girada es lenta: solo se calcula en las piezas que pueden asomar por fuera."""
     if any(p.body.mesh for p in r.pieces):
         box = r.body.shape.bounding_box()
-        return np.array(tuple(box.size))
+        return np.array([*box.max]) - np.array([*box.min])  # Una pieza esculpida trae una caja sin «size»
     corners = [engine.travel.corners_of(p.body.shape) @ p.matrix[:3, :3].T + p.matrix[:3, 3] for p in r.pieces]
     lows, highs = np.array([c.min(axis=0) for c in corners]), np.array([c.max(axis=0) for c in corners])  # seguro que caben aquí
     low, high, left = np.full(3, np.inf), np.full(3, -np.inf), set(range(len(r.pieces)))
