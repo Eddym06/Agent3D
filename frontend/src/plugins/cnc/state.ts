@@ -65,12 +65,10 @@ export class Cut implements Cells {
   }
   /** El cambio en marcha en `t` y cuántos van hechos. */
   changing(t: number) {
-    let done = 0;
     for (const [i, c] of this.changes.entries()) {
-      if (t > c.start && t < c.end) return { swap: { i, u: (t - c.start) / (c.end - c.start) }, done: i };
-      if (t >= c.end) done = i + 1;
+      if (t > c.start && t < c.end) return { swap: { i, u: (t - c.start) / (c.end - c.start) } };
     }
-    return { swap: null, done };
+    return { swap: null };
   }
   get total() { return this.end[this.moves - 1]!; }
 }

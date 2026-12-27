@@ -48,7 +48,7 @@ export function Stage() {
     const engrave = !!report.engrave;
     const raw = engrave ? colour.clone() : colour.clone().lerp(new Color(isMetal ? "#4a4643" : "#6f6250"), 0.42).multiplyScalar(0.86), fresh = engrave ? new Color("#1f2226") : colour.clone().lerp(new Color("#e4e8ea"), isMetal ? 0.3 : 0.12);
     const laser = report.kind === "laser", vertical = report.machine.model === "vertical";
-    const ready: Promise<CncRig> = laser ? laserFor(kit, report.stock) : vertical ? verticalFor(kit, report.stock, report.grip, report.shapes, cut.changes, cut.tool[0]!, toolModel) : millFor(kit, report.stock, report.grip, report.shapes);
+    const ready: Promise<CncRig> = laser ? laserFor(kit, report.stock) : vertical ? verticalFor(kit, report.stock, report.grip, report.shapes, cut.changes, toolModel) : millFor(kit, report.stock, report.grip, report.shapes);
     const stop = withScene((scene) => {
       let gone = false, clean = () => {};
       for (const id of scene.partIds()) scene.setTransientVisibility(id, "hidden");
@@ -84,7 +84,7 @@ export function Stage() {
             seek(next, next < cut.total);
             s = useCnc.getState();
           }
-          const now = cut.sample(s.time), at = new Vector3(...now.at).add(place), { swap, done } = cut.changing(s.time), tip = new Vector3(...now.at), r = radius.get(now.tool) ?? 3;
+          const now = cut.sample(s.time), at = new Vector3(...now.at).add(place), { swap } = cut.changing(s.time), tip = new Vector3(...now.at), r = radius.get(now.tool) ?? 3;
           if (dirty) left.seek(s.compare ? Infinity : s.time);
           // Lo que se ha quitado desde el fotograma anterior, y hacia dónde iba.
           if (s.time < last || s.compare) swarf?.clear();
@@ -102,7 +102,7 @@ export function Stage() {
           dirty = false;
           marks.visible = s.compare;
           rig.open?.(s.inside);
-          rig.move(s.compare ? away : at, now.tool, spin, now.kind === "cut" && now.spin !== 0, swap, done);
+          rig.move(s.compare ? away : at, now.tool, spin, now.kind === "cut" && now.spin !== 0, swap);
           block.position.copy(place);
           if (rig.offset) block.position.add(rig.offset);
           stand.moved = true;

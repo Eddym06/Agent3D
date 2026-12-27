@@ -25,10 +25,10 @@ from .program import CUT, KINDS, RAPID, Program, parse
 router = APIRouter()
 SUFFIXES = (".nc", ".cnc", ".ngc", ".tap", ".gcode")
 MAX_BYTES = 80_000_000
-VERSION = 3  # Sube al cambiar el cálculo: lo guardado deja de valer.
+VERSION = 4  # Sube al cambiar el cálculo: lo guardado deja de valer.
 MACHINE = {"model": "gantry", "change_s": 0.0, "name": "Fresadora pequeña genérica", "travel": [300.0, 220.0, 150.0], "rapid": 5000.0, "accel": 500.0, "max_rpm": 12000.0, "power": 1500.0, "holder_diameter": 40.0, "jaw": 25.0, "jaw_width": 150.0}
-# Como una Haas VF-2: recorridos, avance en vacío, vueltas y potencia publicados; aceleración y segundos de cambio, aproximados.
-VERTICAL = {"model": "vertical", "change_s": 6.0, "name": "Centro vertical tipo Haas VF-2", "travel": [762.0, 406.0, 508.0], "rapid": 25400.0, "accel": 3000.0, "max_rpm": 8100.0, "power": 22400.0, "holder_diameter": 50.0, "jaw": 60.0, "jaw_width": 150.0}
+# Como una Haas VF-2: recorridos, avance en vacío, vueltas y potencia publicados, igual que los segundos de cambio con el carrusel de serie (de viruta a viruta); aceleración, aproximada.
+VERTICAL = {"model": "vertical", "change_s": 4.5, "name": "Centro vertical tipo Haas VF-2", "travel": [762.0, 406.0, 508.0], "rapid": 25400.0, "accel": 3000.0, "max_rpm": 8100.0, "power": 22400.0, "holder_diameter": 50.0, "jaw": 60.0, "jaw_width": 150.0}
 METALS = ("aluminum", "steel", "steel_hard", "stainless", "brass", "cast_iron")
 NOTE = ("Sigue el archivo real, movimiento a movimiento, en tres ejes y desde un lado, siempre sobre un bloque entero. No calcula vibraciones, flexión, calor ni desgaste, "
         "y no conoce tu máquina ni cómo has sujetado la pieza. No asegura que el programa sea seguro: la primera vez, prueba en vacío y con la mano en la parada.")

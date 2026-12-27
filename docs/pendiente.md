@@ -11,7 +11,7 @@ La rama `haas` trae la fresadora nueva; la une el orquestador.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. Unir a `main` la rama `auditoria`, que ya lleva `fuerza`, `instalador`, `haas` y el brazo de metal.
+1. Unir a `main` la rama `movil`: página del móvil y fresadora con el carrusel de verdad.
 2. Hecho: los hallazgos de [la auditoría](reports/auditoria-2026-12.md), salvo los que allí se explica por qué no.
 3. Hecho: comparar pantalla y datos en los bancos principales. *Falta repetirlo en la fresadora nueva.*
 4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.

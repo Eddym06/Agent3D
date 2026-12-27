@@ -1,7 +1,7 @@
 // haas/piezas.mjs
-// Materiales y piezas mecánicas procedurales para el centro de mecanizado vertical (tipo VF-2).
-// Reutiliza fresadora/piezas.mjs, torno/piezas.mjs y kit-impresora.mjs.
-// Unidades: mm, +Z arriba, +X derecha, frente en -Y.
+// Materiales y piezas mecánicas procedurales para el centro de mecanizado vertical (tipo VF-2 actual).
+// Reutiliza fresadora/piezas.mjs y kit-impresora.mjs.
+// Sin marcas, logotipos ni texto. Unidades: mm, +Z arriba, +X derecha, frente en -Y.
 
 import * as THREE from "three";
 import {
@@ -56,59 +56,68 @@ export {
 };
 
 // ============================================================================
-// Paleta de materiales: estética moderna de centro vertical industrial
-// Carcasa clara y gris oscuro carbón, acento rojo oscuro discreto, sin marcas.
+// Paleta de materiales VF-2 actual (2020+):
+// Chapa gris muy claro satinado + gris pizarra carbón + inox cepillado + acentos discretos.
+// Consolidada a 12 materiales reales para mantener el total de mallas <= 60.
 // ============================================================================
 export function crearMaterialesHaas() {
   const base = crearMaterialesFresadora();
   const shellLight = new THREE.MeshStandardMaterial({
     name: "shellLight",
-    color: 0xd2d5d7,
-    roughness: 0.42,
-    metalness: 0.08,
+    color: 0xd6d9db,
+    roughness: 0.38,
+    metalness: 0.06,
   });
   const shellCharcoal = new THREE.MeshStandardMaterial({
     name: "shellCharcoal",
-    color: 0x35393f,
-    roughness: 0.46,
-    metalness: 0.22,
+    color: 0x3e4248,
+    roughness: 0.44,
+    metalness: 0.18,
   });
   const redStripe = new THREE.MeshStandardMaterial({
     name: "redStripe",
-    color: 0xa62626,
+    color: 0xb82424,
     roughness: 0.36,
-    metalness: 0.12,
+    metalness: 0.10,
+  });
+  const greenBtn = new THREE.MeshStandardMaterial({
+    name: "greenBtn",
+    color: 0x268545,
+    roughness: 0.40,
+    metalness: 0.08,
   });
   const windowGlass = new THREE.MeshStandardMaterial({
     name: "windowGlass",
-    color: 0xdce6ee,
+    color: 0xdce8f0,
     roughness: 0.06,
-    metalness: 0.06,
+    metalness: 0.05,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.16,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const ledStrip = new THREE.MeshStandardMaterial({
     name: "ledStrip",
     color: 0xfafcff,
-    emissive: 0xeef5ff,
-    emissiveIntensity: 1.6,
+    emissive: 0xf2f6ff,
+    emissiveIntensity: 1.8,
     roughness: 0.2,
     metalness: 0.0,
   });
+  const coolantHose = new THREE.MeshStandardMaterial({
+    name: "coolantHose",
+    color: 0x2b5e82,
+    roughness: 0.48,
+    metalness: 0.08,
+  });
 
-  // Consolidamos alias hacia una paleta limpia (~10 materiales reales) para
-  // mantener las mallas totales muy por debajo del límite de 60.
   return {
     ...base,
-    // Estructurales y carcasa
     shellLight,
     shellLightMid: shellLight,
     shellCharcoal,
     shellDark: base.darkMetal,
     headCast: base.castIron,
-    // Metales unificados
     castIron: base.castIron,
     castIronDark: base.castIron,
     groundSteel: base.groundSteel,
@@ -118,23 +127,17 @@ export function crearMaterialesHaas() {
     darkMetal: base.darkMetal,
     darkMatte: shellCharcoal,
     rubber: base.darkMetal,
-    pocketNylon: shellCharcoal,
     bodyAccent: shellCharcoal,
-    // Acentos y ópticos
+    tealAccent: shellCharcoal,
     redStripe,
     brassNozzle: base.brassNozzle,
-    tealAccent: redStripe,
-    greenBtn: new THREE.MeshStandardMaterial({
-      name: "greenBtn",
-      color: 0x2e8546,
-      roughness: 0.42,
-      metalness: 0.08,
-    }),
     amberCollar: base.brassNozzle,
+    greenBtn,
     screenPanel: base.screenPanel,
     screenTrace: base.groundSteel,
     windowGlass,
     ledStrip,
+    coolantHose,
   };
 }
 
@@ -144,39 +147,27 @@ export function crearMaterialesHaas() {
 // La ranura en V de la brida está centrada EXACTAMENTE en z = -20.
 // ============================================================================
 export function addPortaherramientasCAT40(col, mats) {
-  // Perfil de revolución CAT40 en coordenadas [[r, z], ...]
-  // z = 0 es el plano de referencia (gauge line, r = 22.225 mm).
-  // Cono 7:24: r(z) = 22.225 - z * (7/48)  (a z = 68.2 mm, r ≈ 12.28 mm).
   const bodyPts = [
-    // Agujero interior inferior (desde r=7.5 en z=-70 hacia arriba)
     [7.5, -48.0],
     [7.5, -70.0],
-    // Cara inferior de la tuerca ER y bisel exterior
     [18.8, -70.0],
     [21.0, -67.8],
     [21.0, -50.2],
     [19.4, -48.5],
-    // Cuello cilíndrico entre tuerca y brida en V
     [19.4, -30.5],
     [22.5, -28.0],
-    // Brida CAT40 inferior (z = -28..-23.5, r max 31.65 <= 32)
     [31.0, -28.0],
     [31.65, -27.2],
     [31.65, -24.2],
-    // Ranura en V centrada EXACTAMENTE en z = -20 (fondo en r = 26.8 mm)
     [26.8, -20.8],
     [26.8, -19.2],
-    // Brida CAT40 superior (z = -16.5..-8)
     [31.65, -15.8],
     [31.65, -9.2],
     [30.6, -8.0],
-    // Escalón hacia el cono 7:24
     [23.3, -8.0],
     [22.225, 0.0],
-    // Cono 7:24 hacia arriba (z = 0..68.2)
     [12.3, 68.2],
     [11.0, 68.2],
-    // Tirante (pull stud / retention knob) z = 68.2..95.6
     [11.0, 71.0],
     [7.9, 71.0],
     [7.9, 78.5],
@@ -190,7 +181,6 @@ export function addPortaherramientasCAT40(col, mats) {
   const bodyGeo = revolucionZ(bodyPts, 28);
   col.add(mats.holderSteel, bodyGeo);
 
-  // Tuerca oscura con 6 facetas/ranuras para distinguir giro (z = -69.5..-50.5)
   const nutBand = revolucionZ([
     [19.2, -68.8],
     [21.4, -66.8],
@@ -199,7 +189,6 @@ export function addPortaherramientasCAT40(col, mats) {
   ], 12);
   col.add(mats.darkMetal, nutBand);
 
-  // Dos muescas oscuras asimétricas de chaveta en la brida CAT40 (evita pasar r=32)
   for (const s of [-1, 1]) {
     const slotW = s > 0 ? 11.2 : 13.0;
     const dog = cajaRedondeada(7.0, slotW, 14.0, 0.5, 1);
@@ -207,171 +196,200 @@ export function addPortaherramientasCAT40(col, mats) {
     col.add(mats.darkMetal, dog);
   }
 
-  // Anillo oscuro en el fondo del agujero central para dar profundidad
   const bore = cilindro(7.45, 7.45, 18.0, "z", 16);
   bore.translate(0, 0, -60.2);
   col.add(mats.darkMetal, bore);
 
-  // Collarín oscuro del tirante para contraste técnico
   const studRing = cilindro(10.8, 10.8, 2.2, "z", 16);
   studRing.translate(0, 0, 69.8);
   col.add(mats.darkMetal, studRing);
 }
 
 // ============================================================================
-// Funda individual del carrusel (pocket), boca hacia -Z en z = -88.
-// Pivota 90° en su z = 0 para guardarse.
-// Límites estrictos: z ∈ [-88, 12], x,y ∈ [-38, 38], <= 1.200 triángulos.
+// Carrusel paraguas horizontal de 20 herramientas (tipo VF-2 estándar)
+// Eje vertical Z. Local z = 0 es la línea de calibre del cono.
+// Contrato:
+// - 20 horquillas en radio 290 mm, la #0 en +X, abiertas hacia fuera.
+// - Abrazan la ranura en V (z = -20, fondo r = 26.8 mm) sin atravesar holder.
+// - A más de 95 mm del eje, NADA por encima de z = -5.
+// - Límites: x,y ∈ [-322, 322], z ∈ [-110, 330].
 // ============================================================================
-export function addFundaHerramienta(col, mats) {
-  // Cuerpo hueco tubular-cónico de nailon técnico (boca en z=-88, fondo cerrado arriba en z=0)
-  // Radio interior 24.5 mm para alojar limpiamente el cono CAT40 (r max 22.2 mm)
-  const sleevePts = [
-    [0.0, 0.0],
-    [25.5, 0.0],
-    [28.0, -3.5],
-    [28.0, -73.0],
-    [34.5, -75.5],
-    [35.8, -77.5],
-    [35.8, -86.2],
-    [34.0, -88.0],
-    [24.5, -88.0],
-    [24.5, -76.0],
-    [21.0, -10.0],
-    [0.0, -10.0],
+export function addCarruselParaguas20(col, mats, { radius = 290, pockets = 20 } = {}) {
+  // 1. Plato principal de aluminio mecanizado (r <= 253 para librar holgadamente el cono y la brida en r=290±32)
+  // Espesor z ∈ [-16.5, -6.5] -> estrictamente <= -5!
+  const platePts = [
+    [48.0, -16.5],
+    [248.0, -16.5],
+    [252.0, -14.5],
+    [252.0, -8.5],
+    [248.0, -6.5],
+    [136.0, -6.5],
+    [132.0, -8.5],
+    [94.0, -8.5],
+    [94.0, -6.5],
+    [48.0, -6.5],
   ];
-  const sleeveGeo = revolucionZ(sleevePts, 20);
-  col.add(mats.pocketNylon, sleeveGeo);
+  col.add(mats.groundSteel, revolucionZ(platePts, 60));
 
-  // Labio metálico protector en la boca de la funda (z = -87.8..-82.0)
-  const rimPts = [
-    [24.6, -87.6],
-    [35.9, -87.6],
-    [36.2, -85.0],
-    [36.2, -82.0],
-    [34.8, -82.0],
-    [34.8, -85.8],
-    [24.6, -85.8],
+  // 2. Anillo cilíndrico negro característico debajo del centro (visto desde abajo, como en las fotos reales)
+  const lowerRingPts = [
+    [94.0, -56.0],
+    [108.0, -56.0],
+    [110.0, -54.0],
+    [110.0, -16.5],
+    [94.0, -16.5],
   ];
-  col.add(mats.pocketNylon, revolucionZ(rimPts, 20));
+  col.add(mats.darkMetal, revolucionZ(lowerRingPts, 36));
 
-  // Orejetas superiores de articulación (z = -2..11.5) que se conectan al carrusel
-  for (const sy of [-1, 1]) {
-    const ear = cajaRedondeada(18.0, 6.2, 13.5, 1.4, 1);
-    ear.translate(0, sy * 13.5, 4.7);
-    col.add(mats.pocketNylon, ear);
+  // Tornillos del cubo inferior (6 pernos Allen alrededor de r = 72)
+  const centerDisk = cilindro(88, 88, 8, "z", 28);
+  centerDisk.translate(0, 0, -20.5);
+  col.add(mats.shellCharcoal, centerDisk);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI * 2) / 6;
+    const b = cilindro(6.0, 6.0, 7.0, "z", 6);
+    b.translate(Math.cos(a) * 62, Math.sin(a) * 62, -26.0);
+    col.add(mats.darkMetal, b);
   }
-  const pivotPin = cilindro(4.2, 4.2, 36.0, "y", 10);
-  pivotPin.translate(0, 0, 5.5);
-  col.add(mats.groundSteel, pivotPin);
+
+  // 3. Cubo central superior (r <= 88 < 95!) que acopla hacia arriba con shuttle
+  const hubPts = [
+    [0.0, -6.5],
+    [86.0, -6.5],
+    [86.0, 8.0],
+    [68.0, 12.0],
+    [68.0, 26.0],
+    [42.0, 30.0],
+    [42.0, 84.0],
+    [36.0, 88.0],
+    [0.0, 88.0],
+  ];
+  col.add(mats.darkMetal, revolucionZ(hubPts, 28));
+
+  // Anillo protector / pista de resortes en el plato (r = 166..182, z = -16.8..-6.0 -> bajo z=-5)
+  const springRing = revolucionZ([
+    [164.0, -6.5],
+    [176.0, -6.5],
+    [176.0, -16.8],
+    [164.0, -16.8],
+  ], 40);
+  col.add(mats.shellCharcoal, springRing);
+
+  // 4. Veinte horquillas extractoras radiales en r = 290, #0 en +X, abiertas hacia +X (radialmente hacia fuera)
+  // Ranura en V de holder: z = -20, fondo r = 26.8 mm (z=-20.8..-19.2), se ensancha a r=31.65 en z=-24.2 y -15.8.
+  // Arco interior en U de radio uniforme 33.0 mm (libra holgado la brida 31.65 y el bloque dog 31.4)
+  const rIn = 33.0;
+  const rOut = 39.5;
+  const forkShape = new THREE.Shape();
+  // En coords locales de la horquilla: (0,0) = eje de la herramienta, +X = hacia fuera del carrusel
+  forkShape.moveTo(22.0, rOut);
+  forkShape.lineTo(-42.0, 36.0);
+  forkShape.lineTo(-46.0, 22.0);
+  forkShape.lineTo(-46.0, -22.0);
+  forkShape.lineTo(-42.0, -36.0);
+  forkShape.lineTo(22.0, -rOut);
+  forkShape.lineTo(26.5, -36.0);
+  forkShape.lineTo(22.0, -rIn);
+  forkShape.lineTo(0.0, -rIn);
+  const segs = 16;
+  for (let i = 0; i <= segs; i++) {
+    const a = -Math.PI * 0.5 + (Math.PI * i) / segs;
+    const ang = Math.PI - a;
+    forkShape.lineTo(Math.cos(ang) * rIn, Math.sin(ang) * rIn);
+  }
+  forkShape.lineTo(22.0, rIn);
+  forkShape.lineTo(26.5, 36.0);
+  forkShape.closePath();
+
+  const forkBaseGeo = extruirZ(forkShape, 2.2, 0.2, 1, 8);
+  forkBaseGeo.translate(0, 0, -21.1); // z ∈ [-21.3, -18.7] centrado en z = -20
+
+  // Geometría del brazo conector superior entre el plato (r=240) y el dorso de la horquilla (r=246)
+  // Se mantiene en z ∈ [-16.5, -7.5] (estrictamente <= -5)
+  const clampGeo = cajaRedondeada(26, 26, 9.0, 1.5, 1);
+  // Muelle / varilla radial decorativa sobre el plato (entre r=178 y r=238, z=-18.5)
+  const springGeo = cilindro(4.2, 4.2, 44, "x", 8);
+
+  for (let i = 0; i < pockets; i++) {
+    const a = (i * Math.PI * 2) / pockets;
+    const fx = Math.cos(a) * radius;
+    const fy = Math.sin(a) * radius;
+
+    const fg = forkBaseGeo.clone();
+    fg.rotateZ(a);
+    fg.translate(fx, fy, 0);
+    col.add(mats.groundSteel, fg);
+
+    // Soporte oscuro atornillado en la cola de la horquilla (r = 238, z = -12.0..-21.0)
+    const cg = clampGeo.clone();
+    cg.rotateZ(a);
+    cg.translate(Math.cos(a) * 238, Math.sin(a) * 238, -12.0);
+    col.add(mats.darkMetal, cg);
+
+    // Varilla/muelle de retención bajo el plato (da el aspecto real de carrusel VF-2 desde abajo)
+    if (i % 2 === 0) {
+      const sg = springGeo.clone();
+      sg.rotateZ(a);
+      sg.translate(Math.cos(a) * 204, Math.sin(a) * 204, -18.5);
+      col.add(mats.darkMetal, sg);
+    }
+
+    // Dos pernos de horquilla (solo visibles bajo el plato)
+    const b1 = cilindro(3.8, 3.8, 4.5, "z", 6);
+    b1.translate(Math.cos(a) * 244 + Math.sin(a) * 9, Math.sin(a) * 244 - Math.cos(a) * 9, -23.0);
+    col.add(mats.darkMetal, b1);
+  }
 }
 
 // ============================================================================
-// Brazo doble del cambiador SMTC en posición de agarre (alargado en X).
-// Simétrico al girar 180° en Z. Garras centradas en x = ±280, y = 0, z = 0.
-// Límites: z >= -14, x ∈ [-335, 335], y ∈ [-60, 60].
+// Cubierta telescópica de acero inoxidable (láminas escalonadas + rascadores oscuros)
 // ============================================================================
-export function addBrazoDobleCambio(col, mats) {
-  // Perfil XY del brazo mecanizado con dos bocas en C abiertas en ±Y opuestos (forma en S clásica SMTC)
-  // Cada garra abraza el fondo de la ranura en V (r ≈ 26.8 mm). Dejamos r_inner = 27.6 mm (0.8 mm holgura limpia).
-  const halfSpan = 280;
-  const rInner = 27.6;
-  const rOuter = 50.0;
+export function addCubiertaTelescopicaZ(
+  col,
+  mats,
+  { cx = 0, frontY = 408, width = 380, zBot = 820, zTop = 2120, leaves = 7 }
+) {
+  const hTotal = zTop - zBot;
+  const leafH = hTotal / leaves;
+  for (let i = 0; i < leaves; i++) {
+    const z0 = zBot + i * leafH;
+    const stepY = frontY - (leaves - 1 - i) * 1.8;
+    const plate = cajaRedondeada(width, 8, leafH + 12, 1.5, 1);
+    plate.translate(cx, stepY, z0 + leafH * 0.5);
+    col.add(mats.groundSteel, plate);
 
-  // Viga central recta simétrica entre x = -238 y x = +238
-  const barProf = new THREE.Shape();
-  barProf.moveTo(-244, -26);
-  barProf.lineTo(-190, -34);
-  barProf.lineTo(-56, -38);
-  barProf.lineTo(0, -48);
-  barProf.lineTo(56, -38);
-  barProf.lineTo(190, -34);
-  barProf.lineTo(244, -26);
-  barProf.lineTo(244, 26);
-  barProf.lineTo(190, 34);
-  barProf.lineTo(56, 38);
-  barProf.lineTo(0, 48);
-  barProf.lineTo(-56, 38);
-  barProf.lineTo(-190, 34);
-  barProf.lineTo(-244, 26);
-  barProf.closePath();
-
-  const barGeo = extruirZ(barProf, 22.0, 1.5, 2, 10);
-  barGeo.translate(0, 0, -11.0);
-  col.add(mats.armAluminum, barGeo);
-
-  // Rebajes oscuros decorativos / aligeramiento en ambas caras del brazo (simétricos)
+    // Labio / rascador negro horizontal en el borde superior de cada lámina
+    const wiper = cajaRedondeada(width + 4, 10, 6, 0.8, 1);
+    wiper.translate(cx, stepY - 1.5, z0 + leafH);
+    col.add(mats.darkMetal, wiper);
+  }
+  // Marcos laterales verticales de chapa oscura
   for (const sx of [-1, 1]) {
-    const pocket = cajaRedondeada(112, 34, 24.0, 6.0, 2);
-    pocket.translate(sx * 136, 0, 0);
-    col.add(mats.darkMetal, pocket);
-
-    // Perno de fijación y émbolo de retención a lo largo de la pala
-    for (const px of [98, 174]) {
-      const bolt = cilindro(4.2, 4.2, 25.2, "z", 12);
-      bolt.translate(sx * px, 0, 0);
-      col.add(mats.darkMetal, bolt);
-    }
+    const trim = cajaRedondeada(18, 34, hTotal + 16, 2, 1);
+    trim.translate(cx + sx * (width * 0.5 + 8), frontY + 4, zBot + hTotal * 0.5);
+    col.add(mats.shellCharcoal, trim);
   }
+}
 
-  // Dos garras en C centradas en x = ±280 (rotadas 180° entre sí para abrazar al girar)
-  for (const side of [-1, 1]) {
-    const clawShape = new THREE.Shape();
-    const startA = -Math.PI * 0.42;
-    const endA = Math.PI * 0.72;
-    const segs = 18;
-    for (let i = 0; i <= segs; i++) {
-      const a = startA + (endA - startA) * (i / segs);
-      const px = Math.cos(a) * rOuter;
-      const py = Math.sin(a) * rOuter;
-      if (i === 0) clawShape.moveTo(px, py);
-      else clawShape.lineTo(px, py);
-    }
-    for (let i = segs; i >= 0; i--) {
-      const a = startA + (endA - startA) * (i / segs);
-      clawShape.lineTo(Math.cos(a) * rInner, Math.sin(a) * rInner);
-    }
-    clawShape.closePath();
+export function addCubiertaTelescopicaX(
+  col,
+  mats,
+  { xStart, xEnd, cy = 0, zBase = 710, depthY = 460, leaves = 4 }
+) {
+  const dir = xEnd >= xStart ? 1 : -1;
+  const span = Math.abs(xEnd - xStart);
+  const leafW = span / leaves;
+  for (let i = 0; i < leaves; i++) {
+    const lx = xStart + dir * (i + 0.5) * leafW;
+    const lz = zBase + (leaves - 1 - i) * 5.0;
+    const plate = cajaRedondeada(leafW + 10, depthY, 12, 1.5, 1);
+    plate.translate(lx, cy, lz);
+    col.add(mats.shellCharcoal, plate);
 
-    const clawGeo = extruirZ(clawShape, 22.0, 1.4, 2, 12);
-    clawGeo.translate(0, 0, -11.0);
-    if (side < 0) clawGeo.rotateZ(Math.PI);
-    clawGeo.translate(side * halfSpan, 0, 0);
-    col.add(mats.armAluminum, clawGeo);
-
-    // Uñas / pastillas oscuras de desgaste dentro de cada garra (r >= 27.3)
-    const padAngle = 0.0;
-    const pad = cajaRedondeada(10.0, 18.0, 15.0, 1.2, 1);
-    const pr = rInner + 6.5;
-    pad.translate(side * (halfSpan - Math.cos(padAngle) * pr), side * Math.sin(padAngle) * pr, 0);
-    col.add(mats.darkMetal, pad);
-
-    // Dedo/resorte de bloqueo en el dorso de la garra
-    const latch = cajaRedondeada(16.0, 12.0, 12.0, 1.5, 1);
-    latch.translate(side * (halfSpan + 36.0), side * 24.0, 0);
-    col.add(mats.redStripe, latch);
+    const wiper = cajaRedondeada(6, depthY + 4, 14, 0.8, 1);
+    wiper.translate(lx + dir * (leafW * 0.5), cy, lz + 2);
+    col.add(mats.darkMetal, wiper);
   }
-
-  // Cubo central reforzado y eje vertical que sube hacia el interior de changer
-  // (Al bajar 115 mm en la pose 5, la cima en zLocal=195 queda en world z=1570,
-  //  todavía dentro del cuerpo del cambiador que empieza en z=1532.)
-  const hubBot = cilindro(46, 48, 22, "z", 28);
-  hubBot.translate(0, 0, 0);
-  col.add(mats.darkMetal, hubBot);
-
-  const hubCap = cilindro(28, 32, 6, "z", 20);
-  hubCap.translate(0, 0, -10.2); // z min = -13.2 >= -14
-  col.add(mats.darkMetal, hubCap);
-
-  // Eje cilíndrico rectificado (r = 26 mm, cabe holgado en el orificio r = 34 mm de changer)
-  const shaft = cilindro(26, 26, 190, "z", 24);
-  shaft.translate(0, 0, 105); // zLocal: 10..200 -> world: 1500..1690 (baja -115 -> 1385..1575)
-  col.add(mats.groundSteel, shaft);
-
-  // Anillo indicador / chavetero superior
-  const collar = cilindro(27.5, 27.5, 8, "z", 24);
-  collar.translate(0, 0, 20);
-  col.add(mats.darkMetal, collar);
 }
 
 // ============================================================================
@@ -381,16 +399,15 @@ export function addBrazoDobleCambio(col, mats) {
 export function addBoquillaRefrigeranteExacta(
   col,
   mats,
-  { base, tip, aim, rBase = 8.0, rTip = 4.2, segCount = 5 }
+  { base, tip, aim, rBase = 6.8, rTip = 4.0, segCount = 5 }
 ) {
   const p0 = new THREE.Vector3(...base);
   const pTip = new THREE.Vector3(...tip);
   const pAim = new THREE.Vector3(...aim);
   const aimDir = pAim.clone().sub(pTip).normalize();
 
-  // Punto de control intermedio alineado hacia atrás desde la boquilla para que el último tramo apunte EXACTO
   const mid1 = p0.clone().lerp(pTip, 0.45);
-  const mid2 = pTip.clone().addScaledVector(aimDir, -24.0);
+  const mid2 = pTip.clone().addScaledVector(aimDir, -22.0);
   const curve = new THREE.CatmullRomCurve3([p0, mid1, mid2, pTip]);
   const up = new THREE.Vector3(0, 1, 0);
 
@@ -402,20 +419,19 @@ export function addBoquillaRefrigeranteExacta(
     const dir = b.clone().sub(a);
     const len = dir.length();
     const u = dir.clone().normalize();
-    const r0 = rBase + (rTip * 1.35 - rBase) * t0;
-    const r1 = rBase + (rTip * 1.35 - rBase) * t1;
+    const r0 = rBase + (rTip * 1.3 - rBase) * t0;
+    const r1 = rBase + (rTip * 1.3 - rBase) * t1;
     const q = new THREE.Quaternion().setFromUnitVectors(up, u);
-    const seg = new THREE.CylinderGeometry(r1 * 1.05, r0 * 0.85, len + 2.0, 14);
+    const seg = new THREE.CylinderGeometry(r1 * 1.05, r0 * 0.88, len + 2.0, 12);
     seg.applyQuaternion(q);
     const c = a.clone().lerp(b, 0.5);
     seg.translate(c.x, c.y, c.z);
-    col.add(i % 2 === 0 ? mats.shellCharcoal : mats.armAluminum, seg);
+    col.add(i % 2 === 0 ? mats.coolantHose : mats.darkMetal, seg);
   }
 
-  // Boquilla final de latón: su cara de salida queda EXACTAMENTE en tip[] mirando a aim[]
-  const nozLen = 14.0;
+  const nozLen = 13.0;
   const qNoz = new THREE.Quaternion().setFromUnitVectors(up, aimDir);
-  const noz = new THREE.CylinderGeometry(rTip, rTip * 1.45, nozLen, 16);
+  const noz = new THREE.CylinderGeometry(rTip, rTip * 1.4, nozLen, 14);
   noz.applyQuaternion(qNoz);
   const cNoz = pTip.clone().addScaledVector(aimDir, -nozLen * 0.5);
   noz.translate(cNoz.x, cNoz.y, cNoz.z);
@@ -423,22 +439,22 @@ export function addBoquillaRefrigeranteExacta(
 }
 
 // ============================================================================
-// Sinfín helicoidal de virutas dentro de la canaleta del chip pan
+// Sinfín helicoidal de virutas
 // ============================================================================
 export function addSinfinVirutas(
   col,
   mats,
-  { xStart = -760, xEnd = 900, y = -280, z = 195, rShaft = 16, rFlight = 54, pitch = 110 }
+  { xStart = -880, xEnd = 680, y = -290, z = 195, rShaft = 16, rFlight = 50, pitch = 115 }
 ) {
   const len = xEnd - xStart;
   const xMid = (xStart + xEnd) / 2;
-  const shaft = cilindro(rShaft, rShaft, len, "x", 16);
+  const shaft = cilindro(rShaft, rShaft, len, "x", 14);
   shaft.translate(xMid, y, z);
   col.add(mats.darkMetal, shaft);
 
   const turns = len / pitch;
-  const segsPerTurn = 10;
-  const total = Math.max(20, Math.floor(turns * segsPerTurn));
+  const segsPerTurn = 9;
+  const total = Math.max(18, Math.floor(turns * segsPerTurn));
   const pts = [];
   for (let i = 0; i <= total; i++) {
     const t = i / segsPerTurn;
@@ -447,135 +463,208 @@ export function addSinfinVirutas(
     pts.push(new THREE.Vector3(x, y + Math.cos(a) * (rFlight * 0.78), z + Math.sin(a) * (rFlight * 0.78)));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
-  const spiral = new THREE.TubeGeometry(curve, total * 2, 10.5, 6, false);
+  const spiral = new THREE.TubeGeometry(curve, total * 2, 9.5, 6, false);
   col.add(mats.castIron, spiral);
 }
 
 // ============================================================================
-// Panel de control moderno en brazo articulado a la derecha (SIN texto ni logos)
+// Panel de control estilo VF-2 actual (NGC) montado SOBRE LA CARA DEL ALA DERECHA
+// (x ≈ 560..1010, z ≈ 1000..1750, inclinado ligeramente hacia el operario).
+// Sin marca, logotipo ni texto.
 // ============================================================================
-export function addPanelControlBrazo(col, mats, { anchorX = 1035, anchorY = -720, anchorZ = 1680 }) {
-  // Brida de anclaje al lateral derecho del panel frontal
-  const basePlate = cajaRedondeada(26, 44, 150, 5.0, 2);
-  basePlate.translate(anchorX, anchorY + 8, anchorZ);
-  col.add(mats.shellCharcoal, basePlate);
-
-  // Brazo pivotante horizontal + codo que lleva la consola hacia delante (-Y) y ligeramente al centro
-  const pX = 1175;
-  const pY = -915;
-  const pZ = 1495;
-  const armPts = [
-    [anchorX + 6, anchorY - 4, anchorZ + 18],
-    [anchorX + 95, anchorY - 68, anchorZ + 12],
-    [pX, anchorY - 125, anchorZ - 18],
-    [pX, pY + 55, pZ + 170],
-  ];
-  col.add(mats.shellCharcoal, tuboCurvo(armPts, 24, 18, 12));
-
-  // Articulación superior de giro detrás del panel
-  const joint = cilindro(30, 30, 52, "z", 18);
-  joint.translate(pX, pY + 50, pZ + 140);
-  col.add(mats.darkMetal, joint);
-
-  // Colocación del cuerpo del panel orientado ligeramente hacia el operario
-  const yaw = -0.34;
+export function addPanelControlNGC(col, mats, { centerX = 785, frontY = -936, centerZ = 1390 } = {}) {
+  const yaw = -0.10;
   const place = (g, lx = 0, ly = 0, lz = 0) => {
     g.translate(lx, ly, lz);
     g.rotateZ(yaw);
-    g.translate(pX, pY, pZ);
+    g.translate(centerX, frontY, centerZ);
     return g;
   };
 
-  // Carcasa trasera/lateral redondeada (gris claro + banda oscura)
-  const shellW = 300;
-  const shellH = 440;
-  const shellD = 78;
-  const pShell = extruirY(rectRedondeado(shellW, shellH, 24), shellD, 8.0, 2, 12);
-  col.add(mats.shellLight, place(pShell, 0, 14, 0));
+  // Carcasa principal integrada a la cara del ala derecha
+  const shellW = 446;
+  const shellH = 660;
+  const shellD = 94;
+  const pShell = extruirY(rectRedondeado(shellW, shellH, 14), shellD, 5.0, 2, 10);
+  col.add(mats.shellLight, place(pShell, 0, -40, 20));
 
-  // Bisel frontal gris oscuro carbón
-  const pBezel = extruirY(rectRedondeado(shellW - 22, shellH - 22, 16), 16, 3.0, 2, 10);
-  col.add(mats.shellCharcoal, place(pBezel, 0, -24, 0));
+  // Brazo/respaldo oscuro sólido que pega el panel inclinado a la chapa del ala
+  const backMount = cajaRedondeada(410, 46, 610, 10, 2);
+  backMount.translate(centerX, frontY + 12, centerZ + 18);
+  col.add(mats.shellCharcoal, backMount);
 
-  // Franja roja superior de acento (sin texto ni marca)
-  const topStripe = cajaRedondeada(shellW - 46, 6.0, 8.0, 1.5, 1);
-  col.add(mats.redStripe, place(topStripe, 0, -33.2, shellH / 2 - 26));
+  // Placa frontal de acero inoxidable cepillado
+  const face = cajaRedondeada(shellW - 18, 12, shellH - 24, 7, 2);
+  col.add(mats.groundSteel, place(face, 0, -88, 22));
 
-  // Pantalla panorámica superior de vidrio oscuro
-  const scr = cajaRedondeada(236, 6.0, 162, 6.0, 2);
-  col.add(mats.screenPanel, place(scr, 0, -32.2, 106));
+  // Franja roja fina superior de acento (sin rectángulo grueso ni logo)
+  const accent = cajaRedondeada(shellW - 44, 3, 7, 1, 1);
+  col.add(mats.redStripe, place(accent, 0, -95.2, 326));
 
-  // Gráficos geométricos minimalistas de interfaz CNC (sin letras ni logotipos)
-  const hdrBar = cajaRedondeada(222, 2.0, 12, 1.0, 1);
-  col.add(mats.screenTrace, place(hdrBar, 0, -35.4, 174));
+  // --- Columna izquierda de mandos (2 botones, seta sobre amarillo, volante, 2 botones) ---
+  const colX = -152;
+  // Power On (verde) / Power Off (rojo)
+  const pwrOn = cilindro(13, 14, 11, "y", 16);
+  col.add(mats.greenBtn, place(pwrOn, colX - 24, -98, 240));
+  const pwrOff = cilindro(13, 14, 11, "y", 16);
+  col.add(mats.redStripe, place(pwrOff, colX + 24, -98, 240));
+
+  // Seta roja de emergencia con collar amarillo grande
+  const eCollar = cilindro(31, 31, 7, "y", 20);
+  col.add(mats.amberCollar, place(eCollar, colX, -96, 146));
+  const eStem = cilindro(11, 11, 14, "y", 16);
+  col.add(mats.darkMetal, place(eStem, colX, -103, 146));
+  const eHead = cilindro(22, 18, 13, "y", 20);
+  col.add(mats.redStripe, place(eHead, colX, -111, 146));
+
+  // Volante MPG (Handle Jog) plateado
+  const dialBase = cilindro(38, 40, 12, "y", 24);
+  col.add(mats.darkMetal, place(dialBase, colX, -99, 24));
+  const dialKnob = cilindro(33, 33, 12, "y", 24);
+  col.add(mats.groundSteel, place(dialKnob, colX, -107, 24));
+  const dialCrank = cilindro(6, 6, 18, "y", 12);
+  col.add(mats.darkMetal, place(dialCrank, colX - 16, -116, 14));
+
+  // Cycle Start (verde) / Feed Hold (rojo)
+  const startBtn = cilindro(14, 15, 12, "y", 16);
+  col.add(mats.greenBtn, place(startBtn, colX - 24, -98, -104));
+  const holdBtn = cilindro(14, 15, 12, "y", 16);
+  col.add(mats.redStripe, place(holdBtn, colX + 24, -98, -104));
+
+  // --- Pantalla grande arriba que ocupa casi todo el ancho útil ---
+  const scrW = 290;
+  const scrH = 260;
+  const scrX = 56;
+  const scrZ = 176;
+  const scrBezel = cajaRedondeada(scrW + 14, 7, scrH + 14, 5, 1);
+  col.add(mats.darkMetal, place(scrBezel, scrX, -94, scrZ));
+  const scr = cajaRedondeada(scrW, 5, scrH, 3, 1);
+  col.add(mats.screenPanel, place(scr, scrX, -96.5, scrZ));
+  // Trazos geométricos mínimos de UI CNC (sin texto)
+  const topBar = cajaRedondeada(scrW - 18, 2, 16, 1, 1);
+  col.add(mats.screenTrace, place(topBar, scrX, -99.8, scrZ + scrH * 0.5 - 18));
   for (let i = 0; i < 4; i++) {
-    const row = cajaRedondeada(112, 2.0, 11, 1.0, 1);
-    col.add(i === 0 ? mats.tealAccent : mats.screenTrace, place(row, -50, -35.4, 146 - i * 24));
+    const row = cajaRedondeada(128, 2, 14, 1, 1);
+    col.add(i === 0 ? mats.greenBtn : mats.screenTrace, place(row, scrX - 66, -99.8, scrZ + 62 - i * 34));
   }
-  const plotFrame = cajaRedondeada(82, 2.0, 86, 2.0, 1);
-  col.add(mats.shellDark, place(plotFrame, 64, -35.0, 108));
-  const plotLine = cajaRedondeada(56, 2.0, 5.0, 1.0, 1);
-  col.add(mats.tealAccent, place(plotLine, 64, -35.8, 106));
+  const plot = cajaRedondeada(106, 2, 134, 2, 1);
+  col.add(mats.shellCharcoal, place(plot, scrX + 74, -99.4, scrZ - 8));
 
-  // Teclado numérico/membrana en matriz ordenada (sin texto)
-  for (let r = 0; r < 5; r++) {
-    for (let c = 0; c < 6; c++) {
-      const btn = cajaRedondeada(22, 7.0, 18, 2.0, 1);
-      const isAccent = (r === 0 && c < 2) || (r === 4 && c === 5);
-      col.add(
-        isAccent ? mats.shellLightMid : mats.shellDark,
-        place(btn, -98 + c * 28, -33.0, -6 - r * 26)
-      );
+  // --- Teclado completo debajo de la pantalla ---
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 9; c++) {
+      const btn = cajaRedondeada(22, 7, 20, 2, 1);
+      const mat =
+        r === 0 && c === 0
+          ? mats.redStripe
+          : (r === 1 && c < 4) || (r === 2 && c > 5)
+            ? mats.shellLight
+            : mats.shellCharcoal;
+      col.add(mat, place(btn, -78 + c * 33.5, -97.5, 4 - r * 30.5));
     }
   }
 
-  // Rueda MPG / volante de jog grande a la derecha
-  const dialBase = cilindro(36, 38, 12, "y", 24);
-  col.add(mats.darkMetal, place(dialBase, 92, -34.0, -48));
-  const dialKnob = cilindro(31, 31, 10, "y", 24);
-  col.add(mats.groundSteel, place(dialKnob, 92, -41.0, -48));
-  const dialCap = cilindro(24, 24, 4, "y", 20);
-  col.add(mats.shellCharcoal, place(dialCap, 92, -46.0, -48));
+  // --- Bandeja con ranuras debajo del panel ---
+  const trayBase = cajaRedondeada(390, 128, 12, 2, 1);
+  col.add(mats.groundSteel, place(trayBase, 0, -90, -342));
+  const trayBack = cajaRedondeada(390, 12, 48, 2, 1);
+  col.add(mats.shellCharcoal, place(trayBack, 0, -32, -318));
+  for (let i = 0; i < 6; i++) {
+    const slot = cajaRedondeada(34, 24, 5, 1, 1);
+    col.add(mats.darkMetal, place(slot, -140 + i * 56, -126, -335));
+  }
+  // Manguera negra colgando bajo el panel (foto 01)
+  const hosePts = [
+    [-168, -68, -348],
+    [-176, -92, -520],
+    [-170, -96, -740],
+    [-152, -78, -820],
+    [-132, -58, -730],
+    [-124, -46, -520],
+    [-120, -40, -348],
+  ];
+  const hPtsWorld = hosePts.map(([lx, ly, lz]) => {
+    const v = new THREE.Vector3(lx, ly, lz).applyAxisAngle(new THREE.Vector3(0, 0, 1), yaw);
+    return [v.x + centerX, v.y + frontY, v.z + centerZ];
+  });
+  col.add(mats.darkMetal, tuboCurvo(hPtsWorld, 6.2, 32, 7));
 
-  // Dos potenciómetros pequeños de avance / husillo
-  for (const ox of [72, 112]) {
-    const pot = cilindro(10, 11, 14, "y", 16);
-    col.add(mats.darkMetal, place(pot, ox, -38.0, -108));
+  // Torreta luminosa verde discreta encima del panel (dentro de z <= 1850)
+  const beaconBase = cilindro(15, 18, 16, "z", 14);
+  col.add(mats.darkMetal, place(beaconBase, 184, -44, 358));
+  const beaconTop = cilindro(14, 14, 32, "z", 14);
+  col.add(mats.greenBtn, place(beaconTop, 184, -44, 380));
+}
+
+// ============================================================================
+// Estante del ala izquierda según foto 01:
+// - Chapa clara con estante estrecho arriba (soporte portaherramientas)
+// - Bandeja grande con frente inclinado a media altura
+// - Manguera de aire rizada negra colgando hacia abajo
+// ============================================================================
+export function addEstanteIzquierdo(col, mats, { x = -815, frontY = -936 } = {}) {
+  // 1. Estante estrecho superior (soporte para portaherramientas)
+  const rackTop = cajaRedondeada(460, 118, 92, 8, 2);
+  rackTop.translate(x, frontY - 58, 1465);
+  col.add(mats.shellLight, rackTop);
+  const rackLip = cajaRedondeada(462, 16, 36, 3, 1);
+  rackLip.translate(x, frontY - 110, 1495);
+  col.add(mats.shellLight, rackLip);
+  for (let i = 0; i < 6; i++) {
+    const hole = cilindro(18, 18, 8, "z", 12);
+    hole.translate(x - 175 + i * 70, frontY - 58, 1510);
+    col.add(mats.darkMetal, hole);
   }
 
-  // Botón verde de arranque (Cycle Start) y rojo de parada (Feed Hold)
-  const startBtn = cajaRedondeada(34, 9.0, 26, 3.0, 1);
-  col.add(mats.greenBtn, place(startBtn, -96, -34.0, -166));
-  const holdBtn = cajaRedondeada(34, 9.0, 26, 3.0, 1);
-  col.add(mats.redStripe, place(holdBtn, -48, -34.0, -166));
+  // 2. Franja roja fina decorativa (NO rectángulo grande ni texto/marca)
+  const thinStripe = cajaRedondeada(460, 6, 8, 1, 1);
+  thinStripe.translate(x, frontY - 2, 1665);
+  col.add(mats.redStripe, thinStripe);
 
-  // Seta roja de parada de emergencia con collar ámbar
-  const eCollar = cilindro(24, 24, 6, "y", 20);
-  col.add(mats.amberCollar, place(eCollar, 24, -33.0, -166));
-  const eStem = cilindro(11, 11, 14, "y", 16);
-  col.add(mats.darkMetal, place(eStem, 24, -40.0, -166));
-  const eHead = cilindro(21, 17, 12, "y", 20);
-  col.add(mats.redStripe, place(eHead, 24, -49.0, -166));
+  // 3. Bandeja grande a media altura con frente inclinado (foto 01 y 02)
+  const shelfW = 460;
+  const shelfTop = cajaRedondeada(shelfW, 250, 14, 3, 1);
+  shelfTop.translate(x, frontY - 125, 1082);
+  col.add(mats.groundSteel, shelfTop);
+  const trayBot = cajaRedondeada(shelfW, 240, 14, 3, 1);
+  trayBot.translate(x, frontY - 120, 818);
+  col.add(mats.shellLight, trayBot);
 
-  // Tapa trasera del panel de control (vista trasera 3/4)
-  const rearBox = cajaRedondeada(180, 28, 260, 10.0, 2);
-  col.add(mats.shellCharcoal, place(rearBox, 0, 56, 20));
-  for (const rz of [-40, -24, -8, 8, 24]) {
-    const slat = cajaRedondeada(140, 6.0, 6.0, 1.0, 1);
-    col.add(mats.shellDark, place(slat, 0, 70, rz));
+  // Laterales trapezoidales del compartimento de la bandeja (conectan hacia -Y desde frontY)
+  // extruirX mapea shape.x -> Y, shape.y -> +Z.
+  const sideProf = new THREE.Shape();
+  sideProf.moveTo(0, 0);
+  sideProf.lineTo(-240, 0);
+  sideProf.lineTo(-240, 72);
+  sideProf.lineTo(-190, 264);
+  sideProf.lineTo(0, 264);
+  sideProf.closePath();
+  for (const sx of [-1, 1]) {
+    const sideGeo = extruirX(sideProf, 14, 1.5, 1, 4);
+    sideGeo.translate(x + sx * (shelfW * 0.5 - 7), frontY, 818);
+    col.add(mats.shellLight, sideGeo);
   }
+  // Frente inclinado de la bandeja inferior
+  const frontLip = cajaRedondeada(shelfW, 14, 86, 3, 1);
+  frontLip.rotateX(0.28);
+  frontLip.translate(x, frontY - 236, 852);
+  col.add(mats.shellLight, frontLip);
 
-  // Barra lateral de sujeción bajo la pantalla
-  const grip = tuboCurvo(
-    [
-      [-120, -40, -220],
-      [-120, -68, -220],
-      [120, -68, -220],
-      [120, -40, -220],
-    ],
-    8.5,
-    18,
-    10
-  );
-  col.add(mats.groundSteel, place(grip, 0, 0, 0));
+  // 4. Manguera de aire rizada negra en espiral limpia (foto 01 y 02)
+  const pts = [];
+  const coilTurns = 11;
+  const steps = 110;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const baseX = x + 225 - t * 260;
+    const baseY = frontY - 38;
+    const baseZ = 825 - Math.sin(t * Math.PI) * 515 - t * 340;
+    const ang = t * Math.PI * 2 * coilTurns;
+    pts.push([
+      baseX,
+      baseY - 20 + Math.cos(ang) * 20,
+      Math.max(115, baseZ + Math.sin(ang) * 20),
+    ]);
+  }
+  col.add(mats.darkMetal, tuboCurvo(pts, 6.2, 180, 6));
 }

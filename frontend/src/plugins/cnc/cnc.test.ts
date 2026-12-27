@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Cut } from "./state";
-import { choreography, pockets } from "./vertical";
+import { BARE, choreography, facing } from "./vertical";
 
 /** Dos movimientos (2 s cada uno) y dos celdas que bajan en 1 s y 3 s. */
 function file(): ArrayBuffer {
@@ -34,15 +34,14 @@ describe("material que queda", () => {
 });
 
 describe("cambio de herramienta", () => {
-  it("empieza y acaba con la herramienta en el husillo y el brazo aparcado", () => {
-    for (const u of [0, 1]) for (const v of Object.values(choreography(u)).slice(0, 1).concat(choreography(u).reach, choreography(u).drop, choreography(u).pocket)) expect(v).toBeCloseTo(0);
-    const mid = choreography(0.5);
-    expect(mid.lift).toBeCloseTo(1); expect(mid.drop).toBeCloseTo(1); expect(mid.reach).toBeCloseTo(1); expect(mid.pocket).toBeCloseTo(1); // Gira abajo, con el cabezal arriba
+  it("empieza y acaba con el carrusel aparcado", () => { for (const u of [0, 1]) for (const [k, v] of Object.entries(choreography(u))) if (k !== "index") expect(v).toBeCloseTo(0); });
+  it("el carrusel solo gira con el cabezal arriba y solo se mueve con el cabezal a la altura de cambio", () => {
+    for (let u = 0; u <= 1; u += 0.005) {
+      const c = choreography(u), before = choreography(Math.max(u - 0.005, 0)), turning = Math.abs(c.index - before.index) > 1e-9, sliding = Math.abs(c.shuttle - before.shuttle) > 1e-9;
+      if (turning) { expect(c.clear).toBeCloseTo(1); expect(c.shuttle).toBeCloseTo(1); }
+      if (sliding) { expect(c.clear).toBeCloseTo(0); expect(c.rise).toBeGreaterThan(0.93); }
+      if (u > BARE[0] && u < BARE[1]) expect(c.shuttle).toBeCloseTo(1); // Nadie suelta la herramienta en el aire
+    }
   });
-  it("deja la herramienta que sale donde estaba la que entra", () => {
-    const plan = pockets([1, 2, 3], 1, [{ start: 0, end: 1, from: 1, to: 3 }, { start: 2, end: 3, from: 3, to: 2 }]);
-    expect(plan[0]!.held).toBe(1);
-    expect(plan[1]!.held).toBe(3); expect(plan[1]!.slots.get(1)).toBe(plan[0]!.slots.get(3));
-    expect(plan[2]!.held).toBe(2); expect(plan[2]!.slots.get(3)).toBe(plan[1]!.slots.get(2));
-  });
+  it("cada hueco queda mirando al husillo", () => { for (const i of [0, 7, 19]) expect(Math.cos((i / 20) * Math.PI * 2 + facing(i))).toBeCloseTo(1); });
 });

@@ -10,7 +10,7 @@ export interface CncRig {
   /** De dónde sale el refrigerante, en el mundo. */ nozzles?: Vector3[];
   /** Desde dónde se ve el cambio de herramienta. */ changing?: { target: [number, number, number]; position: [number, number, number] };
   /** Quita puertas y frente. */ open?(inside: boolean): void;
-  move(at: Vector3, number: number, spin: number, on: boolean, swap: { i: number; u: number } | null, done: number): void;
+  move(at: Vector3, number: number, spin: number, on: boolean, swap: { i: number; u: number } | null): void;
 }
 
 /** Con la punta en el origen y el eje hacia arriba. */
