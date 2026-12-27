@@ -60,14 +60,13 @@ class SendParams(Params):
     component: str = Field("uno", description="Placa")
     text: str = Field("", max_length=500)
     newline: bool = Field(True, description="Añadir un salto de línea al final")
-    http: str | None = Field(None, max_length=2000, description="Con ESP32: pide esta página al programa, «GET /servo?a=90»")
-    ble: str | None = Field(None, max_length=1200, description="Con ESP32, por Bluetooth: vacío lista sus valores, «UUID» lee y «UUID 5a» escribe en hexadecimal")
+    http: str | None = Field(None, max_length=2000, description="ESP32: pide su página, «GET /servo?a=90»")
+    ble: str | None = Field(None, max_length=1200, description="ESP32 por Bluetooth: vacío lista, «UUID» lee, «UUID 5a» escribe en hexadecimal")
 
 
 @command("firmware.send", "Escribir por serie", kind="control", blocking=True, examples=[{"component": "uno", "text": "abrir"}])
 def send(ctx: Context, p: SendParams) -> dict[str, Any]:
-    """Escribe en el puerto serie de una placa encendida, como desde el monitor serie. Lo que conteste sale en electronics.read.
-    Con `http` hace de navegador en su Wi-Fi emulado."""
+    """Escribe en el puerto serie de una placa encendida. Lo que conteste sale en electronics.read."""
     from ..electronics import running
 
     live, bench = running(ctx.app)
@@ -85,7 +84,7 @@ def send(ctx: Context, p: SendParams) -> dict[str, Any]:
 
 @command("firmware.tools", "Estado del compilador", blocking=True)
 def tools_(ctx: Context) -> dict[str, Any]:
-    """Dice si hay compilador de Arduino, de quién es y, si no, qué se descargaría. `esp32`: su compilador y su emulador."""
+    """Dice si hay compilador y, si no, qué se descargaría. `esp32`: su compilador y su emulador."""
     chain = arduino.find(ctx.app.home)
     lock = arduino.LOCK
     return {"available": chain is not None, "origin": chain.origin if chain else None, "path": str(chain.exe) if chain else None,
@@ -109,9 +108,8 @@ class InstallParams(Params):
                  f"bibliotecas (unos {MB} MB en total, {DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
                  f"Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos {tools.STM['core_mb']} MB, {tools.STM['core_disk_mb'] / 1000:.0f} GB en disco).")
 def install(ctx: Context, p: InstallParams) -> dict[str, Any]:
-    """Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y
-    los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada.
-    Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32, en su propia carpeta."""
+    """Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con dos bibliotecas.
+    No toca Arduino IDE. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32."""
     if p.stm32:
         return {"path": str(arduino.install_stm(ctx.app.home, ctx.job).exe)}
     if p.esp32:
