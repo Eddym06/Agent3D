@@ -20,6 +20,14 @@ def web_warning(frontend: Path) -> str | None:
     return None
 
 
+def host_warning(host: str) -> str | None:
+    """Agent3D no tiene contraseña: abierto a la red, manda en él cualquiera que llegue a este equipo."""
+    if host in ("127.0.0.1", "localhost", "::1"):
+        return None
+    return (f"Agent3D escucha en {host}: cualquiera que esté en tu red puede abrir, cambiar y borrar tus proyectos, porque no pide contraseña. "
+            "Úsalo solo en una red de confianza o arráncalo sin --host.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="agent3d")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -60,6 +68,9 @@ def main() -> None:
     if news := at_start(REPO):  # Antes de leer la biblioteca, para que lo recién traído ya esté
         logging.getLogger("agent3d").info(news)
     if warning := web_warning(REPO / "frontend"):
+        logging.getLogger("agent3d").warning(warning)
+
+    if warning := host_warning(args.host):
         logging.getLogger("agent3d").warning(warning)
 
     runtime = Runtime()

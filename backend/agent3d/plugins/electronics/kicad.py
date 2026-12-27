@@ -1073,17 +1073,14 @@ def _shape_from_board(board: dict[str, Any]) -> Any:
 
 
 def _resolve_file(ctx: Context, raw: str, suffix: str) -> Path:
-    path = Path(raw)
-    if not path.is_absolute():
-        try:
-            path = ctx.app.resolve(raw, suffixes=(suffix,), base="")
-        except A3DError:
-            path = (ctx.app.home / raw).resolve()
-    if path.suffix.lower() != suffix:
-        raise _fail("kicad_invalid", f"«{path.name}» no termina en {suffix}.", f"Elige un archivo {suffix}.")
-    if not path.is_file():
-        raise _fail("kicad_not_found", f"No existe «{path.name}».", "Revisa la ruta del archivo.")
-    return path
+    try:
+        return ctx.app.resolve(raw, suffixes=(suffix,), base="")
+    except A3DError as exc:
+        if exc.code == "file_type":
+            raise _fail("kicad_invalid", f"«{Path(raw).name}» no termina en {suffix}.", f"Elige un archivo {suffix}.") from exc
+        if exc.code == "file_not_found":
+            raise _fail("kicad_not_found", f"No existe «{Path(raw).name}».", "Revisa la ruta del archivo.") from exc
+        raise
 
 
 class ImportBoardParams(Params):

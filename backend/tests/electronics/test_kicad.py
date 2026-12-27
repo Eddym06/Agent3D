@@ -260,20 +260,24 @@ def test_import_board_can_be_undone(rt, run):
     ('(kicad_pcb (version 99999999) (general (thickness 1.6)))', "kicad_version"),
     ('(kicad_pcb (version 20241229) (general (thickness 1.6)))', "kicad_outline"),
 ])
-def test_broken_unknown_or_empty_board_is_refused(tmp_path, fail, text, code):
-    path = _write(tmp_path / "mala.kicad_pcb", text)
+def test_broken_unknown_or_empty_board_is_refused(rt, fail, text, code):
+    path = _write(rt.home / "mala.kicad_pcb", text)
     err = fail("electronics.import_board", path=str(path))
     assert err["code"] == code and err["hint"]
 
 
-def test_giant_and_missing_files_are_refused(tmp_path, fail, monkeypatch):
-    path = _write(tmp_path / "grande.kicad_pcb", '(kicad_pcb (version 20241229))')
+def test_giant_and_missing_files_are_refused(rt, tmp_path, fail, monkeypatch):
+    path = _write(rt.home / "grande.kicad_pcb", '(kicad_pcb (version 20241229))')
     monkeypatch.setattr(kicad, "MAX_BYTES", 8)
     err = fail("electronics.import_board", path=str(path))
     assert err["code"] == "kicad_too_large" and err["hint"]
     monkeypatch.setattr(kicad, "MAX_BYTES", 128 * 1024 * 1024)
-    assert fail("electronics.import_board", path=str(tmp_path / "no_existe.kicad_pcb"))["code"] == "kicad_not_found"
-    bad = _write(tmp_path / "otra.txt", "(kicad_pcb)")
+    assert fail("electronics.import_board", path=str(rt.home / "no_existe.kicad_pcb"))["code"] == "kicad_not_found"
+    away = _write(tmp_path / "fuera.kicad_pcb", SIMPLE)
+    inside = _write(rt.home / "dentro.kicad_pcb", SIMPLE)
+    assert fail("electronics.import_board", path=str(away))["code"] == "path_forbidden"
+    assert fail("electronics.import_board", path=str(inside), schematic=str(away.with_suffix(".kicad_sch")))["code"] == "path_forbidden"
+    bad = _write(rt.home / "otra.txt", "(kicad_pcb)")
     assert fail("electronics.import_board", path=str(bad))["code"] == "kicad_invalid"
 
 

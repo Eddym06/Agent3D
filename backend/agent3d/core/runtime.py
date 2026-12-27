@@ -165,11 +165,14 @@ class Runtime:
 
     # --- Rutas ------------------------------------------------------------------------------
 
+    def remote(self, path: Path) -> bool:
+        """Una carpeta de red que nadie ha permitido. Se mira antes de tocarla: solo preguntar por ella puede tardar mucho."""
+        return path.drive.startswith("\\\\") and (".." in path.parts or not any(path.is_relative_to(r) for r in self.roots))
+
     def resolve(self, raw: str, *, suffixes: tuple[str, ...], exists: bool = True, base: str = "proyectos") -> Path:
         """Ruta segura: solo dentro de las carpetas permitidas y con la extensión esperada."""
-        path = Path(raw)
-        path = (path if path.is_absolute() else self.home / base / path).resolve()
-        if not any(path.is_relative_to(r) for r in self.roots):
+        path = self.home / base / raw  # Si es absoluta, se queda con ella
+        if self.remote(path) or not any((path := path.resolve()).is_relative_to(r) for r in self.roots):
             raise A3DError("path_forbidden", "Esa ruta está fuera de las carpetas permitidas.", status=403,
                            hint="Sube el archivo o añade su carpeta a la variable AGENT3D_ROOTS.",
                            details={"allowed": [str(r) for r in self.roots]})

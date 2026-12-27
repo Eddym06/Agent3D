@@ -187,10 +187,25 @@ def test_more_points_are_reduced_without_losing_the_peak(ngspice):
     "malo\nV1 in 0 DC 5\n.control\nshell rm -rf /\n.endc\n.op\n.end",
     "malo\nV1 in 0 DC 5\n  .CONTROL\n.end",
     "malo\nV1 in 0 DC 5\nshell echo hola\n.op\n.end",
+    *(f"malo\nV1 in 0 DC 5\n{line}\n.op\n.end" for line in (
+        "*#set x=1", "  *# set x=1", "*ng_script", ".controlx", ".CONTROLES", ".includex otro.cir", ".inc otro.cir", ".libreria x", ".meas tran a max v(in)",
+        ".op2", "A1 [in] [out] m1", ".model m1 filesource(amploffset=[0])", "V2 a 0 pwl file=datos.txt", "B1 a 0 V=\"x\"", "R1 a 0 `x`", "R1 a\\b 0 1k",
+        "N1 a 0 mod", ".options ngdebug", ".options sourcepath=x", "alter r1 = 2", "!x", "R1 a 0 1k\x0b.controlx", "*c\n.control", ".inc\n+ lude otro.cir")),
+    "malo\n*#set x=1\nV1 in 0 DC 5\n.op\n.end",
 ])
 def test_forbidden_directives_are_refused_before_ngspice(bad):
     error = pytest.raises(A3DError, spice.run, bad, ["v(out)"]).value
     assert error.code == "spice_forbidden" and error.status == 422 and error.hint
+
+
+def test_only_the_checked_text_reaches_ngspice():
+    """El título, los comentarios y lo que va tras .end no se envían; las continuaciones llegan ya unidas."""
+    lines, kinds, notes = spice._prepare(
+        "un título: con \"lo que sea\"\n* comentario\nV1 in 0 DC 5 ; cinco\nR1 in 0\n* en medio\n+ 1k $ mil\n.print all\n.param p='2*3'\n"
+        ".options reltol = 1e-4 method=gear savecurrents\n.if (p > 5)\nR2 in 0 {p}\n.endif\n.op\n.end\n.controlx")
+    assert lines == ["circuito", "V1 in 0 DC 5", "R1 in 0 1k", ".param p='2*3'", ".options reltol = 1e-4 method=gear savecurrents", ".if (p > 5)",
+                     "R2 in 0 {p}", ".endif", ".op", ".end"]
+    assert kinds == ["op"] and len(notes) == 1 and ".print" in notes[0]
 
 
 def test_bad_text_and_too_many_points_are_refused_without_ngspice():
@@ -213,9 +228,9 @@ def test_failures_come_from_ngspice_and_recover(ngspice):
     error = pytest.raises(A3DError, spice.run, malformed, ["v(out)"]).value
     assert "not a valid" in error.message or "ignored" in error.message
     assert spice.run(DIVIDER, ["v(out)"], timeout=5)["analyses"][0]["curves"]["v(out)"]["value"] == pytest.approx(5)
-    unknown = "malo\nV1 in 0 DC 5\nR1 in out 1k\nNOEXISTE out 0 1\n.op\n.end"
+    unknown = "malo\nV1 in 0 DC 5\nR1 in out 1k\nX1 out 0 NOEXISTE\n.op\n.end"
     error = pytest.raises(A3DError, spice.run, unknown, ["v(out)"]).value
-    assert "Error on line" in error.message or "Unable to find definition" in error.message
+    assert "noexiste" in error.message.lower()
     assert spice.run(DIVIDER, ["v(out)"], timeout=5)["analyses"][0]["curves"]["v(out)"]["value"] == pytest.approx(5)
     assert pytest.raises(A3DError, spice.run, DIVIDER, ["v(nada)"]).value.code == "spice_probe"
 
