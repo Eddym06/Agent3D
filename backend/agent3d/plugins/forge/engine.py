@@ -2626,6 +2626,8 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations: list[tuple[int, str, Any]] = [(pb.line, "piece", pb) for pb in block.pieces]
     declarations += [(st.line, "use", st) for st in block.body if st.kind == "use"]
     declarations.sort(key=lambda x: x[0])
+    if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
+        travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
     for line, decl_kind, item in declarations:
         if decl_kind == "piece":
             earlier = {name: source.out for name, source in piece_sources.items()}

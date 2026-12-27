@@ -28,16 +28,35 @@ def piece_of(r: engine.AssemblyResult, name: str) -> engine.PieceOut:
     return next(p for p in r.pieces if p.name == name)
 
 
+def _outer(r: engine.AssemblyResult) -> np.ndarray:
+    """Medidas del conjunto. La caja justa de una forma girada es lenta: solo se calcula en las piezas que pueden asomar por fuera."""
+    if any(p.body.mesh for p in r.pieces):
+        box = r.body.shape.bounding_box()
+        return np.array(tuple(box.size))
+    corners = [engine.travel.corners_of(p.body.shape) @ p.matrix[:3, :3].T + p.matrix[:3, 3] for p in r.pieces]
+    lows, highs = np.array([c.min(axis=0) for c in corners]), np.array([c.max(axis=0) for c in corners])  # seguro que caben aquí
+    low, high, left = np.full(3, np.inf), np.full(3, -np.inf), set(range(len(r.pieces)))
+    while left:
+        over = {k: float(max((low - lows[k]).max(), (highs[k] - high).max())) for k in left}
+        k = max(left, key=lambda n: (over[n], float((highs[n] - lows[n]).max())))
+        if over[k] <= 0:
+            break
+        left.discard(k)
+        box = engine._placed_shape(r.pieces[k].body, r.pieces[k].matrix).bounding_box()
+        low, high = np.minimum(low, tuple(box.min)), np.maximum(high, tuple(box.max))
+    return high - low
+
+
 def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, str] | None = None) -> dict[str, Any]:
     """Lo que se cuenta de un conjunto, con cada pieza por su nombre."""
     pieces = [{"piece": p.name, "name": p.label, **({"part": ids[p.name]} if ids and p.name in ids else {}), "position": [round(float(x), 3) for x in p.matrix[:3, 3]],
                "size": [round(b - a, 3) for a, b in zip(shapes[p.name].bbox_min, shapes[p.name].bbox_max, strict=True)], "volume_mm3": round(p.body.volume, 2), "steps": p.steps,
                **({"mesh": dict(p.body.shape.info)} if p.body.mesh else {}), **({"params": p.params} if p.params else {})} for p in r.pieces]
-    box = r.body.shape.bounding_box()
+    size = _outer(r)
     said = [{k: v for k, v in {"name": j.name, "type": j.type, "parent": j.parent, "child": j.child,
                                 "limits": list(j.limits) if j.limits else None, "limits2": list(j.limits2) if j.limits2 else None,
                                 "motor": j.motor.model_dump(exclude_none=True) if j.motor else None}.items() if v is not None} for j in r.joints]
-    out: dict[str, Any] = {"size": [round(v, 3) for v in (box.max - box.min)], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
+    out: dict[str, Any] = {"size": [round(float(v), 3) for v in size], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
                            "joints": said}
     if r.fits:
         out["fits"] = [{"name": f.name, "kind": f.kind, "shaft": f.shaft_piece, "hole": f.hole_piece, "clearance": round(f.clearance, 4), "diameter": round(2 * f.shaft_radius, 4)} for f in r.fits]

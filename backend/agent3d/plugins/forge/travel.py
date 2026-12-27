@@ -18,16 +18,19 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import fcl
-import manifold3d as mf
 import numpy as np
 from build123d import Location, Shape
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Copy, BRepBuilderAPI_MakeVertex
 from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
 from nanocct.gp import gp_Pnt, gp_Trsf
 
-from .body import Body, combine
+from ...core.geometry import tight_box
+from ..retouch.build import _boolean
+from .body import Body, combine, nothing_shared
+from .body import volume as volume_of
 from .clay import meshbody
 from .evaluate import Wrong
+from .sweep import HELPERS, WORTH, Crew, Mesh, gap_between, only_touching, pair, solid_of, tree  # noqa: F401
 
 EXACT_VOLUME = 1e-4  # mm³: el mismo tope que el montaje (`_check_overlaps`)
 DEFAULT_TIME = 15.0  # segundos; deja margen al tope de 20 s de un conjunto grande
@@ -502,46 +505,6 @@ class Motion:
 # --- Mallas y distancias ----------------------------------------------------------------------------
 
 
-@dataclass
-class Mesh:
-    vertices: np.ndarray
-    triangles: np.ndarray
-    bvh: fcl.BVHModel
-    manifold: mf.Manifold | None
-    corners: np.ndarray
-    error: float
-    inner: fcl.BVHModel | None = None  # La misma, encogida SHALLOW: se hace la primera vez que hace falta
-
-
-SHALLOW = 0.01  # mm: meterse menos que esto es apoyarse, y no se mide
-
-
-def _inner(mesh: Mesh) -> fcl.BVHModel:
-    """La pieza con todas sus caras hacia dentro. Si otra no llega a ella, lo que comparten está a menos de SHALLOW de la superficie."""
-    if mesh.inner is None:
-        v, tri = mesh.vertices, mesh.triangles
-        normal = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
-        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-30)
-        # Cada vértice va a donde sus caras, desplazadas, se vuelven a cortar
-        square, side = np.zeros((len(v), 3, 3)), np.zeros((len(v), 3))
-        for k in range(3):
-            np.add.at(square, tri[:, k], normal[:, :, None] * normal[:, None, :])
-            np.add.at(side, tri[:, k], normal)
-        move = -SHALLOW * np.einsum("nij,nj->ni", np.linalg.pinv(square, rcond=1e-3, hermitian=True), side)
-        size = np.linalg.norm(move, axis=1, keepdims=True)
-        mesh.inner = _tree(v + move * np.minimum(1.0, 4 * SHALLOW / np.maximum(size, 1e-30)), tri)
-    return mesh.inner
-
-
-def only_touching(mesh_a: Mesh, mesh_b: Mesh, a: Any, b: Any) -> bool:
-    """De dos que se tocan: si solo se apoyan. Se encoge la de menos triángulos."""
-    small, spot, other = (mesh_a, a, b) if len(mesh_a.triangles) <= len(mesh_b.triangles) else (mesh_b, b, a)
-    if small.manifold is None:
-        return False
-    core = fcl.CollisionObject(_inner(small), fcl.Transform(spot.getRotation(), spot.getTranslation()))
-    return not fcl.collide(core, other, fcl.CollisionRequest(), fcl.CollisionResult())
-
-
 class Recent:
     """Lo último que se calculó sobre unas formas, para no repetirlo si el diseño cambia en otra parte. Las formas se reconocen por ser el
     mismo objeto (los pasos sin cambios lo devuelven): se guardan con el resultado para que su identidad no pueda pasar a otra."""
@@ -573,7 +536,7 @@ def corners_of(shape: Any) -> np.ndarray:
     """Las ocho esquinas de su caja justa."""
     if (known := BOXES.get(id(shape))) is not None:
         return known
-    box = shape.bounding_box(optimal=True)
+    box = shape.bounding_box(optimal=True) if hasattr(shape, "manifold") else tight_box(shape)
     return BOXES.put(id(shape), np.array([(x, y, z) for x in (box.min.X, box.max.X) for y in (box.min.Y, box.max.Y) for z in (box.min.Z, box.max.Z)], float), [shape])
 
 
@@ -591,21 +554,13 @@ def _weld(vertices: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.n
     return vertices[first].astype(float), tri[keep].astype(np.int64)
 
 
-def _tree(vertices: np.ndarray, triangles: np.ndarray) -> fcl.BVHModel:
-    model = fcl.BVHModel()
-    model.beginModel(len(vertices), len(triangles))
-    model.addSubModel(vertices, triangles.astype(np.int64))
-    model.endModel()
-    return model
-
-
 def _new_mesh(shape: Any) -> Mesh:
     corners = corners_of(shape)
     diagonal = float(np.linalg.norm(corners[-1] - corners[0]))
     error = max(0.01, min(0.08, diagonal * 0.0008))
     if hasattr(shape, "manifold"):  # Una pieza esculpida ya es su malla
         points, tris = shape.arrays
-        return Mesh(points, tris, _tree(points, tris), shape.manifold, corners, 0.01)
+        return Mesh(points, tris, tree(points, tris), shape.manifold, corners, 0.01, plain=False)
     try:
         fresh = Shape.cast(BRepBuilderAPI_Copy(shape.wrapped).Shape())
         vertices, triangles = fresh.tessellate(error, 0.25)
@@ -614,15 +569,7 @@ def _new_mesh(shape: Any) -> Mesh:
     points = np.array([[v.X, v.Y, v.Z] for v in vertices], float)
     tris = np.array(triangles, int)
     points, tris = _weld(points, tris)
-    solid_manifold = None
-    if len(tris):
-        try:
-            candidate = mf.Manifold(mf.Mesh(vert_properties=points.astype(np.float32), tri_verts=tris.astype(np.uint32)))
-            if candidate.status() == mf.Error.NoError and candidate.volume() > 0:
-                solid_manifold = candidate
-        except Exception:
-            solid_manifold = None
-    return Mesh(points, tris, _tree(points, tris), solid_manifold, corners, error)
+    return Mesh(points, tris, tree(points, tris), solid_of(points, tris), corners, error)
 
 
 def _aabbs(meshes: list[Mesh], worlds: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -650,6 +597,21 @@ def _apart(meshes: list[Mesh], worlds: np.ndarray, first: np.ndarray, second: np
         seen = np.einsum("nji,nkj->nki", turn, seen)
         out |= ((seen.min(axis=1) > high[one] + 1e-6) | (seen.max(axis=1) < low[one] - 1e-6)).any(axis=1)
     return out
+
+
+def _relative(worlds: np.ndarray, first: np.ndarray, second: np.ndarray) -> list[bytes]:
+    """De cada pareja, cómo está una pieza respecto a la otra."""
+    turn = worlds[first, :3, :3].transpose(0, 2, 1)
+    rest = np.concatenate([worlds[second, :3, :3], (worlds[second, :3, 3] - worlds[first, :3, 3])[:, :, None]], axis=2)
+    return [m.tobytes() for m in np.round(turn @ rest, 7) + 0.0]
+
+
+def _to_look(meshes: list[Mesh], worlds: np.ndarray, first: np.ndarray, second: np.ndarray) -> tuple[np.ndarray, list[bytes]]:
+    """Las parejas que en esta posición podrían tocarse, y cómo están una respecto a otra."""
+    need = np.flatnonzero(_box_gaps(*_aabbs(meshes, worlds), first, second) < 1e-9)
+    if len(need):
+        need = need[~_apart(meshes, worlds, first[need], second[need])]
+    return need, _relative(worlds, first[need], second[need])
 
 
 def placed_objects(meshes: list[Mesh], worlds: np.ndarray) -> list[fcl.CollisionObject]:
@@ -682,18 +644,8 @@ def _mesh_overlap(mesh_a: Mesh, mesh_b: Mesh, world_a: np.ndarray, world_b: np.n
     return True, volume, 2 * volume / area, center
 
 
-def _mesh_gap(objects: tuple[Any, Any]) -> tuple[float, np.ndarray | None]:
-    result = fcl.DistanceResult()
-    gap = float(fcl.distance(objects[0], objects[1], fcl.DistanceRequest(enable_nearest_points=True), result))
-    point = None
-    if result.nearest_points:
-        points = [np.array(p, float) for p in result.nearest_points]
-        point = (points[0] + points[1]) / 2 if len(points) >= 2 else points[0]
-    return max(gap, 0.0), point
-
-
 def mesh_gap(objects: Sequence[Any]) -> float:
-    return _mesh_gap((objects[0], objects[1]))[0]
+    return gap_between((objects[0], objects[1]))[0]
 
 
 def _exact_intersection(shape_a: Any, shape_b: Any, sizes: tuple[float, float] | None = None) -> tuple[float, float, list[float]] | None:
@@ -804,6 +756,8 @@ def _clear_run(
         if key not in meshes_by_shape:
             meshes_by_shape[key] = mesh_of(piece.body.shape)
         meshes.append(meshes_by_shape[key])
+    distinct = {id(m): m for m in meshes}
+    slot = [list(distinct).index(id(m)) for m in meshes]
     max_error = max((m.error for m in meshes), default=0.0)
     moving_pairs = [
         (i, j)
@@ -883,7 +837,7 @@ def _clear_run(
             gap = 0.0
             state["baseline_depth"] = depth
         else:
-            gap, point = _mesh_gap((objs0[i], objs0[j]))
+            gap, point = gap_between((objs0[i], objs0[j]))
             if point is None:
                 point = (los0[i] + his0[i] + los0[j] + his0[j]) / 4
         state["baseline_gap"] = gap
@@ -899,47 +853,6 @@ def _clear_run(
             global_best_gap = gap
 
     # --- Muestreo -----------------------------------------------------------------------------------
-    manifold_cache: dict[tuple[int, int], mf.Manifold] = {}
-
-    def transformed_manifold(k: int, world: np.ndarray, config_id: int) -> mf.Manifold | None:
-        mesh = meshes[k]
-        if mesh.manifold is None:
-            return None
-        key = (k, config_id)
-        if key not in manifold_cache:
-            manifold_cache[key] = mesh.manifold.transform(np.hstack([world[:3, :3], world[:3, 3].reshape(3, 1)]))
-        return manifold_cache[key]
-
-    def mesh_pair(k: int, other: int, worlds: tuple[np.ndarray, np.ndarray], objs: tuple[Any, Any], config_id: int, far: bool = False) -> tuple[bool, float, float, np.ndarray | None] | None:
-        """Con `far`, None si no se tocan: cuánto les separa no hace falta."""
-        oa, ob = objs
-        hit = fcl.collide(oa, ob, fcl.CollisionRequest(), fcl.CollisionResult())
-        if not hit and far:
-            return None
-        if not hit:
-            gap, point = _mesh_gap((oa, ob))
-            return False, gap, 0.0, point
-        if only_touching(meshes[k], meshes[other], oa, ob):
-            return True, 0.0, 0.0, None
-        ma = transformed_manifold(k, worlds[0], config_id)
-        mb = transformed_manifold(other, worlds[1], config_id)
-        if ma is None or mb is None:
-            gap, point = _mesh_gap((oa, ob))
-            return True, 0.0, 0.0, point
-        try:
-            common = ma ^ mb
-            volume = float(common.volume())
-            area = float(common.surface_area())
-        except Exception:
-            gap, point = _mesh_gap((oa, ob))
-            return True, 0.0, 0.0, point
-        if volume <= 1e-9 or area <= 1e-9:
-            gap, point = _mesh_gap((oa, ob))
-            return True, 0.0, 0.0, point
-        box = common.bounding_box()
-        center = (np.array(box[:3], float) + np.array(box[3:], float)) / 2
-        return True, volume, 2 * volume / area, center
-
     def exact_shapes(i: int, j: int, x: np.ndarray) -> tuple[Any, Any]:
         wi = motion.world_of(pieces[i].name, x)
         wj = motion.world_of(pieces[j].name, x)
@@ -951,39 +864,83 @@ def _clear_run(
         for k in (i, j):
             if k not in sizes:
                 sizes[k] = pieces[k].body.volume
+        if meshes[i].manifold is not None and meshes[j].manifold is not None and meshes[i].plain and meshes[j].plain:
+            spot = np.array([motion.world_of(pieces[i].name, x), motion.world_of(pieces[j].name, x)])
+            objs = placed_objects([meshes[i], meshes[j]], spot)
+            if fcl.collide(*objs, fcl.CollisionRequest(), fcl.CollisionResult()) and only_touching(meshes[i], meshes[j], *objs) and nothing_shared(*exact_shapes(i, j, x)):
+                return 0.0, 0.0, []  # Lo dicen las mallas y el sólido exacto: no hace falta la cuenta larga
         return _exact_intersection(*exact_shapes(i, j, x), (sizes[i], sizes[j]))
+
+    def surely_crossing(i: int, j: int, x: np.ndarray) -> bool:
+        """Si chocan con seguridad: lo dicen a la vez las mallas y un cálculo exacto suelto, sin medir cuánto."""
+        shapes = exact_shapes(i, j, x)
+        if meshes[i].manifold is None or meshes[j].manifold is None or hasattr(shapes[0], "manifold") or hasattr(shapes[1], "manifold"):
+            return False
+        spot = np.array([motion.world_of(pieces[i].name, x), motion.world_of(pieces[j].name, x)])
+        found = pair(meshes[i], meshes[j], *spot, *placed_objects([meshes[i], meshes[j]], spot), True)
+        if found is None or found[1] <= EXACT_VOLUME:
+            return False
+        common = _boolean("keep", shapes[0], [shapes[1]], 0.0)
+        return common is not None and bool(common.solids()) and volume_of(common) > EXACT_VOLUME
 
     seen_rel: dict[tuple[int, int], dict[bytes, bool]] = {}  # sitios de cada pareja ya vistos y si se miraron sin distancia
     sure = False
-    for config_id, x in enumerate(motion.base_samples()):
+    samples = motion.base_samples()
+    spots: dict[int, np.ndarray] = {}
+    look: dict[int, tuple[np.ndarray, list[bytes]]] = {}
+    asked: dict[tuple[int, int], int] = {}
+    crew = None
+    if len(moving_pairs) and all(m.plain for m in meshes) and max(reach_of_interest(), global_best_gap) <= 1e-9:
+        # Ya hay piezas tocándose: de aquí en adelante solo importa cuáles chocan, así que se sabe de antemano qué parejas se van a mirar.
+        tasks, viewed = [], set()
+        for config_id, x in enumerate(samples):
+            if budget.expired():
+                break
+            worlds = spots[config_id] = motion.world(motion.deltas(x))
+            if config_id == 0:
+                continue  # La de montaje ya se miró
+            look[config_id] = need, heres = _to_look(meshes, worlds, pair_first, pair_second)
+            for p, here in zip(need.tolist(), heres, strict=True):
+                if (p, here) not in viewed:
+                    viewed.add((p, here))
+                    asked[config_id, p] = len(tasks)
+                    i, j = moving_pairs[p]
+                    tasks.append((slot[i], slot[j], worlds[i], worlds[j]))
+        crew = Crew(list(distinct.values()), tasks) if len(tasks) >= WORTH else None
+    for config_id, x in enumerate(samples):
         if budget.expired() or sure:
             break
         key_x = tuple(round(float(v), 7) for v in x)
         if key_x in positions:
             continue
         mark(x)
-        manifold_cache.clear()
-        worlds = motion.world(motion.deltas(x))
-        los, his = _aabbs(meshes, worlds)
-        objs = placed_objects(meshes, worlds)
+        worlds = spots[config_id] if config_id in spots else motion.world(motion.deltas(x))
+        objs = None
         if len(moving_pairs):
-            gaps = _box_gaps(los, his, pair_first, pair_second)
-            need = np.flatnonzero((gaps == 0.0) | (gaps < global_best_gap + 1e-9))
             limit = max(reach_of_interest(), global_best_gap)
-            if limit <= 1e-9 and len(need):  # Solo importa si chocan: fuera las que se ven separadas en sus propios ejes
-                need = need[~_apart(meshes, worlds, pair_first[need], pair_second[need])]
-            for p in need:
+            if config_id in look:
+                need, heres = look[config_id]
+            elif limit <= 1e-9:  # Solo importa si chocan: fuera las que se ven separadas en sus propios ejes
+                need, heres = _to_look(meshes, worlds, pair_first, pair_second)
+            else:
+                gaps = _box_gaps(*_aabbs(meshes, worlds), pair_first, pair_second)
+                need = np.flatnonzero((gaps == 0.0) | (gaps < global_best_gap + 1e-9))
+                heres = _relative(worlds, pair_first[need], pair_second[need])
+            for p, here in zip(need.tolist(), heres, strict=True):
                 if budget.expired():
                     break
                 i, j = int(pair_first[p]), int(pair_second[p])
                 state = info[pair_key(i, j)]
                 far = limit <= 1e-9
                 # Cómo está una respecto a la otra: al mover una sola unión, casi todas las parejas siguen igual que antes.
-                here = np.round(worlds[i, :3, :3].T @ np.hstack([worlds[j, :3, :3], (worlds[j, :3, 3] - worlds[i, :3, 3])[:, None]]), 7).tobytes()
                 before = seen_rel.setdefault((i, j), {})
                 if here in before and (far or not before[here]):
                     continue  # Ya se miró así: no puede dar nada nuevo
-                found = mesh_pair(i, j, (worlds[i], worlds[j]), (objs[i], objs[j]), config_id, far)
+                known, found = crew.get(asked[config_id, p]) if crew is not None and (config_id, p) in asked else (False, None)
+                if not known:
+                    if objs is None:
+                        objs = placed_objects(meshes, worlds)
+                    found = pair(meshes[i], meshes[j], worlds[i], worlds[j], objs[i], objs[j], far)
                 before[here] = far
                 if found is None:
                     continue
@@ -1023,6 +980,9 @@ def _clear_run(
         if budget.expired():
             break
 
+    if crew is not None:
+        crew.close()
+
     # --- Afinar alrededor de lo más cercano a chocar ------------------------------------------------
     def evaluate_pair_pair(i: int, j: int, x: np.ndarray) -> tuple[float, float, float, np.ndarray | None, bool]:
         mark(x)
@@ -1030,17 +990,15 @@ def _clear_run(
         wi, wj = di @ motion.mount[pieces[i].name], dj @ motion.mount[pieces[j].name]
         meshes_ij = [meshes[i], meshes[j]]
         worlds_ij = np.array([wi, wj], float)
-        config_id = -len(positions) - 1
-        manifold_cache.clear()
         objs = placed_objects(meshes_ij, worlds_ij)
         state = info[pair_key(i, j)]
-        collide, volume, depth, point = mesh_pair(i, j, (wi, wj), (objs[0], objs[1]), config_id)
+        collide, volume, depth, point = pair(meshes[i], meshes[j], wi, wj, objs[0], objs[1], False)
         if collide:
             excess = max(depth - state["baseline_depth"], 0.0)
             score = -excess
             gap = 0.0
         else:
-            gap, point = _mesh_gap((objs[0], objs[1]))
+            gap, point = gap_between((objs[0], objs[1]))
             score = gap
         return score, gap, volume if collide else 0.0, point, collide
 
@@ -1142,12 +1100,15 @@ def _clear_run(
         if x_good is None:
             x_good = mount_x
         t_good, t_bad = 0.0, 1.0
-        bad_result = (volume_bad, depth_bad, center_bad)
+        bad_result: tuple[float, float, list[float]] | None = (volume_bad, depth_bad, center_bad)
         for _ in range(0 if brief else 12):
             if budget.expired():
                 break
             t_mid = (t_good + t_bad) / 2
             x_mid = lerp(x_good, x_bad, t_mid)
+            if surely_crossing(i, j, x_mid):
+                t_bad, bad_result = t_mid, None
+                continue
             result = exact_at(i, j, x_mid)
             if result is None:
                 notes.append(f"No se pudo confirmar el sólido exacto entre «{pieces[i].name}» y «{pieces[j].name}» al acotar el choque.")
@@ -1157,7 +1118,9 @@ def _clear_run(
             else:
                 t_good = t_mid
         x_onset = lerp(x_good, x_bad, t_bad)
-        onset_depth = bad_result[1]
+        if bad_result is None:  # Se sabía que chocaba, pero no cuánto
+            bad_result = exact_at(i, j, x_onset)
+        onset_depth = bad_result[1] if bad_result is not None else depth_bad
         deepest_values = motion.values(x_bad)
         clash = ClashOut(
             pieces[i].name,
@@ -1372,7 +1335,7 @@ def reach_run(
                 box_configs[k * 2 + 1] = x.copy()
 
     # Distancia a un punto: esfera fcl contra la malla de la cara (en ejes locales de la pieza)
-    face_bvh = _tree(fpoints, ftris) if len(ftris) else None
+    face_bvh = tree(fpoints, ftris) if len(ftris) else None
     face_object = fcl.CollisionObject(face_bvh) if face_bvh is not None else None
 
     def point_gap(x: np.ndarray, target_point: np.ndarray) -> tuple[float, np.ndarray | None]:

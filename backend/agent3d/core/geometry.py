@@ -157,6 +157,14 @@ def _signature(d: dict[str, Any], scale: float) -> str:
     return hashlib.sha1(repr(parts).encode()).hexdigest()[:8]
 
 
+def tight_box(shape: Shape) -> Any:
+    """La caja justa de una forma, calculada una sola vez: es lo más lento de medirla. Vale mientras la forma sea la misma."""
+    known = shape.__dict__.get("_a3d_box")
+    if known is None or known[0] is not shape.wrapped:
+        known = shape.__dict__["_a3d_box"] = (shape.wrapped, shape.bounding_box())
+    return known[1]
+
+
 def _face_table(shape: Shape, previous: list[Face] | None) -> list[Face]:
     faces = shape.faces()
     described = [_describe_face(f) for f in faces]
@@ -174,7 +182,7 @@ def _face_table(shape: Shape, previous: list[Face] | None) -> list[Face]:
             free[j] = False
             table.append(Face(id=previous[j].id, **d))
         return table
-    bb = shape.bounding_box().size
+    bb = tight_box(shape).size
     scale = max(bb.X, bb.Y, bb.Z, 1e-3)
     seen: dict[str, int] = {}
     table = []
@@ -197,7 +205,7 @@ def _smooth_normals(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
 
 def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, rough: bool = False) -> MeshData:
     rel, ang = QUALITY[quality]
-    size = shape.bounding_box(optimal=not rough).size
+    size = (shape.bounding_box(optimal=False) if rough else tight_box(shape)).size
     diag = max(math.sqrt(size.X**2 + size.Y**2 + size.Z**2), 1e-3)
     tol = max(diag * rel, 1e-4)
     BRepTools.Clean_s(shape.wrapped)
@@ -271,7 +279,7 @@ class GeometryStore:
                     f"«{name or 'sin nombre'}» no contiene caras.",
                     hint="Comprueba que el STEP incluya sólidos o superficies, no solo curvas.",
                 )
-            box = shape.bounding_box()
+            box = tight_box(shape)
             solids = shape.solids()
             volume = float(sum(s.volume for s in solids))
             if solids and volume > 0:
