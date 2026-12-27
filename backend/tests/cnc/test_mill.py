@@ -28,7 +28,7 @@ def _link():
     return b
 
 
-@pytest.mark.parametrize(("shape", "material", "left"), [(_plate, "aluminum", 60), (_link, "aluminum", 5), (_link, "pom", 5)])
+@pytest.mark.parametrize(("shape", "material", "left"), [(_plate, "aluminum", 5), (_link, "aluminum", 5), (_link, "pom", 5)])
 def test_program_cuts_the_part(rt, run, shape, material, left):
     geo = rt.project.geometry.add(shape(), "Pieza")
 

@@ -194,10 +194,25 @@ def mill_program(ctx: Context, p: MillProgramParams) -> dict[str, Any]:
             if c and c[2] <= DRILL_MAX:
                 d = round(round(c[2] / 0.05) * 0.05, 2)
                 holes[(round(c[0], 1), round(c[1], 1), d)] = {"x": c[0], "y": c[1], "d": d, "z": z}
-    bored = CrossSection.batch_boolean([CrossSection.circle(h["d"] / 2 + 0.05, 64).translate((h["x"], h["y"])) for h in holes.values()], OpType.Add) if holes else CrossSection()
+    # Las cajeras y los agujeros ciegos anchos llevan el fondo plano: con fresa, no con broca.
+    holes = {k: h for k, h in holes.items() if h["z"] <= bottom + 0.05 or h["d"] <= 4}
+
+    def bored(top_down: CrossSection) -> CrossSection:
+        """Los agujeros de broca, a esta altura. Dentro de una cajera o un vaciado no cuentan: ahí se fresa todo."""
+        out = []
+        for h in holes.values():
+            around = CrossSection.circle(h["d"] / 2 + 0.3, 32) - CrossSection.circle(h["d"] / 2 + 0.06, 32)
+            if (around.translate((h["x"], h["y"])) ^ top_down).area() > 0.5 * around.area():
+                out.append(CrossSection.circle(h["d"] / 2 + 0.05, 64).translate((h["x"], h["y"])))
+        return CrossSection.batch_boolean(out, OpType.Add) if out else CrossSection()
+
+    def kept(z: float) -> CrossSection:
+        solid_here = over(z)
+        return solid_here + bored(solid_here)
+
 
     # Fresas: la principal, y otra menor si deja rincones que otra sí alcanza.
-    free = {z: block.offset(30, JoinType.Miter) - (over(z) + bored) for z in [*levels, floor]}
+    free = {z: block.offset(30, JoinType.Miter) - kept(z) for z in [*levels, floor]}
     closed = [c for z in free for c in free[z].decompose() if not _reaches(c, stock)]
     short = min(stock[0], stock[1])
     big = p.mill or next((d for d in END_MILLS if d <= (10 if metal else 6) and d <= short / 3), 3.0)
@@ -248,7 +263,7 @@ def mill_program(ctx: Context, p: MillProgramParams) -> dict[str, Any]:
             for i in range(1, passes + 1):
                 here = above + (z - above) * i / passes
                 last = i == passes
-                keep = over(z if last else here) + bored
+                keep = kept(z if last else here)
                 limit = block.offset(d / 2 + 1, JoinType.Miter)
                 domain = limit - keep.offset(d / 2, JoinType.Round, 2.0, 96)
                 if n == 3:  # Solo donde no llegó la grande
