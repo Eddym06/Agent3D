@@ -10,6 +10,16 @@ Actualizado el 26-12-2026. Es la única lista completa de lo que falta. Los deta
 
 En la simulación mecánica, lo siguiente es la fatiga (punto 3).
 
+## Cierre: lo que no depende del dueño ni de pruebas físicas
+Orden acordado para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
+1. Revisar y juntar las ramas `fuerza` (conjuntos grandes, cabina y materiales, juntas, muelles, fatiga) e `instalador` (instalador, piezas básicas, Wi-Fi y Bluetooth de la ESP32, STM32).
+2. Arreglar los hallazgos de [la auditoría](reports/auditoria-2026-12.md) y las skills.
+3. Comprobar que la pantalla enseña lo mismo que los datos, en los bancos principales, en claro y oscuro.
+4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
+5. Traducir al inglés los avisos del servidor.
+6. Poner al día README, guía de uso y documentos; quitar lo que ya no se usa (`firmware/host/circuit.mjs`, `CONTINUAR.md` y ramas viejas, preguntando antes).
+7. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
+
 ## 2. Para cerrar esta etapa
 - [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
 - [ ] Acelerar aún más los conjuntos de 80 piezas: crear con `clear` tarda 25 s y `forge try` prueba 5 combinaciones por llamada. Lo que queda es casi todo el cálculo exacto de cada pieza. *Orquestador.*
