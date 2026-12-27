@@ -1,0 +1,21 @@
+{
+ "name": "Diodo rectificador 1N4007",
+ "kind": "device",
+ "base": "diode",
+ "about": "Deja pasar la corriente de A a K; K es el lado de la banda plateada. Para proteger de una conexión al revés o frenar el golpe de tensión de un motor o un relé. Es lento: a muchos kHz no sirve. Origen en el centro de la base; va a lo largo de X y las patas bajan hacia -Z, a 10,16 mm.",
+ "size": [11, 2.6, 5.8],
+ "mass_g": 0.35,
+ "rest": 3.2,
+ "exit": [0, 0, -1],
+ "defaults": {"vf": 1.1, "if_vf": 1.0, "vrrm": 1000, "vz": 1000, "ir": 5e-06, "vr_ir": 1000, "cj": 1.5e-11, "if_max": 1.0, "rth_ja": 50, "pmax_w": 2.5, "trr": 3e-05, "n": 1.8},
+ "pins": {
+  "A": {"role": "none", "at": [-5.08, 0, -3.2], "text": "ánodo"},
+  "K": {"role": "none", "at": [5.08, 0, -3.2], "text": "cátodo, lado de la banda"}
+ },
+ "figures": [
+  {"what": "Caída, corriente y tensión máximas", "value": "1,1 V a 1 A, 1 A de media y 1000 V", "source": "https://www.vishay.com/docs/88503/1n4001.pdf"},
+  {"what": "Fuga, capacidad y calor", "value": "5 µA a 1000 V, 15 pF a 4 V y 50 °C/W", "source": "https://www.vishay.com/docs/88503/1n4001.pdf"},
+  {"what": "Ruptura, recuperación, idealidad y potencia", "value": "1000 V, 30 µs, 1,8 y 2,5 W", "assumed": true},
+  {"what": "Peso", "value": "0,35 g", "assumed": true}
+ ]
+}

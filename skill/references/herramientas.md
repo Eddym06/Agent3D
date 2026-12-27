@@ -1442,11 +1442,11 @@ Pone, cambia o quita componentes, conexiones y programas en un solo paso de desh
 - `components` (objeto): Identificador → componente. Los que ya existen se cambian
 - `wires` (objeto): Identificador → {from, to}. Cada extremo es componente.PIN
 - `programs` (objeto): Identificador de la placa → programa
-- `types` (objeto): Tipos propios que no están en el catálogo: identificador → ficha como las suyas. `kind` elige su lógica: servo, motor, battery, driver o sensor
-- `remove` (lista de texto): Componentes, cables o tipos propios que se quitan, con lo que llevan
+- `types` (objeto): Tipos propios: identificador → ficha como las del catálogo. `kind`: servo, motor, battery, driver o sensor
+- `remove` (lista de texto): Componentes, cables o tipos que se quitan
 - `replace` (sí/no; por defecto `false`): Empezar de cero
 
-`electronics({"do": "apply", "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}, "programs": {"uno": {"files": {"main.ino": "#include <Servo.h>\nServo s;\nvoid setup() { s.attach(9, 500, 2500); }\nvoid loop() { s.write(90); }\n"}}}})`  
+`electronics({"do": "apply", "components": {"uno": {"type": "arduino_uno"}, "servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": -90}}}, "wires": {"w1": {"from": "uno.5V", "to": "servo.VCC"}, "w2": {"from": "uno.GND", "to": "servo.GND"}, "w3": {"from": "uno.D9", "to": "servo.SIG"}}})`  
 `electronics({"do": "apply", "remove": ["w3"]})`  
 
 ### electronics(do="board_check")
@@ -1470,7 +1470,7 @@ Caída de tensión y calor del cobre de la placa importada, o sus señales rápi
 ### electronics(do="catalog")
 *Catálogo de componentes* · consulta
 
-Los componentes que se pueden simular, con sus pines, propiedades, medidas y de dónde sale cada cifra. `assumed` marca las supuestas. Míralo antes de cablear. `devices`: las piezas sueltas (resistencia, diodo, transistor...) y sus cifras para electronics(do="transient").
+Los componentes que se pueden simular: pines, propiedades, medidas y fuentes. `assumed` marca las supuestas. Míralo antes de cablear. `devices`: las piezas sueltas (resistencia, diodo, transistor...) y sus cifras para electronics(do="transient").
 
 
 ### electronics(do="figures")
@@ -1506,7 +1506,7 @@ Trae una placa .kicad_pcb y su .kicad_sch: contorno y agujeros como pieza; compo
 ### electronics(do="read")
 *Leer el montaje encendido* · consulta
 
-Qué hace el montaje: pines, monitor serie, pantallas, servos, sensores, tensiones, corrientes, °C, juntas y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa.
+Qué hace el montaje: pines, monitor serie, pantallas, servos, sensores, tensiones, corrientes, °C y avisos. Un LiDAR da lo más cercano en `sectors_mm`: 12 trozos de 30° desde su cero, hacia la derecha. Con `seconds` deja correr ese tiempo y `during` cuenta lo que pasó desde la lectura anterior: por dónde anduvo cada servo, los textos de cada pantalla y lo que salió por serie. Úsala para comprobar el programa.
 
 - `seconds` (número; de 0 a 20; por defecto `0`): Deja pasar antes este tiempo simulado, s
 
@@ -1571,21 +1571,24 @@ Compila el programa de una placa. `ok: false` no es un fallo del comando: `error
 `firmware({"do": "compile", "component": "uno"})`  
 
 ### firmware(do="install")
-*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB).
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB). Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos 410 MB, 3 GB en disco).
 
-Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada. Con `esp32`, en su lugar, el emulador de ESP32.
+Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con dos bibliotecas. No toca Arduino IDE. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32.
 
 - `esp32` (sí/no; por defecto `false`)
+- `stm32` (sí/no; por defecto `false`)
 
 
 ### firmware(do="send")
 *Escribir por serie* · acción sobre archivos o el historial
 
-Escribe en el puerto serie de una placa encendida, como desde el monitor serie. Lo que conteste sale en electronics(do="read").
+Escribe en el puerto serie de una placa encendida. Lo que conteste sale en electronics(do="read").
 
 - `component` (texto; por defecto `"uno"`): Placa
-- `text`* (texto)
+- `text` (texto; por defecto `""`)
 - `newline` (sí/no; por defecto `true`): Añadir un salto de línea al final
+- `http` (texto): ESP32: pide su página, «GET /servo?a=90»
+- `ble` (texto): ESP32 por Bluetooth: vacío lista, «UUID» lee, «UUID 5a» escribe en hexadecimal
 
 `firmware({"do": "send", "component": "uno", "text": "abrir"})`  
 
@@ -1602,7 +1605,7 @@ Escribe el programa de una placa. El archivo principal es main.ino; se pueden a�
 ### firmware(do="status")
 *Estado del compilador* · consulta
 
-Dice si hay compilador de Arduino, de quién es y, si no, qué se descargaría. `esp32`: su compilador y su emulador.
+Dice si hay compilador y, si no, qué se descargaría. `esp32`: su compilador y su emulador.
 
 
 ## Escenas de uso

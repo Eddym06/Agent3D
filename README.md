@@ -20,30 +20,25 @@ No diseña piezas. Recibe lo que hace tu CAD (STEP, y si hay, un JSON con materi
 
 ## Instalar en Windows
 
-Necesitas [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js 22 o superior](https://nodejs.org/) y pnpm (`npm install -g pnpm`). uv descarga Python 3.13 por su cuenta, sin tocar el del sistema.
+Un solo archivo, `Agent3D-Instalar-VERSIÓN.exe` (unos 270 MB; ocupa 750 MB instalado). Trae todo lo que necesita: no hace falta instalar nada más ni ser administrador. Windows 10 u 11 de 64 bits.
+
+1. Haz doble clic en él y pulsa **Instalar**. Tarda menos de un minuto.
+2. Ábrelo desde el icono del escritorio o del menú Inicio. Agent3D se abre en tu navegador.
+3. Se cierra desde su icono junto al reloj, con **Cerrar Agent3D**.
+
+**Actualizar:** abre el instalador nuevo; sustituye al anterior. **Quitar:** Configuración > Aplicaciones > Agent3D > Desinstalar. En los dos casos tus proyectos se quedan: están en la carpeta `Agent3D` de tu usuario, junto con los programas opcionales que hayas descargado. Si algo no arranca, el motivo está en `registro.txt`, en esa misma carpeta.
+
+> **El aviso de Windows.** El instalador no va firmado, porque eso exige un certificado de pago. Al abrirlo, Windows puede decir «Windows protegió su PC» y que el editor es desconocido: es cierto, no puede comprobar quién lo hizo. Ábrelo solo si te lo ha dado alguien de confianza o lo has construido tú; en ese caso, «Más información» > «Ejecutar de todas formas». No hace falta desactivar ninguna protección, y no lo hagas.
+
+Todavía no hay una versión publicada para descargar. Para construir el archivo hace falta el entorno de desarrollo de abajo; después basta un comando, que lo deja en `dist/`:
 
 ```powershell
-git clone https://github.com/Eddym06/Agent3D.git
-cd Agent3D
-cd backend; uv sync --python 3.13; cd ..
-cd frontend; pnpm install; pnpm build; cd ..
+backend\.venv\Scripts\python scripts\instalador\construir.py
 ```
-
-Para arrancarlo:
-
-```powershell
-backend\.venv\Scripts\agent3d serve --open examples\prensa\prensa.a3d
-```
-
-Abre http://127.0.0.1:8100. Tus proyectos y archivos subidos quedan en la carpeta `Agent3D` de tu usuario.
-
-Para actualizar: `git pull` y repite las líneas de `uv sync` y `pnpm install; pnpm build`. Si se te olvida, el servidor lo avisa al arrancar.
-
-En Linux es igual, con `backend/.venv/bin/agent3d`.
 
 ### Programas opcionales
 
-Agent3D los descarga cuando los pides, comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
+Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. Agent3D los descarga cuando los pides, comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
 
 | Programa | Para | Cómo |
 |---|---|---|
@@ -119,7 +114,7 @@ Tu programa debe hacer dos cosas:
 ### Por MCP
 
 - HTTP: `http://127.0.0.1:8100/mcp/`
-- stdio: `backend\.venv\Scripts\agent3d mcp`, que se conecta al Agent3D abierto.
+- stdio, conectado al Agent3D abierto: `backend\.venv\Scripts\agent3d mcp`. Con el instalador, `%LOCALAPPDATA%\Programs\Agent3D\python\python.exe -m agent3d.cli mcp`.
 
 ### Las instrucciones para el modelo
 
@@ -138,6 +133,20 @@ La carpeta [`skill/`](skill/SKILL.md) enseña a una IA a trabajar bien con Agent
 Agent3D está pensado para usarse en tu propio equipo: no tiene usuarios ni contraseñas. No lo expongas a internet.
 
 ## Desarrollar
+
+Necesitas [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js 22 o superior](https://nodejs.org/) y pnpm (`npm install -g pnpm`). uv descarga Python 3.13 por su cuenta, sin tocar el del sistema.
+
+```powershell
+git clone https://github.com/Eddym06/Agent3D.git
+cd Agent3D
+cd backend; uv sync --python 3.13; cd ..
+cd frontend; pnpm install; pnpm build; cd ..
+backend\.venv\Scripts\agent3d serve --open examples\prensa\prensa.a3d
+```
+
+Abre http://127.0.0.1:8100. Para actualizar: `git pull` y repite `uv sync` y `pnpm install; pnpm build`. Si se te olvida, el servidor lo avisa al arrancar. En Linux es igual, con `backend/.venv/bin/agent3d`.
+
+Pruebas y modo de desarrollo:
 
 ```powershell
 cd backend; uv sync --group dev --python 3.13; .venv\Scripts\python -m pytest; .venv\Scripts\ruff check agent3d tests

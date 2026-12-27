@@ -25,7 +25,7 @@ interface Tools { available: boolean; download: { version: string; mb: number; d
 
 export const useElectronics = create<{
   catalog: Catalog | null; warnings: Warn[]; /** Última compilación de cada placa. */ builds: Record<string, Build>; /** Placas cuya compilación es la del programa actual. */ current: Record<string, boolean>;
-  board: string | null; file: string | null; tab: "errors" | "serial"; draft: Draft | null; compiling: boolean; starting: boolean; tools: Tools | null; installing: boolean; asking: false | "uno" | "esp32";
+  board: string | null; file: string | null; tab: "errors" | "serial"; draft: Draft | null; compiling: boolean; starting: boolean; tools: Tools | null; installing: boolean; asking: false | "uno" | "esp32" | "stm32";
 }>(() => ({ catalog: null, warnings: [], builds: {}, current: {}, board: null, file: null, tab: "errors", draft: null, compiling: false, starting: false, tools: null, installing: false, asking: false }));
 const set = useElectronics.setState, get = useElectronics.getState;
 
@@ -89,10 +89,12 @@ async function job(name: string, params: object): Promise<boolean> {
       set({ tools: (await run<Tools>("firmware.tools", {}, { quiet: true })) ?? null, asking: "uno" });
     } else if (e.error.code === "esp32_emulator_missing") {
       set({ asking: "esp32" });
+    } else if (e.error.code === "stm32_missing") {
+      set({ asking: "stm32" });
     } else if (e.error.code === "compile_failed") {
       set({ tab: "errors" });
     }
-    if (!["compiler_missing", "esp32_emulator_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
+    if (!["compiler_missing", "esp32_emulator_missing", "stm32_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
     return false;
   }
 }
@@ -119,9 +121,9 @@ export async function start() {
 }
 
 export async function installTools() {
-  const esp32 = get().asking === "esp32";
+  const asking = get().asking;
   set({ asking: false, installing: true });
-  const ok = await runJob("firmware.install_tools", { esp32 }, { confirmed: true }).then(() => true, (e) => { if (!(e instanceof CommandError)) throw e; return false; });
+  const ok = await runJob("firmware.install_tools", { esp32: asking === "esp32", stm32: asking === "stm32" }, { confirmed: true }).then(() => true, (e) => { if (!(e instanceof CommandError)) throw e; return false; });
   set({ installing: false, tools: null });
   if (ok) await compile();
 }

@@ -1,0 +1,7 @@
+Node.js es una marca de la OpenJS Foundation. Se incluye node.exe sin cambios, tal como lo publica https://nodejs.org.
+
+Licencia: MIT, «Copyright Node.js contributors. All rights reserved.», y dentro lleva V8 (BSD-3-Clause), OpenSSL (Apache-2.0),
+ICU (Unicode), libuv (MIT), zlib (Zlib) y otras bibliotecas con licencias permisivas.
+
+El texto completo, con todos los avisos, es el archivo LICENSE de la versión incluida (se ve con `node\node.exe --version`):
+https://github.com/nodejs/node/blob/main/LICENSE

@@ -14,6 +14,7 @@ from typing import Any
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from ..electronics.schema import Program
+from . import symbols
 from .arduino import Toolchain, read_json
 
 # Lo que suele querer decir cada error de gcc. El original va siempre al lado.
@@ -90,9 +91,9 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
             (sketch / name).write_text(text, "utf-8", newline="\n")
         out = work / "salida"
         job.progress(None, "Compilando")
-        esp = p.board.startswith("esp32:")  # A 80 MHz el emulador va sobrado; a 240 puede ir a cámara lenta
+        esp, stm = p.board.startswith("esp32:"), p.board.startswith("STMicroelectronics:")  # A 80 MHz el emulador va sobrado; a 240 puede ir a cámara lenta
         code, log = job.run_process([str(chain.exe), "compile", "--fqbn", p.board, "--warnings", "default", "--output-dir", str(out),
-                                     *(["--build-property", "build.f_cpu=80000000L"] if esp else []), "--json", str(sketch)],
+                                     *(["--build-property", "build.f_cpu=80000000L"] if esp else []), *chain.extra, "--json", str(sketch)],
                                     cwd=work, env=chain.env, timeout=600)
         try:
             data = read_json(log)
@@ -105,7 +106,7 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
                                   "warnings": [d for d in found if d["severity"] == "warning"][:30], "size": _size(built), "hex": None}
         if report["ok"]:
             # La imagen de un ESP32 es su memoria entera, casi toda vacía: comprimida cabe en el proyecto
-            raw = gzip.compress((out / f"{first}.merged.bin").read_bytes(), mtime=0) if esp else (out / f"{first}.hex").read_bytes()
+            raw = gzip.compress(symbols.attach((out / f"{first}.merged.bin").read_bytes(), (out / f"{first}.elf").read_bytes()), mtime=0) if esp else (out / f"{first}.{'bin' if stm else 'hex'}").read_bytes()
             report["hex"] = base64.b64encode(raw).decode()
         elif not errors:  # Errores del enlazador y otros sin línea.
             text = str(data.get("compiler_err") or data.get("error") or "No se pudo compilar.").replace(str(work), "").strip()

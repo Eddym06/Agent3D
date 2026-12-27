@@ -1,0 +1,19 @@
+forgedown 1
+// @título: STM32 Blue Pill de 40 pines (comprada)
+// @tornillos: No trae agujeros de montaje; se pincha en protoboard con dos tiras de 20 pines separadas 15,24 mm.
+// @montaje: Origen en el centro de la placa, cara inferior (z = 0); el micro-USB mira a -X. Las tiras macho asoman 8,5 mm por debajo (-Z). Deja libre -X para el cable.
+// @caras: cuerpo.placa.bottom (cara de apoyo inferior).
+// @nota: Cuerpo de 53,0 × 22,8 mm; si diseñas una carcasa añade 0,4 mm de holgura por lado.
+assembly "STM32 Blue Pill" {
+  piece cuerpo "STM32 Blue Pill" {
+    supply buy
+    material abs
+    weighs 6 g
+    placa   = add box [53.0, 22.8, 1.6] mm at [0, 0, 0] mm
+    usb     = add box [5.6, 7.5, 2.6] mm at [-24.6, 0, 1.6] mm
+    pines_l = add box [50.8, 2.5, 8.5] mm at [0, 7.62, -8.5] mm
+    pines_r = add box [50.8, 2.5, 8.5] mm at [0, -7.62, -8.5] mm
+    puentes = add box [7.6, 5.0, 3.3] mm at [-14.0, 1.5, 1.6] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

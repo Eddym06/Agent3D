@@ -1,0 +1,18 @@
+{
+ "name": "Resistencia",
+ "kind": "device",
+ "base": "resistor",
+ "about": "Dos bornes, sin polaridad. Las bandas de color dicen su valor. Disipa calor y, si se pasa de potencia, se abre. Origen en el centro de la base del cuerpo; va a lo largo de X y las patas bajan hacia -Z, a 10,16 mm.",
+ "size": [10.7, 2.4, 5.6],
+ "mass_g": 0.25,
+ "rest": 3.2,
+ "exit": [0, 0, -1],
+ "pins": {
+  "1": {"role": "none", "at": [-5.08, 0, -3.2]},
+  "2": {"role": "none", "at": [5.08, 0, -3.2]}
+ },
+ "figures": [
+  {"what": "Cuerpo", "value": "6,3 × 2,4 mm, como las CFR-25 de Yageo", "assumed": true},
+  {"what": "Peso", "value": "0,25 g", "assumed": true}
+ ]
+}

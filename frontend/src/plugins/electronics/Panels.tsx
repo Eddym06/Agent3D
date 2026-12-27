@@ -1,5 +1,5 @@
 /** Paneles de la derecha: lo que hace el montaje encendido, sus avisos y qué está unido con qué. */
-import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Thermometer, Trash, Warning, WarningCircle } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Lightning, Pause, Play, Plus, Power, Thermometer, Trash, Warning, WarningCircle, WifiHigh } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
@@ -108,7 +108,11 @@ function Row({ id, state, spec, name }: { id: string; state: PartState; spec: Ty
     return <Figures key={id} name={name} bad={!s.powered ? t("elec.noPower") : s.reaches_program === false ? t("elec.unheard") : ""} rows={s.powered ? rows : []} />;
   }
   const s = state as BoardState;
-  return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div></li>;
+  return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div>
+    {s.wifi?.url && <a className="elec-web" href={s.wifi.url} target="_blank" rel="noreferrer noopener" title={t("elec.wifiTip", { net: s.wifi.network ?? "" })}><WifiHigh size={14} aria-hidden />{t("elec.openPage")}</a>}
+    {s.bluetooth !== undefined && <small>{t("elec.bluetooth", { name: s.bluetooth || "?" })}</small>}
+    {s.wifi?.refused && <small className="muted">{t("elec.refused", { where: s.wifi.refused.join(", ") })}</small>}
+  </li>;
 }
 
 function Warnings({ items }: { items: Warn[] }) {
@@ -175,7 +179,7 @@ function Pins({ id, label, value, onChange, circuit, catalog }: { id: string; la
       <option value="">{t("elec.pin")}</option>
       {Object.entries(circuit.components).map(([cid, c]) => (
         <optgroup key={cid} label={nameOf(circuit, catalog, cid)}>
-          {Object.entries(catalog[c.type]?.pins ?? {}).filter(([, p]) => p.role !== "none").map(([pin]) => <option key={pin} value={`${cid}.${pin}`}>{cid}.{pin}</option>)}
+          {Object.entries(catalog[c.type]?.pins ?? {}).filter(([, p]) => p.role !== "none" || catalog[c.type]?.kind === "device").map(([pin]) => <option key={pin} value={`${cid}.${pin}`}>{cid}.{pin}</option>)}
         </optgroup>
       ))}
     </select>

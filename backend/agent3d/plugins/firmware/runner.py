@@ -52,6 +52,15 @@ def espressif(boards: Iterable[str]) -> Path | None:
     return tools.folder()
 
 
+def bluepill(boards: Iterable[str]) -> Path | None:
+    """La carpeta del emulador de STM32, si alguna placa lo necesita."""
+    if not any(b.startswith("STMicroelectronics:") for b in boards):
+        return None
+    if not tools.stm_installed():
+        raise A3DError("stm32_missing", "Falta el emulador de STM32.", status=409, hint="Descárgalo con firmware.install_tools y stm32=true, con permiso del usuario.")
+    return tools.stm_folder()
+
+
 def node() -> str:
     exe = shutil.which("node")
     if exe is None or _version(exe) < MIN_NODE:
@@ -70,13 +79,14 @@ class Host:
     """El proceso de Node: arranca, contesta orden por orden y se cierra."""
 
     def __init__(self, memory: int = MEMORY_MB, boards: Iterable[str] = ()) -> None:
-        exe, extra = node(), espressif(boards)
+        boards = list(boards)
+        exe, extra = node(), {"esp": espressif(boards), "stm": bluepill(boards)}
         modules = FRONTEND / "node_modules"
         # pnpm enlaza los paquetes: hay que permitir también la carpeta real a la que apuntan.
-        reads = {HOST, FRONTEND / "package.json", modules, modules.resolve(), (modules / "avr8js").resolve(), *([extra] if extra else [])}
+        reads = {HOST, FRONTEND / "package.json", modules, modules.resolve(), (modules / "avr8js").resolve(), *(x for x in extra.values() if x)}
         keep = ("SYSTEMROOT", "SystemRoot", "TEMP", "TMP", "PATH")
         self._proc = subprocess.Popen(  # noqa: S603 - lista de argumentos, sin shell
-            [exe, "--permission", *(f"--allow-fs-read={p}" for p in sorted(map(str, reads))), f"--max-old-space-size={memory}", str(HOST / "serve.mjs"), *([str(extra)] if extra else [])],
+            [exe, "--permission", *(f"--allow-fs-read={p}" for p in sorted(map(str, reads))), f"--max-old-space-size={memory}", str(HOST / "serve.mjs"), *(f"--{k}={x}" for k, x in extra.items() if x)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=HOST,
             env={k: os.environ[k] for k in keep if k in os.environ}, creationflags=_quiet())
         self._replies: queue.Queue[bytes | None] = queue.Queue()

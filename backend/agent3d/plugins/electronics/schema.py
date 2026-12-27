@@ -99,7 +99,14 @@ def _device(name: str, device: str, about: str, maps: dict[str, str], given: dic
 def catalog() -> dict[str, dict[str, Any]]:
     """Una carpeta por tipo en `library/`: añadir uno no toca ningún archivo común. Lo que lleva `assumed` no sale de una hoja leída."""
     found = {f.parent.name: json.loads(f.read_text("utf-8")) for f in sorted(Path(__file__).with_name("library").glob("*/ficha.json"))}
-    return {**_generic(), **found}
+    loose = _generic()
+    return {**loose, **{tid: _shaped(loose[x["base"]], x) if x["kind"] == "device" else x for tid, x in found.items()}}
+
+
+def _shaped(plain: dict[str, Any], own: dict[str, Any]) -> dict[str, Any]:
+    """Una pieza suelta con cuerpo propio: su ficha trae medidas, patas y, si es un modelo concreto, sus cifras en `defaults`."""
+    given = {k: {**p, "default": own.get("defaults", {}).get(k, p["default"])} for k, p in plain["props"].items()}
+    return {**plain, **{k: v for k, v in own.items() if k not in ("base", "defaults")}, "props": given, "figures": own["figures"] + ([] if "defaults" in own else plain["figures"])}
 
 
 def _silent_type(name: str, raw: dict[str, Any]) -> dict[str, Any]:

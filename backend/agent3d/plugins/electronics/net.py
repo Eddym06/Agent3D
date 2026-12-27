@@ -148,7 +148,10 @@ RUNS = {"arduino:avr:uno", "arduino:avr:nano", "arduino:avr:mega"}  # ATmega328P
 ESP: dict[str, dict[str, Any]] = json.loads((Path(__file__).parents[1] / "firmware/host/esp_chips.json").read_text("utf-8"))
 # Pines que escuchan por cada puerto serie, del más antiguo al más nuevo. La Mega lleva cuatro.
 FOLLOWS_SUPPLY = {"ultrasonic", "climate", "distance_switch", "reflect", "light"}  # sensores que contestan a la tensión con la que se alimentan
-SERIAL_RX = {"arduino:avr:mega": ("D0", "D19", "D17", "D15")}
+BLUEPILL = "STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8"
+STM_ANALOG = {*(f"PA{n}" for n in range(8)), "PB0", "PB1"}
+STM_FRAGILE = {*STM_ANALOG, "PB5", "PC13", "PC14", "PC15"}  # Los demás aguantan 5 V
+SERIAL_RX = {"arduino:avr:mega": ("D0", "D19", "D17", "D15"), BLUEPILL: ("PA3", "PB11")}
 Say = Callable[..., None]
 
 
@@ -161,12 +164,12 @@ def esp(board: str) -> dict[str, Any] | None:
 
 
 def runs(board: str) -> bool:
-    return board in RUNS or esp(board) is not None
+    return board in RUNS or board == BLUEPILL or esp(board) is not None
 
 
 def logic_volts(board: str) -> float:
     """A qué tensión habla cada placa."""
-    return 3.3 if board.startswith("esp32:") else 5.0
+    return 3.3 if board.startswith(("esp32:", "STMicroelectronics:")) else 5.0
 
 
 def _sensor(c: Circuit, cid: str, name: str, seen: dict[tuple[str, int], str], say: Say) -> None:
@@ -176,11 +179,12 @@ def _sensor(c: Circuit, cid: str, name: str, seen: dict[tuple[str, int], str], s
         if not (pin := c.driver(end)):
             continue
         chip, number = esp(c.spec(pin.partition(".")[0])["board"]), pin.partition(".")[2]
-        measures = number.startswith("A") if chip is None else int(number[4:]) in chip["analog"]
+        stm = c.spec(pin.partition(".")[0])["board"] == BLUEPILL
+        measures = number in STM_ANALOG if stm else number.startswith("A") if chip is None else int(number[4:]) in chip["analog"]
         if end == f"{cid}.{spec.get('analog')}" and not measures:
             say("not_analog", "warning", f"La salida analógica de «{name}» va a {pin}, que solo lee 0 o 1.", cid,
-                fix="Únela a un pin A0 a A5." if chip is None else f"Únela a uno de estos: {', '.join(f'GPIO{n}' for n in sorted(chip['analog']))}.")
-        if chip and spec["device"] in FOLLOWS_SUPPLY and pin in c.nets[c.net(end)] and (feed := c.feed(cid, f"{cid}.VCC")) and feed[1] > 3.6:
+                fix="Únela a PA0…PA7, PB0 o PB1." if stm else "Únela a un pin A0 a A5." if chip is None else f"Únela a uno de estos: {', '.join(f'GPIO{n}' for n in sorted(chip['analog']))}.")
+        if (chip or number in STM_FRAGILE and stm) and spec["device"] in FOLLOWS_SUPPLY and pin in c.nets[c.net(end)] and (feed := c.feed(cid, f"{cid}.VCC")) and feed[1] > 3.6:
             say("over_voltage", "warning", f"«{name}» va a {volts(feed[1])} y su salida llega a {pin}, que aguanta 3,3 V: en la realidad puede dañar la placa.", cid,
                 fix="Pon dos resistencias que la bajen (1 kΩ en serie y 2 kΩ a masa)" + ("." if c.info(f"{cid}.VCC")["min"] > 3.3 else ", o aliméntalo a 3,3 V."))
     if spec["device"] == "imu":
@@ -218,7 +222,7 @@ def address_of(c: Circuit, cid: str) -> int:
 def _i2c(c: Circuit, cid: str, name: str, address: int, seen: dict[tuple[str, int], str], say: Say) -> None:
     host = c.bus(cid)
     if host is None:
-        say("no_bus", "warning", f"«{name}» no está bien unida al I2C: SDA con SDA y SCL con SCL.", cid, fix="En un Uno, SDA es A4 y SCL es A5; en un ESP32, GPIO21 y GPIO22; en S3 y C3, GPIO8 y GPIO9.")
+        say("no_bus", "warning", f"«{name}» no está bien unida al I2C: SDA con SDA y SCL con SCL.", cid, fix="En un Uno, SDA es A4 y SCL es A5; en un ESP32, GPIO21 y GPIO22; en S3 y C3, GPIO8 y GPIO9; en una Blue Pill, PB7 y PB6.")
     elif (host, address) in seen:
         say("same_address", "warning", f"«{name}» y «{seen[host, address]}» tienen la misma dirección I2C.", cid, seen[host, address], fix="Cambia `address` en una.")
     else:
@@ -314,7 +318,7 @@ def _review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
         if spec["kind"] == "board":
             if data.programs.get(cid) and data.programs[cid].files and not runs(spec["board"]):
                 say("cannot_run", "error", f"«{name(cid)}» se puede montar y cablear, pero Agent3D todavía no ejecuta sus programas.", cid,
-                    fix="Para probar el programa, usa un arduino_uno, arduino_nano, arduino_mega, esp32_devkit_v1, esp32_s3_devkitc o esp32_c3_supermini.")
+                    fix="Para probar el programa, usa un arduino_uno, arduino_nano, arduino_mega, esp32_devkit_v1, esp32_s3_devkitc, esp32_c3_supermini o stm32_bluepill.")
             if not data.programs.get(cid) or not data.programs[cid].files:
                 say("no_program", "warning", f"«{name(cid)}» no tiene programa.", cid, fix="Escríbelo con firmware.set_program.")
             continue
