@@ -289,7 +289,7 @@ def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
         spec = known[c.type]["props"]
         for key, value in c.props.items():
             if key not in spec:
-                raise A3DError("params_invalid", f"«{cid}» no tiene la propiedad «{key}».", details={"known": sorted(spec)}, status=422)
+                raise A3DError("params_invalid", f"«{cid}» no tiene la propiedad «{key}».", hint=f"Tiene: {', '.join(sorted(spec)) or 'ninguna'}.", details={"known": sorted(spec)}, status=422)
             if "options" in spec[key]:
                 if value not in spec[key]["options"]:
                     raise A3DError("params_invalid", f"{spec[key]['text']}: «{value}» no vale.", details={"known": spec[key]["options"]}, status=422)

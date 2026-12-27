@@ -107,7 +107,7 @@ def find(home: Path, core: str = AVR) -> Toolchain | None:
 
 
 def _stm(base: Toolchain) -> Toolchain:
-    root = tools.base() / "stm32"
+    root = (tools.base() / "stm32").resolve()  # arduino-cli no lee sus núcleos a través de un enlace de carpeta
     data = {"DIRECTORIES_DATA": root / "datos", "DIRECTORIES_DOWNLOADS": root / "descargas", "DIRECTORIES_USER": root / "usuario", "BOARD_MANAGER_ADDITIONAL_URLS": tools.STM["index"]}
     return Toolchain(base.exe, "stm32", {f"ARDUINO_{k}": str(v) for k, v in data.items()} | {"ARDUINO_UPDATER_ENABLE_NOTIFICATION": "false"})
 
@@ -132,7 +132,7 @@ def install_stm(home: Path, job: JobContext) -> Toolchain:
     tools.install_stm()
     if STM in chain.cores(STM):
         return chain
-    root = tools.base() / "stm32"
+    root = (tools.base() / "stm32").resolve()  # arduino-cli no lee sus núcleos a través de un enlace de carpeta
     if shutil.disk_usage(tools.base().parent).free < 5e9:
         raise A3DError("disk_full", "No hay sitio: el soporte de STM32 ocupa 3 GB y hacen falta 5 libres para descargarlo.", status=409)
     root.mkdir(parents=True, exist_ok=True)

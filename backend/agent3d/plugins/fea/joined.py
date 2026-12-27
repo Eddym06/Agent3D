@@ -79,14 +79,19 @@ def solve(ctx: Context, study: Study, quality: str, title: str | None) -> dict[s
         held = [k for k, b in enumerate(bodies) if b.constraints]
         for k in held[:1]:
             run.check_held(bodies[k].mesh, setups[k].constraints, doc, alone[k])
+        bolts = []
         for x in study.loads:
             if x.kind == "clamp":
                 faces = [(ids.index(owner), next(i for i, g in enumerate(geos[ids.index(owner)].faces) if g.id == f)) for owner, f in (split(study, ref) for ref in x.faces)]
-                for b, more in zip(bodies, contact.clamp_forces(bodies, clamps(doc, study, x), faces, x.value), strict=True):
-                    b.clamp = b.clamp + more
+                bolts.append(contact.bolt(bodies, clamps(doc, study, x), faces, x.value))
+        contact.tighten(bodies, bolts)
         total = sum(len(b.mesh.tets) for b in bodies)
         job.progress(0.25, f"Calculando {total} elementos en {len(ids)} piezas")
-        found = contact.run(ccx.path, bodies, study.friction, work, job, (0.25, 0.95))
+        found = contact.run(ccx.path, bodies, study.friction, work, job, (0.25, 0.6 if bolts else 0.95))
+        # Con poco giro el empuje de lado es una centésima de lo que aguanta el roce. Con mucho, la pieza se fue y no hay nada que enderezar.
+        if bolts and 0.02 * max(study.friction, 0.1) < contact.tilt(bodies, bolts, found) < 0.25:
+            contact.tighten(bodies, bolts)
+            found = contact.run(ccx.path, bodies, study.friction, work, job, (0.6, 0.95))
     finally:
         shutil.rmtree(work, ignore_errors=True)
     report, warnings, lost = _report(study, bodies, found)
@@ -171,5 +176,5 @@ def _report(study: Study, bodies: list[contact.Body], found: contact.Found) -> t
         warnings.insert(0, f"El cálculo solo encontró equilibrio hasta el {100 * found.reached:.0f} % de la carga.")
     seen = {x for t in found.touches for x in (t.a, t.b)}
     if apart := [b.name for k, b in enumerate(bodies) if k not in seen]:
-        warnings.insert(0, f"{', '.join(f'«{x}»' for x in apart)} no toca a ninguna de las otras (a menos de {contact.CLOSE:g} mm).")
+        warnings.insert(0, f"{', '.join(f'«{x}»' for x in apart)} {'no toca' if len(apart) == 1 else 'no tocan'} a ninguna de las otras (a menos de {contact.CLOSE:g} mm).")
     return {"friction": study.friction, "pairs": pairs, "reached_percent": round(100 * found.reached, 1), "escapes": away}, warnings, bool(away) or found.reached < 0.999

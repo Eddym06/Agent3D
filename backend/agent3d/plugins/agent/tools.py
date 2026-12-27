@@ -326,9 +326,14 @@ def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) ->
         if spec:
             return {"ok": True, "result": {"help": {"text": describe(spec), "params": tool_schema(spec)["properties"]}}, "images": []}
     out = _call(rt, name, args, wait)
-    if not out["ok"] and out["error"]["code"] == "params_invalid" and arguments.get("do"):
-        hint = out["error"].get("hint") or ""
-        out["error"] = {**out["error"], "hint": f'{hint} La forma exacta: do="help", of="{arguments["do"]}".'.strip()}
+    if not out["ok"] and out["error"]["code"] == "params_invalid":
+        # La IA no ve el esquema por HTTP: aquí van los campos que hay, y dónde se explican.
+        spec = next((s for s in agent_specs() if name in (s.name, s.tool_name)), None)
+        schema = tool_schema(spec) if spec else {}
+        fields = ", ".join(n + ("*" if n in schema.get("required", []) else "") for n in schema.get("properties", {})) or "ninguno"
+        hint = (out["error"].get("hint") or "").replace("Revisa el esquema del comando en /api/commands.", f"Campos que admite: {fields}.")
+        ask = f'do="help", of="{arguments["do"]}"' if arguments.get("do") else 'do="help"'
+        out["error"] = {**out["error"], "hint": f"{hint} La forma exacta: {ask}.".strip()}
     if look and out["ok"] and not out.get("job"):
         seen = _call(rt, "agent.look", {}, wait)
         out["images"] = out["images"] + seen["images"]

@@ -38,6 +38,9 @@ def test_a_clip_says_how_hard_and_whether_it_gives(run, job, add, face):
     force = 3 * 2050 * wide * high**3 / 12 * y / long**3
     assert r["flex"]["force_n"] == pytest.approx(force, rel=0.06) and r["flex"]["limit_percent"] is None and r["equilibrium_error_percent"] < 1
     assert r["reactions"][0]["magnitude"] == pytest.approx(force, rel=0.06)
+    push = run("fea.set_load", study=r["study"], kind="force", faces=[tip], value=5, direction="-z")["load"]
+    assert any("no cambia el resultado" in w for w in job("fea.solve", quality="draft")["warnings"]), "una fuerza en la cara que ya se mueve no hace nada, y se dice"
+    run("fea.remove_condition", ids=[push["id"]])
     run("fea.set_load", load=load["id"], value=6)
     far = job("fea.solve", quality="draft")
     # Con 1,5·h·y/L² el PETG llega a 47 MPa hacia los 4 mm.

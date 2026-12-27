@@ -268,6 +268,7 @@ def test_a_grouped_tool_runs_its_command(prensa):
     assert lost["error"]["code"] == "params_invalid" and "select" in lost["error"]["details"]["do"]
     wrong = call_tool(prensa, "view", {"do": "select", "volumen": 1})
     assert 'do="help", of="select"' in wrong["error"]["hint"]
+    assert "parts" in wrong["error"]["hint"] and "/api/" not in wrong["error"]["hint"], "dice los campos que hay, no una dirección que la IA no ve"
     explained = call_tool(prensa, "view", {"do": "help", "of": "set"})["result"]["help"]
     assert list(explained) == ["set"] and "explode" in explained["set"]["params"]
 
