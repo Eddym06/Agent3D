@@ -203,9 +203,9 @@ def layer_normal(doc: Document, study: Study) -> tuple[np.ndarray, bool] | None:
 
 
 class CreateParams(Params):
-    part: str = Field(description="Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas")
+    part: str = Field(description="La que se calcula; lo que la rodea se convierte en fijaciones y cargas, o va en `joined`")
     name: str | None = Field(None, max_length=120)
-    material: str | None = Field(None, description="Probar otro material sin cambiar la pieza; vacío = el suyo")
+    material: str | None = Field(None, description="Probar otro material; vacío = el suyo")
     model: ModelKind | None = Field(None, description="linear = elástico, rápido; plastic = con deformación permanente; hyperelastic = caucho y TPU; "
                                     "large = muelles, clips y láminas que se doblan mucho. Vacío = linear, o hyperelastic en caucho y TPU")
     joined: list[str] = Field([], max_length=MOST_JOINED, description="Piezas que la tocan y se calculan juntas, con contacto y roce")
@@ -262,7 +262,7 @@ class UpdateParams(Params):
     model: ModelKind | None = None
     joined: list[str] | None = Field(None, max_length=MOST_JOINED, description="[] = calcularla sola")
     friction: float | None = Field(None, ge=0, le=1.5)
-    gravity: bool | None = Field(None, description="Contar el peso propio, hacia abajo en el mundo tal como está ahora la pieza")
+    gravity: bool | None = Field(None, description="Contar el peso propio, hacia abajo en el mundo")
 
 
 @command("fea.update_study", "Editar estudio de resistencia", kind="edit", examples=[{"model": "plastic"}, {"material": "petg"}])
@@ -338,9 +338,8 @@ def delete(ctx: Context, p: DeleteParams) -> dict[str, Any]:
 class FixtureParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
     fixture: str | None = Field(None, description="Id de una fijación que se quiere cambiar; vacío = añadir otra")
-    faces: list[str] | None = Field(None, description="Ids de cara de la pieza del estudio (en una malla, sus zonas). Obligatorio al añadir")
-    kind: Literal["fixed", "slide"] | None = Field(None, description="fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala "
-                                                   "(en un agujero, gira y desliza como sobre un eje)")
+    faces: list[str] | None = Field(None, description="Ids de cara; de otra pieza junta, «pieza:cara». Obligatorio al añadir")
+    kind: Literal["fixed", "slide"] | None = Field(None, description="fixed = no se mueve nada; slide = apoyada: resbala, pero no entra ni sale (en un agujero, gira y desliza)")
     name: str | None = Field(None, max_length=120)
 
 
@@ -388,13 +387,13 @@ def set_fixture(ctx: Context, p: FixtureParams) -> dict[str, Any]:
 class LoadParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
     load: str | None = Field(None, description="Id de una carga que se quiere cambiar; vacío = añadir otra")
-    faces: list[str] | None = Field(None, description="Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir")
+    faces: list[str] | None = Field(None, description="Dónde se aplica, repartida entre todas")
     kind: LoadKind | None = Field(None, description="force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total; "
                                   "clamp = N de apriete de un tornillo: da las caras de sus agujeros, o las dos caras que junta; move = mm que se la mueve, y se calcula con qué fuerza")
     value: float | None = Field(None, description="Magnitud en N, MPa, N·m o mm. 1 kg colgado son 9,81 N")
     direction: Annotated[Way | Vec3 | None, BeforeValidator(lambda v: v.removeprefix("+") if isinstance(v, str) else v)] = Field(
-        None, description="Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. "
-        "En un par es el eje de giro, regla de la mano derecha. La presión no la usa")
+        None, description="Hacia dónde, en el mundo de ahora: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando. "
+        "En un par, el eje de giro (mano derecha)")
     name: str | None = Field(None, max_length=120)
 
 

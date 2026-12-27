@@ -28,7 +28,7 @@ KEEP = 40  # laminados que se conservan en la caché
 class Recipe(BaseModel):
     """Con qué se imprime. Lo vacío lo decide el perfil de la impresora."""
 
-    printer: str | None = Field(None, description="Nombre exacto de print.profiles. Vacío = la del proyecto o la última usada en este PC")
+    printer: str | None = Field(None, description="Nombre exacto. Vacío = la del proyecto o la última usada en este PC")
     process: str | None = Field(None, description="Calidad; vacío = la predeterminada de la impresora")
     filament: str | None = Field(None, description="Filamento; vacío = el predeterminado de la impresora")
     plate: Plate | None = Field(None, description="Cama puesta: fija su temperatura. Vacío = la de fábrica. High Temp Plate = PEI liso")

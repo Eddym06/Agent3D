@@ -22,7 +22,7 @@ from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, across_of, family
 from ...core.models import Document, Face, Geometry, Material, Vec3
 from ...core.project import new_id
 from ..print.check import rotation
-from . import contact, joined, results, solver, tools
+from . import contact, fatigue, joined, results, solver, tools
 from . import mesh as msh
 from .study import (
     GRAVITY,
@@ -503,8 +503,8 @@ def design_key(doc: Document, study: Study) -> str:
 
 class SolveParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
-    quality: Quality = Field("normal", description="draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB")
-    converge: bool = Field(False, description="Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos: puede tardar varios minutos")
+    quality: Quality = Field("normal", description="draft = rápido, para decidir; fine puede tardar minutos y usar varios GB")
+    converge: bool = Field(False, description="Repite afinando la malla y dice si el valor se estabiliza: hasta tres cálculos")
     title: str | None = Field(None, max_length=120)
 
 
@@ -529,13 +529,12 @@ def _mesh(gmsh: tools.Tool, ctx: Context, geo: Geometry, quality: str, work: Pat
 
 @command("fea.solve", "Calcular resistencia", kind="control", job=True, examples=[{}, {"quality": "draft"}, {"quality": "normal", "converge": True}])
 def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
-    """Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX.
-    Los dos programas deben estar instalados (mira fea.tools). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos.
+    """Calcula tensiones y deformaciones del estudio. Necesita Gmsh y CalculiX (mira fea.tools). Si solo cambian las cargas, reutiliza la malla.
     Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto
     al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico.
-    En una pieza de malla (STL, 3MF o esculpida) Gmsh rellena de tetraedros su superficie cerrada y el resultado sale marcado como borrador:
-    la forma es aproximada y las tensiones en cantos y uniones de la malla son orientativas. Se niega con malla abierta, que se cruza,
-    con paredes más finas que el elemento o si la malla de tetraedros sale deforme.
+    Con piezas juntas (`joined`), `pairs` dice cuánto se aprietan, si deslizan o se separan; una pieza en `escapes` no se sostiene.
+    Con model = large o una carga move, `flex` da la curva de mm y N y a qué parte del recorrido pasa de su límite.
+    Una pieza de malla (STL, 3MF o esculpida) y las juntas salen como borrador. Se niega con malla abierta o paredes más finas que el elemento.
     Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría."""
     doc, job, project = ctx.doc, ctx.job, ctx.app.project
     study = get_study(ctx, p.study)
@@ -849,7 +848,7 @@ def listing(app: Any) -> list[dict[str, Any]]:
 
 @command("fea.list_studies", "Listar estudios de resistencia")
 def list_studies(ctx: Context) -> dict[str, Any]:
-    """Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados."""
+    """Estudios con su pieza, material, fijaciones y cargas, lo que les falta para calcularse y sus resultados."""
     done = listing(ctx.app)
     return {"active": active_id(ctx), "studies": [{**describe(ctx.doc, s), "results": [r for r in done if r["study"] == s.id]} for s in studies(ctx.doc).values()]}
 
@@ -875,17 +874,22 @@ class ResultParams(Params):
     result: str | None = Field(None, description="Id del resultado; vacío = el último")
 
 
-@command("fea.get_result", "Leer resultado de resistencia")
-def get_result(ctx: Context, p: ResultParams) -> dict[str, Any]:
-    """Resumen completo de un cálculo: el mismo que devolvió fea.solve, y si está desfasado respecto al diseño actual."""
+class GetParams(ResultParams):
+    cycle: fatigue.Cycle | None = Field(None, description="Fatiga: cuántas veces aguanta. release = carga y suelta; reverse = a los dos lados")
+
+
+@command("fea.get_result", "Leer resultado de resistencia", examples=[{}, {"cycle": "release"}])
+def get_result(ctx: Context, p: GetParams) -> dict[str, Any]:
+    """Resumen completo de un cálculo: el mismo que devolvió fea.solve, y si está desfasado respecto al diseño actual.
+    Con `cycle`, `fatigue` da el orden de magnitud de repeticiones (`text`) en plásticos impresos con curvas publicadas; sin ellas se niega. Cuéntalo como borrador."""
     head = results.header(_raw(ctx.app, p.result))[0]
     stale = _stale(ctx.doc, head, ctx.app)
     return {"result": head["id"], "title": head["title"], "stale": stale is not None, "stale_reason": stale, **head["summary"],
-            "fields": head["fields"], **({"shapes": head["shapes"]} if head.get("shapes") else {})}
+            "fields": head["fields"], **({"shapes": head["shapes"]} if head.get("shapes") else {}), **({"fatigue": fatigue.estimate(head["summary"], p.cycle)} if p.cycle else {})}
 
 
 class ProbeParams(ResultParams):
-    points: list[Vec3] = Field([], max_length=100, description="mm, en el mundo con la pieza donde está ahora. Se usa el punto de la superficie más cercano")
+    points: list[Vec3] = Field([], max_length=100, description="mm, en el mundo de ahora; cuenta el punto más cercano de la superficie")
     faces: list[str] = Field([], description="Ids de cara: mínimo, media y máximo de cada una")
 
 
@@ -913,12 +917,12 @@ def probe(ctx: Context, p: ProbeParams) -> dict[str, Any]:
 
 
 class ShowParams(ResultParams):
-    result: str | None = Field(None, description="Id del resultado; vacío = el que se está viendo o el último")
-    study: str | None = Field(None, description="Cambiar de estudio; enseña su último resultado si lo tiene")
-    part: str | None = Field(None, description="Enseñar solo esta pieza, del mismo cálculo si está en él")
-    all: bool | None = Field(None, description="true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada")
-    kind: Literal["stress", "modes", "buckling", "thermal", "warp"] | None = Field(None, description="Tipo de simulación: enseña el último de ese tipo, o ninguno si falta")
-    field: Literal["von_mises", "displacement", "plastic", "layers", "temperature", "lift"] | None = Field(None, description="Qué se pinta. plastic, layers, temperature y lift solo si el resultado los tiene")
+    result: str | None = Field(None, description="Id del resultado; vacío = el último")
+    study: str | None = Field(None, description="Estudio; vacío = el activo")
+    part: str | None = Field(None, description="Pieza")
+    all: bool | None = Field(None, description="true = todas las piezas del mismo cálculo a la vez")
+    kind: Literal["stress", "modes", "buckling", "thermal", "warp"] | None = Field(None, description="Enseña el último de ese tipo")
+    field: Literal["von_mises", "displacement", "plastic", "layers", "temperature", "lift"] | None = Field(None, description="Qué se pinta, si el resultado lo tiene")
     shape: int | None = Field(None, ge=1, description="Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)")
     deform: float | None = Field(None, ge=0, le=1e6, description="Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar")
     animate: bool | None = Field(None, description="Balancear entre sin carga y con carga")

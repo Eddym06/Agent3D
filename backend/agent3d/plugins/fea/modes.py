@@ -49,9 +49,9 @@ class SourceParams(Params):
 
 class ModesParams(Params):
     study: str | None = Field(None, description="Estudio; vacío = el activo")
-    part: str | None = Field(None, description="Pieza (con free=true)")
+    part: str | None = Field(None, description="Pieza")
     free: bool = Field(False, description="Pieza suelta sin sujeciones")
-    modes: int = Field(6, ge=1, le=20, description="Cuántos modos (6; máx. 20)")
+    modes: int = Field(6, ge=1, le=20, description="Cuántas formas")
     quality: Quality = Field("normal", description="Como en fea.solve")
     masses: list[dict[str, Any]] = Field([], description="Masas encima: [{kg, faces, name?}]")
     sources: list[dict[str, Any]] = Field([], description="Fuentes: [{name, rpm|hz (o [mín,máx]), orders?=[1,2]}]")

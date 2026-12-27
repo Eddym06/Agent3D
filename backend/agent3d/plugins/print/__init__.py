@@ -96,7 +96,7 @@ def parts_(ctx: Context) -> dict[str, Any]:
 class IncludeParams(Params):
     parts: list[str] = Field([], description="Vacío = todas las visibles")
     how: Literal["add", "remove", "only", "default"] = Field(
-        "add", description="add las incluye, remove las aparta, only imprime solo estas, default olvida lo elegido y vuelve a la regla de partida")
+        "add", description="only = solo estas; default = volver a la regla de partida")
 
 
 @command("print.include", "Elegir qué se imprime", kind="edit", targets=lambda p: p.parts, examples=[
@@ -199,7 +199,7 @@ class CheckParams(Params):
 @command("print.check", "Revisar para imprimir", kind="query", job=True, targets=lambda p: p.parts,
          examples=[{}, {"parts": ["p_1a2b3c4d"], "material": "abs"}])
 def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
-    """Busca problemas antes de laminar: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo."""
+    """Busca voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo."""
     if p.material and p.material not in WARP:
         raise A3DError("material_unknown", f"«{p.material}» no es un material de impresión conocido.", details={"known": list(WARP)})
     chosen = _parts(ctx, p.parts)
@@ -234,7 +234,7 @@ def install(ctx: Context) -> dict[str, Any]:
 
 class ProfilesParams(Params):
     search: str = Field("", description="Filtra impresoras por marca o modelo, por ejemplo «bambu a1 0.4»")
-    printer: str | None = Field(None, description="Nombre exacto: devuelve sus calidades y filamentos")
+    printer: str | None = Field(None, description="Nombre exacto")
 
 
 @command("print.profiles", "Perfiles de impresión", blocking=True, examples=[{"search": "ender 3"}, {"printer": "Bambu Lab A1 0.4 nozzle"}])
@@ -262,7 +262,7 @@ class SetupParams(Recipe, Params):
 @command("print.setup", "Ajustar la impresión", kind="edit", merge=True, examples=[
     {"printer": "Bambu Lab A1 0.4 nozzle"}, {"infill": 25, "walls": 4}, {"reset": True}])
 def setup_(ctx: Context, p: SetupParams) -> dict[str, Any]:
-    """Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes, borde, ventilador y cabina. Solo cambia lo que envíes y es lo
+    """Guarda en el proyecto con qué se imprime, del filamento al ventilador. Solo cambia lo que envíes y es lo
     mismo que ve la persona. print.slice y print.explore lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa."""
     old = {k: v for k, v in slicing.saved(ctx).items() if not p.reset or k in ("printer", "filament", "plate")}
     if p.printer and p.printer != old.get("printer"):
@@ -308,7 +308,7 @@ def _design(ctx: Context, parts: list[str]) -> str:
 
 
 class ExploreParams(Params):
-    goal: explore.Goal = Field("balanced", description="Qué pesa más al recomendar: balanced, fast = tiempo, light = material, strong = resistencia, fine = acabado")
+    goal: explore.Goal = Field("balanced", description="Qué pesa más: balanced, fast, light = menos material, strong, fine = acabado")
     parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
     max_hours: float | None = Field(None, gt=0, le=1000, description="Tope de tiempo, si el usuario puso uno")
     max_grams: float | None = Field(None, gt=0, le=1e5, description="Tope de material")
@@ -439,8 +439,8 @@ class SimulateParams(Params):
 
 @command("print.simulate", "Simular la impresora", kind="query", job=True, examples=[{}, {"slice": "9f8e7d6c5b", "plate": 2}])
 def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
-    """Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, zonas reservadas, la boquilla, el cabezal o la barra contra
-    lo ya impreso, trozos que empiezan en el aire y más caudal del que admite el filamento. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo,
+    """Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con
+    lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo,
     punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo.
     `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla;
     muévela con print.machine. No envía nada a la impresora."""

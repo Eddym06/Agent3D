@@ -121,14 +121,13 @@ def design_key_for(doc: Document, definition: dict[str, Any]) -> str | None:
 
 
 class WarpParams(Params):
-    part: str = Field(description="Pieza, en la postura de print.orient")
+    part: str = Field(description="Pieza")
     material: str | None = Field(None, description="Id de plástico (abs, asa, petg_cf…). Vacío = el de la pieza")
     layer_height: float = Field(0.2, ge=0.04, le=0.8, description="mm")
     air: float | None = Field(None, ge=0, le=120, description="°C del sensor de la cabina. Vacío = según impresora y plástico: `air_from` dice por qué")
-    printer: str = Field("", max_length=120, description="Vacío = la del proyecto. Decide la cabina y usa sus mediciones")
-    quality: Quality = Field("normal", description="draft, normal o fine")
-    compensate: Literal["supported", "flat", "off"] | None = Field(None, description="Doblarla al revés para que salga recta: supported = con soportes bajo la base; "
-                                                                   "flat = la base sale curva. off = quitarlo")
+    printer: str = Field("", max_length=120, description="Vacío = la del proyecto")
+    quality: Quality = Field("normal", description="Como en fea.solve")
+    compensate: Literal["supported", "flat", "off"] | None = Field(None, description="Doblarla al revés: supported = con soportes bajo la base; flat = la base sale curva; off = quitarlo")
 
 
 def trust(material: str, air: float, height: float) -> str:
@@ -295,7 +294,7 @@ def _straight(doc: Document, part: str, key: str | None) -> None:
 
 
 class MeasureParams(Params):
-    result: str | None = Field(None, description="Resultado de fea.warp de la pieza que se imprimió")
+    result: str | None = Field(None, description="Id del resultado")
     measured_mm: float | None = Field(None, ge=0, le=100, description="Hueco máximo medido, mm")
     printer: str | None = Field(None, max_length=120, description="Vacío = la del resultado")
     forget: str | None = Field(None, description="Id de una medida para borrarla")

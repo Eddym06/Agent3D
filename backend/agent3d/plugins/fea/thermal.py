@@ -44,8 +44,8 @@ class HeatCondition(Params):
 
 
 class ThermalParams(Params):
-    study: str | None = Field(None, description="Estudio (sujeciones y cargas); o usa part")
-    part: str | None = Field(None, description="Pieza suelta: sin tensión")
+    study: str | None = Field(None, description="Estudio; vacío = el activo")
+    part: str | None = Field(None, description="Pieza")
     heat: list[dict[str, Any]] = Field([], description="Condiciones: [{faces, temperature} °C | {faces, power_w} W total, negativo si sale | "
                                                      "{faces, air_temperature, h} °C y W/m²·K]")
     ambient: float = Field(20.0, description="Temperatura sin tensión, °C")
