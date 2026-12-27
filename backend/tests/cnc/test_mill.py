@@ -15,6 +15,7 @@ def _plate():
     b -= Pos(-15, 0, 6) * Cylinder(15, 5)
     for x, y in ((-45, 25), (-45, -25)):
         b -= Pos(x, y, 0) * Cylinder(2.75, 40)
+    b -= Pos(-45, 25, 6) * Cylinder(5, 5)  # Cajera para la cabeza del tornillo
     return b
 
 
@@ -27,7 +28,7 @@ def _link():
     return b
 
 
-@pytest.mark.parametrize(("shape", "material", "left"), [(_plate, "aluminum", 5), (_link, "aluminum", 5), (_link, "pom", 5)])
+@pytest.mark.parametrize(("shape", "material", "left"), [(_plate, "aluminum", 60), (_link, "aluminum", 5), (_link, "pom", 5)])
 def test_program_cuts_the_part(rt, run, shape, material, left):
     geo = rt.project.geometry.add(shape(), "Pieza")
 
@@ -42,5 +43,6 @@ def test_program_cuts_the_part(rt, run, shape, material, left):
     out = job.result
     assert not out["warnings"], out["warnings"]
     assert out["match"]["gouge_max_mm"] == 0 or out["match"]["gouge_mm3"] < 3, out["match"]
+    assert not made["warnings"]
     assert out["match"]["left_mm3"] < left, (out["match"], made["tools"], made["warnings"])
     assert out["tool_changes"] == len(made["tools"]) - 1

@@ -186,13 +186,14 @@ def mill_program(ctx: Context, p: MillProgramParams) -> dict[str, Any]:
         return solid.trim_by_plane((0, 0, 1), z + EPS).project()
 
     # Agujeros redondos: se siguen hacia abajo mientras no cambian.
-    holes: dict[tuple[float, float], dict[str, float]] = {}
+    holes: dict[tuple[float, float, float], dict[str, float]] = {}  # Con el diámetro en la clave: una cajera sobre un taladro son dos
     for z in [*levels, floor + 0.4]:
         for one in (block - over(z)).decompose():
             loops = one.to_polygons()
             c = _circle(np.asarray(loops[0], float)) if len(loops) == 1 else None
             if c and c[2] <= DRILL_MAX:
-                holes[(round(c[0], 1), round(c[1], 1))] = {"x": c[0], "y": c[1], "d": round(c[2] / 0.05) * 0.05, "z": z}
+                d = round(round(c[2] / 0.05) * 0.05, 2)
+                holes[(round(c[0], 1), round(c[1], 1), d)] = {"x": c[0], "y": c[1], "d": d, "z": z}
     bored = CrossSection.batch_boolean([CrossSection.circle(h["d"] / 2 + 0.05, 64).translate((h["x"], h["y"])) for h in holes.values()], OpType.Add) if holes else CrossSection()
 
     # Fresas: la principal, y otra menor si deja rincones que otra sí alcanza.
