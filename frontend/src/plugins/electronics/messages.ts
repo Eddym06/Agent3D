@@ -3,6 +3,7 @@ import type { Locale, Messages } from "../../core/i18n";
 export const messages: Record<Locale, Messages> = {
   es: {
     "elec.mode": "Electrónica", "elec.run": "Montaje", "elec.circuit": "Circuito", "elec.program": "Programa", "elec.output": "Resultado", "elec.board": "Placa", "elec.files": "Archivos del programa",
+    "elec.boardOnly": "Falta la placa.", "elec.boardOnlyHint": "Suelta el archivo .kicad_pcb, solo o junto con su .kicad_sch.",
     "elec.empty": "Sin electrónica", "elec.emptyHint": "Pide a la IA que monte el circuito y escriba el programa, o empieza añadiendo una placa.", "elec.add": "Añadir componente",
     "elec.start": "Encender", "elec.starting": "Encendiendo", "elec.startHint": "Corre el programa real de la placa en un emulador y mueve el conjunto con física. Tu placa de verdad no se toca.",
     "elec.on": "Encendido", "elec.stop": "Apagar", "elec.reset": "Reiniciar desde el principio", "elec.restart": "Encender con el nuevo", "elec.staleRun": "El programa cambió. Sigue corriendo el anterior.",
@@ -31,6 +32,7 @@ export const messages: Record<Locale, Messages> = {
   },
   en: {
     "elec.mode": "Electronics", "elec.run": "Bench", "elec.circuit": "Circuit", "elec.program": "Program", "elec.output": "Output", "elec.board": "Board", "elec.files": "Program files",
+    "elec.boardOnly": "The board is missing.", "elec.boardOnlyHint": "Drop the .kicad_pcb file, alone or with its .kicad_sch.",
     "elec.empty": "No electronics", "elec.emptyHint": "Ask the AI to build the circuit and write the program, or start by adding a board.", "elec.add": "Add component",
     "elec.start": "Power on", "elec.starting": "Powering on", "elec.startHint": "Runs the board's real program in an emulator and moves the assembly with physics. Your actual board is never touched.",
     "elec.on": "Powered on", "elec.stop": "Power off", "elec.reset": "Restart from the beginning", "elec.restart": "Run the new one", "elec.staleRun": "The program changed. The previous one is still running.",

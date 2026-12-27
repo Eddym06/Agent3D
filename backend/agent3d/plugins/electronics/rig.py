@@ -16,7 +16,7 @@ from .net import Circuit, logic_volts
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import FEED_OHMS, PIN_OHMS
 from .processors import AMPS
-from .schema import Electronics, props
+from .schema import Electronics, figures_of, props
 from .senses import Sensor
 from .warmth import HOTTEST, ROOM, Package, Warmth, package_of
 
@@ -201,7 +201,7 @@ class Mesh:
                 b.add({"id": f"{cid}:{k + 1}", "kind": unit["device"], "pins": {inner: pins[outer] for inner, outer in unit["maps"].items()}, "props": {**how, **({"open_collector": 1} if unit["device"] == "comparator" else {})}})
             self.kinds[cid] = (kind, {}, pins)
             return
-        figs = {spec["renames"].get(k, k): v for k, v in how.items()}
+        figs = figures_of(spec, how)
         b.add({"id": cid, "kind": kind, "pins": pins, "props": figs, "mean": kind == "led"})
         self.kinds[cid] = (kind, devices.parameters(kind, figs), pins)
         if kind in FEELS:
