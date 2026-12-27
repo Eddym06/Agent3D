@@ -157,6 +157,19 @@ def test_wifi_page_moves_the_servo(mount, run, arm):
     assert run("electronics.read", seconds=0.1)["components"]["esp"]["wifi"]["refused"] == ["192.0.2.1:80"]
 
 
+def test_bluetooth_reads_and_writes(mount, run, arm):
+    """Se anuncia; desde aquí se ve qué ofrece, se lee su ángulo y se le escribe otro, que mueve el brazo."""
+    _, out = mount(SERVO, POWER, ["p_post"], 1, "esp32_ble")
+    assert out["components"]["esp"]["bluetooth"] == "Agent3D-servo"
+    angle = "a3d00002-0000-4000-8000-000000000001"
+    ask = lambda text: run("firmware.send", component="esp", ble=text)  # noqa: E731
+    assert {"uuid": angle, "can": ["read", "write"]} in ask("")["values"]
+    assert ask(angle) == {"value": "5a"}
+    assert ask(f"{angle} 1e") == {"written": "1e"} and ask(angle) == {"value": "1e"}
+    out = run("electronics.read", seconds=0.6)["components"]
+    assert out["servo"]["angle_deg"] == pytest.approx(30, abs=1.5) and "Angulo 30" in out["esp"]["serial"]
+
+
 def test_warnings_of_its_pins(run):
     """GPIO34 no puede mandar, y una salida analógica necesita un pin que mida."""
     kit = {**BOARD, "servo": {"type": "servo_sg90"}, "l": {"type": "light_ldr"}}

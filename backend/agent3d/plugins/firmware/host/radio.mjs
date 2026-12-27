@@ -1,6 +1,7 @@
 // El Wi-Fi de una ESP32 emulada: una red inventada que solo existe aquí dentro. `esp-emu` hace de punto de acceso y de router (su NAT);
 // las conexiones que abre Agent3D entran por ahí, y a todo lo que el programa quiera abrir hacia fuera se le dice que no.
 import fs from "node:fs";
+import { Phone } from "./phone.mjs";
 
 export const WIFI = JSON.parse(fs.readFileSync(new URL("./wifi.json", import.meta.url), "utf8"));
 const EVERY_US = 1000, PROBE_US = 300_000, MAX_REFUSED = 8;
@@ -13,6 +14,7 @@ export class Radio {
     this.back = new Map();
     this.refused = new Set();
     this.events = [];
+    this.ble = new Phone(emu, this.events);
     this.fresh();
     emu.set_wifi_config(WIFI.ssid, WIFI.password);
     emu.net_enable(true);
@@ -27,6 +29,7 @@ export class Radio {
     for (const mine of this.flows.values()) this.events.push([mine, "end", ""]);
     this.flows.clear();
     this.back.clear();
+    this.ble.fresh();
   }
 
   order({ open = [], send = [], close = [] }) {
@@ -46,6 +49,7 @@ export class Radio {
   step(now) {
     if (now - this.seen < EVERY_US) return;
     this.seen = now;
+    this.ble.step(now);
     if (!this.online && now - this.probed > PROBE_US) {
       this.probed = now;
       // Llamar a un puerto donde no hay nadie: en cuanto el programa tiene dirección, su red contesta que no
@@ -72,11 +76,9 @@ export class Radio {
 
   /** Lo nuevo desde la última vez, o nada. */
   report() {
-    const state = { online: this.online, refused: [...this.refused] }, text = JSON.stringify(state);
+    const state = { online: this.online, refused: [...this.refused], ...this.ble.state() }, text = JSON.stringify(state);
     if (text === this.told && !this.events.length) return undefined;
     this.told = text;
-    const events = this.events;
-    this.events = [];
-    return { ...state, events };
+    return { ...state, events: this.events.splice(0) };
   }
 }

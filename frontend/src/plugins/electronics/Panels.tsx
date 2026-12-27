@@ -110,6 +110,7 @@ function Row({ id, state, spec, name }: { id: string; state: PartState; spec: Ty
   const s = state as BoardState;
   return <li key={id}><div><b>{name}</b><span data-warn={s.powered ? undefined : true}>{s.powered ? t("elec.running") : t("elec.noPower")}</span></div>
     {s.wifi?.url && <a className="elec-web" href={s.wifi.url} target="_blank" rel="noreferrer noopener" title={t("elec.wifiTip", { net: s.wifi.network ?? "" })}><WifiHigh size={14} aria-hidden />{t("elec.openPage")}</a>}
+    {s.bluetooth !== undefined && <small>{t("elec.bluetooth", { name: s.bluetooth || "?" })}</small>}
     {s.wifi?.refused && <small className="muted">{t("elec.refused", { where: s.wifi.refused.join(", ") })}</small>}
   </li>;
 }

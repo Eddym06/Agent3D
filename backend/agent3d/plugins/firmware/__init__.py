@@ -61,6 +61,7 @@ class SendParams(Params):
     text: str = Field("", max_length=500)
     newline: bool = Field(True, description="Añadir un salto de línea al final")
     http: str | None = Field(None, max_length=2000, description="Con ESP32: pide esta página al programa, «GET /servo?a=90»")
+    ble: str | None = Field(None, max_length=1200, description="Con ESP32, por Bluetooth: vacío lista sus valores, «UUID» lee y «UUID 5a» escribe en hexadecimal")
 
 
 @command("firmware.send", "Escribir por serie", kind="control", blocking=True, examples=[{"component": "uno", "text": "abrir"}])
@@ -72,11 +73,11 @@ def send(ctx: Context, p: SendParams) -> dict[str, Any]:
     live, bench = running(ctx.app)
     if p.component not in bench.boards:
         raise A3DError("no_program", f"«{p.component}» no está en marcha.", hint="Enciende con electronics.start.")
-    if p.http:
+    if p.http or p.ble is not None:
         web = bench.boards[p.component].web
         if web is None:
-            raise A3DError("no_wifi", f"«{p.component}» no tiene Wi-Fi.", hint="Solo las ESP32.", status=409)
-        return web.request(p.http)
+            raise A3DError("no_wifi", f"«{p.component}» no tiene Wi-Fi ni Bluetooth.", hint="Solo las ESP32.", status=409)
+        return web.request(p.http) if p.http else web.bluetooth(p.ble or "")
     with live.cond:
         bench.type(p.component, p.text + ("\n" if p.newline else ""))
     return {"sent": len(p.text) + p.newline}

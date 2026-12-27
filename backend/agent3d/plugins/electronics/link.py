@@ -436,6 +436,8 @@ class Bench:
             if cid in self.data.components:
                 parts[cid] = {"powered": self.on.get(cid, False) and not self.fault, "time_s": round(b.t / 1e6, 3), "pins": b.pins,
                               "serial": b.serial, "serial_total": b.total, "stale": cid in self.stale}
+                if b.web and b.web.ble is not None:
+                    parts[cid]["bluetooth"] = b.web.ble
                 if b.web and (b.web.online or b.web.refused):
                     parts[cid]["wifi"] = {"network": WIFI["ssid"] if b.web.online else None, "url": b.web.url, **({"refused": b.web.refused} if b.web.refused else {})}
         if isinstance(self.grid, Mesh):

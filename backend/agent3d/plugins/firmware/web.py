@@ -43,6 +43,8 @@ class Web:
     def __init__(self, port: int, drive: Callable[[float], bool]) -> None:
         self.port, self.drive = port, drive
         self.online, self.refused = False, []
+        self.ble: str | None = None  # Con qué nombre se anuncia por Bluetooth
+        self._heard: dict[int, queue.Queue[dict[str, Any]]] = {}
         self._lock = threading.Lock()
         self._flows: dict[int, queue.Queue[bytes | None]] = {}
         self._orders: dict[str, list[Any]] = {}
@@ -57,10 +59,13 @@ class Web:
         return out or None
 
     def give(self, news: dict[str, Any]) -> None:
-        self.online, self.refused = news["online"], news["refused"]
+        self.online, self.refused, self.ble = news["online"], news["refused"], news.get("ble")
         with self._lock:
             for flow, kind, data in news["events"]:
-                if line := self._flows.get(flow):
+                if kind == "ble":
+                    if ear := self._heard.get(flow):
+                        ear.put(data)
+                elif line := self._flows.get(flow):
                     line.put(base64.b64decode(data) if kind == "data" else None)
         if self.online and self._door is None:
             self._open_door()
@@ -120,6 +125,31 @@ class Web:
         head, _, rest = _split(got)
         where = re.search(rb"(?im)^location:\s*(\S+)", head)
         return {"status": int(head.split(b" ", 2)[1]), "body": rest.decode("utf-8", "replace")[:4000], **({"location": where[1].decode("latin1")} if where else {})}
+
+    def bluetooth(self, text: str) -> dict[str, Any]:
+        """Lo que haría un móvil: «» da la lista de valores, «UUID» lee uno y «UUID 5a» lo escribe en hexadecimal."""
+        m = re.fullmatch(r"(?:([0-9a-f]{4}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\s+((?:[0-9a-f]{2})+))?)?", text.strip().lower())
+        if not m:
+            raise A3DError("params_invalid", "Para Bluetooth: «UUID» lee y «UUID 5a» escribe esos bytes en hexadecimal. Vacío, la lista.", status=422)
+        if self.ble is None:
+            raise A3DError("ble_offline", "La placa no se anuncia por Bluetooth.", status=409,
+                           hint="El programa tiene que llamar a BLEDevice::startAdvertising(). Deja correr unos segundos con electronics.read. Si se compiló con otra versión de Agent3D, vuelve a compilar.")
+        with self._lock:
+            self._last += 1
+            mine, ear = self._last, queue.Queue[dict[str, Any]]()
+            self._heard[mine] = ear
+            self._orders.setdefault("ble", []).append({"id": mine, "uuid": m[1], "write": m[2]})
+        try:
+            quiet = 0.0
+            while ear.empty() and quiet < PATIENCE and self.drive(STEP):
+                quiet += STEP
+            out = {"error": "El programa no contesta por Bluetooth."} if ear.empty() else ear.get()
+        finally:
+            with self._lock:
+                self._heard.pop(mine, None)
+        if "error" in out:
+            raise A3DError("ble_failed", out["error"], status=409)
+        return out
 
     # --- La puerta para el navegador ------------------------------------------------------------
 

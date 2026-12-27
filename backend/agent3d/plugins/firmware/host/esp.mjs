@@ -29,6 +29,13 @@ export function chipOf(board = "") {
   return last.startsWith("esp32s3") ? "esp32s3" : last.startsWith("esp32c3") ? "esp32c3" : "esp32";
 }
 
+/** Con Bluetooth, detrás de la imagen va la lista de funciones (`firmware/symbols.py`). */
+function split(image) {
+  if (image.subarray(-8).toString("latin1") !== "A3DSYMS1") return { program: image };
+  const end = image.length - 12, start = end - image.readUInt32LE(end);
+  return { program: image.subarray(0, start), symbols: image.subarray(start, end) };
+}
+
 const gpio = (pin) => Number(pin.replace("GPIO", ""));
 const mask = (pins) => {
   const bits = pins.reduce((a, p) => a | (1n << BigInt(p)), 0n);
@@ -67,7 +74,9 @@ export class EspBoard {
     this.known = new Set(this.info.pins);
     const emu = (this.emu = new this.lib.WasmEmulator(this.chip));
     emu.load_default_rom();
-    emu.load_firmware(image);
+    const { program, symbols } = split(image);
+    emu.load_firmware(program);
+    if (symbols) emu.load_app_elf(symbols);
     emu.cosim_attach(HEARTBEAT_US);
     this.radio = new Radio(emu);
     this.plugs = new Map(); // nombre del aparato → si el emulador lo aceptó
@@ -220,8 +229,8 @@ export class EspBoard {
     return (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0;
   }
 
-  /** Conexiones que abre, alimenta o cierra Agent3D con el programa: {open: [[id, puerto]], send: [[id, base64]], close: [id]}. */
-  network(order) { this.radio.order(order); }
+  /** Conexiones que abre, alimenta o cierra Agent3D con el programa: {open: [[id, puerto]], send: [[id, base64]], close: [id], ble: [orden]}. */
+  network(order) { this.radio.order(order); this.radio.ble.order(order.ble ?? []); }
 
   /** Texto que llega por el puerto serie del USB. */
   sendSerial(chars) { this.emu.uart_input(Buffer.from(chars, "latin1")); }
