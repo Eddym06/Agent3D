@@ -1,7 +1,7 @@
 /** Monta en la escena la fabricación de una pieza: máquina, material que queda y pieza real, y los lleva a cualquier instante. */
 import {
-  Box3, BoxGeometry, type BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial,
-  Plane, Quaternion, RGBADepthPacking, Vector3, Vector4, type WebGLProgramParametersWithUniforms,
+  Box3, BoxGeometry, type BufferGeometry, Color, CylinderGeometry, DataTexture, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial,
+  FloatType, Plane, Quaternion, RGBADepthPacking, RGFormat, Vector3, Vector4, type WebGLProgramParametersWithUniforms,
 } from "three";
 import { easeInOutCubic } from "../../core/motion";
 import type { SceneApi, Vec3 } from "../../core/scene";
@@ -25,7 +25,8 @@ const INTRO = 0.85; // s que tarda en colocarse la pieza entre operaciones
 
 // --- Material que queda -------------------------------------------------------------------------
 
-const patch = (body: string, head: string, colour: boolean) => (sh: WebGLProgramParametersWithUniforms) => {
+const patch = (body: string, head: string, colour: boolean, bend = "") => (sh: WebGLProgramParametersWithUniforms) => {
+  if (bend) sh.vertexShader = sh.vertexShader.replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${bend}`);
   sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${head}\nvarying float vFresh;`).replace("#include <begin_vertex>", body);
   if (colour) sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFresh;\nuniform vec3 uFresh;")
     .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uFresh, vFresh);")
@@ -37,11 +38,23 @@ const COLUMN = ["attribute vec2 aCell; attribute vec3 aSpan; uniform vec3 uGrid;
 vec2 a3dEdge = min(abs(transformed.xy - uSkin.xy), abs(transformed.xy - uSkin.zw));
 float a3dOuter = abs(normal.x) > 0.5 ? step(a3dEdge.x, uGrid.z * 0.6) : abs(normal.y) > 0.5 ? step(a3dEdge.y, uGrid.z * 0.6) : 0.0;
 vFresh = aSpan.y < aSpan.z - 1e-3 && normal.z > -0.5 ? 1.0 - a3dOuter : 0.0;`] as const;
+/** Si a una celda se le mueve alguna esquina. Casi todas están lejos de un borde y no tienen que mirarlo. */
+export const bends = (nudge: Float32Array, nu: number, i: number, j: number) =>
+  [0, 1].some((dy) => [0, 1].some((dx) => { const n = 2 * ((j + dy) * (nu + 1) + i + dx); return nudge[n] !== 0 || nudge[n + 1] !== 0; }));
+/** Lo mismo con las esquinas de cada celda sobre el borde de verdad (`Cells.nudge`): las paredes siguen la curva y no la escalera. */
+const BENT = [`${COLUMN[0]} uniform highp sampler2D uNudge;
+vec2 a3dCorner(vec2 at) { vec2 q = floor(aCell) + at; return fract(aCell.x) > 0.1 ? q + texelFetch(uNudge, ivec2(q + 0.5), 0).xy : q; }`,
+  COLUMN[1].replace("(aCell + position.xy)", "a3dCorner(position.xy)")] as const;
+const WALL = `if (abs(normal.z) < 0.5 && fract(aCell.x) > 0.1) {
+  vec2 a3dAlong = abs(normal.x) > 0.5 ? a3dCorner(vec2(position.x, 1.0)) - a3dCorner(vec2(position.x, 0.0)) : a3dCorner(vec2(1.0, position.y)) - a3dCorner(vec2(0.0, position.y));
+  vec2 a3dOut = vec2(a3dAlong.y, -a3dAlong.x);
+  if (dot(a3dOut, a3dOut) > 1e-6) objectNormal = vec3(normalize(a3dOut) * (dot(a3dOut, normal.xy) < 0.0 ? -1.0 : 1.0), 0.0);
+}`;
 const SLICE = ["attribute vec3 aSlice; uniform vec3 uGrid;",
   `vec3 transformed = aSlice.y < 1e-4 ? vec3(0.0, 0.0, uGrid.x) : vec3(position.xy * aSlice.y, uGrid.x + (aSlice.x + position.z) * uGrid.y);
 vFresh = aSlice.y < uGrid.z - 1e-3 ? 1.0 : 0.0;`] as const;
 
-function solidMesh(k: Kit, base: BufferGeometry, count: number, attribute: string, data: Float32Array, extra: [string, Float32Array, number][], code: readonly [string, string], grid: Vector3, raw: Color, fresh: Color, rough: number, metal: number, skin = new Vector4()) {
+function solidMesh(k: Kit, base: BufferGeometry, count: number, attribute: string, data: Float32Array, extra: [string, Float32Array, number][], code: readonly [string, string], grid: Vector3, raw: Color, fresh: Color, rough: number, metal: number, skin = new Vector4(), nudge: DataTexture | null = null) {
   const g = k.keep(new InstancedBufferGeometry());
   g.index = base.index;
   g.setAttribute("position", base.getAttribute("position"));
@@ -51,11 +64,11 @@ function solidMesh(k: Kit, base: BufferGeometry, count: number, attribute: strin
   g.setAttribute(attribute, live);
   g.instanceCount = count;
   const material = k.keep(new MeshStandardMaterial({ color: raw, roughness: rough, metalness: metal })), depth = k.keep(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
-  const uniforms = { uGrid: { value: grid }, uFresh: { value: fresh }, uSkin: { value: skin } }, [head, body] = code, lit = patch(body, head, true), dark = patch(body, head, false);
+  const uniforms = { uGrid: { value: grid }, uFresh: { value: fresh }, uSkin: { value: skin }, uNudge: { value: nudge } }, [head, body] = code, lit = patch(body, head, true, nudge ? WALL : ""), dark = patch(body, head, false), kind = nudge ? "-bent" : "";
   material.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); lit(sh); };
   depth.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); dark(sh); };
-  material.customProgramCacheKey = () => `making-${attribute}`;
-  depth.customProgramCacheKey = () => `making-depth-${attribute}`;
+  material.customProgramCacheKey = () => `making-${attribute}${kind}`;
+  depth.customProgramCacheKey = () => `making-depth-${attribute}${kind}`;
   const mesh = new Mesh(g, material);
   mesh.customDepthMaterial = depth;
   mesh.castShadow = mesh.receiveShadow = true;
@@ -65,7 +78,7 @@ function solidMesh(k: Kit, base: BufferGeometry, count: number, attribute: strin
 }
 
 /** Una rejilla de alturas que se puede llevar a cualquier instante. */
-export interface Cells { basis: Basis; u0: number; v0: number; c: number; nu: number; nv: number; floor: Float32Array; start: Float32Array; now: Float32Array; seek(u: number): boolean }
+export interface Cells { basis: Basis; u0: number; v0: number; c: number; nu: number; nv: number; floor: Float32Array; start: Float32Array; now: Float32Array; /** Lo que se mueve cada esquina de la rejilla, en celdas: (nu + 1) × (nv + 1) pares. */ nudge?: Float32Array | null; seek(u: number): boolean }
 
 export class Remains<F extends Cells = Field> {
   readonly mesh: Mesh;
@@ -79,7 +92,12 @@ export class Remains<F extends Cells = Field> {
     on.forEach((c, i) => { at[i * 2] = c % f.nu; at[i * 2 + 1] = (c / f.nu) | 0; this.data[i * 3] = f.floor[c]!; this.data[i * 3 + 1] = this.data[i * 3 + 2] = f.start[c]!;
       skin.set(Math.min(skin.x, at[i * 2]!), Math.min(skin.y, at[i * 2 + 1]!), Math.max(skin.z, at[i * 2]! + 1), Math.max(skin.w, at[i * 2 + 1]! + 1)); });
     skin.multiplyScalar(f.c).add(new Vector4(f.u0, f.v0, f.u0, f.v0));
-    const base = k.keep(new BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5)), made = solidMesh(k, base, on.length, "aSpan", this.data, [["aCell", at, 2]], COLUMN, new Vector3(f.u0, f.v0, f.c), raw, fresh, rough, metal, skin);
+    if (f.nudge) for (let i = 0; i < on.length; i++) if (bends(f.nudge, f.nu, at[i * 2]!, at[i * 2 + 1]!)) at[i * 2]! += 0.25; // La marca viaja en los decimales
+    const bent = f.nudge ? k.keep(new DataTexture(f.nudge, f.nu + 1, f.nv + 1, RGFormat, FloatType)) : null;
+    if (bent) bent.needsUpdate = true;
+    const base = k.keep(new BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5));
+    if (bent) base.setIndex([...base.index!.array].slice(0, 30)); // Sin la cara de abajo: apoya en la mesa y son miles
+    const made = solidMesh(k, base, on.length, "aSpan", this.data, [["aCell", at, 2]], bent ? BENT : COLUMN, new Vector3(f.u0, f.v0, f.c), raw, fresh, rough, metal, skin, bent);
     this.mesh = made.mesh; this.live = made.live; this.material = made.material;
     this.mesh.matrixAutoUpdate = false;
     const { u, v, w } = f.basis;

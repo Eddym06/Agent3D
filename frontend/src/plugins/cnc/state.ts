@@ -30,6 +30,7 @@ export class Cut implements Cells {
   readonly end: Float64Array; readonly points: Float32Array; readonly feed: Float32Array; readonly spin: Float32Array; readonly line: Uint32Array; readonly tool: Uint16Array; readonly kind: Uint8Array;
   readonly changes: Change[] = []; /** mm³ quitados hasta ahora. */ removed = 0;
   private when: Float32Array; private cell: Uint32Array; private to: Float32Array; private done = 0;
+  /** Cuánto se mueve cada esquina de la rejilla, en celdas, para que el borde salga suave. Solo dibujo. */ readonly nudge: Float32Array | null = null;
   readonly top: Float32Array; /** 0 bien, 1 sobra material, 2 falta. */ readonly verdict: Uint8Array;
   constructor(buffer: ArrayBuffer, height: number) {
     const view = new DataView(buffer);
@@ -46,6 +47,7 @@ export class Cut implements Cells {
     const start = head.start ? new Float32Array(buffer, next(4 * cells), cells) : null;
     this.top = new Float32Array(buffer, next(4 * cells), cells);
     this.tool = new Uint16Array(buffer, next(2 * n + ((2 * n) % 4)), n); this.kind = new Uint8Array(buffer, next(n), n); this.verdict = new Uint8Array(buffer, next(cells), cells);
+    if (head.nudge) { const corners = 2 * (this.nu + 1) * (this.nv + 1); this.nudge = Float32Array.from(new Int8Array(buffer, next(corners), corners), (v) => (v / 127) * 2); }
     this.floor = new Float32Array(cells); this.start = start ?? new Float32Array(cells).fill(height); this.now = this.start.slice();
     for (let i = 1; i < n; i++) if ((this.kind[i]! & 15) === 3) this.changes.push({ start: this.end[i - 1]!, end: this.end[i]!, from: this.tool[i - 1]!, to: this.tool[i]! });
   }

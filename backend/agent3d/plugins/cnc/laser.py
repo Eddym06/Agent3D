@@ -24,10 +24,11 @@ from ..exports import outline
 from ..exports.files import file_info, write_unique
 from ..making.plan import mm
 from ..print import motion
+from . import edges
 from .cut import Result
 from .program import CUT, RAPID, WAIT, Program, parse
 
-VERSION = 1  # Sube al cambiar el cálculo: lo guardado deja de valer.
+VERSION = 2  # Sube al cambiar el cálculo: lo guardado deja de valer.
 MACHINE = {"name": "Láser de pórtico genérico", "travel": [400.0, 400.0], "rapid": 6000.0, "accel": 1000.0, "max_s": 1000.0}
 MARGIN = 8.0  # mm de plancha alrededor de lo que se corta, si no se dice su medida
 CELLS = 110_000  # Solo para la pantalla
@@ -331,7 +332,8 @@ def follow(p: Program, target: CrossSection, thick: float, kerf: float, known: f
         "released": [{k: v for k, v in g.items() if k not in ("k", "at")} for g in good], "scraps": sum(not x["part"] for x in loose), "moves": len(m), "lines": p.lines,
         "warnings": sorted(issues, key=lambda w: (w["level"] != "high", w["time_s"])),
     }
-    return Result(end, shown, p, c, (nx, ny), (0.0, 0.0), when, cell, height, np.zeros(nx * ny, np.uint8), np.zeros(nx * ny, np.float32), report)
+    return Result(end, shown, p, c, (nx, ny), (0.0, 0.0), when, cell, height, np.zeros(nx * ny, np.uint8), np.zeros(nx * ny, np.float32), report,
+                  nudge=edges.beam(a - low, b - low, kerf, thick, c, (nx, ny), (when, cell, height)))
 
 
 @command("cnc.laser", "Simular el láser", kind="query", job=True, targets=lambda p: [p.part],

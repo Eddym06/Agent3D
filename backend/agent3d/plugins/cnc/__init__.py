@@ -25,7 +25,7 @@ from .program import CUT, KINDS, RAPID, Program, parse
 router = APIRouter()
 SUFFIXES = (".nc", ".cnc", ".ngc", ".tap", ".gcode")
 MAX_BYTES = 80_000_000
-VERSION = 4  # Sube al cambiar el cálculo: lo guardado deja de valer.
+VERSION = 5  # Sube al cambiar el cálculo: lo guardado deja de valer.
 MACHINE = {"model": "gantry", "change_s": 0.0, "name": "Fresadora pequeña genérica", "travel": [300.0, 220.0, 150.0], "rapid": 5000.0, "accel": 500.0, "max_rpm": 12000.0, "power": 1500.0, "holder_diameter": 40.0, "jaw": 25.0, "jaw_width": 150.0}
 # Como una Haas VF-2: recorridos, avance en vacío, vueltas y potencia publicados, igual que los segundos de cambio con el carrusel de serie (de viruta a viruta); aceleración, aproximada.
 VERTICAL = {"model": "vertical", "change_s": 4.5, "name": "Centro vertical tipo Haas VF-2", "travel": [762.0, 406.0, 508.0], "rapid": 25400.0, "accel": 3000.0, "max_rpm": 8100.0, "power": 22400.0, "holder_diameter": 50.0, "jaw": 60.0, "jaw_width": 150.0}
@@ -288,7 +288,8 @@ def machine_(ctx: Context, p: MachineParams) -> dict[str, Any]:
     except OSError:
         raise A3DError("simulation_missing", "Esa simulación ya no está guardada.", status=404, hint="Repite cnc.simulate.") from None
     size = int.from_bytes(raw[8:12], "little")
-    n, at = json.loads(raw[12 : 12 + size])["moves"], 12 + size
+    head = json.loads(raw[12 : 12 + size])
+    n, at = head["moves"], 12 + size
     end = np.frombuffer(raw, "<f8", n, at)
     points = np.frombuffer(raw, "<f4", 3 * (n + 1), at := at + 8 * n).reshape(-1, 3)
     feed = np.frombuffer(raw, "<f4", n, at := at + 12 * (n + 1))
@@ -303,7 +304,8 @@ def machine_(ctx: Context, p: MachineParams) -> dict[str, Any]:
     start = float(end[i - 1]) if i else 0.0
     f = min(max((t - start) / max(float(end[i]) - start, 1e-9), 0), 1)
     spot = points[i] + (points[i + 1] - points[i]) * f - np.array(out["zero_at"])
-    tail = len(raw) - json.loads(raw[12 : 12 + size])["shape"][0] * json.loads(raw[12 : 12 + size])["shape"][1] - n
+    nx, ny = head["shape"]
+    tail = len(raw) - nx * ny - n - (2 * (nx + 1) * (ny + 1) if head.get("nudge") else 0)
     kind, wet = int(raw[tail + i]) & 15, int(raw[tail + i]) >> 4
     tools = np.frombuffer(raw, "<u2", n, tail - 2 * n - 2 * n % 4)
     now = {"time_s": round(t, 3), "total_s": out["time_s"], "line": int(line[i]), "code": text[int(line[i]) - 1].strip()[:200] if int(line[i]) <= len(text) else "", "position": [round(float(v), 3) for v in spot],

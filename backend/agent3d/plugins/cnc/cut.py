@@ -17,6 +17,7 @@ from scipy import ndimage
 
 from ..making.plan import mm
 from ..print import motion
+from . import edges
 from .program import CUT, RAPID, WAIT, Program
 
 
@@ -90,14 +91,16 @@ class Result:
     top: np.ndarray  # altura de la pieza por celda en pantalla
     report: dict[str, Any]
     start: np.ndarray | None = None  # altura de partida por celda, si no es un bloque liso
+    nudge: np.ndarray | None = None  # cuánto se mueve cada esquina de la rejilla para que el borde salga suave (edges.py)
 
     def encode(self) -> bytes:
         m, n = self.program.moves, len(self.end)
-        head = json.dumps({"moves": n, "events": len(self.when), "cell": self.cell, "shape": self.shape, "origin": self.origin, "start": self.start is not None}, separators=(",", ":")).encode()
+        head = json.dumps({"moves": n, "events": len(self.when), "cell": self.cell, "shape": self.shape, "origin": self.origin, "start": self.start is not None, "nudge": self.nudge is not None}, separators=(",", ":")).encode()
         head += b" " * (-(12 + len(head)) % 8)
         return b"".join([b"A3DC", struct.pack("<II", 1, len(head)), head, self.end.astype("<f8").tobytes(), self.points.astype("<f4").tobytes(), m[:, 4].astype("<f4").tobytes(),
                          m[:, 5].astype("<f4").tobytes(), m[:, 7].astype("<u4").tobytes(), self.when.astype("<f4").tobytes(), self.where.astype("<u4").tobytes(), self.depth.astype("<f4").tobytes(), b"" if self.start is None else self.start.astype("<f4").tobytes(),
-                         self.top.astype("<f4").tobytes(), m[:, 6].astype("<u2").tobytes() + b"\0" * (2 * n % 4), (m[:, 3].astype("u1") + 16 * self.program.coolant).tobytes(), self.verdict.astype("u1").tobytes()])
+                         self.top.astype("<f4").tobytes(), m[:, 6].astype("<u2").tobytes() + b"\0" * (2 * n % 4), (m[:, 3].astype("u1") + 16 * self.program.coolant).tobytes(), self.verdict.astype("u1").tobytes(),
+                         b"" if self.nudge is None else self.nudge.tobytes()])
 
 
 def heights(tri: np.ndarray, u0: float, v0: float, c: float, nx: int, ny: int) -> np.ndarray:
@@ -228,7 +231,9 @@ def run(p: Program, s: Setup, progress: Callable[[float, str], None]) -> Result:
     progress(0.92, "Comparando con la pieza")
     report, verdict = _judge(p, s, tools, points, end, seconds, now, top, c, (u0, v0), volume, deep, touched, {"holder": hold, "jaw": jaws, "table": table}, bins, (when, where, depth))
     small = verdict.reshape(nx // 2, 2, ny // 2, 2).max(axis=(1, 3))
-    return Result(end, points, p, 2 * c, (nx // 2, ny // 2), (u0, v0), when, where, depth, small.T.ravel(), np.where(np.isfinite(top[::2, ::2]), top[::2, ::2], -1).T.ravel(), report)
+    shape = (nx // 2, ny // 2)
+    nudge = edges.cutter(points, kinds < WAIT, tool_of, tools, end, sz, 2 * c, shape, (u0, v0), (when, where, depth))
+    return Result(end, points, p, 2 * c, shape, (u0, v0), when, where, depth, small.T.ravel(), np.where(np.isfinite(top[::2, ::2]), top[::2, ::2], -1).T.ravel(), report, nudge=nudge)
 
 
 def _judge(p: Program, s: Setup, tools: dict[int, Tool], points: np.ndarray, end: np.ndarray, seconds: np.ndarray, now: np.ndarray, top: np.ndarray, c: float, origin: tuple[float, float],
