@@ -4,7 +4,7 @@ Lo que falta y lo futuro, todo junto y por orden: `docs/pendiente.md`.
 
 Actualizado: 27-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
 
-## Rama `auditoria`, por unir (27-12-2026)
+## Rama `auditoria`: todo lo de la noche del 27-12-2026, por unir a `main`
 - **Uniones de 2 a 5 piezas:** contacto, roce y apriete de tornillo. Comprobado con placas apiladas, roce, tornillo y Hertz. Al revisarlo salió un fallo: en plástico que se dobla, el apriete seguía en su dirección dibujada y daba por deslizada una unión que aguantaba (180 N de lado con 150 aplicados); ahora da 149.
 - **Muelles y clips** (`model: "large"`): viga de giro grande, clip y muelle de manual, dentro de un 2 a un 10 %.
 - **Fatiga:** orden de magnitud en siete plásticos con curvas publicadas. PETG, con dos ensayos.

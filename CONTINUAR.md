@@ -14,7 +14,7 @@ Agent3D: visor, ensamblador y simulador 3D que usan por igual una persona (inter
 
 ## Dónde está cada cosa
 
-Lo unido está en `main`. Del 27-12-2026 hay ramas por unir: `auditoria` (juntas, muelles, fatiga, cabina, instalador, piezas básicas, ESP32 y STM32, más los arreglos de la auditoría) y `haas` (fresadora nueva). Mira `git log main..auditoria`.
+Lo unido está en `main`. Del 27-12-2026 queda por unir una rama, `auditoria`, que lleva también `haas` (fresadora vertical, grabado, realidad virtual) y el brazo de metal. Contiene (juntas, muelles, fatiga, cabina, instalador, piezas básicas, ESP32 y STM32, más los arreglos de la auditoría) y `haas` (fresadora nueva). Mira `git log main..auditoria`.
 
 ## Hecho
 El encargo original y el alcance añadido. Qué se comprobó, qué no y los límites conocidos están en `docs/status.md`; el detalle de cada parte, en `docs/reports/`; las decisiones, en `docs/decisions.md`.
