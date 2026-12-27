@@ -680,8 +680,8 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
         if old:
             old.end("replaced")
         live = _open[app] = Live(app, doc, built, notes, active, staging)
-        if not staging and app.project.session.mode not in LIVE_BENCHES:
-            # Quien la empieza suele ser la IA: quien mira tiene que verla.
+        if not staging and app.project.session.mode not in LIVE_BENCHES and app.project.session.mode == ctx.session.mode:
+            # Quien la empieza suele ser la IA: quien mira tiene que verla, salvo que se haya ido a otra cosa mientras tanto.
             session = app.project.session.model_copy(deep=True)
             session.mode = "motion"
             app.set_session(session, ctx.actor)

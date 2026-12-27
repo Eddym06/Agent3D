@@ -194,3 +194,22 @@ def test_a_design_left_in_another_pose_opens(prensa, job, run, close, rt):
     joint = next(j for j in rt.project.document.joints.values() if j.limits)
     run("joints.set_value", joint=joint.id, value=(joint.limits.lower + joint.limits.upper) / 2 or 1)
     assert job("scenes.demo")["buttons"]
+
+
+def test_who_left_while_it_was_getting_ready_is_not_brought_back(prensa, run, job, rt, close, monkeypatch):
+    from agent3d.plugins.scenes import demo
+
+    real = demo.launch
+
+    def leaves(ctx, *args):
+        run("view.set", mode="produce")
+        return real(ctx, *args)
+
+    monkeypatch.setattr(demo, "launch", leaves)
+    run("view.set", mode="demo")
+    job("scenes.demo")
+    assert rt.project.session.mode == "produce"
+    monkeypatch.undo()
+    run("view.set", mode="assemble")
+    job("scenes.demo")
+    assert rt.project.session.mode == "demo", "si nadie se movió, se enseña"
