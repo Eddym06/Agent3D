@@ -15,16 +15,16 @@ import trimesh
 from scipy.spatial import ConvexHull, QhullError
 
 from ...core.geometry import GeometryStore
-from ...core.materials import family
+from ...core.materials import PRINTED, family
 from ...core.models import Document, Part
 from ..motion.kinematics import DOFS, Mechanism, pose_matrix
 from ..motion.mjc import part_mass
 from ..motion.shapes import solid
 from .motion import FINGER_IN, FINGER_SAFE, pinches, span
 
-PRINTED = ("pla", "petg", "abs", "nylon", "tpu")
 # Temperatura a la que empieza a ablandarse una pieza impresa bajo carga, °C. Orientativa: depende de la marca.
-SOFTENS = {"pla": 55, "petg": 70, "abs": 90, "nylon": 80, "tpu": 60, "pom": 100, "rubber": 80}
+SOFTENS = {"pla": 55, "petg": 70, "abs": 90, "nylon": 80, "tpu": 60, "pom": 100, "rubber": 80, "asa": 90, "pc": 105, "pc_abs": 100, "pctg": 70, "pp": 50, "pei": 165,
+           "pla_cf": 50, "petg_cf": 65, "abs_cf": 90, "pa6_cf": 80, "pa6_gf": 80, "pa12_cf": 110, "paht_cf": 110, "pet_cf": 110, "ppa_cf": 110, "pps_cf": 180}
 # Cilindro de ensayo de piezas pequeñas: 31,7 mm de diámetro y fondo inclinado de 25,4 a 57,1 mm (16 CFR 1501, EN 71-1).
 TUBE, DEPTH = 31.7, 57.1
 ORDER = {"high": 0, "medium": 1, "low": 2}

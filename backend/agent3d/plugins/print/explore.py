@@ -18,7 +18,7 @@ from ...core.bus import Context
 from ...core.errors import A3DError
 from ...core.jobs import Cancelled
 from ...core.materials import family
-from . import slicing
+from . import cabin, slicing
 from .check import WARP, Solid, best_orientations, check, pose_metrics, rotation
 from .slicing import Recipe, Setup
 
@@ -348,7 +348,7 @@ def report(ctx: Context, setup: Setup, parts: list[str], solids: dict[str, Solid
         support = sum((p["filament_g"] or 0) * p["share"].get("support", 0) for p in t.result["plates"])
         warnings: dict[tuple[str, str], dict[str, Any]] = {}
         hanging: list[tuple[float, dict[str, Any]]] = []
-        material = next((m for m in WARP if m in str(setup.recipe.filament).lower()), "pla")
+        material = cabin.plastic_of(setup.filament, str(setup.recipe.filament)) or "pla"
         for pid, quat in t.quats.items():
             part = ctx.part(pid)
             seen = check(solids[part.geometry], quat, material=material, nozzle=_number(setup, "nozzle_diameter", 0.4), layer=t.recipe.layer_height or 0.2,
@@ -364,6 +364,8 @@ def report(ctx: Context, setup: Setup, parts: list[str], solids: dict[str, Solid
                 warnings[key] = {**about, "code": w["code"], "level": w["level"], "message": w["message"], "count": 1}
                 if i == 0 and w["code"] == "thin_wall":
                     ideas.append({**about, "text": w["fix"]})
+        for text in t.result.get("cooling", {}).get("warnings", []):
+            warnings[("", text)] = {"part": parts[0], "name": str(setup.recipe.filament), "faces": [], "code": "cooling", "level": "medium", "message": text, "count": 1}
         if i == 0 and support > 0.03 * t.grams:  # Con menos soporte que eso, tocar el diseño no compensa.
             unique = {ctx.part(h["part"]).geometry: h for _, h in sorted(hanging, key=lambda x: x[0])}
             ideas += list(reversed(unique.values()))[:3]

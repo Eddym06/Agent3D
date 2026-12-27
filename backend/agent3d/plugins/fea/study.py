@@ -169,7 +169,7 @@ def material_of(doc: Document, study: Study) -> Any:
 def layer_normal(doc: Document, study: Study) -> tuple[np.ndarray, bool] | None:
     """(normal de las capas en coordenadas de la pieza, la orientación la eligió alguien). None si no se imprime."""
     part, material = doc.parts[study.part], material_of(doc, study)
-    if part.supply in ("buy", "cut", "make") or not (part.supply == "print" or (material and material.id in PRINTED)):
+    if part.supply in ("buy", "cut", "make") or not (part.supply == "print" or (material and family(material.id) in PRINTED)):
         return None
     chosen = doc.ext.get("print", {}).get("quat", {}).get(part.id)
     return rotation(chosen or part.pose.quat).T @ np.array([0.0, 0.0, 1.0]), chosen is not None

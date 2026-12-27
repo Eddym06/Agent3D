@@ -278,7 +278,7 @@ class CheckParams(Conditions):
     parts: list[str] = Field([], description="Vacío = todas las juntas que giran o deslizan")
     kind: Kind | None = Field(None, description="Ajuste que se quiere. Vacío = según la junta que las une, o giro")
     warp: bool = Field(False, description="Contar lo que se curva cada pieza al imprimirla")
-    air: float = Field(25, ge=0, le=120, description="°C, para `warp`")
+    air: float | None = Field(None, ge=0, le=120, description="°C de la cabina, para `warp`; vacío = según impresora y plástico")
     in_place: bool = Field(False, description="Se imprimen ya montadas, como una bisagra, en la postura de la primera")
 
 

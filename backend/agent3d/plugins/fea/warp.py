@@ -28,7 +28,7 @@ from ...core.errors import A3DError, NotFound
 from ...core.materials import family
 from ...core.models import Document, Model, Part
 from ...core.project import new_id
-from ..print import straight
+from ..print import cabin, straight
 from ..print.check import rotation
 from . import bent, layers, modal, results
 from . import mesh as msh
@@ -124,8 +124,8 @@ class WarpParams(Params):
     part: str = Field(description="Pieza, en la postura de print.orient")
     material: str | None = Field(None, description=f"{', '.join(PLASTICS)} (_cf = con fibra). Vacío = el de la pieza")
     layer_height: float = Field(0.2, ge=0.04, le=0.8, description="mm")
-    air: float = Field(25, ge=0, le=120, description="°C del aire junto a la pieza: 25 abierta, 40-60 cerrada")
-    printer: str = Field("", max_length=120, description="Para usar sus mediciones")
+    air: float | None = Field(None, ge=0, le=120, description="°C que marca el sensor de la cabina. Vacío = según `printer` y el plástico; `air_from` dice cuál y por qué")
+    printer: str = Field("", max_length=120, description="Vacío = la del proyecto. Decide la cabina y usa sus mediciones")
     quality: Quality = Field("normal", description="draft, normal o fine")
     compensate: Literal["supported", "flat", "off"] | None = Field(None, description="Doblarla al revés para que salga recta: supported = con soportes bajo la base; "
                                                                    "flat = la base sale curva. off = quitarlo")
@@ -149,9 +149,14 @@ def shrinkage(home: Path, material: str, layer_height: float, air: float, printe
     return (lambda z: profile(z, layer_height, raw)), calibration(home, printer, material, layer_height)
 
 
-def after_printing(ctx: Context, part: Part, material: str, layer_height: float, air: float, printer: str, quality: str = "draft") -> tuple[np.ndarray, np.ndarray]:
+def printer_of(ctx: Context, given: str) -> str:
+    return given.strip() or str(ctx.doc.ext.get("print", {}).get("recipe", {}).get("printer") or "")
+
+
+def after_printing(ctx: Context, part: Part, material: str, layer_height: float, air: float | None, printer: str, quality: str = "draft") -> tuple[np.ndarray, np.ndarray]:
     """(puntos de la pieza, mm que se aparta cada uno del CAD ya impresa), en sus propios ejes. Si está compensada, la que se imprime es la doblada."""
-    turn = rotation(_quat(ctx, part))
+    turn, printer = rotation(_quat(ctx, part)), printer_of(ctx, printer)
+    air = cabin.air_for(ctx.app.home, material, air, printer)[0]
     shrink, fit = shrinkage(ctx.app.home, material, layer_height, air, printer)
     kept = straight.load(ctx.doc, ctx.app.project.results, part.id, _quat(ctx, part))
     if kept:
@@ -184,8 +189,10 @@ def warp(ctx: Context, p: WarpParams) -> dict[str, Any]:
     if not geo.closed:
         raise A3DError("not_solid", f"«{part.name}» no es un sólido cerrado.", status=422, hint="Repárala antes de imprimirla.")
     plastic = PLASTICS[material]
-    if p.air >= plastic.sets - 3:
-        raise A3DError("warp_air", f"A {p.air:g} °C ese plástico sigue blando: no hay enfriamiento que calcular.", status=422, hint="`air` es el aire junto a la pieza, no la cama.")
+    printer = printer_of(ctx, p.printer)
+    air, why_air = cabin.air_for(ctx.app.home, material, p.air, printer)
+    if air >= plastic.sets - 3:
+        raise A3DError("warp_air", f"A {air:g} °C ese plástico sigue blando: no hay enfriamiento que calcular.", status=422, hint="`air` es el aire junto a la pieza, no la cama.")
     quat = _quat(ctx, part)
     turn = rotation(quat)
     display = ctx.geometry.mesh(part.geometry, "fine")
@@ -194,12 +201,12 @@ def warp(ctx: Context, p: WarpParams) -> dict[str, Any]:
     owner = np.zeros(len(tri), int)
     for fid, first, count in display.faces:
         owner[first // 3 : (first + count) // 3] = names.get(fid, 0)
-    shrink, fit = shrinkage(ctx.app.home, material, p.layer_height, p.air, p.printer)
+    shrink, fit = shrinkage(ctx.app.home, material, p.layer_height, air, printer)
     job.progress(0.05, "Imprimiendo capa a capa")
     was = bent.bend(tri @ turn.T, shrink, fit["factor"], p.quality, job.check, lambda f: job.progress(0.05 + (0.15 if p.compensate else 0.6) * f, "Imprimiendo capa a capa"))
     size, grid, out = was.size, was.grid, was.out
     mine = fit["pieces"] > 0
-    basis = "measured" if mine else trust(material, p.air, float(size[2]))
+    basis = "measured" if mine else trust(material, air, float(size[2]))
     made = None
     if p.compensate:
         made = bent.straighten(tri @ turn.T, shrink, fit["factor"], flat=p.compensate == "flat", quality=p.quality, check=job.check,
@@ -245,7 +252,7 @@ def warp(ctx: Context, p: WarpParams) -> dict[str, Any]:
     summary: dict[str, Any] = {
         "kind": "warp", "study": None, "title": f"{part.name} ({'compensada' if made else 'deformación'})", "part": part.id, "part_name": part.name, "material": material, "material_name": plastic.name,
         "model": "linear", "quality": p.quality, "draft": True, "warp_mm": round(made.left if made else was.unscaled * fit["factor"], 3), "basis": basis, "calibration": fit,
-        "layer_height": p.layer_height, "air": p.air, "printer": p.printer, "compensation": compensation,
+        "layer_height": p.layer_height, "air": air, "air_from": why_air, "printer": printer, "compensation": compensation,
         "worst": {**place(worst), "value": round(float(lift[worst]), 3), "unit": "mm"},
         "max_displacement": {"value": round(float(np.linalg.norm(shown, axis=1).max()), 3), "unit": "mm"},
         "bed_pull": place(at_pull),  # Solo el sitio: justo en el borde la cifra crece sin parar al afinar la rejilla
@@ -253,7 +260,7 @@ def warp(ctx: Context, p: WarpParams) -> dict[str, Any]:
         "assumptions": [
             "Curva de encogimiento ajustada a piezas de ABS medidas con escáner; con tamaños no usados para ajustarla el error medio fue del 8 al 21 %. Los demás plásticos se escalan por lo que dilatan y lo que se enfrían.",
             "Pieza maciza y pegada a la cama hasta el final, con soportes bajo los voladizos. No ve si una esquina se despega antes.",
-            "No cuenta la temperatura de la cama, el ventilador ni la velocidad: eso lo recogen tus mediciones.",
+            "No cuenta la cama, la velocidad ni el ventilador: no hay medidas publicadas de cuánto cambia el ventilador la curva. En ABS y ASA la aumenta. Eso lo recogen tus mediciones.",
             "No incluye la contracción general, que corrige el laminador.",
         ],
         "physical_test": "Imprime la pieza, déjala enfriar en la cama y suéltala sin forzarla. Ponla boca abajo sobre un cristal y mide con galgas el hueco del centro. La IA lo anota con fea.warp_measure.",

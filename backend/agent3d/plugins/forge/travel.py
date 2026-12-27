@@ -20,9 +20,12 @@ from typing import Any
 import fcl
 import numpy as np
 from build123d import Location, Shape
+from nanocct.BRep import BRep_Tool
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Copy, BRepBuilderAPI_MakeVertex
 from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
 from nanocct.gp import gp_Pnt, gp_Trsf
+from nanocct.TopAbs import TopAbs_Orientation
+from nanocct.TopLoc import TopLoc_Location
 
 from ...core.geometry import tight_box
 from ..retouch.build import _boolean
@@ -554,6 +557,23 @@ def _weld(vertices: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.n
     return vertices[first].astype(float), tri[keep].astype(np.int64)
 
 
+def _triangles(shape: Any, error: float) -> tuple[np.ndarray, np.ndarray]:
+    """Lo mismo que `shape.tessellate(error, 0.25)`, sin crear un objeto por vértice."""
+    shape.mesh(error, 0.25)
+    points, tris, offset = [], [], 0
+    for face in shape.faces():
+        loc = TopLoc_Location()
+        poly = BRep_Tool.Triangulation_s(face.wrapped, loc)
+        if poly is None:
+            continue
+        move = loc.Transformation()
+        corners = np.array(poly.InternalTriangles()).reshape(-1, 3) + (offset - 1)
+        points += [(q.X(), q.Y(), q.Z()) for q in (poly.Node(i).Transformed(move) for i in range(1, poly.NbNodes() + 1))]
+        tris.append(corners[:, [0, 2, 1]] if face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED else corners)
+        offset += poly.NbNodes()
+    return np.array(points, float), np.concatenate(tris).astype(int) if tris else np.zeros((0, 3), int)
+
+
 def _new_mesh(shape: Any) -> Mesh:
     corners = corners_of(shape)
     diagonal = float(np.linalg.norm(corners[-1] - corners[0]))
@@ -562,12 +582,9 @@ def _new_mesh(shape: Any) -> Mesh:
         points, tris = shape.arrays
         return Mesh(points, tris, tree(points, tris), shape.manifold, corners, 0.01, plain=False)
     try:
-        fresh = Shape.cast(BRepBuilderAPI_Copy(shape.wrapped).Shape())
-        vertices, triangles = fresh.tessellate(error, 0.25)
+        points, tris = _triangles(Shape.cast(BRepBuilderAPI_Copy(shape.wrapped).Shape()), error)
     except Exception:
-        vertices, triangles = shape.tessellate(error, 0.25)
-    points = np.array([[v.X, v.Y, v.Z] for v in vertices], float)
-    tris = np.array(triangles, int)
+        points, tris = _triangles(shape, error)
     points, tris = _weld(points, tris)
     return Mesh(points, tris, tree(points, tris), solid_of(points, tris), corners, error)
 

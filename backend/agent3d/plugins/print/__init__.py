@@ -18,7 +18,7 @@ from ...core.errors import A3DError, NotFound
 from ...core.materials import CATALOG, family
 from ...core.models import Part
 from ..steps.propose import is_fastener
-from . import explore, motion, orca, programs, slicing
+from . import cabin, explore, motion, orca, programs, slicing
 from .check import WARP, Solid, best_orientations, check, quat_down, rotation
 from .slicing import FIELDS, Recipe
 
@@ -239,7 +239,7 @@ class ProfilesParams(Params):
 
 @command("print.profiles", "Perfiles de impresión", blocking=True, examples=[{"search": "ender 3"}, {"printer": "Bambu Lab A1 0.4 nozzle"}])
 def profiles(ctx: Context, p: ProfilesParams) -> dict[str, Any]:
-    """Lista impresoras o, para una impresora, sus calidades (process) y filamentos compatibles."""
+    """Lista impresoras o, para una impresora, sus calidades (process), filamentos compatibles y `enclosure` (heated = calienta la cabina, closed = solo cerrada, open)."""
     found_exe = orca.find(ctx.app.home)
     if found_exe is None:
         raise orca.missing()
@@ -251,7 +251,7 @@ def profiles(ctx: Context, p: ProfilesParams) -> dict[str, Any]:
     return {"printer": p.printer, "bed": orca.bed_of(machine), "nozzle": machine.get("nozzle_diameter"),
             "default_process": orca.default_profile(exe, "process", p.printer, machine.get("default_print_profile") or ""),
             "default_filament": [orca.default_profile(exe, "filament", p.printer, f) for f in machine.get("default_filament_profile") or []],
-            "plates": list(orca.BEDS), "default_plate": orca.default_plate(exe, p.printer, machine),
+            "enclosure": cabin.box_of(ctx.app.home, p.printer), "plates": list(orca.BEDS), "default_plate": orca.default_plate(exe, p.printer, machine),
             "processes": orca.compatible(exe, "process", p.printer), "filaments": orca.compatible(exe, "filament", p.printer)}
 
 
@@ -262,14 +262,15 @@ class SetupParams(Recipe, Params):
 @command("print.setup", "Ajustar la impresión", kind="edit", merge=True, examples=[
     {"printer": "Bambu Lab A1 0.4 nozzle"}, {"infill": 25, "walls": 4}, {"reset": True}])
 def setup_(ctx: Context, p: SetupParams) -> dict[str, Any]:
-    """Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes y borde. Solo cambia lo que envíes y es lo
+    """Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes, borde, ventilador y cabina. Solo cambia lo que envíes y es lo
     mismo que ve la persona. print.slice y print.explore lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa."""
     old = {k: v for k, v in slicing.saved(ctx).items() if not p.reset or k in ("printer", "filament", "plate")}
     if p.printer and p.printer != old.get("printer"):
-        old = {k: v for k, v in old.items() if k not in ("process", "filament", "plate", "layer_height")}
+        old = {k: v for k, v in old.items() if k not in ("process", "filament", "plate", "layer_height", "chamber")}
     if p.process and p.process != old.get("process"):
         old.pop("layer_height", None)  # Cada calidad trae su capa.
     recipe = {**old, **p.model_dump(include=set(FIELDS), exclude_none=True)}
+    recipe = {k: v for k, v in recipe.items() if v != -1}
     exe = orca.find(ctx.app.home)
     if exe and recipe.get("printer"):
         for kind, key in (("machine", "printer"), ("process", "process"), ("filament", "filament")):
@@ -288,7 +289,7 @@ class SliceParams(Recipe, Params):
 def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
     """Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print.setup o print.choose) y, si no hay, del perfil. Devuelve tiempo y gramos
     estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico).
-    `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
+    `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
     ready = slicing.prepare(ctx, Recipe(**p.model_dump(include=set(FIELDS))))
     chosen = _parts(ctx, p.parts)
     out = slicing.run(ctx, ready, chosen, {pid: _quat(ctx, pid) for pid in chosen}, ctx.job.progress)

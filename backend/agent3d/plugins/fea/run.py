@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, family
+from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, across_of, family
 from ...core.models import Document, Face, Geometry, Material, Vec3
 from ...core.project import new_id
 from . import mesh as msh
@@ -374,7 +374,9 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         worst = peak(pull, p.clear) or peak(pull)
         assert worst
         layers = {"normal": _round(to_world(part, n)), "max_tension": spot(Peak(max(worst.value, 0.0), worst.node), "MPa"), "orientation_chosen": chosen}
-        if m.yield_strength and worst.value > 0:
+        if across := across_of(m.id):
+            layers |= {"strength": across[0], "source": across[1], **({"factor": _sig(across[0] / worst.value, 3)} if worst.value > 0 else {})}
+        elif m.yield_strength and worst.value > 0:
             layers["factor_if_half"] = _sig(0.5 * m.yield_strength / worst.value, 3)
         warnings.append("Pieza impresa: entre capas resiste bastante menos que a lo largo y el cálculo la trata como maciza e igual en todas direcciones. "
                         + ("Se ha usado la orientación elegida en Producir." if chosen else "Como no hay orientación de impresión elegida, se supone que se imprime tal como está colocada."))

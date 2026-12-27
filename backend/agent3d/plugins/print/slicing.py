@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from . import gcode, orca, straight
+from . import cabin, gcode, orca, straight
 from .check import rotation
 
 Plate = Literal["Textured PEI Plate", "High Temp Plate", "Cool Plate", "Engineering Plate", "Supertack Plate"]
@@ -38,6 +38,9 @@ class Recipe(BaseModel):
     layer_height: float | None = Field(None, ge=0.04, le=0.8, description="mm")
     walls: int | None = Field(None, ge=1, le=20)
     brim: bool | None = None
+    fan: int | None = Field(None, ge=-1, le=100, description="Ventilador de capa, % fijo; 0 = apagado, lo normal en ABS y ASA; -1 = volver al del perfil")
+    fan_bridges: int | None = Field(None, ge=-1, le=100, description="El mismo, solo en puentes y voladizos; -1 = el del perfil")
+    chamber: int | None = Field(None, ge=-1, le=100, description="°C de la cabina, si la impresora la calienta; -1 = la del perfil")
 
     def changes(self) -> dict[str, str]:
         raw = {"enable_support": None if self.supports is None else str(int(self.supports)),
@@ -48,9 +51,22 @@ class Recipe(BaseModel):
                "brim_type": None if self.brim is None else ("outer_only" if self.brim else "no_brim")}
         return {k: v for k, v in raw.items() if v is not None}
 
+    def cooling(self, filament: dict[str, Any]) -> dict[str, Any]:
+        """El filamento con el ventilador y la cabina pedidos."""
+        out = dict(filament)
+        for value, keys in ((self.fan, ("fan_min_speed", "fan_max_speed")), (self.fan_bridges, ("overhang_fan_speed",)), (self.chamber, ("chamber_temperature",))):
+            if value is not None and value >= 0:
+                for k in keys:
+                    out[k] = [str(value)] * max(1, len(filament.get(k) or [""]))
+        if (self.chamber or -1) > 0:
+            out["activate_chamber_temp_control"] = ["1"] * max(1, len(filament.get("activate_chamber_temp_control") or [""]))
+        if self.fan == 0 and self.fan_bridges in (None, -1):
+            out["overhang_fan_speed"] = ["0"] * max(1, len(filament.get("overhang_fan_speed") or [""]))
+        return out
+
 
 FIELDS = tuple(Recipe.model_fields)
-_ABOUT_PRINTER = ("process", "filament", "plate", "layer_height")  # Solo valen para la impresora con la que se eligieron.
+_ABOUT_PRINTER = ("process", "filament", "plate", "layer_height", "chamber")  # Solo valen para la impresora con la que se eligieron.
 
 
 def saved(ctx: Context) -> dict[str, Any]:
@@ -120,7 +136,10 @@ def prepare(ctx: Context, asked: Recipe) -> Setup:
         fits = [b for b in orca.BEDS if orca.bed_temperature(filament, b)]
         raise A3DError("plate_unsupported", f"«{recipe.filament}» no se imprime sobre «{recipe.plate}».", details={"plates": fits},
                        hint=f"Con ese filamento sirven: {', '.join(fits)}. Elige la que tenga puesta la impresora." if fits else "Elige otro filamento.")
-    return Setup(exe, recipe, machine, process, filament, heat, memory)
+    if (recipe.chamber or 0) > 0 and cabin.box_of(ctx.app.home, recipe.printer) != "heated":
+        raise A3DError("chamber_unsupported", f"«{recipe.printer}» no calienta la cabina.", status=422,
+                       hint="Si es cerrada, se templa sola con la cama y la puerta cerrada; `air` de fea.warp sirve para decir cuánto marca su sensor.")
+    return Setup(exe, recipe, machine, process, recipe.cooling(filament), heat, memory)
 
 
 def folder(home: Path) -> Path:
@@ -196,7 +215,7 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
             "filament_g": total("filament_g"), "filament_m": total("filament_m"),
             "has_supports": any("support" in plate["share"] for plate in plates), "bed": setup.bed,
             "printer": recipe.printer, "process": recipe.process, "filament": recipe.filament, "plate": recipe.plate, "bed_temperature": setup.heat, "parts": parts,
-            **({"compensated": bent} if bent else {})}
+            "cooling": cabin.cooling(home, recipe.printer or "", recipe.filament or "", setup.filament, texts), **({"compensated": bent} if bent else {})}
     (folder(home) / f"{key}.json").write_text(json.dumps(result, ensure_ascii=False), "utf-8")
     return result
 
