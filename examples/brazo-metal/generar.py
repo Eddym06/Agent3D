@@ -88,16 +88,16 @@ piece('brazo_a', 'Brazo, placa A', upper(30.5, [
     cyl('cabezas', 6, 2.5, [[7, 30.5, Hs], [-7, 30.5, Hs], [0, 30.5, Hs+7], [0, 30.5, Hs-7]], 'y', 'cut'),
     box('servo', -10.3, 10.3, 29, 37, Hz-30.85, Hz+10.55, op='cut'),
     cyl('tornillos', 3.3, 7, [[k, 29.5, z] for k in (-5, 5) for z in (Hz+14.6, Hz-34.9)], 'y', 'cut'),
-    cyl('barra', 3.4, 7, [[-9, 29.5, Hs+73], [9, 29.5, Hs+73]], 'y', 'cut'),
-    slot('alivio_int', 18, 7, 2.5, (13, 30.5, Hs+40), 'y'), slot('alivio_int2', 18, 7, 2.5, (-13, 30.5, Hs+40), 'y')]))
+    cyl('barra', 3.4, 7, [[-11, 29.5, Hs+35], [11, 29.5, Hs+35]], 'y', 'cut'),
+    slot('alivio_int', 18, 7, 2.5, (13, 30.5, Hs+58), 'y'), slot('alivio_int2', 18, 7, 2.5, (-13, 30.5, Hs+58), 'y')]))
 piece('brazo_b', 'Brazo, placa B', upper(-35.5, [
     cyl('rodamiento', 10.05, 4, (0, -34.5, Hs), 'y', 'cut'), cyl('labio', 7, 2, (0, -36, Hs), 'y', 'cut'),
     cyl('boss', 9, 11.55, (0, -30.5, Hz), 'y'), cyl('espiga', 4.95, 4.5, (0, -18.95, Hz), 'y'),
-    cyl('barra', 3.4, 7, [[-9, -36.5, Hs+73], [9, -36.5, Hs+73]], 'y', 'cut'),
+    cyl('barra', 3.4, 7, [[-11, -36.5, Hs+35], [11, -36.5, Hs+35]], 'y', 'cut'),
     slot('alivio_int', 24, 12, 2.5, (0, -33, Hs+95), 'y')]))
-piece('barra_brazo', 'Travesaño del brazo', [box('b', -14, 14, -30.5, 30.5, Hs+68, Hs+78),
-    cyl('roscas_a', 2.5, 9, [[-9, 22, Hs+73], [9, 22, Hs+73]], 'y', 'cut'), cyl('roscas_b', 2.5, 9, [[-9, -31, Hs+73], [9, -31, Hs+73]], 'y', 'cut'),
-    box('hueco', -5, 5, -20, 20, Hs+67, Hs+79, op='cut', extra=' r 3 mm')], 'brazo_a')
+piece('barra_brazo', 'Travesaño del brazo', [box('b', -15, 15, -30.5, 30.5, Hs+30, Hs+40),
+    cyl('roscas_a', 2.5, 9, [[-11, 22, Hs+35], [11, 22, Hs+35]], 'y', 'cut'), cyl('roscas_b', 2.5, 9, [[-11, -31, Hs+35], [11, -31, Hs+35]], 'y', 'cut'),
+    box('hueco', -5, 5, -20, 20, Hs+29, Hs+41, op='cut', extra=' r 3 mm')], 'brazo_a')
 piece('rod_hombro', 'Rodamiento MR105ZZ (hombro)', [cyl('a', 10, 4, (0, -34.5, Hs), 'y'), cyl('i', 5, 6, (0, -35.5, Hs), 'y', 'cut')], 'brazo_b', STL, 'steel', True, 1.3)
 # ---------------- codo ----------------
 ye = 28.05
@@ -220,11 +220,11 @@ for k, a in enumerate((60, 180, 300)):
     places += f'  place d{k} at [{n(W+32*math.cos(math.radians(a)))}, {n(32*math.sin(math.radians(a)))}, {n(zp)}] mm turn {a} deg\n'
 joints = ''.join(f'  joint f_{b} = fixed {a} {b}\n' for a, b in fixed)
 joints += f'''  joint base = revolute techo torreta at [0, 0, 56] mm axis z limits -90 deg to 90 deg
-  joint hombro = revolute torreta brazo_a at [0, 35.5, {Hs}] mm axis y limits -30 deg to 90 deg
+  joint hombro = revolute torreta brazo_a at [0, 35.5, {Hs}] mm axis y limits -30 deg to 75 deg
   joint ab_hombro = fixed brazo_a brazo_b
-  joint codo = revolute brazo_a antebrazo_a at [0, 18.95, {Hz}] mm axis y limits -60 deg to 100 deg
+  joint codo = revolute brazo_a antebrazo_a at [0, 18.95, {Hz}] mm axis y limits -60 deg to 70 deg
   joint ab_ante = fixed antebrazo_a antebrazo_b
-  joint muneca = revolute antebrazo_a muneca at [{W}, 2.4, {Hz}] mm axis y limits -90 deg to 90 deg
+  joint muneca = revolute antebrazo_a muneca at [{W}, 2.4, {Hz}] mm axis y limits -90 deg to 40 deg
   joint giro = revolute muneca garra_techo at [{W}, 0, {n(ht)}] mm axis z limits -90 deg to 90 deg
   joint manivela = revolute garra_pared_a manivela at [{W}, 0, {n(za)}] mm axis x limits -38.6 deg to 17.1 deg
   joint embolo = slider palma embolo at [{W}, 0, {n(zp)}] mm axis z limits -5.4 mm to 2.4 mm

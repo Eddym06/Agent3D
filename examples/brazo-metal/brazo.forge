@@ -218,9 +218,9 @@ assembly "Brazo metal" {
     cabezas = cut cylinder d 6 mm h 2.5 mm at [[7, 30.5, 92], [-7, 30.5, 92], [0, 30.5, 99], [0, 30.5, 85]] mm dir y
     servo = cut box [20.6, 8, 41.4] mm at [0, 33, 171.15] mm
     tornillos = cut cylinder d 3.3 mm h 7 mm at [[-5, 29.5, 216.6], [-5, 29.5, 167.1], [5, 29.5, 216.6], [5, 29.5, 167.1]] mm dir y
-    barra = cut cylinder d 3.4 mm h 7 mm at [[-9, 29.5, 165], [9, 29.5, 165]] mm dir y
-    alivio_int = cut slot length 18 mm width 7 mm h 2.5 mm at [13, 30.5, 132] mm dir y
-    alivio_int2 = cut slot length 18 mm width 7 mm h 2.5 mm at [-13, 30.5, 132] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[-11, 29.5, 127], [11, 29.5, 127]] mm dir y
+    alivio_int = cut slot length 18 mm width 7 mm h 2.5 mm at [13, 30.5, 150] mm dir y
+    alivio_int2 = cut slot length 18 mm width 7 mm h 2.5 mm at [-13, 30.5, 150] mm dir y
   }
   piece brazo_b "Brazo, placa B" {
     color "#c9ced6"
@@ -232,16 +232,16 @@ assembly "Brazo metal" {
     labio = cut cylinder d 7 mm h 2 mm at [0, -36, 92] mm dir y
     boss = add cylinder d 9 mm h 11.55 mm at [0, -30.5, 202] mm dir y
     espiga = add cylinder d 4.95 mm h 4.5 mm at [0, -18.95, 202] mm dir y
-    barra = cut cylinder d 3.4 mm h 7 mm at [[-9, -36.5, 165], [9, -36.5, 165]] mm dir y
+    barra = cut cylinder d 3.4 mm h 7 mm at [[-11, -36.5, 127], [11, -36.5, 127]] mm dir y
     alivio_int = cut slot length 24 mm width 12 mm h 2.5 mm at [0, -33, 187] mm dir y
   }
   piece barra_brazo "Travesaño del brazo" {
     color "#c9ced6"
     material aluminum
-    b = add box [28, 61, 10] mm at [0, 0, 160] mm
-    roscas_a = cut cylinder d 2.5 mm h 9 mm at [[-9, 22, 165], [9, 22, 165]] mm dir y
-    roscas_b = cut cylinder d 2.5 mm h 9 mm at [[-9, -31, 165], [9, -31, 165]] mm dir y
-    hueco = cut box [10, 40, 12] mm r 3 mm at [0, 0, 159] mm
+    b = add box [30, 61, 10] mm at [0, 0, 122] mm
+    roscas_a = cut cylinder d 2.5 mm h 9 mm at [[-11, 22, 127], [11, 22, 127]] mm dir y
+    roscas_b = cut cylinder d 2.5 mm h 9 mm at [[-11, -31, 127], [11, -31, 127]] mm dir y
+    hueco = cut box [10, 40, 12] mm r 3 mm at [0, 0, 121] mm
   }
   piece rod_hombro "Rodamiento MR105ZZ (hombro)" {
     supply buy
@@ -529,11 +529,11 @@ assembly "Brazo metal" {
   joint f_servo_garra = fixed garra_pared_a servo_garra
   joint f_plato_bajo = fixed embolo plato_bajo
   joint base = revolute techo torreta at [0, 0, 56] mm axis z limits -90 deg to 90 deg
-  joint hombro = revolute torreta brazo_a at [0, 35.5, 92] mm axis y limits -30 deg to 90 deg
+  joint hombro = revolute torreta brazo_a at [0, 35.5, 92] mm axis y limits -30 deg to 75 deg
   joint ab_hombro = fixed brazo_a brazo_b
-  joint codo = revolute brazo_a antebrazo_a at [0, 18.95, 202] mm axis y limits -60 deg to 100 deg
+  joint codo = revolute brazo_a antebrazo_a at [0, 18.95, 202] mm axis y limits -60 deg to 70 deg
   joint ab_ante = fixed antebrazo_a antebrazo_b
-  joint muneca = revolute antebrazo_a muneca at [115, 2.4, 202] mm axis y limits -90 deg to 90 deg
+  joint muneca = revolute antebrazo_a muneca at [115, 2.4, 202] mm axis y limits -90 deg to 40 deg
   joint giro = revolute muneca garra_techo at [115, 0, 154.8] mm axis z limits -90 deg to 90 deg
   joint manivela = revolute garra_pared_a manivela at [115, 0, 128] mm axis x limits -38.6 deg to 17.1 deg
   joint embolo = slider palma embolo at [115, 0, 93] mm axis z limits -5.4 mm to 2.4 mm
