@@ -1,5 +1,30 @@
 {
  "nombre": "STM32 Blue Pill (F103C8)",
+ "maximos": {
+  "triangulos": 40000,
+  "mallas": 20,
+  "kB": 900
+ },
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "boton_rst": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "luces": [
+  "led_on",
+  "led_l"
+ ],
  "medidas": {
   "placa": [
    53.0,
