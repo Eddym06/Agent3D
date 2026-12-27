@@ -11,7 +11,7 @@ Actualizado el 26-12-2026. Es la única lista completa de lo que falta. Los deta
 En la simulación mecánica, lo siguiente es la fatiga (punto 3).
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
-Orden acordado para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
+Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
 1. Revisar y juntar las ramas `fuerza` (conjuntos grandes, cabina y materiales, juntas, muelles, fatiga) e `instalador` (instalador, piezas básicas, Wi-Fi y Bluetooth de la ESP32, STM32).
 2. Arreglar los hallazgos de [la auditoría](reports/auditoria-2026-12.md) y las skills.
 3. Comprobar que la pantalla enseña lo mismo que los datos, en los bancos principales, en claro y oscuro.
