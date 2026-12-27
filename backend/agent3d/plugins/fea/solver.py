@@ -15,7 +15,7 @@ from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from . import fast
 
-MODELS = ("linear", "plastic", "hyperelastic")
+Move = tuple[np.ndarray, np.ndarray, float, np.ndarray]  # nodos, dirección unitaria, mm y cuánto cuenta cada nodo
 
 
 @dataclass
@@ -29,6 +29,7 @@ class Problem:
     constraints: dict[int, np.ndarray] = field(default_factory=dict)  # nodo → filas unitarias bloqueadas
     forces: np.ndarray | None = None  # (n, 3) N
     large: bool = False  # Grandes desplazamientos
+    moves: list[Move] = field(default_factory=list)  # La media de unos nodos se lleva a un sitio y se mide la fuerza
     unload: bool = False  # Segundo paso sin cargas: lo que queda deformado
     expansion: float = 0.0  # Coeficiente de dilatación, 1/K
     temperature: np.ndarray | None = None  # (n,) °C por nodo; con expansión pasa por CalculiX
@@ -45,6 +46,7 @@ class Frame:
     force: np.ndarray | None = None  # (n, 3) fuerza interna en los nodos
     plastic: np.ndarray | None = None  # (n,)
     error: np.ndarray | None = None  # (n,) %
+    contact: np.ndarray | None = None  # (n, 6) hueco, dos deslizamientos, presión y dos roces, solo en el lado que manda
 
 
 @dataclass
@@ -114,11 +116,16 @@ def write_inp(p: Problem, path: Path) -> None:
         out.append(equations)
     if fixed:
         out += ["*BOUNDARY", fixed]
+    # Un nodo aparte manda en la media de los de la cara; los demás movimientos quedan libres.
+    for i, (nodes, way, _, share) in enumerate(p.moves):
+        terms = sorted(((int(k) + 1, c + 1, float(w * way[c])) for k, w in zip(nodes, share, strict=True) for c in range(3) if abs(way[c]) > 1e-9), key=lambda t: -abs(t[2]))
+        lines = [f"{k},{c},{v:.9g}" for k, c, v in terms] + [f"{n + 1 + i},1,-1"]
+        out += ["*NODE", f"{n + 1 + i},0,0,0", "*EQUATION", str(len(lines)), *(",".join(lines[j : j + 4]) for j in range(0, len(lines), 4))]
     if p.temperature is not None:
         if len(p.temperature) != n:
             raise A3DError("solver_failed", "Las temperaturas por nodo no casan con la malla.", status=500)
         out += ["*INITIAL CONDITIONS, TYPE=TEMPERATURE", "\n".join(f"{i},{_g(float(p.initial_temperature))}" for i in range(1, n + 1))]
-    smooth = p.model == "linear" and not p.large
+    smooth = p.model == "linear" and not p.large and not p.moves
     forces = p.forces if p.forces is not None else np.zeros((n, 3))
     tiny = 1e-12 * float(np.abs(forces).max(initial=0))
     loads = [f"{i + 1},{k + 1},{{:.9g}}" for i, k in np.argwhere(np.abs(forces) > tiny).tolist()]
@@ -127,16 +134,18 @@ def write_inp(p: Problem, path: Path) -> None:
         out += ["*STEP" if smooth else f"*STEP, INC=200{', NLGEOM' if p.large or p.model == 'hyperelastic' else ''}", "*STATIC"]
         if not smooth:
             out.append("0.1,1.,1e-3,0.15" if step == 0 else "0.5,1.,1e-3,1.")
+        for i, (_, _, mm, _) in enumerate(p.moves):
+            out += ["*BOUNDARY", f"{n + 1 + i},1,1,{mm if step == 0 else 0.0:.9g}"]
         if values:
             out += ["*CLOAD", *(line.format(v if step == 0 else 0.0) for line, v in zip(loads, values, strict=True))]
         if p.temperature is not None:
             out += ["*TEMPERATURE", "\n".join(f"{i},{_g(float(t))}" for i, t in enumerate(p.temperature.tolist(), 1))]
-        out += ["*NODE FILE", "U,RF", "*EL FILE", "S,E,ERR" + (",PEEQ" if p.model == "plastic" else ""), "*END STEP"]
+        out += ["*NODE FILE, GLOBAL=YES", "U,RF", "*EL FILE", "S,E,ERR" + (",PEEQ" if p.model == "plastic" else ""), "*END STEP"]
     path.write_text("\n".join(out) + "\n", "ascii")
 
 
 _BLOCK = re.compile(rb"\n -4  (\w+)\s")
-_WANTED = {b"DISP": ("displacement", 3), b"STRESS": ("stress", 6), b"TOSTRAIN": ("strain", 6), b"FORC": ("force", 3), b"PE": ("plastic", 1), b"ERROR": ("error", 1)}
+_WANTED = {b"DISP": ("displacement", 3), b"STRESS": ("stress", 6), b"TOSTRAIN": ("strain", 6), b"FORC": ("force", 3), b"PE": ("plastic", 1), b"ERROR": ("error", 1), b"CONTACT": ("contact", 6)}
 
 
 def _columns(raw: bytes, start: int, n: int, count: int) -> np.ndarray:
@@ -184,7 +193,7 @@ NO_MEMORY = (-9, -6, 0xC0000017, 0xC000012D, 0xC0000005, 0xC00000FD)
 
 
 def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[float, float] = (0.0, 1.0), label: str = "Calculando") -> Solution:
-    if p.model == "linear" and not p.large and not p.unload and p.forces is not None and not p.expansion and p.temperature is None:
+    if p.model == "linear" and not p.large and not p.unload and p.forces is not None and not p.moves and not p.expansion and p.temperature is None:
         job.progress(share[0], label)
         try:
             found = fast.solve(p.nodes, p.tets, p.young, p.poisson, p.constraints, p.forces, job.check)
@@ -214,7 +223,7 @@ def _solve(ccx: Path, p: Problem, work: Path, job: JobContext, share: tuple[floa
     errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]
     done = _sta(work / "caso.sta")
     converged = "Job finished" in log and not errors and code == 0
-    frames = read_frd(work / "caso.frd", len(p.nodes)) if (work / "caso.frd").is_file() else []
+    frames = read_frd(work / "caso.frd", len(p.nodes), last_only=not p.large) if (work / "caso.frd").is_file() else []
     if not converged and not (done and p.model != "linear"):
         if re.search(r"singular|zero (?:diagonal|pivot)|negative", log, re.I) and "jacobian" not in log:
             raise A3DError("not_held", "La pieza no está bien sujeta: puede moverse sin que nada la frene.",

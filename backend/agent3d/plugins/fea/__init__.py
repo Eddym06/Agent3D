@@ -11,7 +11,7 @@ from .run import router
 
 @command("fea.tools", "Estado de Gmsh y CalculiX")
 def status(ctx: Context) -> dict[str, Any]:
-    """Dice si están los programas que calculan la resistencia, de dónde salen y su versión; y, si faltan, qué se descargaría."""
+    """Dice si están los programas que calculan la resistencia, y qué se descargaría si faltan."""
     found = {name: tools.find(ctx.app.home, name) for name in ("gmsh", "ccx")}
     ready = all(found.values())
     return {"available": ready, **{n: {"path": str(x.path), "version": x.version, "source": x.source} if x else None for n, x in found.items()},

@@ -4,12 +4,11 @@ import { run } from "../../core/api";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { Button, Field, IconButton, NumberInput, Segmented } from "../../ui";
-import { usePrint } from "../print/state";
+import { PLASTIC, usePrint } from "../print/state";
 import { select } from "../viewer/state";
 import { compare, type Coupon, conditionsNow, createCoupon, type Fit, focusOnBed, keyOf, type Kind, KINDS, onlyCoupon, record, refresh, setConditions, showPair, useFits } from "./state";
 import "./fits.css";
 
-const MATERIALS = ["pla", "petg", "abs", "nylon", "tpu"];
 const VERDICT = { tight: ArrowsInLineHorizontal, matches: CheckCircle, loose: ArrowsOutLineHorizontal } as const;
 const mm = (v: number) => num(v, 3);
 
@@ -80,7 +79,7 @@ export function FitsPanel() {
       <p className="muted">{t(`fits.does.${kind}`)}</p>
       <Field label={t("fits.printer")} hint={t("fits.printerHint")}>{(id) => <input id={id} className="ui-input" placeholder={slicer || t("fits.printerNone")} maxLength={120} value={printer ?? conditions.printer}
         onChange={(e) => setPrinter(e.target.value)} onBlur={() => { if (printer !== null) setConditions({ printer: printer.trim() }); setPrinter(null); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />}</Field>
-      <Field label={t("fits.material")}>{(id) => <select id={id} className="ui-input" value={conditions.material} onChange={(e) => setConditions({ material: e.target.value })}>{MATERIALS.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</select>}</Field>
+      <Field label={t("fits.material")}>{(id) => <select id={id} className="ui-input" value={conditions.material} onChange={(e) => setConditions({ material: e.target.value })}>{PLASTIC.map((m) => <option key={m} value={m}>{useStore.getState().document?.materials[m]?.name ?? m}</option>)}</select>}</Field>
       <Field label={t("fits.layer")}>{(id) => <NumberInput id={id} value={conditions.layer_height} unit="mm" min={0.04} max={0.8} step={0.04} onCommit={(layer_height) => setConditions({ layer_height })} />}</Field>
       <Advice />
       {coupon && <CouponBox key={coupon.id} coupon={coupon} />}

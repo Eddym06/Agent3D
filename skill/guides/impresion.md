@@ -13,6 +13,14 @@
 8. Para algo concreto que ya está decidido, `print_make(do="slice")` a mano, con `print_prepare(do="orient")` y `print_make(do="check")`. Da tiempo, gramos, soportes y placas, con qué perfil, y para qué cama (`plate`) y a qué temperatura. Si no indicas `plate` usa la que suele traer esa impresora: confirma con el usuario que es la que tiene puesta.
 9. Entrega el archivo, recomienda mirar la primera capa y, si es un ajuste, imprimir antes una [probeta](ajustes.md).
 
+## Ventilador y cabina
+- `fan` es el % fijo del ventilador de capa y `fan_bridges`, el de puentes y voladizos; -1 vuelve al perfil. En ABS y ASA, `fan: 0`. Los perfiles genéricos de ASA y ABS lo llevan encendido: `cooling.warnings` lo avisa leyendo el G-code.
+- El matiz: algunos fabricantes admiten poco ventilador en ABS y ASA para puentes y piezas diminutas. Prueba primero sin él.
+- `chamber` son los °C de la cabina y solo vale si `enclosure` = `heated` (`print_prepare(do="profiles")`). Una caja `closed` se templa sola: puerta cerrada y esperar.
+- Para la deformación usa la temperatura que marque el sensor (`air`). Sin ella se supone una y `air_from` dice cuál y por qué: cuéntalo.
+- Más ventilador curva más el ABS y el ASA, pero **no hay medidas publicadas de cuánto**: no des una cifra.
+- Los plásticos con fibra piden boquilla endurecida; los nailons, secarlos. Su resistencia en el catálogo ya es la de húmedo donde la hoja la trae.
+
 ## Errores comunes
 - **Decir que una pieza aguanta** por su `strength`: es un índice de 0 a 100 que solo compara esas opciones entre sí. Para cargas, [esfuerzos](esfuerzos.md).
 - **`within_limits` = false:** ninguna cabe en el tope. Dilo y ofrece la que menos se pasa, menos piezas o un tope mayor.

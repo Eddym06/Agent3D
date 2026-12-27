@@ -2183,10 +2183,10 @@ Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fal
 ### fea_results(do="buckling")
 *Pandeo: con cuánta carga se dobla* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Calcula con cuánta carga pandea la pieza (factor sobre todas las cargas del estudio) y si antes cede el material. Usa las sujeciones y cargas de fea_solve. Da cada forma, hacia dónde se aparta y dónde; los factores negativos, aparte: pandean con la carga al revés. Es optimista: una pieza real pandea antes. No vale para caucho ni TPU.
+Con cuánta carga pandea la pieza (factor sobre las del estudio) y si antes cede el material. Usa las sujeciones y cargas de fea_solve. Da cada forma, hacia dónde se aparta y dónde; los factores negativos, aparte: pandean con la carga al revés. Es optimista: una pieza real pandea antes. No vale para caucho ni TPU.
 
 - `study` (texto): Estudio; vacío = el activo
-- `modes` (entero; de 1 a 10; por defecto `3`): Cuántas formas de pandeo (3; máx. 10)
+- `modes` (entero; de 1 a 10; por defecto `3`): Cuántas formas
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
 
 `fea_results({"do": "buckling"})`  
@@ -2198,10 +2198,12 @@ Calcula con cuánta carga pandea la pieza (factor sobre todas las cargas del est
 
 Empieza un estudio de resistencia de una pieza. Después sujétala con fea_study(do="set_fixture"), cárgala con fea_study(do="set_load") y calcula con fea_solve. Necesita una pieza de un solo sólido, con superficies exactas (STEP) o con una malla cerrada que tenga zonas de caras (STL, 3MF o ForgeDown), y un material con módulo de Young. En una pieza de malla el resultado sale marcado como borrador, porque la forma es aproximada.
 
-- `part`* (texto): Pieza que se calcula; se estudia sola, con lo que la rodea convertido en fijaciones y cargas
+- `part`* (texto): La que se calcula; lo que la rodea se convierte en fijaciones y cargas, o va en `joined`
 - `name` (texto)
-- `material` (texto): Probar otro material sin cambiar la pieza; vacío = el suyo
-- `model` (`linear` / `plastic` / `hyperelastic`): linear = elástico, rápido; plastic = con deformación permanente a partir del límite elástico; hyperelastic = caucho y TPU. Vacío = linear, o hyperelastic en caucho y TPU
+- `material` (texto): Probar otro material; vacío = el suyo
+- `model` (`linear` / `plastic` / `hyperelastic` / `large`): linear = elástico, rápido; plastic = con deformación permanente; hyperelastic = caucho y TPU; large = muelles, clips y láminas que se doblan mucho. Vacío = linear, o hyperelastic en caucho y TPU
+- `joined` (lista de texto): Piezas que la tocan y se calculan juntas, con contacto y roce
+- `friction` (número; de 0 a 1.5; por defecto `0.2`): Roce entre ellas
 - `gravity` (sí/no; por defecto `false`): Contar el peso propio, hacia abajo en el mundo
 
 `fea_study({"do": "create", "part": "p_1a2b3c4d"})`  
@@ -2239,7 +2241,7 @@ Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas d
 - `run` (texto): Id de la simulación guardada; vacío = la última
 - `parts` (lista de texto): Vacío = las propias con más carga
 - `instants` (entero; de 1 a 8; por defecto `3`): Cuántos de los peores instantes de cada pieza
-- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado; fine puede tardar minutos
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
 
 `fea_results({"do": "from_motion", "run": "run_1a2b3c4d", "quality": "draft", "instants": 2})`  
 `fea_results({"do": "from_motion", "parts": ["p_brazo"], "instants": 1})`  
@@ -2247,10 +2249,13 @@ Qué pieza sufre más en un movimiento: calcula su resistencia con las fuerzas d
 ### fea_results(do="get")
 *Leer resultado de resistencia* · consulta
 
-Resumen completo de un cálculo: el mismo que devolvió fea_solve, y si está desfasado respecto al diseño actual.
+Resumen completo de un cálculo: el mismo que devolvió fea_solve, y si está desfasado respecto al diseño actual. Con `cycle`, `fatigue` da el orden de magnitud de repeticiones (`text`) en plásticos impresos con curvas publicadas; sin ellas se niega. Cuéntalo como borrador.
 
 - `result` (texto): Id del resultado; vacío = el último
+- `cycle` (`release` / `reverse`): Fatiga: cuántas veces aguanta. release = carga y suelta; reverse = a los dos lados
 
+`fea_results({"do": "get"})`  
+`fea_results({"do": "get", "cycle": "release"})`  
 
 ### fea_install(do="install")
 *Descargar Gmsh y CalculiX* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga Gmsh 4.15.0 y CalculiX 2.24 (hasta 65 MB) de conda-forge y los guarda en la carpeta de Agent3D.
@@ -2268,7 +2273,7 @@ Cálculos guardados en el proyecto, el más reciente primero. `stale` indica que
 ### fea_study(do="list")
 *Listar estudios de resistencia* · consulta
 
-Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), lo que les falta para poder calcularse y sus resultados guardados.
+Estudios con su pieza, material, fijaciones y cargas, lo que les falta para calcularse y sus resultados.
 
 
 ### fea_results(do="modes")
@@ -2277,9 +2282,9 @@ Estudios con su pieza, material, fijaciones y cargas (direcciones en el mundo), 
 Calcula frecuencias naturales (Hz) y avisos de resonancia de una pieza. Usa un estudio (sus cargas no cuentan) o free=true; admite masas encima y fuentes en rpm o Hz. Devuelve los modos (forma normalizada a 1), masa arrastrada por eje, avisos de cercanía (<20 %) y de arranque, y el resultado. Se niega sin material o densidad, malla abierta, cara inexistente, masa negativa, fuente sin velocidad o estudio sin sujeciones sin free.
 
 - `study` (texto): Estudio; vacío = el activo
-- `part` (texto): Pieza (con free=true)
+- `part` (texto): Pieza
 - `free` (sí/no; por defecto `false`): Pieza suelta sin sujeciones
-- `modes` (entero; de 1 a 20; por defecto `6`): Cuántos modos (6; máx. 20)
+- `modes` (entero; de 1 a 20; por defecto `6`): Cuántas formas
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
 - `masses` (lista de objeto): Masas encima: [{kg, faces, name?}]
 - `sources` (lista de objeto): Fuentes: [{name, rpm|hz (o [mín,máx]), orders?=[1,2]}]
@@ -2294,7 +2299,7 @@ Calcula frecuencias naturales (Hz) y avisos de resonancia de una pieza. Usa un e
 Valores del resultado en puntos o caras de la superficie: tensión de von Mises (MPa), desplazamiento (mm) y los demás campos.
 
 - `result` (texto): Id del resultado; vacío = el último
-- `points` (lista de 3 × número): mm, en el mundo con la pieza donde está ahora. Se usa el punto de la superficie más cercano
+- `points` (lista de 3 × número): mm, en el mundo de ahora; cuenta el punto más cercano de la superficie
 - `faces` (lista de texto): Ids de cara: mínimo, media y máximo de cada una
 
 `fea_results({"do": "probe", "faces": ["f_9c8b7a6d"]})`  
@@ -2316,8 +2321,8 @@ Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesit
 
 - `study` (texto): Vacío = el estudio activo
 - `fixture` (texto): Id de una fijación que se quiere cambiar; vacío = añadir otra
-- `faces` (lista de texto): Ids de cara de la pieza del estudio (en una malla, sus zonas). Obligatorio al añadir
-- `kind` (`fixed` / `slide`): fixed = pegada o atornillada, no se mueve nada; slide = apoyada: no entra ni sale, pero resbala (en un agujero, gira y desliza como sobre un eje)
+- `faces` (lista de texto): Ids de cara; de otra pieza junta, «pieza:cara». Obligatorio al añadir
+- `kind` (`fixed` / `slide`): fixed = no se mueve nada; slide = apoyada: resbala, pero no entra ni sale (en un agujero, gira y desliza)
 - `name` (texto)
 
 `fea_study({"do": "set_fixture", "faces": ["f_9c8b7a6d"]})`  
@@ -2330,10 +2335,10 @@ Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N
 
 - `study` (texto): Vacío = el estudio activo
 - `load` (texto): Id de una carga que se quiere cambiar; vacío = añadir otra
-- `faces` (lista de texto): Ids de cara donde se aplica, repartida entre todas. Obligatorio al añadir
-- `kind` (`force` / `pressure` / `moment`): force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total
-- `value` (número): Magnitud en N, MPa o N·m. 1 kg colgado son 9,81 N
-- `direction` (`x` / `-x` / `y` / `-y` / `z` / `-z` / `push` / `pull` o 3 × número): Hacia dónde, en el mundo tal como está ahora la pieza: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando de ella. En un par es el eje de giro, regla de la mano derecha. La presión no la usa
+- `faces` (lista de texto): Dónde se aplica, repartida entre todas
+- `kind` (`force` / `pressure` / `moment` / `clamp` / `move`): force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total; clamp = N de apriete de un tornillo: da las caras de sus agujeros, o las dos caras que junta; move = mm que se la mueve, y se calcula con qué fuerza
+- `value` (número): Magnitud en N, MPa, N·m o mm. 1 kg colgado son 9,81 N
+- `direction` (`x` / `-x` / `y` / `-y` / `z` / `-z` / `push` / `pull` o 3 × número): Hacia dónde, en el mundo de ahora: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando. En un par, el eje de giro (mano derecha)
 - `name` (texto)
 
 `fea_study({"do": "set_load", "kind": "force", "faces": ["f_9c8b7a6d"], "value": 50, "direction": "-z"})`  
@@ -2345,12 +2350,12 @@ Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N
 
 Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leyenda. Cambia al banco Resistencia. La deformación se exagera para que se vea; la escala aparece siempre en pantalla. En vibración o pandeo, `shape` elige la forma.
 
-- `result` (texto): Id del resultado; vacío = el que se está viendo o el último
-- `study` (texto): Cambiar de estudio; enseña su último resultado si lo tiene
-- `part` (texto): Enseñar solo esta pieza, del mismo cálculo si está en él
-- `all` (sí/no): true = todas las piezas calculadas de un movimiento a la vez, con la más débil señalada
-- `kind` (`stress` / `modes` / `buckling` / `thermal` / `warp`): Tipo de simulación: enseña el último de ese tipo, o ninguno si falta
-- `field` (`von_mises` / `displacement` / `plastic` / `layers` / `temperature` / `lift`): Qué se pinta. plastic, layers, temperature y lift solo si el resultado los tiene
+- `result` (texto): Id del resultado; vacío = el último
+- `study` (texto): Estudio; vacío = el activo
+- `part` (texto): Pieza
+- `all` (sí/no): true = todas las piezas del mismo cálculo a la vez
+- `kind` (`stress` / `modes` / `buckling` / `thermal` / `warp`): Enseña el último de ese tipo
+- `field` (`von_mises` / `displacement` / `plastic` / `layers` / `temperature` / `lift`): Qué se pinta, si el resultado lo tiene
 - `shape` (entero; mín. 1): Qué forma, desde 1, en un resultado con varias (vibraciones o pandeo)
 - `deform` (número; de 0 a 1000000.0): Cuántas veces se exagera la deformación; 1 = real, 0 = sin deformar
 - `animate` (sí/no): Balancear entre sin carga y con carga
@@ -2363,11 +2368,11 @@ Enseña al usuario un resultado sobre la pieza, con su mapa de colores y su leye
 ### fea_solve
 *Calcular resistencia* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal lo resuelve Agent3D en memoria y los demás, CalculiX. Los dos programas deben estar instalados (mira fea_install(do="status")). Si solo cambian las cargas, reutiliza la malla y tarda uno o dos segundos. Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. En una pieza de malla (STL, 3MF o esculpida) Gmsh rellena de tetraedros su superficie cerrada y el resultado sale marcado como borrador: la forma es aproximada y las tensiones en cantos y uniones de la malla son orientativas. Se niega con malla abierta, que se cruza, con paredes más finas que el elemento o si la malla de tetraedros sale deforme. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
+Calcula tensiones y deformaciones del estudio. Necesita Gmsh y CalculiX (mira fea_install(do="status")). Si solo cambian las cargas, reutiliza la malla. Devuelve la tensión máxima de von Mises (MPa), dónde está y si depende de la malla; el desplazamiento máximo (mm); el factor respecto al límite elástico (1 = empieza a deformarse para siempre); reacciones (N) y error de equilibrio; avisos, supuestos y un ensayo físico. Con piezas juntas (`joined`), `pairs` dice cuánto se aprietan, si deslizan o se separan; una pieza en `escapes` no se sostiene. Con model = large o una carga move, `flex` da la curva de mm y N y a qué parte del recorrido pasa de su límite. Una pieza de malla (STL, 3MF o esculpida) y las juntas salen como borrador. Se niega con malla abierta o paredes más finas que el elemento. Es una estimación: nunca digas que la pieza es segura. Cuenta el factor, los avisos y qué prueba lo confirmaría.
 
 - `study` (texto): Vacío = el estudio activo
-- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido y aproximado, para decidir; normal; fine = más elementos, puede tardar minutos y usar varios GB
-- `converge` (sí/no; por defecto `false`): Repite afinando la malla donde está el máximo y dice si el valor se estabiliza. Hasta tres cálculos: puede tardar varios minutos
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido, para decidir; fine puede tardar minutos y usar varios GB
+- `converge` (sí/no; por defecto `false`): Repite afinando la malla y dice si el valor se estabiliza: hasta tres cálculos
 - `title` (texto)
 
 `fea_solve({})`  
@@ -2379,8 +2384,8 @@ Calcula tensiones y deformaciones del estudio. Malla con Gmsh; el modelo lineal 
 
 Calcula la temperatura final de una pieza (no cuánto tarda) y, si el estudio la sujeta, la tensión por dilatación más la de sus cargas. Calor en cada cara: temperatura fija, potencia o aire; sin temperatura fija ni aire no hay equilibrio y se niega. Devuelve lo más caliente y lo más frío, el volumen que se ablanda, cuánto crece, tensión y factor, y el calor que entra y sale. Es de una pieza, sin radiación.
 
-- `study` (texto): Estudio (sujeciones y cargas); o usa part
-- `part` (texto): Pieza suelta: sin tensión
+- `study` (texto): Estudio; vacío = el activo
+- `part` (texto): Pieza
 - `heat` (lista de objeto): Condiciones: [{faces, temperature} °C | {faces, power_w} W total, negativo si sale | {faces, air_temperature, h} °C y W/m²·K]
 - `ambient` (número; por defecto `20.0`): Temperatura sin tensión, °C
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
@@ -2394,7 +2399,7 @@ Calcula la temperatura final de una pieza (no cuánto tarda) y, si el estudio la
 ### fea_install(do="status")
 *Estado de Gmsh y CalculiX* · consulta
 
-Dice si están los programas que calculan la resistencia, de dónde salen y su versión; y, si faltan, qué se descargaría.
+Dice si están los programas que calculan la resistencia, y qué se descargaría si faltan.
 
 
 ### fea_study(do="update")
@@ -2405,8 +2410,10 @@ Cambia nombre, material de prueba, modelo o peso propio. Los resultados anterior
 - `study` (texto): Vacío = el estudio activo
 - `name` (texto)
 - `material` (texto): Id de material; «part» vuelve al de la pieza
-- `model` (`linear` / `plastic` / `hyperelastic`)
-- `gravity` (sí/no): Contar el peso propio, hacia abajo en el mundo tal como está ahora la pieza
+- `model` (`linear` / `plastic` / `hyperelastic` / `large`)
+- `joined` (lista de texto): [] = calcularla sola
+- `friction` (número; de 0 a 1.5)
+- `gravity` (sí/no): Contar el peso propio, hacia abajo en el mundo
 
 `fea_study({"do": "update", "model": "plastic"})`  
 `fea_study({"do": "update", "material": "petg"})`  
@@ -2416,13 +2423,13 @@ Cambia nombre, material de prueba, modelo o peso propio. Los resultados anterior
 
 Cuánto se curva la pieza al soltarla de la cama. `warp_mm` = hueco máximo bajo la base. `basis`: measured = corregido con fea_results(do="warp_measure"); reference = como piezas medidas por otros; estimated = solo para comparar. No ve si se despega; `bed_pull` = dónde tira más. Con `compensate`, print_make(do="slice") usa la forma doblada; el CAD no cambia.
 
-- `part`* (texto): Pieza, en la postura de print_prepare(do="orient")
-- `material` (texto): pla, petg, abs, asa, pc, nylon, pla_cf, petg_cf, abs_cf, nylon_cf (_cf = con fibra). Vacío = el de la pieza
+- `part`* (texto): Pieza
+- `material` (texto): Id de plástico (abs, asa, petg_cf…). Vacío = el de la pieza
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): mm
-- `air` (número; de 0 a 120; por defecto `25`): °C del aire junto a la pieza: 25 abierta, 40-60 cerrada
-- `printer` (texto; por defecto `""`): Para usar sus mediciones
-- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft, normal o fine
-- `compensate` (`supported` / `flat` / `off`): Doblarla al revés para que salga recta: supported = con soportes bajo la base; flat = la base sale curva. off = quitarlo
+- `air` (número; de 0 a 120): °C del sensor de la cabina. Vacío = según impresora y plástico: `air_from` dice por qué
+- `printer` (texto; por defecto `""`): Vacío = la del proyecto
+- `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): Como en fea_solve
+- `compensate` (`supported` / `flat` / `off`): Doblarla al revés: supported = con soportes bajo la base; flat = la base sale curva; off = quitarlo
 
 `fea_results({"do": "warp", "part": "p_1a2b3c4d", "material": "abs", "air": 45, "printer": "Bambu Lab P1S"})`  
 
@@ -2431,7 +2438,7 @@ Cuánto se curva la pieza al soltarla de la cama. `warp_mm` = hueco máximo bajo
 
 Guarda lo que se curvó una pieza impresa y corrige los siguientes fea_results(do="warp") de esa impresora, plástico y capa. Solo medidas reales que dé la persona. Sin datos, lista las guardadas. Con tres o más da `blind_error_percent`: cuánto falla en una pieza que no conoce.
 
-- `result` (texto): Resultado de fea_results(do="warp") de la pieza que se imprimió
+- `result` (texto): Id del resultado
 - `measured_mm` (número; de 0 a 100): Hueco máximo medido, mm
 - `printer` (texto): Vacío = la del resultado
 - `forget` (texto): Id de una medida para borrarla
@@ -2575,13 +2582,13 @@ Guarda cómo se usará el objeto: es lo que decide qué riesgos importan. Solo c
 
 Holgura de hoy entre dos piezas frente a la recomendada. `fits` trae `today` y `recommended` (mm por lado), `verdict` (tight = más justo, matches, loose = más suelto) y `change`: a qué medida llevar el agujero o el eje. No cambia la geometría ni sirve para `not_printed`. Con `warp`, `printed` da el hueco más justo en el CAD (`gap_before`) y ya deformadas (`gap_after`, borrador). Con `in_place`, `welded` = huecos que se sueldan.
 
-- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_prepare(do="profiles"). Vacío = sin especificar
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, como en print_prepare(do="profiles")
 - `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
 - `parts` (lista de texto): Vacío = todas las juntas que giran o deslizan
 - `kind` (`press` / `snap` / `turn` / `slide`): Ajuste que se quiere. Vacío = según la junta que las une, o giro
 - `warp` (sí/no; por defecto `false`): Contar lo que se curva cada pieza al imprimirla
-- `air` (número; de 0 a 120; por defecto `25`): °C, para `warp`
+- `air` (número; de 0 a 120): °C de la cabina, para `warp`; vacío = según impresora y plástico
 - `in_place` (sí/no; por defecto `false`): Se imprimen ya montadas, como una bisagra, en la postura de la primera
 
 `fits({"do": "check", "parts": ["p_1a2b3c4d", "p_5e6f7a8b"], "kind": "turn", "printer": "Bambu Lab A1 0.4 nozzle", "material": "petg"})`  
@@ -2592,11 +2599,11 @@ Holgura de hoy entre dos piezas frente a la recomendada. `fits` trae `today` y `
 
 Añade dos piezas para imprimir: una placa con huecos de holgura creciente y lo que se prueba en ellos. El hueco 1 lleva un punto y está junto a la esquina cortada; el 2 lleva dos puntos, y así sucesivamente. Lamínalas con print_make(do="slice") pasando `parts`, con los mismos ajustes que usarás en las piezas reales. Pregunta al usuario qué hueco funcionó y anótalo con fits(do="record"). Los huecos van en vertical: si en tus piezas el agujero se imprime tumbado, el resultado no vale tal cual.
 
-- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_prepare(do="profiles"). Vacío = sin especificar
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, como en print_prepare(do="profiles")
 - `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
 - `kind`* (`press` / `snap` / `turn` / `slide`): press, snap, turn o slide
-- `size` (número; de 5 a 25; por defecto `8`): Medida del eje, la barra o la lengüeta, mm. Mejor la de tus piezas: el ajuste cambia algo con el tamaño
+- `size` (número; de 5 a 25; por defecto `8`): Medida del eje, la barra o la lengüeta, mm: mejor la de tus piezas
 - `count` (entero; de 3 a 8; por defecto `7`): Cuántos huecos
 - `step` (número; de 0.02 a 0.2; por defecto `0.05`): Diferencia de holgura entre un hueco y el siguiente, mm por lado
 - `start` (número; de -0.3 a 1): Holgura del primer hueco, mm por lado. Vacío = centrada en la recomendada
@@ -2622,7 +2629,7 @@ Probetas del proyecto y medidas anotadas en este equipo.
 
 Qué holgura dejar entre dos piezas impresas, en mm POR LADO (en un agujero, el diámetro crece el doble). `basis` dice de dónde sale: measured = medida con una probeta en esa impresora, material y altura de capa; measured_other_layer = medida a otra altura de capa; suggested = valor general publicado, con su fuente. Di siempre cuál es: una sugerencia no está comprobada en su impresora.
 
-- `printer` (texto; por defecto `""`): Impresora con su boquilla, mejor el nombre exacto de print_prepare(do="profiles"). Vacío = sin especificar
+- `printer` (texto; por defecto `""`): Impresora con su boquilla, como en print_prepare(do="profiles")
 - `material` (texto; por defecto `"pla"`): pla, petg, abs, nylon, tpu…
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa, mm
 - `kind` (`press` / `snap` / `turn` / `slide`): press = a presión, no se suelta; snap = clic; turn = gira; slide = desliza. Vacío = los cuatro
@@ -2659,10 +2666,10 @@ Quita del proyecto las piezas de una probeta. Lo que se anotó con ella se conse
 ### print_make(do="check")
 *Revisar para imprimir* · consulta; cálculo largo (trabajo)
 
-Busca problemas antes de laminar: voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo.
+Busca voladizos, paredes delgadas, poco apoyo, vuelco, tamaño y esquinas que se despegan. Cada aviso trae las caras afectadas y cómo arreglarlo.
 
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
-- `material` (texto): Uno de pla, petg, abs, nylon, tpu. Vacío = el de cada pieza, o PLA
+- `material` (texto): Id de plástico del catálogo (pla, asa, pa6_cf…). Vacío = el de cada pieza, o PLA
 - `nozzle` (número; de 0.1 a 1.2; por defecto `0.4`): Boquilla en mm
 - `layer_height` (número; de 0.04 a 0.8; por defecto `0.2`): Altura de capa en mm
 - `overhang_angle` (número; de 10 a 80; por defecto `45`): Grados desde la vertical
@@ -2686,16 +2693,16 @@ Aplica una opción de print_make(do="explore"): guarda su postura y sus ajustes 
 
 Encuentra cómo imprimir: lamina de verdad varias posturas y ajustes y devuelve las tres mejores, distintas entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos. `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`. `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que constan de un material que no se imprime: pregunta antes de darlas por impresas. `shape_ideas` son cambios de forma para proponer: aquí no se toca la pieza. No cambia el proyecto: aplica una con print_make(do="choose"). No imprime nada.
 
-- `goal` (`balanced` / `fast` / `light` / `strong` / `fine`; por defecto `"balanced"`): Qué pesa más al recomendar: balanced, fast = tiempo, light = material, strong = resistencia, fine = acabado
+- `goal` (`balanced` / `fast` / `light` / `strong` / `fine`; por defecto `"balanced"`): Qué pesa más: balanced, fast, light = menos material, strong, fine = acabado
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
 - `max_hours` (número; de 0 a 1000): Tope de tiempo, si el usuario puso uno
 - `max_grams` (número; de 0 a 100000.0): Tope de material
-- `pull` (objeto): Hacia dónde se tira de cada pieza al usarla, en ejes del mundo y con el conjunto como está: {pieza: [x, y, z]}. Vacío = se saca de su estudio de resistencia o de su forma
+- `pull` (objeto): Hacia dónde se tira de cada pieza al usarla, ejes del mundo: {pieza: [x, y, z]}. Vacío = de su estudio o su forma
 - `keep_orientation` (sí/no; por defecto `false`): No probar otras posturas
 - `supports` (sí/no): false = ninguna opción lleva soportes. Vacío = solo donde hacen falta
-- `printer` (texto): Nombre exacto de print_prepare(do="profiles"). Vacío = la del proyecto o la última usada en este PC
+- `printer` (texto): Nombre exacto. Vacío = la del proyecto o la última usada en este PC
 - `filament` (texto): Filamento; vacío = el predeterminado de la impresora
-- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso
+- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama puesta: fija su temperatura. Vacío = la de fábrica. High Temp Plate = PEI liso
 - `tries` (entero; de 3 a 24; por defecto `10`): Cuántas combinaciones se laminan
 
 `print_make({"do": "explore", "printer": "Bambu Lab A1 0.4 nozzle"})`  
@@ -2707,7 +2714,7 @@ Encuentra cómo imprimir: lamina de verdad varias posturas y ajustes y devuelve 
 Elige qué piezas van a la cama. Se guarda con el proyecto y es lo mismo que ve la persona en «Piezas en la cama». No oculta ni cambia nada más: para decir cómo se consigue una pieza usa guide(do="assign").
 
 - `parts` (lista de texto): Vacío = todas las visibles
-- `how` (`add` / `remove` / `only` / `default`; por defecto `"add"`): add las incluye, remove las aparta, only imprime solo estas, default olvida lo elegido y vuelve a la regla de partida
+- `how` (`add` / `remove` / `only` / `default`; por defecto `"add"`): only = solo estas; default = volver a la regla de partida
 
 `print_prepare({"do": "include", "parts": ["p_1a2b3c4d"], "how": "only"})`  
 `print_prepare({"do": "include", "how": "remove"})`  
@@ -2781,10 +2788,10 @@ Piezas visibles y cuáles se van a imprimir. Son las que usan print_prepare(do="
 ### print_prepare(do="profiles")
 *Perfiles de impresión* · consulta
 
-Lista impresoras o, para una impresora, sus calidades (process) y filamentos compatibles.
+Lista impresoras o, para una impresora, sus calidades (process), filamentos compatibles y `enclosure` (heated = calienta la cabina, closed = solo cerrada, open).
 
 - `search` (texto; por defecto `""`): Filtra impresoras por marca o modelo, por ejemplo «bambu a1 0.4»
-- `printer` (texto): Nombre exacto: devuelve sus calidades y filamentos
+- `printer` (texto): Nombre exacto
 
 `print_prepare({"do": "profiles", "search": "ender 3"})`  
 `print_prepare({"do": "profiles", "printer": "Bambu Lab A1 0.4 nozzle"})`  
@@ -2798,18 +2805,21 @@ Programas de impresión 3D que hay en este PC y se pueden abrir con print_simula
 ### print_prepare(do="setup")
 *Ajustar la impresión* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, soportes, relleno, capa, paredes y borde. Solo cambia lo que envíes y es lo mismo que ve la persona. print_make(do="slice") y print_make(do="explore") lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa.
+Guarda en el proyecto con qué se imprime, del filamento al ventilador. Solo cambia lo que envíes y es lo mismo que ve la persona. print_make(do="slice") y print_make(do="explore") lo usan cuando no les dices otra cosa. Cambiar de impresora olvida la calidad, el filamento, la cama y la capa.
 
-- `printer` (texto): Nombre exacto de print_prepare(do="profiles"). Vacío = la del proyecto o la última usada en este PC
+- `printer` (texto): Nombre exacto. Vacío = la del proyecto o la última usada en este PC
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
 - `filament` (texto): Filamento; vacío = el predeterminado de la impresora
-- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso
+- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama puesta: fija su temperatura. Vacío = la de fábrica. High Temp Plate = PEI liso
 - `supports` (sí/no): Vacío = lo que diga el perfil
-- `support_style` (`tree` / `normal`): tree = de árbol, normal = rectos. Vacío = lo que diga el perfil
+- `support_style` (`tree` / `normal`): tree = de árbol, normal = rectos
 - `infill` (entero; de 0 a 100): Relleno en %
 - `layer_height` (número; de 0.04 a 0.8): mm
 - `walls` (entero; de 1 a 20)
 - `brim` (sí/no)
+- `fan` (entero; de -1 a 100): Ventilador de capa, %; 0 en ABS y ASA; -1 = el del perfil
+- `fan_bridges` (entero; de -1 a 100): El mismo en puentes y voladizos
+- `chamber` (entero; de -1 a 100): °C de la cabina, si la calienta; -1 = la del perfil
 - `reset` (sí/no; por defecto `false`): Olvida antes los ajustes guardados, salvo impresora, filamento y cama
 
 `print_prepare({"do": "setup", "printer": "Bambu Lab A1 0.4 nozzle"})`  
@@ -2819,7 +2829,7 @@ Guarda en el proyecto con qué se imprime: impresora, calidad, filamento, cama, 
 ### print_simulator(do="simulate")
 *Simular la impresora* · consulta; cálculo largo (trabajo)
 
-Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, zonas reservadas, la boquilla, el cabezal o la barra contra lo ya impreso, trozos que empiezan en el aire y más caudal del que admite el filamento. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo, punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo. `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla; muévela con print_simulator(do="machine"). No envía nada a la impresora.
+Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo, punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador: si difieren mucho, dilo. `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla; muévela con print_simulator(do="machine"). No envía nada a la impresora.
 
 - `slice` (texto): `id` de un laminado o de una opción; vacío = la opción aplicada con print_make(do="choose")
 - `plate` (entero; de 1 a 100; por defecto `1`): Número de placa
@@ -2830,18 +2840,21 @@ Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo compr
 ### print_make(do="slice")
 *Laminar* · consulta; cálculo largo (trabajo)
 
-Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo y gramos estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico). `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella.
+Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_prepare(do="setup") o print_make(do="choose")) y, si no hay, del perfil. Devuelve tiempo y gramos estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico). `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella.
 
-- `printer` (texto): Nombre exacto de print_prepare(do="profiles"). Vacío = la del proyecto o la última usada en este PC
+- `printer` (texto): Nombre exacto. Vacío = la del proyecto o la última usada en este PC
 - `process` (texto): Calidad; vacío = la predeterminada de la impresora
 - `filament` (texto): Filamento; vacío = el predeterminado de la impresora
-- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama montada en la impresora: fija su temperatura. Vacío = la que suele traer de fábrica. High Temp Plate = PEI liso
+- `plate` (`Textured PEI Plate` / `High Temp Plate` / `Cool Plate` / `Engineering Plate` / `Supertack Plate`): Cama puesta: fija su temperatura. Vacío = la de fábrica. High Temp Plate = PEI liso
 - `supports` (sí/no): Vacío = lo que diga el perfil
-- `support_style` (`tree` / `normal`): tree = de árbol, normal = rectos. Vacío = lo que diga el perfil
+- `support_style` (`tree` / `normal`): tree = de árbol, normal = rectos
 - `infill` (entero; de 0 a 100): Relleno en %
 - `layer_height` (número; de 0.04 a 0.8): mm
 - `walls` (entero; de 1 a 20)
 - `brim` (sí/no)
+- `fan` (entero; de -1 a 100): Ventilador de capa, %; 0 en ABS y ASA; -1 = el del perfil
+- `fan_bridges` (entero; de -1 a 100): El mismo en puentes y voladizos
+- `chamber` (entero; de -1 a 100): °C de la cabina, si la calienta; -1 = la del perfil
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
 
 `print_make({"do": "slice"})`  

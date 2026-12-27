@@ -126,7 +126,12 @@ def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
 
 
 def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
-    return {p.name: _store(ctx, p.body, p.label) for p in r.pieces}
+    """Las copias de una pieza comparten forma: se guarda una vez."""
+    kept: dict[int, Geometry] = {}
+    for p in r.pieces:
+        if id(p.body.shape) not in kept:
+            kept[id(p.body.shape)] = _store(ctx, p.body, p.label)
+    return {p.name: kept[id(p.body.shape)] for p in r.pieces}
 
 
 def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str], was: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:

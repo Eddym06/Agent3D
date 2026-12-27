@@ -402,6 +402,8 @@ class Project:
                            details=[{"at": ".".join(map(str, e["loc"])), "error": e["msg"]} for e in exc.errors()[:20]]) from exc
         doc = manifest.document
         check_document(doc)
+        for key, m in default_materials().items():
+            doc.materials.setdefault(key, m)  # Los que se añadieron al catálogo después de guardarlo
         project = cls()
         try:
             stored = {n: json.loads(z.read(n)) for n in sorted(names) if n.startswith("versiones/")}

@@ -32,10 +32,26 @@ class Root:
 SMOOTH = {"PLANE", "CYLINDER", "CONE", "SPHERE", "TORUS"}
 
 
+def _once(what: str, shape: Any, run: Callable[[Any], Any]) -> Any:
+    """Lo que se mide de una forma, una sola vez. Vale mientras la forma sea la misma; una copia movida se vuelve a medir."""
+    known = shape.__dict__.get(what)
+    if known is None or known[0] is not shape.wrapped:
+        known = shape.__dict__[what] = (shape.wrapped, run(shape))
+    return known[1]
+
+
+def sound(shape: Any) -> bool:
+    """Si es un sólido sano, con volumen."""
+    return shape is not None and bool(_once("_a3d_ok", shape, solid._ok))
+
+
 def volume(shape: Any) -> float:
-    """El volumen de una forma. Con caras de spline recortadas el cálculo rápido se va hasta un 3 %: ahí se usa el preciso, más lento."""
-    if hasattr(shape, "manifold"):  # Una pieza de malla: `clay.meshbody.MeshShape`
-        return shape.volume
+    """El volumen de una forma."""
+    return shape.volume if hasattr(shape, "manifold") else _once("_a3d_volume", shape, _volume)
+
+
+def _volume(shape: Any) -> float:
+    """Con caras de spline recortadas el cálculo rápido se va hasta un 3 %: ahí se usa el preciso, más lento."""
     if all(f.geom_type.name in SMOOTH for f in shape.faces()):
         return solid.volume(shape)
     total = 0.0
@@ -172,7 +188,7 @@ def tidy(body: Body) -> Body:
         u = ShapeUpgrade_UnifySameDomain(body.shape.wrapped, True, True, False)
         u.Build()
         shape = Shape.cast(u.Shape())
-        return Body(shape, follow(body.roots, shape, u.History()), body.sheet) if solid._ok(shape) else body
+        return Body(shape, follow(body.roots, shape, u.History()), body.sheet) if sound(shape) else body
     except Exception:
         return body
 
@@ -211,7 +227,7 @@ def combine(op: str, a: Body, b: Body, sizes: tuple[float, float] | None = None)
         if not shape.solids():
             return Body(None)
         out = tidy(Body(shape, follow(a.roots + b.roots, shape, job), a.sheet if a.sheet is not None else b.sheet))
-        if solid._ok(out.shape):
+        if sound(out.shape):
             return out
     return None
 

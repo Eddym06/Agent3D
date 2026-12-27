@@ -13,7 +13,7 @@ import { decodeMesh, type PartMesh } from "../viewer/mesh";
 import { keepView, useViewer } from "../viewer/state";
 import { sig } from "./panels";
 import { againstLimit, autoScale, buildGeometry, bucklingOf, drawable, edgeMaterial, type FieldKey, lowOf, OVER, type Result, resultMaterial, SCALE, shared as uniforms, ticks, topOf, topOfAll, withShape } from "./result";
-import { activeStudy, enter, infoOf, leave, load, look, show, type Study, together, useFea, useShared } from "./state";
+import { activeStudy, enter, faceOf, infoOf, leave, load, look, partsOf, show, type Study, together, useFea, useShared } from "./state";
 import "./fea.css";
 
 const HOLD = "--fea-hold", LOAD = "--fea-load";
@@ -119,8 +119,10 @@ function symbols(study: Study, mesh: PartMesh, size: number, hold: [number, numb
       arrow(end, way, size * 0.034, true);
       continue;
     }
+    const n0 = p.points[0]!.normal, bore = l.kind === "clamp" && p.points.some((x) => x.normal.dot(n0) < 0.9);
+    if (bore) continue; // El tornillo aprieta en las bocas, no en la pared del agujero: basta con teñirla
     for (const { at, normal } of p.points) {
-      const dir = l.kind === "pressure" ? normal.clone().multiplyScalar(-Math.sign(l.value) || -1) : new Vector3(...l.direction!);
+      const dir = l.kind === "pressure" || l.kind === "clamp" ? normal.clone().multiplyScalar(-Math.sign(l.value) || -1) : new Vector3(...l.direction!);
       // Empujando, la punta llega a la cara; tirando o de lado, la flecha sale de ella.
       const inward = dir.dot(normal) < -0.3;
       arrow(inward ? at.clone().addScaledVector(dir, -long) : at.clone(), dir, long);
@@ -148,21 +150,34 @@ const diagonal = (doc: Doc, part: string) => { const g = doc.geometries[doc.part
 /** Con el mapa de colores puesto quedan solo las flechas y las cuñas: teñir la cara falsearía la escala. */
 function useSymbols(study: Study | null, films: boolean) {
   const theme = useSettledTheme(), doc = useStore((s) => s.document), focus = useFea((s) => s.open);
-  const geometry = doc?.parts[study?.part ?? ""]?.geometry;
+  const shapes = study && doc ? partsOf(study).map((id) => `${id}|${doc.parts[id]?.geometry ?? ""}`).join() : "";
   useEffect(() => {
-    if (!study || !doc || !geometry) return;
-    let off = () => {}, live = true;
-    void meshOf(geometry).then((mesh) => {
-      if (!mesh || !live) return;
-      off = withScene((scene) => {
-        const s = symbols(study, mesh, diagonal(doc, study.part), themed(HOLD), themed(LOAD), focus, films);
-        const remove = scene.addLayer("fea.symbols", s.root);
-        const stop = every(() => { if (follow(scene, study.part, s.root)) scene.invalidate(); });
-        return () => { stop(); remove(); s.dispose(); scene.invalidate(); };
+    if (!study || !doc) return;
+    let live = true;
+    const offs: (() => void)[] = [];
+    for (const part of partsOf(study)) {
+      const geometry = doc.parts[part]?.geometry, mine = only(study, part, doc);
+      if (!geometry || !(mine.fixtures.length + mine.loads.length)) continue;
+      void meshOf(geometry).then((mesh) => {
+        if (!mesh || !live) return;
+        offs.push(withScene((scene) => {
+          const s = symbols(mine, mesh, diagonal(doc, part), themed(HOLD), themed(LOAD), focus, films);
+          const remove = scene.addLayer(`fea.symbols.${part}`, s.root);
+          const stop = every(() => { if (follow(scene, part, s.root)) scene.invalidate(); });
+          return () => { stop(); remove(); s.dispose(); scene.invalidate(); };
+        }));
       });
-    });
-    return () => { live = false; off(); };
-  }, [study, geometry, films, theme, focus]);
+    }
+    return () => { live = false; offs.forEach((off) => off()); };
+  }, [study, shapes, films, theme, focus]);
+}
+
+/** Lo que el estudio pone en una de sus piezas, con las direcciones en los ejes de esa pieza. */
+function only(study: Study, part: string, doc: Doc): Study {
+  const back = new Quaternion(...(doc.parts[part]?.pose.quat ?? [0, 0, 0, 1])).invert();
+  const faces = (refs: string[]) => refs.map((r) => faceOf(study, r)).filter((f) => f.part === part).map((f) => f.face);
+  const keep = <T extends { faces: string[] }>(list: T[]) => list.map((x) => ({ ...x, faces: faces(x.faces) })).filter((x) => x.faces.length);
+  return { ...study, fixtures: keep(study.fixtures), loads: keep(study.loads).map((l) => ({ ...l, direction: l.world_direction ? new Vector3(...l.world_direction).applyQuaternion(back).toArray() : null })) };
 }
 
 // --- Mapa de colores --------------------------------------------------------------------------
@@ -315,7 +330,7 @@ export function Stage() {
   const top = current ? (many ? topOfAll(seen, field) : topOf(current, field)).top : 0;
   useMap(seen, field, top, on);
   useSymbols(study, !on);
-  useSurroundings(on ? kept : study?.part ?? "", on ? "ghost" : alone ? "hidden" : null);
+  useSurroundings(on ? kept : study ? partsOf(study).join() : "", on ? "ghost" : alone ? "hidden" : null);
   usePartClicks(on, many ? null : current?.summary.part ?? null);
   useEffect(() => {
     const scene = getScene();
