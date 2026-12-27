@@ -62,7 +62,7 @@ class SimulateParams(Params):
     file: str = Field(min_length=1, description="Ruta del programa: .nc, .cnc, .ngc, .tap o .gcode")
     part: str = Field(description="Pieza que tiene que salir")
     side: Literal["+x", "-x", "+y", "-y", "+z", "-z"] | None = Field(None, description="Cara que queda arriba, en los ejes de making.get (`from`). Vacío = la primera que se fresa")
-    turn: Literal[0, 90, 180, 270] = Field(0, description="Giro de la pieza en la mesa, grados. Con 0, el lado largo va en X")
+    turn: Literal[0, 90, 180, 270] | None = Field(None, description="Giro de la pieza en la mesa, grados. Con 0, el lado largo va en X. Vacío = 0, o 180 si así casa con el programa")
     stock: Vec3 | None = Field(None, description="Bloque de partida, mm en X, Y, Z de la máquina. Vacío = el de making.get")
     part_at: Vec3 | None = Field(None, description="Esquina baja de la pieza medida desde la del bloque, mm. Vacío = centrada")
     zero: Zero | None = Field(None, description="Dónde está el cero del programa en el bloque; corner = esquina de delante a la izquierda. Vacío = se deduce")
@@ -136,7 +136,7 @@ def _place(ctx: Context, p: SimulateParams, axes: str) -> dict[str, Any]:
     if tilted and axes == "part" and (frame.T @ along).sum() < 0:  # La X del programa va como la de la pieza, no a 180°.
         along = -along
     basis = np.array([along, np.cross(up, along), up])
-    c, s = round(np.cos(np.radians(p.turn))), round(np.sin(np.radians(p.turn)))
+    c, s = round(np.cos(np.radians(p.turn or 0))), round(np.sin(np.radians(p.turn or 0)))
     basis = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ basis
     tri = local @ basis.T
     low, high = tri.min(axis=0), tri.max(axis=0)
@@ -201,7 +201,7 @@ def _follow(ctx: Context, p: SimulateParams, program: Program, raw: bytes, path:
         (folder / f"{key}.nc").write_bytes(raw)
         assumed = [*place["assumed"], *(["axes"] if place["tilted"] and p.axes is None else []), *(["zero"] if p.zero is None else []), *(["grip"] if p.grip is None else []), *(["machine"] if p.machine is None else [])]
         out = {"id": key, "file": path.name, "part": p.part, "name": place["name"], "material": place["material"], "side": place["side"], "axes": place["axes"], "stock": [round(float(v), 3) for v in stock],
-               "part_at": [round(float(v), 3) for v in place["at"]], "zero": zero, "zero_at": [round(float(v), 3) for v in origin], "grip": grip, "assumed": assumed, **result.report,
+               "part_at": [round(float(v), 3) for v in place["at"]], "turn": p.turn or 0, "zero": zero, "zero_at": [round(float(v), 3) for v in origin], "grip": grip, "assumed": assumed, **result.report,
                "pose": {"quat": place["quat"], "shift": place["shift"]}, "shapes": [vars(t) for t in tools.values()], "machine": machine, "note": NOTE}
         report.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
     return key
@@ -254,6 +254,11 @@ def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         return m["gouge_mm3"] + m["left_mm3"]
 
     key = min(keys, key=off)
+    # Una pieza casi simétrica se puede poner al revés sin que nadie lo note, salvo el programa: si se la come, se prueba girada media vuelta.
+    if p.turn is None and json.loads((folder / f"{key}.json").read_text("utf-8"))["match"]["gouge_max_mm"] > 0.5:
+        other = p.model_copy(update={"turn": 180})
+        turned = [_follow(ctx, other, program, raw, path, machine, place, lambda f, text="": ctx.job.progress(0.98, "Probando la pieza girada")) for place in [_place(ctx, other, json.loads((folder / f"{key}.json").read_text("utf-8"))["axes"])]]
+        key = min([key, *turned], key=off)
     report = folder / f"{key}.json"
     out = json.loads(report.read_text("utf-8")) | {"path": str(path)}
     (folder / f"{re.sub(r'[^A-Za-z0-9_]', '_', ctx.doc.id)}.last").write_text(key, "utf-8")

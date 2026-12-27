@@ -48,7 +48,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "export": _group("Exportar", "export", "model outline"),
     "print_make": _group("Revisar, buscar la mejor opción y laminar", "print", "check explore options choose slice"),
     "print_simulator": _group("Simular la impresora y abrir en otro programa", "print", "simulate machine open"),
-    "cnc": _group("Fresadora y láser simulados", "cnc", "simulate laser laser_program machine"),
+    "cnc": _group("Fresadora y láser simulados", "cnc", "simulate laser laser_program engrave engrave_remove machine"),
     "scenes": _group("Escenas de uso", "scenes", "list get create update delete put remove play example"),
     "demo": _group("Demo en vivo del conjunto", "scenes", "", open="scenes.demo", get="scenes.demo_get", edit="scenes.demo_edit",
                    press="scenes.demo_press", delete="scenes.demo_delete", places="scenes.places", save_place="scenes.place_save"),

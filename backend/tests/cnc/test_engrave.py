@@ -76,3 +76,21 @@ def test_change_and_coolant():
     assert p.changes == 1 and p.seconds[k] == 6 and p.moves[k, 6] == 2 and p.moves[k, 5] == 0
     assert p.coolant.tolist() == [1, 1, 0, 0, 2, 0]
     assert (parse("T1 M6\nG0 X0\nT2 M6\nG0 X1\nM30", 50).moves[:, 3] != CHANGE).all()
+
+
+def test_part_placed_the_other_way_round(rt, run, tmp_path):
+    """La mesa la pondría al revés de como la dibujó el programa: se prueba girada y casa."""
+    geo = rt.project.geometry.add(Box(60, 40, 10) - Pos(15, 0, 3) * Box(16, 16, 4), "Lado")
+
+    def put(doc):
+        doc.geometries[geo.id] = geo
+        doc.parts["q"] = Part(id="q", name="Lado", geometry=geo.id, material="aluminum", pose=Pose(), home=Pose())
+
+    rt.edit("Añadir", put)
+    path = "\n".join(f"G1 X{15 + x} Y{y} F900" for x, y in [(6, -6), (6, 6), (-6, 6), (-6, -6), (6, -6), (2, -2), (2, 2), (-2, 2), (-2, -2), (2, -2)])
+    file = rt.home / "subidas" / "lado.nc"
+    file.write_text(f"(T1 D=4. - flat end mill)\nG21 G90\nT1 M6\nS8000 M3\nG0 X15 Y0 Z5\nG1 Z-4 F200\n{path}\nG0 Z5\nM30\n", "utf-8")
+    out = go(rt, run("cnc.simulate", file=str(file), part="q", side="+z", stock=[60, 40, 10], zero="top_center", grip=0))
+    assert out["turn"] == 180 and out["match"]["gouge_mm3"] < 20 and out["match"]["left_mm3"] < 100
+    fixed = go(rt, run("cnc.simulate", file=str(file), part="q", side="+z", stock=[60, 40, 10], zero="top_center", grip=0, turn=0))
+    assert fixed["turn"] == 0 and fixed["match"]["gouge_max_mm"] > 3

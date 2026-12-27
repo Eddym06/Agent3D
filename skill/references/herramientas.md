@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 272 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 274 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -3098,6 +3098,35 @@ Si SolidWorks está en este PC y qué ensambles suyos se pueden abrir: los de la
 
 ## cnc
 
+### cnc(do="engrave")
+*Grabar un texto con láser* · modifica el proyecto; se deshace con project_history(do="undo"); cálculo largo (trabajo)
+
+Graba un nombre en una cara lisa de una pieza terminada, de metal u otra cosa. Busca el sitio, escribe el G-code, lo simula en Producir y deja la marca en la pieza. Falla si el texto no cabe entero en liso: dice cuánto ocupa. `power`, `speed` y `depth` son de una prueba de la persona; sin ella, borrador. Quítalo con cnc(do="engrave_remove").
+
+- `part`* (texto)
+- `text`* (texto): Una línea; sale en mayúsculas
+- `side` (`+x` / `-x` / `+y` / `-y` / `+z` / `-z`): Cara, en los ejes de la pieza. Vacío = la que mejor se presta
+- `at` (2 × número): Centro del texto, mm desde el centro de esa cara vista de frente. Vacío = el hueco liso más despejado
+- `height` (número; de 0.5 a 100; por defecto `6`): De las letras, mm
+- `turn` (`0` / `90` / `180` / `270`; por defecto `0`)
+- `line` (número; de 0.02 a 20): Grosor del trazo, mm
+- `spot` (número; de 0.005 a 1; por defecto `0.1`): Punto del láser, mm
+- `power` (número; de 0 a 100; por defecto `80`): %
+- `speed` (número; de 0 a 100000; por defecto `3000`): mm/min
+- `depth` (número; de 0 a 2; por defecto `0.1`): Hondo que se dibuja, mm: medido en tu prueba
+
+`cnc({"do": "engrave", "part": "p_1a2b3c4d", "text": "HOMBRO", "height": 8})`  
+
+### cnc(do="engrave_remove")
+*Quitar un grabado* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Quita un texto grabado del proyecto. No cambia la pieza ni borra el programa exportado.
+
+- `mark` (texto): Vacío = todas las de `part`
+- `part` (texto)
+
+`cnc({"do": "engrave_remove", "mark": "mk_1a2b3c4d"})`  
+
 ### cnc(do="laser")
 *Simular el láser* · consulta; cálculo largo (trabajo)
 
@@ -3157,7 +3186,7 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 - `file`* (texto): Ruta del programa: .nc, .cnc, .ngc, .tap o .gcode
 - `part`* (texto): Pieza que tiene que salir
 - `side` (`+x` / `-x` / `+y` / `-y` / `+z` / `-z`): Cara que queda arriba, en los ejes de making(do="get") (`from`). Vacío = la primera que se fresa
-- `turn` (`0` / `90` / `180` / `270`; por defecto `0`): Giro de la pieza en la mesa, grados. Con 0, el lado largo va en X
+- `turn` (`0` / `90` / `180` / `270`): Giro de la pieza en la mesa, grados. Con 0, el lado largo va en X. Vacío = 0, o 180 si así casa con el programa
 - `stock` (3 × número): Bloque de partida, mm en X, Y, Z de la máquina. Vacío = el de making(do="get")
 - `part_at` (3 × número): Esquina baja de la pieza medida desde la del bloque, mm. Vacío = centrada
 - `zero` (`top_center` / `top_corner` / `bottom_center` / `bottom_corner`): Dónde está el cero del programa en el bloque; corner = esquina de delante a la izquierda. Vacío = se deduce
@@ -3173,7 +3202,9 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
   - `flutes` (entero; de 1 a 20): Número de filos
   - `cut_length` (número; de 0 a 300): Largo del filo, mm
   - `stickout` (número; de 0 a 400): Lo que sobresale del portaherramientas, mm
-- `machine` (objeto): Datos de la máquina real. Vacío = una pequeña genérica
+- `machine` (objeto): Datos de la máquina real. Vacío = tipo Haas VF-2 para metal y una pequeña para lo demás
+  - `model` (`vertical` / `gantry`): vertical = tipo Haas VF-2, con cambiador; gantry = pequeña. Vacío = vertical para metal
+  - `change_s` (número; de 0 a 600): Cambio de herramienta, s
   - `name` (texto)
   - `travel` (3 × número): Recorrido en X, Y, Z, mm
   - `rapid` (número; de 0 a 100000): Velocidad en vacío, mm/min

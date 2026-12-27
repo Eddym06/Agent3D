@@ -4,6 +4,15 @@ import { box, fluted, type Kit, laserRig, shade, turned } from "../making/machin
 import { JAW, laserFit, laserModel, loadModel, millFit, millUrl, REST } from "../making/models";
 import type { Shape } from "./state";
 
+export interface CncRig {
+  root: Group; bed: number; scale: number; span: Vector3;
+  /** Lo que la mesa ha movido la pieza, si se mueve. */ offset?: Vector3;
+  /** De dónde sale el refrigerante, en el mundo. */ nozzles?: Vector3[];
+  /** Desde dónde se ve el cambio de herramienta. */ changing?: { target: [number, number, number]; position: [number, number, number] };
+  /** Quita puertas y frente. */ open?(inside: boolean): void;
+  move(at: Vector3, number: number, spin: number, on: boolean, swap: { i: number; u: number } | null, done: number): void;
+}
+
 /** Con la punta en el origen y el eje hacia arriba. */
 export function toolModel(k: Kit, t: Shape): Group {
   const root = new Group(), r = t.diameter / 2, steel = k.paint("#a7adb2", 0.3, 0.9), ground = k.paint("#c2c7ca", 0.22, 0.95), carbide = k.paint("#b59a55", 0.35, 0.8);

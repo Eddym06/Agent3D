@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Cut } from "./state";
+import { choreography, pockets } from "./vertical";
 
 /** Dos movimientos (2 s cada uno) y dos celdas que bajan en 1 s y 3 s. */
 function file(): ArrayBuffer {
@@ -30,4 +31,18 @@ describe("material que queda", () => {
     expect(c.total).toBe(4);
   });
   it("rechaza otro formato", () => { expect(() => new Cut(new ArrayBuffer(40), 5)).toThrow(); });
+});
+
+describe("cambio de herramienta", () => {
+  it("empieza y acaba con la herramienta en el husillo y el brazo aparcado", () => {
+    for (const u of [0, 1]) for (const v of Object.values(choreography(u)).slice(0, 1).concat(choreography(u).reach, choreography(u).drop, choreography(u).pocket)) expect(v).toBeCloseTo(0);
+    const mid = choreography(0.5);
+    expect(mid.lift).toBeCloseTo(1); expect(mid.drop).toBeCloseTo(1); expect(mid.reach).toBeCloseTo(1); expect(mid.pocket).toBeCloseTo(1); // Gira abajo, con el cabezal arriba
+  });
+  it("deja la herramienta que sale donde estaba la que entra", () => {
+    const plan = pockets([1, 2, 3], 1, [{ start: 0, end: 1, from: 1, to: 3 }, { start: 2, end: 3, from: 3, to: 2 }]);
+    expect(plan[0]!.held).toBe(1);
+    expect(plan[1]!.held).toBe(3); expect(plan[1]!.slots.get(1)).toBe(plan[0]!.slots.get(3));
+    expect(plan[2]!.held).toBe(2); expect(plan[2]!.slots.get(3)).toBe(plan[1]!.slots.get(2));
+  });
 });

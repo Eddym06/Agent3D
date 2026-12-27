@@ -467,7 +467,7 @@ function buildFront(mats) {
     col.add(mats.groundSteel, svcHandle);
     addRejillaVentilacion(col, mats, {
       x: sx * 460,
-      y: -736,
+      y: -739,
       z: 300,
       width: 480,
       height: 110,
@@ -590,15 +590,20 @@ function buildDoor(mats, side) {
   glass.translate(cx, yMid, cz + 65);
   col.add(mats.windowGlass, glass);
 
-  // Tirador tubular vertical en el borde interior de cierre (todo y >= -828, dentro de -830)
+  // Tirador tubular vertical en el borde interior de cierre (todo y >= -822, dentro de -830)
   const hx = side * 40;
   const handlePts = [
-    [hx, yMid - 20, 1180],
-    [hx, yMid - 34, 1210],
-    [hx, yMid - 34, 1610],
-    [hx, yMid - 20, 1640],
+    [hx, yMid - 18, 1180],
+    [hx, yMid - 27, 1210],
+    [hx, yMid - 27, 1610],
+    [hx, yMid - 18, 1640],
   ];
-  col.add(mats.groundSteel, tuboCurvo(handlePts, 9.0, 16, 12));
+  col.add(mats.groundSteel, tuboCurvo(handlePts, 7.5, 16, 12));
+  for (const hz of [1180, 1640]) {
+    const flange = cilindro(13, 13, 6, "y", 14);
+    flange.translate(hx, yMid - 22, hz);
+    col.add(mats.darkMetal, flange);
+  }
 
   // Patines/soportes superiores e inferiores de rodadura (y <= -744, holgura ante front -737)
   for (const dx of [-170, 170]) {
@@ -992,20 +997,20 @@ function buildChanger(mats) {
   const col = crearColector();
 
   // --- 11.1 Caja de levas hueca sobre el eje del brazo [-280, 0] ---
-  // Revolución hueca alrededor de Z (r_in = 34 mm > eje arm r = 26 mm)
+  // Revolución hueca alrededor de Z (r_in = 34 mm > eje arm r = 26 mm; r_out = 78 -> max X = -202 <= -200)
   const camCollar = revolucionZ([
     [34.0, 1532],
-    [82.0, 1532],
-    [90.0, 1546],
-    [90.0, 1745],
+    [72.0, 1532],
+    [78.0, 1546],
+    [78.0, 1745],
     [34.0, 1745],
   ], 28);
   camCollar.translate(D.armX, 0, 0);
   col.add(mats.shellCharcoal, camCollar);
 
-  // Tapa superior de la caja de levas (por encima del eje arm z max 1690)
-  const camTop = cajaRedondeada(190, 190, 56, 10, 2);
-  camTop.translate(D.armX, 0, 1775); // z = 1747..1803
+  // Tapa superior de la caja de levas (x ∈ [-360, -204] <= -200, por encima del eje arm z max 1690)
+  const camTop = cajaRedondeada(156, 190, 56, 10, 2);
+  camTop.translate(D.armX - 2, 0, 1775); // z = 1747..1803
   col.add(mats.shellDark, camTop);
 
   // Cuerpo lateral que une la caja de levas hacia la columna (x ∈ [-358, -202], y ∈ [87, 413])

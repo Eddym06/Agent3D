@@ -1,6 +1,6 @@
 /** Componentes con modelo propio: `library/TIPO/modelo.glb`, uno por carpeta. Añadir uno no toca este archivo; solo lo que se mueve o se enciende. */
 import { CanvasTexture, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, SRGBColorSpace } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadGltf } from "../../core/gltf";
 import { CASTER_LAYER } from "../viewer/ground";
 import { drawLcd } from "./lcd";
 import { brightness, ledColor, type Model } from "./models";
@@ -15,7 +15,7 @@ const loaded = new Map<string, Promise<Group>>();
 function load(type: string): Promise<Group> {
   const old = loaded.get(type);
   if (old) return old;
-  const now = new GLTFLoader().loadAsync(url(type)!).then(({ scene }) => {
+  const now = loadGltf(url(type)!).then(({ scene }) => {
     scene.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       const m = o.material as MeshStandardMaterial;
@@ -33,7 +33,7 @@ function load(type: string): Promise<Group> {
 
 /** La placa tal como la dibuja KiCad: cada pieza es un nodo con su referencia. Viene en metros y con Y hacia arriba. */
 export async function boardLook(file: string): Promise<Group> {
-  const { scene } = await new GLTFLoader().loadAsync(file);
+  const { scene } = await loadGltf(file);
   scene.userData.base = new Matrix4().makeRotationX(Math.PI / 2).multiply(new Matrix4().makeScale(1000, 1000, 1000));
   scene.matrixAutoUpdate = false;
   scene.matrix.copy(scene.userData.base as Matrix4);

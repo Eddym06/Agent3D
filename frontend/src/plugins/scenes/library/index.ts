@@ -3,7 +3,7 @@ import {
   type BufferAttribute, BufferGeometry, Color, EquirectangularReflectionMapping, Float32BufferAttribute, LinearSRGBColorSpace, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace,
   type Texture, TextureLoader, Vector2, Vector3,
 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadGltf } from "../../../core/gltf";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { made } from "./made";
 import { paintSky } from "./sky";
@@ -48,7 +48,7 @@ async function material(m: MaterialCard): Promise<MeshStandardMaterial> {
 const model = (id: string) => once(`m:${id}`, async () => {
   const drawn = modelUrls.has(id) ? null : made(id);
   if (drawn) return drawn;
-  const { scene } = await new GLTFLoader().loadAsync(address(modelUrls, id));
+  const { scene } = await loadGltf(address(modelUrls, id));
   scene.updateMatrixWorld(true);
   const pieces: Mesh[] = [];
   scene.traverse((o) => { if (o instanceof Mesh) pieces.push(o); });

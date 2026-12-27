@@ -8,6 +8,8 @@ import type { Cells } from "../making/show";
 type Vec = [number, number, number];
 export type Zero = "top_center" | "top_corner" | "bottom_center" | "bottom_corner";
 export interface Shape { number: number; diameter: number; type: "flat" | "ball" | "bull" | "face" | "drill" | "vee" | "tap"; corner: number; angle: number; flutes: number; cut_length: number; stickout: number; assumed: string[] }
+/** Un cambio de herramienta: cuándo empieza y acaba, y cuál sale y entra. */
+export interface Change { start: number; end: number; from: number; to: number }
 export interface CutWarning { code: string; level: "high" | "medium"; message: string; fix: string; line: number; count: number; time_s: number; at: Vec | null }
 export interface Zone { kind: "gouge" | "left"; area_mm2: number; max_mm: number; at: Vec }
 export interface Released { smaller_max_mm: number; bigger_max_mm: number; size: [number, number]; released_s: number }
@@ -16,7 +18,7 @@ export interface Report {
   id: string; file: string; /** Dónde está el programa en el servidor. */ path: string; part: string; name: string; material: string | null; side: string; stock: Vec; zero: Zero; zero_at: Vec; grip: number; assumed: string[];
   time_s: number; cutting_s: number; rapid_s: number; tool_changes: number; removed_mm3: number; removed_percent: number; power_W: number | null; resolution_mm: number;
   match: { gouge_max_mm: number; gouge_mm3: number; left_max_mm: number; left_mm3: number; around_mm3: number; zones: Zone[] };
-  tools: { tool: number; time_s: number }[]; shapes: Shape[]; warnings: CutWarning[]; note: string; machine: { name: string; max_s?: number };
+  tools: { tool: number; time_s: number }[]; shapes: Shape[]; warnings: CutWarning[]; note: string; machine: { name: string; max_s?: number; model?: "vertical" | "gantry" }; /** Texto que graba, si es un grabado. */ engrave?: string;
 }
 
 /** El material que queda, celda a celda, y todos los movimientos con su hora. */
@@ -26,6 +28,7 @@ export class Cut implements Cells {
   readonly floor: Float32Array; readonly start: Float32Array; readonly now: Float32Array;
   readonly moves: number;
   readonly end: Float64Array; readonly points: Float32Array; readonly feed: Float32Array; readonly spin: Float32Array; readonly line: Uint32Array; readonly tool: Uint16Array; readonly kind: Uint8Array;
+  readonly changes: Change[] = []; /** mm³ quitados hasta ahora. */ removed = 0;
   private when: Float32Array; private cell: Uint32Array; private to: Float32Array; private done = 0;
   readonly top: Float32Array; /** 0 bien, 1 sobra material, 2 falta. */ readonly verdict: Uint8Array;
   constructor(buffer: ArrayBuffer, height: number) {
@@ -40,15 +43,17 @@ export class Cut implements Cells {
     this.end = new Float64Array(buffer, next(8 * n), n); this.points = new Float32Array(buffer, next(12 * (n + 1)), 3 * (n + 1));
     this.feed = new Float32Array(buffer, next(4 * n), n); this.spin = new Float32Array(buffer, next(4 * n), n); this.line = new Uint32Array(buffer, next(4 * n), n);
     this.when = new Float32Array(buffer, next(4 * e), e); this.cell = new Uint32Array(buffer, next(4 * e), e); this.to = new Float32Array(buffer, next(4 * e), e);
+    const start = head.start ? new Float32Array(buffer, next(4 * cells), cells) : null;
     this.top = new Float32Array(buffer, next(4 * cells), cells);
     this.tool = new Uint16Array(buffer, next(2 * n + ((2 * n) % 4)), n); this.kind = new Uint8Array(buffer, next(n), n); this.verdict = new Uint8Array(buffer, next(cells), cells);
-    this.floor = new Float32Array(cells); this.start = new Float32Array(cells).fill(height); this.now = this.start.slice();
+    this.floor = new Float32Array(cells); this.start = start ?? new Float32Array(cells).fill(height); this.now = this.start.slice();
+    for (let i = 1; i < n; i++) if ((this.kind[i]! & 15) === 3) this.changes.push({ start: this.end[i - 1]!, end: this.end[i]!, from: this.tool[i - 1]!, to: this.tool[i]! });
   }
   /** Lleva el material al segundo `t`. */
   seek(t: number): boolean {
     const before = this.done;
-    if (this.done && this.when[this.done - 1]! > t) { this.now.set(this.start); this.done = 0; }
-    while (this.done < this.when.length && this.when[this.done]! <= t) { this.now[this.cell[this.done]!] = this.to[this.done]!; this.done++; }
+    if (this.done && this.when[this.done - 1]! > t) { this.now.set(this.start); this.done = 0; this.removed = 0; }
+    while (this.done < this.when.length && this.when[this.done]! <= t) { const i = this.cell[this.done]!, z = this.to[this.done]!; this.removed += (this.now[i]! - z) * this.c * this.c; this.now[i] = z; this.done++; }
     return before !== this.done;
   }
   sample(t: number) {
@@ -56,17 +61,26 @@ export class Cut implements Cells {
     while (lo < hi) { const mid = (lo + hi) >> 1; if (this.end[mid]! >= t) hi = mid; else lo = mid + 1; }
     const from = lo ? this.end[lo - 1]! : 0, part = Math.min(Math.max((t - from) / Math.max(this.end[lo]! - from, 1e-9), 0), 1);
     const at = [0, 1, 2].map((k) => this.points[3 * lo + k]! + (this.points[3 * lo + 3 + k]! - this.points[3 * lo + k]!) * part) as Vec;
-    return { at, line: this.line[lo]!, tool: this.tool[lo]!, feed: this.feed[lo]!, spin: this.spin[lo]!, kind: (["rapid", "cut", "wait"] as const)[this.kind[lo]!]! };
+    return { at, line: this.line[lo]!, tool: this.tool[lo]!, feed: this.feed[lo]!, spin: this.spin[lo]!, kind: (["rapid", "cut", "wait", "change"] as const)[this.kind[lo]! & 15]!, coolant: this.kind[lo]! >> 4 };
+  }
+  /** El cambio en marcha en `t` y cuántos van hechos. */
+  changing(t: number) {
+    let done = 0;
+    for (const [i, c] of this.changes.entries()) {
+      if (t > c.start && t < c.end) return { swap: { i, u: (t - c.start) / (c.end - c.start) }, done: i };
+      if (t >= c.end) done = i + 1;
+    }
+    return { swap: null, done };
   }
   get total() { return this.end[this.moves - 1]!; }
 }
 
 export const SPEEDS = [1, 10, 60];
-export interface Setup { file: string; fileName: string; part: string; kerf: number | null; power: number | null; pace: number | null; stock: [number | null, number | null, number | null]; zero: Zero | ""; diameters: Record<number, number> }
-const blank: Setup = { file: "", fileName: "", part: "", kerf: null, power: null, pace: null, stock: [null, null, null], zero: "", diameters: {} };
+export interface Setup { file: string; fileName: string; part: string; kerf: number | null; power: number | null; pace: number | null; stock: [number | null, number | null, number | null]; zero: Zero | ""; diameters: Record<number, number>; model: "" | "vertical" | "gantry" }
+const blank: Setup = { file: "", fileName: "", part: "", kerf: null, power: null, pace: null, stock: [null, null, null], zero: "", diameters: {}, model: "" };
 export type Machine = "print" | "mill" | "laser";
-export const useCnc = create<{ machine: Machine; setup: Setup; report: Report | null; cut: Cut | null; code: string[]; time: number; playing: boolean; speed: number; compare: boolean; busy: boolean }>(
-  () => ({ machine: "print", setup: blank, report: null, cut: null, code: [], time: 0, playing: false, speed: 10, compare: false, busy: false }));
+export const useCnc = create<{ machine: Machine; setup: Setup; report: Report | null; cut: Cut | null; code: string[]; time: number; playing: boolean; speed: number; compare: boolean; busy: boolean; /** Sin puertas ni frente, para ver dentro. */ inside: boolean; /** La cámara va al cambio de herramienta. */ follow: boolean }>(
+  () => ({ machine: "print", setup: blank, report: null, cut: null, code: [], time: 0, playing: false, speed: 10, compare: false, busy: false, inside: true, follow: true }));
 
 /** La fresadora o el láser: los dos siguen un archivo. */
 export const isMill = () => useCnc.getState().machine !== "print";
@@ -92,7 +106,7 @@ export async function simulate(part: string) {
   useCnc.setState({ busy: true });
   try {
     if (machine === "laser") await runJob("cnc.laser", { file: setup.file, part, kerf: setup.kerf, ...(setup.power && setup.pace ? { cut_power: setup.power, cut_speed: setup.pace } : {}) });
-    else await runJob("cnc.simulate", { file: setup.file, part, stock, zero: setup.zero || null, tools: Object.entries(setup.diameters).map(([number, diameter]) => ({ number: Number(number), diameter })) });
+    else await runJob("cnc.simulate", { file: setup.file, part, stock, zero: setup.zero || null, machine: setup.model ? { model: setup.model } : null, tools: Object.entries(setup.diameters).map(([number, diameter]) => ({ number: Number(number), diameter })) });
   } catch (e) { if (!(e instanceof CommandError)) throw e; } finally { useCnc.setState({ busy: false }); }
 }
 
@@ -105,6 +119,7 @@ async function open(report: Report, then: { time: number; playing: boolean; spee
   const { setup } = now;
   if (setup.file !== report.path) setSetup({ file: report.path, fileName: report.file, part: report.part, diameters: {}, zero: report.assumed.includes("zero") ? "" : report.zero, stock: report.assumed.includes("stock") ? [null, null, null] : report.stock });
   else setSetup({ part: report.part });
+  if (report.kind !== "laser" && !report.assumed.includes("machine") && report.machine.model) setSetup({ model: report.machine.model });
   if (report.kind === "laser") setSetup({ kerf: report.assumed.includes("kerf") ? null : report.kerf, power: report.cut_power, pace: report.cut_speed });
   useCnc.setState({ machine: machineOf(report), report, cut: new Cut(await cut.arrayBuffer(), report.stock[2]), code: (await code.text()).split(/\r?\n/), compare: false, ...then });
   touch();

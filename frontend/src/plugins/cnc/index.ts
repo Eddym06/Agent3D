@@ -5,6 +5,7 @@ import { definePlugin } from "../../core/plugins";
 import { useStore } from "../../core/store";
 import { messages } from "./messages";
 import { CutBar, MachinePanel, ProgramPanel, ResultPanel, ToolsPanel } from "./panels";
+import { Marks } from "./Marks";
 import { Stage } from "./Stage";
 import { choose, isMill, load, onCncEvent, setSetup, useCnc } from "./state";
 
@@ -22,6 +23,7 @@ export default definePlugin({
   }],
   panels: () => [
     { id: "cnc.machine", slot: "right", title: t("cnc.machine"), order: 0, component: MachinePanel, modes },
+    { id: "cnc.marks", slot: "overlay", title: t("cnc.marks"), order: 9, component: Marks },
     { id: "cnc.stage", slot: "overlay", title: t("cnc.mill"), order: 10, component: Stage, modes, when: isMill },
     { id: "cnc.program", slot: "right", title: t("cnc.program"), order: 1, component: ProgramPanel, modes, when: isMill },
     { id: "cnc.result", slot: "right", title: t("cnc.result"), order: 2, component: ResultPanel, modes, when: done },
