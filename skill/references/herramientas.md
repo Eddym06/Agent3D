@@ -1582,7 +1582,7 @@ Referencia lenta: un circuito en el tiempo, de piezas sueltas (`devices` de elec
 
 Compila el programa de una placa. `ok: false` no es un fallo del comando: `errors` dice archivo, línea, columna, el mensaje del compilador y qué suele querer decir. Corrige con firmware(do="set_program") y repite. `size` es lo que ocupa. No arranca nada.
 
-- `component` (texto; por defecto `"uno"`): Placa
+- `component` (texto; por defecto `""`): Placa; vacío = la única con programa
 
 `firmware({"do": "compile", "component": "uno"})`  
 
@@ -1600,7 +1600,7 @@ Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con
 
 Escribe en el puerto serie de una placa encendida. Lo que conteste sale en electronics(do="read").
 
-- `component` (texto; por defecto `"uno"`): Placa
+- `component` (texto; por defecto `""`): Placa; vacío = la única en marcha
 - `text` (texto; por defecto `""`)
 - `newline` (sí/no; por defecto `true`): Añadir un salto de línea al final
 - `http` (texto): ESP32: pide su página, «GET /servo?a=90»

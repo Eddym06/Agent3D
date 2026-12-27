@@ -39,7 +39,7 @@ function Recovery() {
       <ul className="lost">
         {copies.map((c) => (
           <li key={c.id}>
-            <span><strong>{c.name}</strong><small>{when(c.saved)}{c.parts !== null && ` · ${t(c.parts === 1 ? "files.lostPart" : "files.lostParts", { n: num(c.parts, 0) })}`}</small></span>
+            <span><strong>{c.name}</strong><small>{when(c.saved)}{!!c.parts && ` · ${t(c.parts === 1 ? "files.lostPart" : "files.lostParts", { n: num(c.parts, 0) })}`}</small></span>
             <Button variant="danger" disabled={busy !== ""} onClick={() => void act(c.id, { drop: true })}>{t("files.lostDrop")}</Button>
             <Button variant="primary" busy={busy === c.id} disabled={busy !== ""} onClick={() => { useLost.setState({ open: false }); void guarded((discard) => act(c.id, { discard })); }}>{t("files.lostOpen")}</Button>
           </li>
