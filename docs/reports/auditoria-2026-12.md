@@ -2,6 +2,56 @@
 
 Sobre `main` en `e77a23a`, el 26-12-2026, con un servidor propio y una carpeta de usuario vacía. No se cambió código. Lo que ya estaba en `docs/pendiente.md` y en «Límites conocidos» no se repite.
 
+## Estado a 27-12-2026 (rama `auditoria`)
+Lo de abajo se escribió antes de arreglar nada y se conserva para saber cómo repetirlo. Cada arreglo lleva una prueba.
+
+| Hallazgo | Estado |
+|---|---|
+| 1. Voladizos en el simulador | Arreglado. Avisa de lo que cuelga más de 4 mm o de un puente de más de 40; el laminado trae los avisos graves. Probado con OrcaSlicer real |
+| 2. Trabajo sin guardar | Arreglado: copia aparte y aviso al volver, para la persona y la IA. Visto en el navegador |
+| 3. Catálogo de electrónica | Arreglado: lista entera, y fichas completas con `types` |
+| 4. La Demo devolvía a la persona | Arreglado, también en Mover |
+| 5. KiCad desde la ventana | Arreglado. Visto en el navegador, soltando una placa con circuito |
+| 6. Memoria | Mejorado: las formas viejas se sueltan. De 2,7 a cerca de 1 MB por cambio y con tope, porque el historial guarda 200 pasos |
+| 7. `side[0]` y taladro en dos orejas | Arreglado: las caras del mismo eje valen como una |
+| 8. Centro de un agujero | Arreglado |
+| 9. Ruta de red | Arreglado |
+| 10. «Todas se compran» | Arreglado. Visto en el navegador |
+| 11 a 16, 18 y 20 | Arreglados |
+| 17. Títulos en inglés | Pendiente, junto con los demás avisos del servidor |
+| 19. Subidas que no se borran | No se hace: podría ser la única copia de la persona |
+| 21. Cancelar pierde lo hecho | No compensa: solo pasa en la primera pieza muy grande |
+| Trabajo aplicado a otro proyecto | Cerrado: se comprueba al guardar |
+| Skills | Hechos los seis cambios. Lista de herramientas, de 179 992 a unas 159 000 letras |
+
+### Encontrado después, y arreglado
+- **Una unión de plástico que aguanta salía como «desliza».** Al doblarse las piezas, el apriete seguía en su dirección dibujada y las empujaba de lado: 180 N con 150 aplicados, y sin factor. Ahora 149 N y «cerca de deslizar».
+- **Lo que laminaba la IA no se veía en Producir**, y simular después pedía un `id` que ya se sabía.
+- **Dos tiempos distintos «según OrcaSlicer»** en la misma pantalla: uno contaba la preparación y el otro no. Ahora lo dice.
+- **El editor del programa no se podía recorrer:** un programa largo quedaba cortado.
+- Una fuerza sobre una cara que ya se mueve lo que tú dices no cambiaba nada y no se avisaba.
+- Compilar suponía que la placa se llama `uno`; si solo hay una con programa, ahora la encuentra.
+- Los errores de parámetros mandaban a la IA a una dirección web; ahora dicen los campos que hay.
+- La falta de memoria al simular se contaba como «piezas muy finas».
+- «Quedan 6 preguntas» cuando faltaban 7; «1 uniones»; «0 piezas» en un trabajo que era un circuito.
+
+### Pantalla frente a datos
+Se leyó el texto de cada banco y se comparó con la respuesta del comando, tras cambios hechos por la IA y por la persona.
+
+| Banco | Qué se comparó | Resultado |
+|---|---|---|
+| Modelo | Árbol, masa, volumen, área, tamaño, material, densidad, ocultar, renombrar y tres deshacer | Igual |
+| Mover | Valor de la junta puesto por la IA | Igual |
+| Electrónica | Ángulo, pulso, corriente y reloj, en pausa y abriendo la página a mitad | Igual |
+| Resistencia | Factor por pieza, apriete, empuje, roce, presión y escala | Igual |
+| Producir | Avisos, capas y tiempos del laminado y de la simulación | Dos diferencias, arregladas |
+| Revisar | Requisito que falla, riesgos y preguntas | Una diferencia, arreglada |
+| Armar, Fabricación y Demo | Pasos, piezas que se fabrican y cambio de proyecto | Igual, sin entrar en cada número |
+
+En inglés, claro y a 900 px no hay textos cortados ni botones fuera. La vista en oscuro se miró en una captura.
+
+**Sin probar:** conjunto de 80 piezas en pantalla, Láser y Fresadora (hay cambios en otra rama), gestos con cámara, pantalla táctil, lector de pantalla, varias IA reales y el instalador en un equipo limpio.
+
 ## Resumen
 1. La base es sólida: 34 tipos de cambio probados con deshacer y rehacer, archivos rotos, 200 cambios simultáneos de persona e IA y cierres a medias, sin perder ni mezclar datos.
 2. Los cálculos que comparé con una cuenta a mano salieron bien: masa, par de sujeción, caída de un brazo, viga en voladizo, láser y ultrasonidos.
