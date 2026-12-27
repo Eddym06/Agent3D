@@ -1,9 +1,9 @@
 /** Abrir, guardar e importar desde la interfaz. */
-import { FilePlus, FloppyDisk, FolderOpen } from "@phosphor-icons/react";
+import { ClockCounterClockwise, FilePlus, FloppyDisk, FolderOpen } from "@phosphor-icons/react";
 import { useState } from "react";
 import { create } from "zustand";
-import { call, CommandError, run, runJob, upload } from "../core/api";
-import { t } from "../core/i18n";
+import { call, CommandError, onEvent, run, runJob, upload } from "../core/api";
+import { num, t } from "../core/i18n";
 import { registry } from "../core/plugins";
 import { useStore } from "../core/store";
 import { Button, Dialog, type MenuItem } from "../ui";
@@ -14,6 +14,39 @@ const usePrompt = create<{ ask: null | { proceed: (discard: boolean) => Promise<
 export async function guarded(action: (discard: boolean) => Promise<unknown>) {
   if (useStore.getState().dirty) usePrompt.setState({ ask: { proceed: action } });
   else await action(false);
+}
+
+interface Lost { id: string; name: string; parts: number | null; saved: number; original: string | null }
+/** Lo que quedó sin guardar cuando Agent3D se cerró de golpe. */
+const useLost = create<{ copies: Lost[]; open: boolean }>(() => ({ copies: [], open: false }));
+onEvent((e) => {
+  if (e.type !== "hello" && e.type !== "project.recovered") return;
+  void run<{ copies: Lost[] }>("project.recover", {}, { quiet: true }).then((r) => {
+    const copies = r?.copies ?? [], before = useLost.getState();
+    // Solo se abre sola al encontrar algo nuevo: quien pulsó «Ahora no» no la ve otra vez al reconectar.
+    useLost.setState({ copies, open: copies.length > 0 && (before.open || copies.some((c) => !before.copies.some((b) => b.id === c.id))) });
+  });
+});
+
+function Recovery() {
+  const { copies, open } = useLost();
+  const [busy, setBusy] = useState("");
+  const act = async (id: string, params: object) => { setBusy(id); await run("project.recover", { id, ...params }); setBusy(""); };
+  const when = (s: number) => new Date(s * 1000).toLocaleString(document.documentElement.lang || "es", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  return (
+    <Dialog open={open} onClose={() => useLost.setState({ open: false })} title={t("files.lostTitle")} actions={<><span style={{ flex: 1 }} /><Button onClick={() => useLost.setState({ open: false })}>{t("files.lostLater")}</Button></>}>
+      <p className="muted">{t("files.lostBody")}</p>
+      <ul className="lost">
+        {copies.map((c) => (
+          <li key={c.id}>
+            <span><strong>{c.name}</strong><small>{when(c.saved)}{c.parts !== null && ` · ${t(c.parts === 1 ? "files.lostPart" : "files.lostParts", { n: num(c.parts, 0) })}`}</small></span>
+            <Button variant="danger" disabled={busy !== ""} onClick={() => void act(c.id, { drop: true })}>{t("files.lostDrop")}</Button>
+            <Button variant="primary" busy={busy === c.id} disabled={busy !== ""} onClick={() => { useLost.setState({ open: false }); void guarded((discard) => act(c.id, { discard })); }}>{t("files.lostOpen")}</Button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  );
 }
 
 type Mode = "replace" | "merge" | "revise";
@@ -85,6 +118,7 @@ export const newProject = () => guarded((discard) => run("project.new", { discar
 export const fileMenu = (): (MenuItem | null)[] => [
   { label: t("files.new"), icon: FilePlus, run: () => void newProject() },
   { label: t("files.open"), icon: FolderOpen, keys: "Ctrl O", run: pickFiles },
+  ...(useLost.getState().copies.length ? [{ label: t("files.lostMenu"), icon: ClockCounterClockwise, run: () => useLost.setState({ open: true }) }] : []),
   ...registry.actions.filter((a) => a.id === "cad.open").map((a) => ({ label: a.label, icon: a.icon, run: a.run })),
   null,
   { label: t("files.save"), icon: FloppyDisk, keys: "Ctrl S", run: () => void save() },
@@ -101,6 +135,7 @@ export function FilePickers() {
     <>
       <input type="file" name="files" hidden multiple accept={[".a3d", ".step", ".stp", ".json", ...registry.files.flatMap((h) => h.extensions)].join(",")} ref={(el) => { input = el; }}
         onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void openDropped(f); }} />
+      <Recovery />
       <Dialog open={mode !== null} onClose={() => choose(null)} title={t("files.modeTitle", { name: mode?.name ?? "" })} actions={<>
         <Button onClick={() => choose("replace")}>{t("files.modeNew")}</Button>
         <span style={{ flex: 1 }} />

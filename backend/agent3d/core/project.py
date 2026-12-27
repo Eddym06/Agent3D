@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import io
 import json
 import math
@@ -40,13 +41,39 @@ def new_id(prefix: str) -> str:
 
 def clone_document(doc: Document) -> Document:
     """Copia de trabajo. Las geometrías son inmutables, así que solo se copia su diccionario."""
-    copy = doc.model_copy()
+    new = doc.model_copy()
     for section in ("groups", "parts", "materials", "joints", "couplings", "annotations", "cables"):
-        setattr(copy, section, {k: v.model_copy(deep=True) for k, v in getattr(doc, section).items()})
-    copy.geometries = dict(doc.geometries)
-    copy.steps = [s.model_copy(deep=True) for s in doc.steps]
-    copy.ext = json.loads(json.dumps(doc.ext))
-    return copy
+        setattr(new, section, {k: v.model_copy(deep=True) for k, v in getattr(doc, section).items()})
+    new.geometries = dict(doc.geometries)
+    new.steps = [s.model_copy(deep=True) for s in doc.steps]
+    new.ext = json.loads(json.dumps(doc.ext))
+    return new
+
+
+# Qué clase de datos guarda cada plugin en `ext`. Un archivo tocado a mano o a medias puede traer otra cosa.
+_EXT: dict[str, dict[str, type]] = {
+    "fea": {"studies": list}, "checks": {"items": dict}, "scenes": {"items": dict, "demos": dict, "places": dict},
+    "print": {"include": dict, "quat": dict, "recipe": dict, "straight": dict}, "measure": {"items": dict}, "making": {"parts": dict},
+    "retouch": {"parts": dict}, "forge": {"parts": dict, "sets": dict, "geometries": list}, "fits": {"coupons": list, "measures": list},
+    "verify": {"accepted": dict}, "panels": {"items": list}, "notes": {"then": dict, "suggestions": list}, "cables": {"assumed_radius": list},
+    "importer": {"sources": dict, "up": dict}, "gestures": {"steps": dict, "library": dict},
+}
+
+
+def mend_ext(doc: Document) -> list[str]:
+    """Quita de `ext` lo que no se puede leer, para que lo demás del proyecto se abra y funcione. Devuelve qué quitó."""
+    lost = []
+    for name, value in doc.ext.items():
+        for key, kind in _EXT.get(name, {}).items():
+            if key in value and not isinstance(value[key], kind):
+                del value[key]
+                lost.append(f"{name}.{key}")
+    return lost
+
+
+def used_geometries(doc: Document) -> set[str]:
+    """Las de las piezas y las que un plugin pide guardar en ext[plugin]["geometries"]."""
+    return {p.geometry for p in doc.parts.values()} | {g for v in doc.ext.values() if isinstance(v, dict) for g in v.get("geometries") or []}
 
 
 def diff_document(old: Document, new: Document) -> dict[str, Any]:
@@ -170,6 +197,7 @@ class Project:
         self.checkpoints: dict[str, Document] = {}
         self.versions: dict[str, Version] = {}  # De la más antigua a la más reciente
         self._touched = False
+        self.damaged: list[str] = []  # Lo que venía dañado en el archivo y no se pudo leer
         self.shared = False  # Con varias IA a la vez, cada cual deshace lo suyo
         self.touched: dict[Key, dict[Key, Touch]] = {}  # Quién tocó por última vez cada hoja
         self._undo: list[_Change] = []
@@ -199,6 +227,9 @@ class Project:
     def commit(self, label: str, after: Document, *, merge: bool = False, actor: Actor = "system", reverts: str | None = None) -> dict[str, Any]:
         """Sustituye el documento. `merge` une el cambio con el anterior si tiene la misma etiqueta y el mismo autor."""
         check_document(after)
+        # Una forma que dejó de usarse sale del documento; la guardan el historial y las versiones.
+        used = used_geometries(after)
+        after.geometries = {k: g for k, g in after.geometries.items() if k in used or k not in self.document.geometries}
         patch = diff_document(self.document, after)
         if not patch:
             return patch
@@ -210,7 +241,14 @@ class Project:
             del self._undo[:-200]
         self._redo.clear()
         self._replace(after, label, actor, by)
+        if self.revision % 25 == 0:
+            self.tidy()
         return patch
+
+    def tidy(self, idle: float = 600.0) -> int:
+        """Suelta de la memoria las formas a las que ya no se puede volver."""
+        docs = [self.document, *self.checkpoints.values(), *(v.document for v in self.versions.values()), *(d for c in (*self._undo, *self._redo) for d in (c.before, c.after))]
+        return self.geometry.sweep({g for d in docs for g in d.geometries}, idle)
 
     def _replace(self, after: Document, label: str, actor: Actor, by: str | None) -> None:
         before, self.document = self.document, after
@@ -325,10 +363,15 @@ class Project:
         self._step = (ids, buf.getvalue())
         return self._step[1]
 
+    def photo(self) -> Project:
+        """El proyecto tal como está ahora, para escribirlo sin parar a nadie. Los documentos no se modifican: se sustituyen."""
+        twin = copy.copy(self)
+        twin.versions, twin.results = dict(self.versions), dict(self.results)
+        return twin
+
     def save(self, path: Path) -> None:
         doc = clone_document(self.document)
-        # Un plugin puede pedir que se guarden otras formas: ext[plugin]["geometries"].
-        used = {p.geometry for p in doc.parts.values()} | {g for v in doc.ext.values() for g in v.get("geometries", [])}
+        used = used_geometries(doc)
         doc.geometries = {k: v for k, v in doc.geometries.items() if k in used}
         old = {k: g for v in self.versions.values() for k, g in v.document.geometries.items() if k not in doc.geometries}
         manifest = Manifest(
@@ -401,6 +444,7 @@ class Project:
             raise A3DError("a3d_invalid", "manifest.json no cumple el formato.",
                            details=[{"at": ".".join(map(str, e["loc"])), "error": e["msg"]} for e in exc.errors()[:20]]) from exc
         doc = manifest.document
+        damaged = mend_ext(doc)
         check_document(doc)
         for key, m in default_materials().items():
             doc.materials.setdefault(key, m)  # Los que se añadieron al catálogo después de guardarlo
@@ -450,6 +494,8 @@ class Project:
             if name.startswith("resultados/"):
                 project.results[name.removeprefix("resultados/")] = z.read(name)
         project.document = doc
+        project.damaged = damaged
+        project._touched = bool(damaged)
         try:
             project.session = Session.model_validate(manifest.view)
         except ValidationError:

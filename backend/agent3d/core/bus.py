@@ -138,6 +138,7 @@ def command(name: str, title: str, *, kind: Kind = "query", job: bool = False, c
 class Context:
     def __init__(self, app: Runtime, spec: CommandSpec, actor: Actor, doc: Document, session: Session) -> None:
         self.app = app
+        self.project = app.project  # El que estaba abierto al empezar
         self.spec = spec
         self.actor = actor
         self.by = WHO.get() if actor == "agent" else None  # Nombre de la IA, si trabaja en equipo
@@ -165,7 +166,10 @@ class Context:
     def commit(self, fn: Callable[[Document], Any], label: str | None = None, history: bool = True) -> Any:
         """Desde un trabajo: aplica un cambio al documento vigente, como un paso que se puede deshacer.
         Con `history=False` es una copia de trabajo que se rehace sola: ni se deshace ni deja el proyecto sin guardar."""
-        return self.app.edit(label or self.label, fn, self.actor, history)
+        with self.app.bus.lock:
+            if self.app.project is not self.project:
+                raise A3DError("project_changed", "Se abrió otro proyecto mientras se calculaba.", status=409, hint="No se ha cambiado nada. Lee el proyecto de nuevo.")
+            return self.app.edit(label or self.label, fn, self.actor, history)
 
     def emit(self, type_: str, data: dict[str, Any] | None = None) -> None:
         if self.held is not None:

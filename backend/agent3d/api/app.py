@@ -54,6 +54,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        rt.rescue.start()
         async with contextlib.AsyncExitStack() as stack:
             for start in rt.lifespans:
                 await stack.enter_async_context(start())

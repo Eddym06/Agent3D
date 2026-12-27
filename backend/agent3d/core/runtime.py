@@ -17,6 +17,7 @@ from .events import EventHub
 from .jobs import JobManager
 from .models import Actor, AppState, Document, Session
 from .project import Project, check_document, clone_document
+from .rescue import Rescue
 from .sharing import WHO, Leaves, leaves
 
 log = logging.getLogger("agent3d")
@@ -57,6 +58,7 @@ class Runtime:
         self.lifespans: list[Callable[[], Any]] = []  # Contextos asíncronos que viven con el servidor
         self.closers: list[Callable[[], Any]] = []  # Lo que cada plugin suelta al cerrar
         self.plugin_errors: dict[str, str] = {}
+        self.rescue = Rescue(self)
         self._load_plugins()
 
     def _load_plugins(self) -> None:
@@ -188,3 +190,4 @@ class Runtime:
         for closer in self.closers:
             closer()
         self.jobs.shutdown()
+        self.rescue.close()
