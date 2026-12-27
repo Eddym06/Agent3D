@@ -1571,21 +1571,24 @@ Compila el programa de una placa. `ok: false` no es un fallo del comando: `error
 `firmware({"do": "compile", "component": "uno"})`  
 
 ### firmware(do="install")
-*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB).
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB). Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos 410 MB, 3 GB en disco).
 
-Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada. Con `esp32`, en su lugar, el emulador de ESP32.
+Descarga arduino-cli con versión y suma fijadas, el compilador para Arduino Uno y las bibliotecas Servo y LiquidCrystal I2C, y los deja en la carpeta de Agent3D. No instala nada en Windows ni toca Arduino IDE. Si ya hay un arduino-cli listo, no hace nada. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32, en su propia carpeta.
 
 - `esp32` (sí/no; por defecto `false`)
+- `stm32` (sí/no; por defecto `false`)
 
 
 ### firmware(do="send")
 *Escribir por serie* · acción sobre archivos o el historial
 
-Escribe en el puerto serie de una placa encendida, como desde el monitor serie. Lo que conteste sale en electronics(do="read").
+Escribe en el puerto serie de una placa encendida, como desde el monitor serie. Lo que conteste sale en electronics(do="read"). Con `http` hace de navegador en su Wi-Fi emulado.
 
 - `component` (texto; por defecto `"uno"`): Placa
-- `text`* (texto)
+- `text` (texto; por defecto `""`)
 - `newline` (sí/no; por defecto `true`): Añadir un salto de línea al final
+- `http` (texto): Con ESP32: pide esta página al programa, «GET /servo?a=90»
+- `ble` (texto): Con ESP32, por Bluetooth: vacío lista sus valores, «UUID» lee y «UUID 5a» escribe en hexadecimal
 
 `firmware({"do": "send", "component": "uno", "text": "abrir"})`  
 
