@@ -27,10 +27,35 @@ const INTRO = 0.85; // s que tarda en colocarse la pieza entre operaciones
 
 const patch = (body: string, head: string, colour: boolean, bend = "") => (sh: WebGLProgramParametersWithUniforms) => {
   if (bend) sh.vertexShader = sh.vertexShader.replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${bend}`);
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${head}\nvarying float vFresh;`).replace("#include <begin_vertex>", body);
-  if (colour) sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFresh;\nuniform vec3 uFresh;")
-    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uFresh, vFresh);")
-    .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.34, vFresh);");
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", `#include <common>\n${head}\nvarying float vFresh;\nvarying vec3 vObjPos;\nvarying vec3 vObjNorm;`)
+    .replace("#include <begin_vertex>", `${body}\nvObjPos = transformed;\nvObjNorm = objectNormal;`);
+  if (colour) sh.fragmentShader = sh.fragmentShader
+    .replace("#include <common>", `#include <common>
+varying float vFresh;
+varying vec3 vObjPos;
+varying vec3 vObjNorm;
+uniform vec3 uFresh;
+uniform float uWet;
+float a3dHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+// Marcas de fresado continuas (arcos de pasada + brillo direccional) y grano laminado en tocho en bruto
+float a3dFlat = step(0.65, abs(vObjNorm.z));
+float a3dBand = sin(vObjPos.y * 0.52);
+float a3dArc = sin(vObjPos.x * 2.6 + a3dBand * 3.2) * 0.5 + 0.5;
+float a3dFine = sin(vObjPos.x * 9.5 + vObjPos.y * 1.4) * 0.5 + 0.5;
+float a3dWall = sin(vObjPos.z * 7.5 + (vObjPos.x + vObjPos.y) * 0.4) * 0.5 + 0.5;
+float a3dMach = mix(a3dWall, a3dArc * 0.6 + a3dFine * 0.4, a3dFlat);
+float a3dRawGrain = a3dHash(floor(vec2(vObjPos.x * 0.6, (vObjPos.y + vObjPos.z) * 4.5))) * 0.06 - 0.03;
+vec3 a3dCutCol = uFresh * (0.97 + 0.055 * a3dMach);
+vec3 a3dRawCol = diffuseColor.rgb * (1.0 + a3dRawGrain);
+diffuseColor.rgb = mix(a3dRawCol, a3dCutCol, vFresh);`)
+    .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
+float a3dMachR = mix(0.27, 0.16, sin(vObjPos.x * 2.6 + sin(vObjPos.y * 0.52) * 3.2) * 0.5 + 0.5);
+float a3dRawR = clamp(roughnessFactor + (a3dHash(floor(vObjPos.xy * 1.8)) - 0.5) * 0.12, 0.50, 0.86);
+roughnessFactor = mix(a3dRawR, a3dMachR, vFresh);
+// Brillo húmedo sutil cuando cae taladrina
+roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, uWet * 0.65);`);
 };
 const COLUMN = ["attribute vec2 aCell; attribute vec3 aSpan; uniform vec3 uGrid; uniform vec4 uSkin;",
   `vec3 transformed = aSpan.y <= aSpan.x + 1e-4 ? vec3(0.0) : vec3(uGrid.xy + (aCell + position.xy) * uGrid.z, mix(aSpan.x, aSpan.y, position.z));
@@ -64,11 +89,13 @@ function solidMesh(k: Kit, base: BufferGeometry, count: number, attribute: strin
   g.setAttribute(attribute, live);
   g.instanceCount = count;
   const material = k.keep(new MeshStandardMaterial({ color: raw, roughness: rough, metalness: metal })), depth = k.keep(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
-  const uniforms = { uGrid: { value: grid }, uFresh: { value: fresh }, uSkin: { value: skin }, uNudge: { value: nudge } }, [head, body] = code, lit = patch(body, head, true, nudge ? WALL : ""), dark = patch(body, head, false), kind = nudge ? "-bent" : "";
+  const wet = { value: 0 };
+  const uniforms = { uGrid: { value: grid }, uFresh: { value: fresh }, uSkin: { value: skin }, uNudge: { value: nudge }, uWet: wet }, [head, body] = code, lit = patch(body, head, true, nudge ? WALL : ""), dark = patch(body, head, false), kind = nudge ? "-bent" : "";
   material.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); lit(sh); };
   depth.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); dark(sh); };
   material.customProgramCacheKey = () => `making-${attribute}${kind}`;
   depth.customProgramCacheKey = () => `making-depth-${attribute}${kind}`;
+  material.userData.wet = wet;
   const mesh = new Mesh(g, material);
   mesh.customDepthMaterial = depth;
   mesh.castShadow = mesh.receiveShadow = true;

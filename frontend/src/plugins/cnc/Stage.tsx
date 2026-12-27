@@ -54,7 +54,7 @@ export function Stage() {
       for (const id of scene.partIds()) scene.setTransientVisibility(id, "hidden");
       void ready.then((rig) => {
         if (gone) return;
-        const [sx, sy, sz] = report.stock, block = new Group(), left = new Remains<Cut>(kit, cut, raw, fresh, 0.72, metal * 0.45), marks = difference(kit, cut);
+        const [sx, sy, sz] = report.stock, block = new Group(), left = new Remains<Cut>(kit, cut, raw, fresh, isMetal ? 0.64 : 0.74, isMetal ? Math.max(metal * 0.85, 0.72) : metal * 0.35), marks = difference(kit, cut);
         const radius = new Map(report.shapes.map((t) => [t.number, t.diameter / 2]));
         place = new Vector3(-sx / 2, -sy / 2, rig.bed);
         block.position.copy(place);
@@ -98,6 +98,8 @@ export function Stage() {
           const away = vertical ? new Vector3(0, 0, rig.bed + sz + 260 * rig.scale) : new Vector3(-sx * 0.2, sy / 2 + 60 * rig.scale, rig.bed + sz + 60 * rig.scale);
           if (s.playing && now.spin) spin += dt * 22 * Math.sign(now.spin);
           const pouring = coolant && (s.playing || !now.coolant || s.compare) ? coolant.update(dt, s.compare ? 0 : now.coolant, rig.nozzles!, new Vector3(0, 0, at.z), r) : false;
+          const wetU = left.material.userData.wet as { value: number } | undefined;
+          if (wetU) wetU.value = Math.min(Math.max(wetU.value + (now.coolant && !s.compare ? dt : -dt * 0.5) * 2.5, 0), 1);
           if (s.playing && s.follow && swap && !back && rig.changing) { back = scene.camera(); void scene.flyTo(rig.changing, 700); }
           else if (back && !swap) { void scene.flyTo({ target: back.target, position: back.position }, 700); back = null; }
           if (!dirty && !flying && !pouring) { if (!s.playing) rest(); return; }

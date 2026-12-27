@@ -56,34 +56,166 @@ export {
 };
 
 // ============================================================================
-// Paleta de materiales VF-2 actual (2020+):
-// Chapa gris muy claro satinado + gris pizarra carbón + inox cepillado + acentos discretos.
+// Texturas PBR reales (normalMap + roughnessMap 256×256) generadas en memoria
+// para dar grano real de acero rectificado, fundición, chapa pintada y pavonado.
+// ============================================================================
+function hash2d(x, y) {
+  let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function makeNormalFromHeight(h, size, strength = 2.0) {
+  const data = new Uint8Array(size * size * 4);
+  const at = (x, y) => h[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+      const inv = 1 / Math.hypot(dx, dy, 1);
+      const i = (y * size + x) * 4;
+      data[i] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      data[i + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      data[i + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      data[i + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeRoughTex(vals, size) {
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const v = Math.max(20, Math.min(245, Math.round(vals[i] * 255)));
+    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function blur2D(src, size, rx = 1, ry = 1) {
+  const out = new Float32Array(size * size);
+  const count = (2 * rx + 1) * (2 * ry + 1);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let sum = 0;
+      for (let dy = -ry; dy <= ry; dy++) {
+        const yy = ((y + dy + size) % size) * size;
+        for (let dx = -rx; dx <= rx; dx++) sum += src[yy + ((x + dx + size) % size)];
+      }
+      out[y * size + x] = sum / count;
+    }
+  }
+  return out;
+}
+
+function buildPBRTextures() {
+  const S = 256;
+  // 1. Acero rectificado / cepillado fino direccional (sin grano ruidoso, solo trazos suaves de rectificadora)
+  let hSteel = new Float32Array(S * S);
+  let rSteel = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    const band = (hash2d(11, y) - 0.5) * 0.32 + (hash2d(3, y >> 2) - 0.5) * 0.20;
+    for (let x = 0; x < S; x++) {
+      const streak = (hash2d(x >> 4, y) - 0.5) * 0.14;
+      const idx = y * S + x;
+      hSteel[idx] = 0.5 + band + streak;
+      rSteel[idx] = 0.20 + band * 0.14 + streak * 0.10;
+    }
+  }
+  hSteel = blur2D(hSteel, S, 4, 0);
+  rSteel = blur2D(rSteel, S, 4, 0);
+  const steelNormal = makeNormalFromHeight(hSteel, S, 0.45);
+  const steelRough = makeRoughTex(rSteel, S);
+  steelNormal.repeat.set(3, 3);
+  steelRough.repeat.set(3, 3);
+
+  // 2. Fundición y pintura polvo gris carbón (piel de naranja suave y limpia, sin ruido de píxel)
+  let hCast = new Float32Array(S * S);
+  let rCast = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const n1 = hash2d(x >> 1, y >> 1);
+      const n2 = hash2d((x + 19) >> 2, (y + 37) >> 2);
+      const n3 = hash2d((x + 53) >> 4, (y + 29) >> 4);
+      const g = n1 * 0.35 + n2 * 0.40 + n3 * 0.25;
+      const idx = y * S + x;
+      hCast[idx] = g;
+      rCast[idx] = 0.44 + (g - 0.5) * 0.12;
+    }
+  }
+  hCast = blur2D(blur2D(hCast, S, 1, 1), S, 1, 1);
+  rCast = blur2D(rCast, S, 2, 2);
+  const castNormal = makeNormalFromHeight(hCast, S, 0.55);
+  const castRough = makeRoughTex(rCast, S);
+  castNormal.repeat.set(4, 4);
+  castRough.repeat.set(4, 4);
+
+  // 3. Chapa pintada satinada (muy fina y sedosa)
+  let hPaint = new Float32Array(S * S);
+  let rPaint = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const n1 = hash2d(x >> 2, y >> 2);
+      const n2 = hash2d((x + 41) >> 4, (y + 13) >> 4);
+      const g = n1 * 0.55 + n2 * 0.45;
+      const idx = y * S + x;
+      hPaint[idx] = g;
+      rPaint[idx] = 0.30 + (g - 0.5) * 0.08;
+    }
+  }
+  hPaint = blur2D(blur2D(hPaint, S, 2, 2), S, 1, 1);
+  rPaint = blur2D(rPaint, S, 2, 2);
+  const paintNormal = makeNormalFromHeight(hPaint, S, 0.25);
+  const paintRough = makeRoughTex(rPaint, S);
+  paintNormal.repeat.set(3, 3);
+  paintRough.repeat.set(3, 3);
+
+  return { steelNormal, steelRough, castNormal, castRough, paintNormal, paintRough };
+}
+
+// ============================================================================
+// Paleta de materiales VF-2 actual (2020+) con mapas PBR reales suaves
 // Consolidada a 12 materiales reales para mantener el total de mallas <= 60.
 // ============================================================================
 export function crearMaterialesHaas() {
   const base = crearMaterialesFresadora();
+  const tex = buildPBRTextures();
+
   const shellLight = new THREE.MeshStandardMaterial({
     name: "shellLight",
-    color: 0xd1d6da,
-    roughness: 0.34,
+    color: 0xd5dade,
+    roughness: 0.92,
+    roughnessMap: tex.paintRough,
+    normalMap: tex.paintNormal,
+    normalScale: new THREE.Vector2(0.08, 0.08),
     metalness: 0.14,
   });
   const shellCharcoal = new THREE.MeshStandardMaterial({
     name: "shellCharcoal",
-    color: 0x2e3339,
-    roughness: 0.45,
+    color: 0x2c3138,
+    roughness: 0.94,
+    roughnessMap: tex.castRough,
+    normalMap: tex.castNormal,
+    normalScale: new THREE.Vector2(0.11, 0.11),
     metalness: 0.28,
   });
   const redStripe = new THREE.MeshStandardMaterial({
     name: "redStripe",
     color: 0xb82424,
-    roughness: 0.34,
-    metalness: 0.12,
+    roughness: 0.30,
+    metalness: 0.14,
   });
   const greenBtn = new THREE.MeshStandardMaterial({
     name: "greenBtn",
     color: 0x268545,
-    roughness: 0.38,
+    roughness: 0.36,
     metalness: 0.08,
   });
   const windowGlass = new THREE.MeshStandardMaterial({
@@ -92,40 +224,52 @@ export function crearMaterialesHaas() {
     roughness: 0.05,
     metalness: 0.08,
     transparent: true,
-    opacity: 0.15,
+    opacity: 0.14,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const ledStrip = new THREE.MeshStandardMaterial({
     name: "ledStrip",
     color: 0xfafcff,
-    emissive: 0xf2f6ff,
-    emissiveIntensity: 2.2,
-    roughness: 0.18,
+    emissive: 0xf2f7ff,
+    emissiveIntensity: 2.4,
+    roughness: 0.16,
     metalness: 0.0,
   });
   const coolantHose = new THREE.MeshStandardMaterial({
     name: "coolantHose",
-    color: 0x184e7d,
-    roughness: 0.34,
+    color: 0x154b7a,
+    roughness: 0.28,
     metalness: 0.06,
   });
   const nozzleOrange = new THREE.MeshStandardMaterial({
     name: "nozzleOrange",
-    color: 0xdf7b18,
-    roughness: 0.34,
+    color: 0xe27714,
+    roughness: 0.28,
     metalness: 0.10,
   });
-  // Afinamos acero rectificado y fundición para mayor contraste industrial en interior
-  base.groundSteel.color.setHex(0xc6ccd2);
-  base.groundSteel.roughness = 0.24;
-  base.groundSteel.metalness = 0.88;
-  base.darkMetal.color.setHex(0x23272c);
-  base.darkMetal.roughness = 0.42;
-  base.darkMetal.metalness = 0.62;
-  base.castIron.color.setHex(0x3a3f45);
-  base.castIron.roughness = 0.62;
-  base.castIron.metalness = 0.38;
+
+  // Acero rectificado, pavonado y fundición con micro-relieve sutil y limpio
+  base.groundSteel.color.setHex(0xcdd3d9);
+  base.groundSteel.roughness = 0.95;
+  base.groundSteel.roughnessMap = tex.steelRough;
+  base.groundSteel.normalMap = tex.steelNormal;
+  base.groundSteel.normalScale = new THREE.Vector2(0.09, 0.09);
+  base.groundSteel.metalness = 0.92;
+
+  base.darkMetal.color.setHex(0x202429);
+  base.darkMetal.roughness = 0.85;
+  base.darkMetal.roughnessMap = tex.steelRough;
+  base.darkMetal.normalMap = tex.steelNormal;
+  base.darkMetal.normalScale = new THREE.Vector2(0.06, 0.06);
+  base.darkMetal.metalness = 0.72;
+
+  base.castIron.color.setHex(0x363b42);
+  base.castIron.roughness = 1.0;
+  base.castIron.roughnessMap = tex.castRough;
+  base.castIron.normalMap = tex.castNormal;
+  base.castIron.normalScale = new THREE.Vector2(0.18, 0.18);
+  base.castIron.metalness = 0.40;
 
   return {
     ...base,
@@ -155,6 +299,28 @@ export function crearMaterialesHaas() {
     ledStrip,
     coolantHose,
   };
+}
+
+// ============================================================================
+// Tornillo Allen con cabeza cilíndrica biselada y hueco hexagonal REAL visible
+// ============================================================================
+export function addTornilloHueco(col, mats, x, y, z, axis = "z", r = 4.2, h = 4.2, dir = 1) {
+  const head = cilindro(r, r * 0.96, h, axis, 12);
+  const sock = cilindro(r * 0.56, r * 0.56, h * 0.55, axis, 6);
+  const off = dir * (h * 0.5);
+  const sOff = dir * (h * 0.78);
+  if (axis === "z") {
+    head.translate(x, y, z + off);
+    sock.translate(x, y, z + sOff);
+  } else if (axis === "y") {
+    head.translate(x, y + off, z);
+    sock.translate(x, y + sOff, z);
+  } else {
+    head.translate(x + off, y, z);
+    sock.translate(x + sOff, y, z);
+  }
+  col.add(mats.darkMetal, head);
+  col.add(mats.castIron, sock);
 }
 
 // ============================================================================
@@ -247,25 +413,35 @@ export function addCarruselParaguas20(col, mats, { radius = 290, pockets = 20 } 
   ];
   col.add(mats.groundSteel, revolucionZ(platePts, 60));
 
-  // 2. Anillo cilíndrico negro característico debajo del centro (visto desde abajo, como en las fotos reales)
+  // 2. Anillo cilíndrico negro característico debajo del centro con brida mecanizada y 8 tornillos
   const lowerRingPts = [
-    [94.0, -56.0],
+    [92.0, -56.0],
     [108.0, -56.0],
-    [110.0, -54.0],
-    [110.0, -16.5],
-    [94.0, -16.5],
+    [112.0, -52.5],
+    [112.0, -21.0],
+    [118.0, -19.0],
+    [118.0, -16.5],
+    [92.0, -16.5],
   ];
-  col.add(mats.darkMetal, revolucionZ(lowerRingPts, 36));
+  col.add(mats.darkMetal, revolucionZ(lowerRingPts, 40));
 
-  // Tornillos del cubo inferior (6 pernos Allen alrededor de r = 72)
-  const centerDisk = cilindro(88, 88, 8, "z", 28);
+  // Cubo inferior con pista interior y 8 pernos Allen alrededor de r = 68
+  const centerDisk = cilindro(88, 90, 9, "z", 32);
   centerDisk.translate(0, 0, -20.5);
   col.add(mats.shellCharcoal, centerDisk);
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI * 2) / 6;
-    const b = cilindro(6.0, 6.0, 7.0, "z", 6);
-    b.translate(Math.cos(a) * 62, Math.sin(a) * 62, -26.0);
+  const innerCap = cilindro(46, 48, 12, "z", 24);
+  innerCap.translate(0, 0, -24.0);
+  col.add(mats.groundSteel, innerCap);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI * 2) / 8;
+    const b = cilindro(4.8, 4.8, 6.0, "z", 8);
+    b.translate(Math.cos(a) * 68, Math.sin(a) * 68, -26.5);
     col.add(mats.darkMetal, b);
+    // Ventanas / aligeramientos mecanizados oscuros en el plato de aluminio (r = 142, z = -17.2)
+    const pock = cajaRedondeada(42, 24, 3.2, 4.0, 1);
+    pock.rotateZ(a + Math.PI / 8);
+    pock.translate(Math.cos(a + Math.PI / 8) * 142, Math.sin(a + Math.PI / 8) * 142, -16.2);
+    col.add(mats.darkMetal, pock);
   }
 
   // 3. Cubo central superior (r <= 88 < 95!) que acopla hacia arriba con shuttle
@@ -323,8 +499,10 @@ export function addCarruselParaguas20(col, mats, { radius = 290, pockets = 20 } 
   // Geometría del brazo conector superior entre el plato (r=240) y el dorso de la horquilla (r=246)
   // Se mantiene en z ∈ [-16.5, -7.5] (estrictamente <= -5)
   const clampGeo = cajaRedondeada(26, 26, 9.0, 1.5, 1);
-  // Muelle / varilla radial decorativa sobre el plato (entre r=178 y r=238, z=-18.5)
-  const springGeo = cilindro(4.2, 4.2, 44, "x", 8);
+  // Muelle helicoidal / émbolo de retención radial bajo el plato (r=182..236, z=-19)
+  const springGeo = cilindro(4.8, 4.8, 42, "x", 8);
+  const springCoilGeo = cilindro(6.4, 6.4, 4.5, "x", 8);
+  const rollerGeo = cilindro(5.2, 5.2, 6.5, "z", 10);
 
   for (let i = 0; i < pockets; i++) {
     const a = (i * Math.PI * 2) / pockets;
@@ -342,23 +520,33 @@ export function addCarruselParaguas20(col, mats, { radius = 290, pockets = 20 } 
     cg.translate(Math.cos(a) * 238, Math.sin(a) * 238, -12.0);
     col.add(mats.darkMetal, cg);
 
-    // Varilla/muelle de retención bajo el plato (da el aspecto real de carrusel VF-2 desde abajo)
+    // Rodillo/émbolo de acero brillante en la entrada del muelle de cada horquilla
+    const rg = rollerGeo.clone();
+    rg.translate(Math.cos(a) * 249, Math.sin(a) * 249, -19.5);
+    col.add(mats.groundSteel, rg);
+
+    // Varilla + espiras de muelle visibles bajo el plato (cada 2 huecos para mantener tris bajos)
     if (i % 2 === 0) {
       const sg = springGeo.clone();
       sg.rotateZ(a);
-      sg.translate(Math.cos(a) * 204, Math.sin(a) * 204, -18.5);
+      sg.translate(Math.cos(a) * 204, Math.sin(a) * 204, -19.0);
       col.add(mats.darkMetal, sg);
+      for (const dr of [190, 200, 210, 220]) {
+        const sc = springCoilGeo.clone();
+        sc.rotateZ(a);
+        sc.translate(Math.cos(a) * dr, Math.sin(a) * dr, -19.0);
+        col.add(mats.groundSteel, sc);
+      }
     }
 
-    // Dos pernos de horquilla + rodillo/muelle de retención (visibles en primer plano del cambio)
-    const b1 = cilindro(3.6, 3.6, 4.5, "z", 6);
+    // Dos pernos de horquilla + nervio radial bajo el plato
+    const b1 = cilindro(3.6, 3.6, 4.8, "z", 6);
     b1.translate(Math.cos(a) * 244 + Math.sin(a) * 9, Math.sin(a) * 244 - Math.cos(a) * 9, -23.0);
     col.add(mats.darkMetal, b1);
-    const b2 = cilindro(3.6, 3.6, 4.5, "z", 6);
+    const b2 = cilindro(3.6, 3.6, 4.8, "z", 6);
     b2.translate(Math.cos(a) * 244 - Math.sin(a) * 9, Math.sin(a) * 244 + Math.cos(a) * 9, -23.0);
     col.add(mats.darkMetal, b2);
 
-    // Nervio radial fino bajo el plato cada 2 posiciones (rigidez mecánica real)
     if (i % 2 === 1) {
       const rib = cajaRedondeada(116, 6.5, 5.5, 1.0, 1);
       rib.rotateZ(a);
@@ -458,40 +646,47 @@ export function addCubiertaTelescopicaX(
 }
 
 // ============================================================================
-// Boquilla de refrigerante articulada tipo Loc-Line (eslabones esféricos encajados +
-// racor/llave de paso en base + boquilla cónica naranja exacta en [tx, ty, tz]).
+// Boquilla de refrigerante articulada tipo Loc-Line de perfil acampanado real:
+// racor hexagonal + llave de paso con maneta + 12 eslabones perfilados por
+// revolución (cintura estrecha + campana redondeada) + boquilla naranja exacta.
 // ============================================================================
 export function addBoquillaRefrigeranteExacta(
   col,
   mats,
-  { base, tip, aim, rBase = 6.2, rTip = 3.6, segCount = 11 }
+  { base, tip, aim, rBase = 6.4, rTip = 3.5, segCount = 12 }
 ) {
   const p0 = new THREE.Vector3(...base);
   const pTip = new THREE.Vector3(...tip);
   const pAim = new THREE.Vector3(...aim);
   const aimDir = pAim.clone().sub(pTip).normalize();
 
-  // Racor hexagonal metálico + llave de paso en el anillo superior (z >= 112)
-  const hexFit = cilindro(7.2, 7.2, 10.0, "z", 6);
-  hexFit.translate(p0.x, p0.y, p0.z + 4.0);
+  // 1. Racor hexagonal de acero + cuerpo de válvula de bola + maneta lateral (en z >= 112)
+  const hexFit = cilindro(7.4, 7.4, 9.5, "z", 6);
+  hexFit.translate(p0.x, p0.y, p0.z + 4.5);
   col.add(mats.groundSteel, hexFit);
-  const valveBody = cilindro(5.8, 5.8, 8.0, "z", 10);
-  valveBody.translate(p0.x, p0.y, p0.z - 2.0);
+  const valveBody = cilindro(6.0, 6.2, 9.0, "z", 12);
+  valveBody.translate(p0.x, p0.y, p0.z - 2.5);
   col.add(mats.darkMetal, valveBody);
+  // Maneta naranja de cierre en la válvula orientada hacia fuera
+  const radDir = new THREE.Vector3(p0.x, p0.y, 0).normalize();
+  const handle = cajaRedondeada(12.0, 3.2, 4.5, 0.8, 1);
+  handle.rotateZ(Math.atan2(radDir.y, radDir.x));
+  handle.translate(p0.x + radDir.x * 8.5, p0.y + radDir.y * 8.5, p0.z - 2.0);
+  col.add(mats.brassNozzle, handle);
 
-  // Curva suave de cuello de cisne desde el racor hasta la entrada de la boquilla
-  const nozLen = 14.5;
+  // 2. Curva suave de cuello de cisne desde la válvula hasta la entrada de la boquilla
+  const nozLen = 15.0;
   const pNozBase = pTip.clone().addScaledVector(aimDir, -nozLen);
   const mid1 = new THREE.Vector3(
-    p0.x * 0.96 + pNozBase.x * 0.04,
-    p0.y * 0.96 + pNozBase.y * 0.04,
-    p0.z * 0.62 + pNozBase.z * 0.38
+    p0.x * 0.95 + pNozBase.x * 0.05,
+    p0.y * 0.95 + pNozBase.y * 0.05,
+    p0.z * 0.60 + pNozBase.z * 0.40
   );
   const mid2 = pNozBase.clone().addScaledVector(aimDir, -20.0);
-  const curve = new THREE.CatmullRomCurve3([p0.clone().add(new THREE.Vector3(0, 0, -4)), mid1, mid2, pNozBase]);
-  const up = new THREE.Vector3(0, 1, 0);
+  const curve = new THREE.CatmullRomCurve3([p0.clone().add(new THREE.Vector3(0, 0, -6)), mid1, mid2, pNozBase]);
+  const upZ = new THREE.Vector3(0, 0, 1);
 
-  // Eslabones articulados tipo Loc-Line: rótula esférica + copa troncocónica acampanada
+  // 3. Eslabones Loc-Line reales (perfil torneado: rótula inferior + cintura + campana)
   for (let i = 0; i < segCount; i++) {
     const t0 = i / segCount;
     const t1 = (i + 1) / segCount;
@@ -500,34 +695,48 @@ export function addBoquillaRefrigeranteExacta(
     const dir = b.clone().sub(a);
     const len = dir.length();
     const u = dir.clone().normalize();
-    const r = rBase + (rTip * 1.45 - rBase) * ((t0 + t1) * 0.5);
-    const q = new THREE.Quaternion().setFromUnitVectors(up, u);
+    const r = rBase + (rTip * 1.48 - rBase) * ((t0 + t1) * 0.5);
+    const q = new THREE.Quaternion().setFromUnitVectors(upZ, u);
 
-    // Copa azul característica de Loc-Line (más estrecha en la cintura, acampanada en el borde)
-    const cup = new THREE.CylinderGeometry(r * 1.08, r * 0.78, len * 0.84, 10);
-    cup.applyQuaternion(q);
-    const c = a.clone().lerp(b, 0.54);
-    cup.translate(c.x, c.y, c.z);
-    col.add(mats.coolantHose, cup);
-
-    // Rótula / collar de articulación en la unión entre eslabones
-    const joint = new THREE.SphereGeometry(r * 0.86, 8, 6);
-    joint.translate(a.x, a.y, a.z);
-    col.add(i % 3 === 0 ? mats.darkMetal : mats.coolantHose, joint);
+    const linkGeo = revolucionZ(
+      [
+        [r * 0.68, -len * 0.12],
+        [r * 0.82, len * 0.08],
+        [r * 0.72, len * 0.28],
+        [r * 1.02, len * 0.62],
+        [r * 1.12, len * 0.82],
+        [r * 1.04, len * 1.04],
+        [r * 0.76, len * 1.08],
+      ],
+      10
+    );
+    linkGeo.applyQuaternion(q);
+    linkGeo.translate(a.x, a.y, a.z);
+    col.add(mats.coolantHose, linkGeo);
   }
 
-  // Boquilla final cónica naranja Loc-Line acabando EXACTAMENTE en pTip
-  const qNoz = new THREE.Quaternion().setFromUnitVectors(up, aimDir);
-  const noz = new THREE.CylinderGeometry(rTip, rTip * 1.55, nozLen, 12);
-  noz.applyQuaternion(qNoz);
-  const cNoz = pTip.clone().addScaledVector(aimDir, -nozLen * 0.5);
-  noz.translate(cNoz.x, cNoz.y, cNoz.z);
-  col.add(mats.brassNozzle, noz);
+  // 4. Boquilla final naranja Loc-Line perfilada acabando EXACTAMENTE en pTip
+  const qNoz = new THREE.Quaternion().setFromUnitVectors(upZ, aimDir);
+  const nozGeo = revolucionZ(
+    [
+      [rTip * 1.45, -nozLen],
+      [rTip * 1.62, -nozLen * 0.78],
+      [rTip * 1.25, -nozLen * 0.45],
+      [rTip * 1.04, -1.8],
+      [rTip * 0.92, 0.0],
+      [rTip * 0.56, 0.0],
+      [rTip * 0.56, -3.0],
+    ],
+    12
+  );
+  nozGeo.applyQuaternion(qNoz);
+  nozGeo.translate(pTip.x, pTip.y, pTip.z);
+  col.add(mats.brassNozzle, nozGeo);
 
   // Orificio interior oscuro en la boca de la boquilla
-  const bore = new THREE.CylinderGeometry(rTip * 0.58, rTip * 0.58, 1.8, 10);
+  const bore = cilindro(rTip * 0.54, rTip * 0.54, 2.0, "z", 10);
   bore.applyQuaternion(qNoz);
-  const cBore = pTip.clone().addScaledVector(aimDir, -0.8);
+  const cBore = pTip.clone().addScaledVector(aimDir, -1.0);
   bore.translate(cBore.x, cBore.y, cBore.z);
   col.add(mats.darkMetal, bore);
 }
