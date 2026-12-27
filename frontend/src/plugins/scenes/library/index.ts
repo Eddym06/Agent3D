@@ -75,6 +75,7 @@ const model = (id: string) => once(`m:${id}`, async () => {
   out.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   if (painted) out.setAttribute("color", new Float32BufferAttribute(paint, 3));
   out.setIndex(index);
+  for (const piece of pieces) piece.geometry.dispose();
   if (materials.length === 1) out.clearGroups();
   return new Mesh(out, materials.length === 1 ? materials[0]! : materials);
 });

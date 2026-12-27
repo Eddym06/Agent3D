@@ -163,7 +163,23 @@ class Runtime:
             project.shared = self.project.shared
             self.project = project
             self.views.clear()
+        self._release_plugin_caches()
         self.hub.publish("project.opened", {"state": self.state().model_dump()}, actor)
+
+    @staticmethod
+    def _release_plugin_caches() -> None:
+        """Libera cachés pesadas de plugins ya cargados al cambiar de proyecto."""
+        import sys
+        for mod_name, fn_path in (
+            ("agent3d.plugins.forge.engine", ("CACHE", "clear")),
+            ("agent3d.plugins.fea.fast", ("forget",)),
+            ("agent3d.plugins.fea.mesh", ("clear_cache",)),
+        ):
+            obj: Any = sys.modules.get(mod_name)
+            for attr in fn_path:
+                obj = getattr(obj, attr, None)
+            if callable(obj):
+                obj()
 
     # --- Rutas ------------------------------------------------------------------------------
 

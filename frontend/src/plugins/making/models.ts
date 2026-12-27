@@ -14,7 +14,7 @@ export async function loadModel(k: Kit, url: string): Promise<Group> {
     if (!(o instanceof Mesh)) return;
     const m = o.material as MeshStandardMaterial;
     k.keep(o.geometry as BufferGeometry); k.keep(m);
-    for (const map of [m.map, m.roughnessMap, m.normalMap] as (Texture | null)[]) if (map) { map.anisotropy = 8; k.keep(map); }
+    for (const map of [m.map, m.roughnessMap, m.metalnessMap, m.normalMap, m.bumpMap, m.aoMap, m.emissiveMap] as (Texture | null)[]) if (map) { map.anisotropy = 8; k.keep(map); }
     o.receiveShadow = true;
     o.castShadow = !m.transparent;
     if (!m.transparent) o.layers.enable(CASTER_LAYER);

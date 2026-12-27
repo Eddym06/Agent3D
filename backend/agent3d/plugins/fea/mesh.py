@@ -95,6 +95,11 @@ class MeshSurface:
 _SURFACES: dict[tuple[Any, ...], MeshSurface] = {}
 
 
+def clear_cache() -> None:
+    """Libera las superficies malladas en memoria al cambiar de proyecto."""
+    _SURFACES.clear()
+
+
 @dataclass(frozen=True)
 class Refine:
     """Bajar el tamaño de elemento alrededor de unos puntos."""

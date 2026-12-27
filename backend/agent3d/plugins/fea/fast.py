@@ -11,7 +11,7 @@ import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import blake2b
-from threading import Lock
+from threading import Lock, Timer
 
 import numpy as np
 import scipy.linalg as sl
@@ -291,11 +291,26 @@ class System:
 
 _last: tuple[str, System] | None = None  # Solo la última: ocupa cientos de MB
 _guard = Lock()
+_timer: Timer | None = None
+_IDLE_S = 180.0
+
+
+def _arm_idle() -> None:
+    """Libera el sistema FEA tras unos minutos sin uso para no retener cientos de MB."""
+    global _timer
+    if _timer is not None:
+        _timer.cancel()
+    _timer = Timer(_IDLE_S, forget)
+    _timer.daemon = True
+    _timer.start()
 
 
 def forget() -> None:
-    global _last
+    global _last, _timer
     with _guard:
+        if _timer is not None:
+            _timer.cancel()
+            _timer = None
         _last = None
 
 
@@ -311,10 +326,13 @@ def solve(nodes: np.ndarray, tets: np.ndarray, young: float, poisson: float, con
         system = _last[1] if _last and _last[0] == name else None
         if system is None:
             _last = None  # Suelta la memoria de la anterior antes de preparar otra
+        else:
+            _arm_idle()
     if system is None:
         system = System(nodes, tets, young, poisson, constraints, check)
         with _guard:
             _last = (name, system)
+            _arm_idle()
     return system.solve(forces, check)
 
 

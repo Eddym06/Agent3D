@@ -64,35 +64,35 @@ export function crearMaterialesHaas() {
   const base = crearMaterialesFresadora();
   const shellLight = new THREE.MeshStandardMaterial({
     name: "shellLight",
-    color: 0xd6d9db,
-    roughness: 0.38,
-    metalness: 0.06,
+    color: 0xd1d6da,
+    roughness: 0.34,
+    metalness: 0.14,
   });
   const shellCharcoal = new THREE.MeshStandardMaterial({
     name: "shellCharcoal",
-    color: 0x3e4248,
-    roughness: 0.44,
-    metalness: 0.18,
+    color: 0x2e3339,
+    roughness: 0.45,
+    metalness: 0.28,
   });
   const redStripe = new THREE.MeshStandardMaterial({
     name: "redStripe",
     color: 0xb82424,
-    roughness: 0.36,
-    metalness: 0.10,
+    roughness: 0.34,
+    metalness: 0.12,
   });
   const greenBtn = new THREE.MeshStandardMaterial({
     name: "greenBtn",
     color: 0x268545,
-    roughness: 0.40,
+    roughness: 0.38,
     metalness: 0.08,
   });
   const windowGlass = new THREE.MeshStandardMaterial({
     name: "windowGlass",
     color: 0xdce8f0,
-    roughness: 0.06,
-    metalness: 0.05,
+    roughness: 0.05,
+    metalness: 0.08,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.15,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -100,16 +100,32 @@ export function crearMaterialesHaas() {
     name: "ledStrip",
     color: 0xfafcff,
     emissive: 0xf2f6ff,
-    emissiveIntensity: 1.8,
-    roughness: 0.2,
+    emissiveIntensity: 2.2,
+    roughness: 0.18,
     metalness: 0.0,
   });
   const coolantHose = new THREE.MeshStandardMaterial({
     name: "coolantHose",
-    color: 0x2b5e82,
-    roughness: 0.48,
-    metalness: 0.08,
+    color: 0x184e7d,
+    roughness: 0.34,
+    metalness: 0.06,
   });
+  const nozzleOrange = new THREE.MeshStandardMaterial({
+    name: "nozzleOrange",
+    color: 0xdf7b18,
+    roughness: 0.34,
+    metalness: 0.10,
+  });
+  // Afinamos acero rectificado y fundición para mayor contraste industrial en interior
+  base.groundSteel.color.setHex(0xc6ccd2);
+  base.groundSteel.roughness = 0.24;
+  base.groundSteel.metalness = 0.88;
+  base.darkMetal.color.setHex(0x23272c);
+  base.darkMetal.roughness = 0.42;
+  base.darkMetal.metalness = 0.62;
+  base.castIron.color.setHex(0x3a3f45);
+  base.castIron.roughness = 0.62;
+  base.castIron.metalness = 0.38;
 
   return {
     ...base,
@@ -130,8 +146,8 @@ export function crearMaterialesHaas() {
     bodyAccent: shellCharcoal,
     tealAccent: shellCharcoal,
     redStripe,
-    brassNozzle: base.brassNozzle,
-    amberCollar: base.brassNozzle,
+    brassNozzle: nozzleOrange,
+    amberCollar: nozzleOrange,
     greenBtn,
     screenPanel: base.screenPanel,
     screenTrace: base.groundSteel,
@@ -334,10 +350,21 @@ export function addCarruselParaguas20(col, mats, { radius = 290, pockets = 20 } 
       col.add(mats.darkMetal, sg);
     }
 
-    // Dos pernos de horquilla (solo visibles bajo el plato)
-    const b1 = cilindro(3.8, 3.8, 4.5, "z", 6);
+    // Dos pernos de horquilla + rodillo/muelle de retención (visibles en primer plano del cambio)
+    const b1 = cilindro(3.6, 3.6, 4.5, "z", 6);
     b1.translate(Math.cos(a) * 244 + Math.sin(a) * 9, Math.sin(a) * 244 - Math.cos(a) * 9, -23.0);
     col.add(mats.darkMetal, b1);
+    const b2 = cilindro(3.6, 3.6, 4.5, "z", 6);
+    b2.translate(Math.cos(a) * 244 - Math.sin(a) * 9, Math.sin(a) * 244 + Math.cos(a) * 9, -23.0);
+    col.add(mats.darkMetal, b2);
+
+    // Nervio radial fino bajo el plato cada 2 posiciones (rigidez mecánica real)
+    if (i % 2 === 1) {
+      const rib = cajaRedondeada(116, 6.5, 5.5, 1.0, 1);
+      rib.rotateZ(a);
+      rib.translate(Math.cos(a) * 172, Math.sin(a) * 172, -19.0);
+      col.add(mats.shellCharcoal, rib);
+    }
   }
 }
 
@@ -347,27 +374,65 @@ export function addCarruselParaguas20(col, mats, { radius = 290, pockets = 20 } 
 export function addCubiertaTelescopicaZ(
   col,
   mats,
-  { cx = 0, frontY = 408, width = 380, zBot = 820, zTop = 2120, leaves = 7 }
+  { cx = 0, frontY = 408, width = 380, zBot = 820, zTop = 2120, leaves = 10 }
 ) {
   const hTotal = zTop - zBot;
   const leafH = hTotal / leaves;
   for (let i = 0; i < leaves; i++) {
     const z0 = zBot + i * leafH;
-    const stepY = frontY - (leaves - 1 - i) * 1.8;
-    const plate = cajaRedondeada(width, 8, leafH + 12, 1.5, 1);
+    const stepY = frontY - (leaves - 1 - i) * 1.4;
+    const plate = cajaRedondeada(width, 5.5, leafH + 8, 1.2, 1);
     plate.translate(cx, stepY, z0 + leafH * 0.5);
     col.add(mats.groundSteel, plate);
 
-    // Labio / rascador negro horizontal en el borde superior de cada lámina
-    const wiper = cajaRedondeada(width + 4, 10, 6, 0.8, 1);
-    wiper.translate(cx, stepY - 1.5, z0 + leafH);
+    // Labio / rascador negro fino en el borde superior de cada lámina
+    const wiper = cajaRedondeada(width + 3, 7.5, 4.2, 0.6, 1);
+    wiper.translate(cx, stepY - 1.4, z0 + leafH);
     col.add(mats.darkMetal, wiper);
   }
-  // Marcos laterales verticales de chapa oscura
+  // Marcos laterales verticales de chapa oscura con tornillos
   for (const sx of [-1, 1]) {
-    const trim = cajaRedondeada(18, 34, hTotal + 16, 2, 1);
+    const trim = cajaRedondeada(18, 30, hTotal + 16, 2, 1);
     trim.translate(cx + sx * (width * 0.5 + 8), frontY + 4, zBot + hTotal * 0.5);
     col.add(mats.shellCharcoal, trim);
+    for (let k = 0; k < 5; k++) {
+      const bz = zBot + 70 + (k * (hTotal - 140)) / 4;
+      const bolt = cilindro(3.8, 3.8, 4.0, "y", 6);
+      bolt.translate(cx + sx * (width * 0.5 + 8), frontY - 11, bz);
+      col.add(mats.darkMetal, bolt);
+    }
+  }
+}
+
+// ============================================================================
+// Cubierta telescópica horizontal en Y (tapa guías y husillo de bolas Y bajo la mesa)
+// Se mantiene estrictamente por debajo de zMax (z = 688) para no chocar nunca con saddle.
+// ============================================================================
+export function addCubiertaTelescopicaY(
+  col,
+  mats,
+  { yStart = -418, yEnd = 385, width = 650, zTop = 684, leaves = 6 }
+) {
+  const span = yEnd - yStart;
+  const leafL = span / leaves;
+  for (let i = 0; i < leaves; i++) {
+    const y0 = yStart + i * leafL;
+    const stepZ = zTop - (i % 2) * 1.6 - Math.abs(i - (leaves - 1) * 0.5) * 1.0;
+    const plate = cajaRedondeada(width, leafL + 6, 5.5, 1.0, 1);
+    plate.translate(0, y0 + leafL * 0.5, stepZ - 2.8);
+    col.add(mats.groundSteel, plate);
+
+    if (i < leaves - 1) {
+      const wiper = cajaRedondeada(width + 2, 5.0, 4.0, 0.5, 1);
+      wiper.translate(0, y0 + leafL, stepZ - 0.6);
+      col.add(mats.darkMetal, wiper);
+    }
+  }
+  // Faldones laterales inclinados de acero cerrando los lados de la bancada Y
+  for (const sx of [-1, 1]) {
+    const skirt = cajaRedondeada(10, span, 44, 1.5, 1);
+    skirt.translate(sx * (width * 0.5 + 2), (yStart + yEnd) * 0.5, zTop - 24);
+    col.add(mats.shellCharcoal, skirt);
   }
 }
 
@@ -393,24 +458,40 @@ export function addCubiertaTelescopicaX(
 }
 
 // ============================================================================
-// Boquilla de refrigerante articulada cuya salida cae EXACTAMENTE en [tx, ty, tz]
-// y apunta hacia [ax, ay, az].
+// Boquilla de refrigerante articulada tipo Loc-Line (eslabones esféricos encajados +
+// racor/llave de paso en base + boquilla cónica naranja exacta en [tx, ty, tz]).
 // ============================================================================
 export function addBoquillaRefrigeranteExacta(
   col,
   mats,
-  { base, tip, aim, rBase = 6.8, rTip = 4.0, segCount = 5 }
+  { base, tip, aim, rBase = 6.2, rTip = 3.6, segCount = 11 }
 ) {
   const p0 = new THREE.Vector3(...base);
   const pTip = new THREE.Vector3(...tip);
   const pAim = new THREE.Vector3(...aim);
   const aimDir = pAim.clone().sub(pTip).normalize();
 
-  const mid1 = p0.clone().lerp(pTip, 0.45);
-  const mid2 = pTip.clone().addScaledVector(aimDir, -22.0);
-  const curve = new THREE.CatmullRomCurve3([p0, mid1, mid2, pTip]);
+  // Racor hexagonal metálico + llave de paso en el anillo superior (z >= 112)
+  const hexFit = cilindro(7.2, 7.2, 10.0, "z", 6);
+  hexFit.translate(p0.x, p0.y, p0.z + 4.0);
+  col.add(mats.groundSteel, hexFit);
+  const valveBody = cilindro(5.8, 5.8, 8.0, "z", 10);
+  valveBody.translate(p0.x, p0.y, p0.z - 2.0);
+  col.add(mats.darkMetal, valveBody);
+
+  // Curva suave de cuello de cisne desde el racor hasta la entrada de la boquilla
+  const nozLen = 14.5;
+  const pNozBase = pTip.clone().addScaledVector(aimDir, -nozLen);
+  const mid1 = new THREE.Vector3(
+    p0.x * 0.96 + pNozBase.x * 0.04,
+    p0.y * 0.96 + pNozBase.y * 0.04,
+    p0.z * 0.62 + pNozBase.z * 0.38
+  );
+  const mid2 = pNozBase.clone().addScaledVector(aimDir, -20.0);
+  const curve = new THREE.CatmullRomCurve3([p0.clone().add(new THREE.Vector3(0, 0, -4)), mid1, mid2, pNozBase]);
   const up = new THREE.Vector3(0, 1, 0);
 
+  // Eslabones articulados tipo Loc-Line: rótula esférica + copa troncocónica acampanada
   for (let i = 0; i < segCount; i++) {
     const t0 = i / segCount;
     const t1 = (i + 1) / segCount;
@@ -419,23 +500,36 @@ export function addBoquillaRefrigeranteExacta(
     const dir = b.clone().sub(a);
     const len = dir.length();
     const u = dir.clone().normalize();
-    const r0 = rBase + (rTip * 1.3 - rBase) * t0;
-    const r1 = rBase + (rTip * 1.3 - rBase) * t1;
+    const r = rBase + (rTip * 1.45 - rBase) * ((t0 + t1) * 0.5);
     const q = new THREE.Quaternion().setFromUnitVectors(up, u);
-    const seg = new THREE.CylinderGeometry(r1 * 1.05, r0 * 0.88, len + 2.0, 12);
-    seg.applyQuaternion(q);
-    const c = a.clone().lerp(b, 0.5);
-    seg.translate(c.x, c.y, c.z);
-    col.add(i % 2 === 0 ? mats.coolantHose : mats.darkMetal, seg);
+
+    // Copa azul característica de Loc-Line (más estrecha en la cintura, acampanada en el borde)
+    const cup = new THREE.CylinderGeometry(r * 1.08, r * 0.78, len * 0.84, 10);
+    cup.applyQuaternion(q);
+    const c = a.clone().lerp(b, 0.54);
+    cup.translate(c.x, c.y, c.z);
+    col.add(mats.coolantHose, cup);
+
+    // Rótula / collar de articulación en la unión entre eslabones
+    const joint = new THREE.SphereGeometry(r * 0.86, 8, 6);
+    joint.translate(a.x, a.y, a.z);
+    col.add(i % 3 === 0 ? mats.darkMetal : mats.coolantHose, joint);
   }
 
-  const nozLen = 13.0;
+  // Boquilla final cónica naranja Loc-Line acabando EXACTAMENTE en pTip
   const qNoz = new THREE.Quaternion().setFromUnitVectors(up, aimDir);
-  const noz = new THREE.CylinderGeometry(rTip, rTip * 1.4, nozLen, 14);
+  const noz = new THREE.CylinderGeometry(rTip, rTip * 1.55, nozLen, 12);
   noz.applyQuaternion(qNoz);
   const cNoz = pTip.clone().addScaledVector(aimDir, -nozLen * 0.5);
   noz.translate(cNoz.x, cNoz.y, cNoz.z);
   col.add(mats.brassNozzle, noz);
+
+  // Orificio interior oscuro en la boca de la boquilla
+  const bore = new THREE.CylinderGeometry(rTip * 0.58, rTip * 0.58, 1.8, 10);
+  bore.applyQuaternion(qNoz);
+  const cBore = pTip.clone().addScaledVector(aimDir, -0.8);
+  bore.translate(cBore.x, cBore.y, cBore.z);
+  col.add(mats.darkMetal, bore);
 }
 
 // ============================================================================

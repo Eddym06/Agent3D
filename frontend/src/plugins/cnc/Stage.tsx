@@ -39,7 +39,7 @@ function difference(k: Kit, cut: Cut): Mesh {
 }
 
 export function Stage() {
-  const { report, cut } = useCnc();
+  const report = useCnc((s) => s.report), cut = useCnc((s) => s.cut);
   useEffect(keepView, []);
   useEffect(() => {
     if (!report || !cut) return;
@@ -71,7 +71,7 @@ export function Stage() {
         rig.root.add(block);
         const reach = new Box3(new Vector3(-rig.span.x * 0.6, -rig.span.y * 0.6, 0), new Vector3(rig.span.x * 0.6, rig.span.y * 0.6, rig.span.z)), stand = { ground: new Box3(new Vector3(), new Vector3()), reach, moved: true };
         rig.root.userData.stand = stand;
-        let spin = 0, dirty = true, last = 0, gone3 = cut.removed, back: ReturnType<typeof scene.camera> | null = null;
+        let spin = 0, dirty = true, last = 0, gone3 = cut.removed, shadowClock = 0, back: ReturnType<typeof scene.camera> | null = null;
         const feed = new Vector3(), before = new Vector3();
         const off = scene.addLayer("cnc.machine", rig.root);
         const unsubscribe = useCnc.subscribe(() => { dirty = true; });
@@ -105,7 +105,9 @@ export function Stage() {
           rig.move(s.compare ? away : at, now.tool, spin, now.kind === "cut" && now.spin !== 0, swap);
           block.position.copy(place);
           if (rig.offset) block.position.add(rig.offset);
-          stand.moved = true;
+          // Limita el refresco del mapa de sombras 2048² a ~12 Hz durante la reproducción continua
+          shadowClock += dt;
+          if (!s.playing || shadowClock >= 0.08) { stand.moved = true; shadowClock = 0; }
           scene.invalidate();
         });
         const r = Math.max(Math.max(sx, sy, sz) * (laser ? 1.5 : 2.6), (laser ? 330 : vertical ? 420 : 200) * rig.scale), z = rig.bed + sz + 20 * rig.scale;

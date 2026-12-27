@@ -70,7 +70,7 @@ class State:
 
 
 class Cache:
-    def __init__(self, size: int = 1600) -> None:
+    def __init__(self, size: int = 240) -> None:
         self.size, self.data, self.lock, self.hits = size, OrderedDict(), threading.Lock(), 0  # type: ignore[var-annotated]
 
     def get(self, key: str) -> State | None:
@@ -84,8 +84,13 @@ class Cache:
     def put(self, key: str, state: State) -> None:
         with self.lock:
             self.data[key] = state
+            self.data.move_to_end(key)
             while len(self.data) > self.size:
                 self.data.popitem(last=False)
+
+    def clear(self) -> None:
+        with self.lock:
+            self.data.clear()
 
 
 CACHE = Cache()

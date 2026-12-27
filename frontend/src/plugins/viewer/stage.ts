@@ -333,20 +333,26 @@ export class Stage implements SceneApi {
     if (doc.parts !== old?.parts || doc.joints !== old?.joints || doc.steps !== old?.steps || doc.geometries !== old?.geometries) this.offsets = explodeOffsets(doc);
     // Una pieza que cambia de forma sigue a la vista hasta que llega la nueva: sin huecos ni parpadeos.
     for (const id of [...this.nodes.keys()]) if (!doc.parts[id] || old?.id !== doc.id) this.discard(id);
+    this.purgeGeometries(doc);
     for (const part of Object.values(doc.parts)) if (this.nodes.get(part.id)?.geometry !== part.geometry) void this.load(part);
     this.paint();
     if (opening) void this.open(doc, start ?? null);
   }
 
-  private async open(doc: Doc, start: Camera | null) {
-    this.opened = doc.id;
-    this.revealed = false;
+  /** Libera geometrías y cachés de caras que ya no existen en el documento para evitar fugas en VRAM. */
+  private purgeGeometries(doc: Doc) {
     for (const [id, mesh] of this.ready) {
       if (doc.geometries[id]) continue;
       mesh.surface.dispose(); mesh.edges.dispose();
       this.ready.delete(id); this.meshes.delete(id);
-      for (const key of this.faceCache.keys()) if (key.startsWith(`${id}/`)) this.faceCache.delete(key);
+      for (const [key, geo] of this.faceCache) if (key.startsWith(`${id}/`)) { geo.dispose(); this.faceCache.delete(key); }
     }
+  }
+
+  private async open(doc: Doc, start: Camera | null) {
+    this.opened = doc.id;
+    this.revealed = false;
+    this.purgeGeometries(doc);
     this.cancel("explode");
     this.exploded = this.look.explode;
     // Las cajas vienen en el documento: se puede encuadrar antes de recibir las mallas.
