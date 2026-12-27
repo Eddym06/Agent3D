@@ -10,6 +10,7 @@ export interface PlateInfo { toolpath: string; layers: number; time_s: number | 
 export interface Slice {
   id: string; url: string; plates: PlateInfo[]; time_s: number | null; filament_g: number | null; filament_m: number; bed: [number, number, number]; printer: string; plate?: string; bed_temperature?: number | null;
   cooling?: { fan_percent: number; fan_bridges_percent: number; chamber: number | null; warnings: string[] };
+  warnings?: (Pointed & Warning)[];
 }
 export interface Setup { printer: string; process: string; filament: string; bed: string; supports: boolean; infill: number; walls: number; material: string; goal: string; hours: number; fan?: number; chamber?: number }
 export interface Recipe { printer?: string; process?: string; filament?: string; plate?: string; supports?: boolean; infill?: number; walls?: number; layer_height?: number; fan?: number; chamber?: number }

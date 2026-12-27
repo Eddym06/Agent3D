@@ -445,6 +445,29 @@ def test_sees_each_failure():
     assert fast["flow"]["level"] == "medium"
 
 
+def slab(x0: float, x1: float, y0: float, y1: float, z: float) -> str:
+    """Una capa maciza con su borde y líneas a lo ancho (eje Y)."""
+    out = [f";LAYER_CHANGE\n;Z:{z:.2f}\nG1 Z{z:.2f} F600\nG1 X{x0} Y{y0} F6000\n;TYPE:Outer wall"]
+    out += [f"G1 X{x} Y{y} E1 F3000" for x, y in ((x1, y0), (x1, y1), (x0, y1), (x0, y0))]
+    out.append(";TYPE:Internal solid infill")
+    for i in range(round((x1 - x0) / 0.4)):
+        out += [f"G1 X{x0 + 0.4 * i:.2f} Y{y0} F6000", f"G1 Y{y1} E.5 F3000"]
+    return "\n".join(out) + "\n"
+
+
+def test_sees_what_hangs_without_support():
+    foot = "".join(slab(80, 100, 60, 80, 0.2 * k) for k in range(1, 6))
+    arms = simulated(foot + slab(40, 140, 60, 80, 1.2))[3]
+    assert set(arms) == {"sagging"} and arms["sagging"]["level"] == "high" and arms["sagging"]["layer"] == 6
+    assert "hasta 40 mm" in arms["sagging"]["message"]
+    # Un puente de 30 mm entre dos muros lo hace cualquiera; uno de 60, no.
+    walls = lambda gap: "".join(slab(60, 80, 40, 50, 0.2 * k) + slab(60, 80, 50 + gap, 60 + gap, 0.2 * k) for k in range(1, 6))  # noqa: E731
+    assert set(simulated(walls(30) + slab(60, 80, 40, 90, 1.2))[3]) == set()
+    assert set(simulated(walls(60) + slab(60, 80, 40, 120, 1.2))[3]) == {"sagging"}
+    # Una pared inclinada 45° se apoya en la capa anterior.
+    assert set(simulated("".join(slab(60 + 0.2 * k, 80 + 0.2 * k, 60, 80, 0.2 * k) for k in range(1, 40)))[3]) == set()
+
+
 def test_simulate_and_machine(acme, run):
     assert acme.jobs.wait(acme.bus.execute("print.simulate", {}).job.id, 30).error["code"] == "slice_missing"
     out = _job(acme, "print.slice", printer="Acme One", parts=["p_rod"])

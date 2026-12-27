@@ -289,11 +289,19 @@ class SliceParams(Recipe, Params):
 def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
     """Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print.setup o print.choose) y, si no hay, del perfil. Devuelve tiempo y gramos
     estimados y el archivo para la impresora, por placa (`plates`). `strings` cuenta los viajes por el aire, donde nacen hilos (`loose` = sin recoger el plástico).
-    `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
+    `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. `warnings` es lo grave de print.check: no entregues el archivo con un `overhang` ahí. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
     ready = slicing.prepare(ctx, Recipe(**p.model_dump(include=set(FIELDS))))
     chosen = _parts(ctx, p.parts)
     out = slicing.run(ctx, ready, chosen, {pid: _quat(ctx, pid) for pid in chosen}, ctx.job.progress)
     slicing.remember(ctx.app.home, ready.recipe)
+    warnings = []  # Lo grave de print.check, que el laminador calla
+    for pid in chosen:
+        name, layer = ctx.part(pid).name, ready.recipe.layer_height or 0.2
+        seen = check(_solid(ctx, pid), _quat(ctx, pid), material=cabin.plastic_of(ready.filament, str(ready.recipe.filament)) or "pla",
+                     nozzle=float((ready.machine.get("nozzle_diameter") or [0.4])[0]), layer=layer, limit=45, bed=tuple(ready.bed))  # type: ignore[arg-type]
+        warnings += [{"part": pid, "name": name, **w} for w in seen["warnings"] if w["level"] == "high" and not (out["has_supports"] and w["code"] in ("overhang", "unstable"))]
+    out["warnings"] = warnings
+    slicing.keep(ctx.app.home, out)
     return {**out, "printer_remembered": ready.remembered}
 
 
@@ -409,7 +417,7 @@ def _simulated(ctx: Context, key: str, plate: int) -> tuple[dict[str, Any], moti
     """Del disco si ya se hizo; si no, se calcula ahora."""
     name = key if plate == 1 else f"{key}_{plate}"
     home = slicing.folder(ctx.app.home)
-    report, moves = home / f"{name}.sim.json", home / f"{name}.a3dm"
+    report, moves = home / f"{name}.sim2.json", home / f"{name}.a3dm"
     try:
         return json.loads(report.read_text("utf-8")), motion.Motion.decode(moves.read_bytes())
     except (OSError, ValueError):
