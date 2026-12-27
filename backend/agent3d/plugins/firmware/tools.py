@@ -88,4 +88,4 @@ def install_stm() -> Path:
 
 
 if __name__ == "__main__":
-    print(install())
+    print(install(), install_stm())
