@@ -27,6 +27,7 @@ export function benchFor(command: string, kind: string): string | null {
 
 let last = "";
 export function followIntent(x: Intent) {
+  if (x.command.startsWith("view.") && useGuide.getState().open) closeGuide(); // Enseña algo del modelo: la guía abierta lo taparía.
   const bench = benchFor(x.command, x.kind);
   if (!bench) return;
   const store = useStore.getState(), guide = x.command.startsWith("guide.");

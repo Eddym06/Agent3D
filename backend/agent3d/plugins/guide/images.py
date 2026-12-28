@@ -100,14 +100,14 @@ def _skin(ctx: Context, geometry: str) -> np.ndarray:
     return _skins[key]
 
 
-def _view_of_cables(ctx: Context, step: Step, view: np.ndarray) -> np.ndarray:
-    """La esquina desde la que se ve más trozo de los cables del paso; solo se deja la de siempre si otra enseña bastante más."""
+def _clear_view(ctx: Context, step: Step, view: np.ndarray) -> np.ndarray:
+    """La esquina desde la que se ve lo del paso: sus piezas donde empiezan o, si solo son cables, los cables. Se queda la de siempre salvo que otra enseñe bastante más."""
     from ..cables import path  # Aquí dentro: `cables` y la guía se necesitan una a otra al arrancar
 
     doc = ctx.doc
-    placed, skin, lines, worth = [*before(doc, step), *step.parts], [], [], []
+    placed, skin, lines, worth = before(doc, step), [], [], []
     turn = {pid: k for k, s in enumerate(doc.steps) for pid in s.parts}
-    for cable in (doc.cables[i] for i in step.cables if i in doc.cables):
+    for cable in (doc.cables[i] for i in step.cables if i in doc.cables and not step.parts):
         if (c := path.of(doc, cable)) is None:
             continue
         line, along = c.sample(2.0)
@@ -115,6 +115,10 @@ def _view_of_cables(ctx: Context, step: Step, view: np.ndarray) -> np.ndarray:
         far = along if first > last else along[-1] - along  # Desde la pieza más nueva, que es donde se conecta
         lines.append(line)
         worth.append(np.where(far < 0.4 * along[-1], 3.0, 1.0))
+    for pid in step.parts:
+        turned, at = pose_at(doc, step, pid, shown_at(doc, step))
+        lines.append(_skin(ctx, doc.parts[pid].geometry) @ turned.T + at)
+        worth.append(np.full(len(lines[-1]), 1.0 / len(lines[-1])))  # Un tornillo cuenta igual que una placa
     if not lines or not placed:
         return view
     pts, weight = np.vstack(lines), np.concatenate(worth)
@@ -138,7 +142,7 @@ def _view_of_cables(ctx: Context, step: Step, view: np.ndarray) -> np.ndarray:
     corners = [view * np.array(f, float) for f in ((1, 1, 1), (1, -1, 1), (-1, 1, 1), (-1, -1, 1), (1, 1, -1), (1, -1, -1), (-1, 1, -1), (-1, -1, -1))]
     rate = [seen(c) for c in corners]
     best = int(np.argmax(rate))
-    return corners[best] if rate[best] > rate[0] + 0.1 else view
+    return corners[best] if rate[best] > (rate[0] * 1.6 + 0.02 if step.parts else rate[0] + 0.1) else view  # Una pieza siempre se tapa por detrás a sí misma
 
 
 def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
@@ -156,7 +160,7 @@ def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
                 r, p = m[:3, :3], m[:3, 3]
             points.append(corners @ r.T + p)
     cloud = np.vstack(points) if points else np.array([[-50.0, -50, 0], [50, 50, 50]])
-    back = _view_of_cables(ctx, step, VIEW.copy()) if step.cables and not step.parts else _view(step)
+    back = _clear_view(ctx, step, _view(step))
     back /= np.linalg.norm(back)
     right = np.cross([0, 0, 1], back)
     right /= np.linalg.norm(right)

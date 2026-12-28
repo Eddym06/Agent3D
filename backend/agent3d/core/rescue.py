@@ -96,7 +96,7 @@ class Rescue:
             if now != seen:
                 seen, since = now, clock
             due = not now[2] or clock - since >= QUIET or clock - last >= AT_MOST
-            if now != self._copied and due and clock - last >= cost * SHARE:
+            if now != self._copied and due and (not now[2] or clock - last >= cost * SHARE):  # Borrar la copia de lo ya guardado no espera
                 self._safely(self.copy)
                 last = time.monotonic()
                 cost = last - clock

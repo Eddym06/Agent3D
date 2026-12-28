@@ -113,3 +113,16 @@ def test_an_empty_project_is_not_worth_a_copy(rt, ext):
     assert (rt.rescue.mine is not None) == bool(ext)
     if rt.rescue._key:
         rt.rescue._key.close()
+
+
+def test_saving_drops_the_copy_at_once(tmp_path, monkeypatch):
+    """Copiar un proyecto grande cuesta y se espacia; quitar la copia de lo ya guardado, no: si se cerrara antes, ofrecería recuperar lo mismo."""
+    monkeypatch.setattr(rescue, "QUIET", 0.0)
+    monkeypatch.setattr(rescue, "SHARE", 1_000_000)
+    rt = Runtime(tmp_path)
+    rt.rescue.start()
+    do(rt, "forge.create", source=BOX)
+    until(lambda: rt.rescue.mine and (rt.rescue.mine / "ficha.json").is_file())
+    do(rt, "project.save")
+    until(lambda: not (rt.rescue.mine / "proyecto.a3d").is_file(), 6)
+    rt.close()

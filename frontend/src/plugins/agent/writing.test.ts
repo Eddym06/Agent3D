@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../../core/api", () => ({ run: vi.fn(), call: vi.fn() }));
-import { benchFor } from "./follow";
+import { useGuide } from "../guide/state";
+import { benchFor, followIntent } from "./follow";
 import { compare, pace, typed } from "./writing";
 
 describe("lo que la IA escribe", () => {
@@ -22,6 +23,13 @@ describe("la pantalla sigue a la IA", () => {
     expect(benchFor("steps.create", "edit")).toBe("steps");
     expect(benchFor("print.slice", "query")).toBe("produce");
     expect(benchFor("cables.create", "edit")).toBe("assemble");
+  });
+  it("si enseña el modelo, la guía abierta se quita de delante", () => {
+    useGuide.setState({ open: true });
+    followIntent({ command: "steps.list", kind: "query", targets: [] } as never);
+    expect(useGuide.getState().open).toBe(true);
+    followIntent({ command: "view.set", kind: "view", targets: [] } as never);
+    expect(useGuide.getState().open).toBe(false);
   });
   it("lo que solo lee no mueve a nadie", () => {
     expect(benchFor("steps.list", "query")).toBeNull();
