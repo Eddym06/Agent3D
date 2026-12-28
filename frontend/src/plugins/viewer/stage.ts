@@ -1,6 +1,6 @@
 /** Escena three.js. Implementa SceneApi; React solo la monta y le pasa el estado. */
 import {
-  Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Euler, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
+  Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Euler, Group, LineBasicMaterial, LineLoop, LineSegments, type Material, Matrix4, Mesh,
   MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, type Texture, type ToneMapping, Vector2, Vector3, WebGLRenderer, PerspectiveCamera} from "three";
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
@@ -10,7 +10,8 @@ import { blendCamera, CameraRig, fitBox, setDepth, type ViewCamera, VIEWS, type 
 import { buildReflections, environment } from "./environments";
 import { explodeOffsets, type Offset, stagger } from "./explode";
 import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
-import { decodeMesh, faceAt, type PartMesh } from "./mesh";
+import { decodeMesh, faceAt, type PartMesh, unusedMeshes } from "./mesh";
+import { threaded, threadOf } from "./thread";
 import { Outline, type OutlineItem } from "./outline";
 import { firstHit, warm } from "./pick";
 import { sharedUniforms, SurfaceMaterial } from "./surface";
@@ -33,7 +34,7 @@ export interface Studio {
 }
 /** Lo que una capa declara en `userData.stand` cuando trae su propio decorado (las escenas de uso). */
 export interface Stand { /** Superficie donde se apoya el conjunto; null si no pone ninguna. */ ground: Box3 | null; /** Todo lo que se mueve. */ reach: Box3; /** Hay que rehacer las sombras. */ moved: boolean; studio?: Studio }
-interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
+interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean; /** Tornillos y tuercas: la misma pieza con su rosca, solo para verla. */ thread: Mesh | null }
 export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" | "grid" | "explode" | "section">;
 
 /** Rayados del corte: ángulo y paso. Se reparten por orden de pieza para que dos vecinas no coincidan. */
@@ -85,6 +86,10 @@ export class Stage implements SceneApi {
   private reflections = new Map<string, ReturnType<typeof buildReflections>>();
   private transient = new Map<string, Pose>();
   private veil = new Map<string, Veil>();
+  /** Piezas elegidas para verlas solas: las demás quedan transparentes. */
+  private focus: ReadonlySet<string> | null = null;
+  private looks = new Map<string, Object3D>();
+  private threads = new Map<string, BufferGeometry | null>();
   /** Piezas en camino hacia su nueva pose: de dónde salieron. */
   private travel = new Map<string, Pose>();
   private traveled = 0;
@@ -301,7 +306,8 @@ export class Stage implements SceneApi {
   private clip(n: Node) {
     const s = this.look.section;
     const plane = s.enabled ? this.cut : null;
-    n.material.setSection(plane, s.cap && !faint(this.veil.get(n.group.name)));
+    n.material.setSection(plane, s.cap && !this.isFaint(n.group.name));
+    this.looks.get(n.group.name)?.traverse((o) => { if (o instanceof Mesh) (o.material as Material).clippingPlanes = plane ? [plane] : null; });
     if (n.overlay && n.surface.material !== n.material) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
   }
 
@@ -333,20 +339,27 @@ export class Stage implements SceneApi {
     if (doc.parts !== old?.parts || doc.joints !== old?.joints || doc.steps !== old?.steps || doc.geometries !== old?.geometries) this.offsets = explodeOffsets(doc);
     // Una pieza que cambia de forma sigue a la vista hasta que llega la nueva: sin huecos ni parpadeos.
     for (const id of [...this.nodes.keys()]) if (!doc.parts[id] || old?.id !== doc.id) this.discard(id);
+    this.purgeGeometries(doc);
     for (const part of Object.values(doc.parts)) if (this.nodes.get(part.id)?.geometry !== part.geometry) void this.load(part);
     this.paint();
     if (opening) void this.open(doc, start ?? null);
   }
 
+  /** Libera las mallas y caras que ya no usa nadie. */
+  private purgeGeometries(doc: Doc) {
+    for (const id of unusedMeshes(this.ready.keys(), doc.geometries, this.nodes.values())) {
+      const mesh = this.ready.get(id)!;
+      mesh.surface.dispose(); mesh.edges.dispose();
+      this.ready.delete(id); this.meshes.delete(id);
+      for (const [key, geo] of this.faceCache) if (key.startsWith(`${id}/`)) { geo.dispose(); this.faceCache.delete(key); }
+      for (const [key, geo] of this.threads) if (key.startsWith(`${id}/`)) { geo?.dispose(); this.threads.delete(key); }
+    }
+  }
+
   private async open(doc: Doc, start: Camera | null) {
     this.opened = doc.id;
     this.revealed = false;
-    for (const [id, mesh] of this.ready) {
-      if (doc.geometries[id]) continue;
-      mesh.surface.dispose(); mesh.edges.dispose();
-      this.ready.delete(id); this.meshes.delete(id);
-      for (const key of this.faceCache.keys()) if (key.startsWith(`${id}/`)) this.faceCache.delete(key);
-    }
+    this.purgeGeometries(doc);
     this.cancel("explode");
     this.exploded = this.look.explode;
     // Las cajas vienen en el documento: se puede encuadrar antes de recibir las mallas.
@@ -388,6 +401,14 @@ export class Stage implements SceneApi {
     return p;
   }
 
+  /** Se talla una vez por forma: los tornillos iguales la comparten. */
+  private threadShape(part: Part, mesh: PartMesh): BufferGeometry | null {
+    const faces = this.doc?.geometries[part.geometry]?.faces ?? [], found = threadOf(part.name, faces), key = `${part.geometry}/${found?.size}`;
+    if (!found) return null;
+    if (!this.threads.has(key)) this.threads.set(key, threaded(mesh, found, faces.find((f) => f.id === found.face)!));
+    return this.threads.get(key)!;
+  }
+
   private discard(id: string) {
     const node = this.nodes.get(id);
     if (!node) return;
@@ -419,9 +440,14 @@ export class Stage implements SceneApi {
     group.name = part.id;
     surface.userData = { part: part.id, open };
     group.add(surface, edges);
+    const shape = this.threadShape(part, mesh), thread = shape ? new Mesh(shape, material) : null;
+    if (thread) { thread.userData.thread = true; thread.castShadow = thread.receiveShadow = true; thread.visible = false; group.add(thread); }
     this.root.add(group);
-    const node: Node = { group, surface, edges, material, geometry: part.geometry, overlay: false };
+    const node: Node = { group, surface, edges, material, geometry: part.geometry, overlay: false, thread };
     this.nodes.set(part.id, node);
+    const look = this.looks.get(part.id);
+    if (look) group.add(look);
+    this.purgeGeometries(this.doc); // La forma anterior ya no está en pantalla
     this.clip(node);
     this.paintPart(part.id, node);
     this.touch();
@@ -437,11 +463,13 @@ export class Stage implements SceneApi {
     this.invalidate();
   }
 
+  private isFaint(id: string) { return faint(this.veil.get(id)) || (this.focus !== null && !this.focus.has(id)); }
+
   private paintPart(id: string, node: Node) {
     const part = this.doc?.parts[id];
     if (!part) return;
     const mat = part.material ? this.doc!.materials[part.material] : undefined;
-    const ghost = faint(this.veil.get(id));
+    const ghost = this.isFaint(id);
     const visible = part.visible && this.veil.get(id) !== "hidden";
     if (visible !== node.group.visible) this.touch();
     node.group.visible = visible;
@@ -458,7 +486,13 @@ export class Stage implements SceneApi {
     m.emissive.copy(this.accent);
     m.emissiveIntensity = selected ? (this.dark ? 0.1 : 0.2) : 0;
     node.edges.material = selected ? this.linesSelected : this.lines;
-    node.edges.visible = !ghost && !node.overlay && !this.studio && (this.look.edges || selected);
+    // El modelo solo cuando la pieza se ve entera y sin mapas encima
+    const look = this.looks.get(id), worn = Boolean(look) && !ghost && !node.overlay;
+    if (look) look.visible = worn;
+    const cut = Boolean(node.thread) && !worn && !ghost && !node.overlay;
+    if (node.thread) node.thread.visible = cut;
+    node.surface.visible = !worn && !cut;
+    node.edges.visible = !worn && !ghost && !node.overlay && !this.studio && (this.look.edges || selected);
     this.place(id);
   }
 
@@ -636,7 +670,9 @@ export class Stage implements SceneApi {
   private refreshShadows() {
     this.stale.shadows = false;
     const on = (this.look.shadows || this.studio !== null) && this.nodes.size > 0;
-    this.contact.mesh.visible = on && !this.studio;
+    // Una máquina que no apoya en el suelo del visor no recibe esa sombra: calcularla sería dibujarla entera para nada.
+    const ground = this.stand()?.ground, touching = !ground || ground.max.x > ground.min.x;
+    this.contact.mesh.visible = on && !this.studio && touching;
     this.key.castShadow = on;
     const env = environment(this.look.environment), { center, radius } = this.lit();
     for (const [light, from] of [[this.key, this.studio?.key.from ?? env.key.from], [this.rim, env.rim.from]] as const) {
@@ -652,9 +688,10 @@ export class Stage implements SceneApi {
     this.key.shadow.normalBias = radius * 0.0022;
     this.key.shadow.bias = -0.0004;
     if (this.studio) { this.renderer.shadowMap.needsUpdate = true; return; }
-    const ground = this.stand()?.ground;
-    this.contact.limit(ground ? [ground.min.x, ground.min.y, ground.max.x, ground.max.y] : null);
-    this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
+    if (touching) {
+      this.contact.limit(ground ? [ground.min.x, ground.min.y, ground.max.x, ground.max.y] : null);
+      this.contact.update(this.renderer, this.scene, this.bounds(), this.look.section.enabled ? this.cut : null);
+    }
     this.renderer.shadowMap.needsUpdate = true;
   }
 
@@ -742,11 +779,12 @@ export class Stage implements SceneApi {
     this.render();
     this.last = this.frames.size || this.interacting || this.raf ? now : 0;
     if (this.frames.size) this.invalidate();
+    else if (!this.interacting && this.scale < 1) { this.scale = 1; this.invalidate(); } // Quieto, a toda resolución
   };
 
-  /** Si el equipo no llega a 40 fps al orbitar, baja la resolución mientras dura el gesto. */
+  /** Si el equipo no llega a 40 fps al orbitar o con algo en marcha, baja la resolución mientras dura. */
   private adapt(gap: number) {
-    if (!this.interacting) { this.slow = 0; return; }
+    if (!this.interacting && !this.frames.size) { this.slow = 0; return; }
     if (gap <= 0) return;
     this.slow = gap > 25 ? this.slow + 1 : Math.max(this.slow - 1, 0);
     if (this.slow > 10 && this.scale > 0.5) { this.scale *= 0.75; this.slow = 0; this.applySize(); }
@@ -795,6 +833,14 @@ export class Stage implements SceneApi {
     this.invalidate();
   }
 
+  /** Deja enteras solo estas piezas y transparentes las demás. null las devuelve todas. */
+  setFocus(ids: readonly string[] | null) {
+    const next = ids?.length ? new Set(ids) : null, old = this.focus;
+    if (next?.size === old?.size && [...(next ?? [])].every((id) => old!.has(id))) return;
+    this.focus = next;
+    this.paint();
+  }
+
   setTransientVisibility(id: string, state: Veil | null) {
     if ((this.veil.get(id) ?? null) === state) return;
     if (state) this.veil.set(id, state); else this.veil.delete(id);
@@ -820,6 +866,18 @@ export class Stage implements SceneApi {
     this.paintPart(id, node);
     this.touch();
     this.stale.outline = true;
+    this.invalidate();
+  }
+
+  setPartLook(id: string, look: Object3D | null) {
+    const node = this.nodes.get(id), old = this.looks.get(id);
+    if (old) old.removeFromParent();
+    if (look) this.looks.set(id, look); else this.looks.delete(id);
+    if (!node) return;
+    if (look) node.group.add(look);
+    this.clip(node);
+    this.paintPart(id, node);
+    this.touch();
     this.invalidate();
   }
 

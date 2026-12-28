@@ -168,3 +168,35 @@ def test_fit_coupons_are_not_part_of_the_build(run, add):
 def test_empty_project(run):
     g = run("guide.get")
     assert g["summary"]["pieces"] == 0 and g["missing"][0]["code"] == "steps"
+
+
+def test_a_cable_under_the_base_is_drawn_from_below(rt, run):
+    from types import SimpleNamespace
+
+    from build123d import Box
+
+    from agent3d.core.models import Part, Pose, Step
+    from agent3d.plugins.guide.images import HEIGHT, WIDTH, camera_for, image_key
+
+    g = {k: rt.project.geometry.add(Box(*s), k) for k, s in {"base": (200, 100, 4), "cubo": (10, 10, 10)}.items()}
+
+    def edit(doc):
+        for x in g.values():
+            doc.geometries[x.id] = x
+        for i, (geo, at) in {"base": ("base", (0, 0, 0)), "abajo": ("cubo", (-50, 0, -7)), "abajo2": ("cubo", (50, 0, -7)), "arriba": ("cubo", (-50, 0, 7)), "arriba2": ("cubo", (50, 0, 7))}.items():
+            pose = Pose(position=at)
+            doc.parts[i] = Part(id=i, name=i, geometry=g[geo].id, pose=pose, home=pose.model_copy())
+        doc.steps = [Step(id="s0", title="todo", parts=["base", "abajo", "abajo2", "arriba", "arriba2"])]
+
+    rt.edit("prueba", edit)
+    made = {}
+    for side, z in (("abajo", -8), ("arriba", 8)):
+        made[side] = run("cables.create", name=side, diameter=1.5, points=[{"part": side, "at": [-45, 0, z]}, {"part": "base", "at": [0, 0, 2.5 * z / 2]}, {"part": f"{side}2", "at": [45, 0, z]}])["id"]
+    rt.edit("pasos", lambda doc: doc.steps.extend(Step(id=k, title=k, parts=[], cables=[c]) for k, c in made.items()))
+    doc = rt.project.document
+    ctx = SimpleNamespace(doc=doc, geometry=rt.project.geometry)
+    cams = {s.id: camera_for(ctx, s, WIDTH / HEIGHT) for s in doc.steps if s.cables}
+    assert cams["abajo"].position[2] < 0 < cams["arriba"].position[2]
+    before = image_key(doc, doc.steps[-1])
+    rt.edit("color", lambda d: setattr(d.cables[made["abajo"]], "color", "#ff0000"))
+    assert image_key(rt.project.document, rt.project.document.steps[-1]) != before  # Un cable ya puesto también sale en el dibujo

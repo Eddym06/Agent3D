@@ -84,6 +84,8 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `step_axis` | Una rosca necesita `axis`, la dirección del tornillo |
 | `no_grasp` | Prueba otro gesto; puede que no quepan los dedos, y eso también es un dato |
 | `file_busy` | El archivo está abierto en otro programa, casi siempre Excel. Pide que lo cierren |
+| `cable_through_part` | Atravesaría una parte sólida. Rodéala con más puntos, usa un hueco o ábrelo en el diseño |
+| `cable_overlap` | Se metería dentro de otro cable. Sepáralos, o haz que compartan la punta si es un empalme |
 | `point_missing`, `point_lost`, `cable_short` | A un punto le falta su sitio o su pieza. Mira `cables(do="list")` |
 | `example_unfit` | Ese ejemplo no va con este objeto: `scenes(do="create")` |
 | `joint_limit`, `joint_fixed` | La animación pide un movimiento que la junta no permite |
@@ -156,4 +158,4 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 ## Varias IA
 
-`changed_meanwhile`, `not_yours`, `reserved`, `built_on_top`, `module_accepted`, `live_running`, `paused`, `team_unknown`: en [equipo](equipo.md).
+`changed_meanwhile`, `not_yours`, `reserved`, `built_on_top`, `module_accepted`, `bench_off`, `benches_full`, `paused`, `team_unknown`: en [equipo](equipo.md).

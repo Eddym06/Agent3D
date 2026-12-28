@@ -16,7 +16,7 @@ let zero = 62;
 
 /** Sin interfaz: dibuja la máquina y la mueve con el tiempo de la simulación. */
 export function Machine() {
-  const { report, motion, path } = useSim();
+  const report = useSim((s) => s.report), motion = useSim((s) => s.motion), path = useSim((s) => s.path);
   useEffect(() => {
     if (!report || !motion || !path) return;
     const kit = new Kit(), ready = loadPrinter(kit, report.machine);

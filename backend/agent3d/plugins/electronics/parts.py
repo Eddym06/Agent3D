@@ -256,7 +256,8 @@ class Motor:
         self.spec = spec
         self.ohms = spec["volts"] / (spec["stall_mA"] / 1000)
         self.k = (spec["volts"] - spec["idle_mA"] / 1000 * self.ohms) / (spec["rpm"] * 0.10471975511965977)  # V·s = N·m/A
-        self.drag = self.k * spec["idle_mA"] / 1000  # N·m que se come él solo
+        self.grip = min(self.k, spec["stall_mNm"] / (spec["stall_mA"] - spec["idle_mA"])) if spec.get("stall_mNm") else self.k  # N·m/A que llegan al eje
+        self.drag = self.grip * spec["idle_mA"] / 1000  # N·m que se come él solo
         self.inertia = spec["inertia_gcm2"] * 1e-7
         self.speed, self.amps, self.volts, self.tied = 0.0, 0.0, 0.0, 0.0  # rad/s, A, V y parte del tramo con el circuito cerrado
         self.turned, self.top, self.stuck = turned, 0.0, 0.0  # vueltas, A y s
@@ -268,11 +269,11 @@ class Motor:
     @property
     def slope(self) -> float:
         """Cuánto par pierde por cada rad/s, N·m·s."""
-        return self.k**2 * self.tied / self.ohms
+        return self.k * self.grip * self.tied / self.ohms
 
     def push(self) -> float:
         """Par en el eje, N·m, descontado su rozamiento. Este nunca lo hace girar: solo lo frena."""
-        torque = self.k * self.amps
+        torque = self.grip * self.amps
         if abs(self.speed) < 0.5 and abs(torque) <= self.drag:
             return 0.0
         way = self.speed if abs(self.speed) >= 0.5 else torque
@@ -285,13 +286,13 @@ class Motor:
             self.speed = 0.0
         else:
             self.speed += push * seconds / (self.inertia + self.slope * seconds)
-            if before * self.speed < 0 and abs(self.k * self.amps) <= self.drag:
+            if before * self.speed < 0 and abs(self.grip * self.amps) <= self.drag:
                 self.speed = 0.0
         self.moved(seconds)
 
     def moved(self, seconds: float) -> None:
         self.turned += self.speed * seconds / 6.283185307179586
-        self.stuck = self.stuck + seconds if abs(self.amps) > 0.6 * abs(self.volts) / self.ohms and abs(self.amps) * self.k > self.drag and abs(self.speed) < 20 else 0.0
+        self.stuck = self.stuck + seconds if abs(self.amps) > 0.6 * abs(self.volts) / self.ohms and abs(self.amps) * self.grip > self.drag and abs(self.speed) < 20 else 0.0
 
     def state(self) -> dict[str, Any]:
         return {"powered": abs(self.volts) > 0.05, "volts": round(self.volts, 2), "rpm": round(self.speed / 0.10471975511965977), "turns": round(self.turned, 2),

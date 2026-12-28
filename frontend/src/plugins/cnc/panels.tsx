@@ -1,6 +1,7 @@
 /** Elegir máquina y programa, leer lo que encontró la simulación y moverse por ella. */
 import { CaretRight, CheckCircle, FileCode, Pause, Play, Warning as WarnIcon, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { num, t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
@@ -20,7 +21,7 @@ export function MachinePanel() {
 }
 
 export function ProgramPanel() {
-  const { setup, busy, report, machine } = useCnc(), laser = machine === "laser", file = useRef<HTMLInputElement>(null), all = useStore((s) => s.document?.parts), selected = useStore((s) => s.session?.selection.parts[0]);
+  const { setup, busy, report, machine } = useCnc(useShallow((s) => ({ setup: s.setup, busy: s.busy, report: s.report, machine: s.machine }))), laser = machine === "laser", file = useRef<HTMLInputElement>(null), all = useStore((s) => s.document?.parts), selected = useStore((s) => s.session?.selection.parts[0]);
   const parts = Object.values(all ?? {}), part = chosenPart(setup, parts.map((p) => p.id), selected);
   return (
     <>
@@ -55,7 +56,7 @@ export function ProgramPanel() {
 }
 
 export function ResultPanel() {
-  const { report, compare, inside, follow } = useCnc();
+  const { report, compare, inside, follow } = useCnc(useShallow((s) => ({ report: s.report, compare: s.compare, inside: s.inside, follow: s.follow })));
   if (!report) return null;
   const { match } = report, laser = report.kind === "laser", worst = laser ? Math.max(0, ...report.released.map((x) => Math.max(x.smaller_max_mm, x.bigger_max_mm))) : 0, assumed = [...report.assumed, ...(report.shapes.some((s) => s.assumed.length) ? ["tools"] : [])];
   const show = (w: CutWarning) => {
@@ -98,7 +99,7 @@ export function ResultPanel() {
 }
 
 export function ToolsPanel() {
-  const { report, setup } = useCnc();
+  const report = useCnc((s) => s.report), setup = useCnc((s) => s.setup);
   if (!report?.shapes.length) return null;
   return (
     <>
@@ -116,15 +117,16 @@ export function ToolsPanel() {
 }
 
 export function CutBar() {
-  const { cut, code, time, playing, speed, report } = useCnc(), [read, setRead] = useState(0);
+  // El tiempo cambia en cada fotograma. En marcha, la barra lo lee ocho veces por segundo y no se rehace con cada uno.
+  const { cut, code, time, playing, speed, report } = useCnc(useShallow((s) => ({ cut: s.cut, code: s.code, time: s.playing ? null : s.time, playing: s.playing, speed: s.speed, report: s.report }))), [read, setRead] = useState(0);
   // La línea cambia ocho veces por segundo: más deprisa no se lee.
-  useEffect(() => { if (!playing) return; const timer = setInterval(() => setRead(useCnc.getState().time), 125); return () => clearInterval(timer); }, [playing]);
+  useEffect(() => { if (!playing) return; const timer = setInterval(() => setRead(useCnc.getState().time), 125); setRead(useCnc.getState().time); return () => clearInterval(timer); }, [playing]);
   if (!cut) return null;
-  const total = cut.total, laser = report?.kind === "laser", now = cut.sample(playing ? read : time);
+  const total = cut.total, laser = report?.kind === "laser", shown = time ?? read, now = cut.sample(shown);
   return (
     <div className="print-bar cnc-bar">
-      <IconButton icon={playing ? Pause : Play} label={t(playing ? "cnc.pause" : "cnc.play")} onClick={() => { useCnc.setState({ compare: false }); seek(!playing && time >= total ? 0 : time, !playing); }} />
-      <Slider label={t("cnc.time")} min={0} max={total} step={0.1} value={Math.min(time, total)} onChange={(v) => { useCnc.setState({ compare: false }); seek(v); }} format={(v) => `${clock(v)} / ${clock(total)}`} />
+      <IconButton icon={playing ? Pause : Play} label={t(playing ? "cnc.pause" : "cnc.play")} onClick={() => { useCnc.setState({ compare: false }); const at = useCnc.getState().time; seek(!playing && at >= total ? 0 : at, !playing); }} />
+      <Slider label={t("cnc.time")} min={0} max={total} step={0.1} value={Math.min(shown, total)} onChange={(v) => { useCnc.setState({ compare: false }); seek(v); }} format={(v) => `${clock(v)} / ${clock(total)}`} />
       <Segmented label={t("cnc.speed")} value={String(speed)} onChange={(v) => useCnc.setState({ speed: Number(v) })} options={[...new Set([...SPEEDS, speed])].sort((a, b) => a - b).map((s) => ({ value: String(s), label: `${num(s, 1)}×` }))} />
       <p className="cnc-now" aria-label={t("cnc.line")}><span className="mono">{now.line}</span><code>{code[now.line - 1]?.trim()}</code><span className="mono">{laser ? t("cnc.beam", { p: num(now.kind === "cut" ? (100 * Math.abs(now.spin)) / (report?.machine.max_s ?? 1000) : 0, 0) }) : `T${now.tool}`} · {now.kind === "cut" ? t("cnc.cut", { v: num(now.feed, 0) }) : t(now.kind === "change" ? "cnc.swap" : `cnc.${now.kind}`)}{now.coolant ? ` · ${t(now.coolant === 2 ? "cnc.mist" : "cnc.flood")}` : ""}</span></p>
       <IconButton icon={X} label={t("cnc.close")} onClick={close} />

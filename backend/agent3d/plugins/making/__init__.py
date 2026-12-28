@@ -88,9 +88,10 @@ class ShowParams(Params):
     part: str | None = Field(None, description="Vacío = la primera que se fabrica")
     operation: int = Field(1, ge=1, description="Número de operación")
     play: bool = Field(True, description="Reproducir la animación")
+    all: bool = Field(False, description="Todo seguido: cada pieza y, al acabar, el ensamblado ahí mismo")
 
 
-@command("making.show", "Enseñar la fabricación", kind="session", targets=lambda p: [p.part] if p.part else [], examples=[{}, {"part": "p_1a2b3c4d", "operation": 2}])
+@command("making.show", "Enseñar la fabricación", kind="session", targets=lambda p: [p.part] if p.part else [], examples=[{}, {"part": "p_1a2b3c4d", "operation": 2}, {"all": True}])
 def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
     """Abre el banco Fabricación en la pantalla del usuario y reproduce cómo se hace una pieza, desde el bloque en bruto. La animación es ilustrada."""
     if not ctx.doc.parts:
@@ -102,5 +103,5 @@ def show(ctx: Context, p: ShowParams) -> dict[str, Any]:
         if p.operation > len(now["operations"]):
             raise A3DError("operation_not_found", f"«{now['name']}» tiene {len(now['operations'])} operaciones.", status=404)
     ctx.session.mode = "making"
-    ctx.emit("making.show", {"part": p.part, "operation": p.operation, "play": p.play})
+    ctx.emit("making.show", {"part": p.part, "operation": p.operation, "play": p.play, "all": p.all})
     return {"shown": True}

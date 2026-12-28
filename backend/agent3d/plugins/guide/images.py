@@ -21,6 +21,7 @@ from ...core.models import Camera, Document, Step
 from ...core.project import Project
 from ..agent.render import render
 from ..motion.kinematics import matrix_pose, pose_matrix
+from ..motion.shapes import solid
 from ..steps.status import before, part_key
 from ..steps.trajectory import pose_at
 
@@ -32,6 +33,8 @@ INDEX = "guide/imagenes.json"
 WIDTH, HEIGHT = 1080, 720
 GREY = "#c9ced2"
 VIEW = np.array([1.0, -1.25, 0.85])
+GRAIN = 1.5  # mm
+_skins: dict[tuple[Any, str], np.ndarray] = {}
 _waiting: dict[str, dict[str, Any]] = {}
 
 
@@ -42,8 +45,9 @@ def file_of(sid: str) -> str:
 def image_key(doc: Document, step: Step) -> str:
     from .content import digest
 
+    earlier = doc.steps[: next(k for k, s in enumerate(doc.steps) if s.id == step.id) + 1]  # También se ven los cables ya puestos
     look = [(p, part_key(doc, p), doc.parts[p].color, doc.parts[p].material) for p in [*before(doc, step), *step.parts]]
-    return digest([step.model_dump(include={"parts", "path", "turns", "axis", "action", "cables"}), look, [doc.cables[c].model_dump() for c in step.cables if c in doc.cables]])
+    return digest(["modelos", step.model_dump(include={"parts", "path", "turns", "axis", "action", "cables"}), look, [doc.cables[c].model_dump() for s in earlier for c in s.cables if c in doc.cables]])
 
 
 def shown_at(doc: Document, step: Step) -> float:
@@ -71,8 +75,78 @@ def image_state(project: Project, doc: Document) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _view(step: Step) -> np.ndarray:
+    """La esquina de siempre, cambiada de lado cuando la pieza entra por detrás o por debajo: si no, lo montado la taparía."""
+    view = VIEW.copy()
+    if step.path:
+        at = np.array(step.path[0].position, float)
+        k = int(np.argmax(np.abs(at)))
+        if at[k] * view[k] < 0:
+            view[k] = -view[k]
+    return view
+
+
+def _skin(ctx: Context, geometry: str) -> np.ndarray:
+    """Puntos repartidos por la superficie de una pieza, a `GRAIN` mm o menos."""
+    from ..cables.route import _surface
+
+    key = (ctx.geometry, geometry)
+    if key not in _skins:
+        if len(_skins) > 400:
+            _skins.clear()
+        s = solid(ctx.geometry, geometry, "draft")
+        _, first = np.unique(np.round((spots := np.vstack([s.vertices, *_surface(s.vertices, s.faces, GRAIN * 0.8)])) / GRAIN).astype(int), axis=0, return_index=True)
+        _skins[key] = spots[first]
+    return _skins[key]
+
+
+def _clear_view(ctx: Context, step: Step, view: np.ndarray) -> np.ndarray:
+    """La esquina desde la que se ve lo del paso: sus piezas donde empiezan o, si solo son cables, los cables. Se queda la de siempre salvo que otra enseñe bastante más."""
+    from ..cables import path  # Aquí dentro: `cables` y la guía se necesitan una a otra al arrancar
+
+    doc = ctx.doc
+    placed, skin, lines, worth = before(doc, step), [], [], []
+    turn = {pid: k for k, s in enumerate(doc.steps) for pid in s.parts}
+    for cable in (doc.cables[i] for i in step.cables if i in doc.cables and not step.parts):
+        if (c := path.of(doc, cable)) is None:
+            continue
+        line, along = c.sample(2.0)
+        first, last = (turn.get(cable.points[k].anchor.part, -1) for k in (0, -1))
+        far = along if first > last else along[-1] - along  # Desde la pieza más nueva, que es donde se conecta
+        lines.append(line)
+        worth.append(np.where(far < 0.4 * along[-1], 3.0, 1.0))
+    for pid in step.parts:
+        turned, at = pose_at(doc, step, pid, shown_at(doc, step))
+        lines.append(_skin(ctx, doc.parts[pid].geometry) @ turned.T + at)
+        worth.append(np.full(len(lines[-1]), 1.0 / len(lines[-1])))  # Un tornillo cuenta igual que una placa
+    if not lines or not placed:
+        return view
+    pts, weight = np.vstack(lines), np.concatenate(worth)
+    for pid in placed:
+        m = pose_matrix(doc.parts[pid].home)
+        skin.append(_skin(ctx, doc.parts[pid].geometry) @ m[:3, :3].T + m[:3, 3])
+    cloud = np.vstack(skin)
+
+    def seen(corner: np.ndarray) -> float:
+        """Parte del cable que no tiene ninguna superficie delante, mirando desde esa esquina."""
+        way = corner / np.linalg.norm(corner)
+        side = np.cross([0.0, 0, 1], way)
+        side /= np.linalg.norm(side)
+        flat = np.column_stack([side, np.cross(way, side)])
+        low = np.minimum((cloud @ flat).min(axis=0), (pts @ flat).min(axis=0))
+        at, mine = (((x @ flat - low) / (GRAIN * 1.5)).astype(int) for x in (cloud, pts))
+        front = np.full(np.maximum(at.max(axis=0), mine.max(axis=0)) + 1, -np.inf)
+        np.maximum.at(front, tuple(at.T), cloud @ way)
+        return float(np.average(front[tuple(mine.T)] < pts @ way + 2 * GRAIN, weights=weight))
+
+    corners = [view * np.array(f, float) for f in ((1, 1, 1), (1, -1, 1), (-1, 1, 1), (-1, -1, 1), (1, 1, -1), (1, -1, -1), (-1, 1, -1), (-1, -1, -1))]
+    rate = [seen(c) for c in corners]
+    best = int(np.argmax(rate))
+    return corners[best] if rate[best] > (rate[0] * 1.6 + 0.02 if step.parts else rate[0] + 0.1) else view  # Una pieza siempre se tapa por detrás a sí misma
+
+
 def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
-    """Encuadra lo ya montado y las piezas del paso, donde empiezan y donde acaban, siempre desde la misma esquina."""
+    """Encuadra lo ya montado y las piezas del paso, donde empiezan y donde acaban."""
     doc, points = ctx.doc, []
     start = shown_at(doc, step)
     for pid in [*before(doc, step), *step.parts]:
@@ -86,7 +160,8 @@ def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
                 r, p = m[:3, :3], m[:3, 3]
             points.append(corners @ r.T + p)
     cloud = np.vstack(points) if points else np.array([[-50.0, -50, 0], [50, 50, 50]])
-    back = VIEW / np.linalg.norm(VIEW)
+    back = _clear_view(ctx, step, _view(step))
+    back /= np.linalg.norm(back)
     right = np.cross([0, 0, 1], back)
     right /= np.linalg.norm(right)
     up = np.cross(back, right)

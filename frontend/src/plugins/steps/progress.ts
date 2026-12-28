@@ -17,8 +17,10 @@ export type Gesture = NonNullable<Step["gesture"]>;
 
 export interface MovingPart {
   part: string;
-  /** Fase propia de la pieza, 0 = punto de partida, 1 = colocada. */
+  /** Por dónde va de su recorrido, 0 = punto de partida, 1 = colocada. */
   phase: number;
+  /** Momento de la pieza dentro de su turno, 0–1. Con herramienta no va a la par que `phase`: hay pausas y golpes. */
+  time: number;
   /** Pose absoluta en el mundo ahora mismo (mm, [x, y, z, w]). Es la que enseña la escena. */
   pose: Pose;
   /** Pose final. */
@@ -47,12 +49,14 @@ export interface StepProgress {
   parts: string[];
   /** Las que se mueven a la vez en este instante: una al atornillar o presionar; si no, todas las del paso. */
   moving: MovingPart[];
+  /** Vueltas que se enseñan: menos que las de verdad, que serían un borrón. */
+  turns: number;
   /** Sentido de entrada, unitario, en el mundo; [0, 0, 0] si el paso no tiene recorrido. */
   heading: Vec3;
 }
 
 export const idle: StepProgress = {
-  active: false, playing: false, step: null, index: 0, count: 0, phase: 0, duration: 0, speed: 1, action: "place", gesture: "none", parts: [], moving: [], heading: [0, 0, 0],
+  active: false, playing: false, step: null, index: 0, count: 0, phase: 0, duration: 0, speed: 1, action: "place", gesture: "none", parts: [], moving: [], turns: 0, heading: [0, 0, 0],
 };
 
 /** Solo lo escribe el reproductor de pasos (state.ts). */

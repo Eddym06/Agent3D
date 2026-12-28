@@ -9,6 +9,7 @@ source = { editable = "." }
 dependencies = [
     { name = "build123d" },
     { name = "coacd" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "manifold3d" },
@@ -36,6 +37,7 @@ dev = [
 requires-dist = [
     { name = "build123d", specifier = ">=0.15,<0.16" },
     { name = "coacd", specifier = ">=1.0.14" },
+    { name = "cryptography", specifier = ">=46" },
     { name = "fastapi", specifier = ">=0.168" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "manifold3d", specifier = ">=4.0" },

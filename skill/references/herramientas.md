@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 52 herramientas para 276 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 279 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1299,9 +1299,11 @@ Abre el banco Fabricación en la pantalla del usuario y reproduce cómo se hace 
 - `part` (texto): Vacío = la primera que se fabrica
 - `operation` (entero; mín. 1; por defecto `1`): Número de operación
 - `play` (sí/no; por defecto `true`): Reproducir la animación
+- `all` (sí/no; por defecto `false`): Todo seguido: cada pieza y, al acabar, el ensamblado ahí mismo
 
 `making({"do": "show"})`  
 `making({"do": "show", "part": "p_1a2b3c4d", "operation": 2})`  
+`making({"do": "show", "all": true})`  
 
 ## Cableado físico
 
@@ -1325,7 +1327,7 @@ Añade un punto por el que pasa el cable, por ejemplo para rodear una pieza o ap
 ### cables(do="check")
 *Comprobar cables* · consulta
 
-Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y qué hacer (`fix`): lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual); stretch = una junta lo estira en algún punto de su recorrido (`missing_mm`); slack = lo afloja mucho; bend_moving = una junta lo dobla de más. `slack_needed` es la holgura mínima para que ninguna junta lo estire (0.08 = 8 %). Que no haya avisos no garantiza que el cable aguante.
+Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y qué hacer (`fix`): lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual); overlaps = se mete dentro de otro cable; stretch = una junta lo estira en algún punto de su recorrido (`missing_mm`); slack = lo afloja mucho; bend_moving = una junta lo dobla de más. `slack_needed` es la holgura mínima para que ninguna junta lo estire (0.08 = 8 %). Que no haya avisos no garantiza que el cable aguante.
 
 - `cables` (lista de texto): Vacío = todos
 
@@ -1335,7 +1337,7 @@ Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y
 ### cables(do="create")
 *Trazar cable* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones eléctricas. Los ids de cara están en project_get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura. Después usa cables(do="check"): dice si se dobla de más, atraviesa una pieza o alguna junta lo estira.
+Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones eléctricas. No puede atravesar una parte sólida: rodéala o pásalo por un hueco. Tampoco meterse en otro cable: van lado a lado o comparten la punta. Los ids de cara están en project_get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura. Después usa cables(do="check"): dice si se dobla de más, atraviesa una pieza o alguna junta lo estira.
 
 - `points`* (lista de objeto): Del origen al destino. El cable pasa por todos con una curva suave
   - `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
@@ -1364,6 +1366,21 @@ Borra cables y los quita de sus pasos. Un paso que solo tendía ese cable tambi�
 - `cables`* (lista de texto)
 
 `cables({"do": "delete", "cables": ["c_1a2b3c4d"]})`  
+
+### cables(do="lay_circuit")
+*Cablear el circuito* · modifica el proyecto; se deshace con project_history(do="undo"); cálculo largo (trabajo)
+
+Tiende los cables de verdad de las conexiones del circuito: salen de cada pin con su color, rodean las piezas, pasan por los huecos y van por lo más escondido. Los componentes tienen que ser piezas del montaje. Es un recorrido propuesto: míralo y arréglalo con set_point. `warnings` son los avisos de cables(do="check"); `alone`, las que no tienen por dónde pasar: ábreles un hueco y repite.
+
+- `wires` (lista de texto): Conexiones del circuito que se tienden. Vacío = todas las que no tienen cable
+- `diameter` (número; de 0.3 a 10; por defecto `1.5`): Diámetro exterior, mm
+- `slack` (número; de 0 a 1; por defecto `0.08`): Holgura mínima; donde una junta lo estira, se sube sola
+- `steps` (sí/no; por defecto `true`): Los reparte en pasos de armado, uno por cada par de componentes
+- `after` (texto): Paso tras el que van. Vacío = cuando ya están todos los componentes atornillados
+- `redo` (sí/no; por defecto `false`): Rehace también los que ya estaban tendidos
+
+`cables({"do": "lay_circuit"})`  
+`cables({"do": "lay_circuit", "wires": ["w1", "w2"]})`  
 
 ### cables(do="list")
 *Listar cables* · consulta
@@ -3381,9 +3398,10 @@ Abre en la pantalla del usuario el taller donde graba sus manos, con la herramie
 ### gestures(do="plan")
 *Dónde trabaja la herramienta* · consulta
 
-Para un paso con gesto asignado, dónde apoya la punta en cada pieza (`point`, mm del mundo con la pieza en su sitio), el eje de trabajo hacia fuera y el lado por el que entra la mano. `clash_mm` es cuánto se metería el puño en lo ya montado (aproximado): por encima de 8 puede que no quepa una mano de verdad con esa herramienta.
+Para un paso con gesto asignado, dónde apoya la punta en cada pieza (`point`, mm del mundo con la pieza en su sitio), el eje de trabajo hacia fuera y el lado por el que entra la mano. `clash_mm` es cuánto se metería el puño en lo ya montado (aproximado): por encima de 8 puede que no quepa una mano de verdad con esa herramienta. `hold`: con qué se sujeta por detrás la tuerca o el tornillo mientras tanto.
 
 - `step`* (texto)
+- `tool` (texto): Herramienta, si el paso no tiene gesto
 
 `gestures({"do": "plan", "step": "s_1a2b3c4d"})`  
 
@@ -3443,6 +3461,24 @@ Cambia el nombre, la etiqueta, la descripción, la herramienta, la toma elegida 
   - `confidence` (número; de 0 a 1)
 
 `gestures({"do": "update", "gesture": "g_1a2b3c4d", "label": "tighten", "name": "Apretar M6 con Allen", "tool": "hex_key", "tool_size": "5"})`  
+
+## phone
+
+### phone(do="close")
+*Cerrar el enlace del móvil* · acción sobre archivos o el historial
+
+Cierra el enlace de phone(do="open"). El código deja de valer.
+
+`phone({"do": "close"})`  
+
+### phone(do="open")
+*Conectar el celular* · acción sobre archivos o el historial
+
+Abre un enlace para ver el montaje con la cámara del móvil, a tamaño real y sobre una mesa. La persona ve un código QR en su pantalla y lo lee con el móvil, en la misma Wi-Fi. También puede separar las piezas, ver los pasos de armado y seguir lo que haces. Solo enseña: desde el móvil no se cambia nada. Los cambios y la física en vivo le llegan solos en Android. Se cierra con phone(do="close") o a la media hora sin usarse.
+
+- `address` (texto): Dirección de este equipo en la red. Vacío = la de siempre
+
+`phone({"do": "open"})`  
 
 ## shape
 
@@ -3625,10 +3661,11 @@ Entra con un nombre, que luego va en `as` en cada llamada. Úsalo solo si trabaj
 
 - `name`* (texto): Nombre corto: brazo, base…
 - `director` (sí/no; por defecto `false`): Reparte y acepta. Solo una
+- `role` (`design` / `workshop` / `parts`): workshop = entorno y luego fabricación; parts = componentes que faltan
 - `module` (texto): Módulo libre que coges
 - `back` (sí/no; por defecto `false`): Ya estabas y se cortó la conexión
 
-`team({"do": "join", "name": "brazo", "module": "brazo"})`  
+`team({"do": "join", "name": "taller", "role": "workshop"})`  
 
 ### team(do="leave")
 *Salir del equipo* · acción sobre archivos o el historial

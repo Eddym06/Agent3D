@@ -13,7 +13,7 @@ from ...core.models import Anchor, Cable, CablePoint, Document, Step, Vec3
 from ...core.project import new_id
 from ..motion.kinematics import inverse, pose_matrix
 from . import path
-from .check import NOTE, check, facts
+from .check import NOTE, check, crossings, facts, overlaps
 
 Kind = Literal["cable", "hose", "tube"]
 NAMES = {"cable": "Cable", "hose": "Manguera", "tube": "Tubo"}
@@ -86,6 +86,23 @@ def _point(ctx: Context, p: PointIn, diameter: float) -> CablePoint:
     return CablePoint(anchor=Anchor(part=part.id, face=p.face, point=tuple(round(float(v), 4) for v in spot)), clamp=p.clamp, name=p.name.strip())
 
 
+def _solid(ctx: Context, c: Cable) -> None:
+    """Las leyes de los cables: por una parte sólida no se pasa, y dos cables no ocupan el mismo sitio."""
+    line = path.of(ctx.doc, c)
+    if line is None or path.lost(ctx.doc, c):
+        return
+    hits = crossings(ctx.doc, ctx.geometry, c, line)
+    if hits:
+        x = hits[0]
+        raise A3DError("cable_through_part", f"«{c.name}» no puede atravesar «{x['part_name']}»: ahí la pieza es sólida.",
+                       hint="Rodéala con más puntos, pásalo por un agujero o ábrele uno. Manda el recorrido entero en `points`; lay_circuit lo busca solo.",
+                       details={"crosses": [{k: h[k] for k in ("part", "part_name", "at", "from_mm", "to_mm")} for h in hits[:5]]})
+    over = overlaps(ctx.doc, c, line)
+    if over:
+        raise A3DError("cable_overlap", f"«{c.name}» no puede meterse dentro de «{over[0]['cable_name']}».", hint="Sepáralos para que vayan lado a lado, o haz que compartan la punta si es un empalme.",
+                       details={"overlaps": [{k: h[k] for k in ("cable", "cable_name", "at", "depth_mm")} for h in over[:5]]})
+
+
 def _assumed(doc: Document) -> list[str]:
     return [c for c in doc.ext.get("cables", {}).get("assumed_radius", []) if c in doc.cables]
 
@@ -131,7 +148,7 @@ class CreateParams(Params):
         {"part": "p_1a2b3c4d", "face": "f_11aa22bb"}, {"part": "p_5e6f7a8b", "at": [40, 0, 62], "rest": True, "clamp": True}, {"part": "p_9c0d1e2f", "point": [0, 0, 8]}]}])
 def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     """Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones
-    eléctricas. Los ids de cara están en project.get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura.
+    eléctricas. No puede atravesar una parte sólida: rodéala o pásalo por un hueco. Tampoco meterse en otro cable: van lado a lado o comparten la punta. Los ids de cara están en project.get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura.
     Después usa cables.check: dice si se dobla de más, atraviesa una pieza o alguna junta lo estira."""
     cid = new_id("c")
     n = sum(c.kind == p.kind for c in ctx.doc.cables.values()) + 1
@@ -139,6 +156,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
                   points=[_point(ctx, x, p.diameter) for x in p.points], slack=p.slack, color=p.color, spec=p.spec.strip())
     if path.of(ctx.doc, cable) is None:
         raise A3DError("cable_short", "Todos los puntos están en el mismo sitio.", hint="Separa el origen y el destino.")
+    _solid(ctx, cable)
     ctx.doc.cables[cid] = cable
     _mark(ctx.doc, cid, p.min_bend_radius is None)
     if p.step:
@@ -166,6 +184,8 @@ def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
     new = Cable.model_validate({**c.model_dump(), **data})
     if p.points:
         new.points = [_point(ctx, x, new.diameter) for x in p.points]
+    if p.points or new.diameter > c.diameter:
+        _solid(ctx, new)
     ctx.doc.cables[c.id] = new
     if p.min_bend_radius is not None:
         _mark(ctx.doc, c.id, False)
@@ -200,6 +220,8 @@ def set_point(ctx: Context, p: PointParams) -> dict[str, Any]:
                 raise A3DError("point_lost", f"El punto {i + 1} perdió su pieza.", hint="Indica en `part` a cuál va ahora.")
         new = _point(ctx, PointIn.model_validate(data), c.diameter)
     c.points[i] = new.model_copy(update={"clamp": p.clamp if "clamp" in sent else old.clamp, "name": p.name.strip() if "name" in sent else old.name})
+    if sent & {"point", "at", "face", "part"}:
+        _solid(ctx, c)
     return describe(ctx, c)
 
 
@@ -217,6 +239,7 @@ def add_point(ctx: Context, p: AddPointParams) -> dict[str, Any]:
         raise A3DError("too_many", "El cable ya tiene 200 puntos, el máximo.")
     new = _point(ctx, PointIn.model_validate(p.model_dump(include=set(PointIn.model_fields))), c.diameter)
     c.points.insert(min(p.index, len(c.points)) if p.index is not None else _between(ctx.doc, c, new), new)
+    _solid(ctx, c)
     return describe(ctx, c)
 
 
@@ -240,6 +263,7 @@ def remove_point(ctx: Context, p: RemovePointParams) -> dict[str, Any]:
     if len(c.points) <= 2:
         raise A3DError("cable_short", "Un cable necesita al menos dos puntos.", hint="Mueve el punto o borra el cable.")
     del c.points[i]
+    _solid(ctx, c)
     return describe(ctx, c)
 
 
@@ -300,6 +324,28 @@ def set_step(ctx: Context, p: LayParams) -> dict[str, Any]:
     return {"cable": c.id, "step": sid}
 
 
+# --- Todo el cableado de un circuito -------------------------------------------------------------
+
+
+class CircuitParams(Params):
+    wires: list[str] = Field([], description="Conexiones del circuito que se tienden. Vacío = todas las que no tienen cable")
+    diameter: float = Field(1.5, gt=0.3, le=10, description="Diámetro exterior, mm")
+    slack: float = Field(0.08, ge=0, le=1, description="Holgura mínima; donde una junta lo estira, se sube sola")
+    steps: bool = Field(True, description="Los reparte en pasos de armado, uno por cada par de componentes")
+    after: str | None = Field(None, description="Paso tras el que van. Vacío = cuando ya están todos los componentes atornillados")
+    redo: bool = Field(False, description="Rehace también los que ya estaban tendidos")
+
+
+@command("cables.lay_circuit", "Cablear el circuito", kind="edit", job=True, examples=[{}, {"wires": ["w1", "w2"]}])
+def lay_circuit(ctx: Context, p: CircuitParams) -> dict[str, Any]:
+    """Tiende los cables de verdad de las conexiones del circuito: salen de cada pin con su color, rodean las piezas, pasan por los huecos y van por lo más escondido.
+    Los componentes tienen que ser piezas del montaje. Es un recorrido propuesto: míralo y arréglalo con set_point.
+    `warnings` son los avisos de cables.check; `alone`, las que no tienen por dónde pasar: ábreles un hueco y repite."""
+    from .circuit import lay
+
+    return lay(ctx, p)
+
+
 # --- Leer ---------------------------------------------------------------------------------------
 
 
@@ -317,7 +363,7 @@ class CheckParams(Params):
 @command("cables.check", "Comprobar cables", blocking=True, examples=[{}, {"cables": ["c_1a2b3c4d"]}])
 def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
     """Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y qué hacer (`fix`):
-    lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual);
+    lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual); overlaps = se mete dentro de otro cable;
     stretch = una junta lo estira en algún punto de su recorrido (`missing_mm`); slack = lo afloja mucho; bend_moving = una junta lo dobla de más.
     `slack_needed` es la holgura mínima para que ninguna junta lo estire (0.08 = 8 %). Que no haya avisos no garantiza que el cable aguante."""
     doc = ctx.doc

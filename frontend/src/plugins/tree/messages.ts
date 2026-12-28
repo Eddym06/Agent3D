@@ -3,7 +3,7 @@ import type { Messages } from "../../core/i18n";
 export const es: Messages = {
   "tree.title": "Piezas", "tree.properties": "Propiedades", "tree.empty": "Sin piezas", "tree.emptyHint": "Importa un STEP, un STL o un 3MF para empezar.",
   "tree.search": "Buscar pieza", "tree.noMatch": "Ninguna pieza coincide con «{q}».",
-  "tree.show": "Mostrar", "tree.hide": "Ocultar", "tree.showAll": "Mostrar todas", "tree.isolate": "Ver solo esto", "tree.rename": "Cambiar nombre", "tree.focus": "Encuadrar",
+  "tree.seeAll": "Ver todas", "tree.show": "Mostrar", "tree.hide": "Ocultar", "tree.showAll": "Mostrar todas", "tree.isolate": "Ver solo esto", "tree.rename": "Cambiar nombre", "tree.focus": "Encuadrar",
   "tree.group": "Agrupar", "tree.newGroup": "Grupo", "tree.deleteKey": "Supr", "tree.delete": "Eliminar", "tree.drop": "Posar sobre el plano", "tree.dropHint": "Mueve el conjunto hasta que toque Z = 0",
   "tree.deleted": "{n} piezas eliminadas", "tree.deleted.one": "1 pieza eliminada", "tree.undoHint": "Ctrl Z para deshacer",
   "tree.updated": "Diseño actualizado", "tree.rev.more": " y {n} más", "tree.rev.joint": "Revisa la junta «{name}».", "tree.rev.faces": "Cargas, medidas o notas de {names} apuntaban a caras que ya no existen.",
@@ -31,7 +31,7 @@ export const es: Messages = {
 export const en: Messages = {
   "tree.title": "Parts", "tree.properties": "Properties", "tree.empty": "No parts", "tree.emptyHint": "Import a STEP, STL or 3MF file to get started.",
   "tree.search": "Find part", "tree.noMatch": "No part matches “{q}”.",
-  "tree.show": "Show", "tree.hide": "Hide", "tree.showAll": "Show all", "tree.isolate": "Show only this", "tree.rename": "Rename", "tree.focus": "Fit to view",
+  "tree.seeAll": "See all", "tree.show": "Show", "tree.hide": "Hide", "tree.showAll": "Show all", "tree.isolate": "Show only this", "tree.rename": "Rename", "tree.focus": "Fit to view",
   "tree.group": "Group", "tree.newGroup": "Group", "tree.deleteKey": "Del", "tree.delete": "Delete", "tree.drop": "Rest on the plane", "tree.dropHint": "Moves the assembly until it touches Z = 0",
   "tree.deleted": "{n} parts deleted", "tree.deleted.one": "1 part deleted", "tree.undoHint": "Ctrl Z to undo",
   "tree.updated": "Design updated", "tree.rev.more": " and {n} more", "tree.rev.joint": "Check the joint “{name}”.", "tree.rev.faces": "Loads, measurements or notes of {names} pointed at faces that no longer exist.",

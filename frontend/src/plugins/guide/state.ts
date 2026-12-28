@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { CommandError, run, runJob } from "../../core/api";
 import type { Event } from "../../core/contract.gen";
-import { useStore } from "../../core/store";
+import { type Store, useStore } from "../../core/store";
 
 export type Supply = "buy" | "print" | "cut" | "make";
 export const SUPPLIES: Supply[] = ["buy", "print", "cut", "make"];
@@ -39,6 +39,12 @@ export async function refresh() {
 }
 let timer = 0;
 export const later = () => { clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 60); };
+
+/** Ya hay guía: tiene texto o datos de compra. Que una pieza venga de catálogo no basta. */
+export const created = (s: Store) => {
+  const own = s.document?.ext?.guide as { intro?: string; done?: object } | undefined;
+  return Boolean(own?.intro || Object.keys(own?.done ?? {}).length || Object.values(s.document?.parts ?? {}).some((p) => (p as { purchase?: unknown }).purchase));
+};
 
 export const openGuide = () => { set({ open: true }); void refresh(); };
 export const closeGuide = () => set({ open: false });

@@ -17,7 +17,7 @@ export interface Mode {
 export interface Panel {
   id: string;
   /** left y right apilan secciones; bottom muestra solo la primera; overlay va sobre el visor. */
-  slot: "left" | "right" | "bottom" | "overlay";
+  slot: "left" | "right" | "bottom" | "overlay" | "corner";
   title: string;
   order: number;
   component: ComponentType;
@@ -35,6 +35,8 @@ export interface Panel {
   /** Controles a la derecha del título. */
   actions?: ComponentType;
 }
+/** Botón junto a los bancos para algo que no es un banco, como la guía. Solo sale cuando existe. */
+export interface Extra { id: string; label: string; icon: IconType; order: number; when: (s: Store) => boolean; run: () => void }
 /** Control de la barra flotante de vista. */
 export interface Tool { id: string; order: number; group: string; component: ComponentType; modes?: string[] }
 export interface Action {
@@ -63,6 +65,8 @@ export interface Plugin {
   modes?: () => Mode[];
   panels?: () => Panel[];
   tools?: () => Tool[];
+  /** Botones junto a los bancos de trabajo. */
+  extras?: () => Extra[];
   actions?: () => Action[];
   /** Entradas de este plugin en el menú «+» de la vista sencilla. Se piden cada vez que cambia el proyecto. */
   more?: () => MenuItem[];
@@ -78,8 +82,8 @@ export interface Plugin {
 
 export const definePlugin = (p: Plugin) => p;
 
-export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; actions: Action[]; files: FileHandler[]; more: (() => MenuItem[])[]; over: ComponentType[]; top: ComponentType[]; viewport?: ComponentType }
-export const registry: Registry = { modes: [], panels: [], tools: [], actions: [], files: [], more: [], over: [], top: [] };
+export interface Registry { modes: Mode[]; panels: Panel[]; tools: Tool[]; extras: Extra[]; actions: Action[]; files: FileHandler[]; more: (() => MenuItem[])[]; over: ComponentType[]; top: ComponentType[]; viewport?: ComponentType }
+export const registry: Registry = { modes: [], panels: [], tools: [], extras: [], actions: [], files: [], more: [], over: [], top: [] };
 
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
 
@@ -90,6 +94,7 @@ export function loadPlugins(plugins: Plugin[]) {
       registry.modes.push(...(p.modes?.() ?? []));
       registry.panels.push(...(p.panels?.() ?? []));
       registry.tools.push(...(p.tools?.() ?? []));
+      registry.extras.push(...(p.extras?.() ?? []));
       registry.actions.push(...(p.actions?.() ?? []));
       registry.files.push(...(p.files?.() ?? []));
       if (p.more) registry.more.push(p.more);
@@ -105,6 +110,7 @@ export function loadPlugins(plugins: Plugin[]) {
   registry.modes.sort(byOrder);
   registry.panels.sort(byOrder);
   registry.tools.sort(byOrder);
+  registry.extras.sort(byOrder);
 }
 
 export function matchKeys(keys: string, e: KeyboardEvent): boolean {

@@ -311,24 +311,31 @@ def assign(ctx: Context, p: AssignParams) -> dict[str, Any]:
 
 class PlanParams(Params):
     step: str
+    tool: str | None = Field(None, description="Herramienta, si el paso no tiene gesto")
 
 
 @command("gestures.plan", "Dónde trabaja la herramienta", examples=[{"step": "s_1a2b3c4d"}])
 def plan(ctx: Context, p: PlanParams) -> dict[str, Any]:
     """Para un paso con gesto asignado, dónde apoya la punta en cada pieza (`point`, mm del mundo con la pieza en su sitio), el eje de trabajo hacia fuera
     y el lado por el que entra la mano. `clash_mm` es cuánto se metería el puño en lo ya montado (aproximado): por encima de 8 puede que
-    no quepa una mano de verdad con esa herramienta."""
+    no quepa una mano de verdad con esa herramienta. `hold`: con qué se sujeta por detrás la tuerca o el tornillo mientras tanto."""
     step = get_step(ctx.doc, p.step)
     used = _used(ctx.doc)["steps"].get(step.id)
-    if not used:
-        raise A3DError("no_gesture", f"«{step.title}» no tiene ningún gesto asignado.", hint="Usa gestures.assign.")
-    tool = _used(ctx.doc)["library"][used["gesture"]]["tool"]
+    if not used and not p.tool:
+        raise A3DError("no_gesture", f"«{step.title}» no tiene ningún gesto asignado.", hint="Usa gestures.assign, o da `tool`.")
+    if not used and p.tool not in TOOLS:
+        raise A3DError("tool_unknown", f"No existe la herramienta «{p.tool}».", hint="Mira gestures.tools.", details={"tools": list(TOOLS)})
+    tool = _used(ctx.doc)["library"][used["gesture"]]["tool"] if used else p.tool
     cam = ctx.session.camera
     eye = np.array(cam.position) - np.array(cam.target)
     scale = aim.scale_of(ctx.doc, ctx.geometry)
     out = {pid: aim.target(ctx.doc, ctx.geometry, step, pid, tool, eye if eye.any() else np.array((1.0, -1.25, 0.85)), scale) for pid in step.parts}
+    if not used:
+        for pid, got in out.items():
+            if held := aim.hold(ctx.doc, ctx.geometry, step, pid, eye if eye.any() else np.array((1.0, -1.25, 0.85)), scale):
+                got["hold"] = held
     tight = [ctx.doc.parts[k].name for k, v in out.items() if v["clash_mm"] > 8]
-    return {"step": step.id, "gesture": used["gesture"], "tool": tool, "scale": round(scale, 3), "targets": out,
+    return {"step": step.id, "gesture": used["gesture"] if used else None, "tool": tool, "scale": round(scale, 3), "targets": out,
             "warnings": [f"Hay poco sitio para la mano en «{tight[0]}»" + (f" y {len(tight) - 1} más." if len(tight) > 1 else ".")] if tight else [], "note": NOTE}
 
 

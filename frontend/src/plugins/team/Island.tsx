@@ -1,5 +1,5 @@
 /** La isla del equipo: cerrada, una línea con quién trabaja y en qué; abierta, el equipo entero y cómo pararlo o guiarlo. */
-import { ArrowCounterClockwise, ArrowUUpLeft, CaretDown, ChatTeardropText, CheckCircle, Circle, CircleHalf, HandPalm, PaperPlaneTilt, Pause, Play, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowUUpLeft, CaretDown, ArrowSquareOut, ChatTeardropText, CheckCircle, Circle, CircleHalf, HandPalm, PaperPlaneTilt, Pause, Play, X } from "@phosphor-icons/react";
 import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { run } from "../../core/api";
 import { t } from "../../core/i18n";
@@ -79,7 +79,7 @@ function Row({ member: m, modules, now, stopped }: { member: Member; modules: Mo
   const [telling, setTelling] = useState(false);
   const plan = useStore(planOf);
   const silent = !m.waiting && now - m.called > 120;
-  const state = m.paused ? t("team.isPaused") : m.waiting ? t("team.isWaiting") : silent ? t("team.isSilent", { n: Math.round((now - m.called) / 60) }) : m.doing || t("team.isWorking");
+  const state = m.paused ? t("team.isPaused") : m.waiting ? t(m.role === "workshop" ? "team.isReady" : "team.isWaiting") : silent ? t("team.isSilent", { n: Math.round((now - m.called) / 60) }) : m.doing || t("team.isWorking");
   const when = m.last && ago(m.last.at, now);
   const mine = partsOf(plan, m.name);
   const tell = async (text: string) => {
@@ -91,10 +91,11 @@ function Row({ member: m, modules, now, stopped }: { member: Member; modules: Mo
     <li className="team-row" style={paint(m.color)} data-still={m.paused || m.waiting || silent || undefined}>
       <button type="button" className="team-who" disabled={!mine.length} aria-label={t("team.goTo", { name: m.name })} onClick={() => goTo(mine, m.color)}>
         <Arrow color={m.color} still={m.paused || m.waiting || silent} />
-        <b className="ai-name">{m.name}</b>{m.director && m.name !== t("team.director") && <small>{t("team.director")}</small>}
+        <b className="ai-name">{m.name}</b>{m.director && m.name !== t("team.director") && <small>{t("team.director")}</small>}{m.role && m.role !== "design" && <small>{t(`team.role.${m.role}`)}</small>}
         <span className="team-doing">{state}</span>
       </button>
       <span className="team-acts">
+        {m.bench && <IconButton icon={ArrowSquareOut} label={t("team.bench", { name: m.name })} onClick={() => window.open(m.bench!, "_blank", "noopener")} />}
         <IconButton icon={ArrowCounterClockwise} disabled={!m.last} label={m.last ? t("team.undo", { name: m.name, what: m.last.label }) : t("team.undoNone", { name: m.name })} onClick={() => void run("project.undo", { of: m.name })} />
         <IconButton icon={ChatTeardropText} pressed={telling} label={t("team.tell", { name: m.name })} onClick={() => setTelling(!telling)} />
         {silent && !m.paused

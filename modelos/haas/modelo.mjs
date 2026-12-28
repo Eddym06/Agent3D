@@ -1,5 +1,9 @@
 // haas/modelo.mjs
-// Genera haas/modelo.glb: centro de mecanizado vertical (tipo Haas VF-2 moderna) para Agent3D.
+// Genera haas/modelo.glb: centro de mecanizado vertical (tipo Haas VF-2 actual, 2020+)
+// Segunda ronda: proporción ancha y baja (2250 x 1800), alas por delante de las puertas,
+// panel NGC sobre el ala derecha, ala izquierda con estante/bandeja inclinada, torre oscura
+// que sube/baja con el cabezal, zócalo biselado en dos tramos, salida de viruta rectangular
+// inclinada, tambor blanco del carrusel cubriendo los conos y trasera con armario a la derecha.
 // Ejecutar desde modelos/ con: node haas/modelo.mjs
 
 import * as THREE from "three";
@@ -15,12 +19,11 @@ import {
   extruirX,
   extruirY,
   revolucionZ,
-  revolucionX,
   cilindro,
   cajaRedondeada,
   tuboCurvo,
   addTornilloAllen,
-  addMesaRanurasT,
+  addTornilloHueco,
   addGuiaLinealHGR,
   addPatinLineal,
   addHusilloBolasEje,
@@ -28,11 +31,13 @@ import {
   addBridaMordaza,
   addRejillaVentilacion,
   addPortaherramientasCAT40,
-  addFundaHerramienta,
-  addBrazoDobleCambio,
+  addCarruselParaguas20,
+  addCubiertaTelescopicaZ,
+  addCubiertaTelescopicaY,
   addBoquillaRefrigeranteExacta,
   addSinfinVirutas,
-  addPanelControlBrazo,
+  addPanelControlNGC,
+  addEstanteIzquierdo,
 } from "./piezas.mjs";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
@@ -42,30 +47,23 @@ const OUT_GLB = join(__dir, "modelo.glb");
 // Cotas principales (mm, Z arriba, frente en -Y, suelo z = 0, eje husillo x=0,y=0)
 // ============================================================================
 const D = {
-  // Guías Y (sobre base) y carro saddle
   yRailX: 280,
   zYRailBase: 660,
-  yRailH: 28,           // cima guía Y = 688 (saddle arranca en 691 -> 3 mm holgura limpia)
+  yRailH: 28,
   yRailStart: -410,
   yRailEnd: 380,
 
-  // Mesa (914 x 356, cima en z = 900)
   zTableTop: 900,
-  zTableThick: 72,      // mesa sólida z = 828..900; patines X por debajo z = 801..828
+  zTableThick: 72,
 
-  // Mordaza sobre la mesa (apoyo pieza z = 975, base z = 900)
   zViseTop: 975,
   viseHalfW: 86,
   viseHalfL: 162,
 
-  // Columna de fundición (cara delantera en y = 420, de z = 700 hacia arriba)
   colFrontY: 420,
-  colBackY: 940,
+  colBackY: 960,
   colHalfW: 255,
-  colZBot: 690,
-  colZTop: 2180,
 
-  // Cabezal (nariz z = 1510, baja 508 mm hasta 1002)
   zHeadRef: 1510,
   boquillas: [
     [64, 64, 6],
@@ -74,119 +72,122 @@ const D = {
     [-64, -64, 6],
   ],
 
-  // Cambiador de herramientas lateral (SMTC)
-  armX: -280,
-  armZ: 1490,
-  carouselX: -560,
-  carouselZ: 1860,
-  carouselR: 246,
-  pocketZ: 1600,
+  carouselParkedX: -690,
+  carouselZ: 1395,
+  carouselR: 290,
 };
 
 // ============================================================================
-// 1. BASE (bancada, guías Y, columna con guías Z, bandeja de virutas, sinfín, patas)
+// 1. BASE (bancada, columna de fundición sin torre falsa, tapas telescópicas Z
+//          anchas de 8 láminas, chapas inclinadas claras, faldón frontal de bancada,
+//          sinfín y patas niveladoras visibles)
 // Límites: z >= 0, x ∈ [-950, 950], y ∈ [-760, 1150]
 // ============================================================================
 function buildBase(mats) {
   const col = crearColector();
 
-  // --- 1.1 Patas niveladoras (apoyo exacto en z = 0) ---
+  // --- 1.1 Patas niveladoras visibles (apoyo exacto en z = 0) ---
   const feet = [
-    [-760, -400], [0, -400], [760, -400],
-    [-760, 320],  [0, 320],  [760, 320],
-    [-220, 880],  [220, 880],
+    [-760, -520], [-280, -520], [280, -520], [760, -520],
+    [-760, 320],  [0, 320],     [760, 320],
+    [-220, 900],  [220, 900],
   ];
   for (const [fx, fy] of feet) {
-    const pad = cilindro(46, 52, 18, "z", 18);
-    pad.translate(fx, fy, 9);
+    const pad = cilindro(50, 56, 20, "z", 16);
+    pad.translate(fx, fy, 10);
     col.add(mats.rubber, pad);
-    const nut = cilindro(26, 26, 12, "z", 6);
-    nut.translate(fx, fy, 24);
+    const nut = cilindro(28, 28, 14, "z", 6);
+    nut.translate(fx, fy, 27);
     col.add(mats.darkMetal, nut);
-    const stem = cilindro(18, 18, 18, "z", 12);
-    stem.translate(fx, fy, 39);
+    const stem = cilindro(20, 20, 24, "z", 12);
+    stem.translate(fx, fy, 46);
     col.add(mats.groundSteel, stem);
   }
 
-  // --- 1.2 Zócalo inferior de bancada y bandeja inclinada de virutas ---
-  const plinth = cajaRedondeada(1640, 820, 72, 14, 2);
-  plinth.translate(0, -40, 82);
+  // --- 1.2 Zócalo inferior de bancada y cuerpo de fundición ---
+  const plinth = cajaRedondeada(1840, 920, 74, 14, 2);
+  plinth.translate(0, -40, 94);
   col.add(mats.castIronDark, plinth);
 
-  // Cuerpo de fundición bajo la zona de mecanizado
-  const bedMain = cajaRedondeada(1060, 860, 540, 16, 2);
-  bedMain.translate(0, 10, 388);
+  const bedMain = cajaRedondeada(1060, 860, 510, 16, 2);
+  bedMain.translate(0, 20, 384);
   col.add(mats.castIron, bedMain);
 
-  // Nervaduras laterales de la bancada (solo debajo de z = 656)
+  // Nervaduras laterales de la bancada
   for (const rx of [-530, 530]) {
     for (const ry of [-310, -100, 110, 320]) {
-      const rib = cajaRedondeada(26, 42, 420, 4, 1);
-      rib.translate(rx, ry, 390);
+      const rib = cajaRedondeada(26, 42, 400, 4, 1);
+      rib.translate(rx, ry, 384);
       col.add(mats.castIronDark, rib);
     }
   }
 
-  // Bandeja de virutas inclinada a ambos lados (escurre hacia la canaleta delantera en y = -280)
+  // --- 1.3 Chapas claras inclinadas hacia el canal de viruta (fotos 07, 08, 10) ---
   for (const sx of [-1, 1]) {
-    const trayProf = new THREE.Shape();
-    trayProf.moveTo(-490, 160);
-    trayProf.lineTo(-220, 130);
-    trayProf.lineTo(360, 310);
-    trayProf.lineTo(360, 345);
-    trayProf.lineTo(-220, 175);
-    trayProf.lineTo(-490, 200);
-    trayProf.closePath();
-    const trayGeo = extruirX(trayProf, 310, 3, 1, 4);
-    trayGeo.translate(sx * 680, 0, 0);
-    col.add(mats.shellCharcoal, trayGeo);
+    const slopeProf = new THREE.Shape();
+    slopeProf.moveTo(-510, 160);
+    slopeProf.lineTo(-220, 120);
+    slopeProf.lineTo(395, 360);
+    slopeProf.lineTo(395, 392);
+    slopeProf.lineTo(-220, 152);
+    slopeProf.lineTo(-510, 192);
+    slopeProf.closePath();
+    const slopeGeo = extruirX(slopeProf, 380, 3, 1, 4);
+    slopeGeo.translate(sx * 725, 0, 0);
+    col.add(mats.shellLight, slopeGeo);
   }
 
-  // Canaleta del sinfín de virutas en la parte delantera inferior (y = -280, z = 115..275)
-  const troughBot = cajaRedondeada(1660, 165, 22, 4, 1);
-  troughBot.translate(0, -280, 126);
+  // Faldón frontal que tapa la bancada y guías/tornillos por delante (punto 9)
+  const frontBedApron = cajaRedondeada(1820, 42, 410, 6, 1);
+  frontBedApron.translate(0, -490, 470); // z ∈ [265, 675], conectado al zócalo
+  col.add(mats.shellCharcoal, frontBedApron);
+  const frontBedLip = cajaRedondeada(1820, 110, 24, 4, 1);
+  frontBedLip.translate(0, -456, 668);
+  col.add(mats.shellCharcoal, frontBedLip);
+
+  // Chapa inclinada bajo el centro para guiar virutas al sinfín
+  const centerPan = cajaRedondeada(980, 280, 16, 3, 1);
+  centerPan.rotateX(-0.34);
+  centerPan.translate(0, -145, 588);
+  col.add(mats.shellCharcoal, centerPan);
+
+  // Canaleta y sinfín helicoidal de virutas (y = -340)
+  const troughBot = cajaRedondeada(1840, 170, 22, 4, 1);
+  troughBot.translate(0, -340, 128);
   col.add(mats.castIronDark, troughBot);
-  const troughFront = cajaRedondeada(1660, 22, 160, 4, 1);
-  troughFront.translate(0, -356, 200);
+  const troughFront = cajaRedondeada(1840, 20, 160, 4, 1);
+  troughFront.translate(0, -418, 202);
   col.add(mats.shellDark, troughFront);
-  const troughBack = cajaRedondeada(1660, 22, 150, 4, 1);
-  troughBack.translate(0, -204, 195);
+  const troughBack = cajaRedondeada(1840, 20, 150, 4, 1);
+  troughBack.translate(0, -262, 196);
   col.add(mats.shellDark, troughBack);
 
-  // Sinfín helicoidal real + tubo de salida por el lado derecho (x hasta 944 <= 950)
   addSinfinVirutas(col, mats, {
-    xStart: -760,
-    xEnd: 880,
-    y: -280,
+    xStart: -880,
+    xEnd: 820,
+    y: -340,
     z: 196,
     rShaft: 16,
-    rFlight: 54,
-    pitch: 112,
+    rFlight: 50,
+    pitch: 115,
   });
 
-  // Boca / canaleta de salida de virutas a la derecha (x = 760..944)
-  const chute = cajaRedondeada(190, 146, 136, 10, 2);
-  chute.translate(850, -280, 202);
-  col.add(mats.shellCharcoal, chute);
-  const chuteLip = cajaRedondeada(28, 128, 18, 3, 1);
-  chuteLip.translate(932, -280, 142);
-  col.add(mats.shellDark, chuteLip);
-  // Motor del sinfín en el extremo izquierdo
+  // Motor del sinfín en el extremo derecho
   addServoMotor(col, mats, {
     axis: "x",
-    dir: -1,
-    cx: -780,
-    cy: -280,
+    dir: 1,
+    cx: 850,
+    cy: -340,
     cz: 196,
-    radius: 42,
-    length: 110,
-    flangeSize: 94,
+    radius: 38,
+    length: 98,
+    flangeSize: 88,
   });
 
-  // --- 1.3 Guías lineales Y sobre la bancada (cima en z = 688) ---
+  // --- 1.4 Guías lineales Y sobre la bancada (cima z = 688) ---
   for (const sx of [-1, 1]) {
-    const pad = cajaRedondeada(64, 820, 10, 2, 1);
-    pad.translate(sx * D.yRailX, -15, D.zYRailBase - 5);
+    const pad = cajaRedondeada(64, 800, 10, 2, 1);
+    pad.translate(sx * D.yRailX, -10, D.zYRailBase - 5);
     col.add(mats.castIronDark, pad);
 
     addGuiaLinealHGR(col, mats, {
@@ -200,67 +201,63 @@ function buildBase(mats) {
       height: D.yRailH,
       boltStep: 68,
     });
-
-    // Topes de carrera
-    for (const ey of [D.yRailStart - 16, D.yRailEnd + 16]) {
-      const stop = cajaRedondeada(46, 22, 34, 3, 1);
-      stop.translate(sx * D.yRailX, ey, D.zYRailBase + 12);
-      col.add(mats.rubber, stop);
-    }
   }
 
-  // Husillo de bolas central del eje Y y soportes
   addHusilloBolasEje(col, mats, {
     axis: "y",
-    start: -410,
-    end: 375,
+    start: -400,
+    end: 370,
     cx: 0,
     cz: 636,
     rCore: 16,
     rCrest: 20,
     pitch: 14,
   });
-  for (const sy of [-426, 392]) {
-    const blk = cajaRedondeada(68, 42, 68, 4, 2);
+  for (const sy of [-416, 386]) {
+    const blk = cajaRedondeada(68, 40, 66, 4, 2);
     blk.translate(0, sy, 636);
     col.add(mats.darkMetal, blk);
   }
-  addServoMotor(col, mats, {
-    axis: "y",
-    dir: -1,
-    cx: 0,
-    cy: -446,
-    cz: 636,
-    radius: 42,
-    length: 112,
-    flangeSize: 96,
+
+  // Cubierta telescópica de acero inoxidable en eje Y (tapa guías y husillo Y bajo la mesa, z <= 684 < 690)
+  addCubiertaTelescopicaY(col, mats, {
+    yStart: -418,
+    yEnd: 382,
+    width: 650,
+    zTop: 684,
+    leaves: 6,
   });
 
-  // --- 1.4 Columna de fundición trasera (cara delantera en y = 420, z = 690..2180) ---
-  // Base de la columna (conecta con bancada en z = 48..700)
-  const colFoot = cajaRedondeada(580, 520, 660, 18, 2);
-  colFoot.translate(0, 680, 372);
+  // --- 1.5 Columna de fundición trasera (cara delantera en y = 420) ---
+  // Sobresale limpiamente por detrás de enclosure (y hasta 1040) para la vista trasera (punto 10),
+  // pero en ALTURA queda contenida (z <= 1830) para que solo la torre de `head` asome por encima!
+  const colFoot = cajaRedondeada(560, 620, 660, 18, 2);
+  colFoot.translate(0, 730, 380);
   col.add(mats.castIronDark, colFoot);
 
-  // Cuerpo vertical esculpido de la columna (cara delantera EXACTA en y = 420)
-  const colBody = cajaRedondeada(510, 520, 1490, 22, 2);
-  colBody.translate(0, 680, 1435); // y: 420..940, z: 690..2180
-  col.add(mats.castIron, colBody);
+  const colBody = cajaRedondeada(510, 620, 1140, 22, 2);
+  colBody.translate(0, 730, 1250); // y: 420..1040, z: 680..1820
+  col.add(mats.shellCharcoal, colBody);
 
-  // Nervios laterales horizontales de rigidez de la columna
-  for (let rz = 920; rz <= 1980; rz += 260) {
-    const rib = cajaRedondeada(548, 360, 32, 6, 1);
-    rib.translate(0, 680, rz);
+  // Tapa superior plana de la columna (discreta al nivel del techo)
+  const colCap = cajaRedondeada(490, 560, 36, 10, 2);
+  colCap.translate(0, 740, 1828);
+  col.add(mats.darkMetal, colCap);
+
+  // Nervaduras laterales de la columna
+  for (let rz = 900; rz <= 1620; rz += 240) {
+    const rib = cajaRedondeada(542, 420, 30, 6, 1);
+    rib.translate(0, 730, rz);
     col.add(mats.castIronDark, rib);
   }
 
-  // Guías lineales verticales Z sobre la cara delantera de la columna (y = 398..420)
+  // Guías lineales verticales Z sobre la columna (y = 398..420)
   for (const sx of [-1, 1]) {
     addGuiaLinealHGR(col, mats, {
       axis: "z",
       topDir: "-y",
-      start: 960,
-      end: 2140,
+      start: 900,
+      end: 1790,
       cx: sx * 155,
       cy: D.colFrontY,
       width: 34,
@@ -269,350 +266,377 @@ function buildBase(mats) {
     });
   }
 
-  // Husillo de bolas vertical Z centrado en x = 0, y = 400
-  addHusilloBolasEje(col, mats, {
-    axis: "z",
-    start: 1020,
-    end: 2160,
+  // Cubierta telescópica ANCHA de acero inoxidable en el eje Z (12 láminas finas escalonadas)
+  addCubiertaTelescopicaZ(col, mats, {
     cx: 0,
-    cy: 400,
-    rCore: 16,
-    rCrest: 20,
-    pitch: 14,
+    frontY: 414,
+    width: 396,
+    zBot: 760,
+    zTop: 1790,
+    leaves: 12,
   });
 
-  // Soporte superior del husillo Z y servomotor Z en la cima de la columna
-  const zTopBlk = cajaRedondeada(180, 160, 48, 8, 2);
-  zTopBlk.translate(0, 490, 2195);
-  col.add(mats.darkMetal, zTopBlk);
+  // Servomotor Z compacto escondido en la parte trasera superior de la columna
   addServoMotor(col, mats, {
     axis: "z",
     dir: 1,
     cx: 0,
-    cy: 490,
-    cz: 2218,
-    radius: 52,
-    length: 140,
-    flangeSize: 112,
+    cy: 780,
+    cz: 1850,
+    radius: 44,
+    length: 96,
+    flangeSize: 96,
   });
 
   return col.buildGroup("base", [0, 0, 0]);
 }
 
 // ============================================================================
-// 2. ENCLOSURE (laterales, trasera, armario eléctrico, luz interior; SIN techo)
-// Límites: z ∈ [0, 2300], x ∈ [-1120, 1120], y ∈ [-800, 1150]
-// Frente de enclosure se detiene en y = -552 para dejar 8 mm limpio ante front (y <= -560).
+// 2. ENCLOSURE (ancha y baja ~2250 x 1800, trasera con armario claro a la derecha,
+//               columna oscura en medio y depósito bajo; salida de viruta rectangular
+//               inclinada grande a la izquierda; paredes interiores claras inclinadas)
+// Límites: z ∈ [0, 1850], x ∈ [-1300, 1200], y ∈ [-900, 1250]
 // ============================================================================
 function buildEnclosure(mats) {
   const col = crearColector();
-  const wallT = 48;
-  const xIn = 875;
+  const wallT = 45;
+  const xLeftIn = -1080;  // outer x = -1125 (ancho total = 2250 mm exacto!)
+  const xRightIn = 1080;  // outer x = +1125
   const yFront = -552;
   const yBack = 980;
   const lenY = yBack - yFront;
   const midY = (yFront + yBack) / 2;
+  const roofZ = 1800;     // baja y ancha como la VF-2 real (punto 1)
 
-  // --- 2.1 Paredes laterales izquierda y derecha (sin techo sobre la zona de trabajo) ---
-  for (const sx of [-1, 1]) {
-    const cx = sx * (xIn + wallT / 2); // ±899 (outer ±923)
+  // --- 2.1 Paredes laterales izquierda y derecha + zócalo en dos tramos ---
+  for (const [sx, xIn] of [[-1, xLeftIn], [1, xRightIn]]) {
+    const cx = xIn + sx * (wallT / 2);
 
-    // Faldón inferior gris oscuro carbón (z = 0..760)
-    const lowWall = cajaRedondeada(wallT, lenY, 760, 8, 2);
-    lowWall.translate(cx, midY, 380);
+    // Tramo inferior retraído (z = 50..120)
+    const kickSide = cajaRedondeada(wallT - 6, lenY - 40, 72, 6, 1);
+    kickSide.translate(cx - sx * 12, midY + 10, 86);
+    col.add(mats.darkMetal, kickSide);
+
+    // Tramo superior del zócalo gris oscuro (z = 120..520)
+    const lowWall = cajaRedondeada(wallT, lenY, 400, 8, 2);
+    lowWall.translate(cx, midY, 320);
     col.add(mats.shellCharcoal, lowWall);
 
-    // Chapa superior clara (z = 760..2220)
-    const upWall = cajaRedondeada(wallT, lenY, 1460, 8, 2);
-    upWall.translate(cx, midY, 1490);
+    // Panel superior gris muy claro satinado (z = 520..1760)
+    const upWall = cajaRedondeada(wallT, lenY, roofZ - 560, 8, 2);
+    upWall.translate(cx, midY, 520 + (roofZ - 560) * 0.5);
     col.add(mats.shellLight, upWall);
 
-    // Acento rojo oscuro horizontal a lo largo del lateral (misma línea estética que front)
-    const stripe = cajaRedondeada(6, lenY - 40, 24, 2, 1);
-    stripe.translate(sx * (xIn + wallT + 2), midY, 762);
-    col.add(mats.redStripe, stripe);
-
-    // Marco superior oscuro perimetral (corona) — NO cierra el techo
-    const topRail = cajaRedondeada(wallT + 24, lenY, 64, 8, 2);
-    topRail.translate(sx * (xIn + wallT / 2 + 4), midY, 2248);
+    // Corona superior gris carbón (z = 1760..1800, SIN techo sobre la zona de trabajo)
+    const topRail = cajaRedondeada(wallT + 14, lenY, 42, 6, 2);
+    topRail.translate(cx + sx * 3, midY, roofZ - 20);
     col.add(mats.shellCharcoal, topRail);
 
-    // Ventana lateral de servicio embutida oscura (decorativa industrial en panel)
-    const sideWinFrame = cajaRedondeada(14, 520, 620, 12, 2);
-    sideWinFrame.translate(sx * (xIn + wallT + 4), -40, 1460);
+    // Gran ventana lateral de servicio oscura
+    const sideWinFrame = cajaRedondeada(14, 580, 680, 12, 2);
+    sideWinFrame.translate(xIn + sx * (wallT + 3), -40, 1180);
     col.add(mats.shellCharcoal, sideWinFrame);
-    const sideWinPane = cajaRedondeada(6, 460, 560, 6, 1);
-    sideWinPane.translate(sx * (xIn + wallT + 10), -40, 1460);
-    col.add(mats.shellDark, sideWinPane);
+    const sideWinPane = cajaRedondeada(6, 520, 620, 6, 1);
+    sideWinPane.translate(xIn + sx * (wallT + 9), -40, 1180);
+    col.add(mats.darkMetal, sideWinPane);
 
     // Rejilla de ventilación lateral trasera
     addRejillaVentilacion(col, mats, {
-      x: sx * (xIn + wallT + 6),
+      x: xIn + sx * (wallT + 5),
       y: 620,
-      z: 1460,
-      width: 340,
-      height: 520,
-      count: 10,
+      z: 1180,
+      width: 320,
+      height: 440,
+      count: 8,
       axis: "x",
       depth: 8,
     });
 
-    // Barra LED de iluminación interior en la parte alta
-    const ledHousing = cajaRedondeada(22, 680, 24, 4, 1);
-    ledHousing.translate(sx * (xIn - 14), -120, 2060);
+    // Barra LED de iluminación interior en la parte alta (adelantada para librar changer)
+    const ledHousing = cajaRedondeada(20, 560, 22, 4, 1);
+    ledHousing.translate(xIn - sx * 12, -160, 1715);
     col.add(mats.shellCharcoal, ledHousing);
-    const ledBar = cajaRedondeada(10, 640, 14, 2, 1);
-    ledBar.translate(sx * (xIn - 24), -120, 2054);
+    const ledBar = cajaRedondeada(10, 520, 12, 2, 1);
+    ledBar.translate(xIn - sx * 22, -160, 1710);
     col.add(mats.ledStrip, ledBar);
+
+    // Pared interior clara inclinada que baja al canal de viruta (punto 9)
+    const linerProf = new THREE.Shape();
+    linerProf.moveTo(0, 0);
+    linerProf.lineTo(130, 0);
+    linerProf.lineTo(0, 260);
+    linerProf.closePath();
+    const linerGeo = extruirY(linerProf, lenY - 80, 2, 1, 4);
+    if (sx > 0) linerGeo.rotateZ(Math.PI);
+    linerGeo.translate(xIn - sx * 2, midY, 505);
+    col.add(mats.shellLight, linerGeo);
   }
 
-  // --- 2.2 Pared trasera completa ---
-  const backLow = cajaRedondeada((xIn + wallT) * 2, wallT, 760, 8, 2);
-  backLow.translate(0, yBack, 380);
-  col.add(mats.shellCharcoal, backLow);
-  const backUp = cajaRedondeada((xIn + wallT) * 2, wallT, 1460, 8, 2);
-  backUp.translate(0, yBack, 1490);
-  col.add(mats.shellLight, backUp);
-  const backTop = cajaRedondeada((xIn + wallT + 12) * 2, wallT + 20, 64, 8, 2);
-  backTop.translate(0, yBack, 2248);
-  col.add(mats.shellCharcoal, backTop);
+  // --- 2.2 Pared trasera con dos mitades flanqueando la columna oscura (punto 10) ---
+  // Izquierda (x: -1125..-265), Derecha (x: 265..1125) para que la columna oscura sobresalga!
+  for (const [x0, x1] of [[-1125, -265], [265, 1125]]) {
+    const w = x1 - x0;
+    const cx = (x0 + x1) * 0.5;
+    const backLow = cajaRedondeada(w, wallT, 480, 8, 2);
+    backLow.translate(cx, yBack, 280);
+    col.add(mats.shellCharcoal, backLow);
+    const backUp = cajaRedondeada(w, wallT, roofZ - 540, 8, 2);
+    backUp.translate(cx, yBack, 520 + (roofZ - 540) * 0.5);
+    col.add(mats.shellLight, backUp);
+    const backTop = cajaRedondeada(w + 8, wallT + 14, 42, 6, 2);
+    backTop.translate(cx, yBack, roofZ - 20);
+    col.add(mats.shellCharcoal, backTop);
+  }
+  // Dintel superior trasero fino que une las dos mitades por detrás de la columna
+  const backHeader = cajaRedondeada(540, wallT, 60, 6, 1);
+  backHeader.translate(0, yBack + 70, roofZ - 32);
+  col.add(mats.shellCharcoal, backHeader);
 
-  // Pequeña repisa trasera que refuerza las paredes (no tapa la zona de trabajo y <= 980)
-  const rearLedge = cajaRedondeada((xIn + wallT) * 2, 180, 48, 6, 1);
-  rearLedge.translate(0, yBack - 90, 2250);
-  col.add(mats.shellCharcoal, rearLedge);
+  // --- 2.3 Armario eléctrico CLARO a la derecha en la trasera (punto 10) ---
+  // Ocupa x ∈ [290, 1020], y ∈ [1005, 1185], z ∈ [480, 1740]
+  const elecCab = cajaRedondeada(730, 178, 1260, 12, 2);
+  elecCab.translate(655, 1094, 1110);
+  col.add(mats.shellLight, elecCab);
+  const elecTrim = cajaRedondeada(742, 16, 1270, 6, 1);
+  elecTrim.translate(655, 1012, 1110);
+  col.add(mats.shellCharcoal, elecTrim);
 
-  // --- 2.3 Armario eléctrico trasero (y = 1004..1142 <= 1150) ---
-  const elecCab = cajaRedondeada(1060, 126, 1820, 14, 2);
-  elecCab.translate(0, 1060, 1120);
-  col.add(mats.shellCharcoal, elecCab);
-
-  // Dos puertas del armario eléctrico con manillas y rejillas
-  for (const sx of [-1, 1]) {
-    const door = cajaRedondeada(490, 12, 1700, 6, 2);
-    door.translate(sx * 255, 1128, 1120);
-    col.add(mats.shellLightMid, door);
-
-    const handle = cajaRedondeada(22, 18, 140, 4, 1);
-    handle.translate(sx * 60, 1134, 1140);
-    col.add(mats.shellDark, handle);
-
+  // Dos hojas del armario eléctrico con cierre y rejillas
+  for (const dx of [-175, 175]) {
+    const seam = cajaRedondeada(6, 6, 1180, 1, 1);
+    seam.translate(655 + (dx < 0 ? 0 : 0), 1185, 1110);
+    if (dx < 0) col.add(mats.darkMetal, seam);
+    const latch = cajaRedondeada(18, 16, 108, 3, 1);
+    latch.translate(655 + (dx < 0 ? -42 : 42), 1190, 1130);
+    col.add(mats.darkMetal, latch);
     addRejillaVentilacion(col, mats, {
-      x: sx * 255,
-      y: 1134,
-      z: 620,
-      width: 320,
-      height: 280,
-      count: 7,
+      x: 655 + dx,
+      y: 1186,
+      z: 710,
+      width: 240,
+      height: 220,
+      count: 6,
       axis: "y",
       depth: 6,
     });
   }
-
-  // Interruptor seccionador rojo/amarillo en el lateral del armario eléctrico
-  const discPlate = cajaRedondeada(76, 10, 76, 6, 1);
-  discPlate.translate(-380, 1132, 1520);
-  col.add(mats.shellLight, discPlate);
-  const discHandle = cajaRedondeada(18, 14, 64, 3, 1);
-  discHandle.translate(-380, 1138, 1520);
+  // Interruptor seccionador rojo en el armario eléctrico
+  const discPlate = cajaRedondeada(66, 10, 66, 5, 1);
+  discPlate.translate(930, 1187, 1460);
+  col.add(mats.groundSteel, discPlate);
+  const discHandle = cajaRedondeada(16, 16, 54, 3, 1);
+  discHandle.translate(930, 1194, 1460);
   col.add(mats.redStripe, discHandle);
 
-  // --- 2.4 Carenado lateral exterior del cambiador (lado izquierdo, y ∈ [-552, 220]) ---
-  const smtcBay = cajaRedondeada(120, 740, 1080, 16, 2);
-  smtcBay.translate(-975, -160, 1660);
-  col.add(mats.shellCharcoal, smtcBay);
+  // --- 2.4 Depósito bajo de refrigerante en la trasera (punto 10) ---
+  const tank = cajaRedondeada(1220, 210, 390, 14, 2);
+  tank.translate(-40, 1105, 225); // x: -650..570, y: 1000..1210, z: 30..420
+  col.add(mats.shellCharcoal, tank);
+  const tankLid = cajaRedondeada(1240, 224, 26, 6, 1);
+  tankLid.translate(-40, 1105, 424);
+  col.add(mats.darkMetal, tankLid);
+  // Bomba de refrigerante vertical sobre el depósito (lado izquierdo)
+  const pump = cilindro(54, 58, 170, "z", 18);
+  pump.translate(-520, 1105, 515);
+  col.add(mats.darkMetal, pump);
+
+  // --- 2.5 Salida de viruta rectangular oscura inclinada a la izquierda (punto 7) ---
+  // Sale del zócalo y sube inclinada ~700 mm hacia fuera con boca hacia abajo (fotos 01 y 03).
+  // Límite estricto de enclosure: x >= -1300!
+  const chuteTube = cajaRedondeada(88, 134, 680, 8, 2);
+  chuteTube.rotateY(-0.34);
+  chuteTube.translate(-1142, -370, 480);
+  col.add(mats.shellCharcoal, chuteTube);
+
+  // Boca rectangular superior mirando hacia abajo (x ∈ [-1291, -1197], dentro de -1300!)
+  const chuteHood = cajaRedondeada(94, 152, 164, 8, 2);
+  chuteHood.translate(-1244, -370, 795);
+  col.add(mats.shellCharcoal, chuteHood);
+  const chuteLip = cajaRedondeada(80, 130, 24, 4, 1);
+  chuteLip.translate(-1252, -370, 706);
+  col.add(mats.darkMetal, chuteLip);
 
   return col.buildGroup("enclosure", [0, 0, 0]);
 }
 
 // ============================================================================
-// 3. FRONT (panel frontal con hueco x∈[-500,500], cubierta cambiador, panel en brazo)
-// Límites: z ∈ [0, 2300], x ∈ [-1120, 1350], y ∈ [-1150, -560]
-// Todo el frontal queda en y <= -564 y detrás de y = -734 para librar las puertas.
+// 3. FRONT (ancho 2250 x alto 1800; alas claras POR DELANTE de las puertas con
+//           bolsillo hueco para que entren al abrirse 480 mm; zócalo en dos tramos
+//           con chaflanes y faldón; panel NGC en ala derecha; estante/bandeja en izquierda)
+// Límites: z ∈ [0, 1950], x ∈ [-1250, 1250], y ∈ [-1250, -560]
 // ============================================================================
 function buildFront(mats) {
   const col = crearColector();
-  const faceD = 160;
-  const yCenter = -648; // y ∈ [-728, -568]
 
-  // --- 3.1 Cuerpo frontal principal con hueco redondeado para las puertas ---
-  // Hueco: x ∈ [-500, 500], z ∈ [810, 2060]
-  // Con extruirY(bevel=6), el contorno se expande 6 mm -> altura 2248 centrada en z=1136 => z ∈ [6, 2266].
-  const frontShape = rectRedondeado(1848, 2248, 24);
-  frontShape.holes.push(huecoRectRedondeado(0, 299, 1000, 1250, 28));
-  const frontGeo = extruirY(frontShape, faceD, 6, 2, 12);
-  frontGeo.translate(0, yCenter, 1136);
-  col.add(mats.shellLight, frontGeo);
+  // --- 3.1 Zócalo gris oscuro en dos tramos con borde inferior metido y esquinas en chaflán (punto 6) ---
+  // Tramo inferior retraído (z = 0..115)
+  const kickProf = new THREE.Shape();
+  kickProf.moveTo(-1040, -790);
+  kickProf.lineTo(1040, -790);
+  kickProf.lineTo(1090, -740);
+  kickProf.lineTo(1090, -570);
+  kickProf.lineTo(-1090, -570);
+  kickProf.lineTo(-1090, -740);
+  kickProf.closePath();
+  const kickGeo = extruirZ(kickProf, 112, 4, 1, 4);
+  kickGeo.translate(0, 0, 2);
+  col.add(mats.darkMetal, kickGeo);
 
-  // --- 3.2 Faldón inferior gris oscuro carbón (z = 0..760) ---
-  const skirt = cajaRedondeada(1876, faceD + 6, 756, 12, 2);
-  skirt.translate(0, yCenter, 378);
-  col.add(mats.shellCharcoal, skirt);
+  // Tramo superior del zócalo (z = 115..520) con esquinas en chaflán
+  const plinthProf = new THREE.Shape();
+  plinthProf.moveTo(-1085, -920);
+  plinthProf.lineTo(1085, -920);
+  plinthProf.lineTo(1125, -880);
+  plinthProf.lineTo(1125, -568);
+  plinthProf.lineTo(-1125, -568);
+  plinthProf.lineTo(-1125, -880);
+  plinthProf.closePath();
+  const plinthGeo = extruirZ(plinthProf, 404, 8, 2, 6);
+  plinthGeo.translate(0, 0, 114);
+  col.add(mats.shellCharcoal, plinthGeo);
 
-  // Zócalo oscuro retraído bajo el frontal
-  const kick = cajaRedondeada(1860, faceD + 2, 140, 6, 1);
-  kick.translate(0, yCenter + 2, 70);
-  col.add(mats.shellDark, kick);
-
-  // Detalle realista en el faldón inferior: 2 tapas de servicio biseladas + rejilla inferior + manómetro
-  for (const sx of [-1, 1]) {
-    const svcPanel = cajaRedondeada(720, 10, 440, 14, 2);
-    svcPanel.translate(sx * 460, -731, 440);
-    col.add(mats.shellDark, svcPanel);
-    const svcInset = cajaRedondeada(690, 8, 410, 10, 2);
-    svcInset.translate(sx * 460, -733, 440);
-    col.add(mats.shellCharcoal, svcInset);
-    const svcHandle = cajaRedondeada(110, 10, 18, 4, 1);
-    svcHandle.translate(sx * 195, -735, 595);
-    col.add(mats.groundSteel, svcHandle);
-    addRejillaVentilacion(col, mats, {
-      x: sx * 460,
-      y: -739,
-      z: 300,
-      width: 480,
-      height: 110,
-      count: 4,
-      axis: "y",
-      depth: 4,
-    });
-  }
-  // Pequeña consola central de mirilla / filtro de aire entre las tapas de servicio
-  const airGaugeBg = cilindro(24, 24, 8, "y", 20);
-  airGaugeBg.translate(0, -734, 590);
-  col.add(mats.groundSteel, airGaugeBg);
-  const airGaugeFace = cilindro(18, 18, 9, "y", 20);
-  airGaugeFace.translate(0, -735, 590);
-  col.add(mats.shellLight, airGaugeFace);
-  const airNeedle = cajaRedondeada(14, 3, 3, 0.5, 1);
-  airNeedle.translate(4, -739, 594);
-  col.add(mats.redStripe, airNeedle);
-
-  // Franja roja oscura de acento horizontal (marca de estilo industrial, sin logos)
-  const midStripeL = cajaRedondeada(410, 8, 28, 2, 1);
-  midStripeL.translate(-715, -731, 762);
-  col.add(mats.redStripe, midStripeL);
-  const midStripeR = cajaRedondeada(410, 8, 28, 2, 1);
-  midStripeR.translate(715, -731, 762);
-  col.add(mats.redStripe, midStripeR);
-
-  // Corona superior gris oscuro carbón (z = 2135..2290)
-  const crown = cajaRedondeada(1890, faceD + 16, 155, 16, 2);
-  crown.translate(0, yCenter, 2212);
-  col.add(mats.shellCharcoal, crown);
-
-  // Acento rojo en la corona superior (sin texto ni nombre)
-  const crownStripe = cajaRedondeada(1640, 6, 16, 2, 1);
-  crownStripe.translate(0, -736, 2158);
-  col.add(mats.redStripe, crownStripe);
-
-  // Marco oscuro perimetral del hueco de las puertas (detrás de y = -735)
-  const topTrim = cajaRedondeada(1060, 26, 40, 4, 1);
-  topTrim.translate(0, -722, 2076);
-  col.add(mats.shellDark, topTrim);
-  const botTrim = cajaRedondeada(1060, 26, 36, 4, 1);
-  botTrim.translate(0, -722, 796);
-  col.add(mats.shellDark, botTrim);
-  for (const sx of [-1, 1]) {
-    const sideTrim = cajaRedondeada(34, 24, 1290, 4, 1);
-    sideTrim.translate(sx * 512, -722, 1436);
-    col.add(mats.shellDark, sideTrim);
+  // Dos registros empotrados sutiles en el zócalo (como en foto 01)
+  for (const rx of [-580, 580]) {
+    const hatch = cajaRedondeada(260, 8, 120, 4, 1);
+    hatch.translate(rx, -921, 250);
+    col.add(mats.darkMetal, hatch);
   }
 
-  // Guías / rieles correderos de las puertas integrados al frontal (y ∈ [-736, -724])
-  const upperTrack = cajaRedondeada(1820, 14, 26, 3, 1);
-  upperTrack.translate(0, -730, 2116);
+  // Faldón que sobresale delante de las puertas (z = 518..762, x ∈ [-520, 520])
+  const doorApron = cajaRedondeada(1040, 180, 244, 10, 2);
+  doorApron.translate(0, -836, 640); // y ∈ [-926, -746]
+  col.add(mats.shellCharcoal, doorApron);
+  // Vierteaguas de acero inoxidable bajo el marco de puertas (debajo de door en z=780)
+  const sill = cajaRedondeada(1036, 196, 20, 3, 1);
+  sill.translate(0, -838, 762);
+  col.add(mats.groundSteel, sill);
+
+  // --- 3.2 Pared trasera del marco de puertas (y ∈ [-732, -568], DETRÁS de los bolsillos) ---
+  // Hueco exacto para la zona de trabajo: x ∈ [-500, 500], z ∈ [776, 1752]
+  const bayShape = rectRedondeado(2250, 1280, 16);
+  bayShape.holes.push(huecoRectRedondeado(0, 104, 1000, 976, 16));
+  const bayGeo = extruirY(bayShape, 164, 4, 2, 8);
+  bayGeo.translate(0, -650, 1160); // z ∈ [520, 1800], y ∈ [-732, -568]
+  col.add(mats.shellCharcoal, bayGeo);
+
+  // Rieles correderos integrados al frontal detrás de las puertas (y = -736)
+  const upperTrack = cajaRedondeada(2020, 14, 24, 3, 1);
+  upperTrack.translate(0, -736, 1762);
   col.add(mats.darkMetal, upperTrack);
-  const lowerTrack = cajaRedondeada(1820, 14, 24, 3, 1);
-  lowerTrack.translate(0, -730, 774);
+  const lowerTrack = cajaRedondeada(2020, 14, 20, 3, 1);
+  lowerTrack.translate(0, -736, 766);
   col.add(mats.darkMetal, lowerTrack);
 
-  // --- 3.3 Cubierta frontal izquierda del cambiador de herramientas ---
-  const smtcFront = cajaRedondeada(140, 140, 1140, 18, 2);
-  smtcFront.translate(-995, -640, 1680);
-  col.add(mats.shellCharcoal, smtcFront);
-  const smtcCap = cajaRedondeada(96, 10, 860, 8, 1);
-  smtcCap.translate(-995, -714, 1680);
-  col.add(mats.shellLightMid, smtcCap);
+  // --- 3.3 Alas laterales claras POR DELANTE de las puertas (punto 2) ---
+  // Ala izquierda: x ∈ [-1125, -510]; ala derecha: x ∈ [510, 1125]; z ∈ [520, 1800]
+  // Cara exterior en y = -936, cara interior trasera en y = -838 (bolsillo libre en y ∈ [-838, -732]!).
+  for (const sx of [-1, 1]) {
+    const wingW = 615;
+    const wingCx = sx * 817.5;
 
-  // --- 3.4 Panel de control CNC en brazo articulado a la derecha ---
-  addPanelControlBrazo(col, mats, {
-    anchorX: 990,
-    anchorY: -680,
-    anchorZ: 1680,
+    // Panel principal claro frontal del ala (y ∈ [-936, -838], espesor 98 mm)
+    const wingFront = cajaRedondeada(wingW, 98, 1244, 14, 2);
+    wingFront.translate(wingCx, -887, 1178); // z ∈ [556, 1800]
+    col.add(mats.shellLight, wingFront);
+
+    // Borde inferior oscuro del ala (z = 520..560)
+    const wingBot = cajaRedondeada(wingW, 102, 42, 6, 1);
+    wingBot.translate(wingCx, -887, 540);
+    col.add(mats.shellCharcoal, wingBot);
+
+    // Cierre lateral exterior (|x| ∈ [1024, 1125]) que sella el bolsillo por fuera sin tocar puertas abiertas (|x| <= 992)
+    const sideCap = cajaRedondeada(101, 200, 1280, 10, 2);
+    sideCap.translate(sx * 1074.5, -752, 1160);
+    col.add(mats.shellLight, sideCap);
+
+    // Tapa superior del bolsillo (z = 1766..1800) uniendo ala y marco trasero
+    const topCap = cajaRedondeada(wingW, 360, 34, 6, 1);
+    topCap.translate(wingCx, -756, 1783);
+    col.add(mats.shellCharcoal, topCap);
+
+    // Tapa inferior del bolsillo (z = 520..766) bajo el recorrido de la puerta
+    const botCap = cajaRedondeada(wingW, 240, 246, 8, 1);
+    botCap.translate(wingCx, -772, 643);
+    col.add(mats.shellCharcoal, botCap);
+
+    // Pequeños topes rojos superiores planos en las esquinas del marco de puertas (como en foto 01)
+    const bumper = cajaRedondeada(42, 30, 32, 4, 1);
+    bumper.translate(sx * 518, -862, 1806);
+    col.add(mats.redStripe, bumper);
+  }
+
+  // --- 3.4 Ala izquierda: estante estrecho arriba, bandeja inclinada y manguera rizada (punto 4) ---
+  addEstanteIzquierdo(col, mats, {
+    x: -815,
+    frontY: -936,
   });
 
-  // Pequeña torreta/luz de estado (piloto) en la esquina superior derecha (z <= 2299)
-  const beaconBase = cilindro(22, 26, 16, "z", 16);
-  beaconBase.translate(930, -648, 2280);
-  col.add(mats.shellDark, beaconBase);
-  const beaconGreen = cilindro(18, 18, 12, "z", 16);
-  beaconGreen.translate(930, -648, 2291);
-  col.add(mats.greenBtn, beaconGreen);
+  // --- 3.5 Panel de mandos NGC pegado a la cara del ala derecha (punto 3) ---
+  addPanelControlNGC(col, mats, {
+    centerX: 785,
+    frontY: -936,
+    centerZ: 1390,
+  });
 
   return col.buildGroup("front", [0, 0, 0]);
 }
 
 // ============================================================================
-// 4. DOOR_L y DOOR_R (puertas correderas con ventana transparente real)
+// 4. DOOR_L y DOOR_R (puertas correderas de z=780 a 1750, entran por detrás de
+//                     las alas al abrirse 480 mm)
 // Límites: door_l x∈[-520,0], door_r x∈[0,520], y∈[-830,-740].
-// Se abren 480 mm en X por delante de front sin tocarlo.
 // ============================================================================
 function buildDoor(mats, side) {
   const name = side < 0 ? "door_l" : "door_r";
   const col = crearColector();
   const w = 496;
-  const h = 1316;
-  const cx = side * 260; // con bevel 5 -> door_l: [-513, -7], door_r: [7, 513] -> 14 mm junta central
-  const cz = 1446;       // z ∈ [783, 2109]
-  const yMid = -784;     // y ∈ [-806, -762]
+  const h = 964;         // z ∈ [783, 1747] (punto 1)
+  const cx = side * 260; // door_l: [-508, -12], door_r: [12, 508]
+  const cz = 1265;
+  const yMid = -779;     // y ∈ [-799, -759], tirador llega a -825 dentro de -830
 
-  // Marco principal de puerta con gran hueco de ventana
-  const frameShape = rectRedondeado(w, h, 20);
-  frameShape.holes.push(huecoRectRedondeado(0, 65, w - 88, h - 280, 22));
-  const frameGeo = extruirY(frameShape, 44, 5, 2, 10);
+  // Marco gris carbón con ventana grande transparente
+  const frameShape = rectRedondeado(w, h, 14);
+  frameShape.holes.push(huecoRectRedondeado(0, 16, w - 88, h - 148, 16));
+  const frameGeo = extruirY(frameShape, 40, 4, 2, 10);
   frameGeo.translate(cx, yMid, cz);
-  col.add(mats.shellLight, frameGeo);
+  col.add(mats.shellCharcoal, frameGeo);
 
-  // Panel inferior oscuro sobresaliendo ligeramente (54 mm > 44 mm) para evitar Z-fighting
-  const botBand = cajaRedondeada(w - 10, 54, 164, 6, 2);
-  botBand.translate(cx, yMid, 876);
-  col.add(mats.darkMetal, botBand);
+  // Junta oscura alrededor del cristal
+  const bezelShape = rectRedondeado(w - 68, h - 128, 16);
+  bezelShape.holes.push(huecoRectRedondeado(0, 0, w - 92, h - 152, 14));
+  const bezelGeo = extruirY(bezelShape, 46, 2, 1, 8);
+  bezelGeo.translate(cx, yMid, cz + 16);
+  col.add(mats.darkMetal, bezelGeo);
 
-  // Junta / marco interior oscuro alrededor del cristal
-  const bezelShape = rectRedondeado(w - 68, h - 260, 24);
-  bezelShape.holes.push(huecoRectRedondeado(0, 0, w - 94, h - 286, 20));
-  const bezelGeo = extruirY(bezelShape, 50, 2.5, 1, 10);
-  bezelGeo.translate(cx, yMid, cz + 65);
-  col.add(mats.shellDark, bezelGeo);
-
-  // Ventana transparente real (glass)
-  const glass = new THREE.BoxGeometry(w - 92, 10, h - 284);
-  glass.translate(cx, yMid, cz + 65);
+  // Cristal transparente grande
+  const glass = new THREE.BoxGeometry(w - 90, 10, h - 150);
+  glass.translate(cx, yMid, cz + 16);
   col.add(mats.windowGlass, glass);
 
-  // Tirador tubular vertical en el borde interior de cierre (todo y >= -822, dentro de -830)
-  const hx = side * 40;
+  // Tirador tubular cromado (sale hasta y = -824, dentro del límite -830!)
+  const hx = side * 46;
   const handlePts = [
-    [hx, yMid - 18, 1180],
-    [hx, yMid - 27, 1210],
-    [hx, yMid - 27, 1610],
-    [hx, yMid - 18, 1640],
+    [hx, yMid - 18, 1030],
+    [hx, yMid - 30, 1066],
+    [hx, yMid - 30, 1440],
+    [hx, yMid - 18, 1476],
   ];
-  col.add(mats.groundSteel, tuboCurvo(handlePts, 7.5, 16, 12));
-  for (const hz of [1180, 1640]) {
-    const flange = cilindro(13, 13, 6, "y", 14);
-    flange.translate(hx, yMid - 22, hz);
+  col.add(mats.groundSteel, tuboCurvo(handlePts, 9.5, 18, 12));
+  for (const hz of [1030, 1476]) {
+    const flange = cilindro(15, 15, 6, "y", 14);
+    flange.translate(hx, yMid - 21, hz);
     col.add(mats.darkMetal, flange);
   }
 
-  // Patines/soportes superiores e inferiores de rodadura (y <= -744, holgura ante front -737)
+  // Patines de rodadura en rieles (y <= -744)
   for (const dx of [-170, 170]) {
-    const rollerTop = cajaRedondeada(46, 24, 24, 3, 1);
-    rollerTop.translate(cx + dx, -756, 2108);
-    col.add(mats.darkMetal, rollerTop);
-    const rollerBot = cajaRedondeada(46, 24, 20, 3, 1);
-    rollerBot.translate(cx + dx, -756, 782);
-    col.add(mats.darkMetal, rollerBot);
+    const rTop = cajaRedondeada(46, 20, 20, 3, 1);
+    rTop.translate(cx + dx, -756, 1748);
+    col.add(mats.darkMetal, rTop);
+    const rBot = cajaRedondeada(46, 20, 18, 3, 1);
+    rBot.translate(cx + dx, -756, 784);
+    col.add(mats.darkMetal, rBot);
   }
 
   return col.buildGroup(name, [0, 0, 0]);
@@ -625,7 +649,6 @@ function buildDoor(mats, side) {
 function buildSaddle(mats) {
   const col = crearColector();
 
-  // 4 patines lineales Y apoyados sobre las guías de base (z = 691..720)
   for (const sx of [-1, 1]) {
     for (const sy of [-125, 125]) {
       addPatinLineal(col, mats, {
@@ -641,20 +664,16 @@ function buildSaddle(mats) {
     }
   }
 
-  // Cuerpo de fundición del carro transversal (z = 720..770)
   const body = cajaRedondeada(920, 360, 50, 10, 2);
   body.translate(0, 0, 745);
   col.add(mats.castIron, body);
 
-  // Costillas laterales del carro
   for (const sy of [-178, 178]) {
     const skirt = cajaRedondeada(900, 16, 36, 4, 1);
     skirt.translate(0, sy, 742);
     col.add(mats.castIronDark, skirt);
   }
 
-  // Guías lineales X sobre el carro (extruidas REALMENTE a lo largo de X, z = 770..796)
-  // Nota: addGuiaLinealHGR de fresadora no tiene rama x/+z, por eso perfilamos aquí en YZ->X.
   const xRailProf = new THREE.Shape();
   const rw = 15, rh = 26;
   xRailProf.moveTo(-rw, 0);
@@ -676,7 +695,6 @@ function buildSaddle(mats) {
     col.add(mats.groundSteel, railGeo);
   }
 
-  // Husillo de bolas X centrado en y = 0, z = 780
   addHusilloBolasEje(col, mats, {
     axis: "x",
     start: -420,
@@ -688,20 +706,29 @@ function buildSaddle(mats) {
     pitch: 12,
   });
 
+  // Tapas protectoras de acero inoxidable sobre el husillo X (estrictamente z <= 798 < 800, libran table)
+  for (let i = 0; i < 4; i++) {
+    const lx = -320 + i * 213;
+    const cov = cajaRedondeada(208, 172, 4.5, 0.8, 1);
+    cov.translate(lx, 0, 795.2);
+    col.add(mats.groundSteel, cov);
+    if (i < 3) {
+      const wip = cajaRedondeada(4.5, 174, 5.2, 0.5, 1);
+      wip.translate(lx + 105, 0, 795.8);
+      col.add(mats.darkMetal, wip);
+    }
+  }
+
   return col.buildGroup("saddle", [0, 0, 0]);
 }
 
 // ============================================================================
-// 6. TABLE (mesa 914 x 356, cima en su z = 0, ranuras en T a lo largo de X)
-// Nodo en [0, 0, 900]. Límites: z ∈ [-100, 0], x ∈ [-457, 457], y ∈ [-178, 178]
+// 6. TABLE (mesa 914 x 356, cima en z = 0, ranuras en T a lo largo de X)
 // ============================================================================
 function buildTable(mats) {
   const col = crearColector();
-
-  // Mesa de acero rectificado 914 x 356 EXACTA con 3 ranuras en T a lo largo de X
-  // (cima estrictamente en zLocal = 0.0, sin labios sobresalientes)
-  const halfY = 177.5; // + bevel 0.4 => 355.8 <= 356
-  const zTop = -0.4;   // + bevel 0.4 => 0.0 exacto
+  const halfY = 177.5;
+  const zTop = -0.4;
   const zBot = -D.zTableThick;
   const throatW = 16, throatH = 11, cavityW = 28, cavityH = 12;
   const slotYs = [-125, 0, 125];
@@ -724,28 +751,29 @@ function buildTable(mats) {
   ts.lineTo(-halfY + 2, zTop);
   ts.lineTo(-halfY, zTop - 2);
   ts.closePath();
-  const tableGeo = extruirX(ts, 912, 0.4, 1, 4); // + 0.8 => 912.8 <= 914
+  const tableGeo = extruirX(ts, 912, 0.4, 1, 4);
   col.add(mats.groundSteel, tableGeo);
 
-  // Fondo oscuro en cada ranura en T para profundidad y contraste real
   for (const sy of slotYs) {
     const darkFloor = cajaRedondeada(910, cavityW - 1.5, 2.0, 0.2, 1);
     darkFloor.translate(0, sy, zTop - throatH - cavityH + 1.0);
     col.add(mats.castIronDark, darkFloor);
   }
 
-  // Tornillos Allen embutidos en ambos extremos X (dentro de ±457)
   for (const sx of [-1, 1]) {
+    // Canaleta de drenaje de taladrina en los extremos de la mesa (estrictamente z <= -0.5)
+    const drain = cajaRedondeada(18, 316, 4.0, 0.8, 1);
+    drain.translate(sx * 442, 0, -2.6);
+    col.add(mats.darkMetal, drain);
     for (const sy of [-125, 0, 125]) {
-      addTornilloAllen(col, mats, sx * 454, sy, -38, "x", 5.5, 1.5, sx);
+      addTornilloHueco(col, mats, sx * 454.2, sy, -38, "x", 5.0, 2.0, sx);
     }
   }
 
-  // Patines lineales X bajo la mesa (zLocal = -99..-72, sobre las guías del carro en z=796)
   for (const sy of [-120, 120]) {
     for (const sx of [-240, 240]) {
       const blk = cajaRedondeada(92, 54, 26, 3, 1);
-      blk.translate(sx, sy, -85.5); // -98.5..-72.5
+      blk.translate(sx, sy, -85.5);
       col.add(mats.darkMetal, blk);
       const seal = cajaRedondeada(96, 56, 6, 1, 1);
       seal.translate(sx, sy, -95.5);
@@ -757,19 +785,29 @@ function buildTable(mats) {
 }
 
 // ============================================================================
-// 7. VISE (mordaza de precisión sobre la mesa, apoyo pieza en z = 0, base z = -75)
-// Nodo en [0, 0, 975]. Límites: z ∈ [-75, 0], x ∈ [-100, 100], y ∈ [-178, 178]
+// 7. VISE (mordaza de precisión sobre la mesa)
 // ============================================================================
 function buildVise(mats) {
   const col = crearColector();
   const zBot = -74.6;
 
-  // Cuerpo de fundición oscura mecanizada
   const body = cajaRedondeada(D.viseHalfW * 2, D.viseHalfL * 2 - 4, 48, 4, 2);
   body.translate(0, 0, zBot + 24);
   col.add(mats.castIron, body);
 
-  // Orejetas laterales con bridas de amarre a la mesa (x ∈ [-100, 100])
+  // Vaciados laterales oscuros en la fundición del cuerpo de mordaza tipo Kurt + placa frontal mecanizada
+  for (const sx of [-1, 1]) {
+    const pocket = cajaRedondeada(5, 132, 24, 3, 1);
+    pocket.translate(sx * (D.viseHalfW - 1.5), 0, zBot + 24);
+    col.add(mats.darkMetal, pocket);
+  }
+  const frontFace = cajaRedondeada(146, 6, 42, 2, 1);
+  frontFace.translate(0, -D.viseHalfL + 2, zBot + 24);
+  col.add(mats.groundSteel, frontFace);
+  for (const sx of [-58, 58]) {
+    addTornilloHueco(col, mats, sx, -D.viseHalfL - 1, zBot + 24, "y", 4.2, 2.0, -1);
+  }
+
   for (const sx of [-1, 1]) {
     for (const sy of [-88, 88]) {
       const ear = cajaRedondeada(26, 36, 16, 2, 1);
@@ -779,7 +817,6 @@ function buildVise(mats) {
     }
   }
 
-  // Dos pistas superiores de acero rectificado (cima en zLocal = -0.3)
   for (const sx of [-1, 1]) {
     const railW = D.viseHalfW - 18;
     const deck = cajaRedondeada(railW, D.viseHalfL * 2 - 6, 26.8, 1.5, 2);
@@ -787,7 +824,6 @@ function buildVise(mats) {
     col.add(mats.groundSteel, deck);
   }
 
-  // Canal central del husillo de apriete
   const chFloor = cajaRedondeada(34, D.viseHalfL * 2 - 14, 10, 1, 1);
   chFloor.translate(0, 0, -34);
   col.add(mats.castIronDark, chFloor);
@@ -802,12 +838,14 @@ function buildVise(mats) {
     pitch: 8,
   });
 
-  // Cuadradillo de llave en la frente (-Y)
-  const collar = cilindro(14, 14, 8, "y", 20);
+  const collar = cilindro(15, 15, 8, "y", 24);
   collar.translate(0, -D.viseHalfL + 2, -19);
   col.add(mats.groundSteel, collar);
-  const hex = cilindro(10.5, 10.5, 14, "y", 6);
-  hex.translate(0, -D.viseHalfL - 8, -19);
+  const thrustRing = cilindro(16.2, 16.2, 3.0, "y", 24);
+  thrustRing.translate(0, -D.viseHalfL - 3.0, -19);
+  col.add(mats.brassNozzle, thrustRing);
+  const hex = cilindro(10.5, 10.5, 13, "y", 6);
+  hex.translate(0, -D.viseHalfL - 9.0, -19);
   col.add(mats.darkMetal, hex);
 
   return col.buildGroup("vise", [0, 0, D.zViseTop]);
@@ -815,7 +853,6 @@ function buildVise(mats) {
 
 // ============================================================================
 // 8. JAW (UNA mordaza móvil, agarre en y = 0, cuerpo hacia +Y, z <= 18)
-// Nodo en [0, 0, 975]. Límites: y ∈ [0, 60], z <= 18, x ∈ [-75, 75]
 // ============================================================================
 function buildJaw(mats) {
   const col = crearColector();
@@ -835,19 +872,16 @@ function buildJaw(mats) {
   geo.translate(0, -geo.boundingBox.min.y, 0.05 - geo.boundingBox.min.z);
   col.add(mats.jawSteel, geo);
 
-  // Placa endurecida delantera
   const face = cajaRedondeada(144, 4.5, 16.6, 0.4, 1);
   face.translate(0, 2.25, 8.9);
   col.add(mats.groundSteel, face);
 
-  // Ranuras de agarre
   for (const gz of [4.8, 9.0, 13.2]) {
     const grv = cajaRedondeada(142, 0.6, 1.3, 0.1, 1);
     grv.translate(0, 0.35, gz);
     col.add(mats.darkMetal, grv);
   }
 
-  // Tornillos Allen superiores embutidos (z <= 17.85)
   for (const sx of [-42, 42]) {
     const cb = cilindro(6.4, 6.4, 0.5, "z", 14);
     cb.translate(sx, 16, 17.25);
@@ -857,7 +891,6 @@ function buildJaw(mats) {
     col.add(mats.darkMetal, hd);
   }
 
-  // Lengüeta inferior de guía dentro del canal de vise
   const tenon = cajaRedondeada(26, 36, 14, 0.8, 1);
   tenon.translate(0, 24, -7.2);
   col.add(mats.darkMetal, tenon);
@@ -866,115 +899,197 @@ function buildJaw(mats) {
 }
 
 // ============================================================================
-// 9. HEAD (cabezal con motor, husillo y 4 boquillas EXACTAS en boquillas[])
-// Nodo en [0, 0, 1510]. Límites: z ∈ [0, 760], x ∈ [-190, 190], y >= -190
+// 9. HEAD (nariz delgada r <= 53 bajo z = 105 + 4 boquillas exactas +
+//          TORRE ALTA LISA GRIS OSCURO de ~376 mm que nace en z=150 y sube
+//          más de un metro arriba hasta z=1136; fuera la caja con rejilla y
+//          el motor cilíndrico visto!)
+// Nodo en [0, 0, 1510]. Límites: z ∈ [0, 1150], x ∈ [-190, 190], y >= -230
 // ============================================================================
 function buildHead(mats) {
   const col = crearColector();
 
-  // --- 9.1 Nariz del husillo CAT40 (zLocal >= 0.5 para no rozar holder) ---
+  // --- 9.1 Nariz del husillo multi-escalón con ranuras laberínticas (r <= 53 mm para TODO z <= 106!) ---
   const spindleNose = revolucionZ([
     [22.8, 0.6],
-    [48.0, 0.6],
-    [54.0, 4.5],
-    [54.0, 36.0],
-    [68.0, 44.0],
-    [68.0, 118.0],
-    [82.0, 130.0],
-    [82.0, 170.0],
-    [0.0, 170.0],
+    [43.5, 0.6],
+    [47.5, 2.8],
+    [51.2, 7.5],
+    [51.2, 24.0],
+    [49.2, 25.5],
+    [49.2, 29.0],
+    [51.5, 30.5],
+    [51.5, 44.0],
+    [47.8, 47.0],
+    [47.8, 56.0],
+    [52.4, 59.5],
+    [52.4, 92.0],
+    [50.0, 94.0],
+    [50.0, 104.0],
+    [84.0, 113.0],
+    [84.0, 158.0],
+    [0.0, 158.0],
     [0.0, 0.6],
-  ], 36);
+  ], 40);
   col.add(mats.groundSteel, spindleNose);
 
-  // Anillo distribuidor de refrigerante alrededor de la nariz (z = 42..72)
+  // Chavetas de arrastre (drive dogs) atornilladas en la cara inferior de la nariz (r <= 44, z ∈ [1.0, 10.0])
+  for (const sx of [-1, 1]) {
+    const dog = cajaRedondeada(8.5, 13.0, 8.2, 0.8, 1);
+    dog.translate(sx * 33.5, 0, 5.1);
+    col.add(mats.darkMetal, dog);
+  }
+
+  // Collarín laberíntico oscuro y 8 tornillos Allen con hueco hexagonal real en la brida del cartucho
+  const noseCollar = cilindro(53.2, 53.2, 7.5, "z", 32);
+  noseCollar.translate(0, 0, 99);
+  col.add(mats.darkMetal, noseCollar);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI * 2) / 8 + Math.PI / 8;
+    addTornilloHueco(col, mats, Math.cos(a) * 69, Math.sin(a) * 69, 113.0, "z", 4.2, 4.5, -1);
+  }
+
+  // --- 9.2 Anillo distribuidor de refrigerante por ENCIMA de z = 105 ---
   const coolantRing = revolucionZ([
-    [66.0, 42.0],
-    [98.0, 42.0],
-    [104.0, 48.0],
-    [104.0, 74.0],
-    [98.0, 80.0],
-    [66.0, 80.0],
-  ], 32);
+    [76.0, 114.0],
+    [98.0, 114.0],
+    [102.5, 118.5],
+    [102.5, 141.5],
+    [98.0, 146.0],
+    [76.0, 146.0],
+  ], 36);
   col.add(mats.shellCharcoal, coolantRing);
 
-  // 4 boquillas de refrigerante EXACTAMENTE en ficha.json -> boquillas, apuntando a [0, 0, -120]
+  // 4 boquillas articuladas tipo Loc-Line perfiladas con válvulas de paso y manetas naranjas
   for (const [bx, by, bz] of D.boquillas) {
-    const baseLen = 96;
     const ang = Math.atan2(by, bx);
     addBoquillaRefrigeranteExacta(col, mats, {
-      base: [Math.cos(ang) * baseLen, Math.sin(ang) * baseLen, 58],
+      base: [Math.cos(ang) * 88, Math.sin(ang) * 88, 114],
       tip: [bx, by, bz],
       aim: [0, 0, -120],
-      rBase: 8.5,
-      rTip: 4.5,
-      segCount: 5,
+      rBase: 6.4,
+      rTip: 3.5,
+      segCount: 12,
     });
   }
 
-  // --- 9.2 Cuerpo de fundición del cabezal y carro trasero hacia guías Z ---
-  // Bloque principal sobre el husillo (z = 110..620)
-  const mainCast = cajaRedondeada(260, 300, 490, 18, 2);
-  mainCast.translate(0, 65, 365);
-  col.add(mats.shellCharcoal, mainCast);
+  // Bloque lateral de boquilla programable P-COOL (cuerpo mecanizado + motor paso a paso + tambor + tubo inox + punta naranja)
+  const pcoolBody = cajaRedondeada(46, 58, 78, 5, 2);
+  pcoolBody.translate(148, -32, 185);
+  col.add(mats.darkMetal, pcoolBody);
+  const pcoolFace = cajaRedondeada(34, 4, 62, 2, 1);
+  pcoolFace.translate(148, -62, 185);
+  col.add(mats.groundSteel, pcoolFace);
+  const pcoolMotor = cilindro(19, 19, 42, "x", 18);
+  pcoolMotor.translate(165, -32, 200);
+  col.add(mats.shellCharcoal, pcoolMotor);
+  const pcoolCap = cilindro(18, 18, 8, "x", 16);
+  pcoolCap.translate(185, -32, 200);
+  col.add(mats.darkMetal, pcoolCap);
+  const pcoolPivot = cilindro(12.5, 12.5, 24, "x", 16);
+  pcoolPivot.translate(131, -32, 152);
+  col.add(mats.groundSteel, pcoolPivot);
+  const pcoolTube = tuboCurvo(
+    [
+      [131, -32, 150],
+      [125, -30, 128],
+      [112, -26, 113],
+    ],
+    4.2,
+    14,
+    8
+  );
+  col.add(mats.groundSteel, pcoolTube);
+  const pcoolTip = cilindro(4.8, 3.0, 9.0, "z", 10);
+  pcoolTip.rotateY(0.55);
+  pcoolTip.translate(109, -25, 110);
+  col.add(mats.brassNozzle, pcoolTip);
 
-  // Puente trasero que conecta con los patines Z en la columna (y = 215..374)
-  const rearBridge = cajaRedondeada(340, 162, 520, 16, 2);
-  rearBridge.translate(0, 290, 390);
+  // --- 9.3 Torre alta gris oscuro del cabezal con panel gaps reales y tornillería Allen ---
+  const headSkirt = cajaRedondeada(348, 456, 74, 10, 2);
+  headSkirt.translate(0, 42, 185);
+  col.add(mats.castIron, headSkirt);
+  // Junta/holgura oscura de 4 mm entre faldón de fundición y carenado superior (panel gap real)
+  const skirtGap = cajaRedondeada(342, 450, 8, 2, 1);
+  skirtGap.translate(0, 42, 224);
+  col.add(mats.darkMetal, skirtGap);
+
+  const towerH = 908; // z ∈ [228, 1136]
+  const towerShape = new THREE.Shape();
+  towerShape.moveTo(-154, -202);
+  towerShape.lineTo(154, -202);
+  towerShape.lineTo(178, -178);
+  towerShape.lineTo(178, 282);
+  towerShape.lineTo(-178, 282);
+  towerShape.lineTo(-178, -178);
+  towerShape.closePath();
+  const towerGeo = extruirZ(towerShape, towerH, 6, 2, 6);
+  towerGeo.translate(0, 0, 228);
+  col.add(mats.shellCharcoal, towerGeo);
+
+  // Placa de inspección inferior delantera con marco biselado y 6 tornillos Allen reales
+  const frontBezel = cajaRedondeada(280, 5, 182, 6, 1);
+  frontBezel.translate(0, -204.5, 360);
+  col.add(mats.castIron, frontBezel);
+  const frontHatch = cajaRedondeada(268, 8, 170, 5, 2);
+  frontHatch.translate(0, -208, 360);
+  col.add(mats.darkMetal, frontHatch);
+  for (const sx of [-114, 0, 114]) {
+    for (const sz of [292, 428]) {
+      addTornilloHueco(col, mats, sx, -212, sz, "y", 4.0, 2.5, -1);
+    }
+  }
+  // Rebaje horizontal de chapa entre zona del husillo y carenado superior
+  const seamBar = cajaRedondeada(366, 488, 7, 1.5, 1);
+  seamBar.translate(0, 40, 510);
+  col.add(mats.darkMetal, seamBar);
+
+  // Franja roja fina y discreta arriba en el frente de la torre
+  const topStripe = cajaRedondeada(260, 6, 12, 1, 1);
+  topStripe.translate(0, -211, 1018);
+  col.add(mats.redStripe, topStripe);
+
+  // Puente trasero hacia los patines Z en la columna
+  const rearBridge = cajaRedondeada(346, 118, 520, 14, 2);
+  rearBridge.translate(0, 326, 420);
   col.add(mats.shellCharcoal, rearBridge);
 
-  // 4 patines lineales Z (apoyan contra las guías de base en y = 398, holgura 2 mm)
+  // 4 patines lineales Z (apoyan en y = 394, librando way cover en y = 414)
   for (const sx of [-1, 1]) {
     for (const sz of [220, 560]) {
       addPatinLineal(col, mats, {
         axis: "z",
         topDir: "-y",
         cx: sx * 155,
-        cy: 396,
+        cy: 394,
         cz: sz,
-        length: 96,
-        width: 62,
-        height: 26,
+        length: 92,
+        width: 60,
+        height: 24,
       });
     }
   }
 
-  // --- 9.3 Carenado frontal moderno del cabezal (gris claro + carbón + franja roja) ---
-  const shroud = cajaRedondeada(310, 210, 480, 22, 2);
-  shroud.translate(0, -68, 395); // y ∈ [-173, 37]
-  col.add(mats.shellLight, shroud);
-
-  // Tapa frontal biselada oscura y acento rojo discreto
-  const frontBezel = cajaRedondeada(246, 24, 340, 14, 2);
-  frontBezel.translate(0, -172, 415);
-  col.add(mats.shellCharcoal, frontBezel);
-
-  const headStripe = cajaRedondeada(180, 8, 16, 2, 1);
-  headStripe.translate(0, -184, 535);
-  col.add(mats.redStripe, headStripe);
-
-  // Rejillas de ventilación superiores en la carcasa del cabezal
-  addRejillaVentilacion(col, mats, {
-    x: 0,
-    y: -184,
-    z: 360,
-    width: 170,
-    height: 150,
-    count: 6,
-    axis: "y",
-    depth: 6,
-  });
-
-  // --- 9.4 Motor de husillo vertical superior (z = 600..756) ---
-  const motorFlange = cajaRedondeada(210, 210, 26, 12, 2);
-  motorFlange.translate(0, 0, 622);
-  col.add(mats.darkMetal, motorFlange);
-  const motorBody = cilindro(96, 98, 108, "z", 28);
-  motorBody.translate(0, 0, 688);
-  col.add(mats.shellCharcoal, motorBody);
-  const motorCap = cilindro(92, 96, 20, "z", 28);
-  motorCap.translate(0, 0, 746);
-  col.add(mats.shellLightMid, motorCap);
+  // Manguera azul flexible de alimentación con racor hexagonal + línea negra de aire de soplado
+  const hoseNut = cilindro(12, 12, 12, "x", 6);
+  hoseNut.translate(103, -10, 134);
+  col.add(mats.groundSteel, hoseNut);
+  const hosePts = [
+    [104, -10, 134],
+    [160, -18, 165],
+    [176, 65, 265],
+    [172, 195, 365],
+  ];
+  col.add(mats.coolantHose, tuboCurvo(hosePts, 8.2, 22, 8));
+  const airNut = cilindro(9.5, 9.5, 10, "x", 6);
+  airNut.translate(-101, -12, 134);
+  col.add(mats.groundSteel, airNut);
+  const airPts = [
+    [-102, -12, 134],
+    [-158, -12, 175],
+    [-174, 72, 280],
+    [-170, 200, 380],
+  ];
+  col.add(mats.darkMetal, tuboCurvo(airPts, 6.0, 20, 8));
 
   return col.buildGroup("head", [0, 0, D.zHeadRef]);
 }
@@ -989,162 +1104,216 @@ function buildHolder(mats) {
 }
 
 // ============================================================================
-// 11. CHANGER (cuerpo fijo del cambiador sujeto a la columna)
-// Límites: x ∈ [-470, -200], z ∈ [1530, 2250]
-// Orificio cilíndrico HUECO en [-280, 0] para el eje de arm (cero choque BVH).
+// 11. CHANGER (puente horizontal X fijo anclado a la columna y guías X)
+// Límites NUEVOS en ficha.json: x ∈ [-1080, -197], z ∈ [1530, 1790]
 // ============================================================================
 function buildChanger(mats) {
   const col = crearColector();
 
-  // --- 11.1 Caja de levas hueca sobre el eje del brazo [-280, 0] ---
-  // Revolución hueca alrededor de Z (r_in = 34 mm > eje arm r = 26 mm; r_out = 78 -> max X = -202 <= -200)
-  const camCollar = revolucionZ([
-    [34.0, 1532],
-    [72.0, 1532],
-    [78.0, 1546],
-    [78.0, 1745],
-    [34.0, 1745],
-  ], 28);
-  camCollar.translate(D.armX, 0, 0);
-  col.add(mats.shellCharcoal, camCollar);
+  // Puente viga horizontal en X (x = -1045..-256, y = 210..360, z = 1605..1715)
+  const beam = cajaRedondeada(789, 150, 110, 12, 2);
+  beam.translate(-650.5, 285, 1660);
+  col.add(mats.shellCharcoal, beam);
 
-  // Tapa superior de la caja de levas (x ∈ [-360, -204] <= -200, por encima del eje arm z max 1690)
-  const camTop = cajaRedondeada(156, 190, 56, 10, 2);
-  camTop.translate(D.armX - 2, 0, 1775); // z = 1747..1803
-  col.add(mats.shellDark, camTop);
+  // Placa trasera de anclaje a la columna (x ∈ [-314, -256], y = 355..416, z = 1545..1775)
+  const colPlate = cajaRedondeada(60, 62, 230, 8, 2);
+  colPlate.translate(-286, 384, 1660);
+  col.add(mats.darkMetal, colPlate);
 
-  // Cuerpo lateral que une la caja de levas hacia la columna (x ∈ [-358, -202], y ∈ [87, 413])
-  // Libra tanto los patines Z de head (x >= -186) como las guías Z de base (x >= -172).
-  const camBridge = cajaRedondeada(156, 326, 220, 14, 2);
-  camBridge.translate(D.armX, 250, 1680);
-  col.add(mats.shellCharcoal, camBridge);
+  // Cartela de refuerzo hacia la columna (z <= 1780)
+  const gusset = cajaRedondeada(240, 48, 56, 8, 2);
+  gusset.translate(-390, 326, 1742);
+  col.add(mats.shellCharcoal, gusset);
 
-  // Placa de anclaje vertical a la columna (x ∈ [-360, -202] <= -200, y ∈ [401, 415] < 420)
-  const mountPlate = cajaRedondeada(158, 14, 480, 8, 2);
-  mountPlate.translate(D.armX - 1, 408, 1780);
-  col.add(mats.darkMetal, mountPlate);
+  // Dos guías lineales horizontales de acero rectificado en la cara frontal (y = 196..210)
+  for (const gz of [1625, 1695]) {
+    const rail = cajaRedondeada(768, 14, 22, 2, 1);
+    rail.translate(-650.5, 203, gz);
+    col.add(mats.groundSteel, rail);
+  }
 
-  // Motor reductor vertical de la leva (encima de la caja de levas, a un lado)
-  addServoMotor(col, mats, {
-    axis: "z",
-    dir: 1,
-    cx: D.armX,
-    cy: 120,
-    cz: 1796,
-    radius: 48,
-    length: 138,
-    flangeSize: 108,
+  // Carenado/visera superior y faldón protector sobre las guías y actuador X (protege contra viruta, y >= 198)
+  const railHoodTop = cajaRedondeada(782, 42, 12, 3, 1);
+  railHoodTop.translate(-650.5, 214, 1720);
+  col.add(mats.shellCharcoal, railHoodTop);
+  const railHoodBot = cajaRedondeada(782, 34, 12, 3, 1);
+  railHoodBot.translate(-650.5, 218, 1600);
+  col.add(mats.shellCharcoal, railHoodBot);
+
+  // Husillo / actuador de desplazamiento X entre las dos guías (y = 204) con funda protectora central
+  addHusilloBolasEje(col, mats, {
+    axis: "x",
+    start: -1028,
+    end: -275,
+    cy: 206,
+    cz: 1660,
+    rCore: 10,
+    rCrest: 13,
+    pitch: 12,
   });
+  const screwGuard = cajaRedondeada(756, 8, 28, 2, 1);
+  screwGuard.translate(-650.5, 197, 1660);
+  col.add(mats.darkMetal, screwGuard);
 
-  // --- 11.2 Brazo soporte del carrusel lateral (x = -468..-360, z = 1740..1920) ---
-  const carMast = cajaRedondeada(92, 130, 280, 10, 2);
-  carMast.translate(-402, 0, 1830);
-  col.add(mats.shellCharcoal, carMast);
-
-  const carHub = cilindro(56, 56, 46, "x", 24);
-  carHub.translate(-444, 0, D.carouselZ); // x: -467..-421 (holgura 5 mm a carousel en -472)
-  col.add(mats.darkMetal, carHub);
-
-  // Motor de indexación del carrusel
+  // Tope izquierdo y motor de traslación del carro shuttle (dentro de x >= -1080 y z <= 1790)
+  const leftCap = cajaRedondeada(30, 166, 134, 8, 2);
+  leftCap.translate(-1050, 282, 1660);
+  col.add(mats.darkMetal, leftCap);
   addServoMotor(col, mats, {
     axis: "x",
     dir: 1,
-    cx: -356,
-    cy: 0,
-    cz: D.carouselZ,
-    radius: 42,
-    length: 112,
-    flangeSize: 96,
+    cx: -1020,
+    cy: 285,
+    cz: 1745,
+    radius: 32,
+    length: 92,
+    flangeSize: 74,
   });
-
-  // Acento rojo discreto en el cuerpo del cambiador
-  const cStripe = cajaRedondeada(18, 16, 180, 3, 1);
-  cStripe.translate(-374, -84, 1830);
-  col.add(mats.redStripe, cStripe);
 
   return col.buildGroup("changer", [0, 0, 0]);
 }
 
 // ============================================================================
-// 12. ARM (brazo doble de cambio en posición de agarre, garras a ±280 en X)
-// Nodo en [-280, 0, 1490]. Límites: z >= -14, x ∈ [-335, 335], y ∈ [-60, 60]
+// 12. SHUTTLE (carro que cuelga de changer y lleva el TAMBOR BLANCO del carrusel)
+// Nodo en [-690, 0, 1395]. Límites: x ∈ [-350, 93], y ∈ [-350, 420], z ∈ [-45, 380]
+// Tambor blanco (punto 8): radio ≈ 338, de z=-40 a z=125, tapa arriba, cerrado por
+// izquierda, delante y detrás, ABIERTO solo hacia el husillo (nada con x > 93!).
 // ============================================================================
-function buildArm(mats) {
+function buildShuttle(mats) {
   const col = crearColector();
-  addBrazoDobleCambio(col, mats);
-  return col.buildGroup("arm", [D.armX, 0, D.armZ]);
+
+  // Placa trasera corredera sobre las guías X de changer (z local = 210..320 -> global 1605..1715)
+  const backPlate = cajaRedondeada(164, 28, 134, 8, 2);
+  backPlate.translate(0, 174, 265); // y = 160..188 (guías changer en 196)
+  col.add(mats.darkMetal, backPlate);
+  for (const sx of [-58, 58]) {
+    const blk = cajaRedondeada(44, 16, 32, 3, 1);
+    blk.translate(sx, 184, 300); // y = 176..192 (4 mm holgura ante guía en 196)
+    col.add(mats.darkMetal, blk);
+  }
+
+  // Brazo en voladizo reforzado con nervios laterales (aspecto mecánico real)
+  const boom = cajaRedondeada(148, 164, 68, 10, 2);
+  boom.translate(0, 94, 250);
+  col.add(mats.shellCharcoal, boom);
+  for (const sx of [-62, 62]) {
+    const rib = cajaRedondeada(14, 132, 92, 4, 1);
+    rib.translate(sx, 96, 206);
+    col.add(mats.darkMetal, rib);
+  }
+
+  // Caja reductora con brida atornillada y motor de indexación con aletas + caja de bornes (z <= 370)
+  const gearbox = cilindro(68, 78, 86, "z", 28);
+  gearbox.translate(0, 0, 182); // local z = 139..225
+  col.add(mats.shellCharcoal, gearbox);
+  const gearFlange = cilindro(92, 92, 10, "z", 24);
+  gearFlange.translate(0, 0, 144);
+  col.add(mats.darkMetal, gearFlange);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI * 2) / 6;
+    const b = cilindro(4.2, 4.2, 6, "z", 6);
+    b.translate(Math.cos(a) * 80, Math.sin(a) * 80, 151);
+    col.add(mats.groundSteel, b);
+  }
+  const motor = cilindro(44, 46, 114, "z", 24);
+  motor.translate(0, 0, 288); // local z = 231..345
+  col.add(mats.darkMetal, motor);
+  // Aletas de refrigeración y caja de bornes del motor de indexación
+  for (let fz = 248; fz <= 324; fz += 19) {
+    const fin = cilindro(50, 50, 5, "z", 20);
+    fin.translate(0, 0, fz);
+    col.add(mats.shellCharcoal, fin);
+  }
+  const jbox = cajaRedondeada(34, 42, 46, 4, 1);
+  jbox.translate(-52, 0, 286);
+  col.add(mats.shellCharcoal, jbox);
+
+  // --- Tambor blanco de chapa fina realista (3.5 mm) con reborde inferior doblado y tornillería superior ---
+  const rOut = 336;
+  const rIn = 332.5;
+  const aCut = Math.acos(88 / rOut);
+  const aStart = aCut;
+  const aEnd = Math.PI * 2 - aCut;
+  const segs = 40;
+
+  const drumShape = new THREE.Shape();
+  for (let i = 0; i <= segs; i++) {
+    const a = aStart + (aEnd - aStart) * (i / segs);
+    const px = Math.cos(a) * rOut;
+    const py = Math.sin(a) * rOut;
+    if (i === 0) drumShape.moveTo(px, py);
+    else drumShape.lineTo(px, py);
+  }
+  for (let i = segs; i >= 0; i--) {
+    const a = aStart + (aEnd - aStart) * (i / segs);
+    drumShape.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+  }
+  drumShape.closePath();
+  const drumGeo = extruirZ(drumShape, 165, 1.2, 1, 8);
+  drumGeo.translate(0, 0, -40); // local z ∈ [-40, 125]
+  col.add(mats.shellLight, drumGeo);
+
+  // Reborde inferior oscuro (junta de goma / canto doblado de la capota, z ∈ [-43, -36])
+  const lipShape = new THREE.Shape();
+  for (let i = 0; i <= segs; i++) {
+    const a = aStart + (aEnd - aStart) * (i / segs);
+    const px = Math.cos(a) * (rOut + 2.5);
+    const py = Math.sin(a) * (rOut + 2.5);
+    if (i === 0) lipShape.moveTo(px, py);
+    else lipShape.lineTo(px, py);
+  }
+  for (let i = segs; i >= 0; i--) {
+    const a = aStart + (aEnd - aStart) * (i / segs);
+    lipShape.lineTo(Math.cos(a) * (rIn - 2.0), Math.sin(a) * (rIn - 2.0));
+  }
+  lipShape.closePath();
+  const lipGeo = extruirZ(lipShape, 6.5, 0.8, 1, 8);
+  lipGeo.translate(0, 0, -42.5);
+  col.add(mats.darkMetal, lipGeo);
+
+  // Tapa superior del tambor (cierra por arriba; nada con x > 93) + 10 remaches/tornillos perimetrales
+  const roofShape = new THREE.Shape();
+  for (let i = 0; i <= segs; i++) {
+    const a = aStart + (aEnd - aStart) * (i / segs);
+    const px = Math.cos(a) * rOut;
+    const py = Math.sin(a) * rOut;
+    if (i === 0) roofShape.moveTo(px, py);
+    else roofShape.lineTo(px, py);
+  }
+  roofShape.closePath();
+  const roofGeo = extruirZ(roofShape, 10, 1.5, 1, 8);
+  roofGeo.translate(0, 0, 125); // local z ∈ [125, 135]
+  col.add(mats.shellLight, roofGeo);
+
+  for (let i = 1; i <= 9; i++) {
+    const a = aStart + (aEnd - aStart) * (i / 10);
+    const rv = cilindro(3.8, 3.8, 3.0, "z", 8);
+    rv.translate(Math.cos(a) * (rOut - 16), Math.sin(a) * (rOut - 16), 137.0);
+    col.add(mats.darkMetal, rv);
+  }
+
+  // Escuadra / nervio superior oscuro de refuerzo en el borde abierto hacia el husillo + tapa encoder del motor
+  const frontTrim = cajaRedondeada(8, 628, 11, 1.5, 1);
+  frontTrim.translate(82, 0, 131);
+  col.add(mats.shellCharcoal, frontTrim);
+  const encCap = cilindro(38, 40, 22, "z", 20);
+  encCap.translate(0, 0, 355);
+  col.add(mats.shellCharcoal, encCap);
+  const gland = cilindro(8, 8, 14, "x", 8);
+  gland.translate(-74, 0, 286);
+  col.add(mats.groundSteel, gland);
+
+  return col.buildGroup("shuttle", [D.carouselParkedX, 0, D.carouselZ]);
 }
 
 // ============================================================================
-// 13. CAROUSEL (disco giratorio en X, radio max 250, 20 horquillas)
-// Nodo en [-560, 0, 1860]. Límites: x ∈ [15, 110], y ∈ [-250, 250], z ∈ [-250, 250]
+// 13. CAROUSEL (disco horizontal paraguas de 20 herramientas sobre Z)
+// Nodo en [-690, 0, 1395]. Límites: x,y ∈ [-322, 322], z ∈ [-110, 330]
 // ============================================================================
 function buildCarousel(mats) {
   const col = crearColector();
-
-  // Cubo central que conecta hacia el soporte de changer (xLocal = 18..88 -> world -542..-472)
-  const hub = cilindro(62, 68, 70, "x", 28);
-  hub.translate(53, 0, 0);
-  col.add(mats.darkMetal, hub);
-
-  // Plato principal con aro exterior (r = 242 <= 250, xLocal = 22..56)
-  const rimPts = [
-    [62, 24],
-    [102, 24],
-    [102, 32],
-    [186, 32],
-    [194, 22],
-    [238, 22],
-    [242, 26],
-    [242, 54],
-    [234, 58],
-    [194, 58],
-    [186, 48],
-    [102, 48],
-    [102, 56],
-    [62, 56],
-  ];
-  col.add(mats.darkMetal, revolucionX(rimPts, 40));
-
-  // Aro mecanizado brillante decorativo
-  const ring = revolucionX([
-    [196, 21.5],
-    [226, 21.5],
-    [226, 25.0],
-    [196, 25.0],
-  ], 40);
-  col.add(mats.armAluminum, ring);
-
-  // 20 horquillas radiales y pernos de pivote (estrictamente r <= 248 <= 250)
-  for (let i = 0; i < 20; i++) {
-    const a = (i * Math.PI * 2) / 20;
-    const cy = Math.sin(a) * 238;
-    const cz = -Math.cos(a) * 238;
-    const lug = cajaRedondeada(24, 16, 16, 2.5, 1);
-    lug.rotateX(a);
-    lug.translate(29, cy, cz);
-    col.add(i % 5 === 0 ? mats.redStripe : mats.groundSteel, lug);
-  }
-
-  // Tornillos en el cubo central
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI * 2) / 6;
-    const bolt = cilindro(6, 6, 6, "x", 6);
-    bolt.translate(19, Math.sin(a) * 82, Math.cos(a) * 82);
-    col.add(mats.groundSteel, bolt);
-  }
-
-  return col.buildGroup("carousel", [D.carouselX, 0, D.carouselZ]);
-}
-
-// ============================================================================
-// 14. POCKET (UNA funda de herramienta boca abajo, z ∈ [-88, 12], <= 1.200 tris)
-// Nodo en [-560, 0, 1600].
-// ============================================================================
-function buildPocket(mats) {
-  const col = crearColector();
-  addFundaHerramienta(col, mats);
-  return col.buildGroup("pocket", [D.carouselX, 0, D.pocketZ]);
+  addCarruselParaguas20(col, mats, { radius: D.carouselR, pockets: 20 });
+  return col.buildGroup("carousel", [D.carouselParkedX, 0, D.carouselZ]);
 }
 
 // ============================================================================
@@ -1168,9 +1337,8 @@ async function main() {
     buildHead(mats),
     buildHolder(mats),
     buildChanger(mats),
-    buildArm(mats),
+    buildShuttle(mats),
     buildCarousel(mats),
-    buildPocket(mats),
   ];
 
   for (const n of nodes) {
@@ -1180,7 +1348,6 @@ async function main() {
   const bytes = await exportarGLB(scene, OUT_GLB, { maxTextureSize: 512 });
   console.log(`Exportado ${OUT_GLB}: ${(bytes / 1024).toFixed(1)} kB`);
 
-  // Conteo de triángulos por nodo (especialmente holder <= 3500 y pocket <= 1200)
   for (const n of nodes) {
     let tris = 0;
     let meshes = 0;

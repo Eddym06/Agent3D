@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import Field
@@ -27,6 +27,15 @@ RULES = ("Pon tu nombre en `as` en todas las llamadas. Cambia solo lo de tu mód
          "Si una llamada dice changed_meanwhile, lee de nuevo y pon tu cambio encima. Al acabar, team.deliver.")
 
 
+# Lo primero que lee quien entra con un papel. El detalle, en skill/guides/equipo.md
+DUTY = {
+    "workshop": ("Pon tu nombre en `as` en todas las llamadas. 1) Lee plan.md y monta ya el entorno de la Demo (scenes). 2) team.wait hasta que quien diseña te avise. "
+                 "3) Prepara la fabricación (making) y los pasos de armado (steps), y compruébalos. Si el diseño cambia, rehaz solo los pasos que salgan sin comprobar. No cambias piezas: pídelo con team.ask."),
+    "parts": ("Pon tu nombre en `as` en todas las llamadas. Haz el componente que falta, entero: forma, ficha con fuentes y lógica, y cómo se atornilla. "
+              "Enseña la lámina antes de darlo por bueno, avisa con team.ask cuando esté y sal con team.leave. No tocas el diseño."),
+}
+
+
 def setup(rt: Runtime) -> None:
     team = _teams[rt] = Team(rt)
     rt.bus.gates.append(team.gate)
@@ -34,6 +43,7 @@ def setup(rt: Runtime) -> None:
     rt.guards.append(team.guard)
     rt.replacing.append(team.opening)
     rt.private = team.private
+    rt.closers.append(lambda: team.benches.drop(wait=True))
     rt.hub.listen(lambda e: forget(rt) if e.type == "project.opened" else None)
 
 
@@ -72,24 +82,25 @@ def _brief_fits(doc: Any, key: str | None = None) -> list[dict[str, Any]]:
 class JoinParams(Params):
     name: str = Field(max_length=40, description="Nombre corto: brazo, base…")
     director: bool = Field(False, description="Reparte y acepta. Solo una")
+    role: Literal["design", "workshop", "parts"] | None = Field(None, description="workshop = entorno y luego fabricación; parts = componentes que faltan")
     module: str | None = Field(None, description="Módulo libre que coges")
     back: bool = Field(False, description="Ya estabas y se cortó la conexión")
 
 
-@command("team.join", "Entrar en el equipo", kind="control", examples=[{"name": "brazo", "module": "brazo"}])
+@command("team.join", "Entrar en el equipo", kind="control", examples=[{"name": "taller", "role": "workshop"}])
 def join(ctx: Context, p: JoinParams) -> dict[str, Any]:
     """Entra con un nombre, que luego va en `as` en cada llamada. Úsalo solo si trabajáis varias IA a la vez. Devuelve tu encargo y sus encajes."""
     team = team_of(ctx.app)
     if p.module and (mine := sheet.modules(ctx.doc)[sheet.find(ctx.doc, p.module)])["who"] not in (None, sheet.slug(p.name)):
         raise A3DError("module_taken", f"El módulo «{p.module}» ya es de «{mine['who']}».", status=409, hint="Coge uno libre o pide a la directora que lo cambie.")
-    me = team.join(p.name, p.director, p.back, ctx.app.project.revision)
+    me = team.join(p.name, p.director, p.back, ctx.app.project.revision, p.role)
     if p.module:
         key = sheet.find(ctx.doc, p.module)
         sheet.write(ctx.app, lambda plan: plan["modules"].update({key: {**plan["modules"][key], "who": me.name}}))
         team.announce()
     doc = ctx.app.project.document
     mine_ = [k for k, x in sheet.modules(doc).items() if x["who"] == me.name]
-    return {"as": me.name, "director": me.director, "rules": RULES, "goal": sheet.read(doc)["goal"], "yours": [_module(ctx, k) for k in mine_],
+    return {"as": me.name, "director": me.director, "role": me.role, "rules": DUTY.get(me.role, RULES), "goal": sheet.read(doc)["goal"], "yours": [_module(ctx, k) for k in mine_],
             "fits": _brief_fits(doc) if me.director else [f for k in mine_ for f in _brief_fits(doc, k)], "team": [m.name for m in team.present()],
             "free_modules": [k for k, x in sheet.modules(doc).items() if x["who"] is None], "messages": team.take(me.name)}
 

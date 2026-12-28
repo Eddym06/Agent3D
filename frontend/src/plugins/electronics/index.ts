@@ -7,6 +7,7 @@ import { controlLive, useLive } from "../motion/live";
 import { Code } from "./Code";
 import { messages } from "./messages";
 import { CircuitActions, CircuitPanel, RunPanel } from "./Panels";
+import { Looks } from "./looks";
 import { Stage } from "./Stage";
 import { activeBoard, benchOf, circuitOf, compile, here, importBoard, onElectronicsEvent, openBoard, setThermal, start, useElectronics } from "./state";
 
@@ -21,6 +22,7 @@ export default definePlugin({
   files: () => [{ extensions: [".kicad_pcb", ".kicad_sch"], open: openBoard, openPath: (path) => importBoard(path) }],
   modes: () => [{ id: "electronics", label: t("elec.mode"), icon: Circuitry, order: 25, when: (s) => Object.keys((s.document?.ext?.electronics as { components?: object } | undefined)?.components ?? {}).length > 0 }],
   panels: () => [
+    { id: "electronics.looks", slot: "overlay", title: t("elec.mode"), order: 9, component: Looks },
     { id: "electronics.stage", slot: "overlay", title: t("elec.mode"), order: 10, component: Stage, modes },
     { id: "electronics.run", slot: "right", title: t("elec.run"), order: 1, component: RunPanel, modes },
     { id: "electronics.circuit", slot: "right", title: t("elec.circuit"), order: 2, component: CircuitPanel, actions: CircuitActions, modes, when: () => Object.keys(circuitOf().components).length > 0 },

@@ -78,6 +78,8 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     """Añade un paso de armado: qué piezas se colocan, por dónde entran y con qué herramienta. No comprueba choques:
     ejecuta steps.verify después. Para generar todos los pasos de una vez usa steps.propose."""
     step = Step(id=new_id("s"), **{k: getattr(p, k) for k in CreateParams.model_fields if k != "index"})
+    if p.turns and "duration" not in p.model_fields_set:
+        step.duration = 2.8  # Para que dé tiempo a ver el destornillador girar
     notes = _check(ctx, step)
     _only_here(ctx.doc, step)
     at = len(ctx.doc.steps) if p.index is None else min(p.index, len(ctx.doc.steps))

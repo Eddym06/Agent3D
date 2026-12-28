@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Literal
 
 from pydantic import Field, model_validator
@@ -118,6 +118,11 @@ def _ends(value: Any) -> set[str]:
     return {x for x in (getattr(value, "parent", None), getattr(value, "child", None)) if x}
 
 
+def leftover(key: Key, now: Any, parts: Mapping[str, Any]) -> bool:
+    """¿Es solo limpiar lo que quedaba de una pieza ya borrada? Lo hace cualquiera al guardar, sin quererlo."""
+    return key[0] == "ext" and now is MISSING and any(k.startswith("p_") and k not in parts for k in key[2:])
+
+
 def trespass(before: Document, after: Document, changes: Leaves, mine: Callable[[str], bool], wrote: Callable[[Key], bool], strict: bool) -> Key | None:
     """Lo primero que ese autor no puede tocar. `mine` dice si una pieza le vale; `wrote`, si fue el último en tocar esa hoja.
     Con `strict` (un ayudante), lo que es de todo el proyecto tampoco le toca."""
@@ -168,7 +173,9 @@ def trespass(before: Document, after: Document, changes: Leaves, mine: Callable[
             if strict and old is not MISSING:
                 return key
         elif section == "ext":
-            if key[-1] == "geometries" or (key[1:3] == ("forge", "sets") and any(ok(p) for d in (before, after) for p, x in d.ext.get("forge", {}).get("parts", {}).items() if x.get("set") == key[-1])):
+            if key[-1] == "geometries" or (key[1:3] == ("forge", "sets") and (now is MISSING or any(ok(p) for d in (before, after) for p, x in d.ext.get("forge", {}).get("parts", {}).items() if x.get("set") == key[-1]))):
+                continue
+            if leftover(key, now, every):
                 continue
             named = [k for k in key[2:] if k in every]
             if named:

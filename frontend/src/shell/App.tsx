@@ -1,11 +1,11 @@
-import { ArrowClockwise, ArrowCounterClockwise, CloudSlash, ListBullets, MagnifyingGlass, Plus, SidebarSimple, X } from "@phosphor-icons/react";
-import { AnimatePresence, motion } from "motion/react";
+import { ArrowClockwise, ArrowCounterClockwise, CloudSlash, ListBullets, MagnifyingGlass, Plus, SidebarSimple } from "@phosphor-icons/react";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { run } from "../core/api";
 import { t } from "../core/i18n";
 import { matchKeys, type Mode, type Panel, registry } from "../core/plugins";
 import { useStore } from "../core/store";
-import { Button, IconButton, MenuButton, Progress, Section, Segmented, Toasts, Tooltips } from "../ui";
+import { Button, IconButton, MenuButton, Section, Segmented, Toasts, Tooltips } from "../ui";
+import { Corner } from "./Corner";
 import { FilePickers, fileMenu, openDropped } from "./files";
 import { Palette, togglePalette } from "./Palette";
 import { Welcome } from "./Welcome";
@@ -38,6 +38,12 @@ function goTo(m: string) {
   void run("view.set", { mode: m });
 }
 
+/** Lo que se abre desde la fila de bancos sin ser uno: solo sale cuando existe. */
+function Extras() {
+  const key = useStore((s) => registry.extras.filter((x) => x.when(s)).map((x) => x.id).join("|"));
+  return key.split("|").map((id) => registry.extras.find((x) => x.id === id)).map((x) => x && <Button key={x.id} variant="ghost" icon={x.icon} onClick={x.run}>{x.label}</Button>);
+}
+
 function ProjectName() {
   const name = useStore((s) => s.document?.name ?? "");
   const [draft, setDraft] = useState<string | null>(null);
@@ -67,7 +73,7 @@ function TopBar() {
         <span className="save-state" role="status">{dirty ? t("shell.unsaved") : path ? t("shell.saved") : ""}</span>
       </div>
       {advanced && registry.modes.length > 1 ? (
-        <Segmented label={t("shell.modes")} value={mode} options={registry.modes.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))} onChange={goTo} />
+        <div className="top-modes"><Segmented label={t("shell.modes")} value={mode} options={registry.modes.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))} onChange={goTo} /><Extras /></div>
       ) : <span />}
       <div className="top-right">
         <IconButton icon={ArrowCounterClockwise} keys="Ctrl Z" disabled={!history.can_undo} onClick={() => void run("project.undo")}
@@ -110,6 +116,7 @@ function Tabs() {
     <nav className="tabs" aria-label={t("shell.modes")}>
       <div className="tabs-list">
         <Segmented label={t("shell.modes")} value={mode} options={tabs.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))} onChange={goTo} />
+        <Extras />
       </div>
       {(hidden.length > 0 || extra.length > 0) && !empty && <MenuButton items={[...hidden.map(item), ...(hidden.length && extra.length ? [null] : []), ...extra]} aria-label={t("shell.more")} data-tip={t("shell.more")}><Plus size={16} aria-hidden /></MenuButton>}
       <span className="tabs-space" />
@@ -177,34 +184,10 @@ function ViewTools() {
   );
 }
 
-function Jobs() {
-  const jobs = useStore((s) => s.jobs);
-  const active = Object.values(jobs).filter((j) => !j.finished);
-  useEffect(() => {
-    const base = "Agent3D";
-    const j = active[0];
-    document.title = j ? `${j.progress == null ? "" : `${Math.round(j.progress * 100)} % · `}${j.title} · ${base}` : base;
-  });
-  return (
-    <div className="jobs" aria-live="polite">
-      <AnimatePresence>
-        {active.map((j) => (
-          <motion.div key={j.id} className="job" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, delay: 0.25 }}>
-            <p>{j.title}</p>
-            <p>{j.message || t(j.status === "queued" ? "shell.queued" : "shell.working")}</p>
-            <IconButton icon={X} label={t("shell.cancelJob", { what: j.title })} onClick={() => void run("jobs.cancel", { job: j.id })} />
-            <Progress value={j.progress ?? null} label={j.title} actor={j.actor} />
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 function View() {
   const status = useStore((s) => s.status);
   const empty = useStore((s) => s.document !== null && !hasParts(s));
-  const overlays = usePanels("overlay");
+  const overlays = usePanels("overlay"), corner = usePanels("corner");
   const [dropping, setDropping] = useState(false);
   const depth = useRef(0);
   const Viewport = registry.viewport;
@@ -219,7 +202,7 @@ function View() {
       {empty ? <Welcome /> : <ViewTools />}
       {dropping && <div className="drop">{t("shell.drop")}</div>}
       {status === "offline" && <div className="offline" role="alert"><CloudSlash size={16} aria-hidden />{t("shell.offline")}</div>}
-      <Jobs />
+      <Corner>{corner.map((p) => <Guard key={p.id} name={p.id}><p.component /></Guard>)}</Corner>
     </main>
   );
 }

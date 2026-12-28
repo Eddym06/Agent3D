@@ -263,13 +263,31 @@ def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, roug
 class GeometryStore:
     """Formas y mallas por id de geometría. Las formas nunca se modifican una vez añadidas."""
 
+    _MESH_MAX_BYTES = 96 * 1024 * 1024  # 96 MB LRU para mallas teseladas (se pueden reteselar desde _shapes)
+
     def __init__(self) -> None:
+        from collections import OrderedDict
         self._shapes: dict[str, Shape] = {}
         self._meta: dict[str, Geometry] = {}
-        self._meshes: dict[tuple[str, str], MeshData] = {}
+        self._meshes: OrderedDict[tuple[str, str], MeshData] = OrderedDict()
+        self._mesh_bytes = 0
         self._raw: dict[str, MeshData] = {}  # Geometrías que solo existen como malla
         self._lock = threading.RLock()
         self._seen: dict[str, float] = {}  # Cuándo se usó cada una por última vez
+
+    @staticmethod
+    def _mesh_size(m: MeshData) -> int:
+        return int(m.positions.nbytes + m.normals.nbytes + m.indices.nbytes + m.edges.nbytes)
+
+    def _store_mesh(self, key: tuple[str, str], mesh: MeshData) -> None:
+        old = self._meshes.pop(key, None)
+        if old is not None:
+            self._mesh_bytes -= self._mesh_size(old)
+        self._meshes[key] = mesh
+        self._mesh_bytes += self._mesh_size(mesh)
+        while self._mesh_bytes > self._MESH_MAX_BYTES and len(self._meshes) > 1:
+            _, evicted = self._meshes.popitem(last=False)
+            self._mesh_bytes -= self._mesh_size(evicted)
 
     def add(self, shape: Shape, name: str = "", *, meta: Geometry | None = None) -> Geometry:
         """Registra una forma en sus coordenadas locales. `meta` conserva ids al reabrir."""
@@ -379,12 +397,16 @@ class GeometryStore:
             return self._raw[gid]
         with self._lock:
             key = (gid, quality)
-            if key not in self._meshes:
-                self._meshes[key] = tessellate(self.shape(gid), self.meta(gid).faces, quality)
-            return self._meshes[key]
+            if key in self._meshes:
+                self._meshes.move_to_end(key)
+                return self._meshes[key]
+            m = tessellate(self.shape(gid), self.meta(gid).faces, quality)
+            self._store_mesh(key, m)
+            return m
 
     def put_mesh(self, gid: str, mesh: MeshData, quality: str = "normal") -> None:
-        self._meshes[(gid, quality)] = mesh
+        with self._lock:
+            self._store_mesh((gid, quality), mesh)
 
     def sweep(self, keep: set[str], idle: float = 600.0) -> int:
         """Suelta las formas que ya no usa nadie. Las tocadas hace poco se quedan: puede haber un cálculo a medias con ellas."""
@@ -395,7 +417,8 @@ class GeometryStore:
                 for g in gone:
                     table.pop(g, None)  # type: ignore[attr-defined]
             for key in [k for k in self._meshes if k[0] in gone]:
-                del self._meshes[key]
+                evicted = self._meshes.pop(key)
+                self._mesh_bytes -= self._mesh_size(evicted)
         return len(gone)
 
     def has(self, gid: str) -> bool:

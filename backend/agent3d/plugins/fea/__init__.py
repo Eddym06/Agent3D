@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ...core.bus import Context, command
-from . import buckling, from_motion, modes, study, thermal, tools, warp
+from . import buckling, fast, from_motion, mesh, modes, study, thermal, tools, warp
 from .run import router
+
+if TYPE_CHECKING:
+    from ...core.events import Event
+    from ...core.runtime import Runtime
+
+
+def setup(rt: Runtime) -> None:
+    """Al abrir otro proyecto, los cálculos del anterior solo ocupan memoria."""
+    def release(event: Event) -> None:
+        if event.type == "project.opened":
+            fast.forget()
+            mesh.clear_cache()
+
+    rt.hub.listen(release)
 
 
 @command("fea.tools", "Estado de Gmsh y CalculiX")

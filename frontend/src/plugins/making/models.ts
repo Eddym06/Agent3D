@@ -14,7 +14,7 @@ export async function loadModel(k: Kit, url: string): Promise<Group> {
     if (!(o instanceof Mesh)) return;
     const m = o.material as MeshStandardMaterial;
     k.keep(o.geometry as BufferGeometry); k.keep(m);
-    for (const map of [m.map, m.roughnessMap, m.normalMap] as (Texture | null)[]) if (map) { map.anisotropy = 8; k.keep(map); }
+    for (const map of [m.map, m.roughnessMap, m.metalnessMap, m.normalMap, m.bumpMap, m.aoMap, m.emissiveMap] as (Texture | null)[]) if (map) { map.anisotropy = 8; k.keep(map); }
     o.receiveShadow = true;
     o.castShadow = !m.transparent;
     if (!m.transparent) o.layers.enable(CASTER_LAYER);
@@ -70,6 +70,9 @@ export function millFit(stock: number[], height: number): number {
   const [, mid, long] = [...stock].sort((a, b) => a - b) as [number, number, number];
   return Math.max(long / 200, mid / 138, height / 95, Math.min(1, long / 70));
 }
+
+/** La misma escala, pero que además deje sitio en el recorrido (220 mm en su ficha, menos 60 para apartarse) a la herramienta que más sobresale. */
+export const millScale = (stock: number[], reach: number): number => Math.max(millFit(stock, stock[2]!), (stock[2]! + reach) / 160);
 
 /** Fresadora de pórtico: el bloque no se mueve. `grip` es lo que muerden las mordazas y `s`, el tamaño del bloque. */
 export async function millModel(k: Kit, s: number, grip: number, drilling: boolean, height: number, f: number): Promise<Rig> {

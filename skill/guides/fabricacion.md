@@ -15,7 +15,7 @@
    | `small_hole` | Más estrecho que el grosor de la plancha | Cortarlo menor y repasarlo con broca |
 
 4. Añade lo que el plan no puede saber: roscas, soldadura, pintura, tratamientos. `making(do="set_operations")` recibe la lista **entera**: copia la de `making(do="get")`, cambia los textos y mete pasos `hand` donde toquen. Con la lista vacía vuelve la propuesta.
-5. `making(do="show")` abre el banco Fabricación y lo reproduce en la pantalla del usuario.
+5. `making(do="show")` abre el banco Fabricación y reproduce una pieza en la pantalla del usuario. Con `all=true` las hace todas y, al acabar, **las ensambla ahí mismo** con los pasos de armado: tienen que existir ([armado](armado.md)).
 6. Si ya tiene el G-code de una fresadora, compruébalo de verdad con [fresadora](fresadora.md).
 
 ## Errores comunes

@@ -97,5 +97,5 @@ export function Overlay() {
   }, []);
   // Quien ya se fue del equipo no deja su cursor atrás.
   const names = seen.split("|").filter((n) => !n || team.members.some((m) => m.name === n));
-  return names.map((n) => <Cursor key={n || "ia"} who={n} />);
+  return <>{names.map((n) => <Cursor key={n || "ia"} who={n} />)}</>;
 }

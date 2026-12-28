@@ -3,7 +3,7 @@ import type { Step } from "../../core/contract.gen";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { IconButton, Segmented } from "../../ui";
-import { seconds } from "./path";
+import { seconds } from "./pace";
 import { goTo, next, previous, togglePlay, useSteps } from "./state";
 import "./steps.css";
 

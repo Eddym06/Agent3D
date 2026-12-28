@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { call, CommandError, run } from "../../core/api";
 import type { Camera, FaceRef, Selection, Session } from "../../core/contract.gen";
-import { useStore } from "../../core/store";
+import { type Store, useStore } from "../../core/store";
 import { getScene, withScene } from "../../core/scene";
 import type { Stage } from "./stage";
 
@@ -12,11 +12,13 @@ export const useViewer = create<{
   pick: "part" | "face";
   /** Se está arrastrando un control: la escena sigue el valor sin animar. */
   scrub: boolean;
+  /** Hay una herramienta que necesita ver y tocar las demás piezas: elegir una no las vuelve transparentes. */
+  solid: boolean;
   /** Una herramienta guiada recibe las caras pulsadas en lugar de la selección normal. */
   onFace: ((f: FaceRef) => void) | null;
   /** Otra herramienta se queda con el puntero: decide ella qué hay debajo (aristas, vértices) y qué hacer al pulsar. */
   probe: { move(x: number, y: number, alt: boolean): boolean; leave(): void; click(x: number, y: number, alt: boolean): void; /** Ya tiene lo que necesita: Intro es para confirmar, no para elegir más. */ full?(): boolean } | null;
-}>(() => ({ hover: null, pick: "part", scrub: false, onFace: null, probe: null }));
+}>(() => ({ hover: null, pick: "part", scrub: false, solid: false, onFace: null, probe: null }));
 
 export const setHover = (hover: { part: string; face: string | null } | null) => {
   const old = useViewer.getState().hover;
@@ -78,6 +80,12 @@ export function select(parts: string[], faces: FaceRef[] = [], op: SelectOp = "s
 }
 
 export const clearSelection = () => select([]);
+
+/** Piezas que se miran a solas: las elegidas en Modelo, salvo que haya una herramienta en marcha. */
+export function focused(s: Store, v: { solid: boolean; onFace: unknown; probe: unknown }): string[] | null {
+  const parts = s.session?.mode === "assemble" ? s.session.selection.parts.filter((id) => s.document?.parts[id]?.visible) : [];
+  return parts.length && !v.solid && !v.onFace && !v.probe ? parts : null;
+}
 
 /** Cambia la vista al instante y después la comparte. */
 export function setView(patch: Partial<Session>) {

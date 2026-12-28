@@ -104,6 +104,30 @@ def nut(a: Any, h: float, k: int) -> Drawn:
     return Drawn(out.solids()[0], names=_ring(high, d / 2))
 
 
+@shape("insert", "Inserto metálico roscado para plástico, comprado; se mete en caliente en un `hole … insert`. Su sitio es la boca del agujero, a ras, y entra hacia abajo", [SCREW],
+       "inserto = add insert M3 at [0, 0, 0]", {"start": "la cara plana, a ras", "end": "la de dentro", "sides": "el moleteado", "bore": "el agujero"})
+def insert(a: Any, h: float, k: int) -> Drawn:
+    wide, deep = _of(old.INSERT, a.size, "inserto")
+    d, r = float(a.size[1:]), wide / 2
+    waist, ring = max(r - 0.35, d / 2 + 0.2), min(0.6, deep * 0.12)
+    # Moleteado hasta el diámetro del agujero, no más: al meterlo se funde en el plástico y no debe contar como choque.
+    teeth = [(rr * math.cos(i * math.pi / 14), rr * math.sin(i * math.pi / 14)) for i in range(28) for rr in ((r if i % 2 else r - 0.18),)]
+    band = (deep - ring) * 0.36
+    body = _old("cylinder", deep, 1, d=2 * waist)
+    for z in (deep - ring - band, deep * 0.12):
+        body += Solid.extrude(old.outline(teeth), Vector(0, 0, band)).moved(Location((0, 0, z)))
+    body += _old("cylinder", ring, 1, d=wide).moved(Location((0, 0, deep - ring)))
+    out = (body - _old("cylinder", deep, 1, d=d)).moved(Location((0, 0, -deep)))
+
+    def say(face: Any) -> tuple[str, ...]:
+        box = face.bounding_box()
+        if box.max.Z - box.min.Z < 1e-6:
+            return ("start",) if abs(box.min.Z) < 1e-6 else ("end",) if abs(box.min.Z + deep) < 1e-6 else ("sides",)
+        return ("bore",) if math.isclose(getattr(face, "radius", None) or 0.0, d / 2, abs_tol=1e-6) else ("sides",)
+
+    return Drawn(out.solids()[0], names=say)
+
+
 @shape("washer", "Arandela plana comprada", [SCREW], "arandela = add washer M4 at [0, 0, 0]", {"start": "la base", "end": "la de arriba", "sides": "el canto", "bore": "el agujero"})
 def washer(a: Any, h: float, k: int) -> Drawn:
     inner, outer, high = _of(WASHER, a.size, "arandela")

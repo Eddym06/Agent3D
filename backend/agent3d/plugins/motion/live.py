@@ -144,6 +144,7 @@ class Live:
         self.app, self.doc, self.b, self.notes, self.active = app, doc, built, notes, active
         self.id = new_id("live")
         self.project, self.known, self.key = app.project, app.project.document, _place_key(doc)
+        self.outdated = _place_key(self.known) != self.key  # Otra IA cambió algo mientras se preparaba
         self.cond = threading.Condition(threading.RLock())
         self.viewers = 0
         self.paused = False
@@ -293,7 +294,10 @@ class Live:
         elif self.app.project.document is not self.known:
             self.known = self.app.project.document
             if _place_key(self.known) != self.key:
-                self.end("changed")
+                if self.project.shared:
+                    self.outdated = True  # Con varias IA, el cambio de una no apaga la prueba de otra: sigue con el diseño con que empezó
+                else:
+                    self.end("changed")
 
     def end(self, reason: str) -> None:
         with self.cond:
@@ -457,7 +461,7 @@ class Live:
         name = lambda i: "Suelo" if i < 0 else self.names[b.parts[i]]  # noqa: E731
         touching_now = sorted(((k, c) for k, c in self.pairs.items() if now - c["last"] < 0.05 and "false" not in c), key=lambda kc: -kc[1]["peak"])
         out: dict[str, Any] = {
-            "live": self.id, "time_s": _r(now), "paused": self.paused, "joints": joints,
+            "live": self.id, "time_s": _r(now), "paused": self.paused, **({"outdated": "El diseño cambió después de encender: esta prueba sigue con el de antes."} if self.outdated else {}), "joints": joints,
             "contacts": [{"a": None if x < 0 else b.parts[x], "b": b.parts[y], "names": [name(x), name(y)], "peak_force_N": _r(c["peak"])}
                          for (x, y), c in touching_now[:8]],
             "pulling": [{"part": g.part, "actor": g.actor, "force_N": _r(g.applied), "peak_force_N": _r(g.peak),
@@ -674,7 +678,7 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
                        hint="Quita algún anclaje o cambia una unión fija por otra junta.")
     notes = built.notes + sorted({n for x in doc.parts.values() for n in solid(store, x.geometry, "draft").notes})
     with app.bus.lock:
-        if app.project is not project or _place_key(app.project.document) != _place_key(doc):
+        if app.project is not project or (not project.shared and _place_key(app.project.document) != _place_key(doc)):
             raise A3DError("project_changed", "El diseño cambió mientras se preparaba.", hint="Vuelve a intentarlo.")
         old = _open.get(app)
         if old:
@@ -810,6 +814,8 @@ def live_control(ctx: Context, p: ControlParams) -> dict[str, Any]:
 def live_apply(ctx: Context) -> dict[str, Any]:
     """Deja las piezas donde están ahora en la física en vivo y la cierra. Se puede deshacer."""
     live = current(ctx.app)
+    if live.outdated:
+        raise A3DError("project_changed", "El diseño cambió desde que se encendió esta prueba.", status=409, hint="Enciéndela otra vez y repite.")
     with live.cond:
         poses = _poses(live.b)
     for pid, q in zip(live.b.parts, poses, strict=True):  # Los objetos de escena no son del documento.
@@ -865,6 +871,10 @@ async def stream(ws: WebSocket) -> None:
 
 
 def setup(app: Any) -> None:
+    from . import warm
+
+    warm.install(app)
+
     def close() -> None:
         if live := _open.get(app):
             live.end("closed")

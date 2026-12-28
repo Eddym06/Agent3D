@@ -1,0 +1,17 @@
+# Segunda ronda: comparada con tus propias fotos
+
+Mejora clara, pero puesta al lado de `haas-ref/01-vf2-front-phillips.jpg` (carpeta `haas-ref/ (carpeta temporal, fuera del proyecto)`) todavía parece un armario alto. La ficha ha cambiado para permitir estos arreglos: vuelve a leerla. Lo que aquí se dice manda sobre ENCARGO.md.
+
+1. **Proporción.** La real es ancha y baja: unos 2250 de ancho y la carcasa solo llega a z≈1800, con la torre oscura asomando muy por encima. Baja `enclosure` y `front` a z≈1800 y pon las puertas de z≈780 a 1750.
+2. **Las puertas se esconden detrás de los paneles laterales.** Los dos cuerpos claros (alas) van POR DELANTE de las puertas: su cara de fuera en y≈-900 o más adelante, hueco por dentro para que la puerta (y de -830 a -740) entre al abrirse 480 mm. Así la ventana abierta desaparece, como en la foto, y el ala puede llevar cosas pegadas. Ala izquierda: x de -1125 a -510; derecha: x de 510 a 1125, cada una del zócalo a z≈1800, con las aristas dobladas y el borde de abajo oscuro.
+3. **Panel de mandos** pegado a la cara del ala derecha (x≈560 a 1010, z≈1000 a 1750), no colgado fuera de la máquina: pantalla grande arriba que ocupa casi todo el ancho, teclado completo debajo, y a la izquierda una columna con dos botones, la seta sobre amarillo, el volante y dos botones más. Bandeja con ranuras debajo y manguera negra colgando. Inclínalo un poco hacia el operario.
+4. **Ala izquierda** según la foto 01: chapa clara con un estante estrecho arriba, bandeja grande con frente inclinado a media altura, manguera de aire rizada roja o negra.
+5. **Torre del cabezal.** En la real, la tapa alta y oscura del cabezal sube y baja con él: es una sola pieza lisa gris oscuro, de unos 380 de ancho, que nace justo encima de la nariz y llega más de un metro arriba. Pásala a `head` (ahora puede llegar a z=1150). Fuera la caja con rejilla, el motor cilíndrico a la vista y la caja oscura de la columna que hacía de torre.
+6. **Zócalo** gris oscuro en dos tramos con el borde inferior metido hacia dentro y las esquinas en chaflán; delante de las puertas sobresale un faldón. Patas niveladoras visibles.
+7. **Salida de viruta** a la izquierda: tubo rectangular oscuro grande que sale del zócalo y sube inclinado unos 700 mm hacia fuera, con boca que mira hacia abajo (foto 01 y 03). Puede ir en `front` o `enclosure`; el límite de x está en -1300 en `enclosure`.
+8. **Carrusel.** La tapa blanca tiene que CUBRIR los conos: tambor de radio ≈338, de z=-40 a z=125 respecto a los conos, con tapa arriba, cerrado por la izquierda, delante y detrás, y abierto solo hacia el husillo (nada con x>93). Por debajo asoman las pinzas y las herramientas, como en `yt-umbrella-1.jpg` y la foto 12. Es parte de `shuttle` y no toca el carrusel al girar. Nada de disco flotando 100 mm por debajo.
+9. **Interior** (fotos 07, 08, 10): columna cubierta por una tapa telescópica de acero, ancha, de 7 u 8 láminas horizontales con escalón; paredes laterales claras inclinadas que bajan al canal de viruta; faldón que tape la bancada por delante. No se ven guías desnudas con tornillos.
+10. **Trasera**: armario eléctrico claro a la derecha, columna oscura sobresaliendo, depósito bajo; hoy es la pared de un armario ropero.
+11. Los rectángulos rojos lisos parecen una marca tachada: quita los del ala y la torre, o cámbialos por una franja roja fina. Sigue sin haber marcas, letras ni logotipo.
+
+Tres vueltas más como mínimo, con las fotos 01, 02, 03 y 05 abiertas junto a tus vistas. Termina solo con CUMPLE. Actualiza NOTAS.md. Resumen final corto.

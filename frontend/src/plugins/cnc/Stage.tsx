@@ -39,7 +39,7 @@ function difference(k: Kit, cut: Cut): Mesh {
 }
 
 export function Stage() {
-  const { report, cut } = useCnc();
+  const report = useCnc((s) => s.report), cut = useCnc((s) => s.cut);
   useEffect(keepView, []);
   useEffect(() => {
     if (!report || !cut) return;
@@ -48,13 +48,13 @@ export function Stage() {
     const engrave = !!report.engrave;
     const raw = engrave ? colour.clone() : colour.clone().lerp(new Color(isMetal ? "#4a4643" : "#6f6250"), 0.42).multiplyScalar(0.86), fresh = engrave ? new Color("#1f2226") : colour.clone().lerp(new Color("#e4e8ea"), isMetal ? 0.3 : 0.12);
     const laser = report.kind === "laser", vertical = report.machine.model === "vertical";
-    const ready: Promise<CncRig> = laser ? laserFor(kit, report.stock) : vertical ? verticalFor(kit, report.stock, report.grip, report.shapes, cut.changes, cut.tool[0]!, toolModel) : millFor(kit, report.stock, report.grip, report.shapes);
+    const ready: Promise<CncRig> = laser ? laserFor(kit, report.stock) : vertical ? verticalFor(kit, report.stock, report.grip, report.shapes, cut.changes, toolModel) : millFor(kit, report.stock, report.grip, report.shapes);
     const stop = withScene((scene) => {
       let gone = false, clean = () => {};
       for (const id of scene.partIds()) scene.setTransientVisibility(id, "hidden");
       void ready.then((rig) => {
         if (gone) return;
-        const [sx, sy, sz] = report.stock, block = new Group(), left = new Remains<Cut>(kit, cut, raw, fresh, 0.72, metal * 0.45), marks = difference(kit, cut);
+        const [sx, sy, sz] = report.stock, block = new Group(), left = new Remains<Cut>(kit, cut, raw, fresh, isMetal ? 0.64 : 0.74, isMetal ? Math.max(metal * 0.85, 0.72) : metal * 0.35), marks = difference(kit, cut);
         const radius = new Map(report.shapes.map((t) => [t.number, t.diameter / 2]));
         place = new Vector3(-sx / 2, -sy / 2, rig.bed);
         block.position.copy(place);
@@ -71,11 +71,13 @@ export function Stage() {
         rig.root.add(block);
         const reach = new Box3(new Vector3(-rig.span.x * 0.6, -rig.span.y * 0.6, 0), new Vector3(rig.span.x * 0.6, rig.span.y * 0.6, rig.span.z)), stand = { ground: new Box3(new Vector3(), new Vector3()), reach, moved: true };
         rig.root.userData.stand = stand;
-        let spin = 0, dirty = true, last = 0, gone3 = cut.removed, back: ReturnType<typeof scene.camera> | null = null;
+        let spin = 0, dirty = true, last = 0, gone3 = cut.removed, shadowClock = 0, back: ReturnType<typeof scene.camera> | null = null;
         const feed = new Vector3(), before = new Vector3();
         const off = scene.addLayer("cnc.machine", rig.root);
-        const unsubscribe = useCnc.subscribe(() => { dirty = true; });
-        const frames = scene.onFrame((dt) => {
+        // Solo hay bucle mientras algo se mueve: en pausa no se dibuja, y la gráfica descansa.
+        let loop: (() => void) | null = null;
+        const rest = () => { loop?.(); loop = null; }, wake = () => { dirty = true; loop ??= scene.onFrame(step); };
+        const step = (dt: number) => {
           let s = useCnc.getState();
           const swapping = cut.changing(s.time);
           if (s.playing) {
@@ -84,7 +86,7 @@ export function Stage() {
             seek(next, next < cut.total);
             s = useCnc.getState();
           }
-          const now = cut.sample(s.time), at = new Vector3(...now.at).add(place), { swap, done } = cut.changing(s.time), tip = new Vector3(...now.at), r = radius.get(now.tool) ?? 3;
+          const now = cut.sample(s.time), at = new Vector3(...now.at).add(place), { swap } = cut.changing(s.time), tip = new Vector3(...now.at), r = radius.get(now.tool) ?? 3;
           if (dirty) left.seek(s.compare ? Infinity : s.time);
           // Lo que se ha quitado desde el fotograma anterior, y hacia dónde iba.
           if (s.time < last || s.compare) swarf?.clear();
@@ -96,21 +98,27 @@ export function Stage() {
           const away = vertical ? new Vector3(0, 0, rig.bed + sz + 260 * rig.scale) : new Vector3(-sx * 0.2, sy / 2 + 60 * rig.scale, rig.bed + sz + 60 * rig.scale);
           if (s.playing && now.spin) spin += dt * 22 * Math.sign(now.spin);
           const pouring = coolant && (s.playing || !now.coolant || s.compare) ? coolant.update(dt, s.compare ? 0 : now.coolant, rig.nozzles!, new Vector3(0, 0, at.z), r) : false;
+          const wetU = left.material.userData.wet as { value: number } | undefined;
+          if (wetU) wetU.value = s.playing ? Math.min(Math.max(wetU.value + (now.coolant && !s.compare ? dt : -dt * 0.5) * 2.5, 0), 1) : now.coolant && !s.compare ? 1 : 0; // En pausa no hay bucle que lo termine
           if (s.playing && s.follow && swap && !back && rig.changing) { back = scene.camera(); void scene.flyTo(rig.changing, 700); }
           else if (back && !swap) { void scene.flyTo({ target: back.target, position: back.position }, 700); back = null; }
-          if (!dirty && !flying && !pouring) return;
+          if (!dirty && !flying && !pouring) { if (!s.playing) rest(); return; }
           dirty = false;
           marks.visible = s.compare;
           rig.open?.(s.inside);
-          rig.move(s.compare ? away : at, now.tool, spin, now.kind === "cut" && now.spin !== 0, swap, done);
+          rig.move(s.compare ? away : at, now.tool, spin, now.kind === "cut" && now.spin !== 0, swap);
           block.position.copy(place);
           if (rig.offset) block.position.add(rig.offset);
-          stand.moved = true;
+          // Las sombras siguen a lo que se mueve: a menos de unas 50 por segundo se ven ir a saltos.
+          shadowClock += dt;
+          if (!s.playing || shadowClock >= 0.016) { stand.moved = true; shadowClock = 0; }
           scene.invalidate();
-        });
+        };
+        const unsubscribe = useCnc.subscribe(wake);
+        wake();
         const r = Math.max(Math.max(sx, sy, sz) * (laser ? 1.5 : 2.6), (laser ? 330 : vertical ? 420 : 200) * rig.scale), z = rig.bed + sz + 20 * rig.scale;
         void scene.flyTo({ target: [0, 0, z], position: [r * 0.55, -r * 1.05, z + r * 0.55] });
-        clean = () => { frames(); unsubscribe(); off(); };
+        clean = () => { unsubscribe(); rest(); off(); };
         scene.invalidate();
       });
       return () => { gone = true; clean(); scene.clearTransientVisibility(); };

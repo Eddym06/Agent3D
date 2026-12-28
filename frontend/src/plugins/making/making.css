@@ -18,6 +18,8 @@
 .making-list button > span:nth-of-type(1) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .making-list b, .making-buy b { font: 500 12px/1.6 var(--font-mono); white-space: nowrap; }
 .making-list small { margin-left: auto; padding-left: 6px; color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.making-last { margin-top: 4px; padding-top: 4px; overflow: visible; border-top: 1px solid var(--border); }
+.making-last button:disabled { color: var(--text-muted); cursor: default; }
 .making-warned { display: grid; color: var(--warn); }
 
 .making-piece { display: grid; gap: 10px; }

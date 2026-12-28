@@ -52,7 +52,15 @@
 .offline { position: absolute; left: 50%; top: 12px; z-index: 9; translate: -50% 0; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--r-md); background: var(--danger-soft); color: var(--danger); font-weight: 500; }
 
 /* Por encima de la barra de vista: con poco ancho la tapaba. */
-.jobs { position: absolute; right: 14px; bottom: 66px; z-index: 6; display: grid; gap: 8px; width: 260px; }
+/* Lo que está pasando: siempre abajo a la izquierda, y crece hacia arriba. */
+.corner { position: absolute; left: 12px; bottom: 12px; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; width: min(430px, calc(100% - 24px)); overflow: hidden; pointer-events: none; }
+.corner > * > * { pointer-events: auto; }
+.corner-rest { display: grid; justify-items: start; gap: 8px; min-height: 0; }
+.corner-rest:empty, .jobs:empty { display: none; }
+@container (max-width: 1180px) { .corner { bottom: 66px; } }
+.jobs { display: flex; flex-direction: column-reverse; gap: 8px; width: 260px; max-width: 100%; }
+.jobs-more { width: fit-content; padding: 3px 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-muted); font-size: 12px; }
+.app[data-simple]:has(.card[data-side="left"]) .corner { left: 274px; }
 .job { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 8px 6px 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-float); }
 .job p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job p + p { font-size: 12px; color: var(--text-muted); white-space: normal; text-wrap: pretty; }
@@ -88,9 +96,9 @@
 .tabs { grid-area: tabs; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .tabs-list { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs-space { flex: 1; }
+.top-modes { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tabs-list > .ui-btn, .top-modes > .ui-btn { flex: none; }
 .app[data-simple] .view { grid-area: view; }
-/* A la derecha lo taparía la tarjeta flotante; más abajo pisa la etiqueta de la IA. */
-.app[data-simple] .jobs { right: auto; left: 50%; bottom: 100px; translate: -50% 0; }
 .card {
   grid-area: view; z-index: 6; align-self: end; display: flex; min-height: 0; max-height: calc(100% - 170px); margin: 0 12px 12px;
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); overflow: hidden;
@@ -105,6 +113,7 @@
 @media (max-width: 860px) {
   .app[data-simple] .card { grid-area: card; justify-self: stretch; align-self: stretch; max-height: 38dvh; margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
   .app[data-simple] .card .side-inner, .app[data-simple] .card[data-side="left"] .side-inner { width: 100%; }
+  .app[data-simple]:has(.card[data-side="left"]) .corner { left: 12px; }
   .app[data-simple] .card[data-side="left"] ~ .card[data-side="right"] { display: none; }
   .app[data-simple] .top .brand, .app[data-simple] .top .save-state { display: none; }
   .app[data-simple] .top { grid-template-columns: minmax(0, 1fr) auto; }

@@ -57,7 +57,7 @@ def test_every_function_example_runs(name):
 def test_help_and_reference_cover_everything():
     text, page = helping.overview(), helping.reference()
     for e in [*OPS.values(), *SHAPES.values()]:
-        named = f"{e.name}" in text and f"add {e.name} " in helping.topic("bought") if e.name in ("screw", "nut", "washer") else f"  {e.name}: " in text
+        named = f"{e.name}" in text and f"add {e.name} " in helping.topic("bought") if e.name in ("screw", "nut", "washer", "insert") else f"  {e.name}: " in text
         assert named and f"### `{e.name}`" in page and e.name in helping.topic(e.name)
         assert all(f.kind in KINDS and f.doc for f in e.fields)
     assert len(text) < 10_000, "la ayuda tiene que caber en una lectura"
