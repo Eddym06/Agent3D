@@ -59,7 +59,7 @@ Guardadas fuera del proyecto en `haas-ref/` (13 archivos descargados y abiertos 
 - Solo se validó con `ver-maquina.mjs` (estático por poses); no se ha probado la animación continua en el visor completo de Agent3D con virutas y refrigerante en marcha.
 
 
-## Segunda ronda (`CORRECCIONES.md`)
+## Segunda ronda
 Rehecha la proporción, envolvente, alas, panel, torre del cabezal, carrusel, interior, salida de viruta y trasera comparando `vistas.jpg` y `detalle.jpg` contra `01-vf2-front-phillips.jpg`, `02-vf2-2022-cncbul.jpg`, `03-vf2-kdmach.jpg` y `05-vf2-premier-front.jpg`:
 
 1. **Proporción ancha y baja**: `enclosure` y `front` a `2250 mm` de ancho y `z = 1800 mm` de altura; puertas correderas `door_l`/`door_r` bajadas a `z ∈ [783, 1747]`.

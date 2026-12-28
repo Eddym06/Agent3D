@@ -45,59 +45,12 @@ TESTS = ["tests/forge", "tests/agent/test_skill.py"]  # Lo que se exige para dar
 RULES, TITLE = "reglas.md", "ForgeDown"
 # Tareas que no son del lenguaje: cada puesto tiene su copia, su rama y sus carpetas, así dos agentes trabajan a la vez sin pisarse
 POSTS = {
-    "13-exportar": {
-        "TREE": REPO / ".worktrees" / "deepseek-taller", "BRANCH": "taller-exportar", "TITLE": "Taller", "RULES": "reglas-taller.md",
-        "WRITABLE": ["backend/agent3d/plugins/exports/", "backend/tests/exports/", "docs/exportar.md", "skill/guides/exportar.md", "backend/agent3d/plugins/agent/toolset.py"],
-        "RESERVED": [], "TESTS": ["tests/exports", "tests/retouch", "tests/agent"],
-    },
-    "14-alisar": {
-        "TREE": REPO / ".worktrees" / "esculpido", "BRANCH": "forgedown-esculpido", "TITLE": "Esculpir",
-        "WRITABLE": ["backend/agent3d/plugins/forge/clay/", "backend/agent3d/plugins/forge/ops/sculpt.py", "backend/tests/forge/test_sculpt.py", "docs/forgedown/", "examples/forgedown/"],
-        "TESTS": ["tests/forge/test_sculpt.py", "tests/agent/test_skill.py"],
-    },
-    "15-resistencia": {
-        "TREE": REPO / ".worktrees" / "deepseek-taller", "BRANCH": "taller-exportar", "TITLE": "Resistencia", "RULES": "reglas-taller.md",
-        "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/tests/fea/", "docs/fea.md", "skill/guides/"],
-        "RESERVED": [], "TESTS": ["tests/fea", "tests/agent/test_skill.py"],
-    },
-    **{task: {
-        "TREE": REPO / ".worktrees" / "contacto", "BRANCH": "movimiento-contacto", "TITLE": "Movimiento", "RULES": "reglas-taller.md",
-        "WRITABLE": ["backend/agent3d/plugins/motion/", "backend/tests/motion/", "docs/movimiento.md", "skill/guides/"],
-        "RESERVED": [], "TESTS": ["tests/motion", "tests/agent/test_skill.py"],
-    } for task in ("16-contacto", "17-alcanzar")},
-    "19-fuerzas": {
-        "TREE": REPO / ".worktrees" / "fuerzas", "BRANCH": "movimiento-resistencia", "TITLE": "Movimiento y resistencia", "RULES": "reglas-taller.md",
-        "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/agent3d/plugins/motion/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/fea/", "backend/tests/motion/", "skill/guides/"],
-        "RESERVED": [], "TESTS": ["tests/fea", "tests/motion", "tests/agent"],
-    },
-    # Vibraciones, pandeo y calor tocan el mismo módulo: van uno detrás de otro y cada uno parte del anterior ya corregido
-    **{task: {
-        "TREE": REPO / ".worktrees" / "calculos", "BRANCH": "simulacion-calculos", "TITLE": "Resistencia", "RULES": "reglas-taller.md",
-        "WRITABLE": ["backend/agent3d/plugins/fea/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/fea/", "skill/guides/esfuerzos.md", *extra],
-        "RESERVED": ["backend/agent3d/plugins/fea/paths.py", "backend/agent3d/plugins/fea/from_motion.py"], "TESTS": ["tests/fea", "tests/agent"],
-    } for task, extra in (("20-vibraciones", []), ("21-pandeo", []), ("22-calor", ["backend/agent3d/core/materials.py", "backend/tests/core/"]))},
-    "24-sincronizar": {
-        "TREE": REPO / ".worktrees" / "sincronizar", "BRANCH": "sincronizar-kicad", "TITLE": "Componentes", "RULES": "reglas-taller.md",
-        "WRITABLE": ["backend/agent3d/plugins/electronics/sync.py", "backend/agent3d/plugins/electronics/checking.py", "backend/tests/electronics/test_sync.py", "scripts/sincronizar.py", "scripts/componente.py", "docs/componentes.md"],
-        "RESERVED": [], "TESTS": ["tests/electronics/test_sync.py", "tests/electronics/test_own_types.py"],
-    },
-    # La PCB que funciona. Dos puestos a la vez, cada uno con sus encargos en orden
+    # La PCB que funciona.
     **{task: {
         "TREE": REPO / ".worktrees" / "pcb-viva", "BRANCH": "pcb-viva", "TITLE": "Electrónica", "RULES": "reglas-pcb.md",
         "WRITABLE": ["backend/agent3d/plugins/electronics/", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/electronics/", "docs/componentes.md", "docs/LICENSES.md", "docs/reports/electronica/", "skill/guides/electronica.md"],
         "RESERVED": ["backend/agent3d/plugins/electronics/kicad.py", "backend/agent3d/plugins/electronics/copper.py"], "TESTS": ["tests/electronics", "tests/agent"],
-    } for task in ("25-ngspice", "26-piezas", "27-motor-vivo")},
-    **{task: {
-        "TREE": REPO / ".worktrees" / "pcb-placa", "BRANCH": "pcb-placa", "TITLE": "Placas de KiCad", "RULES": "reglas-pcb.md",
-        "WRITABLE": ["backend/agent3d/plugins/electronics/kicad.py", "backend/agent3d/plugins/electronics/copper.py", "backend/agent3d/plugins/electronics/__init__.py", "backend/agent3d/plugins/electronics/schema.py", "backend/agent3d/plugins/agent/toolset.py", "backend/tests/electronics/", "docs/kicad.md", "skill/guides/electronica.md"],
-        "RESERVED": [], "TESTS": ["tests/electronics", "tests/agent"],
-    } for task in ("28-placas-kicad", "29-pistas")},
-    "30-mega": {
-        "TREE": REPO / ".worktrees" / "pcb-mega", "BRANCH": "pcb-mega", "TITLE": "Arduino Mega", "RULES": "reglas-pcb.md",
-        "WRITABLE": ["backend/agent3d/plugins/firmware/", "backend/agent3d/plugins/electronics/net.py", "backend/agent3d/plugins/electronics/link.py", "backend/tests/firmware/", "backend/tests/electronics/"],
-        "RESERVED": [], "TESTS": ["tests/firmware", "tests/electronics/test_boards.py"],
-    },
-    "18-romper": {"TREE": REPO / ".worktrees" / "biblioteca", "BRANCH": "forgedown-biblioteca"},
+    } for task in ("27-motor-vivo",)},
 }
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".worktrees", "dist"}
 

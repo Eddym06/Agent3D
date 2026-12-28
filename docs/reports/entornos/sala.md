@@ -6,7 +6,7 @@
 |---|---|---|
 | ![Día](sala/dia.webp) | ![Noche](sala/noche.webp) | ![Grande](sala/grande.webp) |
 
-**Hecho por agy** (Gemini Helium medio): alfombra, ventana, cortinas, televisor y lámpara de pie. Encargo: `modelos/objetos/ENCARGO-sala.md`.
+**Hecho por agy** (Gemini Helium medio): alfombra, ventana, cortinas, televisor y lámpara de pie.
 
 **Preparado de Poly Haven:** 11 objetos y el suelo. Descarga unos 5.2 MB.
 

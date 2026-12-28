@@ -6,7 +6,7 @@
 |---|---|---|
 | ![Día](escritorio/dia.webp) | ![Noche](escritorio/noche.webp) | ![Grande](escritorio/grande.webp) |
 
-**Hecho por agy** (Gemini Helium medio, unos 8 minutos en total): taza, ratón, teclado y monitor, entregados ya reducidos y con ficha. Encargo: `modelos/objetos/ENCARGO-escritorio.md`.
+**Hecho por agy** (Gemini Helium medio, unos 8 minutos en total): taza, ratón, teclado y monitor, entregados ya reducidos y con ficha.
 
 **Preparado de Poly Haven:** 17 objetos, el roble, la pared y dos luces. El escritorio descarga unos 3 MB.
 
