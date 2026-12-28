@@ -157,7 +157,7 @@ function Page() {
   const old = stalePictures(g), none = g?.steps.every((s) => !s.image.url);
   const print = async () => { if (await run("guide.issue")) { await refresh(); requestAnimationFrame(() => window.print()); } };
   return (
-    <dialog ref={ref} className="guide-reader" aria-label={t("guide.title")} onClose={closeGuide} onKeyDown={(e) => { if (!(e.ctrlKey || e.metaKey) || e.key !== "p") e.stopPropagation(); else { e.preventDefault(); void print(); } }}>
+    <dialog ref={ref} className="guide-reader" data-corner aria-label={t("guide.title")} onClose={closeGuide} onKeyDown={(e) => { if (!(e.ctrlKey || e.metaKey) || e.key !== "p") e.stopPropagation(); else { e.preventDefault(); void print(); } }}>
       <div className="guide-bar">
         <Button icon={ArrowLeft} data-tip-keys="Esc" onClick={() => ref.current?.close()}>{t("guide.back")}</Button>
         <strong>{t("guide.title")}</strong>

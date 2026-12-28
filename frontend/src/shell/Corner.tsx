@@ -2,6 +2,7 @@
 import { X } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { run } from "../core/api";
 import { t } from "../core/i18n";
 import { useStore } from "../core/store";
@@ -9,7 +10,9 @@ import { IconButton, Progress } from "../ui";
 
 const GAP = 8, JOB = 66, MORE = 28;
 /** Lo que puede ocupar la parte de arriba de ese lado. */
-const ABOVE = ".team-island, .steps-card, .tree-focus";
+const ABOVE = ".team-island, .steps-card, .tree-focus, [data-corner] nav > :last-child";
+/** Una ventana a pantalla completa, como la guía, tapa todo lo demás: el rincón se muda dentro para que se siga viendo. */
+const HOST = "dialog[open][data-corner]";
 
 interface Box { left: number; right: number; top: number; bottom: number }
 /** Alto libre entre el suelo del rincón y lo más bajo que haya encima. */
@@ -25,7 +28,7 @@ export function fits(count: number, height: number): number {
 
 export function Corner({ children }: { children?: ReactNode }) {
   const jobs = useStore((s) => s.jobs), active = Object.values(jobs).filter((j) => !j.finished);
-  const ref = useRef<HTMLDivElement>(null), rest = useRef<HTMLDivElement>(null), [height, setHeight] = useState({ all: 600, jobs: 600 });
+  const ref = useRef<HTMLDivElement>(null), rest = useRef<HTMLDivElement>(null), [height, setHeight] = useState({ all: 600, jobs: 600 }), [host, setHost] = useState<Element | null>(null);
   useEffect(() => {
     const base = "Agent3D", j = active[0];
     document.title = j ? `${j.progress == null ? "" : `${Math.round(j.progress * 100)} % · `}${j.title} · ${base}` : base;
@@ -33,19 +36,20 @@ export function Corner({ children }: { children?: ReactNode }) {
   const busy = active.length > 0;
   useLayoutEffect(() => {
     const measure = () => {
-      const el = ref.current, view = el?.closest(".view");
+      const el = ref.current, view = el?.closest(`.view, ${HOST}`);
+      setHost(document.querySelector(HOST));
       if (!el || !view) return;
-      const all = room(el.getBoundingClientRect(), view.getBoundingClientRect(), [...document.querySelectorAll(ABOVE)].map((x) => x.getBoundingClientRect()));
+      const all = room(el.getBoundingClientRect(), view.getBoundingClientRect(), [...view.querySelectorAll(ABOVE)].map((x) => x.getBoundingClientRect()));
       const mine = rest.current?.offsetHeight ?? 0, jobs = Math.max(JOB, all - (mine ? mine + GAP : 0));
       setHeight((h) => (Math.abs(h.all - all) < 1 && Math.abs(h.jobs - jobs) < 1 ? h : { all, jobs }));
     };
     measure();
     // La isla del equipo crece y se pliega sola: mientras haya algo que apilar, se vuelve a medir.
-    const h = window.setInterval(measure, busy ? 250 : 1000);
+    const h = window.setInterval(measure, busy || host ? 250 : 1000);
     return () => clearInterval(h);
-  }, [busy]);
+  }, [busy, host]);
   const shown = active.slice(0, fits(active.length, height.jobs)), more = active.length - shown.length;
-  return (
+  const corner = (
     <div ref={ref} className="corner" style={{ maxHeight: height.all }}>
       <div className="corner-rest" ref={rest}>{children}</div>
       <div className="jobs" aria-live="polite">
@@ -63,4 +67,5 @@ export function Corner({ children }: { children?: ReactNode }) {
       </div>
     </div>
   );
+  return host?.isConnected ? createPortal(corner, host) : corner;
 }

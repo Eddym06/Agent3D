@@ -22,6 +22,7 @@ describe("la pantalla sigue a la IA", () => {
   it("lleva cada orden a su banco", () => {
     expect(benchFor("steps.create", "edit")).toBe("steps");
     expect(benchFor("print.slice", "query")).toBe("produce");
+    expect(benchFor("steps.verify", "query")).toBe("steps");
     expect(benchFor("cables.create", "edit")).toBe("assemble");
   });
   it("si enseña el modelo, la guía abierta se quita de delante", () => {

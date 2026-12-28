@@ -16,7 +16,7 @@ const BENCH: Record<string, string> = {
   making: "making", print: "produce", fits: "produce", cnc: "produce", fea: "strength", electronics: "electronics", firmware: "electronics", joints: "motion", motion: "motion", verify: "review", checks: "review",
 };
 /** Consultas que son trabajo de verdad y tienen algo que enseñar; las demás solo leen. */
-const WORK = new Set(["print.check", "print.slice", "print.simulate", "print.explore", "fea.solve", "verify.run", "parts.check_collisions", "cables.check"]);
+const WORK = new Set(["steps.verify", "print.check", "print.slice", "print.simulate", "print.explore", "fea.solve", "verify.run", "parts.check_collisions", "cables.check"]);
 
 /** Banco donde se ve esa orden; null si no se ve en ninguno. */
 export function benchFor(command: string, kind: string): string | null {
