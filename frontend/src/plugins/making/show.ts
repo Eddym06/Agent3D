@@ -39,19 +39,16 @@ uniform vec3 uFresh;
 uniform float uWet;
 float a3dHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
     .replace("#include <color_fragment>", `#include <color_fragment>
-// Marcas de fresado continuas (arcos de pasada + brillo direccional) y grano laminado en tocho en bruto
-float a3dFlat = step(0.65, abs(vObjNorm.z));
-float a3dBand = sin(vObjPos.y * 0.52);
-float a3dArc = sin(vObjPos.x * 2.6 + a3dBand * 3.2) * 0.5 + 0.5;
-float a3dFine = sin(vObjPos.x * 9.5 + vObjPos.y * 1.4) * 0.5 + 0.5;
-float a3dWall = sin(vObjPos.z * 7.5 + (vObjPos.x + vObjPos.y) * 0.4) * 0.5 + 0.5;
-float a3dMach = mix(a3dWall, a3dArc * 0.6 + a3dFine * 0.4, a3dFlat);
+// Marcas de fresado: rayas rectas cada 0,6 mm, muy suaves. Se apagan cuando no caben en la pantalla, que si no hacen aguas.
+// Son un adorno: no siguen el recorrido de la fresa ni dicen qué acabado saldrá.
+float a3dLine = mix(vObjPos.z, vObjPos.y, step(0.65, abs(vObjNorm.z))) / 0.6;
+float a3dMach = sin(a3dLine * 6.2832) * (1.0 - smoothstep(0.12, 0.4, fwidth(a3dLine)));
 float a3dRawGrain = a3dHash(floor(vec2(vObjPos.x * 0.6, (vObjPos.y + vObjPos.z) * 4.5))) * 0.06 - 0.03;
-vec3 a3dCutCol = uFresh * (0.97 + 0.055 * a3dMach);
+vec3 a3dCutCol = uFresh * (1.0 + 0.02 * a3dMach);
 vec3 a3dRawCol = diffuseColor.rgb * (1.0 + a3dRawGrain);
 diffuseColor.rgb = mix(a3dRawCol, a3dCutCol, vFresh);`)
     .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-float a3dMachR = mix(0.27, 0.16, sin(vObjPos.x * 2.6 + sin(vObjPos.y * 0.52) * 3.2) * 0.5 + 0.5);
+float a3dMachR = 0.24 + 0.03 * a3dMach;
 float a3dRawR = clamp(roughnessFactor + (a3dHash(floor(vObjPos.xy * 1.8)) - 0.5) * 0.12, 0.50, 0.86);
 roughnessFactor = mix(a3dRawR, a3dMachR, vFresh);
 // Brillo húmedo sutil cuando cae taladrina
