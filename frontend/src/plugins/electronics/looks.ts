@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import type { Group, Object3D } from "three";
 import type { Pose } from "../../core/contract.gen";
-import { type SceneApi, withScene } from "../../core/scene";
+import { getScene, type SceneApi, withScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { useLive } from "../motion/live";
 import { hasModel, libraryModel } from "./library";
@@ -39,6 +39,15 @@ export function dressed(doc: Pick<Doc, "parts" | "ext">, known: (type: string) =
     found.set(key, one);
   }
   return [...found.values()].filter((x) => x.body);
+}
+
+/** Espera, sin pasarse, a que los modelos hayan llegado: una imagen de la guía no debe salir con la forma sencilla. */
+export async function looksReady(limit = 6000) {
+  for (const end = performance.now() + limit; performance.now() < end;) {
+    const list = dressed(useStore.getState().document ?? { parts: {}, ext: {} }), scene = getScene();
+    if (!list.length || list.every((x) => (scene?.partObject(x.body)?.children.length ?? 0) > 2)) return;
+    await new Promise((ok) => setTimeout(ok, 80));
+  }
 }
 
 const plain = (type: string): Component => ({ type, name: "", part: null, pose: null as Pose | null, props: {}, drives: null });

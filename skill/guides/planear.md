@@ -22,7 +22,7 @@ Contesta por escrito, con números:
 - **Fuerza y velocidad:** la que hace falta y la que da el motor, con margen de 2 o más. En un vehículo, par por rueda = peso × (rozamiento + pendiente) × radio ÷ ruedas motrices; velocidad = vueltas × perímetro.
 - **Energía:** tensión de cada componente, lo que pierde cada paso y la corriente con los motores frenados.
 - **Sujeción:** qué impide que cada pieza se mueva en cada dirección, y qué tornillo, tope o encaje lo hace. Una junta `fixed` no sujeta nada: solo dice que otra cosa lo hace. Nómbrala.
-- **Sitio:** cada componente con su hueco, sus cables, su enchufe y sus tornillos. Lo que se carga o se cambia tiene que poder sacarse.
+- **Sitio:** cada componente con su hueco, sus cables, su enchufe y sus tornillos. Dibuja por dónde irá cada manojo, por lo más escondido, y pon ya los agujeros, túneles y bocas que necesite: [cableado](cableado.md). Lo que se carga o se cambia tiene que poder sacarse.
 - **Montaje:** en qué orden entra cada pieza y si cabe la mano y el destornillador.
 - **Equilibrio:** dónde cae el peso. Un vehículo de dos ruedas motrices necesita un tercer apoyo, y el peso entre los apoyos.
 

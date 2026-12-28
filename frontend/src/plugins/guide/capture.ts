@@ -1,14 +1,39 @@
 /** Imagen de un paso como en un manual: lo ya montado en gris, lo que entra en su color y con su recorrido, sobre papel blanco. */
-import { BufferGeometry, Group, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, type Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { BufferGeometry, Color, Group, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, type Material, Mesh, MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import type { Camera, Step } from "../../core/contract.gen";
 import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { stage as cables } from "../cables/layer";
+import { looksReady } from "../electronics/looks";
 import { poseAt } from "../steps/path";
 import { benchOpen, draw, steps } from "../steps/state";
 import { setHover } from "../viewer/state";
 
 interface Request { id: string; step: string; phase: number; width: number; height: number; camera: Camera }
+/** Aclara el modelo de un componente que ya estaba montado. Devuelve cómo dejarlo como estaba. */
+function fadeLook(look: Object3D): () => void {
+  const back: (() => void)[] = [], made = new Map<Material, Material>(), paper = new Color(GREY);
+  const pale = (m: Material) => {
+    let own = made.get(m);
+    if (!own) {
+      own = m.clone();
+      const c = own as Partial<MeshStandardMaterial>;
+      c.color?.lerp(paper, 0.62);
+      if (c.metalness !== undefined) c.metalness *= 0.3;
+      if (c.roughness !== undefined) c.roughness = Math.max(c.roughness, 0.7);
+      made.set(m, own);
+    }
+    return own;
+  };
+  look.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const was = o.material as Material | Material[];
+    o.material = Array.isArray(was) ? was.map(pale) : pale(was);
+    back.push(() => { o.material = was; });
+  });
+  return () => { back.forEach((f) => f()); made.forEach((m) => m.dispose()); };
+}
+
 const GREY = "#d3d8db", FAINT = "#7d868d", INK = "#14181b", PATH = "#17579c";
 
 /** Prepara la escena, la captura y la deja como estaba, todo en el mismo turno: en pantalla no se ve pasar. */
@@ -20,7 +45,7 @@ export async function captureStep(r: Request): Promise<Blob | null> {
   if ([...mine, ...placed].some((p) => !scene.partObject(p))) return null; // Las mallas aún no han llegado.
   const root = new Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x; };
   const faint = keep(new LineBasicMaterial({ color: FAINT })), ink = keep(new LineBasicMaterial({ color: INK }));
-  const hidden: { visible: boolean }[] = [];
+  const hidden: { visible: boolean }[] = [], undo: (() => void)[] = [];
   let off = () => {}, image: Promise<Blob>;
   try {
     setHover(null);
@@ -32,9 +57,12 @@ export async function captureStep(r: Request): Promise<Blob | null> {
       if (!shown || !part.visible) continue;
       const at = now ? poseAt(doc, step, part.id, r.phase).pose : part.home!;
       scene.setTransientPose(part.id, at);
-      const object = scene.partObject(part.id)!, [surface, edges] = object.children as [Mesh, LineSegments];
+      const object = scene.partObject(part.id)!, [surface, edges] = object.children as [Mesh, LineSegments], more = object.children.slice(2);
+      const thread = more.find((o) => o.userData.thread) as Mesh | undefined, look = more.find((o) => o !== thread);
+      // Un componente de la biblioteca sale con su modelo, igual que en la escena, y no con la forma sencilla de los cálculos.
+      if (look) { if (!now) undo.push(fadeLook(look)); path(part.id, part.geometry, now); continue; }
       const material = part.material ? doc.materials[part.material] : undefined;
-      scene.setPartOverlay(part.id, { geometry: surface.geometry, material: keep(new MeshStandardMaterial({
+      scene.setPartOverlay(part.id, { geometry: (thread ?? surface).geometry, material: keep(new MeshStandardMaterial({
         color: now ? (part.color ?? material?.color ?? "#9aa3ab") : GREY, roughness: now ? (material?.roughness ?? 0.6) : 0.9, metalness: now ? (material?.metalness ?? 0) * 0.5 : 0,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       })) });
@@ -42,10 +70,13 @@ export async function captureStep(r: Request): Promise<Blob | null> {
       lines.position.copy(object.position);
       lines.quaternion.copy(object.quaternion);
       root.add(lines);
-      if (now && r.phase < 1 && (step.path?.length ?? 0) > 0) {
-        const c = new Vector3(...doc.geometries[part.geometry]!.center_of_mass);
+      path(part.id, part.geometry, now);
+    }
+    function path(id: string, geometry: string, now: boolean) {
+      if (now && r.phase < 1 && (step!.path?.length ?? 0) > 0) {
+        const c = new Vector3(...doc!.geometries[geometry]!.center_of_mass);
         const points = Array.from({ length: 33 }, (_, i) => {
-          const { pose } = poseAt(doc, { ...step, turns: 0 }, part.id, i / 32);
+          const { pose } = poseAt(doc!, { ...step!, turns: 0 }, id, i / 32);
           return c.clone().applyQuaternion(new Quaternion(...(pose.quat as [number, number, number, number]))).add(new Vector3(...pose.position!));
         });
         const far = points[0]!.distanceTo(points[32]!), dash = keep(new LineDashedMaterial({ color: PATH, dashSize: Math.max(far / 24, 0.5), gapSize: Math.max(far / 36, 0.3), depthTest: false }));
@@ -69,6 +100,7 @@ export async function captureStep(r: Request): Promise<Blob | null> {
     off();
     cables.override = null;
     hidden.forEach((x) => { x.visible = true; });
+    undo.forEach((f) => f());
     for (const id of [...mine, ...placed]) scene.setPartOverlay(id, null);
     scene.clearTransientPoses();
     scene.clearTransientVisibility();
@@ -80,6 +112,7 @@ export async function captureStep(r: Request): Promise<Blob | null> {
 
 export async function answer(r: Request) {
   try {
+    await looksReady();
     const image = await captureStep(r);
     if (image) await fetch(`/api/x/guide/images/${r.id}`, { method: "POST", body: image });
   } catch (e) {

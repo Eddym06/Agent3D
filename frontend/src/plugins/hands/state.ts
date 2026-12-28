@@ -8,6 +8,7 @@ import { getScene, type SceneApi, type Vec3 } from "../../core/scene";
 import { type Doc, type Store, useStore } from "../../core/store";
 import { themed } from "../motion/theme";
 import { stepProgress } from "../steps/progress";
+import { autoTool } from "../steps/tool";
 import { handGeometry } from "./form";
 import { Hand } from "./hand";
 import { carried, handAt } from "./motion";
@@ -93,7 +94,8 @@ function draw(now = performance.now()) {
   } else if (p.active && d && shown(useStore.getState()) && !(d.ext?.gestures as { steps?: Record<string, unknown> } | undefined)?.steps?.[p.step ?? ""]) {
     // Un paso con gesto grabado enseña esa mano (plugin gestures) y no la automática.
     const step = d.steps.find((s) => s.id === p.step) as Step | undefined;
-    for (const x of p.moving) {
+    // Lo que se atornilla lo lleva la herramienta (plugin gestures), no los dedos.
+    for (const x of autoTool(step, p.parts.map((id) => d.parts[id]?.name ?? "")) ? [] : p.moving) {
       const list = ready.get(x.part), part = d.parts[x.part], geo = part && d.geometries[part.geometry];
       if (!list?.length || !geo || !step || x.phase <= 0 || x.phase >= 1) continue;
       const total = Math.abs(step.turns ?? 0) * 360;

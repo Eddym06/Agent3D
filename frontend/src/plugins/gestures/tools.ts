@@ -173,7 +173,7 @@ function hexKey(b: Build, size: string): Handle {
   return { from: [0, long * 0.425, z], to: [0, long * 0.975, z], radius: w * 0.58 };
 }
 
-const WRENCH: Record<string, number> = { "8": 120, "10": 140, "13": 170, "17": 210, "19": 230 };
+const WRENCH: Record<string, number> = { "5.5": 100, "7": 110, "8": 120, "10": 140, "13": 170, "17": 210, "19": 230 };
 function combination(b: Build, size: string): Handle {
   const w = Number(size), long = WRENCH[size] ?? 170, k = w / 13, r = w * 0.79, far = long - r, z = 5 * k + 1.5;
   // Boca de estrella en el origen, inclinada; caña; boca abierta a 15°.

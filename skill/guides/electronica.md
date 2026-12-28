@@ -73,6 +73,7 @@ Con el montaje encendido:
 - **`servo.write(90)` no da 90° exactos:** la biblioteca Servo usa pulsos de 544 a 2400 µs y este servo de 500 a 2500. Usa `servo.attach(9, 500, 2500)`, o ajusta `pulse_min` y `pulse_max` al servo real.
 - **Dar la corriente como medida:** sale del par en la física y de dos valores supuestos. Sirve para ver que sube, no para elegir una fuente.
 - **Servos y motores a 5V de la placa:** el USB da unos 500 mA. `usb_overload` avisa si se pasó. Usa pilas.
+- **Dar el montaje por acabado sin cablearlo:** las conexiones son solo eléctricas. Tiende los cables de verdad con `cables(do="lay_circuit")`, por lo más discreto.
 - **Varios cables al mismo pin:** aquí se puede; en una placa real no caben. Avisa de que hará falta una protoboard o una regleta.
 - **Cambiar el programa y no volver a encender:** `stale: true` dice que sigue corriendo el anterior.
 

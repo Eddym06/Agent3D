@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 278 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 279 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1325,7 +1325,7 @@ Añade un punto por el que pasa el cable, por ejemplo para rodear una pieza o ap
 ### cables(do="check")
 *Comprobar cables* · consulta
 
-Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y qué hacer (`fix`): lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual); stretch = una junta lo estira en algún punto de su recorrido (`missing_mm`); slack = lo afloja mucho; bend_moving = una junta lo dobla de más. `slack_needed` es la holgura mínima para que ninguna junta lo estire (0.08 = 8 %). Que no haya avisos no garantiza que el cable aguante.
+Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y qué hacer (`fix`): lost = se borró la pieza de un punto; bend = se dobla por debajo de su radio mínimo; crosses = atraviesa una pieza (postura actual); overlaps = se mete dentro de otro cable; stretch = una junta lo estira en algún punto de su recorrido (`missing_mm`); slack = lo afloja mucho; bend_moving = una junta lo dobla de más. `slack_needed` es la holgura mínima para que ninguna junta lo estire (0.08 = 8 %). Que no haya avisos no garantiza que el cable aguante.
 
 - `cables` (lista de texto): Vacío = todos
 
@@ -1335,7 +1335,7 @@ Avisos de cada cable, del más grave al más leve, con dónde mirar (`at`, mm) y
 ### cables(do="create")
 *Trazar cable* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones eléctricas. Los ids de cara están en project_get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura. Después usa cables(do="check"): dice si se dobla de más, atraviesa una pieza o alguna junta lo estira.
+Traza un cable, una manguera o un tubo por puntos pegados a las piezas: las sigue cuando se mueven. Es solo el recorrido físico, sin conexiones eléctricas. No puede atravesar una parte sólida: rodéala o pásalo por un hueco. Tampoco meterse en otro cable: van lado a lado o comparten la punta. Los ids de cara están en project_get_state con faces=true. Devuelve longitud y radio menor (mm), calculados, y el largo de corte con holgura. Después usa cables(do="check"): dice si se dobla de más, atraviesa una pieza o alguna junta lo estira.
 
 - `points`* (lista de objeto): Del origen al destino. El cable pasa por todos con una curva suave
   - `part` (texto): Pieza a la que va pegado; vacío = fijo en el mundo
@@ -1364,6 +1364,21 @@ Borra cables y los quita de sus pasos. Un paso que solo tendía ese cable tambi�
 - `cables`* (lista de texto)
 
 `cables({"do": "delete", "cables": ["c_1a2b3c4d"]})`  
+
+### cables(do="lay_circuit")
+*Cablear el circuito* · modifica el proyecto; se deshace con project_history(do="undo"); cálculo largo (trabajo)
+
+Tiende los cables de verdad de las conexiones del circuito: salen de cada pin con su color, rodean las piezas, pasan por los huecos y van por lo más escondido. Los componentes tienen que ser piezas del montaje. Es un recorrido propuesto: míralo y arréglalo con set_point. `warnings` son los avisos de cables(do="check"); `alone`, las que no tienen por dónde pasar: ábreles un hueco y repite.
+
+- `wires` (lista de texto): Conexiones del circuito que se tienden. Vacío = todas las que no tienen cable
+- `diameter` (número; de 0.3 a 10; por defecto `1.5`): Diámetro exterior, mm
+- `slack` (número; de 0 a 1; por defecto `0.08`): Holgura mínima; donde una junta lo estira, se sube sola
+- `steps` (sí/no; por defecto `true`): Los reparte en pasos de armado, uno por cada par de componentes
+- `after` (texto): Paso tras el que van. Vacío = cuando ya están todos los componentes atornillados
+- `redo` (sí/no; por defecto `false`): Rehace también los que ya estaban tendidos
+
+`cables({"do": "lay_circuit"})`  
+`cables({"do": "lay_circuit", "wires": ["w1", "w2"]})`  
 
 ### cables(do="list")
 *Listar cables* · consulta
@@ -3384,6 +3399,7 @@ Abre en la pantalla del usuario el taller donde graba sus manos, con la herramie
 Para un paso con gesto asignado, dónde apoya la punta en cada pieza (`point`, mm del mundo con la pieza en su sitio), el eje de trabajo hacia fuera y el lado por el que entra la mano. `clash_mm` es cuánto se metería el puño en lo ya montado (aproximado): por encima de 8 puede que no quepa una mano de verdad con esa herramienta.
 
 - `step`* (texto)
+- `tool` (texto): Herramienta, si el paso no tiene gesto
 
 `gestures({"do": "plan", "step": "s_1a2b3c4d"})`  
 

@@ -43,7 +43,7 @@ def image_key(doc: Document, step: Step) -> str:
     from .content import digest
 
     look = [(p, part_key(doc, p), doc.parts[p].color, doc.parts[p].material) for p in [*before(doc, step), *step.parts]]
-    return digest([step.model_dump(include={"parts", "path", "turns", "axis", "action", "cables"}), look, [doc.cables[c].model_dump() for c in step.cables if c in doc.cables]])
+    return digest(["modelos", step.model_dump(include={"parts", "path", "turns", "axis", "action", "cables"}), look, [doc.cables[c].model_dump() for c in step.cables if c in doc.cables]])
 
 
 def shown_at(doc: Document, step: Step) -> float:
@@ -71,8 +71,19 @@ def image_state(project: Project, doc: Document) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _view(step: Step) -> np.ndarray:
+    """La esquina de siempre, cambiada de lado cuando la pieza entra por detrás o por debajo: si no, lo montado la taparía."""
+    view = VIEW.copy()
+    if step.path:
+        at = np.array(step.path[0].position, float)
+        k = int(np.argmax(np.abs(at)))
+        if at[k] * view[k] < 0:
+            view[k] = -view[k]
+    return view
+
+
 def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
-    """Encuadra lo ya montado y las piezas del paso, donde empiezan y donde acaban, siempre desde la misma esquina."""
+    """Encuadra lo ya montado y las piezas del paso, donde empiezan y donde acaban."""
     doc, points = ctx.doc, []
     start = shown_at(doc, step)
     for pid in [*before(doc, step), *step.parts]:
@@ -86,7 +97,8 @@ def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
                 r, p = m[:3, :3], m[:3, 3]
             points.append(corners @ r.T + p)
     cloud = np.vstack(points) if points else np.array([[-50.0, -50, 0], [50, 50, 50]])
-    back = VIEW / np.linalg.norm(VIEW)
+    back = _view(step)
+    back /= np.linalg.norm(back)
     right = np.cross([0, 0, 1], back)
     right /= np.linalg.norm(right)
     up = np.cross(back, right)

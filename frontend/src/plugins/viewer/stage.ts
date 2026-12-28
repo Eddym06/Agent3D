@@ -11,6 +11,7 @@ import { buildReflections, environment } from "./environments";
 import { explodeOffsets, type Offset, stagger } from "./explode";
 import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
 import { decodeMesh, faceAt, type PartMesh, unusedMeshes } from "./mesh";
+import { threaded, threadOf } from "./thread";
 import { Outline, type OutlineItem } from "./outline";
 import { firstHit, warm } from "./pick";
 import { sharedUniforms, SurfaceMaterial } from "./surface";
@@ -33,7 +34,7 @@ export interface Studio {
 }
 /** Lo que una capa declara en `userData.stand` cuando trae su propio decorado (las escenas de uso). */
 export interface Stand { /** Superficie donde se apoya el conjunto; null si no pone ninguna. */ ground: Box3 | null; /** Todo lo que se mueve. */ reach: Box3; /** Hay que rehacer las sombras. */ moved: boolean; studio?: Studio }
-interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean }
+interface Node { group: Group; surface: Mesh; edges: LineSegments; material: SurfaceMaterial; geometry: string; overlay: boolean; /** Tornillos y tuercas: la misma pieza con su rosca, solo para verla. */ thread: Mesh | null }
 export type Look = Pick<Session, "environment" | "finish" | "edges" | "shadows" | "grid" | "explode" | "section">;
 
 /** Rayados del corte: ángulo y paso. Se reparten por orden de pieza para que dos vecinas no coincidan. */
@@ -85,7 +86,10 @@ export class Stage implements SceneApi {
   private reflections = new Map<string, ReturnType<typeof buildReflections>>();
   private transient = new Map<string, Pose>();
   private veil = new Map<string, Veil>();
+  /** Piezas elegidas para verlas solas: las demás quedan transparentes. */
+  private focus: ReadonlySet<string> | null = null;
   private looks = new Map<string, Object3D>();
+  private threads = new Map<string, BufferGeometry | null>();
   /** Piezas en camino hacia su nueva pose: de dónde salieron. */
   private travel = new Map<string, Pose>();
   private traveled = 0;
@@ -302,7 +306,7 @@ export class Stage implements SceneApi {
   private clip(n: Node) {
     const s = this.look.section;
     const plane = s.enabled ? this.cut : null;
-    n.material.setSection(plane, s.cap && !faint(this.veil.get(n.group.name)));
+    n.material.setSection(plane, s.cap && !this.isFaint(n.group.name));
     this.looks.get(n.group.name)?.traverse((o) => { if (o instanceof Mesh) (o.material as Material).clippingPlanes = plane ? [plane] : null; });
     if (n.overlay && n.surface.material !== n.material) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
   }
@@ -348,6 +352,7 @@ export class Stage implements SceneApi {
       mesh.surface.dispose(); mesh.edges.dispose();
       this.ready.delete(id); this.meshes.delete(id);
       for (const [key, geo] of this.faceCache) if (key.startsWith(`${id}/`)) { geo.dispose(); this.faceCache.delete(key); }
+      for (const [key, geo] of this.threads) if (key.startsWith(`${id}/`)) { geo?.dispose(); this.threads.delete(key); }
     }
   }
 
@@ -396,6 +401,14 @@ export class Stage implements SceneApi {
     return p;
   }
 
+  /** Se talla una vez por forma: los tornillos iguales la comparten. */
+  private threadShape(part: Part, mesh: PartMesh): BufferGeometry | null {
+    const faces = this.doc?.geometries[part.geometry]?.faces ?? [], found = threadOf(part.name, faces), key = `${part.geometry}/${found?.size}`;
+    if (!found) return null;
+    if (!this.threads.has(key)) this.threads.set(key, threaded(mesh, found, faces.find((f) => f.id === found.face)!));
+    return this.threads.get(key)!;
+  }
+
   private discard(id: string) {
     const node = this.nodes.get(id);
     if (!node) return;
@@ -427,8 +440,10 @@ export class Stage implements SceneApi {
     group.name = part.id;
     surface.userData = { part: part.id, open };
     group.add(surface, edges);
+    const shape = this.threadShape(part, mesh), thread = shape ? new Mesh(shape, material) : null;
+    if (thread) { thread.userData.thread = true; thread.castShadow = thread.receiveShadow = true; thread.visible = false; group.add(thread); }
     this.root.add(group);
-    const node: Node = { group, surface, edges, material, geometry: part.geometry, overlay: false };
+    const node: Node = { group, surface, edges, material, geometry: part.geometry, overlay: false, thread };
     this.nodes.set(part.id, node);
     const look = this.looks.get(part.id);
     if (look) group.add(look);
@@ -448,11 +463,13 @@ export class Stage implements SceneApi {
     this.invalidate();
   }
 
+  private isFaint(id: string) { return faint(this.veil.get(id)) || (this.focus !== null && !this.focus.has(id)); }
+
   private paintPart(id: string, node: Node) {
     const part = this.doc?.parts[id];
     if (!part) return;
     const mat = part.material ? this.doc!.materials[part.material] : undefined;
-    const ghost = faint(this.veil.get(id));
+    const ghost = this.isFaint(id);
     const visible = part.visible && this.veil.get(id) !== "hidden";
     if (visible !== node.group.visible) this.touch();
     node.group.visible = visible;
@@ -472,7 +489,9 @@ export class Stage implements SceneApi {
     // El modelo solo cuando la pieza se ve entera y sin mapas encima
     const look = this.looks.get(id), worn = Boolean(look) && !ghost && !node.overlay;
     if (look) look.visible = worn;
-    node.surface.visible = !worn;
+    const cut = Boolean(node.thread) && !worn && !ghost && !node.overlay;
+    if (node.thread) node.thread.visible = cut;
+    node.surface.visible = !worn && !cut;
     node.edges.visible = !worn && !ghost && !node.overlay && !this.studio && (this.look.edges || selected);
     this.place(id);
   }
@@ -812,6 +831,14 @@ export class Stage implements SceneApi {
     this.transient.clear();
     ids.forEach((id) => this.place(id));
     this.invalidate();
+  }
+
+  /** Deja enteras solo estas piezas y transparentes las demás. null las devuelve todas. */
+  setFocus(ids: readonly string[] | null) {
+    const next = ids?.length ? new Set(ids) : null, old = this.focus;
+    if (next?.size === old?.size && [...(next ?? [])].every((id) => old!.has(id))) return;
+    this.focus = next;
+    this.paint();
   }
 
   setTransientVisibility(id: string, state: Veil | null) {

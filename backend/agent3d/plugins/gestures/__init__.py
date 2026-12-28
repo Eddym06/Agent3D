@@ -311,6 +311,7 @@ def assign(ctx: Context, p: AssignParams) -> dict[str, Any]:
 
 class PlanParams(Params):
     step: str
+    tool: str | None = Field(None, description="Herramienta, si el paso no tiene gesto")
 
 
 @command("gestures.plan", "Dónde trabaja la herramienta", examples=[{"step": "s_1a2b3c4d"}])
@@ -320,15 +321,17 @@ def plan(ctx: Context, p: PlanParams) -> dict[str, Any]:
     no quepa una mano de verdad con esa herramienta."""
     step = get_step(ctx.doc, p.step)
     used = _used(ctx.doc)["steps"].get(step.id)
-    if not used:
-        raise A3DError("no_gesture", f"«{step.title}» no tiene ningún gesto asignado.", hint="Usa gestures.assign.")
-    tool = _used(ctx.doc)["library"][used["gesture"]]["tool"]
+    if not used and not p.tool:
+        raise A3DError("no_gesture", f"«{step.title}» no tiene ningún gesto asignado.", hint="Usa gestures.assign, o da `tool`.")
+    if not used and p.tool not in TOOLS:
+        raise A3DError("tool_unknown", f"No existe la herramienta «{p.tool}».", hint="Mira gestures.tools.", details={"tools": list(TOOLS)})
+    tool = _used(ctx.doc)["library"][used["gesture"]]["tool"] if used else p.tool
     cam = ctx.session.camera
     eye = np.array(cam.position) - np.array(cam.target)
     scale = aim.scale_of(ctx.doc, ctx.geometry)
     out = {pid: aim.target(ctx.doc, ctx.geometry, step, pid, tool, eye if eye.any() else np.array((1.0, -1.25, 0.85)), scale) for pid in step.parts}
     tight = [ctx.doc.parts[k].name for k, v in out.items() if v["clash_mm"] > 8]
-    return {"step": step.id, "gesture": used["gesture"], "tool": tool, "scale": round(scale, 3), "targets": out,
+    return {"step": step.id, "gesture": used["gesture"] if used else None, "tool": tool, "scale": round(scale, 3), "targets": out,
             "warnings": [f"Hay poco sitio para la mano en «{tight[0]}»" + (f" y {len(tight) - 1} más." if len(tight) > 1 else ".")] if tight else [], "note": NOTE}
 
 

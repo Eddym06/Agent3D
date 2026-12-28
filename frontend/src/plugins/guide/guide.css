@@ -126,3 +126,6 @@ tr[data-done="all"] > :not(:first-child) { color: var(--text-muted); }
   .guide-step { grid-template-columns: 0.84fr 1fr; gap: 18px; padding: 8px 0; }
   .guide-sheet > footer { break-before: avoid; }
 }
+
+.guide-ink-rest { visibility: hidden; }
+@media print { .guide-ink-rest { visibility: visible; } .guide-ink::after { display: none !important; } }

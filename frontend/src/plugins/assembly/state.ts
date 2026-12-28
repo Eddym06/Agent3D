@@ -68,6 +68,7 @@ export function setTool(tool: ToolId) {
     useViewer.setState({ pick: "face", onFace: pickFitFace });
     if (!keepFaces()) select([]);
   } else if (old === "fit") useViewer.setState({ pick: pickBefore, onFace: null });
+  useViewer.setState({ solid: tool !== "none" });
   useAssembly.setState({ tool, fit: plain, preview: null, fitError: null, readout: null });
 }
 

@@ -1,11 +1,11 @@
 .steps-card {
-  position: absolute; left: 16px; top: 16px; z-index: 3; display: grid; gap: 8px; width: min(272px, 42cqw); padding: 14px 16px;
+  position: absolute; left: 16px; top: 16px; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(272px, 42cqw); padding: 14px 16px;
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float);
 }
 .steps-count { color: var(--text-muted); font-size: 12px; }
 .steps-card h2 { margin-top: -6px; font-size: 15px; line-height: 1.3; text-wrap: balance; }
 .steps-text { color: var(--text-muted); text-wrap: pretty; }
-.steps-parts { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.steps-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
 .steps-parts li { display: flex; justify-content: space-between; gap: 12px; }
 .steps-parts li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .steps-parts b { font: 500 12px/1.6 var(--font-mono); }

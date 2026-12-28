@@ -12,16 +12,19 @@ import { poseAt } from "./path";
 import { type Collision, draw, goTo, leave, refresh, refreshBom, steps, tick, useSteps } from "./state";
 import "./steps.css";
 
+/** «(2)» o «(tornillo[1])»: el número de copia no dice nada a quien arma. */
+const COPY = /\s*\((?:\d+|\w+\[\d+\])\)$/;
+
 /** Piezas del paso con las iguales agrupadas: «Tornillo M6×44 × 2». */
 export function grouped(step: Step, parts: Record<string, { name: string; geometry: string }>): { name: string; n: number; ids: string[] }[] {
   const out = new Map<string, { name: string; n: number; ids: string[] }>();
   for (const id of step.parts) {
     const p = parts[id];
     if (!p) continue;
-    const name = p.name.replace(/\s*\(\d+\)$/, ""), key = `${p.geometry}|${name}`, old = out.get(key);
+    const name = p.name.replace(COPY, ""), key = `${p.geometry}|${name}`, old = out.get(key);
     if (old) { old.n++; old.ids.push(id); } else out.set(key, { name: p.name, n: 1, ids: [id] });
   }
-  return [...out.values()].map((g) => (g.n > 1 ? { ...g, name: g.name.replace(/\s*\(\d+\)$/, "") } : g));
+  return [...out.values()].map((g) => (g.n > 1 ? { ...g, name: g.name.replace(COPY, "") } : g));
 }
 
 export function CollisionList({ items, index }: { items: Collision[]; index: number }) {
