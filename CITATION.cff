@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Si usas Agent3D en tu trabajo, cítalo así."
+title: "Agent3D"
+type: software
+authors:
+  - name: "Eddy Manuel"
+repository-code: "https://github.com/Eddym06/Agent3D"
+license: AGPL-3.0-only

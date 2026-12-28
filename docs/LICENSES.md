@@ -1,13 +1,18 @@
 # Licencias de dependencias
 
 Comprobadas el 23-12-2026 en PyPI, npm, GitHub y Anaconda. Quien añade una dependencia añade su fila.
-El repositorio aún no declara licencia propia: la decide su dueño.
+Agent3D es AGPL-3.0-only con los términos de [NOTICE.md](../NOTICE.md); lo que aquí figura como «Propio» lleva esa licencia. Las de terceros se repasaron paquete a paquete el 28-12-2026, según lo que declara cada uno.
 
 ## Se distribuyen o se importan
 | Dependencia | Licencia | Uso |
 |---|---|---|
 | build123d | Apache-2.0 | Geometría B-Rep |
 | nanocct (OpenCascade) | Apache-2.0 el binding; incluye OCCT (LGPL-2.1 con excepción) y bibliotecas permisivas | Núcleo CAD, enlazado como biblioteca aparte |
+| Dentro de nanocct: FreeImage, FreeType, libjpeg, libtiff, libpng, zlib y otras | FreeImage: FIPL, que no es compatible con la GPL (sus autores también lo ofrecen con GPL-2.0 y GPL-3.0); el resto, permisivas. NOTICE.md permite expresamente la combinación | Imágenes y letras de OpenCascade. Sus textos van en `nanocct-*.dist-info/licenses` |
+| Entorno de ejecución de Visual C++ | De Microsoft, redistribuible | Lo piden nanocct, mujoco, coacd y lib3mf |
+| ocpsvg 0.8.0 | Apache-2.0: lo dicen su archivo LICENSE y su repositorio; los metadatos del paquete no | Llega con build123d |
+| certifi | MPL-2.0 | Certificados para descargar |
+| Las demás que llegan con las de esta tabla | MIT, BSD, Apache-2.0 o PSF | El instalador reúne sus textos en `licencias` |
 | mujoco | Apache-2.0 | Dinámica |
 | coacd | MIT | Descomposición convexa |
 | python-fcl | BSD | Detección de choques |

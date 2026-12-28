@@ -103,7 +103,7 @@ def python(out: Path) -> None:
 
 def app(out: Path) -> None:
     """Solo lo que git conoce, para no colar archivos sueltos."""
-    for name in filter(None, run("git", "ls-files", "-z", "backend/agent3d", "examples", "skill", "docs/LICENSES.md", "frontend/package.json").split("\0")):
+    for name in filter(None, run("git", "ls-files", "-z", "backend/agent3d", "examples", "skill", "docs/LICENSES.md", "frontend/package.json", "LICENSE", "NOTICE.md").split("\0")):
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / name, target)
@@ -129,10 +129,12 @@ def licenses(tree: Path) -> int:
     for text in avr.glob("LICENSE*"):
         (out / "avr8js").mkdir(parents=True, exist_ok=True)
         shutil.copy2(text, out / "avr8js" / text.name)
+    shutil.copy2(tree / "app/LICENSE", out / "Agent3D.txt")
+    shutil.copy2(tree / "app/NOTICE.md", out / "Agent3D-creditos.md")
     shutil.copy2(tree / "python/LICENSE.txt", out / "Python.txt")
     shutil.copy2(HERE / "licencia-node.txt", out / "Node.txt")
     (out / "LEEME.txt").write_text(
-        "Lo que va dentro de Agent3D y su licencia, según declara cada paquete.\nLas de la web y los modelos 3D están en app/docs/LICENSES.md.\n"
+        "Agent3D by Eddy Manuel: AGPL-3.0, en Agent3D.txt y Agent3D-creditos.md. Código: https://github.com/Eddym06/Agent3D\n\nLo que va dentro de Agent3D y su licencia, según declara cada paquete.\nLas de la web y los modelos 3D están en app/docs/LICENSES.md.\n"
         "Gmsh, CalculiX, OrcaSlicer y los compiladores de Arduino no van aquí: se descargan aparte, si los pides.\n\n" + "\n".join(rows) + "\n", "utf-8-sig")
     return len(rows)
 

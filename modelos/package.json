@@ -1,1 +1,1 @@
-{ "name": "agent3d-modelos", "private": true, "type": "module", "dependencies": { "three": "0.188.0", "three-mesh-bvh": "0.9.9" } }
+{ "name": "agent3d-modelos", "private": true, "license": "AGPL-3.0-only", "type": "module", "dependencies": { "three": "0.188.0", "three-mesh-bvh": "0.9.9" } }
