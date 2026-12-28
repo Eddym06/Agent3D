@@ -148,6 +148,15 @@ Además de las bibliotecas de arriba: Python (PSF-2.0) y Node.js (MIT, con aviso
 | Núcleo `arduino:avr` 1.8.6, con avr-gcc | LGPL-2.1 el núcleo; GPL-3.0 con excepción de biblioteca el compilador | Los descarga arduino-cli de los servidores de Arduino, que comprueba sus sumas |
 | STM32-Bluepill-emu, commit `1ac029b` | MIT | Proceso aparte de Node; solo su núcleo en WebAssembly, con su `LICENSE` y sha256 fijo en `plugins/firmware/stm32.lock.json` |
 | Soporte de STM32 para Arduino (stm32duino) 3.1.0, con su compilador arm-none-eabi | Sin revisar pieza a pieza: el paquete reúne partes con licencias distintas (BSD, Apache-2.0, LGPL y GPL con excepción). Mirarlas antes de redistribuirlo | Lo descarga arduino-cli del índice oficial, unos 410 MB, con permiso; no se incluye |
+| Adafruit BMP280 3.0.0 | MIT | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| Adafruit SHT31 2.2.2, INA219 1.2.3, TCS34725 1.4.4, GFX 1.13.0, SSD1306 2.5.17 | BSD | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| Adafruit BusIO 1.17.4 y RTClib 2.1.4 | MIT | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| Adafruit Unified Sensor 1.1.15 | Apache-2.0 | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| VL53L0X 1.3.1 (Pololu) | La de su paquete (LICENSE.txt), permisiva con partes de ST | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| OneWire 2.3.8, DallasTemperature 4.0.6 y HX711 0.6.6 | MIT | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| MFRC522 1.4.12 | Unlicense (dominio público) | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| TM1637 1.2.0 y Adafruit NeoPixel 1.15.5 | LGPL-3.0 | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| TinyGPSPlus 1.0.3 | LGPL-2.1-or-later | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
 | Servo 1.3.0 | LGPL-2.1-or-later | Biblioteca de Arduino; la descarga arduino-cli |
 | LiquidCrystal I2C 1.1.2 | Sin licencia declarada en su paquete | La descarga arduino-cli para que compilen los programas que ya la usan. Ni su código ni un binario que la lleve se incluyen en el repositorio: el ejemplo usa `pantalla.h`, propia |
 

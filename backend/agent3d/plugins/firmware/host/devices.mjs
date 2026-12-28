@@ -489,8 +489,14 @@ class Hx711 {
       this.board.setPin(this.pins.DT, 0);
     });
   }
-  pin(pin, level) {
-    if (pin !== this.pins.SCK || !level || !this.ready || !this.pins.DT) return;
+  pin(pin, level, at) {
+    if (pin !== this.pins.SCK || !this.pins.DT) return;
+    if (!level) { // Con SCK alto más de 60 µs se apaga; al bajar arranca de nuevo en el canal A a 128
+      if (at - this.rose > 60) { this.gain = 128; this.ready = false; this.board.setPin(this.pins.DT, 1); this.convert(400); }
+      return;
+    }
+    this.rose = at;
+    if (!this.ready) return;
     this.pulses++;
     if (this.pulses <= 24) this.board.setPin(this.pins.DT, (this.word >> (24 - this.pulses)) & 1);
     else {
@@ -556,7 +562,8 @@ class Tm1637 {
   level(name) { return this.pins[name] && this.board.mode(this.pins[name]) === "low" ? 0 : 1; }
   port() {
     if (!this.pins.CLK || !this.pins.DIO || this.busy) return;
-    const clk = this.level("CLK"), dio = this.level("DIO"), was = { clk: this.clk, dio: this.dio };
+    // El cable es de todos: mientras el chip confirma, está bajo aunque el programa lo suelte
+    const clk = this.level("CLK"), dio = this.acking ? 0 : this.level("DIO"), was = { clk: this.clk, dio: this.dio };
     this.clk = clk;
     this.dio = dio;
     if (clk && was.clk && dio !== was.dio) { // Empieza o acaba un envío
@@ -683,12 +690,19 @@ const crcA = (bytes) => {
 
 /** MFRC522 por SPI con una tarjeta MIFARE: la encuentra, da su UID y la selecciona. No lee ni escribe sus bloques. */
 class Rc522 {
-  constructor(board, { pins }) { Object.assign(this, { board, pins, uid: [0xde, 0xad, 0xbe, 0xef], card: false }); }
+  constructor(board, { pins }) { Object.assign(this, { board, pins, uid: [0xde, 0xad, 0xbe, 0xef], card: false }); this.blank(); }
+  /** Una MIFARE Classic de 1K de fábrica: 64 bloques de 16 bytes y las dos claves de cada sector a FF. */
+  blank() {
+    this.blocks = Array.from({ length: 64 }, (_, n) => (n % 4 === 3 ? [255, 255, 255, 255, 255, 255, 0xff, 0x07, 0x80, 0x69, 255, 255, 255, 255, 255, 255] : new Array(16).fill(0)));
+    this.written = new Set();
+    this.auth = this.pending = null; // Sector abierto con su clave, y bloque que espera sus datos
+  }
   get keeps() { return true; }
-  start() { this.reset(); this.halted = false; this.open = null; }
+  start() { this.reset(); this.halted = false; this.open = null; this.auth = this.pending = null; }
   reset() { this.regs = new Uint8Array(64); this.regs[0x37] = 0x92; this.regs[0x01] = 0x20; this.regs[0x14] = 0x80; this.fifo = []; }
   sense({ card, uid }) {
-    if (card && !this.card) this.halted = false; // Al volver a acercarla empieza de cero
+    if (card && !this.card) { this.halted = false; this.auth = this.pending = null; this.regs[0x08] &= ~0x08; } // Al volver a acercarla empieza de cero
+    if (uid.join() !== this.uid.join()) this.blank(); // Otro número es otra tarjeta
     this.card = card;
     this.uid = uid;
   }
@@ -725,6 +739,7 @@ class Rc522 {
     if (reg === 0x01) {
       const order = value & 0x0f;
       if (order === 0x0f) this.reset();
+      else if (order === 0x0e) this.authenticate();
       else if (order === 0x03) { const [low, high] = crcA(this.fifo); this.fifo = []; regs[0x22] = low; regs[0x21] = high; regs[0x05] |= 0x04; }
     } else if (reg === 0x0d && value & 0x80 && (regs[0x01] & 0x0f) === 0x0c) this.send();
   }
@@ -734,8 +749,25 @@ class Rc522 {
     this.fifo = back ?? [];
     this.regs[0x06] = 0;
     this.regs[0x0c] &= ~7;
+    if (back?.length === 1) this.regs[0x0c] |= 4; // El sí y el no de la tarjeta son de 4 bits
     this.regs[0x04] |= back ? 0x30 : 0x01; // Recibido, o se acabó el tiempo
   }
+  /** MFAuthent: en la cola van la orden (60 clave A, 61 clave B), el bloque, los 6 bytes de la clave y el número de la tarjeta. */
+  authenticate() {
+    const [order, block, ...rest] = this.fifo, key = rest.slice(0, 6), uid = rest.slice(6, 10);
+    this.fifo = [];
+    const trailer = this.blocks[(block | 3) % 64], stored = order === 0x61 ? trailer.slice(10) : trailer.slice(0, 6);
+    const good = this.card && !this.halted && block < 64 && (order === 0x60 || order === 0x61) && key.join() === stored.join() && uid.join() === this.uid.slice(-4).join();
+    this.auth = good ? block >> 2 : null;
+    if (good) { this.regs[0x08] |= 0x08; this.regs[0x04] |= 0x10; this.regs[0x01] &= 0xf0; }
+    else this.regs[0x04] |= 0x01;
+  }
+  /** El bloque `n` como lo ve quien lee: la clave A nunca sale. */
+  block(n) {
+    if (n === 0) return [...this.uid, this.uid.reduce((a, b) => a ^ b, 0), 0x08, 0x04, 0x00, 0, 0, 0, 0, 0, 0, 0, 0].slice(0, 16);
+    return n % 4 === 3 ? [0, 0, 0, 0, 0, 0, ...this.blocks[n].slice(6)] : [...this.blocks[n]];
+  }
+  report() { return this.written.size ? { written: Object.fromEntries([...this.written].map((n) => [n, this.blocks[n].map((b) => b.toString(16).padStart(2, "0")).join(" ")])) } : {}; }
   answer(out, loose) {
     if (!this.card || !(this.regs[0x14] & 3)) return null; // Sin tarjeta, o con la antena apagada
     const [order, second] = out, check = this.uid.reduce((a, b) => a ^ b, 0);
@@ -745,6 +777,25 @@ class Rc522 {
       return [0x04, 0x00];
     }
     if (this.halted) return null;
+    const open = (n) => this.regs[0x08] & 0x08 && n < 64 && this.auth === n >> 2;
+    if (this.pending !== null) { // Segunda mitad de una escritura: los 16 bytes y su CRC
+      const n = this.pending;
+      this.pending = null;
+      if (out.length !== 18 || crcA(out.slice(0, 16)).join() !== out.slice(16).join()) return [0x00];
+      this.blocks[n] = out.slice(0, 16);
+      this.written.add(n);
+      return [0x0a];
+    }
+    if (order === 0x30 && out.length === 4) { // Leer un bloque
+      if (!open(second)) return [0x04];
+      const data = this.block(second);
+      return [...data, ...crcA(data)];
+    }
+    if (order === 0xa0 && out.length === 4) { // Escribir: primero se dice dónde. El bloque 0 es de fábrica
+      if (!open(second) || second === 0) return [0x04];
+      this.pending = second;
+      return [0x0a];
+    }
     if (order === 0x93 && second === 0x20) return [...this.uid, check];
     if (order === 0x93 && second === 0x70 && this.uid.every((b, i) => out[2 + i] === b)) return [0x08, ...crcA([0x08])];
     if (order === 0x50) this.halted = true;

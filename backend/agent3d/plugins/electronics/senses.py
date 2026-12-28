@@ -707,6 +707,12 @@ class Rfid(Chip):
         self.said = {"card": card, "uid": str(self.how["uid"])}
         return {"card": card, "uid": uid}
 
+    def report(self, data: dict[str, Any]) -> None:
+        self.written = data.get("written", {})  # Lo que el programa dejó escrito en la tarjeta, bloque a bloque
+
+    def state(self) -> dict[str, Any]:
+        return super().state() | {"written": getattr(self, "written", {})}
+
 
 SENSORS: dict[str, type[Sensor]] = {"gps": Gps, "bluetooth": Bluetooth, "rc522": Rfid,
                                     "ds18b20": Chip, "hx711": Hx, "ssd1306": Shown, "tm1637": Shown, "ws2812": Pixels, "loadcell": Cell,
