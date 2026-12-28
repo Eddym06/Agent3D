@@ -2,9 +2,17 @@
 
 Lo que falta y lo futuro, todo junto y por orden: `docs/pendiente.md`.
 
-Actualizado: 27-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
+Actualizado: 28-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
 
-## Rama `auditoria`: todo lo de la noche del 27-12-2026, por unir a `main`
+## Rama `haas-cnc-y-rendimiento`: unida a `main` el 28-12-2026
+- **Armado sin manos:** la pieza se coloca, llega la herramienta, trabaja y se aparta. Llaves Allen y Torx, llave que sujeta la tuerca suelta, e insertos metálicos con soldador (y pinza si van de lado).
+- **Fabricación acaba en el mismo sitio:** hace las piezas una a una y al final las ensambla.
+- **Celular:** isla con el código QR arriba, pestaña Demo con botón AR y el producto entero con sus componentes y cables. **Sin probar en un celular de verdad.**
+- **Equipo de tres IA como máximo, con papeles:** diseño, taller (entorno y fabricación) y componentes. Los permisos están probados; **sin probar con IA reales trabajando juntas.**
+- **Carrito robot** (`examples/carrito-robot`): 98 piezas, 62 pasos, cables que no atraviesan piezas ni se pisan, y guía. No se ha construido.
+- **Fresadora y láser:** modelo nuevo de la fresadora, bordes en su curva real y menos carga al dibujar.
+
+## Rama `auditoria`: todo lo de la noche del 27-12-2026, unida a `main`
 - **Uniones de 2 a 5 piezas:** contacto, roce y apriete de tornillo. Comprobado con placas apiladas, roce, tornillo y Hertz. Al revisarlo salió un fallo: en plástico que se dobla, el apriete seguía en su dirección dibujada y daba por deslizada una unión que aguantaba (180 N de lado con 150 aplicados); ahora da 149.
 - **Muelles y clips** (`model: "large"`): viga de giro grande, clip y muelle de manual, dentro de un 2 a un 10 %.
 - **Fatiga:** orden de magnitud en siete plásticos con curvas publicadas. PETG, con dos ensayos.
@@ -15,10 +23,11 @@ Actualizado: 27-12-2026. Todo el encargo y el alcance añadido están en `main` 
 - **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio. Al abrir tras un cierre inesperado se ofrece recuperarla o descartarla, a la persona y a la IA. No pisa nunca un archivo.
 - **Impresión:** el simulador ve lo que cuelga sin apoyo, y el laminado trae los avisos graves. Lo que lamina la IA se ve en Producir.
 - **Lista de herramientas de la IA:** de 179 992 a unas 159 000 letras. Lo poco usado sale sin explicaciones y se piden con `do="help"`.
-- **Fresadora vertical tipo Haas VF-2** (modelo de agy, solo para metal): cambio de herramienta con el brazo, husillo, refrigerante por movimiento y viruta que se acumula. El dibujo no imita la física de la viruta.
+- **Fresadora vertical tipo Haas VF-2** (modelo de agy, solo para metal): carrusel horizontal de 20 huecos que va hasta el husillo y solo lleva las herramientas del programa, refrigerante por movimiento y viruta que se acumula. El dibujo no imita la física de la viruta. En la fresadora y el láser, los bordes cortados se ven en su curva real (`cnc/edges.py`); es dibujo, las medidas se calculan aparte.
 - **Programa de fresadora desde la pieza** (`cnc.mill_program`): planear, vaciar por niveles, rincones y agujeros. Una cara, 2,5D. En las piezas de aluminio del brazo, simuladas: ninguna comida; algunas piezas altas avisan de que el portaherramientas roza.
 - **Nombres grabados con láser** (`cnc.engrave`): se ven en la pieza y se guardan con el proyecto. Es una marca, no cambia la forma.
 - **Realidad virtual** (WebXR): entrar, la pieza en una mesa y la máquina a su tamaño. Probada con gafas simuladas, no con unas reales. Las gafas sin cable necesitan https.
+- **En la mesa con el móvil** (`phone.open`): código QR y la pieza a tamaño real sobre una mesa, con sombra; se arrastra, gira y cambia de tamaño. En Android sigue los cambios y la física en vivo; el iPhone abre una foto fija de la postura. Probado con un móvil y una cámara simulados; falta un móvil de verdad, y el archivo del iPhone no se ha abierto en ninguno. La misma página cuenta qué es cada pieza, la separa, la arma paso a paso (también sobre la mesa) y enseña qué hace la IA.
 - **Brazo de metal** (`examples/brazo-metal`): cinco ejes, garra de tres dedos, ESP32 en C++ y reductores. Coge, gira y deja un cilindro en la física. La caja no la coge bien y fuera de la rutina hay posturas que chocan.
 - **Pantalla frente a datos**, leyendo los textos y comparándolos con cada comando: Modelo, Mover, Armar, Producir, Fabricación, Electrónica, Resistencia, Revisar y Demo, en español; textos cortados, en inglés, claro y a 900 px. Coincide lo comparado. El detalle, en `docs/reports/auditoria-2026-12.md`.
 

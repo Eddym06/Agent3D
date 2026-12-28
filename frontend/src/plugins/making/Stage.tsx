@@ -5,12 +5,28 @@ import { t } from "../../core/i18n";
 import { withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { Button } from "../../ui";
+import { Stage as StepsStage } from "../steps/Stage";
+import { goTo as goToStep } from "../steps/state";
 import { keepView } from "../viewer/state";
 import { title } from "./panels";
-import { drop, mount, refresh, tick, useMaking } from "./state";
+import { drop, endAssembly, mount, refresh, tick, useMaking } from "./state";
 import "./making.css";
 
+/** El ensamblado, con las piezas recién hechas: es el mismo de Armar. */
+function Assembly() {
+  useEffect(() => {
+    if (useMaking.getState().assembling === "run") withScene(() => goToStep(0, 0, "all"));
+    return endAssembly;
+  }, []);
+  return <StepsStage />;
+}
+
 export function Stage() {
+  const assembling = useMaking((s) => s.assembling);
+  return assembling ? <Assembly /> : <Making />;
+}
+
+function Making() {
   const revision = useStore((s) => s.revision);
   const piece = useMaking((s) => s.pieces.find((p) => p.part === s.piece)), index = useMaking((s) => s.index), building = useMaking((s) => s.building), failed = useMaking((s) => s.failed);
   useEffect(keepView, []);

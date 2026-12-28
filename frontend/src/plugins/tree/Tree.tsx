@@ -5,7 +5,7 @@ import { t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { Empty, IconButton } from "../../ui";
-import { select, setHover, useViewer, visibleSelection } from "../viewer/state";
+import { clearSelection, select, setHover, useViewer, visibleSelection } from "../viewer/state";
 import { ancestors, flatten, type Row, rowParts } from "./rows";
 import { groupParts, isolateParts, setOpen, showAll, useTree } from "./state";
 import "./tree.css";
@@ -107,7 +107,7 @@ export function Tree() {
     requestAnimationFrame(() => reveal(last));
   }, [selection]);
 
-  const pick = (row: Row, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, extend = false) => {
+  const pick = (row: Row, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, extend = false, again = false) => {
     own.current = true;
     setActive(row.id);
     const from = anchor.current ? rows.findIndex((r) => r.id === anchor.current) : -1;
@@ -119,6 +119,8 @@ export function Tree() {
     anchor.current = row.id;
     const ids = rowParts(doc(), row);
     if (e.ctrlKey || e.metaKey) select(ids, [], isSelected(row) ? "remove" : "add");
+    // Pulsar otra vez la única elegida la suelta y vuelve a enseñar todas.
+    else if (again && ids.length === selection.length && isSelected(row)) clearSelection();
     else select(ids);
     // Si la selección no cambia, el efecto no se ejecuta y no hay nada que saltarse.
     requestAnimationFrame(() => { own.current = false; });
@@ -181,7 +183,7 @@ export function Tree() {
           if (act === "eye") toggleEye(row);
           else if (act === "isolate") isolateParts(rowParts(document, row));
           else if (at.closest("[data-caret]")) setOpen(row.id, !row.open);
-          else pick(row, e);
+          else pick(row, e, false, e.detail < 2);
         }}
         onDoubleClick={(e) => {
           const row = rowAt(e);

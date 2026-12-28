@@ -6,6 +6,8 @@ import base64
 import io
 import json
 import re
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -443,6 +445,18 @@ def _requests(rt: Runtime) -> int:
     return len(asked)
 
 
+def _bench(rt: Runtime, who: str, name: str, args: dict[str, Any]) -> Callable[[float], dict[str, Any]] | None:
+    """Una ayudante prueba en su banco, sin ocupar la física que ve la persona. En pausa, no: contesta el equipo como siempre."""
+    from ..team import team_of
+
+    team = team_of(rt)
+    member = team.members.get(who)
+    if member is None or team.stopped or member.paused or not team.benches.takes(name, args, member):
+        return None
+    member.called = time.time()
+    return lambda wait: team.benches.call(member, name, args, wait)
+
+
 def _picture(path: Path) -> dict[str, str]:
     """La imagen para el modelo. Los clientes de MCP cortan los mensajes de más de 1 MB: si el PNG pesa mucho, va en JPEG."""
     raw, mime = path.read_bytes(), "image/png"
@@ -470,6 +484,11 @@ def _call(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dic
         return {"ok": False, "error": {**exc.to_dict(), "hint": "Usa uno de los nombres de details.tools.",
                                        "details": {"tools": known}}, "images": []}
     confirmed = bool(args.pop("confirmed", False)) if spec.confirm else False
+    if (who := WHO.get()) and (at := _bench(rt, who, spec.name, args)):
+        try:
+            return at(wait)
+        except A3DError as exc:
+            return {"ok": False, "error": exc.to_dict(), "images": []}
     response = rt.bus.execute(spec.name, args, actor="agent", confirmed=confirmed)
     if not response.ok:
         return {"ok": False, "error": response.error, "images": []}

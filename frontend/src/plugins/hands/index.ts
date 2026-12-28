@@ -1,4 +1,4 @@
-/** Manos 3D que acompañan a los pasos de armado. Animación guiada: enseñan por dónde coger cada pieza, no simulan un agarre. */
+/** Manos 3D que acompañan a los pasos de armado cuando la persona las enciende. Animación guiada: enseñan por dónde coger cada pieza, no simulan un agarre. */
 import { Hand } from "@phosphor-icons/react";
 import { t } from "../../core/i18n";
 import { definePlugin } from "../../core/plugins";
@@ -13,11 +13,11 @@ export default definePlugin({
   id: "hands",
   messages: {
     es: {
-      "hands.title": "Manos", "hands.visible": "Mostrar manos", "hands.show": "Mostrar manos", "hands.hide": "Ocultar manos", "hands.toggle": "Mostrar u ocultar las manos",
+      "hands.title": "Manos (opcional)", "hands.visible": "Mostrar manos", "hands.show": "Mostrar manos", "hands.hide": "Ocultar manos", "hands.toggle": "Mostrar u ocultar las manos",
       "hands.what": "Animación guiada: enseña por dónde coger cada pieza. No simula el agarre ni calcula fuerza.", "hands.scale": "Conjunto pequeño: la mano se dibuja al {n} % de su tamaño real.",
     },
     en: {
-      "hands.title": "Hands", "hands.visible": "Show hands", "hands.show": "Show hands", "hands.hide": "Hide hands", "hands.toggle": "Show or hide the hands",
+      "hands.title": "Hands (optional)", "hands.visible": "Show hands", "hands.show": "Show hands", "hands.hide": "Hide hands", "hands.toggle": "Show or hide the hands",
       "hands.what": "Guided animation: it shows where to hold each part. It does not simulate grip or work out force.", "hands.scale": "Small assembly: the hand is drawn at {n}% of its real size.",
     },
   },

@@ -53,12 +53,19 @@ export async function loadPrinter(kit: Kit, machine: Report["machine"]): Promise
   line.frustumCulled = false;
   scene.add(line);
   const up = new Vector3(0, 0, 1), out = new Vector3(...tube.out).normalize(), end = new Vector3(...tube.fixed);
+  const lastHead = new Vector3(NaN, NaN, NaN), curHead = new Vector3();
   return {
     ...printer,
     move(at) {
-      const p = printer.move(at), shape = new TubeGeometry(hose(new Vector3(...tube.head).add(head.position), up, end, out, tube.length, tube.rise), 48, thick, 8);
-      for (const k of ["position", "normal"]) { const to = line.geometry.getAttribute(k) as BufferAttribute; to.copy(shape.getAttribute(k) as BufferAttribute); to.needsUpdate = true; }
-      shape.dispose();
+      const p = printer.move(at);
+      curHead.set(tube.head[0], tube.head[1], tube.head[2]).add(head.position);
+      // Evita reconstruir TubeGeometry en cada micro-movimiento (< 1.5 mm)
+      if (lastHead.distanceToSquared(curHead) >= 2.25 || Number.isNaN(lastHead.x)) {
+        lastHead.copy(curHead);
+        const shape = new TubeGeometry(hose(curHead, up, end, out, tube.length, tube.rise), 48, thick, 8);
+        for (const k of ["position", "normal"]) { const to = line.geometry.getAttribute(k) as BufferAttribute; to.copy(shape.getAttribute(k) as BufferAttribute); to.needsUpdate = true; }
+        shape.dispose();
+      }
       return p;
     },
   };

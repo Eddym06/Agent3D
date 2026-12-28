@@ -290,13 +290,13 @@ class Motor:
             self.speed = 0.0
         else:
             self.speed += push * seconds / (self.inertia + self.slope * seconds)
-            if before * self.speed < 0 and abs(self.k * self.amps) <= self.drag:
+            if before * self.speed < 0 and abs(self.grip * self.amps) <= self.drag:
                 self.speed = 0.0
         self.moved(seconds)
 
     def moved(self, seconds: float) -> None:
         self.turned += self.speed * seconds / 6.283185307179586
-        self.stuck = self.stuck + seconds if abs(self.amps) > 0.6 * abs(self.volts) / self.ohms and abs(self.amps) * self.k > self.drag and abs(self.speed) < 20 else 0.0
+        self.stuck = self.stuck + seconds if abs(self.amps) > 0.6 * abs(self.volts) / self.ohms and abs(self.amps) * self.grip > self.drag and abs(self.speed) < 20 else 0.0
 
     @property
     def wants(self) -> float:

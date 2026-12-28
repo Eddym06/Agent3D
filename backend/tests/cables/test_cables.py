@@ -89,8 +89,10 @@ def test_create_measures_and_follows(run, towers):
 
 
 def test_points_resting_on_a_surface_are_lifted(run, towers, rt):
-    c = run("cables.create", diameter=6, points=[{"part": "p_a", "at": [0, 0, 50]}, {"part": "p_a", "at": [5, 1, 30], "rest": True}, {"part": "p_a", "at": [2, -5, 10], "rest": True}])
-    assert c["points"][1]["at"] == pytest.approx([8, 1, 30]) and c["points"][2]["at"] == pytest.approx([2, -8, 10])
+    c = run("cables.create", diameter=6, points=[{"part": "p_a", "at": [5, 1, 30], "rest": True}, {"at": [40, 1, 30]}])
+    assert c["points"][0]["at"] == pytest.approx([8, 1, 30])
+    c = run("cables.create", diameter=6, points=[{"part": "p_a", "at": [2, -5, 10], "rest": True}, {"at": [2, -40, 10]}])
+    assert c["points"][0]["at"] == pytest.approx([2, -8, 10])
 
 
 def test_edit_points(run, towers, rt):
@@ -107,9 +109,27 @@ def test_edit_points(run, towers, rt):
     assert not rt.bus.execute("cables.create", {"diameter": 4, "points": [{"part": "p_a"}, {"at": [0, 0, 0]}]}).ok
 
 
-def test_warns_about_bends_and_parts_in_the_way(run, towers, add):
+def test_a_cable_cannot_go_through_a_solid_part(run, towers, add, rt):
     add("p_wall", Pos(0, 0, 40) * Box(4, 60, 80), (50, 0, 0), "Muro")
+    ends = [{"part": "p_a", "at": [0, 0, 50]}, {"part": "p_b", "at": [100, 0, 50]}]
+    res = rt.bus.execute("cables.create", {"diameter": 4, "points": ends})
+    assert not res.ok and res.error["code"] == "cable_through_part" and "Muro" in res.error["message"] and not rt.project.document.cables
+    c = run("cables.create", diameter=4, points=[ends[0], {"at": [50, 0, 95]}, ends[1]])["id"]
+    for name, more in (("cables.set_point", {"index": 1, "at": [50, 0, 60]}), ("cables.remove_point", {"index": 1}), ("cables.update", {"points": ends})):
+        res = rt.bus.execute(name, {"cable": c, **more})
+        assert not res.ok and res.error["code"] == "cable_through_part"
+    assert [p["at"] for p in run("cables.list")["cables"][0]["points"]][1] == [50, 0, 95]
+
+
+def test_a_cable_enters_the_part_it_plugs_into_but_not_out_the_other_side(run, towers, rt):
+    run("cables.create", diameter=2, points=[{"part": "p_a", "at": [0, 0, 44]}, {"at": [0, 0, 80]}])
+    res = rt.bus.execute("cables.create", {"diameter": 2, "points": [{"part": "p_a", "at": [0, 0, 50]}, {"at": [0, 0, -20]}]})
+    assert not res.ok and res.error["code"] == "cable_through_part"
+
+
+def test_warns_about_bends_and_parts_in_the_way(run, towers, add):
     c = run("cables.create", diameter=4, min_bend_radius=15, points=[{"part": "p_a", "at": [0, 0, 50]}, {"part": "p_b", "at": [100, 0, 50]}])["id"]
+    add("p_wall", Pos(0, 0, 40) * Box(4, 60, 80), (50, 0, 0), "Muro")  # Una pieza que llega después: se avisa
     out = run("cables.check")["cables"][0]["warnings"]
     assert [w["kind"] for w in out] == ["crosses"] and out[0]["part"] == "p_wall" and out[0]["at"][0] == pytest.approx(50, abs=3)
     assert out[0]["from_mm"] == pytest.approx(48, abs=2) and out[0]["to_mm"] == pytest.approx(52, abs=2)

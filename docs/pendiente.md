@@ -1,17 +1,17 @@
 # Pendiente y futuro
 
-Actualizado el 27-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
+Actualizado el 28-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
 
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
 **La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. Incluye el calor por la placa, los reguladores conmutados, los ATmega sueltos y las señales rápidas.
 
-La rama `haas` trae la fresadora nueva; la une el orquestador.
+La rama `haas-cnc-y-rendimiento` está unida a `main`. Falta probar la realidad aumentada en un celular de verdad (*Dueño*) y el reparto de papeles con IA reales.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. Unir a `main` la rama `auditoria`, que ya lleva `fuerza`, `instalador`, `haas` y el brazo de metal.
+1. Hecho: unir a `main` la rama `haas-cnc-y-rendimiento`.
 2. Hecho: los hallazgos de [la auditoría](reports/auditoria-2026-12.md), salvo los que allí se explica por qué no.
 3. Hecho: comparar pantalla y datos en los bancos principales. *Falta repetirlo en la fresadora nueva.*
 4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
@@ -119,3 +119,6 @@ La lista completa, con sus motivos, está en «Sin comprobar» y «Límites cono
 - [ ] Fresadora: segunda cara y agujeros de los cantos en un solo programa, largo de herramienta según la pieza y acabado de caras curvas.
 - [ ] Contrastar un programa hecho por Agent3D con una pieza cortada. *Dueño.*
 - [ ] Brazo de metal: repartir la fuerza entre los dedos (diferencial o muelles) para coger cajas, y topes que dependan de varias juntas a la vez.
+- [ ] Probar «Ver en mi mesa» en un Android y en un iPhone. *Dueño.*
+- [ ] En la mesa: medir con el móvil, ocultar lo que quede detrás de objetos reales y sacar una foto.
+- [ ] Móvil: ver la impresora, la fresadora y el láser trabajando, y los mapas de esfuerzos. *Pedir cosas a la IA desde el móvil necesita decidir antes cómo se protege.*

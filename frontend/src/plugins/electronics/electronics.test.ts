@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { Vector3 } from "three";
+import { dressed } from "./looks";
 import { cellWays, hasModel, ringColors } from "./library";
 import { lines, tokens } from "./highlight";
 import { glyph } from "./lcd";
@@ -70,4 +71,14 @@ it("pinta las bandas de una resistencia según su valor", () => {
   expect(ringColors(999)).toEqual(ringColors(1000));
   expect(ringColors(4.7)![2]).toBe("#b8912f"); // Oro: divide entre diez
   expect(ringColors(0)).toBeNull();
+});
+
+it("lo que un diseño toma de la biblioteca se viste con su modelo; lo retocado, no", () => {
+  const source = "forgedown 1\nassembly \"Carro\" {\n  use mega = biblioteca.arduino_mega\n  use s = biblioteca.servo_sg90\n  use r = biblioteca.rueda diametro 65 mm\n}\n";
+  const of = (piece: string, geometry = "g") => ({ source, set: "fa", piece, geometry });
+  const doc = { parts: Object.fromEntries(["a", "b", "c", "d"].map((id) => [id, { id, geometry: "g" }])), ext: { forge: { parts: { a: of("mega.cuerpo"), b: of("s.cuerpo"), c: of("s.brazo"), d: of("r.rueda") } } } } as never;
+  const known = (type: string) => type !== "rueda";
+  expect(dressed(doc, known)).toEqual([{ type: "arduino_mega", body: "a", turning: null }, { type: "servo_sg90", body: "b", turning: "c" }]);
+  const cut = { ...(doc as object), parts: { a: { geometry: "otra" } } } as never;
+  expect(dressed(cut, known)).toEqual([]);
 });

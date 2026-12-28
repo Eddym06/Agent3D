@@ -103,9 +103,22 @@ class Circuit:
         for end in [pin] if pin else self.with_role(cid, "power"):
             for other in self.nets[self.net(end)]:
                 source, x = other.partition(".")[0], self.info(other)
-                if x["role"] == "source" and source != cid and source not in self.shorted and ground & {self.net(e) for e in self.with_role(source, "ground")}:
-                    return other, float(x["volts"])
+                if x["role"] == "source" and source != cid and source not in self.shorted and (total := self._stack(source, float(x["volts"]), ground)) is not None:
+                    return other, total
         return None
+
+    def _stack(self, source: str, total: float, ground: set[str]) -> float | None:
+        """Voltios de esa fuente hasta una de esas masas. Unas pilas pueden ir en serie con otras: la masa está en la última y se suman."""
+        seen = {source}
+        while True:
+            low = {self.net(e) for e in self.with_role(source, "ground")}
+            if ground & low:
+                return total
+            below = next((o for net in low for o in self.nets[net] if self.info(o)["role"] == "source" and self.spec(o.partition(".")[0])["kind"] == "battery"), None)
+            if self.spec(source)["kind"] != "battery" or below is None or (source := below.partition(".")[0]) in seen | self.shorted:
+                return None
+            seen.add(source)
+            total += float(self.info(below)["volts"])
 
     def powered(self, cid: str) -> bool:
         needs = [(end, self.info(end)) for end in self.with_role(cid, "power")]

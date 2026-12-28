@@ -230,3 +230,22 @@ def test_mg90s_on_four_cells(burn, run, job, arm):
     run("firmware.send", component="uno", text="p500")
     out = run("electronics.read", seconds=0.6)
     assert not out["components"]["s"]["powered"] and out["components"]["s"]["angle_deg"] == pytest.approx(180, abs=5)
+
+
+def test_packs_in_series_add_up_and_have_ground():
+    both = {**WITH, "b": {"type": "battery_aa_4"}, "c": {"type": "battery_aa_2"}, "m": {"type": "motor_dc_130", "drives": None}}
+    wires = [("b.POS", "c.NEG"), ("c.POS", "d.12V"), ("c.POS", "uno.VIN"), ("b.NEG", "d.GND"), ("b.NEG", "uno.GND")]
+    circuit = Circuit(plan(both, *wires))
+    assert circuit.feed("d")[1] == pytest.approx(9, abs=0.6)
+    assert Circuit(plan(both, *wires[:3])).feed("d") is None  # Sin masa sigue sin haber circuito
+
+
+def test_geared_motor_has_the_torque_of_its_sheet():
+    spec = catalog()["motor_tt"]["motor"]
+    m = Motor(spec)
+    m.feel(spec["stall_mA"] / 1000, 6, 1)
+    assert m.push() * 1000 == pytest.approx(78.5, rel=0.01)
+    for _ in range(4000):
+        m.feel((6 - m.k * m.speed) / m.ohms, 6, 1)
+        m.step(0.001)
+    assert m.state()["rpm"] == pytest.approx(250, rel=0.02)

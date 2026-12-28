@@ -6,12 +6,13 @@ import type { Store } from "../../core/store";
 import { messages } from "./messages";
 import { addStep, BomPanel, EditorActions, EditorPanel, ListActions, ListPanel } from "./panels";
 import { Stage } from "./Stage";
-import { next, onStepsEvent, previous, propose, togglePlay, verify } from "./state";
+import { benchOpen, next, onStepsEvent, previous, propose, togglePlay, verify } from "./state";
 import { Transport } from "./Transport";
 
 const modes = ["steps"];
 const here = (s: Store) => s.session?.mode === "steps" && Object.keys(s.document?.parts ?? {}).length > 0;
 const ready = (s: Store) => here(s) && (s.document?.steps.length ?? 0) > 0;
+const playable = (s: Store) => benchOpen() && (s.document?.steps.length ?? 0) > 0;
 
 export default definePlugin({
   id: "steps",
@@ -26,9 +27,9 @@ export default definePlugin({
     { id: "steps.transport", slot: "bottom", title: t("steps.track"), order: 10, component: Transport, modes, when: ready },
   ],
   actions: () => [
-    { id: "steps.play", label: t("steps.playPause"), icon: Play, keys: "space", when: ready, run: togglePlay },
-    { id: "steps.previous", label: t("steps.previous"), icon: SkipBack, keys: ",", when: ready, run: previous },
-    { id: "steps.next", label: t("steps.next"), icon: SkipForward, keys: ".", when: ready, run: next },
+    { id: "steps.play", label: t("steps.playPause"), icon: Play, keys: "space", when: playable, run: togglePlay },
+    { id: "steps.previous", label: t("steps.previous"), icon: SkipBack, keys: ",", when: playable, run: previous },
+    { id: "steps.next", label: t("steps.next"), icon: SkipForward, keys: ".", when: playable, run: next },
     { id: "steps.verify", label: t("steps.verify"), icon: ShieldCheck, keywords: "choques colision comprobar", when: ready, run: () => void verify() },
     { id: "steps.propose", label: t("steps.propose"), icon: MagicWand, keywords: "automatico orden", when: (s) => here(s) && !ready(s), run: () => void propose() },
     { id: "steps.add", label: t("steps.add"), icon: Plus, when: here, run: () => void addStep() },

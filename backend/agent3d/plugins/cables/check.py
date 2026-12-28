@@ -9,6 +9,7 @@ from typing import Any
 
 import fcl
 import numpy as np
+from scipy.spatial import cKDTree
 
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
@@ -30,9 +31,10 @@ def mm(v: float) -> str:
 
 
 def _key(doc: Document, cable: Cable) -> str:
-    rows = [(p.id, p.name, p.geometry, p.visible, p.pose.position, p.pose.quat, p.home.position, p.home.quat) for p in doc.parts.values()]
+    rows = [(p.id, p.name, p.geometry, p.pose.position, p.pose.quat, p.home.position, p.home.quat) for p in doc.parts.values()]
     joints = [j.model_dump_json(exclude={"motor", "damping", "friction"}) for j in doc.joints.values()] + [c.model_dump_json() for c in doc.couplings.values()]
-    return hashlib.sha1(repr((cable.model_dump_json(exclude={"color", "spec"}), rows, joints)).encode()).hexdigest()
+    rest = [c.model_dump_json(exclude={"color", "spec", "name"}) for c in doc.cables.values() if c.id != cable.id]
+    return hashlib.sha1(repr((cable.model_dump_json(exclude={"color", "spec"}), rows, joints, rest)).encode()).hexdigest()
 
 
 def check(doc: Document, store: GeometryStore, cable: Cable) -> dict[str, Any]:
@@ -71,7 +73,7 @@ def _check(doc: Document, store: GeometryStore, cable: Cable) -> dict[str, Any]:
         found.append({"kind": "bend", "level": "high" if tight[0] < cable.min_bend_radius / 2 else "medium", "value": round(tight[0], 2), "limit": cable.min_bend_radius,
                       "at": _list(tight[1]), "span": [k - 1, k], "message": f"Se dobla a {mm(tight[0])} mm de radio y su mínimo es {mm(cable.min_bend_radius)} mm, entre los puntos {k} y {c.source[tight[2] + 1] + 1}.",
                       "fix": "Separa esos puntos o rodea la esquina con una curva más abierta."})
-    found += _crossings(doc, store, cable, c)
+    found += crossings(doc, store, cable, c) + overlaps(doc, cable, c)
     moving, needed, skipped = _joints(doc, cable)
     found += moving
     order = {"high": 0, "medium": 1, "low": 2}
@@ -103,24 +105,24 @@ def _inside(p: np.ndarray, v: np.ndarray, f: np.ndarray) -> np.ndarray:
     return out
 
 
-def _crossings(doc: Document, store: GeometryStore, cable: Cable, c: path.Curve) -> list[dict[str, Any]]:
+NODE = 0.6  # mm entre dos puntas: son la misma, un empalme
+FORK = 5.0  # mm que tardan en separarse los cables de un empalme
+PLUG = 12.0  # mm: lo más hondo que un cable entra en la pieza donde se conecta
+
+
+def crossings(doc: Document, store: GeometryStore, cable: Cable, c: path.Curve) -> list[dict[str, Any]]:
     r = cable.diameter / 2
     pts, along = c.sample(max(r / 2, 0.4))
     total = float(along[-1])
-    ends = [(cable.points[c.source[0]].anchor.part, along <= max(2 * cable.diameter, 3.0)), (cable.points[c.source[-1]].anchor.part, along >= total - max(2 * cable.diameter, 3.0))]
+    first = max(2 * cable.diameter, 3.0)
+    ends = [(cable.points[c.source[0]].anchor.part, along), (cable.points[c.source[-1]].anchor.part, total - along)]
     tolerance = 0.1 * cable.diameter + 0.2  # Un cable se aplasta un poco y la malla no es exacta.
     out = []
     for part in doc.parts.values():
-        if not part.visible:
-            continue
         s = solid(store, part.geometry)
         m = pose_matrix(part.pose)
         local = (pts - m[:3, 3]) @ m[:3, :3]
         near = ((local >= s.lo - r) & (local <= s.hi + r)).all(axis=1)
-        # Los extremos entran en su pieza: ahí es donde se conecta.
-        for owner, zone in ends:
-            if owner == part.id:
-                near &= ~zone
         idx = np.nonzero(near)[0]
         if not len(idx):
             continue
@@ -129,6 +131,11 @@ def _crossings(doc: Document, store: GeometryStore, cable: Cable, c: path.Curve)
         if s.closed:
             gap = np.where(_inside(local[idx], s.vertices, s.faces), -gap, gap)
         depth = r - gap
+        # Los extremos entran en su pieza: ahí es donde se conecta. En cuanto sale, ya no puede volver a entrar.
+        for owner, far in ends:
+            if owner == part.id:
+                out_at = min(far[idx][(depth <= tolerance) & (far[idx] > first)], default=float(far[idx].max()) + 1)
+                depth = np.where(far[idx] < max(first, min(out_at, PLUG)), -1.0, depth)
         i = int(np.argmax(depth))
         if depth[i] <= tolerance:
             continue
@@ -136,6 +143,32 @@ def _crossings(doc: Document, store: GeometryStore, cable: Cable, c: path.Curve)
         out.append({"kind": "crosses", "level": "high", "part": part.id, "part_name": part.name, "depth_mm": round(float(min(depth[i], cable.diameter)), 2), "at": _list(pts[idx[i]]),
                     "from_mm": round(float(along[bad[0]]), 1), "to_mm": round(float(along[bad[-1]]), 1),
                     "message": f"Atraviesa «{part.name}» a {mm(float(along[idx[i]]))} mm del origen.", "fix": "Añade un punto que la rodee o pásalo por un agujero."})
+    return sorted(out, key=lambda w: -w["depth_mm"])
+
+
+def overlaps(doc: Document, cable: Cable, c: path.Curve) -> list[dict[str, Any]]:
+    """Cables que se meten uno dentro de otro. Pueden ir pegados, y unirse donde comparten la punta: ahí hay un empalme."""
+    pts, along = c.sample(max(cable.diameter / 4, 0.3))
+    out = []
+    for other in doc.cables.values():
+        line = path.of(doc, other) if other.id != cable.id else None
+        if line is None:
+            continue
+        theirs, _ = line.sample(max(other.diameter / 4, 0.3))
+        reach = (cable.diameter + other.diameter) / 2
+        if (theirs.min(axis=0) - reach > pts.max(axis=0)).any() or (theirs.max(axis=0) + reach < pts.min(axis=0)).any():
+            continue
+        gap = cKDTree(theirs).query(pts, distance_upper_bound=reach)[0]
+        for mine in (pts[0], pts[-1]):
+            for end in (theirs[0], theirs[-1]):
+                if np.linalg.norm(mine - end) < NODE:
+                    gap = np.where(np.linalg.norm(pts - mine, axis=1) < FORK + 2 * reach, np.inf, gap)
+        i = int(np.argmin(gap))
+        deep = reach - float(gap[i])
+        if deep > 0.12 * reach + 0.05:  # Dos fundas blandas se aplastan un poco al tocarse.
+            out.append({"kind": "overlaps", "level": "high", "cable": other.id, "cable_name": other.name, "depth_mm": round(deep, 2), "at": _list(pts[i]),
+                        "message": f"Se mete dentro de «{other.name}» a {mm(float(along[i]))} mm del origen.",
+                        "fix": "Llévalos lado a lado, o únelos en la misma punta si es un empalme."})
     return sorted(out, key=lambda w: -w["depth_mm"])
 
 
@@ -154,10 +187,12 @@ def _joints(doc: Document, cable: Cable) -> tuple[list[dict[str, Any]], float | 
     anchored = {p.anchor.part for p in cable.points if p.anchor.part in doc.parts} | ({None} if any(p.anchor.part is None for p in cable.points) else set())
     if home is None or len(anchored) < 2:
         return [], None, []
+    mech = Mechanism.build(doc)
+    if len({mech.body_of.get(p, 0) for p in anchored}) < 2:
+        return [], 0.0, []  # Todo va con el mismo cuerpo: ninguna junta lo mueve.
     have = {k: v * (1 + cable.slack) for k, v in path.section_lengths(cable, home).items()}
     base = path.section_lengths(cable, home)
     out, skipped, need = [], [], 0.0
-    mech = Mechanism.build(doc)
     for j in doc.joints.values():
         if j.type == "fixed":
             continue

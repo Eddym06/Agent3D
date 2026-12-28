@@ -68,10 +68,11 @@ def glb_boxes(path: Path) -> tuple[dict[str, tuple[list[float], list[float]]], d
         for p in j["meshes"][n["mesh"]]["primitives"] if "mesh" in n else []:
             a = j["accessors"][p["attributes"]["POSITION"]]
             triangles += j["accessors"][p["indices"]]["count"] // 3 if "indices" in p else a["count"] // 3
-            # Las posiciones comprimidas declaran sus límites en enteros, antes de normalizar
-            unit = 32767 if a.get("normalized") and a.get("componentType") == 5122 and max(abs(v) for v in [*a["min"], *a["max"]]) > 1.0001 else 1
+            whole = {5120: 127, 5122: 32767}.get(a["componentType"], 1) if a.get("normalized") else 1
+            if max(map(abs, [*a["min"], *a["max"]])) <= 1:
+                whole = 1  # Los modelos de antes guardaban los límites ya divididos; la norma los pide en crudo
             for k in range(3):
-                ends = [at[k] + scale[k] * a[side][k] / unit for side in ("min", "max")]
+                ends = [at[k] + scale[k] * a[side][k] / whole for side in ("min", "max")]
                 lo[k], hi[k] = min(lo[k], *ends), max(hi[k], *ends)
         for child in n.get("children", []):
             clo, chi = walk(child, at, scale)
@@ -110,7 +111,7 @@ def logic(r: Report, spec: dict) -> None:
             m.feel((spec["motor"]["volts"] - m.k * m.speed) / m.ohms, spec["motor"]["volts"], 1.0)
             m.step(0.002)
         got, want = m.state()["rpm"], spec["motor"]["rpm"]
-        r.check(abs(got - want) < 0.03 * want, f"lógica: a {spec['motor']['volts']:g} V da {got} rpm en vacío y {m.k * spec['motor']['stall_mA']:.1f} mN·m frenado", f"la lógica da {got} rpm y la ficha dice {want}")
+        r.check(abs(got - want) < 0.03 * want, f"lógica: a {spec['motor']['volts']:g} V da {got} rpm en vacío y {m.grip * spec['motor']['stall_mA']:.1f} mN·m frenado", f"la lógica da {got} rpm y la ficha dice {want}")
     elif kind == "battery":
         for config in spec["battery"]["configs"]:
             base = {k: p["default"] for k, p in spec["props"].items()}

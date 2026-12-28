@@ -124,7 +124,7 @@ function lobes(across: number, a: number, h: number): BufferGeometry {
   for (let i = 0; i <= n; i++) { const f = (i / n) * Math.PI * 2, r = (across / 2) * (0.875 + 0.125 * Math.cos(6 * f)); if (i) s.lineTo(r * Math.cos(f), r * Math.sin(f)); else s.moveTo(r, 0); }
   return plate(s, h, a + h / 2, 0.2);
 }
-const TORX: Record<string, number> = { T8: 2.3, T10: 2.7, T15: 3.3, T20: 3.9, T25: 4.4, T30: 5.5 }, CROSS: Record<string, number> = { PH0: 1.5, PH1: 2.4, PH2: 3, PH3: 4 };
+const TORX: Record<string, number> = { T6: 1.7, T8: 2.3, T10: 2.7, T15: 3.3, T20: 3.9, T25: 4.4, T30: 5.5, T40: 6.6, T45: 7.8, T50: 8.8, T55: 11.2 }, CROSS: Record<string, number> = { PH0: 1.5, PH1: 2.4, PH2: 3, PH3: 4 };
 
 function bit(b: Build, to: Object3D, size: string, shank: number, up: number) {
   if (size.startsWith("PH")) { cross(b, to, CROSS[size] ?? 3, 9); b.add("steel", rod(shank, 8, up, 0.3), to); }
@@ -156,16 +156,19 @@ function screwdriver(b: Build, size: string) {
 
 // --- Llaves ---------------------------------------------------------------------------------
 
-const ALLEN: Record<string, [number, number]> = { "2.5": [56, 18], "3": [63, 20], "4": [70, 25], "5": [80, 28], "6": [90, 32], "8": [100, 36], "10": [112, 40] };
+/** Seis lóbulos redondos. */
+const lobed = (d: number) => Array.from({ length: 36 }, (_, i) => { const a = (i * Math.PI) / 18, r = (d / 2) * (0.86 + 0.14 * Math.cos(6 * a)); return new Vector2(r * Math.cos(a), r * Math.sin(a)); });
+const ALLEN: Record<string, [number, number]> = { "0.9": [33, 11], "1.3": [40, 13], "1.5": [45, 14], "2": [50, 16], "2.5": [56, 18], "3": [63, 20], "4": [70, 25], "5": [80, 28], "6": [90, 32], "8": [100, 36], "10": [112, 40] };
+/** Llave en ele, de hexágono o de seis lóbulos. */
 function hexKey(b: Build, size: string): Handle {
-  const w = Number(size), [long, short] = ALLEN[size] ?? [80, 28], bend = w * 1.25, z = short - w / 2, pts: Vector3[] = [new Vector3(0, 0, 0), new Vector3(0, 0, z - bend)];
+  const star = TORX[size], w = star ?? Number(size), [long, short] = ALLEN[size] ?? [Math.min(38 + 8 * w, 120), 12 + 3 * w], bend = w * 1.25, z = short - w / 2, pts: Vector3[] = [new Vector3(0, 0, 0), new Vector3(0, 0, z - bend)];
   for (let i = 1; i <= 10; i++) { const f = (i / 10) * (Math.PI / 2); pts.push(new Vector3(0, bend * (1 - Math.cos(f)), z - bend + bend * Math.sin(f))); }
   pts.push(new Vector3(0, long, z));
   // Barra hexagonal que sigue el codo: sección constante, caras planas.
-  const ring = polygon(6, w), at: number[] = [], quad = (a: Vector3, c: Vector3, d: Vector3, e: Vector3) => at.push(...[a, c, d, c, e, d].flatMap((v) => v.toArray()));
+  const ring = star ? lobed(w) : polygon(6, w), sides = ring.length, at: number[] = [], quad = (a: Vector3, c: Vector3, d: Vector3, e: Vector3) => at.push(...[a, c, d, c, e, d].flatMap((v) => v.toArray()));
   const rows = pts.map((p, i) => { const t = (pts[i + 1] ?? p).clone().sub(pts[i - 1] ?? p).normalize(), up = new Vector3(0, t.z, -t.y); return ring.map((r) => p.clone().addScaledVector(new Vector3(1, 0, 0), r.x).addScaledVector(up, r.y)); });
-  for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < 6; j++) quad(rows[i]![j]!, rows[i]![(j + 1) % 6]!, rows[i + 1]![j]!, rows[i + 1]![(j + 1) % 6]!);
-  for (const [row, flip] of [[rows[0]!, true], [rows.at(-1)!, false]] as const) for (let j = 1; j < 5; j++) { const f = [row[0]!, row[j]!, row[j + 1]!]; at.push(...(flip ? [f[0]!, f[2]!, f[1]!] : f).flatMap((v) => v.toArray())); }
+  for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < sides; j++) quad(rows[i]![j]!, rows[i]![(j + 1) % sides]!, rows[i + 1]![j]!, rows[i + 1]![(j + 1) % sides]!);
+  for (const [row, flip] of [[rows[0]!, true], [rows.at(-1)!, false]] as const) for (let j = 1; j < sides - 1; j++) { const f = [row[0]!, row[j]!, row[j + 1]!]; at.push(...(flip ? [f[0]!, f[2]!, f[1]!] : f).flatMap((v) => v.toArray())); }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(at, 3));
   g.computeVertexNormals();
@@ -173,9 +176,9 @@ function hexKey(b: Build, size: string): Handle {
   return { from: [0, long * 0.425, z], to: [0, long * 0.975, z], radius: w * 0.58 };
 }
 
-const WRENCH: Record<string, number> = { "8": 120, "10": 140, "13": 170, "17": 210, "19": 230 };
+const WRENCH: Record<string, number> = { "5.5": 100, "7": 110, "8": 120, "10": 140, "13": 170, "17": 210, "19": 230 };
 function combination(b: Build, size: string): Handle {
-  const w = Number(size), long = WRENCH[size] ?? 170, k = w / 13, r = w * 0.79, far = long - r, z = 5 * k + 1.5;
+  const w = Number(size), long = WRENCH[size] ?? Math.max(80, w * 10 + 45), k = w / 13, r = w * 0.79, far = long - r, z = 5 * k + 1.5;
   // Boca de estrella en el origen, inclinada; caña; boca abierta a 15°.
   const ring = new Shape();
   ring.absarc(0, 0, r, 0, Math.PI * 2, false);
@@ -383,7 +386,7 @@ export function buildTool(tool: Tool, size: string | null = tool.size): ToolMode
   const jaws = ([a, c, reach]: [Group, Group, number], most: number, rest: number) => { set = (mm) => { const f = Math.asin(Math.min(Math.min(rest + mm, most) / 2 / reach, 0.4)); a.rotation.x = f; c.rotation.x = -f; }; set(0); };
   switch (tool.id) {
     case "screwdriver_phillips": case "screwdriver_slotted": case "screwdriver_torx": screwdriver(b, s); spinner = b.group; break;
-    case "hex_key": handle = hexKey(b, s); break;
+    case "hex_key": case "torx_key": handle = hexKey(b, s); break;
     case "combination_wrench": handle = combination(b, s); break;
     case "adjustable_wrench": handle = adjustable(b, s); break;
     case "ratchet": handle = ratchet(b, s); break;

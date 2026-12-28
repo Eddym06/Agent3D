@@ -25,6 +25,7 @@ from .bom import stem
 from .clash import Scene
 
 FASTENER = re.compile(r"\b(torn\w*|perno\w*|esp[aá]rrago\w*|tuerca\w*|screw\w*|bolt\w*|nut|nuts|prisionero\w*|M\d+([.,]\d+)?\s*[x×]\s*\d+)", re.IGNORECASE)
+INSERT = re.compile(r"\binsertos?\b|\bheat[- ]?set\b", re.IGNORECASE)
 SIDES = [(0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, -1)]
 MAX_PARTS = 400
 CONTACT = 0.5  # mm entre superficies a partir de los que dos piezas ya no se apoyan
@@ -39,6 +40,11 @@ class Exit:
 
 def is_fastener(name: str) -> bool:
     return FASTENER.search(name) is not None
+
+
+def is_insert(name: str) -> bool:
+    """Inserto metálico que se mete en el plástico con el soldador."""
+    return INSERT.search(name) is not None
 
 
 def _axes(doc: Document, pid: str) -> list[np.ndarray]:
@@ -179,6 +185,30 @@ class Planner:
             while at < len(out) and is_fastener(self.doc.parts[out[at][0]].name):
                 at += 1
             out.insert(at, (pid, way))
+        return self._inserts(out)
+
+    def _inserts(self, order: list[tuple[str, Exit | None]]) -> list[tuple[str, Exit | None]]:
+        """Los insertos, justo después de la pieza que los lleva: con lo de encima puesto ya no entraría el soldador."""
+        out = [x for x in order if not is_insert(self.doc.parts[x[0]].name)]
+        for pid, way in [x for x in order if is_insert(self.doc.parts[x[0]].name)]:
+            before = [o for o, _ in order[: [o for o, _ in order].index(pid)]]
+            hosts = [(slack, i) for i, (o, _) in enumerate(out) if not is_fastener(self.doc.parts[o].name) and (slack := _seat(self.doc, pid, o)) is not None]
+            at = max((i for i, (o, _) in enumerate(out) if o in before), default=-1) + 1
+            if hosts:
+                host = min(hosts)[1] + 1
+                while host < len(out) and is_insert(self.doc.parts[out[host][0]].name):
+                    host += 1
+                if free := self.exit(pid, [o for o, _ in out[:host]]):
+                    at, way = host, free
+                # Los iguales que entran por el mismo lado, seguidos: hacen un solo paso.
+                for i in range(at):
+                    o, there = out[at - 1 - i]
+                    if not is_insert(self.doc.parts[o].name):
+                        break
+                    if there and way and there.direction @ way.direction > 0.999:
+                        at -= i
+                        break
+            out.insert(at, (pid, way))
         return out
 
     def base(self, ids: list[str]) -> str:
@@ -273,7 +303,7 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
     groups: list[tuple[list[str], Exit | None]] = []
     for pid, out in order:
         last = groups[-1] if groups else None
-        if (last and out and last[1] and is_fastener(doc.parts[pid].name) and doc.parts[last[0][0]].geometry == doc.parts[pid].geometry
+        if (last and out and last[1] and _alike(doc, last[0][0], pid)
                 and last[1].direction @ out.direction > 0.999):
             last[0].append(pid)
             last[1].distance = max(last[1].distance, out.distance)
@@ -294,7 +324,12 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
         else:
             travel = max(out.distance + 12.0, 0.8 * float(np.abs(out.direction @ pose_matrix(part.home)[:3, :3]) @ size), 40.0)
             path = [Pose(position=tuple(round(float(v), 3) + 0.0 for v in out.direction * travel)), Pose()]
-            if is_fastener(part.name):
+            if is_insert(part.name):
+                path = [Pose(position=tuple(round(float(v), 3) + 0.0 for v in out.direction * max(out.distance + 12.0, 40.0))), Pose()]
+                steps.append(Step(**common, title=f"Pon «{name}» con el soldador" if len(pids) == 1 else f"Pon {len(pids)} × «{name}» con el soldador",
+                                  description="Apóyalo recto en la boca del agujero y empuja despacio con la punta caliente hasta que quede al ras. Déjalo enfriar antes de atornillar.",
+                                  action="press", tool="Soldador con punta para insertos", path=path, gesture="pinch", duration=5.6))
+            elif is_fastener(part.name):
                 r = pose_matrix(part.home)[:3, :3]
                 along = float(np.abs(out.direction @ r) @ size)
                 across = float(np.median(np.abs(r @ size))) / 1.6
@@ -308,6 +343,31 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
                                   path=path, gesture="pinch" if small else "grip"))
         placed += pids
     return steps
+
+
+def _alike(doc: Document, a: str, b: str) -> bool:
+    """¿Se ponen seguidas en un mismo paso? Tornillos iguales, o insertos aunque sean de otra medida: el soldador ya está caliente."""
+    one, two = doc.parts[a], doc.parts[b]
+    return is_insert(one.name) and is_insert(two.name) or is_fastener(two.name) and one.geometry == two.geometry
+
+
+def _seat(doc: Document, pid: str, host: str) -> float | None:
+    """Lo que se separa el agujero de `host` del diámetro del inserto, mm; None si no hay agujero en su eje."""
+    best = None
+    part, m = doc.parts[host], pose_matrix(doc.parts[host].home)
+    own = pose_matrix(doc.parts[pid].home)
+    faces = [f for f in doc.geometries[doc.parts[pid].geometry].faces if f.kind == "cylinder" and f.axis and f.axis_origin and f.radius]
+    if not faces:
+        return None
+    big = max(faces, key=lambda f: f.radius)
+    axis, spot, middle = own[:3, :3] @ np.array(big.axis), own[:3, :3] @ np.array(big.axis_origin) + own[:3, 3], own[:3, :3] @ np.array(big.center) + own[:3, 3]
+    for f in doc.geometries[part.geometry].faces:
+        if f.kind != "cylinder" or not (f.axis and f.axis_origin and f.radius and f.normal) or (np.array(f.center) - np.array(f.axis_origin)) @ np.array(f.normal) > 0:
+            continue
+        a, o, c = m[:3, :3] @ np.array(f.axis), m[:3, :3] @ np.array(f.axis_origin) + m[:3, 3], m[:3, :3] @ np.array(f.center) + m[:3, 3]
+        if abs(a @ axis) > 0.9999 and np.linalg.norm(np.cross(spot - o, a)) < 0.2 and abs((c - middle) @ a) < 25 and abs(f.radius - big.radius) < 0.6:
+            best = min(best if best is not None else math.inf, abs(f.radius - big.radius))
+    return best
 
 
 def _goes_in(doc: Document, pid: str, direction: np.ndarray, placed: list[str]) -> bool:

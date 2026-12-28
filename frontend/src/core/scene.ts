@@ -19,6 +19,8 @@ export interface SceneApi {
   clearTransientVisibility(): void;
   /** Sustituye la apariencia de una pieza, por ejemplo con un mapa de tensiones. null la restaura. */
   setPartOverlay(id: string, overlay: { geometry: BufferGeometry; material: Material } | null): void;
+  /** Viste una pieza con un modelo más detallado, en sus propias coordenadas. Medir, elegir y chocar siguen usando su forma. null la desviste; el dueño libera el modelo. */
+  setPartLook(id: string, look: Object3D | null): void;
   /** Añade contenido propio en coordenadas del mundo (mm). Devuelve cómo quitarlo; el dueño libera sus recursos. */
   addLayer(name: string, object: Object3D): () => void;
   /** Bucle por fotograma. Mientras haya suscriptores se dibuja en continuo; si no, solo bajo demanda. */

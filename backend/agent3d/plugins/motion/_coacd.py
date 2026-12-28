@@ -21,10 +21,13 @@ def decompose(source: str, target: str, options: str) -> None:
     coacd.set_log_level("error")
     opts = json.loads(options)
     wanted, volume = opts.pop("thresholds"), float(data["volume"])
+    # Primero una pasada con menos detalle: tarda segundos y ya vale. En piezas con radios sale incluso más fiel que la fina.
+    tries = [(wanted[0], {**opts, "resolution": quick})] if (quick := opts.pop("quick", None)) else []
+    tries += [(x, opts) for x in wanted]
     best: tuple[float, list[np.ndarray]] | None = None
-    for threshold in wanted:
+    for threshold, how in tries:
         parts = [np.asarray(v, np.float64) for v, _ in
-                 coacd.run_coacd(coacd.Mesh(data["v"], data["f"]), threshold=threshold, **opts)]
+                 coacd.run_coacd(coacd.Mesh(data["v"], data["f"]), threshold=threshold, **how)]
         excess = sum(ConvexHull(p).volume for p in parts) / volume - 1
         if best is None or excess < best[0]:
             best = excess, parts

@@ -28,6 +28,9 @@ function along(pts: Point[], s: number): Point {
   return pts.at(-1)!;
 }
 
+/** Largo del recorrido, mm. */
+export const reach = (step: Step) => lengths(waypoints(step)).reduce((a, b) => a + b, 0);
+
 /** Dirección de entrada: la del último tramo con avance. */
 export function heading(step: Step): Vector3 {
   const pts = waypoints(step);

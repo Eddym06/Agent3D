@@ -1,12 +1,13 @@
 /** Paneles del banco Fabricación: lista de piezas, cómo se hace la elegida y lo que se compra. */
-import { Cube, Cylinder, Eye, Hand, type Icon, ListNumbers, Printer, Scissors, ShoppingCart, SquareSplitHorizontal, Warning as WarningIcon } from "@phosphor-icons/react";
+import { Cube, Cylinder, Eye, Hand, type Icon, ListNumbers, Play, Printer, Scissors, ShoppingCart, SquareSplitHorizontal, Warning as WarningIcon } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { run } from "../../core/api";
 import { num, t } from "../../core/i18n";
+import { useStore } from "../../core/store";
 import { getScene } from "../../core/scene";
 import { Button, Empty, Field, IconButton } from "../../ui";
 import type { Piece } from "./show";
-import { choose, drop, goTo, made, refresh, useMaking } from "./state";
+import { assemble, choose, drop, goTo, made, refresh, useMaking, whole } from "./state";
 import "./making.css";
 
 const ICONS: Record<string, Icon> = { print: Printer, mill: Cube, turn: Cylinder, laser: Scissors, saw: SquareSplitHorizontal, buy: ShoppingCart, hand: Hand };
@@ -14,18 +15,19 @@ const usePiece = () => useMaking((s) => s.pieces.find((p) => p.part === s.piece)
 export const title = (p: Piece) => (p.quantity > 1 ? p.name.replace(/\s*\(\d+\)$/, "") : p.name);
 
 export function ListPanel() {
-  const { pieces, piece, list: state } = useMaking(), list = made(pieces), ref = useRef<HTMLUListElement>(null);
+  const { pieces, piece, list: state, assembling } = useMaking(), steps = useStore((s) => s.document?.steps.length ?? 0), list = made(pieces), ref = useRef<HTMLUListElement>(null);
   useEffect(() => { ref.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }); }, [piece]);
   if (state === "loading") return <p className="muted" role="status">{t("making.reading")}</p>;
   if (state === "failed") return <Empty title={t("making.unread")}><Button onClick={() => void refresh()}>{t("shell.retry")}</Button></Empty>;
   if (!list.length) return <Empty title={t("making.empty")}>{t("making.emptyHint")}</Empty>;
-  return (
+  return (<>
+    <Button variant="primary" icon={Play} onClick={() => void whole()}>{t(steps ? "making.whole" : "making.allPieces")}</Button>
     <ul className="making-list" ref={ref}>
       {list.map((p) => {
         const Icon = ICONS[p.process]!;
         return (
           <li key={p.part}>
-            <button type="button" aria-current={p.part === piece || undefined} onClick={() => void choose(p.part)}>
+            <button type="button" aria-current={(!assembling && p.part === piece) || undefined} onClick={() => void choose(p.part)}>
               <Icon size={16} aria-hidden /><span title={title(p)}>{title(p)}</span>
               {p.quantity > 1 && <b>× {p.quantity}</b>}
               {p.warnings.length > 0 && <span className="making-warned" role="img" aria-label={p.warnings.map((w) => w.text).join(" ")} data-tip={p.warnings.map((w) => w.text).join(" ")}><WarningIcon size={14} weight="fill" aria-hidden /></span>}
@@ -35,7 +37,12 @@ export function ListPanel() {
         );
       })}
     </ul>
-  );
+    <ul className="making-list making-last"><li>
+        <button type="button" disabled={!steps} aria-current={assembling ? true : undefined} data-tip={steps ? undefined : t("making.noSteps")} onClick={() => assemble()}>
+          <ListNumbers size={16} aria-hidden /><span>{t("making.join")}</span><small>{t("making.steps", { n: steps })}</small>
+        </button>
+    </li></ul>
+  </>);
 }
 
 const setProcess = (p: Piece, process: string) => run(process === "buy" ? "guide.assign" : "making.set_process", process === "buy" ? { parts: p.parts, supply: "buy" } : { parts: p.parts, process });

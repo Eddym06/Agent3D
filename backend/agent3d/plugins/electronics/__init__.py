@@ -300,7 +300,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
         if "serial" in state:
             state["serial"] = state["serial"][-1500:]
     joints = [{k: j[k] for k in ("id", "name", "value", "unit", "goal", "saturated") if k in j} for j in out["joints"]]
-    return {"time_s": out["time_s"], "paused": out["paused"], **links, "during": during, "joints": joints, "contacts": out["contacts"], "note": NOTE,
+    return {"time_s": out["time_s"], "paused": out["paused"], **{k: out[k] for k in ("outdated",) if k in out}, **links, "during": during, "joints": joints, "contacts": out["contacts"], "note": NOTE,
             **({"broken": out["broken"]} if "broken" in out else {})}
 
 

@@ -10,7 +10,7 @@ import base64
 import random
 import re
 import time
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import Field
 
@@ -25,8 +25,16 @@ from .evaluate import Wrong, close
 from .helping import overview, topic
 from .units import Q
 
+if TYPE_CHECKING:
+    from ...core.runtime import Runtime
+
 KEY = "forge"
 SUPPLY = ("buy", "print", "cut", "make")
+
+
+def setup(rt: Runtime) -> None:
+    """Al abrir otro proyecto, los pasos guardados del anterior solo ocupan memoria."""
+    rt.hub.listen(lambda e: engine.CACHE.clear() if e.type == "project.opened" else None)
 
 
 # --- Dónde se guarda --------------------------------------------------------------------------------

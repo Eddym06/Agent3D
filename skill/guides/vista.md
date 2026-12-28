@@ -3,6 +3,7 @@
 **Cuándo:** quieres que el usuario vea algo, o verlo tú.
 
 - **Mirar tú** sin molestar: `agent_look`. No mueve la cámara del usuario. Con `view` y `parts` encuadras lo que quieras.
+- **La pantalla te sigue sola:** cada orden lleva a la persona al banco donde se ve, encuadra las piezas y enseña escribiéndose lo que mandas. Trabaja en trozos pequeños para que se pueda seguir. Ella puede dejar de seguirte.
 - **Llevar al usuario:** `view(do="look")` encuadra piezas, `view(do="select")` las marca. Hazlo solo cuando toque: es su pantalla.
 - **Ver por dentro:** `view(do="section")` con una normal. Apágalo al terminar con `enabled: false`.
 - **Separar las piezas:** `view(do="set")` con `explode` de 0 a 1. No mueve nada de verdad.

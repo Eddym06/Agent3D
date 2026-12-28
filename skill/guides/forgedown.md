@@ -4,7 +4,10 @@
 
 ForgeDown es el lenguaje de Agent3D: la pieza es su texto y se rehace al cambiarlo.
 
+Si es un aparato, o algo con varias piezas, empieza por [planear](planear.md): aquí se dibuja lo que allí se decidió.
+
 ## Pasos
+0. Mira si ya está hecho: `forge(do="learn", topic="biblioteca")` tiene ruedas, bisagras, reductoras, pinzas, soportes de servo, cajas y los componentes comprados con sus agujeros. Se usan con `use rueda = biblioteca.rueda diametro 65 mm`.
 1. `forge(do="learn")`: el lenguaje en una página. Con `topic`, los campos de una operación. No lo escribas de memoria.
 2. Pregunta o mide lo que no sepas: con qué encaja, qué tornillos, cómo se fabrica. No inventes una medida que tenga que encajar.
 3. `forge(do="create", source, preview: true)`. Lee `steps` (cuánto cambia cada paso), `size`, `checks` y `warnings`.
@@ -31,6 +34,8 @@ Bisagras, ejes con soportes, cajas con tapa: un solo diseño con `assembly` en v
 ## Buen diseño
 - Pon como `param` lo que la persona querrá cambiar, con margen y etiqueta en su idioma. Lo demás, calculado con `let`.
 - Apoya cada cosa en una cara (`on pie.top`), no en cotas sueltas: así se mueve con ella.
+- Cada pieza, sujeta por algo que se vea: tornillo, tope, encaje o plano. Una junta `fixed` no sujeta nada.
+- Una carcasa es una pared con hueco (`hollow`), no un bloque.
 - Nombres que digan qué es: `pared`, `tornillos`; no `b1`.
 - Una regla `must` por cada cosa que la persona pidió y se pueda medir.
 - Un comentario donde un cambio inocente estropearía algo.

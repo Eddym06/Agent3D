@@ -7,7 +7,7 @@ import { answer } from "./capture";
 import { messages } from "./messages";
 import { GuidePanel } from "./Panel";
 import { Reader } from "./Reader";
-import { onGuideEvent, openGuide } from "./state";
+import { created, onGuideEvent, openGuide } from "./state";
 
 const any = (s: Store) => Object.keys(s.document?.parts ?? {}).length > 0;
 
@@ -19,5 +19,6 @@ export default definePlugin({
     { id: "guide.reader", slot: "overlay", title: t("guide.title"), order: 95, component: Reader },
     { id: "guide.panel", slot: "right", title: t("guide.title"), order: 4, component: GuidePanel, modes: ["steps"], when: any, folded: true },
   ],
+  extras: () => [{ id: "guide.tab", label: t("guide.tab"), icon: BookOpen, order: 10, when: created, run: openGuide }],
   actions: () => [{ id: "guide.open", label: t("guide.open"), icon: BookOpen, keywords: "construccion imprimir comprar cortar papel pdf lista", when: any, run: openGuide }],
 });

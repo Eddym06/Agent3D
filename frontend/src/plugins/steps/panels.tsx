@@ -7,7 +7,7 @@ import { useStore } from "../../core/store";
 import { Button, Dialog, Empty, Field, IconButton, NumberInput } from "../../ui";
 import { type Bom, goTo, propose, refresh, useSteps, verify } from "./state";
 import { CollisionList } from "./Stage";
-import { seconds } from "./path";
+import { seconds } from "./pace";
 import "./steps.css";
 
 const useList = () => (useStore((s) => s.document?.steps) as Step[] | undefined) ?? [];

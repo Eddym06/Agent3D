@@ -163,3 +163,13 @@ def test_the_slow_rules_can_wait_and_are_named(rt, run, hinge):
     assert full["clears"][0]["positions"] > 1 and "clear libre" not in full.get("skipped", [])
     tried = run("forge.try", part=pid, count=4)
     assert tried["travels_checked"] >= 1, tried
+
+
+def test_a_large_assembly_fits_in_the_step_cache():
+    """80 piezas de 5 pasos: repetir el texto no debe recalcular ninguna."""
+    from agent3d.plugins.forge import engine
+
+    cache = engine.Cache()
+    for i in range(400):
+        cache.put(str(i), engine.State(body=None))
+    assert all(cache.get(str(i)) for i in range(400))

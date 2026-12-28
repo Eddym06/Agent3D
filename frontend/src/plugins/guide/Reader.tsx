@@ -1,12 +1,13 @@
 /** La guía como hoja: se lee en pantalla y se imprime tal cual. */
-import { ArrowSquareOut, ImageSquare, Printer, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, ImageSquare, Printer, WarningCircle } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { run } from "../../core/api";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
-import { Button, IconButton, Progress } from "../../ui";
+import { Button, Progress } from "../../ui";
 import { closeGuide, type Done, type Guide, type GuideCable, type GuideStep, illustrate, later, refresh, type Row, stalePictures, SUPPLIES, useGuide } from "./state";
+import { Ink, useInk, useStill } from "./ink";
 import { changeText, day, missingText, supplyName } from "./words";
 import "./guide.css";
 
@@ -31,8 +32,8 @@ function Rows({ rows }: { rows: Row[] }) {
         <tr key={r.parts[0]} data-done={r.done}>
           <td><Tick done={r.done} what={r.name} onChange={(done) => mark({ parts: r.parts, done })} /></td>
           <td className="mono">{r.quantity}</td>
-          <th scope="row">{r.name}
-            {r.supply === "buy" && r.purchase?.spec && <small>{r.purchase.spec}</small>}
+          <th scope="row"><Ink text={r.name} />
+            {r.supply === "buy" && r.purchase?.spec && <small><Ink text={r.purchase.spec} /></small>}
             {r.supply === "buy" && r.purchase && (r.purchase.supplier || r.purchase.reference || r.purchase.url) && (
               <small>{[r.purchase.supplier, r.purchase.reference].filter(Boolean).join(", ")}{r.purchase.url && <> <a href={r.purchase.url} target="_blank" rel="noreferrer">{t("guide.url")}<ArrowSquareOut size={11} aria-hidden /></a></>}</small>
             )}
@@ -72,8 +73,8 @@ function StepCard({ s }: { s: GuideStep }) {
       <figure>{s.image.url ? <img src={s.image.url} alt={t("guide.pictureAlt", { i: s.number, title: s.title })} width={1080} height={720} loading="eager" /> : <span className="guide-blank">{t("guide.noPicture")}</span>}
         {s.image.stale && <figcaption className="guide-warn">{t("guide.pictureOld")}</figcaption>}</figure>
       <div>
-        <h3><span className="mono">{s.number}</span>{s.title}<Tick done={s.done} what={s.title} onChange={(done) => mark({ steps: [s.id], done })} /></h3>
-        {s.description && <p>{s.description}</p>}
+        <h3><span className="mono">{s.number}</span><Ink text={s.title} /><Tick done={s.done} what={s.title} onChange={(done) => mark({ steps: [s.id], done })} /></h3>
+        {s.description && <p><Ink text={s.description} /></p>}
         <ul className="guide-parts">{s.parts.map((p) => <li key={p.parts[0]}><b className="mono">{p.quantity}</b>{p.name}</li>)}{s.cables.map((c) => <li key={c.id}><b className="mono">1</b>{t("guide.cable", { name: c.name })}</li>)}</ul>
         {(s.tool || s.turns > 0) && <p className="muted">{[s.tool, s.turns > 0 && t("guide.turns", { n: s.turns })].filter(Boolean).join(", ")}</p>}
         {[...s.warnings, ...s.collisions].map((w) => <p key={w} className="guide-warn"><WarningCircle size={14} weight="fill" aria-hidden />{w}</p>)}
@@ -84,12 +85,12 @@ function StepCard({ s }: { s: GuideStep }) {
 }
 
 function Intro({ text }: { text: string }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null), area = useRef<HTMLTextAreaElement>(null), { n } = useInk(text, area);
   const done = () => { if (draft !== null && draft.trim() !== text) void run("guide.set_intro", { text: draft.trim() }); setDraft(null); };
   return (
     <section data-empty={!text || undefined} className="guide-intro">
       <h2>{t("guide.introTitle")}</h2>
-      <textarea name="intro" aria-label={t("guide.introTitle")} placeholder={t("guide.introHint")} maxLength={4000} rows={2} value={draft ?? text} onChange={(e) => setDraft(e.target.value)} onBlur={done}
+      <textarea ref={area} name="intro" aria-label={t("guide.introTitle")} placeholder={t("guide.introHint")} maxLength={4000} rows={2} value={draft ?? text.slice(0, n)} onChange={(e) => setDraft(e.target.value)} onBlur={done}
         onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setDraft(null); } }} />
       <p className="guide-print-only">{text}</p>
     </section>
@@ -149,20 +150,21 @@ function Page() {
   const { data: g, drawing } = useGuide(), doc = useStore((s) => s.document), ref = useRef<HTMLDialogElement>(null);
   // La hoja tapa los procesos del visor: el suyo se enseña aquí.
   const job = useStore((s) => Object.values(s.jobs).find((j) => !j.finished && j.command === "guide.illustrate"));
+  useStill();
   // El foco empieza en la hoja: se puede leer con las flechas y no se abre la ayuda de ningún botón.
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>(".guide-body")?.focus({ preventScroll: true }); }, []);
   useEffect(later, [doc?.parts, doc?.steps, doc?.cables, doc?.joints, doc?.annotations, doc?.ext, doc?.name]);
   const old = stalePictures(g), none = g?.steps.every((s) => !s.image.url);
   const print = async () => { if (await run("guide.issue")) { await refresh(); requestAnimationFrame(() => window.print()); } };
   return (
-    <dialog ref={ref} className="guide-reader" aria-label={t("guide.title")} onClose={closeGuide} onKeyDown={(e) => { if (!(e.ctrlKey || e.metaKey) || e.key !== "p") e.stopPropagation(); else { e.preventDefault(); void print(); } }}>
+    <dialog ref={ref} className="guide-reader" data-corner aria-label={t("guide.title")} onClose={closeGuide} onKeyDown={(e) => { if (!(e.ctrlKey || e.metaKey) || e.key !== "p") e.stopPropagation(); else { e.preventDefault(); void print(); } }}>
       <div className="guide-bar">
+        <Button icon={ArrowLeft} data-tip-keys="Esc" onClick={() => ref.current?.close()}>{t("guide.back")}</Button>
         <strong>{t("guide.title")}</strong>
         {g?.edition.issued && !g.edition.stale && <small className="muted">{t("guide.printedAs", { code: g.edition.issued.code, when: day(g.edition.issued.when) })}</small>}
         <span />
         {old > 0 && <Button icon={ImageSquare} busy={drawing} onClick={() => void illustrate()}>{none ? t("guide.pictures") : t("guide.picturesSome", { n: old })}</Button>}
         <Button variant="primary" icon={Printer} data-tip={t("guide.printHint")} disabled={!g || drawing} onClick={() => void print()}>{t("guide.print")}</Button>
-        <IconButton icon={X} label={t("guide.close")} keys="Esc" onClick={() => ref.current?.close()} />
         {job && <Progress value={job.progress ?? null} label={job.title} actor={job.actor} />}
       </div>
       <div className="guide-body" tabIndex={-1}>

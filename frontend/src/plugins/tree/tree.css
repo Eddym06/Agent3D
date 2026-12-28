@@ -59,3 +59,10 @@
 .mesh-size strong { font-size: 20px; font-weight: 500; }
 .mesh-size small { margin-left: auto; color: var(--text-muted); }
 .mesh-foot { font-size: 12px; }
+
+/* La pieza que se mira a solas y la salida. Arriba en el centro: visible aunque las tarjetas estén cerradas. */
+.tree-focus { position: absolute; left: 50%; top: 14px; z-index: 5; display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100% - 420px)); min-width: min(220px, calc(100% - 24px)); height: 36px; padding: 0 5px 0 14px; translate: -50% 0; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float); }
+.tree-focus span { flex: 1; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tree-focus button { display: flex; align-items: center; gap: 5px; flex: none; height: 26px; padding: 0 10px; border: 0; border-radius: 13px; background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.tree-focus button:hover { background: var(--surface-3); }
+:root[data-demo] .tree-focus { display: none; }

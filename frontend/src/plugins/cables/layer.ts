@@ -1,30 +1,21 @@
 /** Cables en la escena. Cada fotograma miran dónde están sus piezas: arrastre, juntas, simulación, pasos y explosión incluidos. */
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
-import type { Cable, Step } from "../../core/contract.gen";
+import type { Cable } from "../../core/contract.gen";
 import { getScene, type Vec3 } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { stepProgress } from "../steps/progress";
 import { at, type Curve, curve, sections } from "./path";
 import { pointWorld } from "./state";
+import { shownShare } from "./share";
 import { Tube } from "./tube";
+
+export { shownShare };
 
 /** Para dibujar un paso concreto sin moverse de él: lo usa la guía. */
 export const stage: { override: { index: number; phase: number } | null } = { override: null };
 
 export interface Paint { accent: number; danger: number }
 const X = new Vector3(0, 0, 1), dir = new Vector3(), turn = new Quaternion();
-
-/** Cuánto se ve de un cable, de 0 a 1, según el banco y el paso. */
-export function shownShare(cable: Pick<Cable, "id" | "points">, doc: Pick<Doc, "parts" | "steps">, mode: string, now: { index: number; phase: number } | null): number {
-  const own = cable.points.map((p) => p.anchor?.part).filter((p): p is string => !!p && !!doc.parts[p]);
-  // En la cama de impresión y en Resistencia las piezas no están montadas.
-  if (mode === "produce" || mode === "strength" || (own.length > 0 && own.every((p) => !doc.parts[p]!.visible))) return 0;
-  if (!now) return 1;
-  const steps = doc.steps as Step[], mine = steps.findIndex((s) => s.cables?.includes(cable.id));
-  if (mine >= 0) return mine < now.index ? 1 : mine > now.index ? 0 : now.phase;
-  const placed = new Set(steps.slice(0, now.index + 1).flatMap((s) => s.parts)), pending = new Set(steps.flatMap((s) => s.parts));
-  return own.every((p) => placed.has(p) || !pending.has(p)) ? 1 : 0;
-}
 
 class Strand {
   readonly group = new Group();
@@ -50,6 +41,7 @@ class Strand {
     this.clamps = cable.points.map((p) => !!p.clamp);
     this.rings = cable.points.map((p) => { const m = new Mesh(this.ring, this.metal); m.visible = !!p.clamp; m.castShadow = true; return m; });
     this.group.add(this.mesh, ...this.rings);
+    this.group.userData.cable = cable.id;
     if (open) {
       this.through = new Mesh(this.tube.geometry, new MeshBasicMaterial({ color: paint.accent, transparent: true, opacity: 0.28, depthTest: false, depthWrite: false, toneMapped: false }));
       this.through.renderOrder = 7;
@@ -99,6 +91,37 @@ class Strand {
   dispose() { (this.through?.material as MeshBasicMaterial | undefined)?.dispose(); this.tube.dispose(); this.material.dispose(); this.metal.dispose(); this.ring.dispose(); }
 }
 
+/** Un empalme: varios cables que comparten la punta. Solo se ve cuando ya está tendido alguno de los suyos. */
+class Joint {
+  readonly mesh: Mesh;
+  private geometry: SphereGeometry;
+  private material = new MeshStandardMaterial({ color: "#b9bfc4", roughness: 0.4, metalness: 0.6 });
+  constructor(private strands: Strand[], private point: Cable["points"][number]) {
+    this.geometry = new SphereGeometry(Math.max(...strands.map((s) => s.cable.diameter)) * 0.72, 16, 12);
+    this.mesh = new Mesh(this.geometry, this.material);
+    this.mesh.castShadow = true;
+  }
+  refresh(doc: Doc, cut: Plane | null) {
+    const at = pointWorld(this.point, doc);
+    this.mesh.visible = at !== null && this.strands.some((s) => s.group.visible);
+    this.material.clippingPlanes = cut ? [cut] : null;
+    if (at) this.mesh.position.set(...at);
+  }
+  dispose() { this.geometry.dispose(); this.material.dispose(); }
+}
+
+/** Puntas que comparten dos cables o más. */
+export function shared(cables: Pick<Cable, "id" | "points">[]): { point: Cable["points"][number]; cables: string[] }[] {
+  const spots = new Map<string, { point: Cable["points"][number]; cables: string[] }>();
+  for (const c of cables) for (const p of [c.points[0], c.points.at(-1)]) {
+    if (!p?.anchor?.point) continue;
+    const key = `${p.anchor.part}/${p.anchor.point.map((v) => v.toFixed(1)).join()}`, spot = spots.get(key) ?? { point: p, cables: [] };
+    spot.cables.push(c.id);
+    spots.set(key, spot);
+  }
+  return [...spots.values()].filter((s) => s.cables.length > 1);
+}
+
 /** El grupo se pone al día justo antes de cada dibujo, también en las capturas. */
 class Bundle extends Group {
   constructor(private before: () => void) { super(); }
@@ -107,15 +130,18 @@ class Bundle extends Group {
 
 export function bundle(doc: Doc, paint: Paint, open: string | null): { group: Group; dispose(): void } {
   const strands = (Object.values(doc.cables) as Required<Cable>[]).map((c) => new Strand(c, doc, paint, c.id === open));
+  const joints = shared(Object.values(doc.cables)).map((j) => new Joint(strands.filter((s) => j.cables.includes(s.cable.id)), j.point));
   const cut = new Plane();
   const group = new Bundle(() => {
     const { session, document } = useStore.getState(), p = stepProgress.getState(), s = session?.section;
     if (s?.enabled) { cut.normal.set(...(s.normal as Vec3)).negate(); cut.constant = s.offset!; }
     const now = stage.override ?? (p.active ? { index: p.index, phase: p.phase } : null);
-    for (const x of strands) x.refresh((document as Doc | null) ?? doc, session?.mode ?? "", (session?.explode ?? 0) > 0, now, s?.enabled ? cut : null);
+    const plane = s?.enabled ? cut : null;
+    for (const x of strands) x.refresh((document as Doc | null) ?? doc, session?.mode ?? "", (session?.explode ?? 0) > 0, now, plane);
+    for (const j of joints) j.refresh((document as Doc | null) ?? doc, plane);
   });
-  group.add(...strands.map((s) => s.group));
-  return { group, dispose: () => strands.forEach((s) => s.dispose()) };
+  group.add(...strands.map((s) => s.group), ...joints.map((j) => j.mesh));
+  return { group, dispose: () => { strands.forEach((s) => s.dispose()); joints.forEach((j) => j.dispose()); } };
 }
 
 /** Bola de tamaño constante en pantalla, siempre a la vista. */

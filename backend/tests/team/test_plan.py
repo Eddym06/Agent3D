@@ -193,27 +193,33 @@ def test_a_pause_catches_a_change_already_being_calculated(rt, crew, box, run, m
     assert out["error"]["code"] == "paused" and "alto = 8 mm" in rt.project.document.ext["forge"]["parts"][mine]["source"]
 
 
-def test_live_physics_holds_the_shape_but_not_the_rest(rt, crew, box):
+def test_nobody_waits_for_the_live_physics_of_another(rt, crew, box):
     mine = box("ana", "Izquierda", translate=[0, 0, 40])
-    out = crew("jefa", "motion_live", do="start", draft=True)
-    assert out
+    crew("jefa", "motion_live", do="start", draft=True)
     try:
-        assert crew("ana", "forge", ok=False, do="edit", part=mine, params={"alto": 10})["code"] == "live_running"
-        crew("ana", "parts_edit", do="rename", part=mine, name="Otro nombre")
-        crew("ana", "parts_edit", do="color", parts=[mine], color="#ff0000")
-        assert crew("ana", "motion_live", do="read")
-        assert crew("ana", "motion_live", ok=False, do="control", action="stop")["code"] == "reserved"
+        assert "outdated" not in crew("jefa", "motion_live", do="read")
+        crew("ana", "forge", do="edit", part=mine, params={"alto": 10})
+        # La prueba de la directora sigue, y dice que es del diseño de antes; no puede volcarlo encima del nuevo
+        assert crew("jefa", "motion_live", do="read", seconds=0.1)["outdated"]
+        assert crew("jefa", "motion_live", ok=False, do="apply")["code"] == "project_changed"
     finally:
         crew("jefa", "motion_live", do="control", action="stop")
+
+
+def test_what_is_left_of_a_deleted_part_is_not_someone_elses(rt, crew, box):
+    mine, wall = box("ana", "Izquierda"), box("berta", "Pared")
+    crew("berta", "parts_delete", parts=[wall])
+    assert wall in rt.project.document.ext["forge"]["parts"]  # Queda hasta que alguien guarda un diseño
     crew("ana", "forge", do="edit", part=mine, params={"alto": 10})
+    assert wall not in rt.project.document.ext["forge"]["parts"]
 
 
 def test_names_and_limits(rt, ia):
     assert ia("nadie", "project_get_state", ok=False)["code"] == "team_unknown"
     assert ia(None, "team", ok=False, do="join", name="persona")["code"] == "params_invalid"
-    colors = {ia(None, "team", do="join", name=f"IA {i}")["as"] for i in range(5)}
-    assert colors == {f"ia-{i}" for i in range(5)}
-    assert len({m.color for m in team_of(rt).members.values()}) == 5
+    colors = {ia(None, "team", do="join", name=f"IA {i}")["as"] for i in range(3)}
+    assert colors == {f"ia-{i}" for i in range(3)}
+    assert len({m.color for m in team_of(rt).members.values()}) == 3
     assert ia(None, "team", ok=False, do="join", name="otra")["code"] == "team_full"
     assert ia(None, "team", ok=False, do="join", name="ia-1")["code"] == "name_taken"
     ia(None, "team", do="join", name="IA-1", back=True)

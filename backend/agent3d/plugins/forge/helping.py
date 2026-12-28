@@ -38,7 +38,7 @@ part "Escuadra" {
   must mass < 60 g "que no pese"
 }'''
 
-RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly (tema assembly). Se lee de arriba abajo y cada línea es una orden. mm, Z arriba, X a la derecha, −Y hacia quien mira.
+RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly (tema assembly). Cada línea es una orden, de arriba abajo. mm, Z arriba, X a la derecha, −Y hacia quien mira.
 
 ÓRDENES
   param nombre = 40 mm in 20..80 "Etiqueta"   medida que se puede cambiar. También: param talla = M4 of [M3, M4, M5]
@@ -158,7 +158,7 @@ Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos c
 
 BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
 
-TORNILLERÍA. Tornillos, tuercas y arandelas no hace falta importarlos: `add screw M4 length 12 mm head button`, `add nut M4 lock`, `add washer M4`. Salen comprados y de acero.
+TORNILLERÍA. Tornillos, tuercas y arandelas no hace falta importarlos: `add screw M4 length 12 mm head button`, `add nut M4 lock`, `add washer M4`, `add insert M3` (inserto metálico, para `hole M3 insert`). Salen comprados y de acero.
   piece m4 "Tornillo M4x12" { t = add screw M4 length 12 mm at [0, 0, 0] }   // el origen es donde apoya la cabeza y la caña va hacia -z
   place m4 as m4_a on base.taladro.start …   // o at [x, y, z] con dir hacia donde queda la cabeza; `as` para cada copia
 En un agujero roscado o piloto, más estrecho que la rosca, usa `tapped`: si no, cuenta como choque.
@@ -241,9 +241,9 @@ def _line(e: Entry) -> str:
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values() if x.name not in ("screw", "nut", "washer")),
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values() if x.name not in ("screw", "nut", "washer", "insert")),
                       "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
-                      "SUPERFICIES: tema surfaces. COMPRADAS, TORNILLOS (screw, nut, washer): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR: tema sculpt. CHOQUES Y ALCANCE: tema motion. BIBLIOTECA: tema biblioteca",
+                      "SUPERFICIES: tema surfaces. COMPRADAS, TORNILLOS (screw, nut, washer, insert): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR: tema sculpt. CHOQUES Y ALCANCE: tema motion. BIBLIOTECA: tema biblioteca",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
 
 

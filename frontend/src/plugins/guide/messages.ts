@@ -2,7 +2,7 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
-    "guide.title": "Guía de construcción", "guide.open": "Abrir la guía", "guide.close": "Cerrar la guía", "guide.print": "Imprimir", "guide.printHint": "Imprime o guarda en PDF. Se anota qué edición salió en papel",
+    "guide.title": "Guía de construcción", "guide.open": "Abrir la guía", "guide.back": "Volver al estudio", "guide.tab": "Guía", "guide.print": "Imprimir", "guide.printHint": "Imprime o guarda en PDF. Se anota qué edición salió en papel",
     "guide.buy": "Comprar", "guide.make": "Fabricar", "guide.cut": "Cortar", "guide.printPart": "Imprimir", "guide.undecided": "Sin decidir",
     "guide.sec.buy": "Qué comprar", "guide.sec.print": "Qué imprimir", "guide.sec.cut": "Qué cortar", "guide.sec.make": "Qué hacer de otro modo", "guide.sec.undecided": "Sin decidir",
     "guide.proposals": "{n} propuestas sin confirmar", "guide.proposals.one": "1 propuesta sin confirmar", "guide.acceptAll": "Aceptar todas", "guide.acceptOne": "Aceptar: {what}", "guide.proposed": "Propuesto: {what}",
@@ -32,7 +32,7 @@ export const messages: Record<Locale, Messages> = {
     "guide.foot": "Hecha con Agent3D a partir del diseño. No comprueba la resistencia ni la seguridad del montaje.",
   },
   en: {
-    "guide.title": "Build guide", "guide.open": "Open the guide", "guide.close": "Close the guide", "guide.print": "Print", "guide.printHint": "Print it or save it as PDF. The printed edition is recorded",
+    "guide.title": "Build guide", "guide.open": "Open the guide", "guide.back": "Back to the studio", "guide.tab": "Guide", "guide.print": "Print", "guide.printHint": "Print it or save it as PDF. The printed edition is recorded",
     "guide.buy": "Buy", "guide.make": "Make", "guide.cut": "Cut", "guide.printPart": "Print", "guide.undecided": "Undecided",
     "guide.sec.buy": "What to buy", "guide.sec.print": "What to print", "guide.sec.cut": "What to cut", "guide.sec.make": "What to make some other way", "guide.sec.undecided": "Undecided",
     "guide.proposals": "{n} unconfirmed suggestions", "guide.proposals.one": "1 unconfirmed suggestion", "guide.acceptAll": "Accept all", "guide.acceptOne": "Accept: {what}", "guide.proposed": "Suggested: {what}",

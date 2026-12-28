@@ -6,7 +6,8 @@ import type { Event, Step } from "../../core/contract.gen";
 import { DUR, easeInOutCubic, reducedMotion } from "../../core/motion";
 import { getScene, type Vec3 } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
-import { heading, poseAt, seconds, windows } from "./path";
+import { momentOf, paceOf, seconds, shownTurns, travel } from "./pace";
+import { heading, poseAt, windows } from "./path";
 import { idle, type MovingPart, stepProgress } from "./progress";
 
 export interface Collision {
@@ -31,12 +32,14 @@ export const useSteps = create<{
   loose: { id: string; name: string }[];
   bom: Bom | null;
   busy: "propose" | "verify" | null;
-}>(() => ({ index: 0, phase: 1, playing: null, rest: 0, speed: 1, pending: "ghost", follow: true, status: {}, loose: [], bom: null, busy: null }));
+  /** El ensamblado se está viendo dentro de Fabricación, al acabar de hacer las piezas. */
+  hosted: boolean;
+}>(() => ({ index: 0, phase: 1, playing: null, rest: 0, speed: 1, pending: "ghost", follow: true, status: {}, loose: [], bom: null, busy: null, hosted: false }));
 
 const set = useSteps.setState, get = useSteps.getState;
 const doc = () => useStore.getState().document as Doc;
 export const steps = (): Step[] => (useStore.getState().document?.steps as Step[] | undefined) ?? [];
-export const benchOpen = () => useStore.getState().session?.mode === "steps";
+export const benchOpen = () => { const mode = useStore.getState().session?.mode; return mode === "steps" || (mode === "making" && get().hosted); };
 export const currentStep = () => steps()[get().index];
 
 /** Coloca todo como corresponde al paso y la fase actuales, y publica el progreso. */
@@ -53,21 +56,22 @@ export function draw() {
   const later = new Set(list.slice(s.index + 1).flatMap((x) => x.parts));
   for (const x of list.slice(0, s.index + 1)) for (const p of x.parts) later.delete(p);
   const moving: MovingPart[] = [], waiting = new Set<string>();
+  const names = step.parts.map((id) => d.parts[id]?.name ?? ""), pace = paceOf(step, names), turns = pace && step.turns ? shownTurns(pace.work, step.turns) : step.turns ?? 0, shown = { ...step, turns };
   const live = new Map(windows(step).map(([id, from, to]) => [id, (s.phase - from) / (to - from)]));
   for (const part of Object.values(d.parts)) {
     const own = live.get(part.id);
     if (own === undefined || !d.geometries[part.geometry]) { scene.setTransientPose(part.id, part.home!); continue; }
     const u = Math.min(Math.max(own, 0), 1);
     // Al enroscar el ritmo lo marca la rosca; lo demás arranca y frena con suavidad.
-    const at = poseAt(d, step, part.id, step.turns ? u : easeInOutCubic(u));
+    const phase = pace ? travel(pace, u) : u, at = poseAt(d, shown, part.id, pace || step.turns ? phase : easeInOutCubic(u));
     scene.setTransientPose(part.id, at.pose);
     if (own < 0) waiting.add(part.id);
-    else if (own <= 1) moving.push({ part: part.id, phase: u, pose: at.pose, home: part.home!, turnLeft: at.turn, turning: at.turning });
+    else if (own <= 1) moving.push({ part: part.id, phase, time: u, pose: at.pose, home: part.home!, turnLeft: at.turn, turning: at.turning });
   }
   for (const id of Object.keys(d.parts)) scene.setTransientVisibility(id, !later.has(id) && !waiting.has(id) ? null : s.pending === "ghost" ? "pending" : "hidden");
   stepProgress.setState({
     active: true, playing: s.playing !== null && s.rest <= 0, step: step.id, index: s.index, count: list.length, phase: s.phase, duration: seconds(step), speed: s.speed,
-    action: step.action ?? "place", gesture: step.gesture ?? "none", parts: step.parts, moving, heading: heading(step).toArray(),
+    action: step.action ?? "place", gesture: step.gesture ?? "none", parts: step.parts, moving, turns, heading: heading(step).toArray(),
   });
 }
 
@@ -94,12 +98,25 @@ function follow(step: Step) {
   if (!Number.isFinite(lo.x)) return;
   const radius = Math.max(lo.distanceTo(hi) / 2, all[0].distanceTo(all[1]) * 0.27), now = scene.camera();
   const target = lo.clone().add(hi).multiplyScalar(0.5), dir = new Vector3(...(now.position as Vec3)).sub(new Vector3(...(now.target as Vec3))).normalize();
+  // Lo que entra por detrás o por debajo no se vería: la vista pasa a ese lado.
+  const from = step.path?.[0]?.position as Vec3 | undefined;
+  if (from) {
+    const k = from.reduce((best, v, i) => (Math.abs(v) > Math.abs(from[best]!) ? i : best), 0), side = dir.getComponent(k);
+    if (Math.abs(from[k]!) > 1e-6 && side * from[k]! < 0.2 * Math.abs(from[k]!)) dir.setComponent(k, Math.sign(from[k]!) * Math.max(Math.abs(side), 0.5)).normalize();
+  }
   // La tarjeta tapa la esquina de arriba a la izquierda: el centro se corre un poco hacia el lado libre.
   const { clientWidth: w, clientHeight: h } = scene.three.canvas, card = w > 560 ? 150 : 0, half = ((now.fov ?? 35) * Math.PI) / 360;
   const distance = (radius * 1.12) / Math.sin(Math.min(half, Math.atan(Math.tan(half) * Math.max((w - card) / Math.max(h, 1), 0.1))));
   const right = dir.clone().cross(new Vector3(0, 0, 1)).normalize().negate();
   target.addScaledVector(right, (-card * distance * Math.tan(half)) / Math.max(h, 1));
   void scene.flyTo({ target: target.toArray(), position: target.addScaledVector(dir, distance).toArray() }, DUR.camera * 1.35);
+}
+
+/** Momento del reproductor en el que una pieza está donde se midió algo, por ejemplo un choque. `u`: 0–1 de su recorrido. */
+export function momentFor(step: Step, u: number): number {
+  const d = doc(), pace = paceOf(step, step.parts.map((id) => d?.parts[id]?.name ?? ""));
+  if (pace) return momentOf(pace, u);
+  return step.turns ? u : u < 0.5 ? Math.cbrt(u / 4) : 1 - Math.cbrt((1 - u) * 2) / 2;
 }
 
 /** Va a un paso. Sin fase, lo enseña desde el principio. */

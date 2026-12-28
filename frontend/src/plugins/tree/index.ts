@@ -5,6 +5,7 @@ import { definePlugin } from "../../core/plugins";
 import type { Store } from "../../core/store";
 import { visibleSelection } from "../viewer/state";
 import { MeshImport, inspectMeshes, openMeshes } from "./MeshImport";
+import { Focus } from "./Focus";
 import { en, es } from "./messages";
 import { Properties } from "./Properties";
 import { deleteParts, drop, groupParts, hideParts, isolateParts, onImport, showAll, useTree } from "./state";
@@ -20,6 +21,7 @@ export default definePlugin({
   files: () => [{ extensions: [".stl", ".3mf"], open: openMeshes, openPath: (path) => inspectMeshes([path]) }],
   panels: () => [
     { id: "tree.mesh", slot: "overlay", title: t("tree.mesh.go"), order: 95, component: MeshImport },
+    { id: "tree.focus", slot: "overlay", title: t("tree.seeAll"), order: 30, component: Focus },
     { id: "tree.notices", slot: "left", title: t("tree.notices"), order: 5, component: Notices, actions: NoticeActions, when: () => useTree.getState().notices.length > 0 },
     { id: "tree.parts", slot: "left", title: t("tree.title"), order: 10, component: Tree, actions: TreeActions },
     { id: "tree.properties", slot: "right", simple: (s) => s.session?.mode === "assemble" && (s.session?.selection.parts.length ?? 0) + (s.session?.selection.faces.length ?? 0) > 0, title: t("tree.properties"), order: 10, component: Properties, when: hasParts },

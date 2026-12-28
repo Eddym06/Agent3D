@@ -6,7 +6,7 @@ import { Empty } from "../../ui";
 import { sameCamera } from "./cameras";
 import { showView } from "./Cube";
 import { type Look, Stage } from "./stage";
-import { clearSelection, isDefaultCamera, isOwnCamera, mounted, select, setHover, shareCamera, useViewer } from "./state";
+import { clearSelection, focused, isDefaultCamera, isOwnCamera, mounted, select, setHover, shareCamera, useViewer } from "./state";
 import "./viewer.css";
 
 const LOOK: (keyof Look)[] = ["environment", "finish", "edges", "shadows", "grid", "explode", "section"];
@@ -29,6 +29,7 @@ export function Viewport() {
     mounted.stage = stage;
     stage.onCamera = shareCamera;
     stage.onView = showView;
+    const spot = () => stage.setFocus(focused(useStore.getState(), useViewer.getState()));
     const sync = (s: Store, p?: Store) => {
       if (!s.document || !s.session) return;
       if (s.session !== p?.session && LOOK.some((k) => s.session![k] !== p?.session?.[k])) stage.setLook(lookOf(s.session), useViewer.getState().scrub);
@@ -39,11 +40,13 @@ export function Viewport() {
       if (p?.session && s.document.id === p.document?.id && camera !== p.session.camera && !isOwnCamera(camera) && !sameCamera(camera, stage.camera())) void stage.flyTo(camera);
     };
     sync(useStore.getState());
+    spot();
     const offStore = useStore.subscribe((s, p) => {
       if (s.ui.theme !== p.ui.theme) requestAnimationFrame(() => stage.refreshTheme());
       sync(s, p);
+      if (s.session !== p.session || s.document !== p.document) spot();
     });
-    const offViewer = useViewer.subscribe((s, p) => { if (s.hover !== p.hover) stage.setHover(s.hover); });
+    const offViewer = useViewer.subscribe((s, p) => { if (s.hover !== p.hover) stage.setHover(s.hover); else spot(); });
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     const theme = () => stage.refreshTheme();
     scheme.addEventListener("change", theme);

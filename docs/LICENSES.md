@@ -19,6 +19,7 @@ El repositorio aún no declara licencia propia: la decide su dueño.
 | pillow | MIT-CMU | Imágenes |
 | three, three-mesh-bvh (también en `modelos/`), react, zustand, motion, uplot, vite, vitest | MIT | Interfaz |
 | typescript | Apache-2.0 | Compilación |
+| cryptography (ya llegaba con `mcp`) | Apache-2.0 o BSD-3-Clause | Certificado propio de la página del móvil |
 | pywin32 (llega con `mcp` en Windows) | PSF | COM con SolidWorks, en un proceso aparte |
 | avr8js 0.21.1 | MIT (npm y su archivo LICENSE) | Emulador del Arduino Uno, en un proceso aparte de Node |
 | @phosphor-icons/react | MIT | Iconos |

@@ -17,6 +17,35 @@ if TYPE_CHECKING:
     from ...core.models import Actor
     from ...core.runtime import Runtime
 
+WRITES = {"source", "text", "code", "title", "description", "replace", "new", "insert", "with", "name", "reply", "spec"}  # Lo que la persona ve escribirse
+MOST = 20_000  # Letras que viajan a la pantalla como mucho
+
+
+def writing(spec: CommandSpec, params: Params) -> list[dict[str, str]]:
+    """Los textos que lleva la orden: un diseño, un programa, los datos de un paso. La pantalla los enseña escribiéndose."""
+    if spec.kind == "query":
+        return []
+    out: list[dict[str, str]] = []
+    room = MOST
+
+    def walk(key: str, value: object, open_: bool) -> None:
+        nonlocal room
+        if isinstance(value, str):
+            if open_ and value.strip() and room > 0:
+                out.append({"name": key, "text": value[:room]})
+                room -= len(value)
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                walk(str(k), v, k in WRITES or key == "files")
+        elif isinstance(value, list):
+            for v in value[:60]:
+                walk(key, v, False)
+
+    walk("", params.model_dump(exclude_unset=True), False)
+    # Un nombre suelto ya lo dice el cursor.
+    return out if any(w["name"] not in ("name", "title") for w in out) or len(out) > 1 else []
+
+
 _waiting: dict[str, threading.Event] = {}
 _hidden: dict[str, int] = {}
 
@@ -29,7 +58,7 @@ def install(rt: Runtime) -> None:
             return
         targets = [t for t in (spec.targets(params) if spec.targets else []) if t in rt.project.document.parts]
         data = {"id": uuid.uuid4().hex[:10], "command": spec.name, "title": spec.title, "kind": spec.kind,
-                "targets": targets[:50]}
+                "targets": targets[:50], "writes": writing(spec, params)}
         wait = spec.kind != "query" and rt.hub.clients > 0 and limit > 0
         event = threading.Event()
         if wait:

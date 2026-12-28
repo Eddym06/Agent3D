@@ -106,7 +106,7 @@ tr[data-done="all"] > :not(:first-child) { color: var(--text-muted); }
   body:has(.guide-reader[open]) > :not(.guide-reader) { display: none !important; }
   .guide-reader, .guide-reader[open] { position: static; display: block; width: auto; height: auto; overflow: visible; background: #fff; color: #14181b; }
   .guide-reader::backdrop { display: none; }
-  .guide-bar, .guide-body > nav, .guide-screen-only, .guide-intro[data-empty], .guide-intro textarea { display: none !important; }
+  .guide-bar, .guide-reader > .corner, .guide-body > nav, .guide-screen-only, .guide-intro[data-empty], .guide-intro textarea { display: none !important; }
   .guide-body { display: block; padding: 0; overflow: visible; }
   .guide-sheet { display: block; padding: 0; border-radius: 0; background: #fff; font-size: 10.5pt; }
   .guide-sheet > * + * { margin-top: 22px; }
@@ -126,3 +126,6 @@ tr[data-done="all"] > :not(:first-child) { color: var(--text-muted); }
   .guide-step { grid-template-columns: 0.84fr 1fr; gap: 18px; padding: 8px 0; }
   .guide-sheet > footer { break-before: avoid; }
 }
+
+.guide-ink-rest { visibility: hidden; }
+@media print { .guide-ink-rest { visibility: visible; } .guide-ink::after { display: none !important; } }
