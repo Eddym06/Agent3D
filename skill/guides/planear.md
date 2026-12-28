@@ -47,6 +47,8 @@ Que lo haga delante de la persona, no que lo parezca:
 - **Aguanta y no choca:** [requisitos](requisitos.md), escritos antes de medir.
 - **Se puede hacer y montar:** `steps(do="verify")` y la [impresión](impresion.md) de cada pieza.
 
+Los choques se miran una vez al terminar cada parte y otra al final, no tras cada cambio: así se tarda mucho menos.
+
 Si algo falla, arregla el diseño, no la prueba. Vuelve al plan y corrígelo también.
 
 ### 6. Entrega

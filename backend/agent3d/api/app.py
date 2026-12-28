@@ -49,6 +49,16 @@ def trusted(headers: Any) -> bool:
         return False
 
 
+class Web(StaticFiles):
+    """La interfaz. La página se pregunta cada vez: si no, tras actualizar, el navegador seguiría con la anterior."""
+
+    async def get_response(self, path: str, scope: Any) -> Any:
+        response = await super().get_response(path, scope)
+        if response.headers.get("content-type", "").startswith("text/html"):
+            response.headers["cache-control"] = "no-cache"
+        return response
+
+
 def create_app(runtime: Runtime | None = None) -> FastAPI:
     rt = runtime or Runtime()
 
@@ -171,5 +181,5 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
 
     dist = REPO / "frontend" / "dist"
     if dist.is_dir():
-        app.mount("/", StaticFiles(directory=dist, html=True), name="web")
+        app.mount("/", Web(directory=dist, html=True), name="web")
     return app

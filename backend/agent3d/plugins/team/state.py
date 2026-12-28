@@ -14,6 +14,7 @@ from ...core.models import Actor, Session
 from ...core.runtime import Change
 from ...core.sharing import MISSING, Key, Touch, _plain, _shared_list, head, name_of, overlap
 from . import plan as sheet
+from .bench import Benches
 
 if TYPE_CHECKING:
     from ...core.runtime import Runtime
@@ -61,6 +62,7 @@ class Team:
         self.shown = False  # La interfaz cree que hay equipo
         self.lock = threading.RLock()  # Solo para esta memoria; dentro no se toma el candado del bus
         self.bell = threading.Condition()
+        self.benches = Benches(self.rt, self.announce)
 
     # --- Presencia ----------------------------------------------------------------------------
 
@@ -113,6 +115,7 @@ class Team:
     def leave(self, name: str) -> None:
         with self.lock:
             self.members.pop(name, None)
+            self.benches.drop(name)
             self.rt.views.pop(name, None)
             if not self.members:
                 self.stopped = False
@@ -139,7 +142,7 @@ class Team:
         rows = []
         for m in self.present():
             mine = [k for k, x in sheet.modules(doc).items() if x["who"] == m.name]
-            rows.append({"name": m.name, "director": m.director, "color": m.color, "paused": m.paused or self.stopped, "waiting": m.waiting, "doing": m.doing, "modules": mine, "last": m.last, "called": round(m.called, 1)})
+            rows.append({"name": m.name, "director": m.director, "color": m.color, "paused": m.paused or self.stopped, "waiting": m.waiting, "doing": m.doing, "modules": mine, "last": m.last, "called": round(m.called, 1), "bench": self.benches.url(m.name)})
         return {"active": bool(rows), "stopped": self.stopped, "members": sorted(rows, key=lambda r: r["color"])}
 
     def inbox(self, name: str) -> list[dict[str, Any]]:
@@ -201,7 +204,7 @@ class Team:
     # --- Antes de guardar cada cambio -------------------------------------------------------------
 
     def guard(self, change: Change) -> None:
-        """Pausa, física en marcha, dueño de cada pieza y cambios pisados. Lo mira en el cambio real, no en el comando."""
+        """Pausa, dueño de cada pieza y cambios pisados. Lo mira en el cambio real, no en el comando."""
         if not self.active or change.actor == "system":
             return
         doc = change.after
@@ -210,9 +213,6 @@ class Team:
         boss = not agent or bool(member and member.director)
         if agent and (self.stopped or (member and member.paused)):
             raise self._halted(member)
-        if agent and not boss and self._live(change):
-            raise A3DError("live_running", "La física en vivo está en marcha y ese cambio la cerraría.", status=409,
-                           hint="Es una sola para todos. Mientras corre puedes leer, anotar, y cambiar nombres y colores. Espera con team.wait o pide a la directora que la cierre.")
         mine = {p for m, x in sheet.modules(change.before).items() if member and x["who"] == member.name for p in x["parts"]}
         owner = sheet.owners(change.before)
         if agent and not boss and sheet.modules(change.before) and not change.undoing:
@@ -231,12 +231,6 @@ class Team:
             if theirs and other is not member:
                 other.news = [*other.news, {"by": who, "label": change.label, "parts": sorted(theirs)[:6]}][-10:]
         self.announce()
-
-    def _live(self, change: Change) -> bool:
-        from ..motion.live import _open, _place_key
-
-        live = next((x for app, x in list(_open.items()) if app.project is self.rt.project), None)
-        return live is not None and live.ended is None and _place_key(change.before) != _place_key(change.after)
 
     def _own(self, change: Change, member: Member | None, mine: set[str], owner: dict[str, str]) -> None:
         plan = sheet.modules(change.before)
@@ -303,7 +297,7 @@ class Team:
         carried = any(k[0] == "joints" and k[-1] == "value" for k in change.leaves)
         stale: list[tuple[Key, Touch]] = []
         for key in change.leaves:
-            if _shared_list(key) or (carried and key[0] == "parts" and key[2:] == ("pose",)):
+            if _shared_list(key) or sheet.leftover(key, change.leaves[key][1], change.before.parts) or (carried and key[0] == "parts" and key[2:] == ("pose",)):
                 continue
             for k, t in self.rt.project.touched.get(head(key), {}).items():
                 if key[0] != "ext" and len(k) < len(key):
@@ -392,6 +386,7 @@ class Team:
 def forget(rt: Any) -> None:
     """Otro proyecto: lo leído ya no sirve."""
     team = team_of(rt)
+    team.benches.drop()
     for m in team.members.values():
         m.seen.clear()
         m.news, m.last, m.joined = [], None, rt.project.revision

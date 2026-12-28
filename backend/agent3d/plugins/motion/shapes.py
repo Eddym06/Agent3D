@@ -12,7 +12,9 @@ import json
 import logging
 import sys
 import tempfile
+import time
 import weakref
+from collections import defaultdict
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -37,10 +39,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("agent3d.motion")
 COACD_OPTIONS: dict[str, Any] = {
-    "thresholds": [0.15, 0.05], "preprocess_mode": "off", "resolution": 500, "mcts_nodes": 10, "mcts_iterations": 10,
+    "thresholds": [0.15, 0.05], "preprocess_mode": "off", "resolution": 500, "quick": 60, "mcts_nodes": 10, "mcts_iterations": 10,
     "mcts_max_depth": 1, "max_ch_vertex": 48, "decimate": True, "max_convex_hull": 48, "seed": 0,
 }
 COACD_TIMEOUT = 90.0
+REFINE = 12.0  # s para afinar una descomposición que ya vale: en una rueda no acababa nunca
 SHARE = 0.6  # parte de la barra de progreso que ocupan las formas de choque cuando hay que calcularlas
 
 
@@ -99,6 +102,7 @@ class Solid:
 
 _cache: weakref.WeakKeyDictionary[GeometryStore, dict[tuple[str, str], Solid]] = weakref.WeakKeyDictionary()
 _cache_lock = Lock()  # crear la carpeta de caché a la vez desde varios hilos puede fallar en Windows
+_turns: defaultdict[str, Lock] = defaultdict(Lock)  # por forma: quien la necesita espera a quien ya la calcula
 _coacd_lock = Lock()  # si no se puede lanzar el proceso, CoACD se usa aquí mismo sin dos a la vez
 
 
@@ -158,8 +162,9 @@ def _from_hull(s: Solid) -> None:
 
 
 def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *, draft: bool,
-                 job: JobContext | None = None, names: dict[str, str] | None = None) -> dict[str, list[np.ndarray]]:
-    """Envolventes convexas (vértices en mm) por geometría. En borrador, una sola por pieza. `names` son los que ve quien espera."""
+                 job: JobContext | None = None, names: dict[str, str] | None = None, gentle: bool = False) -> dict[str, list[np.ndarray]]:
+    """Envolventes convexas (vértices en mm) por geometría. En borrador, una sola por pieza. `names` son los que ve quien espera.
+    `gentle`: sin prisa, cediendo el procesador."""
     gids = list(dict.fromkeys(gids))
     solids = {}
     for i, g in enumerate(gids):
@@ -178,20 +183,29 @@ def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *,
             job.progress(SHARE * done / len(pending), f"Formas de choque: {done} de {len(pending)} piezas (solo la primera vez). Calculando «{(names or {}).get(busy[0]) or store.meta(busy[0]).name}»")
 
     def work(gid: str) -> None:
-        solids[gid].hulls["coacd"] = _decompose(jobs, solids[gid], store.meta(gid).name, job)
+        s = solids[gid]
+        turn = _turns[s.digest]
+        while not turn.acquire(timeout=0.2):
+            if job:
+                job.check()
+        try:
+            if "coacd" not in s.hulls:
+                s.hulls["coacd"] = _decompose(jobs, s, store.meta(gid).name, job, gentle)
+        finally:
+            turn.release()
         with lock:
             busy.remove(gid)
             say()
 
     if pending:
         say()
-        with ThreadPoolExecutor(min(6, len(pending))) as pool:
+        with ThreadPoolExecutor(min(2 if gentle else 6, len(pending))) as pool:
             for future in [pool.submit(work, g) for g in pending]:
                 future.result()
     return {g: s.hulls["coacd"] for g, s in solids.items()}
 
 
-def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) -> list[np.ndarray]:
+def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None, gentle: bool = False) -> list[np.ndarray]:
     hull_volume = float(trimesh.convex.convex_hull(s.hull).volume)
     if s.closed and s.volume >= hull_volume * 0.985:
         s.hulls_error["prism"] = 0.0
@@ -214,7 +228,9 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
             if job is None:
                 raise A3DError("no_job", "La descomposición solo se calcula dentro de un trabajo.")
             try:
-                _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT, env=LEAN)
+                # La primera pasada es rápida y ya vale; se sigue afinando mientras mejore.
+                late = lambda: partial.exists() and time.time() - partial.stat().st_mtime > REFINE  # noqa: E731
+                _, text = job.run_process(args, cwd=folder, timeout=COACD_TIMEOUT, env=LEAN, enough=late, gentle=gentle)
             except OSError as exc:
                 # Si el sistema no deja lanzar procesos, se descompone en este mismo proceso, de uno en uno.
                 log.warning("No se pudo lanzar CoACD para %s (%s): se descompone en este proceso.", name, exc)
@@ -230,11 +246,10 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None) ->
         except A3DError as exc:
             if exc.code == "cancelled":
                 raise
-            if partial.exists() and _readable(partial):  # Se acabó el tiempo afinando: vale lo que ya había.
-                return _load(partial)
-            log.warning("CoACD no pudo con %s: %s", name, exc.message)
-            s.notes.append(f"«{name}» choca con su envolvente convexa: la descomposición no terminó.")
-            return [s.hull]
+            if not (partial.exists() and _readable(partial)):  # Si se acabó el tiempo afinando, vale lo que ya había, y se guarda.
+                log.warning("CoACD no pudo con %s: %s", name, exc.message)
+                s.notes.append(f"«{name}» choca con su envolvente convexa: la descomposición no terminó.")
+                return [s.hull]
         hulls = _load(partial)
         try:
             if not target.exists():

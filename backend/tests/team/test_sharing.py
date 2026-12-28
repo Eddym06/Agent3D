@@ -140,7 +140,7 @@ def test_nobody_closes_the_work_of_all(rt, pair, box):
     before = rt.project
     for tool, args in [("project_file", {"do": "new", "discard": True}), ("project_file", {"do": "open", "path": "x.a3d", "discard": True}), ("project_history", {"do": "restore", "name": "x"}),
                        ("import_file", {"do": "step", "path": "x.step", "discard": True}), ("motion_live", {"do": "start"})]:
-        for who in ("b", None):
+        for who in ("b", None) if tool != "motion_live" else (None,):  # Una ayudante enciende en su banco: test_own_bench.py
             assert pair(who, tool, ok=False, **args)["code"] == "reserved", tool
     assert rt.project is before
     pair("a", "project_file", do="new", discard=True)

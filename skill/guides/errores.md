@@ -156,4 +156,4 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 
 ## Varias IA
 
-`changed_meanwhile`, `not_yours`, `reserved`, `built_on_top`, `module_accepted`, `live_running`, `paused`, `team_unknown`: en [equipo](equipo.md).
+`changed_meanwhile`, `not_yours`, `reserved`, `built_on_top`, `module_accepted`, `bench_off`, `benches_full`, `paused`, `team_unknown`: en [equipo](equipo.md).

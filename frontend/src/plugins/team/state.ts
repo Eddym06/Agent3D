@@ -7,7 +7,7 @@ import { type Store, useStore } from "../../core/store";
 import { flash } from "./flash";
 
 export interface Last { label: string; at: number; parts: string[]; names: string[] }
-export interface Member { name: string; director: boolean; color: number; paused: boolean; waiting: boolean; doing: string; modules: string[]; last: Last | null; called: number }
+export interface Member { name: string; director: boolean; color: number; paused: boolean; waiting: boolean; doing: string; modules: string[]; last: Last | null; called: number; bench?: string | null }
 export interface Team { active: boolean; stopped: boolean; members: Member[] }
 export type Status = "todo" | "working" | "delivered" | "returned" | "accepted";
 export interface Module { name: string; brief: string; who: string | null; parts: string[]; status: Status; note: string; problems: { text: string }[] }

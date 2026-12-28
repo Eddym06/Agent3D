@@ -1,5 +1,5 @@
 /** La isla del equipo: cerrada, una línea con quién trabaja y en qué; abierta, el equipo entero y cómo pararlo o guiarlo. */
-import { ArrowCounterClockwise, ArrowUUpLeft, CaretDown, ChatTeardropText, CheckCircle, Circle, CircleHalf, HandPalm, PaperPlaneTilt, Pause, Play, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowUUpLeft, CaretDown, ArrowSquareOut, ChatTeardropText, CheckCircle, Circle, CircleHalf, HandPalm, PaperPlaneTilt, Pause, Play, X } from "@phosphor-icons/react";
 import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { run } from "../../core/api";
 import { t } from "../../core/i18n";
@@ -95,6 +95,7 @@ function Row({ member: m, modules, now, stopped }: { member: Member; modules: Mo
         <span className="team-doing">{state}</span>
       </button>
       <span className="team-acts">
+        {m.bench && <IconButton icon={ArrowSquareOut} label={t("team.bench", { name: m.name })} onClick={() => window.open(m.bench!, "_blank", "noopener")} />}
         <IconButton icon={ArrowCounterClockwise} disabled={!m.last} label={m.last ? t("team.undo", { name: m.name, what: m.last.label }) : t("team.undoNone", { name: m.name })} onClick={() => void run("project.undo", { of: m.name })} />
         <IconButton icon={ChatTeardropText} pressed={telling} label={t("team.tell", { name: m.name })} onClick={() => setTelling(!telling)} />
         {silent && !m.paused

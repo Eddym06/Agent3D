@@ -54,10 +54,12 @@ class JobContext:
             self._manager.announce(self.info)
 
     def run_process(self, args: list[str], *, cwd: Path, env: dict[str, str] | None = None,
-                    on_line: Callable[[str], None] | None = None, timeout: float = 3600) -> tuple[int, str]:
-        """Ejecuta un programa externo que muere si el trabajo se cancela. Devuelve (código, salida)."""
+                    on_line: Callable[[str], None] | None = None, timeout: float = 3600,
+                    enough: Callable[[], bool] | None = None, gentle: bool = False) -> tuple[int, str]:
+        """Ejecuta un programa externo que muere si el trabajo se cancela. Devuelve (código, salida). `enough` dice cuándo vale lo
+        que ya hay, y entonces se para; `gentle` cede el procesador a lo demás."""
         self.check()
-        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        flags = subprocess.CREATE_NO_WINDOW | (subprocess.BELOW_NORMAL_PRIORITY_CLASS if gentle else 0) if os.name == "nt" else 0
         proc = subprocess.Popen(  # noqa: S603 - lista de argumentos, sin shell
             args, cwd=cwd, env={**os.environ, **(env or {})}, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
@@ -86,6 +88,8 @@ class JobContext:
                     raise Cancelled()
                 if time.monotonic() > deadline:
                     raise A3DError("process_timeout", f"{Path(args[0]).name} superó el tiempo máximo.")
+                if enough and enough():
+                    break
         finally:
             if proc.poll() is None:
                 proc.kill()

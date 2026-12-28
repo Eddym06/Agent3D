@@ -34,6 +34,7 @@ def setup(rt: Runtime) -> None:
     rt.guards.append(team.guard)
     rt.replacing.append(team.opening)
     rt.private = team.private
+    rt.closers.append(lambda: team.benches.drop(wait=True))
     rt.hub.listen(lambda e: forget(rt) if e.type == "project.opened" else None)
 
 

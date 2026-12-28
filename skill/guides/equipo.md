@@ -21,7 +21,7 @@ Pon `"as": "tu nombre"` en **todas** las llamadas, también en `batch`.
 5. Cuando un módulo esté entregado, mira el conjunto con `agent_look` y usa `team(do="review", module=…, accept=true)`, o `accept=false` con `why`.
 6. Un cambio de encaje obliga a rehacer trabajo. Avisa antes con `ask`.
 7. **Quien va por fuera espera a quien va por dentro.** La carcasa puede empezar con las cajas y ejes del plan, pero se entrega cuando la base ya está aceptada.
-8. Al juntarlo, pruébalo tú en marcha: que cada módulo cumpla no quiere decir que el conjunto funcione.
+8. Al juntarlo, pruébalo tú en marcha, en la física que ve la persona: que cada módulo cumpla no quiere decir que el conjunto funcione.
 
 ## Si eres ayudante
 0. Lee `plan.md` entero. Si algo no cuadra o falta, pregunta con `ask`; no te lo inventes ni cambies una medida común por tu cuenta.
@@ -29,7 +29,9 @@ Pon `"as": "tu nombre"` en **todas** las llamadas, también en `batch`.
 2. Di en qué estás con `team(do="status", doing="Dibuja el codo")`: la persona lo ve.
 3. Haz tu módulo como **un diseño propio**, no dentro del de otra. Lo que crees entra solo en tu módulo.
 4. ¿Necesitas algo ajeno? `team(do="ask", part=…, text=…)` y sigue con otra cosa. No lo rodees.
-5. `team(do="deliver", module=…, note=…)`. Si vuelve con problemas, corrige y entrega otra vez. Si el choque es culpa de una vecina, pídeselo y repite después.
+5. **Prueba en tu banco.** Al encender (`electronics(do="start")` o `motion_live(do="start")`) se abre una copia del proyecto solo tuya, en otro proceso. No esperas a nadie ni paras a nadie, y los cambios de las demás no te la apagan. Lee y maneja con las mismas herramientas. Si cambias el diseño, vuelve a encender: la copia es del momento en que encendiste. `outdated` en una lectura avisa de eso mismo en la física de todos.
+6. Mira los choques **una vez al terminar cada parte** y otra antes de entregar, no tras cada cambio.
+7. `team(do="deliver", module=…, note=…)`. Si vuelve con problemas, corrige y entrega otra vez. Si el choque es culpa de una vecina, pídeselo y repite después.
 
 Mira `team` en las respuestas: dice si tienes mensajes, si estás en pausa o si alguien cambió algo tuyo.
 
@@ -41,7 +43,8 @@ Mira `team` en las respuestas: dice si tienes mensajes, si estás en pausa o si 
 | `reserved` | Solo la directora o la persona |
 | `built_on_top` | Alguien usó lo que quieres deshacer. Habladlo |
 | `module_accepted` | Ya está cerrado. Pide a la directora que lo devuelva |
-| `live_running` | Hay una prueba de física en marcha. Espera o cambia solo nombres y colores |
+| `bench_off` | Tu banco está apagado. Enciende con `electronics(do="start")` o `motion_live(do="start")` |
+| `benches_full` | Ya hay tres bancos. Espera a que una ayudante salga, o pide la prueba a la directora |
 | `paused` | La persona o la directora te ha parado. `team(do="wait")`; no insistas |
 | `team_unknown` | No has entrado, o el servidor se reinició. `join` con el mismo nombre |
 
