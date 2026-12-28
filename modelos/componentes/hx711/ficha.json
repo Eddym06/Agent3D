@@ -1,0 +1,47 @@
+{
+  "componente": "Módulo amplificador y ADC de 24 bits HX711 para célula de carga",
+  "unidades": "mm",
+  "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; componentes en +Z; tiras de pines saliendo hacia -Z",
+  "medidas": {
+    "placa": [34.0, 21.0, 1.6],
+    "paso_pines": 2.54,
+    "chip_soic16": [9.9, 3.9, 1.5],
+    "agujeros_montaje_d": 2.2
+  },
+  "limites": [
+    ["x", -17.5, 17.5],
+    ["y", -11.0, 11.0],
+    ["z", -9.0, 4.0]
+  ],
+  "nodos": {
+    "body": { "en": [0, 0, 0] }
+  },
+  "pines": {
+    "E+": { "en": [-14.8, 6.35, -8.5], "sale": [0, 0, -1] },
+    "E-": { "en": [-14.8, 3.81, -8.5], "sale": [0, 0, -1] },
+    "A-": { "en": [-14.8, 1.27, -8.5], "sale": [0, 0, -1] },
+    "A+": { "en": [-14.8, -1.27, -8.5], "sale": [0, 0, -1] },
+    "B-": { "en": [-14.8, -3.81, -8.5], "sale": [0, 0, -1] },
+    "B+": { "en": [-14.8, -6.35, -8.5], "sale": [0, 0, -1] },
+    "GND": { "en": [14.8, 3.81, -8.5], "sale": [0, 0, -1] },
+    "DT": { "en": [14.8, 1.27, -8.5], "sale": [0, 0, -1] },
+    "SCK": { "en": [14.8, -1.27, -8.5], "sale": [0, 0, -1] },
+    "VCC": { "en": [14.8, -3.81, -8.5], "sale": [0, 0, -1] }
+  },
+  "marcas": {
+    "tornillo_1": { "en": [14.8, 8.2, 1.6], "mira": [0, 0, 1] },
+    "tornillo_2": { "en": [14.8, -8.2, 1.6], "mira": [0, 0, 1] }
+  },
+  "mueve": [],
+  "luces": [],
+  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+  "fuentes": {
+    "HX711 hoja de datos oficial (AVIA Semiconductor)": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+    "módulo verde dimensiones 34x21 mm y pines": "https://www.tinytronics.nl/en/sensors/weight-pressure-force/hx711-load-cell-amplifier-module"
+  },
+  "estimado": [
+    "posición exacta de las dos perforaciones de montaje de 2.2 mm",
+    "ubicación exacta de resistencias, condensadores SMD y pistas de la PCB verde",
+    "largo de las tiras de pines macho hacia -Z (8.5 mm)"
+  ]
+}

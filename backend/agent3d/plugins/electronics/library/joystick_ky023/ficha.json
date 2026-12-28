@@ -1,0 +1,30 @@
+{
+ "name": "Palanca joystick KY-023",
+ "kind": "sensor",
+ "about": "Dos potenciómetros con muelle y un pulsador. En el centro, VRx y VRy dan la mitad de la alimentación. SW se une a masa al apretar: usa INPUT_PULLUP.",
+ "size": [40.4, 26.0, 34.1],
+ "mass_g": 12,
+ "solid": true,
+ "rest": 0,
+ "exit": [-1, 0, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 30], "way": [0, 0, 1]}, "idle_mA": 1, "outs": [{"pin": "VRx", "prop": "x", "volts": [0.0, 1.0], "of_supply": true}, {"pin": "VRy", "prop": "y", "volts": [0.0, 1.0], "of_supply": true}, {"pin": "SW", "prop": "pressed", "switch": true}]},
+ "props": {
+  "x": {"default": 0, "min": -100, "max": 100, "unit": "%", "text": "Palanca de lado a lado"},
+  "y": {"default": 0, "min": -100, "max": 100, "unit": "%", "text": "Palanca adelante y atrás"},
+  "pressed": {"default": 0, "min": 0, "max": 1, "unit": "", "text": "Pulsador: 1, apretado"}
+ },
+ "pins": {
+  "GND": {"role": "ground", "at": [-23.4, 5.08, 4.14]},
+  "VCC": {"role": "power", "at": [-23.4, 2.54, 4.14], "min": 3.3, "max": 5.5},
+  "VRx": {"role": "data", "at": [-23.4, 0.0, 4.14]},
+  "VRy": {"role": "data", "at": [-23.4, -2.54, 4.14]},
+  "SW": {"role": "data", "at": [-23.4, -5.08, 4.14]}
+ },
+ "figures": [
+  {"what": "Ejes y pulsador", "value": "dos potenciómetros, en el centro a la mitad; el pulsador une SW a masa", "source": "https://sensorkit.joy-it.net/en/sensors/ky-023"},
+  {"what": "Sentido de los ejes y consumo", "value": "sube con x e y positivas; 1 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "GND, +5V, VRx, VRy, SW. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

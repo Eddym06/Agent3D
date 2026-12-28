@@ -1,0 +1,29 @@
+{
+ "name": "Sensor de gas y humo MQ-2",
+ "kind": "sensor",
+ "about": "Huele gases combustibles y humo. AO sube con la concentración y DO cae a 0 al pasar del umbral. Su calentador gasta mucho: aliméntalo con 5 V de verdad.",
+ "size": [40.5, 20.0, 23.6],
+ "mass_g": 9,
+ "solid": true,
+ "rest": 0,
+ "exit": [1, 0, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 20], "way": [0, 0, 1]}, "idle_mA": 170, "outs": [{"pin": "AO", "prop": "gas", "volts": [0.1, 0.8], "of_supply": true}, {"pin": "DO", "prop": "gas", "above": "threshold", "level": 0}]},
+ "props": {
+  "gas": {"default": 0, "min": 0, "max": 100, "unit": "%", "text": "Cuánto gas hay, en parte de su escala"},
+  "threshold": {"default": 40, "min": 0, "max": 100, "unit": "%", "text": "Tornillo: cantidad a la que cambia DO"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [24.5, 3.81, 2.87], "min": 4.8, "max": 5.2},
+  "GND": {"role": "ground", "at": [24.5, 1.27, 2.87]},
+  "DO": {"role": "data", "at": [24.5, -1.27, 2.87]},
+  "AO": {"role": "data", "at": [24.5, -3.81, 2.87]}
+ },
+ "figures": [
+  {"what": "Calentador", "value": "5 V ± 0,2 V y 31 Ω: unos 160 mA", "source": "https://www.pololu.com/file/0J309/MQ2.pdf"},
+  {"what": "Consumo total", "value": "170 mA con su placa", "assumed": true},
+  {"what": "Curva y DO", "value": "AO de 0,5 a 4 V en línea recta y DO a 0 al detectar: supuesto; no da ppm ni precalienta", "assumed": true},
+  {"what": "Orden de los pines", "value": "VCC, GND, DO, AO. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

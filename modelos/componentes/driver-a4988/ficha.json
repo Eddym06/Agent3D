@@ -1,0 +1,44 @@
+{
+ "componente": "módulo driver de motor paso a paso A4988 con potenciómetro de ajuste, 2×8 pines y disipador",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior de la placa; los componentes y el disipador miran a +Z y las dos tiras de 8 pines salen hacia -Z",
+ "medidas": {
+  "placa": [15.24, 20.32, 1.6],
+  "paso_pines": 2.54,
+  "separacion_filas": 12.7,
+  "disipador": [9.0, 9.0, 5.2]
+ },
+ "limites": [["x", -7.8, 7.8], ["y", -10.3, 10.3], ["z", -8.8, 8.2]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "EN": { "en": [-6.35, 8.89, -8.5], "sale": [0, 0, -1] },
+  "MS1": { "en": [-6.35, 6.35, -8.5], "sale": [0, 0, -1] },
+  "MS2": { "en": [-6.35, 3.81, -8.5], "sale": [0, 0, -1] },
+  "MS3": { "en": [-6.35, 1.27, -8.5], "sale": [0, 0, -1] },
+  "RST": { "en": [-6.35, -1.27, -8.5], "sale": [0, 0, -1] },
+  "SLP": { "en": [-6.35, -3.81, -8.5], "sale": [0, 0, -1] },
+  "STEP": { "en": [-6.35, -6.35, -8.5], "sale": [0, 0, -1] },
+  "DIR": { "en": [-6.35, -8.89, -8.5], "sale": [0, 0, -1] },
+  "VMOT": { "en": [6.35, 8.89, -8.5], "sale": [0, 0, -1] },
+  "GND": { "en": [6.35, 6.35, -8.5], "sale": [0, 0, -1] },
+  "2B": { "en": [6.35, 3.81, -8.5], "sale": [0, 0, -1] },
+  "2A": { "en": [6.35, 1.27, -8.5], "sale": [0, 0, -1] },
+  "1A": { "en": [6.35, -1.27, -8.5], "sale": [0, 0, -1] },
+  "1B": { "en": [6.35, -3.81, -8.5], "sale": [0, 0, -1] },
+  "VDD": { "en": [6.35, -6.35, -8.5], "sale": [0, 0, -1] },
+  "GND2": { "en": [6.35, -8.89, -8.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "placa 15,2 × 20,3 mm, paso 2,54 mm, filas a 12,7 mm, orden de 16 pines": "https://www.pololu.com/product/1182"
+ },
+ "estimado": [
+  "alto exacto del disipador adhesivo (9 × 9 × 5,2 mm)",
+  "posición exacta de SMD auxiliares y resistencias R100"
+ ]
+}

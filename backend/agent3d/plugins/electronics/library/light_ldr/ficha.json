@@ -4,6 +4,7 @@
  "about": "Una resistencia que baja con la luz. AO sube y DO se pone alto en lo oscuro. La luz del sitio se pone en `lux`; las piezas que tenga encima le quitan. Origen en el centro de la placa, cara de abajo; la LDR mira a +Z en el lado +X y los pines salen hacia -X.",
  "size": [31.1, 14.1, 8],
  "mass_g": 3,
+ "solid": true,
  "rest": 5,
  "exit": [-1, 0, 0],
  "props": {

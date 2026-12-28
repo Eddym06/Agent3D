@@ -1,0 +1,178 @@
+{
+ "componente": "Módulo sensor de gas y humo MQ-2 (PCB de 32 × 20 mm, cápsula con malla metálica, comparador LM393, potenciómetro, 2 LED y 4 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); cápsula MQ-2, potenciómetro y LED en +Z (z = 1,6 mm), LM393 y SMD en -Z y cabecera de 4 pines hacia +X hasta x = +24,5 mm.",
+ "medidas": {
+  "placa": [
+   32.0,
+   20.0,
+   1.6
+  ],
+  "altura_total": 22.0,
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -16.5,
+   25.0
+  ],
+  [
+   "y",
+   -10.5,
+   10.5
+  ],
+  [
+   "z",
+   -2.5,
+   22.5
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "VCC": {
+   "en": [
+    24.5,
+    3.81,
+    2.87
+   ],
+   "sale": [
+    1,
+    0,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    24.5,
+    1.27,
+    2.87
+   ],
+   "sale": [
+    1,
+    0,
+    0
+   ]
+  },
+  "DO": {
+   "en": [
+    24.5,
+    -1.27,
+    2.87
+   ],
+   "sale": [
+    1,
+    0,
+    0
+   ]
+  },
+  "AO": {
+   "en": [
+    24.5,
+    -3.81,
+    2.87
+   ],
+   "sale": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -13.6,
+    7.6,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    -13.6,
+    -7.6,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    13.6,
+    7.6,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    13.6,
+    -7.6,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "ojo": {
+   "en": [
+    -5.2,
+    0,
+    21.8
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr",
+  "led_do"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "cápsula y datos MQ-2 (Hanwei)": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "comparador LM393 (TI)": "https://www.ti.com/lit/ds/symlink/lm393.pdf"
+ },
+ "estimado": [
+  "ubicación exacta de los 4 taladros Ø2,4 mm, potenciómetro, LED y SMD entre caras",
+  "trama simplificada de la rejilla superior y lateral de la cápsula metálica",
+  "módulo comparador LM393 (la dirección que citaba no existe: sin verificar)"
+ ]
+}

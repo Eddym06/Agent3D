@@ -1,0 +1,24 @@
+forgedown 1
+// @título: Bomba de agua sumergible pequeña (comprado)
+// @montaje: Origen y ejes como en su ficha. La forma es su caja envolvente (60.5 × 24 × 33.06 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Bomba de agua sumergible pequeña" {
+  piece cuerpo "Bomba de agua sumergible pequeña" {
+    supply buy
+    material abs
+    weighs 24.5 g
+    caja    = add box [60.5, 24, 33.06] mm at [-2.25, 0, -0.06] mm
+    hueco   = cut cylinder d 2.4 mm h 8 mm at [0, 0, 0] mm
+    base    = mount face dir -z at [-2.25, 0, -0.06] mm
+  }
+  piece eje "Eje" {
+    supply buy
+    material abs
+    weighs 0.5 g
+    barra   = add cylinder d 2 mm h 4 mm at [0, 0, 2] mm
+    salida  = mount axis d 2 mm at [0, 0, 6] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 0, 2] mm axis z
+}

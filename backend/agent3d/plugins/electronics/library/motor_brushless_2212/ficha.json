@@ -1,0 +1,23 @@
+{
+ "name": "Motor sin escobillas 2212 de 1000 KV",
+ "kind": "brushless",
+ "about": "Motor de dron: tres fases U, V y W que van a un variador (ESC); cambiar dos entre sí invierte el giro. Gira a unas 1000 vueltas por minuto por cada voltio. No pongas hélices reales sin proteger: en la simulación no hay aire que lo frene.",
+ "size": [28.6, 49.4, 41.5],
+ "mass_g": 52,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "brushless": {"volts": 11.1, "kv": 1000, "ohms": 0.09, "idle_mA": 500, "inertia_gcm2": 120},
+ "props": {},
+ "pins": {
+  "U": {"role": "motor", "at": [-6.5, -35.0, 4.0]},
+  "V": {"role": "motor", "at": [0.0, -35.0, 4.0]},
+  "W": {"role": "motor", "at": [6.5, -35.0, 4.0]}
+ },
+ "figures": [
+  {"what": "KV, resistencia y corriente en vacío", "value": "1000 rpm/V, 90 miliohmios y 0,5 A: los habituales de un A2212", "assumed": true},
+  {"what": "Inercia y peso", "value": "120 g·cm² y 52 g", "assumed": true},
+  {"what": "Medidas", "value": "las del modelo", "assumed": true}
+ ]
+}

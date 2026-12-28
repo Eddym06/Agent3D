@@ -1,0 +1,25 @@
+{
+ "name": "Pantalla OLED de 0,96 pulgadas, 128 × 64 (SSD1306)",
+ "kind": "sensor",
+ "about": "Pantalla de puntos por I2C, dirección 60 (0x3C). La manejan Adafruit_SSD1306 y U8g2.",
+ "size": [27.3, 29.2, 11.9],
+ "mass_g": 5,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "ssd1306", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 10, "address": 60},
+ "props": {
+  "address": {"default": 60, "min": 60, "max": 61, "unit": "", "text": "Dirección I2C: 60 (0x3C) o 61"}
+ },
+ "pins": {
+  "GND": {"role": "ground", "at": [-3.81, 11.4, -8.5]},
+  "VCC": {"role": "power", "at": [-1.27, 11.4, -8.5], "min": 3.0, "max": 5.5},
+  "SCL": {"role": "bus", "at": [1.27, 11.4, -8.5], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [3.81, 11.4, -8.5], "bus": "sda"}
+ },
+ "figures": [
+  {"what": "Órdenes", "value": "memoria de 1024 bytes con sus tres modos de dirección; sin desplazamientos ni contraste", "assumed": true},
+  {"what": "Consumo y peso", "value": "10 mA y 5 g", "assumed": true}
+ ]
+}

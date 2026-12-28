@@ -1,0 +1,239 @@
+{
+ "componente": "motorreductor JGB37-520 de 12 V con encoder magnético de efecto Hall y cable de 6 hilos",
+ "unidades": "mm",
+ "origen": "centro de la cara delantera de la caja reductora Ø37 mm; el eje en D Ø6 mm sale excéntrico (+7 mm en Y) hacia +Z y el motor 520 y encoder siguen hacia -Z",
+ "medidas": {
+  "reductora_diametro": 37.0,
+  "reductora_largo": 24.0,
+  "motor_diametro": 33.0,
+  "motor_largo": 24.0,
+  "resalte_diametro": 12.0,
+  "resalte_alto": 5.0,
+  "eje_offset_y": 7.0,
+  "eje_diametro": 6.0,
+  "eje_plano": 5.5,
+  "eje_largo": 16.0,
+  "pcd_agujeros": 31.0,
+  "agujero_diametro": 3.0,
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -19.0,
+   19.0
+  ],
+  [
+   "y",
+   -28.0,
+   19.0
+  ],
+  [
+   "z",
+   -61.0,
+   16.2
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "eje": {
+   "en": [
+    0,
+    7.0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "M1": {
+   "en": [
+    -6.35,
+    -26.2,
+    -54.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    -3.81,
+    -26.2,
+    -54.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "A": {
+   "en": [
+    -1.27,
+    -26.2,
+    -54.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "B": {
+   "en": [
+    1.27,
+    -26.2,
+    -54.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "VCC": {
+   "en": [
+    3.81,
+    -26.2,
+    -54.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "M2": {
+   "en": [
+    6.35,
+    -26.2,
+    -54.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "salida": {
+   "en": [
+    0,
+    7.0,
+    16.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_1": {
+   "en": [
+    13.42,
+    7.75,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    0.0,
+    15.5,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    -13.42,
+    7.75,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    -13.42,
+    -7.75,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_5": {
+   "en": [
+    0.0,
+    -15.5,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_6": {
+   "en": [
+    13.42,
+    -7.75,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [
+  {
+   "nodo": "eje",
+   "gira": [
+    0,
+    0,
+    1
+   ],
+   "de": 0,
+   "a": 360
+  }
+ ],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "cable 6 hilos y encoder 11 PPR motor": "https://www.direnc.net/jgb37-520-12v-dc-motor-with-encoder-30-1"
+ },
+ "estimado": [
+  "longitud de la reductora (24 mm, varía según relación)",
+  "profundidad exacta de la tapa del encoder y salida del mazo de 6 cables",
+  "reductora Ø37, motor Ø33, eje Ø6 D offset 7 mm, 6×M3 PCD 31 mm (la dirección que citaba no existe: sin verificar)"
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "name": "Motor paso a paso 28BYJ-48 de 5 V",
+ "kind": "stepper",
+ "about": "Paso a paso unipolar con reductora: 2048 pasos enteros por vuelta. Va al conector de un ULN2003. Las bobinas giran en este orden: naranja, amarillo, rosa, azul; con la librería Stepper eso es IN1, IN3, IN2, IN4. Origen en la cara trasera; el eje, excéntrico, mira a +Z.",
+ "size": [42.2, 56.3, 29.1],
+ "mass_g": 34,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "stepper": {"steps": 2048, "ohms": 50, "torque_Nm": 0.034, "max_hz": 700, "phases": "unipolar", "order": ["NARANJA", "AMARILLO", "ROSA", "AZUL"], "common": ["ROJO"]},
+ "props": {},
+ "pins": {
+  "AZUL": {"role": "motor", "at": [-5.08, -42.0, 4.0]},
+  "ROSA": {"role": "motor", "at": [-2.54, -42.0, 4.0]},
+  "AMARILLO": {"role": "motor", "at": [0, -42.0, 4.0]},
+  "NARANJA": {"role": "motor", "at": [2.54, -42.0, 4.0]},
+  "ROJO": {"role": "motor", "at": [5.08, -42.0, 4.0]}
+ },
+ "figures": [
+  {"what": "Hilos y orden de giro", "value": "antihorario: amarillo+naranja, amarillo+rosa, rosa+azul, azul+naranja; rojo común", "source": "https://cookierobotics.com/042/"},
+  {"what": "Pasos", "value": "32 por vuelta del rotor y reductora 1/64, que dan 2048; la relación real suele ser 63,68", "source": "https://cookierobotics.com/042/"},
+  {"what": "Bobina, par y ritmo", "value": "50 ohmios, 34 mN·m y hasta 700 pasos enteros por segundo", "assumed": true},
+  {"what": "Peso y medidas", "value": "34 g y las del modelo", "assumed": true}
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "name": "Reloj de tiempo real DS3231",
+ "kind": "sensor",
+ "about": "La hora por I2C (0x68), en BCD. Empieza el 1 de enero de 2026 a las 12:00 y cuenta con el tiempo de la simulación; el programa puede ponerlo en hora. Sin alarmas.",
+ "size": [44.5, 22.4, 9.3],
+ "mass_g": 5,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "ds3231", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 0.2, "address": 104},
+ "props": {
+  "address": {"default": 104, "min": 104, "max": 104, "unit": "", "text": "Dirección I2C (0x68)"},
+  "temp": {"default": 25, "min": -40, "max": 85, "unit": "°C", "text": "Temperatura del chip"}
+ },
+ "pins": {
+  "32K": {"role": "none", "at": [-25.5, 6.35, 2.87]},
+  "SQW": {"role": "none", "at": [-25.5, 3.81, 2.87]},
+  "SCL": {"role": "bus", "at": [-25.5, 1.27, 2.87], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [-25.5, -1.27, 2.87], "bus": "sda"},
+  "VCC": {"role": "power", "at": [-25.5, -3.81, 2.87], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-25.5, -6.35, 2.87]}
+ },
+ "figures": [
+  {"what": "Registros", "value": "segundos a año en 0x00 a 0x06, estado en 0x0F y temperatura en 0x11", "source": "https://raw.githubusercontent.com/adafruit/RTClib/master/src/RTC_DS3231.cpp"},
+  {"what": "Lo que no hay", "value": "alarmas, salida cuadrada ni su pila", "assumed": true},
+  {"what": "Consumo y peso", "value": "0,2 mA y 5 g", "assumed": true}
+ ]
+}

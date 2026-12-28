@@ -1,0 +1,142 @@
+{
+ "componente": "Módulo detector de llama infrarrojo (PCB de 32 × 14 mm, fototransistor negro IR Ø5 mm YG1006, comparador LM393, potenciómetro, 2 LED y 4 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); componentes en +Z (z = 1,6 mm), fototransistor IR apuntando a -Y (y = -25 mm) y cabecera de 4 pines hacia +Y (y = +25 mm).",
+ "medidas": {
+  "placa": [
+   14.0,
+   32.0,
+   1.6
+  ],
+  "fototransistor_diam": 5.0,
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -7.5,
+   7.5
+  ],
+  [
+   "y",
+   -25.8,
+   25.5
+  ],
+  [
+   "z",
+   -1.2,
+   7.4
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "VCC": {
+   "en": [
+    -3.81,
+    25.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    -1.27,
+    25.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "DO": {
+   "en": [
+    1.27,
+    25.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "AO": {
+   "en": [
+    3.81,
+    25.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    0.0,
+    7.5,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "ojo": {
+   "en": [
+    0.0,
+    -25.2,
+    4.1
+   ],
+   "mira": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr",
+  "led_do"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "comparador LM393 (TI)": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "fototransistor YG1006 / módulo llama": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"
+ },
+ "estimado": [
+  "ubicación exacta del taladro Ø3 mm, SMD y longitud de las patas acodadas del fototransistor IR Ø5 mm",
+  "orden VCC/GND/DO/AO (algunos módulos de 4 pines usan AO/DO/GND/VCC o variante de 3 pines)",
+  "dimensiones módulo genérico 32 × 14 mm (la dirección que citaba no existe: sin verificar)"
+ ]
+}

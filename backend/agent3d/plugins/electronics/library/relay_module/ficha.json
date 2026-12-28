@@ -1,0 +1,27 @@
+{
+ "name": "Módulo de 1 relé de 5 V",
+ "kind": "relay",
+ "about": "Un interruptor que manda la placa: VCC a 5V, GND a GND e IN a un pin. Es activo en bajo, como la mayoría con optoacoplador: IN en LOW lo activa (COM con NO) y en HIGH o suelto queda en reposo (COM con NC). No lo uses aquí para la red eléctrica.",
+ "size": [50.0, 26.0, 17.9],
+ "mass_g": 17,
+ "solid": true,
+ "rest": 0,
+ "exit": [1, 0, 0],
+ "joined": [],
+ "relay": {"min_V": 4.0, "coil_mA": 72, "idle_mA": 4, "active_low": true},
+ "props": {},
+ "pins": {
+  "VCC": {"role": "power", "at": [21.6, 2.54, 10.1], "min": 4.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [21.6, 0.0, 10.1]},
+  "IN": {"role": "signal", "at": [21.6, -2.54, 10.1]},
+  "COM": {"role": "none", "at": [-22.6, 0.0, 5.2]},
+  "NO": {"role": "none", "at": [-22.6, 5.08, 5.2]},
+  "NC": {"role": "none", "at": [-22.6, -5.08, 5.2]}
+ },
+ "figures": [
+  {"what": "Disparo", "value": "activo en bajo: hay módulos al revés o con puente", "assumed": true},
+  {"what": "Bobina y reposo", "value": "72 mA activado y 4 mA en reposo, para una bobina de unos 70 ohmios", "assumed": true},
+  {"what": "Contactos", "value": "0,05 ohmios cerrados; la placa del relé suele marcar 10 A", "assumed": true},
+  {"what": "Pines y peso", "value": "NO, COM, NC y VCC, GND, IN, como los módulos genéricos; 17 g", "assumed": true}
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "name": "Humedad de suelo resistivo (FC-28)",
+ "kind": "sensor",
+ "about": "Dos puntas metálicas con su placa comparadora. AO baja al mojarse la tierra y DO cae a 0 al pasar del umbral de su tornillo.",
+ "size": [41.0, 68.1, 7.5],
+ "mass_g": 12,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 1, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 15, "outs": [{"pin": "AO", "prop": "moisture", "volts": [1.0, 0.3], "of_supply": true}, {"pin": "DO", "prop": "moisture", "above": "threshold", "level": 0}]},
+ "props": {
+  "moisture": {"default": 30, "min": 0, "max": 100, "unit": "%", "text": "Humedad de la tierra"},
+  "threshold": {"default": 50, "min": 0, "max": 100, "unit": "%", "text": "Tornillo: humedad a la que cambia DO"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [8.19, 28.0, 2.87], "min": 3.3, "max": 5.5},
+  "GND": {"role": "ground", "at": [10.73, 28.0, 2.87]},
+  "DO": {"role": "data", "at": [13.27, 28.0, 2.87]},
+  "AO": {"role": "data", "at": [15.81, 28.0, 2.87]}
+ },
+ "figures": [
+  {"what": "Tensiones y sentido", "value": "AO baja y DO pasa a 0 con la tierra mojada; la forma de la curva es inventada", "assumed": true},
+  {"what": "Consumo", "value": "15 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "VCC, GND, DO, AO. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

@@ -1,0 +1,27 @@
+forgedown 1
+// @título: Encoder giratorio KY-040 con pulsador (comprado)
+// @montaje: Origen en el centro de la placa, cara inferior. El eje mira a +Z y los cinco pines salen hacia -X. Panel: agujero de 7,2 mm en x = 3, y = 0.
+// @caras: cuerpo.base (cara inferior de la placa), eje.punta (eje en D de 6 mm).
+// @tornillos: Dos M2,5 en la placa, en x = 10,3 e y = ±6,4.
+assembly "Encoder KY-040" {
+  piece cuerpo "Encoder KY-040" {
+    supply buy
+    material abs
+    weighs 9 g
+    placa   = add box [26.2, 18.5, 1.6] mm at [0, 0, 0] mm
+    caja    = add box [11.7, 11.7, 6.5] mm at [3, 0, 1.6] mm
+    cuello  = add cylinder d 7 mm h 5 mm at [3, 0, 8.1] mm
+    pines   = add box [8, 12.7, 2.5] mm at [-15.6, 0, 1.6] mm
+    pasos   = cut cylinder d 2.8 mm h 4 mm at [[10.3, 6.4, -1], [10.3, -6.4, -1]] mm
+    base    = mount face dir -z at [0, 0, 0] mm
+  }
+  piece eje "Eje del mando" {
+    supply buy
+    material steel
+    weighs 1 g
+    barra   = add cylinder d 6 mm h 15 mm at [3, 0, 13.1] mm
+    punta   = mount axis d 6 mm at [3, 0, 28.1] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+}

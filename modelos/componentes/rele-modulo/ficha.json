@@ -1,0 +1,192 @@
+{
+ "componente": "módulo de relé de 1 canal de 5 V con optoacoplador, borna de 3 tornillos (NO/COM/NC) y LED de alimentación y activación",
+ "unidades": "mm",
+ "origen": "centro de la PCB en su cara inferior (z = 0); +Z hacia los componentes (cara superior en z = 1.6 mm); borna de carga en -X y cabecera de control en +X",
+ "medidas": {
+  "placa": [
+   50.0,
+   26.0,
+   1.6
+  ],
+  "rele": [
+   19.0,
+   15.2,
+   15.0
+  ],
+  "paso_borna": 5.08,
+  "paso_pines": 2.54,
+  "agujeros_separacion": [
+   44.0,
+   20.0
+  ],
+  "diametro_agujero": 3.0
+ },
+ "limites": [
+  [
+   "x",
+   -25.5,
+   25.5
+  ],
+  [
+   "y",
+   -13.5,
+   13.5
+  ],
+  [
+   "z",
+   -1.6,
+   17.2
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "NO": {
+   "en": [
+    -22.6,
+    5.08,
+    5.2
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "COM": {
+   "en": [
+    -22.6,
+    0.0,
+    5.2
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "NC": {
+   "en": [
+    -22.6,
+    -5.08,
+    5.2
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "VCC": {
+   "en": [
+    21.6,
+    2.54,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "GND": {
+   "en": [
+    21.6,
+    0.0,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "IN": {
+   "en": [
+    21.6,
+    -2.54,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -22.0,
+    -10.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    22.0,
+    -10.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    22.0,
+    10.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    -22.0,
+    10.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr",
+  "led_on"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {},
+ "estimado": [
+  "posición exacta de los 4 taladros de esquina (44 x 20 mm) y trazado de pistas en el dorso",
+  "forma interior de la borna de 3 tornillos paso 5.08 mm",
+  "serigrafía genérica sin marcas comerciales en el encapsulado azul del relé",
+  "relé 5V SPDT SRD-05VDC-SL-C (la dirección que citaba no existe: sin verificar)",
+  "hoja técnica módulo de relé 1 canal (la dirección que citaba no existe: sin verificar)"
+ ]
+}

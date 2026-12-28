@@ -1,0 +1,229 @@
+{
+ "componente": "Lector/grabador RFID 13,56 MHz RC522 (PCB 40 × 60 mm, antena de bucle de 4 espiras, chip MFRC522 QFN-32 rotado 45°, cristal 27,12 MHz, LED y 8 pines SPI)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); componentes y antena en +Z (z = 1,6 mm), antena en +Y y cabecera de 8 pines acodada hacia -Y.",
+ "medidas": {
+  "placa": [
+   40.0,
+   60.0,
+   1.6
+  ],
+  "chip_qfn32": [
+   5.0,
+   5.0,
+   0.85
+  ],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -20.5,
+   20.5
+  ],
+  [
+   "y",
+   -39.5,
+   30.5
+  ],
+  [
+   "z",
+   -1.2,
+   6.0
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "SDA": {
+   "en": [
+    -8.89,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "SCK": {
+   "en": [
+    -6.35,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "MOSI": {
+   "en": [
+    -3.81,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "MISO": {
+   "en": [
+    -1.27,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "IRQ": {
+   "en": [
+    1.27,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    3.81,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "RST": {
+   "en": [
+    6.35,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "3V3": {
+   "en": [
+    8.89,
+    -38.8,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -16.0,
+    26.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    16.0,
+    26.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    -16.0,
+    -25.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    16.0,
+    -25.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "antena": {
+   "en": [
+    0.0,
+    11.5,
+    1.64
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "dimensiones módulo RC522 60 × 40 mm": "https://www.digikey.com/en/products/detail/rfid-rc522"
+ },
+ "estimado": [
+  "ubicación exacta de los 4 taladros Ø3 mm, red LC de adaptación de antena y componentes SMD",
+  "pin serigrafiado como 3.3V en placa real expuesto como pin_3V3 (sin punto para evitar saneamiento de Three.js)",
+  "chip MFRC522 (NXP, hoja de datos) (la dirección que citaba no existe: sin verificar)",
+  "pinout SPI RC522 (la dirección que citaba no existe: sin verificar)"
+ ]
+}

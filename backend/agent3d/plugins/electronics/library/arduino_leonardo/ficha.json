@@ -5,6 +5,7 @@
  "about": "ATmega32U4 a 16 MHz con USB nativo (Micro-USB) y tiras hembra compatibles con Uno. I2C en D2 (SDA) y D3 (SCL). Origen en el centro de la placa, cara inferior; el Micro-USB mira a -X.",
  "size": [68.6, 53.3, 12.8],
  "mass_g": 20,
+ "solid": true,
  "exit": [0, 0, 1],
  "props": {},
  "joined": [["GND", "GND2", "GND3"], ["D2", "SDA"], ["D3", "SCL"]],

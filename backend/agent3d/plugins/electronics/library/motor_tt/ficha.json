@@ -1,0 +1,90 @@
+{
+ "name": "Motor TT con reductora 1:48",
+ "kind": "motor",
+ "about": "El motor amarillo de los carritos: un motor pequeño con su reductora de plástico. Todas sus cifras son en el eje de salida, así que en `drives` scale es 1 (o -1 si va al revés). Origen en la cara por donde sale el eje, en el centro del eje, que mira a +Z; el cuerpo se alarga hacia +X.",
+ "size": [
+  70,
+  22.44,
+  36.6
+ ],
+ "mass_g": 30.6,
+ "solid": true,
+ "rest": 30,
+ "exit": [
+  1,
+  0,
+  0
+ ],
+ "props": {},
+ "joined": [],
+ "pins": {
+  "M1": {
+   "role": "motor",
+   "at": [
+    52,
+    -7,
+    -9.3
+   ]
+  },
+  "M2": {
+   "role": "motor",
+   "at": [
+    52,
+    7,
+    -9.3
+   ]
+  }
+ },
+ "motor": {
+  "volts": 6.0,
+  "rpm": 250,
+  "idle_mA": 160,
+  "stall_mA": 1500,
+  "min_V": 1.5,
+  "max_V": 6.0,
+  "inertia_gcm2": 2304,
+  "stall_mNm": 78.5
+ },
+ "figures": [
+  {
+   "what": "Velocidad en vacío, corriente en vacío y corriente bloqueado a 6 V",
+   "value": "250 vueltas por minuto, 160 mA y 1,5 A, medidas por la tienda",
+   "source": "https://www.adafruit.com/product/3777"
+  },
+  {
+   "what": "Velocidad mínima en la hoja a 6 V",
+   "value": "200 vueltas por minuto ±10 %",
+   "source": "https://www.adafruit.com/product/3777"
+  },
+  {
+   "what": "Par bloqueado a 6 V",
+   "value": "0,8 kg·cm, que son 78,5 mN·m",
+   "source": "https://www.adafruit.com/product/3777"
+  },
+  {
+   "what": "Reducción y peso",
+   "value": "1:48; 30,6 g",
+   "source": "https://www.adafruit.com/product/3777"
+  },
+  {
+   "what": "Medidas del cuerpo, eje, agujeros, tope y oreja",
+   "value": "70 × 22,44 × 18,6 mm; eje de 5,4 mm con planos a 3,7 mm, 36,6 mm de punta a punta; agujeros de 3 mm a 19,85 mm del eje y 17,6 mm entre sí",
+   "source": "https://www.adafruit.com/product/3777"
+  },
+  {
+   "what": "Cuál de las dos parejas de agujeros del plano cruza el cuerpo",
+   "value": "la de 17,6 mm",
+   "assumed": true
+  },
+  {
+   "what": "Tensión con la que arranca",
+   "value": "1,5 V",
+   "assumed": true
+  },
+  {
+   "what": "Inercia vista desde el eje",
+   "value": "la supuesta para un motor 130 por el cuadrado de la reducción",
+   "assumed": true
+  }
+ ]
+}

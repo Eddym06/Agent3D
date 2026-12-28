@@ -1,0 +1,28 @@
+{
+ "name": "Medidor de corriente INA219",
+ "kind": "sensor",
+ "about": "Mide la corriente que pasa de VIN+ a VIN- (por su resistencia de 0,1 ohmios, en serie con lo que quieras medir) y la tensión en VIN-. Por I2C, dirección 64 (0x40). Hasta 3,2 A y 26 V. Une su GND con el del circuito medido.",
+ "size": [25.5, 22.3, 19.0],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "ina219", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 1.0, "address": 64},
+ "props": {
+  "address": {"default": 64, "min": 64, "max": 79, "unit": "", "text": "Dirección I2C: de 64 (0x40) a 79"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-6.35, -8.4, -8.5], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-3.81, -8.4, -8.5]},
+  "SCL": {"role": "bus", "at": [-1.27, -8.4, -8.5], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [1.27, -8.4, -8.5], "bus": "sda"},
+  "VIN-": {"role": "none", "at": [3.81, -8.4, -8.5]},
+  "VIN+": {"role": "none", "at": [6.35, -8.4, -8.5]}
+ },
+ "figures": [
+  {"what": "Registros y escalas", "value": "10 µV en la resistencia, 4 mV de tensión; la corriente sale del registro de calibración", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_INA219/master/Adafruit_INA219.cpp"},
+  {"what": "Resistencia de medida", "value": "0,1 ohmios, la de los módulos habituales", "assumed": true},
+  {"what": "Consumo y peso", "value": "1 mA y 3 g", "assumed": true}
+ ]
+}

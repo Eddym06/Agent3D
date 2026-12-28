@@ -1,0 +1,22 @@
+{
+ "name": "Ventilador 4010 de 5 V",
+ "kind": "motor",
+ "about": "Ventilador de 40 × 40 × 10 mm. M1 es el cable rojo (+) y M2 el negro. El de verdad lleva electrónica y al revés no gira; aquí giraría: no lo cruces. No se simula el aire que mueve. Origen en la cara inferior.",
+ "size": [40.1, 50.9, 10.1],
+ "mass_g": 12,
+ "solid": true,
+ "rest": 30,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "motor": {"volts": 5.0, "rpm": 5000, "idle_mA": 130, "stall_mA": 350, "min_V": 3.5, "max_V": 5.5, "inertia_gcm2": 20, "one_way": true},
+ "props": {},
+ "pins": {
+  "M1": {"role": "motor", "at": [-1.27, -30.5, 2.8]},
+  "M2": {"role": "motor", "at": [1.27, -30.5, 2.8]}
+ },
+ "figures": [
+  {"what": "Vueltas y corrientes", "value": "5000 rpm y 130 mA a 5 V; 350 mA frenado. Valores corrientes en este tamaño", "assumed": true},
+  {"what": "Orden de los cables", "value": "rojo +, negro -", "assumed": true},
+  {"what": "Medidas y peso", "value": "40 × 40 × 10 mm, 12 g", "assumed": true}
+ ]
+}

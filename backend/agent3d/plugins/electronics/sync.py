@@ -44,7 +44,7 @@ CLASS_OF_KIND = {
     "semiconductor": "semiconductores",
     "passive": "pasivos",
 }
-KINDS_HERE = ("board", "sensor", "motor", "servo", "driver", "battery", "lcd")
+KINDS_HERE = ("board", "sensor", "motor", "servo", "driver", "battery", "lcd", "stepper", "stepdriver", "brushless", "solenoid", "esc", "relay", "buzzer", "regulator", "charger", "keypad")
 
 # TIPO → (pieza allí, ID en modelos/componentes). Los 30 nombres no se deducen con una regla.
 PIECES: dict[str, tuple[str, str]] = {

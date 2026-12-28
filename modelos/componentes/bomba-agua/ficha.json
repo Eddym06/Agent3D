@@ -1,0 +1,35 @@
+{
+ "componente": "minibomba de agua sumergible horizontal de corriente continua (3 a 6 V) con boquillas de entrada y salida",
+ "unidades": "mm",
+ "origen": "centro de la base inferior de apoyo; la entrada mira a +X, la salida sube a +Z y los cables salen hacia -X",
+ "medidas": {
+  "cuerpo_largo": 43.0,
+  "cuerpo_diametro": 23.6,
+  "alto_total": 33.0,
+  "boquilla_exterior": 7.5,
+  "boquilla_interior": 4.7
+ },
+ "limites": [["x", -34.0, 29.0], ["y", -12.8, 12.8], ["z", -0.2, 33.5]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "M1": { "en": [-32.5, -2.6, 5.5], "sale": [-1, 0, 0] },
+  "M2": { "en": [-32.5, 2.6, 5.5], "sale": [-1, 0, 0] }
+ },
+ "marcas": {
+  "entrada": { "en": [28.0, 0.0, 12.0], "mira": [1, 0, 0] },
+  "salida": { "en": [13.5, 4.2, 33.0], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "largo 43–45 mm, Ø23,5–24 mm, alto 30–33 mm, boquilla OD 7,5 / ID 4,7 mm, peso 20–31 g": "https://www.mouser.lt/datasheet/2/744/Seeed_101020030-1217492.pdf",
+  "3–6 V DC, 100–220 mA, 80–120 L/h": "https://www.cytron.io/p-mini-submersible-water-pump-3v-6v"
+ },
+ "estimado": [
+  "longitud de las dos boquillas lisas y ubicación exacta del resalte de la base",
+  "longitud corta de los dos cables rojo y negro hasta las puntas estañadas"
+ ]
+}

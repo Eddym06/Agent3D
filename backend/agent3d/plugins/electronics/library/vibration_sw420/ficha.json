@@ -1,0 +1,26 @@
+{
+ "name": "Sensor de vibración SW-420",
+ "kind": "sensor",
+ "about": "Un muelle que se abre al golpearlo. DO está a 0 en reposo y sube mientras vibra.",
+ "size": [14.0, 41.1, 7.5],
+ "mass_g": 4,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 1, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 10, "outs": [{"pin": "DO", "prop": "vibration", "level": 1}]},
+ "props": {
+  "vibration": {"default": 0, "min": 0, "max": 1, "unit": "", "text": "Vibración: 1, se está moviendo"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-2.54, 25.0, 2.87], "min": 3.3, "max": 5.5},
+  "GND": {"role": "ground", "at": [0.0, 25.0, 2.87]},
+  "DO": {"role": "data", "at": [2.54, 25.0, 2.87]}
+ },
+ "figures": [
+  {"what": "DO", "value": "0 en reposo y 1 al vibrar, por su contacto normalmente cerrado; no se simulan los pulsos sueltos", "assumed": true},
+  {"what": "Consumo", "value": "10 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "VCC, GND, DO. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

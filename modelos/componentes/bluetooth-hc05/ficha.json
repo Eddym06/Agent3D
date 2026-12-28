@@ -1,0 +1,156 @@
+{
+ "componente": "Módulo Bluetooth HC-05 sobre placa base ZS-040 (PCB azul 15,8 × 37,3 mm, subplaca verde HC-05 de 12,7 × 27 mm con antena meandro 2,4 GHz, chip BC417, flash, pulsador AT, LED y 6 pines UART)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la placa base ZS-040 (z = 0); subplaca verde HC-05 soldada encima (+Z), antena 2,4 GHz en +Y y cabecera acodada de 6 pines hacia -Y.",
+ "medidas": {
+  "placa_base": [
+   15.8,
+   37.3,
+   1.6
+  ],
+  "subplaca_hc05": [
+   12.7,
+   27.0,
+   1.0
+  ],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -8.5,
+   8.5
+  ],
+  [
+   "y",
+   -28.0,
+   19.2
+  ],
+  [
+   "z",
+   -1.2,
+   5.2
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "STATE": {
+   "en": [
+    -6.35,
+    -27.2,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "RXD": {
+   "en": [
+    -3.81,
+    -27.2,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "TXD": {
+   "en": [
+    -1.27,
+    -27.2,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    1.27,
+    -27.2,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "VCC": {
+   "en": [
+    3.81,
+    -27.2,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "EN": {
+   "en": [
+    6.35,
+    -27.2,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "antena": {
+   "en": [
+    0.0,
+    13.8,
+    2.73
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_state"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "placa base ZS-040 (37,3 × 15,8 mm) y pinout": "https://www.martyncurrey.com/arduino-with-hc-05-bluetooth-module-at-mode/"
+ },
+ "estimado": [
+  "posición exacta del pulsador AT, LED de estado, pads almenados y SMD en la subplaca verde",
+  "orden STATE/RXD/TXD/GND/VCC/EN de izquierda a derecha viendo la cara frontal con pines hacia -Y (algunos clones rotulan KEY en lugar de EN)",
+  "dimensiones módulo núcleo HC-05 (27 × 12,7 mm) (la dirección que citaba no existe: sin verificar)"
+ ]
+}

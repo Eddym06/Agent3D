@@ -1,0 +1,27 @@
+{
+ "name": "Portapilas de 2 celdas 18650",
+ "kind": "battery",
+ "about": "Dos celdas 18650 en serie: unos 7,4 V, 8,4 V recién cargadas. No lleva protección: un cortocircuito es peligroso.",
+ "size": [84.2, 40.2, 20.9],
+ "mass_g": 110,
+ "solid": true,
+ "rest": 0,
+ "exit": [-1, 0, 0],
+ "joined": [],
+ "battery": {"count": 2, "configs": {"serie": [2, 1], "paralelo": [1, 2]}, "cells": {"liion": {"volts": 3.7, "curve": [[0, 3.0], [0.1, 3.5], [0.3, 3.68], [0.6, 3.85], [0.9, 4.05], [1, 4.2]], "ohms": [0.15, 0.07], "mAh": 2600}}},
+ "props": {
+  "config": {"default": "serie", "options": ["serie", "paralelo"], "text": "Cómo van unidas"},
+  "cell": {"default": "liion", "options": ["liion"], "text": "Clase de celda"},
+  "charge": {"default": 100, "min": 0, "max": 100, "unit": "%", "text": "Carga con la que empieza"},
+  "reversed": {"default": 0, "min": 0, "max": 2, "unit": "", "text": "Cuántas celdas están puestas al revés"}
+ },
+ "pins": {
+  "POS": {"role": "source", "at": [-45.0, -3.5, 5.0]},
+  "NEG": {"role": "ground", "at": [-45.0, 3.5, 5.0]}
+ },
+ "figures": [
+  {"what": "Celda 18650", "value": "de 3,0 a 4,2 V, 2600 mAh y 0,07 ohmios: cada marca y modelo da las suyas", "assumed": true},
+  {"what": "Cables", "value": "rojo positivo, negro negativo", "assumed": true},
+  {"what": "Peso", "value": "110 g con las dos celdas", "assumed": true}
+ ]
+}

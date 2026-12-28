@@ -1,0 +1,29 @@
+forgedown 1
+// @título: Motor sin escobillas 2212 (comprado), con su rotor articulado
+// @montaje: Origen en el centro de la cara de abajo de la cruceta; el eje mira a +Z. Los tres cables salen hacia -Y.
+// @caras: cuerpo.frente (cara de abajo, z = 0), rotor.salida (punta del adaptador, z = 41,5).
+// @tornillos: Cuatro M3 a 15 mm del centro, en diagonal.
+// @nota: La junta giro es el rotor, sin topes. Une `drives` a ella con scale = 1 (o -1 para invertir).
+assembly "Motor 2212" {
+  piece cuerpo "Estator y cruceta" {
+    supply buy
+    material aluminum
+    weighs 46 g
+    cruz    = add box [28.6, 28.6, 3] mm at [0, 0, 0] mm
+    estator = add cylinder d 27.8 mm h 17.4 mm at [0, 0, 3] mm
+    cables  = add box [12, 26, 3] mm at [0, -22.1, 0] mm
+    pasos   = cut cylinder d 3.2 mm h 5 mm at [[10.61, 10.61, -1], [-10.61, 10.61, -1], [-10.61, -10.61, -1], [10.61, -10.61, -1]] mm
+    frente  = mount face dir -z at [0, 0, 0] mm
+  }
+  piece rotor "Rotor y eje" {
+    supply buy
+    material aluminum
+    weighs 6 g
+    campana = add cylinder d 12 mm h 6 mm at [0, 0, 20.4] mm
+    eje     = add cylinder d 5 mm h 21.1 mm at [0, 0, 20.4] mm
+    salida  = mount axis d 5 mm at [0, 0, 41.5] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place rotor at [0, 0, 0]
+  joint giro = revolute cuerpo rotor at [0, 0, 20.4] mm axis z
+}

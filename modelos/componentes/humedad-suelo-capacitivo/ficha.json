@@ -1,0 +1,115 @@
+{
+ "componente": "Sensor capacitivo de humedad de suelo v1.2 (hoja de 98 × 23 mm, oscilador TL555C, conector JST-PH 2.0 de 3 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); componentes y cara frontal en +Z (z = 1,6 mm), punta de la sonda en -Y (y = -49 mm) y conector JST-PH 2.0 en +Y (y = +48,5 mm).",
+ "medidas": {
+  "placa": [
+   23.0,
+   98.0,
+   1.6
+  ],
+  "paso_pines": 2.0
+ },
+ "limites": [
+  [
+   "x",
+   -12.0,
+   12.0
+  ],
+  [
+   "y",
+   -49.5,
+   50.5
+  ],
+  [
+   "z",
+   -1.2,
+   6.8
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "GND": {
+   "en": [
+    -2.0,
+    48.0,
+    3.85
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "VCC": {
+   "en": [
+    0.0,
+    48.0,
+    3.85
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "AOUT": {
+   "en": [
+    2.0,
+    48.0,
+    3.85
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "sonda": {
+   "en": [
+    0,
+    -18.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "dimensiones y tensión (equivalente SEN0193)": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193",
+  "pinout genérico v1.2": "https://how2electronics.com/interface-capacitive-soil-moisture-sensor-arduino/"
+ },
+ "estimado": [
+  "longitud del chaflán de la punta (desde y = -30 hasta y = -49 mm)",
+  "ubicación exacta de SMD (regulador SOT-23, resistencias y condensadores) y línea de aviso en y = +19 mm",
+  "orden GND/VCC/AOUT en lotes genéricos (existen clones con orden invertido)",
+  "temporizador TL555C (la dirección que citaba no existe: sin verificar)"
+ ]
+}

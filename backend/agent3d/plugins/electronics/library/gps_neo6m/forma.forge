@@ -1,0 +1,16 @@
+forgedown 1
+// @título: GPS NEO-6M (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (55.5 × 35 × 9.82 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (-9.6, 14.6), (9.6, 14.6), (-9.6, -14.6), (9.6, -14.6).
+assembly "GPS NEO-6M" {
+  piece cuerpo "GPS NEO-6M" {
+    supply buy
+    material abs
+    weighs 12 g
+    caja    = add box [55.5, 35, 9.82] mm at [15.25, 0, -0.72] mm
+    pasos   = cut cylinder d 3 mm h 11.82 mm at [[-9.6, 14.6, -1.72], [9.6, 14.6, -1.72], [-9.6, -14.6, -1.72], [9.6, -14.6, -1.72]] mm
+    base    = mount face dir -z at [15.25, 0, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

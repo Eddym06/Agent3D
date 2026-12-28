@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Módulo Bluetooth HC-05 (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (15.8 × 45.96 × 5.1 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Módulo Bluetooth HC-05" {
+  piece cuerpo "Módulo Bluetooth HC-05" {
+    supply buy
+    material abs
+    weighs 4 g
+    caja    = add box [15.8, 45.96, 5.1] mm at [0, -4.33, -0.68] mm
+    base    = mount face dir -z at [0, -4.33, -0.68] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

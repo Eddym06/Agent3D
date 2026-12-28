@@ -1,0 +1,33 @@
+{
+ "name": "Sensor de color TCS34725",
+ "kind": "sensor",
+ "about": "Luz total, rojo, verde y azul por I2C (0x29). Lo que ve se pone en sus ajustes: no mira la escena. No se enciende su LED.",
+ "size": [20.4, 20.4, 9.8],
+ "mass_g": 2,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "tcs34725", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 0.4, "address": 41},
+ "props": {
+  "address": {"default": 41, "min": 41, "max": 41, "unit": "", "text": "Dirección I2C (0x29)"},
+  "light": {"default": 300, "min": 0, "max": 10000, "unit": "lx", "text": "Cuánta luz le llega"},
+  "red": {"default": 255, "min": 0, "max": 255, "unit": "", "text": "Rojo de lo que mira"},
+  "green": {"default": 255, "min": 0, "max": 255, "unit": "", "text": "Verde de lo que mira"},
+  "blue": {"default": 255, "min": 0, "max": 255, "unit": "", "text": "Azul de lo que mira"}
+ },
+ "pins": {
+  "LED": {"role": "none", "at": [-7.62, -7.62, 9.1]},
+  "INT": {"role": "none", "at": [-5.08, -7.62, 9.1]},
+  "SDA": {"role": "bus", "at": [-2.54, -7.62, 9.1], "bus": "sda"},
+  "SCL": {"role": "bus", "at": [0.0, -7.62, 9.1], "bus": "scl"},
+  "3V3": {"role": "none", "at": [2.54, -7.62, 9.1]},
+  "GND": {"role": "ground", "at": [5.08, -7.62, 9.1]},
+  "VIN": {"role": "power", "at": [7.62, -7.62, 9.1], "min": 3.0, "max": 5.5}
+ },
+ "figures": [
+  {"what": "Registros que usa la librería", "value": "identificación 0x44, integración, ganancia y cuatro canales de 16 bits", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_TCS34725/master/Adafruit_TCS34725.cpp"},
+  {"what": "Cuentas por lux", "value": "aproximadas: sirven para comparar colores, no para medir lux ni temperatura de color", "assumed": true},
+  {"what": "Consumo y peso", "value": "0,4 mA y 2 g", "assumed": true}
+ ]
+}

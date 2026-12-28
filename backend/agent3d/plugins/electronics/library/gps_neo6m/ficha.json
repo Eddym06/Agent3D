@@ -1,0 +1,28 @@
+{
+ "name": "GPS NEO-6M",
+ "kind": "sensor",
+ "about": "Manda cada segundo su posición en frases NMEA a 9600 baudios. TX a un pin de la placa: en un Uno vale cualquiera con SoftwareSerial. La leen TinyGPSPlus y similares. La posición se pone en sus ajustes.",
+ "size": [55.5, 35.0, 9.8],
+ "mass_g": 12,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "gps", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 45, "baud": 9600},
+ "props": {
+  "lat": {"default": 40.4168, "min": -90, "max": 90, "unit": "°", "text": "Latitud"},
+  "lon": {"default": -3.7038, "min": -180, "max": 180, "unit": "°", "text": "Longitud"},
+  "alt": {"default": 650, "min": -500, "max": 9000, "unit": "m", "text": "Altitud"},
+  "sats": {"default": 8, "min": 0, "max": 12, "unit": "", "text": "Satélites a la vista: con menos de 4 no hay posición"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-3.81, -14.8, 9.1], "min": 3.3, "max": 5.5},
+  "RX": {"role": "none", "at": [-1.27, -14.8, 9.1]},
+  "TX": {"role": "data", "at": [1.27, -14.8, 9.1]},
+  "GND": {"role": "ground", "at": [3.81, -14.8, 9.1]}
+ },
+ "figures": [
+  {"what": "Frases", "value": "GGA y RMC una vez por segundo a 9600, como salen de fábrica los módulos NEO-6M; sin configuración UBX ni antena", "assumed": true},
+  {"what": "Consumo y peso", "value": "45 mA y 12 g", "assumed": true}
+ ]
+}

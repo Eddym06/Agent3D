@@ -1,0 +1,23 @@
+{
+ "name": "Pantalla de 4 dígitos TM1637",
+ "kind": "sensor",
+ "about": "Cuatro cifras de siete segmentos con dos puntos. CLK y DIO a dos pines. La maneja la librería TM1637Display.",
+ "size": [47.5, 24.0, 11.4],
+ "mass_g": 8,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "tm1637", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 30},
+ "props": {},
+ "pins": {
+  "CLK": {"role": "data", "at": [-26.5, -3.81, 2.87]},
+  "DIO": {"role": "data", "at": [-26.5, -1.27, 2.87]},
+  "VCC": {"role": "power", "at": [-26.5, 1.27, 2.87], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-26.5, 3.81, 2.87]}
+ },
+ "figures": [
+  {"what": "Protocolo", "value": "dos hilos con el bit bajo primero y confirmación, según la hoja de Titan Micro, sin leerla ahora", "assumed": true},
+  {"what": "Consumo y peso", "value": "30 mA y 8 g", "assumed": true}
+ ]
+}

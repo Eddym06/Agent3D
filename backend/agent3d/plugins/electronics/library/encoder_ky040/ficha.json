@@ -1,0 +1,30 @@
+{
+ "name": "Encoder giratorio KY-040 con pulsador",
+ "kind": "sensor",
+ "about": "Mando que gira sin fin, con muescas, y se puede apretar. CLK (A) y DT (B) están altas en reposo y cambian al girar: en sentido horario cambia antes CLK. SW se une a masa al apretar y no lleva resistencia: usa INPUT_PULLUP. Origen en el centro de la placa, cara inferior.",
+ "size": [32.7, 18.5, 29.3],
+ "mass_g": 10,
+ "solid": true,
+ "rest": 0,
+ "exit": [-1, 0, 0],
+ "joined": [],
+ "sensor": {"device": "knob", "eye": {"at": [3, 0, 28.1], "way": [0, 0, 1]}, "idle_mA": 1},
+ "props": {
+  "position": {"default": 0, "min": -200, "max": 200, "unit": "clics", "text": "Posición del mando: súbela para girar en sentido horario"},
+  "pressed": {"default": 0, "min": 0, "max": 1, "unit": "", "text": "Pulsador: 1, apretado"}
+ },
+ "pins": {
+  "CLK": {"role": "data", "at": [-19.6, 5.08, 4.14]},
+  "DT": {"role": "data", "at": [-19.6, 2.54, 4.14]},
+  "SW": {"role": "data", "at": [-19.6, 0.0, 4.14]},
+  "VCC": {"role": "power", "at": [-19.6, -2.54, 4.14], "min": 3.3, "max": 5.5, "text": "Rotulado +"},
+  "GND": {"role": "ground", "at": [-19.6, -5.08, 4.14]}
+ },
+ "figures": [
+  {"what": "Pines, resistencias y sentido", "value": "CLK, DT, SW, +, GND; 10 kΩ de CLK y DT a +, ninguna en SW; en sentido horario cambia antes CLK", "source": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf"},
+  {"what": "Pulsos por vuelta", "value": "20 (la misma hoja habla de 30 posiciones en otra página; hay variantes)", "source": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf"},
+  {"what": "Muescas", "value": "cada clic es un ciclo entero de CLK y DT", "assumed": true},
+  {"what": "Rebotes", "value": "no se simulan: el de verdad los tiene", "assumed": true},
+  {"what": "Margen de 3,3 V, consumo, medidas y peso", "value": "la hoja da 5 V; 1 mA y 10 g", "assumed": true}
+ ]
+}

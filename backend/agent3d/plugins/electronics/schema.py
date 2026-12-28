@@ -294,6 +294,10 @@ def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
                 if value not in spec[key]["options"]:
                     raise A3DError("params_invalid", f"{spec[key]['text']}: «{value}» no vale.", details={"known": spec[key]["options"]}, status=422)
                 continue
+            if "min" not in spec[key] or spec[key]["min"] is None:  # Texto libre
+                if len(str(value)) > 200:
+                    raise A3DError("params_invalid", f"{spec[key]['text']}: como mucho 200 letras.", status=422)
+                continue
             if isinstance(value, str):
                 raise A3DError("params_invalid", f"{spec[key]['text']}: tiene que ser un número.", status=422)
             if not spec[key]["min"] <= value <= spec[key]["max"]:
@@ -307,7 +311,7 @@ def check(data: Electronics, doc: Document, fresh: set[str]) -> None:
         if cid in fresh and c.part and c.part not in doc.parts:
             raise NotFound("part", c.part, list(doc.parts))
         if c.drives and cid in fresh:
-            if known[c.type]["kind"] not in ("servo", "motor"):
+            if known[c.type]["kind"] not in ("servo", "motor", "stepper", "brushless", "solenoid"):
                 raise A3DError("params_invalid", f"«{cid}» no mueve nada: `drives` es para actuadores.", status=422)
             if c.drives.joint not in doc.joints:
                 raise NotFound("joint", c.drives.joint, list(doc.joints))

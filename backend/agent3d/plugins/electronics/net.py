@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.models import Document
+from .actuators import wound
 from .parts import layout
 from .schema import SILENT_KINDS, Electronics, Wire, prop, props
 
@@ -71,6 +72,8 @@ class Circuit:
                 pins["POS"] = {**pins["POS"], "volts": round(series * share * cell["volts"], 2)}
             elif spec["kind"] == "driver" and prop(self.data, c, "regulator"):
                 pins[spec["driver"]["logic"]] = {**pins[spec["driver"]["logic"]], "role": "source", "volts": 5}
+            elif spec["kind"] == "regulator":
+                pins["OUT+"] = {**pins["OUT+"], "volts": float(prop(self.data, c, "volts"))}
             elif spec.get("device") == "supply":
                 pins["POS"] = {**pins["POS"], "volts": float(prop(self.data, c, "volts"))}
             self._pins[cid] = pins
@@ -147,7 +150,7 @@ class Circuit:
 RUNS = {"arduino:avr:uno", "arduino:avr:nano", "arduino:avr:mega"}  # ATmega328P y ATmega2560. De los ESP32, los de `ESP`
 ESP: dict[str, dict[str, Any]] = json.loads((Path(__file__).parents[1] / "firmware/host/esp_chips.json").read_text("utf-8"))
 # Pines que escuchan por cada puerto serie, del más antiguo al más nuevo. La Mega lleva cuatro.
-FOLLOWS_SUPPLY = {"ultrasonic", "climate", "distance_switch", "reflect", "light"}  # sensores que contestan a la tensión con la que se alimentan
+FOLLOWS_SUPPLY = {"ultrasonic", "climate", "distance_switch", "reflect", "light", "knob", "module"}  # sensores que contestan a la tensión con la que se alimentan
 BLUEPILL = "STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8"
 STM_ANALOG = {*(f"PA{n}" for n in range(8)), "PB0", "PB1"}
 STM_FRAGILE = {*STM_ANALOG, "PB5", "PC13", "PC14", "PC15"}  # Los demás aguantan 5 V
@@ -174,20 +177,21 @@ def logic_volts(board: str) -> float:
 
 def _sensor(c: Circuit, cid: str, name: str, seen: dict[tuple[str, int], str], say: Say) -> None:
     spec = c.spec(cid)["sensor"]
-    outs = [e for e in c.with_role(cid, "data") if e != f"{cid}.COM"]
+    outs = [e for e in c.with_role(cid, "data") if e != f"{cid}.COM"] or (c.with_role(cid, "signal") if spec["device"] == "ws2812" else [])
     for end in outs:
         if not (pin := c.driver(end)):
             continue
         chip, number = esp(c.spec(pin.partition(".")[0])["board"]), pin.partition(".")[2]
         stm = c.spec(pin.partition(".")[0])["board"] == BLUEPILL
         measures = number in STM_ANALOG if stm else number.startswith("A") if chip is None else int(number[4:]) in chip["analog"]
-        if end == f"{cid}.{spec.get('analog')}" and not measures:
+        analog = {spec.get("analog"), *(o["pin"] for o in spec.get("outs") or [] if o.get("volts"))}
+        if end.partition(".")[2] in analog and not measures:
             say("not_analog", "warning", f"La salida analógica de «{name}» va a {pin}, que solo lee 0 o 1.", cid,
                 fix="Únela a PA0…PA7, PB0 o PB1." if stm else "Únela a un pin A0 a A5." if chip is None else f"Únela a uno de estos: {', '.join(f'GPIO{n}' for n in sorted(chip['analog']))}.")
         if (chip or number in STM_FRAGILE and stm) and spec["device"] in FOLLOWS_SUPPLY and pin in c.nets[c.net(end)] and (feed := c.feed(cid, f"{cid}.VCC")) and feed[1] > 3.6:
             say("over_voltage", "warning", f"«{name}» va a {volts(feed[1])} y su salida llega a {pin}, que aguanta 3,3 V: en la realidad puede dañar la placa.", cid,
                 fix="Pon dos resistencias que la bajen (1 kΩ en serie y 2 kΩ a masa)" + ("." if c.info(f"{cid}.VCC")["min"] > 3.3 else ", o aliméntalo a 3,3 V."))
-    if spec["device"] == "imu":
+    if "SCL" in c.spec(cid)["pins"]:
         _i2c(c, cid, name, address_of(c, cid), seen, say)
     elif spec["device"] == "contact":
         if not any(c.info(o)["role"] == "gpio" for end in outs for o in c.nets[c.net(end)]):
@@ -242,8 +246,27 @@ def _battery(c: Circuit, cid: str, name: str, say: Say) -> None:
         say("unused", "warning", f"«{name}» no está unido a nada.", cid, fix="Une POS y NEG a lo que tenga que alimentar.")
 
 
+def _encoder(c: Circuit, cid: str, name: str, say: Say) -> None:
+    wired = [f"{cid}.{x}" for x in ("A", "B") if any(c.info(o)["role"] == "gpio" for o in c.nets[c.net(f"{cid}.{x}")])]
+    if not wired:
+        return  # El encoder se puede dejar sin usar
+    if not c.powered(cid):
+        say("no_power", "error", f"El encoder de «{name}» no tiene corriente: A y B no cambian.", cid, fix="Une VCC a 3,3 o 5 V y GND al GND de la placa.")
+    elif any(c.driver(end) is None for end in wired):
+        say("no_ground", "error", f"La masa del encoder de «{name}» no está unida a la de la placa.", cid, fix=f"Une {cid}.GND con el GND de la placa.")
+    elif (feed := c.feed(cid, f"{cid}.VCC")) and feed[1] > 3.6:
+        for end in wired:
+            pin = c.driver(end) or ""
+            board, _, number = pin.partition(".")
+            if esp(c.spec(board)["board"]) or c.spec(board)["board"] == BLUEPILL and number in STM_FRAGILE:
+                say("over_voltage", "warning", f"El encoder de «{name}» va a {volts(feed[1])} y su salida llega a {pin}, que aguanta 3,3 V.", cid, fix="Aliméntalo a 3,3 V.")
+                return
+
+
 def _motor(c: Circuit, cid: str, name: str, say: Say) -> None:
     spec = c.spec(cid)["motor"]
+    if spec.get("encoder"):
+        _encoder(c, cid, name, say)
     sides = [[e for e in c.nets[c.net(f"{cid}.{p}")] if not e.startswith(f"{cid}.")] for p in ("M1", "M2")]
     if not all(sides):
         say("no_power", "warning", f"A «{name}» le falta un cable: los dos lados tienen que ir a algo.", cid, fix="Une M1 y M2 a las dos salidas de un controlador, o a unas pilas.")
@@ -255,9 +278,59 @@ def _motor(c: Circuit, cid: str, name: str, say: Say) -> None:
         say("pin_overload", "error", f"«{name}» está unido al pin {end}: pide hasta {spec['stall_mA']} mA y un pin aguanta 40. Dañaría la placa.", cid,
             fix="Pon un controlador (driver_l298n) entre la placa y el motor.")
     feeds = [(e, c.info(e)["volts"]) for side in sides for e in side if c.info(e)["role"] == "source"]
+    if spec.get("one_way") and any(c.info(e)["role"] == "source" for e in sides[1]):
+        say("reversed", "error", f"«{name}» tiene los cables cruzados: el de verdad no funciona así y puede dañarse.", cid, fix="El positivo va a M1 y el negativo a M2.")
     for end, v in feeds:
         if v > spec["max_V"]:
             say("voltage", "warning", f"«{name}» recibe {volts(v)} de {end} y es para {volts(spec['max_V'])} como mucho.", cid, fix="Usa menos pilas o un controlador con PWM.")
+
+
+def _stepper(c: Circuit, cid: str, name: str, say: Say) -> None:
+    spec = c.spec(cid)["stepper"]
+    pins = ("A+", "A-", "B+", "B-") if spec["phases"] == "bipolar" else (*spec["order"], *spec["common"])
+    loose = [p for p in pins if len(c.nets[c.net(f"{cid}.{p}")]) == 1]
+    if loose:
+        say("no_power", "warning", f"A «{name}» le falta un cable: {', '.join(loose)} está suelto.", cid, fix="Une todos sus hilos al controlador.")
+    for pin in pins:
+        for end in c.nets[c.net(f"{cid}.{pin}")]:
+            if c.info(end)["role"] == "gpio":
+                say("pin_overload", "error", f"«{name}» está unido al pin {end}: una bobina pide mucho más de lo que da un pin. Dañaría la placa.", cid,
+                    fix="Pon un controlador (ULN2003 o A4988) entre la placa y el motor.")
+                return
+
+
+def _stepdriver(c: Circuit, cid: str, name: str, say: Say) -> None:
+    spec = c.spec(cid)["stepdriver"]
+    if spec["mode"] == "array":
+        for entry in spec["outputs"].values():
+            if c.driver(f"{cid}.{entry}") is None:
+                say("no_signal", "warning", f"A la entrada {entry} de «{name}» no le llega señal de la placa.", cid, fix="Únela a un pin y junta las masas.")
+        return
+    mates = lambda pin: [o for o in c.nets[c.net(f"{cid}.{pin}")] if o != f"{cid}.{pin}"]  # noqa: E731
+    if not mates("RST"):
+        say("needs_reset", "error", f"RST de «{name}» está suelto: el A4988 no se despierta.", cid, fix="Puentea RST con SLP.")
+    for pin in ("STEP", "DIR"):
+        if not mates(pin):
+            say("no_signal", "warning", f"{pin} de «{name}» está suelto.", cid, fix=f"Une {pin} a un pin de la placa.")
+    if float(props(c.data, c.data.components[cid]).get("current", 0)) > 1.0:
+        say("driver_overload", "warning", f"«{name}» está ajustado a más de 1 A por bobina: sin ventilador se calienta y corta.", cid, fix="Baja `current` o ventílalo.")
+
+
+def _phases(c: Circuit, cid: str, name: str, say: Say) -> None:
+    escs = [k for k in c.data.components if c.spec(k)["kind"] == "esc"]
+    if not any(wound(c, k, cid) for k in escs):
+        say("no_power", "warning", f"«{name}» no tiene sus tres fases unidas a un variador: no girará.", cid, fix="Une U, V y W del motor a los de un variador (ESC).")
+
+
+def _coil(c: Circuit, cid: str, name: str, say: Say) -> None:
+    for pin in ("M1", "M2"):
+        mates = [e for e in c.nets[c.net(f"{cid}.{pin}")] if e != f"{cid}.{pin}"]
+        if not mates:
+            say("no_power", "warning", f"A «{name}» le falta un cable: {pin} está suelto.", cid, fix="Une sus dos hilos.")
+        elif any(c.info(e)["role"] == "gpio" for e in mates):
+            say("pin_overload", "error", f"«{name}» va directo a un pin: pide mucho más de lo que da. Dañaría la placa.", cid,
+                fix="Pon un relé, un MOSFET o un puente entre la placa y la bobina, con un diodo.")
+            return
 
 
 def _driver(c: Circuit, cid: str, name: str, supply: float | None, say: Say) -> None:
@@ -328,6 +401,25 @@ def _review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
         if spec["kind"] == "motor":
             _motor(circuit, cid, name(cid), say)
             continue
+        if spec["kind"] == "stepper":
+            _stepper(circuit, cid, name(cid), say)
+            continue
+        if spec["kind"] == "keypad":
+            if not all(any(circuit.info(e)["role"] == "gpio" for e in circuit.nets[circuit.net(f"{cid}.{p}")]) for p in ("R1", "C1")):
+                say("no_signal", "warning", f"«{name(cid)}» no está unido a la placa.", cid, fix="Une R1 a R4 y C1 a C4 a ocho pines.")
+            continue
+        if spec["kind"] == "buzzer":
+            if circuit.driver(f"{cid}.S") is None:
+                say("no_signal", "warning", f"A «{name(cid)}» no le llega señal de la placa.", cid, fix="Une S a un pin y GND a su masa.")
+            continue
+        if spec["kind"] == "brushless":
+            _phases(circuit, cid, name(cid), say)
+            continue
+        if spec["kind"] == "solenoid":
+            _coil(circuit, cid, name(cid), say)
+            continue
+        if spec["kind"] == "sensor" and spec["sensor"]["device"] == "loadcell":
+            continue
         if spec["kind"] == "sensor" and not circuit.with_role(cid, "power"):
             _sensor(circuit, cid, name(cid), seen, say)
             continue
@@ -336,6 +428,8 @@ def _review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
             if other := next((o for o in circuit.nets[circuit.net(logic)] if o != logic and circuit.info(o)["role"] == "source"), None):
                 say("two_sources", "error", f"El pin 5V de «{name(cid)}» ya saca 5 V y está unido a {other}, que también los da.", cid,
                     fix="Quita ese cable, o quita el puente con `regulator` = 0.")
+        if spec["kind"] == "stepdriver":  # Antes de mirar la corriente: estos fallos son de cableado, la haya o no
+            _stepdriver(circuit, cid, name(cid), say)
         bad = next((e for e in circuit.with_role(cid, "power") if (f := circuit.feed(cid, e)) is None or not circuit.info(e)["min"] <= f[1] <= circuit.info(e)["max"]), None)
         power, ground = bad or circuit.with_role(cid, "power")[0], circuit.with_role(cid, "ground")[0]
         need, feed = circuit.info(power), circuit.feed(cid, power)
@@ -375,7 +469,7 @@ def review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
     silent = set()
     for cid, comp in data.components.items():
         kind = known.get(comp.type, {}).get("kind", "")
-        if kind in SILENT_KINDS or kind not in ("board", "battery", "motor", "sensor", "driver", "lcd", "servo"):
+        if kind in SILENT_KINDS or kind not in ("board", "battery", "motor", "sensor", "driver", "lcd", "servo", "stepper", "stepdriver", "brushless", "solenoid", "esc", "relay", "buzzer", "regulator", "charger", "keypad"):
             silent.add(cid)
     if not silent:
         return _review(data, doc)

@@ -1,0 +1,165 @@
+{
+ "componente": "Célula de carga de barra recta de 5 kg (tipo YZC-131 / TAL220B) con 4 cables",
+ "unidades": "mm",
+ "origen": "centro de la barra en planta (XY), cara inferior de la barra en Z=0; cara superior en Z=12.7; salida de cables hacia -X; flecha de carga en +X apuntando hacia -Z",
+ "medidas": {
+  "barra": [
+   80.0,
+   12.7,
+   12.7
+  ],
+  "agujeros_fijos_m5_x": [
+   -35.0,
+   -20.0
+  ],
+  "agujeros_fijos_m5_d": 5.0,
+  "agujeros_carga_m4_x": [
+   20.0,
+   35.0
+  ],
+  "agujeros_carga_m4_d": 4.0,
+  "largo_cables": 36.0
+ },
+ "limites": [
+  [
+   "x",
+   -80.0,
+   41.0
+  ],
+  [
+   "y",
+   -7.5,
+   7.5
+  ],
+  [
+   "z",
+   -0.8,
+   13.6
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "E+": {
+   "en": [
+    -76.0,
+    3.0,
+    6.35
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "E-": {
+   "en": [
+    -76.0,
+    1.0,
+    6.35
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "A-": {
+   "en": [
+    -76.0,
+    -1.0,
+    6.35
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "A+": {
+   "en": [
+    -76.0,
+    -3.0,
+    6.35
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -35.0,
+    0.0,
+    12.7
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    -20.0,
+    0.0,
+    12.7
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    20.0,
+    0.0,
+    12.7
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    35.0,
+    0.0,
+    12.7
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "YZC-131 especificaciones y colores de cable": "https://www.hestore.hu/prod_getfile.php?id=11740"
+ },
+ "estimado": [
+  "espesor y curvatura exacta de la resina blanca protectora sobre las galgas",
+  "recorrido exacto del mazo de cuatro cables acortado a 36 mm para el visor",
+  "geometría exacta del alivio en forma de 8 central",
+  "TAL220B hoja de datos y dimensiones (la dirección que citaba no existe: sin verificar)"
+ ]
+}

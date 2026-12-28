@@ -1,0 +1,26 @@
+{
+ "name": "Sensor de nivel de agua",
+ "kind": "sensor",
+ "about": "Placa de pistas que se mete en el agua: S sube cuanto más hondo. No la dejes siempre con corriente: se corroe.",
+ "size": [20.0, 71.1, 4.9],
+ "mass_g": 4,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 1, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 10, "outs": [{"pin": "S", "prop": "level", "volts": [0.0, 0.6], "of_supply": true}]},
+ "props": {
+  "level": {"default": 0, "min": 0, "max": 100, "unit": "%", "text": "Cuánto de la zona de pistas está bajo el agua"}
+ },
+ "pins": {
+  "S": {"role": "data", "at": [-2.54, 40.0, 2.87]},
+  "VCC": {"role": "power", "at": [0.0, 40.0, 2.87], "min": 3.3, "max": 5.5},
+  "GND": {"role": "ground", "at": [2.54, 40.0, 2.87]}
+ },
+ "figures": [
+  {"what": "Salida", "value": "de 0 V en seco a 0,6 de la alimentación sumergido del todo, en línea recta: supuesto", "assumed": true},
+  {"what": "Consumo", "value": "10 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "S, +, -. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

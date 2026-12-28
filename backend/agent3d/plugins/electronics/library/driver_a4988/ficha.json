@@ -1,0 +1,41 @@
+{
+ "name": "Controlador A4988 para paso a paso",
+ "kind": "stepdriver",
+ "about": "Cuenta pulsos: cada subida de STEP gira un micropaso hacia donde diga DIR. MS1 a MS3 eligen 1, 2, 4, 8 o 16 micropasos. Puentea RST con SLP. VMOT de 8 a 35 V para el motor y VDD de 3 a 5,5 V para la lógica. Pon `current` a lo que aguante tu motor.",
+ "size": [15.2, 20.3, 16.6],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 0, -1],
+ "joined": [["GND", "GND2"]],
+ "stepdriver": {"mode": "step", "supply": "VMOT", "min_V": 8.0, "idle_mA": 8},
+ "props": {
+  "current": {"default": 0.7, "min": 0.1, "max": 2, "unit": "A", "text": "Límite de corriente por bobina (su potenciómetro)"}
+ },
+ "pins": {
+  "EN": {"role": "signal", "at": [-6.35, 8.89, -8.5]},
+  "MS1": {"role": "signal", "at": [-6.35, 6.35, -8.5]},
+  "MS2": {"role": "signal", "at": [-6.35, 3.81, -8.5]},
+  "MS3": {"role": "signal", "at": [-6.35, 1.27, -8.5]},
+  "RST": {"role": "signal", "at": [-6.35, -1.27, -8.5]},
+  "SLP": {"role": "signal", "at": [-6.35, -3.81, -8.5]},
+  "STEP": {"role": "signal", "at": [-6.35, -6.35, -8.5]},
+  "DIR": {"role": "signal", "at": [-6.35, -8.89, -8.5]},
+  "VMOT": {"role": "power", "at": [6.35, 8.89, -8.5], "min": 8, "max": 35},
+  "GND": {"role": "ground", "at": [6.35, 6.35, -8.5]},
+  "2B": {"role": "output", "at": [6.35, 3.81, -8.5]},
+  "2A": {"role": "output", "at": [6.35, 1.27, -8.5]},
+  "1A": {"role": "output", "at": [6.35, -1.27, -8.5]},
+  "1B": {"role": "output", "at": [6.35, -3.81, -8.5]},
+  "VDD": {"role": "power", "at": [6.35, -6.35, -8.5], "min": 3.0, "max": 5.5},
+  "GND2": {"role": "ground", "at": [6.35, -8.89, -8.5]}
+ },
+ "figures": [
+  {"what": "Micropasos y resistencias internas", "value": "MS1 y MS3 con 100 kΩ a masa y MS2 con 50 kΩ; LLL entero, HLL 1/2, LHL 1/4, HHL 1/8, HHH 1/16", "source": "https://www.pololu.com/product/1182"},
+  {"what": "RST, STEP y DIR", "value": "no llevan resistencia; RST se puentea con SLP", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Tensiones y corriente", "value": "lógica de 3 a 5,5 V, motor de 8 a 35 V, cerca de 1 A por bobina sin disipador", "source": "https://www.pololu.com/product/1182"},
+  {"what": "EN y SLP sueltos", "value": "EN activo y SLP despierto: la página no lo dice", "assumed": true},
+  {"what": "Orden de los pines", "value": "el de los módulos tipo Pololu; comprueba el tuyo", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Consumo y peso", "value": "8 mA y 3 g", "assumed": true}
+ ]
+}

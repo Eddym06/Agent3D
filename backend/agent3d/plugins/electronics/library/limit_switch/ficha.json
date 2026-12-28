@@ -4,6 +4,7 @@
  "about": "Un interruptor que aprieta la pieza que empuje su palanca. Une COM a GND y NO a un pin con INPUT_PULLUP: apretado se lee 0. Origen en el centro de la base; la palanca queda arriba, hacia +Z, y los pines salen hacia -Z.",
  "size": [19.8, 6.4, 14],
  "mass_g": 1.6,
+ "solid": true,
  "rest": 5,
  "exit": [0, 0, -1],
  "props": {},

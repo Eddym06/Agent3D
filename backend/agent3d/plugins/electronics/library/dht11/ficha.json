@@ -1,0 +1,27 @@
+{
+ "name": "Sensor de temperatura y humedad DHT11",
+ "kind": "sensor",
+ "about": "El hermano sencillo del DHT22: da grados y humedad enteros por un solo hilo. Se ponen en sus ajustes. La placa tiene que bajar el hilo 18 ms para preguntarle.",
+ "size": [16.0, 35.0, 7.9],
+ "mass_g": 4,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "climate", "eye": {"at": [0, 0, 8], "way": [0, 0, 1]}, "idle_mA": 1.5, "start_us": 18000, "every_ms": 1000, "whole": true},
+ "props": {
+  "temp": {"default": 24, "min": 0, "max": 50, "unit": "°C", "text": "Temperatura del sitio"},
+  "humidity": {"default": 50, "min": 20, "max": 90, "unit": "%", "text": "Humedad del sitio"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-2.54, -21.0, 2.87], "min": 3.3, "max": 5.5},
+  "DATA": {"role": "data", "at": [0.0, -21.0, 2.87]},
+  "GND": {"role": "ground", "at": [2.54, -21.0, 2.87]}
+ },
+ "figures": [
+  {"what": "Señal de inicio, ritmo y márgenes", "value": "hilo abajo 18 ms o más, una medida por segundo, 0 a 50 °C y 20 a 90 %. Cifras habituales del DHT11, sin hoja abierta", "assumed": true},
+  {"what": "Duración de los bits y consumo", "value": "como el DHT22; 1,5 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "VCC, DATA, GND. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

@@ -4,6 +4,7 @@
  "about": "El motor clásico de juguete, de 3 a 6 V. Gira más con más tensión y se frena con la carga; cambiando los cables gira al revés. Origen en la cara por donde sale el eje, que mira a +Z.",
  "size": [20.1, 15.1, 38],
  "mass_g": 17.5,
+ "solid": true,
  "rest": 30,
  "exit": [0, 0, -1],
  "props": {},

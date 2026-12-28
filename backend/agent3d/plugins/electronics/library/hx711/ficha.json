@@ -1,0 +1,30 @@
+{
+ "name": "Amplificador HX711 para célula de carga",
+ "kind": "sensor",
+ "about": "Convierte lo que da una célula de carga en 24 bits. Célula a E+, E-, A- y A+; DT y SCK a dos pines. Antes de pesar hay que hacer la tara. La leen las librerías HX711.",
+ "size": [34.0, 21.0, 11.8],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "hx711", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 1.5},
+ "props": {},
+ "pins": {
+  "E+": {"role": "none", "at": [-14.8, 6.35, -8.5]},
+  "E-": {"role": "none", "at": [-14.8, 3.81, -8.5]},
+  "A-": {"role": "none", "at": [-14.8, 1.27, -8.5]},
+  "A+": {"role": "none", "at": [-14.8, -1.27, -8.5]},
+  "B-": {"role": "none", "at": [-14.8, -3.81, -8.5]},
+  "B+": {"role": "none", "at": [-14.8, -6.35, -8.5]},
+  "GND": {"role": "ground", "at": [14.8, 3.81, -8.5]},
+  "DT": {"role": "data", "at": [14.8, 1.27, -8.5]},
+  "SCK": {"role": "signal", "at": [14.8, -1.27, -8.5]},
+  "VCC": {"role": "power", "at": [14.8, -3.81, -8.5], "min": 2.7, "max": 5.5}
+ },
+ "figures": [
+  {"what": "Protocolo", "value": "24 bits al ritmo de SCK y 1 a 3 pulsos de más para la ganancia; 10 medidas por segundo, según la hoja de Avia, sin leerla ahora", "assumed": true},
+  {"what": "Lo que no hay", "value": "ruido, deriva ni el canal B; solo se calcula si la célula está en E+, E-, A+ y A-", "assumed": true},
+  {"what": "Consumo y peso", "value": "1,5 mA y 3 g", "assumed": true}
+ ]
+}

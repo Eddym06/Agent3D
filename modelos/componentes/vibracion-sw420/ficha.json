@@ -1,0 +1,131 @@
+{
+ "componente": "Módulo sensor de vibración SW-420 (PCB de 32 × 14 mm, cilindro SW-420 azul, comparador LM393, potenciómetro azul, 2 LED y 3 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); componentes en +Z (z = 1,6 mm), cápsula de vibración SW-420 tumbada en -Y y cabecera de 3 pines hacia +Y.",
+ "medidas": {
+  "placa": [
+   14.0,
+   32.0,
+   1.6
+  ],
+  "capsula_sw420_diam": 4.5,
+  "capsula_sw420_largo": 10.0,
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -7.5,
+   7.5
+  ],
+  [
+   "y",
+   -18.5,
+   25.5
+  ],
+  [
+   "z",
+   -1.2,
+   7.4
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "VCC": {
+   "en": [
+    -2.54,
+    25.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    0.0,
+    25.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "DO": {
+   "en": [
+    2.54,
+    25.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    0.0,
+    7.5,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "sensor": {
+   "en": [
+    0.0,
+    -13.6,
+    3.85
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr",
+  "led_do"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "comparador LM393 (TI)": "https://www.ti.com/lit/ds/symlink/lm393.pdf"
+ },
+ "estimado": [
+  "ubicación exacta del taladro Ø3 mm, pasivos SMD y longitud de los terminales doblados del cilindro SW-420",
+  "orden VCC/GND/DO en placa de 3 pines (cotejado en fuentes independientes)",
+  "dimensiones y pinout módulo SW-420 (la dirección que citaba no existe: sin verificar)",
+  "lógica y uso SW-420 (la dirección que citaba no existe: sin verificar)"
+ ]
+}

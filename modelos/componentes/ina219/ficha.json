@@ -1,0 +1,166 @@
+{
+ "componente": "Módulo sensor bidireccional de corriente y tensión I2C INA219 con borna",
+ "unidades": "mm",
+ "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; componentes y borna en +Z; tira de 6 pines saliendo hacia -Z",
+ "medidas": {
+  "placa": [
+   25.5,
+   22.3,
+   1.6
+  ],
+  "paso_pines": 2.54,
+  "shunt_r100": [
+   6.3,
+   3.2,
+   0.7
+  ],
+  "borna_2p": [
+   7.4,
+   6.8,
+   8.2
+  ],
+  "agujeros_montaje_d": 2.8
+ },
+ "limites": [
+  [
+   "x",
+   -13.5,
+   13.5
+  ],
+  [
+   "y",
+   -12.0,
+   12.0
+  ],
+  [
+   "z",
+   -9.0,
+   10.5
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "VCC": {
+   "en": [
+    -6.35,
+    -8.4,
+    -8.5
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "GND": {
+   "en": [
+    -3.81,
+    -8.4,
+    -8.5
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "SCL": {
+   "en": [
+    -1.27,
+    -8.4,
+    -8.5
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "SDA": {
+   "en": [
+    1.27,
+    -8.4,
+    -8.5
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "VIN-": {
+   "en": [
+    3.81,
+    -8.4,
+    -8.5
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "VIN+": {
+   "en": [
+    6.35,
+    -8.4,
+    -8.5
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -9.5,
+    7.6,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    9.5,
+    7.6,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "INA219 hoja de datos oficial (Texas Instruments)": "https://www.ti.com/lit/ds/symlink/ina219.pdf"
+ },
+ "estimado": [
+  "ubicación exacta de los dos agujeros de montaje de 2.8 mm",
+  "dimensiones de la borna verde de tornillo de 3.5 mm de paso",
+  "trazado exacto de pistas y pasivos SMD",
+  "módulo INA219 dimensiones 25.5x22.3 mm y borna (la dirección que citaba no existe: sin verificar)"
+ ]
+}

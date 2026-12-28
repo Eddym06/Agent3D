@@ -1,0 +1,19 @@
+{
+ "name": "Interruptor basculante",
+ "kind": "device",
+ "about": "Dos bornes. `closed` = 1 lo cierra (posición I). Ponlo entre el positivo de las pilas y lo que alimentes.",
+ "size": [16.0, 10.8, 15.8],
+ "mass_g": 2.5,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 0, -1],
+ "base": "switch",
+ "pins": {
+  "1": {"role": "none", "at": [-3.6, 0, 0.0]},
+  "2": {"role": "none", "at": [3.6, 0, 0.0]}
+ },
+ "figures": [
+  {"what": "Valores", "value": "3 A; 50 mOhm cerrado, los corrientes en este tamaño", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo, 2,5 g", "assumed": true}
+ ]
+}

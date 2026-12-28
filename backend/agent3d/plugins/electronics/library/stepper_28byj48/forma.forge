@@ -1,0 +1,30 @@
+forgedown 1
+// @título: Motor paso a paso 28BYJ-48 (comprado), con su eje articulado
+// @montaje: Origen en la cara trasera; el eje sale a 8 mm del centro hacia +Y y mira a +Z. Dos orejas con agujeros de 4,2 mm a 35 mm, en x = ±17,5. Deja sitio por -Y para la tapa y los cables.
+// @caras: cuerpo.frente (cara del eje, z = 19), eje.salida (eje de 5 mm con dos planos a 3 mm).
+// @tornillos: Dos M4 en las orejas, en x = ±17,5.
+// @nota: La junta giro es su eje, sin topes. Une `drives` a ella con scale = 1.
+assembly "Motor 28BYJ-48" {
+  piece cuerpo "Motor 28BYJ-48" {
+    supply buy
+    material steel
+    weighs 33 g
+    lata    = add cylinder d 28 mm h 19 mm at [0, 0, 0] mm
+    orejas  = add box [42, 7, 1] mm at [0, 0, 18] mm
+    tapa    = add box [14.6, 4, 16] mm at [0, -15, 0] mm
+    cables  = add box [14, 26.3, 2] mm at [0, -29.15, 0] mm
+    pasos   = cut cylinder d 4.2 mm h 6 mm at [[-17.5, 0, 16], [17.5, 0, 16]] mm
+    alojo   = cut cylinder d 5.6 mm h 8 mm at [0, 8, 12] mm
+    frente  = mount face dir z at [0, 0, 19] mm
+  }
+  piece eje "Eje del motor" {
+    supply buy
+    material steel
+    weighs 1 g
+    barra   = add cylinder d 5 mm h 16 mm at [0, 8, 12.5] mm
+    salida  = mount axis d 5 mm at [0, 8, 28.5] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 8, 19] mm axis z
+}

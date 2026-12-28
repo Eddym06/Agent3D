@@ -1,0 +1,27 @@
+{
+ "name": "Módulo Bluetooth HC-05",
+ "kind": "sensor",
+ "about": "Puente serie inalámbrico a 9600 baudios. TXD a un pin de entrada y RXD a uno de salida (en el montaje real, con un divisor: RXD es de 3,3 V). Lo que escribe el programa aparece en el panel; `send` es lo que manda el teléfono.",
+ "size": [15.8, 46.0, 5.1],
+ "mass_g": 4,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "bluetooth", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 30, "baud": 9600},
+ "props": {
+  "send": {"default": "", "text": "Texto que manda el teléfono"}
+ },
+ "pins": {
+  "STATE": {"role": "none", "at": [-6.35, -27.2, 2.87]},
+  "RXD": {"role": "signal", "at": [-3.81, -27.2, 2.87]},
+  "TXD": {"role": "data", "at": [-1.27, -27.2, 2.87]},
+  "GND": {"role": "ground", "at": [1.27, -27.2, 2.87]},
+  "VCC": {"role": "power", "at": [3.81, -27.2, 2.87], "min": 3.6, "max": 6.0},
+  "EN": {"role": "none", "at": [6.35, -27.2, 2.87]}
+ },
+ "figures": [
+  {"what": "Puerto", "value": "9600 8N1, el de fábrica; sin comandos AT ni emparejamiento: se da por conectado", "assumed": true},
+  {"what": "Consumo y peso", "value": "30 mA y 4 g", "assumed": true}
+ ]
+}

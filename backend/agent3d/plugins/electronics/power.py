@@ -12,9 +12,11 @@ from typing import Any
 
 import numpy as np
 
+from .actuators import Brushless, Charger, Esc, Regulator, Relay
 from .net import Circuit, logic_volts
 from .parts import Battery, Bridge, Motor, Servo
-from .senses import Sensor
+from .senses import Current, Sensor
+from .steppers import StepDriver
 
 LEAK = 1e-7  # S a la referencia: lo que queda suelto acaba en 0 V
 FEED_OHMS = {5: 0.1, 3.3: 0.5}  # salidas de una placa alimentada por USB
@@ -68,6 +70,11 @@ def solve(count: int, branches: list[Branch]) -> tuple[np.ndarray, list[float]]:
     return v, [float(v[x.a] - v[x.b] - x.volts) / x.ohms if x.on else 0.0 for x in branches]
 
 
+def fed_pin(spec: dict[str, Any]) -> str | None:
+    """Por qué pin se alimenta un sensor."""
+    return next((x for x in ("VCC", "VIN", "5V", "3V3") if spec["pins"].get(x, {}).get("role") == "power"), None)
+
+
 @dataclass
 class Grid:
     """El circuito de potencia de un montaje. `parts` son los componentes vivos: aquí se les pregunta y se les cuenta."""
@@ -83,7 +90,7 @@ class Grid:
         self.inputs: dict[str, str | None] = {}  # entrada de un puente → pin de placa que manda en ella
         self.loads: list[str] = []  # pines de placa que alimentan algo directamente
         for cid, part in self.parts.items():
-            if isinstance(part, Bridge):
+            if isinstance(part, Bridge | Relay):
                 self.inputs |= {end: c.driver(end) for end in c.with_role(cid, "signal")}
         for ends in c.nets.values():
             if any(c.info(e)["role"] in ("motor", "output") for e in ends):
@@ -115,10 +122,31 @@ class Grid:
         for cid, part in self.parts.items():
             if isinstance(part, Battery):
                 part.drain(flows.get((cid, ""), 0.0), self.between(f"{cid}.POS", f"{cid}.NEG"), seconds)
+            elif isinstance(part, Esc):
+                part.volts = self.between(f"{cid}.VBAT", f"{cid}.GBAT")
+            elif isinstance(part, Brushless):
+                continue  # Lo alimenta su variador
+            elif isinstance(part, Relay):
+                part.volts = self.between(f"{cid}.VCC", f"{cid}.GND")
+                part.decide(self._seen(f"{cid}.IN", mixes[0][0]))
+            elif isinstance(part, Regulator):
+                part.volts, part.out = self.between(f"{cid}.IN+", f"{cid}.IN-"), self.between(f"{cid}.OUT+", f"{cid}.OUT-")
+                part.amps = abs(flows.get((cid, "out"), 0.0))
+            elif isinstance(part, Charger):
+                part.volts, part.cell = self.between(f"{cid}.IN+", f"{cid}.IN-"), self.between(f"{cid}.B+", f"{cid}.B-")
+                part.amps = abs(flows.get((cid, "out"), 0.0))
             elif isinstance(part, Motor):
                 part.feel(flows.get((cid, ""), 0.0), self.between(f"{cid}.M1", f"{cid}.M2"), sum(s for levels, s in mixes if self._closed(cid, levels)))
-            elif isinstance(part, Servo) or isinstance(part, Sensor) and "VCC" in self.circuit.spec(cid)["pins"]:
+                if part.cpr:
+                    part.vcc = self.between(f"{cid}.VCC", f"{cid}.GND")
+            elif isinstance(part, Servo):
                 part.volts = self.between(f"{cid}.VCC", f"{cid}.GND")
+            elif isinstance(part, Sensor) and (fed := fed_pin(self.circuit.spec(cid))):
+                part.volts = self.between(f"{cid}.{fed}", f"{cid}.GND")
+                if isinstance(part, Current):
+                    part.amps, part.bus = flows.get((cid, "shunt"), 0.0), self.between(f"{cid}.VIN-", f"{cid}.GND")
+            elif isinstance(part, StepDriver):
+                part.volts = self.between(f"{cid}.{part.supply[0]}", f"{cid}.{part.supply[1]}")
             elif isinstance(part, Bridge):
                 part.volts, part.logic = self.between(f"{cid}.{part.spec['supply']}", f"{cid}.GND"), self.between(f"{cid}.{part.spec['logic']}", f"{cid}.GND")
                 part.amps = {out: flows.get((cid, out), 0.0) for out in part.outs}
@@ -143,6 +171,13 @@ class Grid:
         mates = [self.circuit.info(o)["role"] for o in self.circuit.nets[self.circuit.net(end)] if o != end]
         return 1 if "source" in mates else 0 if "ground" in mates else default
 
+    def _seen(self, end: str, levels: Levels) -> int | None:
+        """Lo que hay en una entrada: el pin de placa que la manda, la tensión fija a la que esté unida o, suelta, nada."""
+        if (driver := self.inputs.get(end)) is not None:
+            return levels.get(driver)
+        mates = [self.circuit.info(o)["role"] for o in self.circuit.nets[self.circuit.net(end)] if o != end]
+        return 1 if "source" in mates else 0 if "ground" in mates else None
+
     def _order(self, cid: str, part: Bridge, out: str, levels: Levels) -> int | None:
         """Qué hace una salida del puente: 1 arriba, 0 abajo, None suelta."""
         if out not in part.outs or not part.works:
@@ -165,10 +200,38 @@ class Grid:
             pin = lambda name, cid=cid: at[f"{cid}.{name}"]  # noqa: E731
             if isinstance(part, Battery):
                 x.append(Branch(pin("NEG"), pin("POS"), part.ohms, -part.emf, tag=(cid, "")))
+            elif isinstance(part, Esc):
+                lean.append((Branch(pin("VBAT"), pin("GBAT"), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.VBAT", f"{cid}.GBAT"))
+                x.append(Branch(pin("GND"), pin("5V"), 0.5, -min(5.0, max(0.0, self.between(f"{cid}.VBAT", f"{cid}.GBAT") - 1.0)), diode=True))
+            elif isinstance(part, Brushless):
+                continue
+            elif isinstance(part, Relay):
+                part.decide(self._seen(f"{cid}.IN", levels))
+                x.append(Branch(pin("COM"), pin(part.closed), 0.05, 0.0))
+                lean.append((Branch(pin("VCC"), pin("GND"), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.VCC", f"{cid}.GND"))
+            elif isinstance(part, Regulator):
+                lean.append((Branch(pin("IN+"), pin("IN-"), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.IN+", f"{cid}.IN-"))
+                fed = self.between(f"{cid}.IN+", f"{cid}.IN-")
+                part.volts = fed
+                x.append(Branch(pin("OUT-"), pin("OUT+"), 0.05, -part.target, diode=True, tag=(cid, "out")))
+            elif isinstance(part, Charger):
+                part.volts = self.between(f"{cid}.IN+", f"{cid}.IN-")
+                lean.append((Branch(pin("IN+"), pin("IN-"), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.IN+", f"{cid}.IN-"))
+                if part.powered:
+                    x.append(Branch(pin("B-"), pin("B+"), part.ohms, -part.spec["full_V"], diode=True, tag=(cid, "out")))
             elif isinstance(part, Motor):
                 x.append(Branch(pin("M1"), pin("M2"), part.ohms, part.k * part.speed, tag=(cid, "")))
-            elif isinstance(part, Servo) or isinstance(part, Sensor) and part.wants:
+                if part.cpr:
+                    lean.append((Branch(pin("VCC"), pin("GND"), 1e6, tag=(cid, "encoder")), part.wants / 1000, f"{cid}.VCC", f"{cid}.GND"))
+            elif isinstance(part, Servo):
                 lean.append((Branch(pin("VCC"), pin("GND"), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.VCC", f"{cid}.GND"))
+            elif isinstance(part, Sensor):
+                if isinstance(part, Current):
+                    x.append(Branch(pin("VIN+"), pin("VIN-"), 0.1, 0.0, tag=(cid, "shunt")))
+                if part.wants and (fed := fed_pin(c.spec(cid))):
+                    lean.append((Branch(pin(fed), pin("GND"), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.{fed}", f"{cid}.GND"))
+            elif isinstance(part, StepDriver):
+                lean.append((Branch(pin(part.supply[0]), pin(part.supply[1]), 1e6, tag=(cid, "")), part.wants / 1000, f"{cid}.{part.supply[0]}", f"{cid}.{part.supply[1]}"))
             elif isinstance(part, Bridge):
                 s, ground, supply, logic = part.spec, pin("GND"), pin(part.spec["supply"]), pin(part.spec["logic"])
                 lean.append((Branch(supply, ground, 1e6, tag=(cid, "idle")), s["idle_mA"] / 1000, f"{cid}.{s['supply']}", f"{cid}.GND"))

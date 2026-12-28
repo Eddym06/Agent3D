@@ -1,0 +1,26 @@
+{
+ "name": "Célula de carga de 5 kg",
+ "kind": "sensor",
+ "about": "Barra que mide peso: se atornilla fija por un extremo y se carga en el otro. Cuatro hilos al HX711: rojo E+, negro E-, blanco A- y verde A+. `mass` es lo que carga, en gramos.",
+ "size": [116.0, 12.9, 14.0],
+ "mass_g": 32,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "loadcell", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 0},
+ "props": {
+  "mass": {"default": 0, "min": -5000, "max": 5000, "unit": "g", "text": "Lo que carga"}
+ },
+ "pins": {
+  "E+": {"role": "none", "at": [-76.0, 3.0, 6.35]},
+  "E-": {"role": "none", "at": [-76.0, 1.0, 6.35]},
+  "A-": {"role": "none", "at": [-76.0, -1.0, 6.35]},
+  "A+": {"role": "none", "at": [-76.0, -3.0, 6.35]}
+ },
+ "figures": [
+  {"what": "Sensibilidad", "value": "1 mV/V a 5 kg, la habitual: calíbrala con un peso conocido", "assumed": true},
+  {"what": "Colores de los hilos", "value": "rojo E+, negro E-, blanco A-, verde A+: cambian entre marcas", "assumed": true},
+  {"what": "Peso y medidas", "value": "32 g; 80 × 12,7 × 12,7 mm", "assumed": true}
+ ]
+}

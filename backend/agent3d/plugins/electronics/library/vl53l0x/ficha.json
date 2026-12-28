@@ -1,0 +1,28 @@
+{
+ "name": "Sensor de distancia láser VL53L0X",
+ "kind": "sensor",
+ "about": "Mide a qué distancia está lo que tiene delante (+Z), hasta unos 2 m, por I2C (0x29). Sin nada a tiro, las librerías leen 8190. No simula el cono ni el color de lo que mira.",
+ "size": [25.0, 19.2, 5.3],
+ "mass_g": 1.5,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "vl53l0x", "eye": {"at": [0, 2.45, 3], "way": [0, 0, 1]}, "idle_mA": 19, "address": 41},
+ "props": {
+  "address": {"default": 41, "min": 41, "max": 41, "unit": "", "text": "Dirección I2C (0x29)"}
+ },
+ "pins": {
+  "VIN": {"role": "power", "at": [-6.35, -13.9, -1.27], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-3.81, -13.9, -1.27]},
+  "SCL": {"role": "bus", "at": [-1.27, -13.9, -1.27], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [1.27, -13.9, -1.27], "bus": "sda"},
+  "GPIO1": {"role": "none", "at": [3.81, -13.9, -1.27]},
+  "XSHUT": {"role": "none", "at": [6.35, -13.9, -1.27]}
+ },
+ "figures": [
+  {"what": "Lo que lee la librería de Pololu", "value": "identificación 0xEE, el arranque y 16 bits de distancia en milímetros", "source": "https://raw.githubusercontent.com/pololu/vl53l0x-arduino/master/VL53L0X.cpp"},
+  {"what": "Alcance", "value": "hasta 2 m con un solo rayo, sin ruido ni cambio de dirección I2C", "assumed": true},
+  {"what": "Consumo y peso", "value": "19 mA y 1,5 g", "assumed": true}
+ ]
+}

@@ -1,0 +1,173 @@
+{
+ "componente": "motor brushless 2212 de rotor exterior con bobinas visibles, cruceta de montaje y tres cables con conector bala",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior de la cruceta de montaje; el eje sale hacia +Z y los tres cables de fase salen hacia -Y",
+ "medidas": {
+  "cuerpo_diametro": 27.8,
+  "cuerpo_alto": 27.0,
+  "alto_total": 41.5,
+  "eje_diametro": 3.17,
+  "cruceta_envergadura": 42.0,
+  "agujeros_cruceta_radio": 15.0,
+  "agujero_diametro": 3.2
+ },
+ "limites": [
+  [
+   "x",
+   -21.5,
+   21.5
+  ],
+  [
+   "y",
+   -36.5,
+   21.5
+  ],
+  [
+   "z",
+   -0.2,
+   41.8
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "rotor": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "U": {
+   "en": [
+    -6.5,
+    -35.0,
+    4.0
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "V": {
+   "en": [
+    0.0,
+    -35.0,
+    4.0
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "W": {
+   "en": [
+    6.5,
+    -35.0,
+    4.0
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "salida": {
+   "en": [
+    0,
+    0,
+    41.5
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_1": {
+   "en": [
+    10.61,
+    10.61,
+    2.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    -10.61,
+    10.61,
+    2.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    -10.61,
+    -10.61,
+    2.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    10.61,
+    -10.61,
+    2.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [
+  {
+   "nodo": "rotor",
+   "gira": [
+    0,
+    0,
+    1
+   ],
+   "de": 0,
+   "a": 360
+  }
+ ],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "peso 47-53 g, 2S-3S LiPo, 12-13 A max": "https://www.ifuturetech.org/product/a2212-1000kv-brushless-motor/"
+ },
+ "estimado": [
+  "envergadura exacta de la cruceta X (42 mm, taladros M3 a radio 15 mm)",
+  "longitud de los tres cables de fase hasta los conectores bala de 3,5 mm",
+  "diámetro Ø27,8 mm, alto cuerpo ~27 mm, eje Ø3,17 mm, alto total ~42 mm (la dirección que citaba no existe: sin verificar)"
+ ]
+}

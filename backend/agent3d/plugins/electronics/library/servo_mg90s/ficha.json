@@ -4,6 +4,7 @@
  "about": "Servo pequeño de 180° con engranajes de metal: más par que el SG90 en el mismo tamaño. Origen en el eje de salida, a la altura de la tapa; el eje mira a +Z y el cuerpo sigue hacia +X.",
  "size": [22.8, 12.2, 28.5],
  "mass_g": 13.4,
+ "solid": true,
  "rest": 23,
  "exit": [-1, 0, 0],
  "props": {

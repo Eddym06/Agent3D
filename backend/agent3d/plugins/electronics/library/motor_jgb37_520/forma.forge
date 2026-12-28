@@ -1,0 +1,29 @@
+forgedown 1
+// @título: Motorreductor JGB37-520 con encoder (comprado), con su eje articulado
+// @montaje: Origen en la cara de la reductora, en su centro; el eje sale 7 mm hacia +Y y mira a +Z. Cuerpo de Ø37 mm: hueco de 38 mm. Deja sitio por -Y junto a la cola para los hilos.
+// @caras: cuerpo.frente (cara del eje), eje.salida (eje en D de 6 mm).
+// @tornillos: Seis M3 en la cara del eje, en una circunferencia de 31 mm, 5 mm de hondo.
+// @nota: La junta giro es su eje, sin topes. Une `drives` a ella con scale = 1: la reductora ya va dentro.
+assembly "Motor JGB37-520" {
+  piece cuerpo "Motor JGB37-520" {
+    supply buy
+    material steel
+    weighs 144 g
+    reductora = add cylinder d 37 mm h 24 mm at [0, 0, -24] mm
+    motor     = add cylinder d 33 mm h 34 mm at [0, 0, -58] mm
+    resalte   = add cylinder d 12 mm h 5 mm at [0, 7, 0] mm
+    tornillos = cut cylinder d 3 mm h 6 mm at [[13.42, 7.75, -5], [0, 15.5, -5], [-13.42, 7.75, -5], [-13.42, -7.75, -5], [0, -15.5, -5], [13.42, -7.75, -5]] mm
+    paso      = cut cylinder d 6.4 mm h 12 mm at [0, 7, -6] mm
+    frente    = mount face dir z at [0, 0, 0] mm
+  }
+  piece eje "Eje del motor" {
+    supply buy
+    material steel
+    weighs 6 g
+    barra   = add cylinder d 6 mm h 22 mm at [0, 7, -6] mm
+    salida  = mount axis d 6 mm at [0, 7, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 7, 0] mm axis z
+}

@@ -1,0 +1,31 @@
+{
+ "name": "Lector RFID RC522 (13,56 MHz)",
+ "kind": "sensor",
+ "about": "Lee tarjetas MIFARE por SPI: SDA es su selección (CS), y MOSI, MISO y SCK van a los pines SPI de la placa (11, 12 y 13 en un Uno). Se alimenta a 3,3 V, nunca a 5. La librería MFRC522 lee el número de la tarjeta. Solo placas AVR; no lee ni escribe los bloques.",
+ "size": [40.0, 68.9, 5.5],
+ "mass_g": 8,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "rc522", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 26},
+ "props": {
+  "card": {"default": 0, "min": 0, "max": 1, "unit": "", "text": "1: hay una tarjeta delante"},
+  "uid": {"default": "DE AD BE EF", "text": "Número de la tarjeta, cuatro bytes en hexadecimal"}
+ },
+ "pins": {
+  "SDA": {"role": "data", "at": [-8.89, -38.8, 2.87]},
+  "SCK": {"role": "signal", "at": [-6.35, -38.8, 2.87]},
+  "MOSI": {"role": "signal", "at": [-3.81, -38.8, 2.87]},
+  "MISO": {"role": "data", "at": [-1.27, -38.8, 2.87]},
+  "IRQ": {"role": "none", "at": [1.27, -38.8, 2.87]},
+  "GND": {"role": "ground", "at": [3.81, -38.8, 2.87]},
+  "RST": {"role": "none", "at": [6.35, -38.8, 2.87]},
+  "3V3": {"role": "power", "at": [8.89, -38.8, 2.87], "min": 2.5, "max": 3.6}
+ },
+ "figures": [
+  {"what": "Registros y órdenes", "value": "FIFO, CRC, REQA, anticolisión, selección y alto, según la hoja del MFRC522 de NXP, sin leerla ahora", "assumed": true},
+  {"what": "Tarjeta", "value": "MIFARE Classic de 1 K con número de 4 bytes", "assumed": true},
+  {"what": "Consumo y peso", "value": "26 mA y 8 g", "assumed": true}
+ ]
+}

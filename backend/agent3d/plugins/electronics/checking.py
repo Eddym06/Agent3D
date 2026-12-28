@@ -68,8 +68,10 @@ def glb_boxes(path: Path) -> tuple[dict[str, tuple[list[float], list[float]]], d
         for p in j["meshes"][n["mesh"]]["primitives"] if "mesh" in n else []:
             a = j["accessors"][p["attributes"]["POSITION"]]
             triangles += j["accessors"][p["indices"]]["count"] // 3 if "indices" in p else a["count"] // 3
+            # Las posiciones comprimidas declaran sus límites en enteros, antes de normalizar
+            unit = 32767 if a.get("normalized") and a.get("componentType") == 5122 and max(abs(v) for v in [*a["min"], *a["max"]]) > 1.0001 else 1
             for k in range(3):
-                ends = [at[k] + scale[k] * a[side][k] for side in ("min", "max")]
+                ends = [at[k] + scale[k] * a[side][k] / unit for side in ("min", "max")]
                 lo[k], hi[k] = min(lo[k], *ends), max(hi[k], *ends)
         for child in n.get("children", []):
             clo, chi = walk(child, at, scale)
@@ -130,10 +132,13 @@ def model(r: Report, spec: dict, path: Path) -> tuple[list[float], list[float]] 
         return None
     r.check(path.stat().st_size <= MAX_KB.get(spec["kind"], 700) * 1024 and triangles <= 80_000, f"modelo: {triangles} triángulos", f"el modelo pesa demasiado: {path.stat().st_size // 1024} kB y {triangles} triángulos")
     kind = spec["kind"]
-    need = {"servo": ["eje", "brazo"], "motor": ["eje"]}.get(kind, [])
+    need = {"servo": ["eje", "brazo"], "motor": ["eje"], "stepper": ["eje"], "brushless": ["rotor"], "solenoid": ["embolo"]}.get(kind, [])
     if kind == "battery":
-        need = [f"celda_{i + 1}" for i in range(spec["battery"]["count"])]
-        need += [f"contactos_{c}" for c in spec["battery"]["configs"]] if len(spec["battery"]["configs"]) > 1 else []
+        # Solo las pilas AA se ponen aparte en sus sitios; las demás van dibujadas en el modelo
+        need = []
+        if {"alcalina", "nimh"} & set(spec["battery"]["cells"]):
+            need = [f"celda_{i + 1}" for i in range(spec["battery"]["count"])]
+            need += [f"contactos_{c}" for c in spec["battery"]["configs"]] if len(spec["battery"]["configs"]) > 1 else []
     if kind == "lcd":
         need = ["pantalla"]
         r.check(_drawable(path), "modelo: se puede dibujar en su pantalla", "la malla de `pantalla` no tiene coordenadas de textura: la aplicación no puede escribir en ella")
@@ -194,7 +199,7 @@ def mounting(r: Report, name: str, spec: dict, body: tuple[list[float], list[flo
     if r.check(not loose, "montaje: piezas compradas y con peso", f"sin `supply buy` o sin `weighs`: {', '.join(loose)}"):
         grams = sum(float(p.settings["weighs"]) * p.body.shape.volume * 1e-6 for p in built.pieces)
         r.check(abs(grams - spec["mass_g"]) <= 0.02 * spec["mass_g"], f"montaje: pesa {grams:.1f} g", f"las piezas suman {grams:.1f} g y la ficha dice {spec['mass_g']} g")
-    if spec["kind"] in ("servo", "motor"):
+    if spec["kind"] in ("servo", "motor", "stepper", "brushless", "solenoid"):
         r.check(len(built.joints) >= 1, "montaje: tiene su eje articulado", "falta la junta del eje: es lo que mueve la lógica")
     if body:
         box = built.pieces[0].body.shape.bounding_box()

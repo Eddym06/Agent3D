@@ -1,0 +1,30 @@
+{
+ "name": "Sensor de presión y temperatura BMP280",
+ "kind": "sensor",
+ "about": "Presión y temperatura por I2C. Dirección 118 (0x76) con SDO a masa, que es lo habitual; la librería de Adafruit espera 0x77: pásale 0x76 en begin().",
+ "size": [15.2, 11.5, 11.2],
+ "mass_g": 2,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "bmp280", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 0.8, "address": 118},
+ "props": {
+  "address": {"default": 118, "min": 118, "max": 119, "unit": "", "text": "Dirección I2C: 118 (0x76) o 119 (0x77)"},
+  "temp": {"default": 22, "min": -40, "max": 85, "unit": "°C", "text": "Temperatura del sitio"},
+  "hpa": {"default": 1013.25, "min": 300, "max": 1100, "unit": "hPa", "text": "Presión del aire"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-6.35, -3.8, -8.5], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-3.81, -3.8, -8.5]},
+  "SCL": {"role": "bus", "at": [-1.27, -3.8, -8.5], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [1.27, -3.8, -8.5], "bus": "sda"},
+  "CSB": {"role": "none", "at": [3.81, -3.8, -8.5]},
+  "SDO": {"role": "none", "at": [6.35, -3.8, -8.5]}
+ },
+ "figures": [
+  {"what": "Registros que lee la librería", "value": "identificación, doce coeficientes, presión y temperatura de 20 bits", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_BMP280_Library/master/Adafruit_BMP280.cpp"},
+  {"what": "Coeficientes y fórmulas", "value": "los de ejemplo de la hoja de Bosch, sin leerla ahora; sin filtro, sobremuestreo ni ruido", "assumed": true},
+  {"what": "Consumo y peso", "value": "0,8 mA y 2 g", "assumed": true}
+ ]
+}

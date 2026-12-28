@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Controlador ULN2003 para paso a paso (comprado)
+// @montaje: Se atornilla por sus cuatro esquinas. La forma es su caja envolvente (35 × 32 × 11.43 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (-14.5, -13), (14.5, -13), (14.5, 13), (-14.5, 13).
+assembly "Controlador ULN2003 para paso a paso" {
+  piece cuerpo "Controlador ULN2003 para paso a paso" {
+    supply buy
+    material abs
+    weighs 7 g
+    caja    = add box [35, 32, 11.43] mm at [0, 0, -1] mm
+    pasos   = cut cylinder d 3 mm h 13.43 mm at [[-14.5, -13, -2], [14.5, -13, -2], [14.5, 13, -2], [-14.5, 13, -2]] mm
+    base    = mount face dir -z at [0, 0, -1] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

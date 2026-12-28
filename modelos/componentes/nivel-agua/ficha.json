@@ -1,0 +1,40 @@
+{
+ "componente": "Sensor analógico de nivel de agua / lluvia (PCB roja de 62 × 20 mm, 10 pistas paralelas expuestas de 40 × 16 mm, transistor NPN, LED y 3 pines S/+/-)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); pistas expuestas y SMD en +Z (z = 1,6 mm), taladros Ø3 mm en +Y y cabecera de 3 pines hacia +Y hasta y = +40 mm.",
+ "medidas": {
+  "placa": [20.0, 62.0, 1.6],
+  "zona_deteccion": [16.0, 40.0],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  ["x", -10.5, 10.5],
+  ["y", -31.5, 40.5],
+  ["z", -1.2, 5.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "pines": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "S": { "en": [-2.54, 40.0, 2.87], "sale": [0, 1, 0] },
+  "VCC": { "en": [0.0, 40.0, 2.87], "sale": [0, 1, 0] },
+  "GND": { "en": [2.54, 40.0, 2.87], "sale": [0, 1, 0] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-7.0, 24.5, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [7.0, 24.5, 1.6], "mira": [0, 0, 1] },
+  "sonda": { "en": [0, -8.5, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["led_pwr"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "dimensiones y tensión (módulo genérico)": "https://www.ebay.com/itm/254791848050",
+  "pinout S/+/- y principio de medida": "https://www.digikey.es/es/maker/tutorials/2023/how-to-interface-a-water-level-sensor-with-arduino"
+ },
+ "estimado": [
+  "posición exacta de los 2 taladros Ø3 mm (±7,0, 24,5) y disposición de los SMD en la zona superior",
+  "ancho y paso exacto de las 10 pistas paralelas dentro de los 40 × 16 mm"
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "name": "Motorreductor N20 con encoder (genérico)",
+ "kind": "motor",
+ "about": "Motor pequeño con reductora 100:1 y encoder Hall en la cola. M1 y M2 lo mueven; VCC y GND alimentan el encoder y A y B dan la cuadratura. El orden de sus seis pines es de tienda: compruébalo en el tuyo. Origen en la cara por donde sale el eje (+Z).",
+ "size": [13.2, 15.3, 41.2],
+ "mass_g": 12,
+ "solid": true,
+ "rest": 30,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "motor": {"volts": 6.0, "rpm": 330, "idle_mA": 150, "stall_mA": 1500, "min_V": 1.5, "max_V": 9.0, "inertia_gcm2": 500, "encoder": {"ppr": 7, "gear": 100, "idle_mA": 10}},
+ "props": {
+  "ppr": {"default": 7, "min": 3, "max": 11, "unit": "", "text": "Pulsos del encoder por vuelta del motor: mira los de tu variante (3 o 7 son los corrientes)"}
+ },
+ "pins": {
+  "M1": {"role": "motor", "at": [-5.0, -9.6, -29.6]},
+  "GND": {"role": "ground", "at": [-3.0, -9.6, -29.6]},
+  "A": {"role": "data", "at": [-1.0, -9.6, -29.6]},
+  "B": {"role": "data", "at": [1.0, -9.6, -29.6]},
+  "VCC": {"role": "power", "at": [3.0, -9.6, -29.6], "min": 3.3, "max": 5.5},
+  "M2": {"role": "motor", "at": [5.0, -9.6, -29.6]}
+ },
+ "figures": [
+  {"what": "Velocidad y corrientes", "value": "330 rpm, 150 mA sin carga y 1,5 A bloqueado a 6 V. Son de un N20 100:1 de Pololu; el genérico puede dar otras", "assumed": true},
+  {"what": "Reducción y pulsos", "value": "100:1 y 7 pulsos por vuelta del motor: 2800 flancos por vuelta del eje de salida", "assumed": true},
+  {"what": "Orden de los pines", "value": "M1, GND, A, B, VCC, M2. Es el de tienda; hay genéricos con GND y VCC al revés", "assumed": true},
+  {"what": "Encoder", "value": "de 3,3 a 5 V y 10 mA; A adelanta a B cuando M1 está por encima de M2; las salidas dan la tensión de VCC", "assumed": true},
+  {"what": "Inercia, medidas y peso", "value": "500 g·cm² en el eje de salida, 12 g y las medidas del tamaño N20", "assumed": true}
+ ]
+}

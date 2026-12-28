@@ -1,0 +1,28 @@
+{
+ "name": "Sensor de llama",
+ "kind": "sensor",
+ "about": "Fototransistor de infrarrojo con comparador. Con una llama cerca AO baja y DO cae a 0. Cuánta llama ve se pone en sus ajustes.",
+ "size": [14.0, 50.4, 7.7],
+ "mass_g": 4,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 1, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 15, "outs": [{"pin": "AO", "prop": "flame", "volts": [1.0, 0.1], "of_supply": true}, {"pin": "DO", "prop": "flame", "above": "threshold", "level": 0}]},
+ "props": {
+  "flame": {"default": 0, "min": 0, "max": 100, "unit": "%", "text": "Cuánto infrarrojo de llama le llega"},
+  "threshold": {"default": 30, "min": 0, "max": 100, "unit": "%", "text": "Tornillo: cuánto hace falta para que cambie DO"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-3.81, 25.0, 2.87], "min": 3.3, "max": 5.5},
+  "GND": {"role": "ground", "at": [-1.27, 25.0, 2.87]},
+  "DO": {"role": "data", "at": [1.27, 25.0, 2.87]},
+  "AO": {"role": "data", "at": [3.81, 25.0, 2.87]}
+ },
+ "figures": [
+  {"what": "DO a 0 al detectar infrarrojo", "value": "en el módulo Grove, que ve de 760 a 1100 nm; aquí se supone igual", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "AO y consumo", "value": "baja en línea recta al haber llama; 15 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "VCC, GND, DO, AO. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

@@ -23,6 +23,7 @@ Nota de nombres: en `modelos/componentes/` suele usarse guion (`arduino-uno`, `m
 4. **Origen, ejes y nombres de pin idénticos** entre `modelos/componentes/ID/ficha.json`, `modelo.mjs`, `library/TIPO/ficha.json` y `library/TIPO/forma.forge`.
 5. **Reutiliza `scripts/kit-electronica.mjs`.** No copies `exportarGLB` ni `crearColector` (vienen de `modelos-impresoras/scripts/kit-impresora.mjs`).
 6. **Cero evidencia = no hecho.** Mira `vistas.jpg` y `detalle.jpg` en cada vuelta (mínimo 3 vueltas; 4 en piezas protagonistas como una placa principal).
+7. **Todo componente es macizo** (`"solid": true` en `library/TIPO/ficha.json`): ya viene armado. Su volumen es el de `forma.forge`, así que los agujeros por donde pasa un tornillo o un eje tienen que estar ahí; `electronics.apply` rechaza lo que se meta dentro.
 
 ## Orden de trabajo (de cero a montado)
 Las órdenes se ejecutan desde la raíz del repositorio.

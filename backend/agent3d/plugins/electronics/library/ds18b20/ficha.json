@@ -1,0 +1,25 @@
+{
+ "name": "Sonda de temperatura DS18B20",
+ "kind": "sensor",
+ "about": "Sonda estanca de temperatura por un solo hilo (1-Wire). DQ a un pin, con una resistencia de 4,7 kΩ a VCC (en el montaje real es imprescindible; aquí se da por puesta). La leen las librerías OneWire y DallasTemperature.",
+ "size": [108.0, 6.8, 6.8],
+ "mass_g": 25,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "ds18b20", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 1.0},
+ "props": {
+  "temp": {"default": 22, "min": -55, "max": 125, "unit": "°C", "text": "Temperatura de lo que toca"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-58.0, 2.2, 3.0], "min": 3.0, "max": 5.5},
+  "DQ": {"role": "data", "at": [-58.0, 0.0, 3.0]},
+  "GND": {"role": "ground", "at": [-58.0, -2.2, 3.0]}
+ },
+ "figures": [
+  {"what": "Protocolo", "value": "reinicio, búsqueda de ROM, conversión y 9 bytes con CRC, según la hoja de Analog Devices, sin leerla ahora", "assumed": true},
+  {"what": "Lo que no se simula", "value": "el tiempo de conversión (contesta al instante), las alarmas ni el modo parásito", "assumed": true},
+  {"what": "Consumo y peso", "value": "1 mA y 25 g", "assumed": true}
+ ]
+}

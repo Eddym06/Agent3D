@@ -1,0 +1,24 @@
+{
+ "name": "Anillo de 16 luces NeoPixel (WS2812B)",
+ "kind": "sensor",
+ "about": "Dieciséis luces de color con un solo hilo: DIN a un pin, 5V y GND. A tope en blanco pide casi 1 A: aliméntalo aparte y junta las masas. La maneja Adafruit_NeoPixel en placas AVR; en ESP32 no está probado.",
+ "size": [44.5, 44.5, 4.0],
+ "mass_g": 6,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "ws2812", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 16},
+ "props": {},
+ "pins": {
+  "5V": {"role": "power", "at": [-10.58, -15.84, 1.65], "min": 4.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-3.72, -18.68, 1.65]},
+  "DIN": {"role": "signal", "at": [3.72, -18.68, 1.65]},
+  "DOUT": {"role": "none", "at": [10.58, -15.84, 1.65]}
+ },
+ "figures": [
+  {"what": "Protocolo", "value": "24 bits por luz en orden verde, rojo, azul; 800 kHz, según la hoja de Worldsemi, sin leerla ahora", "assumed": true},
+  {"what": "Consumo", "value": "20 mA por color a tope y 16 mA en reposo", "assumed": true},
+  {"what": "Peso y medidas", "value": "6 g; 44,5 mm de diámetro", "assumed": true}
+ ]
+}

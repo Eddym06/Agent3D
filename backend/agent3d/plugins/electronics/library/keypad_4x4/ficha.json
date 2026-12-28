@@ -1,0 +1,29 @@
+{
+ "name": "Teclado matricial 4×4 de membrana",
+ "kind": "keypad",
+ "about": "Dieciséis teclas en una matriz: la que se pulsa une su fila (R1 a R4) con su columna (C1 a C4). Van a ocho pines; la librería Keypad los barre. Sin alimentación. `key` es la tecla apretada, de 1 a 16 por filas, o 0.",
+ "size": [69.1, 133.2, 2.6],
+ "mass_g": 8,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "keypad": {"keys": ["1", "2", "3", "A", "4", "5", "6", "B", "7", "8", "9", "C", "*", "0", "#", "D"]},
+ "props": {
+  "key": {"default": 0, "min": 0, "max": 16, "unit": "", "text": "Tecla apretada, contando por filas"}
+ },
+ "pins": {
+  "R1": {"role": "none", "at": [-8.89, -95.0, 1.27]},
+  "R2": {"role": "none", "at": [-6.35, -95.0, 1.27]},
+  "R3": {"role": "none", "at": [-3.81, -95.0, 1.27]},
+  "R4": {"role": "none", "at": [-1.27, -95.0, 1.27]},
+  "C1": {"role": "none", "at": [1.27, -95.0, 1.27]},
+  "C2": {"role": "none", "at": [3.81, -95.0, 1.27]},
+  "C3": {"role": "none", "at": [6.35, -95.0, 1.27]},
+  "C4": {"role": "none", "at": [8.89, -95.0, 1.27]}
+ },
+ "figures": [
+  {"what": "Orden de la cinta", "value": "R1 a R4 y C1 a C4, de izquierda a derecha visto de frente: el habitual de los teclados de membrana", "assumed": true},
+  {"what": "Peso y medidas", "value": "8 g y las del modelo", "assumed": true}
+ ]
+}

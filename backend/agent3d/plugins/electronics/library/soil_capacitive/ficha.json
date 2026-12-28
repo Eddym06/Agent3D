@@ -1,0 +1,27 @@
+{
+ "name": "Humedad de suelo capacitivo",
+ "kind": "sensor",
+ "about": "Sonda que se clava en la tierra sin metal a la vista. AOUT baja cuanto más mojada está la tierra. La humedad se pone en sus ajustes.",
+ "size": [23.0, 98.0, 6.8],
+ "mass_g": 15,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 1, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 5, "outs": [{"pin": "AOUT", "prop": "moisture", "volts": [3.0, 1.2]}]},
+ "props": {
+  "moisture": {"default": 30, "min": 0, "max": 100, "unit": "%", "text": "Humedad de la tierra"}
+ },
+ "pins": {
+  "GND": {"role": "ground", "at": [-2.0, 48.0, 3.85]},
+  "VCC": {"role": "power", "at": [0.0, 48.0, 3.85], "min": 3.3, "max": 5.5},
+  "AOUT": {"role": "data", "at": [2.0, 48.0, 3.85]}
+ },
+ "figures": [
+  {"what": "Alimentación y consumo", "value": "de 3,3 a 5,5 V y 5 mA", "source": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193"},
+  {"what": "Salida", "value": "analógica, de 0 a 3 V", "source": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193"},
+  {"what": "Seco y mojado", "value": "3,0 V en seco y 1,2 V empapada: calibra la tuya", "assumed": true},
+  {"what": "Orden de los pines", "value": "GND, VCC, AOUT. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+ ]
+}

@@ -1,0 +1,42 @@
+{
+  "componente": "Módulo sensor barométrico de presión y temperatura BMP280 (I2C/SPI, 3,3 V)",
+  "unidades": "mm",
+  "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; sensor en +Z; tira de 6 pines saliendo hacia -Z",
+  "medidas": {
+    "placa": [15.2, 11.5, 1.6],
+    "paso_pines": 2.54,
+    "sensor_lga8": [2.5, 2.0, 0.95],
+    "agujero_montaje_d": 3.0
+  },
+  "limites": [
+    ["x", -8.0, 8.0],
+    ["y", -6.2, 6.2],
+    ["z", -9.0, 3.2]
+  ],
+  "nodos": {
+    "body": { "en": [0, 0, 0] }
+  },
+  "pines": {
+    "VCC": { "en": [-6.35, -3.8, -8.5], "sale": [0, 0, -1] },
+    "GND": { "en": [-3.81, -3.8, -8.5], "sale": [0, 0, -1] },
+    "SCL": { "en": [-1.27, -3.8, -8.5], "sale": [0, 0, -1] },
+    "SDA": { "en": [1.27, -3.8, -8.5], "sale": [0, 0, -1] },
+    "CSB": { "en": [3.81, -3.8, -8.5], "sale": [0, 0, -1] },
+    "SDO": { "en": [6.35, -3.8, -8.5], "sale": [0, 0, -1] }
+  },
+  "marcas": {
+    "tornillo_1": { "en": [-4.8, 2.8, 1.6], "mira": [0, 0, 1] }
+  },
+  "mueve": [],
+  "luces": [],
+  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+  "fuentes": {
+    "BMP280 hoja de datos oficial (Bosch Sensortec)": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+    "módulo GY-BMP280 dimensiones 15.2x11.5 mm y pines": "https://components101.com/sensors/gy-bmp280-module"
+  },
+  "estimado": [
+    "posición exacta del agujero de montaje de 3.0 mm",
+    "ubicación exacta de las resistencias pull-up y condensadores MLCC 0603",
+    "largo de la tira de 6 pines hacia -Z (8.5 mm)"
+  ]
+}

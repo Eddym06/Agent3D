@@ -1,0 +1,23 @@
+{
+ "name": "Zumbador pasivo KY-006",
+ "kind": "buzzer",
+ "about": "Suena a la frecuencia que le mande el programa (tone() en Arduino): sin señal que oscile no hace nada. S a un pin y GND (el -) a masa. La pata central no se usa.",
+ "size": [15.0, 18.5, 11.3],
+ "mass_g": 2.5,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "buzzer": {"min_V": 3.0},
+ "props": {},
+ "pins": {
+  "GND": {"role": "ground", "at": [-2.54, -6.9, 10.1]},
+  "NC": {"role": "none", "at": [0.0, -6.9, 10.1]},
+  "S": {"role": "signal", "at": [2.54, -6.9, 10.1]}
+ },
+ "figures": [
+  {"what": "Clase", "value": "piezoeléctrico pasivo", "assumed": true},
+  {"what": "Pines", "value": "- a la izquierda, centro sin conectar y S: como los KY-006 genéricos", "assumed": true},
+  {"what": "Peso", "value": "2,5 g", "assumed": true}
+ ]
+}

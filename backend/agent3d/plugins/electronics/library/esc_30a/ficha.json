@@ -1,0 +1,29 @@
+{
+ "name": "Variador (ESC) de 30 A para motor sin escobillas",
+ "kind": "esc",
+ "about": "Recibe la señal como un servo por SIG: 1000 µs es parado y 2000 µs a tope. Antes de obedecer pide medio segundo con la señal al mínimo (armado). VBAT y GBAT van a la batería; U, V y W al motor; 5V saca 5 V para la placa (BEC).",
+ "size": [26.0, 92.1, 9.3],
+ "mass_g": 26,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [["GBAT", "GND"]],
+ "esc": {"min_V": 6.0, "max_A": 30, "idle_mA": 30},
+ "props": {},
+ "pins": {
+  "VBAT": {"role": "power", "at": [-8.6, -46.5, 4.2], "min": 6.0, "max": 13.0},
+  "GBAT": {"role": "ground", "at": [-1.4, -46.5, 4.2]},
+  "GND": {"role": "ground", "at": [6.46, -44.0, 2.5]},
+  "5V": {"role": "source", "at": [9.0, -44.0, 2.5], "volts": 5},
+  "SIG": {"role": "signal", "at": [11.54, -44.0, 2.5]},
+  "U": {"role": "output", "at": [-7.0, 45.5, 4.2]},
+  "V": {"role": "output", "at": [0.0, 45.5, 4.2]},
+  "W": {"role": "output", "at": [7.0, 45.5, 4.2]}
+ },
+ "figures": [
+  {"what": "Señal y armado", "value": "pulsos de 1000 a 2000 µs; arma tras 0,5 s al mínimo: como los ESC con firmware de fábrica, sin pitidos", "assumed": true},
+  {"what": "Corriente máxima y salida de 5 V", "value": "30 A y BEC lineal de hasta 2 A", "assumed": true},
+  {"what": "Batería", "value": "2S o 3S; desde 6 V", "assumed": true},
+  {"what": "Peso y medidas", "value": "26 g y las del modelo", "assumed": true}
+ ]
+}

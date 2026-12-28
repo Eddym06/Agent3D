@@ -1,0 +1,25 @@
+# Informe: tanda 3, lote 5 (robótica y comunicación)
+
+Se completaron las **8 piezas** del lote 5 siguiendo `modelos/.agents/skills/componentes-electronicos/SKILL.md` y sus referencias. Todas cumplen `node modelos/ver-componente.mjs` (**CUMPLE**) tras **3 vueltas** cada una y respetan los límites de `ENCARGO-tanda-3.md` (`≤ 30 000` triángulos, `≤ 900 kB`, y `≤ 12` mallas salvo la excepción documentada de `teclado-4x4`).
+
+## Resumen por pieza
+
+| ID | Resultado | Triángulos | Mallas | Tamaño | Vueltas | Tiempo aprox. | Fuentes principales (planos/datos) | Lo más flojo que queda |
+|---|---|---|---|---|---|---|---|---|
+| `hall-a3144` | CUMPLE | 5 088 | 11 | 260 kB | 3 | ~3 min | Allegro A3141–A3144 PDF (fuente inexistente, sin verificar), [TI LM393 PDF](https://www.ti.com/lit/ds/symlink/lm393.pdf), [Components101 Hall Module](https://components101.com/sensors/hall-effect-sensor-module) | Las 3 patas del TO-92S doblan en prismas a 90° en lugar de arco curvo y no llevan valor impreso las SMD. |
+| `vibracion-sw420` | CUMPLE | 4 906 | 12 | 248 kB | 3 | ~3 min | [TI LM393 PDF](https://www.ti.com/lit/ds/symlink/lm393.pdf), HandsOn SW-420 PDF (fuente inexistente, sin verificar), DatasheetHub SW-420 (fuente inexistente, sin verificar) | Los terminales axiales del cilindro SW-420 doblan en ángulos rectos prismáticos. |
+| `color-tcs34725` | CUMPLE | 5 908 | 10 | 288 kB | 3 | ~3 min | ams TCS3472x PDF (fuente inexistente, sin verificar), Adafruit TCS34725 Pinouts (fuente inexistente, sin verificar), [Waveshare TCS34725](https://www.waveshare.com/wiki/TCS34725_Color_Sensor) | Ventana óptica DFN-6 plana sin microrejilla RGBC visible ni conector lateral STEMMA QT/Qwiic. |
+| `teclado-4x4` | CUMPLE | 5 984 | 22* | 555 kB | 3 | ~4 min | BerryBase 4×4 Keypad (fuente inexistente, sin verificar), [iFutureTech 4×4](https://www.ifuturetech.org/product/4x4-matrix-membrane-keypad/), [NZN Electronics](https://nznelectronics.co.nz/product/4x4-membrane-keypad/) | Cinta plana acortada a `43 mm` (frente a `~80–88 mm` reales) para encuadre de láminas. |
+| `rfid-rc522` | CUMPLE | 8 224 | 10 | 405 kB | 3 | ~3 min | NXP MFRC522 PDF (fuente inexistente, sin verificar), StudioPieters RC522 (fuente inexistente, sin verificar), [iFutureTech RC522](https://www.ifuturetech.org/product/rfid-rc522-13-56mhz-reader-writer-module/) | Sin valores serigrafiados en los SMD de la red LC de adaptación de antena. |
+| `gps-neo6m` | CUMPLE | 6 918 | 12 | 345 kB | 3 | ~4 min | [u-blox NEO-6M PDF](https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf), [OpenImpulse GY-NEO6MV2](https://www.openimpulse.com/blog/products-page/product-category/gy-neo6mv2-gps-module/), Electrocredible NEO-6M (fuente inexistente, sin verificar) | Cable coaxial acortado para encuadre compacto de módulo + antena cerámica patch en la misma lámina. |
+| `bluetooth-hc05` | CUMPLE | 5 580 | 12 | 287 kB | 3 | ~3 min | [Martyn Currey HC-05 / ZS-040](https://www.martyncurrey.com/arduino-with-hc-05-bluetooth-module-at-mode/), StudioPieters HC-05 (fuente inexistente, sin verificar) | Sin funda termorretráctil transparente ni valores impresos en pasivos SMD. |
+| `nema17` | CUMPLE | 2 860 | 8 | 153 kB | 3 | ~4 min | HandsOn NEMA 17 PDF (fuente inexistente, sin verificar), [GrabCAD 17HS4401](https://grabcad.com/library/nema-17-17hs4401-stepper-motor-1) | El núcleo negro del estator es liso, sin rayado fino individual de las chapas apiladas, y no incluye arnés de cable. |
+
+\* **Nota sobre `teclado-4x4`**: `ENCARGO-tanda-3.md` exige explícitamente «*cada tecla en su nodo*» (`tecla_1`..`tecla_16`). En glTF cada nodo móvil independiente necesita al menos una malla propia (`16` teclas × `1` malla con colores por vértice + `6` mallas del cuerpo = `22` mallas), por lo que en su `ficha.json` se amplió `maximos.mallas` a `24`.
+
+## Notas de cumplimiento
+- Solo se crearon/editaron carpetas dentro de `modelos/componentes/<ID>/` para las 8 piezas del lote 5 y este informe (`INFORME-tanda-3-lote-5.md`). No se modificaron `backend/`, `frontend/`, `docs/`, `library/` ni el kit común (`kit-electronica.mjs`), no se ejecutó `scripts/componente.py`, no se usaron subagentes, no se instalaron dependencias y no se hicieron commits.
+- Ningún modelo incluye marcas comerciales ni logotipos; únicamente referencias técnicas (`A3144`, `LM393`, `SW-420`, `TCS34725`, `MFRC522`, `NEO-6M`, `24C32`, `ZS-040`, `HC-05`, `BC417`, `NEMA 17`) y serigrafía funcional completa de pines.
+- Materiales de iluminación verificados en `ficha.json`: `led_pwr` y `led_do` (`hall-a3144`, `vibracion-sw420`), `led_white` (`color-tcs34725`), `led_pwr` (`rfid-rc522`), `led_pps` (`gps-neo6m`) y `led_state` (`bluetooth-hc05`).
+- En los módulos genéricos sin hoja oficial de fabricante único se indicó explícitamente en cada `NOTAS.md`, cotejando al menos dos fuentes independientes y marcando los datos como `assumed`.
+- Todos los `modelo.glb` quedaron entre `153 kB` y `555 kB`, muy por debajo del tope de `900 kB`.

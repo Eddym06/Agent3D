@@ -1,0 +1,31 @@
+{
+ "name": "Sensor de temperatura y humedad SHT31",
+ "kind": "sensor",
+ "about": "Temperatura y humedad por I2C, mucho más fino que un DHT22. Dirección 68 (0x44), o 69 (0x45) con ADR alto.",
+ "size": [20.0, 13.0, 8.6],
+ "mass_g": 2,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "sht31", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 0.8, "address": 68},
+ "props": {
+  "address": {"default": 68, "min": 68, "max": 69, "unit": "", "text": "Dirección I2C: 68 (0x44) o 69 (0x45)"},
+  "temp": {"default": 22, "min": -40, "max": 85, "unit": "°C", "text": "Temperatura del sitio"},
+  "humidity": {"default": 45, "min": 0, "max": 100, "unit": "%", "text": "Humedad del aire"}
+ },
+ "pins": {
+  "VIN": {"role": "power", "at": [-7.62, -4.5, -6.0], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-5.08, -4.5, -6.0]},
+  "SCL": {"role": "bus", "at": [-2.54, -4.5, -6.0], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [0.0, -4.5, -6.0], "bus": "sda"},
+  "ADR": {"role": "none", "at": [2.54, -4.5, -6.0]},
+  "RST": {"role": "none", "at": [5.08, -4.5, -6.0]},
+  "ALR": {"role": "none", "at": [7.62, -4.5, -6.0]}
+ },
+ "figures": [
+  {"what": "Órdenes, CRC y conversión", "value": "medida de 6 bytes con CRC-8 0x31; T = -45 + 175·x/65535 y H = 100·x/65535", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_SHT31/master/Adafruit_SHT31.cpp"},
+  {"what": "Lo que no hay", "value": "ni alerta, ni calefactor que caliente, ni ruido", "assumed": true},
+  {"what": "Consumo y peso", "value": "0,8 mA y 2 g", "assumed": true}
+ ]
+}

@@ -1,0 +1,439 @@
+{
+ "componente": "Teclado de membrana matricial 4 × 4 (panel 69 × 76 mm, 16 teclas móviles independientes tecla_1..tecla_16, cinta plana de 8 conductores y conector hembra de 8 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera del teclado (z = 0); teclas en +Z, cinta plana de 8 vías saliendo hacia -Y hasta el conector hembra DuPont de 8 pines.",
+ "medidas": {
+  "panel": [
+   69.0,
+   76.0,
+   1.0
+  ],
+  "tecla": [
+   11.8,
+   11.8,
+   0.9
+  ],
+  "paso_teclas": 15.2,
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -35.0,
+   35.0
+  ],
+  [
+   "y",
+   -98.0,
+   38.5
+  ],
+  [
+   "z",
+   -0.5,
+   4.0
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tecla_1": {
+   "en": [
+    -22.8,
+    22.8,
+    1.42
+   ]
+  },
+  "tecla_2": {
+   "en": [
+    -7.6,
+    22.8,
+    1.42
+   ]
+  },
+  "tecla_3": {
+   "en": [
+    7.6,
+    22.8,
+    1.42
+   ]
+  },
+  "tecla_4": {
+   "en": [
+    22.8,
+    22.8,
+    1.42
+   ]
+  },
+  "tecla_5": {
+   "en": [
+    -22.8,
+    7.6,
+    1.42
+   ]
+  },
+  "tecla_6": {
+   "en": [
+    -7.6,
+    7.6,
+    1.42
+   ]
+  },
+  "tecla_7": {
+   "en": [
+    7.6,
+    7.6,
+    1.42
+   ]
+  },
+  "tecla_8": {
+   "en": [
+    22.8,
+    7.6,
+    1.42
+   ]
+  },
+  "tecla_9": {
+   "en": [
+    -22.8,
+    -7.6,
+    1.42
+   ]
+  },
+  "tecla_10": {
+   "en": [
+    -7.6,
+    -7.6,
+    1.42
+   ]
+  },
+  "tecla_11": {
+   "en": [
+    7.6,
+    -7.6,
+    1.42
+   ]
+  },
+  "tecla_12": {
+   "en": [
+    22.8,
+    -7.6,
+    1.42
+   ]
+  },
+  "tecla_13": {
+   "en": [
+    -22.8,
+    -22.8,
+    1.42
+   ]
+  },
+  "tecla_14": {
+   "en": [
+    -7.6,
+    -22.8,
+    1.42
+   ]
+  },
+  "tecla_15": {
+   "en": [
+    7.6,
+    -22.8,
+    1.42
+   ]
+  },
+  "tecla_16": {
+   "en": [
+    22.8,
+    -22.8,
+    1.42
+   ]
+  }
+ },
+ "pines": {
+  "R1": {
+   "en": [
+    -8.89,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "R2": {
+   "en": [
+    -6.35,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "R3": {
+   "en": [
+    -3.81,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "R4": {
+   "en": [
+    -1.27,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "C1": {
+   "en": [
+    1.27,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "C2": {
+   "en": [
+    3.81,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "C3": {
+   "en": [
+    6.35,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "C4": {
+   "en": [
+    8.89,
+    -95.0,
+    1.27
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {},
+ "mueve": [
+  {
+   "nodo": "tecla_1",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_2",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_3",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_4",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_5",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_6",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_7",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_8",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_9",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_10",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_11",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_12",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_13",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_14",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_15",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  },
+  {
+   "nodo": "tecla_16",
+   "corre": [
+    0,
+    0,
+    -1
+   ],
+   "de": 0,
+   "a": 0.35
+  }
+ ],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 24,
+  "kB": 900
+ },
+ "fuentes": {
+  "pinout R1-R4 C1-C4 y especificaciones": "https://www.ifuturetech.org/product/4x4-matrix-membrane-keypad/"
+ },
+ "estimado": [
+  "longitud visible de la cinta acortada ligeramente para encuadre óptimo en láminas (57 mm frente a ~80–88 mm típicos)",
+  "se amplía maximos.mallas a 24 porque cada una de las 16 teclas móviles va en su propio nodo (tecla_1..tecla_16, 1 malla cada una)",
+  "dimensiones panel 69 × 76 mm y conector 8 pines (la dirección que citaba no existe: sin verificar)"
+ ]
+}

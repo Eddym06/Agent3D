@@ -5,6 +5,7 @@
  "about": "La pata larga es el ánodo (A), al positivo; la corta, el cátodo (K), del lado plano. `color` elige rojo, verde, amarillo, azul o blanco, y el brillo sigue a la corriente. Pon siempre una resistencia en serie. Origen en el centro de la base; la lente mira a +Z y las patas bajan hacia -Z.",
  "size": [5.9, 5.9, 13.6],
  "mass_g": 0.3,
+ "solid": true,
  "rest": 5.0,
  "exit": [0, 0, -1],
  "pins": {

@@ -1,0 +1,42 @@
+{
+ "componente": "módulo de pantalla de 4 dígitos de 7 segmentos con controlador TM1637",
+ "unidades": "mm",
+ "origen": "centro de la PCB, cara inferior (z = 0); display de 4 dígitos hacia +Z, pines acodados salen por -X",
+ "medidas": {
+  "placa": [42.0, 24.0, 1.6],
+  "display": [30.0, 14.0, 7.2],
+  "paso_pines": 2.54,
+  "agujero_diametro": 2.2
+ },
+ "limites": [
+  ["x", -27.5, 21.5],
+  ["y", -12.2, 12.2],
+  ["z", -2.8, 9.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "CLK": { "en": [-26.5, -3.81, 2.87], "sale": [-1, 0, 0] },
+  "DIO": { "en": [-26.5, -1.27, 2.87], "sale": [-1, 0, 0] },
+  "VCC": { "en": [-26.5, 1.27, 2.87], "sale": [-1, 0, 0] },
+  "GND": { "en": [-26.5, 3.81, 2.87], "sale": [-1, 0, 0] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-18.5, 9.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [18.5, 9.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_3": { "en": [-18.5, -9.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_4": { "en": [18.5, -9.0, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["pantalla"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "hoja de datos TM1637 (Titan Micro)": "https://www.mblock.cc/doc/en/hardware-guide/tm1637.html",
+  "dimensiones módulo 42x24x12 mm": "https://siqma.com/tm1637-4-digit-7-segment-led-display-module/"
+ },
+ "estimado": [
+  "módulo genérico sin plano único de fabricante universal: ubicación exacta de los 4 taladros M2 y altura de la tira acodada estimadas",
+  "el orden GND/VCC/DIO/CLK (arriba a abajo) es el habitual de los módulos genéricos azules; otras variantes usan CLK/DIO/VCC/GND"
+ ]
+}

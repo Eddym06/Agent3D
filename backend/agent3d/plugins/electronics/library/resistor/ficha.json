@@ -5,6 +5,7 @@
  "about": "Dos bornes, sin polaridad. Las bandas de color dicen su valor. Disipa calor y, si se pasa de potencia, se abre. Origen en el centro de la base del cuerpo; va a lo largo de X y las patas bajan hacia -Z, a 10,16 mm.",
  "size": [10.7, 2.4, 5.6],
  "mass_g": 0.25,
+ "solid": true,
  "rest": 3.2,
  "exit": [0, 0, -1],
  "pins": {

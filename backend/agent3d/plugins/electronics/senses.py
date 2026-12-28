@@ -16,6 +16,7 @@ import numpy as np
 
 from ..motion.kinematics import pose_matrix
 from .parts import along
+from .solidity import OBSTACLE
 
 if TYPE_CHECKING:
     from ..motion.live import Live
@@ -37,7 +38,8 @@ class Scene:
         for g in range(self.m.ngeom):
             name, part = self.m.geom(g).name, int(b.geom_part[g])
             # El casco que solo apoya en el suelo taparía los huecos; el propio sensor se taparía a sí mismo.
-            self.m.geom_group[g] = HIDDEN if name.endswith("/floor") or part >= 0 and b.parts[part] in own else 0
+            # Los cuerpos de los componentes (solidity.py) están para chocar, no para que el sensor se vea a sí mismo.
+            self.m.geom_group[g] = HIDDEN if name.endswith("/floor") or part >= 0 and (b.parts[part] in own or b.parts[part].startswith(OBSTACLE)) else 0
         doc = live.known
         self.tone, self.soft = np.full(len(b.parts) + 1, 0.6), np.ones(len(b.parts) + 1)
         self.tone[-1] = FLOOR_TONE
@@ -338,8 +340,11 @@ class Climate(Sensor):
     host = "onewire"
 
     def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
-        t, h = round(self.how["temp"] * 10), round(self.how["humidity"] * 10)
+        step = 1 if self.spec.get("whole") else 0.1
+        t, h = round(round(self.how["temp"] / step) * step * 10), round(round(self.how["humidity"] / step) * step * 10)
         self.said = {"temp_C": t / 10, "humidity_pct": h / 10}
+        if self.spec.get("whole"):  # DHT11: parte entera y décimas en bytes separados
+            return {"raw": [h // 10, 0, t // 10, 0]}
         sign = 0x80 if t < 0 else 0
         return {"raw": [h >> 8, h & 255, sign | abs(t) >> 8, abs(t) & 255]}
 
@@ -421,6 +426,61 @@ class Contact(Sensor):
         self.pressed = down
         self.said = {"pressed": down, "times": self.count}
         return {"NO": down, "NC": not down}
+
+
+class Knob(Sensor):
+    """Un mando giratorio con muescas y pulsador. Se gira y se aprieta desde sus ajustes."""
+
+    every = 0.005
+    host = "quadrature"
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.lost = {"off": True}
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        clicks, pressed = round(self.how["position"]), bool(round(self.how["pressed"]))
+        self.said = {"position": clicks, "pressed": pressed}
+        return {"at": 4 * clicks, "sw": pressed}  # Cada muesca es un ciclo entero de A y B
+
+
+class Module(Sensor):
+    """Un módulo sencillo: cada salida da una tensión o un sí o no según un ajuste, que es lo que pasa fuera (la humedad, el
+    gas, el ruido, un imán, la palanca)."""
+
+    every = 0.02
+
+    def __init__(self, spec: dict[str, Any], how: dict[str, Any], ranges: dict[str, Any] | None = None) -> None:
+        super().__init__(spec, how)
+        self.ranges = ranges or {}
+        self.lost = {o["pin"]: 0 for o in spec["outs"]}
+
+    def _part(self, name: str) -> float:
+        """Por dónde va un ajuste, de 0 a 1."""
+        low, high = self.ranges[name]
+        return (self.how[name] - low) / (high - low)
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        supply = 5.0 if self.volts is None else self.volts
+        out: dict[str, Any] = {}
+        said: dict[str, Any] = {}
+        for o in self.spec["outs"]:
+            x = self._part(o["prop"])
+            if o.get("volts"):
+                a, b = o["volts"]
+                volts = (a + (b - a) * x) * (supply if o.get("of_supply") else 1.0)
+                volts = min(max(volts, 0.0), supply)
+                out[o["pin"]] = round(volts * 1000)
+                said[o["pin"]] = round(volts, 2)
+                continue
+            over = x > (self._part(o["above"]) if o.get("above") else 0.5)
+            if o.get("switch"):
+                out[o["pin"]] = 0 if over else None
+                said[o["pin"]] = 0 if over else 1
+            else:
+                out[o["pin"]] = said[o["pin"]] = o["level"] if over else 1 - o["level"]
+        self.said = {"outputs": said}
+        return out
 
 
 class Lidar(Ranged):
@@ -513,5 +573,143 @@ def _spot(at: np.ndarray, way: np.ndarray, mm: float) -> list[float]:
     return [round(float(v), 1) for v in at + way * mm]
 
 
-SENSORS: dict[str, type[Sensor]] = {"ultrasonic": Ultrasonic, "distance_analog": DistanceAnalog, "distance_switch": DistanceSwitch, "reflect": Reflect, "motion_ir": MotionIr,
-                                    "climate": Climate, "light": Light, "imu": Imu, "contact": Contact, "lidar": Lidar}
+class Chip(Sensor):
+    """Un chip I2C de registros. Lo que pasa fuera se pone en sus ajustes; el emulador lo convierte en sus cifras."""
+
+    every = 0.05
+    TOLD = {"bmp280": ("temp", "hpa"), "sht31": ("temp", "humidity"), "tcs34725": ("light", "red", "green", "blue"), "ds3231": ("temp",), "ds18b20": ("temp",)}
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.host = self.spec["device"]
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        self.said = {k: float(self.how[k]) for k in self.TOLD[self.host]}
+        return dict(self.said)
+
+
+class Range(Chip):
+    """Distancia por láser: lo que tiene delante, hasta 2 m."""
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        _, _, dist, _ = self.look(scene, frame, np.array([[0, 0, 1.0]]), 2000)
+        mm = round(float(dist[0])) if np.isfinite(dist[0]) else None
+        self.said = {"distance_mm": mm}
+        return {"mm": 8190 if mm is None else mm}
+
+
+class Current(Chip):
+    """Mide lo que pasa por él: `amps` y `bus` se los pone el circuito."""
+
+    every = 0.005
+    amps, bus = 0.0, 0.0
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        self.said = {"amps": round(self.amps, 4), "volts": round(self.bus, 3)}
+        return dict(self.said)
+
+
+class Shown(Chip):
+    """Lo que no mide nada: enseña lo que le manda el programa, y el emulador cuenta qué es."""
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.host = {"bluetooth": "uart"}.get(self.spec["device"], self.spec["device"])
+        self.seen: dict[str, Any] = {}
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        return {}
+
+    def report(self, data: dict[str, Any]) -> None:
+        self.seen = data
+
+    def state(self) -> dict[str, Any]:
+        return {"powered": self.powered, **(self.seen if self.powered else {})}
+
+
+class Pixels(Shown):
+    """Luces WS2812: gastan unos 20 mA por color a tope."""
+
+    @property
+    def wants(self) -> float:
+        lit = sum(int(c[i : i + 2], 16) for c in self.seen.get("colors", []) for i in (1, 3, 5)) / 255
+        return self.spec["idle_mA"] + 20 * lit if self.powered else 0.0
+
+
+class Hx(Chip):
+    """El amplificador de la célula de carga. `load`: gramos que carga la célula unida a él, con su signo según cómo esté cableada."""
+
+    load: float | None = None
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        # Célula de 1 mV/V a 5 kg y ganancia 128: proporcional a la excitación, así que no depende de la tensión
+        counts = 8000 + round(self.load / 5000 * 0.001 * 256 * 2**23) if self.load is not None else 0
+        self.said = {"counts": counts}
+        return {"counts": counts}
+
+
+class Cell(Sensor):
+    """Célula de carga: no habla con la placa; lo que carga lo lee el amplificador al que va unida."""
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        self.said = {"mass_g": float(self.how["mass"])}
+        return {}
+
+
+def nmea(body: str) -> str:
+    check = 0
+    for letter in body:
+        check ^= ord(letter)
+    return f"${body}*{check:02X}\r\n"
+
+
+def _degrees(value: float, width: int) -> str:
+    whole = int(abs(value))
+    minutes = round((abs(value) - whole) * 60, 4)
+    if minutes >= 60:
+        whole, minutes = whole + 1, 0.0
+    return f"{whole:0{width}d}{minutes:07.4f}"
+
+
+class Gps(Chip):
+    """Manda cada segundo sus frases NMEA (GGA y RMC). Sin satélites suficientes dice que no sabe dónde está."""
+
+    every = 1.0
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.host = "uart"
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        lat, lon, alt, sats = (float(self.how[k]) for k in ("lat", "lon", "alt", "sats"))
+        clock = int(now)
+        when = f"{12 + clock // 3600 % 12:02d}{clock // 60 % 60:02d}{clock % 60:02d}.00"
+        where = f"{_degrees(lat, 2)},{'N' if lat >= 0 else 'S'},{_degrees(lon, 3)},{'E' if lon >= 0 else 'W'}"
+        fix = sats >= 4
+        gga = f"GPGGA,{when},{where if fix else ',,,'},{int(fix)},{int(sats):02d},{'0.9' if fix else '99.9'},{f'{alt:.1f}' if fix else ''},M,0.0,M,,"
+        rmc = f"GPRMC,{when},{'A' if fix else 'V'},{where if fix else ',,,'},{'0.00' if fix else ''},{'0.00' if fix else ''},010126,,,{'A' if fix else 'N'}"
+        self.said = {"fix": fix, "lat": lat, "lon": lon}
+        return {"bytes": base64.b64encode((nmea(gga) + nmea(rmc)).encode()).decode(), "at": clock}
+
+
+class Bluetooth(Shown):
+    """Puente serie con el teléfono. Lo que escribe el programa sale en `received`; lo que se ponga en `send` le llega a la placa."""
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        text = str(self.how.get("send", ""))
+        return {"bytes": base64.b64encode(text.encode()).decode(), "text": text}
+
+
+class Rfid(Chip):
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        uid = [int(x, 16) for x in str(self.how["uid"]).split()]
+        card = float(self.how["card"]) > 0.5
+        self.said = {"card": card, "uid": str(self.how["uid"])}
+        return {"card": card, "uid": uid}
+
+
+SENSORS: dict[str, type[Sensor]] = {"gps": Gps, "bluetooth": Bluetooth, "rc522": Rfid,
+                                    "ds18b20": Chip, "hx711": Hx, "ssd1306": Shown, "tm1637": Shown, "ws2812": Pixels, "loadcell": Cell,
+                                    "bmp280": Chip, "sht31": Chip, "tcs34725": Chip, "ds3231": Chip, "vl53l0x": Range, "ina219": Current,
+                                    "ultrasonic": Ultrasonic, "distance_analog": DistanceAnalog, "distance_switch": DistanceSwitch, "reflect": Reflect, "motion_ir": MotionIr,
+                                    "climate": Climate, "light": Light, "imu": Imu, "contact": Contact, "lidar": Lidar, "knob": Knob, "module": Module}

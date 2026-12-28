@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Reloj de tiempo real DS3231 (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (44.5 × 22.4 × 9.28 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (15.5, 8.2), (15.5, -8.2).
+assembly "Reloj de tiempo real DS3231" {
+  piece cuerpo "Reloj de tiempo real DS3231" {
+    supply buy
+    material abs
+    weighs 5 g
+    caja    = add box [44.5, 22.4, 9.28] mm at [-3.25, 0, -5.13] mm
+    pasos   = cut cylinder d 3 mm h 11.28 mm at [[15.5, 8.2, -6.13], [15.5, -8.2, -6.13]] mm
+    base    = mount face dir -z at [-3.25, 0, -5.13] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

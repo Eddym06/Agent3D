@@ -1,0 +1,29 @@
+{
+ "name": "Motorreductor JGB37-520 con encoder, 12 V 30:1",
+ "kind": "motor",
+ "about": "Motorreductor de 37 mm con encoder Hall. M1 (rojo) y M2 (blanco) lo mueven; VCC (azul) y GND (negro) alimentan el encoder y A y B (amarillo y verde) dan 11 pulsos por vuelta del motor, 330 por vuelta del eje. Origen en la cara por donde sale el eje, excéntrico, hacia +Z.",
+ "size": [37.4, 45.2, 74.2],
+ "mass_g": 150,
+ "solid": true,
+ "rest": 30,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "motor": {"volts": 12.0, "rpm": 178, "idle_mA": 120, "stall_mA": 1000, "min_V": 3.0, "max_V": 15.0, "inertia_gcm2": 300, "encoder": {"ppr": 11, "gear": 30, "idle_mA": 10}},
+ "props": {},
+ "pins": {
+  "M1": {"role": "motor", "at": [-6.35, -26.2, -54.5]},
+  "GND": {"role": "ground", "at": [-3.81, -26.2, -54.5]},
+  "A": {"role": "data", "at": [-1.27, -26.2, -54.5]},
+  "B": {"role": "data", "at": [1.27, -26.2, -54.5]},
+  "VCC": {"role": "power", "at": [3.81, -26.2, -54.5], "min": 3.3, "max": 5.5},
+  "M2": {"role": "motor", "at": [6.35, -26.2, -54.5]}
+ },
+ "figures": [
+  {"what": "Velocidad y corrientes, reducción 30", "value": "178 rpm y 120 mA sin carga y 1 A bloqueado, a 12 V. Otras tiendas dan 333 rpm para 30:1", "source": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html"},
+  {"what": "Margen de tensión del motor", "value": "de 6 a 15 V", "source": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html"},
+  {"what": "Encoder", "value": "11 pulsos por vuelta del motor, alimentado a 3,3 o 5 V", "source": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html"},
+  {"what": "Colores de los seis hilos", "value": "rojo y blanco al motor, azul y negro al encoder, amarillo y verde las señales", "source": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html"},
+  {"what": "Canales", "value": "cuál de amarillo o verde es A, que A adelante con M1 por encima de M2 y que las salidas den la tensión de VCC", "assumed": true},
+  {"what": "Consumo del encoder, inercia, medidas y peso", "value": "10 mA, 300 g·cm² en el eje de salida, 150 g", "assumed": true}
+ ]
+}

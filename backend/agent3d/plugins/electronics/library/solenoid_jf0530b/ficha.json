@@ -1,0 +1,23 @@
+{
+ "name": "Solenoide lineal JF-0530B de 12 V",
+ "kind": "solenoid",
+ "about": "Un golpe recto de 10 mm mientras tiene corriente; un muelle lo devuelve. Pide unos 300 mA: nunca de un pin. Ponlo tras un relé, un MOSFET con diodo o un puente L298N. No lo dejes activado más de unos segundos.",
+ "size": [16.0, 29.0, 60.3],
+ "mass_g": 35,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "solenoid": {"volts": 12, "ohms": 40, "pull_V": 9, "stroke_mm": 10, "force_N": 5},
+ "props": {},
+ "pins": {
+  "M1": {"role": "motor", "at": [-2.6, -21.5, 4.5]},
+  "M2": {"role": "motor", "at": [2.6, -21.5, 4.5]}
+ },
+ "figures": [
+  {"what": "Carrera, fuerza y peso", "value": "10 mm, 5 N y 35 g, según la tienda que citó el diseño, sin comprobar ahora", "assumed": true},
+  {"what": "Resistencia de la bobina", "value": "40 ohmios (300 mA a 12 V)", "assumed": true},
+  {"what": "Tensión con la que tira", "value": "9 V; suelta por debajo de 3,6 V", "assumed": true},
+  {"what": "Sentido", "value": "sale 10 mm al activarse; hay variantes que tiran hacia dentro", "assumed": true}
+ ]
+}

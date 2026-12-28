@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Sensor de temperatura y humedad SHT31 (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (20 × 13 × 8.62 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (-7.2, 3.8), (7.2, 3.8).
+assembly "Sensor de temperatura y humedad SHT31" {
+  piece cuerpo "Sensor de temperatura y humedad SHT31" {
+    supply buy
+    material abs
+    weighs 2 g
+    caja    = add box [20, 13, 8.62] mm at [0, 0, -6] mm
+    pasos   = cut cylinder d 3 mm h 10.62 mm at [[-7.2, 3.8, -7], [7.2, 3.8, -7]] mm
+    base    = mount face dir -z at [0, 0, -6] mm
+  }
+  place cuerpo at [0, 0, 0]
+}
