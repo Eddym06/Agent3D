@@ -36,7 +36,13 @@ Origen, ejes (delante +X, izquierda +Y, arriba +Z), suelo, y cada medida que com
 | De | A | Para |
 |---|---|---|
 
-## Reparto
+## Dónde se usa
+El lugar de la Demo y lo que hay alrededor: con esto el taller empieza sin esperar al diseño.
+
+## Quién hace qué
+Diseño: … · Taller (entorno y luego fabricación): … · Componentes que faltan en la biblioteca: ninguno / …
+
+## Reparto del diseño (solo si va en módulos)
 | Módulo | Quién | Qué entrega | Hueco que no puede invadir | Encajes con los demás |
 |---|---|---|---|---|
 

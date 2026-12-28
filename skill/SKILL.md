@@ -37,7 +37,7 @@ Para gastar menos llamadas: `batch` manda varios pasos juntos y deja usar lo que
 **Pregunta, planea, construye y prueba, en ese orden.** Lee [planear](guides/planear.md) antes de dibujar cualquier cosa con más de una pieza, que se mueva o que lleve electrónica:
 1. **Pregunta** qué tiene que hacer y qué piezas hay. Lo que nadie diga, decídelo tú y apúntalo como supuesto.
 2. **Razona** qué lo mueve, qué lo alimenta, qué sujeta cada pieza y cómo se monta. Con números.
-3. **Escribe `plan.md`** y enséñalo. Las IA que te ayuden trabajan con ese archivo.
+3. **Escribe `plan.md`** y enséñalo. Con él, lanza a otra IA de [taller](guides/equipo.md) que monte el entorno mientras diseñas y la fabricación cuando le avises. Tú no dibujas entornos ni componentes que falten.
 4. **Construye de dentro afuera:** lo comprado, lo que lo une y, al final, la carcasa.
 5. **Pruébalo en marcha.** Verse bien y no chocar no es funcionar.
 
@@ -66,7 +66,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Juntas, límites, motores, física y tirar de las piezas en vivo | [simulacion](guides/simulacion.md) |
 | Límites que el diseño tiene que cumplir | [requisitos](guides/requisitos.md) |
 | ¿Chocan las piezas? Quietas, `parts_check_collisions`; al abrir, cerrar o girar, la misma con `travel: true` | [simulacion](guides/simulacion.md) |
-| Orden de montaje, choques al entrar, manos | [armado](guides/armado.md) |
+| Orden de montaje, herramientas, insertos, choques al entrar | [armado](guides/armado.md) |
 | Grabar las manos del usuario y usar el gesto en un paso | [gestos](guides/gestos.md) |
 | Cómo se hace una pieza: fresar, tornear, cortar, imprimir | [fabricacion](guides/fabricacion.md) |
 | Hojas para fabricar y lista de compra | [construccion](guides/construccion.md) |
@@ -86,12 +86,12 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Añadir o quitar material, ejes, roscas, texto o copias en una pieza que ya existe | [recetas](guides/recetas.md) |
 | Hacer o comprobar un programa G-code de fresadora | [fresadora](guides/fresadora.md) |
 | Cortar con láser, grabar nombres o comprobar su programa | [laser](guides/laser.md) |
-| Ver el montaje en una mesa con la cámara del móvil | [movil](guides/movil.md) |
+| Ver el montaje en una superficie con la cámara del celular | [movil](guides/movil.md) |
 | Cotas, notas y dibujos del usuario | [medir-y-notas](guides/medir-y-notas.md) |
 | Cámara, corte, explosión, capturas | [vista](guides/vista.md) |
 | Dar al usuario controles propios | [paneles](guides/paneles.md) |
 | Guardar, comparar, volver atrás, mejorar | [versiones](guides/versiones.md) |
-| Repartir un diseño entre varias IA, o trabajar en uno repartido | [equipo](guides/equipo.md) |
+| Trabajar con otra IA que monte el entorno y la fabricación, o que haga un componente que falta | [equipo](guides/equipo.md) |
 | Salir de un error | [errores](guides/errores.md) |
 
 Para consultar: parámetros en [herramientas](references/herramientas.md) (es larga: busca el nombre de la herramienta, no la leas entera), plan para copiar en [plantilla-plan](references/plantilla-plan.md), significado de un resultado en [limites](references/limites.md) y conexión del harness en [integracion](references/integracion.md).

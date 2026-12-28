@@ -23,7 +23,7 @@ Contesta por escrito, con números:
 - **Energía:** tensión de cada componente, lo que pierde cada paso y la corriente con los motores frenados.
 - **Sujeción:** qué impide que cada pieza se mueva en cada dirección, y qué tornillo, tope o encaje lo hace. Una junta `fixed` no sujeta nada: solo dice que otra cosa lo hace. Nómbrala.
 - **Sitio:** cada componente con su hueco, sus cables, su enchufe y sus tornillos. Dibuja por dónde irá cada manojo, por lo más escondido, y pon ya los agujeros, túneles y bocas que necesite: [cableado](cableado.md). Lo que se carga o se cambia tiene que poder sacarse.
-- **Montaje:** en qué orden entra cada pieza y si cabe la mano y el destornillador.
+- **Montaje:** en qué orden entra cada pieza y si llega la llave. Allen y Torx son una ele: necesita sitio para girar. Una tuerca suelta necesita otra llave por detrás. En plástico que se abre y se cierra, mejor un inserto metálico (`hole M3 insert` y `add insert M3`): se pone con el soldador antes de tapar ese lado.
 - **Equilibrio:** dónde cae el peso. Un vehículo de dos ruedas motrices necesita un tercer apoyo, y el peso entre los apoyos.
 
 ### 3. Escribe el plan
@@ -37,7 +37,7 @@ Enséñaselo a la persona en pocas líneas (qué hará, con qué piezas, qué ha
 3. **Prueba que funciona** (paso 5) con esa base, aunque sea fea.
 4. **La carcasa, al final**, por fuera de lo que ya funciona y dejando salir cables, enchufes, sensores y ruedas.
 
-Si sois varias IA, reparte como dice [equipo](equipo.md): los encajes salen del plan.
+**En cuanto el plan esté, lanza al taller** para que vaya montando el entorno, y avísale cuando el diseño esté casi cerrado para que haga la fabricación. Si en la biblioteca falta un componente, no lo dibujes tú: lanza a la de componentes. Cómo, en [equipo](equipo.md).
 
 ### 5. Prueba que funciona
 Que lo haga delante de la persona, no que lo parezca:

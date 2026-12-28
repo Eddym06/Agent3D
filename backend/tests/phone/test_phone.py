@@ -128,10 +128,10 @@ def test_without_web_it_says_what_to_do(prensa, monkeypatch, tmp_path):
 
 def test_the_phone_gets_cables_and_library_components(opened, run, prensa):
     get, token, _ = opened
-    run("forge.create", source='forgedown 1\nassembly "M"\nuse s = biblioteca.servo_sg90')
+    run("forge.create", source='forgedown 1\nassembly "M" {\n  use s = biblioteca.servo_sg90\n  place s at [0, 0, 0]\n}')
     doc = prensa.project.document
     ids = list(doc.parts)[:2]
-    run("cables.create", name="Señal", diameter=2, points=[{"part": i, "point": [0, 0, 0]} for i in ids])
+    run("cables.create", name="Señal", diameter=2, points=[{"part": i, "point": [30 * k, 0, 300]} for k, i in enumerate(ids)])
     plan = json.loads(get(f"/{token}/plan")[1])
     assert len(plan["cables"]) == 1 and plan["cables"][0]["points"][0]["anchor"]["part"] == ids[0]
     assert "servo_sg90" in plan["catalog"]

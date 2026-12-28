@@ -19,13 +19,18 @@ from .bench import Benches
 if TYPE_CHECKING:
     from ...core.runtime import Runtime
 
-MAX_MEMBERS = 5  # La directora y cuatro ayudantes
+MAX_MEMBERS = 3  # La que diseña, la del taller y, si falta un componente, la que lo hace
+ROLES = {"design": "diseño", "workshop": "entorno y fabricación", "parts": "componentes"}
 AWAY = 1800.0  # s sin llamar: ya no cuenta como presente
 SILENT = 300.0  # s: su nombre se puede volver a usar
 
 # Lo que afecta a todos a la vez: solo la directora y la persona.
 RESERVED = {"project.new", "project.open", "project.restore", "project.rename", "versions.restore", "versions.delete", "motion.live_start", "motion.live_control", "motion.live_pull",
             "motion.live_drive", "motion.live_release", "motion.live_apply", "electronics.start", "scenes.demo", "scenes.demo_press", "scenes.demo_edit", "scenes.demo_delete"}
+# Lo que puede hacer cada papel sin que nadie se lo reparta: el taller monta el lugar y cuenta cómo se fabrica; componentes amplía el catálogo. Ninguno cambia el diseño.
+STAGE = {"scenes.demo", "scenes.demo_press", "scenes.demo_edit", "scenes.demo_delete"}
+WORKSHOP_DATA = {"scenes", "making", "guide", "gestures", "print", "cnc"}
+DESIGN_DATA = {"electronics", "forge", "fits", "importer", "retouch", "fea"}
 ALWAYS = {"team.join", "team.leave", "team.wait", "team.status", "team.ask", "team.answer"}  # También en pausa
 
 
@@ -40,6 +45,7 @@ class Member:
     waiting: bool = False
     doing: str = ""
     module: str | None = None  # En cuál trabaja, si lleva varios
+    role: str = "design"
     seen: dict[Key, int] = field(default_factory=dict)
     read: set[str] = field(default_factory=set)
     news: list[dict[str, Any]] = field(default_factory=list)
@@ -48,6 +54,16 @@ class Member:
 
 COSMETIC = (("pose",), ("visible",), ("locked",), ("color",), ("name",), ("supply",), ("purchase",))
 _teams: weakref.WeakKeyDictionary[Any, Team] = weakref.WeakKeyDictionary()
+
+
+def _granted(role: str, key: Key, old: Any, now: Any) -> bool:
+    """¿Le toca esto por su papel, aunque la pieza sea de otra?"""
+    if role == "workshop":
+        return key[0] == "steps" or (key[0] == "parts" and key[2:3] in (("supply",), ("purchase",))) or (key[0] == "ext" and key[1] in WORKSHOP_DATA)
+    if role != "parts" or key[:2] != ("ext", "electronics"):
+        return False
+    # Con el primer tipo llega también el cajón vacío del circuito: eso no es montar nada.
+    return key[2:3] == ("types",) or (old is MISSING and (not now or key[2:3] in (("version",), ("source",))))
 
 
 def team_of(rt: Any) -> Team:
@@ -80,7 +96,7 @@ class Team:
             raise A3DError("team_unknown", f"No hay ninguna IA «{name}» en el equipo.", status=409, hint='Entra antes con team.join (`name`) y usa ese nombre en `as`.', details={"known": list(self.members)})
         return member
 
-    def join(self, name: str, director: bool, back: bool, revision: int) -> Member:
+    def join(self, name: str, director: bool, back: bool, revision: int, role: str | None = None) -> Member:
         key = sheet.slug(name)
         if not key or key in (sheet.PERSON, "ia", "todas"):
             raise A3DError("params_invalid", f"«{name}» no vale como nombre.", status=422, hint="Uno corto, de letras o números: brazo, base, electronica.")
@@ -97,11 +113,12 @@ class Team:
                     raise A3DError("director_taken", f"La directora ya es «{boss.name}».", status=409, hint="Entra como ayudante.")
                 boss.director, boss.color = False, self._color(key)
             if old is None and len(self.members) >= MAX_MEMBERS:
-                raise A3DError("team_full", f"El equipo está completo: {MAX_MEMBERS} IA.", status=409, hint="Espera a que salga una. Más no suele ir más deprisa.")
+                raise A3DError("team_full", f"El equipo está completo: {MAX_MEMBERS} IA.", status=409, hint="Espera a que salga una: la que diseña, la del taller y, si hace falta, la de componentes.")
             member = old or Member(key, director, 0, revision)
             if director or (old is None):
                 member.director = director
                 member.color = 0 if director else self._color(key)
+            member.role = "design" if director else role or member.role
             member.called, member.joined = now, revision
             member.seen.clear()
             self.members[key] = member
@@ -142,7 +159,7 @@ class Team:
         rows = []
         for m in self.present():
             mine = [k for k, x in sheet.modules(doc).items() if x["who"] == m.name]
-            rows.append({"name": m.name, "director": m.director, "color": m.color, "paused": m.paused or self.stopped, "waiting": m.waiting, "doing": m.doing, "modules": mine, "last": m.last, "called": round(m.called, 1), "bench": self.benches.url(m.name)})
+            rows.append({"name": m.name, "director": m.director, "role": m.role, "color": m.color, "paused": m.paused or self.stopped, "waiting": m.waiting, "doing": m.doing, "modules": mine, "last": m.last, "called": round(m.called, 1), "bench": self.benches.url(m.name)})
         return {"active": bool(rows), "stopped": self.stopped, "members": sorted(rows, key=lambda r: r["color"])}
 
     def inbox(self, name: str) -> list[dict[str, Any]]:
@@ -181,7 +198,7 @@ class Team:
         if member and member.director:
             return
         opens = spec.name in ("import.step", "import.mesh") and getattr(params, "mode", "") == "replace"
-        if spec.name in RESERVED or opens:
+        if (spec.name in RESERVED or opens) and not (member and member.role == "workshop" and spec.name in STAGE):
             raise self._reserved(spec.title)
         if spec.name == "project.undo" and (of := getattr(params, "of", None)) and of != by:
             raise self._reserved("Deshacer lo de otra IA")
@@ -215,7 +232,7 @@ class Team:
             raise self._halted(member)
         mine = {p for m, x in sheet.modules(change.before).items() if member and x["who"] == member.name for p in x["parts"]}
         owner = sheet.owners(change.before)
-        if agent and not boss and sheet.modules(change.before) and not change.undoing:
+        if agent and not boss and not change.undoing and (sheet.modules(change.before) or (member and member.role != "design")):
             self._own(change, member, mine, owner)
         if member and not change.undoing:
             self._fresh(change, member)
@@ -242,7 +259,11 @@ class Team:
             return t is None or (t.actor, t.by) == (change.actor, change.by)
 
         allowed = (lambda p: p in mine and p not in locked) if member else (lambda p: p not in owner)
-        found = sheet.trespass(change.before, change.after, change.leaves, allowed, wrote, member is not None)
+        role = member.role if member else "design"
+        rest = {k: v for k, v in change.leaves.items() if not _granted(role, k, *v)}
+        found = sheet.trespass(change.before, change.after, rest, allowed, wrote, member is not None)
+        if role != "design" and not found:  # Con papel propio, lo que es diseño tampoco se toca aunque no nombre ninguna pieza
+            found = next((k for k in rest if k[0] == "ext" and k[1:2] and k[1] in DESIGN_DATA), None)
         if found:
             what = name_of(found, change.before, change.after)
             part = found[1] if found[0] == "parts" else next((k for k in found[2:] if k in change.before.parts), None)
@@ -251,8 +272,12 @@ class Team:
                 raise A3DError("module_accepted", f"El módulo «{plan[module]['name']}» ya está aceptado: no se toca {what}.", status=409, hint="Si hace falta cambiarlo, pide a la directora que te lo devuelva (team.ask).")
             who = plan[module]["who"] if module else None
             whose = f"es de «{who}» (módulo «{plan[module]['name']}»)" if module and who else f"es del módulo «{plan[module]['name']}», que no tiene a nadie" if module else "no es de tu módulo"
+            if role != "design" and not module:
+                whose = f"tu papel es {ROLES[role]}, no el diseño"
             hint = "Dile a la llamada quién eres con `as`." if member is None else f'No se ha cambiado nada. Pídelo con team.ask, to="{who or sheet.DIRECTOR}".'
             raise A3DError("not_yours", f"No puedes cambiar {what}: {whose}.", status=403, hint=hint, details={"part": part, "module": module, "owner": who})
+        if member and role != "design" and not self._module(change.before, member) and any(k[0] == "parts" and len(k) == 2 for k in change.leaves):
+            raise A3DError("not_yours", f"Las piezas del proyecto las pone quien diseña: tu papel es {ROLES[role]}.", status=403, hint="Pídeselo con team.ask.")
         if member and any(k[0] == "parts" and len(k) == 2 and old is MISSING for k, (old, _) in change.leaves.items()) and not self._module(change.before, member):
             raise A3DError("no_module", "No tienes ningún módulo abierto donde poner piezas nuevas.", status=409, hint="Pide uno a la directora con team.ask, o coge uno libre con team.join y `module`.")
 
@@ -393,4 +418,4 @@ def forget(rt: Any) -> None:
     team.sync()
 
 
-__all__ = ["MAX_MEMBERS", "RESERVED", "Member", "Team", "forget", "team_of"]
+__all__ = ["MAX_MEMBERS", "RESERVED", "ROLES", "Member", "Team", "forget", "team_of"]

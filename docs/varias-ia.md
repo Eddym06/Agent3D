@@ -21,7 +21,10 @@ La espera de 13 s también la sufría la persona con una sola IA: ya no.
 ## Cómo funciona
 
 ### Nombre
-`team(do="join", name="brazo")`, y después `"as": "brazo"` en cada llamada. Sin nombre todo sigue como antes. El nombre se cree, no se comprueba: ordena el trabajo, no es seguridad. Máximo, cinco IA.
+`team(do="join", name="brazo")`, y después `"as": "brazo"` en cada llamada. Sin nombre todo sigue como antes. El nombre se cree, no se comprueba: ordena el trabajo, no es seguridad. Máximo, tres IA.
+
+### Papeles
+`role` en `team.join`: `workshop` monta el entorno y luego la fabricación y los pasos; `parts` añade componentes al catálogo. Ninguno puede cambiar piezas ni circuito (`not_yours`), aunque no haya módulos. Lo normal son dos: quien diseña y el taller, que empieza en cuanto hay `plan.md` y pasa a la fabricación cuando le avisan. Agent3D no lanza las IA: lo hace el programa donde vive la que diseña.
 
 ### Guardar sin pisar
 - El cálculo largo se hace sobre una copia, fuera del bloqueo. Al guardar se compara con lo que hay: si los dos cambios tocan cosas distintas se juntan, también dentro del mismo `ext`; si no, se calcula otra vez, hasta tres.

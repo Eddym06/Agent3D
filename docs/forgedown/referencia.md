@@ -617,6 +617,19 @@ Caras: `start`, la base; `end`, la de arriba; `sides`, las de la llave; `bore`, 
 tuerca = add nut M4 at [0, 0, 0]
 ```
 
+### `insert`
+Inserto metálico roscado para plástico, comprado; se mete en caliente en un `hole … insert`. Su sitio es la boca del agujero, a ras, y entra hacia abajo.
+
+| Campo | Qué es | |
+|---|---|---|
+| `size` | Rosca. Rosca M2…M12 | obligatorio; sin nombre |
+
+Caras: `start`, la cara plana, a ras; `end`, la de dentro; `sides`, el moleteado; `bore`, el agujero.
+
+```
+inserto = add insert M3 at [0, 0, 0]
+```
+
 ### `washer`
 Arandela plana comprada.
 

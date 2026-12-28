@@ -217,9 +217,9 @@ def test_what_is_left_of_a_deleted_part_is_not_someone_elses(rt, crew, box):
 def test_names_and_limits(rt, ia):
     assert ia("nadie", "project_get_state", ok=False)["code"] == "team_unknown"
     assert ia(None, "team", ok=False, do="join", name="persona")["code"] == "params_invalid"
-    colors = {ia(None, "team", do="join", name=f"IA {i}")["as"] for i in range(5)}
-    assert colors == {f"ia-{i}" for i in range(5)}
-    assert len({m.color for m in team_of(rt).members.values()}) == 5
+    colors = {ia(None, "team", do="join", name=f"IA {i}")["as"] for i in range(3)}
+    assert colors == {f"ia-{i}" for i in range(3)}
+    assert len({m.color for m in team_of(rt).members.values()}) == 3
     assert ia(None, "team", ok=False, do="join", name="otra")["code"] == "team_full"
     assert ia(None, "team", ok=False, do="join", name="ia-1")["code"] == "name_taken"
     ia(None, "team", do="join", name="IA-1", back=True)

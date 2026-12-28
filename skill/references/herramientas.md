@@ -1299,9 +1299,11 @@ Abre el banco Fabricación en la pantalla del usuario y reproduce cómo se hace 
 - `part` (texto): Vacío = la primera que se fabrica
 - `operation` (entero; mín. 1; por defecto `1`): Número de operación
 - `play` (sí/no; por defecto `true`): Reproducir la animación
+- `all` (sí/no; por defecto `false`): Todo seguido: cada pieza y, al acabar, el ensamblado ahí mismo
 
 `making({"do": "show"})`  
 `making({"do": "show", "part": "p_1a2b3c4d", "operation": 2})`  
+`making({"do": "show", "all": true})`  
 
 ## Cableado físico
 
@@ -3396,7 +3398,7 @@ Abre en la pantalla del usuario el taller donde graba sus manos, con la herramie
 ### gestures(do="plan")
 *Dónde trabaja la herramienta* · consulta
 
-Para un paso con gesto asignado, dónde apoya la punta en cada pieza (`point`, mm del mundo con la pieza en su sitio), el eje de trabajo hacia fuera y el lado por el que entra la mano. `clash_mm` es cuánto se metería el puño en lo ya montado (aproximado): por encima de 8 puede que no quepa una mano de verdad con esa herramienta.
+Para un paso con gesto asignado, dónde apoya la punta en cada pieza (`point`, mm del mundo con la pieza en su sitio), el eje de trabajo hacia fuera y el lado por el que entra la mano. `clash_mm` es cuánto se metería el puño en lo ya montado (aproximado): por encima de 8 puede que no quepa una mano de verdad con esa herramienta. `hold`: con qué se sujeta por detrás la tuerca o el tornillo mientras tanto.
 
 - `step`* (texto)
 - `tool` (texto): Herramienta, si el paso no tiene gesto
@@ -3470,7 +3472,7 @@ Cierra el enlace de phone(do="open"). El código deja de valer.
 `phone({"do": "close"})`  
 
 ### phone(do="open")
-*Ver en la mesa con el móvil* · acción sobre archivos o el historial
+*Conectar el celular* · acción sobre archivos o el historial
 
 Abre un enlace para ver el montaje con la cámara del móvil, a tamaño real y sobre una mesa. La persona ve un código QR en su pantalla y lo lee con el móvil, en la misma Wi-Fi. También puede separar las piezas, ver los pasos de armado y seguir lo que haces. Solo enseña: desde el móvil no se cambia nada. Los cambios y la física en vivo le llegan solos en Android. Se cierra con phone(do="close") o a la media hora sin usarse.
 
@@ -3659,10 +3661,11 @@ Entra con un nombre, que luego va en `as` en cada llamada. Úsalo solo si trabaj
 
 - `name`* (texto): Nombre corto: brazo, base…
 - `director` (sí/no; por defecto `false`): Reparte y acepta. Solo una
+- `role` (`design` / `workshop` / `parts`): workshop = entorno y luego fabricación; parts = componentes que faltan
 - `module` (texto): Módulo libre que coges
 - `back` (sí/no; por defecto `false`): Ya estabas y se cortó la conexión
 
-`team({"do": "join", "name": "brazo", "module": "brazo"})`  
+`team({"do": "join", "name": "taller", "role": "workshop"})`  
 
 ### team(do="leave")
 *Salir del equipo* · acción sobre archivos o el historial

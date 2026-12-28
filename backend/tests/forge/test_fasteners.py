@@ -9,6 +9,7 @@ import pytest
 from agent3d.core.errors import A3DError
 from agent3d.plugins.forge import engine
 from agent3d.plugins.forge.ops import fasteners
+from agent3d.plugins.retouch import build as old
 
 
 def part(line: str):
@@ -26,6 +27,15 @@ def test_screw_nut_and_washer_exist_in_every_size(size):
     wide, tall, *_ = fasteners.SOCKET[size]
     assert low.Z == pytest.approx(-20, abs=1e-4) and high.Z == pytest.approx(tall, abs=1e-4) and high.X - low.X == pytest.approx(wide, abs=1e-3)
     assert part(f"nut {size}").body.shape.is_valid and part(f"washer {size}").body.shape.is_valid
+
+
+@pytest.mark.parametrize("size", list(old.INSERT))
+def test_an_insert_sits_flush_and_fits_its_own_hole(size):
+    wide, deep = old.INSERT[size]
+    r = part(f"insert {size}")
+    low, high = box(r)
+    assert high.Z == pytest.approx(0, abs=1e-4) and low.Z == pytest.approx(-deep, abs=1e-4) and high.X - low.X == pytest.approx(wide, abs=0.02)
+    assert r.body.shape.is_valid and len(r.body.shape.solids()) == 1
 
 
 @pytest.mark.parametrize("head", ["socket", "button", "flat", "hex", "none"])
