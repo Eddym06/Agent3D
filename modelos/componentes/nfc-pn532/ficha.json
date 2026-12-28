@@ -1,0 +1,51 @@
+{
+  "componente": "Módulo lector/grabador NFC 13,56 MHz PN532 V3 (PCB roja 42,7 × 40,4 mm, antena integrada de 4 espiras, interruptor DIP de 2 canales para HSU/I2C/SPI, cabecera 4 pines I2C/HSU y fila SPI/control)",
+  "unidades": "mm",
+  "origen": "Centro de la cara trasera de la PCB (z = 0). Componentes y antena en +Z (z = 1,6 mm). Cabecera acodada de 4 pines (I2C/HSU) hacia -Y. Fila de pads SPI/control en +X.",
+  "medidas": {
+    "placa": [42.7, 40.4, 1.6],
+    "chip_qfn40": [6.0, 6.0, 0.85],
+    "paso_pines": 2.54
+  },
+  "limites": [
+    ["x", -22.0, 22.0],
+    ["y", -31.5, 21.0],
+    ["z", -1.0, 5.5]
+  ],
+  "nodos": {
+    "body": { "en": [0, 0, 0] },
+    "pines": { "en": [0, 0, 0] }
+  },
+  "pines": {
+    "GND":  { "en": [-3.81, -30.5, 2.87], "sale": [0, -1, 0] },
+    "VCC":  { "en": [-1.27, -30.5, 2.87], "sale": [0, -1, 0] },
+    "SDA":  { "en": [ 1.27, -30.5, 2.87], "sale": [0, -1, 0] },
+    "SCL":  { "en": [ 3.81, -30.5, 2.87], "sale": [0, -1, 0] },
+    "SCK":  { "en": [18.5,   8.89, 1.6],  "sale": [0, 0, 1] },
+    "MISO": { "en": [18.5,   6.35, 1.6],  "sale": [0, 0, 1] },
+    "MOSI": { "en": [18.5,   3.81, 1.6],  "sale": [0, 0, 1] },
+    "SS":   { "en": [18.5,   1.27, 1.6],  "sale": [0, 0, 1] },
+    "VCC2": { "en": [18.5,  -1.27, 1.6],  "sale": [0, 0, 1] },
+    "GND2": { "en": [18.5,  -3.81, 1.6],  "sale": [0, 0, 1] },
+    "IRQ":  { "en": [18.5,  -6.35, 1.6],  "sale": [0, 0, 1] },
+    "RSTO": { "en": [18.5,  -8.89, 1.6],  "sale": [0, 0, 1] }
+  },
+  "marcas": {
+    "tornillo_1": { "en": [-17.8,  16.7, 1.6], "mira": [0, 0, 1] },
+    "tornillo_2": { "en": [ 17.8,  16.7, 1.6], "mira": [0, 0, 1] },
+    "tornillo_3": { "en": [-17.8, -16.7, 1.6], "mira": [0, 0, 1] },
+    "tornillo_4": { "en": [ 17.8, -16.7, 1.6], "mira": [0, 0, 1] },
+    "antena":     { "en": [  0.0,   4.5, 1.64], "mira": [0, 0, 1] }
+  },
+  "mueve": [],
+  "luces": ["led_pwr"],
+  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+  "fuentes": {
+    "módulo PN532 V3 (dimensiones 42,7 × 40,4 × 4 mm, modos DIP switch, pines I2C/HSU/SPI)": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"
+  },
+  "estimado": [
+    "ubicación exacta de los 4 taladros Ø3 mm, trazado exacto de las 4 espiras de antena PCB, red de sintonía y SMD pasivos",
+    "posición del chip QFN-40, cristal 27,12 MHz, interruptor DIP y LED de encendido",
+    "hoja PDF oficial NXP PN532_C1.pdf no accesible (404) durante esta sesión; dirección I2C (0x24 / 0x48) y comandos documentados en NOTAS.md"
+  ]
+}

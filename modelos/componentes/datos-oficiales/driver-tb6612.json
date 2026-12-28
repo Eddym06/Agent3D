@@ -1,0 +1,89 @@
+{
+  "tipo": "driver-tb6612",
+  "pines": [
+    {
+      "nombre": "VM",
+      "que_es": "Alimentación de motores (4.5 V a 13.5 V recomendado; 2.2-13.5 V según SparkFun)",
+      "url": "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all",
+      "cita": "VM Motor Voltage Power This is where you provide power for the motors (2.2V to 13.5V)",
+      "origen": "placa"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación lógica (2.7 V a 5.5 V)",
+      "url": "https://www.pololu.com/product/713",
+      "cita": "Logic voltage (VCC): 2.7 V to 5.5 V",
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común (todos los pines GND están unidos internamente)",
+      "url": "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all",
+      "cita": "(all GND pins are connected)",
+      "origen": "placa"
+    },
+    {
+      "nombre": "STBY",
+      "que_es": "Habilitación de los puentes H (pull-down interno; debe ponerse en HIGH para operar)",
+      "url": "https://www.pololu.com/product/713",
+      "cita": "The STBY pin is pulled low internally, putting the TB6612FNG into a low-power sleep mode by default, and must be driven high (2.7 V – 5.5 V) in order to enable the driver.",
+      "origen": "placa"
+    },
+    {
+      "nombre": "AO1/AO2/BO1/BO2",
+      "que_es": "Salidas de puente H para los motores A y B",
+      "url": "https://www.pololu.com/product/713",
+      "cita": "The AO1 and AO2 pins form one motor channel while the BO1 and BO2 pins form the other.",
+      "origen": "placa"
+    },
+    {
+      "nombre": "PWMA/PWMB",
+      "que_es": "Entrada de velocidad PWM hasta 100 kHz",
+      "url": "https://www.pololu.com/product/713",
+      "cita": "speed control pin that accepts a PWM input with a frequency of up to 100 kHz.",
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "alimentacion.motor_max",
+      "valor_ficha": 13.5,
+      "valor_fuente": 13.5,
+      "unidad": "V",
+      "url": "https://www.pololu.com/product/713",
+      "cita": "A recommended motor voltage of 4.5 V to 13.5 V",
+      "origen": "placa"
+    },
+    {
+      "campo": "corriente.continua_por_canal",
+      "valor_ficha": 1,
+      "valor_fuente": 1,
+      "unidad": "A",
+      "url": "https://www.pololu.com/product/713",
+      "cita": "Output current continuous: 1 A per channel",
+      "origen": "placa"
+    },
+    {
+      "campo": "corriente.pico_por_canal",
+      "valor_ficha": 3,
+      "valor_fuente": 3,
+      "unidad": "A",
+      "url": "https://www.pololu.com/product/713",
+      "cita": "Output current maximum: 3 A per channel",
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Tabla de verdad IN1/IN2/PWM -> Short brake, CCW, CW, Stop",
+      "url": "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all",
+      "cita": "H H H/L L L Short brake L H H L H CCW L H L L L Short brake H L H H L CW H L L L L Short brake L L H OFF OFF Stop"
+    }
+  ],
+  "discrepancias": [
+    "SparkFun indica VM de 2.2 V a 13.5 V, mientras que Pololu recomienda 4.5 V a 13.5 V (por debajo de 4.5 V con prestaciones reducidas). Se documenta 4.5–13.5 V como rango prudente."
+  ],
+  "no_encontrado": [
+    "Hoja PDF oficial de Toshiba TB6612FNG no consultada automáticamente por falta de pdftotext."
+  ]
+}

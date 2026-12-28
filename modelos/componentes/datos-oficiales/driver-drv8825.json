@@ -1,0 +1,101 @@
+{
+  "tipo": "driver-drv8825",
+  "pines": [
+    {
+      "nombre": "EN",
+      "que_es": "Habilitación (activa a nivel bajo; pull-down interno de 100kΩ, habilitado por defecto)",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "The default state of the ENBL pin is to enable the driver, so this pin can be left disconnected.",
+      "origen": "placa"
+    },
+    {
+      "nombre": "M0/M1/M2",
+      "que_es": "Selección de micropasos (pull-down interno de 100kΩ; hasta 1/32 paso)",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "All three selector inputs have internal 100kΩ pull-down resistors",
+      "origen": "placa"
+    },
+    {
+      "nombre": "RST/SLP",
+      "que_es": "Reset y Sleep (activos a nivel bajo; ambos deben estar en HIGH para operar)",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "These default RESET and SLEEP states are ones that prevent the driver from operating; both of these pins must be high to enable the driver",
+      "origen": "placa"
+    },
+    {
+      "nombre": "STEP/DIR",
+      "que_es": "Pulso de paso y dirección (pull-down interno de 100kΩ)",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "Each pulse to the STEP input corresponds to one microstep of the stepper motor in the direction selected by the DIR pin. These inputs are both pulled low by default through internal 100kΩ pull-down resistors.",
+      "origen": "placa"
+    },
+    {
+      "nombre": "FLT",
+      "que_es": "Salida de fallo activa a nivel bajo (ocupando la posición de VDD en el A4988; resistencia serie 1.5kΩ de protección)",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "The DRV8825 also features a FAULT output that drives low whenever the H-bridge FETs are disabled as the result of over-current protection or thermal shutdown.",
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "alimentacion.vmot_min",
+      "valor_ficha": 8.2,
+      "valor_fuente": 8.2,
+      "unidad": "V",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "It operates from 8.2 V to 45 V",
+      "origen": "placa"
+    },
+    {
+      "campo": "corriente.sin_disipador",
+      "valor_ficha": 1.5,
+      "valor_fuente": 1.5,
+      "unidad": "A",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "up to approximately 1.5 A per phase without a heat sink or forced air flow",
+      "origen": "placa"
+    },
+    {
+      "campo": "corriente.con_disipador",
+      "valor_ficha": 2.2,
+      "valor_fuente": 2.2,
+      "unidad": "A",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "rated for up to 2.2 A per coil with sufficient additional cooling",
+      "origen": "placa"
+    },
+    {
+      "campo": "resistencia_sensado",
+      "valor_ficha": 0.1,
+      "valor_fuente": 0.1,
+      "unidad": "ohm",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "the current sense resistors are 0.100Ω",
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Fórmula de límite de corriente con resistencias R100: Current Limit = VREF * 2",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "text(Current Limit) = text(VREF) * 2"
+    },
+    {
+      "dato": "Micropasos: hasta 1/32 step (H/L/H, L/H/H o H/H/H)",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "High Low High 1/32 step Low High High 1/32 step High High High 1/32 step"
+    },
+    {
+      "dato": "Resistencia de 10k entre SLEEP y FAULT en la placa portadora",
+      "url": "https://www.pololu.com/product/2133",
+      "cita": "The carrier board connects this pin to the SLEEP pin through a 10k resistor that acts as a FAULT pull-up whenever SLEEP is externally held high"
+    }
+  ],
+  "discrepancias": [
+    "La versión inicial md20a de Pololu usaba resistencias de sensado de 50 mΩ (0.050 Ω); las placas modernas moradas usan 0.100 Ω (R100), por lo que aplica Current Limit = VREF * 2."
+  ],
+  "no_encontrado": [
+    "No se pudo leer automáticamente el PDF de Texas Instruments DRV8825 por falta de pdftotext en el equipo."
+  ]
+}

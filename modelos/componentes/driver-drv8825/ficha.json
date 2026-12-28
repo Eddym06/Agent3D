@@ -1,0 +1,44 @@
+{
+ "componente": "módulo driver de motor paso a paso DRV8825 (StepStick 15,24 × 20,32 mm, PCB morada) con potenciómetro VREF, 2×8 pines y disipador de aletas",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior de la placa; el disipador y el potenciómetro miran a +Z y las dos tiras de 8 pines salen hacia -Z",
+ "medidas": {
+  "placa": [15.24, 20.32, 1.6],
+  "paso_pines": 2.54,
+  "separacion_filas": 12.7,
+  "disipador": [9.0, 9.0, 5.2]
+ },
+ "limites": [["x", -7.8, 7.8], ["y", -10.3, 10.3], ["z", -8.8, 8.2]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "EN": { "en": [-6.35, 8.89, -8.5], "sale": [0, 0, -1] },
+  "M0": { "en": [-6.35, 6.35, -8.5], "sale": [0, 0, -1] },
+  "M1": { "en": [-6.35, 3.81, -8.5], "sale": [0, 0, -1] },
+  "M2": { "en": [-6.35, 1.27, -8.5], "sale": [0, 0, -1] },
+  "RST": { "en": [-6.35, -1.27, -8.5], "sale": [0, 0, -1] },
+  "SLP": { "en": [-6.35, -3.81, -8.5], "sale": [0, 0, -1] },
+  "STEP": { "en": [-6.35, -6.35, -8.5], "sale": [0, 0, -1] },
+  "DIR": { "en": [-6.35, -8.89, -8.5], "sale": [0, 0, -1] },
+  "VMOT": { "en": [6.35, 8.89, -8.5], "sale": [0, 0, -1] },
+  "GND": { "en": [6.35, 6.35, -8.5], "sale": [0, 0, -1] },
+  "B2": { "en": [6.35, 3.81, -8.5], "sale": [0, 0, -1] },
+  "B1": { "en": [6.35, 1.27, -8.5], "sale": [0, 0, -1] },
+  "A1": { "en": [6.35, -1.27, -8.5], "sale": [0, 0, -1] },
+  "A2": { "en": [6.35, -3.81, -8.5], "sale": [0, 0, -1] },
+  "FLT": { "en": [6.35, -6.35, -8.5], "sale": [0, 0, -1] },
+  "GND2": { "en": [6.35, -8.89, -8.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "placa 15,2 × 20,3 mm, micropasos 1/32, VMOT 8,2–45 V, 1,5 A / 2,2 A, FAULT/SLEEP, formula VREF": "https://www.pololu.com/product/2133"
+ },
+ "estimado": [
+  "alto exacto del disipador adhesivo de aluminio (9 × 9 × 5,2 mm)",
+  "posición exacta de SMD auxiliares y condensadores de desacoplo"
+ ]
+}

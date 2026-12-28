@@ -1,0 +1,113 @@
+{
+  "tipo": "esp8266-nodemcu",
+  "pines": [
+    {
+      "nombre": "D0",
+      "que_es": "GPIO16; solo lectura/escritura digital y despertar de Deep Sleep (sin PWM/I2C/interrupciones)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "0 [*] GPIO16 | [*] D0(GPIO16) can only be used as gpio read/write. No support for open-drain/interrupt/pwm/i2c/ow.",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D1",
+      "que_es": "GPIO5 (usado habitualmente como SCL de I2C)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "1 GPIO5",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D2",
+      "que_es": "GPIO4 (usado habitualmente como SDA de I2C)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "2 GPIO4",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D3",
+      "que_es": "GPIO0 (conectado al botón FLASH; debe estar en alto para arranque normal)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "3 GPIO0",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D4",
+      "que_es": "GPIO2 (LED azul integrado activo a nivel bajo)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "4 GPIO2",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D5",
+      "que_es": "GPIO14 (HSPI CLK)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "5 GPIO14",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D6",
+      "que_es": "GPIO12 (HSPI MISO)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "6 GPIO12",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D7",
+      "que_es": "GPIO13 (HSPI MOSI)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "7 GPIO13",
+      "origen": "placa"
+    },
+    {
+      "nombre": "D8",
+      "que_es": "GPIO15 (HSPI CS; debe estar en bajo al arrancar)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "8 GPIO15",
+      "origen": "placa"
+    },
+    {
+      "nombre": "RX",
+      "que_es": "GPIO3 (UART0 RX)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "9 GPIO3",
+      "origen": "placa"
+    },
+    {
+      "nombre": "TX",
+      "que_es": "GPIO1 (UART0 TX)",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "10 GPIO1",
+      "origen": "placa"
+    },
+    {
+      "nombre": "A0",
+      "que_es": "ADC0 (entrada analógica)",
+      "url": "https://randomnerdtutorials.com/esp8266-pinout-reference-gpios/",
+      "cita": "A0 ADC0 Analog Input",
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "mapeo_D0",
+      "valor_ficha": 16,
+      "valor_fuente": 16,
+      "unidad": "GPIO",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "D0 pin on the dev kit is mapped to the internal GPIO pin 16",
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "D0 (GPIO16) no soporta PWM, I2C, interrupciones ni open-drain",
+      "url": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+      "cita": "D0(GPIO16) can only be used as gpio read/write. No support for open-drain/interrupt/pwm/i2c/ow."
+    }
+  ],
+  "discrepancias": [
+    "Existen dos variantes comerciales incompatibles en ancho: NodeMCU v2 Amica (~25,4 mm de ancho, separación entre filas 22,86 mm, entra en protoboard estándar) y NodeMCU v3 LoLin (~31 mm de ancho). Este modelo corresponde a v2 Amica."
+  ],
+  "no_encontrado": [
+    "No se encontró plano mecánico acotado oficial del fabricante Amica en HTML verificable; las medidas 49,0 × 25,4 × 1,6 mm se marcan como estimadas/estándar v2."
+  ]
+}

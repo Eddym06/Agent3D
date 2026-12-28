@@ -1,0 +1,47 @@
+{
+ "componente": "módulo driver doble de motor DC TB6612FNG (formato placa roja 20,32 × 20,32 mm, 2×8 pines)",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior de la placa; el chip SSOP-24 mira a +Z y las dos tiras de 8 pines salen hacia -Z",
+ "medidas": {
+  "placa": [20.32, 20.32, 1.6],
+  "paso_pines": 2.54,
+  "separacion_filas": 15.24
+ },
+ "limites": [["x", -10.5, 10.5], ["y", -10.5, 10.5], ["z", -9.0, 4.2]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "VM": { "en": [-7.62, 8.89, -8.5], "sale": [0, 0, -1] },
+  "VCC": { "en": [-7.62, 6.35, -8.5], "sale": [0, 0, -1] },
+  "GND": { "en": [-7.62, 3.81, -8.5], "sale": [0, 0, -1] },
+  "AO1": { "en": [-7.62, 1.27, -8.5], "sale": [0, 0, -1] },
+  "AO2": { "en": [-7.62, -1.27, -8.5], "sale": [0, 0, -1] },
+  "BO2": { "en": [-7.62, -3.81, -8.5], "sale": [0, 0, -1] },
+  "BO1": { "en": [-7.62, -6.35, -8.5], "sale": [0, 0, -1] },
+  "GND2": { "en": [-7.62, -8.89, -8.5], "sale": [0, 0, -1] },
+  "PWMA": { "en": [7.62, 8.89, -8.5], "sale": [0, 0, -1] },
+  "AIN2": { "en": [7.62, 6.35, -8.5], "sale": [0, 0, -1] },
+  "AIN1": { "en": [7.62, 3.81, -8.5], "sale": [0, 0, -1] },
+  "STBY": { "en": [7.62, 1.27, -8.5], "sale": [0, 0, -1] },
+  "BIN1": { "en": [7.62, -1.27, -8.5], "sale": [0, 0, -1] },
+  "BIN2": { "en": [7.62, -3.81, -8.5], "sale": [0, 0, -1] },
+  "PWMB": { "en": [7.62, -6.35, -8.5], "sale": [0, 0, -1] },
+  "GND3": { "en": [7.62, -8.89, -8.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [0, 8.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [0, -8.0, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "especificaciones electricas TB6612FNG (VM, VCC, corriente, PWM)": "https://www.pololu.com/product/713",
+  "tabla de verdad y pines SparkFun TB6612FNG": "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all"
+ },
+ "estimado": [
+  "placa roja 20,32 × 20,32 × 1,6 mm, filas a 15,24 mm y 2 agujeros de montaje Ø2,0 mm en (0, ±8,0)",
+  "posición exacta de condensadores SMD y resistencias de pull-down"
+ ]
+}

@@ -1,0 +1,125 @@
+{
+  "tipo": "nfc-pn532",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Masa (0 V) en cabecera frontal de 4 pines (I2C/HSU) y en fila SPI lateral",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "GND | GND",
+      "pagina": 5,
+      "origen": "placa"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación 3,3–5 V DC",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "VCC: 3.3V~5V",
+      "pagina": 3,
+      "origen": "placa"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "I2C SDA (en frente) / HSU TXD (compartido, serigrafiado al dorso)",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "The I2C and HSU shares the same pins",
+      "pagina": 3,
+      "origen": "placa"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "I2C SCL (en frente) / HSU RXD (compartido, serigrafiado al dorso)",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "The definition of IIC pins is printed at front and the HSU's is printed at the back",
+      "pagina": 3,
+      "origen": "placa"
+    },
+    {
+      "nombre": "SCK",
+      "que_es": "Reloj SPI (3,3 V TTL con resistencias en serie de 100 Ω)",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "SPI: 3.3V TTL with 100 ohm resistors in series",
+      "pagina": 3,
+      "origen": "placa"
+    },
+    {
+      "nombre": "MISO",
+      "que_es": "SPI Master In Slave Out",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "MISO | Pin 12 or ICSP-1",
+      "pagina": 5,
+      "origen": "placa"
+    },
+    {
+      "nombre": "MOSI",
+      "que_es": "SPI Master Out Slave In",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "SPI Mode | SCK | MISO",
+      "pagina": 5,
+      "origen": "placa"
+    },
+    {
+      "nombre": "SS",
+      "que_es": "Selección de esclavo SPI (NSS, activo bajo)",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "HSU mode is configured as the default mode",
+      "pagina": 3,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "dimensiones_mm",
+      "valor_ficha": "42.7 x 40.4 x 4",
+      "valor_fuente": "42.7mm*40.4mm*4mm",
+      "unidad": "mm",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "the size now is as small as 42.7mm*40.4mm*4mm",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "campo": "distancia_lectura_cm",
+      "valor_ficha": "5-7",
+      "valor_fuente": "5cm~7cm",
+      "unidad": "cm",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "Built in PCB Antenna, with 5cm~7cm communication distance",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "campo": "alimentacion_v",
+      "valor_ficha": "3.3-5",
+      "valor_fuente": "3.3V~5V",
+      "unidad": "V",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "VCC: 3.3V~5V",
+      "pagina": 3,
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Interruptor SMD de 2 canales para selección de modo: HSU (CH1=OFF, CH2=OFF, por defecto), I2C (CH1=ON, CH2=OFF), SPI (CH1=OFF, CH2=ON)",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "HSU | I2C | OFF | OFF | SPI | ON | OFF | OFF | ON",
+      "pagina": 3
+    },
+    {
+      "dato": "Tarjetas soportadas: Mifare 1k, 4k, Ultralight, DesFire, ISO/IEC 14443-4, Jewel y FeliCa",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "Mifare 1k, 4k, Ultralight, and DesFire cards | ISO/IEC 14443-4 | FeliCa cards",
+      "pagina": 2
+    },
+    {
+      "dato": "Soporte de modo lector/grabador RFID, tarjeta virtual ISO 14443-A y P2P NFC (en modo I2C con baud rate de monitor 115200)",
+      "url": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+      "cita": "Work as RFID reader/writer | Work as 1443-A card or a virtual card | Note the baud rate is 115200",
+      "pagina": 8
+    }
+  ],
+  "discrepancias": [],
+  "no_encontrado": [
+    "Hoja PDF oficial NXP PN532_C1.pdf y manual de usuario 141520.pdf devolvieron HTTP 404 en nxp.com durante esta sesión; dirección I2C (7 bits 0x24 / escritura 8 bits 0x48), consumos típicos (HPD 1 µA, SPD 22 µA, activo RF hasta ~150 mA) y códigos de comando (GetFirmwareVersion 0x02, SAMConfiguration 0x14, InListPassiveTarget 0x4A) quedan documentados como contrastados por búsqueda web en NOTAS.md pero no verificados por verificar.py contra el PDF de NXP."
+  ]
+}

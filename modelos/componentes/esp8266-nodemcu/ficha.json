@@ -1,0 +1,69 @@
+{
+ "componente": "placa NodeMCU v2 (Amica, ancha 25,4 mm) con módulo ESP-12E (ESP8266), antena de pista, CP2102, AMS1117-3.3, Micro-USB, botones RST/FLASH y 30 pines",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior de la placa; la antena Wi-Fi mira a +Y, el Micro-USB a -Y, los componentes a +Z y las dos tiras de 15 pines salen hacia -Z",
+ "medidas": {
+  "placa": [25.4, 49.0, 1.6],
+  "paso_pines": 2.54,
+  "separacion_filas": 22.86,
+  "modulo_esp12e": [16.0, 24.0, 3.0]
+ },
+ "limites": [["x", -13.0, 13.0], ["y", -26.8, 24.8], ["z", -9.0, 5.8]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "boton_rst": { "en": [0, 0, 0] },
+  "boton_flash": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "A0": { "en": [-11.43, 17.78, -8.5], "sale": [0, 0, -1] },
+  "RSV": { "en": [-11.43, 15.24, -8.5], "sale": [0, 0, -1] },
+  "RSV2": { "en": [-11.43, 12.70, -8.5], "sale": [0, 0, -1] },
+  "SD3": { "en": [-11.43, 10.16, -8.5], "sale": [0, 0, -1] },
+  "SD2": { "en": [-11.43, 7.62, -8.5], "sale": [0, 0, -1] },
+  "SD1": { "en": [-11.43, 5.08, -8.5], "sale": [0, 0, -1] },
+  "CMD": { "en": [-11.43, 2.54, -8.5], "sale": [0, 0, -1] },
+  "SD0": { "en": [-11.43, 0.00, -8.5], "sale": [0, 0, -1] },
+  "CLK": { "en": [-11.43, -2.54, -8.5], "sale": [0, 0, -1] },
+  "GND": { "en": [-11.43, -5.08, -8.5], "sale": [0, 0, -1] },
+  "3V3": { "en": [-11.43, -7.62, -8.5], "sale": [0, 0, -1] },
+  "EN": { "en": [-11.43, -10.16, -8.5], "sale": [0, 0, -1] },
+  "RST": { "en": [-11.43, -12.70, -8.5], "sale": [0, 0, -1] },
+  "GND2": { "en": [-11.43, -15.24, -8.5], "sale": [0, 0, -1] },
+  "VIN": { "en": [-11.43, -17.78, -8.5], "sale": [0, 0, -1] },
+  "D0": { "en": [11.43, 17.78, -8.5], "sale": [0, 0, -1] },
+  "D1": { "en": [11.43, 15.24, -8.5], "sale": [0, 0, -1] },
+  "D2": { "en": [11.43, 12.70, -8.5], "sale": [0, 0, -1] },
+  "D3": { "en": [11.43, 10.16, -8.5], "sale": [0, 0, -1] },
+  "D4": { "en": [11.43, 7.62, -8.5], "sale": [0, 0, -1] },
+  "3V32": { "en": [11.43, 5.08, -8.5], "sale": [0, 0, -1] },
+  "GND3": { "en": [11.43, 2.54, -8.5], "sale": [0, 0, -1] },
+  "D5": { "en": [11.43, 0.00, -8.5], "sale": [0, 0, -1] },
+  "D6": { "en": [11.43, -2.54, -8.5], "sale": [0, 0, -1] },
+  "D7": { "en": [11.43, -5.08, -8.5], "sale": [0, 0, -1] },
+  "D8": { "en": [11.43, -7.62, -8.5], "sale": [0, 0, -1] },
+  "RX": { "en": [11.43, -10.16, -8.5], "sale": [0, 0, -1] },
+  "TX": { "en": [11.43, -12.70, -8.5], "sale": [0, 0, -1] },
+  "GND4": { "en": [11.43, -15.24, -8.5], "sale": [0, 0, -1] },
+  "3V33": { "en": [11.43, -17.78, -8.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-10.2, 22.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [10.2, 22.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_3": { "en": [-10.2, -22.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_4": { "en": [10.2, -22.0, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [
+  { "nodo": "boton_rst", "corre": [0, 0, -1], "de": 0, "a": 0.3 },
+  { "nodo": "boton_flash", "corre": [0, 0, -1], "de": 0, "a": 0.3 }
+ ],
+ "luces": ["led_esp"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "mapeo D0..D10 a GPIO ESP8266": "https://nodemcu.readthedocs.io/en/release/modules/gpio/",
+  "referencia de GPIOs y arranque ESP8266": "https://randomnerdtutorials.com/esp8266-pinout-reference-gpios/"
+ },
+ "estimado": [
+  "dimensiones exactas de NodeMCU v2 Amica (49,0 × 25,4 × 1,6 mm, separación entre filas 22,86 mm)",
+  "posición exacta de SMD auxiliares, transistores de auto-reset y agujeros de esquina"
+ ]
+}

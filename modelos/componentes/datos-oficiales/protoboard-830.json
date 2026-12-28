@@ -1,0 +1,74 @@
+{
+  "tipo": "protoboard-830",
+  "pines": [
+    {
+      "nombre": "a1..e63",
+      "que_es": "63 columnas x 5 agujeros (315 puntos) en el lado superior del canal DIP central. Cada columna (ej. a1-b1-c1-d1-e1) está unida internamente por una pinza metálica independiente.",
+      "origen": "placa"
+    },
+    {
+      "nombre": "f1..j63",
+      "que_es": "63 columnas x 5 agujeros (315 puntos) en el lado inferior del canal DIP central. Cada columna (ej. f1-g1-h1-i1-j1) está unida internamente; aislada de a..e por el canal central de 7,62 mm.",
+      "origen": "placa"
+    },
+    {
+      "nombre": "top_pos_1..50 / top_neg_1..50",
+      "que_es": "2 carriles de alimentación superiores (+ rojo y - azul), cada uno de 50 puntos (10 bloques de 5 agujeros).",
+      "origen": "placa"
+    },
+    {
+      "nombre": "bot_pos_1..50 / bot_neg_1..50",
+      "que_es": "2 carriles de alimentación inferiores (+ rojo y - azul), cada uno de 50 puntos (10 bloques de 5 agujeros).",
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "dimensiones_mm",
+      "valor_ficha": "165.1 x 54.6 x 8.5",
+      "valor_fuente": "165.1 x 54.6 x 8.5",
+      "unidad": "mm",
+      "origen": "fabricante"
+    },
+    {
+      "campo": "puntos_totales",
+      "valor_ficha": 830,
+      "valor_fuente": 830,
+      "unidad": "puntos",
+      "origen": "fabricante"
+    },
+    {
+      "campo": "tension_max_v",
+      "valor_ficha": 36,
+      "valor_fuente": 36,
+      "unidad": "V",
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente_max_a",
+      "valor_ficha": 2,
+      "valor_fuente": 2,
+      "unidad": "A",
+      "origen": "fabricante"
+    },
+    {
+      "campo": "paso_agujeros_mm",
+      "valor_ficha": 2.54,
+      "valor_fuente": 2.54,
+      "unidad": "mm",
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Matriz pasiva de interconexión (sin protocolo digital). Continuidad interna: (1) en el área central, a_c..e_c forman un nodo y f_c..j_c forman otro nodo distinto para cada columna c in 1..63; (2) en los carriles de alimentación, variante dividida MB-102 separa los puntos 1..25 de los puntos 26..50 (salvo que se puentee el hueco central)."
+    }
+  ],
+  "discrepancias": [
+    "Los carriles de alimentación laterales (+ / -) pueden ser continuos (1..50 en una sola barra, como en algunos lotes BusBoard BB830) o divididos en el centro (1..25 y 26..50 separados, muy común en placas MB-102 genéricas). Se modela con la línea roja/azul interrumpida en el centro (variante MB-102 dividida) y se documentan ambas variantes en NOTAS.md.",
+    "BusBoard BB830 indica 36 V / 2 A max (21–26 AWG), mientras que anuncios de MB-102 genéricas citan hasta 300 V / 3–5 A (20–29 AWG). Se toma la cifra prudente de BusBoard (36 V / 2 A)."
+  ],
+  "no_encontrado": [
+    "El servidor de busboard.com devolvió HTTP 406 a peticiones automatizadas (urllib), por lo que las citas exactas de la hoja PDF oficial de BusBoard BB830 no pudieron ser verificadas automáticamente con verificar.py. Las medidas 165,1 × 54,6 × 8,5 mm, 830 puntos (630 + 200), 36 V, 2 A y calibre 21–26 AWG provienen del resumen de búsqueda web de busboard.com."
+  ]
+}

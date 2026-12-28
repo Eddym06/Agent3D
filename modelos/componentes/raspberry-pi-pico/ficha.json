@@ -1,0 +1,81 @@
+{
+ "componente": "placa microcontroladora RP2040 con 40 pines, USB Micro-B, pulsador BOOTSEL, LED y puerto SWD de 3 pines",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior de la placa; el Micro-USB mira a +Y, los componentes a +Z y las dos tiras de 20 pines salen hacia -Z",
+ "medidas": {
+  "placa": [21.0, 51.0, 1.0],
+  "paso_pines": 2.54,
+  "separacion_filas": 17.78,
+  "agujeros_montaje": [11.4, 47.0, 2.1]
+ },
+ "limites": [["x", -10.8, 10.8], ["y", -25.8, 28.0], ["z", -9.0, 5.2]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "boton_bootsel": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "GP0": { "en": [-8.89, 24.13, -8.5], "sale": [0, 0, -1] },
+  "GP1": { "en": [-8.89, 21.59, -8.5], "sale": [0, 0, -1] },
+  "GND": { "en": [-8.89, 19.05, -8.5], "sale": [0, 0, -1] },
+  "GP2": { "en": [-8.89, 16.51, -8.5], "sale": [0, 0, -1] },
+  "GP3": { "en": [-8.89, 13.97, -8.5], "sale": [0, 0, -1] },
+  "GP4": { "en": [-8.89, 11.43, -8.5], "sale": [0, 0, -1] },
+  "GP5": { "en": [-8.89, 8.89, -8.5], "sale": [0, 0, -1] },
+  "GND2": { "en": [-8.89, 6.35, -8.5], "sale": [0, 0, -1] },
+  "GP6": { "en": [-8.89, 3.81, -8.5], "sale": [0, 0, -1] },
+  "GP7": { "en": [-8.89, 1.27, -8.5], "sale": [0, 0, -1] },
+  "GP8": { "en": [-8.89, -1.27, -8.5], "sale": [0, 0, -1] },
+  "GP9": { "en": [-8.89, -3.81, -8.5], "sale": [0, 0, -1] },
+  "GND3": { "en": [-8.89, -6.35, -8.5], "sale": [0, 0, -1] },
+  "GP10": { "en": [-8.89, -8.89, -8.5], "sale": [0, 0, -1] },
+  "GP11": { "en": [-8.89, -11.43, -8.5], "sale": [0, 0, -1] },
+  "GP12": { "en": [-8.89, -13.97, -8.5], "sale": [0, 0, -1] },
+  "GP13": { "en": [-8.89, -16.51, -8.5], "sale": [0, 0, -1] },
+  "GND4": { "en": [-8.89, -19.05, -8.5], "sale": [0, 0, -1] },
+  "GP14": { "en": [-8.89, -21.59, -8.5], "sale": [0, 0, -1] },
+  "GP15": { "en": [-8.89, -24.13, -8.5], "sale": [0, 0, -1] },
+  "GP16": { "en": [8.89, -24.13, -8.5], "sale": [0, 0, -1] },
+  "GP17": { "en": [8.89, -21.59, -8.5], "sale": [0, 0, -1] },
+  "GND5": { "en": [8.89, -19.05, -8.5], "sale": [0, 0, -1] },
+  "GP18": { "en": [8.89, -16.51, -8.5], "sale": [0, 0, -1] },
+  "GP19": { "en": [8.89, -13.97, -8.5], "sale": [0, 0, -1] },
+  "GP20": { "en": [8.89, -11.43, -8.5], "sale": [0, 0, -1] },
+  "GP21": { "en": [8.89, -8.89, -8.5], "sale": [0, 0, -1] },
+  "GND6": { "en": [8.89, -6.35, -8.5], "sale": [0, 0, -1] },
+  "GP22": { "en": [8.89, -3.81, -8.5], "sale": [0, 0, -1] },
+  "RUN": { "en": [8.89, -1.27, -8.5], "sale": [0, 0, -1] },
+  "GP26": { "en": [8.89, 1.27, -8.5], "sale": [0, 0, -1] },
+  "GP27": { "en": [8.89, 3.81, -8.5], "sale": [0, 0, -1] },
+  "AGND": { "en": [8.89, 6.35, -8.5], "sale": [0, 0, -1] },
+  "GP28": { "en": [8.89, 8.89, -8.5], "sale": [0, 0, -1] },
+  "ADC_VREF": { "en": [8.89, 11.43, -8.5], "sale": [0, 0, -1] },
+  "3V3": { "en": [8.89, 13.97, -8.5], "sale": [0, 0, -1] },
+  "3V3_EN": { "en": [8.89, 16.51, -8.5], "sale": [0, 0, -1] },
+  "GND7": { "en": [8.89, 19.05, -8.5], "sale": [0, 0, -1] },
+  "VSYS": { "en": [8.89, 21.59, -8.5], "sale": [0, 0, -1] },
+  "VBUS": { "en": [8.89, 24.13, -8.5], "sale": [0, 0, -1] },
+  "SWCLK": { "en": [-2.54, -23.5, -8.5], "sale": [0, 0, -1] },
+  "GND_SWD": { "en": [0.0, -23.5, -8.5], "sale": [0, 0, -1] },
+  "SWDIO": { "en": [2.54, -23.5, -8.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-5.7, 23.5, 1.0], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [5.7, 23.5, 1.0], "mira": [0, 0, 1] },
+  "tornillo_3": { "en": [-5.7, -23.5, 1.0], "mira": [0, 0, 1] },
+  "tornillo_4": { "en": [5.7, -23.5, 1.0], "mira": [0, 0, 1] }
+ },
+ "mueve": [
+  { "nodo": "boton_bootsel", "corre": [0, 0, -1], "de": 0, "a": 0.3 }
+ ],
+ "luces": ["led_gp25"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "pines 1-40 y SWD": "https://pico.pinout.xyz/",
+  "alimentacion VSYS/VBUS/3V3, RUN, 3V3_EN, SWD, RP2040 133 MHz 264 kB SRAM": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+  "dimensiones 21 x 51 x 1 mm y agujeros 11,4 x 47,0 mm (hoja oficial)": "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf"
+ },
+ "estimado": [
+  "posición exacta de SMD auxiliares (resistencias, MLCC, bobina SMPS)",
+  "largo de tiras macho soldadas hacia -Z (8,5 mm desde cara inferior)"
+ ]
+}

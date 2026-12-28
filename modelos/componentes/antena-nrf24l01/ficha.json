@@ -1,0 +1,46 @@
+{
+  "componente": "Módulo de radio 2,4 GHz nRF24L01+ con amplificador PA+LNA (RFX2401C), conector 2x4 macho y antena látigo RP-SMA",
+  "unidades": "mm",
+  "origen": "Centro de la cara trasera de la PCB (z = 0). Componentes en +Z (z = 1,6 mm), conector 2x4 macho hacia -Z en -X, conector RP-SMA en +X con antena látigo acodada hacia +Z.",
+  "medidas": {
+    "placa": [41.0, 15.5, 1.6],
+    "paso_pines": 2.54,
+    "chip_nrf24": [4.0, 4.0, 0.85],
+    "chip_rfx2401c": [3.0, 3.0, 0.75],
+    "antena_altura": 92.0
+  },
+  "limites": [
+    ["x", -21.0, 40.5],
+    ["y", -8.5, 8.5],
+    ["z", -9.0, 102.0]
+  ],
+  "nodos": {
+    "body": { "en": [0, 0, 0] },
+    "pines": { "en": [0, 0, 0] }
+  },
+  "pines": {
+    "GND":  { "en": [-17.50,  3.81, -8.5], "sale": [0, 0, -1] },
+    "VCC":  { "en": [-14.96,  3.81, -8.5], "sale": [0, 0, -1] },
+    "CE":   { "en": [-17.50,  1.27, -8.5], "sale": [0, 0, -1] },
+    "CSN":  { "en": [-14.96,  1.27, -8.5], "sale": [0, 0, -1] },
+    "SCK":  { "en": [-17.50, -1.27, -8.5], "sale": [0, 0, -1] },
+    "MOSI": { "en": [-14.96, -1.27, -8.5], "sale": [0, 0, -1] },
+    "MISO": { "en": [-17.50, -3.81, -8.5], "sale": [0, 0, -1] },
+    "IRQ":  { "en": [-14.96, -3.81, -8.5], "sale": [0, 0, -1] }
+  },
+  "marcas": {
+    "antena_sma": { "en": [20.5, 0, 0.8], "mira": [1, 0, 0] }
+  },
+  "mueve": [],
+  "luces": [],
+  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+  "fuentes": {
+    "chip nRF24L01+ (tensiones, corrientes, pines, comandos SPI y registros)": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"
+  },
+  "estimado": [
+    "dimensiones de PCB 41 × 15,5 × 1,6 mm (estándar típico en módulos genéricos nRF24L01+ PA+LNA, sin plano oficial único de fabricante)",
+    "orden físico de pines en la cabecera 2×4 (estándar de facto: fila exterior GND/CE/SCK/MISO, fila interior VCC/CSN/MOSI/IRQ)",
+    "geometría del conector RP-SMA, codo articulado y antena látigo ~92 mm de alto",
+    "posición exacta de cristal 16 MHz, RFX2401C, red pi LC y vías de costura de masa"
+  ]
+}

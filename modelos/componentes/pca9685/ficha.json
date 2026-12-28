@@ -1,0 +1,74 @@
+{
+ "componente": "Módulo driver PWM de 16 canales y 12 bits PCA9685 por I2C para servos",
+ "unidades": "mm",
+ "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; componentes y conectores de servo en +Z; tiras de control I2C acodadas saliendo hacia -X y +X",
+ "medidas": {
+  "placa": [62.5, 25.4, 1.6],
+  "paso_pines": 2.54,
+  "agujeros_montaje_d": 2.5,
+  "agujeros_montaje_paso": [55.88, 19.05],
+  "borna_2p": [7.4, 6.8, 8.2],
+  "chip_tssop28": [9.7, 4.4, 1.05],
+  "condensador_electrolitico": [6.3, 6.3, 9.5]
+ },
+ "limites": [
+  ["x", -39.0, 39.0],
+  ["y", -14.0, 14.0],
+  ["z", -3.8, 12.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "GND": { "en": [-35.8, 6.35, 4.14], "sale": [-1, 0, 0] },
+  "OE": { "en": [-35.8, 3.81, 4.14], "sale": [-1, 0, 0] },
+  "SCL": { "en": [-35.8, 1.27, 4.14], "sale": [-1, 0, 0] },
+  "SDA": { "en": [-35.8, -1.27, 4.14], "sale": [-1, 0, 0] },
+  "VCC": { "en": [-35.8, -3.81, 4.14], "sale": [-1, 0, 0] },
+  "V+": { "en": [-35.8, -6.35, 4.14], "sale": [-1, 0, 0] },
+  "GND2": { "en": [35.8, 6.35, 4.14], "sale": [1, 0, 0] },
+  "OE2": { "en": [35.8, 3.81, 4.14], "sale": [1, 0, 0] },
+  "SCL2": { "en": [35.8, 1.27, 4.14], "sale": [1, 0, 0] },
+  "SDA2": { "en": [35.8, -1.27, 4.14], "sale": [1, 0, 0] },
+  "VCC2": { "en": [35.8, -3.81, 4.14], "sale": [1, 0, 0] },
+  "V+2": { "en": [35.8, -6.35, 4.14], "sale": [1, 0, 0] },
+  "V+_TERM": { "en": [-0.5, 10.05, 5.0], "sale": [0, 1, 0] },
+  "GND_TERM": { "en": [3.0, 10.05, 5.0], "sale": [0, 1, 0] },
+  "PWM0": { "en": [-22.86, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM1": { "en": [-20.32, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM2": { "en": [-17.78, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM3": { "en": [-15.24, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM4": { "en": [-10.16, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM5": { "en": [-7.62, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM6": { "en": [-5.08, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM7": { "en": [-2.54, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM8": { "en": [2.54, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM9": { "en": [5.08, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM10": { "en": [7.62, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM11": { "en": [10.16, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM12": { "en": [15.24, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM13": { "en": [17.78, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM14": { "en": [20.32, -3.81, 10.1], "sale": [0, 0, 1] },
+  "PWM15": { "en": [22.86, -3.81, 10.1], "sale": [0, 0, 1] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-27.94, 9.525, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [27.94, 9.525, 1.6], "mira": [0, 0, 1] },
+  "tornillo_3": { "en": [-27.94, -9.525, 1.6], "mira": [0, 0, 1] },
+  "tornillo_4": { "en": [27.94, -9.525, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["led_pwr"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "hoja PCA9685": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+  "dimensiones y peso placa": "https://www.adafruit.com/product/815",
+  "pines y resistencias 220R": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+  "taladros 2.5 mm": "https://learn.adafruit.com/16-channel-pwm-servo-driver/downloads"
+ },
+ "estimado": [
+  "distancia exacta entre centros de los 4 taladros (55.88 x 19.05 mm, típica en placas de 62.5 x 25.4 mm)",
+  "posición exacta de la borna azul, condensador electrolítico, MOSFET y puentes A0-A5",
+  "altura exacta de las tiras acodadas y condensador electrolítico"
+ ]
+}

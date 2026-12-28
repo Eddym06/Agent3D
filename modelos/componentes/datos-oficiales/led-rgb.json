@@ -1,0 +1,103 @@
+{
+  "tipo": "led-rgb",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Cátodo común (-) compartido por los tres diodos RGB",
+      "url": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/",
+      "cita": "The shared – pin is the common cathode — connect it to Arduino GND",
+      "origen": "placa"
+    },
+    {
+      "nombre": "R",
+      "que_es": "Ánodo del canal rojo (entrada digital/PWM)",
+      "url": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/",
+      "cita": "Red LED anode — PWM input",
+      "origen": "placa"
+    },
+    {
+      "nombre": "G",
+      "que_es": "Ánodo del canal verde (entrada digital/PWM)",
+      "url": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/",
+      "cita": "Green LED anode — PWM input",
+      "origen": "placa"
+    },
+    {
+      "nombre": "B",
+      "que_es": "Ánodo del canal azul (entrada digital/PWM)",
+      "url": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/",
+      "cita": "Blue LED anode — PWM input",
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "tension_directa_rojo",
+      "valor_ficha": 1.8,
+      "valor_fuente": "1.8 V",
+      "unidad": "V",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-016",
+      "cita": "Forward voltage [Red] 1.8 V",
+      "origen": "placa"
+    },
+    {
+      "campo": "tension_directa_verde_azul",
+      "valor_ficha": 2.8,
+      "valor_fuente": "2.8 V",
+      "unidad": "V",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-016",
+      "cita": "Forward voltage [Green, Blue] 2.8 V",
+      "origen": "placa"
+    },
+    {
+      "campo": "corriente_directa",
+      "valor_ficha": 20,
+      "valor_fuente": "20 mA",
+      "unidad": "mA",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-016",
+      "cita": "Forward current 20 mA",
+      "origen": "placa"
+    },
+    {
+      "campo": "resistencias_variante_joyit",
+      "valor_ficha": "180 / 100 / 100",
+      "valor_fuente": "red 180 Ω green 100 Ω blue 100 Ω",
+      "unidad": "ohm",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-016",
+      "cita": "red 180 Ω green 100 Ω blue 100 Ω",
+      "origen": "placa"
+    },
+    {
+      "campo": "resistencias_variante_hw479",
+      "valor_ficha": "3 x 150",
+      "valor_fuente": "3 × 150 Ω",
+      "unidad": "ohm",
+      "url": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/",
+      "cita": "Onboard resistors 3 × 150 Ω",
+      "origen": "tienda"
+    },
+    {
+      "campo": "dimensiones_placa",
+      "valor_ficha": "15 x 19",
+      "valor_fuente": "15 × 19 mm",
+      "unidad": "mm",
+      "url": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/",
+      "cita": "Board size 15 × 19 mm",
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Control por 3 canales independientes PWM/digitales hacia ánodos R, G, B con cátodo común (- / GND)",
+      "url": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/",
+      "cita": "Drive R, G, and B individually with PWM to set brightness per channel"
+    }
+  ],
+  "discrepancias": [
+    "Resistencias SMD integradas según fabricante: Joy-It documenta 180 Ω (rojo), 100 Ω (verde) y 100 Ω (azul); los módulos KY-016 / HW-479 genéricos suelen montar 3 × 150 Ω (código 151) y algunos lotes traen 3 × 1 kΩ.",
+    "Orden de pines en clones: la distribución estándar es -, R, G, B, pero existen variantes etiquetadas -, G, R, B."
+  ],
+  "no_encontrado": [
+    "Hoja de datos oficial de un fabricante único para el módulo KY-016 genérico"
+  ]
+}

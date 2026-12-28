@@ -1,0 +1,195 @@
+{
+  "tipo": "antena-nrf24l01",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Masa (0 V) — fila par/exterior, pin 1 del conector 2x4 (pad cuadrado)",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "8 VSS Power Ground (0V)",
+      "pagina": 11,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación 1,9–3,6 V DC (típico 3,3 V; NO conectar a 5 V)",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "1.9 to 3.6V supply range",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "CE",
+      "que_es": "Chip Enable: activa RX o TX (entrada digital tolerante a 5 V)",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "CE 1",
+      "pagina": 10,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "CSN",
+      "que_es": "SPI Chip Select Not, activo a nivel bajo",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "CSN 2",
+      "pagina": 10,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SCK",
+      "que_es": "Reloj SPI (hasta 10 Mbps)",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "SCK 3",
+      "pagina": 10,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "MOSI",
+      "que_es": "SPI Master Out Slave In",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "MOSI 4",
+      "pagina": 10,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "MISO",
+      "que_es": "SPI Master In Slave Out",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "MISO 5",
+      "pagina": 10,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "IRQ",
+      "que_es": "Interrupción enmascarable activa a nivel bajo (RX_DR, TX_DS, MAX_RT)",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "IRQ | VDD | VSS",
+      "pagina": 10,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "alimentacion_v_min_max",
+      "valor_ficha": "1.9-3.6",
+      "valor_fuente": "1.9-3.6",
+      "unidad": "V",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "1.9 to 3.6V supply range",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "entradas_tolerantes_5v",
+      "valor_ficha": "si",
+      "valor_fuente": "si",
+      "unidad": "bool",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "5V tolerant inputs",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente_tx_0dbm_chip_ma",
+      "valor_ficha": 11.3,
+      "valor_fuente": 11.3,
+      "unidad": "mA",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "11.3mA TX at 0dBm output power",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente_rx_2mbps_chip_ma",
+      "valor_ficha": 13.5,
+      "valor_fuente": 13.5,
+      "unidad": "mA",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "13.5mA RX at 2Mbps air data rate",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente_power_down_chip_na",
+      "valor_ficha": 900,
+      "valor_fuente": 900,
+      "unidad": "nA",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "900nA in power down",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente_standby_i_chip_ua",
+      "valor_ficha": 26,
+      "valor_fuente": 26,
+      "unidad": "uA",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "26µA Standby-I mode, 900nA power down mode",
+      "pagina": 8,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "frecuencia_operacion_mhz",
+      "valor_ficha": "2400-2525",
+      "valor_fuente": "2400-2525",
+      "unidad": "MHz",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "Operating frequency | 2400 | 2525 | MHz",
+      "pagina": 15,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "cristal_mhz",
+      "valor_ficha": 16,
+      "valor_fuente": 16,
+      "unidad": "MHz",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "Crystal frequency | 16 | MHz",
+      "pagina": 15,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pa_pasos_potencia_chip",
+      "valor_ficha": "0, -6, -12, -18",
+      "valor_fuente": "0, -6, -12, -18",
+      "unidad": "dBm",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "11 0dBm 11.3mA | 10 -6dBm | 01 -12dBm | 00 -18dBm",
+      "pagina": 26,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Comandos SPI: R_REGISTER (0x00–0x1F), W_REGISTER (0x20–0x3F), R_RX_PAYLOAD (0x61), W_TX_PAYLOAD (0xA0), FLUSH_TX (0xE1), FLUSH_RX (0xE2), REUSE_TX_PL (0xE3), NOP (0xFF)",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "R_REGISTER | W_REGISTER | R_RX_PAYLOAD | W_TX_PAYLOAD | FLUSH_TX | FLUSH_RX | REUSE_TX_PL | NOP",
+      "pagina": 51
+    },
+    {
+      "dato": "Registro CONFIG (0x00): MASK_RX_DR, MASK_TX_DS, MASK_MAX_RT, EN_CRC, CRCO, PWR_UP, PRIM_RX",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "CONFIG | Configuration Register | MASK_RX_DR | MASK_TX_DS",
+      "pagina": 57
+    },
+    {
+      "dato": "Registro STATUS (0x07): se desplaza por MISO en paralelo con el byte de comando SPI en MOSI; RX_DR (bit 6), TX_DS (bit 5), MAX_RT (bit 4), write 1 to clear",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "STATUS register is shifted serially out on the MISO pin | Data Ready RX FIFO interrupt | Write 1 to clear bit",
+      "pagina": 59
+    },
+    {
+      "dato": "Ancho de dirección SETUP_AW (0x03): 3, 4 o 5 bytes; por defecto 11 (5 bytes)",
+      "url": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf",
+      "cita": "SETUP_AW | Setup of Address Widths | 3 bytes | 4 bytes | 5 bytes",
+      "pagina": 58
+    }
+  ],
+  "discrepancias": [
+    "Los datos de corriente (11.3 mA TX, 13.5 mA RX, 900 nA power down) son del chip Nordic nRF24L01+ sin amplificador externo. El módulo PA+LNA (con front-end RFX2401C) alcanza hasta +20 dBm y consume ~115 mA en TX y ~45 mA en RX según hojas comerciales de módulos genéricos (sin hoja oficial única de fabricante).",
+    "El orden exacto del conector 2x4 del módulo PA+LNA genérico (fila 1: GND, CE, SCK, MISO; fila 2: VCC, CSN, MOSI, IRQ) es estándar de facto en módulos E01-ML01DP5 / genéricos, no aparece en la hoja del chip QFN20."
+  ],
+  "no_encontrado": [
+    "Hoja PDF oficial de Skyworks RFX2401C accesible sin 404/bloqueo en este entorno.",
+    "Plano mecánico oficial de fabricante único para el módulo genérico nRF24L01+ PA+LNA (se cotejan medidas típicas 41 x 15.5 mm y antena látigo ~110 mm)."
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "tipo": "raspberry-pi-pico",
+  "pines": [
+    {
+      "nombre": "GP0",
+      "que_es": "Pin 1: GPIO0, SPI0 RX, I2C0 SDA, UART0 TX, PWM0 A",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "1 GP0 SPI0 RX I2C0 SDA UART0 TX PWM0 A",
+      "origen": "placa"
+    },
+    {
+      "nombre": "GP1",
+      "que_es": "Pin 2: GPIO1, SPI0 CSn, I2C0 SCL, UART0 RX, PWM0 B",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "2 GP1 SPI0 CSn I2C0 SCL UART0 RX PWM0 B",
+      "origen": "placa"
+    },
+    {
+      "nombre": "GP26",
+      "que_es": "Pin 31: GPIO26 / ADC0",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "31 GP26 A0 SPI1 SCK I2C1 SDA UART1 CTS PWM5 A",
+      "origen": "placa"
+    },
+    {
+      "nombre": "GP27",
+      "que_es": "Pin 32: GPIO27 / ADC1",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "32 GP27 A1 SPI1 TX I2C1 SCL UART1 RTS PWM5 B",
+      "origen": "placa"
+    },
+    {
+      "nombre": "GP28",
+      "que_es": "Pin 34: GPIO28 / ADC2",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "34 GP28 A2 SPI1 RX I2C0 SDA UART0 TX PWM6 A",
+      "origen": "placa"
+    },
+    {
+      "nombre": "RUN",
+      "que_es": "Pin 30: reinicio del microcontrolador RP2040",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "RUN at pin 30. The microcontroller reset pin.",
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "3V3",
+      "que_es": "Pin 36: salida regulada de 3.3 V",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "3V3(OUT) at pin 36 (3.3 V regulated output).",
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "3V3_EN",
+      "que_es": "Pin 37: desactiva el regulador SMPS al llevarlo a GND",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "3V3_EN at pin 37. Pulling this pin to ground turns off the Raspberry Pi Pico.",
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VSYS",
+      "que_es": "Pin 39: entrada de sistema de 2 V a 5 V (1.8 V a 5.5 V en hoja de datos)",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "VSYS at pin 39 (2 V to 5 V system input).",
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VBUS",
+      "que_es": "Pin 40: entrada de 5 V procedente de USB",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "VBUS at pin 40 (5 V input from USB).",
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SWD",
+      "que_es": "Cabecera de depuración de 3 pines sin alimentación",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "The three-pin connector always carries SWDIO (Serial Wire Debug data), GND (ground), and SWCLK (Serial Wire Debug clock).",
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "cpu.frecuencia_max",
+      "valor_ficha": 133,
+      "valor_fuente": 133,
+      "unidad": "MHz",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "Dual-core M0+ processor. Flexible clock running up to 133 MHz.",
+      "origen": "fabricante"
+    },
+    {
+      "campo": "memoria.sram",
+      "valor_ficha": 264,
+      "valor_fuente": 264,
+      "unidad": "kB",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "264 kB of SRAM.",
+      "origen": "fabricante"
+    },
+    {
+      "campo": "memoria.flash",
+      "valor_ficha": 2,
+      "valor_fuente": 2,
+      "unidad": "MB",
+      "url": "https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html",
+      "cita": "Raspberry Pi Pico RP2040 264 kB 2 MB",
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente.3v3_max",
+      "valor_ficha": 300,
+      "valor_fuente": 300,
+      "unidad": "mA",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "recommended to keep the load less than 300mA",
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "LED de usuario interno en GP25",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "GP25 User LED"
+    },
+    {
+      "dato": "VSYS monitorizado en GP29/ADC3 mediante divisor",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "GP29 / A3 VSYS Sense"
+    },
+    {
+      "dato": "Detección de alimentación VBUS en GP24",
+      "url": "https://pico.pinout.xyz/",
+      "cita": "GP24 VBUS Sense"
+    }
+  ],
+  "discrepancias": [
+    "La guía web dice 'VSYS at pin 39 (2 V to 5 V system input)' mientras que pico.pinout.xyz y el datasheet detallan 1.8 V a 5.5 V; se usa el rango conservador 2.0-5.0 V en documentación y se anota el extendido."
+  ],
+  "no_encontrado": [
+    "El PDF pico-datasheet.pdf (medidas mecánicas 21 x 51 x 1 mm) no se pudo leer automáticamente porque pdftotext no está instalado en este equipo."
+  ]
+}

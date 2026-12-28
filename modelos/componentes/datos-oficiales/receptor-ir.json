@@ -1,0 +1,112 @@
+{
+  "tipo": "receptor-ir",
+  "pines": [
+    {
+      "nombre": "S",
+      "que_es": "Salida digital demodulada (activa en bajo cuando detecta ráfaga de 38 kHz)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "Pin assignment Arduino Receiver Pin 2 signal",
+      "origen": "placa"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación positiva (+V), 3.3 V a 5 V en el módulo KY-022",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "5 V +V",
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa / referencia (0 V)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "GND GND",
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "tension_operacion",
+      "valor_ficha": "3.3 - 5",
+      "valor_fuente": "3,3 V - 5 V",
+      "unidad": "V",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "Operating voltage 3,3 V - 5 V",
+      "origen": "placa"
+    },
+    {
+      "campo": "corriente_operacion",
+      "valor_ficha": "0.4 - 1.5",
+      "valor_fuente": "0,4 - 1,5 mA",
+      "unidad": "mA",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "Operating current 0,4 - 1,5 mA",
+      "origen": "placa"
+    },
+    {
+      "campo": "alcance_recepcion",
+      "valor_ficha": 18,
+      "valor_fuente": "18 m",
+      "unidad": "m",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "Reception range 18 m",
+      "origen": "placa"
+    },
+    {
+      "campo": "angulo_recepcion",
+      "valor_ficha": "±45",
+      "valor_fuente": "± 45 °",
+      "unidad": "°",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "Reception angle ± 45 °",
+      "origen": "placa"
+    },
+    {
+      "campo": "frecuencia_portadora",
+      "valor_ficha": 38,
+      "valor_fuente": "38 kHz",
+      "unidad": "kHz",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+      "cita": "Carrier frequency 38 kHz",
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Modulación por distancia de pulsos con portadora de 38 kHz",
+      "url": "https://www.sbprojects.net/knowledge/ir/nec.php",
+      "cita": "Carrier frequency of 38kHz. Bit time of 1.125ms or 2.25ms"
+    },
+    {
+      "dato": "Cabecera de inicio NEC: 9 ms de ráfaga AGC seguidos de 4.5 ms de silencio",
+      "url": "https://www.sbprojects.net/knowledge/ir/nec.php",
+      "cita": "A message is started by a 9ms AGC burst | This AGC burst is then followed by a 4.5ms space"
+    },
+    {
+      "dato": "Codificación de bit NEC: pulso de 560 µs; '0' dura 1.125 ms y '1' dura 2.25 ms",
+      "url": "https://www.sbprojects.net/knowledge/ir/nec.php",
+      "cita": "Each pulse is a 560µs long 38kHz carrier burst | logical \"1\" takes 2.25ms to transmit, while a logical \"0\" is only half of that, being 1.125ms"
+    },
+    {
+      "dato": "Trama estándar NEC: dirección de 8 bits y comando de 8 bits enviados dos veces (normal e invertido)",
+      "url": "https://www.sbprojects.net/knowledge/ir/nec.php",
+      "cita": "8 bit address and 8 bit command length | Address and command are transmitted twice for reliability"
+    },
+    {
+      "dato": "Código de repetición NEC cada 110 ms: 9 ms AGC + 2.25 ms silencio + 560 µs pulso",
+      "url": "https://www.sbprojects.net/knowledge/ir/nec.php",
+      "cita": "Every 110ms a repeat code is transmitted for as long as the key remains down | This repeat code is simply a 9ms AGC pulse followed by a 2.25ms space and a 560µs burst"
+    },
+    {
+      "dato": "Librería Arduino IRremote decodifica NEC y usa umbral de desviación del 25 %",
+      "url": "https://arduino-irremote.github.io/Arduino-IRremote/index.html",
+      "cita": "standard timing for the NEC protocol is 560 µs"
+    }
+  ],
+  "discrepancias": [
+    "En algunos módulos clónicos KY-022 / VS1838B se invierten los pines '-' (GND) y 'S' (OUT) en la serigrafía respecto al orden típico (-, +, S). Conviene comprobar siempre el rótulo físico del módulo.",
+    "Joy-It indica 3.3 V – 5 V para el módulo KY-022 completo; el encapsulado VS1838B desnudo suele especificarse de 2.7 V a 5.5 V en hojas genéricas."
+  ],
+  "no_encontrado": [
+    "PDF del fabricante original del VS1838B (existen múltiples fabricantes clónicos sin URL oficial única y estable)"
+  ]
+}

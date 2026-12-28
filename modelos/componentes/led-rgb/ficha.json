@@ -1,0 +1,39 @@
+{
+ "componente": "Módulo LED RGB de 5 mm de cátodo común (KY-016 / HW-479) con resistencias SMD",
+ "unidades": "mm",
+ "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; LED RGB de 5 mm y resistencias en +Z; tira acodada de 4 pines saliendo hacia -Y",
+ "medidas": {
+  "placa": [15.0, 19.0, 1.6],
+  "paso_pines": 2.54,
+  "led_diametro": 5.0,
+  "agujeros_montaje_d": 2.2
+ },
+ "limites": [
+  ["x", -8.2, 8.2],
+  ["y", -14.2, 10.2],
+  ["z", -3.2, 12.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "GND": { "en": [-3.81, -13.2, 4.14], "sale": [0, -1, 0] },
+  "R": { "en": [-1.27, -13.2, 4.14], "sale": [0, -1, 0] },
+  "G": { "en": [1.27, -13.2, 4.14], "sale": [0, -1, 0] },
+  "B": { "en": [3.81, -13.2, 4.14], "sale": [0, -1, 0] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-5.0, -2.2, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [5.0, -2.2, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["led_r", "led_g", "led_b"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "especificaciones y resistencias (variante 180/100 ohm)": "https://sensorkit.joy-it.net/en/sensors/ky-016",
+  "dimensiones, cátodo común y resistencias 150 ohm": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/"
+ },
+ "estimado": [
+  "posición exacta de los dos taladros Ø 2.2 mm, altura de montaje del LED de 5 mm y separación de sus 4 patas"
+ ]
+}

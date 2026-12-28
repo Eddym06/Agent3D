@@ -1,0 +1,182 @@
+{
+  "tipo": "pca9685",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Masa común de alimentación lógica y señal",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "GND - This is the power and signal ground pin, must be connected",
+      "origen": "placa"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación lógica del PCA9685 y pull-ups I2C de 10 kOhm (3 a 5 V)",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "VCC - This is the logic power pin, connect this to the logic level you want to use for the PCA9685 output, should be 3 - 5V max!",
+      "origen": "placa"
+    },
+    {
+      "nombre": "V+",
+      "que_es": "Alimentación externa distribuida a los servos/cargas (no alimenta al chip)",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "V+ - This is an optional power pin that will supply distributed power to the servos",
+      "origen": "placa"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "Reloj del bus I2C con pull-up de 10 kOhm a VCC",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "SCL - I2C clock pin, connect to your microcontrollers I2C clock line",
+      "origen": "placa"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "Datos del bus I2C con pull-up de 10 kOhm a VCC",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "SDA - I2C data pin, connect to your microcontrollers I2C data line",
+      "origen": "placa"
+    },
+    {
+      "nombre": "OE",
+      "que_es": "Output Enable activo en bajo (deshabilita todas las salidas cuando está en alto; pull-down por defecto)",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "When this pin is low all pins are enabled",
+      "origen": "placa"
+    },
+    {
+      "nombre": "PWM0..PWM15",
+      "que_es": "16 salidas PWM independientes con resistencia serie de 220 Ohm y corriente máx. 25 mA",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "There are 220 ohm resistors in series with all PWM Pins",
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "alimentacion_vdd",
+      "valor_ficha": "2.3 - 5.5",
+      "valor_fuente": "2.3 V to 5.5 V",
+      "unidad": "V",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "Operating power supply voltage range of 2.3 V to 5.5 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "oscilador_interno",
+      "valor_ficha": 25,
+      "valor_fuente": 25,
+      "unidad": "MHz",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "25 MHz typical internal oscillator requires no external components",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "resolucion_pwm",
+      "valor_ficha": 4096,
+      "valor_fuente": 4096,
+      "unidad": "pasos (12 bits)",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "12-bit resolution (4096 steps) fixed frequency individual PWM controller",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "rango_frecuencia_pwm",
+      "valor_ficha": "24 - 1526",
+      "valor_fuente": "24 Hz to 1526 Hz",
+      "unidad": "Hz",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "programmable frequency from a typical of 24 Hz to 1526 Hz",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente_salida_totem_pole",
+      "valor_ficha": "25 mA sink / 10 mA source",
+      "valor_fuente": "sink 25 mA and source 10 mA at 5 V",
+      "unidad": "mA",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "Sixteen totem pole outputs (sink 25 mA and source 10 mA at 5 V)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "frecuencia_i2c_max",
+      "valor_ficha": 1,
+      "valor_fuente": 1,
+      "unidad": "MHz",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "frequency (up to 1 MHz)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "dimensiones_placa",
+      "valor_ficha": "62.5 x 25.4 x 3",
+      "valor_fuente": "62.5mm x 25.4mm x 3mm",
+      "unidad": "mm",
+      "url": "https://www.adafruit.com/product/815",
+      "cita": "62.5mm x 25.4mm x 3mm",
+      "origen": "placa"
+    },
+    {
+      "campo": "peso_placa_con_tiras",
+      "valor_ficha": 9,
+      "valor_fuente": 9,
+      "unidad": "g",
+      "url": "https://www.adafruit.com/product/815",
+      "cita": "Weight (with 3x4 headers & terminal block): 9grams",
+      "origen": "placa"
+    },
+    {
+      "campo": "taladros_diametro",
+      "valor_ficha": 2.5,
+      "valor_fuente": 2.5,
+      "unidad": "mm",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/downloads",
+      "cita": "Holes are 2.5mm diameter",
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Dirección I2C por defecto 0x40; rango 0x40-0x7F con pines A0-A5",
+      "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+      "cita": "The default I2C address is 0x40"
+    },
+    {
+      "dato": "Registro MODE1 en 00h",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "MODE1 read/write Mode register 1",
+      "pagina": 10
+    },
+    {
+      "dato": "Registros PWM por canal de 06h (LED0_ON_L) a 45h (LED15_OFF_H)",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "registers from 06h (LED0_ON_L) to 45h (LED15_OFF_H)",
+      "pagina": 9
+    },
+    {
+      "dato": "Registro PRE_SCALE en FEh; valor por defecto produce 200 Hz a 25 MHz",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "PRE_SCALE register results in a 200 Hz refresh rate with oscillator clock of 25 MHz",
+      "pagina": 1
+    },
+    {
+      "dato": "Soporta direcciones Software All Call y tres Sub Call I2C",
+      "url": "https://files.seeedstudio.com/wiki/Grove-16-Channel_PWM_Driver-PCA9685/res/PCA9685.pdf",
+      "cita": "Software programmable LED All Call and three Sub Call I2C-bus addresses",
+      "pagina": 2
+    }
+  ],
+  "discrepancias": [
+    "La frecuencia de PWM típica del chip PCA9685 es 24 Hz a 1526 Hz; para servos estándar se suele configurar 50 Hz o 60 Hz (Adafruit indica 60 Hz en su guía de pinouts).",
+    "El fabricante de la placa no especifica la distancia exacta entre centros de los 4 taladros de 2.5 mm en la página de producto; se usa 55.88 x 19.05 mm (2.2 x 0.75 in) estimado."
+  ],
+  "no_encontrado": [
+    "Distancia exacta entre centros de los 4 taladros de montaje en la página HTML de Adafruit",
+    "Consumo típico exacto en mA sin carga citado en las páginas consultadas de Adafruit"
+  ]
+}

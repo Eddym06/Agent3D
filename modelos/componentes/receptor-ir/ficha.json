@@ -1,0 +1,40 @@
+{
+ "componente": "Módulo receptor de infrarrojos 38 kHz VS1838B (formato KY-022) con LED indicador",
+ "unidades": "mm",
+ "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; cápsula VS1838B y componentes en +Z mirando hacia +Y; tira acodada de 3 pines saliendo hacia -Y",
+ "medidas": {
+  "placa": [15.5, 18.5, 1.6],
+  "paso_pines": 2.54,
+  "capsula_vs1838b": [6.4, 5.4, 7.6],
+  "agujeros_montaje_d": 2.2
+ },
+ "limites": [
+  ["x", -8.5, 8.5],
+  ["y", -14.2, 12.0],
+  ["z", -3.2, 9.4]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "GND": { "en": [-2.54, -13.2, 4.14], "sale": [0, -1, 0] },
+  "VCC": { "en": [0.0, -13.2, 4.14], "sale": [0, -1, 0] },
+  "S": { "en": [2.54, -13.2, 4.14], "sale": [0, -1, 0] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-5.2, -2.0, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [5.2, -2.0, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["led_rx"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "especificaciones KY-022 y VS1838B": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+  "protocolo NEC": "https://www.sbprojects.net/knowledge/ir/nec.php",
+  "libreria IRremote": "https://arduino-irremote.github.io/Arduino-IRremote/index.html"
+ },
+ "estimado": [
+  "dimensiones exactas de la PCB (15.5 x 18.5 x 1.6 mm), posición de taladros Ø 2.2 mm y altura de la tira acodada",
+  "medidas de la jaula metálica y domo óptico del encapsulado VS1838B"
+ ]
+}
