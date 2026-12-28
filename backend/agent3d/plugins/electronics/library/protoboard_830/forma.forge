@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Protoboard de 830 puntos (comprada)
+// @montaje: Se apoya o se pega: no lleva tornillos. La forma es el bloque entero: los agujeros los conoce la ficha (`socket`).
+// @caras: placa.apoyo (cara inferior).
+assembly "Protoboard de 830 puntos" {
+  piece placa "Protoboard de 830 puntos" {
+    supply buy
+    material abs
+    weighs 80 g
+    cuerpo   = add box [165.1, 54.6, 8.5] mm at [0, 0, 0] mm
+    apoyo    = mount face dir -z at [0, 0, 0] mm
+  }
+  place placa at [0, 0, 0]
+}

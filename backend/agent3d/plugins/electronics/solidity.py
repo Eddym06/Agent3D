@@ -51,10 +51,21 @@ def _forma(name: str) -> tuple[manifold3d.Manifold, ...]:
 
 
 def shapes(type_name: str, spec: dict[str, Any]) -> tuple[manifold3d.Manifold, ...]:
-    if found := _forma(type_name):
-        return found
-    x, y, z = spec["size"]
-    return (manifold3d.Manifold.cube([x, y, z]).translate([-x / 2, -y / 2, 0]),)
+    if not (found := _forma(type_name)):
+        x, y, z = spec["size"]
+        found = (manifold3d.Manifold.cube([x, y, z]).translate([-x / 2, -y / 2, 0]),)
+    if socket := spec.get("socket"):
+        return _pierced(type_name, found, tuple(socket), tuple(tuple(p["at"]) for p in spec["pins"].values()))
+    return found
+
+
+@lru_cache(maxsize=16)
+def _pierced(name: str, body: tuple[manifold3d.Manifold, ...], socket: tuple[float, float, float], ats: tuple[tuple[float, ...], ...]) -> tuple[manifold3d.Manifold, ...]:
+    """Con `socket` (ancho, fondo, hondo), cada pin es un hueco que baja desde su sitio: una pata cabe ahí y en ningún otro lado.
+    Se restan aquí y no en `forma.forge` porque en una protoboard son cientos."""
+    wide, deep, down = socket
+    holes = manifold3d.Manifold.batch_boolean([manifold3d.Manifold.cube([wide, deep, down + 0.1]).translate([x - wide / 2, y - deep / 2, z - down]) for x, y, z in ats], manifold3d.OpType.Add)
+    return tuple(solid_ - holes for solid_ in body)
 
 
 def placed(data: Electronics, doc: Document) -> dict[str, list[manifold3d.Manifold]]:
