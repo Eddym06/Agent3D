@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Receptor infrarrojo (comprado)
+// @montaje: Sin tornillos en esta forma: es su envolvente, sirve para dejarle hueco.
+// @caras: cuerpo.base (cara inferior).
+assembly "Receptor infrarrojo" {
+  piece cuerpo "Receptor infrarrojo" {
+    supply buy
+    material abs
+    weighs 3 g
+    caja1   = add box [15.5, 23.8, 11.9] mm at [0, -1.4, -2.6] mm
+    base    = mount face dir -z at [0, -1.4, -2.6] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

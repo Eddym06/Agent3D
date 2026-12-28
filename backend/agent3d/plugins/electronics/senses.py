@@ -714,7 +714,30 @@ class Rfid(Chip):
         return super().state() | {"written": getattr(self, "written", {})}
 
 
-SENSORS: dict[str, type[Sensor]] = {"gps": Gps, "bluetooth": Bluetooth, "rc522": Rfid,
+class Remote(Chip):
+    """El mando infrarrojo que apunta al receptor. Cada vez que `key` cambia a un número, manda esa tecla una vez."""
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        self.said = {"key": int(float(self.how["key"])), "address": int(float(self.how["address"]))}
+        return dict(self.said)
+
+
+class Pwm(Shown):
+    """PCA9685: dice el ancho de pulso, en µs, de cada uno de sus canales encendidos."""
+
+    def channel(self, number: str) -> float | None:
+        return self.seen.get("pwm", {}).get(number) if self.powered else None
+
+
+class Radio(Shown):
+    """nRF24L01 con otra radio al otro lado: lo que manda el programa sale en `sent`; lo que se ponga en `send` le llega."""
+
+    def sense(self, scene: Scene, frame: np.ndarray, now: float, part: str | None) -> dict[str, Any]:
+        self.said = {"text": str(self.how["send"]), "peer": float(self.how["peer"]) > 0.5}
+        return dict(self.said)
+
+
+SENSORS: dict[str, type[Sensor]] = {"ir_remote": Remote, "pca9685": Pwm, "pn532": Rfid, "nrf24": Radio, "gps": Gps, "bluetooth": Bluetooth, "rc522": Rfid,
                                     "ds18b20": Chip, "hx711": Hx, "ssd1306": Shown, "tm1637": Shown, "ws2812": Pixels, "loadcell": Cell,
                                     "bmp280": Chip, "sht31": Chip, "tcs34725": Chip, "ds3231": Chip, "vl53l0x": Range, "ina219": Current,
                                     "ultrasonic": Ultrasonic, "distance_analog": DistanceAnalog, "distance_switch": DistanceSwitch, "reflect": Reflect, "motion_ir": MotionIr,

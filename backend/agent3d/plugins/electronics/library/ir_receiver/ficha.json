@@ -1,0 +1,63 @@
+{
+ "name": "Receptor infrarrojo VS1838B con mando",
+ "kind": "sensor",
+ "about": "Recibe un mando de 38 kHz por S (en reposo, 1). `key` es la tecla que se pulsa en el mando: cada vez que cambia sale una trama NEC; -1, nada. La librería IRremote la lee. Solo placas AVR.",
+ "size": [
+  15.5,
+  23.8,
+  11.9
+ ],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  -1,
+  0
+ ],
+ "joined": [],
+ "sensor": {
+  "device": "ir_remote",
+  "eye": {"at": [0, 0, 5], "way": [0, 0, 1]},
+  "idle_mA": 1.5
+ },
+ "props": {
+  "key": {
+   "default": -1,
+   "min": -1,
+   "max": 255,
+   "unit": "",
+   "text": "Tecla del mando (-1: ninguna)"
+  },
+  "address": {
+   "default": 0,
+   "min": 0,
+   "max": 255,
+   "unit": "",
+   "text": "Dirección del mando"
+  }
+ },
+ "pins": {
+  "GND": {"role": "ground", "at": [-2.54, -13.2, 4.14]},
+  "VCC": {"role": "power", "min": 2.7, "max": 5.5, "at": [0.0, -13.2, 4.14]},
+  "S": {"role": "data", "at": [2.54, -13.2, 4.14]}
+ },
+ "figures": [
+  {"what": "Trama NEC", "value": "9 ms de marca, 4,5 ms de pausa y 32 bits; sin repetición ni alcance ni ángulo", "assumed": true},
+  {"what": "Consumo y peso", "value": "1,5 mA y 3 g", "assumed": true},
+  {"what": "Pin S", "value": "Del fabricante de la placa: Salida digital demodulada (activa en bajo cuando detecta ráfaga de 38 kHz)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Pin VCC", "value": "Del fabricante de la placa: Alimentación positiva (+V), 3.3 V a 5 V en el módulo KY-022", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Pin GND", "value": "Del fabricante de la placa: Masa / referencia (0 V)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Cifra tension_operacion", "value": "Del fabricante de la placa: 3,3 V - 5 V V", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Cifra corriente_operacion", "value": "Del fabricante de la placa: 0,4 - 1,5 mA mA", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Cifra alcance_recepcion", "value": "Del fabricante de la placa: 18 m m", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Cifra angulo_recepcion", "value": "Del fabricante de la placa: ± 45 ° °", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Cifra frecuencia_portadora", "value": "Del fabricante de la placa: 38 kHz kHz", "source": "https://sensorkit.joy-it.net/en/sensors/ky-022"},
+  {"what": "Protocolo", "value": "Sin clasificar: Modulación por distancia de pulsos con portadora de 38 kHz", "source": "https://www.sbprojects.net/knowledge/ir/nec.php"},
+  {"what": "Protocolo", "value": "Sin clasificar: Cabecera de inicio NEC: 9 ms de ráfaga AGC seguidos de 4.5 ms de silencio", "source": "https://www.sbprojects.net/knowledge/ir/nec.php"},
+  {"what": "Protocolo", "value": "Sin clasificar: Codificación de bit NEC: pulso de 560 µs; '0' dura 1.125 ms y '1' dura 2.25 ms", "source": "https://www.sbprojects.net/knowledge/ir/nec.php"},
+  {"what": "Protocolo", "value": "Sin clasificar: Trama estándar NEC: dirección de 8 bits y comando de 8 bits enviados dos veces (normal e invertido)", "source": "https://www.sbprojects.net/knowledge/ir/nec.php"},
+  {"what": "Protocolo", "value": "Sin clasificar: Código de repetición NEC cada 110 ms: 9 ms AGC + 2.25 ms silencio + 560 µs pulso", "source": "https://www.sbprojects.net/knowledge/ir/nec.php"},
+  {"what": "Protocolo", "value": "Sin clasificar: Librería Arduino IRremote decodifica NEC y usa umbral de desviación del 25 %", "source": "https://arduino-irremote.github.io/Arduino-IRremote/index.html"}
+ ]
+}

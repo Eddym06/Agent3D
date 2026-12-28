@@ -254,7 +254,7 @@ class Out(Model):
 class SensorSpec(Model):
     """`device` elige qué siente y cómo contesta; las cifras que usa cada uno están en `DEVICES`."""
 
-    device: Literal["ultrasonic", "distance_analog", "distance_switch", "reflect", "motion_ir", "climate", "light", "imu", "contact", "lidar", "knob", "module", "bmp280", "sht31", "tcs34725", "ds3231", "vl53l0x", "ina219", "ds18b20", "hx711", "ssd1306", "tm1637", "ws2812", "loadcell", "gps", "bluetooth", "rc522"]
+    device: Literal["ultrasonic", "distance_analog", "distance_switch", "reflect", "motion_ir", "climate", "light", "imu", "contact", "lidar", "knob", "module", "bmp280", "sht31", "tcs34725", "ds3231", "vl53l0x", "ina219", "ds18b20", "hx711", "ssd1306", "tm1637", "ws2812", "loadcell", "gps", "bluetooth", "rc522", "ir_remote", "pca9685", "pn532", "nrf24"]
     eye: Eye = Eye()
     ear: Place | None = Field(None, description="ultrasonic: la cápsula que escucha")
     idle_mA: Zero = 0
@@ -321,6 +321,10 @@ DEVICES: dict[str, tuple[tuple[str, ...], dict[str, str], tuple[str, ...]]] = {
     "contact": (("travel_mm",), {"COM": "data", "NO": "data"}, ()),
     "knob": ((), {"CLK": "data", "DT": "data", "SW": "data"}, ("position", "pressed")),
     "module": (("outs",), {}, ()),
+    "ir_remote": ((), {"S": "data"}, ("key", "address")),
+    "pca9685": (("address",), {"SDA": "bus", "SCL": "bus"}, ()),
+    "pn532": (("address",), {"SDA": "bus", "SCL": "bus"}, ("card", "uid")),
+    "nrf24": ((), {"CSN": "data", "CE": "signal", "SCK": "signal", "MOSI": "signal", "MISO": "data"}, ("send", "peer")),
     "lidar": (("reach_mm", "near_mm", "dark_reach_mm", "points_s", "turns_s", "noise_mm", "baud"), {"TX": "data"}, ("noise",)),
 }
 

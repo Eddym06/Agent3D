@@ -19,7 +19,7 @@ from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import PIN_MA, USB_MA, Grid, mixes
 from .rig import Mesh, Plant, Seat, loose
 from .schema import KEY, Component, Electronics, boards, load, prop, props
-from .senses import SENSORS, Scene, Sensor
+from .senses import SENSORS, Pwm, Scene, Sensor
 from .steppers import Coils, StepDriver, Stepper
 
 if TYPE_CHECKING:
@@ -320,7 +320,11 @@ class Bench:
                 part.power(powered)
                 part.step(now * 1e6)
                 continue
-            part.listen(edges.get(self.drivers.get(cid) or "", []))
+            if fed := self._pwm(cid):  # El pulso no lo da la placa: lo da un canal de un PCA9685
+                if (us := fed[0].channel(fed[1])) is not None:
+                    part.pulse, part.heard = us, now * 1e6
+            else:
+                part.listen(edges.get(self.drivers.get(cid) or "", []))
             self._move(live, cid, part, now, seconds, powered)
         if self.plant:
             self.plant.until = until * 1e6
@@ -331,6 +335,16 @@ class Bench:
                 self.plant.flush(self.grid.changes())
             except RunnerError as exc:
                 self.fault = str(exc)
+
+    def _pwm(self, cid: str) -> tuple[Pwm, str] | None:
+        """El PCA9685 y el canal que mandan en la señal de un servo, si la lleva uno."""
+        if "SIG" not in self.circuit.spec(cid)["pins"]:
+            return None
+        for end in self.circuit.nets[self.circuit.net(f"{cid}.SIG")]:
+            other, _, pin = end.partition(".")
+            if isinstance(chip := self.parts.get(other), Pwm) and pin.startswith("PWM"):
+                return chip, pin[3:]
+        return None
 
     def _sense(self, cid: str, part: Sensor, now: float, seconds: float, powered: bool) -> None:
         c = self.data.components[cid]

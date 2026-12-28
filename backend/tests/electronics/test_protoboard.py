@@ -31,7 +31,10 @@ def test_a_jumper_goes_into_a_hole_and_nowhere_else(run, add):
 
 def test_it_joins_a_column_and_a_rail_but_not_across_the_middle():
     groups = [set(g) for g in catalog()["protoboard_830"]["joined"]]
-    joined = lambda a, b: any({a, b} <= g for g in groups)
+
+    def joined(a, b):
+        return any({a, b} <= g for g in groups)
+
     assert joined("a12", "e12") and joined("f12", "j12") and joined("TP1", "TP50")
     assert not joined("e12", "f12") and not joined("a12", "a13") and not joined("TP1", "TN1")
     assert len(PINS) == 830 and sum(len(g) for g in groups) == 830

@@ -162,6 +162,10 @@ Además de las bibliotecas de arriba: Python (PSF-2.0) y Node.js (MIT, con aviso
 | MFRC522 1.4.12 | Unlicense (dominio público) | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
 | TM1637 1.2.0 y Adafruit NeoPixel 1.15.5 | LGPL-3.0 | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
 | TinyGPSPlus 1.0.3 | LGPL-2.1-or-later | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| Adafruit PWM Servo Driver Library 3.0.3 | BSD-3-Clause | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| Adafruit PN532 1.3.4 | BSD-3-Clause | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| RF24 1.6.2 | GPL-2.0 | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
+| IRremote 4.7.1 | MIT | Biblioteca de Arduino; la descarga arduino-cli para que compilen los programas de sus componentes. Va dentro de los programas de prueba ya compilados |
 | Servo 1.3.0 | LGPL-2.1-or-later | Biblioteca de Arduino; la descarga arduino-cli |
 | LiquidCrystal I2C 1.1.2 | Sin licencia declarada en su paquete | La descarga arduino-cli para que compilen los programas que ya la usan. Ni su código ni un binario que la lleve se incluyen en el repositorio: el ejemplo usa `pantalla.h`, propia |
 

@@ -1,0 +1,15 @@
+forgedown 1
+// @título: Radio nRF24L01+ (comprado)
+// @montaje: Sin tornillos en esta forma: es su envolvente, sirve para dejarle hueco.
+// @caras: cuerpo.base (cara inferior).
+assembly "Radio nRF24L01+" {
+  piece cuerpo "Radio nRF24L01+" {
+    supply buy
+    material abs
+    weighs 15 g
+    caja1   = add box [45.5, 15.5, 13.5] mm at [2.25, 0, -8.5] mm
+    caja2   = add box [15.05, 12, 104.8] mm at [32.525, 0, -4] mm
+    base    = mount face dir -z at [2.25, 0, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

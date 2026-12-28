@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Lector NFC PN532 (comprado)
+// @montaje: Sin tornillos en esta forma: es su envolvente, sirve para dejarle hueco.
+// @caras: cuerpo.base (cara inferior).
+assembly "Lector NFC PN532" {
+  piece cuerpo "Lector NFC PN532" {
+    supply buy
+    material abs
+    weighs 10 g
+    caja1   = add box [42.7, 50.8, 4.9] mm at [0, -5.2, -0.72] mm
+    base    = mount face dir -z at [0, -5.2, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

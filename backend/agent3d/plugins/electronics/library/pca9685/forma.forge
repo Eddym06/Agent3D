@@ -1,0 +1,14 @@
+forgedown 1
+// @título: PCA9685 (comprado)
+// @montaje: Sin tornillos en esta forma: es su envolvente, sirve para dejarle hueco.
+// @caras: cuerpo.base (cara inferior).
+assembly "PCA9685" {
+  piece cuerpo "PCA9685" {
+    supply buy
+    material abs
+    weighs 12 g
+    caja1   = add box [71.6, 25.4, 13.7] mm at [0, 0, -2.6] mm
+    base    = mount face dir -z at [0, 0, -2.6] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

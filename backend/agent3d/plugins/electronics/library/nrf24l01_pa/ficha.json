@@ -1,0 +1,72 @@
+{
+ "name": "Radio nRF24L01+ con amplificador y antena",
+ "kind": "sensor",
+ "about": "Radio de 2,4 GHz por SPI: CE y CSN a dos pines cualesquiera, y SCK, MOSI y MISO a 13, 11 y 12 de un Uno. A 3,3 V, nunca 5. Con la librería RF24. Al otro lado hay una radio supuesta: `peer` 1 contesta, `send` es lo que ella envía. No se simulan canales, direcciones ni alcance.",
+ "size": [
+  60.6,
+  15.5,
+  109.3
+ ],
+ "mass_g": 15,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  -1,
+  0
+ ],
+ "joined": [],
+ "sensor": {
+  "device": "nrf24",
+  "eye": {"at": [0, 0, 5], "way": [0, 0, 1]},
+  "idle_mA": 14
+ },
+ "props": {
+  "send": {
+   "default": "",
+   "text": "Lo que envía la otra radio"
+  },
+  "peer": {
+   "default": 1,
+   "min": 0,
+   "max": 1,
+   "unit": "",
+   "text": "1: la otra radio está y contesta"
+  }
+ },
+ "pins": {
+  "GND": {"role": "ground", "at": [-17.5, 3.81, -8.5]},
+  "VCC": {"role": "power", "min": 1.9, "max": 3.6, "at": [-14.96, 3.81, -8.5]},
+  "CE": {"role": "signal", "at": [-17.5, 1.27, -8.5]},
+  "CSN": {"role": "data", "at": [-14.96, 1.27, -8.5]},
+  "SCK": {"role": "signal", "at": [-17.5, -1.27, -8.5]},
+  "MOSI": {"role": "signal", "at": [-14.96, -1.27, -8.5]},
+  "MISO": {"role": "data", "at": [-17.5, -3.81, -8.5]},
+  "IRQ": {"role": "none", "at": [-14.96, -3.81, -8.5]}
+ },
+ "figures": [
+  {"what": "Órdenes SPI y registros", "value": "R/W_REGISTER, W_TX_PAYLOAD, R_RX_PAYLOAD, STATUS y FIFO_STATUS; paquetes de 32 bytes", "assumed": true},
+  {"what": "Consumo y peso", "value": "14 mA escuchando y 15 g; emitiendo con amplificador pide picos de más de 100 mA", "assumed": true},
+  {"what": "Pin GND", "value": "Del fabricante: Masa (0 V) — fila par/exterior, pin 1 del conector 2x4 (pad cuadrado)", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación 1,9–3,6 V DC (típico 3,3 V; NO conectar a 5 V)", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Pin CE", "value": "Del fabricante: Chip Enable: activa RX o TX (entrada digital tolerante a 5 V)", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Pin CSN", "value": "Del fabricante: SPI Chip Select Not, activo a nivel bajo", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Pin SCK", "value": "Del fabricante: Reloj SPI (hasta 10 Mbps)", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Pin MOSI", "value": "Del fabricante: SPI Master Out Slave In", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Pin MISO", "value": "Del fabricante: SPI Master In Slave Out", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Pin IRQ", "value": "Del fabricante: Interrupción enmascarable activa a nivel bajo (RX_DR, TX_DS, MAX_RT)", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra alimentacion_v_min_max", "value": "Del fabricante: 1.9-3.6 V", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra entradas_tolerantes_5v", "value": "Del fabricante: si bool", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra corriente_tx_0dbm_chip_ma", "value": "Del fabricante: 11.3 mA", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra corriente_rx_2mbps_chip_ma", "value": "Del fabricante: 13.5 mA", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra corriente_power_down_chip_na", "value": "Del fabricante: 900 nA", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra corriente_standby_i_chip_ua", "value": "Del fabricante: 26 uA", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra frecuencia_operacion_mhz", "value": "Del fabricante: 2400-2525 MHz", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra cristal_mhz", "value": "Del fabricante: 16 MHz", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Cifra pa_pasos_potencia_chip", "value": "Del fabricante: 0, -6, -12, -18 dBm", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Comandos SPI: R_REGISTER (0x00–0x1F), W_REGISTER (0x20–0x3F), R_RX_PAYLOAD (0x61), W_TX_PAYLOAD (0xA0), FLUSH_TX (0xE1), FLUSH_RX (0xE2), REUSE_TX_PL (0xE3), NOP (0xFF)", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Registro CONFIG (0x00): MASK_RX_DR, MASK_TX_DS, MASK_MAX_RT, EN_CRC, CRCO, PWR_UP, PRIM_RX", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Registro STATUS (0x07): se desplaza por MISO en paralelo con el byte de comando SPI en MOSI; RX_DR (bit 6), TX_DS (bit 5), MAX_RT (bit 4), write 1 to clear", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Ancho de dirección SETUP_AW (0x03): 3, 4 o 5 bytes; por defecto 11 (5 bytes)", "source": "https://cdn.sparkfun.com/assets/3/d/8/5/1/nRF24L01P_Product_Specification_1_0.pdf"}
+ ]
+}

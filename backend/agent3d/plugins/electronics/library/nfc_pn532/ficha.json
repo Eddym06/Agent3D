@@ -1,0 +1,90 @@
+{
+ "name": "Lector y grabador NFC PN532",
+ "kind": "sensor",
+ "about": "Lee y escribe tarjetas MIFARE por I2C (dirección 0x24) con la librería Adafruit PN532: VCC, GND, SDA y SCL, con los interruptores en I2C. `card` 1 acerca la tarjeta. No se simulan sus modos SPI ni serie. Solo placas AVR.",
+ "size": [
+  42.7,
+  50.8,
+  4.9
+ ],
+ "mass_g": 10,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  -1,
+  0
+ ],
+ "joined": [
+  [
+   "GND",
+   "GND2"
+  ],
+  [
+   "VCC",
+   "VCC2"
+  ]
+ ],
+ "sensor": {
+  "device": "pn532",
+  "address": 36,
+  "eye": {
+   "at": [
+    0,
+    0,
+    5
+   ],
+   "way": [
+    0,
+    0,
+    1
+   ]
+  },
+  "idle_mA": 50
+ },
+ "props": {
+  "card": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "unit": "",
+   "text": "1: hay una tarjeta delante"
+  },
+  "uid": {
+   "default": "DE AD BE EF",
+   "text": "Número de la tarjeta, cuatro bytes en hexadecimal"
+  }
+ },
+ "pins": {
+  "GND": {"role": "ground", "at": [-3.81, -30.5, 2.87]},
+  "VCC": {"role": "power", "min": 3.3, "max": 5.5, "at": [-1.27, -30.5, 2.87]},
+  "SDA": {"role": "bus", "bus": "sda", "at": [1.27, -30.5, 2.87]},
+  "SCL": {"role": "bus", "bus": "scl", "at": [3.81, -30.5, 2.87]},
+  "SCK": {"role": "none", "at": [18.5, 8.89, 1.6]},
+  "MISO": {"role": "none", "at": [18.5, 6.35, 1.6]},
+  "MOSI": {"role": "none", "at": [18.5, 3.81, 1.6]},
+  "SS": {"role": "none", "at": [18.5, 1.27, 1.6]},
+  "VCC2": {"role": "none", "at": [18.5, -1.27, 1.6]},
+  "GND2": {"role": "none", "at": [18.5, -3.81, 1.6]},
+  "IRQ": {"role": "none", "at": [18.5, -6.35, 1.6]},
+  "RSTO": {"role": "none", "at": [18.5, -8.89, 1.6]}
+ },
+ "figures": [
+  {"what": "Tramas y órdenes", "value": "firmware, SAMConfiguration, InListPassiveTarget e InDataExchange; MIFARE Classic de 1 K", "assumed": true},
+  {"what": "Consumo y peso", "value": "50 mA y 10 g", "assumed": true},
+  {"what": "Pin GND", "value": "Del fabricante de la placa: Masa (0 V) en cabecera frontal de 4 pines (I2C/HSU) y en fila SPI lateral", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Pin VCC", "value": "Del fabricante de la placa: Alimentación 3,3–5 V DC", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Pin SDA", "value": "Del fabricante de la placa: I2C SDA (en frente) / HSU TXD (compartido, serigrafiado al dorso)", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Pin SCL", "value": "Del fabricante de la placa: I2C SCL (en frente) / HSU RXD (compartido, serigrafiado al dorso)", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Pin SCK", "value": "Del fabricante de la placa: Reloj SPI (3,3 V TTL con resistencias en serie de 100 Ω)", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Pin MISO", "value": "Del fabricante de la placa: SPI Master In Slave Out", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Pin MOSI", "value": "Del fabricante de la placa: SPI Master Out Slave In", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Pin SS", "value": "Del fabricante de la placa: Selección de esclavo SPI (NSS, activo bajo)", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Cifra dimensiones_mm", "value": "Del fabricante de la placa: 42.7mm*40.4mm*4mm mm", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Cifra distancia_lectura_cm", "value": "Del fabricante de la placa: 5cm~7cm cm", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Cifra alimentacion_v", "value": "Del fabricante de la placa: 3.3V~5V V", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Interruptor SMD de 2 canales para selección de modo: HSU (CH1=OFF, CH2=OFF, por defecto), I2C (CH1=ON, CH2=OFF), SPI (CH1=OFF, CH2=ON)", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Tarjetas soportadas: Mifare 1k, 4k, Ultralight, DesFire, ISO/IEC 14443-4, Jewel y FeliCa", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Soporte de modo lector/grabador RFID, tarjeta virtual ISO 14443-A y P2P NFC (en modo I2C con baud rate de monitor 115200)", "source": "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf"}
+ ]
+}

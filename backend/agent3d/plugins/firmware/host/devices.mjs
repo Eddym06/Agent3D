@@ -803,7 +803,160 @@ class Rc522 {
   }
 }
 
-export const KINDS = { uart: Uart, rc522: Rc522, keypad: Keypad, ds18b20: Ds18b20, hx711: Hx711, ssd1306: Ssd1306, tm1637: Tm1637, ws2812: Ws2812, bmp280: Bmp280, sht31: Sht31, ina219: Ina219, tcs34725: Tcs34725, ds3231: Ds3231, vl53l0x: Vl53l0x, quadrature: Quadrature, levels: Levels, contact: Contact, ultrasonic: Ultrasonic, onewire: OneWire, imu: Imu, stream: Stream };
+/** Receptor infrarrojo de 38 kHz: en reposo da un 1; una tecla del mando sale como trama NEC, con la marca en bajo. */
+class IrRemote {
+  constructor(board, { pins }) { Object.assign(this, { board, pin_: pins.S, last: -1 }); }
+  get keeps() { return true; }
+  start() { if (this.pin_) this.board.setPin(this.pin_, 1); }
+  sense({ key, address }) {
+    if (key >= 0 && key !== this.last && this.pin_) this.send(address & 255, key & 255);
+    this.last = key;
+  }
+  send(address, key) {
+    let at = 1000;
+    const mark = (low, high) => {
+      this.board.after(at, () => this.board.setPin(this.pin_, 0));
+      this.board.after(at + low, () => this.board.setPin(this.pin_, 1));
+      at += low + high;
+    };
+    mark(9000, 4500);
+    for (const byte of [address, address ^ 255, key, key ^ 255]) for (let bit = 0; bit < 8; bit++) mark(560, (byte >> bit) & 1 ? 1690 : 560);
+    mark(560, 0);
+  }
+}
+
+/** PCA9685: 16 salidas PWM de 12 bits por I2C. Cuenta el ancho en µs de las que están encendidas. */
+class Pca9685 extends Chip {
+  boot() { this.regs.fill(0); this.regs[0x00] = 0x11; this.regs[0xfe] = 0x1e; }
+  report() {
+    if (this.regs[0x00] & 0x10) return { pwm: {} }; // Dormido: el oscilador está parado
+    const period = ((this.regs[0xfe] + 1) * 4096) / 25, pwm = {};
+    for (let n = 0; n < 16; n++) {
+      const [onL, onH, offL, offH] = this.regs.slice(0x06 + 4 * n, 0x0a + 4 * n);
+      if (offH & 0x10) continue;
+      const ticks = onH & 0x10 ? 4096 : ((offL | ((offH & 15) << 8)) - (onL | ((onH & 15) << 8)) + 4096) % 4096;
+      if (ticks) pwm[n] = Math.round((ticks * period) / 4096 * 10) / 10;
+    }
+    return { pwm };
+  }
+}
+
+/** PN532 por I2C, con las tramas de verdad. La tarjeta es la misma MIFARE Classic de 1K que la del RC522. */
+class Pn532 {
+  constructor(board, { address }) { Object.assign(this, { board, address, tag: new Rc522(board, { pins: {} }), queue: [], got: [], at: 0 }); this.tag.reset(); }
+  get keeps() { return true; }
+  start() { this.queue = []; this.got = []; this.at = 0; this.tag.auth = null; }
+  sense({ card, uid }) { this.tag.sense({ card, uid }); }
+  write(byte) { this.got.push(byte); return true; }
+  read() {
+    const at = this.at++;
+    if (at === 0) return this.queue.length ? 1 : 0;
+    return this.queue[0]?.[at - 1] ?? 0;
+  }
+  stop() {
+    if (this.at > 1) this.queue.shift();
+    this.at = 0;
+    const got = this.got, start = got.indexOf(0xff);
+    this.got = [];
+    if (start < 0 || got[start + 3] !== 0xd4) return;
+    const [order, ...data] = got.slice(start + 4, start + 3 + got[start + 1]);
+    this.queue = [[0, 0, 255, 0, 255, 0]];
+    const back = this.answer(order, data);
+    if (!back) return;
+    const body = [0xd5, order + 1, ...back], sum = body.reduce((a, b) => a + b, 0);
+    this.queue.push([0, 0, 255, body.length, (256 - body.length) & 255, ...body, (256 - (sum & 255)) & 255, 0]);
+  }
+  answer(order, data) {
+    const tag = this.tag;
+    if (order === 0x02) return [0x32, 0x01, 0x06, 0x07]; // PN532, firmware 1.6
+    if (order === 0x14 || order === 0x32) return [];
+    if (order === 0x4a) return tag.card ? [1, 1, 0x00, 0x04, 0x08, tag.uid.length, ...tag.uid] : null; // Sin tarjeta no contesta
+    if (order !== 0x40 || !tag.card) return [0x01];
+    const [, what, block, ...rest] = data;
+    if (what === 0x60 || what === 0x61) {
+      const trailer = tag.blocks[(block | 3) % 64], key = what === 0x61 ? trailer.slice(10) : trailer.slice(0, 6);
+      tag.auth = block < 64 && rest.slice(0, 6).join() === key.join() && rest.slice(6, 10).join() === tag.uid.join() ? block >> 2 : null;
+      return [tag.auth === null ? 0x14 : 0];
+    }
+    if (block >= 64 || tag.auth !== block >> 2) return [0x14];
+    if (what === 0x30) return [0, ...tag.block(block)];
+    if (what === 0xa0 && block !== 0 && rest.length >= 16) { tag.blocks[block] = rest.slice(0, 16); tag.written.add(block); return [0]; }
+    return [0x01];
+  }
+  report() { return this.tag.report(); }
+}
+
+/** nRF24L01+ por SPI: registros, colas de envío y recepción de 32 bytes, y al otro lado una radio que contesta (`peer`). */
+class Nrf24 {
+  constructor(board, { pins }) { Object.assign(this, { board, pins, sent: [], text: "", peer: true }); this.reset(); }
+  get keeps() { return true; }
+  reset() {
+    this.regs = Array.from({ length: 32 }, () => [0]);
+    for (const [reg, value] of [[0, 8], [1, 0x3f], [2, 3], [3, 3], [4, 3], [5, 2], [6, 0x0e], [0x17, 0x11]]) this.regs[reg] = [value];
+    this.open = null; this.data = []; this.inbox = []; this.flags = 0;
+  }
+  start() { this.open = null; this.data = []; }
+  sense({ text, peer }) {
+    this.peer = peer;
+    if (text !== this.text) {
+      this.text = text;
+      this.waiting = text || null;
+    }
+  }
+  get listening() { return (this.regs[0][0] & 3) === 3; }
+  deliver() {
+    if (!this.waiting || !this.listening || this.inbox.length >= 3) return;
+    const bytes = [...Buffer.from(this.waiting)].slice(0, 32);
+    this.inbox.push([...bytes, ...new Array(32 - bytes.length).fill(0)]);
+    this.flags |= 0x40;
+    this.waiting = null;
+  }
+  get status() { return this.flags | (this.inbox.length ? 0x02 : 0x0e); }
+  /** Al soltar CSN se acaba la orden. */
+  port() {
+    if (!this.pins.CSN || this.board.mode(this.pins.CSN) === "low" || this.open === null) return;
+    if (this.open === 0xa0 || this.open === 0xb0) {
+      if (this.peer) { this.sent.push(Buffer.from(this.data).toString("utf8").replace(/\0+$/, "")); this.sent = this.sent.slice(-16); this.flags |= 0x20; }
+      else this.flags |= 0x10; // Nadie contesta: se acaban los reintentos
+    } else if (this.open === 0x61 && this.data.length) this.inbox.shift();
+    this.open = null;
+  }
+  get pin() { return this.port; }
+  wired() {
+    const want = this.board.boardKind === "mega" ? ["D51", "D50", "D52"] : ["D11", "D12", "D13"];
+    return ["MOSI", "MISO", "SCK"].every((name, i) => this.pins[name] === want[i]);
+  }
+  spi(byte) {
+    if (!this.pins.CSN || this.board.mode(this.pins.CSN) !== "low" || !this.wired()) return undefined;
+    this.deliver();
+    if (this.open === null) {
+      this.open = byte; this.data = [];
+      const status = this.status;
+      if (byte === 0xe1) this.flags &= ~0x30;
+      if (byte === 0xe2) this.inbox = [];
+      return status;
+    }
+    const at = this.data.length, order = this.open;
+    this.data.push(byte);
+    if (order < 0x20) { // Leer un registro
+      if (order === 0x07) return this.status;
+      if (order === 0x17) return (this.inbox.length ? 0 : 1) | (this.inbox.length >= 3 ? 2 : 0) | 0x10;
+      return this.regs[order][at] ?? 0;
+    }
+    if (order < 0x40) {
+      const reg = order & 31;
+      if (reg === 0x07) this.flags &= ~(byte & 0x70);
+      else this.regs[reg][at] = byte;
+      return 0;
+    }
+    if (order === 0x61) return this.inbox[0]?.[at] ?? 0;
+    if (order === 0x60) return 32;
+    return 0;
+  }
+  report() { return { sent: this.sent }; }
+}
+
+export const KINDS = { ir_remote: IrRemote, pca9685: Pca9685, pn532: Pn532, nrf24: Nrf24, uart: Uart, rc522: Rc522, keypad: Keypad, ds18b20: Ds18b20, hx711: Hx711, ssd1306: Ssd1306, tm1637: Tm1637, ws2812: Ws2812, bmp280: Bmp280, sht31: Sht31, ina219: Ina219, tcs34725: Tcs34725, ds3231: Ds3231, vl53l0x: Vl53l0x, quadrature: Quadrature, levels: Levels, contact: Contact, ultrasonic: Ultrasonic, onewire: OneWire, imu: Imu, stream: Stream };
 
 /** Los que hay conectados a una placa. */
 export class Devices {
