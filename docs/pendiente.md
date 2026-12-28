@@ -1,17 +1,17 @@
 # Pendiente y futuro
 
-Actualizado el 27-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
+Actualizado el 28-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
 
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
 ## 1. En marcha
 **La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. Incluye el calor por la placa, los reguladores conmutados, los ATmega sueltos y las señales rápidas.
 
-La rama `haas-cnc-y-rendimiento` trae la fresadora nueva, la página del móvil y las mejoras de memoria y fluidez; falta que el dueño diga si se une.
+La rama `haas-cnc-y-rendimiento` está unida a `main`. Falta probar la realidad aumentada en un celular de verdad (*Dueño*) y el reparto de papeles con IA reales.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. Unir a `main` la rama `haas-cnc-y-rendimiento` (contiene `movil`): página del móvil y fresadora con el carrusel de verdad.
+1. Hecho: unir a `main` la rama `haas-cnc-y-rendimiento`.
 2. Hecho: los hallazgos de [la auditoría](reports/auditoria-2026-12.md), salvo los que allí se explica por qué no.
 3. Hecho: comparar pantalla y datos en los bancos principales. *Falta repetirlo en la fresadora nueva.*
 4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.

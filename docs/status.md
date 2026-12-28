@@ -2,9 +2,17 @@
 
 Lo que falta y lo futuro, todo junto y por orden: `docs/pendiente.md`.
 
-Actualizado: 27-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
+Actualizado: 28-12-2026. Todo el encargo y el alcance añadido están en `main` (pull requests 1, 2 y 3 fusionados) y probados en un Windows 11 de verdad con Intel Arc.
 
-## Rama `auditoria`: todo lo de la noche del 27-12-2026, por unir a `main`
+## Rama `haas-cnc-y-rendimiento`: unida a `main` el 28-12-2026
+- **Armado sin manos:** la pieza se coloca, llega la herramienta, trabaja y se aparta. Llaves Allen y Torx, llave que sujeta la tuerca suelta, e insertos metálicos con soldador (y pinza si van de lado).
+- **Fabricación acaba en el mismo sitio:** hace las piezas una a una y al final las ensambla.
+- **Celular:** isla con el código QR arriba, pestaña Demo con botón AR y el producto entero con sus componentes y cables. **Sin probar en un celular de verdad.**
+- **Equipo de tres IA como máximo, con papeles:** diseño, taller (entorno y fabricación) y componentes. Los permisos están probados; **sin probar con IA reales trabajando juntas.**
+- **Carrito robot** (`examples/carrito-robot`): 98 piezas, 62 pasos, cables que no atraviesan piezas ni se pisan, y guía. No se ha construido.
+- **Fresadora y láser:** modelo nuevo de la fresadora, bordes en su curva real y menos carga al dibujar.
+
+## Rama `auditoria`: todo lo de la noche del 27-12-2026, unida a `main`
 - **Uniones de 2 a 5 piezas:** contacto, roce y apriete de tornillo. Comprobado con placas apiladas, roce, tornillo y Hertz. Al revisarlo salió un fallo: en plástico que se dobla, el apriete seguía en su dirección dibujada y daba por deslizada una unión que aguantaba (180 N de lado con 150 aplicados); ahora da 149.
 - **Muelles y clips** (`model: "large"`): viga de giro grande, clip y muelle de manual, dentro de un 2 a un 10 %.
 - **Fatiga:** orden de magnitud en siete plásticos con curvas publicadas. PETG, con dos ensayos.
