@@ -1,0 +1,69 @@
+{
+ "name": "NodeMCU ESP8266",
+ "kind": "board",
+ "board": "esp8266:esp8266:nodemcuv2",
+ "about": "ESP8266 con Wi-Fi a 3,3 V. Se puede montar y cablear; Agent3D todavía no ejecuta su programa (no hay emulador). I2C por defecto: D1 es SCL y D2 es SDA.",
+ "size": [
+  25.4,
+  50.5,
+  13.3
+ ],
+ "mass_g": 10,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  0,
+  -1
+ ],
+ "props": {},
+ "joined": [
+  [
+   "GND",
+   "GND2",
+   "GND3",
+   "GND4"
+  ],
+  [
+   "3V3",
+   "3V32",
+   "3V33"
+  ]
+ ],
+ "pins": {
+  "A0": {"role": "gpio", "at": [-11.43, 17.78, -8.5]},
+  "RSV": {"role": "none", "at": [-11.43, 15.24, -8.5]},
+  "RSV2": {"role": "none", "at": [-11.43, 12.7, -8.5]},
+  "SD3": {"role": "none", "at": [-11.43, 10.16, -8.5]},
+  "SD2": {"role": "none", "at": [-11.43, 7.62, -8.5]},
+  "SD1": {"role": "none", "at": [-11.43, 5.08, -8.5]},
+  "CMD": {"role": "none", "at": [-11.43, 2.54, -8.5]},
+  "SD0": {"role": "none", "at": [-11.43, 0.0, -8.5]},
+  "CLK": {"role": "none", "at": [-11.43, -2.54, -8.5]},
+  "GND": {"role": "ground", "at": [-11.43, -5.08, -8.5]},
+  "3V3": {"role": "source", "volts": 3.3, "at": [-11.43, -7.62, -8.5]},
+  "EN": {"role": "none", "at": [-11.43, -10.16, -8.5]},
+  "RST": {"role": "none", "at": [-11.43, -12.7, -8.5]},
+  "GND2": {"role": "ground", "at": [-11.43, -15.24, -8.5]},
+  "VIN": {"role": "none", "at": [-11.43, -17.78, -8.5]},
+  "D0": {"role": "gpio", "at": [11.43, 17.78, -8.5]},
+  "D1": {"role": "gpio", "bus": "scl", "at": [11.43, 15.24, -8.5]},
+  "D2": {"role": "gpio", "bus": "sda", "at": [11.43, 12.7, -8.5]},
+  "D3": {"role": "gpio", "at": [11.43, 10.16, -8.5]},
+  "D4": {"role": "gpio", "at": [11.43, 7.62, -8.5]},
+  "3V32": {"role": "source", "volts": 3.3, "at": [11.43, 5.08, -8.5]},
+  "GND3": {"role": "ground", "at": [11.43, 2.54, -8.5]},
+  "D5": {"role": "gpio", "at": [11.43, 0.0, -8.5]},
+  "D6": {"role": "gpio", "at": [11.43, -2.54, -8.5]},
+  "D7": {"role": "gpio", "at": [11.43, -5.08, -8.5]},
+  "D8": {"role": "gpio", "at": [11.43, -7.62, -8.5]},
+  "RX": {"role": "gpio", "at": [11.43, -10.16, -8.5]},
+  "TX": {"role": "gpio", "at": [11.43, -12.7, -8.5]},
+  "GND4": {"role": "ground", "at": [11.43, -15.24, -8.5]},
+  "3V33": {"role": "source", "volts": 3.3, "at": [11.43, -17.78, -8.5]}
+ },
+ "figures": [
+  {"what": "Nombres D0 a D8 y ancho", "value": "placa de unos 25 mm de ancho; D1 = GPIO5 y D2 = GPIO4", "assumed": true},
+  {"what": "Peso", "value": "10 g", "assumed": true}
+ ]
+}

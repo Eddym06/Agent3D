@@ -200,7 +200,7 @@ class Mesh:
             return
         if kind == "chip":
             for k, unit in enumerate(spec["units"]):
-                b.add({"id": f"{cid}:{k + 1}", "kind": unit["device"], "pins": {inner: pins[outer] for inner, outer in unit["maps"].items()}, "props": {**how, **({"open_collector": 1} if unit["device"] == "comparator" else {})}})
+                b.add({"id": f"{cid}:{k + 1}", "kind": unit["device"], "pins": {inner: pins[outer] for inner, outer in unit["maps"].items()}, "props": unit.get("props") or {**how, **({"open_collector": 1} if unit["device"] == "comparator" else {})}})
             self.kinds[cid] = (kind, {}, pins)
             return
         figs = figures_of(spec, how)

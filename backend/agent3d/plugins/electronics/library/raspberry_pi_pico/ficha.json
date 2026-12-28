@@ -1,0 +1,82 @@
+{
+ "name": "Raspberry Pi Pico",
+ "kind": "board",
+ "board": "rp2040:rp2040:rpipico",
+ "about": "RP2040 a 3,3 V. Se puede montar y cablear; Agent3D todavía no ejecuta su programa (no hay emulador). I2C por defecto en GP4 y GP5. Los GPIO no aguantan 5 V.",
+ "size": [
+  21.3,
+  52.3,
+  12.4
+ ],
+ "mass_g": 5,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  0,
+  -1
+ ],
+ "props": {},
+ "joined": [
+  [
+   "GND",
+   "GND2",
+   "GND3",
+   "GND4",
+   "GND5",
+   "GND6",
+   "GND7",
+   "AGND",
+   "GND_SWD"
+  ]
+ ],
+ "pins": {
+  "GP0": {"role": "gpio", "at": [-8.89, 24.13, -8.5]},
+  "GP1": {"role": "gpio", "at": [-8.89, 21.59, -8.5]},
+  "GND": {"role": "ground", "at": [-8.89, 19.05, -8.5]},
+  "GP2": {"role": "gpio", "at": [-8.89, 16.51, -8.5]},
+  "GP3": {"role": "gpio", "at": [-8.89, 13.97, -8.5]},
+  "GP4": {"role": "gpio", "bus": "sda", "at": [-8.89, 11.43, -8.5]},
+  "GP5": {"role": "gpio", "bus": "scl", "at": [-8.89, 8.89, -8.5]},
+  "GND2": {"role": "ground", "at": [-8.89, 6.35, -8.5]},
+  "GP6": {"role": "gpio", "at": [-8.89, 3.81, -8.5]},
+  "GP7": {"role": "gpio", "at": [-8.89, 1.27, -8.5]},
+  "GP8": {"role": "gpio", "at": [-8.89, -1.27, -8.5]},
+  "GP9": {"role": "gpio", "at": [-8.89, -3.81, -8.5]},
+  "GND3": {"role": "ground", "at": [-8.89, -6.35, -8.5]},
+  "GP10": {"role": "gpio", "at": [-8.89, -8.89, -8.5]},
+  "GP11": {"role": "gpio", "at": [-8.89, -11.43, -8.5]},
+  "GP12": {"role": "gpio", "at": [-8.89, -13.97, -8.5]},
+  "GP13": {"role": "gpio", "at": [-8.89, -16.51, -8.5]},
+  "GND4": {"role": "ground", "at": [-8.89, -19.05, -8.5]},
+  "GP14": {"role": "gpio", "at": [-8.89, -21.59, -8.5]},
+  "GP15": {"role": "gpio", "at": [-8.89, -24.13, -8.5]},
+  "GP16": {"role": "gpio", "at": [8.89, -24.13, -8.5]},
+  "GP17": {"role": "gpio", "at": [8.89, -21.59, -8.5]},
+  "GND5": {"role": "ground", "at": [8.89, -19.05, -8.5]},
+  "GP18": {"role": "gpio", "at": [8.89, -16.51, -8.5]},
+  "GP19": {"role": "gpio", "at": [8.89, -13.97, -8.5]},
+  "GP20": {"role": "gpio", "at": [8.89, -11.43, -8.5]},
+  "GP21": {"role": "gpio", "at": [8.89, -8.89, -8.5]},
+  "GND6": {"role": "ground", "at": [8.89, -6.35, -8.5]},
+  "GP22": {"role": "gpio", "at": [8.89, -3.81, -8.5]},
+  "RUN": {"role": "none", "at": [8.89, -1.27, -8.5]},
+  "GP26": {"role": "gpio", "at": [8.89, 1.27, -8.5]},
+  "GP27": {"role": "gpio", "at": [8.89, 3.81, -8.5]},
+  "AGND": {"role": "ground", "at": [8.89, 6.35, -8.5]},
+  "GP28": {"role": "gpio", "at": [8.89, 8.89, -8.5]},
+  "ADC_VREF": {"role": "none", "at": [8.89, 11.43, -8.5]},
+  "3V3": {"role": "source", "volts": 3.3, "at": [8.89, 13.97, -8.5]},
+  "3V3_EN": {"role": "none", "at": [8.89, 16.51, -8.5]},
+  "GND7": {"role": "ground", "at": [8.89, 19.05, -8.5]},
+  "VSYS": {"role": "none", "at": [8.89, 21.59, -8.5]},
+  "VBUS": {"role": "source", "volts": 5, "at": [8.89, 24.13, -8.5]},
+  "SWCLK": {"role": "none", "at": [-2.54, -23.5, -8.5]},
+  "GND_SWD": {"role": "ground", "at": [0.0, -23.5, -8.5]},
+  "SWDIO": {"role": "none", "at": [2.54, -23.5, -8.5]}
+ },
+ "figures": [
+  {"what": "Pines y placa", "value": "40 pines a 2,54 mm, 51 × 21 mm, GPIO a 3,3 V", "source": "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf"},
+  {"what": "Peso", "value": "5 g", "assumed": true}
+ ]
+}

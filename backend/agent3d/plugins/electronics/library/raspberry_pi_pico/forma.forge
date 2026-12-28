@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Raspberry Pi Pico (comprado)
+// @montaje: Sin tornillos en esta forma: es su envolvente, sirve para dejarle hueco.
+// @caras: cuerpo.base (cara inferior).
+assembly "Raspberry Pi Pico" {
+  piece cuerpo "Raspberry Pi Pico" {
+    supply buy
+    material abs
+    weighs 5 g
+    caja    = add box [21.3, 52.3, 12.4] mm at [0, 1.1, -9.0] mm
+    base    = mount face dir -z at [0, 1.1, -9.0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

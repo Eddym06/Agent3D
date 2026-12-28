@@ -1,0 +1,105 @@
+{
+ "name": "Módulo LED RGB (cátodo común)",
+ "kind": "device",
+ "base": "led",
+ "device": "chip",
+ "defaults": {},
+ "about": "Tres LED en una cápsula, cada uno con su resistencia de 150 Ω: `-` a GND y R, G y B a la placa. Con PWM se mezclan los colores.",
+ "size": [
+  15.0,
+  22.7,
+  14.3
+ ],
+ "mass_g": 2,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  -1,
+  0
+ ],
+ "maps": {
+  "GND": "GND",
+  "R": "R",
+  "G": "G",
+  "B": "B",
+  "R_LED": "R_LED",
+  "G_LED": "G_LED",
+  "B_LED": "B_LED"
+ },
+ "units": [
+  {
+   "device": "resistor",
+   "maps": {
+    "1": "R",
+    "2": "R_LED"
+   },
+   "props": {
+    "ohms": 150
+   }
+  },
+  {
+   "device": "led",
+   "maps": {
+    "A": "R_LED",
+    "K": "GND"
+   },
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "device": "resistor",
+   "maps": {
+    "1": "G",
+    "2": "G_LED"
+   },
+   "props": {
+    "ohms": 150
+   }
+  },
+  {
+   "device": "led",
+   "maps": {
+    "A": "G_LED",
+    "K": "GND"
+   },
+   "props": {
+    "color": "green"
+   }
+  },
+  {
+   "device": "resistor",
+   "maps": {
+    "1": "B",
+    "2": "B_LED"
+   },
+   "props": {
+    "ohms": 150
+   }
+  },
+  {
+   "device": "led",
+   "maps": {
+    "A": "B_LED",
+    "K": "GND"
+   },
+   "props": {
+    "color": "blue"
+   }
+  }
+ ],
+ "pins": {
+  "GND": {"role": "none", "at": [-3.81, -13.2, 4.14]},
+  "R": {"role": "none", "at": [-1.27, -13.2, 4.14]},
+  "G": {"role": "none", "at": [1.27, -13.2, 4.14]},
+  "B": {"role": "none", "at": [3.81, -13.2, 4.14]},
+  "R_LED": {"role": "none", "at": [-1.27, -13.2, 4.14], "text": "interno: entre la resistencia y el LED red, no se cablea"},
+  "G_LED": {"role": "none", "at": [1.27, -13.2, 4.14], "text": "interno: entre la resistencia y el LED green, no se cablea"},
+  "B_LED": {"role": "none", "at": [3.81, -13.2, 4.14], "text": "interno: entre la resistencia y el LED blue, no se cablea"}
+ },
+ "figures": [
+  {"what": "Resistencias", "value": "3 × 150 Ω; otros lotes traen 180/100/100 Ω o 1 kΩ", "source": "https://arduinomodules.info/ky-016-rgb-full-color-led-module/"},
+  {"what": "Peso", "value": "2 g", "assumed": true}
+ ]
+}

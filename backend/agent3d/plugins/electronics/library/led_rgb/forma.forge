@@ -1,0 +1,14 @@
+forgedown 1
+// @título: LED RGB (comprado)
+// @montaje: Sin tornillos en esta forma: es su envolvente, sirve para dejarle hueco.
+// @caras: cuerpo.base (cara inferior).
+assembly "LED RGB" {
+  piece cuerpo "LED RGB" {
+    supply buy
+    material abs
+    weighs 2 g
+    caja    = add box [15.0, 22.7, 14.3] mm at [0, -1.85, -2.6] mm
+    base    = mount face dir -z at [0, -1.85, -2.6] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

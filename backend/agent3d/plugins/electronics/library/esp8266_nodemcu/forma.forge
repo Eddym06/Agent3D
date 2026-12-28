@@ -1,0 +1,14 @@
+forgedown 1
+// @título: NodeMCU ESP8266 (comprado)
+// @montaje: Sin tornillos en esta forma: es su envolvente, sirve para dejarle hueco.
+// @caras: cuerpo.base (cara inferior).
+assembly "NodeMCU ESP8266" {
+  piece cuerpo "NodeMCU ESP8266" {
+    supply buy
+    material abs
+    weighs 10 g
+    caja    = add box [25.4, 50.5, 13.3] mm at [0, -1.0, -9.0] mm
+    base    = mount face dir -z at [0, -1.0, -9.0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}
