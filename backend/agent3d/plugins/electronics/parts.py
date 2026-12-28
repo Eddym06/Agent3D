@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 
@@ -320,10 +321,25 @@ class Bridge:
         self.spec, self.regulator = spec, regulator
         self.outs = {out: (enable, entry) for enable, *sides in spec["bridges"] for entry, out in sides}
         self.volts, self.logic, self.amps, self.peak, self.top = 0.0, 0.0, dict.fromkeys(self.outs, 0.0), 0.0, 0.0
+        self.pair = {a[1]: b[0] for _, x, y in spec["bridges"] for a, b in ((x, y), (y, x))}  # salida → la entrada de su pareja
 
     @property
     def works(self) -> bool:
         return self.logic >= self.spec["works_V"]
+
+    def order(self, out: str, read: Callable[[str, int], int | None]) -> int | None:
+        """Qué hace una salida: 1 arriba, 0 abajo, None suelta. `read(pin, suelto)` dice qué hay en una entrada."""
+        if out not in self.outs or not self.works:
+            return None
+        enable, entry = self.outs[out]
+        if not (standby := self.spec.get("standby")):
+            return read(entry, 0) if read(enable, 1) else None
+        if not read(standby, 0):
+            return None
+        value, other = read(entry, 0), read(self.pair[out], 0)
+        if value == other:
+            return 0 if value else None
+        return value if read(enable, 0) else 0
 
     def state(self) -> dict[str, Any]:
         self.top = max(self.top, self.peak)

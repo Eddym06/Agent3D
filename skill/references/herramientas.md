@@ -1604,9 +1604,9 @@ Compila el programa de una placa. `ok: false` no es un fallo del comando: `error
 `firmware({"do": "compile", "component": "uno"})`  
 
 ### firmware(do="install")
-*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos bibliotecas (unos 90 MB en total, 370 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB). Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos 410 MB, 3 GB en disco).
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las bibliotecas de los componentes (unos 96 MB en total, 395 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB). Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos 410 MB, 3 GB en disco).
 
-Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con dos bibliotecas. No toca Arduino IDE. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32.
+Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con las bibliotecas de los componentes. No toca Arduino IDE. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32.
 
 - `esp32` (sí/no; por defecto `false`)
 - `stm32` (sí/no; por defecto `false`)

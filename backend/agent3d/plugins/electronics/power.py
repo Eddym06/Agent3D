@@ -180,10 +180,7 @@ class Grid:
 
     def _order(self, cid: str, part: Bridge, out: str, levels: Levels) -> int | None:
         """Qué hace una salida del puente: 1 arriba, 0 abajo, None suelta."""
-        if out not in part.outs or not part.works:
-            return None
-        enable, entry = part.outs[out]
-        return self._level(f"{cid}.{entry}", levels, 0) if self._level(f"{cid}.{enable}", levels, 1) else None
+        return part.order(out, lambda pin, floating: self._level(f"{cid}.{pin}", levels, floating))
 
     def _mix(self, on: dict[str, bool], levels: Levels) -> tuple[np.ndarray, dict[tuple[str, str], float]]:
         c, at, x = self.circuit, self.at, []

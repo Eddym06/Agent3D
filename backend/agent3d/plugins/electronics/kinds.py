@@ -131,6 +131,10 @@ class StepDriverSpec(Model):
     min_V: Good
     idle_mA: Good
     outputs: dict[str, str] | None = Field(None, description="array: salida → entrada que la manda")
+    ms: list[str] = Field(["MS1", "MS2", "MS3"], min_length=3, max_length=3, description="step: los tres pines que eligen el micropaso")
+    divisors: dict[str, int] = Field({"000": 1, "100": 2, "010": 4, "110": 8, "111": 16}, description="step: niveles de `ms` → micropasos por paso")
+    coils: dict[str, tuple[int, int]] = Field({"1A": (0, 1), "1B": (0, -1), "2A": (1, 1), "2B": (1, -1)}, description="step: salida → [bobina 0 o 1, polaridad]")
+    sleep_floats: int = Field(1, ge=0, le=1, description="step: qué lee SLP suelto")
 
 
 class BrushlessSpec(Model):
@@ -222,6 +226,7 @@ class DriverSpec(Model):
     idle_mA: Good
     dropout_V: Zero = 2
     works_V: Good
+    standby: str | None = Field(None, description="Como el TB6612: en bajo o suelto, las salidas quedan sueltas; las dos entradas iguales o el PWM en bajo frenan o sueltan")
 
 
 class Eye(Model):
@@ -381,7 +386,7 @@ class TypeSpec(Model):
         need = dict(NEEDS[self.kind])
         if self.driver:
             d = self.driver
-            need |= {d.supply: "power", d.logic: "power"}
+            need |= {d.supply: "power", d.logic: "power"} | ({d.standby: "signal"} if d.standby else {})
             for enable, *sides in d.bridges:
                 need[enable] = "signal"
                 for entry, out in sides:
@@ -394,7 +399,7 @@ class TypeSpec(Model):
             d = self.stepdriver
             need |= {d.supply: "power"} | {x: "signal" for x in (d.outputs or {}).values()} | {x: "output" for x in (d.outputs or {})}
             if d.mode == "step":
-                need |= {x: "signal" for x in ("STEP", "DIR", "EN", "MS1", "MS2", "MS3", "RST", "SLP")} | {x: "output" for x in ("1A", "1B", "2A", "2B")}
+                need |= {x: "signal" for x in ("STEP", "DIR", "EN", "RST", "SLP", *d.ms)} | {x: "output" for x in d.coils}
         if self.motor and self.motor.encoder:
             need |= {"A": "data", "B": "data", "VCC": "power", "GND": "ground"}
         if self.sensor:

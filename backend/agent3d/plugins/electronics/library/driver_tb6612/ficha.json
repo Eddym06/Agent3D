@@ -1,0 +1,104 @@
+{
+ "name": "Controlador de motores TB6612FNG",
+ "kind": "driver",
+ "about": "Mueve dos motores en los dos sentidos perdiendo mucho menos que un L298N. STBY en alto o no hace nada. AIN1 y AIN2 eligen el sentido (las dos en alto frenan, las dos en bajo sueltan) y PWMA la velocidad; con B, igual. VM de 4,5 a 13,5 V para los motores y VCC de 2,7 a 5,5 V para la lógica.",
+ "size": [
+  20.3,
+  20.3,
+  11.8
+ ],
+ "mass_g": 2,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  0,
+  -1
+ ],
+ "props": {
+  "regulator": {
+   "default": 0,
+   "min": 0,
+   "max": 0,
+   "unit": "",
+   "text": "No saca 5 V: siempre 0"
+  }
+ },
+ "joined": [
+  [
+   "GND",
+   "GND2",
+   "GND3"
+  ]
+ ],
+ "driver": {
+  "supply": "VM",
+  "logic": "VCC",
+  "standby": "STBY",
+  "bridges": [
+   [
+    "PWMA",
+    [
+     "AIN1",
+     "AO1"
+    ],
+    [
+     "AIN2",
+     "AO2"
+    ]
+   ],
+   [
+    "PWMB",
+    [
+     "BIN1",
+     "BO1"
+    ],
+    [
+     "BIN2",
+     "BO2"
+    ]
+   ]
+  ],
+  "drop_V": 0,
+  "high_ohms": 0.25,
+  "low_ohms": 0.25,
+  "flyback_V": 0.8,
+  "flyback_ohms": 0.1,
+  "max_mA": 1000,
+  "idle_mA": 2,
+  "works_V": 2.7
+ },
+ "pins": {
+  "VM": {"role": "power", "min": 4.5, "max": 13.5, "at": [-7.62, 8.89, -8.5]},
+  "VCC": {"role": "power", "min": 2.7, "max": 5.5, "at": [-7.62, 6.35, -8.5]},
+  "GND": {"role": "ground", "at": [-7.62, 3.81, -8.5]},
+  "AO1": {"role": "output", "at": [-7.62, 1.27, -8.5]},
+  "AO2": {"role": "output", "at": [-7.62, -1.27, -8.5]},
+  "BO2": {"role": "output", "at": [-7.62, -3.81, -8.5]},
+  "BO1": {"role": "output", "at": [-7.62, -6.35, -8.5]},
+  "GND2": {"role": "ground", "at": [-7.62, -8.89, -8.5]},
+  "PWMA": {"role": "signal", "at": [7.62, 8.89, -8.5]},
+  "AIN2": {"role": "signal", "at": [7.62, 6.35, -8.5]},
+  "AIN1": {"role": "signal", "at": [7.62, 3.81, -8.5]},
+  "STBY": {"role": "signal", "at": [7.62, 1.27, -8.5]},
+  "BIN1": {"role": "signal", "at": [7.62, -1.27, -8.5]},
+  "BIN2": {"role": "signal", "at": [7.62, -3.81, -8.5]},
+  "PWMB": {"role": "signal", "at": [7.62, -6.35, -8.5]},
+  "GND3": {"role": "ground", "at": [7.62, -8.89, -8.5]}
+ },
+ "figures": [
+  {"what": "Tensiones, 1 A continuo por canal y STBY", "value": "VM de 4,5 a 13,5 V, VCC de 2,7 a 5,5 V, STBY en bajo si se deja suelto", "source": "https://www.pololu.com/product/713"},
+  {"what": "Resistencia de las salidas", "value": "0,25 Ω arriba y 0,25 Ω abajo (0,5 Ω en total, típico)", "assumed": true},
+  {"what": "Consumo y peso", "value": "2 mA y 2 g", "assumed": true},
+  {"what": "Pin VM", "value": "Del fabricante de la placa: Alimentación de motores (4.5 V a 13.5 V recomendado; 2.2-13.5 V según SparkFun)", "source": "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all"},
+  {"what": "Pin VCC", "value": "Del fabricante de la placa: Alimentación lógica (2.7 V a 5.5 V)", "source": "https://www.pololu.com/product/713"},
+  {"what": "Pin GND", "value": "Del fabricante de la placa: Masa común (todos los pines GND están unidos internamente)", "source": "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all"},
+  {"what": "Pin STBY", "value": "Del fabricante de la placa: Habilitación de los puentes H (pull-down interno; debe ponerse en HIGH para operar)", "source": "https://www.pololu.com/product/713"},
+  {"what": "Pin AO1/AO2/BO1/BO2", "value": "Del fabricante de la placa: Salidas de puente H para los motores A y B", "source": "https://www.pololu.com/product/713"},
+  {"what": "Pin PWMA/PWMB", "value": "Del fabricante de la placa: Entrada de velocidad PWM hasta 100 kHz", "source": "https://www.pololu.com/product/713"},
+  {"what": "Cifra alimentacion.motor_max", "value": "Del fabricante de la placa: 13.5 V", "source": "https://www.pololu.com/product/713"},
+  {"what": "Cifra corriente.continua_por_canal", "value": "Del fabricante de la placa: 1 A", "source": "https://www.pololu.com/product/713"},
+  {"what": "Cifra corriente.pico_por_canal", "value": "Del fabricante de la placa: 3 A", "source": "https://www.pololu.com/product/713"},
+  {"what": "Protocolo", "value": "Sin clasificar: Tabla de verdad IN1/IN2/PWM -> Short brake, CCW, CW, Stop", "source": "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all"}
+ ]
+}

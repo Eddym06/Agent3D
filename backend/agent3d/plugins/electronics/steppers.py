@@ -10,8 +10,9 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from .kinds import StepDriverSpec
+
 SETTLE_US = 50  # flancos más juntos que esto son un mismo cambio: un programa no escribe cuatro pines a la vez
-MS = {(0, 0, 0): 1, (1, 0, 0): 2, (0, 1, 0): 4, (1, 1, 0): 8, (1, 1, 1): 16}
 
 
 class Stepper:
@@ -62,7 +63,7 @@ class StepDriver:
     """ULN2003 (cuatro salidas que tiran a masa) o A4988 (cuenta pulsos y reparte la corriente). Lo que gasta sale de sus bobinas."""
 
     def __init__(self, spec: dict[str, Any], how: dict[str, Any]) -> None:
-        self.spec, self.how = spec, how
+        self.spec, self.how = StepDriverSpec.model_validate(spec).model_dump(exclude_none=True), how  # Las fichas sin estas claves son las de un A4988
         self.supply = (spec["supply"], "GND")
         self.volts: float | None = None
         self.index = 0.0  # A4988: pasos enteros desde que arrancó
@@ -125,9 +126,9 @@ class Coils:
         return self.read(other, floating) if other else floating
 
     def enabled(self, cid: str) -> bool:
-        """A4988 despierto: RST no tiene resistencia que lo suba; puenteado con SLP, lo sube la de SLP."""
+        """A4988 o DRV8825 despierto: RST no tiene resistencia que lo suba; puenteado con SLP, lo sube la de SLP."""
         rst, slp = f"{cid}.RST", f"{cid}.SLP"
-        awake = self.read(slp, 1)
+        awake = self.read(slp, self.parts[cid].spec["sleep_floats"])
         reset = awake if slp in self.mates(rst) else self.read(rst, 0)
         return bool(awake) and bool(reset) and not self.read(f"{cid}.EN", 0)
 
@@ -140,8 +141,8 @@ class Coils:
         for cid in self.drivers:
             part = self.parts[cid]
             if part.spec["mode"] == "step" and self.inputs.get(f"{cid}.STEP") == pin and part.powered and self.enabled(cid):
-                ms = tuple(self.read(f"{cid}.MS{k}", 0) for k in (1, 2, 3))
-                part.index += (1 if self.read(f"{cid}.DIR", 0) else -1) / MS.get(ms, 1)
+                ms = "".join(str(self.read(f"{cid}.{name}", 0)) for name in part.spec["ms"])
+                part.index += (1 if self.read(f"{cid}.DIR", 0) else -1) / part.spec["divisors"].get(ms, 1)
                 stepped = True
         return stepped
 
@@ -157,10 +158,7 @@ class Coils:
                 if pin == part.spec["supply"] or self.c.info(other)["role"] == "source":
                     return (1 if part.powered else None), None
             elif spec["kind"] == "driver" and pin in part.outs:
-                enable, entry = part.outs[pin]
-                if not part.works or not self.read(f"{cid}.{enable}", 1):
-                    return None, cid
-                return self.read(f"{cid}.{entry}", 0), cid
+                return part.order(pin, lambda name, floating, cid=cid: self.read(f"{cid}.{name}", floating)), cid
         if any(self.c.info(o)["role"] == "source" for o in self.mates(end)):
             return 1, None
         return None, None
@@ -171,7 +169,7 @@ class Coils:
         for pin in ("A+", "A-", "B+", "B-"):
             for other in self.mates(f"{cid}.{pin}"):
                 oid, _, out = other.partition(".")
-                if isinstance(self.parts.get(oid), StepDriver) and out in ("1A", "1B", "2A", "2B"):
+                if isinstance(part := self.parts.get(oid), StepDriver) and out in part.spec.get("coils", ()):
                     where[pin] = oid, out
         ids = {oid for oid, _ in where.values()}
         return (ids.pop(), {pin: out for pin, (_, out) in where.items()}) if len(where) == 4 and len(ids) == 1 else None
@@ -186,11 +184,12 @@ class Coils:
                 driver, outs = found
                 part = self.parts[driver]
                 a, b = (outs["A+"], outs["A-"]), (outs["B+"], outs["B-"])
-                if part.powered and self.enabled(driver) and {x[0] for x in a} in ({"1"}, {"2"}) and {x[0] for x in b} in ({"1"}, {"2"}) and a[0][0] != b[0][0]:
+                coils = part.spec["coils"]
+                (ca, sa), (ca2, _), (cb, sb), (cb2, _) = (coils[x] for x in (*a, *b))
+                if part.powered and self.enabled(driver) and ca == ca2 and cb == cb2 and ca != cb:
                     theta = math.radians(45 + 90 * part.index)
-                    wave = {"1": math.cos(theta), "2": math.sin(theta)}
-                    x = wave[a[0][0]] * (1 if a[0].endswith("A") else -1)
-                    y = wave[b[0][0]] * (1 if b[0].endswith("A") else -1)
+                    wave = (math.cos(theta), math.sin(theta))
+                    x, y = wave[ca] * sa, wave[cb] * sb
                     field = math.degrees(math.atan2(y, x))
                     part.load += [ohms, ohms]
             elif motor.spec["phases"] == "bipolar":

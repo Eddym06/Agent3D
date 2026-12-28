@@ -294,8 +294,11 @@ class Mesh:
         if part.regulator:
             b.put(f"{cid}:v", "V7", supply, logic, ground, volts=5.0, drop=s["dropout_V"], r=0.5, imax=0.5)
         th = lambda e: {"terms": [[b.node(e), 1], [b.node(ground), -1]], "high": 2.3, "low": 1.5}  # noqa: E731
+        standby = s.get("standby")
+        if standby:
+            b.put(f"{cid}.{standby}:r", "R", pin(standby), ground, r=1e5)
         for enable, *sides in s["bridges"]:
-            b.put(f"{cid}.{enable}:r", "R", pin(enable), logic, r=1e5)  # Suelta vale 1, y una entrada suelta, 0
+            b.put(f"{cid}.{enable}:r", "R", pin(enable), ground if standby else logic, r=1e5)  # Sin STBY, suelta vale 1; una entrada suelta, 0
             for entry, out in sides:
                 b.put(f"{cid}.{entry}:r", "R", pin(entry), ground, r=1e5)
                 b.put(f"{cid}.{out}", "H", pin(out), supply, ground, high=1 / s["high_ohms"], low=1 / s["low_ohms"], dh=s["drop_V"], dl=s["drop_V"], mean=True)
@@ -303,8 +306,10 @@ class Mesh:
                 f, r = s["flyback_V"], s["flyback_ohms"]
                 for tag, ends in (("u", (pin(out), supply)), ("d", (ground, pin(out)))):
                     b.put(f"{cid}.{out}:{tag}", "D", *ends, v=[0.0, f, f + 1], i=[0.0, 1e-6, 1 / r])
-                b.logic.append({"id": f"{cid}.{out}:u", "kind": "bridge", "in": [th(pin(enable)), th(pin(entry)), {"terms": [[b.node(logic), 1], [b.node(ground), -1]], "high": s["works_V"], "low": s["works_V"] * 0.9}],
-                                "out": [f"{cid}.{out}"], "tpd": 2e-6})
+                seen = [th(pin(enable)), th(pin(entry)), {"terms": [[b.node(logic), 1], [b.node(ground), -1]], "high": s["works_V"], "low": s["works_V"] * 0.9}]
+                if standby:
+                    seen += [th(pin(part.pair[out])), th(pin(standby))]
+                b.logic.append({"id": f"{cid}.{out}:u", "kind": "bridge_brake" if standby else "bridge", "in": seen, "out": [f"{cid}.{out}"], "tpd": 2e-6})
 
     def _needed(self) -> list[str]:
         """Las redes que hacen falta en cada tramo: las que tocan pilas, motores, servos y puentes."""

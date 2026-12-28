@@ -1,0 +1,107 @@
+{
+ "name": "Controlador DRV8825 para paso a paso",
+ "kind": "stepdriver",
+ "about": "Como el A4988, pero hasta 1/32 de paso y de 8,2 a 45 V. Cada subida de STEP gira un micropaso hacia donde diga DIR; M0 a M2 eligen 1, 2, 4, 8, 16 o 32. No lleva VDD. RST y SLP sueltos lo dejan parado: únelos y llévalos a 5 V. FLT (avisa de fallos) no se simula.",
+ "size": [
+  15.2,
+  20.3,
+  16.7
+ ],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [
+  0,
+  0,
+  -1
+ ],
+ "joined": [
+  [
+   "GND",
+   "GND2"
+  ]
+ ],
+ "stepdriver": {
+  "mode": "step",
+  "supply": "VMOT",
+  "min_V": 8.2,
+  "idle_mA": 8,
+  "ms": [
+   "M0",
+   "M1",
+   "M2"
+  ],
+  "divisors": {
+   "000": 1,
+   "100": 2,
+   "010": 4,
+   "110": 8,
+   "001": 16,
+   "101": 32,
+   "011": 32,
+   "111": 32
+  },
+  "coils": {
+   "A1": [
+    0,
+    1
+   ],
+   "A2": [
+    0,
+    -1
+   ],
+   "B1": [
+    1,
+    1
+   ],
+   "B2": [
+    1,
+    -1
+   ]
+  },
+  "sleep_floats": 0
+ },
+ "props": {
+  "current": {
+   "default": 1.0,
+   "min": 0.1,
+   "max": 2.2,
+   "unit": "A",
+   "text": "Límite de corriente por bobina (VREF × 2)"
+  }
+ },
+ "pins": {
+  "EN": {"role": "signal", "at": [-6.35, 8.89, -8.5]},
+  "M0": {"role": "signal", "at": [-6.35, 6.35, -8.5]},
+  "M1": {"role": "signal", "at": [-6.35, 3.81, -8.5]},
+  "M2": {"role": "signal", "at": [-6.35, 1.27, -8.5]},
+  "RST": {"role": "signal", "at": [-6.35, -1.27, -8.5]},
+  "SLP": {"role": "signal", "at": [-6.35, -3.81, -8.5]},
+  "STEP": {"role": "signal", "at": [-6.35, -6.35, -8.5]},
+  "DIR": {"role": "signal", "at": [-6.35, -8.89, -8.5]},
+  "VMOT": {"role": "power", "min": 8.2, "max": 45, "at": [6.35, 8.89, -8.5]},
+  "GND": {"role": "ground", "at": [6.35, 6.35, -8.5]},
+  "B2": {"role": "output", "at": [6.35, 3.81, -8.5]},
+  "B1": {"role": "output", "at": [6.35, 1.27, -8.5]},
+  "A1": {"role": "output", "at": [6.35, -1.27, -8.5]},
+  "A2": {"role": "output", "at": [6.35, -3.81, -8.5]},
+  "FLT": {"role": "none", "at": [6.35, -6.35, -8.5]},
+  "GND2": {"role": "ground", "at": [6.35, -8.89, -8.5]}
+ },
+ "figures": [
+  {"what": "Micropasos, tensiones y RST/SLP", "value": "M0 a M2 con resistencia a masa; RST y SLP en bajo si se dejan sueltos; VMOT de 8,2 a 45 V", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Consumo y peso", "value": "8 mA y 3 g", "assumed": true},
+  {"what": "Pin EN", "value": "Del fabricante de la placa: Habilitación (activa a nivel bajo; pull-down interno de 100kΩ, habilitado por defecto)", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Pin M0/M1/M2", "value": "Del fabricante de la placa: Selección de micropasos (pull-down interno de 100kΩ; hasta 1/32 paso)", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Pin RST/SLP", "value": "Del fabricante de la placa: Reset y Sleep (activos a nivel bajo; ambos deben estar en HIGH para operar)", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Pin STEP/DIR", "value": "Del fabricante de la placa: Pulso de paso y dirección (pull-down interno de 100kΩ)", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Pin FLT", "value": "Del fabricante de la placa: Salida de fallo activa a nivel bajo (ocupando la posición de VDD en el A4988; resistencia serie 1.5kΩ de protección)", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Cifra alimentacion.vmot_min", "value": "Del fabricante de la placa: 8.2 V", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Cifra corriente.sin_disipador", "value": "Del fabricante de la placa: 1.5 A", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Cifra corriente.con_disipador", "value": "Del fabricante de la placa: 2.2 A", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Cifra resistencia_sensado", "value": "Del fabricante de la placa: 0.1 ohm", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Protocolo", "value": "Sin clasificar: Fórmula de límite de corriente con resistencias R100: Current Limit = VREF * 2", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Protocolo", "value": "Sin clasificar: Micropasos: hasta 1/32 step (H/L/H, L/H/H o H/H/H)", "source": "https://www.pololu.com/product/2133"},
+  {"what": "Protocolo", "value": "Sin clasificar: Resistencia de 10k entre SLEEP y FAULT en la placa portadora", "source": "https://www.pololu.com/product/2133"}
+ ]
+}

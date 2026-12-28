@@ -1051,6 +1051,8 @@ function solve(M, b, n) {
 const rise = (l, i) => { const was = l.was?.[i] ?? 0; (l.was ??= [])[i] = l.bits[i]; return l.bits[i] && !was; };
 const LOGIC = {
   bridge: ({ bits: [on, up, fed] }) => [fed && on ? up : 2],
+  // TB6612: las dos entradas iguales frenan o sueltan, y sin PWM frena. Sin STBY, suelto
+  bridge_brake: ({ bits: [pwm, up, fed, other, awake] }) => [!fed || !awake || (!up && !other) ? 2 : up && other ? 0 : pwm ? up : 0],
   buf: ({ bits }) => [bits[0]],
   not: ({ bits }) => [bits[0] ^ 1],
   and: ({ bits }) => [+bits.every(Boolean)],

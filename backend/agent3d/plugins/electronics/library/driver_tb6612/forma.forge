@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Controlador TB6612FNG (comprado)
+// @montaje: Se pincha en una placa: no lleva agujeros. La forma es su caja envolvente (20.32 × 20.32 × 11.8 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Controlador TB6612FNG" {
+  piece cuerpo "Controlador TB6612FNG" {
+    supply buy
+    material abs
+    weighs 2 g
+    caja    = add box [20.32, 20.32, 11.8] mm at [0, 0, -8.5] mm
+    base    = mount face dir -z at [0, 0, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}
