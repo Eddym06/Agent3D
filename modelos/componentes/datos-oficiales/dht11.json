@@ -1,0 +1,129 @@
+{
+  "tipo": "dht11",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Pin 1 del sensor DHT11 (VDD): alimentación de 3,3 a 5,5 VDC",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "Pin description: 1. VDD power supply 3.3 ~ 5.5V DC",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DATA",
+      "que_es": "Pin 2 del sensor DHT11: línea de datos serie bidireccional (bus de un solo hilo propietario de Aosong; requiere pull-up externa de 4,7 kΩ)",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "Pin description: 2. DATA serial DATA, single bus | Single bus usually require an external one is about 4.7 k Ω pull-up resistors",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Pin 4 del sensor DHT11 (el pin 3 del sensor desnudo es NC / vacío): masa negativa de alimentación",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "Pin description: 3. NC empty feet | 4. GND grounding, power supply negative",
+      "pagina": 3,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / max",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [3.3, 5.5],
+      "unidad": "V",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "Table 2 electrical characteristics: The power supply voltage: min 3.3, type 5.0, max 5.5 V",
+      "pagina": 5,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA (medición / reposo)",
+      "valor_ficha": 1.5,
+      "valor_fuente": "1,0 mA máx. medición / 0,06 mA reposo (V1.3); 1,5 mA máx. medición / 40–50 μA reposo (hoja clásica)",
+      "unidad": "mA",
+      "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+      "cita": "Current supply: Measuring TYP 1, MAX 1.5 mA | Stand-by MIN 40, MAX 50 uA",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.start_us",
+      "valor_ficha": 18000,
+      "valor_fuente": "≥18 ms (máx. 30 ms) en texto V1.3; mín. 10 / típ. 20 / máx. 50 ms en Tabla 10 V1.3",
+      "unidad": "µs",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "Start signal: The microprocessor pulls the data bus (SDA) down for a period of time at least 18ms (maximum no more than 30ms), notifying the sensor to prepare the data. | Table 10: T be Host start signal pull down time: min 10, type 20, max 50 ms",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.every_ms",
+      "valor_ficha": 1000,
+      "valor_fuente": ">2000",
+      "unidad": "ms",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "Table 2 electrical characteristics: Sampling period measurement >2 S/time",
+      "pagina": 5,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.temp (rango)",
+      "valor_ficha": [0, 50],
+      "valor_fuente": "0~50 °C (hoja clásica) / -20~60 °C (registro de cambios V1.3; celda máx. en blanco en Tabla 2)",
+      "unidad": "°C",
+      "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+      "cita": "Operating range: humidity 20-90%RH; temperature 0~50Celsius",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.humidity (rango)",
+      "valor_ficha": [20, 90],
+      "valor_fuente": "20–90%RH (hoja clásica) / 5–95%RH (hoja V1.3)",
+      "unidad": "%RH",
+      "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+      "cita": "Operating range: humidity 20-90%RH; temperature 0~50Celsius",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "precisión y resolución",
+      "valor_ficha": "enteros (whole: true)",
+      "valor_fuente": "±5 %RH, ±2 °C; resolución 1 %RH y 1 °C (hoja clásica)",
+      "unidad": "",
+      "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+      "cita": "Accuracy: humidity +-5%RH; temperature +-2Celsius | Resolution or sensitivity: humidity 1%RH; temperature 1Celsius",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Trama de 40 bits (Aosong 1-wire, incompatible con Dallas 1-Wire) y suma de verificación",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "Data format: 8bit humidity integer data + 8bit humidity decimal data + 8bit temperature integer data + 8bit temperature decimal data + 8bit check bit. Note: the humidity fraction is 0.",
+      "pagina": 6
+    },
+    {
+      "dato": "Tiempos exactos de señal de bus único (Tabla 10 V1.3)",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "T be: 10/20/50 ms | T go: 10/13/35 µs | T rel: 78/83/88 µs | T reh: 80/87/92 µs | T LOW: 50/54/58 µs | T H0: 23/24/27 µs | T H1: 68/71/74 µs | T en: 52/54/56 µs",
+      "pagina": 9
+    },
+    {
+      "dato": "Espera inicial tras encendido",
+      "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+      "cita": "power after DHT11 1S to wait to cross the unstable state during this period can’t send any commands",
+      "pagina": 7
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone every_ms = 1000 ms ('una medida por segundo'); AMBAS hojas oficiales de Aosong consultadas exigen >2 s entre lecturas ('Collecting period: 2 Second' en la hoja clásica, p. 4; 'Sampling period >2 S/time' en V1.3, p. 5).",
+    "La ficha pone idle_mA = 1,5 mA; en las hojas de Aosong 1,5 mA es el consumo MÁXIMO durante la medición en la versión clásica (1,0 mA máx. en V1.3), mientras que en reposo (standby) es 40–60 μA (0,04–0,06 mA).",
+    "Existen dos revisiones oficiales de Aosong: la clásica declara 20–90 %RH y 0–50 °C (coincide con la ficha) con parte decimal siempre 0; la V1.3 (2017-03-31) amplía a 5–95 %RH y -20–60 °C (aunque deja la celda máxima en blanco por errata en Tabla 2, p. 4) y usa el bit 8 de la parte baja de temperatura para el signo negativo."
+  ],
+  "no_encontrado": [
+    "Peso exacto (4 g en la ficha) y medidas del módulo genérico de 3 pines (16,0 × 35,0 × 7,9 mm en la ficha) en las hojas del sensor Aosong (solo cubren el encapsulado azul de 4 pines)."
+  ]
+}

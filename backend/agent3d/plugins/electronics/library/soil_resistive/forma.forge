@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Humedad de suelo resistivo (FC-28) (comprado)
+// @montaje: Origen y ejes como en su ficha; los pines salen por el borde del conector. La forma es su caja envolvente (41 × 68.11 × 7.53 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (-12, 8), (12, 12.5).
+assembly "Humedad de suelo resistivo (FC-28)" {
+  piece cuerpo "Humedad de suelo resistivo (FC-28)" {
+    supply buy
+    material abs
+    weighs 12 g
+    caja    = add box [41, 68.11, 7.53] mm at [-1.5, -5.94, -0.72] mm
+    pasos   = cut cylinder d 3 mm h 9.53 mm at [[-12, 8, -1.72], [12, 12.5, -1.72]] mm
+    base    = mount face dir -z at [-1.5, -5.94, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

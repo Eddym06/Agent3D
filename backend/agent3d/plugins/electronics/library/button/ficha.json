@@ -5,6 +5,7 @@
  "about": "Cuatro patas: 1 y 2 van unidas por dentro, y 3 y 4 también; al apretar se unen las dos parejas. Con `closed` = 1 está apretado. Lo normal: 1 a un pin con INPUT_PULLUP y 3 a GND; apretado se lee 0. No rebota, y el de verdad sí. Origen en el centro de la base; la tecla mira a +Z y las patas bajan hacia -Z.",
  "size": [7.4, 6.2, 7.5],
  "mass_g": 0.3,
+ "solid": true,
  "rest": 3.2,
  "exit": [0, 0, -1],
  "pins": {

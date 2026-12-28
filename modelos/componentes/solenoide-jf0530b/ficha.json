@@ -1,0 +1,38 @@
+{
+ "componente": "solenoide lineal de empuje y tiro JF-0530B (10 mm de carrera, 5 N) con armazón, bobina, émbolo y muelle",
+ "unidades": "mm",
+ "origen": "centro de la base inferior del armazón metálico; el émbolo se desplaza a lo largo de +Z y los dos cables salen hacia -Y",
+ "medidas": {
+  "armazon": [16.0, 15.0, 30.0],
+  "embolo_diametro": 5.9,
+  "carrera": 10.0,
+  "agujero_diametro": 3.0
+ },
+ "limites": [["x", -8.5, 8.5], ["y", -23.0, 8.5], ["z", -14.0, 58.0]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "embolo": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "M1": { "en": [-2.6, -21.5, 4.5], "sale": [0, -1, 0] },
+  "M2": { "en": [2.6, -21.5, 4.5], "sale": [0, -1, 0] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-4.5, -7.5, 11.0], "mira": [0, -1, 0] },
+  "tornillo_2": { "en": [4.5, -7.5, 22.5], "mira": [0, -1, 0] },
+  "salida": { "en": [0, 0, 44.5], "mira": [0, 0, 1] }
+ },
+ "mueve": [
+  { "nodo": "embolo", "corre": [0, 0, 1], "de": 0, "a": 10 }
+ ],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "armazón ~30 × 15–16 × 13–15 mm, émbolo Ø6 × 58 mm, carrera 10 mm, fuerza 5 N, 30–39 g": "https://www.hobbytronics.co.za/jf-0530b-dc12v-solenoid",
+  "corriente ~300 mA (12 V) / ~3,6 W, ciclo intermitente < 2 s": "https://www.tinytronics.nl/en/mechanics-and-actuators/solenoids/push-pull-solenoid-12v-jf-0530b"
+ },
+ "estimado": [
+  "longitud exacta del muelle exterior y horquilla superior del émbolo",
+  "longitud corta de los cables de alimentación hasta sus puntas estañadas"
+ ]
+}

@@ -1,0 +1,114 @@
+{
+  "tipo": "battery_lipo_2s",
+  "pines": [
+    {
+      "nombre": "POS",
+      "que_es": "Terminal positivo principal de descarga del paquete 2S (7,4 V nominal, 8,4 V recién cargada)",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "The battery has two cells and outputs 7.4V storing 1000mAh of charge. | Dean’s Connector discharge plug",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "nombre": "NEG",
+      "que_es": "Terminal negativo principal de descarga del paquete 2S",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "7.4V 2-cell pack | 1000mAh of charge | Dean’s Connector discharge plug",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "nombre": "B0",
+      "que_es": "Pin de equilibrado negativo (conector JST-XH de carga/equilibrado, no detallado pin a pin en el PDF de SparkFun)",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "JST-XH charge plug",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "nombre": "B1",
+      "que_es": "Pin de equilibrado intermedio entre celdas (conector JST-XH; no detallado pin a pin en el PDF de SparkFun)",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "JST-XH charge plug",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "nombre": "B2",
+      "que_es": "Pin de equilibrado positivo total del paquete (conector JST-XH; no detallado pin a pin en el PDF de SparkFun)",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "JST-XH charge plug",
+      "pagina": 2,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "battery.cells.lipo.volts (paquete 2S)",
+      "valor_ficha": 3.7,
+      "valor_fuente": "7,4 V (2 celdas en serie = 3,7 V/celda)",
+      "unidad": "V",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "7.4V 2-cell pack",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "campo": "battery.cells.lipo.mAh",
+      "valor_ficha": 1000,
+      "valor_fuente": 1000,
+      "unidad": "mAh",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "1000mAh of charge",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "campo": "descarga continua (C-rating)",
+      "valor_ficha": null,
+      "valor_fuente": "25C (25 A continuos)",
+      "unidad": "C",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "25C continuous discharge rate",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 55,
+      "valor_fuente": 85,
+      "unidad": "g",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "Weight: 85g (2.99oz)",
+      "pagina": 2,
+      "origen": "placa"
+    },
+    {
+      "campo": "size",
+      "valor_ficha": [99.5, 35.3, 15.1],
+      "valor_fuente": [70, 35, 18],
+      "unidad": "mm",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "70mm x 35mm x 18mm",
+      "pagina": 2,
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Advertencia: sin circuito de protección integrado y requiere cargador de 2 celdas",
+      "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+      "cita": "Because this is a dual cell battery pack, a special charger is needed. This battery is not compatible with single cell chargers. | Care should be taken not to short circuit or overtax these batteries because they don’t have any built-in protection circuit.",
+      "pagina": 2
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone peso 55 g; la batería LiPo 2S 1000 mAh 25C de referencia (SparkFun PRT-11855) pesa 85 g (2,99 oz).",
+    "La ficha pone medidas 99,5 × 35,3 × 15,1 mm; SparkFun PRT-11855 mide 70 × 35 × 18 mm (cada fabricante/C-rating varía).",
+    "En la ficha B1 no da tensión ('aquí B1 no da tensión'), cuando en una batería LiPo 2S real B1 es la toma intermedia (~3,7–4,2 V respecto a B0)."
+  ],
+  "no_encontrado": [
+    "Hoja de datos de fabricante de celda LiPo 2S 1000 mAh con resistencia interna exacta (la ficha pone ohms = [0,03, 0,012] Ω).",
+    "Curva OCV frente a SoC oficial y diagrama pin a pin de B0/B1/B2 en un PDF oficial accesible (jst-mfg.com/eXH.pdf devolvió HTTP 403)."
+  ]
+}

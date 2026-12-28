@@ -1,0 +1,111 @@
+{
+  "tipo": "bluetooth_hc05",
+  "pines": [
+    {
+      "nombre": "STATE",
+      "que_es": "Salida de estado conectada al LED de la placa para indicar si el enlace Bluetooth está activo",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "6 State The state pin is connected to on board LED, it can be used as a feedback to check if Bluetooth is working properly.",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "RXD",
+      "que_es": "Entrada de datos serie UART (el módulo genérico usa lógica de 3,3 V)",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "Works with Serial communication (USART) and TTL compatible",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "TXD",
+      "que_es": "Salida de datos serie UART",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "Works with Serial communication (USART) and TTL compatible",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común del sistema",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "Serial Bluetooth module for Arduino and other microcontrollers",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación de la placa breakout (4 V a 6 V, típicamente +5 V)",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "2 Vcc Powers the module ... Operating Voltage: 4V to 6V (Typically +5V)",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "EN",
+      "que_es": "Enable / Key: alterna entre modo datos (bajo, por defecto) y modo comandos AT (alto)",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "1 Enable / Key This pin is used to toggle between Data Mode (set low) and AT command mode (set high). By default it is in Data mode",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / max",
+      "valor_ficha": "3.6 a 6.0",
+      "valor_fuente": "4 a 6 (típico +5 V)",
+      "unidad": "V",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "Operating Voltage: 4V to 6V (Typically +5V)",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 30,
+      "valor_fuente": 30,
+      "unidad": "mA",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "Operating Current: 30mA",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "sensor.baud",
+      "valor_ficha": 9600,
+      "valor_fuente": "9600 (modo datos, 8N1); 38400 (modo AT, 8N1)",
+      "unidad": "baudios",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "Default Mode: Data Mode Data Mode Baud Rate: 9600, 8, N, 1 Command Mode Baud Rate: 38400, 8, N, 1",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 4,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la página consultada",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Configuración de fábrica: nombre HC-05, contraseña 1234 o 0000, modo datos 9600 8N1, modo AT 38400 8N1",
+      "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+      "cita": "Default Bluetooth Name: “HC-05” Default Password: 1234 or 0000 ... Data Mode Baud Rate: 9600, 8, N, 1 Command Mode Baud Rate: 38400, 8, N, 1 Default firmware: LINVOR HC-05",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "pins.VCC.min en ficha es 3,6 V; la ficha consultada (Components101) indica 4 V a 6 V (típicamente +5 V).",
+    "El HC-05 es un módulo genérico sin hoja de datos oficial de un fabricante único verificada en este lote; los datos proceden de documentación secundaria."
+  ],
+  "no_encontrado": [
+    "Hoja de datos oficial directa del fabricante del módulo HC-05 / ZS-040.",
+    "mass_g (4 g) y size (15,8 × 46,0 × 5,1 mm)."
+  ]
+}

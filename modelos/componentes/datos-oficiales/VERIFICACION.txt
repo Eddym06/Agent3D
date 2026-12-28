@@ -1,0 +1,5096 @@
+[
+ {
+  "tipo": "battery_18650_2",
+  "donde": "pines",
+  "que": "POS",
+  "url": "https://www.sparkfun.com/battery-holder-2x18650-wire-leads.html",
+  "http": "200",
+  "cita": "holder for two 18650 lithium ion batteries in series | power and ground, each have been terminated with bare wire leads",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "pines",
+  "que": "NEG",
+  "url": "https://www.handsontec.com/dataspecs/accessory/18650%20x2%20holder.pdf",
+  "http": "200",
+  "cita": "Battery Type: 18650. | Number of Cells: 2. | Connection: Series. | Wire Length: 76mm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "battery.cells.liion.volts",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.4 Nominal Voltage: 3.7V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "battery.cells.liion.curve[5][1] (tensión de carga máxima)",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.3 Charging Voltage: 4.2 ±0.05 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "battery.cells.liion.curve[0][1] (tensión de corte de descarga)",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.10 Discharge Cut-off Voltage: 2.75V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "battery.cells.liion.mAh",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.1 Nominal Capacity: 2600mAh (0.2C, 2.75V discharge) | 3.2 Minimum Capacity: 2550mAh",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "battery.cells.liion.ohms[1] (impedancia interna inicial)",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "7.3 Initial internal impedance: Initial internal impedance measured at AC 1kHz after rated charge. Initial internal impedance ≤ 100mΩ",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "corriente máxima de descarga continua (por celda)",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.9 Max. Discharge Current: 5200mA(ambient temperature 25℃)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "corriente de carga estándar / máxima (por celda)",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.6 Charging Current: Standard charge: 1300mA | Rapid charge: 2600mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "peso máximo por celda (sin portapilas)",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.11 Cell Weight: 47.0g max (dos celdas = 94 g máx. sin portapilas)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "cifras",
+  "que": "size (portapilas sin cables)",
+  "url": "https://www.sparkfun.com/battery-holder-2x18650-wire-leads.html",
+  "http": "200",
+  "cita": "Dimensions: Holder: 74.5mm x 40.8mm x 17.7mm (2.93\" x 1.6\" x 0.69\") | Overall Length: 226.8mm (8.93\")",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "protocolo",
+  "que": "Método de carga CC-CV y tensión OCV al 5",
+  "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+  "http": "200",
+  "cita": "3.5 Charging Method: CC-CV | 7.10 Status of the cell as of ex-factory: 50% charged state. In this case, OCV is from 3.65V to 3.85V.",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "battery_18650_2",
+  "donde": "protocolo",
+  "que": "El portapilas comercial viene cableado e",
+  "url": "https://www.handsontec.com/dataspecs/accessory/18650%20x2%20holder.pdf",
+  "http": "200",
+  "cita": "High Quality Plastic Holder for 18650 battery. Hold 2-cells in series connection with cable.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "pines",
+  "que": "POS",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "The battery has two cells and outputs 7.4V storing 1000mAh of charge. | Dean’s Connector discharge plug",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "pines",
+  "que": "NEG",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "7.4V 2-cell pack | 1000mAh of charge | Dean’s Connector discharge plug",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "pines",
+  "que": "B0",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "JST-XH charge plug",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "pines",
+  "que": "B1",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "JST-XH charge plug",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "pines",
+  "que": "B2",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "JST-XH charge plug",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "cifras",
+  "que": "battery.cells.lipo.volts (paquete 2S)",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "7.4V 2-cell pack",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "cifras",
+  "que": "battery.cells.lipo.mAh",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "1000mAh of charge",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "cifras",
+  "que": "descarga continua (C-rating)",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "25C continuous discharge rate",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "Weight: 85g (2.99oz)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "cifras",
+  "que": "size",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "70mm x 35mm x 18mm",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "battery_lipo_2s",
+  "donde": "protocolo",
+  "que": "Advertencia: sin circuito de protección ",
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf",
+  "http": "200",
+  "cita": "Because this is a dual cell battery pack, a special charger is needed. This battery is not compatible with single cell chargers. | Care should be taken not to short circuit or overtax these batteries because they don’t have any built-in protection circuit.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "pines",
+  "que": "STATE",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "6 State The state pin is connected to on board LED, it can be used as a feedback to check if Bluetooth is working properly.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "pines",
+  "que": "RXD",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "Works with Serial communication (USART) and TTL compatible",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "pines",
+  "que": "TXD",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "Works with Serial communication (USART) and TTL compatible",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "Serial Bluetooth module for Arduino and other microcontrollers",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "2 Vcc Powers the module ... Operating Voltage: 4V to 6V (Typically +5V)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "pines",
+  "que": "EN",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "1 Enable / Key This pin is used to toggle between Data Mode (set low) and AT command mode (set high). By default it is in Data mode",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "Operating Voltage: 4V to 6V (Typically +5V)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "Operating Current: 30mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "cifras",
+  "que": "sensor.baud",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "Default Mode: Data Mode Data Mode Baud Rate: 9600, 8, N, 1 Command Mode Baud Rate: 38400, 8, N, 1",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bluetooth_hc05",
+  "donde": "protocolo",
+  "que": "Configuración de fábrica: nombre HC-05, ",
+  "url": "https://components101.com/wireless/hc-05-bluetooth-module",
+  "http": "200",
+  "cita": "Default Bluetooth Name: “HC-05” Default Password: 1234 or 0000 ... Data Mode Baud Rate: 9600, 8, N, 1 Command Mode Baud Rate: 38400, 8, N, 1 Default firmware: LINVOR HC-05",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://learn.adafruit.com/adafruit-bmp280-barometric-pressure-plus-temperature-sensor-breakout/pinouts",
+  "http": "200",
+  "cita": "Vin - this is the power pin. Since the sensor chip uses 3 VDC, we have included a voltage regulator on board that will take 3-5VDC and safely convert it down.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "1 GND Supply Ground | 7 GND Supply Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "pines",
+  "que": "SCL",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "4 SCK In Serial clock input | I2C: SCL",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "3 SDI In/Out Serial data input | I2C: SDA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "pines",
+  "que": "CSB",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "2 CSB In Chip select | I2C: VDDIO",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "pines",
+  "que": "SDO",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "5 SDO In/Out Serial data output | I2C: GND for default address",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "cifras",
+  "que": "sensor.address",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "Connecting SDO to GND results in slave address 1110110 (0x76); connection it to VDDIO results in slave address 1110111 (0x77)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "cifras",
+  "que": "props.temp",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "Operating temperature range TA operational -40 25 +85 °C (full accuracy 0 +65)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "cifras",
+  "que": "props.hpa",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "Operating pressure range P full accuracy 300 1100 hPa",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max (chip VDD)",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "Sensor supply voltage VDD ripple max. 50mVpp 1.71 1.8 3.6 V | Interface supply voltage VDDIO 1.2 1.8 3.6 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max (placa Adafruit)",
+  "url": "https://learn.adafruit.com/adafruit-bmp280-barometric-pressure-plus-temperature-sensor-breakout/pinouts",
+  "http": "200",
+  "cita": "we have included a voltage regulator on board that will take 3-5VDC and safely convert it down.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "Supply current IDD,LP 1 Hz forced mode 2.8 4.2 µA | Peak current Ipeak during pressure measurement 720 1120 µA | Current at temperature measurement IDDT 325 µA | Sleep current IDDSL 25 °C 0.1 0.3 µA | Standby current IDDSB 25 °C 0.2 0.5 µA",
+  "hallada": 0.8
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "protocolo",
+  "que": "Dirección I2C de 7 bits: 1110110 (0x76) ",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "The 7-bit device address is 111011x. ... Connecting SDO to GND results in slave address 1110110 (0x76); connection it to VDDIO results in slave address 1110111 (0x77)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "protocolo",
+  "que": "Chip ID en registro 0xD0 = 0x58; soft re",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "The 'id' register contains the chip identification number chip_id[7:0], which is 0x58. ... If the value 0xB6 is written to the register, the device is reset",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "protocolo",
+  "que": "Doce coeficientes de calibración (dig_T1",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "0x88 / 0x89 dig_T1 unsigned short ... 0x9E / 0x9F dig_P9 signed short | 0xA0 / 0xA1 reserved",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "protocolo",
+  "que": "Registros de datos de 20 bits sin signo:",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "Data readout is done by starting a burst read from 0xF7 to 0xFC. The data are read out in an unsigned 20-bit format both for pressure and for temperature.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "protocolo",
+  "que": "Fórmulas de compensación oficiales en co",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "double bmp280_compensate_T_double(BMP280_S32_t adc_T) ... double bmp280_compensate_P_double(BMP280_S32_t adc_P)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "bmp280",
+  "donde": "protocolo",
+  "que": "Velocidad I2C hasta 3,4 MHz; tiempo de a",
+  "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+  "http": "200",
+  "cita": "Digital interfaces I2C (up to 3.4 MHz) | Start-up time tstartup 2 ms",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+  "http": "200",
+  "cita": "Pin Assignment: 1 GND | 2 +V | 3 Signal",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "pines",
+  "que": "NC",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+  "http": "200",
+  "cita": "Pin assignment: Arduino Sensor | Pin 8 Signal | - +V | GND GND",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "pines",
+  "que": "S",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+  "http": "200",
+  "cita": "Pin assignment: Arduino Sensor | Pin 8 Signal | - +V | GND GND",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "cifras",
+  "que": "buzzer.min_V",
+  "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+  "http": "200",
+  "cita": "Operation Voltage: 3~5V.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "cifras",
+  "que": "buzzer.min_V (Joy-IT)",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+  "http": "200",
+  "cita": "Operating voltage: 3,3 V - 5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "cifras",
+  "que": "size (X, Y)",
+  "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+  "http": "200",
+  "cita": "Dimension (L x W): 1.85 x 1.5 cm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "cifras",
+  "que": "frecuencia de resonancia / tono",
+  "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+  "http": "200",
+  "cita": "Oscillation Frequency: 1500~2500Hz.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "cifras",
+  "que": "paso de pines",
+  "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+  "http": "200",
+  "cita": "Connector Pitch: 2.54mm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "cifras",
+  "que": "temperatura de operación",
+  "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+  "http": "200",
+  "cita": "Operating Temperature: -20 ~ +70°C.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "buzzer_ky006",
+  "donde": "protocolo",
+  "que": "Excitación por señal PWM / onda cuadrada",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+  "http": "200",
+  "cita": "Controlled with PWM signals of different frequencies, the passive piezo buzzer can be used to generate different sounds. ... The buzzer can generate sounds in the range of 1.5 kHz to 2.5 kHz.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "pines",
+  "que": "IN+",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "+/- : Alternate power supply terminal pins. | Input voltage: 4.5V-5.5V.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "pines",
+  "que": "IN-",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "+/- : Alternate power supply terminal pins. | Schematic: pin 3 GND connected to '-' terminal.",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "pines",
+  "que": "B+",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "B+/B- : Connect to battery +/- terminal respectively.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "pines",
+  "que": "B-",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "B+/B- : Connect to battery +/- terminal respectively. | Schematic shows DW01A + FS8205A between B- and OUT-.",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "pines",
+  "que": "OUT+",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "Out+/Out- : Positive and negative output terminal ( to be disconnected during charging to avoid damage to the TP4056 chip)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "pines",
+  "que": "OUT-",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "Out+/Out- : Positive and negative output terminal | Schematic shows FS8205A pins 6,7 tied to OUT- and pins 2,3 tied to B-.",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "cifras",
+  "que": "pins.IN+.min",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "VCC Input Supply Voltage: MIN 4.0, TYP 5, MAX 8.0 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "cifras",
+  "que": "pins.IN+.min (módulo)",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "Input voltage: 4.5V-5.5V.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "cifras",
+  "que": "pins.IN+.max",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "VCC Input Supply Voltage: MIN 4.0, TYP 5, MAX 8.0 V (Absolute Maximum: -0.3V ~ 8V)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "cifras",
+  "que": "charger.full_V",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "VFLOAL Regulated Output (Float) Voltage: MIN 4.137, TYP 4.2, MAX 4.263 V (±1.5%)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "cifras",
+  "que": "charger.charge_A",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "IBAT BAT Pin Current (RPROG = 1.2k, Current Mode): MIN 950, TYP 1000, MAX 1050 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "cifras",
+  "que": "charger.idle_mA (chip TP4056)",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "ICC Input Supply Current: Charge Mode (RPROG=1.2k) TYP 150 MAX 500 μA | StandbyMode TYP 55 MAX 100 μA | ShutdownMode TYP 55 MAX 100 μA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "cifras",
+  "que": "umbral y corriente de carga lenta (trickle)",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "ITRIKL Trickle Charge Current (VBAT<VTRIKL, RPROG=1.2K): TYP 130 mA | VTRIKL: MIN 2.8, TYP 2.9, MAX 3.0 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "protocolo",
+  "que": "Fórmula de programación de corriente con",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "Rprog Current Setting: 1.2 kΩ -> 1000 mA; 2 kΩ -> 580 mA; 3 kΩ -> 400 mA; 10 kΩ -> 130 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "protocolo",
+  "que": "Terminación automática C/10 y estados de",
+  "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+  "http": "200",
+  "cita": "The TP4056 automatically terminates the charge cycle when the charge current drops to 1/10th the programmed value after the final float voltage is reached.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "charger_tp4056",
+  "donde": "protocolo",
+  "que": "Advertencia de desconectar la carga dura",
+  "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+  "http": "200",
+  "cita": "Attention: Advise to disconnect the load when charging to prevent overload to the charger chip and cause damage to the module !!",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "Pin description: 1. VDD power supply 3.3 ~ 5.5V DC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "pines",
+  "que": "DATA",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "Pin description: 2. DATA serial DATA, single bus | Single bus usually require an external one is about 4.7 k Ω pull-up resistors",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "dht11",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "Pin description: 3. NC empty feet | 4. GND grounding, power supply negative",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "dht11",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "Table 2 electrical characteristics: The power supply voltage: min 3.3, type 5.0, max 5.5 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "cifras",
+  "que": "sensor.idle_mA (medición / reposo)",
+  "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+  "http": "200",
+  "cita": "Current supply: Measuring TYP 1, MAX 1.5 mA | Stand-by MIN 40, MAX 50 uA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "cifras",
+  "que": "sensor.start_us",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "Start signal: The microprocessor pulls the data bus (SDA) down for a period of time at least 18ms (maximum no more than 30ms), notifying the sensor to prepare the data. | Table 10: T be Host start signal pull down time: min 10, type 20, max 50 ms",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "dht11",
+  "donde": "cifras",
+  "que": "sensor.every_ms",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "Table 2 electrical characteristics: Sampling period measurement >2 S/time",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "cifras",
+  "que": "props.temp (rango)",
+  "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+  "http": "200",
+  "cita": "Operating range: humidity 20-90%RH; temperature 0~50Celsius",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "cifras",
+  "que": "props.humidity (rango)",
+  "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+  "http": "200",
+  "cita": "Operating range: humidity 20-90%RH; temperature 0~50Celsius",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "cifras",
+  "que": "precisión y resolución",
+  "url": "https://www.electronicoscaldas.com/datasheet/DHT11_Aosong.pdf",
+  "http": "200",
+  "cita": "Accuracy: humidity +-5%RH; temperature +-2Celsius | Resolution or sensitivity: humidity 1%RH; temperature 1Celsius",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "protocolo",
+  "que": "Trama de 40 bits (Aosong 1-wire, incompa",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "Data format: 8bit humidity integer data + 8bit humidity decimal data + 8bit temperature integer data + 8bit temperature decimal data + 8bit check bit. Note: the humidity fraction is 0.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "protocolo",
+  "que": "Tiempos exactos de señal de bus único (T",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "T be: 10/20/50 ms | T go: 10/13/35 µs | T rel: 78/83/88 µs | T reh: 80/87/92 µs | T LOW: 50/54/58 µs | T H0: 23/24/27 µs | T H1: 68/71/74 µs | T en: 52/54/56 µs",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "dht11",
+  "donde": "protocolo",
+  "que": "Espera inicial tras encendido",
+  "url": "https://akizukidenshi.com/goodsaffix/DHT11_20180119.pdf",
+  "http": "200",
+  "cita": "power after DHT11 1S to wait to cross the unstable state during this period can’t send any commands",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "EN",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "The A4988 has three different inputs for controlling its many power states: RST , SLP , and EN . For details about these power states, see the datasheet.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "MS1",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "MS2",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "MS3",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "RST",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "Please note that the RST pin is floating; if you are not using the pin, you can connect it to the adjacent SLP pin",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "SLP",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "The A4988 has three different inputs for controlling its many power states: RST , SLP , and EN .",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "STEP",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "When a step command signal occurs on the STEP input, the translator automatically sequences the DACs to the next level and current polarity.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "DIR",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "MS1, MS2, MS3, RESET, or DIR",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "VMOT",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "a motor supply voltage (8 – 35 V) to be connected across VMOT and GND.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "a motor supply voltage (8 – 35 V) to be connected across VMOT and GND.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "2B",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "OUT1A OUT1B OUT2A OUT2B",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "2A",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "OUT1A OUT1B OUT2A OUT2B",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "1A",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "OUT1A OUT1B OUT2A OUT2B",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "1B",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "OUT1A OUT1B OUT2A OUT2B",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "VDD",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "The driver requires a logic supply voltage (3 V to 5.5 V) to be connected across the VDD and GND pins",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "pines",
+  "que": "GND2",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "The driver requires a logic supply voltage (3 V to 5.5 V) to be connected across the VDD and GND pins",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "cifras",
+  "que": "pins.VMOT.min / max",
+  "url": "https://www.pololu.com/product/1182",
+  "http": "200",
+  "cita": "It operates from 8 V to 35 V and can deliver up to approximately 1 A per phase without a heat sink or forced air flow (it is rated for 2 A per coil with sufficient additional cooling).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "cifras",
+  "que": "pins.VDD.min / max",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "Logic Supply Voltage VDD –0.3 to 5.5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "cifras",
+  "que": "props.current.max",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "output drive capacity of up to 35 V and ±2 A",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "cifras",
+  "que": "stepdriver.idle_mA",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "Motor Supply Current IBB fPWM < 50 kHz – – 4 mA | Operating, outputs disabled – – 2 mA | Logic Supply Current IDD fPWM < 50 kHz – – 8 mA | Outputs off – – 5 mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "protocolo",
+  "que": "Tabla de resolución de micropasos (MS1, ",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "L L L Full Step 2 Phase | H L L Half Step 1-2 Phase | L H L Quarter Step W1-2 Phase | H H L Eighth Step 2W1-2 Phase | H H H Sixteenth Step 4W1-2 Phase",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_a4988",
+  "donde": "protocolo",
+  "que": "Resistencias pull-down internas: 100 kΩ ",
+  "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+  "http": "200",
+  "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance. ... tD 200 ns",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "IN1",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "The ULx2003A devices have a 2.7kΩ series base resistor for each Darlington pair for operation directly with TTL or 5V CMOS devices.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "IN2",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "IN3",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "IN4",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "High-voltage outputs: 50V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "OUT1",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "500mA-rated collector current (single output)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "OUT2",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "500mA-rated collector current (single output)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "OUT3",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "500mA-rated collector current (single output)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "OUT4",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "500mA-rated collector current (single output)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "pines",
+  "que": "COM",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "Output clamp diodes ... common-cathode clamp diodes for switching inductive loads.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "cifras",
+  "que": "pins.VCC.max (chip ULN2003A)",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "High-voltage outputs: 50V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "cifras",
+  "que": "figures[Canales] (corriente por salida)",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "The collector-current rating of a single Darlington pair is 500mA.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "cifras",
+  "que": "stepdriver.idle_mA",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "ICEX Collector cutoff current VCE = 50 V, II = 0 50 μA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "protocolo",
+  "que": "Tensión de entrada ON VI(on): máx. 2,4 V",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "VI(on) VCE = 2 V IC = 200 mA 2.4 V | IC = 250 mA 2.7 V | IC = 300 mA 3 V | VCE(sat) II = 250 μA IC = 100 mA 0.9 1.1 V | IC = 200 mA 1 1.3 V | IC = 350 mA 1.2 1.6 V",
+  "hallada": 0.33
+ },
+ {
+  "tipo": "driver_uln2003",
+  "donde": "protocolo",
+  "que": "Corriente de entrada II a VI = 3,85 V: 0",
+  "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+  "http": "200",
+  "cita": "VF Clamp forward voltage IF = 350 mA 1.7 2 V | II Input current VI = 3.85 V 0.93 1.35 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "VDD | TO-92: 3 | Optional VDD. VDD must be grounded for operation in parasite power mode.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "pines",
+  "que": "DQ",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "DQ | TO-92: 2 | Data Input/Output. Open-drain 1-Wire interface pin. Also provides power to the device when used in parasite power mode",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "GND | TO-92: 1 | Ground",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "Supply Voltage VDD Local Power +3.0 +5.5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "cifras",
+  "que": "props.temp",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "Measures Temperatures from -55°C to +125°C (-67°F to +257°F)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "Standby Current IDDS 750 1000 nA | Active Current IDD VDD = 5V 1 1.5 mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "cifras",
+  "que": "about (resistencia pull-up 4,7 kΩ)",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "Figure 10. Hardware Configuration: 4.7k | The 1-Wire bus requires an external pullup resistor of approximately 5kΩ",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "protocolo",
+  "que": "Código de familia 1-Wire: 28h en el byte",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "The least significant 8 bits of the ROM code contain the DS18B20's 1-Wire family code: 28h.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "protocolo",
+  "que": "Comandos ROM: Search ROM [F0h], Read ROM",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "SEARCH ROM [F0h] | READ ROM [33h] | MATCH ROM [55h] | SKIP ROM [CCh] | ALARM SEARCH [ECh]",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "protocolo",
+  "que": "Comandos de función: Convert T [44h], Re",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "Table 3. DS18B20 Function Command Set: Convert T 44h | Read Scratchpad BEh | Write Scratchpad 4Eh | Copy Scratchpad 48h | Recall E2 B8h | Read Power Supply B4h",
+  "hallada": 0.83
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "protocolo",
+  "que": "Tiempos de conversión según resolución: ",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "Table 2. Thermometer Resolution Configuration: 9 -> 93.75ms | 10 -> 187.5ms | 11 -> 375ms | 12 -> 750ms",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "protocolo",
+  "que": "CRC-8 de ROM y scratchpad (byte 8): poli",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "CRC = X8 + X5 + X4 + 1",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds18b20",
+  "donde": "protocolo",
+  "que": "Inicialización 1-Wire: pulso reset >= 48",
+  "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+  "http": "200",
+  "cita": "pulling the 1-Wire bus low for a minimum of 480µs ... waits 15µs to 60µs and then transmits a presence pulse by pulling the 1-Wire bus low for 60µs to 240µs.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "pines",
+  "que": "32K",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "1 32kHz 32kHz Output. This open-drain pin requires an external pullup resistor.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "pines",
+  "que": "SQW",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "3 INT/SQW Active-Low Interrupt or Square-Wave Output. This open-drain pin requires an external pullup resistor connected to a supply at 5.5V or less.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "pines",
+  "que": "SCL",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "16 SCL Serial Clock Input. Up to 5.5V can be used for this pin, regardless of the voltage on VCC.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "15 SDA Serial Data Input/Output. This open-drain pin requires an external pullup resistor. The pullup voltage can be up to 5.5V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "2 VCC DC Power Pin for Primary Power Supply. | Supply Voltage VCC 2.3 3.3 5.5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "13 GND Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "cifras",
+  "que": "sensor.address",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "The slave address byte contains the 7-bit DS3231 address, which is 1101000, followed by the direction bit (R/W)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "Supply Voltage VCC 2.3 3.3 5.5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "Active Supply Current ICCA: VCC=3.63V 200 µA, VCC=5.5V 300 µA | Standby ICCS: VCC=3.63V 110 µA, VCC=5.5V 170 µA | Temp Conversion ICCSCONV: 575 / 650 µA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "cifras",
+  "que": "props.temp",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "Operating Temperature Range DS3231S 0°C to +70°C | DS3231SN -40°C to +85°C",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "protocolo",
+  "que": "Registros BCD de tiempo y calendario: 00",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "Figure 1. Timekeeping Registers: 00h Seconds 00–59 ... 06h Year 00–99",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "protocolo",
+  "que": "Registros de control/estado y temperatur",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "0Eh Control | 0Fh Control/Status | 11h MSB of Temp | 12h LSB of Temp",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ds3231",
+  "donde": "protocolo",
+  "que": "Temperatura de 10 bits en complemento a ",
+  "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+  "http": "200",
+  "cita": "Temperature is represented as a 10-bit code with a resolution of 0.25°C and is accessible at location 11h and 12h.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "pines",
+  "que": "CLK",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Pin Assignment: CLK -> Encoder Pin A | Schematic: R3 10K entre CLK y +",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "pines",
+  "que": "DT",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Pin Assignment: DT -> Encoder Pin B | Schematic: R2 10K entre DT y +",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "pines",
+  "que": "SW",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Pin Assignment: SW -> NO Pushbutton Switch | Schematic: SW conecta directamente al contacto del pulsador hacia GND sin resistencia",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Operating voltage: 5V. (p. 1) | Pin Assignment: + -> 5V Supply (p. 3)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Pin Assignment: GND -> Encoder Pin C",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "cifras",
+  "que": "pins.VCC (tensión de alimentación)",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Operating voltage: 5V.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "cifras",
+  "que": "pulsos por vuelta",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Pulses/360° Rotation: 20. (p. 1) | The KY-040 module has thirty of these positions. (p. 2)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "cifras",
+  "que": "size",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Dimensions: (30 x 18 x 30) mm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "protocolo",
+  "que": "Salida en código Gray de 2 bits: en sent",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "Output: 2-bit gray code (p. 1) | Rotating the switch clockwise will cause the switch connecting A and C to change states first. | Rotating the switch counterclockwise will cause the switch connecting B and C to change states first. (p. 2)",
+  "hallada": 0.33
+ },
+ {
+  "tipo": "encoder_ky040",
+  "donde": "protocolo",
+  "que": "Ambas líneas CLK y DT están altas en rep",
+  "url": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf",
+  "http": "200",
+  "cita": "The low is generated by placing a ground at Pin C and passing it to the CLK and DT pins when switches are closed. The high is generated with a 5V supply input and pull-up resistors, such that CLK and DT are both high when switches are open.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "VBAT",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Controller Red and Black wires connects to battery pack Red and Black wires respectively.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "GBAT",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Controller Red and Black wires connects to battery pack Red and Black wires respectively.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Plug the “JR” connector into the receiver throttle channel.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "5V",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "A-OEM-30A | 30A | 40A | 5-10 NC \\ 2-3 Lipo | 25 | 5V / 2A | 25 x 43 x 6 | yes",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "SIG",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Plug the “JR” connector into the receiver throttle channel.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "U",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Solder controller to the motor wires. ... In most cases motor rotation is usually reversed by swapping two motor wires.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "V",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Solder controller to the motor wires. ... In most cases motor rotation is usually reversed by swapping two motor wires.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "pines",
+  "que": "W",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Solder controller to the motor wires. ... In most cases motor rotation is usually reversed by swapping two motor wires.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "cifras",
+  "que": "esc.max_A",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "A-OEM-30A | 30A | 40A (10 sec.)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "cifras",
+  "que": "pins.5V.volts (BEC)",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "BEC Output: 5V / 2A",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "cifras",
+  "que": "pins.VBAT.min / max",
+  "url": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf",
+  "http": "200",
+  "cita": "Input voltage: DC 6-16.8V(2-4S Lixx) Running current:30A(Output: Continuous 30A, Burst 40A up to 10 Secs.)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+  "http": "200",
+  "cita": "Weight (g): 25",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "protocolo",
+  "que": "Protección de armado al encender, corte ",
+  "url": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf",
+  "http": "200",
+  "cita": "Move throttle stick to top, Connect battery pack to ESC, and wait for about 2 seconds ... Move throttle stick to the bottom",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "esc_30a",
+  "donde": "protocolo",
+  "que": "Velocidad máxima soportada: 210 000 RPM ",
+  "url": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf",
+  "http": "200",
+  "cita": "Supported motor speed (Maximum): 210000 RPM (2 poles), 70000 RPM (6 poles), 35000 RPM (12 poles).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "pines",
+  "que": "M1",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "LEAD WIRE | UL 1007 -F- AWG #28 BLACK WIRE NEGATIVE(-) RED WIRE POSITIVE(+)",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "pines",
+  "que": "M2",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "LEAD WIRE | UL 1007 -F- AWG #28 BLACK WIRE NEGATIVE(-) RED WIRE POSITIVE(+)",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "cifras",
+  "que": "motor.volts",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "RATED VOLTAGE | 5 VDC",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "cifras",
+  "que": "motor.min_V / motor.max_V",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "OPERATION VOLTAGE | 4.5 - 5.5 VDC",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "cifras",
+  "que": "motor.rpm",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "SPEED | 5000 R.P.M.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "cifras",
+  "que": "motor.idle_mA",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "INPUT CURRENT | 0.05 (MAX. 0.10) A | INPUT POWER | 0.25 (MAX. 0.50) W",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "3-5. WEIGHT | 14.0 GRAMS (REF.)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "cifras",
+  "que": "size",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "40.0±0.5 | 32.0±0.3 | 10.0±0.5 | 4-Ø3.2±0.3 | 309.0±10.0",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "protocolo",
+  "que": "Protección por rotor bloqueado (corte de",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "OVER CURRENT SHUT DOWN | THE CURRENT WILL SHUT DOWN WHEN LOCKING ROTOR (p. 2) | 5-2. POLARITY PROTECTION | BE CAPABLE OF WITHSTANDING IF REVERSE CONNECTION FOR POSITIVE AND NEGATIVE LEADS. (p. 3)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "fan_4010",
+  "donde": "protocolo",
+  "que": "Caudal, presión estática y ruido del AFB",
+  "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+  "http": "200",
+  "cita": "MAX. AIR FLOW: 0.161 (MIN. 0.136) M³/MIN., 5.675 (MIN. 4.823) CFM | MAX. AIR PRESSURE: 2.652 (MIN. 1.916) mmH2O | ACOUSTICAL NOISE (AVG.): 21.5 (MAX. 25.5) dB-A",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+  "http": "200",
+  "cita": "Pin assignment | Arduino Sensor | 5 V +V | GND GND | Pin 3 Digital Signal | Pin A0 Analog Signal",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+  "http": "200",
+  "cita": "Pin assignment | Arduino Sensor | 5 V +V | GND GND | Pin 3 Digital Signal | Pin A0 Analog Signal",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "pines",
+  "que": "DO",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "It outputs digital signal 0 and 1 through a Comparator output. The output value will be 0 when infrared light is detected.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "pines",
+  "que": "AO",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+  "http": "200",
+  "cita": "Please note: The signal is inverted. If a high value is measured, this results in a lower voltage value at the analog output.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max (Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "Voltage | 4.75 | 5.0 | 5.30 | VDC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "cifras",
+  "que": "sensor.idle_mA (Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "Current | / | 20 | / | mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "cifras",
+  "que": "espectro de detección (YG1006)",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "Range of Spectral Bandwidth | 760 | 940 | 1100 | nm",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "cifras",
+  "que": "rango de detección (Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "Detection range | 0 ~ 1 | m",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "cifras",
+  "que": "tiempo de respuesta (Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "Response Time | 15 | μS",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "cifras",
+  "que": "temperatura de operación (Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "Operating Temperature | -25 ~ 85 | ℃",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "cifras",
+  "que": "LM393 Supply Current (chip comparador solo)",
+  "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "http": "200",
+  "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "protocolo",
+  "que": "Polaridad digital opuesta entre Grove (a",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+  "http": "200",
+  "cita": "This means that the sensor emits a digital high signal as soon as a threshold value set by the user on the rotary potentiometer is exceeded.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "flame",
+  "donde": "protocolo",
+  "que": "Lógica del comparador Grove (activo LOW)",
+  "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+  "http": "200",
+  "cita": "boolean isFlameDetected() { if(digitalRead(FLAME_SENSOR)) return false; else return true; }",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Heater Voltage VH: 5.0V±0.2V ACorDC | Loop Voltage Vc: ≤24V DC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Basic test loop: Vc, VH, GND, RL, VRL",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "pines",
+  "que": "DO",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "The enveloped MQ-2 have 6 pin, 4 of them are used to fetch signals, and other 2 are used for providing heating current.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "pines",
+  "que": "AO",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "while VC used to detect voltage (VRL) on load resistance（RL）whom is in series with sensor. ... Resistance of sensor(Rs): Rs=(Vc/VRL-1)×RL",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Heater Voltage | VH | 5.0V±0.2V ACorDC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "cifras",
+  "que": "calentador resistencia RH",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Heater Resistance | RH | 31Ω±3Ω（Room Tem.）",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "cifras",
+  "que": "calentador potencia PH",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Heater consumption | PH | ≤900mW",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Heater Resistance | RH | 31Ω±3Ω（Room Tem.） | Heater consumption | PH | ≤900mW",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "cifras",
+  "que": "rango de concentración",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Concentration | 300-10000ppm ( Combustible gas)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "cifras",
+  "que": "resistencia sensible Rs",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Sensing Resistance | Rs | 2KΩ-20KΩ(in 2000ppm C3H8 )",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "cifras",
+  "que": "tiempo de precalentamiento",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Preheat time | Over 48 hours",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gas_mq2",
+  "donde": "protocolo",
+  "que": "Fórmula de resistencia sensible Rs y sen",
+  "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+  "http": "200",
+  "cita": "Resistance of sensor(Rs): Rs=(Vc/VRL-1)×RL ... Sensitivity S: Rs(in air)/Rs(1000ppm isobutane)≥5 ... Slope α: ≤0.6(R5000ppm/R3000ppm CH4)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "Power supply voltage VCC | NEO-6Q/M NEO-6P/V/T | 2.7 | 3.0 | 3.6 | V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "pines",
+  "que": "RX",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "Digital IO Pin High level input voltage Vih 0.7*VCC to VCC | Vil 0 to 0.2*VCC",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "pines",
+  "que": "TX",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "1 | 1 | NMEA | GSV, RMC, GSA, GGA, GLL, VTG, TXT | 9600 | BUS Powered",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "24 | All | GND | I | Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max (chip NEO-6M)",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "Power supply voltage VCC | NEO-6Q/M NEO-6P/V/T | Min 2.7 | Typ 3.0 | Max 3.6 | V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "Iccp Max 67 mA (VCC=3.6V) | Icc Acquisition Typ 47 mA (VCC=3.0V) | Icc Tracking (Max Performance mode) NEO-6M/P/V 39 mA | Eco mode 37 mA | Power Save mode / 1 Hz NEO-6M 11 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "cifras",
+  "que": "sensor.baud",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "CFG_COM1=1 CFG_COM0=1 | NMEA | GSV, RMC, GSA, GGA, GLL, VTG, TXT | 9600",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "protocolo",
+  "que": "Protocolo NMEA 0183 v2.3 (compatible 3.0",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "NMEA Input/output, ASCII, 0183, 2.3 (compatible to 3.0) ... GSV, RMC, GSA, GGA, GLL, VTG, TXT | 9600",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "protocolo",
+  "que": "Configuración de salida por defecto en e",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/u-blox6_ReceiverDescrProtSpec_%28GPS.G6-SW-10018%29_Public.pdf",
+  "http": "200",
+  "cita": "Protocol out 0+1 – UBX+NMEA | Baudrate 9600 baud",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "gps_neo6m",
+  "donde": "protocolo",
+  "que": "Frecuencia máxima de actualización: 5 Hz",
+  "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+  "http": "200",
+  "cita": "Max. navigation update rate NEO-6G/Q/M/T 5Hz",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "Diagrama Dwg. PH-003A ('Pinning is shown viewed from branded side.'): 1 SUPPLY | 2 GROUND | 3 OUTPUT",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "pines",
+  "que": "GND",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "Diagrama Dwg. PH-003A ('Pinning is shown viewed from branded side.'): 1 SUPPLY | 2 GROUND | 3 OUTPUT",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "pines",
+  "que": "DO",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "The output of these devices (pin 3) switches low when the magnetic field at the Hall sensor exceeds the operate point threshold (BOP). At this point, the output voltage is VOUT(SAT). When the magnetic field is reduced to below the release point threshold (BRP), the device output goes high.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "pines",
+  "que": "AO",
+  "url": "https://components101.com/sensors/hall-effect-sensor-module",
+  "http": "200",
+  "cita": "The digital output pin is connected to the output pin of the LM393 comparator IC while the Analog pin is connected to the Hall Effect sensor.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max (chip Allegro A3144)",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "ELECTRICAL CHARACTERISTICS — Supply Voltage | VCC | Operating | Min. 4.5 | Max. 24 | V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "pins.VCC (módulo genérico)",
+  "url": "https://components101.com/sensors/hall-effect-sensor-module",
+  "http": "200",
+  "cita": "Operating Voltage: 5V DC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "sensor.idle_mA (chip A3144)",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "Supply Current | ICC | B < BRP (Output OFF) | Typ. 4.4 | Max. 9.0 | mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "tensión de saturación VOUT(SAT) (chip A3144)",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "Output Saturation Voltage | VOUT(SAT) | IOUT = 20 mA, B > BOP | Typ. 175 | Max. 400 | mV",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "corriente máxima de salida IOUT (chip A3144)",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "Continuous Output Current, IOUT ....... 25 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "umbrales magnéticos A3144 (BOP / BRP / Bhys a 25 °C)",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "MAGNETIC CHARACTERISTICS in gauss — A3144-: BOP at TA = 25°C Min. 70, Max. 350 | BRP at TA = 25°C Min. 50, Max. 330 | Bhys Min. 20, Typ. 55",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "size (PCB módulo genérico)",
+  "url": "https://components101.com/sensors/hall-effect-sensor-module",
+  "http": "200",
+  "cita": "PCB Size: 32x12mm",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "cifras",
+  "que": "rango de detección (módulo genérico)",
+  "url": "https://components101.com/sensors/hall-effect-sensor-module",
+  "http": "200",
+  "cita": "Detecting range: 7 mm LM393 based design",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "protocolo",
+  "que": "Conmutación unipolar con histéresis del ",
+  "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+  "http": "200",
+  "cita": "The difference in the magnetic operate and release points is called the hysteresis (Bhys) of the device. This built-in hysteresis allows clean switching of the output even in the presence of external mechanical vibration and electrical noise.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hall_a3144",
+  "donde": "protocolo",
+  "que": "Polaridad del módulo genérico según Comp",
+  "url": "https://components101.com/sensors/hall-effect-sensor-module",
+  "http": "200",
+  "cita": "The output of the module goes high in the presence of a magnetic field and it becomes low in the absence of a magnetic field.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "E+",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "3 AVDD Power Analog supply: 2.6 ~ 5.5V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "E-",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "5 AGND Ground Analog Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "A-",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "7 INA- Analog Input Channel A negative input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "A+",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "8 INA+ Analog Input Channel A positive input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "B-",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "9 INB- Analog Input Channel B negative input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "B+",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "10 INB+ Analog Input Channel B positive input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "5 AGND Ground Analog Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "DT",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "12 DOUT Digital Output Serial data output",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "SCK",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "11 PD_SCK Digital Input Power down control (high active) and serial clock input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "1 VSUP Power Regulator supply: 2.7 ~ 5.5V | 16 DVDD Power Digital supply: 2.6 ~ 5.5V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "Operation supply voltage range: 2.6 ~ 5.5V | DVDD, AVDD, VSUP 2.6 5.5 V",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "hx711",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "normal operation < 1.5mA, power down < 1uA | Analog Normal 1400 µA | Digital Normal 100 µA",
+  "hallada": 0.33
+ },
+ {
+  "tipo": "hx711",
+  "donde": "cifras",
+  "que": "figures (tasa de muestreo)",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "Internal Oscillator, RATE = 0: 10 Hz | Internal Oscillator, RATE = DVDD: 80 Hz",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "hx711",
+  "donde": "protocolo",
+  "que": "24 bits en complemento a 2 (0x800000 a 0",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "Table 3 Input Channel and Gain Selection: 25 -> A 128 | 26 -> B 32 | 27 -> A 64",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "protocolo",
+  "que": "Rango diferencial de entrada a fondo de ",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "full-scale differential input voltage of ±20mV or ±40mV respectively. Channel B ... ±80mV, when 5V supply is used",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "protocolo",
+  "que": "Tiempo de estabilización (settling time)",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "Output settling time: RATE = 0: 400 ms | RATE = DVDD: 50 ms",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "hx711",
+  "donde": "protocolo",
+  "que": "Power-down si PD_SCK permanece en alto m",
+  "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+  "http": "200",
+  "cita": "When PD_SCK pin changes from low to high and stays at high for longer than 60µs, HX711 enters power down mode",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "VS | SOT-23: 4 | SOIC: 5 | Analog Power supply, 3 to 5.5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "GND | SOT-23: 3 | SOIC: 6 | Analog Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "pines",
+  "que": "SCL",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "SCL | SOT-23: 5 | SOIC: 4 | Digital Input | Serial bus clock line",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "SDA | SOT-23: 6 | SOIC: 3 | Digital I/O | Serial bus data line",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "pines",
+  "que": "VIN-",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "IN– | SOT-23: 2 | SOIC: 7 | Negative differential shunt voltage. Connect to negative side of shunt resistor. Bus voltage is measured from this pin to ground.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "pines",
+  "que": "VIN+",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "IN+ | SOT-23: 1 | SOIC: 8 | Positive differential shunt voltage. Connect to positive side of shunt resistor.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "cifras",
+  "que": "sensor.address",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "Table 1. INA219 Address Pins and Slave Addresses: GND GND 1000000 ... SCL SCL 1001111",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "ina219",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "Operating supply range 3 5.5 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "Quiescent current 0.7 1 mA | Quiescent current, power-down mode 6 15 µA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "cifras",
+  "que": "about (tensión máx. de bus)",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "Senses Bus Voltages from 0 to 26 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "cifras",
+  "que": "figures (LSB shunt / bus)",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "Shunt voltage, 1 LSB step size 10 µV | Bus voltage, 1 LSB step size 4 mV",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "cifras",
+  "que": "about (corriente máx. 3,2 A con shunt 0,1 Ω)",
+  "url": "https://learn.adafruit.com/adafruit-ina219-current-sensor-breakout/pinouts",
+  "http": "200",
+  "cita": "INA219 High Side DC Current Sensor Breakout - 26V ±3.2A Max",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "protocolo",
+  "que": "Mapa de registros (16 bits, MSB primero)",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "Table 2. Summary of Register Set: 00 Configuration 399F R/W | 01 Shunt voltage R | 02 Bus voltage R | 03 Power R | 04 Current R | 05 Calibration R/W",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "protocolo",
+  "que": "Fórmulas de calibración: Cal = trunc(0.0",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "Cal = trunc(0.04096 / (Current_LSB * RSHUNT)) | Power_LSB = 20 * Current_LSB",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "ina219",
+  "donde": "protocolo",
+  "que": "Modos I2C: fast hasta 400 kHz y high-spe",
+  "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "http": "200",
+  "cita": "SCL operating frequency 0.001 0.4 (Fast) / 2.56 (HS) MHz | SMBus timeout 28 35 ms",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "Pin assignment | Arduino Sensor | 5 V +5V | GND GND | Pin A1 VRy | Pin A0 VRx | Pin 3 Button",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "Raspberry Pi: 3,3 V [Pin 1] -> +5V ... Arduino: 5 V -> +5V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "pines",
+  "que": "VRx",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "A separate potentiometer is installed for each axis, X and Y. In the idle state, the potentiometer is in the middle, which means that the resistances and therefore the voltages are the same.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "pines",
+  "que": "VRy",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "The program reads the current values of the input pins, converts them to a voltage (0-1023 -> 0 V-5 V) and outputs it in the serial output.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "pines",
+  "que": "SW",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "// Since the button pulls the signal to ground when pressed, // we hereby activate the pull-up resistor digitalWrite(joystick_button, HIGH);",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "Arduino: 5 V -> +5V ... Raspberry Pi: 3,3 V [Pin 1] -> +5V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "cifras",
+  "que": "sensor.outs[0..1].volts",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "The program reads the current values of the input pins, converts them to a voltage (0-1023 -> 0 V-5 V) and outputs it in the serial output.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "joystick_ky023",
+  "donde": "protocolo",
+  "que": "Lectura de pulsador SW activo en bajo co",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+  "http": "200",
+  "cita": "if (button_value == 1) { Serial.println(\"not pressed\"); } else { Serial.println(\"pressed\"); }",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "R1",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — row 1 (1, 2, 3, A) connects to pin 8 (leftmost trace when viewing keypad from the front).",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "R2",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — row 2 (4, 5, 6, B) connects to pin 7.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "R3",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — row 3 (7, 8, 9, C) connects to pin 6.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "R4",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — row 4 (*, 0, #, D) connects to pin 5.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "C1",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — column 1 (1, 4, 7, *) connects to pin 4.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "C2",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — column 2 (2, 5, 8, 0) connects to pin 3.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "C3",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — column 3 (3, 6, 9, #) connects to pin 2.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "pines",
+  "que": "C4",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Figure 1: Matrix Keypad Connections — column 4 (A, B, C, D) connects to pin 1. | reads pin 1 high. This means that a contact has been made between column 4 and row 1, so button 'A' has been pressed.",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "cifras",
+  "que": "capacidad eléctrica máxima",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Maximum Rating: 24 VDC, 30 mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "cifras",
+  "que": "size (teclado + cable)",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Dimensions: Keypad, 2.7 x 3.0 in (6.9 x 7.6 cm) | Cable: 0.78 x 3.5 in (2.0 x 8.8 cm)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "cifras",
+  "que": "temperatura de operación",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "Operating temperature: 32 to 122 °F (0 to 50°C)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "cifras",
+  "que": "mass_g (envío en tienda)",
+  "url": "https://handsontec.com/index.php/product/4x4-matrix-membrance-keypad/",
+  "http": "200",
+  "cita": "Additional information Weight 0.03 kg",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "cifras",
+  "que": "rebote y vida útil",
+  "url": "https://handsontec.com/index.php/product/4x4-matrix-membrance-keypad/",
+  "http": "200",
+  "cita": "Life Expectancy: 1 million closures. Bounce time: ≤5ms.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "protocolo",
+  "que": "Barrido de matriz 4x4 por filas y column",
+  "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+  "http": "200",
+  "cita": "In order for the microcontroller to determine which button is pressed, it first needs to pull each of the four columns (pins 1-4) either low or high one at a time, and then poll the states of the four rows (pins 5-8).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "keypad_4x4",
+  "donde": "protocolo",
+  "que": "Variante alternativa Adafruit PID 3844 (",
+  "url": "https://cdn-learn.adafruit.com/downloads/pdf/matrix-keypad.pdf",
+  "http": "200",
+  "cita": "4x4 Matrix Keypad (PID 3844) Pinout: NC, 1=C1, 2=C2, 3=C3, 4=C4, 5=R1, 6=R2, 7=R3, 8=R4, NC",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "pines",
+  "que": "E+",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "excitation(+):Red",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "pines",
+  "que": "E-",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "excitation(-):Black",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "pines",
+  "que": "A-",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "signal(-):White",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "pines",
+  "que": "A+",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "signal(+):Green",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "cifras",
+  "que": "props.mass",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "capacity kg 2,3,5,10,20,50kg | safe overload %FS 120 | ultimate overload %FS 150",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "cifras",
+  "que": "figures (sensibilidad)",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "rated output mV/V 1.0 ± 0.1",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "cifras",
+  "que": "figures (medidas)",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "Electrical connection and Dimensions:(dimension unit: mm): 55 × 12.7 × 12.7",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "cifras",
+  "que": "excitación (dato nuevo de la hoja)",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "excitation voltage Vdc 3~10",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "cifras",
+  "que": "resistencia entrada / salida (dato nuevo de la hoja)",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "input resistance Ω 1000 ± 10 | output resistance Ω 1090 ± 10",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "load_cell_5kg",
+  "donde": "protocolo",
+  "que": "Salida analógica diferencial pasiva de p",
+  "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "http": "200",
+  "cita": "cable 4 color wire, Ø 0.8 × 200 mm | excitation(+):Red signal(+):Green excitation(-):Black signal(-):White | combined error %FS ± 0.05 | Defend grade: IP65",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "pines",
+  "que": "U",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "The motor features a 3.2mm hardened steel shaft, dual ball bearings, and has 3.5mm gold spring male connectors already attached and includes 3 female connectors for your speed control.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "pines",
+  "que": "V",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "has 3.5mm gold spring male connectors already attached and includes 3 female connectors for your speed control.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "pines",
+  "que": "W",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "has 3.5mm gold spring male connectors already attached and includes 3 female connectors for your speed control.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "cifras",
+  "que": "brushless.volts",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "No. of Cells: 2 - 3 Li-Poly | 6 - 10 NiCd/NiMH",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "cifras",
+  "que": "brushless.kv",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "Kv: 1000 RPM/V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "cifras",
+  "que": "brushless.ohms",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "Resistance: 0.090 ohms",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "cifras",
+  "que": "brushless.idle_mA",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "No Load Current: 0.5A @10V (p. 1) | IO TEST DATA: 7V 0.6A 7380RPM; 8V 0.65A 8460RPM; 10V 0.75A 10500RPM (p. 3)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "Weight: 52.7 g / 1.86 oz",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "cifras",
+  "que": "size (diámetro y campana)",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "Size: 28 mm dia x 28 mm bell length (p. 1) | Shaft Diameter: 3.2 mm | Mounting holes have 16mm and 19mm spacing on centers and are tapped for 3mm (M3) screws. (p. 2)",
+  "hallada": 0.33
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "cifras",
+  "que": "potencia y corriente máxima (no modeladas en ficha)",
+  "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+  "http": "200",
+  "cita": "Max Efficiency: 80% | Max Efficiency Current: 4 - 10A (>75%) | Max Current: 13A for 60S | Max Watts: 150W (p. 1) | Poles: 14 (p. 2)",
+  "hallada": 0.6
+ },
+ {
+  "tipo": "motor_brushless_2212",
+  "donde": "protocolo",
+  "que": "Control mediante variador ESC trifásico ",
+  "url": "https://hub360.cc/shop/0592-brushless-motor-a2212-1000kv-12400",
+  "http": "200",
+  "cita": "Voltage Range: 7.2V to 12V (2-3S LiPo) | Current Rating: 10A continuous, 12A peak | Connectors: Pre-soldered 3.5mm bullet connectors",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "pines",
+  "que": "M1",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "1. Red line : DC power supply positive pole connected to the motor",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "2. Black wire : The negative power supply required to connect the encoder 3.3V / 5V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "pines",
+  "que": "A",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "3. Yellow wire : signal feedback line; The motor rotates one turn and outputs 11 signals.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "pines",
+  "que": "B",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "4. Green line : signal feedback line; The motor rotates one turn and outputs 11 signals.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "5. Blue line : The positive power supply required to connect the encoder 3.3V / 5V (Hall voltage: DC 5V/3.3V ; The encoder is recommended to connect to 5V, the signal is more stable)",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "pines",
+  "que": "M2",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "6. White wire : Connect the negative DC power supply of the motor",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.volts",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "Workable Range: 6-15V | Rated Volt.V: 12",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.min_V",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "Workable Range: 6-15V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.max_V",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "Workable Range: 6-15V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.rpm (reductora 30:1 en tabla ASLONG)",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "6-15V | 12 | No Load: 333 rpm, 120 ma | Load: 266 rpm, 350 ma, 1.14 kg.cm, 3 W | Stall: 4.5 kg.cm, 1 A | Reducer Ratio: 30 | Size: 22 mm | Weight: 180 g",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.rpm (fila de 178 rpm en tabla ASLONG)",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "6-15V | 12 | No Load: 178 rpm, 120 ma | Load: 412 rpm [errata de tabla], 350 ma, 2.1 kg.cm, 3 W | Stall: 8.4 kg.cm, 1 A | Reducer Ratio: 56 | Size: 24 mm | Weight: 188 g",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.idle_mA",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "No Load Current: 120 ma",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.stall_mA",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "Stall Current: 1 A",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "motor.encoder.ppr",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "Basic pulse number 11PPR ; The motor rotates one turn and outputs 11 pulses. Gearbox resolution of the motor = 11 pulses * reduction ratio",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "Reducer Ratio: 30 | Size: 22 mm | Weight: 180 g",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_jgb37_520",
+  "donde": "protocolo",
+  "que": "Encoder Hall A/B de 3.3 V / 5 V (recomen",
+  "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+  "http": "200",
+  "cita": "2. Hall voltage: DC 5V/3.3V ; The encoder is recommended to connect to 5V, the signal is more stable | 3. Line speed : Basic pulse number 11PPR",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "pines",
+  "que": "M1",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "Pin 6 | Wire color: Red | Function: motor power M1 (“+” terminal)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "pines",
+  "que": "M2",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "Pin 5 | Wire color: Black | Function: motor power M2 (other terminal)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "Pin 4 | Wire color: Blue | Function: encoder Vcc (2.7 V to 18 V)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "pines",
+  "que": "A",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "Pin 3 | Wire color: Yellow | Function: encoder channel A output",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "pines",
+  "que": "B",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "Pin 2 | Wire color: White | Function: encoder channel B output",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "Pin 1 | Wire color: Green | Function: encoder GND",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "motor.volts",
+  "url": "https://www.pololu.com/product/5164",
+  "http": "200",
+  "cita": "HPCB 6V (high-power, carbon brushes) | Rated Voltage: 6 V",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "motor.rpm (HPCB 6V 100:1, #5190)",
+  "url": "https://www.pololu.com/product/5164",
+  "http": "200",
+  "cita": "HPCB 6V | 100:1 (#5190) | No-Load Speed (RPM): 330 | No-Load Current: 150 mA | Stall Current: 1.5 A | Extrapolated Stall Torque: 1.6 kg⋅cm (22 oz⋅in)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "motor.rpm (HP 6V 100:1, #5164)",
+  "url": "https://www.pololu.com/product/5164",
+  "http": "200",
+  "cita": "HP 6V | 100.37:1 | 310 RPM, 100 mA | 1.7 kg⋅cm (23 oz⋅in), 1.6 A",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "motor.idle_mA (HPCB 6V 100:1, #5190)",
+  "url": "https://www.pololu.com/product/5164",
+  "http": "200",
+  "cita": "HPCB 6V | 100:1 (#5190) | No-Load Current: 150 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "motor.stall_mA (HPCB 6V 100:1, #5190)",
+  "url": "https://www.pololu.com/product/5164",
+  "http": "200",
+  "cita": "HPCB 6V | 100:1 (#5190) | Stall Current: 1.5 A",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "motor.encoder.gear",
+  "url": "https://www.pololu.com/product/5164",
+  "http": "200",
+  "cita": "Exact gear ratio: (35×37×35×38) / (12×11×13×10) ≈ 100.37:1",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "motor.encoder.ppr",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "provides a resolution of 12 counts per revolution of the motor shaft when counting both edges of both channels. To compute the counts per revolution of the gearbox output shaft, multiply the gear ratio by 12.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "cifras",
+  "que": "pins.VCC (min/max)",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "encoder Vcc (2.7 V to 18 V)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "motor_n20_encoder",
+  "donde": "protocolo",
+  "que": "Salidas A y B en cuadratura digital con ",
+  "url": "https://www.pololu.com/product/4761",
+  "http": "200",
+  "cita": "the quadrature outputs A and B (yellow and white wires) are digital signals that are either driven low (0 V) by the sensors or pulled to VCC through 10 kΩ pull-up resistors",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "pines",
+  "que": "5V",
+  "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+  "http": "200",
+  "cita": "1 | VDD | Power supply LED",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+  "http": "200",
+  "cita": "3 | VSS | Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "pines",
+  "que": "DIN",
+  "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+  "http": "200",
+  "cita": "4 | DIN | Control data signal input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "pines",
+  "que": "DOUT",
+  "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+  "http": "200",
+  "cita": "2 | DOUT | Control data signal output",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "cifras",
+  "que": "pins.5V.min / max (WS2812B)",
+  "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+  "http": "200",
+  "cita": "Power supply voltage VDD +3.5~+5.3 V ... Electrical Characteristics (TA=-20~+70C, VDD=4.5~5.5V, VSS=0V)",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "cifras",
+  "que": "size (diámetro exterior)",
+  "url": "https://www.adafruit.com/product/1463",
+  "http": "200",
+  "cita": "Outer diameter: 44.5mm / 1.8\"; Inner diameter: 31.7mm / 1.2\" Thickness: 6.7mm / 0.3\"",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://www.adafruit.com/product/1463",
+  "http": "200",
+  "cita": "Weight: 3.03g",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "cifras",
+  "que": "figures[Consumo] (por color)",
+  "url": "https://www.adafruit.com/product/1463",
+  "http": "200",
+  "cita": "Each one has ~18mA constant current drive so the color will be very consistent even if the voltage varies",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "protocolo",
+  "que": "24 bits por píxel en orden GRB (verde, r",
+  "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+  "http": "200",
+  "cita": "G7 G6 G5 G4 G3 G2 G1 G0 R7 R6 R5 R4 R3 R2 R1 R0 B7 B6 B5 B4 B3 B2 B1 B0 | Note: Follow the order of GRB to sent data and the high bit sent at first.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "neopixel_ring16",
+  "donde": "protocolo",
+  "que": "Velocidad de datos 800 kbps (NZR de un s",
+  "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+  "http": "200",
+  "cita": "Send data at speeds of 800Kbps. ... T0H 0.4us ±150ns | T1H 0.8us ±150ns | T0L 0.85us ±150ns | T1L 0.45us ±150ns | RES Above 50µs",
+  "hallada": 0.17
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://components101.com/displays/oled-display-ssd1306",
+  "http": "200",
+  "cita": "1 Ground (Gnd) Connected to the ground of the circuit",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://components101.com/displays/oled-display-ssd1306",
+  "http": "200",
+  "cita": "2 Supply (Vdd,Vcc,5V) Can be powered by either 3.3V or 5V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "pines",
+  "que": "SCL",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "I2C-bus clock signal SCL (D0). Both the data and clock signals must be connected to pull-up resistors.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "I2C-bus data signal SDA (SDAOUT/D2 for output and SDAIN/D1 for input) ... “SDAIN” and “SDAOUT” are tied together and serve as SDA.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "cifras",
+  "que": "sensor.address",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "Either “0111100” or “0111101”, can be selected as the slave address of SSD1306. D/C# pin acts as SA0 for slave address selection.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max (chip VDD)",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "VDD Logic Supply Voltage 1.65 - 3.3 V | VCC Operating Voltage 7 - 15 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "ICC, Sleep mode Current ... 10 uA | IDD, Sleep mode Current ... 10 uA | ICC VCC Supply Current No loading, Display ON, All ON - 430 780 uA | IDD VDD Supply Current Contrast = FFh - 50 150 uA",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "protocolo",
+  "que": "Resolución 128 × 64 puntos y formato de ",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "For the SSD1306, the slave address is either “b0111100” or “b0111101” by changing the SA0 to LOW or HIGH (D/C pin acts as SA0).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "protocolo",
+  "que": "Tres modos de direccionamiento de memori",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "There are 3 different memory addressing mode in SSD1306: page addressing mode, horizontal addressing mode and vertical addressing mode.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "oled_ssd1306",
+  "donde": "protocolo",
+  "que": "Contraste por comando 81h (0–255), despl",
+  "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "http": "200",
+  "cita": "the contrast (0~255) is set by Set Contrast command 81h ... 10.2.1 Horizontal Scroll Setup (26h/27h) ... AEh, X[0]=0b:Display OFF (sleep mode) AFh X[0]=1b:Display ON in normal mode",
+  "hallada": 0.67
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "pines",
+  "que": "IN+",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "1 | VIN | I | This is the positive input supply for the IC switching regulator.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "pines",
+  "que": "IN-",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "3 | Ground | — | Circuit ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "pines",
+  "que": "OUT+",
+  "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+  "http": "200",
+  "cita": "Output Voltage: +1.25 to 35vdc",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "pines",
+  "que": "OUT-",
+  "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+  "http": "200",
+  "cita": "Regulator Type: Step Down ( Non Isolated input to Output )",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "pins.IN+.min",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "7.3 Operating Conditions — Supply voltage: MIN 4.5, MAX 40 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "pins.IN+.max",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "7.3 Operating Conditions — Supply voltage: MIN 4.5, MAX 40 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "props.volts.min",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "7.8 Electrical Characteristics – Adjustable Voltage Version — VFB Feedback voltage: TYP 1.23 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "props.volts.max",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "Adjustable version output voltage range: 1.2-V to 37-V ±4% maximum over line and load conditions",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "props.volts.max (módulo)",
+  "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+  "http": "200",
+  "cita": "Output Voltage: +1.25 to 35vdc",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "regulator.idle_mA",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "IQ Operating quiescent current: TYP 5, MAX 10 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "regulator.efficiency",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "η Efficiency: 3.3-V (VIN=12V, ILOAD=3A) 73% | 5-V (VIN=12V, ILOAD=3A) 80% | 12-V (VIN=25V, ILOAD=3A) 90%",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "regulator.dropout_V",
+  "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+  "http": "200",
+  "cita": "Dropout Voltage: 2vdc minimum",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "frecuencia de conmutación",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "fO Oscillator frequency: MIN 127, TYP 150, MAX 173 kHz (TJ = 25°C)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "cifras",
+  "que": "corriente de salida (módulo)",
+  "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+  "http": "200",
+  "cita": "Output Current: 2A Rated, ( 3A maximum with heat sink )",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "protocolo",
+  "que": "Tensión de saturación del interruptor in",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "VSAT Saturation voltage (IOUT = 3 A): TYP 1.16 V, MAX 1.4 V (TJ = 25°C)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "protocolo",
+  "que": "Límite de corriente de pico del chip",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "ICL Current limit (Peak current): MIN 3.6, TYP 4.5, MAX 6.9 A (TJ = 25°C)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "regulator_lm2596",
+  "donde": "protocolo",
+  "que": "Corriente de reposo en espera (ON/OFF en",
+  "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+  "http": "200",
+  "cita": "ISTBY Current standby quiescent (ON/OFF pin = 5 V): TYP 80, MAX 200 μA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "VCC : Connected to positive supply voltage (supply power according to relay voltage)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "GND : Connected to supply ground.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "pines",
+  "que": "IN",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "IN1: Signal triggering terminal 1 of relay module | NOTE: The digital inputs from Arduino are Active LOW: The relay actuates and LED lights when the input pin is LOW, and turns off on HIGH.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "pines",
+  "que": "COM",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "COM means the common port.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "pines",
+  "que": "NO",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "NO stands for the normal open port contact and the state with power.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "pines",
+  "que": "NC",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "NC stands for the normal close port contact and the state without power.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "relay.coil_mA",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "SRD (High Sensitivity) | 05 | 05 | 71.4 | 70 | abt. 0.36W",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "figures[1] (resistencia de bobina)",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Coil Resistance (Ω) ±10%: 70 (SRD High Sensitivity 05VDC, 0.36W)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "relay.min_V",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Pull-In Voltage (VDC): 75%Max. (75% de 5 VDC = 3,75 VDC)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "pins.VCC.max",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Max-Allowable Voltage (VDC): 120% (120% de 5 VDC = 6,0 VDC)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "figures[2] (resistencia de contactos)",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Contact Resistance: 100mΩ Max.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "figures[2] (capacidad de contactos)",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Contact Capacity Resistive Load (cosΦ=1): FORM C 7A 28VDC, 10A 125VAC, 7A 240VAC | FORM A 10A 28VDC, 10A 240VAC",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "relay.active_low",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "NOTE: The digital inputs from Arduino are Active LOW: The relay actuates and LED lights when the input pin is LOW, and turns off on HIGH.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "mass_g (solo relé SRD)",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Weight: abt. 10grs. (solo la cápsula SRD sin PCB ni bornera)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "cifras",
+  "que": "corriente de excitación del pin IN (módulo)",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "This is a LOW Level 5V 1-channel relay interface board, needs a 15-20mA driver current.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "protocolo",
+  "que": "Tiempos de operación y liberación de la ",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Operation Time: 10msec Max. | Release Time: 5msec Max.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "protocolo",
+  "que": "Tensión de liberación (drop-out)",
+  "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+  "http": "200",
+  "cita": "Drop-Out Voltage (VDC): 10% Min. (0,5 VDC)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "relay_module",
+  "donde": "protocolo",
+  "que": "Disparo por nivel bajo en el módulo de 1",
+  "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+  "http": "200",
+  "cita": "If you want complete optical isolation, connect \"Vcc\" to Arduino +5 volts but do NOT connect Arduino Ground. Remove the Vcc to JD-Vcc jumper.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "The module can supports I2C, SPI and UART ... SDA for IIC and Rx during UART",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "SCK",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "Communication : SPI, I2C protocol, UART Maximum Data Rate: 10Mbps",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "MOSI",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "Communication : SPI, I2C protocol, UART Maximum Data Rate: 10Mbps",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "MISO",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "5 MISO/SCL/Tx MISO pin when used for SPI communication, acts as SCL for I2C",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "IRQ",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "4 IRQ Interrupt pin – used to wake up the module when a device comes into range",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "3 Ground Connected to Ground of system",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "RST",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "2 RST Reset pin – used to reset or power down the module",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "pines",
+  "que": "3V3",
+  "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+  "http": "200",
+  "cita": "VDDA analog supply voltage 2.5 3.3 3.6 V | VDDD digital supply voltage 2.5 3.3 3.6 V | VDD(TVDD) TVDD supply voltage 2.5 3.3 3.6 V",
+  "hallada": 0.67
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "cifras",
+  "que": "pins.3V3.min / max",
+  "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+  "http": "200",
+  "cita": "VDDA 2.5 3.3 3.6 V | VDDD 2.5 3.3 3.6 V | VDD(TVDD) 2.5 3.3 3.6 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://components101.com/wireless/rc522-rfid-module",
+  "http": "200",
+  "cita": "Current Consumption: 13-26mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "protocolo",
+  "que": "Frecuencia 13,56 MHz, ISO/IEC 14443 A / ",
+  "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+  "http": "200",
+  "cita": "13.56 MHz. The MFRC522 reader supports ISO/IEC 14443 A/MIFARE and NTAG. ... SPI up to 10 Mbit/s",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "protocolo",
+  "que": "Buffer FIFO de 64 bytes (FIFODataReg 09h",
+  "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+  "http": "200",
+  "cita": "FIFO buffer handles 64 byte send and receive ... CRC coprocessor ... 01h CommandReg starts and stops command execution ... 09h FIFODataReg input and output of 64 byte FIFO buffer",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rfid_rc522",
+  "donde": "protocolo",
+  "que": "Power-down por pin NRSTPD ≤ 5 µA y soft ",
+  "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+  "http": "200",
+  "cita": "hard power-down; pin NRSTPD set LOW - - 5 µA | soft power-down; RF level detector on - - 10 µA",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "rocker_switch",
+  "donde": "pines",
+  "que": "1",
+  "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+  "http": "200",
+  "cita": "Part No. KCD1-101F | Types: ON-OFF | Circuitry Trait: 01 ON - OFF",
+  "hallada": 0.67
+ },
+ {
+  "tipo": "rocker_switch",
+  "donde": "pines",
+  "que": "2",
+  "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+  "http": "200",
+  "cita": "Part No. KCD1-101F | Types: ON-OFF | Circuitry Trait: 01 ON - OFF",
+  "hallada": 0.67
+ },
+ {
+  "tipo": "rocker_switch",
+  "donde": "cifras",
+  "que": "figures[0] (resistencia de contacto)",
+  "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+  "http": "200",
+  "cita": "Contact Resistance: ≤30mΩ (nota: en la columna derecha de la misma página aparece también 'Contact Resistance: ≤50MΩ', probable errata tipográfica de unidad por 50 mΩ)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "rocker_switch",
+  "donde": "cifras",
+  "que": "figures[0] (corriente nominal)",
+  "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+  "http": "200",
+  "cita": "Ratings for different series: KCD1 10A 125VAC; 6A 250VAC | KCD5 6A 125VAC ; 3A 250VAC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rocker_switch",
+  "donde": "cifras",
+  "que": "size (aprox. cuerpo KCD1 pequeño)",
+  "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+  "http": "200",
+  "cita": "DIMENSIONS (Unit: mm): marco superior 15±0.2 × 10.5±0.2, altura de cuerpo 16.3±0.2, taladro de panel 14–14.5 × 9 mm",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "rocker_switch",
+  "donde": "cifras",
+  "que": "vida útil eléctrica",
+  "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+  "http": "200",
+  "cita": "Life: ≥10000times | Endurance: ≥10000 Cyckes",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "rocker_switch",
+  "donde": "cifras",
+  "que": "resistencia de aislamiento",
+  "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+  "http": "200",
+  "cita": "Insulation Resistance: ≥100MΩ | Dielectric Strength: 1500V for 1 Min",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "pines",
+  "que": "VIN",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "5 VDD Supply voltage; input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "8 VSS Ground",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "pines",
+  "que": "SCL",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "4 SCL Serial clock; input / output",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "1 SDA Serial data; input / output",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "pines",
+  "que": "ADR",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "2 ADDR Address pin; input; connect to either VDD or VSS, do not leave floating",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "pines",
+  "que": "RST",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "6 nRESET Reset pin active low; Input; if not used it is recommended to connect to VDD",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "pines",
+  "que": "ALR",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "3 ALERT Indicates alarm condition; output; must be left floating if unused",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "cifras",
+  "que": "sensor.address",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "I2C address A 0x44 (default) ADDR (pin 2) connected to VSS | I2C address B 0x45 ADDR (pin 2) connected to VDD",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "cifras",
+  "que": "pins.VIN.min / max",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "Supply voltage VDD 2.4 3.3 5.5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "cifras",
+  "que": "props.temp",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "Specified Range - -40 to 125 °C",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "cifras",
+  "que": "props.humidity",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "Specified range extended 0 to 100 %RH",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "Not measuring single shot mode 0.2 0.7 µA | Not measuring periodic 45 70 µA | Measuring 800 1500 µA | Average 2 5 µA",
+  "hallada": 0.75
+ },
+ {
+  "tipo": "sht31",
+  "donde": "protocolo",
+  "que": "Órdenes de disparo único (single shot): ",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "e.g. 0x2C06: high repeatability measurement with clock stretching enabled",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "protocolo",
+  "que": "Trama de lectura de 6 bytes: 2 bytes de ",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "send two bytes of data (temperature) followed by one byte CRC checksum and another two bytes of data (relative humidity) followed by one byte CRC checksum.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "protocolo",
+  "que": "CRC-8: polinomio 0x31 (x^8 + x^5 + x^4 +",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "Name CRC-8 | Width 8 bit | Polynomial 0x31 (x8 + x5 + x4 + 1) | Initialization 0xFF | Final XOR 0x00",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "protocolo",
+  "que": "Fórmulas de conversión: RH = 100 * S_RH ",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "RH = 100 * S_RH / (2^16 - 1) | T[°C] = -45 + 175 * S_T / (2^16 - 1)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sht31",
+  "donde": "protocolo",
+  "que": "Tiempos de medida: baja 2,5 ms typ (4 ma",
+  "url": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf",
+  "http": "200",
+  "cita": "tMEAS,l 2.5 4 ms | tMEAS,m 4.5 6 ms | tMEAS,h 12.5 15 ms",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "Interface | PH2.0-3P",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "It has an on-board voltage regulator (3.3~5.5V), perfect for 3.3V/5V low-voltage MCUs.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "pines",
+  "que": "AOUT",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "Output Voltage | 0 ~ 3.0VDC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "Operating Voltage | 3.3 ~ 5.5 VDC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "Operating Current | 5mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "cifras",
+  "que": "sensor.outs[0].volts (rango de salida)",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "Output Voltage | 0 ~ 3.0VDC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "cifras",
+  "que": "size (X, Y)",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "Dimensions | 3.86 x 0.905 inches (L x W)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "Weight | 15g",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_capacitive",
+  "donde": "protocolo",
+  "que": "Calibración analógica de dos puntos (air",
+  "url": "https://wiki.dfrobot.com/sen0193",
+  "http": "200",
+  "cita": "This project provides code to calibrate the Capacitive Soil Moisture Sensor by reading its analog output when exposed to air and water. Users will learn how to determine the sensor's dry (AirValue) and wet (WaterValue) boundary values for subsequent soil moisture detection.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "Diagrama 'Connection Pins Assignment': VCC | GND | Switching Signal Output (DO) | Analog Signal Output (AO)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "Diagrama 'Connection Pins Assignment': VCC | GND | Switching Signal Output (DO) | Analog Signal Output (AO)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "pines",
+  "que": "DO",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "If the soil humidity exceeds a certain predefined threshold value, the modules outputs LOW, otherwise it outputs HIGH.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "pines",
+  "que": "AO",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "When the soil is: Wet: the output voltage decreases. Dry: the output voltage increases.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "Operating Voltage: 3.3V~5Vdc.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "cifras",
+  "que": "LM393 Supply Voltage (chip comparador)",
+  "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "http": "200",
+  "cita": "Family Comparison Table — LM393: Supply Voltage 2 to 30 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "cifras",
+  "que": "LM393 Total Supply Current (chip comparador solo)",
+  "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "http": "200",
+  "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "cifras",
+  "que": "size (placa comparadora + sonda)",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "Panel PCB Dimension: 3cm x 1.5cm. Soil Probe Dimension: 6cm x 3cm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "cifras",
+  "que": "cable entre sonda y placa",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "Cable Length: ~21cm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "cifras",
+  "que": "mass_g (peso de envío tienda)",
+  "url": "https://handsontec.com/index.php/product/soil-moisture-sensor-module/",
+  "http": "200",
+  "cita": "Additional information | Weight | 0.03 kg",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "soil_resistive",
+  "donde": "protocolo",
+  "que": "Polaridad de salidas AO y DO",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+  "http": "200",
+  "cita": "The output can be a digital signal (D0) LOW or HIGH, depending on the water content. If the soil humidity exceeds a certain predefined threshold value, the modules outputs LOW, otherwise it outputs HIGH. The threshold value for the digital signal can be adjusted using the on-board potentiometer. The output can be a analog signal and so you’ll get a value between 0 and 1023.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "pines",
+  "que": "M1",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Cable Length: 18 cm | Connection type: Bare wire",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "pines",
+  "que": "M2",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Cable Length: 18 cm | Connection type: Bare wire",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "cifras",
+  "que": "solenoid.volts",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Rated Voltage: DC 12V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "cifras",
+  "que": "solenoid.ohms (corriente nominal implícita)",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Rated Voltage: DC 12V | Rated Current: 300 mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "cifras",
+  "que": "solenoid.stroke_mm",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Force&Stroke: 5 N/10 mm",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "cifras",
+  "que": "solenoid.force_N",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Force: 5N / 0.5Kg / 1.1LB",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "cifras",
+  "que": "size (cuerpo y émbolo)",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Body Size: 30 x 13 x 15 mm (L*W*H) | Plunger Bar Size(Dia.xL): 6 x 60 mm | Mounting Hole Diameter: 3 mm",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "solenoid_jf0530b",
+  "donde": "protocolo",
+  "que": "Uso intermitente: activar solo unos segu",
+  "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+  "http": "200",
+  "cita": "Warning: solenoids should only be activated for a few seconds at a time to avoid overheating!",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "pines",
+  "que": "AO",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+  "http": "200",
+  "cita": "Analog output: Direct measured value of the sensor unit ... Please note: The signal is inverted. If a high value is measured, this results in a lower voltage value at the analog output.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+  "http": "200",
+  "cita": "Pin assignment | Arduino Sensor | 5 V +V | GND GND | Pin 3 Digital Signal | Pin A0 Analog Signal",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+  "http": "200",
+  "cita": "Pin assignment | Raspberry Pi Sensor | GPIO 24 [Pin 18] Digital Signal | 3,3 V [Pin 1] +V | GND [Pin 6] GND",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "pines",
+  "que": "DO",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+  "http": "200",
+  "cita": "This means that the sensor emits a digital high signal as soon as a threshold value set by the user on the rotary potentiometer is exceeded.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+  "http": "200",
+  "cita": "Arduino: 5 V -> +V ... Raspberry Pi: 3,3 V [Pin 1] -> +V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "cifras",
+  "que": "LM393 Supply Voltage (chip comparador)",
+  "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "http": "200",
+  "cita": "Family Comparison Table — LM393: Supply Voltage 2 to 30 V",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "cifras",
+  "que": "LM393 Total Supply Current (chip comparador solo)",
+  "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "http": "200",
+  "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "sound_ky037",
+  "donde": "protocolo",
+  "que": "Funcionamiento del comparador LM393 y po",
+  "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+  "http": "200",
+  "cita": "The comparator compares the measured value of the sensor with the value set on the rotary potentiometer and outputs a logical high signal on the digital pin and LED L1 if the value on the rotary potentiometer is exceeded. Please note: The signal is inverted. If a high value is measured, this results in a lower voltage value at the analog output.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "pines",
+  "que": "AZUL",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "1、Blue (diagrama de bobinas del motor, junto a 3、Yellow en el mismo devanado)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "pines",
+  "que": "ROSA",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "2、Pink (diagrama de bobinas del motor, junto a 4、Orange en el mismo devanado)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "pines",
+  "que": "AMARILLO",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "3、Yellow (diagrama de bobinas del motor, junto a 1、Blue en el mismo devanado)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "pines",
+  "que": "NARANJA",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "4、Orange (diagrama de bobinas del motor, junto a 2、Pink en el mismo devanado)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "pines",
+  "que": "ROJO",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "5、Red (diagrama de bobinas conectado al punto central de ambos devanados)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "name (tensión nominal)",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "Rated voltage : 5VDC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "stepper.ohms",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "DC resistance 50Ω±7%(25℃)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "stepper.torque_Nm",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "In-traction Torque >34.3mN.m(120Hz) | Self-positioning Torque >34.3mN.m",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "stepper.max_hz",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "Idle In-traction Frequency > 600Hz | Idle Out-traction Frequency > 1000Hz",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "stepper.steps (relación de reducción)",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "Speed Variation Ratio 1/64 | Stride Angle 5.625°/64",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "stepper.steps (confirmación 4096 medios pasos en librería)",
+  "url": "https://www.gotronic.fr/pj2-manuel-utilisateur-4140.pdf",
+  "http": "200",
+  "cita": "//One full rotation contains 4096 steps",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "stepper.steps (despiece real de engranajes)",
+  "url": "https://cookierobotics.com/042/",
+  "http": "200",
+  "cita": "From tooth counts above, gear ratio was found to be 1/64. ... The rotor made a full rotation in exactly 32 button presses.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "cifras",
+  "que": "size (diámetro cuerpo y separación de orejas)",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "Plano mecánico: Ø28, 35±0.2, 19, 10±0.5, 6±0.2, Ø5 0/-0.1, 3 0/-0.1, 8, 7, 17, 230±10, 250±10",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "protocolo",
+  "que": "Secuencia full-step (dos bobinas activas",
+  "url": "https://cookierobotics.com/042/",
+  "http": "200",
+  "cita": "The current flows in the order: yellow+orange, yellow+pink, pink+blue, blue+orange, and repeat (GHFE).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "protocolo",
+  "que": "Secuencia wave drive (una bobina activa)",
+  "url": "https://cookierobotics.com/042/",
+  "http": "200",
+  "cita": "The current flows in the order: yellow, pink, blue, orange, and repeat (CBDA).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "protocolo",
+  "que": "Secuencia half-step de 8 estados (64 med",
+  "url": "https://cookierobotics.com/042/",
+  "http": "200",
+  "cita": "The current flows in the order: CHBFDEAG and repeat. ... The rotor made a full rotation in exactly 64 button presses.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_28byj48",
+  "donde": "protocolo",
+  "que": "Conector JST XHP-5, cable AWG #26 UL 106",
+  "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+  "http": "200",
+  "cita": "AWG#26 UL 1061X5 | JST XHP-5(白) | 250±10",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "pines",
+  "que": "A+",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "Wiring Diagram: BI-POLAR(4LEADS): BLK 黑 A, GRN 绿 Ā",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "pines",
+  "que": "A-",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "Wiring Diagram: BI-POLAR(4LEADS): BLK 黑 A, GRN 绿 Ā",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "pines",
+  "que": "B+",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "Wiring Diagram: BI-POLAR(4LEADS): RED 红 B, BLU 蓝 B̄",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "pines",
+  "que": "B-",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "Wiring Diagram: BI-POLAR(4LEADS): RED 红 B, BLU 蓝 B̄",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "cifras",
+  "que": "stepper.steps",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "17HS4401 | Step Angle (deg): 1.8 | Motor Length (mm): 40 | Rated Current (A): 1.7 | Phase Resistance (ohm): 1.5 | Phase Inductance (mH): 2.8 | Holding Torque (N.cm Min): 40 | Detent Torque (N.cm Max): 2.2 | Rotor Inertia (g.cm²): 54 | Lead Wire (No.): 4 | Motor Weight (g): 280",
+  "hallada": 0.09
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "cifras",
+  "que": "stepper.ohms",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "17HS4401 | Phase Resistance (ohm): 1.5",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "cifras",
+  "que": "stepper.torque_Nm",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "17HS4401 | Holding Torque (N.cm Min): 40",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "cifras",
+  "que": "stepper.torque_Nm (variante 17HS4401S)",
+  "url": "https://www.handsontec.com/dataspecs/17HS4401S.pdf",
+  "http": "200",
+  "cita": "Holding Torque: 43Ncm. | Phase Voltage: 2.6Vdc. | Phase Current: 1.7A. | Resistance/Phase: 1.5Ω ±10%.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "cifras",
+  "que": "mass_g",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "17HS4401 | Motor Weight (g): 280",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "cifras",
+  "que": "size (cuerpo y brida)",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "Dimensions: unit=mm | 42.3Max | 31±0.1 | L Max = 40 | 24±0.5 | Ø5 0/-0.012 | Ø22 0/-0.033 | 4-M3 DEEP 4.5MIN | 300 | AWG26 UL1007",
+  "hallada": 0.33
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "cifras",
+  "que": "inercia del rotor (no modelada en ficha)",
+  "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+  "http": "200",
+  "cita": "17HS4401 | Rotor Inertia (g.cm²): 54",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "protocolo",
+  "que": "Configuración bipolar de 2 fases y 4 hil",
+  "url": "https://www.handsontec.com/dataspecs/17HS4401S.pdf",
+  "http": "200",
+  "cita": "Number of Phase: 2. | Phase Voltage: 2.6Vdc. | Phase Current: 1.7A. | Inductance: 2.8mH ±20% (1KHz).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "stepper_nema17",
+  "donde": "protocolo",
+  "que": "Esquema de conexión 4 hilos: BLK y GRN s",
+  "url": "https://www.handsontec.com/dataspecs/17HS4401S.pdf",
+  "http": "200",
+  "cita": "Connection: BLK --- GRN (bobina 1), RED --- BLU (bobina 2)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "pines",
+  "que": "LED",
+  "url": "https://learn.adafruit.com/adafruit-color-sensors/assembly-and-wiring",
+  "http": "200",
+  "cita": "To control the LED (Breakout version only) - The LED pin can be pulled low to turn off the LED.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "pines",
+  "que": "INT",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "5 INT Output Interrupt - open drain (active low).",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "6 SDA Input/Output I2C serial data I/O terminal - serial data I/O for I2C.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "pines",
+  "que": "SCL",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "2 SCL Input I2C serial clock input terminal - clock signal for I2C serial data",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "pines",
+  "que": "3V3",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "1 VDD Supply voltage | TCS34725 (I2C VBUS = VDD) 2.7 3 3.6 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "3 GND Power supply ground. All voltages are referenced to GND",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "pines",
+  "que": "VIN",
+  "url": "https://learn.adafruit.com/adafruit-color-sensors/assembly-and-wiring",
+  "http": "200",
+  "cita": "Arduino Wiring: Connect jumpers from: 5v -> VIN (red wire)",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "cifras",
+  "que": "sensor.address",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "TCS34725 | 0x29 | FN-6 | I2C VBUS = VDD Interface | TCS34725FN",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "cifras",
+  "que": "pins.VIN.min / max (chip VDD)",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "VDD Supply voltage TCS34725 (I2C VBUS = VDD) 2.7 3 3.6 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "IDD Supply current: Active 235 330 µA | Wait state 65 µA | Sleep state - no I2C activity 2.5 10 µA",
+  "hallada": 0.67
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "cifras",
+  "que": "figures (ID 0x44)",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "ID Register (0x12): 0x44 = TCS34725 | 0x4D = TCS34727",
+  "hallada": 0.5
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "protocolo",
+  "que": "Registro COMMAND con bit 7 = 1; bits 6:5",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "Figure 24: Register Set: 0x00 ENABLE | 0x01 ATIME | 0x0F CONTROL | 0x12 ID | 0x13 STATUS | 0x14..0x1B CDATAL..BDATAH",
+  "hallada": 0.6
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "protocolo",
+  "que": "Tiempo de integración: Integration Time ",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "Integration Time = 2.4 ms × (256 − ATIME) | Max RGBC Count = (256 − ATIME) × 1024 up to a maximum of 65535",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tcs34725",
+  "donde": "protocolo",
+  "que": "Frecuencia I2C hasta 400 kHz (fast mode)",
+  "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+  "http": "200",
+  "cita": "f(SCL) Clock frequency (I2C only) 0 400 kHz",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "pines",
+  "que": "CLK",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "CLK | Clock input | 18 | It is used for data input and output at rising edge.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "pines",
+  "que": "DIO",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "DIO | Data input/output | 17 | It is used for serial data input and output. ... Once one bit is transferred, one ACK is generated at failing edge of the 8th clock inside the chip.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "VDD | Logic Supply | 16 | Anode power connection",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "GND | logic ground | 1 | Grounding connection",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "cifras",
+  "que": "pins.VCC.min / max (placa Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+  "http": "200",
+  "cita": "Voltage 3.3 5.0 5.5 VDC",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "cifras",
+  "que": "sensor.idle_mA (chip sin carga / placa Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+  "http": "200",
+  "cita": "Current 0.2 27 80 mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "cifras",
+  "que": "mass_g (placa Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+  "http": "200",
+  "cita": "Net Weight 7±1 g",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "cifras",
+  "que": "size (placa Grove)",
+  "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+  "http": "200",
+  "cita": "Dimensions 42x24x14 mm",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "protocolo",
+  "que": "Interfaz serie de dos hilos (no es I2C, ",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "Microprocessor data realize the communication with TM1637 by means of two–wire bus interface (Note: The communication method is not equal to 12C bus protocol totally because there is no slave address). ... an answering signal ACK is generated inside the chip to lower the DIO pin at the failing edge of the 8th clock.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "protocolo",
+  "que": "Direcciones de registro de pantalla C0H ",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "6 bytes units of address from C0H to C5H ... B7 B6 Command: 0 1 Data command setting | 1 0 Display and control command setting | 1 1 Address command setting",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "protocolo",
+  "que": "8 niveles de brillo ajustables por ancho",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "Pulse width is set as 1/16 ... 14/16 ... Display OFF (0) / Display ON (1) ... Maximum clock frequency Fmax 500 KHz",
+  "hallada": 0.67
+ },
+ {
+  "tipo": "tm1637",
+  "donde": "protocolo",
+  "que": "Corriente dinámica del chip sin carga y ",
+  "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+  "http": "200",
+  "cita": "dynamic current loss IDDdyn - - 5 mA Non-loaded, display OFF",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+  "http": "200",
+  "cita": "Diagrama 'Pin Function Assignment': VCC | GND | DO (con serigrafía VCC GND DO en el reverso de la PCB)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+  "http": "200",
+  "cita": "Diagrama 'Pin Function Assignment': VCC | GND | DO (con serigrafía VCC GND DO en el reverso de la PCB)",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "pines",
+  "que": "DO",
+  "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+  "http": "200",
+  "cita": "When there is no vibration this module gives logic LOW output. When it feels vibration then output of this module goes to logic HIGH.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max",
+  "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+  "http": "200",
+  "cita": "Operating Voltage: (3.3~5)Vdc.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://components101.com/sensors/sw-420-vibration-sensor-module",
+  "http": "200",
+  "cita": "Operating Current: 15mA",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "cifras",
+  "que": "LM393 Total Supply Current (chip comparador solo)",
+  "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "http": "200",
+  "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "cifras",
+  "que": "size (PCB sin pines)",
+  "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+  "http": "200",
+  "cita": "Module Dimension: 32mm x 14mm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vibration_sw420",
+  "donde": "protocolo",
+  "que": "Contacto normalmente cerrado (NC) y lect",
+  "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+  "http": "200",
+  "cita": "Default Output: Normally Close (NC). Output: Digital D0. ... long measurement=pulseIn (vibr_Pin, HIGH); //wait for the pin to get HIGH and returns measurement",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "pines",
+  "que": "VIN",
+  "url": "https://www.pololu.com/product/2490",
+  "http": "200",
+  "cita": "VIN: This is the main 2.8 V to 5.5 V power supply connection. The SCL and SDA level shifters pull the I2C lines high to this level.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "2 AVSSVCSEL Ground | 3 GND | 4 GND2 | 6 GND3 | 12 GND4",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "pines",
+  "que": "SCL",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "10 SCL Digital input I2C serial clock input",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "pines",
+  "que": "SDA",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "9 SDA Digital input/output I2C serial data",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "pines",
+  "que": "GPIO1",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "7 GPIO1 Digital output Interrupt output. Open drain output",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "pines",
+  "que": "XSHUT",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "5 XSHUT Digital input Xshutdown pin, active low",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "cifras",
+  "que": "sensor.address",
+  "url": "https://www.pololu.com/product/2490",
+  "http": "200",
+  "cita": "The sensor's 7-bit slave address defaults to 0101001b on power-up.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "cifras",
+  "que": "pins.VIN.min / max (chip AVDD)",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "Voltage (AVDD) 2.6 2.8 3.5 V",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "cifras",
+  "que": "pins.VIN.min / max (portadora Pololu)",
+  "url": "https://www.pololu.com/product/2490",
+  "http": "200",
+  "cita": "The VIN pin should be connected to a 2.8 V to 5.5 V source",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "cifras",
+  "que": "sensor.idle_mA",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "Active ranging average consumption (including VCSEL) — 19 — mA | HW STANDBY 3 5 7 µA | SW STANDBY (2V8 mode) 4 6 9 µA",
+  "hallada": 0.33
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "cifras",
+  "que": "about (alcance máximo)",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "Measures absolute range up to 2 m",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "protocolo",
+  "que": "Dirección I2C por defecto: 8 bits escrit",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "The I2C bus has a maximum speed of 400 kbits/s and uses a default device address of 0x52. ... 0 1 0 1 0 0 1 R/W",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "protocolo",
+  "que": "Registros de referencia para validar el ",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "Table 5. Reference registers: 0xC0 0xEE | 0xC1 0xAA | 0xC2 0x10 | 0x51 0x0099 | 0x61 0x0000",
+  "hallada": 0.8
+ },
+ {
+  "tipo": "vl53l0x",
+  "donde": "protocolo",
+  "que": "Presupuesto temporal típico por medida =",
+  "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "http": "200",
+  "cita": "The typical timing budget for a range is 33 ms ... The actual range measurement takes 23 ms ... The minimum range measurement period is 8 ms.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "pines",
+  "que": "S",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "1 S (Signal) pin is an analog output that will be connected to one of the analog inputs on your Arduino.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "pines",
+  "que": "VCC",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "2 + (VCC) pin supplies power for the sensor. It is recommended to power the sensor with between 3.3V – 5V. Please note that the analog output will vary depending on what voltage is provided for the sensor.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "pines",
+  "que": "GND",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "3 - (GND) is a ground connection.",
+  "hallada": 0.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "cifras",
+  "que": "pins.VCC.min / pins.VCC.max",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "Operating Voltage: 3~5Vdc.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "cifras",
+  "que": "size (X, Y)",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "Dimensions: 20x60 mm. Detection Area: 40mmx16mm. Mounting Holes: 2xM3.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "cifras",
+  "que": "zona de detección",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "Detection Area: 40mmx16mm.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "protocolo",
+  "que": "Salida analógica dependiente de VCC y re",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "Having power applied to the probe constantly speeds the rate of corrosion significantly. To overcome this, we recommend that you do not power the sensor constantly, but power it only when you take the readings.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "water_level",
+  "donde": "protocolo",
+  "que": "Valor en seco (0) y escalado con VCC",
+  "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+  "http": "200",
+  "cita": "You should see a value 0 when the sensor is not touching anything.",
+  "hallada": 1.0
+ },
+ {
+  "tipo": "water_pump",
+  "donde": "pines",
+  "que": "M1",
+  "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+  "http": "HTTPError 429",
+  "cita": "Simple two-wire power interface | Wire Length: 150–200 mm",
+  "hallada": 0
+ },
+ {
+  "tipo": "water_pump",
+  "donde": "pines",
+  "que": "M2",
+  "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+  "http": "HTTPError 429",
+  "cita": "Simple two-wire power interface",
+  "hallada": 0
+ },
+ {
+  "tipo": "water_pump",
+  "donde": "cifras",
+  "que": "motor.min_V / motor.max_V",
+  "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+  "http": "HTTPError 429",
+  "cita": "Operating Voltage: 2.5–6V DC",
+  "hallada": 0
+ },
+ {
+  "tipo": "water_pump",
+  "donde": "cifras",
+  "que": "motor.idle_mA (corriente de trabajo)",
+  "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+  "http": "HTTPError 429",
+  "cita": "Working Current: 130–220 mA | Power Consumption: 0.4–1.5 W",
+  "hallada": 0
+ },
+ {
+  "tipo": "water_pump",
+  "donde": "cifras",
+  "que": "size (diámetro, largo, alto)",
+  "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+  "http": "HTTPError 429",
+  "cita": "Pump Diameter: 24 mm | Pump Length: 45 mm | Pump Height: 33 mm | Outlet Outer Diameter: 7.5 mm | Outlet Inner Diameter: 4.7 mm",
+  "hallada": 0
+ },
+ {
+  "tipo": "water_pump",
+  "donde": "cifras",
+  "que": "caudal y altura (no modelados en ficha)",
+  "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+  "http": "HTTPError 429",
+  "cita": "Flow Rate: 80–120 L/h | Maximum Head: 40–110 cm",
+  "hallada": 0
+ },
+ {
+  "tipo": "water_pump",
+  "donde": "protocolo",
+  "que": "Solo funcionamiento sumergido; motor sin",
+  "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+  "http": "HTTPError 429",
+  "cita": "Pump Type: Brushless DC Magnetic Drive | Operating Mode: Submersible Only | Continuous Life: Up to 500 hours",
+  "hallada": 0
+ }
+]

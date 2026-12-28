@@ -5,6 +5,7 @@
  "about": "Una corriente pequeña en B deja pasar otra mayor de C a E. Pon una resistencia en la base. Patas C, B, E mirando la cara plana, como el P2N2222A de onsemi: otros 2N2222 las llevan al revés, míralo en su hoja. Origen en el centro de la base; la cara plana mira a -Y y las patas bajan hacia -Z.",
  "size": [4.6, 3.6, 8.6],
  "mass_g": 0.2,
+ "solid": true,
  "rest": 4.0,
  "exit": [0, 0, -1],
  "pins": {

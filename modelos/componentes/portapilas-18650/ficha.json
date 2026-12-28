@@ -1,0 +1,137 @@
+{
+ "componente": "portapilas de dos celdas 18650 en serie con cables",
+ "unidades": "mm",
+ "origen": "centro de la base, cara inferior (z = 0); celdas tumbadas a lo largo de X, cables salen por -X",
+ "medidas": {
+  "cuerpo": [
+   77.0,
+   40.0,
+   21.0
+  ],
+  "base_grosor": 2.0,
+  "pared_extremo": 3.0,
+  "paso_entre_celdas": 19.5,
+  "hueco_de_celda": {
+   "largo_interior": 71.0,
+   "diametro": 18.6
+  },
+  "agujero_diametro": 3.2
+ },
+ "limites": [
+  [
+   "x",
+   -46.0,
+   39.2
+  ],
+  [
+   "y",
+   -20.2,
+   20.2
+  ],
+  [
+   "z",
+   -0.05,
+   21.2
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "POS": {
+   "en": [
+    -45.0,
+    -3.5,
+    5.0
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "NEG": {
+   "en": [
+    -45.0,
+    3.5,
+    5.0
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "celda_1": {
+   "en": [
+    0,
+    -9.75,
+    11.4
+   ],
+   "mira": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "celda_2": {
+   "en": [
+    0,
+    9.75,
+    11.4
+   ],
+   "mira": [
+    1,
+    0,
+    0
+   ]
+  },
+  "tornillo_1": {
+   "en": [
+    -20.0,
+    0,
+    2.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    20.0,
+    0,
+    2.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "dimensiones nominales portapilas 2x18650": "https://www.mouser.com/ProductDetail/MPD-Memory-Protection-Devices/BH-18650-W2"
+ },
+ "estimado": [
+  "geometría exacta de nervios laterales, puente serie exterior y largo abreviado de cables (salen hasta x = -45 mm para encuadre; los reales suelen llevar ~150 mm)",
+  "posición de los dos taladros M3 centrales en x = ±20 mm",
+  "datos 18650 en serie y materiales (la dirección que citaba no existe: sin verificar)"
+ ]
+}

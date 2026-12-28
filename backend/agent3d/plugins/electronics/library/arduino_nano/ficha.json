@@ -5,6 +5,7 @@
  "about": "ATmega328P a 16 MHz en formato compacto con dos tiras macho soldadas hacia abajo (paso 2,54 mm, separación 15,24 mm). Origen en el centro de la placa, cara inferior; el Mini-USB mira a -X y los pines miran a -Z.",
  "size": [45.0, 18.0, 12.2],
  "mass_g": 7,
+ "solid": true,
  "exit": [0, 0, -1],
  "props": {},
  "joined": [["GND", "GND2"], ["RST", "RST2"]],

@@ -1,0 +1,35 @@
+{
+ "name": "Humedad de suelo resistivo (FC-28)",
+ "kind": "sensor",
+ "about": "Dos puntas metálicas con su placa comparadora. AO baja al mojarse la tierra y DO cae a 0 al pasar del umbral de su tornillo.",
+ "size": [41.0, 68.1, 7.5],
+ "mass_g": 12,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 1, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 15, "outs": [{"pin": "AO", "prop": "moisture", "volts": [1.0, 0.3], "of_supply": true}, {"pin": "DO", "prop": "moisture", "above": "threshold", "level": 0}]},
+ "props": {
+  "moisture": {"default": 30, "min": 0, "max": 100, "unit": "%", "text": "Humedad de la tierra"},
+  "threshold": {"default": 50, "min": 0, "max": 100, "unit": "%", "text": "Tornillo: humedad a la que cambia DO"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [8.19, 28.0, 2.87], "min": 3.3, "max": 5.5},
+  "GND": {"role": "ground", "at": [10.73, 28.0, 2.87]},
+  "DO": {"role": "data", "at": [13.27, 28.0, 2.87]},
+  "AO": {"role": "data", "at": [15.81, 28.0, 2.87]}
+ },
+ "figures": [
+  {"what": "Tensiones y sentido", "value": "AO baja y DO pasa a 0 con la tierra mojada; la forma de la curva es inventada", "assumed": true},
+  {"what": "Consumo", "value": "15 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "VCC, GND, DO, AO. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true},
+  {"what": "Pin DO", "value": "De tienda, no oficial: Pin 3 de la placa comparadora: salida digital de conmutación (baja a LOW cuando la humedad supera el umbral) (pág. 3)", "source": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf"},
+  {"what": "Pin AO", "value": "De tienda, no oficial: Pin 4 de la placa comparadora: salida analógica (baja con la tierra mojada, sube con la tierra seca) (pág. 3)", "source": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf"},
+  {"what": "Cifra pins.VCC.min / pins.VCC.max", "value": "De tienda, no oficial: [3.3, 5.0] V (pág. 1)", "source": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf"},
+  {"what": "Cifra size (placa comparadora + sonda)", "value": "De tienda, no oficial: Panel PCB: 32 x 14 mm (p. 2) / 3 x 1.5 cm (p. 1); Probe: 60 x 20 mm (p. 2) / 6 x 3 cm (p. 1) mm (pág. 1)", "source": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf"},
+  {"what": "Cifra cable entre sonda y placa", "value": "De tienda, no oficial: 200 (p. 2) / ~210 (p. 1) mm (pág. 1)", "source": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf"},
+  {"what": "Cifra mass_g (peso de envío tienda)", "value": "De tienda, no oficial: 30 g", "source": "https://handsontec.com/index.php/product/soil-moisture-sensor-module/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Polaridad de salidas AO y DO (pág. 3)", "source": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf"}
+ ]
+}

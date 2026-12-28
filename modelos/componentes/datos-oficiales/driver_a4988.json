@@ -1,0 +1,205 @@
+{
+  "tipo": "driver_a4988",
+  "pines": [
+    {
+      "nombre": "EN",
+      "que_es": "Habilitación de salidas (ENABLE)",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "The A4988 has three different inputs for controlling its many power states: RST , SLP , and EN . For details about these power states, see the datasheet.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "MS1",
+      "que_es": "Selección de micropaso 1 con pull-down interno de 100 kΩ",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance.",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "MS2",
+      "que_es": "Selección de micropaso 2 con pull-down interno de 50 kΩ",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance.",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "MS3",
+      "que_es": "Selección de micropaso 3 con pull-down interno de 100 kΩ",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance.",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "RST",
+      "que_es": "Reinicio del traductor (flotante en la placa Pololu; suele puentearse con SLP si no se controla)",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "Please note that the RST pin is floating; if you are not using the pin, you can connect it to the adjacent SLP pin",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "SLP",
+      "que_es": "Modo reposo (SLEEP)",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "The A4988 has three different inputs for controlling its many power states: RST , SLP , and EN .",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "STEP",
+      "que_es": "Entrada de pulsos de paso: cada flanco de subida avanza un micropaso",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "When a step command signal occurs on the STEP input, the translator automatically sequences the DACs to the next level and current polarity.",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DIR",
+      "que_es": "Entrada de dirección de giro",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "MS1, MS2, MS3, RESET, or DIR",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VMOT",
+      "que_es": "Alimentación de potencia del motor (VBB: 8 a 35 V en placa Pololu)",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "a motor supply voltage (8 – 35 V) to be connected across VMOT and GND.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa de potencia",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "a motor supply voltage (8 – 35 V) to be connected across VMOT and GND.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "2B",
+      "que_es": "Salida puente 2B (OUT2B) hacia bobina 2 del motor",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "OUT1A OUT1B OUT2A OUT2B",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "2A",
+      "que_es": "Salida puente 2A (OUT2A) hacia bobina 2 del motor",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "OUT1A OUT1B OUT2A OUT2B",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "1A",
+      "que_es": "Salida puente 1A (OUT1A) hacia bobina 1 del motor",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "OUT1A OUT1B OUT2A OUT2B",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "1B",
+      "que_es": "Salida puente 1B (OUT1B) hacia bobina 1 del motor",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "OUT1A OUT1B OUT2A OUT2B",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VDD",
+      "que_es": "Alimentación lógica (3 a 5,5 V)",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "The driver requires a logic supply voltage (3 V to 5.5 V) to be connected across the VDD and GND pins",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND2",
+      "que_es": "Masa lógica",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "The driver requires a logic supply voltage (3 V to 5.5 V) to be connected across the VDD and GND pins",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VMOT.min / max",
+      "valor_ficha": "8 a 35",
+      "valor_fuente": "8 a 35 (chip VBB máx. 35 V)",
+      "unidad": "V",
+      "url": "https://www.pololu.com/product/1182",
+      "cita": "It operates from 8 V to 35 V and can deliver up to approximately 1 A per phase without a heat sink or forced air flow (it is rated for 2 A per coil with sufficient additional cooling).",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "pins.VDD.min / max",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "3 a 5.5 (límite absoluto chip VDD: -0.3 a 5.5 V)",
+      "unidad": "V",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "Logic Supply Voltage VDD –0.3 to 5.5 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.current.max",
+      "valor_ficha": 2,
+      "valor_fuente": "±2 A (chip) / ~1 A por fase sin disipador (placa Pololu)",
+      "unidad": "A",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "output drive capacity of up to 35 V and ±2 A",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepdriver.idle_mA",
+      "valor_ficha": 8,
+      "valor_fuente": "IDD máx 8 mA (fPWM < 50 kHz) / 5 mA (salidas off); IBB máx 4 mA (fPWM < 50 kHz) / 2 mA (salidas deshab.)",
+      "unidad": "mA",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "Motor Supply Current IBB fPWM < 50 kHz – – 4 mA | Operating, outputs disabled – – 2 mA | Logic Supply Current IDD fPWM < 50 kHz – – 8 mA | Outputs off – – 5 mA",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 3,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en el texto extraído de la página de Pololu 1182 ni en la hoja de Allegro",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Tabla de resolución de micropasos (MS1, MS2, MS3): LLL entero (2 Phase), HLL 1/2 (1-2 Phase), LHL 1/4 (W1-2 Phase), HHL 1/8 (2W1-2 Phase), HHH 1/16 (4W1-2 Phase)",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "L L L Full Step 2 Phase | H L L Half Step 1-2 Phase | L H L Quarter Step W1-2 Phase | H H L Eighth Step 2W1-2 Phase | H H H Sixteenth Step 4W1-2 Phase",
+      "pagina": 6
+    },
+    {
+      "dato": "Resistencias pull-down internas: 100 kΩ en MS1 y MS3; 50 kΩ en MS2; tiempo mínimo de setup antes de STEP tD = 200 ns",
+      "url": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450",
+      "cita": "The MS1 and MS3 pins have a 100 kΩ pull-down resistance, and the MS2 pin has a 50 kΩ pull-down resistance. ... tD 200 ns",
+      "pagina": 7
+    }
+  ],
+  "discrepancias": [
+    "stepdriver.idle_mA en ficha es 8 mA; en la hoja de Allegro 8 mA es el máximo de la corriente lógica IDD con fPWM < 50 kHz (con salidas apagadas es máx. 5 mA, y además existe IBB de 2–4 mA en el lado del motor)."
+  ],
+  "no_encontrado": [
+    "mass_g (3 g) de la placa Pololu #1182."
+  ]
+}

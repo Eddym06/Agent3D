@@ -1,0 +1,161 @@
+{
+  "tipo": "stepper_28byj48",
+  "pines": [
+    {
+      "nombre": "AZUL",
+      "que_es": "Extremo 1 de la bobina inferior (terminal 1 del conector JST XHP-5).",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "1、Blue (diagrama de bobinas del motor, junto a 3、Yellow en el mismo devanado)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "ROSA",
+      "que_es": "Extremo 1 de la bobina superior (terminal 2 del conector JST XHP-5).",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "2、Pink (diagrama de bobinas del motor, junto a 4、Orange en el mismo devanado)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "AMARILLO",
+      "que_es": "Extremo 2 de la bobina inferior (terminal 3 del conector JST XHP-5).",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "3、Yellow (diagrama de bobinas del motor, junto a 1、Blue en el mismo devanado)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "NARANJA",
+      "que_es": "Extremo 2 de la bobina superior (terminal 4 del conector JST XHP-5).",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "4、Orange (diagrama de bobinas del motor, junto a 2、Pink en el mismo devanado)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "ROJO",
+      "que_es": "Toma central común de ambas bobinas (terminal 5 del conector JST XHP-5, +5 V).",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "5、Red (diagrama de bobinas conectado al punto central de ambos devanados)",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "name (tensión nominal)",
+      "valor_ficha": 5,
+      "valor_fuente": 5,
+      "unidad": "V DC",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "Rated voltage : 5VDC",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.ohms",
+      "valor_ficha": 50,
+      "valor_fuente": "50 ±7% (25 °C)",
+      "unidad": "Ω",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "DC resistance 50Ω±7%(25℃)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.torque_Nm",
+      "valor_ficha": 0.034,
+      "valor_fuente": ">0.0343",
+      "unidad": "N·m",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "In-traction Torque >34.3mN.m(120Hz) | Self-positioning Torque >34.3mN.m",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.max_hz",
+      "valor_ficha": 700,
+      "valor_fuente": ">600 (in-traction) / >1000 (out-traction)",
+      "unidad": "Hz",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "Idle In-traction Frequency > 600Hz | Idle Out-traction Frequency > 1000Hz",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.steps (relación de reducción)",
+      "valor_ficha": 2048,
+      "valor_fuente": "1/64, Stride Angle 5.625°/64 (4096 medios pasos; 2048 pasos enteros con relación 1:64)",
+      "unidad": "pasos/vuelta",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "Speed Variation Ratio 1/64 | Stride Angle 5.625°/64",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.steps (confirmación 4096 medios pasos en librería)",
+      "valor_ficha": 2048,
+      "valor_fuente": 4096,
+      "unidad": "medios pasos/vuelta",
+      "url": "https://www.gotronic.fr/pj2-manuel-utilisateur-4140.pdf",
+      "cita": "//One full rotation contains 4096 steps",
+      "pagina": 5,
+      "origen": "placa"
+    },
+    {
+      "campo": "stepper.steps (despiece real de engranajes)",
+      "valor_ficha": 2048,
+      "valor_fuente": 2048,
+      "unidad": "pasos enteros/vuelta (con relación 1/64 medida)",
+      "url": "https://cookierobotics.com/042/",
+      "cita": "From tooth counts above, gear ratio was found to be 1/64. ... The rotor made a full rotation in exactly 32 button presses.",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "size (diámetro cuerpo y separación de orejas)",
+      "valor_ficha": [42.2, 56.3, 29.1],
+      "valor_fuente": "Ø28 mm cuerpo, 35±0.2 mm entre taladros, 19 mm alto cuerpo, eje Ø5 mm (rebaje 3 mm) × 10±0.5 mm",
+      "unidad": "mm",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "Plano mecánico: Ø28, 35±0.2, 19, 10±0.5, 6±0.2, Ø5 0/-0.1, 3 0/-0.1, 8, 7, 17, 230±10, 250±10",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Secuencia full-step (dos bobinas activas) en sentido antihorario",
+      "url": "https://cookierobotics.com/042/",
+      "cita": "The current flows in the order: yellow+orange, yellow+pink, pink+blue, blue+orange, and repeat (GHFE).",
+      "pagina": null
+    },
+    {
+      "dato": "Secuencia wave drive (una bobina activa) en sentido antihorario",
+      "url": "https://cookierobotics.com/042/",
+      "cita": "The current flows in the order: yellow, pink, blue, orange, and repeat (CBDA).",
+      "pagina": null
+    },
+    {
+      "dato": "Secuencia half-step de 8 estados (64 medios pasos por vuelta del rotor, 4096 por vuelta del eje con reductora 1:64)",
+      "url": "https://cookierobotics.com/042/",
+      "cita": "The current flows in the order: CHBFDEAG and repeat. ... The rotor made a full rotation in exactly 64 button presses.",
+      "pagina": null
+    },
+    {
+      "dato": "Conector JST XHP-5, cable AWG #26 UL 1061 × 5, longitud 250±10 mm",
+      "url": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+      "cita": "AWG#26 UL 1061X5 | JST XHP-5(白) | 250±10",
+      "pagina": 1
+    }
+  ],
+  "discrepancias": [
+    "La ficha dice que el giro antihorario en full-step es 'amarillo+naranja, amarillo+rosa, rosa+azul, azul+naranja' y cita https://cookierobotics.com/042/; eso coincide con la fuente, pero el orden de 'stepper.order' en ficha.json es ['NARANJA', 'AMARILLO', 'ROSA', 'AZUL'] y la hoja de Kiatronics numera el conector como 1=Blue, 2=Pink, 3=Yellow, 4=Orange, 5=Red (bobina inferior: azul-amarillo; bobina superior: rosa-naranja).",
+    "La ficha indica 'la relación real suele ser 63,68', pero en https://cookierobotics.com/042/ (fuente citada por la propia ficha) el recuento de dientes dio exactamente 1/64 (y advierte que otros fabricantes venden 1/16). No se encontró 63,68 en ninguna de las dos fuentes leídas."
+  ],
+  "no_encontrado": [
+    "mass_g (34 g en la ficha): no figura en la hoja PDF de Kiatronics ni en el manual de Joy-IT ni en cookierobotics.com/042/.",
+    "Relación exacta 63,68:1 mencionada en la ficha: no aparece en las fuentes consultadas."
+  ]
+}

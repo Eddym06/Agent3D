@@ -1,0 +1,28 @@
+forgedown 1
+// @título: Motor paso a paso NEMA 17 (comprado), con su eje articulado
+// @montaje: Origen en la cara trasera; la cara de montaje está en z = 40 y el eje sale hacia +Z. Cuerpo de 42,3 × 42,3 mm; resalte de 22 mm. Deja sitio por -Y para el conector.
+// @caras: cuerpo.frente (cara de montaje), eje.salida (eje de 5 mm con un plano).
+// @tornillos: Cuatro M3 en un cuadrado de 31 mm, 4,5 mm de hondo.
+// @nota: La junta giro es su eje, sin topes. Une `drives` a ella con scale = 1, o con la reducción que le pongas.
+assembly "Motor NEMA 17" {
+  piece cuerpo "Motor NEMA 17" {
+    supply buy
+    material steel
+    weighs 272 g
+    caja    = add box [42.3, 42.3, 40] mm at [0, 0, 0] mm
+    resalte = add cylinder d 22 mm h 2 mm at [0, 0, 40] mm
+    tornillos = cut cylinder d 3 mm h 6 mm at [[-15.5, 15.5, 35.5], [15.5, 15.5, 35.5], [-15.5, -15.5, 35.5], [15.5, -15.5, 35.5]] mm
+    alojo   = cut cylinder d 5.6 mm h 14 mm at [0, 0, 30] mm
+    frente  = mount face dir z at [0, 0, 40] mm
+  }
+  piece eje "Eje del motor" {
+    supply buy
+    material steel
+    weighs 8 g
+    barra   = add cylinder d 5 mm h 33.5 mm at [0, 0, 30.5] mm
+    salida  = mount axis d 5 mm at [0, 0, 64] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 0, 42] mm axis z
+}

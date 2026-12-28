@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Sensor de color TCS34725 (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (20.4 × 20.4 × 9.82 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (-7.62, 7.62), (7.62, 7.62).
+assembly "Sensor de color TCS34725" {
+  piece cuerpo "Sensor de color TCS34725" {
+    supply buy
+    material abs
+    weighs 2 g
+    caja    = add box [20.4, 20.4, 9.82] mm at [0, 0, -0.72] mm
+    pasos   = cut cylinder d 3 mm h 11.82 mm at [[-7.62, 7.62, -1.72], [7.62, 7.62, -1.72]] mm
+    base    = mount face dir -z at [0, 0, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

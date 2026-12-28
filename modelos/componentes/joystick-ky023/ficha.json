@@ -1,0 +1,53 @@
+{
+  "componente": "Módulo de joystick analógico de dos ejes KY-023 con pulsador",
+  "unidades": "mm",
+  "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; componentes y palanca en +Z; 5 pines acodados saliendo hacia -X",
+  "medidas": {
+    "placa": [34.0, 26.0, 1.6],
+    "paso_pines": 2.54,
+    "caja_joystick": [16.0, 16.0, 12.2],
+    "capuchon_d": 25.0,
+    "altura_total": 31.5,
+    "agujeros_montaje_d": 3.0,
+    "angulo_inclinacion_max": 23
+  },
+  "limites": [
+    ["x", -25.0, 18.0],
+    ["y", -14.0, 14.0],
+    ["z", -2.2, 34.0]
+  ],
+  "nodos": {
+    "body": { "en": [0, 0, 0] },
+    "eje_x": { "en": [1.5, 0, 12.2] },
+    "eje_y": { "en": [1.5, 0, 12.2] }
+  },
+  "pines": {
+    "GND": { "en": [-23.4, 5.08, 4.14], "sale": [-1, 0, 0] },
+    "VCC": { "en": [-23.4, 2.54, 4.14], "sale": [-1, 0, 0] },
+    "VRx": { "en": [-23.4, 0.0, 4.14], "sale": [-1, 0, 0] },
+    "VRy": { "en": [-23.4, -2.54, 4.14], "sale": [-1, 0, 0] },
+    "SW": { "en": [-23.4, -5.08, 4.14], "sale": [-1, 0, 0] }
+  },
+  "marcas": {
+    "tornillo_1": { "en": [13.5, 9.5, 1.6], "mira": [0, 0, 1] },
+    "tornillo_2": { "en": [13.5, -9.5, 1.6], "mira": [0, 0, 1] },
+    "tornillo_3": { "en": [-10.5, 9.5, 1.6], "mira": [0, 0, 1] },
+    "tornillo_4": { "en": [-10.5, -9.5, 1.6], "mira": [0, 0, 1] }
+  },
+  "mueve": [
+    { "nodo": "eje_x", "gira": [1, 0, 0], "de": -23, "a": 23 },
+    { "nodo": "eje_y", "gira": [0, 1, 0], "de": -23, "a": 23 }
+  ],
+  "luces": [],
+  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+  "fuentes": {
+    "mecanismo RKJXV (ángulo 23° y 10k B103)": "https://tech.alpsalpine.com/e/products/detail/RKJXV122400R/",
+    "KY-023 PCB 34x26 mm y pines": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+    "KY-023 esquemático y funcionamiento": "https://manuals.plus/m/c80dc6b1be26119e96707b5f33fb2e75c965c42e8a03f1c7cb9b5c627f8474c0"
+  },
+  "estimado": [
+    "ubicación exacta de los cuatro agujeros de montaje de 3.0 mm",
+    "perfil ergonómico cóncavo del capuchón de goma Ø25 mm",
+    "tamaño exacto del pulsador táctil SW y recorrido de pistas"
+  ]
+}

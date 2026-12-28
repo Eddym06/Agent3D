@@ -1,0 +1,50 @@
+{
+ "componente": "motor paso a paso unipolar 28BYJ-48 de 5 V con reductora, orejas de montaje, eje de doble plano y conector de 5 hilos",
+ "unidades": "mm",
+ "origen": "centro de la carcasa cilíndrica en la cara trasera (z = 0); +Z hacia el eje de salida (cara frontal en z = 19 mm); orejas en el eje X; tapa azul de cables en -Y y eje desplazado +8 mm en +Y",
+ "medidas": {
+  "diametro_cuerpo": 28.0,
+  "alto_cuerpo": 19.0,
+  "distancia_orejas": 35.0,
+  "diametro_agujero_oreja": 4.2,
+  "ancho_tapa_cables": 14.6,
+  "saliente_tapa_cables": 3.0,
+  "desplazamiento_eje_y": 8.0,
+  "diametro_casquillo": 9.0,
+  "alto_casquillo": 1.5,
+  "diametro_eje": 5.0,
+  "entrecaras_eje": 3.0,
+  "largo_eje_desde_cara": 10.0,
+  "paso_conector": 2.54
+ },
+ "limites": [["x", -21.5, 21.5], ["y", -48.0, 15.0], ["z", -0.5, 29.5]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "eje": { "en": [0, 8, 20.55] }
+ },
+ "pines": {
+  "AZUL": { "en": [-5.08, -42.0, 4.0], "sale": [0, -1, 0] },
+  "ROSA": { "en": [-2.54, -42.0, 4.0], "sale": [0, -1, 0] },
+  "AMARILLO": { "en": [0, -42.0, 4.0], "sale": [0, -1, 0] },
+  "NARANJA": { "en": [2.54, -42.0, 4.0], "sale": [0, -1, 0] },
+  "ROJO": { "en": [5.08, -42.0, 4.0], "sale": [0, -1, 0] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-17.5, 0, 19.0], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [17.5, 0, 19.0], "mira": [0, 0, 1] }
+ },
+ "mueve": [
+  { "nodo": "eje", "gira": [0, 0, 1], "de": 0, "a": 360 }
+ ],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "cotas principales y especificaciones eléctricas": "https://cookierobotics.com/042/",
+  "hoja de datos genérica 28BYJ-48": "https://www.mouser.com/datasheet/2/758/stepd-01-data-sheet-1143075.pdf"
+ },
+ "estimado": [
+  "longitud de los 5 cables acortada (~20 mm) para encuadrar el motor y el conector en la misma lámina",
+  "espesor de chapa estampada de las orejas (0.8 mm) y detalle del conector JST-XH de 5 pines",
+  "chaflán y hendidura de la cara trasera del motor"
+ ]
+}

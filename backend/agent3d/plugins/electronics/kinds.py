@@ -61,6 +61,8 @@ class Prop(Model):
         if self.options:
             if self.default not in self.options:
                 raise ValueError("`default` tiene que ser una de las `options`")
+        elif isinstance(self.default, str) and self.min is None and self.max is None:
+            return self  # Texto libre
         elif isinstance(self.default, str) or self.min is None or self.max is None or not self.min <= self.default <= self.max:
             raise ValueError("un ajuste con número lleva `min`, `max` y un `default` entre los dos")
         return self
@@ -86,6 +88,14 @@ class ServoSpec(Model):
         return self
 
 
+class EncoderSpec(Model):
+    """Encoder en cuadratura en el eje del motor: dos salidas, A y B, desfasadas un cuarto de ciclo."""
+
+    ppr: Good = Field(description="Pulsos de cada canal por vuelta del motor, antes de la reductora")
+    gear: Good = Field(1, description="Vueltas del motor por cada vuelta del eje de salida")
+    idle_mA: Good
+
+
 class MotorSpec(Model):
     volts: Good = Field(description="Tensión a la que valen las demás cifras")
     rpm: Good
@@ -95,12 +105,83 @@ class MotorSpec(Model):
     max_V: Good
     inertia_gcm2: Good = 1
     stall_mNm: Good | None = Field(None, description="Par bloqueado de la hoja. Con reductora es bastante menos de lo que sale de la corriente: los engranajes se comen el resto")
+    encoder: EncoderSpec | None = None
+    one_way: bool = Field(False, description="Lleva electrónica o sentido fijo: con los cables cruzados no funciona")
 
     @model_validator(mode="after")
     def _order(self) -> MotorSpec:
         if self.stall_mA <= 2 * self.idle_mA:
             raise ValueError("`stall_mA` tiene que ser bastante mayor que `idle_mA`: si no, el motor no tendría par")
         return self
+
+
+class StepperSpec(Model):
+    steps: Good = Field(description="Pasos enteros por vuelta del eje de salida")
+    ohms: Good = Field(description="Resistencia de una bobina")
+    torque_Nm: Good = Field(description="Par de retención en el eje de salida")
+    max_hz: Good = Field(description="Pasos enteros por segundo que puede seguir")
+    phases: Literal["unipolar", "bipolar"]
+    order: list[str] | None = Field(None, min_length=4, max_length=4, description="unipolar: sus bobinas en el orden en que hacen girar en antihorario")
+    common: list[str] | None = Field(None, description="unipolar: el hilo común")
+
+
+class StepDriverSpec(Model):
+    mode: Literal["array", "step"]
+    supply: str
+    min_V: Good
+    idle_mA: Good
+    outputs: dict[str, str] | None = Field(None, description="array: salida → entrada que la manda")
+
+
+class BrushlessSpec(Model):
+    volts: Good = Field(description="Tensión de referencia")
+    kv: Good = Field(description="Vueltas por minuto por voltio, sin carga")
+    ohms: Good
+    idle_mA: Good
+    inertia_gcm2: Good
+
+
+class SolenoidSpec(Model):
+    volts: Good = Field(description="Tensión nominal")
+    ohms: Good
+    pull_V: Good = Field(description="Tensión desde la que tira del émbolo")
+    stroke_mm: Good
+    force_N: Good
+
+
+class EscSpec(Model):
+    min_V: Good
+    max_A: Good
+    idle_mA: Good
+
+
+class RelaySpec(Model):
+    min_V: Good
+    coil_mA: Good
+    idle_mA: Good
+    active_low: bool = True
+
+
+class BuzzerSpec(Model):
+    min_V: Good
+
+
+class RegulatorSpec(Model):
+    min_V: Good
+    dropout_V: Good
+    efficiency: Good
+    idle_mA: Good
+
+
+class ChargerSpec(Model):
+    min_V: Good
+    full_V: Good
+    charge_A: Good
+    idle_mA: Good
+
+
+class KeypadSpec(Model):
+    keys: list[str] = Field(min_length=16, max_length=16, description="Por filas, de R1 a R4")
 
 
 class CellSpec(Model):
@@ -153,10 +234,22 @@ class Eye(Model):
 Curve = Annotated[list[tuple[Zero, Zero]], Field(min_length=2, max_length=40)]
 
 
+class Out(Model):
+    """Una salida de un módulo sencillo y el ajuste del que depende."""
+
+    pin: str
+    prop: str
+    volts: tuple[Zero, Zero] | None = Field(None, description="Analógica: tensión con el ajuste en su mínimo y en su máximo")
+    of_supply: bool = Field(False, description="`volts` va en partes de la alimentación, de 0 a 1")
+    above: str | None = Field(None, description="Digital: el ajuste que marca el umbral. Vacío = la mitad del recorrido")
+    level: Literal[0, 1] = Field(1, description="Digital: lo que sale al pasar del umbral")
+    switch: bool = Field(False, description="Un pulsador a masa sin resistencia: suelto no manda nadie")
+
+
 class SensorSpec(Model):
     """`device` elige qué siente y cómo contesta; las cifras que usa cada uno están en `DEVICES`."""
 
-    device: Literal["ultrasonic", "distance_analog", "distance_switch", "reflect", "motion_ir", "climate", "light", "imu", "contact", "lidar"]
+    device: Literal["ultrasonic", "distance_analog", "distance_switch", "reflect", "motion_ir", "climate", "light", "imu", "contact", "lidar", "knob", "module", "bmp280", "sht31", "tcs34725", "ds3231", "vl53l0x", "ina219", "ds18b20", "hx711", "ssd1306", "tm1637", "ws2812", "loadcell", "gps", "bluetooth", "rc522"]
     eye: Eye = Eye()
     ear: Place | None = Field(None, description="ultrasonic: la cápsula que escucha")
     idle_mA: Zero = 0
@@ -183,6 +276,8 @@ class SensorSpec(Model):
     turns_s: Annotated[int, Field(ge=1, le=20)] | None = None
     noise_mm: Zero | None = None
     baud: Annotated[int, Field(ge=1200, le=1_000_000)] | None = None
+    outs: list[Out] | None = Field(None, min_length=1, max_length=8, description="module: sus salidas")
+    whole: bool = Field(False, description="climate: cifras enteras, como el DHT11")
 
     @model_validator(mode="after")
     def _complete(self) -> SensorSpec:
@@ -203,29 +298,57 @@ DEVICES: dict[str, tuple[tuple[str, ...], dict[str, str], tuple[str, ...]]] = {
     "climate": (("start_us", "every_ms"), {"DATA": "data"}, ("temp", "humidity")),
     "light": (("analog", "digital", "ohms_10lux", "dark_ohms", "series_ohms", "gamma"), {}, ("lux", "threshold")),
     "imu": (("address",), {"SDA": "bus", "SCL": "bus"}, ("temp",)),
+    "bmp280": (("address",), {"SDA": "bus", "SCL": "bus"}, ("temp", "hpa")),
+    "sht31": (("address",), {"SDA": "bus", "SCL": "bus"}, ("temp", "humidity")),
+    "tcs34725": (("address",), {"SDA": "bus", "SCL": "bus"}, ("light", "red", "green", "blue")),
+    "ds3231": (("address",), {"SDA": "bus", "SCL": "bus"}, ("temp",)),
+    "vl53l0x": (("address",), {"SDA": "bus", "SCL": "bus"}, ()),
+    "ina219": (("address",), {"SDA": "bus", "SCL": "bus"}, ()),
+    "ds18b20": ((), {"DQ": "data"}, ("temp",)),
+    "hx711": ((), {"DT": "data", "SCK": "signal"}, ()),
+    "ssd1306": (("address",), {"SDA": "bus", "SCL": "bus"}, ()),
+    "tm1637": ((), {"CLK": "data", "DIO": "data"}, ()),
+    "ws2812": ((), {"DIN": "signal"}, ()),
+    "loadcell": ((), {}, ("mass",)),
+    "gps": (("baud",), {"TX": "data"}, ("lat", "lon", "alt", "sats")),
+    "bluetooth": (("baud",), {"TXD": "data", "RXD": "signal"}, ("send",)),
+    "rc522": ((), {"SDA": "data", "SCK": "signal", "MOSI": "signal", "MISO": "data"}, ("card", "uid")),
     "contact": (("travel_mm",), {"COM": "data", "NO": "data"}, ()),
+    "knob": ((), {"CLK": "data", "DT": "data", "SW": "data"}, ("position", "pressed")),
+    "module": (("outs",), {}, ()),
     "lidar": (("reach_mm", "near_mm", "dark_reach_mm", "points_s", "turns_s", "noise_mm", "baud"), {"TX": "data"}, ("noise",)),
 }
 
-SPECS: dict[str, type[Model]] = {"servo": ServoSpec, "motor": MotorSpec, "battery": BatterySpec, "driver": DriverSpec, "sensor": SensorSpec}
+SPECS: dict[str, type[Model]] = {"servo": ServoSpec, "motor": MotorSpec, "battery": BatterySpec, "driver": DriverSpec, "sensor": SensorSpec, "stepper": StepperSpec, "stepdriver": StepDriverSpec, "brushless": BrushlessSpec, "solenoid": SolenoidSpec, "esc": EscSpec, "relay": RelaySpec, "buzzer": BuzzerSpec, "regulator": RegulatorSpec, "charger": ChargerSpec, "keypad": KeypadSpec}
 NEEDS: dict[str, dict[str, str]] = {
     "servo": {"GND": "ground", "VCC": "power", "SIG": "signal"},
     "motor": {"M1": "motor", "M2": "motor"},
     "battery": {"POS": "source", "NEG": "ground"},
     "driver": {"GND": "ground"},
     "sensor": {},
+    "stepper": {},
+    "stepdriver": {"GND": "ground"},
+    "brushless": {"U": "motor", "V": "motor", "W": "motor"},
+    "solenoid": {"M1": "motor", "M2": "motor"},
+    "relay": {"VCC": "power", "GND": "ground", "IN": "signal", "COM": "none", "NO": "none", "NC": "none"},
+    "buzzer": {"S": "signal", "GND": "ground"},
+    "regulator": {"IN+": "power", "IN-": "ground", "OUT+": "source", "OUT-": "ground"},
+    "charger": {"IN+": "power", "IN-": "ground", "B+": "output", "B-": "ground", "OUT+": "output", "OUT-": "ground"},
+    "keypad": {f"{x}{n}": "none" for x in "RC" for n in range(1, 5)},
+    "esc": {"VBAT": "power", "GBAT": "ground", "GND": "ground", "5V": "source", "SIG": "signal", "U": "output", "V": "output", "W": "output"},
 }
-ADJUSTS = {"servo": ("pulse_min", "pulse_max"), "battery": ("cell", "charge", "reversed"), "driver": ("regulator",)}
+ADJUSTS = {"servo": ("pulse_min", "pulse_max"), "regulator": ("volts",), "keypad": ("key",), "battery": ("cell", "charge", "reversed"), "driver": ("regulator",)}
 
 
 class TypeSpec(Model):
     """La ficha de un tipo. `kind` elige su lógica entre las que ya hay."""
 
     name: str = Field(min_length=1, max_length=80)
-    kind: Literal["servo", "motor", "battery", "driver", "sensor"]
+    kind: Literal["servo", "motor", "battery", "driver", "sensor", "stepper", "stepdriver", "brushless", "solenoid", "esc", "relay", "buzzer", "regulator", "charger", "keypad"]
     about: str = Field(min_length=10, max_length=600, description="Qué es, dónde está el origen y hacia dónde miran los ejes")
     size: tuple[Good, Good, Good]
     mass_g: Good
+    solid: bool = True  # Ya viene armado: nada puede atravesarlo ni meterse dentro (solidity.py lo impone)
     rest: Real = 0
     exit: Place = (-1, 0, 0)
     props: dict[str, Prop] = {}
@@ -236,6 +359,16 @@ class TypeSpec(Model):
     battery: BatterySpec | None = None
     driver: DriverSpec | None = None
     sensor: SensorSpec | None = None
+    stepper: StepperSpec | None = None
+    stepdriver: StepDriverSpec | None = None
+    brushless: BrushlessSpec | None = None
+    solenoid: SolenoidSpec | None = None
+    esc: EscSpec | None = None
+    relay: RelaySpec | None = None
+    buzzer: BuzzerSpec | None = None
+    regulator: RegulatorSpec | None = None
+    charger: ChargerSpec | None = None
+    keypad: KeypadSpec | None = None
     figures: list[Figure] = Field(min_length=1, max_length=40)
 
     @model_validator(mode="after")
@@ -254,12 +387,26 @@ class TypeSpec(Model):
                 for entry, out in sides:
                     need |= {entry: "signal", out: "output"}
         adjusts = ADJUSTS.get(self.kind, ())
+        if self.stepper:
+            names = ("A+", "A-", "B+", "B-") if self.stepper.phases == "bipolar" else (*(self.stepper.order or ()), *(self.stepper.common or ()))
+            need |= {x: "motor" for x in names}
+        if self.stepdriver:
+            d = self.stepdriver
+            need |= {d.supply: "power"} | {x: "signal" for x in (d.outputs or {}).values()} | {x: "output" for x in (d.outputs or {})}
+            if d.mode == "step":
+                need |= {x: "signal" for x in ("STEP", "DIR", "EN", "MS1", "MS2", "MS3", "RST", "SLP")} | {x: "output" for x in ("1A", "1B", "2A", "2B")}
+        if self.motor and self.motor.encoder:
+            need |= {"A": "data", "B": "data", "VCC": "power", "GND": "ground"}
         if self.sensor:
             s = self.sensor
             need |= DEVICES[s.device][1] | {pin: "data" for pin in (s.analog, s.digital) if pin}
-            if s.device != "contact":
-                need |= {"VCC": "power", "GND": "ground"}
+            if s.device not in ("contact", "loadcell"):
+                fed = next((x for x in ("VCC", "VIN", "5V", "3V3") if x in self.pins), "VCC")  # Las placas con regulador lo llaman VIN
+                need |= {fed: "power", "GND": "ground"}
             adjusts = DEVICES[s.device][2]
+            if s.device == "module":
+                need |= {o.pin: "data" for o in s.outs}
+                adjusts = tuple(x for o in s.outs for x in (o.prop, o.above) if x)
         for pin, role in need.items():
             if pin not in self.pins or self.pins[pin].role != role:
                 raise ValueError(f"un {self.kind} necesita el pin {pin} con role «{role}»")

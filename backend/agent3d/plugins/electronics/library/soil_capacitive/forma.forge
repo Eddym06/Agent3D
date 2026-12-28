@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Humedad de suelo capacitivo (comprado)
+// @montaje: Origen y ejes como en su ficha; los pines salen por el borde del conector. La forma es su caja envolvente (23 × 98 × 6.78 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Humedad de suelo capacitivo" {
+  piece cuerpo "Humedad de suelo capacitivo" {
+    supply buy
+    material abs
+    weighs 15 g
+    caja    = add box [23, 98, 6.78] mm at [0, 0, -0.68] mm
+    base    = mount face dir -z at [0, 0, -0.68] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

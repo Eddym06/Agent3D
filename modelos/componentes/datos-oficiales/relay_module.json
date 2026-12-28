@@ -1,0 +1,175 @@
+{
+  "tipo": "relay_module",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación positiva del módulo de relé de 5 VDC",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "VCC : Connected to positive supply voltage (supply power according to relay voltage)",
+      "pagina": 3,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa / referencia negativa de alimentación",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "GND : Connected to supply ground.",
+      "pagina": 3,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "IN",
+      "que_es": "Entrada de señal de control (activa en bajo en este módulo con optoacoplador; en el documento se etiqueta IN1)",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "IN1: Signal triggering terminal 1 of relay module | NOTE: The digital inputs from Arduino are Active LOW: The relay actuates and LED lights when the input pin is LOW, and turns off on HIGH.",
+      "pagina": 4,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "COM",
+      "que_es": "Borne común del contacto conmutado SPDT (1 Form C)",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "COM means the common port.",
+      "pagina": 4,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "NO",
+      "que_es": "Contacto normalmente abierto (abierto en reposo, unido a COM con la bobina energizada)",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "NO stands for the normal open port contact and the state with power.",
+      "pagina": 4,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "NC",
+      "que_es": "Contacto normalmente cerrado (unido a COM en reposo, abierto con la bobina energizada)",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "NC stands for the normal close port contact and the state without power.",
+      "pagina": 4,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "relay.coil_mA",
+      "valor_ficha": 72,
+      "valor_fuente": 71.4,
+      "unidad": "mA",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "SRD (High Sensitivity) | 05 | 05 | 71.4 | 70 | abt. 0.36W",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures[1] (resistencia de bobina)",
+      "valor_ficha": 70,
+      "valor_fuente": 70,
+      "unidad": "ohm",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Coil Resistance (Ω) ±10%: 70 (SRD High Sensitivity 05VDC, 0.36W)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "relay.min_V",
+      "valor_ficha": 4.0,
+      "valor_fuente": 3.75,
+      "unidad": "V",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Pull-In Voltage (VDC): 75%Max. (75% de 5 VDC = 3,75 VDC)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC.max",
+      "valor_ficha": 5.5,
+      "valor_fuente": 6.0,
+      "unidad": "V",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Max-Allowable Voltage (VDC): 120% (120% de 5 VDC = 6,0 VDC)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures[2] (resistencia de contactos)",
+      "valor_ficha": 0.05,
+      "valor_fuente": 0.1,
+      "unidad": "ohm",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Contact Resistance: 100mΩ Max.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures[2] (capacidad de contactos)",
+      "valor_ficha": "10 A",
+      "valor_fuente": "10A 125VAC / 7A 240VAC / 7A 28VDC (Form C); 10A 240VAC / 10A 28VDC (Form A); módulo: AC250V 10A / DC30V 10A",
+      "unidad": "A",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Contact Capacity Resistive Load (cosΦ=1): FORM C 7A 28VDC, 10A 125VAC, 7A 240VAC | FORM A 10A 28VDC, 10A 240VAC",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "relay.active_low",
+      "valor_ficha": true,
+      "valor_fuente": true,
+      "unidad": "",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "NOTE: The digital inputs from Arduino are Active LOW: The relay actuates and LED lights when the input pin is LOW, and turns off on HIGH.",
+      "pagina": 3,
+      "origen": "tienda"
+    },
+    {
+      "campo": "mass_g (solo relé SRD)",
+      "valor_ficha": 17,
+      "valor_fuente": 10,
+      "unidad": "g",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Weight: abt. 10grs. (solo la cápsula SRD sin PCB ni bornera)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente de excitación del pin IN (módulo)",
+      "valor_ficha": null,
+      "valor_fuente": "15-20",
+      "unidad": "mA",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "This is a LOW Level 5V 1-channel relay interface board, needs a 15-20mA driver current.",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Tiempos de operación y liberación de la bobina SRD",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Operation Time: 10msec Max. | Release Time: 5msec Max.",
+      "pagina": 2
+    },
+    {
+      "dato": "Tensión de liberación (drop-out)",
+      "url": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf",
+      "cita": "Drop-Out Voltage (VDC): 10% Min. (0,5 VDC)",
+      "pagina": 2
+    },
+    {
+      "dato": "Disparo por nivel bajo en el módulo de 1 canal con optoacoplador (puente VCC/JD-VCC)",
+      "url": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf",
+      "cita": "If you want complete optical isolation, connect \"Vcc\" to Arduino +5 volts but do NOT connect Arduino Ground. Remove the Vcc to JD-Vcc jumper.",
+      "pagina": 2
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone coil_mA = 72 mA; la hoja de Songle SRD-05VDC-SL-C (versión L, 0,36 W) indica 71,4 mA (70 Ω ±10%). La variante estándar D (0,45 W) consume 89,3 mA (55 Ω).",
+    "La ficha indica resistencia de contactos cerrada de 0,05 Ω (50 mΩ); la hoja de Songle especifica '100mΩ Max.' (límite máximo inicial).",
+    "La ficha indica que 'la placa del relé suele marcar 10 A'; en la hoja de Songle, la variante Form C (con contactos NC y NO) está nominalizada a 7 A 28 VDC / 10 A 125 VAC / 7 A 240 VAC, aunque la guía del módulo anuncia AC 250 V 10 A / DC 30 V 10 A.",
+    "La ficha pone min_V = 4,0 V; la tensión de arranque (pull-in) máxima de Songle es 75% de 5 V = 3,75 VDC."
+  ],
+  "no_encontrado": [
+    "Peso exacto del módulo completo con PCB, optoacoplador y bornera (la ficha pone 17 g; solo se encontró el peso del relé SRD suelto: abt. 10 g).",
+    "Corriente exacta de reposo (idle_mA = 4 mA en la ficha) del módulo completo en las hojas consultadas."
+  ]
+}

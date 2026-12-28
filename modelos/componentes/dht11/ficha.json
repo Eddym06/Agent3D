@@ -1,0 +1,133 @@
+{
+ "componente": "Módulo sensor de temperatura y humedad DHT11 (PCB de 28 × 16 mm, carcasa azul con rejilla calada real, pull-up y 3 pines VCC/DATA/GND)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); carcasa azul y componentes en +Z (z = 1,6 mm), agujero de montaje en +Y y pines hacia -Y hasta y = -21 mm.",
+ "medidas": {
+  "placa": [
+   16.0,
+   28.0,
+   1.6
+  ],
+  "carcasa_dht11": [
+   12.0,
+   15.5,
+   5.5
+  ],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -8.5,
+   8.5
+  ],
+  [
+   "y",
+   -21.5,
+   14.5
+  ],
+  [
+   "z",
+   -1.0,
+   7.6
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "VCC": {
+   "en": [
+    -2.54,
+    -21.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "DATA": {
+   "en": [
+    0.0,
+    -21.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    2.54,
+    -21.0,
+    2.87
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    0,
+    10.6,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "ojo": {
+   "en": [
+    0,
+    0.9,
+    7.1
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "carcasa y especificaciones DHT11": "https://www.mouser.com/datasheet/2/758/DHT11-Technical-Data-Sheet-Translated-Version-1143054.pdf"
+ },
+ "estimado": [
+  "tamaño exacto de PCB 28 × 16 mm y ubicación del taladro superior Ø3 mm (varían según fabricante)",
+  "número y proporción de ventanas de la rejilla frontal (4 × 5 huecos reales)",
+  "orden VCC/DATA/GND (algunos clones usan +/OUT/- o S/VCC/GND)",
+  "módulo 3 pines (la dirección que citaba no existe: sin verificar)"
+ ]
+}

@@ -1,0 +1,51 @@
+{
+  "componente": "Módulo de encoder rotativo incremental KY-040 con pulsador (EC11)",
+  "unidades": "mm",
+  "origen": "centro de la PCB en planta, cara inferior de la PCB en Z=0; componentes y eje en +Z; tira de 5 pines acodados saliendo hacia -X",
+  "medidas": {
+    "placa": [26.2, 18.5, 1.6],
+    "paso_pines": 2.54,
+    "cuerpo_encoder": [11.7, 11.7, 6.5],
+    "bujon_roscado_d": 7.0,
+    "bujon_roscado_h": 5.0,
+    "eje_d": 6.0,
+    "eje_h": 15.0,
+    "altura_total_eje": 28.1,
+    "agujeros_montaje_d": 2.8
+  },
+  "limites": [
+    ["x", -20.5, 13.5],
+    ["y", -9.5, 9.5],
+    ["z", -2.2, 28.5]
+  ],
+  "nodos": {
+    "body": { "en": [0, 0, 0] },
+    "eje": { "en": [3.0, 0, 13.1] }
+  },
+  "pines": {
+    "CLK": { "en": [-19.6, 5.08, 4.14], "sale": [-1, 0, 0] },
+    "DT": { "en": [-19.6, 2.54, 4.14], "sale": [-1, 0, 0] },
+    "SW": { "en": [-19.6, 0.0, 4.14], "sale": [-1, 0, 0] },
+    "VCC": { "en": [-19.6, -2.54, 4.14], "sale": [-1, 0, 0] },
+    "GND": { "en": [-19.6, -5.08, 4.14], "sale": [-1, 0, 0] }
+  },
+  "marcas": {
+    "tornillo_1": { "en": [10.3, 6.4, 1.6], "mira": [0, 0, 1] },
+    "tornillo_2": { "en": [10.3, -6.4, 1.6], "mira": [0, 0, 1] }
+  },
+  "mueve": [
+    { "nodo": "eje", "gira": [0, 0, 1], "de": 0, "a": 360 }
+  ],
+  "luces": [],
+  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+  "fuentes": {
+    "EC11 dimensiones y especificaciones": "https://tech.alpsalpine.com/e/products/detail/EC11E15244B2/",
+    "KY-040 PCB 26.2x18.5 mm y altura": "https://www.addicore.com/products/ky-040-rotary-encoder-module",
+    "KY-040 esquema y pull-ups 10k": "https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf"
+  },
+  "estimado": [
+    "posición exacta de los dos agujeros de montaje de 2.8 mm en las esquinas +X",
+    "ubicación exacta de las resistencias SMD R1/R2/R3 y pistas de la PCB",
+    "detalle de la rosca M7x0.75 del casquillo y chaflán del eje en D"
+  ]
+}

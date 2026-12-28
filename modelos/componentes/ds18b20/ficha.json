@@ -1,0 +1,37 @@
+{
+  "componente": "Sonda de temperatura estanca DS18B20 con tubo de acero inoxidable y cable de 3 hilos",
+  "unidades": "mm",
+  "origen": "inicio del tubo metálico en X=0, centrado en Y=0, apoyado en Z=0 (eje del tubo en Z=3.0); sonda hacia +X y cable hacia -X",
+  "medidas": {
+    "tubo_acero_d": 6.0,
+    "tubo_acero_l": 50.0,
+    "manguito_termorretractil_l": 14.0,
+    "cable_exterior_d": 4.0
+  },
+  "limites": [
+    ["x", -62.0, 52.0],
+    ["y", -6.0, 6.0],
+    ["z", -0.8, 7.2]
+  ],
+  "nodos": {
+    "body": { "en": [0, 0, 0] }
+  },
+  "pines": {
+    "VCC": { "en": [-58.0, 2.2, 3.0], "sale": [-1, 0, 0] },
+    "DQ": { "en": [-58.0, 0.0, 3.0], "sale": [-1, 0, 0] },
+    "GND": { "en": [-58.0, -2.2, 3.0], "sale": [-1, 0, 0] }
+  },
+  "marcas": {},
+  "mueve": [],
+  "luces": [],
+  "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+  "fuentes": {
+    "DS18B20 hoja de datos oficial (Analog Devices / Maxim)": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf",
+    "sonda estanca 6x50 mm y código de colores": "https://www.quick-teck.co.uk/orderinfo/datasheet/DS18B20_probe.pdf"
+  },
+  "estimado": [
+    "perfil de los dos engastes circulares de prensado en la base del tubo",
+    "longitud acortada del cable exterior PVC para encuadre en el visor (frente a 1 m real)",
+    "longitud y separación de los tres hilos pelados en la punta"
+  ]
+}

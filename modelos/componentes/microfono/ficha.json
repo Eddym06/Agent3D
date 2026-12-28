@@ -1,0 +1,145 @@
+{
+ "componente": "Módulo detector de sonido con micrófono electret (PCB roja de 35 × 15 mm, cápsula Ø9,7 mm, potenciómetro multivuelta 3296W, LM393, 2 LED y 4 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); cápsula, potenciómetro y SMD en +Z (z = 1,6 mm), micrófono mirando a -Y (y = -22 mm) y cabecera de 4 pines hacia +Y (y = +26,5 mm).",
+ "medidas": {
+  "placa": [
+   15.0,
+   35.0,
+   1.6
+  ],
+  "capsula_mic": [
+   9.7,
+   6.7
+  ],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -8.0,
+   8.0
+  ],
+  [
+   "y",
+   -22.8,
+   27.0
+  ],
+  [
+   "z",
+   -1.2,
+   13.0
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "AO": {
+   "en": [
+    -3.81,
+    26.5,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    -1.27,
+    26.5,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "VCC": {
+   "en": [
+    1.27,
+    26.5,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "DO": {
+   "en": [
+    3.81,
+    26.5,
+    2.87
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    0.0,
+    9.2,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "ojo": {
+   "en": [
+    0.0,
+    -22.2,
+    6.45
+   ],
+   "mira": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr",
+  "led_do"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "comparador LM393 (TI)": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+  "referencia técnica módulo sonido": "https://sensorkit.joy-it.net/en/sensors/ky-037"
+ },
+ "estimado": [
+  "ubicación exacta del taladro Ø3 mm, SMD y altura del eje de la cápsula electret",
+  "orden AO/GND/VCC/DO en variantes KY-037/KY-038",
+  "dimensiones y pinout KY-037 / KY-038 (la dirección que citaba no existe: sin verificar)"
+ ]
+}

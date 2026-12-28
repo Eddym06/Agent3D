@@ -5,6 +5,7 @@
  "about": "ARM Cortex-M3 de 72 MHz, 64 kB de programa y 20 kB de memoria, a 3,3 V. Sin Wi-Fi. Origen en el centro de la placa, cara inferior; el micro-USB mira a -X y los pines salen hacia -Z.",
  "size": [53.0, 22.8, 13.4],
  "mass_g": 6,
+ "solid": true,
  "exit": [0, 0, -1],
  "props": {},
  "joined": [["3V3", "3V3_2"], ["GND", "GND2", "GND3"]],

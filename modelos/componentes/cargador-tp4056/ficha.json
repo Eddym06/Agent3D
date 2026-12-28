@@ -1,0 +1,132 @@
+{
+ "componente": "módulo cargador de litio TP4056 (4,2 V, 1 A) con protección DW01A + FS8205A y Micro-USB",
+ "unidades": "mm",
+ "origen": "centro de la PCB, cara inferior (z = 0); componentes hacia +Z, Micro-USB y entrada en -X, batería y salida en +X",
+ "medidas": {
+  "placa": [
+   26.0,
+   17.0,
+   1.6
+  ],
+  "altura_total": 4.4
+ },
+ "limites": [
+  [
+   "x",
+   -14.8,
+   13.5
+  ],
+  [
+   "y",
+   -8.8,
+   8.8
+  ],
+  [
+   "z",
+   -0.15,
+   4.6
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "IN+": {
+   "en": [
+    -11.2,
+    6.2,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "IN-": {
+   "en": [
+    -11.2,
+    -6.2,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT+": {
+   "en": [
+    11.2,
+    6.4,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "B+": {
+   "en": [
+    11.2,
+    2.6,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "B-": {
+   "en": [
+    11.2,
+    -2.6,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT-": {
+   "en": [
+    11.2,
+    -6.4,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [
+  "led_chrg",
+  "led_stdby"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "hoja de datos TP4056": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf"
+ },
+ "estimado": [
+  "módulo genérico sin plano mecánico único de fabricante universal: ubicación exacta de SMD y trazado de pistas estimados",
+  "alto de Micro-USB estándar ~2.5 mm sobre la cara superior (altura total ~4.2 mm)",
+  "módulo TP4056 con protección DW01A (la dirección que citaba no existe: sin verificar)"
+ ]
+}

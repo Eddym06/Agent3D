@@ -1,0 +1,211 @@
+{
+ "componente": "micromotor reductor N20 con encoder magnético de efecto Hall (6 pines)",
+ "unidades": "mm",
+ "origen": "centro de la cara delantera de la caja reductora de latón; el eje en D sale hacia +Z y el cuerpo del motor y el encoder siguen hacia -Z",
+ "medidas": {
+  "cuerpo": [
+   12.0,
+   10.0,
+   15.1
+  ],
+  "reductora": [
+   12.0,
+   10.0,
+   9.0
+  ],
+  "eje_diametro": 3.0,
+  "eje_plano": 2.5,
+  "eje_largo": 10.0,
+  "resalte_diametro": 4.0,
+  "resalte_alto": 0.8,
+  "agujeros": [
+   [
+    -4.5,
+    0
+   ],
+   [
+    4.5,
+    0
+   ]
+  ],
+  "agujero_diametro": 1.6,
+  "encoder_pcb": [
+   13.2,
+   13.8,
+   1.2
+  ],
+  "paso_pines": 2.0
+ },
+ "limites": [
+  [
+   "x",
+   -6.8,
+   6.8
+  ],
+  [
+   "y",
+   -10.8,
+   5.4
+  ],
+  [
+   "z",
+   -31.8,
+   10.1
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "eje": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "M1": {
+   "en": [
+    -5.0,
+    -9.6,
+    -29.6
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    -3.0,
+    -9.6,
+    -29.6
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "A": {
+   "en": [
+    -1.0,
+    -9.6,
+    -29.6
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "B": {
+   "en": [
+    1.0,
+    -9.6,
+    -29.6
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "VCC": {
+   "en": [
+    3.0,
+    -9.6,
+    -29.6
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "M2": {
+   "en": [
+    5.0,
+    -9.6,
+    -29.6
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "salida": {
+   "en": [
+    0,
+    0,
+    10.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_1": {
+   "en": [
+    -4.5,
+    0,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    4.5,
+    0,
+    0.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [
+  {
+   "nodo": "eje",
+   "gira": [
+    0,
+    0,
+    1
+   ],
+   "de": 0,
+   "a": 360
+  }
+ ],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "sección N20 (12 × 10 mm), eje Ø3 D (2,5 mm), M1.6 a 9 mm": "https://www.pololu.com/product/4788"
+ },
+ "estimado": [
+  "alto exacto de la placa trasera del encoder (13,8 mm)",
+  "profundidad del conector JST PH de 6 pines",
+  "disposición interna de ruedas dentadas de la reductora",
+  "orden típico 6 pines JST PH 2 mm (M1, GND, A, B, VCC, M2) (la dirección que citaba no existe: sin verificar)"
+ ]
+}

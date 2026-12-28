@@ -4,6 +4,7 @@
  "about": "Un láser que da 10 vueltas por segundo y mide todo lo que le rodea en su plano. Manda sus tramas por serie a 230400 baudios sin que se las pidan. Necesita un puerto serie de verdad. Origen en el eje de giro, cara de abajo; el cero, la flecha de la tapa, mira a +X; el ángulo crece a la derecha visto desde arriba, y el cable sale por -Y. Se atornilla por tres orejas.",
  "size": [54, 46.29, 34.8],
  "mass_g": 45,
+ "solid": true,
  "rest": 0,
  "exit": [0, -1, 0],
  "props": {

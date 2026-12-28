@@ -1,0 +1,182 @@
+{
+ "componente": "Motor paso a paso bipolar NEMA 17 de 40 mm (42,3 × 42,3 × 40 mm, tapas de aluminio, núcleo laminado negro, eje en D Ø5 mm giratorio en nodo eje, resalte Ø22 mm, 4 taladros M3 a 31 mm y conector JST-PH 6 pines / 4 hilos)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera del motor (z = 0); eje en D saliendo hacia +Z (hasta z = 64 mm) y conector JST-PH saliendo hacia -Y en la tapa trasera.",
+ "medidas": {
+  "cuerpo": [
+   42.3,
+   42.3,
+   40.0
+  ],
+  "entre_agujeros_m3": 31.0,
+  "resalte_diam": 22.0,
+  "eje_diam": 5.0,
+  "eje_largo": 24.0
+ },
+ "limites": [
+  [
+   "x",
+   -22.0,
+   22.0
+  ],
+  [
+   "y",
+   -28.0,
+   22.0
+  ],
+  [
+   "z",
+   -0.5,
+   64.5
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "eje": {
+   "en": [
+    0,
+    0,
+    42.0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "A+": {
+   "en": [
+    -5.0,
+    -25.8,
+    4.2
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "B+": {
+   "en": [
+    -1.0,
+    -25.8,
+    4.2
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "A-": {
+   "en": [
+    1.0,
+    -25.8,
+    4.2
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "B-": {
+   "en": [
+    5.0,
+    -25.8,
+    4.2
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -15.5,
+    15.5,
+    40.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    15.5,
+    15.5,
+    40.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    -15.5,
+    -15.5,
+    40.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    15.5,
+    -15.5,
+    40.0
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [
+  {
+   "nodo": "eje",
+   "gira": [
+    0,
+    0,
+    1
+   ],
+   "de": 0,
+   "a": 360
+  }
+ ],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "dimensiones CAD y conector JST-PH 6 pines": "https://grabcad.com/library/nema-17-17hs4401-stepper-motor-1"
+ },
+ "estimado": [
+  "profundidad exacta de los 4 taladros roscados M3 (ciegos en la tapa frontal) y chaflán exacto de las 4 esquinas del estator",
+  "asignación de pines 1-3-4-6 (A+, B+, A-, B-) en el conector JST-PH 6 pines (algunos fabricantes invierten pares o intercambian pines 3 y 4)",
+  "estándar mecánico NEMA 17 y 17HS4401 (42,3 × 40 mm, M3 a 31 mm, resalte Ø22 mm) (la dirección que citaba no existe: sin verificar)"
+ ]
+}

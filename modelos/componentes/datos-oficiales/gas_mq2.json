@@ -1,0 +1,127 @@
+{
+  "tipo": "gas_mq2",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación de calentador y circuito (VH = 5,0 V ± 0,2 V; VC ≤ 24 V DC en el sensor MQ-2 desnudo). En módulos genéricos de 4 pines se alimenta a 5 V.",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Heater Voltage VH: 5.0V±0.2V ACorDC | Loop Voltage Vc: ≤24V DC",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa / referencia negativa del circuito y del calentador",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Basic test loop: Vc, VH, GND, RL, VRL",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DO",
+      "que_es": "Salida digital (comparador añadido en la placa del módulo genérico; el elemento MQ-2 desnudo no tiene pin DO)",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "The enveloped MQ-2 have 6 pin, 4 of them are used to fetch signals, and other 2 are used for providing heating current.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "AO",
+      "que_es": "Salida analógica (en el sensor desnudo corresponde a VRL, la caída sobre la resistencia de carga RL en serie con Rs)",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "while VC used to detect voltage (VRL) on load resistance（RL）whom is in series with sensor. ... Resistance of sensor(Rs): Rs=(Vc/VRL-1)×RL",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max",
+      "valor_ficha": [4.8, 5.2],
+      "valor_fuente": [4.8, 5.2],
+      "unidad": "V",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Heater Voltage | VH | 5.0V±0.2V ACorDC",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "calentador resistencia RH",
+      "valor_ficha": "31 Ω (en figures)",
+      "valor_fuente": "31 ± 3",
+      "unidad": "Ω",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Heater Resistance | RH | 31Ω±3Ω（Room Tem.）",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "calentador potencia PH",
+      "valor_ficha": null,
+      "valor_fuente": "≤900",
+      "unidad": "mW",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Heater consumption | PH | ≤900mW",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 170,
+      "valor_fuente": "≤180 mA (900 mW / 5 V); típ. ~161 mA (5 V / 31 Ω) solo calentador",
+      "unidad": "mA",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Heater Resistance | RH | 31Ω±3Ω（Room Tem.） | Heater consumption | PH | ≤900mW",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "rango de concentración",
+      "valor_ficha": null,
+      "valor_fuente": "300-10000",
+      "unidad": "ppm",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Concentration | 300-10000ppm ( Combustible gas)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "resistencia sensible Rs",
+      "valor_ficha": null,
+      "valor_fuente": "2-20 (en 2000 ppm C3H8)",
+      "unidad": "kΩ",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Sensing Resistance | Rs | 2KΩ-20KΩ(in 2000ppm C3H8 )",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "tiempo de precalentamiento",
+      "valor_ficha": null,
+      "valor_fuente": ">48",
+      "unidad": "h",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Preheat time | Over 48 hours",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Fórmula de resistencia sensible Rs y sensibilidad mínima",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf",
+      "cita": "Resistance of sensor(Rs): Rs=(Vc/VRL-1)×RL ... Sensitivity S: Rs(in air)/Rs(1000ppm isobutane)≥5 ... Slope α: ≤0.6(R5000ppm/R3000ppm CH4)",
+      "pagina": 2
+    }
+  ],
+  "discrepancias": [
+    "Sin contradicciones con el datasheet Hanwei/Pololu MQ2.pdf en VH (5,0 V ± 0,2 V) ni RH (31 Ω ± 3 Ω).",
+    "El elemento MQ-2 real es un sensor de 6 pines analógico (no incluye comparador ni pin DO); DO y la placa de 4 pines (VCC, GND, DO, AO) son añadidos del módulo genérico.",
+    "La ficha no modela el tiempo de precalentamiento inicial (más de 48 horas según la hoja técnica) ni la respuesta no lineal logarítmica Rs/Ro."
+  ],
+  "no_encontrado": [
+    "Orden exacto de los 4 pines (VCC, GND, DO, AO), medidas y peso de la placa genérica MQ-2 en el datasheet del elemento.",
+    "Consumo total exacto en mA de la placa completa con comparador y LEDs (la ficha estima 170 mA).",
+    "Curva o valor de VRL en aire limpio y saturación en una placa genérica concreta (depende del valor de RL soldado en cada módulo)."
+  ]
+}

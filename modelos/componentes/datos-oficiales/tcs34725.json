@@ -1,0 +1,141 @@
+{
+  "tipo": "tcs34725",
+  "pines": [
+    {
+      "nombre": "LED",
+      "que_es": "Control del LED blanco de iluminación de la placa: poner a nivel bajo (GND) para apagarlo",
+      "url": "https://learn.adafruit.com/adafruit-color-sensors/assembly-and-wiring",
+      "cita": "To control the LED (Breakout version only) - The LED pin can be pulled low to turn off the LED.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "INT",
+      "que_es": "Salida de interrupción open-drain activa en nivel bajo (pin 5 del chip)",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "5 INT Output Interrupt - open drain (active low).",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "Datos serie I2C bidireccional (pin 6 del chip)",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "6 SDA Input/Output I2C serial data I/O terminal - serial data I/O for I2C.",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "Reloj serie I2C (pin 2 del chip)",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "2 SCL Input I2C serial clock input terminal - clock signal for I2C serial data",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "3V3",
+      "que_es": "Alimentación/salida de 3,3 V de la placa (pin VDD del chip: 2,7–3,6 V para TCS34725)",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "1 VDD Supply voltage | TCS34725 (I2C VBUS = VDD) 2.7 3 3.6 V",
+      "pagina": 8,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa de alimentación y referencia (pin 3 del chip)",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "3 GND Power supply ground. All voltages are referenced to GND",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VIN",
+      "que_es": "Entrada de alimentación de la placa (cableada a 5V de Arduino en la guía de Adafruit; el chip solo admite 2,7–3,6 V)",
+      "url": "https://learn.adafruit.com/adafruit-color-sensors/assembly-and-wiring",
+      "cita": "Arduino Wiring: Connect jumpers from: 5v -> VIN (red wire)",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "sensor.address",
+      "valor_ficha": 41,
+      "valor_fuente": "0x29 (41)",
+      "unidad": "",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "TCS34725 | 0x29 | FN-6 | I2C VBUS = VDD Interface | TCS34725FN",
+      "pagina": 35,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VIN.min / max (chip VDD)",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "2.7 a 3.6 (abs max 3.8)",
+      "unidad": "V",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "VDD Supply voltage TCS34725 (I2C VBUS = VDD) 2.7 3 3.6 V",
+      "pagina": 8,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 0.4,
+      "valor_fuente": "0.235 typ / 0.33 max (active); 0.065 typ (wait); 0.0025 typ / 0.01 max (sleep)",
+      "unidad": "mA",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "IDD Supply current: Active 235 330 µA | Wait state 65 µA | Sleep state - no I2C activity 2.5 10 µA",
+      "pagina": 8,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures (ID 0x44)",
+      "valor_ficha": "0x44",
+      "valor_fuente": "0x44",
+      "unidad": "",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "ID Register (0x12): 0x44 = TCS34725 | 0x4D = TCS34727",
+      "pagina": 28,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 2,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la hoja de ams OSRAM ni en la guía de Adafruit",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Registro COMMAND con bit 7 = 1; bits 6:5 = 01 para auto-incremento; registros: 0x00 ENABLE, 0x01 ATIME, 0x0F CONTROL (AGAIN: 1x/4x/16x/60x), 0x12 ID (0x44), 0x13 STATUS, 0x14–0x1B CDATA/RDATA/GDATA/BDATA (16 bits)",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "Figure 24: Register Set: 0x00 ENABLE | 0x01 ATIME | 0x0F CONTROL | 0x12 ID | 0x13 STATUS | 0x14..0x1B CDATAL..BDATAH",
+      "pagina": 21
+    },
+    {
+      "dato": "Tiempo de integración: Integration Time = 2,4 ms × (256 − ATIME); cuentas máx. = (256 − ATIME) × 1024 hasta 65535",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "Integration Time = 2.4 ms × (256 − ATIME) | Max RGBC Count = (256 − ATIME) × 1024 up to a maximum of 65535",
+      "pagina": 24
+    },
+    {
+      "dato": "Frecuencia I2C hasta 400 kHz (fast mode)",
+      "url": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf",
+      "cita": "f(SCL) Clock frequency (I2C only) 0 400 kHz",
+      "pagina": 11
+    }
+  ],
+  "discrepancias": [
+    "sensor.idle_mA en ficha es 0,4 mA; en la hoja de ams OSRAM el chip TCS34725 consume 0,235 mA típico (0,33 mA máx.) en activo, 0,065 mA en wait y 0,0025 mA en sleep (sin contar el LED blanco de la placa).",
+    "pins.VIN en ficha es 3,0–5,5 V; el chip TCS34725 solo admite VDD de 2,7–3,6 V (máx. absoluto 3,8 V). El rango hasta 5 V solo vale si la placa tiene regulador de 3,3 V.",
+    "Nota de paginación: el PDF de ams OSRAM tiene una portada sin numerar, por lo que la página del PDF está desplazada +1 respecto al número impreso (ej. página PDF 28 = 'Page 27' impresa)."
+  ],
+  "no_encontrado": [
+    "mass_g (2 g del módulo) no figura en la hoja de ams OSRAM ni en la guía de Adafruit."
+  ]
+}

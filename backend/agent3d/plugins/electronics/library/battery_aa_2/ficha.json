@@ -4,6 +4,7 @@
  "about": "Con sus pilas puestas. `config` elige serie, paralelo: cambia los volts, no la forma. Origen en el centro de la base; las pilas van a lo largo de X y los cables salen por -X.",
  "size": [58.5, 32, 15],
  "mass_g": 57,
+ "solid": true,
  "rest": 0,
  "exit": [-1, 0, 0],
  "props": {

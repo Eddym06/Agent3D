@@ -4,6 +4,7 @@
  "about": "Servo estándar de 40 × 20 mm con engranajes de metal, eje estriado de 25 dientes y disco de aluminio: el de las articulaciones de un brazo que cargan peso. Pide una alimentación propia de hasta 2,5 A. Las hojas no coinciden y aquí va la cifra prudente: recorrido 120° (se venden como 180° y muchos llegan con pulsos de 500 a 2500 µs: mide el tuyo). Origen en el eje de salida, a la altura de la cubierta; el eje mira a +Z y el cuerpo sigue hacia +X.",
  "size": [40.7, 19.7, 42.9],
  "mass_g": 57.5,
+ "solid": true,
  "rest": 37,
  "exit": [-1, 0, 0],
  "props": {

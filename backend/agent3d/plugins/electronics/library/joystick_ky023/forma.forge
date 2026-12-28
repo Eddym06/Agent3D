@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Palanca joystick KY-023 (comprado)
+// @montaje: Origen y ejes como en su ficha; los pines salen por el borde del conector. La forma es su caja envolvente (40.4 × 26 × 14.12 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (13.5, 9.5), (13.5, -9.5), (-10.5, 9.5), (-10.5, -9.5).
+assembly "Palanca joystick KY-023" {
+  piece cuerpo "Palanca joystick KY-023" {
+    supply buy
+    material abs
+    weighs 12 g
+    caja    = add box [40.4, 26, 14.12] mm at [-3.2, 0, -1.2] mm
+    pasos   = cut cylinder d 3 mm h 16.12 mm at [[13.5, 9.5, -2.2], [13.5, -9.5, -2.2], [-10.5, 9.5, -2.2], [-10.5, -9.5, -2.2]] mm
+    base    = mount face dir -z at [-3.2, 0, -1.2] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

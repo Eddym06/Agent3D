@@ -1,0 +1,33 @@
+{
+ "name": "Micrófono con comparador (KY-037)",
+ "kind": "sensor",
+ "about": "Oye golpes y ruido fuerte. DO sube al pasar del umbral de su tornillo; AO baja cuanto más fuerte es. No mide decibelios.",
+ "size": [15.0, 48.8, 13.7],
+ "mass_g": 4,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, 1, 0],
+ "joined": [],
+ "sensor": {"device": "module", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 5, "outs": [{"pin": "AO", "prop": "sound", "volts": [0.5, 0.1], "of_supply": true}, {"pin": "DO", "prop": "sound", "above": "threshold", "level": 1}]},
+ "props": {
+  "sound": {"default": 0, "min": 0, "max": 100, "unit": "%", "text": "Cuánto ruido hay"},
+  "threshold": {"default": 40, "min": 0, "max": 100, "unit": "%", "text": "Tornillo: ruido a partir del cual sube DO"}
+ },
+ "pins": {
+  "AO": {"role": "data", "at": [-3.81, 26.5, 2.87]},
+  "GND": {"role": "ground", "at": [-1.27, 26.5, 2.87]},
+  "VCC": {"role": "power", "at": [1.27, 26.5, 2.87], "min": 3.3, "max": 5.5},
+  "DO": {"role": "data", "at": [3.81, 26.5, 2.87]}
+ },
+ "figures": [
+  {"what": "Salidas", "value": "AO baja al subir el sonido y DO pasa a alto sobre el umbral", "source": "https://sensorkit.joy-it.net/en/sensors/ky-037"},
+  {"what": "Cifras", "value": "de 0,5 a 0,1 de la alimentación, sin onda de audio; 5 mA", "assumed": true},
+  {"what": "Orden de los pines", "value": "AO, G, +, DO. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true},
+  {"what": "Pin AO", "value": "Del fabricante de la placa: Salida analógica directa de la cápsula de micrófono (baja al subir el nivel sonoro)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-037"},
+  {"what": "Pin GND", "value": "Del fabricante de la placa: Masa / referencia negativa", "source": "https://sensorkit.joy-it.net/en/sensors/ky-037"},
+  {"what": "Pin VCC", "value": "Del fabricante de la placa: Alimentación DC (+V; 5 V en ejemplo Arduino, 3,3 V en ejemplos Raspberry Pi y Micro:Bit)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-037"},
+  {"what": "Pin DO", "value": "Del fabricante de la placa: Salida digital del comparador LM393 (pasa a HIGH cuando el sonido supera el umbral del potenciómetro)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-037"},
+  {"what": "Protocolo", "value": "Sin clasificar: Funcionamiento del comparador LM393 y polaridad de salidas AO / DO", "source": "https://sensorkit.joy-it.net/en/sensors/ky-037"}
+ ]
+}

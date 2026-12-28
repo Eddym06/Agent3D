@@ -1,0 +1,170 @@
+{
+  "tipo": "bmp280",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación de la placa (regulador interno 3–5 VDC; el chip usa VDD 1,71–3,6 V y VDDIO 1,2–3,6 V)",
+      "url": "https://learn.adafruit.com/adafruit-bmp280-barometric-pressure-plus-temperature-sensor-breakout/pinouts",
+      "cita": "Vin - this is the power pin. Since the sensor chip uses 3 VDC, we have included a voltage regulator on board that will take 3-5VDC and safely convert it down.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común de alimentación y lógica (pines 1 y 7 del chip)",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "1 GND Supply Ground | 7 GND Supply Ground",
+      "pagina": 34,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "Reloj serie I2C (pin SCK del chip, pin 4)",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "4 SCK In Serial clock input | I2C: SCL",
+      "pagina": 34,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "Datos serie I2C bidireccional (pin SDI del chip, pin 3)",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "3 SDI In/Out Serial data input | I2C: SDA",
+      "pagina": 34,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "CSB",
+      "que_es": "Selección de chip / modo de interfaz (pin 2): a VDDIO selecciona I2C; si baja activa SPI hasta el siguiente reinicio",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "2 CSB In Chip select | I2C: VDDIO",
+      "pagina": 34,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SDO",
+      "que_es": "Salida de datos SPI o bit LSB de la dirección I2C (pin 5): GND = 0x76, VDDIO = 0x77",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "5 SDO In/Out Serial data output | I2C: GND for default address",
+      "pagina": 34,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "sensor.address",
+      "valor_ficha": 118,
+      "valor_fuente": "0x76 (118) o 0x77 (119)",
+      "unidad": "",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "Connecting SDO to GND results in slave address 1110110 (0x76); connection it to VDDIO results in slave address 1110111 (0x77)",
+      "pagina": 28,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.temp",
+      "valor_ficha": "-40 a 85",
+      "valor_fuente": "-40 a +85",
+      "unidad": "°C",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "Operating temperature range TA operational -40 25 +85 °C (full accuracy 0 +65)",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.hpa",
+      "valor_ficha": "300 a 1100",
+      "valor_fuente": "300 a 1100",
+      "unidad": "hPa",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "Operating pressure range P full accuracy 300 1100 hPa",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC.min / max (chip VDD)",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "1.71 a 3.6 (VDD); 1.2 a 3.6 (VDDIO)",
+      "unidad": "V",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "Sensor supply voltage VDD ripple max. 50mVpp 1.71 1.8 3.6 V | Interface supply voltage VDDIO 1.2 1.8 3.6 V",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC.min / max (placa Adafruit)",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "3 a 5",
+      "unidad": "V",
+      "url": "https://learn.adafruit.com/adafruit-bmp280-barometric-pressure-plus-temperature-sensor-breakout/pinouts",
+      "cita": "we have included a voltage regulator on board that will take 3-5VDC and safely convert it down.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 0.8,
+      "valor_fuente": "0.0001 typ / 0.0003 max (sleep); 0.0028 typ / 0.0042 max (1 Hz LP); 0.325 (temp); 0.72 typ / 1.12 max (peak pressure)",
+      "unidad": "mA",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "Supply current IDD,LP 1 Hz forced mode 2.8 4.2 µA | Peak current Ipeak during pressure measurement 720 1120 µA | Current at temperature measurement IDDT 325 µA | Sleep current IDDSL 25 °C 0.1 0.3 µA | Standby current IDDSB 25 °C 0.2 0.5 µA",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 2,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la hoja de datos de Bosch ni en la página de pinouts de Adafruit",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Dirección I2C de 7 bits: 1110110 (0x76) con SDO=GND y 1110111 (0x77) con SDO=VDDIO; CSB debe estar en VDDIO para seleccionar I2C",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "The 7-bit device address is 111011x. ... Connecting SDO to GND results in slave address 1110110 (0x76); connection it to VDDIO results in slave address 1110111 (0x77)",
+      "pagina": 28
+    },
+    {
+      "dato": "Chip ID en registro 0xD0 = 0x58; soft reset en 0xE0 escribiendo 0xB6",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "The 'id' register contains the chip identification number chip_id[7:0], which is 0x58. ... If the value 0xB6 is written to the register, the device is reset",
+      "pagina": 24
+    },
+    {
+      "dato": "Doce coeficientes de calibración (dig_T1..T3, dig_P1..P9) en 0x88–0x9F (0xA0–0xA1 reservados)",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "0x88 / 0x89 dig_T1 unsigned short ... 0x9E / 0x9F dig_P9 signed short | 0xA0 / 0xA1 reserved",
+      "pagina": 21
+    },
+    {
+      "dato": "Registros de datos de 20 bits sin signo: presión en 0xF7–0xF9 y temperatura en 0xFA–0xFC (se recomienda lectura en ráfaga 0xF7–0xFC)",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "Data readout is done by starting a burst read from 0xF7 to 0xFC. The data are read out in an unsigned 20-bit format both for pressure and for temperature.",
+      "pagina": 20
+    },
+    {
+      "dato": "Fórmulas de compensación oficiales en coma fija de 32/64 bits (sección 3.11.3) y en coma flotante double (apéndice 8.1)",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "double bmp280_compensate_T_double(BMP280_S32_t adc_T) ... double bmp280_compensate_P_double(BMP280_S32_t adc_P)",
+      "pagina": 44
+    },
+    {
+      "dato": "Velocidad I2C hasta 3,4 MHz; tiempo de arranque tstartup = 2 ms",
+      "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+      "cita": "Digital interfaces I2C (up to 3.4 MHz) | Start-up time tstartup 2 ms",
+      "pagina": 2
+    }
+  ],
+  "discrepancias": [
+    "sensor.idle_mA en ficha es 0,8 mA, pero en reposo (sleep) el chip consume 0,1 µA típico (0,3 µA máx.) y a 1 Hz en modo de bajo consumo 2,8 µA típico (4,2 µA máx.); 0,8 mA se acerca al pico activo durante medida de presión (720 µA típico / 1120 µA máx.).",
+    "pins.VCC en ficha indica min 3,0 V y max 5,5 V; el chip BMP280 admite VDD 1,71–3,6 V (máximo absoluto 4,25 V) y VDDIO 1,2–3,6 V. El rango 3–5 V solo aplica a placas con regulador y adaptador de nivel como la de Adafruit."
+  ],
+  "no_encontrado": [
+    "mass_g (2 g del módulo) no figura en la hoja de Bosch ni en la guía de pinouts de Adafruit."
+  ]
+}

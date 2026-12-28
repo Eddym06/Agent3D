@@ -1,0 +1,153 @@
+{
+  "tipo": "ina219",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación analógica/lógica VS (3–5,5 V)",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "VS | SOT-23: 4 | SOIC: 5 | Analog Power supply, 3 to 5.5 V",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa analógica y de referencia",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "GND | SOT-23: 3 | SOIC: 6 | Analog Ground",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "Reloj del bus serie I2C/SMBus",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "SCL | SOT-23: 5 | SOIC: 4 | Digital Input | Serial bus clock line",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "Datos bidireccional del bus serie I2C/SMBus",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "SDA | SOT-23: 6 | SOIC: 3 | Digital I/O | Serial bus data line",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VIN-",
+      "que_es": "Entrada negativa diferencial del shunt (pin IN-); aquí se mide la tensión del bus respecto a GND",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "IN– | SOT-23: 2 | SOIC: 7 | Negative differential shunt voltage. Connect to negative side of shunt resistor. Bus voltage is measured from this pin to ground.",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VIN+",
+      "que_es": "Entrada positiva diferencial del shunt (pin IN+)",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "IN+ | SOT-23: 1 | SOIC: 8 | Positive differential shunt voltage. Connect to positive side of shunt resistor.",
+      "pagina": 3,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "sensor.address",
+      "valor_ficha": 64,
+      "valor_fuente": "0x40 (64) a 0x4F (79) según A1/A0",
+      "unidad": "",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "Table 1. INA219 Address Pins and Slave Addresses: GND GND 1000000 ... SCL SCL 1001111",
+      "pagina": 14,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC.min / max",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "3 a 5.5",
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "Operating supply range 3 5.5 V",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 1.0,
+      "valor_fuente": "0.7 typ / 1 max (quiescent); 0.006 typ / 0.015 max (power-down)",
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "Quiescent current 0.7 1 mA | Quiescent current, power-down mode 6 15 µA",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "about (tensión máx. de bus)",
+      "valor_ficha": 26,
+      "valor_fuente": 26,
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "Senses Bus Voltages from 0 to 26 V",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures (LSB shunt / bus)",
+      "valor_ficha": "10 µV / 4 mV",
+      "valor_fuente": "10 µV / 4 mV",
+      "unidad": "µV / mV",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "Shunt voltage, 1 LSB step size 10 µV | Bus voltage, 1 LSB step size 4 mV",
+      "pagina": 5,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "about (corriente máx. 3,2 A con shunt 0,1 Ω)",
+      "valor_ficha": "3.2 A",
+      "valor_fuente": "3.2 A (placa Adafruit con shunt de 0,1 Ω y PGA=/8 ±320 mV)",
+      "unidad": "A",
+      "url": "https://learn.adafruit.com/adafruit-ina219-current-sensor-breakout/pinouts",
+      "cita": "INA219 High Side DC Current Sensor Breakout - 26V ±3.2A Max",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 3,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la hoja de TI ni en la guía de pinouts de Adafruit",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Mapa de registros (16 bits, MSB primero): 00h Configuration (reset 399Fh), 01h Shunt voltage, 02h Bus voltage (desplazar >>3, LSB 4 mV), 03h Power, 04h Current, 05h Calibration",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "Table 2. Summary of Register Set: 00 Configuration 399F R/W | 01 Shunt voltage R | 02 Bus voltage R | 03 Power R | 04 Current R | 05 Calibration R/W",
+      "pagina": 18
+    },
+    {
+      "dato": "Fórmulas de calibración: Cal = trunc(0.04096 / (Current_LSB * RSHUNT)), Power_LSB = 20 * Current_LSB",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "Cal = trunc(0.04096 / (Current_LSB * RSHUNT)) | Power_LSB = 20 * Current_LSB",
+      "pagina": 12
+    },
+    {
+      "dato": "Modos I2C: fast hasta 400 kHz y high-speed hasta 2,56 MHz; timeout SMBus 28–35 ms",
+      "url": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+      "cita": "SCL operating frequency 0.001 0.4 (Fast) / 2.56 (HS) MHz | SMBus timeout 28 35 ms",
+      "pagina": 6
+    }
+  ],
+  "discrepancias": [
+    "sensor.idle_mA en ficha es 1,0 mA, que coincide con el MÁXIMO de corriente en reposo (0,7 mA típico / 1 mA máx.).",
+    "La guía de pinouts de Adafruit menciona 2,7 V a 5,5 V, mientras que la hoja oficial de TI SBOS448G especifica 3 V a 5,5 V."
+  ],
+  "no_encontrado": [
+    "mass_g (3 g del módulo) no figura en la hoja de TI ni en la guía de pinouts de Adafruit.",
+    "El valor exacto de la resistencia shunt de 0,1 Ω no es parte del chip (es externa); el texto de la guía de pinouts de Adafruit solo menciona '±3.2A Max' sin citar el ohmiaje."
+  ]
+}

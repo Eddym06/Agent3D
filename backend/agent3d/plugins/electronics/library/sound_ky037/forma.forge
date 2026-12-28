@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Micrófono con comparador (KY-037) (comprado)
+// @montaje: Origen y ejes como en su ficha; los pines salen por el borde del conector. La forma es su caja envolvente (15 × 48.82 × 13.7 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 1 agujeros de 3 mm en (0, 9.2).
+assembly "Micrófono con comparador (KY-037)" {
+  piece cuerpo "Micrófono con comparador (KY-037)" {
+    supply buy
+    material abs
+    weighs 4 g
+    caja    = add box [15, 48.82, 13.7] mm at [0, 2.2, -0.72] mm
+    pasos   = cut cylinder d 3 mm h 15.7 mm at [[0, 9.2, -1.72]] mm
+    base    = mount face dir -z at [0, 2.2, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

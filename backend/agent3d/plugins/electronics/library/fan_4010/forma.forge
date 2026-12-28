@@ -1,0 +1,26 @@
+forgedown 1
+// @título: Ventilador 4010 de 5 V (comprado)
+// @montaje: Origen y ejes como en su ficha. La forma es su caja envolvente (40.11 × 50.9 × 10.08 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (16, 16), (-16, 16), (-16, -16), (16, -16).
+assembly "Ventilador 4010 de 5 V" {
+  piece cuerpo "Ventilador 4010 de 5 V" {
+    supply buy
+    material abs
+    weighs 11.5 g
+    caja    = add box [40.11, 50.9, 10.08] mm at [0.06, -5.45, -0.08] mm
+    pasos   = cut cylinder d 3 mm h 12.08 mm at [[16, 16, -1.08], [-16, 16, -1.08], [-16, -16, -1.08], [16, -16, -1.08]] mm
+    hueco   = cut cylinder d 2.4 mm h 8 mm at [0, 0, 0] mm
+    base    = mount face dir -z at [0.06, -5.45, -0.08] mm
+  }
+  piece eje "Eje" {
+    supply buy
+    material abs
+    weighs 0.5 g
+    barra   = add cylinder d 2 mm h 4 mm at [0, 0, 2] mm
+    salida  = mount axis d 2 mm at [0, 0, 6] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 0, 2] mm axis z
+}

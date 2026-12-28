@@ -5,6 +5,7 @@
  "about": "Renesas RA4M1 (ARM Cortex-M4 a 48 MHz, 5 V) con módulo ESP32-S3-MINI-1 para Wi-Fi/BLE, matriz LED 12×8, conector Qwiic 3,3 V y USB-C. Máx. 8 mA por pin GPIO. Origen en el centro de la placa, cara inferior; el USB-C mira a -X.",
  "size": [68.6, 53.3, 12.8],
  "mass_g": 25,
+ "solid": true,
  "exit": [0, 0, 1],
  "props": {},
  "joined": [["GND", "GND2", "GND3"], ["A4", "SDA"], ["A5", "SCL"]],

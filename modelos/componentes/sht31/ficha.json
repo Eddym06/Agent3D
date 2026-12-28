@@ -1,0 +1,190 @@
+{
+ "componente": "Módulo sensor de temperatura y humedad I2C SHT31 (PCB de 20 × 13 mm, encapsulado DFN-8 con membrana PTFE, 2 taladros M2 y 7 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); sensor SHT31 y SMD en +Z (z = 1,6 mm), taladros M2 en +Y y tira recta de 7 pines hacia -Z.",
+ "medidas": {
+  "placa": [
+   20.0,
+   13.0,
+   1.6
+  ],
+  "chip_sht31": [
+   2.5,
+   2.5,
+   0.9
+  ],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -10.5,
+   10.5
+  ],
+  [
+   "y",
+   -7.0,
+   7.0
+  ],
+  [
+   "z",
+   -6.5,
+   3.2
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "VIN": {
+   "en": [
+    -7.62,
+    -4.5,
+    -6.0
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "GND": {
+   "en": [
+    -5.08,
+    -4.5,
+    -6.0
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "SCL": {
+   "en": [
+    -2.54,
+    -4.5,
+    -6.0
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "SDA": {
+   "en": [
+    0.0,
+    -4.5,
+    -6.0
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "ADR": {
+   "en": [
+    2.54,
+    -4.5,
+    -6.0
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "RST": {
+   "en": [
+    5.08,
+    -4.5,
+    -6.0
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  },
+  "ALR": {
+   "en": [
+    7.62,
+    -4.5,
+    -6.0
+   ],
+   "sale": [
+    0,
+    0,
+    -1
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -7.2,
+    3.8,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    7.2,
+    3.8,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "ojo": {
+   "en": [
+    0,
+    1.8,
+    2.55
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "distribución breakout 7 pines": "https://learn.adafruit.com/adafruit-sht31-d-temperature-and-humidity-sensor-breakout/pinouts"
+ },
+ "estimado": [
+  "tamaño de PCB 20 × 13 × 1,6 mm (varía entre placas de 6 y 7 pines)",
+  "posición exacta de los taladros M2 Ø2,2 mm y resistencias SMD de pull-up/pull-down",
+  "chip SHT31 DFN-8 y protocolo I2C (la dirección que citaba no existe: sin verificar)"
+ ]
+}

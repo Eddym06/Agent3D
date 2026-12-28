@@ -5,6 +5,7 @@
  "about": "ESP32-P4 con un ESP32-C6-MINI-1 que le da Wi-Fi 6 y Bluetooth. Placa negra y alargada: el P4 va por debajo. Origen en el centro de la placa, cara inferior; el USB-C mira a -X, la antena a +X y los pines salen hacia -Z, como en la versión M, que los trae soldados.",
  "size": [71.05, 21, 12.9],
  "mass_g": 12,
+ "solid": true,
  "exit": [0, 0, -1],
  "props": {},
  "joined": [["GND", "GND2", "GND3", "GND4", "GND5", "GND6", "GND7", "GND8"]],

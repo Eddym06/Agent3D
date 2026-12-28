@@ -1,0 +1,42 @@
+{
+ "name": "Amplificador HX711 para célula de carga",
+ "kind": "sensor",
+ "about": "Convierte lo que da una célula de carga en 24 bits. Célula a E+, E-, A- y A+; DT y SCK a dos pines. Antes de pesar hay que hacer la tara. La leen las librerías HX711.",
+ "size": [34.0, 21.0, 11.8],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "hx711", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 1.5},
+ "props": {},
+ "pins": {
+  "E+": {"role": "none", "at": [-14.8, 6.35, -8.5]},
+  "E-": {"role": "none", "at": [-14.8, 3.81, -8.5]},
+  "A-": {"role": "none", "at": [-14.8, 1.27, -8.5]},
+  "A+": {"role": "none", "at": [-14.8, -1.27, -8.5]},
+  "B-": {"role": "none", "at": [-14.8, -3.81, -8.5]},
+  "B+": {"role": "none", "at": [-14.8, -6.35, -8.5]},
+  "GND": {"role": "ground", "at": [14.8, 3.81, -8.5]},
+  "DT": {"role": "data", "at": [14.8, 1.27, -8.5]},
+  "SCK": {"role": "signal", "at": [14.8, -1.27, -8.5]},
+  "VCC": {"role": "power", "at": [14.8, -3.81, -8.5], "min": 2.7, "max": 5.5}
+ },
+ "figures": [
+  {"what": "Protocolo", "value": "24 bits al ritmo de SCK y 1 a 3 pulsos de más para la ganancia; 10 medidas por segundo, según la hoja de Avia, sin leerla ahora", "assumed": true},
+  {"what": "Lo que no hay", "value": "ruido, deriva ni el canal B; solo se calcula si la célula está en E+, E-, A+ y A-", "assumed": true},
+  {"what": "Consumo y peso", "value": "1,5 mA y 3 g", "assumed": true},
+  {"what": "Pin E+", "value": "Del fabricante: Excitación positiva del puente de la célula de carga (salida regulada analógica AVDD del chip, pin 3) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin E-", "value": "Del fabricante: Excitación negativa / masa analógica del puente (AGND del chip, pin 5) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin A-", "value": "Del fabricante: Entrada diferencial negativa del canal A (INA- del chip, pin 7) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin A+", "value": "Del fabricante: Entrada diferencial positiva del canal A (INA+ del chip, pin 8) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin B-", "value": "Del fabricante: Entrada diferencial negativa del canal B (INB- del chip, pin 9) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin B+", "value": "Del fabricante: Entrada diferencial positiva del canal B (INB+ del chip, pin 10) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa común digital/analógica (AGND pin 5 en chip) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin DT", "value": "Del fabricante: Salida serie de datos (DOUT del chip, pin 12); baja cuando el dato está listo para leer (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin SCK", "value": "Del fabricante: Entrada de reloj serie y control de power-down activo en alto (PD_SCK del chip, pin 11) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación digital y del regulador (DVDD pin 16: 2,6–5,5 V; VSUP pin 1: 2,7–5,5 V) (pág. 2)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Rango diferencial de entrada a fondo de escala con AVDD=5 V: ±20 mV (ganancia 128), ±40 mV (ganancia 64), ±80 mV (ganancia 32) (pág. 4)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Power-down si PD_SCK permanece en alto más de 60 µs; al volver a bajo se reinicia con canal A y ganancia 128 (pág. 5)", "source": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"}
+ ]
+}

@@ -6,6 +6,8 @@ const N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, KIND = { 5120: [Int8Array, 1
 const read = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], n = N[a.type], [K, w] = KIND[a.componentType], st = v.byteStride ?? n * w, o = (v.byteOffset ?? 0) + (a.byteOffset ?? 0), r = new K(a.count * n), d = new DataView(bin.buffer, bin.byteOffset); const g = { 5120: "getInt8", 5121: "getUint8", 5123: "getUint16", 5125: "getUint32", 5126: "getFloat32" }[a.componentType]; for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) r[k * n + c] = d[g](o + k * st + c * w, true); return r; };
 const accessors = [], acc = (arr, componentType, type, more, stride) => { accessors.push({ bufferView: put(Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), { target: type === "SCALAR" ? 34963 : 34962, ...(stride ? { byteStride: stride } : {}) }), componentType, count: arr.length / (stride ? stride / arr.BYTES_PER_ELEMENT : N[type]), type, ...more }); return accessors.length - 1; };
 const seen = new Set();
+// Un nodo que solo se ha desplazado puede venir como matriz: la aplicación y el comprobador lo quieren como `translation`
+for (const n of j.nodes) if (n.matrix && n.matrix.slice(0, 12).every((x, i) => x === (i % 5 ? 0 : 1))) { n.translation = n.matrix.slice(12, 15); delete n.matrix; }
 for (const n of j.nodes) {
   if (n.mesh === undefined) continue;
   if (seen.has(n.mesh) || n.matrix || n.translation || n.rotation || n.scale || n.children) throw new Error("Malla repetida, movida o con hijos: " + n.name);
@@ -20,7 +22,11 @@ for (const n of j.nodes) {
     const attributes = { POSITION: acc(q, 5122, "VEC3", { normalized: true, ...at }, 8), NORMAL: acc(m, 5120, "VEC3", { normalized: true }, 4) };
     const mat = j.materials[p.material], textured = n.name?.startsWith("pantalla") /* ahí dibuja la aplicación */ || mat.normalTexture || mat.occlusionTexture || mat.emissiveTexture || mat.pbrMetallicRoughness?.baseColorTexture || mat.pbrMetallicRoughness?.metallicRoughnessTexture;
     if (textured && p.attributes.TEXCOORD_0 !== undefined) attributes.TEXCOORD_0 = acc(read(p.attributes.TEXCOORD_0), 5126, "VEC2");
-    if (p.attributes.COLOR_0 !== undefined) throw new Error("Color por vértice: sin soporte");
+    if (p.attributes.COLOR_0 !== undefined) { // Color por vértice: un byte por canal, con alfa para que quede alineado
+      const color = read(p.attributes.COLOR_0), n3 = color.length / c, rgba = new Uint8Array(c * 4).fill(255);
+      for (let i = 0; i < c; i++) for (let a = 0; a < n3; a++) rgba[i * 4 + a] = Math.round(color[i * n3 + a] * 255);
+      attributes.COLOR_0 = acc(rgba, 5121, "VEC4", { normalized: true });
+    }
     const ix = p.indices === undefined ? Uint32Array.from({ length: c }, (_, i) => i) : read(p.indices);
     p.attributes = attributes; p.indices = c < 65536 ? acc(Uint16Array.from(ix), 5123, "SCALAR") : acc(Uint32Array.from(ix), 5125, "SCALAR");
   });

@@ -86,8 +86,8 @@ for (let i = 0; i < 8; i++) adcChannels[i] = { type: ADCMuxInputType.SingleEnded
 for (let i = 0; i < 8; i++) adcChannels[0x20 + i] = { type: ADCMuxInputType.SingleEnded, channel: 8 + i };
 
 export class MegaChip {
-  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, i2c = new Map() } = {}) {
-    Object.assign(this, { onPin, onSerial, onUart, onPort, i2c, typed: [] });
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, onSpi = () => 0, i2c = new Map() } = {}) {
+    Object.assign(this, { onPin, onSerial, onUart, onPort, onSpi, i2c, typed: [] });
     this.pinInfo = {};
     this.portPins = {};
     for (const letter of Object.keys(PORT_CONFIGS)) this.portPins[letter] = new Array(8).fill(null);
@@ -128,7 +128,8 @@ export class MegaChip {
     });
     this.twi = new AVRTWI(cpu, { ...twiConfig, twiInterrupt: 78 }, HZ);
     this.twi.eventHandler = this.#bus();
-    this.spi = new AVRSPI(cpu, { ...spiConfig, spiInterrupt: 48 }, HZ);
+    const spi = (this.spi = new AVRSPI(cpu, { ...spiConfig, spiInterrupt: 48 }, HZ));
+    spi.onByte = (value) => { const back = this.onSpi(value); cpu.addClockEvent(() => spi.completeTransfer(back), spi.transferCycles); };
     this.typed = [];
   }
 

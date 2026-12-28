@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Módulo de 1 relé de 5 V (comprado)
+// @montaje: Se atornilla por sus cuatro esquinas. La forma es su caja envolvente (50 × 26 × 17.94 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (-22, -10), (22, -10), (22, 10), (-22, 10).
+assembly "Módulo de 1 relé de 5 V" {
+  piece cuerpo "Módulo de 1 relé de 5 V" {
+    supply buy
+    material abs
+    weighs 17 g
+    caja    = add box [50, 26, 17.94] mm at [0, 0, -1.3] mm
+    pasos   = cut cylinder d 3 mm h 19.94 mm at [[-22, -10, -2.3], [22, -10, -2.3], [22, 10, -2.3], [-22, 10, -2.3]] mm
+    base    = mount face dir -z at [0, 0, -1.3] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

@@ -1,0 +1,143 @@
+{
+  "tipo": "keypad_4x4",
+  "pines": [
+    {
+      "nombre": "R1",
+      "que_es": "Fila 1 (teclas 1, 2, 3, A); pin 8 en Parallax #27899 / pin 5 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — row 1 (1, 2, 3, A) connects to pin 8 (leftmost trace when viewing keypad from the front).",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "R2",
+      "que_es": "Fila 2 (teclas 4, 5, 6, B); pin 7 en Parallax #27899 / pin 6 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — row 2 (4, 5, 6, B) connects to pin 7.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "R3",
+      "que_es": "Fila 3 (teclas 7, 8, 9, C); pin 6 en Parallax #27899 / pin 7 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — row 3 (7, 8, 9, C) connects to pin 6.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "R4",
+      "que_es": "Fila 4 (teclas *, 0, #, D); pin 5 en Parallax #27899 / pin 8 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — row 4 (*, 0, #, D) connects to pin 5.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "C1",
+      "que_es": "Columna 1 (teclas 1, 4, 7, *); pin 4 en Parallax #27899 / pin 1 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — column 1 (1, 4, 7, *) connects to pin 4.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "C2",
+      "que_es": "Columna 2 (teclas 2, 5, 8, 0); pin 3 en Parallax #27899 / pin 2 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — column 2 (2, 5, 8, 0) connects to pin 3.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "C3",
+      "que_es": "Columna 3 (teclas 3, 6, 9, #); pin 2 en Parallax #27899 / pin 3 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — column 3 (3, 6, 9, #) connects to pin 2.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "C4",
+      "que_es": "Columna 4 (teclas A, B, C, D); pin 1 en Parallax #27899 / pin 4 en Adafruit PID 3844",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Figure 1: Matrix Keypad Connections — column 4 (A, B, C, D) connects to pin 1. | reads pin 1 high. This means that a contact has been made between column 4 and row 1, so button 'A' has been pressed.",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "capacidad eléctrica máxima",
+      "valor_ficha": null,
+      "valor_fuente": "24 VDC, 30 mA",
+      "unidad": "",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Maximum Rating: 24 VDC, 30 mA",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (teclado + cable)",
+      "valor_ficha": [69.1, 133.2, 2.6],
+      "valor_fuente": "69 x 76 mm (teclado), 20 x 88 mm (cable)",
+      "unidad": "mm",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Dimensions: Keypad, 2.7 x 3.0 in (6.9 x 7.6 cm) | Cable: 0.78 x 3.5 in (2.0 x 8.8 cm)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "temperatura de operación",
+      "valor_ficha": null,
+      "valor_fuente": "0 to 50",
+      "unidad": "°C",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "Operating temperature: 32 to 122 °F (0 to 50°C)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g (envío en tienda)",
+      "valor_ficha": 8,
+      "valor_fuente": 30,
+      "unidad": "g",
+      "url": "https://handsontec.com/index.php/product/4x4-matrix-membrance-keypad/",
+      "cita": "Additional information Weight 0.03 kg",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "rebote y vida útil",
+      "valor_ficha": null,
+      "valor_fuente": "≤5 ms; 1 millón de pulsaciones",
+      "unidad": "",
+      "url": "https://handsontec.com/index.php/product/4x4-matrix-membrance-keypad/",
+      "cita": "Life Expectancy: 1 million closures. Bounce time: ≤5ms.",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Barrido de matriz 4x4 por filas y columnas sin alimentación externa",
+      "url": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf",
+      "cita": "In order for the microcontroller to determine which button is pressed, it first needs to pull each of the four columns (pins 1-4) either low or high one at a time, and then poll the states of the four rows (pins 5-8).",
+      "pagina": 2
+    },
+    {
+      "dato": "Variante alternativa Adafruit PID 3844 (orden de pines C1-C4, R1-R4)",
+      "url": "https://cdn-learn.adafruit.com/downloads/pdf/matrix-keypad.pdf",
+      "cita": "4x4 Matrix Keypad (PID 3844) Pinout: NC, 1=C1, 2=C2, 3=C3, 4=C4, 5=R1, 6=R2, 7=R3, 8=R4, NC",
+      "pagina": 5
+    }
+  ],
+  "discrepancias": [
+    "El orden de la cinta varía entre fabricantes: en Parallax #27899 (DS-16038.pdf, p. 2) visto de frente de izquierda a derecha es 8-7-6-5-4-3-2-1 = R1, R2, R3, R4, C1, C2, C3, C4 (coincide con la ficha). En Adafruit PID 3844 (matrix-keypad.pdf, p. 5) el orden es C1, C2, C3, C4, R1, R2, R3, R4.",
+    "La ficha estima el peso en 8 g; la ficha de venta de HandsonTec declara 0,03 kg (30 g, probablemente peso de envío/embalaje)."
+  ],
+  "no_encontrado": [
+    "Peso neto exacto de la membrana sin embalaje en la hoja de Parallax DS-16038.",
+    "Espesor exacto (2,6 mm en la ficha) en las hojas consultadas."
+  ]
+}

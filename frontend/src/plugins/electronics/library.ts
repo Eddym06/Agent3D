@@ -4,7 +4,8 @@ import { loadGltf } from "../../core/gltf";
 import { CASTER_LAYER } from "../viewer/ground";
 import { drawLcd } from "./lcd";
 import { brightness, ledColor, type Model } from "./models";
-import type { BatteryState, BoardState, Circuit, Component, DeviceState, DriverState, LcdState, MotorState, SensorState, ServoState, TypeSpec } from "./types";
+import type { SolenoidState, BatteryState, BoardState, Circuit, Component, DeviceState, DriverState, LcdState, MotorState, SensorState, ServoState, StepperState, TypeSpec } from "./types";
+import { drawDots } from "./screens";
 
 const FILES = import.meta.glob<string>("./library/*/modelo.glb", { query: "?url", import: "default", eager: true });
 const url = (type: string) => FILES[`./library/${type}/modelo.glb`];
@@ -127,6 +128,48 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     if (led) own(led);
     return (on: boolean) => { if (led) { led.emissive.set(on ? color : "#000000"); led.emissiveIntensity = on ? 2 : 0; } };
   };
+  const slide = (name: string, mm: number) => {
+    const o = node(name), rest = o?.position.z ?? 0;
+    return (share: number) => { if (o) o.position.z = rest + share * mm; };
+  };
+  if (spec.kind === "sensor" && spec.sensor?.device === "ws2812") {
+    const lamps: MeshStandardMaterial[] = [];
+    for (let i = 0; node(`led_${i}`) || i === 0; i++) {
+      let led: MeshStandardMaterial | null = null;
+      node(`led_${i}`)?.traverse((o) => { if (o instanceof Mesh) { led ??= (o.material as MeshStandardMaterial).clone(); o.material = led; } });
+      if (!led) break;
+      own(led);
+      lamps.push(led);
+    }
+    return watch((s) => (s as SensorState | null)?.colors?.join() ?? "", (all) => {
+      const colors = all.split(",");
+      lamps.forEach((led, i) => { const color = colors[i] || "#000000"; led.emissive.set(color); led.emissiveIntensity = color === "#000000" ? 0 : 1.6; });
+    });
+  }
+  if (spec.kind === "sensor" && spec.sensor?.device === "ssd1306") {
+    let mesh: Mesh | null = null;
+    node("pantalla")?.traverse((o) => { if (!mesh && o instanceof Mesh) mesh = o; });
+    if (!mesh || !(mesh as Mesh).geometry.getAttribute("uv")) return () => false;
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 128;
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    const material = new MeshBasicMaterial({ map, toneMapped: false });
+    own(map);
+    own(material);
+    drawDots(canvas, null, 2);
+    (mesh as Mesh).material = material as Material;
+    let last = "";
+    return (state) => {
+      const x = state as SensorState | null, now = `${x?.on} ${x?.inverse} ${x?.pixels}`;
+      if (now === last) return false;
+      last = now;
+      drawDots(canvas, x, 2);
+      map.needsUpdate = true;
+      return true;
+    };
+  }
   if (spec.kind === "device") {
     /** Pinta un material con nombre solo en esta copia. */
     const tint = (name: string, color: string) => {
@@ -137,7 +180,11 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
       return done;
     };
     if (spec.device === "resistor") ringColors(Number(prop("resistance")))?.forEach((color, i) => tint(`banda_${i + 1}`, color));
-    if (spec.device === "switch") { const key = node("tecla"); if (key && Number(prop("closed")) > 0.5) key.position.z -= 0.25; }
+    if (spec.device === "switch") {
+      const key = node("tecla"), rocker = node("palanca"), closed = Number(prop("closed")) > 0.5;
+      if (key && closed) key.position.z -= 0.25;
+      if (rocker) rocker.rotation.y = ((closed ? 12 : -12) * Math.PI) / 180;
+    }
     if (spec.device === "potentiometer") turn(["eje"], ((150 - 300 * Number(prop("position"))) * Math.PI) / 180);
     if (spec.device === "led") {
       const color = ledColor(c, spec), lens = tint("led_on", color);
@@ -157,10 +204,16 @@ async function dress(root: Object3D, type: string, spec: TypeSpec, c: Component,
     return (s) => read.map((f) => f(s)).some(Boolean);
   }
   if (spec.kind === "servo") return watch((s) => (s as ServoState | null)?.angle_deg ?? 90, (deg) => turn(["eje", "brazo"], (deg * Math.PI) / 180));
+  // El mando gira con su posición: en sentido horario visto desde arriba, 18° por clic
+  if (spec.kind === "sensor" && spec.sensor?.device === "knob") return watch((s) => (s as SensorState | null)?.position ?? Number(prop("position")), (clicks) => turn(["eje"], (-clicks * Math.PI) / 10));
+  if (spec.kind === "solenoid") return watch((s) => ((s as SolenoidState | null)?.engaged ? 1 : 0), slide("embolo", spec.solenoid?.stroke_mm ?? 10));
+  if (spec.kind === "brushless") return watch((s) => (s as MotorState | null)?.turns ?? 0, (turns) => turn(["rotor"], turns * 2 * Math.PI));
+  if (spec.kind === "stepper") return watch((s) => (s as StepperState | null)?.angle_deg ?? 0, (deg) => turn(["eje"], (deg * Math.PI) / 180));
   if (spec.kind === "motor") return watch((s) => (s as MotorState | null)?.turns ?? 0, (turns) => turn(["eje"], (turns % 1) * 2 * Math.PI));
   if (spec.kind === "battery") {
     const count = spec.battery!.count, config = String(prop("config") ?? "unica");
     for (const o of root.children.flatMap((x) => [x, ...x.children])) if (o.name.startsWith("contactos_")) o.visible = o.name === `contactos_${config}`;
+    if (!(spec.battery && "alcalina" in spec.battery.cells)) return () => false; // Sus celdas van dibujadas en el modelo
     const cell = await load("cell_aa");
     cellWays(count, config, Number(prop("reversed") ?? 0)).forEach((way, i) => {
       const seat = node(`celda_${i + 1}`), one = cell.clone();

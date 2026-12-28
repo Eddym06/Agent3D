@@ -1,0 +1,250 @@
+{
+ "componente": "módulo controlador de motor paso a paso ULN2003 con 4 LED indicadores de fase, puente de alimentación y conector JST-XH de 5 pines",
+ "unidades": "mm",
+ "origen": "centro de la PCB en su cara inferior (z = 0); +Z hacia los componentes (cara superior en z = 1.6 mm); tiras de control/alimentación en -Y y conector del motor en +Y",
+ "medidas": {
+  "placa": [
+   35.0,
+   32.0,
+   1.6
+  ],
+  "paso_pines": 2.54,
+  "agujeros_separacion": [
+   29.0,
+   26.0
+  ],
+  "diametro_agujero": 3.0,
+  "chip_largo": 19.4,
+  "chip_ancho": 6.4
+ },
+ "limites": [
+  [
+   "x",
+   -18.0,
+   18.0
+  ],
+  [
+   "y",
+   -16.5,
+   16.5
+  ],
+  [
+   "z",
+   -1.8,
+   12.0
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "IN1": {
+   "en": [
+    -10.0,
+    -13.0,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "IN2": {
+   "en": [
+    -7.46,
+    -13.0,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "IN3": {
+   "en": [
+    -4.92,
+    -13.0,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "IN4": {
+   "en": [
+    -2.38,
+    -13.0,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "GND": {
+   "en": [
+    4.0,
+    -13.0,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "VCC": {
+   "en": [
+    6.54,
+    -13.0,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT4": {
+   "en": [
+    -5.08,
+    11.4,
+    7.2
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT3": {
+   "en": [
+    -2.54,
+    11.4,
+    7.2
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT2": {
+   "en": [
+    0.0,
+    11.4,
+    7.2
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT1": {
+   "en": [
+    2.54,
+    11.4,
+    7.2
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "COM": {
+   "en": [
+    5.08,
+    11.4,
+    7.2
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -14.5,
+    -13.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    14.5,
+    -13.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_3": {
+   "en": [
+    14.5,
+    13.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_4": {
+   "en": [
+    -14.5,
+    13.0,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_a",
+  "led_b",
+  "led_c",
+  "led_d"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "chip ULN2003A (TI)": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"
+ },
+ "estimado": [
+  "posición exacta de los 4 taladros de esquina (29 x 26 mm entre centros) y distribución de pistas en el dorso",
+  "cotas detalladas del conector blanco XH-5A y del puente ON/OFF",
+  "hoja técnica módulo ULN2003 (la dirección que citaba no existe: sin verificar)"
+ ]
+}

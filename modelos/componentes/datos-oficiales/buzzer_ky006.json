@@ -1,0 +1,107 @@
+{
+  "tipo": "buzzer_ky006",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Pin 1 (-): masa / referencia negativa del zumbador pasivo",
+      "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+      "cita": "Pin Assignment: 1 GND | 2 +V | 3 Signal",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "NC",
+      "que_es": "Pin 2 (central): rotulado '+V' en Joy-IT y HandsonTec (en los KY-006 pasivos de 2 patas suele quedar sin conectar al elemento piezoeléctrico)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+      "cita": "Pin assignment: Arduino Sensor | Pin 8 Signal | - +V | GND GND",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "S",
+      "que_es": "Pin 3 (Signal): entrada de señal PWM / onda cuadrada desde el microcontrolador",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+      "cita": "Pin assignment: Arduino Sensor | Pin 8 Signal | - +V | GND GND",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "buzzer.min_V",
+      "valor_ficha": 3.0,
+      "valor_fuente": "3~5 (HandsonTec) / 3.3–5 (Joy-IT)",
+      "unidad": "V",
+      "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+      "cita": "Operation Voltage: 3~5V.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "buzzer.min_V (Joy-IT)",
+      "valor_ficha": 3.0,
+      "valor_fuente": 3.3,
+      "unidad": "V",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+      "cita": "Operating voltage: 3,3 V - 5 V",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "size (X, Y)",
+      "valor_ficha": [15.0, 18.5],
+      "valor_fuente": [15.0, 18.5],
+      "unidad": "mm",
+      "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+      "cita": "Dimension (L x W): 1.85 x 1.5 cm.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "frecuencia de resonancia / tono",
+      "valor_ficha": null,
+      "valor_fuente": "1500~2500",
+      "unidad": "Hz",
+      "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+      "cita": "Oscillation Frequency: 1500~2500Hz.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "paso de pines",
+      "valor_ficha": null,
+      "valor_fuente": 2.54,
+      "unidad": "mm",
+      "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+      "cita": "Connector Pitch: 2.54mm.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "temperatura de operación",
+      "valor_ficha": null,
+      "valor_fuente": "-20 ~ +70",
+      "unidad": "°C",
+      "url": "https://www.handsontec.com/dataspecs/module/passive%20buzzer.pdf",
+      "cita": "Operating Temperature: -20 ~ +70°C.",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Excitación por señal PWM / onda cuadrada sin oscilador interno",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-006",
+      "cita": "Controlled with PWM signals of different frequencies, the passive piezo buzzer can be used to generate different sounds. ... The buzzer can generate sounds in the range of 1.5 kHz to 2.5 kHz.",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "La ficha nombra el pin central como 'NC' (sin conectar), mientras que tanto Joy-IT como HandsonTec lo rotulan '+V' en su diagrama de pines (aunque no lo conectan en el código de ejemplo Arduino)."
+  ],
+  "no_encontrado": [
+    "Peso exacto en gramos (la ficha pone 2,5 g; no figura en las hojas de Joy-IT ni HandsonTec).",
+    "Hoja de datos de fabricante original del elemento piezoeléctrico (el KY-006 es un módulo genérico).",
+    "Altura exacta (11,3 mm en la ficha)."
+  ]
+}

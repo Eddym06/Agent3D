@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Teclado matricial 4×4 de membrana (comprado)
+// @montaje: Se pega: lleva adhesivo por detrás y no tiene agujeros. La forma es su caja envolvente (69.12 × 133.16 × 2.64 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Teclado matricial 4×4 de membrana" {
+  piece cuerpo "Teclado matricial 4×4 de membrana" {
+    supply buy
+    material abs
+    weighs 8 g
+    caja    = add box [69.12, 133.16, 2.64] mm at [0, -28.52, -0.04] mm
+    base    = mount face dir -z at [0, -28.52, -0.04] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

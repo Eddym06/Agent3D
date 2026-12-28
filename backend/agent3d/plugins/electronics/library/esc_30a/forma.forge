@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Variador (ESC) de 30 A para motor sin escobillas (comprado)
+// @montaje: Se sujeta con bridas: no lleva agujeros. La forma es su caja envolvente (26 × 92.12 × 9.34 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Variador (ESC) de 30 A para motor sin escobillas" {
+  piece cuerpo "Variador (ESC) de 30 A para motor sin escobillas" {
+    supply buy
+    material abs
+    weighs 26 g
+    caja    = add box [26, 92.12, 9.34] mm at [0.2, -0.48, -0] mm
+    base    = mount face dir -z at [0.2, -0.48, -0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

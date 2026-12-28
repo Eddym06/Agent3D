@@ -4,6 +4,7 @@
  "about": "Mide distancia de 10 a 80 cm con infrarrojo y da una tensión que baja al alejarse. A menos de 6 cm vuelve a bajar y engaña. Origen en el centro del cuerpo, cara trasera; mira a +Z y el conector sale hacia -Y.",
  "size": [29.5, 13, 13.5],
  "mass_g": 3.6,
+ "solid": true,
  "rest": 7,
  "exit": [0, -1, 0],
  "props": {},

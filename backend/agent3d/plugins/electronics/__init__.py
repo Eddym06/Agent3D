@@ -24,6 +24,7 @@ from ..motion.live import Live, Staging, StartParams, current, launch
 from ..motion.shapes import solid
 from . import copper, figures, kicad  # noqa: F401 - registran sus comandos
 from . import devices as piezas
+from . import solidity as macizo
 from .kinds import checked
 from .link import NAME, Bench, programs
 from .net import review, runs
@@ -142,6 +143,12 @@ def apply(ctx: Context, p: ApplyParams) -> dict[str, Any]:
     for cid, x in p.programs.items():
         data.programs[cid] = program(x.files, board_of(data, cid))
     check(data, ctx.doc, {*p.components, *p.wires})
+    # Solo se rechaza lo que esta orden coloca: un solape que ya estaba sale como aviso y no bloquea arreglarlo.
+    moved = {cid for cid, c in p.components.items() if cid in data.components and {"pose", "part", "type"} & c.model_fields_set and data.components[cid].pose is not None}
+    if moved and (hit := macizo.clashes(data, ctx.doc, ctx.geometry, moved)):
+        raise A3DError("component_overlap", " ".join(macizo.message(*x) for x in hit[:4]), status=422,
+                       hint="Un componente ya viene armado y no se puede atravesar: sepáralo o haz el hueco en la pieza. No se ha cambiado nada.",
+                       details={"overlaps": [{"a": a, "b": b, "depth_mm": round(d, 3)} for a, b, d in hit]})
     _place(ctx, data, placed)
     for wid in p.wires:
         w = data.wires[wid]
@@ -183,9 +190,16 @@ def _place(ctx: Context, data: Electronics, ids: list[str]) -> None:
         x += size[0] + 20
 
 
+def _warnings(ctx: Context, data: Electronics) -> list[dict[str, Any]]:
+    """Los avisos de montaje y, delante, lo que hoy está metido en un componente (una pieza movida después, por ejemplo)."""
+    solids = [{"code": "overlap", "level": "error", "text": macizo.message(a, b, d), "fix": "Sepáralos o haz el hueco en la pieza.", "at": []}
+              for a, b, d in macizo.clashes(data, ctx.doc, ctx.geometry)]
+    return solids + review(data, ctx.doc)
+
+
 def _summary(ctx: Context, data: Electronics) -> dict[str, Any]:
     done = {cid: build.stored(ctx.app.project.results, cid, data.programs[cid]) for cid in programs(data)}
-    return {"components": list(data.components), "wires": len(data.wires), "warnings": review(data, ctx.doc),
+    return {"components": list(data.components), "wires": len(data.wires), "warnings": _warnings(ctx, data),
             "programs": {cid: "sin compilar" if r is None else "compilado" if r["ok"] else "con errores" for cid, r in done.items()}}
 
 
@@ -193,7 +207,7 @@ def _summary(ctx: Context, data: Electronics) -> dict[str, Any]:
 def get(ctx: Context) -> dict[str, Any]:
     """El circuito entero: componentes, conexiones, programas, avisos y última compilación."""
     data = load(ctx.doc)
-    return {**data.model_dump(by_alias=True), "warnings": review(data, ctx.doc), "running": _bench(ctx.app) is not None, "note": NOTE,
+    return {**data.model_dump(by_alias=True), "warnings": _warnings(ctx, data), "running": _bench(ctx.app) is not None, "note": NOTE,
             "builds": {cid: build.public(build.stored(ctx.app.project.results, cid, data.programs.get(cid))) for cid in programs(data)}}
 
 
@@ -236,12 +250,12 @@ def start(ctx: Context, p: StartParams) -> dict[str, Any]:
     ctx.job.progress(None, "Arrancando la placa")
     bench = Bench(data, firmware)
     try:
-        info = launch(ctx, p, lambda _: Staging(links=[bench]))
+        info = launch(ctx, p, lambda doc: Staging(extras=macizo.obstacles(data, doc, ctx.geometry), links=[bench]))
     except BaseException:
         bench.close()
         raise
     ctx.emit("electronics.changed", {})
-    return {**info, "warnings": review(data, ctx.doc), "electronics": True}
+    return {**info, "warnings": _warnings(ctx, data), "electronics": True}
 
 
 def compile_and_store(ctx: Context, cid: str, code: Program) -> dict[str, Any]:

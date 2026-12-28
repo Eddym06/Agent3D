@@ -1,0 +1,107 @@
+{
+  "tipo": "oled_ssd1306",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Masa común del circuito (VSS)",
+      "url": "https://components101.com/displays/oled-display-ssd1306",
+      "cita": "1 Ground (Gnd) Connected to the ground of the circuit",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación de la placa de 4 pines (3,3 V o 5 V); el chip SSD1306 usa VDD 1,65–3,3 V para lógica y VCC 7–15 V para el panel",
+      "url": "https://components101.com/displays/oled-display-ssd1306",
+      "cita": "2 Supply (Vdd,Vcc,5V) Can be powered by either 3.3V or 5V",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "Reloj serie I2C (pin D0 del chip)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "I2C-bus clock signal SCL (D0). Both the data and clock signals must be connected to pull-up resistors.",
+      "pagina": 19,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "Datos serie I2C bidireccional (SDAIN/D1 y SDAOUT/D2 unidos)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "I2C-bus data signal SDA (SDAOUT/D2 for output and SDAIN/D1 for input) ... “SDAIN” and “SDAOUT” are tied together and serve as SDA.",
+      "pagina": 19,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "sensor.address",
+      "valor_ficha": 60,
+      "valor_fuente": "0x3C (60) o 0x3D (61)",
+      "unidad": "",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "Either “0111100” or “0111101”, can be selected as the slave address of SSD1306. D/C# pin acts as SA0 for slave address selection.",
+      "pagina": 19,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC.min / max (chip VDD)",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "1.65 a 3.3 (VDD lógica); 7 a 15 (VCC panel)",
+      "unidad": "V",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "VDD Logic Supply Voltage 1.65 - 3.3 V | VCC Operating Voltage 7 - 15 V",
+      "pagina": 48,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 10,
+      "valor_fuente": "0.01 máx (sleep); 0.05 típ / 0.15 máx (IDD) y 0.43 típ / 0.78 máx (ICC sin carga)",
+      "unidad": "mA",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "ICC, Sleep mode Current ... 10 uA | IDD, Sleep mode Current ... 10 uA | ICC VCC Supply Current No loading, Display ON, All ON - 430 780 uA | IDD VDD Supply Current Contrast = FFh - 50 150 uA",
+      "pagina": 48,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 5,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en las fuentes consultadas",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Resolución 128 × 64 puntos y formato de dirección esclava I2C: 011110 SA0 R/W# (0x3C con SA0=0, 0x3D con SA0=1)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "For the SSD1306, the slave address is either “b0111100” or “b0111101” by changing the SA0 to LOW or HIGH (D/C pin acts as SA0).",
+      "pagina": 20
+    },
+    {
+      "dato": "Tres modos de direccionamiento de memoria (comando 20h): página, horizontal y vertical",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "There are 3 different memory addressing mode in SSD1306: page addressing mode, horizontal addressing mode and vertical addressing mode.",
+      "pagina": 34
+    },
+    {
+      "dato": "Contraste por comando 81h (0–255), desplazamientos por 26h/27h/29h/2Ah/2Eh y encendido/apagado AFh/AEh",
+      "url": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+      "cita": "the contrast (0~255) is set by Set Contrast command 81h ... 10.2.1 Horizontal Scroll Setup (26h/27h) ... AEh, X[0]=0b:Display OFF (sleep mode) AFh X[0]=1b:Display ON in normal mode",
+      "pagina": 26
+    }
+  ],
+  "discrepancias": [
+    "pins.VCC en ficha es 3,0–5,5 V; el chip SSD1306 solo admite VDD 1,65–3,3 V para lógica (y VCC 7–15 V para el panel o bomba interna). El rango 3,3–5 V solo aplica al módulo de 4 pines con regulador integrado.",
+    "sensor.idle_mA en ficha es 10 mA; el controlador solo consume 10 µA máx. en reposo (sleep) y 430 µA típ. en ICC + 50 µA típ. en IDD sin carga de panel. La corriente real de un módulo encendido con píxeles activos no figura en la hoja del controlador."
+  ],
+  "no_encontrado": [
+    "Consumo real en mA del panel OLED completo de 0,96\" encendido (solo se dispone del consumo del controlador SSD1306 sin panel).",
+    "mass_g (5 g) y size (27,3 × 29,2 × 11,9 mm) del módulo genérico de 4 pines."
+  ]
+}

@@ -1,0 +1,27 @@
+forgedown 1
+// @título: Solenoide lineal JF-0530B (comprado), con su émbolo
+// @montaje: Origen en el centro de la base del armazón; el émbolo corre a lo largo de +Z. Los cables salen hacia -Y.
+// @caras: cuerpo.frente (cara -Y del armazón), embolo.salida (horquilla del extremo).
+// @tornillos: Dos M3 en la cara -Y, a z = 11 y z = 22,5.
+// @nota: La junta carrera va de 0 a 10 mm. Une `drives` a ella con scale = 1.
+assembly "Solenoide JF-0530B" {
+  piece cuerpo "Armazón y bobina" {
+    supply buy
+    material steel
+    weighs 28 g
+    armazon = add box [16, 15, 31.2] mm at [0, 0, 0] mm
+    cables  = add box [8, 15, 2] mm at [0, -14, 4] mm
+    hueco   = cut cylinder d 6.4 mm h 45 mm at [0, 0, -6] mm
+    frente  = mount face dir -y at [0, -7.5, 15] mm
+  }
+  piece embolo "Émbolo" {
+    supply buy
+    material steel
+    weighs 7 g
+    barra   = add cylinder d 5.9 mm h 60.3 mm at [0, 0, -12] mm
+    salida  = mount axis d 5.9 mm at [0, 0, 48.3] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place embolo at [0, 0, 0]
+  joint carrera = slider cuerpo embolo axis z at [0, 0, 15] mm limits 0 mm to 10 mm
+}

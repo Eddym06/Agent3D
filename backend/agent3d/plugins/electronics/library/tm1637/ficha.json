@@ -1,0 +1,34 @@
+{
+ "name": "Pantalla de 4 dígitos TM1637",
+ "kind": "sensor",
+ "about": "Cuatro cifras de siete segmentos con dos puntos. CLK y DIO a dos pines. La maneja la librería TM1637Display.",
+ "size": [47.5, 24.0, 11.4],
+ "mass_g": 8,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "tm1637", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 30},
+ "props": {},
+ "pins": {
+  "CLK": {"role": "data", "at": [-26.5, -3.81, 2.87]},
+  "DIO": {"role": "data", "at": [-26.5, -1.27, 2.87]},
+  "VCC": {"role": "power", "at": [-26.5, 1.27, 2.87], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-26.5, 3.81, 2.87]}
+ },
+ "figures": [
+  {"what": "Protocolo", "value": "dos hilos con el bit bajo primero y confirmación, según la hoja de Titan Micro, sin leerla ahora", "assumed": true},
+  {"what": "Consumo y peso", "value": "30 mA y 8 g", "assumed": true},
+  {"what": "Pin CLK", "value": "Del fabricante: Entrada de reloj serie (pin 18 del chip); muestreo en flanco de subida (pág. 2)", "source": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf"},
+  {"what": "Pin DIO", "value": "Del fabricante: Entrada/salida de datos serie (pin 17 del chip); genera ACK al flanco de bajada del 8.º pulso de reloj (pág. 2)", "source": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf"},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación lógica VDD (pin 16 del chip; rango de módulo Grove: 3,3–5,5 V, típico 5 V) (pág. 2)", "source": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa lógica (pin 1 del chip) (pág. 2)", "source": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf"},
+  {"what": "Cifra pins.VCC.min / max (placa Grove)", "value": "Del fabricante de la placa: 3.3 a 5.5 (típico 5.0) V", "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/"},
+  {"what": "Cifra sensor.idle_mA (chip sin carga / placa Grove)", "value": "Del fabricante de la placa: 5 máx (chip sin carga, display OFF); 0.2 mín / 27 típ / 80 máx (módulo Grove) mA", "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/"},
+  {"what": "Cifra mass_g (placa Grove)", "value": "Del fabricante de la placa: 7 ± 1 g", "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/"},
+  {"what": "Cifra size (placa Grove)", "value": "Del fabricante de la placa: 42 x 24 x 14 mm", "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Interfaz serie de dos hilos (no es I2C, no tiene dirección de esclavo) con señal ACK generada en el 8.º flanco de bajada (pág. 3)", "source": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Direcciones de registro de pantalla C0H a C5H (6 bytes, del bit bajo al alto); comandos 01=datos, 10=control/brillo, 11=dirección (pág. 3)", "source": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Corriente dinámica del chip sin carga y con pantalla apagada: IDDdyn máx. 5 mA (VDD = 4,5–5,5 V) (pág. 10)", "source": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf"}
+ ]
+}

@@ -1,0 +1,112 @@
+{
+  "tipo": "tm1637",
+  "pines": [
+    {
+      "nombre": "CLK",
+      "que_es": "Entrada de reloj serie (pin 18 del chip); muestreo en flanco de subida",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "CLK | Clock input | 18 | It is used for data input and output at rising edge.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DIO",
+      "que_es": "Entrada/salida de datos serie (pin 17 del chip); genera ACK al flanco de bajada del 8.º pulso de reloj",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "DIO | Data input/output | 17 | It is used for serial data input and output. ... Once one bit is transferred, one ACK is generated at failing edge of the 8th clock inside the chip.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación lógica VDD (pin 16 del chip; rango de módulo Grove: 3,3–5,5 V, típico 5 V)",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "VDD | Logic Supply | 16 | Anode power connection",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa lógica (pin 1 del chip)",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "GND | logic ground | 1 | Grounding connection",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / max (placa Grove)",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "3.3 a 5.5 (típico 5.0)",
+      "unidad": "V",
+      "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+      "cita": "Voltage 3.3 5.0 5.5 VDC",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.idle_mA (chip sin carga / placa Grove)",
+      "valor_ficha": 30,
+      "valor_fuente": "5 máx (chip sin carga, display OFF); 0.2 mín / 27 típ / 80 máx (módulo Grove)",
+      "unidad": "mA",
+      "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+      "cita": "Current 0.2 27 80 mA",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "mass_g (placa Grove)",
+      "valor_ficha": 8,
+      "valor_fuente": "7 ± 1",
+      "unidad": "g",
+      "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+      "cita": "Net Weight 7±1 g",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "size (placa Grove)",
+      "valor_ficha": "47.5 x 24.0 x 11.4",
+      "valor_fuente": "42 x 24 x 14",
+      "unidad": "mm",
+      "url": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+      "cita": "Dimensions 42x24x14 mm",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Interfaz serie de dos hilos (no es I2C, no tiene dirección de esclavo) con señal ACK generada en el 8.º flanco de bajada",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "Microprocessor data realize the communication with TM1637 by means of two–wire bus interface (Note: The communication method is not equal to 12C bus protocol totally because there is no slave address). ... an answering signal ACK is generated inside the chip to lower the DIO pin at the failing edge of the 8th clock.",
+      "pagina": 3
+    },
+    {
+      "dato": "Direcciones de registro de pantalla C0H a C5H (6 bytes, del bit bajo al alto); comandos 01=datos, 10=control/brillo, 11=dirección",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "6 bytes units of address from C0H to C5H ... B7 B6 Command: 0 1 Data command setting | 1 0 Display and control command setting | 1 1 Address command setting",
+      "pagina": 3
+    },
+    {
+      "dato": "8 niveles de brillo ajustables por ancho de pulso: 1/16, 2/16, 4/16, 10/16, 11/16, 12/16, 13/16, 14/16; reloj máx. 500 kHz",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "Pulse width is set as 1/16 ... 14/16 ... Display OFF (0) / Display ON (1) ... Maximum clock frequency Fmax 500 KHz",
+      "pagina": 5
+    },
+    {
+      "dato": "Corriente dinámica del chip sin carga y con pantalla apagada: IDDdyn máx. 5 mA (VDD = 4,5–5,5 V)",
+      "url": "https://raw.githubusercontent.com/revolunet/tm1637/master/datasheet-en.pdf",
+      "cita": "dynamic current loss IDDdyn - - 5 mA Non-loaded, display OFF",
+      "pagina": 10
+    }
+  ],
+  "discrepancias": [
+    "pins.VCC.min en ficha es 3,0 V; la hoja de Titan Micro especifica las características eléctricas para VDD = 4,5–5,5 V (típico 5 V) y el módulo Grove de Seeed especifica 3,3–5,5 V.",
+    "size en ficha es 47,5 × 24,0 × 11,4 mm (variante genérica), mientras que la placa Grove de Seeed mide 42 × 24 × 14 mm."
+  ],
+  "no_encontrado": [
+    "Tensión mínima exacta del chip TM1637 en funcionamiento normal (la tabla de rango normal de la hoja en inglés solo indica el típico 5 V, aunque el límite absoluto superior es +7,0 V)."
+  ]
+}

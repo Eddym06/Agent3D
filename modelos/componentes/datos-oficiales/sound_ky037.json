@@ -1,0 +1,88 @@
+{
+  "tipo": "sound_ky037",
+  "pines": [
+    {
+      "nombre": "AO",
+      "que_es": "Salida analógica directa de la cápsula de micrófono (baja al subir el nivel sonoro)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+      "cita": "Analog output: Direct measured value of the sensor unit ... Please note: The signal is inverted. If a high value is measured, this results in a lower voltage value at the analog output.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa / referencia negativa",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+      "cita": "Pin assignment | Arduino Sensor | 5 V +V | GND GND | Pin 3 Digital Signal | Pin A0 Analog Signal",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación DC (+V; 5 V en ejemplo Arduino, 3,3 V en ejemplos Raspberry Pi y Micro:Bit)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+      "cita": "Pin assignment | Raspberry Pi Sensor | GPIO 24 [Pin 18] Digital Signal | 3,3 V [Pin 1] +V | GND [Pin 6] GND",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "DO",
+      "que_es": "Salida digital del comparador LM393 (pasa a HIGH cuando el sonido supera el umbral del potenciómetro)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+      "cita": "This means that the sensor emits a digital high signal as soon as a threshold value set by the user on the rotary potentiometer is exceeded.",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": "3,3 o 5 (usados en ejemplos)",
+      "unidad": "V",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+      "cita": "Arduino: 5 V -> +V ... Raspberry Pi: 3,3 V [Pin 1] -> +V",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "LM393 Supply Voltage (chip comparador)",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": "2 to 30",
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+      "cita": "Family Comparison Table — LM393: Supply Voltage 2 to 30 V",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "LM393 Total Supply Current (chip comparador solo)",
+      "valor_ficha": 5,
+      "valor_fuente": "1 to 2.5",
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+      "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Funcionamiento del comparador LM393 y polaridad de salidas AO / DO",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+      "cita": "The comparator compares the measured value of the sensor with the value set on the rotary potentiometer and outputs a logical high signal on the digital pin and LED L1 if the value on the rotary potentiometer is exceeded. Please note: The signal is inverted. If a high value is measured, this results in a lower voltage value at the analog output.",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "No hay contradicciones en la lógica de salidas (AO baja al subir el sonido; DO sube a HIGH sobre el umbral) ni en el uso a 3,3 V y 5 V respecto a Joy-IT KY-037.",
+    "La ficha fija AO entre 0,5 y 0,1 de la alimentación y un consumo de 5 mA; esas cifras no figuran en Joy-IT (solo el LM393 solo consume 1–2,5 mA)."
+  ],
+  "no_encontrado": [
+    "Hoja de datos de fabricante original del módulo KY-037 (genérico de kits de sensores) ni de la cápsula electret.",
+    "Orden físico de los 4 pines (AO, G, +, DO) en una tabla oficial de Joy-IT (la página lista los pines por función, no por posición física en el conector).",
+    "Consumo total exacto en mA del módulo completo (LEDs + micrófono + LM393).",
+    "Medidas y peso exactos (15×48,8×13,7 mm y 4 g en la ficha).",
+    "Curva o rango exacto de tensión de AO en reposo y saturación."
+  ]
+}

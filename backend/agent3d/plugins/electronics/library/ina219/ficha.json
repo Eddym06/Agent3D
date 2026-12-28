@@ -1,0 +1,37 @@
+{
+ "name": "Medidor de corriente INA219",
+ "kind": "sensor",
+ "about": "Mide la corriente que pasa de VIN+ a VIN- (por su resistencia de 0,1 ohmios, en serie con lo que quieras medir) y la tensión en VIN-. Por I2C, dirección 64 (0x40). Hasta 3,2 A y 26 V. Une su GND con el del circuito medido.",
+ "size": [25.5, 22.3, 19.0],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "ina219", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 1.0, "address": 64},
+ "props": {
+  "address": {"default": 64, "min": 64, "max": 79, "unit": "", "text": "Dirección I2C: de 64 (0x40) a 79"}
+ },
+ "pins": {
+  "VCC": {"role": "power", "at": [-6.35, -8.4, -8.5], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-3.81, -8.4, -8.5]},
+  "SCL": {"role": "bus", "at": [-1.27, -8.4, -8.5], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [1.27, -8.4, -8.5], "bus": "sda"},
+  "VIN-": {"role": "none", "at": [3.81, -8.4, -8.5]},
+  "VIN+": {"role": "none", "at": [6.35, -8.4, -8.5]}
+ },
+ "figures": [
+  {"what": "Registros y escalas", "value": "10 µV en la resistencia, 4 mV de tensión; la corriente sale del registro de calibración", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_INA219/master/Adafruit_INA219.cpp"},
+  {"what": "Resistencia de medida", "value": "0,1 ohmios, la de los módulos habituales", "assumed": true},
+  {"what": "Consumo y peso", "value": "1 mA y 3 g", "assumed": true},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación analógica/lógica VS (3–5,5 V) (pág. 3)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa analógica y de referencia (pág. 3)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"},
+  {"what": "Pin SCL", "value": "Del fabricante: Reloj del bus serie I2C/SMBus (pág. 3)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"},
+  {"what": "Pin SDA", "value": "Del fabricante: Datos bidireccional del bus serie I2C/SMBus (pág. 3)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"},
+  {"what": "Pin VIN-", "value": "Del fabricante: Entrada negativa diferencial del shunt (pin IN-); aquí se mide la tensión del bus respecto a GND (pág. 3)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"},
+  {"what": "Pin VIN+", "value": "Del fabricante: Entrada positiva diferencial del shunt (pin IN+) (pág. 3)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"},
+  {"what": "Cifra about (tensión máx. de bus)", "value": "Del fabricante: 26 V (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"},
+  {"what": "Cifra about (corriente máx. 3,2 A con shunt 0,1 Ω)", "value": "Del fabricante de la placa: 3.2 A (placa Adafruit con shunt de 0,1 Ω y PGA=/8 ±320 mV) A", "source": "https://learn.adafruit.com/adafruit-ina219-current-sensor-breakout/pinouts"},
+  {"what": "Protocolo", "value": "Sin clasificar: Fórmulas de calibración: Cal = trunc(0.04096 / (Current_LSB * RSHUNT)), Power_LSB = 20 * Current_LSB (pág. 12)", "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf"}
+ ]
+}

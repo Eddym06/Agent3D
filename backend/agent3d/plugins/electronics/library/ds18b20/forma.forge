@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Sonda de temperatura DS18B20 (comprado)
+// @montaje: Se sujeta por su cable. La forma es su caja envolvente (108 × 6.76 × 6.76 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Sonda de temperatura DS18B20" {
+  piece cuerpo "Sonda de temperatura DS18B20" {
+    supply buy
+    material abs
+    weighs 25 g
+    caja    = add box [108, 6.76, 6.76] mm at [-4, 0, -0.38] mm
+    base    = mount face dir -z at [-4, 0, -0.38] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

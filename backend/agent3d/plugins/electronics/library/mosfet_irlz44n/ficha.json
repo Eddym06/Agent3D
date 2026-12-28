@@ -5,6 +5,7 @@
  "about": "Interruptor para cargas grandes: con 5 V en G conduce de D a S. Es de nivel lógico; con 3,3 V conduce peor. La lengüeta de metal está unida a D. Pon una resistencia de G a GND y, con motores, un diodo. Sin disipador aguanta unos pocos amperios. Origen en el centro de la base; el frente rotulado mira a -Y y las patas bajan hacia -Z.",
  "size": [10.4, 4.5, 21],
  "mass_g": 1.9,
+ "solid": true,
  "rest": 6.0,
  "exit": [0, 0, -1],
  "defaults": {"vds_max": 55, "vgs_max": 16, "id_max": 47, "vgs_th": 1.5, "rds_on": 0.025, "vgs_rds_on": 5, "id_rds_on": 25, "ciss": 1.7e-09, "body_vf": 1.3, "body_if": 25, "rth_ja": 62, "pmax_w": 2.4},

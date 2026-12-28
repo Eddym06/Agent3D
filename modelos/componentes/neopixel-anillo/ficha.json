@@ -1,0 +1,44 @@
+{
+ "componente": "anillo de 16 LED direccionables 5050 (tipo WS2812B), cada LED con material propio led_N",
+ "unidades": "mm",
+ "origen": "centro del anillo, cara inferior de la PCB (z = 0); los 16 LED miran hacia +Z",
+ "medidas": {
+  "diametro_exterior": 44.5,
+  "diametro_interior": 31.7,
+  "espesor_pcb": 1.6,
+  "altura_total": 3.25,
+  "radio_leds": 19.05,
+  "cantidad_leds": 16
+ },
+ "limites": [
+  ["x", -22.5, 22.5],
+  ["y", -22.5, 22.5],
+  ["z", -0.95, 3.5]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "5V": { "en": [-10.58, -15.84, 1.65], "sale": [0, 0, 1] },
+  "GND": { "en": [-3.72, -18.68, 1.65], "sale": [0, 0, 1] },
+  "DIN": { "en": [3.72, -18.68, 1.65], "sale": [0, 0, 1] },
+  "DOUT": { "en": [10.58, -15.84, 1.65], "sale": [0, 0, 1] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [
+  "led_0", "led_1", "led_2", "led_3",
+  "led_4", "led_5", "led_6", "led_7",
+  "led_8", "led_9", "led_10", "led_11",
+  "led_12", "led_13", "led_14", "led_15"
+ ],
+ "maximos": { "triangulos": 30000, "mallas": 24, "kB": 900 },
+ "fuentes": {
+  "dimensiones anillo 16 LED 44.5 / 31.7 mm": "https://www.pishop.us/product/neopixel-ring-16-x-5050-rgb-led-with-integrated-drivers/",
+  "protocolo y consumo WS2812B": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+ },
+ "estimado": [
+  "se amplía maximos.mallas a 24 porque ENCARGO-tanda-3.md exige un material led_N independiente por cada uno de los 16 LED (16 mallas de luz + 5 mallas del cuerpo = 21)",
+  "ubicación exacta de los 4 pads pasantes entre los LED del arco inferior (-Y)"
+ ]
+}

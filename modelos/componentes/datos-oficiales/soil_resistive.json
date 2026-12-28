@@ -1,0 +1,119 @@
+{
+  "tipo": "soil_resistive",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Pin 1 de la placa comparadora: alimentación DC (3,3 a 5 V)",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "Diagrama 'Connection Pins Assignment': VCC | GND | Switching Signal Output (DO) | Analog Signal Output (AO)",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Pin 2 de la placa comparadora: masa / referencia negativa",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "Diagrama 'Connection Pins Assignment': VCC | GND | Switching Signal Output (DO) | Analog Signal Output (AO)",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "DO",
+      "que_es": "Pin 3 de la placa comparadora: salida digital de conmutación (baja a LOW cuando la humedad supera el umbral)",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "If the soil humidity exceeds a certain predefined threshold value, the modules outputs LOW, otherwise it outputs HIGH.",
+      "pagina": 3,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "AO",
+      "que_es": "Pin 4 de la placa comparadora: salida analógica (baja con la tierra mojada, sube con la tierra seca)",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "When the soil is: Wet: the output voltage decreases. Dry: the output voltage increases.",
+      "pagina": 3,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [3.3, 5.0],
+      "unidad": "V",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "Operating Voltage: 3.3V~5Vdc.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "LM393 Supply Voltage (chip comparador)",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": "2 to 30",
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+      "cita": "Family Comparison Table — LM393: Supply Voltage 2 to 30 V",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "LM393 Total Supply Current (chip comparador solo)",
+      "valor_ficha": 15,
+      "valor_fuente": "1 to 2.5",
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+      "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (placa comparadora + sonda)",
+      "valor_ficha": [41.0, 68.1, 7.5],
+      "valor_fuente": "Panel PCB: 32 x 14 mm (p. 2) / 3 x 1.5 cm (p. 1); Probe: 60 x 20 mm (p. 2) / 6 x 3 cm (p. 1)",
+      "unidad": "mm",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "Panel PCB Dimension: 3cm x 1.5cm. Soil Probe Dimension: 6cm x 3cm.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "cable entre sonda y placa",
+      "valor_ficha": null,
+      "valor_fuente": "200 (p. 2) / ~210 (p. 1)",
+      "unidad": "mm",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "Cable Length: ~21cm.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "mass_g (peso de envío tienda)",
+      "valor_ficha": 12,
+      "valor_fuente": 30,
+      "unidad": "g",
+      "url": "https://handsontec.com/index.php/product/soil-moisture-sensor-module/",
+      "cita": "Additional information | Weight | 0.03 kg",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Polaridad de salidas AO y DO",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Soil%20Moisture%20Sensor.pdf",
+      "cita": "The output can be a digital signal (D0) LOW or HIGH, depending on the water content. If the soil humidity exceeds a certain predefined threshold value, the modules outputs LOW, otherwise it outputs HIGH. The threshold value for the digital signal can be adjusted using the on-board potentiometer. The output can be a analog signal and so you’ll get a value between 0 and 1023.",
+      "pagina": 3
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone VCC máx. 5,5 V, mientras que la hoja del módulo HandsonTec (SSR1025) especifica 3,3–5 Vdc (el chip comparador LM393 admite 2–30 V).",
+    "El consumo de 15 mA de la ficha no figura en la hoja HandsonTec SSR1025; el comparador LM393 solo consume de 1 a 2,5 mA (faltando corriente de LEDs, puente de medida y sonda).",
+    "El peso listado en HandsonTec es 0,03 kg (30 g, probablemente peso de envío/embalaje) frente a 12 g en la ficha.",
+    "La propia hoja de HandsonTec se contradice ligeramente entre texto (p. 1: PCB 3×1,5 cm, sonda 6×3 cm, cable ~21 cm) y dibujo acotado (p. 2: PCB 32×14 mm, sonda 60×20 mm, cable 200 mm)."
+  ],
+  "no_encontrado": [
+    "Hoja de datos de fabricante original del módulo FC-28 (es un módulo genérico basado en el comparador LM393).",
+    "Consumo total exacto en mA del módulo completo (sonda + placa + LEDs).",
+    "Curva exacta de tensión AO en función del porcentaje de humedad del suelo.",
+    "Peso neto exacto sin embalaje."
+  ]
+}

@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Sensor de llama (comprado)
+// @montaje: Origen y ejes como en su ficha; los pines salen por el borde del conector. La forma es su caja envolvente (14 × 50.36 × 7.67 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 1 agujeros de 3 mm en (0, 7.5).
+assembly "Sensor de llama" {
+  piece cuerpo "Sensor de llama" {
+    supply buy
+    material abs
+    weighs 4 g
+    caja    = add box [14, 50.36, 7.67] mm at [0, -0.07, -0.72] mm
+    pasos   = cut cylinder d 3 mm h 9.67 mm at [[0, 7.5, -1.72]] mm
+    base    = mount face dir -z at [0, -0.07, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

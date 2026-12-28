@@ -4,6 +4,7 @@
  "about": "Mide distancia con ultrasonidos. Origen en el centro de la placa, en su cara trasera; las dos cápsulas miran a +Z y los pines salen hacia -Y.",
  "size": [45, 26, 16.1],
  "mass_g": 9,
+ "solid": true,
  "rest": 5,
  "exit": [0, -1, 0],
  "props": {

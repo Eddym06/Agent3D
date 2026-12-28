@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Célula de carga de 5 kg (comprado)
+// @montaje: Dos M5 fijos por un extremo y dos M4 donde va la carga. La forma es su caja envolvente (116 × 12.85 × 14 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (-35, 0), (-20, 0), (20, 0), (35, 0).
+assembly "Célula de carga de 5 kg" {
+  piece cuerpo "Célula de carga de 5 kg" {
+    supply buy
+    material abs
+    weighs 32 g
+    caja    = add box [116, 12.85, 14] mm at [-18, 0, -0.65] mm
+    pasos   = cut cylinder d 3 mm h 16 mm at [[-35, 0, -1.65], [-20, 0, -1.65], [20, 0, -1.65], [35, 0, -1.65]] mm
+    base    = mount face dir -z at [-18, 0, -0.65] mm
+  }
+  place cuerpo at [0, 0, 0]
+}
