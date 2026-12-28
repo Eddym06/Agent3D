@@ -8,12 +8,12 @@ Andar solo con pilas, mirar a los lados con un sensor que gira y no chocar: si v
 ## Cómo sabremos que funciona
 | Función | Prueba, sin anclar nada | Tiene que dar | Dio |
 |---|---|---|---|
-| Avanza solo | Encendido, con 2 s de camino libre | Más de 500 mm, desvío menor de 30 mm | 1.007 mm en 2,8 s, desvío 13 mm |
+| Avanza solo | Encendido, con 2 s de camino libre | Más de 500 mm, desvío menor de 30 mm | 995 mm en 2,8 s, desvío 6 mm |
 | Frena | Pared delante | Para a más de 60 mm sin tocarla | Sin tocarla; a 244 mm con el motor de antes |
 | Mira | El servo barre | Al menos de 45 a 135 grados, sin atascarse | Barre y no choca en todo su recorrido, de -90 a 90 en la junta |
-| Esquiva | Pared delante y un lado libre | Gira hacia el lado libre y vuelve a avanzar | Vio 415 mm a la izquierda y 800 a la derecha: giró a la derecha y siguió 589 mm |
+| Esquiva | Pared delante y un lado libre | Gira hacia el lado libre y vuelve a avanzar | Vio 415 mm a la izquierda y 800 a la derecha: giró a la derecha y siguió más de 3 m |
 | No vuelca | Arrancar y frenar | Las dos ruedas y el apoyo siguen en el suelo | Las dos ruedas y la bola tocan el suelo al acabar cada prueba |
-| Se monta | Choques en reposo y al mover, y orden de montaje | Ninguno inesperado | 0 solapes, recorrido limpio y 54 de 54 pasos bien |
+| Se monta | Choques en reposo y al mover, y orden de montaje | Ninguno inesperado | 0 solapes, recorrido limpio y 48 de 48 pasos bien, todos con su recorrido |
 | Se abre | Quitar la carcasa | Cuatro tornillos, y se llega a pilas y USB | Cuatro tornillos y sale recta hacia arriba |
 
 ## Decidido y supuesto
@@ -42,13 +42,13 @@ Andar solo con pilas, mirar a los lados con un sensor que gira y no chocar: si v
 | Pieza | Qué la retiene | Cómo se quita |
 |---|---|---|
 | Rueda | Plano del eje y prisionero M3 con su tuerca | Aflojando el prisionero |
-| Motor | Dos M3 pasantes a una pared o escuadra de la base | Dos tornillos |
+| Motor | Dos M3 pasantes a su soporte, que va atornillado a la placa con dos M3 | Dos tornillos |
 | Mega, L298N | M3 sobre separadores de 5 mm | Desde arriba |
 | Portapilas | Dos M3 cada uno | Las pilas salen hacia arriba |
 | Servo | Dos M2 por sus orejas | Desde arriba |
 | Sensor de delante | Soporte atornillado al brazo del servo | Dos tornillos |
 | Sensores de lado | Soporte de la base con sus agujeros | Tornillos |
-| Bola | Pieza de la base o encajada con tope | |
+| Bola | Torre atornillada a la placa con dos M3, y un aro con otros dos | Quitando el aro |
 | Carcasa | Cuatro M3 en los puntos comunes | Cuatro tornillos |
 
 ## Medidas comunes, en mm
@@ -97,8 +97,20 @@ La carcasa puede empezar con estas medidas, y se entrega cuando la base esté ac
 ## Resultado
 Cumple la lista, en simulación: es un borrador y no certifica el carrito real. El motor no pasó de 5 V.
 
-Sin probar: el laminado y la impresión, un cable USB de verdad en su boca, cómo agarran los tornillos en el plástico, la resistencia de las piezas y el rozamiento real de la bola.
+La placa se imprime plana: los soportes de los motores y la torre de la bola son piezas sueltas. Antes, de una pieza, pedía 9 h 14 min y casi la mitad era soporte; ahora la placa tarda 1 h 49 min.
+
+| Placa de impresión (Bambu Lab P1S, 0,4, capa de 0,2) | Tiempo | Material |
+|---|---|---|
+| Piezas pequeñas, PLA | 1 h 8 min | 42 g |
+| Chasis, PLA | 1 h 49 min | 83 g |
+| Carcasa, PLA, con soportes | 2 h 44 min | 105 g |
+| Ruedas, PETG | 1 h 27 min | 45 g |
+| Neumáticos, TPU 95A | 2 h 13 min | 31 g |
+
+La impresora simulada sigue los cinco archivos sin avisos. El soporte del motor aguanta unas 9 veces una carga supuesta de 10 N y 0,5 N·m, calculado macizo.
+
+Sin probar: la impresión real, un cable USB de verdad en su boca, cómo agarran los tornillos en el plástico, la resistencia de las demás piezas, el rozamiento real de la bola y la distancia de frenado con el motor nuevo. No lleva interruptor.
 
 Las medidas del motor son las del plano de una tienda; otras marcas cambian un poco: mide el tuyo antes de imprimir.
 
-Supuesto al construirlo: bola de acero de 20 mm; el Mega con M2,5; el portapilas con M3x6 desde abajo.
+Supuesto al construirlo: bola de acero de 20 mm, el Mega con M2,5 y los portapilas con M3x6 avellanados desde dentro.
