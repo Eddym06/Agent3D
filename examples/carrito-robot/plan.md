@@ -8,13 +8,13 @@ Andar solo con pilas, mirar a los lados con un sensor que gira y no chocar: si v
 ## Cómo sabremos que funciona
 | Función | Prueba, sin anclar nada | Tiene que dar | Dio |
 |---|---|---|---|
-| Avanza solo | Encendido, con 2 s de camino libre | Más de 500 mm, desvío menor de 30 mm | |
-| Frena | Pared delante | Para a más de 60 mm sin tocarla | |
-| Mira | El servo barre | Al menos de 45 a 135 grados, sin atascarse | |
-| Esquiva | Pared delante y un lado libre | Gira hacia el lado libre y vuelve a avanzar | |
-| No vuelca | Arrancar y frenar | Las dos ruedas y el apoyo siguen en el suelo | |
-| Se monta | Choques en reposo y al mover, y orden de montaje | Ninguno inesperado | |
-| Se abre | Quitar la carcasa | Cuatro tornillos, y se llega a pilas y USB | |
+| Avanza solo | Encendido, con 2 s de camino libre | Más de 500 mm, desvío menor de 30 mm | 1.012 mm en 2,8 s, desvío 8 mm |
+| Frena | Pared delante | Para a más de 60 mm sin tocarla | A 244 mm, sin tocarla |
+| Mira | El servo barre | Al menos de 45 a 135 grados, sin atascarse | Barre y no choca en todo su recorrido, de -90 a 90 en la junta |
+| Esquiva | Pared delante y un lado libre | Gira hacia el lado libre y vuelve a avanzar | Vio 415 mm a la izquierda y 800 a la derecha: giró a la derecha y siguió 593 mm |
+| No vuelca | Arrancar y frenar | Las dos ruedas y el apoyo siguen en el suelo | Las dos ruedas y la bola tocan el suelo al acabar cada prueba |
+| Se monta | Choques en reposo y al mover, y orden de montaje | Ninguno inesperado | 0 solapes, recorrido limpio y 54 de 54 pasos bien |
+| Se abre | Quitar la carcasa | Cuatro tornillos, y se llega a pilas y USB | Cuatro tornillos y sale recta hacia arriba |
 
 ## Decidido y supuesto
 - Dicho por la persona: ruedas, motores, pilas, puente H, servo, Arduino Mega y sensores ultrasónicos. Una IA hace la base con la electrónica y otra la carcasa.
@@ -95,4 +95,8 @@ La carcasa puede empezar con estas medidas, y se entrega cuando la base esté ac
 4. Directora: todo junto, la lista de arriba entera, y orden de montaje.
 
 ## Resultado
-Pendiente.
+Cumple la lista, en simulación: es un borrador y no certifica el carrito real. El motor no pasó de 5 V.
+
+Sin probar: el laminado y la impresión, un cable USB de verdad en su boca, cómo agarran los tornillos en el plástico, la resistencia de las piezas y el rozamiento real de la bola.
+
+Supuesto al construirlo: bola de acero de 20 mm; el Mega con M2,5; el portapilas con M3x6 desde abajo.
