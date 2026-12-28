@@ -52,6 +52,18 @@ class CatalogParams(Params):
     types: list[str] = Field([], max_length=12, description="Fichas enteras de estos: pines, propiedades, medidas y fuentes. Vacío = la lista")
 
 
+def _brief(spec: dict[str, Any]) -> dict[str, Any]:
+    """Una protoboard tiene cientos de agujeros iguales: se dicen por filas (`a1..a63`) y sus uniones con `about`, no uno a uno."""
+    if spec["kind"] != "connector" or len(spec["pins"]) <= 80:
+        return spec
+    rows: dict[str, list[int]] = {}
+    for pin in spec["pins"]:
+        name = pin.rstrip("0123456789")
+        rows.setdefault(name, []).append(int(pin[len(name):]))
+    named = ", ".join(f"{name}{min(n)}..{name}{max(n)}" for name, n in rows.items())
+    return {k: v for k, v in spec.items() if k not in ("pins", "joined")} | {"pins": f"{len(spec['pins'])} agujeros: {named}"}
+
+
 @command("electronics.catalog", "Catálogo de componentes", examples=[{}, {"types": ["servo_sg90", "hc_sr04"]}])
 def catalog_(ctx: Context, p: CatalogParams) -> dict[str, Any]:
     """Los componentes que se pueden simular. Sin `types`, la lista: nombre, clase y pines. Antes de cablear, pide la ficha de los que uses: dice qué es cada pin,
@@ -64,7 +76,7 @@ def catalog_(ctx: Context, p: CatalogParams) -> dict[str, Any]:
             near = [y for x in missing for y in difflib.get_close_matches(x, [*known, *parts], 4, 0.4)]
             raise A3DError("component_type", f"No hay ningún componente «{missing[0]}» en el catálogo.", status=404, details={"similar": near},
                            hint=f"¿Querías decir {', '.join(near)}?" if near else "Mira la lista con electronics.catalog sin `types`.")
-        return {"types": {x: known[x] for x in p.types if x in known}, "devices": {x: parts[x] for x in p.types if x in parts}, "note": NOTE}
+        return {"types": {x: _brief(known[x]) for x in p.types if x in known}, "devices": {x: parts[x] for x in p.types if x in parts}, "note": NOTE}
     return {"types": {k: {"name": v["name"], "kind": v["kind"], "pins": " ".join(v["pins"]) if len(v["pins"]) <= 20 else f"{len(v['pins'])} pines"} for k, v in known.items()},
             "devices": {k: {"name": v["name"], "pins": " ".join(v["pins"])} for k, v in parts.items()},
             "note": "Lista resumida: con `types` salen las fichas enteras, con qué es cada pin."}
