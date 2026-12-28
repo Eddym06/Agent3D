@@ -5,6 +5,7 @@ import type { Event } from "../../core/contract.gen";
 import { DUR, reducedMotion } from "../../core/motion";
 import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
+import { useSteps } from "../steps/state";
 import { type Piece, Show } from "./show";
 
 const REST = 0.7;
@@ -12,7 +13,8 @@ const REST = 0.7;
 export const useMaking = create<{
   pieces: Piece[]; note: string; piece: string | null; index: number; phase: number; playing: "all" | "one" | null; rest: number; speed: number; seconds: number[]; building: boolean; failed: boolean;
   /** La lista de piezas: aún no ha llegado, no se pudo leer, o ya está. */ list: "loading" | "failed" | "ready";
-}>(() => ({ pieces: [], note: "", piece: null, index: 0, phase: 0, playing: null, rest: 0, speed: 1, seconds: [], building: false, failed: false, list: "loading" }));
+  /** Con las piezas hechas, se ensamblan aquí mismo. `run` = seguido, desde el primer paso. */ assembling: false | "run" | "still";
+}>(() => ({ pieces: [], note: "", piece: null, index: 0, phase: 0, playing: null, rest: 0, speed: 1, seconds: [], building: false, failed: false, list: "loading", assembling: false }));
 const set = useMaking.setState, get = useMaking.getState;
 
 export const benchOpen = () => useStore.getState().session?.mode === "making";
@@ -36,6 +38,7 @@ export async function refresh() {
 /** Monta la pieza elegida. Si ya está, solo cambia los textos. */
 export async function mount(force = false): Promise<void> {
   const piece = current(), scene = getScene(), doc = useStore.getState().document as Doc | null;
+  if (get().assembling) return;
   if (!piece || !scene || !doc) { drop(); return; }
   if (!force && show && shown === signature(piece)) return;
   const mine = ++ticket;
@@ -72,7 +75,26 @@ function follow(ms: number = DUR.camera * 1.2) {
   if (to) void scene.flyTo(to, ms);
 }
 
+const canAssemble = () => ((useStore.getState().document as Doc | null)?.steps.length ?? 0) > 0;
+/** Pasa de hacer las piezas a montarlas, sin salir de Fabricación. */
+export function assemble(play = true) {
+  if (!canAssemble()) return;
+  drop();
+  useSteps.setState({ hosted: true, index: 0, phase: 0, playing: null });
+  set({ assembling: play ? "run" : "still" });
+}
+export function endAssembly() { useSteps.setState({ hosted: false, playing: null }); set({ assembling: false }); }
+
+/** El proceso entero: cada pieza desde el material en bruto y, al acabar, el ensamblado. */
+export async function whole() {
+  const first = made(get().pieces)[0];
+  if (!first) { assemble(); return; }
+  await choose(first.part, false);
+  goTo(0, 0, "all");
+}
+
 export async function choose(part: string, play = true) {
+  if (get().assembling) { endAssembly(); set({ piece: null }); }
   if (get().piece !== part) { set({ piece: part, index: 0, phase: 0, playing: null, rest: 0 }); await mount(); }
   goTo(0, 0, play ? "one" : null);
 }
@@ -114,7 +136,7 @@ export function tick(dt: number) {
     if (s.playing === "one" && last) { pause(); return; }
     if (!last) { goTo(s.index + 1, 0, s.playing); return; }
     const list = made(s.pieces), at = list.findIndex((p) => p.part === s.piece) + 1;
-    if (at >= list.length) { pause(); return; }
+    if (at >= list.length) { pause(); assemble(); return; }
     set({ piece: list[at]!.part, index: 0, phase: 0, rest: 0 });
     void mount();
     return;
@@ -124,12 +146,14 @@ export function tick(dt: number) {
 }
 
 export function onMakingEvent(e: Event) {
-  if (e.type === "project.opened") { drop(); set({ pieces: [], piece: null, index: 0, phase: 0, list: "loading" }); if (benchOpen()) void refresh(); }
+  if (e.type === "project.opened") { drop(); endAssembly(); set({ pieces: [], piece: null, index: 0, phase: 0, list: "loading" }); if (benchOpen()) void refresh(); }
   else if (e.type === "making.show") {
-    const { part, operation, play } = e.data as { part: string | null; operation: number; play: boolean };
+    const { part, operation, play, all } = e.data as { part: string | null; operation: number; play: boolean; all?: boolean };
     // El cambio de banco llega aparte: se espera a que el panel esté montado.
     setTimeout(async () => {
       await refresh();
+      if (all) { await whole(); return; }
+      if (get().assembling) endAssembly();
       const target = part ? get().pieces.find((p) => p.parts.includes(part)) : made(get().pieces)[0];
       if (!target) return;
       if (get().piece !== target.part) set({ piece: target.part, index: 0, phase: 0 });

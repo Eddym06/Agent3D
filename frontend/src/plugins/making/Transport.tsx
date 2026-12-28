@@ -2,10 +2,16 @@ import { Pause, Play, SkipBack, SkipForward } from "@phosphor-icons/react";
 import { num, t } from "../../core/i18n";
 import { IconButton, Segmented } from "../../ui";
 import { goTo, step, togglePlay, useMaking } from "./state";
+import { Transport as StepsTransport } from "../steps/Transport";
 import "../steps/steps.css";
 
 /** La misma franja de tiempo que en Armar, con las operaciones de la pieza elegida. */
 export function Transport() {
+  const assembling = useMaking((s) => s.assembling);
+  return assembling ? <StepsTransport /> : <Operations />;
+}
+
+function Operations() {
   const ops = useMaking((s) => s.pieces.find((p) => p.part === s.piece)?.operations), { index, phase, playing, speed, seconds, building } = useMaking();
   if (!ops?.length) return null;
   return (
