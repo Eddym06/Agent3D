@@ -1,6 +1,6 @@
 /** Escena three.js. Implementa SceneApi; React solo la monta y le pasa el estado. */
 import {
-  Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Euler, Group, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh,
+  Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Euler, Group, LineBasicMaterial, LineLoop, LineSegments, type Material, Matrix4, Mesh,
   MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, type Texture, type ToneMapping, Vector2, Vector3, WebGLRenderer, PerspectiveCamera} from "three";
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
@@ -85,6 +85,7 @@ export class Stage implements SceneApi {
   private reflections = new Map<string, ReturnType<typeof buildReflections>>();
   private transient = new Map<string, Pose>();
   private veil = new Map<string, Veil>();
+  private looks = new Map<string, Object3D>();
   /** Piezas en camino hacia su nueva pose: de dónde salieron. */
   private travel = new Map<string, Pose>();
   private traveled = 0;
@@ -302,6 +303,7 @@ export class Stage implements SceneApi {
     const s = this.look.section;
     const plane = s.enabled ? this.cut : null;
     n.material.setSection(plane, s.cap && !faint(this.veil.get(n.group.name)));
+    this.looks.get(n.group.name)?.traverse((o) => { if (o instanceof Mesh) (o.material as Material).clippingPlanes = plane ? [plane] : null; });
     if (n.overlay && n.surface.material !== n.material) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
   }
 
@@ -428,6 +430,8 @@ export class Stage implements SceneApi {
     this.root.add(group);
     const node: Node = { group, surface, edges, material, geometry: part.geometry, overlay: false };
     this.nodes.set(part.id, node);
+    const look = this.looks.get(part.id);
+    if (look) group.add(look);
     this.purgeGeometries(this.doc); // La forma anterior ya no está en pantalla
     this.clip(node);
     this.paintPart(part.id, node);
@@ -465,7 +469,11 @@ export class Stage implements SceneApi {
     m.emissive.copy(this.accent);
     m.emissiveIntensity = selected ? (this.dark ? 0.1 : 0.2) : 0;
     node.edges.material = selected ? this.linesSelected : this.lines;
-    node.edges.visible = !ghost && !node.overlay && !this.studio && (this.look.edges || selected);
+    // El modelo solo cuando la pieza se ve entera y sin mapas encima
+    const look = this.looks.get(id), worn = Boolean(look) && !ghost && !node.overlay;
+    if (look) look.visible = worn;
+    node.surface.visible = !worn;
+    node.edges.visible = !worn && !ghost && !node.overlay && !this.studio && (this.look.edges || selected);
     this.place(id);
   }
 
@@ -831,6 +839,18 @@ export class Stage implements SceneApi {
     this.paintPart(id, node);
     this.touch();
     this.stale.outline = true;
+    this.invalidate();
+  }
+
+  setPartLook(id: string, look: Object3D | null) {
+    const node = this.nodes.get(id), old = this.looks.get(id);
+    if (old) old.removeFromParent();
+    if (look) this.looks.set(id, look); else this.looks.delete(id);
+    if (!node) return;
+    if (look) node.group.add(look);
+    this.clip(node);
+    this.paintPart(id, node);
+    this.touch();
     this.invalidate();
   }
 

@@ -89,7 +89,7 @@ select.ui-input { cursor: pointer; }
 .ui-section-toggle h2 { font-size: 13px; }
 .ui-section-toggle svg { color: var(--text-muted); transition: transform var(--dur-panel) var(--ease-out); }
 .ui-section-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
-.ui-section-body { display: grid; gap: 8px; padding: 0 12px 14px; }
+.ui-section-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 12px 14px; }
 
 /* Plegado dentro de un panel: la misma flecha que las secciones, no el triángulo del navegador. */
 summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
