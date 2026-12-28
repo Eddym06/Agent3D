@@ -50,6 +50,7 @@ class Strand {
     this.clamps = cable.points.map((p) => !!p.clamp);
     this.rings = cable.points.map((p) => { const m = new Mesh(this.ring, this.metal); m.visible = !!p.clamp; m.castShadow = true; return m; });
     this.group.add(this.mesh, ...this.rings);
+    this.group.userData.cable = cable.id;
     if (open) {
       this.through = new Mesh(this.tube.geometry, new MeshBasicMaterial({ color: paint.accent, transparent: true, opacity: 0.28, depthTest: false, depthWrite: false, toneMapped: false }));
       this.through.renderOrder = 7;

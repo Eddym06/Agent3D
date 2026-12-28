@@ -87,6 +87,8 @@ export async function captureStep(r: Request): Promise<Blob | null> {
       }
     }
     off = scene.addLayer("guide.step", root);
+    const fresh = new Set(step.cables ?? []);
+    root.parent?.children.find((x) => x.name === "cables")?.traverse((o) => { if (o.userData.cable && !fresh.has(o.userData.cable as string)) undo.push(fadeLook(o)); });
     for (const x of root.parent?.children ?? []) if (x !== root && x.visible && x.name !== "cables") { x.visible = false; hidden.push(x); }
     // `capture` dibuja antes de su primera espera: cuando devuelve la promesa, la escena ya se puede restaurar.
     image = scene.capture({ width: r.width, height: r.height, camera: r.camera, transparent: true });

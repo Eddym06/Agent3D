@@ -105,3 +105,24 @@ def test_a_hidden_part_is_still_in_the_way(rt, run, bench):
     run("parts.set_visible", parts=["p_base"], visible=False)
     res = rt.bus.execute("cables.create", {"name": "por el medio", "points": [{"part": "p_uno", "at": [0, 0, 19]}, {"part": "p_ojo", "at": [0, 0, -18]}], "diameter": 1.5})
     assert not res.ok and res.error["code"] == "cable_through_part"
+
+
+def test_cables_go_in_after_the_board_is_screwed_down(rt, run, bench):
+    bench(Pos(0, 0, 0) * Box(90, 70, 3) - Pos(38, 0, 0) * Cylinder(5, 10))
+    parts = {}
+    for name, x in (("Tuerca M3", 60), ("Tornillo M3x8", 70)):
+        g = rt.project.geometry.add(Cylinder(2, 4), name)
+        parts[name] = (g, x)
+
+    def edit(doc):
+        for k, (name, (g, x)) in enumerate(parts.items()):
+            doc.geometries[g.id] = g
+            pose = Pose(position=(x, 0, 60))
+            doc.parts[f"p_f{k}"] = Part(id=f"p_f{k}", name=name, geometry=g.id, pose=pose, home=pose.model_copy())
+        at = next(i for i, s in enumerate(doc.steps) if s.id == "s_p_ojo") + 1
+        doc.steps[at:at] = [Step(id="s_nut", title="Mete la tuerca", parts=["p_f0"]), Step(id="s_screw", title="Atornilla", parts=["p_f1"], turns=6)]
+
+    rt.edit("tornillos", edit)
+    _lay(rt)
+    order = [s.id if not s.cables else "cables" for s in rt.project.document.steps]
+    assert order.index("cables") == order.index("s_screw") + 1

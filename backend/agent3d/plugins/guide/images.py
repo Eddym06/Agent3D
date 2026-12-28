@@ -13,6 +13,7 @@ import threading
 import uuid
 from typing import TYPE_CHECKING, Any
 
+import fcl
 import numpy as np
 from PIL import Image
 
@@ -21,6 +22,7 @@ from ...core.models import Camera, Document, Step
 from ...core.project import Project
 from ..agent.render import render
 from ..motion.kinematics import matrix_pose, pose_matrix
+from ..motion.shapes import solid
 from ..steps.status import before, part_key
 from ..steps.trajectory import pose_at
 
@@ -42,8 +44,9 @@ def file_of(sid: str) -> str:
 def image_key(doc: Document, step: Step) -> str:
     from .content import digest
 
+    earlier = doc.steps[: next(k for k, s in enumerate(doc.steps) if s.id == step.id) + 1]  # También se ven los cables ya puestos
     look = [(p, part_key(doc, p), doc.parts[p].color, doc.parts[p].material) for p in [*before(doc, step), *step.parts]]
-    return digest(["modelos", step.model_dump(include={"parts", "path", "turns", "axis", "action", "cables"}), look, [doc.cables[c].model_dump() for c in step.cables if c in doc.cables]])
+    return digest(["modelos", step.model_dump(include={"parts", "path", "turns", "axis", "action", "cables"}), look, [doc.cables[c].model_dump() for s in earlier for c in s.cables if c in doc.cables]])
 
 
 def shown_at(doc: Document, step: Step) -> float:
@@ -82,6 +85,46 @@ def _view(step: Step) -> np.ndarray:
     return view
 
 
+def _view_of_cables(ctx: Context, step: Step, view: np.ndarray) -> np.ndarray:
+    """La esquina desde la que se ve más trozo de los cables del paso; solo se deja la de siempre si otra enseña bastante más."""
+    from ..cables import path  # `cables` ya usa la guía de pasos: así no se llaman en círculo al arrancar
+
+    doc = ctx.doc
+    lines = [c.sample(4.0)[0] for i in step.cables if i in doc.cables and (c := path.of(doc, doc.cables[i])) is not None]
+    if not lines:
+        return view
+    pts = np.vstack(lines)
+    pts = pts[:: max(1, len(pts) // 60)]
+    bodies = []
+    for pid in [*before(doc, step), *step.parts]:
+        s, m = solid(ctx.geometry, doc.parts[pid].geometry, "draft"), pose_matrix(doc.parts[pid].home)
+        bodies.append(fcl.CollisionObject(s.bvh, fcl.Transform(m[:3, :3], m[:3, 3])))
+    if not bodies:
+        return view
+    world = fcl.DynamicAABBTreeCollisionManager()
+    world.registerObjects(bodies)
+    world.setup()
+    long = 2000.0
+
+    def seen(corner: np.ndarray) -> float:
+        way = corner / np.linalg.norm(corner)
+        z = np.array([0.0, 0, 1])
+        side = np.cross(z, way)
+        side /= np.linalg.norm(side)
+        turn = np.column_stack([side, np.cross(way, side), way])
+        free = 0
+        for p in pts:
+            data = fcl.CollisionData()
+            world.collide(fcl.CollisionObject(fcl.Cylinder(0.05, long), fcl.Transform(turn, p + way * (long / 2 + 1.5))), data, fcl.defaultCollisionCallback)
+            free += not data.result.is_collision
+        return free / len(pts)
+
+    corners = [view * np.array(f, float) for f in ((1, 1, 1), (1, -1, 1), (-1, 1, 1), (-1, -1, 1), (1, 1, -1), (1, -1, -1), (-1, 1, -1), (-1, -1, -1))]
+    rate = [seen(c) for c in corners]
+    best = int(np.argmax(rate))
+    return corners[best] if rate[best] > rate[0] + 0.15 else view
+
+
 def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
     """Encuadra lo ya montado y las piezas del paso, donde empiezan y donde acaban."""
     doc, points = ctx.doc, []
@@ -97,7 +140,7 @@ def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
                 r, p = m[:3, :3], m[:3, 3]
             points.append(corners @ r.T + p)
     cloud = np.vstack(points) if points else np.array([[-50.0, -50, 0], [50, 50, 50]])
-    back = _view(step)
+    back = _view_of_cables(ctx, step, VIEW.copy()) if step.cables and not step.parts else _view(step)
     back /= np.linalg.norm(back)
     right = np.cross([0, 0, 1], back)
     right /= np.linalg.norm(right)

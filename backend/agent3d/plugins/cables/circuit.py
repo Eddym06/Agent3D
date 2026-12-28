@@ -14,6 +14,7 @@ from ...core.project import new_id
 from ..electronics import schema
 from ..motion.kinematics import Mechanism, inverse, pose_matrix
 from ..motion.shapes import solid
+from ..steps.propose import is_fastener
 from . import path, route
 from .check import NOTE, check, crossings, overlaps
 
@@ -181,6 +182,11 @@ def _cable(doc: Document, mech: Mechanism, data: schema.Electronics, wid: str, p
     return Cable(id=new_id("c"), name=f"{w.a} a {w.b}", kind="cable", diameter=p.diameter, min_bend_radius=BEND * p.diameter, points=points, slack=p.slack, color=color, spec="")
 
 
+def _fixing(doc: Document, step: Step) -> bool:
+    names = [doc.parts[p].name for p in step.parts if p in doc.parts]
+    return bool(step.turns or step.cables or (names and all(is_fastener(n) for n in names)))
+
+
 def _steps(doc: Document, data: schema.Electronics, made: dict[str, Cable], after: str | None) -> list[str]:
     pairs: dict[tuple[str, str], list[str]] = {}
     for i in data.wires:
@@ -192,7 +198,7 @@ def _steps(doc: Document, data: schema.Electronics, made: dict[str, Cable], afte
     else:
         parts = {data.components[c].part for pair in pairs for c in pair}
         at = max((k for k, s in enumerate(doc.steps) if parts & set(s.parts)), default=len(doc.steps) - 1) + 1
-        while at < len(doc.steps) and (doc.steps[at].turns or doc.steps[at].cables):
+        while at < len(doc.steps) and _fixing(doc, doc.steps[at]):  # Primero se atornilla la placa; después se cablea
             at += 1
     new = []
     for (a, b), wires in pairs.items():
