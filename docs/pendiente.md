@@ -9,7 +9,7 @@ Actualizado el 28-12-2026. Es la única lista completa de lo que falta. Los deta
 
 La licencia AGPL-3.0 está puesta. Falta la conformidad escrita de Niko-Vanetti en la petición 14 de GitHub.
 
-**Componentes, tandas 3 y 4:** en otra sesión, con la petición 15 abierta.
+**Componentes:** la tanda 3 está en `main`; la 4 sigue en otra sesión.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
