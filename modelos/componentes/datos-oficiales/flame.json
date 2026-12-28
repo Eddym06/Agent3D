@@ -1,0 +1,133 @@
+{
+  "tipo": "flame",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación DC (en Joy-IT KY-026: +V conectado a 5 V en Arduino o 3,3 V en Raspberry Pi; en Grove Flame Sensor: 4,75–5,30 VDC)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+      "cita": "Pin assignment | Arduino Sensor | 5 V +V | GND GND | Pin 3 Digital Signal | Pin A0 Analog Signal",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa / referencia negativa",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+      "cita": "Pin assignment | Arduino Sensor | 5 V +V | GND GND | Pin 3 Digital Signal | Pin A0 Analog Signal",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "DO",
+      "que_es": "Salida digital del comparador LM393 (OJO: polaridad opuesta entre Grove y Joy-IT KY-026)",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "It outputs digital signal 0 and 1 through a Comparator output. The output value will be 0 when infrared light is detected.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "AO",
+      "que_es": "Salida analógica directa del fototransistor IR (baja cuando hay más infrarrojo/llama)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+      "cita": "Please note: The signal is inverted. If a high value is measured, this results in a lower voltage value at the analog output.",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max (Grove)",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [4.75, 5.30],
+      "unidad": "V",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "Voltage | 4.75 | 5.0 | 5.30 | VDC",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.idle_mA (Grove)",
+      "valor_ficha": 15,
+      "valor_fuente": 20,
+      "unidad": "mA",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "Current | / | 20 | / | mA",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "espectro de detección (YG1006)",
+      "valor_ficha": "760 a 1100 nm (en figures)",
+      "valor_fuente": "760 – 940 (típ.) – 1100",
+      "unidad": "nm",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "Range of Spectral Bandwidth | 760 | 940 | 1100 | nm",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "rango de detección (Grove)",
+      "valor_ficha": null,
+      "valor_fuente": "0 ~ 1",
+      "unidad": "m",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "Detection range | 0 ~ 1 | m",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "tiempo de respuesta (Grove)",
+      "valor_ficha": null,
+      "valor_fuente": 15,
+      "unidad": "µs",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "Response Time | 15 | μS",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "temperatura de operación (Grove)",
+      "valor_ficha": null,
+      "valor_fuente": "-25 ~ 85",
+      "unidad": "°C",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "Operating Temperature | -25 ~ 85 | ℃",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "LM393 Supply Current (chip comparador solo)",
+      "valor_ficha": 15,
+      "valor_fuente": "1 to 2.5",
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+      "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Polaridad digital opuesta entre Grove (activo LOW) y Joy-IT KY-026 (activo HIGH)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+      "cita": "This means that the sensor emits a digital high signal as soon as a threshold value set by the user on the rotary potentiometer is exceeded.",
+      "pagina": null
+    },
+    {
+      "dato": "Lógica del comparador Grove (activo LOW)",
+      "url": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/",
+      "cita": "boolean isFlameDetected() { if(digitalRead(FLAME_SENSOR)) return false; else return true; }",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "Grove Flame Sensor da DO = 0 al detectar llama (coincide con la ficha), pero Joy-IT KY-026 da DO = 1 (HIGH) al superar el umbral con el comparador LM393.",
+    "La ficha pone alimentación 3,3–5,5 V y consumo 15 mA; Grove especifica 4,75–5,30 VDC y 20 mA típicos (Joy-IT KY-026 se alimenta tanto a 5 V como a 3,3 V).",
+    "El orden de pines de la ficha (VCC, GND, DO, AO) es de módulos genéricos; Grove usa un conector de 4 hilos (5V, GND, NC, D2) y no expone AO."
+  ],
+  "no_encontrado": [
+    "Hoja de datos de fabricante original del fototransistor YG1006.",
+    "Medidas y peso exactos del módulo genérico de 4 pines (14×50,4×7,7 mm y 4 g en la ficha).",
+    "Curva exacta de tensión AO frente a intensidad IR o distancia a la llama."
+  ]
+}

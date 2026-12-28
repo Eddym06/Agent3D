@@ -31,8 +31,9 @@ class Seat {
     this.hooks = {
       i2c: this.i2c,
       onPin: (pin, level, at) => { if (this.watch.has(pin)) this.note(this.out.edges, [pin, level, at]); this.devices.pin(pin, level, at); },
-      onSerial: (chunk) => (this.out.serial += chunk),
-      onPort: () => this.onPort?.(),
+      onSerial: (chunk) => { this.out.serial += chunk; this.devices.serial(chunk); },
+      onSpi: (byte) => this.devices.spi(byte),
+      onPort: () => { this.devices.port(); this.onPort?.(); },
     };
     this.use(new AvrBoard(this.hooks));
   }

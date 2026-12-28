@@ -1,0 +1,143 @@
+{
+  "tipo": "hall_a3144",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Pin 1 del chip A3144 (SUPPLY, visto desde la cara marcada) / Pin 1 del módulo genérico (VCC)",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "Diagrama Dwg. PH-003A ('Pinning is shown viewed from branded side.'): 1 SUPPLY | 2 GROUND | 3 OUTPUT",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Pin 2 del chip A3144 (GROUND) / Pin 2 del módulo genérico (GND)",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "Diagrama Dwg. PH-003A ('Pinning is shown viewed from branded side.'): 1 SUPPLY | 2 GROUND | 3 OUTPUT",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DO",
+      "que_es": "En el chip A3144: Pin 3 (OUTPUT), colector abierto activo en LOW con imán. En el módulo genérico: salida digital del comparador LM393 (Components101 afirma que sube a HIGH con imán).",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "The output of these devices (pin 3) switches low when the magnetic field at the Hall sensor exceeds the operate point threshold (BOP). At this point, the output voltage is VOUT(SAT). When the magnetic field is reduced to below the release point threshold (BRP), the device output goes high.",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "AO",
+      "que_es": "Pin 4 del módulo genérico (no existe en el chip A3144 de 3 patas): conectado al sensor Hall según Components101",
+      "url": "https://components101.com/sensors/hall-effect-sensor-module",
+      "cita": "The digital output pin is connected to the output pin of the LM393 comparator IC while the Analog pin is connected to the Hall Effect sensor.",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max (chip Allegro A3144)",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [4.5, 24.0],
+      "unidad": "V",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "ELECTRICAL CHARACTERISTICS — Supply Voltage | VCC | Operating | Min. 4.5 | Max. 24 | V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC (módulo genérico)",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": 5,
+      "unidad": "V",
+      "url": "https://components101.com/sensors/hall-effect-sensor-module",
+      "cita": "Operating Voltage: 5V DC",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "sensor.idle_mA (chip A3144)",
+      "valor_ficha": 8,
+      "valor_fuente": "4.4 típ. / 9.0 máx. (Output OFF, VCC=8 V)",
+      "unidad": "mA",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "Supply Current | ICC | B < BRP (Output OFF) | Typ. 4.4 | Max. 9.0 | mA",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "tensión de saturación VOUT(SAT) (chip A3144)",
+      "valor_ficha": "0.05 × VCC (en AO)",
+      "valor_fuente": "175 típ. / 400 máx. (a IOUT = 20 mA, B > BOP)",
+      "unidad": "mV",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "Output Saturation Voltage | VOUT(SAT) | IOUT = 20 mA, B > BOP | Typ. 175 | Max. 400 | mV",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente máxima de salida IOUT (chip A3144)",
+      "valor_ficha": null,
+      "valor_fuente": 25,
+      "unidad": "mA",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "Continuous Output Current, IOUT ....... 25 mA",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "umbrales magnéticos A3144 (BOP / BRP / Bhys a 25 °C)",
+      "valor_ficha": null,
+      "valor_fuente": "BOP: 70–350 G; BRP: 50–330 G; Bhys: mín. 20, típ. 55 G",
+      "unidad": "G",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "MAGNETIC CHARACTERISTICS in gauss — A3144-: BOP at TA = 25°C Min. 70, Max. 350 | BRP at TA = 25°C Min. 50, Max. 330 | Bhys Min. 20, Typ. 55",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (PCB módulo genérico)",
+      "valor_ficha": [14.0, 47.2, 7.5],
+      "valor_fuente": "32 x 12 mm (sin pines ni sensor sobresaliendo)",
+      "unidad": "mm",
+      "url": "https://components101.com/sensors/hall-effect-sensor-module",
+      "cita": "PCB Size: 32x12mm",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "rango de detección (módulo genérico)",
+      "valor_ficha": null,
+      "valor_fuente": 7,
+      "unidad": "mm",
+      "url": "https://components101.com/sensors/hall-effect-sensor-module",
+      "cita": "Detecting range: 7 mm LM393 based design",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Conmutación unipolar con histéresis del A3144",
+      "url": "http://www.princeton.edu/~mae412/TEXT/NTRAK2002/161-168.pdf",
+      "cita": "The difference in the magnetic operate and release points is called the hysteresis (Bhys) of the device. This built-in hysteresis allows clean switching of the output even in the presence of external mechanical vibration and electrical noise.",
+      "pagina": 4
+    },
+    {
+      "dato": "Polaridad del módulo genérico según Components101 (opuesta al chip desnudo)",
+      "url": "https://components101.com/sensors/hall-effect-sensor-module",
+      "cita": "The output of the module goes high in the presence of a magnetic field and it becomes low in the absence of a magnetic field.",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone VCC min = 3,3 V, pero el chip Allegro A3144 original requiere 4,5 V como mínimo (rango 4,5–24 V) y el módulo genérico en Components101 se especifica para 5 V DC.",
+    "La ficha supone DO = 0 con imán (igual que la salida a colector abierto del chip A3144), mientras que Components101 describe el módulo con comparador LM393 como activo en HIGH con imán.",
+    "La ficha estima 8 mA de consumo; el chip A3144 solo consume 4,4 mA típicos (máx. 9,0 mA) con salida OFF a 8 V (en la gráfica de p. 3 a 5 V y 25 °C: ~4,2 mA OFF y ~6,0 mA ON)."
+  ],
+  "no_encontrado": [
+    "Consumo total exacto en mA del módulo genérico completo (A3144 + LM393 + LEDs + resistencias).",
+    "Peso exacto en gramos (4 g en la ficha).",
+    "Esquema oficial único del módulo genérico de 4 pines (el A3144 es un chip de 3 pines; la polaridad de DO depende de cómo esté cableado el comparador LM393 en cada placa)."
+  ]
+}

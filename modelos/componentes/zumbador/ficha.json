@@ -1,0 +1,122 @@
+{
+ "componente": "módulo de zumbador pasivo piezoeléctrico de 12 mm (tipo KY-006) con tira de 3 pines",
+ "unidades": "mm",
+ "origen": "centro de la PCB en su cara inferior (z = 0); +Z hacia la cápsula del zumbador (cara superior de la PCB en z = 1.6 mm); pines en -Y",
+ "medidas": {
+  "placa": [
+   15.0,
+   18.5,
+   1.6
+  ],
+  "diametro_zumbador": 12.0,
+  "alto_zumbador": 8.5,
+  "diametro_orificio": 2.8,
+  "paso_pines": 2.54,
+  "paso_patas_zumbador": 7.6
+ },
+ "limites": [
+  [
+   "x",
+   -8.0,
+   8.0
+  ],
+  [
+   "y",
+   -9.8,
+   9.8
+  ],
+  [
+   "z",
+   -1.6,
+   10.6
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "GND": {
+   "en": [
+    -2.54,
+    -6.9,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "NC": {
+   "en": [
+    0.0,
+    -6.9,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "S": {
+   "en": [
+    2.54,
+    -6.9,
+    10.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -5.4,
+    -6.9,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    5.4,
+    -6.9,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "módulo KY-006 (Joy-IT)": "https://sensorkit.joy-it.net/en/sensors/ky-006"
+ },
+ "estimado": [
+  "posición de los dos taladros de montaje (Ø2.2 mm en x = ±5.4, y = -6.9 mm)",
+  "profundidad interior de la boca acústica y disco piezoeléctrico de latón visible",
+  "dimensiones y especificaciones KY-006 (la dirección que citaba no existe: sin verificar)"
+ ]
+}

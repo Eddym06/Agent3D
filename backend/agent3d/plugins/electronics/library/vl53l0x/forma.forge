@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Sensor de distancia láser VL53L0X (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (25 × 19.25 × 5.25 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Sensor de distancia láser VL53L0X" {
+  piece cuerpo "Sensor de distancia láser VL53L0X" {
+    supply buy
+    material abs
+    weighs 1.5 g
+    caja    = add box [25, 19.25, 5.25] mm at [0, -4.27, -2.54] mm
+    base    = mount face dir -z at [0, -4.27, -2.54] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

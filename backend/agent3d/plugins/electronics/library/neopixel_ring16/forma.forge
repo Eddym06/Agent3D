@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Anillo de 16 luces NeoPixel (WS2812B) (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (44.5 × 44.5 × 4.03 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Anillo de 16 luces NeoPixel (WS2812B)" {
+  piece cuerpo "Anillo de 16 luces NeoPixel (WS2812B)" {
+    supply buy
+    material abs
+    weighs 6 g
+    caja    = add box [44.5, 44.5, 4.03] mm at [0, 0, -0.83] mm
+    base    = mount face dir -z at [0, 0, -0.83] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

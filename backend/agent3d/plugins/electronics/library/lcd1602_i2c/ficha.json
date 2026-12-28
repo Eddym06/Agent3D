@@ -4,6 +4,7 @@
  "about": "HD44780 de 2 líneas de 16 caracteres con adaptador PCF8574. Origen en el centro de la placa, cara trasera; la pantalla mira a +Z y el texto sube hacia +Y.",
  "size": [80, 36, 12.5],
  "mass_g": 36,
+ "solid": true,
  "exit": [-0.45, 0, -0.9],
  "props": {
   "address": {"default": 39, "min": 32, "max": 63, "unit": "", "text": "Dirección I2C: 39 (0x27) o 63 (0x3F) según el adaptador"}

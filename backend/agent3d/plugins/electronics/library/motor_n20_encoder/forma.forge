@@ -1,0 +1,28 @@
+forgedown 1
+// @título: Motorreductor N20 con encoder (comprado), con su eje articulado
+// @montaje: Origen en la cara por donde sale el eje, que mira a +Z. Sección de 12 × 10 mm: se sujeta con una abrazadera. Deja 8 mm por -Y junto a la cola para el conector.
+// @caras: cuerpo.frente (cara del eje), eje.salida (eje en D de 3 mm, a presión).
+// @tornillos: Dos M1,6 en la cara del eje, separados 9 mm, 2 mm de hondo.
+// @nota: La junta giro es su eje, sin topes. Une `drives` a ella con scale = 1: la reductora ya va dentro.
+assembly "Motor N20" {
+  piece cuerpo "Motor N20" {
+    supply buy
+    material steel
+    weighs 11.5 g
+    caja    = add box [12, 10, 29] mm at [0, 0, -29] mm
+    placa   = add box [13.2, 13.8, 1.2] mm at [0, -1.9, -30.2] mm
+    tornillos = cut cylinder d 1.6 mm h 4 mm at [[-4.5, 0, -2], [4.5, 0, -2]] mm
+    paso    = cut cylinder d 3.2 mm h 12 mm at [0, 0, -10] mm
+    frente  = mount face dir z at [0, 0, 0] mm
+  }
+  piece eje "Eje del motor" {
+    supply buy
+    material steel
+    weighs 0.5 g
+    barra   = add cylinder d 3 mm h 19.8 mm at [0, 0, -10] mm
+    salida  = mount axis d 3 mm at [0, 0, 0] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 0, 0] axis z
+}

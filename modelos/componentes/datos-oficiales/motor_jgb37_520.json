@@ -1,0 +1,162 @@
+{
+  "tipo": "motor_jgb37_520",
+  "pines": [
+    {
+      "nombre": "M1",
+      "que_es": "Polo positivo del motor DC (cable rojo).",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "1. Red line : DC power supply positive pole connected to the motor",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Polo negativo de alimentación del encoder 3.3 V / 5 V (cable negro).",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "2. Black wire : The negative power supply required to connect the encoder 3.3V / 5V",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "A",
+      "que_es": "Señal de realimentación del encoder (cable amarillo, 11 pulsos por vuelta del motor).",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "3. Yellow wire : signal feedback line; The motor rotates one turn and outputs 11 signals.",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "B",
+      "que_es": "Señal de realimentación del encoder (cable verde, 11 pulsos por vuelta del motor).",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "4. Green line : signal feedback line; The motor rotates one turn and outputs 11 signals.",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Polo positivo de alimentación del encoder 3.3 V / 5 V (cable azul; se recomienda 5 V).",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "5. Blue line : The positive power supply required to connect the encoder 3.3V / 5V (Hall voltage: DC 5V/3.3V ; The encoder is recommended to connect to 5V, the signal is more stable)",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "M2",
+      "que_es": "Polo negativo del motor DC (cable blanco).",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "6. White wire : Connect the negative DC power supply of the motor",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "motor.volts",
+      "valor_ficha": 12.0,
+      "valor_fuente": 12,
+      "unidad": "V",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "Workable Range: 6-15V | Rated Volt.V: 12",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.min_V",
+      "valor_ficha": 3.0,
+      "valor_fuente": 6,
+      "unidad": "V",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "Workable Range: 6-15V",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.max_V",
+      "valor_ficha": 15.0,
+      "valor_fuente": 15,
+      "unidad": "V",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "Workable Range: 6-15V",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.rpm (reductora 30:1 en tabla ASLONG)",
+      "valor_ficha": 178,
+      "valor_fuente": 333,
+      "unidad": "RPM",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "6-15V | 12 | No Load: 333 rpm, 120 ma | Load: 266 rpm, 350 ma, 1.14 kg.cm, 3 W | Stall: 4.5 kg.cm, 1 A | Reducer Ratio: 30 | Size: 22 mm | Weight: 180 g",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.rpm (fila de 178 rpm en tabla ASLONG)",
+      "valor_ficha": 178,
+      "valor_fuente": "178 rpm corresponde a Reducer Ratio 56:1 en la tabla",
+      "unidad": "RPM",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "6-15V | 12 | No Load: 178 rpm, 120 ma | Load: 412 rpm [errata de tabla], 350 ma, 2.1 kg.cm, 3 W | Stall: 8.4 kg.cm, 1 A | Reducer Ratio: 56 | Size: 24 mm | Weight: 188 g",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.idle_mA",
+      "valor_ficha": 120,
+      "valor_fuente": 120,
+      "unidad": "mA",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "No Load Current: 120 ma",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.stall_mA",
+      "valor_ficha": 1000,
+      "valor_fuente": 1000,
+      "unidad": "mA",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "Stall Current: 1 A",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.encoder.ppr",
+      "valor_ficha": 11,
+      "valor_fuente": 11,
+      "unidad": "PPR",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "Basic pulse number 11PPR ; The motor rotates one turn and outputs 11 pulses. Gearbox resolution of the motor = 11 pulses * reduction ratio",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 150,
+      "valor_fuente": 180,
+      "unidad": "g",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "Reducer Ratio: 30 | Size: 22 mm | Weight: 180 g",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Encoder Hall A/B de 3.3 V / 5 V (recomendado 5 V), 11 PPR en el eje del motor",
+      "url": "https://www.aslongdcmotor.com/sale-14416958-aslong-jgb37-520b-encoder-geared-motor-industrial-dc-geared-motors-960rpm.html",
+      "cita": "2. Hall voltage: DC 5V/3.3V ; The encoder is recommended to connect to 5V, the signal is more stable | 3. Line speed : Basic pulse number 11PPR",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "EN LA TABLA DE ASLONG (la misma URL que cita la ficha), la reducción 30:1 corresponde a 333 rpm sin carga (180 g), mientras que 178 rpm corresponde a la reducción 56:1 (188 g). La ficha mezcla 178 rpm con 30:1.",
+    "La ficha pone motor.min_V = 3.0 V, aunque su propia sección 'figures' dice 'de 6 a 15 V', que es lo que figura en la tabla de ASLONG ('Workable Range: 6-15V').",
+    "La ficha indica mass_g = 150 g; la tabla de ASLONG indica 180 g para 30:1 (y 188 g para 56:1)."
+  ],
+  "no_encontrado": [
+    "Cuál de los hilos amarillo o verde corresponde exactamente a canal A y cuál a canal B (la página solo indica que ambos son líneas de realimentación de 11 pulsos).",
+    "Consumo del encoder (10 mA) e inercia (300 g·cm²)."
+  ]
+}

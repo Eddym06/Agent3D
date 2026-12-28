@@ -1,0 +1,28 @@
+{
+ "name": "Cargador TP4056 para una celda de litio",
+ "kind": "charger",
+ "about": "Carga UNA celda de litio (3,7 V) desde 5 V: la celda a B+ y B-, el consumo a OUT+ y OUT-. Con un portapilas 18650 usa `config` = paralelo; nunca dos en serie. No se simula su protección.",
+ "size": [26.0, 17.0, 4.5],
+ "mass_g": 3,
+ "solid": true,
+ "rest": 0,
+ "exit": [-1, 0, 0],
+ "joined": [["B+", "OUT+"], ["B-", "OUT-"], ["B-", "IN-"]],
+ "charger": {"min_V": 4.4, "full_V": 4.2, "charge_A": 1.0, "idle_mA": 3},
+ "props": {},
+ "pins": {
+  "IN+": {"role": "power", "at": [-11.2, 6.2, 1.65], "min": 4.5, "max": 5.5},
+  "IN-": {"role": "ground", "at": [-11.2, -6.2, 1.65]},
+  "B+": {"role": "output", "at": [11.2, 2.6, 1.65]},
+  "B-": {"role": "ground", "at": [11.2, -2.6, 1.65]},
+  "OUT+": {"role": "output", "at": [11.2, 6.4, 1.65]},
+  "OUT-": {"role": "ground", "at": [11.2, -6.4, 1.65]}
+ },
+ "figures": [
+  {"what": "Carga", "value": "4,2 V y 1 A con la resistencia de fábrica (1,2 kΩ)", "assumed": true},
+  {"what": "Entrada", "value": "de 4,5 a 5,5 V", "assumed": true},
+  {"what": "Simplificación", "value": "IN-, B- y OUT- van unidos; el real los separa con su protección", "assumed": true},
+  {"what": "Peso", "value": "3 g", "assumed": true},
+  {"what": "Protocolo", "value": "Sin clasificar: Terminación automática C/10 y estados de los LED indicadores (pág. 1)", "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf"}
+ ]
+}

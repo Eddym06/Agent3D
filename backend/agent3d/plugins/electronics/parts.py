@@ -252,8 +252,12 @@ class Battery:
 class Motor:
     """Motor de continua con escobillas. Al girar genera una tensión que se opone: por eso frenado pide mucha más corriente."""
 
-    def __init__(self, spec: dict[str, Any], turned: float = 0.0) -> None:
+    def __init__(self, spec: dict[str, Any], turned: float = 0.0, ppr: float | None = None) -> None:
         self.spec = spec
+        encoder = spec.get("encoder")
+        # Flancos de A y B por vuelta del eje de salida; 0 si no lleva encoder
+        self.cpr = 4 * (ppr or encoder["ppr"]) * encoder.get("gear", 1) if encoder else 0.0
+        self.vcc: float | None = None  # Lo que le llega al encoder
         self.ohms = spec["volts"] / (spec["stall_mA"] / 1000)
         self.k = (spec["volts"] - spec["idle_mA"] / 1000 * self.ohms) / (spec["rpm"] * 0.10471975511965977)  # V·s = N·m/A
         self.grip = min(self.k, spec["stall_mNm"] / (spec["stall_mA"] - spec["idle_mA"])) if spec.get("stall_mNm") else self.k  # N·m/A que llegan al eje
@@ -294,8 +298,14 @@ class Motor:
         self.turned += self.speed * seconds / 6.283185307179586
         self.stuck = self.stuck + seconds if abs(self.amps) > 0.6 * abs(self.volts) / self.ohms and abs(self.amps) * self.grip > self.drag and abs(self.speed) < 20 else 0.0
 
+    @property
+    def wants(self) -> float:
+        """Lo que gasta el encoder, mA."""
+        return self.spec["encoder"]["idle_mA"] if self.cpr else 0.0
+
     def state(self) -> dict[str, Any]:
-        return {"powered": abs(self.volts) > 0.05, "volts": round(self.volts, 2), "rpm": round(self.speed / 0.10471975511965977), "turns": round(self.turned, 2),
+        count = {"counts": int(self.turned * self.cpr // 1)} if self.cpr else {}
+        return count | {"powered": abs(self.volts) > 0.05, "volts": round(self.volts, 2), "rpm": round(self.speed / 0.10471975511965977), "turns": round(self.turned, 2),
                 "current_mA": round(self.amps * 1000), "torque_mNm": round(self.push() * 1000, 2), "stalled": self.stuck > 0.25}
 
     def since(self) -> dict[str, Any]:

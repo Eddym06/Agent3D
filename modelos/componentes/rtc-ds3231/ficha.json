@@ -1,0 +1,161 @@
+{
+ "componente": "módulo de reloj en tiempo real (RTC) DS3231 (ZS-042) con EEPROM AT24C32 y portapila CR2032",
+ "unidades": "mm",
+ "origen": "centro de la PCB, cara inferior (z = 0); chips y LED hacia +Z, portapila CR2032 en -Z, tira acodada de 6 pines sale por -X",
+ "medidas": {
+  "placa": [
+   38.0,
+   22.0,
+   1.6
+  ],
+  "paso_pines": 2.54,
+  "pila_cr2032": {
+   "diametro": 20.0,
+   "espesor": 3.2
+  },
+  "agujero_diametro": 3.0
+ },
+ "limites": [
+  [
+   "x",
+   -27.0,
+   19.5
+  ],
+  [
+   "y",
+   -12.0,
+   12.0
+  ],
+  [
+   "z",
+   -6.2,
+   4.8
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "32K": {
+   "en": [
+    -25.5,
+    6.35,
+    2.87
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "SQW": {
+   "en": [
+    -25.5,
+    3.81,
+    2.87
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "SCL": {
+   "en": [
+    -25.5,
+    1.27,
+    2.87
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "SDA": {
+   "en": [
+    -25.5,
+    -1.27,
+    2.87
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "VCC": {
+   "en": [
+    -25.5,
+    -3.81,
+    2.87
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    -25.5,
+    -6.35,
+    2.87
+   ],
+   "sale": [
+    -1,
+    0,
+    0
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    15.5,
+    8.2,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    15.5,
+    -8.2,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "hoja de datos Analog Devices DS3231": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds3231.pdf"
+ },
+ "estimado": [
+  "módulo genérico ZS-042 sin plano mecánico único de fabricante universal: posición exacta de taladros M3, SMD y forma del clip del portapila CR2032 estimados",
+  "largo de la tira acodada ajustado hasta x = -25.5 mm",
+  "dimensiones y pines módulo ZS-042 (la dirección que citaba no existe: sin verificar)"
+ ]
+}

@@ -1,0 +1,133 @@
+{
+ "componente": "módulo reductor de tensión DC-DC LM2596 ajustable con potenciómetro multivuelta",
+ "unidades": "mm",
+ "origen": "centro de la PCB, cara inferior (z = 0); componentes hacia +Z, entrada en -X y salida en +X",
+ "medidas": {
+  "placa": [
+   43.0,
+   21.0,
+   1.6
+  ],
+  "altura_total": 14.0,
+  "agujero_diametro": 3.2
+ },
+ "limites": [
+  [
+   "x",
+   -22.6,
+   22.6
+  ],
+  [
+   "y",
+   -11.6,
+   11.6
+  ],
+  [
+   "z",
+   -0.35,
+   14.2
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "IN+": {
+   "en": [
+    -19.5,
+    7.8,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "IN-": {
+   "en": [
+    -19.5,
+    -7.8,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT+": {
+   "en": [
+    19.5,
+    7.8,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "OUT-": {
+   "en": [
+    19.5,
+    -7.8,
+    1.65
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -13.5,
+    -7.5,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    13.5,
+    7.5,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_pwr"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "hoja de datos TI LM2596": "https://www.ti.com/lit/ds/symlink/lm2596.pdf"
+ },
+ "estimado": [
+  "posición exacta de los dos taladros de montaje diagonales y distribución milimétrica de pistas/SMD",
+  "valores típicos de los condensadores electrolíticos (220 uF 35 V) e inductor (33 uH)",
+  "dimensiones módulo genérico 43x21x14 mm (la dirección que citaba no existe: sin verificar)"
+ ]
+}

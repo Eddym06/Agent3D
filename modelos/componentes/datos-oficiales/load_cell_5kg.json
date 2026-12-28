@@ -1,0 +1,114 @@
+{
+  "tipo": "load_cell_5kg",
+  "pines": [
+    {
+      "nombre": "E+",
+      "que_es": "Excitación positiva del puente de Wheatstone (cable rojo)",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "excitation(+):Red",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "E-",
+      "que_es": "Excitación negativa del puente de Wheatstone (cable negro)",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "excitation(-):Black",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "A-",
+      "que_es": "Señal diferencial negativa (cable blanco)",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "signal(-):White",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "A+",
+      "que_es": "Señal diferencial positiva (cable verde)",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "signal(+):Green",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "props.mass",
+      "valor_ficha": "-5000 a 5000",
+      "valor_fuente": "5 kg (capacidad nominal; sobrecarga segura 120% FS, última 150% FS)",
+      "unidad": "g",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "capacity kg 2,3,5,10,20,50kg | safe overload %FS 120 | ultimate overload %FS 150",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures (sensibilidad)",
+      "valor_ficha": "1 mV/V",
+      "valor_fuente": "1.0 ± 0.1 mV/V",
+      "unidad": "mV/V",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "rated output mV/V 1.0 ± 0.1",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures (medidas)",
+      "valor_ficha": "80 × 12,7 × 12,7 mm (size en ficha: [116.0, 12.9, 14.0])",
+      "valor_fuente": "55 × 12.7 × 12.7 mm (modelo TAL220B)",
+      "unidad": "mm",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "Electrical connection and Dimensions:(dimension unit: mm): 55 × 12.7 × 12.7",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "excitación (dato nuevo de la hoja)",
+      "valor_ficha": null,
+      "valor_fuente": "3~10 Vdc",
+      "unidad": "V",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "excitation voltage Vdc 3~10",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "resistencia entrada / salida (dato nuevo de la hoja)",
+      "valor_ficha": null,
+      "valor_fuente": "1000 ± 10 / 1090 ± 10",
+      "unidad": "Ω",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "input resistance Ω 1000 ± 10 | output resistance Ω 1090 ± 10",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 32,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la hoja de datos HTC Sensor TAL220B ni en la página de SparkFun SEN-14729",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Salida analógica diferencial pasiva de puente de Wheatstone de 4 galgas: 4 hilos Ø0,8 × 200 mm (rojo E+, negro E-, verde S+, blanco S-); excitación 3–10 VDC; error combinado ±0,05% FS; protección IP65",
+      "url": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+      "cita": "cable 4 color wire, Ø 0.8 × 200 mm | excitation(+):Red signal(+):Green excitation(-):Black signal(-):White | combined error %FS ± 0.05 | Defend grade: IP65",
+      "pagina": 1
+    }
+  ],
+  "discrepancias": [
+    "Medidas: la ficha dice '80 × 12,7 × 12,7 mm' en figures (y size [116.0, 12.9, 14.0]); la hoja oficial del TAL220B de HTC Sensor indica 55 × 12,7 × 12,7 mm (80 mm suele corresponder a la variante TAL220, no TAL220B).",
+    "El código de colores (rojo E+, negro E-, blanco A-, verde A+) coincide exactamente con HTC Sensor TAL220B, aunque otras marcas pueden variar."
+  ],
+  "no_encontrado": [
+    "mass_g (32 g) no figura en la hoja de datos TAL220B ni en la página de SparkFun SEN-14729."
+  ]
+}

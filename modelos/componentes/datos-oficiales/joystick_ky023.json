@@ -1,0 +1,84 @@
+{
+  "tipo": "joystick_ky023",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Masa / referencia negativa",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "Pin assignment | Arduino Sensor | 5 V +5V | GND GND | Pin A1 VRy | Pin A0 VRx | Pin 3 Button",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación DC (rotulada +5V en el módulo; Joy-IT lo conecta a 5 V en Arduino y a 3,3 V en Raspberry Pi y Micro:Bit)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "Raspberry Pi: 3,3 V [Pin 1] -> +5V ... Arduino: 5 V -> +5V",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "VRx",
+      "que_es": "Salida analógica del potenciómetro del eje X (de 0 V a VCC; en el centro, la mitad de la alimentación)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "A separate potentiometer is installed for each axis, X and Y. In the idle state, the potentiometer is in the middle, which means that the resistances and therefore the voltages are the same.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "VRy",
+      "que_es": "Salida analógica del potenciómetro del eje Y (de 0 V a VCC; en el centro, la mitad de la alimentación)",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "The program reads the current values of the input pins, converts them to a voltage (0-1023 -> 0 V-5 V) and outputs it in the serial output.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "SW",
+      "que_es": "Pulsador integrado (rotulado Button en la tabla de Joy-IT); une el pin a GND al apretar, requiere resistencia pull-up",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "// Since the button pulls the signal to ground when pressed, // we hereby activate the pull-up resistor digitalWrite(joystick_button, HIGH);",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": "3,3 o 5 (usados en ejemplos)",
+      "unidad": "V",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "Arduino: 5 V -> +5V ... Raspberry Pi: 3,3 V [Pin 1] -> +5V",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.outs[0..1].volts",
+      "valor_ficha": [0.0, 1.0],
+      "valor_fuente": "0 a VCC (0–5 V a 5 V)",
+      "unidad": "proporción de VCC",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "The program reads the current values of the input pins, converts them to a voltage (0-1023 -> 0 V-5 V) and outputs it in the serial output.",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Lectura de pulsador SW activo en bajo con pull-up interna",
+      "url": "https://sensorkit.joy-it.net/en/sensors/ky-023",
+      "cita": "if (button_value == 1) { Serial.println(\"not pressed\"); } else { Serial.println(\"pressed\"); }",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "No hay contradicciones funcionales respecto a Joy-IT KY-023: dos potenciómetros en reposo en el punto medio (VCC/2) y pulsador que tira SW a GND (requiere pull-up)."
+  ],
+  "no_encontrado": [
+    "Valor óhmico de los potenciómetros y consumo exacto en mA (la ficha asume 1 mA, coherente con dos potenciómetros de 10 kΩ a 5 V = 1 mA, pero Joy-IT no publica el valor en ohmios ni la corriente).",
+    "Orden físico de los 5 pines (GND, +5V, VRx, VRy, SW) en texto en Joy-IT.",
+    "Medidas y peso exactos (40,4×26,0×34,1 mm y 12 g en la ficha).",
+    "Hoja de datos de fabricante original del mecanismo de joystick (el KY-023 es un módulo genérico)."
+  ]
+}

@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Batería LiPo 2S de 1000 mAh (comprado)
+// @montaje: Origen y ejes como en su ficha. La forma es su caja envolvente (99.45 × 35.35 × 15.08 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Batería LiPo 2S de 1000 mAh" {
+  piece cuerpo "Batería LiPo 2S de 1000 mAh" {
+    supply buy
+    material abs
+    weighs 55 g
+    caja    = add box [99.45, 35.35, 15.08] mm at [-13.73, 0, 0] mm
+    base    = mount face dir -z at [-13.73, 0, 0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

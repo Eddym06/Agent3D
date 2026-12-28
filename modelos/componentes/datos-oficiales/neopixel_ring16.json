@@ -1,0 +1,112 @@
+{
+  "tipo": "neopixel_ring16",
+  "pines": [
+    {
+      "nombre": "5V",
+      "que_es": "Alimentación del LED y circuito de control (pin 1 VDD del WS2812B)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+      "cita": "1 | VDD | Power supply LED",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa (pin 3 VSS del WS2812B)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+      "cita": "3 | VSS | Ground",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DIN",
+      "que_es": "Entrada de señal de datos serie de un hilo (pin 4 DIN del WS2812B)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+      "cita": "4 | DIN | Control data signal input",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DOUT",
+      "que_es": "Salida de señal de datos regenerada para encadenar otro LED o anillo (pin 2 DOUT)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+      "cita": "2 | DOUT | Control data signal output",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.5V.min / max (WS2812B)",
+      "valor_ficha": "4.0 a 5.5",
+      "valor_fuente": "3.5 a 5.3 (máx. absoluto); 4.5 a 5.5 (condición eléctrica)",
+      "unidad": "V",
+      "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+      "cita": "Power supply voltage VDD +3.5~+5.3 V ... Electrical Characteristics (TA=-20~+70C, VDD=4.5~5.5V, VSS=0V)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (diámetro exterior)",
+      "valor_ficha": 44.5,
+      "valor_fuente": 44.5,
+      "unidad": "mm",
+      "url": "https://www.adafruit.com/product/1463",
+      "cita": "Outer diameter: 44.5mm / 1.8\"; Inner diameter: 31.7mm / 1.2\" Thickness: 6.7mm / 0.3\"",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 6,
+      "valor_fuente": 3.03,
+      "unidad": "g",
+      "url": "https://www.adafruit.com/product/1463",
+      "cita": "Weight: 3.03g",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "figures[Consumo] (por color)",
+      "valor_ficha": "20 mA por color a tope",
+      "valor_fuente": "~18 mA por color (Adafruit); total 16 LEDs ~864 mA a tope",
+      "unidad": "mA",
+      "url": "https://www.adafruit.com/product/1463",
+      "cita": "Each one has ~18mA constant current drive so the color will be very consistent even if the voltage varies",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 16,
+      "valor_fuente": "no encontrado",
+      "unidad": "mA",
+      "url": null,
+      "cita": "no encontrado en la hoja de Worldsemi ni en la página de Adafruit 1463",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "24 bits por píxel en orden GRB (verde, rojo, azul), bit más significativo primero (MSB first)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+      "cita": "G7 G6 G5 G4 G3 G2 G1 G0 R7 R6 R5 R4 R3 R2 R1 R0 B7 B6 B5 B4 B3 B2 B1 B0 | Note: Follow the order of GRB to sent data and the high bit sent at first.",
+      "pagina": 5
+    },
+    {
+      "dato": "Velocidad de datos 800 kbps (NZR de un solo hilo); tiempos T0H=0,4 µs, T0L=0,85 µs, T1H=0,8 µs, T1L=0,45 µs (±150 ns), RES > 50 µs",
+      "url": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+      "cita": "Send data at speeds of 800Kbps. ... T0H 0.4us ±150ns | T1H 0.8us ±150ns | T0L 0.85us ±150ns | T1L 0.45us ±150ns | RES Above 50µs",
+      "pagina": 3
+    }
+  ],
+  "discrepancias": [
+    "mass_g en ficha es 6 g; la placa oficial Adafruit NeoPixel Ring 16 (#1463) pesa 3,03 g.",
+    "size[2] (espesor) en ficha es 4,0 mm; Adafruit indica 6,7 mm.",
+    "pins.5V.max en ficha es 5,5 V; el máximo absoluto de VDD en la hoja de Worldsemi es +5,3 V (aunque la tabla de características eléctricas usa VDD = 4,5–5,5 V).",
+    "Consumo por canal en ficha es 20 mA; Adafruit especifica ~18 mA de corriente constante por LED/color."
+  ],
+  "no_encontrado": [
+    "sensor.idle_mA (16 mA en reposo, es decir ~1 mA por LED apagado) no figura en la hoja WS2812B de Worldsemi ni en la página de producto Adafruit 1463."
+  ]
+}

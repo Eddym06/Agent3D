@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Controlador A4988 para paso a paso (comprado)
+// @montaje: Se pincha en una placa: no lleva agujeros. La forma es su caja envolvente (15.24 × 20.32 × 16.57 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Controlador A4988 para paso a paso" {
+  piece cuerpo "Controlador A4988 para paso a paso" {
+    supply buy
+    material abs
+    weighs 3 g
+    caja    = add box [15.24, 20.32, 16.57] mm at [0, 0, -8.52] mm
+    base    = mount face dir -z at [0, 0, -8.52] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

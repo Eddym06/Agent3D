@@ -4,6 +4,7 @@
  "about": "Mueve dos motores en los dos sentidos: IN1 e IN2 mandan en OUT1 y OUT2; IN3 e IN4, en OUT3 y OUT4; PWM en ENA y ENB para la velocidad. Se queda con 1,5 a 4 V por el camino: con 3 V de pilas no mueve nada. Une su GND con el de la placa. Origen en el centro, cara inferior.",
  "size": [43.5, 43.2, 27],
  "mass_g": 26,
+ "solid": true,
  "rest": 3,
  "exit": [0, -1, 0],
  "props": {

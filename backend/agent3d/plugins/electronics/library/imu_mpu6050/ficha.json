@@ -4,6 +4,7 @@
  "about": "Mide aceleración y giro en tres ejes, por I2C. Quieto y plano da 1 g en Z. Pégalo a una pieza con `part` para que note cómo se mueve. Origen en el centro de la placa, cara de abajo; sus ejes X, Y y Z son los del componente y los pines salen hacia -Z.",
  "size": [21, 16, 3.3],
  "mass_g": 2,
+ "solid": true,
  "rest": 9,
  "exit": [0, 0, -1],
  "props": {

@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Portapilas de 2 celdas 18650 (comprado)
+// @montaje: Origen y ejes como en su ficha. La forma es su caja envolvente (84.15 × 40.24 × 20.94 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (-20, 0), (20, 0).
+assembly "Portapilas de 2 celdas 18650" {
+  piece cuerpo "Portapilas de 2 celdas 18650" {
+    supply buy
+    material abs
+    weighs 110 g
+    caja    = add box [84.15, 40.24, 20.94] mm at [-2.92, 0, 0] mm
+    pasos   = cut cylinder d 3 mm h 22.94 mm at [[-20, 0, -1], [20, 0, -1]] mm
+    base    = mount face dir -z at [-2.92, 0, 0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

@@ -1,0 +1,156 @@
+{
+  "tipo": "driver_uln2003",
+  "pines": [
+    {
+      "nombre": "IN1",
+      "que_es": "Entrada Darlington canal 1 (resistor serie de base 2,7 kΩ para TTL / CMOS 5 V)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "The ULx2003A devices have a 2.7kΩ series base resistor for each Darlington pair for operation directly with TTL or 5V CMOS devices.",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "IN2",
+      "que_es": "Entrada Darlington canal 2",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "IN3",
+      "que_es": "Entrada Darlington canal 3",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "IN4",
+      "que_es": "Entrada Darlington canal 4",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común (emisor del array Darlington)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "Each consists of seven NPN Darlington pairs that feature high-voltage outputs with common-cathode clamp diodes",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación positiva para las bobinas del motor (hasta 50 V en el chip ULN2003A; típicamente 5 V en placas para 28BYJ-48)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "High-voltage outputs: 50V",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "OUT1",
+      "que_es": "Salida colector abierto canal 1 (hasta 500 mA por canal)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "500mA-rated collector current (single output)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "OUT2",
+      "que_es": "Salida colector abierto canal 2 (hasta 500 mA por canal)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "500mA-rated collector current (single output)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "OUT3",
+      "que_es": "Salida colector abierto canal 3 (hasta 500 mA por canal)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "500mA-rated collector current (single output)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "OUT4",
+      "que_es": "Salida colector abierto canal 4 (hasta 500 mA por canal)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "500mA-rated collector current (single output)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "COM",
+      "que_es": "Cátodo común de los diodos de protección contra cargas inductivas (clamp diodes)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "Output clamp diodes ... common-cathode clamp diodes for switching inductive loads.",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.max (chip ULN2003A)",
+      "valor_ficha": 12.0,
+      "valor_fuente": 50,
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "High-voltage outputs: 50V",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures[Canales] (corriente por salida)",
+      "valor_ficha": "hasta 500 mA",
+      "valor_fuente": 500,
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "The collector-current rating of a single Darlington pair is 500mA.",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepdriver.idle_mA",
+      "valor_ficha": 3,
+      "valor_fuente": "ICEX ≤ 50 µA por canal apagado (TA=25 °C); consumo del módulo con LEDs indicadores no encontrado",
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "ICEX Collector cutoff current VCE = 50 V, II = 0 50 μA",
+      "pagina": 5,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 7,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en las fuentes consultadas",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Tensión de entrada ON VI(on): máx. 2,4 V (IC=200 mA), 2,7 V (IC=250 mA), 3,0 V (IC=300 mA); VCE(sat) típ. 0,9 V (100 mA), 1,0 V (200 mA), 1,2 V (350 mA)",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "VI(on) VCE = 2 V IC = 200 mA 2.4 V | IC = 250 mA 2.7 V | IC = 300 mA 3 V | VCE(sat) II = 250 μA IC = 100 mA 0.9 1.1 V | IC = 200 mA 1 1.3 V | IC = 350 mA 1.2 1.6 V",
+      "pagina": 5
+    },
+    {
+      "dato": "Corriente de entrada II a VI = 3,85 V: 0,93 típ / 1,35 máx mA; tensión directa de diodos clamp VF: 1,7 típ / 2,0 máx V a 350 mA",
+      "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+      "cita": "VF Clamp forward voltage IF = 350 mA 1.7 2 V | II Input current VI = 3.85 V 0.93 1.35 mA",
+      "pagina": 6
+    }
+  ],
+  "discrepancias": [
+    "pins.VCC.max en ficha es 12 V (rango práctico para módulos 5 V / 12 V), pero el chip ULN2003A admite salidas hasta 50 V.",
+    "stepdriver.idle_mA en ficha es 3 mA; el chip ULN2003A no tiene alimentación propia y solo tiene una corriente de fuga ICEX ≤ 50 µA por canal apagado."
+  ],
+  "no_encontrado": [
+    "Hoja de datos oficial del fabricante de la placa genérica ULN2003 (con sus 4 LEDs y jumper VCC-COM), mass_g (7 g) y size (35,0 × 32,0 × 11,4 mm)."
+  ]
+}

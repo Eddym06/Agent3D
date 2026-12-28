@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Amplificador HX711 para célula de carga (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (34 × 21 × 11.81 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (14.8, 8.2), (14.8, -8.2).
+assembly "Amplificador HX711 para célula de carga" {
+  piece cuerpo "Amplificador HX711 para célula de carga" {
+    supply buy
+    material abs
+    weighs 3 g
+    caja    = add box [34, 21, 11.81] mm at [0, 0, -8.5] mm
+    pasos   = cut cylinder d 3 mm h 13.81 mm at [[14.8, 8.2, -9.5], [14.8, -8.2, -9.5]] mm
+    base    = mount face dir -z at [0, 0, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

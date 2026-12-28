@@ -1,0 +1,85 @@
+{
+  "tipo": "water_level",
+  "pines": [
+    {
+      "nombre": "S",
+      "que_es": "Pin 1 (S / Signal): salida analógica de nivel de agua",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "1 S (Signal) pin is an analog output that will be connected to one of the analog inputs on your Arduino.",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Pin 2 (+ / VCC): alimentación DC recomendada de 3,3 a 5 V",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "2 + (VCC) pin supplies power for the sensor. It is recommended to power the sensor with between 3.3V – 5V. Please note that the analog output will vary depending on what voltage is provided for the sensor.",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Pin 3 (- / GND): masa / referencia negativa",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "3 - (GND) is a ground connection.",
+      "pagina": 2,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [3.0, 5.0],
+      "unidad": "V",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "Operating Voltage: 3~5Vdc.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "size (X, Y)",
+      "valor_ficha": [20.0, 71.1],
+      "valor_fuente": "20 x 60 mm (p. 1) / 20 x 59 mm (p. 2, sin pines)",
+      "unidad": "mm",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "Dimensions: 20x60 mm. Detection Area: 40mmx16mm. Mounting Holes: 2xM3.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "zona de detección",
+      "valor_ficha": null,
+      "valor_fuente": [16, 40],
+      "unidad": "mm",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "Detection Area: 40mmx16mm.",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Salida analógica dependiente de VCC y recomendación contra corrosión",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "Having power applied to the probe constantly speeds the rate of corrosion significantly. To overcome this, we recommend that you do not power the sensor constantly, but power it only when you take the readings.",
+      "pagina": 3
+    },
+    {
+      "dato": "Valor en seco (0) y escalado con VCC",
+      "url": "https://www.handsontec.com/dataspecs/sensor/Water%20Level%20Sensor.pdf",
+      "cita": "You should see a value 0 when the sensor is not touching anything.",
+      "pagina": 4
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone VCC de 3,3 a 5,5 V; HandsonTec SSR1037 especifica 3~5 Vdc en p. 1 y recomienda 3,3–5 V en p. 2.",
+    "La ficha indica 71,1 mm de largo (incluyendo pines del modelo); la placa sola mide 59–60 mm × 20 mm según HandsonTec SSR1037."
+  ],
+  "no_encontrado": [
+    "Hoja de datos de fabricante original (módulo genérico sin fabricante identificado).",
+    "Consumo exacto en mA (la ficha supone 10 mA; la hoja HandsonTec SSR1037 no indica corriente).",
+    "Relación exacta o fracción máxima de VCC al sumergir completamente (la ficha supone 0,6 × VCC).",
+    "Peso exacto en gramos (4 g en la ficha)."
+  ]
+}

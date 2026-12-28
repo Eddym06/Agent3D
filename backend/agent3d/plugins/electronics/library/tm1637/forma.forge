@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Pantalla de 4 dígitos TM1637 (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (47.5 × 24 × 11.37 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (-18.5, 9), (18.5, 9), (-18.5, -9), (18.5, -9).
+assembly "Pantalla de 4 dígitos TM1637" {
+  piece cuerpo "Pantalla de 4 dígitos TM1637" {
+    supply buy
+    material abs
+    weighs 8 g
+    caja    = add box [47.5, 24, 11.37] mm at [-2.75, 0, -2.46] mm
+    pasos   = cut cylinder d 3 mm h 13.37 mm at [[-18.5, 9, -3.46], [18.5, 9, -3.46], [-18.5, -9, -3.46], [18.5, -9, -3.46]] mm
+    base    = mount face dir -z at [-2.75, 0, -2.46] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

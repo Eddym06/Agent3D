@@ -5,6 +5,7 @@
  "about": "ESP32-S3-WROOM-1 de 44 pines con doble USB-C (UART y USB nativo OTG), LED RGB integrado (GPIO38 en v1.1) y lógica de 3,3 V. Origen en el centro de la placa, cara inferior; los USB-C miran a -X, la antena a +X y los pines salen hacia -Z.",
  "size": [62.74, 25.4, 13.0],
  "mass_g": 11.0,
+ "solid": true,
  "exit": [0, 0, -1],
  "props": {},
  "joined": [["3V3", "3V32"], ["GND", "GND2", "GND3", "GND4"]],

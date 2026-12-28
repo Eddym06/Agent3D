@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Zumbador pasivo KY-006 (comprado)
+// @montaje: Se atornilla por sus dos agujeros. La forma es su caja envolvente (15 × 18.5 × 11.25 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (-5.4, -6.9), (5.4, -6.9).
+assembly "Zumbador pasivo KY-006" {
+  piece cuerpo "Zumbador pasivo KY-006" {
+    supply buy
+    material abs
+    weighs 2.5 g
+    caja    = add box [15, 18.5, 11.25] mm at [0, 0, -1.15] mm
+    pasos   = cut cylinder d 3 mm h 13.25 mm at [[-5.4, -6.9, -2.15], [5.4, -6.9, -2.15]] mm
+    base    = mount face dir -z at [0, 0, -1.15] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Cargador TP4056 para una celda de litio (comprado)
+// @montaje: Se pega o se suelda: no lleva agujeros. La forma es su caja envolvente (26 × 17 × 4.46 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Cargador TP4056 para una celda de litio" {
+  piece cuerpo "Cargador TP4056 para una celda de litio" {
+    supply buy
+    material abs
+    weighs 3 g
+    caja    = add box [26, 17, 4.46] mm at [0, 0, -0.08] mm
+    base    = mount face dir -z at [0, 0, -0.08] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

@@ -1,0 +1,125 @@
+{
+  "tipo": "ds18b20",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación externa opcional (VDD, 3,0–5,5 V); debe ir a masa en modo de alimentación parásita",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "VDD | TO-92: 3 | Optional VDD. VDD must be grounded for operation in parasite power mode.",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DQ",
+      "que_es": "Entrada/salida de datos 1-Wire open-drain (pin 2 en TO-92); también alimenta en modo parásito. Requiere resistencia pull-up externa (~4,7 kΩ)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "DQ | TO-92: 2 | Data Input/Output. Open-drain 1-Wire interface pin. Also provides power to the device when used in parasite power mode",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa (pin 1 en TO-92)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "GND | TO-92: 1 | Ground",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / max",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "3.0 a 5.5",
+      "unidad": "V",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "Supply Voltage VDD Local Power +3.0 +5.5 V",
+      "pagina": 19,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.temp",
+      "valor_ficha": "-55 a 125",
+      "valor_fuente": "-55 a +125",
+      "unidad": "°C",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "Measures Temperatures from -55°C to +125°C (-67°F to +257°F)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 1.0,
+      "valor_fuente": "0.00075 typ / 0.001 max (standby); 1 typ / 1.5 max (active conversion / EEPROM write)",
+      "unidad": "mA",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "Standby Current IDDS 750 1000 nA | Active Current IDD VDD = 5V 1 1.5 mA",
+      "pagina": 19,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "about (resistencia pull-up 4,7 kΩ)",
+      "valor_ficha": "4.7 kΩ",
+      "valor_fuente": "4.7 kΩ en esquemas (texto dice 'approximately 5kΩ')",
+      "unidad": "kΩ",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "Figure 10. Hardware Configuration: 4.7k | The 1-Wire bus requires an external pullup resistor of approximately 5kΩ",
+      "pagina": 9,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 25,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado (la hoja de datos cubre el chip TO-92/SO/µSOP, no la sonda estanca con cable)",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Código de familia 1-Wire: 28h en el byte menos significativo del código ROM único de 64 bits (8 bits CRC + 48 bits serie + 8 bits familia)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "The least significant 8 bits of the ROM code contain the DS18B20's 1-Wire family code: 28h.",
+      "pagina": 6
+    },
+    {
+      "dato": "Comandos ROM: Search ROM [F0h], Read ROM [33h], Match ROM [55h], Skip ROM [CCh], Alarm Search [ECh]",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "SEARCH ROM [F0h] | READ ROM [33h] | MATCH ROM [55h] | SKIP ROM [CCh] | ALARM SEARCH [ECh]",
+      "pagina": 10
+    },
+    {
+      "dato": "Comandos de función: Convert T [44h], Read Scratchpad [BEh] (9 bytes), Write Scratchpad [4Eh], Copy Scratchpad [48h], Recall E2 [B8h], Read Power Supply [B4h]",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "Table 3. DS18B20 Function Command Set: Convert T 44h | Read Scratchpad BEh | Write Scratchpad 4Eh | Copy Scratchpad 48h | Recall E2 B8h | Read Power Supply B4h",
+      "pagina": 12
+    },
+    {
+      "dato": "Tiempos de conversión según resolución: 9 bits = 93,75 ms, 10 bits = 187,5 ms, 11 bits = 375 ms, 12 bits = 750 ms (por defecto al encender)",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "Table 2. Thermometer Resolution Configuration: 9 -> 93.75ms | 10 -> 187.5ms | 11 -> 375ms | 12 -> 750ms",
+      "pagina": 8
+    },
+    {
+      "dato": "CRC-8 de ROM y scratchpad (byte 8): polinomio X^8 + X^5 + X^4 + 1, inicialización en 0",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "CRC = X8 + X5 + X4 + 1",
+      "pagina": 8
+    },
+    {
+      "dato": "Inicialización 1-Wire: pulso reset >= 480 µs en bajo; el DS18B20 espera 15–60 µs y responde con pulso de presencia de 60–240 µs",
+      "url": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf",
+      "cita": "pulling the 1-Wire bus low for a minimum of 480µs ... waits 15µs to 60µs and then transmits a presence pulse by pulling the 1-Wire bus low for 60µs to 240µs.",
+      "pagina": 15
+    }
+  ],
+  "discrepancias": [
+    "sensor.idle_mA en ficha es 1,0 mA, pero 1 mA típico (1,5 mA máx.) es la corriente ACTIVA durante conversión o escritura en EEPROM; en reposo (standby) consume 750 nA típico (1000 nA máx.)."
+  ],
+  "no_encontrado": [
+    "mass_g (25 g de la sonda estanca con cable) y sus dimensiones (108 × 6,8 × 6,8 mm) no figuran en la hoja de datos del chip."
+  ]
+}

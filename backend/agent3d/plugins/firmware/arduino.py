@@ -165,6 +165,15 @@ def _unpack(raw: bytes, name: str) -> dict[str, bytes]:
         return {m.name: f.read() for m in tar.getmembers() if m.name in keep and (f := tar.extractfile(m))}
 
 
+def libraries(chain: Toolchain, job: Any) -> None:
+    """Las bibliotecas de los componentes, para quien instaló cuando eran menos. Solo en el compilador de Agent3D: lo de la persona no se toca."""
+    if chain.origin != "agent3d":
+        return
+    code, log = job.run_process([str(chain.exe), "lib", "install", *LOCK["libraries"], "--no-color"], cwd=chain.exe.parent, env=chain.env, timeout=1200)
+    if code:
+        raise A3DError("download_failed", "Arduino no pudo descargar las bibliotecas.", details=log[-1500:], hint="Comprueba la conexión y prueba otra vez.")
+
+
 def install(home: Path, job: JobContext) -> Toolchain:
     package, own = _package(), _own(home)
     root = folder(home)
@@ -188,7 +197,7 @@ def install(home: Path, job: JobContext) -> Toolchain:
         own.exe.chmod(0o755)
     steps = [(["core", "update-index"], "Leyendo el índice de Arduino"), (["lib", "update-index"], "Leyendo el índice de bibliotecas"),
              (["core", "install", LOCK["core"], "--skip-post-install"], "Descargando el compilador para Arduino Uno"),
-             (["lib", "install", *LOCK["libraries"]], "Descargando las bibliotecas Servo y LiquidCrystal I2C")]
+             (["lib", "install", *LOCK["libraries"]], "Descargando las bibliotecas de los componentes")]
     for i, (args, text) in enumerate(steps):
         job.progress(0.3 + 0.7 * i / len(steps), text)
         code, log = job.run_process([str(own.exe), *args, "--no-color"], cwd=root, env=own.env, timeout=1200)

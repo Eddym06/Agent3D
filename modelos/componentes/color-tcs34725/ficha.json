@@ -1,0 +1,193 @@
+{
+ "componente": "Módulo sensor de color RGB TCS34725 I2C (PCB de 20,4 × 20,4 mm, sensor óptico DFN-6 con filtro IR, LED blanco de iluminación, regulador 3,3 V, 2 taladros M2 y 7 pines)",
+ "unidades": "mm",
+ "origen": "Centro de la cara trasera de la PCB (z = 0); componentes en +Z (z = 1,6 mm), sensor óptico en el centro y fila de 7 pines verticales hacia +Z en -Y.",
+ "medidas": {
+  "placa": [
+   20.4,
+   20.4,
+   1.6
+  ],
+  "sensor_dfn6": [
+   2.4,
+   2.0,
+   0.65
+  ],
+  "paso_pines": 2.54
+ },
+ "limites": [
+  [
+   "x",
+   -10.8,
+   10.8
+  ],
+  [
+   "y",
+   -10.8,
+   10.8
+  ],
+  [
+   "z",
+   -1.2,
+   9.8
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  },
+  "pines": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "LED": {
+   "en": [
+    -7.62,
+    -7.62,
+    9.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "INT": {
+   "en": [
+    -5.08,
+    -7.62,
+    9.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "SDA": {
+   "en": [
+    -2.54,
+    -7.62,
+    9.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "SCL": {
+   "en": [
+    0.0,
+    -7.62,
+    9.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "3V3": {
+   "en": [
+    2.54,
+    -7.62,
+    9.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "GND": {
+   "en": [
+    5.08,
+    -7.62,
+    9.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  },
+  "VIN": {
+   "en": [
+    7.62,
+    -7.62,
+    9.1
+   ],
+   "sale": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "marcas": {
+  "tornillo_1": {
+   "en": [
+    -7.62,
+    7.62,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "tornillo_2": {
+   "en": [
+    7.62,
+    7.62,
+    1.6
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  },
+  "sensor": {
+   "en": [
+    0.0,
+    0.8,
+    2.25
+   ],
+   "mira": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "mueve": [],
+ "luces": [
+  "led_white"
+ ],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "especificaciones módulo genérico I2C": "https://www.waveshare.com/wiki/TCS34725_Color_Sensor"
+ },
+ "estimado": [
+  "ubicación exacta de resistencias SMD, condensadores, regulador SOT-23 y transistor de LED",
+  "diámetro exacto de los 2 taladros M2 (2,2 mm) y longitud de pines macho rectos (9,1 mm desde z = 0)",
+  "chip TCS34725 (ams / TAOS, hoja de datos) (la dirección que citaba no existe: sin verificar)",
+  "pinout y dimensiones módulo breakout 20,4 × 20,4 mm (la dirección que citaba no existe: sin verificar)"
+ ]
+}

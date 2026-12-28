@@ -1,0 +1,154 @@
+{
+  "tipo": "charger_tp4056",
+  "pines": [
+    {
+      "nombre": "IN+",
+      "que_es": "Entrada positiva de 5 V (puerto microUSB o pad '+' en paralelo con VCC pin 4 del TP4056)",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "+/- : Alternate power supply terminal pins. | Input voltage: 4.5V-5.5V.",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "IN-",
+      "que_es": "Masa de entrada de alimentación (unida a GND pin 3 del TP4056)",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "+/- : Alternate power supply terminal pins. | Schematic: pin 3 GND connected to '-' terminal.",
+      "pagina": 3,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "B+",
+      "que_es": "Positivo de la celda de litio (conectado al pin 5 BAT del TP4056)",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "B+/B- : Connect to battery +/- terminal respectively.",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "B-",
+      "que_es": "Negativo de la celda de litio (aislado de OUT- por el doble MOSFET FS8205A y el protector DW01A)",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "B+/B- : Connect to battery +/- terminal respectively. | Schematic shows DW01A + FS8205A between B- and OUT-.",
+      "pagina": 3,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "OUT+",
+      "que_es": "Salida positiva hacia la carga (unida internamente a B+)",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "Out+/Out- : Positive and negative output terminal ( to be disconnected during charging to avoid damage to the TP4056 chip)",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "OUT-",
+      "que_es": "Salida negativa hacia la carga (protegida por DW01A + FS8205A frente a sobredescarga y cortocircuito)",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "Out+/Out- : Positive and negative output terminal | Schematic shows FS8205A pins 6,7 tied to OUT- and pins 2,3 tied to B-.",
+      "pagina": 3,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.IN+.min",
+      "valor_ficha": 4.5,
+      "valor_fuente": 4.0,
+      "unidad": "V",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "VCC Input Supply Voltage: MIN 4.0, TYP 5, MAX 8.0 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.IN+.min (módulo)",
+      "valor_ficha": 4.5,
+      "valor_fuente": 4.5,
+      "unidad": "V",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "Input voltage: 4.5V-5.5V.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "pins.IN+.max",
+      "valor_ficha": 5.5,
+      "valor_fuente": 8.0,
+      "unidad": "V",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "VCC Input Supply Voltage: MIN 4.0, TYP 5, MAX 8.0 V (Absolute Maximum: -0.3V ~ 8V)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "charger.full_V",
+      "valor_ficha": 4.2,
+      "valor_fuente": 4.2,
+      "unidad": "V",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "VFLOAL Regulated Output (Float) Voltage: MIN 4.137, TYP 4.2, MAX 4.263 V (±1.5%)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "charger.charge_A",
+      "valor_ficha": 1.0,
+      "valor_fuente": 1.0,
+      "unidad": "A",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "IBAT BAT Pin Current (RPROG = 1.2k, Current Mode): MIN 950, TYP 1000, MAX 1050 mA",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "charger.idle_mA (chip TP4056)",
+      "valor_ficha": 3,
+      "valor_fuente": 0.15,
+      "unidad": "mA",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "ICC Input Supply Current: Charge Mode (RPROG=1.2k) TYP 150 MAX 500 μA | StandbyMode TYP 55 MAX 100 μA | ShutdownMode TYP 55 MAX 100 μA",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "umbral y corriente de carga lenta (trickle)",
+      "valor_ficha": null,
+      "valor_fuente": "2,9 V / 130 mA",
+      "unidad": "",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "ITRIKL Trickle Charge Current (VBAT<VTRIKL, RPROG=1.2K): TYP 130 mA | VTRIKL: MIN 2.8, TYP 2.9, MAX 3.0 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Fórmula de programación de corriente con RPROG (R3 = 1,2 kΩ → 1000 mA)",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "Rprog Current Setting: 1.2 kΩ -> 1000 mA; 2 kΩ -> 580 mA; 3 kΩ -> 400 mA; 10 kΩ -> 130 mA",
+      "pagina": 3
+    },
+    {
+      "dato": "Terminación automática C/10 y estados de los LED indicadores",
+      "url": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+      "cita": "The TP4056 automatically terminates the charge cycle when the charge current drops to 1/10th the programmed value after the final float voltage is reached.",
+      "pagina": 1
+    },
+    {
+      "dato": "Advertencia de desconectar la carga durante la carga",
+      "url": "http://www.handsontec.com/dataspecs/18650-Lithium%20charger.pdf",
+      "cita": "Attention: Advise to disconnect the load when charging to prevent overload to the charger chip and cause damage to the module !!",
+      "pagina": 3
+    }
+  ],
+  "discrepancias": [
+    "La ficha simplifica 'joined': [['B+', 'OUT+'], ['B-', 'OUT-'], ['B-', 'IN-']]; en el módulo real con protección (esquema de HandsonTec, p. 3), B- y OUT- están separados por el doble MOSFET FS8205A gobernado por el integrado DW01A (no se simula su protección, como ya advierte la ficha).",
+    "La ficha indica idle_mA = 3 mA; el integrado TP4056 solo consume 150 μA típ. (500 μA máx.) en modo carga y 55 μA típ. (100 μA máx.) en espera/apagado. El consumo adicional del módulo puede venir de los LED indicadores.",
+    "El rango de entrada del chip TP4056 es 4,0–8,0 V (máximo absoluto 8 V), aunque el módulo comercial recomienda 4,5–5,5 V (como indica la ficha).",
+    "La ficha da tamaño 26,0 × 17,0 × 4,5 mm; HandsonTec lista '25x19x1mm' (espesor sin conector)."
+  ],
+  "no_encontrado": [
+    "Peso exacto del módulo (3 g en la ficha) en las hojas consultadas."
+  ]
+}

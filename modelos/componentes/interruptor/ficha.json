@@ -1,0 +1,38 @@
+{
+ "componente": "interruptor basculante pequeño de panel SPST (tipo KCD11, 2 pines) con palanca móvil",
+ "unidades": "mm",
+ "origen": "centro de la planta, puntas de terminales en z = 0; bisel de panel en z = 11,2..13,0 mm y palanca basculante hacia +Z",
+ "medidas": {
+  "bisel": [15.0, 10.5, 1.8],
+  "cuerpo_empotrado": [13.2, 8.8, 6.2],
+  "altura_total": 16.5,
+  "recorte_panel_recomendado": [13.8, 9.2]
+ },
+ "limites": [
+  ["x", -8.0, 8.0],
+  ["y", -5.5, 5.5],
+  ["z", -0.05, 17.2]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "palanca": { "en": [0, 0, 12.2] }
+ },
+ "pines": {
+  "1": { "en": [-3.6, 0, 0.0], "sale": [0, 0, -1] },
+  "2": { "en": [3.6, 0, 0.0], "sale": [0, 0, -1] }
+ },
+ "marcas": {},
+ "mueve": [
+  { "nodo": "palanca", "gira": [0, 1, 0], "de": -12, "a": 12 }
+ ],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "especificaciones KCD11 15x10.5 mm 2 pines": "https://probots.co.in/mini-rocker-switch-spst-2-pin-kcd11-15x10-5mm.html",
+  "datos eléctricos SPST KCD11": "https://faranux.com/product/mini-rocker-switch-2-pin-spst-kcd11/"
+ },
+ "estimado": [
+  "módulo genérico KCD11 sin plano único de fabricante universal: geometría exacta de las pestañas elásticas laterales, concavidad de la palanca y radio de bisel estimados",
+  "ángulo de giro ±12° para holgura limpia en la animación de la palanca"
+ ]
+}

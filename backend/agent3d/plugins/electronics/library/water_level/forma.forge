@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Sensor de nivel de agua (comprado)
+// @montaje: Origen y ejes como en su ficha; los pines salen por el borde del conector. La forma es su caja envolvente (20 × 71.11 × 4.86 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (-7, 24.5), (7, 24.5).
+assembly "Sensor de nivel de agua" {
+  piece cuerpo "Sensor de nivel de agua" {
+    supply buy
+    material abs
+    weighs 4 g
+    caja    = add box [20, 71.11, 4.86] mm at [0, 4.56, -0.72] mm
+    pasos   = cut cylinder d 3 mm h 6.86 mm at [[-7, 24.5, -1.72], [7, 24.5, -1.72]] mm
+    base    = mount face dir -z at [0, 4.56, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

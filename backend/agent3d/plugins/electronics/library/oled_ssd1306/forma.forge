@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Pantalla OLED de 0,96 pulgadas, 128 × 64 (SSD1306) (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (27.3 × 29.25 × 11.86 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 4 agujeros de 3 mm en (-11.65, -11.9), (11.65, -11.9), (11.65, 11.9), (-11.65, 11.9).
+assembly "Pantalla OLED de 0,96 pulgadas, 128 × 64 (SSD1306)" {
+  piece cuerpo "Pantalla OLED de 0,96 pulgadas, 128 × 64 (SSD1306)" {
+    supply buy
+    material abs
+    weighs 5 g
+    caja    = add box [27.3, 29.25, 11.86] mm at [0, -0.72, -8.5] mm
+    pasos   = cut cylinder d 3 mm h 13.86 mm at [[-11.65, -11.9, -9.5], [11.65, -11.9, -9.5], [11.65, 11.9, -9.5], [-11.65, 11.9, -9.5]] mm
+    base    = mount face dir -z at [0, -0.72, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

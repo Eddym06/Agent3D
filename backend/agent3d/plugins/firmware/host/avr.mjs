@@ -52,8 +52,8 @@ export function parseHex(text, bytes = FLASH_BYTES, board = "uno") {
 /** Interfaz común de placa. Los tiempos van en microsegundos desde el arranque y los pines con el nombre impreso. */
 export class AvrBoard {
   /** @param {{onPin, onSerial, i2c: Map<number, {write(byte): boolean, read(): number, stop?(): void}>, board?: string}} hooks */
-  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, i2c = new Map(), board = "uno" } = {}) {
-    Object.assign(this, { onPin, onSerial, onUart, onPort, analog: null, halt: false, i2c, boardKind: boardKind(board), requestedBoard: board });
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, onSpi = () => 0, i2c = new Map(), board = "uno" } = {}) {
+    Object.assign(this, { onPin, onSerial, onUart, onPort, onSpi, analog: null, halt: false, i2c, boardKind: boardKind(board), requestedBoard: board });
     this.inputs = new Map();
     this.volts = new Map();
     this.eeprom = new EEPROMMemoryBackend(1024);
@@ -73,6 +73,7 @@ export class AvrBoard {
         onSerial: (chunk, at) => this.onSerial(chunk, at),
         onUart: (port, chunk, at) => this.onUart(port, chunk, at),
         onPort: () => this.onPort(),
+        onSpi: (byte) => this.onSpi(byte),
         i2c: this.i2c,
       });
       this.mega.load(this.flash);
@@ -88,7 +89,8 @@ export class AvrBoard {
     const clock = new AVRClock(cpu, HZ, clockConfig);
     new AVRWatchdog(cpu, watchdogConfig, clock);
     new AVREEPROM(cpu, this.eeprom, eepromConfig);
-    new AVRSPI(cpu, spiConfig, HZ);
+    const spi = new AVRSPI(cpu, spiConfig, HZ);
+    spi.onByte = (value) => { const back = this.onSpi(value); cpu.addClockEvent(() => spi.completeTransfer(back), spi.transferCycles); };
     this.adc = new AVRADC(cpu, adcConfig);
     this.#probe(this.adc);
     this.usart = new AVRUSART(cpu, usart0Config, HZ);

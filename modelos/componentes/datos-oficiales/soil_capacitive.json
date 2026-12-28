@@ -1,0 +1,99 @@
+{
+  "tipo": "soil_capacitive",
+  "pines": [
+    {
+      "nombre": "GND",
+      "que_es": "Masa / referencia negativa (conector Gravity PH2.0-3P; el orden exacto de los 3 hilos no aparece en texto en la wiki consultada)",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "Interface | PH2.0-3P",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación DC de 3,3 a 5,5 V (con regulador de tensión integrado)",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "It has an on-board voltage regulator (3.3~5.5V), perfect for 3.3V/5V low-voltage MCUs.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "AOUT",
+      "que_es": "Salida analógica de 0 a 3,0 VDC (requiere ADC externo en Raspberry Pi)",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "Output Voltage | 0 ~ 3.0VDC",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [3.3, 5.5],
+      "unidad": "V",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "Operating Voltage | 3.3 ~ 5.5 VDC",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 5,
+      "valor_fuente": 5,
+      "unidad": "mA",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "Operating Current | 5mA",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.outs[0].volts (rango de salida)",
+      "valor_ficha": [3.0, 1.2],
+      "valor_fuente": "0 ~ 3.0",
+      "unidad": "V",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "Output Voltage | 0 ~ 3.0VDC",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "size (X, Y)",
+      "valor_ficha": [23.0, 98.0],
+      "valor_fuente": [22.99, 98.04],
+      "unidad": "mm",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "Dimensions | 3.86 x 0.905 inches (L x W)",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 15,
+      "valor_fuente": 15,
+      "unidad": "g",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "Weight | 15g",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Calibración analógica de dos puntos (aire seco / agua)",
+      "url": "https://wiki.dfrobot.com/sen0193",
+      "cita": "This project provides code to calibrate the Capacitive Soil Moisture Sensor by reading its analog output when exposed to air and water. Users will learn how to determine the sensor's dry (AirValue) and wet (WaterValue) boundary values for subsequent soil moisture detection.",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "No hay contradicciones en tensión (3,3–5,5 V), consumo (5 mA), largo×ancho (98×23 mm ≈ 3,86×0,905 in) ni peso (15 g) respecto al DFRobot SEN0193.",
+    "La URL que cita la ficha (https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193) redirige a https://wiki.dfrobot.com/sen0193.",
+    "La ficha asume 3,0 V en seco y 1,2 V empapada; la wiki consultada solo especifica el rango 0 ~ 3.0VDC y remite a calibración (AirValue/WaterValue), sin publicar esos valores fijos en texto."
+  ],
+  "no_encontrado": [
+    "Orden físico de los 3 pines (GND, VCC, AOUT) en texto en la wiki de DFRobot SEN0193.",
+    "Valores exactos en voltios de AirValue y WaterValue (se calibran en cada sonda y cada placa).",
+    "Espesor/altura exacto (6,8 mm en la ficha)."
+  ]
+}

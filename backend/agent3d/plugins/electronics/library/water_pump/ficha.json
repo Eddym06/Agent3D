@@ -1,0 +1,23 @@
+{
+ "name": "Bomba de agua sumergible pequeña",
+ "kind": "motor",
+ "about": "Bomba de corriente continua de 3 a 6 V para un depósito pequeño. M1 es el cable rojo (+). No se simula el agua: solo el motor, y lo que gasta. No la tengas en seco.",
+ "size": [60.5, 24.0, 33.1],
+ "mass_g": 25,
+ "solid": true,
+ "rest": 30,
+ "exit": [-1, 0, 0],
+ "joined": [],
+ "motor": {"volts": 5.0, "rpm": 6000, "idle_mA": 180, "stall_mA": 500, "min_V": 2.5, "max_V": 6.0, "inertia_gcm2": 2},
+ "props": {},
+ "pins": {
+  "M1": {"role": "motor", "at": [-32.5, -2.6, 5.5]},
+  "M2": {"role": "motor", "at": [-32.5, 2.6, 5.5]}
+ },
+ "figures": [
+  {"what": "Tensión y corriente", "value": "de 3 a 6 V y 100 a 220 mA; se usan 180 mA a 5 V y 500 frenada", "assumed": true},
+  {"what": "Vueltas", "value": "6000 rpm", "assumed": true},
+  {"what": "Orden de los cables", "value": "rojo +, negro -", "assumed": true},
+  {"what": "Peso", "value": "25 g", "assumed": true}
+ ]
+}

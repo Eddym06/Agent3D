@@ -4,6 +4,7 @@
  "about": "Dice si hay algo delante, a menos de la distancia que marca su tornillo. OUT baja al detectar. Origen en el centro de la placa, cara de abajo; los dos LED miran a +X y los pines salen hacia -X.",
  "size": [31, 14, 8],
  "mass_g": 3,
+ "solid": true,
  "rest": 5,
  "exit": [-1, 0, 0],
  "props": {

@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Sensor de vibración SW-420 (comprado)
+// @montaje: Origen y ejes como en su ficha; los pines salen por el borde del conector. La forma es su caja envolvente (14 × 41.11 × 7.52 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 1 agujeros de 3 mm en (0, 7.5).
+assembly "Sensor de vibración SW-420" {
+  piece cuerpo "Sensor de vibración SW-420" {
+    supply buy
+    material abs
+    weighs 4 g
+    caja    = add box [14, 41.11, 7.52] mm at [0, 4.56, -0.72] mm
+    pasos   = cut cylinder d 3 mm h 9.52 mm at [[0, 7.5, -1.72]] mm
+    base    = mount face dir -z at [0, 4.56, -0.72] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

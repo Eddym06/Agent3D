@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Reductor LM2596 ajustable (comprado)
+// @montaje: Se atornilla por sus dos agujeros. La forma es su caja envolvente (43 × 21.8 × 13.42 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 2 agujeros de 3 mm en (-13.5, -7.5), (13.5, 7.5).
+assembly "Reductor LM2596 ajustable" {
+  piece cuerpo "Reductor LM2596 ajustable" {
+    supply buy
+    material abs
+    weighs 12 g
+    caja    = add box [43, 21.8, 13.42] mm at [0, 0.4, -0.2] mm
+    pasos   = cut cylinder d 3 mm h 15.42 mm at [[-13.5, -7.5, -1.2], [13.5, 7.5, -1.2]] mm
+    base    = mount face dir -z at [0, 0.4, -0.2] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

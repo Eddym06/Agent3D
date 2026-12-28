@@ -1,0 +1,40 @@
+{
+ "componente": "batería LiPo 2S (7,4 V) con conector de potencia tipo XT60 y equilibrado JST-XH de 3 pines",
+ "unidades": "mm",
+ "origen": "centro de la base, cara inferior (z = 0); el cuerpo se extiende en X, cables y conectores salen por -X",
+ "medidas": {
+  "cuerpo": [70.0, 35.0, 15.0],
+  "paso_equilibrado_jst_xh": 2.5,
+  "conector_potencia": [16.0, 15.8, 8.2],
+  "conector_equilibrado": [9.8, 7.6, 5.8]
+ },
+ "limites": [
+  ["x", -66.0, 36.0],
+  ["y", -18.0, 18.0],
+  ["z", -0.05, 16.0]
+ ],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "POS": { "en": [-63.0, -9.1, 5.2], "sale": [-1, 0, 0] },
+  "NEG": { "en": [-63.0, -1.9, 5.2], "sale": [-1, 0, 0] },
+  "B0": { "en": [-61.1, 6.5, 4.2], "sale": [-1, 0, 0] },
+  "B1": { "en": [-61.1, 9.0, 4.2], "sale": [-1, 0, 0] },
+  "B2": { "en": [-61.1, 11.5, 4.2], "sale": [-1, 0, 0] }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "JST-XH paso 2,5 mm y especificaciones": "https://www.jst-mfg.com/product/index.php?series=277",
+  "pinout equilibrado 2S JST-XH": "https://www.rcgroups.com/forums/showthread.php?1290472",
+  "dimensiones típicas LiPo 2S 1000-1500 mAh": "https://www.reichelt.com/de/en/shop/product/lipo_battery_7_4_v_1500_mah-275030"
+ },
+ "estimado": [
+  "cuerpo 70 x 35 x 15 mm representativo de un paquete LiPo 2S 1000-1500 mAh genérico",
+  "largo de cables acortado para encuadre compacto en láminas",
+  "sin marcas ni logotipos comerciales en la funda"
+ ]
+}

@@ -5,6 +5,7 @@
  "about": "Deja pasar la corriente de A a K; K es el lado de la banda plateada. Para proteger de una conexión al revés o frenar el golpe de tensión de un motor o un relé. Es lento: a muchos kHz no sirve. Origen en el centro de la base; va a lo largo de X y las patas bajan hacia -Z, a 10,16 mm.",
  "size": [11, 2.6, 5.8],
  "mass_g": 0.35,
+ "solid": true,
  "rest": 3.2,
  "exit": [0, 0, -1],
  "defaults": {"vf": 1.1, "if_vf": 1.0, "vrrm": 1000, "vz": 1000, "ir": 5e-06, "vr_ir": 1000, "cj": 1.5e-11, "if_max": 1.0, "rth_ja": 50, "pmax_w": 2.5, "trr": 3e-05, "n": 1.8},

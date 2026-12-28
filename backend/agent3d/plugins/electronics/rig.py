@@ -11,13 +11,15 @@ from typing import Any
 
 from ..firmware.runner import Host
 from . import devices, switching
+from .actuators import Brushless, Charger, Esc, Regulator, Relay
 from .fast import Builder, at_temperature
 from .net import Circuit, logic_volts
 from .parts import Battery, Bridge, Lcd, Motor, Servo
-from .power import FEED_OHMS, PIN_OHMS
+from .power import FEED_OHMS, PIN_OHMS, fed_pin
 from .processors import AMPS
 from .schema import Electronics, figures_of, props
-from .senses import Sensor
+from .senses import Current, Sensor
+from .steppers import StepDriver
 from .warmth import HOTTEST, ROOM, Package, Warmth, package_of
 
 PULLUP_OHMS = 35_000.0
@@ -254,12 +256,35 @@ class Mesh:
             self.ohms[cid] = max(part.ohms, 1e-3)
             b.put(cid, "V", pin("POS"), pin("NEG"), r=self.ohms[cid], x=part.emf, mean=True)
             self.means.append(cid)
+        elif isinstance(part, Esc):
+            b.put(cid, "P", pin("VBAT"), pin("GBAT"), pin("GBAT"), modes=[[1e-6]])
+            b.put(f"{cid}:v", "V7", pin("VBAT"), pin("5V"), pin("GND"), volts=5.0, drop=1.0, r=0.5, imax=2.0)
+        elif isinstance(part, Brushless):
+            pass
+        elif isinstance(part, Relay):
+            b.put(cid, "P", pin("VCC"), pin("GND"), pin("GND"), modes=[[1e-6]])
+            b.put(f"{cid}:r", "R", pin("IN"), pin("VCC"), r=1e4)  # Suelta queda alta, como su optoacoplador sin conducir
+            for out in ("NO", "NC"):
+                b.put(f"{cid}:{out}", "P", pin("COM"), pin(out), pin(out), modes=[[20.0 if out == part.closed else 1e-9]])
+        elif isinstance(part, Regulator):
+            b.put(cid, "P", pin("IN+"), pin("IN-"), pin("IN-"), modes=[[1e-6]])
+            b.put(f"{cid}:v", "V7", pin("IN+"), pin("OUT+"), pin("IN-"), volts=part.set, drop=part.spec["dropout_V"], r=0.05, imax=2.0)
+        elif isinstance(part, Charger):
+            b.put(cid, "P", pin("IN+"), pin("IN-"), pin("IN-"), modes=[[1e-6]])
+            b.put(f"{cid}:v", "V7", pin("IN+"), pin("B+"), pin("B-"), volts=part.spec["full_V"], drop=0.2, r=0.1, imax=part.spec["charge_A"])
         elif isinstance(part, Motor):
             b.put(cid, "L", pin("M1"), f"{cid}#x", l=part.ohms * MOTOR_TAU, r=part.ohms * 0.999, mean=True)
             b.put(f"{cid}:e", "V", f"{cid}#x", pin("M2"), r=part.ohms * 0.001, x=part.k * part.speed, soft=True)
             self.means.append(cid)
+            if part.cpr:
+                b.put(f"{cid}:q", "P", pin("VCC"), pin("GND"), pin("GND"), modes=[[1e-6]])
         elif isinstance(part, Servo | Lcd) or self._eats(cid, part):
-            b.put(cid, "P", pin("VCC"), pin("GND"), pin("GND"), modes=[[1e-6]])
+            fed = fed_pin(self.circuit.spec(cid)) or "VCC"
+            b.put(cid, "P", pin(fed), pin("GND"), pin("GND"), modes=[[1e-6]])
+            if isinstance(part, Current):
+                b.put(f"{cid}:s", "R", pin("VIN+"), pin("VIN-"), r=0.1)
+        elif isinstance(part, StepDriver):
+            b.put(cid, "P", pin(part.supply[0]), pin(part.supply[1]), pin(part.supply[1]), modes=[[1e-6]])
         elif isinstance(part, Bridge):
             self._bridge(b, cid, part, pin)
 
@@ -283,7 +308,7 @@ class Mesh:
 
     def _needed(self) -> list[str]:
         """Las redes que hacen falta en cada tramo: las que tocan pilas, motores, servos y puentes."""
-        ends = [e for cid, p in self.parts.items() if isinstance(p, Battery | Motor | Servo | Bridge | Sensor | Lcd) for e in (f"{cid}.{x}" for x in self.circuit.spec(cid)["pins"])]
+        ends = [e for cid, p in self.parts.items() if isinstance(p, Battery | Motor | Servo | Bridge | Sensor | Lcd | StepDriver | Esc | Relay | Regulator | Charger) for e in (f"{cid}.{x}" for x in self.circuit.spec(cid)["pins"])]
         return sorted({n for e in ends if (n := self.name(e)) in self.names})
 
     # --- En cada tramo ----------------------------------------------------------------------------
@@ -292,7 +317,7 @@ class Mesh:
         return self.volts.get(self.name(a), 0.0) - self.volts.get(self.name(b), 0.0)
 
     def _eats(self, cid: str, part: Any) -> bool:
-        return isinstance(part, Sensor) and "VCC" in self.circuit.spec(cid)["pins"]
+        return isinstance(part, Sensor) and fed_pin(self.circuit.spec(cid)) is not None
 
     def step(self, seconds: float, reply: dict[str, Any] | None) -> None:
         if reply is None or "volts" not in reply:
@@ -309,10 +334,28 @@ class Mesh:
         for cid, part in self.parts.items():
             if isinstance(part, Battery):
                 part.drain(-mean.get(cid, 0.0), self.between(f"{cid}.POS", f"{cid}.NEG"), seconds)
+            elif isinstance(part, Esc):
+                part.volts = self.between(f"{cid}.VBAT", f"{cid}.GBAT")
+            elif isinstance(part, Brushless):
+                continue
+            elif isinstance(part, Relay):
+                part.volts = self.between(f"{cid}.VCC", f"{cid}.GND")
+                part.decide(int(self.between(f"{cid}.IN", f"{cid}.GND") > 0.5 * max(part.volts, 1.0)))
+            elif isinstance(part, Regulator):
+                part.volts, part.out = self.between(f"{cid}.IN+", f"{cid}.IN-"), self.between(f"{cid}.OUT+", f"{cid}.OUT-")
+            elif isinstance(part, Charger):
+                part.volts, part.cell = self.between(f"{cid}.IN+", f"{cid}.IN-"), self.between(f"{cid}.B+", f"{cid}.B-")
+                part.amps = part.spec["charge_A"] if part.powered and part.cell < part.spec["full_V"] - 0.05 else 0.0
             elif isinstance(part, Motor):
                 part.feel(mean.get(cid, 0.0), self.between(f"{cid}.M1", f"{cid}.M2"), 1.0 if abs(mean.get(cid, 0.0)) > 1e-4 else 0.0)
+                if part.cpr:
+                    part.vcc = self.between(f"{cid}.VCC", f"{cid}.GND")
             elif isinstance(part, Servo) or self._eats(cid, part):
-                part.volts = self.between(f"{cid}.VCC", f"{cid}.GND")
+                part.volts = self.between(f"{cid}.{fed_pin(self.circuit.spec(cid)) or 'VCC'}", f"{cid}.GND")
+                if isinstance(part, Current):
+                    part.amps, part.bus = self.between(f"{cid}.VIN+", f"{cid}.VIN-") / 0.1, self.between(f"{cid}.VIN-", f"{cid}.GND")
+            elif isinstance(part, StepDriver):
+                part.volts = self.between(f"{cid}.{part.supply[0]}", f"{cid}.{part.supply[1]}")
             elif isinstance(part, Bridge):
                 part.volts, part.logic = self.between(f"{cid}.{part.spec['supply']}", f"{cid}.GND"), self.between(f"{cid}.{part.spec['logic']}", f"{cid}.GND")
                 part.amps = {out: -mean.get(f"{cid}.{out}", 0.0) for out in part.outs}
@@ -355,9 +398,22 @@ class Mesh:
                 continue
             if isinstance(part, Battery):
                 self._tell(out, "setInput", cid, part.emf - part.amps * (part.ohms - self.ohms[cid]), 2e-3)
+            elif isinstance(part, Brushless):
+                continue
             elif isinstance(part, Motor):
                 self._tell(out, "setInput", f"{cid}:e", part.k * part.speed, 1e-3)
-            elif isinstance(part, Servo) or self._eats(cid, part):
+                if part.cpr:
+                    g = part.wants / 1000 / max(part.vcc or 0.0, 0.5) + 1e-9
+                    if abs(g / self.sent.get(f"{cid}:q", 1e-6) - 1) > 0.03:
+                        self.sent[f"{cid}:q"] = g
+                        out.append(["setDrive", f"{cid}:q", [[g]]])
+            elif isinstance(part, Servo | StepDriver | Esc | Relay | Regulator | Charger) or self._eats(cid, part):
+                if isinstance(part, Relay):
+                    for side in ("NO", "NC"):
+                        g = 20.0 if side == part.closed else 1e-9
+                        if self.sent.get(f"{cid}:{side}") != g:
+                            self.sent[f"{cid}:{side}"] = g
+                            out.append(["setDrive", f"{cid}:{side}", [[g]]])
                 g = part.wants / 1000 / max(part.volts or 0.0, 0.5) + 1e-9
                 if abs(g / self.sent.get(cid, 1e-6) - 1) > 0.03:
                     self.sent[cid] = g

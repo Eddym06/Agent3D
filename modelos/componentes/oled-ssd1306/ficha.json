@@ -1,0 +1,41 @@
+{
+ "componente": "módulo pantalla OLED I2C de 0,96 pulgadas (128 × 64, controlador SSD1306) con tira de 4 pines y área activa con material pantalla",
+ "unidades": "mm",
+ "origen": "centro de la PCB en su cara inferior (z = 0); +Z hacia el cristal OLED (cara superior de la PCB en z = 1.6 mm); tira de 4 pines saliendo por -Z en el borde +Y",
+ "medidas": {
+  "placa": [27.3, 27.8, 1.6],
+  "cristal_oled": [26.7, 19.2, 1.45],
+  "area_activa": [21.74, 10.86],
+  "paso_pines": 2.54,
+  "agujeros_separacion": [23.3, 23.8],
+  "diametro_agujero": 2.2
+ },
+ "limites": [["x", -14.2, 14.2], ["y", -15.5, 14.6], ["z", -9.0, 3.6]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "GND": { "en": [-3.81, 11.4, -8.5], "sale": [0, 0, -1] },
+  "VCC": { "en": [-1.27, 11.4, -8.5], "sale": [0, 0, -1] },
+  "SCL": { "en": [1.27, 11.4, -8.5], "sale": [0, 0, -1] },
+  "SDA": { "en": [3.81, 11.4, -8.5], "sale": [0, 0, -1] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [-11.65, -11.9, 1.6], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [11.65, -11.9, 1.6], "mira": [0, 0, 1] },
+  "tornillo_3": { "en": [11.65, 11.9, 1.6], "mira": [0, 0, 1] },
+  "tornillo_4": { "en": [-11.65, 11.9, 1.6], "mira": [0, 0, 1] }
+ },
+ "mueve": [],
+ "luces": ["pantalla"],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "controlador SSD1306 (Solomon Systech / Adafruit)": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf",
+  "dimensiones módulo 0.96\" I2C (LCDWiki)": "https://www.lcdwiki.com/0.96inch_OLED_Module_MC096GX"
+ },
+ "estimado": [
+  "separación exacta de los 4 taladros de esquina (23.3 x 23.8 mm, Ø2.2 mm) según variante comercial de 4 pines",
+  "distribución de resistencias/condensadores SMD y selector 0x78/0x7A en la cara trasera",
+  "curva de plegado de la cinta flex FPC en el borde inferior (-Y)"
+ ]
+}

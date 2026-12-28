@@ -4,6 +4,7 @@
  "about": "Sube su salida cuando algo caliente cruza por delante. En la simulación, cualquier pieza que se mueva cuenta como caliente. Origen en el centro de la placa, cara de abajo; la cúpula mira a +Z y los pines salen hacia -Z.",
  "size": [32, 24, 25],
  "mass_g": 6,
+ "solid": true,
  "rest": 12,
  "exit": [0, 0, -1],
  "props": {

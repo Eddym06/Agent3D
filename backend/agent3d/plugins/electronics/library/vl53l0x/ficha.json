@@ -1,0 +1,40 @@
+{
+ "name": "Sensor de distancia láser VL53L0X",
+ "kind": "sensor",
+ "about": "Mide a qué distancia está lo que tiene delante (+Z), hasta unos 2 m, por I2C (0x29). Sin nada a tiro, las librerías leen 8190. No simula el cono ni el color de lo que mira.",
+ "size": [25.0, 19.2, 5.3],
+ "mass_g": 1.5,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "sensor": {"device": "vl53l0x", "eye": {"at": [0, 2.45, 3], "way": [0, 0, 1]}, "idle_mA": 19, "address": 41},
+ "props": {
+  "address": {"default": 41, "min": 41, "max": 41, "unit": "", "text": "Dirección I2C (0x29)"}
+ },
+ "pins": {
+  "VIN": {"role": "power", "at": [-6.35, -13.9, -1.27], "min": 3.0, "max": 5.5},
+  "GND": {"role": "ground", "at": [-3.81, -13.9, -1.27]},
+  "SCL": {"role": "bus", "at": [-1.27, -13.9, -1.27], "bus": "scl"},
+  "SDA": {"role": "bus", "at": [1.27, -13.9, -1.27], "bus": "sda"},
+  "GPIO1": {"role": "none", "at": [3.81, -13.9, -1.27]},
+  "XSHUT": {"role": "none", "at": [6.35, -13.9, -1.27]}
+ },
+ "figures": [
+  {"what": "Lo que lee la librería de Pololu", "value": "identificación 0xEE, el arranque y 16 bits de distancia en milímetros", "source": "https://raw.githubusercontent.com/pololu/vl53l0x-arduino/master/VL53L0X.cpp"},
+  {"what": "Alcance", "value": "hasta 2 m con un solo rayo, sin ruido ni cambio de dirección I2C", "assumed": true},
+  {"what": "Consumo y peso", "value": "19 mA y 1,5 g", "assumed": true},
+  {"what": "Pin VIN", "value": "Del fabricante de la placa: Alimentación principal de la placa portadora Pololu (2,8–5,5 V, con regulador interno a 2,8 V; el chip VL53L0X opera a 2,6–3,5 V)", "source": "https://www.pololu.com/product/2490"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa común (en el chip: AVSSVCSEL pin 2, GND pin 3, GND2 pin 4, GND3 pin 6, GND4 pin 12) (pág. 4)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Pin SCL", "value": "Del fabricante: Entrada de reloj serie I2C (pin 10 del chip), hasta 400 kHz (pág. 4)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Pin SDA", "value": "Del fabricante: Datos serie I2C bidireccional (pin 9 del chip) (pág. 4)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Pin GPIO1", "value": "Del fabricante: Salida de interrupción open-drain (pin 7 del chip); en la portadora Pololu NO tiene level shifter y NO es tolerante a 5 V (pág. 4)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Pin XSHUT", "value": "Del fabricante: Entrada de apagado/reinicio activa en bajo (pin 5 del chip); en la portadora Pololu está pull-up a VDD 2,8 V y NO es tolerante a 5 V (pág. 4)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Cifra sensor.address", "value": "Del fabricante de la placa: 0x29 (41) de 7 bits (0101001b); en la hoja ST figura como dirección de escritura de 8 bits 0x52", "source": "https://www.pololu.com/product/2490"},
+  {"what": "Cifra pins.VIN.min / max (chip AVDD)", "value": "Del fabricante: 2.6 a 3.5 (abs max 3.6) V (pág. 19)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Cifra pins.VIN.min / max (portadora Pololu)", "value": "Del fabricante de la placa: 2.8 a 5.5 V", "source": "https://www.pololu.com/product/2490"},
+  {"what": "Cifra about (alcance máximo)", "value": "Del fabricante: up to 2 m m (pág. 1)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Dirección I2C por defecto: 8 bits escritura = 0x52 (lectura 0x53), equivalente a 7 bits = 0x29 (0101001b); bus hasta 400 kHz (pág. 15)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Presupuesto temporal típico por medida = 33 ms (23 ms de medida real, mínimo 8 ms); tBOOT máximo = 1,2 ms (pág. 11)", "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf"}
+ ]
+}

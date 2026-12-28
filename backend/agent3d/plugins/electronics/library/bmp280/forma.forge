@@ -1,0 +1,16 @@
+forgedown 1
+// @título: Sensor de presión y temperatura BMP280 (comprado)
+// @montaje: Se atornilla por sus agujeros. La forma es su caja envolvente (15.2 × 11.5 × 11.15 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+// @tornillos: 1 agujeros de 3 mm en (-4.8, 2.8).
+assembly "Sensor de presión y temperatura BMP280" {
+  piece cuerpo "Sensor de presión y temperatura BMP280" {
+    supply buy
+    material abs
+    weighs 2 g
+    caja    = add box [15.2, 11.5, 11.15] mm at [0, 0, -8.5] mm
+    pasos   = cut cylinder d 3 mm h 13.15 mm at [[-4.8, 2.8, -9.5]] mm
+    base    = mount face dir -z at [0, 0, -8.5] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

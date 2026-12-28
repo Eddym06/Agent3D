@@ -1,0 +1,169 @@
+{
+  "tipo": "regulator_lm2596",
+  "pines": [
+    {
+      "nombre": "IN+",
+      "que_es": "Entrada positiva de CC (pin 1 VIN del integrado LM2596)",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "1 | VIN | I | This is the positive input supply for the IC switching regulator.",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "IN-",
+      "que_es": "Masa de entrada (pin 3 Ground del integrado LM2596)",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "3 | Ground | — | Circuit ground",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "OUT+",
+      "que_es": "Salida regulada positiva del módulo (ajustable desde 1,23/1,25 V hasta 35/37 V)",
+      "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+      "cita": "Output Voltage: +1.25 to 35vdc",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "OUT-",
+      "que_es": "Masa de salida (unida a IN- en el módulo reductor no aislado)",
+      "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+      "cita": "Regulator Type: Step Down ( Non Isolated input to Output )",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.IN+.min",
+      "valor_ficha": 4.0,
+      "valor_fuente": 4.5,
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "7.3 Operating Conditions — Supply voltage: MIN 4.5, MAX 40 V",
+      "pagina": 5,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.IN+.max",
+      "valor_ficha": 40,
+      "valor_fuente": 40,
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "7.3 Operating Conditions — Supply voltage: MIN 4.5, MAX 40 V",
+      "pagina": 5,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.volts.min",
+      "valor_ficha": 1.25,
+      "valor_fuente": 1.23,
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "7.8 Electrical Characteristics – Adjustable Voltage Version — VFB Feedback voltage: TYP 1.23 V",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.volts.max",
+      "valor_ficha": 35,
+      "valor_fuente": 37,
+      "unidad": "V",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "Adjustable version output voltage range: 1.2-V to 37-V ±4% maximum over line and load conditions",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.volts.max (módulo)",
+      "valor_ficha": 35,
+      "valor_fuente": 35,
+      "unidad": "V",
+      "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+      "cita": "Output Voltage: +1.25 to 35vdc",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "regulator.idle_mA",
+      "valor_ficha": 5,
+      "valor_fuente": 5,
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "IQ Operating quiescent current: TYP 5, MAX 10 mA",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "regulator.efficiency",
+      "valor_ficha": 0.82,
+      "valor_fuente": "0.73 (3,3 V/3 A) – 0.80 (5 V/3 A) – 0.90 (12 V/3 A)",
+      "unidad": "",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "η Efficiency: 3.3-V (VIN=12V, ILOAD=3A) 73% | 5-V (VIN=12V, ILOAD=3A) 80% | 12-V (VIN=25V, ILOAD=3A) 90%",
+      "pagina": 6,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "regulator.dropout_V",
+      "valor_ficha": 1.5,
+      "valor_fuente": 2.0,
+      "unidad": "V",
+      "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+      "cita": "Dropout Voltage: 2vdc minimum",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "frecuencia de conmutación",
+      "valor_ficha": null,
+      "valor_fuente": 150,
+      "unidad": "kHz",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "fO Oscillator frequency: MIN 127, TYP 150, MAX 173 kHz (TJ = 25°C)",
+      "pagina": 7,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente de salida (módulo)",
+      "valor_ficha": null,
+      "valor_fuente": "2 A nominal (3 A máx. con disipador)",
+      "unidad": "A",
+      "url": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf",
+      "cita": "Output Current: 2A Rated, ( 3A maximum with heat sink )",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Tensión de saturación del interruptor interno (relacionada con la caída mínima)",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "VSAT Saturation voltage (IOUT = 3 A): TYP 1.16 V, MAX 1.4 V (TJ = 25°C)",
+      "pagina": 7
+    },
+    {
+      "dato": "Límite de corriente de pico del chip",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "ICL Current limit (Peak current): MIN 3.6, TYP 4.5, MAX 6.9 A (TJ = 25°C)",
+      "pagina": 7
+    },
+    {
+      "dato": "Corriente de reposo en espera (ON/OFF en alto)",
+      "url": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+      "cita": "ISTBY Current standby quiescent (ON/OFF pin = 5 V): TYP 80, MAX 200 μA",
+      "pagina": 7
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone regulator.min_V = 4,0 V y pins.IN+.min = 4,0 V (coincide con la hoja del módulo Reichelt ME134: '+4 to 40vdc'), pero la hoja oficial de TI especifica 'Operating Conditions — Supply voltage: MIN 4.5, MAX 40 V'.",
+    "La ficha pone dropout_V = 1,5 V; la hoja del módulo Reichelt ME134 indica 'Dropout Voltage: 2vdc minimum'. En la gráfica Figure 7-6 de TI (p. 8), a 1 A y 25 °C el diferencial es ~0,9 V y a 3 A y 25 °C es ~1,25 V (con L = 33 µH, R_IND = 0,04 Ω).",
+    "El rendimiento típico en la hoja de TI varía según tensión de salida: 73 % (3,3 V), 80 % (5 V) y 90 % (12 V) a 3 A; la ficha usa un valor fijo de 0,82 (82 %).",
+    "La ficha limita props.volts.max a 35 V (coincide con el módulo ME134: '+1.25 to 35vdc'); el chip TI soporta hasta 37 V."
+  ],
+  "no_encontrado": [
+    "Peso exacto del módulo (12 g en la ficha) en las hojas consultadas.",
+    "Medidas exactas de la PCB del módulo (43,0 × 21,8 × 13,4 mm en la ficha) en la hoja ME134."
+  ]
+}

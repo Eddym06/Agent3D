@@ -1,0 +1,14 @@
+forgedown 1
+// @título: Interruptor basculante (comprado)
+// @montaje: Se empotra en un panel con un recorte de 13,8 × 9,2 mm. La forma es su caja envolvente (16.02 × 10.8 × 15.82 mm): sirve para dejarle hueco, no para verlo.
+// @caras: cuerpo.base (cara inferior de la envolvente).
+assembly "Interruptor basculante" {
+  piece cuerpo "Interruptor basculante" {
+    supply buy
+    material abs
+    weighs 2.5 g
+    caja    = add box [16.02, 10.8, 15.82] mm at [0, 0, -0] mm
+    base    = mount face dir -z at [0, 0, -0] mm
+  }
+  place cuerpo at [0, 0, 0]
+}

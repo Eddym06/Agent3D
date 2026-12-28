@@ -5,6 +5,7 @@
  "about": "Placa oficial de evaluación ESP32-P4 (88 × 74 mm) con módulo auxiliar ESP32-C6-MINI-1 (Wi-Fi 6/BT 5), Ethernet RJ45, USB-A, doble USB-C, conectores MIPI-DSI y MIPI-CSI, audio y cabecera J1 de 40 pines. Origen en el centro de la placa, cara inferior; J1 queda arriba a la izquierda (+Y, -X), con el pin 1 en la fila de dentro, y los USB y la red miran a -Y.",
  "size": [88.0, 74.0, 15.1],
  "mass_g": 48.0,
+ "solid": true,
  "exit": [0, 0, 1],
  "props": {},
  "joined": [["3V3", "3V32"], ["5V", "5V2"], ["GND", "GND2", "GND3", "GND4", "GND5", "GND6", "GND7", "GND8"]],

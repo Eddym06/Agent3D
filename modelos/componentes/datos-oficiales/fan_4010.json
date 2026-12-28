@@ -1,0 +1,107 @@
+{
+  "tipo": "fan_4010",
+  "pines": [
+    {
+      "nombre": "M1",
+      "que_es": "Cable rojo positivo (+5 V DC, UL 1007 AWG #28).",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "LEAD WIRE | UL 1007 -F- AWG #28 BLACK WIRE NEGATIVE(-) RED WIRE POSITIVE(+)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "M2",
+      "que_es": "Cable negro negativo (- / GND, UL 1007 AWG #28).",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "LEAD WIRE | UL 1007 -F- AWG #28 BLACK WIRE NEGATIVE(-) RED WIRE POSITIVE(+)",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "motor.volts",
+      "valor_ficha": 5.0,
+      "valor_fuente": 5,
+      "unidad": "V DC",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "RATED VOLTAGE | 5 VDC",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.min_V / motor.max_V",
+      "valor_ficha": [3.5, 5.5],
+      "valor_fuente": [4.5, 5.5],
+      "unidad": "V DC",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "OPERATION VOLTAGE | 4.5 - 5.5 VDC",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.rpm",
+      "valor_ficha": 5000,
+      "valor_fuente": 5000,
+      "unidad": "RPM",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "SPEED | 5000 R.P.M.",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.idle_mA",
+      "valor_ficha": 130,
+      "valor_fuente": "50 (típico) / 100 (máx.)",
+      "unidad": "mA",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "INPUT CURRENT | 0.05 (MAX. 0.10) A | INPUT POWER | 0.25 (MAX. 0.50) W",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 12,
+      "valor_fuente": 14.0,
+      "unidad": "g",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "3-5. WEIGHT | 14.0 GRAMS (REF.)",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size",
+      "valor_ficha": [40.1, 50.9, 10.1],
+      "valor_fuente": "40.0±0.5 × 40.0±0.5 × 10.0±0.5 mm (taladros 4-Ø3.2±0.3 a 32.0±0.3 mm)",
+      "unidad": "mm",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "40.0±0.5 | 32.0±0.3 | 10.0±0.5 | 4-Ø3.2±0.3 | 309.0±10.0",
+      "pagina": 6,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Protección por rotor bloqueado (corte de corriente) y protección contra inversión de polaridad",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "OVER CURRENT SHUT DOWN | THE CURRENT WILL SHUT DOWN WHEN LOCKING ROTOR (p. 2) | 5-2. POLARITY PROTECTION | BE CAPABLE OF WITHSTANDING IF REVERSE CONNECTION FOR POSITIVE AND NEGATIVE LEADS. (p. 3)",
+      "pagina": 2
+    },
+    {
+      "dato": "Caudal, presión estática y ruido del AFB0405MA-A a 5 V",
+      "url": "https://www.delta-fan.com/Download/Spec/AFB0405MA-A.pdf",
+      "cita": "MAX. AIR FLOW: 0.161 (MIN. 0.136) M³/MIN., 5.675 (MIN. 4.823) CFM | MAX. AIR PRESSURE: 2.652 (MIN. 1.916) mmH2O | ACOUSTICAL NOISE (AVG.): 21.5 (MAX. 25.5) dB-A",
+      "pagina": 1
+    }
+  ],
+  "discrepancias": [
+    "En la hoja oficial de Delta AFB0405MA-A (40×40×10 mm, 5 V, 5000 rpm), la corriente nominal es 50 mA (100 mA máx.), muy inferior a los 130 mA en marcha y 350 mA frenado que asume la ficha.",
+    "Delta AFB0405MA-A corta la corriente al bloquearse el rotor ('THE CURRENT WILL SHUT DOWN WHEN LOCKING ROTOR'), por lo que el comportamiento real de rotor bloqueado no es un consumo sostenido de 350 mA.",
+    "La tensión mínima de operación en Delta es 4.5 V (4.5–5.5 V DC), mientras que la ficha permite desde 3.5 V.",
+    "El peso en Delta es 14.0 g (ref.) frente a 12 g en la ficha."
+  ],
+  "no_encontrado": [
+    "motor.inertia_gcm2 (20 g·cm² en la ficha): no figura en la hoja oficial de Delta AFB0405MA-A.",
+    "Corriente de pico en rotor bloqueado antes del apagado automático: no se especifica en la hoja de Delta."
+  ]
+}

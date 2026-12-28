@@ -1,0 +1,132 @@
+{
+  "tipo": "ds3231",
+  "pines": [
+    {
+      "nombre": "32K",
+      "que_es": "Salida de onda cuadrada de 32,768 kHz open-drain (pin 1); requiere pull-up externo",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "1 32kHz 32kHz Output. This open-drain pin requires an external pullup resistor.",
+      "pagina": 9,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SQW",
+      "que_es": "Salida multifunción INT/SQW open-drain activa en bajo (pin 3): interrupción de alarma o onda cuadrada programable; requiere pull-up externo",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "3 INT/SQW Active-Low Interrupt or Square-Wave Output. This open-drain pin requires an external pullup resistor connected to a supply at 5.5V or less.",
+      "pagina": 9,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "Entrada de reloj serie I2C (pin 16), hasta 400 kHz, tolerante a 5,5 V",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "16 SCL Serial Clock Input. Up to 5.5V can be used for this pin, regardless of the voltage on VCC.",
+      "pagina": 9,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "Datos serie I2C open-drain (pin 15), requiere pull-up externo, tolerante a 5,5 V",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "15 SDA Serial Data Input/Output. This open-drain pin requires an external pullup resistor. The pullup voltage can be up to 5.5V",
+      "pagina": 9,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación principal DC (pin 2), 2,3–5,5 V",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "2 VCC DC Power Pin for Primary Power Supply. | Supply Voltage VCC 2.3 3.3 5.5 V",
+      "pagina": 9,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa (pin 13)",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "13 GND Ground",
+      "pagina": 9,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "sensor.address",
+      "valor_ficha": 104,
+      "valor_fuente": "0x68 (104, binario 1101000)",
+      "unidad": "",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "The slave address byte contains the 7-bit DS3231 address, which is 1101000, followed by the direction bit (R/W)",
+      "pagina": 17,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC.min / max",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "2.3 a 5.5",
+      "unidad": "V",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "Supply Voltage VCC 2.3 3.3 5.5 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 0.2,
+      "valor_fuente": "0.2 max @ 3.63V / 0.3 max @ 5.5V (active I2C 400kHz); 0.11 max / 0.17 max (standby); 0.575–0.650 max (temp conversion)",
+      "unidad": "mA",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "Active Supply Current ICCA: VCC=3.63V 200 µA, VCC=5.5V 300 µA | Standby ICCS: VCC=3.63V 110 µA, VCC=5.5V 170 µA | Temp Conversion ICCSCONV: 575 / 650 µA",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "props.temp",
+      "valor_ficha": "-40 a 85",
+      "valor_fuente": "-40 a +85 (DS3231SN industrial); 0 a +70 (DS3231S comercial)",
+      "unidad": "°C",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "Operating Temperature Range DS3231S 0°C to +70°C | DS3231SN -40°C to +85°C",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 5,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la hoja de Maxim ni en la guía de pinouts de Adafruit",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Registros BCD de tiempo y calendario: 00h segundos, 01h minutos, 02h horas (12/24h), 03h día semana (1–7), 04h fecha (01–31), 05h mes+siglo (01–12), 06h año (00–99)",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "Figure 1. Timekeeping Registers: 00h Seconds 00–59 ... 06h Year 00–99",
+      "pagina": 11
+    },
+    {
+      "dato": "Registros de control/estado y temperatura: 0Eh Control, 0Fh Control/Status (OSF bit 7, EN32kHz bit 3, BSY bit 2, A2F, A1F), 10h Aging Offset, 11h MSB Temp (signo+entero), 12h LSB Temp (2 bits sup., 0,25 °C)",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "0Eh Control | 0Fh Control/Status | 11h MSB of Temp | 12h LSB of Temp",
+      "pagina": 11
+    },
+    {
+      "dato": "Temperatura de 10 bits en complemento a 2 con resolución de 0,25 °C y precisión ±3 °C, actualizada cada 64 s",
+      "url": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+      "cita": "Temperature is represented as a 10-bit code with a resolution of 0.25°C and is accessible at location 11h and 12h.",
+      "pagina": 15
+    }
+  ],
+  "discrepancias": [
+    "pins.VCC.min en ficha es 3,0 V, pero la hoja de Maxim especifica 2,3 a 5,5 V.",
+    "sensor.idle_mA en ficha es 0,2 mA, que coincide con el máximo en activo I2C a 3,63 V (200 µA), no con el standby (110 µA máx. a 3,63 V / 170 µA máx. a 5,5 V) ni con el pico de conversión de temperatura (575–650 µA máx.)."
+  ],
+  "no_encontrado": [
+    "mass_g (5 g del módulo) no figura en la hoja de Maxim ni en la guía de pinouts de Adafruit."
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "tipo": "esc_30a",
+  "pines": [
+    {
+      "nombre": "VBAT",
+      "que_es": "Cable rojo grueso de entrada positiva de batería (2–3S LiPo / 5–10 NiXX en manual A-OEM-30A)",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Controller Red and Black wires connects to battery pack Red and Black wires respectively.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GBAT",
+      "que_es": "Cable negro grueso de entrada negativa de batería",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Controller Red and Black wires connects to battery pack Red and Black wires respectively.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa del conector JR de tres hilos (unida a GBAT)",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Plug the “JR” connector into the receiver throttle channel.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "5V",
+      "que_es": "Salida regulada BEC de 5 V / 2 A para alimentar receptor o controlador",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "A-OEM-30A | 30A | 40A | 5-10 NC \\ 2-3 Lipo | 25 | 5V / 2A | 25 x 43 x 6 | yes",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "SIG",
+      "que_es": "Señal PWM de acelerador en el conector JR",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Plug the “JR” connector into the receiver throttle channel.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "U",
+      "que_es": "Salida trifásica al motor sin escobillas (fase 1)",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Solder controller to the motor wires. ... In most cases motor rotation is usually reversed by swapping two motor wires.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "V",
+      "que_es": "Salida trifásica al motor sin escobillas (fase 2)",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Solder controller to the motor wires. ... In most cases motor rotation is usually reversed by swapping two motor wires.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "W",
+      "que_es": "Salida trifásica al motor sin escobillas (fase 3)",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Solder controller to the motor wires. ... In most cases motor rotation is usually reversed by swapping two motor wires.",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "esc.max_A",
+      "valor_ficha": 30,
+      "valor_fuente": "30 (continuo), 40 (pico 10 s)",
+      "unidad": "A",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "A-OEM-30A | 30A | 40A (10 sec.)",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "pins.5V.volts (BEC)",
+      "valor_ficha": 5,
+      "valor_fuente": "5 V / 2 A",
+      "unidad": "V",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "BEC Output: 5V / 2A",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "pins.VBAT.min / max",
+      "valor_ficha": "6.0 a 13.0",
+      "valor_fuente": "2–3S LiPo (A-OEM-30A) o DC 6–16,8 V / 2–4S (RC-Timer 30A)",
+      "unidad": "V",
+      "url": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf",
+      "cita": "Input voltage: DC 6-16.8V(2-4S Lixx) Running current:30A(Output: Continuous 30A, Burst 40A up to 10 Secs.)",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 26,
+      "valor_fuente": "25 g (A-OEM-30A) / 32 g (RC-Timer 30A)",
+      "unidad": "g",
+      "url": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf",
+      "cita": "Weight (g): 25",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "esc.idle_mA",
+      "valor_ficha": 30,
+      "valor_fuente": "no encontrado",
+      "unidad": "mA",
+      "url": null,
+      "cita": "no encontrado en ninguno de los dos manuales consultados",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Protección de armado al encender, corte térmico, corte por pérdida de señal y calibración de rango de acelerador (máximo -> esperar 2 s -> mínimo)",
+      "url": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf",
+      "cita": "Move throttle stick to top, Connect battery pack to ESC, and wait for about 2 seconds ... Move throttle stick to the bottom",
+      "pagina": 3
+    },
+    {
+      "dato": "Velocidad máxima soportada: 210 000 RPM (2 polos), 70 000 RPM (6 polos), 35 000 RPM (12 polos)",
+      "url": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf",
+      "cita": "Supported motor speed (Maximum): 210000 RPM (2 poles), 70000 RPM (6 poles), 35000 RPM (12 poles).",
+      "pagina": 1
+    }
+  ],
+  "discrepancias": [
+    "No es un producto de fabricante único con hoja de datos universal: los manuales genéricos de ESC 30A varían entre 2–3S LiPo / 25 g (A-OEM-30A) y 6–16,8 V (2–4S) / 32 g (RC-Timer 30A)."
+  ],
+  "no_encontrado": [
+    "esc.idle_mA (30 mA en reposo).",
+    "Tiempo exacto de armado de 0,5 s y ancho de pulso explícito 1000–2000 µs en los dos manuales PDF leídos."
+  ]
+}

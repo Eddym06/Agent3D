@@ -5,6 +5,7 @@
  "about": "ESP32-S con cámara OV2640, ranura microSD, flash LED blanco (GPIO4) y antena PCB/u.FL. Sin USB integrado: se programa por UART (U0R/U0T). Origen en el centro de la placa, cara inferior; microSD en -X, antena/flash en +X, cámara en +Z y pines hacia -Z.",
  "size": [40.5, 27.0, 15.2],
  "mass_g": 10.0,
+ "solid": true,
  "exit": [0, 0, -1],
  "props": {},
  "joined": [["GND", "GND2", "GND3"]],

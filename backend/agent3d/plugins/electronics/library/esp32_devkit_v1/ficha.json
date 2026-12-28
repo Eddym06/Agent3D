@@ -5,6 +5,7 @@
  "about": "ESP32-WROOM-32 de 30 pines (doble núcleo, Wi-Fi y Bluetooth, lógica de 3,3 V). Recibe 5 V por micro-USB o VIN. Origen en el centro de la placa, cara inferior; el USB mira a -X, la antena a +X y los pines salen hacia -Z.",
  "size": [51.5, 28.0, 12.9],
  "mass_g": 10.5,
+ "solid": true,
  "exit": [0, 0, -1],
  "props": {},
  "joined": [["GND", "GND2"]],

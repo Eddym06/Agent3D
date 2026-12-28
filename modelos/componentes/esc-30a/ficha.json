@@ -1,0 +1,154 @@
+{
+ "componente": "controlador electrónico de velocidad (ESC) de 30 A para motor brushless con XT60, 3 salidas bala y conector de señal",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior del cuerpo del ESC; los cables de batería y señal salen hacia -Y y los tres cables de motor hacia +Y",
+ "medidas": {
+  "cuerpo": [
+   25.0,
+   50.0,
+   8.5
+  ],
+  "paso_senal": 2.54,
+  "paso_fases": 7.0
+ },
+ "limites": [
+  [
+   "x",
+   -15.5,
+   15.5
+  ],
+  [
+   "y",
+   -49.0,
+   48.0
+  ],
+  [
+   "z",
+   -0.2,
+   11.2
+  ]
+ ],
+ "nodos": {
+  "body": {
+   "en": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "pines": {
+  "U": {
+   "en": [
+    -7.0,
+    45.5,
+    4.2
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "V": {
+   "en": [
+    0.0,
+    45.5,
+    4.2
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "W": {
+   "en": [
+    7.0,
+    45.5,
+    4.2
+   ],
+   "sale": [
+    0,
+    1,
+    0
+   ]
+  },
+  "VBAT": {
+   "en": [
+    -8.6,
+    -46.5,
+    4.2
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "GBAT": {
+   "en": [
+    -1.4,
+    -46.5,
+    4.2
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "GND": {
+   "en": [
+    6.46,
+    -44.0,
+    2.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "5V": {
+   "en": [
+    9.0,
+    -44.0,
+    2.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "SIG": {
+   "en": [
+    11.54,
+    -44.0,
+    2.5
+   ],
+   "sale": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "marcas": {},
+ "mueve": [],
+ "luces": [],
+ "maximos": {
+  "triangulos": 30000,
+  "mallas": 12,
+  "kB": 900
+ },
+ "fuentes": {
+  "protocolo PWM 1–2 ms y 2S–3S LiPo": "https://www.voltaat.com/products/30a-brushless-esc-simonk-firmware"
+ },
+ "estimado": [
+  "longitud de los cables de potencia, señal y fases",
+  "dimensiones exactas del conector XT60 y funda termorretráctil",
+  "cuerpo 45–52 × 24–26 × 7–8 mm, 30 A cont / 40 A pico, BEC 5V/2A, 22–28 g (la dirección que citaba no existe: sin verificar)"
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "componente": "ventilador axial de 40 × 40 × 10 mm de 5 V con 7 aspas, soportes del cubo, 4 agujeros y cable de 2 hilos",
+ "unidades": "mm",
+ "origen": "centro de la cara inferior del marco; la aspiración y las aspas miran a +Z y el cable de 2 hilos sale hacia -Y",
+ "medidas": {
+  "marco": [40.0, 40.0, 10.0],
+  "agujeros_paso": 32.0,
+  "agujero_diametro": 3.5,
+  "boca_diametro": 37.2,
+  "aspas": 7,
+  "paso_pines": 2.54
+ },
+ "limites": [["x", -20.2, 20.2], ["y", -32.0, 20.2], ["z", -0.2, 10.2]],
+ "nodos": {
+  "body": { "en": [0, 0, 0] },
+  "eje": { "en": [0, 0, 0] }
+ },
+ "pines": {
+  "M1": { "en": [-1.27, -30.5, 2.8], "sale": [0, -1, 0] },
+  "M2": { "en": [1.27, -30.5, 2.8], "sale": [0, -1, 0] }
+ },
+ "marcas": {
+  "tornillo_1": { "en": [16.0, 16.0, 10.0], "mira": [0, 0, 1] },
+  "tornillo_2": { "en": [-16.0, 16.0, 10.0], "mira": [0, 0, 1] },
+  "tornillo_3": { "en": [-16.0, -16.0, 10.0], "mira": [0, 0, 1] },
+  "tornillo_4": { "en": [16.0, -16.0, 10.0], "mira": [0, 0, 1] }
+ },
+ "mueve": [
+  { "nodo": "eje", "gira": [0, 0, 1], "de": 0, "a": 360 }
+ ],
+ "luces": [],
+ "maximos": { "triangulos": 30000, "mallas": 12, "kB": 900 },
+ "fuentes": {
+  "marco 40 × 40 × 10 mm, agujeros a 32 mm, 5 V, 0,07–0,19 A, 11–14,5 g": "https://www.mouser.com/datasheet/2/670/cfm-4010-1312572.pdf",
+  "datos típicos caudal/rpm 4010 5 V": "https://www.fandis.com/en/products/axial-fans"
+ },
+ "estimado": [
+  "geometría exacta y paso angular de las 7 aspas",
+  "longitud del cable de 2 hilos y conector XH2.54"
+ ]
+}

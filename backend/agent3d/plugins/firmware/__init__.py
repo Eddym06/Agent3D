@@ -108,7 +108,7 @@ def tools_(ctx: Context) -> dict[str, Any]:
                 "version": lock["version"], "license": lock["license"], "core": lock["core"], "libraries": lock["libraries"], "mb": MB, "disk_mb": DISK_MB}}
 
 
-MB, DISK_MB = 90, 370  # El CI de Windows mide lo que ocupa de verdad: tests/firmware/instalar.py
+MB, DISK_MB = 96, 395  # El CI de Windows mide lo que ocupa de verdad: tests/firmware/instalar.py
 
 
 class InstallParams(Params):
@@ -117,16 +117,19 @@ class InstallParams(Params):
 
 
 @command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True,
-         confirm=f"Descarga arduino-cli {arduino.LOCK['version']} de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y dos "
-                 f"bibliotecas (unos {MB} MB en total, {DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
+         confirm=f"Descarga arduino-cli {arduino.LOCK['version']} de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las "
+                 f"bibliotecas de los componentes (unos {MB} MB en total, {DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
                  f"Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos {tools.STM['core_mb']} MB, {tools.STM['core_disk_mb'] / 1000:.0f} GB en disco).")
 def install(ctx: Context, p: InstallParams) -> dict[str, Any]:
-    """Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con dos bibliotecas.
+    """Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con las bibliotecas de los componentes.
     No toca Arduino IDE. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32."""
     if p.stm32:
         return {"path": str(arduino.install_stm(ctx.app.home, ctx.job).exe)}
     if p.esp32:
         ctx.job.progress(None, "Descargando el emulador de ESP32")
         return {"path": str(tools.install())}
-    chain = arduino.find(ctx.app.home) or arduino.install(ctx.app.home, ctx.job)
+    if chain := arduino.find(ctx.app.home):
+        arduino.libraries(chain, ctx.job)
+    else:
+        chain = arduino.install(ctx.app.home, ctx.job)
     return {"path": str(chain.exe), "origin": chain.origin}

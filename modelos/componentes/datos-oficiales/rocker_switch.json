@@ -1,0 +1,82 @@
+{
+  "tipo": "rocker_switch",
+  "pines": [
+    {
+      "nombre": "1",
+      "que_es": "Terminal 1 de un interruptor basculante unipolar ON-OFF (SPST) de 2 patas",
+      "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+      "cita": "Part No. KCD1-101F | Types: ON-OFF | Circuitry Trait: 01 ON - OFF",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "2",
+      "que_es": "Terminal 2 de un interruptor basculante unipolar ON-OFF (SPST) de 2 patas",
+      "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+      "cita": "Part No. KCD1-101F | Types: ON-OFF | Circuitry Trait: 01 ON - OFF",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "figures[0] (resistencia de contacto)",
+      "valor_ficha": 50,
+      "valor_fuente": "≤30 mΩ (y ≤50 MΩ/mΩ en tabla superior)",
+      "unidad": "mΩ",
+      "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+      "cita": "Contact Resistance: ≤30mΩ (nota: en la columna derecha de la misma página aparece también 'Contact Resistance: ≤50MΩ', probable errata tipográfica de unidad por 50 mΩ)",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures[0] (corriente nominal)",
+      "valor_ficha": 3,
+      "valor_fuente": "6 A 250 VAC / 10 A 125 VAC (KCD1); 3 A 250 VAC / 6 A 125 VAC (KCD5)",
+      "unidad": "A",
+      "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+      "cita": "Ratings for different series: KCD1 10A 125VAC; 6A 250VAC | KCD5 6A 125VAC ; 3A 250VAC",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (aprox. cuerpo KCD1 pequeño)",
+      "valor_ficha": [16.0, 10.8, 15.8],
+      "valor_fuente": "15,0 ±0,2 × 10,5 ±0,2 × 16,3 ±0,2 (mm)",
+      "unidad": "mm",
+      "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+      "cita": "DIMENSIONS (Unit: mm): marco superior 15±0.2 × 10.5±0.2, altura de cuerpo 16.3±0.2, taladro de panel 14–14.5 × 9 mm",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "vida útil eléctrica",
+      "valor_ficha": null,
+      "valor_fuente": 10000,
+      "unidad": "ciclos",
+      "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+      "cita": "Life: ≥10000times | Endurance: ≥10000 Cyckes",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "resistencia de aislamiento",
+      "valor_ficha": null,
+      "valor_fuente": "≥100",
+      "unidad": "MΩ",
+      "url": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf",
+      "cita": "Insulation Resistance: ≥100MΩ | Dielectric Strength: 1500V for 1 Min",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [],
+  "discrepancias": [
+    "La ficha pone 3 A como corriente nominal 'corriente en este tamaño'; en la hoja de NCR, la serie KCD1 de 15 × 10,5 mm está marcada 6 A 250 VAC / 10 A 125 VAC (3 A 250 VAC corresponde a la serie KCD5).",
+    "La ficha pone 50 mΩ cerrado; la hoja de NCR lista '≤30mΩ' en la columna izquierda y '≤50MΩ' (errata evidente de mayúscula) en la derecha.",
+    "Las medidas del modelo (16,0 × 10,8 × 15,8 mm) son muy próximas pero no idénticas al dibujo de NCR KCD1-101F (15,0 ±0,2 × 10,5 ±0,2 × 16,3 ±0,2 mm)."
+  ],
+  "no_encontrado": [
+    "Peso exacto en gramos (la ficha pone 2,5 g; no figura en la hoja KCD1-101F.pdf)."
+  ]
+}

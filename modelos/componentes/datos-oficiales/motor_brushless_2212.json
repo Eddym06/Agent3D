@@ -1,0 +1,117 @@
+{
+  "tipo": "motor_brushless_2212",
+  "pines": [
+    {
+      "nombre": "U",
+      "que_es": "Una de las tres fases trifásicas del motor (conector banana macho de 3.5 mm dorado; el orden U/V/W es arbitrario, intercambiar dos invierte el giro).",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "The motor features a 3.2mm hardened steel shaft, dual ball bearings, and has 3.5mm gold spring male connectors already attached and includes 3 female connectors for your speed control.",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "V",
+      "que_es": "Segunda fase trifásica del motor (conector banana macho de 3.5 mm dorado).",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "has 3.5mm gold spring male connectors already attached and includes 3 female connectors for your speed control.",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "W",
+      "que_es": "Tercera fase trifásica del motor (conector banana macho de 3.5 mm dorado).",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "has 3.5mm gold spring male connectors already attached and includes 3 female connectors for your speed control.",
+      "pagina": 2,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "brushless.volts",
+      "valor_ficha": 11.1,
+      "valor_fuente": "2 - 3 Li-Poly (7.4 - 11.1 V)",
+      "unidad": "V",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "No. of Cells: 2 - 3 Li-Poly | 6 - 10 NiCd/NiMH",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "brushless.kv",
+      "valor_ficha": 1000,
+      "valor_fuente": 1000,
+      "unidad": "RPM/V",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "Kv: 1000 RPM/V",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "brushless.ohms",
+      "valor_ficha": 0.09,
+      "valor_fuente": 0.09,
+      "unidad": "Ω",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "Resistance: 0.090 ohms",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "brushless.idle_mA",
+      "valor_ficha": 500,
+      "valor_fuente": "500 (@10 V); en tabla de pruebas Io: 600 mA @7 V, 650 mA @8 V, 750 mA @10 V",
+      "unidad": "mA",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "No Load Current: 0.5A @10V (p. 1) | IO TEST DATA: 7V 0.6A 7380RPM; 8V 0.65A 8460RPM; 10V 0.75A 10500RPM (p. 3)",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 52,
+      "valor_fuente": 52.7,
+      "unidad": "g",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "Weight: 52.7 g / 1.86 oz",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "size (diámetro y campana)",
+      "valor_ficha": [28.6, 49.4, 41.5],
+      "valor_fuente": "28 mm diámetro × 28 mm longitud de campana, eje 3.2 mm, taladros 16 mm / 19 mm M3",
+      "unidad": "mm",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "Size: 28 mm dia x 28 mm bell length (p. 1) | Shaft Diameter: 3.2 mm | Mounting holes have 16mm and 19mm spacing on centers and are tapped for 3mm (M3) screws. (p. 2)",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "potencia y corriente máxima (no modeladas en ficha)",
+      "valor_ficha": null,
+      "valor_fuente": "13 A (60 s), 150 W max, eficiencia máx. 80% (4-10 A >75%), 14 polos",
+      "unidad": "A / W",
+      "url": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf",
+      "cita": "Max Efficiency: 80% | Max Efficiency Current: 4 - 10A (>75%) | Max Current: 13A for 60S | Max Watts: 150W (p. 1) | Poles: 14 (p. 2)",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Control mediante variador ESC trifásico (3 conectores banana de 3.5 mm); rango de batería 2-3S LiPo",
+      "url": "https://hub360.cc/shop/0592-brushless-motor-a2212-1000kv-12400",
+      "cita": "Voltage Range: 7.2V to 12V (2-3S LiPo) | Current Rating: 10A continuous, 12A peak | Connectors: Pre-soldered 3.5mm bullet connectors",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "La propia hoja PDF de RhydoLabz se contradice en la corriente en vacío a 10 V: en pág. 1 indica 'No Load Current: 0.5A @10V' (igual que la ficha), pero en la tabla 'IO TEST DATA' de pág. 3 registra '10 V | 0.75 A | 10500 RPM'.",
+    "El peso en la ficha es 52 g; la hoja de RhydoLabz indica 52.7 g (y hub360.cc indica 'Approximately 50g')."
+  ],
+  "no_encontrado": [
+    "Hoja de datos de un fabricante original único (A2212 1000KV es un modelo genérico clonado por múltiples fabricantes).",
+    "brushless.inertia_gcm2 (120 g·cm² en la ficha): no aparece en BLDC_A2212_13T.pdf ni en hub360.cc."
+  ]
+}

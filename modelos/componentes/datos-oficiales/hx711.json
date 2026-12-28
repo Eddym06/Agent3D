@@ -1,0 +1,160 @@
+{
+  "tipo": "hx711",
+  "pines": [
+    {
+      "nombre": "E+",
+      "que_es": "Excitación positiva del puente de la célula de carga (salida regulada analógica AVDD del chip, pin 3)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "3 AVDD Power Analog supply: 2.6 ~ 5.5V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "E-",
+      "que_es": "Excitación negativa / masa analógica del puente (AGND del chip, pin 5)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "5 AGND Ground Analog Ground",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "A-",
+      "que_es": "Entrada diferencial negativa del canal A (INA- del chip, pin 7)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "7 INA- Analog Input Channel A negative input",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "A+",
+      "que_es": "Entrada diferencial positiva del canal A (INA+ del chip, pin 8)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "8 INA+ Analog Input Channel A positive input",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "B-",
+      "que_es": "Entrada diferencial negativa del canal B (INB- del chip, pin 9)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "9 INB- Analog Input Channel B negative input",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "B+",
+      "que_es": "Entrada diferencial positiva del canal B (INB+ del chip, pin 10)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "10 INB+ Analog Input Channel B positive input",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común digital/analógica (AGND pin 5 en chip)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "5 AGND Ground Analog Ground",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "DT",
+      "que_es": "Salida serie de datos (DOUT del chip, pin 12); baja cuando el dato está listo para leer",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "12 DOUT Digital Output Serial data output",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SCK",
+      "que_es": "Entrada de reloj serie y control de power-down activo en alto (PD_SCK del chip, pin 11)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "11 PD_SCK Digital Input Power down control (high active) and serial clock input",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación digital y del regulador (DVDD pin 16: 2,6–5,5 V; VSUP pin 1: 2,7–5,5 V)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "1 VSUP Power Regulator supply: 2.7 ~ 5.5V | 16 DVDD Power Digital supply: 2.6 ~ 5.5V",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / max",
+      "valor_ficha": "2.7 a 5.5",
+      "valor_fuente": "2.6 a 5.5 (AVDD/DVDD en Tabla 2); 2.7 a 5.5 (VSUP en Tabla 1 y Fig. 1); placa SparkFun 2.7 a 5 V",
+      "unidad": "V",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "Operation supply voltage range: 2.6 ~ 5.5V | DVDD, AVDD, VSUP 2.6 5.5 V",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 1.5,
+      "valor_fuente": "1.5 max (Features: <1.5mA); 1.4 typ analógico + 0.1 typ digital = 1.5 mA; power-down < 1 µA (0.3 + 0.2 µA typ)",
+      "unidad": "mA",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "normal operation < 1.5mA, power down < 1uA | Analog Normal 1400 µA | Digital Normal 100 µA",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "figures (tasa de muestreo)",
+      "valor_ficha": "10 medidas/s",
+      "valor_fuente": "10 Hz (RATE=0) o 80 Hz (RATE=DVDD)",
+      "unidad": "SPS",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "Internal Oscillator, RATE = 0: 10 Hz | Internal Oscillator, RATE = DVDD: 80 Hz",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 3,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la hoja de Avia ni en la ficha de SparkFun SEN-13879",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "24 bits en complemento a 2 (0x800000 a 0x7FFFFF), MSB primero; 25 pulsos PD_SCK = canal A ganancia 128, 26 pulsos = canal B ganancia 32, 27 pulsos = canal A ganancia 64",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "Table 3 Input Channel and Gain Selection: 25 -> A 128 | 26 -> B 32 | 27 -> A 64",
+      "pagina": 4
+    },
+    {
+      "dato": "Rango diferencial de entrada a fondo de escala con AVDD=5 V: ±20 mV (ganancia 128), ±40 mV (ganancia 64), ±80 mV (ganancia 32)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "full-scale differential input voltage of ±20mV or ±40mV respectively. Channel B ... ±80mV, when 5V supply is used",
+      "pagina": 4
+    },
+    {
+      "dato": "Tiempo de estabilización (settling time): 400 ms a 10 Hz (RATE=0), 50 ms a 80 Hz (RATE=DVDD)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "Output settling time: RATE = 0: 400 ms | RATE = DVDD: 50 ms",
+      "pagina": 3
+    },
+    {
+      "dato": "Power-down si PD_SCK permanece en alto más de 60 µs; al volver a bajo se reinicia con canal A y ganancia 128",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf",
+      "cita": "When PD_SCK pin changes from low to high and stays at high for longer than 60µs, HX711 enters power down mode",
+      "pagina": 5
+    }
+  ],
+  "discrepancias": [
+    "Nomenclatura de pines: el chip de Avia nombra INA-/INA+, INB-/INB+, DOUT, PD_SCK, AVDD/DVDD/VSUP, AGND; la ficha usa los nombres habituales de la placa breakout (E+, E-, A-, A+, B-, B+, DT, SCK, VCC, GND).",
+    "Nota interna de la hoja de datos: en la página 2 (Tabla 1) VSUP figura como 2,7~5,5 V, mientras que en la página 3 (Tabla 2) AVDD, DVDD y VSUP figuran como 2,6~5,5 V."
+  ],
+  "no_encontrado": [
+    "mass_g (3 g del módulo) no figura en la hoja de Avia ni en la ficha de SparkFun SEN-13879."
+  ]
+}

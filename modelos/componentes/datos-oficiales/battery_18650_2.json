@@ -1,0 +1,137 @@
+{
+  "tipo": "battery_18650_2",
+  "pines": [
+    {
+      "nombre": "POS",
+      "que_es": "Cable rojo positivo del portapilas de 2 celdas 18650 en serie (~7,4 V nominal, 8,4 V cargadas)",
+      "url": "https://www.sparkfun.com/battery-holder-2x18650-wire-leads.html",
+      "cita": "holder for two 18650 lithium ion batteries in series | power and ground, each have been terminated with bare wire leads",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "NEG",
+      "que_es": "Cable negro negativo del portapilas de 2 celdas 18650 en serie",
+      "url": "https://www.handsontec.com/dataspecs/accessory/18650%20x2%20holder.pdf",
+      "cita": "Battery Type: 18650. | Number of Cells: 2. | Connection: Series. | Wire Length: 76mm.",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "battery.cells.liion.volts",
+      "valor_ficha": 3.7,
+      "valor_fuente": 3.7,
+      "unidad": "V",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.4 Nominal Voltage: 3.7V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "battery.cells.liion.curve[5][1] (tensión de carga máxima)",
+      "valor_ficha": 4.2,
+      "valor_fuente": 4.2,
+      "unidad": "V",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.3 Charging Voltage: 4.2 ±0.05 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "battery.cells.liion.curve[0][1] (tensión de corte de descarga)",
+      "valor_ficha": 3.0,
+      "valor_fuente": 2.75,
+      "unidad": "V",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.10 Discharge Cut-off Voltage: 2.75V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "battery.cells.liion.mAh",
+      "valor_ficha": 2600,
+      "valor_fuente": 2600,
+      "unidad": "mAh",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.1 Nominal Capacity: 2600mAh (0.2C, 2.75V discharge) | 3.2 Minimum Capacity: 2550mAh",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "battery.cells.liion.ohms[1] (impedancia interna inicial)",
+      "valor_ficha": 0.07,
+      "valor_fuente": 0.1,
+      "unidad": "ohm",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "7.3 Initial internal impedance: Initial internal impedance measured at AC 1kHz after rated charge. Initial internal impedance ≤ 100mΩ",
+      "pagina": 3,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente máxima de descarga continua (por celda)",
+      "valor_ficha": null,
+      "valor_fuente": 5.2,
+      "unidad": "A",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.9 Max. Discharge Current: 5200mA(ambient temperature 25℃)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "corriente de carga estándar / máxima (por celda)",
+      "valor_ficha": null,
+      "valor_fuente": "1300 / 2600",
+      "unidad": "mA",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.6 Charging Current: Standard charge: 1300mA | Rapid charge: 2600mA",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "peso máximo por celda (sin portapilas)",
+      "valor_ficha": 110,
+      "valor_fuente": 47.0,
+      "unidad": "g",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.11 Cell Weight: 47.0g max (dos celdas = 94 g máx. sin portapilas)",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (portapilas sin cables)",
+      "valor_ficha": [84.2, 40.2, 20.9],
+      "valor_fuente": "76 × 39 mm (HandsonTec) / 74,5 × 40,8 × 17,7 mm (SparkFun)",
+      "unidad": "mm",
+      "url": "https://www.sparkfun.com/battery-holder-2x18650-wire-leads.html",
+      "cita": "Dimensions: Holder: 74.5mm x 40.8mm x 17.7mm (2.93\" x 1.6\" x 0.69\") | Overall Length: 226.8mm (8.93\")",
+      "pagina": null,
+      "origen": "placa"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Método de carga CC-CV y tensión OCV al 50% de carga",
+      "url": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf",
+      "cita": "3.5 Charging Method: CC-CV | 7.10 Status of the cell as of ex-factory: 50% charged state. In this case, OCV is from 3.65V to 3.85V.",
+      "pagina": 5
+    },
+    {
+      "dato": "El portapilas comercial viene cableado en serie (no en paralelo)",
+      "url": "https://www.handsontec.com/dataspecs/accessory/18650%20x2%20holder.pdf",
+      "cita": "High Quality Plastic Holder for 18650 battery. Hold 2-cells in series connection with cable.",
+      "pagina": 1
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone tensión mínima de curva 3,0 V; en la hoja Samsung SDI ICR18650-26F la tensión de corte de descarga es 2,75 V.",
+    "La ficha pone resistencia interna de 0,07 Ω (70 mΩ) a 100% y 0,15 Ω (150 mΩ) descargada; la hoja de Samsung SDI solo da un límite superior inicial de ≤100 mΩ (0,10 Ω) en AC 1 kHz tras carga nominal.",
+    "La ficha ofrece opción de configuración 'paralelo' además de 'serie'; los portapilas comerciales de 2 celdas 18650 consultados (SparkFun PRT-12900 y HandsonTec ASS-1053) vienen cableados de fábrica en serie.",
+    "Las medidas del modelo (84,2 × 40,2 × 20,9 mm) son ligeramente mayores que los portapilas de SparkFun (74,5 × 40,8 × 17,7 mm) y HandsonTec (76 × 39 mm)."
+  ],
+  "no_encontrado": [
+    "Curva completa OCV frente a estado de carga (SoC) en la hoja Samsung SDI ICR18650-26F (solo da el punto de fábrica: 50 % SoC = 3,65–3,85 V).",
+    "Peso exacto del portapilas vacío (dos celdas ICR18650-26F pesan hasta 94 g; con ~16 g de portapilas encaja con los 110 g de la ficha, pero no está publicado en las dos fichas de portapilas leídas)."
+  ]
+}

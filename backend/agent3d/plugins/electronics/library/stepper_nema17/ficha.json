@@ -1,0 +1,27 @@
+{
+ "name": "Motor paso a paso NEMA 17",
+ "kind": "stepper",
+ "about": "Paso a paso bipolar de 200 pasos por vuelta. A+ y A- son una bobina; B+ y B-, la otra. Necesita un controlador (A4988 o L298N) y 12 V o más. Los colores de sus hilos cambian con cada marca: mide qué dos van juntos. Origen en la cara trasera; el eje mira a +Z.",
+ "size": [42.5, 47.2, 64.5],
+ "mass_g": 280,
+ "solid": true,
+ "rest": 0,
+ "exit": [0, -1, 0],
+ "joined": [],
+ "stepper": {"steps": 200, "ohms": 1.5, "torque_Nm": 0.4, "max_hz": 3000, "phases": "bipolar"},
+ "props": {},
+ "pins": {
+  "A+": {"role": "motor", "at": [-5.0, -25.8, 4.2]},
+  "B+": {"role": "motor", "at": [-1.0, -25.8, 4.2]},
+  "A-": {"role": "motor", "at": [1.0, -25.8, 4.2]},
+  "B-": {"role": "motor", "at": [5.0, -25.8, 4.2]}
+ },
+ "figures": [
+  {"what": "Paso, bobina y par", "value": "1,8 grados, 1,5 ohmios y 0,4 N·m, los habituales de un 17HS4401", "assumed": true},
+  {"what": "Ritmo máximo", "value": "3000 pasos enteros por segundo con 12 V y sin carga", "assumed": true},
+  {"what": "Orden del conector", "value": "A+, B+, A-, B-: comprueba tu cable", "assumed": true},
+  {"what": "Peso y medidas", "value": "280 g y 42,3 × 42,3 × 40 mm", "assumed": true},
+  {"what": "Cifra stepper.torque_Nm (variante 17HS4401S)", "value": "Del fabricante de la placa: 0.43 N·m (pág. 1)", "source": "https://www.handsontec.com/dataspecs/17HS4401S.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Configuración bipolar de 2 fases y 4 hilos; corriente nominal 1.7 A/fase, inductancia 2.8 mH/fase, tensión de fase 2.6 V DC (pág. 1)", "source": "https://www.handsontec.com/dataspecs/17HS4401S.pdf"}
+ ]
+}
