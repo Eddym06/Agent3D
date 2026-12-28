@@ -13,7 +13,6 @@ import threading
 import uuid
 from typing import TYPE_CHECKING, Any
 
-import fcl
 import numpy as np
 from PIL import Image
 
@@ -34,6 +33,8 @@ INDEX = "guide/imagenes.json"
 WIDTH, HEIGHT = 1080, 720
 GREY = "#c9ced2"
 VIEW = np.array([1.0, -1.25, 0.85])
+GRAIN = 1.5  # mm
+_skins: dict[tuple[Any, str], np.ndarray] = {}
 _waiting: dict[str, dict[str, Any]] = {}
 
 
@@ -85,44 +86,59 @@ def _view(step: Step) -> np.ndarray:
     return view
 
 
+def _skin(ctx: Context, geometry: str) -> np.ndarray:
+    """Puntos repartidos por la superficie de una pieza, a `GRAIN` mm o menos."""
+    from ..cables.route import _surface
+
+    key = (ctx.geometry, geometry)
+    if key not in _skins:
+        if len(_skins) > 400:
+            _skins.clear()
+        s = solid(ctx.geometry, geometry, "draft")
+        _, first = np.unique(np.round((spots := np.vstack([s.vertices, *_surface(s.vertices, s.faces, GRAIN * 0.8)])) / GRAIN).astype(int), axis=0, return_index=True)
+        _skins[key] = spots[first]
+    return _skins[key]
+
+
 def _view_of_cables(ctx: Context, step: Step, view: np.ndarray) -> np.ndarray:
     """La esquina desde la que se ve más trozo de los cables del paso; solo se deja la de siempre si otra enseña bastante más."""
-    from ..cables import path  # `cables` ya usa la guía de pasos: así no se llaman en círculo al arrancar
+    from ..cables import path  # Aquí dentro: `cables` y la guía se necesitan una a otra al arrancar
 
     doc = ctx.doc
-    lines = [c.sample(4.0)[0] for i in step.cables if i in doc.cables and (c := path.of(doc, doc.cables[i])) is not None]
-    if not lines:
+    placed, skin, lines, worth = [*before(doc, step), *step.parts], [], [], []
+    turn = {pid: k for k, s in enumerate(doc.steps) for pid in s.parts}
+    for cable in (doc.cables[i] for i in step.cables if i in doc.cables):
+        if (c := path.of(doc, cable)) is None:
+            continue
+        line, along = c.sample(2.0)
+        first, last = (turn.get(cable.points[k].anchor.part, -1) for k in (0, -1))
+        far = along if first > last else along[-1] - along  # Desde la pieza más nueva, que es donde se conecta
+        lines.append(line)
+        worth.append(np.where(far < 0.4 * along[-1], 3.0, 1.0))
+    if not lines or not placed:
         return view
-    pts = np.vstack(lines)
-    pts = pts[:: max(1, len(pts) // 60)]
-    bodies = []
-    for pid in [*before(doc, step), *step.parts]:
-        s, m = solid(ctx.geometry, doc.parts[pid].geometry, "draft"), pose_matrix(doc.parts[pid].home)
-        bodies.append(fcl.CollisionObject(s.bvh, fcl.Transform(m[:3, :3], m[:3, 3])))
-    if not bodies:
-        return view
-    world = fcl.DynamicAABBTreeCollisionManager()
-    world.registerObjects(bodies)
-    world.setup()
-    long = 2000.0
+    pts, weight = np.vstack(lines), np.concatenate(worth)
+    for pid in placed:
+        m = pose_matrix(doc.parts[pid].home)
+        skin.append(_skin(ctx, doc.parts[pid].geometry) @ m[:3, :3].T + m[:3, 3])
+    cloud = np.vstack(skin)
 
     def seen(corner: np.ndarray) -> float:
+        """Parte del cable que no tiene ninguna superficie delante, mirando desde esa esquina."""
         way = corner / np.linalg.norm(corner)
-        z = np.array([0.0, 0, 1])
-        side = np.cross(z, way)
+        side = np.cross([0.0, 0, 1], way)
         side /= np.linalg.norm(side)
-        turn = np.column_stack([side, np.cross(way, side), way])
-        free = 0
-        for p in pts:
-            data = fcl.CollisionData()
-            world.collide(fcl.CollisionObject(fcl.Cylinder(0.05, long), fcl.Transform(turn, p + way * (long / 2 + 1.5))), data, fcl.defaultCollisionCallback)
-            free += not data.result.is_collision
-        return free / len(pts)
+        flat = np.column_stack([side, np.cross(way, side)])
+        low = np.minimum((cloud @ flat).min(axis=0), (pts @ flat).min(axis=0))
+        at, mine = (((x @ flat - low) / (GRAIN * 1.5)).astype(int) for x in (cloud, pts))
+        front = np.full(np.maximum(at.max(axis=0), mine.max(axis=0)) + 1, -np.inf)
+        np.maximum.at(front, tuple(at.T), cloud @ way)
+        return float(np.average(front[tuple(mine.T)] < pts @ way + 2 * GRAIN, weights=weight))
 
     corners = [view * np.array(f, float) for f in ((1, 1, 1), (1, -1, 1), (-1, 1, 1), (-1, -1, 1), (1, 1, -1), (1, -1, -1), (-1, 1, -1), (-1, -1, -1))]
     rate = [seen(c) for c in corners]
     best = int(np.argmax(rate))
-    return corners[best] if rate[best] > rate[0] + 0.15 else view
+    return corners[best] if rate[best] > rate[0] + 0.1 else view
 
 
 def camera_for(ctx: Context, step: Step, aspect: float) -> Camera:
