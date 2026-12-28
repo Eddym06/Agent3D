@@ -1,6 +1,6 @@
 # Electrónica del conjunto
 
-**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hay placas Arduino, ESP32 y STM32, servos, pantalla LCD 1602, portapilas, motor 130, controlador L298N y diez sensores, con un LiDAR. Calcula tensiones, corrientes, potencia y temperatura estimada de cada pieza. No calcula ruido ni interferencias; para picos y transitorios, `transient`.
+**Cuándo:** el diseño lleva una placa que mueve o muestra algo, y quieres ver si funciona con su programa real. Hay placas Arduino, ESP32 y STM32, servos, pantalla LCD 1602, portapilas, motor 130, motor TT con reductora, controlador L298N y diez sensores, con un LiDAR. Calcula tensiones, corrientes, potencia y temperatura estimada de cada pieza. No calcula ruido ni interferencias; para picos y transitorios, `transient`.
 
 ## Pasos
 1. `electronics(do="catalog")` da la lista entera, y con `types: ["servo_sg90", "hc_sr04"]`, la ficha de esos: qué es cada pin, su tensión, dónde está el origen y hacia dónde mira. No inventes pines.
@@ -49,7 +49,9 @@
 
 **Pilas:** `props: {"config": "serie" | "paralelo" | "mixto"}` en `battery_aa_2` y `battery_aa_4`. Serie suma volts; paralelo suma duración; mixto (4) da 3 V y dura el doble. `charge` empieza con las pilas gastadas: prueba con 20 para ver si el montaje aguanta. Une NEG con el GND de la placa.
 
-**Motores:** nunca de un pin a un motor. Con `driver_l298n`: OUT1 y OUT2 al motor, IN1 e IN2 mandan el sentido y PWM en ENA la velocidad. Pierde de 1,5 a 4 V: con 3 V no mueve nada. Con 4 pilas pon `regulator: 0` y une su pin 5V al 5V de la placa. `drives` de un motor lleva `scale` = 1 / reducción.
+**Motores:** nunca de un pin a un motor. Con `driver_l298n`: OUT1 y OUT2 al motor, IN1 e IN2 mandan el sentido y PWM en ENA la velocidad. Pierde de 1,5 a 4 V: con 3 V no mueve nada. Con 4 pilas pon `regulator: 0` y une su pin 5V al 5V de la placa. `drives` de un motor lleva `scale` = 1 / reducción. Para ruedas, `motor_tt`: ya lleva la reductora y su `scale` es 1. El motor 130 solo gira, no empuja.
+
+**Un aparato sin cable USB:** el Uno y el Mega piden de 7 a 12 V por VIN, así que 4 pilas AA (6 V) no bastan. Pon 6 en serie (`battery_aa_4` y `battery_aa_2`: POS de una a NEG de la otra) para VIN y para el 12V del L298N, y limita el PWM para no pasar de los 6 V del motor. Los servos, a unos 5 V que no salgan de la placa. Todas las masas juntas.
 
 **Dentro del diseño:** el servo, el motor, los portapilas y el L298N existen en ForgeDown con su peso, sus agujeros y su eje: `use s = biblioteca.servo_mg90s`. Diseña el soporte a su medida, une lo que mueve a `s.brazo`, y en `apply` da `part` (la pieza del cuerpo) y `drives` a la junta `s.giro` con `offset` -90. `forge(do="learn", topic="servo_mg90s")` enseña sus puntos de montaje.
 

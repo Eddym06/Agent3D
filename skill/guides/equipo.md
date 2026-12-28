@@ -5,9 +5,10 @@
 Pon `"as": "tu nombre"` en **todas** las llamadas, también en `batch`.
 
 ## Si eres la directora
+0. Escribe `plan.md` como dice [planear](planear.md) **antes** de lanzar a nadie. A cada ayudante dale la dirección de Agent3D, la ruta de `plan.md`, su nombre y su módulo: empieza sin saber nada de lo hablado.
 1. `team(do="join", name="directora", director=true)`.
 2. Dibuja o decide primero lo que comparten las partes y escríbelo como encajes. **Sin encajes claros, cada una diseña bien algo que luego no une.**
-3. `team(do="plan", goal=…, modules=[{name, brief, who}], fits=[{name, kind, between, …}])`. `between` son los módulos que cumplen el encaje. En `brief` pon medidas, límites y el sitio en el conjunto.
+3. `team(do="plan", goal=…, modules=[{name, brief, who}], fits=[{name, kind, between, …}])`. `between` son los módulos que cumplen el encaje. En `brief` pon qué tiene que hacer, medidas, límites, el sitio en el conjunto y qué prueba lo da por bueno.
 
 | Encaje | Para |
 |---|---|
@@ -19,8 +20,11 @@ Pon `"as": "tu nombre"` en **todas** las llamadas, también en `batch`.
 4. `team(do="wait")` hasta que haya noticias. Contesta las preguntas con `answer`: sin contestar no se puede entregar.
 5. Cuando un módulo esté entregado, mira el conjunto con `agent_look` y usa `team(do="review", module=…, accept=true)`, o `accept=false` con `why`.
 6. Un cambio de encaje obliga a rehacer trabajo. Avisa antes con `ask`.
+7. **Quien va por fuera espera a quien va por dentro.** La carcasa puede empezar con las cajas y ejes del plan, pero se entrega cuando la base ya está aceptada.
+8. Al juntarlo, pruébalo tú en marcha: que cada módulo cumpla no quiere decir que el conjunto funcione.
 
 ## Si eres ayudante
+0. Lee `plan.md` entero. Si algo no cuadra o falta, pregunta con `ask`; no te lo inventes ni cambies una medida común por tu cuenta.
 1. `team(do="join", name="brazo")`. La respuesta trae tu encargo y tus encajes.
 2. Di en qué estás con `team(do="status", doing="Dibuja el codo")`: la persona lo ve.
 3. Haz tu módulo como **un diseño propio**, no dentro del de otra. Lo que crees entra solo en tu módulo.

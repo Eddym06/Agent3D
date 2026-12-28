@@ -108,7 +108,7 @@ def logic(r: Report, spec: dict) -> None:
             m.feel((spec["motor"]["volts"] - m.k * m.speed) / m.ohms, spec["motor"]["volts"], 1.0)
             m.step(0.002)
         got, want = m.state()["rpm"], spec["motor"]["rpm"]
-        r.check(abs(got - want) < 0.03 * want, f"lógica: a {spec['motor']['volts']:g} V da {got} rpm en vacío y {m.k * spec['motor']['stall_mA']:.1f} mN·m frenado", f"la lógica da {got} rpm y la ficha dice {want}")
+        r.check(abs(got - want) < 0.03 * want, f"lógica: a {spec['motor']['volts']:g} V da {got} rpm en vacío y {m.grip * spec['motor']['stall_mA']:.1f} mN·m frenado", f"la lógica da {got} rpm y la ficha dice {want}")
     elif kind == "battery":
         for config in spec["battery"]["configs"]:
             base = {k: p["default"] for k, p in spec["props"].items()}

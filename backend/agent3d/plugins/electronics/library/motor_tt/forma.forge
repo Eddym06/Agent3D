@@ -1,0 +1,34 @@
+forgedown 1
+// @título: Motor TT con reductora 1:48 (comprado), con su eje articulado
+// @tornillos: Dos M3 largos que cruzan el cuerpo de lado a lado (18 mm), en los ejes cuerpo.tornillos.
+// @montaje: Origen en el centro del eje, en la cara por donde sale, que mira a +Z. El cuerpo ocupa z de -18 a 0 mm, y ±11 mm y x de -11 a 59 mm. Para una rueda a la izquierda, dir y; a la derecha, dir -y. La cara cuerpo.frente se apoya por dentro de la pared del chasis, que lleva un paso de 8 mm para el eje. Deja 8 mm libres en +X para los cables.
+// @caras: cuerpo.frente (cara del eje), cuerpo.dorso (la contraria), cuerpo.tornillos (los dos agujeros), eje.salida (eje de 5,4 mm con dos planos a 3,7 mm).
+// @nota: Sus vueltas ya son las de la rueda: `drives` a la junta giro con scale 1. El eje, los agujeros y el reparto del cuerpo son supuestos: mide tu motor antes de imprimir. La punta del eje sale 9 mm. Le entra la rueda de la biblioteca, con su prisionero sobre un plano: `use r = biblioteca.rueda diametro 65 mm d_eje 5.4 mm plano 0.8 mm`, con el buje hacia el motor y su origen a 28,5 mm de la cara.
+assembly "Motor TT" {
+  piece cuerpo "Motor TT" {
+    supply buy
+    material abs
+    color "#e8b020"
+    weighs 29 g
+    caja      = add box [45, 22, 18] mm at [11.5, 0, -18] mm
+    lata      = add cylinder d 20 mm h 26 mm at [33, 0, -9] mm dir x
+    planos    = keep box [90, 22, 18] mm at [20, 0, -18] mm
+    paso      = cut cylinder d 5.8 mm h 20 mm at [0, 0, -19] mm
+    agujeros  = cut cylinder d 3 mm h 20 mm at [[20.5, -8.75, -19], [20.5, 8.75, -19]] mm
+    frente    = mount face dir z at [0, 9, 0] mm
+    dorso     = mount face dir -z at [0, 9, -18] mm
+    tornillos = mount pattern d 3 mm dir z
+  }
+  piece eje "Eje del motor TT" {
+    supply buy
+    material abs
+    weighs 1.6 g
+    barra   = add cylinder d 5.4 mm h 36.5 mm at [0, 0, -27.25] mm
+    plano_a = cut box [2, 6, 10] mm at [2.85, 0, 0.5] mm
+    plano_b = cut box [2, 6, 10] mm at [-2.85, 0, 0.5] mm
+    salida  = mount axis d 5.4 mm at [0, 0, -1] mm dir z
+  }
+  place cuerpo at [0, 0, 0]
+  place eje at [0, 0, 0]
+  joint giro = revolute cuerpo eje at [0, 0, 0] axis z
+}

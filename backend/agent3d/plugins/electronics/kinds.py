@@ -94,6 +94,7 @@ class MotorSpec(Model):
     min_V: Zero = 0
     max_V: Good
     inertia_gcm2: Good = 1
+    stall_mNm: Good | None = Field(None, description="Par bloqueado de la hoja. Con reductora es bastante menos de lo que sale de la corriente: los engranajes se comen el resto")
 
     @model_validator(mode="after")
     def _order(self) -> MotorSpec:
