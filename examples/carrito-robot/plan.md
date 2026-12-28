@@ -8,10 +8,10 @@ Andar solo con pilas, mirar a los lados con un sensor que gira y no chocar: si v
 ## Cómo sabremos que funciona
 | Función | Prueba, sin anclar nada | Tiene que dar | Dio |
 |---|---|---|---|
-| Avanza solo | Encendido, con 2 s de camino libre | Más de 500 mm, desvío menor de 30 mm | 1.012 mm en 2,8 s, desvío 8 mm |
-| Frena | Pared delante | Para a más de 60 mm sin tocarla | A 244 mm, sin tocarla |
+| Avanza solo | Encendido, con 2 s de camino libre | Más de 500 mm, desvío menor de 30 mm | 1.007 mm en 2,8 s, desvío 13 mm |
+| Frena | Pared delante | Para a más de 60 mm sin tocarla | Sin tocarla; a 244 mm con el motor de antes |
 | Mira | El servo barre | Al menos de 45 a 135 grados, sin atascarse | Barre y no choca en todo su recorrido, de -90 a 90 en la junta |
-| Esquiva | Pared delante y un lado libre | Gira hacia el lado libre y vuelve a avanzar | Vio 415 mm a la izquierda y 800 a la derecha: giró a la derecha y siguió 593 mm |
+| Esquiva | Pared delante y un lado libre | Gira hacia el lado libre y vuelve a avanzar | Vio 415 mm a la izquierda y 800 a la derecha: giró a la derecha y siguió 589 mm |
 | No vuelca | Arrancar y frenar | Las dos ruedas y el apoyo siguen en el suelo | Las dos ruedas y la bola tocan el suelo al acabar cada prueba |
 | Se monta | Choques en reposo y al mover, y orden de montaje | Ninguno inesperado | 0 solapes, recorrido limpio y 54 de 54 pasos bien |
 | Se abre | Quitar la carcasa | Cuatro tornillos, y se llega a pilas y USB | Cuatro tornillos y sale recta hacia arriba |
@@ -25,7 +25,7 @@ Andar solo con pilas, mirar a los lados con un sensor que gira y no chocar: si v
 |---|---|---|---|
 | Arduino Mega | `arduino_mega` | 1 | Encima, lado derecho, con el USB hacia delante |
 | Puente H L298N | `driver_l298n` | 1 | Encima, lado izquierdo |
-| Motor TT 1:48 | `motor_tt` | 2 | Debajo, atrás |
+| Motor TT 1:48 | `motor_tt` | 2 | Debajo, atrás. Agujeros en x = -65,15 y z = 23,7 y 41,3; la pared lleva un paso para su tope redondo |
 | Portapilas de 4 y de 2 AA | `battery_aa_4`, `battery_aa_2` | 1 y 1 | Encima: el de 4 atrás, el de 2 a la izquierda |
 | Servo SG90 | `servo_sg90` | 1 | Delante, eje hacia arriba |
 | Ultrasónico HC-SR04 | `hc_sr04` | 3 | Uno sobre el servo; uno a cada lado, delante |
@@ -98,5 +98,7 @@ La carcasa puede empezar con estas medidas, y se entrega cuando la base esté ac
 Cumple la lista, en simulación: es un borrador y no certifica el carrito real. El motor no pasó de 5 V.
 
 Sin probar: el laminado y la impresión, un cable USB de verdad en su boca, cómo agarran los tornillos en el plástico, la resistencia de las piezas y el rozamiento real de la bola.
+
+Las medidas del motor son las del plano de una tienda; otras marcas cambian un poco: mide el tuyo antes de imprimir.
 
 Supuesto al construirlo: bola de acero de 20 mm; el Mega con M2,5; el portapilas con M3x6 desde abajo.

@@ -68,8 +68,11 @@ def glb_boxes(path: Path) -> tuple[dict[str, tuple[list[float], list[float]]], d
         for p in j["meshes"][n["mesh"]]["primitives"] if "mesh" in n else []:
             a = j["accessors"][p["attributes"]["POSITION"]]
             triangles += j["accessors"][p["indices"]]["count"] // 3 if "indices" in p else a["count"] // 3
+            whole = {5120: 127, 5122: 32767}.get(a["componentType"], 1) if a.get("normalized") else 1
+            if max(map(abs, [*a["min"], *a["max"]])) <= 1:
+                whole = 1  # Los modelos de antes guardaban los límites ya divididos; la norma los pide en crudo
             for k in range(3):
-                ends = [at[k] + scale[k] * a[side][k] for side in ("min", "max")]
+                ends = [at[k] + scale[k] * a[side][k] / whole for side in ("min", "max")]
                 lo[k], hi[k] = min(lo[k], *ends), max(hi[k], *ends)
         for child in n.get("children", []):
             clo, chi = walk(child, at, scale)

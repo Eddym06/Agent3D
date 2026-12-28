@@ -1,0 +1,29 @@
+{
+ "componente": "motor TT con reductora 1:48, el amarillo de los carritos, con eje a los dos lados",
+ "unidades": "mm",
+ "origen": "centro del eje de salida, en la cara delantera de la reductora; el eje mira a +Z, el grueso va hacia -Z y el motor queda hacia +X",
+ "medidas": {
+  "reductora": {"x": [-11.7, 25.3], "y": [-11.22, 11.22], "z": [-18.6, 0], "esquinas_del_lado_de_la_oreja_radio": 3},
+  "cuello_amarillo": {"x": [25.3, 36.5], "diametro_en_y": 22.4, "planos_z": [-17.0, -1.6]},
+  "motor": {"x": [36.5, 50.5], "ancho_y": 20.38, "entre_planos_z": 15.1, "tapa_trasera_hasta_x": 53.5},
+  "oreja": {"x": [-16.5, -11.7], "y": [-2.5, 2.5], "z": [-10.7, -7.9], "agujero_diametro": 3, "agujero_en": [-14, 0]},
+  "agujeros_pasantes_M3": {"diametro": 3, "en_xy": [[19.85, -8.8], [19.85, 8.8]]},
+  "tornillos_de_cierre": {"en_xy": [[22.55, -6.37], [22.55, 6.37]]},
+  "tope_redondo": {"diametro": 4, "alto": 1.92, "en_xy": [11.25, 0], "cara": "la de atrás, z de -20.52 a -18.6"},
+  "eje": {"diametro": 5.4, "entre_planos": 3.7, "z": [-27.3, 9.3], "agujero_en_las_puntas": 1.95, "planos": "miran a +X y -X, solo en lo que sale del cuerpo"},
+  "fleje_transparente": {"x": [29.7, 52.0], "z": [-20.5, 1.9], "ancho_y": [8.5, 12.7]}
+ },
+ "limites": [["x", -16.5, 53.6], ["y", -11.3, 11.3], ["z", -27.35, 9.35]],
+ "nodos": {"body": {"en": [0, 0, 0]}, "eje": {"en": [0, 0, 0]}},
+ "pines": {"M1": {"en": [52, -7, -9.3], "sale": [1, 0, 0]}, "M2": {"en": [52, 7, -9.3], "sale": [1, 0, 0]}},
+ "marcas": {
+  "tornillo_1": {"en": [19.85, -8.8, 0], "mira": [0, 0, 1]},
+  "tornillo_2": {"en": [19.85, 8.8, 0], "mira": [0, 0, 1]},
+  "salida": {"en": [0, 0, 9.3], "mira": [0, 0, 1]}
+ },
+ "mueve": [{"nodo": "eje", "gira": [0, 0, 1], "de": 0, "a": 360}],
+ "luces": [],
+ "maximos": {"triangulos": 25000, "mallas": 12, "kB": 1000},
+ "fuentes": {"cuerpo, eje, agujeros, tope y oreja": "plano acotado de https://www.adafruit.com/product/3777"},
+ "estimado": ["reparto exacto de la cara trasera del motor y sus terminales", "forma del fleje", "radios de las esquinas", "qué pareja de agujeros es la pasante: se toma la de 17,6 mm"]
+}
