@@ -9,7 +9,7 @@ import { useStore } from "../../core/store";
 import { keepView } from "../viewer/state";
 import { themedHex, useSettledTheme } from "../motion/theme";
 import { poseAt } from "./path";
-import { type Collision, draw, goTo, leave, refresh, refreshBom, steps, tick, useSteps } from "./state";
+import { type Collision, draw, goTo, leave, momentFor, refresh, refreshBom, steps, tick, useSteps } from "./state";
 import "./steps.css";
 
 /** «(2)» o «(tornillo[1])»: el número de copia no dice nada a quien arma. */
@@ -33,7 +33,7 @@ export function CollisionList({ items, index }: { items: Collision[]; index: num
       {items.map((c) => (
         <li key={c.part + c.other}><button type="button" onClick={() => {
           const step = steps()[index]!, i = step.parts.indexOf(c.part);
-          goTo(index, ["screw", "press", "snap"].includes(step.action ?? "") ? (i + unease(c.phase, step)) / step.parts.length : unease(c.phase, step));
+          goTo(index, ["screw", "press", "snap"].includes(step.action ?? "") ? (i + momentFor(step, c.phase)) / step.parts.length : momentFor(step, c.phase));
         }}>
           <Warning size={16} weight="fill" aria-hidden />
           <span>{t("steps.hits", { a: c.part_name, b: c.other_name })}<small>{t("steps.hitDetail", { mm: num(c.depth_mm, 1), left: num(c.distance_to_go_mm, 0) })}</small></span>
@@ -42,9 +42,6 @@ export function CollisionList({ items, index }: { items: Collision[]; index: num
     </ul>
   );
 }
-
-/** Fase del reproductor en la que la pieza está donde se midió el choque (deshace el arranque y frenado suaves). */
-const unease = (u: number, step: Step) => (step.turns ? u : u < 0.5 ? Math.cbrt(u / 4) : 1 - Math.cbrt((1 - u) * 2) / 2);
 
 function Card() {
   const parts = useStore((s) => s.document?.parts);

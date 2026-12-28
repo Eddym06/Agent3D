@@ -2376,10 +2376,10 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
         raise s.fail([s.Problem(block.line, f"la pieza «{block.name}» deja {n} trozos sueltos.", "Haz que se metan uno en otro unas décimas, o sepáralos en otra pieza." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if sub.body.mesh else ""))], "forge_failed")
     if sub.out.bought is not None and not any(x.kind == "set" and x.word == "supply" for x in block.body):
         sub.out.settings["supply"] = "buy"
-    if any(x.word == "add" and x.terms and getattr(x.terms[0], "id", None) in ("screw", "nut", "washer") for x in block.body):
-        # Tornillería: comprada y de acero, aunque el conjunto diga otra cosa, si la pieza no lo cambia.
+    if kinds := {k for x in block.body if x.word == "add" and x.terms and (k := getattr(x.terms[0], "id", None)) in ("screw", "nut", "washer", "insert")}:
+        # Tornillería: comprada y de acero (los insertos, de latón), aunque el conjunto diga otra cosa, si la pieza no lo cambia.
         own = {x.word for x in block.body if x.kind == "set"}
-        sub.out.settings |= {k: v for k, v in (("supply", "buy"), ("material", "steel")) if k not in own}
+        sub.out.settings |= {k: v for k, v in (("supply", "buy"), ("material", "brass" if kinds == {"insert"} else "steel")) if k not in own}
     material = sub.out.settings.get("material")
     if material is not None and density is not None:
         sub.out.settings["density"] = str(density(str(material)))

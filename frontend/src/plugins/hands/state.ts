@@ -18,7 +18,8 @@ interface Plan { step: string | null; gesture: string; scale: number; hands: Rec
 type Ready = { grasp: Grasp; solved: Solved }[];
 
 export const useHands = create<{ plan: Plan | null }>(() => ({ plan: null }));
-export const shown = (s: Store) => (s.session?.ext?.hands as { visible?: boolean } | undefined)?.visible ?? true;
+/** Apagadas mientras nadie las pida: en Armar trabajan las herramientas solas. */
+export const shown = (s: Store) => (s.session?.ext?.hands as { visible?: boolean } | undefined)?.visible ?? false;
 export function setVisible(visible: boolean) {
   const s = useStore.getState().session;
   if (!s) return;
@@ -95,10 +96,10 @@ function draw(now = performance.now()) {
     // Un paso con gesto grabado enseña esa mano (plugin gestures) y no la automática.
     const step = d.steps.find((s) => s.id === p.step) as Step | undefined;
     // Lo que se atornilla lo lleva la herramienta (plugin gestures), no los dedos.
-    for (const x of autoTool(step, p.parts.map((id) => d.parts[id]?.name ?? "")) ? [] : p.moving) {
+    for (const x of step?.turns && autoTool(step, p.parts.map((id) => d.parts[id]?.name ?? "")) ? [] : p.moving) {
       const list = ready.get(x.part), part = d.parts[x.part], geo = part && d.geometries[part.geometry];
       if (!list?.length || !geo || !step || x.phase <= 0 || x.phase >= 1) continue;
-      const total = Math.abs(step.turns ?? 0) * 360;
+      const total = Math.abs(p.turns) * 360;
       show(list, {
         phase: x.phase, thread: total ? (x.turning || x.turnLeft === 0 ? 1 - x.turnLeft / total : 0) : null, strokes: Math.max(2, Math.round((step.duration ?? 1.2) * 1.3)),
         carry: carried(x.pose as Pose, x.home as Pose, geo.center_of_mass as Vec3, x.turnLeft, (step.axis as Vec3 | null) ?? null, p.heading), heading: p.heading,
