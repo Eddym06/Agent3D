@@ -13,7 +13,8 @@ Andar solo con pilas, mirar a los lados con un sensor que gira y no chocar: si v
 | Mira | El servo barre | Al menos de 45 a 135 grados, sin atascarse | Barre y no choca en todo su recorrido, de -90 a 90 en la junta |
 | Esquiva | Pared delante y un lado libre | Gira hacia el lado libre y vuelve a avanzar | Vio 415 mm a la izquierda y 800 a la derecha: giró a la derecha y siguió más de 3 m |
 | No vuelca | Arrancar y frenar | Las dos ruedas y el apoyo siguen en el suelo | Las dos ruedas y la bola tocan el suelo al acabar cada prueba |
-| Se monta | Choques en reposo y al mover, y orden de montaje | Ninguno inesperado | 0 solapes, recorrido limpio y 48 de 48 pasos bien, todos con su recorrido |
+| Se monta | Choques en reposo y al mover, y orden de montaje | Ninguno inesperado | 0 solapes, recorrido limpio y 62 de 62 pasos bien, incluidos los 14 de cablear |
+| Se cablea | Los 30 cables tendidos de verdad | Ninguno atraviesa una pieza ni otro cable, ni va por fuera | 30 de 30, unos 3,6 m en total. 16 avisos de curva cerrada, casi todos junto a un pin |
 | Se abre | Quitar la carcasa | Cuatro tornillos, y se llega a pilas y USB | Cuatro tornillos y sale recta hacia arriba |
 
 ## Decidido y supuesto
@@ -80,6 +81,16 @@ Origen en el suelo, bajo el centro de la placa base. Delante +X, izquierda +Y, a
 
 En la prueba, IN1 e IN3 en alto movían el carro hacia +X. `drives` de cada motor va a su junta `giro`, con `scale` 1.
 
+## Por dónde van los cables
+| Cables | Paso |
+|---|---|
+| Motores | Un agujero de 10 mm para cada uno, junto al portapilas de 2, en (-10, 11) y (-26, 11) |
+| Sensores de los lados | Dos agujeros de 14 mm bajo el morro, en (62, ±24) |
+| Servo | Túnel en el pie de atrás del servo |
+| Pilas | Las salidas de los dos portapilas quedan enfrentadas; por eso el de 4 va girado 180 grados |
+
+Donde varios cables comparten sitio (5V, GND, pilas) hace falta una regleta o conectores de palanca. No están dibujados.
+
 ## Reparto
 | Módulo | Quién | Entrega | No puede invadir |
 |---|---|---|---|
@@ -97,17 +108,17 @@ La carcasa puede empezar con estas medidas, y se entrega cuando la base esté ac
 ## Resultado
 Cumple la lista, en simulación: es un borrador y no certifica el carrito real. El motor no pasó de 5 V.
 
-La placa se imprime plana: los soportes de los motores y la torre de la bola son piezas sueltas. Antes, de una pieza, pedía 9 h 14 min y casi la mitad era soporte; ahora la placa tarda 1 h 49 min.
+La placa se imprime plana: los soportes de los motores y la torre de la bola son piezas sueltas. Antes, de una pieza, pedía 9 h 14 min y casi la mitad era soporte; ahora la placa tarda 1 h 52 min.
 
 | Placa de impresión (Bambu Lab P1S, 0,4, capa de 0,2) | Tiempo | Material |
 |---|---|---|
 | Piezas pequeñas, PLA | 1 h 8 min | 42 g |
-| Chasis, PLA | 1 h 49 min | 83 g |
+| Chasis, PLA | 1 h 52 min | 83 g |
 | Carcasa, PLA, con soportes | 2 h 44 min | 105 g |
 | Ruedas, PETG | 1 h 27 min | 45 g |
 | Neumáticos, TPU 95A | 2 h 13 min | 31 g |
 
-La impresora simulada sigue los cinco archivos sin avisos. El soporte del motor aguanta unas 9 veces una carga supuesta de 10 N y 0,5 N·m, calculado macizo.
+La impresora simulada sigue los cinco archivos sin avisos (el del chasis, en su versión anterior a los agujeros de los cables). El soporte del motor aguanta unas 9 veces una carga supuesta de 10 N y 0,5 N·m, calculado macizo.
 
 Sin probar: la impresión real, un cable USB de verdad en su boca, cómo agarran los tornillos en el plástico, la resistencia de las demás piezas, el rozamiento real de la bola y la distancia de frenado con el motor nuevo. No lleva interruptor.
 
