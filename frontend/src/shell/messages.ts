@@ -26,6 +26,10 @@ export const es: Messages = {
   "welcome.title": "Pon una pieza sobre la mesa",
   "welcome.lead": "Suelta aquí un STEP y, si lo tienes, el JSON con sus materiales y juntas. También abre proyectos .a3d y mallas STL o 3MF.",
   "welcome.pick": "Elegir archivo", "welcome.sample": "Abrir la prensa de ejemplo", "welcome.recent": "Recientes", "welcome.samples": "Ejemplos",
+  "about.title": "Acerca de Agent3D", "about.version": "Versión {v}", "about.with": "Con la colaboración de {who}.",
+  "about.free": "Software libre con licencia AGPL-3.0. Puedes usarlo, modificarlo y compartirlo si conservas los créditos y publicas el código de tus cambios. Se ofrece sin ninguna garantía.",
+  "about.yours": "Lo que diseñas con Agent3D es tuyo.", "about.commercial": "Para usarlo en un producto cerrado, escribe al autor:",
+  "about.code": "Código fuente", "about.licence": "Licencia", "about.notice": "Créditos y términos", "about.third": "Licencias de terceros",
 };
 
 export const en: Messages = {
@@ -51,4 +55,8 @@ export const en: Messages = {
   "welcome.title": "Put a part on the table",
   "welcome.lead": "Drop a STEP here and, if you have it, the JSON with its materials and joints. It also opens .a3d projects and STL or 3MF meshes.",
   "welcome.pick": "Choose file", "welcome.sample": "Open the sample vise", "welcome.recent": "Recent", "welcome.samples": "Samples",
+  "about.title": "About Agent3D", "about.version": "Version {v}", "about.with": "With contributions from {who}.",
+  "about.free": "Free software under the AGPL-3.0 licence. You may use, modify and share it if you keep the credits and publish the source of your changes. It comes with no warranty.",
+  "about.yours": "What you design with Agent3D is yours.", "about.commercial": "To use it in a closed product, write to the author:",
+  "about.code": "Source code", "about.licence": "Licence", "about.notice": "Credits and terms", "about.third": "Third-party licences",
 };

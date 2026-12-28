@@ -1,12 +1,13 @@
 // Primero la base: las hojas de los plugins y del marco se cargan después y mandan.
 import "./ui/tokens.css";
 import "./ui/ui.css";
-import { ArrowClockwise, ArrowCounterClockwise, Command, FilePlus, FloppyDisk, FolderOpen, Moon, SlidersHorizontal, Translate } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, Command, FilePlus, FloppyDisk, FolderOpen, Info, Moon, SlidersHorizontal, Translate } from "@phosphor-icons/react";
 import { createRoot } from "react-dom/client";
 import { connect, run } from "./core/api";
 import { addMessages, setLocale, t } from "./core/i18n";
 import { definePlugin, loadPlugins } from "./core/plugins";
 import { useStore } from "./core/store";
+import { openAbout } from "./shell/About";
 import { App } from "./shell/App";
 import { newProject, pickFiles, save } from "./shell/files";
 import { found } from "./shell/found";
@@ -37,6 +38,7 @@ const shell = definePlugin({
       run: () => { const ui = useStore.getState(); ui.setUi({ advanced: !ui.ui.advanced }); location.reload(); } },
     { id: "shell.language", label: t("shell.language"), icon: Translate, keywords: "idioma language english español",
       run: () => { const ui = useStore.getState(); ui.setUi({ locale: ui.ui.locale === "es" ? "en" : "es" }); location.reload(); } },
+    { id: "shell.about", label: t("about.title"), icon: Info, keywords: "licencia autor creditos version codigo license credits", run: openAbout },
   ],
 });
 
