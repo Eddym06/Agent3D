@@ -6,7 +6,7 @@
 |---|---|---|
 | ![Día](cocina/dia.webp) | ![Noche](cocina/noche.webp) | ![Grande](cocina/grande.webp) |
 
-**Hecho por agy** (Gemini Helium medio): grifo, fregadero, microondas, armario de pared y nevera, ya reducidos y con ficha. Encargo: `modelos/objetos/ENCARGO-cocina.md`.
+**Hecho por agy** (Gemini Helium medio): grifo, fregadero, microondas, armario de pared y nevera, ya reducidos y con ficha.
 
 **Preparado de Poly Haven:** 11 objetos (fruta, cruasán, tabla, cuenco, jarra, hervidor, olla, sartén, cuchara), el azulejo y el suelo. Descarga unos 3.2 MB.
 

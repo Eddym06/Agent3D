@@ -17,6 +17,7 @@ import { togglePalette } from "./shell/Palette";
 addMessages({ es, en });
 // Antes de cargar los plugins: sus títulos se leen una sola vez.
 setLocale(useStore.getState().ui.locale);
+if (useStore.getState().ui.locale === "en") void import("./core/avisos").then((m) => m.speakEnglish());
 
 const isDark = () => {
   const theme = useStore.getState().ui.theme;

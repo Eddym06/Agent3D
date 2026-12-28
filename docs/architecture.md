@@ -20,6 +20,16 @@
 - Un comando que no edita pero tarda lleva `blocking=True`: tampoco bloquea.
 - `Runtime.save` es el único sitio donde cambia el documento. Un plugin añade una comprobación en `app.guards`; el equipo (`plugins/team`) es una de ellas.
 
+## Trampas al desarrollar
+- Tras un `git pull`, `pnpm build`: el puerto 8100 sirve la interfaz compilada. El servidor avisa si está desfasada.
+- `main.tsx` no puede llevar `import.meta.glob`: Vite lo adelanta y las hojas de los plugins se cargarían antes que las de la base. Hay una prueba que lo vigila.
+- Orca, sin interfaz, supone siempre «Cool Plate». Hay que decirle la cama (`--curr-bed-type`) o calienta mal.
+- En Linux sin pantalla hace falta EGL para dibujar sin navegador. El CI de Windows no tiene OpenGL: las pruebas que dibujan se saltan o lo toleran allí.
+- MCP de Chrome DevTools: abre un Chrome aparte con `--remote-debugging-port=9223 --user-data-dir=<carpeta vacía>` y conéctalo a él. No abras ni copies el perfil personal de nadie.
+
+## Avisos en dos idiomas
+El servidor y la IA hablan en español. Con la interfaz en inglés, `src/core/avisos.ts` cambia los avisos al mostrarlos, sin tocar los datos, con la tabla `avisos.en.json`. La tabla se mantiene con `scripts/avisos.py`: `faltan` dice qué textos no tienen traducción. Los textos de la interfaz van aparte, con `t()`.
+
 ## Añadir una función
 
 Backend, `agent3d/plugins/<id>/__init__.py`:

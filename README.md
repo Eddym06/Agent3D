@@ -4,17 +4,19 @@ Una mesa de trabajo 3D para armar, mover, probar y preparar piezas. La usan a la
 
 ![Un paso de armado con las manos animadas](docs/img/armar.jpg)
 
-No diseña piezas. Recibe lo que hace tu CAD (STEP, y si hay, un JSON con materiales y juntas; también STL y 3MF) y guarda proyectos `.a3d`.
+Pídele a la IA un diseño y lo hace con [ForgeDown](docs/forgedown/README.md), un lenguaje propio de piezas y conjuntos. También recibe lo que hace tu CAD (STEP, y si hay, un JSON con materiales y juntas; SolidWorks, STL, 3MF y placas de KiCad) y guarda proyectos `.a3d`.
 
 | Banco | Para qué |
 |---|---|
-| **Ensamblar** | Colocar y encajar piezas, buscar choques, medir, trazar cables, dejar notas y comparar versiones en 3D |
+| **Modelo** | Diseñar y retocar, colocar y encajar piezas, buscar choques, medir, trazar cables, dejar notas y comparar versiones en 3D |
+| **Demo** | El diseño funcionando en un taller, un jardín, un escritorio, una cocina o una sala |
 | **Mover** | Juntas, límites y motores, simulación con física y escenas de uso |
-| **Fabricación** | Cómo se hace cada pieza desde el bloque en bruto: proceso, operaciones animadas, avisos y material de partida |
-| **Armar** | Pasos de montaje con manos animadas, lista de materiales y guía de construcción para imprimir |
-| **Resistencia** | Tensiones y deformación de una pieza. Malla con Gmsh; resuelve Agent3D en memoria, o CalculiX si no es lineal |
+| **Electrónica** | Arduino, ESP32 y STM32 emulados con su programa real, circuitos, motores y placas de KiCad encendidas |
+| **Fabricación** | Cómo se hace cada pieza desde el bloque en bruto: proceso, operaciones animadas, avisos y material de partida. Al final se ensamblan |
+| **Armar** | Pasos de montaje animados con sus herramientas, lista de materiales y guía de construcción para imprimir |
+| **Resistencia** | Tensiones, uniones, vibraciones, pandeo, calor, fatiga y deformación al imprimir. Malla con Gmsh; resuelve Agent3D en memoria, o CalculiX si no es lineal |
 | **Revisar** | Riesgos para las personas, piezas que se cruzan, huecos y paredes finas |
-| **Producir** | Preparar los archivos para la máquina. Hoy, impresión 3D: buscar la mejor impresión entre varias laminadas de verdad, ver una impresora siguiendo el archivo real con avisos de choques, ajustar holguras con probetas y abrir el resultado en tu programa |
+| **Producir** | Preparar los archivos para la máquina. Impresora: busca la mejor impresión entre varias laminadas de verdad y ajusta holguras con probetas. Fresadora y láser: sigue el archivo real y hace programas sencillos |
 
 > Los cálculos y las revisiones son estimaciones: sirven para comparar y decidir qué probar. Agent3D no certifica que nada sea seguro y no envía nada a ninguna máquina.
 
@@ -43,6 +45,7 @@ Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. A
 | Programa | Para | Cómo |
 |---|---|---|
 | Gmsh 4.15 y CalculiX 2.24 | Resistencia | Botón **Descargar** en el banco Resistencia |
+| Compilador de Arduino y de STM32, emulador de ESP32 | Electrónica | Se piden al compilar por primera vez. El compilador de ESP32 se instala desde Arduino IDE |
 | OrcaSlicer 2.5.4 | Laminar | Botón **Descargar OrcaSlicer** en Producir. Si ya lo tienes, indica su ruta en `AGENT3D_ORCA` |
 
 ## Usarlo
@@ -60,7 +63,9 @@ Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. A
 | `H` / `I` | Ocultar / ver solo | `N` / `⇧N` | Nota / dibujar |
 | `Q` | Elegir piezas o caras | `Espacio` | Reproducir |
 
-En **azul** está lo que haces tú; en **naranja**, lo que hace la IA. La interfaz está en español e inglés: `Ctrl K` y escribe «idioma». Los avisos que calcula el servidor salen por ahora solo en español.
+En **azul** está lo que haces tú; en **naranja**, lo que hace la IA. La interfaz está en español e inglés: `Ctrl K` y escribe «idioma». Los avisos que calcula el servidor también cambian de idioma; los nombres de materiales y las fichas de componentes siguen en español.
+
+**En el celular o con gafas:** `Archivo > Conectar al celular` enseña un código QR para ver el modelo sobre tu mesa con la cámara. Todavía no se ha probado con un celular ni con unas gafas de verdad.
 
 ### El JSON que acompaña al STEP
 
@@ -153,7 +158,7 @@ cd backend; uv sync --group dev --python 3.13; .venv\Scripts\python -m pytest; .
 cd frontend; pnpm typecheck; pnpm test; pnpm dev
 ```
 
-`pnpm dev` sirve la interfaz en http://localhost:5180 y se recarga sola. Tras cambiar un comando, `agent3d skill` regenera la referencia de herramientas; tras cambiar un modelo, `agent3d contracts` y `pnpm contract`.
+`pnpm dev` sirve la interfaz en http://localhost:5180 y se recarga sola. Tras cambiar un comando, `agent3d skill` regenera la referencia de herramientas; tras cambiar un modelo, `agent3d contracts` y `pnpm contract`. Si añades avisos en el servidor, `python scripts/avisos.py faltan` dice cuáles no tienen inglés.
 
 Una función nueva es una carpeta en `backend/agent3d/plugins/` y otra en `frontend/src/plugins/`; no hay listas que editar. Empieza por [`docs/architecture.md`](docs/architecture.md) y [`docs/design.md`](docs/design.md). El estado y lo que falta por probar están en [`docs/status.md`](docs/status.md).
 

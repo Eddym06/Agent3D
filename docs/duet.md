@@ -1,5 +1,7 @@
 # Encargo para Duet: electrónica viva
 
+**Al día el 28-12-2026:** hechas E-0, E-1, E-2 y E-4, y también el ESP32, el STM32, el Mega y las placas de KiCad, que aquí figuraban fuera. Quedan el montaje y la soldadura (E-5) y el cierre (E-6). Lo que diga [pendiente.md](pendiente.md) manda sobre este encargo.
+
 Escrito el 23-12-2026. Tú trabajas en la nube, desde este repositorio. Este documento manda sobre lo que supongas; si algo del código lo contradice, dilo en tu informe.
 
 ## Qué hay que conseguir

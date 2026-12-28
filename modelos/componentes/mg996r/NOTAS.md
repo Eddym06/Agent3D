@@ -5,7 +5,7 @@
 ## Verificación
 - `ver-componente.mjs`: CUMPLE (10 126 triángulos, 19 mallas, 488 kB sin comprimir; 255 kB en la aplicación).
 - `scripts/componente.py servo_mg996r`: CUMPLE.
-- `prueba-brazo-2/servo-mg996r.forge`: sin interferencias y volumen común 0 de -60° a 60°.
+- Diseño de prueba con el servo: sin interferencias y volumen común 0 de -60° a 60°.
 - No se ha visto dentro de la aplicación en el navegador ni movido con un programa de Arduino.
 
 ## De dónde salen las medidas

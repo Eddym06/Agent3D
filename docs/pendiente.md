@@ -7,17 +7,16 @@ Actualizado el 28-12-2026. Es la única lista completa de lo que falta. Los deta
 ## 1. En marcha
 **La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. Incluye el calor por la placa, los reguladores conmutados, los ATmega sueltos y las señales rápidas.
 
-La rama `haas-cnc-y-rendimiento` está unida a `main`. Falta probar la realidad aumentada en un celular de verdad (*Dueño*) y el reparto de papeles con IA reales.
+La licencia AGPL-3.0 está puesta. Falta la conformidad escrita de Niko-Vanetti en la petición 14 de GitHub.
+
+**Componentes, tandas 3 y 4:** en otra sesión, con la petición 15 abierta.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. Hecho: unir a `main` la rama `haas-cnc-y-rendimiento`.
-2. Hecho: los hallazgos de [la auditoría](reports/auditoria-2026-12.md), salvo los que allí se explica por qué no.
-3. Hecho: comparar pantalla y datos en los bancos principales. *Falta repetirlo en la fresadora nueva.*
-4. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
-5. Traducir al inglés los avisos del servidor.
-6. Poner al día README, guía de uso y documentos; quitar lo que ya no se usa (`firmware/host/circuit.mjs`, `CONTINUAR.md` y ramas viejas, preguntando antes).
-7. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
+1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: probado con la familia F1, programa idéntico byte a byte y 540 MB en vez de 3,1 GB; falta mirar sus licencias, hacer el paquete y publicarlo. ESP32: sin probar, y hoy Agent3D ni siquiera descarga su compilador.
+2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
+3. Comparar pantalla y datos en la fresadora nueva.
+4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
 
 ## 2. Para cerrar esta etapa
 - [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
@@ -81,7 +80,6 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Señales rápidas: vías, interferencia entre pistas vecinas y redes con ramas. *Orquestador.*
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
-- [ ] Quitar `firmware/host/circuit.mjs`: borrador anterior que nadie usa. *Orquestador.*
 - [ ] ESP32: consumo de la placa, SPI y el ESP32-P4. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
 - [ ] Modelos 3D de más piezas: tiristores, compuertas y encapsulados de chip. Su simulación ya está. *El compañero, con su agy y la skill; falta escribirle el encargo.*
@@ -90,8 +88,7 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Montaje y soldadura (E-5) y cierre (E-6).
 
 ## 9. Interfaz y gestos
-- [ ] Traducir los avisos del servidor: hoy salen solo en español. *DeepSeek.*
-- [ ] Traducir también los títulos de las órdenes, que salen en la actividad.
+- [ ] Inglés: faltan los nombres de materiales y las fichas de componentes. La página del celular tampoco traduce los avisos del servidor.
 - [ ] Preguntar a la persona si quiere borrar subidas viejas: hoy se quedan en `subidas/`.
 - [ ] Probar los gestos con una cámara real y grabar los primeros. *Dueño.* Después, manejar la demo con la mano, practicar gestos y gafas de realidad virtual.
 - [ ] Antes de eso: que un objeto llevado con la mano no se hunda en otro.

@@ -18,7 +18,7 @@ Lo de abajo se escribió antes de arreglar nada y se conserva para saber cómo r
 | 9. Ruta de red | Arreglado |
 | 10. «Todas se compran» | Arreglado. Visto en el navegador |
 | 11 a 16, 18 y 20 | Arreglados |
-| 17. Títulos en inglés | Pendiente, junto con los demás avisos del servidor |
+| 17. Títulos en inglés | Hecho el 28-12-2026, con los demás avisos del servidor |
 | 19. Subidas que no se borran | No se hace: podría ser la única copia de la persona |
 | 21. Cancelar pierde lo hecho | No compensa: solo pasa en la primera pieza muy grande |
 | Trabajo aplicado a otro proyecto | Cerrado: se comprueba al guardar |
