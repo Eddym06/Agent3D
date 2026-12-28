@@ -24,6 +24,14 @@
  "figures": [
   {"what": "Registros", "value": "segundos a año en 0x00 a 0x06, estado en 0x0F y temperatura en 0x11", "source": "https://raw.githubusercontent.com/adafruit/RTClib/master/src/RTC_DS3231.cpp"},
   {"what": "Lo que no hay", "value": "alarmas, salida cuadrada ni su pila", "assumed": true},
-  {"what": "Consumo y peso", "value": "0,2 mA y 5 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "0,2 mA y 5 g", "assumed": true},
+  {"what": "Pin 32K", "value": "Del fabricante: Salida de onda cuadrada de 32,768 kHz open-drain (pin 1); requiere pull-up externo (pág. 9)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"},
+  {"what": "Pin SQW", "value": "Del fabricante: Salida multifunción INT/SQW open-drain activa en bajo (pin 3): interrupción de alarma o onda cuadrada programable; requiere pull-up externo (pág. 9)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación principal DC (pin 2), 2,3–5,5 V (pág. 9)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa (pin 13) (pág. 9)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"},
+  {"what": "Cifra sensor.address", "value": "Del fabricante: 0x68 (104, binario 1101000) (pág. 17)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"},
+  {"what": "Cifra pins.VCC.min / max", "value": "Del fabricante: 2.3 a 5.5 V (pág. 2)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"},
+  {"what": "Cifra props.temp", "value": "Del fabricante: -40 a +85 (DS3231SN industrial); 0 a +70 (DS3231S comercial) °C (pág. 2)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Temperatura de 10 bits en complemento a 2 con resolución de 0,25 °C y precisión ±3 °C, actualizada cada 64 s (pág. 15)", "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf"}
  ]
 }

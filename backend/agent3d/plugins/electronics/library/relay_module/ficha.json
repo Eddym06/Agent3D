@@ -8,7 +8,7 @@
  "rest": 0,
  "exit": [1, 0, 0],
  "joined": [],
- "relay": {"min_V": 4.0, "coil_mA": 72, "idle_mA": 4, "active_low": true},
+ "relay": {"min_V": 3.75, "coil_mA": 71.4, "idle_mA": 4, "active_low": true},
  "props": {},
  "pins": {
   "VCC": {"role": "power", "at": [21.6, 2.54, 10.1], "min": 4.0, "max": 5.5},
@@ -22,6 +22,18 @@
   {"what": "Disparo", "value": "activo en bajo: hay módulos al revés o con puente", "assumed": true},
   {"what": "Bobina y reposo", "value": "72 mA activado y 4 mA en reposo, para una bobina de unos 70 ohmios", "assumed": true},
   {"what": "Contactos", "value": "0,05 ohmios cerrados; la placa del relé suele marcar 10 A", "assumed": true},
-  {"what": "Pines y peso", "value": "NO, COM, NC y VCC, GND, IN, como los módulos genéricos; 17 g", "assumed": true}
+  {"what": "Pines y peso", "value": "NO, COM, NC y VCC, GND, IN, como los módulos genéricos; 17 g", "assumed": true},
+  {"what": "Pin VCC", "value": "De tienda, no oficial: Alimentación positiva del módulo de relé de 5 VDC (pág. 3)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Pin GND", "value": "De tienda, no oficial: Masa / referencia negativa de alimentación (pág. 3)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Pin IN", "value": "De tienda, no oficial: Entrada de señal de control (activa en bajo en este módulo con optoacoplador; en el documento se etiqueta IN1) (pág. 4)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Pin COM", "value": "De tienda, no oficial: Borne común del contacto conmutado SPDT (1 Form C) (pág. 4)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Pin NO", "value": "De tienda, no oficial: Contacto normalmente abierto (abierto en reposo, unido a COM con la bobina energizada) (pág. 4)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Pin NC", "value": "De tienda, no oficial: Contacto normalmente cerrado (unido a COM en reposo, abierto con la bobina energizada) (pág. 4)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Cifra relay.coil_mA", "value": "Del fabricante: 71.4 mA (pág. 2)", "source": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf"},
+  {"what": "Cifra figures[2] (resistencia de contactos)", "value": "Del fabricante: 0.1 ohm (pág. 2)", "source": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf"},
+  {"what": "Cifra relay.active_low", "value": "De tienda, no oficial: True (pág. 3)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Cifra corriente de excitación del pin IN (módulo)", "value": "De tienda, no oficial: 15-20 mA (pág. 1)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Tiempos de operación y liberación de la bobina SRD (pág. 2)", "source": "https://www.handsontec.com/dataspecs/relay/SRD-05VDC-SL-C.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Disparo por nivel bajo en el módulo de 1 canal con optoacoplador (puente VCC/JD-VCC) (pág. 2)", "source": "https://handsontec.com/dataspecs/relay/1Ch-relay.pdf"}
  ]
 }

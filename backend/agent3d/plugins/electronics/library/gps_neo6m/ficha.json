@@ -23,6 +23,12 @@
  },
  "figures": [
   {"what": "Frases", "value": "GGA y RMC una vez por segundo a 9600, como salen de fábrica los módulos NEO-6M; sin configuración UBX ni antena", "assumed": true},
-  {"what": "Consumo y peso", "value": "45 mA y 12 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "45 mA y 12 g", "assumed": true},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación principal del chip NEO-6M (2,7–3,6 V; típico 3,0 V). Las placas GY-NEO6MV2 añaden regulador para aceptar 3,3–5 V (pág. 15)", "source": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf"},
+  {"what": "Pin TX", "value": "Del fabricante: Salida UART del módulo GPS (frases NMEA a 9600 baudios por defecto) (pág. 11)", "source": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa común (pines 10, 12, 13 y 24 del módulo LCC) (pág. 13)", "source": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf"},
+  {"what": "Cifra pins.VCC.min / max (chip NEO-6M)", "value": "Del fabricante: 2.7 a 3.6 (típico 3.0) V (pág. 15)", "source": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Protocolo NMEA 0183 v2.3 (compatible 3.0) por defecto a 9600 baudios con mensajes GSV, RMC, GSA, GGA, GLL, VTG, TXT (pág. 9)", "source": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Configuración de salida por defecto en especificación de protocolo u-blox 6: UBX+NMEA a 9600 baudios (pág. 210)", "source": "https://content.u-blox.com/sites/default/files/products/documents/u-blox6_ReceiverDescrProtSpec_%28GPS.G6-SW-10018%29_Public.pdf"}
  ]
 }

@@ -20,6 +20,15 @@
  "figures": [
   {"what": "Protocolo", "value": "reinicio, búsqueda de ROM, conversión y 9 bytes con CRC, según la hoja de Analog Devices, sin leerla ahora", "assumed": true},
   {"what": "Lo que no se simula", "value": "el tiempo de conversión (contesta al instante), las alarmas ni el modo parásito", "assumed": true},
-  {"what": "Consumo y peso", "value": "1 mA y 25 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "1 mA y 25 g", "assumed": true},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación externa opcional (VDD, 3,0–5,5 V); debe ir a masa en modo de alimentación parásita (pág. 2)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Pin DQ", "value": "Del fabricante: Entrada/salida de datos 1-Wire open-drain (pin 2 en TO-92); también alimenta en modo parásito. Requiere resistencia pull-up externa (~4,7 kΩ) (pág. 2)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Cifra pins.VCC.min / max", "value": "Del fabricante: 3.0 a 5.5 V (pág. 19)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Cifra props.temp", "value": "Del fabricante: -55 a +125 °C (pág. 1)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Cifra sensor.idle_mA", "value": "Del fabricante: 0.00075 typ / 0.001 max (standby); 1 typ / 1.5 max (active conversion / EEPROM write) mA (pág. 19)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Código de familia 1-Wire: 28h en el byte menos significativo del código ROM único de 64 bits (8 bits CRC + 48 bits serie + 8 bits familia) (pág. 6)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Comandos ROM: Search ROM [F0h], Read ROM [33h], Match ROM [55h], Skip ROM [CCh], Alarm Search [ECh] (pág. 10)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: CRC-8 de ROM y scratchpad (byte 8): polinomio X^8 + X^5 + X^4 + 1, inicialización en 0 (pág. 8)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Inicialización 1-Wire: pulso reset >= 480 µs en bajo; el DS18B20 espera 15–60 µs y responde con pulso de presencia de 60–240 µs (pág. 15)", "source": "https://cdn-shop.adafruit.com/datasheets/DS18B20.pdf"}
  ]
 }

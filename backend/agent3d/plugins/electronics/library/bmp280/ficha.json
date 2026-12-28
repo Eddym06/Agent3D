@@ -25,6 +25,21 @@
  "figures": [
   {"what": "Registros que lee la librería", "value": "identificación, doce coeficientes, presión y temperatura de 20 bits", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_BMP280_Library/master/Adafruit_BMP280.cpp"},
   {"what": "Coeficientes y fórmulas", "value": "los de ejemplo de la hoja de Bosch, sin leerla ahora; sin filtro, sobremuestreo ni ruido", "assumed": true},
-  {"what": "Consumo y peso", "value": "0,8 mA y 2 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "0,8 mA y 2 g", "assumed": true},
+  {"what": "Pin VCC", "value": "Del fabricante de la placa: Alimentación de la placa (regulador interno 3–5 VDC; el chip usa VDD 1,71–3,6 V y VDDIO 1,2–3,6 V)", "source": "https://learn.adafruit.com/adafruit-bmp280-barometric-pressure-plus-temperature-sensor-breakout/pinouts"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa común de alimentación y lógica (pines 1 y 7 del chip) (pág. 34)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Pin SCL", "value": "Del fabricante: Reloj serie I2C (pin SCK del chip, pin 4) (pág. 34)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Pin SDA", "value": "Del fabricante: Datos serie I2C bidireccional (pin SDI del chip, pin 3) (pág. 34)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Pin CSB", "value": "Del fabricante: Selección de chip / modo de interfaz (pin 2): a VDDIO selecciona I2C; si baja activa SPI hasta el siguiente reinicio (pág. 34)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Cifra sensor.address", "value": "Del fabricante: 0x76 (118) o 0x77 (119) (pág. 28)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Cifra props.temp", "value": "Del fabricante: -40 a +85 °C (pág. 7)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Cifra props.hpa", "value": "Del fabricante: 300 a 1100 hPa (pág. 7)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Cifra pins.VCC.min / max (chip VDD)", "value": "Del fabricante: 1.71 a 3.6 (VDD); 1.2 a 3.6 (VDDIO) V (pág. 7)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Cifra pins.VCC.min / max (placa Adafruit)", "value": "Del fabricante de la placa: 3 a 5 V", "source": "https://learn.adafruit.com/adafruit-bmp280-barometric-pressure-plus-temperature-sensor-breakout/pinouts"},
+  {"what": "Protocolo", "value": "Sin clasificar: Dirección I2C de 7 bits: 1110110 (0x76) con SDO=GND y 1110111 (0x77) con SDO=VDDIO; CSB debe estar en VDDIO para seleccionar I2C (pág. 28)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Chip ID en registro 0xD0 = 0x58; soft reset en 0xE0 escribiendo 0xB6 (pág. 24)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Doce coeficientes de calibración (dig_T1..T3, dig_P1..P9) en 0x88–0x9F (0xA0–0xA1 reservados) (pág. 21)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Registros de datos de 20 bits sin signo: presión en 0xF7–0xF9 y temperatura en 0xFA–0xFC (se recomienda lectura en ráfaga 0xF7–0xFC) (pág. 20)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Fórmulas de compensación oficiales en coma fija de 32/64 bits (sección 3.11.3) y en coma flotante double (apéndice 8.1) (pág. 44)", "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"}
  ]
 }

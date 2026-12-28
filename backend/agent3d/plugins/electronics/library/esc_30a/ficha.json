@@ -24,6 +24,19 @@
   {"what": "Señal y armado", "value": "pulsos de 1000 a 2000 µs; arma tras 0,5 s al mínimo: como los ESC con firmware de fábrica, sin pitidos", "assumed": true},
   {"what": "Corriente máxima y salida de 5 V", "value": "30 A y BEC lineal de hasta 2 A", "assumed": true},
   {"what": "Batería", "value": "2S o 3S; desde 6 V", "assumed": true},
-  {"what": "Peso y medidas", "value": "26 g y las del modelo", "assumed": true}
+  {"what": "Peso y medidas", "value": "26 g y las del modelo", "assumed": true},
+  {"what": "Pin VBAT", "value": "De tienda, no oficial: Cable rojo grueso de entrada positiva de batería (2–3S LiPo / 5–10 NiXX en manual A-OEM-30A) (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Pin GBAT", "value": "De tienda, no oficial: Cable negro grueso de entrada negativa de batería (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Pin GND", "value": "De tienda, no oficial: Masa del conector JR de tres hilos (unida a GBAT) (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Pin 5V", "value": "De tienda, no oficial: Salida regulada BEC de 5 V / 2 A para alimentar receptor o controlador (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Pin SIG", "value": "De tienda, no oficial: Señal PWM de acelerador en el conector JR (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Pin U", "value": "De tienda, no oficial: Salida trifásica al motor sin escobillas (fase 1) (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Pin V", "value": "De tienda, no oficial: Salida trifásica al motor sin escobillas (fase 2) (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Pin W", "value": "De tienda, no oficial: Salida trifásica al motor sin escobillas (fase 3) (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Cifra pins.5V.volts (BEC)", "value": "De tienda, no oficial: 5 V / 2 A V (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Cifra pins.VBAT.min / max", "value": "De tienda, no oficial: 2–3S LiPo (A-OEM-30A) o DC 6–16,8 V / 2–4S (RC-Timer 30A) V (pág. 1)", "source": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf"},
+  {"what": "Cifra mass_g", "value": "De tienda, no oficial: 25 g (A-OEM-30A) / 32 g (RC-Timer 30A) g (pág. 1)", "source": "https://myosuploads3.banggood.com/products/20220614/2022061401581730AESCmanual.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Protección de armado al encender, corte térmico, corte por pérdida de señal y calibración de rango de acelerador (máximo -> esperar 2 s -> mínimo) (pág. 3)", "source": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Velocidad máxima soportada: 210 000 RPM (2 polos), 70 000 RPM (6 polos), 35 000 RPM (12 polos) (pág. 1)", "source": "https://www.sarkanyellato.hu/wp-content/uploads/2011/10/RC-Timer-10.18.30.40A-ESC-Instruction.pdf"}
  ]
 }

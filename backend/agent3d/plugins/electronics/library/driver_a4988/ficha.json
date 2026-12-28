@@ -36,6 +36,22 @@
   {"what": "Tensiones y corriente", "value": "lógica de 3 a 5,5 V, motor de 8 a 35 V, cerca de 1 A por bobina sin disipador", "source": "https://www.pololu.com/product/1182"},
   {"what": "EN y SLP sueltos", "value": "EN activo y SLP despierto: la página no lo dice", "assumed": true},
   {"what": "Orden de los pines", "value": "el de los módulos tipo Pololu; comprueba el tuyo", "source": "https://www.pololu.com/product/1182"},
-  {"what": "Consumo y peso", "value": "8 mA y 3 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "8 mA y 3 g", "assumed": true},
+  {"what": "Pin MS1", "value": "Del fabricante: Selección de micropaso 1 con pull-down interno de 100 kΩ (pág. 7)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Pin MS2", "value": "Del fabricante: Selección de micropaso 2 con pull-down interno de 50 kΩ (pág. 7)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Pin MS3", "value": "Del fabricante: Selección de micropaso 3 con pull-down interno de 100 kΩ (pág. 7)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Pin RST", "value": "Del fabricante de la placa: Reinicio del traductor (flotante en la placa Pololu; suele puentearse con SLP si no se controla)", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Pin STEP", "value": "Del fabricante: Entrada de pulsos de paso: cada flanco de subida avanza un micropaso (pág. 7)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Pin DIR", "value": "Del fabricante: Entrada de dirección de giro (pág. 6)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Pin VMOT", "value": "Del fabricante de la placa: Alimentación de potencia del motor (VBB: 8 a 35 V en placa Pololu)", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Pin GND", "value": "Del fabricante de la placa: Masa de potencia", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Pin VDD", "value": "Del fabricante de la placa: Alimentación lógica (3 a 5,5 V)", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Pin GND2", "value": "Del fabricante de la placa: Masa lógica", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Cifra pins.VMOT.min / max", "value": "Del fabricante de la placa: 8 a 35 (chip VBB máx. 35 V) V", "source": "https://www.pololu.com/product/1182"},
+  {"what": "Cifra pins.VDD.min / max", "value": "Del fabricante: 3 a 5.5 (límite absoluto chip VDD: -0.3 a 5.5 V) V (pág. 2)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Cifra props.current.max", "value": "Del fabricante: ±2 A (chip) / ~1 A por fase sin disipador (placa Pololu) A (pág. 1)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Cifra stepdriver.idle_mA", "value": "Del fabricante: IDD máx 8 mA (fPWM < 50 kHz) / 5 mA (salidas off); IBB máx 4 mA (fPWM < 50 kHz) / 2 mA (salidas deshab.) mA (pág. 4)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Protocolo", "value": "Sin clasificar: Tabla de resolución de micropasos (MS1, MS2, MS3): LLL entero (2 Phase), HLL 1/2 (1-2 Phase), LHL 1/4 (W1-2 Phase), HHL 1/8 (2W1-2 Phase), HHH 1/16 (4W1-2 Phase) (pág. 6)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"},
+  {"what": "Protocolo", "value": "Sin clasificar: Resistencias pull-down internas: 100 kΩ en MS1 y MS3; 50 kΩ en MS2; tiempo mínimo de setup antes de STEP tD = 200 ns (pág. 7)", "source": "https://www.pololu.com/file/download/a4988_DMOS_microstepping_driver_with_translator.pdf?file_id=0J450"}
  ]
 }

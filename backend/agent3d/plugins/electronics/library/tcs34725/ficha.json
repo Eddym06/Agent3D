@@ -28,6 +28,17 @@
  "figures": [
   {"what": "Registros que usa la librería", "value": "identificación 0x44, integración, ganancia y cuatro canales de 16 bits", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_TCS34725/master/Adafruit_TCS34725.cpp"},
   {"what": "Cuentas por lux", "value": "aproximadas: sirven para comparar colores, no para medir lux ni temperatura de color", "assumed": true},
-  {"what": "Consumo y peso", "value": "0,4 mA y 2 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "0,4 mA y 2 g", "assumed": true},
+  {"what": "Pin LED", "value": "Del fabricante de la placa: Control del LED blanco de iluminación de la placa: poner a nivel bajo (GND) para apagarlo", "source": "https://learn.adafruit.com/adafruit-color-sensors/assembly-and-wiring"},
+  {"what": "Pin INT", "value": "Del fabricante: Salida de interrupción open-drain activa en nivel bajo (pin 5 del chip) (pág. 6)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Pin SDA", "value": "Del fabricante: Datos serie I2C bidireccional (pin 6 del chip) (pág. 6)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Pin SCL", "value": "Del fabricante: Reloj serie I2C (pin 2 del chip) (pág. 6)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Pin 3V3", "value": "Del fabricante: Alimentación/salida de 3,3 V de la placa (pin VDD del chip: 2,7–3,6 V para TCS34725) (pág. 8)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa de alimentación y referencia (pin 3 del chip) (pág. 6)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Pin VIN", "value": "Del fabricante de la placa: Entrada de alimentación de la placa (cableada a 5V de Arduino en la guía de Adafruit; el chip solo admite 2,7–3,6 V)", "source": "https://learn.adafruit.com/adafruit-color-sensors/assembly-and-wiring"},
+  {"what": "Cifra sensor.address", "value": "Del fabricante: 0x29 (41) (pág. 35)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Cifra pins.VIN.min / max (chip VDD)", "value": "Del fabricante: 2.7 a 3.6 (abs max 3.8) V (pág. 8)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Tiempo de integración: Integration Time = 2,4 ms × (256 − ATIME); cuentas máx. = (256 − ATIME) × 1024 hasta 65535 (pág. 24)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Frecuencia I2C hasta 400 kHz (fast mode) (pág. 11)", "source": "https://look.ams-osram.com/m/7ec5bcc3e40679be/original/TCS3472-DS000390.pdf"}
  ]
 }

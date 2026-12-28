@@ -24,6 +24,12 @@
  },
  "figures": [
   {"what": "Orden de la cinta", "value": "R1 a R4 y C1 a C4, de izquierda a derecha visto de frente: el habitual de los teclados de membrana", "assumed": true},
-  {"what": "Peso y medidas", "value": "8 g y las del modelo", "assumed": true}
+  {"what": "Peso y medidas", "value": "8 g y las del modelo", "assumed": true},
+  {"what": "Cifra capacidad eléctrica máxima", "value": "Del fabricante: 24 VDC, 30 mA (pág. 1)", "source": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf"},
+  {"what": "Cifra size (teclado + cable)", "value": "Del fabricante: 69 x 76 mm (teclado), 20 x 88 mm (cable) mm (pág. 1)", "source": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf"},
+  {"what": "Cifra temperatura de operación", "value": "Del fabricante: 0 to 50 °C (pág. 1)", "source": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf"},
+  {"what": "Cifra mass_g (envío en tienda)", "value": "De tienda, no oficial: 30 g", "source": "https://handsontec.com/index.php/product/4x4-matrix-membrance-keypad/"},
+  {"what": "Cifra rebote y vida útil", "value": "De tienda, no oficial: ≤5 ms; 1 millón de pulsaciones", "source": "https://handsontec.com/index.php/product/4x4-matrix-membrance-keypad/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Barrido de matriz 4x4 por filas y columnas sin alimentación externa (pág. 2)", "source": "https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf"}
  ]
 }

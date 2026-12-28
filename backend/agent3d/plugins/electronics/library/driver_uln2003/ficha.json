@@ -27,6 +27,19 @@
   {"what": "Canales", "value": "cada entrada en alto pone su salida a masa; hasta 500 mA, según la hoja del ULN2003A, sin leerla ahora", "assumed": true},
   {"what": "Margen de tensión y consumo", "value": "de 4 a 12 V; 3 mA sin bobinas", "assumed": true},
   {"what": "Pines", "value": "IN1 a IN4, GND, VCC y el conector de cinco del motor: la disposición es la de módulos genéricos", "assumed": true},
-  {"what": "Peso", "value": "7 g", "assumed": true}
+  {"what": "Peso", "value": "7 g", "assumed": true},
+  {"what": "Pin IN1", "value": "Del fabricante: Entrada Darlington canal 1 (resistor serie de base 2,7 kΩ para TTL / CMOS 5 V) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin IN2", "value": "Del fabricante: Entrada Darlington canal 2 (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin IN3", "value": "Del fabricante: Entrada Darlington canal 3 (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin IN4", "value": "Del fabricante: Entrada Darlington canal 4 (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa común (emisor del array Darlington) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin VCC", "value": "Del fabricante: Alimentación positiva para las bobinas del motor (hasta 50 V en el chip ULN2003A; típicamente 5 V en placas para 28BYJ-48) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin OUT1", "value": "Del fabricante: Salida colector abierto canal 1 (hasta 500 mA por canal) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin OUT2", "value": "Del fabricante: Salida colector abierto canal 2 (hasta 500 mA por canal) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin OUT3", "value": "Del fabricante: Salida colector abierto canal 3 (hasta 500 mA por canal) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin OUT4", "value": "Del fabricante: Salida colector abierto canal 4 (hasta 500 mA por canal) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Pin COM", "value": "Del fabricante: Cátodo común de los diodos de protección contra cargas inductivas (clamp diodes) (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Cifra pins.VCC.max (chip ULN2003A)", "value": "Del fabricante: 50 V (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"},
+  {"what": "Cifra figures[Canales] (corriente por salida)", "value": "Del fabricante: 500 mA (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf"}
  ]
 }

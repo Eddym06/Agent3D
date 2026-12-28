@@ -18,6 +18,14 @@
   {"what": "Carrera, fuerza y peso", "value": "10 mm, 5 N y 35 g, según la tienda que citó el diseño, sin comprobar ahora", "assumed": true},
   {"what": "Resistencia de la bobina", "value": "40 ohmios (300 mA a 12 V)", "assumed": true},
   {"what": "Tensión con la que tira", "value": "9 V; suelta por debajo de 3,6 V", "assumed": true},
-  {"what": "Sentido", "value": "sale 10 mm al activarse; hay variantes que tiran hacia dentro", "assumed": true}
+  {"what": "Sentido", "value": "sale 10 mm al activarse; hay variantes que tiran hacia dentro", "assumed": true},
+  {"what": "Pin M1", "value": "De tienda, no oficial: Uno de los dos cables desnudos de la bobina de 12 V DC (cable de 18 cm; solenoide sin polaridad de bobina).", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"},
+  {"what": "Pin M2", "value": "De tienda, no oficial: Segundo cable desnudo de la bobina de 12 V DC.", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"},
+  {"what": "Cifra solenoid.volts", "value": "De tienda, no oficial: 12 V DC", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"},
+  {"what": "Cifra solenoid.ohms (corriente nominal implícita)", "value": "De tienda, no oficial: 40 Ω (calculado: 12 V / 300 mA) Ω", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"},
+  {"what": "Cifra solenoid.stroke_mm", "value": "De tienda, no oficial: 10 mm", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"},
+  {"what": "Cifra solenoid.force_N", "value": "De tienda, no oficial: 5 N", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"},
+  {"what": "Cifra size (cuerpo y émbolo)", "value": "De tienda, no oficial: Cuerpo 30 × 13 × 15 mm; émbolo Ø6 × 60 mm; 2 taladros M3 (Ø3 mm) mm", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Uso intermitente: activar solo unos segundos seguidos para evitar sobrecalentamiento", "source": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/"}
  ]
 }

@@ -21,6 +21,15 @@
   {"what": "Hilos y orden de giro", "value": "antihorario: amarillo+naranja, amarillo+rosa, rosa+azul, azul+naranja; rojo común", "source": "https://cookierobotics.com/042/"},
   {"what": "Pasos", "value": "32 por vuelta del rotor y reductora 1/64, que dan 2048; la relación real suele ser 63,68", "source": "https://cookierobotics.com/042/"},
   {"what": "Bobina, par y ritmo", "value": "50 ohmios, 34 mN·m y hasta 700 pasos enteros por segundo", "assumed": true},
-  {"what": "Peso y medidas", "value": "34 g y las del modelo", "assumed": true}
+  {"what": "Peso y medidas", "value": "34 g y las del modelo", "assumed": true},
+  {"what": "Cifra name (tensión nominal)", "value": "Del fabricante: 5 V DC (pág. 1)", "source": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf"},
+  {"what": "Cifra stepper.torque_Nm", "value": "Del fabricante: >0.0343 N·m (pág. 1)", "source": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf"},
+  {"what": "Cifra stepper.max_hz", "value": "Del fabricante: >600 (in-traction) / >1000 (out-traction) Hz (pág. 1)", "source": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf"},
+  {"what": "Cifra stepper.steps (relación de reducción)", "value": "Del fabricante: 1/64, Stride Angle 5.625°/64 (4096 medios pasos; 2048 pasos enteros con relación 1:64) pasos/vuelta (pág. 1)", "source": "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf"},
+  {"what": "Cifra stepper.steps (confirmación 4096 medios pasos en librería)", "value": "Del fabricante de la placa: 4096 medios pasos/vuelta (pág. 5)", "source": "https://www.gotronic.fr/pj2-manuel-utilisateur-4140.pdf"},
+  {"what": "Cifra stepper.steps (despiece real de engranajes)", "value": "De tienda, no oficial: 2048 pasos enteros/vuelta (con relación 1/64 medida)", "source": "https://cookierobotics.com/042/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Secuencia full-step (dos bobinas activas) en sentido antihorario", "source": "https://cookierobotics.com/042/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Secuencia wave drive (una bobina activa) en sentido antihorario", "source": "https://cookierobotics.com/042/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Secuencia half-step de 8 estados (64 medios pasos por vuelta del rotor, 4096 por vuelta del eje con reductora 1:64)", "source": "https://cookierobotics.com/042/"}
  ]
 }

@@ -22,6 +22,7 @@
   {"what": "Carga", "value": "4,2 V y 1 A con la resistencia de fábrica (1,2 kΩ)", "assumed": true},
   {"what": "Entrada", "value": "de 4,5 a 5,5 V", "assumed": true},
   {"what": "Simplificación", "value": "IN-, B- y OUT- van unidos; el real los separa con su protección", "assumed": true},
-  {"what": "Peso", "value": "3 g", "assumed": true}
+  {"what": "Peso", "value": "3 g", "assumed": true},
+  {"what": "Protocolo", "value": "Sin clasificar: Terminación automática C/10 y estados de los LED indicadores (pág. 1)", "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf"}
  ]
 }

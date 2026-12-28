@@ -24,6 +24,17 @@
  "figures": [
   {"what": "Celda LiPo", "value": "de 3,0 a 4,2 V; 1000 mAh y 0,012 ohmios", "assumed": true},
   {"what": "Conector de equilibrado", "value": "B0 negativo, B1 punto medio, B2 positivo; aquí B1 no da tensión", "assumed": true},
-  {"what": "Peso", "value": "55 g", "assumed": true}
+  {"what": "Peso", "value": "55 g", "assumed": true},
+  {"what": "Pin POS", "value": "Del fabricante de la placa: Terminal positivo principal de descarga del paquete 2S (7,4 V nominal, 8,4 V recién cargada) (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Pin NEG", "value": "Del fabricante de la placa: Terminal negativo principal de descarga del paquete 2S (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Pin B0", "value": "Del fabricante de la placa: Pin de equilibrado negativo (conector JST-XH de carga/equilibrado, no detallado pin a pin en el PDF de SparkFun) (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Pin B1", "value": "Del fabricante de la placa: Pin de equilibrado intermedio entre celdas (conector JST-XH; no detallado pin a pin en el PDF de SparkFun) (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Pin B2", "value": "Del fabricante de la placa: Pin de equilibrado positivo total del paquete (conector JST-XH; no detallado pin a pin en el PDF de SparkFun) (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Cifra battery.cells.lipo.volts (paquete 2S)", "value": "Del fabricante de la placa: 7,4 V (2 celdas en serie = 3,7 V/celda) V (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Cifra battery.cells.lipo.mAh", "value": "Del fabricante de la placa: 1000 mAh (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Cifra descarga continua (C-rating)", "value": "Del fabricante de la placa: 25C (25 A continuos) C (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Cifra mass_g", "value": "Del fabricante de la placa: 85 g (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Cifra size", "value": "Del fabricante de la placa: [70, 35, 18] mm (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Advertencia: sin circuito de protección integrado y requiere cargador de 2 celdas (pág. 2)", "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1149/PRT-11855_Web.pdf"}
  ]
 }

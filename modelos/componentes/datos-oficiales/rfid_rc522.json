@@ -1,0 +1,127 @@
+{
+  "tipo": "rfid_rc522",
+  "pines": [
+    {
+      "nombre": "SDA",
+      "que_es": "Selección de esclavo SPI (NSS/CS), o SDA en I2C / RX en UART",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "The module can supports I2C, SPI and UART ... SDA for IIC and Rx during UART",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "SCK",
+      "que_es": "Reloj serie SPI",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "Communication : SPI, I2C protocol, UART Maximum Data Rate: 10Mbps",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "MOSI",
+      "que_es": "Entrada de datos SPI maestro-a-esclavo",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "Communication : SPI, I2C protocol, UART Maximum Data Rate: 10Mbps",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "MISO",
+      "que_es": "Salida de datos SPI esclavo-a-maestro (o SCL en I2C / TX en UART)",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "5 MISO/SCL/Tx MISO pin when used for SPI communication, acts as SCL for I2C",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "IRQ",
+      "que_es": "Salida de interrupción para avisar al host cuando entra una tarjeta en rango",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "4 IRQ Interrupt pin – used to wake up the module when a device comes into range",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común del sistema",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "3 Ground Connected to Ground of system",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "RST",
+      "que_es": "Reinicio duro o apagado (NRSTPD en el chip MFRC522)",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "2 RST Reset pin – used to reset or power down the module",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "3V3",
+      "que_es": "Alimentación 2,5–3,6 V (típico 3,3 V); nunca conectar a 5 V",
+      "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+      "cita": "VDDA analog supply voltage 2.5 3.3 3.6 V | VDDD digital supply voltage 2.5 3.3 3.6 V | VDD(TVDD) TVDD supply voltage 2.5 3.3 3.6 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.3V3.min / max",
+      "valor_ficha": "2.5 a 3.6",
+      "valor_fuente": "2.5 a 3.6 (típico 3.3)",
+      "unidad": "V",
+      "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+      "cita": "VDDA 2.5 3.3 3.6 V | VDDD 2.5 3.3 3.6 V | VDD(TVDD) 2.5 3.3 3.6 V",
+      "pagina": 2,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 26,
+      "valor_fuente": "13–26 mA (módulo RC522); en chip: IDDD 6.5 típ / 9 máx, IDDA 7 típ / 10 máx, IDD(TVDD) 60 típ / 100 máx (onda continua)",
+      "unidad": "mA",
+      "url": "https://components101.com/wireless/rc522-rfid-module",
+      "cita": "Current Consumption: 13-26mA",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 8,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en las fuentes consultadas",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Frecuencia 13,56 MHz, ISO/IEC 14443 A / MIFARE y NTAG; SPI hasta 10 Mbit/s",
+      "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+      "cita": "13.56 MHz. The MFRC522 reader supports ISO/IEC 14443 A/MIFARE and NTAG. ... SPI up to 10 Mbit/s",
+      "pagina": 1
+    },
+    {
+      "dato": "Buffer FIFO de 64 bytes (FIFODataReg 09h, FIFOLevelReg 0Ah), registro de comandos CommandReg 01h y coprocesador CRC",
+      "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+      "cita": "FIFO buffer handles 64 byte send and receive ... CRC coprocessor ... 01h CommandReg starts and stops command execution ... 09h FIFODataReg input and output of 64 byte FIFO buffer",
+      "pagina": 36
+    },
+    {
+      "dato": "Power-down por pin NRSTPD ≤ 5 µA y soft power-down ≤ 10 µA",
+      "url": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf",
+      "cita": "hard power-down; pin NRSTPD set LOW - - 5 µA | soft power-down; RF level detector on - - 10 µA",
+      "pagina": 3
+    }
+  ],
+  "discrepancias": [
+    "sensor.idle_mA en ficha es 26 mA (coincide con el máximo del rango típico de módulo 13–26 mA citado en tiendas), pero en la hoja de NXP el chip MFRC522 en modo Idle/power-down consume ≤ 10 µA (soft) o ≤ 5 µA (hard), y con transmisor RF en onda continua hasta 60 mA típicos / 100 mA máx. en TVDD."
+  ],
+  "no_encontrado": [
+    "mass_g (8 g) y size (40,0 × 68,9 × 5,5 mm) del módulo RC522 genérico."
+  ]
+}

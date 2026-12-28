@@ -25,6 +25,10 @@
   {"what": "Reducción y pulsos", "value": "100:1 y 7 pulsos por vuelta del motor: 2800 flancos por vuelta del eje de salida", "assumed": true},
   {"what": "Orden de los pines", "value": "M1, GND, A, B, VCC, M2. Es el de tienda; hay genéricos con GND y VCC al revés", "assumed": true},
   {"what": "Encoder", "value": "de 3,3 a 5 V y 10 mA; A adelanta a B cuando M1 está por encima de M2; las salidas dan la tensión de VCC", "assumed": true},
-  {"what": "Inercia, medidas y peso", "value": "500 g·cm² en el eje de salida, 12 g y las medidas del tamaño N20", "assumed": true}
+  {"what": "Inercia, medidas y peso", "value": "500 g·cm² en el eje de salida, 12 g y las medidas del tamaño N20", "assumed": true},
+  {"what": "Cifra motor.rpm (HP 6V 100:1, #5164)", "value": "Del fabricante: 310 RPM", "source": "https://www.pololu.com/product/5164"},
+  {"what": "Cifra motor.encoder.ppr", "value": "Del fabricante: 12 CPR (flancos totales de ambos canales por vuelta del motor = 3 pulsos/canal) CPR", "source": "https://www.pololu.com/product/4761"},
+  {"what": "Cifra pins.VCC (min/max)", "value": "Del fabricante: [2.7, 18.0] V", "source": "https://www.pololu.com/product/4761"},
+  {"what": "Protocolo", "value": "Sin clasificar: Salidas A y B en cuadratura digital con pull-up de 10 kΩ a VCC y comparadores con histéresis", "source": "https://www.pololu.com/product/4761"}
  ]
 }

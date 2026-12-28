@@ -18,6 +18,14 @@
  "figures": [
   {"what": "KV, resistencia y corriente en vacío", "value": "1000 rpm/V, 90 miliohmios y 0,5 A: los habituales de un A2212", "assumed": true},
   {"what": "Inercia y peso", "value": "120 g·cm² y 52 g", "assumed": true},
-  {"what": "Medidas", "value": "las del modelo", "assumed": true}
+  {"what": "Medidas", "value": "las del modelo", "assumed": true},
+  {"what": "Pin U", "value": "De tienda, no oficial: Una de las tres fases trifásicas del motor (conector banana macho de 3.5 mm dorado; el orden U/V/W es arbitrario, intercambiar dos invierte el giro). (pág. 2)", "source": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf"},
+  {"what": "Pin V", "value": "De tienda, no oficial: Segunda fase trifásica del motor (conector banana macho de 3.5 mm dorado). (pág. 2)", "source": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf"},
+  {"what": "Pin W", "value": "De tienda, no oficial: Tercera fase trifásica del motor (conector banana macho de 3.5 mm dorado). (pág. 2)", "source": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf"},
+  {"what": "Cifra brushless.volts", "value": "De tienda, no oficial: 2 - 3 Li-Poly (7.4 - 11.1 V) V (pág. 1)", "source": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf"},
+  {"what": "Cifra brushless.kv", "value": "De tienda, no oficial: 1000 RPM/V (pág. 1)", "source": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf"},
+  {"what": "Cifra brushless.ohms", "value": "De tienda, no oficial: 0.09 Ω (pág. 1)", "source": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf"},
+  {"what": "Cifra mass_g", "value": "De tienda, no oficial: 52.7 g (pág. 1)", "source": "https://www.rhydolabz.com/documents/26/BLDC_A2212_13T.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Control mediante variador ESC trifásico (3 conectores banana de 3.5 mm); rango de batería 2-3S LiPo", "source": "https://hub360.cc/shop/0592-brushless-motor-a2212-1000kv-12400"}
  ]
 }

@@ -22,6 +22,15 @@
  "figures": [
   {"what": "Celda 18650", "value": "de 3,0 a 4,2 V, 2600 mAh y 0,07 ohmios: cada marca y modelo da las suyas", "assumed": true},
   {"what": "Cables", "value": "rojo positivo, negro negativo", "assumed": true},
-  {"what": "Peso", "value": "110 g con las dos celdas", "assumed": true}
+  {"what": "Peso", "value": "110 g con las dos celdas", "assumed": true},
+  {"what": "Pin NEG", "value": "De tienda, no oficial: Cable negro negativo del portapilas de 2 celdas 18650 en serie (pág. 1)", "source": "https://www.handsontec.com/dataspecs/accessory/18650%20x2%20holder.pdf"},
+  {"what": "Cifra battery.cells.liion.volts", "value": "Del fabricante: 3.7 V (pág. 2)", "source": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf"},
+  {"what": "Cifra battery.cells.liion.curve[5][1] (tensión de carga máxima)", "value": "Del fabricante: 4.2 V (pág. 2)", "source": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf"},
+  {"what": "Cifra battery.cells.liion.curve[0][1] (tensión de corte de descarga)", "value": "Del fabricante: 2.75 V (pág. 2)", "source": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf"},
+  {"what": "Cifra battery.cells.liion.mAh", "value": "Del fabricante: 2600 mAh (pág. 2)", "source": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf"},
+  {"what": "Cifra battery.cells.liion.ohms[1] (impedancia interna inicial)", "value": "Del fabricante: 0.1 ohm (pág. 3)", "source": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf"},
+  {"what": "Cifra corriente de carga estándar / máxima (por celda)", "value": "Del fabricante: 1300 / 2600 mA (pág. 2)", "source": "https://www.batteryspace.com/prod-specs/ICR18650-26F.pdf"},
+  {"what": "Cifra size (portapilas sin cables)", "value": "Del fabricante de la placa: 76 × 39 mm (HandsonTec) / 74,5 × 40,8 × 17,7 mm (SparkFun) mm", "source": "https://www.sparkfun.com/battery-holder-2x18650-wire-leads.html"},
+  {"what": "Protocolo", "value": "Sin clasificar: El portapilas comercial viene cableado en serie (no en paralelo) (pág. 1)", "source": "https://www.handsontec.com/dataspecs/accessory/18650%20x2%20holder.pdf"}
  ]
 }

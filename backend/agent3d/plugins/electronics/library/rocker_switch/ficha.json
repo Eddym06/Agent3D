@@ -14,6 +14,9 @@
  },
  "figures": [
   {"what": "Valores", "value": "3 A; 50 mOhm cerrado, los corrientes en este tamaño", "assumed": true},
-  {"what": "Medidas y peso", "value": "las del modelo, 2,5 g", "assumed": true}
+  {"what": "Medidas y peso", "value": "las del modelo, 2,5 g", "assumed": true},
+  {"what": "Cifra figures[0] (corriente nominal)", "value": "Del fabricante: 6 A 250 VAC / 10 A 125 VAC (KCD1); 3 A 250 VAC / 6 A 125 VAC (KCD5) A (pág. 2)", "source": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf"},
+  {"what": "Cifra vida útil eléctrica", "value": "Del fabricante: 10000 ciclos (pág. 1)", "source": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf"},
+  {"what": "Cifra resistencia de aislamiento", "value": "Del fabricante: ≥100 MΩ (pág. 1)", "source": "https://www.ncr.hk/uploads/Switches/Rocker_Switch/KCD1-101F.pdf"}
  ]
 }

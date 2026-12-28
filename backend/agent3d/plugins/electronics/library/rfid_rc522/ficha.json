@@ -26,6 +26,16 @@
  "figures": [
   {"what": "Registros y órdenes", "value": "FIFO, CRC, REQA, anticolisión, selección y alto, según la hoja del MFRC522 de NXP, sin leerla ahora", "assumed": true},
   {"what": "Tarjeta", "value": "MIFARE Classic de 1 K con número de 4 bytes", "assumed": true},
-  {"what": "Consumo y peso", "value": "26 mA y 8 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "26 mA y 8 g", "assumed": true},
+  {"what": "Pin SDA", "value": "De tienda, no oficial: Selección de esclavo SPI (NSS/CS), o SDA en I2C / RX en UART", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Pin SCK", "value": "De tienda, no oficial: Reloj serie SPI", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Pin MOSI", "value": "De tienda, no oficial: Entrada de datos SPI maestro-a-esclavo", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Pin MISO", "value": "De tienda, no oficial: Salida de datos SPI esclavo-a-maestro (o SCL en I2C / TX en UART)", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Pin IRQ", "value": "De tienda, no oficial: Salida de interrupción para avisar al host cuando entra una tarjeta en rango", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Pin GND", "value": "De tienda, no oficial: Masa común del sistema", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Pin RST", "value": "De tienda, no oficial: Reinicio duro o apagado (NRSTPD en el chip MFRC522)", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Cifra sensor.idle_mA", "value": "De tienda, no oficial: 13–26 mA (módulo RC522); en chip: IDDD 6.5 típ / 9 máx, IDDA 7 típ / 10 máx, IDD(TVDD) 60 típ / 100 máx (onda continua) mA", "source": "https://components101.com/wireless/rc522-rfid-module"},
+  {"what": "Protocolo", "value": "Sin clasificar: Frecuencia 13,56 MHz, ISO/IEC 14443 A / MIFARE y NTAG; SPI hasta 10 Mbit/s (pág. 1)", "source": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Buffer FIFO de 64 bytes (FIFODataReg 09h, FIFOLevelReg 0Ah), registro de comandos CommandReg 01h y coprocesador CRC (pág. 36)", "source": "https://raw.githubusercontent.com/CoreElectronics/CE-PiicoDev-RFID-Module/main/Documents/MFRC522.pdf"}
  ]
 }

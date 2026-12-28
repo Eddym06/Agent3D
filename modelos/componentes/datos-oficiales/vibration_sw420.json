@@ -1,0 +1,88 @@
+{
+  "tipo": "vibration_sw420",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Pin 1: alimentación DC (3,3 a 5 V)",
+      "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+      "cita": "Diagrama 'Pin Function Assignment': VCC | GND | DO (con serigrafía VCC GND DO en el reverso de la PCB)",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Pin 2: masa / referencia negativa",
+      "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+      "cita": "Diagrama 'Pin Function Assignment': VCC | GND | DO (con serigrafía VCC GND DO en el reverso de la PCB)",
+      "pagina": 2,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "DO",
+      "que_es": "Pin 3: salida digital del comparador LM393 (LOW en reposo, HIGH al detectar vibración)",
+      "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+      "cita": "When there is no vibration this module gives logic LOW output. When it feels vibration then output of this module goes to logic HIGH.",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / pins.VCC.max",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [3.3, 5.0],
+      "unidad": "V",
+      "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+      "cita": "Operating Voltage: (3.3~5)Vdc.",
+      "pagina": 1,
+      "origen": "tienda"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 10,
+      "valor_fuente": 15,
+      "unidad": "mA",
+      "url": "https://components101.com/sensors/sw-420-vibration-sensor-module",
+      "cita": "Operating Current: 15mA",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "LM393 Total Supply Current (chip comparador solo)",
+      "valor_ficha": 10,
+      "valor_fuente": "1 to 2.5",
+      "unidad": "mA",
+      "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+      "cita": "Family Comparison Table — LM393: Total Supply Current (5V to 36V max) 1 to 2.5 mA",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (PCB sin pines)",
+      "valor_ficha": [14.0, 41.1, 7.5],
+      "valor_fuente": "32 x 14 mm",
+      "unidad": "mm",
+      "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+      "cita": "Module Dimension: 32mm x 14mm.",
+      "pagina": 1,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Contacto normalmente cerrado (NC) y lectura por duración de pulso en Arduino",
+      "url": "https://handsontec.com/dataspecs/sensor/Vibration%20Sensor.pdf",
+      "cita": "Default Output: Normally Close (NC). Output: Digital D0. ... long measurement=pulseIn (vibr_Pin, HIGH); //wait for the pin to get HIGH and returns measurement",
+      "pagina": 1
+    }
+  ],
+  "discrepancias": [
+    "La ficha pone VCC máx. 5,5 V, mientras que HandsonTec SSR1064 y Components101 especifican 3,3–5 V DC.",
+    "La ficha estima 10 mA de consumo; Components101 indica 15 mA de corriente de operación (el comparador LM393 solo consume 1–2,5 mA)."
+  ],
+  "no_encontrado": [
+    "Hoja de datos de fabricante original del interruptor de vibración SW-420.",
+    "Peso exacto en gramos (4 g en la ficha).",
+    "Duración típica de pulso y sensibilidad mecánica en g del muelle SW-420."
+  ]
+}

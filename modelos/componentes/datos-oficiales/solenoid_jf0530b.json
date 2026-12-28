@@ -1,0 +1,90 @@
+{
+  "tipo": "solenoid_jf0530b",
+  "pines": [
+    {
+      "nombre": "M1",
+      "que_es": "Uno de los dos cables desnudos de la bobina de 12 V DC (cable de 18 cm; solenoide sin polaridad de bobina).",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Cable Length: 18 cm | Connection type: Bare wire",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "M2",
+      "que_es": "Segundo cable desnudo de la bobina de 12 V DC.",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Cable Length: 18 cm | Connection type: Bare wire",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "solenoid.volts",
+      "valor_ficha": 12,
+      "valor_fuente": 12,
+      "unidad": "V DC",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Rated Voltage: DC 12V",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "solenoid.ohms (corriente nominal implícita)",
+      "valor_ficha": 40,
+      "valor_fuente": "40 Ω (calculado: 12 V / 300 mA)",
+      "unidad": "Ω",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Rated Voltage: DC 12V | Rated Current: 300 mA",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "solenoid.stroke_mm",
+      "valor_ficha": 10,
+      "valor_fuente": 10,
+      "unidad": "mm",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Force&Stroke: 5 N/10 mm",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "solenoid.force_N",
+      "valor_ficha": 5,
+      "valor_fuente": 5,
+      "unidad": "N",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Force: 5N / 0.5Kg / 1.1LB",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "size (cuerpo y émbolo)",
+      "valor_ficha": [16.0, 29.0, 60.3],
+      "valor_fuente": "Cuerpo 30 × 13 × 15 mm; émbolo Ø6 × 60 mm; 2 taladros M3 (Ø3 mm)",
+      "unidad": "mm",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Body Size: 30 x 13 x 15 mm (L*W*H) | Plunger Bar Size(Dia.xL): 6 x 60 mm | Mounting Hole Diameter: 3 mm",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Uso intermitente: activar solo unos segundos seguidos para evitar sobrecalentamiento",
+      "url": "https://makerselectronics.com/product/jf-0530b-linear-solenoid-push-type-12v-300ma-10mm-5n/",
+      "cita": "Warning: solenoids should only be activated for a few seconds at a time to avoid overheating!",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "No se encontró discrepancia en tensión (12 V), corriente (300 mA), carrera (10 mm) ni fuerza (5 N) respecto a la ficha de tienda.",
+    "La tienda indica ancho de cuerpo de 13 mm (30 × 13 × 15 mm), mientras que size[0] de la ficha es 16.0 mm (incluyendo probablemente pestañas de montaje)."
+  ],
+  "no_encontrado": [
+    "Hoja de datos oficial del fabricante (JF-0530B es un solenoide genérico).",
+    "mass_g (35 g en la ficha): no figura en makerselectronics.com.",
+    "solenoid.pull_V (9 V) y tensión de soltado (3.6 V): no aparecen en makerselectronics.com."
+  ]
+}

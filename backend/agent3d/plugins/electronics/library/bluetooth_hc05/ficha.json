@@ -22,6 +22,16 @@
  },
  "figures": [
   {"what": "Puerto", "value": "9600 8N1, el de fábrica; sin comandos AT ni emparejamiento: se da por conectado", "assumed": true},
-  {"what": "Consumo y peso", "value": "30 mA y 4 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "30 mA y 4 g", "assumed": true},
+  {"what": "Pin STATE", "value": "De tienda, no oficial: Salida de estado conectada al LED de la placa para indicar si el enlace Bluetooth está activo", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Pin RXD", "value": "De tienda, no oficial: Entrada de datos serie UART (el módulo genérico usa lógica de 3,3 V)", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Pin TXD", "value": "De tienda, no oficial: Salida de datos serie UART", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Pin GND", "value": "De tienda, no oficial: Masa común del sistema", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Pin VCC", "value": "De tienda, no oficial: Alimentación de la placa breakout (4 V a 6 V, típicamente +5 V)", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Pin EN", "value": "De tienda, no oficial: Enable / Key: alterna entre modo datos (bajo, por defecto) y modo comandos AT (alto)", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Cifra pins.VCC.min / max", "value": "De tienda, no oficial: 4 a 6 (típico +5 V) V", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Cifra sensor.idle_mA", "value": "De tienda, no oficial: 30 mA", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Cifra sensor.baud", "value": "De tienda, no oficial: 9600 (modo datos, 8N1); 38400 (modo AT, 8N1) baudios", "source": "https://components101.com/wireless/hc-05-bluetooth-module"},
+  {"what": "Protocolo", "value": "Sin clasificar: Configuración de fábrica: nombre HC-05, contraseña 1234 o 0000, modo datos 9600 8N1, modo AT 38400 8N1", "source": "https://components101.com/wireless/hc-05-bluetooth-module"}
  ]
 }

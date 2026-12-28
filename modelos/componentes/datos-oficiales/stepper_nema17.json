@@ -1,0 +1,132 @@
+{
+  "tipo": "stepper_nema17",
+  "pines": [
+    {
+      "nombre": "A+",
+      "que_es": "Terminal A de la primera bobina (hilo negro en MotionKing y HandsonTec).",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "Wiring Diagram: BI-POLAR(4LEADS): BLK 黑 A, GRN 绿 Ā",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "A-",
+      "que_es": "Terminal Ā de la primera bobina (hilo verde en MotionKing y HandsonTec).",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "Wiring Diagram: BI-POLAR(4LEADS): BLK 黑 A, GRN 绿 Ā",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "B+",
+      "que_es": "Terminal B de la segunda bobina (hilo rojo en MotionKing y HandsonTec).",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "Wiring Diagram: BI-POLAR(4LEADS): RED 红 B, BLU 蓝 B̄",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "B-",
+      "que_es": "Terminal B̄ de la segunda bobina (hilo azul en MotionKing y HandsonTec).",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "Wiring Diagram: BI-POLAR(4LEADS): RED 红 B, BLU 蓝 B̄",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "stepper.steps",
+      "valor_ficha": 200,
+      "valor_fuente": "1.8° (200 pasos/vuelta)",
+      "unidad": "pasos/vuelta",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "17HS4401 | Step Angle (deg): 1.8 | Motor Length (mm): 40 | Rated Current (A): 1.7 | Phase Resistance (ohm): 1.5 | Phase Inductance (mH): 2.8 | Holding Torque (N.cm Min): 40 | Detent Torque (N.cm Max): 2.2 | Rotor Inertia (g.cm²): 54 | Lead Wire (No.): 4 | Motor Weight (g): 280",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.ohms",
+      "valor_ficha": 1.5,
+      "valor_fuente": 1.5,
+      "unidad": "Ω",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "17HS4401 | Phase Resistance (ohm): 1.5",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.torque_Nm",
+      "valor_ficha": 0.4,
+      "valor_fuente": 0.4,
+      "unidad": "N·m (min)",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "17HS4401 | Holding Torque (N.cm Min): 40",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "stepper.torque_Nm (variante 17HS4401S)",
+      "valor_ficha": 0.4,
+      "valor_fuente": 0.43,
+      "unidad": "N·m",
+      "url": "https://www.handsontec.com/dataspecs/17HS4401S.pdf",
+      "cita": "Holding Torque: 43Ncm. | Phase Voltage: 2.6Vdc. | Phase Current: 1.7A. | Resistance/Phase: 1.5Ω ±10%.",
+      "pagina": 1,
+      "origen": "placa"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 280,
+      "valor_fuente": 280,
+      "unidad": "g",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "17HS4401 | Motor Weight (g): 280",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "size (cuerpo y brida)",
+      "valor_ficha": [42.5, 47.2, 64.5],
+      "valor_fuente": "42.3 Max × 42.3 Max × 40 Max mm (eje Ø5 0/-0.012 mm × 24±0.5 mm; montaje 4-M3 a 31±0.1 mm)",
+      "unidad": "mm",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "Dimensions: unit=mm | 42.3Max | 31±0.1 | L Max = 40 | 24±0.5 | Ø5 0/-0.012 | Ø22 0/-0.033 | 4-M3 DEEP 4.5MIN | 300 | AWG26 UL1007",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "inercia del rotor (no modelada en ficha)",
+      "valor_ficha": null,
+      "valor_fuente": 54,
+      "unidad": "g·cm²",
+      "url": "https://www.laskakit.cz/user/related_files/17hsxxxx-motionking.pdf",
+      "cita": "17HS4401 | Rotor Inertia (g.cm²): 54",
+      "pagina": 1,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Configuración bipolar de 2 fases y 4 hilos; corriente nominal 1.7 A/fase, inductancia 2.8 mH/fase, tensión de fase 2.6 V DC",
+      "url": "https://www.handsontec.com/dataspecs/17HS4401S.pdf",
+      "cita": "Number of Phase: 2. | Phase Voltage: 2.6Vdc. | Phase Current: 1.7A. | Inductance: 2.8mH ±20% (1KHz).",
+      "pagina": 1
+    },
+    {
+      "dato": "Esquema de conexión 4 hilos: BLK y GRN son una bobina; RED y BLU son la otra",
+      "url": "https://www.handsontec.com/dataspecs/17HS4401S.pdf",
+      "cita": "Connection: BLK --- GRN (bobina 1), RED --- BLU (bobina 2)",
+      "pagina": 2
+    }
+  ],
+  "discrepancias": [
+    "La ficha no especifica corriente nominal (1.7 A), inductancia (2.8 mH), inercia del rotor (54 g·cm²) ni tensión nominal de fase (2.6 V DC); todos esos valores están confirmados en el catálogo de MotionKing y en HandsonTec.",
+    "La ficha de HandsonTec para el 17HS4401S indica par de retención de 43 N·cm (0.43 N·m), mientras que el catálogo de MotionKing para el 17HS4401 indica 40 N·cm mínimo (0.40 N·m, igual que la ficha).",
+    "El orden de pines en la ficha es A+, B+, A-, B-; el fabricante (MotionKing) y HandsonTec no fijan el orden físico del conector en sus PDF, solo agrupan los pares de bobina (BLK/GRN y RED/BLU)."
+  ],
+  "no_encontrado": [
+    "stepper.max_hz (3000 pasos enteros/s a 12 V sin carga): no figura curva par-velocidad ni frecuencia máxima en MotionKing MK1106 Rev.04 ni en HandsonTec 17HS4401S.",
+    "Orden físico exacto de los pines en el conector de 4 vías: no aparece en ninguno de los dos PDF consultados."
+  ]
+}

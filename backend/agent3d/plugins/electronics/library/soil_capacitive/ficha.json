@@ -22,6 +22,15 @@
   {"what": "Salida", "value": "analógica, de 0 a 3 V", "source": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193"},
   {"what": "Seco y mojado", "value": "3,0 V en seco y 1,2 V empapada: calibra la tuya", "assumed": true},
   {"what": "Orden de los pines", "value": "GND, VCC, AOUT. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
-  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true},
+  {"what": "Pin GND", "value": "Del fabricante de la placa: Masa / referencia negativa (conector Gravity PH2.0-3P; el orden exacto de los 3 hilos no aparece en texto en la wiki consultada)", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Pin VCC", "value": "Del fabricante de la placa: Alimentación DC de 3,3 a 5,5 V (con regulador de tensión integrado)", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Pin AOUT", "value": "Del fabricante de la placa: Salida analógica de 0 a 3,0 VDC (requiere ADC externo en Raspberry Pi)", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Cifra pins.VCC.min / pins.VCC.max", "value": "Del fabricante de la placa: [3.3, 5.5] V", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Cifra sensor.idle_mA", "value": "Del fabricante de la placa: 5 mA", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Cifra sensor.outs[0].volts (rango de salida)", "value": "Del fabricante de la placa: 0 ~ 3.0 V", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Cifra size (X, Y)", "value": "Del fabricante de la placa: [22.99, 98.04] mm", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Cifra mass_g", "value": "Del fabricante de la placa: 15 g", "source": "https://wiki.dfrobot.com/sen0193"},
+  {"what": "Protocolo", "value": "Sin clasificar: Calibración analógica de dos puntos (aire seco / agua)", "source": "https://wiki.dfrobot.com/sen0193"}
  ]
 }

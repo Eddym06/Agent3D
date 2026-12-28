@@ -1,0 +1,144 @@
+{
+  "tipo": "vl53l0x",
+  "pines": [
+    {
+      "nombre": "VIN",
+      "que_es": "Alimentación principal de la placa portadora Pololu (2,8–5,5 V, con regulador interno a 2,8 V; el chip VL53L0X opera a 2,6–3,5 V)",
+      "url": "https://www.pololu.com/product/2490",
+      "cita": "VIN: This is the main 2.8 V to 5.5 V power supply connection. The SCL and SDA level shifters pull the I2C lines high to this level.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común (en el chip: AVSSVCSEL pin 2, GND pin 3, GND2 pin 4, GND3 pin 6, GND4 pin 12)",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "2 AVSSVCSEL Ground | 3 GND | 4 GND2 | 6 GND3 | 12 GND4",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SCL",
+      "que_es": "Entrada de reloj serie I2C (pin 10 del chip), hasta 400 kHz",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "10 SCL Digital input I2C serial clock input",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "SDA",
+      "que_es": "Datos serie I2C bidireccional (pin 9 del chip)",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "9 SDA Digital input/output I2C serial data",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GPIO1",
+      "que_es": "Salida de interrupción open-drain (pin 7 del chip); en la portadora Pololu NO tiene level shifter y NO es tolerante a 5 V",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "7 GPIO1 Digital output Interrupt output. Open drain output",
+      "pagina": 4,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "XSHUT",
+      "que_es": "Entrada de apagado/reinicio activa en bajo (pin 5 del chip); en la portadora Pololu está pull-up a VDD 2,8 V y NO es tolerante a 5 V",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "5 XSHUT Digital input Xshutdown pin, active low",
+      "pagina": 4,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "sensor.address",
+      "valor_ficha": 41,
+      "valor_fuente": "0x29 (41) de 7 bits (0101001b); en la hoja ST figura como dirección de escritura de 8 bits 0x52",
+      "unidad": "",
+      "url": "https://www.pololu.com/product/2490",
+      "cita": "The sensor's 7-bit slave address defaults to 0101001b on power-up.",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "pins.VIN.min / max (chip AVDD)",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "2.6 a 3.5 (abs max 3.6)",
+      "unidad": "V",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "Voltage (AVDD) 2.6 2.8 3.5 V",
+      "pagina": 19,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VIN.min / max (portadora Pololu)",
+      "valor_ficha": "3.0 a 5.5",
+      "valor_fuente": "2.8 a 5.5",
+      "unidad": "V",
+      "url": "https://www.pololu.com/product/2490",
+      "cita": "The VIN pin should be connected to a 2.8 V to 5.5 V source",
+      "pagina": null,
+      "origen": "placa"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 19,
+      "valor_fuente": "19 typ (active ranging average, peak 40); 0.005 typ (HW standby); 0.006 typ (SW standby 2V8)",
+      "unidad": "mA",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "Active ranging average consumption (including VCSEL) — 19 — mA | HW STANDBY 3 5 7 µA | SW STANDBY (2V8 mode) 4 6 9 µA",
+      "pagina": 20,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "about (alcance máximo)",
+      "valor_ficha": "2 m",
+      "valor_fuente": "up to 2 m",
+      "unidad": "m",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "Measures absolute range up to 2 m",
+      "pagina": 1,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 1.5,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado en la hoja de ST ni en la página de Pololu #2490",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Dirección I2C por defecto: 8 bits escritura = 0x52 (lectura 0x53), equivalente a 7 bits = 0x29 (0101001b); bus hasta 400 kHz",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "The I2C bus has a maximum speed of 400 kbits/s and uses a default device address of 0x52. ... 0 1 0 1 0 0 1 R/W",
+      "pagina": 15
+    },
+    {
+      "dato": "Registros de referencia para validar el bus I2C tras reinicio: 0xC0 = 0xEE, 0xC1 = 0xAA, 0xC2 = 0x10, 0x51 = 0x0099, 0x61 = 0x0000",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "Table 5. Reference registers: 0xC0 0xEE | 0xC1 0xAA | 0xC2 0x10 | 0x51 0x0099 | 0x61 0x0000",
+      "pagina": 18
+    },
+    {
+      "dato": "Presupuesto temporal típico por medida = 33 ms (23 ms de medida real, mínimo 8 ms); tBOOT máximo = 1,2 ms",
+      "url": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+      "cita": "The typical timing budget for a range is 33 ms ... The actual range measurement takes 23 ms ... The minimum range measurement period is 8 ms.",
+      "pagina": 11
+    }
+  ],
+  "discrepancias": [
+    "sensor.idle_mA en ficha es 19 mA, pero 19 mA es el consumo medio en MEDICIÓN ACTIVA (con VCSEL; pico hasta 40 mA). En reposo real consume 5 µA (HW standby) o 6 µA (SW standby 2V8).",
+    "pins.VIN en ficha es 3,0–5,5 V; el chip VL53L0X solo admite AVDD 2,6–3,5 V (máx. absoluto 3,6 V). En la placa Pololu #2490 VIN admite 2,8–5,5 V gracias al regulador y level shifters de I2C, pero XSHUT y GPIO1 NO son tolerantes a 5 V.",
+    "La hoja de ST publica la dirección I2C como 0x52 (notación de 8 bits con R/W=0), mientras que la ficha y las librerías Arduino usan la notación de 7 bits 0x29 (41)."
+  ],
+  "no_encontrado": [
+    "mass_g (1,5 g del módulo) no figura en la hoja de ST ni en la página de Pololu #2490.",
+    "El valor de lectura fuera de rango 8190 y el mapa completo de registros no están publicados en la hoja DS11555 de ST (ST remite a su API STSW-IMG005 / UM2039)."
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "tipo": "water_pump",
+  "pines": [
+    {
+      "nombre": "M1",
+      "que_es": "Cable de alimentación positivo (+) de la interfaz de 2 hilos (150–200 mm).",
+      "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+      "cita": "Simple two-wire power interface | Wire Length: 150–200 mm",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "nombre": "M2",
+      "que_es": "Cable de alimentación negativo (-) de la interfaz de 2 hilos.",
+      "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+      "cita": "Simple two-wire power interface",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "motor.min_V / motor.max_V",
+      "valor_ficha": [2.5, 6.0],
+      "valor_fuente": "2.5–6 V DC",
+      "unidad": "V",
+      "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+      "cita": "Operating Voltage: 2.5–6V DC",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "motor.idle_mA (corriente de trabajo)",
+      "valor_ficha": 180,
+      "valor_fuente": "130–220 mA (0.4–1.5 W)",
+      "unidad": "mA",
+      "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+      "cita": "Working Current: 130–220 mA | Power Consumption: 0.4–1.5 W",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "size (diámetro, largo, alto)",
+      "valor_ficha": [60.5, 24.0, 33.1],
+      "valor_fuente": "Ø24 mm, largo 45 mm, alto 33 mm; salida Ø7.5 mm ext. / Ø4.7 mm int.",
+      "unidad": "mm",
+      "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+      "cita": "Pump Diameter: 24 mm | Pump Length: 45 mm | Pump Height: 33 mm | Outlet Outer Diameter: 7.5 mm | Outlet Inner Diameter: 4.7 mm",
+      "pagina": null,
+      "origen": "tienda"
+    },
+    {
+      "campo": "caudal y altura (no modelados en ficha)",
+      "valor_ficha": null,
+      "valor_fuente": "80–120 L/h, altura máxima 40–110 cm",
+      "unidad": "L/h / cm",
+      "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+      "cita": "Flow Rate: 80–120 L/h | Maximum Head: 40–110 cm",
+      "pagina": null,
+      "origen": "tienda"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Solo funcionamiento sumergido; motor sin escobillas con accionamiento magnético (vida útil continua hasta 500 h)",
+      "url": "https://www.voltaat.com/products/mini-submersible-water-pump",
+      "cita": "Pump Type: Brushless DC Magnetic Drive | Operating Mode: Submersible Only | Continuous Life: Up to 500 hours",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "La ficha indica 'de 3 a 6 V y 100 a 220 mA'; Voltaat indica '2.5–6V DC' y '130–220 mA' (y clasifica el motor interno como brushless con accionamiento magnético, no DC con escobillas).",
+    "El largo del cuerpo en Voltaat es 45 mm (ficha: size[0] = 60.5 mm, probablemente incluyendo la boquilla de entrada)."
+  ],
+  "no_encontrado": [
+    "Hoja de datos oficial del fabricante (la minibomba sumergible 3–6 V es genérica; el PDF de Soldered 101844 en mouser.lt devolvió página HTML antibots y no se pudo leer).",
+    "motor.rpm (6000 rpm en la ficha), motor.stall_mA (500 mA), motor.inertia_gcm2 (2 g·cm²) y mass_g (25 g): no figuran en voltaat.com."
+  ]
+}

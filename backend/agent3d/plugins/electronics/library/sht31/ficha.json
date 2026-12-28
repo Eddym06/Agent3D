@@ -11,7 +11,7 @@
  "sensor": {"device": "sht31", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 0.8, "address": 68},
  "props": {
   "address": {"default": 68, "min": 68, "max": 69, "unit": "", "text": "Dirección I2C: 68 (0x44) o 69 (0x45)"},
-  "temp": {"default": 22, "min": -40, "max": 85, "unit": "°C", "text": "Temperatura del sitio"},
+  "temp": {"default": 22, "min": -40, "max": 125, "unit": "°C", "text": "Temperatura del sitio"},
   "humidity": {"default": 45, "min": 0, "max": 100, "unit": "%", "text": "Humedad del aire"}
  },
  "pins": {
@@ -26,6 +26,20 @@
  "figures": [
   {"what": "Órdenes, CRC y conversión", "value": "medida de 6 bytes con CRC-8 0x31; T = -45 + 175·x/65535 y H = 100·x/65535", "source": "https://raw.githubusercontent.com/adafruit/Adafruit_SHT31/master/Adafruit_SHT31.cpp"},
   {"what": "Lo que no hay", "value": "ni alerta, ni calefactor que caliente, ni ruido", "assumed": true},
-  {"what": "Consumo y peso", "value": "0,8 mA y 2 g", "assumed": true}
+  {"what": "Consumo y peso", "value": "0,8 mA y 2 g", "assumed": true},
+  {"what": "Pin VIN", "value": "Del fabricante: Alimentación VDD del sensor (2,4–5,5 V según hoja Sensirion; 2,5–5 VDC según Adafruit) (pág. 7)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa común (VSS, pin 8 y pad central del encapsulado) (pág. 7)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Pin SCL", "value": "Del fabricante: Reloj serie I2C open-drain (pin 4), hasta 1 MHz; la placa Adafruit añade pull-up de 10 kΩ a VIN (pág. 7)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Pin SDA", "value": "Del fabricante: Datos serie I2C open-drain (pin 1); la placa Adafruit añade pull-up de 10 kΩ a VIN (pág. 7)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Pin ADR", "value": "Del fabricante: Selección de dirección I2C (ADDR, pin 2): a VSS = 0x44, a VDD = 0x45; no dejar flotante (pág. 7)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Pin RST", "value": "Del fabricante: Reinicio hardware activo a nivel bajo (nRESET, pin 6), pulso mínimo 350 ns; la placa Adafruit tiene pull-up de 10 kΩ (pág. 7)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Pin ALR", "value": "Del fabricante: Salida de alerta/interrupción (ALERT, pin 3); dejar flotante si no se usa (pág. 7)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Cifra sensor.address", "value": "Del fabricante: 0x44 (68) por defecto; 0x45 (69) con ADDR a VDD (pág. 8)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Cifra pins.VIN.min / max", "value": "Del fabricante: 2.4 a 5.5 V (pág. 5)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Cifra props.temp", "value": "Del fabricante: -40 a 125 °C (pág. 4)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Órdenes de disparo único (single shot): con clock stretching 0x2C06 (alta), 0x2C0D (media), 0x2C10 (baja); sin clock stretching 0x2400 (alta), 0x240B (media), 0x2416 (baja) (pág. 10)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Trama de lectura de 6 bytes: 2 bytes de temperatura + 1 byte CRC-8 + 2 bytes de humedad + 1 byte CRC-8 (pág. 10)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: CRC-8: polinomio 0x31 (x^8 + x^5 + x^4 + 1), inicialización 0xFF, sin reflexión, XOR final 0x00; ejemplo CRC(0xBEEF)=0x92 (pág. 14)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"},
+  {"what": "Protocolo", "value": "Sin clasificar: Fórmulas de conversión: RH = 100 * S_RH / (2^16 - 1); T[°C] = -45 + 175 * S_T / (2^16 - 1) (pág. 14)", "source": "https://cdn-shop.adafruit.com/product-files/2857/Sensirion_Humidity_SHT3x_Datasheet_digital-767294.pdf"}
  ]
 }

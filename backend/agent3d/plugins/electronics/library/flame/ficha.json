@@ -23,6 +23,18 @@
   {"what": "DO a 0 al detectar infrarrojo", "value": "en el módulo Grove, que ve de 760 a 1100 nm; aquí se supone igual", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
   {"what": "AO y consumo", "value": "baja en línea recta al haber llama; 15 mA", "assumed": true},
   {"what": "Orden de los pines", "value": "VCC, GND, DO, AO. Es el de módulos genéricos: mira la serigrafía del tuyo", "assumed": true},
-  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true}
+  {"what": "Medidas y peso", "value": "las del modelo genérico", "assumed": true},
+  {"what": "Pin VCC", "value": "Del fabricante de la placa: Alimentación DC (en Joy-IT KY-026: +V conectado a 5 V en Arduino o 3,3 V en Raspberry Pi; en Grove Flame Sensor: 4,75–5,30 VDC)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-026"},
+  {"what": "Pin GND", "value": "Del fabricante de la placa: Masa / referencia negativa", "source": "https://sensorkit.joy-it.net/en/sensors/ky-026"},
+  {"what": "Pin DO", "value": "Del fabricante de la placa: Salida digital del comparador LM393 (OJO: polaridad opuesta entre Grove y Joy-IT KY-026)", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "Pin AO", "value": "Del fabricante de la placa: Salida analógica directa del fototransistor IR (baja cuando hay más infrarrojo/llama)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-026"},
+  {"what": "Cifra pins.VCC.min / pins.VCC.max (Grove)", "value": "Del fabricante de la placa: [4.75, 5.3] V", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "Cifra sensor.idle_mA (Grove)", "value": "Del fabricante de la placa: 20 mA", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "Cifra espectro de detección (YG1006)", "value": "Del fabricante de la placa: 760 – 940 (típ.) – 1100 nm", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "Cifra rango de detección (Grove)", "value": "Del fabricante de la placa: 0 ~ 1 m", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "Cifra tiempo de respuesta (Grove)", "value": "Del fabricante de la placa: 15 µs", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "Cifra temperatura de operación (Grove)", "value": "Del fabricante de la placa: -25 ~ 85 °C", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"},
+  {"what": "Protocolo", "value": "Sin clasificar: Polaridad digital opuesta entre Grove (activo LOW) y Joy-IT KY-026 (activo HIGH)", "source": "https://sensorkit.joy-it.net/en/sensors/ky-026"},
+  {"what": "Protocolo", "value": "Sin clasificar: Lógica del comparador Grove (activo LOW)", "source": "https://wiki.seeedstudio.com/Grove-Flame_Sensor/"}
  ]
 }

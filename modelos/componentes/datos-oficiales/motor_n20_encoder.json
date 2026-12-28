@@ -1,0 +1,151 @@
+{
+  "tipo": "motor_n20_encoder",
+  "pines": [
+    {
+      "nombre": "M1",
+      "que_es": "Terminal '+' de alimentación del motor (pin 6 en el conector JST SH de 6 pines de Pololu, cable rojo).",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "Pin 6 | Wire color: Red | Function: motor power M1 (“+” terminal)",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "M2",
+      "que_es": "Otro terminal de alimentación del motor (pin 5 en Pololu, cable negro).",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "Pin 5 | Wire color: Black | Function: motor power M2 (other terminal)",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación del encoder Hall, 2.7 V a 18 V (pin 4 en Pololu, cable azul).",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "Pin 4 | Wire color: Blue | Function: encoder Vcc (2.7 V to 18 V)",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "A",
+      "que_es": "Salida de cuadratura canal A del encoder con resistencia pull-up interna de 10 kΩ a VCC (pin 3 en Pololu, cable amarillo).",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "Pin 3 | Wire color: Yellow | Function: encoder channel A output",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "B",
+      "que_es": "Salida de cuadratura canal B del encoder con resistencia pull-up interna de 10 kΩ a VCC (pin 2 en Pololu, cable blanco).",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "Pin 2 | Wire color: White | Function: encoder channel B output",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa del encoder Hall (pin 1 en Pololu, cable verde).",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "Pin 1 | Wire color: Green | Function: encoder GND",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "motor.volts",
+      "valor_ficha": 6.0,
+      "valor_fuente": 6,
+      "unidad": "V",
+      "url": "https://www.pololu.com/product/5164",
+      "cita": "HPCB 6V (high-power, carbon brushes) | Rated Voltage: 6 V",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.rpm (HPCB 6V 100:1, #5190)",
+      "valor_ficha": 330,
+      "valor_fuente": 330,
+      "unidad": "RPM",
+      "url": "https://www.pololu.com/product/5164",
+      "cita": "HPCB 6V | 100:1 (#5190) | No-Load Speed (RPM): 330 | No-Load Current: 150 mA | Stall Current: 1.5 A | Extrapolated Stall Torque: 1.6 kg⋅cm (22 oz⋅in)",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.rpm (HP 6V 100:1, #5164)",
+      "valor_ficha": 330,
+      "valor_fuente": 310,
+      "unidad": "RPM",
+      "url": "https://www.pololu.com/product/5164",
+      "cita": "HP 6V | 100.37:1 | 310 RPM, 100 mA | 1.7 kg⋅cm (23 oz⋅in), 1.6 A",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.idle_mA (HPCB 6V 100:1, #5190)",
+      "valor_ficha": 150,
+      "valor_fuente": 150,
+      "unidad": "mA",
+      "url": "https://www.pololu.com/product/5164",
+      "cita": "HPCB 6V | 100:1 (#5190) | No-Load Current: 150 mA",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.stall_mA (HPCB 6V 100:1, #5190)",
+      "valor_ficha": 1500,
+      "valor_fuente": 1500,
+      "unidad": "mA",
+      "url": "https://www.pololu.com/product/5164",
+      "cita": "HPCB 6V | 100:1 (#5190) | Stall Current: 1.5 A",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.encoder.gear",
+      "valor_ficha": 100,
+      "valor_fuente": 100.37,
+      "unidad": ":1",
+      "url": "https://www.pololu.com/product/5164",
+      "cita": "Exact gear ratio: (35×37×35×38) / (12×11×13×10) ≈ 100.37:1",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "motor.encoder.ppr",
+      "valor_ficha": 7,
+      "valor_fuente": "12 CPR (flancos totales de ambos canales por vuelta del motor = 3 pulsos/canal)",
+      "unidad": "CPR",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "provides a resolution of 12 counts per revolution of the motor shaft when counting both edges of both channels. To compute the counts per revolution of the gearbox output shaft, multiply the gear ratio by 12.",
+      "pagina": null,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "pins.VCC (min/max)",
+      "valor_ficha": [3.3, 5.5],
+      "valor_fuente": [2.7, 18.0],
+      "unidad": "V",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "encoder Vcc (2.7 V to 18 V)",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Salidas A y B en cuadratura digital con pull-up de 10 kΩ a VCC y comparadores con histéresis",
+      "url": "https://www.pololu.com/product/4761",
+      "cita": "the quadrature outputs A and B (yellow and white wires) are digital signals that are either driven low (0 V) by the sensors or pulled to VCC through 10 kΩ pull-up resistors",
+      "pagina": null
+    }
+  ],
+  "discrepancias": [
+    "Los valores de motor de la ficha (330 rpm, 150 mA sin carga, 1.5 A frenado a 6 V) coinciden exactamente con el Pololu HPCB 6V 100:1 (#5190), no con el HP 6V 100:1 (#5164: 310 rpm, 100 mA, 1.6 A).",
+    "El orden de pines de la ficha (M1, GND, A, B, VCC, M2) difiere del orden del conector JST SH de Pololu (1:GND, 2:B, 3:A, 4:VCC, 5:M2, 6:M1); la propia ficha advierte que es de tienda genérica.",
+    "La ficha asume encoder de 7 pulsos por vuelta del motor (2800 flancos/vuelta en el eje de salida) y VCC de 3.3 a 5.5 V; el encoder magnético de Pololu da 12 CPR totales (3 PPR/canal, ~1204 flancos/vuelta en el eje de salida con 100.37:1) y admite de 2.7 a 18 V."
+  ],
+  "no_encontrado": [
+    "motor.min_V (1.5 V), motor.max_V (9.0 V), motor.encoder.idle_mA (10 mA), motor.inertia_gcm2 (500 g·cm²) y mass_g (12 g): no aparecen en las páginas de producto Pololu #5164 ni #4761."
+  ]
+}

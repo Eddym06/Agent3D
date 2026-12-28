@@ -21,6 +21,14 @@
  "figures": [
   {"what": "Margen", "value": "entrada de 4 a 40 V, salida de 1,25 a 37 V y hasta 3 A: cifras del LM2596 sin leer ahora su hoja", "assumed": true},
   {"what": "Rendimiento, caída y consumo", "value": "82 %, 1,5 V y 5 mA", "assumed": true},
-  {"what": "Peso", "value": "12 g", "assumed": true}
+  {"what": "Peso", "value": "12 g", "assumed": true},
+  {"what": "Pin IN+", "value": "Del fabricante: Entrada positiva de CC (pin 1 VIN del integrado LM2596) (pág. 4)", "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf"},
+  {"what": "Pin IN-", "value": "Del fabricante: Masa de entrada (pin 3 Ground del integrado LM2596) (pág. 4)", "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf"},
+  {"what": "Pin OUT+", "value": "De tienda, no oficial: Salida regulada positiva del módulo (ajustable desde 1,23/1,25 V hasta 35/37 V) (pág. 1)", "source": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf"},
+  {"what": "Pin OUT-", "value": "De tienda, no oficial: Masa de salida (unida a IN- en el módulo reductor no aislado) (pág. 1)", "source": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf"},
+  {"what": "Cifra props.volts.max", "value": "Del fabricante: 37 V (pág. 1)", "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf"},
+  {"what": "Cifra props.volts.max (módulo)", "value": "De tienda, no oficial: 35 V (pág. 1)", "source": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf"},
+  {"what": "Cifra regulator.dropout_V", "value": "De tienda, no oficial: 2.0 V (pág. 1)", "source": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf"},
+  {"what": "Cifra corriente de salida (módulo)", "value": "De tienda, no oficial: 2 A nominal (3 A máx. con disipador) A (pág. 1)", "source": "https://cdn-reichelt.de/documents/datenblatt/A300/ME134.pdf"}
  ]
 }

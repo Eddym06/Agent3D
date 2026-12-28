@@ -11,7 +11,7 @@
  "sensor": {"device": "ws2812", "eye": {"at": [0, 0, 5], "way": [0, 0, 1]}, "idle_mA": 16},
  "props": {},
  "pins": {
-  "5V": {"role": "power", "at": [-10.58, -15.84, 1.65], "min": 4.0, "max": 5.5},
+  "5V": {"role": "power", "at": [-10.58, -15.84, 1.65], "min": 4.0, "max": 5.3},
   "GND": {"role": "ground", "at": [-3.72, -18.68, 1.65]},
   "DIN": {"role": "signal", "at": [3.72, -18.68, 1.65]},
   "DOUT": {"role": "none", "at": [10.58, -15.84, 1.65]}
@@ -19,6 +19,14 @@
  "figures": [
   {"what": "Protocolo", "value": "24 bits por luz en orden verde, rojo, azul; 800 kHz, según la hoja de Worldsemi, sin leerla ahora", "assumed": true},
   {"what": "Consumo", "value": "20 mA por color a tope y 16 mA en reposo", "assumed": true},
-  {"what": "Peso y medidas", "value": "6 g; 44,5 mm de diámetro", "assumed": true}
+  {"what": "Peso y medidas", "value": "6 g; 44,5 mm de diámetro", "assumed": true},
+  {"what": "Pin 5V", "value": "Del fabricante: Alimentación del LED y circuito de control (pin 1 VDD del WS2812B) (pág. 2)", "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"},
+  {"what": "Pin GND", "value": "Del fabricante: Masa (pin 3 VSS del WS2812B) (pág. 2)", "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"},
+  {"what": "Pin DIN", "value": "Del fabricante: Entrada de señal de datos serie de un hilo (pin 4 DIN del WS2812B) (pág. 2)", "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"},
+  {"what": "Pin DOUT", "value": "Del fabricante: Salida de señal de datos regenerada para encadenar otro LED o anillo (pin 2 DOUT) (pág. 2)", "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"},
+  {"what": "Cifra size (diámetro exterior)", "value": "Del fabricante de la placa: 44.5 mm", "source": "https://www.adafruit.com/product/1463"},
+  {"what": "Cifra mass_g", "value": "Del fabricante de la placa: 3.03 g", "source": "https://www.adafruit.com/product/1463"},
+  {"what": "Cifra figures[Consumo] (por color)", "value": "Del fabricante de la placa: ~18 mA por color (Adafruit); total 16 LEDs ~864 mA a tope mA", "source": "https://www.adafruit.com/product/1463"},
+  {"what": "Protocolo", "value": "Sin clasificar: 24 bits por píxel en orden GRB (verde, rojo, azul), bit más significativo primero (MSB first) (pág. 5)", "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"}
  ]
 }

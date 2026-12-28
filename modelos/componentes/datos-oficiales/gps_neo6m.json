@@ -1,0 +1,106 @@
+{
+  "tipo": "gps_neo6m",
+  "pines": [
+    {
+      "nombre": "VCC",
+      "que_es": "Alimentación principal del chip NEO-6M (2,7–3,6 V; típico 3,0 V). Las placas GY-NEO6MV2 añaden regulador para aceptar 3,3–5 V",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "Power supply voltage VCC | NEO-6Q/M NEO-6P/V/T | 2.7 | 3.0 | 3.6 | V",
+      "pagina": 15,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "RX",
+      "que_es": "Entrada UART al módulo GPS (lógica de nivel VCC del módulo)",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "Digital IO Pin High level input voltage Vih 0.7*VCC to VCC | Vil 0 to 0.2*VCC",
+      "pagina": 15,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "TX",
+      "que_es": "Salida UART del módulo GPS (frases NMEA a 9600 baudios por defecto)",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "1 | 1 | NMEA | GSV, RMC, GSA, GGA, GLL, VTG, TXT | 9600 | BUS Powered",
+      "pagina": 11,
+      "origen": "fabricante"
+    },
+    {
+      "nombre": "GND",
+      "que_es": "Masa común (pines 10, 12, 13 y 24 del módulo LCC)",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "24 | All | GND | I | Ground",
+      "pagina": 13,
+      "origen": "fabricante"
+    }
+  ],
+  "cifras": [
+    {
+      "campo": "pins.VCC.min / max (chip NEO-6M)",
+      "valor_ficha": "3.3 a 5.5",
+      "valor_fuente": "2.7 a 3.6 (típico 3.0)",
+      "unidad": "V",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "Power supply voltage VCC | NEO-6Q/M NEO-6P/V/T | Min 2.7 | Typ 3.0 | Max 3.6 | V",
+      "pagina": 15,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.idle_mA",
+      "valor_ficha": 45,
+      "valor_fuente": "47 (adquisición); 39 (tracking Max Perf); 37 (Eco); 11 (Power Save 1 Hz); 67 máx pico",
+      "unidad": "mA",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "Iccp Max 67 mA (VCC=3.6V) | Icc Acquisition Typ 47 mA (VCC=3.0V) | Icc Tracking (Max Performance mode) NEO-6M/P/V 39 mA | Eco mode 37 mA | Power Save mode / 1 Hz NEO-6M 11 mA",
+      "pagina": 15,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "sensor.baud",
+      "valor_ficha": 9600,
+      "valor_fuente": 9600,
+      "unidad": "baudios",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "CFG_COM1=1 CFG_COM0=1 | NMEA | GSV, RMC, GSA, GGA, GLL, VTG, TXT | 9600",
+      "pagina": 11,
+      "origen": "fabricante"
+    },
+    {
+      "campo": "mass_g",
+      "valor_ficha": 12,
+      "valor_fuente": "no encontrado",
+      "unidad": "g",
+      "url": null,
+      "cita": "no encontrado (solo el módulo LCC NEO-6 sin placa mide 16.0 x 12.2 x 2.4 mm)",
+      "pagina": null,
+      "origen": "fabricante"
+    }
+  ],
+  "protocolo": [
+    {
+      "dato": "Protocolo NMEA 0183 v2.3 (compatible 3.0) por defecto a 9600 baudios con mensajes GSV, RMC, GSA, GGA, GLL, VTG, TXT",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "NMEA Input/output, ASCII, 0183, 2.3 (compatible to 3.0) ... GSV, RMC, GSA, GGA, GLL, VTG, TXT | 9600",
+      "pagina": 9
+    },
+    {
+      "dato": "Configuración de salida por defecto en especificación de protocolo u-blox 6: UBX+NMEA a 9600 baudios",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/u-blox6_ReceiverDescrProtSpec_%28GPS.G6-SW-10018%29_Public.pdf",
+      "cita": "Protocol out 0+1 – UBX+NMEA | Baudrate 9600 baud",
+      "pagina": 210
+    },
+    {
+      "dato": "Frecuencia máxima de actualización: 5 Hz en NEO-6M (1 Hz por defecto en GPS)",
+      "url": "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf",
+      "cita": "Max. navigation update rate NEO-6G/Q/M/T 5Hz",
+      "pagina": 6
+    }
+  ],
+  "discrepancias": [
+    "pins.VCC en ficha es 3,3–5,5 V; el módulo u-blox NEO-6M solo admite 2,7–3,6 V (máximo absoluto 3,6 V). El rango 3,3–5 V solo aplica a placas breakout con regulador.",
+    "sensor.idle_mA en ficha es 45 mA; la hoja de u-blox indica 47 mA típicos en adquisición, 39 mA en seguimiento (Max Performance), 37 mA en Eco, 11 mA en Power Save (1 Hz) y 67 mA pico máximo."
+  ],
+  "no_encontrado": [
+    "mass_g (12 g) y dimensiones del módulo breakout completo con antena cerámica (55,5 × 35,0 × 9,8 mm); en la hoja de u-blox solo aparece el módulo LCC desnudo de 16,0 × 12,2 × 2,4 mm."
+  ]
+}
