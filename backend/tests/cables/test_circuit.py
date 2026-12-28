@@ -93,3 +93,15 @@ def test_the_whole_circuit_gets_its_cables_and_steps(rt, run, bench):
     assert len(rt.project.document.cables) == 3 and set(again["laid"].values()).isdisjoint(out["laid"].values())
     run("project.undo")
     assert set(rt.project.document.cables) == set(out["laid"].values())
+
+
+def test_a_hidden_part_is_still_in_the_way(rt, run, bench):
+    bench(Pos(0, 0, 0) * Box(90, 70, 3) - Pos(38, 0, 0) * Cylinder(5, 10))
+    run("parts.set_visible", parts=["p_base"], visible=False)
+    out = _lay(rt).result
+    assert len(out["laid"]) == 3
+    run("parts.set_visible", parts=["p_base"], visible=True)
+    assert not [w for c in run("cables.check")["cables"] for w in c["warnings"] if w["kind"] == "crosses"]
+    run("parts.set_visible", parts=["p_base"], visible=False)
+    res = rt.bus.execute("cables.create", {"name": "por el medio", "points": [{"part": "p_uno", "at": [0, 0, 19]}, {"part": "p_ojo", "at": [0, 0, -18]}], "diameter": 1.5})
+    assert not res.ok and res.error["code"] == "cable_through_part"

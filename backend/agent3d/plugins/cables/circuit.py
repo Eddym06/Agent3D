@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -46,6 +47,22 @@ def _name(doc: Document, data: schema.Electronics, cid: str) -> str:
     return c.name or (doc.parts[c.part].name if c.part in doc.parts else data.known[c.type]["name"])
 
 
+_last: tuple[Any, route.Space] | None = None  # Lo que ocupan las piezas tarda en calcularse y no cambia de un cable a otro
+
+
+def _space(ctx: Context) -> route.Space:
+    global _last
+    shown = list(ctx.doc.parts.values())  # También las ocultas: que no se vean no quiere decir que no estén
+    key = tuple((p.id, p.geometry, tuple(p.pose.position), tuple(p.pose.quat)) for p in shown)
+    if _last is None or _last[0] != key:
+        meshes = []
+        for p in shown:
+            s, m = solid(ctx.geometry, p.geometry, "draft"), pose_matrix(p.pose)
+            meshes.append((s.vertices @ m[:3, :3].T + m[:3, 3], s.faces))
+        _last = key, route.Space.build(meshes, ctx.job.check)
+    return replace(_last[1], laid={}, kept={}, near=None)
+
+
 def lay(ctx: Context, p: CircuitParams) -> dict[str, Any]:
     doc, job = ctx.doc, ctx.job
     data = schema.load(doc)
@@ -65,20 +82,17 @@ def lay(ctx: Context, p: CircuitParams) -> dict[str, Any]:
         raise A3DError("circuit_loose", "Ningún componente del circuito está unido a una pieza.", hint="Da `part` a cada componente con electronics.apply.")
 
     job.progress(0.02, "Mirando qué ocupan las piezas")
-    meshes = []
-    for part in doc.parts.values():
-        if part.visible:
-            s, m = solid(ctx.geometry, part.geometry, "draft"), pose_matrix(part.pose)
-            meshes.append((s.vertices @ m[:3, :3].T + m[:3, 3], s.faces))
-    space = route.Space.build(meshes, job.check)
+    space = _space(ctx)
     dropped = {old[i] for i in todo if i in old}
     for c in doc.cables.values():
         if c.id not in dropped and (line := path.of(doc, c)) is not None:
             space.laid[c.id] = (line.sample(0.4)[0], c.diameter)
     mech = Mechanism.build(doc)
-    for i in ready:
-        for ref, (_, end) in zip((data.wires[i].a, data.wires[i].b), ends[i], strict=True):
-            space.keep(ref, end, p.diameter)
+    for i, w in data.wires.items():
+        if i in todo or i not in old:  # También los que se tenderán otro día: su pin tiene que quedar libre
+            for ref in (w.a, w.b):
+                if found := _end(doc, data, ref):
+                    space.keep(ref, found[1], p.diameter)
     made: dict[str, Cable] = {}
     placed = doc.model_copy(update={"cables": {k: c for k, c in doc.cables.items() if k not in dropped}})
     queue, lifted = list(ready), dict.fromkeys(ready, 0)

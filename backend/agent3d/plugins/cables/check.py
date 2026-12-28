@@ -31,7 +31,7 @@ def mm(v: float) -> str:
 
 
 def _key(doc: Document, cable: Cable) -> str:
-    rows = [(p.id, p.name, p.geometry, p.visible, p.pose.position, p.pose.quat, p.home.position, p.home.quat) for p in doc.parts.values()]
+    rows = [(p.id, p.name, p.geometry, p.pose.position, p.pose.quat, p.home.position, p.home.quat) for p in doc.parts.values()]
     joints = [j.model_dump_json(exclude={"motor", "damping", "friction"}) for j in doc.joints.values()] + [c.model_dump_json() for c in doc.couplings.values()]
     rest = [c.model_dump_json(exclude={"color", "spec", "name"}) for c in doc.cables.values() if c.id != cable.id]
     return hashlib.sha1(repr((cable.model_dump_json(exclude={"color", "spec"}), rows, joints, rest)).encode()).hexdigest()
@@ -119,8 +119,6 @@ def crossings(doc: Document, store: GeometryStore, cable: Cable, c: path.Curve) 
     tolerance = 0.1 * cable.diameter + 0.2  # Un cable se aplasta un poco y la malla no es exacta.
     out = []
     for part in doc.parts.values():
-        if not part.visible:
-            continue
         s = solid(store, part.geometry)
         m = pose_matrix(part.pose)
         local = (pts - m[:3, 3]) @ m[:3, :3]
