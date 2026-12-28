@@ -1,2 +1,48 @@
-.phone-code { display: block; width: min(260px, 100%); margin: 16px auto 8px; border-radius: 8px; }
-.phone-link { text-align: center; font-family: var(--font-mono, monospace); font-size: 12px; user-select: all; overflow-wrap: anywhere; }
+.phone-island {
+  position: fixed; left: 50%; top: 7px; z-index: 21; display: grid; justify-items: center; max-width: calc(100vw - 24px); translate: -50% 0;
+  border: 1px solid var(--border); border-radius: 17px; background: var(--surface); overflow: hidden; transition: border-color var(--dur-panel);
+}
+/* En la vista avanzada los bancos ocupan el centro de la barra: la isla baja un escalón y la del equipo, otro. */
+.phone-island[data-advanced] { top: 58px; box-shadow: var(--shadow-float); }
+.team-island[data-advanced] { top: 100px; }
+.phone-island[data-open] { border-radius: var(--r-lg); box-shadow: var(--shadow-float); }
+.phone-pill { display: flex; align-items: center; justify-content: center; height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text); white-space: nowrap; cursor: pointer; transition: background var(--dur-tap); }
+.phone-pill:hover { background: var(--surface-2); }
+.phone-pill:focus-visible { outline-offset: -2px; border-radius: 16px; }
+.phone-pill svg { flex: none; }
+.phone-pill span { max-width: 0; opacity: 0; overflow: hidden; transition: max-width 420ms var(--ease-out), opacity var(--dur-panel), margin 420ms var(--ease-out); }
+.phone-pill[data-hint] span, .phone-pill:hover span, .phone-pill:focus-visible span { max-width: 240px; margin: 0 6px 0 8px; opacity: 1; }
+.phone-island[data-on] .phone-pill svg { color: var(--ok); }
+.phone-island[data-open] .phone-pill { width: 100%; font-weight: 600; }
+
+.phone-body { display: grid; grid-template-columns: 270px 212px; gap: 0 24px; width: 548px; max-width: 100%; padding: 12px 20px 0; border-top: 1px solid var(--border); animation: phone-in var(--dur-panel) var(--ease-out); }
+.phone-left { display: grid; align-content: center; gap: 12px; text-wrap: pretty; }
+.phone-left .muted, .phone-body footer { font-size: 12px; }
+.phone-right { display: grid; gap: 8px; }
+.phone-code { display: block; width: 100%; border-radius: 8px; }
+.phone-link { color: var(--text-muted); font: 11px/1.4 var(--font-mono); text-align: center; user-select: all; overflow-wrap: anywhere; }
+.phone-body footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 12px -20px 0; padding: 0 12px 0 20px; border-top: 1px solid var(--border); }
+
+.phone-flow { display: flex; align-items: center; margin-bottom: 8px; }
+.phone-end { flex: none; display: grid; place-items: center; width: 76px; height: 76px; border: 2px solid var(--border-strong); border-radius: 50%; font-size: 13px; font-weight: 600; transition: border-color 260ms, color 260ms; }
+.phone-line { position: relative; flex: 1; height: 2px; background: var(--border-strong); overflow: hidden; }
+/* Esperando: un tramo claro va de Agent3D al celular, una y otra vez. */
+.phone-line::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 36%; background: var(--text); opacity: 0.75; animation: phone-go 1.5s var(--ease-out) infinite; }
+.phone-line i { position: absolute; inset: 0; background: var(--ok); transform: scaleX(0); transform-origin: 0 0; }
+/* Conectado: el verde sale de Agent3D, recorre la línea y enciende el celular. */
+.phone-flow[data-on] .phone-line::before { animation: none; opacity: 0; }
+.phone-flow[data-on] .phone-line i { transform: none; transition: transform 700ms var(--ease-out) 200ms; }
+.phone-flow[data-on] .phone-line { height: 4px; }
+.phone-flow[data-on] .phone-end { border-color: var(--ok); }
+.phone-flow[data-on] .phone-end:last-child { color: var(--ok); transition-delay: 800ms; }
+
+:root[data-demo] .phone-island { display: none; }
+@keyframes phone-go { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
+@keyframes phone-in { from { opacity: 0; } }
+@media (max-width: 860px) {
+  .phone-island { top: 96px; box-shadow: var(--shadow-float); }
+  .team-island, .team-island[data-advanced] { top: 138px; }
+}
+@media (max-width: 600px) { .phone-body { grid-template-columns: minmax(0, 1fr); width: 300px; } .phone-right { margin-top: 12px; } }
+@media (prefers-reduced-motion: reduce) { .phone-line::before { animation: none; width: 100%; opacity: 0.2; } }
+@media (pointer: coarse) { .phone-pill { height: 44px; min-width: 44px; } }

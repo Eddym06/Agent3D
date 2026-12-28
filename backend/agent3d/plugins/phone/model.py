@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 from manifold3d import triangulate
 
-from ...core.models import Document
+from ...core.models import Document, Pose
 
 INK = ((0.012, 0.016, 0.02), 0.85, 0.1)  # El color de lo grabado con láser
 
@@ -57,6 +57,43 @@ def gather(doc: Document, geometry: Any) -> dict[str, Any]:
                 pieces.append((m["id"], looks.setdefault(INK, len(looks))))
         parts.append({"id": part.id, "position": list(part.pose.position), "quat": list(part.pose.quat), "pieces": pieces})
     return {"meshes": meshes, "looks": list(looks), "parts": parts}
+
+
+def add_cables(scene: dict[str, Any], doc: Document, where: dict[str, list[float]]) -> None:
+    """Los cables como tubos ya puestos, para los visores que solo enseñan una figura quieta."""
+    from ..cables.path import of
+    from ..motion.kinematics import pose_matrix
+
+    moved = {k: pose_matrix(Pose(position=tuple(v[:3]), quat=tuple(v[3:]))) for k, v in where.items()}
+    looks = scene["looks"]
+    for c in doc.cables.values():
+        line = of(doc, c, moved=moved)
+        own = [p.anchor.part for p in c.points if p.anchor.part]
+        if line is None or (own and not any(p in where for p in own)):
+            continue
+        look = (_linear(c.color), 0.55, 0.0)
+        if look not in looks:
+            looks.append(look)
+        key = f"cable {c.id}"
+        scene["meshes"][key] = _tube(line.sample(max(c.diameter, 1.5))[0], c.diameter / 2)
+        scene["parts"].append({"id": key, "position": [0, 0, 0], "quat": [0, 0, 0, 1], "pieces": [(key, looks.index(look))]})
+
+
+def _tube(p: np.ndarray, radius: float, around: int = 10) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Un tubo que no se retuerce: cada anillo endereza el anterior."""
+    t = np.gradient(p, axis=0)
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    side = np.eye(3)[int(np.argmin(np.abs(t[0])))]
+    a = np.linspace(0, 2 * np.pi, around, endpoint=False)
+    normals = np.empty((len(p), around, 3))
+    for i, d in enumerate(t):
+        side = side - d * (side @ d)
+        side /= np.linalg.norm(side)
+        normals[i] = np.cos(a)[:, None] * side + np.sin(a)[:, None] * np.cross(d, side)
+    ring, j = np.arange(len(p) - 1)[:, None] * around, np.arange(around)
+    q, r = ring + j, ring + (j + 1) % around
+    faces = np.stack([q, r, q + around, r, r + around, q + around], axis=-1)
+    return (p[:, None] + normals * radius).reshape(-1, 3).astype(np.float32), normals.reshape(-1, 3).astype(np.float32), faces.astype(np.uint32).ravel()
 
 
 def glb(scene: dict[str, Any]) -> bytes:

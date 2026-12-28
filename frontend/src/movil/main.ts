@@ -5,7 +5,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { addMessages, num, setLocale, t } from "../core/i18n";
 import { apart, during, seconds } from "./build";
 import { facing, firstScale, pinch, type Spot } from "./hold";
+import { deviceOf } from "./device";
 import { Model } from "./model";
+import { moved } from "./move";
 import { buildSheet, el, pieceSheet, processSheet } from "./sheets";
 import "./movil.css";
 import { words } from "./words";
@@ -28,7 +30,9 @@ const ring = new Mesh(new RingGeometry(0.045, 0.055, 48).rotateX(-Math.PI / 2), 
 ring.add(new Mesh(new CircleGeometry(0.008, 24).rotateX(-Math.PI / 2), ring.material));
 ring.visible = false;
 const model = new Model((what) => {
-  if (what === "model") { lit = null; chosen = null; arrived(); }
+  if (what === "model") { lit = null; chosen = null; turned.clear(); arrived(); hint(); }
+  if (what === "dressed") { if (chosen) choose(chosen); return; }
+  if (model.live) turned.clear();
   if (build.step >= (model.plan?.steps.length ?? 0)) build.step = -1;
   state = what === "lost" || what === "gone" ? what : "ok";
   paint();
@@ -36,11 +40,16 @@ const model = new Model((what) => {
 model.root.add(floor, sun, sun.target);
 scene.add(model.root, ring);
 
-type Tab = "piece" | "build" | "process";
+type Tab = "demo" | "build" | "process";
 let state: "wait" | "ok" | "lost" | "gone" = "wait", kind: "ios" | "ar" | "secure" | "none" | "desk" = "desk", failed = false;
-let tab: Tab = "piece", chosen: string | null = null, lit: { mesh: Mesh; was: MeshStandardMaterial } | null = null;
+let tab: Tab = "demo", chosen: string | null = null, lit: { mesh: Mesh; was: MeshStandardMaterial; now: MeshStandardMaterial }[] | null = null;
 /** Armar: `step` = -1 si no se está en ningún paso. `goal` y `open`: cuánto se quiere separar y cuánto lo está ya. */
 const build = { step: -1, phase: 1, playing: false, rest: 0, goal: 0, open: 0 };
+/** Juntas que la persona ha movido aquí, con su valor. */
+const turned = new Map<string, number>();
+const move = { at: (j: string) => turned.get(j), to: (j: string, v: number) => { turned.set(j, v); Object.assign(build, { step: -1, playing: false, goal: 0, open: 0 }); } };
+/** El mensaje junto al botón AR, un momento; y si ya lo pulsó en un móvil que aún no puede. */
+let hinting = false, asked = false;
 let session: XRSession | null = null, spot: Spot | null = null, last = 0, first = true;
 
 /** La luz, la sombra y la cámara se ajustan al tamaño de lo que llegó. */
@@ -59,12 +68,19 @@ function arrived() {
   camera.near = r / 100; camera.far = r * 40; camera.updateProjectionMatrix();
 }
 
+function hint() {
+  hinting = true;
+  setTimeout(() => { hinting = false; paint(); }, 6500);
+}
+
 function go(step: number, playing = false) {
+  turned.clear();
   Object.assign(build, { step: Math.min(Math.max(step, 0), model.plan!.steps.length - 1), phase: 0, rest: 0, playing, goal: 0, open: 0 });
   paint();
 }
 function spread(goal: number) {
   const was = build.step;
+  if (goal) turned.clear();
   Object.assign(build, { step: -1, playing: false, goal });
   if (was >= 0) paint();
 }
@@ -80,40 +96,44 @@ function assemble(dt: number) {
   }
   build.open += (build.goal - build.open) * (1 - Math.exp(-dt * 7));
   if (Math.abs(build.goal - build.open) < 0.002) build.open = build.goal;
-  return build.open > 0 ? apart(plan, build.open) : null;
+  return build.open > 0 ? apart(plan, build.open) : turned.size ? moved(plan.joints, plan.parts, model.now, turned) : null;
 }
 
 function choose(id: string | null) {
-  if (lit) { (lit.mesh.material as MeshStandardMaterial).dispose(); lit.mesh.material = lit.was; lit = null; }
+  for (const l of lit ?? []) { if (l.mesh.material === l.now) l.mesh.material = l.was; l.now.dispose(); }
+  const found: NonNullable<typeof lit> = [];
   chosen = id;
   model.object(id ?? "")?.traverse((o) => {
-    if (lit || !(o instanceof Mesh)) return;
+    if (!(o instanceof Mesh) || !(o.material as MeshStandardMaterial).isMeshStandardMaterial) return;
     const was = o.material as MeshStandardMaterial, now = was.clone();
     now.emissive.set("#2f6fd0"); now.emissiveIntensity = 0.55;
-    o.material = now; lit = { mesh: o, was };
+    o.material = now; found.push({ mesh: o, was, now });
   });
+  lit = found;
   paint();
 }
+const under = (ray: Raycaster) => ray.intersectObject(model.root, true).map((h) => model.partOf(h.object)).find((id) => id && !model.show?.hidden.has(id)) ?? null;
 let pressed = { x: 0, y: 0 };
 canvas.addEventListener("pointerdown", (e) => { pressed = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener("pointerup", (e) => {
   if (session || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 8) return;
   const ray = new Raycaster();
   ray.setFromCamera(new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
-  const hit = ray.intersectObject(model.root, true).map((h) => model.partOf(h.object)).find((id) => id && !model.show?.hidden.has(id));
-  if (hit) tab = "piece";
-  choose(hit ?? null);
+  const hit = under(ray);
+  if (hit) tab = "demo";
+  choose(hit);
 });
 
 let drawn = "";
 /** Rehace los botones solo si cambia algo: durante la física en vivo esto se llama veinte veces por segundo. */
 function paint() {
-  const now = JSON.stringify([state, kind, failed, !!session, !!spot, spot?.scale, ring.visible, model.key, model.live, model.name, tab, chosen, build.step, build.playing, build.goal > 0, !!model.plan, tab === "process" && !session ? [model.process.log, model.process.running, Math.floor(model.process.live_s ?? -1), Math.floor(model.process.now / 20)] : 0]);
+  const now = JSON.stringify([hinting, asked, state, kind, failed, !!session, !!spot, spot?.scale, ring.visible, model.key, model.live, model.name, tab, chosen, build.step, build.playing, build.goal > 0, !!model.plan, tab === "process" && !session ? [model.process.log, model.process.running, Math.floor(model.process.live_s ?? -1), Math.floor(model.process.now / 20)] : 0]);
   if (now === drawn) return;
   drawn = now;
   const top = el("header", "top"), foot = el("footer", "foot");
   if (session) {
     top.append(el("p", "hint", spot ? t("m.help") : t("m.scan")), el("button", "quiet", t("m.exit"), () => void session?.end()));
+    if (spot && chosen) foot.append(pieceSheet(model, chosen, move));
     if (!spot) { const b = el("button", "main", t("m.put"), place); b.disabled = !ring.visible; foot.append(b); }
     else {
       const real = el("button", "quiet", spot.scale === 1 ? t("m.real") : t("m.scale", { n: num(spot.scale * 100, 0) }), () => { spot!.scale = 1; seat(); paint(); });
@@ -129,38 +149,31 @@ function paint() {
       foot.append(el("button", "quiet", t("m.again"), () => { spot = null; model.root.visible = false; paint(); }), real);
     }
   } else {
+    if (model.key && state !== "gone" && tab === "demo") top.append(surface());
     const box = el("div", "title");
     box.append(el("h1", "", model.name || "Agent3D"));
     if (model.key) box.append(el("p", "", t("m.size", { x: num(model.size.x * 1000, 0), y: num(model.size.z * 1000, 0), z: num(model.size.y * 1000, 0) })));
     top.append(box);
     if (model.key && state !== "gone") {
-      if (tab === "piece") foot.append(pieceSheet(model, chosen));
+      if (tab === "demo") foot.append(pieceSheet(model, chosen, move));
       else if (tab === "build") foot.append(buildSheet(model, build, { go, spread, play: () => { if (build.playing) { build.playing = false; paint(); } else go(build.step + 1 < model.plan!.steps.length && build.step >= 0 ? build.step : 0, true); } }));
       else foot.append(processSheet(model.process));
     }
     if (state === "gone") foot.append(el("p", "note", t("m.gone")));
     else if (!model.key) foot.append(el("p", "note", state === "lost" ? t("m.lost") : t("m.loading")));
-    else if (kind === "ios") {
-      const a = el("a", "main"), img = el("img", "");
-      a.rel = "ar";
-      a.href = `model.usdz?v=${model.key}${model.size.length() > 3 ? "" : "#allowsContentScaling=0"}`;
-      img.alt = t("m.see"); img.src = label(t("m.see"));
-      a.append(img); // Safari solo abre la cámara si dentro del enlace hay una imagen, y nada más
-      foot.append(a);
-    } else if (kind === "ar") foot.append(el("button", "main", t("m.see"), () => void enter()));
-    else if (kind === "secure") {
+    else if (asked && tab === "demo" && kind === "secure") {
       const a = el("a", "main", t("m.secure"));
       a.href = location.href.replace(/^http:/, "https:");
       foot.append(el("p", "note", t("m.secureWhy")), a);
-    } else if (kind === "none") {
+    } else if (asked && tab === "demo" && kind === "none") {
       const a = el("a", "quiet", t("m.google"));
-      a.href = `intent://arvr.google.com/scene-viewer/1.1?mode=ar_preferred&file=${encodeURIComponent(new URL("model.glb", location.href.replace(/^https:/, "http:")).href)}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;end;`;
+      a.href = `intent://arvr.google.com/scene-viewer/1.1?mode=ar_preferred&file=${encodeURIComponent(new URL("whole.glb", location.href.replace(/^https:/, "http:")).href)}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;end;`;
       foot.append(el("p", "note", t("m.noAr")), a);
-    } else foot.append(el("p", "note", t("m.desk")));
+    } else if (asked && tab === "demo" && kind === "desk") foot.append(el("p", "note", t("m.desk")));
     if (failed) foot.prepend(el("p", "note", t("m.failed")));
     if (model.key && state !== "gone") {
       const nav = el("nav", "tabs");
-      for (const id of ["piece", "build", "process"] as const) {
+      for (const id of ["demo", "build", "process"] as const) {
         const b = el("button", "tab", t(`m.tab.${id}`), () => { tab = id; if (id !== "build") spread(0); paint(); });
         b.setAttribute("aria-current", String(tab === id));
         if (id === "process" && model.process.running.length) b.dataset.busy = "";
@@ -176,6 +189,25 @@ function paint() {
   const log = ui.querySelector(".log");
   if (log) log.scrollTop = kept;
   fit();
+}
+
+/** El botón AR, arriba en el centro: abre la cámara. Cada móvil la abre a su manera. */
+function surface() {
+  const box = el("div", "ar"), says = el("span", "", t("m.surface"));
+  if (hinting) box.dataset.hint = "";
+  if (kind === "ios") {
+    const a = el("a", "ar-go"), img = el("img", "");
+    a.rel = "ar";
+    a.href = `model.usdz?v=${model.key}${model.size.length() > 3 ? "" : "#allowsContentScaling=0"}`;
+    img.alt = t("m.surface"); img.src = label("AR");
+    a.append(img); // Safari solo abre la cámara si dentro del enlace hay una imagen, y nada más
+    box.append(a, says);
+  } else {
+    const b = el("button", "ar-go", "AR", () => { if (kind === "ar") void enter(); else { asked = !asked; paint(); } });
+    b.setAttribute("aria-label", `AR. ${t("m.surface")}`);
+    box.append(b, says);
+  }
+  return box;
 }
 
 /** El texto del botón como imagen, para el enlace del iPhone. */
@@ -214,13 +246,24 @@ async function enter() {
   document.body.dataset.ar = "on";
   let looking: XRHitTestSource | undefined, touching: XRTransientInputHitTestSource | undefined, grip: { x: number; z: number } | null = null, two: { spot: Spot; was: [Touch, Touch] } | null = null;
   const pair = (e: TouchEvent) => [e.touches[0]!, e.touches[1]!] as [Touch, Touch], xy = (p: [Touch, Touch]) => p.map((q) => ({ x: q.clientX, y: q.clientY })) as [{ x: number; y: number }, { x: number; y: number }];
-  const down = (e: TouchEvent) => { grip = null; two = spot && e.touches.length === 2 ? { spot: { ...spot }, was: pair(e) } : null; };
+  // Tocar una hoja, un botón o una barra no mueve la pieza
+  let onPanel = false, start: Spot | null = null;
+  const down = (e: TouchEvent) => { grip = null; onPanel = !!(e.target as Element).closest("button, a, .sheet"); start = spot && { ...spot }; two = spot && e.touches.length === 2 ? { spot: { ...spot }, was: pair(e) } : null; };
   const move = (e: TouchEvent) => { if (!two || !spot || e.touches.length !== 2) return; const n = pinch(two.spot, xy(two.was), xy(pair(e))); spot = { ...spot, scale: n.scale, yaw: n.yaw }; seat(); paint(); };
   const up = (e: TouchEvent) => { grip = null; if (e.touches.length < 2) two = null; };
   // Tocar un botón no es tocar la mesa
-  const button = (e: Event) => { if ((e.target as Element).closest("button")) e.preventDefault(); };
+  const button = (e: Event) => { if ((e.target as Element).closest("button, .sheet")) e.preventDefault(); };
+  /** Un toque sin arrastrar elige la pieza que hay debajo. */
+  const tap = (e: XRInputSourceEvent) => {
+    if (!spot) { place(); return; }
+    if (!start || Math.hypot(spot.x - start.x, spot.z - start.z) > 0.015 || spot.scale !== start.scale) return;
+    const space = renderer.xr.getReferenceSpace(), pose = space && e.frame.getPose(e.inputSource.targetRaySpace, space);
+    if (!pose) return;
+    const m = new Matrix4().fromArray(pose.transform.matrix), ray = new Raycaster(new Vector3().setFromMatrixPosition(m), new Vector3(0, 0, -1).transformDirection(m));
+    choose(under(ray));
+  };
   ui.addEventListener("touchstart", down); ui.addEventListener("touchmove", move); ui.addEventListener("touchend", up); ui.addEventListener("touchcancel", up); ui.addEventListener("beforexrselect", button);
-  open.addEventListener("select", place);
+  open.addEventListener("select", tap);
   open.addEventListener("end", () => {
     looking?.cancel(); touching?.cancel();
     ui.removeEventListener("touchstart", down); ui.removeEventListener("touchmove", move); ui.removeEventListener("touchend", up); ui.removeEventListener("touchcancel", up); ui.removeEventListener("beforexrselect", button);
@@ -246,7 +289,7 @@ async function enter() {
       ring.visible = !!m && m.elements[5]! > 0.9;
       if (ring.visible) ring.position.setFromMatrixPosition(m!);
       paint();
-    } else if (!two && touching) {
+    } else if (!two && !onPanel && touching) {
       const hit = frame.getHitTestResultsForTransientInput(touching)[0]?.results.map((r) => r.getPose(space)).find((p) => p && new Matrix4().fromArray(p.transform.matrix).elements[5]! > 0.9)?.transform.position;
       if (!hit) return;
       grip ??= { x: spot.x - hit.x, z: spot.z - hit.z }; // Se arrastra desde donde se tocó, sin saltar al dedo
@@ -276,10 +319,11 @@ renderer.setAnimationLoop((time: number, frame?: XRFrame) => {
 });
 
 async function which(): Promise<typeof kind> {
-  if (document.createElement("a").relList.supports?.("ar")) return "ios";
+  const device = deviceOf({ quickLook: !!document.createElement("a").relList.supports?.("ar"), agent: navigator.userAgent, platform: navigator.platform, touches: navigator.maxTouchPoints, coarse: matchMedia("(any-pointer: coarse)").matches });
+  if (device === "ios") return "ios";
   const xr = (navigator as { xr?: XRSystem }).xr;
   if (await xr?.isSessionSupported("immersive-ar").catch(() => false)) return "ar";
-  if (!/Android/i.test(navigator.userAgent)) return "desk";
+  if (device === "desk") return "desk";
   return isSecureContext ? "none" : "secure";
 }
 fit(); paint();

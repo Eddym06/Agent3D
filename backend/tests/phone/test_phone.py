@@ -54,6 +54,14 @@ def test_only_the_secret_link_opens_and_only_to_look(opened, prensa):
         pass
 
 
+def test_asking_again_keeps_the_link(opened, run):
+    get, token, port = opened
+    get(f"/{token}/now")
+    assert run("phone.open", address="127.0.0.1")["url"] == f"http://127.0.0.1:{port}/{token}/"
+    run("phone.close")
+    assert token not in run("phone.open", address="127.0.0.1")["url"]
+
+
 def test_the_model_is_the_assembly_in_metres_and_standing(opened, prensa):
     get, token, _ = opened
     status, body, kind = get(f"/{token}/model.glb")
@@ -116,3 +124,18 @@ def test_without_web_it_says_what_to_do(prensa, monkeypatch, tmp_path):
     monkeypatch.setattr(phone, "REPO", tmp_path)
     got = prensa.bus.execute("phone.open", {"address": "127.0.0.1"})
     assert got.error["code"] == "web_missing"
+
+
+def test_the_phone_gets_cables_and_library_components(opened, run, prensa):
+    get, token, _ = opened
+    run("forge.create", source='forgedown 1\nassembly "M"\nuse s = biblioteca.servo_sg90')
+    doc = prensa.project.document
+    ids = list(doc.parts)[:2]
+    run("cables.create", name="Señal", diameter=2, points=[{"part": i, "point": [0, 0, 0]} for i in ids])
+    plan = json.loads(get(f"/{token}/plan")[1])
+    assert len(plan["cables"]) == 1 and plan["cables"][0]["points"][0]["anchor"]["part"] == ids[0]
+    assert "servo_sg90" in plan["catalog"]
+    sources = {d["source"] for d in plan["ext"]["forge"]["parts"].values()}
+    assert sources and all(line.lstrip().startswith("use") for s in sources for line in s.splitlines()), "el diseño no sale del ordenador, solo qué componentes usa"
+    live, still = get(f"/{token}/model.glb")[1], get(f"/{token}/whole.glb")[1]
+    assert b'"cable ' not in live and b'"cable ' in still

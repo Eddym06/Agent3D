@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 import time
 import weakref
@@ -17,7 +18,7 @@ from ...core.errors import A3DError
 from ...core.models import Document
 from ...core.runtime import REPO
 from .door import IDLE, Door, address
-from .model import gather, glb, usdz
+from .model import add_cables, gather, glb, usdz
 
 _doors: weakref.WeakKeyDictionary[Any, Door] = weakref.WeakKeyDictionary()
 _keys: weakref.WeakKeyDictionary[Any, tuple[Document, str, str]] = weakref.WeakKeyDictionary()
@@ -39,11 +40,36 @@ def _plan(app: Any) -> dict[str, Any]:
         g, material = doc.geometries[p.geometry], doc.materials.get(p.material or "")
         density = p.density or (material.density if material else None)
         geometries[g.id] = {"bbox_min": g.bbox_min, "bbox_max": g.bbox_max, "center_of_mass": g.center_of_mass}
-        parts[p.id] = {"id": p.id, "name": p.name, "geometry": g.id, "parent": p.parent, "home": p.home.model_dump(), "material": material.name if material else None,
+        parts[p.id] = {"id": p.id, "name": p.name, "visible": True, "geometry": g.id, "parent": p.parent, "home": p.home.model_dump(), "material": material.name if material else None,
                        "mass_g": round(g.volume * density * 1e-6, 1) if density and g.volume else None, "supply": p.supply}
     steps = [{**s.model_dump(), "parts": [q for q in s.parts if q in shown]} for s in doc.steps]
     return {"parts": parts, "geometries": geometries, "groups": {k: {"parent": g.parent} for k, g in doc.groups.items()},
-            "joints": {k: j.model_dump(include={"parent", "child", "type", "axis"}) for k, j in doc.joints.items() if j.child in shown and (j.parent is None or j.parent in shown)}, "steps": steps}
+            "joints": {k: j.model_dump(include={"parent", "child", "type", "axis", "origin", "limits", "value", "name"}) for k, j in doc.joints.items() if j.child in shown and (j.parent is None or j.parent in shown)}, "steps": steps,
+            "cables": [c.model_dump(include={"id", "diameter", "color", "points"}) for c in doc.cables.values()], **_components(doc)}
+
+
+_USE = re.compile(r"^[ \t]*use[ \t].*biblioteca\..*$", re.MULTILINE)
+
+
+def _components(doc: Document) -> dict[str, Any]:
+    """Lo justo para que el móvil enseñe los componentes de la biblioteca con su modelo: qué copia es cada pieza, y sus fichas. El diseño no sale de aquí."""
+    from ..electronics.schema import load
+
+    designs = (doc.ext.get("forge") or {}).get("parts") or {}
+    seen: dict[str, str] = {}
+    parts = {}
+    for k, d in designs.items():
+        source = d.get("source") or ""
+        if source not in seen:
+            seen[source] = "\n".join(_USE.findall(source))
+        if seen[source] and k in doc.parts:
+            parts[k] = {"source": seen[source], **{x: d.get(x) for x in ("geometry", "set", "piece")}}
+    used = {t for s in seen.values() for t in re.findall(r"biblioteca\.(\w+)", s)}
+    if not used:
+        return {}
+    data = load(doc)
+    circuit = data.model_dump(mode="json", by_alias=True, include={"components", "wires"})
+    return {"ext": {"forge": {"parts": parts}}, "circuit": circuit, "catalog": {t: data.known[t] for t in sorted(used) if t in data.known}}
 
 
 def _process(app: Any, live: Any) -> dict[str, Any]:
@@ -89,7 +115,7 @@ class OpenParams(Params):
     address: str | None = Field(None, max_length=45, description="Dirección de este equipo en la red. Vacío = la de siempre")
 
 
-@command("phone.open", "Ver en la mesa con el móvil", kind="control", blocking=True, examples=[{}])
+@command("phone.open", "Conectar el celular", kind="control", blocking=True, examples=[{}])
 def open_door(ctx: Context, p: OpenParams) -> dict[str, Any]:
     """Abre un enlace para ver el montaje con la cámara del móvil, a tamaño real y sobre una mesa. La persona ve un código QR en su pantalla y lo lee con el móvil, en la misma Wi-Fi. También puede
     separar las piezas, ver los pasos de armado y seguir lo que haces. Solo enseña: desde el móvil no se cambia nada. Los cambios y la física en vivo le llegan solos en Android. Se cierra con phone.close o a la media hora sin usarse."""
@@ -102,6 +128,9 @@ def open_door(ctx: Context, p: OpenParams) -> dict[str, Any]:
     ip = p.address or address()
     if ip is None:
         raise A3DError("no_network", "Este equipo no está conectado a ninguna red.", status=409, hint="Conéctalo a la misma Wi-Fi que el móvil.")
+    now = _doors.get(app)
+    if now and now.open and now.ip == ip:  # Pedirlo otra vez no echa a quien ya está dentro
+        return _opened(app, now)
     made: dict[str, tuple[str, bytes]] = {}
     lock = threading.Lock()
 
@@ -109,18 +138,19 @@ def open_door(ctx: Context, p: OpenParams) -> dict[str, Any]:
         def make() -> tuple[bytes, str]:
             with lock:
                 doc = app.project.document
-                key = f"{_key(doc)} {hash(json.dumps(_now(app)['poses'])) if name == 'model.usdz' else ''}"  # El iPhone no se mueve después: su archivo lleva la postura
+                key = f"{_key(doc)} {hash(json.dumps([_now(app)['poses'], [c.model_dump() for c in doc.cables.values()]])) if name != 'model.glb' else ''}"  # El iPhone no se mueve después: su archivo lleva la postura
                 if made.get(name, ("",))[0] != key:
                     scene = gather(doc, app.project.geometry)
-                    if name == "model.usdz":
+                    if name != "model.glb":
                         where = _now(app)["poses"]
                         for part in scene["parts"]:
                             part["position"], part["quat"] = where[part["id"]][:3], where[part["id"]][3:]
+                        add_cables(scene, doc, where)
                     made[name] = (key, write(scene))
                 return made[name][1], kind
         return make
 
-    show = {"model.glb": build("model.glb", glb, "model/gltf-binary"), "model.usdz": build("model.usdz", usdz, "model/vnd.usdz+zip"),
+    show = {"model.glb": build("model.glb", glb, "model/gltf-binary"), "whole.glb": build("whole.glb", glb, "model/gltf-binary"), "model.usdz": build("model.usdz", usdz, "model/vnd.usdz+zip"),
             "plan": lambda: (json.dumps(_plan(app)).encode(), "application/json"),
             "now": lambda: (json.dumps(_now(app)).encode(), "application/json")}
     close(app)
@@ -130,7 +160,11 @@ def open_door(ctx: Context, p: OpenParams) -> dict[str, Any]:
         raise A3DError("no_network", f"No se puede escuchar en {ip}.", status=409, hint="Quita `address` o pon una dirección de este equipo.") from exc
     with _lock:
         _doors[app] = door
-    app.hub.publish("phone.opened", {"url": door.url})
+    return _opened(app, door)
+
+
+def _opened(app: Any, door: Door) -> dict[str, Any]:
+    app.hub.publish("phone.opened", {"url": door.url, "phones": len(door.phones)})
     return {"url": door.url, "closes_after_idle_s": IDLE,
             "next": "La persona lee el código QR de su pantalla con el móvil, en la misma Wi-Fi. Si Windows pregunta, que permita el tipo de red de su Wi-Fi: muchas de casa están como públicas."}
 

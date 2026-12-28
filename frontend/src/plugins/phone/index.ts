@@ -9,9 +9,9 @@ export default definePlugin({
   id: "phone",
   messages,
   over: Link,
-  actions: () => [{ id: "phone.open", label: t("phone.open"), icon: DeviceMobileCamera, keywords: "movil telefono celular realidad aumentada ar camara mesa qr", when: (s) => Object.keys(s.document?.parts ?? {}).length > 0, run: () => void openLink() }],
+  actions: () => [{ id: "phone.open", label: t("phone.connect"), icon: DeviceMobileCamera, keywords: "movil telefono celular realidad aumentada ar camara mesa qr", when: (s) => Object.keys(s.document?.parts ?? {}).length > 0, run: () => void openLink() }],
   onEvent: (e) => {
-    if (e.type === "phone.opened") usePhone.setState({ url: String(e.data.url), shown: true, phones: 0 });
+    if (e.type === "phone.opened") usePhone.setState({ url: String(e.data.url), shown: true, phones: Number(e.data.phones ?? 0) });
     else if (e.type === "phone.seen") usePhone.setState({ phones: Number(e.data.phones) });
     else if (e.type === "phone.closed") usePhone.setState({ url: "", shown: false, phones: 0 });
   },

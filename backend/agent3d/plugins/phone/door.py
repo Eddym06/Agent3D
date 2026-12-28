@@ -22,7 +22,7 @@ from typing import Any
 
 PORT = 8170  # Fijo si está libre: así el móvil recuerda que ya aceptó el certificado
 IDLE = 30 * 60
-TYPES = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".wasm": "application/wasm", ".svg": "image/svg+xml"}
+TYPES = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".glb": "model/gltf-binary"}
 
 
 def address() -> str | None:
