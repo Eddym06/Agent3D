@@ -5,6 +5,7 @@ import { t } from "../core/i18n";
 import { matchKeys, type Mode, type Panel, registry } from "../core/plugins";
 import { useStore } from "../core/store";
 import { Button, IconButton, MenuButton, Section, Segmented, Toasts, Tooltips } from "../ui";
+import { About } from "./About";
 import { Corner } from "./Corner";
 import { FilePickers, fileMenu, openDropped } from "./files";
 import { Palette, togglePalette } from "./Palette";
@@ -256,7 +257,7 @@ export function App() {
       {advanced
         ? <div className="app"><TopBar /><Side side="left" /><View /><Side side="right" /><Bottom /></div>
         : <div className="app" data-simple><TopBar /><Tabs /><View /><Card side="left" /><Card side="right" /><Bottom /></div>}
-      {registry.over.map((Layer, i) => <Guard key={i} name="over"><Layer /></Guard>)}<FilePickers /><Palette /><Toasts /><Tooltips />
+      {registry.over.map((Layer, i) => <Guard key={i} name="over"><Layer /></Guard>)}<FilePickers /><About /><Palette /><Toasts /><Tooltips />
     </>
   );
 }

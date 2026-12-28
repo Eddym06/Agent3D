@@ -136,3 +136,11 @@
 .lost strong, .lost small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lost strong { font-weight: 600; }
 .lost small { color: var(--text-muted); font-size: 12px; }
+
+.about { display: grid; gap: 12px; text-wrap: pretty; }
+.about p { margin: 0; }
+.about p:first-child { display: grid; gap: 2px; }
+.about a { color: var(--accent); }
+.about small { color: var(--text-muted); font-size: 12px; }
+.about ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.about li a { display: inline-flex; align-items: center; gap: 4px; }

@@ -157,6 +157,16 @@ cd frontend; pnpm typecheck; pnpm test; pnpm dev
 
 Una función nueva es una carpeta en `backend/agent3d/plugins/` y otra en `frontend/src/plugins/`; no hay listas que editar. Empieza por [`docs/architecture.md`](docs/architecture.md) y [`docs/design.md`](docs/design.md). El estado y lo que falta por probar están en [`docs/status.md`](docs/status.md).
 
-## Licencias
+## Licencia
 
-Las de las bibliotecas y programas que usa están en [`docs/LICENSES.md`](docs/LICENSES.md). Gmsh, CalculiX y OrcaSlicer se ejecutan como programas aparte y no forman parte de este repositorio.
+**Agent3D by Eddy Manuel.** Con la colaboración de [Niko-Vanetti](https://github.com/Niko-Vanetti).
+
+Es software libre con licencia [AGPL-3.0](LICENSE) y los términos de [NOTICE.md](NOTICE.md). Puedes usarlo, estudiarlo, modificarlo y compartirlo, también en una empresa. Lo que diseñes con él es tuyo y puedes venderlo.
+
+- **Si repartes una versión modificada o la ofreces por internet**, publica su código con la misma licencia.
+- **Da crédito**: «Basado en Agent3D by Eddy Manuel», con el enlace a este proyecto, también en su ventana «Acerca de».
+- **Si lo quieres en un producto cerrado**, hace falta una licencia comercial aparte. Escribe a eddym062806@gmail.com.
+
+Para aportar, lee [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Las licencias de las bibliotecas y programas que usa están en [`docs/LICENSES.md`](docs/LICENSES.md). Gmsh, CalculiX y OrcaSlicer se ejecutan como programas aparte y no forman parte de este repositorio.
