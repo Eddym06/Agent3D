@@ -119,3 +119,16 @@ def test_the_project_keeps_a_gripper_with_sculpted_fingers(run):
     seen = run("forge.glimpse", part=pid, params={"largo": 65})
     assert seen["mesh"] and "clear libre" in seen["skipped"]
     assert run("forge.read", part=pid)["in_sync"]
+
+
+def test_looking_at_piece_after_piece_calculates_the_set_once(run, monkeypatch):
+    """Quien mira va pulsando piezas: en un conjunto grande cada pulsación costaba casi un segundo."""
+    made = run("forge.create", source=GRIPPER)
+    real, times = engine.make, []
+    monkeypatch.setattr(engine, "make", lambda *a, **k: (times.append(1), real(*a, **k))[1])
+    seen = [run("forge.read", part=pid, faces=True) for pid in made["parts"]]
+    again = [run("forge.read", part=pid, faces=True) for pid in made["parts"]]
+    assert len(times) == 1 and seen == again
+    run("forge.edit", part=made["parts"][0], params={"largo": 80})
+    times.clear()
+    assert {x["name"]: x["value"] for x in run("forge.read", part=made["parts"][0])["params"]}["largo"] == 80 and len(times) == 1

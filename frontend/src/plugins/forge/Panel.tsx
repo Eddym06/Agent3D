@@ -57,13 +57,14 @@ function Editor({ part }: { part: string }) {
   useEffect(() => { if (!useForge.getState().saving && useForge.getState().key !== version) void load(part, version); }, [part, version, saving]);
   useEffect(() => () => { rest(); useForge.setState({ lit: null }); }, [part]);
   const d = design?.part === part ? design : null;
-  if (!d) return <p className="muted">{t("forge.reading")}</p>;
+  const trouble = error && <p className="forge-error" role="alert"><strong>{error.message.replace(/^Línea \d+: /, "")}</strong>{error.hint && <small>{error.hint}</small>}</p>;
+  if (!d) return trouble || <p className="muted">{t("forge.reading")}</p>;
   if (!d.in_sync) return <div className="forge"><p className="forge-error"><strong>{t("forge.drift")}</strong><small>{t("forge.driftHint")}</small></p><div className="forge-row"><Button icon={ArrowCounterClockwise} busy={saving} onClick={() => void change({ source: d.source, drift: "discard" })}>{t("forge.back")}</Button></div></div>;
   const now = live ?? d, warnings = now.warnings;
   return <div className="forge" data-busy={saving || (key !== version) || undefined}>
     {d.params.length ? d.params.map((p) => <Measure key={p.name} p={p} value={moving[p.name] ?? p.value} />) : <p className="muted">{t("forge.noMeasures")}</p>}
     <p className="forge-size"><span className="muted">{t("forge.size")}</span> <span className="mono">{now.size.map((v) => num(v, 1)).join(" × ")}</span> <small className="muted">mm</small></p>
-    {error && <p className="forge-error" role="alert"><strong>{error.message.replace(/^Línea \d+: /, "")}</strong>{error.hint && <small>{error.hint}</small>}</p>}
+    {trouble}
     {!!now.checks?.length && <Rules checks={now.checks} />}
     {warnings.map((w) => <p key={w} className="forge-warn">{w}</p>)}
     <div className="forge-title"><h4>{t("forge.steps")}</h4></div>

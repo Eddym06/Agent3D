@@ -11,6 +11,7 @@ import random
 import re
 import time
 from typing import TYPE_CHECKING, Any, Literal
+from weakref import WeakKeyDictionary
 
 from pydantic import Field
 
@@ -32,9 +33,17 @@ KEY = "forge"
 SUPPLY = ("buy", "print", "cut", "make")
 
 
+_last: WeakKeyDictionary[Runtime, tuple[Any, engine.AssemblyResult, dict[str, Geometry]]] = WeakKeyDictionary()  # el último conjunto leído
+
+
 def setup(rt: Runtime) -> None:
     """Al abrir otro proyecto, los pasos guardados del anterior solo ocupan memoria."""
-    rt.hub.listen(lambda e: engine.CACHE.clear() if e.type == "project.opened" else None)
+    def clean(e: Any) -> None:
+        if e.type == "project.opened":
+            engine.CACHE.clear()
+            _last.pop(rt, None)
+
+    rt.hub.listen(clean)
 
 
 # --- Dónde se guarda --------------------------------------------------------------------------------
@@ -140,6 +149,19 @@ def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
         if id(p.body.shape) not in kept:
             kept[id(p.body.shape)] = _store(ctx, p.body, p.label)
     return {p.name: kept[id(p.body.shape)] for p in r.pieces}
+
+
+def _read_set(ctx: Context, mine: dict[str, Any]) -> tuple[engine.Result | engine.AssemblyResult, dict[str, Geometry]]:
+    """El diseño ya calculado. Se mira pieza a pieza, y en un conjunto todas salen del mismo cálculo: se guarda el último."""
+    key = (id(ctx.project), mine["source"], mine.get("original"), sorted(_bought(ctx, mine).items()), [(m.id, m.name, m.density) for m in ctx.doc.materials.values()])
+    if (kept := _last.get(ctx.app)) and kept[0] == key and all(ctx.geometry.has(g.id) for g in kept[2].values()):
+        return kept[1], kept[2]
+    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False)
+    if not isinstance(r, engine.AssemblyResult):
+        return r, {}
+    shapes = _shapes(ctx, r)
+    _last[ctx.app] = key, r, shapes
+    return r, shapes
 
 
 def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str], was: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
@@ -280,13 +302,14 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     """El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado.
     Si es de un conjunto, da también las demás piezas y sus uniones; clear y reach no se recorren al leer, solo al crear, editar o probar."""
     part, mine = _mine(ctx, p.part)
-    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False)
+    r, shapes = _read_set(ctx, mine)
     out: dict[str, Any] = {"part": p.part, "name": part.name, "source": mine["source"], "in_sync": part.geometry == mine["geometry"]}
     if isinstance(r, engine.AssemblyResult):
         # Las cifras y los pasos son los de esta pieza; las medidas y las reglas, las del conjunto.
         one, ids_of = assemblies.piece_of(r, mine["piece"]), assemblies.members(designs(ctx.doc), mine["set"])
-        whole = assemblies.told(r, _shapes(ctx, r), ids_of)
+        whole = assemblies.told(r, shapes, ids_of)
         body, me = one.body, next(x for x in whole["pieces"] if x["piece"] == one.name)
+        me["steps"] = [dict(x) for x in me["steps"]]  # Abajo se les añaden caras, y el cálculo guardado no se toca
         rest = {k: v for k, v in whole.items() if k not in ("size", "volume_mm3", "pieces", "skipped")}
         out |= {"assembly": r.name, "piece": one.name, "size": me["size"], "volume_mm3": me["volume_mm3"], "steps": me["steps"], **rest,
                 "pieces": [{k: v for k, v in x.items() if k != "steps"} for x in whole["pieces"]], **({"skipped": [*one.skipped, *r.skipped]} if one.skipped or r.skipped else {})}
