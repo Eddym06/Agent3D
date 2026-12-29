@@ -57,7 +57,7 @@
   "esp32c3": {
    "name": "ESP32-C3",
    "compiler": "riscv",
-   "disk_mb": 740,
+   "disk_mb": 855,
    "libs": {
     "to": "tools/esp32c3-libs/3.3.11",
     "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32c3-libs-3.3.11.zip",
@@ -68,7 +68,7 @@
   "esp32p4": {
    "name": "ESP32-P4",
    "compiler": "riscv",
-   "disk_mb": 0,
+   "disk_mb": 880,
    "libs": {
     "to": "tools/esp32p4-libs/3.3.11",
     "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32p4-libs-3.3.11.zip",

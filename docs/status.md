@@ -17,7 +17,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Movimiento** con física en vivo: se agarra una pieza y se tira de ella; la IA puede tirar a la vez.
 - **Resistencia:** estática, con contacto entre 2 y 5 piezas, muelles y clips, vibraciones, pandeo, calor, fatiga (orden de magnitud) y cargas sacadas de un movimiento.
 - **Deformación al imprimir**, con más de veinte plásticos: calcula, compensa la pieza y la cuenta en los ajustes ([deformacion-impresion.md](deformacion-impresion.md)).
-- **Electrónica:** Arduino Uno y Mega, ESP32 y STM32 Blue Pill emulados con su programa real en C++, unidos al circuito, a los motores y a la física. Placas de KiCad encendidas en tiempo real, con cámara térmica ([simulacion-pcb.md](simulacion-pcb.md), [esp32.md](esp32.md), [stm32.md](stm32.md)).
+- **Electrónica:** Arduino Uno, Mega y Leonardo, ESP32 (con S3, C3 y P4), STM32 Blue Pill y el chip de la Raspberry Pi Pico emulados con su programa real en C++, unidos al circuito, a los motores y a la física. Placas de KiCad encendidas en tiempo real, con cámara térmica ([simulacion-pcb.md](simulacion-pcb.md), [esp32.md](esp32.md), [stm32.md](stm32.md), [pico.md](pico.md)).
 - **Demo** en cinco lugares: taller, jardín, escritorio, cocina y sala ([entornos.md](entornos.md)).
 
 ### Producir

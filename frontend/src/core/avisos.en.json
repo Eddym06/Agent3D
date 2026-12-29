@@ -1588,6 +1588,7 @@
 "Falta el elemento <robot>: no parece un URDF.": "The <robot> element is missing: it doesn't look like a URDF.",
 "Falta el emulador de Arduino.": "The Arduino emulator is missing.",
 "Falta el emulador de ESP32.": "The ESP32 emulator is missing.",
+"Falta el emulador de Raspberry Pi Pico.": "The Raspberry Pi Pico emulator is missing.",
 "Falta el emulador de STM32.": "The STM32 emulator is missing.",
 "Falta el material de {0}.": "The material for {0} is missing.",
 "Falta el material.": "The material is missing.",

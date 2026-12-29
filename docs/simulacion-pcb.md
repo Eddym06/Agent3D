@@ -49,9 +49,10 @@ El termómetro del panel Montaje, o `electronics.thermal`, pinta cada pieza por 
 - La pata de encendido que solo va a chips sin simular se da por encendida.
 
 ### Procesadores
-Un ATmega328P o un ATmega2560 suelto en una placa de KiCad ejecuta su programa con el mismo emulador que el Uno y el Mega (`electronics/processors.py`). Vive de su pata VCC: a 3,3 V sus pines dan 3,3 V, y sin tensión no hace nada. Se le pone el programa con `electronics.apply`, como a un Arduino, y los pines llevan el nombre de Arduino.
+Un ATmega328P, un ATmega2560, un ATmega32U4 o un RP2040 suelto en una placa de KiCad ejecuta su programa con el mismo emulador que el Uno, el Mega, la Leonardo y la Pico (`electronics/processors.py`). Vive de su pata VCC: a 3,3 V sus pines dan 3,3 V, y sin tensión no hace nada. Se le pone el programa con `electronics.apply`, como a un Arduino, y los pines llevan el nombre de Arduino.
 - Probado con una placa de internet que lleva un ATmega328P-A: se importa, se reconoce solo, y con 5 V en su red de alimentación el programa mueve sus pines.
-- Límites: siempre a 16 MHz aunque lleve otro cristal, y consumo supuesto de 12 mA a 5 V. Los demás procesadores sueltos (ESP32, STM32, el módulo Jetson) no ejecutan nada ni consumen; un ESP32 en su placa DevKit sí ejecuta (`docs/esp32.md`).
+- El RP2040 se alimenta a 3,3 V (de 2,7 a 3,6) y se compila como una Raspberry Pi Pico. Probado con cables y piezas sueltas, no con una placa de KiCad real.
+- Límites: los ATmega, siempre a 16 MHz aunque lleven otro cristal, y consumo supuesto de 12 mA a 5 V (25 mA el RP2040). Los demás procesadores sueltos (ESP32, STM32, el módulo Jetson) no ejecutan nada ni consumen; un ESP32 en su placa DevKit sí ejecuta (`docs/esp32.md`).
 
 ### Señales rápidas
 `electronics.board_check` con `rise_ns` (lo que tarda el flanco) mira las pistas como líneas (`electronics/signals.py`): impedancia, retardo, pérdida, rebote al final, y en los pares su impedancia y su desajuste. Avisa de lo que rebota, de los pares descuadrados y de las pistas sin plano debajo.

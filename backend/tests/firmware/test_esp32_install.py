@@ -91,7 +91,7 @@ def test_ours_counts_only_for_the_chips_it_has(away, rt, monkeypatch):
     monkeypatch.setattr(arduino.Toolchain, "cores", lambda self, need=arduino.AVR: {arduino.ESPRESSIF: "3.3.11"} if self.origin == "esp32" else {})
     assert arduino.find(rt.home, arduino.ESPRESSIF, "esp32:esp32:esp32cam").origin == "esp32"
     assert arduino.find(rt.home, arduino.ESPRESSIF, "esp32:esp32:esp32s3") is None and arduino.find(rt.home, arduino.ESPRESSIF, "esp32:esp32:esp32p4") is None
-    assert set(rt.bus.execute("firmware.tools", {}).result["esp32_downloads"]) == {"esp32s3", "esp32c3"}
+    assert set(rt.bus.execute("firmware.tools", {}).result["esp32_downloads"]) == {"esp32s3", "esp32c3", "esp32p4"}
 
 
 def test_whoever_has_the_compiler_keeps_using_it(away, rt, monkeypatch):
@@ -105,7 +105,7 @@ def test_the_error_says_what_to_download(away, rt):
     err = arduino.missing(arduino.ESPRESSIF, "esp32:esp32:esp32s3", rt.home)
     assert err.code == "esp32_missing" and "chip=esp32s3" in err.hint and err.details["download"]["params"] == {"esp32": True, "chip": "esp32s3"}
     assert [p["name"] for p in err.details["download"]["packages"]] == [esp32.COMPILER, "Bibliotecas de ESP32-S3", esp32.SUPPORT, tools.ESP]
-    assert arduino.missing(arduino.ESPRESSIF, "esp32:esp32:esp32p4", rt.home).code == "esp32_compiler_missing"  # Ese no lo ejecutamos: el de Arduino IDE
+    assert arduino.missing(arduino.ESPRESSIF, "esp32:esp32:esp32c6", rt.home).code == "esp32_compiler_missing"  # Ese no lo ejecutamos: el de Arduino IDE
     with pytest.raises(A3DError) as only:
         runner.espressif(["esp32:esp32:esp32c3"])
     assert only.value.details["download"]["params"]["chip"] == "esp32c3"

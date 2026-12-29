@@ -11,7 +11,7 @@ Pídele a la IA un diseño y lo hace con [ForgeDown](docs/forgedown/README.md), 
 | **Modelo** | Diseñar y retocar, colocar y encajar piezas, buscar choques, medir, trazar cables, dejar notas y comparar versiones en 3D |
 | **Demo** | El diseño funcionando en un taller, un jardín, un escritorio, una cocina o una sala |
 | **Mover** | Juntas, límites y motores, simulación con física y escenas de uso |
-| **Electrónica** | Arduino, ESP32 y STM32 emulados con su programa real, circuitos, motores y placas de KiCad encendidas |
+| **Electrónica** | Arduino, ESP32, STM32 y Raspberry Pi Pico (chip) emulados con su programa real, circuitos, motores y placas de KiCad encendidas |
 | **Fabricación** | Cómo se hace cada pieza desde el bloque en bruto: proceso, operaciones animadas, avisos y material de partida. Al final se ensamblan |
 | **Armar** | Pasos de montaje animados con sus herramientas, lista de materiales y guía de construcción para imprimir |
 | **Resistencia** | Tensiones, uniones, vibraciones, pandeo, calor, fatiga y deformación al imprimir. Malla con Gmsh; resuelve Agent3D en memoria, o CalculiX si no es lineal |
@@ -45,7 +45,7 @@ Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. A
 | Programa | Para | Cómo |
 |---|---|---|
 | Gmsh 4.15 y CalculiX 2.24 | Resistencia | Botón **Descargar** en el banco Resistencia |
-| Compilador de Arduino y de STM32, emulador de ESP32 | Electrónica | Se piden al compilar por primera vez. El compilador de ESP32 se instala desde Arduino IDE |
+| Compiladores y emuladores de Arduino, ESP32, STM32 y Pico | Electrónica | Se piden al compilar por primera vez. Si ya tienes el compilador en Arduino IDE, se usa ese |
 | OrcaSlicer 2.5.4 | Laminar | Botón **Descargar OrcaSlicer** en Producir. Si ya lo tienes, indica su ruta en `AGENT3D_ORCA` |
 
 ## Usarlo
