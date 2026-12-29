@@ -13,7 +13,7 @@ La licencia AGPL-3.0 está puesta y Niko-Vanetti aceptó `CONTRIBUTING.md` por e
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 26 MB en vez de 323. ESP32, S3 y C3: hecho, de 143 a 165 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4; **falta publicarlo**: la carpeta está en `.tools/publicar/compiladores-esp32-1` y hasta entonces la isla ofrece el oficial.
+1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 26 MB en vez de 323. ESP32, S3 y C3: hecho y publicado (`compiladores-esp32-1`), de 143 a 165 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4.
 2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
 3. Comparar pantalla y datos en la fresadora nueva.
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
