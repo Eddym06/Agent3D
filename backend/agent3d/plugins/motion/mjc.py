@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -248,8 +248,9 @@ def _names(doc: Document, pids: list[str], limit: int = 6) -> str:
 def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]], *, dt: float,
           gravity: tuple[float, float, float], floor: float | None, anchors: list[str],
           motors: dict[str, Motor], skip: frozenset[tuple[str, str]] = frozenset(), extras: Sequence[Extra] = (),
-          couplings: Sequence[Coupling] = ()) -> Built:
-    """`skip` son parejas de piezas cuyos choques no se calculan; `extras`, objetos de escena que no están en el documento."""
+          couplings: Sequence[Coupling] = (), check: Callable[[], None] = lambda: None) -> Built:
+    """`skip` son parejas de piezas cuyos choques no se calculan; `extras`, objetos de escena que no están en el documento.
+    `check` se llama a menudo y lanza si ya no hace falta seguir."""
     mech = Mechanism.build(doc, anchors=anchors)
     notes: list[str] = []
     if mech.locked:
@@ -381,11 +382,13 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}
     # Dos cuerpos que solo giran uno respecto al otro: lo que está a distinta altura o a distinto radio del eje no se toca nunca.
     axles = {frozenset((mech.body_of[e.joint.parent], mech.body_of[e.joint.child])): e.joint for e in mech.tree if e.joint.type == "revolute"}
+    rings: dict[tuple[str, str], np.ndarray] = {}  # la misma pieza se compara con todas las del otro cuerpo
     listed: list[tuple[str, str, float, np.ndarray | None]] = []
     pairs = 0
     paired: set[str] = set()
     many_hulls = False
     for a, b in itertools.combinations(pids, 2):
+        check()
         if mech.body_of[a] == mech.body_of[b] or (a, b) in skip:
             continue
         if frozenset((mech.body_of[a], mech.body_of[b])) in meshed:
@@ -415,7 +418,10 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         paired.update((a, b))
         never = _never_meet(sweeps[a], sweeps[b])
         if (axle := axles.get(frozenset((mech.body_of[a], mech.body_of[b])))) is not None:
-            apart = _apart_turning(*(_rings(doc, x, poses, hulls, axle) for x in (a, b)))
+            for x in (a, b):
+                if (x, axle.id) not in rings:
+                    rings[x, axle.id] = _rings(doc, x, poses, hulls, axle)
+            apart = _apart_turning(rings[a, axle.id], rings[b, axle.id])
             never = apart if never is None else never | apart
         listed.append((a, b, mu, never))
         meets = count[a] * count[b] - (0 if never is None else int(never.sum()))

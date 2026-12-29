@@ -31,7 +31,8 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
-from ...core.errors import A3DError
+from ...core.errors import A3DError, Cancelled
+from ...core.jobs import JobContext
 from ...core.models import Actor, Document, Motor, Pose, Vec3
 from ...core.project import new_id
 from .joints import get_joint, refresh_values
@@ -51,7 +52,14 @@ EFFORT = {"r": 5.0, "t": 300.0}  # N·m y N: tope de una junta accionada si su m
 SCREW = 1500.0  # N que transmite como mucho una rosca de escena antes de patinar
 LINK_STEPS = 5  # pasos de física entre dos llamadas a los acoplamientos
 _open: weakref.WeakKeyDictionary[Any, Live] = weakref.WeakKeyDictionary()
+_starting: weakref.WeakKeyDictionary[Any, Starting] = weakref.WeakKeyDictionary()  # la que se está preparando
 _asked: weakref.WeakKeyDictionary[Any, int] = weakref.WeakKeyDictionary()  # cuántas veces se ha pedido encenderla
+
+
+@dataclass(eq=False)
+class Starting:
+    job: JobContext
+    replaced: bool = False
 
 
 @dataclass
@@ -703,12 +711,36 @@ def live_start(ctx: Context, p: StartParams) -> dict[str, Any]:
 
 
 def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | None = None) -> dict[str, Any]:
-    """Monta el modelo y lo pone en marcha. `stage` añade los objetos de una escena de demostración."""
+    """Monta el modelo y lo pone en marcha. `stage` añade los objetos de una escena de demostración.
+    Solo se prepara una a la vez: pedir otra detiene la anterior, que si no ocuparía un hueco de trabajo para nada."""
+    app, this = ctx.app, Starting(ctx.job)
+    with app.bus.lock:
+        mine = _asked[app] = _asked.get(app, 0) + 1
+        if before := _starting.get(app):
+            before.replaced = True
+            before.job._cancel.set()
+        _starting[app] = this
+    try:
+        return _launch(ctx, p, stage, mine)
+    except Cancelled:
+        if this.replaced:
+            raise _replaced() from None
+        raise
+    finally:
+        with app.bus.lock:
+            if _starting.get(app) is this:
+                del _starting[app]
+
+
+def _replaced() -> A3DError:
+    return A3DError("live_replaced", "Mientras se preparaba se encendió otra física en vivo, que es la que sigue.", status=409,
+                    hint="Usa la que está en marcha o enciéndela otra vez.")
+
+
+def _launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | None, mine: int) -> dict[str, Any]:
     from .run import _lowest
 
     doc, store, job, app = ctx.doc, ctx.geometry, ctx.job, ctx.app
-    with app.bus.lock:
-        mine = _asked[app] = _asked.get(app, 0) + 1
     project = app.project
     staging = stage(doc) if stage else None
     linked = bool(staging and staging.links)  # Un acoplamiento tiene sentido aunque no haya nada que mover.
@@ -728,7 +760,7 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
     floor = min(0.0, _lowest(doc, store)) if p.floor else None
     if staging and staging.floor is not None:
         floor = staging.floor
-    make = lambda: build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors,  # noqa: E731
+    make = lambda: build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors, check=job.check,  # noqa: E731
                          extras=staging.extras if staging else (), couplings=staging.couplings if staging else ())
     built = make()
     if p.draft and built.false_start:
@@ -744,8 +776,7 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
             raise A3DError("project_changed", "El diseño cambió mientras se preparaba.", hint="Vuelve a intentarlo.")
         old = _open.get(app)
         if old and old.turn_asked > mine:
-            raise A3DError("live_replaced", "Mientras se preparaba se encendió otra física en vivo, que es la que sigue.", status=409,
-                           hint="Usa la que está en marcha o enciéndela otra vez.")
+            raise _replaced()
         if old:
             old.end("replaced")
         live = _open[app] = Live(app, doc, built, notes, active, staging)
@@ -862,6 +893,10 @@ class ControlParams(Params):
 def live_control(ctx: Context, p: ControlParams) -> dict[str, Any]:
     """pause y resume detienen y reanudan el tiempo; reset vuelve al punto de partida con todo suelto; stop la cierra y las piezas
     vuelven a verse como en el documento. Para conservar donde están, antes motion.live_apply."""
+    if p.action == "stop" and (starting := _starting.get(ctx.app)):  # También la que todavía se prepara.
+        starting.job._cancel.set()
+        if ctx.app not in _open:
+            return {"live": None}
     live = current(ctx.app)
     if p.action == "stop":
         live.end("stopped")

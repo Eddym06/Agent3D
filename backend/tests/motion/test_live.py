@@ -224,6 +224,35 @@ def test_an_older_start_does_not_replace_a_newer_one(rt, add, run, live, monkeyp
     assert run("motion.live_read")["live"] == newer
 
 
+def test_only_one_start_is_prepared_at_a_time(rt, add, run, monkeypatch):
+    """Tres demos pedidas seguidas ocupaban los tres huecos de trabajo hasta acabar, y lo demás se quedaba «En espera»."""
+    import threading
+
+    from agent3d.plugins.motion import live as module
+
+    add("p_a", Box(10, 10, 10), pos=(0, 0, 5))
+    real, inside, go = module.build, threading.Semaphore(0), threading.Event()
+
+    def slow(*args, check=lambda: None, **kwargs):
+        inside.release()
+        while not go.wait(0.01):
+            check()
+        return real(*args, check=check, **kwargs)
+
+    monkeypatch.setattr(module, "build", slow)
+    first = run("motion.live_start")
+    assert inside.acquire(timeout=10)
+    second = run("motion.live_start")
+    assert rt.jobs.wait(first.id, 5).error["code"] == "live_replaced", "la primera se detiene sola"
+    assert inside.acquire(timeout=10)
+    run("motion.live_control", action="stop")  # Quien se va antes de que esté lista la detiene.
+    assert rt.jobs.wait(second.id, 5).status == "cancelled" and rt not in module._starting
+    third = run("motion.live_start")
+    assert inside.acquire(timeout=10)
+    run("project.new", discard=True)
+    assert rt.jobs.wait(third.id, 5).status == "cancelled"
+
+
 def test_leaving_the_parts_as_they_are_survives_someone_elses_change(rt, add, run, live, monkeypatch):
     """Otro cambia algo justo entonces y el comando se repite: antes la física ya se había cerrado y se perdía la postura."""
     from agent3d.plugins.motion import live as module
