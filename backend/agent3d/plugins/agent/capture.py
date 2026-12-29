@@ -165,5 +165,5 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
 def open_image(rt: Runtime, cid: str) -> Path:
     path = image_path(rt, cid)
     if not path.is_file():
-        raise NotFound("captura", cid)
+        raise NotFound("capture", cid)
     return path

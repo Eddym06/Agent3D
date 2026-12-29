@@ -255,6 +255,6 @@ def engrave_remove(ctx: Context, p: RemoveParams) -> dict[str, Any]:
     old = ctx.doc.ext.get("cnc", {})
     gone = [m["id"] for m in old.get("marks", []) if (m["id"] == p.mark if p.mark else m["part"] == p.part)]
     if not gone:
-        raise NotFound("grabado", p.mark or p.part or "", [m["id"] for m in old.get("marks", [])])
+        raise NotFound("engraving", p.mark or p.part or "", [m["id"] for m in old.get("marks", [])])
     ctx.doc.ext["cnc"] = {**old, "marks": [m for m in old["marks"] if m["id"] not in gone]}
     return {"removed": gone}
