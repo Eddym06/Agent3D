@@ -1,6 +1,6 @@
 /** La isla de descargas: pedir permiso, seguir lo que baja y qué hacer si falla. El servidor lleva la cuenta en `job.download`. */
 import { create } from "zustand";
-import { CommandError, runJob } from "./api";
+import { CommandError, run, runJob } from "./api";
 import type { JobInfo } from "./contract.gen";
 import { num, t } from "./i18n";
 import { useStore } from "./store";
@@ -31,6 +31,16 @@ async function start(command: string, params: object, items: { name: string; siz
   const then = after.get(command);
   after.delete(command);
   await then?.();
+}
+
+const OFFERED = "agent3d.basics";
+/** La primera vez que se abre Agent3D, ofrece de una vez los emuladores y los programas de resistencia. Si se deja para luego, cada banco pide lo suyo. */
+export async function offerBasics() {
+  try { if (localStorage.getItem(OFFERED)) return; } catch { return; }
+  const items = (await run<{ missing: Request["items"] }>("basics.status", {}, { quiet: true }))?.missing;
+  if (!items || useIsland.getState().ask) return;
+  try { localStorage.setItem(OFFERED, "1"); } catch { return; }
+  if (items.length) ask({ command: "basics.install", title: t("down.basicsTitle"), note: t("down.basicsNote"), items });
 }
 
 export function accept() {

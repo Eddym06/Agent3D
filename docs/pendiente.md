@@ -81,6 +81,7 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
 - [ ] Raspberry Pi Pico: la placa entera con su figura 3D; hoy está el chip suelto. *Agy, enseñando láminas antes.*
+- [ ] Más placas con emuladores ligeros y libres: `stm32-emu` 2.1.0 dice cubrir 54 chips STM32 (paquete de 9 MB) y `rp2350js` 2.0.1, la Pico 2. Ambos MIT. Leídos, sin ejecutar. *Orquestador.*
 - [ ] ESP8266 y Arduino Uno R4: sin emulador que sirva todavía (`docs/pico.md`). *Mirar de vez en cuando.*
 - [ ] ESP32: consumo de la placa y SPI. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*

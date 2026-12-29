@@ -19,6 +19,7 @@ import sys
 import tarfile
 import threading
 import zipfile
+from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
@@ -167,8 +168,8 @@ def _licenses(tar: tarfile.TarFile, dest: Path) -> None:
             (dest / name).write_bytes(source.read())
 
 
-def install(home: Path, job: JobContext, key: str | None = None, dest: Path | None = None) -> Path:
-    """Descarga, comprueba y prepara las herramientas. `key` y `dest` sirven para preparar aquí las de otro sistema."""
+def install(home: Path, job: JobContext, key: str | None = None, dest: Path | None = None, d: Downloads | None = None) -> Path:
+    """Descarga, comprueba y prepara las herramientas. `key` y `dest` sirven para preparar aquí las de otro sistema. `d`: una descarga ya abierta donde anotarlo."""
     key = key or platform_key()
     if key is None:
         raise A3DError("unsupported_os", "La descarga automática solo está preparada para Windows y Linux de 64 bits.",
@@ -185,7 +186,7 @@ def install(home: Path, job: JobContext, key: str | None = None, dest: Path | No
         # Para descomprimir hace falta el zstd de ESTE equipo, aunque se preparen las herramientas de otro.
         own = LOCK["platforms"][platform_key() or key]["zstd"]
         archive, plain, ready = work / "paquete", work / "paquete.tar", work / "listo"
-        with Downloads(job, [(TITLE, sum(p["size"] for p in every))]) as d:
+        with nullcontext(d) if d else Downloads(job, [(TITLE, sum(p["size"] for p in every))]) as d:
             for p in own:
                 d.fetch(TITLE, f"{LOCK['base']}/{platform_key() or key}/{p['file']}", p["size"], p["sha256"], archive)
                 with tarfile.open(fileobj=io.BytesIO(bz2.decompress(archive.read_bytes()))) as tar:

@@ -22,7 +22,7 @@ Pídele a la IA un diseño y lo hace con [ForgeDown](docs/forgedown/README.md), 
 
 ## Instalar en Windows
 
-Un solo archivo, `Agent3D-Instalar-VERSIÓN.exe` (unos 270 MB; ocupa 750 MB instalado). Trae todo lo que necesita: no hace falta instalar nada más ni ser administrador. Windows 10 u 11 de 64 bits.
+Un solo archivo, `Agent3D-Instalar-VERSIÓN.exe` (unos 280 MB; ocupa 770 MB instalado). Trae todo lo que necesita: no hace falta instalar nada más ni ser administrador. Windows 10 u 11 de 64 bits.
 
 1. Haz doble clic en él y pulsa **Instalar**. Tarda menos de un minuto.
 2. Ábrelo desde el icono del escritorio o del menú Inicio. Agent3D se abre en tu navegador.
@@ -40,7 +40,7 @@ backend\.venv\Scripts\python scripts\instalador\construir.py
 
 ### Programas opcionales
 
-Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. Agent3D los descarga cuando los pides, comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
+Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. Tampoco los emuladores de ESP32, STM32 y Pico. Al abrirlo por primera vez, Agent3D ofrece bajar de una vez los emuladores, Gmsh y CalculiX (unos 70 MB); los compiladores y OrcaSlicer, cuando los uses. Comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
 
 | Programa | Para | Cómo |
 |---|---|---|

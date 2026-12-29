@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 279 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 281 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -3102,6 +3102,21 @@ Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo
 - `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
 
 `jobs({"do": "wait", "job": "job_1a2b3c4d5e", "timeout": 60})`  
+
+## basics
+
+### fea_install(do="install_basics")
+*Descargar lo básico* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga lo que falte de los emuladores de ESP32, STM32 y Raspberry Pi Pico y de Gmsh y CalculiX (hasta 76 MB), de sus páginas oficiales, y lo guarda en la carpeta de Agent3D.
+
+Baja de una vez los emuladores de placas y los programas de resistencia que falten.
+
+
+
+### fea_install(do="basics")
+*Qué falta de lo básico* · consulta
+
+Qué emuladores de placas y programas de resistencia faltan, y cuánto pesan. Los compiladores van aparte, al usarlos.
+
 
 ## cad
 

@@ -1,5 +1,5 @@
 {
- "_nota": "Todo se baja de sus autores, sin copia nuestra. GCC es GPL-3.0 con excepción; el soporte, LGPL-2.1, con el Pico SDK de Raspberry Pi (BSD-3). Se recorta en el equipo y ningún archivo se modifica. `bootrom.ts` es la memoria de arranque del chip, BSD-3.",
+ "_nota": "Todo se baja de sus autores, sin copia nuestra. GCC es GPL-3.0 con excepción; el soporte, LGPL-2.1, con el Pico SDK de Raspberry Pi (BSD-3). Se recorta en el equipo y ningún archivo se modifica. `bootrom.ts` es la memoria de arranque del chip: BSD-3, con rutinas de Mark Owen en GPL-2.0 o solo para RP2040.",
  "index": "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json",
  "disk_mb": 520,
  "emulator": {

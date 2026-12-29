@@ -4,6 +4,7 @@ import "./ui/ui.css";
 import { ArrowClockwise, ArrowCounterClockwise, Command, FilePlus, FloppyDisk, FolderOpen, Info, Moon, SlidersHorizontal, Translate } from "@phosphor-icons/react";
 import { createRoot } from "react-dom/client";
 import { connect, run } from "./core/api";
+import { offerBasics } from "./core/downloads";
 import { addMessages, setLocale, t } from "./core/i18n";
 import { definePlugin, loadPlugins } from "./core/plugins";
 import { useStore } from "./core/store";
@@ -45,4 +46,5 @@ const shell = definePlugin({
 
 loadPlugins([shell, ...found]);
 connect();
+void offerBasics();
 createRoot(document.getElementById("root")!).render(<App />);
