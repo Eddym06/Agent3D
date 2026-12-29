@@ -17,7 +17,7 @@ from scipy.spatial import cKDTree
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.models import Document, Part
+from ...core.models import Document, Part, Pose
 from ..importer.mesh_check import edges_of
 from ..motion.kinematics import pose_matrix
 from .files import file_info, write_unique
@@ -32,17 +32,18 @@ class ModelParams(Params):
     format: Literal["stl", "3mf"] = Field("3mf", description="En mm")
     parts: list[str] = Field([], description="Piezas")
     in_place: bool = Field(True, description="montaje (true) o ejes propios (false)")
+    on_bed: bool = Field(False, description="Listas para imprimir: tumbadas como dice print.orient y apoyadas en z = 0")
     merge: bool = Field(False, description="STL: juntas (true) o una por archivo (false)")
     name: str | None = Field(None, description="Nombre del archivo")
     tolerance_mm: float = Field(DEFAULT_TOLERANCE, ge=0.001, le=5, description="0,05 para imprimir")
 
 
 @command("export.model", "Exportar STL o 3MF", kind="control", blocking=True, targets=lambda p: p.parts,
-         examples=[{"format": "3mf"}, {"format": "stl", "parts": ["p_1a2b3c4d"], "merge": True}, {"format": "stl", "in_place": False}])
+         examples=[{"format": "3mf"}, {"format": "stl", "parts": ["p_1a2b3c4d"], "merge": True}, {"format": "stl", "on_bed": True}])
 def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
     """Exporta piezas a STL o 3MF en mm, sin pisar archivos.
 
-    3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Una malla abierta se avisa y se escribe igual. Mira
+    3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Para imprimir, `on_bed`. Una malla abierta se avisa y se escribe igual. Mira
     `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto."""
     if p.format == "3mf" and p.merge:
         raise A3DError("params_conflict", "El 3MF siempre va en un solo archivo; `merge` solo vale para STL.", status=422,
@@ -84,15 +85,22 @@ def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
         details = {"skipped": skipped}
         raise A3DError("nothing_to_export", "Ninguna pieza elegida se pudo convertir en malla.", status=422,
                        hint="Revisa `skipped`: la geometría falta o no se puede mallar. Exporta un STEP o prueba otra tolerancia.", details=details)
+    alone = p.format == "stl" and not p.merge
+    if p.on_bed:
+        poses = _on_bed(ctx, [part.id for part, _ in ready], alone)
+        chosen_pose = ctx.doc.ext.get("print", {}).get("quat", {})
+        warnings += [f"«{part.name}» no tiene postura de impresión elegida: va como en el montaje. Elígela con print.orient." for part, _ in ready if part.id not in chosen_pose]
+    else:
+        poses = {part.id: part.home if p.in_place else Pose() for part, _ in ready}
     base = p.name or (ready[0][0].name if len(ready) == 1 else ctx.doc.name)
     files: list[dict[str, Any]] = []
     if p.format == "stl":
-        groups: list[list[tuple[Part, dict[str, Any]]]] = [ready] if p.merge else [[item] for item in ready]
+        groups: list[list[tuple[Part, dict[str, Any]]]] = [[item] for item in ready] if alone else [ready]
         for group in groups:
             vertices, triangles = [], []
             offset = 0
             for part, got in group:
-                m = pose_matrix(part.home if p.in_place else _identity())
+                m = pose_matrix(poses[part.id])
                 v = got["vertices"] @ m[:3, :3].T + m[:3, 3]
                 vertices.append(v)
                 triangles.append(got["triangles"] + offset)
@@ -100,11 +108,11 @@ def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
             data = _stl_bytes(np.vstack(vertices), np.vstack(triangles))
             stem = base if len(groups) == 1 else (group[0][0].name if p.name is None else f"{base} - {group[0][0].name}")
             path = write_unique(folder, stem, ".stl", data)
-            files.append(_file_row(path, group, p.in_place))
+            files.append(_file_row(path, group, poses))
     else:
-        data = _3mf_bytes(ctx.doc, ready, p.in_place)
+        data = _3mf_bytes(ctx.doc, ready, poses)
         path = write_unique(folder, base, ".3mf", data)
-        files.append(_file_row(path, ready, p.in_place))
+        files.append(_file_row(path, ready, poses))
     unique = len({part.geometry for part, _ in ready})
     totals = _totals(ready, files, p.tolerance_mm, open_mesh, unique)
     out: dict[str, Any] = {"format": p.format, "unit": "mm", "tolerance_mm": p.tolerance_mm, "parts": len(ready),
@@ -114,10 +122,14 @@ def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
     return out
 
 
-def _identity() -> Any:
-    from ...core.models import Pose
+def _on_bed(ctx: Context, ids: list[str], alone: bool) -> dict[str, Pose]:
+    """Dónde va cada pieza sobre la cama: cada una centrada en su archivo, o repartidas si comparten uno."""
+    from ..print import LayoutParams, layout
 
-    return Pose()
+    out: dict[str, Pose] = {}
+    for group in [[pid] for pid in ids] if alone else [ids]:
+        out |= {pid: Pose(**pose) for pid, pose in layout(ctx, LayoutParams(parts=group))["poses"].items()}
+    return out
 
 
 def _totals(ready: list[tuple[Part, dict[str, Any]]], files: list[dict[str, Any]], tolerance: float, open_mesh: bool, unique: int) -> dict[str, Any]:
@@ -143,8 +155,8 @@ def _totals(ready: list[tuple[Part, dict[str, Any]]], files: list[dict[str, Any]
     return out
 
 
-def _file_row(path: Any, group: list[tuple[Part, dict[str, Any]]], in_place: bool) -> dict[str, Any]:
-    m = [pose_matrix(part.home if in_place else _identity()) for part, _ in group]
+def _file_row(path: Any, group: list[tuple[Part, dict[str, Any]]], poses: dict[str, Pose]) -> dict[str, Any]:
+    m = [pose_matrix(poses[part.id]) for part, _ in group]
     boxes = []
     for (_, got), x in zip(group, m, strict=True):
         v = got["vertices"] @ x[:3, :3].T + x[:3, 3]
@@ -262,7 +274,7 @@ def _transform(m: np.ndarray) -> str | None:
     return " ".join(f"{float(v):.9g}" for v in values)
 
 
-def _3mf_bytes(doc: Document, ready: list[tuple[Part, dict[str, Any]]], in_place: bool) -> bytes:
+def _3mf_bytes(doc: Document, ready: list[tuple[Part, dict[str, Any]]], poses: dict[str, Pose]) -> bytes:
     groups: dict[tuple[str, str], list[tuple[Part, dict[str, Any]]]] = {}
     for part, got in ready:
         groups.setdefault((part.geometry, _color_of(doc, part)), []).append((part, got))
@@ -284,12 +296,12 @@ def _3mf_bytes(doc: Document, ready: list[tuple[Part, dict[str, Any]]], in_place
         name = first_part.name
         mesh = got["vertices"], got["triangles"]
         objects.append(_mesh_object(mesh_id, name, group_color, palette, mesh))
-        first_transform = _transform(pose_matrix(first_part.home if in_place else _identity()))
+        first_transform = _transform(pose_matrix(poses[first_part.id]))
         build.append(f'<item objectid="{mesh_id}"' + (f" transform={quoteattr(first_transform)}" if first_transform else "") + "/>")
         for part, _ in members[1:]:
             wrapper_id = next_id
             next_id += 1
-            m = _transform(pose_matrix(part.home if in_place else _identity()))
+            m = _transform(pose_matrix(poses[part.id]))
             component = f'<component objectid="{mesh_id}"' + (f" transform={quoteattr(m)}" if m else "") + "/>"
             objects.append(f'<object id="{wrapper_id}" type="model" name={quoteattr(part.name)}><components>{component}</components></object>')
             build.append(f'<item objectid="{wrapper_id}"/>')

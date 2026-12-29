@@ -5573,6 +5573,7 @@
 "«{0}» no tiene ningún engranaje.": "“{0}” has no gears.",
 "«{0}» no tiene ningún gesto asignado.": "“{0}” has no gesture assigned.",
 "«{0}» no tiene ningún motor.": "“{0}” has no motor.",
+"«{0}» no tiene postura de impresión elegida: va como en el montaje. Elígela con print.orient.": "«{0}» has no print orientation chosen: it goes as in the assembly. Choose it with print.orient.",
 "«{0}» no tiene programa.": "“{0}” has no program.",
 "«{0}» no tiene retoques pendientes.": "“{0}” has no pending tweaks.",
 "«{0}» no tiene sus tres fases unidas a un variador: no girará.": "“{0}” doesn't have its three phases connected to a driver: it won't turn.",

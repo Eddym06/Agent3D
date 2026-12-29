@@ -12,6 +12,7 @@
 7. Si quiere revisarlo o imprimir desde su programa, `print_prepare(do="programs")` dice cuáles tiene y `print_simulator(do="open")` abre uno con todo cargado. Pregunta antes de abrirlo. Allí pulsa él.
 8. Para algo concreto que ya está decidido, `print_make(do="slice")` a mano, con `print_prepare(do="orient")` y `print_make(do="check")`. Da tiempo, gramos, soportes y placas, con qué perfil, lo grave de la revisión en `warnings` (con un `overhang` ahí no entregues el archivo: activa soportes o gira la pieza), y para qué cama (`plate`) y a qué temperatura. Si no indicas `plate` usa la que suele traer esa impresora: confirma con el usuario que es la que tiene puesta.
 9. Entrega el archivo, recomienda mirar la primera capa y, si es un ajuste, imprimir antes una [probeta](ajustes.md).
+10. Si te piden los STL sueltos, para otro laminador, `print_prepare(do="orient")` y luego `export(do="model", format="stl", on_bed=true)`: salen ya tumbados y apoyados. Sin `on_bed` salen como en el montaje y habría que girarlos a mano.
 
 ## Ventilador y cabina
 - `fan` es el % fijo del ventilador de capa y `fan_bridges`, el de puentes y voladizos; -1 vuelve al perfil. En ABS y ASA, `fan: 0`. Los perfiles genéricos de ASA y ABS lo llevan encendido: `cooling.warnings` lo avisa leyendo el G-code.

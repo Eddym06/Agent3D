@@ -3289,18 +3289,19 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 ### export(do="model")
 *Exportar STL o 3MF* · acción sobre archivos o el historial
 
-Exporta piezas a STL o 3MF en mm, sin pisar archivos. 3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Una malla abierta se avisa y se escribe igual. Mira `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
+Exporta piezas a STL o 3MF en mm, sin pisar archivos. 3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Para imprimir, `on_bed`. Una malla abierta se avisa y se escribe igual. Mira `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
 
 - `format` (`stl` / `3mf`; por defecto `"3mf"`): En mm
 - `parts` (lista de texto): Piezas
 - `in_place` (sí/no; por defecto `true`): montaje (true) o ejes propios (false)
+- `on_bed` (sí/no; por defecto `false`): Listas para imprimir: tumbadas como dice print_prepare(do="orient") y apoyadas en z = 0
 - `merge` (sí/no; por defecto `false`): STL: juntas (true) o una por archivo (false)
 - `name` (texto): Nombre del archivo
 - `tolerance_mm` (número; de 0.001 a 5; por defecto `0.05`): 0,05 para imprimir
 
 `export({"do": "model", "format": "3mf"})`  
 `export({"do": "model", "format": "stl", "parts": ["p_1a2b3c4d"], "merge": true})`  
-`export({"do": "model", "format": "stl", "in_place": false})`  
+`export({"do": "model", "format": "stl", "on_bed": true})`  
 
 ### export(do="outline")
 *Exportar contorno DXF o SVG* · acción sobre archivos o el historial
