@@ -34,7 +34,8 @@ DEFAULT_FRICTION = 0.5
 TOUCH = 0.15  # mm: más cerca que esto, dos piezas del mismo mecanismo se consideran en contacto
 CAPTURE = 0.5  # mm: holgura por lado con la que una pieza todavía va guiada por otra
 NEAR = 0.6  # mm: holgura bajo la que se anulan dos formas de piezas en contacto; cubre el error de la descomposición
-MAX_PAIRS = 20_000  # con más parejas de formas, solo se vigilan las que están cerca (nearby.py)
+ALWAYS_APART = 0.02  # mm: separación que se pide para dar dos formas por imposibles de tocarse al girar
+MAX_PAIRS = 4_000  # con más parejas de formas, solo se vigilan las que están cerca (nearby.py)
 OUTER = {"cylindrical": (1, 0), "pin_slot": (1, 0), "planar": (0, 1, 2)}  # del más externo al más interno
 
 
@@ -378,6 +379,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     # Dos ruedas que engranan: sus dientes hechos de formas convexas se atascarían. Lo que las liga es el acople.
     meshed = {frozenset(mech.body_of[doc.joints[x].child] for x in (c.first, c.second)) for c in doc.couplings.values() if c.kind in ("gear", "rack", "screw")}
     hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}
+    # Dos cuerpos que solo giran uno respecto al otro: lo que está a distinta altura o a distinto radio del eje no se toca nunca.
+    axles = {frozenset((mech.body_of[e.joint.parent], mech.body_of[e.joint.child])): e.joint for e in mech.tree if e.joint.type == "revolute"}
     listed: list[tuple[str, str, float, np.ndarray | None]] = []
     pairs = 0
     paired: set[str] = set()
@@ -411,18 +414,24 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         mu = math.sqrt(_friction(doc, a) * _friction(doc, b))
         paired.update((a, b))
         never = _never_meet(sweeps[a], sweeps[b])
+        if (axle := axles.get(frozenset((mech.body_of[a], mech.body_of[b])))) is not None:
+            apart = _apart_turning(*(_rings(doc, x, poses, hulls, axle) for x in (a, b)))
+            never = apart if never is None else never | apart
         listed.append((a, b, mu, never))
         meets = count[a] * count[b] - (0 if never is None else int(never.sum()))
         pairs += meets
         if meets and count[a] >= 4 and count[b] >= 4 and prism_error[a] is not None and prism_error[b] is not None:
             many_hulls = True
+    # Los objetos de una escena cuentan igual: una llave en la mesa son miles de parejas con las que casi nunca coincide.
+    around = _extra_pairs(doc, extras, count, {p for p in pids if mech.body_of[p] == WORLD})
+    pairs += sum(m * n for _, m, _, n, _ in around)
     crowded = pairs > MAX_PAIRS
     if crowded:
         # Dos planos no chocan entre sí: ocupan los huecos libres sin costar nada.
         for name in ("idle/0", "idle/1"):
             spec.worldbody.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_PLANE, size=[1, 1, 0.1], contype=0, conaffinity=0)
         for i in range(min(pairs, nearby.SLOTS)):
-            spec.add_pair(name=f"near/{i}", geomname1="idle/0", geomname2="idle/1", **contact).friction = [0.5, 0.5, 0.005, 0.0001, 0.0001]
+            spec.add_pair(name=f"near/{i}", geomname1="idle/0", geomname2="idle/1", **contact).friction = list(nearby.SLIDING)
     else:
         for a, b, mu, never in listed:
             for i, k in itertools.product(range(count[a]), range(count[b])):
@@ -448,7 +457,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             pair = spec.add_pair(name=f"floor|{pid}", geomname1="floor", geomname2=f"{pid}/floor", **contact)
             pair.friction = [mu, mu, 0.005, 0.0001, 0.0001]
 
-    _add_extras(spec, doc, extras, count, [p for p in pids if mech.body_of[p] == WORLD], floor is not None, contact)
+    _add_extras(spec, extras, floor is not None, contact, [] if crowded else around)
     dead = {j.id for j in mech.locked}
     for tie in doc.couplings.values():
         if tie.first in dead or tie.second in dead:
@@ -531,7 +540,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         geom_part, masses, notes, guided=guided, extras=len(extras),
         contact_error_mm=max(errors) if errors else None, approximate_contacts=sorted(set(approximate)))
     if crowded:
-        built.near = _nearby(model, listed, count)
+        built.near = _nearby(model, listed, count, around)
         built.near.refresh(data)
         mujoco.mj_forward(model, data)
     off = _nested_pairs(built, doc, store, touching)
@@ -545,7 +554,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         built.data.qpos[:] = data.qpos
         mujoco.mj_forward(built.model, built.data)
         if crowded:
-            built.near = _nearby(built.model, listed, count)
+            built.near = _nearby(built.model, listed, count, around)
             built.near.banned = banned
             guided = set(built.guided)
             built.near.drop({i for i, (a, b, _, _) in enumerate(listed) if (a, b) in guided})
@@ -553,6 +562,29 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         mujoco.mj_forward(built.model, built.data)
     _tune_motors(built, motors, dt)
     return built
+
+
+def _rings(doc: Document, pid: str, poses: dict[str, np.ndarray], hulls: dict[str, list[np.ndarray]], axle: Joint) -> np.ndarray:
+    """Por cada forma, el anillo que barre al girar alrededor del eje: radio menor, radio mayor, altura menor y altura mayor (mm)."""
+    axis = np.array(axle.axis, float) / np.linalg.norm(axle.axis)
+    side = np.linalg.svd(axis[None])[2][1:]  # dos direcciones perpendiculares al eje
+    out = []
+    for hull in hulls[doc.parts[pid].geometry]:
+        rel = hull @ poses[pid][:3, :3].T + poses[pid][:3, 3] - np.array(axle.origin, float)
+        flat, along = rel @ side.T, rel @ axis
+        far = np.linalg.norm(flat, axis=1)
+        # El radio menor es lo que dista del eje su sombra convexa. Cualquier dirección da una cota segura: se prueban las de sus puntos y 32 más.
+        turn = np.linspace(0, 2 * np.pi, 32, endpoint=False)
+        ways = np.vstack([flat[far > 1e-9] / far[far > 1e-9, None], np.column_stack([np.cos(turn), np.sin(turn)])])
+        out.append((max(0.0, float((ways @ flat.T).min(axis=1).max())), float(far.max()), float(along.min()), float(along.max())))
+    return np.array(out).reshape(-1, 4)
+
+
+def _apart_turning(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Qué parejas de formas no se tocan en ninguna vuelta."""
+    x, y = a[:, None], b[None]
+    return ((x[..., 0] > y[..., 1] + ALWAYS_APART) | (y[..., 0] > x[..., 1] + ALWAYS_APART)
+            | (x[..., 2] > y[..., 3] + ALWAYS_APART) | (y[..., 2] > x[..., 3] + ALWAYS_APART))
 
 
 def _never_meet(a: list[tuple[np.ndarray, np.ndarray]] | None, b: list[tuple[np.ndarray, np.ndarray]] | None) -> np.ndarray | None:
@@ -564,24 +596,33 @@ def _never_meet(a: list[tuple[np.ndarray, np.ndarray]] | None, b: list[tuple[np.
     return ~((lo_a - 1e-4 <= hi_b) & (lo_b - 1e-4 <= hi_a)).all(axis=2)
 
 
-def _nearby(model: mujoco.MjModel, listed: list[tuple[str, str, float, np.ndarray | None]], count: dict[str, int]) -> nearby.Nearby:
-    first = {p: int(model.geom(f"{p}/0").id) for x in listed for p in x[:2]}  # las formas de una pieza van seguidas
+def _nearby(model: mujoco.MjModel, listed: list[tuple[str, str, float, np.ndarray | None]], count: dict[str, int],
+            around: list[tuple[str, int, str, int, float]]) -> nearby.Nearby:
+    first = {p: int(model.geom(f"{p}/0").id) for p in {p for x in listed for p in x[:2]} | {p for x in around for p in (x[0], x[2])}}  # las formas de una pieza van seguidas
     slots = [i for i in range(model.npair) if model.pair(i).name.startswith("near/")]
     return nearby.Nearby(model, slots, (int(model.geom("idle/0").id), int(model.geom("idle/1").id)),
-                         [(first[a], count[a], first[b], count[b], mu, never) for a, b, mu, never in listed])
+                         [*((first[a], count[a], first[b], count[b], mu, never) for a, b, mu, never in listed),
+                          *((first[a], n, first[b], k, mu, None) for a, n, b, k, mu in around)], rolling=len(listed))
 
 
-def _add_extras(spec: mujoco.MjSpec, doc: Document, extras: Sequence[Extra], count: dict[str, int], still: list[str], floor: bool, contact: dict[str, Any]) -> None:
-    """Un cuerpo libre (o fijo) por objeto, con sus choques contra el suelo, las piezas y los demás objetos."""
+def _extra_pairs(doc: Document, extras: Sequence[Extra], count: dict[str, int], fixed: set[str]) -> list[tuple[str, int, str, int, float]]:
+    """Con qué puede chocar cada objeto suelto: pieza u objeto, cuántas formas tiene, el objeto, las suyas y el rozamiento."""
+    out = []
+    for i, x in enumerate(extras):
+        out += [(p, n, x.id, len(x.shapes), math.sqrt(_friction(doc, p) * x.friction)) for p, n in count.items() if x.mass > 0 or p not in fixed]
+        out += [(o.id, len(o.shapes), x.id, len(x.shapes), math.sqrt(o.friction * x.friction)) for o in extras[:i] if x.mass > 0 or o.mass > 0]
+    return out
+
+
+def _add_extras(spec: mujoco.MjSpec, extras: Sequence[Extra], floor: bool, contact: dict[str, Any], around: list[tuple[str, int, str, int, float]]) -> None:
+    """Un cuerpo libre (o fijo) por objeto, con sus choques contra el suelo y contra lo que diga `around`."""
     kinds = {"box": mujoco.mjtGeom.mjGEOM_BOX, "cylinder": mujoco.mjtGeom.mjGEOM_CYLINDER, "sphere": mujoco.mjtGeom.mjGEOM_SPHERE, "hull": mujoco.mjtGeom.mjGEOM_MESH}
-    fixed = set(still)
 
     def pair(a: str, b: str, mu: float) -> None:
-        # Con rozamiento a rodar y a pivotar: si no, lo redondo no se pararía nunca.
         item = spec.add_pair(name=f"{a}|{b}", geomname1=a, geomname2=b, **{**contact, "condim": 6})
-        item.friction = [mu, mu, 0.002, 0.00012, 0.00012]
+        item.friction = [mu, mu, *nearby.ROLLING[2:]]
 
-    for i, x in enumerate(extras):
+    for x in extras:
         node = spec.worldbody.add_body(name=x.id, pos=(np.array(x.position) * MM).tolist(), quat=wxyz(x.quat))
         if x.mass > 0:
             node.add_freejoint(name=f"free/{x.id}")
@@ -595,19 +636,11 @@ def _add_extras(spec: mujoco.MjSpec, doc: Document, extras: Sequence[Extra], cou
                 more["size"] = {"box": lambda s: [v / 2 * MM for v in s], "cylinder": lambda s: [s[0] * MM, s[1] / 2 * MM, 0], "sphere": lambda s: [s * MM, 0, 0]}[kind](size)
             node.add_geom(name=f"{x.id}/{n}", type=kinds[kind], pos=(np.array(center, float) * MM).tolist(), contype=0, conaffinity=0,
                           mass=max(x.mass, 1e-6) / len(x.shapes), **more)
-            me = f"{x.id}/{n}"
             if floor and x.mass > 0:
-                pair("floor", me, x.friction)
-            for pid, hulls in count.items():
-                if x.mass <= 0 and pid in fixed:
-                    continue
-                mu = math.sqrt(_friction(doc, pid) * x.friction)
-                for k in range(hulls):
-                    pair(f"{pid}/{k}", me, mu)
-            for other in extras[:i]:
-                if x.mass > 0 or other.mass > 0:
-                    for k in range(len(other.shapes)):
-                        pair(f"{other.id}/{k}", me, math.sqrt(other.friction * x.friction))
+                pair("floor", f"{x.id}/{n}", x.friction)
+    for a, m, b, n, mu in around:
+        for i, k in itertools.product(range(m), range(n)):
+            pair(f"{a}/{i}", f"{b}/{k}", mu)
 
 
 def _sleeved(doc: Document, a: str, b: str, poses: dict[str, np.ndarray]) -> bool:

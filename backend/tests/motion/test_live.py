@@ -157,3 +157,42 @@ def test_a_closed_session_is_let_go(rt, add, run, live):
     del thread
     gc.collect()
     assert rt not in _open and seen() is None
+
+
+def test_what_is_still_costs_nothing_and_wakes_when_touched(rt, add, run, live):
+    """Lo parado no se calcula: el reloj sigue, el contacto con el suelo sigue contando y un golpe lo despierta."""
+    add("p_a", Box(40, 40, 40), pos=(0, 0, 20), density=2000)
+    add("p_b", Box(40, 40, 40), pos=(100, 0, 20), density=2000)
+    live()
+    out = run("motion.live_read", seconds=1.5)
+    now = _open[rt]
+    assert now.still is not None, "todo quieto: no se calcula nada"
+    steps = []
+    real = now.b.step
+    now.b.step = lambda: (steps.append(1), real())[1]
+    out = run("motion.live_read", seconds=1.0)
+    assert not steps and out["time_s"] >= 2.4
+    assert {c["b"] for c in out["contacts"]} == {"p_a", "p_b"}
+    # Tirar de uno solo despierta a ese; al otro lo despierta el golpe.
+    out = run("motion.live_pull", part="p_a", by=[30, 0, 0], seconds=0.8, hold=True)
+    assert steps and [m["part"] for m in out["moved"]] == ["p_a"]
+    assert int(now.b.data.body_awake[now.b.part_body[1]]) == 0, "el que nadie toca sigue dormido"
+    assert {c["b"] for c in out["contacts"]} >= {"p_b"}
+    out = run("motion.live_pull", part="p_a", by=[60, 0, 0], seconds=1.5)
+    assert {m["part"] for m in out["moved"]} == {"p_a", "p_b"}
+
+
+def test_a_motor_wakes_what_was_still(rt, add, run, live):
+    add("p_base", Box(20, 20, 10))
+    add("p_arm", Box(60, 10, 5), pos=(30, 0, 20))
+    run("joints.create", type="fixed", child="p_base")
+    run("joints.create", type="revolute", parent="p_base", child="p_arm", origin=[0, 0, 20], axis=[0, 0, 1])
+    joint = next(j.id for j in rt.project.document.joints.values() if j.type == "revolute")
+    live()
+    run("motion.live_read", seconds=1.0)
+    assert _open[rt].still is not None
+    out = run("motion.live_drive", joint=joint, value=40, seconds=1.0)
+    assert out["joints"][0]["value"] == pytest.approx(40, abs=1.5)
+    run("motion.live_read", seconds=1.5)
+    out = run("motion.live_drive", joint=joint, value=0, seconds=1.0)
+    assert out["joints"][0]["value"] == pytest.approx(0, abs=1.5)
