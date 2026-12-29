@@ -116,7 +116,7 @@ class InstallParams(Params):
     official: bool = Field(False, description="El compilador oficial de STM32 o ESP32 entero, si no se pudo bajar el recortado")
 
 
-@command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True,
+@command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True, download=True,
          confirm=f"Descarga arduino-cli {arduino.LOCK['version']} de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las "
                  f"bibliotecas de los componentes (unos {arduino.MB} MB en total, {arduino.DISK_MB} MB en disco). Con `esp32`, lo que falte para su `chip`: el compilador recortado del GitHub de Agent3D y las bibliotecas y el emulador del GitHub de Espressif (unos 140 a 170 MB, 0,7 GB en disco). "
                  f"Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos {arduino.STM_MB} MB, {arduino.STM_DISK_MB} MB en disco). "

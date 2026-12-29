@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 
 import pytest
@@ -138,3 +139,21 @@ def test_compiling_waits_for_what_is_coming(rt, monkeypatch):
     rt.bus.execute("electronics.apply", {"components": {"uno": {"type": "arduino_uno"}}, "programs": {"uno": {"files": {"main.ino": "void setup() {}\nvoid loop() {}\n"}}}})
     done = rt.jobs.wait(rt.bus.execute("firmware.compile", {}).job.id, 20)
     assert done.status == "done" and done.result["ok"], done.error
+
+
+def test_downloads_go_one_at_a_time_and_leave_room_for_the_rest(bare, rt, monkeypatch):
+    """Dos placas nuevas a la vez necesitan el mismo arduino-cli: bajarlo dos veces sobre el mismo archivo fallaba."""
+    inside, most, go = [0], [0], threading.Event()
+
+    def slow(home, job, *_):
+        inside[0] += 1
+        most[0] = max(most[0], inside[0])
+        go.wait(10)
+        inside[0] -= 1
+
+    monkeypatch.setattr(basics.arduino, "install_pico", slow)
+    monkeypatch.setattr(basics.arduino, "install_esp", slow)
+    asked = [rt.bus.execute("firmware.install_tools", p).job.id for p in ({"pico": True}, {"esp32": True}, {"pico": True}, {"esp32": True})]
+    assert rt.jobs.wait(rt.jobs.start("prueba", "Un cálculo", lambda job: 7).id, 5).result == 7  # Con cuatro descargas pedidas
+    go.set()
+    assert [rt.jobs.wait(j, 10).status for j in asked] == ["done"] * 4 and most == [1]

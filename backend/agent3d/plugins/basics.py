@@ -46,7 +46,7 @@ class InstallParams(Params):
     auto: bool = False
 
 
-@command("basics.install", "Descargar lo básico", kind="control", job=True,
+@command("basics.install", "Descargar lo básico", kind="control", job=True, download=True,
          confirm=f"Descarga lo que falte de los emuladores de ESP32, STM32 y Raspberry Pi Pico y de Gmsh y CalculiX (hasta {MB} MB), "
                  "de sus páginas oficiales, y lo guarda en la carpeta de Agent3D.")
 def install(ctx: Context, p: InstallParams) -> dict[str, Any]:
