@@ -71,7 +71,8 @@ export async function runJob<T = unknown>(name: string, params: object = {}, opt
     const done = buffered.get(id) ?? (await new Promise<JobInfo>((r) => { settle = r; }));
     if (done.status !== "done") {
       const error = (done.error as ApiError | null) ?? { code: "cancelled", message: t("core.cancelled") };
-      if (!opts.quiet && done.status === "failed") useStore.getState().toast({ kind: "error", message: error.message, hint: error.hint ?? undefined });
+      // «live_replaced» no es un fallo: otra ventana o la IA encendió después la que se está viendo.
+      if (!opts.quiet && done.status === "failed" && error.code !== "live_replaced") useStore.getState().toast({ kind: "error", message: error.message, hint: error.hint ?? undefined });
       throw new CommandError(error);
     }
     return done.result as T;

@@ -106,6 +106,14 @@ function PlacePicker({ place, busy }: { place: string; busy: boolean }) {
   </select>;
 }
 
+/** La barra se parte en filas cuando falta ancho: lo que flota encima necesita saber cuánto ocupa. */
+function tellHeight(bar: HTMLElement | null) {
+  if (!bar) return;
+  const root = document.documentElement, watch = new ResizeObserver(() => root.style.setProperty("--demo-bar", `${bar.offsetHeight}px`));
+  watch.observe(bar);
+  return () => { watch.disconnect(); root.style.removeProperty("--demo-bar"); };
+}
+
 export function Demo() {
   const doc = useStore((s) => s.document), { id, busy, failed, dragged, holding } = useDemo(), live = useLive((s) => s.id), scene = useLive((s) => s.scene), broken = useLive((s) => s.state?.broken), theme = useSettledTheme();
   // `doc` cambia con cada edición: la demo solo se vuelve a montar si cambian sus datos o la física empieza de nuevo.
@@ -165,7 +173,7 @@ export function Demo() {
         {failed && !busy ? <><p>{t("demo.failed")}</p><Button variant="primary" onClick={() => void openDemo()}>{t("shell.retry")}</Button></> : <Loading>{t("demo.preparing")}</Loading>}
       </div>
       {data && <Buttons data={data} area={area} />}
-      {data && <footer className="demo-bar">
+      {data && <footer className="demo-bar" ref={tellHeight}>
         <div className="demo-what">{playable(data) && !broken && <PlayButton />}<h2>{data.title}</h2><Badge basis="simulated" /></div>
         {broken ? <p className="demo-hint" role="alert">{t("demo.broken")}</p> : <Readouts data={data} />}
         <div className="demo-tools">

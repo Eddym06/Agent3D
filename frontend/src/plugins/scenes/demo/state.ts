@@ -24,7 +24,7 @@ export async function openDemo(fresh = false, place?: string) {
     else if (!useLive.getState().id) void run("motion.live_control", { action: "stop" }, { quiet: true }); // Se fue antes de que estuviera lista
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;
-    set({ failed: true });
+    if (e.error.code !== "live_replaced") set({ failed: true });
   } finally {
     set({ busy: false });
   }
