@@ -84,7 +84,8 @@ def main() -> None:
     if args.open:
         response = runtime.bus.execute("project.open", {"path": os.path.abspath(args.open) if os.path.isfile(args.open) else args.open}, actor="system")
         if not response.ok:
-            raise SystemExit(response.error["message"] if response.error else "No se pudo abrir")
+            why = response.error or {}
+            raise SystemExit(" ".join(filter(None, (why.get("message", "No se pudo abrir"), why.get("hint")))))
     if not args.bench and not os.environ.get("AGENT3D_NO_DOWNLOADS"):
         basics.start(runtime)
     uvicorn.run(create_app(runtime), host=args.host, port=args.port, log_level="warning")
