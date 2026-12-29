@@ -12,7 +12,8 @@ jobs:
       fail-fast: false
       matrix:  # Una sola tanda ya no cabe en 25 minutos. Lo que no nombra ningún grupo cae en «resto» o en «forge»
         include:
-          - { group: resto, tests: "tests --ignore=tests/forge" }
+          - { group: resto, tests: "tests --ignore=tests/forge --ignore=tests/electronics --ignore=tests/firmware --ignore=tests/fea" }
+          - { group: electronica-resistencia, tests: "tests/electronics tests/firmware tests/fea" }
           - { group: forge, tests: "tests/forge --ignore=tests/forge/test_library.py --ignore=tests/forge/test_couplings.py --ignore=tests/forge/test_gears.py --ignore=tests/forge/test_travel.py --ignore=tests/forge/test_fuzz.py" }
           - { group: forge-conjuntos, tests: "tests/forge/test_library.py tests/forge/test_couplings.py tests/forge/test_gears.py tests/forge/test_travel.py tests/forge/test_fuzz.py" }
     name: backend (${{ matrix.group }})

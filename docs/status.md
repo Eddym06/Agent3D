@@ -34,6 +34,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio, que se ofrece al volver.
 - **Instalador de Windows** en un solo archivo, sin firmar.
 - **Licencia** AGPL-3.0, con créditos en el botón pequeño de arriba a la derecha ([NOTICE.md](../NOTICE.md)).
+- **Corte:** los componentes se ven rellenos y rayados, sin interior ([caps.ts](../frontend/src/plugins/viewer/caps.ts)). Una prueba recorre toda la biblioteca, también lo que se añada.
 
 ## Comprobado con cifras
 

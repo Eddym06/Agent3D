@@ -21,6 +21,15 @@ export const sharedUniforms = (): SharedUniforms => ({
   uBias: { value: 0.01 }, uProjection: { value: new Matrix4() }, uHatch: { value: 9 }, uDetail: { value: 0 },
 });
 
+/** Color del material cortado, con su rayado. Necesita `uHatch`, `uHatchDir` y `diffuseColor`. */
+export const hatched = `a3dHatched(diffuseColor.rgb, uHatch, uHatchDir)`;
+export const HATCHED = `vec3 a3dHatched(vec3 color, float gap, vec2 way) {
+  float line = abs(fract(dot(gl_FragCoord.xy, way) / gap) - 0.5) * gap;
+  float ink = 1.0 - smoothstep(0.35, 1.25, line);
+  vec3 base = mix(color, vec3(1.0), 0.1);
+  return mix(base, dot(color, vec3(0.3, 0.59, 0.11)) > 0.015 ? base * 0.36 : base * 1.8, ink);
+}`;
+
 export class SurfaceMaterial extends MeshStandardMaterial {
   /** Con sección activa, las caras traseras visibles son justo el interior del sólido: se pintan como tapa. */
   capped = false;
@@ -60,7 +69,8 @@ float a3dNoise(vec3 x) {
     mix(mix(a3dHash(i + vec3(0, 0, 1)), a3dHash(i + vec3(1, 0, 1)), f.x), mix(a3dHash(i + vec3(0, 1, 1)), a3dHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 uniform float uSweep; uniform float uBand; uniform vec3 uSolid;
-uniform float uBias; uniform mat4 uProjection; uniform float uHatch; uniform vec2 uHatchDir;`)
+uniform float uBias; uniform mat4 uProjection; uniform float uHatch; uniform vec2 uHatchDir;
+${HATCHED}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 float a3dSolid = smoothstep(uSweep - uBand, uSweep + uBand, vWorldZ);
 diffuseColor.rgb = mix(diffuseColor.rgb, uSolid, a3dSolid);`)
@@ -92,11 +102,7 @@ vec4 a3dClip = uProjection * vec4(a3dP - a3dDir * uBias, 1.0);
 float a3dZ = gl_FragCoord.z, a3dSlope = max(abs(dFdx(a3dZ)), abs(dFdy(a3dZ)));
 gl_FragDepth = gl_FrontFacing ? a3dZ + a3dSlope * 0.75 + 1e-6 : clamp(a3dClip.z / a3dClip.w * 0.5 + 0.5, 0.0, 1.0);
 if (!gl_FrontFacing) {
-  float a3dLine = abs(fract(dot(gl_FragCoord.xy, uHatchDir) / uHatch) - 0.5) * uHatch;
-  float a3dInk = 1.0 - smoothstep(0.35, 1.25, a3dLine);
-  float a3dLuma = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-  vec3 a3dBase = mix(diffuseColor.rgb, vec3(1.0), 0.1);
-  outgoingLight = mix(a3dBase, a3dLuma > 0.015 ? a3dBase * 0.36 : a3dBase * 1.8, a3dInk) + totalEmissiveRadiance;
+  outgoingLight = ${hatched} + totalEmissiveRadiance;
 }
 #include <opaque_fragment>`);
     }
