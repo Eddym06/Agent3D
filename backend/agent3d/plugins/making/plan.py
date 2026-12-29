@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -232,4 +233,9 @@ def rows(project: Project, doc: Document) -> list[dict[str, Any]]:
             out[key]["parts"].append(part.id)
         else:
             out[key] = {"parts": [part.id], "plan": part}
+    # Leer una forma es casi todo cuenta con matrices, que corre fuera del candado de Python: varias a la vez tardan la mitad o menos.
+    shapes = list({v["plan"].geometry: doc.geometries[v["plan"].geometry] for v in out.values()}.values())
+    if len(shapes) > 1:
+        with ThreadPoolExecutor(min(6, len(shapes))) as pool:
+            list(pool.map(lambda g: read(project.geometry, g), shapes))
     return [{**plan(project, doc, v["plan"]), "parts": v["parts"], "quantity": len(v["parts"])} for v in out.values()]
