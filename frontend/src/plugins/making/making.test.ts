@@ -1,4 +1,6 @@
 import { BoxGeometry, CylinderGeometry } from "three";
+import { hasModel } from "../print/catalog";
+import { MACHINE, printerFit } from "./printer";
 import { describe, expect, it } from "vitest";
 import { laserFit, latheFit, millFit } from "./models";
 import type { Vec3 } from "../../core/scene";
@@ -70,4 +72,12 @@ it("escala las máquinas para que la pieza quepa", () => {
   expect(laserFit(110, 80, 3)).toBe(0.5);
   expect(millFit([79, 163, 29.5], 29.5)).toBe(1);
   expect(millFit([600, 300, 20], 300)).toBeCloseTo(300 / 95);
+});
+
+describe("impresora", () => {
+  it("tiene modelo propio y solo se agranda si la pieza no cabe", () => {
+    expect(hasModel(MACHINE.name)).toBe(true);
+    expect(printerFit(200, 150, 30)).toBe(1);
+    expect(printerFit(460, 10, 10)).toBeCloseTo(2);
+  });
 });

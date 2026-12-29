@@ -11,7 +11,7 @@ from pydantic import Field
 
 from ...core.bus import Params
 from ...core.errors import A3DError
-from . import cursor, mcp_server
+from . import cursor, mcp_server, presence
 from .capture import open_image, store_image
 from .tools import Format, call_tool, definitions
 
@@ -24,6 +24,7 @@ router = APIRouter()
 def setup(rt: Runtime) -> None:
     cursor.install(rt)
     mcp_server.install(rt)
+    presence.install(rt)
 
 
 class CallBody(Params):
@@ -33,9 +34,16 @@ class CallBody(Params):
 
 
 @router.get("/tools")
-def tools(format: Format = "openai") -> list[dict[str, Any]]:
+def tools(request: Request, format: Format = "openai") -> list[dict[str, Any]]:
     """Definiciones para function calling, listas para pasar a la API del modelo."""
+    presence.listed(request.app.state.runtime)
     return definitions(format)
+
+
+@router.get("/presence")
+def here(request: Request) -> dict[str, Any]:
+    """Si hay una IA trabajando y lo último que ha dicho."""
+    return presence.of(request.app.state.runtime).state()
 
 
 @router.post("/call")

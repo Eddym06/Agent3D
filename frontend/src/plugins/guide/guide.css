@@ -39,6 +39,7 @@ p.guide-warn svg { flex: none; translate: 0 2px; }
 .guide-sheet > header { display: grid; grid-template-columns: 1fr auto; gap: 2px 24px; padding-bottom: 20px; border-bottom: 2px solid var(--text); }
 .guide-sheet > header > p { color: var(--text-muted); }
 .guide-sheet > header > p:first-child, .guide-sheet h1 { grid-column: 1 / -1; }
+.guide-sheet > header > p:first-child { display: flex; align-items: center; gap: 8px; }
 .guide-sheet h1 { margin-bottom: 6px; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
 .guide-sheet h2 { margin-bottom: 10px; font-size: 20px; }
 .guide-sheet > section { min-width: 0; }

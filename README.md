@@ -1,3 +1,5 @@
+<p align="center"><img src="frontend/public/icon.svg" width="120" alt="Logo de Agent3D"></p>
+
 # Agent3D
 
 Una mesa de trabajo 3D para armar, mover, probar y preparar piezas. La usan a la vez una **persona**, desde el navegador, y una **IA**, con herramientas: las dos ejecutan los mismos comandos sobre el mismo proyecto.

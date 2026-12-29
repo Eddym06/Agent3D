@@ -1,5 +1,5 @@
 /** Abrir, guardar e importar desde la interfaz. */
-import { ClockCounterClockwise, FilePlus, FloppyDisk, FolderOpen, Info } from "@phosphor-icons/react";
+import { ClockCounterClockwise, FilePlus, FloppyDisk, FolderOpen } from "@phosphor-icons/react";
 import { useState } from "react";
 import { create } from "zustand";
 import { call, CommandError, onEvent, run, runJob, upload } from "../core/api";
@@ -7,7 +7,6 @@ import { num, t } from "../core/i18n";
 import { registry } from "../core/plugins";
 import { useStore } from "../core/store";
 import { Button, Dialog, type MenuItem } from "../ui";
-import { openAbout } from "./About";
 
 const usePrompt = create<{ ask: null | { proceed: (discard: boolean) => Promise<unknown> } }>(() => ({ ask: null }));
 
@@ -124,8 +123,6 @@ export const fileMenu = (): (MenuItem | null)[] => [
   null,
   { label: t("files.save"), icon: FloppyDisk, keys: "Ctrl S", run: () => void save() },
   ...registry.actions.filter((a) => ["exports.open", "phone.open"].includes(a.id)).map((a) => ({ label: a.label, icon: a.icon, disabled: !a.when!(useStore.getState()), run: a.run })),
-  null,
-  { label: t("about.title"), icon: Info, run: openAbout },
 ];
 
 export function FilePickers() {

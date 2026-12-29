@@ -140,15 +140,17 @@ def licenses(tree: Path) -> int:
 
 
 def icon(out: Path) -> None:
-    """El dibujo de frontend/public/icon.svg, a cuatro veces su tamaño y reducido."""
-    k = 32
-    image = Image.new("RGBA", (32 * k, 32 * k))
+    """El logo de frontend/public/icon.svg, dibujado en grande y reducido."""
+    svg, side = (REPO / "frontend/public/icon.svg").read_text("utf-8"), 1024
+    x0, y0, width, _ = map(float, re.search(r'viewBox="([^"]+)"', svg)[1].split())
+    image = Image.new("RGBA", (side, side))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((0, 0, 32 * k - 1, 32 * k - 1), 7 * k, "#17579c")
-    for line in ([(7, 21.5), (16, 26), (25, 21.5)], [(7, 21.5), (7, 11), (16, 6.5), (25, 11), (25, 21.5)], [(7, 11), (16, 15.5), (25, 11)], [(16, 15.5), (16, 26)]):
-        draw.line([(x * k, y * k) for x, y in line], "#ffffff", int(1.8 * k), joint="curve")
-    draw.ellipse([22 * k, 8 * k, 28 * k, 14 * k], "#ff9159")
-    image.resize((256, 256), Image.LANCZOS).save(out, sizes=[(s, s) for s in (16, 20, 24, 32, 48, 64, 256)])
+    for points, fill in re.findall(r'<polygon points="([^"]+)" fill="([^"]+)"', svg):
+        corners = [tuple(map(float, p.split(","))) for p in points.split()]
+        draw.polygon([((x - x0) * side / width, (y - y0) * side / width) for x, y in corners], fill)
+    image = image.resize((256, 256), Image.LANCZOS)
+    image.save(out.with_suffix(".png"))  # El de dentro de las ventanas
+    image.save(out, sizes=[(s, s) for s in (16, 20, 24, 32, 48, 64, 256)])
 
 
 def program(work: Path, version: str) -> Path:
@@ -158,7 +160,7 @@ def program(work: Path, version: str) -> Path:
     manifest.write_text('<?xml version="1.0" encoding="utf-8"?><assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">'
                         '<security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>', "utf-8")
     icon(art)
-    run(CSC, "/nologo", "/target:winexe", "/platform:x64", "/optimize", f"/out:{exe}", f"/win32icon:{art}", f"/win32manifest:{manifest}",
+    run(CSC, "/nologo", "/target:winexe", "/platform:x64", "/optimize", f"/out:{exe}", f"/win32icon:{art}", f"/resource:{art.with_suffix('.png')},logo.png", f"/win32manifest:{manifest}",
         "/r:System.IO.Compression.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", source)
     return exe
 

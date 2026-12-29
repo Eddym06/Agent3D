@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 281 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 282 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -494,6 +494,15 @@ Captura una imagen de la escena para que la veas. No mueve la cámara del usuari
 `agent_look({})`  
 `agent_look({"view": "iso", "parts": ["p_1a2b3c4d"]})`  
 `agent_look({"view": "top", "width": 800, "height": 800})`  
+
+### view(do="say")
+*Decir qué estás preparando* · consulta
+
+Con el proyecto vacío la persona ve una pantalla de espera: pon ahí qué estás pensando. Desaparece con tu primer cambio.
+
+- `text`* (texto): Corto y concreto: «Pensando cómo giran las ruedas»
+
+`view({"do": "say", "text": "Eligiendo el servo"})`  
 
 ## Notas
 
@@ -1858,9 +1867,10 @@ Con catalog=true lees el catálogo para add y move. La demo entera, con todos su
 ### demo(do="press")
 *Pulsar un botón de la demo* · acción sobre archivos o el historial
 
-Pulsa un botón de la demo abierta y espera a que acabe. Si el botón tiene dos sentidos, la segunda pulsación hace el contrario. Devuelve las cifras (`meters`), lo que se movió y, si tiraba de algo, `held`: true si aguantó en su sitio, con la fuerza máxima del tirón en `peak_pull_N`.
+Pulsa un botón de la demo abierta y espera a que acabe. Si el botón tiene dos sentidos, la segunda pulsación hace el contrario. Devuelve las cifras (`meters`), lo que se movió y, si tiraba de algo, `held`: true si aguantó en su sitio, con la fuerza máxima del tirón en `peak_pull_N`. Con `play` en vez de `button` se ve funcionar solo, sin parar, hasta play=false o hasta que se pulse un botón.
 
-- `button`* (texto)
+- `button` (texto)
+- `play` (sí/no): Sin `button`: true pone el diseño a hacer su movimiento sin parar; false lo detiene donde esté
 
 `demo({"do": "press", "button": "tighten"})`  
 
@@ -3289,18 +3299,19 @@ Pone una fresadora de tres ejes a seguir el programa real (G-code de cualquier C
 ### export(do="model")
 *Exportar STL o 3MF* · acción sobre archivos o el historial
 
-Exporta piezas a STL o 3MF en mm, sin pisar archivos. 3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Una malla abierta se avisa y se escribe igual. Mira `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
+Exporta piezas a STL o 3MF en mm, sin pisar archivos. 3MF guarda nombres, colores y unidad; STL no: di a quien lo use que va en mm. Para imprimir, `on_bed`. Una malla abierta se avisa y se escribe igual. Mira `skipped`. `volume_mm3` es el de la malla y `volume_model_mm3` el exacto.
 
 - `format` (`stl` / `3mf`; por defecto `"3mf"`): En mm
 - `parts` (lista de texto): Piezas
 - `in_place` (sí/no; por defecto `true`): montaje (true) o ejes propios (false)
+- `on_bed` (sí/no; por defecto `false`): Listas para imprimir: tumbadas como dice print_prepare(do="orient") y apoyadas en z = 0
 - `merge` (sí/no; por defecto `false`): STL: juntas (true) o una por archivo (false)
 - `name` (texto): Nombre del archivo
 - `tolerance_mm` (número; de 0.001 a 5; por defecto `0.05`): 0,05 para imprimir
 
 `export({"do": "model", "format": "3mf"})`  
 `export({"do": "model", "format": "stl", "parts": ["p_1a2b3c4d"], "merge": true})`  
-`export({"do": "model", "format": "stl", "in_place": false})`  
+`export({"do": "model", "format": "stl", "on_bed": true})`  
 
 ### export(do="outline")
 *Exportar contorno DXF o SVG* · acción sobre archivos o el historial

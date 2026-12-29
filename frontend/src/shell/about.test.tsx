@@ -1,27 +1,27 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 vi.mock("../core/api", () => ({ run: vi.fn(), call: vi.fn(), onEvent: vi.fn() }));
 import { addMessages } from "../core/i18n";
-import { About, openAbout } from "./About";
+import { About, AboutButton } from "./About";
 import { fileMenu } from "./files";
 import { en, es } from "./messages";
 
-beforeAll(() => {
-  addMessages({ es, en });
-  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-});
+beforeAll(() => addMessages({ es, en }));
 afterEach(cleanup);
 
-it("se abre desde el menú Archivo", () => {
-  expect(fileMenu().at(-1)?.run).toBe(openAbout);
+it("espera cerrada detrás de un botón pequeño, y no ocupa el menú Archivo", () => {
+  render(<><AboutButton /><About /></>);
+  const button = screen.getByRole("button", { name: "Acerca de Agent3D" }), card = document.getElementById("about")!;
+  expect(button.getAttribute("popovertarget")).toBe(card.id);
+  expect(card.getAttribute("popover")).toBe("auto");
+  expect(fileMenu().some((x) => x?.label === "Acerca de Agent3D")).toBe(false);
 });
 
 it("dice quién es el autor, la licencia y dónde está el código", () => {
   render(<About />);
-  act(openAbout);
-  expect(screen.getByRole("dialog").textContent).toContain("Agent3D by Eddy Manuel");
-  expect(screen.getByRole("dialog").textContent).toMatch(/AGPL-3\.0/);
-  const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+  const card = document.getElementById("about")!, links = [...card.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  expect(card.textContent).toContain("Agent3D by Eddy Manuel");
+  expect(card.textContent).toMatch(/AGPL-3\.0.*Sin ninguna garantía/);
   expect(links).toContain("https://github.com/Eddym06/Agent3D");
   expect(links).toContain("https://github.com/Eddym06/Agent3D/blob/main/LICENSE");
 });

@@ -1,0 +1,25 @@
+/* La entrada tapa todo. Las medidas de .entry-box están también en index.html: el logo se pinta allí antes de que cargue nada. */
+.entry { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; overflow: hidden; background: var(--bg); }
+.entry-box { position: relative; height: min(100dvh, 86vw); aspect-ratio: 360 / 310; }
+.entry-box > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.entry-box path, .entry-box line { fill: none; vector-effect: non-scaling-stroke; }
+.entry-box path { stroke: color-mix(in oklch, var(--border-strong), transparent 45%); }
+.entry-box line { stroke-width: 1.5; }
+.entry-plane, .entry-wide, .entry-dark { opacity: 0; transition: opacity 600ms var(--ease-out); }
+.entry-cubes, .entry-box line { transition: opacity 500ms; }
+.entry-name { position: absolute; inset: 69% 0 auto; margin: 0; text-align: center; font-size: 34px; font-weight: 600; font-stretch: 112%; letter-spacing: -0.02em; animation: entry-name 750ms 250ms cubic-bezier(0.65, 0, 0.35, 1) both; transition: opacity 350ms; }
+@keyframes entry-name { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } }
+.entry-say { position: absolute; inset: 82% 0 auto; display: grid; justify-items: center; gap: 12px; }
+.entry-say p { min-height: 24px; margin: 0; padding: 0 16px; text-align: center; font-size: 17px; text-wrap: balance; opacity: 0; }
+.entry[data-phase="wait"] .entry-say p { opacity: 1; transition: opacity 400ms 600ms; }
+
+.entry:not([data-phase="logo"], [data-phase="fade"]) .entry-name { opacity: 0; }
+.entry:is([data-phase="wait"], [data-phase="grow"]) .entry-plane { opacity: 1; }
+.entry[data-phase="wait"] .entry-dark { opacity: 1; }
+.entry-dark polygon { fill: light-dark(#a9b2b8, #080a0b); }
+.entry[data-phase="fade"] { opacity: 0; pointer-events: none; transition: opacity 350ms; }
+/* El plano crece, los cubos se van y el fondo se abre: debajo ya está el del editor. */
+.entry[data-phase="grow"] { pointer-events: none; opacity: 0; transition: opacity calc(var(--grow) * 0.5) calc(var(--grow) * 0.5) ease-in; }
+.entry[data-phase="grow"] :is(.entry-cubes, line[data-up]) { opacity: 0; }
+.entry[data-phase="grow"] .entry-wide { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .entry-name { animation: none; } }

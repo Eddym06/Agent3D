@@ -11,10 +11,17 @@ import { moved } from "./move";
 import { buildSheet, el, pieceSheet, processSheet } from "./sheets";
 import "./movil.css";
 import { words } from "./words";
+import { mark, swap } from "../ui/brand/mark";
 
 addMessages(words);
 setLocale(navigator.language.startsWith("en") ? "en" : "es");
 
+/** El logo, mientras no hay modelo: se mueve si está llegando. */
+const logo = document.createElement("div");
+logo.className = "logo";
+const drawing = (pose?: Parameters<typeof mark>[0]) => { logo.innerHTML = `<svg viewBox="-2.2 -3.4 4.4 5.5" aria-hidden="true">${mark(pose)}</svg>`; };
+drawing();
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ui = document.getElementById("ui")!, canvas = document.getElementById("view") as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -153,6 +160,7 @@ function paint() {
     const box = el("div", "title");
     box.append(el("h1", "", model.name || "Agent3D"));
     if (model.key) box.append(el("p", "", t("m.size", { x: num(model.size.x * 1000, 0), y: num(model.size.z * 1000, 0), z: num(model.size.y * 1000, 0) })));
+    if (!model.key || state === "gone") top.append(logo);
     top.append(box);
     if (model.key && state !== "gone") {
       if (tab === "demo") foot.append(pieceSheet(model, chosen, move));
@@ -310,6 +318,7 @@ function fit() {
 }
 addEventListener("resize", fit);
 renderer.setAnimationLoop((time: number, frame?: XRFrame) => {
+  if (state !== "lost" && state !== "gone" && logo.isConnected && !still) drawing(swap((time % 2800) / 2800));
   const dt = Math.min((time - (last || time)) / 1000, 0.1);
   last = time;
   model.show = assemble(dt);

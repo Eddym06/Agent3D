@@ -9,8 +9,9 @@ import type { Doc } from "../../core/store";
 import { CASTER_LAYER } from "../viewer/ground";
 import type { Stand } from "../viewer/stage";
 import { type Basis, basisFor, box, cross, drill, type Field, type Hole, mill, Profile, silhouette, type Solid, toFrame, trace, type Way, wayVector } from "./field";
-import { benchRig, Chips, Kit, latheRig, laserRig, millRig, printRig, type Rig, sawRig } from "./machines";
+import { benchRig, Chips, Kit, latheRig, laserRig, millRig, type Rig, sawRig } from "./machines";
 import { laserModel, latheFit, latheModel, millFit, millModel } from "./models";
+import { printerModel } from "./printer";
 
 export type Op = "mill" | "drill" | "turn" | "print" | "laser" | "saw" | "hand";
 export interface Operation { n: number; op: Op; from: Way; title: string; note: string; tool: string; holes?: (Hole & { face: string })[] }
@@ -176,8 +177,11 @@ export class Show {
     this.stand = { ground: new Box3(new Vector3(), new Vector3()), reach: new Box3(), moved: true };
     this.root.userData.stand = this.stand;
     this.root.add(this.work);
-    for (const id of Object.keys(doc.parts)) scene.setTransientVisibility(id, id === piece.part ? null : "hidden");
+    this.veil(doc);
   }
+
+  /** Solo se ve la pieza que se hace; al imprimir, ni ella: la dibuja la impresora. */
+  private veil(doc: Doc) { for (const id of Object.keys(doc.parts)) this.scene.setTransientVisibility(id, id === this.piece.part && !this.printed ? null : "hidden"); }
 
   /** null si la malla aún no ha llegado. Cede el hilo entre operaciones para que la interfaz no se congele. */
   static async build(scene: SceneApi, doc: Doc, piece: Piece, alive: () => boolean): Promise<Show | null> {
@@ -186,6 +190,7 @@ export class Show {
     const show = new Show(scene, doc, piece);
     await show.prepare(doc, surface.geometry, alive);
     if (!alive()) { show.dispose(); return null; }
+    show.veil(doc); // Mientras cargaban los modelos, la pantalla de la que se viene pudo volver a enseñarlo todo.
     show.off = scene.addLayer("making", show.root);
     return show;
   }
@@ -193,7 +198,7 @@ export class Show {
   get operations() { return this.stops.map((s) => ({ op: s.op, seconds: s.seconds })); }
 
   private async prepare(doc: Doc, geometry: BufferGeometry, alive: () => boolean) {
-    const k = this.kit, { piece, scene } = this, part = doc.parts[piece.part]!, m = part.material ? doc.materials[part.material] : undefined;
+    const k = this.kit, { piece } = this, part = doc.parts[piece.part]!, m = part.material ? doc.materials[part.material] : undefined;
     const flat = geometry.index ? geometry.toNonIndexed() : geometry, tri = flat.getAttribute("position").clone().applyMatrix4(new Matrix4().makeRotationFromQuaternion(this.frame)).array as Float32Array;
     if (flat !== geometry) flat.dispose();
     const low = [Infinity, Infinity, Infinity] as Vec3, high = [-Infinity, -Infinity, -Infinity] as Vec3;
@@ -273,7 +278,7 @@ export class Show {
         const own = (doc.ext as Record<string, { quat?: Record<string, [number, number, number, number]> }> | undefined)?.print?.quat?.[piece.part], quat = own ? new Quaternion(...own).multiply(this.frame.clone().invert()) : new Quaternion();
         const pts = new Float32Array(tri), v = new Vector3(), lo = new Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
         for (let i = 0; i < pts.length; i += 3) { v.fromArray(pts, i).applyQuaternion(quat); v.toArray(pts, i); lo.min(v); hi.max(v); }
-        const tall = hi.z - lo.z, rig = printRig(k, hi.x - lo.x, hi.y - lo.y, tall), shift = new Vector3(-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, rig.bed - lo.z), cache = new Map<number, Vector3[]>();
+        const tall = hi.z - lo.z, rig = await printerModel(k, hi.x - lo.x, hi.y - lo.y, tall), shift = new Vector3(-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, rig.bed - lo.z), cache = new Map<number, Vector3[]>();
         this.printed = k.keep(new MeshStandardMaterial({ color: colour, roughness: 0.6, metalness: 0, clippingPlanes: [this.clip], clipShadows: true, side: 2 }));
         const layer = Math.max(tall / 90, 0.3);
         this.printed.onBeforeCompile = (sh) => {
@@ -298,7 +303,7 @@ diffuseColor.rgb *= gl_FrontFacing ? 0.9 + 0.1 * smoothstep(0.0, 0.35, abs(fract
         };
         let head = new Vector3(0, 0, rig.bed);
         stop = {
-          op, rig, layers: [], shift, quat, seconds: 9, focus: new Vector3(0, 0, rig.bed + tall * 0.55), radius: Math.max(s, tall, 30) * 1.02,
+          op, rig, layers: [], shift, quat, seconds: 9, focus: new Vector3(0, 0, rig.bed + tall * 0.55), radius: Math.max(s * 1.02, tall * 1.02, 95), // Con una pieza pequeña también se reconoce la máquina
           drive: (u, spin) => {
             const z = tall * clamp(u / 0.94, 0, 1), done = u > 0.94;
             this.clip.constant = done ? 1e6 : rig.bed + z + 1e-3;
@@ -344,7 +349,6 @@ diffuseColor.rgb *= gl_FrontFacing ? 0.9 + 0.1 * smoothstep(0.0, 0.35, abs(fract
       body.castShadow = body.receiveShadow = true;
       body.layers.enable(CASTER_LAYER);
       this.work.add(body);
-      scene.setTransientVisibility(piece.part, "hidden");
     }
   }
 
@@ -365,7 +369,7 @@ diffuseColor.rgb *= gl_FrontFacing ? 0.9 + 0.1 * smoothstep(0.0, 0.35, abs(fract
       if (stop.bar) this.stand.reach.translate(new Vector3(stop.focus.x * 0.6, 0, 0));
     }
     if (playing) this.spin += dt;
-    const parted = stop.bar && u >= stop.bar.profile.parted, drive = stop.drive(u, this.spin * (stop.op.op === "print" ? 10 : stop.op.op === "saw" ? 16 : 20));
+    const parted = stop.bar && u >= stop.bar.profile.parted, drive = stop.drive(u, this.spin * (stop.op.op === "print" ? 4 : stop.op.op === "saw" ? 16 : 20));
     const at = drive.at.clone(), q = stop.quat.clone(), shift = stop.shift.clone();
     if (stop.bar && !parted) q.premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), this.spin * 9));
     // Al girar alrededor del eje de la barra, su centro no se mueve.
@@ -385,6 +389,7 @@ diffuseColor.rgb *= gl_FrontFacing ? 0.9 + 0.1 * smoothstep(0.0, 0.35, abs(fract
       if (stop.op.op !== "print") at.add(stop.bar ? new Vector3(0, -(1 - k) * stop.radius * 0.5, 0) : new Vector3(0, 0, (1 - k) * stop.radius * 0.9));
     }
     stop.rig.tool(at, drive.r, this.spin * (stop.op.op === "saw" ? 14 : 22), drive.cut && playing);
+    if (stop.rig.carried) shift.add(stop.rig.carried);
     this.work.quaternion.copy(q);
     this.work.position.copy(shift);
     const own = q.clone().multiply(this.frame);

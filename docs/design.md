@@ -76,6 +76,12 @@ Hay una vista **sencilla**, la de entrada, y una **avanzada** (`Ctrl K` → «Ca
 
 **Isla del equipo:** sale solo con varias IA, arriba a la izquierda (al centro en la avanzada y en estrecho). Cerrada ocupa una línea: quién trabaja, en qué y una barra por módulo. No se abre sola ni tapa la pieza.
 
+**Logo** (`ui/brand/mark.ts`): siete cubos, tres tonos de azul y la barra naranja; igual en claro y en oscuro, y sin marco. De ahí salen `public/icon.svg`, la portada de `index.html` y el icono del instalador: una prueba comprueba que coinciden.
+
+**Entrada** (`shell/arrival.ts` decide, `shell/Entry.tsx` dibuja): el logo, 1,5 s, y el nombre con un barrido. Con una IA conectada y el proyecto vacío, los cubos se reparten por un plano pequeño y se arman en bucle hasta que llega su primera orden que cambia el diseño; entonces el plano crece hasta ser el del editor. La IA pone el texto con `view(do="say")`. A los 12 s se ofrece entrar; a los 10 min sin noticias de la IA vuelve la bienvenida. Sin IA, o con piezas, solo el logo.
+
+**Glifo de carga** (`Loading`, en `ui/brand`): solo para esperas de verdad y con texto (demo, máquina, abrir un proyecto). Sale a las tres décimas y nunca por debajo de 24 px. Los botones siguen con su propio indicador.
+
 **Isla de descargas** (`shell/Island.tsx`): arriba en el centro, sin velo: se puede seguir trabajando. Pasa por permiso, descarga, instalación y «Listo». «Continuar» la deja en una pastilla abajo a la izquierda con el paquete en curso y su velocidad; un fallo la vuelve a abrir, porque hay que decidir. Un banco solo llama a `ask({ command, title, note, items, done })` de `core/downloads.ts`.
 
 **Avanzada:** Barra superior (proyecto · bancos de trabajo · acciones), panel izquierdo (piezas), visor, panel derecho (contexto) y franja inferior (tiempo). Los bancos son tareas: **Ensamblar, Mover, Fabricación, Armar, Resistencia, Revisar, Producir** y **Demo**, que enseña el conjunto funcionando a pantalla completa y aparta los paneles sin cambiar los que la persona tenía abiertos. Revisar reúne lo que se comprueba antes de fabricar: verificación geométrica y riesgos. Las escenas de uso van en Mover, los ajustes en Producir, la guía de construcción en Armar y el cableado en Ensamblar. Los paneles secundarios empiezan plegados (`folded`). Cambiar de banco cambia los paneles, nunca la cámara ni la selección.

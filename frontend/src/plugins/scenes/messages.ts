@@ -2,7 +2,7 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
-    "demo.add": "Añadir",
+    "demo.add": "Añadir", "demo.play": "Reproducir", "demo.pause": "Pausar",
     "demo.inPlace": "Puestos",
     "demo.search": "Buscar en el catálogo",
     "demo.category.cast": "Personajes", "demo.category.pets": "Mascotas",
@@ -55,7 +55,7 @@ export const messages: Record<Locale, Messages> = {
     "scenes.shape.box": "Caja", "scenes.shape.cylinder": "Cilindro", "scenes.shape.sphere": "Esfera", "scenes.shape.bar": "Barra", "scenes.shape.person": "Persona de escala",
   },
   en: {
-    "demo.add": "Add",
+    "demo.add": "Add", "demo.play": "Play", "demo.pause": "Pause",
     "demo.inPlace": "Placed",
     "demo.search": "Search catalog",
     "demo.category.cast": "Characters", "demo.category.pets": "Pets",

@@ -519,6 +519,15 @@ static class Ui
         return form;
     }
 
+    public static void Logo(Form form, int x, int y, int size)
+    {
+        PictureBox box = new PictureBox();
+        box.Image = Image.FromStream(System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.png"));
+        box.SizeMode = PictureBoxSizeMode.Zoom;
+        box.SetBounds(x, y, size, size);
+        form.Controls.Add(box);
+    }
+
     public static Label Text(Form form, string text, int x, int y, int width, int height, float size, bool bold)
     {
         Label label = new Label();
@@ -546,10 +555,11 @@ static class Ui
         Form form = Window("Agent3D", 340, 96);
         form.ControlBox = false;
         form.SuspendLayout();
-        Text(form, "Abriendo Agent3D…", 24, 18, 290, 28, 12f, true);
+        Logo(form, 20, 20, 56);
+        Text(form, "Abriendo Agent3D…", 92, 20, 232, 28, 12f, true);
         ProgressBar bar = new ProgressBar();
         bar.Style = ProgressBarStyle.Marquee;
-        bar.SetBounds(24, 58, 292, 8);
+        bar.SetBounds(94, 60, 222, 8);
         form.Controls.Add(bar);
         form.ResumeLayout();
         return form;
@@ -582,7 +592,8 @@ sealed class SetupForm : Form
         MaximizeBox = false;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         bool update = File.Exists(Path.Combine(folder, Program.Mark));
-        title = Ui.Text(this, update ? "Actualizar Agent3D" : "Instalar Agent3D", 28, 22, 460, 34, 15f, true);
+        title = Ui.Text(this, update ? "Actualizar Agent3D" : "Instalar Agent3D", 74, 20, 418, 34, 15f, true);
+        Ui.Logo(this, 26, 17, 38);
         body = Ui.Text(this, "Trae todo lo que necesita. No pide permisos de administrador y se quita desde\nConfiguración > Aplicaciones, sin borrar tus proyectos.", 28, 62, 470, 44, 9.5f, false);
         where = Ui.Text(this, folder, 28, 122, 360, 40, 9.5f, false);
         change = Ui.Button(this, "Cambiar", 398, 116, 94, false);

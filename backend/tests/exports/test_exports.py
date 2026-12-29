@@ -487,3 +487,24 @@ def test_export_leaves_the_shared_mesh_alone(rt, run):
     out = run("export.model", format="stl", parts=[pid], tolerance_mm=2)
     assert Path(out["file"]).name == "_CON.stl"
     assert rt.project.geometry.mesh(geo.id).encode() == before and rt.project.geometry.shape(geo.id).is_valid
+
+
+def test_for_the_bed_each_part_lies_down_as_it_will_be_printed(rt, run):
+    """Una placa de pie en el montaje se imprime tumbada: el STL ya sale así, sin girarlo en el laminador."""
+    up = Pose(position=(100, 20, 30), quat=(math.sqrt(0.5), 0, 0, math.sqrt(0.5)))
+    run("project.new", name="cama", discard=True)
+    add_part(rt, Box(60, 40, 5), name="Placa", pid="p", pose=up)
+    add_part(rt, Box(30, 20, 5), name="Otra", pid="q", pose=up)
+    assert run("export.model", format="stl", parts=["p"])["size_mm"] == pytest.approx([60, 5, 40], abs=0.02)
+    said = run("export.model", format="stl", parts=["p"], on_bed=True)
+    assert any("print.orient" in w for w in said["warnings"])
+    run("print.orient", parts=["p", "q"])
+    one = run("export.model", format="stl", parts=["p", "q"], on_bed=True)
+    assert len(one["files"]) == 2 and not one["warnings"]
+    for f in one["files"]:
+        low, high = f["bounds"]
+        assert low[2] == pytest.approx(0, abs=0.01) and high[2] == pytest.approx(5, abs=0.02) and low[0] == pytest.approx(-high[0], abs=0.02)
+    for how in ({"format": "3mf"}, {"format": "stl", "merge": True}):
+        both = run("export.model", parts=["p", "q"], on_bed=True, **how)
+        assert both["bounds"]["min"][2] == pytest.approx(0, abs=0.01) and both["size_mm"][2] == pytest.approx(5, abs=0.02)
+        assert min(both["size_mm"][:2]) > 40 or max(both["size_mm"][:2]) > 90, "no van una encima de otra"

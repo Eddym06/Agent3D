@@ -42,6 +42,8 @@ from .simulate import PHANTOM, _contacts, _pose, _poses, _r, _sample, channels_o
 
 log = logging.getLogger("agent3d.motion")
 STEP = 1e-3  # s
+QUIET = 1e-4  # m/s y rad/s: por debajo, durante SETTLE segundos, el conjunto está parado y deja de calcularse
+SETTLE = 0.3
 TICK = 1 / 60
 IDLE = 600.0  # s sin nadie mirando ni dando órdenes antes de cerrarse
 HAND = 150.0  # N: lo que tira una mano sin esfuerzo extraordinario
@@ -139,8 +141,15 @@ class Live:
         self.meters = {m.id: 0.0 for m in staging.meters} if staging else {}
         self.on: set[str] = set()  # botones de la escena que están accionados
         self.links = staging.links if staging else []
+        self.cycle: Any = None  # el movimiento seguido de una demo (scenes.demo.Cycle)
         self.led: dict[str, str] = {}  # juntas que mueve un acoplamiento, y su nombre
         self.beat = 0
+        self.calm = 0.0  # segundos que lleva todo quieto
+        self.still: bytes | None = None  # con qué órdenes se quedó quieto; mientras no cambien, no hay nada que calcular
+        self.resting: dict[tuple[int, int], float] = {}  # contactos de lo que está dormido: siguen apoyados aunque no se calculen
+        # Lo que se queda quieto se duerme hasta que algo lo toca. Una cifra de contacto necesita la fuerza de verdad en todo momento.
+        if not any(x.kind == "contact" for x in (staging.meters if staging else [])):
+            m.opt.enableflags |= int(mujoco.mjtEnableBit.mjENBL_SLEEP)
         self.app, self.doc, self.b, self.notes, self.active = app, doc, built, notes, active
         self.id = new_id("live")
         self.project, self.known, self.key = app.project, app.project.document, _place_key(doc)
@@ -271,7 +280,7 @@ class Live:
                         due = time.perf_counter()
                         continue
                     begun = time.perf_counter()
-                    self._advance(max(1, round(TICK / STEP)))
+                    self._go(max(1, round(TICK / STEP)))
                     self._publish()
                     spent = time.perf_counter() - begun
                     watched = self.viewers > 0
@@ -310,6 +319,50 @@ class Live:
                 # Cada sesión reserva 256 MB para MuJoCo: cerrada, no puede quedarse en el registro.
                 if _open.get(self.app) is self:
                     del _open[self.app]
+
+    def _orders(self) -> bytes:
+        """Todo lo que puede poner en marcha algo parado."""
+        m, d = self.b.model, self.b.data
+        goals = np.array([(self.jm[j].actuator, x.goal, x.now) for j, x in self.drives.items()], float)
+        return b"".join(x.tobytes() for x in (goals, d.qpos, d.ctrl, m.actuator_gainprm, m.actuator_biasprm, m.actuator_forcerange, m.eq_data))
+
+    def _go(self, steps: int) -> None:
+        """Avanza el tiempo. Si nada se mueve y nadie ha pedido nada, solo pasa el reloj."""
+        d = self.b.data
+        if self.cycle is not None:
+            self.cycle.tick(self)
+        if self.still is not None:
+            if not self.grips and self._orders() == self.still:
+                self.beat += steps
+                d.time += steps * STEP
+                self._lean_on(float(d.time))
+                return
+            self.still, self.calm = None, 0.0
+        before = d.ctrl.copy()
+        self._advance(steps)
+        self._lean_on(float(d.time))
+        # Un motor de velocidad o un acoplamiento pueden cambiar de idea en cualquier momento: con ellos no se para nunca.
+        held = {self.jm[j].actuator for j in self.drives}
+        busy = self.broken or self.grips or self.links or any(v and a not in held for a, v in enumerate(d.ctrl.tolist()))
+        busy = busy or any(x.now != x.goal for x in self.drives.values()) or np.abs(d.ctrl - before).max(initial=0) > 1e-7
+        self.calm = 0.0 if busy or np.abs(d.qvel).max(initial=0) > QUIET else self.calm + steps * STEP
+        if self.calm > SETTLE:
+            self.still = self._orders()
+
+    def _lean_on(self, t: float) -> None:
+        """Lo dormido sigue apoyado donde estaba, aunque el cálculo ya no lo repase."""
+        b, d = self.b, self.b.data
+        awake = lambda i: i >= 0 and int(d.body_awake[b.part_body[i]]) == int(mujoco.mjtSleepState.mjS_AWAKE)  # noqa: E731
+        for key in list(self.resting):
+            if self.still is None and any(awake(i) for i in key):
+                del self.resting[key]
+            else:
+                f = self.resting[key]
+                c = self.pairs.setdefault(key, {"peak": f, "at": t, "first": t, "last": t, "steps": 1, "sum": f})
+                c["last"] = t
+        for key, c in self.pairs.items():
+            if key not in self.resting and t - c["last"] < 2 * STEP and c["steps"]:
+                self.resting[key] = c["sum"] / c["steps"]
 
     def _advance(self, steps: int) -> None:
         m, d = self.b.model, self.b.data
@@ -408,7 +461,9 @@ class Live:
             pa, pb = c["pose"]  # type: ignore[index]
             if real_gap(geo, (self.doc.parts[a].geometry, *pa), (self.doc.parts[k].geometry, *pb)) > PHANTOM:
                 m = b.model
-                for i in range(m.npair):
+                if b.near is not None:
+                    b.near.forget(b.data, *(int(np.flatnonzero(b.geom_part == i)[0]) for i in (x, y)))
+                for i in range(m.npair) if b.near is None else ():
                     if {int(b.geom_part[m.pair_geom1[i]]), int(b.geom_part[m.pair_geom2[i]])} == {x, y}:
                         m.pair_gap[i] = 1e3  # Nunca llega a contar como contacto.
                 c["false"] = 1.0
@@ -472,7 +527,7 @@ class Live:
         if self.broken:
             out["broken"] = self.broken
         if self.staging and self.staging.scene:
-            out |= {"meters": self._read(), "on": sorted(self.on)}
+            out |= {"meters": self._read(), "on": sorted(self.on), "playing": self.cycle is not None and self.cycle.playing}
         if self.links:
             out["links"] = {link.name: link.state() for link in self.links}
         return out
@@ -603,7 +658,9 @@ class Live:
         self.passed.clear()
         self.on.clear()
         self.led.clear()
-        self.broken, self.busy_until, self.beat = None, 0.0, 0
+        self.resting.clear()
+        self.cycle = None
+        self.broken, self.busy_until, self.beat, self.still, self.calm = None, 0.0, 0, None, 0.0
         self._arm()
         mujoco.mj_forward(self.b.model, d)
         for link in self.links:

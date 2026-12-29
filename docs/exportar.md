@@ -9,6 +9,7 @@ si el nombre ya existe se añade ` (2)`, ` (3)`… y el resultado da la ruta, el
 - **`format`**: `3mf` (por defecto) o `stl`.
 - **`parts`**: piezas a exportar; vacío = todas.
 - **`in_place`**: `true` = cada pieza en su sitio del montaje (`home`); `false` = en los ejes de su geometría.
+- **`on_bed`**: `true` = listas para imprimir: tumbadas como dejó `print.orient` y apoyadas en z = 0. Un STL por pieza sale centrado; en un solo archivo, repartidas. Avisa de las que no tienen postura elegida.
 - **`merge`**: solo STL; `true` = todas en un archivo, `false` = un archivo por pieza. En 3MF se niega con `params_conflict`.
 - **`tolerance_mm`**: cota de la malla en mm; 0,05 mm es buena para imprimir (por defecto).
 - **`name`**: nombre o prefijo; vacío = el de la pieza o el proyecto.

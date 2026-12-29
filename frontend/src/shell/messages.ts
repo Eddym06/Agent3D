@@ -5,6 +5,7 @@ export const es: Messages = {
   "ui.draftHint": "Resultado aproximado: sirve para orientarte, no para decidir.",
   "core.offline": "No hay conexión con el servidor de Agent3D.", "core.offlineHint": "Comprueba que siga abierto. Reconectará solo.",
   "core.cancelled": "Cancelado.", "core.uploadFailed": "No se pudo subir el archivo.",
+  "entry.place": "Preparando el entorno", "entry.idea": "Preparando la idea", "entry.enter": "Entrar al editor", "welcome.opening": "Abriendo {name}",
   "shell.file": "Archivo", "shell.projectName": "Nombre del proyecto", "shell.unsaved": "Sin guardar", "shell.saved": "Guardado",
   "shell.modes": "Banco de trabajo", "shell.undo": "Deshacer", "shell.redo": "Rehacer",
   "shell.undoWhat": "Deshacer: {what}", "shell.redoWhat": "Rehacer: {what}",
@@ -32,8 +33,8 @@ export const es: Messages = {
   "welcome.lead": "Suelta aquí un STEP y, si lo tienes, el JSON con sus materiales y juntas. También abre proyectos .a3d y mallas STL o 3MF.",
   "welcome.pick": "Elegir archivo", "welcome.sample": "Abrir la prensa de ejemplo", "welcome.recent": "Recientes", "welcome.samples": "Ejemplos",
   "about.title": "Acerca de Agent3D", "about.version": "Versión {v}", "about.with": "Con la colaboración de {who}.",
-  "about.free": "Software libre con licencia AGPL-3.0. Puedes usarlo, modificarlo y compartirlo si conservas los créditos y publicas el código de tus cambios. Se ofrece sin ninguna garantía.",
-  "about.yours": "Lo que diseñas con Agent3D es tuyo.", "about.commercial": "Para usarlo en un producto cerrado, escribe al autor:",
+  "about.free": "Software libre AGPL-3.0: puedes compartirlo con la misma licencia. Sin ninguna garantía. Lo que diseñas es tuyo.",
+  "about.commercial": "Uso en productos cerrados",
   "about.code": "Código fuente", "about.licence": "Licencia", "about.notice": "Créditos y términos", "about.third": "Licencias de terceros",
 };
 
@@ -41,6 +42,7 @@ export const en: Messages = {
   "ui.close": "Close", "ui.cancel": "Cancel", "ui.draft": "Draft", "ui.draftHint": "Approximate result: good for direction, not for decisions.",
   "core.offline": "Can't reach the Agent3D server.", "core.offlineHint": "Check that it's still running. It will reconnect by itself.",
   "core.cancelled": "Cancelled.", "core.uploadFailed": "The file couldn't be uploaded.",
+  "entry.place": "Setting up the workspace", "entry.idea": "Shaping the idea", "entry.enter": "Go to the editor", "welcome.opening": "Opening {name}",
   "shell.file": "File", "shell.projectName": "Project name", "shell.unsaved": "Unsaved", "shell.saved": "Saved",
   "shell.modes": "Workbench", "shell.undo": "Undo", "shell.redo": "Redo", "shell.undoWhat": "Undo: {what}", "shell.redoWhat": "Redo: {what}",
   "shell.palette": "Search actions", "shell.paletteHint": "Type what you want to do", "shell.paletteNone": "No action matches “{q}”.",
@@ -66,7 +68,7 @@ export const en: Messages = {
   "welcome.lead": "Drop a STEP here and, if you have it, the JSON with its materials and joints. It also opens .a3d projects and STL or 3MF meshes.",
   "welcome.pick": "Choose file", "welcome.sample": "Open the sample vise", "welcome.recent": "Recent", "welcome.samples": "Samples",
   "about.title": "About Agent3D", "about.version": "Version {v}", "about.with": "With contributions from {who}.",
-  "about.free": "Free software under the AGPL-3.0 licence. You may use, modify and share it if you keep the credits and publish the source of your changes. It comes with no warranty.",
-  "about.yours": "What you design with Agent3D is yours.", "about.commercial": "To use it in a closed product, write to the author:",
+  "about.free": "Free software, AGPL-3.0: you may share it under the same licence. No warranty. What you design is yours.",
+  "about.commercial": "Use in closed products",
   "about.code": "Source code", "about.licence": "Licence", "about.notice": "Credits and terms", "about.third": "Third-party licences",
 };

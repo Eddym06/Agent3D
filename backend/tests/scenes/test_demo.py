@@ -213,3 +213,86 @@ def test_who_left_while_it_was_getting_ready_is_not_brought_back(prensa, run, jo
     run("view.set", mode="assemble")
     job("scenes.demo")
     assert rt.project.session.mode == "demo", "si nadie se movió, se enseña"
+
+
+def test_wheels_below_the_base_open_too(rt, run, job, close):
+    """Un eje de coche: la base cuelga más alta que las ruedas y el calzo llega hasta ella, no hasta lo más bajo."""
+    from build123d import Box, Cylinder, Rot
+
+    from agent3d.core.models import Part, Pose
+
+    def add(pid, shape, pos):
+        g = rt.project.geometry.add(shape, pid)
+
+        def edit(doc):
+            doc.geometries[g.id] = g
+            pose = Pose(position=pos, quat=(0, 0, 0, 1))
+            doc.parts[pid] = Part(id=pid, name=pid, geometry=g.id, pose=pose, home=pose.model_copy(), density=1200.0)
+
+        rt.edit("prueba", edit)
+
+    add("p_base", Box(60, 80, 6), (0, 0, 40))
+    for name, y in (("p_left", 60), ("p_right", -60)):
+        add(name, Rot(90, 0, 0) * Cylinder(32, 20), (0, y, 40))
+        run("joints.create", type="revolute", parent="p_base", child=name, origin=[0, y, 40], axis=[0, 1, 0])
+    run("joints.create", type="fixed", child="p_base")
+    job("scenes.demo")
+    data = run("scenes.demo_get")
+    block = data["block"]
+    assert block["position"][2] + block["size"][2] == pytest.approx(37, abs=0.1)
+    assert data["table_z"] < 8
+    assert block["size"][0] < 31 and block["size"][1] < 41  # la mitad de la base: las ruedas giran sin rozarlo
+
+
+def test_in_a_linkage_the_button_moves_what_drives_it():
+    """Una dirección: la rueda es la pieza más grande, pero quien arrastra a las demás es la que sale de la base."""
+    from types import SimpleNamespace as New
+
+    from agent3d.core.models import Joint
+    from agent3d.plugins.motion.kinematics import WORLD
+    from agent3d.plugins.scenes.demo import TEXT, _joints
+
+    joints = [Joint(id="j_wheel", name="rueda", type="revolute", parent="p_knuckle", child="p_wheel", origin=(0, 0, 0)),
+              Joint(id="j_servo", name="servo", type="revolute", parent="p_base", child="p_arm", origin=(0, 0, 0))]
+    sizes = {"p_wheel": 900, "p_arm": 10}
+    doc = New(joints={j.id: j for j in joints}, parts={k: New(name=k, geometry=k) for k in sizes}, geometries={k: New(volume=v) for k, v in sizes.items()})
+    for cuts, first in (([New(id="j_closing")], "j_servo"), ([], "j_wheel")):
+        buttons: list = []
+        _joints(doc, New(locked=[], cuts=cuts, bodies={WORLD: ["p_base"]}), TEXT["es"], buttons, [], [])
+        assert buttons[0].steps[0].joint == first
+
+
+def test_play_makes_it_do_its_work_and_pause_holds_it_there(vise, run, fail):
+    """Reproducir abre y cierra la mordaza sin que nadie pulse nada; en pausa se queda donde está y luego sigue. Lo que tira del taco no entra."""
+    from agent3d.plugins.scenes.demo import Cycle, DemoData
+
+    data = run("scenes.demo_get")
+    steps = Cycle(DemoData.model_validate({k: v for k, v in data.items() if k in DemoData.model_fields}).buttons).steps
+    assert [(b.id, back) for b, back, _, last in steps if last] == [("tighten", False), ("tighten", True)]
+    jaw = lambda: run("motion.live_read", seconds=0.1)["meters"]["gap"]  # noqa: E731
+    start = jaw()
+    assert run("scenes.demo_press", play=True)["playing"]
+    read = run("motion.live_read", seconds=2.3)
+    assert read["playing"] and "tighten" in read["on"] and read["meters"]["gap"] < start - 2
+    run("motion.live_read", seconds=1.2)
+    assert not run("scenes.demo_press", play=False)["playing"]
+    held = jaw()
+    run("motion.live_read", seconds=1.5)
+    assert jaw() == pytest.approx(held, abs=0.3)
+    run("scenes.demo_press", play=True)
+    seen = [run("motion.live_read", seconds=0.8)["meters"]["gap"] for _ in range(8)]
+    assert max(seen) - min(seen) > 2
+    # Pulsar un botón toma el mando.
+    assert not run("scenes.demo_press", button="tighten")["playing"]
+    for bad in ({}, {"play": True, "button": "tighten"}):
+        assert fail("scenes.demo_press", **bad)["code"] == "params_invalid"
+
+
+def test_what_only_spins_keeps_spinning(biela, job, run, close):
+    job("scenes.demo")
+    run("scenes.demo_press", play=True)
+    for _ in range(3):
+        out = run("motion.live_read", seconds=2)
+        assert out["playing"] and abs(out["meters"]["read_1"]) > 40
+    run("scenes.demo_press", play=False)
+    assert abs(run("motion.live_read", seconds=2)["meters"]["read_1"]) < 5

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from mcp.server import Server
-from mcp.types import CallToolResult, ImageContent, ListToolsResult, TextContent, Tool
+from mcp.types import CallToolResult, Icon, ImageContent, ListToolsResult, TextContent, Tool
 
 from ... import __version__
 
@@ -17,6 +19,7 @@ if TYPE_CHECKING:
 INSTRUCTIONS = """Agent3D: visor, ensamblador y simulador 3D compartido en vivo con el usuario.
 Empieza por project_get_state. Unidades: mm, grados, kg, N, N·m, MPa; Z hacia arriba.
 Si te piden crear algo: pregunta qué tiene que hacer, escribe un plan con qué lo mueve, qué lo alimenta y qué sujeta cada pieza, constrúyelo de dentro afuera con forge (tema biblioteca: componentes y mecanismos hechos) y pruébalo en marcha antes de darlo por terminado.
+Mientras el proyecto esté vacío, cuenta en pantalla qué preparas con view(do="say").
 Tras cada cambio importante usa agent_look y comprueba el resultado. Todo cambio del proyecto se deshace con project_history(do="undo").
 Cuando ya sepas los pasos, mándalos juntos con batch; `look: true` devuelve la imagen en la misma llamada.
 Si trabajáis varias IA a la vez, entra con team(do="join") y pon tu nombre en `as` en cada llamada. Si trabajas sola, no uses ninguno de los dos.
@@ -24,6 +27,12 @@ Los resultados con draft=true son aproximados: dilo. Ninguna simulación certifi
 
 Lister = Callable[[], Awaitable[list[dict[str, Any]]]]
 Caller = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
+
+
+def logo() -> Icon:
+    """El mismo de frontend/public/icon.svg, para que el programa de la IA lo ponga junto al nombre."""
+    raw = Path(__file__).with_name("icon.svg").read_bytes()
+    return Icon(src="data:image/svg+xml;base64," + base64.b64encode(raw).decode(), mime_type="image/svg+xml", sizes=["any"])
 
 
 def build(lister: Lister, caller: Caller) -> Server[Any]:
@@ -37,7 +46,7 @@ def build(lister: Lister, caller: Caller) -> Server[Any]:
         content += [ImageContent(type="image", data=i["data"], mimeType=i["mime"]) for i in out.get("images", [])]
         return CallToolResult(content=content, isError=not out["ok"])
 
-    return Server("agent3d", version=__version__, title="Agent3D", instructions=INSTRUCTIONS,
+    return Server("agent3d", version=__version__, title="Agent3D", instructions=INSTRUCTIONS, icons=[logo()],
                   on_list_tools=on_list, on_call_tool=on_call)
 
 
@@ -45,9 +54,11 @@ def install(rt: Runtime) -> None:
     """Monta /mcp (Streamable HTTP) en el servidor de Agent3D."""
     from anyio.to_thread import run_sync
 
+    from . import presence
     from .tools import call_tool, definitions
 
     async def lister() -> list[dict[str, Any]]:
+        presence.listed(rt)
         return definitions("mcp")
 
     async def caller(name: str, args: dict[str, Any]) -> dict[str, Any]:

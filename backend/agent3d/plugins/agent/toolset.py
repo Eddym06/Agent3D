@@ -19,7 +19,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
                          color="parts.set_color", material="parts.set_material", density="parts.set_density", visible="parts.set_visible", lock="parts.set_locked"),
     "parts_place": _group("Mover y encajar piezas", "parts", "move snap snap_preview set_home", drop="parts.drop_to_plane", reset="parts.reset_pose"),
     "groups": _group("Grupos de piezas", "groups", "create move rename dissolve"),
-    "view": _group("Lo que la persona ve: encuadre, corte, selección y aspecto", "view", "look section select set"),
+    "view": _group("Lo que la persona ve: encuadre, corte, selección y aspecto", "view", "look section select set", say="agent.say"),
     "phone": _group("Ver el montaje con la cámara del móvil, sobre una mesa", "phone", "open close"),
     "measure": _group("Medir y listar caras y aristas", "measure", "take entities add list update delete"),
     "annotations": _group("Notas sobre las piezas", "annotations", "add draw edit delete show list read"),

@@ -4,7 +4,7 @@ import type { Vec3 } from "../../../core/scene";
 
 export type PropLook = "wood" | "steel" | "brass" | "rubber" | "plastic";
 export interface DemoProp { id: string; name: string; /** box, cylinder, sphere o un modelo de la biblioteca. */ model: string; size: Vec3; look: PropLook; position: Vec3; rotation: Vec3; fixed: boolean }
-export interface DemoButton { id: string; text: string; text_back: string; on: string; back: unknown[] }
+export interface DemoButton { id: string; text: string; text_back: string; on: string; steps: { do: string }[]; back: { do: string }[] }
 export interface DemoReadout { id: string; text: string; kind: "joint" | "speed" | "effort" | "contact" | "pull"; unit: string; digits: number }
 export interface DemoActor {
   id: string; model: string; position: Vec3; rotation: number;

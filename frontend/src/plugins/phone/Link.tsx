@@ -6,6 +6,7 @@ import { run } from "../../core/api";
 import { t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { Button } from "../../ui";
+import { Mark } from "../../ui/brand";
 import "./phone.css";
 import { qr } from "./qr";
 
@@ -36,7 +37,7 @@ function Code({ url }: { url: string }) {
 function Flow({ on }: { on: boolean }) {
   return (
     <div className="phone-flow" data-on={on || undefined} aria-hidden>
-      <span className="phone-end">Agent3D</span>
+      <span className="phone-end"><Mark size={42} /></span>
       <span className="phone-line"><i /></span>
       <span className="phone-end"><DeviceMobileCamera size={30} /></span>
     </div>
