@@ -16,11 +16,14 @@ from typing import Any
 
 import httpx
 
+from ...core.downloads import Downloads
 from ...core.errors import A3DError
 from ...core.runtime import REPO
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("tools.lock.json").read_text("utf-8"))
 STM: dict[str, Any] = json.loads(Path(__file__).with_name("stm32.lock.json").read_text("utf-8"))
+
+ESP = "Emulador de ESP32"
 
 
 def base() -> Path:
@@ -53,14 +56,21 @@ def unpack(package: bytes, dest: Path) -> None:
     work.rename(dest)
 
 
-def install(dest: Path | None = None) -> Path:
+def install(dest: Path | None = None, d: Downloads | None = None) -> Path:
     target = dest or folder()
     if not installed(target):
-        response = httpx.get(LOCK["url"], follow_redirects=True, timeout=60)
-        response.raise_for_status()
-        unpack(response.content, target)
+        if d is None:
+            response = httpx.get(LOCK["url"], follow_redirects=True, timeout=60)
+            response.raise_for_status()
+            unpack(response.content, target)
+        else:
+            archive = d.fetch(ESP, LOCK["url"], LOCK["size"], LOCK["sha256"], target.with_name(target.name + ".descarga"))
+            d.installing(ESP)
+            unpack(archive.read_bytes(), target)
+            archive.unlink()
+    if d:
+        d.done(ESP)
     return target
-
 
 
 def stm_folder() -> Path:
@@ -71,11 +81,14 @@ def stm_installed() -> bool:
     return all((stm_folder() / name).is_file() for name in STM["files"])
 
 
-def install_stm() -> Path:
-    """Los archivos sueltos de su repositorio, en una versión fija. Ninguno se escribe si alguno no casa."""
+def install_stm(d: Downloads | None = None, label: str = "") -> Path:
+    """Los archivos sueltos de su repositorio, en una versión fija. Ninguno se pone en su sitio si alguno no casa."""
     target, got = stm_folder(), {}
     if not stm_installed():
         for name, want in STM["files"].items():
+            if d:
+                got[name] = d.fetch(label, STM["url"] + want["from"], want["size"], want["sha256"], target.with_name(target.name + ".tmp") / name).read_bytes()
+                continue
             response = httpx.get(STM["url"] + want["from"], follow_redirects=True, timeout=60)
             response.raise_for_status()
             got[name] = response.content
@@ -84,6 +97,9 @@ def install_stm() -> Path:
         target.mkdir(parents=True, exist_ok=True)
         for name, data in got.items():
             (target / name).write_bytes(data)
+        shutil.rmtree(target.with_name(target.name + ".tmp"), ignore_errors=True)
+    if d:
+        d.done(label)
     return target
 
 

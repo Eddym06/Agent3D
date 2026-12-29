@@ -11,6 +11,8 @@ export interface Wire {
   CommandResponse?: CommandResponse;
   Coupling?: Coupling;
   Document?: Document;
+  Download?: Download;
+  DownloadItem?: DownloadItem;
   EntityRef?: EntityRef;
   Event?: Event;
   Face?: Face;
@@ -581,6 +583,10 @@ export interface JobInfo {
   command: string;
   created: number;
   /**
+   * Solo si el trabajo descarga algo
+   */
+  download: Download | null;
+  /**
    * Resultado aproximado
    */
   draft: boolean;
@@ -599,6 +605,28 @@ export interface JobInfo {
   };
   status: "queued" | "running" | "done" | "failed" | "cancelled";
   title: string;
+}
+export interface Download {
+  items: DownloadItem[];
+  /**
+   * Con qué repetir el trabajo si falla
+   */
+  params: {
+    [k: string]: unknown;
+  };
+  /**
+   * Bytes por segundo del paquete en curso
+   */
+  speed: number | null;
+}
+export interface DownloadItem {
+  done: number;
+  name: string;
+  /**
+   * Bytes. null = no se sabe
+   */
+  size: number | null;
+  state: "waiting" | "downloading" | "installing" | "done" | "failed";
 }
 export interface Session {
   camera: Camera;

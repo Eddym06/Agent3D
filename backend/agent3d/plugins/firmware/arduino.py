@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import os
@@ -10,20 +9,23 @@ import platform
 import shutil
 import subprocess
 import tarfile
+import time
 import zipfile
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import httpx
-
+from ...core.downloads import Downloads
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
-from . import tools
+from . import stm32, tools
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
 _EXE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
 AVR, ESPRESSIF, STM = "arduino:avr", "esp32:esp32", "STMicroelectronics:stm32"
+CLI, AVR_NAME, AVR_BYTES = "arduino-cli", "Compilador de Arduino", 75_000_000
+STM_MB, STM_DISK_MB = round(sum(p["mb"] for p in stm32.trimmed_info()["packages"])), stm32.LOCK["disk_mb"]
 _ready: dict[str, dict[str, str]] = {}  # Núcleos instalados según cada programa. Solo se recuerda si está el que hace falta
 
 
@@ -107,9 +109,13 @@ def find(home: Path, core: str = AVR) -> Toolchain | None:
 
 
 def _stm(base: Toolchain) -> Toolchain:
-    root = (tools.base() / "stm32").resolve()  # arduino-cli no lee sus núcleos a través de un enlace de carpeta
+    root = stm_root()
     data = {"DIRECTORIES_DATA": root / "datos", "DIRECTORIES_DOWNLOADS": root / "descargas", "DIRECTORIES_USER": root / "usuario", "BOARD_MANAGER_ADDITIONAL_URLS": tools.STM["index"]}
     return Toolchain(base.exe, "stm32", {f"ARDUINO_{k}": str(v) for k, v in data.items()} | {"ARDUINO_UPDATER_ENABLE_NOTIFICATION": "false"})
+
+
+def stm_root() -> Path:
+    return (tools.base() / "stm32").resolve()  # arduino-cli no lee sus núcleos a través de un enlace de carpeta
 
 
 def missing(core: str = AVR) -> A3DError:
@@ -118,29 +124,57 @@ def missing(core: str = AVR) -> A3DError:
                         hint="La persona puede ponerlo desde Arduino IDE: Gestor de placas, «esp32» de Espressif Systems. Ocupa varios GB.")
     if core == STM:
         return A3DError("stm32_missing", "Falta lo necesario para el STM32.", status=409,
-                        hint=f"Descárgalo con firmware.install_tools y stm32=true (unos {tools.STM['core_mb']} MB, {tools.STM['core_disk_mb'] / 1000:.0f} GB en disco), con permiso del usuario.")
+                        hint=f"Descárgalo con firmware.install_tools y stm32=true (unos {STM_MB} MB, {STM_DISK_MB} MB en disco), con permiso del usuario.")
     return A3DError("compiler_missing", "Falta el compilador de Arduino.", status=409,
                     hint="Instálalo desde el banco Electrónica o con firmware.install_tools, con permiso del usuario. "
                          "Si ya tienes arduino-cli, indica su ruta en AGENT3D_ARDUINO_CLI.")
 
 
-def install_stm(home: Path, job: JobContext) -> Toolchain:
-    """El soporte de STM32 para Arduino, del índice oficial de stm32duino, y su emulador."""
-    options = candidates(home) or [install(home, job)]
-    chain = _stm(options[0])
+def install_stm(home: Path, job: JobContext, official: bool = False) -> Toolchain:
+    """Compilador, soporte y emulador de la Blue Pill. Si la persona ya tiene el soporte en su Arduino, se usa el suyo."""
+    chain, base = find(home, STM), next(iter(candidates(home)), None)
+    if chain is None and not stm32.supported():
+        return _install_stm_by_cli(home, job)
+    info = stm32.LOCK
+    items = [] if base else [(CLI, _package()["size"])]
+    if chain is None:
+        items += [(stm32.COMPILER, info["official" if official else "trimmed"]["size"]), (stm32.SUPPORT, sum(p["size"] for p in info["parts"]))]
+    items.append((stm32.EMULATOR, sum(f["size"] for f in tools.STM["files"].values())))
+    with Downloads(job, items, {"stm32": True, "official": official}) as d:
+        base = base or fetch_cli(home, d)
+        if chain is None:
+            chain = _stm(base)
+            root = stm_root()
+            root.mkdir(parents=True, exist_ok=True)
+            stm32.install(root, job, d, official)
+            _run(chain, job, ["core", "update-index"], root)
+            if STM not in chain.cores(STM):
+                raise missing(STM)
+            shutil.rmtree(root / "descargas", ignore_errors=True)
+        tools.install_stm(d, stm32.EMULATOR)
+    return chain
+
+
+def _run(chain: Toolchain, job: JobContext, args: list[str], cwd: Path, timeout: float = 1200, enough: Any = None) -> None:
+    code, log = job.run_process([str(chain.exe), *args, "--no-color"], cwd=cwd, env=chain.env, timeout=timeout, enough=enough)
+    if code:
+        raise A3DError("download_failed", "Arduino no pudo descargar sus herramientas.", details=log[-1500:],
+                       hint="Comprueba la conexión y prueba otra vez: sigue por donde iba.")
+
+
+def _install_stm_by_cli(home: Path, job: JobContext) -> Toolchain:
+    """Fuera de Windows no hay paquete recortado: lo baja entero arduino-cli, del índice oficial de stm32duino."""
+    chain = _stm((candidates(home) or [install(home, job)])[0])
     job.progress(None, "Descargando el emulador de STM32")
     tools.install_stm()
-    if STM in chain.cores(STM):
-        return chain
-    root = (tools.base() / "stm32").resolve()  # arduino-cli no lee sus núcleos a través de un enlace de carpeta
+    root = stm_root()
     if shutil.disk_usage(tools.base().parent).free < 5e9:
         raise A3DError("disk_full", "No hay sitio: el soporte de STM32 ocupa 3 GB y hacen falta 5 libres para descargarlo.", status=409)
     root.mkdir(parents=True, exist_ok=True)
-    for args, text in ((["core", "update-index"], "Leyendo el índice de STM32"), (["core", "install", tools.STM["core"], "--skip-post-install"], f"Descargando el compilador de STM32: unos {tools.STM['core_mb']} MB")):
-        job.progress(None, text)
-        code, log = job.run_process([str(chain.exe), *args, "--no-color"], cwd=root, env=chain.env, timeout=3600)
-        if code:
-            raise A3DError("download_failed", "Arduino no pudo descargar el soporte de STM32.", details=log[-1500:], hint="Comprueba la conexión y prueba otra vez: sigue por donde iba.")
+    job.progress(None, "Leyendo el índice de STM32")
+    _run(chain, job, ["core", "update-index"], root)
+    job.progress(None, f"Descargando el compilador de STM32: unos {tools.STM['core_mb']} MB")
+    _run(chain, job, ["core", "install", tools.STM["core"], "--skip-post-install"], root, 3600)
     shutil.rmtree(root / "descargas", ignore_errors=True)
     if STM not in chain.cores(STM):
         raise missing(STM)
@@ -174,38 +208,47 @@ def libraries(chain: Toolchain, job: Any) -> None:
         raise A3DError("download_failed", "Arduino no pudo descargar las bibliotecas.", details=log[-1500:], hint="Comprueba la conexión y prueba otra vez.")
 
 
-def install(home: Path, job: JobContext) -> Toolchain:
-    package, own = _package(), _own(home)
-    root = folder(home)
-    if not own.exe.is_file():
-        raw = bytearray()
-        try:
-            with httpx.stream("GET", LOCK["url"] + package["file"], follow_redirects=True, timeout=30) as r:
-                r.raise_for_status()
-                for chunk in r.iter_bytes(1 << 18):
-                    raw += chunk
-                    if len(raw) > package["size"]:
-                        break
-                    job.progress(0.3 * len(raw) / package["size"], f"Descargando arduino-cli {LOCK['version']}: {len(raw) >> 20} de {package['size'] >> 20} MB")
-        except httpx.HTTPError as exc:
-            raise A3DError("download_failed", "No se pudo descargar arduino-cli.", hint="Comprueba la conexión.", details=str(exc)) from exc
-        if len(raw) != package["size"] or hashlib.sha256(raw).hexdigest() != package["sha256"]:
-            raise A3DError("checksum", "La descarga no coincide con la versión verificada y se ha descartado.", hint="Prueba otra vez.")
-        root.mkdir(parents=True, exist_ok=True)
-        for name, data in sorted(_unpack(bytes(raw), package["file"]).items(), key=lambda x: x[0] == _EXE):
-            (root / name).write_bytes(data)
-        own.exe.chmod(0o755)
-    steps = [(["core", "update-index"], "Leyendo el índice de Arduino"), (["lib", "update-index"], "Leyendo el índice de bibliotecas"),
-             (["core", "install", LOCK["core"], "--skip-post-install"], "Descargando el compilador para Arduino Uno"),
-             (["lib", "install", *LOCK["libraries"]], "Descargando las bibliotecas de los componentes")]
-    for i, (args, text) in enumerate(steps):
-        job.progress(0.3 + 0.7 * i / len(steps), text)
-        code, log = job.run_process([str(own.exe), *args, "--no-color"], cwd=root, env=own.env, timeout=1200)
-        if code:
-            raise A3DError("download_failed", "Arduino no pudo descargar sus herramientas.", details=log[-1500:],
-                           hint="Comprueba la conexión y prueba otra vez: sigue por donde iba.")
-    _ready.pop(str(own.exe), None)
-    shutil.rmtree(root / "descargas", ignore_errors=True)
-    if "arduino:avr" not in own.cores():
-        raise missing()
+def fetch_cli(home: Path, d: Downloads) -> Toolchain:
+    package, own, root = _package(), _own(home), folder(home)
+    archive = d.fetch(CLI, LOCK["url"] + package["file"], package["size"], package["sha256"], root / package["file"])
+    d.installing(CLI)
+    for name, data in sorted(_unpack(archive.read_bytes(), package["file"]).items(), key=lambda x: x[0] == _EXE):
+        (root / name).write_bytes(data)
+    own.exe.chmod(0o755)
+    archive.unlink()
+    d.done(CLI)
     return own
+
+
+def install(home: Path, job: JobContext) -> Toolchain:
+    own, root = _own(home), folder(home)
+    # Lo que arduino-cli baja por su cuenta se mide mirando cuánto crece su carpeta de descargas.
+    with Downloads(job, [*([] if own.exe.is_file() else [(CLI, _package()["size"])]), (AVR_NAME, AVR_BYTES)]) as d:
+        if not own.exe.is_file():
+            fetch_cli(home, d)
+        d.count(AVR_NAME, 0)
+        looked = 0.0
+
+        def look() -> bool:
+            nonlocal looked
+            if time.monotonic() - looked > 0.5:
+                looked = time.monotonic()
+                d.count(AVR_NAME, max(d.state.items[-1].done, min(_weight(root / "descargas"), AVR_BYTES)))
+            return False
+
+        for args in (["core", "update-index"], ["lib", "update-index"], ["core", "install", LOCK["core"], "--skip-post-install"], ["lib", "install", *LOCK["libraries"]]):
+            _run(own, job, args, root, enough=look)
+        _ready.pop(str(own.exe), None)
+        shutil.rmtree(root / "descargas", ignore_errors=True)
+        if "arduino:avr" not in own.cores():
+            raise missing()
+        d.done(AVR_NAME)
+    return own
+
+
+def _weight(folder: Path) -> int:
+    total = 0
+    for p in folder.rglob("*"):
+        with suppress(OSError):  # arduino-cli renombra mientras se mira
+            total += p.stat().st_size if p.is_file() else 0
+    return total
