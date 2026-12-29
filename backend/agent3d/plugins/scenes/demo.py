@@ -865,17 +865,78 @@ def place_save(ctx: Context, p: PlaceSave) -> dict[str, Any]:
 
 
 class PressParams(Params):
-    button: str
+    button: str | None = None
+    play: bool | None = Field(None, description="Sin `button`: true pone el diseño a hacer su movimiento sin parar; false lo detiene donde esté")
+
+    @model_validator(mode="after")
+    def _one(self) -> PressParams:
+        if (self.button is None) == (self.play is None):
+            raise ValueError("indica `button` o `play`")
+        return self
+
+
+class Cycle:
+    """El movimiento propio del diseño, seguido: cada botón y su vuelta. Lo que tira de algo queda fuera: es una prueba, no su trabajo."""
+
+    REST, SPIN = 0.5, 4.0  # s: parada entre dos movimientos, y lo que se deja girando lo que gira sin parar
+
+    def __init__(self, buttons: list[DemoButton]) -> None:
+        ways = [(b, back, steps) for b in buttons if not any(s.do == "pull" for s in [*b.steps, *b.back])
+                for back, steps in ((False, b.steps), (True, b.back)) if steps]
+        self.steps = [(b, back, s, n == len(steps) - 1) for b, back, steps in ways for n, s in enumerate(steps)]
+        # Si lo único que hace es girar, no se para: gira.
+        self.endless = len({b.id for b, *_ in self.steps}) == 1 and any(s.do == "spin" for _, _, s, _ in self.steps)
+        self.at, self.until, self.playing = 0, 0.0, False
+
+    def play(self, live: Live) -> None:
+        self.playing, self.until = True, 0.0
+
+    def pause(self, live: Live) -> None:
+        """Se queda donde está, sujeto, y sigue desde ahí."""
+        if self.playing:
+            self.playing = False
+            self.at = (self.at - 1) % len(self.steps)
+            for jid in {s.joint for _, _, s, _ in self.steps if s.joint}:
+                jm = live.jm[jid]
+                if live.b.model.actuator_gainprm[jm.actuator, 0]:
+                    live.drives.pop(jid, None)
+                    live._hold(jid, float(live.b.data.qpos[jm.qpos[0]]), 0.05, float(live.b.model.actuator_forcerange[jm.actuator, 1]))
+
+    def tick(self, live: Live) -> None:
+        now = float(live.b.data.time)
+        if not self.playing or now < self.until:
+            return
+        button, back, step, last = self.steps[self.at]
+        self.at = (self.at + 1) % len(self.steps)
+        _step(live, None, step)
+        if button.back:
+            (live.on.discard if back else live.on.add)(button.id)
+        spin = step.do == "spin"
+        self.until = math.inf if spin and self.endless else now + (self.SPIN if spin else step.seconds) + (self.REST if last else 0)
 
 
 @command("scenes.demo_press", "Pulsar un botón de la demo", kind="control", blocking=True, examples=[{"button": "tighten"}])
 def demo_press(ctx: Context, p: PressParams) -> dict[str, Any]:
     """Pulsa un botón de la demo abierta y espera a que acabe. Si el botón tiene dos sentidos, la segunda pulsación hace el contrario. Devuelve las cifras (`meters`),
-    lo que se movió y, si tiraba de algo, `held`: true si aguantó en su sitio, con la fuerza máxima del tirón en `peak_pull_N`."""
+    lo que se movió y, si tiraba de algo, `held`: true si aguantó en su sitio, con la fuerza máxima del tirón en `peak_pull_N`.
+    Con `play` en vez de `button` se ve funcionar solo, sin parar, hasta play=false o hasta que se pulse un botón."""
     live = current(ctx.app)
     if live.staging is None:
         raise A3DError("demo_closed", "No hay ninguna demo abierta.", status=409, hint="Ábrela con scenes.demo.")
     d = DemoData.model_validate(_get(live.doc if live.staging.scene in demos(live.doc) else ctx.doc, live.staging.scene)["data"])
+    if p.play is not None:
+        cycle = live.cycle or Cycle(d.buttons)
+        if not cycle.steps:
+            raise A3DError("nothing_to_play", "Este diseño no tiene ningún movimiento propio que enseñar.", status=409,
+                           hint="Dale juntas móviles, o añade botones con scenes.demo_edit.")
+
+        def switch() -> None:
+            live.cycle = cycle
+            (cycle.play if p.play else cycle.pause)(live)
+            live.paused = live.paused and not p.play
+
+        live.order(switch)
+        return {"playing": cycle.playing}
     button = next((b for b in d.buttons if b.id == p.button), None)
     if button is None:
         raise NotFound("button", p.button, [b.id for b in d.buttons])
@@ -888,7 +949,8 @@ def demo_press(ctx: Context, p: PressParams) -> dict[str, Any]:
         grips: list[Any] = []
 
         def act(step: DemoStep = step, grips: list[Any] = grips) -> None:
-            _step(live, ctx, step)
+            live.cycle = None  # Quien pulsa un botón toma el mando.
+            _step(live, ctx.actor, step)
             if button.back:
                 (live.on.discard if reverse else live.on.add)(button.id)
             if step.do == "pull":
@@ -903,9 +965,9 @@ def demo_press(ctx: Context, p: PressParams) -> dict[str, Any]:
     return {"button": button.id, "reversed": reverse, **out}
 
 
-def _step(live: Live, ctx: Context, s: DemoStep) -> None:
+def _step(live: Live, actor: Any, s: DemoStep) -> None:
     if s.do == "pull":
-        live.grab(s.target or "", ctx.actor, None, None, s.by, None, s.strength, s.seconds, False, s.target not in live.doc.parts)
+        live.grab(s.target or "", actor, None, None, s.by, None, s.strength, s.seconds, False, s.target not in live.doc.parts)
         return
     jid = s.joint or ""
     if jid not in live.jm or live.jm[jid].actuator < 0:

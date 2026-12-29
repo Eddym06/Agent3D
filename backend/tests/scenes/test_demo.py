@@ -260,3 +260,39 @@ def test_in_a_linkage_the_button_moves_what_drives_it():
         buttons: list = []
         _joints(doc, New(locked=[], cuts=cuts, bodies={WORLD: ["p_base"]}), TEXT["es"], buttons, [], [])
         assert buttons[0].steps[0].joint == first
+
+
+def test_play_makes_it_do_its_work_and_pause_holds_it_there(vise, run, fail):
+    """Reproducir abre y cierra la mordaza sin que nadie pulse nada; en pausa se queda donde está y luego sigue. Lo que tira del taco no entra."""
+    from agent3d.plugins.scenes.demo import Cycle, DemoData
+
+    data = run("scenes.demo_get")
+    steps = Cycle(DemoData.model_validate({k: v for k, v in data.items() if k in DemoData.model_fields}).buttons).steps
+    assert [(b.id, back) for b, back, _, last in steps if last] == [("tighten", False), ("tighten", True)]
+    jaw = lambda: run("motion.live_read", seconds=0.1)["meters"]["gap"]  # noqa: E731
+    start = jaw()
+    assert run("scenes.demo_press", play=True)["playing"]
+    read = run("motion.live_read", seconds=2.3)
+    assert read["playing"] and "tighten" in read["on"] and read["meters"]["gap"] < start - 2
+    run("motion.live_read", seconds=1.2)
+    assert not run("scenes.demo_press", play=False)["playing"]
+    held = jaw()
+    run("motion.live_read", seconds=1.5)
+    assert jaw() == pytest.approx(held, abs=0.3)
+    run("scenes.demo_press", play=True)
+    seen = [run("motion.live_read", seconds=0.8)["meters"]["gap"] for _ in range(8)]
+    assert max(seen) - min(seen) > 2
+    # Pulsar un botón toma el mando.
+    assert not run("scenes.demo_press", button="tighten")["playing"]
+    for bad in ({}, {"play": True, "button": "tighten"}):
+        assert fail("scenes.demo_press", **bad)["code"] == "params_invalid"
+
+
+def test_what_only_spins_keeps_spinning(biela, job, run, close):
+    job("scenes.demo")
+    run("scenes.demo_press", play=True)
+    for _ in range(3):
+        out = run("motion.live_read", seconds=2)
+        assert out["playing"] and abs(out["meters"]["read_1"]) > 40
+    run("scenes.demo_press", play=False)
+    assert abs(run("motion.live_read", seconds=2)["meters"]["read_1"]) < 5

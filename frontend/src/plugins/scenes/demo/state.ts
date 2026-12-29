@@ -57,6 +57,8 @@ export async function press(button: string) {
   await run("scenes.demo_press", { button });
   set({ pressing: null });
 }
+/** Pone el diseño a hacer su movimiento, o lo detiene donde esté. */
+export const togglePlay = () => run("scenes.demo_press", { play: !useLive.getState().state?.playing });
 export const resetDemo = () => run("motion.live_control", { action: "reset" });
 
 export function onDemoEvent(e: Event) {

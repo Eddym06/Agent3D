@@ -12,7 +12,7 @@ import { themedHex } from "./theme";
 
 export interface LiveJoint { id: string; name: string; value: number; unit: string; goal?: number; motor?: number; saturated?: boolean }
 export interface LiveState {
-  live: string; pulling: { part: string; actor: string; at_limit: boolean }[]; meters?: Record<string, number>; on?: string[];
+  live: string; pulling: { part: string; actor: string; at_limit: boolean }[]; meters?: Record<string, number>; on?: string[]; /** La demo está haciendo sola su movimiento. */ playing?: boolean;
   /** Estado de cada acoplamiento, con la forma que él quiera. */ links?: Record<string, unknown>;
   time_s: number; paused: boolean; broken?: string; joints: LiveJoint[];
   contacts: { a: string | null; b: string; names: [string, string]; peak_force_N: number }[];

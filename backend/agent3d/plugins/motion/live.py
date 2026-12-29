@@ -141,6 +141,7 @@ class Live:
         self.meters = {m.id: 0.0 for m in staging.meters} if staging else {}
         self.on: set[str] = set()  # botones de la escena que están accionados
         self.links = staging.links if staging else []
+        self.cycle: Any = None  # el movimiento seguido de una demo (scenes.demo.Cycle)
         self.led: dict[str, str] = {}  # juntas que mueve un acoplamiento, y su nombre
         self.beat = 0
         self.calm = 0.0  # segundos que lleva todo quieto
@@ -328,6 +329,8 @@ class Live:
     def _go(self, steps: int) -> None:
         """Avanza el tiempo. Si nada se mueve y nadie ha pedido nada, solo pasa el reloj."""
         d = self.b.data
+        if self.cycle is not None:
+            self.cycle.tick(self)
         if self.still is not None:
             if not self.grips and self._orders() == self.still:
                 self.beat += steps
@@ -524,7 +527,7 @@ class Live:
         if self.broken:
             out["broken"] = self.broken
         if self.staging and self.staging.scene:
-            out |= {"meters": self._read(), "on": sorted(self.on)}
+            out |= {"meters": self._read(), "on": sorted(self.on), "playing": self.cycle is not None and self.cycle.playing}
         if self.links:
             out["links"] = {link.name: link.state() for link in self.links}
         return out
@@ -656,6 +659,7 @@ class Live:
         self.on.clear()
         self.led.clear()
         self.resting.clear()
+        self.cycle = None
         self.broken, self.busy_until, self.beat, self.still, self.calm = None, 0.0, 0, None, 0.0
         self._arm()
         mujoco.mj_forward(self.b.model, d)

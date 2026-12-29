@@ -1,5 +1,5 @@
 /** Interfaz de la demo en vivo: botones unidos a lo que accionan, cifras y salida. Lo demás de la aplicación se aparta mientras dura. */
-import { ArrowClockwise, HandGrabbing, Info, X } from "@phosphor-icons/react";
+import { ArrowClockwise, HandGrabbing, Info, Pause, Play, X } from "@phosphor-icons/react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Box3, Vector3 } from "three";
 import { run } from "../../../core/api";
@@ -13,7 +13,7 @@ import { useSettledTheme } from "../../motion/theme";
 import { Badge } from "../Badge";
 import type { Show } from "./show";
 import { ChangeButton } from "../../notes/panels";
-import { demoItem, enterDemo, exitDemo, leaveDemo, openDemo, press, resetDemo, useDemo } from "./state";
+import { demoItem, enterDemo, exitDemo, leaveDemo, openDemo, press, resetDemo, togglePlay, useDemo } from "./state";
 import type { DemoData } from "./types";
 import type { PlaceKit } from "../places/types";
 import { getLocale } from "../locale";
@@ -60,6 +60,14 @@ function Buttons({ data, area }: { data: DemoData; area: RefObject<HTMLDivElemen
       })}
     </div>
   );
+}
+
+/** Lo que tira de algo es una prueba, no el trabajo del diseño: si solo hay de eso, no hay nada que reproducir. */
+export const playable = (d: DemoData) => d.buttons.some((b) => ![...b.steps, ...b.back].some((s) => s.do === "pull"));
+
+function PlayButton() {
+  const playing = useLive((s) => s.state?.playing ?? false), pressing = useDemo((s) => s.pressing !== null);
+  return <Button variant="primary" icon={playing ? Pause : Play} disabled={pressing} onClick={() => void togglePlay()} aria-keyshortcuts="Space">{t(playing ? "demo.pause" : "demo.play")}</Button>;
 }
 
 function Readouts({ data }: { data: DemoData }) {
@@ -139,6 +147,7 @@ export function Demo() {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).matches?.("input, textarea, select") || document.querySelector(":popover-open, dialog[open]")) return;
       const b = data?.buttons[Number(e.key) - 1];
       if (b) void press(b.id);
+      else if (e.key === " " && data && playable(data) && !(e.target as HTMLElement).closest?.("button")) void togglePlay();
       else if (e.key.toLowerCase() === "r") void resetDemo();
       else if (e.key === "Escape") exitDemo();
       else return;
@@ -156,7 +165,7 @@ export function Demo() {
       </div>
       {data && <Buttons data={data} area={area} />}
       {data && <footer className="demo-bar">
-        <div className="demo-what"><h2>{data.title}</h2><Badge basis="simulated" /></div>
+        <div className="demo-what">{playable(data) && !broken && <PlayButton />}<h2>{data.title}</h2><Badge basis="simulated" /></div>
         {broken ? <p className="demo-hint" role="alert">{t("demo.broken")}</p> : <Readouts data={data} />}
         <div className="demo-tools">
           <PlacePicker place={data.place} busy={busy} />

@@ -88,6 +88,8 @@ export interface Rig {
   tool(at: Vector3, r: number, spin: number, cut: boolean): void;
   /** Ajusta la sujeción al bloque: medio ancho en Y, medio largo en X. */
   hold?(half: number, long: number): void;
+  /** Lo que la máquina lleva movida la pieza: la cama de una impresora que se desliza. */
+  carried?: Vector3;
   /** Parte que gira con la pieza (plato del torno). */
   spin?: Object3D;
   /** Cara del plato del torno, en X. */
@@ -237,19 +239,6 @@ export function glowing(k: Kit, size: number): Mesh {
   mesh.position.z = size * 0.01;
   mesh.renderOrder = 7;
   return mesh;
-}
-
-/** Impresora de filamento: cama, pórtico y boquilla. */
-export function printRig(k: Kit, w: number, h: number, height: number): Rig {
-  const p = paints(k), s = Math.max(w, h, height * 0.8, 40), root = new Group(), bed = s * 0.14, x = Math.max(w, s) * 0.85, y = Math.max(h, s) * 0.75;
-  root.add(shade(k, x * 2.2, y * 2.4), k.mesh(box(x * 2, y * 2, bed * 0.6, s * 0.02), p.body, 0, 0, bed * 0.32), k.mesh(box(x * 1.75, y * 1.75, bed * 0.22, s * 0.012), p.dark, 0, 0, bed * 0.88));
-  const tall = height + s * 0.75;
-  for (const a of [-1, 1]) root.add(k.mesh(box(s * 0.09, s * 0.11, tall, s * 0.012), p.body, a * x * 1.12, y * 0.35, tall / 2));
-  root.add(k.mesh(box(x * 2.33, s * 0.1, s * 0.09, s * 0.012), p.body, 0, y * 0.35, tall));
-  const beam = k.mesh(box(x * 2.24, s * 0.07, s * 0.07, s * 0.008), p.steel, 0, y * 0.35, 0), head = new Group();
-  head.add(k.mesh(turned([[s * 0.006, 0], [s * 0.012, 0], [s * 0.03, s * 0.03], [s * 0.03, s * 0.05], [0, s * 0.05]]), p.carbide), k.mesh(box(s * 0.09, s * 0.09, s * 0.05, s * 0.006), p.ground, 0, 0, s * 0.075), k.mesh(box(s * 0.17, s * 0.15, s * 0.17, s * 0.02), p.dark, 0, 0, s * 0.19));
-  root.add(beam, head);
-  return { root, bed, span: new Vector3(x * 1.7, y * 1.4, bed + height + s * 0.35), tool(at) { head.position.copy(at); beam.position.z = at.z + s * 0.2; } };
 }
 
 /** Sierra: bancada con el material tumbado en X y un disco que baja. */

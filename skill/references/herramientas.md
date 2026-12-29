@@ -1858,9 +1858,10 @@ Con catalog=true lees el catálogo para add y move. La demo entera, con todos su
 ### demo(do="press")
 *Pulsar un botón de la demo* · acción sobre archivos o el historial
 
-Pulsa un botón de la demo abierta y espera a que acabe. Si el botón tiene dos sentidos, la segunda pulsación hace el contrario. Devuelve las cifras (`meters`), lo que se movió y, si tiraba de algo, `held`: true si aguantó en su sitio, con la fuerza máxima del tirón en `peak_pull_N`.
+Pulsa un botón de la demo abierta y espera a que acabe. Si el botón tiene dos sentidos, la segunda pulsación hace el contrario. Devuelve las cifras (`meters`), lo que se movió y, si tiraba de algo, `held`: true si aguantó en su sitio, con la fuerza máxima del tirón en `peak_pull_N`. Con `play` en vez de `button` se ve funcionar solo, sin parar, hasta play=false o hasta que se pulse un botón.
 
-- `button`* (texto)
+- `button` (texto)
+- `play` (sí/no): Sin `button`: true pone el diseño a hacer su movimiento sin parar; false lo detiene donde esté
 
 `demo({"do": "press", "button": "tighten"})`  
 
