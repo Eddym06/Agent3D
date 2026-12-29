@@ -32,6 +32,7 @@ from nanocct.GProp import GProp_GProps
 
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
+from .layers import layered
 from .prismatic import PRISM_ERROR, _prismatic
 
 if TYPE_CHECKING:
@@ -213,6 +214,8 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None, ge
     prepared = _prismatic_cached(jobs, s, job)
     if prepared is not None:
         return prepared
+    if s.closed and s.manifold is not None and (hulls := _layered_cached(jobs, s, job)):
+        return hulls
     options = {**COACD_OPTIONS, "preprocess_mode": "off" if s.manifold is not None else "on",
                "preprocess_resolution": 30}
     folder = _cache_folder(jobs, jobs.cache_key("coacd", 2, s.digest, options))
@@ -275,6 +278,23 @@ def _prismatic_cached(jobs: JobManager, s: Solid, job: JobContext | None) -> lis
     if result is None:
         return None
     hulls, error = result
+    _keep(jobs, key, hulls, error)
+    s.hulls_error["prism"] = error
+    return hulls
+
+
+def _layered_cached(jobs: JobManager, s: Solid, job: JobContext | None) -> list[np.ndarray] | None:
+    """Partición por capas, aproximada. Si una forma no se deja, se apunta para no repetir el intento."""
+    key = jobs.cache_key("layers", 1, s.digest)
+    target = jobs.cache_dir / "motion" / key / "hulls.npz"
+    if not target.exists():
+        found = layered(s, job)
+        _keep(jobs, key, *(found or ([], 1.0)))
+        return found and found[0]
+    return _load(target)
+
+
+def _keep(jobs: JobManager, key: str, hulls: list[np.ndarray], error: float) -> None:
     folder = _cache_folder(jobs, key)
     target = folder / "hulls.npz"
     tmp = folder / f"hulls.{get_ident()}.tmp.npz"
@@ -288,8 +308,6 @@ def _prismatic_cached(jobs: JobManager, s: Solid, job: JobContext | None) -> lis
     finally:
         with contextlib.suppress(OSError):
             tmp.unlink()
-    s.hulls_error["prism"] = error
-    return hulls
 
 
 def _load(path: Path) -> list[np.ndarray]:

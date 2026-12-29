@@ -73,7 +73,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Avisos en inglés:** se traducen los textos del servidor. Los nombres de materiales y las fichas de componentes siguen en español, y un aviso nuevo sale en español hasta añadirlo con `scripts/avisos.py`.
 - Entre piezas unidas por una junta no se calcula el choque: si se atraviesan, sale un aviso y la simulación sigue.
 - La física en vivo supone los rozamientos y piezas rígidas. Un motor en modo posición cede si la carga es grande.
-- La primera simulación de un conjunto tarda de 15 a 25 s: calcula las formas de choque y las guarda.
+- La primera simulación de un conjunto calcula las formas de choque y las guarda: 8 s en uno de 65 piezas. Son aproximadas: salen por capas, con hasta un 16 % de volumen de más o de menos por pieza.
 - Pandeo lineal: una pieza real pandea antes. Calor solo en su estado final, sin radiación y con el aire como dato.
 - La fatiga es un orden de magnitud con curvas de otros. El ventilador no entra en la deformación: no hay medidas.
 - La cama de impresión se supone la que suele traer cada impresora. En Creality K1, Ender-3 V3 y Prusa MK4S hay medidas estimadas.
