@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { CommandError, run, runJob, upload } from "../../core/api";
 import type { Event } from "../../core/contract.gen";
 import { t } from "../../core/i18n";
+import { ask } from "../../core/downloads";
 import { useStore } from "../../core/store";
 import { findLive, onLiveEvent, useLive } from "../motion/live";
 import { useMotion } from "../motion/state";
@@ -22,12 +23,13 @@ export const useThermal = () => useStore((s) => Boolean((s.session?.ext?.electro
 export const setThermal = (on: boolean) => void run("electronics.thermal", { on }, { quiet: true });
 
 export interface Draft { board: string; file: string; base: string; text: string }
-interface Tools { available: boolean; download: { version: string; mb: number; disk_mb: number } | null }
+/** Lo que el servidor dice que se bajaría, dentro del propio fallo: preguntarlo aparte cuesta segundos. */
+interface Missing { download?: { version?: string; mb?: number; disk_mb: number; packages?: { name: string; mb: number }[] } }
 
 export const useElectronics = create<{
   catalog: Catalog | null; warnings: Warn[]; /** Última compilación de cada placa. */ builds: Record<string, Build>; /** Placas cuya compilación es la del programa actual. */ current: Record<string, boolean>;
-  board: string | null; file: string | null; tab: "errors" | "serial"; draft: Draft | null; compiling: boolean; starting: boolean; tools: Tools | null; installing: boolean; asking: false | "uno" | "esp32" | "stm32";
-}>(() => ({ catalog: null, warnings: [], builds: {}, current: {}, board: null, file: null, tab: "errors", draft: null, compiling: false, starting: false, tools: null, installing: false, asking: false }));
+  board: string | null; file: string | null; tab: "errors" | "serial"; draft: Draft | null; compiling: boolean; starting: boolean;
+}>(() => ({ catalog: null, warnings: [], builds: {}, current: {}, board: null, file: null, tab: "errors", draft: null, compiling: false, starting: false, }));
 const set = useElectronics.setState, get = useElectronics.getState;
 
 export const boardsOf = (c: Circuit, catalog: Catalog | null) => Object.keys(c.components).filter((id) => catalog?.[c.components[id]!.type]?.kind === "board");
@@ -87,11 +89,11 @@ async function job(name: string, params: object): Promise<boolean> {
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;
     if (e.error.code === "compiler_missing") {
-      set({ tools: (await run<Tools>("firmware.tools", {}, { quiet: true })) ?? null, asking: "uno" });
+      offer("uno", (e.error.details as Missing | null)?.download);
     } else if (e.error.code === "esp32_emulator_missing") {
-      set({ asking: "esp32" });
+      offer("esp32", (e.error.details as Missing | null)?.download);
     } else if (e.error.code === "stm32_missing") {
-      set({ asking: "stm32" });
+      offer("stm32", (e.error.details as Missing | null)?.download);
     } else if (e.error.code === "compile_failed") {
       set({ tab: "errors" });
     }
@@ -121,12 +123,12 @@ export async function start() {
   set({ starting: false });
 }
 
-export async function installTools() {
-  const asking = get().asking;
-  set({ asking: false, installing: true });
-  const ok = await runJob("firmware.install_tools", { esp32: asking === "esp32", stm32: asking === "stm32" }, { confirmed: true }).then(() => true, (e) => { if (!(e instanceof CommandError)) throw e; return false; });
-  set({ installing: false, tools: null });
-  if (ok) await compile();
+/** Pide permiso en la isla para bajar lo que falta. Al terminar, compila. */
+function offer(what: "uno" | "esp32" | "stm32", d: Missing["download"]) {
+  const base = { command: "firmware.install_tools", done: compile };
+  if (what === "stm32") ask({ ...base, params: { stm32: true }, title: t("elec.stmTitle"), note: t("elec.stmBody", { disk: d?.disk_mb ?? 0 }), items: d?.packages ?? [] });
+  else if (what === "esp32") ask({ ...base, params: { esp32: true }, title: t("elec.espTitle"), note: t("elec.espBody"), items: [{ name: t("elec.espName"), mb: 6 }] });
+  else ask({ ...base, title: t("elec.installTitle"), note: t("elec.installBody", { v: d?.version ?? "", disk: d?.disk_mb ?? 0 }), items: [{ name: t("elec.installName"), mb: d?.mb ?? 0 }] });
 }
 
 // --- Circuito ---------------------------------------------------------------------------------

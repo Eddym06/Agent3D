@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
-import httpx
-
+from ...core.downloads import Downloads
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
 
@@ -34,23 +32,9 @@ def install(home: Path, job: JobContext) -> Path:
     out = path(home)
     if ready(home):
         return out
-    raw = bytearray()
-    try:
-        with httpx.stream("GET", LOCK["url"], follow_redirects=True, timeout=30) as r:
-            r.raise_for_status()
-            for chunk in r.iter_bytes(1 << 17):
-                job.check()
-                raw += chunk
-                if len(raw) > LOCK["size"]:
-                    break
-                job.progress(len(raw) / LOCK["size"], f"Descargando el modelo: {len(raw) / 1e6:.1f} de {MB} MB")
-    except httpx.HTTPError as exc:
-        raise A3DError("download_failed", "No se pudo descargar el modelo de manos.", hint="Comprueba la conexión y vuelve a intentarlo.", details=str(exc)) from exc
-    if len(raw) != LOCK["size"] or hashlib.sha256(raw).hexdigest() != LOCK["sha256"]:
-        raise A3DError("download_corrupt", "El modelo descargado no es el esperado. No se ha guardado.", hint="Vuelve a intentarlo. Si se repite, no lo uses: la suma no coincide.")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp")
-    tmp.write_bytes(raw)
-    tmp.replace(out)
+    name = "Modelo de las manos"
+    with Downloads(job, [(name, LOCK["size"])]) as d:
+        d.fetch(name, LOCK["url"], LOCK["size"], LOCK["sha256"], out)
+        d.done(name)
     (out.parent / "ORIGEN.txt").write_text(f"{LOCK['name']} {LOCK['version']}\n{LOCK['url']}\nLicencia: {LOCK['license']}\nsha256: {LOCK['sha256']}\n", encoding="utf-8")
     return out

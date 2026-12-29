@@ -718,6 +718,92 @@
    "title": "Document",
    "type": "object"
   },
+  "Download": {
+   "additionalProperties": false,
+   "properties": {
+    "items": {
+     "items": {
+      "$ref": "#/$defs/DownloadItem"
+     },
+     "title": "Items",
+     "type": "array"
+    },
+    "params": {
+     "additionalProperties": true,
+     "default": {},
+     "description": "Con qué repetir el trabajo si falla",
+     "title": "Params",
+     "type": "object"
+    },
+    "speed": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Bytes por segundo del paquete en curso",
+     "title": "Speed"
+    }
+   },
+   "required": [
+    "items",
+    "speed",
+    "params"
+   ],
+   "title": "Download",
+   "type": "object"
+  },
+  "DownloadItem": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "default": 0,
+     "title": "Done",
+     "type": "integer"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Bytes. null = no se sabe",
+     "title": "Size"
+    },
+    "state": {
+     "default": "waiting",
+     "enum": [
+      "waiting",
+      "downloading",
+      "installing",
+      "done",
+      "failed"
+     ],
+     "title": "State",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "size",
+    "done",
+    "state"
+   ],
+   "title": "DownloadItem",
+   "type": "object"
+  },
   "EntityRef": {
    "additionalProperties": false,
    "description": "Algo que se puede medir o señalar: una cara, una arista o un punto de una pieza.",
@@ -1708,6 +1794,18 @@
      "title": "Created",
      "type": "number"
     },
+    "download": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Download"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Solo si el trabajo descarga algo"
+    },
     "draft": {
      "default": false,
      "description": "Resultado aproximado",
@@ -1797,7 +1895,8 @@
     "created",
     "finished",
     "result",
-    "error"
+    "error",
+    "download"
    ],
    "title": "JobInfo",
    "type": "object"

@@ -12,9 +12,10 @@ from typing import Any
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
+from ...core.downloads import Downloads
 from ...core.errors import A3DError
 from ..electronics.schema import board_of, check, component, load, program, store
-from . import arduino, build, tools
+from . import arduino, build, stm32, tools
 
 
 class ProgramParams(Params):
@@ -99,35 +100,33 @@ def send(ctx: Context, p: SendParams) -> dict[str, Any]:
 def tools_(ctx: Context) -> dict[str, Any]:
     """Dice si hay compilador y, si no, qué se descargaría. `esp32`: su compilador y su emulador."""
     chain = arduino.find(ctx.app.home)
-    lock = arduino.LOCK
     return {"available": chain is not None, "origin": chain.origin if chain else None, "path": str(chain.exe) if chain else None,
             "cores": chain.cores() if chain else {},
             "esp32": {"compiler": arduino.find(ctx.app.home, arduino.ESPRESSIF) is not None, "emulator": tools.installed()},
             "stm32": arduino.find(ctx.app.home, arduino.STM) is not None and tools.stm_installed(),
-            "download": None if chain else {
-                "version": lock["version"], "license": lock["license"], "core": lock["core"], "libraries": lock["libraries"], "mb": MB, "disk_mb": DISK_MB}}
-
-
-MB, DISK_MB = 96, 395  # El CI de Windows mide lo que ocupa de verdad: tests/firmware/instalar.py
+            "stm32_download": stm32.trimmed_info(),
+            "download": None if chain else arduino.download_info()}
 
 
 class InstallParams(Params):
     esp32: bool = False
     stm32: bool = False
+    official: bool = Field(False, description="STM32: el compilador oficial entero, si no se pudo bajar el recortado")
 
 
 @command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True,
          confirm=f"Descarga arduino-cli {arduino.LOCK['version']} de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las "
-                 f"bibliotecas de los componentes (unos {MB} MB en total, {DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
-                 f"Con `stm32`, el soporte de STM32 del índice oficial de stm32duino, con su compilador, y su emulador (unos {tools.STM['core_mb']} MB, {tools.STM['core_disk_mb'] / 1000:.0f} GB en disco).")
+                 f"bibliotecas de los componentes (unos {arduino.MB} MB en total, {arduino.DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
+                 f"Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos {arduino.STM_MB} MB, {arduino.STM_DISK_MB} MB en disco). "
+                 f"Con `official`, el compilador es el oficial entero: {stm32.LOCK['official']['size'] / 1e6:.0f} MB, y se recorta al instalarlo.")
 def install(ctx: Context, p: InstallParams) -> dict[str, Any]:
     """Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con las bibliotecas de los componentes.
     No toca Arduino IDE. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32."""
     if p.stm32:
-        return {"path": str(arduino.install_stm(ctx.app.home, ctx.job).exe)}
+        return {"path": str(arduino.install_stm(ctx.app.home, ctx.job, p.official).exe)}
     if p.esp32:
-        ctx.job.progress(None, "Descargando el emulador de ESP32")
-        return {"path": str(tools.install())}
+        with Downloads(ctx.job, [(tools.ESP, tools.LOCK["size"])], {"esp32": True}) as d:
+            return {"path": str(tools.install(d=d))}
     if chain := arduino.find(ctx.app.home):
         arduino.libraries(chain, ctx.job)
     else:

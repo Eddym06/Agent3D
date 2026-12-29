@@ -429,6 +429,19 @@ class InputManifest(Model):
 Actor = Literal["human", "agent", "system"]
 
 
+class DownloadItem(Model):
+    name: str
+    size: int | None = Field(None, description="Bytes. null = no se sabe")
+    done: int = 0
+    state: Literal["waiting", "downloading", "installing", "done", "failed"] = "waiting"
+
+
+class Download(Model):
+    items: list[DownloadItem]
+    speed: float | None = Field(None, description="Bytes por segundo del paquete en curso")
+    params: dict[str, Any] = Field({}, description="Con qué repetir el trabajo si falla")
+
+
 class JobInfo(Model):
     id: str
     command: str
@@ -444,6 +457,7 @@ class JobInfo(Model):
     finished: float | None = None
     result: Any = None
     error: dict[str, Any] | None = None
+    download: Download | None = Field(None, description="Solo si el trabajo descarga algo")
 
 
 class Event(Model):

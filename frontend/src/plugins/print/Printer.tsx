@@ -1,37 +1,26 @@
 /** Lo que comparten la búsqueda y el laminado a mano: tener OrcaSlicer y saber en qué impresora se imprime. */
 import { DownloadSimple } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
-import { run, runJob } from "../../core/api";
+import { run } from "../../core/api";
+import { ask, useDownloading } from "../../core/downloads";
 import { t } from "../../core/i18n";
-import { Button, Dialog, Empty, Field } from "../../ui";
-import { quiet, setRecipe, usePrint } from "./state";
+import { Button, Empty, Field } from "../../ui";
+import { setRecipe, usePrint } from "./state";
 
 interface Slicer { available: boolean; download: { version: string; bytes: number } | null }
 
 export function NeedSlicer({ children }: { children: ReactNode }) {
   const [slicer, setSlicer] = useState<Slicer | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const busy = useDownloading("print.install_slicer");
   const refresh = () => run<Slicer>("print.slicer", {}, { quiet: true }).then((s) => s && setSlicer(s));
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { if (!busy) void refresh(); }, [busy]);
   if (!slicer) return <p className="muted">{t("shell.working")}</p>;
   if (slicer.available) return children;
-  const install = async () => {
-    setAsking(false);
-    setBusy(true);
-    await quiet(runJob("print.install_slicer", {}, { confirmed: true }));
-    setBusy(false);
-    void refresh();
-  };
+  const d = slicer.download!, mb = Math.round(d.bytes / 1e6);
+  const offer = () => ask({ command: "print.install_slicer", title: t("print.installTitle", { v: d.version }), note: t("print.installBody"), items: [{ name: "OrcaSlicer", mb }], done: refresh });
   return (
-    <>
-      <Empty title={t("print.noSlicer")}><p>{t("print.noSlicerHint")}</p>
-        <Button icon={DownloadSimple} busy={busy} onClick={() => setAsking(true)}>{t("print.install")}</Button></Empty>
-      <Dialog open={asking} onClose={() => setAsking(false)} title={t("print.installTitle", { v: slicer.download!.version })} actions={<>
-        <Button onClick={() => setAsking(false)}>{t("ui.cancel")}</Button>
-        <Button variant="primary" onClick={() => void install()}>{t("print.download")}</Button>
-      </>}><p className="muted">{t("print.installBody", { mb: Math.round(slicer.download!.bytes / 1048576) })}</p></Dialog>
-    </>
+    <Empty title={t("print.noSlicer")}><p>{t("print.noSlicerHint")}</p>
+      <Button icon={DownloadSimple} busy={busy} onClick={offer}>{t("print.install")}</Button></Empty>
   );
 }
 

@@ -6,6 +6,7 @@ import os
 
 import pytest
 
+from agent3d.core import downloads
 from agent3d.core.errors import A3DError
 from agent3d.core.runtime import REPO
 from agent3d.plugins.firmware import arduino, build, tools
@@ -113,6 +114,8 @@ def test_the_ai_must_ask_before_downloading(rt):
 
 def test_bad_download_is_discarded(rt, monkeypatch):
     class Reply:
+        status_code = 200
+
         def __enter__(self):
             return self
 
@@ -125,7 +128,9 @@ def test_bad_download_is_discarded(rt, monkeypatch):
         def iter_bytes(self, _):
             yield b"otra cosa"
 
-    monkeypatch.setattr(arduino.httpx, "stream", lambda *a, **k: Reply())
+    monkeypatch.setattr(downloads.httpx, "stream", lambda *a, **k: Reply())
+    monkeypatch.setattr(downloads, "TRIES", 1)
+    monkeypatch.setitem(arduino._package(), "size", len(b"otra cosa"))
     monkeypatch.setattr(arduino, "candidates", lambda home: [])
     info = rt.jobs.wait(rt.bus.execute("firmware.install_tools", {}).job.id, 30)
     assert info.error["code"] == "checksum" and not (arduino.folder(rt.home) / arduino._EXE).exists()

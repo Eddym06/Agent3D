@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import difflib
-import hashlib
 import json
 import logging
 import os
@@ -15,8 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import httpx
-
+from ...core.downloads import Downloads, settle
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from . import opc
@@ -59,35 +57,17 @@ def install(home: Path, job: JobContext) -> Path:
     if os.name != "nt":
         raise A3DError("unsupported_os", "La descarga automática solo está preparada para Windows.",
                        hint="Instala OrcaSlicer y define AGENT3D_ORCA.")
-    target = _tools(home)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    part = target.with_suffix(".zip.part")
-    digest = hashlib.sha256()
-    try:
-        with httpx.stream("GET", URL, follow_redirects=True, timeout=30) as r, part.open("wb") as f:
-            r.raise_for_status()
-            done = 0
-            for chunk in r.iter_bytes(1 << 20):
-                job.check()
-                f.write(chunk)
-                digest.update(chunk)
-                done += len(chunk)
-                if done > BYTES:
-                    break
-                job.progress(0.85 * done / BYTES, f"Descargando OrcaSlicer {VERSION}: {done >> 20} de {BYTES >> 20} MB")
-        if digest.hexdigest() != SHA256:
-            raise A3DError("checksum", "La descarga no coincide con la versión verificada y se ha descartado.",
-                           hint="Prueba otra vez. Si se repite, instala OrcaSlicer a mano.")
-        job.progress(0.87, "Descomprimiendo")
+    target, name = _tools(home), "OrcaSlicer"
+    with Downloads(job, [(name, BYTES)]) as d:
+        archive = d.fetch(name, URL, BYTES, SHA256, target.with_suffix(".zip"))
+        d.installing(name)
         temp = target.with_name(target.name + ".tmp")
         shutil.rmtree(temp, ignore_errors=True)
-        with zipfile.ZipFile(part) as z:
+        with zipfile.ZipFile(archive) as z:
             z.extractall(temp)  # noqa: S202 - contenido verificado por sha256
-        temp.replace(target)
-    except httpx.HTTPError as exc:
-        raise A3DError("download_failed", "No se pudo descargar OrcaSlicer.", hint="Comprueba la conexión.", details=str(exc)) from exc
-    finally:
-        part.unlink(missing_ok=True)
+        settle(temp, target)
+        archive.unlink()
+        d.done(name)
     exe = find(home)
     if exe is None:
         raise A3DError("slicer_missing", "La descarga no contiene el programa esperado.")

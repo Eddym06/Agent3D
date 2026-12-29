@@ -18,21 +18,20 @@ import subprocess
 import sys
 import tarfile
 import threading
-import time
 import zipfile
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import httpx
-
+from ...core.downloads import Downloads, settle
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from ...core.runtime import REPO
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("tools.lock.json").read_text("utf-8"))
 ENV = {"gmsh": "AGENT3D_GMSH", "ccx": "AGENT3D_CCX"}
+TITLE = "Gmsh y CalculiX"
 _busy = threading.Lock()
 
 
@@ -168,31 +167,6 @@ def _licenses(tar: tarfile.TarFile, dest: Path) -> None:
             (dest / name).write_bytes(source.read())
 
 
-def _fetch(client: httpx.Client, url: str, package: dict[str, Any], out: Path, job: JobContext, done: int, total: int) -> None:
-    for attempt in range(3):
-        digest, size = hashlib.sha256(), 0
-        try:
-            with client.stream("GET", url) as r, out.open("wb") as f:
-                r.raise_for_status()
-                for chunk in r.iter_bytes(1 << 18):
-                    size += len(chunk)
-                    if size > package["size"]:
-                        break
-                    f.write(chunk)
-                    digest.update(chunk)
-                    job.progress(0.9 * (done + size) / total, f"Descargando Gmsh y CalculiX: {(done + size) >> 20} de {total >> 20} MB")
-        except httpx.HTTPError as exc:
-            if attempt == 2:
-                raise A3DError("download_failed", "No se pudieron descargar las herramientas de cálculo.",
-                               hint="Comprueba la conexión y vuelve a intentarlo.", details={"file": package["file"], "error": str(exc)}) from exc
-            time.sleep(1 + attempt)
-            continue
-        if size != package["size"] or digest.hexdigest() != package["sha256"]:
-            raise A3DError("checksum", "Una descarga no coincide con la versión verificada y se ha descartado.",
-                           hint="Prueba otra vez. Si se repite, instala Gmsh y CalculiX a mano.", details={"file": package["file"]})
-        return
-
-
 def install(home: Path, job: JobContext, key: str | None = None, dest: Path | None = None) -> Path:
     """Descarga, comprueba y prepara las herramientas. `key` y `dest` sirven para preparar aquí las de otro sistema."""
     key = key or platform_key()
@@ -206,25 +180,22 @@ def install(home: Path, job: JobContext, key: str | None = None, dest: Path | No
     try:
         spec = LOCK["platforms"][key]
         every = spec["zstd"] + spec["packages"]
-        total, done = sum(p["size"] for p in every), 0
         shutil.rmtree(work, ignore_errors=True)
         (work / "zstd").mkdir(parents=True)
         # Para descomprimir hace falta el zstd de ESTE equipo, aunque se preparen las herramientas de otro.
         own = LOCK["platforms"][platform_key() or key]["zstd"]
         archive, plain, ready = work / "paquete", work / "paquete.tar", work / "listo"
-        with httpx.Client(follow_redirects=True, timeout=60) as client:
+        with Downloads(job, [(TITLE, sum(p["size"] for p in every))]) as d:
             for p in own:
-                _fetch(client, f"{LOCK['base']}/{platform_key() or key}/{p['file']}", p, archive, job, done, total)
+                d.fetch(TITLE, f"{LOCK['base']}/{platform_key() or key}/{p['file']}", p["size"], p["sha256"], archive)
                 with tarfile.open(fileobj=io.BytesIO(bz2.decompress(archive.read_bytes()))) as tar:
                     unpack(tar, p, work / "zstd", windows=os.name == "nt")
-                done += p["size"]
             zstd = work / "zstd" / "bin" / _exe("zstd")
             if os.name != "nt":
                 lib = next((work / "zstd" / "lib").glob("libzstd.so.*"))
                 (lib.parent / "libzstd.so.1").symlink_to(lib.name)
             for p in spec["packages"]:
-                _fetch(client, f"{LOCK['base']}/{key}/{p['file']}", p, archive, job, done, total)
-                done += p["size"]
+                d.fetch(TITLE, f"{LOCK['base']}/{key}/{p['file']}", p["size"], p["sha256"], archive)
                 with zipfile.ZipFile(archive) as z:
                     for name in z.namelist():
                         if not name.endswith(".tar.zst") or not name.startswith(("pkg-", "info-")):
@@ -240,20 +211,14 @@ def install(home: Path, job: JobContext, key: str | None = None, dest: Path | No
                                 unpack(tar, p, ready, windows=windows)
                             else:
                                 _licenses(tar, ready / "licencias" / p["file"].rsplit(".", 1)[0])
+            d.installing(TITLE)
         (ready / "ORIGEN.txt").write_text(
             f"Gmsh {LOCK['gmsh']} y CalculiX {LOCK['calculix']}, con las bibliotecas que necesitan, de {LOCK['base']}/{key}.\n"
             "Agent3D los ejecuta como programas aparte. El código fuente de cada paquete está en https://conda-forge.org.\n\n"
             + "\n".join(f"{p['file']}  {p['license']}  sha256 {p['sha256']}" for p in spec["packages"]) + "\n", "utf-8")
-        job.progress(0.95, "Comprobando que arrancan")
         shutil.rmtree(target, ignore_errors=True)
-        for attempt in range(5):  # En Windows el antivirus puede retener un archivo recién escrito.
-            try:
-                ready.replace(target)
-                break
-            except PermissionError:
-                if attempt == 4:
-                    raise
-                time.sleep(1)
+        settle(ready, target)
+        d.done(TITLE)
     except OSError as exc:
         raise A3DError("install_failed", "No se pudieron guardar las herramientas de cálculo.", hint="Comprueba el espacio libre y los permisos de la carpeta.",
                        details=str(exc)) from exc

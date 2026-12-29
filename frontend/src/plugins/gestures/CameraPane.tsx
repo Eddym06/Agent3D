@@ -1,11 +1,10 @@
 /** La mitad izquierda del taller: lo que ve la cámara, con los puntos encima. La cámara solo se enciende con los botones de aquí. */
 import { DownloadSimple, VideoCamera, VideoCameraSlash } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
-import { runJob } from "../../core/api";
+import { useEffect, useRef } from "react";
+import { ask, useDownloading } from "../../core/downloads";
 import { t } from "../../core/i18n";
-import { useStore } from "../../core/store";
 import { themed } from "../motion/theme";
-import { Button, Progress } from "../../ui";
+import { Button } from "../../ui";
 import { loadFinder, turnOff, turnOn, useCamera, video } from "./camera";
 import { live, onLive, useStudio } from "./studio";
 
@@ -34,18 +33,13 @@ function Skeleton({ width, height }: { width: number; height: number }) {
 }
 
 function Download({ info, onDone }: { info: ModelInfo; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const job = useStore((s) => Object.values(s.jobs).find((j) => !j.finished && j.command === "gestures.install_model"));
-  const get = async () => {
-    setBusy(true);
-    try { await runJob("gestures.install_model", {}, { confirmed: true }); onDone(); if (useCamera.getState().state === "on") await loadFinder(); }
-    catch { /* El aviso ya se enseñó. */ } finally { setBusy(false); }
-  };
+  const busy = useDownloading("gestures.install_model"), note = t("gestures.modelMissing", { license: info.download?.license ?? "Apache-2.0" });
+  const done = async () => { onDone(); if (useCamera.getState().state === "on") await loadFinder(); };
+  const offer = () => ask({ command: "gestures.install_model", title: t("gestures.download"), note, items: [{ name: t("gestures.modelName"), mb: info.download?.mb ?? 8 }], done });
   return (
     <div className="gst-note">
-      <p>{t("gestures.modelMissing", { mb: info.download?.mb ?? 8, license: info.download?.license ?? "Apache-2.0" })}</p>
-      <Button icon={DownloadSimple} busy={busy} onClick={() => void get()}>{t("gestures.download")}</Button>
-      {busy && <Progress value={job?.progress ?? null} label={t("gestures.downloading")} />}
+      <p>{note}</p>
+      <Button icon={DownloadSimple} busy={busy} onClick={offer}>{t("gestures.download")}</Button>
     </div>
   );
 }

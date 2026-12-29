@@ -2,10 +2,11 @@
 import { ArrowBendDownLeft, Hammer, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { run } from "../../core/api";
+import { useDownloading } from "../../core/downloads";
 import { num, t } from "../../core/i18n";
-import { Button, Dialog, IconButton, Segmented } from "../../ui";
+import { Button, IconButton, Segmented } from "../../ui";
 import { lines } from "./highlight";
-import { activeBoard, activeFile, boardsOf, compile, edit, installTools, saveDraft, useBench, useCircuit, useElectronics } from "./state";
+import { activeBoard, activeFile, boardsOf, compile, edit, saveDraft, useBench, useCircuit, useElectronics } from "./state";
 import type { BoardState, Build, Issue } from "./types";
 import "./electronics.css";
 
@@ -102,7 +103,7 @@ function Serial({ board }: { board: string }) {
 }
 
 export function Code() {
-  const circuit = useCircuit(), { catalog, builds, current, tab, draft, compiling, installing, asking, tools } = useElectronics();
+  const circuit = useCircuit(), { catalog, builds, current, tab, draft, compiling } = useElectronics(), installing = useDownloading("firmware.install_tools");
   useElectronics((s) => `${s.board} ${s.file}`);
   const [goto, setGoto] = useState<{ line: number; column: number; n: number } | null>(null);
   const board = activeBoard(), file = activeFile(board);
@@ -132,10 +133,6 @@ export function Code() {
           options={[{ value: "errors", label: errors ? t("elec.errorsN", { n: errors }) : t("elec.errors") }, { value: "serial", label: t("elec.serial") }]} /></header>
         <div className="elec-pane">{tab === "errors" ? <Issues build={build} stale={stale && Boolean(build)} onGoto={jump} /> : <Serial board={board} />}</div>
       </div>
-      <Dialog open={!!asking} onClose={() => useElectronics.setState({ asking: false })} title={t(asking === "esp32" ? "elec.espTitle" : asking === "stm32" ? "elec.stmTitle" : "elec.installTitle")} actions={<>
-        <Button onClick={() => useElectronics.setState({ asking: false })}>{t("ui.cancel")}</Button>
-        <Button variant="primary" onClick={() => void installTools()}>{t("elec.install")}</Button>
-      </>}><p className="muted">{asking === "esp32" ? t("elec.espBody") : asking === "stm32" ? t("elec.stmBody") : t("elec.installBody", { v: tools?.download?.version ?? "", mb: tools?.download?.mb ?? 0, disk: tools?.download?.disk_mb ?? 0 })}</p></Dialog>
     </div>
   );
 }

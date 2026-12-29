@@ -107,18 +107,6 @@ export async function change<T = unknown>(name: string, params: object): Promise
   return r;
 }
 
-export async function install() {
-  set({ busy: true });
-  try {
-    await runJob("fea.install_tools", {}, { confirmed: true });
-  } catch (e) {
-    if (!(e instanceof CommandError)) throw e;
-  } finally {
-    set({ busy: false });
-    await refreshTools();
-  }
-}
-
 const COMMAND: Record<Exclude<Kind, "thermal" | "warp">, string> = { stress: "fea.solve", modes: "fea.modes", buckling: "fea.buckling" };
 export async function solve(study: string, kind: Kind = "stress") {
   const { quality, converge } = get();
