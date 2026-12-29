@@ -12,7 +12,7 @@ ESP32 clásico (DevKit V1 y CAM), S3, C3 y P4. Si la persona ya tiene el soporte
 | ESP32-C3 | 164 MB | 0,86 GB |
 | ESP32-P4 | 174 MB | 0,88 GB |
 
-El segundo chip solo trae lo que falta: del ESP32 al S3, 70 MB. El compilador es el oficial con archivos de menos (`scripts/compiladores/esp32.py`); lo demás viene del GitHub de Espressif. Solo en Windows: en los demás sistemas se pone desde Arduino IDE. Para el resto de la familia hace falta el oficial. El compilador del C3 y el P4 es un paquete nuevo **sin publicar**: hasta entonces se ofrece el oficial.
+El segundo chip solo trae lo que falta: del ESP32 al S3, 70 MB. El compilador es el oficial con archivos de menos (`scripts/compiladores/esp32.py`); lo demás viene del GitHub de Espressif. Solo en Windows: en los demás sistemas se pone desde Arduino IDE. Para el resto de la familia hace falta el oficial.
 
 El P4 se compila para la versión 3 del chip (`ChipVariant=postv3`), la que imita el emulador; con la de serie no arranca. Un P4 real más antiguo necesita la otra.
 
