@@ -20,7 +20,7 @@ from typing import Any
 from ...core.downloads import Downloads
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
-from . import stm32, tools
+from . import esp32, stm32, tools, trimmed
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
 _EXE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
@@ -108,8 +108,11 @@ def core_of(board: str) -> str:
     return ESPRESSIF if board.startswith("esp32:") else AVR
 
 
-def find(home: Path, core: str = AVR) -> Toolchain | None:
+def find(home: Path, core: str = AVR, board: str = "") -> Toolchain | None:
+    """El primero que tiene ese soporte. Con `board`, en ESP32, el nuestro solo cuenta si trae su chip."""
     options = candidates(home)
+    if core == ESPRESSIF and (esp32.ready(esp32.chip_of(board)) if board else any(map(esp32.ready, esp32.CHIPS))):
+        options = [_esp(t) for t in options[:1]] + options
     if core == STM:  # Primero el que descargó Agent3D, con su carpeta aparte: no toca los núcleos de la persona
         # Sin nada instalado ni se le pregunta: arduino-cli bajaría sus índices, sin permiso y sin que se vea
         options = [_stm(t) for t in options[:1] if stm32.ready(stm_root())] + options
@@ -120,16 +123,42 @@ def find(home: Path, core: str = AVR) -> Toolchain | None:
 
 
 def _stm(base: Toolchain) -> Toolchain:
-    root = stm_root()
-    data = {"DIRECTORIES_DATA": root / "datos", "DIRECTORIES_DOWNLOADS": root / "descargas", "DIRECTORIES_USER": root / "usuario", "BOARD_MANAGER_ADDITIONAL_URLS": tools.STM["index"]}
-    return Toolchain(base.exe, "stm32", {f"ARDUINO_{k}": str(v) for k, v in data.items()} | {"ARDUINO_UPDATER_ENABLE_NOTIFICATION": "false"})
+    return _apart(base, "stm32", stm_root(), tools.STM["index"])
+
+
+def _esp(base: Toolchain) -> Toolchain:
+    return _apart(base, "esp32", esp32.root(), esp32.LOCK["index"])
+
+
+def _apart(base: Toolchain, origin: str, root: Path, index: str) -> Toolchain:
+    data = {"DIRECTORIES_DATA": root / "datos", "DIRECTORIES_DOWNLOADS": root / "descargas", "DIRECTORIES_USER": root / "usuario", "BOARD_MANAGER_ADDITIONAL_URLS": index}
+    return Toolchain(base.exe, origin, {f"ARDUINO_{k}": str(v) for k, v in data.items()} | {"ARDUINO_UPDATER_ENABLE_NOTIFICATION": "false"})
 
 
 def stm_root() -> Path:
     return (tools.base() / "stm32").resolve()  # arduino-cli no lee sus núcleos a través de un enlace de carpeta
 
 
-def missing(core: str = AVR) -> A3DError:
+def esp_download(home: Path, chip: str) -> dict[str, Any]:
+    """Qué bajaría `install_esp` y con qué parámetros se pide. La isla lo enseña tal cual."""
+    info = esp32.info(chip)
+    if not candidates(home):
+        info["packages"].insert(0, {"name": CLI, "mb": trimmed.mb(_package()["size"])})
+    return {**info, "params": {"esp32": True, "chip": chip}}
+
+
+def esp_downloads(home: Path) -> dict[str, Any]:
+    """Los chips que faltan. Ninguno si la persona ya tiene el soporte de Espressif."""
+    lack = [c for c in esp32.CHIPS if find(home, ESPRESSIF, f"esp32:esp32:{c}") is None] if trimmed.supported() else []
+    return {c: esp_download(home, c) for c in lack}
+
+
+def missing(core: str = AVR, board: str = "", home: Path | None = None) -> A3DError:
+    chip = esp32.chip_of(board)
+    if core == ESPRESSIF and chip and home and trimmed.supported():
+        info = esp_download(home, chip)
+        return A3DError("esp32_missing", f"Falta el compilador de {esp32.CHIPS[chip]['name']}.", status=409, details={"download": info},
+                        hint=f"Descárgalo con firmware.install_tools, esp32=true y chip={chip} (unos {sum(p['mb'] for p in info['packages']):.0f} MB, {info['disk_mb']} MB en disco), con permiso del usuario.")
     if core == ESPRESSIF:
         return A3DError("esp32_compiler_missing", "Falta el compilador de ESP32.", status=409,
                         hint="La persona puede ponerlo desde Arduino IDE: Gestor de placas, «esp32» de Espressif Systems. Ocupa varios GB.")
@@ -149,7 +178,7 @@ def download_info() -> dict[str, Any]:
 def install_stm(home: Path, job: JobContext, official: bool = False) -> Toolchain:
     """Compilador, soporte y emulador de la Blue Pill. Si la persona ya tiene el soporte en su Arduino, se usa el suyo."""
     chain, base = find(home, STM), next(iter(candidates(home)), None)
-    if chain is None and not stm32.supported():
+    if chain is None and not trimmed.supported():
         return _install_stm_by_cli(home, job)
     info = stm32.LOCK
     items = [] if base else [(CLI, _package()["size"])]
@@ -170,6 +199,28 @@ def install_stm(home: Path, job: JobContext, official: bool = False) -> Toolchai
             d.done(stm32.SUPPORT)
             shutil.rmtree(root / "descargas", ignore_errors=True)
         tools.install_stm(d, stm32.EMULATOR)
+    return chain
+
+
+def install_esp(home: Path, job: JobContext, chip: str, official: bool = False) -> Toolchain | None:
+    """Compilador, bibliotecas de un chip y emulador. Si la persona ya tiene el soporte en su Arduino, se usa el suyo y no se toca."""
+    chain = find(home, ESPRESSIF, f"esp32:esp32:{chip}")
+    ours = chain is None and trimmed.supported()
+    base = next(iter(candidates(home)), None)
+    items: list[tuple[str, int | None]] = [(CLI, _package()["size"])] if ours and base is None else []
+    with Downloads(job, [*items, *(esp32.items(chip, official) if ours else []), (tools.ESP, tools.LOCK["size"])], {"esp32": True, "chip": chip, "official": official}) as d:
+        if ours:
+            chain, root = _esp(base or fetch_cli(home, d)), esp32.root()
+            root.mkdir(parents=True, exist_ok=True)
+            esp32.install(chip, job, d, official)
+            _run(chain, job, ["core", "update-index"], root)
+            _lacks.clear()
+            if ESPRESSIF not in chain.cores(ESPRESSIF):
+                raise missing(ESPRESSIF)
+            if any(i.name == esp32.SUPPORT for i in d.state.items):
+                d.done(esp32.SUPPORT)
+            shutil.rmtree(root / "descargas", ignore_errors=True)
+        tools.install(d=d)
     return chain
 
 

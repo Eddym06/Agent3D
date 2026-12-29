@@ -1604,13 +1604,14 @@ Compila el programa de una placa. `ok: false` no es un fallo del comando: `error
 `firmware({"do": "compile", "component": "uno"})`  
 
 ### firmware(do="install")
-*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las bibliotecas de los componentes (unos 96 MB en total, 395 MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif (6 MB). Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos 94 MB, 380 MB en disco). Con `official`, el compilador es el oficial entero: 323 MB, y se recorta al instalarlo.
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las bibliotecas de los componentes (unos 96 MB en total, 395 MB en disco). Con `esp32`, lo que falte para su `chip`: el compilador recortado del GitHub de Agent3D y las bibliotecas y el emulador del GitHub de Espressif (unos 140 a 170 MB, 0,7 GB en disco). Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos 94 MB, 380 MB en disco). Con `official`, el compilador es el oficial entero: 323 MB el de STM32, 414 el de ESP32 y S3 y 706 el de C3, y se recorta al instalarlo.
 
-Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con las bibliotecas de los componentes. No toca Arduino IDE. Con `esp32`, en su lugar, el emulador de ESP32. Con `stm32`, el compilador y el emulador de STM32.
+Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con las bibliotecas de los componentes. No toca Arduino IDE. Con `esp32` o `stm32`, en su lugar, el compilador y el emulador de esa familia.
 
 - `esp32` (sí/no; por defecto `false`)
+- `chip` (`esp32` / `esp32s3` / `esp32c3`; por defecto `"esp32"`): Con `esp32`: el de la placa; CAM y DevKit son esp32
 - `stm32` (sí/no; por defecto `false`)
-- `official` (sí/no; por defecto `false`): STM32: el compilador oficial entero, si no se pudo bajar el recortado
+- `official` (sí/no; por defecto `false`): El compilador oficial de STM32 o ESP32 entero, si no se pudo bajar el recortado
 
 
 ### firmware(do="send")

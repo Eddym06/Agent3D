@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from agent3d.core.errors import A3DError
-from agent3d.plugins.firmware import arduino, stm32, tools
+from agent3d.plugins.firmware import arduino, stm32, tools, trimmed
 
 GCC = "lib/gcc/arm-none-eabi/14.2.1/"
 
@@ -46,7 +46,7 @@ def away(monkeypatch, tmp_path):
     monkeypatch.setattr(arduino, "candidates", lambda home: [chain])
     monkeypatch.setattr(arduino.Toolchain, "cores", lambda self, need=arduino.AVR: {})
     monkeypatch.setattr(tools, "base", lambda: tmp_path)
-    monkeypatch.setattr(stm32, "supported", lambda: True)
+    monkeypatch.setattr(trimmed, "supported", lambda: True)
     monkeypatch.setattr(arduino.Downloads, "fetch", fetch)
     return asked
 

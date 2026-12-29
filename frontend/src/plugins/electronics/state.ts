@@ -24,7 +24,7 @@ export const setThermal = (on: boolean) => void run("electronics.thermal", { on 
 
 export interface Draft { board: string; file: string; base: string; text: string }
 /** Lo que el servidor dice que se bajaría, dentro del propio fallo: preguntarlo aparte cuesta segundos. */
-interface Missing { download?: { version?: string; mb?: number; disk_mb: number; packages?: { name: string; mb: number }[] } }
+interface Missing { download?: { params?: object; version?: string; mb?: number; disk_mb: number; packages?: { name: string; mb: number }[] } }
 
 export const useElectronics = create<{
   catalog: Catalog | null; warnings: Warn[]; /** Última compilación de cada placa. */ builds: Record<string, Build>; /** Placas cuya compilación es la del programa actual. */ current: Record<string, boolean>;
@@ -90,14 +90,14 @@ async function job(name: string, params: object): Promise<boolean> {
     if (!(e instanceof CommandError)) throw e;
     if (e.error.code === "compiler_missing") {
       offer("uno", (e.error.details as Missing | null)?.download);
-    } else if (e.error.code === "esp32_emulator_missing") {
+    } else if (e.error.code === "esp32_emulator_missing" || e.error.code === "esp32_missing") {
       offer("esp32", (e.error.details as Missing | null)?.download);
     } else if (e.error.code === "stm32_missing") {
       offer("stm32", (e.error.details as Missing | null)?.download);
     } else if (e.error.code === "compile_failed") {
       set({ tab: "errors" });
     }
-    if (!["compiler_missing", "esp32_emulator_missing", "stm32_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
+    if (!["compiler_missing", "esp32_missing", "esp32_emulator_missing", "stm32_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
     return false;
   }
 }
@@ -127,7 +127,7 @@ export async function start() {
 function offer(what: "uno" | "esp32" | "stm32", d: Missing["download"]) {
   const base = { command: "firmware.install_tools", done: compile };
   if (what === "stm32") ask({ ...base, params: { stm32: true }, title: t("elec.stmTitle"), note: t("elec.stmBody", { disk: d?.disk_mb ?? 0 }), items: d?.packages ?? [] });
-  else if (what === "esp32") ask({ ...base, params: { esp32: true }, title: t("elec.espTitle"), note: t("elec.espBody"), items: [{ name: t("elec.espName"), mb: 6 }] });
+  else if (what === "esp32") ask({ ...base, params: d?.params ?? { esp32: true }, title: t("elec.espTitle"), note: t("elec.espBody", { disk: d?.disk_mb ?? 0 }), items: d?.packages ?? [] });
   else ask({ ...base, title: t("elec.installTitle"), note: t("elec.installBody", { v: d?.version ?? "", disk: d?.disk_mb ?? 0 }), items: [{ name: t("elec.installName"), mb: d?.mb ?? 0 }] });
 }
 
