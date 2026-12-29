@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from agent3d.core.errors import A3DError
@@ -52,3 +54,87 @@ def test_only_the_missing_ones(bare, rt, monkeypatch):
     assert [i.name for i in done.download.items] == [fea.TITLE] and bare == [fea.TITLE]
     monkeypatch.setattr(fea, "find", lambda home, name: True)
     assert rt.bus.execute("basics.status", {}).result == {"missing": []} and install(rt).result == {"installed": []}
+
+
+# --- Por adelantado ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def ahead(rt, monkeypatch):
+    """`agent3d serve` en marcha, sin red. Devuelve lo que se manda bajar."""
+    asked: list[tuple[str, dict]] = []
+    real = rt.bus.execute
+
+    def execute(name, raw=None, **how):
+        if name in ("basics.install", "firmware.install_tools"):
+            assert how == {"actor": "system", "confirmed": True}
+            asked.append((name, raw))
+        return real(name, raw, **how)
+
+    monkeypatch.setattr(rt.bus, "execute", execute)
+    return asked
+
+
+def until(what, seconds=10.0):
+    end = time.monotonic() + seconds
+    while not what() and time.monotonic() < end:
+        time.sleep(0.02)
+    assert what()
+
+
+def test_the_basics_come_alone_unless_the_person_said_no(bare, rt, ahead):
+    basics.start(rt)
+    until(lambda: any(j.finished for j in rt.jobs.list()))
+    assert ahead == [("basics.install", {"auto": True})] and not (rt.home / basics.DECLINED).exists()  # Sin red no es un no
+    (rt.home / "herramientas").mkdir(exist_ok=True)
+    (rt.home / basics.DECLINED).write_text("no")
+    basics.start(rt)
+    time.sleep(0.3)
+    assert len(ahead) == 1
+
+
+def test_cancelling_the_basics_is_remembered(bare, rt, ahead, monkeypatch):
+    def slow(self, name, *_, **__):
+        self.count(name, 0)
+        while True:
+            self.job.check()
+            time.sleep(0.02)
+
+    monkeypatch.setattr(basics.Downloads, "fetch", slow)
+    basics.start(rt)
+    until(lambda: any(j.status == "running" for j in rt.jobs.list()))
+    rt.jobs.cancel(rt.jobs.list()[0].id)
+    until((rt.home / basics.DECLINED).exists)
+
+
+def test_the_compiler_comes_when_the_board_is_placed(bare, rt, ahead, monkeypatch):
+    monkeypatch.setattr(basics, "missing", lambda home: [])
+    monkeypatch.setattr(basics.arduino, "find", lambda *_: None)
+    basics.start(rt)
+    kit = {"uno": {"type": "arduino_uno"}, "esp": {"type": "esp32_c3_supermini"}, "cam": {"type": "esp32_cam"}, "stm": {"type": "stm32_bluepill"}, "pi": {"type": "chip_rp2040"}, "r4": {"type": "arduino_uno_r4_wifi"}}
+    assert rt.bus.execute("electronics.apply", {"components": kit}).ok
+    until(lambda: len(ahead) == 5)
+    want = [{}, {"esp32": True, "chip": "esp32c3"}, {"esp32": True, "chip": "esp32"}, {"stm32": True}, {"pico": True}]
+    assert sorted(map(str, (p for _, p in ahead))) == sorted(map(str, want))  # La R4 no la ejecutamos: no se baja nada
+    assert rt.bus.execute("electronics.apply", {"components": {"uno2": {"type": "arduino_uno"}}}).ok
+    time.sleep(0.3)
+    assert len(ahead) == 5
+
+
+def test_compiling_waits_for_what_is_coming(rt, monkeypatch):
+    chain = object()
+    here = {"compiler": None}
+    jobs = iter([{"j1"}, {"j1"}, {"j1", "j2"}, {"j2"}])
+    monkeypatch.setattr(basics.arduino, "find", lambda *_: here["compiler"])
+
+    def coming(_):
+        now = next(jobs, set())
+        if "j1" not in now:
+            here["compiler"] = chain
+        return now
+
+    monkeypatch.setattr(basics.arduino, "coming", coming)
+    monkeypatch.setattr("agent3d.plugins.firmware.build.compile_", lambda got, code, job: {"ok": got is chain, "errors": [], "hex": None})
+    rt.bus.execute("electronics.apply", {"components": {"uno": {"type": "arduino_uno"}}, "programs": {"uno": {"files": {"main.ino": "void setup() {}\nvoid loop() {}\n"}}}})
+    done = rt.jobs.wait(rt.bus.execute("firmware.compile", {}).job.id, 20)
+    assert done.status == "done" and done.result["ok"], done.error

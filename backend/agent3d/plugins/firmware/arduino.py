@@ -19,7 +19,7 @@ from typing import Any
 
 from ...core.downloads import Downloads
 from ...core.errors import A3DError
-from ...core.jobs import JobContext
+from ...core.jobs import JobContext, JobManager
 from . import esp32, pico, stm32, tools, trimmed
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
@@ -38,11 +38,10 @@ class Toolchain:
     origin: str  # agent3d, variable, path o ide
     env: dict[str, str] = field(default_factory=dict)
 
-    @property
-    def extra(self) -> list[str]:
+    def extra(self, board: str) -> list[str]:
         """El compilador de STM32 busca una cabecera por una ruta que da rodeos y, en Windows, pasa de 260 letras: se le dice dónde está."""
         root = Path(self.env.get("ARDUINO_DIRECTORIES_DATA", "")) / "packages/STMicroelectronics/tools/xpack-arm-none-eabi-gcc"
-        found = next(root.glob("*/arm-none-eabi/include/c++/*/arm-none-eabi/thumb/v7-m/nofp"), None) if self.origin == "stm32" else None
+        found = next(root.glob(f"*/arm-none-eabi/include/c++/*/arm-none-eabi/{'thumb/v7e-m+fp/hard' if stm32.is_f4(board) else 'thumb/v7-m/nofp'}"), None) if self.origin == "stm32" else None
         return ["--build-property", f"compiler.cpp.extra_flags=-isystem {found.as_posix()}"] if found else []
 
     def call(self, *args: str, timeout: float = 60) -> Any:
@@ -102,6 +101,11 @@ def candidates(home: Path) -> list[Toolchain]:
     return [t for t in out if t.exe.is_file()]
 
 
+def coming(jobs: JobManager) -> set[str]:
+    """Los trabajos que están bajando un compilador."""
+    return {j.id for j in jobs.list() if j.command == "firmware.install_tools" and not j.finished}
+
+
 def core_of(board: str) -> str:
     if board.startswith(STM + ":"):
         return STM
@@ -117,7 +121,7 @@ def find(home: Path, core: str = AVR, board: str = "") -> Toolchain | None:
         options = [_esp(t) for t in options[:1]] + options
     if core == STM:  # Primero el que descargó Agent3D, con su carpeta aparte: no toca los núcleos de la persona
         # Sin nada instalado ni se le pregunta: arduino-cli bajaría sus índices, sin permiso y sin que se vea
-        options = [_stm(t) for t in options[:1] if stm32.ready(stm_root())] + options
+        options = [_stm(t) for t in options[:1] if stm32.ready(stm_root(), board)] + options
     if core == PICO and pico.ready():
         options = [_pico(t) for t in options[:1]] + options
     if len(options) > 1:
@@ -189,15 +193,15 @@ def download_info() -> dict[str, Any]:
 
 
 def install_stm(home: Path, job: JobContext, official: bool = False) -> Toolchain:
-    """Compilador, soporte y emulador de la Blue Pill. Si la persona ya tiene el soporte en su Arduino, se usa el suyo."""
-    chain, base = find(home, STM), next(iter(candidates(home)), None)
+    """Compilador, soporte y emulador de la Blue Pill y la Black Pill. Si la persona ya tiene el soporte en su Arduino, se usa el suyo."""
+    chain, base = find(home, STM, stm32.F4), next(iter(candidates(home)), None)
     if chain is None and not trimmed.supported():
         return _install_stm_by_cli(home, job)
     info = stm32.LOCK
     items = [] if base else [(CLI, _package()["size"])]
     if chain is None:
         items += [(stm32.COMPILER, info["official" if official else "trimmed"]["size"]), (stm32.SUPPORT, sum(p["size"] for p in info["parts"]))]
-    items.append((stm32.EMULATOR, sum(f["size"] for f in tools.STM["files"].values())))
+    items.append((stm32.EMULATOR, tools.STM_BYTES))
     with Downloads(job, items, {"stm32": True, "official": official}) as d:
         base = base or fetch_cli(home, d)
         if chain is None:

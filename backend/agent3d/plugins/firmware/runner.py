@@ -22,7 +22,7 @@ from typing import Any
 
 from ...core.errors import A3DError
 from ...core.runtime import REPO
-from . import esp32, pico, tools
+from . import esp32, pico, stm32, tools
 
 HOST = Path(__file__).with_name("host")
 FRONTEND = REPO / "frontend"
@@ -64,6 +64,11 @@ def bluepill(boards: Iterable[str]) -> Path | None:
     return tools.stm_folder()
 
 
+def blackpill(boards: Iterable[str]) -> Path | None:
+    """La del que lleva los F401 y F411, que se descarga con el anterior."""
+    return tools.stm4_folder() if any(map(stm32.is_f4, boards)) else None
+
+
 def raspberry(boards: Iterable[str]) -> Path | None:
     """La carpeta del emulador de la Pico, si alguna placa lo necesita."""
     if not any(b.startswith("rp2040:") for b in boards):
@@ -92,7 +97,7 @@ class Host:
 
     def __init__(self, memory: int = MEMORY_MB, boards: Iterable[str] = ()) -> None:
         boards = list(boards)
-        exe, extra = node(), {"esp": espressif(boards), "stm": bluepill(boards), "pico": raspberry(boards)}
+        exe, extra = node(), {"esp": espressif(boards), "stm": bluepill(boards), "stm4": blackpill(boards), "pico": raspberry(boards)}
         modules = FRONTEND / "node_modules"
         # pnpm enlaza los paquetes: hay que permitir también la carpeta real a la que apuntan.
         reads = {HOST, FRONTEND / "package.json", modules, modules.resolve(), (modules / "avr8js").resolve(), *(x for x in extra.values() if x)}

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useRef } from "react";
 import { run } from "../core/api";
 import type { JobInfo } from "../core/contract.gen";
-import { accept, close, fallbackOf, mb, retry, type Row, shownOf, speedText, sumOf, useIsland } from "../core/downloads";
+import { accept, close, fallbackOf, mb, quiet, retry, type Row, shownOf, speedText, sumOf, useIsland } from "../core/downloads";
 import { num, t } from "../core/i18n";
 import { useStore } from "../core/store";
 import { Button } from "../ui";
@@ -57,7 +57,7 @@ export function Island() {
   const sum = sumOf(jobs), failed = jobs.find((j) => j.status === "failed"), other = failed && fallbackOf(failed);
   const visible = !!ask || (open && jobs.length > 0), state = ask ? "ask" : sum.state;
   // Un fallo necesita una decisión: si estaba minimizada, se abre
-  useEffect(() => { if (failed) useIsland.setState({ open: true }); }, [failed?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (failed && !quiet(failed)) useIsland.setState({ open: true }); }, [failed?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (visible) main.current?.querySelector<HTMLElement>("[data-variant=primary], .ui-btn:last-child")?.focus({ preventScroll: true }); }, [visible, state]);
   const later = () => (ask ? useIsland.setState({ ask: null, open: false }) : sum.state === "working" ? useIsland.setState({ open: false }) : close(...jobs));
   const cancel = () => { const mine = new Set(jobs.map((j) => j.command)); for (const j of Object.values(useStore.getState().jobs)) if (!j.finished && mine.has(j.command)) void run("jobs.cancel", { job: j.id }); };

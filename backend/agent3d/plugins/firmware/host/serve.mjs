@@ -1,6 +1,6 @@
 // Las placas emuladas al servicio de Agent3D: una orden JSON por línea en la entrada, una respuesta por línea en la salida.
 //   load     {program, board, id}          programa en base64 y placa (arduino:avr:uno por defecto); arranca desde cero.
-//                                          Un ESP32, un STM32 y una Pico necesitan la carpeta de su emulador: --esp=…, --stm=… y --pico=…
+//                                          Un ESP32, un STM32 y una Pico necesitan la carpeta de su emulador: --esp=…, --stm=…, --stm4=… (F401 y F411) y --pico=…
 //   run      {until, watch, i2c, serial, devices, sense, net}   corre hasta ese instante (µs) y cuenta lo que pasó
 //   reset                                  botón de reinicio
 // Con un circuito, varias placas comparten reloj con él y se le habla así:
@@ -17,6 +17,7 @@ const MAX_EVENTS = 5000; // por tramo: un programa que mueva pines sin parar no 
 const { AvrBoard } = await import("./avr.mjs");
 const { EspBoard, chipOf, loadEspEmu } = await import("./esp.mjs");
 const { StmBoard, isStm, loadStmEmu } = await import("./stm.mjs");
+const { Stm4Board, chipOfStm4, loadStm4Emu } = await import("./stm4.mjs");
 const { PicoBoard, isPico, loadPicoEmu } = await import("./pico.mjs");
 const { Devices } = await import("./devices.mjs");
 const { Rig } = await import("./rig.mjs");
@@ -43,6 +44,7 @@ class Seat {
 
   async load(program, board) {
     if (chipOf(board)) this.use(new EspBoard(espressif, this.hooks));
+    else if (chipOfStm4(board)) this.use(new Stm4Board(await blackpill.fresh(chipOfStm4(board)), chipOfStm4(board), this.hooks));
     else if (isStm(board)) this.use(new StmBoard(await bluepill.fresh(), this.hooks));
     else if (isPico(board)) this.use(new PicoBoard(raspberry, this.hooks));
     this.board.load(program, board);
@@ -87,6 +89,7 @@ class Seat {
 const folder = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const espressif = folder("esp") ? await loadEspEmu(folder("esp")) : null;
 const bluepill = folder("stm") ? await loadStmEmu(folder("stm")) : null;
+const blackpill = folder("stm4") ? await loadStm4Emu(folder("stm4")) : null;
 const raspberry = folder("pico") ? await loadPicoEmu(folder("pico")) : null;
 const seats = new Map();
 const seat = (id = "") => seats.get(id) ?? seats.set(id, new Seat()).get(id);

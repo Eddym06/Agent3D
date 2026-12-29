@@ -24,6 +24,7 @@ LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("tools.lock.json").re
 STM: dict[str, Any] = json.loads(Path(__file__).with_name("stm32.lock.json").read_text("utf-8"))
 
 ESP = "Emulador de ESP32"
+STM_BYTES = sum(f["size"] for f in STM["files"].values()) + STM["f4"]["size"]
 
 
 def base() -> Path:
@@ -41,16 +42,16 @@ def installed(dest: Path | None = None) -> bool:
     return all(((dest or folder()) / name).is_file() for name in LOCK["keep"].values())
 
 
-def unpack(package: bytes, dest: Path) -> None:
+def unpack(package: bytes, dest: Path, lock: dict[str, Any] = LOCK) -> None:
     """Comprueba el paquete y extrae solo los archivos de la lista, con el nombre que da la lista."""
-    if len(package) != LOCK["size"] or hashlib.sha256(package).hexdigest() != LOCK["sha256"]:
+    if len(package) != lock["size"] or hashlib.sha256(package).hexdigest() != lock["sha256"]:
         raise A3DError("checksum", "La descarga del emulador no coincide con la versión verificada y se ha descartado.",
                        hint="Prueba otra vez.")
     work = dest.with_name(dest.name + ".tmp")
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     with tarfile.open(fileobj=io.BytesIO(package)) as tar:
-        for member, name in LOCK["keep"].items():
+        for member, name in lock["keep"].items():
             (work / name).write_bytes(tar.extractfile(member).read())
     shutil.rmtree(dest, ignore_errors=True)
     work.rename(dest)
@@ -77,14 +78,27 @@ def stm_folder() -> Path:
     return base() / f"stm32-bluepill-emu-{STM['version']}"
 
 
-def stm_installed() -> bool:
+def stm4_folder() -> Path:
+    return base() / f"stm32-emu-{STM['f4']['version']}"
+
+
+def _f1_installed() -> bool:
     return all((stm_folder() / name).is_file() for name in STM["files"])
 
 
+def _f4_installed() -> bool:
+    return all((stm4_folder() / name).is_file() for name in STM["f4"]["keep"].values())
+
+
+def stm_installed() -> bool:
+    """Los dos: el de la Blue Pill (F103) y el de la Black Pill (F401 y F411)."""
+    return _f1_installed() and _f4_installed()
+
+
 def install_stm(d: Downloads | None = None, label: str = "") -> Path:
-    """Los archivos sueltos de su repositorio, en una versión fija. Ninguno se pone en su sitio si alguno no casa."""
+    """El de F1, archivos sueltos de su repositorio; el de F4, su paquete de npm. En una versión fija, y ninguno se pone en su sitio si no casa."""
     target, got = stm_folder(), {}
-    if not stm_installed():
+    if not _f1_installed():
         for name, want in STM["files"].items():
             if d:
                 got[name] = d.fetch(label, STM["url"] + want["from"], want["size"], want["sha256"], target.with_name(target.name + ".tmp") / name).read_bytes()
@@ -98,6 +112,17 @@ def install_stm(d: Downloads | None = None, label: str = "") -> Path:
         for name, data in got.items():
             (target / name).write_bytes(data)
         shutil.rmtree(target.with_name(target.name + ".tmp"), ignore_errors=True)
+    if not _f4_installed():
+        lock, other = STM["f4"], stm4_folder()
+        if d:
+            archive = d.fetch(label, lock["url"], lock["size"], lock["sha256"], other.with_name(other.name + ".descarga"))
+            d.installing(label)
+            unpack(archive.read_bytes(), other, lock)
+            archive.unlink()
+        else:
+            response = httpx.get(lock["url"], follow_redirects=True, timeout=60)
+            response.raise_for_status()
+            unpack(response.content, other, lock)
     if d:
         d.done(label)
     return target

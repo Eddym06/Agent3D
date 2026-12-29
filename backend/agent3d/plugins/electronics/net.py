@@ -165,11 +165,12 @@ ESP: dict[str, dict[str, Any]] = json.loads((Path(__file__).parents[1] / "firmwa
 # Pines que escuchan por cada puerto serie, del más antiguo al más nuevo. La Mega lleva cuatro.
 FOLLOWS_SUPPLY = {"ultrasonic", "climate", "distance_switch", "reflect", "light", "knob", "module"}  # sensores que contestan a la tensión con la que se alimentan
 BLUEPILL = "STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8"
+BLACKPILLS = {f"STMicroelectronics:stm32:GenF4:pnum=BLACKPILL_{c}" for c in ("F401CC", "F411CE")}
 STM_ANALOG = {*(f"PA{n}" for n in range(8)), "PB0", "PB1"}
-STM_FRAGILE = {*STM_ANALOG, "PB5", "PC13", "PC14", "PC15"}  # Los demás aguantan 5 V
+STM_FRAGILE = {*STM_ANALOG, "PB5", "PC13", "PC14", "PC15"}  # Los demás aguantan 5 V. En la Black Pill aguantan casi todos si no miden: se cuentan los mismos, por prudencia
 PICO = "rp2040:rp2040:rpipico"  # Ningún pin aguanta más de 3,3 V
-ANALOG = {BLUEPILL: STM_ANALOG, PICO: {"GP26", "GP27", "GP28"}, "arduino:avr:leonardo": {*(f"A{n}" for n in range(6)), "D4", "D6", "D8", "D9", "D10", "D12"}}
-SERIAL_RX = {"arduino:avr:mega": ("D0", "D19", "D17", "D15"), BLUEPILL: ("PA3", "PB11"), PICO: ("GP1", "GP13", "GP17", "GP5", "GP9", "GP21")}
+ANALOG = {BLUEPILL: STM_ANALOG, **dict.fromkeys(BLACKPILLS, STM_ANALOG), PICO: {"GP26", "GP27", "GP28"}, "arduino:avr:leonardo": {*(f"A{n}" for n in range(6)), "D4", "D6", "D8", "D9", "D10", "D12"}}
+SERIAL_RX = {"arduino:avr:mega": ("D0", "D19", "D17", "D15"), BLUEPILL: ("PA3", "PB11"), **dict.fromkeys(BLACKPILLS, ("PA3", "PA12")), PICO: ("GP1", "GP13", "GP17", "GP5", "GP9", "GP21")}
 Say = Callable[..., None]
 
 
@@ -182,7 +183,7 @@ def esp(board: str) -> dict[str, Any] | None:
 
 
 def runs(board: str) -> bool:
-    return board in RUNS or board == BLUEPILL or esp(board) is not None
+    return board in RUNS or board == BLUEPILL or board in BLACKPILLS or esp(board) is not None
 
 
 def logic_volts(board: str) -> float:
@@ -192,14 +193,14 @@ def logic_volts(board: str) -> float:
 
 def fragile(board: str, pin: str) -> bool:
     """¿Se estropea este pin con 5 V?"""
-    return esp(board) is not None or board == PICO or board == BLUEPILL and pin in STM_FRAGILE
+    return esp(board) is not None or board == PICO or (board == BLUEPILL or board in BLACKPILLS) and pin in STM_FRAGILE
 
 
 def _measures(board: str, pin: str) -> tuple[bool, str]:
     """Si un pin mide tensión, y cuáles lo hacen en su placa."""
     if chip := esp(board):
         return int(pin[4:]) in chip["analog"], "Únela a uno de estos: " + ", ".join(f"GPIO{n}" for n in sorted(chip["analog"])) + "."
-    if board == BLUEPILL:
+    if board == BLUEPILL or board in BLACKPILLS:
         return pin in STM_ANALOG, "Únela a PA0…PA7, PB0 o PB1."
     return (pin in ANALOG[board], "Únela a GP26, GP27 o GP28." if board == PICO else "Únela a un pin A0 a A5.") if board in ANALOG else (pin.startswith("A"), "Únela a un pin A0 a A5.")
 

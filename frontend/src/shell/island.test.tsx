@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 const { run, runJob } = vi.hoisted(() => ({ run: vi.fn(), runJob: vi.fn() }));
 vi.mock("../core/api", () => ({ run, runJob, call: vi.fn(), onEvent: vi.fn(), CommandError: class extends Error { constructor(public error: { code: string }) { super(); } } }));
 import type { JobInfo } from "../core/contract.gen";
-import { ask, offerBasics, speedText, sumOf, useIsland } from "../core/downloads";
+import { ask, speedText, sumOf, useIsland } from "../core/downloads";
 import { addMessages } from "../core/i18n";
 import { useStore } from "../core/store";
 import { Island, Pill } from "./Island";
@@ -75,22 +75,13 @@ it("cuenta lo bajado y escribe la velocidad", () => {
   expect([12.4e6, 1.25e6, 850e3, null].map(speedText)).toEqual(["12 MB/s", "1,3 MB/s", "850 KB/s", "Conectando"]);
 });
 
-it("la primera vez ofrece lo básico de una vez, y no vuelve a preguntar", async () => {
-  localStorage.removeItem("agent3d.basics");
-  run.mockResolvedValue({ missing: [{ name: "Emulador de ESP32", mb: 6.1 }, { name: "Gmsh y CalculiX", mb: 59.7 }] });
+it("lo que Agent3D baja solo no interrumpe: se ve en la pastilla, también si falla", () => {
   show();
-  await act(offerBasics);
-  expect(screen.getByRole("dialog").textContent).toMatch(/Completa Agent3D.*Emulador de ESP32.*Gmsh y CalculiX60 MB/);
-  await click("Descargar");
-  expect(runJob).toHaveBeenCalledWith("basics.install", {}, { confirmed: true, quiet: true });
-  run.mockClear();
-  await act(offerBasics);
-  expect(run).not.toHaveBeenCalled();
-});
-
-it("sin servidor no cuenta como preguntado", async () => {
-  localStorage.removeItem("agent3d.basics");
-  run.mockResolvedValue(null);
-  await offerBasics();
-  expect(localStorage.getItem("agent3d.basics")).toBeNull();
+  const own = { command: "basics.install", actor: "system" };
+  const items2 = items("failed", "waiting");
+  put({ ...job(own), download: { items: items("downloading", "waiting"), speed: 1e6, params: { auto: true } } } as unknown as JobInfo);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  put({ ...job({ ...own, status: "failed", finished: Date.now() / 1000 + 9, error: { code: "download_failed", message: "No" } }), download: { items: items2, speed: null, params: { auto: true } } } as unknown as JobInfo);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: /Falló/ })).toBeTruthy();
 });

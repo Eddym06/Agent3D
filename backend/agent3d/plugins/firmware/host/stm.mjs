@@ -11,6 +11,7 @@ const SLICE = 720; // Instrucciones de una vez, como mucho: lo que tarda en ente
 const FINE = 144; // Con alguien que contesta a pulsos o un circuito
 const LEAST = 16;
 const [FLASH, FLASH_BYTES, RAM_BYTES] = [0x08000000, 128 * 1024, 20 * 1024]; // El C8 dice 64 kB; el compilador no deja pasarse
+const [FLASHER, PAGE] = [0x40022000, 1024];
 const [RCC, MAPR] = [0x40021018, 0x40010004];
 const PORT = 0x40010800;
 const TIMERS = { 1: 0x40012c00, 2: 0x40000000, 3: 0x40000400, 4: 0x40000800 };
@@ -34,12 +35,12 @@ export const isStm = (board = "") => board.startsWith("STMicroelectronics:stm32:
 /** Misma interfaz que AvrBoard. Los pines se llaman PA0, PB6, PC13… */
 export class StmBoard {
   constructor(emu, { onPin = () => {}, onSerial = () => {}, onPort = () => {}, i2c = new Map() } = {}) {
-    Object.assign(this, { emu, onPin, onSerial, onPort, i2c, analog: null, halt: false, quick: false });
+    Object.assign(this, { emu, onPin, onSerial, onPort, i2c, analog: null, halt: false, quick: false, full: 3.3 });
     this.inputs = new Map();
     this.volts = new Map();
   }
 
-  load(image) { this.image = Uint8Array.from(image); this.reset(); }
+  load(image) { this.image = new Uint8Array(FLASH_BYTES).fill(0xff); this.image.set(image); this.started = false; this.reset(); }
 
   reset() {
     this.before = 0;
@@ -52,7 +53,10 @@ export class StmBoard {
   }
 
   #boot() {
-    const { emu, image } = this, words = new DataView(image.buffer);
+    const { emu } = this;
+    if (this.started) this.image = emu.rustcpu_mem_read(FLASH, FLASH_BYTES); // Lo que el programa guardó sigue ahí al reiniciar
+    this.started = true;
+    const { image } = this, words = new DataView(image.buffer, image.byteOffset);
     this.buses = [...this.i2c.keys()].sort().join();
     emu.reset_ext_devices();
     // Una memoria en cada dirección para que alguien conteste que está; lo que dice lo pone el componente
@@ -62,6 +66,7 @@ export class StmBoard {
     emu.rustcpu_load(image, FLASH);
     emu.periph_write(RCC, 4, 1);
     this.#undebug();
+    this.#flasher();
     emu.periph_write(RCC, 4, 0);
     emu.adc_set_rc_tau(0);
     emu.get_uart_output();
@@ -133,6 +138,7 @@ export class StmBoard {
       if (emu.rustcpu_fault().length) throw new Error("El programa se ha roto dentro de una interrupción.");
       this.count = Number(emu.instruction_count_now()) - this.start;
       const writes = emu.rustcpu_take_writes();
+      if (this.wipe !== null) { emu.rustcpu_mem_write_raw(this.wipe, new Uint8Array(PAGE).fill(0xff)); this.wipe = null; }
       let ports = false, clocks = false, again = false;
       for (let i = 0; i < writes.length; i += 3) {
         const where = writes[i] >>> 0;
@@ -154,6 +160,19 @@ export class StmBoard {
       done();
       this.moment = null;
     }
+  }
+
+  /** El controlador de la memoria flash (EEPROM.write). El del emulador se queda siempre ocupado y cuelga el programa.
+      Borra, pero lo que se escribe se pierde: el emulador no deja ver las escrituras en su memoria flash. Aquí borrar dura hasta el final del tramo:
+      desde dentro de una consulta no se puede tocar su memoria. */
+  #flasher() {
+    const regs = { 0: 0x32, 0x10: 0x80, 0x1c: 0x03fffffc, 0x20: 0xffffffff };
+    this.wipe = null;
+    this.emu.register_js_peripheral(FLASHER, 0x24, (at) => (at === FLASHER + 0x0c ? Number(this.wipe !== null) : regs[at - FLASHER] ?? 0), (at, value) => {
+      const reg = at - FLASHER;
+      if (reg === 4) { if (value >>> 0 === 0xcdef89ab) regs[0x10] &= ~0x80; } else if (reg !== 0x0c && reg < 0x1c) regs[reg] = value;
+      if (reg === 0x10 && (value & 0x42) === 0x42) this.wipe = regs[0x14] & ~(PAGE - 1);
+    });
   }
 
   /** PA15, PB3 y PB4, libres del depurador. El emulador no deja configurarlos antes de soltarlos y toma por «depurador puesto» el 111
