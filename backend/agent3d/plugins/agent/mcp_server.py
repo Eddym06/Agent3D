@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from mcp.server import Server
-from mcp.types import CallToolResult, ImageContent, ListToolsResult, TextContent, Tool
+from mcp.types import CallToolResult, Icon, ImageContent, ListToolsResult, TextContent, Tool
 
 from ... import __version__
 
@@ -27,6 +29,12 @@ Lister = Callable[[], Awaitable[list[dict[str, Any]]]]
 Caller = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
+def logo() -> Icon:
+    """El mismo de frontend/public/icon.svg, para que el programa de la IA lo ponga junto al nombre."""
+    raw = Path(__file__).with_name("icon.svg").read_bytes()
+    return Icon(src="data:image/svg+xml;base64," + base64.b64encode(raw).decode(), mime_type="image/svg+xml", sizes=["any"])
+
+
 def build(lister: Lister, caller: Caller) -> Server[Any]:
     async def on_list(_ctx: Any, _params: Any) -> ListToolsResult:
         return ListToolsResult(tools=[Tool.model_validate(t) for t in await lister()])
@@ -38,7 +46,7 @@ def build(lister: Lister, caller: Caller) -> Server[Any]:
         content += [ImageContent(type="image", data=i["data"], mimeType=i["mime"]) for i in out.get("images", [])]
         return CallToolResult(content=content, isError=not out["ok"])
 
-    return Server("agent3d", version=__version__, title="Agent3D", instructions=INSTRUCTIONS,
+    return Server("agent3d", version=__version__, title="Agent3D", instructions=INSTRUCTIONS, icons=[logo()],
                   on_list_tools=on_list, on_call_tool=on_call)
 
 

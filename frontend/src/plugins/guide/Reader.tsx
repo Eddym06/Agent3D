@@ -6,6 +6,7 @@ import { run } from "../../core/api";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { Button, Progress } from "../../ui";
+import { Mark } from "../../ui/brand";
 import { closeGuide, type Done, type Guide, type GuideCable, type GuideStep, illustrate, later, refresh, type Row, stalePictures, SUPPLIES, useGuide } from "./state";
 import { Ink, useInk, useStill } from "./ink";
 import { changeText, day, missingText, supplyName } from "./words";
@@ -104,7 +105,7 @@ function Sheet({ g }: { g: Guide }) {
   return (
     <article className="guide-sheet">
       <header>
-        <p>{t("guide.title")}</p>
+        <p><Mark size={28} />{t("guide.title")}</p>
         <h1>{g.name}</h1>
         <p>{t("guide.summary", { pieces: s.pieces, kinds: s.kinds, steps: s.steps })}, {s.mass_assumed && "≈ "}{num(s.mass_kg, 2)} kg</p>
         <p><span className="mono">{t("guide.edition", { code: e.code })}</span>, {day(g.written)}</p>

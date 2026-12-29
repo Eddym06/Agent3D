@@ -7,6 +7,8 @@ body[data-ar] { background: transparent; }
 body[data-ar] #ui { pointer-events: auto; touch-action: none; }
 #ui button, #ui a { pointer-events: auto; }
 .top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.logo { flex: none; width: 48px; }
+.logo svg { display: block; margin-top: -12px; }
 .title { min-width: 0; flex: 1; }
 h1 { margin: 0; font-size: 20px; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
 p { margin: 0; }

@@ -38,6 +38,7 @@
 .welcome { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; justify-content: center; padding: 24px; overflow: auto; background: var(--bg); }
 .welcome > div { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 340px); gap: 64px; }
 .welcome > .welcome-opening { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; background: color-mix(in oklch, var(--bg), transparent 12%); font-size: 15px; }
+.welcome .mark { margin-bottom: 20px; }
 .welcome h1 { text-wrap: balance; font-size: 30px; line-height: 1.1; letter-spacing: -0.025em; }
 .welcome-lead { margin: 12px 0 24px; max-width: 42ch; font-size: 15px; color: var(--text-muted); text-wrap: pretty; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -141,7 +142,7 @@
 
 .about { display: grid; gap: 12px; text-wrap: pretty; }
 .about p { margin: 0; }
-.about p:first-child { display: grid; gap: 2px; }
+.about .mark + p { display: grid; gap: 2px; }
 .about a { color: var(--accent); }
 .about small { color: var(--text-muted); font-size: 12px; }
 .about ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }

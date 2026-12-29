@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { version } from "../../package.json";
 import { t } from "../core/i18n";
 import { Button, Dialog } from "../ui";
+import { Mark } from "../ui/brand";
 
 const useAbout = create<{ open: boolean }>(() => ({ open: false }));
 export const openAbout = () => useAbout.setState({ open: true });
@@ -19,6 +20,7 @@ export function About() {
   return (
     <Dialog open={open} onClose={close} title={t("about.title")} actions={<Button onClick={close}>{t("ui.close")}</Button>}>
       <div className="about">
+        <Mark size={56} />
         <p><strong>Agent3D by Eddy Manuel</strong><small>{t("about.version", { v: version })} · Copyright © 2026 Eddy Manuel</small><small>{t("about.with", { who: "Niko-Vanetti" })}</small></p>
         <p>{t("about.free")}</p>
         <p>{t("about.yours")}</p>

@@ -148,7 +148,9 @@ def icon(out: Path) -> None:
     for points, fill in re.findall(r'<polygon points="([^"]+)" fill="([^"]+)"', svg):
         corners = [tuple(map(float, p.split(","))) for p in points.split()]
         draw.polygon([((x - x0) * side / width, (y - y0) * side / width) for x, y in corners], fill)
-    image.resize((256, 256), Image.LANCZOS).save(out, sizes=[(s, s) for s in (16, 20, 24, 32, 48, 64, 256)])
+    image = image.resize((256, 256), Image.LANCZOS)
+    image.save(out.with_suffix(".png"))  # El de dentro de las ventanas
+    image.save(out, sizes=[(s, s) for s in (16, 20, 24, 32, 48, 64, 256)])
 
 
 def program(work: Path, version: str) -> Path:
@@ -158,7 +160,7 @@ def program(work: Path, version: str) -> Path:
     manifest.write_text('<?xml version="1.0" encoding="utf-8"?><assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">'
                         '<security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>', "utf-8")
     icon(art)
-    run(CSC, "/nologo", "/target:winexe", "/platform:x64", "/optimize", f"/out:{exe}", f"/win32icon:{art}", f"/win32manifest:{manifest}",
+    run(CSC, "/nologo", "/target:winexe", "/platform:x64", "/optimize", f"/out:{exe}", f"/win32icon:{art}", f"/resource:{art.with_suffix('.png')},logo.png", f"/win32manifest:{manifest}",
         "/r:System.IO.Compression.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", source)
     return exe
 

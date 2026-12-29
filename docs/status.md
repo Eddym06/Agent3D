@@ -1,6 +1,6 @@
 # Estado
 
-Actualizado el 28-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
+Actualizado el 29-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
 
 Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc. **Nada se ha impreso, cortado ni montado todavía:** las cifras vienen de cuentas exactas, de otros programas o de medidas publicadas por otros.
 
@@ -26,6 +26,8 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Fabricación:** cómo se hace cada pieza, animado, y al final se ensamblan.
 
 ### Usarlo
+- **Entrada con el logo:** si hay una IA y el proyecto está vacío, una espera animada con lo que ella dice que prepara, y paso al plano con su primer cambio. Probado con órdenes simuladas, no con una IA conectada.
+- **Demo:** Reproducir y Pausar hacen que el diseño repita su movimiento. La física en vivo solo calcula lo que se mueve y lo que tiene cerca.
 - Vista sencilla y avanzada, en español e inglés, en claro y oscuro. Los avisos del servidor también se ven en inglés.
 - **Celular** (`phone.open`): código QR, el modelo sobre una mesa con la cámara y la Demo. **Realidad virtual** en el navegador.
 - **Varias IA** a la vez, tres como máximo y con papeles ([varias-ia.md](varias-ia.md)).

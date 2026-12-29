@@ -5,6 +5,8 @@ import { BLOCKS, LOOP, mark, moment, order, SCATTER, scene, swap } from "./mark"
 it("el icono y la portada llevan el mismo dibujo que la aplicación", () => {
   expect(readFileSync("public/icon.svg", "utf8")).toContain(mark());
   expect(readFileSync("index.html", "utf8")).toContain(mark());
+  expect(readFileSync("../backend/agent3d/plugins/agent/icon.svg", "utf8")).toBe(readFileSync("public/icon.svg", "utf8"));
+  expect(decodeURIComponent(readFileSync("movil.html", "utf8"))).toContain(mark());
 });
 it("el glifo de carga empieza y acaba en el logo, y a mitad está del revés", () => {
   expect(mark(swap(0))).toBe(mark());
