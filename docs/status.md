@@ -33,7 +33,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Varias IA** a la vez, tres como máximo y con papeles ([varias-ia.md](varias-ia.md)).
 - **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio, que se ofrece al volver.
 - **Instalador de Windows** en un solo archivo, sin firmar.
-- **Licencia** AGPL-3.0, con créditos en «Acerca de» ([NOTICE.md](../NOTICE.md)).
+- **Licencia** AGPL-3.0, con créditos en el botón pequeño de arriba a la derecha ([NOTICE.md](../NOTICE.md)).
 
 ## Comprobado con cifras
 

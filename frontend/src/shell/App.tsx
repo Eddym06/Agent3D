@@ -6,7 +6,7 @@ import { matchKeys, type Mode, type Panel, registry } from "../core/plugins";
 import { useStore } from "../core/store";
 import { Button, IconButton, MenuButton, Section, Segmented, Toasts, Tooltips } from "../ui";
 import { Mark } from "../ui/brand";
-import { About } from "./About";
+import { About, AboutButton } from "./About";
 import { Corner } from "./Corner";
 import { Entry } from "./Entry";
 import { hasContent as hasParts, useEntry } from "./arrival";
@@ -90,6 +90,7 @@ function TopBar() {
             <IconButton icon={SidebarSimple} label={t("shell.right")} pressed={ui.right} onClick={() => setUi({ right: !ui.right })} />
           </span>
         </>}
+        <AboutButton />
       </div>
     </header>
   );

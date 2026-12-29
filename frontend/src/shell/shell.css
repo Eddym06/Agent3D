@@ -140,13 +140,14 @@
 .lost strong { font-weight: 600; }
 .lost small { color: var(--text-muted); font-size: 12px; }
 
-.about { display: grid; gap: 12px; text-wrap: pretty; }
-.about p { margin: 0; }
-.about .mark + p { display: grid; gap: 2px; }
-.about a { color: var(--accent); }
+.about-button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); opacity: 0.7; cursor: pointer; }
+.about-button:hover, .about-button:focus-visible { background: var(--surface-2); opacity: 1; }
+.about { inset: 52px 10px auto auto; width: 300px; padding: 14px; text-wrap: pretty; }
+.about header { display: flex; gap: 10px; }
+.about p { display: grid; gap: 2px; margin: 0; }
 .about small { color: var(--text-muted); font-size: 12px; }
-.about ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
-.about li a { display: inline-flex; align-items: center; gap: 4px; }
+.about ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0; padding: 0; list-style: none; }
+.about a { color: var(--accent); font-size: 12px; }
 
 /* Isla de descargas: abierta, arriba en el centro; minimizada, una pastilla en el rincón. */
 .isla { position: absolute; left: 50%; top: 14px; z-index: 12; width: min(400px, calc(100% - 24px)); margin-left: calc(min(400px, 100% - 24px) / -2); padding: 16px 18px 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float); }
