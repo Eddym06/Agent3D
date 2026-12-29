@@ -20,19 +20,19 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
 from agent3d.plugins.firmware.stm32 import LOCK, keeps_gcc  # noqa: E402
 
-DATE = "2026-12-28"
+DATE = "2026-12-29"
 NOTE = """COMPILADOR DE STM32 RECORTADO PARA AGENT3D  /  TRIMMED STM32 COMPILER FOR AGENT3D
 
 ES. Este NO es el paquete oficial. Es xPack GNU Arm Embedded GCC {gcc} para Windows x64, del que el {date} Agent3D quitó
 archivos para que ocupe menos. Ningún archivo que queda está modificado. Se quitaron: las bibliotecas de los procesadores que no
-son Cortex-M3, el depurador y su Python, Fortran, la cobertura, los manuales y lo que sirve para construir el propio GCC.
+son Cortex-M3 ni Cortex-M4F, el depurador y su Python, Fortran, la cobertura, los manuales y lo que sirve para construir el propio GCC.
 Las licencias de cada componente están en distro-info/licenses. GCC y binutils son GPL-3.0; las bibliotecas de GCC llevan la GCC Runtime
 Library Exception, que permite usarlas en programas con cualquier licencia. El código fuente completo está junto a este paquete:
   {release}
 Si tienes problemas con él, avisa a Agent3D y no a xPack ni a Arm.
 
 EN. This is NOT the official package. It is xPack GNU Arm Embedded GCC {gcc} for Windows x64, from which Agent3D removed
-files on {date} to make it smaller. No remaining file was modified. Removed: libraries for processors other than Cortex-M3,
+files on {date} to make it smaller. No remaining file was modified. Removed: libraries for processors other than Cortex-M3 and M4F,
 the debugger and its Python, Fortran, coverage tools, manuals and what is only needed to build GCC itself.
 Each component's licence is in distro-info/licenses. GCC and binutils are GPL-3.0; the GCC libraries carry the GCC Runtime Library
 Exception, which allows using them in programs under any licence. The complete source code is next to this package:

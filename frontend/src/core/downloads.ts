@@ -54,6 +54,8 @@ export function shownOf(jobs: Record<string, JobInfo>, closed: string[], startin
   const shown = Object.values(jobs).filter((j) => j.download && j.status !== "cancelled" && !closed.includes(j.id) && (!j.finished || j.finished > OPENED));
   return starting && !shown.some((j) => j.command === starting.command && !j.finished) ? [...shown.filter((j) => j.command !== starting.command), starting] : shown;
 }
+/** La que Agent3D empezó sola: si falla, se ve en la pastilla y no interrumpe. */
+export const quiet = (job: JobInfo) => Boolean((job.download?.params as { auto?: boolean } | undefined)?.auto);
 const failed = () => shownOf(useStore.getState().jobs, useIsland.getState().closed).find((j) => j.status === "failed");
 
 export const useDownloading = (command: string) => useStore((s) => Object.values(s.jobs).some((j) => j.command === command && !j.finished));

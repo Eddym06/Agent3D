@@ -103,6 +103,8 @@ class JobManager:
         self.hub = hub
         self.cache_dir = cache_dir
         self._pool = ThreadPoolExecutor(workers, thread_name_prefix="a3d-job")
+        # Las descargas, de una en una: comparten archivos, y así no quitan sitio a los cálculos ni a quien las espera
+        self._downloads = ThreadPoolExecutor(1, thread_name_prefix="a3d-descarga")
         self._jobs: dict[str, tuple[JobContext, Future[Any]]] = {}
         self._lock = threading.Lock()
 
@@ -110,7 +112,7 @@ class JobManager:
         self.hub.publish("job.updated", {"job": info.model_dump()}, info.actor, info.by)
 
     def start(self, command: str, title: str, fn: Callable[[JobContext], Any], *,
-              actor: Actor = "human", by: str | None = None, draft: bool = False) -> JobInfo:
+              actor: Actor = "human", by: str | None = None, draft: bool = False, download: bool = False) -> JobInfo:
         info = JobInfo(id="job_" + uuid.uuid4().hex[:10], command=command, title=title, status="queued",
                        actor=actor, by=by, draft=draft, created=time.time())
         ctx = JobContext(self, info)
@@ -147,7 +149,7 @@ class JobManager:
             done = [k for k, (c, _) in self._jobs.items() if c.info.finished]
             for k in done[:-40]:
                 del self._jobs[k]
-            self._jobs[info.id] = (ctx, self._pool.submit(run))
+            self._jobs[info.id] = (ctx, (self._downloads if download else self._pool).submit(run))
         return info
 
     def get(self, job_id: str) -> JobInfo:
@@ -179,7 +181,8 @@ class JobManager:
     def shutdown(self) -> None:
         for ctx, _ in list(self._jobs.values()):
             ctx._cancel.set()
-        self._pool.shutdown(wait=False, cancel_futures=True)
+        for pool in (self._pool, self._downloads):
+            pool.shutdown(wait=False, cancel_futures=True)
 
     # Caché: carpeta por huella de los datos de entrada.
     def cache_key(self, *parts: Any) -> str:

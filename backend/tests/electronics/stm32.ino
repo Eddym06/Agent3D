@@ -1,4 +1,5 @@
 // Programa de prueba de la Blue Pill: cada letra por el puerto serie pide una cosa.
+#include <EEPROM.h>
 #include <Wire.h>
 #include <Servo.h>
 #include "pantalla.h"
@@ -8,7 +9,7 @@ const int SERVO = PB9, TRIGO = PB12, ECO = PB4, DHT = PB3, LUZ = PA8, BOTON = PB
 Servo servo;
 Pantalla lcd;
 Uart lidar(PA3, PA2);
-volatile uint32_t pulsos = 0;
+volatile uint32_t pulsos = 0, avisos = 0;
 void cuenta() { pulsos++; }
 
 void setup() {
@@ -57,6 +58,14 @@ void loop() {
     }
     case 's': { uint32_t t = millis(), k = 0; while (millis() - t < 300) while (lidar.available()) { lidar.read(); k++; } Serial.printf("lidar %lu\n", k); break; }
     case 't': lcd.limpiar(); lcd.print("STM32"); break;
+    case 'e': Serial.printf("habia %d\n", EEPROM.read(5)); EEPROM.write(5, n); break;
+    case 'g': {
+      HardwareTimer reloj(TIM3);
+      reloj.setOverflow(1000, HERTZ_FORMAT); reloj.attachInterrupt([]() { avisos++; });
+      avisos = 0; uint32_t t = micros(); reloj.resume(); delay(100); reloj.pause();
+      Serial.printf("avisos %lu en %lu\n", avisos, micros() - t);
+      break;
+    }
     case 'R': Serial.println("adios"); Serial.flush(); NVIC_SystemReset();
   }
 }

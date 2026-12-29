@@ -93,7 +93,7 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
         job.progress(None, "Compilando")
         esp, binary = p.board.startswith("esp32:"), p.board.startswith(("STMicroelectronics:", "rp2040:"))  # A 80 MHz el emulador va sobrado; a 240 puede ir a cámara lenta. El P4 que emula es el de la versión 3
         code, log = job.run_process([str(chain.exe), "compile", "--fqbn", p.board + (":ChipVariant=postv3" if p.board == "esp32:esp32:esp32p4" else ""), "--warnings", "default", "--output-dir", str(out),
-                                     *(["--build-property", "build.f_cpu=80000000L"] if esp else []), *chain.extra, "--json", str(sketch)],
+                                     *(["--build-property", "build.f_cpu=80000000L"] if esp else []), *chain.extra(p.board), "--json", str(sketch)],
                                     cwd=work, env=chain.env, timeout=600)
         try:
             data = read_json(log)

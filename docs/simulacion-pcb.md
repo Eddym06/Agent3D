@@ -52,7 +52,7 @@ El termómetro del panel Montaje, o `electronics.thermal`, pinta cada pieza por 
 Un ATmega328P, un ATmega2560, un ATmega32U4 o un RP2040 suelto en una placa de KiCad ejecuta su programa con el mismo emulador que el Uno, el Mega, la Leonardo y la Pico (`electronics/processors.py`). Vive de su pata VCC: a 3,3 V sus pines dan 3,3 V, y sin tensión no hace nada. Se le pone el programa con `electronics.apply`, como a un Arduino, y los pines llevan el nombre de Arduino.
 - Probado con una placa de internet que lleva un ATmega328P-A: se importa, se reconoce solo, y con 5 V en su red de alimentación el programa mueve sus pines.
 - El RP2040 se alimenta a 3,3 V (de 2,7 a 3,6) y se compila como una Raspberry Pi Pico. Probado con cables y piezas sueltas, no con una placa de KiCad real.
-- Límites: los ATmega, siempre a 16 MHz aunque lleven otro cristal, y consumo supuesto de 12 mA a 5 V (25 mA el RP2040). Los demás procesadores sueltos (ESP32, STM32, el módulo Jetson) no ejecutan nada ni consumen; un ESP32 en su placa DevKit sí ejecuta (`docs/esp32.md`).
+- Límites: los ATmega, siempre a 16 MHz aunque lleven otro cristal, y consumo supuesto de 12 mA a 5 V (25 mA el RP2040). Los STM32F103, F401 y F411 sueltos también ejecutan (`docs/stm32.md`). Los demás (ESP32, otras STM32, el módulo Jetson) no ejecutan nada ni consumen; un ESP32 en su placa DevKit sí ejecuta (`docs/esp32.md`).
 
 ### Señales rápidas
 `electronics.board_check` con `rise_ns` (lo que tarda el flanco) mira las pistas como líneas (`electronics/signals.py`): impedancia, retardo, pérdida, rebote al final, y en los pares su impedancia y su desajuste. Avisa de lo que rebota, de los pares descuadrados y de las pistas sin plano debajo.

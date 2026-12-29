@@ -10,6 +10,7 @@ import difflib
 import json
 import math
 import re
+import time
 from typing import Any
 
 import numpy as np
@@ -261,6 +262,11 @@ def start(ctx: Context, p: StartParams) -> dict[str, Any]:
 def compile_and_store(ctx: Context, cid: str, code: Program) -> dict[str, Any]:
     core = arduino.core_of(code.board)
     chain = arduino.find(ctx.app.home, core, code.board)
+    while chain is None and (now := arduino.coming(ctx.app.jobs)):  # Ya se está bajando, quizá desde que se puso la placa
+        while arduino.coming(ctx.app.jobs) == now:
+            ctx.job.progress(None, "Esperando al compilador, que se está descargando")
+            time.sleep(0.5)
+        chain = arduino.find(ctx.app.home, core, code.board)
     if chain is None:
         raise arduino.missing(core, code.board, ctx.app.home)
     project = ctx.app.project

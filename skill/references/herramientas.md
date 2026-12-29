@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 279 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 281 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -1604,7 +1604,7 @@ Compila el programa de una placa. `ok: false` no es un fallo del comando: `error
 `firmware({"do": "compile", "component": "uno"})`  
 
 ### firmware(do="install")
-*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las bibliotecas de los componentes (unos 96 MB en total, 395 MB en disco). Con `esp32`, lo que falte para su `chip`: el compilador recortado del GitHub de Agent3D y las bibliotecas y el emulador del GitHub de Espressif (unos 140 a 170 MB, 0,7 GB en disco). Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos 94 MB, 380 MB en disco). Con `pico`, el compilador y el soporte de Raspberry Pi Pico, del GitHub de su autor, y su emulador (unos 272 MB, 520 MB en disco). Con `official`, el compilador es el oficial entero: 323 MB el de STM32, 414 el de ESP32 y S3 y 706 el de C3 y P4, y se recorta al instalarlo.
+*Descargar el compilador de Arduino* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga arduino-cli 1.6.1 de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las bibliotecas de los componentes (unos 96 MB en total, 395 MB en disco). Con `esp32`, lo que falte para su `chip`: el compilador recortado del GitHub de Agent3D y las bibliotecas y el emulador del GitHub de Espressif (unos 140 a 170 MB, 0,7 GB en disco). Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos 104 MB, 450 MB en disco). Con `pico`, el compilador y el soporte de Raspberry Pi Pico, del GitHub de su autor, y su emulador (unos 272 MB, 520 MB en disco). Con `official`, el compilador es el oficial entero: 323 MB el de STM32, 414 el de ESP32 y S3 y 706 el de C3 y P4, y se recorta al instalarlo.
 
 Descarga el compilador de Arduino a la carpeta de Agent3D, si no hay ya uno, con las bibliotecas de los componentes. No toca Arduino IDE. Con `esp32`, `stm32` o `pico`, en su lugar, el compilador y el emulador de esa familia.
 
@@ -3102,6 +3102,22 @@ Espera a que termine un trabajo, hasta `timeout` segundos. Al acabar devuelve lo
 - `timeout` (número; de 0 a 120; por defecto `30`): Segundos máximos de espera
 
 `jobs({"do": "wait", "job": "job_1a2b3c4d5e", "timeout": 60})`  
+
+## basics
+
+### fea_install(do="install_basics")
+*Descargar lo básico* · acción sobre archivos o el historial; cálculo largo (trabajo); **pide permiso antes**: Descarga lo que falte de los emuladores de ESP32, STM32 y Raspberry Pi Pico y de Gmsh y CalculiX (hasta 85 MB), de sus páginas oficiales, y lo guarda en la carpeta de Agent3D.
+
+Baja de una vez los emuladores de placas y los programas de resistencia que falten.
+
+- `auto` (sí/no; por defecto `false`)
+
+
+### fea_install(do="basics")
+*Qué falta de lo básico* · consulta
+
+Qué emuladores de placas y programas de resistencia faltan, y cuánto pesan. Los compiladores van aparte, al usarlos.
+
 
 ## cad
 

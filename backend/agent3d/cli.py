@@ -65,6 +65,7 @@ def main() -> None:
 
     from .api.app import create_app
     from .core.runtime import REPO, Runtime
+    from .plugins import basics
     from .plugins.electronics.sync import at_start
 
     if news := None if args.bench else at_start(REPO):  # Antes de leer la biblioteca, para que lo recién traído ya esté
@@ -84,6 +85,8 @@ def main() -> None:
         response = runtime.bus.execute("project.open", {"path": os.path.abspath(args.open) if os.path.isfile(args.open) else args.open}, actor="system")
         if not response.ok:
             raise SystemExit(response.error["message"] if response.error else "No se pudo abrir")
+    if not args.bench and not os.environ.get("AGENT3D_NO_DOWNLOADS"):
+        basics.start(runtime)
     uvicorn.run(create_app(runtime), host=args.host, port=args.port, log_level="warning")
 
 

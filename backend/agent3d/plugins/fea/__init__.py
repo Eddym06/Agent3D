@@ -36,7 +36,7 @@ def status(ctx: Context) -> dict[str, Any]:
 _MB = max(sum(x["size"] for x in p["zstd"] + p["packages"]) for p in tools.LOCK["platforms"].values()) >> 20
 
 
-@command("fea.install_tools", "Descargar Gmsh y CalculiX", kind="control", job=True,
+@command("fea.install_tools", "Descargar Gmsh y CalculiX", kind="control", job=True, download=True,
          confirm=f"Descarga Gmsh {tools.LOCK['gmsh']} y CalculiX {tools.LOCK['calculix']} (hasta {_MB} MB) de conda-forge "
                  "y los guarda en la carpeta de Agent3D.")
 def install(ctx: Context) -> dict[str, Any]:

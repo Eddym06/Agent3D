@@ -226,7 +226,7 @@ def slicer(ctx: Context) -> dict[str, Any]:
             "download": None if exe else {"version": orca.VERSION, "bytes": orca.BYTES, "url": orca.URL, "license": "AGPL-3.0"}}
 
 
-@command("print.install_slicer", "Descargar OrcaSlicer", kind="control", job=True,
+@command("print.install_slicer", "Descargar OrcaSlicer", kind="control", job=True, download=True,
          confirm=f"Descarga OrcaSlicer {orca.VERSION} ({orca.BYTES >> 20} MB) desde su GitHub oficial.")
 def install(ctx: Context) -> dict[str, Any]:
     """Descarga la versión portátil fijada, comprueba su sha256 y la guarda en la carpeta de Agent3D. No instala nada en Windows."""

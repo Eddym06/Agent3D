@@ -419,7 +419,7 @@ def export_dataset(ctx: Context, p: DatasetParams) -> dict[str, Any]:
     return dataset.export(lib, docs, ctx.app.home / "exportes" / f"gestos-datos-{time.strftime('%Y%m%d-%H%M%S')}-{new_id('d')[2:6]}", video=p.video, all_takes=p.all_takes)
 
 
-@command("gestures.install_model", "Descargar el modelo de manos", kind="control", job=True,
+@command("gestures.install_model", "Descargar el modelo de manos", kind="control", job=True, download=True,
          confirm=f"Descarga el modelo de manos de MediaPipe ({model.MB} MB, licencia {model.LOCK['license']}) desde los servidores de Google, una sola vez. Después todo funciona sin conexión.")
 def install_model(ctx: Context) -> dict[str, Any]:
     """Descarga el modelo que encuentra las manos en la imagen, con versión y suma fijadas, a la carpeta de herramientas de Agent3D. Si ya está, no hace nada."""

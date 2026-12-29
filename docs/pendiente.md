@@ -13,7 +13,7 @@ La licencia AGPL-3.0 está puesta y Niko-Vanetti aceptó `CONTRIBUTING.md` por e
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 26 MB en vez de 323. ESP32, S3, C3 y P4: hecho y publicado (`compiladores-esp32-1`), de 143 a 174 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4.
+1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 27 MB en vez de 323, para Blue Pill y Black Pill. ESP32, S3, C3 y P4: hecho y publicado (`compiladores-esp32-1`), de 143 a 174 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4.
 2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
 3. Comparar pantalla y datos en la fresadora nueva.
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
@@ -76,11 +76,14 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Osciloscopio y avisos sobre la placa 3D. *Sin aprobar.*
 - [ ] El aire que enfría la placa: `Warmth(air=…)` es donde se unirá el simulador de aire. *Orquestador.*
 - [ ] Reguladores conmutados: comparar un golpe de carga con ngspice, los que invierten o aíslan, y leer sus cifras en las hojas. *Orquestador.*
-- [ ] Procesadores: el ESP32 y el STM32 sueltos en una placa de KiCad, y que los chips sin simular gasten su corriente. *Orquestador.*
+- [ ] Procesadores: el ESP32 suelto en una placa de KiCad, y que los chips sin simular gasten su corriente. *Orquestador.*
 - [ ] Señales rápidas: vías, interferencia entre pistas vecinas y redes con ramas. *Orquestador.*
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
 - [ ] Raspberry Pi Pico: la placa entera con su figura 3D; hoy está el chip suelto. *Agy, enseñando láminas antes.*
+- [ ] Black Pill: la placa entera con su figura 3D; hoy están los chips sueltos. *Agy, enseñando láminas antes.*
+- [ ] Que la Black Pill corra más: el emulador da unos 20 millones de instrucciones por segundo. *Orquestador.*
+- [ ] Más placas: otras STM32 de `stm32-emu` (dice cubrir 54; probadas F401 y F411) y `rp2350js` 2.0.1, la Pico 2, MIT, sin ejecutar. *Orquestador.*
 - [ ] ESP8266 y Arduino Uno R4: sin emulador que sirva todavía (`docs/pico.md`). *Mirar de vez en cuando.*
 - [ ] ESP32: consumo de la placa y SPI. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*

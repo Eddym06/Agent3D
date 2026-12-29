@@ -74,3 +74,14 @@ it("cuenta lo bajado y escribe la velocidad", () => {
   expect(sumOf([job({})]).fraction).toBeCloseTo(13 / 93);
   expect([12.4e6, 1.25e6, 850e3, null].map(speedText)).toEqual(["12 MB/s", "1,3 MB/s", "850 KB/s", "Conectando"]);
 });
+
+it("lo que Agent3D baja solo no interrumpe: se ve en la pastilla, también si falla", () => {
+  show();
+  const own = { command: "basics.install", actor: "system" };
+  const items2 = items("failed", "waiting");
+  put({ ...job(own), download: { items: items("downloading", "waiting"), speed: 1e6, params: { auto: true } } } as unknown as JobInfo);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  put({ ...job({ ...own, status: "failed", finished: Date.now() / 1000 + 9, error: { code: "download_failed", message: "No" } }), download: { items: items2, speed: null, params: { auto: true } } } as unknown as JobInfo);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: /Falló/ })).toBeTruthy();
+});

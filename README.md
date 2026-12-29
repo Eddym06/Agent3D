@@ -22,7 +22,7 @@ Pídele a la IA un diseño y lo hace con [ForgeDown](docs/forgedown/README.md), 
 
 ## Instalar en Windows
 
-Un solo archivo, `Agent3D-Instalar-VERSIÓN.exe` (unos 270 MB; ocupa 750 MB instalado). Trae todo lo que necesita: no hace falta instalar nada más ni ser administrador. Windows 10 u 11 de 64 bits.
+Un solo archivo, `Agent3D-Instalar-VERSIÓN.exe` (unos 280 MB; ocupa 770 MB instalado). Trae todo lo que necesita: no hace falta instalar nada más ni ser administrador. Windows 10 u 11 de 64 bits.
 
 1. Haz doble clic en él y pulsa **Instalar**. Tarda menos de un minuto.
 2. Ábrelo desde el icono del escritorio o del menú Inicio. Agent3D se abre en tu navegador.
@@ -40,12 +40,12 @@ backend\.venv\Scripts\python scripts\instalador\construir.py
 
 ### Programas opcionales
 
-Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. Agent3D los descarga cuando los pides, comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
+Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. Tampoco los emuladores de ESP32, STM32 y Pico. Al abrirlo por primera vez, Agent3D baja solo los emuladores, Gmsh y CalculiX (unos 80 MB); el compilador de cada placa, en cuanto la pones en el circuito (de 100 a 200 MB). Se ve en una pastilla arriba y se puede cancelar. OrcaSlicer, cuando lo uses. Para que no baje nada solo, `AGENT3D_NO_DOWNLOADS=1`. Comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
 
 | Programa | Para | Cómo |
 |---|---|---|
-| Gmsh 4.15 y CalculiX 2.24 | Resistencia | Botón **Descargar** en el banco Resistencia |
-| Compiladores y emuladores de Arduino, ESP32, STM32 y Pico | Electrónica | Se piden al compilar por primera vez. Si ya tienes el compilador en Arduino IDE, se usa ese |
+| Gmsh 4.15 y CalculiX 2.24 | Resistencia | Se baja solo la primera vez, o con el botón **Descargar** en el banco Resistencia |
+| Compiladores y emuladores de Arduino, ESP32, STM32 y Pico | Electrónica | El emulador, la primera vez; el compilador, al poner la placa. Si ya tienes el compilador en Arduino IDE, se usa ese |
 | OrcaSlicer 2.5.4 | Laminar | Botón **Descargar OrcaSlicer** en Producir. Si ya lo tienes, indica su ruta en `AGENT3D_ORCA` |
 
 ## Usarlo

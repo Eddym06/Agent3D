@@ -67,6 +67,7 @@ class CommandSpec:
     targets: Callable[[Any], list[str]] | None = None
     merge: bool = False
     blocking: bool = False
+    download: bool = False
     examples: list[dict[str, Any]] = field(default_factory=list)
     plugin: str = ""
 
@@ -110,8 +111,8 @@ registry = CommandRegistry()
 
 def command(name: str, title: str, *, kind: Kind = "query", job: bool = False, confirm: str | None = None,
             agent: bool = True, targets: Callable[[Any], list[str]] | None = None, merge: bool = False,
-            blocking: bool = False, examples: list[dict[str, Any]] | None = None) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Registra un comando. `confirm` es el motivo por el que la IA debe pedir permiso antes."""
+            blocking: bool = False, download: bool = False, examples: list[dict[str, Any]] | None = None) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Registra un comando. `confirm` es el motivo por el que la IA debe pedir permiso antes. `download`: el trabajo baja archivos y va en su propia fila."""
 
     def wrap(fn: Callable[..., Any]) -> Callable[..., Any]:
         hints = inspect.get_annotations(fn, eval_str=True)
@@ -128,7 +129,7 @@ def command(name: str, title: str, *, kind: Kind = "query", job: bool = False, c
         plugin = module[module.index("plugins") + 1] if "plugins" in module else "core"
         registry.add(CommandSpec(name=name, title=title, description=doc, params=params,
                                  fn=fn if len(args) > 1 else lambda ctx, _: fn(ctx), kind=kind, job=job,
-                                 confirm=confirm, agent=agent, targets=targets, merge=merge, blocking=blocking,
+                                 confirm=confirm, agent=agent, targets=targets, merge=merge, blocking=blocking, download=download,
                                  examples=examples or [], plugin=plugin))
         return fn
 
@@ -252,7 +253,7 @@ class Bus:
                     return out
 
                 job = app.jobs.start(spec.name, spec.title, run, actor=actor, by=by,
-                                     draft=bool(getattr(params, "draft", False)))
+                                     draft=bool(getattr(params, "draft", False)), download=spec.download)
             elif spec.blocking:
                 result = self._run(spec, params, actor)
             elif spec.kind == "edit":

@@ -1,8 +1,11 @@
-"""Una Blue Pill (STM32F103) emulada con un programa en C++ mueve la física, el circuito y sus sensores. El programa, `stm32.ino`, va ya compilado."""
+"""Una Blue Pill (STM32F103) y una Black Pill (F401 y F411) emuladas con un programa en C++ mueven la física, el circuito y sus sensores.
+
+El mismo programa, `stm32.ino`, va ya compilado para cada una. Son emuladores distintos."""
 
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import os
 from pathlib import Path
@@ -11,7 +14,7 @@ import pytest
 from build123d import Box
 
 from agent3d.core.runtime import REPO
-from agent3d.plugins.electronics.net import BLUEPILL, runs
+from agent3d.plugins.electronics.net import BLACKPILLS, BLUEPILL, runs
 from agent3d.plugins.electronics.schema import load
 from agent3d.plugins.firmware import arduino, build, tools
 
@@ -21,16 +24,35 @@ SERVO = {"servo": {"type": "servo_sg90", "drives": {"joint": "j_arm", "offset": 
 POWER = [("stm.5V", "servo.VCC"), ("stm.GND", "servo.GND"), ("stm.PB9", "servo.SIG")]
 
 
+BOARDS = {"stm32_bluepill": "stm32", "chip_stm32f103": "stm32", "chip_stm32f401": "stm32f401", "chip_stm32f411": "stm32f411"}
+SUPPLIES = {"s3": {"type": "supply", "props": {"volts": 3.3}}, "s5": {"type": "supply", "props": {"volts": 5}}}
+FED = [("s3.POS", "stm.VCC"), ("s3.NEG", "stm.GND"), ("s5.NEG", "stm.GND")]
+
+
+@pytest.fixture(params=BOARDS)
+def board(request):
+    return request.param
+
+
+def fed(board, wires):
+    """Un chip suelto no saca corriente: lo que en la placa sale de sus pines, aquí viene de dos fuentes."""
+    if board == "stm32_bluepill":
+        return {}, wires
+    ends = {"stm.5V": "s5.POS", "stm.3V3": "s3.POS", "stm.GND2": "stm.GND"}
+    return SUPPLIES, [*FED, *((ends.get(a, a), ends.get(b, b)) for a, b in wires)]
+
+
 @pytest.fixture
-def mount(emulator, run, job, rt):
+def mount(emulator, run, job, rt, board):
     if not tools.stm_installed():
         if os.environ.get("AGENT3D_NEED_EMULATORS"):
             pytest.fail("falta el emulador de STM32")
         pytest.skip("falta el emulador de STM32: firmware.install_tools con stm32=true")
 
     def _mount(components, wires, anchors, seconds=0.6, **options):
-        out = run("electronics.apply", components={"stm": {"type": "stm32_bluepill"}, **components}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(wires)}, programs={"stm": {"files": CODE}})
-        report = {"source": build.source_of(load(rt.project.document).programs["stm"]), "ok": True, "errors": [], "warnings": [], "size": {}, "hex": base64.b64encode((HERE / "stm32.bin.gz").read_bytes()).decode()}
+        more, wires = fed(board, wires)
+        out = run("electronics.apply", components={"stm": {"type": board}, **more, **components}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(wires)}, programs={"stm": {"files": CODE}})
+        report = {"source": build.source_of(load(rt.project.document).programs["stm"]), "ok": True, "errors": [], "warnings": [], "size": {}, "hex": base64.b64encode((HERE / f"{BOARDS[board]}.bin.gz").read_bytes()).decode()}
         rt.project.results[build.key("stm")] = json.dumps(report).encode()
         job("electronics.start", anchors=anchors, **options)
         read = run("electronics.read", seconds=seconds)
@@ -69,6 +91,19 @@ def test_restart_by_the_program_and_by_the_power(mount, ask, arm, run):
     assert "adios" in words and "listo" in words and now["servo"]["angle_deg"] == pytest.approx(90, abs=1.5)
     run("motion.live_control", action="reset")
     assert "listo" in run("electronics.read", seconds=0.6)["components"]["stm"]["serial"]
+
+
+def test_timer_interrupts_and_what_it_keeps(mount, ask, add, board):
+    """Un temporizador rápido avisa mil veces por segundo. Lo guardado en la EEPROM, que es memoria flash, sigue ahí al reiniciar;
+    en la Blue Pill se pierde, pero no se cuelga."""
+    add("p_base", Box(50, 50, 5))
+    mount({}, [], ["p_base"])
+    words, _ = ask("g", 0.3)
+    print(words)
+    assert int(words[1]) == pytest.approx(100, abs=1) and int(words[3]) == pytest.approx(100_000, rel=0.02)
+    assert ask("e42", 0.3)[0] == ["habia", "255"]
+    assert "listo" in ask("R", 0.6)[0]
+    assert ask("e7", 0.3)[0] == ["habia", "42" if "f4" in BOARDS[board] else "255"]
 
 
 def test_ultrasonic(mount, ask, add):
@@ -119,7 +154,7 @@ def test_loose_parts_share_the_circuit(mount, ask, add):
 
 
 def test_what_it_can_run(run):
-    assert runs(BLUEPILL) and not runs("STMicroelectronics:stm32:Nucleo_64")
+    assert runs(BLUEPILL) and all(map(runs, BLACKPILLS)) and not runs("STMicroelectronics:stm32:Nucleo_64")
     kit = {"stm": {"type": "stm32_bluepill"}, "l": {"type": "light_ldr"}}
     out = run("electronics.apply", components=kit, wires={"d": {"from": "stm.5V", "to": "l.VCC"}, "e": {"from": "stm.GND", "to": "l.GND"}, "f": {"from": "stm.PA2", "to": "l.AO"}})
     assert "over_voltage" in {w["code"] for w in out["warnings"]}
@@ -127,15 +162,16 @@ def test_what_it_can_run(run):
     assert "not_analog" in {w["code"] for w in out["warnings"]}
 
 
-def test_compiles_and_runs(emulator, rt, run, job, arm):
+def test_compiles_and_runs(emulator, rt, run, job, arm, board):
     """De C++ a mover el brazo, con el compilador de verdad. Sin él se salta."""
-    if arduino.find(rt.home, arduino.STM) is None or not tools.stm_installed():
+    more, wires = fed(board, POWER)
+    run("electronics.apply", components={"stm": {"type": board}, **more, **SERVO}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(wires)}, programs={"stm": {"files": CODE}})
+    if arduino.find(rt.home, arduino.STM, load(rt.project.document).programs["stm"].board) is None or not tools.stm_installed():
         pytest.skip("falta el soporte de STM32")
-    run("electronics.apply", components={"stm": {"type": "stm32_bluepill"}, **SERVO}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(POWER)}, programs={"stm": {"files": CODE}})
     info = rt.jobs.wait(run("firmware.compile", component="stm").id, 600)
     assert info.status == "done" and info.result["ok"], info
-    if out := os.environ.get("AGENT3D_SAVE_STM32"):
-        Path(out).write_bytes(base64.b64decode(json.loads(rt.project.results[build.key("stm")])["hex"]))
+    if os.environ.get("AGENT3D_SAVE_STM32"):
+        (HERE / f"{BOARDS[board]}.bin.gz").write_bytes(gzip.compress(build.program_of(json.loads(rt.project.results[build.key("stm")])), 9, mtime=0))
     job("electronics.start", anchors=["p_post"])
     run("electronics.read", seconds=0.6)
     run("firmware.send", component="stm", text="p2000")

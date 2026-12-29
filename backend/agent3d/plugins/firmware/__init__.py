@@ -102,7 +102,7 @@ def tools_(ctx: Context) -> dict[str, Any]:
     return {"available": chain is not None, "origin": chain.origin if chain else None, "path": str(chain.exe) if chain else None,
             "cores": chain.cores() if chain else {},
             "esp32": {"compiler": arduino.find(ctx.app.home, arduino.ESPRESSIF) is not None, "emulator": tools.installed()},
-            "stm32": arduino.find(ctx.app.home, arduino.STM) is not None and tools.stm_installed(),
+            "stm32": arduino.find(ctx.app.home, arduino.STM, stm32.F4) is not None and tools.stm_installed(),
             "pico": {"compiler": arduino.find(ctx.app.home, arduino.PICO) is not None, "emulator": pico.emulator_ready()},
             "stm32_download": stm32.trimmed_info(), "esp32_downloads": arduino.esp_downloads(ctx.app.home),
             "download": None if chain else arduino.download_info()}
@@ -116,7 +116,7 @@ class InstallParams(Params):
     official: bool = Field(False, description="El compilador oficial de STM32 o ESP32 entero, si no se pudo bajar el recortado")
 
 
-@command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True,
+@command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True, download=True,
          confirm=f"Descarga arduino-cli {arduino.LOCK['version']} de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las "
                  f"bibliotecas de los componentes (unos {arduino.MB} MB en total, {arduino.DISK_MB} MB en disco). Con `esp32`, lo que falte para su `chip`: el compilador recortado del GitHub de Agent3D y las bibliotecas y el emulador del GitHub de Espressif (unos 140 a 170 MB, 0,7 GB en disco). "
                  f"Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos {arduino.STM_MB} MB, {arduino.STM_DISK_MB} MB en disco). "
