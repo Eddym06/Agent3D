@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Agent3D — Estudio de logotipo y glifos</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #121517;
+      --card: #1a1e21;
+      --border: #2f363b;
+      --foreground: #e7ebed;
+      --muted-foreground: #9da8b0;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font: 400 14px/1.45 "Archivo Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, p { margin: 0; }
+    button { font: inherit; color: inherit; }
+
+    .page {
+      max-width: 1024px;
+      margin: 0 auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    @media (min-width: 640px) {
+      .page { padding: 24px; }
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .topbar-title { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+    .topbar-sub { font-size: 12px; color: var(--muted-foreground); margin-top: 2px; }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+
+    .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+      transition: opacity 110ms var(--ease-out);
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn-primary {
+      background: #b8400b;
+      border-color: #b8400b;
+      color: #ffffff;
+      font-weight: 500;
+    }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: 14px; font-weight: 600; }
+    .card-sub { font-size: 12px; color: var(--muted-foreground); margin-top: 2px; }
+    .card-body {
+      padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    @media (min-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr 1fr; }
+    }
+
+    .stage-box {
+      border-radius: 8px;
+      overflow: hidden;
+      background: #121517;
+    }
+    .stage-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      font-size: 12px;
+      border-bottom: 1px solid #1e2327;
+    }
+    .stage-hud-left { display: flex; align-items: center; gap: 8px; color: #e7ebed; }
+    .hud-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #ff9159; }
+    .hud-sep { color: #535d65; }
+    .hud-muted { color: #9da8b0; }
+
+    .stage-canvas {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 8px;
+    }
+    .stage-canvas svg { width: 100%; max-width: 540px; height: auto; display: block; }
+
+    .stage-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 16px;
+      background: #161a1d;
+      border-top: 1px solid #1e2327;
+    }
+    .stage-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .stage-pill {
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid #2f363b;
+      background: transparent;
+      color: #e7ebed;
+      cursor: pointer;
+    }
+    .stage-pill[data-active="true"] {
+      background: #17579c;
+      color: #ffffff;
+      border-color: #17579c;
+    }
+    .stage-caption { font-size: 12px; color: #9da8b0; }
+
+    .preview-surface {
+      border-radius: 8px;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+    .loader-row { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; justify-content: center; }
+    .loader-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .inline-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .topbar-sim {
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-sim-left { display: flex; align-items: center; gap: 10px; }
+    .topbar-sim-sep { width: 1px; height: 16px; background: currentColor; opacity: 0.2; margin: 0 4px; }
+
+    .scale-ladder {
+      border-radius: 8px;
+      padding: 20px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-around;
+      gap: 16px;
+    }
+    .scale-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+    .mono-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      font-size: 12px;
+    }
+    .mono-box-left { display: flex; align-items: center; gap: 12px; }
+
+    .mono-num {
+      font-family: ui-monospace, "Spline Sans Mono", "Cascadia Mono", Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .brand-word {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      font-stretch: 112%;
+    }
+    .muted-note { font-size: 12px; color: var(--muted-foreground); line-height: 1.55; }
+    .tiny-label { font-size: 12px; opacity: 0.68; }
+
+    .stage-shell-rect {
+      transition: opacity 620ms var(--ease-out), transform 700ms var(--ease-out);
+      transform-origin: 180px 158px;
+    }
+    .stage-grid { transition: opacity 650ms var(--ease-out); }
+    .stage-axes { transition: opacity 550ms var(--ease-out); }
+  </style>
+</head>
+<body>
+  <div id="root" class="page">
+
+    <!-- Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div id="headerMark" style="width:36px;height:36px;flex:none;"></div>
+        <div>
+          <h1 class="topbar-title">Agent3D — Logotipo y glifos animados</h1>
+          <p class="topbar-sub">
+            Isotipo isométrico 30° (Estado A), glifo de carga 90° tipo LEGO y animación de entrada al plano de estudio.
+          </p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="toggleThemeBtn" class="btn">Fondo: Oscuro</button>
+        <button id="toggleMotionBtn" class="btn">Movimiento: Normal</button>
+        <button id="copySvgBtn" class="btn mono-num">Copiar SVG</button>
+      </div>
+    </header>
+
+    <!-- 1. Protagonista: Entrada -> Plano de Estudio -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">1. Glifo de entrada → Protagonista en el plano de estudio</h2>
+          <p class="card-sub">
+            Se descompone en 7 cubos individuales 1×1×1 en el plano, los ensambla uno a uno desde el frontal, barre de abajo arriba al fusionarse y hace vista explosionada en bucle.
+          </p>
+        </div>
+        <button id="replayBtn" class="btn btn-primary">▶ Reproducir secuencia</button>
+      </div>
+
+      <div class="card-body">
+        <div class="stage-box">
+          <div class="stage-hud">
+            <div class="stage-hud-left">
+              <span class="hud-dot"></span>
+              <span id="hudPhaseLabel" style="font-weight:500;">Construyendo primer boceto</span>
+              <span class="hud-sep">·</span>
+              <span id="hudSubLabel" class="mono-num hud-muted">agent.assemble</span>
+            </div>
+            <span id="hudStepIndex" class="mono-num hud-muted">03 / 04</span>
+          </div>
+
+          <div class="stage-canvas">
+            <svg id="studioStage" viewBox="0 0 360 310" role="img" aria-label="Secuencia de entrada de Agent3D con 7 cubos individuales y barrido de abajo arriba">
+              <defs>
+                <clipPath id="stageSweepClip">
+                  <rect id="stageSweepRect" x="0" y="220" width="360" height="0" />
+                </clipPath>
+                <clipPath id="stageHexClip">
+                  <polygon id="stageHexPoly" points="" />
+                </clipPath>
+              </defs>
+
+              <!-- Ground studio grid (exact same isoProject as cubes, z = 0) -->
+              <g id="stageGrid" class="stage-grid" opacity="0">
+                <g id="gridLines" stroke="#22282d" stroke-width="1"></g>
+                <g id="stageAxes" class="stage-axes" opacity="0"></g>
+              </g>
+
+              <!-- App icon shell (sin borde oscuro) -->
+              <rect id="stageShell" class="stage-shell-rect" x="108" y="86" width="144" height="144" rx="31" fill="#1a1e21" />
+
+              <!-- Ground-plane shadows on z = 0 -->
+              <g id="stageShadows"></g>
+
+              <!-- Live 3D isometric mark rendered every frame -->
+              <g id="stageMarkRoot"></g>
+
+              <!-- Wordmark shown during boot only -->
+              <g id="stageWordmark" opacity="0" style="transition: opacity 420ms var(--ease-out);">
+                <text x="180" y="264" text-anchor="middle" fill="#e7ebed" font-size="18" font-weight="600" letter-spacing="0.02em">Agent3D</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="stage-footer">
+            <div class="stage-pills">
+              <button data-phase="boot" class="stage-pill">1. Entrada</button>
+              <button data-phase="drop" class="stage-pill">2. Descompone y dispersa</button>
+              <button data-phase="build" class="stage-pill">3. Construyendo boceto</button>
+              <button data-phase="snap" class="stage-pill">4. Encaje final</button>
+            </div>
+            <span id="phaseCaption" class="stage-caption">
+              Ensambla los 7 cubos 1 a 1, barre de abajo arriba al fusionarse, hace vista explosionada y repite el bucle.
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: Loading Glyph + Exact Logo Scales -->
+    <div class="grid-2">
+
+      <!-- 2. Glifo de carga propio -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">2. Glifo de carga (intercambio 90° ida y vuelta)</h2>
+            <p class="card-sub">Sube naranja → gira 90° + blanco pasa por debajo → encaja invertido → vuelve</p>
+          </div>
+          <button id="pauseLoadBtn" class="btn btn-sm">Pausar</button>
+        </div>
+
+        <div id="loadPanel" class="card-body">
+          <div id="loadPreviewSurface" class="preview-surface" style="background:#121517; color:#e7ebed;">
+            <div class="loader-row">
+              <div class="loader-col">
+                <svg id="loaderBorderless" viewBox="0 0 128 140" style="width:128px;height:128px;" role="img" aria-label="Glifo de carga sin borde con intercambio de 90 grados"></svg>
+                <span class="tiny-label mono-num">Sin borde · visor</span>
+              </div>
+
+              <div class="loader-col">
+                <svg id="loaderFramed" viewBox="0 0 128 128" style="width:96px;height:96px;" role="img" aria-label="Glifo de carga en marco">
+                  <rect id="loaderFrameBg" x="6" y="6" width="116" height="116" rx="26" fill="#1a1e21" />
+                  <g id="loaderFramedInner"></g>
+                </svg>
+                <span class="tiny-label mono-num">Icono · splash</span>
+              </div>
+            </div>
+
+            <div id="inlineBadge" class="inline-badge" style="background:#1a1e21;">
+              <svg id="loaderMicro" viewBox="0 0 128 140" style="width:24px;height:24px;flex:none;"></svg>
+              <span>Construyendo boceto en ForgeDown…</span>
+              <span class="mono-num" style="opacity:0.65;">24 px</span>
+            </div>
+          </div>
+
+          <p class="muted-note">
+            Rotación <strong>3D isométrica real</strong> alrededor del pivote del vértice trasero <span class="mono-num">(0.5, 0.5)</span>: el bloque blanco cruza por debajo sobre la base sólida sin colisiones ni vacíos, invirtiendo el logo antes de regresar al Estado A.
+          </p>
+        </div>
+      </section>
+
+      <!-- 3. Isotipo exacto y escalas -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">3. Logotipo exacto y prueba de escalas</h2>
+            <p class="card-sub">Siempre Estado A · Dos piezas sólidas acopladas al ras (sin separación ni vacíos)</p>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div id="topbarPreview" class="topbar-sim" style="background:#1a1e21; color:#e7ebed;">
+            <div class="topbar-sim-left">
+              <div id="lockupIcon" style="width:24px;height:24px;flex:none;"></div>
+              <span class="brand-word">Agent3D</span>
+              <span class="topbar-sim-sep"></span>
+              <span style="font-size:12px;opacity:0.7;">Modelo</span>
+              <span style="font-size:12px;opacity:0.45;">Demo</span>
+              <span style="font-size:12px;opacity:0.45;">Armar</span>
+            </div>
+            <span class="mono-num" style="font-size:12px;opacity:0.6;">Barra superior</span>
+          </div>
+
+          <div id="scaleSurface" class="scale-ladder" style="background:#121517; color:#e7ebed;">
+            <div class="scale-item">
+              <div class="scale-slot" data-size="16"></div>
+              <span class="tiny-label mono-num">16</span>
+            </div>
+            <div class="scale-item">
+              <div class="scale-slot" data-size="24"></div>
+              <span class="tiny-label mono-num">24</span>
+            </div>
+            <div class="scale-item">
+              <div class="scale-slot" data-size="32"></div>
+              <span class="tiny-label mono-num">32</span>
+            </div>
+            <div class="scale-item">
+              <div class="scale-slot" data-size="64"></div>
+              <span class="tiny-label mono-num">64</span>
+            </div>
+            <div class="scale-item">
+              <div class="scale-slot" data-size="96"></div>
+              <span class="tiny-label mono-num">96</span>
+            </div>
+          </div>
+
+          <div class="mono-box">
+            <div class="mono-box-left">
+              <div id="monoIconLight" style="width:28px;height:28px;flex:none;"></div>
+              <div>
+                <div style="font-weight:500;">Variante monocromática</div>
+                <div style="color:var(--muted-foreground);">Misma geometría sólida al ras (Estado A) con <span class="mono-num">currentColor</span>.</div>
+              </div>
+            </div>
+            <div class="mono-num" style="color:var(--muted-foreground);text-align:right;flex:none;">
+              GAP = 0<br/>30° iso
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const COS30 = Math.sqrt(3) / 2;
+    const SIN30 = 0.5;
+
+    function isoProject(x, y, z, scale, ox, oy) {
+      const cx = x - 1;
+      const cy = y - 1;
+      const cz = z - 1;
+      return [
+        ox + (cx - cy) * COS30 * scale,
+        oy + (cx + cy) * SIN30 * scale - cz * scale
+      ];
+    }
+
+    function ptsStr(verts, scale, ox, oy) {
+      return verts.map(([x, y, z]) => {
+        const [px, py] = isoProject(x, y, z, scale, ox, oy);
+        return `${px.toFixed(2)},${py.toFixed(2)}`;
+      }).join(" ");
+    }
+
+    function hexToRgb(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function lerpColor(hexA, hexB, t) {
+      const a = hexToRgb(hexA), b = hexToRgb(hexB);
+      const r = Math.round(a[0] + (b[0] - a[0]) * t);
+      const g = Math.round(a[1] + (b[1] - a[1]) * t);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+      return `rgb(${r},${g},${bl})`;
+    }
+
+    function getPalette(theme = "dark") {
+      if (theme === "dark") {
+        return {
+          bg: "#1a1e21",
+          boneFront: "#e7ebed",
+          boneTop: "#f6f7f8",
+          boneStep: "#eef1f3",
+          blueSide: "#1b63ad",
+          blueInner: "#2674c4",
+          orangeFront: "#eb6b2f",
+          orangeSide: "#c44710",
+          orangeTop: "#ff9159"
+        };
+      }
+      return {
+        bg: "#f6f7f8",
+        boneFront: "#e2e7ea",
+        boneTop: "#ffffff",
+        boneStep: "#f0f3f5",
+        blueSide: "#17579c",
+        blueInner: "#2167b2",
+        orangeFront: "#de5a1f",
+        orangeSide: "#b8400b",
+        orangeTop: "#ff884d"
+      };
+    }
+
+    function renderAxisBox(x0, y0, z0, x1, y1, z1, scale, ox, oy, colors) {
+      return [
+        `<polygon points="${ptsStr([[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]], scale, ox, oy)}" fill="${colors.y}"/>`,
+        `<polygon points="${ptsStr([[x1,y1,z0],[x1,y0,z0],[x1,y0,z1],[x1,y1,z1]], scale, ox, oy)}" fill="${colors.x}"/>`,
+        `<polygon points="${ptsStr([[x0,y1,z1],[x1,y1,z1],[x1,y0,z1],[x0,y0,z1]], scale, ox, oy)}" fill="${colors.z}"/>`
+      ].join("");
+    }
+
+    function renderRotatedOrange(theta, z0, scale, ox, oy, p) {
+      const z1 = z0 + 1;
+      const px = 0.5, py = 0.5;
+      const c = Math.cos(theta), s = Math.sin(theta);
+
+      const localCorners = [
+        [-0.5, -0.5],
+        [ 1.5, -0.5],
+        [ 1.5,  0.5],
+        [-0.5,  0.5]
+      ];
+
+      const world = localCorners.map(([lx, ly]) => [
+        px + lx * c - ly * s,
+        py + lx * s + ly * c
+      ]);
+
+      const sideDefs = [
+        { a: 0, b: 1, nx: 0, ny: -1 },
+        { a: 1, b: 2, nx: 1, ny:  0 },
+        { a: 2, b: 3, nx: 0, ny:  1 },
+        { a: 3, b: 0, nx: -1, ny: 0 }
+      ];
+
+      const visibleSides = [];
+      for (const sd of sideDefs) {
+        const wnx = sd.nx * c - sd.ny * s;
+        const wny = sd.nx * s + sd.ny * c;
+        const dot = wnx + wny;
+        if (dot > 1e-4) {
+          const t = Math.max(0, Math.min(1, (wnx - wny + 1) * 0.5));
+          const fill = lerpColor(p.orangeFront, p.orangeSide, t);
+          const va = world[sd.a], vb = world[sd.b];
+          const verts = [
+            [va[0], va[1], z0],
+            [vb[0], vb[1], z0],
+            [vb[0], vb[1], z1],
+            [va[0], va[1], z1]
+          ];
+          const depth = (va[0] + vb[0] + va[1] + vb[1]) * 0.5;
+          visibleSides.push({ depth, html: `<polygon points="${ptsStr(verts, scale, ox, oy)}" fill="${fill}"/>` });
+        }
+      }
+
+      visibleSides.sort((a, b) => a.depth - b.depth);
+
+      const topVerts = world.map(([wx, wy]) => [wx, wy, z1]);
+      const topHtml = `<polygon points="${ptsStr(topVerts, scale, ox, oy)}" fill="${p.orangeTop}"/>`;
+
+      return visibleSides.map(s => s.html).join("") + topHtml;
+    }
+
+    function renderAssembly({ wx = 0, wy = 1, theta = 0, zOrange = 1, scale = 23, ox = 64, oy = 66, palette = getPalette("dark") }) {
+      const baseHtml = renderAxisBox(0, 0, 0, 2, 2, 1, scale, ox, oy, {
+        y: palette.boneFront,
+        x: palette.blueSide,
+        z: palette.boneStep
+      });
+
+      const whiteHtml = renderAxisBox(wx, wy, 1, wx + 1, wy + 1, 2, scale, ox, oy, {
+        y: palette.boneFront,
+        x: palette.blueInner,
+        z: palette.boneTop
+      });
+
+      const orangeHtml = renderRotatedOrange(theta, zOrange, scale, ox, oy, palette);
+
+      if (zOrange > 2.02) {
+        return baseHtml + whiteHtml + orangeHtml;
+      }
+      return baseHtml + orangeHtml + whiteHtml;
+    }
+
+    function easeOutExpoish(t) {
+      return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3.2);
+    }
+
+    function easeInOutCubic(t) {
+      const x = Math.max(0, Math.min(1, t));
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function sampleSwapCycle(u) {
+      const LIFT_Z = 2.32;
+      let wx = 0, wy = 1, theta = 0, zOrange = 1;
+
+      if (u < 0.10) {
+        wx = 0; wy = 1; theta = 0; zOrange = 1;
+      } else if (u < 0.21) {
+        const k = easeOutExpoish((u - 0.10) / 0.11);
+        zOrange = 1 + (LIFT_Z - 1) * k;
+      } else if (u < 0.39) {
+        const k = easeInOutCubic((u - 0.21) / 0.18);
+        zOrange = LIFT_Z;
+        theta = (Math.PI / 2) * k;
+        wx = k;
+        wy = 1 - k;
+      } else if (u < 0.49) {
+        const k = easeOutExpoish((u - 0.39) / 0.10);
+        wx = 1; wy = 0; theta = Math.PI / 2;
+        zOrange = LIFT_Z - (LIFT_Z - 1) * k;
+      } else if (u < 0.60) {
+        wx = 1; wy = 0; theta = Math.PI / 2; zOrange = 1;
+      } else if (u < 0.71) {
+        const k = easeOutExpoish((u - 0.60) / 0.11);
+        wx = 1; wy = 0; theta = Math.PI / 2;
+        zOrange = 1 + (LIFT_Z - 1) * k;
+      } else if (u < 0.89) {
+        const k = easeInOutCubic((u - 0.71) / 0.18);
+        zOrange = LIFT_Z;
+        theta = (Math.PI / 2) * (1 - k);
+        wx = 1 - k;
+        wy = k;
+      } else {
+        const k = easeOutExpoish((u - 0.89) / 0.11);
+        wx = 0; wy = 1; theta = 0;
+        zOrange = LIFT_Z - (LIFT_Z - 1) * k;
+      }
+
+      return { wx, wy, theta, zOrange };
+    }
+
+    function buildIconSvg(size = 64, theme = "dark", framed = true) {
+      const p = getPalette(theme);
+      const frame = framed ? `<rect x="4" y="4" width="120" height="120" rx="28" fill="${p.bg}"/>` : "";
+      const scale = framed ? 23.5 : 27;
+      const body = renderAssembly({ wx: 0, wy: 1, theta: 0, zOrange: 1, scale, ox: 64, oy: 64, palette: p });
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="${size}" height="${size}">${frame}${body}</svg>`;
+    }
+
+    function buildMonoMark(size = 28) {
+      const p = {
+        boneFront: "currentColor", boneTop: "currentColor", boneStep: "currentColor",
+        blueSide: "currentColor", blueInner: "currentColor",
+        orangeFront: "currentColor", orangeSide: "currentColor", orangeTop: "currentColor"
+      };
+      const base = renderAxisBox(0, 0, 0, 2, 2, 1, 26, 64, 64, { y: "currentColor", x: "currentColor", z: "currentColor" });
+      const orange = renderRotatedOrange(0, 1, 26, 64, 64, p);
+      const white = renderAxisBox(0, 1, 1, 1, 2, 2, 26, 64, 64, { y: "currentColor", x: "currentColor", z: "currentColor" });
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 10 108 108" width="${size}" height="${size}" aria-label="Agent3D monocromo">
+        <g opacity="0.52">${base}</g>
+        <g opacity="1">${orange}</g>
+        <g opacity="0.78">${white}</g>
+      </svg>`;
+    }
+
+    const exportSvgSource = buildIconSvg(32, "dark", true);
+
+    const STAGE_SCALE = 21;
+    const STAGE_OX = 180;
+    const STAGE_OY = 160;
+
+    function buildStudioGrid() {
+      const s = STAGE_SCALE, ox = STAGE_OX, oy = STAGE_OY;
+      const lines = [];
+      const minG = -3, maxG = 5;
+      for (let i = minG; i <= maxG; i++) {
+        const [x1, y1] = isoProject(minG, i, 0, s, ox, oy);
+        const [x2, y2] = isoProject(maxG, i, 0, s, ox, oy);
+        lines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" />`);
+
+        const [u1, v1] = isoProject(i, minG, 0, s, ox, oy);
+        const [u2, v2] = isoProject(i, maxG, 0, s, ox, oy);
+        lines.push(`<line x1="${u1.toFixed(1)}" y1="${v1.toFixed(1)}" x2="${u2.toFixed(1)}" y2="${v2.toFixed(1)}" />`);
+      }
+      document.getElementById("gridLines").innerHTML = lines.join("");
+
+      const [oX, oY] = isoProject(0, 0, 0, s, ox, oy);
+      const [xEndX, xEndY] = isoProject(4.3, 0, 0, s, ox, oy);
+      const [yEndX, yEndY] = isoProject(0, 4.3, 0, s, ox, oy);
+      const [zEndX, zEndY] = isoProject(0, 0, 3.6, s, ox, oy);
+      const [xLblX, xLblY] = isoProject(4.65, 0, 0, s, ox, oy);
+      const [yLblX, yLblY] = isoProject(0, 4.65, 0, s, ox, oy);
+      const [zLblX, zLblY] = isoProject(0, 0, 3.95, s, ox, oy);
+
+      document.getElementById("stageAxes").innerHTML = `
+        <line x1="${oX.toFixed(1)}" y1="${oY.toFixed(1)}" x2="${xEndX.toFixed(1)}" y2="${xEndY.toFixed(1)}" stroke="#c8413b" stroke-width="1.35" opacity="0.78" />
+        <line x1="${oX.toFixed(1)}" y1="${oY.toFixed(1)}" x2="${yEndX.toFixed(1)}" y2="${yEndY.toFixed(1)}" stroke="#4d8f3a" stroke-width="1.35" opacity="0.78" />
+        <line x1="${oX.toFixed(1)}" y1="${oY.toFixed(1)}" x2="${zEndX.toFixed(1)}" y2="${zEndY.toFixed(1)}" stroke="#84b8f3" stroke-width="1.35" opacity="0.78" />
+        <text x="${xLblX.toFixed(1)}" y="${(xLblY + 3).toFixed(1)}" fill="#9da8b0" font-size="10" class="mono-num">X</text>
+        <text x="${(yLblX - 7).toFixed(1)}" y="${(yLblY + 3).toFixed(1)}" fill="#9da8b0" font-size="10" class="mono-num">Y</text>
+        <text x="${(zLblX - 3).toFixed(1)}" y="${zLblY.toFixed(1)}" fill="#84b8f3" font-size="10" class="mono-num">Z</text>
+      `;
+
+      const hexVerts = [[0,0,2],[2,0,2],[2,0,0],[2,2,0],[0,2,0],[0,2,2]];
+      document.getElementById("stageHexPoly").setAttribute("points", ptsStr(hexVerts, s, ox, oy));
+    }
+
+    const STUDIO_BLOCKS = [
+      { id: "b00", size: [1, 1, 1], home: [0, 0, 0], dispersed: [-1.1, -1.1, 0], exploded: [-1.1, -1.1, 0],    colorKey: "base" },
+      { id: "b10", size: [1, 1, 1], home: [1, 0, 0], dispersed: [ 2.1, -1.1, 0], exploded: [ 2.1, -1.1, 0],    colorKey: "base" },
+      { id: "b01", size: [1, 1, 1], home: [0, 1, 0], dispersed: [-1.1,  2.1, 0], exploded: [-1.1,  2.1, 0],    colorKey: "base" },
+      { id: "b11", size: [1, 1, 1], home: [1, 1, 0], dispersed: [ 2.1,  2.1, 0], exploded: [ 2.1,  2.1, 0],    colorKey: "base" },
+      { id: "pil", size: [1, 1, 1], home: [0, 1, 1], dispersed: [-2.3,  0.5, 0], exploded: [-2.3,  0.5, 1.75], colorKey: "pillar" },
+      { id: "or0", size: [1, 1, 1], home: [0, 0, 1], dispersed: [ 0.5, -2.1, 0], exploded: [ 0.5, -2.1, 1.85], colorKey: "orange" },
+      { id: "or1", size: [1, 1, 1], home: [1, 0, 1], dispersed: [ 3.0,  0.5, 0], exploded: [ 3.0,  0.5, 1.80], colorKey: "orange" }
+    ];
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function lerp3(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
+
+    function renderSortedBoxes(boxes, scale, ox, oy) {
+      const n = boxes.length;
+      const eps = 1e-3;
+      const indeg = new Array(n).fill(0);
+      const adj = Array.from({ length: n }, () => []);
+
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue;
+          const a = boxes[i], b = boxes[j];
+          const aBehindB = (a.x1 <= b.x0 + eps) || (a.y1 <= b.y0 + eps) || (a.z1 <= b.z0 + eps);
+          const bBehindA = (b.x1 <= a.x0 + eps) || (b.y1 <= a.y0 + eps) || (b.z1 <= a.z0 + eps);
+          if (aBehindB && !bBehindA) {
+            adj[i].push(j);
+            indeg[j]++;
+          }
+        }
+      }
+
+      const depthOf = (b) => (b.x0 + b.x1 + b.y0 + b.y1 + b.z0 + b.z1);
+      const ready = [];
+      for (let i = 0; i < n; i++) if (indeg[i] === 0) ready.push(i);
+
+      const order = [];
+      while (ready.length > 0) {
+        ready.sort((i, j) => depthOf(boxes[i]) - depthOf(boxes[j]));
+        const u = ready.shift();
+        order.push(u);
+        for (const v of adj[u]) {
+          indeg[v]--;
+          if (indeg[v] === 0) ready.push(v);
+        }
+      }
+      if (order.length < n) {
+        const seen = new Set(order);
+        const rest = [];
+        for (let i = 0; i < n; i++) if (!seen.has(i)) rest.push(i);
+        rest.sort((i, j) => depthOf(boxes[i]) - depthOf(boxes[j]));
+        order.push(...rest);
+      }
+
+      return order.map(i => {
+        const b = boxes[i];
+        return renderAxisBox(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, scale, ox, oy, b.colors);
+      }).join("");
+    }
+
+    function blockColors(key, p) {
+      if (key === "orange") return { y: p.orangeFront, x: p.orangeSide, z: p.orangeTop };
+      if (key === "pillar") return { y: p.boneFront, x: p.blueInner, z: p.boneTop };
+      return { y: p.boneFront, x: p.blueSide, z: p.boneStep };
+    }
+
+    function moveArc(from, to, t, arcZ) {
+      const k = easeOutExpoish(t);
+      const x = lerp(from[0], to[0], k);
+      const y = lerp(from[1], to[1], k);
+      const baseZ = lerp(from[2], to[2], k);
+      const lift = Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * arcZ;
+      return [x, y, baseZ + lift];
+    }
+
+    function sampleDisperse(elapsedMs) {
+      const starts = [320, 270, 220, 170, 110, 55, 0];
+      const dur = 640;
+      const arcs = [0.4, 0.45, 0.45, 0.4, 0.75, 0.95, 0.85];
+
+      const positions = STUDIO_BLOCKS.map((blk, i) => {
+        const raw = (elapsedMs - starts[i]) / dur;
+        const t = Math.max(0, Math.min(1, raw));
+        return moveArc(blk.home, blk.dispersed, t, arcs[i]);
+      });
+      return { positions, sub: "parts.disperse" };
+    }
+
+    const BUILD_LOOP_MS = 6600;
+    const ASSEMBLE_ORDER = [3, 2, 1, 0, 4, 5, 6];
+
+    function sampleBuildLoop(u) {
+      let positions;
+      let sub = "agent.assemble";
+      let sweepProgress = null;
+
+      if (u < 0.50) {
+        const step = 0.062;
+        const dur = 0.125;
+        const arcs = [0.42, 0.42, 0.42, 0.42, 0.85, 1.05, 1.0];
+        const labels = ["place.front", "place.left", "place.right", "place.back", "place.pillar", "place.agent_1", "place.agent_2"];
+        positions = STUDIO_BLOCKS.map((blk, i) => {
+          const rank = ASSEMBLE_ORDER.indexOf(i);
+          const t0 = rank * step;
+          const t = Math.max(0, Math.min(1, (u - t0) / dur));
+          if (u >= t0 && u <= t0 + dur) sub = labels[rank];
+          return moveArc(blk.dispersed, blk.home, t, arcs[i]);
+        });
+      } else if (u < 0.52) {
+        sub = "assembly.seated";
+        positions = STUDIO_BLOCKS.map(b => b.home);
+      } else if (u < 0.65) {
+        sub = "solid.materialize";
+        positions = STUDIO_BLOCKS.map(b => b.home);
+        sweepProgress = easeOutExpoish((u - 0.52) / 0.13);
+      } else if (u < 0.71) {
+        sub = "assembly.complete";
+        positions = STUDIO_BLOCKS.map(b => b.home);
+      } else if (u < 0.82) {
+        sub = "view.explode";
+        const k = easeOutExpoish((u - 0.71) / 0.11);
+        positions = STUDIO_BLOCKS.map(b => lerp3(b.home, b.exploded, k));
+      } else if (u < 0.93) {
+        sub = "parts.reset";
+        const k = easeOutExpoish((u - 0.82) / 0.11);
+        positions = STUDIO_BLOCKS.map(b => lerp3(b.exploded, b.dispersed, k));
+      } else {
+        sub = "agent.sketch";
+        positions = STUDIO_BLOCKS.map(b => b.dispersed);
+      }
+
+      return { positions, sub, sweepProgress };
+    }
+
+    function renderGroundShadows(positions, scale, ox, oy) {
+      return positions.map(([x, y, z]) => {
+        const op = Math.max(0.12, 0.48 - Math.max(0, z) * 0.18);
+        return `<polygon points="${ptsStr([[x,y,0],[x+1,y,0],[x+1,y+1,0],[x,y+1,0]], scale, ox, oy)}" fill="#080a0b" opacity="${op.toFixed(2)}"/>`;
+      }).join("");
+    }
+
+    function renderStudioBlocks(positions, scale, ox, oy, p, sweepProgress = null) {
+      const atHome = positions.every((pos, i) => {
+        const h = STUDIO_BLOCKS[i].home;
+        return Math.abs(pos[0] - h[0]) < 1e-3 && Math.abs(pos[1] - h[1]) < 1e-3 && Math.abs(pos[2] - h[2]) < 1e-3;
+      });
+
+      if (atHome) {
+        const colorAssembly = renderAssembly({ wx: 0, wy: 1, theta: 0, zOrange: 1, scale, ox, oy, palette: p });
+        if (sweepProgress === null || sweepProgress >= 0.999) {
+          return colorAssembly;
+        }
+        const [, yBot] = isoProject(2, 2, 0, scale, ox, oy);
+        const [, yTop] = isoProject(0, 0, 2, scale, ox, oy);
+        const sweepY = lerp(yBot + 2, yTop - 2, sweepProgress);
+
+        const rect = document.getElementById("stageSweepRect");
+        rect.setAttribute("y", sweepY.toFixed(2));
+        rect.setAttribute("height", Math.max(0, (yBot + 4) - sweepY).toFixed(2));
+
+        const clayPalette = {
+          boneFront: "#3a434a", boneTop: "#4f5a63", boneStep: "#465058",
+          blueSide: "#2b3238", blueInner: "#333c43",
+          orangeFront: "#3f4951", orangeSide: "#2f373e", orangeTop: "#55616b"
+        };
+        const clayAssembly = renderAssembly({ wx: 0, wy: 1, theta: 0, zOrange: 1, scale, ox, oy, palette: clayPalette });
+
+        const bandOpacity = Math.sin(Math.PI * sweepProgress);
+        const scanBand = `<g clip-path="url(#stageHexClip)" opacity="${bandOpacity.toFixed(2)}">
+          <rect x="0" y="${(sweepY - 1.2).toFixed(2)}" width="360" height="2.4" fill="#84b8f3" />
+          <rect x="0" y="${(sweepY + 1.2).toFixed(2)}" width="360" height="8" fill="#84b8f3" opacity="0.18" />
+        </g>`;
+
+        return clayAssembly + `<g clip-path="url(#stageSweepClip)">${colorAssembly}</g>` + scanBand;
+      }
+
+      const boxes = STUDIO_BLOCKS.map((blk, i) => {
+        const [x, y, z] = positions[i];
+        return {
+          x0: x, y0: y, z0: z,
+          x1: x + 1, y1: y + 1, z1: z + 1,
+          colors: blockColors(blk.colorKey, p)
+        };
+      });
+      return renderSortedBoxes(boxes, scale, ox, oy);
+    }
+
+    let currentTheme = "dark";
+    let reducedMotion = false;
+    let loadPaused = false;
+    let currentPhase = "build";
+    let stageTimers = [];
+    let phaseStartTime = performance.now();
+    let loaderPhaseMs = 0;
+    let lastFrameTime = performance.now();
+
+    const PHASES = {
+      boot: {
+        step: "01 / 04",
+        hud: "Encendiendo Agent3D",
+        sub: "shell.boot",
+        caption: "Aparece el icono normal en su contenedor limpio de granito."
+      },
+      drop: {
+        step: "02 / 04",
+        hud: "Descomponiendo en 7 cubos",
+        sub: "parts.disperse",
+        caption: "Suelta los bordes, separa los 7 cubos individuales 1×1×1 y los dispersa sobre el plano."
+      },
+      build: {
+        step: "03 / 04",
+        hud: "Construyendo primer boceto",
+        sub: "agent.assemble",
+        caption: "Ensambla los 7 cubos 1 a 1 desde el frontal, barre de abajo arriba, explota y cae en vertical."
+      },
+      snap: {
+        step: "04 / 04",
+        hud: "Pieza materializada",
+        sub: "solid.ready",
+        caption: "Barrido final de abajo arriba sobre la pieza ensamblada, lista para editar."
+      }
+    };
+
+    function renderStaticUI() {
+      const dark = currentTheme === "dark";
+      const rootStyle = document.documentElement.style;
+      if (dark) {
+        rootStyle.setProperty("--background", "#121517");
+        rootStyle.setProperty("--card", "#1a1e21");
+        rootStyle.setProperty("--border", "#2f363b");
+        rootStyle.setProperty("--foreground", "#e7ebed");
+        rootStyle.setProperty("--muted-foreground", "#9da8b0");
+      } else {
+        rootStyle.setProperty("--background", "#e4e7e9");
+        rootStyle.setProperty("--card", "#f6f7f8");
+        rootStyle.setProperty("--border", "#d3d8db");
+        rootStyle.setProperty("--foreground", "#14181b");
+        rootStyle.setProperty("--muted-foreground", "#535d65");
+      }
+
+      document.getElementById("headerMark").innerHTML = buildIconSvg(36, currentTheme, true);
+      document.getElementById("lockupIcon").innerHTML = buildIconSvg(24, currentTheme, false);
+      document.getElementById("monoIconLight").innerHTML = buildMonoMark(28);
+
+      document.querySelectorAll(".scale-slot").forEach(slot => {
+        const s = Number(slot.dataset.size);
+        slot.innerHTML = buildIconSvg(s, currentTheme, true);
+      });
+
+      const surfaceBg = dark ? "#121517" : "#e4e7e9";
+      const panelBg = dark ? "#1a1e21" : "#f6f7f8";
+      const textCol = dark ? "#e7ebed" : "#14181b";
+
+      const scaleSurface = document.getElementById("scaleSurface");
+      scaleSurface.style.background = surfaceBg;
+      scaleSurface.style.color = textCol;
+
+      const topbar = document.getElementById("topbarPreview");
+      topbar.style.background = panelBg;
+      topbar.style.color = textCol;
+
+      const loadSurface = document.getElementById("loadPreviewSurface");
+      loadSurface.style.background = surfaceBg;
+      loadSurface.style.color = textCol;
+
+      const inlineBadge = document.getElementById("inlineBadge");
+      inlineBadge.style.background = panelBg;
+      inlineBadge.style.color = textCol;
+
+      document.getElementById("loaderFrameBg").setAttribute("fill", panelBg);
+      document.getElementById("toggleThemeBtn").textContent = dark ? "Fondo: Oscuro" : "Fondo: Claro";
+    }
+
+    function clearStageTimers() {
+      stageTimers.forEach(t => clearTimeout(t));
+      stageTimers = [];
+    }
+
+    function applyPhase(name) {
+      currentPhase = name;
+      phaseStartTime = performance.now();
+
+      const p = PHASES[name];
+      document.getElementById("hudStepIndex").textContent = p.step;
+      document.getElementById("hudPhaseLabel").textContent = p.hud;
+      document.getElementById("hudSubLabel").textContent = p.sub;
+      document.getElementById("phaseCaption").textContent = p.caption;
+
+      document.querySelectorAll(".stage-pill").forEach(btn => {
+        btn.dataset.active = String(btn.dataset.phase === name);
+      });
+
+      const shell = document.getElementById("stageShell");
+      const grid = document.getElementById("stageGrid");
+      const axes = document.getElementById("stageAxes");
+      const shadows = document.getElementById("stageShadows");
+      const wordmark = document.getElementById("stageWordmark");
+
+      if (name === "boot") {
+        shell.style.opacity = "1";
+        shell.style.transform = "scale(1)";
+        grid.style.opacity = "0";
+        axes.style.opacity = "0";
+        shadows.style.opacity = "0";
+        wordmark.style.opacity = "1";
+      } else if (name === "drop") {
+        shell.style.opacity = "0";
+        shell.style.transform = "scale(1.36)";
+        grid.style.opacity = "0.95";
+        axes.style.opacity = "0.95";
+        shadows.style.opacity = "1";
+        wordmark.style.opacity = "0";
+      } else if (name === "build") {
+        shell.style.opacity = "0";
+        shell.style.transform = "scale(1.42)";
+        grid.style.opacity = "1";
+        axes.style.opacity = "1";
+        shadows.style.opacity = "1";
+        wordmark.style.opacity = "0";
+      } else if (name === "snap") {
+        shell.style.opacity = "0";
+        shell.style.transform = "scale(1.42)";
+        grid.style.opacity = "0.9";
+        axes.style.opacity = "0.85";
+        shadows.style.opacity = "1";
+        wordmark.style.opacity = "0";
+      }
+    }
+
+    function playFullSequence() {
+      clearStageTimers();
+      applyPhase("boot");
+      const bootDur = reducedMotion ? 260 : 1050;
+      const dropDur = reducedMotion ? 260 : 1320;
+      const buildDur = reducedMotion ? 340 : Math.round(BUILD_LOOP_MS * 1.52);
+      stageTimers.push(setTimeout(() => applyPhase("drop"), bootDur));
+      stageTimers.push(setTimeout(() => applyPhase("build"), bootDur + dropDur));
+      stageTimers.push(setTimeout(() => applyPhase("snap"), bootDur + dropDur + buildDur));
+    }
+
+    function tick(now) {
+      const dt = Math.min(50, now - lastFrameTime);
+      lastFrameTime = now;
+
+      const loaderPalette = getPalette(currentTheme);
+      const stagePalette = getPalette("dark");
+
+      if (!loadPaused && !reducedMotion) {
+        loaderPhaseMs = (loaderPhaseMs + dt) % 4400;
+      }
+      const loadPose = reducedMotion
+        ? { wx: 0, wy: 1, theta: 0, zOrange: 1 }
+        : sampleSwapCycle(loaderPhaseMs / 4400);
+
+      document.getElementById("loaderBorderless").innerHTML = renderAssembly({
+        ...loadPose, scale: 21.5, ox: 64, oy: 84, palette: loaderPalette
+      });
+      document.getElementById("loaderFramedInner").innerHTML = renderAssembly({
+        ...loadPose, scale: 16.5, ox: 64, oy: 74, palette: loaderPalette
+      });
+      document.getElementById("loaderMicro").innerHTML = renderAssembly({
+        ...loadPose, scale: 22.5, ox: 64, oy: 84, palette: loaderPalette
+      });
+
+      const elapsed = now - phaseStartTime;
+      let positions = STUDIO_BLOCKS.map(b => b.home);
+      let sweepProgress = null;
+
+      if (currentPhase === "boot") {
+        positions = STUDIO_BLOCKS.map(b => b.home);
+      } else if (currentPhase === "drop") {
+        const res = reducedMotion
+          ? { positions: STUDIO_BLOCKS.map(b => b.dispersed) }
+          : sampleDisperse(elapsed);
+        positions = res.positions;
+      } else if (currentPhase === "build") {
+        const u = (elapsed % BUILD_LOOP_MS) / BUILD_LOOP_MS;
+        const res = reducedMotion
+          ? { positions: STUDIO_BLOCKS.map(b => b.home), sub: "agent.assemble", sweepProgress: null }
+          : sampleBuildLoop(u);
+        positions = res.positions;
+        sweepProgress = res.sweepProgress;
+        document.getElementById("hudSubLabel").textContent = res.sub;
+      } else if (currentPhase === "snap") {
+        positions = STUDIO_BLOCKS.map(b => b.home);
+        sweepProgress = reducedMotion ? 1 : easeOutExpoish(Math.min(1, elapsed / 700));
+      }
+
+      document.getElementById("stageShadows").innerHTML = renderGroundShadows(
+        positions, STAGE_SCALE, STAGE_OX, STAGE_OY
+      );
+      document.getElementById("stageMarkRoot").innerHTML = renderStudioBlocks(
+        positions, STAGE_SCALE, STAGE_OX, STAGE_OY, stagePalette, sweepProgress
+      );
+
+      requestAnimationFrame(tick);
+    }
+
+    document.getElementById("toggleThemeBtn").addEventListener("click", () => {
+      currentTheme = currentTheme === "dark" ? "light" : "dark";
+      renderStaticUI();
+    });
+
+    document.getElementById("toggleMotionBtn").addEventListener("click", (e) => {
+      reducedMotion = !reducedMotion;
+      e.target.textContent = reducedMotion ? "Movimiento: Reducido" : "Movimiento: Normal";
+    });
+
+    document.getElementById("pauseLoadBtn").addEventListener("click", (e) => {
+      loadPaused = !loadPaused;
+      e.target.textContent = loadPaused ? "Reanudar" : "Pausar";
+    });
+
+    document.getElementById("copySvgBtn").addEventListener("click", async (e) => {
+      try {
+        await navigator.clipboard.writeText(exportSvgSource);
+        e.target.textContent = "SVG copiado";
+        setTimeout(() => { e.target.textContent = "Copiar SVG"; }, 1400);
+      } catch {
+        e.target.textContent = "No disponible";
+      }
+    });
+
+    document.getElementById("replayBtn").addEventListener("click", playFullSequence);
+
+    document.querySelectorAll(".stage-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        clearStageTimers();
+        applyPhase(btn.dataset.phase);
+      });
+    });
+
+    renderStaticUI();
+    buildStudioGrid();
+    playFullSequence();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
