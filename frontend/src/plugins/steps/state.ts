@@ -9,6 +9,7 @@ import { type Doc, useStore } from "../../core/store";
 import { momentOf, paceOf, seconds, shownTurns, travel } from "./pace";
 import { heading, poseAt, windows } from "./path";
 import { idle, type MovingPart, stepProgress } from "./progress";
+import { halfHeight } from "../viewer/cameras";
 
 export interface Collision {
   part: string; part_name: string; other: string; other_name: string; depth_mm: number; volume_mm3: number; at: Vec3; phase: number; distance_to_go_mm: number;
@@ -105,7 +106,7 @@ function follow(step: Step) {
     if (Math.abs(from[k]!) > 1e-6 && side * from[k]! < 0.2 * Math.abs(from[k]!)) dir.setComponent(k, Math.sign(from[k]!) * Math.max(Math.abs(side), 0.5)).normalize();
   }
   // La tarjeta tapa la esquina de arriba a la izquierda: el centro se corre un poco hacia el lado libre.
-  const { clientWidth: w, clientHeight: h } = scene.three.canvas, card = w > 560 ? 150 : 0, half = ((now.fov ?? 35) * Math.PI) / 360;
+  const { clientWidth: w, clientHeight: h } = scene.three.canvas, card = w > 560 ? 150 : 0, half = Math.atan(halfHeight(now.fov ?? 35, w / Math.max(h, 1)));
   const distance = (radius * 1.12) / Math.sin(Math.min(half, Math.atan(Math.tan(half) * Math.max((w - card) / Math.max(h, 1), 0.1))));
   const right = dir.clone().cross(new Vector3(0, 0, 1)).normalize().negate();
   target.addScaledVector(right, (-card * distance * Math.tan(half)) / Math.max(h, 1));

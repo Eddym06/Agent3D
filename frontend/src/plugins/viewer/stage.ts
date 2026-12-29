@@ -6,7 +6,7 @@ import type { Camera, Part, Pose, Selection, Session } from "../../core/contract
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
 import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { Doc } from "../../core/store";
-import { blendCamera, CameraRig, fitBox, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
+import { blendCamera, CameraRig, fitBox, halfHeight, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
 import { buildReflections, environment } from "./environments";
 import { explodeOffsets, type Offset, stagger } from "./explode";
 import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
@@ -970,7 +970,7 @@ export class Stage implements SceneApi {
     at.phi = Math.min(Math.max(at.phi - (tilt * Math.PI) / 180, 1e-3), Math.PI - 1e-3);
     at.radius = Math.min(Math.max(at.radius / zoom, this.rig.controls.minDistance), this.rig.controls.maxDistance);
     const v = new Vector3().setFromSpherical(at), back = new Vector3(v.x, -v.z, v.y), side = new Vector3(0, 0, 1).cross(back).normalize(), above = back.clone().normalize().cross(side);
-    const reach = at.radius * Math.tan((c.fov * Math.PI) / 360) * 2;
+    const reach = at.radius * halfHeight(c.fov, this.host.clientWidth / Math.max(this.host.clientHeight, 1)) * 2;
     target.addScaledVector(side, right * reach).addScaledVector(above, up * reach);
     void this.moveTo({ ...c, position: target.clone().add(back).toArray(), target: target.toArray() }, 0);
   }

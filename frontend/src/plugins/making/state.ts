@@ -7,6 +7,7 @@ import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { useSteps } from "../steps/state";
 import { type Piece, Show } from "./show";
+import { verticalFov } from "../viewer/cameras";
 
 const REST = 0.7;
 
@@ -75,7 +76,7 @@ export function draw(dt: number) { const s = get(); tail = show?.draw(s.index, s
 function follow(ms: number = DUR.camera * 1.2) {
   const scene = getScene();
   if (!scene || !show) return;
-  const { clientWidth: w, clientHeight: h } = scene.three.canvas, to = show.look(get().index, scene.camera().fov ?? 35, w / Math.max(h, 1));
+  const { clientWidth: w, clientHeight: h } = scene.three.canvas, aspect = w / Math.max(h, 1), to = show.look(get().index, verticalFov(scene.camera().fov ?? 35, aspect), aspect);
   if (to) void scene.flyTo(to, ms);
 }
 

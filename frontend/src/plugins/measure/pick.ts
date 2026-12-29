@@ -3,6 +3,7 @@ import { Vector3 } from "three";
 import type { PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { EntityRef } from "../../core/contract.gen";
 import type { Doc } from "../../core/store";
+import { halfHeight } from "../viewer/cameras";
 
 export interface EdgeShape { id: string; kind: string; line: number[]; center: Vec3 | null; closed: boolean }
 export type Use = "surface" | "axis" | "center";
@@ -48,9 +49,9 @@ export function closest(edges: EdgeShape[], p: Vec3, vertex: number, edge: numbe
 
 /** mm que ocupa un píxel a la distancia de un punto. */
 export function millimetres(scene: SceneApi, at: Vec3): number {
-  const c = scene.camera(), h = scene.three.canvas.clientHeight || 1, eye = new Vector3(...(c.position as Vec3)), way = new Vector3(...(c.target as Vec3)).sub(eye);
+  const c = scene.camera(), canvas = scene.three.canvas, h = canvas.clientHeight || 1, eye = new Vector3(...(c.position as Vec3)), way = new Vector3(...(c.target as Vec3)).sub(eye);
   const deep = c.projection === "orthographic" ? way.length() : Math.max(new Vector3(...at).sub(eye).dot(way.normalize()), 1e-3);
-  return (2 * deep * Math.tan(((c.fov ?? 35) * Math.PI) / 360)) / h;
+  return (2 * deep * halfHeight(c.fov ?? 35, (canvas.clientWidth || h * 1.6) / h)) / h;
 }
 
 /** Con Alt solo se miran caras. */

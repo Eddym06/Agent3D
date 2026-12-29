@@ -10,6 +10,12 @@ export const VIEWS: Record<ViewName, [number, number, number]> = {
   iso: [1, -1.25, 0.85], front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], top: [0, -1e-4, 1], bottom: [0, -1e-4, -1],
 };
 
+/** Las cámaras guardadas y los encuadres se piensan apaisados. Más estrecho que esto, se conserva el ancho visible y se ve más alto. */
+const NARROW = 1.1;
+/** Tangente de medio ángulo vertical con esa proporción de pantalla. */
+export const halfHeight = (fov: number, aspect: number) => Math.tan((fov * Math.PI) / 360) * Math.max(1, NARROW / aspect);
+export const verticalFov = (fov: number, aspect: number) => (Math.atan(halfHeight(fov, aspect)) * 360) / Math.PI;
+
 /** Coloca una cámara a partir del contrato. En ortográfica, el alto visible es el que tendría la perspectiva en el objetivo. */
 export function applyCamera(cam: ViewCamera, c: Camera, aspect: number, scene: Sphere) {
   cam.up.set(...c.up);
@@ -17,10 +23,10 @@ export function applyCamera(cam: ViewCamera, c: Camera, aspect: number, scene: S
   cam.lookAt(...c.target);
   const distance = Math.max(cam.position.distanceTo(new Vector3(...c.target)), 1e-4);
   if (cam instanceof PerspectiveCamera) {
-    cam.fov = c.fov;
+    cam.fov = verticalFov(c.fov, aspect);
     cam.aspect = aspect;
   } else {
-    const h = distance * Math.tan((c.fov * Math.PI) / 360);
+    const h = distance * halfHeight(c.fov, aspect);
     cam.top = h; cam.bottom = -h; cam.left = -h * aspect; cam.right = h * aspect; cam.zoom = 1;
   }
   setDepth(cam, distance, scene);
@@ -50,7 +56,7 @@ export function fitBox(box: Box3, dir: Vector3, fov: number, aspect: number, ort
   const right = new Vector3(0, 0, 1).cross(back);
   if (right.lengthSq() < 1e-10) right.set(1, 0, 0);
   right.normalize();
-  const up = back.clone().cross(right), tan = Math.tan((fov * Math.PI) / 360), v = new Vector3();
+  const up = back.clone().cross(right), tan = halfHeight(fov, aspect), v = new Vector3();
   let distance = 0;
   for (let i = 0; i < 8; i++) {
     v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(center);
@@ -94,11 +100,11 @@ export class CameraRig {
     }
     const distance = this.distance;
     if (cam instanceof OrthographicCamera) {
-      const h = distance * Math.tan((this.fov * Math.PI) / 360);
+      const h = distance * halfHeight(this.fov, this.aspect);
       cam.top = h; cam.bottom = -h; cam.left = -h * this.aspect; cam.right = h * this.aspect;
     } else {
       cam.aspect = this.aspect;
-      cam.fov = this.fov;
+      cam.fov = verticalFov(this.fov, this.aspect);
     }
     setDepth(cam, distance, this.sphere);
   }
