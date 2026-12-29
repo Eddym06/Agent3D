@@ -880,8 +880,10 @@ class Cycle:
 
     REST, SPIN = 0.5, 4.0  # s: parada entre dos movimientos, y lo que se deja girando lo que gira sin parar
 
-    def __init__(self, buttons: list[DemoButton]) -> None:
-        ways = [(b, back, steps) for b in buttons if not any(s.do == "pull" for s in [*b.steps, *b.back])
+    def __init__(self, buttons: list[DemoButton], live: Live | None = None) -> None:
+        """Con `live` se deja fuera lo que ahora no se puede accionar, como una junta entre piezas que ya van unidas."""
+        moves = lambda s: s.do != "pull" and (live is None or (s.joint in live.jm and live.jm[s.joint].actuator >= 0))  # noqa: E731
+        ways = [(b, back, steps) for b in buttons if all(moves(s) for s in [*b.steps, *b.back])
                 for back, steps in ((False, b.steps), (True, b.back)) if steps]
         self.steps = [(b, back, s, n == len(steps) - 1) for b, back, steps in ways for n, s in enumerate(steps)]
         # Si lo único que hace es girar, no se para: gira.
@@ -889,7 +891,8 @@ class Cycle:
         self.at, self.until, self.playing = 0, 0.0, False
 
     def play(self, live: Live) -> None:
-        self.playing, self.until = True, 0.0
+        if not self.playing:  # Pedirlo dos veces no se salta el movimiento en curso
+            self.playing, self.until = True, 0.0
 
     def pause(self, live: Live) -> None:
         """Se queda donde está, sujeto, y sigue desde ahí."""
@@ -925,7 +928,7 @@ def demo_press(ctx: Context, p: PressParams) -> dict[str, Any]:
         raise A3DError("demo_closed", "No hay ninguna demo abierta.", status=409, hint="Ábrela con scenes.demo.")
     d = DemoData.model_validate(_get(live.doc if live.staging.scene in demos(live.doc) else ctx.doc, live.staging.scene)["data"])
     if p.play is not None:
-        cycle = live.cycle or Cycle(d.buttons)
+        cycle = live.cycle or Cycle(d.buttons, live)
         if not cycle.steps:
             raise A3DError("nothing_to_play", "Este diseño no tiene ningún movimiento propio que enseñar.", status=409,
                            hint="Dale juntas móviles, o añade botones con scenes.demo_edit.")

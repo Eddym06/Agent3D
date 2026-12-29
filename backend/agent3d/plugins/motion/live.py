@@ -51,6 +51,7 @@ EFFORT = {"r": 5.0, "t": 300.0}  # N·m y N: tope de una junta accionada si su m
 SCREW = 1500.0  # N que transmite como mucho una rosca de escena antes de patinar
 LINK_STEPS = 5  # pasos de física entre dos llamadas a los acoplamientos
 _open: weakref.WeakKeyDictionary[Any, Live] = weakref.WeakKeyDictionary()
+_asked: weakref.WeakKeyDictionary[Any, int] = weakref.WeakKeyDictionary()  # cuántas veces se ha pedido encenderla
 
 
 @dataclass
@@ -158,6 +159,8 @@ class Live:
         self.viewers = 0
         self.paused = False
         self.ended: str | None = None
+        self.turn_asked = 0  # qué petición de encendido fue: una más vieja que acabe tarde no la sustituye
+        self.applying = False  # las piezas se están dejando como en vivo: el cambio de diseño es suyo
         self.broken: str | None = None
         self.grips: dict[Actor, Grip] = {}
         self.drives: dict[str, Drive] = {}
@@ -306,7 +309,7 @@ class Live:
                 if self.project.shared:
                     self.outdated = True  # Con varias IA, el cambio de una no apaga la prueba de otra: sigue con el diseño con que empezó
                 else:
-                    self.end("changed")
+                    self.end("applied" if self.applying else "changed")
 
     def end(self, reason: str) -> None:
         with self.cond:
@@ -361,7 +364,7 @@ class Live:
                 c = self.pairs.setdefault(key, {"peak": f, "at": t, "first": t, "last": t, "steps": 1, "sum": f})
                 c["last"] = t
         for key, c in self.pairs.items():
-            if key not in self.resting and t - c["last"] < 2 * STEP and c["steps"]:
+            if "false" not in c and key not in self.resting and t - c["last"] < 2 * STEP and c["steps"]:
                 self.resting[key] = c["sum"] / c["steps"]
 
     def _advance(self, steps: int) -> None:
@@ -704,6 +707,8 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
     from .run import _lowest
 
     doc, store, job, app = ctx.doc, ctx.geometry, ctx.job, ctx.app
+    with app.bus.lock:
+        mine = _asked[app] = _asked.get(app, 0) + 1
     project = app.project
     staging = stage(doc) if stage else None
     linked = bool(staging and staging.links)  # Un acoplamiento tiene sentido aunque no haya nada que mover.
@@ -738,9 +743,13 @@ def launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | 
         if app.project is not project or (not project.shared and _place_key(app.project.document) != _place_key(doc)):
             raise A3DError("project_changed", "El diseño cambió mientras se preparaba.", hint="Vuelve a intentarlo.")
         old = _open.get(app)
+        if old and old.turn_asked > mine:
+            raise A3DError("live_replaced", "Mientras se preparaba se encendió otra física en vivo, que es la que sigue.", status=409,
+                           hint="Usa la que está en marcha o enciéndela otra vez.")
         if old:
             old.end("replaced")
         live = _open[app] = Live(app, doc, built, notes, active, staging)
+        live.turn_asked = mine
         if not staging and app.project.session.mode not in LIVE_BENCHES and app.project.session.mode == ctx.session.mode:
             # Quien la empieza suele ser la IA: quien mira tiene que verla, salvo que se haya ido a otra cosa mientras tanto.
             session = app.project.session.model_copy(deep=True)
@@ -879,7 +888,9 @@ def live_apply(ctx: Context) -> dict[str, Any]:
         if pid in ctx.doc.parts:
             ctx.doc.parts[pid].pose = Pose(position=tuple(q[:3].tolist()), quat=tuple(q[3:].tolist()))
     refresh_values(ctx.doc)
-    live.end("applied")
+    # Se cierra cuando el cambio ya está guardado: si se rechaza o hay que repetirlo, las piezas siguen en vivo.
+    live.applying = True
+    ctx.emit("motion.applied", {"live": live.id})
     return {"parts": len(live.b.parts)}
 
 
@@ -931,6 +942,12 @@ def setup(app: Any) -> None:
     from . import warm
 
     warm.install(app)
+
+    def applied(event: Any) -> None:
+        if event.type == "motion.applied" and (live := _open.get(app)) and live.id == event.data["live"]:
+            live.end("applied")
+
+    app.hub.listen(applied)
 
     def close() -> None:
         if live := _open.get(app):

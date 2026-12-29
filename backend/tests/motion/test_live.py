@@ -196,3 +196,51 @@ def test_a_motor_wakes_what_was_still(rt, add, run, live):
     run("motion.live_read", seconds=1.5)
     out = run("motion.live_drive", joint=joint, value=0, seconds=1.0)
     assert out["joints"][0]["value"] == pytest.approx(0, abs=1.5)
+
+
+def test_an_older_start_does_not_replace_a_newer_one(rt, add, run, live, monkeypatch):
+    """La IA lo pide, tarda, y mientras alguien abre otra: la primera, al acabar, no puede quitarle la suya."""
+    import threading
+
+    from agent3d.plugins.motion import live as module
+
+    add("p_a", Box(10, 10, 10), pos=(0, 0, 5))
+    real, waiting, go, first = module.convex_parts, threading.Event(), threading.Event(), []
+
+    def slow(*args, **kwargs):
+        if not first:
+            first.append(1)
+            waiting.set()
+            go.wait(30)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, "convex_parts", slow)
+    old = run("motion.live_start")
+    assert waiting.wait(10)
+    newer = live()["live"]
+    go.set()
+    info = rt.jobs.wait(old.id, 60)
+    assert info.status == "failed" and info.error["code"] == "live_replaced"
+    assert run("motion.live_read")["live"] == newer
+
+
+def test_leaving_the_parts_as_they_are_survives_someone_elses_change(rt, add, run, live, monkeypatch):
+    """Otro cambia algo justo entonces y el comando se repite: antes la física ya se había cerrado y se perdía la postura."""
+    from agent3d.plugins.motion import live as module
+
+    add("p_a", Box(40, 40, 40), pos=(0, 0, 20))
+    live()
+    run("motion.live_pull", part="p_a", by=[0, 0, 100], seconds=1, hold=True)
+    real, times = module.refresh_values, []
+
+    def meddle(doc):
+        times.append(1)
+        if len(times) == 1:
+            rt.edit("Nombre", lambda d: setattr(d.parts["p_a"], "name", "Otro"))
+        return real(doc)
+
+    monkeypatch.setattr(module, "refresh_values", meddle)
+    run("motion.live_apply")
+    part = rt.project.document.parts["p_a"]
+    assert len(times) == 2 and part.name == "Otro" and part.pose.position[2] > 100
+    assert rt not in _open
