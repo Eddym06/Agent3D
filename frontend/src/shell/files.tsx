@@ -64,7 +64,9 @@ export async function openPath(path: string) {
   const handler = registry.files.find((h) => h.openPath && h.extensions.some((x) => path.toLowerCase().endsWith(x)));
   if (handler) return void (await handler.openPath!(path));
   await guarded((discard) => /\.a3d$/i.test(path)
-    ? run("project.open", { path, discard })
+    ? run<{ damaged?: string[]; note?: string }>("project.open", { path, discard }).then((r) => {
+      if (r?.damaged?.length) useStore.getState().toast({ kind: "error", message: t("files.damaged", { what: r.damaged.join(", ") }), hint: t("files.damagedHint") });
+    })
     : runJob("import.step", { path, discard }).catch(() => undefined));
 }
 
