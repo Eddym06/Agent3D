@@ -416,11 +416,13 @@ def propose(ctx: Context, language: str, where: str = "workshop") -> DemoData:
     if grounded:
         low = _sweep(doc, baker, mech, grounded)
         rise = max(float(np.clip((hi - lo).max() * 0.16, 18, 60)), float(lo[2]) - low + 6)
-        base_lo, base_hi = _footprint(baker, grounded, float(lo[2]))
+        base_lo, base_hi, base_z = _footprint(baker, grounded)
         inset = min(6.0, float((base_hi - base_lo).min()) * 0.08)
         size = np.maximum(base_hi - base_lo - 2 * inset, 12)
+        if base_z > float(lo[2]) + 1:  # Algo cuelga más abajo que la base, como unas ruedas: un pie estrecho les deja sitio para girar.
+            size = np.maximum(size / 2, 12)
         table = float(lo[2]) - rise
-        block = DemoBlock(position=(*((base_lo + base_hi) / 2).round(1).tolist(), round(table, 2)), size=(*size.round(1).tolist(), round(rise, 2)))
+        block = DemoBlock(position=(*((base_lo + base_hi) / 2).round(1).tolist(), round(table, 2)), size=(*size.round(1).tolist(), round(base_z - table, 2)))
     middle, span = ((lo + hi) / 2)[:2].round(1).tolist(), (hi - lo)[:2]
     center = (middle[0], middle[1])
     on, bench = place.surface(span)
@@ -470,7 +472,10 @@ def _joints(doc: Document, mech: Mechanism, say: dict[str, str], buttons: list[D
     motors = [j for j in free if j.motor]
     volume = lambda j: doc.geometries[doc.parts[j.child].geometry].volume  # noqa: E731
     # En un lazo, una sola junta arrastra a las demás: accionar dos a la vez lo bloquearía.
-    chosen = (motors or sorted(free, key=volume, reverse=True))[:1 if mech.cuts else 3]
+    # Y ha de ser una que salga de la bancada: en una dirección de coche, la rueda es lo más grande pero no arrastra nada.
+    grounded = set(mech.bodies[WORLD])
+    loose = lambda j: bool(mech.cuts) and j.parent is not None and j.parent not in grounded and j.child not in grounded  # noqa: E731
+    chosen = (motors or sorted(free, key=lambda j: (loose(j), -volume(j))))[:1 if mech.cuts else 3]
     for n, j in enumerate(chosen):
         spins, lim = DOFS[j.type][0] == "r", limits_of(j)[0]
         effort = (j.motor.max_force if j.motor else None) or EFFORT["r" if spins else "t"]
@@ -524,15 +529,16 @@ def _sweep(doc: Document, baker: Baker, mech: Mechanism, grounded: set[str]) -> 
     return low
 
 
-def _footprint(baker: Baker, grounded: set[str], z: float) -> tuple[np.ndarray, np.ndarray]:
-    """Rectángulo en el que el conjunto se apoya."""
+def _footprint(baker: Baker, grounded: set[str]) -> tuple[np.ndarray, np.ndarray, float]:
+    """Rectángulo en el que el conjunto se apoya, y su altura. La base no siempre es lo más bajo: en un eje de coche lo son las ruedas."""
     rows = []
     for p in grounded:
         m = baker.home[baker.index[p]]
-        q = baker.points(p) @ m[:3, :3].T + m[:3, 3]
-        rows.append(q[q[:, 2] < z + 4][:, :2])
+        rows.append(baker.points(p) @ m[:3, :3].T + m[:3, 3])
     q = np.vstack(rows)
-    return q.min(axis=0), q.max(axis=0)
+    z = float(q[:, 2].min())
+    q = q[q[:, 2] < z + 4][:, :2]
+    return q.min(axis=0), q.max(axis=0), z
 
 
 # --- Comandos -----------------------------------------------------------------------------------
