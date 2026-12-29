@@ -1,0 +1,47 @@
+{
+ "_nota": "Todo se baja de sus autores, sin copia nuestra. GCC es GPL-3.0 con excepción; el soporte, LGPL-2.1, con el Pico SDK de Raspberry Pi (BSD-3). Se recorta en el equipo y ningún archivo se modifica. `bootrom.ts` es la memoria de arranque del chip, BSD-3.",
+ "index": "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json",
+ "disk_mb": 520,
+ "emulator": {
+  "version": "1.4.4",
+  "license": "MIT",
+  "package": {
+   "to": "",
+   "url": "https://registry.npmjs.org/rp2040js/-/rp2040js-1.4.4.tgz",
+   "size": 115486,
+   "sha256": "da6786cb2e84a9e8006d611d048f77dc0212b40807e62b5b2f2a861aa2f64b3f"
+  },
+  "bootrom": {
+   "to": "",
+   "url": "https://raw.githubusercontent.com/wokwi/rp2040js/f9becba867f6d7afbf99551270cc9a2e841742eb/demo/bootrom.ts",
+   "size": 50364,
+   "sha256": "99f8a1f813ce3aa9415884de3fb6c5b962d3c6fa0394b05413ad3c7b3c39ec62"
+  }
+ },
+ "parts": [
+  {
+   "to": "tools/pqt-gcc/5.0.0-9576866",
+   "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/5.0.0/x86_64-w64-mingw32.arm-none-eabi-78c24be.260719.zip",
+   "size": 130142209,
+   "sha256": "ecdc402f54d92cb44cd5d3b0dee89d51922e799d7fa5ead90fc74cabd95ed9ad"
+  },
+  {
+   "to": "tools/pqt-picotool/5.0.0-9576866",
+   "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/5.0.0/x86_64-w64-mingw32.picotool-6f6458d.260719.zip",
+   "size": 1270393,
+   "sha256": "c5d8f1b4ea345b67464402561b5b5ea36bc62962f051bc4d5245c0ca888126cd"
+  },
+  {
+   "to": "tools/pqt-python3/1.0.1-base-3a57aed-1",
+   "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/1.0.1-base/python3-3.7.2.post1-embed-win32v2a.zip",
+   "size": 6428926,
+   "sha256": "f57cb2daf86176d2929e7c58990c2ac32554e3219d454dcac10e464ddda35bf2"
+  },
+  {
+   "to": "hardware/rp2040/6.5.0",
+   "url": "https://github.com/earlephilhower/arduino-pico/releases/download/6.5.0/rp2040-6.5.0.zip",
+   "size": 133847409,
+   "sha256": "87c6437523300457c18ccfa915142386497e7a05f8357dc9fcba328a4c413d21"
+  }
+ ]
+}

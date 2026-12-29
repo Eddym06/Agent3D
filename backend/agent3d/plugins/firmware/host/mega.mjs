@@ -1,12 +1,12 @@
-// ATmega2560 de la Arduino Mega 2560 sobre avr8js 0.21.1. El núcleo ya trae los puertos A..L, el contador de
+// ATmega2560 de la Arduino Mega 2560 sobre avr8js 0.21.1, y base del ATmega32U4 de `leonardo.mjs`. El núcleo ya trae los puertos A..L, el contador de
 // 22 bits y ELPM; aquí se le dan sus direcciones de la Mega, sus seis temporizadores, sus cuatro USART, el ADC de
 // 16 canales, TWI y SPI, y no se toca nada dentro de node_modules.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 
 const {
-  CPU, avrInstruction, AVRIOPort, AVRTimer, AVRADC, AVRUSART, AVRTWI, AVRSPI,
-  ADCMuxInputType, ADCReference, spiConfig, twiConfig,
+  CPU, avrInstruction, AVREEPROM, AVRIOPort, AVRTimer, AVRADC, AVRUSART, AVRTWI, AVRSPI,
+  ADCMuxInputType, ADCReference, eepromConfig, spiConfig, twiConfig,
 } = createRequire(new URL("../../../../../frontend/package.json", import.meta.url))("avr8js");
 
 /** Tabla de pines comprobada con `variants/mega/pins_arduino.h` del núcleo arduino:avr 1.8.x. */
@@ -15,13 +15,12 @@ export const HZ = 16_000_000;
 export const PER_US = HZ / 1e6;
 export const FLASH_BYTES = 256 * 1024;
 const DATA_BYTES = 0x2200; // 512 de registros y E/S + 8 KiB de SRAM (la Mega direcciona hasta 0x21FF)
-const SRAM_ARG = DATA_BYTES - 0x100; // avr8js suma 0x100 por los registros
 const STATES = ["low", "high", "input", "pullup"];
 const RX_PINS = { D0: 0, D19: 1, D17: 2, D15: 3 };
 
-const noInts = () => new Array(8).fill(null);
-const extInt = (index, eicr, iscOffset, interrupt) => ({ EICR: eicr, EIMSK: 0x3d, EIFR: 0x3c, index, iscOffset, interrupt });
-const pcint = (pcie, pcmsk, wordAddress) => ({ PCIE: pcie, PCICR: 0x68, PCIFR: 0x3b, PCMSK: pcmsk, pinChangeInterrupt: wordAddress, mask: 0xff, offset: 0 });
+export const noInts = () => new Array(8).fill(null);
+export const extInt = (index, eicr, iscOffset, interrupt) => ({ EICR: eicr, EIMSK: 0x3d, EIFR: 0x3c, index, iscOffset, interrupt });
+export const pcint = (pcie, pcmsk, wordAddress) => ({ PCIE: pcie, PCICR: 0x68, PCIFR: 0x3b, PCMSK: pcmsk, pinChangeInterrupt: wordAddress, mask: 0xff, offset: 0 });
 
 const portDInts = noInts();
 Object.assign(portDInts, [extInt(0, 0x69, 0, 2), extInt(1, 0x69, 2, 4), extInt(2, 0x69, 4, 6), extInt(3, 0x69, 6, 8)]);
@@ -44,9 +43,9 @@ const PORT_CONFIGS = {
   L: { PIN: 0x109, DDR: 0x10a, PORT: 0x10b, externalInterrupts: noInts() },
 };
 
-const DIV_8 = { 0: 0, 1: 1, 2: 8, 3: 64, 4: 256, 5: 1024, 6: 0, 7: 0 };
+export const DIV_8 = { 0: 0, 1: 1, 2: 8, 3: 64, 4: 256, 5: 1024, 6: 0, 7: 0 };
 const DIV_2 = { 0: 0, 1: 1, 2: 8, 3: 32, 4: 64, 5: 128, 6: 256, 7: 1024 };
-const timerBase = { TOV: 1, OCFA: 2, OCFB: 4, OCFC: 0, TOIE: 1, OCIEA: 2, OCIEB: 4, OCIEC: 0 };
+export const timerBase = { TOV: 1, OCFA: 2, OCFB: 4, OCFC: 0, TOIE: 1, OCIEA: 2, OCIEB: 4, OCIEC: 0 };
 
 // Los números de interrupción de avr8js son la dirección en palabras de la tabla de vectores (vector × 2).
 const TIMER_CONFIGS = [
@@ -85,13 +84,20 @@ const adcChannels = {};
 for (let i = 0; i < 8; i++) adcChannels[i] = { type: ADCMuxInputType.SingleEnded, channel: i };
 for (let i = 0; i < 8; i++) adcChannels[0x20 + i] = { type: ADCMuxInputType.SingleEnded, channel: 8 + i };
 
+const MEGA = {
+  pins: MEGA_PINS, data: DATA_BYTES, ports: PORT_CONFIGS, timers: TIMER_CONFIGS, usarts: USART_CONFIGS, rx: RX_PINS, usb: 0, twi: 78, spi: 48,
+  adc: { interrupt: 58, count: 16, channels: adcChannels, references: [ADCReference.AREF, ADCReference.AVCC, ADCReference.Internal1V1, ADCReference.Internal2V56] },
+  analog: Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`A${i}`, i])),
+};
+
 export class MegaChip {
-  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, onSpi = () => 0, i2c = new Map() } = {}) {
-    Object.assign(this, { onPin, onSerial, onUart, onPort, onSpi, i2c, typed: [] });
+  constructor({ onPin = () => {}, onSerial = () => {}, onUart = () => {}, onPort = () => {}, onSpi = () => 0, i2c = new Map(), eeprom } = {}, chip = MEGA) {
+    Object.assign(this, { onPin, onSerial, onUart, onPort, onSpi, i2c, eeprom, chip, typed: [] });
+    this.analogPins = Object.fromEntries(Object.entries(chip.analog).map(([pin, channel]) => [channel, pin]));
     this.pinInfo = {};
     this.portPins = {};
-    for (const letter of Object.keys(PORT_CONFIGS)) this.portPins[letter] = new Array(8).fill(null);
-    for (const [name, info] of Object.entries(MEGA_PINS)) {
+    for (const letter of Object.keys(chip.ports)) this.portPins[letter] = new Array(8).fill(null);
+    for (const [name, info] of Object.entries(chip.pins)) {
       this.pinInfo[name] = info;
       this.portPins[info.port][info.bit] = name;
     }
@@ -100,9 +106,9 @@ export class MegaChip {
   /** Arranca desde cero con el programa en flash. */
   load(flashBytes) {
     const bytes = flashBytes.buffer.slice(flashBytes.byteOffset, flashBytes.byteOffset + flashBytes.byteLength);
-    const cpu = (this.cpu = new CPU(new Uint16Array(bytes), SRAM_ARG));
+    const cpu = (this.cpu = new CPU(new Uint16Array(bytes), this.chip.data - 0x100));
     this.ports = {};
-    for (const [letter, config] of Object.entries(PORT_CONFIGS)) {
+    for (const [letter, config] of Object.entries(this.chip.ports)) {
       const port = new AVRIOPort(cpu, config);
       this.ports[letter] = port;
       port.addListener((value, before) => {
@@ -114,22 +120,22 @@ export class MegaChip {
         this.onPort();
       });
     }
-    this.timers = TIMER_CONFIGS.map((config) => this.#addTimer(cpu, config));
-    this.usarts = USART_CONFIGS.map((config) => new AVRUSART(cpu, config, HZ));
+    this.timers = this.chip.timers.map((config) => this.#addTimer(cpu, config));
+    this.usarts = this.chip.usarts.map((config) => new AVRUSART(cpu, config, HZ));
     for (const [port, usart] of this.usarts.entries()) {
-      // Solo el 0 llega al USB; los demás salen por sus pines
-      usart.onByteTransmit = (byte) => (port ? this.onUart(port, String.fromCharCode(byte), this.now()) : this.onSerial(String.fromCharCode(byte), this.now()));
+      // En la Mega el 0 llega al USB; los demás salen por sus pines
+      usart.onByteTransmit = (byte) => (port !== this.chip.usb ? this.onUart(this.chip.usb === 0 ? port : port + 1, String.fromCharCode(byte), this.now()) : this.onSerial(String.fromCharCode(byte), this.now()));
       usart.onRxComplete = () => this.#feed();
     }
     this.adc = new AVRADC(cpu, {
-      ADMUX: 0x7c, ADCSRA: 0x7a, ADCSRB: 0x7b, ADCL: 0x78, ADCH: 0x79, DIDR0: 0x7e, adcInterrupt: 58,
-      numChannels: 16, muxInputMask: 0x27, muxChannels: adcChannels,
-      adcReferences: [ADCReference.AREF, ADCReference.AVCC, ADCReference.Internal1V1, ADCReference.Internal2V56],
+      ADMUX: 0x7c, ADCSRA: 0x7a, ADCSRB: 0x7b, ADCL: 0x78, ADCH: 0x79, DIDR0: 0x7e, adcInterrupt: this.chip.adc.interrupt,
+      numChannels: this.chip.adc.count, muxInputMask: 0x27, muxChannels: this.chip.adc.channels, adcReferences: this.chip.adc.references,
     });
-    this.twi = new AVRTWI(cpu, { ...twiConfig, twiInterrupt: 78 }, HZ);
+    this.twi = new AVRTWI(cpu, { ...twiConfig, twiInterrupt: this.chip.twi }, HZ);
     this.twi.eventHandler = this.#bus();
-    const spi = (this.spi = new AVRSPI(cpu, { ...spiConfig, spiInterrupt: 48 }, HZ));
+    const spi = (this.spi = new AVRSPI(cpu, { ...spiConfig, spiInterrupt: this.chip.spi }, HZ));
     spi.onByte = (value) => { const back = this.onSpi(value); cpu.addClockEvent(() => spi.completeTransfer(back), spi.transferCycles); };
+    if (this.eeprom) new AVREEPROM(cpu, this.eeprom, { ...eepromConfig, eepromReadyInterrupt: 60 });
     this.typed = [];
   }
 
@@ -175,10 +181,8 @@ export class MegaChip {
   }
 
   setAnalog(pin, millivolts) {
-    let channel;
-    if (typeof pin === "string" && pin.startsWith("A")) channel = Number(pin.slice(1));
-    else if (typeof pin === "string" && pin.startsWith("D")) channel = Number(pin.slice(1)) - 54;
-    if (Number.isInteger(channel) && channel >= 0 && channel < 16) this.adc.channelValues[channel] = Math.max(0, millivolts) / 1000;
+    const channel = this.chip.analog[pin];
+    if (channel !== undefined) this.adc.channelValues[channel] = Math.max(0, millivolts) / 1000;
   }
 
   mode(pin) {
@@ -193,8 +197,8 @@ export class MegaChip {
   }
 
   hear(pin, byte, baud) {
-    if (!(pin in RX_PINS)) return false;
-    const usart = this.usarts[RX_PINS[pin]];
+    if (!(pin in this.chip.rx)) return false;
+    const usart = this.usarts[this.chip.rx[pin]];
     if (!usart.rxEnable) return false;
     const fits = Math.abs(usart.baudRate / baud - 1) < 0.045;
     usart.writeByte(fits ? byte & 0xff : (byte * 37 + 11) & 0xff, true);

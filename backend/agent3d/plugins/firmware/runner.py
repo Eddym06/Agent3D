@@ -22,7 +22,7 @@ from typing import Any
 
 from ...core.errors import A3DError
 from ...core.runtime import REPO
-from . import esp32, tools
+from . import esp32, pico, tools
 
 HOST = Path(__file__).with_name("host")
 FRONTEND = REPO / "frontend"
@@ -64,6 +64,15 @@ def bluepill(boards: Iterable[str]) -> Path | None:
     return tools.stm_folder()
 
 
+def raspberry(boards: Iterable[str]) -> Path | None:
+    """La carpeta del emulador de la Pico, si alguna placa lo necesita."""
+    if not any(b.startswith("rp2040:") for b in boards):
+        return None
+    if not pico.emulator_ready():
+        raise A3DError("pico_missing", "Falta el emulador de Raspberry Pi Pico.", status=409, hint="Descárgalo con firmware.install_tools y pico=true, con permiso del usuario.", details={"download": pico.info()})
+    return pico.folder()
+
+
 def node() -> str:
     exe = shutil.which("node")
     if exe is None or _version(exe) < MIN_NODE:
@@ -83,7 +92,7 @@ class Host:
 
     def __init__(self, memory: int = MEMORY_MB, boards: Iterable[str] = ()) -> None:
         boards = list(boards)
-        exe, extra = node(), {"esp": espressif(boards), "stm": bluepill(boards)}
+        exe, extra = node(), {"esp": espressif(boards), "stm": bluepill(boards), "pico": raspberry(boards)}
         modules = FRONTEND / "node_modules"
         # pnpm enlaza los paquetes: hay que permitir también la carpeta real a la que apuntan.
         reads = {HOST, FRONTEND / "package.json", modules, modules.resolve(), (modules / "avr8js").resolve(), *(x for x in extra.values() if x)}

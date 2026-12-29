@@ -1,0 +1,22 @@
+{
+ "D0": {"port": "D", "bit": 2, "timer": null, "uart": "USART1_RX"},
+ "D1": {"port": "D", "bit": 3, "timer": null, "uart": "USART1_TX"},
+ "D2": {"port": "D", "bit": 1, "timer": null},
+ "D3": {"port": "D", "bit": 0, "timer": "TIMER0B", "pwm": true},
+ "D4": {"port": "D", "bit": 4, "timer": null, "adc": 8},
+ "D5": {"port": "C", "bit": 6, "timer": "TIMER3A", "pwm": true},
+ "D6": {"port": "D", "bit": 7, "timer": "TIMER4D", "pwm": true, "adc": 10},
+ "D7": {"port": "E", "bit": 6, "timer": null},
+ "D8": {"port": "B", "bit": 4, "timer": null, "adc": 11},
+ "D9": {"port": "B", "bit": 5, "timer": "TIMER1A", "pwm": true, "adc": 12},
+ "D10": {"port": "B", "bit": 6, "timer": "TIMER1B", "pwm": true, "adc": 13},
+ "D11": {"port": "B", "bit": 7, "timer": "TIMER0A", "pwm": true},
+ "D12": {"port": "D", "bit": 6, "timer": null, "adc": 9},
+ "D13": {"port": "C", "bit": 7, "timer": "TIMER4A", "pwm": true},
+ "A0": {"port": "F", "bit": 7, "timer": null, "adc": 7},
+ "A1": {"port": "F", "bit": 6, "timer": null, "adc": 6},
+ "A2": {"port": "F", "bit": 5, "timer": null, "adc": 5},
+ "A3": {"port": "F", "bit": 4, "timer": null, "adc": 4},
+ "A4": {"port": "F", "bit": 1, "timer": null, "adc": 1},
+ "A5": {"port": "F", "bit": 0, "timer": null, "adc": 0}
+}

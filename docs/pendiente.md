@@ -13,7 +13,7 @@ La licencia AGPL-3.0 está puesta y Niko-Vanetti aceptó `CONTRIBUTING.md` por e
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 26 MB en vez de 323. ESP32, S3 y C3: hecho y publicado (`compiladores-esp32-1`), de 143 a 165 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4.
+1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 26 MB en vez de 323. ESP32, S3, C3 y P4: hecho y publicado (`compiladores-esp32-1`), de 143 a 174 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4.
 2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
 3. Comparar pantalla y datos en la fresadora nueva.
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
@@ -80,7 +80,9 @@ Encargo en `docs/duet.md`. E-1 está hecho: Arduino Uno, servo y pantalla emulad
 - [ ] Señales rápidas: vías, interferencia entre pistas vecinas y redes con ramas. *Orquestador.*
 - [ ] El tirón de unos 0,1 s al encender una placa de mil piezas: preparar las combinaciones antes. *Orquestador.*
 - [ ] Que los sensores muevan el circuito analógico y que una pieza muy forzada se rompa. *Orquestador.*
-- [ ] ESP32: consumo de la placa, SPI y el ESP32-P4. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
+- [ ] Raspberry Pi Pico: la placa entera con su figura 3D; hoy está el chip suelto. *Agy, enseñando láminas antes.*
+- [ ] ESP8266 y Arduino Uno R4: sin emulador que sirva todavía (`docs/pico.md`). *Mirar de vez en cuando.*
+- [ ] ESP32: consumo de la placa y SPI. Serial2 espera a que Espressif arregle `esp-emu` (`docs/esp32.md`). *Orquestador.*
 - [ ] De Agent3D a KiCad: símbolos, huellas y proyecto creados desde nuestras fichas (K-3 a K-5 de `docs/kicad.md`). *Sin aprobar.*
 - [ ] Modelos 3D de más piezas: tiristores, compuertas y encapsulados de chip. Su simulación ya está. *El compañero, con su agy y la skill; falta escribirle el encargo.*
 - [ ] El SG90 y la LCD están propuestos en [kicad-ai-components, petición 14](https://github.com/Niko-Vanetti/kicad-ai-components/pull/14). *Falta que el compañero la acepte.*

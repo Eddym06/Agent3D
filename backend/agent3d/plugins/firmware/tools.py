@@ -1,4 +1,4 @@
-"""Los emuladores de ESP32 y de STM32: descarga con versión y sha256 fijos. No se incluyen en el repositorio.
+"""Los emuladores de ESP32, STM32 y Pico: descarga con versión y sha256 fijos. No se incluyen en el repositorio.
 
     python -m agent3d.plugins.firmware.tools        # lo deja en .tools/, que git ignora
 """
@@ -104,4 +104,6 @@ def install_stm(d: Downloads | None = None, label: str = "") -> Path:
 
 
 if __name__ == "__main__":
-    print(install(), install_stm())
+    from .pico import install_emulator
+
+    print(install(), install_stm(), install_emulator())

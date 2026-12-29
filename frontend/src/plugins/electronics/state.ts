@@ -94,10 +94,12 @@ async function job(name: string, params: object): Promise<boolean> {
       offer("esp32", (e.error.details as Missing | null)?.download);
     } else if (e.error.code === "stm32_missing") {
       offer("stm32", (e.error.details as Missing | null)?.download);
+    } else if (e.error.code === "pico_missing") {
+      offer("pico", (e.error.details as Missing | null)?.download);
     } else if (e.error.code === "compile_failed") {
       set({ tab: "errors" });
     }
-    if (!["compiler_missing", "esp32_missing", "esp32_emulator_missing", "stm32_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
+    if (!["compiler_missing", "esp32_missing", "esp32_emulator_missing", "stm32_missing", "pico_missing", "cancelled"].includes(e.error.code)) useStore.getState().toast({ kind: "error", message: e.error.message, hint: e.error.hint ?? undefined });
     return false;
   }
 }
@@ -124,9 +126,10 @@ export async function start() {
 }
 
 /** Pide permiso en la isla para bajar lo que falta. Al terminar, compila. */
-function offer(what: "uno" | "esp32" | "stm32", d: Missing["download"]) {
+function offer(what: "uno" | "esp32" | "stm32" | "pico", d: Missing["download"]) {
   const base = { command: "firmware.install_tools", done: compile };
   if (what === "stm32") ask({ ...base, params: { stm32: true }, title: t("elec.stmTitle"), note: t("elec.stmBody", { disk: d?.disk_mb ?? 0 }), items: d?.packages ?? [] });
+  else if (what === "pico") ask({ ...base, params: { pico: true }, title: t("elec.picoTitle"), note: t("elec.stmBody", { disk: d?.disk_mb ?? 0 }), items: d?.packages ?? [] });
   else if (what === "esp32") ask({ ...base, params: d?.params ?? { esp32: true }, title: t("elec.espTitle"), note: t("elec.espBody", { disk: d?.disk_mb ?? 0 }), items: d?.packages ?? [] });
   else ask({ ...base, title: t("elec.installTitle"), note: t("elec.installBody", { v: d?.version ?? "", disk: d?.disk_mb ?? 0 }), items: [{ name: t("elec.installName"), mb: d?.mb ?? 0 }] });
 }

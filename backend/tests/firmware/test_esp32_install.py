@@ -17,7 +17,7 @@ X, R = "lib/gcc/xtensa-esp-elf/14.2.0/", "riscv32-esp-elf/lib/"
 @pytest.mark.parametrize("name", [
     "bin/xtensa-esp32-elf-g++.exe", "bin/xtensa-esp32s3-elf-gcc.exe", "bin/xtensa-esp-elf-gcc-ar.exe", "lib/xtensa_esp32s3.so", "libexec/gcc/xtensa-esp-elf/14.2.0/cc1plus.exe",
     "libexec/gcc/xtensa-esp-elf/14.2.0/liblto_plugin.dll", X + "esp32/no-rtti/libgcc.a", X + "esp32/crtbegin.o", X + "include/stdint.h", "xtensa-esp-elf/lib/esp32/psram/no-rtti/libstdc++.a",
-    "xtensa-esp-elf/lib/nano.specs", "xtensa-esp-elf/include/c++/14.2.0/vector", R + "rv32imc_zicsr_zifencei/ilp32/no-rtti/libc.a", "share/licenses/picolibc/COPYING.picolibc", "share/licenses/gcc/COPYING.RUNTIME"])
+    "xtensa-esp-elf/lib/nano.specs", "xtensa-esp-elf/include/c++/14.2.0/vector", R + "rv32imc_zicsr_zifencei/ilp32/no-rtti/libc.a", R + "rv32imafc_zicsr_zifencei/ilp32f/no-rtti/libc.a", "share/licenses/picolibc/COPYING.picolibc", "share/licenses/gcc/COPYING.RUNTIME"])
 def test_what_compiling_needs_stays(name):
     assert esp32.keeps_gcc(name)
 
@@ -33,10 +33,10 @@ def test_the_rest_goes(name):
 def test_the_board_support_keeps_only_our_boards():
     keep = esp32.keeps_core
     assert keep("cores/esp32/main.cpp") and keep("variants/doitESP32devkitV1/pins_arduino.h") and keep("libraries/WiFi/src/WiFi.h") and keep("tools/partitions/default.csv") and keep("boards.txt")
-    assert not any(map(keep, ("variants/esp32p4/pins_arduino.h", "libraries/WiFi/examples/a/a.ino", "tools/ide-debug/svd/esp32.svd")))
+    assert not any(map(keep, ("variants/esp32c6/pins_arduino.h", "libraries/WiFi/examples/a/a.ino", "tools/ide-debug/svd/esp32.svd")))
 
 
-@pytest.mark.parametrize(("board", "chip"), [("esp32doit-devkit-v1", "esp32"), ("esp32cam", "esp32"), ("esp32s3", "esp32s3"), ("esp32c3", "esp32c3"), ("esp32p4", None), ("m5stack_cores3", None)])
+@pytest.mark.parametrize(("board", "chip"), [("esp32doit-devkit-v1", "esp32"), ("esp32cam", "esp32"), ("esp32s3", "esp32s3"), ("esp32c3", "esp32c3"), ("esp32p4", "esp32p4"), ("m5stack_cores3", None)])
 def test_which_chip_a_board_has(board, chip):
     assert esp32.chip_of("esp32:esp32:" + board) == chip
     assert chip is None or esp("esp32:esp32:" + board) is esp("esp32:esp32:" + chip)
@@ -62,14 +62,14 @@ def away(monkeypatch, tmp_path):
 
 def have(*parts):
     for part in parts:
-        (esp32.root() / esp32.PACKAGES / part["to"]).mkdir(parents=True)
+        (esp32.root() / esp32.PACKAGES / part["to"] / part.get("needs", "")).mkdir(parents=True)
 
 
 def install(rt, **params):
     return rt.jobs.wait(rt.bus.execute("firmware.install_tools", {"esp32": True, **params}).job.id, 30)
 
 
-@pytest.mark.parametrize(("chip", "family"), [("esp32", "xtensa"), ("esp32s3", "xtensa"), ("esp32c3", "riscv")])
+@pytest.mark.parametrize(("chip", "family"), [("esp32", "xtensa"), ("esp32s3", "xtensa"), ("esp32c3", "riscv"), ("esp32p4", "riscv")])
 def test_without_the_trimmed_one_it_offers_the_official(away, rt, chip, family):
     done = install(rt, chip=chip)
     d, lock = done.error["details"], esp32.LOCK["compilers"][family]
@@ -91,7 +91,7 @@ def test_ours_counts_only_for_the_chips_it_has(away, rt, monkeypatch):
     monkeypatch.setattr(arduino.Toolchain, "cores", lambda self, need=arduino.AVR: {arduino.ESPRESSIF: "3.3.11"} if self.origin == "esp32" else {})
     assert arduino.find(rt.home, arduino.ESPRESSIF, "esp32:esp32:esp32cam").origin == "esp32"
     assert arduino.find(rt.home, arduino.ESPRESSIF, "esp32:esp32:esp32s3") is None and arduino.find(rt.home, arduino.ESPRESSIF, "esp32:esp32:esp32p4") is None
-    assert set(rt.bus.execute("firmware.tools", {}).result["esp32_downloads"]) == {"esp32s3", "esp32c3"}
+    assert set(rt.bus.execute("firmware.tools", {}).result["esp32_downloads"]) == {"esp32s3", "esp32c3", "esp32p4"}
 
 
 def test_whoever_has_the_compiler_keeps_using_it(away, rt, monkeypatch):
@@ -105,7 +105,7 @@ def test_the_error_says_what_to_download(away, rt):
     err = arduino.missing(arduino.ESPRESSIF, "esp32:esp32:esp32s3", rt.home)
     assert err.code == "esp32_missing" and "chip=esp32s3" in err.hint and err.details["download"]["params"] == {"esp32": True, "chip": "esp32s3"}
     assert [p["name"] for p in err.details["download"]["packages"]] == [esp32.COMPILER, "Bibliotecas de ESP32-S3", esp32.SUPPORT, tools.ESP]
-    assert arduino.missing(arduino.ESPRESSIF, "esp32:esp32:esp32p4", rt.home).code == "esp32_compiler_missing"  # Ese no lo ejecutamos: el de Arduino IDE
+    assert arduino.missing(arduino.ESPRESSIF, "esp32:esp32:esp32c6", rt.home).code == "esp32_compiler_missing"  # Ese no lo ejecutamos: el de Arduino IDE
     with pytest.raises(A3DError) as only:
         runner.espressif(["esp32:esp32:esp32c3"])
     assert only.value.details["download"]["params"]["chip"] == "esp32c3"

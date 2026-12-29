@@ -3,15 +3,18 @@
 El programa de una ESP32 se compila con `arduino-cli`, corre en `esp-emu` (el emulador oficial de Espressif, en WebAssembly) y mueve los mismos componentes, circuito y física que un Arduino. Es un cálculo aproximado, no una certificación.
 
 ## Qué ejecuta
-ESP32 clásico (DevKit V1 y CAM), S3 y C3. Si la persona ya tiene el soporte `esp32` de Espressif en `arduino-cli` o Arduino IDE (probado con 3.3.11), se usa el suyo y no se toca. Si no, `firmware.install_tools` con `esp32: true` y `chip` (`esp32`, `esp32s3` o `esp32c3`) baja lo de ese chip a `.tools/esp32`:
+ESP32 clásico (DevKit V1 y CAM), S3, C3 y P4. Si la persona ya tiene el soporte `esp32` de Espressif en `arduino-cli` o Arduino IDE (probado con 3.3.11), se usa el suyo y no se toca. Si no, `firmware.install_tools` con `esp32: true` y `chip` (`esp32`, `esp32s3`, `esp32c3` o `esp32p4`) baja lo de ese chip a `.tools/esp32`:
 
 | Chip | Descarga | En disco |
 |---|---|---|
 | ESP32 | 143 MB | 0,76 GB |
 | ESP32-S3 | 165 MB | 0,82 GB |
-| ESP32-C3 | 161 MB | 0,74 GB |
+| ESP32-C3 | 164 MB | 0,86 GB |
+| ESP32-P4 | 174 MB | 0,88 GB |
 
-El segundo chip solo trae lo que falta: del ESP32 al S3, 70 MB. El compilador es el oficial con archivos de menos (`scripts/compiladores/esp32.py`); lo demás viene del GitHub de Espressif. Solo en Windows: en los demás sistemas se pone desde Arduino IDE. Para el ESP32-P4 y el resto de la familia hace falta el oficial.
+El segundo chip solo trae lo que falta: del ESP32 al S3, 70 MB. El compilador es el oficial con archivos de menos (`scripts/compiladores/esp32.py`); lo demás viene del GitHub de Espressif. Solo en Windows: en los demás sistemas se pone desde Arduino IDE. Para el resto de la familia hace falta el oficial.
+
+El P4 se compila para la versión 3 del chip (`ChipVariant=postv3`), la que imita el emulador; con la de serie no arranca. Un P4 real más antiguo necesita la otra.
 
 ## Cómo está hecho
 - `firmware/host/esp.mjs`: la placa, con la misma interfaz que `avr.mjs`. Cada cosa que se enchufa es un aparato en el bus del emulador y se puede quitar en marcha. `esp_chips.json` dice los pines de cada chip; lo usa también `net.py`.
@@ -47,12 +50,12 @@ El emulador necesita los símbolos del programa para el Bluetooth: `symbols.py` 
 Por eso se compila a 80 MHz. En el S3 el emulador sigue a 240 aunque el programa pida 80.
 
 ## Comprobado (`tests/electronics/test_esp32.py`)
-Pulso del servo a ±5 µs y brazo donde toca; pantalla por I2C; ultrasonidos a 800 mm (±1,5 %); DHT22; MPU-6050; final de carrera con la resistencia interna; LiDAR a 230 400 baudios sin perder tramas; LED a 3,3 V; divisor de 1650 mV leído en 1649; PWM filtrado de 828 mV leído en 828; interrupciones; `ESP.restart()` y reinicio del montaje. Una página web servida por el programa mueve el servo y enciende un LED, y una escritura por Bluetooth mueve el servo. De C++ a mover el brazo, en los tres chips. **Nada comparado con una placa real.**
+Pulso del servo a ±5 µs y brazo donde toca; pantalla por I2C; ultrasonidos a 800 mm (±1,5 %); DHT22; MPU-6050; final de carrera con la resistencia interna; LiDAR a 230 400 baudios sin perder tramas; LED a 3,3 V; divisor de 1650 mV leído en 1649; PWM filtrado de 828 mV leído en 828; interrupciones; `ESP.restart()` y reinicio del montaje. Una página web servida por el programa mueve el servo y enciende un LED, y una escritura por Bluetooth mueve el servo. El P4: servo, pantalla, tensión y salida. De C++ a mover el brazo, en los cuatro chips. **Nada comparado con una placa real.**
 
 ## Lo que no hace
 - **Serial2 no recibe**: `esp-emu` 1.6.0 pierde esos bytes en el ESP32 y en el S3. Aviso `deaf_serial`; con Serial1 y los mismos pines funciona, y en la placa real también.
 - Cámara, tarjeta y SPI: sin conectar.
 - La placa no gasta corriente propia, y un ESP32 real pide picos de cientos de mA.
 - El conversor es ideal: el de verdad se tuerce cerca de 0 y de 3,3 V.
-- ESP32-P4, S2, C6 y H2 no se ejecutan.
+- S2, C6 y H2 no se ejecutan. En el P4, `Serial1` está sin probar, y no tiene Wi-Fi propio.
 - Dos pines de la misma placa unidos por un cable directo: el circuito solo atiende a uno. Con una resistencia en medio, a los dos. Pasa también en Arduino.

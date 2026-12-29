@@ -1,5 +1,6 @@
-// Arduino Uno, Nano y Mega sobre avr8js: el núcleo y los periféricos del 328P son suyos; la Mega tiene los suyos en mega.mjs.
+// Arduino Uno, Nano, Mega y Leonardo sobre avr8js: el núcleo y los periféricos del 328P son suyos; la Mega y la Leonardo tienen los suyos en mega.mjs y leonardo.mjs.
 import { createRequire } from "node:module";
+import { LeonardoChip } from "./leonardo.mjs";
 import { MegaChip } from "./mega.mjs";
 
 export { MEGA_PINS } from "./mega.mjs";
@@ -20,6 +21,7 @@ const STATES = { [PinState.Low]: "low", [PinState.High]: "high", [PinState.Input
 const boardKind = (board = "uno") => {
   const name = String(board).toLowerCase();
   if (name.includes("mega")) return "mega";
+  if (name.includes("leonardo")) return "leonardo";
   if (name.includes("nano")) return "nano";
   return "uno";
 };
@@ -29,7 +31,7 @@ export function parseHex(text, bytes = FLASH_BYTES, board = "uno") {
   if (typeof bytes === "string") { board = bytes; bytes = boardKind(board) === "mega" ? MEGA_FLASH_BYTES : FLASH_BYTES; }
   const flash = new Uint8Array(bytes).fill(0xff);
   const kind = boardKind(board);
-  const max = kind === "mega" ? "Mega 2560" : kind === "nano" ? "Nano" : "Uno";
+  const max = kind === "mega" ? "Mega 2560" : kind === "nano" ? "Nano" : kind === "leonardo" ? "Leonardo" : "Uno";
   let base = 0;
   for (const line of text.split(/\r?\n/)) {
     if (!line) continue;
@@ -56,25 +58,29 @@ export class AvrBoard {
     Object.assign(this, { onPin, onSerial, onUart, onPort, onSpi, analog: null, halt: false, i2c, boardKind: boardKind(board), requestedBoard: board });
     this.inputs = new Map();
     this.volts = new Map();
-    this.eeprom = new EEPROMMemoryBackend(1024);
+    this.eeprom = new EEPROMMemoryBackend(boardKind(board) === "mega" ? 4096 : 1024);
   }
 
   load(hex, board = this.requestedBoard) {
     this.boardKind = boardKind(board);
     this.requestedBoard = board;
+    if (this.boardKind === "mega" && this.eeprom.memory.length < 4096) this.eeprom = new EEPROMMemoryBackend(4096);
     this.flash = parseHex(hex.toString("latin1"), this.boardKind === "mega" ? MEGA_FLASH_BYTES : FLASH_BYTES, board);
     this.reset();
   }
 
   reset() {
-    if (this.boardKind === "mega") {
-      this.mega = new MegaChip({
+    const Chip = { mega: MegaChip, leonardo: LeonardoChip }[this.boardKind];
+    this.mega = null;
+    if (Chip) {
+      this.mega = new Chip({
         onPin: (pin, level, at) => this.onPin(pin, level, at),
         onSerial: (chunk, at) => this.onSerial(chunk, at),
         onUart: (port, chunk, at) => this.onUart(port, chunk, at),
         onPort: () => this.onPort(),
         onSpi: (byte) => this.onSpi(byte),
         i2c: this.i2c,
+        eeprom: this.eeprom,
       });
       this.mega.load(this.flash);
       this.cpu = this.mega.cpu;
@@ -116,7 +122,7 @@ export class AvrBoard {
 
   /** Corre hasta ese instante. Puede pasarse lo que dure la última instrucción, y el siguiente tramo lo descuenta. */
   runUntil(us) {
-    if (this.boardKind === "mega") return this.mega.runUntil(us);
+    if (this.mega) return this.mega.runUntil(us);
     const { cpu } = this;
     this.#feed(); // Lo escrito antes de que el programa abriera el puerto espera aquí.
     const end = us * PER_US;
@@ -141,7 +147,7 @@ export class AvrBoard {
   #probe(adc) {
     const read = adc.onADCRead;
     adc.onADCRead = (input) => {
-      const volts = input.channel === undefined ? undefined : this.analog?.(`A${input.channel}`);
+      const volts = input.channel === undefined ? undefined : this.analog?.(this.mega ? this.mega.analogPins[input.channel] : `A${input.channel}`);
       if (volts !== undefined) adc.channelValues[input.channel] = Math.max(0, volts);
       read(input);
     };
@@ -149,33 +155,33 @@ export class AvrBoard {
 
   setPin(pin, level) {
     this.inputs.set(pin, level);
-    if (this.boardKind === "mega") return this.mega.setPin(pin, level);
+    if (this.mega) return this.mega.setPin(pin, level);
     const [port, bit] = this.#at(pin);
     port.setPin(bit, Boolean(level));
   }
 
   setAnalog(pin, millivolts) {
     this.volts.set(pin, millivolts);
-    if (this.boardKind === "mega") return this.mega.setAnalog(pin, millivolts);
+    if (this.mega) return this.mega.setAnalog(pin, millivolts);
     this.adc.channelValues[Number(pin.slice(1))] = millivolts / 1000;
   }
 
   /** Hace algo dentro de unos microsegundos, con la precisión de una instrucción. */
   after(us, done) {
-    if (this.boardKind === "mega") return this.mega.after(us, done);
+    if (this.mega) return this.mega.after(us, done);
     this.cpu.addClockEvent(done, Math.max(1, Math.round(us * PER_US)));
   }
 
   /** Cómo tiene el programa un pin: high, low, pullup o input. */
   mode(pin) {
-    if (this.boardKind === "mega") return this.mega.mode(pin);
+    if (this.mega) return this.mega.mode(pin);
     const [port, bit] = this.#at(pin);
     return STATES[port.pinState(bit)];
   }
 
   /** Un byte que otro aparato manda por el puerto serie. False si nadie escucha ahí o la velocidad no casa. */
   hear(pin, byte, baud) {
-    if (this.boardKind === "mega") return this.mega.hear(pin, byte, baud);
+    if (this.mega) return this.mega.hear(pin, byte, baud);
     if (pin !== "D0" || !this.usart.rxEnable) return false;
     const fits = Math.abs(this.usart.baudRate / baud - 1) < 0.045; // Un ATmega a 230400 va un 3,5 % lento y aun así entiende
     this.usart.writeByte(fits ? byte : (byte * 37 + 11) & 255, true);
@@ -184,7 +190,7 @@ export class AvrBoard {
 
   /** Texto que llega por serie, al ritmo de la velocidad que haya puesto el programa. */
   sendSerial(text) {
-    if (this.boardKind === "mega") return this.mega.sendSerial(text);
+    if (this.mega) return this.mega.sendSerial(text);
     this.typed.push(...Buffer.from(text, "latin1"));
     this.#feed();
   }
@@ -195,14 +201,14 @@ export class AvrBoard {
 
   /** Cómo está cada pin: high, low, pullup o input. */
   pins() {
-    if (this.boardKind === "mega") return this.mega.pins();
+    if (this.mega) return this.mega.pins();
     const out = {};
     for (const [letter, count] of [["D", 8], ["B", 6], ["C", 6]])
       for (let bit = 0; bit < count; bit++) out[pinName(letter, bit)] = STATES[this.ports[letter].pinState(bit)];
     return out;
   }
 
-  close() { if (this.boardKind === "mega") this.mega?.close(); }
+  close() { this.mega?.close(); }
 
   #at(pin) {
     const n = Number(pin.slice(1));

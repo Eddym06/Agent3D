@@ -19,15 +19,16 @@
   "riscv": {
    "to": "tools/esp-rv32/2601",
    "trimmed": {
-    "url": "https://github.com/Eddym06/Agent3D/releases/download/compiladores-esp32-1/agent3d-gcc-riscv-14.2.0-20260121-esp32-c3-win-x64.tar.xz",
-    "size": 33454880,
-    "sha256": "e96f32165d1efc84cc040afeb6e575ee940d2b54090c0aa8afc5246f7af7de0d"
+    "url": "https://github.com/Eddym06/Agent3D/releases/download/compiladores-esp32-1/agent3d-gcc-riscv-14.2.0-20260121-esp32-c3-p4-win-x64.tar.xz",
+    "size": 36525288,
+    "sha256": "8d95112d7531b748a5c6ceaa287f7bd76633d2c46cf9625d63c463e424b446e7"
    },
    "official": {
     "url": "https://github.com/espressif/crosstool-NG/releases/download/esp-14.2.0_20260121/riscv32-esp-elf-14.2.0_20260121-x86_64-w64-mingw32.zip",
     "size": 705866147,
     "sha256": "c2734714e59f684b74d1cb278f75b4ae9ec546aa1e55d73786ef039410e4a8f7"
-   }
+   },
+   "needs": "riscv32-esp-elf/lib/rv32imafc_zicsr_zifencei"
   }
  },
  "chips": {
@@ -56,12 +57,23 @@
   "esp32c3": {
    "name": "ESP32-C3",
    "compiler": "riscv",
-   "disk_mb": 740,
+   "disk_mb": 855,
    "libs": {
     "to": "tools/esp32c3-libs/3.3.11",
     "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32c3-libs-3.3.11.zip",
     "size": 59969586,
     "sha256": "887067748467a002d9354dc2a14cfd233528e6d89a0b5178db90ba4224e17e5d"
+   }
+  },
+  "esp32p4": {
+   "name": "ESP32-P4",
+   "compiler": "riscv",
+   "disk_mb": 880,
+   "libs": {
+    "to": "tools/esp32p4-libs/3.3.11",
+    "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32p4-libs-3.3.11.zip",
+    "size": 70114877,
+    "sha256": "315868de4dc8cd78fb1b77e07355c605a296abd40ac9d51e78d2b8bd1c61f737"
    }
   }
  },

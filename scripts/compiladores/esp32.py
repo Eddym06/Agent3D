@@ -21,7 +21,7 @@ sys.path.insert(0, str(REPO / "backend"))
 from agent3d.plugins.firmware.esp32 import LOCK, keeps_gcc  # noqa: E402
 
 DATE = "2026-12-28"
-CHIPS = {"xtensa": ("ESP32 y ESP32-S3", "ESP32 and ESP32-S3"), "riscv": ("ESP32-C3", "ESP32-C3")}
+CHIPS = {"xtensa": ("ESP32 y ESP32-S3", "ESP32 and ESP32-S3"), "riscv": ("ESP32-C3 y ESP32-P4", "ESP32-C3 and ESP32-P4")}
 NOTE = """COMPILADOR DE ESP32 RECORTADO PARA AGENT3D  /  TRIMMED ESP32 COMPILER FOR AGENT3D
 
 ES. Este NO es el paquete oficial. Es el GCC de Espressif {version} para Windows x64, del que el {date} Agent3D quitó archivos
