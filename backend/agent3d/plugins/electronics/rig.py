@@ -16,7 +16,6 @@ from .fast import Builder, at_temperature
 from .net import Circuit, logic_volts
 from .parts import Battery, Bridge, Lcd, Motor, Servo
 from .power import FEED_OHMS, PIN_OHMS, fed_pin
-from .processors import AMPS
 from .schema import Electronics, figures_of, props
 from .senses import Current, Sensor
 from .steppers import StepDriver
@@ -55,6 +54,7 @@ class Plant(Host):
             self.call({"op": "load", "id": cid, "program": base64.b64encode(program).decode(), "board": board}, 10)
 
     def wire(self, mesh: Mesh, at: float, keep: bool) -> None:
+        self.finish(10)  # Al reiniciar puede quedar un tramo por contestar, y su respuesta no es la de esta orden
         self.changes = []
         self.sizes = self.call({"op": "circuit", **mesh.order, "at": at, "keep": keep}, 30)["sizes"]
 
@@ -229,8 +229,8 @@ class Mesh:
                     high = (name(end), volts)
         chip = c.spec(cid).get("chip", False)
         if chip:
-            high = (name(f"{cid}.VCC"), 5.0)
-            b.put(f"{cid}:q", "P", high[0], ground, ground, modes=[[AMPS / 5]])
+            high = (name(f"{cid}.VCC"), logic)
+            b.put(f"{cid}:q", "P", high[0], ground, ground, modes=[[c.spec(cid)["amps"] / logic]])
         if not runs or high is None or high[0] == ground:
             return
         if chip:

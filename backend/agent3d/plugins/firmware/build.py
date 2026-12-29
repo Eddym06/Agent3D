@@ -91,8 +91,8 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
             (sketch / name).write_text(text, "utf-8", newline="\n")
         out = work / "salida"
         job.progress(None, "Compilando")
-        esp, stm = p.board.startswith("esp32:"), p.board.startswith("STMicroelectronics:")  # A 80 MHz el emulador va sobrado; a 240 puede ir a cámara lenta
-        code, log = job.run_process([str(chain.exe), "compile", "--fqbn", p.board, "--warnings", "default", "--output-dir", str(out),
+        esp, binary = p.board.startswith("esp32:"), p.board.startswith(("STMicroelectronics:", "rp2040:"))  # A 80 MHz el emulador va sobrado; a 240 puede ir a cámara lenta. El P4 que emula es el de la versión 3
+        code, log = job.run_process([str(chain.exe), "compile", "--fqbn", p.board + (":ChipVariant=postv3" if p.board == "esp32:esp32:esp32p4" else ""), "--warnings", "default", "--output-dir", str(out),
                                      *(["--build-property", "build.f_cpu=80000000L"] if esp else []), *chain.extra, "--json", str(sketch)],
                                     cwd=work, env=chain.env, timeout=600)
         try:
@@ -106,7 +106,7 @@ def compile_(chain: Toolchain, p: Program, job: JobContext) -> dict[str, Any]:
                                   "warnings": [d for d in found if d["severity"] == "warning"][:30], "size": _size(built), "hex": None}
         if report["ok"]:
             # La imagen de un ESP32 es su memoria entera, casi toda vacía: comprimida cabe en el proyecto
-            raw = gzip.compress(symbols.attach((out / f"{first}.merged.bin").read_bytes(), (out / f"{first}.elf").read_bytes()), mtime=0) if esp else (out / f"{first}.{'bin' if stm else 'hex'}").read_bytes()
+            raw = gzip.compress(symbols.attach((out / f"{first}.merged.bin").read_bytes(), (out / f"{first}.elf").read_bytes()), mtime=0) if esp else (out / f"{first}.{'bin' if binary else 'hex'}").read_bytes()
             report["hex"] = base64.b64encode(raw).decode()
         elif not errors:  # Errores del enlazador y otros sin línea.
             text = str(data.get("compiler_err") or data.get("error") or "No se pudo compilar.").replace(str(work), "").strip()

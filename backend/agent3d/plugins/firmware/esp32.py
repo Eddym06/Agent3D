@@ -26,12 +26,12 @@ PACKAGES = "datos/packages/esp32"
 _GCC_OUT = re.compile(
     r"picolibc/|include/|package\.json|share/(?!licenses/)|bin/[^/]*\.dll|bin/.*-(gcov|gcov-dump|gcov-tool|gprof|lto-dump)\.exe"
     r"|bin/xtensa-esp32s2|lib/xtensa_esp(32s2|8266)\.so|libexec/.*/(plugin|install-tools)/|lib/gcc/[^/]+/[^/]+/(plugin|install-tools)/|.*/esp32s2/")
-# De los RISC-V se queda el del C3, rv32imc. Los demás son del C6, H2 y P4.
-_RISCV_OUT = re.compile(r".*/rv32(i|imac|imafc)_zicsr_zifencei(_zba_zbb_zbc_zbs)?/|riscv32-esp-elf/lib/no-rtti/[^/]+\.a$|lib/gcc/riscv32-esp-elf/[^/]+/no-rtti/")
+# De los RISC-V se quedan el del C3, rv32imc, y el del P4, rv32imafc. Los demás son del C6, H2 y S31.
+_RISCV_OUT = re.compile(r".*/rv32(i|imac)_zicsr_zifencei/|.*/rv32imafc_zicsr_zifencei_zba_zbb_zbc_zbs/|riscv32-esp-elf/lib/no-rtti/[^/]+\.a$|lib/gcc/riscv32-esp-elf/[^/]+/no-rtti/")
 # Arduino compila siempre con -fno-rtti: las bibliotecas con RTTI no se enlazan nunca.
 _RTTI = re.compile(r"((xtensa|riscv32)-esp-elf/lib|lib/gcc/[^/]+/[^/]+)/(?!.*no-rtti/).*\.a$")
 _CORE_OUT = re.compile(r"tools/ide-debug/|libraries/[^/]+/examples/|docs/")
-_VARIANTS = {"esp32", "esp32s3", "esp32c3", "doitESP32devkitV1", "esp32da"}
+_VARIANTS = {"esp32", "esp32s3", "esp32c3", "esp32p4", "doitESP32devkitV1", "esp32da"}
 
 
 def keeps_gcc(name: str) -> bool:
@@ -45,7 +45,7 @@ def keeps_core(name: str) -> bool:
 
 def chip_of(board: str) -> str | None:
     """El chip de una placa, si es de los que se ejecutan y sus archivos de placa están en el recorte."""
-    names = {"esp32": "esp32", "esp32doit-devkit-v1": "esp32", "esp32cam": "esp32", "esp32s3": "esp32s3", "esp32c3": "esp32c3"}
+    names = {"esp32": "esp32", "esp32doit-devkit-v1": "esp32", "esp32cam": "esp32", "esp32s3": "esp32s3", "esp32c3": "esp32c3", "esp32p4": "esp32p4"}
     return names.get(board.split(":")[2]) if board.startswith("esp32:esp32:") else None
 
 
@@ -60,7 +60,7 @@ def _parts(chip: str) -> list[tuple[str, dict[str, Any]]]:
 
 
 def _lacking(chip: str) -> list[tuple[str, dict[str, Any]]]:
-    return [(name, part) for name, part in _parts(chip) if not (root() / PACKAGES / part["to"]).is_dir()]
+    return [(name, part) for name, part in _parts(chip) if not (root() / PACKAGES / part["to"] / part.get("needs", "")).is_dir()]
 
 
 def ready(chip: str | None) -> bool:

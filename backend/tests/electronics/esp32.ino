@@ -10,6 +10,9 @@ const std::vector<int> MIDEN{34, 35};
 #elif CONFIG_IDF_TARGET_ESP32S3
 const int SERVO = 18, TRIG = 5, ECO = 19, CLIMA = 21, BOTON = 4, SALIDA = 38, PWM = 39, FLANCOS = 40, OIDO = 16, HABLA = 17;
 const std::vector<int> MIDEN{1, 2};
+#elif CONFIG_IDF_TARGET_ESP32P4
+const int SERVO = 20, TRIG = 5, ECO = 4, CLIMA = 3, BOTON = 2, SALIDA = 26, PWM = 27, FLANCOS = 32, OIDO = 46, HABLA = 47;
+const std::vector<int> MIDEN{21, 49};
 #else
 const int SERVO = 7, TRIG = 5, ECO = 6, CLIMA = 10, BOTON = 4, SALIDA = 2, PWM = 3, FLANCOS = 3, OIDO = 20, HABLA = 21;
 const std::vector<int> MIDEN{0, 1};

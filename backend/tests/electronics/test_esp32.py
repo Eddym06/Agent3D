@@ -31,11 +31,11 @@ def mount(emulator, run, job, rt):
             pytest.fail("falta esp-emu")
         pytest.skip("falta esp-emu: ejecuta `python -m agent3d.plugins.firmware.tools`")
 
-    def _mount(components, wires, anchors, seconds=0.8, sketch="esp32", **options):
+    def _mount(components, wires, anchors, seconds=0.8, sketch="esp32", chip="esp32", **options):
         code = CODE if sketch == "esp32" else {"main.ino": (HERE / f"{sketch}.ino").read_text("utf-8")}
         out = run("electronics.apply", components={**BOARD, **components}, wires={f"w{i}": {"from": a, "to": b} for i, (a, b) in enumerate(wires)}, programs={"esp": {"files": code}})
         report = {"source": build.source_of(load(rt.project.document).programs["esp"]), "ok": True, "errors": [], "warnings": [], "size": {},
-                  "hex": base64.b64encode((HERE / f"{sketch}.esp32.bin.gz").read_bytes()).decode()}
+                  "hex": base64.b64encode((HERE / f"{sketch}.{chip}.bin.gz").read_bytes()).decode()}
         rt.project.results[build.key("esp")] = json.dumps(report).encode()
         job("electronics.start", anchors=anchors, **options)
         read = run("electronics.read", seconds=seconds)
@@ -65,6 +65,18 @@ def test_servo_and_screen(mount, ask, arm):
     _, now = ask("p2500", 0.6)
     assert now["servo"]["pulse_us"] == pytest.approx(2500, abs=5) and now["servo"]["angle_deg"] == pytest.approx(180, abs=1.5)
     assert ask("tC++")[1]["lcd"]["lines"][0] == "C++"
+
+
+def test_the_p4_moves_the_servo_and_reads(mount, ask, arm):
+    """Otro procesador (RISC-V de dos núcleos) y otra tabla de pines y registros: servo, pantalla, tensión y salida."""
+    board = {"esp": {"type": "esp32_p4_function_ev"}, "b": {"type": "battery_aa_4"}, "lcd": {"type": "lcd1602_i2c"}, "r1": {"type": "resistor", "props": {"resistance": 1000}}, "r2": {"type": "resistor", "props": {"resistance": 1000}}}
+    wires = [("b.POS", "servo.VCC"), ("b.NEG", "servo.GND"), ("esp.GND", "servo.GND"), ("esp.GPIO20", "servo.SIG"), ("esp.5V", "lcd.VCC"), ("esp.GND", "lcd.GND"), ("esp.GPIO7", "lcd.SDA"), ("esp.GPIO8", "lcd.SCL"),
+             ("esp.3V3", "r1.1"), ("r1.2", "r2.1"), ("r2.2", "esp.GND"), ("r1.2", "esp.GPIO21")]
+    _, out = mount({**board, **SERVO}, wires, ["p_post"], chip="esp32p4")
+    assert out["components"]["servo"]["angle_deg"] == pytest.approx(90, abs=1) and out["components"]["lcd"]["lines"][0] == "Hola"
+    assert ask("p2500", 0.6)[1]["servo"]["angle_deg"] == pytest.approx(180, abs=1.5)
+    assert int(ask("a")[0][0]) == pytest.approx(1650, abs=50)
+    assert ask("l1")[1]["esp"]["pins"]["GPIO26"] == "high"
 
 
 def test_restart_by_the_program_and_by_the_power(mount, ask, arm, run):
@@ -192,11 +204,11 @@ def test_vin_gives_and_takes(run):
 
 
 def test_which_ones_run():
-    assert all(runs(f"esp32:esp32:{x}") for x in ("esp32", "esp32doit-devkit-v1", "esp32cam", "esp32s3", "esp32c3"))
-    assert not any(runs(x) for x in ("esp32:esp32:esp32p4", "esp32:esp32:esp32c6", "esp32:esp32:esp32s2", "arduino:renesas_uno:unor4wifi"))
+    assert all(runs(f"esp32:esp32:{x}") for x in ("esp32", "esp32doit-devkit-v1", "esp32cam", "esp32s3", "esp32c3", "esp32p4"))
+    assert not any(runs(x) for x in ("esp32:esp32:esp32p4_core_board", "esp32:esp32:esp32c6", "esp32:esp32:esp32s2", "arduino:renesas_uno:unor4wifi"))
 
 
-@pytest.mark.parametrize(("kind", "signal"), [("esp32_devkit_v1", "GPIO18"), ("esp32_s3_devkitc", "GPIO18"), ("esp32_c3_supermini", "GPIO7")])
+@pytest.mark.parametrize(("kind", "signal"), [("esp32_devkit_v1", "GPIO18"), ("esp32_s3_devkitc", "GPIO18"), ("esp32_c3_supermini", "GPIO7"), ("esp32_p4_wifi6", "GPIO20")])
 def test_compiles_and_runs_in_every_chip(emulator, rt, run, job, arm, kind, signal):
     """De C++ a mover el brazo, con el compilador de verdad. Sin él se salta."""
     if arduino.find(rt.home, arduino.ESPRESSIF) is None or not tools.installed():

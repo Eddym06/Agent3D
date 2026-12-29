@@ -27,7 +27,7 @@ export class Rig {
       const link = { id, seat, zero: null, dirty: false, pins: Object.entries(list).map(([pin, { part, node }]) => ({ pin, part, node, mode: 2 })) };
       const byName = new Map(link.pins.map((p) => [p.pin, p]));
       seat.onPort = () => { for (const p of link.pins) if (MODES[seat.board.mode(p.pin)] !== p.mode) { link.dirty = seat.board.halt = true; return; } };
-      seat.board.analog = (pin) => { const p = byName.get(pin); if (!p) return undefined; const v = this.engine.peek(p.node, Math.max(this.engine.now, link.zero + seat.board.cpu.cycles)), rail = rails[id] ? this.engine.volts(rails[id]) : 5; return (v * 5) / Math.max(rail, 1); }; // El conversor compara con su propia alimentación
+      seat.board.analog = (pin) => { const p = byName.get(pin); if (!p) return undefined; const v = this.engine.peek(p.node, Math.max(this.engine.now, link.zero + seat.board.cpu.cycles)), full = seat.board.full ?? 5, rail = rails[id] ? this.engine.volts(rails[id]) : full; return (v * full) / Math.max(rail, 1); }; // El conversor compara con su propia alimentación
       this.links.push(link);
     }
     this.last = this.engine.now;

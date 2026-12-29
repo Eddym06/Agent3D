@@ -26,7 +26,7 @@ export async function loadEspEmu(folder) {
 export function chipOf(board = "") {
   if (!board.startsWith("esp32")) return null;
   const last = board.split(":")[2] ?? board;
-  return last.startsWith("esp32s3") ? "esp32s3" : last.startsWith("esp32c3") ? "esp32c3" : "esp32";
+  return ["esp32s3", "esp32c3", "esp32p4"].find((chip) => last.startsWith(chip)) ?? "esp32";
 }
 
 /** Con Bluetooth, detrás de la imagen va la lista de funciones (`firmware/symbols.py`). */
@@ -51,11 +51,13 @@ const pull = {
   esp32: (n) => (RTC[n] ? [0x3ff48400 + RTC[n][0], RTC[n][1]] : [0x3ff49000 + MUX[n], 8]),
   esp32s3: (n) => [0x60009004 + 4 * n, 8],
   esp32c3: (n) => [0x60009004 + 4 * n, 8],
+  esp32p4: (n) => [0x500e1004 + 4 * n, 8],
 };
 const SERIAL = {
   esp32: { rx: 0x3ff44130, tx: 0x3ff44530, ports: [[17, 0x3ff50000]] }, // Sin Serial2 en ninguno: esp-emu 1.6.0 pierde lo que le llega,
   esp32s3: { rx: 0x60004154, tx: 0x60004554, ports: [[15, 0x60010000, 17]] }, // GPIO17 es la salida propia de Serial1: no pasa por la matriz,
   esp32c3: { rx: 0x60004154, tx: 0x60004554, ports: [[9, 0x60010000]] },
+  esp32p4: { rx: 0x500e0158, tx: 0x500e0558, ports: [[13, 0x500cb000]] },
 };
 
 /** Misma interfaz que AvrBoard. Los pines se llaman GPIO0, GPIO1… Cada cosa enchufada es un aparato en el bus del emulador. */
@@ -258,6 +260,7 @@ export class EspBoard {
     const base = map.ports[found][1], div = this.#word(base + 0x14), parts = (div & (this.chip === "esp32" ? 0xfffff : 0xfff)) + ((div >>> 20) & 15) / 16;
     if (!parts) return null;
     if (this.chip === "esp32") return { tx, baud: ((this.#word(base + 0x20) >>> 27) & 1 ? 80e6 : 1e6) / parts };
+    if (this.chip === "esp32p4") return { tx, baud: [40e6, 17.5e6, 80e6][(this.#word(0x500e606c) >>> 24) & 3] / ((this.#word(0x500e6070) & 255) + 1) / parts };
     const clock = this.#word(base + 0x78);
     return { tx, baud: [0, 80e6, 17.5e6, 40e6][(clock >>> 20) & 3] / (((clock >>> 12) & 255) + 1) / parts };
   }

@@ -20,11 +20,11 @@ from typing import Any
 from ...core.downloads import Downloads
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
-from . import esp32, stm32, tools, trimmed
+from . import esp32, pico, stm32, tools, trimmed
 
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
 _EXE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
-AVR, ESPRESSIF, STM = "arduino:avr", "esp32:esp32", "STMicroelectronics:stm32"
+AVR, ESPRESSIF, STM, PICO = "arduino:avr", "esp32:esp32", "STMicroelectronics:stm32", "rp2040:rp2040"
 MB, DISK_MB = 96, 395  # El CI de Windows mide lo que ocupa de verdad: tests/firmware/instalar.py
 CLI, AVR_NAME, AVR_BYTES = "arduino-cli", "Compilador de Arduino", 75_000_000
 STM_MB, STM_DISK_MB = round(sum(p["mb"] for p in stm32.trimmed_info()["packages"])), stm32.LOCK["disk_mb"]
@@ -105,6 +105,8 @@ def candidates(home: Path) -> list[Toolchain]:
 def core_of(board: str) -> str:
     if board.startswith(STM + ":"):
         return STM
+    if board.startswith(PICO + ":"):
+        return PICO
     return ESPRESSIF if board.startswith("esp32:") else AVR
 
 
@@ -116,6 +118,8 @@ def find(home: Path, core: str = AVR, board: str = "") -> Toolchain | None:
     if core == STM:  # Primero el que descargó Agent3D, con su carpeta aparte: no toca los núcleos de la persona
         # Sin nada instalado ni se le pregunta: arduino-cli bajaría sus índices, sin permiso y sin que se vea
         options = [_stm(t) for t in options[:1] if stm32.ready(stm_root())] + options
+    if core == PICO and pico.ready():
+        options = [_pico(t) for t in options[:1]] + options
     if len(options) > 1:
         with ThreadPoolExecutor(len(options)) as pool:
             return next((t for t, cores in zip(options, pool.map(lambda t: t.cores(core), options), strict=True) if core in cores), None)
@@ -128,6 +132,10 @@ def _stm(base: Toolchain) -> Toolchain:
 
 def _esp(base: Toolchain) -> Toolchain:
     return _apart(base, "esp32", esp32.root(), esp32.LOCK["index"])
+
+
+def _pico(base: Toolchain) -> Toolchain:
+    return _apart(base, "pico", pico.root(), pico.LOCK["index"])
 
 
 def _apart(base: Toolchain, origin: str, root: Path, index: str) -> Toolchain:
@@ -165,6 +173,11 @@ def missing(core: str = AVR, board: str = "", home: Path | None = None) -> A3DEr
     if core == STM:
         return A3DError("stm32_missing", "Falta lo necesario para el STM32.", status=409,
                         hint=f"Descárgalo con firmware.install_tools y stm32=true (unos {STM_MB} MB, {STM_DISK_MB} MB en disco), con permiso del usuario.", details={"download": stm32.trimmed_info()})
+    if core == PICO:
+        info = pico.info(compiler=trimmed.supported())
+        return A3DError("pico_missing", "Falta el compilador de Raspberry Pi Pico.", status=409, details={"download": info} if trimmed.supported() else None,
+                        hint=f"Descárgalo con firmware.install_tools y pico=true (unos {sum(p['mb'] for p in info['packages']):.0f} MB, {info['disk_mb']} MB en disco), con permiso del usuario." if trimmed.supported()
+                        else "Ponlo desde Arduino IDE: Gestor de placas, «Raspberry Pi Pico/RP2040/RP2350» de Earle Philhower.")
     return A3DError("compiler_missing", "Falta el compilador de Arduino.", status=409,
                     hint="Instálalo desde el banco Electrónica o con firmware.install_tools, con permiso del usuario. "
                          "Si ya tienes arduino-cli, indica su ruta en AGENT3D_ARDUINO_CLI.",
@@ -221,6 +234,27 @@ def install_esp(home: Path, job: JobContext, chip: str, official: bool = False) 
                 d.done(esp32.SUPPORT)
             shutil.rmtree(root / "descargas", ignore_errors=True)
         tools.install(d=d)
+    return chain
+
+
+def install_pico(home: Path, job: JobContext) -> Toolchain | None:
+    """Compilador, soporte y emulador de la Pico. Si la persona ya tiene ese soporte en su Arduino, se usa el suyo y no se toca."""
+    chain, base = find(home, PICO), next(iter(candidates(home)), None)
+    ours = chain is None and trimmed.supported()
+    items: list[tuple[str, int | None]] = [(CLI, _package()["size"])] if ours and base is None else []
+    with Downloads(job, [*items, *(pico.items() if ours else []), (pico.EMULATOR, pico.EMULATOR_BYTES)], {"pico": True}) as d:
+        if ours:
+            chain, root = _pico(base or fetch_cli(home, d)), pico.root()
+            root.mkdir(parents=True, exist_ok=True)
+            pico.install(job, d)
+            _run(chain, job, ["core", "update-index"], root)
+            _lacks.clear()
+            if PICO not in chain.cores(PICO):
+                raise missing(PICO)
+            if any(i.name == pico.SUPPORT for i in d.state.items):
+                d.done(pico.SUPPORT)
+            shutil.rmtree(root / "descargas", ignore_errors=True)
+        pico.install_emulator(d)
     return chain
 
 
