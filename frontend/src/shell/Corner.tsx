@@ -7,6 +7,7 @@ import { run } from "../core/api";
 import { t } from "../core/i18n";
 import { useStore } from "../core/store";
 import { IconButton, Progress } from "../ui";
+import { Island, Pill } from "./Island";
 
 const GAP = 8, JOB = 66, MORE = 28;
 /** Lo que puede ocupar la parte de arriba de ese lado. */
@@ -27,13 +28,13 @@ export function fits(count: number, height: number): number {
 }
 
 export function Corner({ children }: { children?: ReactNode }) {
-  const jobs = useStore((s) => s.jobs), active = Object.values(jobs).filter((j) => !j.finished);
+  const jobs = useStore((s) => s.jobs), working = Object.values(jobs).filter((j) => !j.finished), active = working.filter((j) => !j.download);
   const ref = useRef<HTMLDivElement>(null), rest = useRef<HTMLDivElement>(null), [height, setHeight] = useState({ all: 600, jobs: 600 }), [host, setHost] = useState<Element | null>(null);
   useEffect(() => {
-    const base = "Agent3D", j = active[0];
+    const base = "Agent3D", j = working[0];
     document.title = j ? `${j.progress == null ? "" : `${Math.round(j.progress * 100)} % · `}${j.title} · ${base}` : base;
   });
-  const busy = active.length > 0;
+  const busy = working.length > 0;
   useLayoutEffect(() => {
     const measure = () => {
       const el = ref.current, view = el?.closest(`.view, ${HOST}`);
@@ -52,6 +53,7 @@ export function Corner({ children }: { children?: ReactNode }) {
   const corner = (
     <div ref={ref} className="corner" style={{ maxHeight: height.all }}>
       <div className="corner-rest" ref={rest}>{children}</div>
+      <Pill />
       <div className="jobs" aria-live="polite">
         <AnimatePresence>
           {shown.map((j) => (
@@ -67,5 +69,6 @@ export function Corner({ children }: { children?: ReactNode }) {
       </div>
     </div>
   );
-  return host?.isConnected ? createPortal(corner, host) : corner;
+  const all = <>{corner}<Island /></>;
+  return host?.isConnected ? createPortal(all, host) : all;
 }

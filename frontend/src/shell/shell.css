@@ -144,3 +144,37 @@
 .about small { color: var(--text-muted); font-size: 12px; }
 .about ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
 .about li a { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Isla de descargas: abierta, arriba en el centro; minimizada, una pastilla en el rincón. */
+.isla { position: absolute; left: 50%; top: 14px; z-index: 12; width: min(400px, calc(100% - 24px)); margin-left: calc(min(400px, 100% - 24px) / -2); padding: 16px 18px 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float); }
+.isla h2 { margin: 0; font-size: 15px; text-wrap: balance; }
+.isla > .muted { margin: 4px 0 0; text-wrap: pretty; }
+.isla ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.isla li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--border); }
+.isla li > svg { justify-self: center; color: var(--text-muted); }
+.isla li strong { display: block; font-weight: 500; }
+.isla li small { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.isla li output, .isla-pill output { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.isla li[data-state="downloading"] output { color: var(--text); font-weight: 500; }
+.isla footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.isla-error { margin: 6px 0 0; color: var(--danger); text-wrap: pretty; }
+.isla-other p { margin: 6px 0 0; color: var(--text-muted); text-wrap: pretty; }
+.isla-other dl { display: grid; grid-template-columns: 1fr auto; margin: 10px 0; padding: 4px 12px; border-radius: var(--r-md); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.isla-other :is(dt, dd) { margin: 0; padding: 5px 0; }
+.isla-other dd { text-align: right; }
+.isla-other dd strong { font-weight: 600; }
+.isla-pill { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; align-self: flex-start; max-width: min(340px, 100%); padding: 6px 16px 6px 7px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); color: var(--text); font: inherit; text-align: left; box-shadow: var(--shadow-float); cursor: pointer; pointer-events: auto; }
+.isla-pill:hover { background: var(--surface-2); }
+.isla-pill span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ring { position: relative; display: grid; place-items: center; width: 28px; height: 28px; color: var(--accent); }
+[data-actor="agent"] .ring { color: var(--agent); }
+.ring[data-state="done"] { color: var(--ok); }
+.ring[data-state="failed"] { color: var(--danger); }
+.ring svg:first-child { rotate: -90deg; }
+.ring svg:first-child ~ svg { position: absolute; }
+.ring circle { fill: none; stroke: var(--border); stroke-width: 3; }
+.ring circle + circle { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset 180ms linear; }
+.ring[data-state="waiting"] circle + circle { stroke: none; }
+.ring[data-spin] svg:first-child { animation: ring-turn 1.1s linear infinite; }
+@keyframes ring-turn { from { rotate: -90deg; } to { rotate: 270deg; } }
+@media (prefers-reduced-motion: reduce) { .ring[data-spin] svg:first-child { animation-duration: 6s; } }

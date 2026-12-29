@@ -13,7 +13,7 @@ La licencia AGPL-3.0 está puesta. Falta la conformidad escrita de Niko-Vanetti 
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: probado con la familia F1, programa idéntico byte a byte y 540 MB en vez de 3,1 GB; falta mirar sus licencias, hacer el paquete y publicarlo. ESP32: sin probar, y hoy Agent3D ni siquiera descarga su compilador.
+1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho, 26 MB en vez de 323 y 380 MB en disco en vez de 3,1 GB, con el programa idéntico byte a byte; **falta publicarlo**: la carpeta está en `.tools/publicar/compiladores-stm32-1` y hasta entonces la isla ofrece el oficial. ESP32: sin probar, y hoy Agent3D ni siquiera descarga su compilador.
 2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
 3. Comparar pantalla y datos en la fresadora nueva.
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*

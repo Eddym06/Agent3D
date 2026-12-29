@@ -151,6 +151,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `electronics_invalid` | La electrónica del archivo es de una versión más nueva o está dañada. Dilo; no la sobrescribas |
 | `compile_failed` | El programa tiene errores: archivo, línea y mensaje van en `details.errors` |
 | `compiler_missing` | Falta arduino-cli. `firmware(do="install")`, con permiso. Para ESP32, `esp32: true`; para STM32, `stm32: true` |
+| `trimmed_unavailable` | No se pudo bajar el compilador de STM32 recortado. Di al usuario cuánto pesa el oficial (`details.mb`) y, si acepta, `firmware(do="install", stm32=true, official=true)` |
 | `compiler_failed` | El compilador no arrancó. Enseña `details` al usuario |
 | `node_missing`, `emulator_missing` | Falta Node.js o las dependencias de la interfaz. Lo instala el usuario |
 | `board_failed` | La placa no pudo arrancar. Vuelve a compilar; si sigue, informa |

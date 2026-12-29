@@ -11,6 +11,7 @@ import subprocess
 import tarfile
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,8 +25,10 @@ from . import stm32, tools
 LOCK: dict[str, Any] = json.loads(Path(__file__).with_name("arduino.lock.json").read_text("utf-8"))
 _EXE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
 AVR, ESPRESSIF, STM = "arduino:avr", "esp32:esp32", "STMicroelectronics:stm32"
+MB, DISK_MB = 96, 395  # El CI de Windows mide lo que ocupa de verdad: tests/firmware/instalar.py
 CLI, AVR_NAME, AVR_BYTES = "arduino-cli", "Compilador de Arduino", 75_000_000
 STM_MB, STM_DISK_MB = round(sum(p["mb"] for p in stm32.trimmed_info()["packages"])), stm32.LOCK["disk_mb"]
+_lacks: dict[str, tuple[float, dict[str, str]]] = {}  # Lo mismo cuando no está, solo unos segundos
 _ready: dict[str, dict[str, str]] = {}  # Núcleos instalados según cada programa. Solo se recuerda si está el que hace falta
 
 
@@ -51,12 +54,16 @@ class Toolchain:
         """Núcleos instalados: {"arduino:avr": "1.8.6"}."""
         key = str(self.exe) + self.env.get("ARDUINO_DIRECTORIES_DATA", "")
         if need not in _ready.get(key, {}):
+            at, cores = _lacks.get(key, (0.0, {}))
+            if at and time.monotonic() - at < 20 and need not in cores:  # Preguntar cuesta segundos y se pregunta varias veces seguidas
+                return cores
             try:
                 found = self.call("core", "list")
                 cores = {p["id"]: p.get("installed_version", "") for p in found.get("platforms") or []}
             except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError):
                 return {}
             if need not in cores:
+                _lacks[key] = (time.monotonic(), cores)
                 return cores
             _ready[key] = cores
         return _ready[key]
@@ -104,7 +111,11 @@ def core_of(board: str) -> str:
 def find(home: Path, core: str = AVR) -> Toolchain | None:
     options = candidates(home)
     if core == STM:  # Primero el que descargó Agent3D, con su carpeta aparte: no toca los núcleos de la persona
-        options = [_stm(t) for t in options[:1]] + options
+        # Sin nada instalado ni se le pregunta: arduino-cli bajaría sus índices, sin permiso y sin que se vea
+        options = [_stm(t) for t in options[:1] if stm32.ready(stm_root())] + options
+    if len(options) > 1:
+        with ThreadPoolExecutor(len(options)) as pool:
+            return next((t for t, cores in zip(options, pool.map(lambda t: t.cores(core), options), strict=True) if core in cores), None)
     return next((t for t in options if core in t.cores(core)), None)
 
 
@@ -124,10 +135,15 @@ def missing(core: str = AVR) -> A3DError:
                         hint="La persona puede ponerlo desde Arduino IDE: Gestor de placas, «esp32» de Espressif Systems. Ocupa varios GB.")
     if core == STM:
         return A3DError("stm32_missing", "Falta lo necesario para el STM32.", status=409,
-                        hint=f"Descárgalo con firmware.install_tools y stm32=true (unos {STM_MB} MB, {STM_DISK_MB} MB en disco), con permiso del usuario.")
+                        hint=f"Descárgalo con firmware.install_tools y stm32=true (unos {STM_MB} MB, {STM_DISK_MB} MB en disco), con permiso del usuario.", details={"download": stm32.trimmed_info()})
     return A3DError("compiler_missing", "Falta el compilador de Arduino.", status=409,
                     hint="Instálalo desde el banco Electrónica o con firmware.install_tools, con permiso del usuario. "
-                         "Si ya tienes arduino-cli, indica su ruta en AGENT3D_ARDUINO_CLI.")
+                         "Si ya tienes arduino-cli, indica su ruta en AGENT3D_ARDUINO_CLI.",
+                    details={"download": download_info()})
+
+
+def download_info() -> dict[str, Any]:
+    return {"version": LOCK["version"], "license": LOCK["license"], "core": LOCK["core"], "libraries": LOCK["libraries"], "mb": MB, "disk_mb": DISK_MB}
 
 
 def install_stm(home: Path, job: JobContext, official: bool = False) -> Toolchain:
@@ -148,8 +164,10 @@ def install_stm(home: Path, job: JobContext, official: bool = False) -> Toolchai
             root.mkdir(parents=True, exist_ok=True)
             stm32.install(root, job, d, official)
             _run(chain, job, ["core", "update-index"], root)
+            _lacks.clear()
             if STM not in chain.cores(STM):
                 raise missing(STM)
+            d.done(stm32.SUPPORT)
             shutil.rmtree(root / "descargas", ignore_errors=True)
         tools.install_stm(d, stm32.EMULATOR)
     return chain
@@ -176,6 +194,7 @@ def _install_stm_by_cli(home: Path, job: JobContext) -> Toolchain:
     job.progress(None, f"Descargando el compilador de STM32: unos {tools.STM['core_mb']} MB")
     _run(chain, job, ["core", "install", tools.STM["core"], "--skip-post-install"], root, 3600)
     shutil.rmtree(root / "descargas", ignore_errors=True)
+    _lacks.clear()
     if STM not in chain.cores(STM):
         raise missing(STM)
     return chain
@@ -239,6 +258,7 @@ def install(home: Path, job: JobContext) -> Toolchain:
         for args in (["core", "update-index"], ["lib", "update-index"], ["core", "install", LOCK["core"], "--skip-post-install"], ["lib", "install", *LOCK["libraries"]]):
             _run(own, job, args, root, enough=look)
         _ready.pop(str(own.exe), None)
+        _lacks.clear()
         shutil.rmtree(root / "descargas", ignore_errors=True)
         if "arduino:avr" not in own.cores():
             raise missing()

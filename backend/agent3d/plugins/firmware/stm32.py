@@ -18,6 +18,7 @@ from . import tools
 
 LOCK: dict[str, Any] = tools.STM["compiler"]
 COMPILER, SUPPORT, EMULATOR = "Compilador de STM32", "Soporte de la Blue Pill", "Emulador de STM32"
+PACKAGES = "datos/packages/STMicroelectronics"
 
 # Lo que no interviene al compilar C y C++: depurador y su Python, Fortran, cobertura, manuales y lo que sirve para construir GCC.
 _GCC_OUT = re.compile(
@@ -54,13 +55,13 @@ def trimmed_info() -> dict[str, Any]:
             "official": [{"name": COMPILER, "mb": mb(LOCK["official"]["size"])}, *rest]}
 
 
-def ready(packages: Path) -> bool:
-    return (packages / "hardware/stm32" / LOCK["core"]).is_dir()
+def ready(root: Path) -> bool:
+    return (root / PACKAGES / "hardware/stm32" / LOCK["core"]).is_dir()
 
 
 def install(root: Path, job: JobContext, d: Downloads, official: bool) -> None:
-    """Deja compilador y soporte donde los busca arduino-cli, dentro de `root`. Lo que ya esté completo no se vuelve a bajar."""
-    packages, work = root / "datos/packages/STMicroelectronics", root / "descargas"
+    """Deja compilador y soporte donde los busca arduino-cli, dentro de `root`; quien llama comprueba que los ve. Lo que ya esté completo no se vuelve a bajar."""
+    packages, work = root / PACKAGES, root / "descargas"
     if shutil.disk_usage(root).free < LOCK["disk_mb"] * 1e6 + 6e8:
         raise A3DError("disk_full", f"No hay sitio: hacen falta {(LOCK['disk_mb'] + 600) / 1000:.1f} GB libres.", status=409)
 
@@ -95,7 +96,6 @@ def install(root: Path, job: JobContext, d: Downloads, official: bool) -> None:
     for part, archive in got:
         core = part["to"].startswith("hardware/")
         put(archive, packages / part["to"], **({"keep": keeps_core} if core else {}))
-    d.done(SUPPORT)
 
 
 def supported() -> bool:

@@ -100,17 +100,12 @@ def send(ctx: Context, p: SendParams) -> dict[str, Any]:
 def tools_(ctx: Context) -> dict[str, Any]:
     """Dice si hay compilador y, si no, qué se descargaría. `esp32`: su compilador y su emulador."""
     chain = arduino.find(ctx.app.home)
-    lock = arduino.LOCK
     return {"available": chain is not None, "origin": chain.origin if chain else None, "path": str(chain.exe) if chain else None,
             "cores": chain.cores() if chain else {},
             "esp32": {"compiler": arduino.find(ctx.app.home, arduino.ESPRESSIF) is not None, "emulator": tools.installed()},
             "stm32": arduino.find(ctx.app.home, arduino.STM) is not None and tools.stm_installed(),
             "stm32_download": stm32.trimmed_info(),
-            "download": None if chain else {
-                "version": lock["version"], "license": lock["license"], "core": lock["core"], "libraries": lock["libraries"], "mb": MB, "disk_mb": DISK_MB}}
-
-
-MB, DISK_MB = 96, 395  # El CI de Windows mide lo que ocupa de verdad: tests/firmware/instalar.py
+            "download": None if chain else arduino.download_info()}
 
 
 class InstallParams(Params):
@@ -121,7 +116,7 @@ class InstallParams(Params):
 
 @command("firmware.install_tools", "Descargar el compilador de Arduino", kind="control", job=True,
          confirm=f"Descarga arduino-cli {arduino.LOCK['version']} de su GitHub oficial y, desde los servidores de Arduino, el compilador para Arduino Uno y las "
-                 f"bibliotecas de los componentes (unos {MB} MB en total, {DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
+                 f"bibliotecas de los componentes (unos {arduino.MB} MB en total, {arduino.DISK_MB} MB en disco). Con `esp32`, solo el emulador oficial de ESP32 de Espressif ({tools.LOCK['size'] / 1e6:.0f} MB). "
                  f"Con `stm32`, el compilador de STM32 recortado del GitHub de Agent3D, el soporte oficial de stm32duino y su emulador (unos {arduino.STM_MB} MB, {arduino.STM_DISK_MB} MB en disco). "
                  f"Con `official`, el compilador es el oficial entero: {stm32.LOCK['official']['size'] / 1e6:.0f} MB, y se recorta al instalarlo.")
 def install(ctx: Context, p: InstallParams) -> dict[str, Any]:

@@ -1,15 +1,16 @@
 import { ArrowRight, ArrowsDownUp, ArrowsIn, ArrowClockwise, Copy, Crosshair, Lock, Plus, Selection as SelectionIcon, Trash, Warning, WarningOctagon, DownloadSimple, HandPointing, Nut, Path, Eye, EyeSlash, Play } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { FaceRef } from "../../core/contract.gen";
+import { ask, useDownloading } from "../../core/downloads";
 import { num, t } from "../../core/i18n";
 import { reducedMotion } from "../../core/motion";
 import { getScene, type Vec3 } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { call } from "../../core/api";
-import { Button, Dialog, Draft, Empty, Field, IconButton, type IconType, NumberInput, Segmented, Switch } from "../../ui";
+import { Button, Draft, Empty, Field, IconButton, type IconType, NumberInput, Segmented, Switch } from "../../ui";
 import { select } from "../viewer/state";
 import {
-  activeStudy, change, faceOf, type Fixture, type FixtureKind, infoOf, install, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, partsOf, type Quality, refOf, type ResultInfo, show, solve, type Study,
+  activeStudy, change, faceOf, type Fixture, type FixtureKind, infoOf, refreshTools, type Kind, kindOf, KINDS, type Load, type LoadKind, look, margin, type ModelKind, partsOf, type Quality, refOf, type ResultInfo, show, solve, type Study,
   together, useFea, useShared,
 } from "./state";
 import { bucklingOf, type BucklingSummary, type ShapeInfo, type ShapesSummary, shapesOf, type Spot, type Summary, thermalOf, type ThermalSummary, warpOf, type WarpSummary } from "./result";
@@ -226,18 +227,11 @@ export function ConditionsPanel() {
 // --- Calcular ---------------------------------------------------------------------------------
 
 function ToolsMissing() {
-  const { tools, busy } = useFea();
-  const [asking, setAsking] = useState(false);
-  const d = tools!.download;
+  const d = useFea((s) => s.tools)!.download, busy = useDownloading("fea.install_tools");
+  const offer = () => ask({ command: "fea.install_tools", title: t("fea.installTitle", { g: d!.gmsh, c: d!.calculix }), note: t("fea.installBody", { big: num(d!.unpacked / 1e6, 0) }), items: [{ name: "Gmsh y CalculiX", mb: d!.bytes / 1e6 }], done: refreshTools });
   return (
-    <>
-      <Empty title={t("fea.toolsNone")}><p>{t("fea.toolsHint")}</p>
-        {d ? <Button icon={DownloadSimple} busy={busy} onClick={() => setAsking(true)}>{t(busy ? "fea.installing" : "fea.install")}</Button> : <p>{t("fea.toolsManual")}</p>}</Empty>
-      {d && <Dialog open={asking} onClose={() => setAsking(false)} title={t("fea.installTitle", { g: d.gmsh, c: d.calculix })} actions={<>
-        <Button onClick={() => setAsking(false)}>{t("ui.cancel")}</Button>
-        <Button variant="primary" onClick={() => { setAsking(false); void install(); }}>{t("fea.install")}</Button>
-      </>}><p className="muted">{t("fea.installBody", { mb: num(d.bytes / 1048576, 0), big: num(d.unpacked / 1048576, 0) })}</p></Dialog>}
-    </>
+    <Empty title={t("fea.toolsNone")}><p>{t("fea.toolsHint")}</p>
+      {d ? <Button icon={DownloadSimple} busy={busy} onClick={offer}>{t(busy ? "fea.installing" : "fea.install")}</Button> : <p>{t("fea.toolsManual")}</p>}</Empty>
   );
 }
 

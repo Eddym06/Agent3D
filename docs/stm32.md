@@ -3,7 +3,11 @@
 La Blue Pill (STM32F103C8) se compila con `arduino-cli` y el soporte oficial de stm32duino, corre en `STM32-Bluepill-emu` (WebAssembly, MIT) y mueve los mismos componentes, circuito y física que un Arduino o una ESP32. Es un cálculo aproximado, no una certificación.
 
 ## Qué hace falta
-`firmware.install_tools` con `stm32: true`: 410 MB, 3 GB en disco. Todo queda en `.tools/stm32` y `.tools/stm32-bluepill-emu-1ac029b`, con su propia carpeta de datos: no cambia el Arduino de la persona. La versión y las sumas del emulador están en `firmware/stm32.lock.json`.
+`firmware.install_tools` con `stm32: true`: 94 MB, 380 MB en disco. Todo queda en `.tools/stm32` y `.tools/stm32-bluepill-emu-1ac029b`, con su propia carpeta de datos: no cambia el Arduino de la persona, y si su Arduino ya tiene el soporte de STM32 se usa ese. Versiones y sumas, en `firmware/stm32.lock.json`.
+
+El compilador es el de xPack recortado (`firmware/stm32.py` dice qué se queda), de nuestra publicación en GitHub. Si no se puede bajar, `official: true` baja el oficial, 323 MB, y lo recorta al descomprimir: quedan los mismos archivos. El programa sale idéntico byte a byte con el recortado, con el oficial recortado y con el completo. Para rehacer el paquete: `scripts/compiladores/stm32.py`. Fuera de Windows lo sigue instalando arduino-cli, entero (3 GB).
+
+La carpeta de Agent3D no puede estar muy honda: con unas 100 letras de ruta, GCC pasa de las 260 de Windows y no encuentra sus cabeceras.
 
 ## Cómo está hecho
 - `firmware/host/stm.mjs`: la placa, con la misma interfaz que `avr.mjs` y `esp.mjs`. Usa solo el WebAssembly del emulador y no su `emulator.js`, que escribe en una dirección de memoria pensada para una demo suya.

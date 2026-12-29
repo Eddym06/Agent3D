@@ -121,7 +121,7 @@ class Downloads:
             return
         if got > size:
             got = 0
-        with httpx.stream("GET", url, follow_redirects=True, timeout=30, headers={"Range": f"bytes={got}-"} if got else {}) as r:
+        with httpx.stream("GET", url, follow_redirects=True, timeout=30, headers={"Range": "bytes=%d-" % got} if got else {}) as r:
             r.raise_for_status()
             if got and r.status_code != 206:  # No sabe seguir: desde el principio
                 got = 0
