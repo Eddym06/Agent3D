@@ -260,9 +260,9 @@ def start(ctx: Context, p: StartParams) -> dict[str, Any]:
 
 def compile_and_store(ctx: Context, cid: str, code: Program) -> dict[str, Any]:
     core = arduino.core_of(code.board)
-    chain = arduino.find(ctx.app.home, core)
+    chain = arduino.find(ctx.app.home, core, code.board)
     if chain is None:
-        raise arduino.missing(core)
+        raise arduino.missing(core, code.board, ctx.app.home)
     project = ctx.app.project
     report = build.compile_(chain, code, ctx.job)
     project.results[build.key(cid)] = json.dumps(report, ensure_ascii=False).encode()

@@ -84,8 +84,9 @@ class Downloads:
             self.state.speed = max(0.0, (done - before) / (now - first))
         self.announce()
 
-    def fetch(self, name: str, url: str, size: int, sha256: str, out: Path) -> Path:
-        """Descarga un archivo a `out` y lo comprueba. Si se corta, sigue por donde iba. Varios archivos pueden ser un solo paquete."""
+    def fetch(self, name: str, url: str, size: int, sha256: str, out: Path, head: bool = False) -> Path:
+        """Descarga un archivo a `out` y lo comprueba. Si se corta, sigue por donde iba. Varios archivos pueden ser un solo paquete.
+        `head`: solo sus primeros `size` bytes, cuando el resto no hace falta."""
         base = self._before.get(name, 0)
         out.parent.mkdir(parents=True, exist_ok=True)
         part = out.with_name(out.name + ".part")
@@ -96,7 +97,7 @@ class Downloads:
         try:
             for attempt in range(TRIES):
                 try:
-                    self._stream(url, size, part, lambda got: self.count(name, base + got))
+                    self._stream(url, size, part, lambda got: self.count(name, base + got), head)
                     break
                 except httpx.HTTPError as exc:
                     refused = isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code < 500
@@ -115,23 +116,28 @@ class Downloads:
         self._before[name] = base + size
         return out
 
-    def _stream(self, url: str, size: int, part: Path, count: Callable[[int], None]) -> None:
+    def _stream(self, url: str, size: int, part: Path, count: Callable[[int], None], head: bool = False) -> None:
         got = part.stat().st_size if part.is_file() else 0
         if got == size:
             return
         if got > size:
             got = 0
-        with httpx.stream("GET", url, follow_redirects=True, timeout=30, headers={"Range": "bytes=" + str(got) + "-"} if got else {}) as r:
+        wanted = {"Range": f"bytes={got}-{size - 1 if head else ''}"} if got or head else {}
+        with httpx.stream("GET", url, follow_redirects=True, timeout=30, headers=wanted) as r:
             r.raise_for_status()
             if got and r.status_code != 206:  # No sabe seguir: desde el principio
                 got = 0
             with part.open("ab" if got else "wb") as f:
                 for chunk in r.iter_bytes(1 << 17):
+                    if head:  # Si el servidor lo manda entero, se deja de escuchar
+                        chunk = chunk[: size - got]
                     f.write(chunk)
                     got += len(chunk)
                     if got > size:
                         break
                     count(got)
+                    if head and got == size:
+                        break
         if got < size:
             raise httpx.ReadError(f"{got} de {size} bytes")
 

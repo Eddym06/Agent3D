@@ -7,13 +7,13 @@ Actualizado el 28-12-2026. Es la única lista completa de lo que falta. Los deta
 ## 1. En marcha
 **La placa de KiCad funcionando en tiempo real:** unida a `main`, con las medidas en `docs/simulacion-pcb.md`. Incluye el calor por la placa, los reguladores conmutados, los ATmega sueltos y las señales rápidas.
 
-La licencia AGPL-3.0 está puesta. Falta la conformidad escrita de Niko-Vanetti en la petición 14 de GitHub.
+La licencia AGPL-3.0 está puesta y Niko-Vanetti aceptó `CONTRIBUTING.md` por escrito en la petición 14 de GitHub.
 
 **Componentes:** la tanda 3 está en `main`; la 4 sigue en otra sesión.
 
 ## Cierre: lo que no depende del dueño ni de pruebas físicas
 Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho, 26 MB en vez de 323 y 380 MB en disco en vez de 3,1 GB, con el programa idéntico byte a byte; **falta publicarlo**: la carpeta está en `.tools/publicar/compiladores-stm32-1` y hasta entonces la isla ofrece el oficial. ESP32: sin probar, y hoy Agent3D ni siquiera descarga su compilador.
+1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 26 MB en vez de 323. ESP32, S3 y C3: hecho y publicado (`compiladores-esp32-1`), de 143 a 165 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4.
 2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
 3. Comparar pantalla y datos en la fresadora nueva.
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*

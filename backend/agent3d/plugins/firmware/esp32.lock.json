@@ -1,0 +1,85 @@
+{
+ "_nota": "GCC es GPL-3.0 con excepción: lo publicamos recortado, con su código fuente al lado. Las bibliotecas de Espressif mezclan unas cuarenta licencias, algunas propias, y el paquete no trae sus textos: se bajan siempre del oficial, y solo las del chip que se usa.",
+ "version": "3.3.11",
+ "index": "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+ "compilers": {
+  "xtensa": {
+   "to": "tools/esp-x32/2601",
+   "trimmed": {
+    "url": "https://github.com/Eddym06/Agent3D/releases/download/compiladores-esp32-1/agent3d-gcc-xtensa-14.2.0-20260121-esp32-s3-win-x64.tar.xz",
+    "size": 28404556,
+    "sha256": "e2c5e5d6e53b5e1ca73321a99fd8b790b9ff77d381dcfdc040e6333c5a2cf052"
+   },
+   "official": {
+    "url": "https://github.com/espressif/crosstool-NG/releases/download/esp-14.2.0_20260121/xtensa-esp-elf-14.2.0_20260121-x86_64-w64-mingw32.zip",
+    "size": 413859845,
+    "sha256": "82cbe0353c2e7c96acc8755c854aaa2d93d346c6a378fc692e60b3912c560108"
+   }
+  },
+  "riscv": {
+   "to": "tools/esp-rv32/2601",
+   "trimmed": {
+    "url": "https://github.com/Eddym06/Agent3D/releases/download/compiladores-esp32-1/agent3d-gcc-riscv-14.2.0-20260121-esp32-c3-win-x64.tar.xz",
+    "size": 33454880,
+    "sha256": "e96f32165d1efc84cc040afeb6e575ee940d2b54090c0aa8afc5246f7af7de0d"
+   },
+   "official": {
+    "url": "https://github.com/espressif/crosstool-NG/releases/download/esp-14.2.0_20260121/riscv32-esp-elf-14.2.0_20260121-x86_64-w64-mingw32.zip",
+    "size": 705866147,
+    "sha256": "c2734714e59f684b74d1cb278f75b4ae9ec546aa1e55d73786ef039410e4a8f7"
+   }
+  }
+ },
+ "chips": {
+  "esp32": {
+   "name": "ESP32",
+   "compiler": "xtensa",
+   "disk_mb": 760,
+   "libs": {
+    "to": "tools/esp32-libs/3.3.11",
+    "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32-libs-3.3.11.zip",
+    "size": 47525987,
+    "sha256": "f7d70b98d83482ef9065f13e9dbe21f8c1292f0dc6e6ee9f1970b3b2e5ea894f"
+   }
+  },
+  "esp32s3": {
+   "name": "ESP32-S3",
+   "compiler": "xtensa",
+   "disk_mb": 820,
+   "libs": {
+    "to": "tools/esp32s3-libs/3.3.11",
+    "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32s3-libs-3.3.11.zip",
+    "size": 70074478,
+    "sha256": "fec76794708694120c6ec803cdbfc7dcd36286ea22b7d38097b7909bbd19f7b5"
+   }
+  },
+  "esp32c3": {
+   "name": "ESP32-C3",
+   "compiler": "riscv",
+   "disk_mb": 740,
+   "libs": {
+    "to": "tools/esp32c3-libs/3.3.11",
+    "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32c3-libs-3.3.11.zip",
+    "size": 59969586,
+    "sha256": "887067748467a002d9354dc2a14cfd233528e6d89a0b5178db90ba4224e17e5d"
+   }
+  }
+ },
+ "esptool": {
+  "_nota": "De su .zip de 64 MB solo se baja el principio, donde están el programa que hace falta y su licencia.",
+  "to": "tools/esptool_py/5.3.1",
+  "url": "https://github.com/espressif/esptool/releases/download/v5.3.1/esptool-v5.3.1-windows-amd64.zip",
+  "size": 14057675,
+  "sha256": "c267e7a5e8ffde4c0e9f42ccde07bf0d1c0cf5517f9151b859cd35c356f71ce7",
+  "keep": [
+   "esptool.exe",
+   "LICENSE"
+  ]
+ },
+ "core": {
+  "to": "hardware/esp32/3.3.11",
+  "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.11/esp32-core-3.3.11.zip",
+  "size": 46900611,
+  "sha256": "a18203f2429f5551ec929b80e8129e439df7a3a009b536b305f00b4a1f1bbb62"
+ }
+}

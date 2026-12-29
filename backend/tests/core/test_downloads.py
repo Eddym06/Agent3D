@@ -28,7 +28,7 @@ def web():
         cut, asked, slow = False, [], 0.0
 
         def do_GET(self):
-            start = int((self.headers.get("Range") or "bytes=0-")[6:-1])
+            start = int((self.headers.get("Range") or "bytes=0-")[6:].split("-")[0])
             Handler.asked.append(start)
             if self.path == "/nada":
                 self.send_error(404)
@@ -120,3 +120,14 @@ def test_extract_keeps_only_what_is_asked(job, tmp_path):
     with pytest.raises(A3DError) as e:
         extract(tmp_path / "malo.zip", tmp_path / "out", job)
     assert e.value.code == "unsafe_archive" and not (tmp_path / "fuera.txt").exists()
+
+
+@pytest.mark.parametrize("cut", [False, True])
+def test_only_the_beginning_of_a_file(web, job, tmp_path, cut):
+    """El servidor de la prueba no hace caso del final que se le pide: se deja de escuchar al llegar."""
+    size, web.cut = 300_000, cut
+    if cut:
+        (tmp_path / "a.zip.part").write_bytes(BODY[:1000])
+    with Downloads(job, [("A", size)]) as d:
+        out = d.fetch("A", web.url + "/a", size, hashlib.sha256(BODY[:size]).hexdigest(), tmp_path / "a.zip", head=True)
+    assert out.read_bytes() == BODY[:size] and web.asked[0] == (1000 if cut else 0)

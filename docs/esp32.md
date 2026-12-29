@@ -3,7 +3,15 @@
 El programa de una ESP32 se compila con `arduino-cli`, corre en `esp-emu` (el emulador oficial de Espressif, en WebAssembly) y mueve los mismos componentes, circuito y física que un Arduino. Es un cálculo aproximado, no una certificación.
 
 ## Qué ejecuta
-ESP32 clásico (DevKit V1 y CAM), S3 y C3. Hace falta el soporte `esp32` de Espressif en `arduino-cli` o Arduino IDE (probado con 3.3.11) y el emulador: `firmware.install_tools` con `esp32: true`, 6 MB con suma comprobada.
+ESP32 clásico (DevKit V1 y CAM), S3 y C3. Si la persona ya tiene el soporte `esp32` de Espressif en `arduino-cli` o Arduino IDE (probado con 3.3.11), se usa el suyo y no se toca. Si no, `firmware.install_tools` con `esp32: true` y `chip` (`esp32`, `esp32s3` o `esp32c3`) baja lo de ese chip a `.tools/esp32`:
+
+| Chip | Descarga | En disco |
+|---|---|---|
+| ESP32 | 143 MB | 0,76 GB |
+| ESP32-S3 | 165 MB | 0,82 GB |
+| ESP32-C3 | 161 MB | 0,74 GB |
+
+El segundo chip solo trae lo que falta: del ESP32 al S3, 70 MB. El compilador es el oficial con archivos de menos (`scripts/compiladores/esp32.py`); lo demás viene del GitHub de Espressif. Solo en Windows: en los demás sistemas se pone desde Arduino IDE. Para el ESP32-P4 y el resto de la familia hace falta el oficial.
 
 ## Cómo está hecho
 - `firmware/host/esp.mjs`: la placa, con la misma interfaz que `avr.mjs`. Cada cosa que se enchufa es un aparato en el bus del emulador y se puede quitar en marcha. `esp_chips.json` dice los pines de cada chip; lo usa también `net.py`.

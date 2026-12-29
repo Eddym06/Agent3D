@@ -22,7 +22,7 @@ from typing import Any
 
 from ...core.errors import A3DError
 from ...core.runtime import REPO
-from . import tools
+from . import esp32, tools
 
 HOST = Path(__file__).with_name("host")
 FRONTEND = REPO / "frontend"
@@ -44,11 +44,14 @@ def _quiet() -> int:
 
 def espressif(boards: Iterable[str]) -> Path | None:
     """La carpeta del emulador de ESP32, si alguna placa lo necesita."""
-    if not any(b.startswith("esp32") for b in boards):
+    mine = [b for b in boards if b.startswith("esp32")]
+    if not mine:
         return None
     if not tools.installed():
+        size, chip = tools.LOCK["size"] / 1e6, esp32.chip_of(mine[0]) or "esp32"
         raise A3DError("esp32_emulator_missing", "Falta el emulador de ESP32.", status=409,
-                       hint=f"Descárgalo con firmware.install_tools y esp32=true ({tools.LOCK['size'] / 1e6:.0f} MB), con permiso del usuario.")
+                       hint=f"Descárgalo con firmware.install_tools, esp32=true y chip={chip} ({size:.0f} MB), con permiso del usuario.",
+                       details={"download": {"chip": chip, "disk_mb": 20, "packages": [{"name": tools.ESP, "mb": round(size, 1)}], "params": {"esp32": True, "chip": chip}}})
     return tools.folder()
 
 
