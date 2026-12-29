@@ -118,6 +118,21 @@ def test_proposal_covers_everything_and_verifies(rt, run, work, sample):
     assert len(rt.project.document.steps) == {"prensa": 12, "biela": 7}[sample]
 
 
+def test_a_nut_is_screwed_along_its_axis_or_not_at_all(rt, work, add):
+    """Colgada bajo una tapa sale por abajo, por su eje; si algo se lo cierra solo cabe de lado, y eso no es atornillar."""
+    nut = Cylinder(3, 3) - Cylinder(1.5, 3)
+    add("p_lid", Box(80, 80, 4) - Cylinder(1.6, 4), name="Tapa")
+    add("p_nut", nut, pos=(0, 0, -3.5), name="Tuerca M3")
+    work("steps.propose")
+    step = next(s for s in rt.project.document.steps if s.parts == ["p_nut"])
+    assert step.action == "screw" and step.path[0].position[2] < 0 and not step.path[0].position[0]
+    add("p_floor", Pos(0, 0, -20) * Box(60, 60, 20), name="Base")
+    out = work("steps.propose")
+    step = next(s for s in rt.project.document.steps if s.parts == ["p_nut"])
+    said = next(s for s in out["steps"] if s["parts"] == ["p_nut"])["warnings"][0]
+    assert step.action == "place" and not step.turns and "de lado" in said and "«Base»" in said and "«Tapa»" in said
+
+
 def test_locked_parts_are_admitted(run, work, add):
     add("p_shell", Box(40, 40, 40) - Box(30, 30, 30), name="Caja cerrada")
     add("p_core", Box(20, 20, 20), name="Núcleo")

@@ -36,6 +36,7 @@ class Exit:
     direction: np.ndarray
     distance: float
     own_axis: bool  # sale a lo largo de un cilindro propio que encaja en otra pieza
+    shut_by: tuple[str, ...] = ()  # si no sale por su eje, las piezas que se lo tapan
 
 
 def is_fastener(name: str) -> bool:
@@ -106,14 +107,15 @@ class Planner:
             if blocker and blocker[0] in others:
                 continue  # Lo que la bloqueaba sigue puesto.
             near, reach = self._near(pid, d, others)
-            # Abajo solo si no hay otra; el eje propio si encaja; después, lo más corto, mejor si sube.
+            # Un tornillo o una tuerca, por su eje; abajo solo si no hay otra; después, lo más corto, mejor si sube.
             fits = own and any(self.scene.rest(pid, o) > 0 or o in self.touch[pid] for o in others)
-            rank = (bool(d[2] < -0.5), not (fits and is_fastener(self.doc.parts[pid].name)), reach * (1.0 if d[2] > 0.5 else 1.4))
+            rank = (not (fits and is_fastener(self.doc.parts[pid].name)), bool(d[2] < -0.5), reach * (1.0 if d[2] > 0.5 else 1.4))
             ways.append((rank, i, d, own, near, reach))
         # Se prueban de mejor a peor: la primera que queda libre es la buena, y comprobar choques es lo que cuesta.
         for _, i, d, own, near, reach in sorted(ways, key=lambda w: w[:2]):
             if self._clear(pid, d, near, reach, i):
-                return Exit(d, reach, own)
+                shut = () if own else (self.known.get((pid, k)) for k, (_, axial) in enumerate(self.directions(pid)) if axial)
+                return Exit(d, reach, own, tuple(dict.fromkeys(x[0] for x in shut if x and x[0] in others)))
         return None
 
     def _free(self, pid: str, d: np.ndarray, others: list[str], key: int) -> float | None:
@@ -278,7 +280,7 @@ def propose(ctx: Context, p: ProposeParams) -> dict[str, Any]:
             relay(d, old)
         ctx.commit(write)
     by_id = [{"id": s.id, "title": s.title, "parts": s.parts, "action": s.action,
-              "from_mm": [round(v, 1) for v in s.path[0].position] if s.path else None} for s in steps]
+              "from_mm": [round(v, 1) for v in s.path[0].position] if s.path else None, **({"warnings": s.warnings} if s.warnings else {})} for s in steps]
     out = {"applied": p.apply, "count": len(steps), "steps": by_id[:80], "stuck": [{"id": x, "name": doc.parts[x].name} for x in stuck],
            "note": "Propuesta geométrica: revisa el orden y compruébala con steps.verify."}
     return out
@@ -329,6 +331,11 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
                 steps.append(Step(**common, title=f"Pon «{name}» con el soldador" if len(pids) == 1 else f"Pon {len(pids)} × «{name}» con el soldador",
                                   description="Apóyalo recto en la boca del agujero y empuja despacio con la punta caliente hasta que quede al ras. Déjalo enfriar antes de atornillar.",
                                   action="press", tool="Soldador con punta para insertos", path=path, gesture="pinch", duration=5.6))
+            elif is_fastener(part.name) and out.shut_by:  # De lado no se puede enroscar nada
+                shut = " y ".join(f"«{doc.parts[x].name}»" for x in out.shut_by)
+                text = f"Entra de lado, sin enroscarse: su eje queda tapado por {shut}. Quizá convenga ponerla antes de cerrar ese hueco."
+                steps.append(Step(**common, title=f"Coloca «{name}»" if len(pids) == 1 else f"Coloca {len(pids)} × «{name}»",
+                                  description=text, path=path, gesture="pinch", warnings=[text]))
             elif is_fastener(part.name):
                 r = pose_matrix(part.home)[:3, :3]
                 along = float(np.abs(out.direction @ r) @ size)
