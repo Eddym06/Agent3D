@@ -5,8 +5,11 @@ import { t } from "../core/i18n";
 import { matchKeys, type Mode, type Panel, registry } from "../core/plugins";
 import { useStore } from "../core/store";
 import { Button, IconButton, MenuButton, Section, Segmented, Toasts, Tooltips } from "../ui";
+import { Mark } from "../ui/brand";
 import { About } from "./About";
 import { Corner } from "./Corner";
+import { Entry } from "./Entry";
+import { hasContent as hasParts, useEntry } from "./arrival";
 import { FilePickers, fileMenu, openDropped } from "./files";
 import { Palette, togglePalette } from "./Palette";
 import { Welcome } from "./Welcome";
@@ -30,9 +33,6 @@ function usePanels(slot: Panel["slot"]): Panel[] {
     .map((p) => p.id).join("|"));
   return key ? key.split("|").map((id) => registry.panels.find((p) => p.id === id)!) : [];
 }
-
-/** Hay algo que enseñar: piezas, o un circuito sin piezas en su banco. */
-const hasParts = (s: { document: { parts?: object } | null; session?: { mode?: string } | null }) => Object.keys(s.document?.parts ?? {}).length > 0 || s.session?.mode === "electronics";
 
 function goTo(m: string) {
   useStore.getState().patchSession({ mode: m });
@@ -68,7 +68,7 @@ function TopBar() {
   return (
     <header className="top">
       <div className="top-left">
-        <span className="brand">Agent3D</span><span className="top-sep" />
+        <Mark /><span className="brand">Agent3D</span><span className="top-sep" />
         <MenuButton items={fileMenu()}>{t("shell.file")}</MenuButton>
         <ProjectName />
         <span className="save-state" role="status">{dirty ? t("shell.unsaved") : path ? t("shell.saved") : ""}</span>
@@ -187,7 +187,9 @@ function ViewTools() {
 
 function View() {
   const status = useStore((s) => s.status);
-  const empty = useStore((s) => s.document !== null && !hasParts(s));
+  const inside = useEntry((s) => s.inside);
+  // Si la IA ya diseña, un proyecto sin piezas enseña el plano donde van a aparecer.
+  const empty = useStore((s) => s.document !== null && !hasParts(s)) && !inside;
   const overlays = usePanels("overlay"), corner = usePanels("corner");
   const [dropping, setDropping] = useState(false);
   const depth = useRef(0);
@@ -257,7 +259,7 @@ export function App() {
       {advanced
         ? <div className="app"><TopBar /><Side side="left" /><View /><Side side="right" /><Bottom /></div>
         : <div className="app" data-simple><TopBar /><Tabs /><View /><Card side="left" /><Card side="right" /><Bottom /></div>}
-      {registry.over.map((Layer, i) => <Guard key={i} name="over"><Layer /></Guard>)}<FilePickers /><About /><Palette /><Toasts /><Tooltips />
+      {registry.over.map((Layer, i) => <Guard key={i} name="over"><Layer /></Guard>)}<FilePickers /><About /><Palette /><Entry /><Toasts /><Tooltips />
     </>
   );
 }

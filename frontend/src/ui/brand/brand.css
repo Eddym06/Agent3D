@@ -1,0 +1,4 @@
+.mark { flex: none; display: block; }
+.loading { display: grid; justify-items: center; gap: 12px; animation: loading-in var(--dur-panel) 300ms both; }
+.loading p { margin: 0; text-align: center; text-wrap: balance; }
+@keyframes loading-in { from { opacity: 0; } }

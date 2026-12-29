@@ -5,6 +5,7 @@ import { t } from "../../core/i18n";
 import { withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { Button } from "../../ui";
+import { Loading } from "../../ui/brand";
 import { Stage as StepsStage } from "../steps/Stage";
 import { goTo as goToStep } from "../steps/state";
 import { keepView } from "../viewer/state";
@@ -47,7 +48,7 @@ function Making() {
       <h2 aria-live="polite">{op.title}</h2>
       {op.note && <p className="making-text">{op.note}</p>}
       {op.tool && <p className="making-tool"><Toolbox size={16} aria-hidden />{op.tool}</p>}
-      {building && <p className="making-text" role="status">{t("making.building")}</p>}
+      {building && <div className="making-text" role="status"><Loading>{t("making.building")}</Loading></div>}
       {failed && <p className="making-text" role="alert">{t("making.failed")} <Button variant="ghost" onClick={() => void mount(true)}>{t("making.retry")}</Button></p>}
       <p className="making-foot"><span tabIndex={0} data-tip={t("making.illustratedTip")}>{t("making.illustrated")}</span> {t("making.review")}</p>
     </section>

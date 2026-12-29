@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { run } from "../core/api";
 import { num, t } from "../core/i18n";
 import { Button } from "../ui";
+import { Loading } from "../ui/brand";
 import { openPath, pickFiles } from "./files";
 
 interface Entry { path: string; name: string; kind: "project" | "step"; bytes: number; modified: number; sample: boolean }
@@ -36,6 +37,7 @@ export function Welcome() {
   );
   return (
     <div className="welcome">
+      {opening && <div className="welcome-opening" role="status"><Loading>{t("welcome.opening", { name: opening.split(/[\\/]/).pop()! })}</Loading></div>}
       <div>
         <div>
           <h1>{t("welcome.title")}</h1>

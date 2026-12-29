@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 281 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 282 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -494,6 +494,15 @@ Captura una imagen de la escena para que la veas. No mueve la cámara del usuari
 `agent_look({})`  
 `agent_look({"view": "iso", "parts": ["p_1a2b3c4d"]})`  
 `agent_look({"view": "top", "width": 800, "height": 800})`  
+
+### view(do="say")
+*Decir qué estás preparando* · consulta
+
+Con el proyecto vacío la persona ve una pantalla de espera: pon ahí qué estás pensando. Desaparece con tu primer cambio.
+
+- `text`* (texto): Corto y concreto: «Pensando cómo giran las ruedas»
+
+`view({"do": "say", "text": "Eligiendo el servo"})`  
 
 ## Notas
 

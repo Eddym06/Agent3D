@@ -5,6 +5,7 @@
 .top { grid-area: top; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 10px 0 14px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .top-left, .top-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .top-right { justify-content: flex-end; }
+.top-left > .mark { margin-right: 4px; }
 .brand { font-weight: 600; font-stretch: 118%; letter-spacing: -0.01em; }
 .brand + .top-sep, .top-sep { width: 1px; height: 18px; margin: 0 8px; background: var(--border); flex: none; }
 .project-name {
@@ -36,6 +37,7 @@
 
 .welcome { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; justify-content: center; padding: 24px; overflow: auto; background: var(--bg); }
 .welcome > div { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 340px); gap: 64px; }
+.welcome > .welcome-opening { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; background: color-mix(in oklch, var(--bg), transparent 12%); font-size: 15px; }
 .welcome h1 { text-wrap: balance; font-size: 30px; line-height: 1.1; letter-spacing: -0.025em; }
 .welcome-lead { margin: 12px 0 24px; max-width: 42ch; font-size: 15px; color: var(--text-muted); text-wrap: pretty; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; }

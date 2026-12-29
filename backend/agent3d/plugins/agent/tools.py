@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from ...core.bus import CommandSpec, registry
 from ...core.errors import A3DError
 from ...core.sharing import WHO
+from . import presence
 from .shorten import START, shorten, weight
 from .toolset import ALIASES, GROUPS, LIGHT
 
@@ -408,6 +409,7 @@ def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 4
     who = arguments.get("as")
     if who is not None and (not isinstance(who, str) or not slug(who)):
         return _fail("params_invalid", "`as` es el nombre corto con el que entraste.", "Entra con team.join o quítalo.")
+    presence.called(rt)
     token = WHO.set(slug(who) if who else None)
     try:
         out = _run_tool(rt, name, arguments, wait)

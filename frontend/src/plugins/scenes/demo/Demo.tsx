@@ -8,6 +8,7 @@ import { num, t } from "../../../core/i18n";
 import { getScene, type SceneApi, withScene } from "../../../core/scene";
 import { useStore } from "../../../core/store";
 import { Button, IconButton } from "../../../ui";
+import { Loading } from "../../../ui/brand";
 import { useLive } from "../../motion/live";
 import { useSettledTheme } from "../../motion/theme";
 import { Badge } from "../Badge";
@@ -161,7 +162,7 @@ export function Demo() {
   return (
     <section className="demo" aria-label={t("demo.title")} data-ready={ready || undefined} data-holding={holding || undefined}>
       <div className="demo-cover" aria-hidden={ready} role="status">
-        {failed && !busy ? <><p>{t("demo.failed")}</p><Button variant="primary" onClick={() => void openDemo()}>{t("shell.retry")}</Button></> : <p>{t("demo.preparing")}</p>}
+        {failed && !busy ? <><p>{t("demo.failed")}</p><Button variant="primary" onClick={() => void openDemo()}>{t("shell.retry")}</Button></> : <Loading>{t("demo.preparing")}</Loading>}
       </div>
       {data && <Buttons data={data} area={area} />}
       {data && <footer className="demo-bar">

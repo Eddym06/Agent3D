@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 INSTRUCTIONS = """Agent3D: visor, ensamblador y simulador 3D compartido en vivo con el usuario.
 Empieza por project_get_state. Unidades: mm, grados, kg, N, N·m, MPa; Z hacia arriba.
 Si te piden crear algo: pregunta qué tiene que hacer, escribe un plan con qué lo mueve, qué lo alimenta y qué sujeta cada pieza, constrúyelo de dentro afuera con forge (tema biblioteca: componentes y mecanismos hechos) y pruébalo en marcha antes de darlo por terminado.
+Mientras el proyecto esté vacío, cuenta en pantalla qué preparas con view(do="say").
 Tras cada cambio importante usa agent_look y comprueba el resultado. Todo cambio del proyecto se deshace con project_history(do="undo").
 Cuando ya sepas los pasos, mándalos juntos con batch; `look: true` devuelve la imagen en la misma llamada.
 Si trabajáis varias IA a la vez, entra con team(do="join") y pon tu nombre en `as` en cada llamada. Si trabajas sola, no uses ninguno de los dos.
@@ -45,9 +46,11 @@ def install(rt: Runtime) -> None:
     """Monta /mcp (Streamable HTTP) en el servidor de Agent3D."""
     from anyio.to_thread import run_sync
 
+    from . import presence
     from .tools import call_tool, definitions
 
     async def lister() -> list[dict[str, Any]]:
+        presence.listed(rt)
         return definitions("mcp")
 
     async def caller(name: str, args: dict[str, Any]) -> dict[str, Any]:

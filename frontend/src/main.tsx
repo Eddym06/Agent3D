@@ -10,6 +10,7 @@ import { useStore } from "./core/store";
 import { openAbout } from "./shell/About";
 import { App } from "./shell/App";
 import { newProject, pickFiles, save } from "./shell/files";
+import { reload, startEntry } from "./shell/arrival";
 import { found } from "./shell/found";
 import { en, es } from "./shell/messages";
 import { togglePalette } from "./shell/Palette";
@@ -36,13 +37,14 @@ const shell = definePlugin({
     { id: "shell.theme", label: t("shell.theme"), icon: Moon, keywords: "tema noche dia", run: () => useStore.getState().setUi({ theme: isDark() ? "light" : "dark" }) },
     { id: "shell.themeSystem", label: t("shell.themeSystem"), icon: Moon, keywords: "tema automatico", run: () => useStore.getState().setUi({ theme: "system" }) },
     { id: "shell.advanced", label: t(useStore.getState().ui.advanced ? "shell.simple" : "shell.advanced"), icon: SlidersHorizontal, keywords: "avanzada sencilla paneles bancos advanced simple",
-      run: () => { const ui = useStore.getState(); ui.setUi({ advanced: !ui.ui.advanced }); location.reload(); } },
+      run: () => { const ui = useStore.getState(); ui.setUi({ advanced: !ui.ui.advanced }); reload(); } },
     { id: "shell.language", label: t("shell.language"), icon: Translate, keywords: "idioma language english español",
-      run: () => { const ui = useStore.getState(); ui.setUi({ locale: ui.ui.locale === "es" ? "en" : "es" }); location.reload(); } },
+      run: () => { const ui = useStore.getState(); ui.setUi({ locale: ui.ui.locale === "es" ? "en" : "es" }); reload(); } },
     { id: "shell.about", label: t("about.title"), icon: Info, keywords: "licencia autor creditos version codigo license credits", run: openAbout },
   ],
 });
 
 loadPlugins([shell, ...found]);
+startEntry();
 connect();
 createRoot(document.getElementById("root")!).render(<App />);

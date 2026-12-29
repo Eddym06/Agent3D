@@ -140,14 +140,14 @@ def licenses(tree: Path) -> int:
 
 
 def icon(out: Path) -> None:
-    """El dibujo de frontend/public/icon.svg, a cuatro veces su tamaño y reducido."""
-    k = 32
-    image = Image.new("RGBA", (32 * k, 32 * k))
+    """El logo de frontend/public/icon.svg, dibujado en grande y reducido."""
+    svg, side = (REPO / "frontend/public/icon.svg").read_text("utf-8"), 1024
+    x0, y0, width, _ = map(float, re.search(r'viewBox="([^"]+)"', svg)[1].split())
+    image = Image.new("RGBA", (side, side))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((0, 0, 32 * k - 1, 32 * k - 1), 7 * k, "#17579c")
-    for line in ([(7, 21.5), (16, 26), (25, 21.5)], [(7, 21.5), (7, 11), (16, 6.5), (25, 11), (25, 21.5)], [(7, 11), (16, 15.5), (25, 11)], [(16, 15.5), (16, 26)]):
-        draw.line([(x * k, y * k) for x, y in line], "#ffffff", int(1.8 * k), joint="curve")
-    draw.ellipse([22 * k, 8 * k, 28 * k, 14 * k], "#ff9159")
+    for points, fill in re.findall(r'<polygon points="([^"]+)" fill="([^"]+)"', svg):
+        corners = [tuple(map(float, p.split(","))) for p in points.split()]
+        draw.polygon([((x - x0) * side / width, (y - y0) * side / width) for x, y in corners], fill)
     image.resize((256, 256), Image.LANCZOS).save(out, sizes=[(s, s) for s in (16, 20, 24, 32, 48, 64, 256)])
 
 

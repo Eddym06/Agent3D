@@ -54,7 +54,7 @@ def install(rt: Runtime) -> None:
     limit = float(os.environ.get("AGENT3D_CURSOR_WAIT", 1.2))
 
     def before(spec: CommandSpec, params: Params, actor: Actor) -> None:
-        if actor != "agent" or spec.name in ("agent.look", "jobs.wait", "jobs.get"):
+        if actor != "agent" or spec.name in ("agent.look", "agent.say", "jobs.wait", "jobs.get"):
             return
         targets = [t for t in (spec.targets(params) if spec.targets else []) if t in rt.project.document.parts]
         data = {"id": uuid.uuid4().hex[:10], "command": spec.name, "title": spec.title, "kind": spec.kind,
