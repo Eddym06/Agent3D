@@ -420,7 +420,7 @@ def _review(data: Electronics, doc: Document) -> list[dict[str, Any]]:
         if spec["kind"] == "board":
             if data.programs.get(cid) and data.programs[cid].files and not runs(spec["board"]):
                 say("cannot_run", "error", f"«{name(cid)}» se puede montar y cablear, pero Agent3D todavía no ejecuta sus programas.", cid,
-                    fix="Para probar el programa, usa un arduino_uno, arduino_nano, arduino_mega, arduino_leonardo, esp32_devkit_v1, esp32_s3_devkitc, esp32_c3_supermini, esp32_p4_wifi6, stm32_bluepill o un chip_rp2040.")
+                    fix="Para probar el programa, usa un arduino_uno, arduino_nano, arduino_mega, arduino_leonardo, esp32_devkit_v1, esp32_s3_devkitc, esp32_c3_supermini, esp32_p4_wifi6, stm32_bluepill, chip_stm32f411 (Black Pill) o chip_rp2040 (Pico).")
             if not data.programs.get(cid) or not data.programs[cid].files:
                 say("no_program", "warning", f"«{name(cid)}» no tiene programa.", cid, fix="Escríbelo con firmware.set_program.")
             continue

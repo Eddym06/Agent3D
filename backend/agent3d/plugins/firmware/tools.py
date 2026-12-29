@@ -97,8 +97,8 @@ def stm_installed() -> bool:
 
 def install_stm(d: Downloads | None = None, label: str = "") -> Path:
     """El de F1, archivos sueltos de su repositorio; el de F4, su paquete de npm. En una versión fija, y ninguno se pone en su sitio si no casa."""
-    target, got = stm_folder(), {}
-    if not _f1_installed():
+    target, got, lack = stm_folder(), {}, not stm_installed()
+    if lack and not _f1_installed():
         for name, want in STM["files"].items():
             if d:
                 got[name] = d.fetch(label, STM["url"] + want["from"], want["size"], want["sha256"], target.with_name(target.name + ".tmp") / name).read_bytes()
@@ -112,7 +112,7 @@ def install_stm(d: Downloads | None = None, label: str = "") -> Path:
         for name, data in got.items():
             (target / name).write_bytes(data)
         shutil.rmtree(target.with_name(target.name + ".tmp"), ignore_errors=True)
-    if not _f4_installed():
+    if lack and not _f4_installed():
         lock, other = STM["f4"], stm4_folder()
         if d:
             archive = d.fetch(label, lock["url"], lock["size"], lock["sha256"], other.with_name(other.name + ".descarga"))

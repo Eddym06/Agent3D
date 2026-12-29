@@ -43,7 +43,7 @@
   "_nota": "GCC es GPL-3.0 con excepción: lo publicamos recortado, con su código fuente al lado. El soporte de la placa trae archivos USB de ST (SLA0044) que no se pueden redistribuir: se baja siempre del oficial y se recorta en el equipo.",
   "gcc": "14.2.1-1.1",
   "core": "3.1.0",
-  "disk_mb": 380,
+  "disk_mb": 450,
   "trimmed": {
    "url": "https://github.com/Eddym06/Agent3D/releases/download/compiladores-stm32-1/agent3d-gcc-arm-14.2.1-1.1-cortex-m3-m4f-win-x64.tar.xz",
    "size": 26916400,

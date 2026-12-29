@@ -102,7 +102,7 @@ def tools_(ctx: Context) -> dict[str, Any]:
     return {"available": chain is not None, "origin": chain.origin if chain else None, "path": str(chain.exe) if chain else None,
             "cores": chain.cores() if chain else {},
             "esp32": {"compiler": arduino.find(ctx.app.home, arduino.ESPRESSIF) is not None, "emulator": tools.installed()},
-            "stm32": arduino.find(ctx.app.home, arduino.STM) is not None and tools.stm_installed(),
+            "stm32": arduino.find(ctx.app.home, arduino.STM, stm32.F4) is not None and tools.stm_installed(),
             "pico": {"compiler": arduino.find(ctx.app.home, arduino.PICO) is not None, "emulator": pico.emulator_ready()},
             "stm32_download": stm32.trimmed_info(), "esp32_downloads": arduino.esp_downloads(ctx.app.home),
             "download": None if chain else arduino.download_info()}

@@ -40,12 +40,12 @@ backend\.venv\Scripts\python scripts\instalador\construir.py
 
 ### Programas opcionales
 
-Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. Tampoco los emuladores de ESP32, STM32 y Pico. Al abrirlo por primera vez, Agent3D ofrece bajar de una vez los emuladores, Gmsh y CalculiX (unos 70 MB); los compiladores y OrcaSlicer, cuando los uses. Comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
+Gmsh, CalculiX, OrcaSlicer y el compilador de Arduino no van en el instalador. Tampoco los emuladores de ESP32, STM32 y Pico. Al abrirlo por primera vez, Agent3D baja solo los emuladores, Gmsh y CalculiX (unos 80 MB); el compilador de cada placa, en cuanto la pones en el circuito (de 100 a 200 MB). Se ve en una pastilla arriba y se puede cancelar. OrcaSlicer, cuando lo uses. Para que no baje nada solo, `AGENT3D_NO_DOWNLOADS=1`. Comprueba que sean los originales y los guarda en su carpeta, sin instalar nada en Windows.
 
 | Programa | Para | Cómo |
 |---|---|---|
-| Gmsh 4.15 y CalculiX 2.24 | Resistencia | Botón **Descargar** en el banco Resistencia |
-| Compiladores y emuladores de Arduino, ESP32, STM32 y Pico | Electrónica | Se piden al compilar por primera vez. Si ya tienes el compilador en Arduino IDE, se usa ese |
+| Gmsh 4.15 y CalculiX 2.24 | Resistencia | Se baja solo la primera vez, o con el botón **Descargar** en el banco Resistencia |
+| Compiladores y emuladores de Arduino, ESP32, STM32 y Pico | Electrónica | El emulador, la primera vez; el compilador, al poner la placa. Si ya tienes el compilador en Arduino IDE, se usa ese |
 | OrcaSlicer 2.5.4 | Laminar | Botón **Descargar OrcaSlicer** en Producir. Si ya lo tienes, indica su ruta en `AGENT3D_ORCA` |
 
 ## Usarlo
