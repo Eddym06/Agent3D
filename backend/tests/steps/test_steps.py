@@ -246,3 +246,18 @@ def test_a_shaft_still_frees_its_wheel(run, work, add):
     add("shaft", Cylinder(5, 44, rotation=(0, 90, 0)), name="Eje")
     out = work("steps.propose")
     assert not out["stuck"] and "Eje" in out["steps"][-1]["title"]
+
+
+def test_what_only_goes_in_together_is_built_on_the_table(rt, work, add):
+    """Un neumático encajado en su llanta y un tornillo que entra por debajo, donde luego está la base: por separado no salen."""
+    ring = lambda outer, inner, high: Cylinder(outer, high) - Cylinder(inner, high)  # noqa: E731
+    add("base", Pos(0, 0, -30) * Box(200, 200, 20), name="Base")
+    add("rim", Cylinder(20, 12) + Pos(0, 0, 7) * Cylinder(24, 2) + Pos(0, 0, -7) * Cylinder(24, 2) - Cylinder(3.2, 40), name="Llanta")
+    add("tire", ring(30, 20.2, 11), name="Neumático", material="tpu")
+    add("bolt", Pos(0, 0, 6) * Cylinder(3, 40) + Pos(0, 0, -16) * Cylinder(6, 5), name="Perno")
+    out = work("steps.propose")
+    steps = {s.id: s for s in rt.project.document.steps}
+    group = next(s for s in steps.values() if "conjunto" in s.title)
+    assert not out["stuck"] and sorted(x for s in steps.values() for x in s.parts) == ["base", "bolt", "rim", "tire"]
+    assert {"rim", "tire"} <= set(group.parts) and "en este orden" in group.description and "estirando" in group.description
+    assert not work("steps.verify")["colliding"]
