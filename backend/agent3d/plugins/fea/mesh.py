@@ -159,8 +159,10 @@ def write_geo(path: Path, *, size: float, floor: float, quality: str, field: boo
         f"Mesh.MeshSizeMax = {size:.9g};", f"Mesh.MeshSizeMin = {floor:.9g};", f"Mesh.MeshSizeFromCurvature = {turn if curves else 0};",
         f"Mesh.MeshSizeExtendFromBoundary = {int(curves)};", f"Mesh.ElementOrder = {order};", f"Mesh.HighOrderOptimize = {2 if smooth else 0};", "Mesh.Optimize = 1;",
         "Mesh.OptimizeThreshold = 0.35;", f"Mesh.Algorithm3D = {algorithm};", "Mesh.RandomSeed = 1;", "Mesh.MshFileVersion = 2.2;",
-        "Mesh.Binary = 0;", "Mesh.SaveAll = 1;", "General.NumThreads = 2;",
+        "Mesh.Binary = 0;", "Mesh.SaveAll = 1;", "General.NumThreads = 2;", "Mesh.MaxNumThreads1D = 1;",
     ]
+    # Las curvas, con un solo hilo: Gmsh lee el campo de tamaños al medir el primer punto, y dos hilos a la vez lo leían a medias.
+    # Unas veces se caía (2 de 14 medidas) y otras daba una malla distinta para la misma pieza.
     if field:
         lines += ["Field[1] = Structured;", 'Field[1].FileName = "tamanos.txt";', "Field[1].TextFormat = 1;",
                   f"Field[1].SetOutsideValue = 1;\nField[1].OutsideValue = {size:.9g};", "Background Field = 1;"]
