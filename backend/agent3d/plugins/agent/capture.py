@@ -148,14 +148,14 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
         cam = camera or ctx.session.camera
         if not ctx.doc.parts:
             raise A3DError("nothing_visible", "El proyecto está vacío.", hint="Importa un STEP con import.step.")
-        pixels = render(ctx.doc, ctx.geometry, cam, p.width, p.height, set(p.highlight))
+        pixels = render(ctx.doc, ctx.geometry, cam, p.width, p.height, set(p.highlight), ctx.session.section)
         Image.fromarray(pixels).save(path, "PNG")
         camera = cam
     for old in path.parent.glob("cap_*.png"):
         if time.time() - old.stat().st_mtime > 86400:
             old.unlink(missing_ok=True)
     used = camera or ctx.session.camera
-    note = {"note": "No hay ningún navegador con Agent3D abierto: esta imagen solo enseña las piezas en su sitio. No salen cables, escenas, manos, notas, cortes, explosión ni "
+    note = {"note": "No hay ningún navegador con Agent3D abierto: esta imagen solo enseña las piezas en su sitio. No salen cables, escenas, manos, notas, explosión ni "
                     "mapas de resultados. Compruébalos con sus datos o pide al usuario que abra Agent3D."} if source == "server" else {}
     return {"image": {"id": cid, "url": f"/api/x/agent/captures/{cid}.png", "width": p.width, "height": p.height},
             "source": source, "camera": used.model_dump(), **note,

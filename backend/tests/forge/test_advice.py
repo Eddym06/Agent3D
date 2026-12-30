@@ -108,3 +108,8 @@ def test_lists_and_options_may_leave_out_the_unit():
 def test_the_help_gives_the_numbers_that_had_to_be_guessed():
     assert "insert 4, hondo 6,7" in helping.topic("hole") and "PARED DE UN CILINDRO" in helping.topic("hole")
     assert "transversal" in helping.topic("gear")
+
+
+def test_the_rules_of_an_assembly_may_go_last():
+    out = engine.make('forgedown 1\nassembly "X" {\n  param l = 20 mm\n  piece a "A" { b = add box [l, 20 mm, 5 mm] at [0, 0, 0] }\n  piece c "C" { b = add box [l, 20 mm, 5 mm] at [0, 0, 0] }\n  place a at [0, 0, 0]\n  place c at [0, 0, 9 mm]\n  must l < 30 mm "Cabe"\n}')
+    assert [c["ok"] for c in out.checks] == [True]

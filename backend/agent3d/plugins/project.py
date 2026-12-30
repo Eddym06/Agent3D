@@ -109,9 +109,10 @@ class RenameParams(Params):
 
 
 @command("project.rename", "Renombrar proyecto", kind="edit")
-def rename(ctx: Context, p: RenameParams) -> None:
+def rename(ctx: Context, p: RenameParams) -> dict[str, str]:
     """Cambia el nombre del proyecto."""
     ctx.doc.name = p.name.strip() or ctx.doc.name
+    return {"name": ctx.doc.name}
 
 
 class UndoParams(Params):

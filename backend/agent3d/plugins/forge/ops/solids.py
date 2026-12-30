@@ -117,7 +117,7 @@ def hole(e: Engine, step: str, a: Any) -> str:
             seat = ("countersink", round(2.24 * float(a.d[1:]) + size - float(a.d[1:]), 2), 90.0)
         what = f"{ {'tap': 'para roscar', 'insert': 'para inserto', 'nut': 'con tuerca'}.get(how, 'para')} {a.d}"
     if isinstance(a.d, str) and not how and depth:
-        e.notes.append(f"«{step}» es un agujero de paso para {a.d} (Ø{_mm(size)}) y no atraviesa. Si el tornillo rosca ahí, ponle tap, o insert en plástico.")
+        e.notes.append(f"«{step}» es un agujero de paso para {a.d} (Ø{_mm(size)}) y no atraviesa. Si el tornillo rosca ahí, ponle tap, o insert en plástico; si lo hace en una tuerca, así está bien.")
     bodies = []
     for m in where:
         at, into = m[:3, 3], -m[:3, 2] if on_face else m[:3, 2]

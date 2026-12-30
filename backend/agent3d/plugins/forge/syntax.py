@@ -395,7 +395,7 @@ class Parser:
                 else:
                     st = self.statement()
                     if st.kind in ("param", "let", "must", "set"):
-                        if seen_piece:
+                        if seen_piece and st.kind != "must":
                             raise Problem(st.line, "las medidas comunes van arriba, antes de las piezas.")
                         out.body.append(st)
                     elif st.kind in ("place", "joint", "fit", "couple", "coupling", "mesh", "clear", "reach"):

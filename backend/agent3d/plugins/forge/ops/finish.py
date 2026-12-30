@@ -97,7 +97,8 @@ def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
                     raise A3DError(error.code, error.message, status=error.status, details=error.details, hint=f"{error.hint or ''} Con «fitting» al final de la línea se hacen las que lo admiten.".strip()) from None
                 raise
     e.body = adopt(e.body, shape, step, *([job] if job else []))
-    return f"{'Chaflán' if word == 'chamfer' else 'Redondeo'} de {a.size:g} mm en {len(edges)} {'arista' if len(edges) == 1 else 'aristas'}".replace(".", ",")
+    turned = "en la punta de todos los dientes y " if len(edges) < total else ""
+    return f"{'Chaflán' if word == 'chamfer' else 'Redondeo'} de {a.size:g} mm {turned}en {len(edges)} {'arista' if len(edges) == 1 else 'aristas'}".replace(".", ",")
 
 
 def _edge_names(e: Engine, edges: list[Any]) -> list[str]:

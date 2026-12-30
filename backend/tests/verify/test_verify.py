@@ -201,3 +201,9 @@ assembly "Caja" {
     assert len(teeth) == 1 and teeth[0]["level"] == "low"
     assert not [f for f in report["findings"] if f["kind"] == "thin_wall"], "la pared de un inserto comprado no es cosa de quien diseña"
     assert len(report["findings"]) <= 4
+
+
+def test_a_bought_screw_in_its_bought_insert_is_not_a_finding(rt, run):
+    run("forge.create", source='forgedown 1\nassembly "X" {\n  piece i "Inserto" { supply buy\n    i = add insert M3 at [0, 0, 0] }\n'
+        '  piece t "Tornillo" { supply buy\n    t = add screw M3 length 8 mm head flat tapped at [0, 0, 0] }\n  place i at [0, 0, 0]\n  place t at [0, 0, 3 mm]\n  joint f = fixed i t\n}')
+    assert rt.jobs.wait(run("verify.run").id, 60).result["findings"] == []

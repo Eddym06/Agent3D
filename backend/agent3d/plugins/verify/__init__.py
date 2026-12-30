@@ -96,7 +96,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
                              else "Separa las piezas o recorta una de ellas."})
             continue
         few = []
-        for g in gaps:
+        for g in gaps if not (doc.parts[a].supply == "buy" == doc.parts[b].supply) else []:  # Un tornillo en su inserto: así los venden
             # Tocarse es lo normal entre piezas apoyadas; solo interesa el hueco pequeño que quizá se cierre al fabricar.
             snug = g.gap <= max(RESTING if g.kind == "plane" else 1e-3, g.accuracy if not g.exact else 0)
             if (snug and not (g.kind == "cylinder" and g.exact and g.offset < 1e-3)) or g.gap > p.min_clearance - 1e-6:

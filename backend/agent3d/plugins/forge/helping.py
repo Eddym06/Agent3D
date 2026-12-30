@@ -162,6 +162,7 @@ Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos c
 BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
 
 TORNILLERÍA. Tornillos, tuercas y arandelas no hace falta importarlos: `add screw M4 length 12 mm head button`, `add nut M4 lock`, `add washer M4`, `add insert M3` (inserto metálico, para `hole M3 insert`). Salen comprados y de acero.
+  El origen de un inserto es su cara de arriba, a ras de la boca, y entra hacia -z: ponlo donde empieza su `hole M3 insert`. Ø × largo: M2 3,2 × 4 · M2.5 y M3 4 × 5,7 · M4 5,6 × 8,1 · M5 6,4 × 9,5.
   piece m4 "Tornillo M4x12" { t = add screw M4 length 12 mm at [0, 0, 0] }   // el origen es donde apoya la cabeza y la caña va hacia -z
   place m4 as m4_a on base.taladro.start …   // o at [x, y, z] con dir hacia donde queda la cabeza; `as` para cada copia
 En un agujero roscado o piloto, más estrecho que la rosca, usa `tapped`: si no, cuenta como choque.

@@ -94,7 +94,7 @@ def test_warns_when_parts_moved_since(prensa, run):
 def test_without_a_picture_it_is_drawn_from_the_same_camera(prensa, run, monkeypatch):
     seen = {}
 
-    def fake(doc, store, cam, w, h, hl):
+    def fake(doc, store, cam, w, h, hl, cut=None):
         seen.update(cam=cam, hidden=[p.id for p in doc.parts.values() if not p.visible], size=(w, h))
         return np.full((h, w, 3), 200, np.uint8)
 
