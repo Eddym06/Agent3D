@@ -24,7 +24,7 @@ from ..retouch import solid
 from . import bind as b
 from . import builders, travel
 from . import syntax as s
-from .body import Body, Root, combine, moved, nothing_shared, renamed
+from .body import Body, Root, combine, gather, moved, nothing_shared, renamed
 from .clay import meshbody
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
@@ -542,6 +542,8 @@ class Engine:
 
     def merge(self, bodies: list[Body]) -> Body:
         out = bodies[0]
+        if len(bodies) > 1 and (got := gather(bodies)) is not None:
+            return got
         for x in bodies[1:]:
             got = combine("add", out, x)
             if got is None:
@@ -2534,7 +2536,6 @@ def piece_engine(program: s.Program, block: s.Block, common: Scope, settings: di
     sub.assembly = True
     sub.out = Result(block.label or block.name, sub.body)
     sub.out.settings = dict(settings)
-    sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
     return sub, Scope(values=dict(common.values))
 
 

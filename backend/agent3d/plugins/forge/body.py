@@ -12,7 +12,9 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
-from build123d import Face, Shape
+from build123d import Compound, Face, Shape
+from nanocct.Bnd import Bnd_Box
+from nanocct.BRepBndLib import BRepBndLib
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
 from nanocct.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
@@ -28,6 +30,7 @@ class Root:
 
 
 
+APART = 1e-3  # mm entre dos formas para que juntarlas no necesite cuentas
 sound = solid._ok  # Si es un sólido sano, con volumen
 
 
@@ -199,6 +202,27 @@ def combine(op: str, a: Body, b: Body, sizes: tuple[float, float] | None = None)
     return None
 
 
+def gather(bodies: list[Body]) -> Body | None:
+    """Varias copias en un solo cuerpo sin una sola booleana, si ninguna se acerca a otra: solo hay que ponerlas en la misma bolsa. None si se tocan."""
+    if any(b.mesh or b.sheet is not None for b in bodies):
+        return None
+    ends = []
+    for b in bodies:
+        box = Bnd_Box()
+        BRepBndLib.Add_s(b.shape.wrapped, box, False)
+        low, high = box.CornerMin(), box.CornerMax()
+        ends.append(((low.X(), low.Y(), low.Z()), (high.X(), high.Y(), high.Z())))
+    low, high = (np.array(x) for x in zip(*ends, strict=True))
+    near = ((low[:, None] < high + APART) & (low < high[:, None] + APART)).all(axis=2)
+    if near.sum() > len(bodies):  # Cada una se acerca a sí misma
+        return None
+    shape = Compound([s for b in bodies for s in b.shape.solids()])
+    now = {f: f for f in shape.faces()}
+    solid.once("_a3d_volume", shape, lambda _: sum(b.volume for b in bodies))
+    solid.once("_a3d_ok", shape, lambda _: all(sound(b.shape) for b in bodies))
+    return tidy(Body(shape, tuple(replace(r, faces=tuple(now[f] for f in r.faces if f in now)) for b in bodies for r in b.roots)))
+
+
 def nothing_shared(a: Any, b: Any) -> bool:
     """Si el sólido exacto dice que dos formas no comparten volumen. Es un solo cálculo: hace falta otra prueba al lado, como sus mallas."""
     if hasattr(a, "manifold") or hasattr(b, "manifold"):
@@ -231,4 +255,4 @@ def renamed(body: Body, change: Callable[[str], Iterable[str]]) -> Body:
     return Body(body.shape, tuple(replace(r, names=frozenset(x for n in r.names for x in change(n))) for r in body.roots), body.sheet)
 
 
-__all__ = ["Body", "Face", "Root", "adopt", "center", "combine", "follow", "moved", "named", "nothing_shared", "renamed", "tidy", "volume"]
+__all__ = ["Body", "Face", "Root", "adopt", "center", "combine", "follow", "gather", "moved", "named", "nothing_shared", "renamed", "tidy", "volume"]

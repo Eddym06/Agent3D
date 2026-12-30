@@ -77,6 +77,14 @@ Sus caras: `start` y `end` son las bocas, `sides` las de fuera, `side[0]` la par
 
 Se niegan: un radio de doblado que no cabe en su tramo o que no deja sitio a la sección, un recorrido que se cruza o pasa tan cerca de sí mismo que se tocaría, y un muelle con espiras que se tocan (paso no mayor que el hilo).
 
+## Contornos suaves
+```
+hueco = cut profile [[-20, -10], [0, -14], [20, -10], [24, 0], [10, 12], [-14, 14], [-26, 2]] mm smooth h 9 mm at [0, 0, -2] mm
+```
+
+Con `smooth`, `profile` pasa por los puntos con una sola curva cerrada, sin picos ni tramos rectos: la pared es una cara. Los puntos no llevan radio. Se niega si la
+curva se cruza o si hay dos puntos en el mismo sitio. Es lo que escribe `forge.lighten`, y mover un punto cambia solo su hueco.
+
 ## Dibujo plano
 Un paso que empieza por una de las operaciones de dibujo no cambia la pieza: crea un **dibujo plano** en z=0 que después se usa.
 Sigue siendo `nombre = operación términos`.

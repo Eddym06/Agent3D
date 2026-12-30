@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "backend/agent3d"
 TABLE = REPO / "frontend/src/core/avisos.en.json"
 # Lo que solo lee la IA o quien usa la consola, y los ejemplos
-SKIP = {"plugins/forge/helping.py", "plugins/forge/registry.py", "plugins/agent/toolset.py", "plugins/agent/mcp_server.py", "cli.py", "skill_docs.py", "plugins/scenes/examples.py", "contracts.py"}
+SKIP = {"core/shelf.py", "plugins/forge/helping.py", "plugins/forge/registry.py", "plugins/agent/toolset.py", "plugins/agent/mcp_server.py", "cli.py", "skill_docs.py", "plugins/scenes/examples.py", "contracts.py"}
 SILENT = {"Field", "field", "add_argument", "ArgumentParser", "print", "compile", "exception", "warning", "info", "debug", "RuntimeError", "TypeError", "Op", "Arg"}
 GAP = re.compile(r"\{(\d+)\}")
 

@@ -526,12 +526,13 @@ ranura = cut slot length 20 mm width 5 mm on bloque.top
 ```
 
 ### `profile`
-Contorno levantado. Un tercer valor en un punto redondea esa esquina.
+Contorno levantado. Un tercer valor redondea esa esquina.
 
 | Campo | Qué es | |
 |---|---|---|
 | `points` | Los puntos, recorriendo el borde. Lista de [x, y] o [x, y, radio] | obligatorio; sin nombre |
 | `h` | Alto, o hondura en un corte. Un corte sin h atraviesa todo. Longitud mayor que 0 |  |
+| `smooth` | Pasa por los puntos con una sola curva suave cerrada. Palabra suelta, sin valor |  |
 
 Caras: `start`, la base, donde se apoya; `end`, la del otro extremo (en un corte, el fondo); `sides`, todas las de alrededor; `side[0]`, el lado del punto 0 al 1, y así; `corner[0]`, cada esquina redondeada.
 

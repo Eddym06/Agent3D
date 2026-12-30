@@ -12,7 +12,8 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Engranajes** rectos, helicoidales, en espiga, cónicos, coronas y cremalleras. Colocados con `mesh`, se comprobó que giran un diente entero sin cortarse y que a 0,4 mm menos sí se cortan.
 - **Tolerancias de todo el mecanismo** (`fits.stack`): cuántos conjuntos de cada cien montarían con los errores de fabricación, qué ajuste es el justo y qué medida manda. Solo ejes en agujeros, y con errores de partida que hay que cambiar por los de cada máquina.
 - **Reparar solo lo que falla** (`forge.fix`): Agent3D busca en una copia el cambio más pequeño de las medidas con margen, lo confirma con el cálculo completo y lo aplica en un paso. No inventa formas nuevas.
-- **Aligerar** (`forge.lighten`): Agent3D calcula la resistencia, agujerea las paredes donde el material casi no trabaja y adelgaza los grosores con margen, hasta donde lo permiten los requisitos. Una escuadra de PETG bajó un 12 % en 10 intentos y 46 s, con factor 2,85 frente a 2,5 pedido. Es una versión más ligera, no la óptima.
+- **Aligerar** (`forge.lighten`): Agent3D calcula la resistencia, quita material de las paredes donde casi no trabaja y adelgaza los grosores con margen, hasta donde lo permiten los requisitos. Los huecos son curvas suaves que dejan brazos por donde pasa la fuerza, con su nervio mínimo; si una cara lleva carga o ha de quedar cerrada, son ciegos. Comprueba también que no se doble de lado. Una placa de PETG de 120 × 60 × 8 mm bajó un 38 % en 19 intentos y 93 s, con factor 2,58 frente a 2,5 pedido; en un pilar fino mandó el pandeo (2,15) y no la resistencia (10,4). Es una versión más ligera, no la óptima.
+- **Rapidez:** qué se ha acelerado y cuánto, en [rendimiento](rendimiento.md).
 - **Errores del diseño, todos de una vez**, cada uno con su arreglo cuando se sabe.
 - **Memoria:** los cálculos de resistencia grandes miran antes si cabe lo que van a pedir; si no, esperan su turno o se niegan sin empezar.
 - **Entrada:** STEP con su JSON, STL, 3MF, URDF, SolidWorks (`cad.convert`) y placas de KiCad. **Salida:** STEP, STL, 3MF, DXF y SVG ([exportar.md](exportar.md)).
@@ -90,4 +91,4 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - En la Demo, un objeto llevado con la mano puede hundirse en otro.
 - De los procesadores sueltos en una placa de KiCad solo se simulan el ATmega328P y el ATmega2560.
 - **Brazo de metal** (`examples/brazo-metal`): la caja no la coge bien y fuera de su rutina hay posturas que chocan. **Prensa:** la palanca toca la mesa hacia los 46°. Son defectos de los ejemplos.
-- El servidor en reposo reserva unos 2,3 GB de memoria.
+- El servidor recién abierto aparta 0,5 GB de memoria; con 600 piezas simuladas, unos 0,8.

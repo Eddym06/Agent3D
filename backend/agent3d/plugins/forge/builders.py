@@ -308,7 +308,8 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
             continue
         used = syntax.names([[x.terms, x.value, x.when, x.low, x.high, x.options] for x in block.body])
         mine = {k: v for k, v in common.items() if k in used}
-        key = (block.name, block.text, repr(sorted(mine.items(), key=lambda kv: kv[0])), shown)
+        # Sin su nombre: dos piezas con el mismo contenido se hacen una vez, y la segunda la encuentra hecha
+        key = (block.text[block.text.find("{") :], repr(sorted(mine.items(), key=lambda kv: kv[0])), shown)
         if key in cache.seen:
             continue
         cache.seen.add(key)

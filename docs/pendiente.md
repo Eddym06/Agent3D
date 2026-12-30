@@ -48,7 +48,7 @@ Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] SVG y DXF grandes sin pegarlos en el texto del diseño. *DeepSeek.*
 - [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Hecho: once placas Arduino y ESP32, diez sensores con un LiDAR, SG90 y dos MG, pantalla LCD, portapilas, motor 130 y L298N, y la sincronización con `kicad-ai-components`. También las ocho piezas básicas. Falta el modelo detallado en el ensamble. *Orquestador; los modelos, agy.*
 - [ ] Buscar fallos con diseños al azar también en retoques y movimiento. *DeepSeek.*
-- [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; los dientes acoplados no tienen holgura ni rozamiento.
+- [ ] Límites que se pueden mejorar: al mover una medida de un conjunto solo cambia en vivo la pieza elegida; una pieza esculpida no sale a STEP; la chapa solo se dobla en los cuatro cantos de la base; el juego y las pérdidas de unos dientes se piden aparte (`backlash`, `loss`) y su cuenta de resistencia es de libro, sin medir en una pieza real.
 
 ## 5. Entornos, objetos y personajes
 Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho el 25-12-2026: fichas, preparador, hojas de lugar, montador, colocar y añadir en cualquier lugar, y el taller y el jardín pasados a ese sistema. También el escritorio, la cocina y la sala.

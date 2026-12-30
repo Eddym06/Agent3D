@@ -968,7 +968,7 @@ Enseña una simulación al usuario en el visor: reproducir, pausar o ir a un ins
 ### motion_simulate
 *Simular movimiento* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia: para dejar las piezas donde acabaron usa motion_results(do="apply"). Para ver cómo evoluciona un dato, motion_results(do="series"). `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. `contact_error_mm` es lo que se apartan como mucho las formas de choque prismáticas (mm) y `approximate_contacts` nombra las piezas que siguen con CoACD, sin esa cota. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
+Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres; `anchors` sujeta la base. Da valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through`: parejas que se atravesaron sin frenarse; si hay, el recorrido real acaba ahí. El documento no cambia: para dejar las piezas donde acabaron, motion_results(do="apply"). Cómo evoluciona un dato: motion_results(do="series"). `ignored_contacts`: parejas que ya se tocan en su junta y guía ella. `contact_error_mm`: error de las formas de choque exactas; `approximate_contacts`: piezas sin esa cota. `teeth`: lo que aguantan los dientes. Son cuerpos rígidos: orienta, no certifica.
 
 - `duration` (número; de 0 a 120; por defecto `3.0`): s de tiempo simulado
 - `gravity` (3 × número; por defecto `[0.0, 0.0, -9.81]`): m/s² en el mundo; Z apunta hacia arriba
@@ -2225,14 +2225,17 @@ El lenguaje ForgeDown en una página, o una operación con sus campos, caras y e
 ### forge(do="lighten")
 *Aligerar una pieza* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Quita material donde casi no trabaja y calcula hasta dónde puede: agujerea paredes y adelgaza grosores mientras cumpla todos los requisitos. Hace falta uno de resistencia (checks) con su estudio. No toca las caras con carga o sujeción.
+Quita material donde casi no trabaja mientras cumpla los requisitos y no pandee: huecos y grosores. Hace falta un requisito de resistencia (checks). No toca las caras con carga o sujeción.
 
 - `part` (texto): Una pieza del diseño; vacío si solo hay uno
-- `only` (lista de texto): Medidas que puede adelgazar; vacío = las que son un grosor y tienen margen
+- `only` (lista de texto): Medidas a adelgazar; vacío = los grosores
 - `apply` (sí/no; por defecto `true`): false = solo di el arreglo
 - `minutes` (número; de 0.5 a 60; por defecto `8`)
-- `holes` (sí/no; por defecto `true`): false = sin agujeros, solo grosores
-- `rib` (número; de 1 a 50; por defecto `4`): mm de material que deja entre agujeros y hasta los bordes
+- `holes` (sí/no; por defecto `true`): false = solo grosores
+- `rib` (número; de 1 a 50; por defecto `4`): mm mínimos entre huecos
+- `style` (`organic` / `round`; por defecto `"organic"`): Curvas suaves o agujeros redondos
+- `closed` (sí/no; por defecto `false`): Huecos ciegos
+- `ribs` (número; de 0 a 60; por defecto `0`): mm que pueden sobresalir los nervios
 
 `forge({"do": "lighten"})`  
 `forge({"do": "lighten", "rib": 5, "apply": false})`  
