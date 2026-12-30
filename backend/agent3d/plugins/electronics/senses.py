@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import math
+import re
 from typing import TYPE_CHECKING, Any
 
 import mujoco
@@ -27,19 +28,21 @@ HIDDEN = 5  # grupo de las formas que los rayos no ven
 FLOOR_TONE = 0.55  # Cuánta luz devuelve el suelo, que no tiene color propio
 SOFT = {"foam": 0.05, "espuma": 0.05, "cork": 0.3, "corcho": 0.3, "tpu": 0.6, "rubber": 0.6, "goma": 0.6}  # Lo que devuelven al sonido
 
+SMOOTH = re.compile(r"/s\d+$")
+
 
 class Scene:
     """Lo que hace falta para mirar: rayos, de quién es lo que se ve y de qué color es. Una por sesión de física."""
 
     def __init__(self, live: Live, own: set[str]) -> None:
         self.live, b = live, live.b
-        self.m, self.d = b.model, b.data
         self.seen = np.array([1, 1, 1, 1, 1, 0], np.uint8)
-        for g in range(self.m.ngeom):
+        for g in range(b.model.ngeom):
             name, part = self.m.geom(g).name, int(b.geom_part[g])
             # El casco que solo apoya en el suelo taparía los huecos; el propio sensor se taparía a sí mismo.
+            # Tampoco cuentan las formas lisas (motion/smooth.py): tienen los agujeros tapados.
             # Los cuerpos de los componentes (solidity.py) están para chocar, no para que el sensor se vea a sí mismo.
-            self.m.geom_group[g] = HIDDEN if name.endswith("/floor") or part >= 0 and (b.parts[part] in own or b.parts[part].startswith(OBSTACLE)) else 0
+            self.m.geom_group[g] = HIDDEN if name.endswith("/floor") or name.startswith("idle/") or SMOOTH.search(name) or part >= 0 and (b.parts[part] in own or b.parts[part].startswith(OBSTACLE)) else 0
         doc = live.known
         self.tone, self.soft = np.full(len(b.parts) + 1, 0.6), np.ones(len(b.parts) + 1)
         self.tone[-1] = FLOOR_TONE
@@ -51,6 +54,14 @@ class Scene:
             self.tone[i] = lightness(part.color or (material.color if material else "#9aa3ab"))
             words = f"{material.id} {material.name}".lower() if material else ""
             self.soft[i] = next((v for k, v in SOFT.items() if k in words), 1.0)
+
+    @property
+    def m(self) -> Any:
+        return self.live.b.model  # crece si se juntan muchas piezas: siempre el de ahora
+
+    @property
+    def d(self) -> Any:
+        return self.live.b.data
 
     def frame(self, part: str | None, pose: Any) -> np.ndarray | None:
         """Dónde está ahora un componente, matriz 4 × 4 en mm. None si su pieza no está en la física."""

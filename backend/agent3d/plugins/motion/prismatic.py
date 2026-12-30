@@ -27,12 +27,14 @@ MAX_LEVELS = 64  # tramos apilados que puede tener una pieza prismática
 
 def _basis(axis: np.ndarray) -> np.ndarray:
     """Filas [u, v, eje] ortonormales y a derechas."""
-    d = axis / np.linalg.norm(axis)
-    helper = np.array([1.0, 0.0, 0.0]) if abs(d[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
-    u = np.cross(helper, d)
-    u /= np.linalg.norm(u)
-    v = np.cross(d, u)
-    return np.vstack([u, v, d])
+    x, y, z = (float(c) for c in axis)
+    n = math.sqrt(x * x + y * y + z * z)
+    x, y, z = x / n, y / n, z / n
+    # Producto con [1, 0, 0], o con [0, 1, 0] si el eje va casi en esa dirección. A mano: se pide miles de veces.
+    a, b, c = (0.0, -z, y) if abs(x) < 0.9 else (z, 0.0, -x)
+    n = math.sqrt(a * a + b * b + c * c)
+    a, b, c = a / n, b / n, c / n
+    return np.array([[a, b, c], [y * c - z * b, z * a - x * c, x * b - y * a], [x, y, z]])
 
 
 def _triangles(s: Solid) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -242,6 +244,9 @@ def _try_axis(s: Solid, man: manifold3d.Manifold, axis: np.ndarray, levels: list
         sections.append((cs, low, high))
         blocks.append(cs.extrude(high - low).translate((0.0, 0.0, float(low))))
     if not sections or not blocks:
+        return None
+    # La diferencia de volumen es menor que lo que sobra más lo que falta: si ya pasa del límite, no hace falta restar los sólidos.
+    if abs(sum(cs.area() * (high - low) for cs, low, high in sections) - volume) > max(5e-4 * volume, 0.05) * 1.01:
         return None
     rebuilt = manifold3d.Manifold.batch_boolean(blocks, manifold3d.OpType.Add)
     apart = float((moved - rebuilt).volume() + (rebuilt - moved).volume())

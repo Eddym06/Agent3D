@@ -267,3 +267,28 @@ def test_thin_wall_warning_and_cancel_midway(rt, run, add):
     run("jobs.cancel", job=info.id)
     assert rt.jobs.wait(info.id, 20).status == "cancelled"
     assert not list((rt.home / "cache").glob("a3d-fea-*"))
+
+
+def test_strength_does_not_hide_that_a_thin_bar_folds(rt, run, add):
+    """Con 60 N el material aguanta 20 veces, pero Euler dice que se dobla con menos de 3."""
+    def solve(name, study):
+        info = rt.jobs.wait(run(name, study=study).id, 200)
+        assert info.status == "done", info.error
+        return info.result
+
+    _beam(add, 200, 10, 3, material="petg")
+    geo = rt.project.document.geometries[rt.project.document.parts["p_viga"].geometry]
+    found = {}
+    for way, direction in (("comprime", "-x"), ("dobla", "-z")):
+        study = found[way] = run("fea.create_study", part="p_viga", name=way)["id"]
+        run("fea.set_fixture", study=study, faces=[_face(geo, 0, -1)])
+        run("fea.set_load", study=study, kind="force", faces=[_face(geo, 0, 1)], value=60 if way == "comprime" else 0.5, direction=direction)
+    out = solve("fea.solve", found["comprime"])
+    assert out["factor"] > 10 and 0.01 < out["may_buckle_at"] < 0.06 and "fea.buckling" in out["warnings"][0]
+    assert "may_buckle_at" not in solve("fea.solve", found["dobla"]), "al doblarse, la compresión de un lado se compensa con la tracción del otro"
+    run("checks.add", rule={"kind": "strength", "study": found["comprime"], "min_factor": 2})
+    asked = lambda: run("checks.list")["checks"][0]  # noqa: E731
+    first = asked()
+    assert first["status"] == "unknown" and first["needs"] == "fea.buckling"
+    solve("fea.buckling", found["comprime"])
+    assert asked()["status"] == "fail" and "de lado" in asked()["text"]

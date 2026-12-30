@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -192,8 +193,12 @@ def _spread(x: np.ndarray) -> np.ndarray:
     return x
 
 
-def crossings(v: np.ndarray, f: np.ndarray, tick: Callable[[], None] = lambda: None) -> tuple[int, list[float] | None]:
-    """Parejas de triángulos que se atraviesan y un punto donde ocurre. Dos caras apoyadas en el mismo plano no cuentan."""
+PAIRS = 60_000  # Parejas que se miran juntas
+HANDS = 4
+
+
+def crossings(v: np.ndarray, f: np.ndarray, tick: Callable[[], None] = lambda: None, spots: list[np.ndarray] | None = None) -> tuple[int, list[float] | None]:
+    """Parejas de triángulos que se atraviesan y un punto donde ocurre; en `spots`, si se da, todos los puntos. Dos caras apoyadas en el mismo plano no cuentan."""
     n = len(f)
     if n < 2:
         return 0, None
@@ -214,28 +219,31 @@ def crossings(v: np.ndarray, f: np.ndarray, tick: Callable[[], None] = lambda: N
     eps = span * 1e-6
     total, where = 0, None
     stack = [(depth, np.zeros((1, 2), np.int64))]
-    while stack:
-        level, pairs = stack.pop()
-        if level == 0:
-            pairs = pairs[pairs[:, 0] != pairs[:, 1]]
-            hits, at = _cross(f, tri, pairs, eps)
-            total += hits
-            where = where or at
-            continue
-        tick()
-        a, b = pairs[:, 0], pairs[:, 1]
-        apart = a != b
-        kids = np.concatenate([np.stack([2 * a, 2 * b], 1), np.stack([2 * a, 2 * b + 1], 1), np.stack([2 * a + 1, 2 * b + 1], 1),
-                               np.stack([2 * a[apart] + 1, 2 * b[apart]], 1)])
-        low, high = levels[level - 1]
-        i, j = kids[:, 0], kids[:, 1]
-        kids = kids[((low[i] <= high[j]) & (low[j] <= high[i])).all(axis=1)]
-        for k in range(0, len(kids), 500_000):
-            stack.append((level - 1, kids[k:k + 500_000]))
+    with ThreadPoolExecutor(HANDS) as pool:
+        while stack:
+            level, pairs = stack.pop()
+            if level == 0:
+                pairs = pairs[pairs[:, 0] != pairs[:, 1]]
+                # Casi todo es cuenta con matrices, que corre fuera del candado de Python: a trozos y a la vez.
+                parts = [pairs[k:k + PAIRS] for k in range(0, len(pairs), PAIRS)]
+                for hits, at in pool.map(lambda p: _cross(f, tri, p, eps, spots), parts) if len(parts) > 1 else [_cross(f, tri, p, eps, spots) for p in parts]:
+                    total += hits
+                    where = where or at
+                continue
+            tick()
+            a, b = pairs[:, 0], pairs[:, 1]
+            apart = a != b
+            kids = np.concatenate([np.stack([2 * a, 2 * b], 1), np.stack([2 * a, 2 * b + 1], 1), np.stack([2 * a + 1, 2 * b + 1], 1),
+                                   np.stack([2 * a[apart] + 1, 2 * b[apart]], 1)])
+            low, high = levels[level - 1]
+            i, j = kids[:, 0], kids[:, 1]
+            kids = kids[((low[i] <= high[j]) & (low[j] <= high[i])).all(axis=1)]
+            for k in range(0, len(kids), 500_000):
+                stack.append((level - 1, kids[k:k + 500_000]))
     return total, where
 
 
-def _cross(f: np.ndarray, tri: np.ndarray, pairs: np.ndarray, eps: float) -> tuple[int, list[float] | None]:
+def _cross(f: np.ndarray, tri: np.ndarray, pairs: np.ndarray, eps: float, spots: list[np.ndarray] | None = None) -> tuple[int, list[float] | None]:
     """¿Alguna arista de uno atraviesa el interior del otro? Las que salen de un vértice compartido no cuentan."""
     hit = np.zeros(len(pairs), bool)
     at: list[float] | None = None
@@ -260,6 +268,8 @@ def _cross(f: np.ndarray, tri: np.ndarray, pairs: np.ndarray, eps: float) -> tup
             u2 = np.einsum("ij,ij->i", np.cross(e1[go], w), normal[go]) / size[go]
             inner = (u1 > 1e-6) & (u2 > 1e-6) & (u1 + u2 < 1 - 1e-6)
             hit[keep[go[inner]]] = True
+            if spots is not None and inner.any():
+                spots.append(x[inner])
             if at is None and inner.any():
                 at = [round(float(c), 3) for c in x[np.argmax(inner)]]
     return int(hit.sum()), at

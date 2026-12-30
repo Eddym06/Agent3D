@@ -39,6 +39,7 @@ export interface Wire {
   Session?: Session;
   Step?: Step;
   Stroke?: Stroke;
+  Teeth?: Teeth;
   Units?: Units;
 }
 export interface Anchor {
@@ -240,11 +241,19 @@ export interface CablePoint {
  */
 export interface Coupling {
   /**
+   * Juego total entre dientes, en lo que mide la segunda: grados o mm. null = ninguno
+   */
+  backlash: number | null;
+  /**
    * Junta
    */
   first: string;
   id: string;
   kind: "gear" | "rack" | "screw" | "belt" | "ratio";
+  /**
+   * Parte del esfuerzo que se pierde por rozamiento, de 0 a 1. null = ninguna
+   */
+  loss: number | null;
   name: string;
   /**
    * grados: ángulo de presión de los dientes; null = 20
@@ -262,6 +271,43 @@ export interface Coupling {
    * Junta que la sigue. Mover cualquiera de las dos mueve la otra
    */
   second: string;
+  /**
+   * Medidas de sus dientes, si se saben
+   */
+  teeth: Teeth | null;
+}
+/**
+ * Una pareja que engrana, para calcular lo que aguantan sus dientes.
+ */
+export interface Teeth {
+  /**
+   * Dientes de la rueda de `first`
+   */
+  first: number;
+  /**
+   * grados
+   */
+  helix: number;
+  /**
+   * mm
+   */
+  module: number;
+  /**
+   * mm de juego en la línea de paso, por la holgura de los dientes y la distancia entre ejes
+   */
+  play: number;
+  /**
+   * Una de las dos es corona interior
+   */
+  ring: boolean;
+  /**
+   * Dientes de la otra; 0 = cremallera
+   */
+  second: number;
+  /**
+   * mm de diente que engranan
+   */
+  width: number;
 }
 /**
  * Forma inmutable compartida por una o más piezas. La B-Rep vive en geometria.step.

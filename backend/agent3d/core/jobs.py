@@ -15,6 +15,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from . import memory
 from .errors import A3DError, Cancelled, NotFound
 from .events import EventHub
 from .models import Actor, JobInfo
@@ -65,6 +66,7 @@ class JobContext:
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
             errors="replace", creationflags=flags,
         )
+        family = memory.Family(int(getattr(proc, "_handle", 0) or 0))
         lines: list[str] = []
 
         def pump() -> None:
@@ -94,6 +96,7 @@ class JobContext:
             if proc.poll() is None:
                 proc.kill()
                 proc.wait()
+            memory.outside(family.close())
             reader.join(timeout=5)
         return proc.returncode, "".join(lines)
 
@@ -106,13 +109,15 @@ class JobManager:
         # Las descargas, de una en una: comparten archivos, y así no quitan sitio a los cálculos ni a quien las espera
         self._downloads = ThreadPoolExecutor(1, thread_name_prefix="a3d-descarga")
         self._jobs: dict[str, tuple[JobContext, Future[Any]]] = {}
+        self._fetching: set[str] = set()
         self._lock = threading.Lock()
 
     def announce(self, info: JobInfo) -> None:
         self.hub.publish("job.updated", {"job": info.model_dump()}, info.actor, info.by)
 
     def start(self, command: str, title: str, fn: Callable[[JobContext], Any], *,
-              actor: Actor = "human", by: str | None = None, draft: bool = False, download: bool = False) -> JobInfo:
+              actor: Actor = "human", by: str | None = None, draft: bool = False, download: bool = False, size: float = 1.0) -> JobInfo:
+        """`size` es el tamaño del caso, en lo que sea: sirve para recordar cuánta memoria pidió otro parecido."""
         info = JobInfo(id="job_" + uuid.uuid4().hex[:10], command=command, title=title, status="queued",
                        actor=actor, by=by, draft=draft, created=time.time())
         ctx = JobContext(self, info)
@@ -123,7 +128,8 @@ class JobManager:
                 ctx.check()
                 info.status = "running"
                 self.announce(info)
-                info.result = fn(ctx)
+                with memory.job_room(command, size, ctx):
+                    info.result = fn(ctx)
                 info.progress = 1.0
                 info.status = "done"
             except Cancelled:
@@ -149,6 +155,9 @@ class JobManager:
             done = [k for k, (c, _) in self._jobs.items() if c.info.finished]
             for k in done[:-40]:
                 del self._jobs[k]
+                self._fetching.discard(k)
+            if download:
+                self._fetching.add(info.id)
             self._jobs[info.id] = (ctx, (self._downloads if download else self._pool).submit(run))
         return info
 
@@ -169,6 +178,13 @@ class JobManager:
             info.status, info.finished = "cancelled", time.time()
             self.announce(info)
         return info
+
+    def cancel_calculations(self) -> None:
+        """Al cambiar de proyecto sobran sus cálculos. Las descargas siguen: son para Agent3D, no para ese proyecto."""
+        with self._lock:
+            going = [c.info.id for c, _ in self._jobs.values() if not c.info.finished and c.info.id not in self._fetching]
+        for job_id in going:
+            self.cancel(job_id)
 
     def wait(self, job_id: str, timeout: float | None = None) -> JobInfo:
         info = self.get(job_id)

@@ -1,6 +1,7 @@
 /** Editor de una pieza diseñada en ForgeDown. Mientras se mueve una medida, el servidor calcula la forma y no guarda nada; al soltar se cambia el diseño. */
 import { create } from "zustand";
 import { call, CommandError } from "../../core/api";
+import { designsOf, designText } from "../../core/designs";
 import { t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { type Store, useStore } from "../../core/store";
@@ -22,9 +23,7 @@ export const useForge = create<{
   live: Live | null; error: Trouble | null; saving: boolean; /** Paso iluminado. */ lit: string | null;
 }>(() => ({ design: null, key: "", moving: {}, live: null, error: null, saving: false, lit: null }));
 
-interface Kept { source: string; geometry: string }
-const kept = (s: Store) => (s.document?.ext?.forge as { parts?: Record<string, Kept> } | undefined)?.parts ?? {};
-export const designed = (s: Store) => Object.keys(kept(s)).filter((id) => s.document!.parts[id]);
+export const designed = (s: Store) => Object.keys(designsOf(s.document?.ext)).filter((id) => s.document!.parts[id]);
 /** La pieza elegida, si tiene diseño; sin nada elegido, la única que lo tenga. */
 export function subject(s: Store): string | null {
   const all = designed(s), sel = s.session?.selection, ids = new Set([...(sel?.parts ?? []), ...(sel?.faces ?? []).map((f) => f.part)]);
@@ -36,7 +35,7 @@ export const offered = (s: Store) => {
   return subject(s) !== null || (designed(s).length > 0 && !sel?.parts.length && !sel?.faces.length);
 };
 /** Cambia cuando cambia el diseño o la pieza por cualquier camino. */
-export const versionOf = (s: Store, part: string) => JSON.stringify([part, kept(s)[part]?.source, s.document?.parts[part]?.geometry]);
+export const versionOf = (s: Store, part: string) => JSON.stringify([part, designText(s.document?.ext, part), s.document?.parts[part]?.geometry]);
 
 /** Salto cómodo para una barra: unos cien pasos con números redondos. Las cantidades van de una en una. */
 export function stride(p: Param): number {
@@ -71,7 +70,7 @@ export function rest(error: Trouble | null = null) {
 export async function load(part: string, key: string) {
   let r: Design;
   try {
-    r = (await call<Design>("forge.read", { part, faces: true }, { quiet: true })).result;
+    r = (await call<Design>("forge.read", { part, faces: true, whole: true }, { quiet: true })).result;
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;
     if (key === versionOf(useStore.getState(), part)) useForge.setState({ error: e.error });

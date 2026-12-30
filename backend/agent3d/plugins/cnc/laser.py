@@ -89,7 +89,9 @@ def _region(outer: Loop, holes: list[Loop]) -> CrossSection:
 def _flat(ctx: Context, pid: str) -> tuple[Loop, list[Loop], float, list[str]]:
     """Contorno, huecos, grosor y avisos de una pieza de plancha, vista por su cara mayor. Una chapa de ForgeDown va desplegada."""
     part = ctx.part(pid)
-    design = ctx.doc.ext.get("forge", {}).get("parts", {}).get(pid)
+    from ..forge import designs
+
+    design = designs(ctx.doc).get(pid)
     sheet = outline._forge_sheet(ctx, part, design) if design else None
     if sheet is not None and sheet[0].get("thickness_mm"):
         data, notes = sheet

@@ -11,13 +11,16 @@ quieta, para mirar pocas parejas, y larga si va deprisa, para no rehacerlas a ca
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import cached_property
 
 import mujoco
 import numpy as np
 
 from ...core.errors import A3DError
 
-SLOTS = 20_000
+SLOTS = 20_000  # los más que se ponen
+LEAST = 1_000  # con cuántos se empieza como poco
 WATCH = 0.016  # m: distancia de aviso de lo que va deprisa
 TIGHT = 0.002  # m: la de lo que está quieto, y la de todo si con las otras no caben
 OFTEN, SELDOM = 12, 100  # pasos entre dos repasos de una pieza: por debajo se le alarga la distancia; por encima se le acorta
@@ -26,21 +29,54 @@ SLIDING = (0.5, 0.5, 0.005, 0.0001, 0.0001)  # rozamiento entre piezas; los dos 
 ROLLING = (0.5, 0.5, 0.002, 0.00012, 0.00012)  # objetos sueltos: también a rodar y a pivotar; si no, lo redondo no se pararía nunca
 
 
+class Full(Exception):
+    """Se reservó sitio para menos parejas de las que hay: hay que montar el modelo con más."""
+
+
+def too_many(n: int, what: str, room: int | None = None) -> A3DError:
+    return A3DError("too_many_pairs", f"Hay {n} {what} a la vez" + (f"; caben {room}." if room else ": no caben en la memoria de la física."),
+                    hint="Une con juntas fijas las que no se mueven entre sí, o simula en modo borrador.")
+
+
+@dataclass
+class Groups:
+    """Por pareja de piezas: el primer geom y cuántos tiene cada una, su rozamiento y, si se sabe de alguna, qué parejas de formas se descartan ya."""
+
+    g1: np.ndarray
+    n1: np.ndarray
+    g2: np.ndarray
+    n2: np.ndarray
+    mu: np.ndarray
+    never: dict[int, np.ndarray]
+
+    @cached_property
+    def most(self) -> int:
+        return int((self.n1 * self.n2).sum())
+
+    def __len__(self) -> int:
+        return len(self.g1)
+
+    def __getitem__(self, i: int) -> tuple[int, int, int, int, float, np.ndarray | None]:
+        if i >= len(self.g1):
+            raise IndexError(i)
+        return int(self.g1[i]), int(self.n1[i]), int(self.g2[i]), int(self.n2[i]), float(self.mu[i]), self.never.get(i)
+
+
 class Nearby:
     """`groups`: por pareja de piezas, el primer geom y cuántos tiene cada una, su rozamiento y qué parejas de formas se descartan ya.
     Las que van de `rolling` en adelante son de objetos sueltos, que también rozan al rodar y al pivotar."""
 
     def __init__(self, model: mujoco.MjModel, slots: Sequence[int], idle: tuple[int, int],
-                 groups: Sequence[tuple[int, int, int, int, float, np.ndarray | None]], rolling: int | None = None) -> None:
+                 groups: Groups, rolling: int | None = None) -> None:
         self.model, self.slots, self.idle = model, np.asarray(slots, int), idle
         self.groups, self.rolling = groups, len(groups) if rolling is None else rolling
         self.banned: set[tuple[int, int]] = set()
-        self.first = np.array([(g[0], g[2]) for g in groups], int).reshape(-1, 2)
-        self.last = np.array([(g[0] + g[1], g[2] + g[3]) for g in groups], int).reshape(-1, 2)
-        spans = sorted({(int(a), int(z)) for col in (0, 1) for a, z in zip(self.first[:, col], self.last[:, col], strict=True)})
-        self.spans = np.array(spans, int).reshape(-1, 2)
-        where = {s: i for i, s in enumerate(spans)}
-        self.ends = np.array([[where[int(self.first[i, c]), int(self.last[i, c])] for c in (0, 1)] for i in range(len(groups))], int).reshape(-1, 2)
+        starts, stops = np.concatenate([groups.g1, groups.g2]), np.concatenate([groups.g1 + groups.n1, groups.g2 + groups.n2])
+        many = model.ngeom + 1
+        codes, where = np.unique(starts * many + stops, return_inverse=True)
+        self.spans = np.column_stack([codes // many, codes % many])
+        self.ends = where.reshape(2, -1).T
+        spans = self.spans.tolist()
         # Esquinas de cada pieza en los ejes de su cuerpo: lo que más se aleja de un punto al girar es siempre una esquina.
         self.body = np.array([model.geom_bodyid[a] for a, _ in spans], int)
         corners = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
@@ -54,6 +90,8 @@ class Nearby:
             p = np.vstack(points)
             low, high = p.min(axis=0), p.max(axis=0)
             self.corners[i] = (low + high) / 2 + corners * (high - low) / 2
+        self.radius = np.abs(self.corners).max(axis=1).sum(axis=1)  # más de lo que se mueve una esquina por cada unidad que cambia el giro
+        self.at, self.turn = np.full((len(spans), 3), np.inf), np.zeros((len(spans), 9))  # dónde estaba su cuerpo en el último repaso
         self.dropped = np.zeros(len(groups), bool)
         self.used = 0
         self.steps = 0
@@ -63,7 +101,7 @@ class Nearby:
         self.span_of = np.full(model.ngeom, -1)
         for i, (a, z) in enumerate(spans):
             self.span_of[a:z] = i
-        self.mu = np.array([g[4] for g in groups], float)
+        self.mu = groups.mu
         self.found = np.zeros((3, 0), int)  # parejas de formas cercanas: grupo, una y otra
         self.all: dict[int, np.ndarray] = {}  # lo mismo sin mirar la distancia, de los grupos que alguna vez estuvieron cerca
 
@@ -73,7 +111,8 @@ class Nearby:
 
     def forget(self, data: mujoco.MjData, one: int, two: int) -> None:
         """Deja de mirar la pareja de piezas cuyas primeras formas son esas."""
-        self.drop({i for i, g in enumerate(self.groups) if {g[0], g[2]} == {one, two}})
+        g = self.groups
+        self.drop(set(np.flatnonzero(((g.g1 == one) & (g.g2 == two)) | ((g.g1 == two) & (g.g2 == one))).tolist()))
         self.refresh(data)
 
     def _corners(self, data: mujoco.MjData) -> np.ndarray:
@@ -83,6 +122,10 @@ class Nearby:
     def watch(self, data: mujoco.MjData) -> None:
         """Antes de cada paso: rehace las parejas de lo que se movió lo bastante."""
         self.steps += 1
+        # Una cota rápida: si ni así ha podido llegar nadie, no hace falta mirar esquina por esquina.
+        far = np.abs(data.xpos[self.body] - self.at).max(axis=1) + np.abs(data.xmat[self.body] - self.turn).max(axis=1) * self.radius
+        if (far < self.reach / 4).all():
+            return
         now = self._corners(data)
         # Dos piezas pueden acercarse a la vez, y cada eje cuenta por separado: con un cuarto de la distancia siempre se llega a tiempo.
         gone = np.abs(now - self.seen).max(axis=(1, 2)) / (self.reach / 4)
@@ -105,10 +148,12 @@ class Nearby:
             self.reach[:], moved = TIGHT, np.ones(len(self.spans), bool)
             self._near(data, now, moved)
         self.seen[moved], self.when[moved] = now[moved], self.steps
+        self.at[moved], self.turn[moved] = data.xpos[self.body[moved]], data.xmat[self.body[moved]]
         n = self.found.shape[1]
+        if n > len(self.slots) and len(self.slots) < min(SLOTS, self.groups.most):
+            raise Full
         if n > len(self.slots):
-            raise A3DError("too_many_pairs", f"Hay {n} parejas de formas a punto de chocar a la vez; caben {len(self.slots)}.",
-                           hint="Une con juntas fijas las que no se mueven entre sí, o simula en modo borrador.")
+            raise too_many(n, "parejas de formas a punto de chocar", len(self.slots))
         m, fill, (group, one, two) = self.model, self.slots[:n], self.found
         rolls = group >= self.rolling
         m.pair_geom1[fill], m.pair_geom2[fill] = one, two

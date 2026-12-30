@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 from build123d import Compound, Edge, Face, FontStyle, Location, Plane, Shape, Solid, Vector, Wire, draft
 from manifold3d import Manifold, ManifoldError, Mesh
+from nanocct.BOPAlgo import BOPAlgo_PaveFiller
 from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
 from nanocct.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf
@@ -18,14 +19,15 @@ from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from ...core.errors import A3DError
 from ...core.geometry import MeshData, _face_table, tessellate
 from ...core.models import Geometry
+from ...core.words import mm
 from ..importer.mesh_check import repair
 from ..importer.mesh_regions import build as describe_mesh
-from ..making.plan import mm
 from ..measure.edges import exact_edges
 from . import recipe as r
 from . import record, solid
 
 SECONDS = 60
+SCREWS = {"M2": (2.4, 4.3, 2.4), "M2.5": (2.9, 5.0, 2.9), "M3": (3.4, 6.5, 3.4), "M4": (4.5, 8.0, 4.4), "M5": (5.5, 10.0, 5.4), "M6": (6.6, 11.0, 6.4), "M8": (9.0, 15.0, 8.6), "M10": (11.0, 18.0, 10.6), "M12": (13.5, 20.0, 12.6)}
 MODES = {"add": BRepAlgoAPI_Fuse, "cut": BRepAlgoAPI_Cut, "keep": BRepAlgoAPI_Common}
 # Macho de roscar (paso grueso); tuerca hexagonal ISO 4032: entrecaras y alto; paso. Inserto térmico: agujero y hondura habituales.
 TAP = {"M2": 1.6, "M2.5": 2.05, "M3": 2.5, "M4": 3.3, "M5": 4.2, "M6": 5.0, "M8": 6.8, "M10": 8.5, "M12": 10.2}
@@ -218,6 +220,42 @@ def _boolean(op: str, shape: Any, tools: list[Any], fuzzy: float) -> Shape | Non
         return None
 
 
+def _made(job: Any) -> Shape | None:
+    return Shape.cast(job.Shape()) if job is not None else None
+
+
+def crossed(shape: Any, tools: list[Any], fuzzy: float) -> Callable[[str], Any] | None:
+    """El cruce de dos formas, hecho una vez. Lo que devuelve da el trabajo de cada operación (`add`, `cut`, `keep`) sobre ese mismo cruce:
+    buscarlo es buena parte de lo que cuesta, y comprobar un volumen por dos caminos pide dos operaciones."""
+    whole, args, others = ShapeList(), ShapeList(), ShapeList()
+    args.Append(shape.wrapped)
+    whole.Append(shape.wrapped)
+    for t in tools:
+        others.Append(t.wrapped)
+        whole.Append(t.wrapped)
+    filler = BOPAlgo_PaveFiller()
+    filler.SetArguments(whole)
+    filler.SetRunParallel(True)
+    if fuzzy:
+        filler.SetFuzzyValue(fuzzy)
+    filler.Perform()
+    if filler.HasErrors():
+        return None
+
+    def run(op: str, history: bool = True) -> Any:
+        job = MODES[op](filler)
+        job.SetArguments(args)
+        job.SetTools(others)
+        job.SetRunParallel(True)
+        job.SetToFillHistory(history)
+        if fuzzy:
+            job.SetFuzzyValue(fuzzy)
+        job.Build()
+        return job if job.IsDone() and not job.HasErrors() else None
+
+    return run
+
+
 # --- Cuerpos ----------------------------------------------------------------------------------------
 
 
@@ -261,15 +299,15 @@ class Exact:
         had, close = self.volume, 1e-4
         for fuzzy in (0.0, 1e-4, 1e-3):
             whole = tools[0] if len(tools) == 1 else _boolean("add", tools[0], tools[1:], fuzzy)
-            common = _boolean("keep", self.shape, [whole], fuzzy) if whole is not None else None
+            common = (run := lambda what, whole=whole, cross=crossed(self.shape, [whole], fuzzy): _made(cross and cross(what)))("keep") if whole is not None else None
             if whole is None or common is None:
                 continue
             both, extra = solid.volume(common), solid.volume(whole)
             if op == "keep":
-                out, other = common, _boolean("cut", self.shape, [whole], fuzzy)
+                out, other = common, run("cut")
                 fine = other is not None and abs(solid.volume(other) + both - had) < close * had
             else:
-                out = _boolean(op, self.shape, [whole], fuzzy)
+                out = run(op)
                 fine = out is not None and abs(solid.volume(out) - (had + extra - both if op == "add" else had - both)) < close * (had + extra)
             if fine and not out.solids():  # type: ignore[union-attr]
                 raise bad("nothing_left", "No quedaría nada de la pieza.")
@@ -588,7 +626,6 @@ class Run:
     def _hole(self, s: r.Hole) -> str:
         m, on = self.seat(s)
         at, into = m[:3, 3], -m[:3, 2] if on else m[:3, 2]
-        from . import SCREWS
 
         size, depth, seat = s.d or SCREWS[s.screw or "M3"][0], s.depth, None
         what = f"Ø{mm(size)}"

@@ -20,6 +20,7 @@ from build123d import Compound, Shape, export_step
 from scipy.optimize import linear_sum_assignment
 from scipy.spatial import cKDTree
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore, MeshData
 from ...core.jobs import JobContext
@@ -348,6 +349,11 @@ def _validate_surface(surface: MeshSurface, geo: Geometry, job: JobContext | Non
                           "Únelos o sepáralos en piezas distintas antes de calcular.", bodies=solid_parts)
 
 
+def gmsh_needs(tets: float) -> float:
+    """GB que pide Gmsh la primera vez, a falta de medidas: lo visto con piezas de 5000 a 60 000 tetraedros, con margen."""
+    return 0.12 + 6e-6 * tets
+
+
 def mesh_surface(geo: Geometry, data: MeshData, job: JobContext | None = None, *, validate: bool = True) -> MeshSurface:
     """Superficie soldada y comprobada de la pieza de malla. Se reutiliza mientras la geometría no cambie."""
     key = (geo.id, tuple(f.id for f in geo.faces), len(data.triangles))
@@ -643,8 +649,9 @@ def tetrahedralize_mesh(gmsh: Path, store: GeometryStore, geo: Geometry, quality
             job.progress(0.1, f"Rellenando la malla (intento {attempts})")
             out.unlink(missing_ok=True)
             write_mesh_geo(work / "pieza.geo", size=max(size, edge * factor), floor=min(floor, edge * factor), algorithm=algorithm)
-            code, last_log = job.run_process([str(gmsh), "pieza.geo", "-3", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"],
-                                             cwd=work, env={"GMSH_HOME": str(work)}, timeout=900)
+            with memory.room(gmsh_needs(most), job, kind="gmsh"):
+                code, last_log = job.run_process([str(gmsh), "pieza.geo", "-3", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"],
+                                                 cwd=work, env={"GMSH_HOME": str(work)}, timeout=900)
             if code or not out.is_file():
                 continue
             nodes, blocks = read_msh(out)
@@ -722,8 +729,9 @@ def tetrahedralize(gmsh: Path, store: GeometryStore, geo: Geometry, quality: str
 
     def run(dimension: int) -> tuple[int, str]:
         out.unlink(missing_ok=True)
-        return job.run_process([str(gmsh), "pieza.geo", f"-{dimension}", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"], cwd=work,
-                               env={"GMSH_HOME": str(work)}, timeout=900)
+        with memory.room(gmsh_needs(limit), job, kind=f"gmsh {dimension}"):
+            return job.run_process([str(gmsh), "pieza.geo", f"-{dimension}", "-format", "msh22", "-o", out.name, "-v", "4", "-nopopup"], cwd=work,
+                                   env={"GMSH_HOME": str(work)}, timeout=900)
 
     # Un redondeo diminuto puede pedir millones de elementos. La superficie se malla en un momento y avisa a tiempo.
     for _ in range(6):

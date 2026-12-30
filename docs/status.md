@@ -1,6 +1,6 @@
 # Estado
 
-Actualizado el 29-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
+Actualizado el 30-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
 
 Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc. **Nada se ha impreso, cortado ni montado todavía:** las cifras vienen de cuentas exactas, de otros programas o de medidas publicadas por otros.
 
@@ -9,6 +9,13 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 ### Diseñar y armar
 - **ForgeDown**, el lenguaje de diseño propio: piezas y conjuntos en texto, con caras con nombre, engranajes, chapa, esculpido, tornillería y reglas que se comprueban solas ([forgedown](forgedown/README.md)).
 - **Esculpido:** los retoques se pueden poner sobre la piel («delante, al 70 % del largo») y siguen a la forma si cambia; las piezas esculpidas se vacían con la pared pedida, y las aristas vivas y los cantos salen limpios. Ejemplo: `examples/forgedown/empunadura.forge`.
+- **Engranajes** rectos, helicoidales, en espiga, cónicos, coronas y cremalleras. Colocados con `mesh`, se comprobó que giran un diente entero sin cortarse y que a 0,4 mm menos sí se cortan.
+- **Tolerancias de todo el mecanismo** (`fits.stack`): cuántos conjuntos de cada cien montarían con los errores de fabricación, qué ajuste es el justo y qué medida manda. Solo ejes en agujeros, y con errores de partida que hay que cambiar por los de cada máquina.
+- **Reparar solo lo que falla** (`forge.fix`): Agent3D busca en una copia el cambio más pequeño de las medidas con margen, lo confirma con el cálculo completo y lo aplica en un paso. No inventa formas nuevas.
+- **Aligerar** (`forge.lighten`): Agent3D calcula la resistencia, quita material de las paredes donde casi no trabaja y adelgaza los grosores con margen, hasta donde lo permiten los requisitos. Los huecos son curvas suaves que dejan brazos por donde pasa la fuerza, con su nervio mínimo; si una cara lleva carga o ha de quedar cerrada, son ciegos. Comprueba también que no se doble de lado. Una placa de PETG de 120 × 60 × 8 mm bajó un 38 % en 19 intentos y 93 s, con factor 2,58 frente a 2,5 pedido; en un pilar fino mandó el pandeo (2,15) y no la resistencia (10,4). Es una versión más ligera, no la óptima.
+- **Rapidez:** qué se ha acelerado y cuánto, en [rendimiento](rendimiento.md).
+- **Errores del diseño, todos de una vez**, cada uno con su arreglo cuando se sabe.
+- **Memoria:** los cálculos de resistencia grandes miran antes si cabe lo que van a pedir; si no, esperan su turno o se niegan sin empezar.
 - **Entrada:** STEP con su JSON, STL, 3MF, URDF, SolidWorks (`cad.convert`) y placas de KiCad. **Salida:** STEP, STL, 3MF, DXF y SVG ([exportar.md](exportar.md)).
 - **Retoques y recetas** sobre un STEP: agujeros, redondeos, mover caras, partir con pasadores, roscas, texto. Si llega otra versión del STEP se conservan o se repiten.
 - Juntas, medidas, notas con dibujo, versiones, cables que no atraviesan piezas, choques y recorridos.
@@ -59,10 +66,11 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **IA sin contexto:** con solo la skill y las herramientas completó 13 encargos, y en otra ronda 10 de 12; lo que falló se corrigió. Un pedal de SolidWorks de 29 piezas lo revisó y documentó DeepSeek por 0,11 $.
 - **Pantalla frente a datos:** los textos de los bancos se compararon con lo que da cada comando y coinciden ([auditoría](reports/auditoria-2026-12.md)).
 - Instalación desde cero siguiendo el README, en Linux.
+- **Instalador en un Windows limpio** (contenedor de Windows Server 2022, sin Python, Node ni bibliotecas de Microsoft): instalar, usar, actualizar y desinstalar. Se repite en GitHub cuando cambia (`scripts/instalador/probar.ps1`).
 
 ## Sin comprobar
 - **Con cosas reales:** imprimir, cortar, montar, una placa con sus motores, unas barras de deformación, un celular con «Ver en mi mesa» y unas gafas.
-- **Instalador** en un equipo limpio.
+- **Instalador:** el aviso de Windows por no ir firmado, sus ventanas a mano y Windows 10; la prueba automática instala en silencio.
 - **Varias IA reales** trabajando juntas; solo se probó con IA simuladas.
 - **Gestos** con una cámara de verdad.
 - **Otros programas:** Bambu Studio, PrusaSlicer, Cura, un CAM que no sea FreeCAD, juntas desde un Fusion real.
@@ -83,4 +91,4 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - En la Demo, un objeto llevado con la mano puede hundirse en otro.
 - De los procesadores sueltos en una placa de KiCad solo se simulan el ATmega328P y el ATmega2560.
 - **Brazo de metal** (`examples/brazo-metal`): la caja no la coge bien y fuera de su rutina hay posturas que chocan. **Prensa:** la palanca toca la mesa hacia los 46°. Son defectos de los ejemplos.
-- El servidor en reposo reserva unos 2,3 GB de memoria.
+- El servidor recién abierto aparta 0,5 GB de memoria; con 600 piezas simuladas, unos 0,8.

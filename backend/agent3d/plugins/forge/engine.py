@@ -16,14 +16,15 @@ import numpy as np
 from build123d import Compound, Location, Shape
 from nanocct.gp import gp_Trsf
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.models import Motor
 from ..retouch import build as old
 from ..retouch import solid
 from . import bind as b
+from . import builders, travel
 from . import syntax as s
-from . import travel
-from .body import Body, Root, combine, moved, nothing_shared, renamed
+from .body import Body, Root, combine, gather, moved, nothing_shared, renamed
 from .clay import meshbody
 from .drawing import Drawing
 from .evaluate import Scope, Wrong, close, value
@@ -33,6 +34,7 @@ from .units import kind as unit_kind
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
 MAX_SUB_LEVELS = 3
+FINISH = ("round", "chamfer", "draft", "hole", "cut", "thread", "relief", "mount")  # Si falla uno de estos, el material sigue ahí y lo de después se puede mirar
 ON_MESH = ("add", "cut", "keep", "hole", "hollow", "repeat", "spin", "mirror")  # Lo que vale en una pieza de malla, además de esculpir
 SIDES = {"top": (0, 0, 1), "bottom": (0, 0, -1), "right": (1, 0, 0), "left": (-1, 0, 0), "back": (0, 1, 0), "front": (0, -1, 0)}
 
@@ -70,31 +72,54 @@ class State:
 
 
 class Cache:
-    # Un conjunto de 80 piezas gasta unos 400 pasos: si no caben todos, cada cambio lo recalcula entero (0,9 s pasan a 7 s).
-    def __init__(self, size: int = 1600) -> None:
+    # Un conjunto de 600 piezas gasta de 2000 a 3000 pasos: si no caben todos, cada cambio lo recalcula entero.
+    def __init__(self, size: int = 6000) -> None:
         self.size, self.data, self.lock, self.hits = size, OrderedDict(), threading.Lock(), 0  # type: ignore[var-annotated]
+        self.fresh: set[str] = set()  # Pasos que acaba de hacer otro proceso: la primera vez que se piden no cuentan como reutilizados
+        self.seen = builders.Seen()
+        self.shelf: Any = None  # Dónde guardar en disco lo que cuesta mucho hacer
 
-    def get(self, key: str) -> State | None:
+    def get(self, key: str, disk: bool = False) -> State | None:
         with self.lock:
             if key in self.data:
                 self.data.move_to_end(key)
                 self.hits += 1
                 return self.data[key]
-            return None
+        state = builders.fetch(self.shelf, key) if disk else None
+        if state is not None:
+            self.put(key, state)
+        return state
 
-    def put(self, key: str, state: State) -> None:
+    def was_fresh(self, key: str) -> bool:
         with self.lock:
+            new = key in self.fresh
+            self.fresh.discard(key)
+            return new
+
+    def put(self, key: str, state: State, fresh: bool = False) -> None:
+        with self.lock:
+            if fresh:
+                self.fresh.add(key)
             self.data[key] = state
             self.data.move_to_end(key)
             while len(self.data) > self.size:
                 self.data.popitem(last=False)
 
+    def slim(self) -> None:
+        """Con la memoria justa: queda lo último, para que el próximo cambio pequeño siga siendo rápido."""
+        with self.lock:
+            while len(self.data) > 200:
+                self.data.popitem(last=False)
+
     def clear(self) -> None:
         with self.lock:
             self.data.clear()
+            self.fresh.clear()
+            self.seen = builders.Seen()
 
 
 CACHE = Cache()
+memory.cleaners.append(CACHE.slim)
 
 
 @dataclass(frozen=True)
@@ -102,7 +127,7 @@ class GearOut:
     """Un engranaje recto, corona o cremallera de un paso: sus medidas y dónde nace en su pieza."""
 
     step: str
-    kind: str  # wheel | ring | rack
+    kind: str  # wheel | ring | rack | cone
     module: float
     teeth: int
     pressure: float
@@ -112,6 +137,10 @@ class GearOut:
     outer: float | None
     back: float | None
     frames: tuple[tuple[float, ...], ...]  # Matrices 4×4 (fila a fila) de sus copias, en ejes de la pieza
+    helix: float = 0.0  # Grados, positivo a derechas
+    double: bool = False  # En espiga
+    mate: int = 0  # En un cónico, los dientes de la otra rueda
+    axes: float = 0.0  # En un cónico, el ángulo entre los ejes, en grados
 
 
 @dataclass(frozen=True)
@@ -126,6 +155,9 @@ class CouplingOut:
     pitch: float | None = None  # Avance por vuelta, en mm, en un tornillo
     radius: float | None = None  # Radio primitivo de la primera polea, en mm
     pressure: float | None = None  # Ángulo de presión de los dientes, en grados
+    backlash: float | None = None  # Juego total entre dientes, en lo que mide `second`
+    loss: float | None = None  # Parte del esfuerzo que se pierde rozando
+    teeth: dict[str, Any] | None = None  # Medidas de los dientes, para calcular lo que aguantan
 
 
 @dataclass(frozen=True)
@@ -296,6 +328,8 @@ class Engine:
         self.surface: Any = None
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
+        self.spoiled: set[str] = set()  # Lo que falló y lo que depende de ello: no se vuelve a avisar
+        self.blind = False  # Falta material que un paso no pudo poner: lo que sigue solo se mira por escrito
         self.out = Result(program.part.name, self.body)
         # Las piezas compradas se piden a quien ejecuta el diseño, por su identificador.
         self.bought_resolver: Callable[[str], Any] | None = bought
@@ -303,6 +337,8 @@ class Engine:
         self.assembly, self.locked = False, False  # locked: la pieza es comprada y no se puede cambiar
         self.shapes: dict[str, Any] = {}  # Formas compradas ya pedidas en esta ejecución
         # La forma de partida entra en la clave: con otra versión del STEP no vale nada de lo guardado.
+        self.trail: list[str] = []
+        self.firm = True
         self.key, self.count, self.start = f"forge {repr(original[1]) if original else ''}", 0, time.monotonic()
 
     def bought_shape(self, identifier: str) -> Any:
@@ -461,8 +497,11 @@ class Engine:
                 spot = center + base[:3, 0] * q[0] + base[:3, 1] * q[1]
             else:
                 spot = self.p(q)
-                if center is not None:
-                    spot = spot - n * float((spot - center) @ n)
+                if on_face:  # Sobre una cara, el punto se lleva a ella; en un plano, [x, y, z] es ese punto
+                    off = float((spot - center) @ n)
+                    spot = spot - n * off
+                    if abs(off) > 0.01:
+                        self.notes.append(f"Un punto dado en `at` quedaba a {abs(off):.4g} mm de «{a.on.text}» y se llevó a esa cara. Para separarla: `lift`.")
             out.append((spot, n))
         if len(out) > MAX_COPIES:
             raise Wrong(f"son {len(out)} copias: el máximo es {MAX_COPIES}.")
@@ -506,6 +545,8 @@ class Engine:
 
     def merge(self, bodies: list[Body]) -> Body:
         out = bodies[0]
+        if len(bodies) > 1 and (got := gather(bodies)) is not None:
+            return got
         for x in bodies[1:]:
             got = combine("add", out, x)
             if got is None:
@@ -579,6 +620,10 @@ class Engine:
     def block(self, block: s.Block, scope: Scope, prefix: str, params: dict[str, Any], deep: int) -> None:
         for x in block.body:
             broken = len(self.problems)
+            if self.problems and x.kind != "set" and _uses(x) & self.spoiled:
+                self.spoiled.add(x.name)
+                self.blind = self.blind or (x.kind == "step" and x.word not in FINISH)
+                continue
             try:
                 if x.kind == "param":
                     self.param(x, scope, params, prefix)
@@ -605,9 +650,12 @@ class Engine:
                 if e.code == "forge_failed":
                     raise
                 self.problems.append(s.Problem(x.line, f"«{x.name}»: {e.message}", e.hint))
-            if len(self.problems) > broken and x.kind != "must":
-                # Lo que sigue depende de esto: seguir daría errores falsos. Los fallos de escritura ya salieron todos juntos en el lector.
-                return
+            if len(self.problems) > broken:
+                # Se sigue para decir de una vez todo lo que está mal, sin contar lo que falla solo por esto.
+                if deep or len(self.problems) >= 8 or self.count > MAX_STEPS or time.monotonic() - self.start > SECONDS / 2:
+                    return
+                self.spoiled.add(x.name)
+                self.blind = self.blind or (x.kind == "step" and x.word not in FINISH)
 
     def fresh(self, name: str, scope: Scope) -> None:
         if name in scope.values or name in scope.steps or name in scope.skipped or name in scope.drawings or name in scope.surfaces:
@@ -687,6 +735,9 @@ class Engine:
                 raise Wrong(f"«{x.word}» necesita superficies exactas y esta pieza es de malla, porque se ha esculpido.",
                             f"En una pieza esculpida valen {', '.join(ON_MESH)}. Un redondeo se hace con `soft` al fundir, o con smooth antes de lo exacto.")
         a = b.bind(x.word, terms, fields, scope, entry.example)
+        if self.blind:
+            self.spoiled.add(x.name)  # Está bien escrito; si cabe o no, se sabrá cuando esté lo que falta
+            return
         gear = self._record_gear(full, x.word, entry.name, a)
         extra: Any = ""
         if entry.name == "import" and getattr(a, "what", None) == "bought" and a.id:
@@ -699,10 +750,13 @@ class Engine:
             point = target.mounts.get(a.of[1]) if target is not None else None
             extra = repr(None if point is None else (point.kind, point.origin, point.direction, point.radius, point.centers))
         # La clave lleva los valores ya calculados: una medida que este paso no usa no lo invalida.
-        self.key = hashlib.sha1(repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist(), extra)).encode()).hexdigest()
+        shown = repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist(), extra))
+        self.key = hashlib.sha1(shown.encode()).hexdigest()
+        self.trail.append(self.key)
+        self.firm = self.firm and " at 0x" not in shown and "..." not in shown  # Con una dirección de memoria o un valor recortado, la clave solo vale en esta sesión
         before = self.body.volume
         self.data = None
-        if (hit := self.cache.get(self.key)) is not None:
+        if (hit := self.cache.get(self.key, self.firm)) is not None:
             self.body, self.tools = hit.body, dict(hit.tools)
             self.notes += hit.notes
             said = hit.said
@@ -717,9 +771,9 @@ class Engine:
                 scope.drawings[x.name] = hit.drawing
             if entry.group == "surface":
                 scope.surfaces[x.name] = hit.surface
-            self.out.reused += 1
+            self.out.reused += not self.cache.was_fresh(self.key)
         else:
-            had = len(self.notes)
+            had, began = len(self.notes), time.perf_counter()
             if entry.group == "draw":
                 said = self._draw(entry, x.name, prefix, full, scope, a)
             elif entry.group == "surface":
@@ -728,8 +782,11 @@ class Engine:
                 run: Callable[..., str] = (SCULPTS.get(x.word) or OPS.get(x.word) or ASSEMBLY_OPS[x.word]).run
                 said = run(self, full, a, entry) if entry.group in ("shape", "mass") else run(self, full, a)
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
-            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
-                                           scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full)))
+            state = State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
+                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full))
+            self.cache.put(self.key, state)
+            if self.firm:
+                builders.shelve(self.cache.shelf, self.key, state, time.perf_counter() - began)
         if gear is not None:
             self.out.gears.append(gear)
         if self.data is not None:
@@ -756,12 +813,12 @@ class Engine:
             if getattr(a, "center", False) and high is not None:
                 m[:3, 3] -= m[:3, 2] * float(high) / 2
             frames.append(tuple(float(v) for v in m.reshape(-1)))
-        kind = "rack" if getattr(a, "rack", False) else "ring" if getattr(a, "internal", False) else "wheel"
+        kind = "rack" if a.rack else "ring" if a.internal else "cone" if a.bevel is not None else "wheel"
         def maybe(name: str) -> float | None:
             raw = getattr(a, name, None)
             return None if raw is None else float(raw)
         return GearOut(full, kind, float(a.module), int(a.teeth), float(a.pressure), float(a.gap), float(a.shift),
-                       float(high) if high is not None else 0.0, maybe("outer"), maybe("back"), tuple(frames))
+                       float(high) if high is not None else 0.0, maybe("outer"), maybe("back"), tuple(frames), float(a.helix), bool(a.herringbone), int(a.bevel or 0), float(a.axes) if a.bevel else 0.0)
 
     def _draw(self, entry: Entry, name: str, prefix: str, full: str, scope: Scope, a: Any) -> str:
         """Un dibujo plano no cambia la pieza: se guarda con su nombre para los pasos que lo usan."""
@@ -899,7 +956,7 @@ class Engine:
                 if not isinstance(ok, bool):
                     raise Wrong("«must» lleva una comparación, como mass < 60 g.")
                 sides = [value(e, inner) for e in (x.value.a, x.value.b)] if isinstance(x.value, s.Bin) else []
-                self.out.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **({"why": x.label} if x.label else {})})
+                self.out.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **_off(ok, sides), **({"why": x.label} if x.label else {})})
             except Wrong as w:
                 hint = "Para usar mass, pon antes el material: material petg." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, size.x, size.y y size.z."
                 raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None
@@ -1117,6 +1174,48 @@ def _center_distance(gear_a: GearOut, gear_b: GearOut) -> tuple[bool, float]:
     return internal, float(distance)
 
 
+def _same_teeth(a: GearOut, b_: GearOut) -> None:
+    """Que la hélice y el cono de los dos encajen."""
+    if (a.kind == "cone") != (b_.kind == "cone"):
+        raise Wrong("un cónico solo engrana con otro cónico.", "Dale bevel a los dos, cada uno con los dientes del otro.")
+    if a.kind == "cone":
+        if (a.mate, b_.mate) != (b_.teeth, a.teeth) or abs(a.axes - b_.axes) > 1e-6:
+            raise Wrong(f"esos cónicos no son pareja: tienen {a.teeth} y {b_.teeth} dientes, y se hicieron para {a.mate} y {b_.mate}, con ejes a {a.axes:g}° y {b_.axes:g}°.",
+                        f"Pon bevel {b_.teeth} en el primero y bevel {a.teeth} en el segundo, con el mismo `axes`.")
+        return
+    if "rack" in (a.kind, b_.kind):
+        if abs(a.helix) + abs(b_.helix) > 1e-9:
+            raise Wrong("un helicoidal no engrana con una cremallera recta.", "Quita helix de la rueda.")
+        return
+    want = a.helix if "ring" in (a.kind, b_.kind) else -a.helix
+    if abs(b_.helix - want) > 1e-6:
+        raise Wrong(f"las hélices no encajan: {a.helix:g}° y {b_.helix:g}°.", f"Pon helix {want:g} deg en la segunda: dos ruedas exteriores llevan signos contrarios; corona y piñón, el mismo.")
+    if a.double != b_.double or (a.double and abs(a.height - b_.height) > 1e-6):
+        raise Wrong("dos ruedas en espiga tienen que llevar herringbone las dos y el mismo ancho `h`.", "Si no, las dos mitades no coinciden.")
+
+
+def _cone_of(gear: GearOut) -> Any:
+    from .ops import gears as gear_ops
+    return gear_ops.cone(gear.module, gear.teeth, gear.mate, gear.axes, gear.pressure, gear.gap, gear.height, 2 * gear.module if gear.back is None else gear.back)
+
+
+def _cone_matrix(a: GearOut, b_: GearOut, g_a: np.ndarray, turn: float) -> tuple[np.ndarray, float]:
+    """El sitio de la segunda rueda cónica: comparte el vértice con la primera, y su eje se inclina hacia `turn`."""
+    ca, cb = _cone_of(a), _cone_of(b_)
+    x_a, y_a, z_a = g_a[:3, 0], g_a[:3, 1], g_a[:3, 2]
+    way = x_a * math.cos(turn) + y_a * math.sin(turn)
+    apex = g_a[:3, 3] + z_a * ca.apex
+    line = way * math.sin(ca.pitch) - z_a * math.cos(ca.pitch)  # Donde se tocan los dos conos de paso
+    z_b = z_a * math.cos(ca.axes) - way * math.sin(ca.axes)
+    out = (line + z_b * math.cos(cb.pitch)) / math.sin(cb.pitch)
+    step_a = 2 * math.pi / a.teeth
+    off = turn - math.floor(turn / step_a + 0.5) * step_a
+    # Lo que el diente de A se aparta de la línea de contacto, se aparta el hueco de B hacia el otro lado
+    psi = off * a.teeth / b_.teeth - math.pi / b_.teeth
+    x_b = out * math.cos(psi) + np.cross(z_b, out) * math.sin(psi)
+    return _rigid(np.column_stack((x_b, np.cross(z_b, x_b), z_b)), apex - z_b * cb.apex), psi
+
+
 def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float) -> tuple[np.ndarray, float, float]:
     """Coloca la pieza B para que `gear_b` engrane con el engranaje de `ref_a`. Devuelve la matriz, la distancia entre ejes y el giro relativo."""
     gear_a = ref_a.gear
@@ -1124,12 +1223,16 @@ def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float
         raise Wrong(f"los engranajes tienen módulos distintos: {gear_a.module:g} y {gear_b.module:g} mm.", "Engrana ruedas del mismo módulo.")
     if abs(gear_a.pressure - gear_b.pressure) > 1e-6:
         raise Wrong(f"los engranajes tienen ángulos de presión distintos: {gear_a.pressure:g}° y {gear_b.pressure:g}°.", "Engrana ruedas con el mismo ángulo de presión.")
+    _same_teeth(gear_a, gear_b)
     f_a, f_b = _gear_frame(gear_a, ref_a.text), _gear_frame(gear_b, f"{piece_b}.{gear_b.step}")
     g_a = ref_a.state.out.matrix @ f_a
     origin_a, rot_a = g_a[:3, 3], g_a[:3, :3]
     turn = math.radians(turn_deg)
     x_a, y_a, z_a = rot_a[:, 0], rot_a[:, 1], rot_a[:, 2]
     direction = x_a * math.cos(turn) + y_a * math.sin(turn)
+    if gear_a.kind == "cone":
+        g_b, psi = _cone_matrix(gear_a, gear_b, g_a, turn)
+        return g_b @ np.linalg.inv(f_b), 0.0, math.degrees(psi)
     rack_a, rack_b = gear_a.kind == "rack", gear_b.kind == "rack"
     if rack_a and rack_b:
         raise Wrong("dos cremalleras no engranan entre sí.", "Engrana una cremallera con una rueda.")
@@ -1462,7 +1565,7 @@ def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dic
         fit_names.add(f.name)
         fits.append(f)
     for tc in source.template.result.couplings:
-        c = CouplingOut(f"{prefix}.{tc.name}", tc.kind, f"{prefix}.{tc.first}", f"{prefix}.{tc.second}", tc.ratio, tc.pitch, tc.radius, tc.pressure)
+        c = CouplingOut(f"{prefix}.{tc.name}", tc.kind, f"{prefix}.{tc.first}", f"{prefix}.{tc.second}", tc.ratio, tc.pitch, tc.radius, tc.pressure, tc.backlash, tc.loss, tc.teeth)
         if c.name in coupling_names:
             raise Wrong(f"el acople «{c.name}» ya existe.", "Pon otro nombre al acople.")
         coupling_names.add(c.name)
@@ -1916,6 +2019,20 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
     if stmt.name in names:
         raise Wrong(f"el acople «{stmt.name}» ya existe.", "Pon otro nombre al acople.")
 
+    extra: dict[str, Any] = {}
+    for word in ("backlash", "loss"):
+        at = next((i for i, t in enumerate(rest) if i >= 2 and isinstance(t, s.Name) and t.id == word), None)
+        if at is not None:
+            if at + 1 >= len(rest):
+                raise Wrong(f"«{word}» lleva su valor después.", "Ejemplo: couple c = gear giro1 rueda1 giro2 rueda2 backlash auto loss 0.03")
+            extra[word], rest = rest[at + 1], rest[:at] + rest[at + 2:]
+    teeth: dict[str, Any] | None = None
+
+    def bite(one: GearOut, other: GearOut, off: float) -> dict[str, Any]:
+        """`off`: cuánto más separadas están de lo justo."""
+        return {"module": one.module, "first": one.teeth, "second": 0 if other.kind == "rack" else other.teeth, "width": min(one.height, other.height), "helix": abs(one.helix),
+                "ring": "ring" in (one.kind, other.kind), "play": round(max(0.0, one.gap + other.gap + 2 * math.tan(math.radians(one.pressure)) * off), 6)}
+
     def pairs(parts: list[Any]) -> list[tuple[str, Any | None]]:
         if len(parts) == 2:
             return [(_joint_text(parts[0], scope), None), (_joint_text(parts[1], scope), None)]
@@ -1962,18 +2079,29 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
                 raise Wrong(f"las ruedas tienen ángulos de presión distintos: {ga.pressure:g}° y {gb.pressure:g}°.", "Usa ruedas con el mismo ángulo de presión.")
             if ga.kind == "ring" and gb.kind == "ring":
                 raise Wrong("dos coronas interiores no engranan entre sí.", "Una corona engrana con un piñón exterior.")
+            _same_teeth(ga, gb)
+            off = 0.0
             internal = ga.kind == "ring" or gb.kind == "ring"
             dot = float(np.dot(ja.axis, jb.axis))
-            if abs(dot) < 1 - 1e-6:
-                raise Wrong(f"los ejes de «{ja_name}» y «{jb_name}» no son paralelos.", "Dos ruedas que engranan giran sobre ejes paralelos.")
+            if ga.kind != "cone" and abs(dot) < 1 - 1e-6:
+                raise Wrong(f"los ejes de «{ja_name}» y «{jb_name}» no son paralelos.", "Dos ruedas rectas o helicoidales giran sobre ejes paralelos. Para ejes que se cruzan, cónicos: add gear … bevel dientes_de_la_otra.")
             m_a, m_b = _wheel(ja, ga, states, ja_name), _wheel(jb, gb, states, jb_name)
-            _same_level(m_a, ga, m_b, gb)
-            gap = m_b[:3, 3] - m_a[:3, 3]
-            apart, wanted = float(np.linalg.norm(gap - m_a[:3, 2] * float(gap @ m_a[:3, 2]))), _center_distance(ga, gb)[1]
-            if abs(apart - wanted) > 0.3 * ga.module:
-                raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
-                            "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
-            ratio = (1.0 if internal else -1.0) * (1.0 if dot > 0 else -1.0) * (ga.teeth / gb.teeth)
+            if ga.kind == "cone":
+                tops = [m[:3, 3] + m[:3, 2] * _cone_of(g).apex for m, g in ((m_a, ga), (m_b, gb))]
+                off, lean = float(np.linalg.norm(tops[0] - tops[1])), math.degrees(math.acos(max(-1.0, min(1.0, float(m_a[:3, 2] @ m_b[:3, 2])))))
+                if off > 0.3 * ga.module or abs(lean - ga.axes) > 0.5:
+                    raise Wrong(f"esos cónicos no engranan: sus vértices están a {off:.3g} mm y sus ejes a {lean:.4g}°, y tienen que coincidir y estar a {ga.axes:g}°.", "Colócalos con «mesh».")
+                same = float(np.dot(ja.axis, m_a[:3, 2])) * float(np.dot(jb.axis, m_b[:3, 2])) > 0
+            else:
+                _same_level(m_a, ga, m_b, gb)
+                gap = m_b[:3, 3] - m_a[:3, 3]
+                apart, wanted = float(np.linalg.norm(gap - m_a[:3, 2] * float(gap @ m_a[:3, 2]))), _center_distance(ga, gb)[1]
+                if abs(apart - wanted) > 0.3 * ga.module:
+                    raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
+                                "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
+                same, off = dot > 0, (wanted - apart) if internal else (apart - wanted)
+            teeth = bite(ga, gb, off)
+            ratio = (1.0 if internal else -1.0) * (1.0 if same else -1.0) * (ga.teeth / gb.teeth)
             coupling = CouplingOut(stmt.name, "gear", ja_name, jb_name, ratio, pressure=ga.pressure)
         else:
             if {ra, rb} != {"turn", "slide"}:
@@ -2008,6 +2136,7 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             if abs(abs(h) - wanted) > 0.3 * g_wheel.module:
                 raise Wrong(f"la rueda y la cremallera no engranan: están a {abs(h):.4g} mm y deberían estar a {wanted:.4g} mm.", "Colócalas con «mesh».")
             _same_level(g_w, g_wheel, g_r, g_rack)
+            teeth = bite(g_wheel, g_rack, abs(h) - wanted)
             ratio = (1.0 if h > 0 else -1.0) * radius * across * along_slide * math.pi / 180
             coupling = CouplingOut(stmt.name, "rack", turn_name, slide_name, ratio, pressure=g_wheel.pressure)
     elif kind == "screw":
@@ -2087,7 +2216,30 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
     if kind != "ratio":
         _same_base(lookup(coupling.first), lookup(coupling.second), joints_by_name)
     names.add(stmt.name)
-    return coupling
+    return replace(coupling, teeth=teeth, **_play(extra, coupling, teeth, lookup(coupling.second), scope))
+
+
+def _play(extra: dict[str, Any], c: CouplingOut, teeth: dict[str, Any] | None, second: JointOut, scope: Scope) -> dict[str, float | None]:
+    """El juego y las pérdidas que se le piden a un acople. `backlash auto` los saca de la holgura de los dientes y de la distancia entre ejes."""
+    out: dict[str, float | None] = {}
+    turns = second.type in ("revolute", "cylindrical")
+    if (node := extra.get("backlash")) is not None:
+        if isinstance(node, s.Name) and node.id == "auto":
+            if teeth is None:
+                raise Wrong("«backlash auto» necesita dos engranajes de los que sacarlo.", "Escribe el juego: backlash 0.5 deg, o 0.2 mm si avanza.")
+            radius = teeth["module"] * teeth["second"] / 2 / math.cos(math.radians(teeth["helix"]))
+            v = math.degrees(teeth["play"] / radius) if turns else teeth["play"]
+        else:
+            v = b.angle(value(node, scope)) if turns else b.length(value(node, scope))
+        if v < 0:
+            raise Wrong("el juego de un acople no puede ser negativo.", "Escribe 0 o más.")
+        out["backlash"] = v or None
+    if (node := extra.get("loss")) is not None:
+        v = b.number(value(node, scope))
+        if not 0 <= v < 0.9:
+            raise Wrong(f"«loss» es la parte que se pierde, de 0 a 0.9: {v:g} no vale.", "Un 3 % se escribe 0.03.")
+        out["loss"] = v or None
+    return out
 
 
 def _check_couplings(couplings: list[CouplingOut], joints_by_name: dict[str, JointOut]) -> None:
@@ -2211,6 +2363,11 @@ def _apart(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bo
         return False
     if travel.mesh_gap(travel.placed_objects([a, b], np.array([ma, mb]))) <= 2 * (a.error + b.error):
         return False
+    return _outside(a, b, ma, mb)
+
+
+def _outside(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bool:
+    """Si ninguna de las dos, que no se tocan, está dentro de la otra."""
     into = np.linalg.inv(mb) @ ma
     back = np.linalg.inv(into)
     p, q = into[:3, :3] @ a.vertices[0] + into[:3, 3], back[:3, :3] @ b.vertices[0] + back[:3, 3]
@@ -2265,7 +2422,11 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
             pair = (id(pieces[i].body.shape), id(pieces[j].body.shape), np.round(np.linalg.inv(pieces[i].matrix) @ pieces[j].matrix, 9).tobytes())
             if FREE.get(pair):
                 continue
-            if _touching(mesh_of(i), mesh_of(j), pieces[i].matrix, pieces[j].matrix) and nothing_shared(world_shape(i), world_shape(j)):
+            fine = travel.fine_mesh_of(pieces[i].body.shape), travel.fine_mesh_of(pieces[j].body.shape)
+            if _apart(*fine, pieces[i].matrix, pieces[j].matrix):  # Una holgura de décimas, como la de dos engranajes, se ve con unas mallas más finas
+                FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
+                continue
+            if _touching(*fine, pieces[i].matrix, pieces[j].matrix) and nothing_shared(world_shape(i), world_shape(j)):
                 FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
                 continue
             got = combine("keep", Body(world_shape(i)), Body(world_shape(j)), (size_of(i), size_of(j)))
@@ -2352,14 +2513,38 @@ def _combined_body(pieces: list[PieceOut]) -> Body:
     return Body(shape, _LazyRoots(build))
 
 
-def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
+def _uses(x: s.Stmt) -> set[str]:
+    """Las medidas y pasos que usa una línea. «h» en `cylinder d 5 mm h 8 mm` es un campo, aunque haya un paso llamado así."""
+    words = {f.name for table in (SHAPES, OPS, SCULPTS, ASSEMBLY_OPS) for entry in table.values() for f in entry.fields}
+    out, before = s.names([x.value, x.when, x.low, x.high, x.options]), None
+    for t in x.terms:
+        word = t.id if isinstance(t, s.Name) else None
+        if word not in words or before in words:
+            out |= s.names(t)
+        before = word
+    return out
+
+
+def _fail_together(found: list[A3DError]) -> A3DError:
+    """Los fallos de varias piezas en uno solo."""
+    if len(found) == 1:
+        return found[0]
+    return s.fail([p for e in found for p in getattr(e, "problems", None) or [s.Problem((e.details or {}).get("lines", [{"line": 1}])[0]["line"], e.message, e.hint)]], "forge_failed")
+
+
+def piece_engine(program: s.Program, block: s.Block, common: Scope, settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                  known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
+    """El motor de una pieza de un conjunto, antes de su primer paso."""
     sub = Engine(program, original, cache, quick, bought=bought, known=known)
     sub.assembly = True
     sub.out = Result(block.label or block.name, sub.body)
-    sub.out.settings = dict(common_settings)
-    sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
-    scope = Scope(values=dict(common.values))
+    sub.out.settings = dict(settings)
+    return sub, Scope(values=dict(common.values))
+
+
+def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
+                 known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
+    sub, scope = piece_engine(program, block, common, common_settings, original, cache, quick, known, bought)
     sub.block(block, scope, "", {}, 0)
     if sub.problems:
         raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
@@ -2406,6 +2591,13 @@ def _seconds(q: Any) -> float:
     if not math.isfinite(value_) or value_ <= 0:
         raise Wrong("el tiempo tiene que ser mayor que 0.", "Escribe un tiempo en segundos, como 15 s.")
     return value_
+
+
+def _off(ok: bool, sides: list[Any]) -> dict[str, float]:
+    """Por cuánto no se cumple una comparación de dos cantidades, en % de lo pedido."""
+    if ok or len(sides) != 2 or not all(isinstance(x, Q) for x in sides) or not all(isinstance(x.v, (int, float)) for x in sides):
+        return {}
+    return {"off_percent": round(100 * abs(float(sides[0].v) - float(sides[1].v)) / max(abs(float(sides[1].v)), 1e-9), 3)}
 
 
 def _check_for(st: s.Stmt, name: str, kind: str, outcome: Any, label: str) -> dict[str, Any]:
@@ -2531,7 +2723,7 @@ def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, 
             if not isinstance(ok, bool):
                 raise Wrong("«must» lleva una comparación, como mass < 60 g.", "Compara una medida: volume, area, mass o size.x.")
             sides = [value(e, inner) for e in (x.value.a, x.value.b)] if isinstance(x.value, s.Bin) else []
-            result.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **({"why": x.label} if x.label else {})})
+            result.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **_off(ok, sides), **({"why": x.label} if x.label else {})})
         except Wrong as w:
             hint = "Para usar mass, pon antes el material en todas las piezas." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, size.x, size.y y size.z."
             raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None
@@ -2650,16 +2842,37 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations.sort(key=lambda x: x[0])
     if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
         travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
+    crew = builders.share(program, block.pieces, common_scope.values, common_settings, cache or CACHE, quick) if original is None else None
+    bad: list[A3DError] = []  # Lo que falla en cada pieza se dice junto
+    lost: set[str] = set()
     for line, decl_kind, item in declarations:
         if decl_kind == "piece":
             earlier = {name: source.out for name, source in piece_sources.items()}
-            sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
+            if bad and set().union(*(_uses(x) for x in item.body)) & lost:
+                lost.add(item.name)
+                continue
+            if crew is not None:
+                crew.wait(item.name)
+            try:
+                sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
+            except A3DError as e:
+                if e.code != "forge_failed" or len(bad) > 6:
+                    if crew is not None:
+                        crew.close()
+                    raise
+                bad.append(e)
+                lost.add(item.name)
+                continue
+            if crew is not None and sub.firm:
+                crew.made_here(item.name, sub.trail)
             out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
                            list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
                            bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears))
             piece_sources[item.name] = _PieceSource(line, out, scope)
             skipped += out.skipped
             reused += out.reused
+            continue
+        if bad:
             continue
         st: s.Stmt = item
         declared_subs = program.library if st.library else program.subassemblies
@@ -2687,6 +2900,10 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         extra_checks += template.result.checks
         use_sources[st.name] = _UseSource(line, st.word, template)
 
+    if crew is not None:
+        crew.close()
+    if bad:
+        raise _fail_together(bad)
     declared = set(piece_sources) | set(use_sources)
     states: dict[str, _PieceState] = {}
     copies_by_source: dict[str, list[list[_PieceState]]] = {}
@@ -2723,6 +2940,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         notes += _check_overlaps(pieces, [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]])
     except Wrong as w:
         raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+    wrong: list[s.Problem] = []
     for st in block.body:
         if st.kind not in ("joint", "fit"):
             continue
@@ -2733,15 +2951,18 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 else:
                     fits.append(_apply_fit(one, states, common_scope, fit_names))
         except Wrong as w:
-            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+            wrong.append(s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint))
+            lost.add(st.name)
     joints_by_name = {j.name: j for j in joints}
     for st in block.body:
-        if st.kind not in ("couple", "coupling"):
+        if st.kind not in ("couple", "coupling") or (lost and _uses(st) & lost):
             continue
         try:
             couplings.append(_apply_coupling(st, states, common_scope, joints_by_name, coupling_names))
         except Wrong as w:
-            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+            wrong.append(s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint))
+    if wrong:
+        raise s.fail(wrong, "forge_failed")
     try:
         _check_couplings(couplings, joints_by_name)
     except Wrong as w:
@@ -2783,7 +3004,7 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     `bought` busca la forma de cada pieza comprada por su identificador: recibe el nombre y devuelve un Shape."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
-    program = s.parse(source)
+    program = replace(s.parse(source), library={})  # El árbol leído se guarda y se comparte: no se toca
     block = program.assembly
     if block is None:
         raise A3DError("not_assembly", "ese diseño es una pieza, no un conjunto.", status=422, hint="Para una pieza usa engine.make.")
@@ -2797,7 +3018,8 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
         raise A3DError("param_unknown", f"El diseño no tiene la medida {', '.join(sorted(extra))}.", status=422, hint=f"Tiene: {', '.join(sorted(known)) or 'ninguna'}.")
     late = [x for x in block.body if x.kind in ("clear", "reach")] if not travels else []
     if late:
-        block.body = [x for x in block.body if x not in late]
+        block = replace(block, body=[x for x in block.body if x not in late])
+        program = replace(program, part=block, assembly=block)
     built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought)
     built.result.skipped += [f"{x.kind} {x.name}" for x in late]
     # Un componente de la biblioteca de una sola pieza (un soporte) se puede usar solo, como dice su ficha.

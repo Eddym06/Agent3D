@@ -18,7 +18,7 @@ from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.materials import family
 from ..exports.files import file_info, write_unique
-from .cut import STOCKS
+from .cut import STOCKS, aside
 from .laser import _inside
 
 END_MILLS = (12.0, 10.0, 8.0, 6.0, 5.0, 4.0, 3.0, 2.0)
@@ -301,6 +301,8 @@ def mill_program(ctx: Context, p: MillProgramParams) -> dict[str, Any]:
     warnings = [] if tight < 1 else [f"Quedan unos {tight:g} mm² de rincones donde no entra ni la fresa de {small or big:g} mm: usa otra menor en `fine` o redondea esas esquinas."]
     if closed and min(c.area() for c in closed) < 0.05:
         warnings.append("Hay huecos diminutos que no se fresan.")
+    if (hidden := aside(tri)) > 0:
+        warnings.append(f"Este programa deja sin hacer unos {hidden:.0f} mm³: ranuras o taladros de lado, que no se alcanzan ni desde aquí ni dándole la vuelta. Pide otro programa con la pieza de lado (`side`).")
     info = file_info(file)
     return {**info, "part": part.id, "side": place["side"], "stock": stock, "tools": used, "holes": len(holes), "draft": True, "warnings": warnings,
             "simulate": {"file": str(file), "part": part.id, "side": place["side"], "turn": p.turn, "stock": stock, "part_at": corner, "zero": "bottom_corner", "axes": "block", "grip": GRIP},

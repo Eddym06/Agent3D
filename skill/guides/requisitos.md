@@ -12,11 +12,13 @@
    | Pared mínima | `{"kind": "wall", "part": …, "min_mm": 2}` |
    | Peso máximo | `{"kind": "mass", "max_kg": 2}` |
    | Que quepa | `{"kind": "size", "max_mm": [256, 256, 256]}` |
+   | Que monte aunque cada pieza salga con su error | `{"kind": "assembles", "min_percent": 99}` |
    | Que aguante | `{"kind": "strength", "study": …, "min_factor": 3}` |
 
 2. `checks(do="run")`. Mide lo pendiente y devuelve todos. La resistencia no la calcula: si sale `needs: "fea.solve"`, lanza ese estudio ([esfuerzos](esfuerzos.md)).
 3. En cada `fail`, `text` dice qué falla y dónde. En un choque, `joint` y `at` dicen con qué junta y desde qué valor: llévala ahí con `joints(do="set_value")` y enséñalo.
-4. Propón el arreglo. Si llega otra versión del STEP, `import_file(do="step")` con `mode: "revise"` ([importar](importar.md)) y vuelve al paso 2.
+4. Si la pieza es de ForgeDown, `forge(do="fix")`: Agent3D busca el menor cambio de medidas que cumple todo, lo confirma y lo aplica. No tantees tú. Con `apply: false` solo lo propone. Si dice `not_found`, lee `moves` y cambia el diseño.
+5. Si no, propón el arreglo. Si llega otra versión del STEP, `import_file(do="step")` con `mode: "revise"` ([importar](importar.md)) y vuelve al paso 2.
 
 ## Errores comunes
 - **Contar un `unknown` como cumplido.** Significa que no se midió, que caducó o que falta un dato.

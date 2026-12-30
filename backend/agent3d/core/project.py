@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import json
+import logging
 import math
 import os
 import re
@@ -26,6 +28,9 @@ from .geometry import GeometryStore, MeshData
 from .materials import default_materials
 from .models import SCHEMA_VERSION, Actor, Document, Geometry, HistoryInfo, Manifest, Model, Session
 from .sharing import WHO, Key, Leaves, Touch, apply, clashes, head, leaves, name_of
+from .shelf import Shelf
+
+log = logging.getLogger("agent3d.project")
 
 DICT_SECTIONS = ("geometries", "groups", "parts", "materials", "joints", "couplings", "annotations", "cables", "ext")
 MAX_ENTRY = 1_500_000_000
@@ -373,7 +378,7 @@ class Project:
         twin.versions, twin.results = dict(self.versions), dict(self.results)
         return twin
 
-    def save(self, path: Path) -> None:
+    def save(self, path: Path, shelf: Shelf | None = None) -> None:
         doc = clone_document(self.document)
         used = used_geometries(doc)
         doc.geometries = {k: v for k, v in doc.geometries.items() if k in used}
@@ -401,7 +406,8 @@ class Project:
                     data["document"]["geometries"] = {}
                     data["geometries"] = sorted(v.document.geometries)
                     z.writestr(f"versiones/{v.id}.json", json.dumps(data, ensure_ascii=False))
-                if every := {**doc.geometries, **old}:
+                every = {**doc.geometries, **old}
+                if every:
                     if ids := tuple(sorted(k for k, g in every.items() if g.source == "brep")):
                         z.writestr("geometria.step", self._step_bytes(ids))
                     for gid in sorted(every):
@@ -417,19 +423,22 @@ class Project:
         self.path = path
         self.saved_revision = self.revision
         self._touched = False
+        if every and self._step:
+            _shelve(self, shelf, self._step[1], {k: g for k, g in every.items() if g.source == "brep"})
 
     @classmethod
-    def load(cls, path: Path) -> Project:
+    def load(cls, path: Path, shelf: Shelf | None = None) -> Project:
+        """`shelf` guarda en el equipo lo ya leído: abrir otra vez el mismo proyecto no vuelve a interpretar su STEP."""
         try:
             with zipfile.ZipFile(path) as z:
-                return cls._load(z, path)
+                return cls._load(z, path, shelf)
         except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as exc:
             raise A3DError("a3d_corrupt", "El archivo no es un proyecto .a3d válido o está dañado.", hint=ANOTHER) from exc
         except OSError as exc:
             raise A3DError("a3d_unreadable", f"No se puede leer «{path.name}»: {exc.strerror or exc}.", hint="Mira si lo tiene abierto otro programa o si falta permiso, y repite.") from exc
 
     @classmethod
-    def _load(cls, z: zipfile.ZipFile, path: Path) -> Project:
+    def _load(cls, z: zipfile.ZipFile, path: Path, shelf: Shelf | None = None) -> Project:
         infos = [i for i in z.infolist() if not i.is_dir()]
         if len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_TOTAL:
             raise A3DError("a3d_too_large", "El proyecto supera el tamaño máximo admitido.")
@@ -483,6 +492,10 @@ class Project:
             if "geometria.step" not in names:
                 raise A3DError("a3d_corrupt", "Falta geometria.step dentro del proyecto.", hint=ANOTHER)
             step = z.read("geometria.step")
+            if (ready := _unshelve(project, shelf, step, exact)) is not None:
+                every.update(ready)
+                exact = {}
+        if exact:
             with tempfile.TemporaryDirectory() as tmp:
                 file = Path(tmp) / "g.step"
                 file.write_bytes(step)
@@ -496,6 +509,7 @@ class Project:
                 raise A3DError("a3d_corrupt", "Faltan geometrías en geometria.step.", details={"missing": missing[:20]})
             for gid, meta in exact.items():
                 every[gid] = project.geometry.add(_detach(shapes[gid]), meta=meta)
+            _shelve(project, shelf, step, exact)
         doc.geometries = {k: every[k] for k in doc.geometries}
         for n, data in stored.items():
             try:
@@ -527,6 +541,32 @@ class Project:
 def _unwritten(path: Path, exc: OSError) -> A3DError:
     return A3DError("save_failed", f"No se pudo guardar «{path.name[:80]}»: {exc.strerror or exc}.", status=409,
                     hint="Tu trabajo sigue abierto. Prueba con otro nombre o en otra carpeta, y mira si queda sitio en el disco o si otro programa tiene abierto el archivo.")
+
+
+def _shelf_name(step: bytes, exact: dict[str, Geometry]) -> str:
+    return Shelf.name("project", hashlib.sha1(step).hexdigest(), json.dumps([exact[k].model_dump(mode="json") for k in sorted(exact)]))
+
+
+def _shelve(project: Project, shelf: Shelf | None, step: bytes, exact: dict[str, Geometry]) -> None:
+    if shelf is None or len(exact) < 8:  # Con pocas piezas, leer el STEP ya es inmediato
+        return
+    try:
+        name = _shelf_name(step, exact)
+        if name not in shelf:
+            shelf.put(name, project.geometry.pack(sorted(exact)))
+    except Exception:
+        log.debug("No se pudo guardar lo leído", exc_info=True)
+
+
+def _unshelve(project: Project, shelf: Shelf | None, step: bytes, exact: dict[str, Geometry]) -> dict[str, Geometry] | None:
+    if shelf is None or len(exact) < 8:
+        return None
+    try:
+        raw = shelf.get(_shelf_name(step, exact))
+        return project.geometry.unpack(raw) if raw else None
+    except Exception:
+        log.warning("Lo guardado de este proyecto no se pudo leer; se lee el STEP", exc_info=True)
+        return None
 
 
 def _detach(shape: Shape) -> Shape:

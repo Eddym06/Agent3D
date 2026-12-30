@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 from typing import Annotated, Any, Literal
 
@@ -23,6 +24,7 @@ from ..assembly.bounds import world_bounds
 from ..assembly.collisions import CheckParams, check_collisions
 from ..fea.run import listing
 from ..fea.study import studies
+from ..fits import stack
 from ..motion.kinematics import DOFS
 from ..motion.mjc import part_mass
 from ..verify.gaps import Shapes, between
@@ -89,9 +91,19 @@ class Strength(Model):
     max_move_mm: float | None = Field(None, gt=0)
 
 
-Rule = Annotated[Clearance | NoClash | Wall | Mass | Size | Strength, Field(discriminator="kind")]
+class Assembles(Model):
+    """Que el mecanismo monte aunque cada pieza salga con su error de fabricación."""
+
+    kind: Literal["assembles"] = "assembles"
+    parts: list[str] = Field([], description="Vacío = todo el conjunto")
+    min_percent: float = Field(99, gt=0, le=100, description="De cada cien conjuntos, cuántos entran")
+    position_mm: float | None = Field(None, ge=0, le=2, description="Como `position` en fits.stack")
+    size_mm: float | None = Field(None, ge=0, le=2, description="Como `size` en fits.stack")
+
+
+Rule = Annotated[Clearance | NoClash | Wall | Mass | Size | Strength | Assembles, Field(discriminator="kind")]
 RULE: TypeAdapter[Any] = TypeAdapter(Rule)
-SLOW = ("clearance", "no_clash", "wall")
+SLOW = ("clearance", "no_clash", "wall", "assembles")
 
 
 def items(doc: Document) -> dict[str, dict[str, Any]]:
@@ -135,6 +147,8 @@ def _name(doc: Document, rule: Any) -> str:
             return f"Peso de {who(rule.parts)}, {_mm(rule.max_kg)} kg como mucho"
         case Size():
             return f"{who(rule.parts)[0].upper()}{who(rule.parts)[1:]} cabe en {' × '.join(map(_mm, rule.max_mm))} mm"
+        case Assembles():
+            return f"{who(rule.parts)[0].upper()}{who(rule.parts)[1:]} monta en {_mm(rule.min_percent)} de cada 100"
         case _:
             s = studies(doc).get(rule.study)
             return f"{s.name if s else 'Estudio'}, factor {_mm(rule.min_factor)} o más"
@@ -148,6 +162,8 @@ def _key(doc: Document, rule: Any) -> str:
     else:
         ids = [rule.a, rule.b] if isinstance(rule, Clearance) else list(doc.parts)
         rows = [(p, doc.parts[p].geometry, doc.parts[p].home.model_dump(), doc.parts[p].pose.model_dump()) for p in ids if p in doc.parts]
+        if isinstance(rule, Assembles):  # El error depende de cómo se hace cada pieza
+            rows.append([(p.id, p.supply, p.material) for p in doc.parts.values()])
         if isinstance(rule, NoClash):
             rows.append([(j.id, j.type, j.parent, j.child, j.origin, j.axis, j.axis2, j.limits and j.limits.model_dump()) for j in doc.joints.values()])
     return hashlib.sha256(json.dumps([rule.model_dump(mode="json"), rows], sort_keys=True).encode()).hexdigest()[:16]
@@ -189,7 +205,8 @@ def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
         return _answer("pass" if (over <= 1e-6).all() else "fail", f"Mide {' × '.join(_mm(float(v)) for v in size)} mm" + ("." if (over <= 1e-6).all() else f": se pasa {_mm(float(over.max()))} mm."),
                        value=[round(float(v), 3) for v in size], limit=list(rule.max_mm), unit="mm")
     study = studies(doc)[rule.study]
-    done = [r for r in listing(ctx.app) if r["study"] == study.id and r.get("kind", "stress") == "stress"]
+    every = [r for r in listing(ctx.app) if r["study"] == study.id]
+    done = [r for r in every if r.get("kind", "stress") == "stress"]
     good = next((r for r in done if not r["stale"] and not r["draft"]), None)
     if good is None:
         why = "Solo hay un borrador: calcula con calidad normal." if any(not r["stale"] for r in done) else "El último cálculo es de antes del cambio: vuelve a calcular." if done else "Todavía no se ha calculado."
@@ -197,6 +214,12 @@ def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
     if good["factor"] is None:
         return _answer("unknown", "El material no tiene un límite con el que comparar.", study=study.id)
     weak, soft = good["factor"] < rule.min_factor, rule.max_move_mm is not None and good["max_displacement"] > rule.max_move_mm
+    bends = next((r["load_factor"] for r in every if r.get("kind") == "buckling" and not r["stale"] and not r["draft"] and r.get("load_factor")), None)
+    if bends is not None and bends < rule.min_factor and not weak:
+        return _answer("fail", f"Factor {_mm(good['factor'])}, pero se doblaría de lado con {_mm(bends)} veces la carga. Es una estimación, no una prueba.",
+                       value=bends, limit=rule.min_factor, unit="", study=study.id, result=good["result"], estimate=True)
+    if bends is None and not weak and not soft and good.get("may_buckle_at", math.inf) < rule.min_factor:
+        return _answer("unknown", f"Factor {_mm(good['factor'])}, pero es fina y va comprimida: podría doblarse de lado antes. Calcula el pandeo.", needs="fea.buckling", study=study.id)
     return _answer("fail" if weak or soft else "pass", f"Factor {_mm(good['factor'])}, se mueve {_mm(good['max_displacement'])} mm. Es una estimación, no una prueba.",
                    value=good["factor"], limit=rule.min_factor, unit="", study=study.id, result=good["result"], estimate=True)
 
@@ -212,6 +235,15 @@ def slow(ctx: Context, doc: Document, rule: Any, tick: Any) -> Answer:
         if least is None:
             return _answer("unknown", "No se pudo medir el espesor.")
         return _answer("pass" if least >= rule.min_mm - 1e-3 else "fail", f"La pared más fina mide {_mm(least)} mm.", value=round(least, 3), limit=rule.min_mm, unit="mm", parts=[rule.part])
+    if isinstance(rule, Assembles):
+        found = stack.study(doc, store, set(rule.parts) or None, {"position": rule.position_mm, "size": rule.size_mm}, 300, tick)["chains"]
+        if not found:
+            return _answer("unknown", "No hay ejes dentro de agujeros con los que sumar tolerancias.")
+        bad = found[0]
+        good, need = bad["assembles_percent"] >= rule.min_percent, bad["extra_clearance_mm"]["99"]
+        tail = "" if good or not bad["critical_fits"] else f" Falta abrir {_mm(need)} mm por lado, sobre todo {bad['critical_fits'][0]['name']}."
+        return _answer("pass" if good else "fail", f"Montarían {_mm(bad['assembles_percent'])} de cada 100.{tail} Es una estimación.", value=bad["assembles_percent"], limit=rule.min_percent, unit="%",
+                       parts=bad["parts"][:20], margin=-need, estimate=True)
     if isinstance(rule, Clearance):
         pairs = check_collisions(ctx, CheckParams(parts=[rule.a], against=[rule.b], tolerance=0.02, include_hidden=True))["pairs"]
         deep = [r for r in pairs if (r["depth"] or 0) > 0.02 or r["kind"] == "touching_surface"]

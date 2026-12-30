@@ -384,6 +384,13 @@ def build(url: str, count: int, pause: float, seed: int = 7, say: Callable[[str]
     return {"ias": count, "pausa_s": pause, "tiempo_s": round(total, 2), **measure(url, log)}
 
 
+def text_of(doc: dict[str, Any], pid: str) -> str:
+    """El texto del diseño de una pieza. El de un conjunto se guarda una vez para todas."""
+    forge = doc["ext"]["forge"]
+    mine = forge["parts"][pid]
+    return mine["source"] if "source" in mine else forge["sets"][mine["set"]]["source"]
+
+
 def measure(url: str, log: Log) -> dict[str, Any]:
     """Mira el resultado con ojos nuevos: ¿está todo lo que se aceptó? ¿choca algo?"""
     web = httpx.Client(base_url=url, timeout=180)
@@ -391,7 +398,7 @@ def measure(url: str, log: Log) -> dict[str, Any]:
     lost = []
     for (pid, what), value in log.wants.items():
         part = doc["parts"].get(pid)
-        got = None if part is None else doc["ext"]["forge"]["parts"][pid]["source"] if what == "source" else part[what]
+        got = None if part is None else text_of(doc, pid) if what == "source" else part[what]
         if got != value:
             lost.append({"pieza": pid, "qué": what})
     check = web.post("/api/x/agent/call", json={"name": "parts_check_collisions", "arguments": {"travel": True, "contacts": False, "tolerance": 0.1}, "wait": 90}).json()["result"]

@@ -252,7 +252,7 @@ class Bus:
                     self._told(spec, params, out, actor, by, seen)
                     return out
 
-                job = app.jobs.start(spec.name, spec.title, run, actor=actor, by=by,
+                job = app.jobs.start(spec.name, spec.title, run, actor=actor, by=by, size=_size(ctx.doc, spec, params),
                                      draft=bool(getattr(params, "draft", False)), download=spec.download)
             elif spec.blocking:
                 result = self._run(spec, params, actor)
@@ -344,6 +344,19 @@ class Bus:
             self.app.set_session(session, actor, view)
             return result
         return _plain(spec.fn(Context(self.app, spec, actor, project.document, view), params))
+
+
+DETAIL = {"draft": 0.25, "coarse": 0.25, "normal": 1.0, "medium": 1.0, "fine": 6.0}
+
+
+def _size(doc: Document, spec: CommandSpec, params: Params) -> float:
+    """Lo grande que es un trabajo, para recordar cuánta memoria pidió otro parecido: las caras de sus piezas y la finura pedida."""
+    try:
+        mine = {x for x in (spec.targets(params) if spec.targets else []) if x in doc.parts} or doc.parts
+        faces = sum(len(doc.geometries[doc.parts[p].geometry].faces) for p in mine)
+        return (1.0 + faces) * DETAIL.get(str(getattr(params, "quality", "normal")), 1.0) * (0.25 if getattr(params, "draft", False) else 1.0)
+    except (KeyError, AttributeError, TypeError):
+        return 1.0
 
 
 def _plain(value: Any) -> Any:

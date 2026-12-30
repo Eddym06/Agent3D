@@ -13,7 +13,7 @@ from build123d import Box, Cylinder, Pos
 from agent3d.core.geometry import GeometryStore
 from agent3d.core.models import Part
 from agent3d.plugins.print import cabin, explore, gcode, motion, opc, orca, programs
-from agent3d.plugins.print.check import Solid, best_orientations, check, rotation
+from agent3d.plugins.print.check import Solid, best_orientations, check, rotation, thickness
 
 ARGS = {"material": "pla", "nozzle": 0.4, "layer": 0.2, "limit": 45, "bed": (256, 256, 256)}
 UP = [0, 0, 0, 1]
@@ -48,6 +48,47 @@ def test_thin_wall(wall, level):
     r = check(solid(Box(30, 30, 3) + Pos(0, 0, 11.5) * Box(30, wall, 20)), UP, **ARGS)
     assert codes(r).get("thin_wall") == level
     assert r["min_thickness_mm"] == pytest.approx(min(wall, 3), abs=0.01)
+
+
+def _one_by_one(s, samples, seed=1):
+    """El grosor como en los libros, rayo a rayo (Möller-Trumbore), con las mismas muestras."""
+    t, n = len(s.tri), int(min(samples, max(200, 5e7 / len(s.tri))))
+    rng = np.random.default_rng(seed)
+    each = np.array([start // 3 + rng.integers(count // 3) for _, start, count in s.faces if count >= 3][:n], int)
+    pick = np.concatenate([each, rng.choice(t, n, p=s.area / s.area.sum())])
+    a, b = np.sqrt(rng.random(len(pick))), rng.random(len(pick))
+    p, out = s.tri[pick], []
+    for q, u, v, d in zip(p, a, b, -s.normal[pick], strict=True):
+        o, e1, e2 = (1 - u) * q[0] + u * (1 - v) * q[1] + u * v * q[2], s.tri[:, 1] - s.tri[:, 0], s.tri[:, 2] - s.tri[:, 0]
+        h, to = np.cross(d, e2), o - s.tri[:, 0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            det = (e1 * h).sum(1)
+            x, y, far = (to * h).sum(1) / det, np.cross(to, e1) @ d / det, (e2 * np.cross(to, e1)).sum(1) / det
+            ok = (np.abs(det) > 1e-12) & (x >= 0) & (y >= 0) & (x + y <= 1) & (far > 1e-3) & (s.normal @ d > 0.7)
+        out.append(np.where(ok, far, np.inf).min())
+    return s.face_of[pick], np.array(out)
+
+
+def test_the_thickness_is_the_same_as_ray_by_ray():
+    s = solid(Pos(40, -90, 200) * (Box(30, 30, 3) + Pos(0, 0, 11.5) * Box(30, 0.6, 20) - Cylinder(5, 40)))
+    (face, got), (same, want) = thickness(s, 300), _one_by_one(s, 300)
+    assert (face == same).all() and (np.isfinite(got) == np.isfinite(want)).all()
+    assert got[np.isfinite(got)] == pytest.approx(want[np.isfinite(want)], abs=1e-9)
+
+
+def test_an_unchanged_part_is_not_checked_twice(rt, run, monkeypatch):
+    from agent3d.plugins import print as plugin
+
+    part = run("forge.create", source='forgedown 1\npart "P" {\n  param alto = 8 mm in 4..12 "Alto"\n  b = add box [30 mm, 20 mm, alto] at [0, 0, 0]\n}')["part"]
+    count, real = [], plugin.check
+    monkeypatch.setattr(plugin, "check", lambda *a, **k: count.append(1) or real(*a, **k))
+    look = lambda **k: rt.jobs.wait(run("print.check", **k).id, 60).result["parts"]  # noqa: E731
+    first = look()
+    assert look() == first and len(count) == 1
+    look(nozzle=0.6)
+    assert len(count) == 2, "otra boquilla, otra cuenta"
+    run("forge.edit", part=part, params={"alto": 9})
+    assert next(iter(look().values()))["size"][2] == 9 and len(count) == 3
 
 
 def test_other_risks():

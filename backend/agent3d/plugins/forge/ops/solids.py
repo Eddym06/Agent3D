@@ -9,8 +9,9 @@ import numpy as np
 from build123d import Shape, Solid, Vector
 from nanocct.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
-from ...retouch import SCREWS, solid
 from ...retouch import build as old
+from ...retouch import solid
+from ...retouch.build import SCREWS
 from .. import bind as b
 from ..body import Body, moved, named, renamed, sound
 from ..engine import MAX_COPIES, Drawn, Engine
@@ -35,13 +36,14 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
     has_h = shape.name == "box" or shape.get("h") is not None
     if has_h and high is None and mode == "add":
         raise Wrong("falta `h`, el alto.", f"Ejemplo: {shape.example}")
-    bodies = []
+    bodies, made = [], {}
     for m in where:
         k, m = (-1 if inward else 1), m.copy()
         m[:3, 3] += m[:3, 2] * k * a.lift
         long = high if high is not None else e.reach(m[:3, 3])
         try:
-            drawn: Drawn = through(shape, a, long) if has_h and high is None and not inward else shape.run(a, long, k)
+            drawn: Drawn = made.get(long) or (through(shape, a, long) if has_h and high is None and not inward else shape.run(a, long, k))
+            made[long] = drawn  # Las copias son la misma forma en otro sitio
         except Wrong:
             raise
         except old.A3DError:
@@ -122,6 +124,10 @@ def hole(e: Engine, step: str, a: Any) -> str:
         marks = e.body.shape.crossings(at, into) if e.body.mesh else solid.crossings(e.body.shape, at, into)
         if a.all and marks:
             marks = [*[t for t in marks if t < -1e-2], max(marks)]
+        if not on_face and not a.all and marks and min(marks) > 1e-2 and not e.body.mesh:  # Empieza fuera de la pieza: el taladro entra donde la encuentra
+            m = m.copy()
+            m[:3, 3] = at = at + into * min(marks)
+            marks = [t - min(marks) for t in marks]
         try:
             inside = e.body.shape.inside if e.body.mesh else lambda p: solid.inside(e.body.shape, p)
             tools, _, out = solid.drill(marks, inside(at + into * 1e-2), at, into, size, depth, seat)

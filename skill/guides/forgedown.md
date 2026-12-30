@@ -7,15 +7,17 @@ ForgeDown es el lenguaje de Agent3D: la pieza es su texto y se rehace al cambiar
 Si es un aparato, o algo con varias piezas, empieza por [planear](planear.md): aquí se dibuja lo que allí se decidió.
 
 ## Pasos
-0. Mira si ya está hecho: `forge(do="learn", topic="biblioteca")` tiene ruedas, bisagras, reductoras, pinzas, soportes de servo, cajas y los componentes comprados con sus agujeros. Se usan con `use rueda = biblioteca.rueda diametro 65 mm`.
+0. Mira si ya está hecho: `forge(do="learn", topic="biblioteca")` da el índice (y `topic="biblioteca motor"`, las fichas de lo que lleve esa palabra): tiene ruedas, bisagras, reductoras, pinzas, soportes de servo, cajas y los componentes comprados con sus agujeros. Se usan con `use rueda = biblioteca.rueda diametro 65 mm`.
 1. `forge(do="learn")`: el lenguaje en una página. Con `topic`, los campos de una operación. No lo escribas de memoria.
 2. Pregunta o mide lo que no sepas: con qué encaja, qué tornillos, cómo se fabrica. No inventes una medida que tenga que encajar.
 3. `forge(do="create", source, preview: true)`. Lee `steps` (cuánto cambia cada paso), `size`, `checks` y `warnings`.
 4. Créala sin `preview` y con `look: true`. La imagen y las cifras deben contar lo mismo.
-5. `forge(do="try", part)`: prueba las medidas en sus extremos. Si alguna combinación falla, corrige el diseño o estrecha el margen.
-6. Colócala con `parts_place(do="move")` y únela con `joints`.
+5. Si falla un `must`, un `clear` o un requisito, `forge(do="fix", part)` lo arregla solo moviendo las medidas con margen. Por eso, da margen a las que puedan cambiar.
+6. `forge(do="try", part)`: prueba las medidas en sus extremos. Si alguna combinación falla, corrige el diseño o estrecha el margen.
+7. Colócala con `parts_place(do="move")` y únela con `joints`.
 
 ## Cambiarla
+- Si falla, el error trae **todas** las líneas mal y su arreglo: corrígelas en una sola llamada.
 - Una medida: `forge(do="edit", part, params: {"ancho": 50})`.
 - En un conjunto grande con `clear` o `reach`, ajusta con `travels: false` y pasa el último cambio sin él.
 - Una línea: `edits: [{"old": "round 2 mm", "new": "round 3 mm"}]`, con el trozo exacto de `forge(do="read")`.
@@ -48,7 +50,7 @@ Bisagras, ejes con soportes, cajas con tapa: un solo diseño con `assembly` en v
 - **`thread`** talla la rosca y es lento. Solo si se imprime.
 
 ## Límites
-Hace piezas mecánicas: placas, soportes, cajas, ruedas y ejes. También dibuja contornos planos (rect, círculo, polígono, ranura, trazado, SVG o DXF), los combina en 2D y los levanta, los tornea o los barre. Y engranajes rectos de perfil de evolvente (rueda con `gear`, corona interior con `internal` y cremallera con `rack`) con `axis_distance` para la distancia entre dos ruedas: son para prototipos y no comprueban ninguna norma ni la resistencia.
+Hace piezas mecánicas: placas, soportes, cajas, ruedas y ejes. También dibuja contornos planos (rect, círculo, polígono, ranura, trazado, SVG o DXF), los combina en 2D y los levanta, los tornea o los barre. Y engranajes de evolvente (`gear`: recto, helicoidal con `helix`, en espiga con `herringbone`, cónico con `bevel`, corona con `internal` y cremallera con `rack`) con `axis_distance` para la distancia entre dos ruedas: son para prototipos y no comprueban ninguna norma ni la resistencia.
 
 También tiene, cada cosa con su `topic` en `forge(do="learn")`: transiciones entre contornos (`loft`), chapa con dobleces y desplegado (`sheet`, `bend`), superficies de forma libre (`surfaces`) y formas orgánicas esculpidas (`sculpt`). Lo que sigue siendo de un CAD: carrocerías con continuidad exacta entre superficies y conjuntos de cientos de piezas. No diseñes armas, sus piezas ni réplicas.
 

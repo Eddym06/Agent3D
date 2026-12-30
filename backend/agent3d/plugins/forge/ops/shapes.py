@@ -6,8 +6,10 @@ import math
 from types import SimpleNamespace
 from typing import Any
 
+import manifold3d
 import numpy as np
-from build123d import Axis, Compound, Edge, Location, Plane, Solid, Vector, Wire
+from build123d import Axis, Compound, Edge, Face, Location, Plane, Solid, Vector, Wire
+from scipy.interpolate import CubicSpline, make_interp_spline
 
 from ...retouch import build as old
 from ...retouch import solid
@@ -72,10 +74,52 @@ def slot(a: Any, h: float, k: int) -> Drawn:
     return _raised(old._rect(a.length, a.width, a.width / 2), h, k)
 
 
-@shape("profile", "Contorno levantado. Un tercer valor en un punto redondea esa esquina", [Field("points", "outline", "Los puntos, recorriendo el borde", True, bare=True), H],
+@shape("profile", "Contorno levantado. Un tercer valor redondea esa esquina", [Field("points", "outline", "Los puntos, recorriendo el borde", True, bare=True), H, Field("smooth", "flag", "Pasa por los puntos con una sola curva suave cerrada")],
        "perfil = add profile [[0, 0], [30, 0], [30, 5], [5, 5, 3], [5, 30], [0, 30]] mm h 20 mm on xz", {**FLAT, "side[0]": "el lado del punto 0 al 1, y así"})
 def profile(a: Any, h: float, k: int) -> Drawn:
+    if a.smooth:
+        return Drawn(Solid.extrude(smooth_outline(a.points), Vector(0, 0, k * h)))
     return _raised(a.points, h, k)
+
+
+def smooth_outline(points: Any) -> Face:
+    """La cara que encierra una curva cerrada, sin picos, que pasa por todos los puntos."""
+    if any(len(p) > 2 and p[2] for p in points):
+        raise Wrong("en un contorno `smooth` los puntos no llevan radio: la curva ya pasa suave por todos.", "Escribe solo [x, y].")
+    p = np.array([q[:2] for q in points], float)
+    if np.allclose(p[0], p[-1]):
+        p = p[:-1]
+    if len(p) < 3 or np.linalg.norm(p - np.roll(p, 1, axis=0), axis=1).min() < 1e-3:
+        raise Wrong("un contorno `smooth` lleva al menos tres puntos, y ninguno repetido.")
+    line = smooth_points(p, 24)
+    size = _turning(line)
+    flat = manifold3d.CrossSection([line if size > 0 else line[::-1]])  # Donde se cruza, un lazo sale al revés y no cuenta
+    if abs(flat.area() - abs(size)) > 1e-4 * abs(size) or flat.num_contour() != 1:
+        raise Wrong("esa curva se cruza consigo misma.", "Da los puntos en orden, recorriendo el borde, y más juntos donde gira más.")
+    # La interpolación periódica del núcleo deja un quiebro de curvatura en el primer punto: se le da la curva ya resuelta
+    curve, t = _closed(p)
+    ends = curve(0.0, 1)
+    spline = make_interp_spline(t, np.vstack([p, p[:1]]), k=3, bc_type=([(1, ends)], [(1, ends)]))
+    face = Face(Wire([Edge.make_bspline([(float(x), float(y), 0.0) for x, y in spline.c], spline.t.tolist(), 3)]))
+    return face if face.normal_at().Z > 0 else -face
+
+
+def _turning(line: np.ndarray) -> float:
+    """Área con signo: positiva si el contorno gira a izquierdas."""
+    x, y = line.T
+    return float((x * np.roll(y, -1) - y * np.roll(x, -1)).sum() / 2)
+
+
+def smooth_points(p: np.ndarray, each: int) -> np.ndarray:
+    """Puntos de la curva de `smooth`, `each` por tramo: la cúbica cerrada que gasta en cada tramo lo que mide su cuerda."""
+    curve, t = _closed(p)
+    return curve(np.concatenate([np.linspace(a, b, each, endpoint=False) for a, b in zip(t, t[1:], strict=False)]))
+
+
+def _closed(p: np.ndarray) -> tuple[Any, np.ndarray]:
+    ring = np.vstack([p, p[:1]])
+    t = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))])
+    return CubicSpline(t, ring, bc_type="periodic"), t
 
 
 @shape("revolve", "Torneado: un contorno [radio, alto], o un dibujo plano, que gira sobre su eje", [Field("points", "contour", "Los puntos [radio, alto], o un dibujo plano", True, bare=True), Field("angle", "angle", "Cuánto gira", default=360.0)],

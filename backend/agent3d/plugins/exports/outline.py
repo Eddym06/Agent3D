@@ -37,7 +37,9 @@ def export_outline(ctx: Context, p: OutlineParams) -> dict[str, Any]:
     Visto desde fuera de la pieza, sin espejo, en capas `corte`, `plegado` y `grabado`. Rectas y arcos exactos; otra curva se aproxima y
     lo dice. Una chapa de ForgeDown sin `face` da su desplegado con sus pliegues, como borrador."""
     part = ctx.part(p.part)
-    design = ctx.doc.ext.get("forge", {}).get("parts", {}).get(p.part)
+    from ..forge import designs
+
+    design = designs(ctx.doc).get(p.part)
     sheet = _forge_sheet(ctx, part, design) if design and not p.face else None
     if sheet is not None:
         data, notes = sheet

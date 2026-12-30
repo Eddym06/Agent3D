@@ -24,7 +24,7 @@ import numpy as np
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.models import Document, Joint, Motor
-from . import nearby
+from . import nearby, smooth
 from .kinematics import DOFS, WORLD, Mechanism, axes, chain, limits_of, measure, pose_matrix
 from .shapes import quat, rot, solid
 
@@ -35,6 +35,7 @@ TOUCH = 0.15  # mm: más cerca que esto, dos piezas del mismo mecanismo se consi
 CAPTURE = 0.5  # mm: holgura por lado con la que una pieza todavía va guiada por otra
 NEAR = 0.6  # mm: holgura bajo la que se anulan dos formas de piezas en contacto; cubre el error de la descomposición
 ALWAYS_APART = 0.02  # mm: separación que se pide para dar dos formas por imposibles de tocarse al girar
+WIDE = 4.0  # mm: piezas más cerca que esto cuentan al calcular cuántas parejas habrá que vigilar
 MAX_PAIRS = 4_000  # con más parejas de formas, solo se vigilan las que están cerca (nearby.py)
 OUTER = {"cylindrical": (1, 0), "pin_slot": (1, 0), "planar": (0, 1, 2)}  # del más externo al más interno
 
@@ -73,6 +74,82 @@ class Coupling:
     pitch: float
 
 
+CATCH_UP = 0.01  # s que tarda un motor en compensar lo que no se sabe de antemano (rozamiento, choques, lo que empuja otro motor)
+
+
+class Steady:
+    """Hace que cada motor cumpla lo pedido con carga encima, como el controlador de un servo de verdad.
+
+    La ganancia sola sale de la inercia: con piezas ligeras es tan blanda que un peso de nada se lo lleva, por mucha fuerza que le sobre.
+    Aquí el motor suma lo que ya se sabe que le empuja (peso, cargas) y, si tiene un esfuerzo máximo, va midiendo lo que le falta.
+    Va en el término constante del motor, así que el tope de esfuerzo sigue mandando."""
+
+    def __init__(self, b: Built, full: np.ndarray) -> None:
+        m, nv = b.model, b.model.nv
+        self.dt = float(m.opt.timestep)
+        self.at = {jm.joint.id: jm for jm in b.joints}
+        self.row = {jid: i for i, jid in enumerate(self.at)}
+        self.on: dict[int, tuple[int, int, bool]] = {}  # actuador -> fila, grado de libertad, si tiene tope de esfuerzo
+        seen = moved_inertia(b, full)
+        unit = lambda k: math.radians(1) if DOFS[self.at[k].joint.type][0] == "r" else MM  # noqa: E731
+        self.pull, self.inertia = np.zeros((len(self.at), nv)), np.ones(len(self.at))
+        rest = np.zeros((1, nv))
+        for jid, i in self.row.items():
+            dof = self.at[jid].dof[0]
+            self.pull[i, dof] = 1.0
+            for o, r in chain(b.mech.doc, jid).items():
+                if o in self.at:
+                    self.pull[i, self.at[o].dof[0]] = r * unit(o) / unit(jid)
+            # Si la base también se mueve, el motor nota menos inercia que la de su pieza.
+            unitary = np.zeros((1, nv))
+            unitary[0, dof] = 1.0
+            mujoco.mj_solveM(m, b.data, rest, unitary)
+            free = 1 / max(float(rest[0, dof]), 1e-12)
+            self.inertia[i] = seen[jid] * min(1.0, free / max(float(full[dof, dof]), 1e-9))
+        self.extra = np.zeros(len(self.at))
+        # En un mecanismo cerrado, parte de la carga la lleva el otro lado: no se sabe de antemano y hay que medirla.
+        self.closed = bool(b.welds)
+        self._pack()
+
+    def _pack(self) -> None:
+        self.act = np.array(list(self.on), int)
+        rows = np.array([v[0] for v in self.on.values()], int)
+        self.dof, self.limited = np.array([v[1] for v in self.on.values()], int), np.array([v[2] for v in self.on.values()], bool)
+        self.rows, self.w, self.mass = rows, self.pull[rows], self.inertia[rows]
+
+    def add(self, jid: str, limited: bool) -> None:
+        jm = self.at[jid]
+        new = self.row[jid], jm.dof[0], limited
+        if self.on.get(jm.actuator) != new:
+            self.on[jm.actuator] = new
+            self.extra[self.row[jid]] = 0.0
+            self._pack()
+
+    def drop(self, jid: str) -> None:
+        if self.on.pop(self.at[jid].actuator, None) is not None:
+            self._pack()
+
+    def start(self, m: mujoco.MjModel, d: mujoco.MjData) -> None:
+        """Al empezar ya aguanta lo que tiene encima."""
+        if len(self.act) and not self.closed:
+            mujoco.mj_forward(m, d)
+            m.actuator_biasprm[self.act, 0] = -(self.w @ (d.qfrc_smooth - d.qfrc_actuator))
+
+    def after(self, m: mujoco.MjModel, d: mujoco.MjData) -> None:
+        if not len(self.act):
+            return
+        known = self.w @ (d.qfrc_smooth - d.qfrc_actuator)
+        most = np.where(self.limited, np.inf, 3 * np.abs(known) if self.closed else 0.0)  # Sin tope de esfuerzo, contra un choque empujaría sin fin
+        if self.closed:
+            known = np.zeros_like(known)
+        missing = d.actuator_force[self.act] + known - self.mass * d.qacc[self.dof]
+        extra = self.extra[self.rows]
+        extra = np.clip(extra + min(0.5, self.dt / CATCH_UP) * (missing - extra), -most, most)
+        if np.isfinite(extra).all() and np.isfinite(known).all():
+            self.extra[self.rows] = extra
+            m.actuator_biasprm[self.act, 0] = extra - known
+
+
 @dataclass
 class Built:
     model: mujoco.MjModel
@@ -92,14 +169,85 @@ class Built:
     guided: list[tuple[str, str]] = field(default_factory=list)  # piezas en contacto unidas por una junta móvil
     contact_error_mm: float | None = None  # apartamiento máximo de las formas de choque prismáticas
     approximate_contacts: list[str] = field(default_factory=list)  # piezas que chocan con formas CoACD, sin cota
+    spec: mujoco.MjSpec | None = None
+    threads: int = 0  # entre cuántos se reparte el cálculo de cada paso
+    losses: list[tuple[str, int, float, float]] = field(default_factory=list)  # acople, grado de libertad, parte que se pierde y rozamiento propio de su junta
+    steady: Steady | None = None  # los motores que compensan su carga
     near: nearby.Nearby | None = None  # en conjuntos grandes, quien elige qué parejas se miran
     false_start: set[str] = field(default_factory=set)  # piezas cuyas formas simplificadas empiezan metidas en otra que en realidad no tocan
 
     def step(self) -> None:
-        """Un paso de física, con las parejas cercanas al día."""
+        """Un paso de física, con las parejas cercanas al día. Puede cambiar `model` y `data` por otros mayores."""
         if self.near is not None:
-            self.near.watch(self.data)
-        mujoco.mj_step(self.model, self.data)
+            try:
+                self.near.watch(self.data)
+            except nearby.Full:
+                self.refresh()
+        try:
+            mujoco.mj_step(self.model, self.data)
+        except mujoco.FatalError as exc:
+            if "out of memory" not in str(exc):
+                raise
+            raise nearby.too_many(self.data.ncon, "contactos") from exc
+        if self.steady is not None:
+            self.steady.after(self.model, self.data)
+        for tid, dof, part, own in self.losses:
+            # Lo que rozan los dientes crece con lo que se empujan: como rozamiento seco en la junta que recibe, que también frena parado.
+            self.model.dof_frictionloss[dof] = own + part * abs(self.tie_force(tid))
+
+    def tie_force(self, tid: str) -> float:
+        """Lo que hace un acople sobre la junta que va delante, N·m o N, con su signo."""
+        m, d = self.model, self.data
+        i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_TENDON, f"couple/{tid}")
+        if i >= 0:
+            row = np.flatnonzero((d.efc_type == mujoco.mjtConstraint.mjCNSTR_LIMIT_TENDON) & (d.efc_id == i))
+            return float(d.efc_force[row].sum()) * (1.0 if d.ten_length[i] < 0 else -1.0)
+        i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f"couple/{tid}")
+        row = np.flatnonzero((d.efc_type[:d.ne] == mujoco.mjtConstraint.mjCNSTR_EQUALITY) & (d.efc_id[:d.ne] == i))
+        return float(d.efc_force[row[0]]) if i >= 0 and len(row) else 0.0
+
+
+    def refresh(self) -> None:
+        """Rehace la lista de parejas cercanas, con más sitio si hace falta."""
+        while self.near is not None:
+            try:
+                return self.near.refresh(self.data)
+            except nearby.Full:
+                self.grow()
+
+    def share(self, threads: int) -> None:
+        """Reparte el cálculo: cada grupo de piezas que se tocan se resuelve aparte. Da lo mismo que de uno en uno."""
+        self.threads = threads
+        mujoco.mju_threadpool(self.data, threads)
+
+    def grow(self) -> None:
+        """Más huecos para parejas, sin perder el estado ni lo que se le cambió al modelo desde que se montó."""
+        near, spec, old, data = self.near, self.spec, self.model, self.data
+        assert near is not None and spec is not None
+        have = len(near.slots)
+        like = spec.pair("near/0")
+        for i in range(have, min(max(2 * have, near.found.shape[1] * 3 // 2), nearby.SLOTS)):
+            one = spec.add_pair(name=f"near/{i}", geomname1="idle/0", geomname2="idle/1", condim=like.condim)
+            one.solref, one.solreffriction, one.solimp, one.friction = like.solref, like.solreffriction, like.solimp, like.friction
+        model = spec.compile()
+        for name in dir(old):
+            if name.startswith(("_", "pair_", "name")) or not isinstance(value := getattr(old, name), np.ndarray):
+                continue
+            if (mine := getattr(model, name)).shape == value.shape and value.size:
+                mine[...] = value
+        for name in dir(old.opt):
+            if not name.startswith("_"):
+                setattr(model.opt, name, getattr(old.opt, name))
+        fresh, kind = mujoco.MjData(model), mujoco.mjtState.mjSTATE_INTEGRATION
+        state = np.zeros(mujoco.mj_stateSize(old, kind))
+        mujoco.mj_getState(old, data, state, kind)
+        mujoco.mj_setState(model, fresh, state, kind)
+        fresh.qacc_warmstart[:] = data.qacc_warmstart
+        mujoco.mj_kinematics(model, fresh)
+        self.model, self.data = model, fresh
+        near.model, near.slots, near.used = model, np.array([i for i in range(model.npair) if model.pair(i).name.startswith("near/")], int), 0
+        if self.threads:
+            self.share(self.threads)
 
 
 def wxyz(q: tuple[float, ...]) -> list[float]:
@@ -248,9 +396,10 @@ def _names(doc: Document, pids: list[str], limit: int = 6) -> str:
 def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]], *, dt: float,
           gravity: tuple[float, float, float], floor: float | None, anchors: list[str],
           motors: dict[str, Motor], skip: frozenset[tuple[str, str]] = frozenset(), extras: Sequence[Extra] = (),
-          couplings: Sequence[Coupling] = (), check: Callable[[], None] = lambda: None) -> Built:
+          couplings: Sequence[Coupling] = (), check: Callable[[], None] = lambda: None, plains: dict[str, smooth.Smooth] | None = None) -> Built:
     """`skip` son parejas de piezas cuyos choques no se calculan; `extras`, objetos de escena que no están en el documento.
-    `check` se llama a menudo y lanza si ya no hace falta seguir."""
+    `check` se llama a menudo y lanza si ya no hace falta seguir. `plains`, las formas lisas que valen entre piezas sueltas (smooth.py)."""
+    plains = plains or {}
     mech = Mechanism.build(doc, anchors=anchors)
     notes: list[str] = []
     if mech.locked:
@@ -351,6 +500,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     poses = {p: start[mech.body_of[p]] @ pose_matrix(doc.parts[p].home) for p in pids}
     boxes = {}
     for p in pids:
+        check()
         v = solid(store, doc.parts[p].geometry).hull @ poses[p][:3, :3].T + poses[p][:3, 3]
         boxes[p] = v.min(axis=0), v.max(axis=0)
     sweeps = _swept_boxes(doc, mech, poses, pids, hulls)
@@ -383,51 +533,96 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     # Dos cuerpos que solo giran uno respecto al otro: lo que está a distinta altura o a distinto radio del eje no se toca nunca.
     axles = {frozenset((mech.body_of[e.joint.parent], mech.body_of[e.joint.child])): e.joint for e in mech.tree if e.joint.type == "revolute"}
     rings: dict[tuple[str, str], np.ndarray] = {}  # la misma pieza se compara con todas las del otro cuerpo
-    listed: list[tuple[str, str, float, np.ndarray | None]] = []
-    pairs = 0
-    paired: set[str] = set()
-    many_hulls = False
-    for a, b in itertools.combinations(pids, 2):
+    of = np.array([mech.body_of[p] for p in pids], int)
+    whole = np.array([mech.component[b] for b in of.tolist()], int)
+    one, two = np.triu_indices(len(pids), 1)
+    away = of[one] != of[two]
+    if skip:
+        place = {p: i for i, p in enumerate(pids)}
+        away &= ~np.isin(one * len(pids) + two, [place[a] * len(pids) + place[b] for a, b in skip if a in place and b in place])
+    one, two = one[away], two[away]
+    ties = np.minimum(of[one], of[two]) * len(mech.bodies) + np.maximum(of[one], of[two])
+    keyed = lambda pairs: [min(k) * len(mech.bodies) + max(k) for k in pairs if len(k) == 2]  # noqa: E731
+    lows, highs = (np.array([boxes[p][k] for p in pids]).reshape(-1, 3) for k in (0, 1))
+    linked = whole[one] == whole[two]
+    near = (lows[one] - CAPTURE <= highs[two]).all(axis=1) & (lows[two] - CAPTURE <= highs[one]).all(axis=1) & linked
+    swept, geared = np.array([sweeps[p] is not None for p in pids], bool), np.isin(ties, keyed(meshed))
+    # En un conjunto de cientos casi ninguna pareja necesita mirarse de cerca: solo las de un mismo mecanismo que se tocan o que giran sobre un eje.
+    dropped, apart = np.zeros(len(one), bool), {}
+    # Las que no se encuentran ni con la pieza entera se quitan de golpe; forma a forma solo se miran las que quedan.
+    away = _never_whole(sweeps, pids, one, two) | _never_turning(axles, mech, ties, one, two, lows, highs)
+    away &= ~near & ~geared
+    for t in np.flatnonzero(~away & (geared | near | (swept[one] & swept[two]) | np.isin(ties, keyed(axles)))).tolist():
         check()
-        if mech.body_of[a] == mech.body_of[b] or (a, b) in skip:
-            continue
-        if frozenset((mech.body_of[a], mech.body_of[b])) in meshed:
+        a, b = pids[one[t]], pids[two[t]]
+        if geared[t]:
             guided.append((a, b))
+            dropped[t] = True
             continue
-        linked = mech.component[mech.body_of[a]] == mech.component[mech.body_of[b]]
-        near = (boxes[a][0] - CAPTURE <= boxes[b][1]).all() and (boxes[b][0] - CAPTURE <= boxes[a][1]).all()
-        if near and linked and _sleeved(doc, a, b, poses):
+        if near[t] and _sleeved(doc, a, b, poses):
             # Un eje que atraviesa su agujero sin junta directa (el husillo en su soporte): las formas aproximadas nunca dejan
             # el agujero del todo limpio y lo atascarían. También se comprueba al final con la geometría real.
             guided.append((a, b))
+            dropped[t] = True
             continue
-        if near and linked and _touching(doc, store, a, b, poses):
+        if near[t] and _touching(doc, store, a, b, poses):
             if frozenset((mech.body_of[a], mech.body_of[b])) in hinged:
                 # Guía y carro: la junta ya describe ese contacto. Se comprueba al final si se atraviesan.
                 touching.add((a, b))
                 guided.append((a, b))
+                dropped[t] = True
                 continue
             # Dos piezas que se tocan de lado (dientes, leva, trinquete) sí se empujan: no se anula su contacto.
-        if near and linked and (prism_error[a] is None or prism_error[b] is None) and _captured(doc, store, a, b, poses):
+        if near[t] and (prism_error[a] is None or prism_error[b] is None) and _captured(doc, store, a, b, poses):
             # Con formas aproximadas la holgura se cierra y la pieza se atasca contra una pared que no existe: la guía su junta.
             # También se comprueba al final con la geometría real.
             guided.append((a, b))
             loose_fit.append((a, b))
+            dropped[t] = True
             continue
-        mu = math.sqrt(_friction(doc, a) * _friction(doc, b))
-        paired.update((a, b))
         never = _never_meet(sweeps[a], sweeps[b])
         if (axle := axles.get(frozenset((mech.body_of[a], mech.body_of[b])))) is not None:
             for x in (a, b):
                 if (x, axle.id) not in rings:
                     rings[x, axle.id] = _rings(doc, x, poses, hulls, axle)
-            apart = _apart_turning(rings[a, axle.id], rings[b, axle.id])
-            never = apart if never is None else never | apart
-        listed.append((a, b, mu, never))
-        meets = count[a] * count[b] - (0 if never is None else int(never.sum()))
-        pairs += meets
-        if meets and count[a] >= 4 and count[b] >= 4 and prism_error[a] is not None and prism_error[b] is not None:
-            many_hulls = True
+            turning = _apart_turning(rings[a, axle.id], rings[b, axle.id])
+            never = turning if never is None else never | turning
+        if never is not None:
+            apart[t] = never
+    keep = np.flatnonzero(~dropped)
+    paired = {pids[i] for i in np.unique(np.concatenate([one[keep], two[keep]])).tolist()}
+    sizes = np.array([count[p] for p in pids], int)
+    meets = sizes[one] * sizes[two]
+    meets[away] = 0
+    for t, never in apart.items():
+        meets[t] -= int(never.sum())
+    exact = np.array([prism_error[p] is not None for p in pids], bool)
+    # Entre piezas sueltas, sin los agujeros por los que la otra no cabe.
+    light = np.zeros(len(one), bool)
+    plain = [plains.get(doc.parts[p].geometry) for p in pids]
+    slim = np.array([len(x.hulls) if x and x.hulls else n for x, n in zip(plain, sizes.tolist(), strict=True)], int)
+    if any(x and x.hulls for x in plain):
+        plug, blunt = (np.array([getattr(x, k) if x else v for x in plain]) for k, v in (("plug", math.inf), ("blunt", 0.0)))
+        light = ~linked & (blunt[two] >= smooth.ROOM * plug[one]) & (blunt[one] >= smooth.ROOM * plug[two]) & (slim[one] * slim[two] < meets)
+        light[dropped | away] = False
+        meets[light] = (slim[one] * slim[two])[light]
+    keep = keep[meets[keep] > 0]
+    pairs = int(meets[keep].sum())
+    many_hulls = bool((~light & (sizes[one] >= 4) & (sizes[two] >= 4) & exact[one] & exact[two])[keep].any())
+    lighter = {int(i) for i in np.unique(np.concatenate([one[light], two[light]])) if (x := plain[i]) and x.hulls}
+    for gid in dict.fromkeys(doc.parts[pids[i]].geometry for i in sorted(lighter)):
+        for n, h in enumerate(plains[gid].hulls or []):
+            mesh = spec.add_mesh(name=f"{gid}/s{n}")
+            mesh.uservert = (h * MM).ravel().tolist()
+            mesh.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
+    for i in sorted(lighter):
+        part, body = doc.parts[pids[i]], int(of[i])
+        for n in range(slim[i]):
+            nodes[body].add_geom(name=f"{pids[i]}/s{n}", type=mujoco.mjtGeom.mjGEOM_MESH, meshname=f"{part.geometry}/s{n}",
+                                 pos=((np.array(part.home.position) - com[body]) * MM).tolist(), quat=wxyz(part.home.quat), contype=0, conaffinity=0)
+    rubs = np.array([_friction(doc, p) for p in pids], float)
+    listed = Listed(pids, one[keep], two[keep], np.sqrt(rubs[one] * rubs[two])[keep], light[keep], lighter, sizes, slim,
+                    {i: apart[t] for i, t in enumerate(keep.tolist()) if t in apart})
     # Los objetos de una escena cuentan igual: una llave en la mesa son miles de parejas con las que casi nunca coincide.
     around = _extra_pairs(doc, extras, count, {p for p in pids if mech.body_of[p] == WORLD})
     pairs += sum(m * n for _, m, _, n, _ in around)
@@ -436,13 +631,17 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         # Dos planos no chocan entre sí: ocupan los huecos libres sin costar nada.
         for name in ("idle/0", "idle/1"):
             spec.worldbody.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_PLANE, size=[1, 1, 0.1], contype=0, conaffinity=0)
-        for i in range(min(pairs, nearby.SLOTS)):
+        # MuJoCo recorre todos los huecos en cada paso, llenos o vacíos: se ponen los que se esperan, con holgura; si faltan, `grow` añade.
+        close = (lows[listed.one] - WIDE <= highs[listed.two]).all(axis=1) & (lows[listed.two] - WIDE <= highs[listed.one]).all(axis=1)
+        some = max(nearby.LEAST, 2 * int(meets[keep][close].sum()) + sum(m * n for _, m, _, n, _ in around) // 20)
+        for i in range(min(pairs, some, nearby.SLOTS)):
             spec.add_pair(name=f"near/{i}", geomname1="idle/0", geomname2="idle/1", **contact).friction = list(nearby.SLIDING)
     else:
-        for a, b, mu, never in listed:
-            for i, k in itertools.product(range(count[a]), range(count[b])):
+        for t in range(len(listed.one)):
+            (a, m, x), (b, n, y), mu, never = listed.side(listed.one, t), listed.side(listed.two, t), float(listed.mu[t]), listed.never.get(t)
+            for i, k in itertools.product(range(m), range(n)):
                 if never is None or not never[i, k]:
-                    spec.add_pair(name=f"{a}|{b}|{i}|{k}", geomname1=f"{a}/{i}", geomname2=f"{b}/{k}", **contact).friction = [mu, mu, 0.005, 0.0001, 0.0001]
+                    spec.add_pair(name=f"{a}|{b}|{i}|{k}", geomname1=f"{a}/{x}{i}", geomname2=f"{b}/{y}{k}", **contact).friction = [mu, mu, 0.005, 0.0001, 0.0001]
     if loose_fit:
         notes.append("Estas piezas van encajadas con holgura y su forma de choque es aproximada, así que se mueven por sus juntas sin empujarse entre sí: "
                      + "; ".join(f"«{doc.parts[x].name}» y «{doc.parts[y].name}»" for x, y in loose_fit[:6])
@@ -465,6 +664,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
 
     _add_extras(spec, extras, floor is not None, contact, [] if crowded else around)
     dead = {j.id for j in mech.locked}
+    losses: list[tuple[str, str, float, float]] = []
     for tie in doc.couplings.values():
         if tie.first in dead or tie.second in dead:
             continue
@@ -474,6 +674,16 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         one, two, ratio = tie.second, tie.first, tie.ratio * led / lead
         if 0 < abs(ratio) < 1:
             one, two, ratio = two, one, 1 / ratio
+        if tie.loss:
+            losses.append((tie.id, tie.second, 1.0 if one == tie.second else abs(ratio), tie.loss))
+        if tie.backlash:
+            # Con juego no van pegadas: solo se empujan al llegar a uno de los dos lados del hueco.
+            half = tie.backlash * led / 2 * (1.0 if one == tie.second else abs(ratio))
+            play = spec.add_tendon(name=f"couple/{tie.id}", limited=1, range=[-half, half])
+            play.wrap_joint(f"{one}/0", 1.0)
+            play.wrap_joint(f"{two}/0", -ratio)
+            play.solref_limit, play.solimp_limit = [2 * dt, 1], [0.9999, 0.9999, 1e-4, 0.5, 2]
+            continue
         eq = spec.add_equality(name=f"couple/{tie.id}", type=mujoco.mjtEq.mjEQ_JOINT, name1=f"{one}/0", name2=f"{two}/0")
         eq.data = [0, ratio, *[0] * 10]
         eq.solref, eq.solimp = [2 * dt, 1], [0.9999, 0.9999, 1e-4, 0.5, 2]
@@ -523,6 +733,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     for i, pid in enumerate(pids):
         for n in range(count[pid]):
             geom_part[model.geom(f"{pid}/{n}").id] = i
+        for n in range(slim[i] if i in lighter else 0):
+            geom_part[model.geom(f"{pid}/s{n}").id] = i
         if floor is not None and mech.body_of[pid] != WORLD:
             geom_part[model.geom(f"{pid}/floor").id] = i
     for k, x in enumerate(extras):
@@ -543,11 +755,12 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         np.array([np.array(doc.parts[p].home.position) - com[mech.body_of[p]] for p in pids] + [(0, 0, 0)] * len(extras)).reshape(-1, 3),
         np.array([doc.parts[p].home.quat for p in pids] + [(0, 0, 0, 1)] * len(extras)).reshape(-1, 4),
         maps, [(model.body(f"b{b}").id, model.body(f"c{n}").id) for n, (_, _, b, _) in enumerate(closing)],
-        geom_part, masses, notes, guided=guided, extras=len(extras),
+        geom_part, masses, notes, guided=guided, extras=len(extras), spec=spec,
         contact_error_mm=max(errors) if errors else None, approximate_contacts=sorted(set(approximate)))
     if crowded:
         built.near = _nearby(model, listed, count, around)
-        built.near.refresh(data)
+        built.refresh()
+        model, data = built.model, built.data
         mujoco.mj_forward(model, data)
     off = _nested_pairs(built, doc, store, touching)
     if off:
@@ -563,10 +776,12 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             built.near = _nearby(built.model, listed, count, around)
             built.near.banned = banned
             guided = set(built.guided)
-            built.near.drop({i for i, (a, b, _, _) in enumerate(listed) if (a, b) in guided})
-            built.near.refresh(built.data)
+            built.near.drop({i for i, (a, b) in enumerate(zip(listed.one.tolist(), listed.two.tolist(), strict=True)) if (pids[a], pids[b]) in guided})
+            built.refresh()
         mujoco.mj_forward(built.model, built.data)
     _tune_motors(built, motors, dt)
+    at = {jm.joint.id: jm.dof[0] for jm in maps}
+    built.losses = [(tid, at[j], arm * lost, float(built.model.dof_frictionloss[at[j]])) for tid, j, arm, lost in losses if j in at]
     return built
 
 
@@ -586,6 +801,33 @@ def _rings(doc: Document, pid: str, poses: dict[str, np.ndarray], hulls: dict[st
     return np.array(out).reshape(-1, 4)
 
 
+def _never_whole(sweeps: dict[str, list[tuple[np.ndarray, np.ndarray]] | None], pids: list[str], one: np.ndarray, two: np.ndarray) -> np.ndarray:
+    """Qué parejas de piezas tienen cajas barridas que no se cruzan nunca, mirando la pieza entera."""
+    everywhere = (np.full(3, -np.inf), np.full(3, np.inf))
+    whole = [everywhere if (s := sweeps[p]) is None else (np.min([lo for lo, _ in s], axis=0), np.max([hi for _, hi in s], axis=0)) for p in pids]
+    lo, hi = (np.array([w[k] for w in whole]).reshape(-1, 3) for k in (0, 1))
+    return ~((lo[one] - 1e-4 <= hi[two]) & (lo[two] - 1e-4 <= hi[one])).all(axis=1)
+
+
+def _never_turning(axles: dict[frozenset[int], Joint], mech: Mechanism, ties: np.ndarray, one: np.ndarray, two: np.ndarray,
+                   lows: np.ndarray, highs: np.ndarray) -> np.ndarray:
+    """Qué parejas unidas por un giro no se tocan en ninguna vuelta, con la esfera que envuelve cada pieza."""
+    out = np.zeros(len(one), bool)
+    middle, size = (lows + highs) / 2, np.linalg.norm(highs - lows, axis=1) / 2
+    for pair, axle in axles.items():
+        if len(pair) != 2:
+            continue
+        here = np.flatnonzero(ties == min(pair) * len(mech.bodies) + max(pair))
+        axis = np.array(axle.axis, float) / np.linalg.norm(axle.axis)
+        rel = middle - np.array(axle.origin, float)
+        along = rel @ axis
+        far = np.linalg.norm(rel - along[:, None] * axis, axis=1)
+        a, b = one[here], two[here]
+        room = size[a] + size[b] + 1.0  # las formas de choque aproximadas pueden sobresalir un poco de la pieza
+        out[here] = (np.abs(far[a] - far[b]) > room) | (np.abs(along[a] - along[b]) > room)
+    return out
+
+
 def _apart_turning(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Qué parejas de formas no se tocan en ninguna vuelta."""
     x, y = a[:, None], b[None]
@@ -602,13 +844,38 @@ def _never_meet(a: list[tuple[np.ndarray, np.ndarray]] | None, b: list[tuple[np.
     return ~((lo_a - 1e-4 <= hi_b) & (lo_b - 1e-4 <= hi_a)).all(axis=2)
 
 
-def _nearby(model: mujoco.MjModel, listed: list[tuple[str, str, float, np.ndarray | None]], count: dict[str, int],
+@dataclass
+class Listed:
+    """Las parejas de piezas que pueden chocar, por su número. `light` son las que usan la forma lisa (smooth.py)."""
+
+    pids: list[str]
+    one: np.ndarray
+    two: np.ndarray
+    mu: np.ndarray
+    light: np.ndarray
+    lighter: set[int]  # piezas que llevan además su forma lisa
+    sizes: np.ndarray
+    slim: np.ndarray
+    never: dict[int, np.ndarray]  # parejas de formas que no se tocan nunca, si se sabe de alguna
+
+    def side(self, which: np.ndarray, t: int) -> tuple[str, int, str]:
+        """Pieza, cuántas formas pone y cómo empiezan sus nombres."""
+        i = int(which[t])
+        return (self.pids[i], int(self.slim[i]), "s") if self.light[t] and i in self.lighter else (self.pids[i], int(self.sizes[i]), "")
+
+
+def _nearby(model: mujoco.MjModel, listed: Listed, count: dict[str, int],
             around: list[tuple[str, int, str, int, float]]) -> nearby.Nearby:
-    first = {p: int(model.geom(f"{p}/0").id) for p in {p for x in listed for p in x[:2]} | {p for x in around for p in (x[0], x[2])}}  # las formas de una pieza van seguidas
+    # Las formas de una pieza van seguidas.
+    first = np.array([model.geom(f"{p}/0").id for p in listed.pids], int)
+    slim = np.array([model.geom(f"{p}/s0").id if i in listed.lighter else first[i] for i, p in enumerate(listed.pids)], int)
     slots = [i for i in range(model.npair) if model.pair(i).name.startswith("near/")]
-    return nearby.Nearby(model, slots, (int(model.geom("idle/0").id), int(model.geom("idle/1").id)),
-                         [*((first[a], count[a], first[b], count[b], mu, never) for a, b, mu, never in listed),
-                          *((first[a], n, first[b], k, mu, None) for a, n, b, k, mu in around)], rolling=len(listed))
+    sides = [(np.where(listed.light, slim[w], first[w]), np.where(listed.light, listed.slim[w], listed.sizes[w])) for w in (listed.one, listed.two)]
+    at = {p: int(model.geom(f"{p}/0").id) for p in {p for x in around for p in (x[0], x[2])}}
+    more = np.array([(at[a], n, at[b], k) for a, n, b, k, _ in around], int).reshape(-1, 4)
+    groups = nearby.Groups(*(np.concatenate([x, more[:, i]]) for i, x in enumerate((*sides[0], *sides[1]))),
+                           np.concatenate([listed.mu, [x[4] for x in around]]), listed.never)
+    return nearby.Nearby(model, slots, (int(model.geom("idle/0").id), int(model.geom("idle/1").id)), groups, rolling=len(listed.one))
 
 
 def _extra_pairs(doc: Document, extras: Sequence[Extra], count: dict[str, int], fixed: set[str]) -> list[tuple[str, int, str, int, float]]:
@@ -749,13 +1016,14 @@ def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
     seen = moved_inertia(b, full)
     at = {jm.joint.id: jm for jm in b.joints}
     unit = lambda k: math.radians(1) if DOFS[at[k].joint.type][0] == "r" else MM  # noqa: E731
+    b.steady = Steady(b, full)
     for jm in b.joints:
         if jm.actuator < 0:
             continue
         motor, a = motors[jm.joint.id], jm.actuator
         # Con acoples, el motor empuja la junta del tren que más inercia pone. Es lo mismo con acoples rígidos, y su freno no se aplica a
         # una pieza de gramos que arrastra kilos, que oscilaría. `gear` deja posición, esfuerzo y topes en la medida de su propia junta.
-        ways = {jm.joint.id: 1.0} | {o: r * unit(o) / unit(jm.joint.id) for o, r in chain(b.mech.doc, jm.joint.id).items() if o in at and not at[o].ball}
+        ways = {jm.joint.id: 1.0} | {o: r * unit(o) / unit(jm.joint.id) for o, r in chain(b.mech.doc, jm.joint.id, rigid=True).items() if o in at and not at[o].ball}
         heavy = max(ways, key=lambda o: full[at[o].dof[0], at[o].dof[0]] * ways[o] ** 2)
         if heavy != jm.joint.id:
             model.actuator_trnid[a, 0] = model.dof_jntid[at[heavy].dof[0]]
@@ -774,3 +1042,6 @@ def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
         else:
             model.actuator_gainprm[a, 0] = 1.0
         model.actuator_biasprm[a, :3] = [0, -kp, -kv]
+        # Con la rigidez o el freno puestos a mano, se quiere un motor que ceda justo eso.
+        if (motor.kind == "position" and motor.stiffness is None) or (motor.kind == "velocity" and motor.damping is None):
+            b.steady.add(jm.joint.id, motor.max_force is not None)

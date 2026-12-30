@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 from build123d import Shape
-from manifold3d import Manifold, Mesh64
+from manifold3d import Error, Manifold, Mesh64
 from nanocct.BRep import BRep_Tool
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Copy
 from nanocct.BRepMesh import BRepMesh_IncrementalMesh
@@ -22,7 +22,7 @@ from nanocct.BRepTools import BRepTools
 from nanocct.TopAbs import TopAbs_Orientation
 from nanocct.TopLoc import TopLoc_Location
 
-from ....core.geometry import MeshData, _describe_face, _smooth_normals
+from ....core.geometry import MeshData, _describe_face, _smooth_normals, placed_nodes
 from ....core.models import Face
 from ..body import Body, Root
 from ..evaluate import Wrong
@@ -85,6 +85,17 @@ class Patch:
 class MeshShape:
     def __init__(self, solid: Manifold, tags: np.ndarray, patches: list[Patch], info: dict[str, Any]) -> None:
         self.manifold, self.tags, self.patches, self.info = solid, tags, patches, info
+
+    def __getstate__(self) -> dict[str, Any]:
+        return {"arrays": self.arrays, "tags": self.tags, "patches": self.patches, "info": self.info}
+
+    def __setstate__(self, kept: dict[str, Any]) -> None:
+        """Vuelve del disco o de otro proceso con los triángulos en el mismo orden, que es el de sus zonas y el de su id."""
+        self.__dict__.update(kept)
+        v, t = kept["arrays"]
+        self.manifold = Manifold(Mesh64(vert_properties=np.ascontiguousarray(v), tri_verts=np.ascontiguousarray(t, np.uint64), face_id=self.tags.astype(np.uint64)))
+        if self.manifold.status() != Error.NoError:
+            raise ValueError("la malla guardada no es un sólido")
 
     @cached_property
     def arrays(self) -> tuple[np.ndarray, np.ndarray]:
@@ -197,7 +208,7 @@ def _exact(body: Body) -> tuple[Manifold, list[Patch], list[tuple[frozenset[str]
         if poly is None:
             raise Wrong("esa forma no se pudo triangular.")
         t = loc.Transformation()
-        p = np.array([(q.X(), q.Y(), q.Z()) for q in (poly.Node(k).Transformed(t) for k in range(1, poly.NbNodes() + 1))])
+        p = placed_nodes(poly, t)
         tri = np.array(poly.InternalTriangles(), np.int64).reshape(-1, 3) - 1
         if face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED:
             tri = tri[:, [0, 2, 1]]

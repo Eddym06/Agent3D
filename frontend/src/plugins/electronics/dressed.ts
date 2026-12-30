@@ -1,12 +1,12 @@
 /** Qué piezas son componentes de la biblioteca, y ponerles su modelo. Aparte del visor: también lo usa la página del celular. */
 import type { Group, Object3D } from "three";
 import type { Pose } from "../../core/contract.gen";
+import { designsOf, designText } from "../../core/designs";
 import type { Doc } from "../../core/store";
 import { hasModel, libraryModel } from "./library";
 import type { Model } from "./models";
 import type { Catalog, Circuit, Component } from "./types";
 
-interface Design { source?: string; geometry?: string; set?: string; piece?: string }
 /** Un componente dibujado: su cuerpo, y la pieza aparte que gira con él, si la hay. */
 export interface Dressed { type: string; body: string; turning: string | null }
 
@@ -24,11 +24,12 @@ function usesOf(source: string): Map<string, string> {
 
 /** Los componentes de la biblioteca que siguen tal cual: uno retocado a mano enseña su forma de verdad. */
 export function dressed(doc: Pick<Doc, "parts" | "ext">, known: (type: string) => boolean = hasModel): Dressed[] {
-  const designs = (doc.ext?.forge as { parts?: Record<string, Design> } | undefined)?.parts ?? {}, found = new Map<string, Dressed>();
+  const designs = designsOf(doc.ext), found = new Map<string, Dressed>();
   for (const [id, d] of Object.entries(designs)) {
     const at = d.piece?.lastIndexOf(".") ?? -1;
-    if (at < 1 || !d.source || doc.parts[id]?.geometry !== d.geometry) continue;
-    const copy = d.piece!.slice(0, at), type = usesOf(d.source).get(copy.replace(/\[\d+\]$/, "")), key = `${d.set}/${copy}`;
+    const source = designText(doc.ext, id);
+    if (at < 1 || !source || doc.parts[id]?.geometry !== d.geometry) continue;
+    const copy = d.piece!.slice(0, at), type = usesOf(source).get(copy.replace(/\[\d+\]$/, "")), key = `${d.set}/${copy}`;
     if (!type || !known(type)) continue;
     const one = found.get(key) ?? { type, body: "", turning: null };
     if (/^(brazo|eje|cabeza)$/.test(d.piece!.slice(at + 1))) one.turning = id; else one.body = id;

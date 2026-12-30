@@ -7,7 +7,7 @@ import { add, type Kind, measure, moveThere, refresh, remove, type Row, type Rul
 import "./checks.css";
 
 const ICON: Record<Status, IconType> = { pass: CheckCircle, fail: XCircle, unknown: Question };
-const KINDS: Kind[] = ["no_clash", "clearance", "wall", "mass", "size", "strength"];
+const KINDS: Kind[] = ["no_clash", "clearance", "wall", "mass", "size", "strength", "assembles"];
 const digits = (v: number) => num(v, Math.abs(v) < 1 ? 3 : 2);
 const shown = (v: number | number[] | undefined) => (v === undefined ? "" : Array.isArray(v) ? v.map(digits).join(" × ") : digits(v));
 
@@ -26,6 +26,7 @@ function title(row: Row): string {
     case "wall": return t("checks.name.wall", { a: partName(r.part), n: shown(r.min_mm as number) });
     case "mass": return t("checks.name.mass", { a: who(r.parts), n: shown(r.max_kg as number) });
     case "size": return t("checks.name.size", { a: who(r.parts), n: shown(r.max_mm as number[]) });
+    case "assembles": return t("checks.name.assembles", { a: who(r.parts), n: shown(r.min_percent as number) });
     default: return t("checks.name.strength", { a: studies().find((s) => s.id === r.study)?.name ?? "?", n: shown(r.min_factor as number) });
   }
 }
@@ -69,7 +70,7 @@ function NewCheck() {
   const doc = useStore((s) => s.document), picked = useStore((s) => s.session?.selection.parts) ?? [], parts = Object.keys(doc?.parts ?? {});
   const [kind, setKind] = useState<Kind>("no_clash"), [why, setWhy] = useState(""), [busy, setBusy] = useState(false);
   const [a, setA] = useState(picked[0] ?? parts[0] ?? ""), [b, setB] = useState(picked[1] ?? parts.find((p) => p !== a) ?? "");
-  const [n, setN] = useState({ clearance: 0.2, wall: 1, mass: 1, strength: 3 }), [box, setBox] = useState([200, 200, 200]), [only, setOnly] = useState(false);
+  const [n, setN] = useState({ clearance: 0.2, wall: 1, mass: 1, strength: 3, assembles: 99 }), [box, setBox] = useState([200, 200, 200]), [only, setOnly] = useState(false);
   const every = studies(), [study, setStudy] = useState(every[0]?.id ?? "");
   const of = only ? picked : [];
   const rule = (): Rule => {
@@ -79,6 +80,7 @@ function NewCheck() {
       case "mass": return { kind, parts: of, max_kg: n.mass };
       case "size": return { kind, parts: of, max_mm: box };
       case "strength": return { kind, study, min_factor: n.strength };
+      case "assembles": return { kind, min_percent: n.assembles };
       default: return { kind };
     }
   };
@@ -97,6 +99,7 @@ function NewCheck() {
       {kind === "clearance" && number("clearance", "checks.min", "mm", 0.01, 20, 0.05)}
       {kind === "wall" && number("wall", "checks.min", "mm", 0.05, 50, 0.1)}
       {kind === "mass" && number("mass", "checks.max", "kg", 0.001, 1e5, 0.1)}
+      {kind === "assembles" && <><p className="muted">{t("checks.assemblesHint")}</p>{number("assembles", "checks.min", "%", 1, 100, 1)}</>}
       {kind === "size" && <div className="checks-box" role="group" aria-label={t("checks.box")}>{["X", "Y", "Z"].map((axis, i) => <NumberInput key={axis} aria-label={`${t("checks.box")} ${axis}`} value={box[i]!} unit="mm" min={1} max={1e5} step={10} digits={1} onCommit={(v) => setBox(box.map((x, k) => (k === i ? v : x)))} />)}</div>}
       {kind === "strength" && (every.length ? <>
         <Field label={t("checks.study")}>{(id) => <select id={id} className="ui-input" value={study} onChange={(e) => setStudy(e.target.value)}>{every.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
@@ -123,7 +126,7 @@ export function ChecksPanel() {
       {!rows.length && !adding && <Empty title={t("checks.empty")}><p>{t("checks.emptyHint")}</p><Button icon={Plus} onClick={() => useChecks.setState({ adding: true })}>{t("checks.add")}</Button></Empty>}
       {rows.length > 0 && <>
         <ul className="checks-list" aria-label={t("checks.sum", counts)}>{rows.map((r) => <Item key={r.id} row={r} />)}</ul>
-        {rows.some((r) => ["no_clash", "clearance", "wall"].includes(r.rule.kind)) && <Button variant={rows.some((r) => r.needs === "checks.run") ? "primary" : "default"} busy={busy} onClick={() => void measure(!rows.some((r) => r.needs === "checks.run"))}>{t(busy ? "checks.running" : "checks.again")}</Button>}
+        {rows.some((r) => ["no_clash", "clearance", "wall", "assembles"].includes(r.rule.kind)) && <Button variant={rows.some((r) => r.needs === "checks.run") ? "primary" : "default"} busy={busy} onClick={() => void measure(!rows.some((r) => r.needs === "checks.run"))}>{t(busy ? "checks.running" : "checks.again")}</Button>}
         <p className="muted checks-note">{t("checks.note")}</p>
       </>}
     </>

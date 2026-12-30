@@ -1,7 +1,7 @@
 """Un conjunto de ForgeDown en el proyecto: cada `piece` es una pieza normal y cada `joint`, una junta normal.
 
-Todas guardan el mismo texto y a qué conjunto pertenecen, así que el resto de la aplicación no necesita saber que nacieron juntas.
-En `ext.forge`: `parts[pid]` lleva además `set`, `piece` y `at` (su sitio según el diseño); `sets[id]` guarda qué junta es cada unión.
+En `ext.forge`: `parts[pid]` lleva además `set`, `piece` y `at` (su sitio según el diseño); `sets[id]` guarda el texto, una vez para todas, y qué
+junta es cada unión. `designs()` se lo devuelve a cada pieza, así que el resto de la aplicación no necesita saber que nacieron juntas.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import numpy as np
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, Part
+from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, Part, Teeth
 from ...core.project import new_id
 from ..motion.joints import refresh_values
 from ..motion.kinematics import inverse, matrix_pose, pose_matrix
@@ -62,7 +62,8 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
         out["fits"] = [{"name": f.name, "kind": f.kind, "shaft": f.shaft_piece, "hole": f.hole_piece, "clearance": round(f.clearance, 4), "diameter": round(2 * f.shaft_radius, 4)} for f in r.fits]
     if r.couplings:
         out["couplings"] = [{k: v for k, v in {"name": c.name, "kind": c.kind, "first": c.first, "second": c.second, "ratio": round(c.ratio, 9),
-                                                   "pitch": round(c.pitch, 4) if c.pitch is not None else None}.items() if v is not None} for c in r.couplings]
+                                                   "pitch": round(c.pitch, 4) if c.pitch is not None else None,
+                                                   "backlash": c.backlash and round(c.backlash, 5), "loss": c.loss, "play_mm": c.teeth and c.teeth["play"]}.items() if v is not None} for c in r.couplings]
     if r.meshes:
         out["meshes"] = [{"name": m.name, "first": f"{m.first_piece}.{m.first_gear}", "second": f"{m.second_piece}.{m.second_gear}",
                           "distance": round(m.distance, 4), "rotation_deg": round(m.rotation_deg, 4)} for m in r.meshes]
@@ -129,18 +130,28 @@ def _links(doc: Document, r: engine.AssemblyResult, ids: dict[str, str], shifts:
     return out
 
 
-def _ties(doc: Any, r: engine.AssemblyResult, joints: dict[str, str], known: dict[str, str]) -> dict[str, str]:
-    """Los acoples del diseño, entre las juntas del proyecto. Devuelve nombre en el texto → acople."""
+def _ties(doc: Any, r: engine.AssemblyResult, joints: dict[str, str], known: dict[str, str], said: dict[str, list[float | None]]) -> dict[str, str]:
+    """Los acoples del diseño, entre las juntas del proyecto. Devuelve nombre en el texto → acople.
+    `said` es el juego y las pérdidas que puso el texto la última vez: lo que ya no coincide se cambió a mano y se respeta."""
     out = {}
     for c in r.couplings:
         cid = known.get(c.name) or new_id("k")
+        backlash, loss = c.backlash, c.loss
+        if (old := doc.couplings.get(cid)) is not None:
+            before = said.get(c.name, [None, None])
+            backlash = old.backlash if backlash == before[0] else backlash
+            loss = old.loss if loss == before[1] else loss
         doc.couplings[cid] = Coupling(id=cid, name=c.name, kind=c.kind, first=joints[c.first], second=joints[c.second], ratio=c.ratio,
-                                      radius=c.radius, pressure=c.pressure)
+                                      radius=c.radius, pressure=c.pressure, backlash=backlash, loss=loss, teeth=Teeth(**c.teeth) if c.teeth else None)
         out[c.name] = cid
     for name, cid in known.items():
         if name not in out:
             doc.couplings.pop(cid, None)
     return out
+
+
+def _said(r: engine.AssemblyResult) -> dict[str, list[float | None]]:
+    return {c.name: [c.backlash, c.loss] for c in r.couplings if c.backlash is not None or c.loss is not None}
 
 
 def create(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, Geometry], dress: Any) -> tuple[dict[str, dict[str, Any]], str, dict[str, Any]]:
@@ -152,7 +163,7 @@ def create(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str
         mine |= _add(ctx, source, sid, gid, p, shapes[p.name], np.eye(4), dress)
     ids = members(mine, sid)
     joints = _links(doc, r, ids, {n: np.eye(4) for n in ids}, {})
-    return mine, sid, {"group": gid, "joints": joints, "couplings": _ties(doc, r, joints, {})}
+    return mine, sid, {"group": gid, "joints": joints, "couplings": _ties(doc, r, joints, {}, {}), "said": _said(r)}
 
 
 def _add(ctx: Context, source: str, sid: str, gid: str | None, p: engine.PieceOut, g: Geometry, shift: np.ndarray, dress: Any) -> dict[str, dict[str, Any]]:
@@ -205,7 +216,7 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     joints = _links(doc, r, ids, shifts, kept.get("joints", {}))
     ours = set(joints.values())
     ties = {k: doc.couplings[v].ratio for k, v in kept.get("couplings", {}).items() if v in doc.couplings}
-    couplings = _ties(doc, r, joints, kept.get("couplings", {}))
+    couplings = _ties(doc, r, joints, kept.get("couplings", {}), kept.get("said", {}))
     moved |= ties != {k: doc.couplings[v].ratio for k, v in couplings.items()}
     if moved or before != {name: doc.joints[jid].model_dump(exclude={"value"}) for name, jid in joints.items()}:
         for pid in ids.values():
@@ -215,7 +226,7 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     suspects = list({s["joint"]: s for s in suspects if s["joint"] in doc.joints and s["joint"] not in ours}.values())
     if suspects:
         warnings.append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
-    return out, {**kept, "joints": joints, "couplings": couplings}, {"warnings": warnings, "by_hand": by_hand, **({"suspect_joints": suspects} if suspects else {})}
+    return out, {**kept, "joints": joints, "couplings": couplings, "said": _said(r)}, {"warnings": warnings, "by_hand": by_hand, **({"suspect_joints": suspects} if suspects else {})}
 
 
 def _pose(at: dict[str, Any]) -> Any:

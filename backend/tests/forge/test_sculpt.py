@@ -637,3 +637,38 @@ def test_a_sharp_box_keeps_its_corners_and_its_volume():
     solid = surfacing.surface(field.Clay((field.Blend("a", masses=(box,)),), 1.2), 1.2, rounds=1)
     assert solid.volume() == pytest.approx(20.6**2 * 20.7, rel=2e-3)
     assert not surfacing.folded(solid)
+
+
+def _bends(solid, degrees: float = 40) -> tuple[int, int]:
+    """Cuántos tramos tiene la arista viva y en cuántos sitios da un quiebro de más de `degrees`. Las esquinas, donde se juntan tres, no cuentan."""
+    mesh = solid.to_mesh64()
+    v, t = np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64)
+    n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    ends = np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+    order, face = np.lexsort((ends[:, 1], ends[:, 0])), np.tile(np.arange(len(t)), 3)
+    sharp = ends[order[::2]][np.einsum("ij,ij->i", n[face[order[::2]]], n[face[order[1::2]]]) < np.cos(np.radians(35))]
+    around: dict[int, list[int]] = {}
+    for a, b in sharp.tolist():
+        around.setdefault(a, []).append(b)
+        around.setdefault(b, []).append(a)
+    turns = 0
+    for i, near in around.items():
+        if len(near) == 2:
+            one, two = v[i] - v[near[0]], v[near[1]] - v[i]
+            turns += float(one @ two) < np.cos(np.radians(degrees)) * np.linalg.norm(one) * np.linalg.norm(two)
+    return len(sharp), turns
+
+
+@pytest.mark.parametrize("cell", [0.8, 1.2])
+@pytest.mark.parametrize(("body", "edge"), [
+    ("a = blob cylinder d 36 mm h 24 mm at [0, 0, 0] mm detail {c} mm\n b = carve cylinder d 14 mm h 80 mm at [-30, -10, 24] mm dir [1, 0.4, -0.2]", 340),
+    ("a = blob cylinder d 30 mm h 40 mm at [0, 0, 0] mm dir [1, 2, 3] detail {c} mm", 189),
+    ("a = blob ovals [[0, 30, 38], [40, 30.6, 39.1], [80, 27, 34.2]] mm at [0, 0, 0] mm dir [1, 2, 5] detail {c} mm", 204),
+    ("a = blob cylinder d 40 mm h 40 mm at [0, 0, 0] mm dir [1, 2, 4] detail {c} mm\n b = carve cylinder d 36 mm h 60 mm at [1.09, 2.18, 4.36] mm dir [1, 2, 4]", 478),
+])
+def test_no_edge_comes_out_like_a_saw(cell, body, edge):
+    """Un solo cruce de la malla dejaba sin repasar toda la pieza: el primer caso salía con mil tramos de arista viva y 157 quiebros."""
+    text = body.format(c=cell)
+    count, turns = _bends(engine.make('forgedown 1\npart "P" {\n ' + text + "\n}").body.shape.manifold)
+    assert count < 1.25 * edge / cell and turns <= 16

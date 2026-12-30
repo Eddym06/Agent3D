@@ -6,7 +6,6 @@ Unidades internas: mm.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import logging
@@ -20,7 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from threading import Lock, get_ident
+from threading import Lock
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import fcl
@@ -30,8 +30,10 @@ import trimesh
 from nanocct.BRepGProp import BRepGProp
 from nanocct.GProp import GProp_GProps
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
+from ...core.shelf import Shelf
 from .layers import layered
 from .prismatic import PRISM_ERROR, _prismatic
 
@@ -45,6 +47,7 @@ COACD_OPTIONS: dict[str, Any] = {
 }
 COACD_TIMEOUT = 90.0
 REFINE = 12.0  # s para afinar una descomposición que ya vale: en una rueda no acababa nunca
+CONVEX = 0.985  # una pieza que llena esta parte de su envolvente se da por convexa
 SHARE = 0.6  # parte de la barra de progreso que ocupan las formas de choque cuando hay que calcularlas
 
 
@@ -105,6 +108,14 @@ _cache: weakref.WeakKeyDictionary[GeometryStore, dict[tuple[str, str], Solid]] =
 _cache_lock = Lock()  # crear la carpeta de caché a la vez desde varios hilos puede fallar en Windows
 _turns: defaultdict[str, Lock] = defaultdict(Lock)  # por forma: quien la necesita espera a quien ya la calcula
 _coacd_lock = Lock()  # si no se puede lanzar el proceso, CoACD se usa aquí mismo sin dos a la vez
+
+
+def forget() -> None:
+    """Las mallas soldadas y sus árboles de choque se rehacen en milisegundos; las particiones están en el disco."""
+    _cache.clear()
+
+
+memory.cleaners.append(forget)
 
 
 def _cache_folder(jobs: JobManager, key: str) -> Path:
@@ -174,6 +185,7 @@ def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *,
         solids[g] = solid(store, g, "draft")
     if draft:
         return {g: [s.hull] for g, s in solids.items()}
+    ahead(jobs, store, solids, job, gentle)
     pending = [g for g in gids if "coacd" not in solids[g].hulls]
     busy, lock = list(pending), Lock()
 
@@ -206,9 +218,65 @@ def convex_parts(jobs: JobManager, store: GeometryStore, gids: Iterable[str], *,
     return {g: s.hulls["coacd"] for g, s in solids.items()}
 
 
+def ahead(jobs: JobManager, store: GeometryStore, solids: dict[str, Solid], job: JobContext | None, gentle: bool = False) -> None:
+    """Con muchas piezas nuevas, sus particiones se hacen a la vez en los procesos que ayudan a fabricar. Quedan guardadas, y luego se encuentran hechas."""
+    new = {s.digest: g for g, s in solids.items() if "coacd" not in s.hulls and s.closed and len(s.faces)}
+    if len(new) < 2:
+        return
+    names = {d: smooth_key(jobs, solids[g]) for d, g in new.items()}
+    there = _book(jobs).known(list(names.values()))
+    todo = [new[d] for d, k in names.items() if k not in there]
+    from ..forge.builders import errands
+
+    fields = ("kind", "axis", "axis_origin", "radius", "normal", "center", "area")
+    work = [(s.vertices, s.faces, s.volume, s.com, s.inertia, [{k: getattr(f, k) for k in fields} for f in store.meta(g).faces if f.kind == "cylinder"])
+            for g in todo for s in (solids[g],)]
+    results = errands("agent3d.plugins.motion.shapes:partitions", work, 0.08, 1 if gentle else None)
+    for done, (i, got) in enumerate(results or (), 1):
+        if job:
+            job.progress(SHARE * done / len(work), f"Formas de choque: {done} de {len(work)} piezas (solo la primera vez).")
+        if got is None:
+            continue
+        s = solids[todo[i]]
+        keep(jobs, _prism_key(jobs, s), *got["prism"])
+        if "layers" in got:
+            keep(jobs, _layers_key(jobs, s), *got["layers"])
+        keep(jobs, smooth_key(jobs, s), *got["smooth"])
+
+
+def partitions(x: tuple[Any, ...]) -> dict[str, Any]:
+    """Lo mismo que harían `_decompose` y `smooth`, en un proceso aparte y con todo lo que necesita a mano."""
+    from .smooth import find, flat
+
+    *body, faces = x
+    s = Solid(*body, True)
+    out: dict[str, Any] = {"prism": ([], 0.0)}
+    if s.manifold is not None:
+        out["prism"] = _prismatic(s, PRISM_ERROR) or ([], 0.0)
+        s.hulls["coacd"] = out["prism"][0]
+        if out["prism"][0]:
+            s.hulls_error["prism"] = out["prism"][1]
+        elif s.volume < float(trimesh.convex.convex_hull(s.hull).volume) * CONVEX:
+            out["layers"] = layered(s, None) or ([], 1.0)
+    out["smooth"] = flat(find([SimpleNamespace(**f) for f in faces], s, None))
+    return out
+
+
+def _prism_key(jobs: JobManager, s: Solid) -> str:
+    return jobs.cache_key("prism", 2, s.digest, PRISM_ERROR)
+
+
+def _layers_key(jobs: JobManager, s: Solid) -> str:
+    return jobs.cache_key("layers", 2, s.digest)
+
+
+def smooth_key(jobs: JobManager, s: Solid) -> str:
+    return jobs.cache_key("smooth", 1, s.digest)
+
+
 def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None, gentle: bool = False) -> list[np.ndarray]:
     hull_volume = float(trimesh.convex.convex_hull(s.hull).volume)
-    if s.closed and s.volume >= hull_volume * 0.985:
+    if s.closed and s.volume >= hull_volume * CONVEX:
         s.hulls_error["prism"] = 0.0
         return [s.hull]  # Ya es convexa salvo detalles menores.
     prepared = _prismatic_cached(jobs, s, job)
@@ -264,60 +332,68 @@ def _decompose(jobs: JobManager, s: Solid, name: str, job: JobContext | None, ge
 
 
 def _prismatic_cached(jobs: JobManager, s: Solid, job: JobContext | None) -> list[np.ndarray] | None:
-    """Partición convexa exacta de una pieza prismática, en la misma caché que CoACD. None si no lo es."""
+    """Partición convexa exacta de una pieza prismática, guardada en el equipo. None si no lo es."""
     if not s.closed or s.manifold is None:
         return None
-    key = jobs.cache_key("prism", 1, s.digest, PRISM_ERROR)
-    target = jobs.cache_dir / "motion" / key / "hulls.npz"
-    if target.exists():
-        hulls = _load(target)
-        if hulls:
-            s.hulls_error["prism"] = _load_error(target)
-            return hulls
-    result = _prismatic(s, PRISM_ERROR, job=job)
-    if result is None:
+    key = _prism_key(jobs, s)
+    kept = recall(jobs, key)
+    if kept is None:
+        kept = _prismatic(s, PRISM_ERROR, job=job) or ([], 0.0)  # También se apunta que no lo es: averiguarlo cuesta lo mismo
+        keep(jobs, key, *kept)
+    if not kept[0]:
         return None
-    hulls, error = result
-    _keep(jobs, key, hulls, error)
-    s.hulls_error["prism"] = error
-    return hulls
+    s.hulls_error["prism"] = float(kept[1])
+    return kept[0]
 
 
 def _layered_cached(jobs: JobManager, s: Solid, job: JobContext | None) -> list[np.ndarray] | None:
     """Partición por capas, aproximada. Si una forma no se deja, se apunta para no repetir el intento."""
-    key = jobs.cache_key("layers", 1, s.digest)
-    target = jobs.cache_dir / "motion" / key / "hulls.npz"
-    if not target.exists():
-        found = layered(s, job)
-        _keep(jobs, key, *(found or ([], 1.0)))
-        return found and found[0]
-    return _load(target)
+    key = _layers_key(jobs, s)
+    kept = recall(jobs, key)
+    if kept is None:
+        kept = layered(s, job) or ([], 1.0)
+        keep(jobs, key, *kept)
+    return kept[0] or None
 
 
-def _keep(jobs: JobManager, key: str, hulls: list[np.ndarray], error: float) -> None:
-    folder = _cache_folder(jobs, key)
-    target = folder / "hulls.npz"
-    tmp = folder / f"hulls.{get_ident()}.tmp.npz"
-    try:
-        np.savez(tmp, error=np.array([error]), **{f"h{i}": h for i, h in enumerate(hulls)})
-        if not target.exists():
-            tmp.replace(target)
-    except OSError:  # Otro trabajo la publicó a la vez y Windows no deja sustituirla mientras se lee.
-        if not target.exists():
-            raise
-    finally:
-        with contextlib.suppress(OSError):
-            tmp.unlink()
+_books: dict[Path, Shelf] = {}
+
+
+def _book(jobs: JobManager) -> Shelf:
+    """Las formas de choque van juntas en una base: con doscientas piezas distintas, crear sus archivos tardaba más que calcularlas."""
+    with _cache_lock:
+        if jobs.cache_dir not in _books:
+            _books[jobs.cache_dir] = Shelf(Path(jobs.cache_dir) / "choques.db", 96 * 1024 * 1024)
+        return _books[jobs.cache_dir]
+
+
+def close(jobs: JobManager) -> None:
+    with _cache_lock:
+        book = _books.pop(jobs.cache_dir, None)
+    if book is not None:
+        book.close()
+
+
+def keep(jobs: JobManager, key: str, hulls: list[np.ndarray], *numbers: float) -> None:
+    head = np.array([len(numbers), *(len(h) for h in hulls)], "<i4")
+    body = np.concatenate([np.array(numbers, float), *(np.asarray(h, float).ravel() for h in hulls)])
+    _book(jobs).put(key, len(head).to_bytes(4, "little") + head.tobytes() + body.astype("<f8").tobytes())
+
+
+def recall(jobs: JobManager, key: str) -> tuple[list[np.ndarray], *tuple[float, ...]] | None:
+    raw = _book(jobs).get(key)
+    if raw is None:
+        return None
+    n = int.from_bytes(raw[:4], "little")
+    many, *sizes = np.frombuffer(raw, "<i4", n, 4).tolist()
+    body = np.frombuffer(raw, "<f8", offset=4 + 4 * n).copy()
+    ends = many + 3 * np.cumsum(sizes, dtype=int)
+    return [body[e - 3 * k: e].reshape(-1, 3) for e, k in zip(ends.tolist(), sizes, strict=True)], *body[:many].tolist()
 
 
 def _load(path: Path) -> list[np.ndarray]:
     with np.load(path) as data:
         return [data[k] for k in data.files if k not in ("excess", "error")]
-
-
-def _load_error(path: Path) -> float:
-    with np.load(path) as data:
-        return float(data["error"][0]) if "error" in data.files else PRISM_ERROR
 
 
 Placed = tuple[str, np.ndarray, np.ndarray]  # geometría, giro (3x3) y posición (mm)

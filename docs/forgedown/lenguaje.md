@@ -77,6 +77,14 @@ Sus caras: `start` y `end` son las bocas, `sides` las de fuera, `side[0]` la par
 
 Se niegan: un radio de doblado que no cabe en su tramo o que no deja sitio a la sección, un recorrido que se cruza o pasa tan cerca de sí mismo que se tocaría, y un muelle con espiras que se tocan (paso no mayor que el hilo).
 
+## Contornos suaves
+```
+hueco = cut profile [[-20, -10], [0, -14], [20, -10], [24, 0], [10, 12], [-14, 14], [-26, 2]] mm smooth h 9 mm at [0, 0, -2] mm
+```
+
+Con `smooth`, `profile` pasa por los puntos con una sola curva cerrada, sin picos ni tramos rectos: la pared es una cara. Los puntos no llevan radio. Se niega si la
+curva se cruza o si hay dos puntos en el mismo sitio. Es lo que escribe `forge.lighten`, y mover un punto cambia solo su hueco.
+
 ## Dibujo plano
 Un paso que empieza por una de las operaciones de dibujo no cambia la pieza: crea un **dibujo plano** en z=0 que después se usa.
 Sigue siendo `nombre = operación términos`.
@@ -263,7 +271,7 @@ Se niegan: una pestaña más corta que `r + 2·t`, dos pestañas que se solapan 
 
 ## Engranajes
 
-`gear` es una rueda recta de perfil de evolvente: `module` (módulo), `teeth` (dientes), `h` (ancho), `pressure` (ángulo de presión, 20° por defecto), `gap` (holgura entre dientes), `shift` (desplazamiento de perfil, en módulos) y `bore` (agujero del eje).
+`gear` es una rueda de perfil de evolvente, recta si no se dice otra cosa: `module` (módulo), `teeth` (dientes), `h` (ancho), `pressure` (ángulo de presión, 20° por defecto), `gap` (holgura entre dientes), `shift` (desplazamiento de perfil, en módulos) y `bore` (agujero del eje).
 
 ```
 rueda = add gear module 2 mm teeth 20 h 8 mm bore 6 mm gap 0.1 mm at [0, 0, 0]
@@ -285,6 +293,20 @@ Con pocos dientes el diente quedaría socavado y se niega: dice el `shift` míni
 `rack` hace una cremallera: la línea de paso es el eje X, los dientes miran a +Y y el cuerpo baja hacia −Y. Mide de largo `teeth × π·module` y `back` es lo que baja el cuerpo bajo el fondo de los dientes (sin él, dos módulos). Sus flancos son rectos, inclinados `pressure` respecto de la normal a la línea de paso: no hay aproximación.
 
 Sus caras: `start` y `end` son las dos planas, `sides` los flancos y las puntas, `bore` la pared del agujero y `outer` la de fuera de una corona.
+
+**Helicoidales y en espiga.** `helix` es el ángulo de la hélice (positivo a derechas, hasta 45°) y `herringbone` lo pone en espiga, media altura a cada lado. `module` y `pressure` son los del plano de giro: diámetros y distancias entre ejes son los mismos que en una rueda recta, y el módulo de la fresa es `module·cos(helix)`. Dos ruedas exteriores llevan signos contrarios; una corona y su piñón, el mismo. Un helicoidal empuja a lo largo del eje con `fuerza tangencial · tan(helix)`: ponle un tope o un rodamiento que lo aguante, o usa la espiga, que no empuja.
+
+```
+pinon = add gear module 2 mm teeth 20 h 12 mm helix 20 deg at [0, 0, 0]
+```
+
+**Cónicos.** `bevel` es cuántos dientes tiene la otra rueda y `axes` el ángulo entre los ejes (90° si no se dice). `module` es el del extremo de fuera y `h`, el largo del diente: como mucho la mitad del cono, y lo normal es un tercio. Los dientes son rectos, de evolvente esférica, así que la relación es exacta. La base de la pieza es la cara ancha, plana, y el vértice queda por encima; `back` es lo que baja el cuerpo bajo los dientes. No llevan `shift`, `helix`, `rack` ni `internal`.
+
+```
+corona = add gear module 2 mm teeth 40 h 12 mm bevel 20 bore 8 mm at [0, 0, 0]
+```
+
+`mesh` los coloca con el vértice común y `couple … gear` comprueba que coinciden. En la pareja, cada una lleva en `bevel` los dientes de la otra.
 
 `axis_distance(module, dientes1, dientes2 [, shift1, shift2 [, pressure]])` da la distancia entre los ejes de dos ruedas exteriores que engranan: `module·(z1 + z2)/2` sin desplazamiento y, con él, `inv(αw) = inv(α) + 2·tan(α)·(x1 + x2)/(z1 + z2)` y `a = a0·cos(α)/cos(αw)`. Se niega si las puntas tocarían el fondo de la otra rueda o si no hay ángulo de trabajo.
 
@@ -387,7 +409,9 @@ Las dos uniones de un acople por dientes, correa o tornillo salen de la misma pi
 
 `mesh` coloca la pieza del segundo engranaje respecto de la primera: calcula la distancia entre ejes (con corona interior y desplazamiento de perfil) y el giro inicial para que un diente entre en un hueco; `turn` elige la dirección alrededor del eje de la primera. `place … on gear` hace lo mismo desde `place` y `with` nombra el engranaje de la pieza colocada si tiene más de uno. `couple` declara la relación entre dos uniones: el valor de la segunda es la relación por el de la primera. `gear` saca la relación de los dientes (sentido contrario en dos ruedas exteriores y el mismo en una corona interior), `rack` de la rueda y la cremallera, `screw` del paso (mm por vuelta), `belt` de los dientes girando hacia el mismo lado o de un `ratio` escrito a mano, y `ratio` es la relación sin unidad entre dos uniones del mismo tipo. Si una pieza tiene varios engranajes, se nombran `pieza.paso`. En el proyecto cada acople liga sus dos juntas (`Document.couplings`): mover una mueve la otra, al colocarlas y en la física.
 
-Se niega un lazo en el que las relaciones no vuelvan al mismo valor: un tren de tres ruedas sí vale, tres ruedas engranadas entre sí en triángulo no. También se niegan ejes no paralelos, módulos o ángulos de presión distintos, dos coronas, dos cremalleras, una corona con cremallera y una relación nula.
+Un acople lleva, si se quiere, su juego y sus pérdidas al final: `backlash 0.5 deg` (milímetros si la segunda avanza) o `backlash auto`, que lo saca de la holgura `gap` de los dientes y de la distancia entre ejes, y `loss 0.03`, la parte del esfuerzo que se queda en rozamiento. Sin ellos la física los liga sin juego ni pérdidas, como siempre. `motion.simulate` devuelve en `teeth` lo peor que vieron los dientes de cada pareja: flexión (Lewis), presión entre flancos (Hertz) y calentamiento. Es un borrador para elegir módulo y ancho.
+
+Se niega un lazo en el que las relaciones no vuelvan al mismo valor: un tren de tres ruedas sí vale, tres ruedas engranadas entre sí en triángulo no. También se niegan ejes no paralelos (salvo los de dos cónicos), hélices que no encajan, módulos o ángulos de presión distintos, dos coronas, dos cremalleras, una corona con cremallera y una relación nula.
 
 **Encajes.** `fit nombre = cara_eje in cara_agujero kind press|snap|turn|slide clearance longitud`. Las dos caras son cilíndricas, de piezas distintas, tienen que estar en el mismo eje y solaparse a lo largo de él. La holgura es **por lado** (radio del agujero menos radio del eje), no puede ser negativa y tiene que ser la que mide de verdad: si el agujero no es el del eje más dos veces la holgura, el encaje se niega. `kind` es el mismo ajuste que usa el proyecto: `press`, `snap`, `turn` o `slide`.
 

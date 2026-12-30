@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Event } from "../../core/contract.gen";
 import type { Camera } from "../../core/contract.gen";
+import { designText } from "../../core/designs";
 import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { hideFlashes } from "../team/flash";
@@ -34,8 +35,8 @@ export const writingGuide = () => { const { last, follow } = useAgent.getState()
 
 /** Lo que había antes de lo que va a escribir: así solo se teclea lo que cambia. */
 function before(x: Intent, name: string): string {
-  const ext = useStore.getState().document?.ext as { forge?: { parts?: Record<string, { source?: string }> }; electronics?: { programs?: Record<string, { files?: Record<string, string> }> } } | undefined;
-  if (name === "source") return x.targets.map((id) => ext?.forge?.parts?.[id]?.source).find(Boolean) ?? "";
+  const ext = useStore.getState().document?.ext as { electronics?: { programs?: Record<string, { files?: Record<string, string> }> } } | undefined;
+  if (name === "source") return x.targets.map((id) => designText(ext, id)).find(Boolean) ?? "";
   return Object.values(ext?.electronics?.programs ?? {}).map((p) => p.files?.[name]).find(Boolean) ?? "";
 }
 

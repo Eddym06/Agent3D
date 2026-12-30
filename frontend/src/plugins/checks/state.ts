@@ -6,7 +6,7 @@ import { getScene, type Vec3 } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { select } from "../viewer/state";
 
-export type Kind = "no_clash" | "clearance" | "wall" | "mass" | "size" | "strength";
+export type Kind = "no_clash" | "clearance" | "wall" | "mass" | "size" | "strength" | "assembles";
 export type Rule = { kind: Kind } & Record<string, unknown>;
 export type Status = "pass" | "fail" | "unknown";
 export interface Row {

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from build123d import Box, Cylinder
 
 from agent3d.core.models import Part, Pose
 
@@ -62,3 +63,17 @@ def fail(rt):
         return res.error
 
     return _fail
+
+
+@pytest.fixture
+def three(add, run):
+    """Una base y tres piezas: dos giran y una avanza."""
+    add("p_base", Box(300, 100, 5), pos=(0, 0, -10))
+    run("joints.create", type="fixed", child="p_base")
+    ids = {}
+    for name, x in (("a", -100), ("b", 0)):
+        add(f"p_{name}", Cylinder(20, 10), pos=(x, 0, 0))
+        ids[name] = run("joints.create", type="revolute", parent="p_base", child=f"p_{name}", origin=[x, 0, 0], axis=[0, 0, 1], name=name)["joint"]["id"]
+    add("p_c", Box(20, 20, 10), pos=(100, 0, 0))
+    ids["c"] = run("joints.create", type="slider", parent="p_base", child="p_c", origin=[100, 0, 0], axis=[1, 0, 0], name="c")["joint"]["id"]
+    return ids

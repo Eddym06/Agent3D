@@ -1,0 +1,41 @@
+# Construye el instalador y lo prueba en un Windows sin Python, sin Node y sin las bibliotecas de Microsoft. No publica nada.
+name: Instalador
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["scripts/instalador/**", "backend/uv.lock", "frontend/pnpm-lock.yaml", ".github/workflows/instalador.yml"]
+permissions: { contents: read }
+concurrency: { group: "instalador-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  limpio:
+    runs-on: windows-2022  # El contenedor tiene que ser de la misma versión de Windows que el equipo
+    timeout-minutes: 45
+    env: { IMAGEN: "mcr.microsoft.com/windows/server:ltsc2022" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - name: Encender Docker  # A veces el equipo de GitHub llega con el servicio parado
+        run: |
+          if ((Get-Service docker).Status -ne 'Running') { Start-Service docker }
+          foreach ($i in 1..30) { docker version *> $null; if ($LASTEXITCODE -eq 0) { exit 0 }; Start-Sleep 2 }
+          exit 1
+      - name: Bajar el Windows limpio mientras se construye
+        run: Start-Process docker -ArgumentList 'pull','-q',$env:IMAGEN -RedirectStandardOutput pull.txt -RedirectStandardError pull-error.txt
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: uv sync --locked --python 3.13
+        working-directory: backend
+      - run: backend\.venv\Scripts\python scripts\instalador\construir.py
+      - name: Instalar, usar, actualizar y desinstalar en el Windows limpio
+        run: |
+          docker pull -q $env:IMAGEN
+          mkdir prueba | Out-Null
+          Copy-Item dist\Agent3D-Instalar-*.exe prueba\instalador.exe
+          Copy-Item scripts\instalador\probar.* prueba\
+          docker run --rm -m 8g --cpus 4 -v "$pwd\prueba:C:\prueba" $env:IMAGEN powershell -NoProfile -ExecutionPolicy Bypass -File C:\prueba\probar.ps1 -Instalador C:\prueba\instalador.exe -Limpio -Descargas
+          exit $LASTEXITCODE

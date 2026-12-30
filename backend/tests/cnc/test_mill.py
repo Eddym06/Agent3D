@@ -46,3 +46,20 @@ def test_program_cuts_the_part(rt, run, shape, material, left):
     assert not made["warnings"]
     assert out["match"]["left_mm3"] < left, (out["match"], made["tools"], made["warnings"])
     assert out["tool_changes"] == len(made["tools"]) - 1
+
+
+def test_what_can_only_be_cut_from_the_side_is_said(rt, run):
+    """Una ranura lateral no se ve desde arriba: antes el programa y la simulación lo daban por perfecto."""
+    b = Box(80, 50, 15) - Pos(0, -23, 0) * Box(80, 4, 4)
+    geo = rt.project.geometry.add(b, "Pieza")
+
+    def put(doc):
+        doc.geometries[geo.id] = geo
+        doc.parts["p"] = Part(id="p", name="Pieza", geometry=geo.id, material="aluminum", pose=Pose(), home=Pose())
+
+    rt.edit("Añadir", put)
+    made = run("cnc.mill_program", part="p", side="+z")
+    assert any("de lado" in w for w in made["warnings"])
+    job = rt.jobs.wait(run("cnc.simulate", **made["simulate"]).id, 120)
+    assert job.result["match"]["unreachable_mm3"] == pytest.approx(1280, rel=0.03)
+    assert any(w["code"] == "unreachable" for w in job.result["warnings"])

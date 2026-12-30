@@ -12,6 +12,8 @@ from typing import Any
 
 import numpy as np
 from build123d import Axis, Compound, Edge, Face, Plane, Shape, Solid, SweepFrame, Vector, Wire
+from build123d.topology import downcast
+from nanocct.BRepAdaptor import BRepAdaptor_Curve2d, BRepAdaptor_Surface
 from nanocct.BRepAlgoAPI import (
     BRepAlgoAPI_Common,
     BRepAlgoAPI_Cut,
@@ -22,15 +24,24 @@ from nanocct.BRepAlgoAPI import (
 from nanocct.BRepCheck import BRepCheck_Analyzer
 from nanocct.BRepClass3d import BRepClass3d_SolidClassifier
 from nanocct.BRepFilletAPI import BRepFilletAPI_MakeChamfer, BRepFilletAPI_MakeFillet
+from nanocct.BRepGProp import BRepGProp_Domain, BRepGProp_Face, BRepGProp_Vinert
 from nanocct.BRepTools import BRepTools
-from nanocct.gp import gp_Pnt
+from nanocct.GeomAbs import GeomAbs_CurveType
+from nanocct.gp import gp_Dir, gp_Lin, gp_Pnt, gp_Pnt2d, gp_Vec, gp_Vec2d
+from nanocct.IntCurvesFace import IntCurvesFace_ShapeIntersector
+from nanocct.IntCurveSurface import IntCurveSurface_TransitionOnCurve
 from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from nanocct.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
-from nanocct.TopAbs import TopAbs_State
+from nanocct.TopAbs import TopAbs_Orientation, TopAbs_ShapeEnum, TopAbs_State
+from nanocct.TopExp import TopExp_Explorer
 
 from ...core.errors import A3DError
 from ...core.models import Geometry
+from . import screwthread
 
+SMOOTH = {"PLANE", "CYLINDER", "CONE", "SPHERE", "TORUS"}
+ORIGIN = gp_Pnt(0.0, 0.0, 0.0)
+GAUSS, FEW = (np.polynomial.legendre.leggauss(n) for n in (8, 4))  # Con 4 puntos sale exacto lo que da una cúbica
 NEAR = 1e-3  # mm a los que dos cotas son la misma
 
 
@@ -46,8 +57,154 @@ def volume(shape: Shape) -> float:
     return float(sum(s.volume for s in shape.solids()))
 
 
+def once(what: str, shape: Any, run: Callable[[Any], Any]) -> Any:
+    """Lo que se mide de una forma, una sola vez. Vale mientras la forma sea la misma; una copia movida se vuelve a medir."""
+    known = shape.__dict__.get(what)
+    if known is None or known[0] is not shape.wrapped:
+        known = shape.__dict__[what] = (shape.wrapped, run(shape))
+    return known[1]
+
+
+def known(what: str, shape: Any) -> Any:
+    """Lo que `once` ya midió de una forma, o None."""
+    got = shape.__dict__.get(what)
+    return got[1] if got is not None and got[0] is shape.wrapped else None
+
+
+def measured(shape: Any, near: Iterable[Any] = ()) -> float:
+    """El volumen, con el cuidado que pidan sus caras. `near`, las formas de las que sale."""
+    return once("_a3d_volume", shape, lambda s: _volume(s, near))
+
+
+def _volume(shape: Any, near: Iterable[Any] = ()) -> float:
+    """La suma de lo que aporta cada cara respecto del origen, que es como lo calcula el núcleo. Con caras de spline recortadas el cálculo rápido se va
+    hasta un 3 %: ahí se usa el preciso, más lento. Lo de cada cara se guarda con la forma: en una operación casi todas siguen siendo las mismas."""
+    pieces = [s.faces() for s in shape.solids()]
+    fine = any(f.geom_type.name not in SMOOTH for faces in pieces for f in faces)
+    before = [got[1] for x in near if (got := known("_a3d_shares", x)) is not None and got[0] == fine]
+    shares: dict[Any, float] = {}
+    total = 0.0
+    for faces in pieces:
+        for f in faces:
+            way = -1.0 if f.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED else 1.0
+            share = next((got for x in before if (got := x.get(f)) is not None), None)
+            if share is None:
+                surface = BRepGProp_Face()
+                surface.Load(f.wrapped)
+                edges = BRepGProp_Domain(f.wrapped)
+                exact = _swept(f) if fine else None
+                share = exact if exact is not None else way * (BRepGProp_Vinert(surface, edges, ORIGIN, 1e-6) if fine else BRepGProp_Vinert(surface, edges, ORIGIN)).Mass()
+            shares[f] = share
+            total += way * share
+    once("_a3d_shares", shape, lambda _: (fine, shares))
+    return float(total)
+
+
+def _xyz(v: Any) -> np.ndarray:
+    return np.array([v.X(), v.Y(), v.Z()])
+
+
+def _swept(face: Face) -> float | None:
+    """Lo que aporta una cara plana o extruida, sin su sentido: ahí la integral se queda en una vuelta a su borde y sale exacta. Con un contorno de spline
+    el integrador preciso del núcleo se equivoca hasta un 2 %. None si la cara es de otra clase."""
+    kind = face.geom_type.name
+    if kind not in ("PLANE", "EXTRUSION"):
+        return None
+    surface = BRepAdaptor_Surface(face.wrapped)
+    if kind == "PLANE":
+        plane = surface.Plane()
+        o, n = _xyz(plane.Location()), _xyz(plane.Position().XDirection().Crossed(plane.Position().YDirection()))
+        level, knots, plain = float(o @ n) / 3, np.zeros(0), False
+        flux = lambda _: level  # noqa: E731
+    else:
+        d, base = _xyz(surface.Direction()), surface.BasisCurve()
+        knots, plain = np.zeros(0), False
+        if base.GetType() == GeomAbs_CurveType.GeomAbs_BSplineCurve:
+            spline = base.BSpline()
+            knots = np.array([spline.Knot(i) for i in range(1, spline.NbKnots() + 1)])
+            plain = spline.Degree() <= 3 and not spline.IsRational()
+        at, along = gp_Pnt(), gp_Vec()
+
+        def flux(u: np.ndarray) -> np.ndarray:
+            rows = []
+            for x in u.tolist():
+                surface.D1(x, 0.0, at, along, gp_Vec())
+                rows.append((at.X(), at.Y(), at.Z(), along.X(), along.Y(), along.Z()))
+            rows = np.array(rows).reshape(-1, 6)
+            return np.einsum("ij,ij->i", rows[:, :3], np.cross(rows[:, 3:], d)) / 3
+
+    total = 0.0
+    ahead = downcast(face.wrapped.Oriented(TopAbs_Orientation.TopAbs_FORWARD))
+    look = TopExp_Explorer(ahead, TopAbs_ShapeEnum.TopAbs_EDGE)
+    while look.More():
+        edge = downcast(look.Current())
+        look.Next()
+        if edge.Orientation() not in (TopAbs_Orientation.TopAbs_FORWARD, TopAbs_Orientation.TopAbs_REVERSED):
+            continue
+        line = BRepAdaptor_Curve2d(edge, ahead)
+        first, last = line.FirstParameter(), line.LastParameter()
+        sign = 1.0 if edge.Orientation() == TopAbs_Orientation.TopAbs_FORWARD else -1.0
+        if line.GetType() == GeomAbs_CurveType.GeomAbs_Line:
+            a, b = line.Value(first), line.Value(last)
+            if abs(b.X() - a.X()) < 1e-12:
+                continue  # En una extrusión, un borde a lo largo de ella no suma
+            if kind == "PLANE":
+                total -= sign * level * (a.Y() + b.Y()) / 2 * (b.X() - a.X())
+                continue
+        points, many = GAUSS, False
+        stops = [first, last]
+        if line.GetType() == GeomAbs_CurveType.GeomAbs_BSplineCurve:
+            own = line.BSpline()
+            points = GAUSS if own.IsRational() or own.Degree() > 3 else FEW
+            many = own.IsRational() or own.Degree() > 7
+            stops += [k for i in range(1, own.NbKnots() + 1) if first < (k := own.Knot(i)) < last]
+        elif line.GetType() != GeomAbs_CurveType.GeomAbs_Line:
+            stops += np.linspace(first, last, 9)[1:-1].tolist()
+        stops = np.unique(stops)
+        if many:  # Un arco escrito como spline puede dar la vuelta entera en un solo tramo
+            stops = np.unique(np.concatenate([np.linspace(a, b, 9) for a, b in zip(stops, stops[1:], strict=False)]))
+        across = np.array([line.Value(t).X() for t in stops])
+        if not len(knots) and kind != "PLANE":
+            stops = np.unique(np.concatenate([np.linspace(a, b, 9) for a, b in zip(stops, stops[1:], strict=False)]))
+        elif len(knots):
+            points = FEW if plain and line.GetType() == GeomAbs_CurveType.GeomAbs_Line else GAUSS
+            crossed = [stops]
+            for a, b, ua, ub in zip(stops, stops[1:], across, across[1:], strict=False):
+                for k in knots[(knots > min(ua, ub) + 1e-12) & (knots < max(ua, ub) - 1e-12)]:
+                    crossed.append(np.array([_reach(line, a, b, ua, ub, float(k))]))
+            stops = np.unique(np.concatenate(crossed))
+        half, middle = np.diff(stops) / 2, (stops[1:] + stops[:-1]) / 2
+        where, weight = (middle[:, None] + half[:, None] * points[0]).ravel(), (half[:, None] * points[1]).ravel()
+        spot, slope = gp_Pnt2d(), gp_Vec2d()
+        rows = []
+        for t in where.tolist():
+            line.D1(t, spot, slope)
+            rows.append((spot.X(), spot.Y(), slope.X()))
+        u, v, du = np.array(rows).T
+        total -= sign * float((flux(u) * v * du * weight).sum())
+    return total
+
+
+def _reach(line: Any, a: float, b: float, ua: float, ub: float, k: float) -> float:
+    """El punto del borde donde la primera coordenada vale `k`."""
+    if line.GetType() == GeomAbs_CurveType.GeomAbs_Line:
+        return a + (b - a) * (k - ua) / (ub - ua)
+    for _ in range(50):
+        middle = (a + b) / 2
+        if (line.Value(middle).X() < k) == (ua < ub):
+            a = middle
+        else:
+            b = middle
+    return (a + b) / 2
+
+
 def _ok(shape: Shape | None) -> bool:
-    return shape is not None and bool(shape.solids()) and volume(shape) > 1e-6 and BRepCheck_Analyzer(shape.wrapped).IsValid()
+    """Si es un sólido sano, con volumen. Se mira una vez por forma, con sus caras repartidas entre los núcleos."""
+    if shape is None:
+        return False
+    if hasattr(shape, "manifold"):
+        return bool(shape.solids()) and volume(shape) > 1e-6
+    return bool(once("_a3d_ok", shape, lambda s: bool(s.solids()) and measured(s) > 1e-6 and BRepCheck_Analyzer(s.wrapped, True, True).IsValid()))
 
 
 def _failed(what: str, hint: str, **details: Any) -> A3DError:
@@ -79,6 +236,10 @@ def cut(a: Shape, b: Shape) -> Shape | None:
     return _bool(BRepAlgoAPI_Cut, a, b)
 
 
+def common(a: Shape, b: Shape) -> Shape | None:
+    return _bool(BRepAlgoAPI_Common, a, b)
+
+
 def fuse(a: Shape, b: Shape) -> Shape | None:
     return _tidy(_bool(BRepAlgoAPI_Fuse, a, b))
 
@@ -87,8 +248,26 @@ def inside(shape: Shape, p: np.ndarray) -> bool:
     return any(BRepClass3d_SolidClassifier(s.wrapped, gp_Pnt(*map(float, p)), 1e-6).State() == TopAbs_State.TopAbs_IN for s in shape.solids())
 
 
+def _clean_crossings(shape: Shape, p: np.ndarray, d: np.ndarray) -> list[float] | None:
+    """Lo mismo sin una booleana, si la recta entra y sale por medio de las caras. Si roza un borde, da None: ahí hay que cortar de verdad."""
+    job = IntCurvesFace_ShapeIntersector()
+    job.Load(shape.wrapped, 1e-7)
+    job.Perform(gp_Lin(gp_Pnt(*map(float, p)), gp_Dir(*map(float, d))), -1e6, 1e6)
+    if not job.IsDone():
+        return None
+    marks = sorted((job.WParameter(i), job.Transition(i), job.State(i)) for i in range(1, job.NbPnt() + 1))
+    ways = (IntCurveSurface_TransitionOnCurve.IntCurveSurface_In, IntCurveSurface_TransitionOnCurve.IntCurveSurface_Out)
+    if len(marks) % 2 or any(way != ways[i % 2] or state != TopAbs_State.TopAbs_IN for i, (_, way, state) in enumerate(marks)):
+        return None
+    out = [t for t, _, _ in marks]
+    return out if all(b - a > NEAR for a, b in zip(out, out[1:], strict=False)) else None
+
+
 def crossings(shape: Shape, p: np.ndarray, d: np.ndarray) -> list[float]:
     """Distancias, con signo, a las que la recta p + t·d atraviesa la superficie."""
+    clean = _clean_crossings(shape, p, d)
+    if clean is not None:
+        return clean
     found = shape.intersect(Axis(tuple(map(float, p)), tuple(map(float, d))))
     out: list[float] = []
     for q in found.vertices() if found else []:
@@ -183,7 +362,9 @@ def _walls(shape: Shape, g: Geometry, outer: bool = False) -> list[_Wall]:
         # Un extremo es recto si lo cierran solo aristas a esa misma altura.
         level = lambda v: not any(abs(x - y) > NEAR and min(abs(x - v), abs(y - v)) < NEAR and abs(x - y) < abs(b - a) - NEAR for x, y in ends)  # noqa: B023, E731
         flat = tuple(any(abs(x - v) < NEAR and abs(y - v) < NEAR for x, y in ends) and level(v) for v in (a, b))
-        out.append(_Wall(i, origin, axis, a, b, float(table[lo, 1]), float(table[hi, 1]), abs(u1 - u0), flat))  # type: ignore[arg-type]
+        # El radio de un cilindro es el suyo: medido en el borde de una rosca saldría con una décima de micra de más o de menos.
+        ra, rb = (surface.Radius(),) * 2 if meta.kind == "cylinder" else (float(table[lo, 1]), float(table[hi, 1]))
+        out.append(_Wall(i, origin, axis, a, b, ra, rb, abs(u1 - u0), flat))  # type: ignore[arg-type]
     return out
 
 
@@ -449,6 +630,8 @@ def thread(shape: Shape, origin: np.ndarray, axis: np.ndarray, a: float, b: floa
     if core <= 0.2 or top - core < 0.05 * pitch:
         raise A3DError("thread_mismatch", "Ese diámetro no deja sitio para la rosca con ese paso.", status=422)
     base = Plane(origin=tuple(origin + axis * a), z_dir=tuple(axis))
+    if (made := screwthread.carve(shape, base, long, half, core, top, pitch, inner)) is not None and _ok(made[0]) and abs(volume(made[0]) - made[1]) < 1e-5 * made[1]:
+        return made[0]
     slope, t = math.tan(math.radians(30)), pitch / 16
     # Volumen del filete entre el núcleo y la cresta: su ancho a cada radio, a lo largo de la hélice.
     radii = np.linspace(core, top, 201)

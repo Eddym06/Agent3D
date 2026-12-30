@@ -6,12 +6,15 @@ Por eso no importa nada de Agent3D ni del núcleo de CAD. Cada pareja da lo mism
 
 from __future__ import annotations
 
+import contextlib
 import itertools
+import logging
 import os
 import pickle
 import subprocess
 import sys
 import threading
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,10 +22,12 @@ import fcl
 import manifold3d as mf
 import numpy as np
 
+log = logging.getLogger("agent3d.forge")
 SHALLOW = 0.01  # mm: meterse menos que esto es apoyarse, y no se mide
 WORKERS = min(4, max(1, (os.cpu_count() or 2) // 3))
 WORTH = 1500  # Con menos parejas no compensa arrancar procesos
 BLOCK = 250  # Parejas por encargo
+PATIENCE = 90.0  # Segundos sin respuesta para dar por colgado a uno
 KEEP = 45.0  # segundos que esperan los procesos por si hay otro recorrido
 
 
@@ -126,19 +131,20 @@ Task = tuple[int, int, np.ndarray, np.ndarray]  # Malla, malla y sus sitios
 class Helpers:
     """Los procesos que ayudan. Se guardan un rato por si hay que recorrer otra vez, y se cierran solos."""
 
-    def __init__(self) -> None:
+    def __init__(self, args: list[str] | None = None, most: int = WORKERS) -> None:
+        self.args, self.most = args or [sys.executable, "-I", __file__], most
         self.idle: list[subprocess.Popen[bytes]] = []
         self.lock, self.timer = threading.Lock(), None  # type: ignore[var-annotated]
 
     def _new(self) -> subprocess.Popen[bytes]:
-        return subprocess.Popen([sys.executable, "-I", __file__], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # noqa: S603 - este mismo archivo
+        return subprocess.Popen(self.args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # noqa: S603 - este mismo archivo
                                 env={**os.environ, "OPENBLAS_NUM_THREADS": "1"}, creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
 
     def warm(self) -> None:
         """Los arranca ya, para que estén listos cuando haga falta."""
         try:
             with self.lock:
-                while len(self.idle) < WORKERS:
+                while len(self.idle) < self.most:
                     self.idle.append(self._new())
         except OSError:
             return
@@ -153,12 +159,23 @@ class Helpers:
 
     def give(self, proc: subprocess.Popen[bytes]) -> None:
         with self.lock:
-            keep = len(self.idle) < WORKERS
+            keep = len(self.idle) < self.most
             if keep:
                 self.idle.append(proc)
         if not keep:
             self.drop(proc)
         self._later()
+
+    @contextlib.contextmanager
+    def watch(self, proc: subprocess.Popen[bytes], seconds: float) -> Iterator[None]:
+        """Si el proceso no contesta en ese tiempo se cierra, y a quien esperaba le llega como un fallo: uno colgado no puede parar a todo Agent3D."""
+        timer = threading.Timer(seconds, proc.kill)
+        timer.daemon = True
+        timer.start()
+        try:
+            yield
+        finally:
+            timer.cancel()
 
     def drop(self, proc: subprocess.Popen[bytes]) -> None:
         proc.kill()
@@ -201,16 +218,18 @@ class Crew:
         try:
             proc = HELPERS.take()
             assert proc.stdin is not None and proc.stdout is not None
-            proc.stdin.write(first)
+            with HELPERS.watch(proc, PATIENCE):
+                proc.stdin.write(first)
             while not self.stop and (k := next(self.turn)) < len(self.blocks):
-                pickle.dump(self.blocks[k], proc.stdin, protocol=5)
-                proc.stdin.flush()
-                self.done[k] = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
+                with HELPERS.watch(proc, PATIENCE):
+                    pickle.dump(self.blocks[k], proc.stdin, protocol=5)
+                    proc.stdin.flush()
+                    self.done[k] = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
                 self.ready[k].set()
             proc.stdin.flush()
             sane = True
-        except (OSError, EOFError, ValueError, pickle.PickleError, AssertionError):
-            pass
+        except Exception:  # Lo que no se pudo traer se hace en casa
+            log.debug("Un ayudante no pudo con sus parejas", exc_info=True)
         finally:
             with self.lock:
                 self.alive -= 1

@@ -349,6 +349,8 @@ class CoupleParams(Params):
     ratio: float | None = Field(None, description="Avance de second por cada grado o mm de first; negativo = al revés. null las suelta")
     kind: Literal["gear", "rack", "screw", "belt", "ratio"] = "ratio"
     radius: float | None = Field(None, gt=0, description="mm, polea de first; solo belt")
+    backlash: float | None = Field(None, ge=0, description="Juego total, en lo que mide second; 0 lo quita")
+    loss: float | None = Field(None, ge=0, lt=0.9, description="Parte del esfuerzo que se pierde rozando; 0 la quita")
 
 
 @command("joints.couple", "Acoplar juntas", kind="edit", examples=[{"first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"}])
@@ -361,6 +363,10 @@ def couple(ctx: Context, p: CoupleParams) -> dict[str, Any]:
     if p.ratio is None:
         if old is None:
             raise A3DError("couple_none", f"«{a.name}» y «{b.name}» no están acopladas.", hint="Los acoples están en joints.list.")
+        if p.backlash is not None or p.loss is not None:  # Se pide cambiar el juego, no soltarlas
+            old.backlash = (p.backlash if p.backlash is not None else old.backlash) or None
+            old.loss = (p.loss if p.loss is not None else old.loss) or None
+            return {"coupling": old.model_dump()}
         del doc.couplings[old.id]
         return {"coupling": None}
     for j in (a, b):
@@ -369,7 +375,8 @@ def couple(ctx: Context, p: CoupleParams) -> dict[str, Any]:
     if not np.isfinite(p.ratio) or abs(p.ratio) < 1e-9:
         raise A3DError("couple_ratio", "La relación no puede ser cero.", hint="Para soltarlas, repite sin ratio.")
     link = Coupling(id=old.id if old else new_id("k"), name=old.name if old else f"{a.name} y {b.name}", kind=p.kind, first=a.id, second=b.id, ratio=p.ratio,
-                    radius=p.radius, pressure=old.pressure if old else None)
+                    radius=p.radius, pressure=old.pressure if old else None, teeth=old.teeth if old else None,
+                    backlash=(p.backlash if p.backlash is not None else old and old.backlash) or None, loss=(p.loss if p.loss is not None else old and old.loss) or None)
     doc.couplings[link.id] = link
     if clash := contradiction(doc):
         raise A3DError("couple_loop", f"Ese acople contradice a «{clash.name}»: las juntas tendrían que moverse a dos velocidades a la vez.",

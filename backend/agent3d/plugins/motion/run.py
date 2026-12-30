@@ -17,7 +17,7 @@ from ...core.models import Document, Motor, Pose, Vec3
 from ...core.project import new_id
 from .joints import get_joint, refresh_values
 from .kinematics import DOFS, Mechanism, chain, limits_of, pose_matrix
-from .mjc import MM, build
+from .mjc import MM, Built, build
 from .shapes import convex_parts, solid
 from .simulate import (
     PHANTOM,
@@ -35,7 +35,9 @@ from .simulate import (
     simulate,
     summarize,
 )
+from .smooth import smooth_parts
 
+ROUGH = "Hay demasiadas formas a punto de chocar a la vez para calcularlas exactas: cada pieza choca con su envolvente. Es un borrador."
 CLOSE = 0.2  # mm: en borrador, un choque a más distancia que esta entre piezas reales pide su forma de verdad
 KEEP = 5  # simulaciones que viajan con el proyecto
 router = APIRouter()
@@ -168,12 +170,17 @@ def missed(doc: Document, motors: dict[str, Motor], signals: dict[str, tuple[np.
         got, unit = float(rec.series[-1, where[key]]), rec.channels[where[key]]["unit"]
         if key == "velocity" and j.limits:
             value, slack = float(rec.series[-1, where["value"]]), 0.01 * max(j.limits.upper - j.limits.lower, 1e-6)
-            if value <= j.limits.lower + slack or value >= j.limits.upper - slack:
-                continue  # Llegó a su tope: pararse ahí es lo correcto
+            if (goal < 0 and value <= j.limits.lower + slack) or (goal > 0 and value >= j.limits.upper - slack):
+                continue  # Llegó al tope hacia el que empuja: pararse ahí es lo correcto
         if abs(got - goal) > max(0.1 * abs(goal), 0.5):
             what = "velocidad" if key == "velocity" else "posición"
-            out.append(f"El motor de «{j.name}» no alcanzó su objetivo de {what}: acabó en {got:.3g} {unit} y se pedían {goal:.3g}. "
-                       "Lo frenan el rozamiento o un choque, o le falta fuerza o tiempo.")
+            used = float(rec.peaks[where["motor"]]) if "motor" in where else 0.0
+            if motor.max_force and abs(used) < 0.95 * motor.max_force:
+                out.append(f"El motor de «{j.name}» no alcanzó su objetivo de {what}: acabó en {got:.3g} {unit} y se pedían {goal:.3g}. "
+                           f"Usó como mucho {abs(used):.3g} de {motor.max_force:g} {rec.channels[where['motor']]['unit'].replace('*', '·')}: no le falta fuerza, sino tiempo, o cede por la rigidez o el freno puestos a mano.")
+            else:
+                out.append(f"El motor de «{j.name}» no alcanzó su objetivo de {what}: acabó en {got:.3g} {unit} y se pedían {goal:.3g}. "
+                           "Lo frenan el rozamiento o un choque, o le falta fuerza o tiempo.")
     return out
 
 
@@ -181,14 +188,12 @@ def missed(doc: Document, motors: dict[str, Motor], signals: dict[str, tuple[np.
     {"duration": 2}, {"duration": 3, "anchors": ["p_base"], "targets": [{"joint": "j_jaw", "kind": "position", "points": [{"t": 0, "value": 0}, {"t": 2, "value": -30}]}]}])
 def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     """Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores.
-    Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base.
-    Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son
-    las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia:
-    para dejar las piezas donde acabaron usa motion.apply. Para ver cómo evoluciona un dato, motion.get_series.
-    `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la
-    junta y no se les calcula choque. `contact_error_mm` es lo que se apartan como mucho las formas de choque prismáticas
-    (mm) y `approximate_contacts` nombra las piezas que siguen con CoACD, sin esa cota. Es una estimación con cuerpos
-    rígidos: orienta el diseño, no lo certifica."""
+    Las piezas sin junta caen libres; `anchors` sujeta la base. Da valores finales, picos de fuerza (N) y par (N·m) por junta,
+    contactos y avisos. `passed_through`: parejas que se atravesaron sin frenarse; si hay, el recorrido real acaba ahí.
+    El documento no cambia: para dejar las piezas donde acabaron, motion.apply. Cómo evoluciona un dato: motion.get_series.
+    `ignored_contacts`: parejas que ya se tocan en su junta y guía ella. `contact_error_mm`: error de las formas de choque
+    exactas; `approximate_contacts`: piezas sin esa cota. `teeth`: lo que aguantan los dientes. Son cuerpos rígidos: orienta, no
+    certifica."""
     doc, store, job = ctx.doc, ctx.geometry, ctx.job
     project = ctx.app.project
     if not doc.parts:
@@ -204,9 +209,25 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     floor = None
     if p.floor:
         floor = p.floor_z if p.floor_z is not None else min(0.0, _lowest(doc, store))
+    plains = {} if p.draft else smooth_parts(ctx.app.jobs, store, [x.geometry for x in doc.parts.values()], job)
     begun = job.info.progress or 0.0  # Si hubo que calcular formas, la barra ya va por ahí.
     job.progress(None, "Montando el modelo físico")
-    make = lambda skip: build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip, check=job.check)  # noqa: E731
+    def roughen() -> None:
+        """Ni con todo el sitio caben: antes que negarse, un borrador que lo diga."""
+        nonlocal p, plains
+        p, plains = p.model_copy(update={"draft": True}), {}
+        hulls.update({g: [solid(store, g, "draft").hull] for g in hulls})
+        notes.append(ROUGH)
+
+    def make(skip: frozenset[tuple[str, str]]) -> Built:
+        while True:
+            try:
+                return build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip, check=job.check, plains=plains)
+            except A3DError as exc:
+                if exc.code != "too_many_pairs" or p.draft:
+                    raise
+                roughen()
+
     built = make(frozenset())
     fine: set[str] = set()  # geometrías que en borrador se calcularon con su forma de verdad
 
@@ -243,15 +264,23 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                 [Stop(s.joint, s.channel, s.above, s.below) for s in p.stop_when],
                 {i.joint: i.velocity * unit_of[i.joint] for i in p.initial})
     skip: frozenset[tuple[str, str]] = frozenset()
-    for attempt in range(4):
-        rec = simulate(built, plan, lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")), doc)
+    tell = lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ","))  # noqa: E731
+    for attempt in range(5):
+        try:
+            rec = simulate(built, plan, tell, doc)
+        except A3DError as exc:
+            if exc.code != "too_many_pairs" or p.draft or attempt == 4:
+                raise
+            roughen()
+            built = make(skip)
+            continue
         fake = phantoms(doc, store, built, rec, CLOSE if p.draft else PHANTOM)
-        if fake and attempt < 3 and refine({x for a, b, _ in fake for x in (a, b)}):
+        if fake and attempt < 4 and refine({x for a, b, _ in fake for x in (a, b)}):
             built = make(skip)
             continue
         # Entre piezas del mismo mecanismo se puede prescindir de un choque falso; una pieza suelta se caería.
         linked = {(a, b) for a, b, _ in fake if built.mech.component[built.mech.body_of[a]] == built.mech.component[built.mech.body_of[b]]}
-        if not linked or attempt == 3:
+        if not linked or attempt == 4:
             break
         skip |= linked
         job.progress(None, "Repitiendo sin choques falsos")

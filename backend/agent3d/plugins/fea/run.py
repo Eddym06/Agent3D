@@ -327,6 +327,35 @@ def bending(study: Study, p: Pass, m: Material) -> dict[str, Any]:
             "max_strain_percent": _sig(100 * stretch, 3) if stretch is not None else None}
 
 
+def folds(mesh: msh.TetMesh, stress: np.ndarray, young: float) -> float | None:
+    """Con cuántas veces la carga se doblaría de lado una pared fina comprimida, a ojo. None si no hay nada fino comprimido.
+
+    Euler con la compresión media de cada zona: al promediar en un grosor, la flexión se anula y queda lo que empuja a lo largo. Supone un extremo
+    libre, así que sale por lo bajo; quien lo calcula de verdad es fea.buckling."""
+    a, b, c = (mesh.nodes[mesh.tris[:, k]] for k in range(3))
+    normal = np.cross(b - a, c - a)
+    area, volume = float(np.linalg.norm(normal, axis=1).sum()) / 2, abs(float(np.einsum("ij,ij->", a, normal))) / 6
+    thick = 2 * volume / max(area, 1e-9)
+    used = np.unique(mesh.tets)
+    if thick <= 0 or float(np.ptp(mesh.nodes[used], axis=0).max()) < 8 * thick:
+        return None
+    tree = cKDTree(mesh.nodes[used])
+    some = used[:: max(1, len(used) // 600)]
+    full = tensors(stress)
+    # Tamaño medio de elemento: con una malla gruesa, menos de eso no junta las dos caras
+    reach = max(1.5 * thick, 1.5 * float(np.median(np.linalg.norm(b - a, axis=1))))
+    spots = mesh.nodes[some]
+    for _ in range(2):  # Desde la piel hasta la mitad del grosor: si no, la zona tendría más de un lado que del otro
+        spots = np.array([mesh.nodes[used[near]].mean(axis=0) for near in tree.query_ball_point(spots, reach)])
+    low = np.array([float(np.linalg.eigvalsh(full[used[near]].mean(axis=0))[0]) for near in tree.query_ball_point(spots, reach)])
+    worst = -float(np.percentile(low, 5))
+    if worst <= 0.08 * float(np.percentile(von_mises(stress[used]), 95)):  # Lo que queda de una flexión pura
+        return None
+    where = mesh.nodes[some[low < -0.5 * worst]]
+    long = float(np.linalg.norm(np.ptp(where, axis=0)))
+    return math.pi**2 * young * thick**2 / 12 / (2 * long) ** 2 / worst if long > 8 * thick else None
+
+
 def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, *, quality: str, clipped: bool) -> dict[str, Any]:
     part, mesh, s = doc.parts[study.part], p.mesh, p.setup
     pos = np.array(part.pose.position)
@@ -402,6 +431,12 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         flex = None
     if study.model == "linear" and move.value > 0.05 * extent:
         warnings.append("La pieza se mueve mucho para su tamaño: el cálculo lineal supone movimientos pequeños y aquí exagera o se queda corto. Usa el modelo de deformación grande (large).")
+    sideways = folds(mesh, p.frame.stress, m.young) if m.young and study.model in ("linear", "plastic") else None
+    if sideways is not None and sideways < max(3.0, factor or 0.0):
+        warnings.insert(0, f"Esta pieza es fina y va comprimida: puede doblarse de lado (pandeo) hacia {sideways:.2g} veces la carga, contando a ojo y por lo bajo. "
+                           "Este cálculo no lo mira: hazlo con fea.buckling.")
+    else:
+        sideways = None
     strain = None
     if study.model == "hyperelastic" and p.frame.strain is not None:
         strain = float(np.linalg.eigvalsh(tensors(p.frame.strain))[:, 2].max())
@@ -465,6 +500,7 @@ def summarize(doc: Document, study: Study, geo: Geometry, m: Material, p: Pass, 
         "max_displacement": spot(move, "mm"),
         "strength": {"yield": m.yield_strength, "ultimate": m.ultimate_strength, "basis": basis},
         "factor": _sig(factor, 3) if factor else None, "factor_away": _sig(away_factor, 3) if away_factor and reason else None,
+        **({"may_buckle_at": _sig(sideways, 2)} if sideways is not None else {}),
         "max_stretch_percent": _sig(strain * 100, 3) if strain is not None else None,
         "applied": _round(to_world(part, s.applied), 3), "weight": _sig(s.weight), "reactions": reactions, "equilibrium_error_percent": balance,
         "plastic": plastic, "flex": flex, "layers": layers, "convergence": None, "mesh": msh.summary(mesh), "mesh_error_percent": round(error, 1) if error is not None else None,
@@ -838,6 +874,8 @@ def listing(app: Any) -> list[dict[str, Any]]:
                "factor": s.get("factor"), "stale": stale is not None, "stale_reason": stale}
         if s.get("factor_away"):
             row["factor_away"] = s["factor_away"]
+        if s.get("may_buckle_at"):
+            row["may_buckle_at"] = s["may_buckle_at"]
         if h.get("batch"):
             row["batch"] = h["batch"]
         if kind == "modes":

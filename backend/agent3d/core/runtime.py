@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import memory
 from .bus import Bus
 from .errors import A3DError
 from .events import EventHub
@@ -20,6 +21,7 @@ from .models import Actor, AppState, Document, Session
 from .project import Project, check_document, clone_document
 from .rescue import Rescue
 from .sharing import WHO, Leaves, leaves
+from .shelf import Shelf
 
 log = logging.getLogger("agent3d")
 REPO = Path(__file__).resolve().parents[3]
@@ -48,6 +50,8 @@ class Runtime:
         self.roots = [self.home, (REPO / "examples").resolve(), *(p.resolve() for p in extra)]
         self.hub = EventHub()
         self.jobs = JobManager(self.hub, self.home / "cache")
+        memory.ledger.open(self.home / "cache" / "memoria.json")
+        self.shelf = Shelf(self.home / "cache" / "formas.db")
         self.project = Project()
         self.bus = Bus(self)
         self.guards: list[Callable[[Change], None]] = []  # Miran cada cambio antes de guardarlo y pueden rechazarlo con A3DError
@@ -157,9 +161,7 @@ class Runtime:
             check(actor, WHO.get() if actor == "agent" else None)
         check_document(project.document)
         with self.bus.lock:
-            for job in self.jobs.list():
-                if not job.finished:
-                    self.jobs.cancel(job.id)
+            self.jobs.cancel_calculations()
             project.revision = project.saved_revision = self.project.revision + 1
             project.shared = self.project.shared
             self.project = project
@@ -194,3 +196,4 @@ class Runtime:
             closer()
         self.jobs.shutdown()
         self.rescue.close()
+        self.shelf.close()

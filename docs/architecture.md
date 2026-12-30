@@ -27,6 +27,14 @@
 - En Linux sin pantalla hace falta EGL para dibujar sin navegador. El CI de Windows no tiene OpenGL: las pruebas que dibujan se saltan o lo toleran allí.
 - MCP de Chrome DevTools: abre un Chrome aparte con `--remote-debugging-port=9223 --user-data-dir=<carpeta vacía>` y conéctalo a él. No abras ni copies el perfil personal de nadie.
 
+## Trabajos pesados
+- **Memoria:** un cálculo grande va dentro de `with memory.room(gb, kind="nombre"):` (`core/memory.py`). La primera vez vale tu cálculo; después, lo que midió ese
+  trabajo de verdad. Lo guardado que se puede volver a calcular se apunta en `memory.cleaners` para soltarlo cuando falte sitio.
+- **Lo ya hecho:** `runtime.shelf` guarda en disco lo que cuesta, por el resumen de sus datos. Si la misma entrada pasa a dar otro resultado, cambia el nombre de la clave.
+- **A la vez:** OpenCascade no suelta a Python mientras calcula, así que en hilos no gana: va en otros procesos con `builders.errands` (`plugins/forge/builders.py`).
+  NumPy sí gana con hilos. `scipy.optimize.linprog` no los aguanta: se queda dando vueltas.
+- **Una copia del proyecto para probar:** `ready(app).take(nombre)` y `.give(banco)` (`plugins/team/bench.py`); si queda un trabajo a medias, ciérralo.
+
 ## Avisos en dos idiomas
 El servidor y la IA hablan en español. Con la interfaz en inglés, `src/core/avisos.ts` cambia los avisos al mostrarlos, sin tocar los datos, con la tabla `avisos.en.json`. La tabla se mantiene con `scripts/avisos.py`: `faltan` dice qué textos no tienen traducción. Los textos de la interfaz van aparte, con `t()`.
 

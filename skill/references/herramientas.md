@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 282 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 285 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -642,6 +642,8 @@ Liga dos juntas: mover una mueve la otra, también en la física. Ruedas de 20 y
 - `ratio` (número): Avance de second por cada grado o mm de first; negativo = al revés. null las suelta
 - `kind` (`gear` / `rack` / `screw` / `belt` / `ratio`; por defecto `"ratio"`)
 - `radius` (número; mín. 0): mm, polea de first; solo belt
+- `backlash` (número; mín. 0): Juego total, en lo que mide second; 0 lo quita
+- `loss` (número; de 0 a 0.9): Parte del esfuerzo que se pierde rozando; 0 la quita
 
 `joints({"do": "couple", "first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"})`  
 
@@ -966,7 +968,7 @@ Enseña una simulación al usuario en el visor: reproducir, pausar o ir a un ins
 ### motion_simulate
 *Simular movimiento* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base. Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia: para dejar las piezas donde acabaron usa motion_results(do="apply"). Para ver cómo evoluciona un dato, motion_results(do="series"). `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la junta y no se les calcula choque. `contact_error_mm` es lo que se apartan como mucho las formas de choque prismáticas (mm) y `approximate_contacts` nombra las piezas que siguen con CoACD, sin esa cota. Es una estimación con cuerpos rígidos: orienta el diseño, no lo certifica.
+Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores. Las piezas sin junta caen libres; `anchors` sujeta la base. Da valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through`: parejas que se atravesaron sin frenarse; si hay, el recorrido real acaba ahí. El documento no cambia: para dejar las piezas donde acabaron, motion_results(do="apply"). Cómo evoluciona un dato: motion_results(do="series"). `ignored_contacts`: parejas que ya se tocan en su junta y guía ella. `contact_error_mm`: error de las formas de choque exactas; `approximate_contacts`: piezas sin esa cota. `teeth`: lo que aguantan los dientes. Son cuerpos rígidos: orienta, no certifica.
 
 - `duration` (número; de 0 a 120; por defecto `3.0`): s de tiempo simulado
 - `gravity` (3 × número; por defecto `[0.0, 0.0, -9.81]`): m/s² en el mundo; Z apunta hacia arriba
@@ -2187,6 +2189,7 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
 - `edits` (lista de objeto): Cambios en el texto
   - `old`* (texto): Trozo exacto del texto, que salga una sola vez
   - `new`* (texto)
+  - `piece` (texto): Busca solo dentro de esa `piece`
 - `source` (texto): El texto entero
 - `refresh` (sí/no; por defecto `false`): Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
@@ -2195,6 +2198,19 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
 
 `forge({"do": "edit", "part": "p_1a2b3c4d", "params": {"ancho": 50}})`  
 `forge({"do": "edit", "part": "p_1a2b3c4d", "edits": [{"old": "round 2 mm", "new": "round 3 mm"}]})`  
+
+### forge(do="fix")
+*Reparar lo que no cumple* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Si fallan must, clear, reach o requisitos (checks), busca él solo el menor cambio de medidas con margen que los cumple sin estropear los demás, lo confirma y lo aplica en un paso que se deshace. Úsalo antes de tantear tú. `not_found` = no basta con medidas: cambia el diseño; `moves` dice qué hizo cada una.
+
+- `part` (texto): Una pieza del diseño; vacío si solo hay uno
+- `only` (lista de texto): Medidas que puede mover; vacío = todas las que tienen margen
+- `apply` (sí/no; por defecto `true`): false = solo di el arreglo
+- `minutes` (número; de 0.5 a 60; por defecto `5`)
+
+`forge({"do": "fix"})`  
+`forge({"do": "fix", "only": ["espesor"], "apply": false})`  
 
 ### forge(do="learn")
 *Aprender ForgeDown* · consulta
@@ -2206,12 +2222,32 @@ El lenguaje ForgeDown en una página, o una operación con sus campos, caras y e
 `forge({"do": "learn"})`  
 `forge({"do": "learn", "topic": "hole"})`  
 
+### forge(do="lighten")
+*Aligerar una pieza* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Quita material donde casi no trabaja mientras cumpla los requisitos y no pandee: huecos y grosores. Hace falta un requisito de resistencia (checks). No toca las caras con carga o sujeción.
+
+- `part` (texto): Una pieza del diseño; vacío si solo hay uno
+- `only` (lista de texto): Medidas a adelgazar; vacío = los grosores
+- `apply` (sí/no; por defecto `true`): false = solo di el arreglo
+- `minutes` (número; de 0.5 a 60; por defecto `8`)
+- `holes` (sí/no; por defecto `true`): false = solo grosores
+- `rib` (número; de 1 a 50; por defecto `4`): mm mínimos entre huecos
+- `style` (`organic` / `round`; por defecto `"organic"`): Curvas suaves o agujeros redondos
+- `closed` (sí/no; por defecto `false`): Huecos ciegos
+- `ribs` (número; de 0 a 60; por defecto `0`): mm que pueden sobresalir los nervios
+
+`forge({"do": "lighten"})`  
+`forge({"do": "lighten", "rib": 5, "apply": false})`  
+
 ### forge(do="read")
 *Leer un diseño* · consulta
 
 El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado. Si es de un conjunto, da también las demás piezas y sus uniones; clear y reach no se recorren al leer, solo al crear, editar o probar.
 
 - `part`* (texto)
+- `piece` (texto): Solo esa `piece` del texto y lo que la coloca o une
+- `whole` (sí/no; por defecto `false`): Todo el texto aunque sea largo; si no, un diseño grande da su índice
 - `faces` (sí/no; por defecto `false`): Da también el id de cada cara, para medir o anotar
 
 `forge({"do": "read", "part": "p_1a2b3c4d"})`  
@@ -2709,6 +2745,19 @@ Quita del proyecto las piezas de una probeta. Lo que se anotó con ella se conse
 
 - `coupon`* (texto)
 
+
+### fits(do="stack")
+*Sumar tolerancias de todo el mecanismo* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+¿Entra todo a la vez si cada pieza sale con su error? Mira la cadena completa, no pareja a pareja. `assembles_percent` = conjuntos de cada cien que montarían; `margin_mm` y `worst_margin_mm` = hueco que sobra por lado sin errores y en el peor caso (negativo: falta). `extra_clearance_mm` = cuánto abrir los ajustes de `critical_fits` para que monten el 95 %, el 99 % o siempre. `drivers` = qué medida manda. `gears` = hueco (`gap`) que necesita cada rueda para no trabarse. No cambia nada.
+
+- `parts` (lista de texto): Vacío = todo el conjunto
+- `position` (número; de 0 a 2): ± mm con que sale el sitio de un agujero en lo que fabricas; vacío = según cómo se hace
+- `size` (número; de 0 a 2): ± mm con que sale un diámetro; vacío = igual
+- `count` (entero; de 40 a 2000; por defecto `300`): Conjuntos sorteados
+
+`fits({"do": "stack"})`  
+`fits({"do": "stack", "position": 0.2, "size": 0.1})`  
 
 ## Impresión 3D
 

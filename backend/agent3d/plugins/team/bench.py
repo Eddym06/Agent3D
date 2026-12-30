@@ -18,9 +18,11 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import weakref
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.runtime import REPO
 
@@ -35,6 +37,9 @@ JOBS = {"jobs.wait", "jobs.get", "jobs.cancel"}
 MOST = 3  # Cada banco ocupa unos cientos de MB
 IDLE = 600.0  # s sin usarse
 BOOT = 60.0
+WAIT = 90.0  # s que un banco sin nadie espera abierto
+ROOMY = 3.0  # GB libres para poder dejarlo esperando
+_lock = threading.Lock()
 
 
 class Bench:
@@ -55,6 +60,8 @@ class Bench:
     def _boot(self) -> None:
         if self.proc and self.proc.poll() is None:
             return
+        with memory.room(0.6, hint="Cierra otros programas y repite: la copia de pruebas es otro Agent3D."):
+            pass
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
@@ -84,6 +91,10 @@ class Bench:
         except OSError as exc:
             self.on = False
             raise A3DError("bench_failed", "Se perdió tu banco de pruebas.", hint="Vuelve a encender.") from exc
+
+    def fetch(self, path: str) -> bytes:
+        with urllib.request.urlopen(self.url + path, timeout=60) as r:  # noqa: S310
+            return bytes(r.read())
 
     def load(self) -> None:
         """Copia el proyecto tal como está ahora y lo abre en el banco."""
@@ -115,6 +126,19 @@ class Bench:
             out["result"]["bench"] = {"url": self.url, "note": "Es tu banco: una copia del proyecto de ahora mismo. No para a nadie ni cambia el proyecto. Si cambias el diseño, vuelve a encender."}
         return out
 
+    def ask(self, name: str, params: dict[str, Any], check: Callable[[], None]) -> Any:
+        """Un comando en la copia, esperando a su trabajo si lo lanza. `check` corta la espera si se cancela."""
+        out = self._post(f"/api/commands/{name}", {"params": params, "actor": "human", "client": "banco", "confirmed": True}, 900)
+        while out.get("ok") and (job := out.get("job")) and job["status"] in ("queued", "running"):
+            check()
+            out = self._post("/api/commands/jobs.wait", {"params": {"job": job["id"], "timeout": 1}, "actor": "human", "client": "banco"}, 60)
+            if out.get("ok"):
+                out["job"] = out["result"]
+        if (error := out.get("error") or (out.get("job") or {}).get("error")) or not out.get("ok"):
+            error = error or {}
+            raise A3DError(error.get("code", "bench_failed"), error.get("message", "La copia de pruebas no contestó bien."), hint=error.get("hint"))
+        return out["job"]["result"] if out.get("job") else out.get("result")
+
     def close(self) -> None:
         self.on = False
         proc, self.proc = self.proc, None
@@ -128,6 +152,56 @@ class Bench:
                 proc.wait(5)
         with contextlib.suppress(OSError):
             self.file.unlink()
+
+
+class Ready:
+    """Un banco ya abierto que espera un rato al siguiente trabajo: abrir otro Agent3D cuesta más que casi todo lo que luego se le pide."""
+
+    def __init__(self, rt: Runtime) -> None:
+        self.rt, self.lock = rt, threading.Lock()
+        self.bench: Bench | None = None
+        self.timer: threading.Timer | None = None
+        rt.closers.append(self.drop)
+        me = weakref.ref(self)
+        memory.cleaners.append(lambda: (x := me()) is not None and x.drop())
+
+    def _swap(self, bench: Bench | None) -> Bench | None:
+        with self.lock:
+            old, self.bench = self.bench, bench
+            if self.timer is not None:
+                self.timer.cancel()
+            self.timer = None
+            if bench is not None:
+                self.timer = threading.Timer(WAIT, self.drop)
+                self.timer.daemon = True
+                self.timer.start()
+        return old
+
+    def take(self, name: str) -> Bench:
+        if (b := self._swap(None)) is not None:
+            if b.proc is not None and b.proc.poll() is None:
+                b.name = name
+                return b
+            b.close()
+        return Bench(self.rt, name)
+
+    def give(self, bench: Bench) -> None:
+        """Lo deja listo para otro. Con poca memoria se cierra: ocupa medio giga."""
+        left = memory.free()
+        old = self._swap(bench) if left is None or left > ROOMY else bench
+        if old is not None:
+            old.close()
+
+    def drop(self) -> None:
+        if (b := self._swap(None)) is not None:
+            b.close()
+
+
+def ready(rt: Runtime) -> Ready:
+    with _lock:
+        if (out := rt.__dict__.get("_ready_bench")) is None:
+            out = rt.__dict__["_ready_bench"] = Ready(rt)
+        return out
 
 
 class Benches:

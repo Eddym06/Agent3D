@@ -45,6 +45,7 @@ def main() -> None:
     skill.add_argument("--check", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # Si no, el registro se llena de direcciones de descarga larguísimas
 
     if args.cmd == "contracts":
         from .contracts import write_contracts
