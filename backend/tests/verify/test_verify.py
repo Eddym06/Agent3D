@@ -172,3 +172,38 @@ def test_the_ai_gets_equal_findings_in_one_row(rt, add, verify):
     assert len(person["findings"]) == 2
     assert len(ai["findings"]) == 1 and len(ai["findings"][0]["same"]) == 1 and ai["checked"] == 3
     assert rt.bus.execute("verify.run", {"min_clearance": 20}).error["code"] == "params_invalid"
+
+
+def test_bought_parts_and_gear_teeth_do_not_flood_the_report(rt, run):
+    text = """forgedown 1
+assembly "Caja" {
+  material petg
+  piece base "Base" {
+    b = add box [60, 20, 4] at [20, 0, -10]
+    p = add cylinder d 5 mm h 6 mm at [[0, 0, -6], [45, 0, -6]]
+  }
+  piece a "A" { r = add gear module 1.25 mm teeth 18 h 10 mm gap 0.1 mm bore 5.6 mm at [0, 0, 0.2] }
+  piece b "B" { r = add gear module 1.25 mm teeth 54 h 10 mm gap 0.1 mm bore 5.6 mm at [0, 0, 0.2] }
+  piece i "Inserto" { supply buy
+    i = add insert M3 at [0, 0, 0] }
+  place base at [0, 0, 0]
+  place a at [0, 0, 0]
+  mesh m = a.r b.r
+  place i at [20, 30, 0]
+  joint ga = revolute base a on a.r.bore
+  joint gb = revolute base b on b.r.bore
+  couple k = gear ga a.r gb b.r
+}"""
+    run("forge.create", source=text)
+    job = run("verify.run")
+    report = rt.jobs.wait(job.id, 60).result
+    teeth = [f for f in report["findings"] if "engranan" in f["message"]]
+    assert len(teeth) == 1 and teeth[0]["level"] == "low"
+    assert not [f for f in report["findings"] if f["kind"] == "thin_wall"], "la pared de un inserto comprado no es cosa de quien diseña"
+    assert len(report["findings"]) <= 4
+
+
+def test_a_bought_screw_in_its_bought_insert_is_not_a_finding(rt, run):
+    run("forge.create", source='forgedown 1\nassembly "X" {\n  piece i "Inserto" { supply buy\n    i = add insert M3 at [0, 0, 0] }\n'
+        '  piece t "Tornillo" { supply buy\n    t = add screw M3 length 8 mm head flat tapped at [0, 0, 0] }\n  place i at [0, 0, 0]\n  place t at [0, 0, 3 mm]\n  joint f = fixed i t\n}')
+    assert rt.jobs.wait(run("verify.run").id, 60).result["findings"] == []

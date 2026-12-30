@@ -100,6 +100,7 @@ MOTOR. En una unión móvil: motor torque 2 Nm speed 60 deg/s (giros) o motor fo
 ENGRANAR Y COLOCAR. Mesh coloca la pieza B engranada con A, con distancia entre ejes y giro inicial calculados (también corona interior y desplazamiento de perfil):
   mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
   place salida on gear intermedio.pinon with salida.rueda
+El segundo queda en línea con el primero (en X si no lo giras); turn 90 deg lo pone a un lado. create dice en `teeth` cuánto par aguantan.
 Helicoidal: add gear … helix 20 deg; la otra, −20 (corona y piñón, el mismo signo); empuja a lo largo del eje, salvo con herringbone. Cónico: add gear … bevel dientes_de_la_otra [axes 90 deg], con h = largo del diente; mesh junta los vértices.
 ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la primera:
   couple etapa = gear giro1 entrada.rueda giro2 intermedio.grande   // dientes; exterior gira al revés, corona al mismo lado
@@ -161,6 +162,7 @@ Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos c
 BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
 
 TORNILLERÍA. Tornillos, tuercas y arandelas no hace falta importarlos: `add screw M4 length 12 mm head button`, `add nut M4 lock`, `add washer M4`, `add insert M3` (inserto metálico, para `hole M3 insert`). Salen comprados y de acero.
+  El origen de un inserto es su cara de arriba, a ras de la boca, y entra hacia -z: ponlo donde empieza su `hole M3 insert`. Ø × largo: M2 3,2 × 4 · M2.5 y M3 4 × 5,7 · M4 5,6 × 8,1 · M5 6,4 × 9,5.
   piece m4 "Tornillo M4x12" { t = add screw M4 length 12 mm at [0, 0, 0] }   // el origen es donde apoya la cabeza y la caña va hacia -z
   place m4 as m4_a on base.taladro.start …   // o at [x, y, z] con dir hacia donde queda la cabeza; `as` para cada copia
 En un agujero roscado o piloto, más estrecho que la rosca, usa `tapped`: si no, cuenta como choque.
@@ -281,6 +283,22 @@ def describe(e: Entry) -> str:
     return "\n".join([*out, "", "Ejemplo:", *("  " + x for x in e.example.splitlines())])
 
 
+def _hole_sizes() -> str:
+    from ..retouch import build as old
+
+    say = lambda v: f"{v:g}".replace(".", ",")  # noqa: E731
+    rows = [f"  {m}: paso {say(old.SCREWS[m][0])} · tap {say(old.TAP[m])}" + (f" · insert {say(old.INSERT[m][0])}, hondo {say(old.INSERT[m][1] + 1)}" if m in old.INSERT else "")
+            + f" · counterbore {say(old.SCREWS[m][1])}, hondo {say(old.SCREWS[m][2])} · countersink {say(round(2.24 * float(m[1:]) + old.SCREWS[m][0] - float(m[1:]), 2))}" for m in old.SCREWS]
+    return ("\n\nMEDIDAS, en mm de diámetro:\n" + "\n".join(rows)
+            + "\n\nEN LA PARED DE UN CILINDRO (un prisionero en un cubo): sin on, con un punto de la pared y hacia dónde entra. Puede empezar fuera de la pieza y entra donde la encuentra. Así también en una forma esculpida: `at` por fuera de la piel, con dir, y la cabeza queda a ras:\n"
+              "  prisionero = hole M3 tap at [0, radio, z] dir [0, -1, 0] depth 6 mm")
+
+
+MORE = {"hole": _hole_sizes,
+        "gear": lambda: "\n\nEn una helicoidal `module` es el de frente (transversal): el diámetro de paso sigue siendo módulo × dientes. El de catálogo suele ser el normal: "
+                        "para usarlo, module = normal / cos(hélice).\nchamfer 0.4 mm edges rueda.start + rueda.end quita la esquina de los dientes; en una helicoidal, solo en la punta."}
+
+
 def topic(name: str) -> str:
     table = {**OPS, **ASSEMBLY_OPS, **SHAPES, **DRAWS, **SURFS, **SURFACE_SHAPES, **FUNCS}
     if name in ("assembly", "piece", "place", "joint", "fit", "conjuntos"):
@@ -321,7 +339,7 @@ def topic(name: str) -> str:
         return "\n\n".join(describe(e) for e in table.values())
     if name not in table:
         raise A3DError("topic_unknown", f"No hay ayuda de «{name}».{close(name, table)}", status=404, hint=f"Operaciones: {', '.join(OPS)}. Montajes: {', '.join(ASSEMBLY_OPS)}. Formas: {', '.join(SHAPES)}. Dibujos: {', '.join(DRAWS)}. Superficies: {', '.join([*SURFS, *SURFACE_SHAPES])}. Funciones: {', '.join(FUNCS)}.")
-    return describe(table[name])
+    return describe(table[name]) + MORE.get(name, lambda: "")()
 
 
 def reference() -> str:

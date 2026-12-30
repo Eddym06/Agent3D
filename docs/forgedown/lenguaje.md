@@ -44,7 +44,7 @@ Un signo con espacio delante y sin espacio detrás empieza otro término: `by -2
 
 ## Unidades
 - Longitudes y ángulos llevan unidad. Un número suelto es una cantidad o una proporción.
-- `[0, 10, 5] mm` da la unidad a los que no la llevan.
+- Una lista escrita con números sueltos, `[0, 10, 5]`, son milímetros; `[0, 1, 2] cm` da otra unidad a los que no la llevan. Las opciones de `param … of [1, 1.25]` toman la de su valor.
 - Sumar o comparar magnitudes distintas es un error. Multiplicar y dividir las combina: `mm * mm` es un área.
 - Un cero vale en cualquier sitio.
 
@@ -411,6 +411,8 @@ Las dos uniones de un acople por dientes, correa o tornillo salen de la misma pi
 
 Un acople lleva, si se quiere, su juego y sus pérdidas al final: `backlash 0.5 deg` (milímetros si la segunda avanza) o `backlash auto`, que lo saca de la holgura `gap` de los dientes y de la distancia entre ejes, y `loss 0.03`, la parte del esfuerzo que se queda en rozamiento. Sin ellos la física los liga sin juego ni pérdidas, como siempre. `motion.simulate` devuelve en `teeth` lo peor que vieron los dientes de cada pareja: flexión (Lewis), presión entre flancos (Hertz) y calentamiento. Es un borrador para elegir módulo y ancho.
 
+Sin simular nada, `forge.create` y `forge.edit` ya dan en `teeth` el par que aguanta cada pareja en quieto y el de la transmisión entera, y avisan si el motor puede más que los dientes o si una rueda rozaría el aro fijo de un rodamiento.
+
 Se niega un lazo en el que las relaciones no vuelvan al mismo valor: un tren de tres ruedas sí vale, tres ruedas engranadas entre sí en triángulo no. También se niegan ejes no paralelos (salvo los de dos cónicos), hélices que no encajan, módulos o ángulos de presión distintos, dos coronas, dos cremalleras, una corona con cremallera y una relación nula.
 
 **Encajes.** `fit nombre = cara_eje in cara_agujero kind press|snap|turn|slide clearance longitud`. Las dos caras son cilíndricas, de piezas distintas, tienen que estar en el mismo eje y solaparse a lo largo de él. La holgura es **por lado** (radio del agujero menos radio del eje), no puede ser negativa y tiene que ser la que mide de verdad: si el agujero no es el del eje más dos veces la holgura, el encaje se niega. `kind` es el mismo ajuste que usa el proyecto: `press`, `snap`, `turn` o `slide`.
@@ -446,6 +448,7 @@ Se comportan como un subconjunto: se dan las medidas que cambian, sus piezas se 
 | `rueda` | Buje en D con prisionero y neumático de TPU |
 | `caja_electronica` | Caja, tapa y separadores para una placa |
 | `bisagra`, `cierre_presion` | Tres nudillos con un M3 de pasador; pestaña elástica y marco |
+| `bisagra_impresa` | Sale de la impresora ya montada y girando, sin tornillos ni soportes (`print.together`) |
 
 Son geometría para prototipos: no se ha calculado carga, par ni desgaste, ni se han impreso. Un nombre que no existe se niega y dice cuáles hay; un fallo dentro de un componente empieza por `En la biblioteca «nombre»`.
 

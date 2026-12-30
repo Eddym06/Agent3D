@@ -28,7 +28,7 @@ _CONFIRM = {
     "type": "boolean",
     "description": "true solo si el usuario ya aprobó esta acción concreta. Nunca lo decidas por tu cuenta.",
 }
-_LOOK = {"type": "boolean", "description": "true = trae también la imagen del resultado"}
+_LOOK = {"type": "boolean", "description": "true = con una imagen"}
 _AS = {"type": "string"}  # Quién llama, si trabajan varias IA. Se explica una vez, en `team`: aquí se repetiría en cada herramienta
 _KIND = {"query": "consulta", "edit": "cambia el proyecto", "session": "cambia la vista", "control": "acción"}
 MAX_STEPS = 20
@@ -439,6 +439,11 @@ def call_tool(rt: Runtime, name: str, arguments: dict[str, Any], wait: float = 4
     from ..team.plan import slug
 
     who = arguments.get("as")
+    if who is None and name == BATCH and isinstance(steps := arguments.get("steps"), list):  # Puesto dentro de los pasos: si es el mismo en todos, vale
+        said = {args["as"] for x in steps if isinstance(x, dict) and isinstance(args := x.get("args"), dict) and isinstance(args.get("as"), str)}
+        if len(said) > 1:
+            return _fail("params_invalid", "Los pasos de `batch` traen `as` distintos.", "Pon un solo `as` fuera de `steps`.")
+        who = next(iter(said), None)
     if who is not None and (not isinstance(who, str) or not slug(who)):
         return _fail("params_invalid", "`as` es el nombre corto con el que entraste.", "Entra con team.join o quítalo.")
     presence.called(rt)

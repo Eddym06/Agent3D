@@ -26,6 +26,8 @@ from . import contact, fatigue, joined, results, solver, tools
 from . import mesh as msh
 from .study import (
     GRAVITY,
+    Fixture,
+    Load,
     Study,
     activate,
     active_id,
@@ -34,6 +36,7 @@ from .study import (
     get_study,
     layer_normal,
     material_of,
+    spot_key,
     studies,
     tilt,
     to_world,
@@ -78,12 +81,25 @@ def simple(study: Study) -> None:
                        hint="Duplica el estudio, quita `joined` y esas cargas, y repite.")
 
 
+def patch(mesh: msh.TetMesh, item: Fixture | Load, tris: np.ndarray) -> np.ndarray:
+    """Los triángulos de esas caras que toca la condición: todos, o los de su zona."""
+    if not item.near:
+        return tris
+    far = np.linalg.norm(mesh.nodes[tris[:, :3]].mean(axis=1) - np.array(item.near[:3]), axis=1)
+    mine = far <= item.near[3]
+    if not mine.any():
+        if far.min() > item.near[3] + mesh.size:
+            raise A3DError("near_misses", f"La zona de «{item.name}» no toca sus caras: están a {far.min():.0f} mm del punto.", status=422, hint="Acerca el punto de `near` a la superficie o sube el radio.")
+        mine = far == far.min()
+    return tris[mine]
+
+
 def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> Setup:
     index = {f.id: i for i, f in enumerate(geo.faces)}
     rows: dict[int, list[np.ndarray]] = {}
     owners: dict[int, list[str]] = {}
     for fixture in study.fixtures:
-        tris = np.vstack([mesh.face_tris(index[f]) for f in fixture.faces])
+        tris = patch(mesh, fixture, np.vstack([mesh.face_tris(index[f]) for f in fixture.faces]))
         nodes = np.unique(tris)
         if fixture.kind == "fixed":
             for n in nodes.tolist():
@@ -91,6 +107,8 @@ def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> S
         else:
             for f in fixture.faces:  # Cara a cara: en una esquina se suman las direcciones de cada una.
                 own = mesh.face_tris(index[f])
+                if fixture.near and not len(own := own[(own[:, None] == tris[None]).all(axis=2).any(axis=1)]):
+                    continue
                 normal = _node_normals(mesh.nodes, own, geo.faces[index[f]])
                 for n, v in normal.items():
                     rows.setdefault(n, []).append(v)
@@ -101,7 +119,7 @@ def prepare(mesh: msh.TetMesh, geo: Geometry, study: Study, density: float) -> S
     for load in study.loads:
         if load.kind == "clamp":
             continue  # Lo pone contact.bolt, que mira dónde se apoya la cabeza
-        tris = np.vstack([mesh.face_tris(index[f]) for f in load.faces])
+        tris = patch(mesh, load, np.vstack([mesh.face_tris(index[f]) for f in load.faces]))
         if load.kind == "move":
             taken = {int(n) for m in moves for n in m[0]}
             # Se lleva la media de la cara, no cada punto: así puede girar al doblarse la pieza, como empujada por un dedo.
@@ -530,8 +548,8 @@ def design_key(doc: Document, study: Study) -> str:
     part, m = doc.parts.get(study.part), material_of(doc, study)
     layer = layer_normal(doc, study) if part and m else None
     parts = [part.geometry if part else None, m.model_dump(include={"id", "young", "poisson", "yield_strength", "ultimate_strength", "density"}) if m else None,
-             part.density if part and study.gravity else None, study.model, study.gravity, [(f.kind, sorted(f.faces)) for f in study.fixtures],
-             [(x.kind, sorted(x.faces), x.value, x.direction) for x in study.loads], np.round(layer[0], 4).tolist() if layer else None]
+             part.density if part and study.gravity else None, study.model, study.gravity, [(f.kind, sorted(f.faces), *spot_key(f)) for f in study.fixtures],
+             [(x.kind, sorted(x.faces), x.value, x.direction, *spot_key(x)) for x in study.loads], np.round(layer[0], 4).tolist() if layer else None]
     if part and study.joined:
         turn, at = rotation(part.pose.quat).T, np.array(part.pose.position)
         for other in (doc.parts.get(x) for x in study.joined):

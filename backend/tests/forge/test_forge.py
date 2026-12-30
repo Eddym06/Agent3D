@@ -96,7 +96,7 @@ def test_errors_say_the_line_and_come_together():
 
 def test_units_are_never_guessed():
     assert volume("b = add box [4 cm, 1 inch, 10 mm] at [0, 0, 0]") == pytest.approx(40 * 25.4 * 10)
-    assert "le falta la unidad" in fails("b = add box [40, 30, 10] at [0, 0, 0]").message
+    assert "le falta la unidad" in fails("b = add cylinder d 40 h 10 mm at [0, 0, 0]").message
     assert "sumar" in fails(BLOCK + "let a = 5 mm + 3").message
     assert "quítasela al divisor" in fails("b = add cylinder d 5 mm h 20 mm / 2 mm at [0, 0, 0]").hint
     assert "un ángulo" in fails(BLOCK + "c = cut box [5, 5, 5] mm on b.top turn 30 mm").message

@@ -302,3 +302,12 @@ def test_the_same_robot_with_one_and_with_three(count):
     assert out["rechazos"].get("not_yours", 0) == (1 if count == 3 else 0)
     json.dumps(out)
 
+
+
+def test_the_name_inside_the_steps_of_a_batch_counts(crew, rt):
+    from agent3d.plugins.agent.tools import call_tool
+
+    steps = [{"tool": "groups", "args": {"do": "create", "name": "g", "as": "ana"}}, {"tool": "project_get_state", "args": {"as": "ana"}}]
+    assert call_tool(rt, "batch", {"steps": steps})["ok"]
+    steps[1]["args"]["as"] = "luis"
+    assert call_tool(rt, "batch", {"steps": steps})["error"]["code"] == "params_invalid"

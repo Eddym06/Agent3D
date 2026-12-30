@@ -69,7 +69,11 @@ def crossings(v: np.ndarray, t: np.ndarray) -> int:
     tree, most = cKDTree(mid), float(np.percentile(reach, 97))
     pairs = tree.query_pairs(2 * most, output_type="ndarray")
     big = [(i, j) for i in np.flatnonzero(reach > most) for j in tree.query_ball_point(mid[i], reach[i] + reach.max()) if j != i]
-    pairs = np.vstack([pairs, np.array(big).reshape(-1, 2)]).astype(int)
+    # Por trozos: una pieza de copias trae decenas de millones de parejas y juntas pedirían varios GB
+    return sum(_through(tri, t, mid, reach, x[k:k + 2_000_000].astype(int)) for x in (pairs, np.array(big).reshape(-1, 2)) for k in range(0, len(x), 2_000_000))
+
+
+def _through(tri: np.ndarray, t: np.ndarray, mid: np.ndarray, reach: np.ndarray, pairs: np.ndarray) -> int:
     pairs = pairs[np.linalg.norm(mid[pairs[:, 0]] - mid[pairs[:, 1]], axis=1) < reach[pairs[:, 0]] + reach[pairs[:, 1]]]
     shared = (t[pairs[:, 0]][:, :, None] == t[pairs[:, 1]][:, None, :]).any(axis=(1, 2))
     pairs = np.vstack([pairs[~shared], pairs[~shared][:, ::-1]])

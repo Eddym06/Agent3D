@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-from build123d import Shape
+from build123d import Axis, Face, Location, Plane, Shape, Solid, Vector, Wire
 from nanocct.BRepFilletAPI import BRepFilletAPI_MakeChamfer, BRepFilletAPI_MakeFillet
 from nanocct.BRepOffsetAPI import BRepOffsetAPI_DraftAngle, BRepOffsetAPI_MakeThickSolid
 from nanocct.gp import gp_Dir, gp_Pln, gp_Pnt
@@ -14,7 +14,7 @@ from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from ....core.errors import A3DError
 from ...retouch import solid
 from .. import bind as b
-from ..body import Body, Root, adopt, center, volume
+from ..body import Body, Root, adopt, center, combine, named, volume
 from ..engine import Engine
 from ..evaluate import Wrong
 from ..registry import Field, op
@@ -24,11 +24,54 @@ EDGES = [Field("size", "size", "Radio, o lado del chaflán", True, bare=True), F
          Field("convex", "flag", "Solo las que sobresalen"), Field("concave", "flag", "Solo los rincones"), Field("fitting", "flag", "Donde quepa: deja vivas las aristas que no lo admiten y dice cuáles")]
 
 
+def _bevel_teeth(e: Engine, step: str, size: float, edges: list[Any]) -> list[Any]:
+    """Los dientes de una rueda helicoidal no admiten el chaflán arista por arista: OpenCascade se queda minutos en sus flancos. Se les quita la esquina de
+    la punta torneándola a 45°, que es como se hace en un taller. Devuelve las aristas que quedan por achaflanar."""
+    for gear in e.out.gears:
+        if gear.kind != "wheel" or abs(gear.helix) < 1e-9:
+            continue
+        tip, root = gear.module * (gear.teeth / 2 + 1 + gear.shift), gear.module * (gear.teeth / 2 - 1.25 + gear.shift)
+        for raw in gear.frames:
+            frame = np.array(raw, float).reshape(4, 4)
+            back = np.linalg.inv(frame)
+            ends: dict[float, list[Any]] = {}
+            for x in edges:
+                spots = np.array([[*x.position_at(t), 1.0] for t in (0.0, 0.5, 1.0)]) @ back.T
+                z = float(spots[0, 2])
+                if np.ptp(spots[:, 2]) < 1e-4 and min(abs(abs(z) - gear.height), abs(z)) < 1e-4 and np.linalg.norm(spots[:, :2], axis=1).min() > 0.97 * root:
+                    ends.setdefault(round(z, 3), []).append(x)
+            for z, mine in ends.items():
+                if size >= min(tip - root, gear.height / 2):
+                    raise Wrong("ese chaflán es más grande que el diente.", f"Usa menos de {min(tip - root, gear.height / 2):g} mm.".replace(".", ","))
+                far = z if abs(z) > 1e-6 else next((v for v in (gear.height, -gear.height) if e.body.shape.is_inside(tuple((frame @ [0.98 * root, 0, v / 2, 1])[:3]))), gear.height)
+                way = (-1.0 if far > 0 else 1.0) if abs(z) > 1e-6 else (1.0 if far > 0 else -1.0)  # Hacia dentro de la rueda
+                over = 0.05
+                corners = [(tip - size, 0, z), (tip + over, 0, z), (tip + over, 0, z + way * (size + over))]
+                ring = Solid.revolve(Face(Wire.make_polygon([Vector(*c) for c in corners])), 360, Axis.Z)
+                ring = ring.moved(Location(Plane(origin=tuple(frame[:3, 3]), x_dir=tuple(frame[:3, 0]), z_dir=tuple(frame[:3, 2]))))
+                cut = combine("cut", e.body, named(ring, step, "new"))
+                if cut is None or cut.shape is None:
+                    raise Wrong("ese chaflán no sale en los dientes.", "Prueba con una medida menor.")
+                e.body = cut
+                edges = [x for x in edges if x not in mine]
+            if ends:
+                e.notes.append(f"{step}: en los dientes helicoidales el chaflán va solo en la punta, torneado a 45°.")
+    return edges
+
+
 def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
     e.need(word)
     if a.convex and a.concave:
         raise Wrong("convex y concave no van juntos.")
     edges = e.edges(a.edges, "convex" if a.convex else "concave" if a.concave else None)
+    total = len(edges)
+    if word == "chamfer" and any(abs(g.helix) > 1e-9 for g in e.out.gears):
+        edges = _bevel_teeth(e, step, a.size, edges)
+        if not edges:
+            return f"Chaflán de {a.size:g} mm en la punta de los dientes".replace(".", ",")
+        if len(edges) < total:  # Al tornear los dientes la pieza es otra: se buscan las mismas aristas en ella
+            spots = [tuple(x.position_at(0.5)) for x in edges]
+            edges = [x for x in e.body.shape.edges() if any(sum((u - v) ** 2 for u, v in zip(tuple(x.position_at(0.5)), s, strict=True)) < 1e-8 for s in spots)]
     try:
         job = tool(e.body.shape.wrapped)
         for x in edges:
@@ -54,7 +97,8 @@ def _soften(e: Engine, step: str, a: Any, tool: Any, word: str) -> str:
                     raise A3DError(error.code, error.message, status=error.status, details=error.details, hint=f"{error.hint or ''} Con «fitting» al final de la línea se hacen las que lo admiten.".strip()) from None
                 raise
     e.body = adopt(e.body, shape, step, *([job] if job else []))
-    return f"{'Chaflán' if word == 'chamfer' else 'Redondeo'} de {a.size:g} mm en {len(edges)} {'arista' if len(edges) == 1 else 'aristas'}".replace(".", ",")
+    turned = "en la punta de todos los dientes y " if len(edges) < total else ""
+    return f"{'Chaflán' if word == 'chamfer' else 'Redondeo'} de {a.size:g} mm {turned}en {len(edges)} {'arista' if len(edges) == 1 else 'aristas'}".replace(".", ",")
 
 
 def _edge_names(e: Engine, edges: list[Any]) -> list[str]:

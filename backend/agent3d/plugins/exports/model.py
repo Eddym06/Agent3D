@@ -86,6 +86,9 @@ def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
         raise A3DError("nothing_to_export", "Ninguna pieza elegida se pudo convertir en malla.", status=422,
                        hint="Revisa `skipped`: la geometría falta o no se puede mallar. Exporta un STEP o prueba otra tolerancia.", details=details)
     alone = p.format == "stl" and not p.merge
+    tied = _tied(ctx, [part.id for part, _ in ready]) if p.on_bed else []
+    if tied and p.format == "3mf":
+        warnings.append("Hay piezas que se imprimen montadas: algunos laminadores separan las de un 3MF. En STL van juntas en un solo archivo.")
     if p.on_bed:
         poses = _on_bed(ctx, [part.id for part, _ in ready], alone)
         chosen_pose = ctx.doc.ext.get("print", {}).get("quat", {})
@@ -95,7 +98,7 @@ def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
     base = p.name or (ready[0][0].name if len(ready) == 1 else ctx.doc.name)
     files: list[dict[str, Any]] = []
     if p.format == "stl":
-        groups: list[list[tuple[Part, dict[str, Any]]]] = [[item] for item in ready] if alone else [ready]
+        groups: list[list[tuple[Part, dict[str, Any]]]] = _apart(ready, tied) if alone else [ready]
         for group in groups:
             vertices, triangles = [], []
             offset = 0
@@ -122,12 +125,29 @@ def export_model(ctx: Context, p: ModelParams) -> dict[str, Any]:
     return out
 
 
+def _tied(ctx: Context, ids: list[str]) -> list[list[str]]:
+    """Los mecanismos que se imprimen ya montados (print.together)."""
+    from ..print import together
+
+    return [g["parts"] for g in together.groups(ctx.doc, ids)]
+
+
+def _apart(ready: list[tuple[Part, dict[str, Any]]], tied: list[list[str]]) -> list[list[tuple[Part, dict[str, Any]]]]:
+    """Un archivo por pieza, salvo las que se imprimen montadas, que van en el mismo."""
+    whole = {pid: n for n, g in enumerate(tied) for pid in g}
+    out: dict[Any, list[tuple[Part, dict[str, Any]]]] = {}
+    for item in ready:
+        out.setdefault(whole.get(item[0].id, item[0].id), []).append(item)
+    return list(out.values())
+
+
 def _on_bed(ctx: Context, ids: list[str], alone: bool) -> dict[str, Pose]:
     """Dónde va cada pieza sobre la cama: cada una centrada en su archivo, o repartidas si comparten uno."""
     from ..print import LayoutParams, layout
 
     out: dict[str, Pose] = {}
-    for group in [[pid] for pid in ids] if alone else [ids]:
+    tied = _tied(ctx, ids)
+    for group in [*tied, *([pid] for pid in ids if not any(pid in g for g in tied))] if alone else [ids]:
         out |= {pid: Pose(**pose) for pid, pose in layout(ctx, LayoutParams(parts=group))["poses"].items()}
     return out
 

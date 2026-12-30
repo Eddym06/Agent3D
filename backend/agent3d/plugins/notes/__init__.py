@@ -101,7 +101,7 @@ def _scene_image(ctx: Context, view: SavedView) -> Image.Image:
     doc = ctx.doc.model_copy()
     doc.parts = {k: (p.model_copy(update={"visible": False}) if k in view.hidden else p) for k, p in ctx.doc.parts.items()}
     h = 800
-    pixels = render(doc, ctx.geometry, view.camera, min(max(round(h * view.aspect), 320), 1600), h, set())
+    pixels = render(doc, ctx.geometry, view.camera, min(max(round(h * view.aspect), 320), 1600), h, set(), view.section)
     return Image.fromarray(pixels)
 
 

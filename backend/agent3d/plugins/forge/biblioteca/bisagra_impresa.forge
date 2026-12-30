@@ -1,0 +1,45 @@
+forgedown 1
+// @título: Bisagra que se imprime ya montada, sin tornillos ni soportes
+// @imprime: Tal cual, abierta y plana, las dos hojas a la vez: print.together con las dos piezas y después print.slice sin soportes. PETG o PLA.
+// @tornillos: Ninguno para el eje, que son conos de la propia hoja fija. Cuatro M4 avellanados para fijar las hojas.
+// @montaje: Sale montada. Despégala entera de la cama y dóblala con cuidado la primera vez: suelta los hilos que haya entre nudillos.
+// @caras: hoja_fija.placa.bottom, hoja_movil.placa.bottom (apoyos), taladros de cada hoja en anclajes.side.
+// @nota: Gira de 0 (abierta, plana) a 180 grados (cerrada). Si sale pegada, sube la holgura; si baila, bájala. Los conos sujetan la hoja móvil por los dos lados: no se desmonta.
+assembly "Bisagra impresa montada" {
+  material petg
+  param largo   = 40 mm in 30..80 "Largo de la bisagra"
+  param ala     = 22 mm in 18..40 "Ancho de cada hoja"
+  param grueso  = 4.6 mm in 4.5..6 "Grosor de las hojas (y radio de los nudillos)"
+  param holgura = 0.45 mm in 0.35..0.6 "Hueco entre las dos hojas"
+
+  let r      = grueso
+  let tercio = largo/3
+  let libre  = r + 0.6 mm
+  let cono   = r - 1.4 mm
+  let hueco  = 1.4142*holgura
+  let y_torn = ala - 6 mm
+
+  piece hoja_fija "Hoja fija" {
+    placa     = add box [largo, ala - libre, grueso] at [0, -(ala + libre)/2, 0]
+    canto     = round 3 mm edges placa.left & placa.front + placa.right & placa.front
+    puente_a  = add box [tercio, libre, grueso] at [-largo/2 + tercio/2, -libre/2, 0]
+    puente_b  = add box [tercio, libre, grueso] at [largo/2 - tercio/2, -libre/2, 0]
+    nudillo_a = add cylinder d 2*r h tercio at [-largo/2, 0, grueso] dir x
+    nudillo_b = add cylinder d 2*r h tercio at [largo/2 - tercio, 0, grueso] dir x
+    punta_a   = add cone d 2*cono d2 1 mm h cono - 0.5 mm at [-largo/2 + tercio, 0, grueso] dir x
+    punta_b   = add cone d 2*cono d2 1 mm h cono - 0.5 mm at [largo/2 - tercio, 0, grueso] dir -x
+    anclajes  = hole M4 on placa.end at [[-largo/2 + 8 mm, -y_torn + (ala + libre)/2], [largo/2 - 8 mm, -y_torn + (ala + libre)/2]] countersink
+  }
+  piece hoja_movil "Hoja móvil" {
+    placa    = add box [largo, ala - libre, grueso] at [0, (ala + libre)/2, 0]
+    canto    = round 3 mm edges placa.left & placa.back + placa.right & placa.back
+    puente   = add box [tercio - 2*holgura, libre, grueso] at [0, libre/2, 0]
+    nudillo  = add cylinder d 2*r h tercio - 2*holgura at [-tercio/2 + holgura, 0, grueso] dir x
+    copa_a   = cut cone d 2*(cono + hueco) d2 1 mm h cono + hueco - 0.5 mm at [-tercio/2, 0, grueso] dir x
+    copa_b   = cut cone d 2*(cono + hueco) d2 1 mm h cono + hueco - 0.5 mm at [tercio/2, 0, grueso] dir -x
+    anclajes = hole M4 on placa.end at [[-largo/2 + 8 mm, y_torn - (ala + libre)/2], [largo/2 - 8 mm, y_torn - (ala + libre)/2]] countersink
+  }
+  place hoja_fija at [0, 0, 0]
+  place hoja_movil at [0, 0, 0]
+  joint giro = revolute hoja_fija hoja_movil axis x at [0, 0, grueso] limits 0 deg to 180 deg
+}

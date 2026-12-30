@@ -30,7 +30,7 @@ from . import fast, modal, solver, tools
 from . import mesh as msh
 from .buckling import _material_factor
 from .run import Quality, Setup, _mesh, _sig, analyse, check_held, prepare, simple, von_mises
-from .study import get_study, layer_normal, material_of, studies, to_world, usable
+from .study import get_study, layer_normal, material_of, spot_key, studies, to_world, usable
 
 ABSOLUTE_ZERO = -273.15
 
@@ -378,8 +378,8 @@ def design_key_for(doc: Document, definition: dict[str, Any]) -> str | None:
     rows = [part.geometry, material.id, material.young, material.poisson, material.yield_strength, material.ultimate_strength,
             material.density, props, definition.get("ambient"), heat,
             study.model if study else None, study.gravity if study else None,
-            [(f.kind, tuple(sorted(f.faces))) for f in study.fixtures] if study else None,
-            [(x.kind, tuple(sorted(x.faces)), x.value, x.direction) for x in study.loads] if study else None]
+            [(f.kind, tuple(sorted(f.faces)), *spot_key(f)) for f in study.fixtures] if study else None,
+            [(x.kind, tuple(sorted(x.faces)), x.value, x.direction, *spot_key(x)) for x in study.loads] if study else None]
     return sha256(repr(rows).encode()).hexdigest()[:16]
 
 

@@ -161,7 +161,7 @@ def test_mcp_over_http(prensa, monkeypatch):
     import socket
 
     import uvicorn
-    monkeypatch.setattr("agent3d.plugins.agent.capture.render", lambda doc, store, cam, w, h, hl: np.zeros((h, w, 3), np.uint8))
+    monkeypatch.setattr("agent3d.plugins.agent.capture.render", lambda doc, store, cam, w, h, hl, cut=None: np.zeros((h, w, 3), np.uint8))
     from mcp.client.session import ClientSession
     from mcp.client.streamable_http import streamable_http_client
 
@@ -384,3 +384,23 @@ def test_the_first_look_at_something_new_is_never_an_empty_grid(rt, run):
     out = call_tool(rt, "agent_look", {"width": 200, "height": 160})
     skip_without_gl(out)
     assert "reframed" in json.dumps(out["result"], ensure_ascii=False), out
+
+
+def test_without_a_browser_the_image_shows_the_cut(rt, run):
+    """Una esfera naranja escondida en una caja: solo se ve cortando."""
+    from agent3d.plugins.agent import capture
+
+    run("forge.create", source='forgedown 1\nassembly "X" {\n  piece caja "Caja" {\n    color "#2060a0"\n    c = add box [40, 40, 40] at [0, 0, 0]\n    q = cut sphere d 30 mm at [0, 0, 20]\n  }\n'
+        '  piece bola "Bola" {\n    color "#ff8000"\n    s = add sphere d 20 mm at [0, 0, 20]\n  }\n  place caja at [0, 0, 0]\n  place bola at [0, 0, 0]\n}')
+
+    def orange() -> int:
+        shot = run("agent.look", camera={"position": [120, 0, 20], "target": [0, 0, 20], "fov": 30}, width=320, height=240)
+        with Image.open(capture.image_path(rt, shot["image"]["id"])) as im:
+            rgb = np.asarray(im.convert("RGB")).astype(int)
+        return int(((rgb[..., 0] > 120) & (rgb[..., 2] < 80)).sum())
+
+    assert orange() == 0
+    run("view.section", axis="x", offset=0)
+    assert orange() > 1000
+    run("view.section", axis="x", offset=0, flip=True)
+    assert orange() == 0, "por detrás la caja la tapa"
