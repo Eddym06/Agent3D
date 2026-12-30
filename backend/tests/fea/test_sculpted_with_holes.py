@@ -59,3 +59,25 @@ def test_a_mesh_solved_at_normal_quality_answers_its_requirement():
     from agent3d.plugins.checks import _counts
 
     assert _counts({"draft": True, "quality": "normal"}) and not _counts({"draft": True, "quality": "draft"}) and _counts({"draft": False, "quality": "normal"})
+
+
+def test_a_hole_started_outside_finds_the_skin_and_sinks_the_whole_head():
+    from agent3d.plugins.forge import engine
+
+    text = """forgedown 1
+part "Bulto" {{
+  b = blob ellipsoid [60, 60, 40] at [0, 0, 0]
+  base = cut box [80, 80, 40] at [0, 0, -40]
+  t = hole M4 countersink at [{x}, 0, 60] dir [0, 0, -1]
+}}"""
+    out = engine.make(text.format(x=0))
+    skin = float(next(n for n in out.notes if "entra en la piel" in n).split("[")[1].split("]")[0].split(",")[-1])
+    rim = 9.46 / 2  # Una elipse de 30 × 20: a esa distancia del centro la piel ha bajado un poco
+    assert skin == pytest.approx(20 * (1 - (rim / 30) ** 2) ** 0.5, abs=0.15)
+    shape = out.body.shape
+    assert not shape.inside(np.array([rim - 0.3, 0, skin + 0.1])) and shape.inside(np.array([rim + 0.4, 0, skin - 0.3]))
+    # En una ladera, el lado bajo manda y arriba no queda techo
+    tilted = engine.make(text.format(x=14))
+    low = float(next(n for n in tilted.notes if "entra en la piel" in n).split("[")[1].split("]")[0].split(",")[-1])
+    assert low == pytest.approx(20 * (1 - ((14 + rim) / 30) ** 2) ** 0.5, abs=0.2)
+    assert not tilted.body.shape.inside(np.array([14 - rim + 0.4, 0, low + 0.5]))

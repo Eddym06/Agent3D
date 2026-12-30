@@ -6,7 +6,7 @@ import math
 from typing import Any
 
 import numpy as np
-from build123d import Shape, Solid, Vector
+from build123d import Plane, Shape, Solid, Vector
 from nanocct.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
 from ...retouch import build as old
@@ -84,6 +84,18 @@ def keep(e: Engine, step: str, a: Any, shape: Entry) -> str:
     return _solid(e, step, a, shape, "keep")
 
 
+def _skin(shape: Any, at: np.ndarray, into: np.ndarray, center: float, radius: float) -> tuple[float, float]:
+    """Hasta dónde entrar en una piel curva para que la boca entera quede dentro: el punto más hondo de su borde, y cuánto material asoma por encima."""
+    side = np.cross(into, np.eye(3)[int(np.abs(into).argmin())])
+    side /= np.linalg.norm(side)
+    other, deep, high = np.cross(into, side), center, center
+    for w in np.linspace(0, 2 * math.pi, 16, endpoint=False):
+        rim = [t for t in shape.crossings(at + radius * (math.cos(w) * side + math.sin(w) * other), into) if t > 0]
+        if rim and min(rim) - center < 2 * radius:  # Si no, ese lado cae fuera de la pieza
+            deep, high = max(deep, min(rim)), min(high, min(rim))
+    return deep, deep - high
+
+
 @op("hole", "Agujero. M4 = de paso, el tornillo entra holgado; M4 tap = para roscarle el tornillo; o un diámetro. Sin `depth` atraviesa la primera pared", [
     Field("d", "bore", "M4 (paso holgado) o un diámetro", True, bare=True), *PLACE[:3], Field("depth", "size", "Hondura"), Field("all", "flag", "Atraviesa todas las paredes, no solo la primera"),
     Field("tap", "flag", "Diámetro para roscar"), Field("insert", "flag", "Para inserto térmico"), Field("nut", "flag", "Con hueco para la tuerca en la entrada"),
@@ -121,13 +133,18 @@ def hole(e: Engine, step: str, a: Any) -> str:
     bodies = []
     for m in where:
         at, into = m[:3, 3], -m[:3, 2] if on_face else m[:3, 2]
+        above = 0.0
         marks = e.body.shape.crossings(at, into) if e.body.mesh else solid.crossings(e.body.shape, at, into)
         if a.all and marks:
             marks = [*[t for t in marks if t < -1e-2], max(marks)]
-        if not on_face and not a.all and marks and min(marks) > 1e-2 and not e.body.mesh:  # Empieza fuera de la pieza: el taladro entra donde la encuentra
+        if not on_face and not a.all and marks and min(marks) > 1e-2:  # Empieza fuera de la pieza: el taladro entra donde la encuentra
+            first, above = _skin(e.body.shape, at, into, min(marks), (seat[1] if seat else size) / 2) if e.body.mesh else (min(marks), 0.0)
             m = m.copy()
-            m[:3, 3] = at = at + into * min(marks)
-            marks = [t - min(marks) for t in marks]
+            m[:3, 3] = at = at + into * first
+            marks = [t - first for t in marks]
+            if e.body.mesh:
+                entry = np.linalg.inv(e.local)[:3] @ [*at, 1]
+                e.notes.append(f"«{step}» entra en la piel en [{', '.join(f'{round(float(x), 2) + 0.0:g}' for x in entry)}] mm.")
         try:
             inside = e.body.shape.inside if e.body.mesh else lambda p: solid.inside(e.body.shape, p)
             tools, _, out = solid.drill(marks, inside(at + into * 1e-2), at, into, size, depth, seat)
@@ -142,6 +159,9 @@ def hole(e: Engine, step: str, a: Any) -> str:
             return ["end"] if not through_ and float(np.array(tuple(f.normal_at())) @ axis) > 0.9 else ["mouth"]
 
         parts = [named(tools[0], step, label), *(named(t, step, "seat") for t in tools[1:])]
+        if above:  # Lo que la piel sube por un lado de la boca
+            lid = Solid.make_cylinder((seat[1] if seat else size) / 2, above + 0.5, Plane(origin=tuple(at), z_dir=tuple(-into)))
+            parts.append(named(lid, step, "seat" if seat else "side"))
         if how == "nut":
             across, thick = old.NUT[a.d]
             pocket = Solid.extrude(old.outline(old._polygon(6, across + 0.3)), Vector(0, 0, thick + 0.3))

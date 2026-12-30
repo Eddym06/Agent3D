@@ -290,7 +290,7 @@ def _hole_sizes() -> str:
     rows = [f"  {m}: paso {say(old.SCREWS[m][0])} · tap {say(old.TAP[m])}" + (f" · insert {say(old.INSERT[m][0])}, hondo {say(old.INSERT[m][1] + 1)}" if m in old.INSERT else "")
             + f" · counterbore {say(old.SCREWS[m][1])}, hondo {say(old.SCREWS[m][2])} · countersink {say(round(2.24 * float(m[1:]) + old.SCREWS[m][0] - float(m[1:]), 2))}" for m in old.SCREWS]
     return ("\n\nMEDIDAS, en mm de diámetro:\n" + "\n".join(rows)
-            + "\n\nEN LA PARED DE UN CILINDRO (un prisionero en un cubo): sin on, con un punto de la pared y hacia dónde entra. Puede empezar fuera de la pieza:\n"
+            + "\n\nEN LA PARED DE UN CILINDRO (un prisionero en un cubo): sin on, con un punto de la pared y hacia dónde entra. Puede empezar fuera de la pieza y entra donde la encuentra. Así también en una forma esculpida: `at` por fuera de la piel, con dir, y la cabeza queda a ras:\n"
               "  prisionero = hole M3 tap at [0, radio, z] dir [0, -1, 0] depth 6 mm")
 
 
