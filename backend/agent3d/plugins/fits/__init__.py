@@ -18,7 +18,7 @@ from ...core.models import Document, Group, Model, Part, Pose
 from ...core.project import new_id
 from ..assembly.bounds import world_bounds
 from ..verify.gaps import Gap, Shapes, between, cylinder_gaps
-from . import coupon, printing
+from . import coupon, printing, stack
 
 Kind = Literal["press", "snap", "turn", "slide"]
 NAMES = {"press": "presión", "snap": "clic", "turn": "giro", "slide": "deslizamiento"}
@@ -317,6 +317,36 @@ def check(ctx: Context, p: CheckParams) -> dict[str, Any]:
         if p.in_place and gaps:
             welded += printing.welded(ctx, shapes, a, b, gaps, p.layer_height)
     return {"fits": rows, "without_fit": empty, **({"printed": printed} if p.warp else {}), **({"welded": welded} if p.in_place else {}), "note": "La holgura es la del diseño. La pieza impresa sale algo distinta: por eso manda la probeta."}
+
+
+class StackParams(Params):
+    parts: list[str] = Field([], description="Vacío = todo el conjunto")
+    position: float | None = Field(None, ge=0, le=2, description="± mm con que sale el sitio de un agujero en lo que fabricas; vacío = según cómo se hace")
+    size: float | None = Field(None, ge=0, le=2, description="± mm con que sale un diámetro; vacío = igual")
+    count: int = Field(300, ge=40, le=2000, description="Conjuntos sorteados")
+
+
+STACK_NOTE = ("Borrador: solo cuenta ejes en agujeros, con errores que dependen de tu máquina. Mide una pieza tuya y da position y size. "
+              "No cuenta apoyos entre caras planas, piezas curvadas ni lo que se dobla al apretar.")
+
+
+@command("fits.stack", "Sumar tolerancias de todo el mecanismo", kind="control", job=True, targets=lambda p: p.parts, examples=[{}, {"position": 0.2, "size": 0.1}])
+def stack_(ctx: Context, p: StackParams) -> dict[str, Any]:
+    """¿Entra todo a la vez si cada pieza sale con su error? Mira la cadena completa, no pareja a pareja. `assembles_percent` = conjuntos de cada cien que
+    montarían; `margin_mm` y `worst_margin_mm` = hueco que sobra por lado sin errores y en el peor caso (negativo: falta). `extra_clearance_mm` = cuánto
+    abrir los ajustes de `critical_fits` para que monten el 95 %, el 99 % o siempre. `drivers` = qué medida manda. `gears` = hueco (`gap`) que necesita
+    cada rueda para no trabarse. No cambia nada."""
+    for pid in p.parts:
+        ctx.part(pid)
+
+    def tick(f: float) -> None:
+        ctx.job.check()
+        ctx.job.progress(f, "Sumando tolerancias")
+
+    out = stack.study(ctx.doc, ctx.geometry, set(p.parts) or None, {"position": p.position, "size": p.size}, p.count, tick)
+    if not out["chains"]:
+        raise A3DError("no_fits", "No hay ejes dentro de agujeros con los que sumar tolerancias.", status=422, hint="Los ajustes se buscan entre cilindros con el mismo eje y menos de 1 mm de hueco por lado.")
+    return {**out, "assumed": {k: {"position_mm": v[0], "diameter_mm": v[1]} for k, v in stack.MADE.items()}, "draft": True, "note": STACK_NOTE}
 
 
 def _other(part: Part) -> bool:

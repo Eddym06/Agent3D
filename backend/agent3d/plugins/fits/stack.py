@@ -27,7 +27,7 @@ from ...core.project import clone_document
 from ..assembly.bounds import world_bounds
 from ..verify.gaps import Shapes, cylinder_gaps
 
-SIDES = 16  # Lados del polígono, por dentro del círculo, con el que se escribe «no más lejos que la holgura»
+SIDES = 16  # Lados del polígono con el que se escribe «no más lejos que la holgura»: en sus esquinas deja pasar un 2 % de más
 REACH = 1.0  # mm por lado: más hueco que esto no es un ajuste
 GIVE = 0.15  # Lo que cede, por lado, un ajuste a presión o una rosca antes de contar como que no entra
 BUDGET = 25.0  # Segundos de sorteo
@@ -84,7 +84,7 @@ def tolerance(part: Part, given: dict[str, float | None]) -> tuple[float, float,
     way = part.supply or ("print" if part.material is None or family(part.material) in PRINTED else "make")
     spot, size = MADE[way]
     if way != "buy":
-        spot, size = given.get("position") or spot, given.get("size") or size
+        spot, size = (spot if (v := given.get("position")) is None else v), (size if (v := given.get("size")) is None else v)
     return spot, size, way
 
 
@@ -161,7 +161,6 @@ def _write(doc: Document, store: GeometryStore, fits: list[Fit], given: dict[str
     index = {p: 6 * i for i, p in enumerate(parts)}
     slack = 6 * len(parts)
     angles = 2 * math.pi * np.arange(SIDES) / SIDES
-    inner = math.cos(math.pi / SIDES)
     r_, c_, v_, base = [], [], [], []
     er, ec, ev = [], [], []
     for f in fits:
@@ -181,7 +180,7 @@ def _write(doc: Document, store: GeometryStore, fits: list[Fit], given: dict[str
                 r_.append(row)
                 c_.append(slack)
                 v_.append(-1.0)
-                base.append((GIVE if f.tight else f.play) * inner - float(d @ f.off))
+                base.append((GIVE if f.tight else f.play) - float(d @ f.off))
                 for k, sign in zip(f.spot_of, (-1.0, 1.0), strict=True):
                     er += [row, row]
                     ec += [k, k + 1]
@@ -189,7 +188,7 @@ def _write(doc: Document, store: GeometryStore, fits: list[Fit], given: dict[str
                 if not f.tight:  # El error es de diámetro: por lado, la mitad
                     er += [row, row]
                     ec += [*f.size_of]
-                    ev += [-inner / 2, inner / 2]
+                    ev += [-0.5, 0.5]
     rows = csr_matrix(coo_matrix((v_, (r_, c_)), shape=(len(base), slack + 1)))
     errors = coo_matrix((ev, (er, ec)), shape=(len(base), len(limits))).toarray()
     return Chain(parts, fits, rows, np.array(base), errors, np.array(limits), names, centers)
