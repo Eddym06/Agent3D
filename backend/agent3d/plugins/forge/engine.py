@@ -497,8 +497,11 @@ class Engine:
                 spot = center + base[:3, 0] * q[0] + base[:3, 1] * q[1]
             else:
                 spot = self.p(q)
-                if center is not None:
-                    spot = spot - n * float((spot - center) @ n)
+                if on_face:  # Sobre una cara, el punto se lleva a ella; en un plano, [x, y, z] es ese punto
+                    off = float((spot - center) @ n)
+                    spot = spot - n * off
+                    if abs(off) > 0.01:
+                        self.notes.append(f"Un punto dado en `at` quedaba a {abs(off):.4g} mm de «{a.on.text}» y se llevó a esa cara. Para separarla: `lift`.")
             out.append((spot, n))
         if len(out) > MAX_COPIES:
             raise Wrong(f"son {len(out)} copias: el máximo es {MAX_COPIES}.")

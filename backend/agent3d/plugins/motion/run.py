@@ -170,12 +170,16 @@ def missed(doc: Document, motors: dict[str, Motor], signals: dict[str, tuple[np.
         got, unit = float(rec.series[-1, where[key]]), rec.channels[where[key]]["unit"]
         if key == "velocity" and j.limits:
             value, slack = float(rec.series[-1, where["value"]]), 0.01 * max(j.limits.upper - j.limits.lower, 1e-6)
-            if value <= j.limits.lower + slack or value >= j.limits.upper - slack:
-                continue  # Llegó a su tope: pararse ahí es lo correcto
+            if (goal < 0 and value <= j.limits.lower + slack) or (goal > 0 and value >= j.limits.upper - slack):
+                continue  # Llegó al tope hacia el que empuja: pararse ahí es lo correcto
         if abs(got - goal) > max(0.1 * abs(goal), 0.5):
             what = "velocidad" if key == "velocity" else "posición"
-            out.append(f"El motor de «{j.name}» no alcanzó su objetivo de {what}: acabó en {got:.3g} {unit} y se pedían {goal:.3g}. "
-                       "Lo frenan el rozamiento o un choque, o le falta fuerza o tiempo.")
+            used = float(rec.peaks[where["motor"]]) if "motor" in where else 0.0
+            if motor.max_force and abs(used) < 0.95 * motor.max_force:
+                why = f"Usó como mucho {abs(used):.3g} de {motor.max_force:g} {rec.channels[where['motor']]['unit'].replace('*', '·')}: no le falta fuerza, sino tiempo, o cede por la rigidez o el freno puestos a mano."
+            else:
+                why = "Lo frenan el rozamiento o un choque, o le falta fuerza o tiempo."
+            out.append(f"El motor de «{j.name}» no alcanzó su objetivo de {what}: acabó en {got:.3g} {unit} y se pedían {goal:.3g}. {why}")
     return out
 
 

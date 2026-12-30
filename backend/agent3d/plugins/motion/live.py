@@ -210,6 +210,7 @@ class Live:
         a = self.jm[jid].actuator
         self.b.model.actuator_gainprm[a, 0] = 0
         self.b.model.actuator_biasprm[a, :3] = 0
+        self.b.steady.drop(jid)
         self.b.data.ctrl[a] = 0
         self.drives.pop(jid, None)
 
@@ -219,7 +220,8 @@ class Live:
         a, value = jm.actuator, float(d.qpos[jm.qpos[0]])
         m.actuator_gaintype[a], m.actuator_biastype[a] = mujoco.mjtGain.mjGAIN_FIXED, mujoco.mjtBias.mjBIAS_AFFINE
         m.actuator_gainprm[a, 0] = kp
-        m.actuator_biasprm[a, :3] = [0, -kp, -kv]
+        m.actuator_biasprm[a, 1:3] = [-kp, -kv]  # El primero lo lleva `steady`: si ya aguantaba una carga, la sigue aguantando
+        self.b.steady.add(jid, effort < 1e8)
         m.actuator_forcelimited[a], m.actuator_forcerange[a] = 1, [-effort, effort]
         old = self.drives.get(jid)
         old = old if old and math.isfinite(old.goal) else None
@@ -249,6 +251,8 @@ class Live:
         m.actuator_gaintype[a], m.actuator_biastype[a] = mujoco.mjtGain.mjGAIN_FIXED, mujoco.mjtBias.mjBIAS_AFFINE
         m.actuator_gainprm[a, 0] = kv
         m.actuator_biasprm[a, :3] = [0, 0, -kv]
+        if slope is None:
+            self.b.steady.add(jid, effort < 1e8)
         m.actuator_forcelimited[a], m.actuator_forcerange[a] = 1, [-effort, effort]
         self.b.data.ctrl[a] = speed
 
@@ -272,6 +276,8 @@ class Live:
             m.actuator_biasprm[a, :3] = [0, 0, -kv if speed else 0]
             m.actuator_forcelimited[a], m.actuator_forcerange[a] = 1, [-effort, effort]
             self.b.data.ctrl[a] = motor.target * (unit if speed else 1.0)
+            if speed and motor.damping is None:
+                self.b.steady.add(jid, effort < 1e8)
 
     # --- Bucle ------------------------------------------------------------------------------
 

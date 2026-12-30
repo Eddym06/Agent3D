@@ -74,6 +74,77 @@ class Coupling:
     pitch: float
 
 
+CATCH_UP = 0.01  # s que tarda un motor en compensar lo que no se sabe de antemano (rozamiento, choques, lo que empuja otro motor)
+
+
+class Steady:
+    """Hace que cada motor cumpla lo pedido con carga encima, como el controlador de un servo de verdad.
+
+    La ganancia sola sale de la inercia: con piezas ligeras es tan blanda que un peso de nada se lo lleva, por mucha fuerza que le sobre.
+    Aquí el motor suma lo que ya se sabe que le empuja (peso, cargas) y, si tiene un esfuerzo máximo, va midiendo lo que le falta.
+    Va en el término constante del motor, así que el tope de esfuerzo sigue mandando."""
+
+    def __init__(self, b: Built, full: np.ndarray) -> None:
+        m, nv = b.model, b.model.nv
+        self.dt = float(m.opt.timestep)
+        self.at = {jm.joint.id: jm for jm in b.joints}
+        self.row = {jid: i for i, jid in enumerate(self.at)}
+        self.on: dict[int, tuple[int, int, bool]] = {}  # actuador -> fila, grado de libertad, si tiene tope de esfuerzo
+        seen = moved_inertia(b, full)
+        unit = lambda k: math.radians(1) if DOFS[self.at[k].joint.type][0] == "r" else MM  # noqa: E731
+        self.pull, self.inertia = np.zeros((len(self.at), nv)), np.ones(len(self.at))
+        rest = np.zeros((1, nv))
+        for jid, i in self.row.items():
+            dof = self.at[jid].dof[0]
+            self.pull[i, dof] = 1.0
+            for o, r in chain(b.mech.doc, jid).items():
+                if o in self.at:
+                    self.pull[i, self.at[o].dof[0]] = r * unit(o) / unit(jid)
+            # Si la base también se mueve, el motor nota menos inercia que la de su pieza.
+            unitary = np.zeros((1, nv))
+            unitary[0, dof] = 1.0
+            mujoco.mj_solveM(m, b.data, rest, unitary)
+            free = 1 / max(float(rest[0, dof]), 1e-12)
+            self.inertia[i] = seen[jid] * min(1.0, free / max(float(full[dof, dof]), 1e-9))
+        self.extra = np.zeros(len(self.at))
+        self._pack()
+
+    def _pack(self) -> None:
+        self.act = np.array(list(self.on), int)
+        rows = np.array([v[0] for v in self.on.values()], int)
+        self.dof, self.limited = np.array([v[1] for v in self.on.values()], int), np.array([v[2] for v in self.on.values()], bool)
+        self.rows, self.w, self.mass = rows, self.pull[rows], self.inertia[rows]
+
+    def add(self, jid: str, limited: bool) -> None:
+        jm = self.at[jid]
+        new = self.row[jid], jm.dof[0], limited
+        if self.on.get(jm.actuator) != new:
+            self.on[jm.actuator] = new
+            self.extra[self.row[jid]] = 0.0
+            self._pack()
+
+    def drop(self, jid: str) -> None:
+        if self.on.pop(self.at[jid].actuator, None) is not None:
+            self._pack()
+
+    def start(self, m: mujoco.MjModel, d: mujoco.MjData) -> None:
+        """Al empezar ya aguanta lo que tiene encima."""
+        if len(self.act):
+            mujoco.mj_forward(m, d)
+            m.actuator_biasprm[self.act, 0] = -(self.w @ (d.qfrc_smooth - d.qfrc_actuator))
+
+    def after(self, m: mujoco.MjModel, d: mujoco.MjData) -> None:
+        if not len(self.act):
+            return
+        known = self.w @ (d.qfrc_smooth - d.qfrc_actuator)
+        missing = d.actuator_force[self.act] + known - self.mass * d.qacc[self.dof]
+        extra = self.extra[self.rows]
+        extra = np.where(self.limited, extra + min(0.5, self.dt / CATCH_UP) * (missing - extra), 0.0)
+        if np.isfinite(extra).all() and np.isfinite(known).all():
+            self.extra[self.rows] = extra
+            m.actuator_biasprm[self.act, 0] = extra - known
+
+
 @dataclass
 class Built:
     model: mujoco.MjModel
@@ -96,6 +167,7 @@ class Built:
     spec: mujoco.MjSpec | None = None
     threads: int = 0  # entre cuántos se reparte el cálculo de cada paso
     losses: list[tuple[str, int, float, float]] = field(default_factory=list)  # acople, grado de libertad, parte que se pierde y rozamiento propio de su junta
+    steady: Steady | None = None  # los motores que compensan su carga
     near: nearby.Nearby | None = None  # en conjuntos grandes, quien elige qué parejas se miran
     false_start: set[str] = field(default_factory=set)  # piezas cuyas formas simplificadas empiezan metidas en otra que en realidad no tocan
 
@@ -112,6 +184,8 @@ class Built:
             if "out of memory" not in str(exc):
                 raise
             raise nearby.too_many(self.data.ncon, "contactos") from exc
+        if self.steady is not None:
+            self.steady.after(self.model, self.data)
         for tid, dof, part, own in self.losses:
             # Lo que rozan los dientes crece con lo que se empujan: como rozamiento seco en la junta que recibe, que también frena parado.
             self.model.dof_frictionloss[dof] = own + part * abs(self.tie_force(tid))
@@ -937,6 +1011,7 @@ def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
     seen = moved_inertia(b, full)
     at = {jm.joint.id: jm for jm in b.joints}
     unit = lambda k: math.radians(1) if DOFS[at[k].joint.type][0] == "r" else MM  # noqa: E731
+    b.steady = Steady(b, full)
     for jm in b.joints:
         if jm.actuator < 0:
             continue
@@ -962,3 +1037,6 @@ def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
         else:
             model.actuator_gainprm[a, 0] = 1.0
         model.actuator_biasprm[a, :3] = [0, -kp, -kv]
+        # Con la rigidez o el freno puestos a mano, se quiere un motor que ceda justo eso.
+        if (motor.kind == "position" and motor.stiffness is None) or (motor.kind == "velocity" and motor.damping is None):
+            b.steady.add(jm.joint.id, motor.max_force is not None)

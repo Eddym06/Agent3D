@@ -29,6 +29,7 @@ SLOW = {"gear": 12.0, "thread": 10.0, "text": 8.0, "loft": 4.0, "coil": 8.0, "sw
 SCULPT = 60.0
 STEP = 0.012  # Segundos de un paso sencillo
 COLD, WARM = 2.5, 0.35  # Desde cuántos segundos de trabajo compensa, sin ayudantes abiertos y con ellos
+PATIENCE = 120.0  # Segundos sin respuesta para dar por colgado a un ayudante: lo suyo se hace en casa
 EACH = 0.35  # GB que ocupa cada ayudante
 MAX = min(4, max(1, (os.cpu_count() or 2) // 4))
 
@@ -212,16 +213,19 @@ class Crew:
         try:
             proc = pool.take()
             if not getattr(proc, "a3d_ready", False):
-                pickle.load(proc.stdout)  # noqa: S301 - Avisa de que ya ha arrancado; hasta entonces no se le aparta nada
+                with pool.watch(proc, PATIENCE):
+                    pickle.load(proc.stdout)  # noqa: S301 - Avisa de que ya ha arrancado; hasta entonces no se le aparta nada
                 proc.a3d_ready = True
             while True:
                 while len(sent) < 2 and (names := self._next()):  # Uno en marcha y otro esperando: así no se queda parado
                     sent.append(names)
-                    pickle.dump([self.tasks[n] for n in names], proc.stdin, protocol=5)
-                    proc.stdin.flush()
+                    with pool.watch(proc, PATIENCE):
+                        pickle.dump([self.tasks[n] for n in names], proc.stdin, protocol=5)
+                        proc.stdin.flush()
                 if not sent:
                     break
-                got = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
+                with pool.watch(proc, PATIENCE):
+                    got = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
                 for n, one in zip(sent[0], got, strict=True):
                     if one is not None:
                         parts, firm = one
@@ -363,7 +367,8 @@ def _errands(pool: Any, target: str, items: list[Any], seconds: float, many: int
         try:
             proc = pool.take()
             if not getattr(proc, "a3d_ready", False):
-                pickle.load(proc.stdout)  # noqa: S301 - avisa de que ya ha arrancado
+                with pool.watch(proc, PATIENCE):
+                    pickle.load(proc.stdout)  # noqa: S301 - avisa de que ya ha arrancado
                 proc.a3d_ready = True
             while True:
                 try:
@@ -371,9 +376,10 @@ def _errands(pool: Any, target: str, items: list[Any], seconds: float, many: int
                 except IndexError:
                     break
                 try:
-                    pickle.dump((target, [items[i] for i in mine]), proc.stdin, protocol=5)
-                    proc.stdin.flush()
-                    got = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
+                    with pool.watch(proc, PATIENCE + 20 * seconds * len(mine)):
+                        pickle.dump((target, [items[i] for i in mine]), proc.stdin, protocol=5)
+                        proc.stdin.flush()
+                        got = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
                 except Exception:
                     out.put([(i, None) for i in mine])
                     raise

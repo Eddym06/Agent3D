@@ -320,6 +320,11 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
     mark = 0
     if d.ncon > CROWD:
         b.share(HANDS)
+    if b.steady is not None:
+        for act, ts, vs in signals:
+            d.ctrl[act] = np.interp(0.0, ts, vs)
+        _push(b, plan, 0.0)
+        b.steady.start(m, d)
     size = max(float(m.stat.extent), 0.01)
     # Cálculo limpio en el instante t para guardar fuerzas y aceleraciones: tras mj_step, qvel ya es el del paso siguiente
     # y rnePostConstraint daría un par algo desfasado. Se rehace el forward en el mismo MjData y se devuelve la integración a su sitio.
@@ -342,15 +347,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
         t = step * dt
         for act, ts, vs in signals:
             d.ctrl[act] = np.interp(t, ts, vs)
-        if plan.loads:
-            d.xfrc_applied[:] = 0
-            for load in plan.loads:
-                if load.start <= t <= load.end:
-                    body = b.part_body[load.part]
-                    r = d.xmat[body].reshape(3, 3)
-                    point = d.xpos[body] + r @ ((b.part_offset[load.part] + rot(b.part_quat[load.part]) @ load.at) * MM)
-                    d.xfrc_applied[body, :3] += load.force
-                    d.xfrc_applied[body, 3:] += load.torque + np.cross(point - d.xipos[body], load.force)
+        _push(b, plan, t)
         qpos, qvel = d.qpos.copy(), d.qvel.copy()
         if step < steps:
             b.step()
@@ -421,6 +418,21 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
                   contact_frames,
                   [{"part": int(x.part), "force": x.force.tolist(), "torque": x.torque.tolist(),
                     "at": x.at.tolist(), "start": float(x.start), "end": float(x.end)} for x in plan.loads], efforts)
+
+
+def _push(b: Built, plan: Plan, t: float) -> None:
+    """Las cargas externas de este instante."""
+    if not plan.loads:
+        return
+    d = b.data
+    d.xfrc_applied[:] = 0
+    for load in plan.loads:
+        if load.start <= t <= load.end:
+            body = b.part_body[load.part]
+            r = d.xmat[body].reshape(3, 3)
+            point = d.xpos[body] + r @ ((b.part_offset[load.part] + rot(b.part_quat[load.part]) @ load.at) * MM)
+            d.xfrc_applied[body, :3] += load.force
+            d.xfrc_applied[body, 3:] += load.torque + np.cross(point - d.xipos[body], load.force)
 
 
 def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float) -> None:

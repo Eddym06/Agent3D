@@ -68,6 +68,7 @@ def test_partitions_made_by_helpers_are_the_ones_made_here(add, rt, monkeypatch,
 
     def made(folder, helped):
         monkeypatch.setenv("AGENT3D_BUILDERS", "1" if helped else "0")
+        monkeypatch.setattr("agent3d.plugins.forge.builders.MAX", 2)  # También en un equipo de pocos núcleos
         monkeypatch.setattr("agent3d.plugins.forge.builders.COLD", 0.0)
         monkeypatch.setattr("agent3d.plugins.forge.builders.WARM", 0.0)
         rt.jobs.cache_dir = tmp_path / folder
