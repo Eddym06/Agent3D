@@ -20,6 +20,7 @@ import math
 import struct
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any
 
@@ -313,6 +314,7 @@ class GeometryStore:
 
     def __init__(self) -> None:
         from collections import OrderedDict
+        self._mine = uuid.uuid4().hex  # Con qué almacén se registró una forma: no se guarda el almacén, que lo mantendría vivo
         self._shapes: dict[str, Shape] = {}
         self._meta: dict[str, Geometry] = {}
         self._meshes: OrderedDict[tuple[str, str], MeshData] = OrderedDict()
@@ -340,7 +342,7 @@ class GeometryStore:
         with self._lock:
             # La misma forma vuelve en cada cambio de un conjunto, una por pieza que sigue igual: ya se sabe cuál es.
             kept = shape.__dict__.get("_a3d_geometry")
-            if meta is None and kept is not None and kept[0] is shape.wrapped and self._shapes.get(kept[1]) is shape:
+            if meta is None and kept is not None and kept[0] is shape.wrapped and kept[2] == self._mine and kept[1] in self._meta:
                 self._seen[kept[1]] = time.monotonic()
                 return self._meta[kept[1]]
             ready = shape.__dict__.get("_a3d_ready") if meta is None else None
@@ -364,6 +366,11 @@ class GeometryStore:
             else:
                 key = repr([(f.id, round(f.area, 3)) for f in table]).encode()
                 gid = "g_" + hashlib.sha1(key).hexdigest()[:10]
+                area = ready["area"] if ready else float(shape.area)
+                # Medido queda: si se guarda en disco o vuelve con otro objeto, no se repite. La malla no, que ocupa.
+                mesh = ready.get("mesh") if ready else None
+                shape.__dict__["_a3d_ready"] = (shape.wrapped, {"faces": table, "masses": masses, "area": area})
+                shape.__dict__["_a3d_geometry"] = (shape.wrapped, gid, self._mine)
                 if gid in self._meta:
                     self._seen[gid] = time.monotonic()
                     return self._meta[gid]
@@ -373,18 +380,17 @@ class GeometryStore:
                 bbox_min=_vec(box.min),
                 bbox_max=_vec(box.max),
                 volume=max(volume, 0.0),
-                area=ready["area"] if ready else float(shape.area),
+                area=float(shape.area) if meta else area,
                 center_of_mass=com,  # type: ignore[arg-type]
                 solids=len(masses),
                 faces=table,
             )
             self._shapes[gid] = shape
-            shape.__dict__["_a3d_geometry"] = (shape.wrapped, gid)
+            shape.__dict__["_a3d_geometry"] = (shape.wrapped, gid, self._mine)
             self._seen[gid] = time.monotonic()
             self._meta[gid] = geometry
-            if ready:
-                self._store_mesh((gid, "normal"), ready["mesh"])
-                del shape.__dict__["_a3d_ready"]
+            if not meta and mesh is not None:
+                self._store_mesh((gid, "normal"), mesh)
             geometry.triangles = len(self.mesh(gid).triangles)
             return geometry
 
@@ -392,7 +398,7 @@ class GeometryStore:
         """Pone en su sitio una geometría que ya se midió en este equipo. Solo para lo que guardó `pack`."""
         with self._lock:
             self._shapes[meta.id], self._meta[meta.id] = shape, meta
-            shape.__dict__["_a3d_geometry"] = (shape.wrapped, meta.id)
+            shape.__dict__["_a3d_geometry"] = (shape.wrapped, meta.id, self._mine)
             self._seen[meta.id] = time.monotonic()
             self._store_mesh((meta.id, "normal"), mesh)
             return meta

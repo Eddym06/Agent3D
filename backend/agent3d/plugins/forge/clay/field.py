@@ -22,8 +22,10 @@ from scipy.interpolate import PchipInterpolator
 from scipy.spatial import cKDTree
 
 Field = Callable[[np.ndarray], np.ndarray]
-WORKERS = min(6, os.cpu_count() or 1)  # Trozos que se calculan a la vez
-CHUNK = 6000  # Puntos que se calculan juntos: vecinos, para saltarse enteras las masas que les quedan lejos
+WORKERS = min(4, os.cpu_count() or 1)  # Trozos que se calculan a la vez
+# Puntos que se calculan juntos: vecinos, para saltarse enteras las masas que les quedan lejos. Con trozos pequeños los hilos se pasan el rato
+# esperando el candado de Python: con 6000 y seis hilos iba más lento que con uno solo.
+CHUNK = 16000
 
 
 def smin(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
@@ -840,7 +842,7 @@ class Clay:
         order = np.lexsort((key[:, 2], key[:, 1], key[:, 0]))
         out = np.empty(len(p))
         parts = [order[i : i + CHUNK] for i in range(0, len(p), CHUNK)]
-        if len(parts) < 4:
+        if len(parts) < 2 or WORKERS < 2:
             for part in parts:
                 out[part] = self._upto(len(self.nodes), p[part], margin)
             return out

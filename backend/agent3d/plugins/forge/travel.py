@@ -533,7 +533,7 @@ class Recent:
 
 MESHES = Recent(300)
 FINES = Recent(100)
-FINE = 0.01  # mm
+FINE, FINER = 0.01, 0.003  # mm: con la segunda se ve una holgura de 0,02 mm, la de unos engranajes ajustados
 BOXES = Recent(600)
 CLEARS = Recent(60)
 
@@ -551,11 +551,15 @@ def mesh_of(shape: Any) -> Mesh:
 
 
 def fine_mesh_of(shape: Any) -> Mesh:
-    """La misma malla a una centésima de la forma exacta: para dos piezas tan juntas que con la de siempre no se sabe si se tocan."""
+    """La misma malla mucho más cerca de la forma exacta: para dos piezas tan juntas que con la de siempre no se sabe si se tocan.
+    Una forma muy curva se queda a una centésima: más fina serían cientos de miles de triángulos."""
     usual = mesh_of(shape)
-    if usual.error <= FINE:
+    if usual.error <= FINE or not usual.plain:
         return usual
-    return FINES.get(id(shape)) or FINES.put(id(shape), _new_mesh(shape, FINE), [shape])
+    if (known := FINES.get(id(shape))) is not None:
+        return known
+    mesh = _new_mesh(shape, FINER if len(usual.triangles) < 15_000 else FINE)
+    return FINES.put(id(shape), mesh, [shape])
 
 
 def _weld(vertices: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

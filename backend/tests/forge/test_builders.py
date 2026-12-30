@@ -1,5 +1,6 @@
 """Las piezas hechas en otros procesos son las mismas que hechas aquí, con los mismos nombres y los mismos errores."""
 
+import numpy as np
 import pytest
 
 from agent3d.core.errors import A3DError
@@ -92,3 +93,41 @@ def test_little_work_stays_here(monkeypatch):
     monkeypatch.setattr(builders, "HELPERS", None)
     engine.make(design(3), cache=engine.Cache())
     assert builders.HELPERS is None
+
+
+SCULPTED = """forgedown 1
+assembly "Dos bolas" {
+  piece base "Base" { b = add box [80, 40, 4] mm at [0, 0, 0] }
+  piece una "Una" { c = blob sphere d 20 mm at [0, 0, 0]
+    d = blob sphere d 14 mm at [0, 0, 11 mm] soft 3 mm }
+  piece otra "Otra" { c = blob sphere d 18 mm at [0, 0, 0]
+    h = cut cylinder d 4 mm h 40 mm at [0, 0, -20 mm] }
+  place base at [0, 0, 0]
+  place una at [-20, 0, 20] mm
+  place otra at [20, 0, 20] mm
+}"""
+
+
+def test_sculpted_pieces_travel_whole(monkeypatch, eager, tmp_path):
+    """Una pieza de malla vuelve de otro proceso, y del disco, triángulo a triángulo igual."""
+    from agent3d.core.shelf import Shelf
+    from agent3d.plugins.forge.ops import sculpt
+
+    expected = alone(monkeypatch, SCULPTED)
+    arrays = {p.name: p.body.shape.arrays for p in expected.pieces if p.body.mesh}
+    assert set(arrays) == {"una", "otra"}
+
+    def check(out):
+        assert seen(out) == seen(expected)
+        for p in out.pieces:
+            if p.body.mesh:
+                assert all(np.array_equal(a, b) for a, b in zip(p.body.shape.arrays, arrays[p.name], strict=True))
+
+    shelf = Shelf(tmp_path / "f.db")
+    for _ in range(2):
+        cache = engine.Cache()
+        cache.shelf = shelf
+        sculpt._MADE.clear()
+        check(engine.make(SCULPTED, cache=cache))
+        shelf.flush()
+    shelf.close()

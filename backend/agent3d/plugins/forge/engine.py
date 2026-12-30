@@ -2787,7 +2787,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations.sort(key=lambda x: x[0])
     if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
         travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
-    crew = builders.share(program, block.pieces, common_scope.values, common_settings, cache or CACHE) if original is None else None
+    crew = builders.share(program, block.pieces, common_scope.values, common_settings, cache or CACHE, quick) if original is None else None
     bad: list[A3DError] = []  # Lo que falla en cada pieza se dice junto
     lost: set[str] = set()
     for line, decl_kind, item in declarations:

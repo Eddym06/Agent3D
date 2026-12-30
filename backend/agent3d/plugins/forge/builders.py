@@ -24,6 +24,7 @@ from typing import Any
 log = logging.getLogger("agent3d.forge")
 HERE = Path(__file__).resolve()
 SLOW = {"gear": 12.0, "thread": 10.0, "text": 8.0, "loft": 4.0, "coil": 8.0, "sweep": 4.0, "tube": 3.0, "round": 2.0, "hole": 2.0, "relief": 8.0, "insert": 6.0}  # En pasos sencillos
+SCULPT = 60.0
 STEP = 0.012  # Segundos de un paso sencillo
 COLD, WARM = 2.5, 0.35  # Desde cuántos segundos de trabajo compensa, sin ayudantes abiertos y con ellos
 EACH = 0.35  # GB que ocupa cada ayudante
@@ -97,6 +98,7 @@ def unpack(got: tuple[bytes, bytes]) -> Any:
 
 # --- El disco ---------------------------------------------------------------------------------------
 
+CLAY = "barro"  # Con esta clave viajan las formas esculpidas ya trianguladas
 DEAR = 0.25  # Segundos: un paso más barato se repite antes que ir al disco
 
 
@@ -214,11 +216,12 @@ class Crew:
                 if not sent:
                     break
                 got = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
-                for n, parts in zip(sent[0], got, strict=True):
-                    if parts is not None:
+                for n, one in zip(sent[0], got, strict=True):
+                    if one is not None:
+                        parts, firm = one
                         _take_in(self.cache, parts)
                         self.made += 1
-                        if self.cache.shelf is not None:
+                        if firm and self.cache.shelf is not None:
                             self.cache.shelf.put(self.names[n], _glue(parts))
                     self.done[n].set()
                 sent.popleft()
@@ -255,8 +258,6 @@ class Crew:
     def _keep(self) -> None:
         """Las que se hicieron aquí también van al disco, sin hacer esperar a nadie."""
         for name, keys in self.here.items():
-            if self.names[name] in self.cache.shelf:
-                continue
             with self.cache.lock:
                 states = {k: self.cache.data[k] for k in keys if k in self.cache.data}
             try:
@@ -268,11 +269,16 @@ class Crew:
 
 
 def _take_in(cache: Any, parts: tuple[bytes, bytes]) -> None:
-    for key, state in unpack(parts).items():
+    states = unpack(parts)
+    if made := states.pop(CLAY, None):
+        from .ops import sculpt
+
+        sculpt.remember(made)
+    for key, state in states.items():
         cache.put(key, state, fresh=True)
 
 
-def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dict[str, str], cache: Any) -> Crew | None:
+def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dict[str, str], cache: Any, quick: bool = False) -> Crew | None:
     """Reparte las piezas que no dependen de otras, si compensa. None si es más rápido hacerlas aquí."""
     if MAX < 2 or os.environ.get("AGENT3D_BUILDERS") == "0" or len(pieces) < 3:
         return None
@@ -282,11 +288,12 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
 
     alone = {k: v for k, v in program.components.items()}
     inside = {w for b in alone.values() for w in _words(b)}
-    never = ({"import", "blob", "carve"} | set(SCULPTS) | set(ASSEMBLY_OPS)) - {"mount"}  # Miran otra pieza o dan una malla
+    never = ({"import"} | set(ASSEMBLY_OPS)) - {"mount"}  # Miran otra pieza
     if inside & never:
         return None
     tasks: OrderedDict[str, Any] = OrderedDict()
     names: dict[str, str] = {}
+    costs: dict[str, float] = {}
     work, heaviest = 0.0, 0.0
     shown = repr((sorted(settings.items()), sorted((k, v.text or repr(v)) for k, v in alone.items())))
     for block in pieces:
@@ -300,16 +307,21 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
             continue
         cache.seen.add(key)
         if cache.shelf is not None:
-            names[block.name] = name = cache.shelf.name("piece", key)
+            names[block.name] = cache.shelf.name("piece", key)
+        cost = STEP * sum(SLOW.get(w, SCULPT if w in SCULPTS else 1.0) for w in words) * (1 + len(inside))
+        costs[block.name] = cost
+        work, heaviest = work + cost, max(heaviest, cost)
+        tasks[block.name] = (alone, block, mine, settings, quick or not set(words) & set(SCULPTS))
+    if cache.shelf is not None and tasks:
+        there = cache.shelf.known(list(names.values()))
+        for name in [n for n in tasks if names[n] in there]:
             try:
-                if (raw := cache.shelf.get(name)) is not None:
+                if (raw := cache.shelf.get(names[name])) is not None:
                     _take_in(cache, _cut(raw))
-                    continue
+                    work -= costs[name]
+                    del tasks[name]
             except Exception:
                 log.warning("Una pieza guardada no se pudo leer; se vuelve a hacer", exc_info=True)
-        cost = STEP * sum(SLOW.get(w, 1.0) for w in words) * (1 + len(inside))
-        work, heaviest = work + cost, max(heaviest, cost)
-        tasks[block.name] = (alone, block, mine, settings)
     ready = HELPERS is not None and bool(HELPERS.idle)
     if len(tasks) < 2 or work - heaviest < (WARM if ready else COLD):
         return None
@@ -333,13 +345,18 @@ def _light() -> None:
         sys.modules[f"agent3d.{name}"] = module
 
 
-def _build(engine: Any, syntax: Any, geometry: Any, tasks: list[Any]) -> list[tuple[bytes, bytes] | None]:
+def _build(engine: Any, syntax: Any, geometry: Any, tasks: list[Any]) -> list[Any]:
+    from .ops import sculpt
+
     done: list[Any] = []
-    for components, block, common, settings in tasks:
+    for components, block, common, settings, quick in tasks:
         cache = engine.Cache()
-        e, scope = engine.piece_engine(syntax.Program(1, block, components), block, engine.Scope(values=dict(common)), settings, None, cache, True)
+        e, scope = engine.piece_engine(syntax.Program(1, block, components), block, engine.Scope(values=dict(common)), settings, None, cache, quick)
         try:
+            sculpt._MADE.clear()
             e.block(block, scope, "", {}, 0)
+            if e.body.clay is not None and not e.problems:
+                e._solidify()
         except Exception:
             done.append(None)  # Falla o no se puede aquí: que la haga quien pregunta, y dé su aviso
             continue
@@ -347,7 +364,7 @@ def _build(engine: Any, syntax: Any, geometry: Any, tasks: list[Any]) -> list[tu
         if not e.problems and body.shape is not None and not body.mesh and body.clay is None:
             geometry.prepare(body.shape)
         try:
-            done.append(pack(dict(cache.data)) if not e.problems else None)
+            done.append((pack(dict(cache.data) | ({CLAY: dict(sculpt._MADE)} if sculpt._MADE else {})), e.firm) if not e.problems else None)
         except Exception:
             done.append(None)
     return done

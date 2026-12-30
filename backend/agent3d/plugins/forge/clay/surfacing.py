@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 from manifold3d import Error, Manifold, Mesh64
+from scipy.spatial import cKDTree
 
 from ...importer.mesh_check import crossings
 from ..evaluate import Wrong
@@ -209,10 +210,15 @@ def crease(clay: Clay, vertices: np.ndarray, triangles: np.ndarray, cell: float)
     return out
 
 
-def turn(clay: Clay, v: np.ndarray, triangles: np.ndarray, cell: float) -> np.ndarray:
-    """Gira las aristas que se apartan de la superficie: de las dos maneras de partir cada par de triángulos, la que mejor la sigue."""
+def turn(clay: Clay, v: np.ndarray, triangles: np.ndarray, cell: float, seen: list[np.ndarray] | None = None) -> np.ndarray:
+    """Gira las aristas que se apartan de la superficie: de las dos maneras de partir cada par de triángulos, la que mejor la sigue.
+    `seen` guarda lo medido de una vez para la siguiente, con los vértices que tenía: solo se repite donde alguno se ha movido."""
     t, margin, count = triangles.copy(), clay.margin(cell), len(v)
     known, off = np.zeros(0, np.int64), np.zeros(0)  # Lo que ya se midió en el medio de cada arista
+    if seen:
+        same = (seen[2] == v).all(axis=1)
+        keep = same[seen[0] // count] & same[seen[0] % count]
+        known, off = seen[0][keep], seen[1][keep]
 
     def apart(key: np.ndarray) -> np.ndarray:
         nonlocal known, off
@@ -222,6 +228,8 @@ def turn(clay: Clay, v: np.ndarray, triangles: np.ndarray, cell: float) -> np.nd
             known, off = np.concatenate([known, fresh]), np.concatenate([off, got])
             order = np.argsort(known)
             known, off = known[order], off[order]
+            if seen is not None:
+                seen[:] = [known, off, v]
         return off[np.searchsorted(known, key)]
 
     for _ in range(8):
@@ -266,26 +274,27 @@ def solid_of(vertices: np.ndarray, triangles: np.ndarray) -> Manifold | None:
     return m if m.status() == Error.NoError and m.volume() > 0 else None
 
 
-def crossed(m: Manifold) -> list[float] | None:
-    """Un punto donde la malla se atraviesa a sí misma, si lo hace."""
-    mesh = m.to_mesh64()
-    return crossings(np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64))[1]
+def crossed(m: Manifold) -> np.ndarray:
+    """Los puntos donde la malla se atraviesa a sí misma."""
+    mesh, spots = m.to_mesh64(), []
+    crossings(np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64), spots=spots)
+    return np.vstack(spots) if spots else np.zeros((0, 3))
 
 
 def folded(m: Manifold) -> bool:
     """¿Se atraviesa la malla a sí misma?"""
-    return crossed(m) is not None
+    return len(crossed(m)) > 0
 
 
 def tidied(clay: Clay, vertices: np.ndarray, triangles: np.ndarray, cell: float) -> Manifold | None:
     """El sólido con los bordes repasados. Donde el repaso doble la malla, ese trozo de arista se queda como estaba."""
-    sharp = crease(clay, vertices, triangles, cell)
+    sharp, seen = crease(clay, vertices, triangles, cell), []
     for _ in range(5):
-        out = solid_of(sharp, turn(clay, sharp, triangles, cell))
-        spot = None if out is None else crossed(out)
-        if out is not None and spot is None:
+        out = solid_of(sharp, turn(clay, sharp, triangles, cell, seen))
+        spots = None if out is None else crossed(out)
+        if spots is not None and not len(spots):
             return out
-        near = np.ones(len(sharp), bool) if spot is None else np.linalg.norm(vertices - spot, axis=1) < 2.5 * cell
+        near = np.ones(len(sharp), bool) if spots is None else np.isfinite(cKDTree(spots).query(vertices, distance_upper_bound=2.5 * cell)[0])
         if (sharp[near] == vertices[near]).all():
             return None
         sharp = np.where(near[:, None], vertices, sharp)

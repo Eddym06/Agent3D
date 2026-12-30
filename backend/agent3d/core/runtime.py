@@ -49,7 +49,7 @@ class Runtime:
         self.roots = [self.home, (REPO / "examples").resolve(), *(p.resolve() for p in extra)]
         self.hub = EventHub()
         self.jobs = JobManager(self.hub, self.home / "cache")
-        self.shelf = Shelf(self.home / "cache" / "formas")
+        self.shelf = Shelf(self.home / "cache" / "formas.db")
         self.project = Project()
         self.bus = Bus(self)
         self.guards: list[Callable[[Change], None]] = []  # Miran cada cambio antes de guardarlo y pueden rechazarlo con A3DError
@@ -194,3 +194,4 @@ class Runtime:
             closer()
         self.jobs.shutdown()
         self.rescue.close()
+        self.shelf.close()

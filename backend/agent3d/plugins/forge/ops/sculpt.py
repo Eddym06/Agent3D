@@ -9,12 +9,14 @@ from __future__ import annotations
 import hashlib
 import math
 import threading
+import time
 from collections import OrderedDict
 from typing import Any
 
 import numpy as np
 
 from ...retouch import solid
+from .. import builders
 from ..body import Body
 from ..clay import field as f
 from ..clay import meshbody, surfacing
@@ -569,7 +571,7 @@ def grain(e: Engine, step: str, a: Any) -> str:
 
 _MADE: OrderedDict[tuple[str, bool], tuple[Body, tuple[str, ...]]] = OrderedDict()
 _LOCK = threading.Lock()
-KEPT = 12
+KEPT = 24
 
 
 def cell_of(clay: f.Clay) -> float:
@@ -586,17 +588,26 @@ def cell_of(clay: f.Clay) -> float:
     return round(max(cell, FINEST), 3)
 
 
+def remember(more: dict[tuple[str, bool], tuple[Body, tuple[str, ...]]]) -> None:
+    with _LOCK:
+        _MADE.update(more)
+        while len(_MADE) > KEPT:
+            _MADE.popitem(last=False)
+
+
 def solidify(e: Engine) -> None:
     """Triangula el barro. `e.body` pasa a ser una pieza de malla."""
     clay = e.body.clay
     with _LOCK:
         made = _MADE.get((clay.key, e.quick))
     if made is None:
-        made = _make(clay, e.quick)
-        with _LOCK:
-            _MADE[clay.key, e.quick] = made
-            while len(_MADE) > KEPT:
-                _MADE.popitem(last=False)
+        shelf = None if e.quick or not e.firm else e.cache.shelf
+        name = f"clay {clay.key}"
+        if (made := builders.fetch(shelf, name)) is None:
+            began = time.perf_counter()
+            made = _make(clay, e.quick)
+            builders.shelve(shelf, name, made, time.perf_counter() - began)
+        remember({(clay.key, e.quick): made})
     e.body = made[0]
     e.notes += made[1]
     # Lo exacto que venga después se calcula sobre esta malla: el borrador y la buena no comparten lo guardado.

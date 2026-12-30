@@ -39,10 +39,11 @@ from ...core.geometry import GeometryStore
 from ...core.models import Document
 from .kinematics import DOFS, UNIT
 from .mjc import MM, Built, real_gap
-from .shapes import overlap, rot, touching
+from .shapes import overlap, rot, solid, touching
 
 DEG = 180 / math.pi
 PHANTOM = 0.5  # mm entre piezas reales a partir de los que un choque se considera falso
+SAME = 0.005  # mm: moverse menos que esto respecto a la otra pieza no cambia si se atraviesan
 CHANNEL_UNITS = {"force": "N", "torque": "N*m", "motor_force": "N", "motor_torque": "N*m", "energy": "J"}
 
 
@@ -128,32 +129,70 @@ def channels_of(b: Built) -> list[dict[str, str]]:
     return out
 
 
+class _Reader:
+    """Dónde está cada canal en los datos de MuJoCo, para leerlos todos de una vez. En un mecanismo de cien juntas, ir una a una costaba más que el paso de física."""
+
+    def __init__(self, b: Built) -> None:
+        self.balls: list[tuple[int, int, int]] = []
+        slot, place, speed, scale = [], [], [], []
+        body, anchor, load, act, motor = [], [], [], [], []
+        n = 0
+        for jm in b.joints:
+            if jm.ball:
+                self.balls.append((n, jm.qpos[0], jm.dof[0]))
+                n += 2
+            else:
+                for qa, da, k in zip(jm.qpos, jm.dof, DOFS[jm.joint.type], strict=True):
+                    slot.append(n)
+                    place.append(qa)
+                    speed.append(da)
+                    scale.append(DEG if k == "r" else 1 / MM)
+                    n += 2
+            body.append(jm.body)
+            anchor.append(jm.anchor)
+            load.append(n)
+            n += 2
+            if jm.actuator >= 0:
+                motor.append(n)
+                act.append(jm.actuator)
+                n += 1
+        ints = lambda x: np.array(x, int)  # noqa: E731
+        self.slot, self.place, self.speed, self.scale = ints(slot), ints(place), ints(speed), np.array(scale, float)
+        self.body, self.anchor, self.load, self.act, self.motor = ints(body), np.array(anchor, float).reshape(-1, 3), ints(load), ints(act), ints(motor)
+        self.root = b.model.body_rootid[self.body]
+        self.size = n + 1
+
+
+def _reader(b: Built) -> _Reader:
+    if (kept := b.__dict__.get("_reader")) is None:
+        kept = b.__dict__["_reader"] = _Reader(b)
+    return kept
+
+
+def _joint_loads(b: Built, r: _Reader) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Punto, fuerza y par que la base ejerce sobre el hijo en el origen de cada junta."""
+    d = b.data
+    c = d.cfrc_int[r.body]
+    force = c[:, 3:]
+    point = d.xpos[r.body] + np.einsum("nij,nj->ni", d.xmat[r.body].reshape(-1, 3, 3), r.anchor)
+    arm = d.subtree_com[r.root] - point
+    (ax, ay, az), (fx, fy, fz) = arm.T, force.T
+    return point, force, c[:, :3] + np.stack([ay * fz - az * fy, az * fx - ax * fz, ax * fy - ay * fx], axis=1)
+
+
 def _sample(b: Built, qpos: np.ndarray, qvel: np.ndarray, out: np.ndarray) -> None:
     """Lee todos los canales. Fuerza y par son los que la base ejerce sobre el hijo, en el origen de la junta."""
-    d, m = b.data, b.model
-    n = 0
-    for jm in b.joints:
-        if jm.ball:
-            a = jm.qpos[0]
+    d, r = b.data, _reader(b)
+    if len(r.body):
+        out[r.slot], out[r.slot + 1] = qpos[r.place] * r.scale, qvel[r.speed] * r.scale
+        for n, a, v in r.balls:
             out[n] = 2 * math.atan2(math.hypot(*qpos[a + 1: a + 4]), abs(qpos[a])) * DEG
-            out[n + 1] = math.hypot(*qvel[jm.dof[0]: jm.dof[0] + 3]) * DEG
-            n += 2
-        else:
-            for qa, da, k in zip(jm.qpos, jm.dof, DOFS[jm.joint.type], strict=True):
-                scale = DEG if k == "r" else 1 / MM
-                out[n], out[n + 1] = qpos[qa] * scale, qvel[da] * scale
-                n += 2
-        c = d.cfrc_int[jm.body]
-        f = c[3:]
-        point = d.xpos[jm.body] + d.xmat[jm.body].reshape(3, 3) @ jm.anchor
-        arm = d.subtree_com[m.body_rootid[jm.body]] - point
-        t = c[:3] + np.array([arm[1] * f[2] - arm[2] * f[1], arm[2] * f[0] - arm[0] * f[2], arm[0] * f[1] - arm[1] * f[0]])
-        out[n], out[n + 1] = math.sqrt(f @ f), math.sqrt(t @ t)
-        n += 2
-        if jm.actuator >= 0:
-            out[n] = d.actuator_force[jm.actuator]
-            n += 1
-    out[n] = d.energy[0] + d.energy[1]
+            out[n + 1] = math.hypot(*qvel[v: v + 3]) * DEG
+        _, force, torque = _joint_loads(b, r)
+        out[r.load], out[r.load + 1] = np.sqrt(np.einsum("ij,ij->i", force, force)), np.sqrt(np.einsum("ij,ij->i", torque, torque))
+        if len(r.act):
+            out[r.motor] = d.actuator_force[r.act]
+    out[r.size - 1] = d.energy[0] + d.energy[1]
 
 
 def _contact_frame(b: Built) -> list[list[float]]:
@@ -206,21 +245,14 @@ def _frame_extra(b: Built, qvel: np.ndarray) -> tuple[np.ndarray, np.ndarray, li
     `qvel` es el que se copió antes de avanzar, para que la aceleración y el momento de inercia sean del mismo instante.
     """
     m, d = b.model, b.data
-    wrenches = np.zeros((len(b.joints), 9))
-    for k, jm in enumerate(b.joints):
-        c = d.cfrc_int[jm.body]
-        force = c[3:].copy()
-        point = d.xpos[jm.body] + d.xmat[jm.body].reshape(3, 3) @ jm.anchor
-        arm = d.subtree_com[m.body_rootid[jm.body]] - point
-        torque = c[:3] + np.cross(arm, force)
-        side = -1.0 if jm.flip else 1.0  # al revés, el cuerpo es la base: se guarda siempre lo que recibe la hija
-        wrenches[k, :3] = point / MM
-        wrenches[k, 3:6] = side * force
-        wrenches[k, 6:9] = side * torque * 1000.0  # N*mm
+    wrenches, r = np.zeros((len(b.joints), 9)), _reader(b)
+    if len(r.body):
+        point, force, torque = _joint_loads(b, r)
+        side = np.array([-1.0 if jm.flip else 1.0 for jm in b.joints])[:, None]  # al revés, el cuerpo es la base: se guarda siempre lo que recibe la hija
+        wrenches[:, :3], wrenches[:, 3:6], wrenches[:, 6:9] = point / MM, side * force, side * torque * 1000.0  # N*mm
     kinematics = np.zeros((m.nbody, 12))
+    jp, jr, dp, dr = (np.zeros((3, m.nv)) for _ in range(4))
     for body in range(1, m.nbody):
-        jp, jr = np.zeros((3, m.nv)), np.zeros((3, m.nv))
-        dp, dr = np.zeros((3, m.nv)), np.zeros((3, m.nv))
         point = d.xipos[body].copy()
         mujoco.mj_jacBodyCom(m, d, jp, jr, body)
         mujoco.mj_jacDot(m, d, dp, dr, point, body)
@@ -402,15 +434,15 @@ def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float
     on = adr >= 0
     if not on.any():
         return
-    geoms = np.array(d.contact.geom[:n])[on]
     force = d.efc_force[adr[on]]
-    totals: dict[tuple[int, int], float] = {}
-    for (g1, g2), f in zip(geoms.tolist(), force.tolist(), strict=True):
-        if f <= 0:
-            continue
-        x, y = int(b.geom_part[g1]), int(b.geom_part[g2])
-        key = (x, y) if x < y else (y, x)
-        totals[key] = totals.get(key, 0.0) + f
+    pushes = force > 0
+    if not pushes.any():
+        return
+    part = np.sort(b.geom_part[np.array(d.contact.geom[:n])[on][pushes]], axis=1)
+    many = len(b.parts) + 2
+    codes, first, which = np.unique((part[:, 0] + 1) * many + part[:, 1] + 1, return_index=True, return_inverse=True)
+    sums = np.bincount(which.ravel(), force[pushes])
+    totals = {(int(codes[i]) // many - 1, int(codes[i]) % many - 1): float(sums[i]) for i in np.argsort(first)}
     for key, f in totals.items():
         c = pairs.setdefault(key, {"peak": 0.0, "at": t, "first": t, "last": t, "steps": 0, "sum": 0.0})
         if f > c["peak"]:
@@ -442,11 +474,19 @@ def crossings(doc: Document, store: GeometryStore, rec: Record, parts: list[str]
     Lo que ya se solapaba al empezar (roscas, ajustes a presión) no cuenta."""
     out = []
     frames = np.unique(np.linspace(0, len(rec.times) - 1, min(len(rec.times), 60)).astype(int))
+    index = {p: i for i, p in enumerate(parts)}
     for a, c in pairs:
-        i, k = parts.index(a), parts.index(c)
-        base = None
+        i, k = index[a], index[c]
+        ga, gc = doc.parts[a].geometry, doc.parts[c].geometry
+        # Mientras una no se mueva respecto a la otra, la respuesta es la misma: en un conjunto unido casi todo va junto y basta mirar una vez.
+        size = float(np.abs(solid(store, gc).vertices).max())
+        base = seen = None
         for f in frames:
-            pa, pb = ((doc.parts[x].geometry, rot(q[3:]), q[:3].astype(float)) for x, q in ((a, rec.poses[f, i]), (c, rec.poses[f, k])))
+            pa, pb = ((g, rot(q[3:]), q[:3].astype(float)) for g, q in ((ga, rec.poses[f, i]), (gc, rec.poses[f, k])))
+            here = pa[1].T @ pb[1], pa[1].T @ (pb[2] - pa[2])
+            if seen is not None and np.abs(here[0] - seen[0]).max() * 3 * size + np.abs(here[1] - seen[1]).max() * 2 < SAME:
+                continue
+            seen = here
             found = overlap(store, pa, pb) if touching(store, pa, pb) else None
             depth = found[1] if found else 0.0
             base = depth if base is None else base

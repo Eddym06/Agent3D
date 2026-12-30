@@ -6,17 +6,18 @@ aquello de lo que depende. Hay un límite de tamaño y se tira primero lo que m�
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.metadata
 import logging
-import os
+import sqlite3
 import threading
+import time
 from functools import lru_cache
 from pathlib import Path
 
 log = logging.getLogger("agent3d.shelf")
 MB = 1024 * 1024
-MARK = b"A3DS1"
 
 
 @lru_cache(maxsize=1)
@@ -37,86 +38,164 @@ def build_stamp() -> str:
 
 
 class Shelf:
-    def __init__(self, folder: Path, limit: float = 256 * MB) -> None:
-        self.folder, self.limit = folder, limit
-        self.lock = threading.Lock()
-        self.known: dict[str, int] | None = None  # Lo que hay, del menos al más reciente, y cuánto ocupa
+    """Un solo archivo SQLite: crear miles de archivos sueltos en Windows es lento. Lo nuevo se escribe aparte, por tandas, sin hacer esperar a nadie."""
+
+    def __init__(self, file: Path, limit: float = 256 * MB) -> None:
+        self.file, self.limit = file, limit
+        self.lock = threading.RLock()  # La base
+        self.queue: dict[str, bytes] = {}  # Lo que aún no está escrito
+        self.more, self.closed = threading.Condition(), False
+        self.db: sqlite3.Connection | None = None
+        self.writer: threading.Thread | None = None
 
     @staticmethod
     def name(*parts: object) -> str:
         return hashlib.sha1(repr((build_stamp(), *parts)).encode()).hexdigest()
 
-    def _index(self) -> dict[str, int]:
-        if self.known is None:
-            found = []
+    def _open(self) -> sqlite3.Connection:
+        if self.db is None:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            db = sqlite3.connect(self.file, check_same_thread=False, timeout=2, isolation_level=None)
             try:
-                for entry in os.scandir(self.folder):
-                    if entry.name.endswith(".bin"):
-                        s = entry.stat()
-                        found.append((s.st_mtime, entry.name[:-4], s.st_size))
-            except OSError:
-                pass
-            self.known = {n: size for _, n, size in sorted(found)}
-        return self.known
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("PRAGMA synchronous=NORMAL")
+                db.execute("CREATE TABLE IF NOT EXISTS kept (name TEXT PRIMARY KEY, used REAL, size INTEGER, sum BLOB, data BLOB)")
+                db.execute("CREATE INDEX IF NOT EXISTS by_use ON kept (used)")
+            except sqlite3.Error:
+                db.close()  # Con él abierto, Windows no deja tirar el archivo
+                raise
+            self.db = db
+        return self.db
 
-    def _file(self, name: str) -> Path:
-        return self.folder / f"{name}.bin"
+    def _broken(self, exc: Exception) -> None:
+        """Base dañada: se tira y se empieza otra. Ocupada por otro Agent3D o disco lleno: se deja estar."""
+        log.debug("Lo guardado en disco no está disponible: %s", exc)
+        if isinstance(exc, sqlite3.OperationalError):
+            return
+        with self.lock:
+            self._shut()
+            for end in ("", "-wal", "-shm"):
+                with contextlib.suppress(OSError):
+                    Path(f"{self.file}{end}").unlink(missing_ok=True)
+
+    def _shut(self) -> None:
+        if self.db is not None:
+            with contextlib.suppress(sqlite3.Error):
+                self.db.close()
+            self.db = None
 
     def __contains__(self, name: str) -> bool:
-        with self.lock:
-            return name in self._index()
+        with self.more:
+            if name in self.queue:
+                return True
+        return bool(self.known([name]))
+
+    def known(self, names: list[str]) -> set[str]:
+        """Cuáles de esos están."""
+        with self.more:
+            out = {n for n in names if n in self.queue}
+        if not self.file.exists():
+            return out
+        try:
+            with self.lock:
+                db = self._open()
+                for k in range(0, len(names), 500):
+                    some = names[k:k + 500]
+                    out |= {n for n, in db.execute(f"SELECT name FROM kept WHERE name IN ({','.join('?' * len(some))})", some)}  # noqa: S608 - solo interrogantes
+        except sqlite3.Error as exc:
+            self._broken(exc)
+        return out
 
     def get(self, name: str) -> bytes | None:
-        """Lo guardado, o None. Lleva su suma: un archivo a medias no llega nunca al núcleo de CAD."""
-        with self.lock:
-            size = self._index().get(name)
-            if size is None:
-                return None
-        file = self._file(name)
-        try:
-            raw = file.read_bytes()
-            os.utime(file)
-        except OSError:
-            raw = b""
-        head = len(MARK) + 20
-        if raw[: len(MARK)] != MARK or hashlib.sha1(raw[head:]).digest() != raw[len(MARK):head]:
-            self.drop(name)
+        """Lo guardado, o None. Lleva su suma: algo a medias no llega nunca al núcleo de CAD."""
+        with self.more:
+            if name in self.queue:
+                return self.queue[name]
+        if not self.file.exists():
             return None
-        with self.lock:
-            index = self._index()
-            index[name] = index.pop(name, size)
-        return raw[head:]
+        try:
+            with self.lock:
+                db = self._open()
+                row = db.execute("SELECT sum, data, used FROM kept WHERE name = ?", (name,)).fetchone()
+                if row is None:
+                    return None
+                if hashlib.sha1(row[1]).digest() != row[0]:
+                    db.execute("DELETE FROM kept WHERE name = ?", (name,))
+                    return None
+                if time.time() - row[2] > 3600:
+                    db.execute("UPDATE kept SET used = ? WHERE name = ?", (time.time(), name))
+                return bytes(row[1])
+        except (sqlite3.Error, TypeError) as exc:
+            self._broken(exc)
+            return None
 
     def put(self, name: str, data: bytes) -> None:
         if len(data) > self.limit / 4:
             return
-        file = self._file(name)
-        temp = file.with_suffix(f".{os.getpid()}-{threading.get_ident()}.tmp")
-        try:
-            self.folder.mkdir(parents=True, exist_ok=True)
-            temp.write_bytes(MARK + hashlib.sha1(data).digest() + data)
-            os.replace(temp, file)
-        except OSError:  # Disco lleno, o dos Agent3D a la vez: guardar es solo una ayuda
-            log.debug("No se pudo guardar %s", name, exc_info=True)
-            temp.unlink(missing_ok=True)
-            return
-        with self.lock:
-            index = self._index()
-            index.pop(name, None)
-            index[name] = len(data)
-            gone, total = [], sum(index.values())
-            for k, size in index.items():
-                if total <= self.limit:
-                    break
-                gone.append(k)
-                total -= size
-        for k in gone:
-            self.drop(k)
+        with self.more:
+            if self.closed:
+                return
+            self.queue[name] = data
+            if self.writer is None:
+                self.writer = threading.Thread(target=self._write, name="agent3d-guardado", daemon=True)
+                self.writer.start()
+            self.more.notify()
 
-    def drop(self, name: str) -> None:
-        with self.lock:
-            self._index().pop(name, None)
+    def _write(self) -> None:
+        while True:
+            with self.more:
+                while not self.queue and not self.closed:
+                    if not self.more.wait(20):
+                        self.writer = None  # Un hilo parado sobra: el próximo `put` abre otro
+                        return
+                if not self.queue:
+                    return
+                if not self.closed:
+                    self.more.wait(0.3)  # Un momento, por si vienen más: se escriben juntos
+                batch = dict(self.queue)
+            self._save(batch)
+            with self.more:
+                for k, v in batch.items():
+                    if self.queue.get(k) is v:
+                        del self.queue[k]
+                self.more.notify_all()
+
+    def _save(self, batch: dict[str, bytes]) -> None:
         try:
-            self._file(name).unlink(missing_ok=True)
-        except OSError:
-            pass
+            with self.lock:
+                db, now = self._open(), time.time()
+                db.execute("BEGIN IMMEDIATE")
+                try:
+                    db.executemany("INSERT OR REPLACE INTO kept VALUES (?, ?, ?, ?, ?)", [(k, now, len(v), hashlib.sha1(v).digest(), v) for k, v in batch.items()])
+                    extra = db.execute("SELECT TOTAL(size) FROM kept").fetchone()[0] - self.limit
+                    if extra > 0:
+                        gone = []
+                        for name, size in db.execute("SELECT name, size FROM kept ORDER BY used, rowid"):
+                            if extra <= -0.1 * self.limit:  # De paso se deja aire, para no podar en cada escritura
+                                break
+                            gone.append((name,))
+                            extra -= size
+                        db.executemany("DELETE FROM kept WHERE name = ?", gone)
+                    db.execute("COMMIT")
+                except BaseException:
+                    with contextlib.suppress(sqlite3.Error):
+                        db.execute("ROLLBACK")
+                    raise
+        except sqlite3.Error as exc:
+            self._broken(exc)
+
+    def flush(self, timeout: float = 10) -> None:
+        end = time.monotonic() + timeout
+        with self.more:
+            while self.queue and self.writer is not None and (left := end - time.monotonic()) > 0:
+                self.more.wait(left)
+
+    def close(self) -> None:
+        with self.more:
+            self.closed = True
+            self.more.notify_all()
+            writer = self.writer
+        if writer is not None:
+            writer.join(10)
+        with self.lock:
+            self._shut()
