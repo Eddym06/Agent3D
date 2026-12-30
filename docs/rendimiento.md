@@ -8,7 +8,7 @@ Windows 11 y 16 núcleos, con otros programas abiertos y unos 6 GB de memoria li
 | Qué | Antes | Ahora | Cómo |
 |---|---|---|---|
 | Rosca tallada M8 × 20 | 1,5 s | 0,3 s | La hélice se arma directa, sin booleanas |
-| Planetaria completa | 5,0 s | 2,1 s | Dientes armados cara a cara y piezas repartidas en procesos |
+| Planetaria completa | 5,0 s | 1,4 a 2,1 s | Dientes armados cara a cara y piezas repartidas en procesos |
 | Engranaje en espiga | 5,7 s | 0,48 s | Igual |
 | Corona interior recta · helicoidal · en espiga | 2,1 · 2,3 · 12,7 s | 0,25 · 0,70 · 0,89 s | Igual |
 | Engranaje cónico | 2,3 s | 0,82 s | Igual |
@@ -21,8 +21,9 @@ Los volúmenes, las caras y sus nombres salen iguales a los de antes, salvo dond
 
 | Qué | 200 piezas, antes | Ahora | 600 piezas, ahora |
 |---|---|---|---|
-| Crear | 9,3 s | 4,9 s | 8 a 15 s |
-| Cambiar una medida | 1,1 s | 0,37 a 0,40 s | 0,5 a 0,6 s |
+| Crear, todas distintas | 9,3 s | 4,9 a 5,3 s | 8 a 15 s |
+| Crear, todas iguales con otro nombre | 13,5 s | 0,2 s | |
+| Cambiar una medida | 1,1 s | 0,2 a 0,4 s | 0,5 a 0,6 s |
 | Abrir | 4,3 s | 0,25 s | 0,4 a 0,75 s |
 | Primer cambio tras abrir | 6,5 s | 1,0 s | 1,9 s |
 | Guardar | 1,1 s | 1,1 s | 3,4 a 3,8 s |
@@ -34,7 +35,7 @@ no cabían en un diseño (60 000 letras; hoy 400 000).
 
 ## Física
 
-Un segundo simulado, con las mismas posiciones finales que antes: en las piezas unidas, la diferencia es exactamente cero.
+Un segundo simulado, con las mismas posiciones finales que antes: en las piezas unidas, la diferencia es menor de 0,00000001 mm.
 
 | Qué | Antes | Ahora |
 |---|---|---|
