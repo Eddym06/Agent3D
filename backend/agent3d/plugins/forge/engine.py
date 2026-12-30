@@ -102,7 +102,7 @@ class GearOut:
     """Un engranaje recto, corona o cremallera de un paso: sus medidas y dónde nace en su pieza."""
 
     step: str
-    kind: str  # wheel | ring | rack
+    kind: str  # wheel | ring | rack | cone
     module: float
     teeth: int
     pressure: float
@@ -112,6 +112,10 @@ class GearOut:
     outer: float | None
     back: float | None
     frames: tuple[tuple[float, ...], ...]  # Matrices 4×4 (fila a fila) de sus copias, en ejes de la pieza
+    helix: float = 0.0  # Grados, positivo a derechas
+    double: bool = False  # En espiga
+    mate: int = 0  # En un cónico, los dientes de la otra rueda
+    axes: float = 0.0  # En un cónico, el ángulo entre los ejes, en grados
 
 
 @dataclass(frozen=True)
@@ -756,12 +760,12 @@ class Engine:
             if getattr(a, "center", False) and high is not None:
                 m[:3, 3] -= m[:3, 2] * float(high) / 2
             frames.append(tuple(float(v) for v in m.reshape(-1)))
-        kind = "rack" if getattr(a, "rack", False) else "ring" if getattr(a, "internal", False) else "wheel"
+        kind = "rack" if a.rack else "ring" if a.internal else "cone" if a.bevel is not None else "wheel"
         def maybe(name: str) -> float | None:
             raw = getattr(a, name, None)
             return None if raw is None else float(raw)
         return GearOut(full, kind, float(a.module), int(a.teeth), float(a.pressure), float(a.gap), float(a.shift),
-                       float(high) if high is not None else 0.0, maybe("outer"), maybe("back"), tuple(frames))
+                       float(high) if high is not None else 0.0, maybe("outer"), maybe("back"), tuple(frames), float(a.helix), bool(a.herringbone), int(a.bevel or 0), float(a.axes) if a.bevel else 0.0)
 
     def _draw(self, entry: Entry, name: str, prefix: str, full: str, scope: Scope, a: Any) -> str:
         """Un dibujo plano no cambia la pieza: se guarda con su nombre para los pasos que lo usan."""
@@ -1117,6 +1121,48 @@ def _center_distance(gear_a: GearOut, gear_b: GearOut) -> tuple[bool, float]:
     return internal, float(distance)
 
 
+def _same_teeth(a: GearOut, b_: GearOut) -> None:
+    """Que la hélice y el cono de los dos encajen."""
+    if (a.kind == "cone") != (b_.kind == "cone"):
+        raise Wrong("un cónico solo engrana con otro cónico.", "Dale bevel a los dos, cada uno con los dientes del otro.")
+    if a.kind == "cone":
+        if (a.mate, b_.mate) != (b_.teeth, a.teeth) or abs(a.axes - b_.axes) > 1e-6:
+            raise Wrong(f"esos cónicos no son pareja: tienen {a.teeth} y {b_.teeth} dientes, y se hicieron para {a.mate} y {b_.mate}, con ejes a {a.axes:g}° y {b_.axes:g}°.",
+                        f"Pon bevel {b_.teeth} en el primero y bevel {a.teeth} en el segundo, con el mismo `axes`.")
+        return
+    if "rack" in (a.kind, b_.kind):
+        if abs(a.helix) + abs(b_.helix) > 1e-9:
+            raise Wrong("un helicoidal no engrana con una cremallera recta.", "Quita helix de la rueda.")
+        return
+    want = a.helix if "ring" in (a.kind, b_.kind) else -a.helix
+    if abs(b_.helix - want) > 1e-6:
+        raise Wrong(f"las hélices no encajan: {a.helix:g}° y {b_.helix:g}°.", f"Pon helix {want:g} deg en la segunda: dos ruedas exteriores llevan signos contrarios; corona y piñón, el mismo.")
+    if a.double != b_.double or (a.double and abs(a.height - b_.height) > 1e-6):
+        raise Wrong("dos ruedas en espiga tienen que llevar herringbone las dos y el mismo ancho `h`.", "Si no, las dos mitades no coinciden.")
+
+
+def _cone_of(gear: GearOut) -> Any:
+    from .ops import gears as gear_ops
+    return gear_ops.cone(gear.module, gear.teeth, gear.mate, gear.axes, gear.pressure, gear.gap, gear.height, 2 * gear.module if gear.back is None else gear.back)
+
+
+def _cone_matrix(a: GearOut, b_: GearOut, g_a: np.ndarray, turn: float) -> tuple[np.ndarray, float]:
+    """El sitio de la segunda rueda cónica: comparte el vértice con la primera, y su eje se inclina hacia `turn`."""
+    ca, cb = _cone_of(a), _cone_of(b_)
+    x_a, y_a, z_a = g_a[:3, 0], g_a[:3, 1], g_a[:3, 2]
+    way = x_a * math.cos(turn) + y_a * math.sin(turn)
+    apex = g_a[:3, 3] + z_a * ca.apex
+    line = way * math.sin(ca.pitch) - z_a * math.cos(ca.pitch)  # Donde se tocan los dos conos de paso
+    z_b = z_a * math.cos(ca.axes) - way * math.sin(ca.axes)
+    out = (line + z_b * math.cos(cb.pitch)) / math.sin(cb.pitch)
+    step_a = 2 * math.pi / a.teeth
+    off = turn - math.floor(turn / step_a + 0.5) * step_a
+    # Lo que el diente de A se aparta de la línea de contacto, se aparta el hueco de B hacia el otro lado
+    psi = off * a.teeth / b_.teeth - math.pi / b_.teeth
+    x_b = out * math.cos(psi) + np.cross(z_b, out) * math.sin(psi)
+    return _rigid(np.column_stack((x_b, np.cross(z_b, x_b), z_b)), apex - z_b * cb.apex), psi
+
+
 def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float) -> tuple[np.ndarray, float, float]:
     """Coloca la pieza B para que `gear_b` engrane con el engranaje de `ref_a`. Devuelve la matriz, la distancia entre ejes y el giro relativo."""
     gear_a = ref_a.gear
@@ -1124,12 +1170,16 @@ def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float
         raise Wrong(f"los engranajes tienen módulos distintos: {gear_a.module:g} y {gear_b.module:g} mm.", "Engrana ruedas del mismo módulo.")
     if abs(gear_a.pressure - gear_b.pressure) > 1e-6:
         raise Wrong(f"los engranajes tienen ángulos de presión distintos: {gear_a.pressure:g}° y {gear_b.pressure:g}°.", "Engrana ruedas con el mismo ángulo de presión.")
+    _same_teeth(gear_a, gear_b)
     f_a, f_b = _gear_frame(gear_a, ref_a.text), _gear_frame(gear_b, f"{piece_b}.{gear_b.step}")
     g_a = ref_a.state.out.matrix @ f_a
     origin_a, rot_a = g_a[:3, 3], g_a[:3, :3]
     turn = math.radians(turn_deg)
     x_a, y_a, z_a = rot_a[:, 0], rot_a[:, 1], rot_a[:, 2]
     direction = x_a * math.cos(turn) + y_a * math.sin(turn)
+    if gear_a.kind == "cone":
+        g_b, psi = _cone_matrix(gear_a, gear_b, g_a, turn)
+        return g_b @ np.linalg.inv(f_b), 0.0, math.degrees(psi)
     rack_a, rack_b = gear_a.kind == "rack", gear_b.kind == "rack"
     if rack_a and rack_b:
         raise Wrong("dos cremalleras no engranan entre sí.", "Engrana una cremallera con una rueda.")
@@ -1962,18 +2012,27 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
                 raise Wrong(f"las ruedas tienen ángulos de presión distintos: {ga.pressure:g}° y {gb.pressure:g}°.", "Usa ruedas con el mismo ángulo de presión.")
             if ga.kind == "ring" and gb.kind == "ring":
                 raise Wrong("dos coronas interiores no engranan entre sí.", "Una corona engrana con un piñón exterior.")
+            _same_teeth(ga, gb)
             internal = ga.kind == "ring" or gb.kind == "ring"
             dot = float(np.dot(ja.axis, jb.axis))
-            if abs(dot) < 1 - 1e-6:
-                raise Wrong(f"los ejes de «{ja_name}» y «{jb_name}» no son paralelos.", "Dos ruedas que engranan giran sobre ejes paralelos.")
+            if ga.kind != "cone" and abs(dot) < 1 - 1e-6:
+                raise Wrong(f"los ejes de «{ja_name}» y «{jb_name}» no son paralelos.", "Dos ruedas rectas o helicoidales giran sobre ejes paralelos. Para ejes que se cruzan, cónicos: add gear … bevel dientes_de_la_otra.")
             m_a, m_b = _wheel(ja, ga, states, ja_name), _wheel(jb, gb, states, jb_name)
-            _same_level(m_a, ga, m_b, gb)
-            gap = m_b[:3, 3] - m_a[:3, 3]
-            apart, wanted = float(np.linalg.norm(gap - m_a[:3, 2] * float(gap @ m_a[:3, 2]))), _center_distance(ga, gb)[1]
-            if abs(apart - wanted) > 0.3 * ga.module:
-                raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
-                            "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
-            ratio = (1.0 if internal else -1.0) * (1.0 if dot > 0 else -1.0) * (ga.teeth / gb.teeth)
+            if ga.kind == "cone":
+                tops = [m[:3, 3] + m[:3, 2] * _cone_of(g).apex for m, g in ((m_a, ga), (m_b, gb))]
+                off, lean = float(np.linalg.norm(tops[0] - tops[1])), math.degrees(math.acos(max(-1.0, min(1.0, float(m_a[:3, 2] @ m_b[:3, 2])))))
+                if off > 0.3 * ga.module or abs(lean - ga.axes) > 0.5:
+                    raise Wrong(f"esos cónicos no engranan: sus vértices están a {off:.3g} mm y sus ejes a {lean:.4g}°, y tienen que coincidir y estar a {ga.axes:g}°.", "Colócalos con «mesh».")
+                same = float(np.dot(ja.axis, m_a[:3, 2])) * float(np.dot(jb.axis, m_b[:3, 2])) > 0
+            else:
+                _same_level(m_a, ga, m_b, gb)
+                gap = m_b[:3, 3] - m_a[:3, 3]
+                apart, wanted = float(np.linalg.norm(gap - m_a[:3, 2] * float(gap @ m_a[:3, 2]))), _center_distance(ga, gb)[1]
+                if abs(apart - wanted) > 0.3 * ga.module:
+                    raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
+                                "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
+                same = dot > 0
+            ratio = (1.0 if internal else -1.0) * (1.0 if same else -1.0) * (ga.teeth / gb.teeth)
             coupling = CouplingOut(stmt.name, "gear", ja_name, jb_name, ratio, pressure=ga.pressure)
         else:
             if {ra, rb} != {"turn", "slide"}:

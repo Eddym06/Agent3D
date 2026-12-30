@@ -1,8 +1,10 @@
-"""Engranajes: rueda recta de perfil de evolvente, corona interior y cremallera.
+"""Engranajes: rueda de perfil de evolvente (recta, helicoidal o en espiga), corona interior, cremallera y cónico recto.
 
 El flanco de cada diente es una sola curva que pasa por puntos exactos de la evolvente del círculo base y se aparta de ella menos que `TOL` mm:
 una cara por flanco, que se calcula y se ve mejor que muchos tramos rectos. En la rueda, por debajo del círculo base el flanco baja en recta
 hasta el fondo; la punta y el fondo son arcos exactos. En la cremallera los flancos son rectos y no hay aproximación.
+En un helicoidal el mismo contorno gira al subir: `module` y `pressure` son los del plano de giro, así que las distancias entre ejes no cambian.
+El cónico lleva evolvente esférica: dos ruedas con el mismo vértice engranan con relación exacta, igual que dos rectas con ejes paralelos.
 Es geometría para prototipos: no se comprueba ninguna norma ni la resistencia, la carga o el desgaste del diente.
 """
 
@@ -13,9 +15,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from build123d import Edge, Face, Plane, Solid, Vector, Wire
+from build123d import Axis, Edge, Face, Plane, Solid, Vector, Wire
 
 from ...retouch import solid
+from ...retouch.build import _boolean
 from ..body import _inner_point
 from ..engine import Drawn
 from ..evaluate import Wrong
@@ -204,13 +207,30 @@ def outline(wheel: Wheel) -> Wire:
     return Wire(edges)
 
 
-def body_of(wheel: Wheel, high: float, direction: int, bore: float | None) -> Any:
+def _raise(wire: Wire, high: float, direction: int, helix: float, radius: float, double: bool) -> Any:
+    """El contorno levantado. Con `helix` (grados en el radio `radius`, positivo a derechas) gira al subir; `double` vuelve a mitad de altura."""
+    face = Face(wire)
+    face = face if face.normal_at().Z > 0 else -face
+    if abs(helix) < 1e-9:
+        return Solid.extrude(face, Vector(0, 0, direction * high))
+    part = high / 2 if double else high
+    turn = math.degrees(part * math.tan(math.radians(helix)) / radius)
+    body = Solid.extrude_linear_with_rotation(face, (0, 0, 0), (0, 0, direction * part), turn)
+    if double:
+        body = solid.fuse(body, body.mirror(Plane.XY.offset(direction * part)))
+    return body
+
+
+def _helix(angle: float) -> None:
+    if abs(angle) > 45:
+        raise Wrong(f"una hélice de {_num(angle)}° es demasiado: los dientes casi no empujan.", "Usa entre 10 y 30 grados; con ejes paralelos, 20 va bien.")
+
+
+def body_of(wheel: Wheel, high: float, direction: int, bore: float | None, helix: float = 0.0, double: bool = False) -> Any:
     """La rueda levantada `high` mm hacia `direction` (1 o −1), con su agujero, si lo lleva."""
     wire = outline(wheel)
     try:
-        face = Face(wire)
-        face = face if face.normal_at().Z > 0 else -face
-        body = Solid.extrude(face, Vector(0, 0, direction * high))
+        body = _raise(wire, high, direction, helix, wheel.pitch, double)
         if bore is not None:
             low = min(0.0, direction * high) - 1.0
             body = solid.cut(body, Solid.make_cylinder(bore / 2, high + 2.0, Plane((0, 0, low))))
@@ -290,13 +310,14 @@ def ring_outline(crown: Ring) -> Wire:
     return Wire(edges)
 
 
-def crown_body(crown: Ring, high: float, direction: int) -> Any:
+def crown_body(crown: Ring, high: float, direction: int, helix: float = 0.0, double: bool = False) -> Any:
     """La corona levantada `high` mm hacia `direction`: un disco fuera y el hueco dentado quitado de dentro."""
     wire = ring_outline(crown)
     try:
-        face = Face(wire)
-        face = face if face.normal_at().Z > 0 else -face
-        hole = Solid.extrude(face, Vector(0, 0, high + 2.0)).moved(Plane((0, 0, min(0.0, direction * high) - 1.0)).location)
+        if abs(helix) < 1e-9:
+            hole = _raise(wire, high + 2.0, 1, 0.0, crown.pitch, False).moved(Plane((0, 0, min(0.0, direction * high) - 1.0)).location)
+        else:  # Sin sobrante: el giro empieza en la base, como el del piñón
+            hole = _raise(wire, high, direction, helix, crown.pitch, double)
         body = solid.cut(Solid.make_cylinder(crown.outer / 2, high, Plane((0, 0, min(0.0, direction * high)))), hole)
     except Exception as exc:
         raise Wrong("esa corona no da un sólido sano.", "Revisa el módulo, los dientes, el ángulo de presión y la holgura.") from exc
@@ -379,6 +400,140 @@ def rack_body(bar: Rack, high: float, direction: int) -> Any:
     return body
 
 
+# --- Cónico recto -------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Cone:
+    """Una rueda cónica: su vértice está en el eje, a `apex` mm de la base, y todo el diente apunta a él. Ángulos en radianes, medidos desde el eje."""
+
+    module: float  # En el extremo de fuera
+    teeth: int
+    mate: int
+    axes: float  # Ángulo entre los dos ejes
+    pressure: float
+    gap: float
+    width: float  # Largo del diente
+    pitch: float  # Ángulo del cono de paso
+    base: float
+    tip: float
+    root: float
+    length: float  # Del vértice al extremo de fuera, por el cono de paso
+    apex: float
+    half_pitch: float  # Media cuña del diente en el cono de paso, en giro alrededor del eje
+
+
+def cone_angle(teeth: int, mate: int, axes: float) -> float:
+    """El ángulo del cono de paso de la primera rueda, para dos ejes que se cruzan a `axes` radianes."""
+    return math.atan2(math.sin(axes), mate / teeth + math.cos(axes))
+
+
+def _climb(angle: float, base: float) -> float:
+    """Cuánto gira la evolvente esférica desde el cono base hasta ese ángulo: lo desenrollado, menos lo que se adelanta el punto de tangencia."""
+    if angle <= base:
+        return 0.0
+    rolled = math.acos(max(-1.0, min(1.0, math.cos(angle) / math.cos(base))))
+    return rolled / math.sin(base) - math.acos(max(-1.0, min(1.0, math.tan(base) / math.tan(angle))))
+
+
+def cone(module: float, teeth: int, mate: int, axes: float, pressure: float, gap: float, width: float, back: float) -> Cone:
+    """Las medidas de la rueda cónica, o `Wrong` si ese diente no se puede dibujar."""
+    alpha, between = math.radians(pressure), math.radians(axes)
+    if not 5 <= pressure <= 40:
+        raise Wrong(f"el ángulo de presión de {_num(pressure)}° no vale en un cónico.", "Tiene que quedar entre 5 y 40 grados.")
+    for n in (teeth, mate):
+        if not MIN_TEETH <= n <= MAX_TEETH:
+            raise Wrong(f"una rueda cónica lleva de {MIN_TEETH} a {MAX_TEETH} dientes, y se piden {n}.")
+    if not 20 <= axes <= 150:
+        raise Wrong(f"los ejes a {_num(axes)}° no valen para dos cónicos.", "Tienen que cruzarse a entre 20 y 150 grados; casi siempre son 90.")
+    if gap < 0:
+        raise Wrong(f"la holgura de {_num(gap)} mm es negativa: los dientes se tocarían más que sin ella.", "Pon `gap` a 0 o más.")
+    pitch = cone_angle(teeth, mate, between)
+    length = module * teeth / 2 / math.sin(pitch)
+    tip, root = pitch + math.atan(ADDENDUM * module / length), pitch - math.atan(DEDENDUM * module / length)
+    if tip >= math.radians(88):
+        raise Wrong(f"con {teeth} dientes frente a {mate} y ejes a {_num(axes)}° la rueda sale casi plana y no se puede dibujar.", "Baja la relación o el ángulo entre ejes.")
+    if root <= math.radians(1):
+        raise Wrong(f"con {teeth} dientes frente a {mate} no queda cuerpo bajo los dientes.", "Usa más dientes en esta rueda.")
+    if width > length / 2 + 1e-9:
+        raise Wrong(f"un diente de {_num(width)} mm de largo llega demasiado cerca del vértice, que está a {_num(length)} mm.", f"Usa `h` de {_num(length / 3)} mm (lo normal, un tercio) y nunca más de {_num(length / 2)} mm.")
+    # Socavado: como en una recta con los dientes que tendría el cono abierto
+    least = 2 * ADDENDUM / math.sin(alpha) ** 2
+    if teeth / math.cos(pitch) < least - 1e-9:
+        need = next((n for n in range(teeth, MAX_TEETH + 1) if n / math.cos(cone_angle(n, max(1, round(mate * n / teeth)), between)) >= least), None)
+        raise Wrong(f"con {teeth} dientes y {_num(pressure)}° de presión el diente quedaría socavado.",
+                    (f"Usa al menos {need} dientes con esa relación" if need else "Usa más dientes") + ", o sube `pressure` a 25 deg.")
+    base = math.asin(math.cos(alpha) * math.sin(pitch))
+    half = math.pi / (2 * teeth) - gap / (module * teeth)
+    if half + _climb(pitch, base) - _climb(tip, base) <= 1e-3 / (module * teeth):
+        raise Wrong(f"con {_num(gap)} mm de holgura el diente acaba en punta antes de su altura.", "Baja `gap`.")
+    # El fondo del diente en el extremo de fuera queda a `back` de la base.
+    apex = back + length * math.cos(pitch) + DEDENDUM * module * math.sin(pitch)
+    return Cone(module, teeth, mate, between, alpha, gap, width, pitch, base, tip, root, length, apex, half)
+
+
+def _blank(c: Cone) -> list[tuple[float, float]]:
+    """La silueta de la rueda sin tallar, en radio y altura: base, cono de atrás, punta, frente y centro."""
+    def spot(along: float, up: float) -> tuple[float, float]:
+        scale = along / c.length
+        r, z = along * math.sin(c.pitch), c.apex - along * math.cos(c.pitch)
+        return r + up * scale * math.cos(c.pitch), z + up * scale * math.sin(c.pitch)
+
+    low, high = -DEDENDUM * c.module, ADDENDUM * c.module
+    heel, toe = c.length, c.length - c.width
+    return [(0.0, 0.0), (spot(heel, low)[0], 0.0), spot(heel, low), spot(heel, high), spot(toe, high), spot(toe, low), (0.0, spot(toe, low)[1])]
+
+
+def _gap_wire(c: Cone, along: float) -> Wire:
+    """El hueco entre dos dientes, cortado por el plano perpendicular a la línea de paso que está a `along` mm del vértice."""
+    lean, turn = c.pitch, math.pi / c.teeth
+    side, up = Vector(0, 1, 0), Vector(math.cos(lean), 0, math.sin(lean))
+    straight = Vector(math.sin(lean), 0, -math.cos(lean))
+
+    def spot(angle: float, around: float) -> Vector:
+        ray = Vector(math.sin(angle) * math.cos(around), math.sin(angle) * math.sin(around), -math.cos(angle))
+        ray = ray * (along / ray.dot(straight))
+        return Vector(ray.dot(side) * side.X + ray.dot(up) * up.X + straight.X * along, ray.dot(side), ray.dot(up) * up.Z + straight.Z * along + c.apex)
+
+    # Desde el centro del hueco hasta el flanco del diente vecino, a cada altura
+    room = turn - c.half_pitch - _climb(c.pitch, c.base)
+    start = max(c.base, c.root)
+    over = min(c.tip + (c.tip - c.pitch) * 0.25, math.radians(89))
+    angles = [start + (over - start) * (i / KNOTS) ** 1.5 for i in range(KNOTS + 1)]
+    right = [spot(x, room + _climb(x, c.base)) for x in angles]
+    left = [spot(x, -room - _climb(x, c.base)) for x in angles]
+    low = room + _climb(c.root, c.base)
+    edges = [Edge.make_spline(right), Edge.make_line(right[-1], left[-1]), Edge.make_spline(left[::-1])]
+    if c.root < c.base - 1e-9:
+        a, b = spot(c.root, -low), spot(c.root, low)
+        return Wire([*edges, Edge.make_line(left[0], a), _bottom(spot, c.root, low), Edge.make_line(b, right[0])])
+    return Wire([*edges, _bottom(spot, c.root, low)])
+
+
+def _bottom(spot: Callable[[float, float], Vector], root: float, low: float) -> Any:
+    return Edge.make_spline([spot(root, low * (i / 3 - 1)) for i in range(7)])
+
+
+def cone_body(c: Cone, bore: float | None) -> Any:
+    try:
+        points = [Vector(r, 0, z) for r, z in _blank(c)]
+        body = Solid.revolve(Face(Wire.make_polygon(points, close=True)), 360.0, Axis.Z)
+        if bore is not None:
+            body = solid.cut(body, Solid.make_cylinder(bore / 2, points[-1].Z + 2.0, Plane((0, 0, -1.0))))
+        # Un hueco es una pirámide con la punta en el vértice: basta una regla entre dos cortes semejantes
+        tool = Solid.loft([_gap_wire(c, (c.length - c.width) * 0.6), _gap_wire(c, c.length * 1.35)], True)
+        body = _boolean("cut", body, [tool.rotate(Axis.Z, math.degrees((i + 0.5) * 2 * math.pi / c.teeth)) for i in range(c.teeth)], 0.0)
+        found = body.solids()
+        if len(found) != 1:
+            raise ValueError(f"{len(found)} trozos")
+        body = found[0]
+    except Exception as exc:
+        raise Wrong("ese cónico no da un sólido sano.", "Revisa los dientes, el largo `h` y la holgura.") from exc
+    if not solid._ok(body):
+        raise Wrong("ese cónico no da un sólido sano.", "Revisa los dientes, el largo `h` y la holgura.")
+    return body
+
+
 def _names(high: float, direction: int, bore: float | None, outer: float | None, root: float) -> Callable[[Any], tuple[str, ...]]:
     """start y end en las caras planas, bore en la pared del agujero, outer en la de fuera de la corona y sides en lo demás."""
     def names(face: Any) -> tuple[str, ...]:
@@ -401,7 +556,7 @@ def _names(high: float, direction: int, bore: float | None, outer: float | None,
 
 
 @shape("gear", "Engranaje de evolvente para prototipos (flanco a menos de 0,002 mm); diámetro de paso = `module` por `teeth`. "
-       "Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado", [
+       "Con `rack` es cremallera, con `internal` corona interior, con `helix` helicoidal, con `bevel` cónico, y `shift` evita el socavado", [
     Field("module", "size", "Módulo: el diámetro de paso es el módulo por los dientes", True),
     Field("teeth", "count", "Cuántos dientes", True),
     Field("h", "size", "Ancho: lo que mide de largo el diente. En un corte, sin h atraviesa todo"),
@@ -412,14 +567,33 @@ def _names(high: float, direction: int, bore: float | None, outer: float | None,
     Field("internal", "flag", "Corona interior: los dientes miran al centro y `outer` es su diámetro de fuera"),
     Field("outer", "size", "Diámetro de fuera de una corona interior"),
     Field("rack", "flag", "Cremallera: la línea de paso es el eje X y los dientes miran a +Y"),
-    Field("back", "size", "Cremallera: alto del cuerpo bajo el fondo de los dientes. Sin él, dos módulos"),
+    Field("back", "size", "Cremallera o cónico: alto del cuerpo bajo el fondo de los dientes. Sin él, dos módulos"),
+    Field("helix", "angle", "Ángulo de la hélice; + a derechas, − a izquierdas. Dos ruedas exteriores llevan signos contrarios; corona y piñón, el mismo", default=0.0),
+    Field("herringbone", "flag", "Con `helix`: en espiga, media altura a cada lado. No empuja a lo largo del eje"),
+    Field("bevel", "count", "Cónico: cuántos dientes tiene la otra rueda. `h` es el largo del diente y `module`, el de fuera"),
+    Field("axes", "angle", "Cónico: ángulo entre los dos ejes", default=90.0),
 ], "rueda = add gear module 2 mm teeth 20 h 8 mm bore 6 mm at [0, 0, 0]", {**FACES, "outer": "la pared de fuera de una corona interior"})
 def gear(a: Any, h: float, k: int) -> Drawn:
+    if a.herringbone and abs(a.helix) < 1e-9:
+        raise Wrong("`herringbone` necesita el ángulo de la hélice.", "Añade helix 25 deg.")
+    if a.bevel is not None:
+        if a.rack or a.internal or a.outer is not None or abs(a.shift) > 1e-12 or abs(a.helix) > 1e-9:
+            raise Wrong("un cónico no lleva `rack`, `internal`, `outer`, `shift` ni `helix`.", "Quita esos campos, o quita `bevel`.")
+        if k < 0:
+            raise Wrong("un cónico se añade, no se corta.", "Usa add gear … bevel …")
+        shape_ = cone(a.module, a.teeth, a.bevel, a.axes, a.pressure, a.gap, h, 2 * a.module if a.back is None else a.back)
+        front, top = _blank(shape_)[-2]
+        if a.bore is not None and a.bore >= 2 * front:
+            raise Wrong(f"el agujero de Ø{_num(a.bore)} mm no cabe: delante, el fondo de los dientes está a Ø{_num(2 * front)} mm.", f"Usa un agujero menor que Ø{_num(2 * front)} mm.")
+        return Drawn(cone_body(shape_, a.bore), names=_names(top, 1, a.bore, None, front))
+    if abs(a.axes - 90.0) > 1e-9:
+        raise Wrong("`axes` es para un cónico.", "Añade bevel con los dientes de la otra rueda, o quita `axes`.")
+    _helix(a.helix)
     if a.rack and a.internal:
         raise Wrong("`rack` y `internal` no pueden ir juntos: una cremallera no es una corona.")
     if a.rack:
-        if abs(a.shift) > 1e-12 or a.bore is not None or a.outer is not None:
-            raise Wrong("una cremallera no lleva `shift`, `bore` ni `outer`.", "Quita esos campos, o quita `rack`.")
+        if abs(a.shift) > 1e-12 or a.bore is not None or a.outer is not None or abs(a.helix) > 1e-9:
+            raise Wrong("una cremallera no lleva `shift`, `bore`, `outer` ni `helix`.", "Quita esos campos, o quita `rack`.")
         bar = rack(a.module, a.teeth, a.pressure, a.gap, 2 * a.module if a.back is None else a.back)
         return Drawn(rack_body(bar, h, k), names=_names(h, k, None, None, 0.0))
     if a.internal:
@@ -428,14 +602,14 @@ def gear(a: Any, h: float, k: int) -> Drawn:
         if a.outer is None:
             raise Wrong("una corona interior necesita `outer`, su diámetro de fuera.", f"Por ejemplo, outer {_num(a.module * a.teeth + 6 * a.module)} mm.")
         crown = ring(a.module, a.teeth, a.pressure, a.gap, a.outer)
-        return Drawn(crown_body(crown, h, k), names=_names(h, k, None, a.outer, crown.root))
+        return Drawn(crown_body(crown, h, k, a.helix, a.herringbone), names=_names(h, k, None, a.outer, crown.root))
     if a.outer is not None or a.back is not None:
-        raise Wrong("`outer` es para la corona interior (con `internal`) y `back` para la cremallera (con `rack`).", "Quita el que sobra, o pon `internal` o `rack`.")
+        raise Wrong("`outer` es para la corona interior (con `internal`) y `back` para la cremallera (con `rack`) y el cónico (con `bevel`).", "Quita el que sobra, o pon lo que falta.")
     wheel_ = wheel(a.module, a.teeth, a.pressure, a.gap, a.shift)
     if a.bore is not None and a.bore >= 2 * wheel_.root:
         raise Wrong(f"el agujero de Ø{_num(a.bore)} mm no cabe: el fondo de los dientes está a Ø{_num(2 * wheel_.root)} mm.",
                     f"Usa un agujero menor que Ø{_num(2 * wheel_.root)} mm.")
-    return Drawn(body_of(wheel_, h, k, a.bore), names=_names(h, k, a.bore, None, wheel_.root))
+    return Drawn(body_of(wheel_, h, k, a.bore, a.helix, a.herringbone), names=_names(h, k, a.bore, None, wheel_.root))
 
 
 # --- Distancia entre ejes ----------------------------------------------------------------------------
