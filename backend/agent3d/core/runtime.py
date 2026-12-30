@@ -157,9 +157,7 @@ class Runtime:
             check(actor, WHO.get() if actor == "agent" else None)
         check_document(project.document)
         with self.bus.lock:
-            for job in self.jobs.list():
-                if not job.finished:
-                    self.jobs.cancel(job.id)
+            self.jobs.cancel_calculations()
             project.revision = project.saved_revision = self.project.revision + 1
             project.shared = self.project.shared
             self.project = project

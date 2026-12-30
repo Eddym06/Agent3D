@@ -157,3 +157,18 @@ def test_downloads_go_one_at_a_time_and_leave_room_for_the_rest(bare, rt, monkey
     assert rt.jobs.wait(rt.jobs.start("prueba", "Un cálculo", lambda job: 7).id, 5).result == 7  # Con cuatro descargas pedidas
     go.set()
     assert [rt.jobs.wait(j, 10).status for j in asked] == ["done"] * 4 and most == [1]
+
+
+def test_changing_project_stops_the_calculations_but_not_the_downloads(rt):
+    """Abrir un proyecto en el primer arranque cancelaba la descarga, y Agent3D anotaba que lo había hecho la persona."""
+    go = threading.Event()
+
+    def work(job):
+        while not go.wait(0.01):
+            job.check()
+
+    kept, dropped = rt.jobs.start("basics.install", "Bajar", work, download=True), rt.jobs.start("motion.simulate", "Física", work)
+    assert rt.bus.execute("project.new", {"name": "Otro", "discard": True}).ok
+    assert rt.jobs.wait(dropped.id, 10).status == "cancelled"
+    go.set()
+    assert rt.jobs.wait(kept.id, 10).status == "done"
