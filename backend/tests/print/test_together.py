@@ -59,7 +59,7 @@ def test_one_layer_of_air_is_not_enough_and_two_are(run):
     base = "    c = add box [30, 30, 4] at [0, 0, 0]"
     top = "    p = add box [30, 30, 3] at [0, 0, 0]"
     levels = {z: codes(run("print.together", parts=pair(run, base, top, at=f"[0, 0, {z}]"), quat=[0, 0, 0, 1])) for z in (4.05, 4.2, 4.45)}
-    assert "fused" in levels[4.05] and "tight" in levels[4.2] and not levels[4.45]
+    assert "fused" in levels[4.05] and "tight" in levels[4.2] and levels[4.45] == {"comes_apart"}
 
 
 def test_what_falls_apart_or_bumps_is_said(run):
@@ -121,7 +121,7 @@ def pieces(rt, name: str) -> list[int]:
         # El ancho del cordón, menos la mitad de una celda para no unir por redondeo
         grid[k] = ndimage.distance_transform_edt(~grid[k]) * cell <= 0.21 - cell / 2 if grid[k].any() else grid[k]
     marks, found = ndimage.label(grid)
-    return sorted(np.bincount(marks.ravel())[1:].tolist(), reverse=True) if found else []
+    return sorted(sum(np.bincount(x.ravel(), minlength=found + 1) for x in marks)[1:].tolist(), reverse=True) if found else []
 
 
 @ORCA

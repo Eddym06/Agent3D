@@ -208,11 +208,15 @@ def together_(ctx: Context, p: TogetherParams) -> dict[str, Any]:
     for m in moved:
         if m["hits"]:
             seen["warnings"].append({"code": "blocked", "level": "high", "message": f"«{m['name']}» choca en {', '.join(f'{v:g}' for v in m['hits'][:6])} de su recorrido.", "fix": "Quita material donde choca o ajusta sus topes."})
+    free = together.loose(bodies)
+    if free:
+        seen["warnings"].append({"code": "comes_apart", "level": "medium", "message": f"«{free[0]['name']}» se sale sola del resto hacia {', '.join(free[0]['toward'])} de la cama.",
+                                 "fix": "Si no debe desmontarse, ponle un tope o un eje en cono por los dos lados."})
     ready = not any(w["level"] == "high" for w in seen["warnings"])
     ctx.doc.ext["print"] = {**settings, "quat": {**quats, **group["quats"]}, "together": [*kept, {**group, "warnings": seen["warnings"], "supports": seen["needs_supports"]}]}
     ctx.label = "Imprimir ya montado"
     return {"parts": parts, "bodies": [{"name": b.name, "parts": b.parts} for b in bodies], "ready": ready, "tried": len(found), "layer_height": layer, "nozzle": p.nozzle,
-            **seen, "moves": moved, "loose": together.loose(bodies), "note": together.NOTE}
+            **seen, "moves": moved, "loose": free, "note": together.NOTE}
 
 
 def _ways(ctx: Context, parts: list[str], poses: dict[str, Any]) -> list[list[float]]:

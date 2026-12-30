@@ -126,7 +126,6 @@ def layers(bodies: list[Body], layer: float, want: float) -> dict[str, Any]:
     side: dict[tuple[int, int], tuple[float, list[float]]] = {}
     above: dict[tuple[int, int], tuple[int, list[float]]] = {}
     hanging: list[dict[str, Any]] = []
-    under = [empty for _ in bodies]  # Todo lo que cada cuerpo tiene ya impreso, visto desde arriba
     for k in range(count):
         z = (k + 0.5) * layer
         for i, b in enumerate(bodies):
@@ -152,10 +151,8 @@ def layers(bodies: list[Body], layer: float, want: float) -> dict[str, Any]:
                 for piece in loose.decompose():
                     if _grown(piece, -SAG / 2).is_empty() or _bridged(piece, held):
                         continue
-                    onto = [bodies[j].name for j in range(len(bodies)) if j != i and (piece ^ under[j]).area() > SPECK]
+                    onto = [bodies[j].name for j in range(len(bodies)) if j != i and any(not s.is_empty() and (piece ^ s).area() > SPECK for s in bodies[j].slices[:k])]
                     hanging.append({"body": i, "area": piece.area(), "point": [*_middle(piece).tolist(), z], "starts": (piece ^ held).area() <= SPECK and (_grown(piece, layer * 1.5) ^ held).area() <= SPECK, "onto": onto})
-        for i, b in enumerate(bodies):
-            under[i] = under[i] + b.slices[k]
     return {"layers": count, "height": top, "side": side, "above": above, "hanging": hanging}
 
 

@@ -199,7 +199,7 @@ CASES = {
     "caja_max": lambda: use("caja_electronica", "placa_x 120 mm placa_y 90 mm margen_x 8 mm margen_y 8 mm separador 10 mm alto 50 mm pared 3 mm"),
     "bisagra": lambda: use("bisagra"),
     "bisagra_impresa": lambda: use("bisagra_impresa"),
-    "bisagra_impresa_min": lambda: use("bisagra_impresa", "largo 30 mm ala 18 mm grueso 4.5 mm holgura 0.6 mm"),
+    "bisagra_impresa_min": lambda: use("bisagra_impresa", "largo 30 mm ala 18 mm grueso 4.5 mm holgura 0.45 mm"),
     "bisagra_impresa_max": lambda: use("bisagra_impresa", "largo 80 mm ala 40 mm grueso 6 mm holgura 0.35 mm"),
     "bisagra_min": lambda: use("bisagra", "largo 30 mm ala 18 mm grueso 4.5 mm holgura 0.15 mm"),
     "bisagra_max": lambda: use("bisagra", "largo 80 mm ala 40 mm grueso 6 mm holgura 0.35 mm"),
