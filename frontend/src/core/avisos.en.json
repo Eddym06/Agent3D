@@ -2566,6 +2566,7 @@
 "No se ha cambiado nada. Pídelo con team.ask, to=\"{0}\".": "Nothing has been changed. Ask for it with team.ask, to=\"{0}\".",
 "No se ha cambiado nada. {0}": "Nothing has been changed. {0}",
 "No se ha encontrado un eje en un agujero ni caras enfrentadas a menos de {0} mm.": "No axis found in a hole or faces facing each other at less than {0} mm.",
+"No se ha podido mirar si pandea: {0}": "No se ha podido mirar si pandea: {0}",
 "No se manda «{0}»: falta {1}.": "“{0}” is not sent: {1} is missing.",
 "No se obtuvo ningún modo de vibración: la pieza no tiene rigidez o masa utilizables.": "No vibration mode was obtained: the part has no usable stiffness or mass.",
 "No se permite «{0}» en el circuito.": "“{0}” is not allowed in the circuit.",
