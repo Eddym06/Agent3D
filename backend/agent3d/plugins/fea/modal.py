@@ -43,7 +43,7 @@ def run_calculix(ccx: Path, stem: str, work: Path, job: Any, share: tuple[float,
     job.progress(low, label)
     for old in ("frd", "dat", "sta", "cvg", "12d"):
         (work / f"{stem}.{old}").unlink(missing_ok=True)
-    with memory.room(solver.needs(_nodes(work / f"{stem}.inp")), job):
+    with memory.room(solver.needs(_nodes(work / f"{stem}.inp")), job, kind="calculix modos"):
         code, log = job.run_process([str(ccx), "-i", stem], cwd=work, timeout=7200, on_line=lambda _: job.check(),
                                     env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
     errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]

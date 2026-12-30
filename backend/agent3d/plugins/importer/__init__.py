@@ -15,6 +15,7 @@ from nanocct.gp import gp_Trsf
 from nanocct.TopoDS import TopoDS_Iterator, TopoDS_Shape
 from pydantic import Field, ValidationError
 
+from ...core import memory
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Document, Group, InputManifest, Joint, Material, Part, Pose, Step
@@ -263,8 +264,9 @@ def _read(ctx: Context, source: Path) -> tuple[list[dict[str, Any]], list[Shape]
 
     ctx.job.progress(None, STAGES["read"] + detail)
     with tempfile.TemporaryDirectory(prefix="a3d_") as tmp:
-        code, output = ctx.job.run_process([sys.executable, str(WORKER), str(source), tmp], cwd=Path(tmp), on_line=line,
-                                           env={"PYTHONIOENCODING": "utf-8"})
+        with memory.room(0.3 + 0.015 * size, ctx.job, "Cierra otros programas y repite.", kind="leer step"):
+            code, output = ctx.job.run_process([sys.executable, str(WORKER), str(source), tmp], cwd=Path(tmp), on_line=line,
+                                               env={"PYTHONIOENCODING": "utf-8"})
         if code:
             fail, message, hint = FAILS.get(fails[0] if fails else "", (
                 "step_crashed", "OpenCascade no pudo procesar este STEP.",

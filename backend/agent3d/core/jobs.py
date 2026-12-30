@@ -15,6 +15,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from . import memory
 from .errors import A3DError, Cancelled, NotFound
 from .events import EventHub
 from .models import Actor, JobInfo
@@ -65,6 +66,7 @@ class JobContext:
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
             errors="replace", creationflags=flags,
         )
+        family = memory.Family(int(getattr(proc, "_handle", 0) or 0))
         lines: list[str] = []
 
         def pump() -> None:
@@ -94,6 +96,7 @@ class JobContext:
             if proc.poll() is None:
                 proc.kill()
                 proc.wait()
+            memory.outside(family.close())
             reader.join(timeout=5)
         return proc.returncode, "".join(lines)
 
@@ -113,7 +116,8 @@ class JobManager:
         self.hub.publish("job.updated", {"job": info.model_dump()}, info.actor, info.by)
 
     def start(self, command: str, title: str, fn: Callable[[JobContext], Any], *,
-              actor: Actor = "human", by: str | None = None, draft: bool = False, download: bool = False) -> JobInfo:
+              actor: Actor = "human", by: str | None = None, draft: bool = False, download: bool = False, size: float = 1.0) -> JobInfo:
+        """`size` es el tamaño del caso, en lo que sea: sirve para recordar cuánta memoria pidió otro parecido."""
         info = JobInfo(id="job_" + uuid.uuid4().hex[:10], command=command, title=title, status="queued",
                        actor=actor, by=by, draft=draft, created=time.time())
         ctx = JobContext(self, info)
@@ -124,7 +128,8 @@ class JobManager:
                 ctx.check()
                 info.status = "running"
                 self.announce(info)
-                info.result = fn(ctx)
+                with memory.job_room(command, size, ctx):
+                    info.result = fn(ctx)
                 info.progress = 1.0
                 info.status = "done"
             except Cancelled:

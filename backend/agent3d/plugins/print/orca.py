@@ -14,6 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from ...core import memory
 from ...core.downloads import Downloads, settle
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
@@ -211,7 +212,9 @@ def slice_(exe: Path, stls: list[Path], work: Path, profiles: dict[str, dict[str
         if m := re.search(r"(\d{1,3})\s*%|percent[\"=: ]+(\d{1,3})", line):
             progress(0.15 + 0.6 * min(int(m.group(1) or m.group(2)), 100) / 100, "Laminando")
 
-    code, log = job.run_process(args, cwd=work, on_line=on_line, timeout=1800)
+    weight = sum(f.stat().st_size for f in stls) / 1e6
+    with memory.room(0.35 + 0.02 * weight, job, "Cierra otros programas y repite, o lamina menos piezas a la vez.", kind="orca"):
+        code, log = job.run_process(args, cwd=work, on_line=on_line, timeout=1800)
     if out.is_file():
         with zipfile.ZipFile(out) as z:
             names = sorted((n for n in z.namelist() if n.endswith(".gcode")), key=lambda n: (len(n), n))

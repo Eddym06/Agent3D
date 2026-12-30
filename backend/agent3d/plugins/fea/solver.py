@@ -203,7 +203,7 @@ def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[fl
     if p.model == "linear" and not p.large and not p.unload and p.forces is not None and not p.moves and not p.expansion and p.temperature is None:
         job.progress(share[0], label)
         try:
-            with memory.room(fast.GB_PER_NODE * len(p.nodes), job):
+            with memory.room(fast.GB_PER_NODE * len(p.nodes), job, kind="resistencia"):
                 found = fast.solve(p.nodes, p.tets, p.young, p.poisson, p.constraints, p.forces, job.check)
             top = float(np.linalg.norm(found["displacement"], axis=1).max())
             return Solution([Frame(1, 1.0, **found)], [(1.0, top)], True, 1.0, "", own=True)
@@ -226,7 +226,7 @@ def _solve(ccx: Path, p: Problem, work: Path, job: JobContext, share: tuple[floa
 
     for old in ("caso.frd", "caso.sta"):
         (work / old).unlink(missing_ok=True)
-    with memory.room(needs(len(p.nodes)), job):
+    with memory.room(needs(len(p.nodes)), job, kind="calculix"):
         code, log = job.run_process([str(ccx), "-i", "caso"], cwd=work, on_line=on_line, timeout=7200,
                                     env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
     errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]

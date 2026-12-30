@@ -16,6 +16,7 @@ import numpy as np
 from build123d import Compound, Location, Shape
 from nanocct.gp import gp_Trsf
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.models import Motor
 from ..retouch import build as old
@@ -104,6 +105,12 @@ class Cache:
             while len(self.data) > self.size:
                 self.data.popitem(last=False)
 
+    def slim(self) -> None:
+        """Con la memoria justa: queda lo último, para que el próximo cambio pequeño siga siendo rápido."""
+        with self.lock:
+            while len(self.data) > 200:
+                self.data.popitem(last=False)
+
     def clear(self) -> None:
         with self.lock:
             self.data.clear()
@@ -112,6 +119,7 @@ class Cache:
 
 
 CACHE = Cache()
+memory.cleaners.append(CACHE.slim)
 
 
 @dataclass(frozen=True)

@@ -192,7 +192,7 @@ def run(ccx: Path, bodies: list[Body], friction: float, work: Path, job: JobCont
     for old in work.glob("caso.*"):
         if old.suffix != ".inp":
             old.unlink(missing_ok=True)
-    with memory.room(solver.needs(int(first[-1]), contact=True), job):
+    with memory.room(solver.needs(int(first[-1]), contact=True), job, kind="calculix contacto"):
         code, log = job.run_process([str(ccx), "-i", "caso"], cwd=work, on_line=on_line, timeout=3600,
                                     env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
     ended = "Job finished" in log and "*ERROR" not in log and code == 0

@@ -152,7 +152,10 @@ def helpers() -> Any:
     global HELPERS
     with _start:
         if HELPERS is None:
+            from ...core import memory
+
             HELPERS = _helpers()
+            memory.cleaners.append(HELPERS.clear)
     return HELPERS
 
 

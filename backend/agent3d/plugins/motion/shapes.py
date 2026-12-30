@@ -30,6 +30,7 @@ import trimesh
 from nanocct.BRepGProp import BRepGProp
 from nanocct.GProp import GProp_GProps
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.shelf import Shelf
@@ -107,6 +108,14 @@ _cache: weakref.WeakKeyDictionary[GeometryStore, dict[tuple[str, str], Solid]] =
 _cache_lock = Lock()  # crear la carpeta de caché a la vez desde varios hilos puede fallar en Windows
 _turns: defaultdict[str, Lock] = defaultdict(Lock)  # por forma: quien la necesita espera a quien ya la calcula
 _coacd_lock = Lock()  # si no se puede lanzar el proceso, CoACD se usa aquí mismo sin dos a la vez
+
+
+def forget() -> None:
+    """Las mallas soldadas y sus árboles de choque se rehacen en milisegundos; las particiones están en el disco."""
+    _cache.clear()
+
+
+memory.cleaners.append(forget)
 
 
 def _cache_folder(jobs: JobManager, key: str) -> Path:
