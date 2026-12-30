@@ -59,10 +59,11 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **IA sin contexto:** con solo la skill y las herramientas completó 13 encargos, y en otra ronda 10 de 12; lo que falló se corrigió. Un pedal de SolidWorks de 29 piezas lo revisó y documentó DeepSeek por 0,11 $.
 - **Pantalla frente a datos:** los textos de los bancos se compararon con lo que da cada comando y coinciden ([auditoría](reports/auditoria-2026-12.md)).
 - Instalación desde cero siguiendo el README, en Linux.
+- **Instalador en un Windows limpio** (contenedor de Windows Server 2022, sin Python, Node ni bibliotecas de Microsoft): instalar, usar, actualizar y desinstalar. Se repite en GitHub cuando cambia (`scripts/instalador/probar.ps1`).
 
 ## Sin comprobar
 - **Con cosas reales:** imprimir, cortar, montar, una placa con sus motores, unas barras de deformación, un celular con «Ver en mi mesa» y unas gafas.
-- **Instalador** en un equipo limpio.
+- **Instalador:** el aviso de Windows por no ir firmado, sus ventanas a mano y Windows 10; la prueba automática instala en silencio.
 - **Varias IA reales** trabajando juntas; solo se probó con IA simuladas.
 - **Gestos** con una cámara de verdad.
 - **Otros programas:** Bambu Studio, PrusaSlicer, Cura, un CAM que no sea FreeCAD, juntas desde un Fusion real.
