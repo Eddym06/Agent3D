@@ -364,7 +364,7 @@ def reduce(lab: Lab, params: list[dict[str, Any]], only: list[str], source: str,
         _calibrate(lab, k, {}, before[k])
     touching = lab.clashes() if high else set()  # Lo que ya chocaba al empezar no cuenta
     best: Best | None = None
-    bends = Bends(lab, strong, geo, mesh)
+    bends = Bends(lab, strong)
 
     def good(new: list[str], point: dict[str, Any]) -> bool:
         lab.use(insert(source, piece, new) if new else source)
@@ -487,6 +487,7 @@ def reduce(lab: Lab, params: list[dict[str, Any]], only: list[str], source: str,
             "style": "organic" if any(" smooth " in x for x in best.lines) else "round" if best.lines else "none",
             "volume_before_mm3": round(size, 1), "volume_mm3": round(best.volume, 1), "saved_percent": round(100 * (1 - best.volume / size), 1),
             "checks": [{"name": lab.names[k], "before": before[k].text, "after": best.seen[k].text} for k in kept if k in strong],
+            **({"buckling_unknown": f"No se ha podido mirar si pandea: {bends.blind}"} if bends.blind else {}),
             **({"buckling": {"factor": round(best.bends, 2), "text": "Con cuántas veces la carga se doblaría de lado. Es orientativo: una pieza real pandea antes."}} if best.bends is not None else {})}
 
 
@@ -502,9 +503,9 @@ class Best:
 class Bends:
     """¿Se tiene derecha? Una pared fina que se aprieta puede doblarse de lado mucho antes de romperse, y eso la resistencia no lo ve."""
 
-    def __init__(self, lab: Lab, strong: list[str], geo: Geometry, mesh: MeshData) -> None:
+    def __init__(self, lab: Lab, strong: list[str]) -> None:
         self.lab, self.strong, self.last, self.failed = lab, strong, None, False
-        self.start: dict[str, float] = {}
+        self.blind: str | None = None  # Por qué no se pudo mirar
 
     def factor(self, key: str, quality: str) -> float:
         rule = self.lab.rules[key]["rule"]
@@ -523,9 +524,10 @@ class Bends:
                 if need <= got < 2.5 * need:  # En una piel fina el borrador sale optimista hasta la mitad: si va justo, se mira bien
                     got = self.factor(key, "normal")
             except A3DError as exc:
-                if exc.code in ("material_unsupported", "material_missing", "material_incomplete"):
-                    continue  # Con goma no hay cuenta de pandeo que valga
-                raise
+                if exc.code in ("bench_failed", "cancelled"):
+                    raise
+                self.blind = exc.message  # Con goma, o con varias piezas a la vez, no hay cuenta de pandeo: se dice y se sigue
+                continue
             if got < need:
                 self.failed = True
                 return False

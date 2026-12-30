@@ -63,7 +63,8 @@ que otro acabe o lo dice antes de empezar.
 | Qué | Antes | Ahora | Cómo |
 |---|---|---|---|
 | `forge.fix`, segunda vez en un rato | 5,5 s | 0,6 s | La copia de pruebas espera 90 s abierta, si sobra memoria |
-| `fits.stack` con 30 ejes en una base | 3,1 s | 1,6 s | Los sorteos se reparten en cuatro hilos |
+| 60 piezas iguales con otro nombre y 36 taladros cada una | 43 s | 0,25 s | Las copias que no se tocan se juntan sin booleanas y lo igual se hace una vez |
+| Placa con una rejilla de 36 taladros | 0,6 s | 0,1 s | Igual |
 | Grosor de pared de un engranaje de 9200 triángulos | 1,8 s | 0,34 s | Todo en productos de matrices |
 
 ## Exactitud
@@ -77,4 +78,6 @@ que otro acabe o lo dice antes de empezar.
 
 - **Guardar:** casi todo es escribir el STEP, que hace OpenCascade en un solo hilo.
 - **Arrancar el servidor:** de 3,7 a 4 s, repartidos entre muchas importaciones pequeñas.
+- **`fits.stack`** (3 s con 30 ejes): repartir sus sorteos en hilos iba el doble de rápido, pero el resolvedor no aguanta varios a la vez y se quedaba dando
+  vueltas. Deshecho.
 - **`empunadura.forge` y la reductora:** igual que antes; su tiempo está en redondeos y booleanas que no se pueden partir.

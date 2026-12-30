@@ -122,3 +122,20 @@ def test_it_needs_to_know_what_it_must_hold(rt, run):
     run("forge.create", source=PLATE)
     out = rt.jobs.wait(run("forge.lighten", minutes=1).id, 100).result
     assert out["status"] == "no_strength" and not out["applied"]
+
+
+def test_when_buckling_cannot_be_computed_it_is_said_and_the_rest_goes_on():
+    from types import SimpleNamespace
+
+    from agent3d.core.errors import A3DError
+
+    def ask(name, **_):
+        raise A3DError("material_unsupported", "La goma no tiene cuenta de pandeo.", status=422)
+
+    lab = SimpleNamespace(rules={"k": {"rule": {"study": "s", "min_factor": 2}}}, names={"k": "Aguanta"}, tick=lambda _: None, ask=ask)
+    bends = lighten.Bends(lab, ["k"])
+    assert bends.holds({}) and bends.last is None and "goma" in bends.blind
+    lab.ask = lambda name, quality, **_: {"load_factor": {"draft": 3.0, "normal": 1.9}[quality]}
+    assert not bends.holds({}) and bends.failed, "va justo: manda la malla buena"
+    lab.ask = lambda name, quality, **_: {"load_factor": None if quality == "draft" else 0}
+    assert bends.holds({}) and bends.last is None, "a tracción no pandea"
