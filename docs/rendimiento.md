@@ -40,6 +40,7 @@ Un segundo simulado, con las mismas posiciones finales que antes: en las piezas 
 | Qué | Antes | Ahora |
 |---|---|---|
 | 600 piezas unidas | 11 s | 2,2 a 2,4 s |
+| 600 piezas distintas, todas con agujero, unidas en 120 columnas con 60 bisagras, la primera vez | 41 s | 11 s |
 | 200 piezas sueltas apiladas, con taladros | se negaba | 2,7 a 3,0 s |
 | 600 piezas sueltas apiladas | se negaba | 7,3 s |
 | Encender la física en vivo con 600 unidas | 3,2 s | 0,8 s |
