@@ -64,7 +64,9 @@ def _hull(points: np.ndarray) -> manifold3d.Manifold:
 
 def _wrong(man: manifold3d.Manifold, blocks: Blocks) -> float:
     rebuilt = manifold3d.Manifold.batch_boolean([_hull(b) for b in blocks], manifold3d.OpType.Add)
-    return float((man - rebuilt).volume() + (rebuilt - man).volume()) / float(man.volume())
+    # Lo que sobra más lo que falta, con una sola intersección.
+    whole = float(man.volume())
+    return max(0.0, whole + float(rebuilt.volume()) - 2 * float((man ^ rebuilt).volume())) / whole
 
 
 def _merge(blocks: Blocks, volume: float) -> Blocks:

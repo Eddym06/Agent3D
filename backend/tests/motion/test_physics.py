@@ -163,6 +163,6 @@ def test_progress_names_the_part_being_prepared(rt, run, add, tmp_path):
     rt.jobs.announce = lambda info: (seen.append((info.progress, info.message)), announce(info))
     assert rt.jobs.wait(run("motion.simulate", duration=0.1).id, 120).status == "done"
     shapes = [m for _, m in seen if m.startswith("Formas de choque")]
-    assert shapes[0].startswith("Formas de choque: 0 de 2 piezas") and any("1 de 2" in m and "«Escuadra»" in m for m in shapes)
+    assert shapes[0].startswith("Formas de choque: 0 de 2 piezas") and any("1 de 2" in m and ("«Escuadra»" in m or "«Dado»" in m) for m in shapes)
     done = [f for f, _ in seen if f is not None]
     assert done == sorted(done)

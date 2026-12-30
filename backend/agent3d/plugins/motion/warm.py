@@ -17,7 +17,8 @@ from typing import Any
 from ...core.errors import Cancelled
 from ...core.jobs import JobContext
 from ...core.models import Document, JobInfo
-from .shapes import convex_parts
+from .shapes import ahead, convex_parts, solid
+from .smooth import smooth_parts
 
 log = logging.getLogger("agent3d.motion")
 QUIET = 2.0  # s sin cambios
@@ -64,11 +65,23 @@ class Warmer:
 
     def prepare(self) -> None:
         doc, store = self.app.project.document, self.app.project.geometry
-        if not moves(doc):
+        if len(doc.parts) < 2:
             return
         self.job = JobContext(_Mute(), JobInfo(id="job_formas", command="motion.warm", title="Formas de choque", status="running", actor="system", created=time.time()))  # type: ignore[arg-type]
         try:
-            convex_parts(self.app.jobs, store, [p.geometry for p in doc.parts.values()], draft=False, job=self.job, gentle=True)
+            # Masa, inercia y formas de cada pieza, según se diseñan: al encender la física solo queda juntarlas. Lo que solo sabe partir CoACD
+            # tarda segundos y ocupa el equipo, así que se deja para cuando haya algo que mover.
+            gids = [p.geometry for p in doc.parts.values()]
+            if moves(doc):
+                convex_parts(self.app.jobs, store, gids, draft=False, job=self.job, gentle=True)
+            else:
+                solids = {}
+                for g in dict.fromkeys(gids):
+                    self.job.check()
+                    solids[g] = solid(store, g, "draft")
+                    time.sleep(0.001)
+                ahead(self.app.jobs, store, solids, self.job, gentle=True)
+            smooth_parts(self.app.jobs, store, gids, self.job, 1)
         except Cancelled:
             pass
         except Exception as exc:  # Una pieza borrada a medias, por ejemplo: al encender se verá si de verdad falla

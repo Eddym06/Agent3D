@@ -8,6 +8,7 @@ tardan, se piden según la memoria que quede y se cierran solos.
 
 from __future__ import annotations
 
+import importlib
 import io
 import logging
 import os
@@ -18,6 +19,7 @@ import threading
 import time
 import types
 from collections import OrderedDict, deque
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -331,6 +333,69 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
     return Crew(tasks, names, cache, count) if count > 0 else None
 
 
+def errands(target: str, items: list[Any], seconds: float, count: int | None = None) -> Iterator[tuple[int, Any]] | None:
+    """Encarga a los ayudantes una función del programa («módulo:función») con cada cosa, y va dando (cuál, resultado) según llegan; None en lo que
+    falle. `seconds` es lo que cuesta cada una. None si es más rápido hacerlo aquí o no hay memoria para ayudantes."""
+    if MAX < 2 or os.environ.get("AGENT3D_BUILDERS") == "0" or len(items) < 2:
+        return None
+    from ...core import memory
+
+    pool = helpers()
+    ready = len(pool.idle)
+    if len(items) * seconds < (WARM if ready else COLD):
+        return None
+    left = memory.free()
+    many = min(count or MAX, len(items), int(((left if left is not None else 4.0) - 1.5) / EACH) + ready)
+    return _errands(pool, target, items, seconds, many) if many > 0 else None
+
+
+def _errands(pool: Any, target: str, items: list[Any], seconds: float, many: int) -> Iterator[tuple[int, Any]]:
+    size = max(1, min(int(0.5 / max(seconds, 1e-3)), -(-len(items) // (2 * many))))
+    packs: deque[list[int]] = deque(list(range(k, min(k + size, len(items)))) for k in range(0, len(items), size))
+    out: queue.Queue[Any] = queue.Queue()
+
+    def serve() -> None:
+        proc = None
+        try:
+            proc = pool.take()
+            if not getattr(proc, "a3d_ready", False):
+                pickle.load(proc.stdout)  # noqa: S301 - avisa de que ya ha arrancado
+                proc.a3d_ready = True
+            while True:
+                try:
+                    mine = packs.popleft()
+                except IndexError:
+                    break
+                try:
+                    pickle.dump((target, [items[i] for i in mine]), proc.stdin, protocol=5)
+                    proc.stdin.flush()
+                    got = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
+                except Exception:
+                    out.put([(i, None) for i in mine])
+                    raise
+                out.put(list(zip(mine, got, strict=True)))
+            pool.give(proc)
+        except Exception:
+            log.debug("Un ayudante no pudo con su encargo", exc_info=True)
+            if proc is not None:
+                pool.drop(proc)
+        finally:
+            out.put(None)
+
+    try:
+        for _ in range(many):
+            threading.Thread(target=serve, daemon=True).start()
+        while many:
+            if (got := out.get()) is None:
+                many -= 1
+            else:
+                yield from got
+        for pack_ in packs:  # Si se cayeron todos
+            yield from ((i, None) for i in pack_)
+    finally:
+        packs.clear()  # Quien lo pidió ya no espera: que no empiecen más
+
+
 # --- Lo que hace cada proceso -----------------------------------------------------------------------
 
 
@@ -371,6 +436,18 @@ def _build(engine: Any, syntax: Any, geometry: Any, tasks: list[Any]) -> list[An
     return done
 
 
+def _errand(target: str, items: list[Any]) -> list[Any]:
+    module, name = target.split(":")
+    do = getattr(importlib.import_module(module), name)
+    out = []
+    for x in items:
+        try:
+            out.append(do(x))
+        except Exception:
+            out.append(None)
+    return out
+
+
 def _work() -> None:
     to = sys.stdout.buffer
     sys.stdout = sys.stderr  # Nada de lo que escriba el núcleo puede mezclarse con las respuestas
@@ -378,6 +455,7 @@ def _work() -> None:
     from agent3d.core import geometry
     from agent3d.plugins.forge import engine, ops, syntax  # noqa: F401  ops registra las operaciones
     from agent3d.plugins.forge.builders import _build as build
+    from agent3d.plugins.forge.builders import _errand as errand
 
     pickle.dump("listo", to, protocol=5)
     to.flush()
@@ -392,7 +470,8 @@ def _work() -> None:
 
     threading.Thread(target=read, daemon=True).start()
     while True:
-        pickle.dump(build(engine, syntax, geometry, asked.get()), to, protocol=5)
+        job = asked.get()
+        pickle.dump(errand(*job) if isinstance(job, tuple) else build(engine, syntax, geometry, job), to, protocol=5)
         to.flush()
 
 

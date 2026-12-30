@@ -9,22 +9,22 @@ entre las de un mecanismo, donde un pasador en su agujero es justo lo que import
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from threading import Lock
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import manifold3d
 import numpy as np
 
 from ...core.geometry import GeometryStore
 from .prismatic import _basis, _prismatic
-from .shapes import Solid, _cache_folder, solid
+from .shapes import Solid, _turns, keep, recall, smooth_key, solid
 
 if TYPE_CHECKING:
     from ...core.jobs import JobContext, JobManager
 
 ROOM = 1.25  # lo que entra en un agujero ha de ser al menos esta parte más ancho que él para darlo por imposible
-_lock = Lock()
 
 
 @dataclass
@@ -46,6 +46,7 @@ def _ways() -> np.ndarray:
 
 
 WAYS = _ways()
+FRAMES = np.array([_basis(w)[:2] for w in WAYS])  # dos ejes de la sombra por dirección
 
 
 def blunt(hulls: list[np.ndarray]) -> float:
@@ -54,18 +55,17 @@ def blunt(hulls: list[np.ndarray]) -> float:
     least = math.inf
     for h in hulls:
         edges = np.linalg.svd(h - h.mean(axis=0), full_matrices=False)[2]
-        for way in (WAYS, edges):
-            frames = np.array([_basis(w)[:2] for w in way])  # dos ejes de la sombra por dirección
+        for frames in (FRAMES, np.array([_basis(w)[:2] for w in edges])):
             flat = np.einsum("nij,kj->nki", frames, h)
             span = np.ptp(flat[..., 0, None] * np.cos(turn) + flat[..., 1, None] * np.sin(turn), axis=1)
             least = min(least, float(span.max(axis=1).min()))
     return least
 
 
-def _bores(store: GeometryStore, gid: str, s: Solid) -> list[tuple[float, np.ndarray, np.ndarray, float, float]]:
+def _bores(faces: Iterable[Any], s: Solid) -> list[tuple[float, np.ndarray, np.ndarray, float, float]]:
     """Taladros redondos y completos de bocas planas: radio, eje, un punto del eje y dónde empieza y acaba."""
     out = []
-    for f in store.meta(gid).faces:
+    for f in faces:
         if f.kind != "cylinder" or not (f.axis and f.axis_origin and f.radius and f.normal):
             continue
         axis, at = np.array(f.axis, float), np.array(f.axis_origin, float)
@@ -90,13 +90,16 @@ def _bores(store: GeometryStore, gid: str, s: Solid) -> list[tuple[float, np.nda
     return out
 
 
-def _find(store: GeometryStore, gid: str, s: Solid, job: JobContext | None) -> Smooth | None:
+def find(faces: Iterable[Any], s: Solid, job: JobContext | None) -> Smooth | None:
     if not s.closed or s.manifold is None:
         return None
-    plain = _prismatic(s, job=job)
+    if "coacd" in s.hulls and s.hulls_error.get("prism") != 0.0:  # Ya se buscó su partición exacta: se sabe cuál es o que no la tiene
+        plain = (s.hulls["coacd"], s.hulls_error["prism"]) if "prism" in s.hulls_error else None
+    else:
+        plain = _prismatic(s, job=job)
     if plain is not None and len(plain[0]) == 1:
         return Smooth(None, 0.0, blunt(plain[0]))
-    bores = sorted(_bores(store, gid, s), key=lambda b: -b[0])
+    bores = sorted(_bores(faces, s), key=lambda b: -b[0])
     for i, big in enumerate(bores):
         if i and bores[i - 1][0] == big[0]:
             continue
@@ -118,32 +121,30 @@ def _find(store: GeometryStore, gid: str, s: Solid, job: JobContext | None) -> S
     return None if plain is None else Smooth(None, 0.0, blunt(plain[0]))
 
 
+def flat(x: Smooth | None) -> tuple[list[np.ndarray], float, float]:
+    return (x.hulls or [], x.plug, x.blunt) if x else ([], 0.0, 0.0)
+
+
 def smooth(jobs: JobManager, store: GeometryStore, gid: str, job: JobContext | None = None) -> Smooth | None:
     """La forma lisa de una geometría, o None si no es prismática. Queda en la caché de siempre."""
     s = solid(store, gid, "draft")
     if "smooth" in s.__dict__:
         return s.__dict__["smooth"]
-    target = _cache_folder(jobs, jobs.cache_key("smooth", 1, s.digest)) / "smooth.npz"
-    with _lock:
-        if target.exists():
-            with np.load(target) as data:
-                hulls = [data[k] for k in data.files if k.startswith("h")]
-                plug, thick = data["size"]
-            out = None if thick <= 0 else Smooth(hulls or None, float(plug), float(thick))
+    key = smooth_key(jobs, s)
+    with _turns[key]:
+        kept = recall(jobs, key)
+        if kept is None:
+            out = find(store.meta(gid).faces, s, job)
+            keep(jobs, key, *flat(out))
         else:
-            out = _find(store, gid, s, job)
-            half = target.with_suffix(".tmp.npz")
-            np.savez(half, size=np.array([out.plug, out.blunt] if out else [0.0, 0.0]), **{f"h{i}": h for i, h in enumerate(out.hulls or [])} if out else {})
-            half.replace(target)
+            hulls, plug, thick = kept
+            out = Smooth(hulls or None, plug, thick) if thick > 0 else None
     s.__dict__["smooth"] = out
     return out
 
 
-def smooth_parts(jobs: JobManager, store: GeometryStore, gids: list[str], job: JobContext | None = None) -> dict[str, Smooth]:
-    out = {}
-    for gid in dict.fromkeys(gids):
-        if job:
-            job.check()
-        if (found := smooth(jobs, store, gid, job)) is not None:
-            out[gid] = found
-    return out
+def smooth_parts(jobs: JobManager, store: GeometryStore, gids: list[str], job: JobContext | None = None, hands: int = 4) -> dict[str, Smooth]:
+    todo = list(dict.fromkeys(gids))
+    with ThreadPoolExecutor(hands) as pool:
+        found = list(pool.map(lambda g: smooth(jobs, store, g, job), todo))
+    return {g: x for g, x in zip(todo, found, strict=True) if x is not None}

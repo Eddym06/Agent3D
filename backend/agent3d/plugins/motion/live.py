@@ -38,6 +38,7 @@ from ...core.project import new_id
 from .joints import get_joint, refresh_values
 from .kinematics import DOFS, UNIT, Mechanism, chain, limits_of
 from .mjc import MM, Built, Coupling, Extra, build, moved_inertia, real_gap
+from .shapes import close as close_book
 from .shapes import convex_parts, overlap, solid, touching
 from .simulate import PHANTOM, _contacts, _pose, _poses, _r, _sample, channels_of
 from .smooth import smooth_parts
@@ -1011,3 +1012,4 @@ def setup(app: Any) -> None:
 
     app.lifespans.append(closing)
     app.closers.append(close)
+    app.closers.append(lambda: close_book(app.jobs))
