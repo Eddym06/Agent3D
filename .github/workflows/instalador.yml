@@ -19,6 +19,11 @@ jobs:
         with: { version: 10 }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - name: Encender Docker  # A veces el equipo de GitHub llega con el servicio parado
+        run: |
+          if ((Get-Service docker).Status -ne 'Running') { Start-Service docker }
+          foreach ($i in 1..30) { docker version *> $null; if ($LASTEXITCODE -eq 0) { exit 0 }; Start-Sleep 2 }
+          exit 1
       - name: Bajar el Windows limpio mientras se construye
         run: Start-Process docker -ArgumentList 'pull','-q',$env:IMAGEN -RedirectStandardOutput pull.txt -RedirectStandardError pull-error.txt
       - run: pnpm install --frozen-lockfile
