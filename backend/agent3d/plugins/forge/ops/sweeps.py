@@ -155,13 +155,134 @@ def _names(edges: list[Edge], closed: bool, bore: tuple[float, float] | None = N
     return names
 
 
+def _taper(edges: list[Edge], at: np.ndarray, radii: np.ndarray) -> Shape:
+    """Sección redonda cuyo radio va de uno a otro por el eje, en proporción a lo recorrido. Cada tramo, por secciones: en un arco no hay cono exacto."""
+    along, solids = 0.0, []
+    for e in edges:
+        long = float(e.length)
+        stops = sorted({0.0, long, *(float(s - along) for s in at if 1e-6 < s - along < long - 1e-6)})
+        for low, high in zip(stops[:-1], stops[1:], strict=True):
+            r1, r2 = (float(np.interp(along + x, at, radii)) for x in (low, high))
+            curved = e.geom_type.name == "CIRCLE"
+            count = max(3, math.ceil((high - low) / long * float(e.length) / (0.35 * max(r1, r2)))) if curved else 2
+            wires = []
+            for s in np.linspace(low, high, min(count, 24)):
+                u = s / long
+                plane = Plane(origin=tuple(e.position_at(u)), x_dir=tuple(_level(e, u)), z_dir=tuple(e.tangent_at(u)))
+                wires.append(Wire(Edge.make_circle(float(np.interp(along + s, at, radii)), plane)))
+            solids.append(Solid.make_loft(wires, ruled=not curved))
+        along += long
+    out = solids[0]
+    for x in solids[1:]:
+        out = solid.fuse(out, x)
+    return out
+
+
+def _level(e: Edge, u: float) -> np.ndarray:
+    """El origen de cada circunferencia, perpendicular al plano de la curva: así las secciones no se retuercen."""
+    if e.geom_type.name == "CIRCLE":
+        return solid._u(np.cross(tuple(e.tangent_at(0)), tuple(e.tangent_at(1))))
+    return _across(e)
+
+
+def _tapered(a: Any, k: int) -> Drawn:
+    points = _turn(a.path, k)
+    count = len(points)
+
+    def each(values: Any, what: str) -> np.ndarray:
+        if len(values) == 1:
+            return np.full(count, values[0] / 2)
+        if len(values) == 2:
+            return np.array(values) / 2
+        if len(values) != count:
+            raise Wrong(f"«{what}» da {len(values)} diámetros y el recorrido tiene {count} puntos.", "Da uno, dos (principio y final) o uno por punto.")
+        return np.array(values) / 2
+
+    outer, inner = each(a.d, "d"), each(a.hole, "hole") if a.hole is not None else None
+    big = float(outer.max())
+    bend = 2 * big if a.bend is None else a.bend
+    edges, closed = _spine(points, bend, big, "el tubo")
+    if closed:
+        raise Wrong("un tubo cerrado sobre sí mismo lleva un solo grosor.", "Deja abierto el recorrido, o usa un solo diámetro.")
+    _clear(edges, closed, big, "el tubo")
+    total = float(sum(e.length for e in edges))
+    # A qué distancia del principio cae cada punto escrito: en una curva, en su mitad.
+    stops, along = [0.0], 0.0
+    for e in edges:
+        if e.geom_type.name == "CIRCLE":
+            stops.append(along + float(e.length) / 2)
+        along += float(e.length)
+    straight = [i for i in range(1, count - 1) if float(np.linalg.norm(np.cross(solid._u(np.subtract(points[i], points[i - 1])), solid._u(np.subtract(points[i + 1], points[i]))))) < 1e-6]
+    if straight:
+        stops, run, curve = [0.0], 0.0, [s for s in stops[1:]]
+        for i in range(1, count - 1):
+            if i in straight:
+                before = stops[-1] + float(np.linalg.norm(np.subtract(points[i], points[i - 1])))
+                run = min((float(e_at) for e_at in _arc_at(edges, points[i])), key=lambda s: abs(s - before))
+                stops.append(run)
+            else:
+                stops.append(curve.pop(0))
+    stops.append(total)
+
+    def built(radii: np.ndarray, what: str) -> Shape:
+        at = np.array([0.0, total]) if len(radii) == 2 else np.array(stops)
+        try:
+            out = _taper(edges, at, radii)
+        except Exception as exc:
+            raise Wrong(f"ese {what} no da un sólido sano.", "Suaviza el cambio de grosor o sube `bend`.") from exc
+        s = np.unique(np.concatenate([np.linspace(0, total, 4001), at]))
+        r = np.interp(s, at, radii)
+        want = float(np.sum((r[1:] ** 2 + r[1:] * r[:-1] + r[:-1] ** 2) / 3 * np.diff(s)) * math.pi)
+        if not solid._ok(out) or len(out.solids()) != 1 or abs(volume(out) - want) > 4e-3 * want:
+            raise Wrong(f"ese {what} no da un sólido sano.", "Suaviza el cambio de grosor o sube `bend`.")
+        return out
+
+    out = built(outer, "tubo")
+    if inner is None:
+        return Drawn(out, names=_names(edges, closed))
+    spots = np.linspace(0, total, 400)
+    wide, bore = (np.interp(spots, [0.0, total] if len(r) == 2 else stops, r) for r in (outer, inner))
+    if (bore >= wide - 1e-6).any():
+        raise Wrong("el hueco no cabe en el tubo en algún punto del recorrido.", "El hueco tiene que ser menor que el diámetro exterior en todo el recorrido.")
+    whole = solid.cut(out, built(inner, "hueco"))
+    if not solid._ok(whole):
+        raise Wrong("ese tubo hueco no da un sólido sano.", "Prueba con un hueco menor o un radio de doblado mayor.")
+    plain = _names(edges, closed)
+
+    def names(face: Any) -> tuple[str, ...]:
+        said = plain(face)
+        if said[0] != "sides":
+            return said
+        spot = _inner_point(face)
+        gap, i = min((float(e.distance_to(spot)), i) for i, e in enumerate(edges))
+        before = float(sum(e.length for e in edges[:i]))
+        near = before + float(np.argmin([np.linalg.norm(np.subtract(tuple(edges[i].position_at(u)), tuple(spot))) for u in np.linspace(0, 1, 101)])) / 100 * float(edges[i].length)
+        return ("bore",) if abs(gap - float(np.interp(near, spots, bore))) < abs(gap - float(np.interp(near, spots, wide))) else said
+
+    return Drawn(whole, names=names)
+
+
+def _arc_at(edges: list[Edge], point: Any) -> list[float]:
+    """Lo recorrido hasta un punto que está sobre el eje."""
+    out, along = [], 0.0
+    for e in edges:
+        long = float(e.length)
+        if float(e.distance_to(Vector(*point))) < 1e-6:
+            out.append(along + float(np.linalg.norm(np.subtract(tuple(e.position_at(0)), point))))
+        along += long
+    return out or [along]
+
+
 @shape("tube", "Tubo o barra: sigue un recorrido, con las curvas redondeadas", [
     Field("path", "path", "Los puntos del recorrido", True, bare=True),
-    Field("d", "size", "Diámetro exterior", True),
-    Field("hole", "size", "Diámetro del hueco. Sin él, macizo"),
+    Field("d", "widths", "Diámetro exterior: uno, dos (del principio al final) o uno por punto", True),
+    Field("hole", "widths", "Diámetro del hueco, escrito como `d`. Sin él, macizo"),
     Field("bend", "length", "Radio de las curvas del recorrido. Sin él, el diámetro del tubo"),
 ], "asa = add tube [[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm d 8 mm at [0, 0, 0]", TUBE)
 def tube(a: Any, h: float, k: int) -> Drawn:
+    if len(a.d) > 1 or a.hole is not None and len(a.hole) > 1:
+        return _tapered(a, k)
+    a.d, a.hole = a.d[0], a.hole and a.hole[0]
     if a.hole is not None and a.hole >= a.d:
         raise Wrong(f"el hueco de Ø{_mm(a.hole)} mm no cabe en un tubo de Ø{_mm(a.d)} mm.", "El hueco tiene que ser menor que el diámetro exterior.")
     bend = a.d if a.bend is None else a.bend

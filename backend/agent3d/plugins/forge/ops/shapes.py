@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 from typing import Any
 
-from build123d import Axis, Compound, Location, Plane, Solid, Vector
+import numpy as np
+from build123d import Axis, Compound, Edge, Location, Plane, Solid, Vector, Wire
 
 from ...retouch import build as old
 from ...retouch import solid
@@ -120,6 +122,37 @@ def loft(a: Any, h: float, k: int) -> Drawn:
     from .surfaces import loft_solid
 
     return Drawn(loft_solid([base[0], *corners], h, a.levels, a.guides, k))
+
+
+@shape("ovals", "Piel lisa por óvalos a varias alturas: mango, botella", [
+    Field("of", "ovals", "Cada óvalo: [altura, ancho x, ancho y], o con su centro, [altura, ancho x, ancho y, x, y]", True, bare=True),
+], "mango = add ovals [[0, 30, 24], [90, 32, 26]] mm at [0, 0, 0]", {**SIDES, "side": "la piel"})
+def ovals(a: Any, h: float, k: int) -> Drawn:
+    from ..clay.field import ovals_at
+
+    turns = np.linspace(0, 2 * math.pi, 25)[:-1]
+    # Óvalos intermedios de la misma curva que usa `blob ovals`: así la piel no se sale entre dos alturas y las dos formas son la misma.
+    levels = np.unique(np.concatenate([np.linspace(low[0], high[0], 7) for low, high in zip(a.of[:-1], a.of[1:], strict=True)]))
+    if all(q[1:] == a.of[0][1:] for q in a.of):
+        levels = np.array([a.of[0][0], a.of[-1][0]])
+    wires = []
+    for z, (x, y, cx, cy) in zip(levels, ovals_at(a.of, levels)[0], strict=True):
+        # Con los mismos puntos en todas y no con elipses: así la piel no se retuerce cuando el ancho mayor cambia de lado.
+        wires.append(Wire([Edge.make_spline([Vector(cx + x * math.cos(t), cy + y * math.sin(t), k * float(z)) for t in turns], periodic=True)]))
+    try:
+        out = Solid.make_loft(wires, ruled=False)
+    except Exception as exc:
+        raise Wrong("esos óvalos no dan un sólido sano.", "Sepáralos más o cambia el ancho poco a poco.") from exc
+    if not solid._ok(out):
+        raise Wrong("esos óvalos no dan un sólido sano.", "Sepáralos más o cambia el ancho poco a poco.")
+    ends = {"start": k * a.of[0][0], "end": k * a.of[-1][0]}
+
+    def names(face: Any) -> tuple[str, ...]:
+        if face.geom_type.name == "PLANE":
+            return (min(ends, key=lambda n: abs(ends[n] - float(face.center().Z))),)
+        return ("sides", "side")
+
+    return Drawn(out, names=names)
 
 
 @shape("text", "Letras en relieve, o grabadas con cut", [Field("say", "text", "Lo que dice", True, bare=True), Field("size", "size", "Alto de las mayúsculas", True), Field("font", "text", "Tipo de letra", default="Arial"), H],

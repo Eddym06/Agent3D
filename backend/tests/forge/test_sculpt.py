@@ -389,6 +389,85 @@ def test_add_keep_and_flat_faces_after_sculpting():
     sound(out)
 
 
+# --- Puntos sobre la piel, vaciado y óvalos ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("wide", [30, 44])
+def test_a_point_on_the_skin_follows_the_piece(wide):
+    """El hueco del dedo se mueve con el mango: la misma línea, con otro grosor, sigue hundiendo 2 mm justo en la piel."""
+    grip = f"a = blob cylinder {wide} mm h 100 mm at [0, 0, 0] detail 1 mm\n"
+    shape = make(grip + "b = dent side -y along 0.7 r 9 mm depth 2 mm").body.shape
+    front = lambda z: 60 - min(shape.crossings(np.array([0.01, -60, z]), np.array([0.0, 1, 0])))  # noqa: E731
+    assert front(70) == pytest.approx(wide / 2 - 2, abs=0.1) and front(30) == pytest.approx(wide / 2, abs=0.05)
+
+
+def test_the_skin_is_found_off_centre_lying_down_and_in_a_component():
+    bent = make("a = blob limb [[0, 0, 0], [0, 30, 50], [0, 0, 100]] mm d 20 mm detail 1 mm\nb = blob sphere 6 mm side -y along 0.5")
+    assert any(abs(p[1] - 17) < 1 for p in points_of(bent, "b|skin").reshape(-1, 3))  # En la curva del mango (y = 30 − 10 − 3), no en el eje del origen
+    lying = make("a = blob box [100, 30, 20] mm at [0, 0, 0] detail 1 mm\nb = blob sphere 8 mm side z axis x along 0.9 shift 5 mm")
+    top = points_of(lying, "b|skin").reshape(-1, 3)
+    peak = top[top[:, 2].argmax()]
+    assert abs(peak[0] - 40) < 0.8 and abs(abs(peak[1]) - 5) < 0.8 and abs(peak[2] - 24) < 0.3
+
+
+@pytest.mark.parametrize("wall", [2, 3])
+def test_a_hollow_leaves_the_wall_it_says(wall):
+    egg = "a = blob ellipsoid [60, 50, 90] mm at [0, 0, 45] mm detail 1 mm\n" + BASE
+    whole, out = make(egg), make(egg + f"h = hollow {wall} mm open base.end")
+    sound(out)
+    inner = np.unique(points_of(out, "h|new").reshape(-1, 3), axis=0)
+    skin = points_of(whole, "a|skin").reshape(-1, 3, 3)
+    d = field._closest(inner[inner[:, 2] > 2.5], field.Near(skin))
+    assert d.min() > wall - 0.06 and np.median(d) == pytest.approx(wall, abs=0.02)
+    assert inner[:, 2].min() == pytest.approx(2, abs=1e-6)  # Abierto justo en el corte
+    assert out.body.volume < 0.35 * whole.body.volume
+
+
+def test_a_closed_hollow_says_so_and_a_hole_opens_it():
+    shut = make(BALL + "h = hollow 3 mm")
+    assert shut.body.volume == pytest.approx(4 / 3 * PI * (20**3 - 17**3), rel=0.01) and any("cerrado por dentro" in n for n in shut.notes)
+    opened = make(BALL + BASE + "h = hollow 3 mm\nd = hole 6 mm on base.end")
+    sound(opened)
+    assert opened.body.volume < shut.body.volume
+
+
+def test_ovals_are_smooth_and_measure_what_they_say():
+    out = make("a = add ovals [[0, 30, 24], [40, 24, 20], [90, 32, 26]] mm at [0, 0, 0]")
+    box = out.body.shape.bounding_box()
+    assert np.allclose([*(box.max - box.min)], [32, 26, 90], atol=0.05) and patch(out, "a|start") and patch(out, "a|end") and len(patch(out, "a|side")) == 1
+    straight = make("a = add ovals [[0, 30, 20], [40, 30, 20]] mm at [0, 0, 0]").body.volume
+    assert straight == pytest.approx(PI * 15 * 10 * 40, rel=1e-3)
+    vase = "ovals [[0, 30, 20], [40, 18, 26, 6, 0], [90, 34, 24]] mm at [0, 0, 0]"
+    exact, clay = make(f"a = add {vase}").body, make(f"a = blob {vase} detail 1 mm").body
+    assert clay.volume == pytest.approx(exact.volume, rel=5e-3)  # La misma piel por los dos caminos
+    from agent3d.plugins.forge.clay import meshbody
+
+    skin = clay.shape.arrays[0]
+    skin = skin[(skin[:, 2] > 2) & (skin[:, 2] < 88)]
+    solid = meshbody._exact(exact)[0].to_mesh64()
+    near = field.Near(field._pieces(np.asarray(solid.vert_properties, float)[:, :3], np.asarray(solid.tri_verts, np.int64)))
+    assert field._closest(skin, near).max() < 0.08
+
+
+def test_pruning_triangles_changes_nothing():
+    """La cota que descarta triángulos es exacta: sale lo mismo que midiéndolos los dieciséis."""
+    v, t = make(BALL).body.shape.arrays
+    near = field.Near(field._pieces(v, t))
+    p = np.random.default_rng(3).uniform(-30, 45, (4000, 3))
+    _, which = near.tree.query(p, k=16)
+    every = np.min([field._to_triangle(p, near, which[:, j]) for j in range(16)], axis=0)
+    assert np.array_equal(field._closest(p, near), every)
+
+
+def test_the_ready_grip_works_and_is_the_sample():
+    text_ = helping.topic("empuñadura")
+    out = engine.make(text_[text_.index("forgedown 1"):])
+    sound(out)
+    assert out.body.volume < 60_000
+    grown = engine.make(text_[text_.index("forgedown 1"):], {"fondo": 45, "pared": 4})
+    assert size(grown)[1] > size(out)[1] + 6
+
+
 # --- Lo que se niega --------------------------------------------------------------------------------
 
 
@@ -411,7 +490,14 @@ def test_add_keep_and_flat_faces_after_sculpting():
     (BALL + BASE + "b = dent at [20, 0, 20] mm r 5 mm depth 1 mm", "antes que lo exacto"),
     (BALL + BASE + "r = round 2 mm edges base.end", "superficies exactas"),
     (BALL + BASE + "r = chamfer 1 mm edges base.end", "superficies exactas"),
-    (BALL + BASE + "r = hollow 2 mm open base.end", "superficies exactas"),
+    (BALL + "r = hollow 2 mm open a.skin", "cara plana"),
+    (BALL + "r = hollow 0.2 mm", "no se ve con celdas"),
+    (BALL + "r = hollow 25 mm", "no queda hueco"),
+    (BALL + "b = dent side z r 5 mm depth 1 mm", "axis y"),
+    (BALL + "b = dent side -y at [0, -20, 20] mm r 5 mm depth 1 mm", "uno de los tres"),
+    (BALL + "b = dent at [0, -20, 20] mm along 0.5 r 5 mm depth 1 mm", "van con `side`"),
+    (BALL + "b = dent side -y along 71 r 5 mm depth 1 mm", "0.71"),
+    (BALL + "b = dent side -y shift 30 mm r 5 mm depth 1 mm", "no se toca la pieza"),
     (BALL + "h = hole 8 mm on a.skin", "no es plana"),
     (BALL + "m = mirror all across yz", "no se copia entera"),
     (BALL + "b = blob torus 4 mm", "va una masa"),

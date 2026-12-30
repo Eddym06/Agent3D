@@ -456,3 +456,26 @@ part "T" {
         engine.make(text.replace("3 mm edges", "6 mm edges").replace("@@", ""))
     assert "poste" in e.value.message + str(e.value.hint) and "fitting" in str(e.value.hint) + e.value.message
     assert engine.make(text.replace("@@", "fitting")).body.shape.is_valid
+
+
+def test_a_tube_that_changes_width():
+    """Volumen contra la cuenta: con el centro de cada sección en el eje, es la integral de su área, también en las curvas."""
+    cone = lambda a, b, long: math.pi * long / 3 * (a * a + a * b + b * b)  # noqa: E731
+    made = lambda body: engine.make(f'forgedown 1\npart "P" {{\n{body}\n}}').body  # noqa: E731
+    assert made("a = add tube [[0, 0, 0], [0, 0, 40]] mm d [8, 12] mm at [0, 0, 0]").volume == pytest.approx(cone(4, 6, 40), rel=1e-6)
+    waist = made("a = add tube [[0, 0, 0], [0, 0, 20], [0, 0, 50]] mm d [10, 20, 10] mm at [0, 0, 0]")
+    assert waist.volume == pytest.approx(cone(5, 10, 20) + cone(5, 10, 30), rel=1e-6)
+    path = "[[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm"
+    half = 25 + 15 * math.pi / 4
+    bent = made(f"a = add tube {path} d [8, 12, 8] mm bend 15 mm at [0, 0, 0]")
+    assert bent.volume == pytest.approx(2 * cone(4, 6, half), rel=4e-3)
+    pipe = made(f"a = add tube {path} d [8, 12, 8] mm hole [6, 9, 6] mm bend 15 mm at [0, 0, 0]")
+    assert pipe.volume == pytest.approx(2 * (cone(4, 6, half) - cone(3, 4.5, half)), rel=8e-3)
+    assert pipe.find("a", "bore") and pipe.find("a", "start") and pipe.find("a", "end")
+
+
+@pytest.mark.parametrize("body, says", [("d [8, 12, 8, 9] mm", "4 diámetros"), ("d [20, 8] mm hole 10 mm", "no cabe")])
+def test_a_tube_that_cannot_change_like_that(body, says):
+    with pytest.raises(A3DError) as caught:
+        engine.make(f'forgedown 1\npart "P" {{\na = add tube [[0, 0, 0], [0, 0, 40], [40, 0, 40]] mm {body} at [0, 0, 0]\n}}')
+    assert says in caught.value.message

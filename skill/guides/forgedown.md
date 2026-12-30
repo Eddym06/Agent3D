@@ -35,7 +35,7 @@ Bisagras, ejes con soportes, cajas con tapa: un solo diseño con `assembly` en v
 - Pon como `param` lo que la persona querrá cambiar, con margen y etiqueta en su idioma. Lo demás, calculado con `let`.
 - Apoya cada cosa en una cara (`on pie.top`), no en cotas sueltas: así se mueve con ella.
 - Cada pieza, sujeta por algo que se vea: tornillo, tope, encaje o plano. Una junta `fixed` no sujeta nada.
-- Una carcasa es una pared con hueco (`hollow`), no un bloque.
+- Una carcasa es una pared con hueco (`hollow`), no un bloque; también si está esculpida.
 - Nombres que digan qué es: `pared`, `tornillos`; no `b1`.
 - Una regla `must` por cada cosa que la persona pidió y se pueda medir.
 - Un comentario donde un cambio inocente estropearía algo.

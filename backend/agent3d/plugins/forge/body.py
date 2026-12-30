@@ -208,6 +208,7 @@ def combine(op: str, a: Body, b: Body, sizes: tuple[float, float] | None = None)
             job = build.MODES[op]()
             job.SetArguments(args)
             job.SetTools(tools)
+            job.SetRunParallel(True)
             if fuzzy:
                 job.SetFuzzyValue(fuzzy)
             job.Build()
