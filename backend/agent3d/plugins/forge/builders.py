@@ -41,11 +41,12 @@ class _Writer(pickle.Pickler):
         super().__init__(to, protocol=5)
         self.shapes: list[Any] = []
         self.known: dict[int, int] = {}
-
-    def persistent_id(self, obj: Any) -> Any:
         from nanocct.TopoDS import TopoDS_Shape
 
-        if not isinstance(obj, TopoDS_Shape):
+        self.kind = TopoDS_Shape
+
+    def persistent_id(self, obj: Any) -> Any:
+        if not isinstance(obj, self.kind):  # se pregunta por cada objeto: cientos de miles
             return None
         if id(obj) not in self.known:
             self.known[id(obj)] = len(self.shapes)

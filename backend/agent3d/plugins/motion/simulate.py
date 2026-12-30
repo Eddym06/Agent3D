@@ -43,6 +43,7 @@ from .shapes import overlap, rot, solid, touching
 
 DEG = 180 / math.pi
 PHANTOM = 0.5  # mm entre piezas reales a partir de los que un choque se considera falso
+CROWD, HANDS = 200, 4  # contactos a partir de los que compensa repartir el cálculo, y entre cuántos
 SAME = 0.005  # mm: moverse menos que esto respecto a la otra pieza no cambia si se atraviesan
 CHANNEL_UNITS = {"force": "N", "torque": "N*m", "motor_force": "N", "motor_torque": "N*m", "energy": "J"}
 
@@ -175,9 +176,7 @@ def _joint_loads(b: Built, r: _Reader) -> tuple[np.ndarray, np.ndarray, np.ndarr
     c = d.cfrc_int[r.body]
     force = c[:, 3:]
     point = d.xpos[r.body] + np.einsum("nij,nj->ni", d.xmat[r.body].reshape(-1, 3, 3), r.anchor)
-    arm = d.subtree_com[r.root] - point
-    (ax, ay, az), (fx, fy, fz) = arm.T, force.T
-    return point, force, c[:, :3] + np.stack([ay * fz - az * fy, az * fx - ax * fz, ax * fy - ay * fx], axis=1)
+    return point, force, c[:, :3] + _cross(d.subtree_com[r.root] - point, force)
 
 
 def _sample(b: Built, qpos: np.ndarray, qvel: np.ndarray, out: np.ndarray) -> None:
@@ -197,45 +196,36 @@ def _sample(b: Built, qpos: np.ndarray, qvel: np.ndarray, out: np.ndarray) -> No
 
 def _contact_frame(b: Built) -> list[list[float]]:
     """Fuerza y momento de los contactos en un fotograma, agregados por pareja de piezas y su punto de aplicación."""
-    d, m = b.data, b.model
-    if not d.ncon:
+    d = b.data
+    adr = np.array(d.contact.efc_address[: d.ncon])
+    on = np.flatnonzero(adr >= 0)
+    if not len(on):
         return []
-    groups: dict[tuple[int, int], list[tuple[np.ndarray, np.ndarray]]] = {}
-    for i in range(d.ncon):
-        res = np.zeros(6)
-        mujoco.mj_contactForce(m, d, i, res)
-        local = res[:3]
-        if float(np.linalg.norm(local)) <= 1e-12:
-            continue
-        c = d.contact[i]
-        frame = c.frame.reshape(3, 3)
-        force = local @ frame  # las filas de frame son los ejes del contacto; +normal empuja a geom2
-        point = np.asarray(c.pos, float) / MM  # mm
-        p1, p2 = int(b.geom_part[int(c.geom1)]), int(b.geom_part[int(c.geom2)])
-        if p1 < 0 and p2 < 0:
-            continue
-        if p1 < 0:
-            key, on_high = (-1, p2), force.copy()
-        elif p2 < 0:
-            key, on_high = (-1, p1), -force
-        else:
-            low, high = (p1, p2) if p1 < p2 else (p2, p1)
-            key, on_high = (low, high), (force if p2 == high else -force)
-        groups.setdefault(key, []).append((point, on_high))
-    out: list[list[float]] = []
-    for (a, bb), items in sorted(groups.items()):
-        total_force = np.zeros(3)
-        mags = []
-        for _, f in items:
-            total_force += f
-            mags.append(float(np.linalg.norm(f)))
-        total = sum(mags)
-        if total <= 1e-12:
-            continue
-        point = sum((p * mag for (p, _), mag in zip(items, mags, strict=True)), np.zeros(3)) / total
-        moment = sum((np.cross(p - point, f) for p, f in items), np.zeros(3))
-        out.append([float(a), float(bb), *point.tolist(), *total_force.tolist(), *moment.tolist()])
-    return out
+    # Con el cono elíptico, las tres primeras filas de cada contacto son ya su fuerza: normal y dos tangentes.
+    local = d.efc_force[adr[on][:, None] + np.arange(3)]
+    parts = b.geom_part[np.array(d.contact.geom[: d.ncon])[on]]
+    real = (np.sqrt(np.einsum("ij,ij->i", local, local)) > 1e-12) & (parts.max(axis=1) >= 0)
+    on, local, parts = on[real], local[real], parts[real]
+    if not len(on):
+        return []
+    frame = np.array(d.contact.frame[: d.ncon])[on].reshape(-1, 3, 3)
+    force = np.einsum("ni,nij->nj", local, frame)  # las filas de frame son los ejes del contacto; +normal empuja a geom2
+    force[parts[:, 0] > parts[:, 1]] *= -1  # se guarda lo que recibe la de número mayor; el suelo, -1, va siempre delante
+    point = np.array(d.contact.pos[: d.ncon])[on] / MM  # mm
+    pair, many = np.sort(parts, axis=1), len(b.parts) + 2
+    codes, which = np.unique((pair[:, 0] + 1) * many + pair[:, 1] + 1, return_inverse=True)
+    n = len(codes)
+    add = lambda v: np.column_stack([np.bincount(which, v[:, k], n) for k in range(3)])  # noqa: E731
+    size = np.sqrt(np.einsum("ij,ij->i", force, force))
+    total = np.bincount(which, size, n)
+    middle = add(point * size[:, None]) / total[:, None]
+    moment = add(_cross(point - middle[which], force))
+    return np.column_stack([codes // many - 1, codes % many - 1, middle, add(force), moment]).tolist()
+
+
+def _cross(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    (ax, ay, az), (bx, by, bz) = a.T, b.T
+    return np.stack([ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx], axis=1)
 
 
 def _frame_extra(b: Built, qvel: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[list[float]]]:
@@ -325,6 +315,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
     stable, reason, stopped, gap, gained, first_energy = True, None, None, 0.0, 0.0, None
     kinetic = 0.0
     mark = 0
+    if d.ncon > CROWD:
+        b.share(HANDS)
     size = max(float(m.stat.extent), 0.01)
     # Cálculo limpio en el instante t para guardar fuerzas y aceleraciones: tras mj_step, qvel ya es el del paso siguiente
     # y rnePostConstraint daría un par algo desfasado. Se rehace el forward en el mismo MjData y se devuelve la integración a su sitio.
@@ -359,6 +351,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
         qpos, qvel = d.qpos.copy(), d.qvel.copy()
         if step < steps:
             b.step()
+            m, d = b.model, b.data
         else:
             mujoco.mj_forward(m, d)
         # Tras mj_step, posiciones de cuerpos, contactos y fuerzas corresponden al instante t, antes de integrar.
@@ -444,7 +437,8 @@ def _contacts(b: Built, pairs: dict[tuple[int, int], dict[str, float]], t: float
     sums = np.bincount(which.ravel(), force[pushes])
     totals = {(int(codes[i]) // many - 1, int(codes[i]) % many - 1): float(sums[i]) for i in np.argsort(first)}
     for key, f in totals.items():
-        c = pairs.setdefault(key, {"peak": 0.0, "at": t, "first": t, "last": t, "steps": 0, "sum": 0.0})
+        if (c := pairs.get(key)) is None:
+            c = pairs[key] = {"peak": 0.0, "at": t, "first": t, "last": t, "steps": 0, "sum": 0.0}
         if f > c["peak"]:
             c["peak"], c["at"] = f, t
             if key[0] >= 0:

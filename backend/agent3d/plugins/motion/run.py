@@ -17,7 +17,7 @@ from ...core.models import Document, Motor, Pose, Vec3
 from ...core.project import new_id
 from .joints import get_joint, refresh_values
 from .kinematics import DOFS, Mechanism, chain, limits_of, pose_matrix
-from .mjc import MM, build
+from .mjc import MM, Built, build
 from .shapes import convex_parts, solid
 from .simulate import (
     PHANTOM,
@@ -35,7 +35,9 @@ from .simulate import (
     simulate,
     summarize,
 )
+from .smooth import smooth_parts
 
+ROUGH = "Hay demasiadas formas a punto de chocar a la vez para calcularlas exactas: cada pieza choca con su envolvente. Es un borrador."
 CLOSE = 0.2  # mm: en borrador, un choque a más distancia que esta entre piezas reales pide su forma de verdad
 KEEP = 5  # simulaciones que viajan con el proyecto
 router = APIRouter()
@@ -204,9 +206,25 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     floor = None
     if p.floor:
         floor = p.floor_z if p.floor_z is not None else min(0.0, _lowest(doc, store))
+    plains = {} if p.draft else smooth_parts(ctx.app.jobs, store, [x.geometry for x in doc.parts.values()], job)
     begun = job.info.progress or 0.0  # Si hubo que calcular formas, la barra ya va por ahí.
     job.progress(None, "Montando el modelo físico")
-    make = lambda skip: build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip, check=job.check)  # noqa: E731
+    def roughen() -> None:
+        """Ni con todo el sitio caben: antes que negarse, un borrador que lo diga."""
+        nonlocal p, plains
+        p, plains = p.model_copy(update={"draft": True}), {}
+        hulls.update({g: [solid(store, g, "draft").hull] for g in hulls})
+        notes.append(ROUGH)
+
+    def make(skip: frozenset[tuple[str, str]]) -> Built:
+        while True:
+            try:
+                return build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip, check=job.check, plains=plains)
+            except A3DError as exc:
+                if exc.code != "too_many_pairs" or p.draft:
+                    raise
+                roughen()
+
     built = make(frozenset())
     fine: set[str] = set()  # geometrías que en borrador se calcularon con su forma de verdad
 
@@ -243,15 +261,23 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
                 [Stop(s.joint, s.channel, s.above, s.below) for s in p.stop_when],
                 {i.joint: i.velocity * unit_of[i.joint] for i in p.initial})
     skip: frozenset[tuple[str, str]] = frozenset()
-    for attempt in range(4):
-        rec = simulate(built, plan, lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ",")), doc)
+    tell = lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ","))  # noqa: E731
+    for attempt in range(5):
+        try:
+            rec = simulate(built, plan, tell, doc)
+        except A3DError as exc:
+            if exc.code != "too_many_pairs" or p.draft or attempt == 4:
+                raise
+            roughen()
+            built = make(skip)
+            continue
         fake = phantoms(doc, store, built, rec, CLOSE if p.draft else PHANTOM)
-        if fake and attempt < 3 and refine({x for a, b, _ in fake for x in (a, b)}):
+        if fake and attempt < 4 and refine({x for a, b, _ in fake for x in (a, b)}):
             built = make(skip)
             continue
         # Entre piezas del mismo mecanismo se puede prescindir de un choque falso; una pieza suelta se caería.
         linked = {(a, b) for a, b, _ in fake if built.mech.component[built.mech.body_of[a]] == built.mech.component[built.mech.body_of[b]]}
-        if not linked or attempt == 3:
+        if not linked or attempt == 4:
             break
         skip |= linked
         job.progress(None, "Repitiendo sin choques falsos")

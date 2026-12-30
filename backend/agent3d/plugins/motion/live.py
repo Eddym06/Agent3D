@@ -40,6 +40,7 @@ from .kinematics import DOFS, UNIT, Mechanism, chain, limits_of
 from .mjc import MM, Built, Coupling, Extra, build, moved_inertia, real_gap
 from .shapes import convex_parts, overlap, solid, touching
 from .simulate import PHANTOM, _contacts, _pose, _poses, _r, _sample, channels_of
+from .smooth import smooth_parts
 
 log = logging.getLogger("agent3d.motion")
 STEP = 1e-3  # s
@@ -351,6 +352,7 @@ class Live:
             self.still, self.calm = None, 0.0
         before = d.ctrl.copy()
         self._advance(steps)
+        d = self.b.data
         self._lean_on(float(d.time))
         # Un motor de velocidad o un acoplamiento pueden cambiar de idea en cualquier momento: con ellos no se para nunca.
         held = {self.jm[j].actuator for j in self.drives}
@@ -396,7 +398,13 @@ class Live:
                     del self.grips[who]
                     continue
                 self._tug(g)
-            self.b.step()
+            try:
+                self.b.step()
+            except A3DError as exc:  # demasiadas piezas amontonadas de golpe
+                self.broken = exc.message
+                self.grips.clear()
+                return
+            m, d = self.b.model, self.b.data
             if m.neq:
                 self._slip()
             if d.ncon:
@@ -738,7 +746,7 @@ def _replaced() -> A3DError:
 
 
 def _launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] | None, mine: int) -> dict[str, Any]:
-    from .run import _lowest
+    from .run import ROUGH, _lowest
 
     doc, store, job, app = ctx.doc, ctx.geometry, ctx.job, ctx.app
     project = app.project
@@ -760,9 +768,17 @@ def _launch(ctx: Context, p: StartParams, stage: Callable[[Document], Staging] |
     floor = min(0.0, _lowest(doc, store)) if p.floor else None
     if staging and staging.floor is not None:
         floor = staging.floor
-    make = lambda: build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors, check=job.check,  # noqa: E731
+    plains = {} if p.draft else smooth_parts(app.jobs, store, [x.geometry for x in doc.parts.values()], job)
+    make = lambda: build(doc, store, hulls, dt=STEP, gravity=(0, 0, -9.81 if p.gravity else 0), floor=floor, anchors=p.anchors, motors=motors, check=job.check, plains=plains,  # noqa: E731
                          extras=staging.extras if staging else (), couplings=staging.couplings if staging else ())
-    built = make()
+    try:
+        built = make()
+    except A3DError as exc:
+        if exc.code != "too_many_pairs" or p.draft:
+            raise
+        hulls, plains = {g: [solid(store, g, "draft").hull] for g in hulls}, {}
+        built = make()
+        built.notes.append(ROUGH)
     if p.draft and built.false_start:
         # Las envolventes empiezan metidas una en otra donde las piezas no se tocan (unos dedos alrededor de un objeto): se calcula su forma.
         hulls |= convex_parts(app.jobs, store, [doc.parts[x].geometry for x in sorted(built.false_start)], draft=False, job=job)

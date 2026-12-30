@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from build123d import Box, Cylinder
+from build123d import Box, Cylinder, Pos
 
 from agent3d.plugins.motion import mjc, nearby
 
@@ -76,3 +76,31 @@ def test_rings_only_drop_what_can_never_touch():
     assert mjc._apart_turning(hub, np.array([[0, 30, 10.5, 12]], float)).all()
     assert not mjc._apart_turning(hub, np.array([[0, 8.01, 0, 10]], float)).any()
     assert not mjc._apart_turning(hub, np.array([[0, 30, 9, 12]], float)).any()
+
+
+def test_room_grows_without_changing_the_physics(pile, sim, monkeypatch):
+    """Se empieza con pocos huecos; si se juntan más piezas de las esperadas, se añaden sin perder nada."""
+    monkeypatch.setattr(mjc, "MAX_PAIRS", 0)
+    whole = sim(duration=0.6)
+    monkeypatch.setattr(nearby, "LEAST", 1)
+    monkeypatch.setattr(mjc, "WIDE", -100.0)
+    grown = []
+    grow = mjc.Built.grow
+    monkeypatch.setattr(mjc.Built, "grow", lambda self: (grown.append(1), grow(self))[1])
+    tight = sim(duration=0.6, title="otra")
+    assert grown
+    for a, b in zip(whole["parts"], tight["parts"], strict=True):
+        assert a["part"] == b["part"] and b["position"] == pytest.approx(a["position"], abs=0.02)
+
+
+def test_too_many_pairs_end_in_a_draft_that_says_so(add, sim, monkeypatch):
+    """Antes que negarse, cada pieza choca con su envolvente y el resultado queda como borrador."""
+    from agent3d.plugins.motion import run as motion_run
+
+    monkeypatch.setattr(motion_run, "smooth_parts", lambda *a, **k: {})  # como si no hubiera forma lisa que valiera
+    monkeypatch.setattr(mjc, "MAX_PAIRS", 0)
+    monkeypatch.setattr(nearby, "SLOTS", 40)
+    for i in range(3):
+        add(f"p_{i}", Box(30, 20, 8) - Pos(9, 0, 0) * Cylinder(4, 8), pos=(0, 0, 4 + 8 * i))
+    s = sim(duration=0.1)
+    assert s["stable"] and s["draft"] and any("borrador" in w for w in s["warnings"]), s
