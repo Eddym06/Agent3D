@@ -221,3 +221,22 @@ def test_own_solver_declines_a_loose_part():
     pull[3, 2] = 1.0
     with pytest.raises(fast.NotConverged):
         fast.solve(nodes, np.arange(10)[None], 210_000, 0.3, {0: np.eye(3)}, pull)
+
+
+def _arm():
+    """Un brazo con un agujero a 10 mm de la esquina viva de una ranura: el máximo está en el agujero."""
+    return Box(160, 20, 12) - Pos(-40, 0, 0) * Cylinder(3, 40) - Box(60, 10, 40)
+
+
+def test_a_hole_near_a_corner_is_not_blamed_on_the_corner(rt, run, add, face, job):
+    """Con malla gruesa la zona apartada por la esquina se tragaba el agujero, y se daba por estable un valor un 30 % bajo."""
+    geo = add(_arm())
+    run("fea.create_study", part="p_pieza")
+    run("fea.set_fixture", faces=[face(geo, 0, -1)])
+    run("fea.set_load", faces=[face(geo, 0, 1)], value=300, direction="-z")
+    rough, checked = job("fea.solve", quality="draft"), job("fea.solve", quality="normal", converge=True)
+    values = [(r["max_away"] or r["max_von_mises"]) for r in (rough, checked)]
+    for v in values:
+        assert v["point"][0] == pytest.approx(-40, abs=1) and abs(v["point"][1]) == pytest.approx(3, abs=0.3)
+    assert values[0]["value"] == pytest.approx(values[1]["value"], rel=0.12)
+    assert checked["convergence"]["settled"] and checked["convergence"]["levels"][0]["elements"] < 15_000, "empieza gruesa y afina donde hace falta"
