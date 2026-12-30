@@ -155,6 +155,9 @@ class CouplingOut:
     pitch: float | None = None  # Avance por vuelta, en mm, en un tornillo
     radius: float | None = None  # Radio primitivo de la primera polea, en mm
     pressure: float | None = None  # Ángulo de presión de los dientes, en grados
+    backlash: float | None = None  # Juego total entre dientes, en lo que mide `second`
+    loss: float | None = None  # Parte del esfuerzo que se pierde rozando
+    teeth: dict[str, Any] | None = None  # Medidas de los dientes, para calcular lo que aguantan
 
 
 @dataclass(frozen=True)
@@ -1557,7 +1560,7 @@ def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dic
         fit_names.add(f.name)
         fits.append(f)
     for tc in source.template.result.couplings:
-        c = CouplingOut(f"{prefix}.{tc.name}", tc.kind, f"{prefix}.{tc.first}", f"{prefix}.{tc.second}", tc.ratio, tc.pitch, tc.radius, tc.pressure)
+        c = CouplingOut(f"{prefix}.{tc.name}", tc.kind, f"{prefix}.{tc.first}", f"{prefix}.{tc.second}", tc.ratio, tc.pitch, tc.radius, tc.pressure, tc.backlash, tc.loss, tc.teeth)
         if c.name in coupling_names:
             raise Wrong(f"el acople «{c.name}» ya existe.", "Pon otro nombre al acople.")
         coupling_names.add(c.name)
@@ -2011,6 +2014,20 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
     if stmt.name in names:
         raise Wrong(f"el acople «{stmt.name}» ya existe.", "Pon otro nombre al acople.")
 
+    extra: dict[str, Any] = {}
+    for word in ("backlash", "loss"):
+        at = next((i for i, t in enumerate(rest) if i >= 2 and isinstance(t, s.Name) and t.id == word), None)
+        if at is not None:
+            if at + 1 >= len(rest):
+                raise Wrong(f"«{word}» lleva su valor después.", "Ejemplo: couple c = gear giro1 rueda1 giro2 rueda2 backlash auto loss 0.03")
+            extra[word], rest = rest[at + 1], rest[:at] + rest[at + 2:]
+    teeth: dict[str, Any] | None = None
+
+    def bite(one: GearOut, other: GearOut, off: float) -> dict[str, Any]:
+        """`off`: cuánto más separadas están de lo justo."""
+        return {"module": one.module, "first": one.teeth, "second": 0 if other.kind == "rack" else other.teeth, "width": min(one.height, other.height), "helix": abs(one.helix),
+                "ring": "ring" in (one.kind, other.kind), "play": round(max(0.0, one.gap + other.gap + 2 * math.tan(math.radians(one.pressure)) * off), 6)}
+
     def pairs(parts: list[Any]) -> list[tuple[str, Any | None]]:
         if len(parts) == 2:
             return [(_joint_text(parts[0], scope), None), (_joint_text(parts[1], scope), None)]
@@ -2058,6 +2075,7 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             if ga.kind == "ring" and gb.kind == "ring":
                 raise Wrong("dos coronas interiores no engranan entre sí.", "Una corona engrana con un piñón exterior.")
             _same_teeth(ga, gb)
+            off = 0.0
             internal = ga.kind == "ring" or gb.kind == "ring"
             dot = float(np.dot(ja.axis, jb.axis))
             if ga.kind != "cone" and abs(dot) < 1 - 1e-6:
@@ -2076,7 +2094,8 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
                 if abs(apart - wanted) > 0.3 * ga.module:
                     raise Wrong(f"esas ruedas no engranan: sus ejes están a {apart:.4g} mm y deberían estar a {wanted:.4g} mm.",
                                 "Colócalas con «mesh». Si las enlaza otra cosa, usa belt o ratio.")
-                same = dot > 0
+                same, off = dot > 0, (wanted - apart) if internal else (apart - wanted)
+            teeth = bite(ga, gb, off)
             ratio = (1.0 if internal else -1.0) * (1.0 if same else -1.0) * (ga.teeth / gb.teeth)
             coupling = CouplingOut(stmt.name, "gear", ja_name, jb_name, ratio, pressure=ga.pressure)
         else:
@@ -2112,6 +2131,7 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
             if abs(abs(h) - wanted) > 0.3 * g_wheel.module:
                 raise Wrong(f"la rueda y la cremallera no engranan: están a {abs(h):.4g} mm y deberían estar a {wanted:.4g} mm.", "Colócalas con «mesh».")
             _same_level(g_w, g_wheel, g_r, g_rack)
+            teeth = bite(g_wheel, g_rack, abs(h) - wanted)
             ratio = (1.0 if h > 0 else -1.0) * radius * across * along_slide * math.pi / 180
             coupling = CouplingOut(stmt.name, "rack", turn_name, slide_name, ratio, pressure=g_wheel.pressure)
     elif kind == "screw":
@@ -2191,7 +2211,30 @@ def _apply_coupling(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, 
     if kind != "ratio":
         _same_base(lookup(coupling.first), lookup(coupling.second), joints_by_name)
     names.add(stmt.name)
-    return coupling
+    return replace(coupling, teeth=teeth, **_play(extra, coupling, teeth, lookup(coupling.second), scope))
+
+
+def _play(extra: dict[str, Any], c: CouplingOut, teeth: dict[str, Any] | None, second: JointOut, scope: Scope) -> dict[str, float | None]:
+    """El juego y las pérdidas que se le piden a un acople. `backlash auto` los saca de la holgura de los dientes y de la distancia entre ejes."""
+    out: dict[str, float | None] = {}
+    turns = second.type in ("revolute", "cylindrical")
+    if (node := extra.get("backlash")) is not None:
+        if isinstance(node, s.Name) and node.id == "auto":
+            if teeth is None:
+                raise Wrong("«backlash auto» necesita dos engranajes de los que sacarlo.", "Escribe el juego: backlash 0.5 deg, o 0.2 mm si avanza.")
+            radius = teeth["module"] * teeth["second"] / 2 / math.cos(math.radians(teeth["helix"]))
+            v = math.degrees(teeth["play"] / radius) if turns else teeth["play"]
+        else:
+            v = b.angle(value(node, scope)) if turns else b.length(value(node, scope))
+        if v < 0:
+            raise Wrong("el juego de un acople no puede ser negativo.", "Escribe 0 o más.")
+        out["backlash"] = v or None
+    if (node := extra.get("loss")) is not None:
+        v = b.number(value(node, scope))
+        if not 0 <= v < 0.9:
+            raise Wrong(f"«loss» es la parte que se pierde, de 0 a 0.9: {v:g} no vale.", "Un 3 % se escribe 0.03.")
+        out["loss"] = v or None
+    return out
 
 
 def _check_couplings(couplings: list[CouplingOut], joints_by_name: dict[str, JointOut]) -> None:

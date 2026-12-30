@@ -106,6 +106,7 @@ ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la
   couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack   // o, si los dientes no son de `gear`: rack giro desliza radius 7 mm (radio de paso; negativo si va al revés)
   couple husillo = screw giro desliza pitch 2 mm
   couple correa = belt giro1 rueda1 giro2 rueda2   // o belt giro1 giro2 ratio 2, o ratio giro1 giro2 2
+Al final, si se quiere en la física: backlash auto (de la holgura de los dientes) o 0.5 deg, y loss 0.03 (lo que se pierde rozando). motion.simulate dice en `teeth` cuánto aguantan.
 Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. En el proyecto, mover una de esas juntas mueve la otra, también en la física.
 SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) unos ejes que no son paralelos (salvo cónicos), ruedas que no están a la distancia de engranar y uniones que no salen de la misma pieza (en un planetario con el brazo móvil, todas salen del brazo). Un tren de tres ruedas sí vale."""
 

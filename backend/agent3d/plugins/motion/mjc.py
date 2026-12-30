@@ -95,6 +95,7 @@ class Built:
     approximate_contacts: list[str] = field(default_factory=list)  # piezas que chocan con formas CoACD, sin cota
     spec: mujoco.MjSpec | None = None
     threads: int = 0  # entre cuántos se reparte el cálculo de cada paso
+    losses: list[tuple[str, int, float, float]] = field(default_factory=list)  # acople, grado de libertad, parte que se pierde y rozamiento propio de su junta
     near: nearby.Nearby | None = None  # en conjuntos grandes, quien elige qué parejas se miran
     false_start: set[str] = field(default_factory=set)  # piezas cuyas formas simplificadas empiezan metidas en otra que en realidad no tocan
 
@@ -111,6 +112,20 @@ class Built:
             if "out of memory" not in str(exc):
                 raise
             raise nearby.too_many(self.data.ncon, "contactos") from exc
+        for tid, dof, part, own in self.losses:
+            # Lo que rozan los dientes crece con lo que se empujan: como rozamiento seco en la junta que recibe, que también frena parado.
+            self.model.dof_frictionloss[dof] = own + part * abs(self.tie_force(tid))
+
+    def tie_force(self, tid: str) -> float:
+        """Lo que hace un acople sobre la junta que va delante, N·m o N, con su signo."""
+        m, d = self.model, self.data
+        i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_TENDON, f"couple/{tid}")
+        if i >= 0:
+            row = np.flatnonzero((d.efc_type == mujoco.mjtConstraint.mjCNSTR_LIMIT_TENDON) & (d.efc_id == i))
+            return float(d.efc_force[row].sum()) * (1.0 if d.ten_length[i] < 0 else -1.0)
+        i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f"couple/{tid}")
+        row = np.flatnonzero((d.efc_type[:d.ne] == mujoco.mjtConstraint.mjCNSTR_EQUALITY) & (d.efc_id[:d.ne] == i))
+        return float(d.efc_force[row[0]]) if i >= 0 and len(row) else 0.0
 
 
     def refresh(self) -> None:
@@ -566,6 +581,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
 
     _add_extras(spec, extras, floor is not None, contact, [] if crowded else around)
     dead = {j.id for j in mech.locked}
+    losses: list[tuple[str, str, float, float]] = []
     for tie in doc.couplings.values():
         if tie.first in dead or tie.second in dead:
             continue
@@ -575,6 +591,16 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         one, two, ratio = tie.second, tie.first, tie.ratio * led / lead
         if 0 < abs(ratio) < 1:
             one, two, ratio = two, one, 1 / ratio
+        if tie.loss:
+            losses.append((tie.id, tie.second, 1.0 if one == tie.second else abs(ratio), tie.loss))
+        if tie.backlash:
+            # Con juego no van pegadas: solo se empujan al llegar a uno de los dos lados del hueco.
+            half = tie.backlash * led / 2 * (1.0 if one == tie.second else abs(ratio))
+            play = spec.add_tendon(name=f"couple/{tie.id}", limited=1, range=[-half, half])
+            play.wrap_joint(f"{one}/0", 1.0)
+            play.wrap_joint(f"{two}/0", -ratio)
+            play.solref_limit, play.solimp_limit = [2 * dt, 1], [0.9999, 0.9999, 1e-4, 0.5, 2]
+            continue
         eq = spec.add_equality(name=f"couple/{tie.id}", type=mujoco.mjtEq.mjEQ_JOINT, name1=f"{one}/0", name2=f"{two}/0")
         eq.data = [0, ratio, *[0] * 10]
         eq.solref, eq.solimp = [2 * dt, 1], [0.9999, 0.9999, 1e-4, 0.5, 2]
@@ -671,6 +697,8 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             built.refresh()
         mujoco.mj_forward(built.model, built.data)
     _tune_motors(built, motors, dt)
+    at = {jm.joint.id: jm.dof[0] for jm in maps}
+    built.losses = [(tid, at[j], arm * lost, float(built.model.dof_frictionloss[at[j]])) for tid, j, arm, lost in losses if j in at]
     return built
 
 
@@ -884,7 +912,7 @@ def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
         motor, a = motors[jm.joint.id], jm.actuator
         # Con acoples, el motor empuja la junta del tren que más inercia pone. Es lo mismo con acoples rígidos, y su freno no se aplica a
         # una pieza de gramos que arrastra kilos, que oscilaría. `gear` deja posición, esfuerzo y topes en la medida de su propia junta.
-        ways = {jm.joint.id: 1.0} | {o: r * unit(o) / unit(jm.joint.id) for o, r in chain(b.mech.doc, jm.joint.id).items() if o in at and not at[o].ball}
+        ways = {jm.joint.id: 1.0} | {o: r * unit(o) / unit(jm.joint.id) for o, r in chain(b.mech.doc, jm.joint.id, rigid=True).items() if o in at and not at[o].ball}
         heavy = max(ways, key=lambda o: full[at[o].dof[0], at[o].dof[0]] * ways[o] ** 2)
         if heavy != jm.joint.id:
             model.actuator_trnid[a, 0] = model.dof_jntid[at[heavy].dof[0]]

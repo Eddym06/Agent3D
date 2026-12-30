@@ -140,13 +140,14 @@ def _error(j: Joint, d: np.ndarray, q: list[float] | None = None) -> np.ndarray:
     return np.concatenate([e[:3, :3] @ o + e[:3, 3] - o, rotvec(e[:3, :3])])
 
 
-def chain(doc: Document, joint: str) -> dict[str, float]:
-    """Juntas que se mueven con esta por los acoples, y cuánto avanza cada una (grados o mm) por cada grado o mm suyo."""
+def chain(doc: Document, joint: str, rigid: bool = False) -> dict[str, float]:
+    """Juntas que se mueven con esta por los acoples, y cuánto avanza cada una (grados o mm) por cada grado o mm suyo. `rigid`: solo por los acoples
+    sin juego ni pérdidas, donde empujar una es exactamente empujar la otra."""
     out, queue = {joint: 1.0}, [joint]
     while queue:
         here = queue.pop()
         for c in doc.couplings.values():
-            if here in (c.first, c.second):
+            if here in (c.first, c.second) and not (rigid and (c.backlash or c.loss)):
                 other, k = (c.second, c.ratio) if here == c.first else (c.first, 1 / c.ratio)
                 if other not in out:
                     out[other] = out[here] * k

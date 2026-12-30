@@ -37,6 +37,7 @@ import numpy as np
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.models import Document
+from . import teeth
 from .kinematics import DOFS, UNIT
 from .mjc import MM, Built, real_gap
 from .shapes import overlap, rot, solid, touching
@@ -263,17 +264,22 @@ class _Ties:
         self.b, self.ids, self.rows = b, [], []
         dof = {jm.joint.id: jm.dof[0] for jm in b.joints}
         columns = []
-        for i in range(b.model.neq if doc else 0):
-            name = b.model.equality(i).name
-            tie = doc.couplings.get(name[7:]) if name.startswith("couple/") else None
-            if tie is None or tie.first not in dof or tie.second not in dof:
+        for tie in doc.couplings.values() if doc else ():
+            if tie.first not in dof or tie.second not in dof:
                 continue
-            ahead = b.model.joint(int(b.model.eq_obj1id[i])).name.rsplit("/", 1)[0]
-            factor = float(b.model.eq_data[i, 1])  # la de delante = factor · la otra
+            m, name = b.model, f"couple/{tie.id}"
+            if (i := mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, name)) >= 0:
+                ahead, factor = m.joint(int(m.eq_obj1id[i])).name.rsplit("/", 1)[0], float(m.eq_data[i, 1])  # la de delante = factor · la otra
+            elif (i := mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_TENDON, name)) >= 0:
+                front, back = (int(m.tendon_adr[i]) + k for k in (0, 1))
+                ahead, factor = m.joint(int(m.wrap_objid[front])).name.rsplit("/", 1)[0], -float(m.wrap_prm[back])
+            else:
+                continue
             self.ids.append(tie.id)
-            self.rows.append((i, 1.0 if ahead == tie.first else -factor))
-            column = np.zeros(b.model.nv)
-            column[dof[tie.first]], column[dof[tie.second]] = 1.0, -(factor if ahead == tie.first else 1 / factor)
+            self.rows.append(1.0 if ahead == tie.first else -factor)
+            column = np.zeros(m.nv)
+            if not (tie.backlash or tie.loss):  # En esos, el motor se queda en su junta y no hay nada que corregir
+                column[dof[tie.first]], column[dof[tie.second]] = 1.0, -(factor if ahead == tie.first else 1 / factor)
             columns.append(column)
         self.back = np.linalg.pinv(np.array(columns).T) if columns else None
 
@@ -281,10 +287,7 @@ class _Ties:
         if self.back is None:
             return {}
         d = self.b.data
-        out = []
-        for i, scale in self.rows:
-            row = np.flatnonzero((d.efc_type[:d.ne] == mujoco.mjtConstraint.mjCNSTR_EQUALITY) & (d.efc_id[:d.ne] == i))
-            out.append(float(d.efc_force[row[0]]) * scale if len(row) else 0.0)
+        out = [self.b.tie_force(tid) * scale for tid, scale in zip(self.ids, self.rows, strict=True)]
         moved = d.qfrc_actuator.copy()
         for jm in self.b.joints:
             if jm.actuator >= 0:
@@ -558,6 +561,7 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
     return {
         "stable": rec.stable, "draft": draft, "duration_s": _r(end), "stopped_by": rec.stopped_by,
         "total_mass_kg": _r(sum(b.mass.values())), "joints": joints, "parts": final[:60], "parts_moved": len(final),
+        **({"teeth": gears} if (gears := teeth.review(doc, rec)) else {}),
         "contacts": contacts, "contacts_total": len(rec.contacts), "warnings": warnings,
         "ignored_contacts": len(b.ignored),
         "contact_error_mm": _r(b.contact_error_mm, 3) if b.contact_error_mm is not None else None,
@@ -568,7 +572,8 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
 def design_key(doc: Document) -> str:
     """Huella de lo que afecta a una simulación: si cambia, el resultado guardado está desfasado."""
     parts = [(p.id, p.geometry, p.home.model_dump(), p.density, p.material) for p in doc.parts.values()]
-    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()] + [c.model_dump(exclude={"name"}) for c in doc.couplings.values()]
+    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()] + [
+        {k: v for k, v in c.model_dump(exclude={"name", "teeth"}).items() if v is not None or k not in ("backlash", "loss")} for c in doc.couplings.values()]
     used = {p.material for p in doc.parts.values()}
     materials = [(m.id, m.density, m.friction) for m in doc.materials.values() if m.id in used]
     return hashlib.sha256(json.dumps([parts, joints, materials], sort_keys=True).encode()).hexdigest()[:16]

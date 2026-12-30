@@ -642,6 +642,8 @@ Liga dos juntas: mover una mueve la otra, también en la física. Ruedas de 20 y
 - `ratio` (número): Avance de second por cada grado o mm de first; negativo = al revés. null las suelta
 - `kind` (`gear` / `rack` / `screw` / `belt` / `ratio`; por defecto `"ratio"`)
 - `radius` (número; mín. 0): mm, polea de first; solo belt
+- `backlash` (número; mín. 0): Juego total, en lo que mide second; 0 lo quita
+- `loss` (número; de 0 a 0.9): Parte del esfuerzo que se pierde rozando; 0 la quita
 
 `joints({"do": "couple", "first": "j_1a2b3c4d", "second": "j_5e6f7a8b", "ratio": -0.5, "kind": "gear"})`  
 
@@ -2187,6 +2189,7 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
 - `edits` (lista de objeto): Cambios en el texto
   - `old`* (texto): Trozo exacto del texto, que salga una sola vez
   - `new`* (texto)
+  - `piece` (texto): Busca solo dentro de esa `piece`
 - `source` (texto): El texto entero
 - `refresh` (sí/no; por defecto `false`): Toma otra vez del proyecto la forma de las piezas compradas, por si su STEP cambió
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
@@ -2240,6 +2243,8 @@ Quita material donde casi no trabaja y calcula hasta dónde puede: agujerea pare
 El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado. Si es de un conjunto, da también las demás piezas y sus uniones; clear y reach no se recorren al leer, solo al crear, editar o probar.
 
 - `part`* (texto)
+- `piece` (texto): Solo esa `piece` del texto y lo que la coloca o une
+- `whole` (sí/no; por defecto `false`): Todo el texto aunque sea largo; si no, un diseño grande da su índice
 - `faces` (sí/no; por defecto `false`): Da también el id de cada cara, para medir o anotar
 
 `forge({"do": "read", "part": "p_1a2b3c4d"})`  

@@ -523,6 +523,20 @@
    "additionalProperties": false,
    "description": "Dos juntas que se mueven juntas: ruedas dentadas, piñón y cremallera, tornillo, correa.\nCon el grado principal de cada una, desde la posición de montaje: segunda = ratio · primera.",
    "properties": {
+    "backlash": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Juego total entre dientes, en lo que mide la segunda: grados o mm. null = ninguno",
+     "title": "Backlash"
+    },
     "first": {
      "description": "Junta",
      "title": "First",
@@ -543,6 +557,21 @@
      ],
      "title": "Kind",
      "type": "string"
+    },
+    "loss": {
+     "anyOf": [
+      {
+       "exclusiveMaximum": 0.9,
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Parte del esfuerzo que se pierde por rozamiento, de 0 a 1. null = ninguna",
+     "title": "Loss"
     },
     "name": {
      "default": "",
@@ -587,6 +616,18 @@
      "description": "Junta que la sigue. Mover cualquiera de las dos mueve la otra",
      "title": "Second",
      "type": "string"
+    },
+    "teeth": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Teeth"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Medidas de sus dientes, si se saben"
     }
    },
    "required": [
@@ -597,7 +638,10 @@
     "second",
     "ratio",
     "radius",
-    "pressure"
+    "pressure",
+    "backlash",
+    "loss",
+    "teeth"
    ],
    "title": "Coupling",
    "type": "object"
@@ -3007,6 +3051,66 @@
     "width"
    ],
    "title": "Stroke",
+   "type": "object"
+  },
+  "Teeth": {
+   "additionalProperties": false,
+   "description": "Una pareja que engrana, para calcular lo que aguantan sus dientes.",
+   "properties": {
+    "first": {
+     "description": "Dientes de la rueda de `first`",
+     "minimum": 0,
+     "title": "First",
+     "type": "integer"
+    },
+    "helix": {
+     "default": 0.0,
+     "description": "grados",
+     "title": "Helix",
+     "type": "number"
+    },
+    "module": {
+     "description": "mm",
+     "exclusiveMinimum": 0,
+     "title": "Module",
+     "type": "number"
+    },
+    "play": {
+     "default": 0.0,
+     "description": "mm de juego en la línea de paso, por la holgura de los dientes y la distancia entre ejes",
+     "minimum": 0,
+     "title": "Play",
+     "type": "number"
+    },
+    "ring": {
+     "default": false,
+     "description": "Una de las dos es corona interior",
+     "title": "Ring",
+     "type": "boolean"
+    },
+    "second": {
+     "description": "Dientes de la otra; 0 = cremallera",
+     "minimum": 0,
+     "title": "Second",
+     "type": "integer"
+    },
+    "width": {
+     "description": "mm de diente que engranan",
+     "exclusiveMinimum": 0,
+     "title": "Width",
+     "type": "number"
+    }
+   },
+   "required": [
+    "module",
+    "first",
+    "second",
+    "width",
+    "helix",
+    "ring",
+    "play"
+   ],
+   "title": "Teeth",
    "type": "object"
   },
   "Units": {

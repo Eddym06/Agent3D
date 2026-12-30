@@ -188,6 +188,18 @@ class Joint(Model):
         return tuple(c / n for c in a)  # type: ignore[return-value]
 
 
+class Teeth(Model):
+    """Una pareja que engrana, para calcular lo que aguantan sus dientes."""
+
+    module: float = Field(gt=0, description="mm")
+    first: int = Field(ge=0, description="Dientes de la rueda de `first`")
+    second: int = Field(ge=0, description="Dientes de la otra; 0 = cremallera")
+    width: float = Field(gt=0, description="mm de diente que engranan")
+    helix: float = Field(0.0, description="grados")
+    ring: bool = Field(False, description="Una de las dos es corona interior")
+    play: float = Field(0.0, ge=0, description="mm de juego en la línea de paso, por la holgura de los dientes y la distancia entre ejes")
+
+
 class Coupling(Model):
     """Dos juntas que se mueven juntas: ruedas dentadas, piñón y cremallera, tornillo, correa.
     Con el grado principal de cada una, desde la posición de montaje: segunda = ratio · primera."""
@@ -200,6 +212,9 @@ class Coupling(Model):
     ratio: float = Field(description="Cuánto avanza la segunda por cada grado o mm de la primera; negativo = al revés")
     radius: float | None = Field(None, gt=0, description="mm: radio primitivo de la polea de `first`, en una correa")
     pressure: float | None = Field(None, gt=0, lt=45, description="grados: ángulo de presión de los dientes; null = 20")
+    backlash: float | None = Field(None, gt=0, description="Juego total entre dientes, en lo que mide la segunda: grados o mm. null = ninguno")
+    loss: float | None = Field(None, gt=0, lt=0.9, description="Parte del esfuerzo que se pierde por rozamiento, de 0 a 1. null = ninguna")
+    teeth: Teeth | None = Field(None, description="Medidas de sus dientes, si se saben")
 
 
 Gesture = Literal["none", "pinch", "grip", "twist", "uncap", "press"]

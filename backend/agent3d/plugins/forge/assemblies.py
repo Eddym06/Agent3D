@@ -12,7 +12,7 @@ import numpy as np
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, Part
+from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, Part, Teeth
 from ...core.project import new_id
 from ..motion.joints import refresh_values
 from ..motion.kinematics import inverse, matrix_pose, pose_matrix
@@ -62,7 +62,8 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
         out["fits"] = [{"name": f.name, "kind": f.kind, "shaft": f.shaft_piece, "hole": f.hole_piece, "clearance": round(f.clearance, 4), "diameter": round(2 * f.shaft_radius, 4)} for f in r.fits]
     if r.couplings:
         out["couplings"] = [{k: v for k, v in {"name": c.name, "kind": c.kind, "first": c.first, "second": c.second, "ratio": round(c.ratio, 9),
-                                                   "pitch": round(c.pitch, 4) if c.pitch is not None else None}.items() if v is not None} for c in r.couplings]
+                                                   "pitch": round(c.pitch, 4) if c.pitch is not None else None,
+                                                   "backlash": c.backlash and round(c.backlash, 5), "loss": c.loss, "play_mm": c.teeth and c.teeth["play"]}.items() if v is not None} for c in r.couplings]
     if r.meshes:
         out["meshes"] = [{"name": m.name, "first": f"{m.first_piece}.{m.first_gear}", "second": f"{m.second_piece}.{m.second_gear}",
                           "distance": round(m.distance, 4), "rotation_deg": round(m.rotation_deg, 4)} for m in r.meshes]
@@ -135,7 +136,7 @@ def _ties(doc: Any, r: engine.AssemblyResult, joints: dict[str, str], known: dic
     for c in r.couplings:
         cid = known.get(c.name) or new_id("k")
         doc.couplings[cid] = Coupling(id=cid, name=c.name, kind=c.kind, first=joints[c.first], second=joints[c.second], ratio=c.ratio,
-                                      radius=c.radius, pressure=c.pressure)
+                                      radius=c.radius, pressure=c.pressure, backlash=c.backlash, loss=c.loss, teeth=Teeth(**c.teeth) if c.teeth else None)
         out[c.name] = cid
     for name, cid in known.items():
         if name not in out:
