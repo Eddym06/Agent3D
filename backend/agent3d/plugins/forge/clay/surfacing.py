@@ -168,15 +168,128 @@ def settle(clay: Clay, vertices: np.ndarray, triangles: np.ndarray, cell: float,
     return v
 
 
+def crease(clay: Clay, vertices: np.ndarray, triangles: np.ndarray, cell: float) -> np.ndarray:
+    """Lleva a la arista viva los vértices que caen a su lado: si no, el borde de una tapa sale en dientes de sierra.
+
+    El sitio es donde se cortan los planos de los vértices vecinos. Un canto redondeado también junta normales distintas; se distingue mirando
+    un paso a cada lado: en la arista viva la normal salta y en el redondeo apenas cambia."""
+    ends = np.vstack([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
+    i, j = ends[:, 0], ends[:, 1]
+    margin, step = clay.margin(cell), 0.02 * cell
+    value, g = clay.gradient(vertices, step, margin)
+    long = np.linalg.norm(g, axis=1)
+    n = g / np.maximum(long, 1e-9)[:, None]
+    least = np.ones(len(vertices))
+    np.minimum.at(least, i, np.einsum("ij,ij->i", n[i], n[j]))
+    who = np.flatnonzero(least < 0.77)  # Vecinos que miran a más de 40° uno de otro
+    if not len(who):
+        return vertices
+    at = np.full(len(vertices), -1)
+    at[who] = np.arange(len(who))
+    use = (long[j] > 0.9) & (at[i] >= 0)
+    i, j = np.concatenate([i[use], who]), np.concatenate([j[use], who])
+    high = np.einsum("ij,ij->i", vertices[j] - vertices[i], n[j]) - value[j] / np.maximum(long[j], 0.1)
+    a, b = np.zeros((len(who), 3, 3)), np.zeros((len(who), 3))
+    np.add.at(a, at[i], n[j][:, :, None] * n[j][:, None, :])
+    np.add.at(b, at[i], n[j] * high[:, None])
+    many = np.bincount(at[i], minlength=len(who))
+    w, u = np.linalg.eigh(a / many[:, None, None])
+    move = np.einsum("nij,nj,nkj,nk->ni", u, np.where(w > 0.06, 1 / np.maximum(w, 1e-9), 0), u, b / many[:, None])
+    near = np.linalg.norm(move, axis=1) < 0.55 * cell  # Más lejos es de otra celda: se amontonarían
+    who, to = who[near], vertices[who[near]] + move[near]
+    if not len(who):
+        return vertices
+    aside = u[near][:, :, 1] * 0.05 * cell  # De una cara a la otra
+    _, g = clay.gradient(np.vstack([to - aside, to + aside]), step, margin)
+    one, two = g.reshape(2, -1, 3)
+    jump = np.einsum("ij,ij->i", one, two) < 0.87 * np.linalg.norm(one, axis=1) * np.linalg.norm(two, axis=1)  # Más de 30°
+    good = jump & (np.abs(clay.value(to, margin)) < 0.05 * cell)
+    out = vertices.copy()
+    out[who[good]] = to[good]
+    return out
+
+
+def turn(clay: Clay, v: np.ndarray, triangles: np.ndarray, cell: float) -> np.ndarray:
+    """Gira las aristas que se apartan de la superficie: de las dos maneras de partir cada par de triángulos, la que mejor la sigue."""
+    t, margin, count = triangles.copy(), clay.margin(cell), len(v)
+    known, off = np.zeros(0, np.int64), np.zeros(0)  # Lo que ya se midió en el medio de cada arista
+
+    def apart(key: np.ndarray) -> np.ndarray:
+        nonlocal known, off
+        fresh = np.setdiff1d(key, known)
+        if len(fresh):
+            got = np.abs(clay.value((v[fresh // count] + v[fresh % count]) / 2, margin))
+            known, off = np.concatenate([known, fresh]), np.concatenate([off, got])
+            order = np.argsort(known)
+            known, off = known[order], off[order]
+        return off[np.searchsorted(known, key)]
+
+    for _ in range(8):
+        n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        area = np.linalg.norm(n, axis=1)
+        half = np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+        key = half.min(axis=1) * count + half.max(axis=1)
+        order = np.argsort(key, kind="stable")
+        key = key[order]
+        if len(key) % 2 or (key[::2] != key[1::2]).any() or (key[1:-1:2] == key[2::2]).any():
+            return t  # Una arista de cuatro caras: no se sabe qué par es
+        i, j = order[::2], order[1::2]
+        across, face = np.concatenate([t[:, 2], t[:, 0], t[:, 1]]), np.tile(np.arange(len(t)), 3)
+        f1, f2 = face[i], face[j]
+        bent = np.einsum("ij,ij->i", n[f1], n[f2]) < 0.9986 * area[f1] * area[f2]  # Más de 3°
+        a, b, c, d, f1, f2, old = half[i, 0][bent], half[i, 1][bent], across[i][bent], across[j][bent], f1[bent], f2[bent], key[::2][bent]
+        new = np.minimum(c, d) * count + np.maximum(c, d)
+        n1, n2 = np.cross(v[a] - v[c], v[d] - v[c]), np.cross(v[b] - v[d], v[c] - v[d])
+        both = n[f1] + n[f2]
+        small = np.minimum(np.linalg.norm(n1, axis=1), np.linalg.norm(n2, axis=1)) > np.minimum(0.045 * cell**2, 0.5 * np.minimum(area[f1], area[f2]))
+        fine = small & (c != d) & ~np.isin(new, key) & (np.einsum("ij,ij->i", n1, both) > 0) & (np.einsum("ij,ij->i", n2, both) > 0)
+        a, b, c, d, f1, f2, old, new = (x[fine] for x in (a, b, c, d, f1, f2, old, new))
+        gain = apart(old) - apart(new)
+        better = gain > 0.004 * cell
+        if not better.any():
+            break
+        a, b, c, d, f1, f2, new, gain = (x[better] for x in (a, b, c, d, f1, f2, new, gain))
+        # Cada triángulo cambia una vez por vuelta, primero donde más se gana, y no nacen dos aristas iguales.
+        place = np.empty(len(a), np.int64)
+        place[np.lexsort((new, -gain))] = np.arange(len(a))
+        first = np.full(len(t), len(a))
+        np.minimum.at(first, f1, place)
+        np.minimum.at(first, f2, place)
+        go = np.flatnonzero((first[f1] == place) & (first[f2] == place))
+        go = go[np.unique(new[go], return_index=True)[1]]
+        t[f1[go]], t[f2[go]] = np.stack([c[go], a[go], d[go]], 1), np.stack([d[go], b[go], c[go]], 1)
+    return t
+
+
 def solid_of(vertices: np.ndarray, triangles: np.ndarray) -> Manifold | None:
     m = Manifold(Mesh64(vert_properties=np.ascontiguousarray(vertices, np.float64), tri_verts=np.ascontiguousarray(triangles, np.uint64)))
     return m if m.status() == Error.NoError and m.volume() > 0 else None
 
 
+def crossed(m: Manifold) -> list[float] | None:
+    """Un punto donde la malla se atraviesa a sí misma, si lo hace."""
+    mesh = m.to_mesh64()
+    return crossings(np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64))[1]
+
+
 def folded(m: Manifold) -> bool:
     """¿Se atraviesa la malla a sí misma?"""
-    mesh = m.to_mesh64()
-    return bool(crossings(np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64))[0])
+    return crossed(m) is not None
+
+
+def tidied(clay: Clay, vertices: np.ndarray, triangles: np.ndarray, cell: float) -> Manifold | None:
+    """El sólido con los bordes repasados. Donde el repaso doble la malla, ese trozo de arista se queda como estaba."""
+    sharp = crease(clay, vertices, triangles, cell)
+    for _ in range(5):
+        out = solid_of(sharp, turn(clay, sharp, triangles, cell))
+        spot = None if out is None else crossed(out)
+        if out is not None and spot is None:
+            return out
+        near = np.ones(len(sharp), bool) if spot is None else np.linalg.norm(vertices - spot, axis=1) < 2.5 * cell
+        if (sharp[near] == vertices[near]).all():
+            return None
+        sharp = np.where(near[:, None], vertices, sharp)
+    return None
 
 
 def surface(clay: Clay, cell: float, rounds: int = 2, check: bool = True) -> Manifold:
@@ -188,6 +301,8 @@ def surface(clay: Clay, cell: float, rounds: int = 2, check: bool = True) -> Man
         if len(triangles) > MAX_TRIANGLES:
             raise Wrong(f"salen {len(triangles)} triángulos (tope {MAX_TRIANGLES}).", f"Usa un detail de al menos {cell * (len(triangles) / MAX_TRIANGLES) ** 0.5 * 1.1:.2g} mm.")
         vertices = settle(clay, vertices, triangles, h, rounds)
+        if check and (out := tidied(clay, vertices, triangles, h)) is not None:  # El borrador del arrastre se queda sin repasar
+            return out
         out = solid_of(vertices, triangles)
         if out is not None:
             crumbs = all(x.volume() < (2 * cell) ** 3 for x in out.decompose())  # No queda pieza: lo dice mejor quien llama

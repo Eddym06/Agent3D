@@ -606,3 +606,34 @@ def test_a_sculpted_part_is_downloaded_as_a_closed_mesh_but_not_as_an_outline(rt
     out = run("export.model", format="3mf", parts=[part])
     assert out["closed"] and not out["warnings"] and out["volume_mm3"] == pytest.approx(4 / 3 * 3.14159265 * 15**3, rel=2e-3)
     assert rt.bus.execute("export.outline", {"part": part}).error["code"] == "mesh_has_no_face"
+
+
+def _teeth(solid, low: float) -> int:
+    """Aristas que se hunden más de 5° por encima de `low` mm: en un canto convexo no debe haber ninguna."""
+    mesh = solid.to_mesh64()
+    v, t = np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64)
+    n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    ends = np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+    order = np.lexsort((ends[:, 1], ends[:, 0]))
+    face = np.tile(np.arange(len(t)), 3)
+    a, b, edge = face[order[::2]], face[order[1::2]], ends[order[::2]]
+    inward = np.einsum("ij,ij->i", v[t[b]].mean(axis=1) - v[t[a]].mean(axis=1), n[a]) > 1e-6
+    bent = np.einsum("ij,ij->i", n[a], n[b]) < np.cos(np.radians(5))
+    return int((inward & bent & (v[edge].mean(axis=1)[:, 2] > low)).sum())
+
+
+@pytest.mark.parametrize("round_by", [None, 2.0])
+def test_the_rim_of_a_cap_has_no_saw_teeth(round_by):
+    """Salía en dientes de sierra, vivo o redondeado: unas cien aristas hundidas en el borde de una tapa ovalada."""
+    tower = field.Tower((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0), ((0, 30, 38), (40, 30.6, 39.1), (80, 27, 34.2), (115, 31.5, 38.8)))
+    nodes = (field.Blend("a", masses=(tower,)), *([field.Smooth("s", every=True, by=round_by)] if round_by else []))
+    assert _teeth(surfacing.surface(field.Clay(nodes, 1.2), 1.2), 109) <= 10
+
+
+def test_a_sharp_box_keeps_its_corners_and_its_volume():
+    """Girada, para que ninguna cara caiga en la rejilla: antes perdía casi el 1 % en las aristas."""
+    box = field.Slab((0.8, -0.6, 0, 0, 0.6, 0.8, 0, 0, 0, 0, 1, 0), half=(10.3, 10.3), z=(0, 20.7))
+    solid = surfacing.surface(field.Clay((field.Blend("a", masses=(box,)),), 1.2), 1.2, rounds=1)
+    assert solid.volume() == pytest.approx(20.6**2 * 20.7, rel=2e-3)
+    assert not surfacing.folded(solid)
