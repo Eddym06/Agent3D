@@ -21,8 +21,8 @@ from ...core.models import Motor
 from ..retouch import build as old
 from ..retouch import solid
 from . import bind as b
+from . import builders, travel
 from . import syntax as s
-from . import travel
 from .body import Body, Root, combine, moved, nothing_shared, renamed
 from .clay import meshbody
 from .drawing import Drawing
@@ -74,6 +74,8 @@ class Cache:
     # Un conjunto de 80 piezas gasta unos 400 pasos: si no caben todos, cada cambio lo recalcula entero (0,9 s pasan a 7 s).
     def __init__(self, size: int = 1600) -> None:
         self.size, self.data, self.lock, self.hits = size, OrderedDict(), threading.Lock(), 0  # type: ignore[var-annotated]
+        self.fresh: set[str] = set()  # Pasos que acaba de hacer otro proceso: la primera vez que se piden no cuentan como reutilizados
+        self.seen = builders.Seen()
 
     def get(self, key: str) -> State | None:
         with self.lock:
@@ -83,8 +85,16 @@ class Cache:
                 return self.data[key]
             return None
 
-    def put(self, key: str, state: State) -> None:
+    def was_fresh(self, key: str) -> bool:
         with self.lock:
+            new = key in self.fresh
+            self.fresh.discard(key)
+            return new
+
+    def put(self, key: str, state: State, fresh: bool = False) -> None:
+        with self.lock:
+            if fresh:
+                self.fresh.add(key)
             self.data[key] = state
             self.data.move_to_end(key)
             while len(self.data) > self.size:
@@ -93,6 +103,8 @@ class Cache:
     def clear(self) -> None:
         with self.lock:
             self.data.clear()
+            self.fresh.clear()
+            self.seen = builders.Seen()
 
 
 CACHE = Cache()
@@ -734,7 +746,7 @@ class Engine:
                 scope.drawings[x.name] = hit.drawing
             if entry.group == "surface":
                 scope.surfaces[x.name] = hit.surface
-            self.out.reused += 1
+            self.out.reused += not self.cache.was_fresh(self.key)
         else:
             had = len(self.notes)
             if entry.group == "draw":
@@ -2452,14 +2464,20 @@ def _fail_together(found: list[A3DError]) -> A3DError:
     return s.fail([p for e in found for p in getattr(e, "problems", None) or [s.Problem((e.details or {}).get("lines", [{"line": 1}])[0]["line"], e.message, e.hint)]], "forge_failed")
 
 
-def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
+def piece_engine(program: s.Program, block: s.Block, common: Scope, settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                  known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
+    """El motor de una pieza de un conjunto, antes de su primer paso."""
     sub = Engine(program, original, cache, quick, bought=bought, known=known)
     sub.assembly = True
     sub.out = Result(block.label or block.name, sub.body)
-    sub.out.settings = dict(common_settings)
+    sub.out.settings = dict(settings)
     sub.key = hashlib.sha1(repr((sub.key, block.name)).encode()).hexdigest()
-    scope = Scope(values=dict(common.values))
+    return sub, Scope(values=dict(common.values))
+
+
+def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
+                 known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
+    sub, scope = piece_engine(program, block, common, common_settings, original, cache, quick, known, bought)
     sub.block(block, scope, "", {}, 0)
     if sub.problems:
         raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
@@ -2757,6 +2775,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations.sort(key=lambda x: x[0])
     if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
         travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
+    crew = builders.share(program, block.pieces, common_scope.values, common_settings, cache or CACHE) if original is None else None
     bad: list[A3DError] = []  # Lo que falla en cada pieza se dice junto
     lost: set[str] = set()
     for line, decl_kind, item in declarations:
@@ -2765,10 +2784,14 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             if bad and set().union(*(_uses(x) for x in item.body)) & lost:
                 lost.add(item.name)
                 continue
+            if crew is not None:
+                crew.wait(item.name)
             try:
                 sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
             except A3DError as e:
                 if e.code != "forge_failed" or len(bad) > 6:
+                    if crew is not None:
+                        crew.close()
                     raise
                 bad.append(e)
                 lost.add(item.name)

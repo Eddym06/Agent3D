@@ -9,8 +9,9 @@ import numpy as np
 from build123d import Shape, Solid, Vector
 from nanocct.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
-from ...retouch import SCREWS, solid
 from ...retouch import build as old
+from ...retouch import solid
+from ...retouch.build import SCREWS
 from .. import bind as b
 from ..body import Body, moved, named, renamed, sound
 from ..engine import MAX_COPIES, Drawn, Engine

@@ -221,6 +221,12 @@ def _sewn(faces: list[Any]) -> Any:
     return body if body.volume > 0 else Solid(shell.shells()[0].wrapped.Reversed())
 
 
+def _wall(radius: float, high: float, direction: int = 1, turn: float = 360) -> Any:
+    """La pared de un cilindro. Su eje mira siempre a +z: las uniones que se apoyan en ella toman de ahí su sentido."""
+    bar = Solid.make_cylinder(radius, high, Plane((0, 0, min(0.0, direction * high))), turn)
+    return next(f for f in bar.faces() if f.geom_type.name == "CYLINDER")
+
+
 def _raise(wire: Wire, high: float, direction: int, helix: float, radius: float, double: bool, round_: float | None = None, outside: bool = False) -> Any:
     """El contorno levantado. Con `helix` (grados en el radio `radius`, positivo a derechas) gira al subir; `double` vuelve a mitad de altura.
     `round_` es el radio de un cilindro del mismo eje: un agujero o, con `outside`, la pared de fuera y entonces el contorno es el hueco."""
@@ -231,10 +237,14 @@ def _raise(wire: Wire, high: float, direction: int, helix: float, radius: float,
             return Face(outline)
         return Face(ring, [outline]) if outside else Face(outline, [ring])
 
-    if abs(helix) < 1e-9:
-        face = flat(wire, circle)
-        return Solid.extrude(face if face.normal_at().Z > 0 else -face, Vector(0, 0, direction * high))
     face = Face(wire)
+    if abs(helix) < 1e-9:
+        body = Solid.extrude(face if face.normal_at().Z > 0 else -face, Vector(0, 0, direction * high))
+        if circle is None:
+            return body
+        level = [f for f in body.faces() if f.geom_type.name == "PLANE" and abs(f.normal_at().Z) > 0.5]
+        return _sewn([*(f for f in body.faces() if f not in level), _wall(round_, high, direction),
+                      *(flat(f.outer_wire(), circle.moved(Location((0, 0, f.center().Z)))) for f in level)])
     part = high / 2 if double else high
     turn = math.degrees(part * math.tan(math.radians(helix)) / radius)
     body = Solid.extrude_linear_with_rotation(face if face.normal_at().Z > 0 else -face, (0, 0, 0), (0, 0, direction * part), turn)
@@ -249,8 +259,7 @@ def _raise(wire: Wire, high: float, direction: int, helix: float, radius: float,
         flanks += [f.mirror(middle) for f in flanks]
         ends[1] = ends[0].mirror(middle)
     if circle is not None:
-        bar = Solid.make_cylinder(round_, high, Plane((0, 0, min(0.0, direction * high))))
-        flanks += [f for f in bar.faces() if f.geom_type.name == "CYLINDER"]
+        flanks.append(_wall(round_, high, direction))
         ends = {k: flat(f.outer_wire(), circle.moved(Location((0, 0, f.center().Z)))) for k, f in ends.items()}
     return _sewn([*flanks, *ends.values()])
 
@@ -556,6 +565,8 @@ def cone_body(c: Cone, bore: float | None) -> Any:
             q = f.center()
             if f.geom_type.name == "PLANE" and abs(f.normal_at().Z) < 1e-6 and min(abs(q.Y), abs(q.Y * math.cos(math.radians(step)) - q.X * math.sin(math.radians(step)))) < 1e-6:
                 continue
+            if hollow and f.geom_type.name == "CYLINDER" and abs(f.radius - hollow) < 1e-6:
+                f = _wall(hollow, points[-1].Z, 1, step)
             faces.append(f)
         body = solid._tidy(_sewn([f.rotate(Axis.Z, i * step) for i in range(c.teeth) for f in faces]))
         found = body.solids()

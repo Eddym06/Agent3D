@@ -9,7 +9,8 @@ import numpy as np
 from build123d import Location, Plane, Shape, Solid
 from build123d import offset as _offset
 
-from ...retouch import SCREWS, solid
+from ...retouch import solid
+from ...retouch.build import SCREWS
 from ..body import Body, Root, center, combine, named
 from ..engine import Engine, MountOut, transform
 from ..evaluate import Wrong

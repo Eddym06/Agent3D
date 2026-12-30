@@ -126,19 +126,20 @@ Task = tuple[int, int, np.ndarray, np.ndarray]  # Malla, malla y sus sitios
 class Helpers:
     """Los procesos que ayudan. Se guardan un rato por si hay que recorrer otra vez, y se cierran solos."""
 
-    def __init__(self) -> None:
+    def __init__(self, args: list[str] | None = None, most: int = WORKERS) -> None:
+        self.args, self.most = args or [sys.executable, "-I", __file__], most
         self.idle: list[subprocess.Popen[bytes]] = []
         self.lock, self.timer = threading.Lock(), None  # type: ignore[var-annotated]
 
     def _new(self) -> subprocess.Popen[bytes]:
-        return subprocess.Popen([sys.executable, "-I", __file__], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # noqa: S603 - este mismo archivo
+        return subprocess.Popen(self.args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # noqa: S603 - este mismo archivo
                                 env={**os.environ, "OPENBLAS_NUM_THREADS": "1"}, creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
 
     def warm(self) -> None:
         """Los arranca ya, para que estén listos cuando haga falta."""
         try:
             with self.lock:
-                while len(self.idle) < WORKERS:
+                while len(self.idle) < self.most:
                     self.idle.append(self._new())
         except OSError:
             return
@@ -153,7 +154,7 @@ class Helpers:
 
     def give(self, proc: subprocess.Popen[bytes]) -> None:
         with self.lock:
-            keep = len(self.idle) < WORKERS
+            keep = len(self.idle) < self.most
             if keep:
                 self.idle.append(proc)
         if not keep:

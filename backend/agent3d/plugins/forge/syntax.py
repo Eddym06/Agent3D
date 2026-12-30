@@ -104,6 +104,7 @@ class Block:
     label: str = ""  # Texto visible de una pieza o un conjunto
     reusable: bool = False  # Un assembly con nombre, fuera del principal
     library: str = ""  # Nombre con el que se pide esta entrada de la biblioteca
+    text: str = ""  # Cómo estaba escrita, si es una pieza: dos textos iguales dan la misma
 
 
 @dataclass
@@ -428,6 +429,7 @@ class Parser:
                 return block
             return replace(block, line=head.line, body=[replace(x, line=x.line + down, span=(x.span[0] + along, x.span[1] + along)) for x in block.body])
         out = self._piece()
+        out.text = text
         if not self.problems and self.i == last + 1:
             _PIECES[text] = out, head.start
             while len(_PIECES) > MAX_KEPT:

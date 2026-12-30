@@ -274,6 +274,14 @@ def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, roug
     )
 
 
+def prepare(shape: Shape) -> None:
+    """Mide una forma y saca su malla antes de registrarla, donde se haya hecho. `GeometryStore.add` lo aprovecha."""
+    table = _face_table(shape, None)
+    if table:
+        shape.__dict__["_a3d_ready"] = (shape.wrapped, {"faces": table, "masses": [_mass(s) for s in shape.solids()], "area": float(shape.area), "mesh": tessellate(shape, table)})
+        BRepTools.Clean_s(shape.wrapped)  # La malla ya va aparte
+
+
 class GeometryStore:
     """Formas y mallas por id de geometría. Las formas nunca se modifican una vez añadidas."""
 
@@ -311,7 +319,9 @@ class GeometryStore:
             if meta is None and kept is not None and kept[0] is shape.wrapped and self._shapes.get(kept[1]) is shape:
                 self._seen[kept[1]] = time.monotonic()
                 return self._meta[kept[1]]
-            table = _face_table(shape, meta.faces if meta else None)
+            ready = shape.__dict__.get("_a3d_ready") if meta is None else None
+            ready = ready[1] if ready is not None and ready[0] is shape.wrapped else None
+            table = ready["faces"] if ready else _face_table(shape, meta.faces if meta else None)
             if not table:
                 raise A3DError(
                     "geometry_empty",
@@ -319,10 +329,9 @@ class GeometryStore:
                     hint="Comprueba que el STEP incluya sólidos o superficies, no solo curvas.",
                 )
             box = tight_box(shape)
-            solids = shape.solids()
-            masses = [_mass(s) for s in solids]
+            masses = ready["masses"] if ready else [_mass(s) for s in shape.solids()]
             volume = float(sum(v for v, _ in masses))
-            if solids and volume > 0:
+            if masses and volume > 0:
                 com = tuple(sum(c[k] * v for v, c in masses) / volume for k in range(3))
             else:
                 com = _vec(box.center())
@@ -340,15 +349,18 @@ class GeometryStore:
                 bbox_min=_vec(box.min),
                 bbox_max=_vec(box.max),
                 volume=max(volume, 0.0),
-                area=float(shape.area),
+                area=ready["area"] if ready else float(shape.area),
                 center_of_mass=com,  # type: ignore[arg-type]
-                solids=len(solids),
+                solids=len(masses),
                 faces=table,
             )
             self._shapes[gid] = shape
             shape.__dict__["_a3d_geometry"] = (shape.wrapped, gid)
             self._seen[gid] = time.monotonic()
             self._meta[gid] = geometry
+            if ready:
+                self._store_mesh((gid, "normal"), ready["mesh"])
+                del shape.__dict__["_a3d_ready"]
             geometry.triangles = len(self.mesh(gid).triangles)
             return geometry
 

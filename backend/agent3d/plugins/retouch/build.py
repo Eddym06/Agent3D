@@ -19,14 +19,15 @@ from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from ...core.errors import A3DError
 from ...core.geometry import MeshData, _face_table, tessellate
 from ...core.models import Geometry
+from ...core.words import mm
 from ..importer.mesh_check import repair
 from ..importer.mesh_regions import build as describe_mesh
-from ..making.plan import mm
 from ..measure.edges import exact_edges
 from . import recipe as r
 from . import record, solid
 
 SECONDS = 60
+SCREWS = {"M2": (2.4, 4.3, 2.4), "M2.5": (2.9, 5.0, 2.9), "M3": (3.4, 6.5, 3.4), "M4": (4.5, 8.0, 4.4), "M5": (5.5, 10.0, 5.4), "M6": (6.6, 11.0, 6.4), "M8": (9.0, 15.0, 8.6), "M10": (11.0, 18.0, 10.6), "M12": (13.5, 20.0, 12.6)}
 MODES = {"add": BRepAlgoAPI_Fuse, "cut": BRepAlgoAPI_Cut, "keep": BRepAlgoAPI_Common}
 # Macho de roscar (paso grueso); tuerca hexagonal ISO 4032: entrecaras y alto; paso. Inserto térmico: agujero y hondura habituales.
 TAP = {"M2": 1.6, "M2.5": 2.05, "M3": 2.5, "M4": 3.3, "M5": 4.2, "M6": 5.0, "M8": 6.8, "M10": 8.5, "M12": 10.2}
@@ -625,7 +626,6 @@ class Run:
     def _hole(self, s: r.Hole) -> str:
         m, on = self.seat(s)
         at, into = m[:3, 3], -m[:3, 2] if on else m[:3, 2]
-        from . import SCREWS
 
         size, depth, seat = s.d or SCREWS[s.screw or "M3"][0], s.depth, None
         what = f"Ø{mm(size)}"

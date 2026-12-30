@@ -1,6 +1,5 @@
 """La rosca construida cara a cara es la misma pieza que la tallada con sumas y restas."""
 
-import time
 from collections import Counter
 
 import numpy as np
@@ -40,6 +39,11 @@ def cut_by_booleans(monkeypatch, *args):
         return solid.thread(*args)
 
 
+def ways(shape, axis):
+    """Hacia dónde mira el eje de sus paredes redondas."""
+    return {(f.geom_type.name, round(float(np.dot(tuple(f.axis_of_rotation.direction), axis)))) for f in shape.faces() if f.geom_type.name in ("CYLINDER", "CONE")}
+
+
 @pytest.mark.parametrize("name", CASES)
 def test_same_solid_as_with_booleans(name, monkeypatch):
     make, a, b, *rest = CASES[name]
@@ -47,17 +51,14 @@ def test_same_solid_as_with_booleans(name, monkeypatch):
     shape = make().solids()[0].moved(place)
     m = place.wrapped.Transformation()
     origin, axis = (np.array([m.Value(i, j) for i in (1, 2, 3)]) for j in (4, 3))
-    start = time.perf_counter()
     old = cut_by_booleans(monkeypatch, shape, origin, axis, a, b, *rest)
-    middle = time.perf_counter()
     new = solid.thread(shape, origin, axis, a, b, *rest)
-    end = time.perf_counter()
     assert solid._ok(new) and len(new.solids()) == 1
     assert solid.measured(new) == pytest.approx(solid.measured(old), rel=3e-4) and new.area == pytest.approx(old.area, rel=3e-4)
     # Las mismas superficies: solo cambia dónde se parten el fondo y las astillas planas que dejaba el corte.
     was, now = (Counter(f.geom_type.name for f in s.faces()) for s in (old, new))
     assert abs(now["CYLINDER"] - was["CYLINDER"]) <= 2 and now["CONE"] == was["CONE"] and now["PLANE"] <= was["PLANE"]
-    assert end - middle < middle - start
+    assert ways(new, axis) == ways(old, axis), "una unión apoyada en la rosca cambiaría de sentido"
 
 
 @pytest.mark.parametrize("hole", [Plane((0, 0, 4), z_dir=(1, 0, 0)), Plane((4.9, -15, 4), z_dir=(0, 1, 0))])

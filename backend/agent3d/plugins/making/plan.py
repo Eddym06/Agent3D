@@ -11,6 +11,7 @@ import numpy as np
 from ...core.materials import PRINTED, family
 from ...core.models import Document, Part, Vec3
 from ...core.project import Project
+from ...core.words import mm
 from ..guide.content import coupons
 from ..guide.suggest import METAL, suggest
 from .shape import DIRS, Hole, Reading, read
@@ -21,10 +22,6 @@ BARS = [3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 30, 32, 35, 40, 45, 5
 SIDES = {"+x": "un costado", "-x": "el otro costado", "+y": "un extremo", "-y": "el otro extremo", "+z": "la cara grande", "-z": "la cara opuesta"}
 NOTE = ("Plan orientativo sacado de la forma: no conoce tolerancias, roscas, acabados ni tu máquina. La animación es ilustrada. "
         "Quien fabrique la pieza decide herramientas, velocidades y sujeción.")
-
-
-def mm(v: float) -> str:
-    return f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def _quat(m: np.ndarray) -> list[float]:

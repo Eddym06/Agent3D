@@ -20,9 +20,9 @@ from ..measure.edges import edges
 from ..motion.kinematics import matrix_pose, pose_matrix
 from . import build, record, solid
 from . import recipe as lang
+from .build import SCREWS
 
 # Paso holgado medio (ISO 273). Alojamiento para cabeza Allen y avellanado a 90°, según las medidas habituales de cada métrica.
-SCREWS = {"M2": (2.4, 4.3, 2.4), "M2.5": (2.9, 5.0, 2.9), "M3": (3.4, 6.5, 3.4), "M4": (4.5, 8.0, 4.4), "M5": (5.5, 10.0, 5.4), "M6": (6.6, 11.0, 6.4), "M8": (9.0, 15.0, 8.6), "M10": (11.0, 18.0, 10.6), "M12": (13.5, 20.0, 12.6)}
 NOTE = "Cambia la pieza solo en Agent3D: el archivo del CAD sigue igual. Pásale esta lista a quien lleve el diseño, o el próximo STEP vendrá sin los cambios."
 
 
