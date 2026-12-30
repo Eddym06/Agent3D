@@ -7,7 +7,7 @@ ForgeDown es el lenguaje de Agent3D: la pieza es su texto y se rehace al cambiar
 Si es un aparato, o algo con varias piezas, empieza por [planear](planear.md): aquí se dibuja lo que allí se decidió.
 
 ## Pasos
-0. Mira si ya está hecho: `forge(do="learn", topic="biblioteca")` tiene ruedas, bisagras, reductoras, pinzas, soportes de servo, cajas y los componentes comprados con sus agujeros. Se usan con `use rueda = biblioteca.rueda diametro 65 mm`.
+0. Mira si ya está hecho: `forge(do="learn", topic="biblioteca")` da el índice (y `topic="biblioteca motor"`, las fichas de lo que lleve esa palabra): tiene ruedas, bisagras, reductoras, pinzas, soportes de servo, cajas y los componentes comprados con sus agujeros. Se usan con `use rueda = biblioteca.rueda diametro 65 mm`.
 1. `forge(do="learn")`: el lenguaje en una página. Con `topic`, los campos de una operación. No lo escribas de memoria.
 2. Pregunta o mide lo que no sepas: con qué encaja, qué tornillos, cómo se fabrica. No inventes una medida que tenga que encajar.
 3. `forge(do="create", source, preview: true)`. Lee `steps` (cuánto cambia cada paso), `size`, `checks` y `warnings`.

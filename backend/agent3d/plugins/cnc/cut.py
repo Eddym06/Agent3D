@@ -123,6 +123,23 @@ def heights(tri: np.ndarray, u0: float, v0: float, c: float, nx: int, ny: int) -
     return out
 
 
+def aside(tri: np.ndarray) -> float:
+    """mm³ de huecos que no se ven ni desde arriba ni desde abajo: ranuras y taladros de lado, a los que una fresa vertical no llega."""
+    low, high = tri.reshape(-1, 3).min(axis=0), tri.reshape(-1, 3).max(axis=0)
+    c = max(math.sqrt(float(np.prod(high[:2] - low[:2])) / 250_000), 0.02)
+    nx, ny = (max(1, math.ceil(float(high[k] - low[k]) / c)) for k in (0, 1))
+    fit = np.array([nx * c, ny * c]) / np.maximum(high[:2] - low[:2], 1e-9)  # Las celdas llegan justo de borde a borde
+    tri = (tri - low) * np.array([*fit, 1.0])
+    top = heights(tri, 0.0, 0.0, c, nx, ny)
+    under = -heights(tri[:, ::-1] * np.array([1.0, 1.0, -1.0]), 0.0, 0.0, c, nx, ny)
+    seen = np.isfinite(top) & np.isfinite(under)
+    a, b, d = tri[:, 0], tri[:, 1], tri[:, 2]
+    volume = float(np.einsum("ij,ij->", a, np.cross(b, d))) / 6
+    column = float((top[seen] - under[seen]).sum()) * c * c
+    left = (column - volume) / float(fit[0] * fit[1])
+    return left if left > max(2.0, 0.003 * column) else 0.0  # Por debajo es el error de la rejilla
+
+
 def run(p: Program, s: Setup, progress: Callable[[float, str], None]) -> Result:
     m, tools = p.moves, s.tools
     points = np.vstack([p.start, m[:, :3]]) + s.zero
@@ -332,6 +349,10 @@ def _judge(p: Program, s: Setup, tools: dict[int, Tool], points: np.ndarray, end
     base = float(s.part[:, :, 2].min())
     around = ~has & ~ndimage.binary_dilation(has, iterations=2)
     done["around_mm3"] = round(float(np.maximum(now[around] - base, 0).sum() * c * c), 1)  # Puede quitarse desde otra cara o con otro corte: no se da por error.
+    if (hidden := aside(s.part)) > 0:
+        done["unreachable_mm3"] = round(hidden, 1)
+        out.append({"code": "unreachable", "level": "medium", "message": f"A la pieza le faltan unos {hidden:.0f} mm³ que no se ven ni desde arriba ni desde abajo: ranuras o taladros de lado. No cuentan en lo que queda por quitar.",
+                    "fix": "Hazlos con otra puesta, con la pieza de lado: otro programa con `side`.", "line": int(lines[0]), "count": 1, "time_s": 0.0, "at": None})
     removed = float(volume.sum())
     if removed < 1:
         out.append({"code": "nothing", "level": "high", "message": "No llega a cortar nada.", "fix": "El cero del programa no coincide con el del bloque: revisa `zero`.", "line": int(lines[0]), "count": 1, "time_s": 0.0, "at": None})

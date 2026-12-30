@@ -39,3 +39,8 @@ def test_a_point_on_a_plane_keeps_its_third_coordinate():
     assert abs(r.body.shape.bounding_box().min.X + 27) < 1e-6
     r = engine.make('forgedown 1\npart "A" {\n  a = add box [40, 40, 10] mm at [0, 0, 0]\n  b = add cylinder d 5 mm h 5 mm on a.top at [3, 0, 2] mm\n}')
     assert abs(r.body.shape.bounding_box().max.Z - 15) < 1e-6 and any("8 mm" in n and "lift" in n for n in r.notes)
+
+
+def test_a_hole_may_start_outside_the_part():
+    r = engine.make('forgedown 1\npart "A" {\n  a = add box [40, 20, 10] mm at [0, 0, 0]\n  h = hole 5 mm at [30, 0, 5] mm dir [-1, 0, 0] depth 10 mm\n}')
+    assert abs(r.body.shape.volume - (8000 - 3.14159265 * 2.5**2 * 10)) < 30

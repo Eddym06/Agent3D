@@ -305,6 +305,9 @@ def topic(name: str) -> str:
         return library.help_text()
     from . import library
 
+    if name.startswith("biblioteca ") and (words := name.split()[1:]):
+        return library.help_text(words)
+
     if entry := library.entries().get(name.removeprefix("biblioteca.")):
         return entry.source
     if name in MASSES or name in SCULPTS:

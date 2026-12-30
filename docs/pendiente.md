@@ -18,6 +18,15 @@ Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuev
 3. Comparar pantalla y datos en la fresadora nueva.
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
 
+## Del análisis independiente (30-12-2026)
+Lo grave ya está arreglado. Falta, por orden de utilidad:
+- [ ] **Prueba final única:** mueve, revisa requisitos, resistencia, pandeo, montaje e impresión, y contesta «sí / no / no se pudo mirar».
+- [ ] **Muelles en las juntas** de `motion` (N/mm o N·m por grado, con precarga). Sin ellos no se prueban levas con seguidor, gatillos ni retornos.
+- [ ] **Imprimir ya montado:** `print.layout` separa las piezas de una bisagra hecha de una vez. De momento, `export.model` con `in_place`.
+- [ ] Calcular un mecanismo antes de dibujarlo: de «subir 2 kg 100 mm en 3 s» a motor, reducción y husillo.
+- [ ] ForgeDown: caras con nombre dentro de `hollow`, taladro y texto sobre cilindros, decir dónde se cortan dos piezas, avisar si un corte sin `h` atraviesa otra pared, muelle de extremos planos y polea GT2 de perfil real.
+- [ ] El factor principal de una pieza impresa usa el límite de una probeta maciza; la pérdida entre capas va aparte.
+
 ## 2. Para cerrar esta etapa
 - [ ] Repetir la prueba a ciegas del brazo con los nueve fallos arreglados y comparar el tiempo (la primera: 65 min). *Sonnet, cuando lo diga el dueño.*
 - [ ] Acelerar aún más los conjuntos de 80 piezas: crear con `clear` tarda 25 s y `forge try` prueba 5 combinaciones por llamada. Lo que queda es casi todo el cálculo exacto de cada pieza. *Orquestador.*

@@ -5946,5 +5946,15 @@
 "Únelo con una pista de al menos {0} mm a la red «{1}».": "Connect it with a trace of at least {0} mm to net “{1}”.",
 "Únelos o sepáralos en piezas distintas antes de calcular.": "Join them or separate them into different parts before calculating.",
 "Úsalo con add, cut, keep, revolve, sweep o para combinar dibujos.": "Use it with add, cut, keep, revolve, sweep or to combine sketches.",
-"“{part}” is fixed to the bench.": "“{part}” is fixed to the bench."
+"“{part}” is fixed to the bench.": "“{part}” is fixed to the bench.",
+"Factor {0}, pero se doblaría de lado con {1} veces la carga. Es una estimación, no una prueba.": "Factor {0}, but it would buckle sideways at {1} times the load. This is an estimate, not a test.",
+"Factor {0}, pero es fina y va comprimida: podría doblarse de lado antes. Calcula el pandeo.": "Factor {0}, but it is thin and in compression: it could buckle sideways first. Calculate buckling.",
+"A la pieza le faltan unos {0} mm³ que no se ven ni desde arriba ni desde abajo: ranuras o taladros de lado. No cuentan en lo que queda por quitar.": "About {0} mm³ of the part cannot be seen from above or below: side slots or side holes. They are not counted in what is left to remove.",
+"Hazlos con otra puesta, con la pieza de lado: otro programa con `side`.": "Do them in another setup, with the part on its side: another program with `side`.",
+"Este programa deja sin hacer unos {0} mm³: ranuras o taladros de lado, que no se alcanzan ni desde aquí ni dándole la vuelta. Pide otro programa con la pieza de lado (`side`).": "This program leaves about {0} mm³ undone: side slots or side holes that cannot be reached from here or by flipping the part. Ask for another program with the part on its side (`side`).",
+"Esta pieza es fina y va comprimida: puede doblarse de lado (pandeo) hacia {0} veces la carga, contando a ojo y por lo bajo. Este cálculo no lo mira: hazlo con fea.buckling.": "This part is thin and in compression: it may buckle sideways at around {0} times the load, as a rough low estimate. This calculation does not check it: use fea.buckling.",
+"Un punto dado en `at` quedaba a {0} mm de «{1}» y se llevó a esa cara. Para separarla: `lift`.": "A point given in `at` was {0} mm away from “{1}” and was moved onto that face. To keep a gap, use `lift`.",
+"Medidas, piezas y caras de unas cuantas: tema «biblioteca motor», con la palabra que busques. El texto entero de una: su nombre como tema.": "Dimensions, parts and faces of some of them: topic “biblioteca motor”, with the word you are looking for. The full text of one: its name as the topic.",
+"En la biblioteca no hay nada con «{0}». El índice entero: tema biblioteca.": "There is nothing in the library matching “{0}”. Full index: topic biblioteca.",
+"El motor de «{0}» no alcanzó su objetivo de {1}: acabó en {2} {3} y se pedían {4}. Usó como mucho {5} de {6} {7}: no le falta fuerza, sino tiempo, o cede por la rigidez o el freno puestos a mano.": "The motor of “{0}” did not reach its {1} target: it ended at {2} {3} and {4} was requested. It used at most {5} of {6} {7}: it does not lack force but time, or it gives way because of the stiffness or damping set by hand."
 }

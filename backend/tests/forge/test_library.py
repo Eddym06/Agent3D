@@ -407,7 +407,7 @@ def test_unknown_measure_and_error_inside_say_which_component():
 
 def test_library_has_its_own_topic_and_the_overview_stays_short():
     text = helping.topic("biblioteca")
-    assert all(f"biblioteca.{name}" in text for name in [*NAMES, *BOUGHT])
+    assert all(f"• {name} " in text for name in [*NAMES, *BOUGHT])
     assert text.index("servo_mg90s") < text.index("PIEZAS IMPRESAS") < text.index("articulacion_giro")  # Lo comprado, primero
     assert len(helping.overview()) < 10_000 and "tema biblioteca" in helping.overview()
 
@@ -440,3 +440,10 @@ def test_una_entrada_de_una_sola_pieza_se_usa_sola_y_su_texto_se_puede_leer():
     assert [p.name for p in built.pieces] == ["s.soporte"]
     text = helping.topic("soporte_servo_l")
     assert text == helping.topic("biblioteca.soporte_servo_l") and "assembly" in text and "forgedown 1" in text
+
+
+def test_the_index_is_short_and_the_details_are_asked_by_word():
+    whole, motors = helping.topic("biblioteca"), helping.topic("biblioteca motores")
+    assert all(n in whole for n in [*NAMES, *BOUGHT]) and len(whole) < 20_000 and "Medidas: " not in whole
+    assert "Caras de montaje: " in motors and "• motor" in motors and "bisagra" not in motors
+    assert "no hay nada" in helping.topic("biblioteca zanahoria")

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 from typing import Annotated, Any, Literal
 
@@ -204,7 +205,8 @@ def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
         return _answer("pass" if (over <= 1e-6).all() else "fail", f"Mide {' × '.join(_mm(float(v)) for v in size)} mm" + ("." if (over <= 1e-6).all() else f": se pasa {_mm(float(over.max()))} mm."),
                        value=[round(float(v), 3) for v in size], limit=list(rule.max_mm), unit="mm")
     study = studies(doc)[rule.study]
-    done = [r for r in listing(ctx.app) if r["study"] == study.id and r.get("kind", "stress") == "stress"]
+    every = [r for r in listing(ctx.app) if r["study"] == study.id]
+    done = [r for r in every if r.get("kind", "stress") == "stress"]
     good = next((r for r in done if not r["stale"] and not r["draft"]), None)
     if good is None:
         why = "Solo hay un borrador: calcula con calidad normal." if any(not r["stale"] for r in done) else "El último cálculo es de antes del cambio: vuelve a calcular." if done else "Todavía no se ha calculado."
@@ -212,6 +214,12 @@ def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
     if good["factor"] is None:
         return _answer("unknown", "El material no tiene un límite con el que comparar.", study=study.id)
     weak, soft = good["factor"] < rule.min_factor, rule.max_move_mm is not None and good["max_displacement"] > rule.max_move_mm
+    bends = next((r["load_factor"] for r in every if r.get("kind") == "buckling" and not r["stale"] and not r["draft"] and r.get("load_factor")), None)
+    if bends is not None and bends < rule.min_factor and not weak:
+        return _answer("fail", f"Factor {_mm(good['factor'])}, pero se doblaría de lado con {_mm(bends)} veces la carga. Es una estimación, no una prueba.",
+                       value=bends, limit=rule.min_factor, unit="", study=study.id, result=good["result"], estimate=True)
+    if bends is None and not weak and not soft and good.get("may_buckle_at", math.inf) < rule.min_factor:
+        return _answer("unknown", f"Factor {_mm(good['factor'])}, pero es fina y va comprimida: podría doblarse de lado antes. Calcula el pandeo.", needs="fea.buckling", study=study.id)
     return _answer("fail" if weak or soft else "pass", f"Factor {_mm(good['factor'])}, se mueve {_mm(good['max_displacement'])} mm. Es una estimación, no una prueba.",
                    value=good["factor"], limit=rule.min_factor, unit="", study=study.id, result=good["result"], estimate=True)
 

@@ -7,6 +7,7 @@ lo copia dentro de un conjunto. Las entradas se leen de `.forge`, no de Python: 
 from __future__ import annotations
 
 import copy
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -141,13 +142,22 @@ def _param(stmt: s.Stmt) -> str:
     return text
 
 
-def help_text() -> str:
-    """Lo que lee `forge.learn` con el tema de la biblioteca: cada componente por su nombre."""
+def _plain(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+
+
+def help_text(words: list[str] | None = None) -> str:
+    """Lo que lee `forge.learn` con el tema de la biblioteca: el índice, o las fichas de lo que lleve alguna de esas palabras."""
     table = entries()
+    if words:
+        stems = [_plain(w).removesuffix("s").removesuffix("e") for w in words]
+        table = {n: x for n, x in table.items() if any(w in _plain(f"{n} {x.title}") for w in stems)}
+        if not table:
+            return f"En la biblioteca no hay nada con «{' '.join(words)}». El índice entero: tema biblioteca."
     lines = ["BIBLIOTECA DE ROBÓTICA: subconjuntos de ForgeDown listos para usar por su nombre.",
              "Se usan dentro de un assembly con: use copia = biblioteca.nombre medida valor …",
              "Solo cuentan las medidas que se dan; las demás toman su valor. Las reglas clear y reach van en el conjunto principal.",
-             "El texto entero de una entrada, para ver sus caras o copiarla y cambiarla: forge.learn con su nombre como tema.", ""]
+             "Medidas, piezas y caras de unas cuantas: tema «biblioteca motor», con la palabra que busques. El texto entero de una: su nombre como tema.", ""]
     if not table:
         return "\n".join(lines + ["(No hay entradas en la biblioteca.)"])
     ready = [name for name, x in table.items() if x.path.parent.parent == BOUGHT]
@@ -156,6 +166,8 @@ def help_text() -> str:
         if name not in ready and not any("PIEZAS IMPRESAS" in x for x in lines):
             lines += ["", "PIEZAS IMPRESAS DE EJEMPLO: solo si encajan tal cual; si no, diseña la tuya.", ""]
         lines.append(f"• {name} — {entry.title}")
+        if not words:
+            continue
         params = [x for x in entry.block.body if x.kind == "param"]
         if params:
             lines.append("  Medidas: " + "; ".join(_param(x) for x in params))

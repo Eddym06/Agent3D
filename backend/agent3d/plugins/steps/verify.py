@@ -107,6 +107,7 @@ def verify(ctx: Context, p: VerifyParams) -> dict[str, Any]:
         warnings.append("Sin trayectoria; solo se sabe que aparecen en su sitio: " + ", ".join(f"«{n}»" for n in empty[:8]) + ".")
     bad = [{"step": s.id, "index": doc.steps.index(s), "title": s.title, "collisions": results[s.id]["collisions"][:6]}
            for s in todo if results[s.id]["collisions"]]
-    return {"checked": len(todo), "ok": len(todo) - len(bad), "colliding": bad, "assembled_overlaps": list(fits.values())[:20],
+    blind = {s.id for s in todo if s.parts and length(s) == 0 and before(doc, s)} - {x["step"] for x in bad}
+    return {"checked": len(todo), "ok": len(todo) - len(bad) - len(blind), **({"without_path": len(blind)} if blind else {}), "colliding": bad, "assembled_overlaps": list(fits.values())[:20],
             "parts_without_step": [{"id": x.id, "name": x.name} for x in doc.parts.values() if x.id not in used][:40],
             "tolerance_mm": p.tolerance_mm, "step_mm": p.step_mm, "warnings": warnings}
