@@ -470,7 +470,10 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     swept, geared = np.array([sweeps[p] is not None for p in pids], bool), np.isin(ties, keyed(meshed))
     # En un conjunto de cientos casi ninguna pareja necesita mirarse de cerca: solo las de un mismo mecanismo que se tocan o que giran sobre un eje.
     dropped, apart = np.zeros(len(one), bool), {}
-    for t in np.flatnonzero(geared | near | (swept[one] & swept[two]) | np.isin(ties, keyed(axles))).tolist():
+    # Las que no se encuentran ni con la pieza entera se quitan de golpe; forma a forma solo se miran las que quedan.
+    away = _never_whole(sweeps, pids, one, two) | _never_turning(axles, mech, ties, one, two, lows, highs)
+    away &= ~near & ~geared
+    for t in np.flatnonzero(~away & (geared | near | (swept[one] & swept[two]) | np.isin(ties, keyed(axles)))).tolist():
         check()
         a, b = pids[one[t]], pids[two[t]]
         if geared[t]:
@@ -511,6 +514,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     paired = {pids[i] for i in np.unique(np.concatenate([one[keep], two[keep]])).tolist()}
     sizes = np.array([count[p] for p in pids], int)
     meets = sizes[one] * sizes[two]
+    meets[away] = 0
     for t, never in apart.items():
         meets[t] -= int(never.sum())
     exact = np.array([prism_error[p] is not None for p in pids], bool)
@@ -521,7 +525,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     if any(x and x.hulls for x in plain):
         plug, blunt = (np.array([getattr(x, k) if x else v for x in plain]) for k, v in (("plug", math.inf), ("blunt", 0.0)))
         light = ~linked & (blunt[two] >= smooth.ROOM * plug[one]) & (blunt[one] >= smooth.ROOM * plug[two]) & (slim[one] * slim[two] < meets)
-        light[dropped] = False
+        light[dropped | away] = False
         meets[light] = (slim[one] * slim[two])[light]
     keep = keep[meets[keep] > 0]
     pairs = int(meets[keep].sum())
@@ -716,6 +720,33 @@ def _rings(doc: Document, pid: str, poses: dict[str, np.ndarray], hulls: dict[st
         ways = np.vstack([flat[far > 1e-9] / far[far > 1e-9, None], np.column_stack([np.cos(turn), np.sin(turn)])])
         out.append((max(0.0, float((ways @ flat.T).min(axis=1).max())), float(far.max()), float(along.min()), float(along.max())))
     return np.array(out).reshape(-1, 4)
+
+
+def _never_whole(sweeps: dict[str, list[tuple[np.ndarray, np.ndarray]] | None], pids: list[str], one: np.ndarray, two: np.ndarray) -> np.ndarray:
+    """Qué parejas de piezas tienen cajas barridas que no se cruzan nunca, mirando la pieza entera."""
+    everywhere = (np.full(3, -np.inf), np.full(3, np.inf))
+    whole = [everywhere if (s := sweeps[p]) is None else (np.min([lo for lo, _ in s], axis=0), np.max([hi for _, hi in s], axis=0)) for p in pids]
+    lo, hi = (np.array([w[k] for w in whole]).reshape(-1, 3) for k in (0, 1))
+    return ~((lo[one] - 1e-4 <= hi[two]) & (lo[two] - 1e-4 <= hi[one])).all(axis=1)
+
+
+def _never_turning(axles: dict[frozenset[int], Joint], mech: Mechanism, ties: np.ndarray, one: np.ndarray, two: np.ndarray,
+                   lows: np.ndarray, highs: np.ndarray) -> np.ndarray:
+    """Qué parejas unidas por un giro no se tocan en ninguna vuelta, con la esfera que envuelve cada pieza."""
+    out = np.zeros(len(one), bool)
+    middle, size = (lows + highs) / 2, np.linalg.norm(highs - lows, axis=1) / 2
+    for pair, axle in axles.items():
+        if len(pair) != 2:
+            continue
+        here = np.flatnonzero(ties == min(pair) * len(mech.bodies) + max(pair))
+        axis = np.array(axle.axis, float) / np.linalg.norm(axle.axis)
+        rel = middle - np.array(axle.origin, float)
+        along = rel @ axis
+        far = np.linalg.norm(rel - along[:, None] * axis, axis=1)
+        a, b = one[here], two[here]
+        room = size[a] + size[b] + 1.0  # las formas de choque aproximadas pueden sobresalir un poco de la pieza
+        out[here] = (np.abs(far[a] - far[b]) > room) | (np.abs(along[a] - along[b]) > room)
+    return out
 
 
 def _apart_turning(a: np.ndarray, b: np.ndarray) -> np.ndarray:

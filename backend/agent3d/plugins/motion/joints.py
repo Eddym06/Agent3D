@@ -363,6 +363,10 @@ def couple(ctx: Context, p: CoupleParams) -> dict[str, Any]:
     if p.ratio is None:
         if old is None:
             raise A3DError("couple_none", f"«{a.name}» y «{b.name}» no están acopladas.", hint="Los acoples están en joints.list.")
+        if p.backlash is not None or p.loss is not None:  # Se pide cambiar el juego, no soltarlas
+            old.backlash = (p.backlash if p.backlash is not None else old.backlash) or None
+            old.loss = (p.loss if p.loss is not None else old.loss) or None
+            return {"coupling": old.model_dump()}
         del doc.couplings[old.id]
         return {"coupling": None}
     for j in (a, b):

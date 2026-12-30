@@ -95,3 +95,18 @@ def test_forgedown_takes_the_play_from_the_teeth(rt, run, sim):
             targets=[{"joint": next(v for k, v in joints.items() if "ja" in k), "kind": "velocity", "value": 180}])
     (g,) = s["teeth"]
     assert s["stable"] and g["loss"] == 0.05 and len(g["bending_MPa"]) == 2 and g["bending_factor"] > 5
+
+
+def test_what_was_set_by_hand_survives_an_edit(rt, run):
+    """Cambiar el diseño no borra el juego puesto con joints.couple; si el texto dice otro, manda el texto."""
+    run("forge.create", source=SOURCE % "loss 0.05")
+    doc = rt.project.document
+    tie = next(iter(doc.couplings.values()))
+    part = next(iter(doc.parts))
+    run("joints.couple", first=tie.first, second=tie.second, backlash=1.5)
+    run("forge.edit", part=part, source=SOURCE.replace("6 mm", "7 mm") % "loss 0.05")
+    now = rt.project.document.couplings[tie.id]
+    assert now.backlash == 1.5 and now.loss == 0.05
+    run("forge.edit", part=part, source=SOURCE % "backlash 0.5 deg")
+    now = rt.project.document.couplings[tie.id]
+    assert now.backlash == pytest.approx(0.5) and now.loss is None
