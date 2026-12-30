@@ -1,6 +1,6 @@
 /** Editor de una pieza diseñada en ForgeDown. Mientras se mueve una medida, el servidor calcula la forma y no guarda nada; al soltar se cambia el diseño. */
 import { create } from "zustand";
-import { call, CommandError, run } from "../../core/api";
+import { call, CommandError } from "../../core/api";
 import { t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { type Store, useStore } from "../../core/store";
@@ -69,8 +69,15 @@ export function rest(error: Trouble | null = null) {
 }
 
 export async function load(part: string, key: string) {
-  const r = await run<Design>("forge.read", { part, faces: true }, { quiet: true });
-  if (!r || key !== versionOf(useStore.getState(), part)) return;
+  let r: Design;
+  try {
+    r = (await call<Design>("forge.read", { part, faces: true }, { quiet: true })).result;
+  } catch (e) {
+    if (!(e instanceof CommandError)) throw e;
+    if (key === versionOf(useStore.getState(), part)) useForge.setState({ error: e.error });
+    return;
+  }
+  if (key !== versionOf(useStore.getState(), part)) return;
   useForge.setState((s) => ({ design: r, key, lit: s.design?.part === part && r.steps.some((x) => x.name === s.lit) ? s.lit : null }));
 }
 

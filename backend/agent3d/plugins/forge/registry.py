@@ -20,7 +20,7 @@ KINDS = {
     "drawing": "un dibujo plano anterior", "spot": "[x, y] o una lista de [x, y]", "contour": "lista de [x, y] o un dibujo plano",
     "relations": "lista de relaciones entre tramos y puntos: [horizontal(side[0]), distance(side[0], 40 mm)]",
     "surface": "una superficie anterior, por su nombre", "contours": "uno o varios contornos [x, y], o dibujos planos",
-    "guides": "lista de caminos [x, y, z] de guía", "levels": "lista de alturas, de menor a mayor", "heights": "rejilla de alturas: una lista de filas",
+    "guides": "lista de caminos [x, y, z] de guía", "levels": "lista de alturas, de menor a mayor", "shares": "de 0 a 1, o una lista: 0.7 o [0.2, 0.5, 0.8]", "ovals": "lista de óvalos [altura, ancho x, ancho y]", "heights": "rejilla de alturas: una lista de filas",
     "piece": "nombre de otra pieza anterior del conjunto", "mount": "pieza.punto, un punto de montaje de otra pieza anterior",
     "widths": "un diámetro o una lista de diámetros",
 }

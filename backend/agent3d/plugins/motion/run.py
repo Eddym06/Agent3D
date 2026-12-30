@@ -206,7 +206,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         floor = p.floor_z if p.floor_z is not None else min(0.0, _lowest(doc, store))
     begun = job.info.progress or 0.0  # Si hubo que calcular formas, la barra ya va por ahí.
     job.progress(None, "Montando el modelo físico")
-    make = lambda skip: build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip)  # noqa: E731
+    make = lambda skip: build(doc, store, hulls, dt=dt, gravity=p.gravity, floor=floor, anchors=p.anchors, motors=motors, skip=skip, check=job.check)  # noqa: E731
     built = make(frozenset())
     fine: set[str] = set()  # geometrías que en borrador se calcularon con su forma de verdad
 

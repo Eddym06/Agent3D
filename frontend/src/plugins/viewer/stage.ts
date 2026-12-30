@@ -6,7 +6,7 @@ import type { Camera, Part, Pose, Selection, Session } from "../../core/contract
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
 import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { Doc } from "../../core/store";
-import { blendCamera, CameraRig, fitBox, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
+import { blendCamera, CameraRig, fitBox, halfHeight, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
 import { buildReflections, environment } from "./environments";
 import { explodeOffsets, type Offset, stagger } from "./explode";
 import { Backdrop, CASTER_LAYER, ContactShadow, WorkPlane } from "./ground";
@@ -14,6 +14,7 @@ import { decodeMesh, faceAt, type PartMesh, unusedMeshes } from "./mesh";
 import { threaded, threadOf } from "./thread";
 import { Outline, type OutlineItem } from "./outline";
 import { firstHit, warm } from "./pick";
+import { type Capped, Caps } from "./caps";
 import { sharedUniforms, SurfaceMaterial } from "./surface";
 
 type Veil = "hidden" | "ghost" | "pending";
@@ -89,6 +90,7 @@ export class Stage implements SceneApi {
   /** Piezas elegidas para verlas solas: las demás quedan transparentes. */
   private focus: ReadonlySet<string> | null = null;
   private looks = new Map<string, Object3D>();
+  private caps: Caps;
   private threads = new Map<string, BufferGeometry | null>();
   /** Piezas en camino hacia su nueva pose: de dónde salieron. */
   private travel = new Map<string, Pose>();
@@ -122,7 +124,7 @@ export class Stage implements SceneApi {
   private disposed = false;
 
   constructor(private host: HTMLElement) {
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: "high-performance" }); // La plantilla rellena el corte de los componentes
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.localClippingEnabled = true;
     this.renderer.shadowMap.enabled = true;
@@ -146,7 +148,8 @@ export class Stage implements SceneApi {
     this.key.shadow.autoUpdate = true;
     this.frame.visible = false;
     this.frame.renderOrder = 5;
-    this.scene.add(this.backdrop.mesh, this.plane.mesh, this.contact.mesh, this.key, this.key.target, this.rim, this.rim.target, this.root, this.faceMeshes, this.frame, this.layers);
+    this.caps = new Caps(this.uniforms, this.cut);
+    this.scene.add(this.backdrop.mesh, this.plane.mesh, this.contact.mesh, this.key, this.key.target, this.rim, this.rim.target, this.root, this.caps.group, this.faceMeshes, this.frame, this.layers);
     const rig = this.rig;
     this.three = { scene: this.scene, get camera() { return rig.active; }, renderer: this.renderer, canvas };
     this.resize = new ResizeObserver(() => this.onResize());
@@ -169,7 +172,7 @@ export class Stage implements SceneApi {
     for (const n of this.nodes.values()) n.material.dispose();
     for (const g of this.faceCache.values()) g.dispose();
     for (const r of this.reflections.values()) r.dispose();
-    for (const x of [this.backdrop, this.plane, this.contact, this.outline, this.lines, this.linesSelected, this.faceFill]) x.dispose();
+    for (const x of [this.backdrop, this.plane, this.contact, this.caps, this.outline, this.lines, this.linesSelected, this.faceFill]) x.dispose();
     this.key.shadow.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -309,6 +312,17 @@ export class Stage implements SceneApi {
     n.material.setSection(plane, s.cap && !this.isFaint(n.group.name));
     this.looks.get(n.group.name)?.traverse((o) => { if (o instanceof Mesh) (o.material as Material).clippingPlanes = plane ? [plane] : null; });
     if (n.overlay && n.surface.material !== n.material) (n.surface.material as MeshBasicMaterial).clippingPlanes = plane ? [plane] : null;
+  }
+
+  /** Componentes con su modelo puesto que el corte tiene que enseñar rellenos. En un lugar con luz propia se dibuja sin plantilla. */
+  private capped(): Map<string, Capped> {
+    const out = new Map<string, Capped>(), s = this.look.section;
+    if (!s.enabled || !s.cap || this.studio) return out;
+    for (const [id, look] of this.looks) {
+      const n = this.nodes.get(id);
+      if (n?.group.visible && look.visible) out.set(id, { group: n.group, solid: n.surface.geometry, look, color: n.material.color, hatch: n.material.hatch.value });
+    }
+    return out;
   }
 
   /** Marco del plano de corte, para entender por dónde pasa. */
@@ -703,6 +717,7 @@ export class Stage implements SceneApi {
     if (stand?.moved) { stand.moved = false; this.stale.shadows = true; }
     if (this.stale.outline) this.refreshOutline();
     if (this.stale.shadows) this.refreshShadows();
+    this.caps.show(this.capped());
     this.plane.mesh.position.z = box.min.z >= -1e-6 && box.min.z < 1e-3 ? -this.sphere.radius * 0.0012 : 0;
     this.uniforms.uBias.value = this.sphere.radius * 0.0008;
     this.uniforms.uProjection.value.copy(camera.projectionMatrix);
@@ -955,7 +970,7 @@ export class Stage implements SceneApi {
     at.phi = Math.min(Math.max(at.phi - (tilt * Math.PI) / 180, 1e-3), Math.PI - 1e-3);
     at.radius = Math.min(Math.max(at.radius / zoom, this.rig.controls.minDistance), this.rig.controls.maxDistance);
     const v = new Vector3().setFromSpherical(at), back = new Vector3(v.x, -v.z, v.y), side = new Vector3(0, 0, 1).cross(back).normalize(), above = back.clone().normalize().cross(side);
-    const reach = at.radius * Math.tan((c.fov * Math.PI) / 360) * 2;
+    const reach = at.radius * halfHeight(c.fov, this.host.clientWidth / Math.max(this.host.clientHeight, 1)) * 2;
     target.addScaledVector(side, right * reach).addScaledVector(above, up * reach);
     void this.moveTo({ ...c, position: target.clone().add(back).toArray(), target: target.toArray() }, 0);
   }

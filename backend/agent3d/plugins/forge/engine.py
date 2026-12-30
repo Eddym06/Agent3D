@@ -33,7 +33,7 @@ from .units import kind as unit_kind
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
 MAX_SUB_LEVELS = 3
-ON_MESH = ("add", "cut", "keep", "hole", "repeat", "spin", "mirror")  # Lo que vale en una pieza de malla, además de esculpir
+ON_MESH = ("add", "cut", "keep", "hole", "hollow", "repeat", "spin", "mirror")  # Lo que vale en una pieza de malla, además de esculpir
 SIDES = {"top": (0, 0, 1), "bottom": (0, 0, -1), "right": (1, 0, 0), "left": (-1, 0, 0), "back": (0, 1, 0), "front": (0, -1, 0)}
 
 

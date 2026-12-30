@@ -1,0 +1,18 @@
+forgedown 1
+// Empuñadura hueca para una mano mediana. Es un punto de partida: cambia las cuatro medidas y pruébala en la mano.
+part "Empuñadura" {
+  material petg
+  param largo = 115 mm in 95..135 "Largo"
+  param ancho = 30 mm in 25..38 "Ancho, de lado a lado"
+  param fondo = 38 mm in 32..46 "Fondo, de la palma a los dedos"
+  param pared = 3 mm in 2.4..5 "Pared"
+
+  cuerpo = blob ovals [[0, ancho, fondo], [0.35*largo, 1.02*ancho, 1.03*fondo], [0.7*largo, 0.9*ancho, 0.9*fondo], [largo, 1.05*ancho, 1.02*fondo]] mm at [0, 0, 0] detail 1.2 mm
+  dedos  = dent side -y along [0.18, 0.38, 0.58, 0.78] r 13 mm depth 1.8 mm   // siguen a la piel si cambia el fondo
+  pulgar = dent side x along 0.74 r 14 mm depth 1.5 mm mirror x               // para diestros y zurdos
+  liso   = smooth all by 2 mm
+  base   = cut box [90, 90, 20] mm at [0, 0, -18] mm                          // apoyo plano, por donde se vacía
+  hueco  = hollow pared open base.end
+
+  must size.z < 140 mm "que quepa en la mano"
+}

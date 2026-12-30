@@ -7,6 +7,7 @@ import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { useSteps } from "../steps/state";
 import { type Piece, Show } from "./show";
+import { verticalFov } from "../viewer/cameras";
 
 const REST = 0.7;
 
@@ -25,10 +26,14 @@ let show: Show | null = null, ticket = 0, shown = "";
 /** Lo que obliga a volver a montar la escena. */
 const signature = (p: Piece) => JSON.stringify([p.part, p.process, p.operations.map((o) => [o.op, o.from]), p.stock]);
 
-export async function refresh() {
+let latest: Promise<void> = Promise.resolve(), asked = 0;
+/** Si se vuelve a pedir mientras tanto, manda la última petición y no la que llega más tarde. */
+export const refresh = () => (latest = read(++asked));
+async function read(mine: number): Promise<void> {
   const n = Object.keys((useStore.getState().document as Doc | null)?.parts ?? {}).length;
   if (get().list === "failed") set({ list: "loading" });
   const r = n ? await run<{ pieces: Piece[]; note: string }>("making.get", {}, { quiet: true }) : { pieces: [], note: "" };
+  if (mine !== asked) return latest;
   if (!r) { if (!get().pieces.length) set({ list: "failed" }); return; }
   const known = r.pieces.find((p) => p.part === get().piece || p.parts.includes(get().piece ?? ""));
   set({ list: "ready", pieces: r.pieces, note: r.note, piece: known?.operations.length ? known.part : (made(r.pieces)[0]?.part ?? null) });
@@ -71,7 +76,7 @@ export function draw(dt: number) { const s = get(); tail = show?.draw(s.index, s
 function follow(ms: number = DUR.camera * 1.2) {
   const scene = getScene();
   if (!scene || !show) return;
-  const { clientWidth: w, clientHeight: h } = scene.three.canvas, to = show.look(get().index, scene.camera().fov ?? 35, w / Math.max(h, 1));
+  const { clientWidth: w, clientHeight: h } = scene.three.canvas, aspect = w / Math.max(h, 1), to = show.look(get().index, verticalFov(scene.camera().fov ?? 35, aspect), aspect);
   if (to) void scene.flyTo(to, ms);
 }
 

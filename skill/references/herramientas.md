@@ -1061,7 +1061,7 @@ Pasos en orden, con sus piezas, sus cables y el estado de su última comprobaci�
 ### steps(do="propose")
 *Proponer pasos* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Genera el orden de armado y la entrada de cada pieza a partir de la geometría: desmonta el conjunto pieza a pieza buscando salidas rectas sin choques, y lo invierte. Agrupa tornillos iguales que entran a la vez en la misma zona. Reconoce los tornillos por su nombre. Límites: solo prueba salidas en línea recta (ejes del mundo y de sus cilindros) y no piensa en estabilidad, piezas flexibles ni acceso de la herramienta; revisa los títulos y el orden. Las piezas que no encuentran salida van en `stuck`, sin trayectoria.
+Genera el orden de armado y la entrada de cada pieza a partir de la geometría: desmonta el conjunto pieza a pieza buscando salidas rectas sin choques, y lo invierte. Agrupa tornillos iguales que entran a la vez en la misma zona. Reconoce los tornillos por su nombre. Lo que no entra pieza a pieza va como conjunto, con su orden de mesa en la descripción. Límites: solo prueba salidas en línea recta (ejes del mundo y de sus cilindros) y no piensa en estabilidad, piezas flexibles ni acceso de la herramienta; revisa los títulos y el orden. Las piezas que no encuentran salida van en `stuck`, sin trayectoria.
 
 - `parts` (lista de texto): Limitar a estas piezas; si falta, todas las visibles
 - `tolerance_mm` (número; de 0 a 5; por defecto `0.3`): Solape medio admitido como ajuste

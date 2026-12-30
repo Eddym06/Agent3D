@@ -58,7 +58,7 @@ def test_versions_keep_geometry_no_longer_used(prensa, tmp_path):
     again = Project.load(path)
     assert not again.document.parts and "p_base" in again.versions["v_1"].document.parts
     assert again.geometry.mesh(gid).indices.size and gid in again.versions["v_1"].document.geometries
-    # Una versión manipulada no se abre a medias.
+    # Una versión manipulada se deja fuera entera y se dice; el diseño se abre.
     bad = tmp_path / "bad.a3d"
     with zipfile.ZipFile(path) as a, zipfile.ZipFile(bad, "w") as b:
         for n in a.namelist():
@@ -66,8 +66,8 @@ def test_versions_keep_geometry_no_longer_used(prensa, tmp_path):
             if n == "versiones/v_1.json":
                 raw = json.dumps({**json.loads(raw), "geometries": ["g_nada"]}).encode()
             b.writestr(n, raw)
-    with pytest.raises(A3DError, match="versiones"):
-        Project.load(bad)
+    spoiled = Project.load(bad)
+    assert not spoiled.versions and spoiled.damaged == ["versiones/v_1.json"] and spoiled.dirty
 
 
 def test_cables_are_undoable_and_steps_need_them():

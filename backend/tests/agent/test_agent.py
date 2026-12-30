@@ -52,6 +52,33 @@ def test_definitions_are_portable(rt, fmt):
     json.dumps(tools)
 
 
+@pytest.mark.parametrize(("tool", "do", "meant"), [
+    ("parts", "move", 'parts_place(do="move")'), ("save_project", None, 'project_file(do="save")'), ("motion", "start", 'motion_live(do="start")'),
+    ("joints", "add", 'joints(do="create")'), ("demo", "play", 'demo(do="press")'), ("parts_edit", "move", 'parts_place(do="move")')])
+def test_a_wrong_name_says_the_right_one(prensa, tool, do, meant):
+    error = call_tool(prensa, tool, {"do": do} if do else {})["error"]
+    assert meant in error["hint"], error
+
+
+def test_a_guess_is_not_forced(prensa):
+    assert "¿Querías" not in call_tool(prensa, "volar", {})["error"]["hint"]
+    error = call_tool(prensa, "measure", {"do": "volar"})["error"]
+    assert "¿Querías" not in error["hint"] and "«volar»" in error["message"] and "take" in error["hint"]
+
+
+def test_malformed_calls_answer_instead_of_breaking(prensa):
+    assert call_tool(prensa, "demo", {"do": ["open"]})["error"]["code"] == "params_invalid"
+    for steps in ([{"tool": "steps", "args": {"do": ["list"]}}], [{"tool": ["steps"]}], [{"tool": "steps", "args": "list"}]):
+        assert call_tool(prensa, "batch", {"steps": steps})["error"]["code"] == "params_invalid"
+
+
+def test_what_does_not_exist_is_named_in_the_hint(prensa):
+    error = call_tool(prensa, "fea_study", {"do": "delete", "study": ""})["error"]
+    assert error["code"] == "study_not_found"
+    error = call_tool(prensa, "demo", {"do": "save_place", "id": "mio", "sheet": {"like": "nada"}})["error"]
+    assert "el lugar «nada»" in error["message"] and "workshop" in error["hint"]
+
+
 def test_call_reports_errors_the_model_can_fix(prensa):
     bad = call_tool(prensa, "view_select", {"parts": ["p_nada"]})
     assert not bad["ok"] and "p_base" in bad["error"]["details"]["known"]

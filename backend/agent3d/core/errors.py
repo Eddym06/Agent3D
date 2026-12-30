@@ -53,11 +53,28 @@ class NotFound(A3DError):
             "study": "el estudio",
             "recovery": "la copia",
             "command": "el comando",
+            "button": "el botón",
+            "capture": "la captura",
+            "demo": "la demo",
+            "edge": "la arista",
+            "element": "el elemento",
+            "engraving": "el grabado",
+            "gesture": "el gesto",
+            "kind": "el tipo",
+            "model": "el modelo",
+            "motion": "el movimiento",
+            "object": "el objeto",
+            "option": "la opción",
+            "place": "el lugar",
+            "simulation": "la simulación",
+            "take": "la toma",
         }
+        known = [str(k) for k in known or []]
+        few = known if known and len(known) <= 12 and sum(map(len, known)) < 300 else None
         super().__init__(
             f"{kind}_not_found",
             f"No existe {labels.get(kind, kind)} «{ident}».",
-            hint="Consulta los identificadores vigentes con project.get_state.",
+            hint=f"Vale uno de estos: {', '.join(few)}." if few else "Consulta los identificadores vigentes con project.get_state.",
             status=404,
             details={"known": known[:50]} if known else None,
         )

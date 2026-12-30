@@ -296,3 +296,25 @@ def test_what_only_spins_keeps_spinning(biela, job, run, close):
         assert out["playing"] and abs(out["meters"]["read_1"]) > 40
     run("scenes.demo_press", play=False)
     assert abs(run("motion.live_read", seconds=2)["meters"]["read_1"]) < 5
+
+
+def test_asking_to_play_twice_does_not_stop_it(biela, job, run, close):
+    job("scenes.demo")
+    run("scenes.demo_press", play=True)
+    run("motion.live_read", seconds=2)
+    run("scenes.demo_press", play=True)
+    assert abs(run("motion.live_read", seconds=0.4)["meters"]["read_1"]) > 40
+
+
+def test_play_skips_a_button_that_cannot_move(vise, job, run, close, rt, fail):
+    """Un botón guardado puede mover una junta que luego quedó sujeta por los dos lados: al reproducir se salta, y la física sigue."""
+    from agent3d.core.models import Joint
+
+    def tie(doc):
+        doc.joints["j_tie"] = Joint(id="j_tie", name="Unión", type="fixed", parent="p_base", child="p_moving", origin=(0, 0, 0))
+
+    rt.edit("Unir", tie)
+    run("scenes.demo_edit", screws=[])
+    job("scenes.demo")
+    assert fail("scenes.demo_press", play=True)["code"] == "nothing_to_play"
+    assert run("motion.live_read", seconds=0.1)["live"]

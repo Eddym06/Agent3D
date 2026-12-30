@@ -115,3 +115,18 @@ def test_sample_vise(prensa, run):
     assert bolt["process"] == "buy" and bolt["quantity"] == 4
     assert run("making.show")["shown"] and prensa.project.session.mode == "making"
     assert prensa.bus.execute("making.show", {"part": bolt["parts"][0]}).error["code"] == "part_bought"
+
+
+def test_reading_the_plan_does_not_stop_everything_else(prensa, run, monkeypatch):
+    """La primera vez mira cada pieza y tarda segundos: mientras, los demás comandos tienen que poder entrar."""
+    from agent3d.plugins import making
+
+    free = []
+
+    def look(project, doc):
+        free.append(not prensa.bus.lock._is_owned())
+        return []
+
+    monkeypatch.setattr(making, "rows", look)
+    run("making.get")
+    assert free == [True]

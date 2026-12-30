@@ -6,6 +6,7 @@ import importlib
 import logging
 import os
 import pkgutil
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -180,6 +181,8 @@ class Runtime:
                            details={"allowed": [str(r) for r in self.roots]})
         if path.suffix.lower() not in suffixes:
             raise A3DError("file_type", f"Se esperaba un archivo {' o '.join(suffixes)}.")
+        if not exists and (bad := re.findall(r'[<>:"|?*\x00-\x1f]', path.name)):  # «caja:1» se guardaría dentro de otro archivo, sin verse
+            raise A3DError("file_name", f"Un nombre de archivo no puede llevar {' '.join(dict.fromkeys(b if b.isprintable() else 'caracteres de control' for b in bad))}.", hint="Usa letras, números, espacios y guiones.")
         if exists and not path.is_file():
             same = [str(f) for r in self.roots for f in list(r.rglob(path.name))[:5]] if path.name else []
             raise A3DError("file_not_found", f"No existe el archivo «{path.name}» en esa ruta.", status=404,

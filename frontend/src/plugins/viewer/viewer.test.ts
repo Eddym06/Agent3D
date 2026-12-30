@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Mesh, PerspectiveCamera, Plane, Ray, Sphere, Vector3 } from "three";
+import { Box3, BoxGeometry, Mesh, OrthographicCamera, PerspectiveCamera, Plane, Ray, Sphere, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Camera } from "../../core/contract.gen";
 import type { Doc } from "../../core/store";
@@ -71,6 +71,13 @@ describe("explosión", () => {
 const cam = (position: [number, number, number], projection: Camera["projection"] = "perspective"): Camera => ({ position, target: [0, 0, 0], up: [0, 0, 1], fov: 35, projection });
 
 describe("cámaras", () => {
+  it("lo que se ve de ancho en apaisado se sigue viendo en un celular", () => {
+    const edge = (aspect: number, projection: Camera["projection"]) => { const c = projection === "perspective" ? new PerspectiveCamera() : new OrthographicCamera(); applyCamera(c, cam([0, -100, 0], projection), aspect, new Sphere(new Vector3(), 18)); return new Vector3(30, 0, 0).project(c).x; };
+    for (const p of ["perspective", "orthographic"] as const) {
+      expect(edge(0.5, p)).toBeCloseTo(edge(1.1, p), 5);
+      expect(edge(1.8, p)).toBeLessThan(edge(1.1, p));
+    }
+  });
   it("la esfera cabe en vertical y en pantallas estrechas", () => {
     const box = new Box3(new Vector3(-10, -10, -10), new Vector3(10, 10, 10)), dir = new Vector3(1, -1.25, 0.85).normalize();
     for (const [aspect, fov] of [[1.6, 35], [0.5, 35], [1, 60]] as const) {

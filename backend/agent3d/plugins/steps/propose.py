@@ -2,12 +2,15 @@
 
 Con todo montado se busca qué pieza puede salir en línea recta sin chocar; se quita y se repite. Al revés, eso es armar.
 Se prefiere sacar primero los tornillos, luego lo que menos piezas toca y, a igualdad, lo más pequeño.
+Cuando ninguna sale sola, se busca el grupo más pequeño que sale entero: es lo que se arma antes en la mesa. Para cada dirección
+se mira quién estorba a quién; una pieza y todo lo que arrastra, eslabón a eslabón, pueden salir juntas (grafo de bloqueo de Wilson).
 """
 
 from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,6 +39,12 @@ class Exit:
     direction: np.ndarray
     distance: float
     own_axis: bool  # sale a lo largo de un cilindro propio que encaja en otra pieza
+    shut_by: tuple[str, ...] = ()  # si no sale por su eje, las piezas que se lo tapan
+    group: tuple[str, ...] = ()  # las demás piezas que salen con ella, en el orden en que se arman en la mesa
+    forced: tuple[str, ...] = ()  # las del grupo que solo entran estirando una pieza blanda
+
+
+SOFT = 200.0  # MPa: por debajo, la pieza se estira con la mano (TPU, goma)
 
 
 def is_fastener(name: str) -> bool:
@@ -91,6 +100,8 @@ class Planner:
                     self.touch[a].add(b)
                     self.touch[b].add(a)
         self.known: dict[tuple[str, int], tuple[str, float] | None] = {}  # quién bloqueó cada salida la última vez
+        self.stops: dict[tuple[str, str, tuple[float, ...]], bool] = {}  # si una pieza choca con otra al salir hacia ahí
+        self.mates: dict[str, tuple[str, ...]] = {}  # por cada grupo, su pieza principal y las que van con ella
 
     def directions(self, pid: str) -> list[tuple[np.ndarray, bool]]:
         own = [s * a for a in _axes(self.doc, pid) for s in (1, -1)]
@@ -106,14 +117,15 @@ class Planner:
             if blocker and blocker[0] in others:
                 continue  # Lo que la bloqueaba sigue puesto.
             near, reach = self._near(pid, d, others)
-            # Abajo solo si no hay otra; el eje propio si encaja; después, lo más corto, mejor si sube.
+            # Un tornillo o una tuerca, por su eje; abajo solo si no hay otra; después, lo más corto, mejor si sube.
             fits = own and any(self.scene.rest(pid, o) > 0 or o in self.touch[pid] for o in others)
-            rank = (bool(d[2] < -0.5), not (fits and is_fastener(self.doc.parts[pid].name)), reach * (1.0 if d[2] > 0.5 else 1.4))
+            rank = (not (fits and is_fastener(self.doc.parts[pid].name)), bool(d[2] < -0.5), reach * (1.0 if d[2] > 0.5 else 1.4))
             ways.append((rank, i, d, own, near, reach))
         # Se prueban de mejor a peor: la primera que queda libre es la buena, y comprobar choques es lo que cuesta.
         for _, i, d, own, near, reach in sorted(ways, key=lambda w: w[:2]):
             if self._clear(pid, d, near, reach, i):
-                return Exit(d, reach, own)
+                shut = () if own else (self.known.get((pid, k)) for k, (_, axial) in enumerate(self.directions(pid)) if axial)
+                return Exit(d, reach, own, tuple(dict.fromkeys(x[0] for x in shut if x and x[0] in others)))
         return None
 
     def _free(self, pid: str, d: np.ndarray, others: list[str], key: int) -> float | None:
@@ -158,14 +170,115 @@ class Planner:
                     return False
         return True
 
-    def splits(self, pid: str, left: list[str], base: str) -> bool:
-        """¿Quitarla deja alguna pieza en el aire, sin camino de contactos hasta la base?"""
-        seen, queue = {base, pid}, [base]
+    def hanging(self, out: set[str], left: list[str], base: str) -> set[str]:
+        """Lo que se queda en el aire al quitar `out`, sin camino de contactos hasta la base."""
+        seen, queue = {base, *out}, [base]
         while queue:
             for x in self.touch[queue.pop()] & set(left) - seen:
                 seen.add(x)
                 queue.append(x)
-        return len(seen) < len(left)
+        return set(left) - seen
+
+    def splits(self, pid: str, left: list[str], base: str) -> bool:
+        return bool(self.hanging({pid}, left, base))
+
+    def _stops(self, a: str, d: np.ndarray, b: str) -> bool:
+        key = a, b, tuple(np.round(d, 4) + 0.0)
+        if key not in self.stops:
+            near, reach = self._near(a, d, [b])
+            self.stops[key] = bool(near) and not self._clear(a, d, near, reach, -1)
+        return self.stops[key]
+
+    def _drag(self, group: set[str], d: np.ndarray, left: list[str], base: str) -> set[str] | None:
+        """Lo que hay que llevarse para que `group` salga hacia `d`, o None si acaba arrastrando a la base."""
+        group, queue = set(group), list(group)
+        while queue:
+            a = queue.pop()
+            for b in left:
+                if b not in group and self._stops(a, d, b):
+                    if b == base:
+                        return None
+                    group.add(b)
+                    queue.append(b)
+        return group
+
+    def together(self, left: list[str], base: str) -> tuple[set[str], np.ndarray] | None:
+        """El grupo más pequeño que sale entero en línea recta, y hacia dónde."""
+        ways = [np.array(d, float) for d in SIDES]
+        for x in left:
+            ways += [d for a in _axes(self.doc, x)[:1] for d in (a, -a) if not any(d @ w > 0.9999 for w in ways)]
+        best: tuple[tuple[int, int, float], set[str], np.ndarray] | None = None
+        for i, d in enumerate(ways[:14]):
+            done: set[str] = set()
+            for x in left:
+                if x == base or x in done:
+                    continue
+                group = self._drag({x}, d, left, base)
+                # Lo que solo se apoyaba en el grupo se va con él, si también sale por ahí.
+                while group and (loose := self.hanging(group, left, base)):
+                    group = self._drag(group | loose, d, left, base)
+                done |= group or {x}
+                if group and len(group) > 1:
+                    rank = len(group), i, 0.0
+                    if best is None or rank < best[0]:
+                        best = rank, group, d
+        return best and (best[1], best[2])
+
+    def undo(self, ids: list[str], base: str, say: Callable[[int], None] = lambda left: None) -> tuple[list[tuple[str, Exit | None]], list[str]]:
+        """Desmonta `ids` hasta dejar solo la base: en qué orden y por dónde sale cada una, y las que no han podido."""
+        name = lambda x: self.doc.parts[x].name  # noqa: E731
+        volume = lambda x: solid(self.store, self.doc.parts[x].geometry).volume  # noqa: E731
+        left, removed, stuck = list(ids), [], []
+        while len(left) > 1:
+            say(len(left))
+            order = sorted((x for x in left if x != base),
+                           key=lambda x: (not is_fastener(name(x)), self.splits(x, left, base), len(self.touch[x] & set(left)), volume(x)))
+            shut: list[str] = []  # Las que se podrían quitar sin dejar nada en el aire, pero no tienen salida recta
+            for pid in order:
+                out = self.exit(pid, [o for o in left if o != pid])
+                if out and shut and self.splits(pid, left, base) and not any(self.exit(x, [o for o in left if o not in (pid, x)]) for x in shut):
+                    continue  # Quitar este apoyo dejaría piezas flotando sin liberar a ninguna de las atrapadas.
+                if not out and not self.splits(pid, left, base):
+                    shut.append(pid)
+                if out:
+                    removed.append((pid, out))
+                    left.remove(pid)
+                    break
+            else:
+                if found := self._bench(left, base):
+                    lead, way = found
+                    removed.append((lead, way))
+                    self.mates[lead] = way.group
+                    left = [x for x in left if x != lead and x not in way.group]
+                    continue
+                pid = (shut or order)[0]
+                stuck.append(pid)
+                removed.append((pid, None))
+                left.remove(pid)
+        return removed, stuck
+
+    def _bench(self, left: list[str], base: str) -> tuple[str, Exit] | None:
+        """El grupo que sale entero, con su orden de mesa. None si tampoco en la mesa hay forma de armarlo."""
+        if not (found := self.together(left, base)):
+            return None
+        group, d = found
+        lead = max(group, key=lambda x: (not is_fastener(self.doc.parts[x].name), solid(self.store, self.doc.parts[x].geometry).volume))
+        inner, stuck = self.undo([x for x in left if x in group], lead)
+        # Un grupo dentro de otro se cuenta seguido: en la mesa es un solo orden.
+        mates = tuple(y for x, way in reversed(inner) for y in (x, *(way.group if way else ())))
+        # Estirar una pieza blanda sirve también para la que va dentro de ella.
+        forced = (*stuck, *(y for _, way in inner if way for y in way.forced))
+        if not all(self.soft(x) or any(self.soft(y) for y in self.touch[x] & group) for x in forced):
+            return None
+        rest = [x for x in left if x not in group]
+        return lead, Exit(d, max(self._near(x, d, rest)[1] for x in group), False, (), mates, forced)
+
+    def soft(self, pid: str) -> bool:
+        m = self.doc.materials.get(self.doc.parts[pid].material or "")
+        return bool(m and m.young and m.young < SOFT)
+
+    def unit(self, pid: str) -> tuple[str, ...]:
+        return pid, *self.mates.get(pid, ())
 
     def tighten(self, order: list[tuple[str, Exit | None]]) -> list[tuple[str, Exit | None]]:
         """Adelanta cada tornillo hasta justo después de lo que sujeta, si no estorba a lo que viene detrás."""
@@ -176,10 +289,10 @@ class Planner:
         for pid, way in fast:
             # Posición en `out` de la primera pieza que iba detrás; los tornillos ya recolocados no cuentan.
             stop = next((i for i, (o, _) in enumerate(out) if rank[o] > rank[pid] and not is_fastener(self.doc.parts[o].name)), len(out))
-            at = max((i for i, (o, _) in enumerate(out[:stop]) if o in self.touch[pid]), default=stop - 1) + 1
+            at = max((i for i, (o, _) in enumerate(out[:stop]) if self.touch[pid].intersection(self.unit(o))), default=stop - 1) + 1
             for i in range(at, stop):
                 other, leave = out[i]
-                if leave and self._free(other, leave.direction, [pid], -1) is None:
+                if leave and any(self._free(x, leave.direction, [pid], -1) is None for x in self.unit(other)):
                     at = i + 1
             # Detrás de sus iguales ya puestos, para que formen un solo paso.
             while at < len(out) and is_fastener(self.doc.parts[out[at][0]].name):
@@ -198,7 +311,7 @@ class Planner:
                 host = min(hosts)[1] + 1
                 while host < len(out) and is_insert(self.doc.parts[out[host][0]].name):
                     host += 1
-                if free := self.exit(pid, [o for o, _ in out[:host]]):
+                if free := self.exit(pid, [x for o, _ in out[:host] for x in self.unit(o)]):
                     at, way = host, free
                 # Los iguales que entran por el mismo lado, seguidos: hacen un solo paso.
                 for i in range(at):
@@ -230,7 +343,7 @@ class ProposeParams(Params):
 def propose(ctx: Context, p: ProposeParams) -> dict[str, Any]:
     """Genera el orden de armado y la entrada de cada pieza a partir de la geometría: desmonta el conjunto pieza a pieza buscando
     salidas rectas sin choques, y lo invierte. Agrupa tornillos iguales que entran a la vez en la misma zona. Reconoce los
-    tornillos por su nombre. Límites: solo prueba salidas en línea recta (ejes del mundo y de sus cilindros) y no piensa en
+    tornillos por su nombre. Lo que no entra pieza a pieza va como conjunto, con su orden de mesa en la descripción. Límites: solo prueba salidas en línea recta (ejes del mundo y de sus cilindros) y no piensa en
     estabilidad, piezas flexibles ni acceso de la herramienta; revisa los títulos y el orden. Las piezas que no encuentran salida
     van en `stuck`, sin trayectoria."""
     doc, job, project = ctx.doc, ctx.job, ctx.app.project
@@ -244,29 +357,8 @@ def propose(ctx: Context, p: ProposeParams) -> dict[str, Any]:
     job.progress(None, "Buscando qué toca a qué")
     plan = Planner(ctx, p.tolerance_mm, p.step_mm)
     base = plan.base(ids)
-    left, removed, stuck = list(ids), [], []
-    volume = {i: solid(ctx.geometry, doc.parts[i].geometry).volume for i in ids}
-    while len(left) > 1:
-        job.progress(1 - len(left) / len(ids), f"Quedan {len(left)} piezas por ordenar")
-        order = sorted((x for x in left if x != base),
-                       key=lambda x: (not is_fastener(doc.parts[x].name), plan.splits(x, left, base), len(plan.touch[x] & set(left)), volume[x]))
-        shut: list[str] = []  # Las que se podrían quitar sin dejar nada en el aire, pero no tienen salida recta
-        for pid in order:
-            out = plan.exit(pid, [o for o in left if o != pid])
-            if out and shut and plan.splits(pid, left, base) and not any(plan.exit(x, [o for o in left if o not in (pid, x)]) for x in shut):
-                continue  # Quitar este apoyo dejaría piezas flotando sin liberar a ninguna de las atrapadas.
-            if not out and not plan.splits(pid, left, base):
-                shut.append(pid)
-            if out:
-                removed.append((pid, out))
-                left.remove(pid)
-                break
-        else:
-            pid = (shut or order)[0]
-            stuck.append(pid)
-            removed.append((pid, None))
-            left.remove(pid)
-    steps = _steps(ctx, plan.tighten([(left[0], None), *reversed(removed)]), base)
+    removed, stuck = plan.undo(ids, base, lambda left: job.progress(1 - left / len(ids), f"Quedan {left} piezas por ordenar"))
+    steps = _steps(ctx, plan.tighten([(base, None), *reversed(removed)]), base)
     if p.apply:
         def write(d: Document) -> None:
             missing = [x for x in ids if x not in d.parts]
@@ -278,7 +370,7 @@ def propose(ctx: Context, p: ProposeParams) -> dict[str, Any]:
             relay(d, old)
         ctx.commit(write)
     by_id = [{"id": s.id, "title": s.title, "parts": s.parts, "action": s.action,
-              "from_mm": [round(v, 1) for v in s.path[0].position] if s.path else None} for s in steps]
+              "from_mm": [round(v, 1) for v in s.path[0].position] if s.path else None, **({"warnings": s.warnings} if s.warnings else {})} for s in steps]
     out = {"applied": p.apply, "count": len(steps), "steps": by_id[:80], "stuck": [{"id": x, "name": doc.parts[x].name} for x in stuck],
            "note": "Propuesta geométrica: revisa el orden y compruébala con steps.verify."}
     return out
@@ -303,7 +395,7 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
     groups: list[tuple[list[str], Exit | None]] = []
     for pid, out in order:
         last = groups[-1] if groups else None
-        if (last and out and last[1] and _alike(doc, last[0][0], pid)
+        if (last and out and last[1] and not out.group and not last[1].group and _alike(doc, last[0][0], pid)
                 and last[1].direction @ out.direction > 0.999):
             last[0].append(pid)
             last[1].distance = max(last[1].distance, out.distance)
@@ -316,6 +408,8 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
         size = np.array(g.bbox_max) - np.array(g.bbox_min)
         name = stem([doc.parts[p].name for p in pids])
         small = float(size.max()) < 45
+        if out and out.group:
+            pids = [*pids, *out.group]
         common = {"id": new_id("s"), "parts": pids}
         if out is None:
             text = "" if pids[0] == base or not placed else "No se encontró una entrada recta sin choques: ajusta su recorrido."
@@ -324,11 +418,18 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
         else:
             travel = max(out.distance + 12.0, 0.8 * float(np.abs(out.direction @ pose_matrix(part.home)[:3, :3]) @ size), 40.0)
             path = [Pose(position=tuple(round(float(v), 3) + 0.0 for v in out.direction * travel)), Pose()]
-            if is_insert(part.name):
+            if out.group:
+                steps.append(Step(**common, title=f"Coloca el conjunto de «{name}», ya montado", path=path, gesture="grip", description=_on_the_table(doc, pids, out.forced)))
+            elif is_insert(part.name):
                 path = [Pose(position=tuple(round(float(v), 3) + 0.0 for v in out.direction * max(out.distance + 12.0, 40.0))), Pose()]
                 steps.append(Step(**common, title=f"Pon «{name}» con el soldador" if len(pids) == 1 else f"Pon {len(pids)} × «{name}» con el soldador",
                                   description="Apóyalo recto en la boca del agujero y empuja despacio con la punta caliente hasta que quede al ras. Déjalo enfriar antes de atornillar.",
                                   action="press", tool="Soldador con punta para insertos", path=path, gesture="pinch", duration=5.6))
+            elif is_fastener(part.name) and out.shut_by:  # De lado no se puede enroscar nada
+                shut = " y ".join(f"«{doc.parts[x].name}»" for x in out.shut_by)
+                text = f"Entra de lado, sin enroscarse: su eje queda tapado por {shut}. Quizá convenga ponerla antes de cerrar ese hueco."
+                steps.append(Step(**common, title=f"Coloca «{name}»" if len(pids) == 1 else f"Coloca {len(pids)} × «{name}»",
+                                  description=text, path=path, gesture="pinch", warnings=[text]))
             elif is_fastener(part.name):
                 r = pose_matrix(part.home)[:3, :3]
                 along = float(np.abs(out.direction @ r) @ size)
@@ -343,6 +444,19 @@ def _steps(ctx: Context, order: list[tuple[str, Exit | None]], base: str) -> lis
                                   path=path, gesture="pinch" if small else "grip"))
         placed += pids
     return steps
+
+
+def _on_the_table(doc: Document, pids: list[str], forced: tuple[str, ...]) -> str:
+    """En qué orden se arma el grupo antes de llevarlo a su sitio, y qué hay que forzar."""
+    seen: dict[str, int] = {}
+    for pid in pids:
+        name = stem([doc.parts[pid].name])
+        seen[name] = seen.get(name, 0) + 1
+    says = lambda name: f"{seen[name]} × «{name}»" if seen[name] > 1 else f"«{name}»"  # noqa: E731
+    text = f"Ármalo antes en la mesa, en este orden: {', '.join(map(says, seen))}. Después entra entero."
+    if forced:
+        text += f" {' y '.join(f'«{doc.parts[x].name}»' for x in forced)}: entra estirando la pieza blanda."
+    return text
 
 
 def _alike(doc: Document, a: str, b: str) -> bool:

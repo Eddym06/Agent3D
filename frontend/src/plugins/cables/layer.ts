@@ -8,6 +8,7 @@ import { at, type Curve, curve, sections } from "./path";
 import { pointWorld } from "./state";
 import { shownShare } from "./share";
 import { Tube } from "./tube";
+import { halfHeight } from "../viewer/cameras";
 
 export { shownShare };
 
@@ -150,10 +151,10 @@ export function bead(p: Vec3, color: number, px: number, solid = true): { mesh: 
   mesh.position.set(...p);
   mesh.renderOrder = 9;
   mesh.onBeforeRender = (_r, _s, camera) => {
-    const scene = getScene(), c = scene?.camera(), h = scene?.three.canvas.clientHeight || 1;
-    if (!c) return;
+    const scene = getScene(), c = scene?.camera(), canvas = scene?.three.canvas, h = canvas?.clientHeight || 1;
+    if (!c || !canvas) return;
     const far = c.projection === "orthographic" ? new Vector3(...(c.position as Vec3)).distanceTo(new Vector3(...(c.target as Vec3))) : camera.position.distanceTo(mesh.position);
-    mesh.scale.setScalar(((2 * far * Math.tan(((c.fov ?? 35) * Math.PI) / 360)) / h) * px);
+    mesh.scale.setScalar(((2 * far * halfHeight(c.fov ?? 35, canvas.clientWidth / h)) / h) * px);
     mesh.updateMatrixWorld();
     mesh.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
   };

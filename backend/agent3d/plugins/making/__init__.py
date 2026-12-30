@@ -22,7 +22,7 @@ class GetParams(Params):
     parts: list[str] = Field([], description="Vacío = todas; las iguales van juntas")
 
 
-@command("making.get", "Leer cómo se fabrica", examples=[{}, {"parts": ["p_1a2b3c4d"]}])
+@command("making.get", "Leer cómo se fabrica", blocking=True, examples=[{}, {"parts": ["p_1a2b3c4d"]}])
 def get(ctx: Context, p: GetParams) -> dict[str, Any]:
     """Plan de fabricación de cada pieza, deducido de su forma: `process` (print, mill, turn, laser, saw o buy) y por qué; `stock`, el material de partida (mm);
     `operations` en orden, con herramienta, lado por el que se entra y agujeros con diámetro y profundidad; `options`, qué otros procesos sirven; y `warnings`:

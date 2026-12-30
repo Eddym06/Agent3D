@@ -9,7 +9,6 @@ devuelve None y sigue por CoACD. Todo se mide en mm, en los ejes de la geometrí
 from __future__ import annotations
 
 import math
-from collections import defaultdict
 from typing import TYPE_CHECKING
 
 import manifold3d
@@ -156,58 +155,41 @@ def _convex_polygons(cs: manifold3d.CrossSection) -> list[np.ndarray] | None:
     if not tris:
         return None
 
-    def cross2(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:
-        return float((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+    spots = xy.tolist()
 
-    def convex(poly: list[int]) -> bool:
-        n = len(poly)
-        return all(cross2(xy[poly[i - 1]], xy[poly[i]], xy[poly[(i + 1) % n]]) >= -1e-7 for i in range(n))
+    def bend(a: int, b: int, c: int) -> float:
+        (ax, ay), (bx, by), (cx, cy) = spots[a], spots[b], spots[c]
+        return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 
     def clean(poly: list[int]) -> list[int]:
-        out = [v for i, v in enumerate(poly) if v != poly[i - 1]]
-        changed = True
-        while changed and len(out) > 3:
-            changed = False
-            for i in range(len(out)):
-                if abs(cross2(xy[out[i - 1]], xy[out[i]], xy[out[(i + 1) % len(out)]])) < 1e-9:
-                    del out[i]
-                    changed = True
-                    break
+        out = list(poly)
+        i = 0
+        while len(out) > 3 and i < len(out):
+            if abs(bend(out[i - 1], out[i], out[(i + 1) % len(out)])) < 1e-9:
+                del out[i]
+                i = max(i - 1, 0)
+            else:
+                i += 1
         return out
 
-    pieces = [list(t) for t in tris]
-    while True:
-        edges: dict[tuple[int, int], list[tuple[int, int, int]]] = defaultdict(list)
-        for pid, poly in enumerate(pieces):
-            for i, a in enumerate(poly):
-                b = poly[(i + 1) % len(poly)]
-                edges[(a, b) if a < b else (b, a)].append((pid, a, b))
-        merged = False
-        for entries in edges.values():
-            if len(entries) != 2:
-                continue
-            (p1, a1, b1), (p2, a2, b2) = entries
-            if p1 == p2 or a1 == a2 or a1 != b2 or b1 != a2:
-                continue
-            p, q = pieces[p1], pieces[p2]
-            i = p.index(a1)
-            if p[(i + 1) % len(p)] != b1:
-                continue
-            j = q.index(b1)
-            if q[(j + 1) % len(q)] != a1:
-                continue
-            p_rot = [p[(i + 1 + k) % len(p)] for k in range(len(p))]  # b1 ... a1
-            q_rot = [q[(j + 1 + k) % len(q)] for k in range(len(q))]  # a1 ... b1
-            union = clean(p_rot + q_rot[1:-1])
-            if len(union) < 3 or not convex(union):
-                continue
-            pieces[p1] = union
-            pieces.pop(p2)
-            merged = True
-            break
-        if not merged:
-            break
-    out = [xy[poly] for poly in pieces if len(poly) >= 3]
+    # Cada arista interior se mira una sola vez (Hertel-Mehlhorn): si al quitarla queda un ángulo hacia dentro, quitar otras no lo arregla.
+    pieces: dict[int, list[int]] = dict(enumerate(tris))
+    owner = {(a, b): k for k, t in pieces.items() for a, b in zip(t, [*t[1:], t[0]], strict=True)}
+    for a, b in [e for e in owner if e[0] < e[1] and e[::-1] in owner]:
+        k, m = owner[a, b], owner[b, a]
+        if k == m:
+            continue
+        p, q = pieces[k], pieces[m]
+        i, j = p.index(b), q.index(a)
+        p, q = p[i:] + p[:i], q[j:] + q[:j]  # b … a, a … b
+        if bend(p[-2], a, q[1]) < -1e-7 or bend(q[-2], b, p[1]) < -1e-7:
+            continue
+        pieces[k] = p + q[1:-1]
+        del pieces[m]
+        for x, y in zip(q, q[1:], strict=False):
+            owner[x, y] = k
+    pieces = {k: clean(x) for k, x in pieces.items()}
+    out = [xy[poly] for poly in pieces.values() if len(poly) >= 3]
     return out or None
 
 

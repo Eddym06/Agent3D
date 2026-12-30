@@ -48,12 +48,12 @@ RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly
   material pla · color "#3366cc" · supply print|buy|cut|make
   // comentario
 
-UNIDADES. Toda longitud y ángulo las lleva: 5 mm, 30 deg. En una lista pueden ir al final: [0, 10, 5] mm. Un número suelto es una cantidad o proporción: 2*grueso vale; grueso + 2 no.
+UNIDADES. Toda longitud y ángulo las lleva: 5 mm, 30 deg. En una lista pueden ir al final: [0, 10, 5] mm. Un número suelto es una proporción: 2*grueso vale; grueso + 2 no.
 SITIO. at [x, y, z] es el centro de la base. on cara apoya en ella: add sale, cut y hole entran; entonces at [x, y] se cuenta desde el CENTRO de esa cara (de frente: x a la derecha, y arriba; en una horizontal, X e Y del diseño). on xy|xz|yz apoya en ese plano, que mira a +Z, −Y y +X. Con center, la forma queda mitad a cada lado de su base.
-RECORRIDOS. tube, sweep y coil siguen una lista de puntos [x, y, z] en los ejes de la forma, que es lo que se coloca con at. Los quiebros se redondean con bend (sin él, el diámetro en tube y el doble del punto más lejano en sweep); un corte recorre los puntos hacia dentro. Repitiendo el primer punto al final, el recorrido se cierra. Caras: start, end, sides, side[0] por tramo, y bore el hueco.
+RECORRIDOS. tube, sweep y coil siguen una lista de puntos [x, y, z] en los ejes de la forma, que es lo que se coloca con at. Los quiebros se redondean con bend; un corte recorre los puntos hacia dentro. Repitiendo el primer punto al final se cierra. Caras: start, end, sides, side[0] por tramo, y bore el hueco.
 CARAS. Se nombran paso.cara, y siguen siendo esa cara aunque cambien las medidas: pie.top bottom left right front back, start (su base), end (la otra), sides, side[0]. En un corte, bottom es el fondo. Varias: a.top + b.top.
 ARISTAS. a.top & b.front = donde se tocan; varias parejas: a & b + c & d; a.top = todas las suyas; all. Con convex o concave se filtran.
-ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Con «round … all convex», taladra después, o redondeará también las bocas de los agujeros.
+ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas que el vaciado deba seguir van antes de hollow (o con r en box). Lo redondeado no se copia: copia primero. Tras «round … all convex» se taladra, no antes.
 COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end.
 CHAPA. sheet, luego relief en la esquina, bend en cada canto (largo ≥ radio + 2*grosor) y unfold al final."""
 
@@ -202,6 +202,23 @@ Se niegan: guías que se cruzan o no siguen el mismo orden, superficies que se a
 Ejemplo: base = rect [40, 30] mm r 4 mm · boca = circle d 20 mm · piel = skin [base, boca] h 20 mm · plato = add thicken piel by 2 mm at [0, 0, 0]"""
 
 
+GRIP = """EMPUÑADURA para una mano mediana, hueca y con sitio para los dedos. Copia el texto y ajusta sus medidas; son un punto de partida, no una talla comprobada.
+
+forgedown 1
+part "Empuñadura" {
+  param largo = 115 mm in 95..135 "Largo"
+  param ancho = 30 mm in 25..38 "Ancho, de lado a lado"
+  param fondo = 38 mm in 32..46 "Fondo, de la palma a los dedos"
+  param pared = 3 mm in 2.4..5 "Pared"
+  cuerpo = blob ovals [[0, ancho, fondo], [0.35*largo, 1.02*ancho, 1.03*fondo], [0.7*largo, 0.9*ancho, 0.9*fondo], [largo, 1.05*ancho, 1.02*fondo]] mm at [0, 0, 0] detail 1.2 mm
+  dedos  = dent side -y along [0.18, 0.38, 0.58, 0.78] r 13 mm depth 1.8 mm
+  pulgar = dent side x along 0.74 r 14 mm depth 1.5 mm mirror x
+  liso   = smooth all by 2 mm
+  base   = cut box [90, 90, 20] mm at [0, 0, -18] mm
+  hueco  = hollow pared open base.end
+}"""
+
+
 SCULPT = """ESCULPIR: formas orgánicas (mangos, figuras) con masas que se funden y retoques. El resultado es una pieza de MALLA, no exacta.
 
 forgedown 1
@@ -216,17 +233,22 @@ part "Pájaro" {
 
 MASAS: blob suma y carve quita. blob|carve MASA campos… soft r (radio del empalme) mirror x|y|z.
   sphere d · ellipsoid [x, y, z] · cushion [x, y, z] r (caja toda redondeada) · limb [[x, y, z]…] d [d1, d2…] [straight] (el grosor varía a lo largo)
+  ovals [[altura, ancho x, ancho y]…] (piel lisa por esos óvalos: un mango que no nace redondo)
   y cualquier forma de add: box, cylinder, cone, revolve, profile, gear, un dibujo plano… Van con at, dir, turn y lift; no con on.
   El centro de sphere, ellipsoid y cushion está en `at`; box, cylinder, cone tienen ahí su base, como en add.
 RETOQUES: llevan r (radio de la zona, con caída suave), y at (un punto, o varios) o path (un recorrido), y mirror.
   swell by h (infla) · dent depth h (hunde) · pull by [x, y, z] (arrastra) · pinch by h (levanta un filo) · smooth [by s] (redondea con radio s; sin él r/3; `smooth all [by s]`, toda la pieza) · flatten [dir d]
   Tope de fuerza: swell y dent 0,5·r, pull 0,55·r, pinch 0,35·r. El punto va sobre la superficie; si queda fuera, el error dice a cuánto y dónde está.
+SOBRE LA PIEL, sin calcular coordenadas y siguiéndola si cambia de medidas: en vez de at, side d along s [axis x|y|z] [shift m]. d es desde dónde se mira y s, la parte del largo (0 a 1, o varias; el largo es z si no dices axis).
+  dedos = dent side -y along [0.2, 0.4, 0.6] r 12 mm depth 2 mm · carve sphere 14 mm side x along 0.7 lift 4 mm (blob y carve miran hacia fuera de la piel)
 TEXTURAS (hunden, en la zona): ribs pitch p depth h [dir d] (anillos) · flutes count n depth h [dir d] (canales alrededor de un eje que pasa por la zona) · grain pitch p depth h (rugosidad). h como mucho p/2.
 DETALLE: `detail` (solo en el primer blob) es el lado de la celda. Sin él sale del tamaño. Lo más fino que se ve: masas de 2 celdas, texturas con paso de 4.
-LO EXACTO va después de esculpir: add, cut, keep y hole (repeat, spin, mirror de esos pasos). Un hole de 8 mm mide 8 mm (±0,003) y un corte plano es plano. Se colocan con at y dir, o con on sobre la cara plana que dejó un corte: hole 8 mm on base.end.
+LO EXACTO va después de esculpir: add, cut, keep, hole y hollow (repeat, spin, mirror de los cuatro primeros). Un hole de 8 mm mide 8 mm (±0,003) y un corte plano es plano. Se colocan con at y dir, o con on sobre la cara plana que dejó un corte: hole 8 mm on base.end.
 CARAS: cada masa da paso.skin (la piel que le toca); un corte exacto da sus caras de siempre (base.end, agujero.side).
 EN UN ASSEMBLY va como cualquier pieza, por sus caras exactas: corte plano donde apoya, taladro donde gira (place, joint, fit). La piel no sirve de referencia.
-NO SE PUEDE: round, chamfer, hollow, push, sheet, alojarla con pocket ni STEP: es una malla. La resistencia sí se calcula (`fea`), como borrador. Redondea con soft o con smooth. Para vaciar, carve.
+VACIAR: hueco = hollow 3 mm open base.end deja esa pared y abre por la cara plana de un corte. Sin open queda cerrado; un hole después lo abre. La pared, de 1,5 celdas o más.
+NO SE PUEDE: round, chamfer, push, sheet, alojarla con pocket ni STEP: es una malla. La resistencia sí se calcula (`fea`), como borrador. Redondea con soft o con smooth.
+LISTA PARA AJUSTAR: una empuñadura de mano mediana, forge learn empuñadura.
 PARA ACERTAR: construye de grande a pequeño; que cada masa se meta bien en la anterior; soft menor que la masa; mira la imagen desde varios ángulos y corrige."""
 
 
@@ -273,6 +295,8 @@ def topic(name: str) -> str:
         return BOUGHT
     if name in ("sculpt", "esculpir", "esculpido", "organico", "orgánico"):
         return SCULPT
+    if name in ("empuñadura", "empunadura", "grip", "mango"):
+        return GRIP
     if name in ("biblioteca", "bibliotecas", "library", "libreria", "librería"):
         from . import library
 

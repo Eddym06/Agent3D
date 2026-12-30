@@ -8,17 +8,21 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
 import numpy as np
 from manifold3d import Manifold, Mesh64
+from scipy.interpolate import PchipInterpolator
 from scipy.spatial import cKDTree
 
 Field = Callable[[np.ndarray], np.ndarray]
+WORKERS = min(6, os.cpu_count() or 1)  # Trozos que se calculan a la vez
 CHUNK = 6000  # Puntos que se calculan juntos: vecinos, para saltarse enteras las masas que les quedan lejos
 
 
@@ -199,6 +203,44 @@ class Post(Mass):
         return np.where(inside, -1.0, 1.0) * np.sqrt(np.minimum(np.einsum("ij,ij->i", ca, ca), np.einsum("ij,ij->i", cb, cb)))
 
 
+def ovals_at(rows: tuple[tuple[float, ...], ...], z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Medio ancho x, medio ancho y y centro x, y de la piel a esas alturas, y cuánto cambian por mm. Pasa por los óvalos sin salirse entre dos de ellos."""
+    table = np.array([(r[0], r[1] / 2, r[2] / 2, *(r[3:] or (0.0, 0.0))) for r in rows], float)
+    curve = PchipInterpolator(table[:, 0], table[:, 1:], axis=0)
+    z = np.clip(z, table[0, 0], table[-1, 0])
+    return curve(z), curve(z, 1)
+
+
+@dataclass(frozen=True)
+class Tower(Mass):
+    """Piel lisa por óvalos a varias alturas. Como en `Egg`, la distancia es muy buena junto a la superficie."""
+
+    rows: tuple[tuple[float, ...], ...] = ()
+
+    @property
+    def thin(self) -> float:
+        return min(self.rows[-1][0] - self.rows[0][0], *(min(max(r[1] for r in self.rows), max(r[2] for r in self.rows)),) * 2)
+
+    def box(self) -> tuple[np.ndarray, np.ndarray]:
+        z = np.linspace(self.rows[0][0], self.rows[-1][0], 200)
+        now, _ = ovals_at(self.rows, z)
+        low, high = (now[:, 2:] - now[:, :2]).min(axis=0), (now[:, 2:] + now[:, :2]).max(axis=0)
+        return np.array([*low, z[0]]) - 0.01, np.array([*high, z[-1]]) + 0.01
+
+    def near(self, p: np.ndarray) -> np.ndarray:
+        bottom, top = self.rows[0][0], self.rows[-1][0]
+        now, lean = ovals_at(self.rows, p[:, 2])
+        r, q = now[:, :2], p[:, :2] - now[:, 2:]
+        k0, k1 = _len(q / r), _len(q / (r * r))
+        side = np.where(k1 > 1e-12, k0 * (k0 - 1) / np.maximum(k1, 1e-12), -r.min(axis=1))
+        # Lo que se inclina la pared acorta la distancia.
+        u = q / np.maximum(_len(q), 1e-12)[:, None]
+        slope = np.einsum("ij,ij->i", u * u, lean[:, :2]) + np.einsum("ij,ij->i", u, lean[:, 2:])
+        side = side / np.sqrt(1 + slope * slope)
+        d = np.column_stack([side, np.abs(p[:, 2] - (bottom + top) / 2) - (top - bottom) / 2])
+        return _len(np.maximum(d, 0)) + np.minimum(d.max(axis=1), 0)
+
+
 def _cone(p: np.ndarray, a: np.ndarray, b: np.ndarray, r1: float, r2: float) -> np.ndarray:
     """Cápsula de dos radios: la envolvente de la bola de `a` y la de `b`."""
     ba, rr = b - a, r1 - r2
@@ -325,48 +367,77 @@ class Surface:
     """Distancia con signo a una malla cerrada: el signo, por número de vueltas; la distancia, a los triángulos más cercanos."""
 
     def __init__(self, vertices: np.ndarray, triangles: np.ndarray) -> None:
-        tri = vertices[triangles]
-        # Los triángulos largos se parten para que el más cercano esté entre los de centro más cercano.
-        side = max(float(np.ptp(vertices, axis=0).max()) / 40, 0.8)
-        for _ in range(12):
-            edges = np.linalg.norm(tri - np.roll(tri, -1, axis=1), axis=2)
-            long = edges.max(axis=1) > side
-            if not long.any() or len(tri) > 150_000:
-                break
-            t = tri[long]
-            k = edges[long].argmax(axis=1)
-            i = np.arange(len(t))
-            a, b, c = t[i, k], t[i, (k + 1) % 3], t[i, (k + 2) % 3]
-            m = (a + b) / 2
-            tri = np.vstack([tri[~long], np.stack([a, m, c], 1), np.stack([m, b, c], 1)])
-        self.triangles = tri
-        self.tree = cKDTree(tri.mean(axis=1))
+        self.triangles = _pieces(vertices, triangles)
+        self.near = Near(self.triangles)
         self.solid = Manifold(Mesh64(vert_properties=vertices.astype(np.float64), tri_verts=triangles.astype(np.uint64)))
 
     def distance(self, p: np.ndarray) -> np.ndarray:
-        k = min(16, len(self.triangles))
-        _, near = self.tree.query(p, k=k)
-        near = near.reshape(len(p), k)
-        best = np.full(len(p), np.inf)
-        for j in range(k):
-            best = np.minimum(best, _to_triangle(p, self.triangles[near[:, j]]))
+        best = _closest(p, self.near)
         inside = np.array(self.solid.winding_number(p.astype(np.float64))) != 0
         return np.where(inside, -best, best)
 
 
-def _to_triangle(p: np.ndarray, t: np.ndarray) -> np.ndarray:
-    a, b, c = t[:, 0], t[:, 1], t[:, 2]
-    n = np.cross(b - a, c - a)
-    n /= np.maximum(_len(n), 1e-300)[:, None]
-    flat_ = p - n * np.einsum("ij,ij->i", p - a, n)[:, None]
+class Near:
+    """Unos triángulos preparados para medir distancias: lo que depende solo de ellos se calcula una vez."""
+
+    def __init__(self, tri: np.ndarray) -> None:
+        a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+        self.a, middle = a, tri.mean(axis=1)
+        self.radius = np.linalg.norm(tri - middle[:, None], axis=2).max(axis=1)
+        n = np.cross(b - a, c - a)
+        self.normal = n / np.maximum(_len(n), 1e-300)[:, None]
+        self.edges = [(u, v - u, np.cross(self.normal, v - u), np.maximum(np.einsum("ij,ij->i", v - u, v - u), 1e-300)) for u, v in ((a, b), (b, c), (c, a))]
+        self.tree = cKDTree(middle)
+
+
+def _pieces(vertices: np.ndarray, triangles: np.ndarray) -> np.ndarray:
+    """Los triángulos. Los largos se parten para que el más cercano esté entre los de centro más cercano."""
+    tri = vertices[triangles]
+    side = max(float(np.ptp(vertices, axis=0).max()) / 40, 0.8)
+    for _ in range(12):
+        edges = np.linalg.norm(tri - np.roll(tri, -1, axis=1), axis=2)
+        long = edges.max(axis=1) > side
+        if not long.any() or len(tri) > 150_000:
+            break
+        t = tri[long]
+        k = edges[long].argmax(axis=1)
+        i = np.arange(len(t))
+        a, b, c = t[i, k], t[i, (k + 1) % 3], t[i, (k + 2) % 3]
+        m = (a + b) / 2
+        tri = np.vstack([tri[~long], np.stack([a, m, c], 1), np.stack([m, b, c], 1)])
+    return tri
+
+
+def _closest(p: np.ndarray, near_to: Near) -> np.ndarray:
+    """La distancia de cada punto a los triángulos, mirando los de centro más cercano.
+
+    Un triángulo no puede quedar más cerca que su centro menos su radio: si eso ya no mejora lo encontrado, no se calcula. Sale lo mismo con
+    dos o tres triángulos por punto en vez de dieciséis."""
+    k = min(16, len(near_to.a))
+    gap, near = near_to.tree.query(p, k=k)
+    gap, near = gap.reshape(len(p), k), near.reshape(len(p), k)
+    best = np.full(len(p), np.inf)
+    least = gap - near_to.radius[near]
+    for j in range(k):
+        todo = np.flatnonzero(least[:, j] < best)
+        if len(todo):
+            best[todo] = np.minimum(best[todo], _to_triangle(p[todo], near_to, near[todo, j]))
+    return best
+
+
+def _to_triangle(p: np.ndarray, near_to: Near, which: np.ndarray) -> np.ndarray:
+    """La distancia de cada punto a su triángulo: dentro, al plano; fuera, a la arista más cercana."""
+    n = near_to.normal[which]
+    high = np.einsum("ij,ij->i", p - near_to.a[which], n)
     inside = np.ones(len(p), bool)
     edge = np.full(len(p), np.inf)
-    for u, v in ((a, b), (b, c), (c, a)):
-        inside &= np.einsum("ij,ij->i", np.cross(v - u, flat_ - u), n) >= 0
-        d = v - u
-        s = np.clip(np.einsum("ij,ij->i", p - u, d) / np.maximum(np.einsum("ij,ij->i", d, d), 1e-300), 0, 1)
-        edge = np.minimum(edge, _len(p - u - d * s[:, None]))
-    return np.where(inside, np.abs(np.einsum("ij,ij->i", p - a, n)), edge)
+    for corner, way, side, long in near_to.edges:
+        q, d = p - corner[which], way[which]
+        inside &= np.einsum("ij,ij->i", q, side[which]) >= 0
+        t = np.clip(np.einsum("ij,ij->i", q, d) / long[which], 0, 1)
+        w = q - d * t[:, None]
+        edge = np.minimum(edge, np.einsum("ij,ij->i", w, w))
+    return np.where(inside, np.abs(high), np.sqrt(edge))
 
 
 MESHES: dict[str, Surface] = {}
@@ -379,6 +450,49 @@ def meshed(vertices: np.ndarray, triangles: np.ndarray, at: tuple[float, ...]) -
             MESHES.pop(next(iter(MESHES)))
         MESHES[key] = Surface(vertices, triangles)
     return Meshed(at, key)
+
+
+class Hollow:
+    """El hueco de una pieza: lo que queda a más de `wall` de su piel. Por las caras planas abiertas sale recto hacia fuera."""
+
+    def __init__(self, vertices: np.ndarray, triangles: np.ndarray, wall: float, open_: np.ndarray, planes: list[tuple[np.ndarray, np.ndarray]]) -> None:
+        self.wall, self.out, self.planes = wall, 0.9 * wall, planes
+        self.solid = Manifold(Mesh64(vert_properties=vertices.astype(np.float64), tri_verts=triangles.astype(np.uint64)))
+        self.near = Near(_pieces(vertices, triangles[~open_]))
+        self.lo, self.hi = vertices.min(axis=0) - self.out, vertices.max(axis=0) + self.out
+
+    def _inside(self, p: np.ndarray) -> np.ndarray:
+        return np.array(self.solid.winding_number(p.astype(np.float64))) != 0
+
+    def distance(self, p: np.ndarray) -> np.ndarray:
+        room, cap = self._inside(p), np.full(len(p), -np.inf)
+        for spot, normal in self.planes:
+            high = (p - spot) @ normal
+            over = ~room & (high >= 0) & (high < 2 * self.out)
+            if over.any():
+                mine = np.flatnonzero(over)[self._inside(p[over] - normal * (high[over] + 1e-3)[:, None])]
+                room[mine] = True
+                cap[mine] = np.maximum(cap[mine], high[mine] - self.out)
+        d = _closest(p, self.near)
+        return np.maximum(self.wall + np.where(room, -d, d), cap)
+
+
+HOLLOWS: dict[str, Hollow] = {}
+
+
+@dataclass(frozen=True)
+class Cavity(Mass):
+    key: str = ""
+
+    @property
+    def thin(self) -> float:
+        return HOLLOWS[self.key].wall
+
+    def box(self) -> tuple[np.ndarray, np.ndarray]:
+        return HOLLOWS[self.key].lo, HOLLOWS[self.key].hi
+
+    def near(self, p: np.ndarray) -> np.ndarray:
+        return HOLLOWS[self.key].distance(p)
 
 
 # --- Zonas ------------------------------------------------------------------------------------------
@@ -725,9 +839,15 @@ class Clay:
         key = np.floor(p / 10).astype(np.int64)
         order = np.lexsort((key[:, 2], key[:, 1], key[:, 0]))
         out = np.empty(len(p))
-        for i in range(0, len(p), CHUNK):
-            part = order[i : i + CHUNK]
-            out[part] = self._upto(len(self.nodes), p[part], margin)
+        parts = [order[i : i + CHUNK] for i in range(0, len(p), CHUNK)]
+        if len(parts) < 4:
+            for part in parts:
+                out[part] = self._upto(len(self.nodes), p[part], margin)
+            return out
+        # Cada trozo es independiente y casi todo es cuenta con matrices, que corre fuera del candado de Python.
+        with ThreadPoolExecutor(WORKERS) as pool:
+            for part, got in zip(parts, pool.map(lambda part: self._upto(len(self.nodes), p[part], margin), parts), strict=True):
+                out[part] = got
         return out
 
     def _upto(self, n: int, p: np.ndarray, margin: float) -> np.ndarray:

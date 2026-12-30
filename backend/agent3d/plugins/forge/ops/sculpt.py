@@ -28,8 +28,12 @@ FINEST, COARSEST = 0.15, 5.0
 SOFT = Field("soft", "length", "Radio del empalme con lo que ya hay. 0 deja la arista viva", default=0.0)
 MIRROR = Field("mirror", "word", "Repite también al otro lado del plano x = 0, y = 0 o z = 0", words=("x", "y", "z"))
 DETAIL = Field("detail", "size", "Lado de la celda de la malla, en mm. Solo en el primer `blob`; sin él sale del tamaño")
+SKIN = (Field("side", "direction", "En vez de `at`: desde qué lado se mira la pieza. El punto cae sobre la piel y la sigue si cambia de medidas"),
+        Field("along", "shares", "Con `side`: a qué parte del largo, de 0 a 1, o varias. Sin él, 0.5"),
+        Field("axis", "word", "Con `side`: hacia dónde se mide el largo. Sin él, z", words=("x", "y", "z")),
+        Field("shift", "length", "Con `side`: cuánto se aparta del centro, a la derecha de quien mira", default=0.0))
 WHERE = (Field("at", "place", "Punto [x, y, z] donde actúa, o varios: uno por copia"), Field("path", "path", "Recorrido [x, y, z] a lo largo del que actúa"),
-         Field("r", "size", "Radio de la zona", True), MIRROR)
+         Field("r", "size", "Radio de la zona", True), *SKIN, MIRROR)
 BASE = "cuerpo = blob sphere 40 mm at [0, 0, 20] mm\n"
 
 
@@ -79,6 +83,8 @@ def _shape_mass(entry: Entry, a: Any, at: Any) -> f.Mass:
     name = entry.name
     if name == "sphere":
         return f.Ball(at, a.d / 2)
+    if name == "ovals":
+        return f.Tower(at, a.of)
     high = a.size[2] if name == "box" else getattr(a, "h", None)
     if (name == "box" or entry.get("h") is not None) and high is None:
         raise Wrong("falta `h`, el alto.", f"Ejemplo: blob {name} … h 20 mm")
@@ -153,9 +159,99 @@ def _turned(n: np.ndarray, turn: float) -> np.ndarray:
     return r @ np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
 
 
+def _inside(e: Engine, clay: f.Clay, p: np.ndarray) -> np.ndarray:
+    return clay.value(p @ e.local[:3, :3].T + e.local[:3, 3], 1e9) < 0
+
+
+def _on_skin(e: Engine, clay: f.Clay, a: Any) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Los puntos de la piel que dicen `side`, `along`, `axis` y `shift`, con su normal, en los ejes del bloque.
+
+    Se mira la pieza desde `side`, a la altura del centro de su sección en esa parte del largo: el primer sitio donde se la toca."""
+    look = np.array(a.side, float)
+    look /= np.linalg.norm(look)
+    k = "xyz".index(a.axis or "z")
+    if abs(look[k]) > 0.95:
+        raise Wrong(f"se mira la pieza a lo largo de {'xyz'[k]}, que es donde se mide el largo.", f"Di otro largo con `axis {'xyz'[(k + 2) % 3]}`, o mira desde otro lado.")
+    look[k] = 0.0
+    look /= np.linalg.norm(look)
+    up = np.eye(3)[k]
+    right = np.cross(up, look)  # A la derecha de quien mira hacia la pieza con el largo hacia arriba
+    lo, hi = clay.bounds()
+    back = np.linalg.inv(e.local)
+    ends = np.array([back[:3, :3] @ (x, y, z) + back[:3, 3] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    lo, hi = ends.min(axis=0), ends.max(axis=0)
+    others = [i for i in range(3) if i != k]
+
+    def slice_(at: float, n: int) -> np.ndarray:
+        u, v = np.meshgrid(*[np.linspace(lo[i], hi[i], n + 2)[1:-1] for i in others], indexing="ij")
+        p = np.empty((u.size, 3))
+        p[:, k], p[:, others[0]], p[:, others[1]] = at, u.ravel(), v.ravel()
+        return p[_inside(e, clay, p)]
+
+    levels = np.linspace(lo[k], hi[k], 41)
+    fine, full = 0, []
+    for fine in (17, 47):  # Primero a lo grueso: casi siempre basta
+        full = [i for i, z in enumerate(levels) if len(slice_(float(z), fine))]
+        if full:
+            break
+    if not full:
+        raise Wrong("la pieza es demasiado fina para buscar un punto en su piel.", "Di el punto con `at`.")
+
+    def end(inner: float, outer: float) -> float:
+        for _ in range(9):
+            middle = (inner + outer) / 2
+            inner, outer = (middle, outer) if len(slice_(middle, max(fine, 25))) else (inner, middle)
+        return inner
+
+    low = end(float(levels[full[0]]), float(levels[max(full[0] - 1, 0)]))
+    high = end(float(levels[full[-1]]), float(levels[min(full[-1] + 1, 40)]))
+    out = []
+    for share in a.along or (0.5,):
+        section = slice_(low + (high - low) * min(max(share, 0.004), 0.996), 41)
+        if not len(section):
+            raise Wrong(f"a {_mm(share)} del largo la pieza no tiene material.", "Usa otra parte del largo.")
+        far = float(np.linalg.norm(hi - lo))
+        start = section.mean(axis=0) + right * a.shift
+        t = np.linspace(far, -far, 401)
+        ray = _inside(e, clay, start + look * t[:, None])
+        if not ray.any():
+            raise Wrong(f"mirando desde ahí, a {_mm(a.shift)} mm del centro no se toca la pieza.", "Baja `shift`.")
+        i = int(np.argmax(ray))
+        outside, inside = float(t[max(i - 1, 0)]), float(t[i])
+        for _ in range(24):
+            middle = (outside + inside) / 2
+            if _inside(e, clay, (start + look * middle)[None])[0]:
+                inside = middle
+            else:
+                outside = middle
+        spot = start + look * inside
+        _, g = clay.gradient((e.local[:3, :3] @ spot + e.local[:3, 3])[None], 0.05, 1e9)
+        normal = e.local[:3, :3].T @ g[0]
+        out.append((spot, normal / max(float(np.linalg.norm(normal)), 1e-9)))
+    return out
+
+
+def _by_side(a: Any) -> bool:
+    if a.side is None:
+        if a.along is not None or a.axis is not None or a.shift:
+            raise Wrong("`along`, `axis` y `shift` van con `side`, que dice desde qué lado se mira.", "Ejemplo: side -y along 0.7")
+        return False
+    if a.at is not None or getattr(a, "path", None) is not None:
+        raise Wrong("el sitio se dice con `at`, con `path` o con `side`, uno de los tres.")
+    return True
+
+
 def _places(e: Engine, a: Any) -> list[np.ndarray]:
     if a.on is not None:
         raise Wrong("una masa no se apoya en caras.", "Ponla con `at` y, si hace falta, `dir`.")
+    if _by_side(a):
+        out = []
+        for spot, normal in _on_skin(e, _start(e, "side"), a):
+            n = normal if a.dir is None else np.array(a.dir, float) / np.linalg.norm(a.dir)
+            m = np.eye(4)
+            m[:3, :3], m[:3, 3] = _turned(n, a.turn), spot + n * a.lift
+            out.append(e.local @ m)
+        return out
     n = np.array(a.dir or (0, 0, 1), float)
     n /= np.linalg.norm(n)
     out = []
@@ -226,8 +322,8 @@ def _blend(e: Engine, step: str, a: Any, entry: Entry, carve: bool) -> str:
     return said + (f" ({copies} veces)" if copies > 1 else "") + (f", empalme de {_mm(a.soft)} mm" if a.soft else "")
 
 
-NAMES = {"sphere": "bola", "ellipsoid": "elipsoide", "cushion": "caja redondeada", "limb": "recorrido", "box": "caja", "cylinder": "cilindro", "cone": "cono", "revolve": "torneado", "profile": "contorno"}
-BODY = [*PLACE, SOFT, MIRROR, DETAIL]
+NAMES = {"sphere": "bola", "ellipsoid": "elipsoide", "cushion": "caja redondeada", "limb": "recorrido", "box": "caja", "cylinder": "cilindro", "cone": "cono", "revolve": "torneado", "profile": "contorno", "ovals": "forma por óvalos"}
+BODY = [*PLACE, *SKIN, SOFT, MIRROR, DETAIL]
 
 
 @sculpt("blob", "Funde una masa: una bola, un elipsoide, un recorrido o cualquier forma de `add`", BODY,
@@ -247,8 +343,10 @@ def carve(e: Engine, step: str, a: Any, entry: Entry) -> str:
 def _zones(e: Engine, a: Any, what: str, surface: bool = True) -> tuple[f.Clay, list[f.Zone], list[np.ndarray]]:
     """Las zonas del retoque, con su reflejo, y la matriz de cada una. Se niega lo que no toca la superficie."""
     clay = _start(e, what)
+    if _by_side(a):
+        a.at = tuple(tuple(float(x) for x in spot.round(4)) for spot, _ in _on_skin(e, clay, a))
     if (a.at is None) == (a.path is None):
-        raise Wrong("lleva `at` (un punto, o varios) o `path` (un recorrido), uno de los dos.")
+        raise Wrong("lleva `at` (un punto, o varios), `path` (un recorrido) o `side` (un punto de la piel), uno de los tres.")
     if a.path is not None:
         pts = np.array(a.path, float)
         if len(pts) > 2:
@@ -353,6 +451,7 @@ SMOOTH = (
     MIRROR,
     Field("by", "size", "Radio del redondeo. Sin él, r/3; con `all`, 1 mm o 1,5 celdas"),
     Field("all", "flag", "Alisa toda la pieza, sin zona: no lleva `at`, `path`, `r` ni `mirror`"),
+    *SKIN,
 )
 
 
@@ -360,7 +459,7 @@ SMOOTH = (
         BASE + "cabeza = blob sphere 24 mm at [0, -8, 44] mm\nliso = smooth at [0, -14, 34] mm r 8 mm by 3 mm")
 def smooth(e: Engine, step: str, a: Any) -> str:
     if a.all:
-        if a.at is not None or a.path is not None or a.r is not None or a.mirror:
+        if a.at is not None or a.path is not None or a.side is not None or a.r is not None or a.mirror:
             raise Wrong("`all` ya alisa toda la pieza: no lleva `at`, `path`, `r` ni `mirror`.", "Usa solo `smooth all` o `smooth all by 2 mm`.")
         clay = _start(e, "smooth")
         if sum(isinstance(n, f.Smooth) for n in clay.nodes) >= MAX_SMOOTH:
@@ -373,7 +472,7 @@ def smooth(e: Engine, step: str, a: Any) -> str:
         return "Alisa toda la pieza (redondeo aproximado)"
     if a.r is None:
         raise Wrong("`smooth` lleva `r` (radio de la zona) o `all` (toda la pieza).", "Ejemplo: smooth at [0, -14, 34] mm r 8 mm by 3 mm")
-    if (a.at is None) == (a.path is None):
+    if a.side is None and (a.at is None) == (a.path is None):
         raise Wrong("`smooth` lleva `at` (un punto, o varios), `path` (un recorrido) o `all`, uno de los tres.", "Ejemplo: smooth at [0, -14, 34] mm r 8 mm by 3 mm")
     clay, zones, _ = _zones(e, a, "smooth")
     if sum(isinstance(n, f.Smooth) for n in clay.nodes) >= MAX_SMOOTH:
@@ -548,4 +647,49 @@ def _make(clay: f.Clay, quick: bool) -> tuple[Body, tuple[str, ...]]:
     return meshbody.build(out, tags, patches, roots, info), tuple(notes)
 
 
-__all__ = ["cell_of", "entry_for", "solidify"]
+def hollow(e: Engine, step: str, a: Any) -> str:
+    """Vacía una pieza de malla: el hueco es lo que queda a más de `wall` de la piel, medido de verdad y no sobre el campo del barro."""
+    shape = e.body.shape
+    faces = e.faces(a.open) if a.open else []
+    if any(p.kind != "plane" for p in faces):
+        raise Wrong("en una pieza esculpida solo se abre por una cara plana.", "Hazla antes con un corte: base = cut box …, y luego open base.end")
+    v, t = shape.arrays
+    opened = np.isin(shape.tags, [i for i, p in enumerate(shape.patches) if any(p is q for q in faces)])
+    if opened.all():
+        raise Wrong("no pueden quedar abiertas todas las caras.")
+    cell = float(shape.info["detail_mm"])
+    if a.wall < 1.5 * cell and not e.quick:
+        raise Wrong(f"una pared de {_mm(a.wall)} mm no se ve con celdas de {_mm(cell)} mm.", f"Usa una pared de al menos {_mm(1.5 * cell)} mm, o baja `detail`.")
+    planes = [(np.array(p.middle), np.array(p.normal)) for p in faces]
+    key = hashlib.sha1(v.tobytes() + t.tobytes() + opened.tobytes() + repr(a.wall).encode()).hexdigest()
+    f.HOLLOWS[key] = f.Hollow(v, t, float(a.wall), opened, planes)
+    try:
+        used = min(max(cell, a.wall / 4), a.wall / 1.5) if not e.quick else max(cell, a.wall / 1.5)
+        clay = f.Clay((f.Blend(step, masses=(f.Cavity(f.flat(np.eye(4)), key),)),))
+        try:
+            room = surfacing.surface(clay, used, rounds=1, check=not e.quick)
+        except Wrong:
+            raise Wrong(f"con una pared de {_mm(a.wall)} mm no queda hueco dentro.", "Usa una pared más fina.") from None
+    finally:
+        del f.HOLLOWS[key]
+    light = room.simplify(used * 0.025)
+    room = light if e.quick or not surfacing.folded(light) else room
+    bits = [x for x in room.decompose() if x.volume() > (2 * used) ** 3]
+    if not bits:
+        raise Wrong(f"con una pared de {_mm(a.wall)} mm no queda hueco dentro.", "Usa una pared más fina.")
+    room = sum(bits[1:], start=bits[0])
+    mesh = room.to_mesh64()
+    inner = meshbody.build(room, np.zeros(len(mesh.tri_verts), np.int64), [meshbody.Patch("skin")], [(frozenset({f"{step}|new"}), (0,), None)], dict(shape.info))
+    out = meshbody.combine("cut", e.body, inner)
+    if out is None or out.shape is None:
+        raise Wrong("no queda pieza tras vaciarla.", "Usa una pared más fina.")
+    was, e.body = e.body.volume, out
+    spots = [np.asarray(x.to_mesh64().vert_properties, float)[:, :3] for x in bits]
+    if any(all(((p - spot) @ normal).max() <= 0 for spot, normal in planes) for p in spots):  # Un hueco que no asoma por ninguna cara abierta
+        e.notes.append("El hueco ha quedado cerrado por dentro: con resina o polvo no se podría vaciar. Ábrelo con open, o hazle un agujero con hole.")
+    if len(bits) > 1:
+        e.notes.append(f"Salen {len(bits)} huecos separados: entre ellos la pieza es más estrecha que dos paredes.")
+    return f"Vacía con pared de {_mm(a.wall)} mm: ahorra el {round(100 * (1 - out.volume / was))} % del volumen"
+
+
+__all__ = ["cell_of", "entry_for", "hollow", "solidify"]

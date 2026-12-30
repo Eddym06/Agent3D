@@ -10,7 +10,16 @@ import { NeedSlicer, PrinterField } from "./Printer";
 import { chosenOption, duration, explore, GOALS, include, included, inPlastic, loadOptions, openOption, type Option, quiet, setSetup, usePrint } from "./state";
 import "./print.css";
 
-export const BestPanel = () => <NeedSlicer><Best /></NeedSlicer>;
+export const BestPanel = () => <><EmptyBed /><NeedSlicer><Best /></NeedSlicer></>;
+
+/** Aunque falte el laminador: si no, se ve una cama vacía sin saber por qué. */
+function EmptyBed() {
+  const empty = useStore(() => included().length === 0 && inPlastic().length > 0);
+  return empty && <>
+    <p className="muted">{t("print.emptyBed")}</p>
+    <Button onClick={() => void include(inPlastic(), "add")}>{t("print.inPlastic")}</Button>
+  </>;
+}
 
 function Best() {
   const { setup, found, option } = usePrint(), [busy, setBusy] = useState(false), chosen = useStore(chosenOption);
@@ -33,10 +42,6 @@ function Best() {
         <NumberInput id={id} value={setup.hours || null} min={0} max={1000} step={0.5} digits={1} unit="h" empty={t("print.noLimit")} onCommit={(hours) => setSetup({ hours })} />
       )}</Field>
       <Button variant={found?.options.length && !found.stale ? "default" : "primary"} icon={MagnifyingGlass} busy={busy} disabled={!setup.printer || !any} onClick={() => void go()}>{t(found?.options.length ? "print.findAgain" : "print.find")}</Button>
-      {!any && inPlastic().length > 0 && <>
-        <p className="muted">{t("print.emptyBed")}</p>
-        <Button onClick={() => void include(inPlastic(), "add")}>{t("print.inPlastic")}</Button>
-      </>}
       {any && !found?.options.length && <p className="muted">{t("print.findHint")}</p>}
       {found && found.options.length > 0 && <>
         {found.stale && <p className="print-stale">{t("print.optionsStale")}</p>}

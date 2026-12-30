@@ -100,6 +100,10 @@ def chamfer(e: Engine, step: str, a: Any) -> str:
     BLOCK + "hueco = hollow 2 mm open pie.top", {"new": "las caras de dentro"})
 def hollow(e: Engine, step: str, a: Any) -> str:
     e.need("hollow")
+    if e.body.mesh:
+        from .sculpt import hollow as clay_hollow
+
+        return clay_hollow(e, step, a)
     if len(e.body.shape.solids()) != 1:
         raise Wrong("solo se puede vaciar una pieza de un cuerpo.")
     faces, job = e.faces(a.open) if a.open else [], None

@@ -12,6 +12,7 @@ import tempfile
 import time
 import uuid
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
@@ -58,6 +59,9 @@ _EXT: dict[str, dict[str, type]] = {
     "verify": {"accepted": dict}, "cnc": {"marks": list}, "panels": {"items": list}, "notes": {"then": dict, "suggestions": list}, "cables": {"assumed_radius": list},
     "importer": {"sources": dict, "up": dict}, "gestures": {"steps": dict, "library": dict},
 }
+
+
+ANOTHER = "Prueba con una copia anterior o vuelve a importar el STEP."
 
 
 def mend_ext(doc: Document) -> list[str]:
@@ -380,9 +384,12 @@ class Project:
             document=doc,
             view=self.session.model_dump(exclude={"selection"}),
         )
-        path.parent.mkdir(parents=True, exist_ok=True)
         # Se escribe aparte y se renombra: un fallo a medias nunca daña el archivo anterior.
-        fd, tmp = tempfile.mkstemp(suffix=".tmp", dir=path.parent)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(suffix=".tmp", dir=path.parent)
+        except OSError as exc:
+            raise _unwritten(path, exc) from exc
         try:
             with os.fdopen(fd, "wb") as raw, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
                 z.writestr("manifest.json", manifest.model_dump_json(indent=1))
@@ -402,8 +409,10 @@ class Project:
                 for name, data in self.results.items():
                     z.writestr(f"resultados/{name}", data)
             os.replace(tmp, path)
-        except BaseException:
+        except BaseException as exc:
             Path(tmp).unlink(missing_ok=True)
+            if isinstance(exc, OSError):  # Disco lleno, archivo abierto en otro programa, sin permiso
+                raise _unwritten(path, exc) from exc
             raise
         self.path = path
         self.saved_revision = self.revision
@@ -414,9 +423,10 @@ class Project:
         try:
             with zipfile.ZipFile(path) as z:
                 return cls._load(z, path)
-        except zipfile.BadZipFile as exc:
-            raise A3DError("a3d_corrupt", "El archivo no es un proyecto .a3d válido o está dañado.",
-                           hint="Prueba con una copia anterior o vuelve a importar el STEP.") from exc
+        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as exc:
+            raise A3DError("a3d_corrupt", "El archivo no es un proyecto .a3d válido o está dañado.", hint=ANOTHER) from exc
+        except OSError as exc:
+            raise A3DError("a3d_unreadable", f"No se puede leer «{path.name}»: {exc.strerror or exc}.", hint="Mira si lo tiene abierto otro programa o si falta permiso, y repite.") from exc
 
     @classmethod
     def _load(cls, z: zipfile.ZipFile, path: Path) -> Project:
@@ -430,7 +440,7 @@ class Project:
                                details={"entry": i.filename[:200]})
             names.add(i.filename)
         if "manifest.json" not in names:
-            raise A3DError("a3d_corrupt", "Falta manifest.json dentro del proyecto.")
+            raise A3DError("a3d_corrupt", "Falta manifest.json dentro del proyecto.", hint=ANOTHER)
         try:
             data = json.loads(z.read("manifest.json"))
             version = data.get("version") if isinstance(data, dict) else None
@@ -439,7 +449,7 @@ class Project:
                                hint="Actualiza Agent3D para abrirlo.")
             manifest = Manifest.model_validate(data)
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise A3DError("a3d_corrupt", "manifest.json no se puede leer.") from exc
+            raise A3DError("a3d_corrupt", "manifest.json no se puede leer.", hint=ANOTHER) from exc
         except ValidationError as exc:
             raise A3DError("a3d_invalid", "manifest.json no cumple el formato.",
                            details=[{"at": ".".join(map(str, e["loc"])), "error": e["msg"]} for e in exc.errors()[:20]]) from exc
@@ -449,11 +459,18 @@ class Project:
         for key, m in default_materials().items():
             doc.materials.setdefault(key, m)  # Los que se añadieron al catálogo después de guardarlo
         project = cls()
-        try:
-            stored = {n: json.loads(z.read(n)) for n in sorted(names) if n.startswith("versiones/")}
-            old = {k: Geometry.model_validate(g) for k, g in stored.pop("versiones/geometrias.json", {}).items()}
-        except (ValueError, AttributeError) as exc:
-            raise A3DError("a3d_invalid", "Las versiones guardadas no cumplen el formato.", details=str(exc)[:500]) from exc
+        # Una versión antigua o un resultado estropeados no impiden abrir el diseño: se dejan fuera y se dice cuáles.
+        stored, old = {}, {}
+        for n in sorted(names):
+            if not n.startswith("versiones/"):
+                continue
+            try:
+                if n == "versiones/geometrias.json":
+                    old = {k: Geometry.model_validate(g) for k, g in json.loads(z.read(n)).items()}
+                else:
+                    stored[n] = json.loads(z.read(n))
+            except (ValueError, AttributeError, zipfile.BadZipFile, zlib.error, EOFError):
+                damaged.append(n)
         every = {**old, **doc.geometries}
         for gid, meta in every.items():
             if gid != meta.id:
@@ -464,7 +481,7 @@ class Project:
                 every[gid] = project.geometry.add_mesh(MeshData.decode(z.read(f"mallas/{gid}.a3dm")), meta=meta)
         if exact := {k: g for k, g in every.items() if g.source == "brep"}:
             if "geometria.step" not in names:
-                raise A3DError("a3d_corrupt", "Falta geometria.step dentro del proyecto.")
+                raise A3DError("a3d_corrupt", "Falta geometria.step dentro del proyecto.", hint=ANOTHER)
             step = z.read("geometria.step")
             with tempfile.TemporaryDirectory() as tmp:
                 file = Path(tmp) / "g.step"
@@ -480,19 +497,22 @@ class Project:
             for gid, meta in exact.items():
                 every[gid] = project.geometry.add(_detach(shapes[gid]), meta=meta)
         doc.geometries = {k: every[k] for k in doc.geometries}
-        try:
-            for data in stored.values():
+        for n, data in stored.items():
+            try:
                 ids = data.pop("geometries")
                 version = Version.model_validate(data)
                 version.document.geometries = {k: every[k] for k in ids}
                 check_document(version.document)
                 project.versions[version.id] = version
-        except (ValueError, KeyError, TypeError, AttributeError, A3DError) as exc:
-            raise A3DError("a3d_invalid", "Las versiones guardadas no cumplen el formato.", details=str(exc)[:500]) from exc
+            except (ValueError, KeyError, TypeError, AttributeError, A3DError):
+                damaged.append(n)
         project.versions = dict(sorted(project.versions.items(), key=lambda kv: kv[1].created))
         for name in names:
             if name.startswith("resultados/"):
-                project.results[name.removeprefix("resultados/")] = z.read(name)
+                try:
+                    project.results[name.removeprefix("resultados/")] = z.read(name)
+                except (zipfile.BadZipFile, zlib.error, EOFError):
+                    damaged.append(name)
         project.document = doc
         project.damaged = damaged
         project._touched = bool(damaged)
@@ -502,6 +522,11 @@ class Project:
             project.session = Session()  # La vista es prescindible: se abre con la predeterminada.
         project.path = path
         return project
+
+
+def _unwritten(path: Path, exc: OSError) -> A3DError:
+    return A3DError("save_failed", f"No se pudo guardar «{path.name[:80]}»: {exc.strerror or exc}.", status=409,
+                    hint="Tu trabajo sigue abierto. Prueba con otro nombre o en otra carpeta, y mira si queda sitio en el disco o si otro programa tiene abierto el archivo.")
 
 
 def _detach(shape: Shape) -> Shape:

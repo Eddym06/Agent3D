@@ -8,6 +8,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 
 ### Diseñar y armar
 - **ForgeDown**, el lenguaje de diseño propio: piezas y conjuntos en texto, con caras con nombre, engranajes, chapa, esculpido, tornillería y reglas que se comprueban solas ([forgedown](forgedown/README.md)).
+- **Esculpido:** los retoques se pueden poner sobre la piel («delante, al 70 % del largo») y siguen a la forma si cambia; las piezas esculpidas se vacían con la pared pedida, y las aristas vivas y los cantos salen limpios. Ejemplo: `examples/forgedown/empunadura.forge`.
 - **Entrada:** STEP con su JSON, STL, 3MF, URDF, SolidWorks (`cad.convert`) y placas de KiCad. **Salida:** STEP, STL, 3MF, DXF y SVG ([exportar.md](exportar.md)).
 - **Retoques y recetas** sobre un STEP: agujeros, redondeos, mover caras, partir con pasadores, roscas, texto. Si llega otra versión del STEP se conservan o se repiten.
 - Juntas, medidas, notas con dibujo, versiones, cables que no atraviesan piezas, choques y recorridos.
@@ -34,6 +35,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio, que se ofrece al volver.
 - **Instalador de Windows** en un solo archivo, sin firmar.
 - **Licencia** AGPL-3.0, con créditos en el botón pequeño de arriba a la derecha ([NOTICE.md](../NOTICE.md)).
+- **Corte:** los componentes se ven rellenos y rayados, sin interior ([caps.ts](../frontend/src/plugins/viewer/caps.ts)). Una prueba recorre toda la biblioteca, también lo que se añada.
 
 ## Comprobado con cifras
 
@@ -53,7 +55,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 | Conversión de SolidWorks | Su ejemplo `weldingrobot` | 14 de 14 piezas en su sitio y la misma masa |
 | Circuitos de placas | ngspice | En [simulacion-pcb.md](simulacion-pcb.md) |
 
-- **Velocidad:** 165 fps con 200 piezas y 1,1 millones de triángulos. Crear un conjunto de 80 piezas con `clear` tarda unos 25 s.
+- **Velocidad:** 165 fps con 200 piezas y 1,1 millones de triángulos. Crear un conjunto de 80 piezas con `clear` tarda unos 25 s. Primera física de la dirección Ackermann: de 75 a 8 s.
 - **IA sin contexto:** con solo la skill y las herramientas completó 13 encargos, y en otra ronda 10 de 12; lo que falló se corrigió. Un pedal de SolidWorks de 29 piezas lo revisó y documentó DeepSeek por 0,11 $.
 - **Pantalla frente a datos:** los textos de los bancos se compararon con lo que da cada comando y coinciden ([auditoría](reports/auditoria-2026-12.md)).
 - Instalación desde cero siguiendo el README, en Linux.
@@ -72,7 +74,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Avisos en inglés:** se traducen los textos del servidor. Los nombres de materiales y las fichas de componentes siguen en español, y un aviso nuevo sale en español hasta añadirlo con `scripts/avisos.py`.
 - Entre piezas unidas por una junta no se calcula el choque: si se atraviesan, sale un aviso y la simulación sigue.
 - La física en vivo supone los rozamientos y piezas rígidas. Un motor en modo posición cede si la carga es grande.
-- La primera simulación de un conjunto tarda de 15 a 25 s: calcula las formas de choque y las guarda.
+- La primera simulación de un conjunto calcula las formas de choque y las guarda: 8 s en uno de 65 piezas. Son aproximadas: salen por capas, con hasta un 16 % de volumen de más o de menos por pieza.
 - Pandeo lineal: una pieza real pandea antes. Calor solo en su estado final, sin radiación y con el aire como dato.
 - La fatiga es un orden de magnitud con curvas de otros. El ventilador no entra en la deformación: no hay medidas.
 - La cama de impresión se supone la que suele traer cada impresora. En Creality K1, Ender-3 V3 y Prusa MK4S hay medidas estimadas.

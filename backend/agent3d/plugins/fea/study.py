@@ -327,8 +327,9 @@ class DeleteParams(Params):
 @command("fea.delete_study", "Borrar estudio de resistencia", kind="edit")
 def delete(ctx: Context, p: DeleteParams) -> dict[str, Any]:
     """Borra un estudio con sus fijaciones y cargas. Se puede deshacer; sus resultados guardados no se tocan."""
-    get_study(ctx, p.study)
     every = studies(ctx.doc)
+    if p.study not in every:
+        raise NotFound("study", p.study, list(every))
     del every[p.study]
     save(ctx.doc, every)
     activate(ctx, next(reversed(every), None), result=None)

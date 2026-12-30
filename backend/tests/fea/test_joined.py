@@ -93,6 +93,20 @@ def test_it_says_when_nothing_touches_and_what_it_cannot_do(rt, run, add, face):
     assert info.error["code"] == "study_joined"
 
 
+def test_refining_always_gives_the_same_mesh(rt, tmp_path):
+    """Al afinar una zona, Gmsh se caía a veces y otras daba una malla distinta: el mismo estudio, dos resultados."""
+    from agent3d.core.jobs import JobContext, JobInfo
+    from agent3d.plugins.fea import mesh, tools
+
+    gmsh, _ = tools.require(rt.home)
+    job = JobContext(rt.jobs, JobInfo(id="job_prueba", command="prueba", title="prueba", status="running", created=0, actor="human"))
+    geo, sizes = rt.project.geometry.add(Pos(0, 0, -6) * Cylinder(12, 12), "plano"), set()
+    for i in range(8):
+        (place := tmp_path / str(i)).mkdir()
+        sizes.add(len(mesh.tetrahedralize(gmsh.path, rt.project.geometry, geo, "normal", place, job, size=3, refine=[mesh.Refine(np.array([[0.0, 0, 0]]), 0.5, 2.5)]).nodes))
+    assert len(sizes) == 1
+
+
 def test_a_ball_on_a_plate_presses_like_hertz(rt, tmp_path):
     """Media bola de 10 mm de radio contra un plano, 200 N, módulo 1000 MPa: huella de 6,14 mm², 48,9 MPa en el centro y 0,195 mm de acercamiento."""
     from agent3d.core.jobs import JobContext, JobInfo

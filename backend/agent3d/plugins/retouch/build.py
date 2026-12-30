@@ -209,6 +209,7 @@ def _boolean(op: str, shape: Any, tools: list[Any], fuzzy: float) -> Shape | Non
         job = MODES[op]()
         job.SetArguments(args)
         job.SetTools(others)
+        job.SetRunParallel(True)  # Reparte el trabajo por dentro; el resultado es el mismo, cara por cara
         if fuzzy:
             job.SetFuzzyValue(fuzzy)
         job.Build()

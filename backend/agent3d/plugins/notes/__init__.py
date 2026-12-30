@@ -364,7 +364,7 @@ def image(nid: str, request: Request) -> Response:
     note = _get(project.document, nid)
     raw = project.results.get((note.view.capture if note.view else None) or "")
     if not raw:
-        raise NotFound("captura", nid)
+        raise NotFound("capture", nid)
     return Response(raw, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 

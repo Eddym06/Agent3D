@@ -15,8 +15,17 @@ export const demoItem = (id: string | null): DemoItem | null => (id ? (useStore.
 let from = "assemble";
 useStore.subscribe((s, p) => { const old = p.session?.mode; if (s.session?.mode === "demo" && old && old !== "demo") from = old; });
 
-export async function openDemo(fresh = false, place?: string) {
+/** Se salió de la demo, o se abrió otro proyecto, antes de que estuviera lista: la que se preparaba ya no vale. */
+let dropped = false;
+function dropStarting() {
+  if (!get().busy || dropped) return;
+  dropped = true;
+  void run("motion.live_control", { action: "stop" }, { quiet: true });
+}
+
+export async function openDemo(fresh = false, place?: string): Promise<void> {
   if (get().busy) return;
+  dropped = false;
   set({ busy: true, failed: false });
   try {
     const r = await runJob<{ id: string }>("scenes.demo", { language: getLocale(), fresh, place });
@@ -24,10 +33,11 @@ export async function openDemo(fresh = false, place?: string) {
     else if (!useLive.getState().id) void run("motion.live_control", { action: "stop" }, { quiet: true }); // Se fue antes de que estuviera lista
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;
-    set({ failed: true });
+    if (e.error.code !== "live_replaced" && !dropped) set({ failed: true });
   } finally {
     set({ busy: false });
   }
+  if (dropped && demoHere() && !useLive.getState().id) await openDemo(); // Volvió mientras se detenía
 }
 
 /** Al entrar: si ya hay una en marcha, por ejemplo la que abrió la IA, se mira esa. */
@@ -40,6 +50,7 @@ export async function enterDemo() {
 
 export function leaveDemo() {
   const { id } = useLive.getState();
+  dropStarting();
   closeLive();
   if (id) void run("motion.live_control", { action: "stop" }, { quiet: true });
   set({ id: null, pressing: null, failed: false, holding: false });
@@ -62,7 +73,7 @@ export const togglePlay = () => run("scenes.demo_press", { play: !useLive.getSta
 export const resetDemo = () => run("motion.live_control", { action: "reset" });
 
 export function onDemoEvent(e: Event) {
-  if (e.type === "project.opened") { set({ id: null, pressing: null, dragged: false, failed: false }); if (demoHere()) void enterDemo(); }
+  if (e.type === "project.opened") { set({ id: null, pressing: null, dragged: false, failed: false }); dropped = true; if (demoHere()) void enterDemo(); }
   else if (e.type === "motion.live" && demoHere()) {
     const { live, reason } = e.data as { live: string | null; reason?: string };
     if (live) connect();

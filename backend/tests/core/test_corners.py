@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -91,6 +93,47 @@ def test_a_file_with_damaged_plugin_data_opens_and_says_what_was_lost(rt, run, t
     for name in ("fea.list_studies", "checks.list", "scenes.list", "print.parts"):
         run(name)
     assert rt.project.dirty and "damaged" not in run("project.open", path=good, discard=True)
+
+
+def test_a_spoiled_result_or_version_does_not_lock_the_whole_design(rt, run):
+    """Un byte cambiado en un resultado de simulación, que se puede repetir, impedía abrir el proyecto entero."""
+    run("forge.create", source=PLATE)
+    run("versions.save", name="una")
+    rt.project.results["fea/res_x"] = os.urandom(4000)
+    good = run("project.save")["path"]
+    raw = bytearray(Path(good).read_bytes())
+    lost = []
+    with zipfile.ZipFile(good) as z:
+        for i in z.infolist():
+            if i.filename.startswith("resultados/") or i.filename.startswith("versiones/v_"):
+                at = i.header_offset + 30 + len(i.filename) + i.compress_size // 2
+                raw[at:at + 20] = bytes(b ^ 0xFF for b in raw[at:at + 20])
+                lost.append(i.filename)
+    bad = rt.home / "proyectos" / "tocado.a3d"
+    bad.write_bytes(raw)
+    out = run("project.open", path=str(bad))
+    assert len(lost) >= 2 and sorted(out["damaged"]) == sorted(lost) and out["parts"] == 1
+    assert rt.project.dirty and "fea/res_x" not in rt.project.results
+
+
+def test_a_save_that_fails_says_why_and_keeps_the_work(rt, run, monkeypatch):
+    run("forge.create", source=PLATE)
+    first = run("project.save", path="buena.a3d")["path"]
+    for name in ("caja:1.a3d", "¿cuál?.a3d", "a\0b.a3d"):
+        error = rt.bus.execute("project.save", {"path": name}).error
+        assert error["code"] == "file_name" and error["hint"]
+    if os.name == "nt":
+        assert rt.bus.execute("project.save", {"path": "x" * 300 + ".a3d"}).error["code"] == "save_failed"
+
+    def full(*args):
+        raise OSError(28, "No space left on device")
+
+    before = Path(first).read_bytes()
+    run("project.rename", name="Otra")
+    monkeypatch.setattr("agent3d.core.project.os.replace", full)
+    error = rt.bus.execute("project.save", {}).error
+    assert error["code"] == "save_failed" and "sigue abierto" in error["hint"]
+    assert rt.project.dirty and Path(first).read_bytes() == before and not list(Path(first).parent.glob("*.tmp"))
 
 
 class _Late(Params):

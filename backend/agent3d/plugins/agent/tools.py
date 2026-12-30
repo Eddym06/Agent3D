@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import difflib
 import io
 import json
 import re
@@ -302,6 +303,30 @@ def _fail(code: str, message: str, hint: str, **details: Any) -> dict[str, Any]:
     return {"ok": False, "error": {"code": code, "message": message, "hint": hint, "details": details or None}, "images": []}
 
 
+# Verbos que otros programas usan para lo mismo.
+SAME = {"add": "create", "new": "create", "make": "create", "remove": "delete", "erase": "delete", "change": "update", "modify": "update", "camera": "look", "play": "press", "solve": "run", "simulate": "start"}
+
+
+def _meant(tool: str, action: str = "") -> str:
+    """Lo más parecido a lo que se pidió, ya escrito como se llama. Vacío si nada se parece."""
+    def close(word: str, names: set[str]) -> float:
+        return max(difflib.SequenceMatcher(None, word, n).ratio() for n in names)
+
+    words = [w for w in re.split(r"[^a-z0-9]+", tool.lower()) if w]
+    verbs = [w for w in re.split(r"[^a-z0-9]+", action.lower()) if w]
+    scores: dict[str, float] = {}
+    for spec in agent_specs() if words or verbs else ():
+        at, do = ALIASES.get(spec.name, ("", ""))
+        names = {*re.split(r"[._]", spec.name), *filter(None, f"{at}_{do}".split("_"))}
+        place = sum(max(close(w, names), close(SAME.get(w, w), names)) > 0.8 for w in words) / max(len(words), 1)
+        verb = sum(max(close(w, names), 0.95 * close(SAME.get(w, w), names)) for w in verbs) / max(len(verbs), 1)
+        if place >= 0.5 and (not verbs or verb > 0.75):  # Sin acertar el verbo, sugerir otra opción cualquiera solo despista
+            scores[called(spec.name)] = place + verb + 0.1 * (at == tool) - 0.01 * len(names)
+    best = sorted(scores, key=lambda way: (-scores[way], way))[:3]
+    best = [way for way in best if scores[way] > scores[best[0]] - 0.15]
+    return f"¿Querías {' o '.join(best)}? " if best else ""
+
+
 def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) -> dict[str, Any]:
     """Traduce una herramienta a su comando, lo ejecuta y, si se pidió, añade la imagen."""
     args = dict(arguments)
@@ -312,6 +337,8 @@ def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) ->
     if name in GROUPS:
         actions = GROUPS[name][1]
         action = args.pop("do", None)
+        if action is not None and not isinstance(action, str):
+            return _fail("params_invalid", f"`do` es una sola opción de {name}, escrita como texto.", "Para hacer varias cosas en una llamada usa batch.", do=list(actions))
         if action == "help":
             wanted = args.get("of")
             chosen = {a: c for a, c in actions.items() if wanted in (None, a)}
@@ -322,13 +349,16 @@ def _dispatch(rt: Runtime, name: str, arguments: dict[str, Any], wait: float) ->
                 texts = {a: {"text": t, "params": tool_schema(registry.get(chosen[a]))["properties"]} for a, t in texts.items()}
             return {"ok": True, "result": {"help": texts}, "images": []}
         if action not in actions:
-            return _fail("params_invalid", f"{name} necesita `do` con una de sus opciones.", "Elige una de details.do.", do=list(actions))
+            said = f"{name} no tiene la opción «{action}»." if action else f"{name} necesita `do` con una de sus opciones."
+            return _fail("params_invalid", said, f"{_meant(name, action or '')}Sus opciones: {', '.join(actions)}.", do=list(actions))
         name = actions[action]
     elif args.get("do") == "help":  # Las que van sueltas no llevan `do`, pero pedir ayuda así tiene que funcionar.
         spec = next((s for s in agent_specs() if name in (s.name, s.tool_name)), None)
         if spec:
             return {"ok": True, "result": {"help": {"text": describe(spec), "params": tool_schema(spec)["properties"]}}, "images": []}
     out = _call(rt, name, args, wait)
+    if not out["ok"] and out["error"]["code"] == "command_not_found":
+        out["error"]["hint"] = f"{_meant(name, str(args.get('do') or ''))}Usa uno de los nombres de details.tools."
     if not out["ok"] and out["error"]["code"] == "params_invalid":
         # La IA no ve el esquema por HTTP: aquí van los campos que hay, y dónde se explican.
         spec = next((s for s in agent_specs() if name in (s.name, s.tool_name)), None)
@@ -378,9 +408,11 @@ def _batch(rt: Runtime, arguments: dict[str, Any], wait: float) -> dict[str, Any
                                                          "details": {"step": n, "results": done, "error": error.get("details")}}}
 
     for n, step in enumerate(steps, 1):
-        name = step["tool"]
-        args = dict(step.get("args") or {})
-        command = GROUPS[name][1].get(args.get("do", ""), "") if name in GROUPS else name
+        name, args = step["tool"], step.get("args") or {}
+        if not isinstance(name, str) or not isinstance(args, dict):
+            return stop(n, {"code": "params_invalid", "message": "`tool` es un texto y `args` un objeto.", "hint": "Revisa la forma de `steps`.", "details": None})
+        args = dict(args)
+        command = GROUPS[name][1].get(str(args.get("do", "")), "") if name in GROUPS else name
         spec = next((s for s in agent_specs() if command in (s.name, s.tool_name)), None)
         if name == BATCH or (spec and spec.confirm):
             return stop(n, {"code": "params_invalid", "message": f"{name} no puede ir dentro de {BATCH}.", "hint": "Llámala sola.", "details": None})

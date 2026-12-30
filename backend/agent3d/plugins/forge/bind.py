@@ -207,6 +207,27 @@ def widths(x: Any) -> tuple[float, ...]:
     return tuple(size(v) for v in rows)
 
 
+def shares(x: Any) -> tuple[float, ...]:
+    """Partes de un largo: 0 es un extremo y 1, el otro."""
+    rows = x if isinstance(x, list) else [x]
+    out = tuple(number(v) for v in rows)
+    if not 1 <= len(out) <= 60 or any(not 0 <= v <= 1 for v in out):
+        raise Wrong("aquí va una parte del largo, de 0 a 1, o una lista.", "El 71 % se escribe 0.71.")
+    return out
+
+
+def ovals(x: Any) -> tuple[tuple[float, ...], ...]:
+    if not isinstance(x, list) or not 2 <= len(x) <= 60:
+        raise Wrong("aquí van de 2 a 60 óvalos [altura, ancho x, ancho y].")
+    out = [tuple(length(v) for v in _list(p, (3, 5), "un óvalo [altura, ancho x, ancho y], o con su centro: [altura, ancho x, ancho y, x, y]")) for p in x]
+    for i, p in enumerate(out):
+        if min(p[1:3]) <= 0:
+            raise Wrong(f"el óvalo {i + 1} tiene un ancho que no es mayor que 0.")
+        if i and p[0] - out[i - 1][0] < 0.01:
+            raise Wrong(f"el óvalo {i + 1} no está más alto que el anterior.", "Van de abajo arriba.")
+    return tuple(out)
+
+
 def direction(x: Any) -> tuple[float, ...]:
     if isinstance(x, str) and x in WAYS:
         return WAYS[x]
@@ -370,7 +391,7 @@ def content(x: Any) -> str:
 CONVERT: dict[str, Callable[[Any], Any]] = {
     "length": length, "size": size, "angle": angle, "number": number, "count": count, "text": text, "content": content, "screw": screw, "bore": bore, "point": point, "vector": point, "place": place,
     "direction": direction, "outline": outline, "path": path, "spot": spot, "contour": contour,
-    "guides": guides, "levels": levels, "heights": heights, "widths": widths,
+    "guides": guides, "levels": levels, "heights": heights, "widths": widths, "shares": shares, "ovals": ovals,
     "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
 }
 SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours,

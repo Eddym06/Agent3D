@@ -118,6 +118,21 @@ def test_proposal_covers_everything_and_verifies(rt, run, work, sample):
     assert len(rt.project.document.steps) == {"prensa": 12, "biela": 7}[sample]
 
 
+def test_a_nut_is_screwed_along_its_axis_or_not_at_all(rt, work, add):
+    """Colgada bajo una tapa sale por abajo, por su eje; si algo se lo cierra solo cabe de lado, y eso no es atornillar."""
+    nut = Cylinder(3, 3) - Cylinder(1.5, 3)
+    add("p_lid", Box(80, 80, 4) - Cylinder(1.6, 4), name="Tapa")
+    add("p_nut", nut, pos=(0, 0, -3.5), name="Tuerca M3")
+    work("steps.propose")
+    step = next(s for s in rt.project.document.steps if s.parts == ["p_nut"])
+    assert step.action == "screw" and step.path[0].position[2] < 0 and not step.path[0].position[0]
+    add("p_floor", Pos(0, 0, -20) * Box(60, 60, 20), name="Base")
+    out = work("steps.propose")
+    step = next(s for s in rt.project.document.steps if s.parts == ["p_nut"])
+    said = next(s for s in out["steps"] if s["parts"] == ["p_nut"])["warnings"][0]
+    assert step.action == "place" and not step.turns and "de lado" in said and "«Base»" in said and "«Tapa»" in said
+
+
 def test_locked_parts_are_admitted(run, work, add):
     add("p_shell", Box(40, 40, 40) - Box(30, 30, 30), name="Caja cerrada")
     add("p_core", Box(20, 20, 20), name="Núcleo")
@@ -231,3 +246,18 @@ def test_a_shaft_still_frees_its_wheel(run, work, add):
     add("shaft", Cylinder(5, 44, rotation=(0, 90, 0)), name="Eje")
     out = work("steps.propose")
     assert not out["stuck"] and "Eje" in out["steps"][-1]["title"]
+
+
+def test_what_only_goes_in_together_is_built_on_the_table(rt, work, add):
+    """Un neumático encajado en su llanta y un tornillo que entra por debajo, donde luego está la base: por separado no salen."""
+    ring = lambda outer, inner, high: Cylinder(outer, high) - Cylinder(inner, high)  # noqa: E731
+    add("base", Pos(0, 0, -30) * Box(200, 200, 20), name="Base")
+    add("rim", Cylinder(20, 12) + Pos(0, 0, 7) * Cylinder(24, 2) + Pos(0, 0, -7) * Cylinder(24, 2) - Cylinder(3.2, 40), name="Llanta")
+    add("tire", ring(30, 20.2, 11), name="Neumático", material="tpu")
+    add("bolt", Pos(0, 0, 6) * Cylinder(3, 40) + Pos(0, 0, -16) * Cylinder(6, 5), name="Perno")
+    out = work("steps.propose")
+    steps = {s.id: s for s in rt.project.document.steps}
+    group = next(s for s in steps.values() if "conjunto" in s.title)
+    assert not out["stuck"] and sorted(x for s in steps.values() for x in s.parts) == ["base", "bolt", "rim", "tire"]
+    assert {"rim", "tire"} <= set(group.parts) and "en este orden" in group.description and "estirando" in group.description
+    assert not work("steps.verify")["colliding"]
