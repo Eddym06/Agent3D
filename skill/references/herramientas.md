@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 284 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 285 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2218,6 +2218,21 @@ El lenguaje ForgeDown en una página, o una operación con sus campos, caras y e
 
 `forge({"do": "learn"})`  
 `forge({"do": "learn", "topic": "hole"})`  
+
+### forge(do="lighten")
+*Aligerar una pieza* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Quita material donde casi no trabaja y calcula hasta dónde puede: agujerea paredes y adelgaza grosores mientras cumpla todos los requisitos. Hace falta uno de resistencia (checks) con su estudio. No toca las caras con carga o sujeción.
+
+- `part` (texto): Una pieza del diseño; vacío si solo hay uno
+- `only` (lista de texto): Medidas que puede adelgazar; vacío = las que son un grosor y tienen margen
+- `apply` (sí/no; por defecto `true`): false = solo di el arreglo
+- `minutes` (número; de 0.5 a 60; por defecto `8`)
+- `holes` (sí/no; por defecto `true`): false = sin agujeros, solo grosores
+- `rib` (número; de 1 a 50; por defecto `4`): mm de material que deja entre agujeros y hasta los bordes
+
+`forge({"do": "lighten"})`  
+`forge({"do": "lighten", "rib": 5, "apply": false})`  
 
 ### forge(do="read")
 *Leer un diseño* · consulta

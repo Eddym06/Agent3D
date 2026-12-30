@@ -17,6 +17,7 @@ Si es un aparato, o algo con varias piezas, empieza por [planear](planear.md): a
 7. Colócala con `parts_place(do="move")` y únela con `joints`.
 
 ## Cambiarla
+- Si falla, el error trae **todas** las líneas mal y su arreglo: corrígelas en una sola llamada.
 - Una medida: `forge(do="edit", part, params: {"ancho": 50})`.
 - En un conjunto grande con `clear` o `reach`, ajusta con `travels: false` y pasa el último cambio sin él.
 - Una línea: `edits: [{"old": "round 2 mm", "new": "round 3 mm"}]`, con el trozo exacto de `forge(do="read")`.

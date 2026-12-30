@@ -14,6 +14,9 @@
 
 Cuando ya sepas las caras, manda los pasos 3 a 7 juntos con `batch`; `"$1.id"` es el estudio recién creado.
 
+## Que pese menos
+Con el estudio hecho y un requisito `strength` en `checks`, `forge(do="lighten", part)` quita material donde casi no trabaja y calcula hasta dónde puede. No lo hagas a ojo. Escribe en el diseño una línea `aligerado = cut cylinder …`, que se puede cambiar. No mira el pandeo: en paredes altas y finas, repite `fea.buckling`. Con `apply: false` solo lo propone.
+
 ## Varias piezas que se tocan
 Cuando importa si una unión desliza, se abre o aprieta de más: `fea_study(do="create", part="p_a", joined=["p_b"], friction=0.2)`, hasta cuatro piezas además de la principal, con superficies exactas y modelo lineal.
 - Las caras de las otras se nombran `p_b:f_1a2b3c4d`. Se tocan las que están a menos de 0,3 mm; la posición es la dibujada.

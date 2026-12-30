@@ -215,6 +215,11 @@ class Lab:
         self.bias: dict[str, float] = {}  # De cada estudio, cuánto se pasa el borrador
         self.moving = False  # Recorrer clear y reach en la búsqueda
         self.tried = 0
+        self.source: str | None = None  # Otro texto, si no es el del proyecto
+
+    def use(self, source: str) -> None:
+        if source != self.source:
+            self.source, self.at = source, None
 
     def place(self, point: Point, travels: bool) -> str | None:
         """Pone esas medidas. Devuelve por qué no sale el diseño, si no sale."""
@@ -227,7 +232,7 @@ class Lab:
         self.tried += 1
         self.tick(f"Intento {self.tried}: " + (", ".join(f"{k} = {v:g}" if isinstance(v, (int, float)) else f"{k} = {v}" for k, v in point.items()) or "como está"))
         try:
-            self.told = self.ask("forge.edit", part=self.part, params={**self.first, **point}, travels=travels)
+            self.told = self.ask("forge.edit", part=self.part, params={**self.first, **point} or None, travels=travels, **({"source": self.source} if self.source else {"refresh": not self.first}))
         except A3DError as exc:
             self.at = None
             if exc.code == "bench_failed":

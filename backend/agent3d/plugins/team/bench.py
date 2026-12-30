@@ -88,6 +88,10 @@ class Bench:
             self.on = False
             raise A3DError("bench_failed", "Se perdió tu banco de pruebas.", hint="Vuelve a encender.") from exc
 
+    def fetch(self, path: str) -> bytes:
+        with urllib.request.urlopen(self.url + path, timeout=60) as r:  # noqa: S310
+            return bytes(r.read())
+
     def load(self) -> None:
         """Copia el proyecto tal como está ahora y lo abre en el banco."""
         with self.rt.bus.lock:

@@ -10,9 +10,12 @@ import base64
 import random
 import re
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Literal
 from weakref import WeakKeyDictionary
 
+import numpy as np
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
@@ -512,6 +515,23 @@ class FixParams(Params):
 def fix(ctx: Context, p: FixParams) -> dict[str, Any]:
     """Si fallan must, clear, reach o requisitos (checks), busca él solo el menor cambio de medidas con margen que los cumple sin estropear los demás,
     lo confirma y lo aplica en un paso que se deshace. Úsalo antes de tantear tú. `not_found` = no basta con medidas: cambia el diseño; `moves` dice qué hizo cada una."""
+    from . import fixing
+
+    with _copy(ctx, p, "reparar") as (lab, params, mine):
+        if extra := [x for x in p.only if x not in {y["name"] for y in params if "min" in y or "options" in y}]:
+            raise A3DError("param_unknown", f"Sin margen o no existe: {', '.join(extra)}.", status=422, hint="Dale uno: param ancho = 40 mm in 20..80.")
+        out = fixing.repair(lab, params, p.only)
+    status = out["status"]
+    said = {"nothing": "Todo lo que se pudo medir ya cumple.", "no_rules": "No hay nada que cumplir: escribe must en el diseño o requisitos con checks.add.", "no_ranges": "Ninguna medida tiene margen: dales uno (in a..b).",
+            "broken": "El diseño no se puede hacer ni como está.", "not_found": "Ninguna medida con margen lo arregla: hay que cambiar el diseño, o ampliar los márgenes."}
+    if status != "fixed":
+        return {**out, "applied": False, "note": "Se acabó el tiempo: dale más minutos o di qué medidas mover." if out.get("out_of_time") else said[status], "draft": True}
+    return _finish(ctx, p, mine, params, out, {"params": out["params"]})
+
+
+@contextmanager
+def _copy(ctx: Context, p: FixParams | LightenParams, name: str) -> Iterator[tuple[Any, list[dict[str, Any]], dict[str, Any]]]:
+    """Abre una copia del proyecto en otro proceso, con el diseño que toca. Deja en `p.part` cuál es."""
     from ..team.bench import Bench
     from . import fixing
 
@@ -524,7 +544,7 @@ def fix(ctx: Context, p: FixParams) -> dict[str, Any]:
     part, mine = _mine(ctx, p.part)
     if _drifted(ctx, mine) if mine.get("set") else part.geometry != mine["geometry"]:
         raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Ponlo al día con forge.edit y drift.")
-    project, bench, start = ctx.app.project, Bench(ctx.app, "reparar"), time.monotonic()
+    bench, start = Bench(ctx.app, name), time.monotonic()
 
     def tick(text: str) -> None:
         ctx.job.check()
@@ -532,33 +552,73 @@ def fix(ctx: Context, p: FixParams) -> dict[str, Any]:
 
     tick("Preparando una copia")
     params = _make(ctx, mine["source"], mine.get("original"), quick=True, bought=_bought(ctx, mine), travels=False).params
-    if extra := [x for x in p.only if x not in {y["name"] for y in params if "min" in y or "options" in y}]:
-        raise A3DError("param_unknown", f"Sin margen o no existe: {', '.join(extra)}.", status=422, hint="Dale uno: param ancho = 40 mm in 20..80.")
     try:
         bench.load()
         lab = fixing.Lab(lambda name, **k: bench.ask(name, k, ctx.job.check), p.part, time.monotonic() + p.minutes * 60, tick)
-        out = fixing.repair(lab, params, p.only)
+        lab.fetch = bench.fetch
+        yield lab, params, mine
     finally:
         bench.close()
-    status = out["status"]
-    said = {"nothing": "Todo lo que se pudo medir ya cumple.", "no_rules": "No hay nada que cumplir: escribe must en el diseño o requisitos con checks.add.", "no_ranges": "Ninguna medida tiene margen: dales uno (in a..b).",
-            "broken": "El diseño no se puede hacer ni como está.", "not_found": "Ninguna medida con margen lo arregla: hay que cambiar el diseño, o ampliar los márgenes."}
-    if status != "fixed":
-        return {**out, "applied": False, "note": "Se acabó el tiempo: dale más minutos o di qué medidas mover." if out.get("out_of_time") else said[status], "draft": True}
+
+
+def _finish(ctx: Context, p: FixParams | LightenParams, mine: dict[str, Any], params: list[dict[str, Any]], out: dict[str, Any], change: dict[str, Any]) -> dict[str, Any]:
+    """Cuenta qué cambia y, si se pidió, lo aplica en un solo paso, siempre que el diseño siga siendo el mismo."""
     was = {x["name"]: x for x in params}
     out["changed"] = [{"name": k, "label": was[k]["label"], "from": was[k]["value"], "to": v, "unit": was[k].get("unit", "")} for k, v in out["params"].items()]
     out |= {"applied": False, "draft": True, "note": "Comprobado en una copia con el cálculo completo. Es una estimación, no una prueba."}
     if p.apply:
         ctx.job.progress(0.98, "Aplicando")
         with ctx.app.bus.lock:
-            if ctx.app.project is not project or designs(project.document).get(p.part, {}).get("source") != mine["source"]:
-                raise A3DError("design_changed", "El diseño cambió mientras se buscaba el arreglo.", status=409, hint="Repite forge.fix.", details={"params": out["params"]})
-            done = ctx.app.bus.execute("forge.edit", {"part": p.part, "params": out["params"], "travels": False}, actor=ctx.actor)
+            if designs(ctx.app.project.document).get(p.part or "", {}).get("source") != mine["source"]:
+                raise A3DError("design_changed", "El diseño cambió mientras se buscaba.", status=409, hint="Repítelo.", details=change)
+            done = ctx.app.bus.execute("forge.edit", {"part": p.part, **{k: v for k, v in change.items() if v}, "travels": False}, actor=ctx.actor)
         if not done.ok:
-            raise A3DError("fix_not_applied", f"El arreglo no se pudo aplicar: {(done.error or {}).get('message', '')}", status=409, details={"params": out["params"]})
+            raise A3DError("fix_not_applied", f"El cambio no se pudo aplicar: {(done.error or {}).get('message', '')}", status=409, details=change)
         out["applied"] = True
         out["next"] = "Repite aquí checks.run y, si hay requisito de resistencia, fea.solve: lo medido en la copia no se guarda."
     return out
+
+
+class LightenParams(FixParams):
+    only: list[str] = Field([], description="Medidas que puede adelgazar; vacío = las que son un grosor y tienen margen")
+    holes: bool = Field(True, description="false = sin agujeros, solo grosores")
+    rib: float = Field(4, ge=1, le=50, description="mm de material que deja entre agujeros y hasta los bordes")
+    minutes: float = Field(8, ge=0.5, le=60)
+
+
+@command("forge.lighten", "Aligerar una pieza", kind="control", job=True, targets=lambda p: [p.part] if p.part else [], examples=[{}, {"rib": 5, "apply": False}])
+def lighten_(ctx: Context, p: LightenParams) -> dict[str, Any]:
+    """Quita material donde casi no trabaja y calcula hasta dónde puede: agujerea paredes y adelgaza grosores mientras cumpla todos los requisitos. Hace falta
+    uno de resistencia (checks) con su estudio. No toca las caras con carga o sujeción."""
+    from ..fea import results
+    from ..fea.study import studies
+    from . import lighten
+
+    with _copy(ctx, p, "aligerar") as (lab, params, mine):
+        every = studies(ctx.doc)
+        ours = {k: s for k, s in every.items() if s.part in ([p.part] if not mine.get("set") else assemblies.members(designs(ctx.doc), mine["set"]).values())}
+        ruled = {c["rule"]["study"] for c in lab.ask("checks.list")["checks"] if c["rule"]["kind"] == "strength" and c["rule"]["study"] in ours}
+        parts = {ours[k].part for k in ruled}
+        if len(parts) > 1 and p.part not in parts:
+            raise A3DError("which_part", "Hay estudios de varias piezas: di cuál se aligera.", status=422, hint=f"Una de {', '.join(sorted(parts))}.")
+        pid = p.part if p.part in parts else next(iter(parts), p.part)
+        piece, geo = designs(ctx.doc)[pid].get("piece"), ctx.geometry.meta(ctx.doc.parts[pid].geometry)
+        blocked = {f.split(":")[-1] for s in every.values() if s.part == pid or pid in s.joined for x in (*s.fixtures, *s.loads) for f in x.faces}
+
+        def field_of(study: str) -> tuple[Any, Any]:
+            rid = next(x["result"] for x in lab.ask("fea.list_results") if x["study"] == study and not x["stale"])
+            found = results.decode(lab.fetch(f"/api/x/fea/results/{rid}"))
+            return np.asarray(found.positions, float), found.fields["von_mises"]
+
+        out = lighten.reduce(lab, params, p.only, mine["source"], piece, geo, ctx.geometry.mesh(geo.id, "fine"), blocked, p.rib,
+                             p.holes and geo.source == "brep" and not (piece and ("." in piece or "[" in piece)), lambda k: k in ruled and ours[k].part == pid, field_of)
+    said = {"no_strength": "Falta saber qué aguanta: crea un estudio de resistencia de la pieza y un requisito con checks.add.", "failing": "Ahora mismo no cumple: arréglalo antes con forge.fix.",
+            "unknown": "No se pudo calcular su resistencia.", "broken": "El diseño no se puede hacer ni como está.", "out_of_time": "Se acabó el tiempo: dale más minutos.",
+            "not_found": "No se puede quitar nada sin dejar de cumplir, o no hay dónde: prueba un `rib` menor o da margen a sus grosores."}
+    if out["status"] != "lighter":
+        return {**out, "applied": False, "note": said[out["status"]], "draft": True}
+    source = out.pop("source")
+    return _finish(ctx, p, mine, params, out, {"params": out["params"], **({"source": source} if out["lines"] else {})})
 
 
 def syntax_unit(unit: str) -> Any:
