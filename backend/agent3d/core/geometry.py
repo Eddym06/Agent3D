@@ -361,6 +361,9 @@ class GeometryStore:
                 com = tuple(sum(c[k] * v for v, c in masses) / volume for k in range(3))
             else:
                 com = _vec(box.center())
+            better = shape.__dict__.get("_a3d_volume")  # Quien la hizo ya la midió con más cuidado: con caras de spline, el cálculo rápido se aparta
+            if better is not None and better[0] is shape.wrapped and volume > 0:
+                volume = better[1]
             if meta:
                 gid = meta.id
             else:

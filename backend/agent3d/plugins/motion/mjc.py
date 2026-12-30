@@ -455,7 +455,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     axles = {frozenset((mech.body_of[e.joint.parent], mech.body_of[e.joint.child])): e.joint for e in mech.tree if e.joint.type == "revolute"}
     rings: dict[tuple[str, str], np.ndarray] = {}  # la misma pieza se compara con todas las del otro cuerpo
     of = np.array([mech.body_of[p] for p in pids], int)
-    whole = np.array([mech.component[b] for b in of.tolist()])
+    whole = np.array([mech.component[b] for b in of.tolist()], int)
     one, two = np.triu_indices(len(pids), 1)
     away = of[one] != of[two]
     if skip:
@@ -467,7 +467,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     lows, highs = (np.array([boxes[p][k] for p in pids]).reshape(-1, 3) for k in (0, 1))
     linked = whole[one] == whole[two]
     near = (lows[one] - CAPTURE <= highs[two]).all(axis=1) & (lows[two] - CAPTURE <= highs[one]).all(axis=1) & linked
-    swept, geared = np.array([sweeps[p] is not None for p in pids]), np.isin(ties, keyed(meshed))
+    swept, geared = np.array([sweeps[p] is not None for p in pids], bool), np.isin(ties, keyed(meshed))
     # En un conjunto de cientos casi ninguna pareja necesita mirarse de cerca: solo las de un mismo mecanismo que se tocan o que giran sobre un eje.
     dropped, apart = np.zeros(len(one), bool), {}
     for t in np.flatnonzero(geared | near | (swept[one] & swept[two]) | np.isin(ties, keyed(axles))).tolist():
@@ -513,7 +513,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     meets = sizes[one] * sizes[two]
     for t, never in apart.items():
         meets[t] -= int(never.sum())
-    exact = np.array([prism_error[p] is not None for p in pids])
+    exact = np.array([prism_error[p] is not None for p in pids], bool)
     # Entre piezas sueltas, sin los agujeros por los que la otra no cabe.
     light = np.zeros(len(one), bool)
     plain = [plains.get(doc.parts[p].geometry) for p in pids]

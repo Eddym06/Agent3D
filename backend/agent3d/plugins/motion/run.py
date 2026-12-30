@@ -187,10 +187,9 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son
     las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia:
     para dejar las piezas donde acabaron usa motion.apply. Para ver cómo evoluciona un dato, motion.get_series.
-    `ignored_contacts` cuenta las parejas que ya se tocan en su junta (un eje en su agujero): las guía la
-    junta y no se les calcula choque. `contact_error_mm` es lo que se apartan como mucho las formas de choque prismáticas
-    (mm) y `approximate_contacts` nombra las piezas que siguen con CoACD, sin esa cota. Es una estimación con cuerpos
-    rígidos: orienta el diseño, no lo certifica."""
+    `ignored_contacts`: parejas que ya se tocan en su junta (un eje en su agujero); las guía la junta. `contact_error_mm` es
+    lo que se apartan como mucho las formas de choque exactas y `approximate_contacts`, las piezas sin esa cota. `teeth`:
+    lo que aguantan los dientes de cada acople. Son cuerpos rígidos: orienta el diseño, no lo certifica."""
     doc, store, job = ctx.doc, ctx.geometry, ctx.job
     project = ctx.app.project
     if not doc.parts:
