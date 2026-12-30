@@ -2283,6 +2283,11 @@ def _apart(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bo
         return False
     if travel.mesh_gap(travel.placed_objects([a, b], np.array([ma, mb]))) <= 2 * (a.error + b.error):
         return False
+    return _outside(a, b, ma, mb)
+
+
+def _outside(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> bool:
+    """Si ninguna de las dos, que no se tocan, está dentro de la otra."""
     into = np.linalg.inv(mb) @ ma
     back = np.linalg.inv(into)
     p, q = into[:3, :3] @ a.vertices[0] + into[:3, 3], back[:3, :3] @ b.vertices[0] + back[:3, 3]
@@ -2337,7 +2342,11 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
             pair = (id(pieces[i].body.shape), id(pieces[j].body.shape), np.round(np.linalg.inv(pieces[i].matrix) @ pieces[j].matrix, 9).tobytes())
             if FREE.get(pair):
                 continue
-            if _touching(mesh_of(i), mesh_of(j), pieces[i].matrix, pieces[j].matrix) and nothing_shared(world_shape(i), world_shape(j)):
+            fine = travel.fine_mesh_of(pieces[i].body.shape), travel.fine_mesh_of(pieces[j].body.shape)
+            if _apart(*fine, pieces[i].matrix, pieces[j].matrix):  # Una holgura de décimas, como la de dos engranajes, se ve con unas mallas más finas
+                FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
+                continue
+            if _touching(*fine, pieces[i].matrix, pieces[j].matrix) and nothing_shared(world_shape(i), world_shape(j)):
                 FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
                 continue
             got = combine("keep", Body(world_shape(i)), Body(world_shape(j)), (size_of(i), size_of(j)))

@@ -15,7 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from build123d import Axis, Edge, Face, Plane, Solid, Vector, Wire
+from build123d import Axis, Edge, Face, Location, Plane, Shape, Solid, Vector, Wire
+from nanocct.BRepBuilderAPI import BRepBuilderAPI_Sewing
 
 from ...retouch import solid
 from ...retouch.build import _boolean
@@ -207,18 +208,51 @@ def outline(wheel: Wheel) -> Wire:
     return Wire(edges)
 
 
-def _raise(wire: Wire, high: float, direction: int, helix: float, radius: float, double: bool) -> Any:
-    """El contorno levantado. Con `helix` (grados en el radio `radius`, positivo a derechas) gira al subir; `double` vuelve a mitad de altura."""
-    face = Face(wire)
-    face = face if face.normal_at().Z > 0 else -face
+def _sewn(faces: list[Any]) -> Any:
+    """Un sólido con esas caras, cosidas por sus bordes comunes. Construir así una rueda cuesta una fracción de cortarla o sumarla."""
+    job = BRepBuilderAPI_Sewing(1e-5)
+    for f in faces:
+        job.Add(f.wrapped)
+    job.Perform()
+    shell = Shape.cast(job.SewedShape())
+    if job.NbFreeEdges() or len(shell.shells()) != 1 or len(shell.faces()) != len(faces):
+        raise ValueError("las caras no cierran")
+    body = Solid(shell.shells()[0])
+    return body if body.volume > 0 else Solid(shell.shells()[0].wrapped.Reversed())
+
+
+def _raise(wire: Wire, high: float, direction: int, helix: float, radius: float, double: bool, round_: float | None = None, outside: bool = False) -> Any:
+    """El contorno levantado. Con `helix` (grados en el radio `radius`, positivo a derechas) gira al subir; `double` vuelve a mitad de altura.
+    `round_` es el radio de un cilindro del mismo eje: un agujero o, con `outside`, la pared de fuera y entonces el contorno es el hueco."""
+    circle = Wire([Edge.make_circle(round_)]) if round_ is not None else None
+
+    def flat(outline: Wire, ring: Wire | None) -> Any:
+        if ring is None:
+            return Face(outline)
+        return Face(ring, [outline]) if outside else Face(outline, [ring])
+
     if abs(helix) < 1e-9:
-        return Solid.extrude(face, Vector(0, 0, direction * high))
+        face = flat(wire, circle)
+        return Solid.extrude(face if face.normal_at().Z > 0 else -face, Vector(0, 0, direction * high))
+    face = Face(wire)
     part = high / 2 if double else high
     turn = math.degrees(part * math.tan(math.radians(helix)) / radius)
-    body = Solid.extrude_linear_with_rotation(face, (0, 0, 0), (0, 0, direction * part), turn)
+    body = Solid.extrude_linear_with_rotation(face if face.normal_at().Z > 0 else -face, (0, 0, 0), (0, 0, direction * part), turn)
+    if not double and round_ is None:
+        return body
+    ends = {round(abs(float(f.center().Z)) / part): f for f in body.faces() if f.geom_type.name == "PLANE"}
+    flanks = [f for f in body.faces() if f.geom_type.name != "PLANE"]
+    if len(ends) != 2:
+        raise ValueError("faltan las caras de los extremos")
     if double:
-        body = solid.fuse(body, body.mirror(Plane.XY.offset(direction * part)))
-    return body
+        middle = Plane.XY.offset(direction * part)
+        flanks += [f.mirror(middle) for f in flanks]
+        ends[1] = ends[0].mirror(middle)
+    if circle is not None:
+        bar = Solid.make_cylinder(round_, high, Plane((0, 0, min(0.0, direction * high))))
+        flanks += [f for f in bar.faces() if f.geom_type.name == "CYLINDER"]
+        ends = {k: flat(f.outer_wire(), circle.moved(Location((0, 0, f.center().Z)))) for k, f in ends.items()}
+    return _sewn([*flanks, *ends.values()])
 
 
 def _helix(angle: float) -> None:
@@ -230,10 +264,7 @@ def body_of(wheel: Wheel, high: float, direction: int, bore: float | None, helix
     """La rueda levantada `high` mm hacia `direction` (1 o −1), con su agujero, si lo lleva."""
     wire = outline(wheel)
     try:
-        body = _raise(wire, high, direction, helix, wheel.pitch, double)
-        if bore is not None:
-            low = min(0.0, direction * high) - 1.0
-            body = solid.cut(body, Solid.make_cylinder(bore / 2, high + 2.0, Plane((0, 0, low))))
+        body = _raise(wire, high, direction, helix, wheel.pitch, double, bore / 2 if bore is not None else None)
     except Exception as exc:
         raise Wrong("ese engranaje no da un sólido sano.", "Revisa el módulo, los dientes, el ángulo de presión y la holgura.") from exc
     if not solid._ok(body):
@@ -311,14 +342,10 @@ def ring_outline(crown: Ring) -> Wire:
 
 
 def crown_body(crown: Ring, high: float, direction: int, helix: float = 0.0, double: bool = False) -> Any:
-    """La corona levantada `high` mm hacia `direction`: un disco fuera y el hueco dentado quitado de dentro."""
+    """La corona levantada `high` mm hacia `direction`: redonda por fuera y dentada por dentro."""
     wire = ring_outline(crown)
     try:
-        if abs(helix) < 1e-9:
-            hole = _raise(wire, high + 2.0, 1, 0.0, crown.pitch, False).moved(Plane((0, 0, min(0.0, direction * high) - 1.0)).location)
-        else:  # Sin sobrante: el giro empieza en la base, como el del piñón
-            hole = _raise(wire, high, direction, helix, crown.pitch, double)
-        body = solid.cut(Solid.make_cylinder(crown.outer / 2, high, Plane((0, 0, min(0.0, direction * high)))), hole)
+        body = _raise(wire, high, direction, helix, crown.pitch, double, crown.outer / 2, True)
     except Exception as exc:
         raise Wrong("esa corona no da un sólido sano.", "Revisa el módulo, los dientes, el ángulo de presión y la holgura.") from exc
     if not solid._ok(body):
@@ -516,13 +543,21 @@ def _bottom(spot: Callable[[float, float], Vector], root: float, low: float) -> 
 
 def cone_body(c: Cone, bore: float | None) -> Any:
     try:
-        points = [Vector(r, 0, z) for r, z in _blank(c)]
-        body = Solid.revolve(Face(Wire.make_polygon(points, close=True)), 360.0, Axis.Z)
-        if bore is not None:
-            body = solid.cut(body, Solid.make_cylinder(bore / 2, points[-1].Z + 2.0, Plane((0, 0, -1.0))))
+        # Una sola porción, de medio diente a medio diente, con su hueco. Las demás son la misma girada: se cosen y se quitan las juntas.
+        hollow = 0.0 if bore is None else bore / 2
+        points = [Vector(max(r, hollow), 0, z) for r, z in _blank(c)]
+        step = 360.0 / c.teeth
+        slice_ = Solid.revolve(Face(Wire.make_polygon(points, close=True)), step, Axis.Z)
         # Un hueco es una pirámide con la punta en el vértice: basta una regla entre dos cortes semejantes
         tool = Solid.loft([_gap_wire(c, (c.length - c.width) * 0.6), _gap_wire(c, c.length * 1.35)], True)
-        body = _boolean("cut", body, [tool.rotate(Axis.Z, math.degrees((i + 0.5) * 2 * math.pi / c.teeth)) for i in range(c.teeth)], 0.0)
+        slice_ = _boolean("cut", slice_, [tool.rotate(Axis.Z, step / 2)], 0.0)
+        faces = []
+        for f in slice_.faces():
+            q = f.center()
+            if f.geom_type.name == "PLANE" and abs(f.normal_at().Z) < 1e-6 and min(abs(q.Y), abs(q.Y * math.cos(math.radians(step)) - q.X * math.sin(math.radians(step)))) < 1e-6:
+                continue
+            faces.append(f)
+        body = solid._tidy(_sewn([f.rotate(Axis.Z, i * step) for i in range(c.teeth) for f in faces]))
         found = body.solids()
         if len(found) != 1:
             raise ValueError(f"{len(found)} trozos")

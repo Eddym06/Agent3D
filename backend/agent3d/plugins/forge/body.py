@@ -14,9 +14,6 @@ from typing import Any
 import numpy as np
 from build123d import Face, Shape
 from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
-from nanocct.BRepGProp import BRepGProp
-from nanocct.GProp import GProp_GProps
-from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from nanocct.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
 from ..retouch import build, solid
@@ -29,37 +26,14 @@ class Root:
     faces: tuple[Any, ...]  # Las caras de ahora. Puede haber varias (una ranura la partió) o ninguna (desapareció)
 
 
-SMOOTH = {"PLANE", "CYLINDER", "CONE", "SPHERE", "TORUS"}
 
 
-def _once(what: str, shape: Any, run: Callable[[Any], Any]) -> Any:
-    """Lo que se mide de una forma, una sola vez. Vale mientras la forma sea la misma; una copia movida se vuelve a medir."""
-    known = shape.__dict__.get(what)
-    if known is None or known[0] is not shape.wrapped:
-        known = shape.__dict__[what] = (shape.wrapped, run(shape))
-    return known[1]
+sound = solid._ok  # Si es un sólido sano, con volumen
 
 
-def sound(shape: Any) -> bool:
-    """Si es un sólido sano, con volumen."""
-    return shape is not None and bool(_once("_a3d_ok", shape, solid._ok))
-
-
-def volume(shape: Any) -> float:
-    """El volumen de una forma."""
-    return shape.volume if hasattr(shape, "manifold") else _once("_a3d_volume", shape, _volume)
-
-
-def _volume(shape: Any) -> float:
-    """Con caras de spline recortadas el cálculo rápido se va hasta un 3 %: ahí se usa el preciso, más lento."""
-    if all(f.geom_type.name in SMOOTH for f in shape.faces()):
-        return solid.volume(shape)
-    total = 0.0
-    for piece in shape.solids():
-        props = GProp_GProps()
-        BRepGProp.VolumeProperties_s(piece.wrapped, props, 1e-6)
-        total += props.Mass()
-    return float(total)
+def volume(shape: Any, near: Iterable[Any] = ()) -> float:
+    """El volumen de una forma. `near` son las formas de las que sale: lo que aportan las caras que siguen igual no se vuelve a sumar."""
+    return shape.volume if hasattr(shape, "manifold") else solid.measured(shape, near)
 
 
 @dataclass(frozen=True)
@@ -187,7 +161,10 @@ def tidy(body: Body) -> Body:
     try:
         u = ShapeUpgrade_UnifySameDomain(body.shape.wrapped, True, True, False)
         u.Build()
+        if u.Shape().IsSame(body.shape.wrapped):
+            return body  # No había nada que unir: vale lo que ya se midió
         shape = Shape.cast(u.Shape())
+        volume(shape, (body.shape,))
         return Body(shape, follow(body.roots, shape, u.History()), body.sheet) if sound(shape) else body
     except Exception:
         return body
@@ -202,26 +179,15 @@ def combine(op: str, a: Body, b: Body, sizes: tuple[float, float] | None = None)
     (had, extra), close = sizes or (a.volume, b.volume), 1e-4
     for fuzzy in (0.0, 1e-4, 1e-3):
         try:
-            args, tools = ShapeList(), ShapeList()
-            args.Append(a.shape.wrapped)
-            tools.Append(b.shape.wrapped)
-            job = build.MODES[op]()
-            job.SetArguments(args)
-            job.SetTools(tools)
-            job.SetRunParallel(True)
-            if fuzzy:
-                job.SetFuzzyValue(fuzzy)
-            job.Build()
-            if not job.IsDone() or job.HasErrors():
+            run = build.crossed(a.shape, [b.shape], fuzzy)
+            job, check = (run(op), run("cut" if op == "keep" else "keep", False)) if run is not None else (None, None)
+            if job is None or check is None:
                 continue
-            shape = Shape.cast(job.Shape())
+            shape, other = Shape.cast(job.Shape()), Shape.cast(check.Shape())
         except Exception:
             continue
-        got = volume(shape)
-        other = build._boolean("cut" if op == "keep" else "keep", a.shape, [b.shape], fuzzy)
-        if other is None:
-            continue
-        rest = volume(other)
+        near = (a.shape, b.shape)
+        got, rest = volume(shape, near), volume(other, near)
         want = {"add": had + extra - rest, "cut": had - rest, "keep": had - rest}[op]
         if abs(got - want) >= close * (had + (0 if op == "keep" else extra)):
             continue
@@ -245,6 +211,10 @@ def moved(body: Body, t: Any) -> Body:
     """Copia trasladada, girada o reflejada, con los mismos nombres."""
     job = BRepBuilderAPI_Transform(body.shape.wrapped, t, True)
     shape = Shape.cast(job.Shape())
+    if abs(abs(t.ScaleFactor()) - 1) < 1e-12:  # Mover, girar o reflejar no cambia ni el volumen ni si está sana
+        for what in ("_a3d_ok", "_a3d_volume"):
+            if (got := solid.known(what, body.shape)) is not None:
+                solid.once(what, shape, lambda _, got=got: got)
     now = {f: f for f in shape.faces()}
     m = np.array([[t.Value(i, j) for j in range(1, 5)] for i in range(1, 4)])
     roots = []

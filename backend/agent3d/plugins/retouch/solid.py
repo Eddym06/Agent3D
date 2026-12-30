@@ -22,15 +22,19 @@ from nanocct.BRepAlgoAPI import (
 from nanocct.BRepCheck import BRepCheck_Analyzer
 from nanocct.BRepClass3d import BRepClass3d_SolidClassifier
 from nanocct.BRepFilletAPI import BRepFilletAPI_MakeChamfer, BRepFilletAPI_MakeFillet
+from nanocct.BRepGProp import BRepGProp_Domain, BRepGProp_Face, BRepGProp_Vinert
 from nanocct.BRepTools import BRepTools
 from nanocct.gp import gp_Pnt
 from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from nanocct.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
-from nanocct.TopAbs import TopAbs_State
+from nanocct.TopAbs import TopAbs_Orientation, TopAbs_State
 
 from ...core.errors import A3DError
 from ...core.models import Geometry
+from . import screwthread
 
+SMOOTH = {"PLANE", "CYLINDER", "CONE", "SPHERE", "TORUS"}
+ORIGIN = gp_Pnt(0.0, 0.0, 0.0)
 NEAR = 1e-3  # mm a los que dos cotas son la misma
 
 
@@ -46,8 +50,55 @@ def volume(shape: Shape) -> float:
     return float(sum(s.volume for s in shape.solids()))
 
 
+def once(what: str, shape: Any, run: Callable[[Any], Any]) -> Any:
+    """Lo que se mide de una forma, una sola vez. Vale mientras la forma sea la misma; una copia movida se vuelve a medir."""
+    known = shape.__dict__.get(what)
+    if known is None or known[0] is not shape.wrapped:
+        known = shape.__dict__[what] = (shape.wrapped, run(shape))
+    return known[1]
+
+
+def known(what: str, shape: Any) -> Any:
+    """Lo que `once` ya midió de una forma, o None."""
+    got = shape.__dict__.get(what)
+    return got[1] if got is not None and got[0] is shape.wrapped else None
+
+
+def measured(shape: Any, near: Iterable[Any] = ()) -> float:
+    """El volumen, con el cuidado que pidan sus caras. `near`, las formas de las que sale."""
+    return once("_a3d_volume", shape, lambda s: _volume(s, near))
+
+
+def _volume(shape: Any, near: Iterable[Any] = ()) -> float:
+    """La suma de lo que aporta cada cara respecto del origen, que es como lo calcula el núcleo. Con caras de spline recortadas el cálculo rápido se va
+    hasta un 3 %: ahí se usa el preciso, más lento. Lo de cada cara se guarda con la forma: en una operación casi todas siguen siendo las mismas."""
+    pieces = [s.faces() for s in shape.solids()]
+    fine = any(f.geom_type.name not in SMOOTH for faces in pieces for f in faces)
+    before = [got[1] for x in near if (got := known("_a3d_shares", x)) is not None and got[0] == fine]
+    shares: dict[Any, float] = {}
+    total = 0.0
+    for faces in pieces:
+        for f in faces:
+            way = -1.0 if f.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED else 1.0
+            share = next((got for x in before if (got := x.get(f)) is not None), None)
+            if share is None:
+                surface = BRepGProp_Face()
+                surface.Load(f.wrapped)
+                edges = BRepGProp_Domain(f.wrapped)
+                share = way * (BRepGProp_Vinert(surface, edges, ORIGIN, 1e-6) if fine else BRepGProp_Vinert(surface, edges, ORIGIN)).Mass()
+            shares[f] = share
+            total += way * share
+    once("_a3d_shares", shape, lambda _: (fine, shares))
+    return float(total)
+
+
 def _ok(shape: Shape | None) -> bool:
-    return shape is not None and bool(shape.solids()) and volume(shape) > 1e-6 and BRepCheck_Analyzer(shape.wrapped).IsValid()
+    """Si es un sólido sano, con volumen. Se mira una vez por forma, con sus caras repartidas entre los núcleos."""
+    if shape is None:
+        return False
+    if hasattr(shape, "manifold"):
+        return bool(shape.solids()) and volume(shape) > 1e-6
+    return bool(once("_a3d_ok", shape, lambda s: bool(s.solids()) and measured(s) > 1e-6 and BRepCheck_Analyzer(s.wrapped, True, True).IsValid()))
 
 
 def _failed(what: str, hint: str, **details: Any) -> A3DError:
@@ -77,6 +128,10 @@ def _tidy(shape: Shape | None) -> Shape | None:
 
 def cut(a: Shape, b: Shape) -> Shape | None:
     return _bool(BRepAlgoAPI_Cut, a, b)
+
+
+def common(a: Shape, b: Shape) -> Shape | None:
+    return _bool(BRepAlgoAPI_Common, a, b)
 
 
 def fuse(a: Shape, b: Shape) -> Shape | None:
@@ -449,6 +504,8 @@ def thread(shape: Shape, origin: np.ndarray, axis: np.ndarray, a: float, b: floa
     if core <= 0.2 or top - core < 0.05 * pitch:
         raise A3DError("thread_mismatch", "Ese diámetro no deja sitio para la rosca con ese paso.", status=422)
     base = Plane(origin=tuple(origin + axis * a), z_dir=tuple(axis))
+    if (made := screwthread.carve(shape, base, long, half, core, top, pitch, inner)) is not None and _ok(made[0]) and abs(volume(made[0]) - made[1]) < 1e-5 * made[1]:
+        return made[0]
     slope, t = math.tan(math.radians(30)), pitch / 16
     # Volumen del filete entre el núcleo y la cresta: su ancho a cada radio, a lo largo de la hélice.
     radii = np.linspace(core, top, 201)
