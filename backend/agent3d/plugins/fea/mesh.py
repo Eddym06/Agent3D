@@ -260,6 +260,37 @@ def _mesh_error(code: str, message: str, hint: str, **details: Any) -> A3DError:
     return A3DError(code, message, status=422, hint=hint, details=details or None)
 
 
+def _without_slivers(nodes: np.ndarray, tris: np.ndarray, owner: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Quita los triángulos sin área que deja un taladro al cortar una piel esculpida. Los de lado nulo desaparecen al juntar sus dos vértices. Uno con los
+    tres en línea tapa una arista: se quita dando la vuelta a su lado largo con el vecino, y así la superficie sigue cerrada."""
+    keep = (tris[:, 0] != tris[:, 1]) & (tris[:, 1] != tris[:, 2]) & (tris[:, 0] != tris[:, 2])
+    tris, owner = tris[keep].copy(), owner[keep].copy()
+    for _ in range(12):
+        p = nodes[tris]
+        side = np.linalg.norm(p[:, [1, 2, 0]] - p, axis=2)
+        area = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2
+        flat = np.flatnonzero(2 * area <= 1e-7 * side.max(axis=1) ** 2)
+        if not len(flat):
+            break
+        at = {(int(t[k]), int(t[(k + 1) % 3])): i for i, t in enumerate(tris) for k in range(3)}
+        touched: set[int] = set()
+        for i in flat.tolist():
+            k = int(side[i].argmax())
+            a, b, c = (int(tris[i][(k + j) % 3]) for j in range(3))
+            j = at.get((b, a))
+            if j is None or i in touched or j in touched or j == i:
+                continue
+            d = next(int(x) for x in tris[j] if x not in (a, b))
+            touched |= {i, j}
+            if d == c or (c, d) in at or (d, c) in at:
+                continue
+            tris[i], tris[j] = (c, a, d), (c, d, b)
+            owner[i] = owner[j]
+        if not touched:
+            break
+    return nodes, tris, owner
+
+
 def _build_surface(geo: Geometry, data: MeshData) -> MeshSurface:
     ids = [str(f.id) for f in geo.faces]
     raw_ranges = list(data.faces)
@@ -301,13 +332,9 @@ def _build_surface(geo: Geometry, data: MeshData) -> MeshSurface:
     _, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     nodes = pos[first]
     tris = inverse[tris_raw].reshape(-1, 3).astype(np.int64)
-    if ((tris[:, 0] == tris[:, 1]) | (tris[:, 1] == tris[:, 2]) | (tris[:, 0] == tris[:, 2])).any():
-        raise _mesh_error("mesh_invalid", "La malla tiene triángulos sin área (vértices repetidos).",
-                          "Repara la malla en tu programa de origen o impórtala en STEP.")
-    area = _tri_measure(nodes, tris)[0]
-    if (area <= 0).any() or not np.isfinite(area).all():
-        raise _mesh_error("mesh_invalid", "La malla tiene triángulos sin área.",
-                          "Repara la malla en tu programa de origen o impórtala en STEP.")
+    nodes, tris, owner = _without_slivers(nodes, tris, owner)
+    if lost := [ids[i] for i in range(len(ids)) if not (owner == i).any()]:
+        raise _mesh_error("mesh_invalid", f"Hay zonas tan finas que no tienen superficie: {', '.join(lost[:5])}.", "Repara la malla en tu programa de origen o impórtala en STEP.")
     volume = _signed_volume(nodes, tris)
     if abs(volume) < 1e-12 * span**3:
         raise _mesh_error("mesh_open", "La malla no encierra un volumen claro.",

@@ -28,7 +28,7 @@ from ..motion.simulate import header as run_header
 from . import fast, modal, solver, tools
 from . import mesh as msh
 from .run import Quality, _mesh, _sig, prepare, simple
-from .study import Study, layer_normal, material_of, studies, to_part, usable
+from .study import Study, layer_normal, material_of, spot_key, studies, to_part, usable
 
 NEAR_PERCENT = 20.0  # una fuente «cae cerca» de un modo si está a menos de este porcentaje
 
@@ -474,7 +474,7 @@ def _motion_analysis(doc: Document, part: Part, run_id: str, app: Any) -> tuple[
 
 def _design_key(doc: Document, part: Part, study: Study | None, free: bool, masses: list[Any],
                 density: float | None, material: Material | None) -> str:
-    fixtures = [] if free or study is None else sorted((f.kind, tuple(sorted(f.faces))) for f in study.fixtures)
+    fixtures = [] if free or study is None else sorted((f.kind, tuple(sorted(f.faces)), *spot_key(f)) for f in study.fixtures)
     mass_rows = []
     for item in masses:
         if isinstance(item, dict):

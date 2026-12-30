@@ -187,6 +187,11 @@ def _missing(doc: Document, rule: Any) -> str | None:
     return None
 
 
+def _counts(row: dict[str, Any]) -> bool:
+    """Vale para contestar. Una pieza de malla siempre sale como borrador, porque su forma es aproximada, pero con calidad normal su cifra sirve."""
+    return not row["draft"] or row.get("quality") in ("normal", "fine")
+
+
 def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
     """Los que se contestan al momento."""
     store = ctx.app.project.geometry
@@ -207,20 +212,20 @@ def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
     study = studies(doc)[rule.study]
     every = [r for r in listing(ctx.app) if r["study"] == study.id]
     done = [r for r in every if r.get("kind", "stress") == "stress"]
-    good = next((r for r in done if not r["stale"] and not r["draft"]), None)
+    good = next((r for r in done if not r["stale"] and _counts(r)), None)
     if good is None:
         why = "Solo hay un borrador: calcula con calidad normal." if any(not r["stale"] for r in done) else "El último cálculo es de antes del cambio: vuelve a calcular." if done else "Todavía no se ha calculado."
         return _answer("unknown", why, needs="fea.solve", study=study.id)
     if good["factor"] is None:
         return _answer("unknown", "El material no tiene un límite con el que comparar.", study=study.id)
     weak, soft = good["factor"] < rule.min_factor, rule.max_move_mm is not None and good["max_displacement"] > rule.max_move_mm
-    bends = next((r["load_factor"] for r in every if r.get("kind") == "buckling" and not r["stale"] and not r["draft"] and r.get("load_factor")), None)
+    bends = next((r["load_factor"] for r in every if r.get("kind") == "buckling" and not r["stale"] and _counts(r) and r.get("load_factor")), None)
     if bends is not None and bends < rule.min_factor and not weak:
         return _answer("fail", f"Factor {_mm(good['factor'])}, pero se doblaría de lado con {_mm(bends)} veces la carga. Es una estimación, no una prueba.",
                        value=bends, limit=rule.min_factor, unit="", study=study.id, result=good["result"], estimate=True)
     if bends is None and not weak and not soft and good.get("may_buckle_at", math.inf) < rule.min_factor:
         return _answer("unknown", f"Factor {_mm(good['factor'])}, pero es fina y va comprimida: podría doblarse de lado antes. Calcula el pandeo.", needs="fea.buckling", study=study.id)
-    return _answer("fail" if weak or soft else "pass", f"Factor {_mm(good['factor'])}, se mueve {_mm(good['max_displacement'])} mm. Es una estimación, no una prueba.",
+    return _answer("fail" if weak or soft else "pass", f"Factor {_mm(good['factor'])}, se mueve {_mm(good['max_displacement'])} mm. {'Con la forma aproximada por una malla: es' if good['draft'] else 'Es'} una estimación, no una prueba.",
                    value=good["factor"], limit=rule.min_factor, unit="", study=study.id, result=good["result"], estimate=True)
 
 

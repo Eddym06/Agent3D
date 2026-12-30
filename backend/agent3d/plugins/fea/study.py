@@ -29,6 +29,7 @@ class Fixture(Model):
     name: str
     kind: Literal["fixed", "slide"] = Field("fixed", description="fixed = no se mueve nada; slide = solo se bloquea la dirección perpendicular a la cara")
     faces: list[str]
+    near: tuple[float, float, float, float] | None = Field(None, description="Solo la parte de la cara a menos de r de un punto: [x, y, z, r], coordenadas de la pieza")
 
 
 class Load(Model):
@@ -41,6 +42,7 @@ class Load(Model):
     value: float = Field(description="N, MPa, N·m o mm")
     direction: Vec3 | None = Field(None, description="Unitario, coordenadas de la pieza. Sin dirección en la presión")
     way: str | None = Field(None, description="Cómo se pidió: x, -z, push…")
+    near: tuple[float, float, float, float] | None = Field(None, description="Como en Fixture")
 
 
 class Study(Model):
@@ -126,6 +128,19 @@ def lost_faces(doc: Document, study: Study) -> list[str]:
 
 def to_part(part: Part, v: Vec3 | np.ndarray) -> np.ndarray:
     return rotation(part.pose.quat).T @ np.asarray(v, float)
+
+
+def spot_key(item: Fixture | Load) -> tuple[Any, ...]:
+    """Lo que añade a la clave de un resultado una condición puesta solo en una zona. Sin zona, nada: los resultados de antes siguen valiendo."""
+    return (tuple(round(v, 4) for v in item.near),) if item.near else ()
+
+
+def _near(study: Study, part: Part, kind: str, near: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    if study.joined or kind == "clamp":
+        raise A3DError("params_invalid", "`near` vale con una pieza sola y sin aprietes.", status=422, hint="Elige caras enteras.")
+    if near[3] <= 0:
+        raise A3DError("params_invalid", "El radio de `near` tiene que ser mayor que cero.", status=422, hint="Escribe [x, y, z, radio], en mm.")
+    return (*to_part(part, np.array(near[:3]) - np.array(part.pose.position)).tolist(), near[3])
 
 
 def to_world(part: Part, v: Vec3 | np.ndarray) -> np.ndarray:
@@ -341,6 +356,7 @@ class FixtureParams(Params):
     fixture: str | None = Field(None, description="Id de una fijación que se quiere cambiar; vacío = añadir otra")
     faces: list[str] | None = Field(None, description="Ids de cara; de otra pieza junta, «pieza:cara». Obligatorio al añadir")
     kind: Literal["fixed", "slide"] | None = Field(None, description="fixed = no se mueve nada; slide = apoyada: resbala, pero no entra ni sale (en un agujero, gira y desliza)")
+    near: tuple[float, float, float, float] | None = Field(None, description="[x, y, z, radio] en el mundo: solo esa zona de las caras, como donde apoya una correa")
     name: str | None = Field(None, max_length=120)
 
 
@@ -381,6 +397,10 @@ def set_fixture(ctx: Context, p: FixtureParams) -> dict[str, Any]:
         label = p.name or _name("Fijación" if kind == "fixed" else "Apoyo", [f.name for f in study.fixtures])
         item = Fixture(id=new_id("fx"), name=label, kind=kind, faces=_faces(ctx, study, p.faces))
         study.fixtures = [*study.fixtures, item]
+    if p.near:
+        item.near = _near(study, ctx.part(study.part), item.kind, p.near)
+    elif p.faces is not None:
+        item.near = None
     _store(ctx, study)
     return {"fixture": item.model_dump(), "missing": describe(ctx.doc, study)["missing"]}
 
@@ -395,6 +415,7 @@ class LoadParams(Params):
     direction: Annotated[Way | Vec3 | None, BeforeValidator(lambda v: v.removeprefix("+") if isinstance(v, str) else v)] = Field(
         None, description="Hacia dónde, en el mundo de ahora: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando. "
         "En un par, el eje de giro (mano derecha)")
+    near: tuple[float, float, float, float] | None = Field(None, description="[x, y, z, radio] en el mundo: solo esa zona de las caras")
     name: str | None = Field(None, max_length=120)
 
 
@@ -429,6 +450,10 @@ def set_load(ctx: Context, p: LoadParams) -> dict[str, Any]:
             raise A3DError("params_invalid", "Una carga de cero no hace nada.", hint="Bórrala con fea.remove_condition.")
         item.value = p.value
     item.name = p.name or item.name
+    if p.near:
+        item.near = _near(study, part, kind, p.near)
+    elif p.faces is not None or kind == "clamp":
+        item.near = None
     if kind == "move" and study.joined:
         raise A3DError("params_invalid", "Mover una cara solo se calcula con una pieza sola.", hint="Con varias, usa una fuerza.")
     if kind == "clamp":

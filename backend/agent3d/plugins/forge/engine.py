@@ -988,6 +988,9 @@ class _PieceState:
     out: PieceOut
     scope: Scope
     placed: bool = True
+    # Desde dónde cuenta `turn` si se coloca otra rueda en esta. Al engranar, la pieza gira sola unos grados para que sus dientes entren: eso no se cuenta,
+    # y así un tren de ruedas sale recto.
+    zero: np.ndarray | None = None
 
 
 @dataclass
@@ -1216,6 +1219,24 @@ def _cone_matrix(a: GearOut, b_: GearOut, g_a: np.ndarray, turn: float) -> tuple
     return _rigid(np.column_stack((x_b, np.cross(z_b, x_b), z_b)), apex - z_b * cb.apex), psi
 
 
+def _zero_angle(ref: _GearRef) -> float:
+    """Dónde cae, en los ejes de esa rueda, la dirección desde la que cuenta `turn`. En radianes."""
+    zero = ref.state.zero
+    if zero is None:
+        return 0.0
+    turned = (ref.state.out.matrix @ _gear_frame(ref.gear, ref.text))[:3, :3].T @ zero
+    return math.atan2(float(turned[1]), float(turned[0])) if math.hypot(turned[0], turned[1]) > 0.5 else 0.0
+
+
+def _next_zero(ref: _GearRef, kind: str) -> np.ndarray | None:
+    """La misma dirección, para la rueda que se engrana en esa."""
+    if ref.gear.kind not in ("wheel", "ring") or kind not in ("wheel", "ring"):
+        return None
+    if ref.state.zero is not None:
+        return ref.state.zero
+    return (ref.state.out.matrix @ _gear_frame(ref.gear, ref.text))[:3, 0]
+
+
 def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float) -> tuple[np.ndarray, float, float]:
     """Coloca la pieza B para que `gear_b` engrane con el engranaje de `ref_a`. Devuelve la matriz, la distancia entre ejes y el giro relativo."""
     gear_a = ref_a.gear
@@ -1227,8 +1248,8 @@ def _mesh_matrix(ref_a: _GearRef, gear_b: GearOut, piece_b: str, turn_deg: float
     f_a, f_b = _gear_frame(gear_a, ref_a.text), _gear_frame(gear_b, f"{piece_b}.{gear_b.step}")
     g_a = ref_a.state.out.matrix @ f_a
     origin_a, rot_a = g_a[:3, 3], g_a[:3, :3]
-    turn = math.radians(turn_deg)
     x_a, y_a, z_a = rot_a[:, 0], rot_a[:, 1], rot_a[:, 2]
+    turn = math.radians(turn_deg) + (_zero_angle(ref_a) if gear_a.kind in ("wheel", "ring") else 0.0)
     direction = x_a * math.cos(turn) + y_a * math.sin(turn)
     if gear_a.kind == "cone":
         g_b, psi = _cone_matrix(gear_a, gear_b, g_a, turn)
@@ -1634,6 +1655,7 @@ def _apply_mesh(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, piec
     matrix, distance, phase = _mesh_matrix(ref_a, gear_b, target, turn_deg)
     proto = piece_sources[target]
     state = _piece_state_with_gear(target, proto, matrix)
+    state.zero = _next_zero(ref_a, gear_b.kind)
     states[target] = state
     copies_by_source.setdefault(target, []).append([state])
     used_names.add(target)
@@ -1655,6 +1677,7 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
         raise Wrong(f"la pieza «{target}» ya está colocada.", "Cada pieza va en un solo sitio. Para más copias usa «as nombre» o una lista de puntos en at.")
     lift = float(vals["lift"])
     mats: list[np.ndarray] = []
+    zero: np.ndarray | None = None
     if vals["on_gear"] is not None:
         if any(vals[k] is not None for k in ("on", "on_axis", "at", "dir")):
             raise Wrong("«on gear» no va con on, on axis, at ni dir.", "Solo lleva on gear pieza.paso, with si hace falta, y turn.")
@@ -1670,6 +1693,7 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
         gear_b = _gear_on(temp, vals["with_gear"], scope, target)
         matrix, distance, phase = _mesh_matrix(ref_a, gear_b, target, float(vals["turn"]))
         mats.append(matrix)
+        zero = _next_zero(ref_a, gear_b.kind)
         meshes.append(MeshOut(stmt.name, ref_a.piece, f"{ref_a.piece}.{ref_a.gear.step}", target, f"{target}.{gear_b.step}", distance, phase))
         vals["many"] = False
     elif vals["with_gear"] is not None:
@@ -1747,7 +1771,7 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
             label = proto.out.label if len(names) == 1 and alias is None and name == target else f"{proto.out.label} ({name})"
             out = replace(proto.out, name=name, label=label, matrix=m, settings=dict(proto.out.settings), params=list(proto.out.params), steps=list(proto.out.steps),
                           checks=list(proto.out.checks), notes=list(proto.out.notes), skipped=list(proto.out.skipped), flat=dict(proto.out.flat), mounts=dict(proto.out.mounts), gears=list(proto.out.gears))
-            state = _PieceState(out, proto.scope, True)
+            state = _PieceState(out, proto.scope, True, zero)
             states[name] = state
             copies_by_source.setdefault(target, []).append([state])
         else:
