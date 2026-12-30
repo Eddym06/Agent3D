@@ -12,6 +12,12 @@ from agent3d.plugins.fea import tools
 from agent3d.plugins.forge import engine, lighten
 
 
+def settled(rt, job, seconds):
+    info = rt.jobs.wait(job.id, seconds)
+    assert info.status == "done", info.error or info
+    return info.result
+
+
 def walls_of(rt, body: str, blocked=()):
     shape = engine.make(f'forgedown 1\npart "P" {{\n{body}\n}}').body.shape
     geo = rt.project.geometry.add(shape, "P")
@@ -95,7 +101,7 @@ def test_a_plate_loses_weight_and_still_holds(rt, run, plate):
     assert out["style"] == "organic" and "smooth" in run("forge.read", part=pid)["source"]
     assert out["saved_percent"] > 30 and now == pytest.approx(start * (1 - out["saved_percent"] / 100), rel=0.01)
     assert rt.project.revision == before + 1 and "largo" not in out["params"], "la longitud no es un grosor: no se toca"
-    done = rt.jobs.wait(run("fea.solve", study=study).id, 100).result  # Otra vez, aquí y con la malla buena
+    done = settled(rt, run("fea.solve", study=study), 100)  # Otra vez, aquí y con la malla buena
     assert done["factor"] >= 2.5
     run("project.undo")
     assert "aligerado" not in run("forge.read", part=pid)["source"]
@@ -111,16 +117,16 @@ def test_a_tall_thin_wall_keeps_enough_material_not_to_buckle(rt, run):
     run("fea.set_fixture", study=study, faces=[min(ends, key=ends.get)])
     run("fea.set_load", study=study, kind="force", faces=[max(ends, key=ends.get)], value=75, direction="-z")
     run("checks.add", rule={"kind": "strength", "study": study, "min_factor": 2})
-    out = rt.jobs.wait(run("forge.lighten", minutes=3, style="round").id, 200).result
+    out = settled(rt, run("forge.lighten", minutes=3, style="round"), 200)
     assert out["status"] == "lighter", out
     assert float(out["checks"][0]["after"].split()[1].strip(",").replace(",", ".")) > 4, "por resistencia sobraba más del doble"
     assert 2 <= out["buckling"]["factor"] < 5
-    assert rt.jobs.wait(run("fea.buckling", study=study).id, 100).result["load_factor"] >= 2
+    assert settled(rt, run("fea.buckling", study=study), 100)["load_factor"] >= 2
 
 
 def test_it_needs_to_know_what_it_must_hold(rt, run):
     run("forge.create", source=PLATE)
-    out = rt.jobs.wait(run("forge.lighten", minutes=1).id, 100).result
+    out = settled(rt, run("forge.lighten", minutes=1), 100)
     assert out["status"] == "no_strength" and not out["applied"]
 
 
