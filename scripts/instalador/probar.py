@@ -97,6 +97,7 @@ def main() -> None:
         step("bajar lo que hace falta la primera vez", lambda: do("basics.install", wait=1500))
         step("resistencia, con Gmsh y CalculiX bajados", strength)
         step("abrir el circuito de ejemplo", lambda: do("project.open", path=str(EXAMPLES / "electronica-servo/electronica-servo.a3d"), discard=True))
+        step("bajar el compilador de la placa", lambda: do("firmware.install_tools", wait=1500))  # Abrir un proyecto no lo baja solo
         step("compilar el programa de la placa", lambda: do("firmware.compile", wait=1500))
         step("encender el circuito", lambda: do("electronics.start"))
         step("leer el circuito", lambda: do("electronics.read", seconds=2))
