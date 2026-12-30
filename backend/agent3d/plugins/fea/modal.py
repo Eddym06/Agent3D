@@ -13,11 +13,26 @@ from typing import Any
 
 import numpy as np
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.project import new_id
 from . import mesh as msh
 from . import results, solver
 from .study import to_world
+
+
+def _nodes(path: Path) -> int:
+    """Cuántos nodos lleva el caso."""
+    count, inside = 0, False
+    with path.open(encoding="ascii", errors="replace") as f:
+        for line in f:
+            if line.startswith("*"):
+                if inside and count:
+                    break
+                inside = line.upper().startswith("*NODE") and "PRINT" not in line.upper() and "FILE" not in line.upper()
+            elif inside:
+                count += 1
+    return count
 
 
 def run_calculix(ccx: Path, stem: str, work: Path, job: Any, share: tuple[float, float], label: str,
@@ -28,8 +43,9 @@ def run_calculix(ccx: Path, stem: str, work: Path, job: Any, share: tuple[float,
     job.progress(low, label)
     for old in ("frd", "dat", "sta", "cvg", "12d"):
         (work / f"{stem}.{old}").unlink(missing_ok=True)
-    code, log = job.run_process([str(ccx), "-i", stem], cwd=work, timeout=7200, on_line=lambda _: job.check(),
-                                env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
+    with memory.room(solver.needs(_nodes(work / f"{stem}.inp")), job):
+        code, log = job.run_process([str(ccx), "-i", stem], cwd=work, timeout=7200, on_line=lambda _: job.check(),
+                                    env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
     errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]
     done = "Job finished" in log and not errors and code == 0
     if not done:

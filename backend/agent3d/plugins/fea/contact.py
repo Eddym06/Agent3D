@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from . import mesh as msh
@@ -191,8 +192,9 @@ def run(ccx: Path, bodies: list[Body], friction: float, work: Path, job: JobCont
     for old in work.glob("caso.*"):
         if old.suffix != ".inp":
             old.unlink(missing_ok=True)
-    code, log = job.run_process([str(ccx), "-i", "caso"], cwd=work, on_line=on_line, timeout=3600,
-                                env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
+    with memory.room(solver.needs(int(first[-1]), contact=True), job):
+        code, log = job.run_process([str(ccx), "-i", "caso"], cwd=work, on_line=on_line, timeout=3600,
+                                    env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
     ended = "Job finished" in log and "*ERROR" not in log and code == 0
     done = solver._sta(work / "caso.sta")
     total = int(first[-1])

@@ -7,7 +7,7 @@ Qué término es un campo y cuál un valor lo decide después `bind.py` con lo q
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, is_dataclass
 from typing import Any
 
 from ...core.errors import A3DError
@@ -160,8 +160,22 @@ def fail(problems: list[Problem], code: str = "forge_syntax") -> A3DError:
     """Varios fallos en un solo error: así se corrigen de una vez."""
     said = [f"Línea {p.line}: {p.message}" for p in problems[:8]]
     more = f" Y {len(problems) - 8} más." if len(problems) > 8 else ""
-    hints = list(dict.fromkeys(p.hint for p in problems[:8] if p.hint))
-    return A3DError(code, " ".join(said) + more, status=422, hint=" ".join([*hints[:3], "No se ha cambiado nada."]), details={"lines": [{"line": p.line, "message": p.message} for p in problems[:20]]})
+    hints = list(dict.fromkeys((p.line, p.hint) for p in problems[:8] if p.hint))
+    each = [f"Línea {n}: {h}" for n, h in hints] if len(problems) > 1 and len(hints) > 1 else [h for _, h in hints]  # Con varios, cada arreglo dice de cuál es
+    out = A3DError(code, " ".join(said) + more, status=422, hint=" ".join([*each, "No se ha cambiado nada."]), details={"lines": [{"line": p.line, "message": p.message} for p in problems[:20]]})
+    out.problems = problems  # type: ignore[attr-defined]  # Para juntarlos con los de otras piezas
+    return out
+
+
+def names(node: Any) -> set[str]:
+    """Todo lo que nombra una línea: medidas, pasos y piezas."""
+    if isinstance(node, Name):
+        return {node.id}
+    if isinstance(node, (list, tuple)):
+        return set().union(*map(names, node)) if node else set()
+    if is_dataclass(node) and not isinstance(node, type):
+        return set().union(*(names(getattr(node, f.name)) for f in fields(node)))
+    return set()
 
 
 def tokens(source: str) -> list[Token]:

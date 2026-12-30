@@ -33,6 +33,7 @@ from .units import kind as unit_kind
 
 SECONDS, MAX_STEPS, MAX_COPIES, MAX_NEST = 60, 300, 400, 6
 MAX_SUB_LEVELS = 3
+FINISH = ("round", "chamfer", "draft", "hole", "cut", "thread", "relief", "mount")  # Si falla uno de estos, el material sigue ahí y lo de después se puede mirar
 ON_MESH = ("add", "cut", "keep", "hole", "hollow", "repeat", "spin", "mirror")  # Lo que vale en una pieza de malla, además de esculpir
 SIDES = {"top": (0, 0, 1), "bottom": (0, 0, -1), "right": (1, 0, 0), "left": (-1, 0, 0), "back": (0, 1, 0), "front": (0, -1, 0)}
 
@@ -300,6 +301,8 @@ class Engine:
         self.surface: Any = None
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
+        self.spoiled: set[str] = set()  # Lo que falló y lo que depende de ello: no se vuelve a avisar
+        self.blind = False  # Falta material que un paso no pudo poner: lo que sigue solo se mira por escrito
         self.out = Result(program.part.name, self.body)
         # Las piezas compradas se piden a quien ejecuta el diseño, por su identificador.
         self.bought_resolver: Callable[[str], Any] | None = bought
@@ -583,6 +586,10 @@ class Engine:
     def block(self, block: s.Block, scope: Scope, prefix: str, params: dict[str, Any], deep: int) -> None:
         for x in block.body:
             broken = len(self.problems)
+            if self.problems and x.kind != "set" and _uses(x) & self.spoiled:
+                self.spoiled.add(x.name)
+                self.blind = self.blind or (x.kind == "step" and x.word not in FINISH)
+                continue
             try:
                 if x.kind == "param":
                     self.param(x, scope, params, prefix)
@@ -609,9 +616,12 @@ class Engine:
                 if e.code == "forge_failed":
                     raise
                 self.problems.append(s.Problem(x.line, f"«{x.name}»: {e.message}", e.hint))
-            if len(self.problems) > broken and x.kind != "must":
-                # Lo que sigue depende de esto: seguir daría errores falsos. Los fallos de escritura ya salieron todos juntos en el lector.
-                return
+            if len(self.problems) > broken:
+                # Se sigue para decir de una vez todo lo que está mal, sin contar lo que falla solo por esto.
+                if deep or len(self.problems) >= 8 or self.count > MAX_STEPS or time.monotonic() - self.start > SECONDS / 2:
+                    return
+                self.spoiled.add(x.name)
+                self.blind = self.blind or (x.kind == "step" and x.word not in FINISH)
 
     def fresh(self, name: str, scope: Scope) -> None:
         if name in scope.values or name in scope.steps or name in scope.skipped or name in scope.drawings or name in scope.surfaces:
@@ -691,6 +701,9 @@ class Engine:
                 raise Wrong(f"«{x.word}» necesita superficies exactas y esta pieza es de malla, porque se ha esculpido.",
                             f"En una pieza esculpida valen {', '.join(ON_MESH)}. Un redondeo se hace con `soft` al fundir, o con smooth antes de lo exacto.")
         a = b.bind(x.word, terms, fields, scope, entry.example)
+        if self.blind:
+            self.spoiled.add(x.name)  # Está bien escrito; si cabe o no, se sabrá cuando esté lo que falta
+            return
         gear = self._record_gear(full, x.word, entry.name, a)
         extra: Any = ""
         if entry.name == "import" and getattr(a, "what", None) == "bought" and a.id:
@@ -2411,6 +2424,25 @@ def _combined_body(pieces: list[PieceOut]) -> Body:
     return Body(shape, _LazyRoots(build))
 
 
+def _uses(x: s.Stmt) -> set[str]:
+    """Las medidas y pasos que usa una línea. «h» en `cylinder d 5 mm h 8 mm` es un campo, aunque haya un paso llamado así."""
+    words = {f.name for table in (SHAPES, OPS, SCULPTS, ASSEMBLY_OPS) for entry in table.values() for f in entry.fields}
+    out, before = s.names([x.value, x.when, x.low, x.high, x.options]), None
+    for t in x.terms:
+        word = t.id if isinstance(t, s.Name) else None
+        if word not in words or before in words:
+            out |= s.names(t)
+        before = word
+    return out
+
+
+def _fail_together(found: list[A3DError]) -> A3DError:
+    """Los fallos de varias piezas en uno solo."""
+    if len(found) == 1:
+        return found[0]
+    return s.fail([p for e in found for p in getattr(e, "problems", None) or [s.Problem((e.details or {}).get("lines", [{"line": 1}])[0]["line"], e.message, e.hint)]], "forge_failed")
+
+
 def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
                  known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
     sub = Engine(program, original, cache, quick, bought=bought, known=known)
@@ -2716,16 +2748,30 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations.sort(key=lambda x: x[0])
     if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
         travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
+    bad: list[A3DError] = []  # Lo que falla en cada pieza se dice junto
+    lost: set[str] = set()
     for line, decl_kind, item in declarations:
         if decl_kind == "piece":
             earlier = {name: source.out for name, source in piece_sources.items()}
-            sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
+            if bad and set().union(*(_uses(x) for x in item.body)) & lost:
+                lost.add(item.name)
+                continue
+            try:
+                sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
+            except A3DError as e:
+                if e.code != "forge_failed" or len(bad) > 6:
+                    raise
+                bad.append(e)
+                lost.add(item.name)
+                continue
             out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
                            list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
                            bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears))
             piece_sources[item.name] = _PieceSource(line, out, scope)
             skipped += out.skipped
             reused += out.reused
+            continue
+        if bad:
             continue
         st: s.Stmt = item
         declared_subs = program.library if st.library else program.subassemblies
@@ -2753,6 +2799,8 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         extra_checks += template.result.checks
         use_sources[st.name] = _UseSource(line, st.word, template)
 
+    if bad:
+        raise _fail_together(bad)
     declared = set(piece_sources) | set(use_sources)
     states: dict[str, _PieceState] = {}
     copies_by_source: dict[str, list[list[_PieceState]]] = {}
@@ -2789,6 +2837,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         notes += _check_overlaps(pieces, [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]])
     except Wrong as w:
         raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+    wrong: list[s.Problem] = []
     for st in block.body:
         if st.kind not in ("joint", "fit"):
             continue
@@ -2799,15 +2848,18 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 else:
                     fits.append(_apply_fit(one, states, common_scope, fit_names))
         except Wrong as w:
-            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+            wrong.append(s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint))
+            lost.add(st.name)
     joints_by_name = {j.name: j for j in joints}
     for st in block.body:
-        if st.kind not in ("couple", "coupling"):
+        if st.kind not in ("couple", "coupling") or (lost and _uses(st) & lost):
             continue
         try:
             couplings.append(_apply_coupling(st, states, common_scope, joints_by_name, coupling_names))
         except Wrong as w:
-            raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+            wrong.append(s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint))
+    if wrong:
+        raise s.fail(wrong, "forge_failed")
     try:
         _check_couplings(couplings, joints_by_name)
     except Wrong as w:

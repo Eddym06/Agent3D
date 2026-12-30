@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from . import fast
@@ -192,11 +193,18 @@ def read_frd(path: Path, nodes: int, *, last_only: bool = True) -> list[Frame]:
 NO_MEMORY = (-9, -6, 0xC0000017, 0xC000012D, 0xC0000005, 0xC00000FD)
 
 
+def needs(nodes: int, contact: bool = False) -> float:
+    """GB que pide CalculiX: medidos con piezas de 1700 a 16 000 nodos (0,28 a 0,55 GB) y llevados a más como crece su factorización, con un 30 % de sobra.
+    El contacto no es simétrico y guarda las dos mitades."""
+    return 0.3 + 0.08 * (nodes / 4700) ** (4 / 3) * (2 if contact else 1)
+
+
 def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[float, float] = (0.0, 1.0), label: str = "Calculando") -> Solution:
     if p.model == "linear" and not p.large and not p.unload and p.forces is not None and not p.moves and not p.expansion and p.temperature is None:
         job.progress(share[0], label)
         try:
-            found = fast.solve(p.nodes, p.tets, p.young, p.poisson, p.constraints, p.forces, job.check)
+            with memory.room(fast.GB_PER_NODE * len(p.nodes), job):
+                found = fast.solve(p.nodes, p.tets, p.young, p.poisson, p.constraints, p.forces, job.check)
             top = float(np.linalg.norm(found["displacement"], axis=1).max())
             return Solution([Frame(1, 1.0, **found)], [(1.0, top)], True, 1.0, "", own=True)
         except (fast.NotConverged, np.linalg.LinAlgError, MemoryError):
@@ -218,8 +226,9 @@ def _solve(ccx: Path, p: Problem, work: Path, job: JobContext, share: tuple[floa
 
     for old in ("caso.frd", "caso.sta"):
         (work / old).unlink(missing_ok=True)
-    code, log = job.run_process([str(ccx), "-i", "caso"], cwd=work, on_line=on_line, timeout=7200,
-                                env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
+    with memory.room(needs(len(p.nodes)), job):
+        code, log = job.run_process([str(ccx), "-i", "caso"], cwd=work, on_line=on_line, timeout=7200,
+                                    env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
     errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]
     done = _sta(work / "caso.sta")
     converged = "Job finished" in log and not errors and code == 0

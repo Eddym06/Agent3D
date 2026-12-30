@@ -21,6 +21,7 @@ import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from ...core import memory
 from ...core.errors import A3DError
 from ...core.runtime import REPO
 
@@ -55,6 +56,8 @@ class Bench:
     def _boot(self) -> None:
         if self.proc and self.proc.poll() is None:
             return
+        with memory.room(0.6, hint="Cierra otros programas y repite: la copia de pruebas es otro Agent3D."):
+            pass
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]

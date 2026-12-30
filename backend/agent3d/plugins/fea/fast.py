@@ -18,12 +18,17 @@ import scipy.linalg as sl
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 
+from ...core import memory
+
 EDGES = np.array([(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)])  # Nodos 4 a 9, orden de CalculiX
 _A, _B = 0.5854101966249685, 0.1381966011250105
 GAUSS = np.array([[_B, _B, _B], [_A, _B, _B], [_B, _A, _B], [_B, _B, _A]])  # Un punto cerca de cada vértice, en el mismo orden
 TOLERANCE, ROUNDS, BATCH = 1e-7, 400, 60_000
 THREADS = max(1, min(8, (os.cpu_count() or 2) // 2))
 _pool = ThreadPoolExecutor(THREADS, thread_name_prefix="fea")
+
+
+GB_PER_NODE = 25e-6  # Medido: de 16 a 25 KB por nodo, entre 1700 y 16 000 nodos
 
 
 class NotConverged(Exception):
@@ -312,6 +317,9 @@ def forget() -> None:
             _timer.cancel()
             _timer = None
         _last = None
+
+
+memory.cleaners.append(forget)
 
 
 def solve(nodes: np.ndarray, tets: np.ndarray, young: float, poisson: float, constraints: dict[int, np.ndarray], forces: np.ndarray,
