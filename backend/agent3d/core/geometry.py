@@ -26,9 +26,12 @@ import numpy as np
 from build123d import Shape
 from nanocct.BRep import BRep_Tool
 from nanocct.BRepAdaptor import BRepAdaptor_Curve
+from nanocct.BRepGProp import BRepGProp
 from nanocct.BRepMesh import BRepMesh_IncrementalMesh
 from nanocct.BRepTools import BRepTools
 from nanocct.GCPnts import GCPnts_TangentialDeflection
+from nanocct.gp import gp_TrsfForm
+from nanocct.GProp import GProp_GProps
 from nanocct.TopAbs import TopAbs_Orientation
 from nanocct.TopLoc import TopLoc_Location
 
@@ -108,6 +111,14 @@ class MeshData:
 
 def _vec(v: Any) -> tuple[float, float, float]:
     return (float(v.X), float(v.Y), float(v.Z))
+
+
+def _mass(solid: Any) -> tuple[float, tuple[float, float, float]]:
+    """Volumen y centro de masa de un sólido, en un solo cálculo."""
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(solid.wrapped, props)
+    c = props.CentreOfMass()
+    return float(props.Mass()), (c.X(), c.Y(), c.Z())
 
 
 def _describe_face(face: Any) -> dict[str, Any]:
@@ -198,10 +209,19 @@ def _face_table(shape: Shape, previous: list[Face] | None) -> list[Face]:
 def _smooth_normals(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
     n = np.zeros_like(p, dtype=np.float64)
     fn = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
-    for k in range(3):
-        np.add.at(n, tri[:, k], fn)
+    for i in range(3):
+        n[:, i] = np.bincount(tri.T.ravel(), np.tile(fn[:, i], 3), len(p))
     length = np.linalg.norm(n, axis=1, keepdims=True)
     return (n / np.where(length < 1e-20, 1, length)).astype(np.float32)
+
+
+def placed_nodes(poly: Any, trsf: Any) -> np.ndarray:
+    """Los vértices de la malla de una cara, en su sitio. De una vez: punto a punto es lo más lento de sacar una malla."""
+    p = np.array(poly.InternalNodes(), dtype=np.float64)
+    if trsf.Form() == gp_TrsfForm.gp_Identity:
+        return p
+    m = np.array([[trsf.Value(i, j) for j in range(1, 5)] for i in range(1, 4)])
+    return p @ m[:, :3].T + m[:, 3]
 
 
 def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, rough: bool = False) -> MeshData:
@@ -220,13 +240,7 @@ def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, roug
             ranges.append((meta.id, start, 0))
             continue
         trsf = loc.Transformation()
-        p = np.array(
-            [
-                (q.X(), q.Y(), q.Z())
-                for q in (poly.Node(i).Transformed(trsf) for i in range(1, poly.NbNodes() + 1))
-            ],
-            dtype=np.float32,
-        )
+        p = placed_nodes(poly, trsf).astype(np.float32)
         tri = np.array(poly.InternalTriangles(), dtype=np.int64).reshape(-1, 3) - 1
         if face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED:
             tri = tri[:, [0, 2, 1]]
@@ -292,6 +306,11 @@ class GeometryStore:
     def add(self, shape: Shape, name: str = "", *, meta: Geometry | None = None) -> Geometry:
         """Registra una forma en sus coordenadas locales. `meta` conserva ids al reabrir."""
         with self._lock:
+            # La misma forma vuelve en cada cambio de un conjunto, una por pieza que sigue igual: ya se sabe cuál es.
+            kept = shape.__dict__.get("_a3d_geometry")
+            if meta is None and kept is not None and kept[0] is shape.wrapped and self._shapes.get(kept[1]) is shape:
+                self._seen[kept[1]] = time.monotonic()
+                return self._meta[kept[1]]
             table = _face_table(shape, meta.faces if meta else None)
             if not table:
                 raise A3DError(
@@ -301,11 +320,10 @@ class GeometryStore:
                 )
             box = tight_box(shape)
             solids = shape.solids()
-            volume = float(sum(s.volume for s in solids))
+            masses = [_mass(s) for s in solids]
+            volume = float(sum(v for v, _ in masses))
             if solids and volume > 0:
-                com = tuple(
-                    sum(_vec(s.center())[k] * s.volume for s in solids) / volume for k in range(3)
-                )
+                com = tuple(sum(c[k] * v for v, c in masses) / volume for k in range(3))
             else:
                 com = _vec(box.center())
             if meta:
@@ -328,6 +346,7 @@ class GeometryStore:
                 faces=table,
             )
             self._shapes[gid] = shape
+            shape.__dict__["_a3d_geometry"] = (shape.wrapped, gid)
             self._seen[gid] = time.monotonic()
             self._meta[gid] = geometry
             geometry.triangles = len(self.mesh(gid).triangles)

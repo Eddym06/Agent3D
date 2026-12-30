@@ -35,13 +35,14 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
     has_h = shape.name == "box" or shape.get("h") is not None
     if has_h and high is None and mode == "add":
         raise Wrong("falta `h`, el alto.", f"Ejemplo: {shape.example}")
-    bodies = []
+    bodies, made = [], {}
     for m in where:
         k, m = (-1 if inward else 1), m.copy()
         m[:3, 3] += m[:3, 2] * k * a.lift
         long = high if high is not None else e.reach(m[:3, 3])
         try:
-            drawn: Drawn = through(shape, a, long) if has_h and high is None and not inward else shape.run(a, long, k)
+            drawn: Drawn = made.get(long) or (through(shape, a, long) if has_h and high is None and not inward else shape.run(a, long, k))
+            made[long] = drawn  # Las copias son la misma forma en otro sitio
         except Wrong:
             raise
         except old.A3DError:

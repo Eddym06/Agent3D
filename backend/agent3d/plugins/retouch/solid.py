@@ -24,7 +24,9 @@ from nanocct.BRepClass3d import BRepClass3d_SolidClassifier
 from nanocct.BRepFilletAPI import BRepFilletAPI_MakeChamfer, BRepFilletAPI_MakeFillet
 from nanocct.BRepGProp import BRepGProp_Domain, BRepGProp_Face, BRepGProp_Vinert
 from nanocct.BRepTools import BRepTools
-from nanocct.gp import gp_Pnt
+from nanocct.gp import gp_Dir, gp_Lin, gp_Pnt
+from nanocct.IntCurvesFace import IntCurvesFace_ShapeIntersector
+from nanocct.IntCurveSurface import IntCurveSurface_TransitionOnCurve
 from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from nanocct.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 from nanocct.TopAbs import TopAbs_Orientation, TopAbs_State
@@ -142,8 +144,26 @@ def inside(shape: Shape, p: np.ndarray) -> bool:
     return any(BRepClass3d_SolidClassifier(s.wrapped, gp_Pnt(*map(float, p)), 1e-6).State() == TopAbs_State.TopAbs_IN for s in shape.solids())
 
 
+def _clean_crossings(shape: Shape, p: np.ndarray, d: np.ndarray) -> list[float] | None:
+    """Lo mismo sin una booleana, si la recta entra y sale por medio de las caras. Si roza un borde, da None: ahí hay que cortar de verdad."""
+    job = IntCurvesFace_ShapeIntersector()
+    job.Load(shape.wrapped, 1e-7)
+    job.Perform(gp_Lin(gp_Pnt(*map(float, p)), gp_Dir(*map(float, d))), -1e6, 1e6)
+    if not job.IsDone():
+        return None
+    marks = sorted((job.WParameter(i), job.Transition(i), job.State(i)) for i in range(1, job.NbPnt() + 1))
+    ways = (IntCurveSurface_TransitionOnCurve.IntCurveSurface_In, IntCurveSurface_TransitionOnCurve.IntCurveSurface_Out)
+    if len(marks) % 2 or any(way != ways[i % 2] or state != TopAbs_State.TopAbs_IN for i, (_, way, state) in enumerate(marks)):
+        return None
+    out = [t for t, _, _ in marks]
+    return out if all(b - a > NEAR for a, b in zip(out, out[1:], strict=False)) else None
+
+
 def crossings(shape: Shape, p: np.ndarray, d: np.ndarray) -> list[float]:
     """Distancias, con signo, a las que la recta p + t·d atraviesa la superficie."""
+    clean = _clean_crossings(shape, p, d)
+    if clean is not None:
+        return clean
     found = shape.intersect(Axis(tuple(map(float, p)), tuple(map(float, d))))
     out: list[float] = []
     for q in found.vertices() if found else []:
@@ -238,7 +258,9 @@ def _walls(shape: Shape, g: Geometry, outer: bool = False) -> list[_Wall]:
         # Un extremo es recto si lo cierran solo aristas a esa misma altura.
         level = lambda v: not any(abs(x - y) > NEAR and min(abs(x - v), abs(y - v)) < NEAR and abs(x - y) < abs(b - a) - NEAR for x, y in ends)  # noqa: B023, E731
         flat = tuple(any(abs(x - v) < NEAR and abs(y - v) < NEAR for x, y in ends) and level(v) for v in (a, b))
-        out.append(_Wall(i, origin, axis, a, b, float(table[lo, 1]), float(table[hi, 1]), abs(u1 - u0), flat))  # type: ignore[arg-type]
+        # El radio de un cilindro es el suyo: medido en el borde de una rosca saldría con una décima de micra de más o de menos.
+        ra, rb = (surface.Radius(),) * 2 if meta.kind == "cylinder" else (float(table[lo, 1]), float(table[hi, 1]))
+        out.append(_Wall(i, origin, axis, a, b, ra, rb, abs(u1 - u0), flat))  # type: ignore[arg-type]
     return out
 
 

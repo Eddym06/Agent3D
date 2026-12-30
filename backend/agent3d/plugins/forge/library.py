@@ -93,8 +93,10 @@ def _wanted(program: s.Program) -> list[tuple[s.Stmt, s.Block]]:
 
 def attach(program: s.Program) -> None:
     """Carga en `program.library` las entradas que el diseño pide con `biblioteca.nombre`."""
-    table = entries()
     pending = list(_wanted(program))
+    if not pending:
+        return  # Leer las cien entradas cuesta un tercio de segundo la primera vez
+    table = entries()
     loaded: dict[str, s.Block] = {}
     while pending:
         stmt, owner = pending.pop(0)

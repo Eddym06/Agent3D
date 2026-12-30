@@ -7,7 +7,9 @@ Qué término es un campo y cuál un valor lo decide después `bind.py` con lo q
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, fields, is_dataclass
+from collections import OrderedDict
+from dataclasses import dataclass, field, fields, is_dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from ...core.errors import A3DError
@@ -214,8 +216,13 @@ ASSEMBLY_WORDS = {"piece", "place", "joint", "fit", "fixed", "revolute", "slider
                   "slide", "motor", "torque", "force", "speed", "to", "in", "kind", "clearance", "couple", "coupling", "mesh", "with"}
 
 
+MAX_KEPT = 2000
+_PIECES: OrderedDict[str, tuple[Block, int]] = OrderedDict()  # Piezas ya leídas, por su texto, y dónde empezaban
+
+
 class Parser:
     def __init__(self, source: str) -> None:
+        self.source = source
         self.t, self.i, self.problems, self.depth = tokens(source), 0, [], 0
         self.problems: list[Problem] = []
 
@@ -360,7 +367,7 @@ class Parser:
     def assembly(self, out: Block) -> Block:
         """Bloque de conjunto: medidas comunes, piezas y después dónde va cada una, sus uniones y encajes."""
         self.need("{")
-        seen_piece = False
+        seen_piece, taken = False, set()
         while True:
             self.blank()
             if self.sees("}"):
@@ -372,15 +379,17 @@ class Parser:
             try:
                 if self.sees("piece") and self.t[self.i + 1].kind == "id":
                     piece = self.piece_block()
-                    if any(x.name == piece.name for x in out.pieces) or any(x.kind == "use" and x.name == piece.name for x in out.body):
+                    if piece.name in taken:
                         raise Problem(piece.line, f"la pieza «{piece.name}» ya existe en el conjunto.")
                     out.pieces.append(piece)
+                    taken.add(piece.name)
                     seen_piece = True
                 elif self.sees("use") and self.i + 2 < len(self.t) and self.t[self.i + 1].kind == "id" and self.t[self.i + 2].text == "=":
                     use = self.use_block()
-                    if any(x.name == use.name for x in out.pieces) or any(x.kind == "use" and x.name == use.name for x in out.body):
+                    if use.name in taken:
                         raise Problem(use.line, f"la copia «{use.name}» ya existe en el conjunto.")
                     out.body.append(use)
+                    taken.add(use.name)
                     seen_piece = True
                 else:
                     st = self.statement()
@@ -404,6 +413,41 @@ class Parser:
                     self.take()
 
     def piece_block(self) -> Block:
+        """Una pieza. Al cambiar una medida casi todas llegan con el mismo texto: esas se toman de la última lectura, corriendo sus líneas."""
+        first, last = self.i, self._closing()
+        if last is None or self.problems:
+            return self._piece()
+        head = self.t[first]
+        text = self.source[head.start:self.t[last].end]
+        if (kept := _PIECES.get(text)) is not None:
+            _PIECES.move_to_end(text)
+            self.i = last + 1
+            block, at = kept
+            down, along = head.line - block.line, head.start - at
+            if not down and not along:
+                return block
+            return replace(block, line=head.line, body=[replace(x, line=x.line + down, span=(x.span[0] + along, x.span[1] + along)) for x in block.body])
+        out = self._piece()
+        if not self.problems and self.i == last + 1:
+            _PIECES[text] = out, head.start
+            while len(_PIECES) > MAX_KEPT:
+                _PIECES.popitem(last=False)
+        return out
+
+    def _closing(self) -> int | None:
+        """La llave que cierra la pieza que empieza aquí."""
+        deep = 0
+        for i in range(self.i, len(self.t)):
+            text = self.t[i].text
+            if text == "{":
+                deep += 1
+            elif text == "}":
+                deep -= 1
+                if deep <= 0:
+                    return i if deep == 0 else None
+        return None
+
+    def _piece(self) -> Block:
         head = self.take()
         if self.now.kind != "id":
             raise Problem(head.line, "la pieza lleva un nombre: piece hoja \"Hoja\" { … }.")
@@ -601,7 +645,9 @@ class Parser:
         return List(tuple(out), self.unit())
 
 
+@lru_cache(maxsize=8)
 def parse(source: str) -> Program:
+    """El árbol del texto. Se guardan los últimos, porque crear, cambiar y leer un diseño piden el mismo varias veces: quien lo use no lo toca."""
     return Parser(source).program()
 
 

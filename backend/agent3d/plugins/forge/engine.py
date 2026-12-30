@@ -2910,7 +2910,7 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     `bought` busca la forma de cada pieza comprada por su identificador: recibe el nombre y devuelve un Shape."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
-    program = s.parse(source)
+    program = replace(s.parse(source), library={})  # El árbol leído se guarda y se comparte: no se toca
     block = program.assembly
     if block is None:
         raise A3DError("not_assembly", "ese diseño es una pieza, no un conjunto.", status=422, hint="Para una pieza usa engine.make.")
@@ -2924,7 +2924,8 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
         raise A3DError("param_unknown", f"El diseño no tiene la medida {', '.join(sorted(extra))}.", status=422, hint=f"Tiene: {', '.join(sorted(known)) or 'ninguna'}.")
     late = [x for x in block.body if x.kind in ("clear", "reach")] if not travels else []
     if late:
-        block.body = [x for x in block.body if x not in late]
+        block = replace(block, body=[x for x in block.body if x not in late])
+        program = replace(program, part=block, assembly=block)
     built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought)
     built.result.skipped += [f"{x.kind} {x.name}" for x in late]
     # Un componente de la biblioteca de una sola pieza (un soporte) se puede usar solo, como dice su ficha.
