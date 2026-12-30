@@ -91,17 +91,20 @@ class MaterialParams(PartsParams):
 @command("parts.set_material", "Asignar material", kind="edit", targets=_targets,
          examples=[{"parts": ["p_1a2b3c4d"], "material": "aluminum"}])
 def set_material(ctx: Context, p: MaterialParams) -> dict[str, Any]:
-    """Asigna un material: decide la masa, la fricción, la resistencia y, salvo keep_color, el aspecto."""
+    """Asigna un material: decide la masa, la fricción, la resistencia y, salvo keep_color, el aspecto. Una pieza cuyo diseño dice cuánto pesa (`weighs`) sigue pesando eso."""
     ids = p.resolve(ctx)
+    weighed = {pid for pid, v in ctx.doc.ext.get("forge", {}).get("parts", {}).items() if "weighs" in (v.get("said") or {})}
     if p.material is not None and p.material not in ctx.doc.materials:
         raise NotFound("material", p.material, list(ctx.doc.materials))
     for pid in ids:
         part = ctx.doc.parts[pid]
         part.material = p.material
-        part.density = None
+        if pid not in weighed:
+            part.density = None
         if not p.keep_color and p.material is not None:
             part.color = None
-    return {"changed": len(ids)}
+    same = [ctx.doc.parts[x].name for x in ids if x in weighed]
+    return {"changed": len(ids), **({"weight_kept": same} if same else {})}
 
 
 class ColorParams(PartsParams):

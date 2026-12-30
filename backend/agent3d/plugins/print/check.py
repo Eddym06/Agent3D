@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
@@ -73,6 +74,28 @@ def pose_metrics(s: Solid, r: np.ndarray, limit: float, layer: float) -> dict[st
             "overhang": float((s.area * -nz)[hanging].sum()), "on_bed": on_bed, "hanging": hanging, "low": float(low)}
 
 
+def small_roofs(s: Solid, r: np.ndarray, hanging: np.ndarray, widest: float = 6.0) -> float:
+    """mm² en voladizo que son el techo de un agujero pequeño tumbado: apoyan a los dos lados y salen sin soporte. `widest` es lo que se puede cruzar, en mm:
+    en un agujero redondo es el techo por encima de 45°, así que valen hasta unos 8 mm de diámetro."""
+    total = 0.0
+    index = np.flatnonzero(hanging)
+    index = index[np.argsort(s.face_of[index], kind="stable")]
+    for mine in np.split(index, np.flatnonzero(np.diff(s.face_of[index])) + 1):
+        if not len(mine):
+            continue
+        weight, flat = s.area[mine], s.normal[mine] @ r[:2].T
+        lean = flat - np.average(flat, axis=0, weights=weight)
+        _, spread, ways = np.linalg.svd(lean * np.sqrt(weight)[:, None], full_matrices=False)
+        if spread[0] < 0.1 * math.sqrt(float(weight.sum())):
+            continue  # Un techo plano: no es un agujero redondo
+        across = s.tri[mine] @ r[:2].T @ ways[0]
+        middle = across.mean(axis=1)
+        inward = float(np.sum(weight * (middle - np.average(middle, weights=weight)) * (lean @ ways[0]))) < 0  # Las paredes miran hacia el centro del agujero
+        if inward and np.ptp(across) <= widest:
+            total += float((weight * -(s.normal[mine] @ r[2])).sum())
+    return total
+
+
 def best_orientations(s: Solid, limit: float, layer: float, count: int = 3) -> list[dict[str, Any]]:
     """Prueba cada cara plana importante y los seis ejes, y ordena por soporte, apoyo y altura."""
     flat: dict[tuple[float, ...], float] = {}
@@ -137,6 +160,8 @@ def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: f
           bed: tuple[float, float, float]) -> dict[str, Any]:
     r = rotation(quat)
     m = pose_metrics(s, r, limit, layer)
+    roofs = small_roofs(s, r, m["hanging"]) if m["overhang"] > 4 else 0.0
+    left = m["overhang"] - roofs  # Lo que de verdad pide soporte
     pts = (s.tri @ r.T).reshape(-1, 3)
     size = pts.max(axis=0) - pts.min(axis=0)
     warnings: list[dict[str, Any]] = []
@@ -150,10 +175,10 @@ def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: f
              fix="Divide la pieza, gírala o usa una impresora mayor.")
 
     over = s.by_face(m["hanging"])
-    if m["overhang"] > 4:
-        big = m["overhang"] > 0.15 * x * y
+    if left > 4:
+        big = left > 0.15 * x * y
         warn("overhang", "high" if big else "medium",
-             f"{_n(m['overhang'] / 100, 1)} cm² quedan en voladizo por encima de {limit:.0f}°.", [f for f, _ in over[:20]],
+             f"{_n(left / 100, 1)} cm² quedan en voladizo por encima de {limit:.0f}°.", [f for f, _ in over[:20]],
              "Cambia la orientación, añade un chaflán de 45° o activa soportes.")
 
     if m["contact"] < 25 or m["contact"] < 0.04 * x * y:
@@ -192,6 +217,6 @@ def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: f
 
     return {
         "size": [round(float(v), 2) for v in size], "volume_cm3": round(s.volume / 1000, 2),
-        "contact_mm2": round(m["contact"], 1), "overhang_mm2": round(m["overhang"], 1), "needs_supports": m["overhang"] > 4,
+        "contact_mm2": round(m["contact"], 1), "overhang_mm2": round(left, 1), "needs_supports": left > 4, **({"small_holes_mm2": round(roofs, 1)} if roofs > 0 else {}),
         "min_thickness_mm": round(thinnest, 2) if thinnest is not None else None, "warping_risk": risk, "warnings": warnings,
     }

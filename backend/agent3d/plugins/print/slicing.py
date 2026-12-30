@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from . import cabin, gcode, orca, straight
+from . import cabin, gcode, orca, straight, together
 from .check import rotation
 
 Plate = Literal["Textured PEI Plate", "High Temp Plate", "Cool Plate", "Engineering Plate", "Supertack Plate"]
@@ -165,20 +165,25 @@ def run(ctx: Context, setup: Setup, parts: list[str], quats: dict[str, list[floa
     work = Path(tempfile.mkdtemp(prefix="a3d-print-", dir=home / "cache"))
     try:
         stls, big, bent, (bx, by, bz) = [], [], [], setup.bed
-        for i, pid in enumerate(parts):
-            name = ctx.part(pid).name
+        tied = together.groups(ctx.doc, parts)
+        inside = {pid for g in tied for pid in g["parts"]}
+        for i, unit in enumerate([*tied, *({"parts": [pid]} for pid in parts if pid not in inside)]):
+            name = " + ".join(ctx.part(pid).name for pid in unit["parts"][:3])
             progress(0.1 * i / len(parts), f"Preparando {name}")
-            made = straight.load(ctx.doc, ctx.app.project.results, pid, quats[pid])
-            if made:  # La doblada al revés, para que salga recta
-                bent.append(pid)
-                tm = trimesh.Trimesh(made[2].reshape(-1, 3), np.arange(3 * len(made[2])).reshape(-1, 3), process=True)
-            else:
-                mesh = ctx.geometry.mesh(ctx.part(pid).geometry, "fine")
-                tm = trimesh.Trimesh(mesh.positions @ rotation(quats[pid]).T, mesh.triangles, process=True)
+            shells = []
+            for pid in unit["parts"]:
+                made = straight.load(ctx.doc, ctx.app.project.results, pid, quats[pid]) if "at" not in unit else None
+                if made:  # La doblada al revés, para que salga recta
+                    bent.append(pid)
+                    shells.append(trimesh.Trimesh(made[2].reshape(-1, 3), np.arange(3 * len(made[2])).reshape(-1, 3), process=True))
+                else:
+                    mesh = ctx.geometry.mesh(ctx.part(pid).geometry, "fine")
+                    shells.append(trimesh.Trimesh(mesh.positions @ rotation(quats[pid]).T + unit.get("at", {}).get(pid, 0.0), mesh.triangles, process=True))
+            tm = shells[0] if len(shells) == 1 else trimesh.util.concatenate(shells)  # Un mecanismo montado va en un solo archivo: el laminador no puede separarlo
             tm.apply_translation([0, 0, -tm.bounds[0][2]])
             x, y, z = tm.extents
             if z > bz or min(x, y) > min(bx, by) or max(x, y) > max(bx, by):
-                big.append({"part": pid, "name": name, "size": [round(float(v), 1) for v in (x, y, z)]})
+                big.append({"part": unit["parts"][0], "name": name, "size": [round(float(v), 1) for v in (x, y, z)]})
             stls.append(work / f"{i:03d}.stl")
             tm.export(stls[-1])
         if big:

@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 285 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 286 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -292,7 +292,7 @@ Bloquea piezas para que parts_place(do="move") y parts_place(do="snap") no pueda
 ### parts_edit(do="material")
 *Asignar material* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Asigna un material: decide la masa, la fricción, la resistencia y, salvo keep_color, el aspecto.
+Asigna un material: decide la masa, la fricción, la resistencia y, salvo keep_color, el aspecto. Una pieza cuyo diseño dice cuánto pesa (`weighs`) sigue pesando eso.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -2408,6 +2408,7 @@ Añade o cambia una fijación: qué caras no se pueden mover. Toda pieza necesit
 - `fixture` (texto): Id de una fijación que se quiere cambiar; vacío = añadir otra
 - `faces` (lista de texto): Ids de cara; de otra pieza junta, «pieza:cara». Obligatorio al añadir
 - `kind` (`fixed` / `slide`): fixed = no se mueve nada; slide = apoyada: resbala, pero no entra ni sale (en un agujero, gira y desliza)
+- `near` (4 × número): Solo esa zona de las caras: [x, y, z, radio], en el mundo
 - `name` (texto)
 
 `fea_study({"do": "set_fixture", "faces": ["f_9c8b7a6d"]})`  
@@ -2424,6 +2425,7 @@ Añade o cambia una carga sobre caras: fuerza total (N), presión (MPa) o par (N
 - `kind` (`force` / `pressure` / `moment` / `clamp` / `move`): force = N en total; pressure = MPa contra la cara (0,1 MPa = 1 bar); moment = N·m en total; clamp = N de apriete de un tornillo: da las caras de sus agujeros, o las dos caras que junta; move = mm que se la mueve, y se calcula con qué fuerza
 - `value` (número): Magnitud en N, MPa, N·m o mm. 1 kg colgado son 9,81 N
 - `direction` (`x` / `-x` / `y` / `-y` / `z` / `-z` / `push` / `pull` o 3 × número): Hacia dónde, en el mundo de ahora: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando. En un par, el eje de giro (mano derecha)
+- `near` (4 × número): Como en set_fixture
 - `name` (texto)
 
 `fea_study({"do": "set_load", "kind": "force", "faces": ["f_9c8b7a6d"], "value": 50, "direction": "-z"})`  
@@ -2553,7 +2555,7 @@ Marca un hallazgo como intencionado para que deje de contar. Se recuerda en las 
 ### verify(do="run")
 *Verificar la geometría* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles. Cada elemento de `findings`, del más grave al más leve, trae `kind`: interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`; thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `same`, otros hallazgos iguales; `accuracy` es el error posible en mm y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify(do="accept"). Que no haya hallazgos no significa que el diseño sea correcto: di siempre con qué límites se miró. Para choques al moverse usa motion_simulate.
+Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles. Cada elemento de `findings`, del más grave al más leve, trae `kind`: Las paredes de lo comprado no se miran, y los dientes que engranan cuentan como un solo hueco. interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`; thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `same`, otros hallazgos iguales; `accuracy` es el error posible en mm y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify(do="accept"). Que no haya hallazgos no significa que el diseño sea correcto: di siempre con qué límites se miró. Para choques al moverse usa motion_simulate.
 
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
@@ -2789,7 +2791,7 @@ Aplica una opción de print_make(do="explore"): guarda su postura y sus ajustes 
 ### print_make(do="explore")
 *Buscar la mejor impresión* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Encuentra cómo imprimir: lamina de verdad varias posturas y ajustes y devuelve las tres mejores, distintas entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos. `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`. `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que constan de un material que no se imprime: pregunta antes de darlas por impresas. `shape_ideas` son cambios de forma para proponer: aquí no se toca la pieza. No cambia el proyecto: aplica una con print_make(do="choose"). No imprime nada.
+Encuentra cómo imprimir: lamina de verdad varias posturas y ajustes y devuelve las tres mejores, distintas entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí, no por ajustes sueltos. Tarda hasta un par de minutos. `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`. `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que constan de un material que no se imprime: pregunta. `shape_ideas` son cambios de forma para proponer. No cambia el proyecto: aplica una con print_make(do="choose"). No imprime nada.
 
 - `goal` (`balanced` / `fast` / `light` / `strong` / `fine`; por defecto `"balanced"`): Qué pesa más: balanced, fast, light = menos material, strong, fine = acabado
 - `parts` (lista de texto): Vacío = las elegidas en print_prepare(do="include")
@@ -2927,7 +2929,7 @@ Guarda en el proyecto con qué se imprime, del filamento al ventilador. Solo cam
 ### print_simulator(do="simulate")
 *Simular la impresora* · consulta; cálculo largo (trabajo)
 
-Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo, punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador, los dos sin contar la preparación (el `time_s` de print_make(do="slice") sí la cuenta): si difieren mucho, dilo. `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla; muévela con print_simulator(do="machine"). No envía nada a la impresora.
+Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo, punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador, los dos sin contar la preparación (el `time_s` de print_make(do="slice") sí la cuenta): si difieren mucho, dilo. `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. Muévela en pantalla con print_simulator(do="machine"). No envía nada a la impresora.
 
 - `slice` (texto): `id` de un laminado o de una opción; vacío = la opción aplicada con print_make(do="choose")
 - `plate` (entero; de 1 a 100; por defecto `1`): Número de placa
@@ -2963,6 +2965,20 @@ Lamina con OrcaSlicer. Lo que no digas sale de la receta del proyecto (print_pre
 
 Dice si OrcaSlicer está disponible y, si no, qué se descargaría.
 
+
+### print_prepare(do="together")
+*Imprimir ya montado* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Imprime un mecanismo ya montado, de una vez (bisagra, cadena). Capa a capa mira si las piezas se pegan (`gaps`) o un soporte queda dentro, si las juntas giran (`moves`) y qué se sale solo (`loose`). `ready` = nada grave. Después, print_make(do="slice") sin soportes. Ejemplo: biblioteca.bisagra_impresa.
+
+- `parts`* (lista de texto): Todas, en la posición en que se imprimen
+- `split` (sí/no; por defecto `false`): Las suelta
+- `quat` (4 × número): Giro [x, y, z, w]; [0, 0, 0, 1] = como está. Vacío = el mejor
+- `nozzle` (número; de 0.1 a 1.2; por defecto `0.4`): mm
+- `layer_height` (número; de 0.04 a 0.8): mm
+
+`print_prepare({"do": "together", "parts": ["p_1a2b3c4d", "p_5e6f7a8b"]})`  
+`print_prepare({"do": "together", "parts": ["p_1a2b3c4d"], "split": true})`  
 
 ## Versiones
 

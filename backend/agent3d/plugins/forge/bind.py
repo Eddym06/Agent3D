@@ -6,7 +6,7 @@ Aquí se añade un tipo de campo nuevo: una entrada en `registry.KINDS` y una fu
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -396,6 +396,7 @@ CONVERT: dict[str, Callable[[Any], Any]] = {
 }
 SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours,
                                                     "piece": piece, "mount": mount}
+LISTED = {"point", "vector", "place", "sizes2", "sizes3", "spot", "widths", "outline", "path"}  # Aquí un número sin unidad son milímetros, si va en una lista
 DRAW_KINDS_NAMED = ("drawing", "contour", "contours", "surface", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction", "piece", "mount")
 
 
@@ -425,6 +426,19 @@ def _surface(node: Any, scope: Scope) -> Any:
     raise Wrong(f"aquí va una superficie, no «{s.show(node)}».", "Nombra una superficie anterior, como piel.")
 
 
+def in_mm(node: Any) -> Any:
+    """Los números escritos sin unidad dentro de una lista de medidas son milímetros: [40, 20, 12]. Lo calculado no se toca: ahí una unidad que falta es un error."""
+    if not isinstance(node, s.List) or node.unit is not None:
+        return node
+    def one(x: Any) -> Any:
+        if isinstance(x, s.Num):
+            return replace(x, unit="mm") if x.unit is None else x
+        if isinstance(x, s.Neg) and isinstance(x.a, s.Num):
+            return replace(x, a=one(x.a))
+        return in_mm(x)
+    return replace(node, items=tuple(one(x) for x in node.items))
+
+
 def convert(f: Field, node: Any, scope: Scope) -> Any:
     if f.kind in SYMBOLS:
         return SYMBOLS[f.kind](node, scope)
@@ -447,6 +461,8 @@ def convert(f: Field, node: Any, scope: Scope) -> Any:
             return scope.drawings[node.id]
         if node.id in scope.skipped:
             raise Wrong(f"«{node.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+    if f.kind in LISTED:
+        node = in_mm(node)
     x = value(node, scope, words=f.kind in ("word", "screw", "bore", "text", "content"))
     if f.kind == "word":
         if x not in f.words:

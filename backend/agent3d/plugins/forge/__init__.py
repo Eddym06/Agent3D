@@ -23,7 +23,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from ..motion.kinematics import matrix_pose
-from . import assemblies, engine, syntax
+from . import advice, assemblies, engine, syntax
 from .clay import meshbody
 from .evaluate import Wrong, close
 from .helping import overview, topic
@@ -152,6 +152,13 @@ def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
     return out | {"warnings": r.notes}
 
 
+def _advice(ctx: Context, r: engine.AssemblyResult) -> dict[str, Any]:
+    """Lo que aguantan sus dientes, calculado sin pedirlo."""
+    known = {**{m.name.lower(): m for m in ctx.doc.materials.values()}, **{m.id.lower(): m for m in ctx.doc.materials.values()}}
+    found = advice.gears(r, lambda name: known.get(name.strip().lower())) if r.couplings else None
+    return {"teeth": found} if found else {}
+
+
 def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
     """Las copias de una pieza comparten forma: se guarda una vez."""
     kept: dict[int, Geometry] = {}
@@ -256,13 +263,13 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     if isinstance(r, engine.AssemblyResult):
         shapes = _shapes(ctx, r)
         if p.preview:
-            return _brief({"name": r.name, "preview": True, **assemblies.told(r, shapes)})
+            return _brief({"name": r.name, "preview": True, **assemblies.told(r, shapes), **_advice(ctx, r)})
         mine, sid, made = assemblies.create(ctx, p.source, r, shapes, _dress)
         made |= {"bought": used} if used else {}
         _keep(ctx.doc, {**designs(ctx.doc), **mine}, {sid: made})
         ctx.session.selection.parts, ctx.session.selection.faces = list(mine), []
         ctx.label = f"Diseñar «{r.name}»"[:80]
-        return _brief({"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **assemblies.told(r, shapes, assemblies.members(mine, sid)), "joint_ids": made["joints"]})
+        return _brief({"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **assemblies.told(r, shapes, assemblies.members(mine, sid)), **_advice(ctx, r), "joint_ids": made["joints"]})
     g = _store(ctx, r.body, r.name)
     out = {"name": r.name, "preview": p.preview, **_told(r, g)}
     if p.preview:
@@ -454,14 +461,14 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         differ = {x.name for x in r.pieces if x.name not in old or ctx.doc.parts[old[x.name]].geometry != shapes[x.name].id or all_[old[x.name]]["at"] != matrix_pose(x.matrix).model_dump(mode="json")}
         plan = {"name": r.name, "preview": p.preview, "added": [x.name for x in r.pieces if x.name not in old], "removed": [n for n in old if n not in shapes], "steps_reused": r.reused}
         if p.preview:
-            return _brief(plan | assemblies.told(r, shapes, old), differ)
+            return _brief(plan | assemblies.told(r, shapes, old) | _advice(ctx, r), differ)
         fresh, kept, done = assemblies.edit(ctx, source, r, shapes, {k: v for k, v in all_.items() if v.get("set") == sid}, sid, sets(ctx.doc).get(sid, {}), _dress, _set)
         kept = {k: v for k, v in kept.items() if k != "bought"} | ({"bought": used} if used else {})
         if p.drift != "stop":
             record.keep(ctx.doc, {k: v for k, v in record.notes(ctx.doc).items() if k not in fresh})
         _keep(ctx.doc, {**{k: v for k, v in all_.items() if v.get("set") != sid}, **fresh}, {sid: kept})
         ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
-        out = plan | assemblies.told(r, shapes, assemblies.members(fresh, sid)) | {"joint_ids": kept["joints"]}
+        out = plan | assemblies.told(r, shapes, assemblies.members(fresh, sid)) | _advice(ctx, r) | {"joint_ids": kept["joints"]}
         out["warnings"] += done.pop("warnings") + _respected(done.pop("by_hand"))
         return _brief(out | done, differ)
     was, g = ctx.geometry.meta(part.geometry), _store(ctx, r.body, r.name)

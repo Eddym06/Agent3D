@@ -323,7 +323,7 @@ def test_drawings_refuse_what_cannot_be_built():
     assert "vacío" in fails('a = svg ""').message
     assert "se cruzan" in fails('a = svg "M 0 0 L 20 0 L 20 20 L 0 20 Z M 10 10 L 30 10 L 30 30 L 10 30 Z"').message
     assert "[x, y]" in fails("a = rect [10, 10] mm at [0, 0, 5] mm").message
-    assert "le falta la unidad" in fails("a = rect [10, 10] mm at [5, 0]").message
+    assert "le falta la unidad" in fails("a = circle d 10 at [5, 0]").message
     assert "when" in fails("param x = 1\nr = rect [10, 10] mm when x > 5\np = add r h 2 mm at [0, 0, 0]").message
     assert "dibujo plano" in fails("a = rect [10, 10] mm\np = add a h 2 mm at [0, 0, 0]\nm = repeat a by [5, 0, 0] mm count 2").message
     assert "no existe el dibujo" in fails("a = rect [10, 10] mm\nb = rect [10, 10] mm at [30, 0] mm\nc = join a bs").message

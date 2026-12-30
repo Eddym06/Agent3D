@@ -625,3 +625,18 @@ def test_real_orca_obeys_the_fan(prensa, monkeypatch):
     assert off.result["cooling"]["fan_percent"] == off.result["cooling"]["fan_bridges_percent"] == 0 and not off.result["cooling"]["warnings"]
     assert some.result["cooling"]["fan_percent"] == 30
     assert ask(chamber=60).error["code"] == "chamber_unsupported"
+
+
+def test_the_roof_of_a_small_lying_hole_needs_no_support(rt, run):
+    def needs(d: float) -> dict:
+        text = f'forgedown 1\npart "P" {{\n  material petg\n  b = add box [30, 30, 20] at [0, 0, 0]\n  a = cut cylinder d {d} mm h 40 mm at [0, -20, 10] dir [0, 1, 0]\n}}'
+        pid = run("forge.create", source=text)["part"]
+        return rt.jobs.wait(run("print.check", parts=[pid], material="petg").id, 30).result["parts"][pid]
+
+    small, big = needs(5), needs(14)
+    assert not small["needs_supports"] and small["small_holes_mm2"] == pytest.approx(5 * 0.7071 * 30, rel=0.05)
+    assert big["needs_supports"] and big["overhang_mm2"] == pytest.approx(14 * 0.7071 * 30, rel=0.05)
+    # Una losa en el aire no es un agujero, aunque sea estrecha
+    text = 'forgedown 1\npart "P" {\n  material petg\n  b = add box [30, 30, 20] at [0, 0, 0]\n  c = add box [10, 5, 3] at [19, 0, 17]\n}'
+    pid = run("forge.create", source=text)["part"]
+    assert rt.jobs.wait(run("print.check", parts=[pid], material="petg").id, 30).result["parts"][pid]["needs_supports"]

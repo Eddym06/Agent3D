@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -18,6 +19,7 @@ from nanocct.gp import gp_Trsf
 
 from ...core import memory
 from ...core.errors import A3DError
+from ...core.materials import PRINTED, family
 from ...core.models import Motor
 from ..retouch import build as old
 from ..retouch import solid
@@ -676,6 +678,8 @@ class Engine:
             if low.v > high.v:
                 raise Wrong(f"el mínimo ({low}) es mayor que el máximo ({high}).")
         options = value(x.options, scope, words=True) if x.options is not None else None
+        if isinstance(options, list):
+            options = [self._as(o, v, written) for o in options]
         if x.name in given:
             new = given[x.name]
             if isinstance(new, Q) and isinstance(v, Q) and new.d != v.d and not (new.v == 0 and new.d == NONE):
@@ -1472,7 +1476,7 @@ def _place_fields(stmt: s.Stmt, scope: Scope) -> dict[str, Any]:
             else:
                 vals["on"] = v
         elif key == "at":
-            spots = value(v, scope)
+            spots = value(b.in_mm(v), scope)
             vals["at"], vals["many"] = b.place(spots), bool(isinstance(spots, list) and spots and isinstance(spots[0], list))
         elif key == "dir":
             vals["dir"] = _direction(v, scope)
@@ -1851,7 +1855,7 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
             elif kw.id == "axis":
                 vals["axis"] = _direction(node, scope)
             elif kw.id == "at":
-                vals["at"] = b.point(value(node, scope))
+                vals["at"] = b.point(value(b.in_mm(node), scope))
     if vals["on"] is not None and vals["axis"] is not None:
         raise Wrong("lleva «on» y «axis»: da solo uno.", "Usa una cara de la que sacar el eje, o axis con un punto at.")
     origin: np.ndarray | None = None
@@ -2460,7 +2464,7 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
             if got.shape is not None:
                 shared = sum(x.volume() for x in meshbody.shared(got)) if got.mesh else got.volume
                 if shared > 1e-4:
-                    raise Wrong(f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³.", "Muévelas con place o deja una holgura entre ellas.")
+                    raise Wrong(f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³{_where(got)}.", _untangle(pieces[i], pieces[j]))
             FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
     return notes
 
@@ -2566,6 +2570,30 @@ def piece_engine(program: s.Program, block: s.Block, common: Scope, settings: di
     return sub, Scope(values=dict(common.values))
 
 
+def _where(got: Body) -> str:
+    """Dónde se cortan dos piezas, en los ejes del conjunto."""
+    try:
+        box = got.shape.bounding_box()
+    except Exception:
+        return ""
+    low, high = np.array([box.min.X, box.min.Y, box.min.Z]), np.array([box.max.X, box.max.Y, box.max.Z])
+    say = lambda v: ", ".join(f"{round(float(x), 1) + 0.0:g}" for x in v)  # noqa: E731
+    return f", en una zona de [{say(high - low)}] mm alrededor de [{say((low + high) / 2)}] mm"
+
+
+def _untangle(a: PieceOut, b_: PieceOut) -> str:
+    """Qué hacer con dos piezas que se cortan. La tornillería tiene su sitio en un punto que no siempre se espera."""
+    names = " ".join(str(x.get("text", "")).lower() for p in (a, b_) if p.settings.get("supply") == "buy" for x in p.steps)
+    if "inserto" in names:
+        return "El sitio de un `insert` es su cara de arriba, a ras de la boca del agujero, y entra hacia abajo: ponlo en la boca, y dale un `hole … insert`."
+    if "tornillo" in names:
+        return "El sitio de un `screw` es donde apoya su cabeza y la caña va hacia abajo: ponlo ahí, y dale su `hole`."
+    return "Muévelas con place o deja una holgura entre ellas."
+
+
+METAL = re.compile(r"rodamiento|cojinete|bearing|tornillo|tuerca|arandela|pasador|varilla|muelle|circlip|anillo de retenci|screw|\bnut\b|washer|spring|\bdowel|\b6\d\dzz|\b6\d\d-?2rs", re.IGNORECASE)
+
+
 def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
                  known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
     sub, scope = piece_engine(program, block, common, common_settings, original, cache, quick, known, bought)
@@ -2589,6 +2617,13 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
         # Tornillería: comprada y de acero (los insertos, de latón), aunque el conjunto diga otra cosa, si la pieza no lo cambia.
         own = {x.word for x in block.body if x.kind == "set"}
         sub.out.settings |= {k: v for k, v in (("supply", "buy"), ("material", "brass" if kinds == {"insert"} else "steel")) if k not in own}
+    elif sub.out.settings.get("supply") == "buy" and sub.out.bought is None and not any(x.kind == "set" and x.word == "material" for x in block.body) and (plastic := sub.out.settings.get("material")):
+        # Algo comprado no es del plástico con el que se imprime el resto.
+        name = block.label or block.name
+        if METAL.search(name):
+            sub.out.settings["material"] = "steel"
+        elif family(plastic.strip().lower()) in PRINTED:
+            sub.notes.append(f"«{name}» es comprada y no dice de qué es: cuenta como {plastic}, igual que el conjunto. Escribe `material` dentro de su piece.")
     material = sub.out.settings.get("material")
     if material is not None and density is not None:
         sub.out.settings["density"] = str(density(str(material)))
@@ -2703,7 +2738,7 @@ def _apply_reach(stmt: s.Stmt, states: dict[str, _PieceState], pieces: list[Piec
             raise Wrong(f"«reach» no sabe qué hacer con «{s.show(term)}».", "Campos: box|cloud, samples, at [x, y, z], tolerance y time.")
         if i >= len(terms):
             raise Wrong(f"falta el valor de «{term.id}».", "Ejemplo: reach punta = brazo.pie.end cloud samples 200 at [80 mm, 0, 0]")
-        value_ = value(terms[i], scope)
+        value_ = value(b.in_mm(terms[i]) if term.id == "at" else terms[i], scope)
         i += 1
         if term.id == "samples":
             samples = b.count(value_)

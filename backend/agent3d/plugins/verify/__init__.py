@@ -22,6 +22,8 @@ from .gaps import Shapes, between
 from .walls import thin_walls
 
 KEY = "verify/informe.json"
+SEVERAL = 4  # Con más huecos que estos entre las mismas dos piezas (los dientes de una rueda) sale uno solo, el menor
+FITS = 0.02  # mm por lado. Un eje con este hueco en una pieza comprada (un rodamiento) entra: es su ajuste de siempre
 RESTING = 0.02  # mm. Dos caras planas así de cerca están apoyadas: ningún taller corriente afina tanto
 NOTE = ("Comprobación geométrica con las piezas quietas donde están ahora. No mira el movimiento, las tolerancias de fabricación ni la resistencia, "
         "y no certifica que el conjunto funcione.")
@@ -57,6 +59,7 @@ def design_key(doc: Document, ids: list[str]) -> str:
 def run(ctx: Context, p: RunParams) -> dict[str, Any]:
     """Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` mira todas las piezas visibles.
     Cada elemento de `findings`, del más grave al más leve, trae `kind`:
+    Las paredes de lo comprado no se miran, y los dientes que engranan cuentan como un solo hueco.
     interference = dos piezas ocupan el mismo sitio, `value` mm; clearance = hueco de `value` mm por lado, menor que `limit`;
     thin_wall = pared de `value` mm, menor que `limit`. `point` (mm, mundo), `parts` y `faces` dicen dónde mirar; `same`, otros hallazgos iguales; `accuracy` es el error posible en mm
     y 0 significa medido sobre las superficies exactas. Un apriete buscado (un rodamiento a presión) también sale: dalo por bueno con verify.accept.
@@ -72,6 +75,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
     reach = max(p.min_clearance, p.tolerance)
     pairs = check_collisions(ctx, CheckParams(parts=ids if p.parts or p.groups else [], tolerance=reach, include_hidden=p.include_hidden))["pairs"]
     shapes = Shapes(doc, ctx.geometry)
+    meshing = {frozenset((doc.joints[c.first].child, doc.joints[c.second].child)) for c in doc.couplings.values() if c.kind in ("gear", "rack") and c.first in doc.joints and c.second in doc.joints}
     for n, row in enumerate(pairs):
         job.progress(0.35 + 0.3 * n / len(pairs), f"Midiendo huecos: {row['a_name']} y {row['b_name']}")
         a, b = row["a"], row["b"]
@@ -91,24 +95,37 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
                              "fix": "Si es un ajuste a presión buscado, dalo por bueno. Si no, agranda el agujero o adelgaza el eje." if best
                              else "Separa las piezas o recorta una de ellas."})
             continue
+        few = []
         for g in gaps:
             # Tocarse es lo normal entre piezas apoyadas; solo interesa el hueco pequeño que quizá se cierre al fabricar.
             snug = g.gap <= max(RESTING if g.kind == "plane" else 1e-3, g.accuracy if not g.exact else 0)
             if (snug and not (g.kind == "cylinder" and g.exact and g.offset < 1e-3)) or g.gap > p.min_clearance - 1e-6:
                 continue
             where = (f"entre el eje de Ø{_mm(g.diameter or 0)} y su agujero de Ø{_mm(g.hole or 0)}" if g.kind == "cylinder" else "entre dos caras planas" if g.kind == "plane" else "entre dos superficies")
-            findings.append({"id": _id("clearance", a, b, g.faces_a[0], g.faces_b[0]), "kind": "clearance", "level": "low" if fixed else "medium", "parts": [a, b],
+            seat = g.kind == "cylinder" and g.gap >= FITS and "buy" in (doc.parts[a].supply, doc.parts[b].supply)
+            few.append({"id": _id("clearance", a, b, g.faces_a[0], g.faces_b[0]), "kind": "clearance", "level": "low" if fixed or seat else "medium", "parts": [a, b],
                              "faces": [*({"part": a, "face": f} for f in g.faces_a), *({"part": b, "face": f} for f in g.faces_b)], "point": g.point.tolist(),
                              "value": max(round(g.gap, 4), 0.0), "limit": p.min_clearance, "accuracy": round(g.accuracy, 4), "joined": row["joined"],
                              "message": f"Quedan {_mm(max(g.gap, 0))} mm por lado {where} de «{names[a]}» y «{names[b]}»." if g.gap > 1e-3
                              else f"No queda hueco {where} de «{names[a]}» y «{names[b]}»: miden lo mismo.",
-                             "fix": "Si tiene que moverse o entrar a mano, deja más hueco. Mira Ajustes para saber cuánto con tu impresora." if g.kind == "cylinder"
+                             "fix": "Es el ajuste normal de una pieza comprada. Si el eje se imprime, prueba antes uno: puede salir algo más grueso." if seat
+                             else "Si tiene que moverse o entrar a mano, deja más hueco. Mira Ajustes para saber cuánto con tu impresora." if g.kind == "cylinder"
                              else "Si no deben tocarse, sepáralas; si van apoyadas, júntalas del todo."})
+        if frozenset((a, b)) in meshing and few:
+            least = min(few, key=lambda f: f["value"])
+            few = [{**least, "id": _id("clearance", a, b, "dientes"), "level": "low", "faces": least["faces"][:4], "fix": "Es el juego normal entre dientes. Cámbialo con `gap` si hace ruido o se atasca.",
+                    "message": f"«{names[a]}» y «{names[b]}» engranan con {_mm(least['value'])} mm libres entre dientes."}]
+        elif len(few) > SEVERAL:
+            least = min(few, key=lambda f: ({"high": 0, "medium": 1, "low": 2}[f["level"]], f["value"]))
+            few = [{**least, "id": _id("clearance", a, b, "varios"), "message": f"{least['message']} Es el menor de {len(few)} huecos justos entre las dos."}]
+        findings += few
     # 2. Paredes delgadas, pieza a pieza; las repetidas se miden una vez.
     measured: dict[str, tuple[list[Any], float | None]] = {}
     skipped, thinnest = [], {}
     for n, pid in enumerate(ids):
         part = doc.parts[pid]
+        if part.supply == "buy":
+            continue  # Viene hecha: su pared no la decide quien diseña
         geo = doc.geometries[part.geometry]
         job.progress(0.65 + 0.33 * n / len(ids), f"Midiendo paredes: {part.name}")
         if not geo.closed or geo.volume <= 0:

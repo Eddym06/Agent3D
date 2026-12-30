@@ -13,7 +13,7 @@ from agent3d.core.errors import A3DError
 from agent3d.plugins.forge import engine, helping, library
 
 NAMES = ["soporte_servo_l", "soporte_servo_u", "articulacion_giro", "pinza_paralela", "eslabon_hueco", "asiento_rodamiento",
-         "reductora_una_etapa", "reductora_dos_etapas", "reductora_planetaria", "base_giratoria", "rueda", "caja_electronica", "bisagra", "cierre_presion"]
+         "reductora_una_etapa", "reductora_dos_etapas", "reductora_planetaria", "base_giratoria", "rueda", "caja_electronica", "bisagra", "bisagra_impresa", "cierre_presion"]
 
 # Componentes con electrónica: su forma vive con ella y se prueba en tests/electronics/test_components.py
 BOUGHT = sorted(p.parent.name for p in library.BOUGHT.glob("*/forma.forge"))
@@ -198,6 +198,9 @@ CASES = {
     "caja_min": lambda: use("caja_electronica", "placa_x 40 mm placa_y 30 mm margen_x 2.5 mm margen_y 2.5 mm separador 3 mm alto 16 mm pared 2 mm"),
     "caja_max": lambda: use("caja_electronica", "placa_x 120 mm placa_y 90 mm margen_x 8 mm margen_y 8 mm separador 10 mm alto 50 mm pared 3 mm"),
     "bisagra": lambda: use("bisagra"),
+    "bisagra_impresa": lambda: use("bisagra_impresa"),
+    "bisagra_impresa_min": lambda: use("bisagra_impresa", "largo 30 mm ala 18 mm grueso 4.5 mm holgura 0.6 mm"),
+    "bisagra_impresa_max": lambda: use("bisagra_impresa", "largo 80 mm ala 40 mm grueso 6 mm holgura 0.35 mm"),
     "bisagra_min": lambda: use("bisagra", "largo 30 mm ala 18 mm grueso 4.5 mm holgura 0.15 mm"),
     "bisagra_max": lambda: use("bisagra", "largo 80 mm ala 40 mm grueso 6 mm holgura 0.35 mm"),
     "cierre": lambda: use("cierre_presion"),

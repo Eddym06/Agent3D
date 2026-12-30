@@ -10,18 +10,21 @@ import zipfile
 from typing import Any, Literal
 from weakref import WeakKeyDictionary
 
+import numpy as np
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
+from ...core.geometry import MeshData
 from ...core.materials import CATALOG, family
 from ...core.models import Part
 from ..steps.propose import is_fastener
-from . import cabin, explore, motion, orca, programs, slicing
+from . import cabin, explore, motion, orca, programs, slicing, together
 from .check import WARP, Solid, best_orientations, check, quat_down, rotation
 from .slicing import FIELDS, Recipe
+from .together import ALONE
 
 router = APIRouter()
 _NOTE = "Reglas geométricas orientativas. Confirma con el laminado y, si es crítico, con una pieza de prueba."
@@ -134,6 +137,8 @@ def orient(ctx: Context, p: OrientParams) -> dict[str, Any]:
     No mueve la pieza en el ensamble. Las capas son más débiles entre sí: si la pieza sufre tracción vertical, elige tú."""
     if (p.face or p.quat) and len(p.parts) != 1:
         raise A3DError("one_part", "Para elegir cara u orientación exacta indica una sola pieza.")
+    if any(x in g["parts"] for g in _settings(ctx).get("together", []) for x in p.parts):
+        raise A3DError("printed_together", "Esa pieza se imprime montada con otras: giran todas a la vez.", hint="Usa print.together con `face` o `quat`, o suéltalas con split.")
     out = {}
     quats = dict(_settings(ctx).get("quat", {}))
     for pid in p.parts:
@@ -158,6 +163,78 @@ def orient(ctx: Context, p: OrientParams) -> dict[str, Any]:
     return out
 
 
+class TogetherParams(Params):
+    parts: list[str] = Field(min_length=1, description="Todas, en la posición en que se imprimen")
+    split: bool = Field(False, description="Las suelta")
+    quat: tuple[float, float, float, float] | None = Field(None, description="Giro [x, y, z, w]; [0, 0, 0, 1] = como está. Vacío = el mejor")
+    nozzle: float = Field(0.4, ge=0.1, le=1.2, description="mm")
+    layer_height: float | None = Field(None, ge=0.04, le=0.8, description="mm")
+
+
+@command("print.together", "Imprimir ya montado", kind="edit", targets=lambda p: p.parts, examples=[{"parts": ["p_1a2b3c4d", "p_5e6f7a8b"]}, {"parts": ["p_1a2b3c4d"], "split": True}])
+def together_(ctx: Context, p: TogetherParams) -> dict[str, Any]:
+    """Imprime un mecanismo ya montado, de una vez (bisagra, cadena). Capa a capa mira si las piezas se pegan (`gaps`) o un soporte queda dentro, si las juntas
+    giran (`moves`) y qué se sale solo (`loose`). `ready` = nada grave. Después, print.slice sin soportes. Ejemplo: biblioteca.bisagra_impresa."""
+    parts = list(dict.fromkeys(p.parts))
+    for x in parts:
+        ctx.part(x)
+    settings = {k: v for k, v in _settings(ctx).items() if k != "option"}
+    before = settings.get("together", [])
+    gone = {x for g in before if any(y in parts for y in g["parts"]) for x in g["parts"]}
+    kept = [g for g in before if not gone & set(g["parts"])]
+    quats = {k: v for k, v in settings.get("quat", {}).items() if k not in gone}
+    if p.split:
+        ctx.doc.ext["print"] = {**settings, "quat": quats, "together": kept}
+        return {"split": sorted(gone)}
+    if odd := [ctx.part(x).name for x in parts if not _printable(ctx.part(x))]:
+        raise A3DError("not_printable", f"No se imprime: {', '.join(odd)}.", hint="Un mecanismo que sale montado lleva todas sus piezas impresas: haz el pasador de plástico, parte de una hoja.")
+    layer = p.layer_height or slicing.saved(ctx).get("layer_height") or 0.2
+    poses = {x: together.pose_matrix(ctx.part(x).pose) for x in parts}
+    if len(together.bodies_of(ctx, parts, np.eye(4), poses)) < 2:
+        raise A3DError("one_body", "Esas piezas no se mueven entre sí.", hint="Da dos o más piezas unidas por una junta móvil, o sueltas.")
+    material = next((family(ctx.part(x).material) for x in parts if family(ctx.part(x).material) in WARP), "pla")
+    found: list[tuple[Any, ...]] = []
+    for n, quat in enumerate([list(p.quat)] if p.quat else _ways(ctx, parts, poses)):
+        turn = together.turn_of(quat)
+        bodies = together.bodies_of(ctx, parts, turn, poses)
+        seen = together.review(ctx, bodies, turn, nozzle=p.nozzle, layer=layer, material=str(material))
+        levels = [w["level"] for w in seen["warnings"]]
+        found.append(((levels.count("high"), levels.count("medium"), n), turn, bodies, seen))
+        if not levels:
+            break
+    _, turn, bodies, seen = min(found, key=lambda f: f[0])
+    group = together.frame(ctx, parts, turn)
+    moved = together.moves(ctx, parts)
+    for m in moved:
+        if m["hits"]:
+            seen["warnings"].append({"code": "blocked", "level": "high", "message": f"«{m['name']}» choca en {', '.join(f'{v:g}' for v in m['hits'][:6])} de su recorrido.", "fix": "Quita material donde choca o ajusta sus topes."})
+    ready = not any(w["level"] == "high" for w in seen["warnings"])
+    ctx.doc.ext["print"] = {**settings, "quat": {**quats, **group["quats"]}, "together": [*kept, {**group, "warnings": seen["warnings"], "supports": seen["needs_supports"]}]}
+    ctx.label = "Imprimir ya montado"
+    return {"parts": parts, "bodies": [{"name": b.name, "parts": b.parts} for b in bodies], "ready": ready, "tried": len(found), "layer_height": layer, "nozzle": p.nozzle,
+            **seen, "moves": moved, "loose": together.loose(bodies), "note": together.NOTE}
+
+
+def _ways(ctx: Context, parts: list[str], poses: dict[str, Any]) -> list[list[float]]:
+    """Como está y, si así no sale limpio, las mejores posturas del conjunto."""
+    pieces = [(ctx.geometry.mesh(ctx.part(x).geometry, "draft"), poses[x]) for x in parts]
+    at, points, tri = 0, [], []
+    for mesh, m in pieces:
+        points.append(mesh.positions @ m[:3, :3].T + m[:3, 3])
+        tri.append(mesh.triangles + at)
+        at += len(mesh.positions)
+    index = np.concatenate(tri).astype(np.uint32).ravel()
+    whole = Solid(MeshData(np.concatenate(points).astype(np.float32), np.zeros((at, 3), np.float32), index, np.zeros((0, 6), np.float32), [("todo", 0, len(index))]))
+    return [[0.0, 0.0, 0.0, 1.0], *(o["quat"] for o in best_orientations(whole, 45, 0.2, 5))]
+
+
+def _units(ctx: Context, chosen: list[str]) -> list[dict[str, Any]]:
+    """Lo que va a la cama de una pieza: una suelta, o un mecanismo ya montado."""
+    tied = together.groups(ctx.doc, chosen)
+    inside = {x for g in tied for x in g["parts"]}
+    return [*tied, *({"parts": [x], "at": {x: [0.0, 0.0, 0.0]}, "quats": {x: _quat(ctx, x)}} for x in chosen if x not in inside)]
+
+
 class LayoutParams(Params):
     parts: list[str] = Field([], description="Vacío = las elegidas en print.include")
     bed: tuple[float, float, float] = Field((256, 256, 256), description="Volumen de impresión en mm")
@@ -167,25 +244,23 @@ class LayoutParams(Params):
 def layout(ctx: Context, p: LayoutParams) -> dict[str, Any]:
     """Coloca las piezas en filas sobre la cama, centrada en el origen. Es una vista previa: al laminar, OrcaSlicer reparte a su manera."""
     boxes = []
-    for pid in _parts(ctx, p.parts):
-        r = rotation(_quat(ctx, pid))
-        pts = ctx.geometry.mesh(ctx.part(pid).geometry, "draft").positions @ r.T
-        boxes.append((pid, pts.min(axis=0), pts.max(axis=0)))
+    for unit in _units(ctx, _parts(ctx, p.parts)):
+        pts = np.concatenate([ctx.geometry.mesh(ctx.part(x).geometry, "draft").positions @ rotation(unit["quats"][x]).T + unit["at"][x] for x in unit["parts"]])
+        boxes.append((unit, pts.min(axis=0), pts.max(axis=0)))
     boxes.sort(key=lambda b: -(b[2][1] - b[1][1]))
     gap, x, y, row = 6.0, 0.0, 0.0, 0.0
     placed = []
-    for pid, lo, hi in boxes:
+    for unit, lo, hi in boxes:
         w, h = hi[0] - lo[0], hi[1] - lo[1]
         if x and x + w > p.bed[0]:
             x, y, row = 0.0, y + row + gap, 0.0
-        placed.append((pid, x - lo[0], y - lo[1], -lo[2]))
+        placed.append((unit, x - lo[0], y - lo[1], -lo[2]))
         x, row = x + w + gap, max(row, h)
-        width = x - gap
     depth = y + row
     width = max(px + hi[0] for (_, px, _, _), (_, _, hi) in zip(placed, boxes, strict=True))
     return {"bed": p.bed, "fits": bool(width <= p.bed[0] and depth <= p.bed[1]),
-            "poses": {pid: {"position": [round(float(px - width / 2), 4), round(float(py - depth / 2), 4), round(float(pz), 4)],
-                            "quat": _quat(ctx, pid)} for pid, px, py, pz in placed}}
+            "poses": {pid: {"position": [round(float(v), 4) for v in np.add(unit["at"][pid], [px - width / 2, py - depth / 2, pz])], "quat": unit["quats"][pid]}
+                      for unit, px, py, pz in placed for pid in unit["parts"]}}
 
 
 class CheckParams(Params):
@@ -207,6 +282,8 @@ def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
     if p.material and p.material not in WARP:
         raise A3DError("material_unknown", f"«{p.material}» no es un material de impresión conocido.", details={"known": list(WARP)})
     chosen = _parts(ctx, p.parts)
+    built = together.groups(ctx.doc, chosen)
+    tied = {x for g in built for x in g["parts"]}
     out = {}
     for i, pid in enumerate(chosen):
         part = ctx.part(pid)
@@ -219,9 +296,11 @@ def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
         _CHECKED[same] = result
         while len(_CHECKED) > 4000:
             _CHECKED.pop(next(iter(_CHECKED)), None)
+        if pid in tied:  # Se sujetan unas a otras: el apoyo y los voladizos se miraron con todas juntas
+            result = {**result, "warnings": [w for w in result["warnings"] if w["code"] not in ALONE], "needs_supports": False}
         out[pid] = {"name": part.name, "material": material, "material_assumed": p.material is None and family(part.material) not in WARP, **result}
-    levels = [w["level"] for r in out.values() for w in r["warnings"]]
-    return {"parts": out, "high": levels.count("high"), "medium": levels.count("medium"), "bed": p.bed,
+    levels = [w["level"] for r in [*out.values(), *built] for w in r["warnings"]]
+    return {"parts": out, **({"together": [{"parts": g["parts"], "warnings": g["warnings"], "needs_supports": g["supports"]} for g in built]} if built else {}), "high": levels.count("high"), "medium": levels.count("medium"), "bed": p.bed,
             **({} if "bed" in p.model_fields_set else {"bed_note": "Cama supuesta de 256 × 256 × 256 mm. Da `bed` con la tuya: print.profiles la dice por el nombre de la impresora."}),
             "note": _NOTE, **_doubtful(ctx, chosen)}
 
@@ -301,14 +380,18 @@ def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
     `cooling` dice qué hará el ventilador y avisa si el plástico no lo quiere. `plate` y `bed_temperature` son la cama para la que se laminó: tiene que ser la puesta. `warnings` es lo grave de print.check: no entregues el archivo con un `overhang` ahí. Con `printer_remembered`, confirma la impresora. No envía nada a ella."""
     ready = slicing.prepare(ctx, Recipe(**p.model_dump(include=set(FIELDS))))
     chosen = _parts(ctx, p.parts)
+    built = together.groups(ctx.doc, chosen)
+    tied = {x for g in built for x in g["parts"]}
     out = slicing.run(ctx, ready, chosen, {pid: _quat(ctx, pid) for pid in chosen}, ctx.job.progress)
     slicing.remember(ctx.app.home, ready.recipe)
-    warnings = []  # Lo grave de print.check, que el laminador calla
+    warnings = [{"parts": g["parts"], **w} for g in built for w in g["warnings"] if w["level"] == "high"]  # Lo grave de print.check, que el laminador calla
+    if built and out["has_supports"]:
+        warnings.append({"code": "trapped_support", "level": "high", "message": "Lleva soportes y hay piezas montadas: pueden quedar dentro y trabarlas.", "fix": "Lamina con supports=false."})
     for pid in chosen:
         name, layer = ctx.part(pid).name, ready.recipe.layer_height or 0.2
         seen = check(_solid(ctx, pid), _quat(ctx, pid), material=cabin.plastic_of(ready.filament, str(ready.recipe.filament)) or "pla",
                      nozzle=float((ready.machine.get("nozzle_diameter") or [0.4])[0]), layer=layer, limit=45, bed=tuple(ready.bed))  # type: ignore[arg-type]
-        warnings += [{"part": pid, "name": name, **w} for w in seen["warnings"] if w["level"] == "high" and not (out["has_supports"] and w["code"] in ("overhang", "unstable"))]
+        warnings += [{"part": pid, "name": name, **w} for w in seen["warnings"] if w["level"] == "high" and not (pid in tied and w["code"] in ALONE) and not (out["has_supports"] and w["code"] in ("overhang", "unstable"))]
     out["warnings"] = warnings
     slicing.keep(ctx.app.home, out)
     _last[ctx.app.project] = out["id"]
@@ -323,7 +406,8 @@ _OPTIONS = "print/opciones.json"
 
 def _design(ctx: Context, parts: list[str]) -> str:
     """Si cambia, las opciones ya no son de estas piezas."""
-    return json.dumps(sorted((pid, ctx.doc.parts[pid].geometry) for pid in parts if pid in ctx.doc.parts))
+    tied = [g["quats"] for g in _settings(ctx).get("together", []) if any(p in parts for p in g["parts"])]
+    return json.dumps(sorted((pid, ctx.doc.parts[pid].geometry) for pid in parts if pid in ctx.doc.parts)) + (json.dumps(tied) if tied else "")
 
 
 class ExploreParams(Params):
@@ -345,10 +429,10 @@ class ExploreParams(Params):
     {"printer": "Bambu Lab A1 0.4 nozzle"}, {"goal": "strong", "max_hours": 3, "pull": {"p_1a2b3c4d": [0, 0, 1]}}])
 def explore_(ctx: Context, p: ExploreParams) -> dict[str, Any]:
     """Encuentra cómo imprimir: lamina de verdad varias posturas y ajustes y devuelve las tres mejores, distintas
-    entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí en lugar de probar ajustes uno a uno. Tarda de 10 s a un par de minutos.
+    entre sí, con su porqué. La primera es la recomendada para `goal`. Empieza por aquí, no por ajustes sueltos. Tarda hasta un par de minutos.
     `strength` (0-100) solo compara estas opciones entre sí: no es una carga. Mejora mucho si la pieza tiene un estudio de resistencia o dices `pull`.
     `over` avisa de los topes que no cumple y `within_limits` dice si alguna los cumple. `other_material` son piezas que
-    constan de un material que no se imprime: pregunta antes de darlas por impresas. `shape_ideas` son cambios de forma para proponer: aquí no se toca la pieza.
+    constan de un material que no se imprime: pregunta. `shape_ideas` son cambios de forma para proponer.
     No cambia el proyecto: aplica una con print.choose. No imprime nada."""
     ready = slicing.prepare(ctx, Recipe(printer=p.printer, filament=p.filament, plate=p.plate))
     chosen, project = _parts(ctx, p.parts), ctx.app.project
@@ -465,8 +549,8 @@ def simulate(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     """Pone una impresora a seguir el archivo real, movimiento a movimiento, y lo comprueba: salirse de la cama, choques con
     lo ya impreso, trozos que empiezan en el aire y caudal de más. Hazlo antes de entregar un archivo. Cada aviso trae su capa, segundo,
     punto y arreglo. `time_s` es un cálculo propio con las aceleraciones de la máquina y `slicer_time_s` el del laminador, los dos sin contar la preparación (el `time_s` de print.slice sí la cuenta): si difieren mucho, dilo.
-    `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. La persona ve la máquina en pantalla;
-    muévela con print.machine. No envía nada a la impresora."""
+    `time_by` reparte los segundos por tipo de línea (`travel` = sin imprimir). `machine.assumed` son datos que el perfil no trae. Muévela en pantalla
+    con print.machine. No envía nada a la impresora."""
     key, _ = _which(ctx, p.slice)
     out, _ = _simulated(ctx, key, p.plate)
     ctx.emit("print.simulated", {"simulation": out, "slice": slicing.recall(ctx.app.home, key)})

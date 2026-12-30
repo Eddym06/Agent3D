@@ -16,7 +16,7 @@ from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, P
 from ...core.project import new_id
 from ..motion.joints import refresh_values
 from ..motion.kinematics import inverse, matrix_pose, pose_matrix
-from . import engine
+from . import advice, engine
 
 
 def members(mine: dict[str, dict[str, Any]], sid: str) -> dict[str, str]:
@@ -76,7 +76,7 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
         out["reaches"] = [_without(x.to_dict(), {j.name for j in r.joints if j.type == "fixed"}) for x in r.reaches]
     if r.skipped:
         out["skipped"] = r.skipped
-    warnings = list(r.notes)
+    warnings = list(r.notes) + advice.rubs(r)
     for c in r.clears:
         if c.note not in warnings:
             warnings.append(c.note)

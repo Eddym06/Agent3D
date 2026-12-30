@@ -29,7 +29,7 @@ class Fixture(Model):
     name: str
     kind: Literal["fixed", "slide"] = Field("fixed", description="fixed = no se mueve nada; slide = solo se bloquea la dirección perpendicular a la cara")
     faces: list[str]
-    near: tuple[float, float, float, float] | None = Field(None, description="Solo la parte de la cara a menos de r de un punto: [x, y, z, r], coordenadas de la pieza")
+    near: tuple[float, float, float, float] | None = Field(None, description="Solo la parte de la cara a menos de r de un punto, en la pieza: [x, y, z, r]")
 
 
 class Load(Model):
@@ -356,7 +356,7 @@ class FixtureParams(Params):
     fixture: str | None = Field(None, description="Id de una fijación que se quiere cambiar; vacío = añadir otra")
     faces: list[str] | None = Field(None, description="Ids de cara; de otra pieza junta, «pieza:cara». Obligatorio al añadir")
     kind: Literal["fixed", "slide"] | None = Field(None, description="fixed = no se mueve nada; slide = apoyada: resbala, pero no entra ni sale (en un agujero, gira y desliza)")
-    near: tuple[float, float, float, float] | None = Field(None, description="[x, y, z, radio] en el mundo: solo esa zona de las caras, como donde apoya una correa")
+    near: tuple[float, float, float, float] | None = Field(None, description="Solo esa zona de las caras: [x, y, z, radio], en el mundo")
     name: str | None = Field(None, max_length=120)
 
 
@@ -415,7 +415,7 @@ class LoadParams(Params):
     direction: Annotated[Way | Vec3 | None, BeforeValidator(lambda v: v.removeprefix("+") if isinstance(v, str) else v)] = Field(
         None, description="Hacia dónde, en el mundo de ahora: x, -x, y, -y, z, -z, un vector, o push/pull = contra la cara / tirando. "
         "En un par, el eje de giro (mano derecha)")
-    near: tuple[float, float, float, float] | None = Field(None, description="[x, y, z, radio] en el mundo: solo esa zona de las caras")
+    near: tuple[float, float, float, float] | None = Field(None, description="Como en set_fixture")
     name: str | None = Field(None, max_length=120)
 
 

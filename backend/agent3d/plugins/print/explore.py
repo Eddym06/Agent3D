@@ -18,8 +18,8 @@ from ...core.bus import Context
 from ...core.errors import A3DError
 from ...core.jobs import Cancelled
 from ...core.materials import family
-from . import cabin, slicing
-from .check import WARP, Solid, best_orientations, check, pose_metrics, rotation
+from . import cabin, slicing, together
+from .check import WARP, Solid, best_orientations, check, pose_metrics, rotation, small_roofs
 from .slicing import Recipe, Setup
 
 Goal = Literal["balanced", "fast", "light", "strong", "fine"]
@@ -110,6 +110,9 @@ def postures(ctx: Context, parts: list[str], solids: dict[str, Solid], load: dic
     chosen = ctx.doc.ext.get("print", {}).get("quat", {})
     if any(pid in chosen for pid in parts):
         out["now"] = now
+    for pid in {p for g in together.groups(ctx.doc, parts) for p in g["parts"]}:  # Un mecanismo montado se queda como se preparó
+        for quats in out.values():
+            quats[pid] = now[pid]
     unique: dict[str, dict[str, list[float]]] = {}
     for name, quats in out.items():
         if all(any(not np.allclose(rotation(quats[p])[2], rotation(q[p])[2], atol=1e-3) for p in parts) for q in unique.values()):
@@ -239,8 +242,18 @@ def run(ctx: Context, setup: Setup, parts: list[str], now: dict[str, list[float]
     nozzle = _number(setup, "nozzle_diameter", 0.4)
     top = min(_number(setup, "max_layer_height", 0) or 0.7 * nozzle, 0.7 * nozzle)
 
+    built = together.groups(ctx.doc, parts)
+    tied = {p for g in built for p in g["parts"]}
+
     def hangs(quats: dict[str, list[float]]) -> bool:
-        return any(pose_metrics(solids[ctx.part(p).geometry], rotation(q), 45, layer)["overhang"] > 4 for p, q in quats.items())
+        for p, q in quats.items():
+            if p in tied:  # Un soporte dentro lo trabaría
+                continue
+            s, r = solids[ctx.part(p).geometry], rotation(q)
+            seen = pose_metrics(s, r, 45, layer)
+            if seen["overhang"] > 4 and seen["overhang"] - small_roofs(s, r, seen["hanging"]) > 4:
+                return True
+        return False
 
     def recipe(quats: dict[str, list[float]], **change: Any) -> Recipe:
         held = supports if supports is not None else hangs(quats)
@@ -340,6 +353,7 @@ BASIS = {"told": "según la dirección que indicaste", "study": "según su estud
 def report(ctx: Context, setup: Setup, parts: list[str], solids: dict[str, Solid], load: dict[str, Work], trials: list[Trial], chosen: list[tuple[Any, Trial]],
            goal: Goal, inside: bool, max_hours: float | None, max_grams: float | None) -> dict[str, Any]:
     top = max(t.strength for t in trials if t.result)
+    tied = {p for g in together.groups(ctx.doc, parts) for p in g["parts"]}
     lead = chosen[0][1]
     good = [t for t in trials if t.result]
     options, ideas = [], []
@@ -355,6 +369,8 @@ def report(ctx: Context, setup: Setup, parts: list[str], solids: dict[str, Solid
                          limit=45, bed=tuple(setup.bed))  # type: ignore[arg-type]
             for w in seen["warnings"]:
                 about = {"part": pid, "name": part.name, "faces": w["faces"]}
+                if pid in tied and w["code"] in together.ALONE:
+                    continue
                 if w["code"] == "overhang" and t.recipe.supports:
                     hanging.append((seen["overhang_mm2"], {**about, "text": "Un chaflán de 45° bajo el voladizo ahorraría sus soportes."}))
                     continue
