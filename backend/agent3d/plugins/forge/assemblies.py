@@ -17,6 +17,7 @@ from ...core.project import new_id
 from ..motion.joints import refresh_values
 from ..motion.kinematics import inverse, matrix_pose, pose_matrix
 from . import advice, engine
+from .margins import rules  # noqa: F401
 
 
 def members(mine: dict[str, dict[str, Any]], sid: str) -> dict[str, str]:
@@ -95,13 +96,6 @@ def _without(told: dict[str, Any], names: set[str]) -> dict[str, Any]:
             return {n: x for n, x in v.items() if n not in names}
         return [_without(x, names) if isinstance(x, dict) else x for x in v] if isinstance(v, list) else v
     return {k: clean(k, v) for k, v in told.items()}
-
-
-def rules(r: engine.Result | engine.AssemblyResult) -> list[dict[str, Any]]:
-    """Todo lo que el diseño pide que se cumpla; lo de una pieza dice de cuál es."""
-    if isinstance(r, engine.Result):
-        return r.checks
-    return r.checks + [{**c, "piece": p.name} for p in r.pieces for c in p.checks]
 
 
 def _joint(j: engine.JointOut, jid: str, ids: dict[str, str], shift: np.ndarray, was: Joint | None) -> Joint:

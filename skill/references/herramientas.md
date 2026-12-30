@@ -2255,11 +2255,12 @@ El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso s
 ### forge(do="try")
 *Probar los márgenes de un diseño* · consulta
 
-Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno. `travels_checked` dice en cuántas dio tiempo a recorrer clear y reach.
+Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno. `travels_checked` dice en cuántas se recorrió el movimiento (clear, reach). Si no da tiempo a todas, `note` dice cómo seguir.
 
 - `part` (texto): Una pieza con diseño
 - `source` (texto): O un texto, sin crear la pieza
 - `count` (entero; de 1 a 60; por defecto `20`): Combinaciones
+- `skip` (entero; de 0 a 59; por defecto `0`): Sigue desde ahí, si no dio tiempo a todas
 
 `forge({"do": "try", "part": "p_1a2b3c4d"})`  
 
@@ -2459,7 +2460,7 @@ Calcula tensiones y deformaciones del estudio. Necesita Gmsh y CalculiX (mira fe
 
 - `study` (texto): Vacío = el estudio activo
 - `quality` (`draft` / `normal` / `fine`; por defecto `"normal"`): draft = rápido, para decidir; fine puede tardar minutos y usar varios GB
-- `converge` (sí/no; por defecto `false`): Repite afinando la malla y dice si el valor se estabiliza: hasta tres cálculos
+- `converge` (sí/no; por defecto `false`): Repite afinando la malla y dice si el valor se estabiliza: varios cálculos, los finos solo donde más trabaja la pieza
 - `title` (texto)
 
 `fea_solve({})`  

@@ -394,7 +394,11 @@ def test_without_a_browser_the_image_shows_the_cut(rt, run):
         '  piece bola "Bola" {\n    color "#ff8000"\n    s = add sphere d 20 mm at [0, 0, 20]\n  }\n  place caja at [0, 0, 0]\n  place bola at [0, 0, 0]\n}')
 
     def orange() -> int:
-        shot = run("agent.look", camera={"position": [120, 0, 20], "target": [0, 0, 20], "fov": 30}, width=320, height=240)
+        res = rt.bus.execute("agent.look", {"camera": {"position": [120, 0, 20], "target": [0, 0, 20], "fov": 30}, "width": 320, "height": 240})
+        if os.environ.get("CI") and not res.ok and res.error["code"] == "render_failed":
+            pytest.skip("sin OpenGL en CI")
+        assert res.ok, res.error
+        shot = res.result
         with Image.open(capture.image_path(rt, shot["image"]["id"])) as im:
             rgb = np.asarray(im.convert("RGB")).astype(int)
         return int(((rgb[..., 0] > 120) & (rgb[..., 2] < 80)).sum())

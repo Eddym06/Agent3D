@@ -34,6 +34,7 @@ def hook(run):
     return run("forge.create", source=SOURCE)["part"]
 
 
+@pytest.mark.usefixtures("_tools")
 def test_a_sculpted_hook_with_screw_holes_is_solved_where_the_strap_hangs(rt, run, hook):
     faces = rt.project.document.geometries[rt.project.document.parts[hook].geometry].faces
     seats = [f.id for f in faces if f.kind == "cone"]

@@ -44,6 +44,7 @@ from .study import (
 )
 
 KEEP, MOST = 8, 24  # cálculos que viajan con el proyecto, y piezas entre todos: uno desde un movimiento guarda varias
+ENOUGH = 10.0  # % de error estimado en el máximo con el que se deja de afinar
 NONLINEAR_LIMIT = 25_000  # elementos: cada incremento es un cálculo entero
 Quality = Literal["draft", "normal", "fine"]
 router = APIRouter()
@@ -274,6 +275,31 @@ class Pass:
     clear: np.ndarray  # nodos lejos de fijaciones y esquinas vivas
 
 
+def _own_peaks(mesh: msh.TetMesh, vm: np.ndarray, far: np.ndarray, clear: np.ndarray) -> np.ndarray:
+    """Añade a `clear` los picos de verdad que quedaron dentro de la zona apartada: el borde de un agujero a 10 mm de una esquina no es de la esquina.
+
+    La tensión que inventa una esquina o una fijación baja al alejarse. Un sitio separado de ellas por varios elementos y más cargado que todo
+    lo que tiene alrededor es otra cosa. Con malla gruesa la zona apartada es ancha y se tragaba el máximo de la pieza."""
+    ends = mesh.tets[:, [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]]
+    long = np.linalg.norm(mesh.nodes[ends[:, :, 0]] - mesh.nodes[ends[:, :, 1]], axis=2).mean(axis=1)
+    total, count = np.zeros(len(vm)), np.zeros(len(vm))
+    for k in range(mesh.tets.shape[1]):
+        np.add.at(total, mesh.tets[:, k], long)
+        np.add.at(count, mesh.tets[:, k], 1)
+    size = total / np.maximum(count, 1)
+    floor = float(vm[clear].max()) if clear.any() else 0.0
+    found = np.nonzero(~clear & (far > 3 * size) & (vm > floor))[0]
+    if not len(found):
+        return clear
+    out, tree = clear.copy(), cKDTree(mesh.nodes)
+    for n in found[np.argsort(-vm[found])][:2000]:
+        near = tree.query_ball_point(mesh.nodes[n], 2 * size[n])
+        if vm[n] >= vm[near].max():
+            out[near] = True
+            break  # Los demás que pasen del máximo son más bajos que este
+    return out
+
+
 def trim(solution: solver.Solution, extent: float) -> tuple[solver.Frame, float, float | None, float | None]:
     """(estado que se enseña, su fracción de carga, fracción a la que se hunde, fracción a la que empieza a ceder).
 
@@ -305,7 +331,7 @@ def analyse(p: solver.Problem, mesh: msh.TetMesh, setup: Setup, solution: solver
         # Llevar la tensión de los puntos de cálculo a los nodos la sube por encima de lo que el material ya cedido puede dar.
         stress, strain = np.array(p.curve).T
         vm = np.minimum(vm, np.interp(np.maximum(frame.plastic, 0), strain, stress))
-    return Pass(mesh, setup, solution, frame, fraction, collapse, gives, vm, far > 1.5 * mesh.size)
+    return Pass(mesh, setup, solution, frame, fraction, collapse, gives, vm, _own_peaks(mesh, vm, far, far > 1.5 * mesh.size))
 
 
 # --- Contarlo ---------------------------------------------------------------------------------
@@ -563,7 +589,7 @@ def design_key(doc: Document, study: Study) -> str:
 class SolveParams(Params):
     study: str | None = Field(None, description="Vacío = el estudio activo")
     quality: Quality = Field("normal", description="draft = rápido, para decidir; fine puede tardar minutos y usar varios GB")
-    converge: bool = Field(False, description="Repite afinando la malla y dice si el valor se estabiliza: hasta tres cálculos")
+    converge: bool = Field(False, description="Repite afinando la malla y dice si el valor se estabiliza: varios cálculos, los finos solo donde más trabaja la pieza")
     title: str | None = Field(None, max_length=120)
 
 
@@ -618,18 +644,23 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
         size, clipped = msh.element_size(geo, p.quality, NONLINEAR_LIMIT if nonlinear else None)
     gmsh, ccx = tools.require(ctx.app.home)
     started = time.monotonic()
+    # Para comprobar si el valor se estabiliza se empieza con una malla más gruesa y se afina solo donde trabaja la pieza: mitad de tiempo y más detalle ahí
+    first = {"normal": "draft", "fine": "normal"}.get(p.quality, p.quality) if p.converge and not nonlinear and geo.source != "mesh" else p.quality
+    local = first != p.quality
+    if local:
+        size, clipped = msh.element_size(geo, first)
     problem = {"young": m.young, "poisson": m.poisson, "model": study.model, "curve": curve_of(m)[0] if study.model == "plastic" else [],
                "large": study.model in ("hyperelastic", "large"), "unload": study.model == "plastic"}
     work = Path(tempfile.mkdtemp(prefix="a3d-fea-", dir=ctx.app.home / "cache"))
     passes: list[Pass] = []
     try:
-        rounds, refine = 3 if p.converge else 1, None
+        rounds, refine = 3 + local if p.converge else 1, None
         for k in range(rounds):
             low, high = k / rounds, (k + 1) / rounds
             note = f" (malla {k + 1})" if rounds > 1 else ""
             job.progress(low + 0.02, f"Mallando{note}")
             try:
-                mesh = _mesh(gmsh, ctx, geo, p.quality, work, size, refine, NONLINEAR_LIMIT if nonlinear else None)
+                mesh = _mesh(gmsh, ctx, geo, first, work, size, refine, NONLINEAR_LIMIT if nonlinear else None)
             except A3DError as exc:
                 if k and exc.code in ("mesh_failed", "mesh_quality", "mesh_too_big"):
                     break  # La malla más fina no salió: lo ya calculado sigue valiendo.
@@ -653,15 +684,16 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
                     setup.applied = setup.applied + rf[nodes].sum(0)
                     setup.forces[nodes] += rf[nodes] - setup.forces[nodes]
             passes.append(analyse(case, mesh, setup, found))
-            if k and _settled(passes[-2], passes[-1]):
+            # Desde una malla gruesa, dos valores parecidos pueden serlo por casualidad: hace falta un tercero
+            if k > local and (_settled(passes[-2], passes[-1]) or local and _left(passes[-1]) <= ENOUGH):
                 break
             if k + 1 < rounds:
-                refine = _refinement(passes[-1], size, k)
+                refine = _refinement(passes[-1], size, k, local)
         last = passes[-1]
         job.progress(0.96, "Preparando el mapa de colores")
         summary = summarize(doc, study, geo, m, last, quality=p.quality, clipped=clipped or last.mesh.coarsened)
         if p.converge:
-            summary["convergence"] = _convergence(passes, summary["max_von_mises"]["why"] == "corner")
+            summary["convergence"] = _convergence(passes, summary["max_von_mises"]["why"] == "corner", local)
             if not summary["convergence"]["settled"]:
                 summary["warnings"].append(summary["convergence"]["message"])
     finally:
@@ -710,12 +742,13 @@ def worst_stress(app: Any, doc: Document, part: str) -> np.ndarray | None:
     return None
 
 
-def _refinement(p: Pass, size: float, k: int) -> list[msh.Refine]:
-    """Elementos a la mitad donde hay más tensión; también alrededor del máximo, aunque sea una esquina."""
+def _refinement(p: Pass, size: float, k: int, local: bool = False) -> list[msh.Refine]:
+    """Elementos a la mitad donde hay más tensión; también alrededor del máximo, aunque sea una esquina.
+    Con `local` la malla de partida es gruesa: baja más de golpe y mira también los sitios que quizá se quedaron cortos."""
     values = np.where(p.clear, p.vm, 0) if p.clear.any() else p.vm
-    hot = np.nonzero(values >= 0.8 * values.max())[0]
+    hot = np.nonzero(values >= (0.65 if local and k == 0 else 0.8) * values.max())[0]
     points = np.vstack([p.mesh.nodes[hot[:: max(1, len(hot) // 4000)]], p.mesh.nodes[[int(np.argmax(p.vm))]]])
-    small = size / 2 ** (k + 1)
+    small = size / (2.6 if local else 2) ** (k + 1)
     return [msh.Refine(points, small, 1.5 * size / (k + 1))]
 
 
@@ -733,11 +766,17 @@ def _settled(a: Pass, b: Pass) -> bool:
     return _change(_value(a), _value(b)) < 0.03 and _change(_max_move(a), _max_move(b)) < 0.02
 
 
+def _left(p: Pass) -> float:
+    """% de error que CalculiX estima en el punto que se da como máximo; infinito si no lo dice."""
+    found = peak(p.vm, p.clear)
+    return float(p.frame.error[found.node]) if found and p.frame.error is not None else math.inf
+
+
 def _max_move(p: Pass) -> float:
     return float(np.linalg.norm(p.frame.displacement, axis=1).max())
 
 
-def _convergence(passes: list[Pass], corner: bool = False) -> dict[str, Any]:
+def _convergence(passes: list[Pass], corner: bool = False, local: bool = False) -> dict[str, Any]:
     levels = [{"elements": len(p.mesh.tets), "max_von_mises": _sig(float(p.vm.max())), "max_away": _sig(_value(p)), "max_displacement": _sig(_max_move(p))} for p in passes]
     if len(passes) < 2:
         return {"levels": levels, "settled": False, "peak_settled": False, "message": "No se pudo afinar la malla para comprobar si el valor se estabiliza."}
@@ -746,6 +785,8 @@ def _convergence(passes: list[Pass], corner: bool = False) -> dict[str, Any]:
     change = 100 * _change(_value(a), _value(b))
     message = (f"Al afinar la malla la tensión cambia un {change:.1f} %: el valor es estable." if settled
                else f"Al afinar la malla la tensión todavía cambia un {change:.0f} %: toma el valor como orientativo.")
+    if not settled and local and len(passes) > 2 and (left := _left(b)) <= ENOUGH:
+        settled, message = True, f"Al afinar la malla la tensión cambió un {change:.0f} % y el error que queda ahí se estima en un {left:.0f} %."
     if grow > 0.08:
         if corner:
             message += " El pico de la esquina viva sigue creciendo al afinar, así que su número no vale; la esquina sí concentra tensión de verdad. Ponle un radio y repite."
