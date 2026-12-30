@@ -183,13 +183,12 @@ def missed(doc: Document, motors: dict[str, Motor], signals: dict[str, tuple[np.
     {"duration": 2}, {"duration": 3, "anchors": ["p_base"], "targets": [{"joint": "j_jaw", "kind": "position", "points": [{"t": 0, "value": 0}, {"t": 2, "value": -30}]}]}])
 def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     """Simula el ensamble con física real desde la posición actual: gravedad, masas, choques, fricción, límites y motores.
-    Las piezas sin junta caen libres y lo que no esté unido al suelo puede moverse; usa `anchors` para sujetar la base.
-    Devuelve un resumen: valores finales, picos de fuerza (N) y par (N·m) por junta, contactos y avisos. `passed_through` son
-    las parejas que se atravesaron sin frenarse: si no está vacío, el recorrido real acaba ahí. El documento no cambia:
-    para dejar las piezas donde acabaron usa motion.apply. Para ver cómo evoluciona un dato, motion.get_series.
-    `ignored_contacts`: parejas que ya se tocan en su junta (un eje en su agujero); las guía la junta. `contact_error_mm` es
-    lo que se apartan como mucho las formas de choque exactas y `approximate_contacts`, las piezas sin esa cota. `teeth`:
-    lo que aguantan los dientes de cada acople. Son cuerpos rígidos: orienta el diseño, no lo certifica."""
+    Las piezas sin junta caen libres; `anchors` sujeta la base. Da valores finales, picos de fuerza (N) y par (N·m) por junta,
+    contactos y avisos. `passed_through`: parejas que se atravesaron sin frenarse; si hay, el recorrido real acaba ahí.
+    El documento no cambia: para dejar las piezas donde acabaron, motion.apply. Cómo evoluciona un dato: motion.get_series.
+    `ignored_contacts`: parejas que ya se tocan en su junta y guía ella. `contact_error_mm`: error de las formas de choque
+    exactas; `approximate_contacts`: piezas sin esa cota. `teeth`: lo que aguantan los dientes. Son cuerpos rígidos: orienta, no
+    certifica."""
     doc, store, job = ctx.doc, ctx.geometry, ctx.job
     project = ctx.app.project
     if not doc.parts:

@@ -210,9 +210,10 @@ def crease(clay: Clay, vertices: np.ndarray, triangles: np.ndarray, cell: float)
     return out
 
 
-def turn(clay: Clay, v: np.ndarray, triangles: np.ndarray, cell: float, seen: list[np.ndarray] | None = None) -> np.ndarray:
+def turn(clay: Clay, v: np.ndarray, triangles: np.ndarray, cell: float, seen: list[np.ndarray] | None = None, still: np.ndarray | None = None) -> np.ndarray:
     """Gira las aristas que se apartan de la superficie: de las dos maneras de partir cada par de triángulos, la que mejor la sigue.
-    `seen` guarda lo medido de una vez para la siguiente, con los vértices que tenía: solo se repite donde alguno se ha movido."""
+    `seen` guarda lo medido de una vez para la siguiente, con los vértices que tenía: solo se repite donde alguno se ha movido. `still`: vértices cuyas
+    aristas no se giran."""
     t, margin, count = triangles.copy(), clay.margin(cell), len(v)
     known, off = np.zeros(0, np.int64), np.zeros(0)  # Lo que ya se midió en el medio de cada arista
     if seen:
@@ -251,6 +252,8 @@ def turn(clay: Clay, v: np.ndarray, triangles: np.ndarray, cell: float, seen: li
         both = n[f1] + n[f2]
         small = np.minimum(np.linalg.norm(n1, axis=1), np.linalg.norm(n2, axis=1)) > np.minimum(0.045 * cell**2, 0.5 * np.minimum(area[f1], area[f2]))
         fine = small & (c != d) & ~np.isin(new, key) & (np.einsum("ij,ij->i", n1, both) > 0) & (np.einsum("ij,ij->i", n2, both) > 0)
+        if still is not None:
+            fine &= ~(still[a] | still[b] | still[c] | still[d])
         a, b, c, d, f1, f2, old, new = (x[fine] for x in (a, b, c, d, f1, f2, old, new))
         gain = apart(old) - apart(new)
         better = gain > 0.004 * cell
@@ -287,36 +290,60 @@ def folded(m: Manifold) -> bool:
 
 
 def tidied(clay: Clay, vertices: np.ndarray, triangles: np.ndarray, cell: float) -> Manifold | None:
-    """El sólido con los bordes repasados. Donde el repaso doble la malla, ese trozo de arista se queda como estaba."""
-    sharp, seen = crease(clay, vertices, triangles, cell), []
-    for _ in range(5):
-        out = solid_of(sharp, turn(clay, sharp, triangles, cell, seen))
+    """El sólido con los bordes repasados. Donde el repaso doble la malla se deshace, y solo ahí: primero el sitio de los vértices y, si no basta, también el
+    giro de las aristas, cada vez un poco más lejos."""
+    sharp, seen, still = crease(clay, vertices, triangles, cell), [], np.zeros(len(vertices), bool)
+    for reach in (1.0, 1.0, 1.5, 2.0, 2.5, 2.5, 3.5):
+        out = solid_of(sharp, turn(clay, sharp, triangles, cell, seen, still))
         spots = None if out is None else crossed(out)
         if spots is not None and not len(spots):
             return out
-        near = np.ones(len(sharp), bool) if spots is None else np.isfinite(cKDTree(spots).query(vertices, distance_upper_bound=2.5 * cell)[0])
+        near = np.ones(len(sharp), bool) if spots is None else np.isfinite(cKDTree(spots).query(vertices, distance_upper_bound=reach * cell)[0])
+        if still[near].all() and (sharp[near] == vertices[near]).all():
+            return None  # Ya estaba doblada antes de repasarla
         if (sharp[near] == vertices[near]).all():
-            return None
+            still |= near
         sharp = np.where(near[:, None], vertices, sharp)
     return None
 
 
+def astray(clay: Clay, m: Manifold, cell: float, asked: float) -> float:
+    """Qué parte de los triángulos se aparta de la forma un tercio de la celda pedida: ahí la malla se ha saltado algo."""
+    mesh = m.to_mesh64()
+    v, t = np.asarray(mesh.vert_properties, float)[:, :3], np.asarray(mesh.tri_verts, np.int64)
+    return float((np.abs(clay.value(v[t].mean(axis=1), clay.margin(cell))) > asked / 3).mean())
+
+
 def surface(clay: Clay, cell: float, rounds: int = 2, check: bool = True) -> Manifold:
     """El sólido de malla de la forma, cerrado. `check` mira además que no se atraviese; el borrador del arrastre se lo salta."""
-    for factor in (1.0, 0.93, 1.09, 0.87):  # Una celda que cae mal puede dejar una arista de cuatro caras: se prueba con otra
+    spare = None  # La primera que vale aunque sus bordes no quedaran bien
+    for factor in (1.0, 0.93, 1.09, 0.87, 0.7):  # Una celda que cae mal puede dejar una arista de cuatro caras: se prueba con otra
+        if factor < 0.8 and spare is None:
+            break
         h = cell * factor
         values, first = sample(clay, h)
         vertices, triangles = nets(values, first, h)
         if len(triangles) > MAX_TRIANGLES:
+            if spare is not None:
+                break
             raise Wrong(f"salen {len(triangles)} triángulos (tope {MAX_TRIANGLES}).", f"Usa un detail de al menos {cell * (len(triangles) / MAX_TRIANGLES) ** 0.5 * 1.1:.2g} mm.")
         vertices = settle(clay, vertices, triangles, h, rounds)
         if check and (out := tidied(clay, vertices, triangles, h)) is not None:  # El borrador del arrastre se queda sin repasar
-            return out
+            if (off := astray(clay, out, h, cell)) < 1e-3:
+                return out
+            if spare is None or off < spare[0]:
+                spare = off, out  # Una pared de poco más de una celda pierde sus bordes: con otra celda salen
+            continue
         out = solid_of(vertices, triangles)
         if out is not None:
             crumbs = all(x.volume() < (2 * cell) ** 3 for x in out.decompose())  # No queda pieza: lo dice mejor quien llama
             if check and not crumbs and folded(out):
                 continue  # Manifold puede soldar aristas y dejar la malla doblada sobre sí misma: se prueba otra celda.
-            return out
+            if not check or crumbs:
+                return out
+            if spare is None:
+                spare = 1.0, out
+    if spare is not None:
+        return spare[1]
     raise Wrong("la forma no da una malla cerrada y sin cruces: hay paredes más finas que el detalle o que se tocan por un punto.",
                 "Baja `detail` o engrosa esa zona.")

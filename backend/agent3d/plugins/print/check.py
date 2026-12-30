@@ -109,23 +109,27 @@ def thickness(s: Solid, samples: int = 1500, seed: int = 1) -> tuple[np.ndarray,
     origin = (1 - a)[:, None] * p[:, 0] + (a * (1 - b))[:, None] * p[:, 1] + (a * b)[:, None] * p[:, 2]
     direction = -s.normal[pick]
     e1, e2 = s.tri[:, 1] - s.tri[:, 0], s.tri[:, 2] - s.tri[:, 0]
+    # Cada rayo contra cada triángulo, todo en productos de matrices: lo que depende de cada uno se separa y no hay que juntarlos de tres en tres.
+    middle = s.tri[:, 0].mean(axis=0)
+    origin, a = origin - middle, s.tri[:, 0] - middle
+    n, spin = np.cross(e1, e2), np.cross(origin, direction)
+    far, left, right = np.einsum("ij,ij->i", a, n), np.cross(e2, a).T, np.cross(a, e1).T
     result = np.full(len(pick), np.inf)
     chunk = max(1, int(2e6 // t))
     for i in range(0, len(pick), chunk):
-        o, d = origin[i : i + chunk, None], direction[i : i + chunk, None]
-        h = np.cross(d, e2[None])
-        det = np.einsum("tk,rtk->rt", e1, h)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            inv = 1 / det
-            to = o - s.tri[None, :, 0]
-            u = np.einsum("rtk,rtk->rt", to, h) * inv
-            q = np.cross(to, e1[None])
-            v = np.einsum("rtk,rtk->rt", np.broadcast_to(d, q.shape), q) * inv
-            dist = np.einsum("tk,rtk->rt", e2, q) * inv
-            ok = (np.abs(det) > 1e-12) & (u >= 0) & (v >= 0) & (u + v <= 1) & (dist > 1e-3)
+        o, d, m = origin[i : i + chunk], direction[i : i + chunk], spin[i : i + chunk]
         # Solo cuenta la pared opuesta: una arista viva no es una pared delgada.
-        opposite = direction[i : i + chunk] @ s.normal.T > 0.7
-        result[i : i + chunk] = np.where(ok & opposite, dist, np.inf).min(axis=1)
+        ray, tri = np.nonzero(d @ s.normal.T > 0.7)
+        det = -np.einsum("ij,ij->i", d[ray], n[tri])
+        u = np.einsum("ij,ij->i", m[ray], e2[tri]) - np.einsum("ij,ji->i", d[ray], left[:, tri])
+        good = (np.abs(det) > 1e-12) & (u * det >= 0) & (np.abs(u) <= np.abs(det))
+        ray, tri, det, u = ray[good], tri[good], det[good], u[good]
+        v = -np.einsum("ij,ij->i", m[ray], e1[tri]) - np.einsum("ij,ji->i", d[ray], right[:, tri])
+        good = (v * det >= 0) & (np.abs(u + v) <= np.abs(det))
+        ray, tri, det = ray[good], tri[good], det[good]
+        dist = (np.einsum("ij,ij->i", o[ray], n[tri]) - far[tri]) / det
+        good = dist > 1e-3
+        np.minimum.at(result, i + ray[good], dist[good])
     return s.face_of[pick], result
 
 

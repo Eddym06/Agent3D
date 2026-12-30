@@ -15,7 +15,6 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Literal
 from weakref import WeakKeyDictionary
 
-import numpy as np
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
@@ -601,7 +600,7 @@ def fix(ctx: Context, p: FixParams) -> dict[str, Any]:
 @contextmanager
 def _copy(ctx: Context, p: FixParams | LightenParams, name: str) -> Iterator[tuple[Any, list[dict[str, Any]], dict[str, Any]]]:
     """Abre una copia del proyecto en otro proceso, con el diseño que toca. Deja en `p.part` cuál es."""
-    from ..team.bench import Bench
+    from ..team.bench import ready
     from . import fixing
 
     all_ = designs(ctx.doc)
@@ -613,7 +612,7 @@ def _copy(ctx: Context, p: FixParams | LightenParams, name: str) -> Iterator[tup
     part, mine = _mine(ctx, p.part)
     if _drifted(ctx, mine) if mine.get("set") else part.geometry != mine["geometry"]:
         raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Ponlo al día con forge.edit y drift.")
-    bench, start = Bench(ctx.app, name), time.monotonic()
+    bench, start, sound = ready(ctx.app).take(name), time.monotonic(), False
 
     def tick(text: str) -> None:
         ctx.job.check()
@@ -626,8 +625,12 @@ def _copy(ctx: Context, p: FixParams | LightenParams, name: str) -> Iterator[tup
         lab = fixing.Lab(lambda name, **k: bench.ask(name, k, ctx.job.check), p.part, time.monotonic() + p.minutes * 60, tick)
         lab.fetch = bench.fetch
         yield lab, params, mine
+        sound = True
     finally:
-        bench.close()
+        if sound:
+            ready(ctx.app).give(bench)
+        else:
+            bench.close()  # Puede quedarle un trabajo a medias
 
 
 def _finish(ctx: Context, p: FixParams | LightenParams, mine: dict[str, Any], params: list[dict[str, Any]], out: dict[str, Any], change: dict[str, Any]) -> dict[str, Any]:
@@ -649,16 +652,19 @@ def _finish(ctx: Context, p: FixParams | LightenParams, mine: dict[str, Any], pa
 
 
 class LightenParams(FixParams):
-    only: list[str] = Field([], description="Medidas que puede adelgazar; vacío = las que son un grosor y tienen margen")
-    holes: bool = Field(True, description="false = sin agujeros, solo grosores")
-    rib: float = Field(4, ge=1, le=50, description="mm de material que deja entre agujeros y hasta los bordes")
+    only: list[str] = Field([], description="Medidas a adelgazar; vacío = los grosores")
+    holes: bool = Field(True, description="false = solo grosores")
+    rib: float = Field(4, ge=1, le=50, description="mm mínimos entre huecos")
+    style: Literal["organic", "round"] = Field("organic", description="Curvas suaves o agujeros redondos")
+    closed: bool = Field(False, description="Huecos ciegos")
+    ribs: float = Field(0, ge=0, le=60, description="mm que pueden sobresalir los nervios")
     minutes: float = Field(8, ge=0.5, le=60)
 
 
 @command("forge.lighten", "Aligerar una pieza", kind="control", job=True, targets=lambda p: [p.part] if p.part else [], examples=[{}, {"rib": 5, "apply": False}])
 def lighten_(ctx: Context, p: LightenParams) -> dict[str, Any]:
-    """Quita material donde casi no trabaja y calcula hasta dónde puede: agujerea paredes y adelgaza grosores mientras cumpla todos los requisitos. Hace falta
-    uno de resistencia (checks) con su estudio. No toca las caras con carga o sujeción."""
+    """Quita material donde casi no trabaja mientras cumpla los requisitos y no pandee: huecos y grosores. Hace falta un requisito de resistencia (checks).
+    No toca las caras con carga o sujeción."""
     from ..fea import results
     from ..fea.study import studies
     from . import lighten
@@ -674,18 +680,18 @@ def lighten_(ctx: Context, p: LightenParams) -> dict[str, Any]:
         piece, geo = designs(ctx.doc)[pid].get("piece"), ctx.geometry.meta(ctx.doc.parts[pid].geometry)
         blocked = {f.split(":")[-1] for s in every.values() if s.part == pid or pid in s.joined for x in (*s.fixtures, *s.loads) for f in x.faces}
 
-        def field_of(study: str) -> tuple[Any, Any]:
+        def field_of(study: str) -> Any:
             rid = next(x["result"] for x in lab.ask("fea.list_results") if x["study"] == study and not x["stale"])
-            found = results.decode(lab.fetch(f"/api/x/fea/results/{rid}"))
-            return np.asarray(found.positions, float), found.fields["von_mises"]
+            return results.decode(lab.fetch(f"/api/x/fea/results/{rid}"))
 
         out = lighten.reduce(lab, params, p.only, mine["source"], piece, geo, ctx.geometry.mesh(geo.id, "fine"), blocked, p.rib,
-                             p.holes and geo.source == "brep" and not (piece and ("." in piece or "[" in piece)), lambda k: k in ruled and ours[k].part == pid, field_of)
+                             p.holes and geo.source == "brep" and not (piece and ("." in piece or "[" in piece)), lambda k: k in ruled and ours[k].part == pid, field_of,
+                             p.style, p.closed, min(p.ribs, 6 * p.rib))
     said = {"no_strength": "Falta saber qué aguanta: crea un estudio de resistencia de la pieza y un requisito con checks.add.", "failing": "Ahora mismo no cumple: arréglalo antes con forge.fix.",
             "unknown": "No se pudo calcular su resistencia.", "broken": "El diseño no se puede hacer ni como está.", "out_of_time": "Se acabó el tiempo: dale más minutos.",
             "not_found": "No se puede quitar nada sin dejar de cumplir, o no hay dónde: prueba un `rib` menor o da margen a sus grosores."}
     if out["status"] != "lighter":
-        return {**out, "applied": False, "note": said[out["status"]], "draft": True}
+        return {**out, "applied": False, "note": "Todo lo probado se doblaba de lado con la carga: hazla más gruesa o con más nervio." if out.get("buckles") else said[out["status"]], "draft": True}
     source = out.pop("source")
     return _finish(ctx, p, mine, params, out, {"params": out["params"], **({"source": source} if out["lines"] else {})})
 

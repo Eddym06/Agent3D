@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,6 +32,7 @@ SIDES = 16  # Lados del polígono con el que se escribe «no más lejos que la h
 REACH = 1.0  # mm por lado: más hueco que esto no es un ajuste
 GIVE = 0.15  # Lo que cede, por lado, un ajuste a presión o una rosca antes de contar como que no entra
 BUDGET = 25.0  # Segundos de sorteo
+HANDS = 4
 # (posición, diámetro) en ± mm. Puntos de partida de Agent3D, sin fuente publicada: mandan los que dé quien llama.
 MADE = {"print": (0.15, 0.10), "cut": (0.10, 0.10), "make": (0.05, 0.05), "buy": (0.02, 0.02)}
 GROWS = 0.001  # Y un milímetro por metro, según lo lejos que esté el agujero del centro de su pieza
@@ -212,12 +214,13 @@ def draw(chain: Chain, count: int, until: float, tick: Callable[[float], None], 
     """Lo que falta (o sobra, negativo) en cada conjunto sorteado, y los errores de cada uno. Errores en campana, con el límite a tres desviaciones."""
     rng = np.random.default_rng(seed)
     e = np.clip(rng.normal(0, 1 / 3, (count, len(chain.limits))), -1, 1) * chain.limits
-    out = []
-    for i, x in enumerate(e):
-        if i >= 40 and time.monotonic() > until:
-            break
-        tick(i / count)
-        out.append(chain.solve(x)[0])
+    out: list[float] = []
+    with ThreadPoolExecutor(HANDS) as pool:  # Cada conjunto es una cuenta aparte, y quien la hace suelta a Python mientras tanto
+        for i in range(0, count, 4 * HANDS):
+            if i >= 40 and time.monotonic() > until:
+                break
+            tick(i / count)
+            out += [t for t, _ in pool.map(chain.solve, e[i : i + 4 * HANDS])]
     return np.array(out), e[: len(out)]
 
 

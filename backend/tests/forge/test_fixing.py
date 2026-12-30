@@ -136,3 +136,25 @@ assembly "Brazo" {
     assert out["status"] == "fixed", out
     tip = out["params"]["largo"] - 6
     assert (tip**2 + 4**2) ** 0.5 <= 41 and tip > 39.5, "la esquina de la punta pasa rozando el poste, sin acortar de más"
+
+
+def test_the_copy_waits_for_the_next_job_and_does_not_remember_the_last_design(rt, run, monkeypatch):
+    """Abrir otro Agent3D son segundos: el segundo arreglo usa el que ya estaba abierto, con el proyecto de ahora."""
+    from agent3d.core import memory
+    from agent3d.plugins.team import bench as benches
+
+    monkeypatch.setattr(memory, "free", lambda: 8.0)
+    text = 'forgedown 1\npart "P" {{\n  material petg\n  param alto = {} mm in 4..12 "Alto"\n  b = add box [60 mm, 40 mm, alto] at [0, 0, 0]\n  must mass < 20 g\n}}'
+    part = run("forge.create", source=text.format(8))["part"]
+    look = lambda: rt.jobs.wait(run("forge.fix", part=part, apply=False).id, 90).result  # noqa: E731
+    first = look()
+    waiting = benches.ready(rt).bench
+    pid = waiting.proc.pid
+    assert first["status"] == "fixed" and look()["params"] == first["params"]
+    run("forge.edit", part=part, source=text.format(12))
+    again = look()
+    assert again["after"][0]["before"] != first["after"][0]["before"], "lee el diseño de ahora"
+    assert benches.ready(rt).bench.proc.pid == pid
+    monkeypatch.setattr(memory, "free", lambda: 1.0)
+    look()
+    assert benches.ready(rt).bench is None and waiting.proc is None, "sin memoria de sobra no se queda esperando"

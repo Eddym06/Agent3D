@@ -602,7 +602,7 @@ def solidify(e: Engine) -> None:
         made = _MADE.get((clay.key, e.quick))
     if made is None:
         shelf = None if e.quick or not e.firm else e.cache.shelf
-        name = f"clay {clay.key}"
+        name = f"clay 2 {clay.key}"  # El número sube cuando la misma forma da otra malla
         if (made := builders.fetch(shelf, name)) is None:
             began = time.perf_counter()
             made = _make(clay, e.quick)

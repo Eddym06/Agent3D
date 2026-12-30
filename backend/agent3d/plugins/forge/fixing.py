@@ -283,6 +283,10 @@ class Lab:
         said = f"Factor {factor:.3g}, se mueve {move or 0:.3g} mm".replace(".", ",")
         return Seen(short <= 1e-9, short, said + (" (borrador)" if quality == "draft" else ""), factor)
 
+    def clashes(self) -> set[tuple[str, str]]:
+        """Qué piezas se meten unas en otras."""
+        return {tuple(sorted((c["a"], c["b"]))) for c in self.ask("parts.check_collisions")["pairs"] if c["kind"] == "overlap"}  # type: ignore[misc]
+
     def order(self, keys: list[str]) -> list[str]:
         """De lo más barato a lo más caro."""
         price = {"clearance": 1, "wall": 2, "no_clash": 3, "assembles": 4, "strength": 5}

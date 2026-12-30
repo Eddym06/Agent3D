@@ -197,6 +197,9 @@ class CheckParams(Params):
     bed: tuple[float, float, float] = Field((256, 256, 256), description="Volumen de impresión en mm")
 
 
+_CHECKED: dict[tuple[Any, ...], dict[str, Any]] = {}  # Lo ya revisado: una pieza que no ha cambiado dice lo mismo. Lo más viejo, primero
+
+
 @command("print.check", "Revisar para imprimir", kind="query", job=True, targets=lambda p: p.parts,
          examples=[{}, {"parts": ["p_1a2b3c4d"], "material": "abs"}])
 def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
@@ -209,8 +212,13 @@ def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
         part = ctx.part(pid)
         ctx.job.progress(i / len(chosen), part.name)
         material = p.material or (family(part.material) if family(part.material) in WARP else "pla")
-        result = check(_solid(ctx, pid), _quat(ctx, pid), material=material, nozzle=p.nozzle, layer=p.layer_height,
-                       limit=p.overhang_angle, bed=p.bed)
+        quat = _quat(ctx, pid)
+        same = (part.geometry, tuple(quat), material, p.nozzle, p.layer_height, p.overhang_angle, tuple(p.bed))
+        if (result := _CHECKED.pop(same, None)) is None:
+            result = check(_solid(ctx, pid), quat, material=material, nozzle=p.nozzle, layer=p.layer_height, limit=p.overhang_angle, bed=p.bed)
+        _CHECKED[same] = result
+        while len(_CHECKED) > 4000:
+            _CHECKED.pop(next(iter(_CHECKED)), None)
         out[pid] = {"name": part.name, "material": material, "material_assumed": p.material is None and family(part.material) not in WARP, **result}
     levels = [w["level"] for r in out.values() for w in r["warnings"]]
     return {"parts": out, "high": levels.count("high"), "medium": levels.count("medium"), "bed": p.bed,

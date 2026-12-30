@@ -37,7 +37,12 @@ def test_a_hidden_passage_and_a_loaded_face_are_respected(rt):
         y = abs((flat.u * s[0] + flat.v * s[1])[1])
         assert y >= 4 + 4 + 5 - 0.05, "no corta el conducto de lado que va por dentro"
     top = next(f.id for f in geo.faces if f.normal and f.normal[2] > 0.99)
-    assert not any(abs(w.n[2]) > 0.9 for w in lighten.walls(geo, rt.project.geometry.mesh(geo.id, "fine"), {top}))
+    loaded = [w for w in lighten.walls(geo, rt.project.geometry.mesh(geo.id, "fine"), {top}) if abs(w.n[2]) > 0.9]
+    for w in loaded:  # La cara con carga queda entera: como mucho, un hueco ciego por la otra
+        low, tall = w.span(0)
+        assert w.closed == round(w.n[2]) and (low + tall if w.closed > 0 else -low) <= 20 - w.skin + 1e-9
+    both = {top, next(f.id for f in geo.faces if f.normal and f.normal[2] < -0.99)}
+    assert not any(abs(w.n[2]) > 0.9 for w in lighten.walls(geo, rt.project.geometry.mesh(geo.id, "fine"), both))
 
 
 def test_the_new_lines_give_exactly_the_planned_volume(rt):
@@ -87,12 +92,30 @@ def test_a_plate_loses_weight_and_still_holds(rt, run, plate):
     out = info.result
     assert out["status"] == "lighter" and out["applied"], out
     now = rt.project.document.geometries[rt.project.document.parts[pid].geometry].volume
-    assert out["saved_percent"] > 15 and now == pytest.approx(start * (1 - out["saved_percent"] / 100), rel=0.01)
+    assert out["style"] == "organic" and "smooth" in run("forge.read", part=pid)["source"]
+    assert out["saved_percent"] > 30 and now == pytest.approx(start * (1 - out["saved_percent"] / 100), rel=0.01)
     assert rt.project.revision == before + 1 and "largo" not in out["params"], "la longitud no es un grosor: no se toca"
     done = rt.jobs.wait(run("fea.solve", study=study).id, 100).result  # Otra vez, aquí y con la malla buena
     assert done["factor"] >= 2.5
     run("project.undo")
     assert "aligerado" not in run("forge.read", part=pid)["source"]
+
+
+def test_a_tall_thin_wall_keeps_enough_material_not_to_buckle(rt, run):
+    """La resistencia sola dejaría quitar mucho más: aquí manda el pandeo."""
+    if not all(tools.find(rt.home, n) for n in ("gmsh", "ccx")):
+        pytest.skip("Faltan Gmsh o CalculiX")
+    pid = run("forge.create", source='forgedown 1\npart "Pilar" {\n  material petg\n  b = add box [40 mm, 3 mm, 120 mm] at [0, 0, 0]\n}')["part"]
+    ends = {f.id: f.center[2] for f in rt.project.document.geometries[rt.project.document.parts[pid].geometry].faces if f.normal and abs(f.normal[2]) > 0.9}
+    study = run("fea.create_study", part=pid)["id"]
+    run("fea.set_fixture", study=study, faces=[min(ends, key=ends.get)])
+    run("fea.set_load", study=study, kind="force", faces=[max(ends, key=ends.get)], value=75, direction="-z")
+    run("checks.add", rule={"kind": "strength", "study": study, "min_factor": 2})
+    out = rt.jobs.wait(run("forge.lighten", minutes=3, style="round").id, 200).result
+    assert out["status"] == "lighter", out
+    assert float(out["checks"][0]["after"].split()[1].strip(",").replace(",", ".")) > 4, "por resistencia sobraba más del doble"
+    assert 2 <= out["buckling"]["factor"] < 5
+    assert rt.jobs.wait(run("fea.buckling", study=study).id, 100).result["load_factor"] >= 2
 
 
 def test_it_needs_to_know_what_it_must_hold(rt, run):
