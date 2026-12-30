@@ -107,6 +107,8 @@ class Steady:
             free = 1 / max(float(rest[0, dof]), 1e-12)
             self.inertia[i] = seen[jid] * min(1.0, free / max(float(full[dof, dof]), 1e-9))
         self.extra = np.zeros(len(self.at))
+        # En un mecanismo cerrado, parte de la carga la lleva el otro lado: no se sabe de antemano y hay que medirla.
+        self.closed = bool(b.welds)
         self._pack()
 
     def _pack(self) -> None:
@@ -129,7 +131,7 @@ class Steady:
 
     def start(self, m: mujoco.MjModel, d: mujoco.MjData) -> None:
         """Al empezar ya aguanta lo que tiene encima."""
-        if len(self.act):
+        if len(self.act) and not self.closed:
             mujoco.mj_forward(m, d)
             m.actuator_biasprm[self.act, 0] = -(self.w @ (d.qfrc_smooth - d.qfrc_actuator))
 
@@ -137,9 +139,12 @@ class Steady:
         if not len(self.act):
             return
         known = self.w @ (d.qfrc_smooth - d.qfrc_actuator)
+        most = np.where(self.limited, np.inf, 3 * np.abs(known) if self.closed else 0.0)  # Sin tope de esfuerzo, contra un choque empujaría sin fin
+        if self.closed:
+            known = np.zeros_like(known)
         missing = d.actuator_force[self.act] + known - self.mass * d.qacc[self.dof]
         extra = self.extra[self.rows]
-        extra = np.where(self.limited, extra + min(0.5, self.dt / CATCH_UP) * (missing - extra), 0.0)
+        extra = np.clip(extra + min(0.5, self.dt / CATCH_UP) * (missing - extra), -most, most)
         if np.isfinite(extra).all() and np.isfinite(known).all():
             self.extra[self.rows] = extra
             m.actuator_biasprm[self.act, 0] = extra - known

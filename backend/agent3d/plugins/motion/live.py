@@ -231,6 +231,8 @@ class Live:
     def lead(self, link: Link, jid: str, value: float, speed: float, effort: float) -> None:
         """Un acoplamiento lleva una junta hacia `value` (grados o mm) sin pasar de esa velocidad (por segundo) ni de ese esfuerzo."""
         self._hold(jid, value * self._unit(jid), 1.0, effort)
+        self.b.steady.drop(jid)  # Quien lleva la junta ya trae su modelo de motor, con lo que gasta
+        self.b.model.actuator_biasprm[self.jm[jid].actuator, 0] = 0
         self.drives[jid].rate = speed * self._unit(jid)
         self.led[jid] = link.name
 

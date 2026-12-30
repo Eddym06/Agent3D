@@ -42,6 +42,22 @@ def test_a_twist_from_outside_does_not_win(arm, sim):
     assert late["joints"][0]["end"] == pytest.approx(30, abs=0.5)
 
 
+def test_a_closed_linkage_carries_only_its_share(run, add, sim):
+    """Cuatro barras simétricas con peso en medio: el motor no puede cargar con lo que lleva el otro lado."""
+    add("left", Box(8, 8, 100), pos=(0, 0, 50))
+    add("top", Box(108, 8, 8), pos=(50, 8, 100))
+    add("right", Box(8, 8, 100), pos=(100, 0, 50))
+    motor = {"kind": "position", "target": 0, "max_force": 5}
+    crank = run("joints.create", type="revolute", child="left", origin=[0, 0, 0], axis=[0, 1, 0], motor=motor)["joint"]["id"]
+    run("joints.create", type="revolute", parent="left", child="top", origin=[0, 4, 100], axis=[0, 1, 0], name="A")
+    run("joints.create", type="revolute", parent="top", child="right", origin=[100, 4, 100], axis=[0, 1, 0], name="B")
+    run("joints.create", type="revolute", child="right", origin=[100, 0, 0], axis=[0, 1, 0])
+    out = {j["name"]: j for j in sim(duration=0.8, floor=False, loads=[{"part": "top", "force": [0, 0, -20], "point": [50, 8, 104]}])["joints"]}
+    assert out["A"]["end_force_N"] == pytest.approx(out["B"]["end_force_N"], rel=0.03)
+    held = next(j for j in out.values() if j["id"] == crank)
+    assert abs(held["end"]) < 0.05 and held["end_force_N"] > 5
+
+
 def test_a_weak_motor_still_loses_and_says_so(lift, sim):
     out = sim(duration=1, floor=False, targets=[{"joint": lift, "kind": "velocity", "value": 10, "max_force": 0.6}])
     assert out["joints"][0]["end"] < 0.1 and out["joints"][0]["motor_saturated"]

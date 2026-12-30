@@ -124,7 +124,7 @@ def hole(e: Engine, step: str, a: Any) -> str:
         marks = e.body.shape.crossings(at, into) if e.body.mesh else solid.crossings(e.body.shape, at, into)
         if a.all and marks:
             marks = [*[t for t in marks if t < -1e-2], max(marks)]
-        if not on_face and marks and min(marks) > 1e-2 and not e.body.mesh:  # Empieza fuera de la pieza: el taladro entra donde la encuentra
+        if not on_face and not a.all and marks and min(marks) > 1e-2 and not e.body.mesh:  # Empieza fuera de la pieza: el taladro entra donde la encuentra
             m = m.copy()
             m[:3, 3] = at = at + into * min(marks)
             marks = [t - min(marks) for t in marks]
