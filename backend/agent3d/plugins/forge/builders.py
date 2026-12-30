@@ -341,9 +341,9 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
     return Crew(tasks, names, cache, count) if count > 0 else None
 
 
-def errands(target: str, items: list[Any], seconds: float, count: int | None = None) -> Iterator[tuple[int, Any]] | None:
+def errands(target: str, items: list[Any], seconds: float, count: int | None = None, each: float = EACH) -> Iterator[tuple[int, Any]] | None:
     """Encarga a los ayudantes una función del programa («módulo:función») con cada cosa, y va dando (cuál, resultado) según llegan; None en lo que
-    falle. `seconds` es lo que cuesta cada una. None si es más rápido hacerlo aquí o no hay memoria para ayudantes."""
+    falle. `seconds` es lo que cuesta cada una y `each`, los GB que ocupa un ayudante con ella. None si es más rápido hacerlo aquí o no hay memoria."""
     if MAX < 2 or os.environ.get("AGENT3D_BUILDERS") == "0" or len(items) < 2:
         return None
     from ...core import memory
@@ -353,7 +353,7 @@ def errands(target: str, items: list[Any], seconds: float, count: int | None = N
     if len(items) * seconds < (WARM if ready else COLD):
         return None
     left = memory.free()
-    many = min(count or MAX, len(items), int(((left if left is not None else 4.0) - 1.5) / EACH) + ready)
+    many = min(count or MAX, len(items), int(((left if left is not None else 4.0) - 1.5 + ready * EACH) / each))
     return _errands(pool, target, items, seconds, many) if many > 0 else None
 
 

@@ -23,7 +23,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from ..motion.kinematics import matrix_pose
-from . import advice, assemblies, engine, syntax
+from . import advice, assemblies, builders, engine, margins, syntax
 from .clay import meshbody
 from .evaluate import Wrong, close
 from .helping import overview, topic
@@ -516,12 +516,13 @@ class TryParams(Params):
     part: str | None = Field(None, description="Una pieza con diseño")
     source: str | None = Field(None, max_length=syntax.MAX_SOURCE, description="O un texto, sin crear la pieza")
     count: int = Field(20, ge=1, le=60, description="Combinaciones")
+    skip: int = Field(0, ge=0, le=59, description="Sigue desde ahí, si no dio tiempo a todas")
 
 
 @command("forge.try", "Probar los márgenes de un diseño", blocking=True, targets=lambda p: [p.part] if p.part else [], examples=[{"part": "p_1a2b3c4d"}])
 def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
     """Rehace el diseño con medidas mínimas, máximas y mezcladas, y dice cuáles fallan. Hazlo antes de darlo por bueno.
-    `travels_checked` dice en cuántas dio tiempo a recorrer clear y reach."""
+    `travels_checked` dice en cuántas se recorrió el movimiento (clear, reach). Si no da tiempo a todas, `note` dice cómo seguir."""
     if (p.part is None) == (p.source is None):
         raise A3DError("one_design", "Da `part` o `source`, uno de los dos.", status=422)
     mine = _mine(ctx, p.part)[1] if p.part else {"source": p.source}
@@ -540,42 +541,38 @@ def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
     rng.shuffle(cases)
     while len(cases) < p.count:
         cases.append({x["name"]: rng.choice(x["options"]) if "options" in x else rng.randint(int(x["min"]), int(x["max"])) if x["name"] in whole else round(rng.uniform(x["min"], x["max"]), 2) for x in free})
-    failed, broken, sound, done, start = [], [], [], 0, time.monotonic()
-    units = {x["name"]: x["unit"] for x in free}
-    for case in cases[: p.count]:
-        if time.monotonic() - start > (30 if late else 40):
-            break
-        done += 1
-        given = {k: v if isinstance(v, str) or not units[k] else Q(v * syntax_unit(units[k])[0], syntax_unit(units[k])[1]) for k, v in case.items()}
-        try:
-            r = _make(ctx, str(mine["source"]), mine.get("original"), given, quick=len(failed) >= 2, bought=shelf, travels=False)
-            if bad := [c["rule"] for c in assemblies.rules(r) if not c["ok"]]:
-                broken.append({"params": case, "rules": bad})
-            else:
-                sound.append((case, given))
-        except A3DError as e:
-            failed.append({"params": case, "error": e.message, "hint": e.hint})
-    seen, last = 0, 0.0
-    # Primero las que más cambian de golpe: ahí es donde una pieza alcanza a otra.
-    for case, given in sorted(sound, key=lambda x: -len(x[0])) if late else []:
-        began = time.monotonic()
-        if began - start + last > 55:
-            break
-        brief = engine.travel.ONE_CLASH.set(True)
-        try:
-            r = _make(ctx, str(mine["source"]), mine.get("original"), given, bought=shelf)
-        finally:
-            engine.travel.ONE_CLASH.reset(brief)
-        seen, last = seen + 1, time.monotonic() - began
-        if bad := [c["rule"] for c in assemblies.rules(r) if not c["ok"]]:
-            broken.append({"params": case, "rules": bad})
-    out: dict[str, Any] = {"tried": done, "built": done - len(failed), "failed": failed[:8], "rules_broken": broken[:8], "ok": not failed and not broken}
+    cases = cases[: p.count]
     if late:
-        out["travels_checked"] = seen
-        if seen < len(sound):
-            out["travels_note"] = f"El movimiento (clear, reach) solo se recorrió en {seen} de {len(sound)}. Mira las que te importen con forge.edit, params y preview."
-    if done < min(p.count, len(cases)):
-        out["note"] = f"Solo dio tiempo a {done}."
+        cases.sort(key=lambda c: -len(c))  # Primero las que más cambian de golpe: ahí es donde una pieza alcanza a otra
+    cases = cases[p.skip :]
+    if not cases:
+        raise A3DError("nothing_left", f"Con count = {p.count} no queda nada desde {p.skip}.", status=422, hint="Sube count o baja skip.")
+    units = {x["name"]: x["unit"] for x in free}
+    given = [{k: v if isinstance(v, str) or not units[k] else Q(v * syntax_unit(units[k])[0], syntax_unit(units[k])[1]) for k, v in case.items()} for case in cases]
+    source, original = str(mine["source"]), mine.get("original")
+    # Lo importado y lo comprado vive en este proceso: esos diseños se prueban aquí
+    portable = original is None and not shelf and not re.search(r"\bimport\b", source)
+    density = {k.lower(): m.density for m in ctx.doc.materials.values() for k in (m.name, m.id)}
+    start, seen = time.monotonic(), {}
+    trials = margins.each(
+        given,
+        lambda x: margins.verdict(lambda: _make(ctx, source, original, x, bought=shelf, travels=late), one_clash=late),
+        lambda rest, cost: builders.errands("agent3d.plugins.forge.margins:trial", [(source, x, density, late) for x in rest], cost, each=margins.HEAVY) if portable else None,
+    )
+    for i, got in trials:
+        seen[i] = got
+        if time.monotonic() - start > margins.SECONDS:
+            break
+    trials.close()
+    told = [(cases[i], seen[i]) for i in sorted(seen)]
+    failed = [{"params": case, "error": got["error"], "hint": got["hint"]} for case, got in told if "error" in got]
+    broken = [{"params": case, "rules": got["rules"]} for case, got in told if got.get("rules")]
+    out: dict[str, Any] = {"tried": len(told), "built": len(told) - len(failed), "failed": failed[:8], "rules_broken": broken[:8], "ok": not failed and not broken}
+    if late:
+        out["travels_checked"] = out["built"]
+    if len(told) < len(cases):
+        later = p.skip + next(i for i in range(len(cases)) if i not in seen)
+        out["note"] = f"Dio tiempo a {len(told)} de {len(cases)}. Para las que faltan, repite con skip = {later}."
     return out
 
 
