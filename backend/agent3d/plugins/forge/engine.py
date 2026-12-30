@@ -71,19 +71,23 @@ class State:
 
 
 class Cache:
-    # Un conjunto de 80 piezas gasta unos 400 pasos: si no caben todos, cada cambio lo recalcula entero (0,9 s pasan a 7 s).
-    def __init__(self, size: int = 1600) -> None:
+    # Un conjunto de 600 piezas gasta de 2000 a 3000 pasos: si no caben todos, cada cambio lo recalcula entero.
+    def __init__(self, size: int = 6000) -> None:
         self.size, self.data, self.lock, self.hits = size, OrderedDict(), threading.Lock(), 0  # type: ignore[var-annotated]
         self.fresh: set[str] = set()  # Pasos que acaba de hacer otro proceso: la primera vez que se piden no cuentan como reutilizados
         self.seen = builders.Seen()
+        self.shelf: Any = None  # Dónde guardar en disco lo que cuesta mucho hacer
 
-    def get(self, key: str) -> State | None:
+    def get(self, key: str, disk: bool = False) -> State | None:
         with self.lock:
             if key in self.data:
                 self.data.move_to_end(key)
                 self.hits += 1
                 return self.data[key]
-            return None
+        state = builders.fetch(self.shelf, key) if disk else None
+        if state is not None:
+            self.put(key, state)
+        return state
 
     def was_fresh(self, key: str) -> bool:
         with self.lock:
@@ -322,6 +326,8 @@ class Engine:
         self.assembly, self.locked = False, False  # locked: la pieza es comprada y no se puede cambiar
         self.shapes: dict[str, Any] = {}  # Formas compradas ya pedidas en esta ejecución
         # La forma de partida entra en la clave: con otra versión del STEP no vale nada de lo guardado.
+        self.trail: list[str] = []
+        self.firm = True
         self.key, self.count, self.start = f"forge {repr(original[1]) if original else ''}", 0, time.monotonic()
 
     def bought_shape(self, identifier: str) -> Any:
@@ -728,10 +734,13 @@ class Engine:
             point = target.mounts.get(a.of[1]) if target is not None else None
             extra = repr(None if point is None else (point.kind, point.origin, point.direction, point.radius, point.centers))
         # La clave lleva los valores ya calculados: una medida que este paso no usa no lo invalida.
-        self.key = hashlib.sha1(repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist(), extra)).encode()).hexdigest()
+        shown = repr((self.key, full, x.word, entry.name, sorted(vars(a).items(), key=lambda kv: kv[0]), self.local.round(9).tolist(), extra))
+        self.key = hashlib.sha1(shown.encode()).hexdigest()
+        self.trail.append(self.key)
+        self.firm = self.firm and " at 0x" not in shown and "..." not in shown  # Con una dirección de memoria o un valor recortado, la clave solo vale en esta sesión
         before = self.body.volume
         self.data = None
-        if (hit := self.cache.get(self.key)) is not None:
+        if (hit := self.cache.get(self.key, self.firm)) is not None:
             self.body, self.tools = hit.body, dict(hit.tools)
             self.notes += hit.notes
             said = hit.said
@@ -748,7 +757,7 @@ class Engine:
                 scope.surfaces[x.name] = hit.surface
             self.out.reused += not self.cache.was_fresh(self.key)
         else:
-            had = len(self.notes)
+            had, began = len(self.notes), time.perf_counter()
             if entry.group == "draw":
                 said = self._draw(entry, x.name, prefix, full, scope, a)
             elif entry.group == "surface":
@@ -757,8 +766,11 @@ class Engine:
                 run: Callable[..., str] = (SCULPTS.get(x.word) or OPS.get(x.word) or ASSEMBLY_OPS[x.word]).run
                 said = run(self, full, a, entry) if entry.group in ("shape", "mass") else run(self, full, a)
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
-            self.cache.put(self.key, State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
-                                           scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full)))
+            state = State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
+                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full))
+            self.cache.put(self.key, state)
+            if self.firm:
+                builders.shelve(self.cache.shelf, self.key, state, time.perf_counter() - began)
         if gear is not None:
             self.out.gears.append(gear)
         if self.data is not None:
@@ -2796,6 +2808,8 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 bad.append(e)
                 lost.add(item.name)
                 continue
+            if crew is not None and sub.firm:
+                crew.made_here(item.name, sub.trail)
             out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
                            list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
                            bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears))
@@ -2831,6 +2845,8 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         extra_checks += template.result.checks
         use_sources[st.name] = _UseSource(line, st.word, template)
 
+    if crew is not None:
+        crew.close()
     if bad:
         raise _fail_together(bad)
     declared = set(piece_sources) | set(use_sources)

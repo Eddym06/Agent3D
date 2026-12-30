@@ -44,7 +44,7 @@ def open_(ctx: Context, p: OpenParams) -> dict[str, Any]:
     """Abre un proyecto .a3d. Devuelve un resumen de lo que contiene."""
     _guard_unsaved(ctx, p.discard)
     path = ctx.app.resolve(p.path, suffixes=(".a3d",))
-    ctx.app.replace_project(Project.load(path), ctx.actor)
+    ctx.app.replace_project(Project.load(path, ctx.app.shelf), ctx.actor)
     d, damaged = ctx.app.project.document, ctx.app.project.damaged
     return {"name": d.name, "parts": len(d.parts), "joints": len(d.joints), "steps": len(d.steps),
             **({"damaged": damaged, "note": "Estos datos venían dañados y no se han cargado; lo demás está entero. El archivo no se ha tocado."} if damaged else {})}
@@ -73,7 +73,7 @@ def save(ctx: Context, p: SaveParams) -> dict[str, Any]:
     from .versions import autosave
 
     autosave(ctx)
-    project.save(path)
+    project.save(path, ctx.app.shelf)
     ctx.app.publish_project(ctx.actor)
     return {"path": str(path), "bytes": path.stat().st_size}
 

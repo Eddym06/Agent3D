@@ -54,8 +54,9 @@ _USE = re.compile(r"^[ \t]*use[ \t].*biblioteca\..*$", re.MULTILINE)
 def _components(doc: Document) -> dict[str, Any]:
     """Lo justo para que el móvil enseñe los componentes de la biblioteca con su modelo: qué copia es cada pieza, y sus fichas. El diseño no sale de aquí."""
     from ..electronics.schema import load
+    from ..forge import designs as forged
 
-    designs = (doc.ext.get("forge") or {}).get("parts") or {}
+    designs = forged(doc)
     seen: dict[str, str] = {}
     parts = {}
     for k, d in designs.items():

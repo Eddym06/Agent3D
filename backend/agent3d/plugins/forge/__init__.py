@@ -23,6 +23,7 @@ from ...core.errors import A3DError, NotFound
 from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
+from ..motion.kinematics import matrix_pose
 from . import assemblies, engine, syntax
 from .clay import meshbody
 from .evaluate import Wrong, close
@@ -47,13 +48,17 @@ def setup(rt: Runtime) -> None:
             _last.pop(rt, None)
 
     rt.hub.listen(clean)
+    engine.CACHE.shelf = rt.shelf
 
 
 # --- Dónde se guarda --------------------------------------------------------------------------------
 
 
 def designs(doc: Document) -> dict[str, dict[str, Any]]:
-    return {k: v for k, v in doc.ext.get(KEY, {}).get("parts", {}).items() if k in doc.parts}
+    """El diseño de cada pieza. El texto de un conjunto se guarda una sola vez, en `sets`: aquí lo lleva cada una de sus piezas."""
+    kept = doc.ext.get(KEY, {})
+    whole = kept.get("sets", {})
+    return {k: v if "source" in v else {**v, "source": whole.get(v.get("set"), {}).get("source", "")} for k, v in kept.get("parts", {}).items() if k in doc.parts}
 
 
 def sets(doc: Document) -> dict[str, dict[str, Any]]:
@@ -67,6 +72,9 @@ def _keep(doc: Document, mine: dict[str, dict[str, Any]], more: dict[str, dict[s
         # `geometries`: el proyecto guarda también las formas de partida, aunque ya no las use ninguna pieza.
         used = {v["set"] for v in mine.values() if v.get("set")}
         now = {k: v for k, v in (sets(doc) | (more or {})).items() if k in used}
+        for sid in now:
+            now[sid] = {**now[sid], "source": next(v["source"] for v in mine.values() if v.get("set") == sid)}
+        mine = {k: {a: b for a, b in v.items() if a != "source"} if v.get("set") in now else v for k, v in mine.items()}
         doc.ext[KEY] = {"parts": mine, "geometries": sorted({v["original"] for v in mine.values() if v.get("original")} | {g for v in now.values() for g in v.get("bought", {}).values()}), **({"sets": now} if now else {})}
     else:
         doc.ext.pop(KEY, None)
@@ -249,13 +257,13 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     if isinstance(r, engine.AssemblyResult):
         shapes = _shapes(ctx, r)
         if p.preview:
-            return {"name": r.name, "preview": True, **assemblies.told(r, shapes)}
+            return _brief({"name": r.name, "preview": True, **assemblies.told(r, shapes)})
         mine, sid, made = assemblies.create(ctx, p.source, r, shapes, _dress)
         made |= {"bought": used} if used else {}
         _keep(ctx.doc, {**designs(ctx.doc), **mine}, {sid: made})
         ctx.session.selection.parts, ctx.session.selection.faces = list(mine), []
         ctx.label = f"Diseñar «{r.name}»"[:80]
-        return {"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **assemblies.told(r, shapes, assemblies.members(mine, sid)), "joint_ids": made["joints"]}
+        return _brief({"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **assemblies.told(r, shapes, assemblies.members(mine, sid)), "joint_ids": made["joints"]})
     g = _store(ctx, r.body, r.name)
     out = {"name": r.name, "preview": p.preview, **_told(r, g)}
     if p.preview:
@@ -296,7 +304,58 @@ def _drifted(ctx: Context, mine: dict[str, Any]) -> list[str]:
     return [ctx.doc.parts[pid].name for pid in assemblies.members(all_, mine["set"]).values() if ctx.doc.parts[pid].geometry != all_[pid]["geometry"]]
 
 
+LONG = 20_000  # Letras: un texto más largo se lee por trozos
+MANY = 40  # Piezas: con más, las respuestas cuentan solo las que importan
+
+
+def _blocks(source: str) -> dict[str, tuple[syntax.Block, int, int]]:
+    """Cada `piece` del texto, con dónde empieza y acaba. Las de un subconjunto se llaman `conjunto.pieza`."""
+    program = syntax.parse(source)
+    out = {}
+    for prefix, whole in [("", program.assembly), *((f"{n}.", b) for n, b in program.subassemblies.items())]:
+        for b in whole.pieces if whole else []:
+            if b.text and (at := source.find(b.text)) >= 0:
+                out[prefix + b.name] = b, at, at + len(b.text)
+    return out
+
+
+def _block(source: str, name: str) -> tuple[syntax.Block, int, int]:
+    all_ = _blocks(source)
+    if name not in all_:
+        raise A3DError("piece_unknown", f"El diseño no tiene la pieza «{name}».{close(name, all_)}", status=422, hint=f"Tiene: {', '.join(list(all_)[:30])}{'…' if len(all_) > 30 else ''}.")
+    return all_[name]
+
+
+def _excerpt(source: str, name: str) -> dict[str, Any]:
+    """El texto de una pieza, las medidas comunes y las líneas que la colocan o la unen."""
+    block, a, b = _block(source, name)
+    whole = syntax.parse(source).assembly
+    lines, own = source.splitlines(), block.name
+    shared = [lines[x.line - 1].strip() for x in whole.body if x.kind in ("param", "let", "must", "set")] if whole else []
+    links = [lines[x.line - 1].strip() for x in whole.body if x.kind not in ("param", "let", "must", "set") and own in syntax.names([x.terms, x.value]) | {x.name}] if whole else []
+    return {"source": source[a:b], "line": block.line, "common": shared, "links": links[:MANY]}
+
+
+def _index(source: str) -> dict[str, Any]:
+    return {"index": [f"{n} «{b.label}», líneas {b.line}-{b.line + b.text.count(chr(10))}" for n, (b, _, _) in _blocks(source).items()],
+            "long": f"El texto entero son {len(source)} letras: pide `piece` para una pieza o `whole` para todo."}
+
+
+def _brief(out: dict[str, Any], matter: set[str] | None = None) -> dict[str, Any]:
+    """Con muchas piezas, la respuesta lleva solo las que cambian (`matter`) y sin repetir lo de siempre: contarlas todas llenaría la memoria de la IA."""
+    pieces = out.get("pieces")
+    if not isinstance(pieces, list) or len(pieces) <= MANY:
+        return out
+    some = [x for x in pieces if matter is None or x["piece"] in matter]
+    out["pieces"] = [{k: v for k, v in x.items() if k != "steps"} for x in some[:MANY]]
+    out["pieces_total"] = len(pieces)
+    out["pieces_note"] = f"{'Las que cambian' if matter is not None else 'Las primeras'}, {len(out['pieces'])} de {len(pieces)}. Otra, con forge.read y `piece`."
+    return out
+
+
 class ReadParams(PartParams):
+    piece: str | None = Field(None, description="Solo esa `piece` del texto y lo que la coloca o une")
+    whole: bool = Field(False, description="Todo el texto aunque sea largo; si no, un diseño grande da su índice")
     faces: bool = Field(False, description="Da también el id de cada cara, para medir o anotar")
 
 
@@ -305,6 +364,9 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     """El texto del diseño, sus medidas y las caras de cada paso. `in_sync` es falso si la pieza se retocó por otro lado.
     Si es de un conjunto, da también las demás piezas y sus uniones; clear y reach no se recorren al leer, solo al crear, editar o probar."""
     part, mine = _mine(ctx, p.part)
+    if p.piece:
+        return {"part": p.part, "piece": p.piece, **_excerpt(mine["source"], p.piece), "in_sync": not _drifted(ctx, mine) if mine.get("set") else part.geometry == mine["geometry"],
+                "parts": [pid for name, pid in assemblies.members(designs(ctx.doc), mine["set"]).items() if name == p.piece or name.startswith(f"{p.piece}[")] if mine.get("set") else [p.part]}
     r, shapes = _read_set(ctx, mine)
     out: dict[str, Any] = {"part": p.part, "name": part.name, "source": mine["source"], "in_sync": part.geometry == mine["geometry"]}
     if isinstance(r, engine.AssemblyResult):
@@ -317,6 +379,10 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
         out |= {"assembly": r.name, "piece": one.name, "size": me["size"], "volume_mm3": me["volume_mm3"], "steps": me["steps"], **rest,
                 "pieces": [{k: v for k, v in x.items() if k != "steps"} for x in whole["pieces"]], **({"skipped": [*one.skipped, *r.skipped]} if one.skipped or r.skipped else {})}
         out["in_sync"] = not _drifted(ctx, mine)
+        if not p.whole:
+            _brief(out)
+            if len(mine["source"]) > LONG:
+                out |= _index(out.pop("source"))
     else:
         body = r.body
         out |= _told(r, ctx.geometry.meta(mine["geometry"]))
@@ -336,6 +402,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
 class Change(Params):
     old: str = Field(min_length=1, description="Trozo exacto del texto, que salga una sola vez")
     new: str
+    piece: str | None = Field(None, description="Busca solo dentro de esa `piece`")
 
 
 class EditParams(PartParams):
@@ -373,9 +440,10 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
             source = re.sub(r"\bf_[0-9a-z]+", lambda m: str(table[m.group()]), source)
             original = part.geometry
     for i, c in enumerate(p.edits or [], 1):
-        if (n := source.count(c.old)) != 1:
+        a, z = _block(source, c.piece)[1:] if c.piece else (0, len(source))
+        if (n := source.count(c.old, a, z)) != 1:
             raise A3DError("edit_not_found" if n == 0 else "edit_ambiguous", f"El cambio {i} {'no encuentra' if n == 0 else f'encuentra {n} veces'} «{c.old[:80]}».", status=422, hint="Copia el trozo exacto de forge.read, con más texto alrededor si se repite. No se ha cambiado nada.")
-        source = source.replace(c.old, c.new)
+        source = source[:a] + source[a:z].replace(c.old, c.new) + source[z:]
     if p.params:
         source = with_params(source, p.params)
     used: dict[str, str] = {}
@@ -384,9 +452,10 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     if isinstance(r, engine.AssemblyResult):
         sid, shapes, all_ = mine["set"], _shapes(ctx, r), designs(ctx.doc)
         old = assemblies.members(all_, sid)
+        differ = {x.name for x in r.pieces if x.name not in old or ctx.doc.parts[old[x.name]].geometry != shapes[x.name].id or all_[old[x.name]]["at"] != matrix_pose(x.matrix).model_dump(mode="json")}
         plan = {"name": r.name, "preview": p.preview, "added": [x.name for x in r.pieces if x.name not in old], "removed": [n for n in old if n not in shapes], "steps_reused": r.reused}
         if p.preview:
-            return plan | assemblies.told(r, shapes, old)
+            return _brief(plan | assemblies.told(r, shapes, old), differ)
         fresh, kept, done = assemblies.edit(ctx, source, r, shapes, {k: v for k, v in all_.items() if v.get("set") == sid}, sid, sets(ctx.doc).get(sid, {}), _dress, _set)
         kept = {k: v for k, v in kept.items() if k != "bought"} | ({"bought": used} if used else {})
         if p.drift != "stop":
@@ -395,7 +464,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
         out = plan | assemblies.told(r, shapes, assemblies.members(fresh, sid)) | {"joint_ids": kept["joints"]}
         out["warnings"] += done.pop("warnings") + _respected(done.pop("by_hand"))
-        return out | done
+        return _brief(out | done, differ)
     was, g = ctx.geometry.meta(part.geometry), _store(ctx, r.body, r.name)
     out = {"part": p.part, "name": r.name, "preview": p.preview, "volume_before_mm3": round(was.volume, 2), "steps_reused": r.reused, **_told(r, g)}
     if p.preview:

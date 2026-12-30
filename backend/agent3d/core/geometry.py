@@ -14,6 +14,7 @@ Formato binario de malla A3DM (little endian), servido en /api/geometry/{id}/mes
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import math
 import struct
@@ -24,7 +25,9 @@ from typing import Any
 
 import numpy as np
 from build123d import Shape
-from nanocct.BRep import BRep_Tool
+from build123d.topology.utils import downcast
+from nanocct.BinTools import BinTools, BinTools_FormatVersion
+from nanocct.BRep import BRep_Builder, BRep_Tool
 from nanocct.BRepAdaptor import BRepAdaptor_Curve
 from nanocct.BRepGProp import BRepGProp
 from nanocct.BRepMesh import BRepMesh_IncrementalMesh
@@ -34,6 +37,7 @@ from nanocct.gp import gp_TrsfForm
 from nanocct.GProp import GProp_GProps
 from nanocct.TopAbs import TopAbs_Orientation
 from nanocct.TopLoc import TopLoc_Location
+from nanocct.TopoDS import TopoDS_Compound, TopoDS_Iterator, TopoDS_Shape
 
 from .errors import A3DError, NotFound
 from .models import Face, Geometry
@@ -274,6 +278,26 @@ def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, roug
     )
 
 
+def write_shapes(shapes: list[Any]) -> bytes:
+    """Formas del núcleo (`.wrapped`) juntas y exactas, sin su malla. Lo que compartían entre ellas lo siguen compartiendo al leerlas."""
+    builder, whole = BRep_Builder(), TopoDS_Compound()
+    builder.MakeCompound(whole)
+    for s in shapes:
+        builder.Add(whole, s)
+    return bytes(BinTools.Write_s(whole, False, False, BinTools_FormatVersion.BinTools_FormatVersion_VERSION_4))
+
+
+def read_shapes(raw: bytes) -> list[Any]:
+    whole, out = TopoDS_Shape(), []
+    BinTools.Read_s(whole, io.BytesIO(raw))
+    it = TopoDS_Iterator(whole)
+    while it.More():
+        s = it.Value()  # Siempre el mismo objeto: hay que quedarse con una copia
+        out.append(downcast(s.Oriented(s.Orientation())))
+        it.Next()
+    return out
+
+
 def prepare(shape: Shape) -> None:
     """Mide una forma y saca su malla antes de registrarla, donde se haya hecho. `GeometryStore.add` lo aprovecha."""
     table = _face_table(shape, None)
@@ -363,6 +387,31 @@ class GeometryStore:
                 del shape.__dict__["_a3d_ready"]
             geometry.triangles = len(self.mesh(gid).triangles)
             return geometry
+
+    def restore(self, shape: Shape, meta: Geometry, mesh: MeshData) -> Geometry:
+        """Pone en su sitio una geometría que ya se midió en este equipo. Solo para lo que guardó `pack`."""
+        with self._lock:
+            self._shapes[meta.id], self._meta[meta.id] = shape, meta
+            shape.__dict__["_a3d_geometry"] = (shape.wrapped, meta.id)
+            self._seen[meta.id] = time.monotonic()
+            self._store_mesh((meta.id, "normal"), mesh)
+            return meta
+
+    def pack(self, ids: list[str]) -> bytes:
+        """Formas exactas, medidas y mallas, para `unpack`: leerlas así es muchas veces más rápido que leer un STEP y volver a medir."""
+        shapes = write_shapes([self.shape(g).wrapped for g in ids])
+        parts = [json.dumps([self.meta(g).model_dump(mode="json") for g in ids]).encode(), shapes, *(self.mesh(g).encode() for g in ids)]
+        return struct.pack(f"<I{len(parts)}Q", len(parts), *map(len, parts)) + b"".join(parts)
+
+    def unpack(self, raw: bytes) -> dict[str, Geometry]:
+        count = struct.unpack_from("<I", raw)[0]
+        at, parts = 4 + 8 * count, []
+        for size in struct.unpack_from(f"<{count}Q", raw, 4):
+            parts.append(raw[at:at + size])
+            at += size
+        metas = [Geometry.model_validate(g) for g in json.loads(parts[0])]
+        shapes = [Shape.cast(s) for s in read_shapes(parts[1])]
+        return {m.id: self.restore(s, m, MeshData.decode(b)) for m, s, b in zip(metas, shapes, parts[2:], strict=True)}
 
     def glimpse(self, shape: Shape) -> tuple[MeshData, list[float]]:
         """Malla ligera y medidas de una forma que solo se va a mirar un momento: no se guarda ni tiene id."""

@@ -16,7 +16,7 @@ from ...core.errors import A3DError
 from .units import UNITS
 
 VERSION = 1
-MAX_SOURCE, MAX_LINES, MAX_DEPTH = 60_000, 1_500, 40
+MAX_SOURCE, MAX_LINES, MAX_DEPTH = 400_000, 12_000, 40  # Unas 2000 piezas sencillas
 
 
 # --- Árbol ------------------------------------------------------------------------------------------

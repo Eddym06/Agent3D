@@ -20,6 +20,7 @@ from .models import Actor, AppState, Document, Session
 from .project import Project, check_document, clone_document
 from .rescue import Rescue
 from .sharing import WHO, Leaves, leaves
+from .shelf import Shelf
 
 log = logging.getLogger("agent3d")
 REPO = Path(__file__).resolve().parents[3]
@@ -48,6 +49,7 @@ class Runtime:
         self.roots = [self.home, (REPO / "examples").resolve(), *(p.resolve() for p in extra)]
         self.hub = EventHub()
         self.jobs = JobManager(self.hub, self.home / "cache")
+        self.shelf = Shelf(self.home / "cache" / "formas")
         self.project = Project()
         self.bus = Bus(self)
         self.guards: list[Callable[[Change], None]] = []  # Miran cada cambio antes de guardarlo y pueden rechazarlo con A3DError

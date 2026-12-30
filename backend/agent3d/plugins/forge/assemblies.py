@@ -1,7 +1,7 @@
 """Un conjunto de ForgeDown en el proyecto: cada `piece` es una pieza normal y cada `joint`, una junta normal.
 
-Todas guardan el mismo texto y a qué conjunto pertenecen, así que el resto de la aplicación no necesita saber que nacieron juntas.
-En `ext.forge`: `parts[pid]` lleva además `set`, `piece` y `at` (su sitio según el diseño); `sets[id]` guarda qué junta es cada unión.
+En `ext.forge`: `parts[pid]` lleva además `set`, `piece` y `at` (su sitio según el diseño); `sets[id]` guarda el texto, una vez para todas, y qué
+junta es cada unión. `designs()` se lo devuelve a cada pieza, así que el resto de la aplicación no necesita saber que nacieron juntas.
 """
 
 from __future__ import annotations

@@ -9,16 +9,19 @@ tardan, se piden según la memoria que quede y se cierran solos.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import pickle
 import queue
 import sys
 import threading
+import time
 import types
 from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any
 
+log = logging.getLogger("agent3d.forge")
 HERE = Path(__file__).resolve()
 SLOW = {"gear": 12.0, "thread": 10.0, "text": 8.0, "loft": 4.0, "coil": 8.0, "sweep": 4.0, "tube": 3.0, "round": 2.0, "hole": 2.0, "relief": 8.0, "insert": 6.0}  # En pasos sencillos
 STEP = 0.012  # Segundos de un paso sencillo
@@ -78,32 +81,53 @@ def _box(low: tuple[float, ...], high: tuple[float, ...]) -> Any:
 
 
 def pack(what: Any) -> tuple[bytes, bytes]:
-    from nanocct.BinTools import BinTools, BinTools_FormatVersion
-    from nanocct.BRep import BRep_Builder
-    from nanocct.TopoDS import TopoDS_Compound
+    from ...core.geometry import write_shapes
 
     main = io.BytesIO()
     writer = _Writer(main)
     writer.dump(what)
-    b, all_ = BRep_Builder(), TopoDS_Compound()
-    b.MakeCompound(all_)
-    for s in writer.shapes:
-        b.Add(all_, s)
-    return main.getvalue(), BinTools.Write_s(all_, False, False, BinTools_FormatVersion.BinTools_FormatVersion_VERSION_4)  # Sin mallas
+    return main.getvalue(), write_shapes(writer.shapes)
 
 
 def unpack(got: tuple[bytes, bytes]) -> Any:
-    from build123d.topology.utils import downcast
-    from nanocct.BinTools import BinTools
-    from nanocct.TopoDS import TopoDS_Iterator, TopoDS_Shape
+    from ...core.geometry import read_shapes
 
-    all_, shapes = TopoDS_Shape(), []
-    BinTools.Read_s(all_, io.BytesIO(got[1]))
-    it = TopoDS_Iterator(all_)
-    while it.More():
-        shapes.append(downcast(it.Value().Oriented(it.Value().Orientation())))
-        it.Next()
-    return _Reader(io.BytesIO(got[0]), shapes).load()
+    return _Reader(io.BytesIO(got[0]), read_shapes(got[1])).load()
+
+
+# --- El disco ---------------------------------------------------------------------------------------
+
+DEAR = 0.25  # Segundos: un paso más barato se repite antes que ir al disco
+
+
+def _glue(parts: tuple[bytes, bytes]) -> bytes:
+    return len(parts[0]).to_bytes(8, "little") + parts[0] + parts[1]
+
+
+def _cut(raw: bytes) -> tuple[bytes, bytes]:
+    size = int.from_bytes(raw[:8], "little")
+    return raw[8:8 + size], raw[8 + size:]
+
+
+def shelve(shelf: Any, key: str, state: Any, took: float) -> None:
+    """Guarda un paso que costó mucho, como una rosca o un engranaje: en otra sesión no se repite."""
+    if shelf is None or took < DEAR:
+        return
+    try:
+        shelf.put(shelf.name("step", key), _glue(pack(state)))
+    except Exception:
+        log.debug("Este paso no se puede guardar en disco", exc_info=True)
+
+
+def fetch(shelf: Any, key: str) -> Any:
+    if shelf is None:
+        return None
+    try:
+        name = shelf.name("step", key)
+        return unpack(_cut(raw)) if (raw := shelf.get(name)) else None
+    except Exception:
+        log.warning("Un paso guardado no se pudo leer; se vuelve a hacer", exc_info=True)
+        return None
 
 
 # --- Los procesos -----------------------------------------------------------------------------------
@@ -154,7 +178,9 @@ def _words(block: Any) -> list[str]:
 class Crew:
     """Reparte piezas mientras quien la abre hace las suyas: uno empieza por el principio y los ayudantes por el final."""
 
-    def __init__(self, tasks: OrderedDict[str, Any], cache: Any, count: int) -> None:
+    def __init__(self, tasks: OrderedDict[str, Any], names: dict[str, str], cache: Any, count: int) -> None:
+        self.names = names  # Cómo se llama cada pieza en el disco
+        self.here: dict[str, list[str]] = {}
         self.tasks, self.cache, self.count = tasks, cache, count
         self.left = list(tasks)
         self.done = {n: threading.Event() for n in tasks}
@@ -188,12 +214,14 @@ class Crew:
                 if not sent:
                     break
                 got = pickle.load(proc.stdout)  # noqa: S301 - lo escribe este mismo archivo
-                if got is not None:
-                    for key, state in unpack(got).items():
-                        self.cache.put(key, state, fresh=True)
-                    self.made += len(sent[0])
-                for n in sent.popleft():
+                for n, parts in zip(sent[0], got, strict=True):
+                    if parts is not None:
+                        _take_in(self.cache, parts)
+                        self.made += 1
+                        if self.cache.shelf is not None:
+                            self.cache.shelf.put(self.names[n], _glue(parts))
                     self.done[n].set()
+                sent.popleft()
             sane = True
         except Exception:  # Lo que no se pudo traer se hace en casa
             sane = False
@@ -214,9 +242,34 @@ class Crew:
                 return
         self.done[name].wait()
 
+    def made_here(self, name: str, keys: list[str]) -> None:
+        if name in self.tasks:
+            self.here[name] = list(keys)
+
     def close(self) -> None:
         with self.lock:
             self.stop = True
+        if self.cache.shelf is not None and self.here:
+            threading.Thread(target=self._keep, daemon=True).start()
+
+    def _keep(self) -> None:
+        """Las que se hicieron aquí también van al disco, sin hacer esperar a nadie."""
+        for name, keys in self.here.items():
+            if self.names[name] in self.cache.shelf:
+                continue
+            with self.cache.lock:
+                states = {k: self.cache.data[k] for k in keys if k in self.cache.data}
+            try:
+                if len(states) == len(keys):
+                    self.cache.shelf.put(self.names[name], _glue(pack(states)))
+            except Exception:
+                log.debug("Una pieza no se puede guardar en disco", exc_info=True)
+            time.sleep(0.002)
+
+
+def _take_in(cache: Any, parts: tuple[bytes, bytes]) -> None:
+    for key, state in unpack(parts).items():
+        cache.put(key, state, fresh=True)
 
 
 def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dict[str, str], cache: Any) -> Crew | None:
@@ -233,6 +286,7 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
     if inside & never:
         return None
     tasks: OrderedDict[str, Any] = OrderedDict()
+    names: dict[str, str] = {}
     work, heaviest = 0.0, 0.0
     shown = repr((sorted(settings.items()), sorted((k, v.text or repr(v)) for k, v in alone.items())))
     for block in pieces:
@@ -245,6 +299,14 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
         if key in cache.seen:
             continue
         cache.seen.add(key)
+        if cache.shelf is not None:
+            names[block.name] = name = cache.shelf.name("piece", key)
+            try:
+                if (raw := cache.shelf.get(name)) is not None:
+                    _take_in(cache, _cut(raw))
+                    continue
+            except Exception:
+                log.warning("Una pieza guardada no se pudo leer; se vuelve a hacer", exc_info=True)
         cost = STEP * sum(SLOW.get(w, 1.0) for w in words) * (1 + len(inside))
         work, heaviest = work + cost, max(heaviest, cost)
         tasks[block.name] = (alone, block, mine, settings)
@@ -253,7 +315,7 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
         return None
     left = memory.free()
     count = min(MAX, len(tasks) - 1, int(((left if left is not None else 4.0) - 1.5) / EACH) + (len(HELPERS.idle) if ready else 0))
-    return Crew(tasks, cache, count) if count > 0 else None
+    return Crew(tasks, names, cache, count) if count > 0 else None
 
 
 # --- Lo que hace cada proceso -----------------------------------------------------------------------
@@ -271,23 +333,24 @@ def _light() -> None:
         sys.modules[f"agent3d.{name}"] = module
 
 
-def _build(engine: Any, syntax: Any, geometry: Any, tasks: list[Any]) -> tuple[bytes, bytes] | None:
-    done: dict[str, Any] = {}
+def _build(engine: Any, syntax: Any, geometry: Any, tasks: list[Any]) -> list[tuple[bytes, bytes] | None]:
+    done: list[Any] = []
     for components, block, common, settings in tasks:
         cache = engine.Cache()
         e, scope = engine.piece_engine(syntax.Program(1, block, components), block, engine.Scope(values=dict(common)), settings, None, cache, True)
         try:
             e.block(block, scope, "", {}, 0)
         except Exception:
-            continue  # Falla o no se puede aquí: que la haga quien pregunta, y dé su aviso
+            done.append(None)  # Falla o no se puede aquí: que la haga quien pregunta, y dé su aviso
+            continue
         body = e.body
         if not e.problems and body.shape is not None and not body.mesh and body.clay is None:
             geometry.prepare(body.shape)
-        done.update(cache.data)
-    try:
-        return pack(done)
-    except Exception:
-        return None
+        try:
+            done.append(pack(dict(cache.data)) if not e.problems else None)
+        except Exception:
+            done.append(None)
+    return done
 
 
 def _work() -> None:
