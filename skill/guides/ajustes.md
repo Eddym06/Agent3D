@@ -19,6 +19,9 @@
 ## Comprobar
 `fits(do="recommend")` devuelve `measured`, y tras reimportar el CAD `fits(do="check")` sale sin diferencias.
 
+## Todo el mecanismo a la vez
+`fits(do="stack")` suma los errores de todas las piezas: que cada pareja encaje no prueba que entren todas juntas. Mira `assembles_percent`; si no llega, abre los ajustes de `critical_fits` lo que dice `extra_clearance_mm`, o afina la medida de `drivers`. En `gears`, `gap_needed_mm` es el `gap` de cada rueda. Los errores de partida son supuestos: con una pieza ya medida, da `position` y `size`.
+
 ## Con la deformación
 `fits(do="check", warp=true)` da en `printed` el hueco más justo en el CAD y con las piezas ya curvadas. `verdict: "jams"` = se atasca: más holgura, eje más corto, otra postura o compensar la pieza con `fea_results(do="warp", compensate=…)`. Es un borrador y no sustituye a la probeta.
 Si se imprimen ya montadas, añade `in_place=true`: `welded` son los huecos en vertical menores que una capa, que salen pegados.

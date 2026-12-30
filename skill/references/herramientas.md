@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 282 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 284 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2196,6 +2196,19 @@ Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace
 `forge({"do": "edit", "part": "p_1a2b3c4d", "params": {"ancho": 50}})`  
 `forge({"do": "edit", "part": "p_1a2b3c4d", "edits": [{"old": "round 2 mm", "new": "round 3 mm"}]})`  
 
+### forge(do="fix")
+*Reparar lo que no cumple* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Si fallan must, clear, reach o requisitos (checks), busca él solo el menor cambio de medidas con margen que los cumple sin estropear los demás, lo confirma y lo aplica en un paso que se deshace. Úsalo antes de tantear tú. `not_found` = no basta con medidas: cambia el diseño; `moves` dice qué hizo cada una.
+
+- `part` (texto): Una pieza del diseño; vacío si solo hay uno
+- `only` (lista de texto): Medidas que puede mover; vacío = todas las que tienen margen
+- `apply` (sí/no; por defecto `true`): false = solo di el arreglo
+- `minutes` (número; de 0.5 a 60; por defecto `5`)
+
+`forge({"do": "fix"})`  
+`forge({"do": "fix", "only": ["espesor"], "apply": false})`  
+
 ### forge(do="learn")
 *Aprender ForgeDown* · consulta
 
@@ -2709,6 +2722,19 @@ Quita del proyecto las piezas de una probeta. Lo que se anotó con ella se conse
 
 - `coupon`* (texto)
 
+
+### fits(do="stack")
+*Sumar tolerancias de todo el mecanismo* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+¿Entra todo a la vez si cada pieza sale con su error? Mira la cadena completa, no pareja a pareja. `assembles_percent` = conjuntos de cada cien que montarían; `margin_mm` y `worst_margin_mm` = hueco que sobra por lado sin errores y en el peor caso (negativo: falta). `extra_clearance_mm` = cuánto abrir los ajustes de `critical_fits` para que monten el 95 %, el 99 % o siempre. `drivers` = qué medida manda. `gears` = hueco (`gap`) que necesita cada rueda para no trabarse. No cambia nada.
+
+- `parts` (lista de texto): Vacío = todo el conjunto
+- `position` (número; de 0 a 2): ± mm con que sale el sitio de un agujero en lo que fabricas; vacío = según cómo se hace
+- `size` (número; de 0 a 2): ± mm con que sale un diámetro; vacío = igual
+- `count` (entero; de 40 a 2000; por defecto `300`): Conjuntos sorteados
+
+`fits({"do": "stack"})`  
+`fits({"do": "stack", "position": 0.2, "size": 0.1})`  
 
 ## Impresión 3D
 

@@ -903,7 +903,7 @@ class Engine:
                 if not isinstance(ok, bool):
                     raise Wrong("«must» lleva una comparación, como mass < 60 g.")
                 sides = [value(e, inner) for e in (x.value.a, x.value.b)] if isinstance(x.value, s.Bin) else []
-                self.out.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **({"why": x.label} if x.label else {})})
+                self.out.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **_off(ok, sides), **({"why": x.label} if x.label else {})})
             except Wrong as w:
                 hint = "Para usar mass, pon antes el material: material petg." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, size.x, size.y y size.z."
                 raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None
@@ -2467,6 +2467,13 @@ def _seconds(q: Any) -> float:
     return value_
 
 
+def _off(ok: bool, sides: list[Any]) -> dict[str, float]:
+    """Por cuánto no se cumple una comparación de dos cantidades, en % de lo pedido."""
+    if ok or len(sides) != 2 or not all(isinstance(x, Q) for x in sides) or not all(isinstance(x.v, (int, float)) for x in sides):
+        return {}
+    return {"off_percent": round(100 * abs(float(sides[0].v) - float(sides[1].v)) / max(abs(float(sides[1].v)), 1e-9), 3)}
+
+
 def _check_for(st: s.Stmt, name: str, kind: str, outcome: Any, label: str) -> dict[str, Any]:
     """La regla que se cuenta en `checks`, con lo que hace falta para leerla."""
     if kind == "clear":
@@ -2590,7 +2597,7 @@ def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, 
             if not isinstance(ok, bool):
                 raise Wrong("«must» lleva una comparación, como mass < 60 g.", "Compara una medida: volume, area, mass o size.x.")
             sides = [value(e, inner) for e in (x.value.a, x.value.b)] if isinstance(x.value, s.Bin) else []
-            result.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **({"why": x.label} if x.label else {})})
+            result.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **_off(ok, sides), **({"why": x.label} if x.label else {})})
         except Wrong as w:
             hint = "Para usar mass, pon antes el material en todas las piezas." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, size.x, size.y y size.z."
             raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None

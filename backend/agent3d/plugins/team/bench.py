@@ -115,6 +115,19 @@ class Bench:
             out["result"]["bench"] = {"url": self.url, "note": "Es tu banco: una copia del proyecto de ahora mismo. No para a nadie ni cambia el proyecto. Si cambias el diseño, vuelve a encender."}
         return out
 
+    def ask(self, name: str, params: dict[str, Any], check: Callable[[], None]) -> Any:
+        """Un comando en la copia, esperando a su trabajo si lo lanza. `check` corta la espera si se cancela."""
+        out = self._post(f"/api/commands/{name}", {"params": params, "actor": "human", "client": "banco", "confirmed": True}, 900)
+        while out.get("ok") and (job := out.get("job")) and job["status"] in ("queued", "running"):
+            check()
+            out = self._post("/api/commands/jobs.wait", {"params": {"job": job["id"], "timeout": 1}, "actor": "human", "client": "banco"}, 60)
+            if out.get("ok"):
+                out["job"] = out["result"]
+        if (error := out.get("error") or (out.get("job") or {}).get("error")) or not out.get("ok"):
+            error = error or {}
+            raise A3DError(error.get("code", "bench_failed"), error.get("message", "La copia de pruebas no contestó bien."), hint=error.get("hint"))
+        return out["job"]["result"] if out.get("job") else out.get("result")
+
     def close(self) -> None:
         self.on = False
         proc, self.proc = self.proc, None

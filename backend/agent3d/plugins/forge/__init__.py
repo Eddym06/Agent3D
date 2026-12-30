@@ -501,6 +501,66 @@ def try_(ctx: Context, p: TryParams) -> dict[str, Any]:
     return out
 
 
+class FixParams(Params):
+    part: str | None = Field(None, description="Una pieza del diseño; vacío si solo hay uno")
+    only: list[str] = Field([], description="Medidas que puede mover; vacío = todas las que tienen margen")
+    apply: bool = Field(True, description="false = solo di el arreglo")
+    minutes: float = Field(5, ge=0.5, le=60)
+
+
+@command("forge.fix", "Reparar lo que no cumple", kind="control", job=True, targets=lambda p: [p.part] if p.part else [], examples=[{}, {"only": ["espesor"], "apply": False}])
+def fix(ctx: Context, p: FixParams) -> dict[str, Any]:
+    """Si fallan must, clear, reach o requisitos (checks), busca él solo el menor cambio de medidas con margen que los cumple sin estropear los demás,
+    lo confirma y lo aplica en un paso que se deshace. Úsalo antes de tantear tú. `not_found` = no basta con medidas: cambia el diseño; `moves` dice qué hizo cada una."""
+    from ..team.bench import Bench
+    from . import fixing
+
+    all_ = designs(ctx.doc)
+    if p.part is None:
+        first = {v.get("set") or k: k for k, v in all_.items()}
+        if len(first) != 1:
+            raise A3DError("which_design", "Di qué diseño: hay varios." if first else "No hay ningún diseño en ForgeDown.", status=422, hint=f"Da una pieza de cada uno: {', '.join(list(first.values())[:8])}." if first else "Usa forge.create o forge.adopt.")
+        p.part = next(iter(first.values()))
+    part, mine = _mine(ctx, p.part)
+    if _drifted(ctx, mine) if mine.get("set") else part.geometry != mine["geometry"]:
+        raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Ponlo al día con forge.edit y drift.")
+    project, bench, start = ctx.app.project, Bench(ctx.app, "reparar"), time.monotonic()
+
+    def tick(text: str) -> None:
+        ctx.job.check()
+        ctx.job.progress(min((time.monotonic() - start) / (p.minutes * 60), 0.97), text)
+
+    tick("Preparando una copia")
+    params = _make(ctx, mine["source"], mine.get("original"), quick=True, bought=_bought(ctx, mine), travels=False).params
+    if extra := [x for x in p.only if x not in {y["name"] for y in params if "min" in y or "options" in y}]:
+        raise A3DError("param_unknown", f"Sin margen o no existe: {', '.join(extra)}.", status=422, hint="Dale uno: param ancho = 40 mm in 20..80.")
+    try:
+        bench.load()
+        lab = fixing.Lab(lambda name, **k: bench.ask(name, k, ctx.job.check), p.part, time.monotonic() + p.minutes * 60, tick)
+        out = fixing.repair(lab, params, p.only)
+    finally:
+        bench.close()
+    status = out["status"]
+    said = {"nothing": "Todo lo que se pudo medir ya cumple.", "no_rules": "No hay nada que cumplir: escribe must en el diseño o requisitos con checks.add.", "no_ranges": "Ninguna medida tiene margen: dales uno (in a..b).",
+            "broken": "El diseño no se puede hacer ni como está.", "not_found": "Ninguna medida con margen lo arregla: hay que cambiar el diseño, o ampliar los márgenes."}
+    if status != "fixed":
+        return {**out, "applied": False, "note": "Se acabó el tiempo: dale más minutos o di qué medidas mover." if out.get("out_of_time") else said[status], "draft": True}
+    was = {x["name"]: x for x in params}
+    out["changed"] = [{"name": k, "label": was[k]["label"], "from": was[k]["value"], "to": v, "unit": was[k].get("unit", "")} for k, v in out["params"].items()]
+    out |= {"applied": False, "draft": True, "note": "Comprobado en una copia con el cálculo completo. Es una estimación, no una prueba."}
+    if p.apply:
+        ctx.job.progress(0.98, "Aplicando")
+        with ctx.app.bus.lock:
+            if ctx.app.project is not project or designs(project.document).get(p.part, {}).get("source") != mine["source"]:
+                raise A3DError("design_changed", "El diseño cambió mientras se buscaba el arreglo.", status=409, hint="Repite forge.fix.", details={"params": out["params"]})
+            done = ctx.app.bus.execute("forge.edit", {"part": p.part, "params": out["params"], "travels": False}, actor=ctx.actor)
+        if not done.ok:
+            raise A3DError("fix_not_applied", f"El arreglo no se pudo aplicar: {(done.error or {}).get('message', '')}", status=409, details={"params": out["params"]})
+        out["applied"] = True
+        out["next"] = "Repite aquí checks.run y, si hay requisito de resistencia, fea.solve: lo medido en la copia no se guarda."
+    return out
+
+
 def syntax_unit(unit: str) -> Any:
     from .units import parse
     return parse(unit)

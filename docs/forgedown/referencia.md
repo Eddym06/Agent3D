@@ -657,7 +657,7 @@ arandela = add washer M4 at [0, 0, 0]
 ```
 
 ### `gear`
-Engranaje de evolvente para prototipos (flanco a menos de 0,002 mm); diámetro de paso = `module` por `teeth`. Con `rack` es cremallera, con `internal` corona interior y `shift` evita el socavado.
+Engranaje de evolvente; diámetro de paso = `module` por `teeth`. `rack` cremallera, `internal` corona, `helix` helicoidal, `bevel` cónico; `shift` evita el socavado.
 
 | Campo | Qué es | |
 |---|---|---|
@@ -671,7 +671,11 @@ Engranaje de evolvente para prototipos (flanco a menos de 0,002 mm); diámetro d
 | `internal` | Corona interior: los dientes miran al centro y `outer` es su diámetro de fuera. Palabra suelta, sin valor |  |
 | `outer` | Diámetro de fuera de una corona interior. Longitud mayor que 0 |  |
 | `rack` | Cremallera: la línea de paso es el eje X y los dientes miran a +Y. Palabra suelta, sin valor |  |
-| `back` | Cremallera: alto del cuerpo bajo el fondo de los dientes. Sin él, dos módulos. Longitud mayor que 0 |  |
+| `back` | Cremallera o cónico: alto del cuerpo bajo el fondo de los dientes. Sin él, dos módulos. Longitud mayor que 0 |  |
+| `helix` | Ángulo de la hélice; + a derechas, − a izquierdas. Dos ruedas exteriores llevan signos contrarios; corona y piñón, el mismo. Ángulo | por defecto 0.0 |
+| `herringbone` | Con `helix`: en espiga, media altura a cada lado. No empuja a lo largo del eje. Palabra suelta, sin valor |  |
+| `bevel` | Cónico: cuántos dientes tiene la otra rueda. `h` es el largo del diente y `module`, el de fuera. Número entero |  |
+| `axes` | Cónico: ángulo entre los dos ejes. Ángulo | por defecto 90.0 |
 
 Caras: `start`, la base, donde se apoya; `end`, la cara de arriba (en un corte, el fondo); `sides`, los flancos, las puntas y el fondo entre dientes; `bore`, la pared del agujero del eje; `outer`, la pared de fuera de una corona interior.
 

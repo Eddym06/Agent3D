@@ -100,13 +100,14 @@ MOTOR. En una unión móvil: motor torque 2 Nm speed 60 deg/s (giros) o motor fo
 ENGRANAR Y COLOCAR. Mesh coloca la pieza B engranada con A, con distancia entre ejes y giro inicial calculados (también corona interior y desplazamiento de perfil):
   mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
   place salida on gear intermedio.pinon with salida.rueda
+Helicoidal: add gear … helix 20 deg; la otra, −20 (corona y piñón, el mismo signo); empuja a lo largo del eje, salvo con herringbone. Cónico: add gear … bevel dientes_de_la_otra [axes 90 deg], con h = largo del diente; mesh junta los vértices.
 ACOPLAR. Enlaza dos uniones; el valor de la segunda es la relación por el de la primera:
   couple etapa = gear giro1 entrada.rueda giro2 intermedio.grande   // dientes; exterior gira al revés, corona al mismo lado
   couple cremallera = rack giro_pinon pinon.rueda desliza cremallera.rack   // o, si los dientes no son de `gear`: rack giro desliza radius 7 mm (radio de paso; negativo si va al revés)
   couple husillo = screw giro desliza pitch 2 mm
   couple correa = belt giro1 rueda1 giro2 rueda2   // o belt giro1 giro2 ratio 2, o ratio giro1 giro2 2
 Si los engranajes de la pieza no son uno solo, nómbralos como pieza.paso. En el proyecto, mover una de esas juntas mueve la otra, también en la física.
-SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) unos ejes que no son paralelos, ruedas que no están a la distancia de engranar y uniones que no salen de la misma pieza (en un planetario con el brazo móvil, todas salen del brazo). Un tren de tres ruedas sí vale."""
+SE NIEGA un lazo cuyas relaciones no vuelvan al mismo valor (tres ruedas engranadas en triángulo) unos ejes que no son paralelos (salvo cónicos), ruedas que no están a la distancia de engranar y uniones que no salen de la misma pieza (en un planetario con el brazo móvil, todas salen del brazo). Un tren de tres ruedas sí vale."""
 
 MOTION = """CHOQUES EN TODO EL MOVIMIENTO Y ALCANCE (tema motion)
 

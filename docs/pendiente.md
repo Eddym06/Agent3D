@@ -44,7 +44,7 @@ Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuev
 Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
 - [ ] Recorridos con curvas libres. *DeepSeek.*
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
-- [ ] Engranajes helicoidales. *DeepSeek.*
+- [ ] Tornillo sinfín y cónicos en espiral. Los helicoidales, en espiga y cónicos rectos están hechos.
 - [ ] SVG y DXF grandes sin pegarlos en el texto del diseño. *DeepSeek.*
 - [ ] **Biblioteca de componentes electrónicos para el ensamble** (decisión del dueño, 25-12-2026): forma 3D, electrónica y lógica, y que la IA pueda crear los suyos. Hecho: once placas Arduino y ESP32, diez sensores con un LiDAR, SG90 y dos MG, pantalla LCD, portapilas, motor 130 y L298N, y la sincronización con `kicad-ai-components`. También las ocho piezas básicas. Falta el modelo detallado en el ensamble. *Orquestador; los modelos, agy.*
 - [ ] Buscar fallos con diseños al azar también en retoques y movimiento. *DeepSeek.*
