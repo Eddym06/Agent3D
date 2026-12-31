@@ -105,6 +105,7 @@ class Block:
     reusable: bool = False  # Un assembly con nombre, fuera del principal
     library: str = ""  # Nombre con el que se pide esta entrada de la biblioteca
     text: str = ""  # Cómo estaba escrita, si es una pieza: dos textos iguales dan la misma
+    mirror: tuple[str, str, Any] | None = None  # Una pieza en espejo: de cuál, en qué plano y cuánto se mueve ese plano
 
 
 @dataclass
@@ -415,6 +416,11 @@ class Parser:
 
     def piece_block(self) -> Block:
         """Una pieza. Al cambiar una medida casi todas llegan con el mismo texto: esas se toman de la última lectura, corriendo sus líneas."""
+        if self.t[self.i + 3 if self.t[self.i + 2].kind == "str" else self.i + 2].text == "mirror":
+            head = self.now
+            out = self._piece()
+            out.text = self.source[head.start:self.t[self.i - 1].end]
+            return out
         first, last = self.i, self._closing()
         if last is None or self.problems:
             return self._piece()
@@ -460,8 +466,30 @@ class Parser:
         if self.now.kind == "str":
             label = unquote(self.take().text).strip() or name
         out = Block("piece", name, head.line, label=label)
-        self.body(out, head)
+        if self.sees("mirror"):
+            self._mirrored(out)
+        else:
+            self.body(out, head)
         return out
+
+    def _mirrored(self, out: Block) -> None:
+        """`piece derecha "Derecha" mirror izquierda across yz shift 10 mm`: sin llaves, porque no tiene pasos propios."""
+        usual = 'Se escribe piece derecha "Derecha" mirror izquierda across yz, y shift 10 mm si el plano no pasa por el origen.'
+        self.take()
+        of = self.ident("la pieza que se refleja").text
+        if not self.sees("across"):
+            raise Problem(out.line, f"a «{out.name}» le falta el plano del espejo.", usual)
+        self.take()
+        plane = self.ident("el plano: xy, xz o yz").text
+        if plane not in ("xy", "xz", "yz"):
+            raise Problem(out.line, f"«{plane}» no es un plano: usa xy, xz o yz.", usual)
+        shift = None
+        if self.sees("shift"):
+            self.take()
+            shift = self.expr()
+        if self.sees("{"):
+            raise Problem(out.line, f"«{out.name}» es un espejo y no lleva pasos propios.", "Lo que sea distinto en este lado, ponlo en otra pieza o quita el espejo.")
+        out.mirror = (of, plane, shift)
 
     def use_block(self) -> Stmt:
         """`use copia = conjunto medida valor …`: una copia de un subconjunto dentro de otro.

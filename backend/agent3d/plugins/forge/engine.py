@@ -25,7 +25,7 @@ from ...core.models import Motor
 from ..retouch import build as old
 from ..retouch import solid
 from . import bind as b
-from . import builders, travel
+from . import builders, travel, twins
 from . import syntax as s
 from .body import Body, Root, combine, gather, moved, nothing_shared, renamed
 from .clay import meshbody
@@ -2812,6 +2812,43 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     return sub, scope
 
 
+def _twin_source(item: s.Block, sources: dict[str, _PieceSource], block: s.Block, scope: Scope) -> _PieceSource:
+    """La pieza en espejo de otra ya hecha."""
+    assert item.mirror is not None
+    of, plane, shift = item.mirror
+    if (was := sources.get(of)) is None:
+        later = any(p.name == of for p in block.pieces)
+        raise Wrong(f"«{of}» va después: la original se escribe antes que su espejo." if later else f"no hay ninguna pieza «{of}» que reflejar.{close(of, sources)}",
+                    "Escribe antes la pieza original." if later else "Se refleja una pieza de este conjunto; un subconjunto entero, no.")
+    if shift is not None and ((q := value(shift, scope)).__class__ is not Q or (q.d != LENGTH and q.v != 0)):
+        raise Wrong(f"shift es una longitud, no «{s.show(shift)}».", "Por ejemplo, shift 10 mm.")
+    block_of = {p.name: p for p in block.pieces}
+    root = block_of[of]
+    while root.mirror is not None:
+        root = block_of[root.mirror[0]]
+    return _PieceSource(item.line, twins.twin(item.name, item.label or item.name, plane, was.out, set(builders._words(root))), was.scope)
+
+
+def _place_twins(block: s.Block, sources: dict[str, _PieceSource], states: dict[str, _PieceState], scope: Scope, copies: dict[str, list[list[_PieceState]]],
+                 used: set[str], groups: dict[str, int]) -> None:
+    """Coloca cada espejo en cuanto está colocada su original: así otra pieza puede apoyarse en cualquiera de los dos lados."""
+    for item in block.pieces:
+        if item.mirror is None or item.name in copies or item.name not in sources or item.mirror[0] not in copies:
+            continue
+        (of, plane, shift), proto = item.mirror, sources[item.name]
+        for (was,) in copies[of]:
+            if was.out.name.split("[")[0] != of:
+                continue  # Una copia con otro nombre, puesta con «as»
+            name = item.name + was.out.name[len(of):]
+            out = replace(proto.out, name=name, label=proto.out.label if name == item.name else f"{proto.out.label} ({name})",
+                          matrix=twins.place(plane, value(shift, scope).v if shift is not None else 0.0, was.out.matrix))
+            states[name] = _PieceState(out, proto.scope)
+            copies.setdefault(item.name, []).append([states[name]])
+            used.add(name)
+        if of in groups:
+            groups[item.name] = groups[of]
+
+
 def _seconds(q: Any) -> float:
     """Un tiempo en segundos: 15 s o un número suelto, que se toma en segundos."""
     if not isinstance(q, Q):
@@ -3083,6 +3120,16 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations.sort(key=lambda x: x[0])
     declared = {item.name for _, _, item in declarations}
     routed = {pb.name: uses for pb in block.pieces if (uses := _routed(pb, declared - {pb.name} - set(common_scope.values)))}
+    mirrored = {p.name: p.mirror[0] for p in block.pieces if p.mirror}
+
+    def home(name: str) -> str:
+        """La pieza de la que sale un espejo, aunque sea espejo de otro."""
+        seen = {name}
+        while (of := mirrored.get(name)) and of not in seen:
+            seen.add(name := of)
+        return name
+
+    guided = {*routed, *(name for name in mirrored if home(name) in routed)}  # Lo que cambia de forma si se mueve otra pieza
     if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
         travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
     crew = builders.share(program, [x for x in block.pieces if x.name not in routed], common_scope.values, common_settings, cache or CACHE, quick) if original is None else None
@@ -3108,9 +3155,33 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         skipped += out.skipped
         reused += out.reused
 
+    def reflect(item: s.Block) -> None:
+        """Hace la pieza en espejo de otra ya hecha."""
+        try:
+            piece_sources[item.name] = _twin_source(item, piece_sources, block, common_scope)
+        except Wrong as w:
+            error = s.fail([s.Problem(item.line, f"En «{item.label or item.name}»: {w.message}", w.hint)], "forge_failed")
+            if not partial:
+                raise error from None
+            trouble.fail(f"la pieza «{item.name}»", error, item.line, item.name)
+
     for line, decl_kind, item in declarations:
         if decl_kind == "piece":
             if item.name in routed:
+                continue
+            if item.mirror is not None:
+                if home(item.name) in routed:
+                    continue  # Se refleja cuando su original ya tiene su recorrido
+                if partial and item.mirror[0] in trouble.lost:
+                    trouble.omit(f"la pieza «{item.name}»", item.mirror[0], item.name)
+                elif item.mirror[0] in lost:
+                    lost.add(item.name)
+                else:
+                    try:
+                        reflect(item)
+                    except A3DError as e:
+                        bad.append(e)
+                        lost.add(item.name)
                 continue
             if partial and (cause := needs(item)):
                 trouble.omit(f"la pieza «{item.name}»", cause, item.name)
@@ -3199,15 +3270,17 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         pb = waiting[name]
         if name in trail:
             raise s.fail([s.Problem(pb.line, f"el recorrido de «{name}» depende de sí mismo: {' -> '.join([*trail, name])}.", "Da con puntos el extremo de una de ellas.")], "forge_failed")
-        for other in sorted(routed[name] & set(waiting)):
+        for other in sorted({home(x) for x in routed[name]} & set(waiting)):
             try_route(other, (*trail, name))
         if name not in waiting:
             return  # Dependía de sí misma: ya se contó
-        if none := sorted(routed[name] - {x.name for x in places} - set(copies_by_source) - trouble.lost.keys()):
+        drop_twins()
+        if none := sorted({home(x) for x in routed[name]} - {x.name for x in places} - set(copies_by_source) - trouble.lost.keys()):
             unplaced = s.fail([s.Problem(pb.line, f"a la pieza «{none[0]}» le falta su place, y por ella pasa el recorrido de «{name}».", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
             if not partial:
                 raise unplaced
             trouble.fail(f"la pieza «{none[0]}»", unplaced, pb.line, none[0])
+            drop_twins()
         if partial and (cause := needs(pb)):
             trouble.omit(f"la pieza «{name}»", cause, name)
             del waiting[name]
@@ -3220,6 +3293,10 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         states[name] = _PieceState(replace(out, matrix=np.eye(4)), piece_sources[name].scope, True, None)
         copies_by_source[name] = [[states[name]]]
         used_names.add(name)
+        for twin in block.pieces:
+            if twin.mirror is not None and home(twin.name) == name and twin.mirror[0] in piece_sources:
+                reflect(twin)
+        _place_twins(block, piece_sources, states, common_scope, copies_by_source, used_names, groups)
 
     def try_route(name: str, trail: tuple[str, ...] = ()) -> None:
         """Lo mismo; con `partial`, si falla se apunta y se sigue."""
@@ -3230,6 +3307,13 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 raise
             trouble.fail(f"la pieza «{name}»", e, waiting.pop(name).line, name)
 
+
+    def drop_twins() -> None:
+        """Sin la original no hay espejo."""
+        for name, of in mirrored.items():
+            if of in trouble.lost and name not in trouble.lost and not copies_by_source.get(of) and not copies_by_source.get(name):
+                trouble.omit(f"la pieza «{name}»", of, name)
+
     for st in places:
         if st.name in routed:
             placed = s.fail([s.Problem(st.line, f"«{st.name}» no lleva place: su recorrido ya dice dónde va.", "Quita esa línea, o da su recorrido con puntos.")], "forge_failed")
@@ -3237,10 +3321,17 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 raise placed
             trouble.fail(f"la pieza «{st.name}»", placed, st.line)  # Sobra la línea; la pieza sale igual
             continue
-        for name in sorted(s.names(st.terms) & set(waiting)):
+        for name in sorted({home(x) for x in s.names(st.terms)} & set(waiting)):
             if name in waiting:
                 try_route(name)
+        if st.kind == "place" and st.name in mirrored:
+            placed = s.fail([s.Problem(st.line, f"«{st.name}»: es un espejo y no lleva place.", f"Quita esa línea: su sitio sale del de «{mirrored[st.name]}».")], "forge_failed")
+            if not partial:
+                raise placed
+            trouble.fail(f"la pieza «{st.name}»", placed, st.line)
+            continue
         if partial:
+            drop_twins()
             goes = next(iter(sorted(_uses(replace(st, terms=st.terms[1:2])))), st.name) if st.kind == "mesh" else st.name
             told = f"la pieza «{goes}»" if goes in piece_sources else f"el subconjunto «{goes}»" if goes in use_sources else f"«{goes}»"
             alias = next((y.id for x, y in zip(st.terms, st.terms[1:], strict=False) if x == s.Name("as") and isinstance(y, s.Name)), goes) if st.kind == "place" else goes
@@ -3257,6 +3348,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             else:
                 _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs, groups,
                              couplings, coupling_names, meshes)
+            _place_twins(block, piece_sources, states, common_scope, copies_by_source, used_names, groups)
         except Wrong as w:
             if partial:  # Se deja como estaba antes de esta línea
                 while len(states) > before[0]:
@@ -3281,16 +3373,22 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     if bad:
         raise _fail_together(bad)
     copies_by_source = {k: v for k, v in copies_by_source.items() if v}
+    drop_twins()
     tried = {x.name for x in places if x.kind == "place"} | trouble.lost.keys()
     for name, line_, said, hint in [*((k, v.line, f"a la pieza «{k}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].") for k, v in piece_sources.items()),
                                     *((k, v.line, f"al conjunto «{k}» le falta su place.", "Cada copia se coloca con place, respecto de otra o en at [x, y, z].") for k, v in use_sources.items())]:
         if name in copies_by_source or (partial and name in tried):
             continue
+        if name in mirrored:
+            if mirrored[name] not in copies_by_source:
+                continue  # Lo dice su original
+            said, hint = f"«{name}» es un espejo de «{mirrored[name]}», que solo tiene copias con otro nombre.", "Coloca la original una vez sin «as»."
         absent_place = s.fail([s.Problem(line_, said, hint)], "forge_failed")
         if not partial:
             raise absent_place
         trouble.fail(f"la pieza «{name}»" if name in piece_sources else f"el subconjunto «{name}»", absent_place, line_, name)
     if partial:
+        drop_twins()
         for name, source in use_sources.items():
             for group in copies_by_source.get(name, []):  # Lo que le falta a un subconjunto le falta a cada copia suya
                 if group:
@@ -3311,9 +3409,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             pass
         elif shifted and routed:  # Una pieza que va de unas a otras se mira contra lo que hay donde está de verdad
             there = [replace(p, matrix=shifted[p.name] @ p.matrix) if p.name in shifted else p for p in pieces]
-            notes += _check_overlaps([p for p in pieces if p.name not in routed], groups_of, clashes if partial else None)
+            notes += _check_overlaps([p for p in pieces if p.name not in guided], groups_of, clashes if partial else None)
             across: list[dict[str, Any]] = []  # Lo que se movió a mano ya está movido: se avisa, no se rechaza
-            notes += _check_overlaps(there, groups_of, across, set(routed))
+            notes += _check_overlaps(there, groups_of, across, guided)
             crossed += [f"Con lo que se movió a mano, {x['error']}" for x in across]
         else:
             notes += _check_overlaps(pieces, groups_of, clashes if partial else None)
@@ -3393,7 +3491,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     notes += crossed
     shared = _shared_groups(pieces)
     result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
-                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches, list(routed), crossed)
+                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches, [x.name for x in block.pieces if x.name in guided], crossed)
     result.failed, result.omitted, result.clashes, result.lost, result.known = trouble.failed, trouble.omitted, clashes, trouble.lost, trouble.known
     rules = [x for x in common_stmts if x.kind == "must"]
     if trouble.failed:  # Su masa y su tamaño no serían los del conjunto entero

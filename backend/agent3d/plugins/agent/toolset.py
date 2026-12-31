@@ -23,6 +23,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "phone": _group("Ver el montaje con la cámara del móvil, sobre una mesa", "phone", "open close"),
     "measure": _group("Medir y listar caras y aristas", "measure", "take entities add list update delete"),
     "annotations": _group("Notas sobre las piezas", "annotations", "add draw edit delete show list read"),
+    "photos": _group("Fotos del objeto real que se copia: compararlas con el modelo, su cámara y su escala", "photos", "add list look set review remove"),
     "joints": _group("Juntas: crear, cambiar y posicionar", "joints", "create update delete list suggest import set_value reach hold reset fix_hardware couple"),
     "motion_results": _group("Simulaciones guardadas", "motion", "playback apply", list="motion.list_runs", get="motion.get_result",
                              series="motion.get_series", poses="motion.get_poses", delete="motion.delete_run"),
@@ -63,7 +64,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
 }
 
 # Se usan en pocos encargos y sus campos son muchos: salen con sus nombres y tipos, y la explicación se pide con do="help".
-LIGHT = {"cables", "cnc", "demo", "fits", "gestures", "hands", "making", "panels", "scenes"}
+LIGHT = {"cables", "cnc", "demo", "fits", "gestures", "hands", "making", "panels", "photos", "print_make", "print_simulator", "scenes"}
 
 # Comando → (herramienta, do)
 ALIASES: dict[str, tuple[str, str]] = {command: (tool, action) for tool, (_, actions) in GROUPS.items() for action, command in actions.items()}

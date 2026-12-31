@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 287 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 293 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -3586,6 +3586,85 @@ Abre un enlace para ver el montaje con la cámara del móvil, a tamaño real y s
 - `address` (texto): Dirección de este equipo en la red. Vacío = la de siempre
 
 `phone({"do": "open"})`  
+
+## photos
+
+### photos(do="add")
+*Añadir una foto de referencia* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Guarda en el proyecto la foto de un objeto real, para copiarlo. Se rehace al entrar: pierde el lugar, la fecha y todo lo que no sea imagen. Tú no la ves hasta que la persona lo permita en la pantalla.
+
+- `path`* (texto): JPG, PNG o WebP, en una carpeta permitida
+- `name` (texto; por defecto `""`): Qué enseña: «de frente», «lado izquierdo». Vacío = el nombre del archivo
+
+`photos({"do": "add", "path": "subidas/gafas.jpg", "name": "De frente"})`  
+
+### photos(do="list")
+*Fotos de referencia* · consulta
+
+Las fotos del proyecto: si la persona te deja verlas, su cámara, su escala y qué se dijo al compararlas (`stale`: el modelo cambió después). `model_size_percent`: con el modelo encajado encima, 110 = mide un 10 % de más.
+
+`photos({"do": "list"})`  
+
+### photos(do="look")
+*Comparar la foto con el modelo* · consulta
+
+La foto y el modelo en una imagen, los dos desde la misma cámara. Para hallar la cámara: mira la foto sola, prueba cámaras con overlay hasta que el contorno siga el borde del objeto, y guárdala con photos(do="set"). Salen las piezas visibles donde están ahora, sin cables ni notas.
+
+- `photo`* (texto)
+- `mode` (`side` / `overlay` / `photo`; por defecto `"side"`): side: foto a la izquierda y modelo a la derecha. overlay: el modelo encima, con su contorno en azul. photo: solo la foto
+- `opacity` (número; de 0 a 1; por defecto `0.5`): En overlay: 0 deja solo el contorno
+- `camera` (objeto): Cámara de prueba, en mm. No se guarda: cuando encaje, dásela a photos(do="set")
+  - `position` (3 × número)
+  - `target` (3 × número)
+  - `up` (3 × número)
+  - `fov` (número; de 1 a 120)
+  - `projection` (`perspective` / `orthographic`)
+- `width` (entero; de 256 a 2048; por defecto `900`): Ancho de cada imagen
+
+`photos({"do": "look", "photo": "ph_1a2b3c4d"})`  
+`photos({"do": "look", "photo": "ph_1a2b3c4d", "mode": "overlay", "opacity": 0.4})`  
+
+### photos(do="remove")
+*Quitar una foto* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Quita una foto del proyecto. Se puede deshacer hasta cerrarlo; al guardar, la imagen ya no va en el archivo.
+
+- `photo`* (texto)
+
+`photos({"do": "remove", "photo": "ph_1a2b3c4d"})`  
+
+### photos(do="review")
+*Decir qué coincide con la foto* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Antes de dar por terminado un modelo hecho a partir de una foto: qué coincide, qué se parece y qué no. Una línea por cosa, con lo que de verdad se ve en photos(do="look") después del último cambio. La persona la lee tal cual: di también lo que salió mal o no se ve.
+
+- `photo`* (texto)
+- `matches` (lista de texto): Lo que coincide
+- `similar` (lista de texto): Lo que se parece sin ser igual, y en qué se nota
+- `differs` (lista de texto): Lo que falta o no coincide, también lo que la foto no deja saber
+
+`photos({"do": "review", "photo": "ph_1a2b3c4d", "matches": ["Contorno del marco"], "similar": ["La correa: más recta que en la foto"], "differs": ["Falta el logotipo", "La parte de atrás no se ve en la foto"]})`  
+
+### photos(do="set")
+*Cámara, escala y nombre de una foto* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Guarda desde dónde se hizo la foto y su escala: dos puntos y los milímetros que los separan de verdad. La medida tiene que darla la persona o el objeto (una moneda, una etiqueta): no la inventes. Contesta cuántos mm abarca la foto.
+
+- `photo`* (texto)
+- `name` (texto)
+- `camera` (objeto): Desde dónde se hizo, en mm: la que hace que el modelo encaje encima
+  - `position` (3 × número)
+  - `target` (3 × número)
+  - `up` (3 × número)
+  - `fov` (número; de 1 a 120)
+  - `projection` (`perspective` / `orthographic`)
+- `points` (2 × 2 × número): Dos puntos de la foto con distancia conocida, como fracción de su ancho y alto: [0,0] arriba a la izquierda
+- `mm` (número; de 0 a 1000000.0): La distancia real entre esos dos puntos
+- `clear` (lista de `camera` / `scale`): Qué olvidar
+
+`photos({"do": "set", "photo": "ph_1a2b3c4d", "camera": {"position": [0, -420, 60], "target": [0, 0, 20], "fov": 35}})`  
+`photos({"do": "set", "photo": "ph_1a2b3c4d", "points": [[0.21, 0.5], [0.79, 0.5]], "mm": 142})`  
 
 ## shape
 

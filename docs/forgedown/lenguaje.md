@@ -432,6 +432,8 @@ Mientras quede algo, el conjunto está incompleto: se ve en la pantalla, y expor
 
 **Repetir una pieza.** Una pieza declarada una vez se coloca varias veces: `at` admite una lista de puntos o `row`, `grid` o `ring`. Las copias se numeran desde 0, como las de un taladro repetido y también si solo hay una, y se llaman `pata[0]`, `pata[1]`…; con `as nombre` se les da un nombre propio (con varios puntos, `nombre[0]`…). `turn` puede ser un ángulo para todas o una lista con uno por copia. La geometría se calcula una sola vez y todas las copias la comparten. Cada copia tiene su sitio, sus caras y sus uniones: `joint fija = fixed base pata[0]`, `fit encaje = pata[0].cuerpo.side in …`. Con el nombre del grupo vale para todas: `joint fija = fixed base pata` da `fija[0]`, `fija[1]`…, así que el número de copias puede ser una medida; dos grupos se unen por parejas y tienen que tener las mismas copias. Añadir una copia al final no cambia el nombre de las demás. Se niegan dos copias con el mismo nombre y las copias que se cortan.
 
+**Pieza en espejo.** `piece derecha "Derecha" mirror izquierda across yz [shift 10 mm]` es la misma pieza al otro lado de un plano del conjunto. No lleva llaves ni `place`: su forma y su sitio salen de la original cada vez, así que cambia con ella. La original se escribe antes. Sus caras se llaman igual (`derecha.placa.top`) y vale en uniones, encajes y en el `place` de otras piezas; si la original está repetida, sale un espejo de cada copia (`derecha[0]`…). `shift` mueve el plano hacia donde mira (`xz` mira a −Y). Vale con piezas esculpidas y con engranajes, que cambian de mano; con roscas y textos avisa, porque la rosca queda a izquierdas y el texto al revés. No vale con piezas compradas ni con un subconjunto entero. La operación `mirror` de dentro de una pieza es otra cosa: copia pasos en esa misma pieza.
+
 **Subconjuntos.** Un `assembly` con nombre y etiqueta, declarado fuera:
 ```
 assembly pinza "Pinza" {
@@ -559,7 +561,7 @@ subconjunto = "assembly" nombre [ texto ] conjunto-cuerpo
 parte      = "part" texto bloque
 conjunto   = "assembly" texto conjunto-cuerpo
 conjunto-cuerpo = "{" { común } { pieza | uso } { orden-conjunto } "}"
-pieza      = "piece" nombre [ texto ] bloque
+pieza      = "piece" nombre [ texto ] ( bloque | "mirror" nombre "across" ( "xy" | "xz" | "yz" ) [ "shift" fórmula ] )
 uso        = "use" nombre "=" [ "biblioteca" "." ] nombre { fórmula }
 bloque     = "{" { orden } "}"
 orden      = común | paso

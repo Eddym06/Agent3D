@@ -58,6 +58,8 @@ def follow(ctx: Context, base: Document, result: Any, make: Callable[..., Any], 
         if not (made := {x.name: x for x in r.pieces}).keys() & set(routes):
             names = ", ".join(f"«{ctx.doc.parts[ids[n]].name}»" for n in routes)
             warnings.append(f"{names} conserva su forma de antes: no puede seguir a lo que se movió. {unfinished.reasons(r, routes[0])[0]['error']}")
+            if "pending" in kept:  # Ya fallaba por su texto: al arreglarlo tiene que salir donde está todo ahora
+                news[sid] = {k: v for k, v in kept.items() if k != "shifted"} | ({"shifted": _pack(now)} if now else {})
             continue
         for name in routes:
             pid, part = ids[name], ctx.doc.parts[ids[name]]

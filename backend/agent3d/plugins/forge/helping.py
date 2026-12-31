@@ -113,6 +113,7 @@ assembly "Bisagra" {
 }
 
 ORDEN: medidas comunes (param, let, must, material, color, finish, supply), piezas y, al final, place, joint y fit. Las medidas que se cambian van arriba; dentro de una pieza se usan. Fuera de su pieza, una cara se nombra pieza.paso.cara.
+ESPEJO: piece derecha "Derecha" mirror izquierda across yz [shift 10 mm]. Sin llaves ni place: su forma y su sitio salen siempre de la original, al otro lado de ese plano del conjunto. Vale en joint, fit y place de otras.
 place, una vez por pieza; la de referencia, antes:
   place p at [x, y, z] dir x turn 30 deg         su origen en ese punto y su Z hacia dir
   place p on otra.paso.top at [x, y] lift 2 mm   apoyada en una cara plana, desde su centro
