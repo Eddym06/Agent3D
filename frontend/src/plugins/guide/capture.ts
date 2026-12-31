@@ -1,6 +1,7 @@
 /** Imagen de un paso como en un manual: lo ya montado en gris, lo que entra en su color y con su recorrido, sobre papel blanco. */
 import { BufferGeometry, Color, Group, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, type Material, Mesh, MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import type { Camera, Step } from "../../core/contract.gen";
+import { lookOf } from "../../core/finish";
 import { getScene } from "../../core/scene";
 import { type Doc, useStore } from "../../core/store";
 import { stage as cables } from "../cables/layer";
@@ -62,8 +63,10 @@ export async function captureStep(r: Request): Promise<Blob | null> {
       // Un componente de la biblioteca sale con su modelo, igual que en la escena, y no con la forma sencilla de los cálculos.
       if (look) { if (!now) undo.push(fadeLook(look)); path(part.id, part.geometry, now); continue; }
       const material = part.material ? doc.materials[part.material] : undefined;
+      const own = now ? lookOf(part, material, 0.5) : { color: GREY, roughness: 0.9, metalness: 0, opacity: 1 };
+      if (now && !material && !part.finish) own.roughness = 0.6;
       scene.setPartOverlay(part.id, { geometry: (thread ?? surface).geometry, material: keep(new MeshStandardMaterial({
-        color: now ? (part.color ?? material?.color ?? "#9aa3ab") : GREY, roughness: now ? (material?.roughness ?? 0.6) : 0.9, metalness: now ? (material?.metalness ?? 0) * 0.5 : 0,
+        ...own, transparent: own.opacity < 1, depthWrite: own.opacity === 1,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       })) });
       const lines = new LineSegments(edges.geometry, now ? ink : faint);

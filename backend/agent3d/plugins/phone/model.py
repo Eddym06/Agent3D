@@ -11,9 +11,10 @@ from typing import Any
 import numpy as np
 from manifold3d import triangulate
 
+from ...core.finishes import look_of
 from ...core.models import Document, Pose
 
-INK = ((0.012, 0.016, 0.02), 0.85, 0.1)  # El color de lo grabado con láser
+INK = ((0.012, 0.016, 0.02), 0.85, 0.1, 1.0)  # El color de lo grabado con láser
 
 
 def _linear(color: str) -> tuple[float, ...]:
@@ -46,7 +47,8 @@ def gather(doc: Document, geometry: Any) -> dict[str, Any]:
         if not part.visible:
             continue
         material = doc.materials.get(part.material or "")
-        look = (_linear(part.color or (material.color if material else "#9aa3ab")), material.roughness if material else 0.5, material.metalness if material else 0.0)
+        own = look_of(part, material)
+        look = (_linear(own.color), own.roughness, own.metalness, own.opacity)
         if part.geometry not in meshes:
             m = geometry.mesh(part.geometry)
             meshes[part.geometry] = (np.asarray(m.positions, np.float32), np.asarray(m.normals, np.float32), np.asarray(m.indices, np.uint32))
@@ -71,7 +73,7 @@ def add_cables(scene: dict[str, Any], doc: Document, where: dict[str, list[float
         own = [p.anchor.part for p in c.points if p.anchor.part]
         if line is None or (own and not any(p in where for p in own)):
             continue
-        look = (_linear(c.color), 0.55, 0.0)
+        look = (_linear(c.color), 0.55, 0.0, 1.0)
         if look not in looks:
             looks.append(look)
         key = f"cable {c.id}"
@@ -117,7 +119,7 @@ def glb(scene: dict[str, Any]) -> bytes:
     s = 0.5**0.5
     nodes.append({"name": "agent3d", "scale": [0.001] * 3, "rotation": [-s, 0, 0, s], "children": list(range(len(nodes)))})
     doc = {"asset": {"version": "2.0", "generator": "Agent3D"}, "scene": 0, "scenes": [{"nodes": [len(nodes) - 1]}], "nodes": nodes, "meshes": meshes, "accessors": accessors, "bufferViews": views,
-           "materials": [{"doubleSided": True, "pbrMetallicRoughness": {"baseColorFactor": [*c, 1], "roughnessFactor": r, "metallicFactor": m}} for c, r, m in scene["looks"]],
+           "materials": [{"doubleSided": True, **({"alphaMode": "BLEND"} if a < 1 else {}), "pbrMetallicRoughness": {"baseColorFactor": [*c, a], "roughnessFactor": r, "metallicFactor": m}} for c, r, m, a in scene["looks"]],
            "buffers": [{"byteLength": len(blob)}]}
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
@@ -134,10 +136,11 @@ def usdz(scene: dict[str, Any]) -> bytes:
     out = ['#usda 1.0\n(\n    defaultPrim = "Root"\n    metersPerUnit = 1\n    upAxis = "Y"\n)\n',
            'def Xform "Root" (\n    prepend apiSchemas = ["Preliminary_AnchoringAPI"]\n)\n{\n    uniform token preliminary:anchoring:type = "plane"\n    uniform token preliminary:planeAnchoring:alignment = "horizontal"\n']
     out.append('    def Scope "Looks"\n    {\n')
-    for k, (c, r, m) in enumerate(scene["looks"]):
+    for k, (c, r, m, a) in enumerate(scene["looks"]):
         out.append(f'        def Material "L{k}"\n        {{\n            token outputs:surface.connect = </Root/Looks/L{k}/S.outputs:surface>\n            def Shader "S"\n            {{\n'
                    f'                uniform token info:id = "UsdPreviewSurface"\n                color3f inputs:diffuseColor = ({c[0]}, {c[1]}, {c[2]})\n                float inputs:roughness = {r}\n                float inputs:metallic = {m}\n'
-                   '                token outputs:surface\n            }\n        }\n')
+                   + (f'                float inputs:opacity = {a}\n' if a < 1 else "")
+                   + '                token outputs:surface\n            }\n        }\n')
     out.append('    }\n    def Xform "Model"\n    {\n        float xformOp:rotateX = -90\n        float3 xformOp:scale = (0.001, 0.001, 0.001)\n        uniform token[] xformOpOrder = ["xformOp:rotateX", "xformOp:scale"]\n')
     for k, part in enumerate(scene["parts"]):
         x, y, z, w = part["quat"]

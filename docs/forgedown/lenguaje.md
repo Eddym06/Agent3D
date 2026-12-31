@@ -30,6 +30,7 @@ Un diseño lleva **una `part` o un `assembly` principal**, no las dos cosas. Pue
 | `nombre = operación …` | Un paso |
 | `must mass < 60 g "motivo"` | Regla. Se comprueba siempre y no impide crear la pieza |
 | `material pla` · `color "#3366cc"` · `supply print` | Ficha de la pieza |
+| `finish matte`, `satin`, `gloss`, `mirror`, `rubber` o `translucent` | Acabado: mate, satinado, brillante, espejo, goma o translúcido. Solo cambia el aspecto. Sin él, el del material |
 
 ## Un paso
 `nombre = operación términos… [when condición]`
@@ -410,7 +411,7 @@ assembly "Bisagra" {
 }
 ```
 
-Las **medidas comunes** (`param`, `let`, `must`, `material`, `color`, `supply`) van arriba, antes de las piezas. Cada `piece nombre "Etiqueta" { … }` tiene sus propios pasos y sus propias caras, que se nombran `pieza.paso.cara`, como `hoja.rulo.side[0]`. Ve las medidas comunes y puede añadir las suyas; no puede repetir un nombre común. Un conjunto lleva al menos dos piezas y cada pieza tiene que ser un solo cuerpo. El material y el color comunes valen en todas las piezas salvo que la pieza ponga los suyos.
+Las **medidas comunes** (`param`, `let`, `must`, `material`, `color`, `finish`, `supply`) van arriba, antes de las piezas. Cada `piece nombre "Etiqueta" { … }` tiene sus propios pasos y sus propias caras, que se nombran `pieza.paso.cara`, como `hoja.rulo.side[0]`. Ve las medidas comunes y puede añadir las suyas; no puede repetir un nombre común. Un conjunto lleva al menos dos piezas y cada pieza tiene que ser un solo cuerpo. El material y el color comunes valen en todas las piezas salvo que la pieza ponga los suyos. Un conjunto de cuatro piezas o más, todas del mismo material, da un aviso: se calla con un comentario que diga por qué, en la línea de `material` o en la de encima.
 
 **Colocar.** Cada pieza se coloca con `place`, en orden: la pieza que sirve de referencia ya tiene que estar colocada. La orientación local de una pieza es su Z hacia arriba, como la de una forma.
 | Se escribe | Significa |
@@ -565,7 +566,7 @@ comprobar  = "clear" nombre "=" { fórmula } | "reach" nombre "=" fórmula { fó
 param      = "param" nombre "=" fórmula [ "in" fórmula ".." fórmula | "of" lista ] [ texto ]
 let        = "let" nombre "=" comparación
 must       = "must" comparación [ texto ]
-ajuste     = ( "material" | "color" | "supply" ) valor
+ajuste     = ( "material" | "color" | "finish" | "supply" ) valor
 paso       = nombre "=" operación { fórmula } [ "when" comparación ]
 comparación= fórmula [ ( "<" | ">" | "<=" | ">=" | "==" | "!=" ) fórmula ]
 fórmula    = cruce { ( "+" | "-" ) cruce }

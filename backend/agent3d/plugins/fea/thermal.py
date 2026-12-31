@@ -24,7 +24,7 @@ from scipy.spatial import cKDTree
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import PRINTED, family, thermal_of
+from ...core.materials import PRINTED, family, stiffness_hint, thermal_of
 from ...core.models import Document, Material
 from . import fast, modal, solver, tools
 from . import mesh as msh
@@ -446,7 +446,7 @@ def thermal(ctx: Context, p: ThermalParams) -> dict[str, Any]:
         can_mechanics = bool(material.young and material.poisson is not None)
         if has_fixtures and not can_mechanics:
             raise A3DError("material_incomplete", f"A «{material.name}» le falta el módulo de Young o el de Poisson.", status=422,
-                           hint="Elige un material del catálogo o define sus propiedades.")
+                           hint=stiffness_hint(material.id))
         setup = None
         rigid_added = 0
         if has_fixtures:

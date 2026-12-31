@@ -1,6 +1,6 @@
 # Pendiente y futuro
 
-Actualizado el 28-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
+Actualizado el 31-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
 
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
@@ -17,6 +17,14 @@ Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuev
 2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
 3. Comparar pantalla y datos en la fresadora nueva.
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
+
+## Reconstruir objetos a partir de fotos (31-12-2026)
+Encargo del dueño en cuatro partes; cada una espera su visto bueno. La primera (piezas largas, `strand`) va en su propia rama; la segunda, materiales y acabados, está hecha.
+- [ ] Mirar los acabados en el visor con un navegador real, en claro y oscuro. *Sonnet.*
+- [ ] Datos sin fuente fiable: fricción de la silicona, el vidrio, el cuero y las telas (llevan un valor neutro, y lo dicen); módulo medido de la silicona (el que hay sale de su dureza); rigidez de las telas, Poisson del cuero y datos térmicos de los tres (vacíos).
+- [ ] Parte 3: conservar las piezas buenas de un conjunto cuando otras fallan, con todos los errores juntos.
+- [ ] Parte 4: pieza en espejo, foto de referencia, escala y fotos sin metadatos. Antes, un boceto de la interfaz.
+- [ ] Repetir las gafas de natación con el mismo modelo y comparar. Hacen falta las fotos del dueño y su permiso.
 
 ## Del análisis independiente (30-12-2026)
 Lo grave ya está arreglado. Falta, por orden de utilidad:

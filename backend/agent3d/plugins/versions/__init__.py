@@ -155,7 +155,7 @@ def _part_changes(old: Document, new: Document, a: Part, b: Part) -> list[dict[s
     mm, deg = _moved(a, b)
     if mm > 1e-4 or deg > 1e-3:
         out.append({"what": "moved", "mm": round(mm, 4), "deg": round(deg, 3)})
-    for what in ("name", "material", "density", "color", "visible", "supply", "purchase"):
+    for what in ("name", "material", "density", "color", "finish", "visible", "supply", "purchase"):
         if getattr(a, what) != getattr(b, what):
             out.append({"what": what, "from": getattr(a, what), "to": getattr(b, what)})
     return out

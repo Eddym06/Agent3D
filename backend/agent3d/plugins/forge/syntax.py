@@ -211,7 +211,7 @@ def tokens(source: str) -> list[Token]:
 
 # --- Lector -----------------------------------------------------------------------------------------
 
-SETTINGS = ("material", "color", "supply", "weighs")
+SETTINGS = ("material", "color", "supply", "weighs")  # `finish` también, pero sin reservar la palabra: hay diseños con un paso que se llama así
 RESERVED = {"forgedown", "part", "component", "assembly", "param", "let", "must", "when", "in", "of", "true", "false", "all", *SETTINGS}
 ASSEMBLY_WORDS = {"piece", "place", "joint", "fit", "fixed", "revolute", "slider", "ball", "cylindrical", "on", "at", "dir", "turn", "lift", "flip", "axis", "limits",
                   "slide", "motor", "torque", "force", "speed", "to", "in", "kind", "clearance", "couple", "coupling", "mesh", "with"}
@@ -517,7 +517,7 @@ class Parser:
             if self.now.kind == "str":
                 s.label = unquote(self.take().text)
             return s
-        if t.text in SETTINGS:
+        if t.text in SETTINGS or t.text == "finish" and not self.sees("="):
             return Stmt("set", t.line, word=t.text, value=self.expr())
         if t.text in ("place", "joint", "fit", "couple", "coupling", "mesh", "clear", "reach") and self._action(t):
             return self.action(t)
@@ -525,7 +525,7 @@ class Parser:
             return self.use_block()
         s = Stmt("step", t.line, name=self.fresh(t))
         if not self.sees("="):
-            raise Problem(t.line, f"a «{t.text}» le falta «=»: cada paso se escribe «nombre = operación …».", "Órdenes sin «=»: param, let, must, material, color, supply.")
+            raise Problem(t.line, f"a «{t.text}» le falta «=»: cada paso se escribe «nombre = operación …».", "Órdenes sin «=»: param, let, must, material, color, finish, supply.")
         self.take()
         s.word = self.ident("una operación").text
         self.terms(s)

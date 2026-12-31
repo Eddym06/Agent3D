@@ -9,7 +9,8 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
-from ...core.models import Document, Group
+from ...core.finishes import FINISHES
+from ...core.models import Document, Finish, Group
 from ...core.project import new_id
 from . import collisions, placement  # noqa: F401  registran sus comandos
 from .bounds import moved, rotate, world_bounds
@@ -118,6 +119,21 @@ def set_color(ctx: Context, p: ColorParams) -> dict[str, Any]:
     ids = p.resolve(ctx)
     for pid in ids:
         ctx.doc.parts[pid].color = p.color
+    return {"changed": len(ids)}
+
+
+class FinishParams(PartsParams):
+    finish: Finish | None = Field(description="null = el de su material")
+
+
+@command("parts.set_finish", "Cambiar acabado", kind="edit", merge=False, targets=_targets,
+         examples=[{"parts": ["p_1a2b3c4d"], "finish": "mirror"}])
+def set_finish(ctx: Context, p: FinishParams) -> dict[str, Any]:
+    """Cómo se ve la superficie: espejo, goma, translúcida… Solo el aspecto: ni la masa ni la resistencia cambian, y el material sigue siendo el suyo."""
+    ids = p.resolve(ctx)
+    for pid in ids:
+        ctx.doc.parts[pid].finish = p.finish
+    ctx.label = f"Acabado {FINISHES[p.finish].name}" if p.finish else "Acabado del material"
     return {"changed": len(ids)}
 
 

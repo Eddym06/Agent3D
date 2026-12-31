@@ -91,7 +91,7 @@ function say(c: Change): string {
     const [a, b] = c.volume!, d = a ? (b / a - 1) * 100 : 0;
     return Math.abs(d) < 0.05 ? t("versions.sameVolume") : t("versions.volume", { d: `${d > 0 ? "+" : ""}${num(d, 1)}` });
   }
-  const name = (v: unknown) => (v == null ? t("versions.nothing") : c.what === "material" ? materials[String(v)]?.name ?? String(v) : typeof v === "boolean" ? t(v ? "versions.yes" : "versions.no") : typeof v === "number" ? num(v) : String(v));
+  const name = (v: unknown) => (v == null ? t("versions.nothing") : c.what === "material" ? materials[String(v)]?.name ?? String(v) : c.what === "finish" ? t(`versions.finish.${String(v)}`) : typeof v === "boolean" ? t(v ? "versions.yes" : "versions.no") : typeof v === "number" ? num(v) : String(v));
   return c.what === "purchase" || c.what === "supply" ? "" : `${name(c.from)} → ${name(c.to)}`;
 }
 

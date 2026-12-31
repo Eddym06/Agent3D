@@ -30,7 +30,7 @@ _CONFIRM = {
 }
 _LOOK = {"type": "boolean", "description": "true = con una imagen"}
 _AS = {"type": "string"}  # Quién llama, si trabajan varias IA. Se explica una vez, en `team`: aquí se repetiría en cada herramienta
-_KIND = {"query": "consulta", "edit": "cambia el proyecto", "session": "cambia la vista", "control": "acción"}
+_KIND = {"query": "consulta", "edit": "edita", "session": "cambia la vista", "control": "acción"}
 MAX_STEPS = 20
 MAX_FIELD = 1200  # Una forma anidada más larga se resume; do="help" la da entera
 _REF = re.compile(r"\$(\d+)((?:\.\w+)+)")

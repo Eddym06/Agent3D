@@ -1,6 +1,6 @@
 # Estado
 
-Actualizado el 30-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
+Actualizado el 31-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
 
 Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc. **Nada se ha impreso, cortado ni montado todavía:** las cifras vienen de cuentas exactas, de otros programas o de medidas publicadas por otros.
 
@@ -8,6 +8,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 
 ### Diseñar y armar
 - **ForgeDown**, el lenguaje de diseño propio: piezas y conjuntos en texto, con caras con nombre, engranajes, chapa, esculpido, tornillería y reglas que se comprueban solas ([forgedown](forgedown/README.md)).
+- **Materiales y acabados:** la ayuda que la IA lee en cada diseño enseña todos los materiales agrupados por su uso, sacados del catálogo. Hay silicona, vidrio, acrílico, cuero, cinta de nailon y lona de algodón, cada dato con su fuente; lo que no la tiene está vacío, y los cálculos lo dicen (las telas y el cuero no se calculan como un sólido). Cada pieza puede llevar un acabado (`finish`: mate, satinado, brillante, espejo, goma o translúcido) que solo cambia cómo se ve, también en las capturas y en el modelo para el celular. La luz y los reflejos siguen a la superficie exacta: los cantos redondeados ya no salen dentados. Si un conjunto de cuatro piezas o más es todo de un material y el diseño no explica por qué, avisa. *El visor de la web usa el mismo acabado, pero todavía no se ha mirado en un navegador.*
 - **Esculpido:** los retoques se pueden poner sobre la piel («delante, al 70 % del largo») y siguen a la forma si cambia; las piezas esculpidas se vacían con la pared pedida, y las aristas vivas y los cantos salen limpios. Ejemplo: `examples/forgedown/empunadura.forge`.
 - **Piezas largas** (`strand`): bandas, hilos, cuerdas, mangueras, juntas y asas con un perfil, un recorrido y sus medidas. Admiten extremos redondos o en punta, agujeros y dientes repartidos a lo largo, y franjas de otro color. Van de una pieza a otra, cruzan agujeros, rodean poleas y se rehacen si se mueve una pieza. Dan su largo y su radio más pequeño. El largo de un arco y de una correa entre poleas coincide con la fórmula, y el volumen con sección × largo. Son formas fijas, no goma ni cuerda que se mueva ([lenguaje](forgedown/lenguaje.md)). En el visor, la persona arrastra sus puntos, añade o quita, engancha un extremo a la cara de otra pieza y cambia perfil y medidas; se guarda con `forge.edit`, así que se deshace y la IA lo ve en el texto.
 - **Engranajes** rectos, helicoidales, en espiga, cónicos, coronas y cremalleras. Colocados con `mesh`, se comprobó que giran un diente entero sin cortarse y que a 0,4 mm menos sí se cortan.

@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, across_of, family
+from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, across_of, family, stiffness_hint
 from ...core.models import Document, Face, Geometry, Material, Vec3
 from ...core.project import new_id
 from ..print.check import rotation
@@ -631,7 +631,7 @@ def solve(ctx: Context, p: SolveParams) -> dict[str, Any]:
         return joined.solve(ctx, study, p.quality, p.title)
     m, geo = material_of(doc, study), doc.geometries[part.geometry]
     if not m.young or m.poisson is None:
-        raise A3DError("material_incomplete", f"A «{m.name}» le falta el módulo de Young o el de Poisson.", hint="Elige un material del catálogo.")
+        raise A3DError("material_incomplete", f"A «{m.name}» le falta el módulo de Young o el de Poisson.", hint=stiffness_hint(m.id))
     if study.model == "plastic" and not m.yield_strength:
         raise A3DError("material_incomplete", f"«{m.name}» no tiene límite elástico: no se puede calcular con el modelo plástico.", hint="Usa el lineal, o el hiperelástico si es caucho o TPU.")
     nonlinear = study.model != "linear"

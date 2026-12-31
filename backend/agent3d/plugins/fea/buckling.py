@@ -18,7 +18,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import ELASTOMERS, PRINTED, family
+from ...core.materials import ELASTOMERS, PRINTED, family, stiffness_hint
 from ...core.models import Geometry, Material
 from . import mesh as msh
 from . import modal, solver, tools
@@ -196,7 +196,7 @@ def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
                        hint="Asígnale uno con parts.set_material (necesita módulo de Young y de Poisson).", details={"part": part.id})
     if not material.young or material.poisson is None:
         raise A3DError("material_incomplete", f"A «{material.name}» le falta el módulo de Young o el de Poisson.", status=422,
-                       hint="Elige un material del catálogo o define sus propiedades.")
+                       hint=stiffness_hint(material.id))
     if family(material.id) in ELASTOMERS:
         raise A3DError("material_unsupported", f"«{material.name}» es caucho o TPU: el pandeo lineal no vale para materiales tan elásticos.",
                        status=422, hint="Calcula la deformación con el modelo hiperelástico en fea.solve; el pandeo lineal solo vale para materiales con módulo de Young estable.")

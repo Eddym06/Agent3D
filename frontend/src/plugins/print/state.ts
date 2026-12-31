@@ -46,7 +46,7 @@ export function setSetup(p: Partial<Setup>) {
 /** Qué se imprime vive en el proyecto (`ext.print.include`). Sin elegir nada quedan fuera lo comprado, los tornillos y el metal: la misma regla que el servidor. */
 const FASTENER = /\b(torn\w*|perno\w*|esp[aá]rrago\w*|tuerca\w*|screw\w*|bolt\w*|nut|nuts|prisionero\w*|M\d+([.,]\d+)?\s*[x×]\s*\d+)/i;
 export const PLASTIC = ["pla", "petg", "abs", "asa", "pc", "pc_abs", "pctg", "pp", "nylon", "tpu", "pei", "pla_cf", "petg_cf", "abs_cf", "pa6_cf", "pa6_gf", "pa12_cf", "paht_cf", "pet_cf", "ppa_cf", "pps_cf"];
-const ODD = ["steel", "steel_hard", "stainless", "aluminum", "brass", "cast_iron", "pom", "rubber", "plywood"];
+const ODD = ["steel", "steel_hard", "stainless", "aluminum", "brass", "cast_iron", "pom", "rubber", "silicone", "glass", "acrylic", "leather", "nylon_woven", "cotton", "plywood"];
 const family = (p: Part) => p.material?.split("__", 1)[0] ?? "";
 export const isOdd = (p: Part) => ODD.includes(family(p));
 const loose = (p: Part) => FASTENER.test(p.name) && !PLASTIC.includes(family(p));

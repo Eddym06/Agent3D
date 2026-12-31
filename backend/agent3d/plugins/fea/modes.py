@@ -20,7 +20,7 @@ from pydantic import Field, ValidationError
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
-from ...core.materials import ELASTOMERS, family
+from ...core.materials import ELASTOMERS, family, stiffness_hint
 from ...core.models import Document, Geometry, Material, Part, Vec3
 from ..motion.simulate import decode as decode_run
 from ..motion.simulate import design_key as motion_design_key
@@ -596,7 +596,7 @@ def modes(ctx: Context, p: ModesParams) -> dict[str, Any]:
                        hint="Asígnale uno con parts.set_material (necesita módulo de Young, Poisson y densidad).", details={"part": part.id})
     if not material.young or material.poisson is None:
         raise A3DError("material_incomplete", f"A «{material.name}» le falta el módulo de Young o el de Poisson.", status=422,
-                       hint="Elige un material del catálogo o define sus propiedades.")
+                       hint=stiffness_hint(material.id))
     density = part.density or material.density
     if not density or density <= 0:
         raise A3DError("density_missing", f"«{material.name}» no tiene densidad y sin ella no hay frecuencias.", status=422,

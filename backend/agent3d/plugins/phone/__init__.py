@@ -27,7 +27,7 @@ _lock = threading.Lock()
 
 def _key(doc: Document) -> str:
     """Cambia cuando el móvil tiene que bajar el modelo otra vez; mover piezas no cuenta."""
-    parts = [(p.id, p.geometry, p.color, p.material, p.visible) for p in doc.parts.values()]
+    parts = [(p.id, p.geometry, p.color, p.material, p.visible, *([p.finish] if p.finish else [])) for p in doc.parts.values()]
     return hashlib.sha1(json.dumps([doc.id, parts, (doc.ext.get("cnc") or {}).get("marks")]).encode()).hexdigest()[:12]
 
 

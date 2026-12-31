@@ -495,6 +495,10 @@ export interface Part {
    * Sustituye a la del material
    */
   density: number | null;
+  /**
+   * Acabado: mate, satinado, brillante, espejo, goma o translúcido. Solo cambia el aspecto; null = el del material
+   */
+  finish: ("matte" | "satin" | "gloss" | "mirror" | "rubber" | "translucent") | null;
   geometry: string;
   home: Pose;
   id: string;

@@ -1,0 +1,32 @@
+{
+ "gloss": {
+  "metalness": null,
+  "opacity": 1.0,
+  "roughness": 0.12
+ },
+ "matte": {
+  "metalness": null,
+  "opacity": 1.0,
+  "roughness": 0.95
+ },
+ "mirror": {
+  "metalness": 1.0,
+  "opacity": 1.0,
+  "roughness": 0.04
+ },
+ "rubber": {
+  "metalness": 0.0,
+  "opacity": 1.0,
+  "roughness": 0.85
+ },
+ "satin": {
+  "metalness": null,
+  "opacity": 1.0,
+  "roughness": 0.45
+ },
+ "translucent": {
+  "metalness": 0.0,
+  "opacity": 0.4,
+  "roughness": 0.12
+ }
+}

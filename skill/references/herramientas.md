@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 286 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 53 herramientas para 287 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -266,6 +266,17 @@ Fija una densidad propia, por ejemplo para una pieza impresa con relleno parcial
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
 - `density`* (número; de 0 a 30000): kg/m³; null vuelve a la del material
 
+
+### parts_edit(do="finish")
+*Cambiar acabado* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Cómo se ve la superficie: espejo, goma, translúcida… Solo el aspecto: ni la masa ni la resistencia cambian, y el material sigue siendo el suyo.
+
+- `parts` (lista de texto): Ids de piezas
+- `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
+- `finish`* (`matte` / `satin` / `gloss` / `mirror` / `rubber` / `translucent`): null = el de su material
+
+`parts_edit({"do": "finish", "parts": ["p_1a2b3c4d"], "finish": "mirror"})`  
 
 ### parts_place(do="set_home")
 *Fijar como montaje* · modifica el proyecto; se deshace con project_history(do="undo")
@@ -2177,7 +2188,7 @@ Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee ant
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
 - `travels` (sí/no; por defecto `true`): false se salta clear y reach, lo lento de un conjunto, mientras ajustas. El último cambio, con true
 
-`forge({"do": "create", "source": "forgedown 1\npart \"Separador\" {\n  material pla\n  param alto = 8 mm in 4..20 \"Alto\"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}"})`  
+`forge({"do": "create", "source": "forgedown 1\npart \"Separador\" {\n  material petg\n  param alto = 8 mm in 4..20 \"Alto\"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}"})`  
 
 ### forge(do="edit")
 *Cambiar un diseño* · modifica el proyecto; se deshace con project_history(do="undo")

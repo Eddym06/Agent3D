@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from ...core.errors import A3DError
+from ...core.finishes import FINISHES
+from ...core.materials import CATALOG, ELASTOMERS, USES
 from . import ops  # noqa: F401
 from .evaluate import close
 from .registry import (
@@ -45,8 +47,11 @@ RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly
   let nombre = fórmula o lista  valor calculado
   nombre = operación valores campo valor …  un paso. Al final puede llevar «when alto > 50 mm»
   must mass < 60 g "motivo"  se comprueba: volume, area, mass (con material), size.x, size.y, size.z o tus medidas
-  material pla · color "#3366cc" · supply print|buy|cut|make
+  material aluminum · color "#3366cc" · supply print|buy|cut|make
+  finish {looks}  solo el aspecto
   // comentario
+
+{materials}
 
 UNIDADES. Toda longitud y ángulo las lleva: 5 mm, 30 deg. En una lista pueden ir al final: [0, 10, 5] mm. Un número suelto es una proporción: 2*grueso vale; grueso + 2 no.
 SITIO. at [x, y, z] es el centro de la base. on cara apoya en ella: add sale, cut y hole entran; entonces at [x, y] se cuenta desde el CENTRO de esa cara (de frente: x a la derecha, y arriba; en una horizontal, X e Y del diseño). on xy|xz|yz apoya en ese plano, que mira a +Z, −Y y +X. Con center, la forma queda mitad a cada lado de su base.
@@ -57,11 +62,37 @@ ORDEN. Formas y cortes, copias, hollow, y al final round y chamfer. Las esquinas
 COMPONENTES. Fuera de part: component pata(d: 8 mm, h: 20 mm) { cuerpo = add cylinder d d h h at [0, 0, 0] }. Se usa como una operación: p1 = pata h 30 mm on pie.bottom at [10, 10] mm. Sus caras: p1.cuerpo.end.
 CHAPA. sheet, luego relief en la esquina, bend en cada canto (largo ≥ radio + 2*grosor) y unfold al final."""
 
+
+def materials() -> str:
+    """Los ids del catálogo, por grupos y con su uso. Va en la página que se lee en cada diseño: cuanto más corta, mejor."""
+    groups = [f"  {group}: " + (" · " if any(ids.values()) else " ").join(f"{k} {use}".rstrip() for k, use in ids.items()) for group, ids in USES.items()]
+    return "\n".join(["MATERIALES. A cada pieza, el suyo: una correa es rubber, no pla. Cifras: tema materials.", *groups])
+
+
+def material_sheet() -> str:
+    """El tema `materials`: lo que hace falta para elegir con números."""
+    say = lambda v, digits=0: "?" if v is None else f"{v:.{digits}f}".replace(".", ",")  # noqa: E731
+    rows = []
+    for group, ids in USES.items():
+        rows.append(f"\n{group.upper()}")
+        for k, use in ids.items():
+            m = CATALOG[k]
+            limit = f"cede a {say(m.yield_strength)} MPa" if m.yield_strength else f"rompe a {say(m.ultimate_strength, 1 if (m.ultimate_strength or 0) < 10 else 0)} MPa, sin límite elástico"
+            rows.append(f"  {k}: {m.name}{f', {use}' if use else ''}. {say(m.density)} kg/m³, E {say(m.young, 1 if (m.young or 0) < 10 else 0)} MPa, {limit}{', se calcula como hiperelástico' if k in ELASTOMERS else ''}")
+    looks = " · ".join(f"{k} {v.name}" for k, v in FINISHES.items())
+    return ("MATERIALES (tema materials). `material id` dentro de una piece manda sobre el del conjunto. Valores nominales, para comparar. ? = sin fuente fiable: los cálculos lo avisan.\n" + "\n".join(rows)
+            + f"\n\nACABADOS. `finish id`: {looks}. Solo cambian cómo se ve; ni la masa ni la resistencia. Sin finish, el de su material."
+              "\nglass y acrylic se dibujan opacos: ponles finish translucent si se ve a través. Un espejo: material glass, finish mirror."
+              "\nUn conjunto de 4 piezas o más todo del mismo material avisa; si es a propósito, dilo junto a él: material pla  // todo sale de la misma impresión")
+
+
+RULES = RULES.replace("{looks}", "|".join(FINISHES)).replace("{materials}", materials())
+
 ASSEMBLY = """CONJUNTOS: varias piezas con medidas comunes. Cada `piece` sale como una pieza del proyecto, colocada y con sus juntas.
 
 forgedown 1
 assembly "Bisagra" {
-  material pla
+  material petg
   param eje     = 5 mm in 4..8 "Pasador"
   param holgura = 0.25 mm in 0.1..0.5 "Holgura por lado"
 
@@ -71,6 +102,7 @@ assembly "Bisagra" {
     taladro = cut cylinder d eje + 2*holgura h 32 mm at [0, 0, -1] mm
   }
   piece pasador "Pasador" {
+    material steel                                  // cada pieza, del suyo
     cuerpo = add cylinder d eje h 40 mm at [0, 0, 0]
   }
 
@@ -80,7 +112,7 @@ assembly "Bisagra" {
   fit encaje = pasador.cuerpo.side in hoja.taladro.side kind turn clearance holgura
 }
 
-ORDEN: medidas comunes (param, let, must, material, color, supply), piezas y, al final, place, joint y fit. Las medidas que se cambian van arriba; dentro de una pieza se usan. Fuera de su pieza, una cara se nombra pieza.paso.cara.
+ORDEN: medidas comunes (param, let, must, material, color, finish, supply), piezas y, al final, place, joint y fit. Las medidas que se cambian van arriba; dentro de una pieza se usan. Fuera de su pieza, una cara se nombra pieza.paso.cara.
 place, una vez por pieza; la de referencia, antes:
   place p at [x, y, z] dir x turn 30 deg         su origen en ese punto y su Z hacia dir
   place p on otra.paso.top at [x, y] lift 2 mm   apoyada en una cara plana, desde su centro
@@ -181,7 +213,7 @@ Sobre una pieza comprada solo valen puntos de montaje (mount); cualquier operaci
   joint giro = revolute servo eje on servo.salida limits -90 deg to 90 deg
 En otra pieza anterior del conjunto, `hueco = pocket servo clearance 0.25 mm` sustituye a la forma por su dilatada y deja el hueco con esa holgura por lado. `taladros = pattern servo.tornillos d M3` taladra en la pieza los mismos ejes del patrón con el diámetro de paso dado (M3 = de paso, o un diámetro). Las dos trabajan en los ejes locales de la pieza de origen: coloca el soporte y la comprada en el mismo sitio para que coincidan. El patrón se niega si el punto no existe o no es un pattern."""
 
-ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "weighs", "unidades", "units"}  # Se explican juntas
+ORDERS = {"param", "let", "must", "when", "material", "color", "finish", "supply", "weighs", "unidades", "units"}  # Se explican juntas
 
 DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
   rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (un tercer valor redondea la esquina) · svg "M …" · dxf texto
@@ -331,19 +363,24 @@ def _field(f: Field) -> str:
     return name + ("" if f.required or f.kind == "flag" else "?")
 
 
-def _line(e: Entry) -> str:
-    return f"  {e.name}: {e.doc}. {' '.join(_field(f) for f in e.fields if f not in PLACE)}".rstrip()
+def _line(e: Entry, brief: bool = False) -> str:
+    """`brief` deja solo el principio de su explicación, si la entera está en su tema."""
+    return f"  {e.name}: {e.doc.split(';')[0] + ' (tema ' + e.name + ')' if brief else e.doc}. {' '.join(_field(f) for f in e.fields if f not in PLACE)}".rstrip()
 
 
-BRIEF = {"strand": "banda, correa, hilo, cuerda, manguera, junta, burlete, asa o moldura: un perfil por un recorrido. Lee el tema strand: un ejemplo de cada una."}  # Lo que no cabe en la página de siempre
+RARE = {"slice", "keep", "import", "sheet", "bend", "relief", "unfold", "resize", "remove", "draft", "face"}  # Sin ejemplo en la página de siempre: está en su tema
+PLAIN = {"sin", "cos", "tan", "asin", "acos", "atan", "floor", "ceil", "sqrt", "abs", "min", "max"}  # Se usan como en cualquier lenguaje: basta el nombre
+
+
+BRIEF = {"strand": "banda, correa, hilo, cuerda, manguera, junta, burlete, asa o moldura: un perfil por un recorrido (tema strand)."}  # Lo que no cabe en la página de siempre
 
 
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"  {x.name}: {BRIEF[x.name]}" if x.name in BRIEF else f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values() if x.name not in ("screw", "nut", "washer", "insert")),
-                      "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"  {x.name}: {BRIEF[x.name]}" if x.name in BRIEF else f"{_line(x, x.name == 'gear')}  Ej. {last(x)}" for x in SHAPES.values() if x.name not in ("screw", "nut", "washer", "insert")),
+                      "", "OPERACIONES. El ejemplo que falte, en su tema.", *(_line(x) + ("" if x.name in RARE else f"  Ej. {last(x)}") for x in OPS.values()), "", DRAWN,
                       "SUPERFICIES: tema surfaces. COMPRADAS, TORNILLOS (screw, nut, washer, insert): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR: tema sculpt. CHOQUES Y ALCANCE: tema motion. BIBLIOTECA: tema biblioteca",
-                      "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
+                      "", "FUNCIONES: " + " ".join(n for n in FUNCS if n in PLAIN) + " · " + " · ".join(x.example for n, x in FUNCS.items() if n not in PLAIN and n != "every"), "", "EJEMPLO", EXAMPLE])
 
 
 def describe(e: Entry) -> str:
@@ -385,6 +422,8 @@ def topic(name: str) -> str:
         return MOTION
     if name in ("surfaces", "superficies", "surface", "superficie"):
         return SURFACES
+    if name in ("materials", "material", "materiales", "finish", "acabado", "acabados"):
+        return material_sheet()
     if name in ("bought", "purchased", "compradas", "comprada", "montajes", "mounts"):
         return BOUGHT
     if name in ("sculpt", "esculpir", "esculpido", "organico", "orgánico"):

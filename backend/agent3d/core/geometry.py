@@ -31,6 +31,7 @@ from nanocct.BinTools import BinTools, BinTools_FormatVersion
 from nanocct.BRep import BRep_Builder, BRep_Tool
 from nanocct.BRepAdaptor import BRepAdaptor_Curve
 from nanocct.BRepGProp import BRepGProp
+from nanocct.BRepLib import BRepLib_ToolTriangulatedShape
 from nanocct.BRepMesh import BRepMesh_IncrementalMesh
 from nanocct.BRepTools import BRepTools
 from nanocct.GCPnts import GCPnts_TangentialDeflection
@@ -220,6 +221,24 @@ def _smooth_normals(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
     return (n / np.where(length < 1e-20, 1, length)).astype(np.float32)
 
 
+def _exact_normals(face: Any, poly: Any, trsf: Any, p: np.ndarray, tri: np.ndarray) -> np.ndarray:
+    """La dirección de la superficie de verdad en cada vértice. La media de los triángulos se tuerce hasta 27° en el borde de un canto redondeado,
+    donde solo hay triángulos a un lado: con un acabado brillante, el reflejo salía dentado."""
+    mean = _smooth_normals(p, tri)
+    BRepLib_ToolTriangulatedShape.ComputeNormals_s(face, poly)
+    if not poly.HasNormals():
+        return mean
+    n = np.array(poly.InternalNormals(), dtype=np.float32).reshape(-1, 3)
+    if trsf.Form() != gp_TrsfForm.gp_Identity:
+        n = n @ np.array([[trsf.Value(i, j) for j in range(1, 4)] for i in range(1, 4)], dtype=np.float32).T
+    along = (n * mean).sum(1)
+    if np.median(along) < 0:  # La cara mira al revés que su superficie
+        n, along = -n, -along
+    lost = ~(along > 0.5)  # La punta de un cono o un pliegue no tienen una dirección clara
+    n[lost] = mean[lost]
+    return n
+
+
 def placed_nodes(poly: Any, trsf: Any) -> np.ndarray:
     """Los vértices de la malla de una cara, en su sitio. De una vez: punto a punto es lo más lento de sacar una malla."""
     p = np.array(poly.InternalNodes(), dtype=np.float64)
@@ -250,7 +269,7 @@ def tessellate(shape: Shape, faces: list[Face], quality: str = "normal", *, roug
         if face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED:
             tri = tri[:, [0, 2, 1]]
         ps.append(p)
-        ns.append(_smooth_normals(p, tri))
+        ns.append(_exact_normals(face.wrapped, poly, trsf, p, tri))
         idx.append((tri + offset).astype(np.uint32).ravel())
         ranges.append((meta.id, start, tri.size))
         offset += len(p)
