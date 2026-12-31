@@ -19,12 +19,11 @@ Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuev
 4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
 
 ## Reconstruir objetos a partir de fotos (31-12-2026)
-Encargo del dueño en cuatro fases; cada una espera su visto bueno. La primera, materiales y acabados, está hecha.
+Encargo del dueño en cuatro partes; cada una espera su visto bueno. La primera (piezas largas, `strand`) va en su propia rama; la segunda, materiales y acabados, está hecha.
 - [ ] Mirar los acabados en el visor con un navegador real, en claro y oscuro. *Sonnet.*
-- [ ] Datos sin fuente fiable: fricción de la silicona y del vidrio (llevan un valor neutro, y lo dicen) y módulo medido de la silicona (el que hay sale de su dureza).
-- [ ] Fase 2: conservar las piezas buenas de un conjunto cuando otras fallan, con todos los errores juntos.
-- [ ] Fase 3: cintas, tubos e hilos por una curva suave (abajo, «Recorridos con curvas libres»).
-- [ ] Fase 4: pieza en espejo, foto de referencia, escala y fotos sin metadatos. Antes, un boceto de la interfaz.
+- [ ] Datos sin fuente fiable: fricción de la silicona, el vidrio, el cuero y las telas (llevan un valor neutro, y lo dicen); módulo medido de la silicona (el que hay sale de su dureza); rigidez de las telas, Poisson del cuero y datos térmicos de los tres (vacíos).
+- [ ] Parte 3: conservar las piezas buenas de un conjunto cuando otras fallan, con todos los errores juntos.
+- [ ] Parte 4: pieza en espejo, foto de referencia, escala y fotos sin metadatos. Antes, un boceto de la interfaz.
 - [ ] Repetir las gafas de natación con el mismo modelo y comparar. Hacen falta las fotos del dueño y su permiso.
 
 ## Del análisis independiente (30-12-2026)

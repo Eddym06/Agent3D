@@ -279,3 +279,21 @@ def test_old_meshes_leave_when_they_do_not_fit(monkeypatch):
         store.mesh(g)
     assert [k[0] for k in store._meshes] == [ids[0], ids[2]]
     assert len(store.mesh(ids[1]).positions) and store._mesh_bytes == sum(map(store._mesh_size, store._meshes.values()))
+
+
+def test_a_rounded_edge_shines_evenly():
+    """La luz y los reflejos siguen a la normal de cada vértice: a la misma altura de un canto redondeado tiene que ser la misma."""
+    from build123d import Axis, Cylinder, Location, fillet
+
+    from agent3d.core.geometry import _face_table, tessellate
+
+    lid = Cylinder(37, 7)
+    for shape, middle in ((fillet(lid.edges().group_by(Axis.Z)[-1], 2), (0, 0, 0)), (fillet(lid.edges().group_by(Axis.Z)[0], 2).moved(Location((5, 6, 7), (180, 0, 0))), (5, 6, 7))):
+        mesh = tessellate(shape, _face_table(shape, None))
+        p = mesh.positions - middle
+        edge = (p[:, 2] > 1.6) & (p[:, 2] < 3.4)
+        assert edge.sum() > 100
+        out = np.linalg.norm(p[edge, :2], axis=1) - 35
+        want = np.column_stack([p[edge, :2] / np.linalg.norm(p[edge, :2], axis=1, keepdims=True) * (out / 2)[:, None], (p[edge, 2] - 1.5) / 2])
+        assert np.degrees(np.arccos(np.clip((mesh.normals[edge] * want).sum(1), -1, 1))).max() < 0.5
+        assert np.allclose(np.linalg.norm(mesh.normals, axis=1), 1, atol=1e-3)

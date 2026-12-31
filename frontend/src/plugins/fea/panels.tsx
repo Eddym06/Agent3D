@@ -58,7 +58,7 @@ export function StudyPanel() {
       {part && <Button variant="primary" icon={Plus} onClick={() => void create(part)}>{t("fea.newOf", { what: doc.parts[part]!.name })}</Button>}</Empty>
   );
   const own = doc.materials[doc.parts[study.part]?.material ?? ""];
-  const materials = Object.values(doc.materials).filter((m) => m.young).toSorted((a, b) => a.name.localeCompare(b.name));
+  const materials = Object.values(doc.materials).filter((m) => m.young && m.poisson != null).toSorted((a, b) => a.name.localeCompare(b.name));
   const update = (patch: object) => void change("fea.update_study", { study: study.id, ...patch });
   return (
     <>

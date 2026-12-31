@@ -12,7 +12,7 @@ import numpy as np
 
 from ...core.bus import Context
 from ...core.errors import A3DError
-from ...core.materials import ELASTOMERS, family
+from ...core.materials import ELASTOMERS, family, stiffness_hint
 from ...core.project import new_id
 from ..print.check import rotation
 from . import contact, results, solver, tools
@@ -39,7 +39,8 @@ def solve(ctx: Context, study: Study, quality: str, title: str | None) -> dict[s
     parts = [ctx.part(x) for x in ids]
     made = [doc.materials.get((study.material if k == 0 else None) or part.material or "") for k, part in enumerate(parts)]
     if poor := [part.name for part, m in zip(parts, made, strict=True) if not m or not m.young or m.poisson is None]:
-        raise A3DError("material_incomplete", f"Falta el material, su módulo de Young o su Poisson en {', '.join(f'«{x}»' for x in poor)}.", status=422, hint="Elige un material del catálogo.")
+        raise A3DError("material_incomplete", f"Falta el material, su módulo de Young o su Poisson en {', '.join(f'«{x}»' for x in poor)}.", status=422,
+                       hint=stiffness_hint(next((m.id for m in made if m and not (m.young and m.poisson is not None)), None)))
     soft = [part.name for part, m in zip(parts, made, strict=True) if m and family(m.id) in ELASTOMERS]
     gmsh, ccx = tools.require(ctx.app.home)
     main = rotation(parts[0].pose.quat)

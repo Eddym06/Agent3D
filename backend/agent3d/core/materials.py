@@ -16,8 +16,8 @@ _IMPRESA = "Probetas impresas macizas del fabricante, en el plano de la capa; Po
 _P = "Valor nominal de probeta maciza; una pieza impresa resiste menos, sobre todo entre capas"
 
 
-def _m(id: str, name: str, density: float, color: str, rough: float, metal: float, mu: float, E: float,
-       nu: float, sy: float | None, su: float | None, source: str) -> Material:
+def _m(id: str, name: str, density: float, color: str, rough: float, metal: float, mu: float, E: float | None,
+       nu: float | None, sy: float | None, su: float | None, source: str) -> Material:
     return Material(id=id, name=name, density=density, color=color, roughness=rough, metalness=metal, friction=mu,
                     young=E, poisson=nu, yield_strength=sy, ultimate_strength=su, source=source)
 
@@ -66,6 +66,16 @@ CATALOG: dict[str, Material] = {
            "Fricción sin dato fiable: valor neutro. Frágil"),
         _m("acrylic", "Acrílico (PMMA)", 1190, "#dfe9ee", 0.1, 0, 0.45, 3300, 0.37, None, 72,
            "PLEXIGLAS XT, ISO 527; en plancha colada llega a 80 MPa. Fricción de acero sobre acrílico. Frágil, sin límite elástico definido"),
+        # Flexibles y distintos en cada dirección: lo que nadie ha medido como si fueran un sólido se queda vacío, y los cálculos lo dicen.
+        _m("leather", "Cuero vacuno curtido vegetal", 610, "#8a5a3a", 0.7, 0, 0.5, 36, None, None, 8.4,
+           "Media de nueve muestras de tres pieles, ensayadas con ISO 2420 y 3376 (Materials 2021, doi 10.3390/ma14081894 en PMC8070376): de 24 a 53 MPa de rigidez y de 5,6 a 11,5 de rotura "
+           "según la zona de la piel. Poisson vacío: medido sale 0,6 o más (PMC9331295), imposible en un sólido igual en todas direcciones. Fricción sin dato fiable: valor neutro"),
+        _m("nylon_woven", "Nailon tejido (cinta)", 820, "#2b2f36", 0.8, 0, 0.5, None, None, None, 290,
+           "Calculado con el ancho, el grosor medio, el peso y la rotura mínima de 16 cintas de la norma MIL-W-4088 (tabla de Bally Ribbon Mills): cuenta el aire entre los hilos y vale solo a lo largo de la cinta. "
+           "Young y Poisson vacíos: sin fuente fiable. Fricción sin dato fiable: valor neutro"),
+        _m("cotton", "Algodón tejido (loneta)", 600, "#d8cdb4", 0.95, 0, 0.5, None, None, None, 45,
+           "Densidad con el aire entre los hilos: cuatro telas lisas de 550 a 640 kg/m³ (arXiv 1304.6714). Rotura calculada con ella y con los mínimos por trama de seis telas Ventile (ISO 13934-1): de 37 a 56 MPa. "
+           "Young y Poisson vacíos: sin fuente fiable. Fricción sin dato fiable: valor neutro"),
         _m("plywood", "Contrachapado de abedul", 680, "#c9a877", 0.8, 0, 0.4, 9000, 0.3, None, 40,
            _T + "; anisótropo, aquí se trata como isótropo"),
     ]
@@ -75,6 +85,7 @@ CATALOG: dict[str, Material] = {
 # Para qué sirve cada uno, por grupos. Lo lee la IA en la ayuda de ForgeDown: pocas palabras. Vacío = basta con el grupo.
 USES: dict[str, dict[str, str]] = {
     "goma": {"rubber": "juntas y correas", "silicone": "sellos, ventosas y piel", "tpu": "flexible impreso"},
+    "tela y piel": {"leather": "", "nylon_woven": "cintas", "cotton": "lona"},
     "transparente": {"acrylic": "lentes y tapas", "glass": "", "pc": "visores fuertes"},
     "metal": {"steel": "ejes y tornillos", "steel_hard": "piñones", "stainless": "agua", "aluminum": "ligero", "brass": "casquillos", "cast_iron": "bancadas"},
     "plástico impreso": {"pla": "", "petg": "", "abs": "", "asa": "sol", "pctg": "", "pc_abs": "", "pp": "bisagras", "nylon": "roce", "pei": "calor"},
@@ -95,6 +106,8 @@ _WORDS = (("pa6_gf", r"\bpa ?6\b" + _GF), ("pa12_cf", r"\bpa ?(612|12)\b" + _FIL
           ("asa", r"\basa\b"), ("pctg", r"\bpctg\b"), ("pei", r"\bpei\b|ultem"), ("pp", r"\bpp\b|polipropilen|polypropylen"), ("pc", r"\bpc\b|policarbonat|polycarbonat"),
           ("stainless", r"stainless|inoxidable|\binox|aisi 3\d\d|\b1\.4\d{3}"), ("cast_iron", r"cast iron|(gray|grey|ductile|malleable) .*iron|fundici|hierro (gris|colado)"),
           ("aluminum", r"alum|\b[1-7]\d{3}[- ]?(t\d|o\b|h\d)"), ("brass", r"brass|lat[oó]n|bronze|bronce"), ("steel", r"steel|acero"), ("petg", r"\bpetg?\b"), ("pla", r"\bpla\b"), ("abs", r"\babs\b"),
+          ("nylon_woven", r"cordura|webbing|(nylon|nail[oó]n).*(web|strap|fabric|cloth|woven|tejid|cinta|tela)|(cinta|tejido|tela)\b.*nail[oó]n"), ("leather", r"\bleather\b|\bcuero\b"),
+          ("cotton", r"\bcotton\b|algod[oó]n|\bcanvas\b"),
           ("nylon", r"nylon|nail[oó]n|\bpa ?(6|11|12|66)?\b|poliamid"), ("tpu", r"\btp[ue]\b"), ("pom", r"\bpom\b|acetal|delrin"), ("silicone", r"silicon[ae]\b|\bvmq\b|\blsr\b"), ("rubber", r"rubber|caucho|goma|neopren|nbr|epdm"),
           ("acrylic", r"acr[iíy]lic|\bpmma\b|metacrilato|plexiglas|perspex"), ("glass", r"^(?!.*(fib|fill|refor|carga)).*(\bglass\b|vidrio)"),
           ("plywood", r"plywood|contrachapado"))
@@ -131,6 +144,8 @@ ACROSS: dict[str, tuple[float, str]] = {
 }
 # Se estiran mucho y no siguen una recta: necesitan el modelo hiperelástico.
 ELASTOMERS = ("tpu", "rubber", "silicone")
+# Tienen huecos o fibras y ceden distinto en cada dirección: sin rigidez de sólido fiable, no se calculan.
+CLOTH = ("leather", "nylon_woven", "cotton")
 
 # Propiedades térmicas por familia: conductividad (W/m·K), dilatación (1/K), calor específico (J/kg·K)
 # y temperatura a la que se ablanda (°C). Valores nominales típicos a 20 °C, no de un lote concreto.
@@ -191,6 +206,13 @@ THERMAL: dict[str, dict[str, float | str]] = {
     "plywood": {"conductivity": 0.13, "expansion": 12e-6, "specific_heat": 1600.0, "softening": 100.0,
                 "source": "Contrachapado de abedul: k≈0,13 W/m·K de media (anisótropo), α≈12·10⁻⁶ 1/K efectivo, cp≈1600 J/kg·K; la resina se ablanda hacia 100 °C."},
 }
+
+
+def stiffness_hint(material: str | None) -> str:
+    """Qué hacer si a un material le falta la rigidez: en el catálogo solo pasa donde nadie la ha medido para un sólido."""
+    if family(material) in CLOTH:
+        return "Las telas y el cuero ceden distinto en cada dirección y no hay un dato fiable para tratarlos como un sólido. Calcula las piezas rígidas que los sujetan."
+    return "Elige un material del catálogo o define sus propiedades."
 
 
 def across_of(material: str | None) -> tuple[float, str] | None:

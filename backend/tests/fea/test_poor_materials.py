@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from build123d import Box, Pos
 
-from agent3d.core.materials import CATALOG, ELASTOMERS
+from agent3d.core.materials import CATALOG, CLOTH, ELASTOMERS
 from agent3d.plugins.fea import joined, mesh, run, thermal, tools
 
 SIDE, LONG = 10.0, 40.0  # Barra de 10 × 10 × 40 mm
@@ -116,6 +116,14 @@ def test_no_stiffness_is_refused_by_name(rt, by_hand, pulled, gap):
     for command in ("fea.solve", "fea.buckling", "fea.modes"):
         error = solve(rt, command, study=study).error
         assert error["code"] == "material_incomplete" and "Material raro" in error["message"] and error["hint"], command
+
+
+@pytest.mark.parametrize("material", CLOTH)
+def test_cloth_is_refused_with_its_reason(rt, by_hand, pulled, material):
+    study = pulled(material)
+    for command in ("fea.solve", "fea.buckling", "fea.modes"):
+        error = solve(rt, command, study=study).error
+        assert error["code"] == "material_incomplete" and CATALOG[material].name in error["message"] and "ceden distinto en cada dirección" in error["hint"], command
 
 
 def test_silicone_opens_as_hyperelastic_and_never_gives_a_factor(rt, run, by_hand, pulled):

@@ -80,7 +80,7 @@ def material_sheet() -> str:
             limit = f"cede a {say(m.yield_strength)} MPa" if m.yield_strength else f"rompe a {say(m.ultimate_strength, 1 if (m.ultimate_strength or 0) < 10 else 0)} MPa, sin límite elástico"
             rows.append(f"  {k}: {m.name}{f', {use}' if use else ''}. {say(m.density)} kg/m³, E {say(m.young, 1 if (m.young or 0) < 10 else 0)} MPa, {limit}{', se calcula como hiperelástico' if k in ELASTOMERS else ''}")
     looks = " · ".join(f"{k} {v.name}" for k, v in FINISHES.items())
-    return ("MATERIALES (tema materials). `material id` dentro de una piece manda sobre el del conjunto. Valores nominales, para comparar.\n" + "\n".join(rows)
+    return ("MATERIALES (tema materials). `material id` dentro de una piece manda sobre el del conjunto. Valores nominales, para comparar. ? = sin fuente fiable: los cálculos lo avisan.\n" + "\n".join(rows)
             + f"\n\nACABADOS. `finish id`: {looks}. Solo cambian cómo se ve; ni la masa ni la resistencia. Sin finish, el de su material."
               "\nglass y acrylic se dibujan opacos: ponles finish translucent si se ve a través. Un espejo: material glass, finish mirror."
               "\nUn conjunto de 4 piezas o más todo del mismo material avisa; si es a propósito, dilo junto a él: material pla  // todo sale de la misma impresión")
