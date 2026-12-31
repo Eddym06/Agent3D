@@ -211,3 +211,19 @@ def test_nothing_to_test(rt):
     assert rt.bus.execute("final.run", {}).ok
     info = rt.jobs.wait(rt.jobs.list()[-1].id, 20)
     assert info.status == "failed" and info.error["code"] == "no_parts"
+
+
+def test_a_broken_stage_is_not_a_yes_and_does_not_stop_the_rest(monkeypatch, add, run, final):
+    add("p_a", Box(40, 30, 10))
+    run("checks.add", rule={"kind": "mass", "max_kg": 1})
+    run("safety.set_context", carries_load=False)
+    monkeypatch.setattr(look.printing, "reviewed", lambda *a, **k: 1 / 0)
+    out, by = final()
+    assert out["answer"] == "unknown" and by["print"]["status"] == "unknown" and by["requirements"]["status"] == "pass"
+
+
+def test_cancelling_stops_it(rt, add, run, monkeypatch):
+    add("p_a", Box(40, 30, 10))
+    monkeypatch.setattr(look.Desk, "strength", lambda self, row: (self.ctx.job._cancel.set(), self.ctx.job.check()))
+    info = rt.jobs.wait(run("final.run").id, 30)
+    assert info.status == "cancelled" and run("final.get_report")["report"] is None

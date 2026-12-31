@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -17,9 +18,10 @@ from ..fea import tools
 from ..fea.study import describe, studies
 from ..forge import unfinished
 from ..motion.simulate import design_key as motion_key
-from ..print.check import best_orientations, check
+from ..print.check import best_orientations
 from ..steps.status import statuses
 
+log = logging.getLogger("agent3d.final")
 # Lo que se arregla girando la pieza, y lo que se arregla con soportes o con un borde
 POSTURE = {"overhang", "unstable", "contact"}
 HELD = {"overhang", "unstable"}
@@ -102,6 +104,9 @@ class Desk:
                 if exc.code in STOP:
                     raise
                 row.say("unknown", " ".join(x for x in (exc.message, exc.hint) if x))
+            except Exception:  # Un apartado roto no se lleva por delante a los demás, y tampoco cuenta como bueno
+                log.exception("Prueba final: %s", stage)
+                row.say("unknown", "Este apartado falló de forma inesperada: mira el registro del servidor.")
             at += share
         return [rows[k] for k in ("movement", "requirements", "strength", "buckling", "assembly", "print")]
 
@@ -234,7 +239,7 @@ class Desk:
                 row.say("unknown", f"«{s.name}»: el material no tiene un límite con el que comparar.")
                 continue
             if r["factor"] < need:
-                row.say("fail", f"«{s.name}»: factor {_n(r['factor'])} y se pide {_n(need)}.", "forge.fix")
+                row.say("fail", f"«{s.name}»: factor {_n(r['factor'])} y se pide {_n(need)}.", "forge.fix" if s.part in forge.designs(doc) else None)
             if most is not None and r["max_displacement"] > most:
                 row.say("fail", f"«{s.name}»: se mueve {_n(r['max_displacement'])} mm y se admiten {_n(most)}.")
             lowest = r["factor"] if lowest is None else min(lowest, r["factor"])
@@ -358,9 +363,8 @@ class Desk:
 
     def turned(self, pid: str, material: str, bed: tuple[float, float, float]) -> dict[str, dict[str, Any]]:
         """Lo grave que queda en la mejor postura."""
-        solid = printing._solid(self.ctx, pid)
-        quat = best_orientations(solid, 45, 0.2, 1)[0]["quat"]
-        found = check(solid, quat, material=material, nozzle=0.4, layer=0.2, limit=45, bed=bed)
+        quat = best_orientations(printing._solid(self.ctx, pid), 45, 0.2, 1)[0]["quat"]
+        found = printing.reviewed(self.ctx, pid, quat, material=material, nozzle=0.4, layer=0.2, limit=45, bed=bed)
         return {w["code"]: w for w in found["warnings"] if w["level"] == "high"}
 
 

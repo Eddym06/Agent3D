@@ -24,6 +24,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Memoria:** los cálculos de resistencia grandes miran antes si cabe lo que van a pedir; si no, esperan su turno o se niegan sin empezar.
 - **Entrada:** STEP con su JSON, STL, 3MF, URDF, SolidWorks (`cad.convert`) y placas de KiCad. **Salida:** STEP, STL, 3MF, DXF y SVG ([exportar.md](exportar.md)).
 - **Retoques y recetas** sobre un STEP: agujeros, redondeos, mover caras, partir con pasadores, roscas, texto. Si llega otra versión del STEP se conservan o se repiten.
+- **Prueba final** (`final.run`): mueve, revisa requisitos, resistencia, pandeo, montaje e impresión, y contesta una sola cosa: sí, no o no se pudo mirar, con el porqué de cada apartado. Lo que nadie miró no cuenta como bueno. En los ejemplos encuentra lo que ya se sabía de ellos: el husillo de la prensa y las posturas del brazo. No tiene pantalla: la pide y la cuenta la IA.
 - Juntas, medidas, notas con dibujo, versiones, cables que no atraviesan piezas, choques y recorridos.
 - **Armar:** pasos sin manos, con llaves, destornilladores e insertos; lista de materiales y guía para imprimir.
 

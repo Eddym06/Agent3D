@@ -176,6 +176,8 @@ class Runtime:
 
     def resolve(self, raw: str, *, suffixes: tuple[str, ...], exists: bool = True, base: str = "proyectos") -> Path:
         """Ruta segura: solo dentro de las carpetas permitidas y con la extensión esperada."""
+        if "\0" in raw:  # En Linux ni siquiera se puede preguntar por ella
+            raise A3DError("file_name", "Un nombre de archivo no puede llevar caracteres de control.", hint="Usa letras, números, espacios y guiones.")
         path = self.home / base / raw  # Si es absoluta, se queda con ella
         if self.remote(path) or not any((path := path.resolve()).is_relative_to(r) for r in self.roots):
             raise A3DError("path_forbidden", "Esa ruta está fuera de las carpetas permitidas.", status=403,

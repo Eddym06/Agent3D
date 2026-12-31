@@ -19,7 +19,7 @@ from ...core.errors import A3DError
 from ...core.jobs import Cancelled
 from ...core.materials import family
 from . import cabin, slicing, together
-from .check import WARP, Solid, best_orientations, check, pose_metrics, rotation, small_roofs
+from .check import WARP, Solid, best_orientations, pose_metrics, rotation, small_roofs, sure
 from .slicing import Recipe, Setup
 
 Goal = Literal["balanced", "fast", "light", "strong", "fine"]
@@ -365,7 +365,7 @@ def report(ctx: Context, setup: Setup, parts: list[str], solids: dict[str, Solid
         material = cabin.plastic_of(setup.filament, str(setup.recipe.filament)) or "pla"
         for pid, quat in t.quats.items():
             part = ctx.part(pid)
-            seen = check(solids[part.geometry], quat, material=material, nozzle=_number(setup, "nozzle_diameter", 0.4), layer=t.recipe.layer_height or 0.2,
+            seen = sure(solids[part.geometry], lambda g=part.geometry: Solid(ctx.geometry.mesh(g, "fine")), quat, material=material, nozzle=_number(setup, "nozzle_diameter", 0.4), layer=t.recipe.layer_height or 0.2,
                          limit=45, bed=tuple(setup.bed))  # type: ignore[arg-type]
             for w in seen["warnings"]:
                 about = {"part": pid, "name": part.name, "faces": w["faces"]}

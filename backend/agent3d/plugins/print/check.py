@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -220,3 +221,10 @@ def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: f
         "contact_mm2": round(m["contact"], 1), "overhang_mm2": round(left, 1), "needs_supports": left > 4, **({"small_holes_mm2": round(roofs, 1)} if roofs > 0 else {}),
         "min_thickness_mm": round(thinnest, 2) if thinnest is not None else None, "warping_risk": risk, "warnings": warnings,
     }
+
+
+def sure(s: Solid, finer: Callable[[], Solid], quat: list[float], **how: Any) -> dict[str, Any]:
+    """`check`, sin paredes finas inventadas: en una curva, la malla gruesa corta por dentro de la pared y la enseña más fina de lo que es. Lo que sale
+    demasiado fino se vuelve a medir con la malla fina antes de decirlo."""
+    out = check(s, quat, **how)
+    return check(finer(), quat, **how) if any(w["code"] == "thin_wall" and w["level"] == "high" for w in out["warnings"]) else out
