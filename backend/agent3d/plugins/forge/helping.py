@@ -231,6 +231,10 @@ MEDIDAS. Una sola, dos (principio y final) o una por punto: d [16, 12, 12] mm. C
 RECORRIDO. Curva suave por pocos puntos; tres o cuatro de una circunferencia dan ese arco. bend 10 mm: rectas con esquinas de ese radio. closed lo cierra; no repitas el primer punto.
 ORIENTACIÓN. Una cinta dobla sola por su lado fácil. up z: hacia dónde mira su lado ancho; edge, de canto; twist 180 deg, torsión total, o una por punto.
 LARGO. Siempre dice `length_mm` y `min_radius_mm`. length 120 mm lo fija: los extremos no se mueven, y la curva deja de pasar justo por los puntos de en medio. hang length 120 mm, entre dos extremos: cuelga por su peso; aproximado.
+EXTREMOS. head y tail (principio y final): flat, round o point. Cuentan en el largo.
+A LO LARGO. Sobre una cara de la pieza, `at` es [lo recorrido desde el principio, hacia un lado], y lo que pongas la sigue:
+  agujeros = hole 2 mm on correa.over at row([20 mm, 0], [56 mm, 0], 7)
+  dientes  = add box [2, 20, 1] mm on correa.under at every(5 mm)     // every(12): doce repartidos; el lado x del diente va a lo largo
 CARAS. start y end (las bocas), sides; over y under (lados anchos), edge (cantos), bore (por dentro).
 
 EN UN CONJUNTO pasa por otras piezas y las sigue si se mueven o cambian de medidas. No lleva place: su recorrido dice dónde va (solo si todo son puntos se coloca como las demás). En `through`:
@@ -238,6 +242,8 @@ EN UN CONJUNTO pasa por otras piezas y las sigue si se mueven o cambian de medid
   pieza.paso               el centro de ese paso, para una ranura
   around(pieza.paso.side)  rodea una polea y queda tangente; around(…, back) por el otro lado, como un tensor que aprieta desde fuera
   [x, y, z] mm             un punto del conjunto
+  along(correa.banda.over, 5 mm)   todo el recorrido de otra pieza larga, apoyado en esa cara y a 5 mm del centro. Así se hace una franja de otro color: una pieza solo tiene uno.
+                           Un filo: along(correa.banda.edge), y el otro canto along(correa.banda.edge, back)
 
 forgedown 1
 assembly "Manguera y correa" {

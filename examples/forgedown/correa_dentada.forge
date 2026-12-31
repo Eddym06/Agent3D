@@ -1,0 +1,17 @@
+forgedown 1
+assembly "Correa dentada" {
+  material aluminum
+  param sep = 100 mm in 80..150 "Distancia entre ejes"
+
+  piece grande "Polea grande" { rueda = add cylinder d 40 mm h 12 mm at [0, 0, 0] }
+  piece chica "Polea chica" { rueda = add cylinder d 24 mm h 12 mm at [0, 0, 0] }
+  piece correa "Correa" {
+    material rubber
+    color "#1f2328"
+    banda   = add strand flat wide 10 mm thick 2 mm through [around(grande.rueda.side), around(chica.rueda.side)] closed
+    dientes = add box [2.5, 10, 1.5] mm on banda.over at every(5 mm)
+  }
+
+  place grande at [0, 0, 0]
+  place chica at [sep, 0, 0]
+}

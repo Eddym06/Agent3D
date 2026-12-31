@@ -11,7 +11,7 @@ import numpy as np
 from ...retouch import solid
 from .. import bind as b
 from ..evaluate import Scope, Wrong
-from ..routes import Knot, Wheel
+from ..routes import SIDES, Knot, Rail, Wheel
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,18 @@ class Found:
     whole: bool  # se nombró un paso entero, sin cara
     matrix: np.ndarray
     text: str
+    rail: Any = None  # el recorrido de la pieza larga a la que pertenece, en sus ejes
+    label: str | None = None
+
+
+@dataclass(frozen=True)
+class Along:
+    """Lo que sigue a otra pieza larga: su recorrido, por qué cara y cuánto se aparta del centro."""
+
+    rail: Rail
+    face: str
+    shift: float
+    back: bool
 
 
 def _spots(face: Any) -> np.ndarray:
@@ -73,7 +85,13 @@ def settle(items: tuple[Any, ...], find: Callable[[Any], Found], back: np.ndarra
     out: list[Any] = []
     for i, x in enumerate(items):
         first, last = i == 0, i == len(items) - 1
-        if isinstance(x, b.Ask):
+        if isinstance(x, b.Beside):
+            got = find(x.node)
+            face = (got.label or "").split(".")[-1]
+            if got.rail is None or face not in SIDES:
+                raise Wrong(f"«{x.text}» no es una cara de una pieza larga.", "along sigue a una pieza hecha con strand: along(correa.banda.over), under, edge o side.")
+            out.append(Along(got.rail.moved(back @ got.matrix), face, x.shift, x.back))
+        elif isinstance(x, b.Ask):
             k = knot(find(x.node), first, last)
             out.append(Knot(_go(back, k.at), None if k.way is None else back[:3, :3] @ k.way, None if k.to is None else _go(back, k.to)))
         elif isinstance(x, b.Round):
@@ -99,6 +117,6 @@ def scoped(engine: Any, scope: Scope) -> Callable[[Any], Found]:
         if base in scope.steps or engine.anchors is None:
             ref = b.faces(node, scope)
             roots = engine.roots(ref)
-            return Found(tuple(f for r in roots for f in r.faces), roots[0].center, ref.of[0][1] is None, np.eye(4), ref.text)
+            return Found(tuple(f for r in roots for f in r.faces), roots[0].center, ref.of[0][1] is None, np.eye(4), ref.text, engine.rails.get(ref.of[0][0]), ref.of[0][1])
         return engine.anchors(node)
     return find

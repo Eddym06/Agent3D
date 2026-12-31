@@ -13,7 +13,7 @@ from functools import cached_property
 from typing import Any
 
 import numpy as np
-from build123d import Edge, Shape, Vector
+from build123d import Edge, Face, Keep, Plane, Shape, Solid, Vector, Vertex, Wire
 from nanocct.BRep import BRep_Tool
 from nanocct.BRepBuilderAPI import (
     BRepBuilderAPI_MakeEdge,
@@ -371,6 +371,49 @@ def _cap(profile: Shape2, k: int, x: Track) -> Any:
         fix.Perform()
         face = fix.Face()
     return face
+
+
+def tipped(made: Made, route: Route, profile: Profile, sizes: Callable[[np.ndarray], Dims], ends: tuple[str, str]) -> Made:
+    """Le pone extremos redondeados o en punta. `route` ya viene recortado: cada extremo ocupa medio ancho más allá de él."""
+    whole, extra, volume = made.shape, [], made.volume
+    for k, how, name in ((0, ends[0], "start"), (-1, ends[1], "end")):
+        if how == "flat":
+            continue
+        x = route.tracks[k]
+        here = profile.at(sizes(x.s))
+        cap = Shape.cast(_cap(here, k, x))
+        at, out = Vector(*x.at[k]), Vector(*(x.way[k] * (1 if k else -1)))
+        side, up = Vector(*x.x[k]), Vector(*x.y[k])
+        half = float(np.abs(here.outline()[k][:, 0]).max())
+        if how == "round":
+            face = cap.split(Plane(origin=at, z_dir=side, x_dir=up), keep=Keep.TOP)
+            axis = up * (-1 if (up.cross(side)).dot(out) < 0 else 1)
+            job = BRepPrimAPI_MakeRevol(face.faces()[0].wrapped, gp_Ax1(_pnt(x.at[k]), gp_Dir(axis.X, axis.Y, axis.Z)), math.pi)
+            tip = Shape.cast(job.Shape())
+        elif profile.fold == 0:
+            tip = Solid.make_cone(half, 0, half, Plane(origin=at, z_dir=out))
+        elif profile.fold in (4, 6):
+            tip = Solid.make_loft([cap.faces()[0].outer_wire(), Vertex(*(at + out * half))], True)
+        else:
+            bar = Shape.cast(BRepPrimAPI_MakePrism(cap.wrapped, gp_Vec(*(out * half))).Shape())
+            tall = float(np.ptp(here.outline()[k][:, 1])) * 2 + 1
+            low = at - up * (tall / 2)
+            wedge = Face(Wire.make_polygon([low + side * half, low + out * half, low - side * half], close=True))
+            tip = bar & Shape.cast(BRepPrimAPI_MakePrism(wedge.wrapped, gp_Vec(*(up * tall))).Shape())
+        tip = tip.solids()[0]
+        volume += abs(float(tip.volume))
+        whole = whole + tip
+        extra += [(f.wrapped, (name,)) for f in tip.faces()]
+    solids = whole.solids()
+    if len(solids) != 1:
+        raise Wrong("ese recorrido no da un sólido sano.", "Usa extremos rectos.")
+
+    def names(face: Any) -> tuple[str, ...]:
+        spot = face.position_at(0.5, 0.5)
+        near = min(extra, key=lambda q: Shape.cast(q[0]).distance_to(spot))
+        return near[1] if Shape.cast(near[0]).distance_to(spot) < 1e-5 else made.names(face)
+
+    return Made(solids[0], names, volume)
 
 
 def _swept(x: Track, profile: Profile, sizes: Callable[[np.ndarray], Dims]) -> float:

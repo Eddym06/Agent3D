@@ -93,7 +93,18 @@ cuerda   = add strand rope d 8 mm strands 3 pitch 25 mm through [[0, 0, 0], [40,
 | **Medidas** | Una sola, dos (principio y final) o una por punto. Entre medias cambian poco a poco |
 | **Recorrido** | Una curva suave que pasa por los puntos. Los de una circunferencia dan ese arco. `bend` lo cambia por rectas con esquinas redondeadas; `closed` lo cierra |
 | **Orientación** | Una cinta dobla por su lado fácil y no gira sola. `up` dice hacia dónde mira el lado ancho, `edge` la pone de canto y `twist` la retuerce: el total, o un ángulo por punto |
+| **Extremos** | `head` (principio) y `tail` (final): `flat`, `round` o `point`. Ocupan medio ancho y cuentan en el largo. Valen en `round`, `flat`, `oval`, `square`, `rect`, `hex` y `dshape` |
 | **Largo** | Cada paso devuelve `route` con `length_mm`, `min_radius_mm` y dónde. `length` lo fija: los extremos no se mueven y los puntos de en medio se acercan o se apartan; si no puede, dice cuánto falta o sobra. `hang` cuelga entre dos extremos como un hilo sin rigidez, y va marcado como borrador |
+
+### A lo largo
+Sobre una cara de una pieza larga (`on correa.over`), `at` son dos medidas: lo recorrido desde el principio y cuánto hacia un lado. Lo que se pone sigue la curva, con su `x` a lo largo. `every(5 mm)` reparte uno cada 5 mm y `every(12)`, doce; en una pieza cerrada ajusta la separación para que cierre y lo dice.
+
+```
+agujeros = hole 2 mm on correa.over at row([70 mm, 0], [106 mm, 0], 7)
+dientes  = add box [2.5, 10, 1.5] mm on banda.over at every(5 mm)
+```
+
+Una franja o un filo de otro color es otra pieza, porque una pieza solo tiene un color. `along` le da el mismo recorrido, apoyado en una cara: `through [along(correa.banda.over, 5 mm)]`. El otro canto es `along(correa.banda.edge, back)`.
 
 ### De una pieza a otra
 En un conjunto, `through` nombra también lo que hay en otras piezas:
@@ -110,7 +121,7 @@ La pieza con ese recorrido **no lleva `place`**: ya está donde tiene que estar.
 
 Se niega, y dice dónde, cuánto y qué valor cabría, si se cruza consigo misma, si la curva es más cerrada que el perfil o si atraviesa otra pieza. Si el material tiene límite elástico y rigidez, avisa cuando doblarla así desde recta la dejaría marcada. Una trenza de verdad no está: `rope` son cabos torcidos.
 
-Ejemplos: `manguera`, `banda_poleas`, `junta`, `cuerda` y `asa_curva`, en `examples/forgedown/`.
+Ejemplos: `manguera`, `banda_poleas`, `correa_reloj`, `correa_dentada`, `junta`, `cuerda` y `asa_curva`, en `examples/forgedown/`.
 
 ## Contornos suaves
 ```

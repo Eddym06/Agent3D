@@ -341,3 +341,84 @@ def test_a_tensioner_pushes_from_outside():
     lean = math.asin(30 / far) - math.atan2(20, 50)  # Tangente interior: los radios se suman
     run, turn = math.sqrt(far**2 - 30**2), lean
     assert route(pushed)["length_mm"] == pytest.approx(100 + 2 * run + 2 * 9 * turn + 21 * (2 * PI + 2 * turn), abs=2e-3)
+
+
+# --- Extremos y detalles ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("profile", "tip"), [("round d 10 mm", PI * 5**3 * 2 / 3), ("flat wide 20 mm thick 3 mm r 0 mm", PI * 50 * 3), ("rect wide 12 mm thick 4 mm", PI * 18 * 4)])
+def test_rounded_ends_count_in_the_length(profile, tip):
+    r = one(f"{profile} head round tail round through [[0, 0, 0], [100, 0, 0]] mm")
+    box = r.body.shape.bounding_box()
+    assert route(r)["length_mm"] == 100 and box.size.X == pytest.approx(100, abs=1e-3)
+    half, area = {"round": (5, PI * 25), "flat": (10, 60), "rect": (6, 48)}[profile.split()[0]]
+    assert r.body.volume == pytest.approx(area * (100 - 2 * half) + 2 * tip, rel=1e-5)
+    assert named(r, "start") and named(r, "end")
+
+
+def test_pointed_ends():
+    r = one("rect wide 12 mm thick 4 mm tail point through [[0, 0, 0], [100, 0, 0]] mm")
+    assert r.body.volume == pytest.approx(48 * 94 + 6 * 6 * 4, rel=1e-5)
+    cone = one("round d 10 mm head point through [[0, 0, 0], [0, 0, 50]] mm")
+    assert cone.body.volume == pytest.approx(PI * 25 * 45 + PI * 25 * 5 / 3, rel=1e-5)
+    for kind in ("oval wide 14 mm thick 8 mm", "square wide 6 mm", "hex wide 8 mm", "dshape wide 10 mm high 7 mm"):
+        for tip in ("round", "point"):
+            assert one(f"{kind} head {tip} tail {tip} {BOW}").body.shape.is_valid
+    assert "corte recto" in refused(f"tube d 8 mm wall 1 mm tail round {BOW}")[0]
+    assert "cerrado" in refused("round d 3 mm tail round closed through [[30, 0, 0], [0, 30, 0], [-30, 0, 0], [0, -30, 0]] mm")[0]
+    assert "ocupan" in refused("flat wide 20 mm thick 2 mm head round tail round through [[0, 0, 0], [20, 0, 0]] mm")[0]
+
+
+def strip(rest: str):
+    return engine.make(f'forgedown 1\npart "P" {{\ns = add strand flat wide 20 mm thick 2 mm r 0 mm through [[30, 0, 0], [0, 30, 0], [-30, 0, 0]] mm\n{rest}\n}}')
+
+
+def test_holes_follow_the_curve():
+    r = strip("h = hole 2 mm on s.over at row([20 mm, 0], [70 mm, 0], 6)")
+    walls = [x for x in r.body.roots if any(n.startswith("h|") and n.endswith(".side") for n in x.names)]
+    long = route(r)["length_mm"]
+    assert len(walls) == 6 and long == pytest.approx(PI * 30, rel=2e-4)
+    for k, w in enumerate(walls):  # Cada agujero apunta al eje del arco, en su ángulo
+        a = (20 + 10 * k) / 30
+        axis = w.faces[0].axis_of_rotation
+        assert abs(float(np.dot(tuple(axis.direction), (math.cos(a), math.sin(a), 0)))) == pytest.approx(1, abs=2e-4)
+    assert r.steps[-1]["volume_change_mm3"] == pytest.approx(-6 * PI * 2, rel=2e-3)
+
+
+def test_teeth_are_spread_and_touch_the_strip():
+    for side in ("over", "under"):
+        r = strip(f"d = add box [3, 20, 2] mm on s.{side} at every(8)")
+        assert len(r.body.shape.solids()) == 1
+        assert 8 * 3 * 20 * 1.8 < r.steps[-1]["volume_change_mm3"] <= 8 * 3 * 20 * 2.01
+    ring = engine.make('forgedown 1\npart "P" {\ns = add strand flat wide 10 mm thick 2 mm through [around([0, 0, 0] mm, 20 mm), around([80, 0, 0] mm, 20 mm)] closed\nd = add box [2, 10, 1] mm on s.over at every(7 mm)\n}')
+    many = round(route(ring)["length_mm"] / 7)
+    assert f"({many} veces)" in ring.steps[-1]["text"] and any(f"caben {many}" in n for n in ring.notes)
+
+
+@pytest.mark.parametrize(("rest", "said"), [
+    ("h = hole 2 mm on s.over at [500 mm, 0]", "cae fuera"),
+    ("h = hole 2 mm on s.over at [5, 0, 0] mm", "lleva dos medidas"),
+    ("h = hole 2 mm on s.over", "falta `at`"),
+    ("h = hole 2 mm on s.start at every(3)", "every reparte"),
+])
+def test_wrong_places_along_are_explained(rest, said):
+    with pytest.raises(A3DError) as e:
+        strip(rest)
+    assert said in e.value.message
+
+
+def test_a_stripe_follows_another_strand():
+    line = "round d 1 mm through [along(base.s.{})]"
+    for face, far in (("over", 1.5), ("under", 1.5), ("edge", 10.5), ("edge, back", 10.5)):
+        r = engine.make(f'''forgedown 1
+assembly "A" {{
+  material rubber
+  piece base "Base" {{ s = add strand flat wide 20 mm thick 2 mm through [[30, 0, 0], [0, 30, 0], [-30, 0, 0]] mm }}
+  piece franja "Franja" {{ f = add strand {line.format(face)} }}
+  place base at [0, 0, 0]
+}}''')
+        assert not r.notes
+        want = {1.5: (31.5, 28.5), 10.5: (30, 30)}[far]
+        assert any(route(r, "f")["length_mm"] == pytest.approx(PI * w, rel=5e-4) for w in want), face
+    with pytest.raises(A3DError, match="no es una cara de una pieza larga"):
+        engine.make(SET.format(line="round d 1 mm through [along(grande.r.side)]", places=PLACES))

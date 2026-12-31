@@ -30,7 +30,7 @@ from . import syntax as s
 from .body import Body, Root, combine, gather, moved, nothing_shared, renamed
 from .clay import meshbody
 from .drawing import Drawing
-from .evaluate import Scope, Wrong, close, value
+from .evaluate import Every, Scope, Wrong, close, value
 from .registry import ASSEMBLY_OPS, DRAWS, OPS, PLACE, SCULPTS, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
 from .units import LENGTH, MASS, NONE, Q, parse
 from .units import kind as unit_kind
@@ -53,6 +53,7 @@ class Drawn:
     notes: tuple[str, ...] = ()
     said: str = ""  # Lo que conviene contar de ella además de su nombre
     route: dict[str, Any] | None = None  # Lo que mide su recorrido, si sigue uno
+    rail: Any = None  # Ese recorrido, para poner cosas a lo largo
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class State:
     mounts: tuple[tuple[str, Any], ...] = ()  # Puntos de montaje que deja este paso
     copied: tuple[tuple[str, str, str], ...] = ()  # Patrones de agujeros que este paso tomó de otra pieza
     route: dict[str, Any] | None = None  # Lo que mide el recorrido de una pieza alargada
+    rail: Any = None
 
 
 class Cache:
@@ -229,6 +231,7 @@ class PieceOut:
     mounts: dict[str, MountOut] = field(default_factory=dict)
     copied: list[tuple[str, str, str]] = field(default_factory=list)
     gears: list[GearOut] = field(default_factory=list)
+    rails: dict[str, Any] = field(default_factory=dict)  # Recorridos de sus pasos que son piezas largas
 
 
 @dataclass
@@ -311,6 +314,12 @@ def _shape_key(shape: Any) -> str:
     return hashlib.sha1(repr(data).encode()).hexdigest()
 
 
+def transform_about_z(turn: float) -> np.ndarray:
+    m, a = np.eye(4), math.radians(turn)
+    m[:2, :2] = [[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]
+    return m
+
+
 def frame(at: np.ndarray, n: np.ndarray, local: np.ndarray, turn: float) -> np.ndarray:
     """Ejes de una forma puesta en `at` mirando a `n`. De frente a esa cara, x va a la derecha e y hacia arriba; en una horizontal, x es la X del diseño."""
     w = local.T @ n
@@ -336,6 +345,9 @@ class Engine:
         self.data: Any = None
         self.surface: Any = None
         self.route: dict[str, Any] | None = None
+        self.rail: Any = None
+        self.beside: tuple[Any, list[float], str | None] | None = None  # Lo último que se puso a lo largo de una pieza larga: sobre cuál, dónde y en qué cara
+        self.rails: dict[str, Any] = {}  # El recorrido de cada paso que es una pieza larga
         self.anchors: Callable[[Any], Any] | None = None  # Busca una cara de otra pieza ya colocada, para un recorrido
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
@@ -479,8 +491,13 @@ class Engine:
     def seat(self, a: Any) -> tuple[list[np.ndarray], bool]:
         """Dónde va la forma: una matriz por punto, y si se apoya en una cara de la pieza."""
         turn, on_face, center = self.local[:3, :3], False, None
+        self.beside = None
         if a.on is not None and a.dir is not None:
             raise Wrong("lleva `on` y `dir`: da solo uno.")
+        if isinstance(a.on, b.Faces) and (rail := self.rails.get(a.on.of[0][0])) is not None and a.on.of[0][1] in rail.FACES:
+            return self._along(a, rail, a.on.of[0][1]), True
+        if isinstance(a.at, Every):
+            raise Wrong("every reparte a lo largo de una pieza larga: necesita `on` con una cara de un strand.", "Para otras formas usa row, grid o ring.")
         if isinstance(a.on, b.Faces):
             roots, on_face = self.roots(a.on), True
             flat = [f for r in roots for f in r.faces]
@@ -517,6 +534,30 @@ class Engine:
         if len(out) > MAX_COPIES:
             raise Wrong(f"son {len(out)} copias: el máximo es {MAX_COPIES}.")
         return [frame(p, n, turn, a.turn) for p, n in out], on_face
+
+    def _along(self, a: Any, rail: Any, face: str | None) -> list[np.ndarray]:
+        """Sobre una pieza larga, `at` es [lo recorrido desde el principio, hacia un lado]. Lo que se pone la sigue: su x va a lo largo."""
+        if a.at is None:
+            raise Wrong(f"falta `at`: a qué distancia del principio de «{a.on.text}».", "Ejemplos: at [20 mm, 0], at row([15 mm, 0], [50 mm, 0], 6), at every(5 mm).")
+        long = rail.length
+        if isinstance(a.at, Every):
+            many = a.at.count or max(1, round(long / a.at.pitch) if rail.closed else math.floor(long / a.at.pitch + 1e-9))
+            step = long / many if a.at.count or rail.closed else a.at.pitch
+            first = 0.0 if rail.closed else (long - step * (many - 1)) / 2
+            spots = [(first + step * k, 0.0) for k in range(many)]
+            if a.at.pitch and abs(step - a.at.pitch) > 1e-6:
+                self.notes.append(f"En {long:.4g} mm caben {many} seguidos: quedan cada {step:.4g} mm, no cada {a.at.pitch:.4g} mm.")
+        else:
+            if any(len(q) != 2 for q in a.at):
+                raise Wrong(f"sobre «{a.on.text}», `at` lleva dos medidas: lo recorrido desde el principio y cuánto hacia un lado.", "Ejemplo: at [20 mm, 0].")
+            spots = [(float(q[0]), float(q[1])) for q in a.at]
+        if len(spots) > MAX_COPIES:
+            raise Wrong(f"son {len(spots)} copias: el máximo es {MAX_COPIES}.")
+        if out := [q for q, _ in spots if not -1e-6 <= q <= long + 1e-6]:
+            raise Wrong(f"{out[0]:.4g} mm cae fuera: «{a.on.text}» mide {long:.4g} mm de largo.", "La primera medida de `at` va de 0 a su largo.")
+        self.beside = rail, [q for q, _ in spots], face
+        turn = transform_about_z(a.turn)
+        return [rail.spot(q, across, face) @ turn for q, across in spots]
 
     def named(self, step: str, drawn: Drawn, high: float, m: np.ndarray) -> Body:
         """Coloca una forma y pone nombre a sus caras: start, end, sides, side[i], corner[i] y las seis direcciones."""
@@ -778,12 +819,12 @@ class Engine:
         self.trail.append(self.key)
         self.firm = self.firm and " at 0x" not in shown and "..." not in shown  # Con una dirección de memoria o un valor recortado, la clave solo vale en esta sesión
         before = self.body.volume
-        self.data = self.route = None
+        self.data = self.route = self.rail = None
         if (hit := self.cache.get(self.key, self.firm)) is not None:
             self.body, self.tools = hit.body, dict(hit.tools)
             self.notes += hit.notes
             said = hit.said
-            self.data, self.route = hit.data, hit.route
+            self.data, self.route, self.rail = hit.data, hit.route, hit.rail
             self.surface = hit.surface
             if hit.bought is not None:
                 self.out.bought, self.locked = hit.bought, True
@@ -806,7 +847,7 @@ class Engine:
                 said = run(self, full, a, entry) if entry.group in ("shape", "mass") else run(self, full, a)
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
             state = State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
-                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full), self.route)
+                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full), self.route, self.rail)
             self.cache.put(self.key, state)
             if self.firm:
                 builders.shelve(self.cache.shelf, self.key, state, time.perf_counter() - began)
@@ -823,13 +864,14 @@ class Engine:
             record["flat"] = self.data
         if self.route is not None:
             record["route"] = self.route
+            self.rails[full] = self.rail
         self.out.steps.append(record)
 
     def _settle(self, a: Any, scope: Scope) -> None:
         """Cambia lo que nombra un recorrido por su sitio. Si nombra algo, ya dice dónde va la pieza."""
         from .ops.strand_ref import scoped, settle
 
-        named = [x.text for x in a.through if isinstance(x, b.Ask) or isinstance(x, b.Round) and x.node is not None]
+        named = [x.text for x in a.through if isinstance(x, (b.Ask, b.Beside)) or isinstance(x, b.Round) and x.node is not None]
         if named:
             for k in ("on", "at", "dir", "turn", "lift"):
                 if getattr(a, k):
@@ -1426,7 +1468,7 @@ def _anchor(node: Any, states: dict[str, _PieceState], scope: Scope, declared: s
 
     ref = _resolve_ref(node, states, scope, declared=declared)
     way = np.linalg.inv(shifted.get(mine, np.eye(4))) @ shifted.get(ref.piece, np.eye(4))
-    return Found(ref.faces, ref.roots[0].center, ref.label is None, way @ ref.state.out.matrix, ref.text)
+    return Found(ref.faces, ref.roots[0].center, ref.label is None, way @ ref.state.out.matrix, ref.text, ref.state.out.rails.get(ref.step), ref.label)
 
 
 def _pick_one(body: Body, step: str, label: str | None) -> str:
@@ -2974,7 +3016,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             crew.made_here(item.name, sub.trail)
         out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
                        list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
-                       bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears))
+                       bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears), rails=dict(sub.rails))
         piece_sources[item.name] = _PieceSource(line, out, scope)
         skipped += out.skipped
         reused += out.reused

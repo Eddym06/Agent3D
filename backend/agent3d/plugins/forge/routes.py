@@ -584,9 +584,9 @@ def level(way: np.ndarray) -> np.ndarray:
     return unit(x - way * float(x @ way))
 
 
-def aimed(route: Route, wide: bool, up: np.ndarray | None, edge: bool, twist: np.ndarray | None, fold: int, steady: bool, strict: bool = False) -> None:
+def aimed(route: Route, wide: bool, up: Any, edge: bool, twist: np.ndarray | None, fold: int, steady: bool, strict: bool = False) -> None:
     """Pone los ejes del perfil en cada parada. Sin `up`, una cinta (`wide`) dobla por su lado fácil y un dibujo tiene su y hacia fuera del plano del recorrido.
-    `fold` es cuántas veces se repite el perfil en una vuelta (0 = redondo) y `steady`, si sus medidas no cambian."""
+    `up` puede ser también una función por tramo, si lo que mira arriba cambia por el camino. `fold` es cuántas veces se repite el perfil en una vuelta (0 = redondo) y `steady`, si sus medidas no cambian."""
     axis = level(route.tracks[0].way[0])
     for x in route.tracks:
         x.x = _transport(x, axis)
@@ -595,7 +595,9 @@ def aimed(route: Route, wide: bool, up: np.ndarray | None, edge: bool, twist: np
     s, way, x0, y0, bend = (route.all(k) for k in ("s", "way", "x", "y", "bend"))
     total = route.length
     if up is not None:
-        side = up - way * (way @ up)[:, None]
+        if isinstance(up, list):
+            up = np.concatenate([f(x.t) for f, x in zip(up, route.tracks, strict=True)])
+        side = up - way * np.einsum("ij,ij->i", way, np.broadcast_to(up, way.shape))[:, None]
         size = np.linalg.norm(side, axis=1)
         if float(size.min()) < math.sin(math.radians(8)):
             i = int(size.argmin())
@@ -634,6 +636,38 @@ def aimed(route: Route, wide: bool, up: np.ndarray | None, edge: bool, twist: np
         c, n = np.cos(x.phi)[:, None], np.sin(x.phi)[:, None]
         x.x, x.y = c * x.x + n * x.y, c * x.y - n * x.x
         x.rigid = steady and not isinstance(x.span, Bow) and float(np.ptp(x.phi)) < 1e-9
+
+
+def trimmed(route: Route, head: float, tail: float) -> Route:
+    """El mismo recorrido, sin sus primeros `head` mm ni sus últimos `tail`: lo que ocupan unos extremos redondeados. Lo recorrido se sigue contando igual."""
+    low, high = head, route.length - tail
+    out = Route(route.spans, False, route.stops)
+    for x in route.tracks:
+        a, b = max(low, float(x.s[0])), min(high, float(x.s[-1]))
+        if b - a < 1e-6:
+            continue
+        if a <= x.s[0] and b >= x.s[-1]:
+            out.tracks.append(x)
+            continue
+        ta, tb = (float(np.interp(q, x.s, x.t)) for q in (a, b))
+        gap = 1e-3 * (tb - ta)
+        t = np.concatenate(([ta], x.t[(x.t > ta + gap) & (x.t < tb - gap)], [tb]))
+        new = track(x.span, t, 0.0)
+        new.s = np.interp(t, x.t, x.s)
+        new.phi, new.rigid = np.interp(t, x.t, x.phi), x.rigid
+        if x.rigid and isinstance(x.span, Arc):
+            new.x, new.y = spin(x.x[0], x.span.axis, t), spin(x.y[0], x.span.axis, t)
+            new.span = replace(x.span, out=spin(x.span.out, x.span.axis, ta), angle=tb - ta)
+            new.t = t - ta
+        else:
+            side = np.stack([np.interp(t, x.t, x.x[:, c]) for c in range(3)], axis=1)
+            side -= new.way * np.einsum("ij,ij->i", side, new.way)[:, None]
+            new.x = side / np.linalg.norm(side, axis=1)[:, None]
+            new.y = np.cross(new.way, new.x)
+            if x.rigid and isinstance(x.span, Line):
+                new.span, new.t = Line(new.at[0], new.at[-1]), t - ta
+        out.tracks.append(new)
+    return out
 
 
 def steps(route: Route, values: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
@@ -775,3 +809,112 @@ def _within(q: np.ndarray, ring: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         at = ring[:, :, 0] + (y - ring[:, :, 1]) * (nxt[:, :, 0] - ring[:, :, 0]) / (nxt[:, :, 1] - ring[:, :, 1])
     return np.sum(cross & (x < at), axis=1) % 2 == 1
+
+
+# --- Sobre una pieza ya hecha -----------------------------------------------------------------------
+
+SIDES = {"over": (1, 1), "side": (1, 1), "sides": (1, 1), None: (1, 1), "under": (1, -1), "edge": (0, 1)}  # cara → eje del perfil y sentido
+
+
+@dataclass(frozen=True)
+class Rail:
+    """El recorrido de una pieza larga ya hecha, para poner cosas a lo largo de ella: dónde pasa, sus ejes y lo que sobresale el perfil."""
+
+    s: np.ndarray
+    at: np.ndarray
+    way: np.ndarray
+    x: np.ndarray
+    y: np.ndarray
+    far: np.ndarray  # (n, 4): hasta dónde llega el perfil en +x, −x, +y, −y
+    closed: bool
+    runs: tuple[tuple[int, int, Any], ...]  # cada tramo: de qué parada a cuál y, si es exacto, su recta o su arco
+    core: Rail | None = None  # lo mismo sin los extremos redondeados o en punta
+
+    FACES = frozenset(SIDES)
+
+    @property
+    def length(self) -> float:
+        return float(self.s[-1])
+
+    def moved(self, m: np.ndarray) -> Rail:
+        r, t = m[:3, :3], m[:3, 3]
+        go = lambda p: p @ r.T + t  # noqa: E731
+        spans = tuple((i, j, Line(go(q.a), go(q.b)) if isinstance(q, Line) else Arc(go(q.center), q.out @ r.T, q.axis @ r.T, q.angle) if isinstance(q, Arc) else None) for i, j, q in self.runs)
+        return Rail(self.s, go(self.at), self.way @ r.T, self.x @ r.T, self.y @ r.T, self.far, self.closed, spans, None if self.core is None else self.core.moved(m))
+
+    def off(self, face: str | None, back: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """De una cara: hacia dónde mira en cada parada, el eje que la cruza de lado a lado y a qué distancia del recorrido está."""
+        axis, sign = SIDES[face]
+        sign = -sign if back else sign
+        out = (self.x, self.y)[axis] * sign
+        return out, np.cross(out, self.way), self.far[:, 2 * axis + (sign < 0)]
+
+    def spot(self, s: float, across: float, face: str | None) -> np.ndarray:
+        """Ejes de algo puesto en esa cara, a `s` del principio: x a lo largo, z hacia fuera."""
+        n, _, high = self.off(face)
+        i = int(np.clip(np.searchsorted(self.s, s, side="right") - 1, 0, len(self.s) - 2))
+        while self.s[i + 1] - self.s[i] < 1e-9 and i > 0:  # Donde se juntan dos tramos la parada está repetida
+            i -= 1
+        h = float(self.s[i + 1] - self.s[i])
+        t = float(np.clip((s - self.s[i]) / h, 0, 1))
+        a, b, u, v = self.at[i], self.at[i + 1], self.way[i] * h, self.way[i + 1] * h
+        p = (2 * t**3 - 3 * t**2 + 1) * a + (t**3 - 2 * t**2 + t) * u + (3 * t**2 - 2 * t**3) * b + (t**3 - t**2) * v
+        way = unit((6 * t**2 - 6 * t) * (a - b) + (3 * t**2 - 4 * t + 1) * u + (3 * t**2 - 2 * t) * v)
+        z = n[i] * (1 - t) + n[i + 1] * t
+        z = unit(z - way * float(z @ way))
+        m = np.eye(4)
+        m[:3, 0], m[:3, 1], m[:3, 2] = way, np.cross(z, way), z
+        m[:3, 3] = p + z * float(high[i] * (1 - t) + high[i + 1] * t) + m[:3, 1] * across
+        return m
+
+    def drop(self, m: np.ndarray, s: float, half: float, face: str | None) -> float:
+        """Cuánto hay que hundir algo de base plana y `half` a cada lado para que no quede en el aire en una curva."""
+        ends = [self.spot(q, 0.0, face)[:3, 3] for q in ((s - half) % self.length, (s + half) % self.length)] if self.closed else [self.spot(float(np.clip(q, 0, self.length)), 0.0, face)[:3, 3] for q in (s - half, s + half)]
+        return max(0.0, *(float((m[:3, 3] - e) @ m[:3, 2]) for e in ends))
+
+
+def rail(route: Route, outline: Callable[[np.ndarray], np.ndarray], core: Route | None = None) -> Rail:
+    rows: list[list[np.ndarray]] = []
+    runs, start = [], 0
+    for x in route.tracks:
+        if isinstance(x.span, Arc) and x.rigid:  # Solo guarda sus dos extremos
+            t = np.linspace(0, x.span.angle, max(2, math.ceil(x.span.angle / math.radians(8)) + 1))
+            at, d1, _ = x.span.at(t)
+            row = [x.s[0] + t * x.span.radius, at, d1 / x.span.radius, spin(x.x[0], x.span.axis, t), spin(x.y[0], x.span.axis, t)]
+        else:
+            row = [x.s, x.at, x.way, x.x, x.y]
+        edge = outline(row[0])
+        row.append(np.stack((edge[:, :, 0].max(axis=1), -edge[:, :, 0].min(axis=1), edge[:, :, 1].max(axis=1), -edge[:, :, 1].min(axis=1)), axis=1))
+        rows.append(row)
+        runs.append((start, start + len(row[0]) - 1, x.span if x.rigid and not isinstance(x.span, Bow) else None))
+        start += len(row[0])
+    s, at, way, x_, y, far = (np.concatenate([r[k] for r in rows]) for k in range(6))
+    return Rail(s, at, way, x_, y, far, route.closed, tuple(runs), None if core is None else rail(core, outline))
+
+
+def beside(rail: Rail, face: str | None, shift: float, back: bool, sit: float) -> tuple[list[Span], list[Callable[[np.ndarray], np.ndarray]]]:
+    """El recorrido que va por encima de una cara: sus tramos y, de cada uno, hacia dónde mira. `sit` es lo que baja su propio perfil."""
+    rail = rail.core or rail  # Una franja llega hasta donde empieza la punta
+    out, side, high = rail.off(face, back)
+    at = rail.at + out * (high + sit)[:, None] + side * shift
+    spans: list[Span] = []
+    ups: list[Callable[[np.ndarray], np.ndarray]] = []
+    for i, j, span in rail.runs:
+        steady = float(np.ptp(high[i : j + 1])) < 1e-9
+        if isinstance(span, Line) and steady:
+            spans.append(Line(at[i], at[j]))
+            ups.append(lambda t, n=out[i]: np.tile(n, (len(t), 1)))
+        elif isinstance(span, Arc) and steady:
+            center = span.center + span.axis * float((at[i] - span.center) @ span.axis)
+            if float((at[i] - center) @ span.out) <= 1e-6:
+                raise Wrong(f"por dentro de la curva, en {spot(rail.at[i])}, no cabe otra pieza.", "Ponla por fuera, o hazla más fina.")
+            spans.append(Arc(center, at[i] - center, span.axis, span.angle))
+            ups.append(lambda t, n=out[i], axis=span.axis: spin(n, axis, t))
+        else:
+            keep = [i, *(k for k in range(i + 1, j + 1) if float(np.linalg.norm(at[k] - at[k - 1])) > 1e-9)]
+            if any(float((at[q] - at[p]) @ rail.way[p]) <= 0 for p, q in itertools.pairwise(keep)):
+                raise Wrong(f"por dentro de la curva, en {spot(rail.at[i])}, no cabe otra pieza.", "Ponla por fuera, o hazla más fina.")
+            bow = Bow(Curve(at[keep], list(range(len(keep))), ends=(rail.way[i], rail.way[j])), 0, len(keep) - 1)
+            spans.append(bow)
+            ups.append(lambda t, n=out[keep], b=bow.breaks: np.stack([np.interp(t, b, n[:, c]) for c in range(3)], axis=1))
+    return spans, ups

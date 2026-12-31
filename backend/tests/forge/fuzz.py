@@ -590,6 +590,9 @@ def gen_strand(seed: int, index: int) -> Design:
         step = reach * 4 + 10
         points = [(i * step, r.uniform(-1, 1) * step * 0.6, r.uniform(-1, 1) * step * 0.6) for i in range(r.randint(3, 5))]
     through = ", ".join(f"[{', '.join(num(x) for x in p)}]" for p in points)
+    if mode in ("line", "arc") and said.split()[0] in ("round", "flat", "rect", "hex") and length and length > 5 * reach and r.random() < 0.5:
+        extra += f" {r.choice(['head', 'tail'])} {r.choice(['round', 'point'])}"
+        area = 0.0  # Con una punta ya no es sección × largo
     body = f"{pre}s = add strand {said} through [{through}] mm{extra}"
     vol = area * length if area and length else None
     return Design(part(body), "strands", expected_volume=vol, volume_rel=5e-3, rotatable=False, allow_refusal=mode == "free", twisted="rope" in said or "twist" in extra,

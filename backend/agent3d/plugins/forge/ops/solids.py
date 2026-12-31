@@ -37,7 +37,7 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
     if has_h and high is None and mode == "add":
         raise Wrong("falta `h`, el alto.", f"Ejemplo: {shape.example}")
     bodies, made = [], {}
-    for m in where:
+    for n, m in enumerate(where):
         k, m = (-1 if inward else 1), m.copy()
         m[:3, 3] += m[:3, 2] * k * a.lift
         long = high if high is not None else e.reach(m[:3, 3])
@@ -50,13 +50,18 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
             raise
         except Exception as exc:
             raise Wrong("esa forma no da un sólido sano.", "Revisa las medidas y el orden de los puntos.") from exc
+        if e.beside is not None and mode == "add" and not a.lift:  # Una base plana sobre una curva se hunde lo justo para que no quede en el aire
+            rail, spots, face = e.beside
+            box = drawn.shape.bounding_box()
+            half = abs(math.cos(math.radians(a.turn))) * max(abs(box.min.X), abs(box.max.X)) + abs(math.sin(math.radians(a.turn))) * max(abs(box.min.Y), abs(box.max.Y))
+            m[:3, 3] -= m[:3, 2] * rail.drop(m, spots[n], half, face)
         if a.center and high is not None:
             m[:3, 3] -= m[:3, 2] * k * high / 2
         if not sound(drawn.shape):
             raise Wrong("esa forma no da un sólido sano.", "Revisa las medidas y el orden de los puntos.")
         bodies.append(e.named(step, drawn, k * long if has_h else 0.0, m))
         if drawn.route is not None:
-            e.route = drawn.route
+            e.route, e.rail = drawn.route, drawn.rail.moved(m) if e.rail is None else e.rail
     e.notes += [f"«{step}»: {x}" for x in drawn.notes]
     tool = e.merge(e.many(step, bodies))
     change = e.apply(step, mode, tool)

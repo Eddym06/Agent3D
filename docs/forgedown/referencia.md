@@ -753,6 +753,8 @@ Pieza alargada: un perfil que sigue un recorrido. Banda, hilo, cuerda, manguera,
 | `edge` | De canto: el perfil girado 90°. Palabra suelta, sin valor |  |
 | `twist` | Torsión: el total, o una por punto. Un ángulo o una lista de ángulos |  |
 | `length` | Largo que debe medir: la curva se adapta entre sus extremos. Longitud mayor que 0 |  |
+| `head` | Cómo empieza: recto, redondeado o en punta. Cuenta en el largo. `flat` o `round` o `point` | por defecto flat |
+| `tail` | Cómo acaba. `flat` o `round` o `point` | por defecto flat |
 | `hang` | Cuelga entre dos extremos con ese `length`. Aproximado. Palabra suelta, sin valor |  |
 
 Caras: `start`, la boca por donde empieza; `end`, la del otro extremo; `sides`, las de fuera; `bore`, la pared de dentro de tube; `over`, el lado ancho que mira a `up`; `under`, el contrario; `edge`, los cantos; `side[0]`, cada lado de un dibujo, un hex o una cuerda.
@@ -1435,6 +1437,13 @@ Puntos en un círculo centrado: RADIO, cuántos y ángulo del primero.
 
 ```
 ring(d/2 - 8 mm, 6, 30 deg)
+```
+
+### `every`
+Reparte a lo largo de una pieza larga (strand), con `on` en una de sus caras: cada cuánto, o cuántos.
+
+```
+every(5 mm)
 ```
 
 ### `ring_pinion`

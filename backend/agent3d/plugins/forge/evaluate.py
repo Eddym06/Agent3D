@@ -275,4 +275,22 @@ def _ring(radius: Any, count: Any, start: Any = Q(0, ANGLE)) -> list[Any]:
     return [[Q(r * math.cos(a + 2 * math.pi * k / n), radius.d), Q(r * math.sin(a + 2 * math.pi * k / n), radius.d)] for k in range(n)]
 
 
-__all__ = ["LENGTH", "Scope", "Wrong", "close", "value"]
+@dataclass(frozen=True)
+class Every:
+    """Sitios repartidos a lo largo de una pieza larga: tantos, o uno cada tantos mm."""
+
+    count: int | None = None
+    pitch: float | None = None
+
+
+@func("every", "Reparte a lo largo de una pieza larga (strand), con `on` en una de sus caras: cada cuánto, o cuántos", "every(5 mm)")
+def _every(step: Any) -> Every:
+    q = _num(step)
+    if q.d == LENGTH:
+        if q.v <= 0:
+            raise Wrong("every lleva una separación mayor que 0, o cuántos.")
+        return Every(pitch=q.v)
+    return Every(count=_whole(step))
+
+
+__all__ = ["LENGTH", "Every", "Scope", "Wrong", "close", "value"]

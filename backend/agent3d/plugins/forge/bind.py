@@ -13,7 +13,7 @@ from typing import Any
 from . import syntax as s
 from .constraints import parse_relations
 from .drawing import Drawing
-from .evaluate import Scope, Wrong, close, value
+from .evaluate import Every, Scope, Wrong, close, value
 from .registry import Field
 from .units import ANGLE, LENGTH, NONE, UNITS, Q, kind
 
@@ -61,6 +61,16 @@ class Round:
     at: tuple[float, ...] | None
     radius: float | None
     back: bool
+    text: str
+
+
+@dataclass(frozen=True)
+class Beside:
+    """El recorrido de otra pieza larga, por encima de una de sus caras: una franja o un filo."""
+
+    node: Any
+    shift: float  # hacia un lado
+    back: bool  # el canto contrario
     text: str
 
 
@@ -138,6 +148,10 @@ def route(node: Any, scope: Scope) -> tuple[Any, ...]:
     if not isinstance(node, s.List):
         return path(value(node, scope))
     out: list[Any] = []
+    if any(isinstance(t, s.Call) and t.name == "along" for t in node.items):
+        if len(node.items) > 1:
+            raise Wrong("along es el recorrido entero: no lleva nada más.", "Escribe solo through [along(correa.banda.over)].")
+        return (_beside(node.items[0], scope),)
     for t in node.items:
         if isinstance(t, s.Call) and t.name == "around":
             out.append(_round(t, scope, node.unit))
@@ -162,6 +176,15 @@ def _round(call: s.Call, scope: Scope, unit: str | None) -> Round:
         at = replace(args[0], unit=unit) if isinstance(args[0], s.List) and args[0].unit is None and unit else args[0]
         return Round(None, point(value(in_mm(at), scope)), size(value(args[1], scope)), back, text)
     raise Wrong("around lleva la cara redonda de una polea, o un centro y un radio.", how)
+
+
+def _beside(call: s.Call, scope: Scope) -> Beside:
+    args, text = list(call.args), s.show(call.args[0]) if call.args else ""
+    back = len(args) > 1 and isinstance(args[-1], s.Name) and args[-1].id == "back"
+    args = args[:-1] if back else args
+    if not 1 <= len(args) <= 2 or not isinstance(args[0], (s.Attr, s.Index)):
+        raise Wrong("along lleva una cara de otra pieza larga y, si quieres, cuánto se aparta del centro.", "Ejemplo: along(correa.banda.over, 5 mm). El otro canto: along(correa.banda.edge, back).")
+    return Beside(args[0], length(value(args[1], scope)) if len(args) > 1 else 0.0, back, text)
 
 
 def _path(node: Any, scope: Scope, what: str) -> tuple[str, list[str]]:
@@ -250,7 +273,9 @@ def point(x: Any) -> tuple[float, ...]:
     return tuple(length(v) for v in _list(x, (3,), "un punto [x, y, z]"))
 
 
-def place(x: Any) -> tuple[tuple[float, ...], ...]:
+def place(x: Any) -> Any:
+    if isinstance(x, Every):
+        return x
     if isinstance(x, list) and x and isinstance(x[0], list):
         return tuple(tuple(length(v) for v in _list(p, (2, 3), "una lista de puntos")) for p in x)
     return (tuple(length(v) for v in _list(x, (2, 3), "[x, y] o [x, y, z]")),)

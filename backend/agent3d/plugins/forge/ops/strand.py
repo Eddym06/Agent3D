@@ -29,6 +29,7 @@ from ..routes import (
     Wheel,
     aimed,
     around,
+    beside,
     cornered,
     crossed,
     fitted,
@@ -37,13 +38,15 @@ from ..routes import (
     laid,
     mm,
     oriented,
+    rail,
     smooth,
     spot,
     steps,
+    trimmed,
     unit,
 )
-from ..strands import Dims, Profile, arc, centered, disc, drawn, line, pace, poly, solid_of
-from .strand_ref import settle  # noqa: F401  el motor lo llama antes de hacer la forma
+from ..strands import Dims, Profile, arc, centered, disc, drawn, line, pace, poly, solid_of, tipped
+from .strand_ref import Along
 from .sweeps import _spine
 
 KINDS: dict[str, tuple[str, tuple[str, ...]]] = {  # Qué es y qué medidas pide
@@ -51,6 +54,7 @@ KINDS: dict[str, tuple[str, tuple[str, ...]]] = {  # Qué es y qué medidas pide
     "square": ("Cuadrado", ("wide",)), "rect": ("Rectangular", ("wide", "thick")), "hex": ("Hexagonal, entre caras", ("wide",)), "dshape": ("En D: base plana y lomo redondo", ("wide", "high")),
     "channel": ("En U", ("wide", "high", "wall")), "angle": ("En L", ("wide", "high", "wall")), "rope": ("Cuerda de cabos torcidos", ("d",)),
 }
+ENDS = ("flat", "round", "point")
 SIZES = ("d", "wide", "thick", "high", "wall")
 MOST_STATIONS = 6000
 
@@ -314,12 +318,15 @@ def _sizes(route: Route, p: Profile, items: int) -> Callable[[np.ndarray], Dims]
     Field("edge", "flag", "De canto: el perfil girado 90°"),
     Field("twist", "angles", "Torsión: el total, o una por punto"),
     Field("length", "size", "Largo que debe medir: la curva se adapta entre sus extremos"),
+    Field("head", "word", "Cómo empieza: recto, redondeado o en punta. Cuenta en el largo", default="flat", words=ENDS), Field("tail", "word", "Cómo acaba", default="flat", words=ENDS),
     Field("hang", "flag", "Cuelga entre dos extremos con ese `length`. Aproximado"),
 ], "correa = add strand flat wide 20 mm thick 2 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm", {
     "start": "la boca por donde empieza", "end": "la del otro extremo", "sides": "las de fuera", "bore": "la pared de dentro de tube",
     "over": "el lado ancho que mira a `up`", "under": "el contrario", "edge": "los cantos", "side[0]": "cada lado de un dibujo, un hex o una cuerda"})
 def strand(a: Any, h: float, k: int) -> Drawn:
     p = profile_of(a)
+    if isinstance(a.through[0], Along):
+        return _along(a, p)
     plan = _planned(a, k)
     most = p.most
     rim = most.outline()[0]
@@ -374,18 +381,67 @@ def strand(a: Any, h: float, k: int) -> Drawn:
     def outline(s: np.ndarray) -> np.ndarray:
         return np.broadcast_to(rim, (len(s), *rim.shape)) if p.steady else p.at(sizes(s)).outline()
 
+    return _made(a, p, route, sizes, outline, rim, notes)
+
+
+def _made(a: Any, p: Profile, route: Route, sizes: Callable[[np.ndarray], Dims], outline: Callable[[np.ndarray], np.ndarray], rim: np.ndarray, notes: list[str]) -> Drawn:
+    """El sólido, con sus extremos, y lo que se cuenta de él."""
     _fits(route, p, outline, rim)
-    made = solid_of(route, p, sizes)
+    ends = _ends(a, p, route, outline)
+    core = trimmed(route, *ends) if ends else None
+    made = solid_of(core or route, p, sizes)
+    if core is not None:
+        made = tipped(made, core, p, sizes, (a.head, a.tail))
     if not solid._ok(made.shape) or abs(volume(made.shape) - made.volume) > 3e-3 * made.volume:
         raise Wrong("ese recorrido no da un sólido sano.", "Suaviza el recorrido: menos puntos, más separados, o un cambio de medida más gradual.")
     tight = route.tightest()
     facts = {"length_mm": round(route.length, 3), "min_radius_mm": round(tight[0], 3) if tight else None, **({"min_radius_at": [round(float(v), 2) for v in tight[1]]} if tight else {}),
-             "closed": plan.closed, "strain": 0.0 if p.kind == "rope" else round(_strain(route, outline), 6)}  # Los cabos de una cuerda resbalan al doblarla
+             "closed": route.closed, "strain": 0.0 if p.kind == "rope" else round(_strain(route, outline), 6)}  # Los cabos de una cuerda resbalan al doblarla
     if a.hang:
         facts["draft"] = True
         notes.append("La caída es aproximada: cuelga como un hilo sin rigidez, y no cambia si se mueve. Tómala como borrador.")
     said = f"({NAMES[p.kind]}{', ' + p.said if p.said else ''}). Largo {mm(route.length)} mm, " + (f"radio mínimo {mm(tight[0])} mm" if tight else "recto")
-    return Drawn(made.shape, names=made.names, notes=tuple(notes), said=said, route=facts)
+    return Drawn(made.shape, names=made.names, notes=tuple(notes), said=said, route=facts, rail=rail(route, outline, core))
+
+
+def _along(a: Any, p: Profile) -> Drawn:
+    """Una franja o un filo: el recorrido de otra pieza larga, apoyado en una de sus caras."""
+    for name, on in (("bend", a.bend is not None), ("hang", a.hang), ("length", a.length is not None), ("twist", a.twist is not None), ("up", a.up is not None), ("edge", a.edge), ("closed", a.closed)):
+        if on:
+            raise Wrong(f"«{name}» no va con along: el recorrido es el de la otra pieza.", "Cambia la otra pieza, o da los puntos.")
+    it: Along = a.through[0]
+    if not p.steady:
+        raise Wrong("una franja que cambia de medida no va con along.", "Usa una sola medida.")
+    rim = p.most.outline()[0]
+    spans, ups = beside(it.rail, it.face, it.shift, it.back, float(-rim[:, 1].min()))
+    plain = not p.twist
+    reach = float(np.linalg.norm(rim, axis=1).max())
+
+    def least(x: Span) -> int:
+        many = _long(x) * p.twist / pace(reach, 1) / max(1, len(x.breaks) - 1)
+        return max(1, math.ceil(many), 1 if plain or isinstance(x, (Bow, Line)) else math.ceil(x.angle / pace(x.radius + reach, 1)))
+    route = laid(spans, it.rail.closed, [(0, 0.0), (len(spans) - 1, spans[-1].end)], pace(reach, 1), least)
+    aimed(route, p.wide, ups, False, np.array((math.degrees(p.twist * route.length),)) if p.twist else None, p.fold, plain)
+    return _made(a, p, route, _sizes(route, p, 2), lambda s: np.broadcast_to(rim, (len(s), *rim.shape)), rim, [])
+
+
+def _ends(a: Any, p: Profile, route: Route, outline: Callable[[np.ndarray], np.ndarray]) -> tuple[float, float] | None:
+    """Lo que ocupa cada extremo redondeado o en punta: medio ancho de lo que mide ahí."""
+    if a.head == a.tail == "flat":
+        return None
+    if route.closed:
+        raise Wrong("un recorrido cerrado no tiene extremos.", "Quita `head` y `tail`.")
+    if p.kind not in ("round", "flat", "oval", "square", "rect", "hex", "dshape"):
+        raise Wrong(f"el perfil {p.kind} acaba en corte recto.", "Redondeado o en punta: round, flat, oval, square, rect, hex y dshape.")
+    out = []
+    for how, end, sign in ((a.head, 0.0, 1), (a.tail, route.length, -1)):
+        e = 0.0
+        for _ in range(4 if how != "flat" else 0):
+            e = float(np.abs(outline(np.array([end + sign * e]))[0][:, 0]).max())
+        out.append(e)
+    if sum(out) > 0.95 * route.length:
+        raise Wrong(f"los extremos ocupan {mm(sum(out))} mm y la pieza mide {mm(route.length)} mm.", "Alárgala o déjalos rectos.")
+    return out[0], out[1]
 
 
 NAMES = {"round": "redondo", "tube": "tubo", "flat": "cinta", "oval": "ovalado", "square": "cuadrado", "rect": "rectangular", "hex": "hexagonal", "dshape": "en D", "channel": "en U", "angle": "en L",
