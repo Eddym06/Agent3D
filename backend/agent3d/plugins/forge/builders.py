@@ -308,7 +308,7 @@ def share(program: Any, pieces: list[Any], common: dict[str, Any], settings: dic
     shown = repr((sorted(settings.items()), sorted((k, v.text or repr(v)) for k, v in alone.items())))
     for block in pieces:
         words = _words(block)
-        if not block.text or set(words) & never:
+        if not block.text or block.mirror or set(words) & never:
             continue
         used = syntax.names([[x.terms, x.value, x.when, x.low, x.high, x.options] for x in block.body])
         mine = {k: v for k, v in common.items() if k in used}

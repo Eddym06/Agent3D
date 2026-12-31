@@ -128,6 +128,23 @@ class MeshShape:
         used, index = np.unique(mine, return_inverse=True)
         return v[used], index.reshape(-1, 3)
 
+    def mirrored(self, side: int) -> MeshShape:
+        """La misma pieza al otro lado de x = 0, y = 0 o z = 0. Las caras y los triángulos salen en el mismo orden."""
+        sign = np.ones(3)
+        sign[side] = -1.0
+        v, tri = self.arrays
+        out = Manifold(Mesh64(vert_properties=np.ascontiguousarray(v * sign), tri_verts=np.ascontiguousarray(tri[:, ::-1], np.uint64), face_id=self.tags.astype(np.uint64)))
+
+        def turn(q: Any) -> tuple[float, ...]:
+            return tuple(float(x) for x in np.array(q, float) * sign)
+
+        patches = []
+        for p in self.patches:
+            a, b = np.array(p.low, float) * sign, np.array(p.high, float) * sign
+            patches.append(replace(p, middle=turn(p.middle), normal=turn(p.normal), axis=turn(p.axis) if p.axis else None, axis_origin=turn(p.axis_origin) if p.axis_origin else None,
+                                   low=tuple(np.minimum(a, b)), high=tuple(np.maximum(a, b))))
+        return MeshShape(out, np.asarray(out.to_mesh64().face_id, np.int64), patches, dict(self.info))
+
     def moved(self, place: Any) -> MeshShape:
         """La misma pieza en otro sitio, como `Shape.moved`. Las caras salen en el mismo orden."""
         t = place.wrapped.Transformation()

@@ -50,6 +50,8 @@ Lo grave ya está arreglado. Falta, por orden de utilidad:
 
 ## 4. ForgeDown
 Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
+- [ ] Fotos de referencia: programar la pantalla cuando el dueño apruebe el boceto y mirarla en un navegador de verdad. Los comandos están hechos y con pruebas.
+- [ ] Espejo de un subconjunto entero (hoy, pieza a pieza).
 - [ ] Recorridos con curvas libres. *DeepSeek.*
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Tornillo sinfín y cónicos en espiral. Los helicoidales, en espiga y cónicos rectos están hechos.

@@ -8,6 +8,8 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 
 ### Diseñar y armar
 - **ForgeDown**, el lenguaje de diseño propio: piezas y conjuntos en texto, con caras con nombre, engranajes, chapa, esculpido, tornillería y reglas que se comprueban solas ([forgedown](forgedown/README.md)).
+- **Pieza en espejo** (`piece derecha "Derecha" mirror izquierda across yz`): sale siempre de la original y cambia con ella, también si está esculpida o lleva engranajes ([lenguaje](forgedown/lenguaje.md)).
+- **Fotos de referencia** (`photos`): la foto de un objeto real y el modelo, juntos o uno encima del otro, desde la misma cámara, que se guarda con el proyecto. Escala aproximada con dos puntos y su distancia. Al entrar pierden el lugar, la fecha y todo lo que no sea imagen, y ninguna IA las ve hasta que la persona lo permite. Antes de terminar, la IA escribe qué coincide, qué se parece y qué no. Falta la pantalla: el boceto espera respuesta.
 - **Esculpido:** los retoques se pueden poner sobre la piel («delante, al 70 % del largo») y siguen a la forma si cambia; las piezas esculpidas se vacían con la pared pedida, y las aristas vivas y los cantos salen limpios. Ejemplo: `examples/forgedown/empunadura.forge`.
 - **Engranajes** rectos, helicoidales, en espiga, cónicos, coronas y cremalleras. Colocados con `mesh`, se comprobó que giran un diente entero sin cortarse y que a 0,4 mm menos sí se cortan.
 - **Tolerancias de todo el mecanismo** (`fits.stack`): cuántos conjuntos de cada cien montarían con los errores de fabricación, qué ajuste es el justo y qué medida manda. Solo ejes en agujeros, y con errores de partida que hay que cambiar por los de cada máquina.

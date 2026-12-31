@@ -682,6 +682,8 @@ def lighten_(ctx: Context, p: LightenParams) -> dict[str, Any]:
             raise A3DError("which_part", "Hay estudios de varias piezas: di cuál se aligera.", status=422, hint=f"Una de {', '.join(sorted(parts))}.")
         pid = p.part if p.part in parts else next(iter(parts), p.part)
         piece, geo = designs(ctx.doc)[pid].get("piece"), ctx.geometry.meta(ctx.doc.parts[pid].geometry)
+        if piece and (own := _blocks(mine["source"]).get(piece.split("[")[0])) and (of := own[0].mirror):
+            raise A3DError("mirrored_piece", f"«{piece}» es un espejo de «{of[0]}» y no tiene pasos propios.", status=422, hint=f"Aligera «{of[0]}» con su estudio y este lado la seguirá.")
         blocked = {f.split(":")[-1] for s in every.values() if s.part == pid or pid in s.joined for x in (*s.fixtures, *s.loads) for f in x.faces}
 
         def field_of(study: str) -> Any:

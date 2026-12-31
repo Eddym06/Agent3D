@@ -1,6 +1,6 @@
 ---
 name: agent3d
-description: Usar Agent3D para diseñar piezas y mecanismos 3D que funcionen de verdad, desde preguntar y planear hasta probarlos, y ver, ensamblar, medir, simular, analizar, documentar e imprimir junto al usuario. Actívala cuando haya un STEP, STL, 3MF, .a3d, un ensamble de SolidWorks o una placa de KiCad; cuando se pida diseñar una pieza, una caja o un soporte a medida; armar o mover un conjunto; probar resistencia, uniones, muelles, clips, fatiga, calor o vibraciones; montar y programar un Arduino, un ESP32 o un STM32 con servos y sensores; revisar riesgos; hacer una guía de montaje; o preparar impresión 3D, láser o fresadora.
+description: Usar Agent3D para diseñar piezas y mecanismos 3D que funcionen de verdad, desde preguntar y planear hasta probarlos, y ver, ensamblar, medir, simular, analizar, documentar e imprimir junto al usuario. Actívala cuando haya un STEP, STL, 3MF, .a3d, un ensamble de SolidWorks o una placa de KiCad; cuando se pida diseñar una pieza, una caja o un soporte a medida, o copiar un objeto a partir de fotos; armar o mover un conjunto; probar resistencia, uniones, muelles, clips, fatiga, calor o vibraciones; montar y programar un Arduino, un ESP32 o un STM32 con servos y sensores; revisar riesgos; hacer una guía de montaje; o preparar impresión 3D, láser o fresadora.
 ---
 
 # Agent3D
@@ -21,7 +21,7 @@ Toda respuesta trae `ok`. Si es `false`, lee `error.message`, `error.hint` y `er
 
 Cada herramienta agrupa acciones parecidas y eliges con `do`: `parts_place(do="move", …)`. `do="help"` explica sus opciones, y con `of` una entera con sus parámetros.
 
-La descripción de cada herramienta ya trae sus opciones y campos: no pidas ayuda antes de llamar. Las que se usan poco (cables, escenas, demo, manos, gestos, ajustes, fabricación, paneles, fresadora y láser) solo traen los nombres: pide antes `do="help"` con `of` y la opción.
+La descripción de cada herramienta ya trae sus opciones y campos: no pidas ayuda antes de llamar. Las que se usan poco (cables, escenas, demo, manos, gestos, ajustes, fabricación, paneles, fresadora y láser, fotos, y laminar y simular la impresora) solo traen los nombres: pide antes `do="help"` con `of` y la opción.
 
 Para gastar menos llamadas: `batch` manda varios pasos juntos y deja usar lo que devolvió uno en el siguiente (`"$1.id"`); `look: true` devuelve la imagen junto con el cambio. Los cálculos ya esperan solos hasta 45 s.
 
@@ -62,6 +62,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 |---|---|
 | Crear algo nuevo que tenga que funcionar: preguntar, planear y probar | [planear](guides/planear.md) |
 | Abrir un STEP, STL, 3MF, .a3d o un ensamble de SolidWorks | [importar](guides/importar.md) |
+| Copiar un objeto real a partir de sus fotos | [fotos](guides/fotos.md) |
 | Colocar y encajar piezas | [ensamblar](guides/ensamblar.md) |
 | Juntas, límites, motores, física y tirar de las piezas en vivo | [simulacion](guides/simulacion.md) |
 | Límites que el diseño tiene que cumplir | [requisitos](guides/requisitos.md) |
@@ -100,6 +101,7 @@ Para consultar: parámetros en [herramientas](references/herramientas.md) (es la
 
 - Descartar cambios sin guardar (`discard: true`) o reemplazar un archivo (`overwrite: true`).
 - Cualquier herramienta que responda `confirmation_required`: enséñale el mensaje y repite con `confirmed: true` solo si acepta. Nunca te lo concedas tú.
+- Ver sus fotos: si contesta `photo_private`, el permiso lo da ella en la pantalla.
 - Arrancar, calentar o mover cualquier máquina real, incluida la impresora. Lo confirma la persona en ese momento, cada vez.
 - Cambiar algo que no pidió: material, juntas u orden de armado. Propónlo primero, con una nota.
 

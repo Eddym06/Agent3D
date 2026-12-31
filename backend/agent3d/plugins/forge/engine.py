@@ -24,7 +24,7 @@ from ...core.models import Motor
 from ..retouch import build as old
 from ..retouch import solid
 from . import bind as b
-from . import builders, travel
+from . import builders, travel, twins
 from . import syntax as s
 from .body import Body, Root, combine, gather, moved, nothing_shared, renamed
 from .clay import meshbody
@@ -2637,6 +2637,43 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
     return sub, scope
 
 
+def _twin_source(item: s.Block, sources: dict[str, _PieceSource], block: s.Block, scope: Scope) -> _PieceSource:
+    """La pieza en espejo de otra ya hecha."""
+    assert item.mirror is not None
+    of, plane, shift = item.mirror
+    if (was := sources.get(of)) is None:
+        later = any(p.name == of for p in block.pieces)
+        raise Wrong(f"«{of}» va después: la original se escribe antes que su espejo." if later else f"no hay ninguna pieza «{of}» que reflejar.{close(of, sources)}",
+                    "Escribe antes la pieza original." if later else "Se refleja una pieza de este conjunto; un subconjunto entero, no.")
+    if shift is not None and ((q := value(shift, scope)).__class__ is not Q or (q.d != LENGTH and q.v != 0)):
+        raise Wrong(f"shift es una longitud, no «{s.show(shift)}».", "Por ejemplo, shift 10 mm.")
+    block_of = {p.name: p for p in block.pieces}
+    root = block_of[of]
+    while root.mirror is not None:
+        root = block_of[root.mirror[0]]
+    return _PieceSource(item.line, twins.twin(item.name, item.label or item.name, plane, was.out, set(builders._words(root))), was.scope)
+
+
+def _place_twins(block: s.Block, sources: dict[str, _PieceSource], states: dict[str, _PieceState], scope: Scope, copies: dict[str, list[list[_PieceState]]],
+                 used: set[str], groups: dict[str, int]) -> None:
+    """Coloca cada espejo en cuanto está colocada su original: así otra pieza puede apoyarse en cualquiera de los dos lados."""
+    for item in block.pieces:
+        if item.mirror is None or item.name in copies or item.mirror[0] not in copies:
+            continue
+        (of, plane, shift), proto = item.mirror, sources[item.name]
+        for (was,) in copies[of]:
+            if was.out.name.split("[")[0] != of:
+                continue  # Una copia con otro nombre, puesta con «as»
+            name = item.name + was.out.name[len(of):]
+            out = replace(proto.out, name=name, label=proto.out.label if name == item.name else f"{proto.out.label} ({name})",
+                          matrix=twins.place(plane, value(shift, scope).v if shift is not None else 0.0, was.out.matrix))
+            states[name] = _PieceState(out, proto.scope)
+            copies.setdefault(item.name, []).append([states[name]])
+            used.add(name)
+        if of in groups:
+            groups[item.name] = groups[of]
+
+
 def _seconds(q: Any) -> float:
     """Un tiempo en segundos: 15 s o un número suelto, que se toma en segundos."""
     if not isinstance(q, Q):
@@ -2906,6 +2943,16 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     lost: set[str] = set()
     for line, decl_kind, item in declarations:
         if decl_kind == "piece":
+            if item.mirror is not None:
+                if item.mirror[0] in lost:
+                    lost.add(item.name)
+                    continue
+                try:
+                    piece_sources[item.name] = _twin_source(item, piece_sources, block, common_scope)
+                except Wrong as w:
+                    bad.append(s.fail([s.Problem(line, f"En «{item.label or item.name}»: {w.message}", w.hint)], "forge_failed"))
+                    lost.add(item.name)
+                continue
             earlier = {name: source.out for name, source in piece_sources.items()}
             if bad and set().union(*(_uses(x) for x in item.body)) & lost:
                 lost.add(item.name)
@@ -2977,17 +3024,25 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     coupling_names: set[str] = set()
     meshes: list[MeshOut] = []
     places = [x for x in block.body if x.kind in ("place", "mesh")]
+    mirrored = {p.name: p.mirror[0] for p in block.pieces if p.mirror}
     for st in places:
         try:
+            if st.kind == "place" and st.name in mirrored:
+                raise Wrong("es un espejo y no lleva place.", f"Quita esa línea: su sitio sale del de «{mirrored[st.name]}».")
             if st.kind == "mesh":
                 _apply_mesh(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, meshes)
             else:
                 _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs, groups,
                              couplings, coupling_names, meshes)
+            _place_twins(block, piece_sources, states, common_scope, copies_by_source, used_names, groups)
         except Wrong as w:
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for name, source in piece_sources.items():
         if name not in copies_by_source:
+            if name in mirrored and mirrored[name] in copies_by_source:
+                raise s.fail([s.Problem(source.line, f"«{name}» es un espejo de «{mirrored[name]}», que solo tiene copias con otro nombre.", "Coloca la original una vez sin «as».")], "forge_failed")
+            if name in mirrored:
+                continue  # Lo dice su original
             raise s.fail([s.Problem(source.line, f"a la pieza «{name}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
     for name, source in use_sources.items():
         if name not in copies_by_source:

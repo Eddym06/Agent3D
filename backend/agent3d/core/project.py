@@ -15,6 +15,7 @@ import time
 import uuid
 import zipfile
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
@@ -41,6 +42,10 @@ _ENTRY = re.compile(
 )
 
 
+# Archivos de un plugin que solo se guardan si el documento, o alguna versión, los usa. Prefijo → los que usa un documento.
+FILES: dict[str, Callable[[Document], set[str]]] = {}
+
+
 def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:8]}"
 
@@ -63,6 +68,7 @@ _EXT: dict[str, dict[str, type]] = {
     "retouch": {"parts": dict}, "forge": {"parts": dict, "sets": dict, "geometries": list}, "fits": {"coupons": list, "measures": list},
     "verify": {"accepted": dict}, "cnc": {"marks": list}, "panels": {"items": list}, "notes": {"then": dict, "suggestions": list}, "cables": {"assumed_radius": list},
     "importer": {"sources": dict, "up": dict}, "gestures": {"steps": dict, "library": dict},
+    "photos": {"items": dict},
 }
 
 
@@ -412,7 +418,10 @@ class Project:
                         z.writestr("geometria.step", self._step_bytes(ids))
                     for gid in sorted(every):
                         z.writestr(f"mallas/{gid}.a3dm", self.geometry.mesh(gid).encode())
+                docs = [doc, *(v.document for v in self.versions.values())]
                 for name, data in self.results.items():
+                    if (uses := next((f for prefix, f in FILES.items() if name.startswith(prefix)), None)) and not any(name in uses(d) for d in docs):
+                        continue  # Lo que se quitó no viaja dentro del archivo
                     z.writestr(f"resultados/{name}", data)
             os.replace(tmp, path)
         except BaseException as exc:
