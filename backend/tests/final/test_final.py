@@ -214,7 +214,8 @@ def test_nothing_to_test(rt):
 
 
 def test_a_broken_stage_is_not_a_yes_and_does_not_stop_the_rest(monkeypatch, add, run, final):
-    add("p_a", Box(40, 30, 10))
+    """Con medidas que no usa otra prueba: la impresión recuerda lo ya revisado."""
+    add("p_a", Box(41, 31, 11))
     run("checks.add", rule={"kind": "mass", "max_kg": 1})
     run("safety.set_context", carries_load=False)
     monkeypatch.setattr(look.printing, "reviewed", lambda *a, **k: 1 / 0)
