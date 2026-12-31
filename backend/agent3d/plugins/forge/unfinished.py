@@ -40,7 +40,7 @@ def told(r: AssemblyResult) -> dict[str, Any]:
     said = [f"{len(r.failed)} {'fallo' if len(r.failed) == 1 else 'fallos'}"] if r.failed else []
     said += [f"{len(r.clashes)} {'pareja de piezas que se corta' if len(r.clashes) == 1 else 'parejas de piezas que se cortan'}"] if r.clashes else []
     return {"incomplete": f"Conjunto incompleto: {' y '.join(said)}. {len(r.pieces)} piezas creadas. Arregla todo junto con forge.edit; lo que salió bien se conserva.",
-            **({"failed": r.failed[:MOST]} if r.failed else {}), **({"omitted": r.omitted[:MOST]} if r.omitted else {}), **({"overlaps": r.clashes[:MOST]} if r.clashes else {})}
+            **({"failed": r.failed[:MOST]} if r.failed else {}), **({"omitted": r.omitted[:MOST]} if r.omitted else {}), **({"overlaps": r.clashes[:MOST]} if r.clashes else {}), **({"known": r.known} if r.known else {})}
 
 
 def record(r: AssemblyResult, waiting: list[str] | None = None) -> dict[str, Any]:

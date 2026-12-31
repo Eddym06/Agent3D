@@ -285,6 +285,7 @@ class AssemblyResult:
     failed: list[dict[str, Any]] = field(default_factory=list)
     omitted: list[dict[str, str]] = field(default_factory=list)
     clashes: list[dict[str, Any]] = field(default_factory=list)
+    known: list[str] = field(default_factory=list)  # Los nombres que valen, si algo falló por uno que no existe
     lost: dict[str, str] = field(default_factory=dict)  # Nombre que no salió → lo que falló primero
 
     @property
@@ -2592,11 +2593,13 @@ class _Troubles:
     failed: list[dict[str, Any]] = field(default_factory=list)
     omitted: list[dict[str, str]] = field(default_factory=list)
     lost: dict[str, str] = field(default_factory=dict)
+    known: list[str] = field(default_factory=list)  # Los nombres que sí existen, si el fallo era uno que no
 
     def fail(self, what: str, error: A3DError | Wrong, line: int, *names: str) -> None:
         """Un fallo, con todas sus líneas. `names`: lo que por eso no sale."""
         found = getattr(error, "problems", None) or [s.Problem(((getattr(error, "details", None) or {}).get("lines") or [{"line": line}])[0]["line"], error.message, error.hint)]
         self.failed += [{"what": what, "line": p.line, "error": p.message, **({"hint": p.hint} if p.hint else {})} for p in found]
+        self.known = self.known or list((getattr(error, "details", None) or {}).get("known") or [])
         for name in names:
             self.lost.setdefault(name, what)
 
@@ -3119,7 +3122,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                     prefix = group[0].out.name[: -len(source.template.pieces[0].out.name)]
                     trouble.lost |= {prefix + k: v for k, v in source.template.result.lost.items()}
         if not copies_by_source:
-            raise s.fail([s.Problem(x["line"], x["error"], x.get("hint")) for x in trouble.failed], "forge_failed")
+            none = s.fail([s.Problem(x["line"], x["error"], x.get("hint")) for x in trouble.failed], "forge_failed")
+            none.details = {**(none.details or {}), **({"known": trouble.known} if trouble.known else {})}
+            raise none
     ordered = [state for _, what, item in declarations for group in copies_by_source.get(item.name, []) for state in group]
     pieces = [state.out for state in ordered]
     notes += _unmatched_patterns(piece_sources, copies_by_source)
@@ -3203,7 +3208,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     shared = _shared_groups(pieces)
     result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
                             list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches)
-    result.failed, result.omitted, result.clashes, result.lost = trouble.failed, trouble.omitted, clashes, trouble.lost
+    result.failed, result.omitted, result.clashes, result.lost, result.known = trouble.failed, trouble.omitted, clashes, trouble.lost, trouble.known
     rules = [x for x in common_stmts if x.kind == "must"]
     if trouble.failed:  # Su masa y su tamaño no serían los del conjunto entero
         for x in [x for x in rules if _missing(x, trouble.lost) or s.names(x.value) & {"mass", "volume", "area", "size"}]:

@@ -76,6 +76,15 @@ def test_nothing_changes_if_no_piece_works_or_the_text_is_not_understood(rt):
         engine.make(row(2, {0, 1}), partial=True)
 
 
+def test_a_wrong_name_still_says_which_ones_exist(rt):
+    good = row(2, set())
+    none = rt.bus.execute("forge.create", {"source": good.replace("material pla", "material crystal")}, actor="agent")
+    some = rt.bus.execute("forge.create", {"source": good.replace('"P0" {', '"P0" {\n    material crystal', 1)}, actor="agent")
+    assert not none.ok and some.ok
+    for known in (none.error["details"]["known"], some.result["known"]):
+        assert set(rt.project.document.materials) <= set(known)
+
+
 def test_editing_never_loses_a_good_piece(rt, run):
     links = "  joint gira = revolute p0.b.right p1.b.left\n  joint fija = fixed p1 p2\n"
     out = run("forge.create", source=row(3, set(), "  joint fija = fixed p1 p2\n  joint otra = fixed p0 p1\n"))
