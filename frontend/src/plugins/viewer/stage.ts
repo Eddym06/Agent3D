@@ -500,6 +500,9 @@ export class Stage implements SceneApi {
     m.color.set(own.color);
     m.roughness = own.roughness;
     m.metalness = own.metalness;
+    const shape = node.surface.geometry, mirror = part.finish === "mirror";
+    if (mirror && !shape.boundingSphere) shape.computeBoundingSphere();
+    m.setMirror(mirror, mirror ? shape.boundingSphere : null);
     const selected = this.selection.parts.includes(id);
     m.emissive.copy(this.accent);
     m.emissiveIntensity = selected ? (this.dark ? 0.1 : 0.2) : 0;

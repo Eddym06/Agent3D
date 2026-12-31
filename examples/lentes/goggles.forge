@@ -1,0 +1,119 @@
+forgedown 1
+assembly "Swim goggles" {
+  material pc
+  piece cupL "Left cup" {
+    material pc
+    color "#0a101c"
+    finish gloss
+    outer  = svg "M 28 0 C 28 -12 17 -21 1 -21 C -16 -21 -26 -14 -34 -1 C -28 11 -17 22 0 22 C 17 22 28 12 28 0 Z"
+    middle  = svg "M 27 0 C 27 -11 17 -19 2 -19 C -14 -19 -24 -12 -31 -1 C -25 10 -15 20 1 20 C 17 20 27 11 27 0 Z"
+    front = svg "M 25 0 C 25 -9 16 -15 5 -15 C -6 -15 -15 -9 -15 0 C -15 9 -6 15 5 15 C 16 15 25 9 25 0 Z"
+    body  = add loft points outer to [middle, front] levels [6, 16] mm h 16 mm on xz at [0, 0] lift -8 mm
+    inner = svg "M 22 0 C 22 -10 13 -16 1 -16 C -13 -16 -22 -10 -26 0 C -21 9 -13 17 1 17 C 13 17 22 9 22 0 Z"
+    hollow  = cut inner h 11 mm on xz lift 3 mm
+  }
+  piece lensL "Left lens" {
+    material glass
+    color "#d3dfce"
+    finish mirror
+    rim  = svg "M 24 0 C 24 -8.5 16 -14 5 -14 C -6 -14 -14 -8.5 -14 0 C -14 8.5 -6 14 5 14 C 16 14 24 8.5 24 0 Z"
+    pane = add rim h 1.6 mm on xz lift 8 mm
+  }
+  piece gasketL "Left gasket" {
+    material silicone
+    color "#14161c"
+    finish rubber
+    outside    = svg "M 28.5 0 C 28.5 -12 17 -21.5 1 -21.5 C -15 -21.5 -26 -14 -31 -1 C -27 11 -17 22.5 0 22.5 C 17 22.5 28.5 12 28.5 0 Z"
+    inside    = svg "M 23 0 C 23 -9 13 -15.5 1 -15.5 C -12 -15.5 -21 -10 -25 0 C -21 9 -12 16.5 1 16.5 C 13 16.5 23 9 23 0 Z"
+    ring = minus outside inside
+    rubberRing   = add ring h 7.5 mm on xz lift -15.5 mm
+    lip  = round 2.2 mm edges rubberRing.end + rubberRing.start convex
+    rim2 = svg "M 29.8 0 C 29.8 -12.8 18 -22.8 1 -22.8 C -16 -22.8 -27.5 -15 -33 -1 C -28.5 12 -18 23.8 0 23.8 C 18 23.8 29.8 12.8 29.8 0 Z"
+    flange = minus rim2 inside
+    skirt  = add flange h 1.6 mm on xz lift -11.8 mm
+  }
+  piece cupR "Right cup" mirror cupL across yz
+  piece lensR "Right lens" mirror lensL across yz
+  piece gasketR "Right gasket" mirror gasketL across yz
+  piece bridge "Nose bridge" {
+    material silicone
+    color "#121722"
+    finish gloss
+    arch = add strand oval wide [6, 3.8, 3.4, 3.8, 6] mm thick [4.5, 3, 3, 3, 4.5] mm through [[-13.4, -11.2, 0], [-8.5, -12.5, 2.5], [0, -13.5, 4], [8.5, -12.5, 2.5], [13.4, -11.2, 0]] mm
+    knobL = add sphere 7 mm at [-13, -11.4, 0] mm
+    knobR = mirror knobL across yz
+  }
+  piece lugL "Left strap lug" {
+    material tpu
+    color "#0d1220"
+    finish gloss
+    base = add profile [[-78, -6, 2], [-78, 8, 2], [-74.5, 8.5, 1.5], [-72.9, 2.6], [-72.9, -0.6], [-74.5, -6.5, 1.5]] mm h 6.5 mm on xz lift -20.5 mm
+    slot1  = cut box [9, 2.4, 5.6] mm at [-75, 17.5, 2.6] mm
+    slot2  = cut box [9, 2.4, 5.6] mm at [-75, 17.5, -6.2] mm
+  }
+  piece lugR "Right strap lug" mirror lugL across yz
+  piece strapU "Upper strap" {
+    material silicone
+    color "#14150f"
+    finish rubber
+    band = add strand flat wide 5 mm thick 1.8 mm r 0.6 mm through [[-75, 21.3, 5.6], [-81, 50, 9], [-79, 100, 15], [-58, 146, 19], [-24, 170, 11], [0, 174, 7], [24, 170, 11], [58, 146, 19], [79, 100, 15], [81, 50, 9], [75, 21.3, 5.6]] mm
+  }
+  piece strapLo "Lower strap" {
+    material silicone
+    color "#14150f"
+    finish rubber
+    band = add strand flat wide 5 mm thick 1.8 mm r 0.6 mm through [[-75, 21.3, -3.4], [-82, 52, -8], [-76, 103, -15], [-52, 145, -19], [-22, 168, -11], [0, 172, -7], [22, 168, -11], [52, 145, -19], [76, 103, -15], [82, 52, -8], [75, 21.3, -3.4]] mm
+  }
+  piece stripeU "Upper stripe" {
+    material silicone
+    color "#84764a"
+    finish satin
+    trim = add strand flat wide 1.5 mm thick 0.4 mm through [along(strapU.band.over)]
+  }
+  piece stripeLo "Lower stripe" {
+    material silicone
+    color "#84764a"
+    finish satin
+    trim = add strand flat wide 1.5 mm thick 0.4 mm through [along(strapLo.band.over)]
+  }
+  piece buckle "Buckle" {
+    material pc
+    color "#11141b"
+    finish gloss
+    outline  = capsule length 30 mm width 13 mm
+    plate  = add outline h 4.5 mm on xz lift -182.8 mm
+    groove1 = cut box [3, 8, 9] mm at [-7, 180.5, -4.5] mm
+    groove2 = cut box [3, 8, 9] mm at [6, 180.5, -4.5] mm
+    loop1    = add strand round d 2.2 mm through [[14, 180.5, 5], [19, 180.5, 0], [14, 180.5, -5], [11, 180.5, 0]] mm closed
+    loop2   = add strand round d 2 mm through [[-14, 180.5, 4], [-18, 180.5, 0], [-14, 180.5, -4], [-11.5, 180.5, 0]] mm closed
+  }
+  piece loose "Loose strap end" {
+    material silicone
+    color "#14150f"
+    finish rubber
+    run = add strand flat wide 4.6 mm thick 1.7 mm r 0.6 mm through [[8, 183.8, 2], [26, 193, -2], [40, 188, -6], [56, 197, -10], [68, 216, -13], [96, 222, -15]] mm tail point
+  }
+  piece tip1 "Strap tip 1" {
+    material silicone
+    color "#14150f"
+    finish rubber
+    tab = add strand flat wide 4.2 mm thick 1.6 mm through [[-6, 184.6, -5], [-13, 190, -14], [-18, 193, -27]] mm tail point
+  }
+  piece tip2 "Strap tip 2" {
+    material silicone
+    color "#14150f"
+    finish rubber
+    tab = add strand flat wide 4.2 mm thick 1.6 mm through [[2, 184, -5], [0, 189, -16], [-4, 190, -30]] mm tail point
+  }
+  place cupL at [-41, 0, 0] mm turn -12 deg
+  place bridge at [0, 0, 0]
+  place lugL at [0, 0, 0]
+  place strapU at [0, 0, 0]
+  place strapLo at [0, 0, 0]
+  place buckle at [0, 0, 0]
+  place loose at [0, 0, 0]
+  place tip1 at [0, 0, 0]
+  place tip2 at [0, 0, 0]
+  place lensL at [-41, 0, 0] mm turn -12 deg
+  place gasketL at [-41, 0, 0] mm turn -12 deg
+}
