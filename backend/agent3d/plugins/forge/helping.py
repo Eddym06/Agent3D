@@ -41,10 +41,10 @@ part "Escuadra" {
 RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly (tema assembly). Cada línea es una orden, de arriba abajo. mm, Z arriba, X a la derecha, −Y hacia quien mira.
 
 ÓRDENES
-  param nombre = 40 mm in 20..80 "Etiqueta"   medida que se puede cambiar. También: param talla = M4 of [M3, M4, M5]
-  let nombre = fórmula o lista                valor calculado
-  nombre = operación valores campo valor …    un paso. Al final puede llevar «when alto > 50 mm»
-  must mass < 60 g "motivo"                   se comprueba: volume, area, mass (con material), size.x, size.y, size.z o tus medidas
+  param nombre = 40 mm in 20..80 "Etiqueta"  medida que se puede cambiar. También: param talla = M4 of [M3, M4, M5]
+  let nombre = fórmula o lista  valor calculado
+  nombre = operación valores campo valor …  un paso. Al final puede llevar «when alto > 50 mm»
+  must mass < 60 g "motivo"  se comprueba: volume, area, mass (con material), size.x, size.y, size.z o tus medidas
   material pla · color "#3366cc" · supply print|buy|cut|make
   // comentario
 
@@ -186,7 +186,7 @@ ORDERS = {"param", "let", "must", "when", "material", "color", "supply", "weighs
 DRAWN = """DIBUJOS PLANOS (en z=0, no cambian la pieza). Formas, todas con at [x, y] (una lista lo repite) y turn:
   rect [x, y] r? · circle d · polygon sides across · capsule length width · trace [[x, y]…] (un tercer valor redondea la esquina) · svg "M …" · dxf texto
 Combinar: join a b · minus a b · common a b · fillet dibujo r [concave] · offset dibujo by 2 mm
-Restringir: constrain dibujo [horizontal(side[0]), distance(a, 40 mm), angle(a, b, 90 deg), radius(corner[0], 6 mm), …]; origin, x e y; solución más cercana a lo escrito, dice grados libres y falla a 0,001 mm. Tema: constrain.
+Restringir: constrain dibujo [horizontal(side[0]), distance(a, 40 mm), …]. Tema: constrain.
 Se usan con add, cut y keep (con h; sin él atraviesan), revolve (x es el radio) y sweep. Cada tramo del borde da una cara: paso.side[i], o corner[i] en los arcos. Ej.: base = rect [80, 50] mm r 4 mm · placa = add base h 5 mm at [0, 0, 0] · forma = join cuerpo oreja"""
 
 
@@ -204,6 +204,70 @@ SURFACES = """SUPERFICIES (tema surfaces). No son dibujos planos: son superficie
 
 Se niegan: guías que se cruzan o no siguen el mismo orden, superficies que se atraviesan, una rejilla que se dobla o baja de la base, un grosor mayor que el radio de curvatura y un sólido que no cierra.
 Ejemplo: base = rect [40, 30] mm r 4 mm · boca = circle d 20 mm · piel = skin [base, boca] h 20 mm · plato = add thicken piel by 2 mm at [0, 0, 0]"""
+
+
+STRAND = """PIEZAS LARGAS (tema strand): bandas, correas, hilos, cuerdas, mangueras, juntas, burletes, asas, varillas y molduras. Dices el perfil, por dónde pasa y las medidas; la curva se calcula sola.
+Es una forma FIJA: ni se estira ni se mueve como goma o cuerda de verdad.
+
+PERFILES. nombre = add strand PERFIL medidas through [puntos]
+  hilo     = add strand round d 1 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  manguera = add strand tube d 12 mm wall 2 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  correa   = add strand flat wide 20 mm thick 2 mm r 0.5 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm   // cantos redondeados; r = medio grosor, redondos del todo
+  asa      = add strand oval wide 14 mm thick 8 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  varilla  = add strand square wide 5 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  liston   = add strand rect wide 10 mm thick 4 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  barra    = add strand hex wide 6 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  moldura  = add strand dshape wide 10 mm high 6 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  canaleta = add strand channel wide 12 mm high 8 mm wall 1.5 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  angular  = add strand angle wide 12 mm high 10 mm wall 2 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+  cuerda   = add strand rope d 8 mm strands 3 pitch 25 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+Propio, con huecos si los tiene. Su [0, 0] va por el recorrido, x a la derecha e y arriba:
+  fuera   = rect [8, 6] mm r 1 mm
+  dentro  = circle d 3 mm
+  mio     = minus fuera dentro
+  burlete = add strand profile mio through [[0, 0, 0], [60, 0, 0], [60, 40, 0], [0, 40, 0]] mm bend 12 mm closed
+
+MEDIDAS. Una sola, dos (principio y final) o una por punto: d [16, 12, 12] mm. Cambian poco a poco.
+RECORRIDO. Curva suave por pocos puntos; tres o cuatro de una circunferencia dan ese arco. bend 10 mm: rectas con esquinas de ese radio. closed lo cierra; no repitas el primer punto.
+ORIENTACIÓN. Una cinta dobla sola por su lado fácil. up z: hacia dónde mira su lado ancho; edge, de canto; twist 180 deg, torsión total, o una por punto.
+LARGO. Siempre dice `length_mm` y `min_radius_mm`. length 120 mm lo fija: los extremos no se mueven y la curva se adapta. hang length 120 mm, entre dos extremos: cuelga por su peso; aproximado.
+CARAS. start y end (las bocas), sides; over y under (lados anchos), edge (cantos), bore (por dentro).
+
+EN UN CONJUNTO pasa por otras piezas y las sigue si se mueven o cambian de medidas. No lleva place: su recorrido dice dónde va. En `through`:
+  pieza.paso.cara          una cara plana: sale o llega de frente a su centro. Un agujero: lo cruza por su eje
+  pieza.paso               el centro de ese paso, para una ranura
+  around(pieza.paso.side)  rodea una polea y queda tangente; around(…, back) por el otro lado, para una correa cruzada
+  [x, y, z] mm             un punto del conjunto
+
+forgedown 1
+assembly "Manguera y correa" {
+  material petg
+  piece bomba "Bomba" {
+    caja = add box [40, 40, 40] mm at [0, 0, 0]
+    boca = add tube [[0, 0, 0], [0, 0, 15]] mm d 12 mm hole 8 mm on caja.top
+  }
+  piece filtro "Filtro" {
+    caja = add box [40, 40, 40] mm at [0, 0, 0]
+    boca = add tube [[0, 0, 0], [0, 0, 15]] mm d 12 mm hole 8 mm on caja.top
+  }
+  piece grande "Polea grande" { rueda = add cylinder d 40 mm h 12 mm at [0, 0, 0] }
+  piece chica "Polea chica" { rueda = add cylinder d 20 mm h 12 mm at [0, 0, 0] }
+  piece manguera "Manguera" {
+    material rubber
+    tubo = add strand tube d 12 mm wall 2 mm through [bomba.boca.end, filtro.boca.end]
+  }
+  piece correa "Correa" {
+    material rubber
+    banda = add strand flat wide 10 mm thick 2 mm through [around(grande.rueda.side), around(chica.rueda.side)] closed
+  }
+  place bomba at [0, 0, 0]
+  place filtro at [120, 0, 0] mm
+  place grande at [0, 100, 0] mm
+  place chica at [100, 100, 0] mm
+}
+
+SE NIEGA, y dice dónde, cuánto y qué cabría, si se cruza consigo misma, si la curva es más cerrada que el perfil o si atraviesa otra pieza. Avisa si doblarla así dañaría su material.
+NO HAY trenza: rope son cabos torcidos."""
 
 
 GRIP = """EMPUÑADURA para una mano mediana, hueca y con sitio para los dedos. Copia el texto y ajusta sus medidas; son un punto de partida, no una talla comprobada.
@@ -265,9 +329,12 @@ def _line(e: Entry) -> str:
     return f"  {e.name}: {e.doc}. {' '.join(_field(f) for f in e.fields if f not in PLACE)}".rstrip()
 
 
+BRIEF = {"strand": "banda, correa, hilo, cuerda, manguera, junta, burlete, asa o moldura: un perfil por un recorrido. Lee el tema strand: un ejemplo de cada una."}  # Lo que no cabe en la página de siempre
+
+
 def overview() -> str:
     last = lambda x: x.example.splitlines()[-1]  # noqa: E731
-    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values() if x.name not in ("screw", "nut", "washer", "insert")),
+    return "\n".join([RULES, "", "FORMAS para add, cut y keep. Entre paréntesis lo que va sin nombre; con ? lo opcional. Además, todas: on at dir turn lift center.", *(f"  {x.name}: {BRIEF[x.name]}" if x.name in BRIEF else f"{_line(x)}  Ej. {last(x)}" for x in SHAPES.values() if x.name not in ("screw", "nut", "washer", "insert")),
                       "", "OPERACIONES", *(f"{_line(x)}  Ej. {last(x)}" for x in OPS.values()), "", DRAWN,
                       "SUPERFICIES: tema surfaces. COMPRADAS, TORNILLOS (screw, nut, washer, insert): tema bought. ENGRANAR Y MOTORES: tema coupled. ESCULPIR: tema sculpt. CHOQUES Y ALCANCE: tema motion. BIBLIOTECA: tema biblioteca",
                       "", "FUNCIONES: " + " · ".join(x.example for x in FUNCS.values()), "", "EJEMPLO", EXAMPLE])
@@ -295,6 +362,7 @@ def _hole_sizes() -> str:
 
 
 MORE = {"hole": _hole_sizes,
+        "constrain": lambda: "\n\nVale también angle(a, b, 90 deg) y radius(corner[0], 6 mm); origin, x e y son los ejes. Da la solución más cercana a lo escrito, dice los grados libres que quedan y falla si no cumple a 0,001 mm.",
         "gear": lambda: "\n\nEn una helicoidal `module` es el de frente (transversal): el diámetro de paso sigue siendo módulo × dientes. El de catálogo suele ser el normal: "
                         "para usarlo, module = normal / cos(hélice).\nchamfer 0.4 mm edges rueda.start + rueda.end quita la esquina de los dientes; en una helicoidal, solo en la punta."}
 
@@ -315,6 +383,8 @@ def topic(name: str) -> str:
         return BOUGHT
     if name in ("sculpt", "esculpir", "esculpido", "organico", "orgánico"):
         return SCULPT
+    if name in ("strand", "strands", "around", "recorrido", "recorridos", "banda", "correa", "manguera", "cuerda", "hilo", "junta", "burlete", "asa"):
+        return STRAND + "\n\nCAMPOS\n\n" + describe(SHAPES["strand"])
     if name in ("empuñadura", "empunadura", "grip", "mango"):
         return GRIP
     if name in ("biblioteca", "bibliotecas", "library", "libreria", "librería"):

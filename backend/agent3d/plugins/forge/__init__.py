@@ -23,7 +23,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from ..motion.kinematics import matrix_pose
-from . import advice, assemblies, builders, engine, margins, syntax
+from . import advice, assemblies, builders, engine, follow, margins, syntax
 from .clay import meshbody
 from .evaluate import Wrong, close
 from .helping import overview, topic
@@ -48,6 +48,7 @@ def setup(rt: Runtime) -> None:
 
     rt.hub.listen(clean)
     engine.CACHE.shelf = rt.shelf
+    rt.bus.finish.append(lambda ctx, base, result: follow.follow(ctx, base, result, _again, _store, designs, sets, _keep))
 
 
 # --- Dónde se guarda --------------------------------------------------------------------------------
@@ -122,15 +123,22 @@ def _shop(ctx: Context, table: dict[str, str], used: dict[str, str], name: str) 
 
 
 def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any] | None = None, quick: bool = False, bought: dict[str, str] | None = None,
-          used: dict[str, str] | None = None, travels: bool = True) -> engine.Result | engine.AssemblyResult:
+          used: dict[str, str] | None = None, travels: bool = True, shifted: follow.Shifts | None = None) -> engine.Result | engine.AssemblyResult:
     table, seen = bought or {}, used if used is not None else {}
-    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name), travels=travels)
+    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name), travels=travels, shifted=shifted)
     for said in (out.settings, *(x.settings for x in getattr(out, "pieces", []))):
         if (how := said.get("supply")) and how not in SUPPLY:
             raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
         if (c := said.get("color")) and not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
             raise A3DError("forge_failed", f"color «{c}» no vale: usa \"#rrggbb\".", status=422)
     return out
+
+
+def _again(ctx: Context, mine: dict[str, Any], shifted: follow.Shifts) -> engine.AssemblyResult:
+    """El mismo conjunto con lo que se movió a mano donde está, para lo que va de unas piezas a otras."""
+    r = _make(ctx, mine["source"], None, bought=_bought(ctx, mine), travels=False, shifted=shifted)
+    assert isinstance(r, engine.AssemblyResult)
+    return r
 
 
 def _store(ctx: Context, body: engine.Body, name: str) -> Geometry:
@@ -170,10 +178,11 @@ def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
 
 def _read_set(ctx: Context, mine: dict[str, Any]) -> tuple[engine.Result | engine.AssemblyResult, dict[str, Geometry]]:
     """El diseño ya calculado. Se mira pieza a pieza, y en un conjunto todas salen del mismo cálculo: se guarda el último."""
-    key = (id(ctx.project), mine["source"], mine.get("original"), sorted(_bought(ctx, mine).items()), [(m.id, m.name, m.density) for m in ctx.doc.materials.values()])
+    shifted = follow.unpack(sets(ctx.doc).get(mine.get("set", ""), {}))
+    key = (id(ctx.project), mine["source"], sorted((k, v.tobytes()) for k, v in shifted.items()), mine.get("original"), sorted(_bought(ctx, mine).items()), [(m.id, m.name, m.density) for m in ctx.doc.materials.values()])
     if (kept := _last.get(ctx.app)) and kept[0] == key and all(ctx.geometry.has(g.id) for g in kept[2].values()):
         return kept[1], kept[2]
-    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False)
+    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False, shifted=shifted)
     if not isinstance(r, engine.AssemblyResult):
         return r, {}
     shapes = _shapes(ctx, r)
@@ -265,7 +274,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
         if p.preview:
             return _brief({"name": r.name, "preview": True, **assemblies.told(r, shapes), **_advice(ctx, r)})
         mine, sid, made = assemblies.create(ctx, p.source, r, shapes, _dress)
-        made |= {"bought": used} if used else {}
+        made |= ({"bought": used} if used else {}) | ({"routes": r.routes} if r.routes else {})
         _keep(ctx.doc, {**designs(ctx.doc), **mine}, {sid: made})
         ctx.session.selection.parts, ctx.session.selection.faces = list(mine), []
         ctx.label = f"Diseñar «{r.name}»"[:80]
@@ -453,7 +462,8 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     if p.params:
         source = with_params(source, p.params)
     used: dict[str, str] = {}
-    r = _make(ctx, source, original, bought=None if p.refresh else _bought(ctx, mine), used=used, travels=p.travels)
+    shifted = follow.unpack(sets(ctx.doc).get(mine.get("set", ""), {}))
+    r = _make(ctx, source, original, bought=None if p.refresh else _bought(ctx, mine), used=used, travels=p.travels, shifted=shifted)
     assemblies.same_kind(bool(mine.get("set")), isinstance(r, engine.AssemblyResult))
     if isinstance(r, engine.AssemblyResult):
         sid, shapes, all_ = mine["set"], _shapes(ctx, r), designs(ctx.doc)
@@ -463,7 +473,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         if p.preview:
             return _brief(plan | assemblies.told(r, shapes, old) | _advice(ctx, r), differ)
         fresh, kept, done = assemblies.edit(ctx, source, r, shapes, {k: v for k, v in all_.items() if v.get("set") == sid}, sid, sets(ctx.doc).get(sid, {}), _dress, _set)
-        kept = {k: v for k, v in kept.items() if k != "bought"} | ({"bought": used} if used else {})
+        kept = {k: v for k, v in kept.items() if k not in ("bought", "routes")} | ({"bought": used} if used else {}) | ({"routes": r.routes} if r.routes else {})
         if p.drift != "stop":
             record.keep(ctx.doc, {k: v for k, v in record.notes(ctx.doc).items() if k not in fresh})
         _keep(ctx.doc, {**{k: v for k, v in all_.items() if v.get("set") != sid}, **fresh}, {sid: kept})
@@ -502,7 +512,7 @@ def glimpse(ctx: Context, p: GlimpseParams) -> dict[str, Any]:
     part, mine = _mine(ctx, p.part)
     if _drifted(ctx, mine) if mine.get("set") else part.geometry != mine["geometry"]:
         raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Pide a la IA que lo ponga al día.")
-    r = _make(ctx, with_params(mine["source"], p.params), mine.get("original"), quick=True, bought=_bought(ctx, mine))
+    r = _make(ctx, with_params(mine["source"], p.params), mine.get("original"), quick=True, bought=_bought(ctx, mine), shifted=follow.unpack(sets(ctx.doc).get(mine.get("set", ""), {})))
     body = r.body if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"]).body
     if body.mesh:
         mesh = meshbody.mesh_data(body)[0]

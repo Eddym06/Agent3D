@@ -206,6 +206,8 @@ class Bus:
         self.gates: list[Callable[[CommandSpec, Params, Actor, str | None], None]] = []
         # Tras un comando que salió bien: (spec, params, resultado, autor, nombre, revisión que leyó).
         self.after: list[Callable[[CommandSpec, Params, Any, Actor, str | None, int], None]] = []
+        # Tras calcular un cambio y antes de guardarlo, en el mismo paso de deshacer: (contexto, documento de antes, resultado).
+        self.finish: list[Callable[[Context, Document, Any], None]] = []
         self._turns: dict[tuple[str, str | None], threading.RLock] = {}
         self._turns_lock = threading.Lock()
 
@@ -326,7 +328,10 @@ class Bus:
     def _try(self, spec: CommandSpec, params: Params, actor: Actor, base: Document, view: Session) -> tuple[Context, Any]:
         ctx = Context(self.app, spec, actor, clone_document(base), view.model_copy(deep=True))
         ctx.held = []
-        return ctx, _plain(spec.fn(ctx, params))
+        result = spec.fn(ctx, params)
+        for hook in self.finish:
+            hook(ctx, base, result)
+        return ctx, _plain(result)
 
     def _keep(self, spec: CommandSpec, ctx: Context, result: Any, actor: Actor, after: Document, view: Session) -> Any:
         self.app.save(ctx.label, after, actor, merge=spec.merge)

@@ -286,6 +286,8 @@ class AssemblyResult:
     meshes: list[MeshOut] = field(default_factory=list)  # Engranes colocados con distancia y giro calculados
     clears: list[travel.ClearOut] = field(default_factory=list)  # Reglas clear: choques en todo el movimiento
     reaches: list[travel.ReachOut] = field(default_factory=list)  # Reglas reach: alcance de una cara
+    routes: list[str] = field(default_factory=list)  # Piezas cuyo recorrido pasa por otras
+    crossed: list[str] = field(default_factory=list)  # Las que, tras mover algo a mano, atraviesan otra
 
     @property
     def steps(self) -> list[dict[str, Any]]:
@@ -617,9 +619,17 @@ class Engine:
             raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if self.body.mesh else "") + " No se ha cambiado nada.")
         if self.body.mesh:
             self.notes.append(_sculpted_note(self.body))
+        self._strained()
         self.out.body, self.out.notes = self.body, list(dict.fromkeys(self.notes))
         self.checks(scope)
         return self.out
+
+    def _strained(self) -> None:
+        """Avisa si un recorrido lleva un radio menor que el que aguanta su material al doblarlo."""
+        if any("route" in x for x in self.out.steps):
+            from .ops.strand import lasting
+
+            self.notes += [f"«{x['name']}»: {told}" for x in self.out.steps if "route" in x and (told := lasting(x["route"], self.out.settings.get("material")))]
 
     def _solidify(self) -> None:
         from .ops.sculpt import solidify
@@ -1410,12 +1420,13 @@ def _resolve_ref(node: Any, states: dict[str, _PieceState], scope: Scope, declar
     return _FaceRef(piece_id, state, full, label, text, roots, faces)
 
 
-def _anchor(node: Any, states: dict[str, _PieceState], scope: Scope, declared: set[str], shifted: dict[str, np.ndarray]) -> Any:
+def _anchor(node: Any, states: dict[str, _PieceState], scope: Scope, declared: set[str], shifted: dict[str, np.ndarray], mine: str) -> Any:
     """Una cara, un agujero o un paso de una pieza ya colocada, para el recorrido de otra. `shifted` es lo que se movió a mano desde el sitio del texto."""
     from .ops.strand_ref import Found
 
     ref = _resolve_ref(node, states, scope, declared=declared)
-    return Found(ref.faces, ref.roots[0].center, ref.label is None, shifted.get(ref.piece, np.eye(4)) @ ref.state.out.matrix, ref.text)
+    way = np.linalg.inv(shifted.get(mine, np.eye(4))) @ shifted.get(ref.piece, np.eye(4))
+    return Found(ref.faces, ref.roots[0].center, ref.label is None, way @ ref.state.out.matrix, ref.text)
 
 
 def _pick_one(body: Body, step: str, label: str | None) -> str:
@@ -2672,6 +2683,7 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
             sub.out.settings["material"] = "steel"
         elif family(plastic.strip().lower()) in PRINTED:
             sub.notes.append(f"«{name}» es comprada y no dice de qué es: cuenta como {plastic}, igual que el conjunto. Escribe `material` dentro de su piece.")
+    sub._strained()
     material = sub.out.settings.get("material")
     if material is not None and density is not None:
         sub.out.settings["density"] = str(density(str(material)))
@@ -3044,7 +3056,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             raise s.fail([s.Problem(pb.line, f"a la pieza «{none[0]}» le falta su place, y por ella pasa el recorrido de «{name}».", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
         if late := sorted(x for x in routed[name] if x not in copies_by_source):
             raise s.fail([s.Problem(pb.line, f"el recorrido de «{name}» pasa por «{late[0]}», que aún no está colocada.", f"Pon su place antes de colocar algo sobre «{name}».")], "forge_failed")
-        build(pb.line, pb, partial(_anchor, states=states, scope=common_scope, declared=declared, shifted=shifted or {}))
+        build(pb.line, pb, partial(_anchor, states=states, scope=common_scope, declared=declared, shifted=shifted or {}, mine=name))
         del waiting[name]
         out = piece_sources[name].out
         states[name] = _PieceState(replace(out, matrix=np.eye(4)), piece_sources[name].scope, True, None)
@@ -3085,10 +3097,15 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     pieces = [state.out for state in ordered]
     notes += _unmatched_patterns(piece_sources, copies_by_source)
     groups_of = [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]]
+    crossed: list[str] = []
     try:
         if shifted and routed:  # Una pieza que va de unas a otras se mira contra lo que hay donde está de verdad
             there = [replace(p, matrix=shifted[p.name] @ p.matrix) if p.name in shifted else p for p in pieces]
-            notes += _check_overlaps([p for p in pieces if p.name not in routed], groups_of) + _check_overlaps(there, groups_of, set(routed))
+            notes += _check_overlaps([p for p in pieces if p.name not in routed], groups_of)
+            try:
+                notes += _check_overlaps(there, groups_of, set(routed))
+            except Wrong as w:  # Lo que se movió a mano ya está movido: se avisa, no se rechaza
+                crossed.append(f"Con lo que se movió a mano, {w.message}")
         else:
             notes += _check_overlaps(pieces, groups_of)
     except Wrong as w:
@@ -3143,9 +3160,10 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for p in pieces:
         notes += p.notes
+    notes += crossed
     shared = _shared_groups(pieces)
     result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
-                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches)
+                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches, list(routed), crossed)
     _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
     result.checks.extend(late_checks)
     return _BuiltAssembly(result, ordered)

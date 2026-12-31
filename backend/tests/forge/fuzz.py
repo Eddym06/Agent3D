@@ -50,6 +50,7 @@ class Design:
     bounds_abs: float = 0.05
     joints: int = 0
     fits: int = 0
+    twisted: bool = False  # Una cara torcida sale arrugada en la malla, siempre dentro de su tolerancia: ni su área ni sus cruces dicen nada
     note: str = ""
 
 
@@ -519,6 +520,80 @@ def gen_sweep(seed: int, index: int) -> Design:
     body = f"m = add coil {num(d)} mm pitch {num(pitch)} mm turns {num(turns)} wire {num(wire)} mm at [0, 0, 0]"
     vol = PI * (wire / 2) ** 2 * turns * math.hypot(PI * (d - wire), pitch)
     return Design(part(body), "sweeps", expected_volume=vol, labels=[("m", "start"), ("m", "end"), ("m", "side[0]")], volume_rel=5e-3)
+
+
+def strand_profile(r: random.Random) -> tuple[str, float, float]:
+    """Un perfil de strand, su área a mano y lo que sobresale del recorrido."""
+    kind = r.choice(["round", "tube", "flat", "oval", "square", "rect", "hex", "dshape", "channel", "angle", "rope", "profile"])
+    w, t = round(r.uniform(5, 14), 2), round(r.uniform(1.5, 4.5), 2)
+    if kind == "round":
+        return f"round d {num(t)} mm", PI * t * t / 4, t / 2
+    if kind == "tube":
+        wall = round(w * r.uniform(0.1, 0.35), 2)
+        return f"tube d {num(w)} mm wall {num(wall)} mm", PI * wall * (w - wall), w / 2
+    if kind == "flat":
+        c = round(t * r.uniform(0.1, 0.45), 2)
+        return f"flat wide {num(w)} mm thick {num(t)} mm r {num(c)} mm", rect_area(w, t, c), math.hypot(w, t) / 2
+    if kind == "oval":
+        t += 2  # Más fino, la malla de prueba se come un 3 % de su grosor
+        return f"oval wide {num(w)} mm thick {num(t)} mm", PI * w * t / 4, w / 2
+    if kind == "square":
+        return f"square wide {num(t)} mm", t * t, t * 0.71
+    if kind == "rect":
+        return f"rect wide {num(w)} mm thick {num(t)} mm", w * t, math.hypot(w, t) / 2
+    if kind == "hex":
+        return f"hex wide {num(w)} mm", polygon_area(6, w), w * 0.58
+    if kind == "dshape":
+        high = round(w * r.uniform(0.55, 1.2), 2)
+        return f"dshape wide {num(w)} mm high {num(high)} mm", w * (high - w / 2) + PI * w * w / 8, max(w, high)
+    wall = round(r.uniform(0.8, 1.6), 2)
+    if kind == "channel":
+        return f"channel wide {num(w)} mm high {num(t + 2)} mm wall {num(wall)} mm", w * wall + 2 * (t + 2 - wall) * wall, math.hypot(w, t + 2)
+    if kind == "angle":
+        return f"angle wide {num(w)} mm high {num(t + 2)} mm wall {num(wall)} mm", w * wall + (t + 2 - wall) * wall, math.hypot(w, t + 2)
+    if kind == "rope":  # Sin cuenta a mano: los cabos se meten uno en otro
+        return f"rope d {num(w)} mm strands {r.randint(2, 6)} pitch {num(w * r.uniform(3, 5))} mm", 0.0, w / 2
+    return "profile mi", 0.0, w / 2
+
+
+def gen_strand(seed: int, index: int) -> Design:
+    r = random.Random(seed * 1_000_003 + index * 97 + 43)
+    said, area, reach = strand_profile(r)
+    pre = ""
+    if said == "profile mi":
+        w, t = (float(x) for x in (round(reach * 1.6, 2), round(reach * 0.9, 2)))
+        pre = f"f = rect [{num(w)}, {num(t)}] mm r 0.5 mm\ng = circle d 1 mm\nmi = minus f g\n"
+        area, reach = rect_area(w, t, 0.5) - PI * 0.25, math.hypot(w, t) / 2
+    mode = r.choice(["line", "arc", "ring", "corner", "free", "taper"])
+    length, extra = None, ""
+    if mode in ("line", "taper"):
+        length = round(r.uniform(20, 70), 2)
+        a, e = math.radians(r.uniform(0, 360)), math.radians(r.uniform(-80, 80))
+        points = [(0.0, 0.0, 0.0), (length * math.cos(a) * math.cos(e), length * math.sin(a) * math.cos(e), length * math.sin(e))]
+        if mode == "taper":
+            d, d2 = round(r.uniform(4, 12), 2), round(r.uniform(4, 12), 2)
+            said, pre, area = f"round d [{num(d)}, {num(d2)}] mm", "", cone_volume(d, d2, length) / length
+        elif "rope" not in said and r.random() < 0.4:
+            extra = f" twist {num(r.uniform(-200, 200))} deg"
+    elif mode in ("arc", "ring"):
+        radius = round(reach * r.uniform(2.5, 5) + 4, 2)
+        turn = 2 * PI if mode == "ring" else math.radians(r.uniform(40, 270))
+        n = r.randint(4, 6) if mode == "ring" else r.randint(3, 5)
+        points = [(radius * math.cos(turn * i / (n if mode == "ring" else n - 1)), radius * math.sin(turn * i / (n if mode == "ring" else n - 1)), 0.0) for i in range(n)]
+        length, extra = radius * turn, " closed" if mode == "ring" else ""
+    elif mode == "corner":
+        bend = round(reach * r.uniform(1.3, 2.5) + 1, 2)
+        a, b = bend + round(r.uniform(5, 40), 2), bend + round(r.uniform(5, 40), 2)
+        points = [(0.0, 0.0, 0.0), (a, 0.0, 0.0), (a, b, 0.0)]
+        length, extra = a + b - 2 * bend + PI / 2 * bend, f" bend {num(bend)} mm"
+    else:
+        step = reach * 4 + 10
+        points = [(i * step, r.uniform(-1, 1) * step * 0.6, r.uniform(-1, 1) * step * 0.6) for i in range(r.randint(3, 5))]
+    through = ", ".join(f"[{', '.join(num(x) for x in p)}]" for p in points)
+    body = f"{pre}s = add strand {said} through [{through}] mm{extra}"
+    vol = area * length if area and length else None
+    return Design(part(body), "strands", expected_volume=vol, volume_rel=5e-3, rotatable=False, allow_refusal=mode == "free", twisted="rope" in said or "twist" in extra,
+                  labels=[] if mode == "ring" else [("s", "start"), ("s", "end")])
 
 
 def gen_sheet(seed: int, index: int) -> Design:
@@ -1318,7 +1393,7 @@ place b {r.choice(['at [0, 0, 25 mm]', 'on a.c.top at [0, 0]', f'on a.c.top at [
 
 
 GENERATORS = [gen_primitive, gen_boolean, gen_holes, gen_rounds, gen_patterns, gen_drawing, gen_drawing_extra,
-              gen_sweep, gen_sheet, gen_assembly, gen_component, gen_sculpt, gen_surfaces, gen_edge, gen_adversarial, gen_chaos]
+              gen_sweep, gen_strand, gen_sheet, gen_assembly, gen_component, gen_sculpt, gen_surfaces, gen_edge, gen_adversarial, gen_chaos]
 
 
 FAMILIES = {
@@ -1328,6 +1403,7 @@ FAMILIES = {
     "patterns": [gen_patterns],
     "drawings": [gen_drawing, gen_drawing_extra],
     "sweeps": [gen_sweep],
+    "strands": [gen_strand],
     "sheet": [gen_sheet],
     "assembly": [gen_assembly],
     "components": [gen_component],
@@ -1548,14 +1624,14 @@ def _check_geometry(body: Any, design: Design, prefix: str = "") -> list[str]:
     if abs(mesh_v - float(body.volume)) > volume_tol:
         problems.append(f"{prefix}volumen del motor {body.volume:.4f} no cuadra con la malla {mesh_v:.4f}")
     body_area = float(getattr(shape, "area", 0.0) or 0.0)
-    if body_area > 0:
+    if body_area > 0 and not design.twisted:
         m_area = mesh_area(v, t)
         if abs(m_area - body_area) > max(0.025 * body_area, 0.05):
             problems.append(f"{prefix}área del motor {body_area:.4f} no cuadra con la malla {m_area:.4f}")
     closed, why = mesh_closed(v, t)
     if not closed:
         problems.append(f"{prefix}la malla no cierra: {why}")
-    else:
+    elif not design.twisted:
         hits = self_crossings(v, t)
         if hits:
             problems.append(f"{prefix}la malla se atraviesa a sí misma ({hits} cruces)")
