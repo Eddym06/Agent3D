@@ -233,10 +233,10 @@ ORIENTACIÓN. Una cinta dobla sola por su lado fácil. up z: hacia dónde mira s
 LARGO. Siempre dice `length_mm` y `min_radius_mm`. length 120 mm lo fija: los extremos no se mueven y la curva se adapta. hang length 120 mm, entre dos extremos: cuelga por su peso; aproximado.
 CARAS. start y end (las bocas), sides; over y under (lados anchos), edge (cantos), bore (por dentro).
 
-EN UN CONJUNTO pasa por otras piezas y las sigue si se mueven o cambian de medidas. No lleva place: su recorrido dice dónde va. En `through`:
+EN UN CONJUNTO pasa por otras piezas y las sigue si se mueven o cambian de medidas. No lleva place: su recorrido dice dónde va (solo si todo son puntos se coloca como las demás). En `through`:
   pieza.paso.cara          una cara plana: sale o llega de frente a su centro. Un agujero: lo cruza por su eje
   pieza.paso               el centro de ese paso, para una ranura
-  around(pieza.paso.side)  rodea una polea y queda tangente; around(…, back) por el otro lado, para una correa cruzada
+  around(pieza.paso.side)  rodea una polea y queda tangente; around(…, back) por el otro lado, como un tensor que aprieta desde fuera
   [x, y, z] mm             un punto del conjunto
 
 forgedown 1

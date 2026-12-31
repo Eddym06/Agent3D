@@ -669,9 +669,10 @@ def dense(route: Route, step: float, limit: int = 5000) -> dict[str, np.ndarray]
     """El recorrido con paradas seguidas, para mirar si se toca."""
     step = max(step, route.length / limit)
     rows: dict[str, list[np.ndarray]] = {k: [] for k in ("s", "at", "way", "x", "y")}
-    for x in route.tracks:
+    for n, x in enumerate(route.tracks):
         many = max(2, math.ceil((x.s[-1] - x.s[0]) / step))
-        t = np.interp(np.linspace(x.s[0], x.s[-1], many + 1)[:-1], x.s, x.t)
+        mouth = not route.closed and n == len(route.tracks) - 1
+        t = np.interp(np.linspace(x.s[0], x.s[-1], many + 1)[: None if mouth else -1], x.s, x.t)
         at, d1, _ = x.span.at(t)
         way = d1 / np.linalg.norm(d1, axis=1)[:, None]
         side = np.stack([np.interp(t, x.t, x.x[:, c]) for c in range(3)], axis=1)
@@ -701,14 +702,49 @@ def crossed(route: Route, outline: Callable[[np.ndarray], np.ndarray], thin: flo
     pairs = pairs[(along > 3 * step) & (along > 1.3 * apart)]
     if not len(pairs):
         return None
-    if circle:  # Basta con la distancia entre los dos pasos
+    if circle:
         size = np.linalg.norm(edge, axis=2).max(axis=1)
-        need = size[pairs[:, 0]] + size[pairs[:, 1]]
-        gap = np.linalg.norm(at[pairs[:, 0]] - at[pairs[:, 1]], axis=1)
-        k = int((gap / need).argmin())
-        return None if gap[k] >= need[k] * (1 - 1e-6) else ((at[pairs[k, 0]] + at[pairs[k, 1]]) / 2, float(gap[k]), 0.0 if gap[k] < step else 0.98 * float(gap[k] / need[k]))
+
+        def hits(scale: float) -> np.ndarray:
+            return pairs[_discs(d, pairs, size * scale * (1 - 1e-6), step)]
+    else:
+        hits = _outlines(d, edge, pairs, step, reach, route.closed)
+    bad = hits(1.0)
+    if not len(bad):
+        return None
+    gap = np.linalg.norm(at[bad[:, 0]] - at[bad[:, 1]], axis=1)
+    k = int(gap.argmin())
+    low, high = 0.0, 1.0
+    if gap[k] > 1.5 * step:
+        for _ in range(8):
+            mid = (low + high) / 2
+            low, high = (low, mid) if len(hits(mid)) else (mid, high)
+    return (at[bad[k, 0]] + at[bad[k, 1]]) / 2, float(gap[k]), low
+
+
+def _discs(d: dict[str, np.ndarray], pairs: np.ndarray, size: np.ndarray, step: float) -> np.ndarray:
+    """Qué parejas de secciones redondas se cortan. Dos discos se tocan si coinciden sus trozos de la recta común a sus planos."""
+    i, j = pairs[:, 0], pairs[:, 1]
+    wi, wj, gap = d["way"][i], d["way"][j], d["at"][j] - d["at"][i]
+    cross = np.cross(wi, wj)
+    bent = np.linalg.norm(cross, axis=1)
+    level = bent < 1e-3  # Paralelas: solo si están en el mismo plano
+    flat = np.abs(np.einsum("ij,ij->i", gap, wi)) < step / 2
+    line = cross / np.where(level, 1, bent)[:, None]
+    # De cada centro a la recta común, dentro de su propio plano
+    toward_i, toward_j = np.cross(line, wi), np.cross(line, wj)
+    hi = np.einsum("ij,ij->i", gap, wj) / np.where(level, 1, np.einsum("ij,ij->i", toward_i, wj))
+    hj = -np.einsum("ij,ij->i", gap, wi) / np.where(level, 1, np.einsum("ij,ij->i", toward_j, wi))
+    chord = np.sqrt(np.maximum(size[i] ** 2 - hi**2, 0)) + np.sqrt(np.maximum(size[j] ** 2 - hj**2, 0))
+    meet = (np.abs(hi) < size[i]) & (np.abs(hj) < size[j]) & (np.abs(np.einsum("ij,ij->i", gap, line)) < chord)
+    return np.where(level, flat & (np.linalg.norm(gap, axis=1) < size[i] + size[j]), meet)
+
+
+def _outlines(d: dict[str, np.ndarray], edge: np.ndarray, pairs: np.ndarray, step: float, reach: float, closed: bool) -> Callable[[float], np.ndarray]:
+    """Qué parejas de secciones cualesquiera se cortan: si el borde de una entra en la rodaja de la otra."""
+    at, many = d["at"], len(d["s"])
     pairs = np.concatenate((pairs, pairs[:, ::-1]))
-    nxt = np.arange(1, many + 1) % many if route.closed else np.minimum(np.arange(1, many + 1), many - 1)
+    nxt = np.arange(1, many + 1) % many if closed else np.minimum(np.arange(1, many + 1), many - 1)
 
     def hits(scale: float) -> np.ndarray:
         found = []
@@ -728,17 +764,7 @@ def crossed(route: Route, outline: Callable[[np.ndarray], np.ndarray], thin: flo
             found.append(part[n[inside]])
         return np.concatenate(found) if found else np.zeros((0, 2), int)
 
-    bad = hits(1.0)
-    if not len(bad):
-        return None
-    gap = np.linalg.norm(at[bad[:, 0]] - at[bad[:, 1]], axis=1)
-    k = int(gap.argmin())
-    low, high = 0.0, 1.0
-    if gap[k] > 1.5 * step:
-        for _ in range(8):
-            mid = (low + high) / 2
-            low, high = (low, mid) if len(hits(mid)) else (mid, high)
-    return (at[bad[k, 0]] + at[bad[k, 1]]) / 2, float(gap[k]), low
+    return hits
 
 
 def _within(q: np.ndarray, ring: np.ndarray) -> np.ndarray:
