@@ -16,7 +16,7 @@ Lista exacta al 31-12-2026. Lo demás de este documento puede ir después de la 
 
 **Se puede hacer sin el dueño**
 1. Prueba final única (`final.run`): hecha como comando, en la petición 31. Falta unirla.
-2. Todas las pruebas, por grupos y en GitHub, y el instalador en un Windows limpio: ver «Comprobado» en [status.md](status.md). Se repiten sobre el código que se vaya a publicar.
+2. Todas las pruebas, por grupos y en GitHub, y el instalador en un Windows limpio: pasaron el 31-12-2026 ([status.md](status.md)). Se repiten sobre el código que se vaya a publicar.
 3. Subir el número de `0.1.0` a `1.0.0` (`backend/pyproject.toml`, `backend/agent3d/__init__.py` y `frontend/package.json`) y escribir las notas de la versión. Se hace al final, cuando no quede nada por unir.
 
 **Lo decide el dueño**

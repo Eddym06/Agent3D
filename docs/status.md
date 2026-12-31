@@ -73,7 +73,8 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **IA sin contexto:** con solo la skill y las herramientas completó 13 encargos, y en otra ronda 10 de 12; lo que falló se corrigió. Un pedal de SolidWorks de 29 piezas lo revisó y documentó DeepSeek por 0,11 $.
 - **Pantalla frente a datos:** los textos de los bancos se compararon con lo que da cada comando y coinciden ([auditoría](reports/auditoria-2026-12.md)).
 - Instalación desde cero siguiendo el README, en Linux.
-- **Instalador en un Windows limpio** (contenedor de Windows Server 2022, sin Python, Node ni bibliotecas de Microsoft): instalar, usar, actualizar y desinstalar. Se repite en GitHub cuando cambia (`scripts/instalador/probar.ps1`).
+- **Instalador en un Windows limpio** (contenedor de Windows Server 2022, sin Python, Node ni bibliotecas de Microsoft): instalar, usar, actualizar y desinstalar. Se repite en GitHub cuando cambia (`scripts/instalador/probar.ps1`); el 31-12-2026 volvió a pasar con todo lo de `main` y la prueba final.
+- **Todas las pruebas, por grupos, el 31-12-2026:** en Windows (GitHub) pasan las cuatro tandas del servidor y la interfaz. En Linux también, salvo dos que solo valen en Windows (`test_installer`, por `SystemRoot`, y la que mide la memoria de un programa y sus hijos). Allí no estaban Gmsh, CalculiX ni los emuladores, y sus pruebas se saltan.
 
 ## Sin comprobar
 - **Con cosas reales:** imprimir, cortar, montar, una placa con sus motores, unas barras de deformación, un celular con «Ver en mi mesa» y unas gafas.
@@ -83,7 +84,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Otros programas:** Bambu Studio, PrusaSlicer, Cura, un CAM que no sea FreeCAD, juntas desde un Fusion real.
 - Pantalla táctil, lector de pantalla, teclado completo y navegadores que no sean Chrome.
 - Publicar componentes en GitHub con `scripts/sincronizar.py --publicar`; solo se ensayó en local.
-- Pasar todas las pruebas del servidor de una vez en el PC del dueño: el proceso se cerró a medias, quizá por falta de memoria. Por grupos y en GitHub pasan.
+- Pasar todas las pruebas del servidor de una vez en el PC del dueño: el proceso se cerró a medias, quizá por falta de memoria. Por grupos y en GitHub pasan. En Linux, una tanda de `tests/forge` llegó a pedir 8,6 GB.
 
 ## Límites conocidos
 - **Avisos en inglés:** se traducen los textos del servidor. Los nombres de materiales y las fichas de componentes siguen en español, y un aviso nuevo sale en español hasta añadirlo con `scripts/avisos.py`.
