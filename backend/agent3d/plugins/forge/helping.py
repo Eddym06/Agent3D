@@ -230,7 +230,7 @@ Propio, con huecos si los tiene. Su [0, 0] va por el recorrido, x a la derecha e
 MEDIDAS. Una sola, dos (principio y final) o una por punto: d [16, 12, 12] mm. Cambian poco a poco.
 RECORRIDO. Curva suave por pocos puntos; tres o cuatro de una circunferencia dan ese arco. bend 10 mm: rectas con esquinas de ese radio. closed lo cierra; no repitas el primer punto.
 ORIENTACIÓN. Una cinta dobla sola por su lado fácil. up z: hacia dónde mira su lado ancho; edge, de canto; twist 180 deg, torsión total, o una por punto.
-LARGO. Siempre dice `length_mm` y `min_radius_mm`. length 120 mm lo fija: los extremos no se mueven y la curva se adapta. hang length 120 mm, entre dos extremos: cuelga por su peso; aproximado.
+LARGO. Siempre dice `length_mm` y `min_radius_mm`. length 120 mm lo fija: los extremos no se mueven, y la curva deja de pasar justo por los puntos de en medio. hang length 120 mm, entre dos extremos: cuelga por su peso; aproximado.
 CARAS. start y end (las bocas), sides; over y under (lados anchos), edge (cantos), bore (por dentro).
 
 EN UN CONJUNTO pasa por otras piezas y las sigue si se mueven o cambian de medidas. No lleva place: su recorrido dice dónde va (solo si todo son puntos se coloca como las demás). En `through`:
