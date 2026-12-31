@@ -94,10 +94,19 @@ def test_a_design_adds_and_removes_pieces(rt, run, hinge):
 
 def test_refusals_leave_everything_as_it_was(rt, run, hinge):
     who, before = ids(hinge), rt.project.document.model_dump_json()
-    bad = rt.bus.execute("forge.edit", {"part": who["pasador"], "edits": [{"old": "lift media + juego", "new": "lift 5 mm"}]}, actor="agent")
-    assert not bad.ok and "se cortan" in bad.error["message"]
+    bad = rt.bus.execute("forge.edit", {"part": who["pasador"], "edits": [{"old": "lift media + juego", "new": "lift [media"}]}, actor="agent")
+    assert not bad.ok and bad.error["code"] == "forge_syntax", bad.error
     single = rt.bus.execute("forge.edit", {"part": who["pasador"], "source": 'forgedown 1\npart "x" {\n c = add box [1, 1, 1] mm at [0, 0, 0]\n}'}, actor="agent")
     assert not single.ok and "no pasa a conjunto" in single.error["message"]
+    assert rt.project.document.model_dump_json() == before
+
+
+def test_an_edit_that_makes_two_pieces_clash_is_kept_and_marked(rt, run, hinge):
+    """Antes se rechazaba entero. Ahora el cambio se guarda, el choque queda pendiente y se deshace en un paso."""
+    who, before = ids(hinge), rt.project.document.model_dump_json()
+    out = run("forge.edit", part=who["pasador"], edits=[{"old": "lift media + juego", "new": "lift 5 mm"}])
+    assert out["incomplete"] and out["overlaps"] and set(ids(out)) == set(who)
+    run("project.undo")
     assert rt.project.document.model_dump_json() == before
 
 
