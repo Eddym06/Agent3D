@@ -222,7 +222,11 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
             raise A3DError("nothing_visible", "No hay ninguna pieza visible que comparar.", status=422, hint="Con mode=\"photo\" ves solo la foto.")
         saved = Camera.model_validate(item["camera"]) if item.get("camera") else None
         camera = p.camera or saved or frame(ctx, "front", [], width / height)
-        seen, shape = picture.model(ctx.doc, ctx.geometry, camera, width, height)
+        try:
+            seen, shape = picture.model(ctx.doc, ctx.geometry, camera, width, height)
+        except A3DError as exc:
+            raise A3DError(exc.code, "Este equipo no puede dibujar el modelo junto a la foto.", status=exc.status, details=exc.details,
+                           hint="Mira la foto con mode=\"photo\" y el modelo con agent.look y la misma cámara, con Agent3D abierto en el navegador.") from exc
         made = picture.beside(photo, seen) if p.mode == "side" else picture.over(photo, seen, shape, p.opacity)
         out = {"camera": camera.model_dump(), "camera_from": "trial" if p.camera else "saved" if saved else "guess"}
         if not p.camera and not saved:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import zipfile
 
 import numpy as np
@@ -12,11 +13,33 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from agent3d.api.app import create_app
+from agent3d.core.errors import A3DError
 from agent3d.core.runtime import Runtime
 from agent3d.plugins import photos
 from agent3d.plugins.agent.capture import image_path
 from agent3d.plugins.agent.tools import call_tool
 from agent3d.plugins.photos import picture
+
+
+@pytest.fixture
+def run(run):
+    """Los servidores de CI de Windows no tienen OpenGL: allí se saltan las que miran el dibujo. Fuera de ahí, no poder dibujar es un fallo."""
+    def _run(name: str, /, actor: str = "human", **params):
+        try:
+            return run(name, actor, **params)
+        except AssertionError as e:
+            if os.environ.get("CI") and "render_failed" in str(e):
+                pytest.skip("sin OpenGL en CI")
+            raise
+    return _run
+
+
+@pytest.fixture
+def painted(monkeypatch) -> None:
+    """Un dibujo cualquiera en vez del de verdad, para lo que no mira la imagen."""
+    monkeypatch.setattr("agent3d.plugins.agent.capture.render", lambda doc, store, cam, w, h, *_: np.full((h, w, 3), 200, np.uint8))
+    monkeypatch.setattr(picture, "model", lambda doc, store, cam, w, h: (Image.new("RGB", (w, h), "#808080"), Image.new("L", (w, h), 255)))
+
 
 CAMERA = {"position": [0, -400, 0], "target": [0, 0, 0], "fov": 30}
 BLOCK = 'forgedown 1\npart "Bloque" {\n  material pla\n  param ancho = 80 mm in 20..120\n  cuerpo = add box [ancho, 20, 40] mm at [0, 0, -20]\n}'
@@ -155,7 +178,7 @@ def test_the_permission_stays_on_this_computer(rt, run, block, tmp_path) -> None
 # --- Guardar y abrir ------------------------------------------------------------------------------
 
 
-def test_photo_camera_scale_and_review_survive_saving_and_opening(rt, run, block) -> None:
+def test_photo_camera_scale_and_review_survive_saving_and_opening(rt, run, block, painted) -> None:
     _, pid = block
     run("photos.set", photo=pid, camera=CAMERA, points=[[0.25, 0.5], [0.75, 0.5]], mm=100)
     run("photos.allow", photo=pid, allow=True)
@@ -269,6 +292,15 @@ def test_a_piece_the_colour_of_the_background_still_has_its_outline(rt, run, blo
     assert (np.abs(im - picture.LINE).max(axis=2) < 60).sum() > 200
 
 
+def test_without_graphics_the_photo_is_still_seen_and_the_way_out_is_said(rt, run, block, monkeypatch) -> None:
+    def broken(*_):
+        raise A3DError("render_failed", "No se pudo dibujar la imagen sin navegador.", status=500)
+    monkeypatch.setattr(picture, "model", broken)
+    got = rt.bus.execute("photos.look", {"photo": block[1]})
+    assert got.error["code"] == "render_failed" and "agent.look" in got.error["hint"]
+    assert run("photos.look", photo=block[1], mode="photo")["image"]
+
+
 def test_looking_away_or_at_nothing_is_said(rt, run, block) -> None:
     part, pid = block
     assert "no se ve ninguna pieza" in run("photos.look", photo=pid, camera={"position": [0, -400, 0], "target": [0, -900, 0]})["note"]
@@ -281,7 +313,7 @@ def test_looking_away_or_at_nothing_is_said(rt, run, block) -> None:
 # --- Comparación final ----------------------------------------------------------------------------
 
 
-def test_the_ai_is_reminded_until_it_compares_the_model_as_it_is_now(rt, run, block) -> None:
+def test_the_ai_is_reminded_until_it_compares_the_model_as_it_is_now(rt, run, block, painted) -> None:
     part, pid = block
     assert "photos_to_compare" not in run("agent.look", actor="agent"), "sin permiso para verla no se le pide nada"
     run("photos.allow", photo=pid, allow=True)
