@@ -1,0 +1,12 @@
+forgedown 1
+part "Asa que cambia de grosor" {
+  material petg
+  param largo = 110 mm in 90..140 "Entre apoyos"
+  param alto  = 40 mm in 30..60 "Altura"
+  param medio = 22 mm in 16..26 "Ancho en el centro"
+
+  pies = add cylinder d 24 mm h 5 mm at [[0, 0, 0], [largo, 0, 0]]
+  asa  = add strand oval wide [14 mm, medio, 14 mm] thick [10, 14, 10] mm through [[0, 0, 2 mm], [largo/2, 0, alto], [largo, 0, 2 mm]]
+  // Se atornilla desde detrás de la tapa
+  taladros = hole M4 tap at [[0, 0, 0], [largo, 0, 0]] dir z depth 12 mm
+}

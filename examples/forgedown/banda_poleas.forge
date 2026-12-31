@@ -1,0 +1,29 @@
+forgedown 1
+assembly "Banda entre dos poleas" {
+  material aluminum
+  param sep    = 100 mm in 70..160 "Distancia entre ejes"
+  param grande = 40 mm in 30..60 "Polea grande"
+  param chica  = 20 mm in 15..30 "Polea chica"
+
+  piece base "Base" {
+    placa = add box [sep + 60 mm, 40, 5 mm] mm at [sep/2, 0, 0]
+    ejes  = add cylinder d 8 mm h 20 mm on placa.top at [[-sep/2, 0], [sep/2, 0]]
+  }
+  piece motriz "Polea motriz" {
+    rueda = add cylinder d grande h 12 mm at [0, 0, 0]
+    eje   = hole 8.4 mm on rueda.top
+  }
+  piece loca "Polea loca" {
+    rueda = add cylinder d chica h 12 mm at [0, 0, 0]
+    eje   = hole 8.4 mm on rueda.top
+  }
+  piece banda "Banda" {
+    material rubber
+    color "#1f2328"
+    cinta = add strand flat wide 10 mm thick 2 mm through [around(motriz.rueda.side), around(loca.rueda.side)] closed
+  }
+
+  place base at [0, 0, 0]
+  place motriz at [0, 0, 7] mm
+  place loca at [sep, 0, 7 mm]
+}

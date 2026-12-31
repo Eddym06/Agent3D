@@ -37,10 +37,11 @@
 
 **Hecho (25-12-2026):** búsqueda de fallos con diseños al azar (`tests/forge/fuzz.py`). Las últimas 2800, sin fallos; antes salieron cuatro, corregidos: radio de esquina negativo aceptado, `draft` que pasaba de la punta, `hollow` con paredes cruzadas y una pared esculpida fina que se doblaba al aligerar la malla.
 
+**Hecho (31-12-2026):** piezas largas (`strand`): once perfiles o un dibujo, por una curva suave, abierta o cerrada, con medidas que cambian; de una pieza a otra y alrededor de poleas.
+
 ## Lo siguiente, en orden
 | | Qué | Se da por bueno si |
 |---|---|---|
-| 2 | Recorridos que no son una línea: curvas de Bézier o por puntos de paso (las transiciones entre varios contornos ya están) | Un codo que se estrecha y un asa de sección variable |
 | 3 | Biblioteca: imprimir y medir los componentes, y calcular con `fea` los que cargan | Montados de verdad, con sus holguras ajustadas |
 | 4 | Más reglas `must`: pared mínima y resistencia, con los cálculos que Agent3D ya tiene | Un borrador se dice borrador |
 | 5 | **Datos de fuera**: pasar el texto de un SVG o DXF al diseño por `forge.create`/`forge.edit` sin que quede pegado en su texto | Un DXF grande se cambia sin tocar el diseño |

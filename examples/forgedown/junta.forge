@@ -1,0 +1,17 @@
+forgedown 1
+part "Junta de tapa con labio" {
+  material rubber
+  color "#2b2f36"
+  param largo = 80 mm in 60..140 "Largo"
+  param ancho = 50 mm in 45..100 "Ancho"
+  param labio = 2 mm in 1..3 "Labio"
+
+  // El perfil: una base con labio y un hueco para que ceda. Su [0, 0] va por el recorrido
+  base   = rect [6, 4] mm r 1 mm
+  punta  = capsule length 4 mm + 2*labio width 2 mm at [0, 2] mm turn 90 deg
+  lleno  = join base punta
+  hueco  = circle d 1.6 mm
+  perfil = minus lleno hueco
+
+  junta  = add strand profile perfil up z through [[0, 0, 0], [largo, 0, 0], [largo, ancho, 0], [0, ancho, 0]] bend 14 mm closed
+}

@@ -625,7 +625,7 @@ def aimed(route: Route, wide: bool, up: np.ndarray | None, edge: bool, twist: np
         turn = 2 * math.pi / fold
         rest = (off + turn / 2) % turn - turn / 2
         if strict and abs(rest) > math.radians(30):
-            raise Wrong(f"al cerrarse, la torsión deja los dos extremos {mm(abs(math.degrees(rest)))}° girados uno respecto del otro.", f"En un recorrido cerrado, `twist` va de {mm(math.degrees(turn))} en {mm(math.degrees(turn))} deg.")
+            raise Wrong(f"al cerrarse, la torsión deja los dos extremos {mm(abs(math.degrees(rest)))}° girados uno respecto del otro.", f"En un recorrido cerrado, `twist` es un múltiplo de {mm(math.degrees(turn))} deg.")
         phi = phi - rest * s / total
     i = 0
     for x in route.tracks:

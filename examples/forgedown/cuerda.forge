@@ -1,0 +1,9 @@
+forgedown 1
+part "Cuerda de tres cabos" {
+  material nylon
+  color "#d8c9a3"
+  param d    = 8 mm in 4..12 "Diámetro"
+  param paso = 28 mm in 24..45 "Avance en una vuelta"
+
+  cuerda = add strand rope d d strands 3 pitch paso through [[0, 0, 0], [50, 30, 10], [110, 10, 40], [160, 50, 30]] mm
+}

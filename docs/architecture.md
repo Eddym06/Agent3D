@@ -17,6 +17,7 @@
 ## Varias IA a la vez
 - Quien llama va en `by` y viaja con cada cambio, evento y trabajo. Sin equipo está vacío.
 - Un comando `edit` calcula sobre una copia **sin bloquear** y se guarda después; si el proyecto cambió, se junta o se repite. Por eso no debe tener efectos fuera de `ctx.doc`: puede ejecutarse más de una vez. Sus `ctx.emit` salen solo si se guarda.
+- `rt.bus.finish` guarda lo que un plugin quiere rehacer en el mismo paso, tras calcular el cambio y antes de guardarlo. Lo usa ForgeDown para que una manguera siga a la pieza que se movió.
 - Un comando que no edita pero tarda lleva `blocking=True`: tampoco bloquea.
 - `Runtime.save` es el único sitio donde cambia el documento. Un plugin añade una comprobación en `app.guards`; el equipo (`plugins/team`) es una de ellas.
 

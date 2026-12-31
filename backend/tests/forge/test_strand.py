@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+
 from agent3d.core.errors import A3DError
 from agent3d.plugins.cables.path import curve
 from agent3d.plugins.forge import engine, helping
@@ -142,12 +143,12 @@ def test_sizes_change_along_the_way():
     mouth = one("tube d [18, 12, 12] mm wall 2 mm through [[0, 0, 0], [20, 0, 0], [80, 0, 0]] mm")
     box = mouth.body.shape.bounding_box()
     assert box.size.Z == pytest.approx(18, abs=0.01)
-    assert "3 medidas" in refused(f"round d [4, 3, 2] mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0], [99, 0, 0]] mm")[0]
+    assert "3 medidas" in refused("round d [4, 3, 2] mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0], [99, 0, 0]] mm")[0]
 
 
 def test_a_ribbon_bends_the_easy_way_unless_told():
     flat = one(f"flat wide 20 mm thick 2 mm {BOW}").body.shape.bounding_box()
-    edge = one(f"flat wide 20 mm thick 2 mm edge through [[0, 0, 0], [40, 0, 15], [80, 0, 0]] mm").body.shape.bounding_box()
+    edge = one("flat wide 20 mm thick 2 mm edge through [[0, 0, 0], [40, 0, 15], [80, 0, 0]] mm").body.shape.bounding_box()
     assert flat.size.Y == pytest.approx(20, abs=0.01) and edge.size.Y == pytest.approx(2, abs=0.01)
     up = one("flat wide 20 mm thick 2 mm up y through [[0, 0, 0], [80, 0, 0]] mm").body.shape.bounding_box()
     assert up.size.Y == pytest.approx(2, abs=0.01)

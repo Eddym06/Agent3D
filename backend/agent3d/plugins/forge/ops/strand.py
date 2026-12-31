@@ -292,7 +292,7 @@ def _sizes(route: Route, p: Profile, items: int) -> Callable[[np.ndarray], Dims]
             made[name] = lambda s, v=values[0]: np.full(len(np.atleast_1d(s)), v)
             continue
         if len(values) not in ((items,) if route.closed else (2, items)):
-            raise Wrong(f"«{name}» da {len(values)} medidas y el recorrido tiene {items} puntos.", "Da una sola, una por punto" + ("." if route.closed else ", o dos: la del principio y la del final."))
+            raise Wrong(f"«{name}» da {len(values)} medidas y el recorrido tiene {items} puntos.", "Da una sola o una por punto." if route.closed else "Da una sola, una por punto, o dos: la del principio y la del final.")
         made[name] = steps(route, np.array(values))
     return lambda s: {k: np.asarray(f(np.atleast_1d(s)), float) for k, f in made.items()}
 
@@ -357,9 +357,11 @@ def strand(a: Any, h: float, k: int) -> Drawn:
     if a.length is not None and not a.hang:
         _, pull = fitted(lay, a.length)
         if plan.closed and not any(not x.free for x in plan.items):
-            notes.append(f"Para medir {mm(a.length)} mm, el recorrido se ha hecho un {mm(abs(pull - 1) * 100)} % más {'grande' if pull > 1 else 'pequeño'}: ya no pasa justo por los puntos dados.")
+            much = mm(abs(pull - 1) * 100)
+            notes.append(f"Para medir {mm(a.length)} mm, el recorrido es un {much} % más grande: ya no pasa justo por los puntos dados." if pull > 1 else
+                         f"Para medir {mm(a.length)} mm, el recorrido es un {much} % más pequeño: ya no pasa justo por los puntos dados.")
         elif abs(pull - 1) > 1e-6 and any(x.free for x in plan.items):
-            notes.append(f"Para medir {mm(a.length)} mm, los puntos intermedios se han {'separado' if pull > 1 else 'acercado'}: la curva solo pasa justo por los extremos.")
+            notes.append(f"Para medir {mm(a.length)} mm, la curva se ha movido: ya solo pasa justo por los extremos.")
     route = lay(pull, True)
     for _ in range(3):  # Un perfil que no es simétrico: se mira qué lado queda contra la polea y se vuelve a trazar
         inner = _inward(route, rim) if any(isinstance(x, Wheel) for x in plan.items) else None
@@ -378,7 +380,7 @@ def strand(a: Any, h: float, k: int) -> Drawn:
         raise Wrong("ese recorrido no da un sólido sano.", "Suaviza el recorrido: menos puntos, más separados, o un cambio de medida más gradual.")
     tight = route.tightest()
     facts = {"length_mm": round(route.length, 3), "min_radius_mm": round(tight[0], 3) if tight else None, **({"min_radius_at": [round(float(v), 2) for v in tight[1]]} if tight else {}),
-             "closed": plan.closed, "strain": round(_strain(route, outline), 6)}
+             "closed": plan.closed, "strain": 0.0 if p.kind == "rope" else round(_strain(route, outline), 6)}  # Los cabos de una cuerda resbalan al doblarla
     if a.hang:
         facts["draft"] = True
         notes.append("La caída es aproximada: cuelga como un hilo sin rigidez, y no cambia si se mueve. Tómala como borrador.")
