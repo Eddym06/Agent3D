@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from agent3d.plugins.forge import designs
+from agent3d.plugins.forge import designs, sets
 
 BAR = """forgedown 1
 part "Barra" {
@@ -236,4 +236,7 @@ assembly "Dos brazos" {
 def test_crossing_another_piece_is_said_when_it_is_dropped(hose):
     got = hose.run("forge.glimpse", part=hose.part, route={"points": [{"keep": 0}, {"at": [60, 0, 60]}, {"at": [120, 0, 20]}, {"at": [180, 0, 60]}, {"keep": 2}]})
     res = hose.rt.bus.execute("forge.edit", {"part": hose.part, **got["change"]}, actor="human")
-    assert not res.ok and "se cortan" in res.error["message"]
+    assert res.ok and "se cortan" in res.result["overlaps"][0]["error"] and res.result["incomplete"], "se guarda y se marca, como cualquier choque al editar"
+    assert next(iter(sets(hose.rt.project.document).values()))["pending"]["overlaps"]
+    hose.run("project.undo")
+    assert "pending" not in next(iter(sets(hose.rt.project.document).values()))
