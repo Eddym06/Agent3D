@@ -55,18 +55,21 @@ def _solid(e: Engine, step: str, a: Any, shape: Entry, mode: str) -> str:
         if not sound(drawn.shape):
             raise Wrong("esa forma no da un sólido sano.", "Revisa las medidas y el orden de los puntos.")
         bodies.append(e.named(step, drawn, k * long if has_h else 0.0, m))
+        if drawn.route is not None:
+            e.route = drawn.route
+    e.notes += [f"«{step}»: {x}" for x in drawn.notes]
     tool = e.merge(e.many(step, bodies))
     change = e.apply(step, mode, tool)
     if mode == "cut" and high is not None and not e.body.mesh and -change < 0.25 * tool.volume:  # Que un corte asome por fuera es normal; que casi no toque, un error
         e.notes.append(f"«{step}»: solo el {math.floor(-100 * change / tool.volume)} % de lo que se quita cae dentro de la pieza.")
-    return f"{ {'add': 'Suma', 'cut': 'Quita', 'keep': 'Deja solo'}[mode]}: {NAMES.get(shape.name, shape.name)}" + (TIMES.format(len(bodies)) if len(bodies) > 1 else "")
+    return f"{ {'add': 'Suma', 'cut': 'Quita', 'keep': 'Deja solo'}[mode]}: {NAMES.get(shape.name, shape.name)}{f" {drawn.said}" if drawn.said else ""}" + (TIMES.format(len(bodies)) if len(bodies) > 1 else "")
 
 
 MORE = [*PLACE, Field("center", "flag", "La mitad a cada lado de su base")]
 
 
 # Cómo se le cuenta cada forma a la persona. Una que no esté sale con el nombre del lenguaje.
-NAMES = {"box": "caja", "cylinder": "cilindro", "cone": "cono", "sphere": "esfera", "prism": "prisma", "slot": "ranura", "profile": "contorno", "revolve": "torneado", "loft": "transición", "ovals": "forma por óvalos", "text": "texto", "tube": "tubo", "sweep": "barrido", "coil": "muelle", "gear": "engranaje", "heightmap": "mapa de alturas", "thicken": "superficie con grosor", "screw": "tornillo", "nut": "tuerca", "washer": "arandela", "insert": "inserto"}
+NAMES = {"box": "caja", "cylinder": "cilindro", "cone": "cono", "sphere": "esfera", "prism": "prisma", "slot": "ranura", "profile": "contorno", "revolve": "torneado", "loft": "transición", "ovals": "forma por óvalos", "text": "texto", "tube": "tubo", "sweep": "barrido", "coil": "muelle", "strand": "pieza alargada", "gear": "engranaje", "heightmap": "mapa de alturas", "thicken": "superficie con grosor", "screw": "tornillo", "nut": "tuerca", "washer": "arandela", "insert": "inserto"}
 
 
 @op("add", "Suma una forma. La primera línea de una pieza es un add", MORE, "pie = add box [40, 60, 5] mm at [0, 0, 0]")

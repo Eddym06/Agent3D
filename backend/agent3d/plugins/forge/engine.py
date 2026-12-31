@@ -49,6 +49,9 @@ class Drawn:
     shape: Any
     segments: tuple[tuple[float, ...], ...] = ()
     names: Callable[[Any], tuple[str, ...]] | None = None
+    notes: tuple[str, ...] = ()
+    said: str = ""  # Lo que conviene contar de ella además de su nombre
+    route: dict[str, Any] | None = None  # Lo que mide su recorrido, si sigue uno
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,7 @@ class State:
     bought: str | None = None  # Identificador de la pieza comprada, si este paso la trae
     mounts: tuple[tuple[str, Any], ...] = ()  # Puntos de montaje que deja este paso
     copied: tuple[tuple[str, str, str], ...] = ()  # Patrones de agujeros que este paso tomó de otra pieza
+    route: dict[str, Any] | None = None  # Lo que mide el recorrido de una pieza alargada
 
 
 class Cache:
@@ -328,6 +332,8 @@ class Engine:
         self.tools: dict[str, tuple[Tool, ...]] = {}
         self.data: Any = None
         self.surface: Any = None
+        self.route: dict[str, Any] | None = None
+        self.anchors: Callable[[Any], Any] | None = None  # Busca una cara de otra pieza ya colocada, para un recorrido
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
         self.spoiled: set[str] = set()  # Lo que falló y lo que depende de ello: no se vuelve a avisar
@@ -743,6 +749,8 @@ class Engine:
             self.spoiled.add(x.name)  # Está bien escrito; si cabe o no, se sabrá cuando esté lo que falta
             return
         gear = self._record_gear(full, x.word, entry.name, a)
+        if entry.name == "strand":
+            self._settle(a, scope)
         extra: Any = ""
         if entry.name == "import" and getattr(a, "what", None) == "bought" and a.id:
             extra = _shape_key(self.bought_shape(a.id))
@@ -759,12 +767,12 @@ class Engine:
         self.trail.append(self.key)
         self.firm = self.firm and " at 0x" not in shown and "..." not in shown  # Con una dirección de memoria o un valor recortado, la clave solo vale en esta sesión
         before = self.body.volume
-        self.data = None
+        self.data = self.route = None
         if (hit := self.cache.get(self.key, self.firm)) is not None:
             self.body, self.tools = hit.body, dict(hit.tools)
             self.notes += hit.notes
             said = hit.said
-            self.data = hit.data
+            self.data, self.route = hit.data, hit.route
             self.surface = hit.surface
             if hit.bought is not None:
                 self.out.bought, self.locked = hit.bought, True
@@ -787,7 +795,7 @@ class Engine:
                 said = run(self, full, a, entry) if entry.group in ("shape", "mass") else run(self, full, a)
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
             state = State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
-                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full))
+                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full), self.route)
             self.cache.put(self.key, state)
             if self.firm:
                 builders.shelve(self.cache.shelf, self.key, state, time.perf_counter() - began)
@@ -802,7 +810,22 @@ class Engine:
             del record["volume_change_mm3"]  # Aún no hay malla que medir
         if self.data is not None:
             record["flat"] = self.data
+        if self.route is not None:
+            record["route"] = self.route
         self.out.steps.append(record)
+
+    def _settle(self, a: Any, scope: Scope) -> None:
+        """Cambia lo que nombra un recorrido por su sitio. Si nombra algo, ya dice dónde va la pieza."""
+        from .ops.strand_ref import scoped, settle
+
+        named = [x.text for x in a.through if isinstance(x, b.Ask) or isinstance(x, b.Round) and x.node is not None]
+        if named:
+            for k in ("on", "at", "dir", "turn", "lift"):
+                if getattr(a, k):
+                    raise Wrong(f"sobra «{k}»: su recorrido pasa por «{named[0]}», que ya dice dónde va.", f"Quita «{k}», o da todo el recorrido con puntos.")
+        if a.on is None and a.at is None:
+            a.at = ((0.0, 0.0, 0.0),)
+        a.through = settle(a.through, scoped(self, scope), np.linalg.inv(self.local))
 
     def _record_gear(self, full: str, word: str, entry_name: str, a: Any) -> GearOut | None:
         """Guarda las medidas y el sitio de un engranaje recto, corona o cremallera para poder engranarlo después."""

@@ -25,7 +25,7 @@ from typing import Any
 
 log = logging.getLogger("agent3d.forge")
 HERE = Path(__file__).resolve()
-SLOW = {"gear": 12.0, "thread": 10.0, "text": 8.0, "loft": 4.0, "coil": 8.0, "sweep": 4.0, "tube": 3.0, "round": 2.0, "hole": 2.0, "relief": 8.0, "insert": 6.0}  # En pasos sencillos
+SLOW = {"gear": 12.0, "thread": 10.0, "text": 8.0, "loft": 4.0, "coil": 8.0, "sweep": 4.0, "tube": 3.0, "strand": 6.0, "round": 2.0, "hole": 2.0, "relief": 8.0, "insert": 6.0}  # En pasos sencillos
 SCULPT = 60.0
 STEP = 0.012  # Segundos de un paso sencillo
 COLD, WARM = 2.5, 0.35  # Desde cuántos segundos de trabajo compensa, sin ayudantes abiertos y con ellos

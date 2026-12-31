@@ -45,6 +45,25 @@ class PlaneRef:
     name: str
 
 
+@dataclass(frozen=True)
+class Ask:
+    """Un sitio de un recorrido que se nombra: una cara, un agujero o un paso. El motor lo busca."""
+
+    node: Any
+    text: str
+
+
+@dataclass(frozen=True)
+class Round:
+    """Un cilindro que un recorrido rodea: por su cara, o por su centro y su radio."""
+
+    node: Any
+    at: tuple[float, ...] | None
+    radius: float | None
+    back: bool
+    text: str
+
+
 # --- Referencias ------------------------------------------------------------------------------------
 
 
@@ -106,6 +125,43 @@ def steps(node: Any, scope: Scope) -> tuple[str, ...] | None:
     if label:
         raise Wrong(f"aquí va un paso entero, no «{s.show(node)}».")
     return (full,)
+
+
+def first_name(node: Any) -> str | None:
+    while isinstance(node, (s.Attr, s.Index)):
+        node = node.of
+    return node.id if isinstance(node, s.Name) else None
+
+
+def route(node: Any, scope: Scope) -> tuple[Any, ...]:
+    """Por dónde pasa una pieza alargada: puntos, `Ask` y `Round`."""
+    if not isinstance(node, s.List):
+        return path(value(node, scope))
+    out: list[Any] = []
+    for t in node.items:
+        if isinstance(t, s.Call) and t.name == "around":
+            out.append(_round(t, scope, node.unit))
+        elif isinstance(t, (s.Attr, s.Index)) and not (isinstance(t, s.Index) and first_name(t) in scope.values) or isinstance(t, s.Name) and t.id not in scope.values:
+            out.append(Ask(t, s.show(t)))
+        else:
+            x = value(in_mm(replace(t, unit=node.unit) if isinstance(t, s.List) and t.unit is None and node.unit else t), scope)
+            out += [point(p) for p in x] if isinstance(x, list) and x and isinstance(x[0], list) else [point(x)]
+    if not 2 <= len(out) <= 100:
+        raise Wrong("un recorrido lleva de 2 a 100 puntos.", "Ejemplo: through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm")
+    return tuple(out)
+
+
+def _round(call: s.Call, scope: Scope, unit: str | None) -> Round:
+    args, text = list(call.args), s.show(call.args[0]) if call.args else ""
+    back = bool(args) and isinstance(args[-1], s.Name) and args[-1].id == "back"
+    args = args[:-1] if back else args
+    how = "Escribe around(polea.rueda.side), around([x, y, z] mm, 10 mm), o con «, back» para pasar por fuera, como un tensor."
+    if len(args) == 1 and isinstance(args[0], (s.Attr, s.Index, s.Name)):
+        return Round(args[0], None, None, back, text)
+    if len(args) == 2:
+        at = replace(args[0], unit=unit) if isinstance(args[0], s.List) and args[0].unit is None and unit else args[0]
+        return Round(None, point(value(in_mm(at), scope)), size(value(args[1], scope)), back, text)
+    raise Wrong("around lleva la cara redonda de una polea, o un centro y un radio.", how)
 
 
 def _path(node: Any, scope: Scope, what: str) -> tuple[str, list[str]]:
@@ -205,6 +261,13 @@ def widths(x: Any) -> tuple[float, ...]:
     if not 1 <= len(rows) <= 100:
         raise Wrong("aquí va un diámetro o de 2 a 100 en una lista.")
     return tuple(size(v) for v in rows)
+
+
+def angles(x: Any) -> tuple[float, ...]:
+    rows = x if isinstance(x, list) else [x]
+    if not 1 <= len(rows) <= 100:
+        raise Wrong("aquí va un ángulo o una lista de ángulos.")
+    return tuple(angle(v) for v in rows)
 
 
 def shares(x: Any) -> tuple[float, ...]:
@@ -391,10 +454,10 @@ def content(x: Any) -> str:
 CONVERT: dict[str, Callable[[Any], Any]] = {
     "length": length, "size": size, "angle": angle, "number": number, "count": count, "text": text, "content": content, "screw": screw, "bore": bore, "point": point, "vector": point, "place": place,
     "direction": direction, "outline": outline, "path": path, "spot": spot, "contour": contour,
-    "guides": guides, "levels": levels, "heights": heights, "widths": widths, "shares": shares, "ovals": ovals,
+    "guides": guides, "levels": levels, "heights": heights, "widths": widths, "angles": angles, "shares": shares, "ovals": ovals,
     "sizes2": lambda x: tuple(size(v) for v in _list(x, (2,), "[x, y]")), "sizes3": lambda x: tuple(size(v) for v in _list(x, (3,), "[x, y, z]")),
 }
-SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours,
+SYMBOLS: dict[str, Callable[[Any, Scope], Any]] = {"faces": faces, "face": faces, "edges": edges, "steps": steps, "relations": parse_relations, "contours": _contours, "route": route,
                                                     "piece": piece, "mount": mount}
 LISTED = {"point", "vector", "place", "sizes2", "sizes3", "spot", "widths", "outline", "path"}  # Aquí un número sin unidad son milímetros, si va en una lista
 DRAW_KINDS_NAMED = ("drawing", "contour", "contours", "surface", "spot", "word", "screw", "bore", "text", "content", "seat", "plane", "direction", "piece", "mount")
@@ -461,6 +524,8 @@ def convert(f: Field, node: Any, scope: Scope) -> Any:
             return scope.drawings[node.id]
         if node.id in scope.skipped:
             raise Wrong(f"«{node.id}» no se ha hecho: su condición «when» no se cumple.", "Pon la misma condición a los pasos que dependen de él.")
+    if f.kind == "word" and isinstance(node, s.Name) and node.id in f.words:
+        return node.id  # Aunque haya una medida que se llame igual
     if f.kind in LISTED:
         node = in_mm(node)
     x = value(node, scope, words=f.kind in ("word", "screw", "bore", "text", "content"))
