@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from build123d import CenterOf
 
 from agent3d.core.errors import A3DError
 from agent3d.plugins.cables.path import curve
@@ -299,9 +300,12 @@ def test_tubes_sweeps_and_coils_give_the_same_shape(name):
     box = b.shape.bounding_box()
     assert [b.volume, b.shape.area] == pytest.approx([old["volume"], old["area"]], rel=1e-8)
     assert np.allclose([*box.min, *box.max], [*old["low"], *old["high"]], atol=1e-5)
-    now = sorted([sorted(n.split("|")[1] for n in root.names), [round(x, 5) for x in root.center]] for root in b.roots)
-    assert [x[0] for x in now] == [x[0] for x in old["faces"]]
-    assert np.allclose([x[1] for x in now], [x[1] for x in old["faces"]], atol=1e-4)
+    assert sorted(sorted(n.split("|")[1] for n in root.names) for root in b.roots) == sorted(old["names"])
+    # El centro de masa de cada cara: el punto que da `center` cae en la costura, y cada sistema la pone en un lado
+    now = [[*f.center(CenterOf.MASS), f.area] for f in b.shape.faces()]
+    assert len(now) == len(old["faces"])
+    for center, area in old["faces"]:
+        assert min(np.abs(np.array(f) - [*center, area]).max() for f in now) < 1e-4
 
 
 def test_cables_follow_the_same_curve():
