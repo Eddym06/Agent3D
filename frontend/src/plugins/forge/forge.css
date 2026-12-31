@@ -66,3 +66,22 @@
 .forge-plus svg { position: static; box-sizing: content-box; width: 10px; height: 10px; padding: 2px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface); }
 .forge-area[data-drag] .forge-plus { opacity: 0; }
 @media (pointer: coarse) { .forge-point, .forge-plus { width: 44px; height: 44px; margin: -22px 0 0 -22px; } .forge-kinds button { min-height: 44px; } .forge-link { min-height: 44px; } }
+
+.forge-unfinished { position: absolute; left: 50%; top: 14px; z-index: 6; display: grid; width: max-content; max-width: min(420px, calc(100% - 24px)); max-height: min(60%, 460px); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); translate: -50%; }
+:has(.tree-focus) .forge-unfinished { top: 58px; }
+.forge-unfinished-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer; }
+.forge-unfinished-head svg:first-child { color: var(--warn); }
+.forge-unfinished-head b { font-weight: 600; }
+.forge-unfinished-head span { color: var(--text-muted); }
+.forge-unfinished-head svg:last-child { margin-left: auto; transition: rotate var(--dur-tap); }
+.forge-unfinished[data-open] .forge-unfinished-head svg:last-child { rotate: 180deg; }
+.forge-unfinished-body { overflow: auto; display: grid; gap: 10px; padding: 2px 14px 14px; text-wrap: pretty; }
+.forge-unfinished-body h4 { margin: 8px 0 4px; font-size: 13px; font-weight: 500; }
+.forge-unfinished-body ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.forge-unfinished-body li { display: grid; gap: 1px; }
+.forge-unfinished-body b { font-weight: 500; }
+.forge-unfinished-body li > b::first-letter, .forge-unfinished-body li > span::first-letter { text-transform: uppercase; }
+.forge-unfinished-body small { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
+.forge-unfinished-body li button { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
+.forge-unfinished-body li button:hover { text-decoration: underline; }
+@media (pointer: coarse) { .forge-unfinished-head, .forge-unfinished-body li button { min-height: 44px; } }

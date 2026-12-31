@@ -25,7 +25,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from ..motion.kinematics import matrix_pose
-from . import advice, assemblies, builders, engine, follow, margins, reroute, syntax
+from . import advice, assemblies, builders, engine, follow, margins, reroute, syntax, unfinished
 from .clay import meshbody
 from .evaluate import Wrong, close
 from .helping import overview, topic
@@ -51,6 +51,7 @@ def setup(rt: Runtime) -> None:
             _last.pop(rt, None)
 
     rt.hub.listen(clean)
+    rt.bus.after.append(lambda spec, params, result, actor, by, seen: unfinished.warn(rt.project.document, spec, params, result))
     engine.CACHE.shelf = rt.shelf
     rt.bus.finish.append(lambda ctx, base, result: follow.follow(ctx, base, result, _again, _store, designs, sets, _keep))
 
@@ -127,9 +128,9 @@ def _shop(ctx: Context, table: dict[str, str], used: dict[str, str], name: str) 
 
 
 def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any] | None = None, quick: bool = False, bought: dict[str, str] | None = None,
-          used: dict[str, str] | None = None, travels: bool = True, shifted: follow.Shifts | None = None, overlaps: bool = True) -> engine.Result | engine.AssemblyResult:
+          used: dict[str, str] | None = None, travels: bool = True, shifted: follow.Shifts | None = None, overlaps: bool = True, partial: bool = False) -> engine.Result | engine.AssemblyResult:
     table, seen = bought or {}, used if used is not None else {}
-    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name), travels=travels, shifted=shifted, overlaps=overlaps)
+    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name), travels=travels, shifted=shifted, overlaps=overlaps, partial=partial)
     for said in (out.settings, *(x.settings for x in getattr(out, "pieces", []))):
         if (how := said.get("supply")) and how not in SUPPLY:
             raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
@@ -142,7 +143,7 @@ def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any
 
 def _again(ctx: Context, mine: dict[str, Any], shifted: follow.Shifts) -> engine.AssemblyResult:
     """El mismo conjunto con lo que se movió a mano donde está, para lo que va de unas piezas a otras."""
-    r = _make(ctx, mine["source"], None, bought=_bought(ctx, mine), travels=False, shifted=shifted)
+    r = _make(ctx, mine["source"], None, bought=_bought(ctx, mine), travels=False, shifted=shifted, partial=True)
     assert isinstance(r, engine.AssemblyResult)
     return r
 
@@ -209,7 +210,7 @@ def _read_set(ctx: Context, mine: dict[str, Any]) -> tuple[engine.Result | engin
     key = (id(ctx.project), mine["source"], sorted((k, v.tobytes()) for k, v in shifted.items()), mine.get("original"), sorted(_bought(ctx, mine).items()), [(m.id, m.name, m.density) for m in ctx.doc.materials.values()])
     if (kept := _last.get(ctx.app)) and kept[0] == key and all(ctx.geometry.has(g.id) for g in kept[2].values()):
         return kept[1], kept[2]
-    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False, shifted=shifted)
+    r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False, shifted=shifted, partial=True)
     if not isinstance(r, engine.AssemblyResult):
         return r, {}
     shapes = _shapes(ctx, r)
@@ -294,10 +295,10 @@ class CreateParams(Params):
 def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     """Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge.learn. Queda suelta en el
     origen: colócala con parts.move y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema
-    assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Para formas orgánicas (mangos, figuras),
+    assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Si alguna falla, salen las demás y `failed` da todos los errores: corrígelos con forge.edit, sin crearlo otra vez. Para formas orgánicas (mangos, figuras),
     tema sculpt: salen como malla."""
     used: dict[str, str] = {}
-    r = _make(ctx, p.source, None, used=used, travels=p.travels)
+    r = _make(ctx, p.source, None, used=used, travels=p.travels, partial=True)
     if isinstance(r, engine.AssemblyResult):
         shapes = _shapes(ctx, r)
         if p.preview:
@@ -415,8 +416,15 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
     out: dict[str, Any] = {"part": p.part, "name": part.name, "source": mine["source"], "in_sync": part.geometry == mine["geometry"]}
     if isinstance(r, engine.AssemblyResult):
         # Las cifras y los pasos son los de esta pieza; las medidas y las reglas, las del conjunto.
-        one, ids_of = assemblies.piece_of(r, mine["piece"]), assemblies.members(designs(ctx.doc), mine["set"])
+        ids_of = assemblies.members(designs(ctx.doc), mine["set"])
         whole = assemblies.told(r, shapes, ids_of)
+        if mine["piece"] not in shapes:  # No sale con el texto de ahora: se cuenta su última forma buena
+            g = ctx.geometry.meta(mine["geometry"])
+            one = engine.PieceOut(mine["piece"], part.name, engine.Body(None), None)
+            whole["pieces"].append({"piece": one.name, "part": p.part, "size": [round(b - a, 3) for a, b in zip(g.bbox_min, g.bbox_max, strict=True)], "volume_mm3": round(g.volume, 2), "steps": []})
+            out["last_good_shape"] = " ".join(x["error"] for x in unfinished.reasons(r, one.name))[:600]
+        else:
+            one = assemblies.piece_of(r, mine["piece"])
         body, me = one.body, next(x for x in whole["pieces"] if x["piece"] == one.name)
         me["steps"] = [dict(x) for x in me["steps"]]  # Abajo se les añaden caras, y el cálculo guardado no se toca
         rest = {k: v for k, v in whole.items() if k not in ("size", "volume_mm3", "pieces", "skipped")}
@@ -432,7 +440,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
         out |= _told(r, ctx.geometry.meta(mine["geometry"]))
     for x in out["steps"]:
         x["faces"] = [n for n in body.labels(x["name"]) if not n.startswith(("[", "f_")) and n != "new"][:16]
-    if p.faces and out["in_sync"]:
+    if p.faces and out["in_sync"] and body.shape is not None:
         ids = {f: m.id for f, m in zip(body.shape.faces(), ctx.geometry.meta(mine["geometry"]).faces, strict=False)}
         table: dict[str, list[str]] = {}
         for root in body.roots:
@@ -471,7 +479,7 @@ class EditParams(PartParams):
 @command("forge.edit", "Cambiar un diseño", kind="edit", targets=lambda p: [p.part], examples=[{"part": "p_1a2b3c4d", "params": {"ancho": 50}}, {"part": "p_1a2b3c4d", "edits": [{"old": "round 2 mm", "new": "round 3 mm"}]}])
 def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     """Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a
-    sus caras. En un conjunto vale cualquiera de sus piezas y se rehacen todas: las de `piece` nuevo se crean y las que ya no salen se borran."""
+    sus caras. En un conjunto vale cualquiera de sus piezas y se rehacen todas: las de `piece` nuevo se crean, las que se quitan del texto se borran y la que falla conserva su última forma buena."""
     from ..retouch import _set, record
 
     part, mine = _mine(ctx, p.part)
@@ -497,13 +505,15 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         source = with_params(source, p.params)
     used: dict[str, str] = {}
     shifted = follow.unpack(sets(ctx.doc).get(mine.get("set", ""), {}))
-    r = _make(ctx, source, original, bought=None if p.refresh else _bought(ctx, mine), used=used, travels=p.travels, shifted=shifted)
+    r = _make(ctx, source, original, bought=None if p.refresh else _bought(ctx, mine), used=used, travels=p.travels, shifted=shifted, partial=True)
     assemblies.same_kind(bool(mine.get("set")), isinstance(r, engine.AssemblyResult))
     if isinstance(r, engine.AssemblyResult):
         sid, shapes, all_ = mine["set"], _shapes(ctx, r), designs(ctx.doc)
         old = assemblies.members(all_, sid)
         differ = {x.name for x in r.pieces if x.name not in old or ctx.doc.parts[old[x.name]].geometry != shapes[x.name].id or all_[old[x.name]]["at"] != matrix_pose(x.matrix).model_dump(mode="json")}
-        plan = {"name": r.name, "preview": p.preview, "added": [x.name for x in r.pieces if x.name not in old], "removed": [n for n in old if n not in shapes], "steps_reused": r.reused}
+        plan = {"name": r.name, "preview": p.preview, "added": [x.name for x in r.pieces if x.name not in old], "removed": [n for n in old if n not in shapes and not unfinished.held(n, r.lost)], "steps_reused": r.reused}
+        if waiting := [n for n in old if n not in shapes and unfinished.held(n, r.lost)]:
+            plan["kept_last_shape"] = waiting
         if p.preview:
             return _brief(plan | _whole(ctx, source, r, shapes, old), differ)
         fresh, kept, done = assemblies.edit(ctx, source, r, shapes, {k: v for k, v in all_.items() if v.get("set") == sid}, sid, sets(ctx.doc).get(sid, {}), _dress, _set)
@@ -544,7 +554,10 @@ def _routes(ctx: Context, part: Part, mine: dict[str, Any], r: engine.Result | e
 def routes(ctx: Context, p: PartParams) -> dict[str, Any]:
     """Por dónde pasa cada pieza larga de un diseño (strand), con su perfil y sus medidas, para moverla en el visor. La IA lo lee en el texto, con forge.read."""
     part, mine = _mine(ctx, p.part)
-    return {"routes": _routes(ctx, part, mine, _read_set(ctx, mine)[0], mine["source"])}
+    r = _read_set(ctx, mine)[0]
+    if isinstance(r, engine.AssemblyResult) and mine["piece"] not in {x.name for x in r.pieces}:
+        return {"routes": []}  # Con el texto de ahora no sale: no hay recorrido que mover
+    return {"routes": _routes(ctx, part, mine, r, mine["source"])}
 
 
 def _rerouted(ctx: Context, mine: dict[str, Any], change: reroute.RouteChange) -> dict[str, Any]:
@@ -580,7 +593,9 @@ def glimpse(ctx: Context, p: GlimpseParams) -> dict[str, Any]:
     change = _rerouted(ctx, mine, p.route) if p.route else {}
     source = with_params(_edited(change.get("source") or mine["source"], [Change(**x) for x in change.get("edits", [])]), {**change.get("params", {}), **p.params})
     r = _make(ctx, source, mine.get("original"), quick=True, bought=_bought(ctx, mine), shifted=follow.unpack(sets(ctx.doc).get(mine.get("set", ""), {})),
-              overlaps=p.route is None)  # Al arrastrar un punto, si se cortan se mira al soltarlo: tarda más que la propia pieza
+              overlaps=p.route is None, partial=True)  # Al arrastrar un punto, si se cortan se mira al soltarlo: tarda más que la propia pieza
+    if isinstance(r, engine.AssemblyResult) and unfinished.worse(r, sets(ctx.doc).get(mine.get("set") or "", {}).get("pending")):
+        raise engine.refused(r)  # Al arrastrar, la medida que rompe algo que salía no vale
     body = r.body if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"]).body
     if body.mesh:
         mesh = meshbody.mesh_data(body)[0]

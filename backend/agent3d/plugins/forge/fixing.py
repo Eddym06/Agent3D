@@ -238,6 +238,9 @@ class Lab:
             if exc.code == "bench_failed":
                 raise
             return exc.message
+        if self.told.get("incomplete"):  # Con esas medidas alguna pieza no sale: no sirve, aunque las demás sí
+            self.at = None
+            return str((self.told.get("failed") or self.told["overlaps"])[0]["error"])
         self.at, self.cheap = (dict(point), travels), {}
         for c in self.told.get("checks") or []:
             key = f"{c.get('piece', '')}|{c['rule']}"

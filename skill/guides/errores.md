@@ -48,7 +48,8 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | Código | Qué hacer |
 |---|---|
 | `forge_syntax` | El texto no se entiende. `details.lines` da la línea; mira esa operación con `forge(do="learn", topic=…)` |
-| `forge_failed` | Se entiende, pero esa pieza no se puede hacer. No se ha cambiado nada: corrige la línea de `details.lines` |
+| `forge_failed` | Se entiende, pero no sale ninguna pieza. No se ha cambiado nada: corrige las líneas de `details.lines` |
+| `incomplete` en la respuesta | No es un error: el conjunto se creó a medias. Corrige `failed` y `overlaps` con un solo forge.edit; lo de `omitted` sale solo |
 | `topic_unknown` | `hint` lista los temas que hay |
 | `design_drifted` | Alguien la retocó por otro lado. Cuéntalo antes de usar `drift` |
 

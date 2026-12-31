@@ -16,7 +16,7 @@ from ...core.bus import Context
 from ...core.errors import A3DError
 from ...core.models import Document
 from ..motion.kinematics import inverse, pose_matrix
-from . import assemblies
+from . import assemblies, unfinished
 
 Shifts = dict[str, np.ndarray]
 
@@ -55,12 +55,19 @@ def follow(ctx: Context, base: Document, result: Any, make: Callable[..., Any], 
             names = ", ".join(f"«{ctx.doc.parts[ids[n]].name}»" for n in routes)
             warnings.append(f"{names} conserva su forma de antes: no puede seguir a lo que se movió. {e.message}")
             continue
+        if not (made := {x.name: x for x in r.pieces}).keys() & set(routes):
+            names = ", ".join(f"«{ctx.doc.parts[ids[n]].name}»" for n in routes)
+            warnings.append(f"{names} conserva su forma de antes: no puede seguir a lo que se movió. {unfinished.reasons(r, routes[0])[0]['error']}")
+            continue
         for name in routes:
             pid, part = ids[name], ctx.doc.parts[ids[name]]
+            if name not in made:
+                warnings.append(f"«{part.name}» conserva su forma de antes: no puede seguir a lo que se movió. {unfinished.reasons(r, name)[0]['error']}")
+                continue
             if part.geometry != all_[pid]["geometry"]:
                 warnings.append(f"«{part.name}» se retocó por otro lado y no sigue a lo que se movió. Con forge.edit y drift se pone al día.")
                 continue
-            piece = assemblies.piece_of(r, name)
+            piece = made[name]
             if (g := store(ctx, piece.body, piece.label)).id != part.geometry:
                 _set(ctx, pid, ctx.geometry.meta(part.geometry), g)
                 all_[pid] = {**all_[pid], "geometry": g.id}

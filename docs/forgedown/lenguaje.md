@@ -420,7 +420,15 @@ Las **medidas comunes** (`param`, `let`, `must`, `material`, `color`, `finish`, 
 | `place p on otra.cara at [x, y] [turn a] [lift l] [as nombre]` | Apoyada en una cara plana de otra pieza. `at [x, y]` cuenta desde el centro de esa cara en los ejes del conjunto; `at [x, y, z]` es un punto del conjunto que se lleva al plano. |
 | `place p on axis otra.cara at [x, y, z] [turn a] [lift l] [flip]` | Empieza donde empieza esa cara y su Z se alinea con el eje de una cara cilíndrica, cónica o toroidal de otra pieza. `at [x, y, z]` elige un punto del conjunto sobre ese eje; `lift` la desliza por él y `flip` la pone al revés. |
 
-Si dos piezas se meten una en otra, el conjunto se niega: dice cuáles y cuánto se solapan. Tocar una cara no es cortarse.
+Si dos piezas se meten una en otra, se crean las dos y el choque queda pendiente: `overlaps` dice cuáles y cuánto se solapan. Tocar una cara no es cortarse.
+
+**Un conjunto a medias.** Un fallo no tumba lo demás. `forge.create` y `forge.edit` crean las piezas que salen y devuelven juntos todos los errores:
+- `failed`: qué falla, en qué línea, por qué y cómo se arregla.
+- `omitted`: lo que solo esperaba a algo que falló (una pieza apoyada en ella, una unión, una regla de todo el conjunto). No cuenta como otro error.
+- `overlaps`: parejas de piezas buenas que se cortan.
+- `kept_last_shape`: al editar, las piezas que ahora fallan y conservan su última forma buena. Solo se borra una pieza que se quita del texto.
+
+Mientras quede algo, el conjunto está incompleto: se ve en la pantalla, y exportar, imprimir o simular lo avisa. Si no sale ninguna pieza o el texto no se entiende, no cambia nada. En un conjunto de la biblioteca, un fallo deja fuera ese componente entero.
 
 **Repetir una pieza.** Una pieza declarada una vez se coloca varias veces: `at` admite una lista de puntos o `row`, `grid` o `ring`. Las copias se numeran desde 0, como las de un taladro repetido y también si solo hay una, y se llaman `pata[0]`, `pata[1]`…; con `as nombre` se les da un nombre propio (con varios puntos, `nombre[0]`…). `turn` puede ser un ángulo para todas o una lista con uno por copia. La geometría se calcula una sola vez y todas las copias la comparten. Cada copia tiene su sitio, sus caras y sus uniones: `joint fija = fixed base pata[0]`, `fit encaje = pata[0].cuerpo.side in …`. Con el nombre del grupo vale para todas: `joint fija = fixed base pata` da `fija[0]`, `fija[1]`…, así que el número de copias puede ser una medida; dos grupos se unen por parejas y tienen que tener las mismas copias. Añadir una copia al final no cambia el nombre de las demás. Se niegan dos copias con el mismo nombre y las copias que se cortan.
 

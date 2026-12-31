@@ -16,7 +16,7 @@ from ...core.models import Coupling, Document, Geometry, Group, Joint, Limits, P
 from ...core.project import new_id
 from ..motion.joints import refresh_values
 from ..motion.kinematics import inverse, matrix_pose, pose_matrix
-from . import advice, engine
+from . import advice, engine, unfinished
 from .margins import rules  # noqa: F401
 
 
@@ -26,7 +26,11 @@ def members(mine: dict[str, dict[str, Any]], sid: str) -> dict[str, str]:
 
 
 def piece_of(r: engine.AssemblyResult, name: str) -> engine.PieceOut:
-    return next(p for p in r.pieces if p.name == name)
+    if found := next((p for p in r.pieces if p.name == name), None):
+        return found
+    why = unfinished.reasons(r, name)
+    raise A3DError("piece_failed", f"«{name}» no sale con el texto de ahora: el proyecto conserva su última forma buena.", status=409,
+                   hint=" ".join(x["error"] for x in why)[:600] or "Arregla antes lo que falló en el conjunto.", details={"failed": r.failed[:20]})
 
 
 def _outer(r: engine.AssemblyResult) -> np.ndarray:
@@ -57,7 +61,7 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
     said = [{k: v for k, v in {"name": j.name, "type": j.type, "parent": j.parent, "child": j.child,
                                 "limits": list(j.limits) if j.limits else None, "limits2": list(j.limits2) if j.limits2 else None,
                                 "motor": j.motor.model_dump(exclude_none=True) if j.motor else None}.items() if v is not None} for j in r.joints]
-    out: dict[str, Any] = {"size": [round(float(v), 3) for v in size], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
+    out: dict[str, Any] = {**unfinished.told(r), "size": [round(float(v), 3) for v in size], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
                            "joints": said}
     if r.fits:
         out["fits"] = [{"name": f.name, "kind": f.kind, "shaft": f.shaft_piece, "hole": f.hole_piece, "clearance": round(f.clearance, 4), "diameter": round(2 * f.shaft_radius, 4)} for f in r.fits]
@@ -118,7 +122,11 @@ def _links(doc: Document, r: engine.AssemblyResult, ids: dict[str, str], shifts:
         doc.joints[jid] = _joint(j, jid, ids, shifts[j.parent], doc.joints.get(jid))
         out[j.name] = jid
     for name, jid in known.items():
-        if name not in out:
+        if name in out:
+            continue
+        if unfinished.held(name, r.lost) and jid in doc.joints and {doc.joints[jid].parent, doc.joints[jid].child} <= set(ids.values()):
+            out[name] = jid  # Su pieza falló: la junta de antes espera con ella
+        else:
             doc.joints.pop(jid, None)
     doc.drop_loose_couplings()
     return out
@@ -139,7 +147,11 @@ def _ties(doc: Any, r: engine.AssemblyResult, joints: dict[str, str], known: dic
                                       radius=c.radius, pressure=c.pressure, backlash=backlash, loss=loss, teeth=Teeth(**c.teeth) if c.teeth else None)
         out[c.name] = cid
     for name, cid in known.items():
-        if name not in out:
+        if name in out:
+            continue
+        if unfinished.held(name, r.lost) and cid in doc.couplings and {doc.couplings[cid].first, doc.couplings[cid].second} <= set(joints.values()):
+            out[name] = cid
+        else:
             doc.couplings.pop(cid, None)
     return out
 
@@ -157,7 +169,7 @@ def create(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str
         mine |= _add(ctx, source, sid, gid, p, shapes[p.name], np.eye(4), dress)
     ids = members(mine, sid)
     joints = _links(doc, r, ids, {n: np.eye(4) for n in ids}, {})
-    return mine, sid, {"group": gid, "joints": joints, "couplings": _ties(doc, r, joints, {}, {}), "said": _said(r)}
+    return mine, sid, {"group": gid, "joints": joints, "couplings": _ties(doc, r, joints, {}, {}), "said": _said(r), **unfinished.record(r)}
 
 
 def _add(ctx: Context, source: str, sid: str, gid: str | None, p: engine.PieceOut, g: Geometry, shift: np.ndarray, dress: Any) -> dict[str, dict[str, Any]]:
@@ -171,19 +183,20 @@ def _add(ctx: Context, source: str, sid: str, gid: str | None, p: engine.PieceOu
 def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, Geometry], mine: dict[str, dict[str, Any]], sid: str, kept: dict[str, Any], dress: Any,
          swap: Any) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
     """Lleva el proyecto al diseño nuevo. Una pieza sigue siendo la misma mientras conserve su nombre en el texto; lo que se le
-    haya movido a mano, a ella o al conjunto entero, se respeta. `swap` cambia la forma de una pieza y lleva lo que apuntaba a sus caras."""
+    haya movido a mano, a ella o al conjunto entero, se respeta. La que ahora falla se queda con su última forma buena. `swap` cambia la forma de una pieza y lleva lo que apuntaba a sus caras."""
     from ..assembly import drop
 
     doc, ids, warnings, suspects = ctx.doc, members(mine, sid), [], []
     names = {p.name for p in r.pieces}
-    if gone := {pid for name, pid in ids.items() if name not in names}:
+    waiting = {name: pid for name, pid in ids.items() if name not in names and unfinished.held(name, r.lost)}
+    if gone := {pid for name, pid in ids.items() if name not in names and name not in waiting}:
         drop(doc, gone)
         ctx.session.selection.parts = [x for x in ctx.session.selection.parts if x not in gone]
         ctx.session.selection.faces = [x for x in ctx.session.selection.faces if x.part not in gone]
     shifts = {name: pose_matrix(doc.parts[pid].home) @ inverse(pose_matrix(_pose(mine[pid]["at"]))) for name, pid in ids.items() if name in names}
     # Una pieza nueva acompaña a las que ya estaban.
     common = next(iter(shifts.values()), np.eye(4))
-    out: dict[str, dict[str, Any]] = {}
+    out: dict[str, dict[str, Any]] = {pid: {**mine[pid], "source": source} for pid in waiting.values()}
     moved = False
     by_hand: dict[str, list[str]] = {}
     for p in r.pieces:
@@ -220,7 +233,8 @@ def edit(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, 
     suspects = list({s["joint"]: s for s in suspects if s["joint"] in doc.joints and s["joint"] not in ours}.values())
     if suspects:
         warnings.append("Alguna junta ya no coincide con ningún agujero o eje de la pieza.")
-    return out, {**kept, "joints": joints, "couplings": couplings, "said": _said(r)}, {"warnings": warnings, "by_hand": by_hand, **({"suspect_joints": suspects} if suspects else {})}
+    kept = {k: v for k, v in kept.items() if k != "pending"}
+    return out, {**kept, "joints": joints, "couplings": couplings, "said": _said(r), **unfinished.record(r, list(waiting))}, {"warnings": warnings, "by_hand": by_hand, **({"suspect_joints": suspects} if suspects else {})}
 
 
 def _pose(at: dict[str, Any]) -> Any:

@@ -55,10 +55,11 @@ def _values(ctx: Context, doc: Document, parts: list[str]) -> tuple[dict[str, fl
         done.add(mine["source"])
         ctx.job.check()
         try:
-            r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False)
+            r = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), travels=False, partial=True)
         except A3DError as exc:
             failed.append(f"El diseño de «{doc.parts[pid].name}» no se puede rehacer: {exc.message}")
             continue
+        failed += [f"En el diseño de «{doc.parts[pid].name}» falla {x['what']}: {x['error']}" for x in [*getattr(r, "failed", []), *({"what": "el sitio", **c} for c in getattr(r, "clashes", []))]]
         values |= {x["name"]: x["value"] for x in r.params}
         broken += [f"«{doc.parts[pid].name}» no cumple su regla «{c['rule']}»." for c in rules(r) if not c["ok"]]
         if doc.parts[pid].geometry != mine["geometry"]:

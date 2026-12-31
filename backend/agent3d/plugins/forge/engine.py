@@ -9,8 +9,8 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
-from functools import partial
+from dataclasses import dataclass, field, fields, is_dataclass, replace
+from functools import partial as bound
 from types import SimpleNamespace
 from typing import Any
 
@@ -293,6 +293,12 @@ class AssemblyResult:
     reaches: list[travel.ReachOut] = field(default_factory=list)  # Reglas reach: alcance de una cara
     routes: list[str] = field(default_factory=list)  # Piezas cuyo recorrido pasa por otras
     crossed: list[str] = field(default_factory=list)  # Las que, tras mover algo a mano, atraviesan otra
+    # Solo con `partial`: lo que falló, lo que se dejó por culpa de eso y las piezas que se cortan.
+    failed: list[dict[str, Any]] = field(default_factory=list)
+    omitted: list[dict[str, str]] = field(default_factory=list)
+    clashes: list[dict[str, Any]] = field(default_factory=list)
+    known: list[str] = field(default_factory=list)  # Los nombres que valen, si algo falló por uno que no existe
+    lost: dict[str, str] = field(default_factory=dict)  # Nombre que no salió → lo que falló primero
 
     @property
     def steps(self) -> list[dict[str, Any]]:
@@ -2493,8 +2499,9 @@ def _outside(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> 
 FREE = travel.Recent(4000)  # parejas de formas que ya se vio que no se cortan en ese sitio
 
 
-def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = (), only: set[str] | None = None) -> list[str]:
+def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = (), clashes: list[dict[str, Any]] | None = None, only: set[str] | None = None) -> list[str]:
     """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar.
+    Con `clashes`, los choques se apuntan ahí y se sigue; sin ella, el primero es un error.
     Las piezas de una misma copia de `checked` ya se comprobaron al construir su subconjunto. Con `only`, solo se miran esas contra las demás."""
     group = {name: k for k, names in enumerate(checked) for name in names}
     meshed: dict[int, travel.Mesh] = {}
@@ -2554,7 +2561,11 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = (), on
             if got.shape is not None:
                 shared = sum(x.volume() for x in meshbody.shared(got)) if got.mesh else got.volume
                 if shared > 1e-4:
-                    raise Wrong(f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³{_where(got)}.", _untangle(pieces[i], pieces[j]))
+                    said, hint = f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan {shared:.3g} mm³{_where(got)}.", _untangle(pieces[i], pieces[j])
+                    if clashes is None:
+                        raise Wrong(said, hint)
+                    clashes.append({"pieces": [pieces[i].name, pieces[j].name], "volume_mm3": round(shared, 3), "error": said, "hint": hint})
+                    continue
             FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
     return notes
 
@@ -2652,6 +2663,65 @@ def _routed(block: s.Block, others: set[str]) -> set[str]:
             where = next((x.terms[i + 1] for i, t in enumerate(x.terms[:-1]) if getattr(t, "id", None) == "through"), None)
             out |= (s.names(where) if where is not None else set()) & (others - own)
     return out
+
+
+def _missing(x: s.Stmt, lost: dict[str, str], bare: set[str] | None = None) -> str | None:
+    """Lo que no salió y esta línea necesita: una pieza, una copia (`pata`), una de un subconjunto (`pinza.dedo`) o una medida.
+    `bare`: los únicos nombres que cuentan sueltos; los demás, solo como `caja.tapa`."""
+    if not lost:
+        return None
+    if used := sorted(_uses(x) & (lost.keys() if bare is None else lost.keys() & bare)):
+        return used[0]
+    todo: list[Any] = [x.terms, x.value]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (s.Attr, s.Index)):
+            text = s.show(node)
+            if found := next((n for n in lost if text == n or text.startswith((f"{n}.", f"{n}["))), None):
+                return found
+            node = node.of
+        if isinstance(node, (list, tuple)):
+            todo += node
+        elif is_dataclass(node):
+            todo += [getattr(node, f.name) for f in fields(node)]
+    return None
+
+
+@dataclass
+class _Troubles:
+    """Lo que no sale de un conjunto, si se pidió quedarse con lo que sí (`partial`)."""
+
+    failed: list[dict[str, Any]] = field(default_factory=list)
+    omitted: list[dict[str, str]] = field(default_factory=list)
+    lost: dict[str, str] = field(default_factory=dict)
+    known: list[str] = field(default_factory=list)  # Los nombres que sí existen, si el fallo era uno que no
+
+    def fail(self, what: str, error: A3DError | Wrong, line: int, *names: str) -> None:
+        """Un fallo, con todas sus líneas. `names`: lo que por eso no sale."""
+        found = getattr(error, "problems", None) or [s.Problem(((getattr(error, "details", None) or {}).get("lines") or [{"line": line}])[0]["line"], error.message, error.hint)]
+        self.failed += [{"what": what, "line": p.line, "error": p.message, **({"hint": p.hint} if p.hint else {})} for p in found]
+        self.known = self.known or list((getattr(error, "details", None) or {}).get("known") or [])
+        for name in names:
+            self.lost.setdefault(name, what)
+
+    def omit(self, what: str, cause: str, *names: str, blame: str | None = None) -> None:
+        """Algo que no tiene la culpa: necesita `cause`, que no salió."""
+        first = blame or self.lost.get(cause, cause)
+        self.omitted.append({"what": what, "because": first})
+        for name in names:
+            self.lost.setdefault(name, first)
+
+
+WHOLE = "el conjunto entero"  # Lo que espera una regla que mide o mueve todas las piezas a la vez
+
+
+def _called(kind: str, name: str) -> str:
+    return {"joint": f"la unión «{name}»", "fit": f"el encaje «{name}»", "couple": f"el acople «{name}»", "coupling": f"el acople «{name}»"}[kind]
+
+
+def refused(r: AssemblyResult) -> A3DError:
+    """El error que daría este conjunto si no se aceptara a medias."""
+    return s.fail([s.Problem(x["line"], x["error"], x.get("hint")) for x in r.failed] or [s.Problem(1, x["error"], x["hint"]) for x in r.clashes], "forge_failed")
 
 
 def _fail_together(found: list[A3DError]) -> A3DError:
@@ -2971,10 +3041,10 @@ def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, 
 
 def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                         density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
-                        bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True) -> _BuiltAssembly:
+                        bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True, partial: bool = False) -> _BuiltAssembly:
     """Ejecuta un conjunto; si viene de la biblioteca, un fallo dice de qué componente es."""
     try:
-        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought, shifted, overlaps)
+        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought, shifted, overlaps, partial and not block.library)
     except A3DError as error:
         if not block.library:
             raise
@@ -2986,16 +3056,23 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
 
 def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                               density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
-                              bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True) -> _BuiltAssembly:
-    """Ejecuta un conjunto en sus propios ejes: piezas, copias, subconjuntos, uniones y encajes."""
+                              bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True, partial: bool = False) -> _BuiltAssembly:
+    """Ejecuta un conjunto en sus propios ejes: piezas, copias, subconjuntos, uniones y encajes.
+    Con `partial`, un fallo no tumba el resto: se queda lo que sale y se apunta lo demás."""
+    trouble = _Troubles()
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
     common_engine = Engine(program, original, cache, quick, bought=bought)
     common_engine.assembly = True
     common_engine.out.settings = dict(inherited_settings)
     common_scope = Scope()
     common_engine.block(s.Block("assembly", block.name, block.line, body=common_stmts), common_scope, "", given, 0)
-    if common_engine.problems:
+    if common_engine.problems and not partial:
         raise s.fail(common_engine.problems, "forge_failed")
+    absent: set[str] = set()
+    if common_engine.problems:
+        absent = {x.name for x in common_stmts if x.kind in ("param", "let") and x.name not in common_scope.values}
+        trouble.fail("las medidas comunes", s.fail(common_engine.problems, "forge_failed"), block.line)
+        trouble.lost |= {name: f"la medida «{name}»" for name in absent}
     common_settings = dict(common_engine.out.settings)
     piece_sources: dict[str, _PieceSource] = {}
     use_sources: dict[str, _UseSource] = {}
@@ -3011,6 +3088,13 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     crew = builders.share(program, [x for x in block.pieces if x.name not in routed], common_scope.values, common_settings, cache or CACHE, quick) if original is None else None
     bad: list[A3DError] = []  # Lo que falla en cada pieza se dice junto
     lost: set[str] = set()
+
+    def needs(item: s.Block) -> str | None:
+        """Lo que no salió y esta pieza necesita. Un paso suyo que se llame como una pieza perdida no es esa pieza."""
+        own = {x.name for x in item.body}
+        gone = {k: v for k, v in trouble.lost.items() if k not in own}
+        return next(iter(sorted(routed.get(item.name, set()) & gone.keys())), None) or next((m for x in item.body if (m := _missing(x, gone, absent))), None)
+
     def build(line: int, item: s.Block, anchors: Callable[[Any], Any] | None = None) -> None:
         nonlocal reused, skipped
         earlier = {name: source.out for name, source in piece_sources.items()}
@@ -3028,6 +3112,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         if decl_kind == "piece":
             if item.name in routed:
                 continue
+            if partial and (cause := needs(item)):
+                trouble.omit(f"la pieza «{item.name}»", cause, item.name)
+                continue
             if bad and set().union(*(_uses(x) for x in item.body)) & lost:
                 lost.add(item.name)
                 continue
@@ -3036,6 +3123,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             try:
                 build(line, item)
             except A3DError as e:
+                if partial:
+                    trouble.fail(f"la pieza «{item.name}»", e, line, item.name)
+                    continue
                 if e.code != "forge_failed" or len(bad) > 6:
                     if crew is not None:
                         crew.close()
@@ -3046,6 +3136,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         if bad:
             continue
         st: s.Stmt = item
+        if partial and (cause := _missing(st, trouble.lost)):
+            trouble.omit(f"el subconjunto «{st.name}»", cause, st.name)
+            continue
         declared_subs = program.library if st.library else program.subassemblies
         if st.word not in declared_subs:
             where = "en la biblioteca" if st.library else "el conjunto"
@@ -3061,13 +3154,24 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         try:
             overrides = _use_overrides(st, declared_subs[st.word], common_scope)
         except Wrong as w:
+            if partial:
+                trouble.fail(f"el subconjunto «{st.name}»", w, line, st.name)
+                continue
             raise s.fail([s.Problem(line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
         key = (node, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
         template = templates.get(key)
         if template is None:
-            template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought, None, overlaps)
+            try:
+                template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought, None, overlaps, partial)
+            except A3DError as e:
+                if not partial:
+                    raise
+                trouble.fail(f"el subconjunto «{st.name}»", e, line, st.name)
+                continue
             templates[key] = template
             reused += template.result.reused
+            trouble.failed += [{**x, "what": f"{x['what']} de «{st.word}»"} for x in template.result.failed]
+            trouble.omitted += [{**x, "what": f"{x['what']} de «{st.word}»"} for x in template.result.omitted]
         extra_checks += template.result.checks
         use_sources[st.name] = _UseSource(line, st.word, template)
 
@@ -3096,23 +3200,57 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         if name in trail:
             raise s.fail([s.Problem(pb.line, f"el recorrido de «{name}» depende de sí mismo: {' -> '.join([*trail, name])}.", "Da con puntos el extremo de una de ellas.")], "forge_failed")
         for other in sorted(routed[name] & set(waiting)):
-            run_route(other, (*trail, name))
-        if none := sorted(routed[name] - {x.name for x in places} - set(copies_by_source)):
-            raise s.fail([s.Problem(pb.line, f"a la pieza «{none[0]}» le falta su place, y por ella pasa el recorrido de «{name}».", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
+            try_route(other, (*trail, name))
+        if name not in waiting:
+            return  # Dependía de sí misma: ya se contó
+        if none := sorted(routed[name] - {x.name for x in places} - set(copies_by_source) - trouble.lost.keys()):
+            unplaced = s.fail([s.Problem(pb.line, f"a la pieza «{none[0]}» le falta su place, y por ella pasa el recorrido de «{name}».", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
+            if not partial:
+                raise unplaced
+            trouble.fail(f"la pieza «{none[0]}»", unplaced, pb.line, none[0])
+        if partial and (cause := needs(pb)):
+            trouble.omit(f"la pieza «{name}»", cause, name)
+            del waiting[name]
+            return
         if late := sorted(x for x in routed[name] if x not in copies_by_source):
             raise s.fail([s.Problem(pb.line, f"el recorrido de «{name}» pasa por «{late[0]}», que aún no está colocada.", f"Pon su place antes de colocar algo sobre «{name}».")], "forge_failed")
-        build(pb.line, pb, partial(_anchor, states=states, scope=common_scope, declared=declared, shifted=shifted or {}, mine=name))
+        build(pb.line, pb, bound(_anchor, states=states, scope=common_scope, declared=declared, shifted=shifted or {}, mine=name))
         del waiting[name]
         out = piece_sources[name].out
         states[name] = _PieceState(replace(out, matrix=np.eye(4)), piece_sources[name].scope, True, None)
         copies_by_source[name] = [[states[name]]]
         used_names.add(name)
 
+    def try_route(name: str, trail: tuple[str, ...] = ()) -> None:
+        """Lo mismo; con `partial`, si falla se apunta y se sigue."""
+        try:
+            run_route(name, trail)
+        except A3DError as e:
+            if not partial:
+                raise
+            trouble.fail(f"la pieza «{name}»", e, waiting.pop(name).line, name)
+
     for st in places:
         if st.name in routed:
-            raise s.fail([s.Problem(st.line, f"«{st.name}» no lleva place: su recorrido ya dice dónde va.", "Quita esa línea, o da su recorrido con puntos.")], "forge_failed")
+            placed = s.fail([s.Problem(st.line, f"«{st.name}» no lleva place: su recorrido ya dice dónde va.", "Quita esa línea, o da su recorrido con puntos.")], "forge_failed")
+            if not partial:
+                raise placed
+            trouble.fail(f"la pieza «{st.name}»", placed, st.line)  # Sobra la línea; la pieza sale igual
+            continue
         for name in sorted(s.names(st.terms) & set(waiting)):
-            run_route(name)
+            if name in waiting:
+                try_route(name)
+        if partial:
+            goes = next(iter(sorted(_uses(replace(st, terms=st.terms[1:2])))), st.name) if st.kind == "mesh" else st.name
+            told = f"la pieza «{goes}»" if goes in piece_sources else f"el subconjunto «{goes}»" if goes in use_sources else f"«{goes}»"
+            alias = next((y.id for x, y in zip(st.terms, st.terms[1:], strict=False) if x == s.Name("as") and isinstance(y, s.Name)), goes) if st.kind == "place" else goes
+            if goes in trouble.lost and goes not in copies_by_source:
+                trouble.lost.setdefault(alias, trouble.lost[goes])
+                continue  # Ya se contó por qué no está
+            if cause := _missing(st, {k: v for k, v in trouble.lost.items() if k != goes}):
+                trouble.omit(told if alias == goes else f"la copia «{alias}»", cause, alias)
+                continue
+            before = len(states), len(copies_by_source.get(goes, [])), [len(x) for x in (joints, fits, couplings, meshes)]
         try:
             if st.kind == "mesh":
                 _apply_mesh(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, meshes)
@@ -3120,11 +3258,21 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 _apply_place(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, joints, fits, joint_names, fit_names, pairs, groups,
                              couplings, coupling_names, meshes)
         except Wrong as w:
+            if partial:  # Se deja como estaba antes de esta línea
+                while len(states) > before[0]:
+                    states.popitem()
+                del copies_by_source.get(goes, [])[before[1]:]
+                for x, n in zip((joints, fits, couplings, meshes), before[2], strict=True):
+                    del x[n:]
+                joint_names, fit_names, coupling_names = {x.name for x in joints}, {x.name for x in fits}, {x.name for x in couplings}
+                pairs = {frozenset((x.parent, x.child)): x.name for x in joints}
+                trouble.fail(told if alias == goes else f"la copia «{alias}»", w, st.line, alias)
+                continue
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for name in list(waiting):
         if name in waiting:
             try:
-                run_route(name)
+                try_route(name)
             except A3DError as e:
                 if e.code != "forge_failed":
                     raise
@@ -3132,34 +3280,51 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 waiting = {k: v for k, v in waiting.items() if k != name and not routed[k] & {name}}
     if bad:
         raise _fail_together(bad)
-    for name, source in piece_sources.items():
-        if name not in copies_by_source:
-            raise s.fail([s.Problem(source.line, f"a la pieza «{name}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
-    for name, source in use_sources.items():
-        if name not in copies_by_source:
-            raise s.fail([s.Problem(source.line, f"al conjunto «{name}» le falta su place.", "Cada copia se coloca con place, respecto de otra o en at [x, y, z].")], "forge_failed")
+    copies_by_source = {k: v for k, v in copies_by_source.items() if v}
+    tried = {x.name for x in places if x.kind == "place"} | trouble.lost.keys()
+    for name, line_, said, hint in [*((k, v.line, f"a la pieza «{k}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].") for k, v in piece_sources.items()),
+                                    *((k, v.line, f"al conjunto «{k}» le falta su place.", "Cada copia se coloca con place, respecto de otra o en at [x, y, z].") for k, v in use_sources.items())]:
+        if name in copies_by_source or (partial and name in tried):
+            continue
+        absent_place = s.fail([s.Problem(line_, said, hint)], "forge_failed")
+        if not partial:
+            raise absent_place
+        trouble.fail(f"la pieza «{name}»" if name in piece_sources else f"el subconjunto «{name}»", absent_place, line_, name)
+    if partial:
+        for name, source in use_sources.items():
+            for group in copies_by_source.get(name, []):  # Lo que le falta a un subconjunto le falta a cada copia suya
+                if group:
+                    prefix = group[0].out.name[: -len(source.template.pieces[0].out.name)]
+                    trouble.lost |= {prefix + k: v for k, v in source.template.result.lost.items()}
+        if not copies_by_source:
+            none = s.fail([s.Problem(x["line"], x["error"], x.get("hint")) for x in trouble.failed], "forge_failed")
+            none.details = {**(none.details or {}), **({"known": trouble.known} if trouble.known else {})}
+            raise none
     ordered = [state for _, what, item in declarations for group in copies_by_source.get(item.name, []) for state in group]
     pieces = [state.out for state in ordered]
     notes += _unmatched_patterns(piece_sources, copies_by_source)
-    groups_of = [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]]
+    clashes: list[dict[str, Any]] = []
+    groups_of = [{state.out.name for state in group} for name, source in use_sources.items() if not source.template.result.clashes for group in copies_by_source.get(name, [])]
     crossed: list[str] = []
     try:
         if not overlaps:
             pass
         elif shifted and routed:  # Una pieza que va de unas a otras se mira contra lo que hay donde está de verdad
             there = [replace(p, matrix=shifted[p.name] @ p.matrix) if p.name in shifted else p for p in pieces]
-            notes += _check_overlaps([p for p in pieces if p.name not in routed], groups_of)
-            try:
-                notes += _check_overlaps(there, groups_of, set(routed))
-            except Wrong as w:  # Lo que se movió a mano ya está movido: se avisa, no se rechaza
-                crossed.append(f"Con lo que se movió a mano, {w.message}")
+            notes += _check_overlaps([p for p in pieces if p.name not in routed], groups_of, clashes if partial else None)
+            across: list[dict[str, Any]] = []  # Lo que se movió a mano ya está movido: se avisa, no se rechaza
+            notes += _check_overlaps(there, groups_of, across, set(routed))
+            crossed += [f"Con lo que se movió a mano, {x['error']}" for x in across]
         else:
-            notes += _check_overlaps(pieces, groups_of)
+            notes += _check_overlaps(pieces, groups_of, clashes if partial else None)
     except Wrong as w:
         raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
     wrong: list[s.Problem] = []
     for st in block.body:
         if st.kind not in ("joint", "fit"):
+            continue
+        if partial and (cause := _missing(st, trouble.lost)):
+            trouble.omit(_called(st.kind, st.name), cause, st.name)
             continue
         try:
             for one in _per_copy(st, groups, (1, 2) if st.kind == "joint" else (0, 2)):
@@ -3168,22 +3333,34 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 else:
                     fits.append(_apply_fit(one, states, common_scope, fit_names))
         except Wrong as w:
+            if partial:
+                trouble.fail(_called(st.kind, st.name), w, st.line, st.name)
+                continue
             wrong.append(s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint))
             lost.add(st.name)
     joints_by_name = {j.name: j for j in joints}
     for st in block.body:
         if st.kind not in ("couple", "coupling") or (lost and _uses(st) & lost):
             continue
+        if partial and (cause := _missing(st, trouble.lost)):
+            trouble.omit(_called(st.kind, st.name), cause, st.name)
+            continue
         try:
             couplings.append(_apply_coupling(st, states, common_scope, joints_by_name, coupling_names))
         except Wrong as w:
+            if partial:
+                trouble.fail(_called(st.kind, st.name), w, st.line, st.name)
+                continue
             wrong.append(s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint))
     if wrong:
         raise s.fail(wrong, "forge_failed")
     try:
         _check_couplings(couplings, joints_by_name)
     except Wrong as w:
-        raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+        if not partial:
+            raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
+        trouble.fail("los acoples", w, block.line, *(c.name for c in couplings))
+        couplings = []
     clears: list[travel.ClearOut] = []
     reaches: list[travel.ReachOut] = []
     late_checks: list[dict[str, Any]] = []
@@ -3192,6 +3369,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             continue
         if quick:  # Al arrastrar una medida no hay segundos para recorrer el movimiento: se hace al soltarla
             skipped.append(f"{st.kind} {st.name}")
+            continue
+        if trouble.failed:  # Recorrer un movimiento al que le faltan piezas no dice nada
+            trouble.omit(f"la regla {st.kind} «{st.name}»", "", blame=WHOLE)
             continue
         if block.reusable:
             raise s.fail([s.Problem(st.line, f"«{st.kind}» no vale dentro del subconjunto «{block.name}»: sus copias cambian los nombres de las piezas.", "Escribe la regla en el conjunto principal, con las piezas ya colocadas.")], "forge_failed")
@@ -3204,6 +3384,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                 reaches.append(outcome)
             late_checks.append(check)
         except Wrong as w:
+            if partial:
+                trouble.fail(f"la regla {st.kind} «{st.name}»", w, st.line)
+                continue
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for p in pieces:
         notes += p.notes
@@ -3211,15 +3394,22 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     shared = _shared_groups(pieces)
     result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
                             list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches, list(routed), crossed)
-    _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
+    result.failed, result.omitted, result.clashes, result.lost, result.known = trouble.failed, trouble.omitted, clashes, trouble.lost, trouble.known
+    rules = [x for x in common_stmts if x.kind == "must"]
+    if trouble.failed:  # Su masa y su tamaño no serían los del conjunto entero
+        for x in [x for x in rules if _missing(x, trouble.lost) or s.names(x.value) & {"mass", "volume", "area", "size"}]:
+            rules.remove(x)
+            trouble.omit(f"la regla must de la línea {x.line}", "", blame=WHOLE)
+    _assembly_checks(rules, common_scope, result, density)
     result.checks.extend(late_checks)
     return _BuiltAssembly(result, ordered)
 
 
 def make_assembly(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
                   bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None,
-                  overlaps: bool = True) -> AssemblyResult:
+                  overlaps: bool = True, partial: bool = False) -> AssemblyResult:
     """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples. Sin `travels`, las reglas clear y reach se saltan; sin `overlaps`, no se mira si dos piezas se cortan.
+    Con `partial`, lo que falla no tumba lo demás: sale lo que sale y el resto va en `failed`, `omitted` y `clashes`. Si no sale ninguna pieza, es un error.
     `bought` busca la forma de cada pieza comprada por su identificador: recibe el nombre y devuelve un Shape."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
@@ -3239,24 +3429,24 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     if late:
         block = replace(block, body=[x for x in block.body if x not in late])
         program = replace(program, part=block, assembly=block)
-    built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought, shifted, overlaps)
+    built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought, shifted, overlaps, partial)
     built.result.skipped += [f"{x.kind} {x.name}" for x in late]
     # Un componente de la biblioteca de una sola pieza (un soporte) se puede usar solo, como dice su ficha.
-    if len(built.result.pieces) < 2 and not any(x.kind == "use" and x.library for x in block.body):
+    if len(built.result.pieces) < 2 and not built.result.lost and not any(x.kind == "use" and x.library for x in block.body):
         raise s.fail([s.Problem(block.line, "un assembly lleva al menos dos piezas.", "Declara cada pieza con piece nombre \"Etiqueta\" { … } o usa un subconjunto con piezas.")], "forge_failed")
     return built.result
 
 
 def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
          bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None,
-         overlaps: bool = True) -> Result | AssemblyResult:
-    """Texto → pieza (o conjunto, con make_assembly). `density` da los kg/m³ de un material, para los `must` de masa.
+         overlaps: bool = True, partial: bool = False) -> Result | AssemblyResult:
+    """Texto → pieza (o conjunto, con make_assembly; `partial` solo cuenta ahí). `density` da los kg/m³ de un material, para los `must` de masa.
     `original` es la forma de un STEP para `import original`; `bought` da la forma de cada pieza comprada por su identificador."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
     program = s.parse(source)
     if program.assembly is not None:
-        return make_assembly(source, params, original, density, cache, quick, bought, travels, shifted, overlaps)
+        return make_assembly(source, params, original, density, cache, quick, bought, travels, shifted, overlaps, partial)
     e = Engine(program, original, cache, quick, bought=bought)
     material = next((x for x in program.part.body if x.kind == "set" and x.word == "material"), None)
     if material is not None and density is not None:

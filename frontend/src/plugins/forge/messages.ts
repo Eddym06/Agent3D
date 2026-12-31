@@ -1,6 +1,9 @@
 import type { Messages } from "../../core/i18n";
 
 const es: Messages = {
+  "forge.unfinished": "Conjunto incompleto", "forge.failed": "{n} fallos", "forge.failed.one": "1 fallo", "forge.crossed": "{n} choques", "forge.crossed.one": "1 choque",
+  "forge.unfinishedHint": "Lo que salió bien está aquí. Lo que exportes, imprimas o simules ahora no es el diseño entero. Pídele a la IA que arregle esto.",
+  "forge.cross": "{a} y {b} se cortan", "forge.waiting": "Falla con el diseño de ahora. Se ve su última forma buena.", "forge.omitted": "Esperan a que se arregle otra cosa", "forge.because": "Por {what}",
   "forge.title": "Diseño", "forge.reading": "Leyendo el diseño…", "forge.pick": "Elige qué pieza quieres ajustar.", "forge.between": "De {a} a {b}",
   "forge.noMeasures": "Este diseño no tiene medidas para mover. Pídele a la IA las que quieras cambiar.", "forge.size": "Tamaño",
   "forge.ok": "Cumple: {v}", "forge.broken": "No cumple: {v}", "forge.kept": "Se queda en la última medida que sí cabe.", "forge.steps": "Pasos", "forge.skipped": "No se usa con estas medidas", "forge.noFaces": "No deja caras propias",
@@ -17,6 +20,9 @@ const es: Messages = {
   "forge.selectIt": "Elige la pieza en el visor para ver sus puntos.", "forge.lockedAlong": "Sigue el recorrido de otra pieza: para moverla, mueve esa.", "forge.lockedAround": "Rodea poleas: su recorrido cambia al moverlas.", "forge.lockedFormula": "Su recorrido sale de una fórmula: cambia sus medidas o pídeselo a la IA.", "forge.hangs": "Cuelga con una caída aproximada: borrador.",
 };
 const en: Messages = {
+  "forge.unfinished": "Unfinished assembly", "forge.failed": "{n} failures", "forge.failed.one": "1 failure", "forge.crossed": "{n} clashes", "forge.crossed.one": "1 clash",
+  "forge.unfinishedHint": "What worked is here. Anything you export, print or simulate now is not the whole design. Ask the AI to fix this.",
+  "forge.cross": "{a} and {b} cut into each other", "forge.waiting": "It fails with the current design. You see its last good shape.", "forge.omitted": "Waiting for something else to be fixed", "forge.because": "Because of {what}",
   "forge.title": "Design", "forge.reading": "Reading the design…", "forge.pick": "Choose the part you want to adjust.", "forge.between": "From {a} to {b}",
   "forge.noMeasures": "This design has no measures to move. Ask the AI for the ones you want to change.", "forge.size": "Size",
   "forge.ok": "Met: {v}", "forge.broken": "Not met: {v}", "forge.kept": "It stays at the last measure that fits.", "forge.steps": "Steps", "forge.skipped": "Not used with these measures", "forge.noFaces": "Leaves no faces of its own",
