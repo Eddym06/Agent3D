@@ -6,6 +6,7 @@ import { type Store, useStore } from "../../core/store";
 import "./forge.css";
 import { messages } from "./messages";
 import { ForgePanel } from "./Panel";
+import { Handles } from "./Handles";
 import { ForgeStage } from "./Stage";
 import { offered } from "./state";
 
@@ -18,6 +19,7 @@ export default definePlugin({
   panels: () => [
     { id: "forge.panel", slot: "right", simpleOrder: -1, title: t("forge.title"), order: 9, component: ForgePanel, modes, when: here },
     { id: "forge.stage", slot: "overlay", title: t("forge.title"), order: 32, component: ForgeStage, modes, when: here },
+    { id: "forge.handles", slot: "overlay", title: t("forge.route"), order: 33, component: Handles, modes, when: here },
   ],
   actions: () => [{ id: "forge.open", label: t("forge.title"), icon: Ruler, keywords: "medidas ancho alto grosor deslizador parametro forgedown design slider", when: here, run: () => {
     const s = useStore.getState();

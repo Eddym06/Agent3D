@@ -1,0 +1,21 @@
+forgedown 1
+assembly "Correa de reloj con franja" {
+  material rubber
+  param largo   = 118 mm in 100..130 "Largo"
+  param caja    = 20 mm in 18..24 "Ancho en la caja"
+  param hebilla = 16 mm in 14..18 "Ancho en la hebilla"
+  param grosor  = 2.5 mm in 2..4 "Grosor"
+
+  piece correa "Correa" {
+    color "#8a4b2a"
+    banda    = add strand flat wide [caja, hebilla] thick grosor r 0.4*grosor tail round through [[0, 0, 0], [largo/2, 0, 12 mm], [largo, 0, 0]]
+    agujeros = hole 2 mm on banda.over at row([0.6*largo, 0], [0.9*largo, 0], 7)
+  }
+  // Una pieza solo tiene un color: la franja es otra, por el mismo recorrido
+  piece franja "Franja" {
+    color "#f2c14e"
+    hilo = add strand round d 0.8 mm through [along(correa.banda.over, 5 mm)]
+  }
+
+  place correa at [0, 0, 0]
+}

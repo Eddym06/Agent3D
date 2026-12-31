@@ -32,3 +32,37 @@
 .forge-skipped { opacity: 0.7; }
 .forge-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .forge-text { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font-size: 12px; line-height: 1.5; resize: vertical; }
+
+.forge-route { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.forge-note { margin: 0; font-size: 12px; line-height: 1.4; text-wrap: pretty; }
+.forge-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.forge-kinds button { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 6px; border: 0; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-muted); font-size: 12px; cursor: pointer; transition: background var(--dur-tap); }
+.forge-kinds button[aria-checked="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.forge-kinds button[aria-checked="true"] svg { color: var(--accent); }
+.forge-link { justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: 13px; text-align: left; cursor: pointer; }
+.forge-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.forge-title[data-plain] { padding-top: 0; border-top: 0; }
+.forge-xyz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.forge-xyz .ui-number, .forge-xyz .ui-input { width: 100%; }
+.forge-facts { display: grid; gap: 4px; margin: 0; }
+.forge-facts div { display: flex; justify-content: space-between; gap: 8px; }
+.forge-facts dt { color: var(--text-muted); }
+.forge-facts dd { margin: 0; }
+.forge-route[data-busy], .forge-area[data-busy] { opacity: 0.6; pointer-events: none; }
+
+.forge-area { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.forge-area > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.forge-line { stroke: var(--accent); stroke-width: 2.5; }
+.forge-line-edge { stroke: var(--surface); stroke-width: 5.5; }
+.forge-point, .forge-plus { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; pointer-events: auto; touch-action: none; }
+.forge-point:active, .forge-plus:active { cursor: grabbing; }
+.forge-point:disabled { cursor: default; pointer-events: none; }
+.forge-point > span { width: 14px; height: 14px; border: 2.5px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); transition: scale var(--dur-tap); }
+.forge-point:hover > span, .forge-point[aria-pressed="true"] > span { scale: 1.3; }
+.forge-point[data-tied] > span { border: 2.5px solid var(--accent); border-radius: 3px; background: var(--surface); box-shadow: 0 0 0 1px var(--surface); }
+.forge-point em { position: absolute; left: 28px; top: 50%; width: max-content; max-width: 220px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); font-size: 12px; font-style: normal; translate: 0 -50%; opacity: 0; transition: opacity var(--dur-tap); }
+.forge-point:hover em, .forge-point:focus-visible em, .forge-point[aria-pressed="true"] em, .forge-area[data-drag] .forge-point[data-tied] em { opacity: 1; }
+.forge-plus { color: var(--accent); }
+.forge-plus svg { position: static; box-sizing: content-box; width: 10px; height: 10px; padding: 2px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface); }
+.forge-area[data-drag] .forge-plus { opacity: 0; }
+@media (pointer: coarse) { .forge-point, .forge-plus { width: 44px; height: 44px; margin: -22px 0 0 -22px; } .forge-kinds button { min-height: 44px; } .forge-link { min-height: 44px; } }

@@ -1009,7 +1009,7 @@ export class Stage implements SceneApi {
     return new Box3().copy(node.surface.geometry.boundingBox!).applyMatrix4(node.surface.matrixWorld).getCenter(new Vector3()).toArray();
   }
 
-  pick(clientX: number, clientY: number): PickHit | null {
+  pick(clientX: number, clientY: number, skip?: string): PickHit | null {
     const r = this.renderer.domElement.getBoundingClientRect();
     const x = ((clientX - r.left) / r.width) * 2 - 1, y = 1 - ((clientY - r.top) / r.height) * 2;
     const cam = this.rig.active;
@@ -1017,7 +1017,7 @@ export class Stage implements SceneApi {
     this.root.updateMatrixWorld();
     const origin = new Vector3(x, y, -1).unproject(cam), far = new Vector3(x, y, 1).unproject(cam);
     if (!this.rig.isOrthographic) origin.setFromMatrixPosition(cam.matrixWorld);
-    const meshes = [...this.nodes.values()].filter((n) => n.group.visible).map((n) => n.surface);
+    const meshes = [...this.nodes].filter(([id, n]) => n.group.visible && id !== skip).map(([, n]) => n.surface);
     const found = firstHit(meshes, new Ray(origin, far.sub(origin).normalize()), this.look.section.enabled ? this.cut : null);
     if (!found) return null;
     const id = found.mesh.userData.part as string, node = this.nodes.get(id)!;

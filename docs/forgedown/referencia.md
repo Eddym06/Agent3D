@@ -690,8 +690,8 @@ Tubo o barra: sigue un recorrido, con las curvas redondeadas.
 | Campo | Qué es | |
 |---|---|---|
 | `path` | Los puntos del recorrido. Lista de [x, y, z] | obligatorio; sin nombre |
-| `d` | Diámetro exterior: uno, dos (del principio al final) o uno por punto. Un diámetro o una lista de diámetros | obligatorio |
-| `hole` | Diámetro del hueco, escrito como `d`. Sin él, macizo. Un diámetro o una lista de diámetros |  |
+| `d` | Diámetro exterior: uno, dos (del principio al final) o uno por punto. Una medida o una lista de medidas | obligatorio |
+| `hole` | Diámetro del hueco, escrito como `d`. Sin él, macizo. Una medida o una lista de medidas |  |
 | `bend` | Radio de las curvas del recorrido. Sin él, el diámetro del tubo. Longitud |  |
 
 Caras: `start`, la boca por donde empieza el recorrido; `end`, la del otro extremo; `sides`, las de fuera; `side[0]`, la pared de cada tramo del recorrido, contando desde 0; `bore`, la pared de dentro del hueco.
@@ -729,6 +729,38 @@ Caras: `start`, la boca por donde empieza el recorrido; `end`, la del otro extre
 
 ```
 muelle = add coil 20 mm pitch 4 mm turns 6.5 wire 2 mm at [0, 0, 0]
+```
+
+### `strand`
+Pieza alargada: un perfil que sigue un recorrido. Banda, hilo, cuerda, manguera, junta, asa, moldura. Forma fija: no se estira.
+
+| Campo | Qué es | |
+|---|---|---|
+| `kind` | El perfil: round (d); tube (d, wall); flat (wide, thick); oval (wide, thick); square (wide); rect (wide, thick); hex (wide); dshape (wide, high); channel (wide, high, wall); angle (wide, high, wall); rope (d). `round` o `tube` o `flat` o `oval` o `square` o `rect` o `hex` o `dshape` o `channel` o `angle` o `rope` | sin nombre |
+| `through` | Por dónde pasa, con una curva suave. En un conjunto, también caras y agujeros de otras piezas (pieza.paso.cara) y around(pieza.paso.cara) para rodear una polea. Lista de [x, y, z], caras (pieza.paso.cara) y around(…) | obligatorio |
+| `profile` | En vez de un perfil de la lista, un dibujo plano: su [0, 0] va por el recorrido, x a la derecha e y arriba. Un dibujo plano anterior |  |
+| `d` | Diámetro. Como todas estas medidas: una, dos (principio y final) o una por punto. Una medida o una lista de medidas |  |
+| `wide` | Ancho. Una medida o una lista de medidas |  |
+| `thick` | Grosor. Una medida o una lista de medidas |  |
+| `high` | Alto. Una medida o una lista de medidas |  |
+| `wall` | Pared. Una medida o una lista de medidas |  |
+| `r` | Radio de los cantos de flat, rect y square. Longitud |  |
+| `strands` | Cabos de la cuerda. Sin él, 3. Número entero |  |
+| `pitch` | Lo que avanza la cuerda en una vuelta. Longitud mayor que 0 |  |
+| `closed` | Cierra el recorrido sobre su primer punto. Palabra suelta, sin valor |  |
+| `bend` | Rectas con esquinas de este radio, en vez de una curva. Longitud |  |
+| `up` | Hacia dónde mira el lado ancho (la y del perfil). Sin él, una cinta dobla por su lado fácil. X, y, z, -x… o [x, y, z] |  |
+| `edge` | De canto: el perfil girado 90°. Palabra suelta, sin valor |  |
+| `twist` | Torsión: el total, o una por punto. Un ángulo o una lista de ángulos |  |
+| `length` | Largo que debe medir: la curva se adapta entre sus extremos. Longitud mayor que 0 |  |
+| `head` | Cómo empieza: recto, redondeado o en punta. Cuenta en el largo. `flat` o `round` o `point` | por defecto flat |
+| `tail` | Cómo acaba. `flat` o `round` o `point` | por defecto flat |
+| `hang` | Cuelga entre dos extremos con ese `length`. Aproximado. Palabra suelta, sin valor |  |
+
+Caras: `start`, la boca por donde empieza; `end`, la del otro extremo; `sides`, las de fuera; `bore`, la pared de dentro de tube; `over`, el lado ancho que mira a `up`; `under`, el contrario; `edge`, los cantos; `side[0]`, cada lado de un dibujo, un hex o una cuerda.
+
+```
+correa = add strand flat wide 20 mm thick 2 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
 ```
 
 ## Dibujos
@@ -1265,7 +1297,7 @@ Recorrido de grosor variable (una cápsula, con dos puntos): cuello, cola, pata,
 | Campo | Qué es | |
 |---|---|---|
 | `points` | Por dónde pasa [x, y, z], contados desde `at`. Lista de [x, y, z] | obligatorio; sin nombre |
-| `d` | Diámetro: uno, dos (del principio al final) o uno por punto. Un diámetro o una lista de diámetros | obligatorio |
+| `d` | Diámetro: uno, dos (del principio al final) o uno por punto. Una medida o una lista de medidas | obligatorio |
 | `straight` | Tramos rectos en vez de curva suave. Palabra suelta, sin valor |  |
 
 ```
@@ -1405,6 +1437,13 @@ Puntos en un círculo centrado: RADIO, cuántos y ángulo del primero.
 
 ```
 ring(d/2 - 8 mm, 6, 30 deg)
+```
+
+### `every`
+Reparte a lo largo de una pieza larga (strand), con `on` en una de sus caras: cada cuánto, o cuántos.
+
+```
+every(5 mm)
 ```
 
 ### `ring_pinion`

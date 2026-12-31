@@ -16,6 +16,8 @@ Todo en `backend/agent3d/plugins/forge/`.
 | `evaluate.py` | Fórmulas y funciones (`row`, `min`…) | Para una función nueva |
 | `body.py` | Sigue el nombre de cada cara | Con mucho cuidado |
 | `engine.py` | Recorre los pasos, coloca, guarda resultados | Pocas veces |
+| `routes.py`, `strands.py` | Recorridos y sólidos de las piezas largas (`strand`) | Pocas veces |
+| `reroute.py` | Lo que se arrastra en el visor, escrito de vuelta en la línea de un `strand` | Al dar a `strand` un campo que se edite a mano |
 | `syntax.py` | Texto a árbol. No sabe qué operaciones existen | Solo si cambia la gramática |
 | `helping.py`, `__init__.py` | Ayuda y comandos | Pocas veces |
 
@@ -46,7 +48,7 @@ def star(a, h, k):
 ```
 Con eso funcionan `add star`, `cut star` y `keep star`, colocarla, repetirla y nombrar sus caras. `_raised` levanta un contorno y numera sus lados. Para otra cosa devuelve `Drawn(solido)`.
 
-Si la forma sabe nombrar sus caras mejor que el motor, que empieza por `start`, `end`, `sides` y `side[i]`, devuelve `Drawn(solido, names=lambda cara: ("bore",))`: esos nombres son los que valen, y las seis direcciones se añaden igual. Lo usan las formas que siguen un recorrido (`ops/sweeps.py`), que saben qué cara es la boca y cuál el hueco.
+Si la forma sabe nombrar sus caras mejor que el motor, que empieza por `start`, `end`, `sides` y `side[i]`, devuelve `Drawn(solido, names=lambda cara: ("bore",))`: esos nombres son los que valen, y las seis direcciones se añaden igual. Lo usan las formas que siguen un recorrido (`ops/sweeps.py`), que saben qué cara es la boca y cuál el hueco. Para una forma nueva con recorrido no calcules curvas: `core/curves.py` tiene la curva suave que comparten cables y piezas largas, y `forge/routes.py` las rectas, arcos, poleas, orientación y largo.
 
 ## Añadir un dibujo plano
 Un dibujo plano es un paso que no cambia la pieza: deja un valor que se usa en `add`, `cut`, `keep`, `revolve`, `sweep` o en otro dibujo.

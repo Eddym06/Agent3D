@@ -10,6 +10,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
@@ -29,7 +30,7 @@ from . import syntax as s
 from .body import Body, Root, combine, gather, moved, nothing_shared, renamed
 from .clay import meshbody
 from .drawing import Drawing
-from .evaluate import Scope, Wrong, close, value
+from .evaluate import Every, Scope, Wrong, close, value
 from .registry import ASSEMBLY_OPS, DRAWS, OPS, PLACE, SCULPTS, SHAPES, SURFACE_SHAPES, SURFS, Entry, Field
 from .units import LENGTH, MASS, NONE, Q, parse
 from .units import kind as unit_kind
@@ -49,6 +50,10 @@ class Drawn:
     shape: Any
     segments: tuple[tuple[float, ...], ...] = ()
     names: Callable[[Any], tuple[str, ...]] | None = None
+    notes: tuple[str, ...] = ()
+    said: str = ""  # Lo que conviene contar de ella además de su nombre
+    route: dict[str, Any] | None = None  # Lo que mide su recorrido, si sigue uno
+    rail: Any = None  # Ese recorrido, para poner cosas a lo largo
 
 
 @dataclass(frozen=True)
@@ -71,6 +76,8 @@ class State:
     bought: str | None = None  # Identificador de la pieza comprada, si este paso la trae
     mounts: tuple[tuple[str, Any], ...] = ()  # Puntos de montaje que deja este paso
     copied: tuple[tuple[str, str, str], ...] = ()  # Patrones de agujeros que este paso tomó de otra pieza
+    route: dict[str, Any] | None = None  # Lo que mide el recorrido de una pieza alargada
+    rail: Any = None
 
 
 class Cache:
@@ -191,6 +198,7 @@ class Result:
     mounts: dict[str, MountOut] = field(default_factory=dict)  # Puntos de montaje, por paso
     copied: list[tuple[str, str, str]] = field(default_factory=list)  # (paso, pieza, punto) de cada patrón tomado de otra
     gears: list[GearOut] = field(default_factory=list)  # Engranajes rectos, coronas y cremalleras de sus pasos
+    strands: dict[str, tuple[Any, Any]] = field(default_factory=dict)  # De cada pieza larga, sus campos ya calculados y su recorrido: lo que se edita a mano
 
 
 @dataclass
@@ -224,6 +232,8 @@ class PieceOut:
     mounts: dict[str, MountOut] = field(default_factory=dict)
     copied: list[tuple[str, str, str]] = field(default_factory=list)
     gears: list[GearOut] = field(default_factory=list)
+    rails: dict[str, Any] = field(default_factory=dict)  # Recorridos de sus pasos que son piezas largas
+    strands: dict[str, tuple[Any, Any]] = field(default_factory=dict)
 
 
 @dataclass
@@ -281,6 +291,8 @@ class AssemblyResult:
     meshes: list[MeshOut] = field(default_factory=list)  # Engranes colocados con distancia y giro calculados
     clears: list[travel.ClearOut] = field(default_factory=list)  # Reglas clear: choques en todo el movimiento
     reaches: list[travel.ReachOut] = field(default_factory=list)  # Reglas reach: alcance de una cara
+    routes: list[str] = field(default_factory=list)  # Piezas cuyo recorrido pasa por otras
+    crossed: list[str] = field(default_factory=list)  # Las que, tras mover algo a mano, atraviesan otra
 
     @property
     def steps(self) -> list[dict[str, Any]]:
@@ -302,6 +314,12 @@ def _shape_key(shape: Any) -> str:
     data = (len(shape.solids()), round(float(solid.volume(shape)), 4), round(float(shape.area), 4),
             tuple(round(float(x), 6) for x in (*box.min, *box.max)), faces)
     return hashlib.sha1(repr(data).encode()).hexdigest()
+
+
+def transform_about_z(turn: float) -> np.ndarray:
+    m, a = np.eye(4), math.radians(turn)
+    m[:2, :2] = [[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]
+    return m
 
 
 def frame(at: np.ndarray, n: np.ndarray, local: np.ndarray, turn: float) -> np.ndarray:
@@ -328,6 +346,11 @@ class Engine:
         self.tools: dict[str, tuple[Tool, ...]] = {}
         self.data: Any = None
         self.surface: Any = None
+        self.route: dict[str, Any] | None = None
+        self.rail: Any = None
+        self.beside: tuple[Any, list[float], str | None] | None = None  # Lo último que se puso a lo largo de una pieza larga: sobre cuál, dónde y en qué cara
+        self.rails: dict[str, Any] = {}  # El recorrido de cada paso que es una pieza larga
+        self.anchors: Callable[[Any], Any] | None = None  # Busca una cara de otra pieza ya colocada, para un recorrido
         self.notes: list[str] = []
         self.problems: list[s.Problem] = []
         self.spoiled: set[str] = set()  # Lo que falló y lo que depende de ello: no se vuelve a avisar
@@ -470,8 +493,13 @@ class Engine:
     def seat(self, a: Any) -> tuple[list[np.ndarray], bool]:
         """Dónde va la forma: una matriz por punto, y si se apoya en una cara de la pieza."""
         turn, on_face, center = self.local[:3, :3], False, None
+        self.beside = None
         if a.on is not None and a.dir is not None:
             raise Wrong("lleva `on` y `dir`: da solo uno.")
+        if isinstance(a.on, b.Faces) and (rail := self.rails.get(a.on.of[0][0])) is not None and a.on.of[0][1] in rail.FACES:
+            return self._along(a, rail, a.on.of[0][1]), True
+        if isinstance(a.at, Every):
+            raise Wrong("every reparte a lo largo de una pieza larga: necesita `on` con una cara de un strand.", "Para otras formas usa row, grid o ring.")
         if isinstance(a.on, b.Faces):
             roots, on_face = self.roots(a.on), True
             flat = [f for r in roots for f in r.faces]
@@ -508,6 +536,30 @@ class Engine:
         if len(out) > MAX_COPIES:
             raise Wrong(f"son {len(out)} copias: el máximo es {MAX_COPIES}.")
         return [frame(p, n, turn, a.turn) for p, n in out], on_face
+
+    def _along(self, a: Any, rail: Any, face: str | None) -> list[np.ndarray]:
+        """Sobre una pieza larga, `at` es [lo recorrido desde el principio, hacia un lado]. Lo que se pone la sigue: su x va a lo largo."""
+        if a.at is None:
+            raise Wrong(f"falta `at`: a qué distancia del principio de «{a.on.text}».", "Ejemplos: at [20 mm, 0], at row([15 mm, 0], [50 mm, 0], 6), at every(5 mm).")
+        long = rail.length
+        if isinstance(a.at, Every):
+            many = a.at.count or max(1, round(long / a.at.pitch) if rail.closed else math.floor(long / a.at.pitch + 1e-9))
+            step = long / many if a.at.count or rail.closed else a.at.pitch
+            first = 0.0 if rail.closed else (long - step * (many - 1)) / 2
+            spots = [(first + step * k, 0.0) for k in range(many)]
+            if a.at.pitch and abs(step - a.at.pitch) > 1e-6:
+                self.notes.append(f"En {long:.4g} mm caben {many} seguidos: quedan cada {step:.4g} mm, no cada {a.at.pitch:.4g} mm.")
+        else:
+            if any(len(q) != 2 for q in a.at):
+                raise Wrong(f"sobre «{a.on.text}», `at` lleva dos medidas: lo recorrido desde el principio y cuánto hacia un lado.", "Ejemplo: at [20 mm, 0].")
+            spots = [(float(q[0]), float(q[1])) for q in a.at]
+        if len(spots) > MAX_COPIES:
+            raise Wrong(f"son {len(spots)} copias: el máximo es {MAX_COPIES}.")
+        if out := [q for q, _ in spots if not -1e-6 <= q <= long + 1e-6]:
+            raise Wrong(f"{out[0]:.4g} mm cae fuera: «{a.on.text}» mide {long:.4g} mm de largo.", "La primera medida de `at` va de 0 a su largo.")
+        self.beside = rail, [q for q, _ in spots], face
+        turn = transform_about_z(a.turn)
+        return [rail.spot(q, across, face) @ turn for q, across in spots]
 
     def named(self, step: str, drawn: Drawn, high: float, m: np.ndarray) -> Body:
         """Coloca una forma y pone nombre a sus caras: start, end, sides, side[i], corner[i] y las seis direcciones."""
@@ -610,9 +662,17 @@ class Engine:
             raise A3DError("broken_apart", f"El diseño deja {n} trozos sueltos.", status=422, hint="Haz que se metan uno en otro unas décimas, o crea una pieza por cada uno." + (" Al esculpir, también sale así una pared más fina que la celda (`detail`)." if self.body.mesh else "") + " No se ha cambiado nada.")
         if self.body.mesh:
             self.notes.append(_sculpted_note(self.body))
+        self._strained()
         self.out.body, self.out.notes = self.body, list(dict.fromkeys(self.notes))
         self.checks(scope)
         return self.out
+
+    def _strained(self) -> None:
+        """Avisa si un recorrido lleva un radio menor que el que aguanta su material al doblarlo."""
+        if any("route" in x for x in self.out.steps):
+            from .ops.strand import lasting
+
+            self.notes += [f"«{x['name']}»: {told}" for x in self.out.steps if "route" in x and (told := lasting(x["route"], self.out.settings.get("material")))]
 
     def _solidify(self) -> None:
         from .ops.sculpt import solidify
@@ -743,6 +803,8 @@ class Engine:
             self.spoiled.add(x.name)  # Está bien escrito; si cabe o no, se sabrá cuando esté lo que falta
             return
         gear = self._record_gear(full, x.word, entry.name, a)
+        if entry.name == "strand":
+            self._settle(a, scope)
         extra: Any = ""
         if entry.name == "import" and getattr(a, "what", None) == "bought" and a.id:
             extra = _shape_key(self.bought_shape(a.id))
@@ -759,12 +821,12 @@ class Engine:
         self.trail.append(self.key)
         self.firm = self.firm and " at 0x" not in shown and "..." not in shown  # Con una dirección de memoria o un valor recortado, la clave solo vale en esta sesión
         before = self.body.volume
-        self.data = None
+        self.data = self.route = self.rail = None
         if (hit := self.cache.get(self.key, self.firm)) is not None:
             self.body, self.tools = hit.body, dict(hit.tools)
             self.notes += hit.notes
             said = hit.said
-            self.data = hit.data
+            self.data, self.route, self.rail = hit.data, hit.route, hit.rail
             self.surface = hit.surface
             if hit.bought is not None:
                 self.out.bought, self.locked = hit.bought, True
@@ -787,7 +849,7 @@ class Engine:
                 said = run(self, full, a, entry) if entry.group in ("shape", "mass") else run(self, full, a)
             mounts = ((full, self.out.mounts[full]),) if full in self.out.mounts else ()
             state = State(self.body, tuple(self.tools.items()), said, tuple(self.notes[had:]), scope.drawings.get(x.name), self.data,
-                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full))
+                          scope.surfaces.get(x.name), self.out.bought, mounts, tuple(c for c in self.out.copied if c[0] == full), self.route, self.rail)
             self.cache.put(self.key, state)
             if self.firm:
                 builders.shelve(self.cache.shelf, self.key, state, time.perf_counter() - began)
@@ -802,7 +864,24 @@ class Engine:
             del record["volume_change_mm3"]  # Aún no hay malla que medir
         if self.data is not None:
             record["flat"] = self.data
+        if self.route is not None:
+            record["route"] = self.route
+            self.rails[full] = self.rail
+            self.out.strands[full] = a, self.rail
         self.out.steps.append(record)
+
+    def _settle(self, a: Any, scope: Scope) -> None:
+        """Cambia lo que nombra un recorrido por su sitio. Si nombra algo, ya dice dónde va la pieza."""
+        from .ops.strand_ref import scoped, settle
+
+        named = [x.text for x in a.through if isinstance(x, (b.Ask, b.Beside)) or isinstance(x, b.Round) and x.node is not None]
+        if named:
+            for k in ("on", "at", "dir", "turn", "lift"):
+                if getattr(a, k):
+                    raise Wrong(f"sobra «{k}»: su recorrido pasa por «{named[0]}», que ya dice dónde va.", f"Quita «{k}», o da todo el recorrido con puntos.")
+        if a.on is None and a.at is None:
+            a.at = ((0.0, 0.0, 0.0),)
+        a.through = settle(a.through, scoped(self, scope), np.linalg.inv(self.local))
 
     def _record_gear(self, full: str, word: str, entry_name: str, a: Any) -> GearOut | None:
         """Guarda las medidas y el sitio de un engranaje recto, corona o cremallera para poder engranarlo después."""
@@ -1384,6 +1463,15 @@ def _resolve_ref(node: Any, states: dict[str, _PieceState], scope: Scope, declar
         raise Wrong(f"«{text}» ya no está: un paso anterior la quitó entera.", f"De «{shown}» quedan: {', '.join(x for x in body.labels(full) if not x.startswith('[')) or 'ninguna'}.")
     faces = tuple(dict.fromkeys(f for r in roots if r.faces for f in r.faces))
     return _FaceRef(piece_id, state, full, label, text, roots, faces)
+
+
+def _anchor(node: Any, states: dict[str, _PieceState], scope: Scope, declared: set[str], shifted: dict[str, np.ndarray], mine: str) -> Any:
+    """Una cara, un agujero o un paso de una pieza ya colocada, para el recorrido de otra. `shifted` es lo que se movió a mano desde el sitio del texto."""
+    from .ops.strand_ref import Found
+
+    ref = _resolve_ref(node, states, scope, declared=declared)
+    way = np.linalg.inv(shifted.get(mine, np.eye(4))) @ shifted.get(ref.piece, np.eye(4))
+    return Found(ref.faces, ref.roots[0].center, ref.label is None, way @ ref.state.out.matrix, ref.text, ref.state.out.rails.get(ref.step), ref.label)
 
 
 def _pick_one(body: Body, step: str, label: str | None) -> str:
@@ -2405,9 +2493,9 @@ def _outside(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> 
 FREE = travel.Recent(4000)  # parejas de formas que ya se vio que no se cortan en ese sitio
 
 
-def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) -> list[str]:
+def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = (), only: set[str] | None = None) -> list[str]:
     """Ninguna pieza se mete dentro de otra. Tocar una cara no es cortarse. Devuelve lo que no se pudo comprobar.
-    Las piezas de una misma copia de `checked` ya se comprobaron al construir su subconjunto."""
+    Las piezas de una misma copia de `checked` ya se comprobaron al construir su subconjunto. Con `only`, solo se miran esas contra las demás."""
     group = {name: k for k, names in enumerate(checked) for name in names}
     meshed: dict[int, travel.Mesh] = {}
 
@@ -2444,6 +2532,8 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = ()) ->
         for j in range(i + 1, len(pieces)):
             bj = boxes[j]
             if ai[3] - bj[0] <= 1e-9 or bj[3] - ai[0] <= 1e-9 or ai[4] - bj[1] <= 1e-9 or bj[4] - ai[1] <= 1e-9 or ai[5] - bj[2] <= 1e-9 or bj[5] - ai[2] <= 1e-9:
+                continue
+            if only is not None and not {pieces[i].name, pieces[j].name} & only:
                 continue
             if group.get(pieces[i].name, -1) == group.get(pieces[j].name, -2) or _apart(mesh_of(i), mesh_of(j), pieces[i].matrix, pieces[j].matrix):
                 continue
@@ -2553,6 +2643,17 @@ def _uses(x: s.Stmt) -> set[str]:
     return out
 
 
+def _routed(block: s.Block, others: set[str]) -> set[str]:
+    """Las otras piezas por las que pasa el recorrido de esta. Si hay alguna, se hace cuando ya están en su sitio."""
+    own = {x.name for x in block.body}
+    out: set[str] = set()
+    for x in block.body:
+        if x.kind == "step" and x.word in ("add", "cut", "keep") and x.terms and getattr(x.terms[0], "id", None) == "strand":
+            where = next((x.terms[i + 1] for i, t in enumerate(x.terms[:-1]) if getattr(t, "id", None) == "through"), None)
+            out |= (s.names(where) if where is not None else set()) & (others - own)
+    return out
+
+
 def _fail_together(found: list[A3DError]) -> A3DError:
     """Los fallos de varias piezas en uno solo."""
     if len(found) == 1:
@@ -2583,6 +2684,8 @@ def _where(got: Body) -> str:
 
 def _untangle(a: PieceOut, b_: PieceOut) -> str:
     """Qué hacer con dos piezas que se cortan. La tornillería tiene su sitio en un punto que no siempre se espera."""
+    if long := next((x for x in (a, b_) if any("route" in y for y in x.steps)), None):
+        return f"Da a «{long.name}» un punto intermedio que rodee a «{(b_ if long is a else a).name}», o adelgaza su perfil."
     names = " ".join(str(x.get("text", "")).lower() for p in (a, b_) if p.settings.get("supply") == "buy" for x in p.steps)
     if "inserto" in names:
         return "El sitio de un `insert` es su cara de arriba, a ras de la boca del agujero, y entra hacia abajo: ponlo en la boca, y dale un `hole … insert`."
@@ -2595,8 +2698,9 @@ METAL = re.compile(r"rodamiento|cojinete|bearing|tornillo|tuerca|arandela|pasado
 
 
 def _build_piece(program: s.Program, block: s.Block, common: Scope, common_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool, density: Callable[[str], float] | None,
-                 known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None) -> tuple[Engine, Scope]:
+                 known: dict[str, PieceOut] | None = None, bought: Callable[[str], Any] | None = None, anchors: Callable[[Any], Any] | None = None) -> tuple[Engine, Scope]:
     sub, scope = piece_engine(program, block, common, common_settings, original, cache, quick, known, bought)
+    sub.anchors = anchors
     sub.block(block, scope, "", {}, 0)
     if sub.problems:
         raise s.fail([s.Problem(p.line, p.message if p.message.startswith("En «") else f"En «{block.label or block.name}»: {p.message}", p.hint) for p in sub.problems], "forge_failed")
@@ -2624,6 +2728,7 @@ def _build_piece(program: s.Program, block: s.Block, common: Scope, common_setti
             sub.out.settings["material"] = "steel"
         elif family(plastic.strip().lower()) in PRINTED:
             sub.notes.append(f"«{name}» es comprada y no dice de qué es: cuenta como {plastic}, igual que el conjunto. Escribe `material` dentro de su piece.")
+    sub._strained()
     material = sub.out.settings.get("material")
     if material is not None and density is not None:
         sub.out.settings["density"] = str(density(str(material)))
@@ -2866,10 +2971,10 @@ def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, 
 
 def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                         density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
-                        bought: Callable[[str], Any] | None = None) -> _BuiltAssembly:
+                        bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True) -> _BuiltAssembly:
     """Ejecuta un conjunto; si viene de la biblioteca, un fallo dice de qué componente es."""
     try:
-        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought)
+        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought, shifted, overlaps)
     except A3DError as error:
         if not block.library:
             raise
@@ -2881,7 +2986,7 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
 
 def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                               density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
-                              bought: Callable[[str], Any] | None = None) -> _BuiltAssembly:
+                              bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True) -> _BuiltAssembly:
     """Ejecuta un conjunto en sus propios ejes: piezas, copias, subconjuntos, uniones y encajes."""
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
     common_engine = Engine(program, original, cache, quick, bought=bought)
@@ -2899,21 +3004,37 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     declarations: list[tuple[int, str, Any]] = [(pb.line, "piece", pb) for pb in block.pieces]
     declarations += [(st.line, "use", st) for st in block.body if st.kind == "use"]
     declarations.sort(key=lambda x: x[0])
+    declared = {item.name for _, _, item in declarations}
+    routed = {pb.name: uses for pb in block.pieces if (uses := _routed(pb, declared - {pb.name} - set(common_scope.values)))}
     if not quick and len(declarations) >= 12 and any(x.kind == "clear" for x in block.body):
         travel.HELPERS.warm()  # Recorrer su movimiento será largo: los ayudantes arrancan mientras se hacen las piezas
-    crew = builders.share(program, block.pieces, common_scope.values, common_settings, cache or CACHE, quick) if original is None else None
+    crew = builders.share(program, [x for x in block.pieces if x.name not in routed], common_scope.values, common_settings, cache or CACHE, quick) if original is None else None
     bad: list[A3DError] = []  # Lo que falla en cada pieza se dice junto
     lost: set[str] = set()
+    def build(line: int, item: s.Block, anchors: Callable[[Any], Any] | None = None) -> None:
+        nonlocal reused, skipped
+        earlier = {name: source.out for name, source in piece_sources.items()}
+        sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought, anchors)
+        if crew is not None and sub.firm and anchors is None:
+            crew.made_here(item.name, sub.trail)
+        out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
+                       list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
+                       bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears), rails=dict(sub.rails), strands=dict(sub.out.strands))
+        piece_sources[item.name] = _PieceSource(line, out, scope)
+        skipped += out.skipped
+        reused += out.reused
+
     for line, decl_kind, item in declarations:
         if decl_kind == "piece":
-            earlier = {name: source.out for name, source in piece_sources.items()}
+            if item.name in routed:
+                continue
             if bad and set().union(*(_uses(x) for x in item.body)) & lost:
                 lost.add(item.name)
                 continue
             if crew is not None:
                 crew.wait(item.name)
             try:
-                sub, scope = _build_piece(program, item, common_scope, common_settings, original, cache, quick, density, earlier, bought)
+                build(line, item)
             except A3DError as e:
                 if e.code != "forge_failed" or len(bad) > 6:
                     if crew is not None:
@@ -2921,15 +3042,6 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                     raise
                 bad.append(e)
                 lost.add(item.name)
-                continue
-            if crew is not None and sub.firm:
-                crew.made_here(item.name, sub.trail)
-            out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
-                           list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
-                           bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears))
-            piece_sources[item.name] = _PieceSource(line, out, scope)
-            skipped += out.skipped
-            reused += out.reused
             continue
         if bad:
             continue
@@ -2953,7 +3065,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         key = (node, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
         template = templates.get(key)
         if template is None:
-            template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought)
+            template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought, None, overlaps)
             templates[key] = template
             reused += template.result.reused
         extra_checks += template.result.checks
@@ -2963,7 +3075,6 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         crew.close()
     if bad:
         raise _fail_together(bad)
-    declared = set(piece_sources) | set(use_sources)
     states: dict[str, _PieceState] = {}
     copies_by_source: dict[str, list[list[_PieceState]]] = {}
     used_names: set[str] = set()
@@ -2977,7 +3088,31 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     coupling_names: set[str] = set()
     meshes: list[MeshOut] = []
     places = [x for x in block.body if x.kind in ("place", "mesh")]
+    waiting = {pb.name: pb for pb in block.pieces if pb.name in routed}
+
+    def run_route(name: str, trail: tuple[str, ...] = ()) -> None:
+        """Hace una pieza que va de unas a otras y la deja en su sitio, que es el que dice su recorrido."""
+        pb = waiting[name]
+        if name in trail:
+            raise s.fail([s.Problem(pb.line, f"el recorrido de «{name}» depende de sí mismo: {' -> '.join([*trail, name])}.", "Da con puntos el extremo de una de ellas.")], "forge_failed")
+        for other in sorted(routed[name] & set(waiting)):
+            run_route(other, (*trail, name))
+        if none := sorted(routed[name] - {x.name for x in places} - set(copies_by_source)):
+            raise s.fail([s.Problem(pb.line, f"a la pieza «{none[0]}» le falta su place, y por ella pasa el recorrido de «{name}».", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
+        if late := sorted(x for x in routed[name] if x not in copies_by_source):
+            raise s.fail([s.Problem(pb.line, f"el recorrido de «{name}» pasa por «{late[0]}», que aún no está colocada.", f"Pon su place antes de colocar algo sobre «{name}».")], "forge_failed")
+        build(pb.line, pb, partial(_anchor, states=states, scope=common_scope, declared=declared, shifted=shifted or {}, mine=name))
+        del waiting[name]
+        out = piece_sources[name].out
+        states[name] = _PieceState(replace(out, matrix=np.eye(4)), piece_sources[name].scope, True, None)
+        copies_by_source[name] = [[states[name]]]
+        used_names.add(name)
+
     for st in places:
+        if st.name in routed:
+            raise s.fail([s.Problem(st.line, f"«{st.name}» no lleva place: su recorrido ya dice dónde va.", "Quita esa línea, o da su recorrido con puntos.")], "forge_failed")
+        for name in sorted(s.names(st.terms) & set(waiting)):
+            run_route(name)
         try:
             if st.kind == "mesh":
                 _apply_mesh(st, states, common_scope, piece_sources, use_sources, declared, copies_by_source, used_names, meshes)
@@ -2986,6 +3121,17 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
                              couplings, coupling_names, meshes)
         except Wrong as w:
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
+    for name in list(waiting):
+        if name in waiting:
+            try:
+                run_route(name)
+            except A3DError as e:
+                if e.code != "forge_failed":
+                    raise
+                bad.append(e)
+                waiting = {k: v for k, v in waiting.items() if k != name and not routed[k] & {name}}
+    if bad:
+        raise _fail_together(bad)
     for name, source in piece_sources.items():
         if name not in copies_by_source:
             raise s.fail([s.Problem(source.line, f"a la pieza «{name}» le falta su place.", "Cada pieza se coloca una vez con place, respecto de otra o en at [x, y, z].")], "forge_failed")
@@ -2995,8 +3141,20 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     ordered = [state for _, what, item in declarations for group in copies_by_source.get(item.name, []) for state in group]
     pieces = [state.out for state in ordered]
     notes += _unmatched_patterns(piece_sources, copies_by_source)
+    groups_of = [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]]
+    crossed: list[str] = []
     try:
-        notes += _check_overlaps(pieces, [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]])
+        if not overlaps:
+            pass
+        elif shifted and routed:  # Una pieza que va de unas a otras se mira contra lo que hay donde está de verdad
+            there = [replace(p, matrix=shifted[p.name] @ p.matrix) if p.name in shifted else p for p in pieces]
+            notes += _check_overlaps([p for p in pieces if p.name not in routed], groups_of)
+            try:
+                notes += _check_overlaps(there, groups_of, set(routed))
+            except Wrong as w:  # Lo que se movió a mano ya está movido: se avisa, no se rechaza
+                crossed.append(f"Con lo que se movió a mano, {w.message}")
+        else:
+            notes += _check_overlaps(pieces, groups_of)
     except Wrong as w:
         raise s.fail([s.Problem(block.line, w.message, w.hint)], "forge_failed") from None
     wrong: list[s.Problem] = []
@@ -3049,17 +3207,19 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             raise s.fail([s.Problem(st.line, f"«{st.name}»: {w.message}", w.hint)], "forge_failed") from None
     for p in pieces:
         notes += p.notes
+    notes += crossed
     shared = _shared_groups(pieces)
     result = AssemblyResult(block.label or block.name if block.reusable else block.name, pieces, joints, fits, list(common_engine.out.params), list(extra_checks), dict(common_settings),
-                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches)
+                            list(dict.fromkeys(notes)), list(dict.fromkeys(skipped)), reused, _combined_body(pieces), shared, couplings, meshes, clears, reaches, list(routed), crossed)
     _assembly_checks([x for x in common_stmts if x.kind == "must"], common_scope, result, density)
     result.checks.extend(late_checks)
     return _BuiltAssembly(result, ordered)
 
 
 def make_assembly(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
-                  bought: Callable[[str], Any] | None = None, travels: bool = True) -> AssemblyResult:
-    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples. Sin `travels`, las reglas clear y reach se saltan.
+                  bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None,
+                  overlaps: bool = True) -> AssemblyResult:
+    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples. Sin `travels`, las reglas clear y reach se saltan; sin `overlaps`, no se mira si dos piezas se cortan.
     `bought` busca la forma de cada pieza comprada por su identificador: recibe el nombre y devuelve un Shape."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
@@ -3079,7 +3239,7 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     if late:
         block = replace(block, body=[x for x in block.body if x not in late])
         program = replace(program, part=block, assembly=block)
-    built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought)
+    built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought, shifted, overlaps)
     built.result.skipped += [f"{x.kind} {x.name}" for x in late]
     # Un componente de la biblioteca de una sola pieza (un soporte) se puede usar solo, como dice su ficha.
     if len(built.result.pieces) < 2 and not any(x.kind == "use" and x.library for x in block.body):
@@ -3088,14 +3248,15 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
 
 
 def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
-         bought: Callable[[str], Any] | None = None, travels: bool = True) -> Result | AssemblyResult:
+         bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None,
+         overlaps: bool = True) -> Result | AssemblyResult:
     """Texto → pieza (o conjunto, con make_assembly). `density` da los kg/m³ de un material, para los `must` de masa.
     `original` es la forma de un STEP para `import original`; `bought` da la forma de cada pieza comprada por su identificador."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
     program = s.parse(source)
     if program.assembly is not None:
-        return make_assembly(source, params, original, density, cache, quick, bought, travels)
+        return make_assembly(source, params, original, density, cache, quick, bought, travels, shifted, overlaps)
     e = Engine(program, original, cache, quick, bought=bought)
     material = next((x for x in program.part.body if x.kind == "set" and x.word == "material"), None)
     if material is not None and density is not None:

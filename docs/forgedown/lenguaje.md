@@ -77,6 +77,52 @@ Sus caras: `start` y `end` son las bocas, `sides` las de fuera, `side[0]` la par
 
 Se niegan: un radio de doblado que no cabe en su tramo o que no deja sitio a la sección, un recorrido que se cruza o pasa tan cerca de sí mismo que se tocaría, y un muelle con espiras que se tocan (paso no mayor que el hilo).
 
+## Piezas largas
+`strand` hace bandas, correas, hilos, cuerdas, mangueras, juntas, asas, varillas y molduras: se da el perfil, por dónde pasa y las medidas. La curva la calcula Agent3D. **Es una forma fija:** ni se estira ni se mueve como goma o cuerda de verdad.
+
+```
+manguera = add strand tube d 12 mm wall 2 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+correa   = add strand flat wide [20, 16] mm thick 2 mm r 0.5 mm through [[0, 0, 0], [120, 0, 0]] mm
+burlete  = add strand profile mi_dibujo bend 12 mm closed through [[0, 0, 0], [60, 0, 0], [60, 40, 0], [0, 40, 0]] mm
+cuerda   = add strand rope d 8 mm strands 3 pitch 25 mm through [[0, 0, 0], [40, 0, 25], [80, 0, 0]] mm
+```
+
+| Qué | Cómo |
+|---|---|
+| **Perfil** | `round` (d), `tube` (d, wall), `flat` (wide, thick, r), `oval` (wide, thick), `square` (wide), `rect` (wide, thick), `hex` (wide), `dshape` (wide, high), `channel` y `angle` (wide, high, wall), `rope` (d, strands, pitch) o `profile` con un dibujo plano, huecos incluidos. Los de la lista llevan el recorrido por el centro de su área; un dibujo, por su `[0, 0]` |
+| **Medidas** | Una sola, dos (principio y final) o una por punto. Entre medias cambian poco a poco |
+| **Recorrido** | Una curva suave que pasa por los puntos. Los de una circunferencia dan ese arco. `bend` lo cambia por rectas con esquinas redondeadas; `closed` lo cierra |
+| **Orientación** | Una cinta dobla por su lado fácil y no gira sola. `up` dice hacia dónde mira el lado ancho, `edge` la pone de canto y `twist` la retuerce: el total, o un ángulo por punto |
+| **Extremos** | `head` (principio) y `tail` (final): `flat`, `round` o `point`. Ocupan medio ancho y cuentan en el largo. Valen en `round`, `flat`, `oval`, `square`, `rect`, `hex` y `dshape` |
+| **Largo** | Cada paso devuelve `route` con `length_mm`, `min_radius_mm` y dónde. `length` lo fija: los extremos no se mueven y los puntos de en medio se acercan o se apartan; si no puede, dice cuánto falta o sobra. `hang` cuelga entre dos extremos como un hilo sin rigidez, y va marcado como borrador |
+
+### A lo largo
+Sobre una cara de una pieza larga (`on correa.over`), `at` son dos medidas: lo recorrido desde el principio y cuánto hacia un lado. Lo que se pone sigue la curva, con su `x` a lo largo. `every(5 mm)` reparte uno cada 5 mm y `every(12)`, doce; en una pieza cerrada ajusta la separación para que cierre y lo dice.
+
+```
+agujeros = hole 2 mm on correa.over at row([70 mm, 0], [106 mm, 0], 7)
+dientes  = add box [2.5, 10, 1.5] mm on banda.over at every(5 mm)
+```
+
+Una franja o un filo de otro color es otra pieza, porque una pieza solo tiene un color. `along` le da el mismo recorrido, apoyado en una cara: `through [along(correa.banda.over, 5 mm)]`. El otro canto es `along(correa.banda.edge, back)`.
+
+### De una pieza a otra
+En un conjunto, `through` nombra también lo que hay en otras piezas:
+
+| Se escribe | Pasa |
+|---|---|
+| `bomba.boca.end`, una cara plana | Sale o llega de frente a su centro |
+| `placa.taladro.side`, un agujero | Lo cruza por su eje, de un lado al otro |
+| `placa.ranura`, un paso sin cara | Por el centro de ese paso |
+| `around(polea.rueda.side)` | Rodea el cilindro tangente a él. `around(…, back)` pasa por el otro lado, como un tensor |
+| `[x, y, z] mm` | Por ese punto del conjunto |
+
+La pieza con ese recorrido **no lleva `place`**: ya está donde tiene que estar. Las demás se colocan antes. Si cambia una medida, el recorrido se rehace. Si alguien mueve a mano una de esas piezas, también: es el mismo paso de deshacer, el texto no cambia, y si no puede seguirla conserva su forma y lo avisa. No sigue a una junta mientras gira.
+
+Se niega, y dice dónde, cuánto y qué valor cabría, si se cruza consigo misma, si la curva es más cerrada que el perfil o si atraviesa otra pieza. Si el material tiene límite elástico y rigidez, avisa cuando doblarla así desde recta la dejaría marcada. Una trenza de verdad no está: `rope` son cabos torcidos.
+
+Ejemplos: `manguera`, `banda_poleas`, `correa_reloj`, `correa_dentada`, `junta`, `cuerda` y `asa_curva`, en `examples/forgedown/`.
+
 ## Contornos suaves
 ```
 hueco = cut profile [[-20, -10], [0, -14], [20, -10], [24, 0], [10, 12], [-14, 14], [-26, 2]] mm smooth h 9 mm at [0, 0, -2] mm

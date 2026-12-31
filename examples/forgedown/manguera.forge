@@ -1,0 +1,26 @@
+forgedown 1
+assembly "Manguera entre dos bocas" {
+  material petg
+  param sep    = 120 mm in 90..200 "Separación"
+  param alto   = 40 mm in 0..80 "Diferencia de altura"
+  param dentro = 8 mm in 6..10 "Paso de la manguera"
+  let fuera = dentro + 4 mm
+
+  piece bomba "Bomba" {
+    caja = add box [40, 40, 40] mm r 4 mm at [0, 0, 0]
+    boca = add tube [[0, 0, 0], [0, 0, 15]] mm d fuera hole dentro on caja.top
+  }
+  piece filtro "Filtro" {
+    caja = add box [40, 40, 40] mm r 4 mm at [0, 0, 0]
+    boca = add tube [[0, 0, 0], [0, 0, 15]] mm d fuera hole dentro on caja.top
+  }
+  // Sin place: va de una boca a la otra, y las sigue si se mueven
+  piece manguera "Manguera" {
+    material rubber
+    color "#1f2328"
+    tubo = add strand tube d fuera wall 2 mm through [bomba.boca.end, filtro.boca.end]
+  }
+
+  place bomba at [0, 0, 0]
+  place filtro at [sep, 0, alto]
+}
