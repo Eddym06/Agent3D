@@ -14,7 +14,7 @@ export interface Route {
   closed: boolean; edge: boolean; bend: number | null; length: number | null; hang: boolean; points: Site[]; line: Vec3[];
   length_mm: number | null; min_radius_mm: number | null; locked: "along" | "formula" | "around" | null; bend_fixed: boolean; length_fixed: boolean;
 }
-/** Un sitio que se pide: uno que ya estaba (`keep`), con `at` en otro lado; uno nuevo; o una cara de otra pieza. */
+/** Un sitio que se pide: uno que ya estaba (`keep`), con `at` en otro lado; uno nuevo; o una cara de otra pieza, con el punto donde se soltó en los ejes de esa pieza. */
 export interface Spot { keep?: number; at?: Vec3; part?: string; face?: string }
 export interface RouteChange {
   step: string; points?: Spot[]; closed?: boolean; kind?: Kind; sizes?: Partial<Record<SizeName, number | number[]>>;

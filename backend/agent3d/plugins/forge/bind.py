@@ -47,10 +47,11 @@ class PlaneRef:
 
 @dataclass(frozen=True)
 class Ask:
-    """Un sitio de un recorrido que se nombra: una cara, un agujero o un paso. El motor lo busca."""
+    """Un sitio de un recorrido que se nombra: una cara, un agujero o un paso. El motor lo busca. `at`: en qué punto de esa cara, desde su centro."""
 
     node: Any
     text: str
+    at: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -155,6 +156,8 @@ def route(node: Any, scope: Scope) -> tuple[Any, ...]:
     for t in node.items:
         if isinstance(t, s.Call) and t.name == "around":
             out.append(_round(t, scope, node.unit))
+        elif isinstance(t, s.Call) and t.name == "spot":
+            out.append(_spot(t, scope, node.unit))
         elif isinstance(t, (s.Attr, s.Index)) and not (isinstance(t, s.Index) and first_name(t) in scope.values) or isinstance(t, s.Name) and t.id not in scope.values:
             out.append(Ask(t, s.show(t)))
         else:
@@ -176,6 +179,16 @@ def _round(call: s.Call, scope: Scope, unit: str | None) -> Round:
         at = replace(args[0], unit=unit) if isinstance(args[0], s.List) and args[0].unit is None and unit else args[0]
         return Round(None, point(value(in_mm(at), scope)), size(value(args[1], scope)), back, text)
     raise Wrong("around lleva la cara redonda de una polea, o un centro y un radio.", how)
+
+
+def _spot(call: s.Call, scope: Scope, unit: str | None) -> Ask:
+    args, how = call.args, "Ejemplo: spot(caja.tapa.top, [15, 10] mm), con las dos medidas desde el centro de la cara, como en `at`."
+    if len(args) != 2 or not isinstance(args[0], (s.Attr, s.Index, s.Name)):
+        raise Wrong("spot lleva una cara plana y en qué punto de ella.", how)
+    at = value(in_mm(replace(args[1], unit=unit) if isinstance(args[1], s.List) and args[1].unit is None and unit else args[1]), scope)
+    if not isinstance(at, list) or len(at) != 2:
+        raise Wrong("el punto de spot son dos medidas.", how)
+    return Ask(args[0], s.show(args[0]), (length(at[0]), length(at[1])))
 
 
 def _beside(call: s.Call, scope: Scope) -> Beside:

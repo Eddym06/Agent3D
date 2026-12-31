@@ -113,6 +113,7 @@ En un conjunto, `through` nombra también lo que hay en otras piezas:
 | Se escribe | Pasa |
 |---|---|
 | `bomba.boca.end`, una cara plana | Sale o llega de frente a su centro |
+| `spot(caja.tapa.top, [15, 10] mm)` | Lo mismo en otro punto de esa cara plana, contado desde su centro como en `at`. Para una cara que tiene algo en medio |
 | `placa.taladro.side`, un agujero | Lo cruza por su eje, de un lado al otro |
 | `placa.ranura`, un paso sin cara | Por el centro de ese paso |
 | `around(polea.rueda.side)` | Rodea el cilindro tangente a él. `around(…, back)` pasa por el otro lado, como un tensor |

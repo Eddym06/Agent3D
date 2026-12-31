@@ -11,7 +11,7 @@ import { fewest, follow, kept, middles, movable, planeOf, type Route, type Spot 
 import { reroute, settle, subject, useForge } from "./state";
 
 /** Lo que se está arrastrando: los sitios como quedarían y, en un extremo, la cara a la que se engancharía. */
-interface Drag { index: number; spots: Spot[]; /** Dónde estaban al empezar. */ from: Vec3[]; places: Vec3[]; plane: Plane; off: Vector3; onto: { part: string; face: string } | null; moved: boolean }
+interface Drag { index: number; spots: Spot[]; /** Dónde estaban al empezar. */ from: Vec3[]; places: Vec3[]; plane: Plane; off: Vector3; onto: { part: string; face: string; at?: Vec3 } | null; moved: boolean }
 
 const round = (v: Vector3): Vec3 => [v.x, v.y, v.z].map((x) => Math.round(x * 10) / 10) as Vec3;
 
@@ -32,7 +32,11 @@ function dragPlane(scene: SceneApi, node: Object3D, route: Route, at: Vector3): 
 /** La cara bajo el puntero, si es de otra pieza del mismo conjunto: solo a esas se puede enganchar. */
 function faceUnder(scene: SceneApi, part: string, x: number, y: number): Drag["onto"] {
   const hit = scene.pick(x, y, part), all = designsOf(useStore.getState().document?.ext), set = all[part]?.set;
-  return hit?.face && set && all[hit.part]?.set === set ? { part: hit.part, face: hit.face } : null;
+  if (!hit?.face || !set || all[hit.part]?.set !== set) return null;
+  // El punto solo cuenta si la cara está partida en trozos; si no, se va a su centro.
+  const node = scene.partObject(hit.part);
+  node?.updateWorldMatrix(true, false);
+  return { part: hit.part, face: hit.face, ...(node ? { at: round(node.worldToLocal(new Vector3(...hit.point))) } : {}) };
 }
 
 export function Handles() {

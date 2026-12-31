@@ -565,7 +565,7 @@ def _rerouted(ctx: Context, mine: dict[str, Any], change: reroute.RouteChange) -
     r = _read_set(ctx, mine)[0]
     one = r if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"])
 
-    def attach(pid: str, face: str) -> str:
+    def attach(pid: str, face: str, at: tuple[float, float, float] | None) -> str:
         other = designs(ctx.doc).get(pid)
         if other is None or not mine.get("set") or other.get("set") != mine["set"] or other["piece"] == mine["piece"]:
             raise A3DError("route_alone", "Para engancharla, la otra pieza tiene que estar en el mismo conjunto.", status=422, hint="Pídele a la IA que las junte en un conjunto.")
@@ -573,7 +573,7 @@ def _rerouted(ctx: Context, mine: dict[str, Any], change: reroute.RouteChange) -
         assert isinstance(r, engine.AssemblyResult)
         if face not in ids:
             raise A3DError("face_missing", "Esa cara ya no está.", status=409)
-        return reroute.label_of(assemblies.piece_of(r, other["piece"]).body, ids.index(face), other["piece"])
+        return reroute.label_of(assemblies.piece_of(r, other["piece"]).body, ids.index(face), other["piece"], at)
 
     return reroute.rewrite(mine["source"], mine.get("piece"), one.strands, change, getattr(one, "matrix", np.eye(4)), attach)
 

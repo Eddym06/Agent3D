@@ -170,6 +170,44 @@ def test_an_end_goes_to_another_face_and_back(hose, run):
     assert hose.text == first
 
 
+def test_an_end_goes_where_it_is_dropped_on_a_face_split_by_another_step(hose, run):
+    """La boca deja la cara de arriba en dos trozos con el mismo nombre, y en su centro está la propia boca."""
+    first, filtro = hose.text, hose.ids["filtro"]
+    meta = hose.rt.project.document.geometries[hose.rt.project.document.parts[filtro].geometry]
+    top = max((f for f in meta.faces if f.kind == "plane" and abs(f.center[2] - 40) < 0.1), key=lambda f: f.area)
+    drop = {"part": filtro, "face": top.id}
+    assert "nombre propio" in hose.refused(points=[{"keep": 0}, {"keep": 1}, drop])  # Sin decir dónde, no se sabe cuál
+    r = hose.drag(points=[{"keep": 0}, {"keep": 1}, drop | {"at": [13, -12, 40]}])
+    assert "spot(filtro.c.end, [13, -12] mm)" in hose.text
+    end = r["points"][2]
+    assert (end["kind"], end["piece"], end["part"], end["where"], end["at"]) == ("on", "filtro", filtro, "c", [133, -12, 40])
+    # Sigue a su pieza, y otro punto se mueve sin tocar este
+    run("parts.move", parts=[filtro], translate=[10, 0, 0])
+    assert hose.route["points"][2]["at"] == [143, -12, 40]
+    assert hose.drag(points=[{"keep": 0}, {"keep": 1, "at": [70, 0, 130]}, {"keep": 2}])["points"][2]["at"] == [143, -12, 40]
+    for _ in range(3):
+        run("project.undo")
+    assert hose.text == first
+
+
+@pytest.mark.parametrize("y", [0, 5])
+def test_a_hose_swallowing_a_spout_is_a_clash_wherever_it_comes_from(run, y):
+    """Con y = 0 las dos paredes van casi pegadas: el núcleo exacto daba 0,004 mm³ y no se avisaba. La malla da unos 900 en los dos casos."""
+    r = run("forge.create", source=HOSE.replace("[60, 0, 120]", f"[60, {y}, 120]").replace("filtro.boca.end]", "filtro.c.top]"))
+    (clash,) = r["overlaps"]
+    assert clash["pieces"] == ["filtro", "manguera"] and clash["volume_mm3"] == pytest.approx(905, rel=0.03)
+
+
+@pytest.mark.parametrize(("site", "says"), [
+    ("spot(filtro.c.top, [5, 0] mm)", "cae fuera"), ("spot(filtro.c.top, [30, 0] mm)", "cae fuera"),
+    ("spot(filtro.boca.side, [0, 0] mm)", "no es una cara plana"), ("spot(filtro.c.top)", "en qué punto"), ("spot(filtro.c.top, [1, 2, 3] mm)", "dos medidas"),
+])
+def test_a_spot_that_cannot_be(rt, site, says):
+    res = rt.bus.execute("forge.create", {"source": HOSE.replace("filtro.boca.end]", site + "]")}, actor="agent")
+    text = str(res.error or res.result.get("failed"))
+    assert says in text, text
+
+
 def test_loose_ends_and_tied_again(hose, run):
     r = hose.drag(points=[{"at": hose.route["points"][0]["loose"]}, {"keep": 1}, {"keep": 2}])
     assert r["points"][0]["kind"] == "point" and "place manguera" not in hose.text

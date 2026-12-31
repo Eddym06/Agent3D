@@ -273,6 +273,7 @@ CARAS. start y end (las bocas), sides; over y under (lados anchos), edge (cantos
 
 EN UN CONJUNTO pasa por otras piezas y las sigue si se mueven o cambian de medidas. No lleva place: su recorrido dice dónde va (solo si todo son puntos se coloca como las demás). En `through`:
   pieza.paso.cara          una cara plana: sale o llega de frente a su centro. Un agujero: lo cruza por su eje
+  spot(pieza.paso.cara, [15, 10] mm)   otro punto de esa cara plana, contado desde su centro, para no caer en lo que haya en medio
   pieza.paso               el centro de ese paso, para una ranura
   around(pieza.paso.side)  rodea una polea y queda tangente; around(…, back) por el otro lado, como un tensor que aprieta desde fuera
   [x, y, z] mm             un punto del conjunto

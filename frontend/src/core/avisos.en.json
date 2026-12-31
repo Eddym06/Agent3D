@@ -6265,5 +6265,15 @@
 "Únelos con join, o haz una pieza con cada uno.": "Join them with join, or make a part from each one.",
 "Únelos o sepáralos en piezas distintas antes de calcular.": "Join them or separate them into different parts before calculating.",
 "Úsalo con add, cut, keep, revolve, sweep o para combinar dibujos.": "Use it with add, cut, keep, revolve, sweep or to combine sketches.",
-"“{part}” is fixed to the bench.": "“{part}” is fixed to the bench."
+"“{part}” is fixed to the bench.": "“{part}” is fixed to the bench.",
+"Ejemplo: spot(caja.tapa.top, [15, 10] mm), con las dos medidas desde el centro de la cara, como en `at`.": "Example: spot(caja.tapa.top, [15, 10] mm), with both measures from the centre of the face, as in `at`.",
+"spot lleva una cara plana y en qué punto de ella.": "spot takes a flat face and a point on it.",
+"el punto de spot son dos medidas.": "the point in spot is two measures.",
+"«{0}» no es una cara plana.": "“{0}” is not a flat face.",
+"spot señala un punto de una cara plana, como caja.tapa.top. A un agujero se va por su nombre, sin spot.": "spot marks a point on a flat face, like caja.tapa.top. A hole is reached by its name, without spot.",
+"el punto [{0}, {1}] mm cae fuera de «{2}».": "the point [{0}, {1}] mm falls outside “{2}”.",
+"Las dos medidas salen del centro de la cara; tiene que caer sobre ella, no en un agujero.": "Both measures start at the centre of the face; the point must land on it, not in a hole.",
+"las piezas «{0}» y «{1}» se cortan: se solapan unos {2} mm³{3}.": "parts “{0}” and “{1}” collide: they overlap by about {2} mm³{3}.",
+"las piezas «{0}» y «{1}» se cortan: se solapan {2} mm³{3}.": "parts “{0}” and “{1}” collide: they overlap by {2} mm³{3}.",
+", en una zona de [{0}] mm alrededor de [{1}] mm": ", in an area of [{0}] mm around [{1}] mm"
 }

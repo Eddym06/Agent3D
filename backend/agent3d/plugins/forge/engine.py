@@ -2496,6 +2496,17 @@ def _outside(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> 
     return b.manifold.winding_number(p.reshape(1, 3))[0] == 0 and a.manifold.winding_number(q.reshape(1, 3))[0] == 0
 
 
+def _by_mesh(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> tuple[float, np.ndarray, np.ndarray] | None:
+    """Lo que comparten dos piezas según sus mallas, y entre qué esquinas: solo si es más de lo que explican sus errores al apoyarse una en otra."""
+    if a.manifold is None or b.manifold is None:
+        return None
+    both = a.manifold.transform(ma[:3]) ^ b.manifold.transform(mb[:3])
+    if both.volume() <= max(2 * (a.error + b.error) * both.surface_area(), 1e-2):
+        return None
+    box = both.bounding_box()
+    return float(both.volume()), np.array(box[:3]), np.array(box[3:])
+
+
 FREE = travel.Recent(4000)  # parejas de formas que ya se vio que no se cortan en ese sitio
 
 
@@ -2555,6 +2566,14 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = (), cl
                 FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
                 continue
             got = combine("keep", Body(world_shape(i)), Body(world_shape(j)), (size_of(i), size_of(j)))
+            # Con dos paredes casi pegadas el núcleo puede no ver nada, y su segunda cuenta se equivoca igual: ahí manda la malla.
+            seen = _by_mesh(*fine, pieces[i].matrix, pieces[j].matrix) if got is None or got.shape is None else None
+            if seen is not None:
+                said, hint = f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan unos {seen[0]:.3g} mm³{_zone(*seen[1:])}.", _untangle(pieces[i], pieces[j])
+                if clashes is None:
+                    raise Wrong(said, hint)
+                clashes.append({"pieces": [pieces[i].name, pieces[j].name], "volume_mm3": round(seen[0], 1), "error": said, "hint": hint})
+                continue
             if got is None:
                 notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
                 continue
@@ -2747,7 +2766,10 @@ def _where(got: Body) -> str:
         box = got.shape.bounding_box()
     except Exception:
         return ""
-    low, high = np.array([box.min.X, box.min.Y, box.min.Z]), np.array([box.max.X, box.max.Y, box.max.Z])
+    return _zone(np.array([box.min.X, box.min.Y, box.min.Z]), np.array([box.max.X, box.max.Y, box.max.Z]))
+
+
+def _zone(low: np.ndarray, high: np.ndarray) -> str:
     say = lambda v: ", ".join(f"{round(float(x), 1) + 0.0:g}" for x in v)  # noqa: E731
     return f", en una zona de [{say(high - low)}] mm alrededor de [{say((low + high) / 2)}] mm"
 
